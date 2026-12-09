@@ -16,8 +16,7 @@ import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, ty
 import { axes, hline, padded, range, vlineItem, xOfValue, type CodeAxis } from './results';
 import { font, runColour, type ChartTheme } from './theme';
 
-export const DRIFT_KINDS = ['model', 'aux'] as const;
-export type DriftKind = (typeof DRIFT_KINDS)[number];
+export { DRIFT_KINDS, type DriftKind } from './kinds';
 
 const H = 3_600_000;
 const finite = Number.isFinite;

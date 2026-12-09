@@ -11,7 +11,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useRef } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
 import { useI18n } from '../../lib/ui/i18n';
-import { IconMaximize, IconMinimize, IconX } from '../Plotter/PlotterIcons';
+import { IconMaximize, IconMinimize, IconX } from './InlIcons';
 import s from '../../styles/InlShell.module.css';
 import type TheoryComponent from './Theory';
 import type { TheoryPanelState } from './useTheoryPanel';

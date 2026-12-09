@@ -4,6 +4,7 @@
  * Visits, Runs and Levels tabs show one log (chosen above them; the picked or selected log by default) and share the
  * page's pick; the tab is the page's state so a warning can open it. The per-code table (Codes) comes with L8.
  */
+import '../../lib/ui/i18nRegister/inlLater';
 import { limitsOf } from './stageEdit';
 import { useI18n } from '../../lib/ui/i18n';
 import DockCodes from './DockCodes';
@@ -18,8 +19,8 @@ import type { InlPick } from './warnings';
 import s from '../../styles/InlPanels.module.css';
 import ts from '../../styles/InlTables.module.css';
 
-export const DOCK_TABS = ['codes', 'visits', 'runs', 'levels', 'notes'] as const;
-export type DockTab = (typeof DOCK_TABS)[number];
+import { DOCK_TABS, type DockTab } from './dockTabs';
+export { DOCK_TABS, type DockTab };
 
 export function dockNotes(x: InlSession, t: ReturnType<typeof useI18n>['t']): string[] {
   const out: string[] = [];

@@ -173,6 +173,11 @@ export interface StepSettings {
   placeOnSchedule: boolean;
 }
 
+/** The steps stage's defaults (here, not in steps.ts, so the page reads them without the stage's code: B-JS, V6d). */
+export const DEFAULT_STEP_SETTINGS: Readonly<StepSettings> = Object.freeze({
+  w: 'auto', k: 8, minStep: 'auto', settling: { mode: 'auto', tolLsb: 0.1 }, clipSigma: 5, gapFactor: 5, placeOnSchedule: false,
+} as StepSettings);
+
 /** A detected (or, with `placeOnSchedule`, placed) step between two readings. */
 export interface Edge {
   /** The first reading of the new level. */

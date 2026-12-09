@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { ownTime } from '../../lib/inl/overview';
-import { IconMaximize, IconMinimize, IconX } from '../Plotter/PlotterIcons';
+import { IconMaximize, IconMinimize, IconX } from './InlIcons';
 import tb from '../../styles/PlotterToolbar.module.css';
 import s from '../../styles/InlOverview.module.css';
 import { clockText, countText, parseClock } from './format';

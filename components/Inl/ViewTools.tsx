@@ -5,7 +5,7 @@
  */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import { IconArrowLeft, IconArrowRight, IconArrowUpRight, IconHand, IconMousePointer, IconPin, IconResetView, IconSearch, IconType } from '../Plotter/PlotterIcons';
+import { IconArrowLeft, IconArrowRight, IconArrowUpRight, IconHand, IconMousePointer, IconPin, IconResetView, IconSearch, IconType } from './InlIcons';
 import { backActive, fitActive, forwardActive, HINT_MS, hintTime, noteTool, setTool, subscribeViews, useViewStrip, type PlotTool } from './plotViews';
 import ToolbarMenu, { MenuItem } from '../Plotter/ToolbarMenu';
 import { useNoteCaps } from './plotNotes';

@@ -13,17 +13,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { binAt, codeAt, limitOf, padded, range, resultsLayout, resultsList, resultsSeries, RESULTS_KINDS, type ResultsKind, type ResultsLayout } from '../../lib/inl/chart/results';
-import { COMPARE_KINDS, type CompareKind } from '../../lib/inl/chart/compare';
-import { ARCH_KINDS, carryMarks, polyOverlays, type ArchKind } from '../../lib/inl/chart/arch';
+import { ARCH_KINDS, COMPARE_KINDS, DRIFT_KINDS, type ArchKind, type CompareKind, type DriftKind } from '../../lib/inl/chart/kinds';
+import { carryMarks, polyOverlays } from '../../lib/inl/chart/archMarks';
 import { pctText, weightName } from '../../lib/inl/hintWords';
-import ArchBox, { useArch } from './ArchBox';
 import { onChartRequest } from './chartLink';
 import { boolPref, pickPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { useI18n } from '../../lib/ui/i18n';
-import CompareBox, { useCompare } from './CompareBox';
-import DriftBox, { useDriftView } from './DriftBox';
+import type MoreChartComponent from './MoreChart';
+import type { MoreInfo } from './MoreChart';
+import { part, PartLoading, usePart } from './lazyPart';
 import CodeSelector, { stepCode } from './CodeSelector';
-import { DRIFT_KINDS, type DriftKind } from '../../lib/inl/chart/driftfit';
 import { linksOf } from './links';
 import { logName } from './LogsPanel';
 import { signed, voltText } from './format';
@@ -46,6 +45,11 @@ import { limitsOf } from './stageEdit';
 import type { InlPick } from './warnings';
 import rs from '../../styles/InlResults.module.css';
 import { useDsTheme } from './useDsTheme';
+
+// V6d: the More ▾ charts load on first use. With "module": "node16" TypeScript wants a file extension in import(),
+// which Turbopack does not resolve (CLAUDE.md).
+// @ts-expect-error TS2835, see above.
+const MORE = part('more', () => import('./MoreChart') as Promise<{ default: typeof MoreChartComponent }>);
 
 export interface ChartsProps {
   sources: readonly ResultSource[];
@@ -125,7 +129,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const driftKind = (DRIFT_KINDS as readonly string[]).includes(kind) ? (kind as DriftKind) : null;
   const auxId = source ? linksOf(x.edit.links, source.id).auxiliary : null;
   const auxLog = auxId ? x.logs?.logs.find((l) => l.id === auxId) : undefined;
-  const dview = useDriftView(driftKind, source, interval, pick?.code ?? null, auxLog ? logName(x.edit, auxLog) : t('inl.aux.value'));
+  const auxName = auxLog ? logName(x.edit, auxLog) : t('inl.aux.value');
   const compare = useMemo(() => {
     if (!source?.other || !(source.driftShown || beforeAfter)) return null;
     const cs = resultsSeries(source.other, interval);
@@ -133,8 +137,11 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   }, [source, beforeAfter, interval, t]);
   const compareKind = (COMPARE_KINDS as readonly string[]).includes(kind) ? (kind as CompareKind) : null;
   const archKind = (ARCH_KINDS as readonly string[]).includes(kind) ? (kind as ArchKind) : null;
-  const cmp = useCompare(compareKind, sources, source, x, metas, interval, pick?.code ?? null);
-  const arch = useArch(archKind, source, interval, pick?.code ?? null, change);
+  // V6d: the More ▾ chart shown, from its part (MoreChart.tsx), and the note and one-code choice it hands back.
+  const moreOn = !!(compareKind || archKind || driftKind);
+  const more = usePart(MORE, moreOn);
+  const [moreInfo, setMoreInfo] = useState<MoreInfo | null>(null);
+  const info = moreOn && moreInfo?.kind === kind ? moreInfo : null;
   const carries = useMemo(() => carryMarks(source?.arch?.carries), [source]);
   const polyFits = source?.arch?.poly.fits ?? [];
   const overlays = useMemo(() => (poly ? polyOverlays(source?.arch?.poly, [2, 3], (n, e) => t('inl.arch.polyLabel', { n: t(`inl.arch.order${n}`), pct: pctText(e) })) : []), [poly, source, t]);
@@ -355,7 +362,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   ].filter(Boolean);
   // V6c: Drift, Averaging and Auxiliary show one code: the selector in the head above the chart and Page Up / Page Down
   // on the chart step it, each change the page's one pick.
-  const oneCode = sweepOn ? null : compareKind === 'drift' ? cmp?.choice ?? null : archKind === 'allan' ? arch?.choice ?? null : driftKind === 'aux' ? dview?.choice ?? null : null;
+  const oneCode = sweepOn ? null : (compareKind === 'drift' || archKind === 'allan' || driftKind === 'aux') ? info?.choice ?? null : null;
   const onBodyKey = (e: React.KeyboardEvent) => {
     if (!oneCode || (e.key !== 'PageUp' && e.key !== 'PageDown') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     const el = e.target as HTMLElement;
@@ -364,7 +371,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     const c = stepCode(oneCode.codes, oneCode.code, e.key === 'PageDown' ? 1 : -1);
     if (c !== null) pickCodeAt(c);
   };
-  const noteText = dview ? dview.note : arch ? arch.note : cmp ? cmp.note : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}${polyNote}${source.driftShown && source.drift ? ` · ${t('inl.drift.shownNote', { o: source.drift.offsetDegree, g: source.drift.gainDegree })}` : ''}`;
+  const noteText = moreOn ? info?.note ?? '' : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}${polyNote}${source.driftShown && source.drift ? ` · ${t('inl.drift.shownNote', { o: source.drift.offsetDegree, g: source.drift.gainDegree })}` : ''}`;
 
   return (
     <section className={rs.charts} data-fill={sweepOn ? undefined : ''} data-testid="inl-charts" aria-label={t('inl.res.title')}>
@@ -393,12 +400,12 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
       </div>
       <div className={rs.chartBody} data-off={sweepOn ? '' : undefined} onKeyDown={onBodyKey}>
       {oneCode && <CodeSelector choice={oneCode} onCode={pickCodeAt} />}
-      {driftKind && dview ? (
-        <DriftBox view={dview} source={source} />
-      ) : archKind && arch ? (
-        <ArchBox view={arch} source={source} />
-      ) : compareKind && cmp ? (
-        <CompareBox kind={compareKind} data={cmp} source={source} guides={guidesMemo} diffView={diffView} side={side} pick={pick} onPick={onPick} interval={interval} />
+      {moreOn ? (
+        more.mod ? (
+          <more.mod.default compareKind={compareKind} archKind={archKind} driftKind={driftKind} sources={sources} source={source} x={x} metas={metas} interval={interval} pick={pick} onPick={onPick} change={change} guides={guidesMemo} diffView={diffView} side={side} auxName={auxName} onInfo={setMoreInfo} />
+        ) : (
+          <PartLoading name="more" failed={more.failed} />
+        )
       ) : (
       <div
         ref={wrap}

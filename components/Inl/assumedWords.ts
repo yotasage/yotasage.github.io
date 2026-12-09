@@ -3,10 +3,12 @@
  * hints and the tiles' tooltips. The reason is the engine's key with its numbers (lib/inl/fullscale.ts).
  */
 import type { FullScaleGuess, ResolvedIdeal } from '../../lib/inl/fullscale';
-import { isAssumed } from '../../lib/inl/fullscale';
 import type { LinearityTable } from '../../lib/inl/linearityTypes';
 import type { TFunc } from '../../lib/ui/i18n';
 import { signed, voltText } from './format';
+
+/** lib/inl/fullscale.ts's `isAssumed`, here so the page's first load carries none of fullscale.ts (B-JS, V6d). */
+const isAssumed = (r: ResolvedIdeal | null | undefined): boolean => !!r && Object.values(r.from).some((f) => f === 'assumed');
 
 /** A full scale as typed or snapped ("6.25 V", "12.5 V"). */
 export const fsText = (v: number): string => `${Number(Math.abs(v).toPrecision(6))} V`;

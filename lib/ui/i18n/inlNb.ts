@@ -1,0 +1,37 @@
+// Norwegian (bokmål) for inl.ts, loaded only when Norwegian is chosen (V6d, B-JS: the first load of the INL & DNL
+// analyser holds the English only, as the plotter's; lib/ui/i18nRegister/inl.ts).
+import type { en } from './inl';
+
+export const nb: Record<keyof typeof en, string> = {
+  'inl.wait.read': 'Leser {name} ({size})',
+  'inl.wait.group': 'Setter sammen filene til {name}',
+  'inl.wait.select': 'Velger ut målingene i {name}',
+  'inl.wait.steps': 'Finner trinnene i {name}',
+  'inl.wait.visits': 'Bruker de manuelle endringene på besøkene i {name}',
+  'inl.wait.levels': 'Finner nivåene, rundene og kodene i {name}',
+  'inl.wait.pairs': 'Tilpasser klokka til {ref} etter {name} og parer besøkene',
+  'inl.wait.linearity': 'Beregner DNL, INL og bitvekter for {name}',
+  'inl.wait.linearityPair': 'Beregner DNL, INL og bitvekter for {name} og {ref}',
+  'inl.wait.count.bytes': '{n} av {of}',
+  'inl.wait.count.samples': '{n} av {of} målinger',
+  'inl.wait.count.items': '{n} av {of}',
+  'inl.wait.percent': '{pct} %',
+  'inl.wait.left': 'omtrent {time} igjen',
+  'inl.wait.underMinute': 'under ett minutt igjen',
+  'inl.wait.seconds': '{n} s',
+  'inl.wait.minutes': '{n} min',
+  'inl.wait.more': '+{n} til',
+  'inl.wait.cancel': 'Avbryt',
+  'inl.wait.cancelTip': 'Avbryt {what}',
+  'inl.wait.cancelled': 'Analysen ble avbrutt; resultatene som vises, er fra før.',
+  'inl.wait.noWorker': 'Denne nettleseren kunne ikke starte en bakgrunnsarbeider, så analysen kjører på siden i korte biter.',
+  'inl.wait.part': 'Laster {name}',
+  'inl.part.loading': 'Laster {name} …',
+  'inl.part.more': 'diagrammet',
+  'inl.part.adc': 'ADC-diagrammene',
+  'inl.part.keys': 'tasteoversikten',
+  'inl.part.dock': 'tabellene',
+  'inl.part.colour': 'fargene',
+  'inl.part.setup': 'innstillingene',
+  'inl.part.failed': 'Kunne ikke laste {name}. Last inn siden på nytt for å prøve igjen.',
+} as const;

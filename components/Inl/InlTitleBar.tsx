@@ -12,7 +12,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { useSettingsModal } from '../../lib/ui/settingsModal';
 import { useTheme, type ResolvedTheme } from '../../lib/ui/theme';
 import HomeIcon from '../icons/home';
-import { IconGear, IconMoon, IconSearch, IconSun } from '../Plotter/PlotterIcons';
+import { IconGear, IconMoon, IconSearch, IconSun } from './InlIcons';
 import s from '../../styles/InlShell.module.css';
 
 export default function InlTitleBar({ sessionName, theoryOpen, onTheory }: { sessionName: string | null; theoryOpen: boolean; onTheory(from: HTMLElement): void }) {

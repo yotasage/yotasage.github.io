@@ -7,7 +7,8 @@
  */
 import type { ReportSource } from '../../lib/inl/export/report';
 import type { TFunc } from '../../lib/ui/i18n';
-import { adcChartWords, adcFigureBuild, adcTiles, adcWords, modeShort, type AdcShown } from './adcView';
+import { adcTiles, adcWords, modeShort, type AdcShown } from './adcView';
+import { adcChartWords, adcFigureBuild } from './adcFigure';
 import { traceNames } from './plotLooks';
 import type { KindLook, PlotWords } from '../../lib/inl/plot/plotState';
 

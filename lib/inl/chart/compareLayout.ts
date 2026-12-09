@@ -15,8 +15,8 @@ import type { ChartTheme } from './theme';
 import { linearPanel, viewDomain, type ChartPanel, type FrameInput, type FrameOutput } from '../plot/frame';
 import { runLines, type CodeLine, type DriftData, type RunsData } from './compareData';
 
-export type CompareKind = 'runs' | 'drift' | 'logs' | 'pair' | 'noise' | 'updown';
-export const COMPARE_KINDS: readonly CompareKind[] = ['runs', 'drift', 'logs', 'pair', 'noise', 'updown'];
+import type { CompareKind } from './kinds';
+export { COMPARE_KINDS, type CompareKind } from './kinds';
 
 // ---- Layout and input ----
 

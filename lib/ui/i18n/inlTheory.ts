@@ -2,14 +2,11 @@
 // and the topics INL and DNL, every visit counts, runs and drift, and bit weights. Part 2 is inlTheory2.ts. English and
 // Norwegian together; every claim and its source is in docs/inl-dnl/claims.md.
 export const en = {
-  'inl.th.title': 'Theory: what the numbers mean',
   'inl.th.intro': 'How the INL, DNL and error bars on this page are worked out, and where the methods come from. Numbers in brackets are the sources, listed at the end.',
   'inl.th.contents': 'Topics',
   'inl.th.refs': 'References',
-  'inl.th.about': 'More on {topic}',
   'inl.th.cl': 'cl.',
   'inl.th.eq': 'eq.',
-  'inl.th.topicLink': 'Theory: {topic}',
   'inl.th.topic.lines': 'INL and DNL, the LSB and the lines',
   'inl.th.topic.pooling': 'Every visit counts, and the error bars',
   'inl.th.topic.runs': 'Runs and drift',
@@ -17,13 +14,6 @@ export const en = {
   'inl.th.topic.allan': 'Averaging time and the Allan deviation',
   'inl.th.topic.adc': 'ADC tests: histograms and steps',
   'inl.th.topic.fullscale': 'The assumed full scale',
-  'inl.th.short.lines': 'INL and DNL',
-  'inl.th.short.pooling': 'error bars',
-  'inl.th.short.runs': 'runs and drift',
-  'inl.th.short.bits': 'bit weights',
-  'inl.th.short.allan': 'the Allan deviation',
-  'inl.th.short.adc': 'ADC tests',
-  'inl.th.short.fullscale': 'the assumed full scale',
 
   'inl.th.lines.p1': 'A DAC turns each code k into an output level V[k]. An ADC works the other way: its transition level T[k] is the input at which the output code changes from k − 1 to k. This page measures a DAC’s levels with a meter; for an ADC it finds the transition levels from a histogram or a stepped input (see ADC tests).',
   'inl.th.lines.p2': 'The LSB is one step of the ideal converter, taken from a straight line through the levels. There are three lines: the terminal-based line through the first and the last code (the “end-point” line of datasheets), the independently based line fitted by least squares (“best fit”), and the ideal line from the bits and the full scale. IEEE 1241 means the independently based line unless it says otherwise. TI calls the end-point line the usual definition, as it can be checked more directly. The tool shows the end-point line first, as datasheets do, and always gives both in the table.',
@@ -49,14 +39,11 @@ export const en = {
 };
 
 export const nb: Record<keyof typeof en, string> = {
-  'inl.th.title': 'Teori: hva tallene betyr',
   'inl.th.intro': 'Hvordan INL, DNL og feilstolpene på denne siden regnes ut, og hvor metodene kommer fra. Tall i hakeparentes er kildene, listet til slutt.',
   'inl.th.contents': 'Emner',
   'inl.th.refs': 'Kilder',
-  'inl.th.about': 'Mer om {topic}',
   'inl.th.cl': 'pkt.',
   'inl.th.eq': 'lign.',
-  'inl.th.topicLink': 'Teori: {topic}',
   'inl.th.topic.lines': 'INL og DNL, LSB og linjene',
   'inl.th.topic.pooling': 'Hvert besøk teller, og feilstolpene',
   'inl.th.topic.runs': 'Runder og drift',
@@ -64,13 +51,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.th.topic.allan': 'Midlingstid og Allan-avviket',
   'inl.th.topic.adc': 'ADC-tester: histogrammer og trinn',
   'inl.th.topic.fullscale': 'Antatt fullt utslag',
-  'inl.th.short.lines': 'INL og DNL',
-  'inl.th.short.pooling': 'feilstolper',
-  'inl.th.short.runs': 'runder og drift',
-  'inl.th.short.bits': 'bitvekter',
-  'inl.th.short.allan': 'Allan-avviket',
-  'inl.th.short.adc': 'ADC-tester',
-  'inl.th.short.fullscale': 'antatt fullt utslag',
 
   'inl.th.lines.p1': 'En DAC gjør hver kode k om til et utgangsnivå V[k]. En ADC virker motsatt vei: overgangsnivået T[k] er inngangen der utgangskoden skifter fra k − 1 til k. Denne siden måler nivåene til en DAC med et multimeter; for en ADC finner den overgangsnivåene fra et histogram eller en inngang i trinn (se ADC-tester).',
   'inl.th.lines.p2': 'LSB er ett trinn i den ideelle omformeren, tatt fra en rett linje gjennom nivåene. Det finnes tre linjer: den endepunktbaserte linjen gjennom første og siste kode («endepunkt»-linjen i datablad), den uavhengig baserte linjen tilpasset med minste kvadraters metode («beste tilpasning»), og den ideelle linjen fra antall bit og fullt utslag. IEEE 1241 mener den uavhengig baserte linjen når ikke annet er sagt. TI kaller endepunktlinjen den vanlige definisjonen, fordi den kan sjekkes mer direkte. Verktøyet viser endepunktlinjen først, slik datablad gjør, og gir alltid begge i tabellen.',

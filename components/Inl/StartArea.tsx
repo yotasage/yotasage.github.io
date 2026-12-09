@@ -5,7 +5,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import { IconPaste, IconSparkles, IconUploadCloud } from '../Plotter/PlotterIcons';
+import { IconPaste, IconSparkles, IconUploadCloud } from './InlIcons';
 import s from '../../styles/InlPanels.module.css';
 
 export default function StartArea({ opening, error, onOpen, onPaste, onExample, recent }: { opening: boolean; error: string | null; onOpen(): void; onPaste(text: string): void; onExample(): void; recent?: ReactNode }) {

@@ -12,11 +12,11 @@ decisions.md.
 | B-1M | A 1 M-sample synth log, all stages | ≤ 2 s, progress shown after 150 ms |
 | B-10M | A 10 M-sample synth log (100 S/s for 28 h), all stages | ≤ 20 s with progress and time left, Cancel works within 200 ms |
 | B-TASK | Longest main-thread task while the worker analyses | ≤ 50 ms |
-| B-SETTING | Change a later-stage setting (line kind, combine runs, code start) at 141 k readings | results redrawn ≤ 100 ms |
+| B-SETTING | Change a later-stage setting (line kind, combine runs, code start) at 141 k readings | results redrawn ≤ 100 ms (V6d: 82.6 ms median at V6c, 80.2 ms at R1, the same within noise) |
 | B-REDETECT | Change a detection setting at 141 k readings | ≤ 300 ms |
 | B-PAN | Pan or zoom the overview at 10 M samples | p95 frame ≤ 16 ms |
 | B-SWEEP | First build of a pair's differential sweep (`pair:diff`, V2a, D34) at 10 M readings per side | ≤ 300 ms (V2a: 142 ms; 152 ms making the common mode too; 112 ms for its first overview's pyramid; the owner's pair 4.7 ms) |
-| B-JS | The page's first-load JavaScript (gzip, page chunk and its imports beyond the site's shared chunks) | ≤ 120 kB; the worker, exports and theory load on first use |
+| B-JS | The page's first-load JavaScript (gzip, page chunk and its imports beyond the site's shared chunks) | ≤ 120 kB; the worker, exports, theory, More ▾ charts, ADC charts, dock, stage settings, key map, colour picker and Norwegian words load on first use (V6d: 114.6 kB) |
 
 ## Fixtures
 
@@ -37,5 +37,15 @@ The owner's `A0.CSV` and `B0.CSV` (test-files.md) are the real fixtures, read wh
 - Engine: `npm run check -- --perf` times each stage on each fixture (median of 5) and prints a table.
 - Page: `npm run ui -- perf` records long tasks with a `PerformanceObserver`, the time from drop to the results'
   `data-ready` attribute, and frame times during scripted pans.
+- B-JS (V6d): `scripts/harness/inl/check-bjs.mjs`, area `bjs` of `npm run ui` after its build (or alone, `node
+  check-bjs.mjs [--out]` on the last `next build` or static export): the gzip (level 9) of the `<script src>` chunks
+  the built `/inl-dnl/main` loads that `/text-case/main` does not, each listed; it fails over 120 kB. V6b measured
+  200.7 kB, V6d's start 202.6 kB, its end 114.6 kB (notes-V6d.md, with the chunks before and after).
+- B-SETTING is one reading in `npm run check` (check-core.mjs: the owner's A0/B0, line → best), so another session's
+  load moves it (242 ms at V6b). V6d's interleaved A/B (agent-workflow.md; the core of R1 `0ddd8dfb` and of V6c
+  `74e741fb` compiled side by side, one fresh Node process per reading, 16 readings each in two batches of opposite
+  order): median 80.2 ms at R1 and 82.6 ms at V6c, least 76.3 and 76.4 ms; the first batch read 78.6 against 85.2, the
+  second 86.0 against 78.8, so the gap is the machine's drift, not the code. B-OWNER in the same runs (engine): 389.7
+  and 388.2 ms. The budget stands; a reading over 100 ms with another session running is rerun on a quiet machine.
 - A budget that fails in a step is either fixed in that step or recorded with its number in the step's notes and a
   backlog row.

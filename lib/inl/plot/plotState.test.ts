@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { linkHash, LINK_MAX_CHARS, parseLinkHash, parseSession, sessionText, type SessionV1 } from '../export/session';
 import { INL_PLOTS_KEY, keptLooks, setKeptLooks } from '../memory/prefs';
-import { en, nb } from '../../ui/i18n/inlPage';
+import { en } from '../../ui/i18n/inlPage';
+import { nb } from '../../ui/i18n/inlPageNb';
 import {
   EMPTY_PLOTS, linkPlots, LINK_PLOTS_MAX, looksText, parseLooksText, plotUndoLabel, readLinkPlots, readLooks, readPlots, resetLook, setColour, setHidden,
   setLegend, setNotes, setPlotView, styleOf, legendOf, withLinkLooks, type KindLook, type PlotsState,

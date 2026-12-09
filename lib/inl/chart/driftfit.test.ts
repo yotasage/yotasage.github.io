@@ -17,7 +17,8 @@ import { applyStages, EMPTY_STAGES } from '../../../components/Inl/stageEdit';
 import { auxCodeOf, auxList, driftIndexAt, driftModelData, driftModelLayout, driftModelList } from './driftfit';
 import { resultsList, resultsSeries } from './results';
 import { LIGHT_THEME } from './theme';
-import { en, nb } from '../../ui/i18n/inlDrift';
+import { en } from '../../ui/i18n/inlDrift';
+import { nb } from '../../ui/i18n/inlDriftNb';
 
 const spec: SynthLogSpec = {
   name: 'D', seed: 7, startMs: Date.UTC(2026, 11, 1, 8), intervalMs: 1000,

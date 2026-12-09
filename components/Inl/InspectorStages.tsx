@@ -6,10 +6,10 @@
  * is one undo entry; the core reruns only the stages it affects.
  */
 import { useEffect, useState } from 'react';
-import { DEFAULT_LEVEL_SETTINGS } from '../../lib/inl/levels';
+import { DEFAULT_LEVEL_SETTINGS } from '../../lib/inl/levelTypes';
 import type { LevelSettings, LevelsResult } from '../../lib/inl/levelTypes';
 import type { LinearityResult, PairLinearity, PairLinearitySettings } from '../../lib/inl/linearityTypes';
-import { DEFAULT_STEP_SETTINGS } from '../../lib/inl/steps';
+import { DEFAULT_STEP_SETTINGS } from '../../lib/inl/types';
 import { useI18n } from '../../lib/ui/i18n';
 import { assumedNote, fsText, reasonText } from './assumedWords';
 import { aheadWords } from './ClockChip';

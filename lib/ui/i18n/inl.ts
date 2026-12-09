@@ -1,5 +1,7 @@
-// L5: the INL & DNL analyser's words for waits (lib/inl/waits.ts, worker/client.ts), English and Norwegian together:
-// what runs for which log, what was counted, the share and the time left (as lib/ui/i18n/fftWaits.ts).
+// L5: the INL & DNL analyser's words for waits (lib/inl/waits.ts, worker/client.ts), in English:
+// what runs for which log, what was counted, the share and the time left (as lib/ui/i18n/fftWaits.ts); V6d: the parts
+// loaded on first use (components/Inl/lazyPart.tsx).
+// V6d (B-JS): Norwegian in inlNb.ts, loaded only when Norwegian is chosen (lib/ui/i18nRegister/inl.ts).
 export const en = {
   'inl.wait.read': 'Reading {name} ({size})',
   'inl.wait.group': 'Joining the files of {name}',
@@ -23,29 +25,13 @@ export const en = {
   'inl.wait.cancelTip': 'Cancel {what}',
   'inl.wait.cancelled': 'The analysis was cancelled; the results shown are from before.',
   'inl.wait.noWorker': 'This browser could not start a background worker, so the analysis runs on the page in short slices.',
-} as const;
-
-export const nb: Record<keyof typeof en, string> = {
-  'inl.wait.read': 'Leser {name} ({size})',
-  'inl.wait.group': 'Setter sammen filene til {name}',
-  'inl.wait.select': 'Velger ut målingene i {name}',
-  'inl.wait.steps': 'Finner trinnene i {name}',
-  'inl.wait.visits': 'Bruker de manuelle endringene på besøkene i {name}',
-  'inl.wait.levels': 'Finner nivåene, rundene og kodene i {name}',
-  'inl.wait.pairs': 'Tilpasser klokka til {ref} etter {name} og parer besøkene',
-  'inl.wait.linearity': 'Beregner DNL, INL og bitvekter for {name}',
-  'inl.wait.linearityPair': 'Beregner DNL, INL og bitvekter for {name} og {ref}',
-  'inl.wait.count.bytes': '{n} av {of}',
-  'inl.wait.count.samples': '{n} av {of} målinger',
-  'inl.wait.count.items': '{n} av {of}',
-  'inl.wait.percent': '{pct} %',
-  'inl.wait.left': 'omtrent {time} igjen',
-  'inl.wait.underMinute': 'under ett minutt igjen',
-  'inl.wait.seconds': '{n} s',
-  'inl.wait.minutes': '{n} min',
-  'inl.wait.more': '+{n} til',
-  'inl.wait.cancel': 'Avbryt',
-  'inl.wait.cancelTip': 'Avbryt {what}',
-  'inl.wait.cancelled': 'Analysen ble avbrutt; resultatene som vises, er fra før.',
-  'inl.wait.noWorker': 'Denne nettleseren kunne ikke starte en bakgrunnsarbeider, så analysen kjører på siden i korte biter.',
+  'inl.wait.part': 'Loading {name}',
+  'inl.part.loading': 'Loading {name}…',
+  'inl.part.more': 'the chart',
+  'inl.part.adc': 'the ADC charts',
+  'inl.part.keys': 'the key map',
+  'inl.part.dock': 'the tables',
+  'inl.part.colour': 'the colours',
+  'inl.part.setup': 'the settings',
+  'inl.part.failed': 'Could not load {name}. Reload the page to try again.',
 } as const;

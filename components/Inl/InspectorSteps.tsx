@@ -8,7 +8,7 @@ import { useDsTheme } from './useDsTheme';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { settlingList } from '../../lib/inl/chart/settling';
-import { DEFAULT_STEP_SETTINGS } from '../../lib/inl/steps';
+import { DEFAULT_STEP_SETTINGS } from '../../lib/inl/types';
 import type { SettlingProfile, StepSettings, StepsResult } from '../../lib/inl/types';
 import { useI18n } from '../../lib/ui/i18n';
 import { countText, durationText, voltText } from './format';

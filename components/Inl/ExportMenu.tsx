@@ -9,7 +9,7 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem, MenuSeparator } from '../Plotter/ToolbarMenu';
-import { IconDownload, IconX } from '../Plotter/PlotterIcons';
+import { IconDownload, IconX } from './InlIcons';
 import { figureOf, onFigures, type FigureSlot } from './figureRegistry';
 import type { ResultSource } from './resultSources';
 import type { AdcShown } from './adcView';

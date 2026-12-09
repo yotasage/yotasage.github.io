@@ -28,14 +28,12 @@ import { median, medianSigma, quantile } from './robust';
 import { maskBits } from './selection';
 import { settlingJob, type SettlingSpan } from './settling';
 import {
-  VISIT_CUT, VISIT_DRIFTING, VISIT_FEW, VISIT_FLAGGED, VISIT_NOISY, VISIT_OFF_SCHEDULE, VISIT_OUTLIERS,
+  DEFAULT_STEP_SETTINGS, VISIT_CUT, VISIT_DRIFTING, VISIT_FEW, VISIT_FLAGGED, VISIT_NOISY, VISIT_OFF_SCHEDULE, VISIT_OUTLIERS,
   type BoundaryKind, type DwellClass, type Edge, type LogView, type SampleMask, type Segment, type SettlingProfile, type StepSchedule, type StepSettings, type StepsProgress,
   type StepsResult, type Visit,
 } from './types';
 
-export const DEFAULT_STEP_SETTINGS: Readonly<StepSettings> = Object.freeze({
-  w: 'auto', k: 8, minStep: 'auto', settling: { mode: 'auto', tolLsb: 0.1 }, clipSigma: 5, gapFactor: 5, placeOnSchedule: false,
-} as StepSettings);
+export { DEFAULT_STEP_SETTINGS };
 
 /** Readings per noise block (σ_d). */
 export const NOISE_BLOCK = 1024;

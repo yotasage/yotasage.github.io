@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem } from '../Plotter/ToolbarMenu';
-import { IconDownload } from '../Plotter/PlotterIcons';
+import { IconDownload } from './InlIcons';
 import { exportRun } from './ExportMenu';
 import type { FigureSlot } from './figureRegistry';
 import rs from '../../styles/InlResults.module.css';

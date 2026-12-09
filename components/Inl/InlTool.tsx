@@ -18,15 +18,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem, MenuSeparator } from '../Plotter/ToolbarMenu';
-import { IconFolderOpen, IconHelpCircle, IconPanelLeft, IconPanelRight, IconRedo, IconUndo, IconX } from '../Plotter/PlotterIcons';
+import { IconFolderOpen, IconHelpCircle, IconPanelLeft, IconPanelRight, IconRedo, IconUndo, IconX } from './InlIcons';
 import tb from '../../styles/PlotterToolbar.module.css';
 import s from '../../styles/InlShell.module.css';
-import InlDock, { DOCK_TABS, type DockTab } from './InlDock';
+import type InlDockComponent from './InlDock';
+import type { DockProps } from './InlDock';
+import { DOCK_TABS, type DockTab } from './dockTabs';
 import InlInspector from './InlInspector';
 import InlTitleBar from './InlTitleBar';
 import InlWait from './InlWait';
 import ExportMenu from './ExportMenu';
-import KeyMap from './KeyMap';
+import type KeyMapComponent from './KeyMap';
+import { part, PartLoading, prefetchParts, usePart } from './lazyPart';
 import ViewTools, { ViewHint } from './ViewTools';
 import { SweepShow } from './ChartStrip';
 import { installViewKeys } from './plotViews';
@@ -43,7 +46,7 @@ import ResultsRail, { Headline, RailWarnings } from './ResultsRail';
 import TheoryPanel from './TheoryPanel';
 import { useTheoryPanel } from './useTheoryPanel';
 import type { BibEntry } from '../../lib/bibtex';
-import AdcBox from './AdcBox';
+import type AdcBoxComponent from './AdcBox';
 import { adcShownAll, adcShownOf } from './adcView';
 import { resultSources, shownSource } from './resultSources';
 import StartArea from './StartArea';
@@ -87,6 +90,33 @@ function SheetHead({ title, onClose, onSwipe }: { title: string; onClose(): void
       </button>
     </div>
   );
+}
+
+// V6d (B-JS): the key map loads on its first opening; its wait is on the status line (lazyPart.tsx).
+// @ts-expect-error TS2835: TypeScript wants a file extension in import(), which Turbopack does not resolve (CLAUDE.md).
+const KEYS = part('keys', () => import('./KeyMap') as Promise<{ default: typeof KeyMapComponent }>);
+
+function KeyMapPart({ open, onClose }: { open: boolean; onClose(): void }) {
+  const k = usePart(KEYS, open);
+  return open && k.mod ? <k.mod.default open onClose={onClose} /> : null;
+}
+
+// V6d: the dock's tables load on its first opening, the wait shown in the dock and on the status line.
+// @ts-expect-error TS2835, as KEYS.
+const DOCK = part('dock', () => import('./InlDock') as Promise<{ default: typeof InlDockComponent }>);
+
+function DockPart(props: DockProps) {
+  const d = usePart(DOCK);
+  return d.mod ? <d.mod.default {...props} /> : <PartLoading name="dock" failed={d.failed} />;
+}
+
+// V6d: the ADC charts load with the first ADC log shown (fetched while the files are read), the wait in their place.
+// @ts-expect-error TS2835, as KEYS.
+const ADC = part('adc', () => import('./AdcBox') as Promise<{ default: typeof AdcBoxComponent }>);
+
+function AdcPart(props: Parameters<typeof AdcBoxComponent>[0]) {
+  const a = usePart(ADC);
+  return a.mod ? <a.mod.default {...props} /> : <PartLoading name="adc" failed={a.failed} />;
 }
 
 function sessionName(x: InlSession): string | null {
@@ -259,6 +289,9 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   };
 
   const empty = x.phase !== 'ready';
+  // V6d: the parts loaded on first use are fetched while the first files are read, when the page is idle.
+  const opened = x.phase !== 'empty';
+  useEffect(() => (opened ? prefetchParts() : undefined), [opened]);
   const paneTitle: Record<InlPane, string> = { left: t('inl.shell.left'), right: t('inl.shell.results'), dock: t('inl.dock.title') };
   const head = (pane: InlPane) => (phone ? <SheetHead title={paneTitle[pane]} onClose={() => L.close(pane)} onSwipe={L.swipe} /> : null);
   const statusChips = chips(x, t);
@@ -343,7 +376,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
       data-fullscreen={fullscreen && !empty ? '' : undefined}
     >
       <InlTitleBar sessionName={sessionName(x)} theoryOpen={theory.open} onTheory={theory.toggle} />
-      <KeyMap open={keysOpen} onClose={() => setKeysOpen(false)} />
+      <KeyMapPart open={keysOpen} onClose={() => setKeysOpen(false)} />
       {noteOpen && !(fullscreen && !empty) && (
         <div className={s.note} data-testid="inl-status-note" role="note">
           <p>
@@ -412,7 +445,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
               <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} recent={<RecentLogs mem={mem} disabled={x.phase === 'opening'} />} />
             ) : (
               <>
-                {adcOn && adcShown && <AdcBox all={adcAll} shown={adcShown} pick={pick} onPick={(p) => { onPick(p); setSourceId(p.log); }} sweep={sweepProps} />}
+                {adcOn && adcShown && <AdcPart all={adcAll} shown={adcShown} pick={pick} onPick={(p) => { onPick(p); setSourceId(p.log); }} sweep={sweepProps} />}
                 {!adcOn && !x.noDac && <ResultCharts sources={sources} source={source} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} sweep={sweepProps} />}
                 {!adcOn && x.noDac && <div className={rs.charts}><div className={rs.chartBar}><div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweepTab}</div><SweepShow /><ViewTools /></div></div>}
                 <div className={s.sweep} data-off={sweepOn ? undefined : ''} role="tabpanel" aria-label={t('inl.res.tab.sweep')} data-testid="inl-sweep">
@@ -447,7 +480,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
         <div className={s.dock} data-testid="inl-dock">
           {L.dockShown && head('dock')}
           {L.dockShown && (
-            <InlDock
+            <DockPart
               x={x}
               tab={dockTab}
               onTab={setDockTab}

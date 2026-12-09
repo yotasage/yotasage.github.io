@@ -1,0 +1,43 @@
+# INL & DNL analyser: module map (the parts loaded on first use)
+
+Step V6d (B-JS ≤ 120 kB gzip, BL438) split from the page's first load what a first look does not need. This file
+lists the parts and how they load; the files' own lines are in [modules-page.md](modules-page.md) and its other parts.
+The numbers are in [notes-V6d.md](notes-V6d.md), the check in [performance.md](performance.md) "How measured".
+
+## How a part loads
+
+- [lazyPart.tsx](../../components/Inl/lazyPart.tsx): `part(name, load)` keeps one promise per part (loaded once, kept;
+  a failed load may be tried again); `usePart(part, on)` asks for it while `on` and returns `{ mod, failed }`; while a
+  visitor waits, the wait is in `inlWaits` with kind `part` (the status line's `InlWait` says "Loading the chart…"
+  after 150 ms, words `inl.wait.part` and `inl.part.<name>`), and `PartLoading` (`inl-part-loading`, `data-part`) says
+  `inl.part.loading` in the part's place after 150 ms, or `inl.part.failed`. `prefetchParts()` loads every part on
+  idle once the first files are opened (InlTool's effect on `phase !== 'empty'`), without a wait, so a first opening
+  seldom waits. `?inlSlowParts=<ms>` (at most 10 s) delays each load and turns the prefetch off, for area `parts`.
+- A dynamic import of our own file needs `// @ts-expect-error` (TS2835, CLAUDE.md "tsconfig uses module node16").
+
+## The parts
+
+| Part | Loaded by | What it holds | Wait shown |
+|---|---|---|---|
+| `more` | ResultCharts.tsx, when a More ▾ chart is chosen | [MoreChart.tsx](../../components/Inl/MoreChart.tsx): `useCompare`/CompareBox, `useArch`/ArchBox, `useDriftView`/DriftBox with their chart builders (compare*.ts, noise.ts chart, arch.ts, driftfit.ts) and compareMore.ts; it hands the chart's note and one-code choice back through `onInfo` (`MoreInfo`, tagged with the kind) | in the chart's place |
+| `adc` | InlTool.tsx, when an ADC log is shown | AdcBox.tsx with lib/inl/chart/adc.ts and [adcFigure.ts](../../components/Inl/adcFigure.ts) (`adcChartWords`, `adcFigureBuild`, `adcFigureName`, `AdcLook`, split from adcView.ts) | in the stage |
+| `dock` | InlTool.tsx, when the dock opens | InlDock.tsx and its tabs (DockCodes, DockVisits, DockRuns, AdcCodes, InlTable, lib/inl/export/tables.ts); the tab ids are in [dockTabs.ts](../../components/Inl/dockTabs.ts) | in the dock |
+| `setup` | InlInspector.tsx, when a stage section is open | [InspectorParts.ts](../../components/Inl/InspectorParts.ts): the Links, Steps (with the settling chart), Levels and codes, Pair, Linearity, Drift and Advanced sections; Data and Test stay | in each open section |
+| `keys` | InlTool.tsx, when the key map opens | KeyMap.tsx | status line only |
+| `colour` | [SwatchPart.tsx](../../components/Inl/SwatchPart.tsx), in the legend's popover, Traces ▾ and a note's popover | the plotter's ColorSwatchPicker with lib/plotter/types.ts (`CURATED_SWATCHES`) and Plotter.module.css; a dashed box of the trigger's size holds the place | status line only |
+
+Loaded on first use before V6d and unchanged: the worker and its client (useInlSession.ts), the exports and report
+(exportRun.ts), the theory (TheoryPanel.tsx → Theory.tsx, which now also registers its words).
+
+## Icons and words
+
+- [InlIcons.tsx](../../components/Inl/InlIcons.tsx): the 27 icons the analyser draws, copied from
+  components/Plotter/PlotterIcons.tsx (69), because the bundler keeps a module whole; a new icon is copied in here.
+- Words: English at once and Norwegian only when Norwegian is chosen, as the plotter's (P5): every `inl*.ts` keeps
+  `en` and its `inl*Nb.ts` the `nb` (lib/ui/i18nRegister/inl.ts registers the English and an NB loader; check:repo's
+  parity check pairs the twins). The words only the parts show are in lib/ui/i18n/inlLater.ts (stage settings, dock
+  tables) and inlLater2.ts (More ▾ charts, exports, key map, view rows), registered in English by
+  lib/ui/i18nRegister/inlLater.ts, which every part imports. The theory's words (inlTheory.ts, inlTheory2.ts, both
+  languages) are registered by lib/ui/i18nRegister/inlTheory.ts, imported by Theory.tsx; the theory's title and topic
+  names, shown before, are in inlRail.ts. A new key goes in the file of the part that shows it; one shown before any
+  part loads goes in the first-load files, never in inlLater*.ts.

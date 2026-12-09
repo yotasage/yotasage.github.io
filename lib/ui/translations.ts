@@ -35,23 +35,42 @@ import { en as emWhys2En, nb as emWhys2Nb } from './i18n/emWhys2';
 import { en as emWhys3En, nb as emWhys3Nb } from './i18n/emWhys3';
 import { en as fftEn, nb as fftNb } from './i18n/fft';
 import { en as fftWaitsEn, nb as fftWaitsNb } from './i18n/fftWaits';
-import { en as inlEn, nb as inlNb } from './i18n/inl';
-import { en as inlPageEn, nb as inlPageNb } from './i18n/inlPage';
-import { en as inlSettingsEn, nb as inlSettingsNb } from './i18n/inlSettings';
-import { en as inlTablesEn, nb as inlTablesNb } from './i18n/inlTables';
-import { en as inlCompareEn, nb as inlCompareNb } from './i18n/inlCompare';
-import { en as inlNoiseEn, nb as inlNoiseNb } from './i18n/inlNoise';
-import { en as inlExportEn, nb as inlExportNb } from './i18n/inlExport';
-import { en as inlMemoryEn, nb as inlMemoryNb } from './i18n/inlMemory';
-import { en as inlArchEn, nb as inlArchNb } from './i18n/inlArch';
-import { en as inlDriftEn, nb as inlDriftNb } from './i18n/inlDrift';
-import { en as inlAdcEn, nb as inlAdcNb } from './i18n/inlAdc';
+import { en as inlEn } from './i18n/inl';
+import { nb as inlNb } from './i18n/inlNb';
+import { en as inlPageEn } from './i18n/inlPage';
+import { nb as inlPageNb } from './i18n/inlPageNb';
+import { en as inlSettingsEn } from './i18n/inlSettings';
+import { nb as inlSettingsNb } from './i18n/inlSettingsNb';
+import { en as inlTablesEn } from './i18n/inlTables';
+import { nb as inlTablesNb } from './i18n/inlTablesNb';
+import { en as inlCompareEn } from './i18n/inlCompare';
+import { nb as inlCompareNb } from './i18n/inlCompareNb';
+import { en as inlNoiseEn } from './i18n/inlNoise';
+import { nb as inlNoiseNb } from './i18n/inlNoiseNb';
+import { en as inlExportEn } from './i18n/inlExport';
+import { nb as inlExportNb } from './i18n/inlExportNb';
+import { en as inlMemoryEn } from './i18n/inlMemory';
+import { nb as inlMemoryNb } from './i18n/inlMemoryNb';
+import { en as inlArchEn } from './i18n/inlArch';
+import { nb as inlArchNb } from './i18n/inlArchNb';
+import { en as inlDriftEn } from './i18n/inlDrift';
+import { nb as inlDriftNb } from './i18n/inlDriftNb';
+import { en as inlAdcEn } from './i18n/inlAdc';
+import { nb as inlAdcNb } from './i18n/inlAdcNb';
 import { en as inlTheoryEn, nb as inlTheoryNb } from './i18n/inlTheory';
 import { en as inlTheory2En, nb as inlTheory2Nb } from './i18n/inlTheory2';
-import { en as inlKeysEn, nb as inlKeysNb } from './i18n/inlKeys';
-import { en as inlRailEn, nb as inlRailNb } from './i18n/inlRail';
-import { en as inlViewEn, nb as inlViewNb } from './i18n/inlView';
-import { en as inlLooksEn, nb as inlLooksNb } from './i18n/inlLooks';
+import { en as inlKeysEn } from './i18n/inlKeys';
+import { nb as inlKeysNb } from './i18n/inlKeysNb';
+import { en as inlRailEn } from './i18n/inlRail';
+import { nb as inlRailNb } from './i18n/inlRailNb';
+import { en as inlViewEn } from './i18n/inlView';
+import { nb as inlViewNb } from './i18n/inlViewNb';
+import { en as inlLooksEn } from './i18n/inlLooks';
+import { nb as inlLooksNb } from './i18n/inlLooksNb';
+import { en as inlLaterEn } from './i18n/inlLater';
+import { nb as inlLaterNb } from './i18n/inlLaterNb';
+import { en as inlLater2En } from './i18n/inlLater2';
+import { nb as inlLater2Nb } from './i18n/inlLater2Nb';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
@@ -174,6 +193,8 @@ export const en = {
   ...inlRailEn,
   ...inlViewEn,
   ...inlLooksEn,
+  ...inlLaterEn,
+  ...inlLater2En,
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
@@ -306,6 +327,8 @@ export const nb: Record<TranslationKey, string> = {
   ...inlRailNb,
   ...inlViewNb,
   ...inlLooksNb,
+  ...inlLaterNb,
+  ...inlLater2Nb,
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,

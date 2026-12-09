@@ -11,13 +11,15 @@
  * export; the log is chosen only in the toolbar.
  * V1c: listens to chartLink.ts for its two charts (`adc-hist`, `adc-trans`), asked for by the rail's rows.
  */
+import '../../lib/ui/i18nRegister/inlLater';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
 import { adcChartData, adcCodeAt, adcLayout, adcList, type AdcChartKind } from '../../lib/inl/chart/adc';
 import { useI18n } from '../../lib/ui/i18n';
 import { signed } from './format';
-import { adcChartWords, adcFigureBuild, adcFigureName, levelText, type AdcShown } from './adcView';
+import { levelText, type AdcShown } from './adcView';
+import { adcChartWords, adcFigureBuild, adcFigureName } from './adcFigure';
 import { CHART_H, CHART_W, setFigure } from './figureRegistry';
 import FigureButton from './FigureButton';
 import { isAdcTarget, onChartRequest } from './chartLink';

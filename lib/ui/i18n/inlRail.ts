@@ -1,6 +1,7 @@
 // V1c: the INL & DNL analyser's Results rail (components/Inl/ResultsRail.tsx, rows by railRows.ts); V1d: the Theory
-// panel's frame (TheoryPanel.tsx) and the headline strip. English and
-// Norwegian together.
+// panel's frame (TheoryPanel.tsx) and the headline strip; V6d: the theory's title and topic names, which the page shows
+// before the theory loads (its own words, inlTheory.ts and inlTheory2.ts, load with it), in English.
+// V6d (B-JS): Norwegian in inlRailNb.ts, loaded only when Norwegian is chosen (lib/ui/i18nRegister/inl.ts).
 export const en = {
   'inl.rail.missing': 'Missing codes',
   'inl.rail.none': 'none',
@@ -24,29 +25,14 @@ export const en = {
   'inl.theory.narrow': 'Beside the results',
   'inl.theory.loading': 'Loading the theory…',
   'inl.headline.open': 'Show all results',
-} as const;
-
-export const nb: Record<keyof typeof en, string> = {
-  'inl.rail.missing': 'Manglende koder',
-  'inl.rail.none': 'ingen',
-  'inl.rail.gaps': '{n} hull med ukjent bredde',
-  'inl.rail.more': 'Flere tall',
-  'inl.rail.hints': 'Det som skiller seg ut',
-  'inl.rail.hintsAll': 'Alle ({n})',
-  'inl.rail.hintsFewer': 'Færre',
-  'inl.rail.warns': '{n} advarsler',
-  'inl.rail.warn1': '1 advarsel',
-  'inl.rail.warnsTitle': 'Vis advarslene under Notater nederst',
-  'inl.rail.foldInl': 'maks |INL| {v}',
-  'inl.rail.foldDnl': 'maks |DNL| {v} LSB',
-  'inl.rail.foldTitle': 'Vis {name} i diagrammet og her',
-  'inl.rail.goTitle': 'Vis i diagrammet',
-  'inl.rail.info': 'i',
-  'inl.rail.adcName': '{name} (ADC)',
-  'inl.theory.open': 'Teori',
-  'inl.theory.close': 'Lukk teorien',
-  'inl.theory.wide': 'Full bredde',
-  'inl.theory.narrow': 'Ved siden av resultatene',
-  'inl.theory.loading': 'Laster teorien …',
-  'inl.headline.open': 'Vis alle resultater',
+  'inl.th.title': 'Theory: what the numbers mean',
+  'inl.th.about': 'More on {topic}',
+  'inl.th.topicLink': 'Theory: {topic}',
+  'inl.th.short.lines': 'INL and DNL',
+  'inl.th.short.pooling': 'error bars',
+  'inl.th.short.runs': 'runs and drift',
+  'inl.th.short.bits': 'bit weights',
+  'inl.th.short.allan': 'the Allan deviation',
+  'inl.th.short.adc': 'ADC tests',
+  'inl.th.short.fullscale': 'the assumed full scale',
 } as const;

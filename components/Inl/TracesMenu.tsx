@@ -9,8 +9,8 @@
 import { useI18n } from '../../lib/ui/i18n';
 import { kindOfKey } from '../../lib/inl/plot/view';
 import ToolbarMenu from '../Plotter/ToolbarMenu';
-import { IconLayers } from '../Plotter/PlotterIcons';
-import ColorSwatchPicker from '../Plotter/ColorSwatchPicker';
+import { IconLayers } from './InlIcons';
+import ColorSwatchPicker from './SwatchPart';
 import { colourTrace, getLooks, hideTrace, moveLegend, ownColour, resetKind, useKindLook, useShownTraces } from './plotLooks';
 import { useViewStrip } from './plotViews';
 import rs from '../../styles/InlResults.module.css';

@@ -9,9 +9,8 @@ import { listPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { useI18n } from '../../lib/ui/i18n';
 import { countText, stampText } from './format';
 import { logName, shownPair } from './LogsPanel';
-import StepsSection from './InspectorSteps';
-import { AdvancedSection, CodesSection, LinearitySection, PairSection } from './InspectorStages';
-import { DriftSection, LinksSection } from './InspectorDrift';
+import type * as InspectorPartsModule from './InspectorParts';
+import { part, PartLoading, usePart } from './lazyPart';
 import TestSection from './InspectorAdc';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlPanels.module.css';
@@ -20,6 +19,10 @@ export const INSPECTOR_SECTIONS = ['data', 'test', 'links', 'steps', 'levels', '
 
 const SECTIONS = INSPECTOR_SECTIONS;
 type SectionId = (typeof SECTIONS)[number];
+// V6d (B-JS): the stage sections load when one is first open (or with the other parts while the first files are read).
+// @ts-expect-error TS2835: TypeScript wants a file extension in import(), which Turbopack does not resolve (CLAUDE.md).
+const SETUP = part('setup', () => import('./InspectorParts') as Promise<typeof InspectorPartsModule>);
+const EAGER: readonly string[] = ['data', 'test'];
 const OpenCtx = createContext<{ open: readonly string[]; toggle(id: SectionId, on: boolean): void }>({ open: ['data'], toggle: () => {} });
 
 function Section({ id, title, children }: { id: SectionId; title: string; children: ReactNode }) {
@@ -56,6 +59,9 @@ export default function InlInspector({ x, selected, onShowLogs }: { x: InlSessio
   const sp = shownPair(x);
   // A pair's linearity is P's and N's own (each run list is the side's); a single log's is its own.
   const lin = la?.linearity.value?.linearity ?? null;
+  const setup = usePart(SETUP, open.some((id) => !EAGER.includes(id)));
+  const P = setup.mod;
+  const wait = <PartLoading name="setup" failed={setup.failed} />;
   return (
     <OpenCtx.Provider value={ctx}>
     <aside className={s.panel} data-testid="inl-inspector" aria-label={t('inl.insp.title')}>
@@ -101,25 +107,25 @@ export default function InlInspector({ x, selected, onShowLogs }: { x: InlSessio
           <TestSection x={x} log={log} />
         </Section>
         <Section id="links" title={t('inl.insp.links')}>
-          <LinksSection x={x} log={log} levels={la?.levels.value ?? null} reference={la?.reference ?? null} aux={la?.linearity.value?.aux ?? null} />
+          {P ? <P.LinksSection x={x} log={log} levels={la?.levels.value ?? null} reference={la?.reference ?? null} aux={la?.linearity.value?.aux ?? null} /> : wait}
         </Section>
         <Section id="steps" title={t('inl.insp.steps')}>
-          {log && <StepsSection x={x} logId={log.id} sr={la?.steps.value ?? null} intervalMs={(first?.intervalS ?? 1) * 1000} />}
+          {log && (P ? <P.StepsSection x={x} logId={log.id} sr={la?.steps.value ?? null} intervalMs={(first?.intervalS ?? 1) * 1000} /> : wait)}
         </Section>
         <Section id="levels" title={t('inl.insp.levels')}>
-          <CodesSection x={x} levels={la?.levels.value ?? null} />
+          {P ? <P.CodesSection x={x} levels={la?.levels.value ?? null} /> : wait}
         </Section>
         <Section id="pair" title={t('inl.insp.pair')}>
-          <PairSection x={x} onShowLogs={onShowLogs} />
+          {P ? <P.PairSection x={x} onShowLogs={onShowLogs} /> : wait}
         </Section>
         <Section id="linearity" title={t('inl.insp.linearity')}>
-          <LinearitySection x={x} lin={lin} paired={!!sp} pairLin={sp?.pa.linearity.value?.linearity ?? null} />
+          {P ? <P.LinearitySection x={x} lin={lin} paired={!!sp} pairLin={sp?.pa.linearity.value?.linearity ?? null} /> : wait}
         </Section>
         <Section id="drift" title={t('inl.insp.drift')}>
-          <DriftSection x={x} drift={la?.linearity.value?.drift ?? (sp && log && sp.p.id === log.id ? sp.pa.linearity.value?.drift ?? null : null)} />
+          {P ? <P.DriftSection x={x} drift={la?.linearity.value?.drift ?? (sp && log && sp.p.id === log.id ? sp.pa.linearity.value?.drift ?? null : null)} /> : wait}
         </Section>
         <Section id="advanced" title={t('inl.insp.advanced')}>
-          <AdvancedSection x={x} />
+          {P ? <P.AdvancedSection x={x} /> : wait}
         </Section>
       </div>
     </aside>

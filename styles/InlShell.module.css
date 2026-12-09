@@ -745,6 +745,22 @@
   color: var(--pl-ink-2);
 }
 
+/* V6d: a part loaded on first use, in its place while it loads (lazyPart.tsx). */
+.partLoading {
+  margin: var(--pl-space-3);
+  color: var(--pl-ink-2);
+  min-height: 1.4em;
+}
+
+/* V6d: the colour picker's place while it loads (SwatchPart.tsx), the size of its trigger. */
+.swatchWait {
+  display: block;
+  width: 100%;
+  height: 28px;
+  border: 1px dashed var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+}
+
 .shell[data-mode='phone'] .theoryPanel {
   position: fixed;
   inset: 0;

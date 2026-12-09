@@ -9,7 +9,7 @@ import type { GroupReason, LogClock } from '../../lib/inl/types';
 import type { LogInfo, PairAnalysis, PartInfo } from '../../lib/inl/worker/protocol';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem, MenuLabel, MenuSeparator } from '../Plotter/ToolbarMenu';
-import { IconMore } from '../Plotter/PlotterIcons';
+import { IconMore } from './InlIcons';
 import ClockChip from './ClockChip';
 import { countText, durationText, LOG_COLOURS, stampText } from './format';
 import { pairKeyOf, type InlEditState, type InlSession } from './useInlSession';

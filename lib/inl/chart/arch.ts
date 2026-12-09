@@ -9,14 +9,14 @@
  */
 import { logTicks } from '../../plotter/ticks';
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
-import type { AllanCurve, ArchResult, CarryResult, PolyResult } from '../arch';
+import type { AllanCurve, ArchResult } from '../arch';
 import type { BitWeightFit, BitWeightResult } from '../bitweights';
 import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput } from '../plot/frame';
 import { axes, hline, padded, range, TICK_PX, vline, xOfValue, type CodeAxis } from './results';
 import { font, runColour, type ChartTheme } from './theme';
 
-export const ARCH_KINDS = ['bits', 'allan'] as const;
-export type ArchKind = (typeof ARCH_KINDS)[number];
+export { ARCH_KINDS, type ArchKind } from './kinds';
+export * from './archMarks';
 
 const finite = (v: number) => Number.isFinite(v);
 /** Coverage factor of the bars: a 95 % interval of a normal error, or the standard uncertainty. */
@@ -500,53 +500,4 @@ export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.
     T.put(items, id, textItem(s, L.plotX + L.plotW - 6, L.plotY + 4 + j * 13, font(th.sans, 10), col, 'right', 'top', { maxWidth: L.plotW / 2 }));
   });
   return { list: { width: input.width, height: input.height, items }, layout: L, points, curves: d.curves.length, falling, traces: T.traces, panels: allanPanels(L) };
-}
-
-// ---- Marks on the result charts ----
-
-export interface CarryMark {
-  code: number;
-  prevCode: number;
-  dnl: number;
-  /** The weights' prediction for the group (LSB; NaN without weights). */
-  predicted: number;
-  kind: 'carry' | 'segment';
-  index: number;
-  /** Labelled on the chart (the worst step of the groups with the largest |DNL|). */
-  label: boolean;
-}
-
-/** Every measured major-carry and segment step; the worst of the `labelled` groups with the largest |DNL| labelled. */
-export function carryMarks(car: CarryResult | null | undefined, labelled = 3): CarryMark[] {
-  if (!car) return [];
-  const out: CarryMark[] = [];
-  const worst = car.groups.filter((g) => g.worst && finite(g.worst.dnl)).sort((a, b) => Math.abs(b.worst!.dnl) - Math.abs(a.worst!.dnl)).slice(0, labelled);
-  for (const g of car.groups) {
-    for (const s of g.steps) {
-      if (!finite(s.dnl)) continue;
-      out.push({ code: s.code, prevCode: s.prevCode, dnl: s.dnl, predicted: g.predictedLsb, kind: g.kind, index: g.index, label: worst.includes(g) && g.worst!.code === s.code });
-    }
-  }
-  return out.sort((a, b) => a.code - b.code);
-}
-
-export interface PolyOverlay {
-  degree: number;
-  coef: number[];
-  centre: number;
-  half: number;
-  label: string;
-}
-
-/** The polynomial fits of the chosen degrees with their labels. */
-export function polyOverlays(poly: PolyResult | null | undefined, degrees: readonly number[], label: (degree: number, explained: number) => string): PolyOverlay[] {
-  return (poly?.fits ?? []).filter((f) => degrees.includes(f.degree) && f.coef.every(finite)).map((f) => ({ degree: f.degree, coef: f.coef, centre: f.centre, half: f.half, label: label(f.degree, f.explained) }));
-}
-
-/** A fit's INL (LSB) at a code. */
-export function polyAt(p: Pick<PolyOverlay, 'coef' | 'centre' | 'half'>, code: number): number {
-  const x = (code - p.centre) / (p.half || 1);
-  let y = 0;
-  for (let j = p.coef.length - 1; j >= 0; j--) y = y * x + p.coef[j];
-  return y;
 }

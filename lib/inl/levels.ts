@@ -4,15 +4,14 @@
 // over the visit means where the clustering is ambiguous), codes (D6: first code, step, direction or a typed list) and
 // the non-monotonic and missing-code reports (research-steps.md §6–8, D6, D9, D20). Works on the visit table of
 // `StepsResult`: O(V log V) plus the alignment, a few ms for the owner's logs and for 8 000 visits, so it runs in one call.
+import { DEFAULT_LEVEL_SETTINGS } from './levelTypes';
 import type {
   Level, LevelClustering, LevelSettings, LevelsResult, MissingCodes, NonMonotonic, Run, RunCause, RunClass, VisitAssignment,
 } from './levelTypes';
 import { median } from './robust';
 import { VISIT_CUT, VISIT_EXCLUDED, VISIT_FEW, VISIT_NOISY, type StepsResult, type Visit } from './types';
 
-export const DEFAULT_LEVEL_SETTINGS: Readonly<LevelSettings> = Object.freeze({
-  threshold: 'auto', longFactor: 0.5, dwellFactor: 3, align: 'auto', firstCode: 0, codeStep: 1, direction: 'up', codes: null, fillGaps: false, allClasses: false,
-} as LevelSettings);
+export { DEFAULT_LEVEL_SETTINGS };
 
 /** Natural-break ratio below which the value clustering is ambiguous (§6.2). */
 const CLEAR_RATIO = 5;

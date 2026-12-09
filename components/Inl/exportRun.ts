@@ -6,6 +6,7 @@
  * `safeFileName`; a figure's wait is shown in the page's wait list (inlWaits, kind `export`). L11c: an ADC test's Codes
  * and code histogram (lib/inl/export/adcTables.ts), its typed test in the settings link, its summary in the report.
  */
+import '../../lib/ui/i18nRegister/inlLater';
 import { triggerDownload } from '../../lib/plotter/exportBasics';
 import { inlWaits } from '../../lib/inl/waits';
 import { codeRows, codesText, levelsOverTimeText, pairColumn, runsText, safeFileName, visitColumn, visitsText, type Delimiter, type LevelColumn, type LogTables } from '../../lib/inl/export/tables';

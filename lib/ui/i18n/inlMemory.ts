@@ -1,5 +1,6 @@
 // L10: what the INL & DNL analyser keeps between visits (components/Inl/RecentLogs.tsx, useInlMemory.ts): the recent
-// logs with "Continue where you left off", the kept settings' messages and the restore wait, English and Norwegian.
+// logs with "Continue where you left off", the kept settings' messages and the restore wait, in English.
+// V6d (B-JS): Norwegian in inlMemoryNb.ts, loaded only when Norwegian is chosen (lib/ui/i18nRegister/inl.ts).
 export const en = {
   'inl.mem.continueTitle': 'Continue where you left off',
   'inl.mem.continue': 'Continue',
@@ -20,26 +21,4 @@ export const en = {
   'inl.mem.gone': 'Those files are no longer kept in this browser.',
   'inl.mem.tooLarge': 'These files are larger than the {cap} MB kept for recent logs, so they will not be offered next time.',
   'inl.wait.restore': 'Restoring {name}',
-};
-
-export const nb: Record<keyof typeof en, string> = {
-  'inl.mem.continueTitle': 'Fortsett der du slapp',
-  'inl.mem.continue': 'Fortsett',
-  'inl.mem.open': 'Åpne',
-  'inl.mem.openName': 'Åpne {name} igjen med innstillinger og endringer',
-  'inl.mem.restoring': 'Henter fram …',
-  'inl.mem.forget': 'Glem',
-  'inl.mem.forgetName': 'Glem {name}',
-  'inl.mem.clearAll': 'Tøm alt',
-  'inl.mem.meta': '{files} filer · {size} · {date}',
-  'inl.mem.noSession': 'ingen endringer lagret ennå',
-  'inl.mem.usage': 'Lagret bare i denne nettleseren: {used} av {cap}; de eldste fjernes først.',
-  'inl.mem.quota': 'Lagringsplassen i nettleseren er full, så den siste endringen kunne ikke lagres. Glem noen nylige logger, eller tøm lagrede data under Innstillinger.',
-  'inl.mem.hashBad': 'Den lagrede kopien av {files} stemmer ikke med hashen den ble lagret med, så innstillinger og endringer ble ikke brukt.',
-  'inl.mem.sessionBad': 'De lagrede innstillingene og endringene kunne ikke leses ({why}); filene er åpnet uten dem.',
-  'inl.mem.undoContinue': 'Fortsett der du slapp',
-  'inl.mem.continued': 'Fortsatte med {files}: innstillinger og endringer som du forlot dem.',
-  'inl.mem.gone': 'De filene er ikke lenger lagret i denne nettleseren.',
-  'inl.mem.tooLarge': 'Disse filene er større enn de {cap} MB som holdes av til nylige logger, så de blir ikke foreslått neste gang.',
-  'inl.wait.restore': 'Henter fram {name}',
 };

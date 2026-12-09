@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { NOTE_KIND_KEYS, type InlNote } from '../../lib/inl/plot/annotate';
-import ColorSwatchPicker from '../Plotter/ColorSwatchPicker';
+import ColorSwatchPicker from './SwatchPart';
 import { deleteNote, deleteNotes, selectedNote, useOrphans } from './plotNotes';
 import rs from '../../styles/InlResults.module.css';
 

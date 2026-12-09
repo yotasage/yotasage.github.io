@@ -9,6 +9,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
 import { useI18n } from '../../lib/ui/i18n';
+// V6d (B-JS): the theory's words load with it (the title and topic names are in inlRail.ts, shown before).
+import '../../lib/ui/i18nRegister/inlTheory';
 import css from '../../styles/InlTheory.module.css';
 import Bibliography from '../Bibliography';
 import KatexSpan from '../KatexSpan';

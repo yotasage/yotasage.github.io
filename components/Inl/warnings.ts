@@ -5,7 +5,7 @@
  * says where it leads: a dock tab with the row to select, a stretch of the overview to zoom to, or the readings used.
  */
 import type { TFunc } from '../../lib/ui/i18n';
-import type { DockTab } from './InlDock';
+import type { DockTab } from './dockTabs';
 import { logName } from './LogsPanel';
 import { countText } from './format';
 import type { InlSession } from './useInlSession';

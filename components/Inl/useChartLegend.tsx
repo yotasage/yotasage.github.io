@@ -16,7 +16,7 @@ import type { DisplayItem, DisplayList } from '../../lib/plotter/scene/list';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import type { ChartStyle, FrameOutput, TraceNames } from '../../lib/inl/plot/frame';
 import { chartLegend, draggedPlace, legendHit, legendItems, legendRoom, listWithLegend, onLegend, type Corner, type LegendLayout, type LegendPlace, type Rect } from '../../lib/inl/plot/legend';
-import ColorSwatchPicker from '../Plotter/ColorSwatchPicker';
+import ColorSwatchPicker from './SwatchPart';
 import { colourTrace, flushColour, hideTrace, legendMeasure, legendMore, moveLegend, publishTraces, traceNames, useKindLook } from './plotLooks';
 import rs from '../../styles/InlResults.module.css';
 

@@ -5,10 +5,11 @@
  * focus back to what had it. The table is the one place the keys are written: InlTool, Overview, the charts, InlTable
  * and useInlLayout handle them.
  */
+import '../../lib/ui/i18nRegister/inlLater';
 import { useRef } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { useDialogFocus } from '../Plotter/useDialogFocus';
-import { IconX } from '../Plotter/PlotterIcons';
+import { IconX } from './InlIcons';
 import css from '../../styles/InlKeys.module.css';
 
 type Group = 'page' | 'overview' | 'charts' | 'view' | 'tables' | 'panels';

@@ -27,6 +27,7 @@ export function inlWaitText(t: TFunc, w: WaitWhat): string {
   if (w.kind === 'read') return t('inl.wait.read', { name, size: bytesText(w.bytes ?? 0) });
   if (w.kind === 'linearity' && w.ref) return t('inl.wait.linearityPair', { name, ref: w.ref });
   if (w.kind === 'pairs') return t('inl.wait.pairs', { name, ref: w.ref ?? '' });
+  if (w.kind === 'part') return t('inl.wait.part', { name: t(`inl.part.${name}`) });
   return t(`inl.wait.${w.kind}`, { name });
 }
 

@@ -25,6 +25,11 @@ export interface LevelSettings {
   allClasses: boolean;
 }
 
+/** The levels stage's defaults (here, not in levels.ts, so the page reads them without the stage's code: B-JS, V6d). */
+export const DEFAULT_LEVEL_SETTINGS: Readonly<LevelSettings> = Object.freeze({
+  threshold: 'auto', longFactor: 0.5, dwellFactor: 3, align: 'auto', firstCode: 0, codeStep: 1, direction: 'up', codes: null, fillGaps: false, allClasses: false,
+} as LevelSettings);
+
 /** The value clustering of the long visits' means (research-steps.md §6). */
 export interface LevelClustering {
   /** Long visits clustered and the length (readings) that made a visit long. */

@@ -9,7 +9,9 @@
 //          continuing A0 dropped later joins log A; at 390×844 nothing overflows sideways, also with the Logs sheet.
 //
 // Areas overview (L6b), settings (L7a) and tables (L7b) are in ui-overview.mjs, ui-settings.mjs and ui-tables.mjs.
-// Usage: npm run ui [-- <base URL>] [-- --area shell|studio|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|a11y|inventory|plotview|annotate|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
+// V6d: area bjs (check-bjs.mjs) measures B-JS on the build just made (not with a base URL); area parts (ui-parts.mjs)
+// the parts loaded on first use and their waits.
+// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|studio|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|a11y|inventory|plotview|annotate|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
 //   --area shots (V6b, never in the default run) writes the 30 screenshots' contact sheets out/v6b-sheet-<n>.png.
 
@@ -38,6 +40,8 @@ import { areaInventory } from './ui-inventory.mjs';
 import { areaPlotview } from './ui-plotview.mjs';
 import { areaAnnotate } from './ui-annotate.mjs';
 import { areaShots } from './ui-shots.mjs';
+import { areaParts } from './ui-parts.mjs';
+import { checkBjs } from './check-bjs.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -378,6 +382,9 @@ try {
   console.log(`browser: ${b.name} ${browser.version()}, site ${site.base}`);
   const flags = { shots: args.includes('--shots'), verbose: args.includes('--verbose') };
   if (!onlyArea || onlyArea === 'shell') await areaShell(browser, site.base, flags);
+  // V6d: B-JS on the build just made (a given URL has no build here to measure).
+  if (!given && (!onlyArea || onlyArea === 'bjs')) checkBjs(ROOT, ok, {});
+  if (!onlyArea || onlyArea === 'parts') await areaParts(browser, site.base, flags, { ok, openPage, waitSummary });
   if (!onlyArea || onlyArea === 'studio') await areaStudio(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'overview') await areaOverview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, readout, ownerDir, OUT, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'settings') await areaSettings(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });

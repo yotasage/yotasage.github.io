@@ -1,0 +1,20 @@
+// Norwegian (bokmål) for inlView.ts, loaded only when Norwegian is chosen (V6d, B-JS: the first load of the INL & DNL
+// analyser holds the English only, as the plotter's; lib/ui/i18nRegister/inl.ts).
+import type { en } from './inlView';
+
+export const nb: Record<keyof typeof en, string> = {
+  'inl.view.hint': 'Ctrl+hjul for å zoome, Shift+hjul for å panorere',
+  'inl.view.tools': 'Pekerverktøy',
+  'inl.view.select': 'Velg (V): et klikk velger en kode',
+  'inl.view.pan': 'Panorer (H): dra for å flytte visningen',
+  'inl.view.zoom': 'Zoomeboks (Z): dra en boks for å zoome til den, Alt+dra for å zoome ut',
+  'inl.view.fit': 'Tilpass (R eller dobbeltklikk): vis alt',
+  'inl.view.back': 'Forrige visning (B)',
+  'inl.view.fwd': 'Neste visning (Shift+B)',
+  'inl.view.notes': 'Notater: tekst, pil eller markør (T, A, M)',
+  'inl.view.text': 'Tekst (T): klikk for å plassere et notat',
+  'inl.view.arrow': 'Pil (A): dra fra halen til spissen',
+  'inl.view.marker': 'Markør (M): klikk nær et spor for å feste en markør til nærmeste kode',
+  'inl.view.noMarker': 'Markør (M): dette diagrammet har ingen koder å feste en markør til; bruk INL, DNL eller Overføring',
+  'inl.view.noNotes': 'Notater er ikke tilgjengelige i dette diagrammet ennå',
+};
