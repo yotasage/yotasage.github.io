@@ -124,8 +124,8 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
         <p>
           {t('fft.theory.s3Body')} {bib.cite('Harris1978')} {bib.cite('AN9675')} {t('fft.theory.s3Tab')}
         </p>
-        <div className={styles.tableScroll} tabIndex={0} role="group" aria-label={t('fft.theory.s3Title')}>
-          <table className={styles.table}>
+        <div className={styles.tableScroll} tabIndex={0} role="group" aria-label={t('fft.theory.s3Title')} data-testid="fft-theory-windows">
+          <table className={`${styles.table} ${styles.stackTable}`} data-wrap="">
             <thead>
               <tr>
                 <th>{t('fft.theory.th.window')}</th>
@@ -138,11 +138,11 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
             <tbody>
               {WINDOWS.map(([id, cg, enbw, side, scallop]) => (
                 <tr key={id}>
-                  <td>{t(`fft.theory.w.${id}`)}</td>
-                  <td className={styles.numCell}>{cg}</td>
-                  <td className={styles.numCell}>{enbw}</td>
-                  <td className={styles.numCell}>{side}</td>
-                  <td className={styles.numCell}>{scallop}</td>
+                  <td data-head="">{t(`fft.theory.w.${id}`)}</td>
+                  <td className={styles.numCell} data-label={t('fft.theory.th.gain')}>{cg}</td>
+                  <td className={styles.numCell} data-label={t('fft.theory.th.enbw')}>{enbw}</td>
+                  <td className={styles.numCell} data-label={t('fft.theory.th.sidelobe')}>{side}</td>
+                  <td className={styles.numCell} data-label={t('fft.theory.th.scallop')}>{scallop}</td>
                 </tr>
               ))}
             </tbody>

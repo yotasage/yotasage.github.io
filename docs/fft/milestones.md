@@ -377,7 +377,7 @@ owner. **Done when:** B-JS is ≤ 251.5 kB, its row is a plain PASS/FAIL with no
 of the first load still works on first use (the whole `npm run ui` passes), and B-OPEN-WAV's median over 5 runs is
 said with its spread (≤ 1.5 s, or the cause named and an owner recorded).
 
-### U6: Accessibility, High Contrast, EN and NB (page)
+### U6: Accessibility, High Contrast, EN and NB (page): done (U6b-2b, 2026-12-09)
 
 ux.md §9 (P37, P38, P40), every visible word and canvas word translated (P41, D25), `fft.ts` split by area (P49),
 the Theory prose in the words files, High Contrast checked by contrast ratios as the plotter's U6b.
@@ -409,7 +409,9 @@ Split in three before it started (page steps reach 250–430k tokens):
     and High Contrast as the plotter's U6b, covering the strip, its limits, the collapsed tab and the meter view, and the selected starter button in Light; the
     screenshot matrix in NB looked through. **Done when:** every text and focus-ring pair meets its ratio (4.5:1 text,
     3:1 large text and non-text) in the three themes, and the NB matrix shows nothing cut off or overlapping.
-    **U6 done.**
+    **U6b-2b done** ([notes-U6b-2b.md](notes-U6b-2b.md)): area `layout` finds nothing cut off, overlapping or
+    sideways in any state of the matrix in NB and EN at 390, 1024 and 1440 (three exceptions allowed by name), the
+    Theory's window table fits at 390, BL310 closed. **U6 done.**
 
 **Checkpoint 2.** The benchmark runs again; the work does not wait.
 

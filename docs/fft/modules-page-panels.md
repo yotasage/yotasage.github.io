@@ -49,7 +49,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `.stackTable` (below 600 px the colour and box with the name across, `data-lead`/`data-head`, then each value under
   its column's name, Checks across, `data-wide`); U4b-2 (D36, P60): no remove button, a
   dataset is removed in the Datasets section, which the line `fft-compare-remove-note` under the table names
-  (`fft.compare.removeWhere`): `CompareDockProps`, default `CompareDock`.
+  (`fft.compare.removeWhere`); U6b-2b (BL310): the show column's header is words for a screen reader only
+  (`fft.compare.overlay` in FftPlot.module.css's `.srOnly`): `CompareDockProps`, default `CompareDock`.
 - [TheoryDrawer.tsx](../../components/Fft/TheoryDrawer.tsx) (3.1, U1c-3b, D22, design.md §3): the Theory panel's frame,
   in the main chunk: `fft-theory` (`id=fft-theory`, `role=dialog`, `aria-modal=false`: not modal, no focus trap;
   `data-at` the metric or empty, `data-wide`), the title `fft-theory-title` (focused when opened from the title bar),
@@ -62,7 +63,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   heading (the metric info dialog went: one home); section 3 points to the Window tab. U6a-2 (P41): every word from fftTheory.ts and
   fftTheoryMetrics.ts (a metric's heading by `metricText`, its description by `metricDescription`); `fill(text, parts)` puts
   inline formulas and citations into a sentence's `{name}` places, the citations made in the code's order so they are
-  numbered the same in EN and NB. `TheoryPanelProps`, `theoryPartId(id)`, default `TheoryPanel`.
+  numbered the same in EN and NB. U6b-2b: section 3's window table (`fft-theory-windows`) is a `.stackTable` with
+  `data-wrap` (column names on two lines when narrow; below 600 px each window a block of four labelled values, `data-head`
+  and `data-label`, real `th`/`td`), so it never scrolls sideways. `TheoryPanelProps`, `theoryPartId(id)`, default `TheoryPanel`.
 - [WindowFigures.tsx](../../components/Fft/WindowFigures.tsx) (4.9, FW2): the figure strip (U4b-2, D36: the one home of ENBW; a width of one bin reads "1 bin"; U1c-2b: in the dock's
   Window figures tab; 10 tiles, 11 with Welch's overlap, each with a tooltip), the window-and-length line, the Harris
   (1978) reference: `WindowFiguresProps`, default `WindowFigures` (U4a: numbers by lib/fft/format.ts, locale-free, the

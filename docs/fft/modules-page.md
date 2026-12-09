@@ -23,6 +23,7 @@ when it passed 40 kB (every line kept):
   window strip uses, buttons, tables (U4c-2: `.numHead` for a numeric column's header), `.inputSmall` (the setup name
   under Results), the canvas's `data-hand` cursors, checks, `.stageCard`/`.canvasFill` (edge to edge), `.wait*`, `.lazy*` (P2);
   U5b-2: `.stackTable` (below 600 px a table of stacked rows, BL308) and the phone's 40 px "i" (`.infoBtn` drawn as its `::before`).
+  U6b-2b: `.table[data-wrap]` (column names may wrap: the Theory's window table; an attribute, so the first load's class map does not grow).
 - [styles/FftPlot.module.css](../../styles/FftPlot.module.css) (2.6, U2b-2; U4c-2: the legend's place and look and
   the chips' place read the custom properties their components set): the hover overlay (`.hover`, `.hoverV`,
   `.hoverH`, `.hoverDot` with `[data-snap=bin]` a ring, `.badge`) and the legend (`.legend`, `.legendGrip`, `.legendEntry`

@@ -24,6 +24,7 @@ import { useFft, useStore } from './fftStore';
 import type { CompareRow } from './useFftAnalysis';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
+import plotCss from '../../styles/FftPlot.module.css';
 import '../../lib/ui/i18nRegister/fftCompare';
 
 export interface CompareDockProps {
@@ -104,7 +105,9 @@ export default function CompareDock({ rows }: CompareDockProps) {
           <caption className={r.caption}>{t('fft.compare.caption')}</caption>
           <thead>
             <tr>
-              <th aria-label={t('fft.compare.overlay')} />
+              <th>
+                <span className={plotCss.srOnly}>{t('fft.compare.overlay')}</span>
+              </th>
               <th>{t('fft.compare.dataset')}</th>
               <th className={styles.numHead}>fs</th>
               <th className={styles.numHead}>N</th>

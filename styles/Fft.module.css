@@ -440,6 +440,13 @@
   color: var(--pl-ink-3);
 }
 
+/* U6b-2b: a table whose column names may take two lines (`data-wrap`: the Theory's window table in a 480 px panel; an
+   attribute, not a class, so the first load's class map does not grow). */
+.table[data-wrap] th {
+  white-space: normal;
+  vertical-align: bottom;
+}
+
 /* U5b-2 (BL308, after P35's stacked Figures of Merit): below 600 px a wide table (the dock's Harmonics and Compare)
    is stacked rows that never scroll sideways: the row's name across (`data-head`, or the cells before it in Compare),
    then each value under its column's name (`data-label`), two to a line; a cell marked `data-wide` takes the line.

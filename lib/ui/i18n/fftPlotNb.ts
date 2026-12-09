@@ -49,7 +49,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.plot.exportPdf': 'Vektor-PDF',
   'fft.plot.exportTikz': 'TikZ (.tex)',
   'fft.plot.exportMpl': 'Matplotlib (.zip)',
-  'fft.plot.hoverEmpty': 'Beveg pekeren over plottet for avlesning',
+  'fft.plot.hoverEmpty': 'Pek på plottet for avlesning',
   'fft.plot.winViewLabel': 'Vindusvisning',
   'fft.plot.winShape': 'Form',
   'fft.plot.winShapeTip': 'Vinduet w[n] over opptaket: det hvert sampel ganges med før FFT-en',

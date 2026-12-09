@@ -48,7 +48,7 @@ export const en = {
   'fft.plot.exportPdf': 'Vector PDF',
   'fft.plot.exportTikz': 'TikZ (.tex)',
   'fft.plot.exportMpl': 'Matplotlib (.zip)',
-  'fft.plot.hoverEmpty': 'Move pointer over plot for cursor readout',
+  'fft.plot.hoverEmpty': 'Point at the plot for a readout',
   'fft.plot.winViewLabel': 'Window view',
   'fft.plot.winShape': 'Shape',
   'fft.plot.winShapeTip': 'The window w[n] over the record: what each sample is multiplied by before the FFT',
