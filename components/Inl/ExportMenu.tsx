@@ -5,13 +5,13 @@
  * wait in the menu, as Traces ▾'s rows) and with the other parts on idle. The work is in exportRun.ts, loaded on first
  * use (`exportRun`, also for the charts' FigureButton).
  */
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import ToolbarMenu from '../Plotter/ToolbarMenu';
 import { IconDownload, IconX } from './InlIcons';
 import { PartLoading, usePart } from './lazyPart';
 import { EXPORT_MENU } from './exportMenuPart';
-import type { ExportItemsProps } from './ExportItems';
+import type * as ExportItemsModule from './ExportItems';
 import type { ResultSource } from './resultSources';
 import type { AdcShown } from './adcView';
 import type { InlSession } from './useInlSession';
@@ -41,11 +41,14 @@ export interface ExportMenuProps {
   phone: boolean;
 }
 
-/** The items once the part is there, its wait in their place before (rendered only while the menu is open). */
-function Items(props: Omit<ExportItemsProps, 'late'>) {
+/**
+ * The items once the part is there, its wait in their place before (rendered only while the menu is open); `late`
+ * when they arrive after the menu opened. P6c-2: also the charts' FigureButton's items (`FigureItems`).
+ */
+export function MenuPart({ render }: { render(m: typeof ExportItemsModule, late: boolean): ReactNode }) {
   const late = useRef(!EXPORT_MENU.mod);
   const p = usePart(EXPORT_MENU);
-  return p.mod ? <p.mod.ExportItems {...props} late={late.current} /> : <PartLoading name="exportMenu" failed={p.failed} />;
+  return p.mod ? render(p.mod, late.current) : <PartLoading name="exportMenu" failed={p.failed} />;
 }
 
 export default function ExportMenu({ x, sources, source, adc, adcAll, view, msg, setMsg, openSession, phone }: ExportMenuProps) {
@@ -54,7 +57,7 @@ export default function ExportMenu({ x, sources, source, adc, adcAll, view, msg,
   return (
     <>
       <ToolbarMenu label={t('inl.exp.menu')} icon={<IconDownload />} text={phone ? undefined : t('inl.exp.menu')} testId="inl-export-menu">
-        <Items x={x} sources={sources} source={source} adc={adc} adcAll={adcAll} view={view} setMsg={setMsg} pickSession={() => input.current?.click()} />
+        <MenuPart render={(m, late) => <m.ExportItems x={x} sources={sources} source={source} adc={adc} adcAll={adcAll} view={view} setMsg={setMsg} pickSession={() => input.current?.click()} late={late} />} />
       </ToolbarMenu>
       <input
         ref={input}

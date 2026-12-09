@@ -31,6 +31,7 @@ import InlTitleBar from './InlTitleBar';
 import InlWait from './InlWait';
 import ExportMenu from './ExportMenu';
 import type KeyMapComponent from './KeyMap';
+import { FigExportHost } from './FigureButton';
 import { part, PartLoading, prefetchParts, usePart } from './lazyPart';
 import ViewTools, { ViewHint } from './ViewTools';
 import { SweepShow } from './ChartStrip';
@@ -405,6 +406,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     >
       <InlTitleBar sessionName={sessionName(x)} ws={theory.ws} onWs={theory.select} />
       <KeyMapPart open={keysOpen} onClose={() => setKeysOpen(false)} />
+      <FigExportHost />
       <div className={s.below}>
         <div className={s.work} id="inl-ws-panel-analyser" role="tabpanel" aria-labelledby="inl-ws-tab-analyser" inert={onTheory} data-off={onTheory ? '' : undefined} data-testid="inl-analyser">
           {noteOpen && !(fullscreen && !empty) && (

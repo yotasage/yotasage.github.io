@@ -28,6 +28,9 @@ import { logName } from './LogsPanel';
 import { signed, voltText } from './format';
 import { chartTheme, type LaneMeta } from './overviewLanes';
 import { CHART_SIZE, setFigure } from './figureRegistry';
+import { notesFor } from './plotNotes';
+import type { ChartTheme } from '../../lib/inl/chart/theme';
+import type { FigureSize } from '../../lib/inl/export/figures';
 import { chartKey } from '../../lib/inl/plot/view';
 import { viewDomain } from '../../lib/inl/plot/frame';
 import { usePlotView } from './usePlotView';
@@ -231,13 +234,16 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     d.compared = String(c.compared);
     d.driftShown = String(!!source?.driftShown);
     // L9a: the same chart for an export, at the print size and without pick or hover.
+    // P6c-2: the same input for the Python figure, with the notes and the legend's place.
+    const ri = (pt: ChartTheme, sz: FigureSize) => ({ width: sz.width, height: sz.height, kind: rkind, series, theme: pt, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves, compare: cmpIn, view, style, names });
     setFigure('chart', {
       name: `${source?.name ?? 'inl'} ${rkind}`,
       size: CHART_SIZE,
       build: (pt, sz) => {
-        const f = resultsList({ width: sz.width, height: sz.height, kind: rkind, series, theme: pt, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves, compare: cmpIn, view, style, names });
+        const f = resultsList(ri(pt, sz));
         return lg.figure({ ...f, list: nt.figure(f.list, { ...nd, th: pt, panels: f.panels }) }, pt);
       },
+      py: (pt, sz) => [{ family: 'results', input: ri(pt, sz) }, { notes: notesFor(chartKey(rkind, source?.id ?? '')), legend: lg.place, unit: nd.unit }],
     });
   }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, carries, overlays, compare, dsTheme, view, lg.draw, lg.figure, lg.style, lg.names, nt.draw, nt.figure]);
   useEffect(() => () => setFigure('chart', null), []);
@@ -397,7 +403,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         <span className={rs.chartNote} data-testid="inl-chart-note" title={noteText}>{noteText}</span>
         </>)}
         <ViewTools />
-        {!sweepOn && <FigureButton slot="chart" />}
+        <FigureButton slot={sweepOn ? 'overview' : 'chart'} testId={sweepOn ? 'inl-sweep-export' : undefined} />
       </div>
       <div className={rs.chartBody} data-off={sweepOn ? '' : undefined} onKeyDown={onBodyKey}>
       {oneCode && <CodeSelector choice={oneCode} onCode={pickCodeAt} />}

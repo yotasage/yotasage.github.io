@@ -3,7 +3,7 @@
  * by AdcBox.tsx and the report (adcReport.ts), which load on first use, so the page's first load carries none of the
  * ADC charts' code (lib/inl/chart/adc.ts).
  */
-import { adcChartData, adcList, type AdcChartKind, type AdcWords } from '../../lib/inl/chart/adc';
+import { adcChartData, adcList, type AdcChartInput, type AdcChartKind, type AdcWords } from '../../lib/inl/chart/adc';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import type { ChartStyle, ChartView, TraceNames } from '../../lib/inl/plot/frame';
 import { listWithLegend, type LegendPlace } from '../../lib/inl/plot/legend';
@@ -30,13 +30,19 @@ export interface AdcLook {
   place?: LegendPlace;
 }
 
-/** L11c: a chart of an ADC test as an export draws it (no pick, no hover), for the figure slot and the report. */
-export function adcFigureBuild(a: AdcShown, kind: AdcChartKind, words: AdcWords, view?: ChartView, look?: AdcLook): ((theme: ChartTheme, width: number, height: number) => DisplayList) | null {
+/** P6c-2: the input an ADC figure is built from (no pick, no hover), also the Python figure's (pyspec/adc.ts). */
+export function adcFigureInput(a: AdcShown, kind: AdcChartKind, words: AdcWords, view?: ChartView, look?: AdcLook): ((theme: ChartTheme, width: number, height: number) => AdcChartInput) | null {
   const r = a.result;
   if (!r || (kind === 'hist' && !r.histogram)) return null;
   const data = adcChartData(r, a.line, a.k);
+  return (theme, width, height) => ({ width, height, kind, data, theme, colour: a.colour, words, pick: null, hover: null, view, style: look?.style, names: look?.names });
+}
+
+/** L11c: a chart of an ADC test as an export draws it (no pick, no hover), for the figure slot and the report. */
+export function adcFigureBuild(a: AdcShown, kind: AdcChartKind, words: AdcWords, view?: ChartView, look?: AdcLook): ((theme: ChartTheme, width: number, height: number) => DisplayList) | null {
+  const input = adcFigureInput(a, kind, words, view, look);
   // V4b-2: with the looks and the legend (at its place on screen; the report's automatic).
-  return (theme, width, height) => listWithLegend(adcList({ width, height, kind, data, theme, colour: a.colour, words, pick: null, hover: null, view, style: look?.style, names: look?.names }), theme, look?.style, look?.place, legendMeasure(theme), legendMore());
+  return input && ((theme, width, height) => listWithLegend(adcList(input(theme, width, height)), theme, look?.style, look?.place, legendMeasure(theme), legendMore()));
 }
 
 /** L11c: the file stem of an ADC chart: `<log>_code_histogram` or `<log>_transition_levels`. */

@@ -17,6 +17,7 @@ import { showSweep } from './ui-overview.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { closeTheory, openTheory } from './ui-theory.mjs';
 import { headEditA11y } from './ui-headedit.mjs';
+import { figA11y } from './ui-figexport.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const AXE_PATH = join(here, '..', 'plotter', 'node_modules', 'axe-core', 'axe.min.js');
@@ -213,6 +214,10 @@ export async function areaA11y(browser, base, flags, h) {
     await page.waitForSelector('[role=menu]', { timeout: 5000 });
     const menuHard = await scan(page, theme, 'Export menu');
     await page.keyboard.press('Escape');
+    await settle(page, 150);
+    // P6c-2: the dialog Figure for publication… from Export ▾: axe, a Tab walk kept inside with rings, Escape back.
+    const fg = await figA11y(page, theme, scan);
+    ok(fg.opened && fg.hard === 0 && fg.reached && fg.rings && fg.inside && fg.back, `${theme}: the figure dialog has no serious or critical axe violation, Tab stays inside it and reaches the preset, DPI, every format, Copy Python and Close (its buttons with a focus ring), Escape gives the focus back to Export ▾`, JSON.stringify(fg));
     await settle(page, 150);
     // H2b: the headline's Customize…, a tile's menu and Limit…; Pass and Fail in words on their tiles.
     const he = await headEditA11y(page, theme, scan, COLOUR_JS);

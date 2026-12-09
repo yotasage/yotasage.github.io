@@ -106,6 +106,11 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
 
 - **Export menu**: the tables as CSV or TSV, every chart as PNG, SVG or PDF, a one-page report (PDF or HTML) with each
   file's SHA-256, the levels over time as a CSV the Plotter opens, and a Python script that recomputes the table.
+- **A figure for a paper**: on a chart's export button (or Export ▾), choose **Figure for publication…**. Pick a
+  journal's preset (IEEE one or two columns, ACS, Elsevier, Nature, a thesis page or a slide) or type your own size, text
+  size, line width and DPI; the preview shows the figure at its printed size. Save it as PNG, SVG or PDF, as a Python
+  (matplotlib) script that draws the same chart from its data, or all of them with the data as a ZIP; Copy Python puts
+  the script on the clipboard. The setup is the Plotter's too, and is kept in this browser; Reset goes back to the Default.
 - **Session file** and **settings link**: save everything to open later, or share the settings without the data.
 - The settings are kept in this browser, and "Continue where you left off" opens the last files again.
 

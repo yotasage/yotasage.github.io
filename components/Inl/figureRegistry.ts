@@ -4,6 +4,9 @@
  * it when it goes; the Export menu and the charts' own export buttons read them here.
  */
 import type { FigureSize, FigureSource } from '../../lib/inl/export/figures';
+import type { ChartTheme } from '../../lib/inl/chart/theme';
+import type { FigureInput } from '../../lib/inl/export/pyspec/index';
+import type { PyExtras } from '../../lib/inl/export/pyspec/common';
 
 /** L11c: `adc` is the ADC box's chart (the tab shown). */
 export type FigureSlot = 'overview' | 'settling' | 'chart' | 'adc';
@@ -15,6 +18,11 @@ export type FigureSlot = 'overview' | 'settling' | 'chart' | 'adc';
 export interface Figure extends FigureSource {
   /** The file name's stem (made safe on download) and the PDF's title. */
   name: string;
+  /**
+   * P6c-2 (D55): the chart's input at `size` with its family and the notes and legend place as on screen, for the
+   * Python figure (pyspec/index.ts `figureSpec`); absent for a chart without one (the settling chart).
+   */
+  py?(theme: ChartTheme, size: FigureSize): [FigureInput, PyExtras?];
 }
 
 const figures = new Map<FigureSlot, Figure>();

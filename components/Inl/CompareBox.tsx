@@ -216,7 +216,8 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     const c = compareList(input, L);
     pv.drawn(c.panels, c.list.items);
     // L9a: the same chart for an export, at the print size and without pick or hover.
-    setFigure('chart', { name: `${source?.name ?? 'inl'} ${kind}`, size: CHART_SIZE, build: (th, sz) => lg.figure(compareList({ ...input, width: sz.width, height: sz.height, theme: th, pick: null, hover: null}), th) });
+    const ci = (th: CompareInput['theme'], sz: { width: number; height: number }): CompareInput => ({ ...input, width: sz.width, height: sz.height, theme: th, pick: null, hover: null });
+    setFigure('chart', { name: `${source?.name ?? 'inl'} ${kind}`, size: CHART_SIZE, build: (th, sz) => lg.figure(compareList(ci(th, sz)), th), py: (th, sz) => [{ family: 'compare', input: ci(th, sz) }, { legend: lg.place }] });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, input.theme)] });
     const d = el.dataset;

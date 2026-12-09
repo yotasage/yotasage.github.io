@@ -19,7 +19,7 @@ import { adcChartData, adcCodeAt, adcLayout, adcList, type AdcChartKind } from '
 import { useI18n } from '../../lib/ui/i18n';
 import { signed } from './format';
 import { levelText, type AdcShown } from './adcView';
-import { adcChartWords, adcFigureBuild, adcFigureName } from './adcFigure';
+import { adcChartWords, adcFigureBuild, adcFigureInput, adcFigureName } from './adcFigure';
 import { CHART_SIZE, setFigure } from './figureRegistry';
 import FigureButton from './FigureButton';
 import { isAdcTarget, onChartRequest } from './chartLink';
@@ -80,8 +80,10 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
 
   // L11c: the chart shown as the figure slot `adc` (print look, no pick or hover), gone with the box.
   useEffect(() => {
-    const build = adcFigureBuild(shown, kind, words, view, { style: lg.style, names: lg.names, place: lg.place });
-    setFigure('adc', build ? { name: adcFigureName(shown, kind), size: CHART_SIZE, build: (theme, sz) => build(theme, sz.width, sz.height) } : null);
+    const look = { style: lg.style, names: lg.names, place: lg.place };
+    const build = adcFigureBuild(shown, kind, words, view, look);
+    const input = adcFigureInput(shown, kind, words, view, look);
+    setFigure('adc', build && input ? { name: adcFigureName(shown, kind), size: CHART_SIZE, build: (theme, sz) => build(theme, sz.width, sz.height), py: (theme, sz) => [{ family: 'adc', input: input(theme, sz.width, sz.height) }, { legend: lg.place }] } : null);
   }, [shown, kind, words, view, lg.style, lg.names, lg.place]);
   useEffect(() => () => setFigure('adc', null), []);
 

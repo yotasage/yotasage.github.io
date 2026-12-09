@@ -67,6 +67,15 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   or the kept settings, and are drawn in figure exports and in the report's INL and DNL charts. A marker whose code or
   trace is gone is drawn nowhere and named on a line under the chart with a Delete button. Charts without notes yet
   (BL433) show the note tools off in Notes ▾ with a title saying so; the Sweep's marker is off (its x is time, not codes).
+- **Figure for publication…** (P6c-2, D54): the last item of each chart's export button (the Sweep's too) and one per figure in
+  Export ▾ open a dialog (loaded on first use, "Loading the figure dialog…" on the status line after 150 ms; the focus
+  moves in, Tab stays inside, Escape or Close gives it back to the button that opened it; a bottom sheet on a phone).
+  Left: the plotter's setup fields (preset, size and unit, text and line points, DPI, font), shared with the plotter and
+  kept; any edit makes the setup Custom, Reset is the Default (No forced modes), and a line under them says the size,
+  text size and the PNG's pixels and DPI made. Right: the preview, the PNG's own drawing at 96 DPI, at its printed size
+  or shrunk to fit with the percentage said. Under them PNG, SVG, PDF, Python, ZIP of all and Copy Python; each file's
+  wait is on the status line and, after 150 ms, in the dialog's status (the ZIP counts its five files), then "Saved …".
+  The Default draws the drawn files at the chart's own size, as the one-click exports, which stay as they were.
 - **Legend and Traces ▾** (V4b-2, D36, D37): one legend per chart drawn in its canvas over the room of all its panels,
   in the corner with the least data (an occupancy grid of the drawn items) or where it was dragged (kept per chart kind
   as a share of the room left). A click on a name hides or shows the trace (hidden ones stay listed at 35 % opacity), a

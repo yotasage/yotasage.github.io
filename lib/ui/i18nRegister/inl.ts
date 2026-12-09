@@ -2,7 +2,7 @@
 // pages/inl-dnl/main.tsx imports this file. V6d (B-JS): English at once, Norwegian (the `<stem>Nb.ts` files) loaded
 // only when Norwegian is chosen, as the plotter's (P5, registerI18nNbLoader); until it arrives the page reads English.
 // The words only the parts loaded on first use show (inlLater.ts, inlLater2.ts) are registered in English by those
-// parts (lib/ui/i18nRegister/inlLater.ts), the headline tiles' (inlHeadView.ts, H1) by the strip's chunk, the trace inspector's (inlLooks2.ts, P5b) by its part `look`, the Export menu items' (inlExportMenu.ts, P6c-1) by its part `exportMenu`, the annotations' (inlNotes.ts, P5b) by the notes and the exports. The theory's own words (inlTheory.ts, inlTheory2.ts) are registered by
+// parts (lib/ui/i18nRegister/inlLater.ts), the headline tiles' (inlHeadView.ts, H1) by the strip's chunk, the trace inspector's (inlLooks2.ts, P5b) by its part `look`, the Export menu items' (inlExportMenu.ts, P6c-1) by its part `exportMenu`, the figure dialog's (inlFig.ts with inlFigNb.ts, both languages, P6c-2) by its part `figExport`, the annotations' (inlNotes.ts, P5b) by the notes and the exports. The theory's own words (inlTheory.ts, inlTheory2.ts) are registered by
 // components/Inl/Theory.tsx, which loads on the Theory panel's first opening. With "module": "node16" our own files need the `@ts-expect-error` on `import()`
 // (CLAUDE.md).
 import { registerI18n, registerI18nNbLoader } from '../i18nCore';

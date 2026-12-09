@@ -14,8 +14,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.exp.sessionApplied': 'Økt {name} er brukt.',
   'inl.exp.undoSession': 'Økt {name}',
   'inl.exp.undoLink': 'Innstillinger fra en lenke',
-  'inl.exp.failed': 'Eksporten ble ikke ferdig: {why}.',
-  'inl.exp.saved': '{name} er lagret.',
   'inl.exp.close': 'Lukk meldingen',
   'inl.wait.export': 'Skriver {name}',
 };

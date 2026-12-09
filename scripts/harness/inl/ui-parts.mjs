@@ -126,6 +126,21 @@ export async function areaParts(browser, base, flags, h) {
     const exGone = await loading(page, 'exportMenu');
     ok(items && !exGone.there && exGone.status === '' && exAfter.n >= 10 && /^inl-exp-/.test(exAfter.focus) && exAfter.inside, 'parts: then the items, the first one focused, the menu inside the window and the wait gone', JSON.stringify({ ...exAfter, exGone }));
     await page.keyboard.press('Escape');
+
+    // P6c-2: the dialog "Figure for publication…" (part figExport): its wait on the status line only, then the dialog.
+    await page.click('[data-testid=inl-chart-export]');
+    await page.click('[data-testid=inl-chart-export-pub]');
+    const fx = await watch(page, 'figExport', 600);
+    const fxEarly = fx.filter((s) => s.at < 120);
+    const fxLater = fx.filter((s) => s.at >= 350);
+    ok(fxEarly.length > 0 && fxEarly.every((s) => s.status === ''), 'parts: the figure dialog shows no wait under 150 ms', JSON.stringify(fxEarly.slice(0, 2)));
+    ok(fxLater.length > 0 && fxLater.every((s) => /Loading the figure dialog…/.test(s.status)), 'parts: then "Loading the figure dialog…" on the status line', JSON.stringify(fxLater.slice(-1)));
+    const dlg = await page.locator('[data-testid=inl-fig]').waitFor({ timeout: 6000 }).then(() => true, () => false);
+    await page.waitForFunction(() => document.querySelector('[data-testid=inl-fig]')?.contains(document.activeElement), null, { timeout: 3000 }).catch(() => {});
+    const fxAfter = await page.evaluate(() => document.querySelector('[data-testid=inl-fig]')?.contains(document.activeElement) ?? false);
+    const fxGone = await loading(page, 'figExport');
+    ok(dlg && fxAfter && fxGone.status === '', 'parts: then the dialog with the focus inside and the wait gone', JSON.stringify({ dlg, fxAfter, fxGone }));
+    await page.keyboard.press('Escape');
     ok(o.rec.errors.length === 0, 'parts: no page errors (slowed)', o.rec.errors.join(' | '));
     await o.context.close();
   }

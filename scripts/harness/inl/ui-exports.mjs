@@ -6,12 +6,13 @@
 // and the settling chart export SVG (XML with text, paths and the embedded font), PNG (not blank) and PDF (%PDF with an
 // embedded FontFile2); a session saved, the page opened again, the session and the files opened give the same tiles;
 // a settings link opened gives the same settings on the files opened next; malformed sessions and links are refused
-// with a message. Called by ui.mjs with its helpers.
+// with a message. P6c-2: the dialog "Figure for publication…" (ui-figexport.mjs). Called by ui.mjs with its helpers.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tab, waitBox } from './ui-compare.mjs';
 import { offered } from './ui-strip.mjs';
+import { figExportFlow } from './ui-figexport.mjs';
 
 const KINDS = ['transfer', 'inl', 'dnl', 'hist', 'runs', 'drift', 'logs', 'pair', 'noise', 'updown'];
 
@@ -319,6 +320,9 @@ export async function areaExports(browser, base, flags, h) {
   const sj = await untilMsg(m.page, (q) => q.kind === 'error' && /junk\.json/.test(q.text));
   ok(sj.ok, 'a session that is not JSON is refused', sj.m?.text);
   await m.context.close();
+
+  // P6c-2: the dialog Figure for publication… (ui-figexport.mjs).
+  await figExportFlow(browser, base, { ...h, flags });
 
   const a0p = join(ownerDir, 'A0.CSV');
   const b0p = join(ownerDir, 'B0.CSV');

@@ -150,7 +150,8 @@ export function roughMeasure(text: string, css: string): number {
   return text.length * (m ? Number(m[1]) : 10) * 0.55;
 }
 
-async function png(list: DisplayList, set: PubFontSet, scale: number): Promise<Blob> {
+/** The figure as a PNG at `scale` pixels per unit (no DPI chunk: the canvas encoder writes none). */
+export async function figurePng(list: DisplayList, set: PubFontSet, scale: number): Promise<Blob> {
   await registerCanvasFaces(set);
   const cv = document.createElement('canvas');
   cv.width = Math.min(PNG_MAX_SIDE, Math.max(1, Math.round(list.width * scale)));
@@ -192,7 +193,7 @@ export async function figureBlob(src: FigureSource, format: FigureFormat, title:
   const set = await pubFont(lay.font);
   const list = figureList(src, { ...LIGHT_THEME, sans: set.css, mono: set.css }, lay);
   if (format === 'svg') return new Blob([figureSvg(list, set, lay.ptPerUnit)], { type: 'image/svg+xml' });
-  if (format === 'png') return png(list, set, lay.pngScale);
+  if (format === 'png') return figurePng(list, set, lay.pngScale);
   const bytes = await figurePdf(list, set, title, lay.ptPerUnit);
   return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' });
 }

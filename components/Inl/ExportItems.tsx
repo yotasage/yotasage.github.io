@@ -7,6 +7,8 @@
  * log shown (`adc`) adds its Codes as CSV/TSV and its code histogram as CSV, the ADC box's chart (slot `adc`) its
  * PNG/SVG/PDF, and the report also opens when only ADC tests have results. When the items arrive after the menu opened
  * (`late`), they take the focus and keep the popup inside the window as ToolbarMenu does when they are there at once.
+ * P6c-2: each figure also has "<figure>: figure for publication…" (`inl-exp-fig-<slot>-pub`), opening the dialog (FigureButton.tsx `openFigExport`);
+ * `FigureItems` are the charts' export buttons' items (FigureButton.tsx), loaded with this part.
  */
 import { useEffect, useLayoutEffect, useReducer, useRef } from 'react';
 import '../../lib/ui/i18nRegister/inlExportMenu';
@@ -14,6 +16,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { MenuItem, MenuSeparator } from '../Plotter/ToolbarMenu';
 import { figureOf, onFigures, type FigureSlot } from './figureRegistry';
 import { exportRun, type ExportMenuProps, type RunModule } from './ExportMenu';
+import { openFigExport } from './FigureButton';
 
 const FORMATS = ['png', 'svg', 'pdf'] as const;
 const ITEMS = '[role=menuitem]:not([disabled])';
@@ -25,10 +28,8 @@ export interface ExportItemsProps extends Omit<ExportMenuProps, 'msg' | 'openSes
   late: boolean;
 }
 
-export function ExportItems({ x, sources, source, adc, adcAll, view, setMsg, pickSession, late }: ExportItemsProps) {
-  const { t, locale: lang } = useI18n();
-  const [, bump] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => onFigures(bump), []);
+/** Items that arrived after their menu opened: the first focused, the popup kept inside the window (a hidden mark's parent). */
+function useLate(late: boolean) {
   const mark = useRef<HTMLSpanElement | null>(null);
   useLayoutEffect(() => {
     const pop = mark.current?.parentElement;
@@ -38,6 +39,57 @@ export function ExportItems({ x, sources, source, adc, adcAll, view, setMsg, pic
     const a = document.activeElement;
     if (!a || a === document.body || a === pop || a.getAttribute('aria-controls') === pop.id) pop.querySelector<HTMLElement>(ITEMS)?.focus();
   }, [late]);
+  // P6c-2: a menu taller than the room under its button scrolls inside the window (it holds every figure's items).
+  useEffect(() => {
+    const pop = mark.current?.parentElement;
+    if (!pop) return undefined;
+    const id = requestAnimationFrame(() => {
+      const r = pop.getBoundingClientRect();
+      const room = Math.floor(window.innerHeight - r.top - 4);
+      if (r.bottom > window.innerHeight - 4 && room >= 120) {
+        pop.style.maxHeight = `${room}px`;
+        pop.style.overflowY = 'auto';
+      }
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return mark;
+}
+
+/** A chart's export button's outcome (FigureButton.tsx keeps it on the button). */
+export interface FigState {
+  kind: 'done' | 'error';
+  text: string;
+}
+
+/** P6c-2: the items of a chart's export button (FigureButton.tsx): PNG, SVG, PDF, then "Figure for publication…". */
+export function FigureItems({ slot, testId, setState, late }: { slot: FigureSlot; testId: string; setState(s: FigState | null): void; late: boolean }) {
+  const { t } = useI18n();
+  const mark = useLate(late);
+  const save = (fmt: (typeof FORMATS)[number]) => {
+    setState(null);
+    void exportRun()
+      .then((m) => m.saveFigure(slot, fmt))
+      .then((name) => setState({ kind: 'done', text: t('inl.exp.saved', { name }) }))
+      .catch((e: unknown) => setState({ kind: 'error', text: t('inl.exp.failed', { why: e instanceof Error ? e.message : String(e) }) }));
+  };
+  return (
+    <>
+      <span ref={mark} hidden />
+      {FORMATS.map((fmt) => (
+        <MenuItem key={fmt} onSelect={() => save(fmt)} testId={`${testId}-${fmt}`}>{fmt.toUpperCase()}</MenuItem>
+      ))}
+      <MenuSeparator />
+      <MenuItem onSelect={() => openFigExport(slot)} testId={`${testId}-pub`}>{t('inl.exp.pub')}</MenuItem>
+    </>
+  );
+}
+
+export function ExportItems({ x, sources, source, adc, adcAll, view, setMsg, pickSession, late }: ExportItemsProps) {
+  const { t, locale: lang } = useI18n();
+  const [, bump] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => onFigures(bump), []);
+  const mark = useLate(late);
 
   const ready = x.phase === 'ready' && !!x.result;
   const adcReady = x.phase === 'ready' && !!adc?.result;
@@ -87,11 +139,14 @@ export function ExportItems({ x, sources, source, adc, adcAll, view, setMsg, pic
       <MenuItem onSelect={() => run((m) => m.saveLevels(x, sources))} disabled={!ready} title={t('inl.exp.levelsTitle')} testId="inl-exp-levels">{t('inl.exp.levelsCsv')}</MenuItem>
       <MenuSeparator />
       {figs.flatMap((f) =>
-        FORMATS.map((fmt) => (
-          <MenuItem key={`${f.slot}-${fmt}`} onSelect={() => run((m) => m.saveFigure(f.slot, fmt))} testId={`inl-exp-fig-${f.slot}-${fmt}`}>
-            {t('inl.exp.as', { what: f.label, format: fmt.toUpperCase() })}
-          </MenuItem>
-        )),
+        [
+          ...FORMATS.map((fmt) => (
+            <MenuItem key={`${f.slot}-${fmt}`} onSelect={() => run((m) => m.saveFigure(f.slot, fmt))} testId={`inl-exp-fig-${f.slot}-${fmt}`}>
+              {t('inl.exp.as', { what: f.label, format: fmt.toUpperCase() })}
+            </MenuItem>
+          )),
+          <MenuItem key={`${f.slot}-pub`} onSelect={() => openFigExport(f.slot)} testId={`inl-exp-fig-${f.slot}-pub`}>{t('inl.exp.pubOf', { what: f.label })}</MenuItem>,
+        ],
       )}
       {figs.length > 0 && <MenuSeparator />}
       <MenuItem onSelect={() => run((m) => m.saveReport(x, sources, adcAll, 'pdf', t, lang))} disabled={!reportReady} title={t('inl.exp.reportTitle')} testId="inl-exp-report-pdf">{t('inl.exp.reportPdf')}</MenuItem>

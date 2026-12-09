@@ -15,8 +15,6 @@ export const en = {
   'inl.exp.sessionApplied': 'Session {name} applied.',
   'inl.exp.undoSession': 'Session {name}',
   'inl.exp.undoLink': 'Settings from a link',
-  'inl.exp.failed': 'The export did not finish: {why}.',
-  'inl.exp.saved': '{name} saved.',
   'inl.exp.close': 'Close message',
   'inl.wait.export': 'Writing {name}',
 };
