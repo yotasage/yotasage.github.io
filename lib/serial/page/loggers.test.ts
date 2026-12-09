@@ -5,7 +5,7 @@ import { suggestRule } from '../logger/suggest';
 import { SENT } from '../store';
 import { euZone } from '../logger/testkit';
 import {
-  cleanSpec, newLoggerId, planLoggers, placedSpec, readLoggers, recordEntry, suggestedEntry, uniqueName, workerSpec, writeLoggers,
+  cleanSpec, effectiveDest, newLoggerId, planLoggers, placedSpec, readLoggers, recordEntry, suggestedEntry, uniqueName, workerSpec, writeLoggers,
   type LoggerEntry, type Placed,
 } from './loggers';
 import { csvSample, previewLogger, specPatterns, type PreviewLine } from './loggerPreview';
@@ -180,4 +180,22 @@ test('loggers: a saved spec has no empty steps, patterns, throttles or rotations
   assert.deepEqual(cleanSpec({ name: 'a', format: 'text', rule: { steps: [{ kind: 'include', text: '' }] }, capture: { kind: 'regex', pattern: '' }, columns: ['time'] }), { name: 'a', format: 'text' });
   const e: LoggerEntry = { id: 'l1', port: 'p', portName: 'P', spec, on: true, colour: '#123456', dest: 'browser' };
   assert.deepEqual(readLoggers(writeLoggers([e])), [e]);
+});
+
+test('loggers: a destination change is a dest op, never a new file; the kept form keeps it; Firefox gets downloads (S5e1)', () => {
+  const e = suggestedEntry([], sugg(), port, '#0072b2');
+  const open = (k: string) => (k === port.key ? 'dev-lab-board' : null);
+  const used = new Set<string>();
+  const add = planLoggers([{ ...e, dest: 'folder' }], new Map(), open, used)[0];
+  assert.equal(add.op === 'add' && add.dest, 'folder');
+  const placed = new Map<string, Placed>([[e.id, { key: 4, source: 'dev-lab-board', spec: placedSpec(e, 'dev-lab-board'), on: true, dest: 'browser' }]]);
+  assert.deepEqual(planLoggers([{ ...e, dest: 'folder' }], placed, open, used), [{ op: 'dest', id: e.id, key: 4, dest: 'folder' }]);
+  assert.deepEqual(planLoggers([{ ...e, dest: 'folder' }], placed, open, used, (x) => effectiveDest(x.dest, false)), [{ op: 'dest', id: e.id, key: 4, dest: 'download' }]);
+  assert.deepEqual(planLoggers([e], placed, open, used), []);
+  assert.equal(effectiveDest('folder', true), 'folder');
+  assert.equal(effectiveDest('download', true), 'download');
+  for (const dest of ['folder', 'download'] as const) assert.equal(readLoggers(writeLoggers([{ ...e, dest }]))[0].dest, dest);
+  const odd = JSON.parse(writeLoggers([e]));
+  odd.list[0].dest = 'cloud';
+  assert.equal(readLoggers(JSON.stringify(odd))[0].dest, 'browser');
 });

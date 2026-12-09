@@ -259,7 +259,7 @@ export type Command =
   | { type: 'flag'; id: string; n: number; mask: number; on: boolean }
   | { type: 'note'; id: string; text: string; flags?: number }
   | { type: 'rows'; req: number; id: string; from: number; to: number }
-  | { type: 'logger'; req: number; op: 'add'; key: number; spec: LoggerSpec; held?: number }
+  | { type: 'logger'; req: number; op: 'add'; key: number; spec: LoggerSpec; held?: number; dest?: Dest }
   | { type: 'logger'; req: number; op: LoggerOp; key: number }
   | { type: 'find'; qid: number; id: string; query: Query }
   | { type: 'filter'; qid: number; id: string; filters: { query: Query; mode: FilterMode }[]; from?: number }
@@ -268,6 +268,10 @@ export type Command =
   | { type: 'folder'; req: number; handle: FileSystemDirectoryHandle | null }
   | { type: 'folderResume'; req: number }
   | { type: 'dest'; dest: Dest }
+  /** S5e1: a logger's destination for its new files and its open one (one with parts in the folder ends there). */
+  | { type: 'loggerDest'; key: number; dest: Dest }
+  /** S5e1: a journal file the page settled: downloaded or saved to the folder (`done`, as `target`), or deleted. */
+  | { type: 'entry'; req: number; op: 'done' | 'forget'; id: string; target?: string }
   | { type: 'ack'; seq: number }
   | { type: 'frame'; ms: number }
   | { type: 'ping'; n: number }

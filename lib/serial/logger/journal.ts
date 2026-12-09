@@ -9,7 +9,7 @@
 
 import type { ClockPair, LogFormat } from './format';
 import type { CloseReason, LogFile, LogSink } from './sink';
-import { syncHandle, type DirLike, type SyncHandle } from './files';
+import { removeIfThere, syncHandle, type DirLike, type SyncHandle } from './files';
 
 /** Where a file goes besides the journal: nowhere (kept in the browser), a picked folder (copy.ts), a download. */
 export type Dest = 'browser' | 'folder' | 'download';
@@ -146,6 +146,8 @@ export class Journal implements LogSink {
   manifests = 0;
   lost = 0;
   dest: Dest;
+  /** A new file's destination by its logger (the page's per-logger "Saves to", S5e1); `dest` when it gives none. */
+  destOf: ((file: LogFile) => Dest | undefined) | null = null;
   private readonly started: number;
   private readonly flushMs: number;
   private readonly manifestMs: number;
@@ -229,7 +231,7 @@ export class Journal implements LogSink {
     const entry: JournalEntry = {
       id: '', name: file.name, logger: file.logger, loggerId: file.loggerId, format: file.format, index: file.index,
       pair: { stamp: file.pair.stamp, wall: file.pair.wall }, stamp: file.stamp, wall: file.wall, state: 'open', reason: null,
-      bytes: 0, records: 0, dest: this.dest, target: '', copied: 0, parts: 0, done: false, updated: now, ended: 0, error: null,
+      bytes: 0, records: 0, dest: this.destOf?.(file) ?? this.dest, target: '', copied: 0, parts: 0, done: false, updated: now, ended: 0, error: null,
     };
     let release!: () => void;
     const released = new Promise<void>((r) => (release = r));
@@ -487,6 +489,22 @@ export class Journal implements LogSink {
     entry.dest = dest;
     entry.updated = this.wall();
     this.writeManifest();
+  }
+
+  /** The entry of a journal file by its id (`j000001`), or undefined. */
+  entry(id: string): JournalEntry | undefined {
+    return this.entries.find((e) => e.id === id);
+  }
+
+  /** Removes a closed entry whose handle is released, with its journal file (the Logs list's Delete, S5e1). False
+   * while it is open or still held. */
+  async forget(entry: JournalEntry): Promise<boolean> {
+    const i = this.entries.indexOf(entry);
+    if (i < 0 || entry.state === 'open' || this.byId.has(entry.id)) return false;
+    this.entries.splice(i, 1);
+    this.writeManifest();
+    await removeIfThere(this.dir, entry.id);
+    return true;
   }
 
   /** Flushes and closes every handle and releases the lock. Open entries stay 'open' in the manifest, as after a

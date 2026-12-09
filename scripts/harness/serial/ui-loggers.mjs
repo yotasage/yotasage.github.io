@@ -364,6 +364,8 @@ export async function runLoggers(browser, base, bundle) {
     record(G, 'undo and redo of start and stop', !!(s1 && s2 && s3 && s4 && s5), [s1, s2, s3, s4, s5].map((x) => (x ? 'ok' : 'no')).join(' '));
 
     await page.click(`${row(rawId)} [data-testid=serial-logger-delete]`);
+    // S5e1: a raw logger's lines kept only in this browser ask first (area logs checks the question)
+    if (await page.waitForSelector('[data-testid=serial-remove-go]', { state: 'visible', timeout: 1500 }).catch(() => null)) await page.click('[data-testid=serial-remove-go]');
     const d1 = await waitFor(page, async () => !(await list(page)).some((e) => e.id === rawId) && !(await placed(page)).some((p) => p.id === rawId), 3000);
     await undo();
     const d2 = await waitFor(page, async () => (await list(page)).some((e) => e.id === rawId) && (await page.isVisible(row(rawId))), 3000);

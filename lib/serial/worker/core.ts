@@ -10,7 +10,7 @@ import { LineSplitter } from '../lines';
 import { LoggerSet, type Logger } from '../logger/logger';
 import { DeviceTimeRule } from '../logger/capture';
 import type { LogSink } from '../logger/sink';
-import { Journal, type JournalEntry } from '../logger/journal';
+import { Journal, type Dest, type JournalEntry } from '../logger/journal';
 import { DiskCopy } from '../logger/copy';
 import { asDir, serialRoot, type DirLike } from '../logger/files';
 import { PortManager, type SerialLike } from '../ports';
@@ -85,6 +85,9 @@ export class SerialCore {
   private set = new LoggerSet({ sink: DISCARD });
   private readonly loggers = new Map<number, Logger>();
   private readonly keys = new Map<Logger, number>();
+  /** S5e1: each logger's destination by its LoggerSet id (the journal's destOf). */
+  private readonly dests = new Map<number, Dest>();
+  private adding: Dest | undefined = undefined;
   private readonly valueTimes = new Map<number, number>();
   private journal: Journal | null = null;
   private copy: DiskCopy | null = null;
@@ -163,6 +166,7 @@ export class SerialCore {
       try {
         const j = await Journal.start(await (this.env.root ?? serialRoot)(), { dest: cmd.dest });
         j.listen((e) => this.storageEvent(e as StorageEvent));
+        j.destOf = (f) => this.dests.get(f.loggerId) ?? this.adding;
         this.journal = j;
       } catch (e) {
         storage = errorOf(e).message;
@@ -323,6 +327,11 @@ export class SerialCore {
         return;
       case 'dest':
         if (this.journal) this.journal.dest = cmd.dest;
+        return;
+      case 'loggerDest':
+        return this.loggerDest(cmd.key, cmd.dest);
+      case 'entry':
+        void this.entryOp(cmd).then((v) => this.reply(cmd.req, v), (e) => this.fail(cmd.req, e));
         return;
       case 'frame':
         return this.frame(cmd.ms);
@@ -560,14 +569,23 @@ export class SerialCore {
   private loggerOp(cmd: Extract<Command, { type: 'logger' }>): void {
     if (cmd.op === 'add') {
       if (this.loggers.has(cmd.key)) throw new Error(`Logger ${cmd.key} exists.`);
-      const lg = this.set.add(cmd.spec);
+      // A logger that starts at once opens its file inside add(), before its id is known: destOf reads `adding`.
+      this.adding = cmd.dest;
+      let lg: Logger;
+      try {
+        lg = this.set.add(cmd.spec);
+      } finally {
+        this.adding = undefined;
+      }
       this.loggers.set(cmd.key, lg);
       this.keys.set(lg, cmd.key);
+      if (cmd.dest) this.dests.set(lg.id, cmd.dest);
       if (cmd.held && lg.state === 'running') lg.hold({ kind: 'restart', ms: cmd.held });
     } else {
       const lg = this.logger(cmd.key);
       if (cmd.op === 'remove') {
         this.set.remove(lg);
+        this.dests.delete(lg.id);
         this.loggers.delete(cmd.key);
         this.keys.delete(lg);
         this.valueTimes.delete(cmd.key);
@@ -580,6 +598,30 @@ export class SerialCore {
     this.loggersDirty = true;
     this.schedule();
     this.reply(cmd.req);
+  }
+
+  /** S5e1: a logger's destination; its open file follows unless it already has parts in the folder (it is finished
+   * there, so no parts folder is left behind). */
+  private loggerDest(key: number, dest: Dest): void {
+    const lg = this.logger(key);
+    this.dests.set(lg.id, dest);
+    const j = this.journal;
+    if (!j) return;
+    for (const e of j.entries) {
+      if (e.loggerId !== lg.id || e.state !== 'open' || e.dest === dest) continue;
+      if (e.dest === 'folder' && e.parts > 0) continue;
+      j.setDest(e, dest);
+    }
+    if (dest === 'folder') void this.copy?.copyNow();
+  }
+
+  private async entryOp(cmd: Extract<Command, { type: 'entry' }>): Promise<boolean> {
+    const j = this.journal;
+    const e = j?.entry(cmd.id);
+    if (!j || !e) return false;
+    if (cmd.op === 'forget') return j.forget(e);
+    j.markDone(e, cmd.target ?? e.target);
+    return true;
   }
 
   private storageEvent(e: StorageEvent): void {
@@ -597,8 +639,12 @@ export class SerialCore {
       j.dest = 'browser';
       return this.reply(req);
     }
-    j.dest = 'folder';
-    for (const e of j.entries) if (e.state === 'open' && e.dest === 'browser') j.setDest(e, 'folder');
+    // Without per-logger destinations (S4b's callers) every file goes to the folder; with them (the page, S5e1) each
+    // logger's own choice stands and the folder only starts the copy.
+    if (!this.dests.size) {
+      j.dest = 'folder';
+      for (const e of j.entries) if (e.state === 'open' && e.dest === 'browser') j.setDest(e, 'folder');
+    }
     const progress = (entry: JournalEntry, ev: StorageEvent) => {
       this.progress.set(entry.id, ev);
       this.other = true;

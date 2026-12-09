@@ -245,6 +245,18 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   (`TILES_CODEC` for `serial.tiles`); `tiles.ts` gains `windowMs`, `hide`, `WINDOWS`, `TILE_STATS`, `windowOf`,
   `countOf`; `undo.ts` gains `UndoHistory.join`; `settings.ts` gains the parts `tiles` and `awake`; test
   `page/values.test.ts`. Harness `ui-values.mjs` (area `values`).
+- S5e1, storage: `useLogs.ts` (the folder kept in IndexedDB and posted to the worker while granted, Reconnect, the
+  copy's waits, Firefox's downloads, the Logs list, `window.__serialLogs`; D180–D191; used by `useLoggers` as
+  `lo.logs`); `LogsPanel.tsx` (Logs folded under Loggers: folder line, rows, Download, Save to folder, Delete with its
+  question, `timeText`); `LogsFolder.tsx` (`DestSection` for the editor's Saves to, `ReconnectBar`, `FolderAsk` on the
+  toolbar, `NoteText`, `RemoveQuestion`); `styles/SerialLogs.module.css`; `lib/ui/i18n/serialLogs.ts`. lib:
+  `page/folder.ts` (`loadFolder`, `saveFolder`, `folderPermission`, `pickFolder`, `FOLDER_DB`), `page/logs.ts`
+  (`LogRow`, `LogStatus`, `liveStatus`, `logRows`, `rowActions`, `unsavedLines`); `page/loggers.ts` gains `LoggerDest`
+  with folder and download, `LOGGER_DESTS`, `effectiveDest`, `Placed.dest`, the plan's `dest` op. Engine:
+  `Journal.destOf`, `entry`, `forget`; protocol `logger add … dest`, `loggerDest`, `entry`; `SerialClient.addLogger(spec,
+  dest)`, `loggerDest`, `entryDone`, `forgetEntry`. Tests `worker/dest.test.ts`, `page/logs.test.ts`. Harness
+  `ui-logs.mjs` (area `logs`), `ui-folder.mjs` (area `folder`, Edge by path; storage.mjs exports `launch`, `dialog`,
+  `close`, `DISK`, `MARKER`; folder-dialog.ps1 gains mode `front` and lists the buttons it saw on NO_BUTTON).
 
 ## lib/serial/page/ — logic for the page steps (S5p) and shared parts
 

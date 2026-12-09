@@ -77,7 +77,7 @@ export async function startSite(given) {
  * the browser's own away), the latency probe, the clipboard and the recorders. `probe`: installs
  * `window.__serialProbe` before the page's scripts (terminalView.ts reads it once).
  */
-export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, serial = true, probe = false, theme = 'light', bundle } = {}) {
+export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, serial = true, probe = false, theme = 'light', bundle, init } = {}) {
   const context = await browser.newContext({ viewport });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   if (serial) await installFakeSerial(context, { bundle });
@@ -92,6 +92,8 @@ export async function openArea(browser, base, area, { viewport = { width: 1440, 
     }
     if (pr) window.__serialProbe = { lat: [], last: -1 };
   }, [theme, probe]);
+  // S5e1: a script of the area's own before the page's (`logs` hides the folder picker as Firefox has none).
+  if (init) await context.addInitScript(init);
   const page = await context.newPage();
   page.on('pageerror', (e) => session.pageErrors.push({ area, text: String(e.message).slice(0, 300) }));
   page.on('console', (m) => {

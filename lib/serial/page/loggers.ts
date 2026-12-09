@@ -10,8 +10,16 @@ import { checkLoggerSpec, MAX_LOGGER_NAME, MAX_LOGGERS } from './loggerCheck';
 
 export const LOGGERS_KEY = 'serial.loggers';
 
-/** Where a logger's files go: only the browser's journal in S5c2; S5e adds a folder and downloads (D157). */
-export type LoggerDest = 'browser';
+/** Where a logger's files go besides the browser's journal, which keeps every line (D7, D157): nowhere else, the
+ * picked folder (a disk copy every 10 s and at rotation), or a download of each finished file (S5e1). */
+export type LoggerDest = 'browser' | 'folder' | 'download';
+export const LOGGER_DESTS: readonly LoggerDest[] = ['browser', 'folder', 'download'];
+
+/** The destination the worker gets: a folder where the browser has no folder picker (Firefox) becomes downloads
+ * (research-storage-view §1.4), downloads where it has one stay downloads. */
+export function effectiveDest(dest: LoggerDest, canPickFolder: boolean): LoggerDest {
+  return dest === 'folder' && !canPickFolder ? 'download' : dest;
+}
 
 export interface LoggerEntry {
   /** Unique in the list (`l1`, `l2`…). */
@@ -72,7 +80,7 @@ export function readLoggers(raw: string | null | undefined): LoggerEntry[] {
       spec,
       on: e.on === true,
       colour: typeof e.colour === 'string' && HEX.test(e.colour) ? e.colour : '#0072b2',
-      dest: 'browser',
+      dest: LOGGER_DESTS.includes(e.dest as LoggerDest) ? (e.dest as LoggerDest) : 'browser',
     });
   }
   return out;
@@ -153,12 +161,15 @@ export interface Placed {
   source: string;
   spec: string;
   on: boolean;
+  /** The destination the worker has (S5e1; a change is a `dest` op, not a new logger). */
+  dest?: LoggerDest;
 }
 
 export type LoggerOp =
   | { op: 'remove'; id: string; key: number }
-  | { op: 'add'; id: string; source: string; spec: LoggerSpec; history: boolean }
-  | { op: 'arm' | 'stop'; id: string; key: number };
+  | { op: 'add'; id: string; source: string; spec: LoggerSpec; history: boolean; dest: LoggerDest }
+  | { op: 'arm' | 'stop'; id: string; key: number }
+  | { op: 'dest'; id: string; key: number; dest: LoggerDest };
 
 /**
  * The worker operations that bring `placed` in line with `entries` (D153, D154): a logger whose port has no source
@@ -169,6 +180,7 @@ export type LoggerOp =
  */
 export function planLoggers(
   entries: readonly LoggerEntry[], placed: ReadonlyMap<string, Placed>, sourceOf: (port: string) => string | null, historyUsed: ReadonlySet<string>,
+  destOf: (e: LoggerEntry) => LoggerDest = (e) => e.dest,
 ): LoggerOp[] {
   const ops: LoggerOp[] = [];
   const ids = new Set(entries.map((e) => e.id));
@@ -182,9 +194,11 @@ export function planLoggers(
     const kept = p && src && p.source === src && p.spec === json;
     if (!src) continue;
     if (!kept) {
-      if (e.on) ops.push({ op: 'add', id: e.id, source: src, spec: workerSpec(e, src, !!e.history && !historyUsed.has(e.id)), history: !!e.history && !historyUsed.has(e.id) });
+      if (e.on) ops.push({ op: 'add', id: e.id, source: src, spec: workerSpec(e, src, !!e.history && !historyUsed.has(e.id)), history: !!e.history && !historyUsed.has(e.id), dest: destOf(e) });
       continue;
     }
+    const dest = destOf(e);
+    if ((p.dest ?? 'browser') !== dest) ops.push({ op: 'dest', id: e.id, key: p.key, dest });
     if (p.on !== e.on) ops.push({ op: e.on ? 'arm' : 'stop', id: e.id, key: p.key });
   }
   return ops;

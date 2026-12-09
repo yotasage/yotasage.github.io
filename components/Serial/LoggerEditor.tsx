@@ -1,6 +1,6 @@
 // The Inspector's Logger (S5c2, design.md "One home per control", ux.md "Logger editor"): name and file, the rule's
 // include and exclude steps, the captures (a regex whose named groups are the CSV columns, with units), the format and
-// its time, throttling, start and stop, rotation, where it saves (this browser in S5c2; S5e adds a folder), its colour,
+// its time, throttling, start and stop, rotation, where it saves (this browser, or a folder: LogsFolder.tsx), its colour,
 // and the live preview over the port's last 200 lines: the trial's verdict (a runaway regex named, D156), how many lines
 // matched and each value's range, the file's first rows and a CSV sample. A new logger starts with one click (D150).
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -19,6 +19,7 @@ import pp from '../../styles/SerialPorts.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import { IconPanel } from './icons';
 import { stateText } from './LoggersPanel';
+import { DestSection } from './LogsFolder';
 import { formatBytes } from './usePorts';
 import type { Loggers, PreviewState } from './useLoggers';
 
@@ -313,10 +314,7 @@ export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; l
         </Section>
 
         <Section title={t('serialLoggers.ed.secDest')} testId="serial-le-dest">
-          <Field label={t('serialLoggers.ed.dest')}>
-            <span className={ins.readout} data-testid="serial-le-dest-value">{t('serialLoggers.dest.browser')}</span>
-          </Field>
-          <p className={ins.hint}>{t('serialLoggers.ed.destLater')}</p>
+          <DestSection t={t} lo={lo} e={e} isNew={draft.isNew} />
         </Section>
 
         <Section title={t('serialLoggers.ed.secPreview')} testId="serial-le-preview-sec">

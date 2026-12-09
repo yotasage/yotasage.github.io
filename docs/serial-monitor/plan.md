@@ -143,7 +143,8 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | S5c2 | Loggers on the page: panel, editor with live preview and the regex trial, Log this value, Record (with the lines already shown), undo, kept setup (D150–D164) | **Done** 2026-12-09 ([notes-S5c2.md](notes-S5c2.md)) |
 | S5c3 | Values strip and tiles, Tile Inspector, pins, "Values in these lines", keep awake, Web Lock and leave warning; a following view stays at the end through a size change (D165–D176) | **Done** 2026-12-09 ([notes-S5c3.md](notes-S5c3.md)) |
 | S5c | Page: the terminal’s selection, loggers panel and editor with live preview, Record, values strip, values without a regex, keep awake, undo; split by the coordinator into S5c1 (selection), S5c2 (loggers panel, editor, Log this value, Record) and S5c3 (values strip and tiles, values offer, keep awake, leave warning) | **Done** 2026-12-09 (S5c0–S5c3) |
-| S5e | Page: folder picker and permissions, Logs, Firefox downloads, recovery, session file, save the terminal (split from S5c in S0; runs before S5d) | — |
+| S5e1 | Page: folder picker and permissions (Reconnect folder), Saves to per logger, Logs (download, save, delete), Firefox's downloads, the delete question (D180–D191) | **Done** 2026-12-09 ([notes-S5e1.md](notes-S5e1.md)) |
+| S5e | Page: folder picker and permissions, Logs, Firefox downloads, recovery, session file, save the terminal (split from S5c in S0; runs before S5d) | Split by the coordinator into S5e1 (folder, Saves to, Logs, Firefox downloads) and S5e2 (recovery, session file, save the terminal); S5e2 next |
 | S5d | Page: phone layout, Norwegian, home card, OG image, howto, status note, open a saved log, storage manager and browser logs' size, settings in a link | — |
 | S6 | Checks: the whole harness, budgets, a soak run, the real Pico 2; "State at the end of phase 1" | — |
 | **Phase 2** (after the owner has tried phase 1) | | |

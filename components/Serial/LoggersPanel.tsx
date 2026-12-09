@@ -12,6 +12,8 @@ import lg from '../../styles/SerialLoggers.module.css';
 import Popover from './Popover';
 import { formatBytes } from './usePorts';
 import type { Loggers } from './useLoggers';
+import { FolderAsk, RemoveQuestion } from './LogsFolder';
+import { LogsPanel } from './LogsPanel';
 
 const HISTORY_KEY = 'serial.recordShown';
 
@@ -35,6 +37,7 @@ export function LoggersPanel({ t, lo, active }: { t: TFunc; lo: Loggers; active:
   useSyncExternalStore(lo.live.subscribe, lo.live.get, () => 0);
   const selected = lo.draft && !lo.draft.isNew ? lo.draft.entry.id : null;
   return (
+    <>
     <section className={lg.panel} data-testid="serial-loggers" aria-label={t('serialLoggers.title')}>
       <div className={`${s.panelHead} ${lg.head}`}>
         <span>{t('serialLoggers.title')}</span>
@@ -74,7 +77,7 @@ export function LoggersPanel({ t, lo, active }: { t: TFunc; lo: Loggers; active:
                     </span>
                   )}
                   {file && (
-                    <span className={lg.file} title={t('serialLoggers.dest.browser')} data-testid="serial-logger-file">
+                    <span className={lg.file} title={t(`serialLogs.where.${e.dest}`)} data-testid="serial-logger-file">
                       {file}
                     </span>
                   )}
@@ -104,6 +107,10 @@ export function LoggersPanel({ t, lo, active }: { t: TFunc; lo: Loggers; active:
         </ul>
       )}
     </section>
+    {/* S5e1: Logs folds under Loggers; the question before a logger with unsaved lines goes */}
+    <LogsPanel t={t} lo={lo} />
+    <RemoveQuestion t={t} lo={lo} />
+    </>
   );
 }
 
@@ -163,6 +170,7 @@ export function RecordTools({ t, lo, active, shown }: { t: TFunc; lo: Loggers; a
           </button>
         </div>
       </Popover>
+      <FolderAsk t={t} lo={lo} />
     </div>
   );
 }

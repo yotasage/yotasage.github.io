@@ -17,21 +17,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HERE, PORT, ROOT, serve, timeLimit } from './lib.mjs';
 
-const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+export const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const CDP_PORT = 9351;
-const MARKER = 'serial-storage-edge-';
-const DISK = join(ROOT, '.local', 'serial-disk-test');
+export const MARKER = 'serial-storage-edge-';
+export const DISK = join(ROOT, '.local', 'serial-disk-test');
 const MB = 1 << 20;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function dialog(mode, args = {}, timeoutSec = 15) {
+export function dialog(mode, args = {}, timeoutSec = 15) {
   const a = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'win', 'folder-dialog.ps1'), '-mode', mode, '-marker', MARKER, '-timeoutSec', String(timeoutSec)];
   if (args.path) a.push('-path', args.path);
+  if (args.arg) a.push('-arg', args.arg);
   const r = spawnSync('powershell', a, { encoding: 'utf8', timeout: (timeoutSec + 30) * 1000 });
   return `${r.stdout ?? ''}${r.stderr ?? ''}`.trim();
 }
 
-async function launch(profile) {
+export async function launch(profile) {
   const { chromium } = await import('playwright-core');
   const proc = spawn(EDGE, [`--user-data-dir=${profile}`, `--remote-debugging-port=${CDP_PORT}`, '--no-first-run', '--no-default-browser-check',
     '--window-size=1100,800', '--disable-features=msEdgeWelcomePage,msUndersideButton', 'about:blank'], { stdio: 'ignore' });
@@ -50,7 +51,7 @@ async function launch(profile) {
   }
 }
 
-async function close(e) {
+export async function close(e) {
   try {
     const s = await e.browser.newBrowserCDPSession();
     await timeLimit(s.send('Browser.close'), 5000, 'Browser.close');

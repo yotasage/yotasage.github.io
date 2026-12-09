@@ -10,8 +10,9 @@ import type { JournalEntry } from '../../lib/serial/logger/journal';
 import type { LoggerSpec } from '../../lib/serial/logger/logger';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import {
-  cleanSpec, newLoggerId, nextColour, placedSpec, planLoggers, recordEntry, suggestedEntry, uniqueName, type LoggerEntry, type Placed, type PortRef,
+  cleanSpec, effectiveDest, newLoggerId, nextColour, placedSpec, planLoggers, recordEntry, suggestedEntry, uniqueName, type LoggerDest, type LoggerEntry, type Placed, type PortRef,
 } from '../../lib/serial/page/loggers';
+import { unsavedLines } from '../../lib/serial/page/logs';
 import type { LoggerPreview, PreviewLine } from '../../lib/serial/page/loggerPreview';
 import { portKey } from '../../lib/serial/page/readingSettings';
 import type { UndoHistory } from '../../lib/serial/page/undo';
@@ -22,6 +23,7 @@ import { CURATED_SWATCHES } from '../../lib/ui/swatches';
 import type { WaitHandle } from '../../lib/waits/registry';
 import type { SourceEntry, ValuePick } from './types';
 import { waits } from './waits';
+import { useLogs } from './useLogs';
 
 type PreviewModule = typeof import('../../lib/serial/page/loggerPreview');
 type SuggestModule = typeof import('../../lib/serial/logger/suggest');
@@ -126,6 +128,10 @@ export function useLoggers(d: LoggersDeps) {
   listRef.current = list;
   const tRef = useRef(t);
   tRef.current = t;
+  // S5e1: the folder, Firefox's downloads and the Logs list; a folder logger gets downloads where no folder can be picked.
+  const logs = useLogs({ t, clientRef, engine, say });
+  const canPickRef = useRef(true);
+  canPickRef.current = logs.canPick;
 
   // --- the worker's loggers follow the entries (D153, D154) --------------------------------------------------------------
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -146,7 +152,7 @@ export function useLoggers(d: LoggersDeps) {
         const srcs = sourcesRef.current;
         const sourceOf = (key: string): string | null => srcs.find((s) => portKey(s) === key)?.id ?? null;
         // A refused entry still placed (it was edited into a bad form) goes like a deleted one.
-        const ops = planLoggers(entries, placed.current, sourceOf, historyUsed.current);
+        const ops = planLoggers(entries, placed.current, sourceOf, historyUsed.current, (e) => effectiveDest(e.dest, canPickRef.current));
         for (const op of ops) {
           try {
             if (op.op === 'remove') {
@@ -158,10 +164,14 @@ export function useLoggers(d: LoggersDeps) {
               const e = listRef.current.find((x) => x.id === op.id);
               if (!e) continue;
               if (op.history) historyUsed.current.add(op.id);
-              const key = await c.addLogger(op.spec);
-              placed.current.set(op.id, { key, source: op.source, spec: placedSpec(e, op.source), on: true });
+              const key = await c.addLogger(op.spec, op.dest);
+              placed.current.set(op.id, { key, source: op.source, spec: placedSpec(e, op.source), on: true, dest: op.dest });
               byKey.current.set(key, op.id);
               if (op.history) watchHistory(c, op.id, key, op.source);
+            } else if (op.op === 'dest') {
+              c.loggerDest(op.key, op.dest);
+              const p = placed.current.get(op.id);
+              if (p) p.dest = op.dest;
             } else {
               await c.logger(op.key, op.op);
               const p = placed.current.get(op.id);
@@ -241,7 +251,7 @@ export function useLoggers(d: LoggersDeps) {
   // every change of the entries, the sources or their states
   useEffect(() => {
     reconcile();
-  }, [list, sources, states, reconcile]);
+  }, [list, sources, states, reconcile, logs.canPick]);
 
   useEffect(() => () => {
     live.dispose();
@@ -275,11 +285,23 @@ export function useLoggers(d: LoggersDeps) {
     const p = placed.current.get(id);
     if (p) void clientRef.current?.logger(p.key, 'resume');
   }, [clientRef]);
-  const remove = useCallback((id: string) => {
+  /** S5e1 (ux.md): a logger whose lines are kept only in this browser asks before it goes (`asking`); `force` skips it. */
+  const [asking, setAsking] = useState<{ id: string; name: string; lines: number } | null>(null);
+  const remove = useCallback((id: string, force = false) => {
     const name = nameOf(id);
-    commit(listRef.current.filter((e) => e.id !== id), tRef.current('serialLoggers.undo.remove', { name }));
+    const e = listRef.current.find((x) => x.id === id);
+    const lines = e ? unsavedLines(effectiveDest(e.dest, canPickRef.current), live.infos.get(id)?.records) : 0;
+    if (!force && lines > 0) {
+      setAsking({ id, name, lines });
+      return;
+    }
+    setAsking(null);
+    commit(listRef.current.filter((x) => x.id !== id), tRef.current('serialLoggers.undo.remove', { name }));
     setDraftState((dr) => (dr && dr.entry.id === id ? null : dr));
-  }, [commit]);
+  }, [commit, live]);
+  const cancelRemove = useCallback(() => setAsking(null), []);
+  /** S5e1: where a logger saves, applied at once as its own undo entry (no new file, D180). */
+  const setDest = useCallback((id: string, dest: LoggerDest) => put(id, { dest }, tRef.current('serialLogs.undo.dest', { name: nameOf(id) })), [put]);
   const setColour = useCallback((id: string, hex: string) => put(id, { colour: hex.toLowerCase() }, tRef.current('serialLoggers.undo.colour', { name: nameOf(id) })), [put]);
 
   // --- the editor -------------------------------------------------------------------------------------------------------
@@ -317,7 +339,7 @@ export function useLoggers(d: LoggersDeps) {
       const now = JSON.stringify(e);
       if (now === dr.base) return dr;
       // a dirty draft keeps its edits and takes the colour, which changes at once (not through Apply)
-      return JSON.stringify(dr.entry) === dr.base ? { entry: e, isNew: false, base: now } : { ...dr, entry: { ...dr.entry, colour: e.colour, on: e.on }, base: now };
+      return JSON.stringify(dr.entry) === dr.base ? { entry: e, isNew: false, base: now } : { ...dr, entry: { ...dr.entry, colour: e.colour, on: e.on, dest: e.dest }, base: now };
     });
   }, [list]);
 
@@ -471,8 +493,9 @@ export function useLoggers(d: LoggersDeps) {
   const api = useMemo(() => ({
     list, live, draft, preview, canSave, refusals, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour,
     logValue, record, addSpec, sourceFor, placedKey: (id: string) => placed.current.get(id)?.key ?? null,
+    logs, setDest, asking, cancelRemove,
     pinned, setPins,
-  }), [setPins, list, live, draft, preview, canSave, refusals, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour, logValue, record, addSpec, sourceFor]);
+  }), [setPins, list, live, draft, preview, canSave, refusals, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour, logValue, record, addSpec, sourceFor, logs, setDest, asking, cancelRemove]);
 
   // The harness's handle (S5c1's terminal sends picks through onLogValue; until then the harness calls logValue here).
   const apiRef = useRef(api);

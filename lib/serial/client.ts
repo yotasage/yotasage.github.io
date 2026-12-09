@@ -118,6 +118,8 @@ export class SerialClient {
   private readonly listeners = new Map<keyof ClientEvents, Set<Listener<never[]>>>();
   private readonly specs = new Map<string, { spec: SourceSpec; options: SourceOptions; open: boolean }>();
   private readonly loggerSpecs = new Map<number, LoggerSpec>();
+  /** S5e1: each logger's destination, given again to a restarted worker. */
+  private readonly loggerDests = new Map<number, Dest>();
   private nextKey = 1;
   private readonly queries = new Map<number, { h: QueryHandle; cmd: Command }>();
   private nextQid = 1;
@@ -383,7 +385,7 @@ export class SerialClient {
     for (const [key, spec] of this.loggerSpecs) {
       const st = was.get(key);
       const held = hasRegex(spec) && (st === 'running' || st === 'paused') ? ms : undefined;
-      await this.call({ type: 'logger', req: ++this.req, op: 'add', key, spec, held }).catch(note(`logger ${spec.name}`));
+      await this.call({ type: 'logger', req: ++this.req, op: 'add', key, spec, held, dest: this.loggerDests.get(key) }).catch(note(`logger ${spec.name}`));
     }
     if (this.folderHandle) await this.call({ type: 'folder', req: ++this.req, handle: this.folderHandle }).catch(note('folder'));
     for (const [id, s] of this.specs) {
@@ -528,17 +530,35 @@ export class SerialClient {
   // --- loggers and storage --------------------------------------------------------------------------------------------
 
   /** Adds a logger; resolves with its key (rejects with the SyntaxError of a bad regex or column). */
-  async addLogger(spec: LoggerSpec): Promise<number> {
+  async addLogger(spec: LoggerSpec, dest?: Dest): Promise<number> {
     const key = this.nextKey++;
-    await this.call({ type: 'logger', req: ++this.req, op: 'add', key, spec });
+    await this.call({ type: 'logger', req: ++this.req, op: 'add', key, spec, dest });
     this.loggerSpecs.set(key, spec);
+    if (dest) this.loggerDests.set(key, dest);
     return key;
+  }
+
+  /** S5e1: where a logger's files go (its open file too, unless that has parts in the folder already). */
+  loggerDest(key: number, dest: Dest): void {
+    this.loggerDests.set(key, dest);
+    this.post({ type: 'loggerDest', key, dest });
+  }
+
+  /** S5e1: a journal file of this session was downloaded or saved to the folder (as `target`); false when unknown. */
+  entryDone(id: string, target?: string): Promise<boolean> {
+    return this.call<boolean>({ type: 'entry', req: ++this.req, op: 'done', id, target });
+  }
+
+  /** S5e1: deletes a closed journal file of this session; false while it is open or unknown. */
+  forgetEntry(id: string): Promise<boolean> {
+    return this.call<boolean>({ type: 'entry', req: ++this.req, op: 'forget', id });
   }
 
   async logger(key: number, op: LoggerOp): Promise<void> {
     await this.call({ type: 'logger', req: ++this.req, op, key });
     if (op === 'remove') {
       this.loggerSpecs.delete(key);
+      this.loggerDests.delete(key);
       this.values.delete(key);
     }
   }

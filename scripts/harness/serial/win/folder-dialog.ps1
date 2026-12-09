@@ -6,6 +6,14 @@ param([string]$mode, [string]$path = '', [string]$marker = '', [string]$arg = '^
 $deadline = (Get-Date).AddSeconds($timeoutSec)
 function EdgePids { @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($marker) } | ForEach-Object { [int]$_.ProcessId }) }
 if ($mode -eq 'kill') { foreach ($p in EdgePids) { try { Stop-Process -Id $p -Force -ErrorAction Stop } catch {} }; 'KILLED'; exit 0 }
+if ($mode -eq 'front') {
+  Add-Type @"
+using System; using System.Runtime.InteropServices;
+public class SerialFront { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); }
+"@
+  foreach ($p in EdgePids) { $pr = Get-Process -Id $p -ErrorAction SilentlyContinue; if ($pr -and $pr.MainWindowHandle -ne [IntPtr]::Zero) { [void][SerialFront]::ShowWindow($pr.MainWindowHandle, 9); [void][SerialFront]::SetForegroundWindow($pr.MainWindowHandle); "FRONT $p"; exit 0 } }
+  'NO_WINDOW'; exit 1
+}
 if ($mode -eq 'fill') {
   Add-Type @"
 using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
@@ -53,6 +61,8 @@ if ($mode -eq 'allow') {
     }
     Start-Sleep -Milliseconds 300
   }
-  'NO_BUTTON'; exit 1
+  $seen = @(); $pids = EdgePids
+  foreach ($w in $AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) { if ($pids -notcontains $w.Current.ProcessId) { continue }; $seen += "[$($w.Current.Name)]"; foreach ($b in $w.FindAll($TS::Descendants, $btn)) { if ($b.Current.Name) { $seen += $b.Current.Name } } }
+  "NO_BUTTON seen: $(($seen | Select-Object -First 90) -join ' | ')"; exit 1
 }
 'UNKNOWN_MODE'; exit 2
