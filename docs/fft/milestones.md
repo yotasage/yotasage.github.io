@@ -413,6 +413,15 @@ Split in three before it started (page steps reach 250–430k tokens):
     sideways in any state of the matrix in NB and EN at 390, 1024 and 1440 (three exceptions allowed by name), the
     Theory's window table fits at 390, BL310 closed. **U6 done.**
 
+- **U7: the Theory as a tab in the title bar (page; owner's D40).** "Analyzer · Theory" PillTabs centred in the studio
+  title bar and the phone's top bar; the Theory a full-width view in place of the drawer, the analyzer laid out under
+  it hidden and inert; `#theory` and the section ids, the "i" buttons, Escape and "← Back to the analyzer" with the
+  focus restored; the session keeps the tab while it shows. **Done when:** the drawer and its wide/close buttons are
+  gone; every way in and out works by mouse and keys in EN and NB at 390, 1024 and 1440; a reload and an old link open
+  the right section; switching back redraws nothing and sends the worker nothing; the harness's `theory`, `a11y`
+  (axe and the keyboard walk with the tab), `layout` and `onehome` areas pass with the new place; B-JS ≤ 251.5 kB (the
+  Theory stays loaded on first use).
+
 **Checkpoint 2.** The benchmark runs again; the work does not wait.
 
 ## Phase 4: the first minute
