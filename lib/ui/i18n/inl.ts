@@ -33,5 +33,6 @@ export const en = {
   'inl.part.dock': 'the tables',
   'inl.part.colour': 'the colours',
   'inl.part.setup': 'the settings',
+  'inl.part.head': 'the headline',
   'inl.part.failed': 'Could not load {name}. Reload the page to try again.',
 } as const;

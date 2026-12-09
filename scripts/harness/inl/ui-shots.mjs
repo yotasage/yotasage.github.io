@@ -266,6 +266,6 @@ export async function areaShots(browser, base, flags, h) {
   const desk = all.filter((s) => s.w >= 1000);
   await sheet(browser, h, ++n, 'Detail: title bar, toolbar and strip (1:1)', [...part(desk.filter((s) => s.w >= 1280), 'top'), ...part(extra, 'top')], 1);
   await sheet(browser, h, ++n, 'Detail: 1024 title bar, toolbar and strip; phone top (1:1)', [...part(desk.filter((s) => s.w < 1280), 'top'), ...part(all.filter((s) => s.w < 600), 'top')], 1);
-  await sheet(browser, h, ++n, 'Detail: status lines and the phone headline (1:1)', [...part(all, 'status'), ...part(all, 'head')], 1);
+  await sheet(browser, h, ++n, 'Detail: status lines and the headline strips (1:1)', [...part(all, 'status'), ...part(all, 'head')], 1);
   await sheet(browser, h, ++n, "Detail: the extra shots' charts", part(extra, 'chart'), 2);
 }

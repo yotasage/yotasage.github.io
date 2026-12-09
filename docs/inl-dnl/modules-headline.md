@@ -36,12 +36,37 @@ Part of [modules.md](modules.md). The model of step H1 ([milestones-3.md](milest
   and the pick; % FS and V parts; the presets on every source; each limit flips exactly at its value; INL/DNL agree
   with the verdict; Δ equals the rows' `data-value` difference).
 
+## The page (H2a)
+
+- [HeadlineSlot.tsx](../../components/Inl/HeadlineSlot.tsx) (first load): the part `head` (`part('head', …)` of
+  lazyPart.tsx) and `prefetchHead()` (InlTool's mount effect; not with `?inlSlowParts`); `useHeadDoc()` → `{ doc, edit }`
+  (`keptHeadline` once, `editHead` then `setKeptHeadline` on each change; no undo entry yet: H2b wires `headUndoLabel`
+  into the session's undo); `HeadToggle` (`inl-headline-toggle`, `aria-pressed` while shown; `collapse` edit);
+  `HeadlineSlot` (InlTool's stage, first child on every tab): nothing when collapsed, else the strip with the shown
+  source's rows (`dacRailTiles` of ResultsRail.tsx with the pick, or `adcTiles`; the Inspector's `limitsOf`), or a
+  placeholder `inl-headline-slot` of the strip's height (PartLoading `head` inside) until the chunk and a result are
+  there.
+- [HeadlineStrip.tsx](../../components/Inl/HeadlineStrip.tsx) (the chunk; imports view.ts and
+  `i18nRegister/inlHeadView.ts`): `HeadInput` (`kind`, `id`, `name`, `tiles`, `limits`); the strip `inl-headline`
+  (`role=region` named `inl.head.region`, `data-preset` of the shown tiles, `data-source`, `data-kind`, `data-phone`,
+  `data-more` start/end), its row (sideways scroll, measured by a ResizeObserver), tiles `inl-head-tile` (`data-fig`;
+  buttons with `data-home`, `data-folded`, `data-unit`, `data-state`; "—" tiles are divs with `data-dash` and
+  `inl-head-why`), values `inl-head-value`, the hint `inl-headline-more`. `openRow(view)`: the shown group
+  (`[data-testid=inl-rail] section[data-shown]`), More figures opened when `folded`, the row scrolled into its own
+  scrolling panel (never the page), `data-flash` on it alone for 1.6 s, focus on its `inl-rail-go` (else the row).
+- view.ts `shownTiles(doc, kind)`: DAC static as it comes shows ADC static on an ADC log.
+- [styles/InlHeadline.module.css](../../styles/InlHeadline.module.css): the strip and placeholder (76 px, 73 with
+  `data-phone`), tiles, fade and hint; the row's flash is `.row[data-flash]` in InlResults.module.css.
+- ResultTiles.tsx: the `inl`, `dnl` and `offset` rows end their sub-line with the volt form (`voltForm`, `withVolt`)
+  and carry `data-v`; the report's summary shows it too. InlShell.module.css clamps the status note to two lines on a
+  phone (`.noteText`, `data-more` while "Details" is open).
+
 ## Words
 
 - [lib/ui/i18n/inlHead.ts](../../lib/ui/i18n/inlHead.ts) / `inlHeadNb.ts` (first load, registered by
   `lib/ui/i18nRegister/inl.ts`): `inl.head.fig.*`, `.preset.*`, `.unit.*`, `.lim.*`, `.undo.*`, the toggle and pins.
 - [lib/ui/i18n/inlHeadView.ts](../../lib/ui/i18n/inlHeadView.ts) / `inlHeadViewNb.ts`: `inl.head.sub.*`,
-  `.why.*`, `.limit`, `.limitEach`, `.delta`, `.deltaMag`, `.refNone`, `.pickCode`; English registered by
+  `.why.*`, `.limit`, `.limitEach`, `.delta`, `.deltaMag`, `.refNone`, `.pickCode`, `.region`, `.moreHint` (H2a); English registered by
   [lib/ui/i18nRegister/inlHeadView.ts](../../lib/ui/i18nRegister/inlHeadView.ts) (the strip imports it), Norwegian with
   the analyser's other Norwegian words.
 

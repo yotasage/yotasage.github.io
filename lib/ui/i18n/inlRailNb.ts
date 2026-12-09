@@ -24,7 +24,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.theory.wide': 'Full bredde',
   'inl.theory.narrow': 'Ved siden av resultatene',
   'inl.theory.loading': 'Laster teorien …',
-  'inl.headline.open': 'Vis alle resultater',
   'inl.th.title': 'Teori: hva tallene betyr',
   'inl.th.about': 'Mer om {topic}',
   'inl.th.topicLink': 'Teori: {topic}',

@@ -15,8 +15,12 @@ import { countText, signed, voltText } from './format';
 import type { ResultSource } from './resultSources';
 import { dfOfK } from './stageEdit';
 import { checkLimits, type Limits } from '../../lib/inl/noise';
+import { voltForm, withVolt, type VoltForm } from '../../lib/inl/headline/volt';
 
 type Tile = { k: string; label: string; value: string; sub?: string; title?: string; data?: Record<string, string> };
+
+/** H2a: the row's data with its volt form (`data-v`) when it has one. */
+const withV = (data: Record<string, string>, f: VoltForm | null): Record<string, string> => (f ? { ...data, v: String(f.v) } : data);
 
 /** The value with its bar: the 95 % interval k·u (default) or the standard uncertainty u. */
 function extremeText(e: Extreme, interval: '95' | 'u'): string {
@@ -44,12 +48,14 @@ export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', 
     const title = assumed && used?.guess ? reasonText(t, used.guess) : undefined;
     // H1: every row a headline tile points at carries its numbers (`data-value`, `data-pct` for % FS).
     const data: Record<string, string> = assumed ? { assumed: 'true' } : {};
-    out.push({ k: 'offset', label: `${t('inl.sum.offset', { c: ie.atCode })}${tag}`, value: `${signed(ie.offsetLsb, 3)} LSB`, sub: `${signed(ie.offsetPctFs, 3)} % FS`, title, data: { ...data, value: String(ie.offsetLsb), pct: String(ie.offsetPctFs), code: String(ie.atCode) } });
+    // H2a: the offset, max |INL| and max |DNL| rows end their sub-line with the volt form a headline tile in V shows.
+    const ov = line ? voltForm(ie.offsetLsb, line.lsb) : null;
+    out.push({ k: 'offset', label: `${t('inl.sum.offset', { c: ie.atCode })}${tag}`, value: `${signed(ie.offsetLsb, 3)} LSB`, sub: withVolt(`${signed(ie.offsetPctFs, 3)} % FS`, ov), title, data: withV({ ...data, value: String(ie.offsetLsb), pct: String(ie.offsetPctFs), code: String(ie.atCode) }, ov) });
     out.push({ k: 'gain', label: `${t('inl.sum.gain')}${tag}`, value: `${signed(ie.gainLsb, 3)} LSB`, sub: `${signed(ie.gainPctFs, 3)} % FS`, title, data: { ...data, value: String(ie.gainLsb), pct: String(ie.gainPctFs) } });
   }
   for (const [k, e, dnl] of [['dnl', line?.maxDnl ?? null, true], ['inl', line?.maxInl ?? null, false]] as const) {
     out.push(e
-      ? { k, label: t(dnl ? 'inl.sum.maxDnl' : 'inl.sum.maxInl'), value: extremeText(e, interval), sub: dnl ? t('inl.sum.atStep', { a: e.prevCode, b: e.code }) : t('inl.sum.atCode', { c: e.code }), title: barTitle(t, e.k, e.u, interval), data: { value: String(e.value), code: String(e.code), prev: String(e.prevCode) } }
+      ? ((f) => ({ k, label: t(dnl ? 'inl.sum.maxDnl' : 'inl.sum.maxInl'), value: extremeText(e, interval), sub: withVolt(dnl ? t('inl.sum.atStep', { a: e.prevCode, b: e.code }) : t('inl.sum.atCode', { c: e.code }), f), title: barTitle(t, e.k, e.u, interval), data: withV({ value: String(e.value), code: String(e.code), prev: String(e.prevCode) }, f) }))(line ? voltForm(e.value, line.lsb) : null)
       : { k, label: t(dnl ? 'inl.sum.maxDnl' : 'inl.sum.maxInl'), value: '–' });
   }
   if (line) out.push({ k: 'rms', label: t('inl.res.rms'), value: `${line.rmsDnl.toFixed(4)} LSB`, data: { value: String(line.rmsDnl) } });

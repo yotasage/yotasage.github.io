@@ -20,8 +20,7 @@ import { adcTiles, type AdcShown } from '../../../components/Inl/adcView';
 import type { ResultSource } from '../../../components/Inl/resultSources';
 import { TRANSLATIONS, type Locale } from '../../ui/translations';
 import { FIG_IDS, FIGS, PRESET_IDS, PRESETS, unitsOf, type FigId, type HeadDoc, type HeadTile, type HeadWords } from './config';
-import { DASH, partOf, splitValue, stripView, tileView, type HeadRows } from './view';
-import { voltForm, withVolt } from './volt';
+import { DASH, partOf, shownTiles, splitValue, stripView, tileView, type HeadRows } from './view';
 
 const words = (loc: Locale): HeadWords => (k, v) => {
   const raw = (TRANSLATIONS[loc] as Record<string, string>)[k] ?? k;
@@ -45,16 +44,6 @@ function dacRowsOf(src: ResultSource, reports: Parameters<typeof missingCodes>[1
   const tiles: RailTile[] = summaryTiles(t, src, '95', pick, limits);
   tiles.push(missingTile(t, missingCodes(src.table.steps, reports)));
   return tiles;
-}
-
-/** H2a's volt forms on the rows (max |INL|, max |DNL|, offset): what the rows will call. */
-function withVolts(tiles: RailTile[]): RailTile[] {
-  const lsbV = Number(tiles.find((q) => q.k === 'lsb')?.data?.value);
-  return tiles.map((q) => {
-    if (!['inl', 'dnl', 'offset'].includes(q.k) || !q.data?.value) return q;
-    const f = voltForm(Number(q.data.value), lsbV);
-    return { ...q, sub: withVolt(q.sub, f), data: { ...q.data, v: String(f!.v) } };
-  });
 }
 
 interface Dac {
@@ -104,14 +93,14 @@ function adc(): Record<'sine' | 'ramp' | 'stepped', AdcShown> {
 }
 
 /** Every source: [name, rows in EN, rows in NB]. */
-async function sources(volts = false): Promise<[string, HeadRows, HeadRows][]> {
+async function sources(): Promise<[string, HeadRows, HeadRows][]> {
   const d = await dac();
   const out: [string, HeadRows, HeadRows][] = [];
   const pick = d.pair.table.levels[5].code;
   for (const [name, src, rep] of [['pair', d.pair, d.reports.pair], ['A', d.a, d.reports.a], ['B', d.b, d.reports.b]] as const) {
     const rows = (t: HeadWords): HeadRows => {
       const tiles = dacRowsOf(src, rep, LIMITS, pick, t);
-      return { kind: 'dac', tiles: volts ? withVolts(tiles) : tiles, limits: LIMITS, name };
+      return { kind: 'dac', tiles, limits: LIMITS, name };
     };
     out.push([name, rows(T), rows(words('nb'))]);
   }
@@ -197,7 +186,7 @@ test('the home row and how the value is found there: folded rows are named, the 
 });
 
 test('units: % FS and V are the parts of the row\'s sub-line that name them, the number its data-pct or data-v', async () => {
-  for (const [name, rows] of (await sources(true)).filter(([, r]) => r.kind === 'dac')) {
+  for (const [name, rows] of (await sources()).filter(([, r]) => r.kind === 'dac')) {
     for (const [fig, unit, key] of [['offset', 'pctfs', 'pct'], ['gain', 'pctfs', 'pct'], ['inl', 'v', 'v'], ['dnl', 'v', 'v'], ['offset', 'v', 'v']] as const) {
       const row = rowOf(rows, fig)!;
       const v = tileView(T, rows, { fig, unit });
@@ -215,8 +204,10 @@ test('units: % FS and V are the parts of the row\'s sub-line that name them, the
     const inl = rowOf(rows, 'inl')!;
     assert.equal(Number(inl.data!.v), Number(inl.data!.value) * lsbV);
   }
-  // Until H2a adds the volt forms a V tile is "—" with its reason; an ADC log has LSB only (the tile falls back to it).
-  const [[, plain]] = await sources(false);
+  // H2a: ResultTiles writes the volt forms; a row without one gives a V tile "—" with its reason; an ADC log has LSB
+  // only (the tile falls back to it).
+  const [[, pr]] = await sources();
+  const plain: HeadRows = { ...pr, tiles: pr.tiles.map((q) => (q.k === 'inl' ? { ...q, sub: q.sub!.split(' · ')[0] } : q)) };
   assert.equal(tileView(T, plain, { fig: 'inl', unit: 'v' }).reason, 'This row has no value in V');
   const sine = (await sources()).find(([n]) => n === 'sine')![1];
   const v = tileView(T, sine, { fig: 'offset', unit: 'pctfs' });
@@ -267,7 +258,7 @@ const above = (x: number): number => x + Math.max(Math.abs(x), 1) * 1e-12;
 
 test('each limit flips pass/fail exactly at its value, in the unit it was typed in', async () => {
   let checked = 0;
-  for (const [name, rows] of await sources(true)) {
+  for (const [name, rows] of await sources()) {
     for (const fig of FIG_IDS) {
       const kind = FIGS[fig].limit;
       if (kind !== 'lohi' && kind !== 'lo' && kind !== 'hi') continue;
@@ -290,7 +281,7 @@ test('each limit flips pass/fail exactly at its value, in the unit it was typed 
   }
   assert.ok(checked >= 30, `limits checked: ${checked}`);
   // A limit typed in % FS keeps comparing in % FS while the tile shows LSB, and its words say so.
-  const [[, pair]] = await sources(true);
+  const [[, pair]] = await sources();
   const pct = Number(rowOf(pair, 'offset')!.data!.pct);
   const v = tileView(T, pair, { fig: 'offset', limit: { hi: pct, unit: 'pctfs' } });
   assert.equal(v.state, 'pass');
@@ -327,7 +318,7 @@ test('INL and DNL take the Inspector\'s limits and the verdict row\'s per-code f
 // ── Compare ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test('Δ to a reference is the two rows\' data-value difference (of magnitudes for max |INL| and |DNL|)', async () => {
-  const all = await sources(true);
+  const all = await sources();
   const by = Object.fromEntries(all.map(([n, en]) => [n, en]));
   let n = 0;
   for (const [shownName, refName] of [['A', 'B'], ['B', 'A'], ['pair', 'A'], ['sine', 'ramp'], ['ramp', 'stepped']] as const) {
@@ -357,4 +348,16 @@ test('Δ to a reference is the two rows\' data-value difference (of magnitudes f
   assert.match(t.delta!, /^Δ \|INL\| to B: [+−]?\d+\.\d{3} LSB$/);
   const nb = tileView(words('nb'), by.A, { fig: 'missing' }, by.B);
   assert.match(nb.delta!, /^Δ til B: [+−]?\d+$/);
+});
+
+test('H2a: the default strip shows ADC static on an ADC log; an edited strip shows as it is on every kind', () => {
+  const dacStatic: HeadDoc = { v: 1, tiles: PRESETS.dac.map((fig) => ({ fig })) };
+  assert.equal(shownTiles(dacStatic, 'dac'), dacStatic);
+  assert.deepEqual(shownTiles(dacStatic, 'adc').tiles.map((q) => q.fig), [...PRESETS.adc]);
+  const custom: HeadDoc = { v: 1, tiles: [{ fig: 'inl' }, { fig: 'lsb' }] };
+  assert.equal(shownTiles(custom, 'adc'), custom);
+  const limited: HeadDoc = { v: 1, tiles: PRESETS.dac.map((fig) => (fig === 'gain' ? { fig, limit: { hi: 1, unit: 'lsb' as const } } : { fig })) };
+  assert.equal(shownTiles(limited, 'adc'), limited);
+  const collapsed: HeadDoc = { ...dacStatic, collapsed: true };
+  assert.equal(shownTiles(collapsed, 'adc').collapsed, true);
 });

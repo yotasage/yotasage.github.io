@@ -24,7 +24,6 @@ export const en = {
   'inl.theory.wide': 'Full width',
   'inl.theory.narrow': 'Beside the results',
   'inl.theory.loading': 'Loading the theory…',
-  'inl.headline.open': 'Show all results',
   'inl.th.title': 'Theory: what the numbers mean',
   'inl.th.about': 'More on {topic}',
   'inl.th.topicLink': 'Theory: {topic}',

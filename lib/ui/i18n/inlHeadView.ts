@@ -49,4 +49,6 @@ export const en = {
   'inl.head.delta': 'Δ to {name}: {d}',
   'inl.head.deltaMag': 'Δ |{what}| to {name}: {d}',
   'inl.head.refNone': '{name} has none',
+  'inl.head.region': 'Headline figures of {name}',
+  'inl.head.moreHint': 'More figures to the side',
 };

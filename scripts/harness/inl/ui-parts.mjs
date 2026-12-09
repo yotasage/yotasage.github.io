@@ -41,6 +41,8 @@ export async function areaParts(browser, base, flags, h) {
     const { page } = o;
     await page.click('[data-testid=inl-start-example]');
     await waitSummary(page, { logs: 2, chip: false });
+    // H2a: the headline strip's own part (slowed too) is there first, so its wait is not on the status line.
+    await page.waitForFunction(() => document.querySelector('[data-testid=inl-headline]'), null, { timeout: 20000 }).catch(() => {});
     ok(await chartTab(page, 'runs'), 'parts: Runs is offered on the example');
     const seen = await watch(page, 'more', 700);
     const early = seen.filter((s) => s.at < 120);

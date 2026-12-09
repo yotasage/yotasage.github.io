@@ -508,6 +508,31 @@
   border-bottom: 1px solid var(--pl-line);
 }
 
+/* H2a: the row a headline tile points at, flashed once when the tile is pressed (HeadlineStrip.tsx). */
+.row[data-flash] {
+  animation: rowFlash 1.4s ease-out;
+}
+
+@keyframes rowFlash {
+  0%,
+  35% {
+    background: var(--pl-accent-soft);
+    box-shadow: inset 3px 0 0 var(--pl-accent);
+  }
+  100% {
+    background: transparent;
+    box-shadow: inset 3px 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row[data-flash] {
+    animation: none;
+    background: var(--pl-accent-soft);
+    box-shadow: inset 3px 0 0 var(--pl-accent);
+  }
+}
+
 .rowLabel {
   min-width: 0;
   color: var(--pl-ink-2);
@@ -691,69 +716,6 @@
 
 .railWarns:hover {
   color: var(--pl-ink);
-}
-
-/* V1d (D28): the headline strip under the chart below 1024 px (ResultsRail.tsx `Headline`): four figures in a row,
-   2 × 2 on a phone; a tap opens the Results rail. */
-.headline {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1px;
-  flex: 0 0 auto;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-top: 1px solid var(--pl-line);
-  background: var(--pl-line);
-  color: var(--pl-ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.headline:focus-visible {
-  outline: 2px solid var(--pl-focus);
-  outline-offset: -2px;
-}
-
-.headItem {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end; /* V6b: the values of a row on one line when a label takes two */
-  gap: 2px;
-  min-width: 0;
-  min-height: 44px;
-  padding: var(--pl-space-1) var(--pl-space-2);
-  background: var(--pl-panel);
-}
-
-.headline:hover .headItem {
-  background: var(--pl-well-hover);
-}
-
-/* V6b: a long label ("Largest distance from the line (INL)" at 390 px) takes a second line rather than an ellipsis. */
-.headLabel {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--pl-ink-2);
-  font-size: var(--pl-text-s);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-.headValue {
-  font-family: var(--pl-mono);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 767px) {
-  .headline {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 /* V4b-1: the view's tools in the strip (ViewTools.tsx). */

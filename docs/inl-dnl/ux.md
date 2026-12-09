@@ -90,8 +90,14 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   readings left out, clock fit residual high) opens the place that shows it.
 - **Clock offset:** typed in the Inspector (h, min, s and an optional rate in ppm), nudged by ± 1 reading with keys,
   or reset to the fitted value or to "header clocks only"; the overview of the second log moves live while it changes.
-- **Phone:** the chart first and full width with its strip (tabs in one row, the menus and tools under them) and the
-  headline figures under it; Setup, Results, Dock and Theory as sheets from the bottom bar (plotter design.md §9); 40 px
+- **Headline strip (H2a, D40):** the stage's first row on every tab and at every width: one tile per figure (label,
+  the value's number in large type, one sub-line), each exactly its Results row's value; a press (or Enter) opens the
+  rail (its overlay or the phone's sheet when closed), unfolds More figures if the row is there, scrolls to the row,
+  flashes it and gives it the focus. A figure the source has not is "—" with the reason, not a button. The toolbar's
+  headline toggle hides it to 0 px and back (kept, no undo entry: a view). More tiles than fit scroll sideways with a
+  fade and a "›" on the side that has more; values are never cut.
+- **Phone:** the headline strip (one row, swiped), then the chart full width with its strip (tabs in one row, the menus
+  and tools under them); the status note keeps two lines beside "Details"; Setup, Results, Dock and Theory as sheets from the bottom bar (plotter design.md §9); 40 px
   targets; no hover-only controls.
 
 ## Words

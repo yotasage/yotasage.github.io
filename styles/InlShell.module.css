@@ -203,6 +203,27 @@
   cursor: pointer;
 }
 
+/* H2a (D42): on a phone the note keeps two lines beside "What works", which opens the whole text and its details. */
+.shell[data-mode='phone'] .note:not([data-more]) p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pl-space-2);
+}
+
+.shell[data-mode='phone'] .note:not([data-more]) .noteText {
+  display: -webkit-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.shell[data-mode='phone'] .note:not([data-more]) .noteMore {
+  flex: 0 0 auto;
+}
+
 .noteDetail {
   display: block;
   margin-top: var(--pl-space-1);
@@ -770,9 +791,9 @@
   border: 0;
 }
 
-/* V1d (D28): on a phone the chart (its strip and 300–360 px) comes first, then the headline strip; the stage scrolls
-   for the rest. V6b: the chart takes what the stage has left below the headline strip, and its least height counts the
-   strip's two rows (58 px since V6a) so the plot keeps its 300–360 px. The Sweep keeps its fixed height. */
+/* V1d (D28): on a phone the chart (its strip and 300–360 px) comes first; the stage scrolls for the rest. V6b: the
+   chart takes what the stage has left, and its least height counts the chart strip's two rows (58 px since V6a) so the
+   plot keeps its 300–360 px. H2a: the headline strip is above it now. The Sweep keeps its fixed height. */
 .shell[data-mode='phone'] .stage > [data-fill] {
   flex: 1 0 auto;
   height: auto;

@@ -2,7 +2,7 @@
 // each row's value leads (components/Inl/railRows.ts).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { adcRows, adcTarget, dacRows, dacTarget, DAC_COMMON, foldText, headlineRows, missingCodes, missingTile, rowValue, type RailTile } from '../../components/Inl/railRows';
+import { adcRows, adcTarget, dacRows, dacTarget, DAC_COMMON, foldText, missingCodes, missingTile, rowValue, type RailTile } from '../../components/Inl/railRows';
 
 const t = ((k: string, v?: Record<string, unknown>) => `${k}${v ? JSON.stringify(v) : ''}`) as Parameters<typeof missingTile>[0];
 const tile = (k: string, data?: Record<string, string>): RailTile => ({ k, label: k, value: k, data });
@@ -108,13 +108,4 @@ test('a folded source is one line with the magnitudes', () => {
   assert.equal(rowValue(tiles, 'inl'), -0.4123);
   assert.equal(foldText(t, 'A', rowValue(tiles, 'inl'), rowValue(tiles, 'dnl')), 'A · inl.rail.foldInl{"v":"0.41"} · inl.rail.foldDnl{"v":"0.20"}');
   assert.equal(foldText(t, 'B', null, null), 'B · inl.rail.foldInl{"v":"–"} · inl.rail.foldDnl{"v":"–"}');
-});
-
-test('the headline strip: four figures in order, the ADC log with RMS DNL for monotonic', () => {
-  const mk = (k: string): RailTile => ({ k, label: k, value: k });
-  const dac = ['lsb', 'mono', 'dnl', 'offset', 'missing', 'inl', 'rms'].map(mk);
-  assert.deepEqual(headlineRows(dac, false).map((q) => q.k), ['inl', 'dnl', 'missing', 'mono']);
-  const adc = ['input', 'rms', 'max-dnl', 'missing', 'max-inl', 'lsb'].map(mk);
-  assert.deepEqual(headlineRows(adc, true).map((q) => q.k), ['max-inl', 'max-dnl', 'missing', 'rms']);
-  assert.deepEqual(headlineRows([mk('dnl'), mk('lsb')], false).map((q) => q.k), ['dnl']);
 });

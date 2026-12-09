@@ -27,7 +27,11 @@ stepped tests.
 4. Click a code on a chart or on the Sweep to pick it; it is marked everywhere, and its row shows in the rail.
 5. A figure's name in the Results rail, and the small "i" beside it, open the Theory panel at the topic that explains
    it, over the rail, with the chart still in view beside it. Escape or × closes it; **Full width** gives it the whole
-   row. On a narrow screen the four headline figures sit under the chart; tap them for the rest.
+   row.
+6. The **headline** above the chart shows the shown source's main figures in large type (DAC static: max |INL|, max
+   |DNL|, monotonic, missing codes, offset and gain error; an ADC log ADC static). Each is a pointer to its row in the
+   Results rail: click it to open the rail there, with the row flashed. A "—" says why that figure is not computed.
+   The headline button in the toolbar hides it and brings it back; on a phone, swipe the row for more.
 
 ## Zooming and panning
 

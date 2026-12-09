@@ -11,8 +11,9 @@
  * tiles and the ADC tiles); F (or the Sweep tab's fullscreen button) is the stage's fullscreen for every chart.
  * V1c (D32): the rail is ResultsRail (a group per source, the shown one open) with the warnings count in its head,
  * which opens the dock's Notes.
- * V1d (D28, D33): the Theory panel (TheoryPanel.tsx) over the rail; below 1024 px the headline strip under the chart;
- * on a phone the bottom bar has Setup, Results, Dock and Theory.
+ * V1d (D28, D33): the Theory panel (TheoryPanel.tsx) over the rail; on a phone the bottom bar has Setup, Results, Dock
+ * and Theory. H2a (D40): the headline strip (HeadlineSlot.tsx) is the stage's first row on every tab and width, its
+ * toggle in the toolbar.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
@@ -42,7 +43,8 @@ import LogsPanel, { logName, shownPair } from './LogsPanel';
 import Overview from './Overview';
 import ResultCharts from './ResultCharts';
 import SourceSwitch from './SourceSwitch';
-import ResultsRail, { Headline, RailWarnings } from './ResultsRail';
+import ResultsRail, { RailWarnings } from './ResultsRail';
+import HeadlineSlot, { HeadToggle, prefetchHead, useHeadDoc } from './HeadlineSlot';
 import TheoryPanel from './TheoryPanel';
 import { useTheoryPanel } from './useTheoryPanel';
 import type { BibEntry } from '../../lib/bibtex';
@@ -292,6 +294,9 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   // V6d: the parts loaded on first use are fetched while the first files are read, when the page is idle.
   const opened = x.phase !== 'empty';
   useEffect(() => (opened ? prefetchParts() : undefined), [opened]);
+  // H2a (D46): the headline strip's chunk at page start; its config kept (collapse is a view, D43).
+  useEffect(prefetchHead, []);
+  const headline = useHeadDoc();
   const paneTitle: Record<InlPane, string> = { left: t('inl.shell.left'), right: t('inl.shell.results'), dock: t('inl.dock.title') };
   const head = (pane: InlPane) => (phone ? <SheetHead title={paneTitle[pane]} onClose={() => L.close(pane)} onSwipe={L.swipe} /> : null);
   const statusChips = chips(x, t);
@@ -361,6 +366,9 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     </button>
   );
   const sweepProps = { on: sweepOn, tab: sweepTab, onLeave: () => setSweep(false) };
+  const openRail = () => {
+    if (!L.rightShown) L.toggle('right');
+  };
 
   return (
     <div
@@ -378,9 +386,9 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
       <InlTitleBar sessionName={sessionName(x)} theoryOpen={theory.open} onTheory={theory.toggle} />
       <KeyMapPart open={keysOpen} onClose={() => setKeysOpen(false)} />
       {noteOpen && !(fullscreen && !empty) && (
-        <div className={s.note} data-testid="inl-status-note" role="note">
+        <div className={s.note} data-testid="inl-status-note" role="note" data-more={noteMore ? '' : undefined}>
           <p>
-            {t('inl.note.text')}{' '}
+            <span className={s.noteText}>{t('inl.note.text')}</span>{' '}
             <button type="button" className={s.noteMore} aria-expanded={noteMore} onClick={() => setNoteMore((v) => !v)} data-testid="inl-status-note-more">
               {t(noteMore ? 'inl.note.less' : 'inl.note.more')}
             </button>
@@ -412,6 +420,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
         <button type="button" className={tb.btn} onClick={() => setKeysOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="?" aria-label={t('inl.keys.open')} title={t('inl.keys.open')} data-testid="inl-keys-open">
           <IconHelpCircle />
         </button>
+        <HeadToggle doc={headline.doc} edit={headline.edit} />
         {!phone && (
           <>
             <button type="button" className={`${tb.btn} ${L.leftShown ? tb.on : ''}`} onClick={() => L.toggle('left')} aria-pressed={L.leftShown} aria-label={t('inl.shell.left')} title={t('inl.shell.left')} data-testid="inl-toggle-left">
@@ -445,13 +454,13 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
               <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} recent={<RecentLogs mem={mem} disabled={x.phase === 'opening'} />} />
             ) : (
               <>
+                <HeadlineSlot x={x} doc={headline.doc} source={adcOn ? null : source} adc={adcOn ? adcShown : null} pick={pick?.code ?? null} phone={phone} openRail={openRail} />
                 {adcOn && adcShown && <AdcPart all={adcAll} shown={adcShown} pick={pick} onPick={(p) => { onPick(p); setSourceId(p.log); }} sweep={sweepProps} />}
                 {!adcOn && !x.noDac && <ResultCharts sources={sources} source={source} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} sweep={sweepProps} />}
                 {!adcOn && x.noDac && <div className={rs.charts}><div className={rs.chartBar}><div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweepTab}</div><SweepShow /><ViewTools /></div></div>}
                 <div className={s.sweep} data-off={sweepOn ? undefined : ''} role="tabpanel" aria-label={t('inl.res.tab.sweep')} data-testid="inl-sweep">
                   <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
                 </div>
-                {(phone || L.mode === 'narrow') && !fullscreen && <Headline x={x} source={source} adc={adcOn ? adcShown : null} onOpen={() => { if (!L.rightShown) L.toggle('right'); }} />}
               </>
             )}
           </div>

@@ -14,7 +14,7 @@ import { SHOW_AFTER_MS } from '../../lib/waits/registry';
 import s from '../../styles/InlShell.module.css';
 
 /** A part's name: its words are `inl.part.<name>` ("the chart"), in lib/ui/i18n/inl.ts. */
-export type PartName = 'more' | 'adc' | 'keys' | 'dock' | 'colour' | 'setup';
+export type PartName = 'more' | 'adc' | 'keys' | 'dock' | 'colour' | 'setup' | 'head';
 
 export interface Part<T> {
   readonly name: PartName;
@@ -109,6 +109,11 @@ export function PartLoading({ name, failed = false }: { name: PartName; failed?:
       {failed ? t('inl.part.failed', { name: what }) : shown ? t('inl.part.loading', { name: what }) : ''}
     </p>
   );
+}
+
+/** H2a (D46): one part fetched at once, without a wait (the headline strip at page start; not with ?inlSlowParts). */
+export function prefetchPart(p: Part<unknown>): void {
+  if (!slowMs() && !p.mod) p.load().catch(() => {});
 }
 
 /** Loads every part not yet loaded once the page is idle (called after the first results are drawn; not with ?inlSlowParts). */

@@ -10,7 +10,7 @@
 import type { Limits } from '../noise';
 import { adcRows, dacRows, type RailTile } from '../../../components/Inl/railRows';
 import { signed } from '../../../components/Inl/format';
-import { FIGS, limitText, unitsOf, type FigId, type HeadDoc, type HeadTile, type HeadUnit, type HeadWords, type SourceKind } from './config';
+import { FIGS, limitText, presetOf, PRESETS, unitsOf, type FigId, type HeadDoc, type HeadTile, type HeadUnit, type HeadWords, type SourceKind } from './config';
 
 /** The shown source's rows (and, for a reference, its name). */
 export interface HeadRows {
@@ -201,3 +201,10 @@ export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: Hea
 
 /** Every tile of the doc on the shown source. */
 export const stripView = (t: HeadWords, rows: HeadRows, doc: HeadDoc, ref?: HeadRows | null): TileView[] => doc.tiles.map((q) => tileView(t, rows, q, ref));
+
+/** H2a: the strip a source kind shows: DAC static as it comes (no unit or limit changed) is ADC static on an ADC log
+ *  (the presets of notes-H0.md §2 by the shown kind), any other strip shows as it is. */
+export function shownTiles(doc: HeadDoc, kind: SourceKind): HeadDoc {
+  if (kind !== 'adc' || presetOf(doc.tiles) !== 'dac' || doc.tiles.some((q) => q.limit)) return doc;
+  return { ...doc, tiles: PRESETS.adc.map((fig) => ({ fig })) };
+}

@@ -1,14 +1,14 @@
 // Area `studio`, part 2 (step V1d of docs/inl-dnl/milestones-2.md, D28): narrow and phone. With the owner's A0/B0
-// paired (the example when absent): at 1000×800 the headline strip (`inl-headline`: max |INL|, max |DNL|, missing
-// codes, monotonic) sits under the chart and a tap opens the Results rail; at 1440 there is none. At 390×844 the chart
-// comes first (at least 300 px of canvas), then the strip with its four figures, both on screen without scrolling the
-// page or the stage; the Setup, Results, Dock and Theory sheets each open and close. Called by ui-studio.mjs.
-// V6b: the chart fills the stage down to the headline, whose labels are whole; no status chip is cut mid-word; the
-// status note's × and an on More ▾ (its chart shown) read at 4.5:1 in Light.
+// paired (the example when absent). H2a (D40): the headline strip (`inl-headline`, DAC static's six tiles) is the
+// stage's first row at every width: above the chart at 1000×800, where a press on a tile opens the Results rail, and
+// at 1440. At 390×844 the strip, then the chart (at least 300 px of canvas), both on screen without scrolling the page
+// or the stage; the Setup, Results, Dock and Theory sheets each open and close. Called by ui-studio.mjs (the strip's
+// own checks are area headline). V6b: the chart fills the stage below the headline, whose values are never cut; no
+// status chip is cut mid-word; the status note's × and an on More ▾ (its chart shown) read at 4.5:1 in Light.
 
 import { chartTab } from './ui-strip.mjs';
 
-const FOUR = ['inl', 'dnl', 'missing', 'mono'];
+const SIX = ['inl', 'dnl', 'mono', 'missing', 'offset', 'gain'];
 
 const look = (page) =>
   page.evaluate(() => {
@@ -28,7 +28,7 @@ const look = (page) =>
       chart: box(document.querySelector('[data-testid=inl-chart] canvas')),
       head: box(head),
       floor: Math.round(status?.getBoundingClientRect().top ?? innerHeight),
-      items: head ? [...head.querySelectorAll('[data-k]')].map((e) => ({ k: e.dataset.k, ...box(e), text: e.textContent.trim().slice(0, 40) })) : [],
+      items: head ? [...head.querySelectorAll('[data-testid=inl-head-tile]')].map((e) => ({ k: e.dataset.fig, ...box(e), text: e.textContent.trim().slice(0, 40) })) : [],
     };
   });
 
@@ -66,18 +66,18 @@ export const stripReach = (page) =>
     };
   });
 
-/** V6b at phone width: the chart canvas's height and its gap to the headline, headline labels cut, whether each row's
- *  values share a line, status chips cut without an ellipsis. */
+/** V6b at phone width: the chart canvas's height and its gap below the headline (H2a: above it), headline values cut,
+ *  whether the values share a line, status chips cut without an ellipsis. */
 const phoneFit = (page) =>
   page.evaluate(() => {
     const c = [...document.querySelectorAll('[data-testid=inl-chart] canvas')].find((e) => e.getClientRects().length);
     const head = document.querySelector('[data-testid=inl-headline]');
     const cb = c?.closest('[data-fill]')?.getBoundingClientRect();
     const hb = head?.getBoundingClientRect();
-    const labels = head ? [...head.querySelectorAll('[data-k] > span:first-child')] : [];
-    const labelsCut = labels.filter((l) => l.scrollHeight > l.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1).map((l) => l.textContent);
-    const vals = head ? [...head.querySelectorAll('[data-k] > span:last-child')].map((v) => Math.round(v.getBoundingClientRect().bottom)) : [];
-    const rowsAligned = vals.length === 4 && vals[0] === vals[1] && vals[2] === vals[3];
+    const values = head ? [...head.querySelectorAll('[data-testid=inl-head-value]')] : [];
+    const labelsCut = values.filter((l) => l.scrollWidth > l.clientWidth + 1).map((l) => l.textContent);
+    const vals = values.map((v) => Math.round(v.getBoundingClientRect().bottom));
+    const rowsAligned = vals.length === 6 && vals.every((v) => v === vals[0]);
     const box = document.querySelector('[data-testid=inl-chips]')?.getBoundingClientRect();
     const chipsCut = [...document.querySelectorAll('[data-testid=inl-chips] > span')].filter((s) => {
       const r = s.getBoundingClientRect();
@@ -86,7 +86,7 @@ const phoneFit = (page) =>
       const clipped = r.right > box.right + 0.5 || s.scrollWidth > s.clientWidth + 1;
       return r.left < box.right && clipped && !ellipsis;
     }).map((s) => s.textContent);
-    return { chartH: Math.round(c?.getBoundingClientRect().height ?? 0), gap: cb && hb ? Math.round(hb.top - cb.bottom) : null, labelsCut, rowsAligned, vals, chipsCut };
+    return { chartH: Math.round(c?.getBoundingClientRect().height ?? 0), gap: cb && hb ? Math.round(cb.top - hb.bottom) : null, labelsCut, rowsAligned, vals, chipsCut };
   });
 
 /** V6b: the contrast of an element's text colour against the first opaque background behind it (colours read by
@@ -129,37 +129,40 @@ export const textContrast = (page, sel) =>
 
 export async function studioNarrow(browser, base, h, files, label) {
   const { ok, openPage } = h;
-  // Narrow: the strip under the chart; a tap opens the rail.
+  // Narrow: the strip above the chart; a press on a tile opens the rail.
   const n = await openPage(browser, base, { viewport: { width: 1000, height: 800 } });
   await open(h, n.page, files);
   let r = await look(n.page);
-  ok(r.head && r.chart && r.head.y >= r.chart.b - 1 && r.head.b <= r.floor && FOUR.every((k) => r.items.some((i) => i.k === k)),
-    `${label} 1000×800: the headline strip (max |INL|, max |DNL|, missing codes, monotonic) sits under the chart`, JSON.stringify({ head: r.head, chart: r.chart, items: r.items.map((i) => `${i.k} ${i.text}`) }));
-  await n.page.click('[data-testid=inl-headline]');
+  ok(r.head && r.chart && r.head.b <= r.chart.y + 1 && r.head.y >= 0 && SIX.every((k) => r.items.some((i) => i.k === k)),
+    `${label} 1000×800: the headline strip (DAC static's six tiles) sits above the chart`, JSON.stringify({ head: r.head, chart: r.chart, items: r.items.map((i) => `${i.k} ${i.text}`) }));
+  await n.page.click('[data-testid=inl-head-tile][data-fig=inl]');
+  await n.page.waitForTimeout(300);
   const rail = await n.page.locator('[data-testid=inl-results]').isVisible();
-  ok(rail, `${label} 1000×800: a tap on the strip opens the Results rail`);
+  ok(rail, `${label} 1000×800: a press on a tile opens the Results rail`);
   await n.context.close();
   const w = await openPage(browser, base, { viewport: { width: 1440, height: 900 } });
   await w.page.click('[data-testid=inl-start-example]');
   await h.waitSummary(w.page, { logs: 2 });
-  ok(!(await w.page.locator('[data-testid=inl-headline]').count()), '1440×900: no headline strip (the rail is beside the chart)');
+  await w.page.waitForFunction(() => document.querySelector('[data-testid=inl-headline]'), null, { timeout: 8000 }).catch(() => {});
+  const wl = await look(w.page);
+  ok(!!wl.head && !!wl.chart && wl.head.b <= wl.chart.y + 1, '1440×900: the headline strip is above the chart there too (H2a: at every width)', JSON.stringify({ head: wl.head, chart: wl.chart }));
   await w.context.close();
 
-  // Phone: the chart first, then the strip, without scrolling; every sheet opens.
+  // Phone: the strip, then the chart, without scrolling; every sheet opens.
   const ph = await openPage(browser, base, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const p = ph.page;
   await open(h, p, files);
   r = await look(p);
-  const allIn = r.items.length === 4 && r.items.every((i) => i.y >= 0 && i.b <= r.floor && i.x >= 0 && i.r <= r.vw);
+  const allIn = r.items.length === 6 && r.items.every((i) => i.y >= 0 && i.b <= r.floor) && r.items[0].x >= 0 && r.items[0].r <= r.vw && r.head.r <= r.vw;
   console.log(`${label} 390×844: chart ${r.chart?.w}×${r.chart?.h} at ${r.chart?.y}–${r.chart?.b}, strip ${r.head?.y}–${r.head?.b}, status line at ${r.floor}`);
-  ok(r.scrollY === 0 && r.stageTop === 0 && r.chart && r.chart.h >= 290 && r.chart.y >= 0 && r.chart.b <= r.floor && r.head && r.head.y >= r.chart.b - 1 && allIn && FOUR.every((k) => r.items.some((i) => i.k === k)),
-    `${label} 390×844: the chart (≥ 290 px) and then the four headline figures are on screen without scrolling`, JSON.stringify({ chart: r.chart, head: r.head, floor: r.floor, items: r.items.map((i) => `${i.k} ${i.text}`) }));
-  // V6b: the chart takes the stage's room left above the headline (its least height counts the strip's two rows), each
-  // headline label whole (a long one on two lines), the values of a row on one line, no status chip cut mid-word (a
-  // long one ends in an ellipsis with its text in its title).
+  ok(r.scrollY === 0 && r.stageTop === 0 && r.chart && r.chart.h >= 290 && r.chart.y >= 0 && r.chart.b <= r.floor && r.head && r.head.b <= r.chart.y + 1 && allIn && SIX.every((k) => r.items.some((i) => i.k === k)),
+    `${label} 390×844: the headline strip (one swiped row of six) and then the chart (≥ 290 px) are on screen without scrolling`, JSON.stringify({ chart: r.chart, head: r.head, floor: r.floor, items: r.items.map((i) => `${i.k} ${i.text}`) }));
+  // V6b: the chart takes the stage's room left below the headline (its least height counts the chart strip's two rows),
+  // no headline value cut, the values on one line, no status chip cut mid-word (a long one ends in an ellipsis with its
+  // text in its title).
   const v6b = await phoneFit(p);
   ok(v6b.chartH >= 330 && v6b.gap <= 2 && v6b.labelsCut.length === 0 && v6b.rowsAligned && v6b.chipsCut.length === 0,
-    `${label} 390×844: the chart fills the stage down to the headline (≥ 330 px), whose labels are whole and values in line, and no status chip is cut mid-word`, JSON.stringify(v6b));
+    `${label} 390×844: the chart fills the stage below the headline (≥ 330 px), whose values are whole and in line, and no status chip is cut mid-word`, JSON.stringify(v6b));
   const sheets = {};
   for (const sheet of ['left', 'right', 'dock', 'theory']) {
     await p.evaluate((q) => document.querySelector(q).click(), `[data-testid=inl-sheet-${sheet}]`);
@@ -176,9 +179,10 @@ export async function studioNarrow(browser, base, h, files, label) {
     await p.waitForTimeout(200);
   }
   ok(Object.values(sheets).every(Boolean), `${label} 390×844: the Setup, Results, Dock and Theory sheets each open over the screen's width`, JSON.stringify(sheets));
-  await p.click('[data-testid=inl-headline]');
+  await p.click('[data-testid=inl-head-tile][data-fig=inl]');
+  await p.waitForTimeout(300);
   const res = await p.evaluate(() => document.querySelector('[data-testid=inl-sheet-right]')?.getAttribute('aria-expanded'));
-  ok(res === 'true', `${label} 390×844: a tap on the strip opens the Results sheet`, String(res));
+  ok(res === 'true', `${label} 390×844: a press on a tile opens the Results sheet`, String(res));
   // The Results sheet is open now (the tap): the phone shot shows it over the chart.
   if (h.flags?.shots) {
     await p.waitForTimeout(200);

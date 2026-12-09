@@ -49,4 +49,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.head.delta': 'Δ til {name}: {d}',
   'inl.head.deltaMag': 'Δ |{what}| til {name}: {d}',
   'inl.head.refNone': '{name} har ingen',
+  'inl.head.region': 'Nøkkeltall for {name}',
+  'inl.head.moreHint': 'Flere tall til siden',
 };
