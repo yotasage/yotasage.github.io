@@ -109,7 +109,10 @@ for (const g of G.goldenCases()) {
     { id: 'b', kind: 'arrow', subplot: p0.id, x: lx(0.55), y: ly(0.5), x2: lx(0.65), y2: ly(0.7), text: 'arrow "x"', color: '#0072B2' },
     { id: 'z', kind: 'textbox', subplot: p0.id, x: lx(-0.5), y: ly(0.5), text: 'out of view', color: '#b42318' },
   ];
-  if (g.kind === 'inl') notes.push({ id: 'c', kind: 'marker', subplot: 'main', trace: 'inl', code: 20, color: '#a21caf', text: 'peak' });
+  if (g.kind === 'inl') {
+    notes.push({ id: 'c', kind: 'marker', subplot: 'main', trace: 'inl', code: 20, color: '#a21caf', text: 'peak' });
+    notes.push({ id: 'd', kind: 'marker', subplot: 'main', trace: 'inl', code: 30, color: '#a21caf', text: 'moved', labelDx: -110, labelDy: -40 });
+  }
   cases.push({ name: `${g.name}-styled@ieee-single`, golden: null, kind: g.kind, styled: st, hiddenLabel, fi: sfi, input: sfi.input, extra: { notes, legend: { corner: 'bl' } }, preset: 'ieee-single', opts: {} });
 }
 // The CSV form, and an 11-bit ramp ADC (more codes than STEP_CODES: steps).

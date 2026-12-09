@@ -111,6 +111,17 @@ text in its title. Panel sizes are kept in `inl.layout.v2`.
   badges on the axes (plotter D18).
 - Charts are display lists (D12) drawn by the plotter's canvas writer, exported by its SVG and PDF writers in a
   publication look (white background, 8 pt minimum text).
+- Trace looks (P5a, P5b; D52, D53): each trace's colour, width (0.5–6 px), dash, markers and their size, opacity and
+  name are set in the Inspector's Trace section, drawn the same on screen, in the exports, the report and the Python
+  figure; a log's look is shared by every chart that draws the log unless one chart keeps its own.
+- Notes: a code marker's leader is dashed while its label sits in its automatic place and solid once dragged (P7, as
+  the FFT and the plotter).
+- **Figure for publication…** (P6c-2, D54): a dialog over the page (`styles/InlExport.module.css`) with the plotter's
+  preset fields on the left and the preview on the right (one column under 720 px, a bottom sheet under 560 px), the
+  preview the PNG's own drawing at 96 DPI at its printed size, shrunk to fit with the percentage said; the format
+  buttons in one row at the bottom; the subtitle names the source and the chart as its tab does ("A − B · INL"). At the
+  journal presets the figure is redrawn at the column's size with the preset's text and line sizes; the Default keeps
+  the chart's own size (608 × 352 pt, PNG at 180 DPI), as the one-click exports do, and says so under the size line.
 
 ## States, motion, icons
 

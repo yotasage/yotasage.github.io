@@ -75,7 +75,9 @@ settings link keeps only hidden traces and colours). On a phone the section open
 
 You can write on the INL, DNL and Transfer charts and on the Sweep. **Notes ▾** in the strip holds three tools, also on keys. **T** (text) and a click place a note,
 **A** and a drag draw an arrow from its tail to its tip, and **M** and a click pin a marker to a code: it shows the
-code and its value and follows that code when a setting changes the values. Click a note to select it: drag it, double-click
+code and its value and follows that code when a setting changes the values. A marker's label sits beside it on a
+dashed line; drag the label anywhere and the line turns solid, so you can tell a placed label from one put there
+for you. Click a note to select it: drag it, double-click
 to change its text, or use the small box under it for colour, size and Delete (or press Delete). Ctrl+Z undoes each
 step. Notes are saved in a session file and drawn in exported figures and in the report.
 

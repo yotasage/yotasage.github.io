@@ -11,7 +11,7 @@ import { secondsText, weightName } from '../../lib/inl/hintWords';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { signed, voltText } from './format';
 import { chartTheme } from './overviewLanes';
-import { CHART_SIZE, setFigure } from './figureRegistry';
+import { CHART_SIZE, figureTitle, setFigure } from './figureRegistry';
 import type { ResultSource } from './resultSources';
 import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
@@ -128,7 +128,7 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
       });
       const data = view.bits;
       const bi = (pt: typeof th, sz: { width: number; height: number }) => ({ width: sz.width, height: sz.height, data, theme: pt, colour, words, hover: null, view: cview, style: lg.style, names: lg.names, ownLegend: false });
-      setFigure('chart', { name: `${source.name} bits${data.view === 'change' ? ' change' : ''}`, size: CHART_SIZE, build: (pt, sz) => lg.figure(bitsList(bi(pt, sz)), pt), py: (pt, sz) => [{ family: 'bits', input: bi(pt, sz) }, { legend: lg.place }] });
+      setFigure('chart', { name: `${source.name} bits${data.view === 'change' ? ' change' : ''}`, title: figureTitle(source.name, t('inl.arch.tab.bits')), size: CHART_SIZE, build: (pt, sz) => lg.figure(bitsList(bi(pt, sz)), pt), py: (pt, sz) => [{ family: 'bits', input: bi(pt, sz) }, { legend: lg.place }] });
     } else if (view.allan) {
       // V6c: on screen the code selector's head is the title; a figure export names the code above the plot.
       const words = allanWords(t, view.allan);
@@ -144,7 +144,7 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
       });
       const data = view.allan;
       const ai = (pt: typeof th, sz: { width: number; height: number }) => ({ width: sz.width, height: sz.height, data, theme: pt, colour, words: plainWords, hover: null, view: cview, style: lg.style, names: lg.names, ownLegend: false });
-      setFigure('chart', { name: `${source.name} averaging code ${data.code}`, size: CHART_SIZE, build: (pt, sz) => lg.figure(allanList(ai(pt, sz)), pt), py: (pt, sz) => [{ family: 'allan', input: ai(pt, sz) }, { legend: lg.place }] });
+      setFigure('chart', { name: `${source.name} averaging code ${data.code}`, title: figureTitle(source.name, `${t('inl.arch.tab.allan')} · ${plainWords.title}`), size: CHART_SIZE, build: (pt, sz) => lg.figure(allanList(ai(pt, sz)), pt), py: (pt, sz) => [{ family: 'allan', input: ai(pt, sz) }, { legend: lg.place }] });
     } else {
       ctx.clearRect(0, 0, size.w, size.h);
       d.marks = '0';

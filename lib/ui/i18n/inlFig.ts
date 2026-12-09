@@ -4,7 +4,7 @@
 export const en = {
   'inl.fig.title': 'Figure for publication',
   'inl.fig.close': 'Close',
-  'inl.fig.default': 'The Default draws the PNG, SVG and PDF at the chart’s own size, as the one-click exports do; the Python script takes the setup’s width.',
+  'inl.fig.default': 'Default keeps the chart’s own size for the PNG, SVG and PDF (the line above), the same as the one-click exports, so the width and DPI in the fields do not change them; only the Python script uses that width. Choose another preset to set the size yourself.',
   'inl.fig.shared': 'The setup is shared with the Plotter and kept in this browser.',
   'inl.fig.size': '{w} × {h} pt, text {text}; PNG {pw} × {ph} px at {dpi} DPI',
   'inl.fig.preview': 'Preview at the printed size (96 DPI)',

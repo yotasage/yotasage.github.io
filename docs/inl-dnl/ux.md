@@ -58,7 +58,9 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   box and opens an editor over the chart (Enter keeps, Escape or empty text cancels, leaving the field keeps). Arrow: a
   drag from the tail to the tip (a click: a default arrow up-left of the tip), then the editor for its optional label.
   Marker: a click pins a marker to the nearest code of the shown trace nearest the pointer; its label is the code and
-  the value there, and it follows that code when the values change. After placing, the tool goes back to Select;
+  the value there, and it follows that code when the values change. Its leader is dashed while the label sits in its
+  automatic place and solid once the label has been dragged (P7; the rule the FFT and the plotter take in the FFT's
+  U8c), also in the figure exports, the report and the Python figure. After placing, the tool goes back to Select;
   Escape also does. With Select (or Pan, Zoom box: a press on a note is the note's) a click selects a note (handles
   drawn, a popover under it with colour, text size, Edit text and Delete), a drag moves it by the handle hit (an
   arrow's tip or tail alone, a marker along its trace snapping to codes, its label freely), a double-click edits its

@@ -17,7 +17,7 @@
 // P1: area contrast (ui-contrast.mjs) the toggles' and the headline's contrast in three themes, with the table.
 // Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|a11y|inventory|plotview|annotate|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
-//   --area shots (V6b, never in the default run) writes the 30 screenshots' contact sheets out/v6b-sheet-<n>.png.
+//   --area shots (V6b, never in the default run) writes the contact sheets out/v6b-sheet-<n>.png (1–10; P7: 11–19, the Theory tab, trace inspector and figure dialog).
 
 import { spawn, spawnSync, execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

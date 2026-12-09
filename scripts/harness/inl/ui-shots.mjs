@@ -7,10 +7,13 @@
 // (scrollWidth past clientWidth with overflow hidden) are printed as NOTEs. Then contact sheets: an HTML page of six
 // shots in a grid, each labelled (theme, width, language and the measures), rendered by the same browser and saved as
 // out/v6b-sheet-<n>.png at most 1600 px wide. H3 adds a last sheet: the headline compared with a log and two limits,
-// and its meter view, in Light, Dark and High Contrast at 1440×900 (the meter view also on a phone in Dark).
+// and its meter view, in Light, Dark and High Contrast at 1440×900 (the meter view also on a phone in Dark). P7 adds
+// sheets 11–19: the Theory tab, the trace inspector (opened on the INL trace from Traces ▾) and the dialog "Figure for
+// publication…" (from Export ▾), each in Light, Dark and High Contrast at 1440×900, 1024×768 and 390×844 in English
+// and Norwegian (one context per theme, size and language, the three views in turn: 54 shots).
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { stripReach } from './ui-studio-narrow.mjs';
-import { openTheory } from './ui-theory.mjs';
+import { closeTheory, openTheory } from './ui-theory.mjs';
 import { closePops, openCz, setLimit, until } from './ui-headedit.mjs';
 import { look, meterOn } from './ui-headmeter.mjs';
 
@@ -77,7 +80,7 @@ const measure = (page) =>
     const onScreen = !!chart && chart.x >= -0.5 && chart.y >= -0.5 && chart.x + chart.w <= vw + 0.5 && chart.y + chart.h <= vh + 0.5;
     // Cut text: a visible element with text of its own whose content is wider than its box and does not scroll.
     const cut = [];
-    for (const el of document.querySelectorAll('[data-testid=inl-shell] *')) {
+    for (const el of document.querySelectorAll('[data-testid=inl-shell] *, [data-testid=inl-fig] *')) {
       if (cut.length >= 12) break;
       // The strip's note is an ellipsis by design (V6a) with its full text in its title.
       if (el.dataset.testid === 'inl-chart-note') continue;
@@ -303,4 +306,71 @@ export async function areaShots(browser, base, flags, h) {
     await o.context.close();
   }
   await sheet(browser, h, ++n, `Headline: compared with limits, and the meter view (${src})`, head, 2);
+  await p7Shots(browser, base, h, files, src, n);
+}
+
+/** P7: the trace inspector open on the INL trace (Traces ▾'s ⋯), in sight; the left panel or Setup sheet opened when needed. */
+async function openInspector(page, phone) {
+  await page.click('[data-testid=inl-chart-traces]');
+  const ok = await page.locator('[data-testid=inl-trace-props-inl]').click({ timeout: 6000 }).then(() => true, () => false);
+  if (!ok) return false;
+  const shown = () => page.waitForFunction(() => {
+    const e = document.querySelector('[data-testid=inl-trace-inspector]');
+    const r = e?.getBoundingClientRect();
+    return !!r && r.width > 0 && r.left >= 0 && r.right <= innerWidth + 0.5 && !!e.querySelector('h3');
+  }, null, { timeout: 4000 }).then(() => true, () => false);
+  if (!(await shown())) {
+    await page.click(`[data-testid=${phone ? 'inl-sheet-left' : 'inl-toggle-left'}]`).catch(() => {});
+    if (!(await shown())) return false;
+  }
+  // As the page leaves it (the section's heading takes the focus): the shot shows what a visitor sees.
+  return true;
+}
+
+/** P7: the dialog from Export ▾'s chart item (on a phone the chart's export button, as area exports), its preview drawn. */
+async function openDialog(page, phone) {
+  await page.click(`[data-testid=${phone ? 'inl-chart-export' : 'inl-export-menu'}]`);
+  const ok = await page.locator(`[data-testid=${phone ? 'inl-chart-export-pub' : 'inl-exp-fig-chart-pub'}]`).click({ timeout: 15000 }).then(() => true, () => false);
+  if (!ok) return false;
+  await page.waitForFunction(() => !!document.querySelector('[data-testid=inl-fig-preview]')?.dataset.w, null, { timeout: 30000 }).catch(() => {});
+  return page.locator('[data-testid=inl-fig]').count().then((c) => c > 0);
+}
+
+async function p7Shots(browser, base, h, files, src, n0) {
+  const { ok } = h;
+  const sizes = [SIZES[0], SIZES[2], SIZES[3]];
+  const views = [['theory', 'Theory tab'], ['trace', 'Trace inspector'], ['fig', 'Figure for publication…']];
+  const got = Object.fromEntries(views.flatMap(([v]) => sizes.map((s) => [`${v}${s.w}`, []])));
+  for (const size of sizes) {
+    const phone = size.w < 600;
+    for (const lang of LANGS) {
+      for (const theme of THEMES) {
+        const o = await openAs(h, browser, base, size, theme, lang);
+        const p = o.page;
+        await openPair(h, p, files);
+        const label = `${THEME_NAME[theme]} ${size.w}×${size.h} ${lang.toUpperCase()}`;
+        await openTheory(p);
+        await settle(p, 400);
+        got[`theory${size.w}`].push(await shoot(h, p, `${label} Theory`, { strip: false }));
+        await closeTheory(p);
+        await settle(p);
+        const dg = await openDialog(p, phone);
+        ok(dg, `${label}: the figure dialog opens from ${phone ? "the chart's export button" : 'Export ▾'} with its preview`);
+        await settle(p, 400);
+        got[`fig${size.w}`].push(await shoot(h, p, `${label} figure dialog`, { strip: false }));
+        await p.keyboard.press('Escape');
+        await p.waitForFunction(() => !document.querySelector('[data-testid=inl-fig]'), null, { timeout: 5000 }).catch(() => {});
+        await settle(p);
+        // Last, as on a phone it leaves the Setup sheet open.
+        const tr = await openInspector(p, phone);
+        ok(tr, `${label}: the trace inspector opens on the INL trace from Traces ▾, in sight`);
+        await settle(p, 400);
+        got[`trace${size.w}`].push(await shoot(h, p, `${label} trace inspector`, { strip: false }));
+        ok(o.errors.length === 0, `${label} theory, trace inspector and figure dialog: no page errors`, o.errors.join(' | '));
+        await o.context.close();
+      }
+    }
+  }
+  let n = n0;
+  for (const [v, what] of views) for (const s of sizes) await sheet(browser, h, ++n, `P7 ${what}, ${src}, ${s.w}×${s.h}`, got[`${v}${s.w}`], s.w < 600 ? 3 : 2);
 }

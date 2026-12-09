@@ -15,7 +15,8 @@
  *   centred above the tail (font 11, line 1.32 em, padding 6 by 4). Handles: `tip` and `tail` (12 px around each), then
  *   `body` (8 px from the shaft, or on its text box).
  * - Code marker: a ring of 5.5 px on the trace's point at the code (`MarkerSource.at`), its label box (20 px high,
- *   font 11) beside it or at the dragged offset, with a leader (dashed once dragged). Handles: `body` (12 px around
+ *   font 11) beside it or at the dragged offset, with a leader, dashed while
+ *   the label sits in its automatic place and solid once dragged (the rule the FFT and the plotter share, P7). Handles: `body` (12 px around
  *   the ring; a drag moves it along x to the nearest code of its trace) and `label` (the label box and 3 px around
  *   it; a drag sets its offset). A marker whose trace or code is gone is drawn nowhere and listed in `orphans`.
  *
@@ -216,7 +217,7 @@ function markerBox(n: MarkerNote, pt: MarkerPoint, p: ChartPanel, th: ChartTheme
     if (!inside(rect, px, py)) {
       const lx = Math.max(bx, Math.min(bx + w, px));
       const ly = Math.max(by, Math.min(by + h, py));
-      out.push({ k: 'path', xy: Float64Array.of(px, py, lx, ly), stroke: { color: col, width: M.leader, ...(moved ? { dash: M.dash } : {}) } });
+      out.push({ k: 'path', xy: Float64Array.of(px, py, lx, ly), stroke: { color: col, width: M.leader, ...(moved ? {} : { dash: M.dash }) } });
     }
     out.push({ k: 'rrect', x: bx, y: by, w, h, r: NOTE_LOOK.text.r, fill: n.bgColor || th.plot, stroke: { color: col, width: M.leader } });
     out.push(textOf(caption, bx + M.padX, by + h / 2, f, th.ink, 'left'));

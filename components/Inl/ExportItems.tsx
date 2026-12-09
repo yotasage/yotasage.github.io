@@ -117,10 +117,10 @@ export function ExportItems({ x, sources, source, adc, adcAll, view, setMsg, pic
   const figs: Array<{ slot: FigureSlot; label: string }> = [];
   const chart = figureOf('chart');
   if (figureOf('overview')) figs.push({ slot: 'overview', label: t('inl.exp.figOverview') });
-  if (chart) figs.push({ slot: 'chart', label: t('inl.exp.figChart', { name: chart.name }) });
+  if (chart) figs.push({ slot: 'chart', label: t('inl.exp.figChart', { name: chart.title ?? chart.name }) });
   if (figureOf('settling')) figs.push({ slot: 'settling', label: t('inl.exp.figSettling') });
   const adcFig = figureOf('adc');
-  if (adcFig) figs.push({ slot: 'adc', label: t('inl.adc.exp.fig', { name: adcFig.name }) });
+  if (adcFig) figs.push({ slot: 'adc', label: t('inl.adc.exp.fig', { name: adcFig.title ?? adcFig.name }) });
 
   return (
     <>

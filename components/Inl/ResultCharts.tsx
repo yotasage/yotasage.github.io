@@ -27,7 +27,7 @@ import { linksOf } from './links';
 import { logName } from './LogsPanel';
 import { signed, voltText } from './format';
 import { chartTheme, type LaneMeta } from './overviewLanes';
-import { CHART_SIZE, setFigure } from './figureRegistry';
+import { CHART_SIZE, figureTitle, setFigure } from './figureRegistry';
 import { notesFor } from './plotNotes';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import type { FigureSize } from '../../lib/inl/export/figures';
@@ -238,6 +238,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     const ri = (pt: ChartTheme, sz: FigureSize) => ({ width: sz.width, height: sz.height, kind: rkind, series, theme: pt, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves, compare: cmpIn, view, style, names });
     setFigure('chart', {
       name: `${source?.name ?? 'inl'} ${rkind}`,
+      title: figureTitle(source?.name, t(`inl.res.tab.${rkind}`)),
       size: CHART_SIZE,
       build: (pt, sz) => {
         const f = resultsList(ri(pt, sz));

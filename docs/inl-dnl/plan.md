@@ -5,7 +5,7 @@
 | Page | `/inl-dnl/main` (`pages/inl-dnl/main.tsx`), built; card on the main page, OG image `public/og/inl-dnl.png` |
 | Branch | `inl-dnl`, from `main` at `b2d0858` (2026-12-07), merged into `main` at `4f313904` (2026-12-09, owner: "fine to merge what we have so far"). Phase 7 on `inl-dnl-2` from that commit. One commit per step, explicit paths, no push |
 | Written | 2026-12-07 by the coordinator (Claude Code) from the owner's request of the same day and a first look at the owner's logs `A0.CSV` and `B0.CSV` ([test-files.md](test-files.md)). Modelled on `docs/plotter/` |
-| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) done 2026-12-09** (V0–V6b, see "State at the end of phase 5"), then V6c (the one-code charts' selector) and V6d (B-JS back under budget, 114.6 kB) after the owner's test of R1; **phase 6 (the headline strip, R17) done 2026-12-09** (H0–H3, see "State at the end of phase 6"). Merged into `main` 2026-12-09 after the owner's test; **phase 7 (theory tab, contrast, drag zoom, trace inspector, figure export; R18–R22) planned 2026-12-09** on `inl-dnl-2`. Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
+| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) done 2026-12-09** (V0–V6b, see "State at the end of phase 5"), then V6c (the one-code charts' selector) and V6d (B-JS back under budget, 114.6 kB) after the owner's test of R1; **phase 6 (the headline strip, R17) done 2026-12-09** (H0–H3, see "State at the end of phase 6"). Merged into `main` 2026-12-09 after the owner's test; **phase 7 (theory tab, contrast, drag zoom, trace inspector, figure export; R18–R22) done 2026-12-09** on `inl-dnl-2` (P0–P7, see "State at the end of phase 7"). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R10). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop, the owner may overrule
@@ -148,9 +148,32 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | P6b-2 | PNG, SVG and PDF at a preset's size, text and lines (engine, D54) | Done 2026-12-09: [notes-P6b-2.md](notes-P6b-2.md) |
 | P6c-1 | Room under B-JS for the dialog: looks' drawing and the Export menu's items loaded on first use (page, D56) | Done 2026-12-09: [notes-P6c-1.md](notes-P6c-1.md) |
 | P6c-2 | The export dialog "Figure for publication…" with the plotter's preset fields, preview, PNG/SVG/PDF/Python/ZIP and Copy Python (page, D54) | Done 2026-12-09: [notes-P6c-2.md](notes-P6c-2.md) |
-| P7 | Checks: the whole `npm run ui`, area `shots` with the new parts, `contrast`, B-JS, `npm run verify`, docs and the state of phase 7 | Planned |
+| P7 | Checks: the whole `npm run ui`, area `shots` with the new parts, `contrast`, B-JS, `npm run verify`, docs and the state of phase 7 | Done 2026-12-09: the leader rule flipped (dashed in place, solid dragged; also in the Python figure), the dialog's subtitle in the chart's words, `npm run ui` 1501 PASS, B-JS 116.6 kB, shots sheets 11–19 looked at ([notes-P7.md](notes-P7.md)) |
 
 **State at the end of the plan** (2026-12-08, R1): moved to [plan-done.md](plan-done.md).
+
+**State at the end of phase 7** (2026-12-09, P7). The owner's test of phases 5 and 6 asked for R18–R22; every step
+P0–P7 is done on `inl-dnl-2`. **R18**: the theory is a tab, "Analyser · Theory" centred in the title bar (also on a
+phone), a full-width view with its contents, links and "← Back" returning with the focus, the analyser kept as it was
+(D49). **R19**: the pressed panel, headline and fullscreen toggles and the checked view tools read at 5.28 / 5.88 /
+12.93:1 (Light / Dark / HC) instead of 1.20 / 1.30 / 1.28 (D50). **R20**: a right-drag zooms to a box on every chart,
+a left drag in Select on every chart but the Sweep, an axis strip pans its axis (D51). **R21**: the trace inspector,
+the Inspector's Trace section opened from Logs, the legend and Traces ▾: colour from a swatch, picker or hex, width,
+dash, markers, opacity and name per trace, a log's look shared by its charts unless one keeps its own (D52, D53).
+**R22**: "Figure for publication…" with the plotter's presets (shared with the plotter), a preview at the printed
+size, PNG at the preset's DPI, SVG, PDF, a matplotlib script per chart kind that draws the same figure, a ZIP of all
+and Copy Python (D54, D55). The notes' code and the dialog load on first use, so B-JS is 116.6 kB of 120 (D56; 119.0
+at the end of phase 6). A note marker's leader is dashed in its automatic place and solid once dragged, as the FFT and
+the plotter draw it. **Checks at the end**: the whole `npm run ui` 1501 PASS, area `shots` with sheets 11–19 (the
+Theory tab, the trace inspector and the dialog in three themes at 1440, 1024 and 390 in EN and NB) looked at, area
+`contrast` over the new parts, the harness's `npm run check` (with the Python figures run by Python 3.14 and
+matplotlib), `npm test`, `npm run typecheck`, `npm run check:repo` and `npm run verify`. **Waiting for the owner**:
+the five questions of [notes-P0.md](notes-P0.md) §8 (Q1 the tabs with References inside the Theory tab, Q2 the plain
+left drag zooming, Q3 the log's swatch opening its properties, Q4 one publication setup shared with the plotter, Q5
+data inside the script up to 1 MB and the Sweep as its envelope), each with its default taken; whether to push `main`
+(asked, not answered); the Default preset drawing the chart's own size while its fields say 10 in at 300 DPI (P6b-2's
+choice, now said plainly in the dialog). What is left is in the backlog: BL450–BL456 in `docs/backlog/inl-dnl.md`,
+BL457–BL461 in `docs/backlog/inl-dnl-2.md` (BL461, from P7: the shared Height field's cut placeholder, a plotter file).
 
 **State at the end of phase 6** (2026-12-09, H3). The owner's R17: a **headline strip** of large figures is the
 stage's first row on every tab and at every width (76 px, 73 on a phone, one swiped row there), each tile a pointer to

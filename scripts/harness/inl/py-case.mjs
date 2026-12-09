@@ -197,6 +197,8 @@ export function checkCase(k, J, E, hostile) {
     if (nt.kind === 'marker') {
       const m = arts.find((a) => a.type === 'Line2D');
       ok(m && close(m.x[0], nt.x) && close(m.y[0], nt.y), `${k.name} note ${j}: the marker is not at ${nt.x}, ${nt.y}`);
+      // P7: the leader dashed in the automatic place, solid once dragged (as the chart, the FFT and the plotter).
+      if (nt.text) ok(t && (nt.dx === undefined ? t.leader !== '-' && t.leader !== 'solid' : t.leader === '-'), `${k.name} note ${j}: leader "${t?.leader}" for a ${nt.dx === undefined ? 'label in its place (dashed)' : 'dragged label (solid)'}`);
     } else ok(t && close(t.xy[0], nt.x) && close(t.xy[1], nt.y), `${k.name} note ${j}: not at ${nt.x}, ${nt.y}`);
     if (nt.text) ok(t && t.text === shown(nt.text), `${k.name} note ${j}: text "${t?.text}", expected "${shown(nt.text)}"`);
     n.artists += arts.length;

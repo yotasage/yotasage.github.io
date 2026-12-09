@@ -91,3 +91,19 @@ test('P6b-1: helpers only where used, the grid of the pair side by side, the leg
   const sweep = pythonScript(spec('overview-logs'), presetSetup('ieee-single')).script;
   has(sweep, '.fill_between(', 'set_major_formatter(seconds())', '\nfig, (ax_log_a, ax_log_b, ax_log_c) = plt.subplots(3, 1, sharex=True');
 });
+
+test('P7: a marker\'s label in its automatic place has a dashed leader; a dragged one sits at its offset with a solid leader', () => {
+  const spec = inlSpec();
+  const base = { panel: spec.panels[0].id, kind: 'marker' as const, x: 20, y: 0.1, colour: '#a21caf', size: 11 };
+  const f = pythonScript({ ...spec, notes: [{ ...base, text: 'leader in place' }, { ...base, text: 'leader dragged', dx: 30, dy: -40 }] }, presetSetup('ieee-single'), {});
+  // Each call from its text to its gid (the writer breaks long calls over lines).
+  const callOf = (text: string) => {
+    const i = f.script.indexOf(`"${text}"`);
+    return f.script.slice(i, f.script.indexOf('gid=', i)).replace(/\s+/g, ' ');
+  };
+  const auto = callOf('leader in place');
+  const moved = callOf('leader dragged');
+  assert.match(auto, /arrowstyle="-".*linestyle=\(0, \(/);
+  assert.match(moved, /arrowstyle="-".*linestyle="-"/);
+  assert.ok(!/linestyle=\(0/.test(moved));
+});

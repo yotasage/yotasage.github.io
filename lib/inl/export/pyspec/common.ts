@@ -178,7 +178,8 @@ export function notesOf(notes: readonly InlNote[] | null | undefined, panels: re
       }
       if (!at || !seen(at.x, at.y)) continue;
       const label = n.showLabel === false ? '' : `${n.text ? `${n.text} ` : ''}${markerText(n.code, at.y, unit)}`;
-      out.push({ panel: panel.id, kind: 'marker', x: at.x, y: at.y, text: label, colour: n.color, size });
+      const dragged = finite(n.labelDx as number) && finite(n.labelDy as number);
+      out.push({ panel: panel.id, kind: 'marker', x: at.x, y: at.y, text: label, colour: n.color, size, ...(dragged ? { dx: n.labelDx, dy: n.labelDy } : {}) });
     }
   }
   return out;

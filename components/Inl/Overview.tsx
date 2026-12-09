@@ -152,10 +152,11 @@ const withAbsent = (traces: readonly ChartTrace[], absent: readonly ChartTrace[]
  * L9a: the overview as an export draws it (its span, without hover and drag; `L` at its own `size`, else laid out
  * again), with its looks and notes; P6c-2: and its Python figure from the same input (pyspec/sweep.ts).
  */
-function sweepFigure(size: FigureSize, L: OverviewLayout, v: readonly number[], timed: boolean, lanes: LaneInput[], view: ChartView, look: ChartLegend, notes: ChartNotes, absent: readonly ChartTrace[]): Figure {
+function sweepFigure(size: FigureSize, L: OverviewLayout, v: readonly number[], timed: boolean, lanes: LaneInput[], view: ChartView, look: ChartLegend, notes: ChartNotes, absent: readonly ChartTrace[], title: string): Figure {
   const inp = (th: ChartTheme, sz: FigureSize) => ({ width: sz.width, height: sz.height, fromMs: v[0], toMs: v[1], timed, lanes, theme: th, hoverX: null, drag: null, view, style: look.style, names: look.names });
   return {
     name: 'overview',
+    title,
     size,
     build: (th, sz) => {
       const f = overviewChart(inp(th, sz), sz.width === size.width && sz.height === size.height ? L : overviewLayout(sz.width, sz.height, lanes.length));
@@ -259,7 +260,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
       if (held.current.full.size) {
         const lanes = lanesFor();
         const timed = live.current.metas.every((m) => m.timed);
-        setFigure('overview', sweepFigure(CHART_SIZE, overviewLayout(CHART_W, CHART_H, lanes.length), v, timed, lanes, laneView(viewOf(getViews(), SWEEP_KEY)), lgRef.current, ntRef.current, live.current.absent));
+        setFigure('overview', sweepFigure(CHART_SIZE, overviewLayout(CHART_W, CHART_H, lanes.length), v, timed, lanes, laneView(viewOf(getViews(), SWEEP_KEY)), lgRef.current, ntRef.current, live.current.absent, t('inl.res.tab.sweep')));
       }
       return;
     }
@@ -292,7 +293,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     const { absent } = live.current;
     drawDisplayList(ctx, { ...list, items: [...list.items, ...notes.draw({ th: themeRef.current!, panels: chart.panels, traces: chart.traces, style: look.style }), ...look.draw({ ...chart, traces: withAbsent(chart.traces, absent) }, list.items, themeRef.current!)] });
     // L9a: the overview as shown (its span and size), without hover and drag, for an export.
-    setFigure('overview', sweepFigure({ width: w, height: h }, L, v, timed, lanes, view, look, notes, absent));
+    setFigure('overview', sweepFigure({ width: w, height: h }, L, v, timed, lanes, view, look, notes, absent, t('inl.res.tab.sweep')));
     // V1a (D29): the minimap while zoomed.
     const span0 = held.current.span;
     const isZoomed = !!span0 && v[1] - v[0] < (span0[1] - span0[0]) * MINI_ZOOMED;

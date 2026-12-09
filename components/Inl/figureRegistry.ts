@@ -18,6 +18,8 @@ export type FigureSlot = 'overview' | 'settling' | 'chart' | 'adc';
 export interface Figure extends FigureSource {
   /** The file name's stem (made safe on download) and the PDF's title. */
   name: string;
+  /** P7: what the export dialog and Export ▾ call it, in the page's words ("A − B · INL"); `name` where absent. */
+  title?: string;
   /**
    * P6c-2 (D55): the chart's input at `size` with its family and the notes and legend place as on screen, for the
    * Python figure (pyspec/index.ts `figureSpec`); absent for a chart without one (the settling chart).
@@ -34,6 +36,9 @@ export function setFigure(slot: FigureSlot, f: Figure | null): void {
   else figures.delete(slot);
   if (was !== (f?.name ?? null)) for (const l of listeners) l();
 }
+
+/** P7: a figure's title, the source's name before the chart's (the chart's alone without a source). */
+export const figureTitle = (source: string | null | undefined, chart: string): string => (source ? `${source} · ${chart}` : chart);
 
 export const figureOf = (slot: FigureSlot): Figure | null => figures.get(slot) ?? null;
 

@@ -44,7 +44,7 @@ function SettlingChart({ profile, lead, trail }: { profile: SettlingProfile; lea
       const words = { x: t('inl.steps.chartX'), y: t('inl.steps.chartY'), lead: t('inl.steps.chartLead'), trail: t('inl.steps.chartTrail') };
       const list = settlingList({ width: w, height: h, profile, usedLead: lead, usedTrail: trail, theme: chartTheme(el), words });
       // L9a: the settling chart for an export (Export menu), at a print width.
-      setFigure('settling', { name: 'settling', size: { width: 560, height: 220 }, build: (th, sz) => settlingList({ width: sz.width, height: sz.height, profile, usedLead: lead, usedTrail: trail, theme: th, words }) });
+      setFigure('settling', { name: 'settling', title: t('inl.steps.settling'), size: { width: 560, height: 220 }, build: (th, sz) => settlingList({ width: sz.width, height: sz.height, profile, usedLead: lead, usedTrail: trail, theme: th, words }) });
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawDisplayList(ctx, list);
       el.dataset.drawn = String(list.items.length);

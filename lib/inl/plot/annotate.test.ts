@@ -216,6 +216,17 @@ test('a code marker follows its trace when the values change, and is orphaned wh
   assert.equal(box(noteLayout([marker({ showLabel: false })], [LIN], TH, { source: SRC }), 'm1').rect, null);
 });
 
+test('a marker\'s leader: dashed while its label sits in its automatic place, solid once dragged (P7, as the FFT and the plotter)', () => {
+  const leaders = (m: MarkerNote) => flat(noteLayout([m], [LIN], TH, { source: SRC }).items).filter((it) => it.k === 'path' && !it.close);
+  const auto = leaders(marker());
+  assert.equal(auto.length, 1);
+  assert.ok(auto[0].k === 'path' && auto[0].stroke!.dash && auto[0].stroke!.dash.length === 2, 'automatic place: dashed');
+  const dragged = leaders(marker({ labelDx: 40, labelDy: 30 }));
+  assert.equal(dragged.length, 1);
+  assert.ok(dragged[0].k === 'path' && dragged[0].stroke!.dash === undefined, 'dragged: solid');
+  assert.equal(leaders(marker({ labelDx: -10, labelDy: -10 })).length, 0, 'a label over its ring: no leader');
+});
+
 test('a marker source over arrays: x apart from the code, values for the label, unsorted series', () => {
   const s = seriesSource({ t: { codes: [5, 7, 9], x: [0.1, 0.2, 0.4], y: [1, 2, 3], value: [10, 20, 30] }, u: { codes: [9, 5, 7], y: [3, 1, 2] } });
   assert.deepEqual(s.at('t', 7), { x: 0.2, y: 2, value: 20 });

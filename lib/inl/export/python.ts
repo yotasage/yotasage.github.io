@@ -20,6 +20,7 @@
 import { csvCell, mplText, pyColour, pyNum, pyStr } from '../../plotter/escape';
 import { setupLayout, type ExportSetup } from '../../plotter/exportPresets';
 import type { MarkerShape } from '../../plotter/types';
+import { NOTE_LOOK } from '../plot/annotate';
 import { CHECK, LEGEND_HELPER, MESH_HELPER, TIME_HELPER } from './pyparts';
 import type { PyFigure, PyLook, PyNote, PyPanel, PySeries } from './pyspec/types';
 
@@ -272,8 +273,28 @@ function noteLines(n: PyNote, i: number, ax: string, S: Scale, bg: string): stri
   }
   return [
     call(`${ax}.plot`, [`[${pyNum(n.x)}]`, `[${pyNum(n.y)}]`, 'linestyle="none"', 'marker="o"', 'markerfacecolor="none"', `markeredgecolor=${c}`, `markersize=${r4(10 * S.k)}`, 'clip_on=True', gid]),
-    ...(n.text ? [call(`${ax}.annotate`, [pyText(n.text), `(${pyNum(n.x)}, ${pyNum(n.y)})`, 'xytext=(6, 6)', 'textcoords="offset points"', `color=${c}`, fs, 'clip_on=True', gid])] : []),
+    ...(n.text ? [markerLabel(n, ax, S, bg, c, fs, gid)] : []),
   ];
+}
+
+/**
+ * A marker's label as the chart draws it (annotate.ts): a box with the text 6 units in from its left, at its dragged
+ * offset or in the automatic place (10 right of and 26 above the point), joined to the point by a leader that is
+ * dashed in the automatic place and solid once dragged (P7, the rule the FFT and the plotter share).
+ */
+function markerLabel(n: PyNote, ax: string, S: Scale, bg: string, c: string, fs: string, gid: string): string {
+  const M = NOTE_LOOK.marker;
+  const dragged = n.dx !== undefined && n.dy !== undefined;
+  const bx = dragged ? (n.dx as number) : M.gapX;
+  const by = dragged ? (n.dy as number) : -M.boxH - M.gapY;
+  const lw = r4(M.leader * S.lf);
+  const style = dragged ? '"-"' : `(0, (${M.dash.map((d) => r4(d * S.k)).join(', ')}))`;
+  return call(`${ax}.annotate`, [
+    pyText(n.text), `(${pyNum(n.x)}, ${pyNum(n.y)})`, `xytext=(${r4((bx + M.padX) * S.k)}, ${r4(-(by + M.boxH / 2) * S.k)})`, 'textcoords="offset points"',
+    'ha="left"', 'va="center"', `color=${c}`, fs,
+    `bbox=dict(boxstyle="round,pad=0.3", facecolor=${pyColour(bg, '#ffffff')}, edgecolor=${c}, linewidth=${lw})`,
+    `arrowprops=dict(arrowstyle="-", color=${c}, linewidth=${lw}, linestyle=${style}, shrinkA=0, shrinkB=0)`, 'clip_on=True', gid,
+  ]);
 }
 
 function axesLines(p: PyPanel, ax: string): string[] {

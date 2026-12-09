@@ -210,6 +210,12 @@ export interface PyNote {
   colour: string;
   /** Chart units. */
   size: number;
+  /**
+   * P7: a marker's dragged label, its box's top-left from the point in chart units (y down, as `labelDx`/`labelDy`);
+   * absent: the automatic place. The leader is dashed in the automatic place and solid once dragged, as on the chart.
+   */
+  dx?: number;
+  dy?: number;
 }
 
 /** The legend: matplotlib's `loc` (`best`: the emptiest place, as the chart's own legend picks a corner). */

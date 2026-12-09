@@ -194,7 +194,7 @@ export default function FigureExport({ slot, onClose }: { slot: FigureSlot; onCl
         <div className={css.head}>
           <div className={css.headText}>
             <h2 id="inl-fig-title" className={css.title}>{t('inl.fig.title')}</h2>
-            <p className={css.sub} data-testid="inl-fig-name">{fig?.name ?? t('inl.fig.gone')}</p>
+            <p className={css.sub} data-testid="inl-fig-name">{fig ? fig.title ?? fig.name : t('inl.fig.gone')}</p>
           </div>
           <button type="button" className={css.close} onClick={onClose} aria-label={t('inl.fig.close')} title={t('inl.fig.close')} data-testid="inl-fig-close">
             <IconX size={16} />

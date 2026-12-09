@@ -4,7 +4,7 @@ import type { en } from './inlFig';
 export const nb: Record<keyof typeof en, string> = {
   'inl.fig.title': 'Figur for publisering',
   'inl.fig.close': 'Lukk',
-  'inl.fig.default': 'Standard tegner PNG, SVG og PDF i grafens egen størrelse, som eksportene med ett klikk; Python-skriptet bruker oppsettets bredde.',
+  'inl.fig.default': 'Standard beholder grafens egen størrelse for PNG, SVG og PDF (linjen over), den samme som eksportene med ett klikk, så bredden og DPI-en i feltene endrer dem ikke; bare Python-skriptet bruker den bredden. Velg et annet forhåndsvalg for å bestemme størrelsen selv.',
   'inl.fig.shared': 'Oppsettet deles med plotteren og huskes i denne nettleseren.',
   'inl.fig.size': '{w} × {h} pt, tekst {text}; PNG {pw} × {ph} px ved {dpi} DPI',
   'inl.fig.preview': 'Forhåndsvisning i trykt størrelse (96 DPI)',

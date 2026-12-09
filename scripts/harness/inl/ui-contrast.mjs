@@ -6,7 +6,10 @@
 // - every visible [aria-pressed=true], [aria-checked=true] and [aria-selected=true] of the toolbar, the chart strip (and
 //   the Sweep's own row while it shows) and the title bar;
 // - the headline's label, value, value's rest, sub-line, "—", Pass, Fail, a failing value and its buttons;
-// - P5b: the trace inspector's heading, labels, notes, fields and buttons (`traceContrast`, ui-traceinsp.mjs).
+// - P5b: the trace inspector's heading, labels, notes, fields and buttons (`traceContrast`, ui-traceinsp.mjs);
+// - P7: the title bar's workspace tabs (Analyser and Theory, each chosen and not, hovered) and the Theory view's
+//   "← Back" and contents; the dialog "Figure for publication…" (its heading, name, the setup's labels, fields and
+//   notes, the preview's caption, every button that is not disabled).
 // Passes when icons and text are ≥ 4.5:1 on their own background and a pressed or checked control is told from the
 // surface around it (where a control that is not pressed shows nothing) by a border, an inset ring or its background
 // at ≥ 3:1. Prints the table. With --shots (or always: they are small) writes out/p1-toolbar-<theme>.png, the title bar,
@@ -14,6 +17,8 @@
 import { COLOUR_JS } from './ui-a11y.mjs';
 import { closePops, setLimit } from './ui-headedit.mjs';
 import { traceContrast } from './ui-traceinsp.mjs';
+import { openFig } from './ui-figexport.mjs';
+import { closeTheory, openTheory } from './ui-theory.mjs';
 
 const THEMES = ['light', 'dark', 'hc'];
 const THEME_NAME = { light: 'Light', dark: 'Dark', hc: 'HC' };
@@ -185,6 +190,74 @@ async function shot(browser, page, theme, OUT, join) {
   return file;
 }
 
+/** P7: the workspace tabs in the view shown (each as text; the chosen one told from the bar), hovered too. */
+async function wsTabs(page, rows, theme, view) {
+  for (const id of ['inl-ws-analyser', 'inl-ws-theory']) {
+    const m = await page.evaluate((id) => {
+      const el = document.querySelector(`[data-testid=${id}]`);
+      return el ? { sel: el.getAttribute('aria-selected') === 'true', ...window.__contrast(el, 'text') } : null;
+    }, id);
+    if (!m) {
+      rows.push({ theme, what: id, state: 'missing', fg: 0, told: 0, need: 'present' });
+      continue;
+    }
+    const state = `${m.sel ? 'chosen' : 'not chosen'} (${view})`;
+    rows.push({ theme, what: id, state, ...m, need: m.sel ? 'told' : 'fg' });
+    await page.hover(`[data-testid=${id}]`);
+    await page.waitForTimeout(250);
+    const hv = await page.evaluate((id) => window.__contrast(document.querySelector(`[data-testid=${id}]`), 'text'), id);
+    rows.push({ theme, what: id, state: `${state}, hovered`, ...hv, need: m.sel ? 'told' : 'fg' });
+    await rest(page);
+  }
+}
+
+/** P7: the Theory tab: both workspace tabs on the analyser and on the theory, "← Back" and the contents' entries. */
+async function theoryContrast(page, theme) {
+  const rows = [];
+  await wsTabs(page, rows, theme, 'analyser');
+  await openTheory(page);
+  await rest(page);
+  await wsTabs(page, rows, theme, 'theory');
+  const view = await page.evaluate(() => {
+    const out = [];
+    const back = document.querySelector('[data-testid=inl-theory-back]');
+    if (back) out.push({ what: 'inl-theory-back', ...window.__contrast(back, 'text') });
+    const toc = [...document.querySelectorAll('[data-testid=inl-theory-toc] a, [data-testid=inl-theory-toc] button')].filter((e) => e.getClientRects().length);
+    for (const e of [toc[0], toc[toc.length - 1]].filter(Boolean)) out.push({ what: `contents "${e.textContent.trim().slice(0, 16)}"`, ...window.__contrast(e, 'text') });
+    return out;
+  });
+  for (const r of view) rows.push({ theme, ...r, state: 'theory view', need: 'fg' });
+  if (!view.some((r) => r.what === 'inl-theory-back')) rows.push({ theme, what: 'inl-theory-back', state: 'missing', fg: 0, told: 0, need: 'present' });
+  await closeTheory(page);
+  await rest(page);
+  return rows;
+}
+
+/** P7: the figure dialog's text and controls over their real background, opened from Export ▾. */
+async function figContrast(page, theme) {
+  const opened = await openFig(page, 'inl-export-menu', 'inl-exp-fig-chart-pub').catch(() => false);
+  if (!opened) return [{ theme, what: 'inl-fig', state: 'missing', fg: 0, told: 0, need: 'present' }];
+  await page.waitForFunction(() => document.querySelector('[data-testid=inl-fig] img, [data-testid=inl-fig] canvas'), null, { timeout: 30000 }).catch(() => {});
+  await rest(page);
+  const rows = await page.evaluate(() => {
+    const out = [];
+    const root = document.querySelector('[data-testid=inl-fig]');
+    const seen = new Set();
+    for (const el of root.querySelectorAll('h2, p, label, legend, figcaption, input[type=number], input[type=text], select, button:not(:disabled)')) {
+      if (!el.getClientRects().length || !el.textContent.trim() && !el.matches('input, select, button')) continue;
+      const name = el.dataset.testid || el.id || `${el.tagName.toLowerCase()} "${el.textContent.replace(/\s+/g, ' ').trim().slice(0, 18)}"`;
+      if (seen.has(name)) continue;
+      seen.add(name);
+      out.push({ what: `fig ${name}`, state: 'dialog', ...window.__contrast(el, window.__kindOf(el)) });
+    }
+    return out;
+  });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('[data-testid=inl-fig]'), null, { timeout: 5000 }).catch(() => {});
+  await rest(page);
+  return rows.map((r) => ({ theme, ...r, need: 'fg' }));
+}
+
 const pad = (s, n) => String(s).padEnd(n);
 
 export async function areaContrast(browser, base, flags, h) {
@@ -217,6 +290,9 @@ export async function areaContrast(browser, base, flags, h) {
     for (const r of (await headParts(page)).filter((q) => ['Pass', 'Fail', 'failing value'].includes(q.what))) rows.push({ theme: name, ...r, state: 'headline', need: 'fg' });
     // P5b: the trace inspector's heading, labels, notes, fields and buttons.
     for (const r of await traceContrast(page)) rows.push({ theme: name, ...r, need: r.need ?? 'fg' });
+    // P7: the Theory tab's tabs and view, and the figure dialog.
+    rows.push(...(await theoryContrast(page, name)));
+    rows.push(...(await figContrast(page, name)));
     // The Sweep: its fullscreen not pressed and pressed, hovered in both, and its own row's pressed controls.
     await page.click('[data-testid=inl-chart-tab-sweep]');
     const sweep = await page.waitForSelector('[data-testid=inl-ov-fullscreen]', { timeout: 20000 }).then(() => true, () => false);

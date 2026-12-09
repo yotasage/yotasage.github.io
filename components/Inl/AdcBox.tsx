@@ -20,7 +20,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { signed } from './format';
 import { levelText, type AdcShown } from './adcView';
 import { adcChartWords, adcFigureBuild, adcFigureInput, adcFigureName } from './adcFigure';
-import { CHART_SIZE, setFigure } from './figureRegistry';
+import { CHART_SIZE, figureTitle, setFigure } from './figureRegistry';
 import FigureButton from './FigureButton';
 import { isAdcTarget, onChartRequest } from './chartLink';
 import { chartTheme } from './overviewLanes';
@@ -83,8 +83,8 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
     const look = { style: lg.style, names: lg.names, place: lg.place };
     const build = adcFigureBuild(shown, kind, words, view, look);
     const input = adcFigureInput(shown, kind, words, view, look);
-    setFigure('adc', build && input ? { name: adcFigureName(shown, kind), size: CHART_SIZE, build: (theme, sz) => build(theme, sz.width, sz.height), py: (theme, sz) => [{ family: 'adc', input: input(theme, sz.width, sz.height) }, { legend: lg.place }] } : null);
-  }, [shown, kind, words, view, lg.style, lg.names, lg.place]);
+    setFigure('adc', build && input ? { name: adcFigureName(shown, kind), title: figureTitle(shown.name, t(`inl.adc.tab.${kind}`)), size: CHART_SIZE, build: (theme, sz) => build(theme, sz.width, sz.height), py: (theme, sz) => [{ family: 'adc', input: input(theme, sz.width, sz.height) }, { legend: lg.place }] } : null);
+  }, [shown, kind, words, view, lg.style, lg.names, lg.place, t]);
   useEffect(() => () => setFigure('adc', null), []);
 
   const hv = hover?.code ?? null;

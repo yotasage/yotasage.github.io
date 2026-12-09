@@ -206,6 +206,9 @@ if os.environ.get("INL_PY_CHECK") == "1":
         elif isinstance(a, matplotlib.text.Text):
             xy = a.xy if isinstance(a, matplotlib.text.Annotation) else a.get_position()
             out.update(text=a.get_text(), xy=nums(xy), color=colour(a.get_color()), size=n1(a.get_fontsize()), weight=str(a.get_fontweight()), box=box(note_box(a)))
+            arrow = getattr(a, "arrow_patch", None)
+            if arrow is not None:
+                out.update(leader=str(arrow.get_linestyle()))
         if a.get_gid() in DATA and a.axes in PANELS:
             pts, rects = points_of(a, False)
             out.update(px=[round(float(v), 2) for v in np.ravel(pts)], rects=[[round(float(v), 2) for v in r] for r in rects])
