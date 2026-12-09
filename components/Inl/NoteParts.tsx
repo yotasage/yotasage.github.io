@@ -1,5 +1,5 @@
 /**
- * V5b: the parts of a chart's notes outside its canvas (useChartNotes.tsx renders them beside the chart box, outside its
+ * V5b: the parts of a chart's notes outside its canvas (ChartNotes.tsx renders them beside the chart box, outside its
  * `role=img`): the inline editor over the chart (`inl-ann-input`: Enter keeps, Escape cancels, the focus leaving keeps),
  * the selected note's popover (`inl-ann-pop`: colour `inl-ann-colour` with the plotter's ColorSwatchPicker, text size
  * `inl-ann-size`, `inl-ann-edit`, `inl-ann-delete`) and the line naming the orphaned markers (`inl-ann-orphans`, with
@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { NOTE_KIND_KEYS, type InlNote } from '../../lib/inl/plot/annotate';
 import ColorSwatchPicker from './SwatchPart';
-import { deleteNote, deleteNotes, selectedNote, useOrphans } from './plotNotes';
+import { selectedNote, useOrphans } from './plotNotes';
+import { deleteNote, deleteNotes } from './noteOps';
 import rs from '../../styles/InlResults.module.css';
 
 /** A note being written: new (not yet in the state) or one already there, and where the editor sits (viewport px). */

@@ -14,7 +14,7 @@ import { SHOW_AFTER_MS } from '../../lib/waits/registry';
 import s from '../../styles/InlShell.module.css';
 
 /** A part's name: its words are `inl.part.<name>` ("the chart"), in lib/ui/i18n/inl.ts. */
-export type PartName = 'more' | 'adc' | 'keys' | 'dock' | 'colour' | 'setup' | 'head' | 'headEdit';
+export type PartName = 'more' | 'adc' | 'keys' | 'dock' | 'colour' | 'setup' | 'head' | 'headEdit' | 'notes';
 
 export interface Part<T> {
   readonly name: PartName;
@@ -57,6 +57,28 @@ export function part<T>(name: PartName, load: () => Promise<T>): Part<T> {
   return p;
 }
 
+/** One wait per part on the status line, however many components ask for it (P2: every chart asks for `notes`). */
+const waiting = new Map<Part<unknown>, { n: number; end(): void }>();
+function beginWait(p: Part<unknown>): () => void {
+  let w = waiting.get(p);
+  if (!w) {
+    const h = inlWaits.begin({ kind: 'part', name: p.name });
+    w = { n: 0, end: () => h.end() };
+    waiting.set(p, w);
+  }
+  const held = w;
+  held.n++;
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    if (--held.n === 0) {
+      held.end();
+      if (waiting.get(p) === held) waiting.delete(p);
+    }
+  };
+}
+
 /**
  * The part's module once loaded, or null: asked for while `on` (with the wait shown), and also shown when it arrives
  * otherwise (the prefetch), so a part a component may show (the Inspector's closed sections, which register the
@@ -76,20 +98,20 @@ export function usePart<T>(p: Part<T>, on = true): { mod: T | null; failed: bool
   useEffect(() => {
     if (!on || p.mod) return;
     let live = true;
-    const wait = inlWaits.begin({ kind: 'part', name: p.name });
+    const end = beginWait(p as Part<unknown>);
     p.load().then(
       () => {
-        wait.end();
+        end();
         if (live) setTick((n) => n + 1);
       },
       () => {
-        wait.end();
+        end();
         if (live) setFailed(true);
       },
     );
     return () => {
       live = false;
-      wait.end();
+      end();
     };
   }, [on, p]);
   return { mod: p.mod, failed };

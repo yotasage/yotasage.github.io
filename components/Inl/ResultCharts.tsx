@@ -32,8 +32,7 @@ import { chartKey } from '../../lib/inl/plot/view';
 import { viewDomain } from '../../lib/inl/plot/frame';
 import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
-import { useChartNotes } from './useChartNotes';
-import { resultsMarkers, resultsSource, resultsUnit } from './noteSources';
+import { resultsMarkers, resultsUnit, useChartNotes } from './useChartNotes';
 import { hideTraces, useKindLook } from './plotLooks';
 import ViewTools from './ViewTools';
 import FigureButton from './FigureButton';
@@ -158,8 +157,9 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   // V4b-1: the view of the results chart shown (the comparison, architecture and drift boxes have their own).
   // V4b-2: its legend and looks; the looks of the kind shown, for Show ▾'s guides (one state with the legend).
   const lg = useChartLegend({ key: chartKey(rkind, source?.id ?? ''), kind: rkind, wrap });
-  // V5b: its notes (text, arrows, markers on its codes), drawn between the chart and the legend.
-  const nt = useChartNotes({ key: chartKey(rkind, source?.id ?? ''), wrap, markers: resultsMarkers(rkind), legendSkip: lg.skip });
+  // V5b: its notes (text, arrows, markers on its codes), drawn between the chart and the legend; P2: their code loads on
+  // first use, their overlay is kept (quiet) while a More ▾ chart is shown.
+  const nt = useChartNotes({ key: chartKey(rkind, source?.id ?? ''), wrap, markers: resultsMarkers(rkind), legendSkip: lg.skip, quiet: !!(compareKind || archKind || driftKind) });
   const pv = usePlotView({ key: chartKey(rkind, source?.id ?? ''), wrap, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
   const view = pv.view;
   const shownStyle = useKindLook(kind).style;
@@ -209,7 +209,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     pv.drawn(c.panels, c.list.items);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const colour = source?.colour ?? '#0072B2';
-    const nd = { th, source: resultsSource(rkind, series, colour, style, cmpIn), traces: c.traces, style, unit: resultsUnit(rkind) };
+    const nd = { th, results: { kind: rkind, series, colour, style, compare: cmpIn }, traces: c.traces, style, unit: resultsUnit(rkind) };
     drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ ...nd, panels: c.panels }), ...lg.draw(c, c.list.items, th)] });
     const d = el.dataset;
     // Written with the drawing, not in the render: the line kind and the range describe the same frame.
@@ -436,7 +436,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
       </div>
       )}
       {lg.popover}
-      {!(compareKind || archKind || driftKind) && nt.overlay}
+      {nt.overlay}
       </div>
     </section>
   );

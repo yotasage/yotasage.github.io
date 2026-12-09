@@ -3,18 +3,21 @@
  * beside plotLooks.ts' looks. The notes live in the page state (`InlEditState.plots.notes`, per chart key, so every
  * change is one entry of the page's one undo stack and the session file reads them from there; never in the link or the
  * kept settings): InlTool hands them here with `syncNotes(notes, commit)` after each render, and every change goes back
- * through that `commit` with its `NoteChange` (labelled by `noteUndoLabel`). Also kept here: the selected note (one on
- * the page), which charts take notes and markers (`setNoteCaps`, read by the strip's tools), the orphaned markers per
- * key, the text measure of the charts' face and the keys Delete, Backspace and Escape for the selection.
+ * through that `commit` with its undo label. Also kept here: the selected note (one on the page), which charts take
+ * notes and markers (`setNoteCaps`, read by the strip's tools), the orphaned markers per key, the text measure of the
+ * charts' face and the keys Delete, Backspace and Escape for the selection.
+ * P2 (D56, BL440): this store is in the page's first load, the changes themselves (noteOps.ts, with annotate.ts) in the
+ * part `notes` (notesPart.ts); a change is only made once that part is there, so `sendNote` takes the label ready made.
  */
 import { useSyncExternalStore } from 'react';
 import { fontCss } from '../../lib/plotter/scene/font';
 import type { SceneFont } from '../../lib/plotter/scene/font';
-import { addNote, putNote, removeNote, type InlNote, type NoteChange, type NoteMeasure } from '../../lib/inl/plot/annotate';
-import type { PlotNote, PlotsState } from '../../lib/inl/plot/plotState';
+import type { InlNote, NoteMeasure } from '../../lib/inl/plot/annotate';
+import type { PlotNote, PlotsState, PlotWords } from '../../lib/inl/plot/plotState';
+import { NOTES } from './notesPart';
 
-/** A change of the notes, as the page's commit takes it (one undo entry). */
-export type NoteCommit = (change: NoteChange, next: (p: PlotsState) => PlotsState) => void;
+/** A change of the notes, as the page's commit takes it (one undo entry): its label in the page's words, and the change. */
+export type NoteCommit = (label: (t: PlotWords) => string, next: (p: PlotsState) => PlotsState) => void;
 
 /** What a chart's notes can do: notes at all (text, arrow), and markers (a chart with codes). */
 export interface NoteCaps {
@@ -52,6 +55,9 @@ export function syncNotes(next: Readonly<Record<string, readonly PlotNote[]>>, c
 
 export const notesFor = (key: string): readonly InlNote[] => (notes[key] as readonly InlNote[] | undefined) ?? NONE;
 
+/** Whether any chart has a note (the exports load the part `notes` first then). */
+export const anyNotes = (): boolean => Object.keys(notes).length > 0;
+
 export function useNotes(key: string): readonly InlNote[] {
   return useSyncExternalStore(subscribeNotes, () => notesFor(key), () => NONE);
 }
@@ -72,33 +78,16 @@ export function useSelectedNote(key: string): string | null {
 
 export const selectedNote = (): { key: string; id: string } | null => selected;
 
-// ── Changes (each one undo entry) ──
+// ── Changes (each one undo entry; made by noteOps.ts in the part `notes`) ──
 
-function send(change: NoteChange, next: (p: PlotsState) => PlotsState): void {
-  commitFn?.(change, next);
+/** Hands a change to the page's commit (one undo entry). */
+export function sendNote(label: (t: PlotWords) => string, next: (p: PlotsState) => PlotsState): void {
+  commitFn?.(label, next);
 }
 
-export function addNoteTo(key: string, note: InlNote): void {
-  send({ kind: 'add', note: note.kind }, (p) => addNote(p, key, note));
-}
-
-/** A note changed: `move` (dragged) or `edit` (text, colour, size). */
-export function putNoteIn(key: string, note: InlNote, kind: 'move' | 'edit'): void {
-  send({ kind, note: note.kind }, (p) => putNote(p, key, note));
-}
-
-export function deleteNote(key: string, id: string): void {
-  const n = notesFor(key).find((q) => q.id === id);
-  if (!n) return;
+/** Lets the selection go when its note is deleted (noteOps.ts' `deleteNote`). */
+export function dropSelected(key: string, id: string): void {
   if (selected?.key === key && selected.id === id) selected = null;
-  send({ kind: 'delete', note: n.kind }, (p) => removeNote(p, key, id));
-}
-
-/** Several notes deleted as one undo entry (the orphaned markers). */
-export function deleteNotes(key: string, ids: readonly string[]): void {
-  const gone = notesFor(key).filter((q) => ids.includes(q.id));
-  if (!gone.length) return;
-  send({ kind: 'delete', note: gone[0].kind }, (p) => gone.reduce((q, n) => removeNote(q, key, n.id), p));
 }
 
 // ── What each chart can take, and its orphans ──
@@ -162,7 +151,8 @@ export function installNoteKeys(): () => void {
     if (!selected || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || inField(e.target)) return;
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
-      deleteNote(selected.key, selected.id);
+      // A note is only selected once the part `notes` is there.
+      NOTES.mod?.deleteNote(selected.key, selected.id);
     } else if (e.key === 'Escape') selectNote('', null);
   };
   window.addEventListener('keydown', down);

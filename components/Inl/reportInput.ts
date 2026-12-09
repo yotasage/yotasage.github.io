@@ -26,7 +26,8 @@ import { EMPTY_PLOTS, type PlotWords } from '../../lib/inl/plot/plotState';
 import { noteLayout, noteNumber, notesOf, withNotes } from '../../lib/inl/plot/annotate';
 import { chartKey } from '../../lib/inl/plot/view';
 import { noteMeasure } from './plotNotes';
-import { resultsSource, resultsUnit } from './noteSources';
+import { resultsSource } from './noteSources';
+import { resultsUnit } from './useChartNotes';
 import type { AdcShown } from './adcView';
 
 const ROUTE = '/inl-dnl/main';

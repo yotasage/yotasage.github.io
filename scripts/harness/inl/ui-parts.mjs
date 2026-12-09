@@ -4,7 +4,9 @@
 // on the status line (`inl-wait` with kind `part`), and the chart once the part is there, with neither wait left; the
 // dock's tables and an Inspector stage section show their wait the same way and then their content. Without the delay
 // the parts are fetched while the first files are read: opening Runs, the dock and the Steps section afterwards shows no
-// wait at all. B-JS itself is area bjs (check-bjs.mjs, run by ui.mjs after its build). Called by ui.mjs with its helpers.
+// wait at all. P2: the notes' part (`notes`, status line only) is asked for when Text is chosen from Notes ▾; a click
+// while it loads places nothing, the tool stays chosen and the first click after it arrives places the text box. B-JS
+// itself is area bjs (check-bjs.mjs, run by ui.mjs after its build). Called by ui.mjs with its helpers.
 import { chartTab } from './ui-strip.mjs';
 import { waitBox } from './ui-compare.mjs';
 
@@ -67,6 +69,40 @@ export async function areaParts(browser, base, flags, h) {
     ok(setup.some((s) => s.at >= 300 && s.text === 'Loading the settings…'), 'parts: the Steps section says "Loading the settings…" while it loads', JSON.stringify(setup.slice(-1)));
     const fields = await page.waitForFunction(() => !document.querySelector('[data-testid=inl-part-loading][data-part=setup]') && document.querySelector('[data-testid=inl-inspector] details[data-section=steps] input, [data-testid=inl-inspector] details[data-section=steps] select'), null, { timeout: 6000 }).then(() => true, () => false);
     ok(fields, 'parts: then the Steps section shows its fields');
+
+    // P2 (D56): the notes. The INL chart draws no notes and has no `data-notes` until a note tool is chosen; Text from
+    // Notes ▾ asks for the part, the status line says "Loading the notes…" after 150 ms (nothing in the chart's place),
+    // a click meanwhile places nothing and the tool stays chosen; once the part is there a click places the text box.
+    ok(await chartTab(page, 'inl'), 'parts: back to the INL chart');
+    const chart = page.locator('[data-testid=inl-chart]');
+    await chart.waitFor({ timeout: 6000 }).catch(() => {});
+    const before = await chart.getAttribute('data-notes');
+    await page.click('[data-testid=inl-tool-notes]');
+    await page.click('[data-testid=inl-tool-t]');
+    const notes = await watch(page, 'notes', 500);
+    const nEarly = notes.filter((s) => s.at < 120);
+    ok(before === null && nEarly.length > 0 && nEarly.every((s) => !s.there && s.status === ''), 'parts: no note code before a note tool is chosen, and no wait under 150 ms', JSON.stringify({ before, early: nEarly.slice(0, 2) }));
+    ok(notes.some((s) => s.at >= 300 && /^Loading the notes…/.test(s.status)) && notes.every((s) => !s.there), 'parts: then "Loading the notes…" on the status line (none in the chart box)', JSON.stringify(notes.slice(-1)));
+    const box = await chart.boundingBox();
+    const pt = box ? { x: box.x + box.width * 0.4, y: box.y + box.height * 0.35 } : null;
+    if (pt) await page.mouse.click(pt.x, pt.y);
+    const held = { editor: await page.locator('[data-testid=inl-ann-input]').count(), tool: await page.locator('[data-testid=inl-view-tools]').getAttribute('data-tool') };
+    ok(!!pt && held.editor === 0 && held.tool === 'text', 'parts: a click while the notes load places nothing and the Text tool stays chosen', JSON.stringify(held));
+    const drawn = await page.waitForFunction(() => document.querySelector('[data-testid=inl-chart]')?.dataset.notes !== undefined, null, { timeout: 6000 }).then(() => true, () => false);
+    const gone = await loading(page, 'notes');
+    ok(drawn && gone.status === '', 'parts: once the notes are there the chart carries data-notes and the wait is gone', JSON.stringify(gone));
+    if (pt) await page.mouse.click(pt.x, pt.y);
+    const input = page.locator('[data-testid=inl-ann-input]');
+    const placed = await input.waitFor({ timeout: 3000 }).then(() => true, () => false);
+    if (placed) {
+      await input.fill('slow note');
+      await input.press('Enter');
+    }
+    const kept = await page.waitForFunction(() => {
+      const d = document.querySelector('[data-testid=inl-chart]')?.dataset.notes;
+      return !!d && JSON.parse(d).notes.some((n) => n.text === 'slow note');
+    }, null, { timeout: 3000 }).then(() => true, () => false);
+    ok(placed && kept, 'parts: the first click after the part arrives places the text box with the tool still chosen');
     ok(o.rec.errors.length === 0, 'parts: no page errors (slowed)', o.rec.errors.join(' | '));
     await o.context.close();
   }

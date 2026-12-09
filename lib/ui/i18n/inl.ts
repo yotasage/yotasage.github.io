@@ -35,5 +35,6 @@ export const en = {
   'inl.part.setup': 'the settings',
   'inl.part.head': 'the headline',
   'inl.part.headEdit': 'the headline\'s settings',
+  'inl.part.notes': 'the notes',
   'inl.part.failed': 'Could not load {name}. Reload the page to try again.',
 } as const;

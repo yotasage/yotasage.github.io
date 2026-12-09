@@ -10,7 +10,8 @@ The numbers are in [notes-V6d.md](notes-V6d.md), the check in [performance.md](p
   a failed load may be tried again); `usePart(part, on)` asks for it while `on` and returns `{ mod, failed }`; while a
   visitor waits, the wait is in `inlWaits` with kind `part` (the status line's `InlWait` says "Loading the chart…"
   after 150 ms, words `inl.wait.part` and `inl.part.<name>`), and `PartLoading` (`inl-part-loading`, `data-part`) says
-  `inl.part.loading` in the part's place after 150 ms, or `inl.part.failed`. `prefetchParts()` loads every part on
+  `inl.part.loading` in the part's place after 150 ms, or `inl.part.failed`; one status-line wait per part however many
+  components ask for it (P2, `beginWait`). `prefetchParts()` loads every part on
   idle once the first files are opened (InlTool's effect on `phase !== 'empty'`), without a wait, so a first opening
   seldom waits. `?inlSlowParts=<ms>` (at most 10 s) delays each load and turns the prefetch off, for area `parts`.
 - A dynamic import of our own file needs `// @ts-expect-error` (TS2835, CLAUDE.md "tsconfig uses module node16").
@@ -26,6 +27,7 @@ The numbers are in [notes-V6d.md](notes-V6d.md), the check in [performance.md](p
 | `keys` | InlTool.tsx, when the key map opens | KeyMap.tsx | status line only |
 | `head` | [HeadlineSlot.tsx](../../components/Inl/HeadlineSlot.tsx), fetched at page start (`prefetchHead`, not on idle) and asked for while the strip is shown (H2a, D46) | [HeadlineStrip.tsx](../../components/Inl/HeadlineStrip.tsx) with lib/inl/headline/view.ts, its words (inlHeadView.ts) and styles/InlHeadMeter.module.css (H2c: the meter view, the tools, the chip; its class map stays out of the first load) | a placeholder of the strip's height ("Loading the headline…") and the status line |
 | `headEdit` | [HeadlineStrip.tsx](../../components/Inl/HeadlineStrip.tsx) (in the chunk `head`), when Customize… or a tile's ⋮ opens (H2b, D46) | [HeadlineEdit.tsx](../../components/Inl/HeadlineEdit.tsx) (Customize…, the tile menu, Limit…) with styles/InlHeadEdit.module.css and the later words (`inlLater.ts`, for the Inspector's limit words) | under the strip's end ("Loading the headline's settings…") and the status line |
+| `notes` | [notesPart.ts](../../components/Inl/notesPart.ts) (P2, D56, BL440): every chart's thin [useChartNotes.tsx](../../components/Inl/useChartNotes.tsx) while a note tool is chosen (Notes ▾, T, A, M) or the chart has notes; InlTool while the page holds any note (a session file, an undo); exportRun.ts' `saveFigure` before it draws (the report's reportInput.ts imports annotate.ts itself); the idle prefetch | [ChartNotes.tsx](../../components/Inl/ChartNotes.tsx) (`ChartNotesHost`, `figureNotes`), NoteParts.tsx, noteOps.ts, noteSources.ts, lib/inl/plot/annotate.ts and annotateForm.ts (8.4 kB gzip); until it is there a chart draws no notes and a press with a note tool does nothing, the tool staying chosen | status line only |
 | `colour` | [SwatchPart.tsx](../../components/Inl/SwatchPart.tsx), in the legend's popover, Traces ▾ and a note's popover | the plotter's ColorSwatchPicker with lib/plotter/types.ts (`CURATED_SWATCHES`) and Plotter.module.css; a dashed box of the trigger's size holds the place | status line only |
 
 Loaded on first use before V6d and unchanged: the worker and its client (useInlSession.ts), the exports and report

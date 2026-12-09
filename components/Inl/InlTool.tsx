@@ -36,7 +36,7 @@ import { SweepShow } from './ChartStrip';
 import { installViewKeys } from './plotViews';
 import { syncLooks, type LookCommit } from './plotLooks';
 import { installNoteKeys, syncNotes, type NoteCommit } from './plotNotes';
-import { noteUndoLabel } from '../../lib/inl/plot/annotate';
+import { NOTES } from './notesPart';
 import { EMPTY_PLOTS, plotUndoLabel, type KindLook, type PlotNote, type PlotWords } from '../../lib/inl/plot/plotState';
 import { useSessionFile } from './useSessionFile';
 import LogsPanel, { logName, shownPair } from './LogsPanel';
@@ -162,12 +162,14 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   const shownLooks = x.edit.plots?.looks ?? NO_LOOKS;
   useEffect(() => syncLooks(shownLooks, commitLooks), [shownLooks, commitLooks]);
   // V5b: the charts' notes (plotNotes.ts) the same way, each add, move, edit and delete one undo entry.
-  const commitNotes = useRef<NoteCommit>((c, next) => {
+  const commitNotes = useRef<NoteCommit>((label, next) => {
     const { x: cur, t: tr } = looksRef.current;
-    cur.commitWith(noteUndoLabel(c, tr as PlotWords), (e) => ({ ...e, plots: next(e.plots ?? EMPTY_PLOTS) }));
+    cur.commitWith(label(tr as PlotWords), (e) => ({ ...e, plots: next(e.plots ?? EMPTY_PLOTS) }));
   }).current;
   const shownNotes = x.edit.plots?.notes ?? NO_NOTES;
   useEffect(() => syncNotes(shownNotes, commitNotes), [shownNotes, commitNotes]);
+  // P2 (D56): the notes' code (the part `notes`) as soon as the page holds a note (a session file, an undo), with its wait.
+  usePart(NOTES, Object.keys(shownNotes).length > 0);
   const L = useInlLayout();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);

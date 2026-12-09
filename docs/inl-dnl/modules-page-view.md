@@ -94,19 +94,32 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
 What V6 must know is in [notes-V5b.md](notes-V5b.md); the engine (annotate.ts, annotateForm.ts) is in
 [modules-charts.md](modules-charts.md).
 
-- [plotNotes.ts](../../components/Inl/plotNotes.ts) (V5b): the notes as the charts read them, outside React
+- P2 (D56, BL440): the notes' code is the part `notes` ([notesPart.ts](../../components/Inl/notesPart.ts), `NOTES`;
+  [modules-page-parts.md](modules-page-parts.md)): ChartNotes.tsx, NoteParts.tsx, noteOps.ts, noteSources.ts with
+  annotate.ts; the first load keeps plotNotes.ts' store and the thin useChartNotes.tsx.
+- [plotNotes.ts](../../components/Inl/plotNotes.ts) (V5b; first load): the notes as the charts read them, outside React
   (`subscribeNotes`). They live in `InlEditState.plots.notes` per chart key; InlTool hands them over with
-  `syncNotes(notes, commit)`, its commit labelling each `NoteChange` with `noteUndoLabel` through `commitWith`.
-  `useNotes(key)`, the one selected note (`selectNote`, `useSelectedNote`, `selectedNote`), changes `addNoteTo`,
-  `putNoteIn(key, note, 'move' | 'edit')`, `deleteNote`, `deleteNotes` (one entry), what each chart takes
+  `syncNotes(notes, commit)`; `NoteCommit` = `(label(t), next)`, InlTool's commit puts the label through `commitWith`.
+  `useNotes(key)`, `notesFor`, `anyNotes()`, the one selected note (`selectNote`, `useSelectedNote`, `selectedNote`,
+  `dropSelected`), `sendNote(label, next)` (the changes themselves are in the part:
+  [noteOps.ts](../../components/Inl/noteOps.ts) `addNoteTo`, `putNoteIn(key, note, 'move' | 'edit')`, `deleteNote`,
+  `deleteNotes` (one entry), each labelled by `noteUndoLabel`), what each chart takes
   (`setNoteCaps(key, { markers })`, `useNoteCaps`, read by ViewTools), the orphans per key (`setOrphans`, `useOrphans`),
-  `noteMeasure()` (canvas widths of a note's font) and `installNoteKeys()` (Delete/Backspace delete the selected note,
-  Escape lets it go; installed by InlTool).
-- [useChartNotes.tsx](../../components/Inl/useChartNotes.tsx) (V5b): `useChartNotes({ key, wrap, markers, redraw?,
-  legendSkip? })` → `draw(NoteDraw)` (the items between the chart's list and the legend, with the selection's handles;
-  writes `data-notes` on the box), `figure(list, NoteDraw)` (an export's list with the notes), `skip` (given to the view
-  hook with the legend's), `overlay` (editor, popover, orphans line). `NoteDraw` = `{ panels, th, source?, traces?,
-  style?, unit? }`. Capture listeners on the box after the legend's: the note tools create (text, arrow drag, marker via
+  `noteMeasure()` (canvas widths of a note's font) and `installNoteKeys()` (Delete/Backspace delete the selected note
+  through `NOTES.mod.deleteNote`, Escape lets it go; installed by InlTool).
+- [useChartNotes.tsx](../../components/Inl/useChartNotes.tsx) (V5b; P2 the thin first-load hook): `useChartNotes({ key,
+  wrap, markers, redraw?, legendSkip?, quiet? })` → `draw(NoteDraw)` (the items between the chart's list and the legend,
+  with the selection's handles; writes `data-notes` on the box), `figure(list, NoteDraw)` (an export's list with the
+  notes), `skip` (given to the view hook with the legend's), `overlay` (the part's `ChartNotesHost`: editor, popover,
+  orphans line; `quiet` hides them and keeps their state). `NoteDraw` = `{ panels, th, source?, results?, traces?,
+  style?, unit? }` (`results`: a results chart's data, its marker source made in the part). Sets the chart's caps and asks
+  for the part while a note tool is chosen or the chart has notes; until it is there it draws nothing, `figure` returns
+  the list, and with a note tool a press on the box is held (no pick, the tool stays chosen). Then the host hands
+  `draw`/`figure`/`skip` through a ref and `draw` changes with the host's (`figure` falls back to the part's
+  `figureNotes` before the host has rendered). Also `resultsMarkers`, `resultsUnit`, `onControl`.
+- [ChartNotes.tsx](../../components/Inl/ChartNotes.tsx) (P2, the part `notes`; the V5b hook moved here):
+  `ChartNotesHost` runs `useNotesImpl` and fills the thin hook's ref; `figureNotes`; re-exports `deleteNote`. Capture
+  listeners on the box after the legend's: the note tools create (text, arrow drag, marker via
   `markerAt` over the shown traces of the panel), otherwise a press on a note selects and drags it (`dragNote`, live,
   one `putNoteIn` at the end), a double-click edits. A colour from the popover shows live and is committed after 350 ms
   of quiet.
@@ -114,11 +127,13 @@ What V6 must know is in [notes-V5b.md](notes-V5b.md); the engine (annotate.ts, a
   `NotePopover` (`inl-ann-pop` with `inl-ann-colour`, `inl-ann-size`, `inl-ann-edit`, `inl-ann-delete`), `NoteOrphans`
   (`inl-ann-orphans`, `inl-ann-orphans-delete`, in flow under the chart). Styles `.noteEditor`, `.notePop`,
   `.notePopName`, `.noteOrphans` in InlResults.module.css.
-- [noteSources.ts](../../components/Inl/noteSources.ts) (V5b): `resultsSource(kind, series, colour, style, compare)` (INL
-  `inl` and `compare`, DNL `dnl` by step code, Transfer `level`), `resultsMarkers` (not on `hist`), `resultsUnit`.
+- [noteSources.ts](../../components/Inl/noteSources.ts) (V5b; in the part `notes` and the exports since P2):
+  `resultsSource(kind, series, colour, style, compare)` (INL `inl` and `compare`, DNL `dnl` by step code, Transfer
+  `level`); `resultsMarkers` (not on `hist`) and `resultsUnit` moved to useChartNotes.tsx.
 - **The charts** (V5b): ResultCharts (markers but on `hist`) and Overview (the Sweep, `markers: false`) call
   `useChartNotes`, draw `nt.draw` between the list and `lg.draw`, build the figure slots as `lg.figure({ ...f, list:
-  nt.figure(f.list, …) })` and render `nt.overlay`; reportInput.ts lays the notes of `chartKey(kind, src.id)` on the
+  nt.figure(f.list, …) })` and render `nt.overlay` (ResultCharts always, `quiet` while a More ▾ chart is shown);
+  exportRun.ts' `saveFigure` loads the part first when any note exists; reportInput.ts lays the notes of `chartKey(kind, src.id)` on the
   report's INL and DNL charts. ViewTools has Notes ▾ (`inl-tool-notes`, the plotter's ToolbarMenu, icon of the note tool chosen) with the
   `menuitemradio` items `inl-tool-t|a|m` (disabled with the reason as title where the chart takes no notes or markers); plotViews.ts' `PlotTool` adds `text`, `arrow`,
   `marker` (`noteTool`), the keys T, A, M (only where `noteCapsOf(active key)` allows) and Escape back to Select; usePlotView shows a crosshair for them.

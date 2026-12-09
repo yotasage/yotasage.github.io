@@ -22,7 +22,7 @@ done the row is removed and recorded there too.
 | [backlog/pcb-viewer.md](backlog/pcb-viewer.md) | PCB viewer | 29 |
 | [backlog/smith-chart.md](backlog/smith-chart.md) | Smith chart | 20 |
 | [backlog/other.md](backlog/other.md) | Site, Resistor lookup, QR code reader/generator, other tools | 16 |
-| [backlog/inl-dnl.md](backlog/inl-dnl.md) | INL & DNL analyser | 101 |
+| [backlog/inl-dnl.md](backlog/inl-dnl.md) | INL & DNL analyser | 100 |
 | [backlog/python.md](backlog/python.md) | Python playground | 2 |
 | [backlog/plotter.md](backlog/plotter.md) | Plotter & waveform viewer (BL210–BL222 scheduled into its plan; BL223, BL225, BL228–BL233; BL224 and BL227 done) | 8 |
 | [backlog/done.md](backlog/done.md) | Done, merged, and removed history | — |

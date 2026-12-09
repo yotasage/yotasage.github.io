@@ -12,6 +12,8 @@ import { inlWaits } from '../../lib/inl/waits';
 import { codeRows, codesText, levelsOverTimeText, pairColumn, runsText, safeFileName, visitColumn, visitsText, type Delimiter, type LevelColumn, type LogTables } from '../../lib/inl/export/tables';
 import { linkHash, sessionText, type SessionView } from '../../lib/inl/export/session';
 import { sessionPlots } from './plotLooks';
+import { anyNotes } from './plotNotes';
+import { NOTES } from './notesPart';
 import type { FigureFormat } from '../../lib/inl/export/figures';
 import { figureOf, type FigureSlot } from './figureRegistry';
 import { logName, shownPair } from './LogsPanel';
@@ -106,6 +108,8 @@ export async function saveFigure(slot: FigureSlot, format: FigureFormat): Promis
   const name = safeFileName(f.name, format);
   const w = inlWaits.begin({ kind: 'export', name });
   try {
+    // P2 (D56): the notes' code before the figure draws its notes (the part `notes`, mostly fetched already).
+    if (anyNotes()) await NOTES.load();
     // @ts-expect-error -- TypeScript wants a .js extension for our own dynamic import, which Turbopack does not resolve.
     const m: typeof import('../../lib/inl/export/figures') = await import('../../lib/inl/export/figures');
     const blob = await m.figureBlob(f.build, format, f.name);
