@@ -444,6 +444,17 @@ Split in three before it started (page steps reach 250–430k tokens):
   **Done when:** an accuracy row reads a tone's level on a Welch spectrum within ±0.2 dB and its frequency within ±0.1 bin
   at 0, 0.23 and 0.5 bin off the grid for Auto, Hann and Blackman–Harris; no Welch estimate says "coherent" unless every
   segment is; the benchmark's T2 is right again.
+  **Also (owner, 2026-12-09, "f0 is not detected properly" in Two-Tone):** a two-tone record names its tones f₁ (lower)
+  and f₂ (upper), not f₀ and f₁; no harmonic marks are counted from one tone of a pair (the IMD products are what is
+  marked); a unit test on the Two-Tone example. Research: [notes-U7d-research.md](notes-U7d-research.md) (cause: the
+  `byLeak` rule in `lib/dsp/estimate.ts:109`; fix `leak <= 0.01`).
+- **U7e: a kept band that hides the tone (page; owner, 2026-12-09).** The owner's session kept an analysis band of
+  0–100.77 kHz across datasets (A4), so 12-bit ADC, SPICE var-step, Two-Tone and 4-ch interleaved, whose tones lie
+  above it, read f₀ from the noise (SNR −17.9 dB). A starter example applies its own setup, its band (or none)
+  included; a check says when the band leaves out the record's strongest tone, with "Clear the band" and "Widen to
+  include <f>" as one undo entry each. **Done when:** a harness row sets the band to 0–100.77 kHz, opens each of the
+  six examples and reads f₀ right in each; the check appears on a user file with the same band and its fixes work;
+  B-JS ≤ 251.5 kB.
 - **U8: drag zoom, movable labels, annotations (owner, 2026-12-09:** "the same drag action zoom features as the plotter
   tool", "The text boxes for the harmonics and fundamental should be movable", "Annotations should be possible to add
   same as for the plotter tool"**).** U8a researches and proposes D41–D43 and the code steps ([notes-U8a.md](notes-U8a.md));
