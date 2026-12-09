@@ -24,6 +24,10 @@
 // they name ENBW), and each dataset's remove button in the Datasets section (the Compare table has none).
 // U4c-1 (D37, P2): Snap, Coherent setup… and the Simulation setup link are the coherence home's (Setup: record), and
 // the f₀ row's coherence line is a pointer to it: the same words, a click opens Data & Setup and Record and flashes it.
+// U4d-1 (D38): the headline strip's tiles replace the five metric chips. A tile is a pointer by D35's rule: it counts
+// as no place only when its value equals its home's (the rail row's value, or one part of the row's sub-line for a
+// unit or a part such as THD in % or f₀'s level; HD2 and HD3 the Harmonics table's level) and a click on it opens and
+// flashes that very home (tilesOpenTheirHomes); any other copy still counts as a place of its metric.
 import { check, closeArea, idle, note, openArea, openMenu, pick, waitFor } from './ui-lib.mjs';
 
 const A = 'onehome';
@@ -60,7 +64,7 @@ const HOMES = [
 export function controlsInPage() {
   const PLACES = { 'fft-show-menu-panel': 'Show menu', 'fft-export-menu-panel': 'Export menu', 'fft-results-list': 'Results list', 'fft-checks': 'Checks',
     'fft-results-pane': 'Results', 'fft-dock': 'Dock', 'fft-toolbar-row': 'Toolbar', 'fft-status-line': 'Status line', 'fft-title-bar': 'Title bar',
-    'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-legend': 'Plot legend', 'fft-compare': 'Dock: Compare', 'fft-cursors-tab': 'Dock: Cursors', 'fft-markers-tab': 'Dock: Markers', 'fft-chips': 'Plot chips', 'fft-theory': 'Theory panel' };
+    'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-legend': 'Plot legend', 'fft-compare': 'Dock: Compare', 'fft-cursors-tab': 'Dock: Cursors', 'fft-markers-tab': 'Dock: Markers', 'fft-chips': 'Plot chips', 'fft-strip': 'Headline strip', 'fft-theory': 'Theory panel' };
   const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   const txt = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const shell = document.querySelector('[data-testid=fft-shell]');
@@ -109,13 +113,21 @@ function metricsInPage() {
   if (vis(harm) && [...harm.querySelectorAll('tbody tr')].some((tr) => /^H[23]$/.test(tr.cells[0]?.textContent.trim()))) out.push(['M-HD2', 'Dock: Harmonics table']);
   if (vis(q('fft-conditions')) && /ENBW/.test(q('fft-conditions').textContent)) out.push(['ENBW', 'Results: conditions']);
   for (const f of document.querySelectorAll('[data-testid=fft-window-figures] [data-fig]')) if (vis(f)) out.push([f.dataset.fig === 'enbw' ? 'ENBW' : `window ${f.dataset.fig}`, 'Dock: Window figures']);
-  // U4b-1 (D35): a chip that shows exactly its rail row's value points at that row and is no home of its own (that it
-  // opens that row is checked by chipsOpenTheirRows); any other chip is a second place of its metric.
+  // U4d-1 (D38, D35): a tile that shows exactly its home's value points at that home and is no home of its own (that it
+  // opens that home is checked by tilesOpenTheirHomes); any other tile is a second place of its metric. Its metric is
+  // its home row's (HD2 and HD3: M-HD2, the Harmonics table's); a "—" tile shows no value. A band tile is the Cursors
+  // tab's band, not a metric of the inventory.
   const norm = (x) => (x ?? '').replace(/\s+/g, '');
-  for (const c of document.querySelectorAll('[data-testid=fft-chips] [data-metric]')) {
-    if (!vis(c)) continue;
-    const row = document.querySelector(`[data-testid=fft-results-list] [data-testid=fft-result-row][data-metric="${c.dataset.metric}"] [data-part=value]`);
-    if (!row || norm(row.textContent) !== norm(c.dataset.value)) out.push([c.dataset.metric, 'Plot chips']);
+  for (const c of document.querySelectorAll('[data-testid=fft-strip] [data-figure]')) {
+    if (!vis(c) || c.dataset.empty) continue;
+    const fig = c.dataset.figure;
+    if (fig.startsWith('C-')) continue;
+    const metric = fig.startsWith('H-') ? 'M-HD2' : fig.split('.')[0];
+    const home = c.dataset.home ? document.querySelector(c.dataset.home) : null;
+    const valueEl = home?.querySelector('[data-part=value]');
+    const parts = (home?.querySelector('[data-part=sub]')?.textContent ?? '').split(/\s·\s|:\s/).map(norm);
+    const same = !!valueEl && (c.dataset.match === 'part' ? parts.includes(norm(c.dataset.value)) : norm(valueEl.textContent) === norm(c.dataset.value));
+    if (!same) out.push([metric, 'Headline strip']);
   }
   return out;
 }
@@ -259,26 +271,27 @@ async function reach(page, controls, seen) {
 }
 
 /**
- * U4b-1 (D35): each headline chip on the spectrum opens the results rail at its own row and flashes it (the Results
- * pane closed first, so the chip has to open it), with the chip's value exactly that row's.
+ * U4d-1 (D38, D35): each tile of the headline strip (the default ADC preset's six) opens the results rail at its own
+ * row and flashes it (the Results pane closed first, so the tile has to open it), with the tile's value exactly that
+ * row's.
  */
-async function chipsOpenTheirRows(page) {
+async function tilesOpenTheirHomes(page) {
   await page.locator('[data-testid=fft-plot-tab-spectrum]').click();
   await idle(page);
-  const ids = await page.evaluate(() => [...document.querySelectorAll('[data-testid=fft-chips] [data-metric]')].map((c) => c.dataset.metric));
+  const ids = await page.evaluate(() => [...document.querySelectorAll('[data-testid=fft-strip] button[data-figure]')].map((c) => c.dataset.figure));
   const bad = [];
   for (const id of ids) {
     if (await isOpen(page, 'data-right-open')) await page.locator('[data-testid=fft-toggle-right]').click();
-    await page.locator(`[data-testid=fft-chips] [data-metric="${id}"]`).click();
+    await page.locator(`[data-testid=fft-strip] button[data-figure="${id}"]`).click();
     const got = await waitFor(page, () => page.evaluate(() => {
       const r = document.querySelector('[data-testid=fft-results-list] [data-testid=fft-result-row][data-flash]');
       return r ? r.dataset.metric : null;
     }), 3000);
     const same = await page.evaluate((m) => {
       const norm = (x) => (x ?? '').replace(/\s+/g, '');
-      const c = document.querySelector(`[data-testid=fft-chips] [data-metric="${m}"]`);
+      const c = document.querySelector(`[data-testid=fft-strip] button[data-figure="${m}"]`);
       const v = document.querySelector(`[data-testid=fft-results-list] [data-testid=fft-result-row][data-metric="${m}"] [data-part=value]`);
-      return !!c && !!v && norm(c.dataset.value) === norm(v.textContent);
+      return !!c && !!v && c.dataset.match === 'value' && norm(c.dataset.value) === norm(v.textContent);
     }, id);
     if (got !== id || !same) bad.push(`${id}: flashed ${got ?? 'nothing'}, same value ${same}`);
     await waitFor(page, () => page.evaluate(() => !document.querySelector('[data-testid=fft-results-list] [data-flash]')), 3000);
@@ -310,9 +323,9 @@ export async function runOneHome(browser, base) {
   try {
     inv = await walk(page);
     walked = inv.seen;
-    const chips = await chipsOpenTheirRows(page);
-    check(A, `each measurement chip points at its own row in the results rail: the same value, and a click opens and flashes that row (${chips.ids.length} chips; D35, P1)`,
-      chips.ids.length === 5 && chips.bad.length === 0, chips.bad.join('; ') || chips.ids.join(' '));
+    const tiles = await tilesOpenTheirHomes(page);
+    check(A, `each tile of the headline strip points at its own row in the results rail: the same value, and a click opens and flashes that row (${tiles.ids.length} tiles of the ADC preset; D38, D35, P1)`,
+      tiles.ids.join(' ') === 'M-SNR M-SNDR M-ENOB M-SFDR M-THD M-FUND' && tiles.bad.length === 0, tiles.bad.join('; ') || tiles.ids.join(' '));
     const ptr = await coherencePointer(page);
     check(A, 'the f₀ row\'s coherence line points at the coherence home: the same words, and a click opens Data & Setup and Record and flashes the home (D37, P2)', ptr.ok, ptr.detail);
   } finally {

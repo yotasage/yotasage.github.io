@@ -30,12 +30,12 @@ export default function DockTables({ result, show }: { result: AnalysisResult; s
             </thead>
             <tbody>
               {result.harmonics.map((h) => (
-                <tr key={h.order}>
+                <tr key={h.order} data-order={h.order}>
                   <td className={styles.mono} data-head="">H{h.order}</td>
                   <td className={styles.mono} data-label="Ideal freq">{fmtSi(h.idealFreqHz, 'Hz', 5)}</td>
                   <td className={styles.mono} data-label="Folded freq">{fmtSi(h.foldedFreqHz, 'Hz', 5)}</td>
                   <td className={styles.mono} data-label="Zone">NZ{h.nyquistZone}</td>
-                  <td className={styles.numCell} data-label="Level (dBc)">{fmtDb(h.dbc, 2, 'dBc')}</td>
+                  <td className={styles.numCell} data-label="Level (dBc)" data-part="value">{fmtDb(h.dbc, 2, 'dBc')}</td>
                   <td className={styles.convCell} data-label="Overlap">{h.overlappedWith ?? '—'}</td>
                 </tr>
               ))}

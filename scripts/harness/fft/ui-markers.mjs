@@ -6,9 +6,9 @@
 // reload restores the markers and their names; a new fs keeps a marker's frequency (re-binned) and lists the ones beyond
 // the new spectrum as hidden with the note on the status line, and undoing it gives them back. With A and B placed,
 // the SVG and the PDF export hold both pinned markers' captions and A and B (pills and badges) once each, and the band
-// between them; the chips show the Results list's headline numbers and the Cursors tab's band power and SNR exactly, a
-// chip opens its row and flashes it, the chips stay above the X axis and its badges, and they are not shown on the
-// Time and Window views. UI_SHOTS: two pinned markers with A and B and the chips in Light and in High contrast, and the
+// between them; the headline strip's tiles (U4d-1, D38; the five metric chips went) show the results rail's numbers
+// and the band chips the Cursors tab's band power and SNR exactly, a tile or chip opens its row and flashes it, the
+// chips stay above the X axis and its badges, and they are not shown on the Time, Window and Harmonics views. UI_SHOTS: two pinned markers with A and B and the chips in Light and in High contrast, and the
 // exported PNG.
 import { inflateSync } from 'node:zlib';
 import { readFileSync, copyFileSync } from 'node:fs';
@@ -282,32 +282,34 @@ async function harm(browser, base) {
       copyFileSync(png.path, join(process.env.UI_SHOTS, 'fft-U3c-export.png'));
     }
 
-    // 8. The chips: the Results list's numbers exactly, the band's as the Cursors tab words them.
+    // 8. U4d-1 (D38): the headline figures are the strip's tiles above the plot (the five metric chips went): the
+    // results rail's numbers exactly; the band chips stay, as the Cursors tab words them.
     await dockTab(page, 'cursors');
     await waitFor(page, () => page.evaluate(() => document.querySelector('[data-testid=fft-cursors-tab]')?.dataset.fresh === '1'), 8000);
     await waitFor(page, () => page.evaluate(() => !!document.querySelector('[data-testid=fft-chip-band-power]')), 4000);
     const chips = await page.evaluate(() => {
       const norm = (s) => (s ?? '').replace(/\s+/g, '');
       const out = [];
-      for (const c of document.querySelectorAll('[data-testid=fft-chips] button')) {
+      for (const c of document.querySelectorAll('[data-testid=fft-strip-row] button[data-figure], [data-testid=fft-chips] button')) {
         let want = null;
-        if (c.dataset.metric) want = document.querySelector(`[data-testid=fft-results-list] [data-testid=fft-result-row][data-metric="${c.dataset.metric}"] [data-part=value]`)?.textContent ?? null;
+        if (c.dataset.figure) want = document.querySelector(`[data-testid=fft-results-list] [data-testid=fft-result-row][data-metric="${c.dataset.figure}"] [data-part=value]`)?.textContent ?? null;
         else if (c.dataset.testid === 'fft-chip-band-power') want = (document.querySelector('[data-testid=fft-cursor-power]')?.textContent ?? '').split(' (')[0];
         else if (c.dataset.testid === 'fft-chip-band-snr') want = document.querySelector('[data-testid=fft-cursor-snr]')?.textContent ?? null;
-        out.push({ id: c.dataset.testid.slice(9), value: c.dataset.value, want, same: want !== null && norm(want) === norm(c.dataset.value) });
+        out.push({ id: c.dataset.figure ?? c.dataset.testid.slice(9), value: c.dataset.value, want, same: want !== null && norm(want) === norm(c.dataset.value) });
       }
       return out;
     });
     const ids = chips.map((c) => c.id).join(' ');
-    check(A, 'the chips show SNR, SINAD, ENOB, SFDR and THD exactly as the Results list does, and the band power and SNR as the Cursors tab does',
-      ids === 'snr sinad enob sfdr thd band-power band-snr' && chips.every((c) => c.same), chips.map((c) => `${c.id} "${c.value}"${c.same ? '' : ` vs "${c.want}"`}`).join('; '));
+    check(A, "the headline strip's tiles show SNR, SINAD, ENOB, SFDR, THD and f₀ exactly as the results rail does, and the band chips the band power and SNR as the Cursors tab does (U4d-1: no metric chip left)",
+      ids === 'M-SNR M-SNDR M-ENOB M-SFDR M-THD M-FUND band-power band-snr' && chips.every((c) => c.same), chips.map((c) => `${c.id} "${c.value}"${c.same ? '' : ` vs "${c.want}"`}`).join('; '));
 
-    // 9. A chip opens its row and flashes it: SFDR in Results (the pane closed first), the band power in the Cursors tab.
+    // 9. A tile or chip opens its row and flashes it: the SFDR tile in Results (the pane closed first), the band power
+    // chip in the Cursors tab.
     const rightOpen = () => page.evaluate(() => document.querySelector('[data-testid=fft-shell]').hasAttribute('data-right-open'));
     if (await rightOpen()) await page.locator('[data-testid=fft-toggle-right]').click();
     const closed = !(await rightOpen());
     await dockTab(page, 'harmonics');
-    await page.locator('[data-testid=fft-chip-sfdr]').click();
+    await page.locator('[data-testid=fft-tile-M-SFDR]').click();
     const fl1 = await waitFor(page, () => page.waitForTimeout(350).then(() => page.evaluate(() => {
       const r = document.querySelector('[data-testid=fft-results-list] [data-testid=fft-result-row][data-metric="M-SFDR"]');
       if (!r || r.dataset.flash !== '1') return null;
@@ -320,10 +322,11 @@ async function harm(browser, base) {
       const tr = document.querySelector('[data-testid=fft-cursor-power]')?.closest('tr');
       return tr && tr.dataset.flash === '1' && document.querySelector('[data-testid=fft-dock-panel]')?.dataset.tab === 'cursors' ? true : null;
     }), 3000);
-    check(A, 'a chip opens its row (SFDR: the closed Results pane; the band power: the dock at Cursors), scrolls to it and flashes it',
+    check(A, 'a tile or chip opens its row (the SFDR tile: the closed Results pane; the band power chip: the dock at Cursors), scrolls to it and flashes it',
       closed && open1 && !!fl1 && fl1.inView && !!fl2, `Results closed ${closed} → open ${open1}, SFDR row flash ${fl1 ? `in view ${fl1.inView} (${fl1.rect} of ${fl1.vh})` : 'none'}; band row flash ${!!fl2}`);
 
-    // 10. The chips sit above the X axis and its badges, inside the plot area; none on Time and Window.
+    // 10. The chips sit above the X axis and its badges, inside the plot area; none on Time, Window and Harmonics (the
+    // band chips never were; U4d-1 took the metric chips that showed there).
     const box = await page.evaluate(() => {
       const c = document.querySelector('[data-testid=fft-plot] canvas').getBoundingClientRect();
       const [x, y, w, h] = document.querySelector('[data-testid=fft-plot]').dataset.area.split(',').map(Number);
@@ -341,8 +344,8 @@ async function harm(browser, base) {
     }
     await page.locator('[data-testid=fft-plot-tab-spectrum]').click();
     await page.waitForTimeout(300);
-    check(A, 'the chips lie inside the plot area above the X axis (bounding boxes), off the legend, and are not shown on Time and Window',
-      box.bottom <= box.axis + 0.5 && box.top >= box.areaTop && box.left >= box.areaLeft && box.right <= box.areaRight + 0.5 && !box.legend && hidden.time && hidden.window && !hidden.harmonics,
+    check(A, 'the chips lie inside the plot area above the X axis (bounding boxes), off the legend, and are not shown on Time, Window and Harmonics',
+      box.bottom <= box.axis + 0.5 && box.top >= box.areaTop && box.left >= box.areaLeft && box.right <= box.areaRight + 0.5 && !box.legend && hidden.time && hidden.window && hidden.harmonics,
       `chips ${box.top.toFixed(1)}–${box.bottom.toFixed(1)} px, x ${box.left.toFixed(0)}–${box.right.toFixed(0)}; the X axis at ${box.axis.toFixed(1)}, area ${box.areaLeft.toFixed(0)}–${box.areaRight.toFixed(0)}; over the legend ${box.legend}; hidden on Time ${hidden.time}, Window ${hidden.window}, Harmonics ${hidden.harmonics}`);
 
     // 11. A new fs: a marker keeps its frequency (re-binned), those beyond are listed hidden with the note; Undo gives them back.

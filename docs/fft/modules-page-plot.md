@@ -89,12 +89,13 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   with `fft-marker-f|level|dbc` (`data-value`); the automatic markers read-only first, then the pinned ones with the name
   field `fft-marker-name-<id>` (Enter or blur: one `renameMarker`; Escape reverts) and `fft-marker-remove-<id>`; the
   re-bin note `fft-marker-note` on the status line once per grid. Levels by `plotLevel` per bin, dBc re f₀'s bin.
-- [PlotChips.tsx](../../components/Fft/PlotChips.tsx) (4.4, U3c, after the plotter's MeasureChips): `fft-chips` at the plot
-  area's bottom left (U4c-2: the area's `--area-l`, `--area-b`, `--area-w`; FftPlot.module.css places the strip), buttons `fft-chip-snr|sinad|enob|sfdr|thd` (`data-metric`, `data-value`: the metric's formatted value
-  and unit) on Spectrum, Harmonics and Integrated noise, and `fft-chip-band-power|band-snr` with A and B placed on the
-  frequency views; a click opens Results (`hosts.showResults`) or the Cursors tab and flashes the row (flashRow.ts:
-  `flashWhen`, `data-flash` 1, or `still` with reduced motion). U4b-1 (D35): a chip is a pointer to its rail row
-  (`fft-results-list` row `data-metric` = the chip's), with exactly its value; it is not a second home.
+- [PlotChips.tsx](../../components/Fft/PlotChips.tsx) (2.9, U3c, after the plotter's MeasureChips): `fft-chips` at the plot
+  area's bottom left (U4c-2: the area's `--area-l`, `--area-b`, `--area-w`; FftPlot.module.css places the strip). U4d-1
+  (D38): only the band chips are left, `fft-chip-band-power|band-snr` (`data-band`, `data-value`) with A and B placed, on
+  Spectrum and Integrated noise; a click opens the Cursors tab and flashes the row (flashRow.ts: `flashWhen`,
+  `data-flash` 1, or `still` with reduced motion). The five metric chips went: the headline strip
+  ([HeadlineStrip.tsx](../../components/Fft/HeadlineStrip.tsx), modules-page-panels.md) shows those figures above the plot.
+  D35: a chip is a pointer to its row, with exactly its value; it is not a second home.
 - [CursorReadout.tsx](../../components/Fft/CursorReadout.tsx) (14.6, U3b; U3c: publishes the band chips' text): the cursors' numbers (FftTool mounts it in
   the stage region with the result): `cursorsAsync` for the shown bins, unit and scale (newest wins, an answer for
   other cursors never shown, "Reading the cursors…" after 150 ms); on the status line `fft-status-cursors` (`data-fresh`;

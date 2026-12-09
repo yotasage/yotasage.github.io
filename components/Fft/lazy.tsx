@@ -1,7 +1,7 @@
 /**
  * The parts of the FFT tool that the first view does not draw (P2, as the plotter's P5), loaded on first use with
  * `next/dynamic`: the Compare dock tab, the Theory panel's content (U1c-3b), the Coherent setup panel, the Window
- * figures. While a chunk arrives for more than 150 ms (the site's waits rule), a
+ * figures, the headline strip's Customize… panel and tile menu (U4d-1). While a chunk arrives for more than 150 ms (the site's waits rule), a
  * small "Loading…" shows in its place.
  *
  * With "module": "node16", TypeScript takes the site's files for CommonJS and wants a file extension in `import()`
@@ -17,6 +17,9 @@ import type CompareDockComponent from './CompareDock';
 import type TheoryPanelComponent from './TheoryPanel';
 import type CoherentSetupComponent from './CoherentSetup';
 import type WindowFiguresComponent from './WindowFigures';
+import type StripPopoverComponent from './StripPopover';
+import type HeadlineStripComponent from './HeadlineStrip';
+import strip from '../../styles/FftStrip.module.css';
 
 /** Shown in a part's place while its chunk arrives; nothing for the first 150 ms. */
 export function FftLazyLoading({ float = false }: { float?: boolean }) {
@@ -58,3 +61,25 @@ export const WindowFigures = dynamic(
   () => import('./WindowFigures') as Promise<{ default: typeof WindowFiguresComponent }>,
   { ssr: false, loading: () => <FftLazyLoading /> },
 );
+
+// U4d-1 (D38): the headline strip's Customize… panel and a tile's menu, loaded the first time either opens.
+export const StripPopover = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./StripPopover') as Promise<{ default: typeof StripPopoverComponent }>,
+  { ssr: false, loading: () => <FftLazyLoading float /> },
+);
+
+/**
+ * U4d-1 (D38): the headline strip with what its tiles show (lib/fft/stripView.ts), fetched when the page starts
+ * (`preloadHeadlineStrip`) and drawn with the first result, as the plot's scene; until it is there an empty band of
+ * the strip's height holds its place, so the plot does not move when it comes.
+ */
+export const HeadlineStrip = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./HeadlineStrip') as Promise<{ default: typeof HeadlineStripComponent }>,
+  { ssr: false, loading: () => <div className={`${strip.strip} ${strip.hold}`} aria-hidden="true" /> },
+);
+export function preloadHeadlineStrip(): void {
+  // @ts-expect-error TS2835, see above.
+  void import('./HeadlineStrip');
+}

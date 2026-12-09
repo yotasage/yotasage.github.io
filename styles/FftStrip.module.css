@@ -1,0 +1,234 @@
+/* U4d-1 (D38): the headline strip above the plot (components/Fft/HeadlineStrip.tsx): tiles of a label, the value in
+   large type and one sub-line in words, each a pointer to its home; Customize… at the end. One row always (the strip
+   never takes a second row from the plot): the tiles share it, a value is never cut, a long label or sub-line ends in
+   an ellipsis with its whole text in the tile's tooltip, and when even the values do not fit the row scrolls sideways
+   (on a phone it is swiped, the only sideways scroll of the phone layout). From seven tiles the values are smaller. */
+
+.strip {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: var(--pl-space-1);
+  padding: var(--pl-space-1);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+/* The strip's place while its chunk arrives (components/Fft/lazy.tsx), the strip's own height. */
+.hold {
+  height: 76px;
+}
+
+[data-mode='phone'] .hold {
+  height: 73px;
+}
+
+.row {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--pl-space-1);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  list-style: none;
+  /* Its layout and style stay inside it: a frame of the plot's pan or hover never reaches the tiles. */
+  contain: layout style;
+}
+
+/* More tiles than fit: a fade at the side that has more (HeadlineStrip sets data-more). */
+.row[data-more='end'] {
+  mask-image: linear-gradient(to right, var(--pl-ink) calc(100% - 40px), transparent);
+}
+
+.row[data-more='start'] {
+  mask-image: linear-gradient(to left, var(--pl-ink) calc(100% - 40px), transparent);
+}
+
+.row[data-more='start end'] {
+  mask-image: linear-gradient(to right, transparent, var(--pl-ink) 40px, var(--pl-ink) calc(100% - 40px), transparent);
+}
+
+.tile {
+  flex: 1 1 auto;
+  min-width: min-content;
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+}
+
+.main {
+  flex: 1 1 auto;
+  /* One column as wide as the widest line, never narrower than the value: a label or sub-line (overflow hidden)
+     has no automatic minimum, the value has its whole width. */
+  display: grid;
+  grid-template-columns: minmax(auto, max-content);
+  align-content: center;
+  row-gap: 1px;
+  padding: 3px 2px 4px var(--pl-space-2);
+  border: 0;
+  border-radius: var(--pl-radius-s) 0 0 var(--pl-radius-s);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.main {
+  cursor: pointer;
+}
+
+button.main:hover {
+  background: var(--pl-well-hover);
+}
+
+button.main:focus-visible,
+.menuBtn:focus-visible,
+.customize:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+.label,
+.sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.label {
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  font-weight: 600;
+  color: var(--pl-ink-2);
+  white-space: nowrap;
+}
+
+.value {
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.3rem;
+  line-height: 1.15;
+  font-weight: 700;
+  color: var(--pl-ink);
+  white-space: nowrap;
+}
+
+.row[data-many] .value {
+  font-size: 1.1rem;
+  line-height: 1.25;
+}
+
+.unit {
+  margin-left: 0.3em;
+  font-size: var(--pl-text-m);
+  font-weight: 500;
+  color: var(--pl-ink-2);
+}
+
+.sub {
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  color: var(--pl-ink-3);
+  white-space: nowrap;
+}
+
+.none .value {
+  color: var(--pl-ink-3);
+}
+
+/* The reason a figure shows "—" is read whole. */
+.none .sub {
+  overflow: visible;
+}
+
+.menuBtn {
+  flex: none;
+  align-self: stretch;
+  width: 22px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid transparent;
+  border-radius: 0 var(--pl-radius-s) var(--pl-radius-s) 0;
+  background: none;
+  color: var(--pl-ink-3);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.menuBtn:hover,
+.menuBtn[aria-expanded='true'] {
+  border-left-color: var(--pl-line);
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.customize {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 0 var(--pl-space-2);
+  border: 1px dashed var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.customize:hover,
+.customize[aria-expanded='true'] {
+  border-color: var(--pl-accent);
+  color: var(--pl-accent);
+}
+
+.presetName {
+  color: var(--pl-ink-3);
+}
+
+.empty {
+  flex: 1 1 auto;
+  align-self: center;
+  margin: 0;
+  padding: var(--pl-space-2);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-3);
+}
+
+/* A phone: one row of tiles swiped sideways (the only sideways scroll of the phone layout), Customize… beside it. */
+[data-mode='phone'] .row {
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+[data-mode='phone'] .row::-webkit-scrollbar {
+  display: none;
+}
+
+[data-mode='phone'] .tile {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+}
+
+[data-mode='phone'] .value,
+[data-mode='phone'] .row[data-many] .value {
+  font-size: 1.15rem;
+  line-height: 1.15;
+}
+
+[data-mode='phone'] .customize {
+  padding: 0 6px;
+}

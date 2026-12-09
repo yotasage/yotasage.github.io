@@ -3,6 +3,7 @@
 // the view (limits) and the ui (workspace, panels) beside it never enter undo. Framework-free: the React binding is
 // useFftStore.ts.
 
+import type { StripDoc } from '../strip';
 import type { BuiltinPresetId } from '../data/presets';
 import type { PlotTabId, Setup, SignalDef } from '../types';
 import {
@@ -308,6 +309,8 @@ export const selectSetup = (s: FftState): Setup => s.history.present.setup;
 export const selectSignal = (s: FftState): SignalDef => s.history.present.signal;
 export const selectPlot = (s: FftState): PlotChoices => s.history.present.plot;
 export const selectMarkers = (s: FftState): Marker[] => s.history.present.markers;
+/** U4d-1 (D38): the headline strip's tiles. */
+export const selectStrip = (s: FftState): StripDoc => s.history.present.strip;
 export const selectCursors = (s: FftState): CursorsDoc => s.history.present.cursors;
 export const selectDatasets = (s: FftState): DatasetMeta[] => s.history.present.datasets.list;
 export const selectView = (s: FftState): FftView => s.view;

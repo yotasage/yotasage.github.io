@@ -4,7 +4,7 @@
 // (P49): split by concern — the size (./usePlotSize), the gestures (./usePlotView, ./usePlotPointer, ./usePlotKeys),
 // the hover outside React (./usePlotHover), the legend (./PlotLegend), the view bar and the exports (./PlotExports);
 // this file builds the scene for the view and draws it. U3c: the pinned markers (./usePlotMarkers) and the
-// measurement chips (./PlotChips).
+// band chips (./PlotChips; U4d-1: the headline figures are the strip above the plot, ./HeadlineStrip).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { PlotTabId } from '../../lib/fft/types';
@@ -229,7 +229,7 @@ export default function PlotStage(props: PlotStageProps) {
           <div ref={boxRef} className={styles.zoomBox} hidden data-testid="fft-zoom-box" />
           <div ref={cueRef} className={styles.pressCue} hidden data-testid="fft-press-cue" aria-hidden="true" />
           <div ref={hintRef} className={styles.wheelHint} hidden role="status" data-testid="fft-wheel-hint">{t('fft.view.wheelHint')}</div>
-          {scene && <PlotChips result={result} tab={plotTab} box={{ left: scene.sub.x, bottom: scene.sub.y + scene.sub.height, width: scene.sub.width }} hosts={hosts} />}
+          {scene && <PlotChips tab={plotTab} box={{ left: scene.sub.x, bottom: scene.sub.y + scene.sub.height, width: scene.sub.width }} hosts={hosts} />}
           {scene && legend && (
             <PlotLegend
               look={legend}

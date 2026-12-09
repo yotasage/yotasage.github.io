@@ -21,7 +21,6 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.marker.full': 'Høyst 64 markører kan festes.',
   'fft.marker.badgeTip': 'Klikk for å feste en markør her (M)',
   'fft.chips.label': 'Målinger',
-  'fft.chips.open': 'Åpne {name} i Resultater',
   'fft.chips.openCursors': 'Åpne {name} i fanen Markørlinjer',
   'fft.chips.band': 'Bånd',
   'fft.chips.bandSnr': 'SNR i båndet',

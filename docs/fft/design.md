@@ -29,7 +29,7 @@ Dark) become export presets, not page themes (P11).
 ├──────────────┬───────────────────────────────────────────────────────────┬───────────────────┤
 │ Data & Setup │                                                           │ Results           │
 │ ▸ Datasets   │                         plot                              │ SNR   …  dB       │
-│ ▸ Signal     │      (measurement chips along the bottom of the plot)     │ SINAD …  dB       │
+│ ▸ Signal     │    (headline strip of figures on top, D38; band chips)    │ SINAD …  dB       │
 │ ▸ Record     │                                                           │ ENOB  …  bit      │
 │ ▸ Estimator  │                                                           │ SFDR  …  dBc      │
 │ ▸ Window     │                                                           │ THD   …  dBc      │

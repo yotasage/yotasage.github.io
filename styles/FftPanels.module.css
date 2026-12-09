@@ -63,7 +63,8 @@
   overflow-wrap: break-word;
 }
 
-.label > button {
+.label > button,
+.rowBtns > button {
   margin-left: var(--pl-space-1);
   vertical-align: 1px;
 }
@@ -646,4 +647,32 @@
   .flash {
     animation: none;
   }
+}
+
+/* U4d-1 (D38): a rail row's pin (ResultsList.tsx; the "i"'s ring, Fft.module.css .infoBtn, also its 40 px phone target),
+   kept on one line with the "i"; drawn in the accent while its figure is on the headline strip. */
+.rowBtns {
+  white-space: nowrap;
+}
+
+.pinBtn {
+  color: var(--pl-ink-3);
+}
+
+.pinBtn[aria-pressed='true'] {
+  border-color: var(--pl-accent);
+  color: var(--pl-accent);
+}
+
+[data-mode='phone'] .pinBtn[aria-pressed='true'] {
+  border-color: transparent;
+}
+
+[data-mode='phone'] .pinBtn[aria-pressed='true']::before {
+  border-color: var(--pl-accent);
+}
+
+.pinBtn > svg {
+  position: relative;
+  flex: none;
 }

@@ -28,7 +28,8 @@ the part you need here rather than the code.
   `owned` D18's visitor-chosen setup keys, `followed` fs/N chips, `signal`, `plot: PlotChoices` (tab, Y unit, scale,
   X scale, theme, the three overlays, window view/compare, windowed, at f0), U3a's `markers: Marker[]` (`id`, `bin`,
   `name?`), `cursors: CursorsDoc` (`a?`, `b?`, `active`) and `binGrid: BinGrid | null` (`df`, `bins`), `datasets: DatasetsDoc` of `DatasetMeta` (id, name, format, rows, columns, source file/preset/received,
-  `presetId`, `defaults`; never samples)), `FftView` (limits per tab, outside undo; U2b-2: `legend` offsets per tab and `hidden` series ids, checked by `sanitizeView`, `isSeriesId`, `LEGEND_OFFSET_MAX`, `HIDDEN_MAX`), `FftUi` (workspace, panels);
+  `presetId`, `defaults`; never samples), U4d-1's `strip: StripDoc` (lib/fft/strip.ts; `sanitizeDoc` checks it with
+  `sanitizeStrip`, a session without one gets the ADC preset)), `FftView` (limits per tab, outside undo; U2b-2: `legend` offsets per tab and `hidden` series ids, checked by `sanitizeView`, `isSeriesId`, `LEGEND_OFFSET_MAX`, `HIDDEN_MAX`), `FftUi` (workspace, panels);
   `DOC_LIMITS`, `defaultDoc`/`defaultPlot`/`defaultSignal`/`defaultView`/`defaultUi`, `metaOf(ds, source, presetId)`,
   D18's `defaultSignalFor`, `defaultSetupFor`, `carrySetup` (copies of the page's, which U1b removes), and every check
   of untrusted input: `sanitizeSignal`, `sanitizePlot`, `checkBinGrid`, `checkMarker`, `sanitizeMarkers(raw, grid)`,
@@ -50,7 +51,8 @@ the part you need here rather than the code.
   `signal`, `plot`, U3a's `MarkAction`s, `openDataset` (U1b: `more`, `drop`, new ids join Compare), `selectDataset`, `removeDataset`, `compare`, `followBack`,
   `apply`), `HistoryAction` (`undo`, `redo`, `begin` (no label: worded on commit), `commit`, `cancel`), `OtherAction` (`view`, `resetView`, U2b-2 `legend` and `hideSeries`, `ui`,
   `load`), `createFftState`, `applyDocAction`, `reduceFft`, the selectors (`selectDoc` … `selectUndoLabel`,
-  `selectReferencedDatasets`, `selectActiveDataset`, `selectActivePreset`, `selectLimits`), `createFftStore`
+  `selectReferencedDatasets`, `selectActiveDataset`, `selectActivePreset`, `selectLimits`, U4d-1's `selectStrip`; a strip
+  change is an `apply` with `{ strip }` and its `stripLabel`), `createFftStore`
   (`getState`, `dispatch`, `subscribe`). Tests in store.test.ts (the B2 property tests).
 - [state/useFftStore.ts](../../lib/fft/state/useFftStore.ts) (0.5): `useFftStore(store, selector)`
   (`useSyncExternalStore`; selectors must return stable values).

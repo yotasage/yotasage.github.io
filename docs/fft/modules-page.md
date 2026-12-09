@@ -50,6 +50,10 @@ when it passed 40 kB (every line kept):
   group `style` fails on a font size a token fits written as a number.
 - [styles/FftCoherent.module.css](../../styles/FftCoherent.module.css) (5.0): the Coherent setup panel.
 - [styles/FftWindow.module.css](../../styles/FftWindow.module.css) (1.2): the window strip, on the KPI tiles.
+- [styles/FftStrip.module.css](../../styles/FftStrip.module.css) (U4d-1): the headline strip (one row: tiles sharing it,
+  never a value cut, labels and sub-lines with an ellipsis, a sideways scroll with a fade at the side with more; the row
+  `contain: layout style`; the phone's swiped row; `.hold` while the chunk arrives) and
+  [FftStripPop.module.css](../../styles/FftStripPop.module.css) (Customize… and a tile's menu, fixed under their button).
 - [lib/ui/i18n/fft.ts](../../lib/ui/i18n/fft.ts) (15.9): `en`, 456 keys `fft.*` (page, workspaces, panels, plot,
   results, checks, received, `fft.coh.*`, `fft.win.*`, theory). New words go into new part files; split in U6.
 - [lib/ui/i18n/fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (1.7): `en` with `fft.wait.*`.
@@ -62,6 +66,11 @@ when it passed 40 kB (every line kept):
 - [lib/ui/i18n/fftResults.ts](../../lib/ui/i18n/fftResults.ts) (U4b-1): `fft.cond.*` (the conditions under Results)
   and `fft.conv.*` (each metric's convention in words), read by lib/fft/resultsWords.ts; Norwegian in fftResultsNb.ts.
 - [lib/ui/i18n/fftChecks.ts](../../lib/ui/i18n/fftChecks.ts) (U4c-1): `fft.checks.*` counts and levels, `fft.fix.*`, `fft.look.C1`–`C15`, `fft.coh.home`; NB in fftChecksNb.ts.
+- [lib/ui/i18n/fftStrip.ts](../../lib/ui/i18n/fftStrip.ts) (U4d-1, D38): the headline strip's first-load words: the rail
+  pins (`fft.strip.pin|unpin`), the figures' and presets' names (`fft.strip.fig.*`, `fft.strip.preset.*`), the units and
+  the undo labels `fft.undo.strip*`; NB in fftStripNb.ts. [fftStripView.ts](../../lib/ui/i18n/fftStripView.ts): the strip's
+  own words (label, sub-lines `fft.strip.sub.*`, reasons `fft.strip.why.*`, Customize… and a tile's menu), registered in
+  English by lib/ui/i18nRegister/fftStripView.ts with the strip's chunk; NB in fftStripViewNb.ts.
 - [lib/ui/i18n/fftCursors.ts](../../lib/ui/i18n/fftCursors.ts) (U3b): `fft.cursor.*` (the canvas's label, the Cursors
   tab, the status line, the re-bin note); Norwegian in fftCursorsNb.ts.
 - [lib/ui/i18n/fftSetup.ts](../../lib/ui/i18n/fftSetup.ts) (U1c-2a): `fft.setup.sec.*` (the sections' names) and the

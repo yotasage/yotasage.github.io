@@ -19,7 +19,6 @@ export const en = {
   'fft.marker.full': 'At most 64 markers can be pinned.',
   'fft.marker.badgeTip': 'Click to pin a marker here (M)',
   'fft.chips.label': 'Measurements',
-  'fft.chips.open': 'Open {name} in Results',
   'fft.chips.openCursors': 'Open {name} in the Cursors tab',
   'fft.chips.band': 'Band',
   'fft.chips.bandSnr': 'Band SNR',

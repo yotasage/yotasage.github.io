@@ -55,15 +55,16 @@ async function examples(browser, base) {
 }
 
 /** Each metric's "i" opens the panel at its part; Escape closes it and the focus is back on that "i". */
+// U4d-1: a row's "i" is `data-part=info` (its label also holds the pin to the headline strip).
 async function infos(browser, base) {
   const { context, page } = await openArea(browser, base, A, { viewport: VIEW });
   try {
     const ids = await page.evaluate(() => [...document.querySelectorAll('[data-testid=fft-results-list] [data-testid=fft-result-row]')]
-      .filter((r) => r.querySelector('[data-part=label] button')).map((r) => r.dataset.metric));
+      .filter((r) => r.querySelector('[data-part=info]')).map((r) => r.dataset.metric));
     const bad = [];
     let first = null;
     for (const id of ids) {
-      const btn = page.locator(`[data-testid=fft-results-list] [data-metric="${id}"] [data-part=label] button`);
+      const btn = page.locator(`[data-testid=fft-results-list] [data-metric="${id}"] [data-part=info]`);
       await btn.click();
       const s = await waitFor(page, () => page.evaluate((m) => {
         const p = document.querySelector('[data-testid=fft-theory]');
@@ -159,7 +160,7 @@ async function old(browser, base, saved) {
 async function phone(browser, base) {
   const { context, page } = await openArea(browser, base, A, { viewport: { width: 390, height: 844 } });
   try {
-    await page.locator('[data-testid=fft-results-list] [data-metric="M-SNDR"] [data-part=label] button').evaluate((e) => e.click());
+    await page.locator('[data-testid=fft-results-list] [data-metric="M-SNDR"] [data-part=info]').evaluate((e) => e.click());
     const s = await waitFor(page, async () => { const x = await panel(page); return x?.loaded && x.at === 'M-SNDR' ? x : null; }, 15_000) || (await panel(page));
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
     await page.keyboard.press('Escape');

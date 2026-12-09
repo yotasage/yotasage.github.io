@@ -4,6 +4,7 @@
 // (limits) and the ui (workspace, open panels) sit beside it, outside undo. Framework-free; every check of untrusted
 // input is here so the session, the stored records and the link share it.
 
+import { defaultStrip, sanitizeStrip, type StripDoc } from '../strip';
 import type {
   ParsedDataset,
   PlotTabId,
@@ -122,6 +123,8 @@ export interface FftDoc {
   /** U3a: the grid the markers' and cursors' bins refer to; null while none is placed. */
   binGrid: BinGrid | null;
   datasets: DatasetsDoc;
+  /** U4d-1 (D38): the headline strip's tiles (lib/fft/strip.ts); also kept under its own key `ys.fft.strip.v1`. */
+  strip: StripDoc;
 }
 
 export type ViewLimits = { x: [number, number] | null; y: [number, number] | null };
@@ -230,6 +233,7 @@ export function defaultDoc(): FftDoc {
     cursors: { active: 'a' },
     binGrid: null,
     datasets: { list: [], activeId: null, compareIds: [] },
+    strip: defaultStrip(),
   };
 }
 
@@ -658,5 +662,6 @@ export function sanitizeDoc(raw: unknown, checkSetup: (raw: unknown, problems: s
     cursors: sanitizeCursors(raw.cursors, binGrid, problems),
     binGrid,
     datasets,
+    strip: sanitizeStrip(raw.strip, problems),
   };
 }

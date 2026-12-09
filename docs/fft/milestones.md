@@ -333,7 +333,7 @@ configurable view of the results rail. Split in two:
   chips removed (the cursors' band chips stay, and are tiles while A and B are placed); the phone row; onehome's rule
   for a tile (D35). **Done when:** each preset shows exactly its figures with values equal to the rail's on the
   fixtures, a tile's click flashes its row, a custom strip survives reload, undo and a workspace file, the plot keeps
-  ≥ 60 % of 390×844 and its 1440×900 share is reported, and B-JS stays ≤ 251.5 kB (Customize… loaded on first use).
+  ≥ 60 % of 390×844 and its 1440×900 share is reported, and B-JS stays ≤ 251.5 kB (Customize… loaded on first use). **Done** ([notes-U4d-1.md](notes-U4d-1.md)).
 - **U4d-2: limits, meter view, compare, collapse.** Limits per tile with pass/fail in colour and the limit in the
   sub-line; the meter view; with several datasets the strip follows the active one and a tile can show its difference
   to a chosen reference dataset; collapse kept. **Done when:** pass/fail flips exactly at the limit on the fixtures, the

@@ -17,7 +17,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   SINAD, ENOB, SFDR, THD and f₀ (`M-FUND`), first with `data-headline="1"` under "Headline figures", the rest under
   "More figures of merit"; parts `data-part=label|value`): label, value at the analysis's own formatting, unit, the
   sub-line (the metric's `secondary`), the convention in words as the row's tooltip (`conventionWords`) and the "i"
-  of every row; f₀'s coherence line is the button `fft-coherence-badge`, a pointer to the coherence home (U4c-1, D37: its words, a click opens and flashes the home; U4b-2, D36: "Coherent" or "Non-coherent" only; M is the "Cycles in record (M)" row's, first under "More figures of merit"); `NOT_IN_RAIL` leaves out `M-HD2` (HD2/HD3 are the Harmonics table's, D36; the exports keep it). A label wraps at its spaces, a value
+  of every row (U4d-1, D38: and its pin `fft-pin-<metric>`, `aria-pressed` while the figure is on the headline strip, beside
+  the "i" in `.rowBtns`, one undo entry through lib/fft/strip.ts `editStrip`; the sub-line is `data-part=sub`); f₀'s coherence line is the button `fft-coherence-badge`, a pointer to the coherence home (U4c-1, D37: its words, a click opens and flashes the home; U4b-2, D36: "Coherent" or "Non-coherent" only; M is the "Cycles in record (M)" row's, first under "More figures of merit"); `NOT_IN_RAIL` leaves out `M-HD2` (HD2/HD3 are the Harmonics table's, D36; the exports keep it). A label wraps at its spaces, a value
   that does not fit beside it goes under it; at 200 px nothing is cut in English or Norwegian. `ResultsListProps`.
 - [ChecksList.tsx](../../components/Fft/ChecksList.tsx) (U4c-1, D37, P18): `fft-checks`, the count `fft-checks-count` in words, each
   `fft-check` (`data-check` id, `data-level`) with its level and finding in words, then `fft-check-fix` (`data-fix`,
@@ -25,7 +26,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `checkWords(params)` (exported in U5b-2 for CompareDock's Checks column).
 - [AppliedNote.tsx](../../components/Fft/AppliedNote.tsx) (U4c-1): `useApplied()` (`mark()` after a dispatch; `shown` while that
   entry is the last) and the line "Changed: …" (`fft.fix.applied`).
-- [DockTables.tsx](../../components/Fft/DockTables.tsx) (3.3, U1c-2b): the Harmonics table (`fft-harmonics-table`, the one home of HD2, HD3 and every harmonic, D36) and
+- [DockTables.tsx](../../components/Fft/DockTables.tsx) (3.3, U1c-2b): the Harmonics table (`fft-harmonics-table`, the one home of HD2, HD3 and every harmonic, D36; U4d-1: rows `data-order`, the level cell `data-part=value`, the home of the strip's HD2 and HD3 tiles) and
   the top spurs (`fft-spurs-table`, or a line saying there are none) for the dock's tabs; `show` harmonics, spurs or both.
   U5b-2 (BL308): the Harmonics table is a `.stackTable` (Fft.module.css): below 600 px stacked rows, the order across
   (`data-head`), each value under its column's name (`data-label`).
@@ -66,6 +67,24 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   window by `windowShortName`; its own `windowName` and the Norwegian decimal comma went).
 - [lazy.tsx](../../components/Fft/lazy.tsx) (2.6, P2): `next/dynamic` parts loaded on first use: CompareDock (U1c-3a),
   TheoryPanel (U1c-3b; `ExamplesGallery` and the info dialog's `KatexSpan` went), Coherent setup, Window figures; `FftLazyLoading` after 150 ms (`fft-lazy-loading`).
+  U4d-1: `HeadlineStrip` (fetched at start by `preloadHeadlineStrip`, drawn with the first result; an empty `.hold` band of
+  the strip's height until then) and `StripPopover` (on first use).
+- [HeadlineStrip.tsx](../../components/Fft/HeadlineStrip.tsx) (U4d-1, D38, [notes-U4d-1.md](notes-U4d-1.md)): the headline
+  strip `fft-strip` (`data-preset`) at the top of the stage above the plot (FftTool's stage region): the row
+  `fft-strip-row` (`data-many` from seven tiles: smaller values; `data-more` start/end when it scrolls, a fade at that
+  side) of tiles `li[data-tile]`, each a button `fft-tile-<figure>` (`data-figure`, `data-value`, `data-home` the home's
+  selector by `homeSelector`, `data-match` value|part) with label, value (`main` and the smaller `unit`) and sub-line, or
+  a `div` with `data-empty` showing "—" and the reason; a click opens and flashes the home (rail row, Harmonics row,
+  Cursors cell); its ⋮ `fft-tile-menu-<figure>`; `fft-strip-customize` (Customize… and the preset's name
+  `fft-strip-preset`). Writes the strip to `ys.fft.strip.v1` on every change. Imports lib/ui/i18nRegister/fftStripView.ts (the
+  strip's own words, lib/ui/i18n/fftStripView.ts, registered with its chunk). `figName`, `homeSelector`. Styles `styles/FftStrip.module.css`.
+- [StripPopover.tsx](../../components/Fft/StripPopover.tsx) (U4d-1, lazy): Customize… `fft-strip-panel` (role dialog: the
+  presets `fft-strip-preset-<id>` as radios, "Custom" when edited; the figures `fft-strip-figures`, the strip's first
+  with their handle `fft-strip-handle-<figure>` (a pointer drag, or ↑ ↓ with the focus kept), tick `fft-strip-tick-<figure>`
+  and units `fft-strip-unit-<figure>-own|pct`, then the rest, "(not in this analysis)" where the figure would show "—";
+  Done `fft-strip-done`) and a tile's menu `fft-tile-menu-panel` (`fft-tile-unit-own|pct`, `fft-tile-move-left|right`,
+  `fft-tile-remove`), fixed under their button (`--pop-x|y|r`, `data-end`); Escape and a press outside close with the
+  focus back. Every change one undo entry (`editStrip`). Styles `styles/FftStripPop.module.css`.
 - [FftWait.tsx](../../components/Fft/FftWait.tsx) (6.6, O3c): `useFftWaits`, `bytesText`, `countText` (U4a: format.ts's `fmtBytes`, `fmtCount`),
   `fftWaitText`, `fftCountText`, `fftLeftText` (lib/waits/timeLeft.ts), `useWaitNow`, `FftWaitBar` (the floating
   pill `fft-wait` with `data-kind`, `data-shown`, `data-progress`, `data-left`, `data-count-text`, × `fft-wait-cancel`).

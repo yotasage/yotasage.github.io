@@ -191,7 +191,7 @@ const STATES = {
   theory: {
     how: 'the Theory panel (U1c-3b) opened from the "i" of SNDR in Results, over the Results pane',
     run: async (page) => {
-      await jsClick(page, '[data-testid=fft-results-list] [data-metric="M-SNDR"] [data-part=label] button');
+      await jsClick(page, '[data-testid=fft-results-list] [data-metric="M-SNDR"] [data-part=info]');
       await page.waitForSelector('[data-testid=fft-theory-content] .katex', { timeout: 30_000 });
       await frames(page, 4);
       return 'Theory panel at SNDR';

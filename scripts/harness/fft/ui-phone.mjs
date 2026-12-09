@@ -21,16 +21,22 @@ const NAME = { left: 'Data & Setup', right: 'Results', dock: 'the dock' };
 /** Each sheet's scrolling body (the part under its head). */
 const BODY = { left: '[data-testid=fft-left-pane] > :last-child', right: '[data-testid=fft-results-pane]', dock: '[data-testid=fft-dock-panel]' };
 
-/** In the page: what sideways scroll there is: the page, the open sheet and its body, More's panel, and inner scrollers. */
+/**
+ * In the page: what sideways scroll there is: the page, the open sheet and its body, More's panel, and inner scrollers
+ * (U4d-1: also in the plot's stage, where the headline strip's row of tiles, `fft-strip-row`, is the one element that
+ * may scroll sideways: it is swiped for more, D38).
+ */
 function sideways(body) {
   const over = (e) => (e ? Math.max(0, e.scrollWidth - e.clientWidth) : 0);
   const sheetId = document.querySelector('[data-testid=fft-shell]')?.dataset.sheet;
   const pane = sheetId ? document.getElementById({ left: 'fft-left-pane', right: 'fft-right-pane', dock: 'fft-dock' }[sheetId]) : null;
   const more = document.querySelector('[data-testid=fft-phone-more-panel]:not([hidden])');
+  const stage = document.querySelector('[data-testid=fft-stage]');
   const inner = [];
-  for (const root of [pane, more]) {
+  for (const root of [pane, more, stage]) {
     if (!root) continue;
     for (const e of root.querySelectorAll('*')) {
+      if (e.dataset.testid === 'fft-strip-row') continue;
       const ox = getComputedStyle(e).overflowX;
       if ((ox === 'auto' || ox === 'scroll') && over(e) > 1 && e.getClientRects().length) inner.push(`${e.dataset.testid || e.parentElement?.dataset.testid || e.tagName.toLowerCase()} ${e.scrollWidth}/${e.clientWidth}`);
     }
@@ -84,7 +90,7 @@ async function arrival(page) {
   const m = await page.evaluate(() => {
     const r = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom, w: b.width, h: b.height }; };
     return {
-      stage: r('[data-testid=fft-stage]'), canvas: r('[data-testid=fft-plot] canvas'), bar: r('[data-testid=fft-toolbar-row]'), status: r('[data-testid=fft-status-line]'),
+      stage: r('[data-testid=fft-stage]'), strip: r('[data-testid=fft-strip]'), canvas: r('[data-testid=fft-plot] canvas'), bar: r('[data-testid=fft-toolbar-row]'), status: r('[data-testid=fft-status-line]'),
       nav: r('[data-testid=fft-phone-nav]'), title: r('[data-testid=fft-title-bar]'),
       barItems: ['fft-view-menu', 'fft-undo', 'fft-redo', 'fft-phone-more'].filter((id) => document.querySelector(`[data-testid=fft-toolbar-row] [data-testid=${id}]`)?.getClientRects().length),
       navItems: [...document.querySelectorAll('[data-testid=fft-phone-nav] button')].map((b) => b.dataset.testid),
@@ -95,10 +101,12 @@ async function arrival(page) {
   const s = await page.evaluate(sideways, BODY);
   const d = await shellData(page);
   const area = m.vw * m.vh;
-  const share = m.stage ? (m.stage.w * (Math.min(m.stage.b, m.vh) - Math.max(m.stage.t, 0))) / area : 0;
+  // U4d-1: the plot is the stage under the headline strip (the strip is the stage's first row).
+  const plotTop = Math.max(m.stage?.t ?? 0, m.strip?.b ?? 0, 0);
+  const share = m.stage ? (m.stage.w * (Math.min(m.stage.b, m.vh) - plotTop)) / area : 0;
   const canvas = m.canvas ? (m.canvas.w * m.canvas.h) / area : 0;
   check(A, 'arrival (390×844): the plot first: it takes at least 60 % of the screen, all of it on the first screen (P34)',
-    share >= 0.6 && !!m.stage && m.stage.t >= 0 && m.stage.b <= m.vh, `plot ${(share * 100).toFixed(1)} % (${Math.round(m.stage?.w)}×${Math.round(m.stage?.h)} at ${Math.round(m.stage?.t)} px), canvas ${(canvas * 100).toFixed(1)} %`);
+    share >= 0.6 && !!m.stage && m.stage.t >= 0 && m.stage.b <= m.vh, `plot ${(share * 100).toFixed(1)} % (${Math.round(m.stage?.w)}×${Math.round((m.stage?.b ?? 0) - plotTop)} at ${Math.round(plotTop)} px, under the headline strip of ${Math.round(m.strip?.h ?? 0)} px), canvas ${(canvas * 100).toFixed(1)} %`);
   check(A, 'arrival: a title bar of two rows, the top bar in one row (view menu, Undo, Redo, More; the rest in More), the status line and the bottom bar (Data & Setup, Results, the dock) on the first screen; no sheet open and nothing wider than 390 px',
     // U5b-2: two rows of 40 px targets (P36) and the bar's border: at most 88 px (a third row would be 120).
     m.title?.h <= 88 && m.bar?.h <= 48 && m.barItems.length === 4 && m.desk.length === 0 && m.navItems.join() === 'fft-toggle-left,fft-toggle-right,fft-toggle-dock' &&
@@ -118,6 +126,8 @@ async function sheets(page) {
     const sb = await box(page, `#fft-${id === 'dock' ? 'dock' : `${id}-pane`}`);
     const st = await box(page, '[data-testid=fft-status-line]');
     const stage = await box(page, '[data-testid=fft-stage]');
+    // U4d-1: the plot starts under the headline strip (the stage's first row); a tap there is a tap on the plot.
+    const plotTop = Math.max(stage?.t ?? 0, (await box(page, '[data-testid=fft-strip]'))?.b ?? 0);
     const statusSeen = await page.evaluate(() => { const r = document.querySelector('[data-testid=fft-status-line]').getBoundingClientRect(); const e = document.elementFromPoint(r.left + 40, r.top + r.height / 2); return !!e?.closest('[data-testid=fft-status-line]'); });
     if (!f.title || f.pane !== (id === 'dock' ? 'fft-dock' : `fft-${id}-pane`)) bad.push(`focus on ${f.id || '?'} in ${f.pane || 'no sheet'}`);
     if (!sb || sb.l !== 0 || Math.round(sb.r) !== PHONE.width || sb.b > st.t + 1 || sb.t < stage.t) bad.push(`sheet at ${sb ? `${Math.round(sb.t)}–${Math.round(sb.b)} × ${Math.round(sb.l)}–${Math.round(sb.r)}` : 'not shown'}`);
@@ -147,7 +157,7 @@ async function sheets(page) {
     if (!(await closedWithFocus(page, id))) bad.push('Escape left it open or the focus elsewhere');
     // A tap on the plot.
     await openSheet(page, id);
-    await page.mouse.click(PHONE.width / 2, stage.t + 30);
+    await page.mouse.click(PHONE.width / 2, plotTop + 30);
     if (!(await waitFor(page, async () => (await openSheetId(page)) === null, 3000))) bad.push('a tap on the plot left it open');
     // Its ×.
     await openSheet(page, id);

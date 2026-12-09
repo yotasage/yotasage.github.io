@@ -59,6 +59,20 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   read into words for its row's tooltip and the Theory panel; '' for a code it does not know). The codes themselves
   stay in `metricsList.ts` for the results exports. Words in `lib/ui/i18n/fftResults*.ts`. Test `resultsWords.test.ts`
   (every metric's code of seven analyses worded in EN and NB with no code left, the conditions' lines).
+- [strip.ts](../../lib/fft/strip.ts) (U4d-1, D38, [notes-U4d-1.md](notes-U4d-1.md)): the headline strip's model, in the
+  first load: `STRIP_FIGURES` (the rail's `M-…` rows, `M-FUND.level` and `M-STAT.rms` parts of a row's sub-line, `H-2`
+  and `H-3` the Harmonics table's, `C-POWER` and `C-SNR` the Cursors tab's band), `STRIP_UNITS` (THD and THD+N in %),
+  `StripTile` {fig, unit?}, `StripDoc` {tiles}, `STRIP_PRESETS` and `PRESET_TILES` (D38's seven), `defaultStrip` (ADC),
+  `presetStrip`, `sameStrip`, `presetOf` ('custom' when none), `isStripFigure`, `sanitizeStrip` (unknown figures, repeats
+  and units a figure lacks dropped and named), `STRIP_STORAGE_KEY` `ys.fft.strip.v1` with `loadStrip`, `serializeStrip`,
+  `saveStrip`, `toggleFigure`, `stripLabel` (`fft.undo.stripPreset|Add|Remove|Move|Unit|Edit`), `figureOfMetric`,
+  `editStrip(store, edit)` (one `apply` entry, none when nothing changes). Test `strip.test.ts`.
+- [stripView.ts](../../lib/fft/stripView.ts) (U4d-1, loaded with the strip's chunk): `removeTile`, `moveTile`, `setTileUnit`,
+  `Phrase`, `StripHome`, `HomeMatch`, `TileView`, `BandWords`, `tileView(result, tile, band)` (the value exactly as its
+  home shows it: the rail row's `formatted` and unit, THD or THD+N in % the first part of the row's sub-line, f₀'s level
+  and the AC RMS as the row's sub-line words them, HD2 and HD3 as the Harmonics table; the sub-line in words; "—" with the
+  reason: two-tone mode, interleaved channels, the power, the cursors…), `offeredFigures` (the band's only while A and B
+  are placed or on the strip).
 - [waits.ts](../../lib/fft/waits.ts) (0.7): `fftWaits`, the tool's own `WaitRegistry` (lib/waits/registry.ts; kinds
   `receive`, `analysis`, `read`).
 - [fft.test.ts](../../lib/fft/fft.test.ts) (12.4): node:test suite over the engine (its FFT tests moved to

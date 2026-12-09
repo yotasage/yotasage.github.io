@@ -33,10 +33,12 @@ import { useSavedSetups } from './useSavedSetups';
 import { useFftOpen } from './useFftOpen';
 import { useFftReceive } from './useFftReceive';
 import { preloadSceneWhenIdle } from './useScene';
+import { HeadlineStrip, preloadHeadlineStrip } from './lazy';
 import { AnalysisRunner, useCompareResults } from './useFftAnalysis';
 import type { DockHost } from './dock';
 import { CoherentOverlay, useCoherent } from './useCoherent';
 import { useCommitCount } from './commitCount';
+import { loadStrip } from '../../lib/fft/strip';
 import styles from '../../styles/Fft.module.css';
 
 export interface FftToolProps {
@@ -44,9 +46,10 @@ export interface FftToolProps {
   references: BibEntry[];
 }
 
-/** The first state: the 12-bit ADC example open, its setup and signal (D18), no history. */
+/** The first state: the 12-bit ADC example open, its setup and signal (D18), no history; U4d-1: the visitor's strip. */
 function initialState(ds: ParsedDataset): FftState {
-  return createFftState({ doc: applyDocAction(defaultDoc(), { type: 'openDataset', meta: presetMeta(ds, 'adc-12bit') }) });
+  const doc = { ...defaultDoc(), strip: loadStrip(typeof localStorage === 'undefined' ? null : localStorage) };
+  return createFftState({ doc: applyDocAction(doc, { type: 'openDataset', meta: presetMeta(ds, 'adc-12bit') }) });
 }
 
 const NO_METRICS: AnalysisResult['metrics'] = [];
@@ -67,7 +70,11 @@ export default function FftTool({ references }: FftToolProps) {
   const { t } = useI18n();
   useCommitCount('FftTool');
   // U2a-3a: the plot's scene chunk, fetched when the page is idle after its first paint.
-  useEffect(() => preloadSceneWhenIdle(), []);
+  // U4d-1: the headline strip's chunk is fetched at once (the first result draws it), the scene's when idle.
+  useEffect(() => {
+    preloadHeadlineStrip();
+    return preloadSceneWhenIdle();
+  }, []);
   const initialDs = useMemo(() => generateBuiltinPreset('adc-12bit'), []);
   const store = useMemo(() => createFftStore(initialState(initialDs)), [initialDs]);
   const kind = useFftStore(store, selectKind);
@@ -203,6 +210,7 @@ export default function FftTool({ references }: FftToolProps) {
         ),
         stage: (
           <>
+            {result && <HeadlineStrip store={store} result={result} hosts={hosts} />}
             {result ? (
               <PlotSlot store={store} result={result} references={references} hosts={hosts} overlays={compare.overlays} />
             ) : (
