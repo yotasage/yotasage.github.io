@@ -7,12 +7,15 @@
 // read, write, signals, errors, unplug and replug; (4) the S3b storage in Edge started by path (storage.mjs): recovery
 // after a killed renderer and the disk copy into the real test folder (B-JOURNAL, B-COPY). Prints one line per row
 // (row, PASS/FAIL/SKIP, detail); exit 1 on any FAIL. `node check.mjs --storage` runs only the storage's tests and rows.
+// (5) the port layer (S4a, ports.mjs): lib/serial/port.ts and ports.ts in a dedicated worker over the fake;
+// `node check.mjs --ports` runs only those rows and the port unit tests.
 
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { runPorts } from './ports.mjs';
 import { runStorage } from './storage.mjs';
 import {
-  bundleDevices, bundleSerial, compileDevices, compileSerial, HERE, installFakeSerial, launchEdge, PORT, printSummary, record, ROOT, serve, timeLimit,
+  bundleDevices, bundleSerial, compileDevices, compileSerial, devicesBundle, HERE, installFakeSerial, launchEdge, PORT, printSummary, record, ROOT, serve, timeLimit,
 } from './lib.mjs';
 
 /** Runs compiled node:test files and records one row per test-name prefix ("lines: …" → lines). */
@@ -39,9 +42,10 @@ function testRows(group, files, order) {
 
 const t0 = performance.now();
 const storageOnly = process.argv.includes('--storage');
+const portsOnly = process.argv.includes('--ports');
 let bundle;
 let serialBundle;
-if (!storageOnly) {
+if (!storageOnly && !portsOnly) {
 const compiled = compileDevices();
 try {
   // --- 1. the devices against their known answers, under the virtual clock ---------------------------------------
@@ -61,7 +65,11 @@ try {
       testRows('logger', engine.loggerTests.filter((f) => /(journal|copy|recover)\.test\.js$/.test(f)), ['journal', 'copy', 'recover', 'download']);
       throw 'storage only';
     }
-    testRows('engine', engine.tests, ['decode', 'ansi', 'lines', 'store', 'find']);
+    if (portsOnly) {
+      testRows('engine', engine.tests.filter((f) => /(port|profiles|usbNames)\.test\.js$/.test(f)), ['port', 'profiles', 'usbnames']);
+      throw 'storage only';
+    }
+    testRows('engine', engine.tests, ['decode', 'ansi', 'lines', 'store', 'find', 'port', 'profiles', 'usbnames']);
     const bench = spawnSync(process.execPath, ['--expose-gc', join(HERE, 'bench-lines.mjs'), engine.outDir], { cwd: HERE, encoding: 'utf8', timeout: 300_000 });
     const line = (bench.stdout ?? '').split('\n').find((l) => l.startsWith('BENCH '));
     if (!line) record('bench', 'bench-lines.mjs', false, `exit ${bench.status}: ${(bench.stderr || bench.stdout || '').slice(-400)}`);
@@ -80,7 +88,7 @@ try {
 }
 
 // --- 3. the fake Web Serial in a page and its dedicated worker ---------------------------------------------------
-if (!storageOnly) {
+if (!storageOnly && !portsOnly) {
 const server = await serve(join(HERE, 'page'), PORT);
 let browser = null;
 try {
@@ -117,7 +125,10 @@ try {
 }
 }
 
-// --- 4. the storage (S3b): recovery after a killed renderer, the disk copy into the real test folder ---------------
-await runStorage(serialBundle, record);
+// --- 4. the port layer (S4a) in a dedicated worker over the fake ---------------------------------------------------
+if (!storageOnly) await runPorts(serialBundle, bundle ?? devicesBundle(), record);
+
+// --- 5. the storage (S3b): recovery after a killed renderer, the disk copy into the real test folder ---------------
+if (!portsOnly) await runStorage(serialBundle, record);
 
 process.exit(printSummary(t0) ? 1 : 0);

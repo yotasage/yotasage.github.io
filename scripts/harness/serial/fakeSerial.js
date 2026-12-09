@@ -17,7 +17,8 @@
 // worker asks it over a BroadcastChannel; a device runs in the realm that opened its port, under the real clock.
 //
 // Control, in either realm, as `globalThis.__fakeSerial`: unplug(slot, seconds?), replug(slot), inject(slot, kind),
-// grant(slot), state(), choose(slot | null | undefined) for the next requestPort, notes(slot).
+// grant(slot), state(), choose(slot | null | undefined) for the next requestPort, notes(slot), received(slot) and
+// clearReceived(slot) (the device's receive times, S4a).
 (function () {
   'use strict';
   const G = globalThis;
@@ -109,6 +110,7 @@
       this._writable = null;
       this._bufferSize = 255;
       this._notes = [];
+      this._rx = []; // the device's receive log: time (performance.now), bytes, … (S4a's pacing check)
       withHandlers(this);
     }
 
@@ -268,6 +270,7 @@
             else if (ArrayBuffer.isView(chunk)) bytes = new Uint8Array(chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength));
             else throw new TypeError("Failed to execute 'write' on 'UnderlyingSinkBase': The provided value is not of type '(ArrayBuffer or ArrayBufferView)'.");
             if (port._lost || !port._runner) throw domError('The device has been lost.', 'NetworkError');
+            if (port._rx.length < 200000) port._rx.push(performance.now(), bytes.length);
             port._runner.input(bytes);
           },
           close() {
@@ -548,6 +551,15 @@
     async state() {
       await sync();
       return slots.map((s) => ({ slot: s.index, device: s.device.id, usb: { ...s.usb }, gen: s.gen, plugged: s.plugged, granted: s.granted, busy: s.busy }));
+    },
+    /** What this realm's open port of the slot received: [time, bytes, time, bytes, …] (performance.now). */
+    received: (slotIndex) => {
+      const port = ports.get(`${slotIndex}:${slots[slotIndex].gen}`);
+      return port ? port._rx.slice() : [];
+    },
+    clearReceived: (slotIndex) => {
+      const port = ports.get(`${slotIndex}:${slots[slotIndex].gen}`);
+      if (port) port._rx.length = 0;
     },
     notes: (slotIndex) => {
       const port = ports.get(`${slotIndex}:${slots[slotIndex].gen}`);

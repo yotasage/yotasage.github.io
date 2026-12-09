@@ -81,20 +81,31 @@ worst time error 0 ms.
 
 Done when: the recovery and real-folder checks pass (B-COPY).
 
-### S4 Worker and ports
+### S4 Worker and ports (split by the coordinator into S4a and S4b, 2026-12-09)
+
+#### S4a The port layer (done 2026-12-09, [notes-S4a.md](notes-S4a.md))
+
+- `lib/serial/port.ts` (a `SerialLink` per port, in the worker or on the page: open with the `bufferSize` rule, DTR
+  and RTS after open, signals polled 1 s with "not reported", recoverable errors counted with a new reader, loss to
+  "waiting for the device", close by cancelling the reader first, the write queue with **send pacing** (D24, D51) and
+  **commands on connect** (D25), **error and activity counters** (D29), the 1200-baud guard (D17)), `ports.ts`
+  (`PortManager`: the port new to the context's set, reconnect by D16 (D52–D54), reopen on load (D27, D55)),
+  `portRules.ts` and `pacing.ts` (the rules as pure functions), `profiles.ts` (D57), `usbNames.ts` (D58).
+- Harness: one row per receive error and its counter, reconnect with one match, two matches and a lost grant,
+  pacing against the device's receive times, commands on connect after a replug, reopen after a reload, two ports at
+  once, close during a read, the 1200 guard (`node check.mjs --ports`).
+
+Done when: those checks pass. **Done:** 25 rows PASS, pacing within 0.5 ms.
+
+#### S4b The worker
 
 - `lib/serial/worker/` (protocol, the worker, batching per frame, all timing of repeats and macros), `lib/serial/client.ts`
-  (worker or page fallback, after `lib/plotter/worker/host.ts`), `lib/serial/port.ts`: the port **opened in the
-  worker** by `getPorts()` (the port new to the worker's set with the posted vendor and product, architecture §1),
-  settings with the `bufferSize` rule, signals (poll 1 s, "not reported"), error recovery (recoverable kinds take a
-  new reader; `NetworkError` waits), close by cancelling the reader first, the write queue with **send pacing** (D24)
-  and **commands on connect** (D25), **error and activity counters** per port (D29), reconnect by D16, **reopen the
-  ports this browser still allows after a reload** (D27), the 1200-baud guard (D17); `profiles.ts`, `usbNames.ts`
-  (device names by USB IDs), values for the strip.
+  (worker or page fallback, after `lib/plotter/worker/host.ts`): the port opened **in the worker** through S4a's
+  `PortManager` (the page posts the IDs after `requestPort()`, architecture §1), each link's chunks into S2's lines and
+  store and S3's loggers and journal, counters and states to the page per frame, values for the strip, the D45 worker
+  watchdog.
 - Harness (engine, through the fake serial in Edge's worker): B-RATE and B-RATE-LOG without the page's view (a
-  counting sink), reconnect with loggers running (one match, two matches, none), every error kind and its counter,
-  pacing timed against the device's receive times, commands on connect after a replug, reopen after a reload, two
-  ports at once.
+  counting sink), reconnect with loggers running.
 
 Done when: those checks pass and B-RATE holds in the worker.
 

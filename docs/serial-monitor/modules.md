@@ -139,13 +139,41 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   [logger.test.ts](../../lib/serial/logger/logger.test.ts) (the day through four loggers against the board's record,
   sent lines, size rotation, the stalling regex, the share check, watches, device time, presets, tick).
 
+## lib/serial/ — the port layer (S4a)
+
+Runs in the worker or, as the fallback, on the page; Web Serial is typed locally (`SerialPortLike`), so stand-ins work.
+How to use it: [notes-S4a.md](notes-S4a.md); rules D16, D17, D24, D25, D27, D29, D51–D59.
+
+- [port.ts](../../lib/serial/port.ts) (21 kB): `SerialLink` (`SerialLink.open(port, LinkOptions, host, confirmTouch)`,
+  `state`, `port`, `ids`, `settings`, `counters`, `out`, `inputs`, `send(bytes, pacing?)`, `queued`, `clearQueue`,
+  `setSignals`, `sendBreak`, `choose(i)`, `rescan`, `resume`, `close`); `LinkOptions` (settings, `dtr`/`rts`, pacing,
+  `connectCommands`, `connectDelay`, `onChunk(bytes, t)`, `onEvent`, `signalPollMs`, `reconnectHintMs`); `LinkState`
+  (closed, opening, open, waiting with `reconnect`, ask with `choices`, failed); `LinkEvent` (state, error, lost, gap,
+  signals); `LinkCounters` (D29); `stamp()` (D8); `TouchGuardError`, `PortBusyError`; `SerialPortLike`, `LinkHost`.
+- [ports.ts](../../lib/serial/ports.ts) (6 kB): `PortManager(serial)` (`prime`, `candidates`, `pick(ids)`,
+  `open(port, options, confirmTouch)`, `openRequested`, `reopen(entries)` → `ReopenResult[]`, `scan`, `dispose`;
+  `connect`/`disconnect` listeners); `SerialLike`, `ReopenEntry`, `OpenResult`.
+- [portRules.ts](../../lib/serial/portRules.ts) (10 kB): `LineSettings`, `DEFAULT_SETTINGS`, `COMMON_BAUDS`,
+  `checkSettings`, `sameSettings`, `settingsLabel`, `bufferSizeFor` (`MIN_BUFFER`, `MAX_BUFFER`), `isBootselTouch`,
+  `PortIds`, `sameIds`, `hasIds`, `idsKey`, `hex4`, `requestFilter`, `Pick`, `Candidate`, `pickRequested`,
+  `pickReconnect`, `assignSaved`, `RECOVERABLE`, `classifyReadError`.
+- [pacing.ts](../../lib/serial/pacing.ts) (5 kB): `Pacing`, `NO_PACING`, `isPaced`, `checkPacing`, `paceSchedule`
+  (pieces and their times), `nextTask` (a message-channel task), `waitUntil(deadline, now, alive)`.
+- [profiles.ts](../../lib/serial/profiles.ts) (7 kB): `PortProfile`, `PROFILES_KEY` (`serial.ports`),
+  `defaultProfile`, `checkProfile`, `readProfiles`, `writeProfiles`, `profileFor`, `upsertProfile`, `LineEnd`,
+  `encodeCommand`, `connectBytes`, `sameAsKey`, `toReopen`.
+- [usbNames.ts](../../lib/serial/usbNames.ts) (5 kB): `usbName(vendor, product)`, `portLabel(ids, given, simulated)`.
+- Tests: [port.test.ts](../../lib/serial/port.test.ts) (schedules, `waitUntil`, rules, picks, D27 assignment, a link
+  and the manager on stand-in ports), [profiles.test.ts](../../lib/serial/profiles.test.ts),
+  [usbNames.test.ts](../../lib/serial/usbNames.test.ts).
+
 ## scripts/harness/serial/ — checks (S1)
 
 - [package.json](../../scripts/harness/serial/package.json): `playwright-core` only (D34); `npm run check`, `npm run bench`.
 - [check.mjs](../../scripts/harness/serial/check.mjs): compiles the devices and their tests, runs the tests with
   `node --test` (one row per device), the engine's tests (one row per module) and bench-lines.mjs (its rows), the
   loggers' tests (one row per part) and bench-loggers.mjs, bundles the devices, serves `page/` on 127.0.0.1:3050, runs the page and worker
-  scenarios in headless Edge, prints one line per row; exit 1 on a FAIL.
+  scenarios in headless Edge, prints one line per row; exit 1 on a FAIL. `--storage` and `--ports` run only those parts.
 - [bench-loggers.mjs](../../scripts/harness/serial/bench-loggers.mjs) (S3a): the lab board's day through four
   loggers, B-RATE-LOG's cost in Node (the fire hose through raw, text, CSV with 3 captures, filtered JSON lines, less
   the same stream without loggers); prints rows and `BENCH <json>`.
@@ -160,18 +188,24 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   holds `WORKER_MARKER` = `__SERIAL_WORKER__`), `bundleSerial(outDir)` (every compiled lib/serial module as
   `globalThis.__serialLib.load(id)`), `launchEdge()`, `serve(dir, port, virtual)`, `timeLimit`, `record`,
   `printSummary`, `PORT` 3050.
-- [fakeSerial.js](../../scripts/harness/serial/fakeSerial.js) (23 kB): the fake `navigator.serial` for window and
+- [fakeSerial.js](../../scripts/harness/serial/fakeSerial.js) (24.5 kB): the fake `navigator.serial` for window and
   dedicated worker: `requestPort` (filters checked, page only), `getPorts`, `SerialPort` (`getInfo`, `connected`,
   `open` with Blink's option checks, `readable`/`writable`, chunks ≤ `bufferSize`, `setSignals`, `getSignals`,
   `close`, `forget`), `connect`/`disconnect` on port and `navigator.serial`, recoverable errors and `NetworkError`,
   overrun past `overrunBytes`. The window is the hub over `BroadcastChannel('__fakeSerial')`; control as
-  `globalThis.__fakeSerial` (`unplug`, `replug`, `inject`, `grant`, `forget`, `choose`, `state`, `notes`, `devices`).
+  `globalThis.__fakeSerial` (`unplug`, `replug`, `inject`, `grant`, `forget`, `choose`, `state`, `notes`, `devices`,
+  and S4a's `received(slot)`/`clearReceived(slot)`: the device's receive times and sizes).
 - [page/index.html](../../scripts/harness/serial/page/index.html), [page/tests.js](../../scripts/harness/serial/page/tests.js)
   (`serialTests`: `TextReader` with time limits, `labScenario(where, ctl, slot)`: open and read, write, signals,
   recoverable errors, unplug, replug), [page/page.js](../../scripts/harness/serial/page/page.js) (`runPage`: chooser,
   open checks, the lab scenario, `NetworkError` without unplug, all seven devices, the fire hose's 1 MB/s; `runWorker`),
   [page/serial-test-worker.js](../../scripts/harness/serial/page/serial-test-worker.js) (the worker: the page's
   grants, a port busy in the page, the lab scenario).
+- [ports.mjs](../../scripts/harness/serial/ports.mjs) (S4a): `runPorts`, `PORTS` (the fake's seven slots);
+  [page/ports.html](../../scripts/harness/serial/page/ports.html), [ports-page.js](../../scripts/harness/serial/page/ports-page.js)
+  (the hub, `runPorts(scenario, args)`, `requestPort` for the worker's Reconnect) and
+  [ports-worker.js](../../scripts/harness/serial/page/ports-worker.js) (17 kB; scenarios `main`, `save`, `reopen`:
+  the S4a rows over port.ts and ports.ts in a dedicated worker).
 - [storage.mjs](../../scripts/harness/serial/storage.mjs) (S3b): Edge started by path with a fresh profile over CDP
   (9351), [page/storage.html](../../scripts/harness/serial/page/storage.html),
   [storage-page.js](../../scripts/harness/serial/page/storage-page.js) and

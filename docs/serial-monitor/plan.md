@@ -5,7 +5,7 @@
 | Page | `/serial-monitor/main` (`pages/serial-monitor/main.tsx`), not built yet; a card on the main page when phase 1 ends |
 | Branch | `serial-monitor`, from `main` at `b2d0858` (2026-12-09), checked out in its own folder `E:\repos\yotasage-serial` (a git worktree), so it runs beside the INL & DNL analyser's work in `E:\repos\yotasage.github.io`. One commit per step, explicit paths, no push |
 | Written | 2026-12-09 by the coordinator (Claude Code, Opus 5.5) after a planning session with the owner (questions Q1–Q12, all answered the same day), a read of the owner's Pico 2 firmware and a 6 s read-only capture of the Pico 2 on COM11 ([test-files.md](test-files.md)). Modelled on `docs/inl-dnl/` and `docs/plotter/` |
-| Status | S0 (research) done 2026-12-09 ([research.md](research.md)); S1 (devices and the harness) done 2026-12-09 ([notes-S1.md](notes-S1.md), module map [modules.md](modules.md)); S2 (engine: lines) done 2026-12-09 ([notes-S2.md](notes-S2.md)); S3 split into S3a and S3b, S3a (engine: loggers) done 2026-12-09 ([notes-S3a.md](notes-S3a.md)); S3b (engine: storage) done 2026-12-09 ([notes-S3b.md](notes-S3b.md)). Next: S4. Every step's state is in "Phases and status"; details in [milestones.md](milestones.md) |
+| Status | S0 (research) done 2026-12-09 ([research.md](research.md)); S1 (devices and the harness) done 2026-12-09 ([notes-S1.md](notes-S1.md), module map [modules.md](modules.md)); S2 (engine: lines) done 2026-12-09 ([notes-S2.md](notes-S2.md)); S3 split into S3a and S3b, S3a (engine: loggers) done 2026-12-09 ([notes-S3a.md](notes-S3a.md)); S3b (engine: storage) done 2026-12-09 ([notes-S3b.md](notes-S3b.md)); S4a (the port layer) done 2026-12-09 ([notes-S4a.md](notes-S4a.md)). Next: S4b. Every step's state is in "Phases and status"; details in [milestones.md](milestones.md) |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R12). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop; the owner may overrule
@@ -127,7 +127,8 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | S2 | Engine: bytes to lines (decoding, line ends, ANSI colours, `\r` overwrite, timestamps), the line store, search and filters | **Done** 2026-12-09 ([notes-S2.md](notes-S2.md)) |
 | S3a | Engine: loggers (rules, captures, formats, throttling, start/stop, rotation, "Log this value") | **Done** 2026-12-09 ([notes-S3a.md](notes-S3a.md)) |
 | S3b | Engine: storage (browser journal, disk copy, recovery, Firefox downloads) | **Done** 2026-12-09 ([notes-S3b.md](notes-S3b.md)) |
-| S4 | The worker and the port layer: real and simulated ports, settings, signals, errors and counters, send pacing, commands on connect, reconnect, reopen on load, profiles, batched updates to the page | — |
+| S4a | The port layer: settings, signals, errors and counters, send pacing, commands on connect, reconnect, reopen on load, profiles, device names | **Done** 2026-12-09 ([notes-S4a.md](notes-S4a.md)) |
+| S4b | The worker: real and simulated ports in the worker, the S2/S3 pipeline, batched updates to the page, values, the watchdog, B-RATE | — |
 | S5a | Page: the shell, start screen with examples, ports panel with activity lights, the terminal view (DOM rows, font size, scrollback limit), 1200-baud confirmation, status line | — |
 | S5b | Page: send bar, macros, search, filters, colour rules, bookmarks | — |
 | S5c | Page: the terminal's selection, loggers panel and editor with live preview, Record, values strip, values without a regex, keep awake, undo | — |
