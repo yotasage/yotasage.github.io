@@ -156,5 +156,6 @@ The whole `npm run ui` with its count; area `shots` gains the theory tab, the tr
 Light, Dark and High Contrast at 1440, 1024 and 390 in EN and NB, and its contact sheets are looked at; area `contrast`
 over the new parts; B-JS; `npm run verify`; the docs (howto.md, ux.md, design.md, the module maps, the status note at
 the top of the page, plan.md's "State at the end of phase 7").
+Also (agreed with the FFT coordinator, 2026-12-09): a note marker's leader is **dashed while its label sits in its automatic place and solid once the user has dragged it**, the rule the FFT and the plotter take in the FFT's U8c; flip `lib/inl/plot/annotate.ts` (the `moved ? { dash } : {}` at about line 219) and update the goldens and area `annotate` that the change moves.
 **Done when** the whole `npm run ui` passes, `shots` is looked at, B-JS ≤ 120 kB with the number recorded, `npm run
 verify` passes, and plan.md's state paragraph names what waits for the owner (the five questions of notes-P0.md §8).
