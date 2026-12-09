@@ -51,6 +51,11 @@ export interface PlotCursors {
   /** Draws the cursors on `scene` (each scene drawn: React's or a gesture's frame). */
   draw: (scene: ViewScene | null) => void;
   grip: RefObject<CursorGrip>;
+  /**
+   * U5b-1: places `which` at (`x`, `y`) in canvas px with the hover's peak snap (as C does at the pointer), one undo
+   * entry; false when this view shows no cursors or there is no point there.
+   */
+  placeAtPx: (which: CursorId, x: number, y: number) => boolean;
 }
 
 /** The shown result's bin grid (the analysed spectrum's: DFT or Welch, also under a zoom FFT's view). */
@@ -167,6 +172,17 @@ export function usePlotCursors(src: RefObject<CursorSource>, canvasRef: RefObjec
     setCursor(which, k);
   };
 
+  const placeAtPx = (which: CursorId, x: number, y: number) => {
+    const s = src.current;
+    if (!s.on || !s.mod || !scene.current) return false;
+    const h = hover.pointAt(x, y);
+    if (!h) return false;
+    const g = grid();
+    fns.current.endStep();
+    setCursor(which, Math.max(0, Math.min(g.bins - 1, Math.round(h.x / g.df))));
+    return true;
+  };
+
   const endStep = () => {
     if (!stepping.current) return;
     stepping.current = false;
@@ -174,8 +190,8 @@ export function usePlotCursors(src: RefObject<CursorSource>, canvasRef: RefObjec
   };
 
   // The latest functions for the listeners, which are added once.
-  const fns = useRef({ redraw, seek, placeAt, endStep });
-  fns.current = { redraw, seek, placeAt, endStep };
+  const fns = useRef({ redraw, seek, placeAt, endStep, placeAtPx });
+  fns.current = { redraw, seek, placeAt, endStep, placeAtPx };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -296,6 +312,7 @@ export function usePlotCursors(src: RefObject<CursorSource>, canvasRef: RefObjec
         fns.current.redraw();
       },
       grip,
+      placeAtPx: (which: CursorId, x: number, y: number) => fns.current.placeAtPx(which, x, y),
     }),
     // `draw` and the overlay's ref read refs only.
     // eslint-disable-next-line react-hooks/exhaustive-deps

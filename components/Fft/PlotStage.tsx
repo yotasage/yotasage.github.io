@@ -16,6 +16,7 @@ import PlotExports from './PlotExports';
 import { usePlotView, type PlotViewApi, type ViewPainter } from './usePlotView';
 import { usePlotHover, type HoverSource } from './usePlotHover';
 import { usePlotCursors, type CursorSource } from './usePlotCursors';
+import { usePlotTouch } from './usePlotTouch';
 import { usePlotMarkers } from './usePlotMarkers';
 import PlotChips from './PlotChips';
 import { usePlotSize } from './usePlotSize';
@@ -102,6 +103,17 @@ export default function PlotStage(props: PlotStageProps) {
   const pinMarks = usePlotMarkers(cursorSrc, canvasRef, hover);
   const pv = usePlotView(painter, wrapRef, canvasRef, boxRef, hintRef, hover.clear, cursors.grip);
   pvRef.current = pv;
+  // U5b-1: touch on the plot (long press for A, double tap Fit; one and two fingers through the view hook).
+  const cueRef = useRef<HTMLDivElement | null>(null);
+  const touch = usePlotTouch({
+    handlers: pv.handlers,
+    press: pv.press,
+    fit: pv.fit,
+    cursorsOn: () => cursorSrc.current.on,
+    place: cursors.placeAtPx,
+    hover,
+    cueRef,
+  });
 
   // The plot's wait (CLAUDE.md "Every wait is shown"): a spectrum is here before the scene; nothing for 150 ms.
   const [busyShown, setBusyShown] = useState(false);
@@ -192,7 +204,7 @@ export default function PlotStage(props: PlotStageProps) {
           data-xlabel={scene ? (scene.sub.xLabel ?? scene.layout.xLabel) : ''}
           data-ylabel={scene?.sub.yLeftLabel ?? ''}
         >
-          <canvas ref={canvasRef} className={`${styles.plotCanvas} ${p.curCanvas}`} tabIndex={0} aria-label={t('fft.cursor.canvas')} {...pv.handlers} />
+          <canvas ref={canvasRef} className={`${styles.plotCanvas} ${p.curCanvas}`} tabIndex={0} aria-label={t('fft.cursor.canvas')} {...touch} />
           <div ref={cursors.overlayRef} className={p.cursors} hidden data-testid="fft-cursors" aria-hidden="true">
             <span className={p.curBand} />
             <span className={p.curLine} />
@@ -215,6 +227,7 @@ export default function PlotStage(props: PlotStageProps) {
             <span className={p.badge} />
           </div>
           <div ref={boxRef} className={styles.zoomBox} hidden data-testid="fft-zoom-box" />
+          <div ref={cueRef} className={styles.pressCue} hidden data-testid="fft-press-cue" aria-hidden="true" />
           <div ref={hintRef} className={styles.wheelHint} hidden role="status" data-testid="fft-wheel-hint">{t('fft.view.wheelHint')}</div>
           {scene && <PlotChips result={result} tab={plotTab} box={{ left: scene.sub.x, bottom: scene.sub.y + scene.sub.height, width: scene.sub.width }} hosts={hosts} />}
           {scene && legend && (

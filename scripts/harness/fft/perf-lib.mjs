@@ -150,20 +150,7 @@ export async function driveHover(page, frames = 120, limitMs = 45000) {
     el.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
     return { n: i, wallMs: performance.now() - t0 };
   }, [CANVAS, frames, limitMs, b.x, b.y, b.width, b.height]));
-  const marks = events.filter((e) => /^pf:\d+$/.test(e.name)).sort((a, c) => a.ts - c.ts);
-  if (marks.length < 2) return { n: 0, work: [], raf: [], wallMs: out.wallMs };
-  const { pid, tid } = marks[0];
-  const tasks = events.filter((e) => e.name === 'RunTask' && e.ph === 'X' && e.pid === pid && e.tid === tid).map((e) => [e.ts, e.ts + (e.dur ?? 0)]);
-  const work = [], raf = [];
-  for (let i = 0; i + 1 < marks.length; i++) {
-    const a = marks[i].ts, z = marks[i + 1].ts;
-    let busy = 0;
-    for (const [s, e] of tasks) if (e > a && s < z) busy += Math.min(e, z) - Math.max(s, a);
-    work.push(busy / 1000);
-    raf.push((z - a) / 1000);
-  }
-  const skip = work.length > 10 ? 2 : 0;
-  return { n: work.length - skip, work: work.slice(skip), raf: raf.slice(skip), wallMs: out.wallMs };
+  return perFrame(out, events);
 }
 
 /**
@@ -196,6 +183,49 @@ export async function drivePan(page, frames = 120, limitMs = 45000) {
     });
     return { n: i, wallMs: performance.now() - t0, draws: Number(wrap.dataset.drawn ?? 0) - d0 };
   }, [CANVAS, frames, limitMs, b.x, b.y, b.width, b.height]));
+  return perFrame(out, events);
+}
+
+/**
+ * B-PHONE (U5b-1): a two-finger pan on the phone's plot, `frames` animation frames with one move of each finger per
+ * frame (pointer events of type touch dispatched on the canvas, as a phone's touches reach it; capturing a scripted
+ * pointer fails and the page ignores that): the fingers 60 px apart, their centre swinging ±30 % of the plot's width
+ * along X (the pan locks to X once the centre leaves the slop); each frame's main-thread work as `driveHover`. The
+ * fingers lift after the last frame measured, so the gesture's one zoom-history entry is not in the frames.
+ */
+export async function driveTouchPan(page, frames = 120, limitMs = 45000) {
+  await page.locator(CANVAS).scrollIntoViewIfNeeded();
+  const b = await page.locator(CANVAS).boundingBox();
+  const { out, events } = await traced(page, () => page.evaluate(async ([sel, n, limit, x, y, w, h]) => {
+    const el = document.querySelector(sel);
+    const wrap = el.parentElement;
+    const d0 = Number(wrap.dataset.drawn ?? 0);
+    const cx = x + w / 2, cy = y + h * 0.45;
+    const fire = (type, dx) => [0, 1].forEach((k) => el.dispatchEvent(new PointerEvent(type, {
+      pointerId: 71 + k, pointerType: 'touch', isPrimary: k === 0, clientX: cx + dx, clientY: cy + (k ? 30 : -30), bubbles: true, cancelable: true,
+    })));
+    fire('pointerdown', 0);
+    const t0 = performance.now();
+    let i = 0;
+    await new Promise((res) => {
+      const step = () => {
+        performance.mark(`pf:${i}`);
+        if (i >= n || performance.now() - t0 > limit) return res();
+        fire('pointermove', w * 0.3 * Math.sin((i + 1) / 11));
+        i++;
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    const draws = Number(wrap.dataset.drawn ?? 0) - d0;
+    fire('pointerup', w * 0.3 * Math.sin(i / 11));
+    return { n: i, wallMs: performance.now() - t0, draws };
+  }, [CANVAS, frames, limitMs, b.x, b.y, b.width, b.height]));
+  return perFrame(out, events);
+}
+
+/** The main-thread work (ms) and the rAF interval of each frame between the `pf:<i>` marks; two warm-up frames left out. */
+function perFrame(out, events) {
   const marks = events.filter((e) => /^pf:\d+$/.test(e.name)).sort((a, c) => a.ts - c.ts);
   if (marks.length < 2) return { n: 0, work: [], raf: [], wallMs: out.wallMs, draws: out.draws };
   const { pid, tid } = marks[0];

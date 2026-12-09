@@ -68,6 +68,8 @@ export interface PlotViewApi {
   busy: () => boolean;
   /** The canvas's pointer handlers (drag, box, pinch) and double click. */
   handlers: PlotPointer['handlers'] & { onDoubleClick: () => void };
+  /** U5b-1: what the press does now, and dropping a finger's pan or box before it moved (./usePlotTouch's long press). */
+  press: Pick<PlotPointer, 'kind' | 'abort'>;
 }
 
 const WHEEL_PAUSE = 250;
@@ -288,5 +290,6 @@ export function usePlotView(
     }, []),
     busy: () => active.current || pointer.dragging(),
     handlers: { ...pointer.handlers, onDoubleClick: () => api.current.fit() },
+    press: { kind: pointer.kind, abort: pointer.abort },
   };
 }

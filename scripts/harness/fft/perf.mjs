@@ -22,7 +22,7 @@ import { ROOT } from './lib.mjs';
 import { idle, launchBrowser, openMenu, ROUTE, startSite } from './ui-lib.mjs';
 import { perfFixtures } from './fixtures/perf.mjs';
 import {
-  PERF_INIT, drivePan, driveHover, firstLoadJs, frameStats, longTasks, mainThreadBusy, median, memoryNow, ms, now, q, settledAfter,
+  PERF_INIT, drivePan, driveHover, driveTouchPan, firstLoadJs, frameStats, longTasks, mainThreadBusy, median, memoryNow, ms, now, q, settledAfter,
   startIsolatedProxy, withLimit,
 } from './perf-lib.mjs';
 
@@ -372,7 +372,7 @@ const ROWS = [
   {
     id: 'B-PHONE', fixture: 'tone-coh-16, 2^16 DFT, 390 px, 4× CPU', budget: 'p95 ≤ 16 ms (pan)', key: 'work95',
     judge: (v) => v.work95 <= 16,
-    show: (v) => `hover (no pan yet, P8): p95 ${ms(v.work95)} (p50 ${ms(v.work50)}) main-thread work a frame, ${v.frames} frames`,
+    show: (v) => `two-finger pan (U5b-1): p95 ${ms(v.work95)} (p50 ${ms(v.work50)}, p99 ${ms(v.work99)}) main-thread work a frame, ${v.frames} frames, ${v.draws} drawn`,
     async measure() {
       const p = await newPage({ mobile: true });
       try {
@@ -381,7 +381,7 @@ const ROWS = [
         await ensure(p.page, '#fft-n', F.phone.n, `r.n === ${F.phone.n}`);
         const cdp = await p.context.newCDPSession(p.page);
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-        try { return frameStats(await driveHover(p.page, 120)); } finally { await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }).catch(() => {}); }
+        try { const d = await driveTouchPan(p.page, 120); return { ...frameStats(d), draws: d.draws }; } finally { await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }).catch(() => {}); }
       } finally { await closePage(p); }
     },
   },

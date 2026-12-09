@@ -148,7 +148,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   writes: the crosshair, the point's marker (a ring for the exact bin) and the two axis badges (`hoverBadges`, the
   plotter's look) in the `fft-hover` overlay (`data-badges` `axis|of|text|x|y|w|colour;…`, `data-x`, `data-y`,
   `data-bin`, `data-snap` peak/bin, `data-tap`), the readout's text and `data-x`, `data-bin`, `data-snap`. A tap (one
-  finger, ≤ 10 px, ≤ 600 ms, no gesture running) keeps the readout until a tap off the plot. `clear()` (a gesture
+  finger, ≤ 10 px, < 500 ms, no gesture running; U5b-1: dragged, it moves the readout) keeps it until a tap off the plot. `clear()` (a gesture
   starts, a tab changes), `refresh()` (after a scene is drawn: read again where the pointer is). `HoverSource`,
   `PlotHover`.
 - [PlotLegend.tsx](../../components/Fft/PlotLegend.tsx) (8.1, U2b-2, P15): the page's legend over the canvas (the
@@ -175,10 +175,10 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   views with a frequency axis). Each step asks for one animation frame that paints its limits through the
   `ViewPainter`; the store gets the view (`{ type: 'view', tab, limits }`) when the gesture ends (release, or 250 ms
   after the last wheel step) and the tab's `ViewHistory` one entry; no React render per move. `ViewPainter`,
-  `PlotViewApi`; re-exports `PlotTool`.
+  `PlotViewApi` (U5b-1: `press`); re-exports `PlotTool`.
 - [usePlotPointer.ts](../../components/Fft/usePlotPointer.ts) (6.8, U2b-2, split from usePlotView): the canvas's
   pointer handlers (Pan tool or Space held: drag; Zoom box: the box; two touch pointers: pinch and pan;
-  `touch-action: none`), `dragging()`. U4c-2: the hand is `data-hand` (`grab`, `grabbing`) on the canvas, read by
+  `touch-action: none`), `dragging()`; U5b-1's touch changes in [modules-page-phone.md](modules-page-phone.md). U4c-2: the hand is `data-hand` (`grab`, `grabbing`) on the canvas, read by
   Fft.module.css (also set by usePlotKeys and usePlotView), not `style.cursor`. U3b: a press on a cursor's line (`PointerContext.grip`) drags that cursor
   with any tool, before a pan or a box. `PlotTool`, `PointerContext`, `PlotPointer`.
 - [usePlotCursors.ts](../../components/Fft/usePlotCursors.ts) (10.3, U3b, [notes-U3b.md](notes-U3b.md)): cursors A and B
@@ -190,7 +190,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   Shift+N through `peakAsync` (newest wins), Delete, and ← → (Shift ten) while the canvas (`tabIndex` 0) has the focus,
   `begin` … `commit` around a held key. `grip` (`CursorGrip`: `hit`, `start` = `begin` and the cursor made active,
   `move` = the bin under the pointer, `end` = `commit` or `cancel`) for usePlotPointer; `data-grip` on the canvas shows
-  `ew-resize`. `CursorSource`, `PlotCursors`, `gridOf`.
+  `ew-resize`. `CursorSource`, `PlotCursors` (U5b-1: `placeAtPx`), `gridOf`.
 - [usePlotMarkers.ts](../../components/Fft/usePlotMarkers.ts) (6.9, U3c, [notes-U3c.md](notes-U3c.md)): pinned markers outside
   React: M pins at `hover.point()` (else the active cursor), a click on a hover badge (`hover.badgeAt`) pins there, each
   the store's `pinMarker` (one entry) and the new marker selected; a click on a pinned marker (`pinnedAt`) selects it,

@@ -338,7 +338,8 @@ Split in two before it started:
 - **U5b: touch and targets (page).** Split in two before it started (U5a used 313k tokens):
   - **U5b-1: touch gestures.** ux.md §7: two-finger pan and pinch locked to an axis within 20°, long press places
     cursor A, double tap Fit, the readout as badges, the sheet handle's swipe checked. **Done when:** each gesture is
-    checked in the harness with touch events at 390×844 and B-PHONE passes on a pan.
+    checked in the harness with touch events at 390×844 and B-PHONE passes on a pan. **Done**
+    ([notes-U5b-1.md](notes-U5b-1.md)).
   - **U5b-2: targets and tables.** 40 px targets at phone width in the shell, sheets, menus and popovers (P36); the
     Harmonics and Compare tables without sideways scroll at 390 px (BL308); the Compare tab's Checks column in words,
     not ids (BL307). **Done when:** every target at 390×844 is ≥ 40 px in both dimensions (check boxes through their

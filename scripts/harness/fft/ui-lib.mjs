@@ -134,8 +134,9 @@ export const stored = (key, value) => [([k, v]) => { try { localStorage.setItem(
  * A fresh context (empty storage) on `route` (the FFT page unless given), with the recorders; `init` scripts run before
  * the page's own (e.g. a stored theme or language); waits until the shell is there and the first analysis is over.
  */
-export async function openArea(browser, base, area, { viewport = { width: 1280, height: 900 }, init = [], route = ROUTE, downloads = false } = {}) {
-  const context = await browser.newContext({ viewport, acceptDownloads: downloads });
+export async function openArea(browser, base, area, { viewport = { width: 1280, height: 900 }, init = [], route = ROUTE, downloads = false, device = {} } = {}) {
+  // `device` (U5b-1): more context options, e.g. a phone's { isMobile, hasTouch, deviceScaleFactor }.
+  const context = await browser.newContext({ viewport, acceptDownloads: downloads, ...device });
   for (const [fn, arg] of init) await context.addInitScript(fn, arg);
   context.on('page', (p) => record(p, area));
   const page = await context.newPage();

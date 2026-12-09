@@ -62,6 +62,14 @@ the error card. Errors name the file, line and column and offer the fixes the pl
 The plotter's §10: two fingers pan and pinch (axis-locked within 20°), one finger the active tool, long press places
 cursor A, double tap Fit; the readout as badges on the axes as with a mouse.
 
+U5b-1 ([notes-U5b-1.md](notes-U5b-1.md)): a pinch zooms the axis its fingers' line is within 20° of (both outside the
+cones), a pan moves the axis its centre's path is within 20° of (both outside), each gesture one zoom-history entry.
+One finger with the Pointer tool (the default, so one finger never pans by accident, the plotter's R7) taps for the
+readout and moves it when dragged; with Pan it pans, with Zoom box it draws the box (both once the finger leaves the
+10 px slop), and on a cursor's line it drags the line. A long press (500 ms) places A with the peak snap, shows a ring
+(no vibration), and neither pans nor opens the readout. The canvas keeps `touch-action: none`, so the page neither
+scrolls nor zooms under the plot.
+
 ## 8. Keys (X2)
 
 One key table (`lib/fft/keys.ts`, the plotter's `keys.ts` shape) that the tooltips, the shortcut sheet (?), the site

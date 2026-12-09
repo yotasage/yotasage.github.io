@@ -24,7 +24,7 @@ the screen. Phone budgets: Chromium's mobile emulation with 4× CPU slowdown.
 | B-MEM | Memory for a 10 M-sample record analysed by Welch | `noise-white` 10 M, 64-bit | the record once (80 MB) plus ≤ 25 MB; results per analysis ≤ 2 × (N/2+1) doubles |
 | B-START | Cold start to a shown, interactive example | — | ≤ 1.0 s; no task over 50 ms (P31 has 370 ms on dev today) |
 | B-JS | First-load JavaScript of `/fft/main` (compressed) | — | S1 baseline − 25 % after P2 |
-| B-PHONE | Pan frame time on the phone | 2^16-point DFT | p95 ≤ 16 ms |
+| B-PHONE | Pan frame time on the phone: since U5b-1 a two-finger pan (two touch pointers dispatched on the canvas, one move each per frame; `driveTouchPan`) at 390 px and 4× CPU, before it the hover | 2^16-point DFT | p95 ≤ 16 ms |
 | B-EXPORT | SVG and PDF of a 2^20-point spectrum (1600 px once U2/E1 add a size setting) | — | ≤ 1 s, no main-thread task over 50 ms, wait shown (D32) |
 | B-COMPARE | Four 1 M-sample datasets overlaid with the shared setup | `tone-*` | each analysis in the worker; no task over 50 ms |
 

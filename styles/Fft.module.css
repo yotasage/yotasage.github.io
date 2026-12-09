@@ -231,7 +231,22 @@
   white-space: nowrap;
 }
 
+/* U5b-1: the ring shown where a long press placed cursor A (usePlotTouch animates it once; no vibration). */
+.pressCue {
+  position: absolute;
+  /* Its place (canvas px), set by usePlotTouch. */
+  left: var(--cue-x, 0);
+  top: var(--cue-y, 0);
+  width: 44px;
+  height: 44px;
+  border: 3px solid var(--pl-accent);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
 .zoomBox[hidden],
+.pressCue[hidden],
 .wheelHint[hidden] {
   display: none;
 }

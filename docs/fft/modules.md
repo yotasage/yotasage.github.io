@@ -200,16 +200,19 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   `fixtures/fig-golden.json` for group `fig`). Test `figure.test.ts`; harness group `fig`. U2a-3b: the spectrum's dB
   traces carry their unit (dBFS, dBV, dBm, dBFS/Hz), read without a prefix by the plotter's `formatEng`.
   `figureParts.ts` also has `plotStyle(id)` (U2a-3a: the toolbar's style as the plotter's theme, 'auto' the site's).
-- [plot/view.ts](../../lib/fft/plot/view.ts) (13.0, U2b-1, [notes-U2b-1.md](notes-U2b-1.md)): the plot's view model,
+- [plot/view.ts](../../lib/fft/plot/view.ts) (15.9, U2b-1, [notes-U2b-1.md](notes-U2b-1.md)): the plot's view model,
   framework-free (only `ViewLimits` from state/doc.ts; meant to move into `lib/plotter/` when the INL & DNL analyser's
   same interactions are unified with it): `fftWheelRule` (Ctrl zoom X, Shift pan X, Alt or Ctrl+Shift zoom Y,
   Alt+Shift pan Y, plain: hint), `pxToValue`/`valueToPx`, `clampAxis` (≥ two data steps, ≤ 100 × home, a tenth over
   the data; log in decades), `keepAxis`/`keepLimits` (the persistence rule), `limitsOf` (an axis at home stored as
-  null), `wheelView`, `dragView`, `boxView` (`BOX_MIN` 5 px: a flat box zooms X), `pinchView` (two-point, `PINCH_MIN`
-  40 px, else pan), `FIT`, the zoom history (`ViewHistory`, `createViewHistory`, `pushView`, `stepView`,
+  null), `wheelView`, `dragView`, `boxView` (`BOX_MIN` 5 px: a flat box zooms X), U5b-1 ([notes-U5b-1.md](notes-U5b-1.md)):
+  `touchView(frame, area, start, now, lock)` (two fingers: the pinch zooms by the fingers' distance ratio about their
+  centre on the `TouchLock`'s `pinch` axis, both outside the 20° cones; the centre pans the `pan` axis, both, or none
+  until `touchLockNow` decides it past the 10 px slop; an untouched axis keeps its limits object), `touchLockAt`,
+  `touchLockNow` (the plotter's `pinchLock`, `pinchScale`, `TOUCH_SLOP_PX`), `FIT`, the zoom history (`ViewHistory`, `createViewHistory`, `pushView`, `stepView`,
   `canStepBack`/`canStepForward`, 30 entries), U2b-2: `toneLimits(frame, f0, df)` (X f0 ± `TONE_BINS` = 32 bins,
   clamped, positive on log X; Y home) and `bandLimits(frame, band)` (X the band, Y home; Fit without one); zoom and pan
-  factors from the plotter's `wheel.ts`. Test `view.test.ts`.
+  factors from the plotter's `wheel.ts`. Test `view.test.ts` (U5b-1: the locks inside and outside the cones, the slop, log X).
 - [plot/scene.ts](../../lib/fft/plot/scene.ts) (7.4, U2a-3a, [notes-U2a-3a.md](notes-U2a-3a.md)): the page's lazy
   chunk (`await import` through `components/Fft/useScene.ts`): `sceneFigure(result, view, words, w, h, style, area)` →
   `FftScene` (the figure with its labels placed in the plotter layout's plot area, built again once when that area

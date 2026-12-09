@@ -23,13 +23,16 @@ import {
   keepAxis,
   keepLimits,
   limitsOf,
-  pinchView,
   pushView,
   pxToValue,
   stepView,
   toneLimits,
+  touchLockAt,
+  touchLockNow,
+  touchView,
   valueToPx,
   wheelView,
+  type Touch2,
   type ViewFrame,
 } from './view';
 
@@ -102,17 +105,81 @@ describe('zoom, pan and box', () => {
     assert.deepEqual(flat[1], f.y.lim);
     assert.equal(boxView(f, AREA, 300, 200, 302, 201), null);
   });
-  it('a pinch keeps the values under both fingers; close fingers pan', () => {
+  it('two fingers: a pinch within 20° of an axis zooms that axis only, outside the cones both (U5b-1)', () => {
     const f = frame(lin([0, 400e3]));
-    const s: [{ x: number; y: number }, { x: number; y: number }] = [{ x: AREA.x + 300, y: 200 }, { x: AREA.x + 500, y: 210 }];
-    const n: typeof s = [{ x: AREA.x + 200, y: 200 }, { x: AREA.x + 600, y: 210 }];
-    const [x, y] = pinchView(f, AREA, s, n);
-    close(pxToValue(x, false, n[0].x, AREA.x, AREA.width), 150e3, 1e-6);
-    close(pxToValue(x, false, n[1].x, AREA.x, AREA.width), 250e3, 1e-6);
-    assert.deepEqual(y, f.y.lim);
-    const [px] = pinchView(f, AREA, s, [{ x: s[0].x + 100, y: 200 }, { x: s[1].x + 100, y: 210 }]);
-    close(px[1] - px[0], 400e3, 1e-6);
-    close(px[0], -50e3, 1e-6);
+    const run = (s: Touch2, n: Touch2) => {
+      let lock = touchLockAt(s);
+      lock = touchLockNow(lock, s, n);
+      return { lock, v: touchView(f, AREA, s, n, lock) };
+    };
+    // Fingers 15° off horizontal, moving apart about their centre: X zooms 2× about it, Y keeps its limits exactly.
+    const t = Math.tan((15 * Math.PI) / 180);
+    const sx: Touch2 = [{ x: AREA.x + 300, y: 200 - 100 * t }, { x: AREA.x + 500, y: 200 + 100 * t }];
+    const nx: Touch2 = [{ x: AREA.x + 200, y: 200 - 200 * t }, { x: AREA.x + 600, y: 200 + 200 * t }];
+    const a = run(sx, nx);
+    assert.equal(a.lock.pinch, 'x');
+    assert.equal(a.lock.pan, undefined);
+    close(a.v[0][1] - a.v[0][0], 200e3, 1e-6, 'span');
+    close(pxToValue(a.v[0], false, AREA.x + 400, AREA.x, AREA.width), 200e3, 1e-6, 'centre');
+    assert.equal(a.v[1], f.y.lim);
+    // 15° off vertical: Y only.
+    const sy: Touch2 = [{ x: 400 - 50 * t, y: 120 }, { x: 400 + 50 * t, y: 220 }];
+    const ny: Touch2 = [{ x: 400 - 100 * t, y: 70 }, { x: 400 + 100 * t, y: 270 }];
+    const b = run(sy, ny);
+    assert.equal(b.lock.pinch, 'y');
+    assert.equal(b.v[0], f.x.lim);
+    close(b.v[1][1] - b.v[1][0], 80, 1e-9, 'Y span');
+    // 45°: both axes zoom by the distance's ratio.
+    const sd: Touch2 = [{ x: AREA.x + 350, y: 170 }, { x: AREA.x + 450, y: 270 }];
+    const nd: Touch2 = [{ x: AREA.x + 300, y: 120 }, { x: AREA.x + 500, y: 320 }];
+    const c = run(sd, nd);
+    assert.equal(c.lock.pinch, null);
+    close(c.v[0][1] - c.v[0][0], 200e3, 1e-6, 'X span');
+    close(c.v[1][1] - c.v[1][0], 80, 1e-9, 'Y span');
+  });
+  it('two fingers: a pan within 20° of an axis pans that axis only, outside the cones both, none inside the slop', () => {
+    const f = frame(lin([0, 400e3]));
+    const s: Touch2 = [{ x: AREA.x + 300, y: 200 }, { x: AREA.x + 340, y: 260 }];
+    const move = (dx: number, dy: number): Touch2 => [{ x: s[0].x + dx, y: s[0].y + dy }, { x: s[1].x + dx, y: s[1].y + dy }];
+    const at = (dx: number, dy: number) => {
+      const n = move(dx, dy);
+      const lock = touchLockNow(touchLockAt(s), s, n);
+      return { lock, v: touchView(f, AREA, s, n, lock) };
+    };
+    const t = Math.tan((15 * Math.PI) / 180);
+    const h = at(-100, 100 * t);
+    assert.equal(h.lock.pan, 'x');
+    close(h.v[0][0], 50e3, 1e-6, 'X pans by 100 px');
+    assert.equal(h.v[1], f.y.lim);
+    const v = at(100 * t, -100);
+    assert.equal(v.lock.pan, 'y');
+    assert.equal(v.v[0], f.x.lim);
+    close(v.v[1][0], -160 - 40, 1e-9, 'Y pans by 100 px');
+    const d = at(-100, -100);
+    assert.equal(d.lock.pan, null);
+    close(d.v[0][0], 50e3, 1e-6);
+    close(d.v[1][0], -200, 1e-9);
+    // Inside the slop nothing moves; the decided lock is kept for the rest of the gesture.
+    const still = at(6, 6);
+    assert.equal(still.lock.pan, undefined);
+    assert.equal(still.v[0], f.x.lim);
+    assert.equal(still.v[1], f.y.lim);
+    const kept = touchLockNow({ pinch: null, pan: 'x' }, s, move(0, -200));
+    assert.equal(kept.pan, 'x');
+    // Fingers closer than the plotter's 24 px: a pan only.
+    const near: Touch2 = [{ x: 400, y: 200 }, { x: 410, y: 200 }];
+    const far: Touch2 = [{ x: 300, y: 200 }, { x: 500, y: 200 }];
+    const z = touchView(f, AREA, near, far, touchLockNow(touchLockAt(near), near, far));
+    close(z[0][1] - z[0][0], 400e3, 1e-6);
+  });
+  it('two fingers on a log X axis zoom in decades about the centre', () => {
+    const f = frame({ lim: [10, 1e5], home: [1, 1e6], log: true, step: 1 });
+    const s: Touch2 = [{ x: AREA.x + 300, y: 200 }, { x: AREA.x + 500, y: 200 }];
+    const n: Touch2 = [{ x: AREA.x + 200, y: 200 }, { x: AREA.x + 600, y: 200 }];
+    const [x, y] = touchView(f, AREA, s, n, touchLockAt(s));
+    close(Math.log10(x[1] / x[0]), 2, 1e-9, 'decades');
+    close(Math.log10(x[0]), 2, 1e-9);
+    assert.equal(y, f.y.lim);
   });
   it('valueToPx inverts pxToValue', () => {
     for (const log of [false, true]) {

@@ -3,7 +3,8 @@
 The phone layout below 768 px (U5a, design.md §5, [notes-U5a.md](notes-U5a.md)), split from
 [modules-page.md](modules-page.md) so that file stays under 40 kB, after the plotter's
 [modules-page-phone.md](../plotter/modules-page-phone.md). The rest of the page is in modules-page.md; the check is area
-`phone` (`ui-phone.mjs`) in [modules-harness.md](modules-harness.md). Touch on the plot and the 40 px targets are U5b's.
+`phone` (`ui-phone.mjs`) in [modules-harness.md](modules-harness.md). Touch on the plot is U5b-1's (below, area `touch`,
+[notes-U5b-1.md](notes-U5b-1.md)); the 40 px targets are U5b-2's.
 
 ## Files
 
@@ -50,3 +51,26 @@ The phone layout below 768 px (U5a, design.md §5, [notes-U5a.md](notes-U5a.md))
 - styles/Fft.module.css: the floating wait (`.waitBar`) above the bottom bar and over the sheets (z 75).
 - Words: `fft.sheet.dock`, `fft.phone.more`, `fft.phone.moreTip` in `lib/ui/i18n/fftShell.ts` and `fftShellNb.ts`;
   the sheets' size, close, handle and nav words are the plotter's `plotter.sheet.*`.
+
+## Touch on the plot (U5b-1)
+
+ux.md §7 after the plotter's §10 and its `useCanvasTouch.ts`; the timings and the 20° lock are the plotter's
+(`lib/plotter/touch.ts`: `LONG_PRESS_MS` 500, `TOUCH_SLOP_PX` 10, `TAP_MS` 300, `DOUBLE_TAP_PX` 30, `pinchLock`,
+`pinchScale`), read only.
+
+- [usePlotTouch.ts](../../components/Fft/usePlotTouch.ts) (7.7, U5b-1): the canvas's handlers (PlotStage spreads them
+  instead of usePlotView's). Mouse and pen go to usePlotView's handlers unchanged; on touch: a second finger goes to the
+  view hook's pinch; a long press (500 ms within the slop, one finger, a view with cursors, not on a cursor's line)
+  drops the press's pan or box (`press.abort()`), places A through usePlotCursors' `placeAtPx` (the hover's peak snap
+  at the press, one undo entry), cancels the tap (`hover.cancelTap()`), and plays the ring `fft-press-cue` once
+  (`data-count` counts them; `--cue-x`, `--cue-y`; Web Animations, fade only under reduced motion; no vibration); a
+  second tap within 300 ms and 30 px of a tap is Fit, and the browser's own double click after a touch is left out.
+  `TouchArgs`, `PlotTouchHandlers`.
+- usePlotPointer.ts: two fingers use view.ts `touchView` with a `TouchLock` (the pinch's axis from the fingers' line at
+  the start, the pan's axis decided once the centre leaves the slop) and show nothing until something moved, so a
+  still pinch makes no zoom-history entry; one finger's pan or box is `held` until it leaves the slop (a mouse starts at
+  once); `kind()` and `abort()` for the long press.
+- usePlotView.ts: `press` (`kind`, `abort`). usePlotCursors.ts: `placeAtPx(which, x, y)`. usePlotHover.ts: a tap is
+  shorter than the long press (500 ms); one finger dragged with nothing else dragging (the Pointer tool) moves the
+  readout (`pointermove`, `data-tap` 1); `pointAt(x, y)` (the snapped point without showing it) and `cancelTap()`.
+- PlotStage.tsx: the cue's element after the zoom box; styles/Fft.module.css `.pressCue` (a 44 px ring in the accent).

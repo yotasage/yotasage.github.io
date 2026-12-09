@@ -1,9 +1,11 @@
 // U2b-1: the plot's view model (ux.md §4, D17), framework-free: limits, zoom about a point (linear and log), pan, box
-// to limits, pinch, Fit, clamping, the zoom history and the rule that keeps a stored view for a new analysis. The view
-// is the shown X and Y range of a tab (the FFT store's `view.limits`, outside undo); null on an axis is the figure's
-// home (Fit). The React gestures (components/Fft/usePlotView.ts) only call these. Kept apart so that it can move into
-// lib/plotter/ when the INL & DNL analyser's same interactions are unified with these (coordinator, 2026-12-08);
-// the only FFT type it reads is `ViewLimits` ({ x, y } of [min, max] or null).
+// to limits, two fingers (U5b-1: pinch and pan, each locked to an axis within 20°), Fit, clamping, the zoom history
+// and the rule that keeps a stored view for a new analysis. The view is the shown X and Y range of a tab (the FFT
+// store's `view.limits`, outside undo); null on an axis is the figure's home (Fit). The React gestures
+// (components/Fft/usePlotView.ts) only call these. Kept apart so that it can move into lib/plotter/ when the INL & DNL
+// analyser's same interactions are unified with these (coordinator, 2026-12-08); the only FFT type it reads is
+// `ViewLimits` ({ x, y } of [min, max] or null).
+import { pinchLock, pinchScale, TOUCH_SLOP_PX, type PinchLock } from '../../plotter/touch';
 import { panBy, wheelDelta, zoomAround, zoomFactor } from '../../plotter/wheel';
 import type { ViewLimits } from '../state/doc';
 
@@ -207,38 +209,64 @@ export function boxView(f: ViewFrame, area: Area, x0: number, y0: number, x1: nu
 /** Two touch points (CSS px). */
 export type Touch2 = [{ x: number; y: number }, { x: number; y: number }];
 
-/** The smallest finger distance along an axis (px) that zooms that axis; closer fingers only pan it. */
-export const PINCH_MIN = 40;
+/**
+ * U5b-1 (ux.md §7, the plotter's §10 and lib/plotter/touch.ts): what a two-finger gesture may move. `pinch` is the axis a
+ * pinch zooms alone, from the fingers' line at the start (within AXIS_LOCK_DEG of horizontal: X, of vertical: Y, else
+ * both); `pan` the axis the fingers' centre pans alone, from its path once it has left TOUCH_SLOP_PX (undefined until
+ * then: no pan, so a pinch whose centre wobbles leaves the other axis alone; null: both axes pan).
+ */
+export interface TouchLock {
+  pinch: PinchLock;
+  pan: PinchLock | undefined;
+}
 
-function pinchAxis(a: AxisFrame, origin: number, size: number, s0: number, s1: number, n0: number, n1: number, invert: boolean): Lim {
+const mid = (t: Touch2) => ({ x: (t[0].x + t[1].x) / 2, y: (t[0].y + t[1].y) / 2 });
+const gap = (t: Touch2) => Math.hypot(t[1].x - t[0].x, t[1].y - t[0].y);
+
+/** The lock of a gesture that starts with the fingers at `start`. */
+export const touchLockAt = (start: Touch2): TouchLock => ({ pinch: pinchLock(start[1].x - start[0].x, start[1].y - start[0].y), pan: undefined });
+
+/** `lock` with its pan axis decided once the fingers' centre has moved more than the slop from where it started. */
+export function touchLockNow(lock: TouchLock, start: Touch2, now: Touch2): TouchLock {
+  if (lock.pan !== undefined) return lock;
+  const c0 = mid(start);
+  const c1 = mid(now);
+  const dx = c1.x - c0.x;
+  const dy = c1.y - c0.y;
+  return Math.hypot(dx, dy) > TOUCH_SLOP_PX ? { pinch: lock.pinch, pan: pinchLock(dx, dy) } : lock;
+}
+
+/** One axis: the value under the centre `c0` goes under `c1` and the span is divided by `scale`; unchanged when neither. */
+function touchAxis(a: AxisFrame, origin: number, size: number, c0: number, c1: number, scale: number, invert: boolean): Lim {
+  if (scale === 1 && c0 === c1) return a.lim;
   const fr = (px: number) => {
     const f = size > 0 ? (px - origin) / size : 0;
     return invert ? 1 - f : f;
   };
   const lo = tf(a.lim[0], a.log);
   const span = tf(a.lim[1], a.log) - lo;
-  if (Math.abs(s1 - s0) >= PINCH_MIN && Math.abs(n1 - n0) >= PINCH_MIN) {
-    // The value under each finger stays under it.
-    const va = lo + fr(s0) * span;
-    const vb = lo + fr(s1) * span;
-    const fa = fr(n0);
-    const fb = fr(n1);
-    const ns = (vb - va) / (fb - fa);
-    if (Number.isFinite(ns) && ns > 0) {
-      const nl = va - fa * ns;
-      return [itf(nl, a.log), itf(nl + ns, a.log)];
-    }
-  }
-  // Pan by the centre's move.
-  const d = fr((n0 + n1) / 2) - fr((s0 + s1) / 2);
-  return [itf(lo - d * span, a.log), itf(lo - d * span + span, a.log)];
+  const v = lo + fr(c0) * span;
+  const w = span / scale;
+  const nl = v - fr(c1) * w;
+  return [itf(nl, a.log), itf(nl + w, a.log)];
 }
 
-/** Two fingers from `start` to `now` on the start frame `f`: X and Y each pinch (fingers apart on that axis) or pan. */
-export function pinchView(f: ViewFrame, area: Area, start: Touch2, now: Touch2): [Lim, Lim] {
-  const x = pinchAxis(f.x, area.x, area.width, start[0].x, start[1].x, now[0].x, now[1].x, false);
-  const y = pinchAxis(f.y, area.y, area.height, start[0].y, start[1].y, now[0].y, now[1].y, true);
-  return [clampAxis(x, f.x), clampAxis(y, f.y)];
+/**
+ * Two fingers from `start` to `now` on the start frame `f` under `lock`: the pinch's zoom (the fingers' distance now
+ * over at the start) on its axis, or on both outside the 20° cones; the centre's pan on the pan lock's axis, or both.
+ * An axis neither zoomed nor panned keeps its limits exactly. Log axes zoom and pan in decades; the result is clamped.
+ */
+export function touchView(f: ViewFrame, area: Area, start: Touch2, now: Touch2, lock: TouchLock): [Lim, Lim] {
+  // A pan's distance can differ from the start's by rounding alone: that is no zoom.
+  const k = pinchScale(gap(start), gap(now));
+  const s = Math.abs(k - 1) < 1e-9 ? 1 : k;
+  const c0 = mid(start);
+  const c1 = mid(now);
+  const panX = lock.pan === 'x' || lock.pan === null;
+  const panY = lock.pan === 'y' || lock.pan === null;
+  const x = touchAxis(f.x, area.x, area.width, c0.x, panX ? c1.x : c0.x, lock.pinch === 'y' ? 1 : s, false);
+  const y = touchAxis(f.y, area.y, area.height, c0.y, panY ? c1.y : c0.y, lock.pinch === 'x' ? 1 : s, true);
+  return [x === f.x.lim ? x : clampAxis(x, f.x), y === f.y.lim ? y : clampAxis(y, f.y)];
 }
 
 // ---- Zoom to tone and to band (U2b-2, R5) ------------------------------------------------------------------------
