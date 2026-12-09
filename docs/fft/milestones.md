@@ -323,6 +323,23 @@ Split in three before it started (page steps reach 260–370k tokens):
     chips, the legend and the Theory panel (P50's rest). **Done when:** no inline style (other than CSS custom
     properties set from data) and no native `<select>` is left in `components/Fft/`, checked by the harness. **U4 done.**
 
+### U4d: The headline strip (page, small engine part)
+
+Added after U5c by the owner's decision D38 (2026-12-09), which brings back a strip of large figures above the plot as a
+configurable view of the results rail. Split in two:
+
+- **U4d-1: the strip.** The strip with its tiles (label, large value, sub-line in words), Customize…, the rail rows'
+  pins, a tile's menu, units per tile, the seven presets, kept settings, workspace files and undo; the five metric
+  chips removed (the cursors' band chips stay, and are tiles while A and B are placed); the phone row; onehome's rule
+  for a tile (D35). **Done when:** each preset shows exactly its figures with values equal to the rail's on the
+  fixtures, a tile's click flashes its row, a custom strip survives reload, undo and a workspace file, the plot keeps
+  ≥ 60 % of 390×844 and its 1440×900 share is reported, and B-JS stays ≤ 251.5 kB (Customize… loaded on first use).
+- **U4d-2: limits, meter view, compare, collapse.** Limits per tile with pass/fail in colour and the limit in the
+  sub-line; the meter view; with several datasets the strip follows the active one and a tile can show its difference
+  to a chosen reference dataset; collapse kept. **Done when:** pass/fail flips exactly at the limit on the fixtures, the
+  meter view's tiles are readable at 1440×900 and 390×844 (sizes reported), the differences equal the Compare tab's,
+  every state survives reload and undo, and B-JS stays ≤ 251.5 kB. **U4d done.**
+
 ### U5: Phone layout and touch (page)
 
 design.md §5 and ux.md §7 (P13, P34–P36); the Shape legend at phone width (R5).
