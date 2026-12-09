@@ -186,8 +186,7 @@ owner's.
 
 ## State at the fifth handover (2026-12-09, from `yotasage-github-io-49` to `yotasage-github-io-28`, after `1715f3a8`)
 
-The owner named session `yotasage-github-io-28` (working folder `E:
-epos\yotasage.github.io`; every FFT command still
+The owner named session `yotasage-github-io-28` (working folder `E:\repos\yotasage.github.io`; every FFT command still
 runs in this worktree). It found the state as the fourth handover says: the tree clean, no agent running, ports
 3029–3032 free. It restarted the owner's dev server on 3032 from this worktree, set the watchdog (`13,43 * * * *`) and
 told `yotasage-github-io-9b`, who confirmed the agreements, recorded the change on `inl-dnl` and plans no `inl-dnl` step
