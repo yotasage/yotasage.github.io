@@ -1,5 +1,12 @@
 # INL & DNL analyser: coordinator's hand-over
 
+**2026-12-09, night: the owner tested phases 5 and 6** and asked for R18–R22 (plan.md: theory as a header tab,
+contrast of the panel toggles and the headline figures, drag zoom as the plotter's, a trace inspector with free
+colours, figure export with Python code and publication presets) and said "it is fine to merge what we have so far to
+main and continue on a separate branch". `main` was fast-forwarded to `4f313904` locally (**not pushed**: pushing
+deploys the site; asked the owner) and phase 7 runs on `inl-dnl-2`. P0 (research) first, then the steps it writes into
+milestones-4.md. Coordinator `yotasage-github-io-9b`; FFT's is `-28` (told of the merge: fft merges second).
+
 **2026-12-09, evening: hand-over from `yotasage-github-io-77` to a new coordinator session** (the owner's word). State
 at `9975a00b` (plus this note), tree clean but for `AGENTS.md` (the Next.js block `next dev` writes: leave it
 uncommitted), nothing pushed, not merged. No agent of -77 is running; its watchdog cron is cancelled; set your own

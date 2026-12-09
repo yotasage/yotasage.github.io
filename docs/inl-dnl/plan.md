@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Page | `/inl-dnl/main` (`pages/inl-dnl/main.tsx`), built; card on the main page, OG image `public/og/inl-dnl.png` |
-| Branch | `inl-dnl`, from `main` at `b2d0858` (2026-12-07). One commit per step, explicit paths, no push |
+| Branch | `inl-dnl`, from `main` at `b2d0858` (2026-12-07), merged into `main` at `4f313904` (2026-12-09, owner: "fine to merge what we have so far"). Phase 7 on `inl-dnl-2` from that commit. One commit per step, explicit paths, no push |
 | Written | 2026-12-07 by the coordinator (Claude Code) from the owner's request of the same day and a first look at the owner's logs `A0.CSV` and `B0.CSV` ([test-files.md](test-files.md)). Modelled on `docs/plotter/` |
-| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) done 2026-12-09** (V0–V6b, see "State at the end of phase 5"), then V6c (the one-code charts' selector) and V6d (B-JS back under budget, 114.6 kB) after the owner's test of R1; **phase 6 (the headline strip, R17) done 2026-12-09** (H0–H3, see "State at the end of phase 6"). Not merged into `main`: the merge waits for the owner's test (owner, 2026-12-08). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
+| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) done 2026-12-09** (V0–V6b, see "State at the end of phase 5"), then V6c (the one-code charts' selector) and V6d (B-JS back under budget, 114.6 kB) after the owner's test of R1; **phase 6 (the headline strip, R17) done 2026-12-09** (H0–H3, see "State at the end of phase 6"). Merged into `main` 2026-12-09 after the owner's test; **phase 7 (theory tab, contrast, drag zoom, trace inspector, figure export; R18–R22) planned 2026-12-09** on `inl-dnl-2`. Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R10). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop, the owner may overrule
@@ -49,6 +49,11 @@ faster to a right answer and shows more:
 | R15 | With a differential pair defined, the main plot shows the sweep as the differential signal (owner, 2026-12-08) | V2a–V2b |
 | R16 | Plotting as in the plotter: zoom and pan, annotations, each trace shown or hidden in every plot, trace colours, "and so on" (owner, 2026-12-08) | V3a–V5b |
 | R17 | A configurable headline strip of the most common figures above the chart, in large type readable from a distance, each tile a pointer to its row in the Results rail (one home), with Customize…, pins, units, presets by application, limits with pass/fail, a meter view, compare to a reference and collapse, kept and undoable; the same as the FFT tool's (owner, 2026-12-09, relayed by the FFT coordinator; confirmed "yes, go ahead with phase 6 after V6b") | H0–H3 |
+| R18 | Theory as a tab in the header, as the site's other tools have it, not the narrow panel over the rail (owner, 2026-12-09, after testing phases 5 and 6: "the theory sidebar is just too narrow"; amends R13 and D33) | P0, phase 7 |
+| R19 | Enough contrast on the buttons that collapse and show the side panels and on the headline strip's figures (owner, 2026-12-09: "almost not possible to see properly") | P0, phase 7 |
+| R20 | Zoom by dragging on the chart, as the plotter does (owner, 2026-12-09) | P0, phase 7 |
+| R21 | A trace inspector as the plotter has: a trace's properties opened from the left panel, with a freely chosen colour and its other looks, not a click that steps to the next colour (owner, 2026-12-09) | P0, phase 7 |
+| R22 | Export every chart as a figure, the Python code that draws it, and presets for publications (owner, 2026-12-09) | P0, phase 7 |
 
 ## Ground rules (CLAUDE.md applied to this tool)
 
@@ -130,6 +135,8 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | H2b | Customize…, pins on rail rows, a tile's menu, units, limits with pass/fail (page) | **Done** 2026-12-09 ([notes-H2b.md](notes-H2b.md)): HeadlineEdit.tsx (part `headEdit`), pins and `headEdit` in the strip's chunk, the tiles in the undo edit, the session's `headline`; area `headline` (+ ui-headedit.mjs) and a11y; B-JS 118.9 kB; BL447–BL448 |
 | H2c | Meter view, compare with a reference source (page) | **Done** 2026-12-09 ([notes-H2c.md](notes-H2c.md)): the meter view over the stage (`inl-headline-meter`, kept), "Compare with" in Customize… and the tile menu, Δ after the limit, the chip that clears it, short sub-lines and tiles sized to their text (nothing cut); area `headline` (+ ui-headmeter.mjs, 81 checks), B-JS 118.9 kB |
 | H3 | Checks: area `headline` (one home, presets, D42 at every width), the whole `npm run ui`, B-JS, docs | **Done** 2026-12-09 ([notes-H3.md](notes-H3.md)): area `headhome` (one home: 112 strips, 1062 tiles, 620 presses in EN and NB; D42 at four sizes with seven tiles, a limit and a Δ; BL449 closed), a limit the value rounds onto shown with the digits that decide it; whole `npm run ui` 1320 PASS; B-JS 119.0 kB |
+| | **Phase 7: the owner's test of phases 5 and 6** (R18–R22, 2026-12-09; branch `inl-dnl-2`; [milestones-4.md](milestones-4.md) once P0 writes it) | |
+| P0 | Research and decisions: the theory tab (R18), the contrast faults measured (R19), the plotter's drag zoom against `lib/inl/plot/view.ts` (R20), a trace inspector reusing the plotter's parts where the display lists allow (R21), figure export, Python code and publication presets reusing the plotter's (R22); B-JS room; splits the steps | Running |
 
 **State at the end of the plan** (2026-12-08, R1): moved to [plan-done.md](plan-done.md).
 
