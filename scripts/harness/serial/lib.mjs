@@ -119,6 +119,43 @@ export function bundleDevices(compiled) {
   return parts.join('\n');
 }
 
+/** One classic script that defines `globalThis.__serialLib.load(id)` over every compiled module of lib/serial (ids are
+ * paths without `.js`: `store`, `logger/journal`, `devices/fireHose`), for the storage pages and their worker. Modules
+ * run when first loaded. */
+export function bundleSerial(outDir) {
+  const parts = ['(function () {', '"use strict";', 'const defs = Object.create(null);', 'const cache = Object.create(null);'];
+  const walk = (dir, prefix) => {
+    for (const f of readdirSync(join(outDir, dir), { withFileTypes: true })) {
+      if (f.isDirectory()) walk(join(dir, f.name), `${prefix}${f.name}/`);
+      else if (f.name.endsWith('.js') && !f.name.endsWith('.test.js') && !['fakefs.js', 'testkit.js'].includes(f.name)) {
+        const code = readFileSync(join(outDir, dir, f.name), 'utf8');
+        parts.push(`defs[${JSON.stringify(prefix + f.name.slice(0, -3))}] = function (exports, require, module) {\n${code}\n};`);
+      }
+    }
+  };
+  walk('.', '');
+  parts.push(
+    'function resolve(from, spec) {',
+    '  if (!spec.startsWith(".")) throw new Error("serial bundle: cannot load " + spec);',
+    '  const out = from.split("/").slice(0, -1);',
+    '  for (const p of spec.replace(/\\.js$/, "").split("/")) { if (p === "..") out.pop(); else if (p !== ".") out.push(p); }',
+    '  return out.join("/");',
+    '}',
+    'function load(id) {',
+    '  if (cache[id]) return cache[id].exports;',
+    '  const def = defs[id];',
+    '  if (!def) throw new Error("serial bundle: no module " + id);',
+    '  const module = { exports: {} };',
+    '  cache[id] = module;',
+    '  def(module.exports, (spec) => load(resolve(id, spec)), module);',
+    '  return module.exports;',
+    '}',
+    'globalThis.__serialLib = { load };',
+    '})();',
+  );
+  return parts.join('\n');
+}
+
 let cachedBundle = null;
 /** The devices bundle, compiled once per process. */
 export function devicesBundle() {
@@ -179,10 +216,15 @@ export async function launchEdge() {
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8' };
 
-/** Serves the files of `dir` on 127.0.0.1:`port` (`/` is index.html). */
-export function serve(dir, port = PORT) {
+/** Serves the files of `dir` on 127.0.0.1:`port` (`/` is index.html), and `virtual` paths from memory. */
+export function serve(dir, port = PORT, virtual = {}) {
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname;
+    if (Object.hasOwn(virtual, path)) {
+      res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+      res.end(virtual[path]);
+      return;
+    }
     const file = normalize(join(dir, path === '/' ? 'index.html' : path));
     if (!file.startsWith(dir) || !existsSync(file)) {
       res.writeHead(404).end();

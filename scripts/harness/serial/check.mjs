@@ -4,13 +4,15 @@
 // ingest rate, B-MEM's worker share for 1 M lines, B-FIND), and the S3a loggers' tests (lib/serial/logger/*.test.ts,
 // one row per part) and bench (bench-loggers.mjs: the lab board's day through four loggers, B-RATE-LOG in Node);
 // (3) the fake Web Serial in a plain Edge page served on 127.0.0.1:3050 and in that page's dedicated worker: open,
-// read, write, signals, errors, unplug and replug. Prints one line per row (row, PASS/FAIL, detail); exit 1 on any
-// FAIL.
+// read, write, signals, errors, unplug and replug; (4) the S3b storage in Edge started by path (storage.mjs): recovery
+// after a killed renderer and the disk copy into the real test folder (B-JOURNAL, B-COPY). Prints one line per row
+// (row, PASS/FAIL/SKIP, detail); exit 1 on any FAIL. `node check.mjs --storage` runs only the storage's tests and rows.
 
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { runStorage } from './storage.mjs';
 import {
-  bundleDevices, compileDevices, compileSerial, HERE, installFakeSerial, launchEdge, PORT, printSummary, record, ROOT, serve, timeLimit,
+  bundleDevices, bundleSerial, compileDevices, compileSerial, HERE, installFakeSerial, launchEdge, PORT, printSummary, record, ROOT, serve, timeLimit,
 } from './lib.mjs';
 
 /** Runs compiled node:test files and records one row per test-name prefix ("lines: …" → lines). */
@@ -36,8 +38,11 @@ function testRows(group, files, order) {
 }
 
 const t0 = performance.now();
-const compiled = compileDevices();
+const storageOnly = process.argv.includes('--storage');
 let bundle;
+let serialBundle;
+if (!storageOnly) {
+const compiled = compileDevices();
 try {
   // --- 1. the devices against their known answers, under the virtual clock ---------------------------------------
   testRows('devices', compiled.tests, ['contract', 'lab-board', 'weather-station', 'gps-receiver', 'booting-gadget', 'command-console', 'flaky-sensor', 'fire-hose', 'index', 'determinism']);
@@ -45,28 +50,37 @@ try {
 } finally {
   compiled.cleanup();
 }
+}
 
 // --- 2. the S2 engine: unit tests and the bench ----------------------------------------------------------------------
 {
   const engine = compileSerial();
   try {
+    serialBundle = bundleSerial(engine.outDir);
+    if (storageOnly) {
+      testRows('logger', engine.loggerTests.filter((f) => /(journal|copy|recover)\.test\.js$/.test(f)), ['journal', 'copy', 'recover', 'download']);
+      throw 'storage only';
+    }
     testRows('engine', engine.tests, ['decode', 'ansi', 'lines', 'store', 'find']);
     const bench = spawnSync(process.execPath, ['--expose-gc', join(HERE, 'bench-lines.mjs'), engine.outDir], { cwd: HERE, encoding: 'utf8', timeout: 300_000 });
     const line = (bench.stdout ?? '').split('\n').find((l) => l.startsWith('BENCH '));
     if (!line) record('bench', 'bench-lines.mjs', false, `exit ${bench.status}: ${(bench.stderr || bench.stdout || '').slice(-400)}`);
     else for (const r of JSON.parse(line.slice(6))) record('bench', r.row, r.ok, r.detail);
     // the S3a loggers: unit tests (one row per part) and their bench
-    testRows('logger', engine.loggerTests, ['rule', 'capture', 'throttle', 'gate', 'format', 'rotate', 'suggest', 'logger']);
+    testRows('logger', engine.loggerTests, ['rule', 'capture', 'throttle', 'gate', 'format', 'rotate', 'suggest', 'logger', 'journal', 'copy', 'recover', 'download']);
     const lb = spawnSync(process.execPath, [join(HERE, 'bench-loggers.mjs'), engine.outDir], { cwd: HERE, encoding: 'utf8', timeout: 300_000 });
     const lline = (lb.stdout ?? '').split('\n').find((l) => l.startsWith('BENCH '));
     if (!lline) record('bench', 'bench-loggers.mjs', false, `exit ${lb.status}: ${(lb.stderr || lb.stdout || '').slice(-400)}`);
     else for (const r of JSON.parse(lline.slice(6))) record('bench', r.row, r.ok, r.detail);
+  } catch (e) {
+    if (e !== 'storage only') throw e;
   } finally {
     engine.cleanup();
   }
 }
 
 // --- 3. the fake Web Serial in a page and its dedicated worker ---------------------------------------------------
+if (!storageOnly) {
 const server = await serve(join(HERE, 'page'), PORT);
 let browser = null;
 try {
@@ -101,5 +115,9 @@ try {
   if (browser) await browser.close();
   await new Promise((resolve) => server.close(resolve));
 }
+}
+
+// --- 4. the storage (S3b): recovery after a killed renderer, the disk copy into the real test folder ---------------
+await runStorage(serialBundle, record);
 
 process.exit(printSummary(t0) ? 1 : 0);

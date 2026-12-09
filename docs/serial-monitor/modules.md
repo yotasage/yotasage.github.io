@@ -81,10 +81,10 @@ Framework-free; S4 runs it in the dedicated worker. The API, memory layout and m
   (1 M lines against the limits, a random model), [find.test.ts](../../lib/serial/find.test.ts) (24 queries, growing
   searches, nearest, filters and slices against a line-by-line scan).
 
-## lib/serial/logger/ — loggers (S3a)
+## lib/serial/logger/ — loggers (S3a) and storage (S3b)
 
 Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API and what S3b/S4/S5c need:
-[notes-S3a.md](notes-S3a.md); rules D39–D46.
+[notes-S3a.md](notes-S3a.md) and [notes-S3b.md](notes-S3b.md); rules D39–D50.
 
 - [rule.ts](../../lib/serial/logger/rule.ts) (2.6 kB): `PatternSpec`, `compilePattern`, `patternError`, `RuleStep`,
   `RuleSpec` (steps, sources), `Rule` (`test`, `takesSource`, `every`) (D39).
@@ -110,6 +110,28 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   (D6, D45).
 - [testkit.ts](../../lib/serial/logger/testkit.ts) (3.8 kB): for tests: `Rig` (store, splitter, LoggerSet, MemorySink,
   settable clock; `line`, `push`, `feed`), `euZone` (EU daylight-saving rules), `BASE`, `csvRows`.
+- [files.ts](../../lib/serial/logger/files.ts) (3.3 kB): `SyncHandle`, `WritableLike`, `FileLike`, `DirLike` (the File
+  System API's parts the storage uses, so tests run on fakefs.ts), `asDir`, `serialRoot()` (OPFS `serial/`), `taken`,
+  `removeIfThere`, `syncHandle`, `splitExt`, `errName`.
+- [journal.ts](../../lib/serial/logger/journal.ts) (18 kB): `Journal` (the `LogSink` of D44 in the worker: `create`,
+  `start(root)`, `open`/`write`/`close`, `flush`, `listen` → `JournalEvent` open/close/released/error, `entries`,
+  `readable`/`read`/`released`/`file` for the copy, `noteCopied`, `markDone`, `setDest`, `dispose`, `writes`/`flushes`
+  `Timings`), `JournalEntry`, `Manifest`, `Dest`, `MANIFEST_SLOTS`, `sessionLock`, `openSession` (D7, D47, D48).
+- [copy.ts](../../lib/serial/logger/copy.ts) (10.5 kB): `DiskCopy` (`start`, `stop`, `resume`, `copyNow`, `idle`,
+  `timings`, `joins`; options interval, maxPart, onProgress, onError, onJoined), `joinLog`, `saveKept`, `pickTarget`,
+  `partsDirName`, `partName` (D7, D49).
+- [download.ts](../../lib/serial/logger/download.ts) (3 kB): `keptLength`, `logBlob`, `MIME`, `downloadName`,
+  `offerDownload`, `downloadEntry`, `canPickFolder` (Firefox's path, D12, D50).
+- [recover.ts](../../lib/serial/logger/recover.ts) (7 kB): `scanLogs(root, alive)` → `FoundLog` (interrupted, unsaved,
+  browser, saved; size and kept bytes), `recoverable`, `heldSessions` (Web Locks), `readManifest`, `saveManifest`,
+  `logFile`, `settle` (done, keep, discard), `prune`, `sessionDirs` (D50).
+- [fakefs.ts](../../lib/serial/logger/fakefs.ts) (8 kB): for tests: `MemDir`/`MemFile` (OPFS-like locks, swap-file
+  writables, `crash()`), `FakeTime`, and the storage tests' `rig`, `logFile`, `lines`, `settle`.
+- Storage tests: [journal.test.ts](../../lib/serial/logger/journal.test.ts) (four loggers through the journal equal
+  MemorySink across rotations, flush and manifest rates, pending handles, a full disk, a cut manifest slot, dispose),
+  [copy.test.ts](../../lib/serial/logger/copy.test.ts) (parts per interval, the join, maxPart, `-2`, parts that do
+  not add up, no permission), [recover.test.ts](../../lib/serial/logger/recover.test.ts) (a crashed session, save
+  what was kept, statuses, settle, prune, and download's blob).
 - Tests: [rule.test.ts](../../lib/serial/logger/rule.test.ts) (rules, sources, captures, device times, values,
   throttling), [gate.test.ts](../../lib/serial/logger/gate.test.ts) (each start and stop kind),
   [format.test.ts](../../lib/serial/logger/format.test.ts) (times, both DST changes, TZ=Europe/Oslo, CSV quoting and
@@ -135,7 +157,8 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   CommonJS), `bundleDevices(compiled)` (one classic script defining `globalThis.__serialDevices`), `devicesBundle()`,
   `fakeSerialScript(bundle, config)`, **`installFakeSerial(context, { ports, workerGlob, marker, bundle })`** (init
   script for pages; `context.route` on `workerGlob`, default `**/_next/static/**/*.js`, prefixing the response that
-  holds `WORKER_MARKER` = `__SERIAL_WORKER__`), `launchEdge()`, `serve(dir, port)`, `timeLimit`, `record`,
+  holds `WORKER_MARKER` = `__SERIAL_WORKER__`), `bundleSerial(outDir)` (every compiled lib/serial module as
+  `globalThis.__serialLib.load(id)`), `launchEdge()`, `serve(dir, port, virtual)`, `timeLimit`, `record`,
   `printSummary`, `PORT` 3050.
 - [fakeSerial.js](../../scripts/harness/serial/fakeSerial.js) (23 kB): the fake `navigator.serial` for window and
   dedicated worker: `requestPort` (filters checked, page only), `getPorts`, `SerialPort` (`getInfo`, `connected`,
@@ -149,3 +172,10 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   open checks, the lab scenario, `NetworkError` without unplug, all seven devices, the fire hose's 1 MB/s; `runWorker`),
   [page/serial-test-worker.js](../../scripts/harness/serial/page/serial-test-worker.js) (the worker: the page's
   grants, a port busy in the page, the lab scenario).
+- [storage.mjs](../../scripts/harness/serial/storage.mjs) (S3b): Edge started by path with a fresh profile over CDP
+  (9351), [page/storage.html](../../scripts/harness/serial/page/storage.html),
+  [storage-page.js](../../scripts/harness/serial/page/storage-page.js) and
+  [storage-worker.js](../../scripts/harness/serial/page/storage-worker.js): the recovery row (B-RATE into the journal,
+  every renderer killed, recover.ts checks both logs line by line) and the B-COPY rows (the real test folder picked by
+  [win/folder-dialog.ps1](../../scripts/harness/serial/win/folder-dialog.ps1): Win32 `WM_SETTEXT`/`BM_CLICK`, UI
+  Automation for "Allow"; an OPFS stand-in when the dialog cannot be driven). `node check.mjs --storage` runs only these.
