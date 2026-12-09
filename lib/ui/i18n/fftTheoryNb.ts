@@ -1,16 +1,31 @@
-// U6a-1: the Norwegian words of fftTheory.ts (loaded only when Norwegian is chosen).
+// U6a-1, U6a-2: the Norwegian words of fftTheory.ts (loaded only when Norwegian is chosen).
 import type { en } from './fftTheory';
 
 export const nb: Record<keyof typeof en, string> = {
   'fft.theory.subtitle': 'Eksakte definisjoner, vindusavveininger, koherent sampling og feilgrenser for resampling brukt i denne analysatoren.',
   'fft.theory.s1Title': '1. Felles ensidig effektspektrum',
   'fft.theory.s1Body': 'Alle nøkkeltall i verktøyet beregnes fra ett felles Parseval-eksakt effektspektrum P[k] i IEEE-754 dobbel presisjon:',
+  'fft.theory.s1Note': 'Her er {ck1} for DC ({k0}) og Nyquist ({kNyq} når {n} er et partall), og {ck2} for alle bins imellom. Etter Parsevals teorem er {parseval}, så hver tone, hver harmonisk og hvert støyintegral summeres lineært i effekt, uten at skaleringsfaktorer telles to ganger {cites}.',
   'fft.theory.s2Title': '2. Nøkkeltall (IEEE Std 1241 / 1057)',
   'fft.theory.s2Body': 'Alle måltall viser aktiv konvensjon direkte i tabellen og i hver eksport slik at tallene er entydige på tvers av verktøy og rapporter.',
+  'fft.theory.fomNote': 'Waldens og Schreiers godhetstall gjør det mulig å sammenligne effektiviteten på like vilkår mellom Nyquist-omformere og oversamplede {ds}-omformere {cites}.',
   'fft.theory.s3Title': '3. Vindusfunksjoner og lekkasje',
-  'fft.theory.s3Body': 'Ved koherent sampling (heltall sykluser i opptaket) gir rektangulært vindu eksakt bøttejustering med ENBW = 1 bøtte. Ellers demper et vindu med lave sidelober som 4-ledds Blackman-Harris lekkasje under −92 dB mot en bredere hovedlobe.',
-  'fft.theory.s3Tab': 'Vindu-fanen i analysatoren tegner vinduet som brukes, frekvensresponsen med tonens DFT-bøtter på (med en koherent tone havner hver bøtte utenfor hovedloben i et nullpunkt) og disse tallene ved opptakets lengde.',
+  'fft.theory.s3Body': 'Når samplingen er koherent (et helt antall perioder i opptaket), treffer tonen nøyaktig én bin med det rektangulære vinduet, og ENBW = 1 bin. Ellers demper et vindu med lave sidelober, som 4-ledds Blackman-Harris, lekkasjen til under −92 dB, mot en bredere hovedlobe.',
+  'fft.theory.s3Tab': 'Vindu-fanen i analysatoren tegner vinduet som brukes, frekvensresponsen med tonens DFT-bins på (med en koherent tone havner hver bin utenfor hovedloben i et nullpunkt) og disse tallene ved opptakets lengde.',
+  'fft.theory.th.window': 'Vindu',
+  'fft.theory.th.gain': 'Koherent forsterkning',
+  'fft.theory.th.enbw': 'ENBW (bins)',
+  'fft.theory.th.sidelobe': 'Høyeste sidelobe',
+  'fft.theory.th.scallop': 'Kamtap',
+  'fft.theory.w.rectangular': 'Rektangulært',
+  'fft.theory.w.hann': 'Hann',
+  'fft.theory.w.blackman': 'Blackman',
+  'fft.theory.w.blackman-harris': '4-ledds Blackman-Harris',
+  'fft.theory.w.nuttall': '4-ledds Nuttall',
+  'fft.theory.w.flattop': 'Flattopp (ISO 18431)',
   'fft.theory.s4Title': '4. Ikke-uniforme SPICE-tidsnett og resampling',
   'fft.theory.s4Body': 'Transientsimulatorer bruker variable tidssteg. Analysatoren klassifiserer tidskolonnen automatisk og resampler til et uniformt tidsnett med lineær eller kubisk spline-interpolasjon og viser estimert feilgrense i dB under signalet.',
+  'fft.theory.tex.linear': 'lineær',
+  'fft.theory.tex.cubic': 'kubisk',
   'fft.theory.refsTitle': 'Referanser',
 };

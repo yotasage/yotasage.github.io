@@ -394,7 +394,7 @@ Split in three before it started (page steps reach 250–430k tokens):
   U6a-2). **Done when:** that check passes outside the Theory, `check:repo` parity passes, and no words file passes 40 kB. **Done** ([notes-U6a-1.md](notes-U6a-1.md)).
 - **U6a-2: the Theory in the words files.** The Theory panel's prose and equations' captions moved into words files
   (EN and NB, split by topic), NB written from the EN with the site's terms. **Done when:** the JSX text check has no
-  XFAIL left and the NB Theory reads right in screenshots.
+  XFAIL left and the NB Theory reads right in screenshots. **Done** ([notes-U6a-2.md](notes-U6a-2.md)).
 - **U6b: accessibility and contrast.** ux.md §9: focus order and visible focus, the plot as a tab stop with a text
   alternative (tone, metrics, harmonics) and a polite live region at most once a second (P37), the plot tabs as real
   tabs (P38), the compare checkbox's name (P40), dialogs take and give back focus and close on Escape (P39); contrast

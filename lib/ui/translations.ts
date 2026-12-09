@@ -69,6 +69,8 @@ import { en as fftCompareEn } from './i18n/fftCompare';
 import { nb as fftCompareNb } from './i18n/fftCompareNb';
 import { en as fftTheoryEn } from './i18n/fftTheory';
 import { nb as fftTheoryNb } from './i18n/fftTheoryNb';
+import { en as fftTheoryMetricsEn } from './i18n/fftTheoryMetrics';
+import { nb as fftTheoryMetricsNb } from './i18n/fftTheoryMetricsNb';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
@@ -190,6 +192,7 @@ export const en = {
   ...fftPlotEn,
   ...fftCompareEn,
   ...fftTheoryEn,
+  ...fftTheoryMetricsEn,
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
@@ -321,6 +324,7 @@ export const nb: Record<TranslationKey, string> = {
   ...fftPlotNb,
   ...fftCompareNb,
   ...fftTheoryNb,
+  ...fftTheoryMetricsNb,
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,

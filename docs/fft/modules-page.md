@@ -67,7 +67,10 @@ when it passed 40 kB (every line kept):
 - Registered with their chunks, not in the first load (U6a-1, as fftStripView): [fftCoh.ts](../../lib/ui/i18n/fftCoh.ts)
   (2.4, `fft.coh.*`, CoherentSetup), [fftWin.ts](../../lib/ui/i18n/fftWin.ts) (2.3, `fft.win.*`, WindowFigures),
   [fftCompare.ts](../../lib/ui/i18n/fftCompare.ts) (1.3, `fft.compare.*` with the Compare table's headers, CompareDock) and
-  [fftTheory.ts](../../lib/ui/i18n/fftTheory.ts) (2.0, `fft.theory.*`, TheoryPanel; U6a-2 adds the prose here), each by its
+  [fftTheory.ts](../../lib/ui/i18n/fftTheory.ts) (3.2, `fft.theory.*`: the Theory's sections, sentences with `{name}`
+  places for inline formulas and citations, the window table, the words inside `\text{}` of section 4; U6a-2) with
+  [fftTheoryMetrics.ts](../../lib/ui/i18n/fftTheoryMetrics.ts) (2.7, `fft.theory.d.<id>`, each metric's description, the
+  English exactly the engine's; U6a-2), both registered by `i18nRegister/fftTheory.ts`, each by its
   `lib/ui/i18nRegister/fft<Area>.ts` that the component imports. The Theory drawer's frame words are in fftShell.ts.
 - [lib/ui/i18n/fftWaits.ts](../../lib/ui/i18n/fftWaits.ts) (2.0): `en` with `fft.wait.*`; U6a-1: `fft.coh.computing` and `computingLeft` (the coherent search's waits).
 - [lib/ui/i18n/fftFigure.ts](../../lib/ui/i18n/fftFigure.ts) (3.3, U2a-2): `fft.fig.*`, the figure builder's titles, axis

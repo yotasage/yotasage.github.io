@@ -2,14 +2,17 @@
 // on first use (./lazy.tsx, P2). Section 2 holds each figure of the analysis shown with its description, formula,
 // convention and source: a metric's "i" opens the panel there (`at`, the metric's id), scrolls it into view and gives
 // its heading the focus (U4b-1: the convention in words, lib/fft/resultsWords.ts, not the exports' code); without `at` the frame's title has it (TheoryDrawer.tsx). KaTeX MathML; citations through the
-// IEEE `Bibliography` from getStaticProps (pages/fft/main.tsx). The words are today's (translation is U6's).
-import { useEffect } from 'react';
+// IEEE `Bibliography` from getStaticProps (pages/fft/main.tsx). U6a-2 (P41): every word is in lib/ui/i18n/fftTheory.ts
+// and fftTheoryMetrics.ts (EN and NB); a sentence holding formulas or citations has `{name}` places that `fill` puts
+// them in, and the citations are made in this code's order, so they are numbered the same in both languages. Formulas
+// stay TeX; a `\text{}` that is a word (linear, cubic) comes from the words, one that is a symbol (P_sig, SNDR) stays.
+import { Fragment, useEffect, type ReactNode } from 'react';
 import KatexSpan from '../KatexSpan';
 import Bibliography from '../Bibliography';
 import type { BibEntry } from '../../lib/bibtex';
 import type { MetricValue } from '../../lib/fft/types';
 import { useI18n } from '../../lib/ui/i18n';
-import { conventionWords, type Words } from '../../lib/fft/resultsWords';
+import { conventionWords, metricDescription, metricText, type Words } from '../../lib/fft/resultsWords';
 import styles from '../../styles/Fft.module.css';
 import '../../lib/ui/i18nRegister/fftTheory';
 
@@ -26,8 +29,14 @@ export interface TheoryPanelProps {
 /** The element id of a metric's part in the panel. */
 export const theoryPartId = (metricId: string) => `fft-theory-m-${metricId}`;
 
+/** A sentence of the words with its `{name}` places filled by nodes (inline formulas, citations). */
+function fill(text: string, parts: Record<string, ReactNode>): ReactNode[] {
+  return text.split(/\{(\w+)\}/).map((piece, i) => (i % 2 ? <Fragment key={i}>{parts[piece] ?? `{${piece}}`}</Fragment> : piece));
+}
+
 export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPanelProps) {
   const { t } = useI18n();
+  const say = t as Words;
   const bib = new Bibliography(references);
   const known = new Set(references.map((r) => r.key));
 
@@ -53,12 +62,15 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
           />
         </div>
         <p>
-          Here <KatexSpan text="c_k = 1" /> for DC (<KatexSpan text="k=0" />) and Nyquist (
-          <KatexSpan text="k=N/2" /> when <KatexSpan text="N" /> is even), and{' '}
-          <KatexSpan text="c_k = 2" /> for all interior bins. By Parseval&apos;s theorem,{' '}
-          <KatexSpan text={String.raw`\sum_k P[k] = \frac{1}{S_2}\sum_n w[n]^2 x[n]^2`} />, so
-          every tone, harmonic, and noise integral sums linearly in power without double-counting
-          scaling factors {bib.cite('Harris1978')} {bib.cite('Welch1967')}.
+          {fill(t('fft.theory.s1Note'), {
+            ck1: <KatexSpan text="c_k = 1" />,
+            k0: <KatexSpan text="k=0" />,
+            kNyq: <KatexSpan text="k=N/2" />,
+            n: <KatexSpan text="N" />,
+            ck2: <KatexSpan text="c_k = 2" />,
+            parseval: <KatexSpan text={String.raw`\sum_k P[k] = \frac{1}{S_2}\sum_n w[n]^2 x[n]^2`} />,
+            cites: <>{bib.cite('Harris1978')} {bib.cite('Welch1967')}</>,
+          })}
         </p>
       </div>
 
@@ -81,20 +93,21 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
           />
         </div>
         <p>
-          Walden and Schreier figures of merit allow apples-to-apples efficiency comparisons across
-          Nyquist and oversampled <KatexSpan text="\Delta\Sigma" /> converters{' '}
-          {bib.cite('Walden1999')} {bib.cite('SchreierTemes2005')}.
+          {fill(t('fft.theory.fomNote'), {
+            ds: <KatexSpan text="\Delta\Sigma" />,
+            cites: <>{bib.cite('Walden1999')} {bib.cite('SchreierTemes2005')}</>,
+          })}
         </p>
         {metrics.map((m) => (
           <section key={m.id} id={theoryPartId(m.id)} className={styles.theoryMetric} data-metric={m.id} aria-labelledby={`${theoryPartId(m.id)}-h`}>
-            <h3 id={`${theoryPartId(m.id)}-h`} tabIndex={-1}>{m.label}</h3>
-            <p>{m.description}</p>
+            <h3 id={`${theoryPartId(m.id)}-h`} tabIndex={-1}>{metricText(m, say).label}</h3>
+            <p>{metricDescription(m, say)}</p>
             <div className={styles.formulaBox}>
               <KatexSpan text={m.formulaTex} displayMode />
             </div>
-            {conventionWords(m, t as Words) && (
+            {conventionWords(m, say) && (
               <div className={styles.convCell}>
-                <strong>{t('fft.results.convention')}:</strong> {conventionWords(m, t as Words)}
+                <strong>{t('fft.results.convention')}:</strong> {conventionWords(m, say)}
               </div>
             )}
             {m.referenceKey && (
@@ -115,17 +128,17 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
           <table className={styles.table}>
             <thead>
               <tr>
-                <th>Window</th>
-                <th className={styles.numHead}>Coherent gain</th>
-                <th className={styles.numHead}>ENBW (bins)</th>
-                <th className={styles.numHead}>Highest sidelobe</th>
-                <th className={styles.numHead}>Scalloping loss</th>
+                <th>{t('fft.theory.th.window')}</th>
+                <th className={styles.numHead}>{t('fft.theory.th.gain')}</th>
+                <th className={styles.numHead}>{t('fft.theory.th.enbw')}</th>
+                <th className={styles.numHead}>{t('fft.theory.th.sidelobe')}</th>
+                <th className={styles.numHead}>{t('fft.theory.th.scallop')}</th>
               </tr>
             </thead>
             <tbody>
-              {WINDOWS.map(([name, cg, enbw, side, scallop]) => (
-                <tr key={name}>
-                  <td>{name}</td>
+              {WINDOWS.map(([id, cg, enbw, side, scallop]) => (
+                <tr key={id}>
+                  <td>{t(`fft.theory.w.${id}`)}</td>
                   <td className={styles.numCell}>{cg}</td>
                   <td className={styles.numCell}>{enbw}</td>
                   <td className={styles.numCell}>{side}</td>
@@ -142,7 +155,7 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
         <p>{t('fft.theory.s4Body')}</p>
         <div className={styles.formulaBox}>
           <KatexSpan
-            text={String.raw`|e_{\text{linear}}| \le \frac{h^2}{8}\max|x''(t)|,\qquad |e_{\text{cubic}}| \le \frac{5\,h^4}{384}\max|x^{(4)}(t)|`}
+            text={String.raw`|e_{\text{${t('fft.theory.tex.linear')}}}| \le \frac{h^2}{8}\max|x''(t)|,\qquad |e_{\text{${t('fft.theory.tex.cubic')}}}| \le \frac{5\,h^4}{384}\max|x^{(4)}(t)|`}
             displayMode
           />
         </div>
@@ -156,13 +169,13 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
   );
 }
 
-/** Harris (1978) Table 1's figures for the windows the analyzer offers: name, coherent gain, ENBW (bins), highest
- *  sidelobe, scalloping loss. */
+/** Harris (1978) Table 1's figures for the windows the analyzer offers: the window (its name is `fft.theory.w.<id>`),
+ *  coherent gain, ENBW (bins), highest sidelobe, scalloping loss. */
 const WINDOWS: readonly (readonly [string, string, string, string, string])[] = [
-  ['Rectangular', '1.000', '1.000', '−13.3 dB', '3.92 dB'],
-  ['Hann', '0.500', '1.500', '−31.5 dB', '1.42 dB'],
-  ['Blackman', '0.420', '1.727', '−58.1 dB', '1.10 dB'],
-  ['4-term Blackman-Harris', '0.359', '2.004', '−92.0 dB', '0.83 dB'],
-  ['4-term Nuttall', '0.356', '2.021', '−98.1 dB', '0.82 dB'],
-  ['Flat-Top (ISO 18431)', '0.216', '3.770', '−93.0 dB', '0.01 dB'],
+  ['rectangular', '1.000', '1.000', '−13.3 dB', '3.92 dB'],
+  ['hann', '0.500', '1.500', '−31.5 dB', '1.42 dB'],
+  ['blackman', '0.420', '1.727', '−58.1 dB', '1.10 dB'],
+  ['blackman-harris', '0.359', '2.004', '−92.0 dB', '0.83 dB'],
+  ['nuttall', '0.356', '2.021', '−98.1 dB', '0.82 dB'],
+  ['flattop', '0.216', '3.770', '−93.0 dB', '0.01 dB'],
 ];

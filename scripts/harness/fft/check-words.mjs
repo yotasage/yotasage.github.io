@@ -7,11 +7,15 @@
 // - a JSX child expression's strings (`{open ? 'Hide' : 'Show'}`);
 // - object properties that are shown (SHOWN_PROPS: label, title, header, text, name…) and arrays of header words
 //   (a `const` whose name says head, label, title or column);
-// - canvas text calls (fillText, strokeText).
+// - canvas text calls (fillText, strokeText);
+// - TeX (U6a-2): a formula component's source (TEX_COMPONENTS' `text`, as a literal, a template or String.raw) is read
+//   as TeX, by its syntax: commands and math letters are symbols, and only a `\text{…}` group is words, checked as
+//   any string except that a capital code (BW, SNDR) is a symbol, and a group of one word in a sub- or superscript
+//   (`P_{\text{noise}}`) is a symbol name.
 // Strings never count when they are a words key ('fft.x.y'), the key argument of t(), an argument of another call (a
 // formatter's unit, a selector), or one side of a comparison. A string is English when one of its words (two letters
 // or more) is not in ALLOW: units, symbols and proper names that read the same in English and Norwegian, kept short.
-// The Theory's files are U6a-2's (THEORY: XFAIL). The scanner is checked on planted text first, so a scanner that
+// The Theory's file has its own row (THEORY; it was XFAIL until U6a-2). The scanner is checked on planted text first, so a scanner that
 // finds nothing fails too. `node check-words.mjs` lists every hit.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -25,7 +29,7 @@ const { parse } = createRequire(join(ROOT, 'package.json'))('next/dist/compiled/
 
 /** The folders read: the page's components (JSX) and the canvas's figure builders (labels). */
 const DIRS = ['components/Fft', 'lib/fft/plot'];
-/** U6a-2 moves the Theory's prose into words files; until then these files fail as XFAIL. */
+/** The Theory's prose, moved into the words files by U6a-2 (lib/ui/i18n/fftTheory*.ts): a row of its own. */
 export const THEORY = new Set(['components/Fft/TheoryPanel.tsx']);
 
 /**
@@ -47,6 +51,9 @@ export const SHOWN_ATTRS = new Set(['title', 'aria-label', 'aria-description', '
 export const SHOWN_PROPS = new Set(['label', 'title', 'header', 'heading', 'caption', 'text', 'tooltip', 'placeholder', 'ariaLabel', 'hint', 'note', 'name', 'legend', 'xLabel', 'yLabel', 'sub', 'unitLabel']);
 const HEAD_ARRAY = /head|label|title|column|cols/i;
 const KEY = /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_*${}-]+)+$/;
+/** Components whose `text` is TeX (KaTeX source), read by texWords. */
+const TEX_COMPONENTS = new Set(['KatexSpan']);
+const TEX_TEXT = /\\(?:text|textrm|textit|textbf|textsf|textup|mbox)\s*\{/g;
 const T_CALLS = new Set(['t', 'tr', 'translate', 'P', 'WHY']);
 const CANVAS_CALLS = new Set(['fillText', 'strokeText']);
 
@@ -55,6 +62,45 @@ export function englishWords(s) {
   if (KEY.test(s.trim()) || ID.test(s.trim())) return [];
   const words = s.match(/[A-Za-zÀ-ÿ][A-Za-z0-9À-ÿ]*(?:['’-][A-Za-z0-9À-ÿ]+)*/g) ?? [];
   return words.filter((w) => w.length > 1 && !ALLOW.has(w) && !CODE.test(w) && !w.split('-').every((p) => p.length < 2 || ALLOW.has(p) || CODE.test(p)));
+}
+
+/**
+ * The English words of a TeX source: only `\text{…}` groups hold words. In a group, a capital code (BW, SNDR, FoM by
+ * ALLOW) is a symbol; a group that is one word right after `_` or `^` (`P_{\text{sig}}`, `2^{\text{ENOB}}`) names a
+ * symbol. Everything else (commands, math letters) is TeX, never words.
+ */
+export function texWords(tex) {
+  const out = [];
+  for (const m of tex.matchAll(TEX_TEXT)) {
+    let depth = 1;
+    let i = m.index + m[0].length;
+    const from = i;
+    for (; i < tex.length && depth; i++) {
+      if (tex[i] === '\\') i++;
+      else if (tex[i] === '{') depth++;
+      else if (tex[i] === '}') depth--;
+    }
+    const body = tex.slice(from, i - 1);
+    const before = tex.slice(0, m.index).replace(/[\s{]+$/, '');
+    if (/[_^]$/.test(before) && /^\s*[^\s\\]+\s*$/.test(body)) continue;
+    out.push(...englishWords(body).filter((w) => !/^[A-Z][A-Z0-9]+$/.test(w)));
+  }
+  return out;
+}
+
+/** The TeX sources of an expression (literals, templates, String.raw; through conditionals), template places left empty. */
+function texStrings(n, out) {
+  if (!n) return out;
+  switch (n.type) {
+    case 'StringLiteral': out.push([n.value, n.loc.start.line]); break;
+    case 'TemplateLiteral': out.push([n.quasis.map((q) => q.value.raw).join(''), n.loc.start.line]); break;
+    case 'TaggedTemplateExpression': texStrings(n.quasi, out); break;
+    case 'ConditionalExpression': texStrings(n.consequent, out); texStrings(n.alternate, out); break;
+    case 'LogicalExpression': texStrings(n.right, out); if (n.operator !== '&&') texStrings(n.left, out); break;
+    case 'TSAsExpression': case 'TSNonNullExpression': case 'ParenthesizedExpression': case 'JSXExpressionContainer': texStrings(n.expression, out); break;
+    default: break;
+  }
+  return out;
 }
 
 const SKIP_KEYS = new Set(['loc', 'start', 'end', 'extra', 'leadingComments', 'trailingComments', 'innerComments', 'range']);
@@ -99,16 +145,23 @@ export function wordsProblems(name, text) {
     return [`0: parse error ${e.message}`];
   }
   const hits = [];
-  const add = (kind, s, line) => {
-    const w = englishWords(s);
+  const add = (kind, s, line, w = englishWords(s)) => {
     if (w.length) hits.push(`${line}: ${kind} ${JSON.stringify(s.trim().slice(0, 60))} (${w.slice(0, 3).join(', ')})`);
   };
+  const tex = new WeakSet();
   const visit = (n) => {
     if (n.type === 'ImportDeclaration' || n.type === 'ExportAllDeclaration' || n.type.startsWith('TS') && n.type !== 'TSAsExpression' && n.type !== 'TSNonNullExpression' && n.type !== 'TSSatisfiesExpression') return;
+    if (n.type === 'JSXOpeningElement' && n.name.type === 'JSXIdentifier' && TEX_COMPONENTS.has(n.name.name)) {
+      for (const a of n.attributes) {
+        if (a.type !== 'JSXAttribute' || a.name.name !== 'text' || !a.value) continue;
+        tex.add(a);
+        for (const [s, l] of texStrings(a.value, [])) add('TeX', s, l, texWords(s));
+      }
+    }
     if (n.type === 'JSXText') add('JSX text', n.value, n.loc.start.line);
     else if (n.type === 'JSXElement') {
       for (const c of n.children) if (c.type === 'JSXExpressionContainer') for (const [s, l] of shownStrings(c.expression, [])) add('JSX child', s, l);
-    } else if (n.type === 'JSXAttribute' && n.value) {
+    } else if (n.type === 'JSXAttribute' && n.value && !tex.has(n)) {
       const attr = n.name.type === 'JSXIdentifier' ? n.name.name : '';
       if (SHOWN_ATTRS.has(attr)) for (const [s, l] of shownStrings(n.value, [])) add(attr, s, l);
     } else if (n.type === 'ObjectProperty' && !n.computed) {
@@ -159,6 +212,11 @@ const PLANTED = [
   ["<div className=\"wide\" data-testid=\"fft-x\" title={t('fft.x', { n: fmtSi(v, 'Hz', 3) })} />", 0],
   ["<b>{mode === 'auto' ? t('fft.a') : null}</b>", 0],
   ["const o = { id: 'harmonics', label: 'fft.dock.harmonics' };", 0],
+  [String.raw`<KatexSpan text={String.raw${'`'}\text{where the noise is white}${'`'}} />`, 1],
+  [String.raw`<KatexSpan text={String.raw${'`'}P_{\text{signal power}}${'`'}} displayMode />`, 1],
+  [String.raw`<p><KatexSpan text="\Delta\Sigma" /></p>`, 0],
+  [String.raw`<KatexSpan text={String.raw${'`'}\text{FoM}_W = \frac{P}{2^{\text{ENOB}}\cdot 2\,\text{BW}} + P_{\text{noise}}${'`'}} />`, 0],
+  [String.raw`<KatexSpan text={String.raw${'`'}|e_{\text{${'$'}{t('fft.x')}}}| \le \frac{h^2}{8}${'`'}} />`, 0],
 ];
 
 export async function runWordsChecks(row) {
@@ -169,15 +227,16 @@ export async function runWordsChecks(row) {
   const { problems, theory, files } = fftWordsProblems();
   row({ budget: 'P41', fixture: 'no English literal text in components/Fft and lib/fft/plot', value: problems.length, truth: 0, diff: problems.length, ok: problems.length === 0,
     detail: problems.length ? problems.slice(0, 4).join(' | ') : `${files} source files, ${ALLOW.size} allowed words` });
-  row({ budget: 'P41', fixture: "the Theory's prose in the words files", value: theory.length, truth: 0, diff: theory.length, ok: theory.length === 0, xfail: 'U6a-2',
-    detail: theory.length ? `${theory.length} English strings in ${[...THEORY].join(', ')}` : 'none left' });
+  row({ budget: 'P41', fixture: "the Theory's prose in the words files", value: theory.length, truth: 0, diff: theory.length, ok: theory.length === 0,
+    detail: theory.length ? `${theory.length} English strings: ${theory.slice(0, 3).join(' | ')}` : `none in ${[...THEORY].join(', ')}; TeX read by its syntax` });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { problems, theory, files } = fftWordsProblems();
   for (const p of problems) console.log(p);
-  if (process.argv.includes('--theory')) for (const p of theory) console.log(`XFAIL ${p}`);
-  console.log(problems.length ? `FAIL: ${problems.length} English string(s) outside the Theory (${theory.length} in it)` : `PASS: ${files} files, no English literal text outside the Theory (${theory.length} in it, U6a-2)`);
-  process.exit(problems.length ? 1 : 0);
+  for (const p of theory) console.log(p);
+  const n = problems.length + theory.length;
+  console.log(n ? `FAIL: ${problems.length} English string(s) outside the Theory, ${theory.length} in it` : `PASS: ${files} files, no English literal text (the Theory included)`);
+  process.exit(n ? 1 : 0);
 }
 

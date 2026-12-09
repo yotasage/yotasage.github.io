@@ -95,6 +95,14 @@ export function metricText(m: MetricValue, t: Words): MetricText {
   };
 }
 
+/** A metric's description in the Theory (U6a-2): `fft.theory.d.<id>` (lib/ui/i18n/fftTheoryMetrics.ts), or the engine's
+ *  English when the words have none (t() gives the key back). */
+export function metricDescription(m: MetricValue, t: Words): string {
+  const key = `fft.theory.d.${m.id}`;
+  const s = t(key);
+  return s === key ? m.description : s;
+}
+
 /** The engine's names of what a harmonic overlaps or where it is left out (lib/dsp/metrics.ts, metrics/measure.ts). */
 const OVERLAP: Record<string, string> = {
   'the fundamental': 'fft.table.withFund',

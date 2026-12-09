@@ -1,16 +1,32 @@
-// U6a-1 (P49): the FFT tool's words for the Theory panel (components/Fft/TheoryPanel.tsx), `fft.theory.*`, registered in
-// English when its chunk loads (lib/ui/i18nRegister/fftTheory.ts); U6a-2 moves the rest of the Theory's prose here. The
-// drawer's frame (title, width, close) is in fftShell.ts.
+// U6a-1 (P49), U6a-2 (P41): the FFT tool's words for the Theory panel's sections (components/Fft/TheoryPanel.tsx),
+// `fft.theory.*`, registered in English when its chunk loads (lib/ui/i18nRegister/fftTheory.ts). A `{name}` the panel
+// fills with a node (an inline formula, citations) is not t()'s parameter: the panel splits the text there. Each metric's
+// description is in fftTheoryMetrics.ts; the drawer's frame (title, width, close) is in fftShell.ts.
 export const en = {
   'fft.theory.subtitle': 'Exact definitions, window trade-offs, coherent sampling, and non-uniform resampling error bounds used by this analyzer.',
   'fft.theory.s1Title': '1. Unified Single-Sided Power Spectrum',
   'fft.theory.s1Body': 'Every figure of merit in this tool derives from a single Parseval-exact per-bin mean-square power spectrum P[k] computed in IEEE-754 double precision:',
+  'fft.theory.s1Note': 'Here {ck1} for DC ({k0}) and Nyquist ({kNyq} when {n} is even), and {ck2} for all interior bins. By Parseval\'s theorem, {parseval}, so every tone, harmonic, and noise integral sums linearly in power without double-counting scaling factors {cites}.',
   'fft.theory.s2Title': '2. Figures of Merit (IEEE Std 1241 / 1057)',
   'fft.theory.s2Body': 'All metrics display their active convention tag directly in the table and in every export so results are unambiguous across CAD tools and lab reports.',
+  'fft.theory.fomNote': 'Walden and Schreier figures of merit allow apples-to-apples efficiency comparisons across Nyquist and oversampled {ds} converters {cites}.',
   'fft.theory.s3Title': '3. Window Functions & Leakage Trade-Offs',
   'fft.theory.s3Body': 'When coherent sampling holds (integer cycles inside the record), the Rectangular window gives exact bin alignment with ENBW = 1 bin. Otherwise, a low-sidelobe window such as 4-term Blackman-Harris suppresses spectral leakage below −92 dB at the cost of a wider main lobe.',
   'fft.theory.s3Tab': 'The analyzer\'s Window tab draws the window in use, its frequency response with the tone\'s DFT bins on it (with a coherent tone every bin beyond the main lobe falls on a null) and these figures at the record\'s length.',
+  'fft.theory.th.window': 'Window',
+  'fft.theory.th.gain': 'Coherent gain',
+  'fft.theory.th.enbw': 'ENBW (bins)',
+  'fft.theory.th.sidelobe': 'Highest sidelobe',
+  'fft.theory.th.scallop': 'Scalloping loss',
+  'fft.theory.w.rectangular': 'Rectangular',
+  'fft.theory.w.hann': 'Hann',
+  'fft.theory.w.blackman': 'Blackman',
+  'fft.theory.w.blackman-harris': '4-term Blackman-Harris',
+  'fft.theory.w.nuttall': '4-term Nuttall',
+  'fft.theory.w.flattop': 'Flat-Top (ISO 18431)',
   'fft.theory.s4Title': '4. Non-Uniform SPICE Grids & Resampling Bounds',
   'fft.theory.s4Body': 'Transient circuit simulators output variable-timestep grids. The analyzer classifies the time column automatically and resamples onto a uniform grid using either linear interpolation or natural cubic splines, reporting the worst-case interpolation error bound in dB below the signal.',
+  'fft.theory.tex.linear': 'linear',
+  'fft.theory.tex.cubic': 'cubic',
   'fft.theory.refsTitle': 'References',
 } as const;

@@ -5,13 +5,15 @@ import assert from 'node:assert/strict';
 
 import { createDefaultSetup, runAnalysis } from './metrics/analyze';
 import type { AnalysisResult, Conventions, Setup } from './types';
-import { conditionsLines, conventionWords, metricText, overlapWords, type Words } from './resultsWords';
+import { conditionsLines, conventionWords, metricDescription, metricText, overlapWords, type Words } from './resultsWords';
 import { windowLabel, windowShortName } from './format';
 import { WINDOW_CATALOGUE } from '../dsp/windows';
 import { en } from '../ui/i18n/fftResults';
 import { nb } from '../ui/i18n/fftResultsNb';
 import { en as plotEn } from '../ui/i18n/fftPlot';
 import { nb as plotNb } from '../ui/i18n/fftPlotNb';
+import { en as theoryEn } from '../ui/i18n/fftTheoryMetrics';
+import { nb as theoryNb } from '../ui/i18n/fftTheoryMetricsNb';
 
 const FS = 1e6;
 const words = (dict: Record<string, string>): Words => (key, params) => {
@@ -147,5 +149,26 @@ describe('metricText, overlapWords and the window names (U6a-1, P41)', () => {
     assert.equal(windowShortName('rectangular', null, bothNb), 'Rektangulært');
     assert.equal(windowShortName('flattop', null, bothNb), 'Flattopp');
     assert.equal(windowShortName('kaiser', 14, bothNb), 'Kaiser β 14');
+  });
+});
+
+describe("the Theory's metric descriptions (U6a-2, P41)", () => {
+  // As t(): the key itself when the words have none.
+  const say = (dict: Record<string, string>): Words => (key) => dict[key] ?? key;
+  it("says every metric's description in English exactly as the engine and in Norwegian otherwise, every key used", () => {
+    const seen = new Set<string>();
+    for (const [name, r] of CASES) {
+      for (const m of r.metrics) {
+        const key = `fft.theory.d.${m.id}`;
+        assert.ok(key in theoryEn, `${name}: ${m.id} has no description in the words`);
+        seen.add(key);
+        assert.equal(metricDescription(m, say(theoryEn)), m.description, `${name}: ${m.id} reads otherwise in English`);
+        const nbText = metricDescription(m, say(theoryNb));
+        assert.notEqual(nbText, m.description, `${name}: ${m.id} has the English description in Norwegian`);
+        assert.ok(!/\{\w+\}/.test(nbText), `${name}: ${m.id} NB has an unfilled place`);
+        assert.equal(metricDescription(m, say({})), m.description, `${name}: ${m.id} without words`);
+      }
+    }
+    assert.deepEqual([...Object.keys(theoryEn)].filter((k) => !seen.has(k)), [], 'descriptions of no metric');
   });
 });

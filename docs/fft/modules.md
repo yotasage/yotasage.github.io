@@ -52,7 +52,7 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   (C1, C10, C5, C6, C8, C13) or null, `coherentN` (nearest N from N/2 with whole cycles by D7's rule, through
   dsp/coherent.ts), `snapN` (that, else the cycles rounded), `analysisFs`, `FixId`, `CheckFix`, `FixContext`. Test
   `checkFixes.test.ts` (each fix re-analysed clears its check; the named undo labels).
-- [resultsWords.ts](../../lib/fft/resultsWords.ts) (5.1, U4b-1, D35, P6, P17): the results rail's words, framework-free
+- [resultsWords.ts](../../lib/fft/resultsWords.ts) (6.9, U4b-1, D35, P6, P17): the results rail's words, framework-free
   with the words as `t` (`Words`): `conditionsLines(result, t)` (the conditions under Results, a line each: data, the
   estimator with N and fs, Welch's segments, overlap and detrend, the CZT zoom for the plot only, the window and
   whether Auto chose it (its ENBW is the Window figures' since U4b-2, D36), the band, H2–Hn in SNR and in THD with its sign, ENOB's full-scale reference,
@@ -63,6 +63,8 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   `metricText(metric, t)` (a row's label, value, unit and sub-line from `MetricValue.words`, else the engine's text) and
   `overlapWords(raw, t)` (a harmonic's overlap: "the fundamental", "tone 2", "at DC", "at Nyquist"); tested that the
   English equals the engine's text for every metric of the seven analyses and that the window names read in both languages.
+  U6a-2: `metricDescription(metric, t)` (the Theory's description, `fft.theory.d.<id>`, else the engine's English);
+  tested that the English equals the engine's for every metric of the seven analyses, the Norwegian differs and every key is used.
 - [strip.ts](../../lib/fft/strip.ts) (U4d-1, D38, [notes-U4d-1.md](notes-U4d-1.md)): the headline strip's model, in the
   first load: `STRIP_FIGURES` (the rail's `M-…` rows, `M-FUND.level` and `M-STAT.rms` parts of a row's sub-line, `H-2`
   and `H-3` the Harmonics table's, `C-POWER` and `C-SNR` the Cursors tab's band), `STRIP_UNITS` (THD and THD+N in %),

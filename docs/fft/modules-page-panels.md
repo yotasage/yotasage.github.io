@@ -55,12 +55,14 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `data-at` the metric or empty, `data-wide`), the title `fft-theory-title` (focused when opened from the title bar),
   "Full width" `fft-theory-wide` (`aria-pressed`), × `fft-theory-close`, Escape inside it closes; the scrolling body
   `fft-theory-body` with the lazy TheoryPanel: `TheoryDrawerProps`, default `TheoryDrawer`.
-- [TheoryPanel.tsx](../../components/Fft/TheoryPanel.tsx) (7.2, was TheoryWorkspace.tsx; U1c-3b): the theory and
+- [TheoryPanel.tsx](../../components/Fft/TheoryPanel.tsx) (8.4, was TheoryWorkspace.tsx; U1c-3b): the theory and
   references (KaTeX MathML, IEEE `Bibliography` from getStaticProps) as the panel's content `fft-theory-content`;
   section 2 has a part per metric of the analysis shown (`fft-theory-m-<id>`: heading, description, formula,
   convention in words by `conventionWords` (U4b-1; never the export code), source cited when it is in references.bib): a metric's "i" scrolls its part into view and focuses its
-  heading (the metric info dialog went: one home); section 3 points to the Window tab. `TheoryPanelProps`,
-  `theoryPartId(id)`, default `TheoryPanel`.
+  heading (the metric info dialog went: one home); section 3 points to the Window tab. U6a-2 (P41): every word from fftTheory.ts and
+  fftTheoryMetrics.ts (a metric's heading by `metricText`, its description by `metricDescription`); `fill(text, parts)` puts
+  inline formulas and citations into a sentence's `{name}` places, the citations made in the code's order so they are
+  numbered the same in EN and NB. `TheoryPanelProps`, `theoryPartId(id)`, default `TheoryPanel`.
 - [WindowFigures.tsx](../../components/Fft/WindowFigures.tsx) (4.9, FW2): the figure strip (U4b-2, D36: the one home of ENBW; a width of one bin reads "1 bin"; U1c-2b: in the dock's
   Window figures tab; 10 tiles, 11 with Welch's overlap, each with a tooltip), the window-and-length line, the Harris
   (1978) reference: `WindowFiguresProps`, default `WindowFigures` (U4a: numbers by lib/fft/format.ts, locale-free, the

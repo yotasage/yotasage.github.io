@@ -33,6 +33,7 @@ import type * as FftWinNb from '../i18n/fftWinNb';
 import type * as FftPlotNb from '../i18n/fftPlotNb';
 import type * as FftCompareNb from '../i18n/fftCompareNb';
 import type * as FftTheoryNb from '../i18n/fftTheoryNb';
+import type * as FftTheoryMetricsNb from '../i18n/fftTheoryMetricsNb';
 import { registerI18n, registerI18nNbLoader } from '../i18nCore';
 
 registerI18n(fftEn, {});
@@ -85,5 +86,7 @@ registerI18nNbLoader(() =>
     import('../i18n/fftCompareNb') as Promise<typeof FftCompareNb>,
     // @ts-expect-error TS2835, see above.
     import('../i18n/fftTheoryNb') as Promise<typeof FftTheoryNb>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/fftTheoryMetricsNb') as Promise<typeof FftTheoryMetricsNb>,
   ]).then((mods) => mods.map((m) => m.nb)),
 );
