@@ -8,7 +8,7 @@
  * chart with its code picked (chartLink.ts), each label a TermLink to its theory topic and each "i" a link to it.
  * A folded group keeps its rows in the page, hidden, so nothing of a source is lost. The warnings count is
  * `RailWarnings`, in the rail's head. While an analysis runs the DAC groups are dimmed with "Updating…". V1d: each "i"
- * and TermLink opens the Theory panel at its topic (useTheoryPanel.ts). H2a: the headline strip (HeadlineStrip.tsx)
+ * and TermLink opens the theory at its topic (P3: the Theory tab, useTheoryTab.ts). H2a: the headline strip (HeadlineStrip.tsx)
  * points at these rows and flashes one (`data-flash`). H2b: each row of the open group whose figure can be a tile has
  * a pin (`inl-pin-<fig>`, pressed while the figure is on the strip shown for that source kind) that adds or removes it.
  */

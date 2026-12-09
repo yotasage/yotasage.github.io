@@ -11,8 +11,9 @@
  * tiles and the ADC tiles); F (or the Sweep tab's fullscreen button) is the stage's fullscreen for every chart.
  * V1c (D32): the rail is ResultsRail (a group per source, the shown one open) with the warnings count in its head,
  * which opens the dock's Notes.
- * V1d (D28, D33): the Theory panel (TheoryPanel.tsx) over the rail; on a phone the bottom bar has Setup, Results, Dock
- * and Theory. H2a (D40): the headline strip (HeadlineSlot.tsx) is the stage's first row on every tab and width, its
+ * V1d (D28): on a phone the bottom bar has Setup, Results and Dock. P3 (D49): the title bar's tabs "Analyser · Theory"
+ * (useTheoryTab.ts); the Theory tab (TheoryTab.tsx) covers the analyser's place, which stays laid out under it, hidden
+ * and inert (`.work[data-off]`), its key handlers off. H2a (D40): the headline strip (HeadlineSlot.tsx) is the stage's first row on every tab and width, its
  * toggle in the toolbar.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -45,8 +46,8 @@ import ResultCharts from './ResultCharts';
 import SourceSwitch from './SourceSwitch';
 import ResultsRail, { RailWarnings } from './ResultsRail';
 import HeadlineSlot, { HeadToggle, prefetchHead, useHeadDoc } from './HeadlineSlot';
-import TheoryPanel from './TheoryPanel';
-import { useTheoryPanel } from './useTheoryPanel';
+import TheoryTab from './TheoryTab';
+import { sessionTopic, theoryShown, useTheoryTab } from './useTheoryTab';
 import type { BibEntry } from '../../lib/bibtex';
 import type AdcBoxComponent from './AdcBox';
 import { adcShownAll, adcShownOf } from './adcView';
@@ -148,8 +149,9 @@ function chips(x: InlSession, t: ReturnType<typeof useI18n>['t']): string[] {
 
 export default function InlTool({ references }: { references: BibEntry[] }) {
   const { t } = useI18n();
-  // V1d (D33): the Theory panel over the rail, opened by the title bar, every "i" and TermLink and the hash.
-  const theory = useTheoryPanel();
+  // P3 (D49): the workspace (Analyser · Theory), switched by the title bar's tabs, every "i" and TermLink and the hash.
+  const theory = useTheoryTab();
+  const onTheory = theory.ws === 'theory';
   const openedRef = useRef<OpenedListener | null>(null);
   const x = useInlSession((f, p) => openedRef.current?.(f, p));
   // V4b-2: the charts' looks (plotLooks.ts) from the page state, and each change back into it as one undo entry.
@@ -227,7 +229,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     };
     const inField = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
     const paste = (e: ClipboardEvent) => {
-      if (inField(e.target) || !e.clipboardData) return;
+      if (inField(e.target) || !e.clipboardData || theoryShown()) return;
       const files = [...e.clipboardData.files];
       const text = e.clipboardData.getData('text/plain');
       if (files.length) xRef.current.openFiles(files);
@@ -239,6 +241,8 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     const textField = (el: EventTarget | null) =>
       inField(el) && !(el instanceof HTMLSelectElement) && !(el instanceof HTMLInputElement && /^(checkbox|radio|button)$/.test(el.type));
     const key = (e: KeyboardEvent) => {
+      // P3 (D49): the analyser's keys do nothing while the Theory tab shows (useTheoryTab.ts handles its Escape).
+      if (theoryShown()) return;
       // L14b: `?` opens the key map (not while typing; the dialog's own Esc is handled before this one).
       if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !inField(e.target)) {
         e.preventDefault();
@@ -269,7 +273,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     document.addEventListener('paste', paste);
     window.addEventListener('keydown', key);
     // V4b-1: the view keys (V, H, Z, R, Y, B, Shift+B, +, -, Space held) on the chart shown.
-    const offView = installViewKeys(() => xRef.current.phase === 'ready');
+    const offView = installViewKeys(() => xRef.current.phase === 'ready' && !theoryShown());
     // V5b: Delete or Backspace deletes the selected note, Escape lets it go.
     const offNotes = installNoteKeys();
     return () => {
@@ -313,7 +317,9 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   const adcShown = adcShownOf(adcAll, sourceId);
   const adcCodes = adcAll.find((a) => a.id === sourceId) ?? (sources.length === 0 ? adcShown : null);
   // L9a: the session file and the settings link; a session's view picks its source and code.
-  const ses = useSessionFile(x, (v) => {
+  const ses = useSessionFile(x, (v, file) => {
+    // P3 (D49): a session saved on the Theory tab opens it (at its topic); older files leave the workspace as it is.
+    if (file.workspace === 'theory') theory.restore(sessionTopic(file.theoryTopic));
     if (v.source) setSourceId(v.source);
     // L11c: a session's source may be an ADC log; its pick is then on that log.
     const log = sources.find((q) => q.id === v.source)?.log ?? (v.source && x.adc.ids.includes(v.source) ? v.source : sources[0]?.log);
@@ -324,7 +330,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   const adcOn = !!adcShown && (x.noDac || adcAll.some((a) => a.id === sourceId));
   const viewSource = adcOn && adcShown ? adcShown.id : source?.id ?? null;
   // L10: kept between visits (settings, recent logs, the dock's tab).
-  const mem = useInlMemory(x, ses, { source: viewSource, pick: pick?.code ?? null });
+  const mem = useInlMemory(x, ses, { source: viewSource, pick: pick?.code ?? null }, onTheory ? theory.at.topic ?? '' : null);
   // H2a, H2b (D43): the headline's config (tiles in the edit, for undo; collapse and the meter view are views).
   const headNote = (text: string) => ses.setMsg({ kind: 'info', text });
   const headline = useHeadDoc(x, headNote);
@@ -387,178 +393,179 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
       data-drop={dragging ? '' : undefined}
       data-fullscreen={fullscreen && !empty ? '' : undefined}
     >
-      <InlTitleBar sessionName={sessionName(x)} theoryOpen={theory.open} onTheory={theory.toggle} />
+      <InlTitleBar sessionName={sessionName(x)} ws={theory.ws} onWs={theory.select} />
       <KeyMapPart open={keysOpen} onClose={() => setKeysOpen(false)} />
-      {noteOpen && !(fullscreen && !empty) && (
-        <div className={s.note} data-testid="inl-status-note" role="note" data-more={noteMore ? '' : undefined}>
-          <p>
-            <span className={s.noteText}>{t('inl.note.text')}</span>{' '}
-            <button type="button" className={s.noteMore} aria-expanded={noteMore} onClick={() => setNoteMore((v) => !v)} data-testid="inl-status-note-more">
-              {t(noteMore ? 'inl.note.less' : 'inl.note.more')}
-            </button>
-            {noteMore && <span className={s.noteDetail} data-testid="inl-status-note-detail">{t('inl.note.detail')}</span>}
-          </p>
-          <button type="button" className={s.titleBtn} onClick={() => setNoteOpen(false)} aria-label={t('inl.note.close')} title={t('inl.note.close')}>
-            <IconX />
-          </button>
-        </div>
-      )}
-      <div className={s.toolbarRow} role="toolbar" aria-label={t('inl.shell.toolbar')} data-testid="inl-toolbar">
-        <ToolbarMenu label={t('inl.tool.file')} icon={<IconFolderOpen />} text={phone ? undefined : t('inl.tool.file')} testId="inl-file-menu">
-          <MenuItem onSelect={openPicker} keys="Ctrl+O">{t('inl.open.files')}</MenuItem>
-          <MenuItem onSelect={() => void pasteFromClipboard()} keys="Ctrl+V">{t('inl.open.paste')}</MenuItem>
-          <MenuItem onSelect={x.openExample} testId="inl-menu-example">{t('inl.open.example')}</MenuItem>
-          <MenuSeparator />
-          <MenuItem onSelect={x.closeAll} disabled={empty} testId="inl-menu-close">{t('inl.open.closeAll')}</MenuItem>
-        </ToolbarMenu>
-        <ExportMenu x={x} sources={sources} source={source} adc={adcShown} adcAll={adcAll} view={{ source: viewSource, pick: pick?.code ?? null }} msg={ses.msg} setMsg={ses.setMsg} openSession={(f, o) => void ses.openSession(f, o)} phone={phone} />
-        <SourceSwitch sources={sources} adcAll={adcAll} value={viewSource} onSource={setSourceId} />
-        <span className={s.toolSep} />
-        <button type="button" className={tb.btn} onClick={x.undo} disabled={!x.undoLabel} aria-label={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} title={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} data-testid="inl-undo">
-          <IconUndo />
-        </button>
-        <button type="button" className={tb.btn} onClick={x.redo} disabled={!x.redoLabel} aria-label={x.redoLabel ? t('inl.undo.redoWhat', { what: x.redoLabel }) : t('inl.undo.redo')} title={x.redoLabel ? t('inl.undo.redoWhat', { what: x.redoLabel }) : t('inl.undo.redo')} data-testid="inl-redo">
-          <IconRedo />
-        </button>
-        <span className={s.toolSpacer} />
-        <button type="button" className={tb.btn} onClick={() => setKeysOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="?" aria-label={t('inl.keys.open')} title={t('inl.keys.open')} data-testid="inl-keys-open">
-          <IconHelpCircle />
-        </button>
-        <HeadToggle doc={headline} />
-        {!phone && (
-          <>
-            <button type="button" className={`${tb.btn} ${s.toggle}`} onClick={() => L.toggle('left')} aria-pressed={L.leftShown} aria-label={t('inl.shell.left')} title={t('inl.shell.left')} data-testid="inl-toggle-left">
-              <IconPanelLeft />
-            </button>
-            <button type="button" className={`${tb.btn} ${s.toggle}`} onClick={() => L.toggle('right')} aria-pressed={L.rightShown} aria-label={t('inl.shell.results')} title={t('inl.shell.results')} data-testid="inl-toggle-right">
-              <IconPanelRight />
-            </button>
-          </>
-        )}
-      </div>
-      <main id="main-content" className={s.body}>
-        <div className={s.mainRow}>
-          <div className={s.left} data-shown={L.leftShown ? '' : undefined} role="region" aria-label={t('inl.shell.left')} data-testid="inl-left">
-            {head('left')}
-            <div className={s.column}>
-              <LogsPanel x={x} selected={selected} onSelect={setSelected} onOpen={openPicker} onAccept={() => showSweep(true)} />
-              <InlInspector
-                x={x}
-                selected={selected}
-                onShowLogs={() => {
-                  if (!L.leftShown) L.toggle('left');
-                  requestAnimationFrame(() => document.querySelector('[data-testid=inl-clock-chip]')?.scrollIntoView({ block: 'nearest' }));
-                }}
-              />
+      <div className={s.below}>
+        <div className={s.work} id="inl-ws-panel-analyser" role="tabpanel" aria-labelledby="inl-ws-tab-analyser" inert={onTheory} data-off={onTheory ? '' : undefined} data-testid="inl-analyser">
+          {noteOpen && !(fullscreen && !empty) && (
+            <div className={s.note} data-testid="inl-status-note" role="note" data-more={noteMore ? '' : undefined}>
+              <p>
+                <span className={s.noteText}>{t('inl.note.text')}</span>{' '}
+                <button type="button" className={s.noteMore} aria-expanded={noteMore} onClick={() => setNoteMore((v) => !v)} data-testid="inl-status-note-more">
+                  {t(noteMore ? 'inl.note.less' : 'inl.note.more')}
+                </button>
+                {noteMore && <span className={s.noteDetail} data-testid="inl-status-note-detail">{t('inl.note.detail')}</span>}
+              </p>
+              <button type="button" className={s.titleBtn} onClick={() => setNoteOpen(false)} aria-label={t('inl.note.close')} title={t('inl.note.close')}>
+                <IconX />
+              </button>
             </div>
-          </div>
-          <Splitter label={t('inl.shell.splitLeft')} props={L.splitter('left')} hidden={!L.leftInGrid} />
-          <div className={s.stage} data-testid="inl-stage">
-            {empty ? (
-              <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} recent={<RecentLogs mem={mem} disabled={x.phase === 'opening'} />} />
-            ) : (
+          )}
+          <div className={s.toolbarRow} role="toolbar" aria-label={t('inl.shell.toolbar')} data-testid="inl-toolbar">
+            <ToolbarMenu label={t('inl.tool.file')} icon={<IconFolderOpen />} text={phone ? undefined : t('inl.tool.file')} testId="inl-file-menu">
+              <MenuItem onSelect={openPicker} keys="Ctrl+O">{t('inl.open.files')}</MenuItem>
+              <MenuItem onSelect={() => void pasteFromClipboard()} keys="Ctrl+V">{t('inl.open.paste')}</MenuItem>
+              <MenuItem onSelect={x.openExample} testId="inl-menu-example">{t('inl.open.example')}</MenuItem>
+              <MenuSeparator />
+              <MenuItem onSelect={x.closeAll} disabled={empty} testId="inl-menu-close">{t('inl.open.closeAll')}</MenuItem>
+            </ToolbarMenu>
+            <ExportMenu x={x} sources={sources} source={source} adc={adcShown} adcAll={adcAll} view={{ source: viewSource, pick: pick?.code ?? null }} msg={ses.msg} setMsg={ses.setMsg} openSession={(f, o) => void ses.openSession(f, o)} phone={phone} />
+            <SourceSwitch sources={sources} adcAll={adcAll} value={viewSource} onSource={setSourceId} />
+            <span className={s.toolSep} />
+            <button type="button" className={tb.btn} onClick={x.undo} disabled={!x.undoLabel} aria-label={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} title={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} data-testid="inl-undo">
+              <IconUndo />
+            </button>
+            <button type="button" className={tb.btn} onClick={x.redo} disabled={!x.redoLabel} aria-label={x.redoLabel ? t('inl.undo.redoWhat', { what: x.redoLabel }) : t('inl.undo.redo')} title={x.redoLabel ? t('inl.undo.redoWhat', { what: x.redoLabel }) : t('inl.undo.redo')} data-testid="inl-redo">
+              <IconRedo />
+            </button>
+            <span className={s.toolSpacer} />
+            <button type="button" className={tb.btn} onClick={() => setKeysOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="?" aria-label={t('inl.keys.open')} title={t('inl.keys.open')} data-testid="inl-keys-open">
+              <IconHelpCircle />
+            </button>
+            <HeadToggle doc={headline} />
+            {!phone && (
               <>
-                <HeadlineSlot x={x} doc={headline} source={adcOn ? null : source} adc={adcOn ? adcShown : null} pick={pick?.code ?? null} phone={phone} openRail={openRail} sources={sources} adcAll={adcAll} note={headNote} />
-                {adcOn && adcShown && <AdcPart all={adcAll} shown={adcShown} pick={pick} onPick={(p) => { onPick(p); setSourceId(p.log); }} sweep={sweepProps} />}
-                {!adcOn && !x.noDac && <ResultCharts sources={sources} source={source} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} sweep={sweepProps} />}
-                {!adcOn && x.noDac && <div className={rs.charts}><div className={rs.chartBar}><div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweepTab}</div><SweepShow /><ViewTools /></div></div>}
-                <div className={s.sweep} data-off={sweepOn ? undefined : ''} role="tabpanel" aria-label={t('inl.res.tab.sweep')} data-testid="inl-sweep">
-                  <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
-                </div>
+                <button type="button" className={`${tb.btn} ${s.toggle}`} onClick={() => L.toggle('left')} aria-pressed={L.leftShown} aria-label={t('inl.shell.left')} title={t('inl.shell.left')} data-testid="inl-toggle-left">
+                  <IconPanelLeft />
+                </button>
+                <button type="button" className={`${tb.btn} ${s.toggle}`} onClick={() => L.toggle('right')} aria-pressed={L.rightShown} aria-label={t('inl.shell.results')} title={t('inl.shell.results')} data-testid="inl-toggle-right">
+                  <IconPanelRight />
+                </button>
               </>
             )}
           </div>
-          <Splitter label={t('inl.shell.splitRight')} props={L.splitter('right')} hidden={!L.rightInGrid} />
-          <div className={s.right} data-shown={L.rightShown ? '' : undefined} role="region" aria-label={t('inl.shell.results')} data-testid="inl-results">
-            {head('right')}
-            <aside className={ps.panel} aria-label={t('inl.shell.results')}>
-              {!phone && (
-                <div className={ps.panelHead}>
-                  <h2 className={ps.panelTitle}>{t('inl.shell.results')}</h2>
-                  <RailWarnings n={warns.length} onOpen={() => openDock('notes')} />
+          <main id="main-content" className={s.body}>
+            <div className={s.mainRow}>
+              <div className={s.left} data-shown={L.leftShown ? '' : undefined} role="region" aria-label={t('inl.shell.left')} data-testid="inl-left">
+                {head('left')}
+                <div className={s.column}>
+                  <LogsPanel x={x} selected={selected} onSelect={setSelected} onOpen={openPicker} onAccept={() => showSweep(true)} />
+                  <InlInspector
+                    x={x}
+                    selected={selected}
+                    onShowLogs={() => {
+                      if (!L.leftShown) L.toggle('left');
+                      requestAnimationFrame(() => document.querySelector('[data-testid=inl-clock-chip]')?.scrollIntoView({ block: 'nearest' }));
+                    }}
+                  />
                 </div>
-              )}
-              <div className={ps.panelBody} style={{ padding: 0 }}>
+              </div>
+              <Splitter label={t('inl.shell.splitLeft')} props={L.splitter('left')} hidden={!L.leftInGrid} />
+              <div className={s.stage} data-testid="inl-stage">
                 {empty ? (
-                  <p className={`${ps.muted} ${s.railEmpty}`}>{t('inl.logs.empty')}</p>
+                  <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} recent={<RecentLogs mem={mem} disabled={x.phase === 'opening'} />} />
                 ) : (
-                  <ResultsRail x={x} head={headline} sources={sources} shown={source?.id ?? null} adcAll={adcAll} adcShown={adcShown} adcOn={adcOn} pick={pick} onPick={onPick} onSource={setSourceId} />
+                  <>
+                    <HeadlineSlot x={x} doc={headline} source={adcOn ? null : source} adc={adcOn ? adcShown : null} pick={pick?.code ?? null} phone={phone} openRail={openRail} sources={sources} adcAll={adcAll} note={headNote} />
+                    {adcOn && adcShown && <AdcPart all={adcAll} shown={adcShown} pick={pick} onPick={(p) => { onPick(p); setSourceId(p.log); }} sweep={sweepProps} />}
+                    {!adcOn && !x.noDac && <ResultCharts sources={sources} source={source} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} sweep={sweepProps} />}
+                    {!adcOn && x.noDac && <div className={rs.charts}><div className={rs.chartBar}><div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweepTab}</div><SweepShow /><ViewTools /></div></div>}
+                    <div className={s.sweep} data-off={sweepOn ? undefined : ''} role="tabpanel" aria-label={t('inl.res.tab.sweep')} data-testid="inl-sweep">
+                      <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
+                    </div>
+                  </>
                 )}
               </div>
-            </aside>
+              <Splitter label={t('inl.shell.splitRight')} props={L.splitter('right')} hidden={!L.rightInGrid} />
+              <div className={s.right} data-shown={L.rightShown ? '' : undefined} role="region" aria-label={t('inl.shell.results')} data-testid="inl-results">
+                {head('right')}
+                <aside className={ps.panel} aria-label={t('inl.shell.results')}>
+                  {!phone && (
+                    <div className={ps.panelHead}>
+                      <h2 className={ps.panelTitle}>{t('inl.shell.results')}</h2>
+                      <RailWarnings n={warns.length} onOpen={() => openDock('notes')} />
+                    </div>
+                  )}
+                  <div className={ps.panelBody} style={{ padding: 0 }}>
+                    {empty ? (
+                      <p className={`${ps.muted} ${s.railEmpty}`}>{t('inl.logs.empty')}</p>
+                    ) : (
+                      <ResultsRail x={x} head={headline} sources={sources} shown={source?.id ?? null} adcAll={adcAll} adcShown={adcShown} adcOn={adcOn} pick={pick} onPick={onPick} onSource={setSourceId} />
+                    )}
+                  </div>
+                </aside>
+              </div>
+            </div>
+            <Splitter label={t('inl.shell.splitDock')} props={L.splitter('dock')} />
+            <div className={s.dock} data-testid="inl-dock">
+              {L.dockShown && head('dock')}
+              {L.dockShown && (
+                <DockPart
+                  x={x}
+                  tab={dockTab}
+                  onTab={setDockTab}
+                  log={dockLog}
+                  onLog={setTableLog}
+                  timed={metas.find((m) => m.id === dockLog)?.timed ?? true}
+                  pick={pick}
+                  onPick={onPick}
+                  onShow={(log, fromMs, toMs) => {
+                    setFocus({ log, fromMs, toMs, seq: ++seq.current });
+                    showSweep(true);
+                  }}
+                  sources={sources}
+                  source={source}
+                  onSource={setSourceId}
+                  adcAll={adcAll}
+                  adcCodes={adcCodes}
+                />
+              )}
+            </div>
+          </main>
+          <div className={s.status} data-testid="inl-status-line" role="region" aria-label={t('inl.shell.status')}>
+            <InlWait />
+            <div className={s.chips} data-testid="inl-chips">
+              {statusChips.map((c) => (
+                <span key={c} className={c.length > 12 ? `${s.chip} ${s.chipLong}` : s.chip} title={c}>{c}</span>
+              ))}
+            </div>
+            {pick && (pick.code !== null || pick.run !== null) && (
+              <span className={ts.pick} data-testid="inl-pick" data-code={pick.code ?? ''}>
+                {pick.code !== null ? t('inl.pick.code', { c: pick.code }) : t('inl.pick.run', { n: (pick.run ?? 0) + 1 })}
+                <button type="button" onClick={() => setPick(null)} aria-label={t('inl.pick.clear')} title={t('inl.pick.clear')}>×</button>
+              </span>
+            )}
+            {warns.length > 0 && (
+              <div className={ts.warns} data-testid="inl-warnings" role="group" aria-label={t('inl.warn.title')}>
+                {warns.map((w) => (
+                  <button key={w.key} type="button" className={ts.warn} data-testid="inl-warn" data-kind={w.kind} title={t('inl.warn.go')} onClick={() => go(w)}>
+                    {w.text}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className={s.statusRight}>
+              <ViewHint className={s.statusItem} />
+              {x.undoLabel && !phone && <span className={s.statusItem} data-testid="inl-undo-label">{t('inl.undo.undoWhat', { what: x.undoLabel })}</span>}
+              {!phone && (
+                <button type="button" className={s.statusBtn} aria-expanded={L.dockShown} onClick={() => L.toggle('dock')} data-testid="inl-toggle-dock">
+                  {t('inl.dock.title')}
+                </button>
+              )}
+            </div>
           </div>
-          <TheoryPanel panel={theory} references={references} />
-        </div>
-        <Splitter label={t('inl.shell.splitDock')} props={L.splitter('dock')} />
-        <div className={s.dock} data-testid="inl-dock">
-          {L.dockShown && head('dock')}
-          {L.dockShown && (
-            <DockPart
-              x={x}
-              tab={dockTab}
-              onTab={setDockTab}
-              log={dockLog}
-              onLog={setTableLog}
-              timed={metas.find((m) => m.id === dockLog)?.timed ?? true}
-              pick={pick}
-              onPick={onPick}
-              onShow={(log, fromMs, toMs) => {
-                setFocus({ log, fromMs, toMs, seq: ++seq.current });
-                showSweep(true);
-              }}
-              sources={sources}
-              source={source}
-              onSource={setSourceId}
-              adcAll={adcAll}
-              adcCodes={adcCodes}
-            />
+          {phone && (
+            <nav className={s.phoneNav} aria-label={t('inl.shell.panels')} data-testid="inl-phone-nav">
+              {(['left', 'right', 'dock'] as const).map((p) => (
+                <button key={p} type="button" className={s.navBtn} aria-expanded={L.sheet === p} onClick={() => L.toggle(p)} data-testid={`inl-sheet-${p}`}>
+                  {paneTitle[p]}
+                </button>
+              ))}
+            </nav>
           )}
         </div>
-      </main>
-      <div className={s.status} data-testid="inl-status-line" role="region" aria-label={t('inl.shell.status')}>
-        <InlWait />
-        <div className={s.chips} data-testid="inl-chips">
-          {statusChips.map((c) => (
-            <span key={c} className={c.length > 12 ? `${s.chip} ${s.chipLong}` : s.chip} title={c}>{c}</span>
-          ))}
-        </div>
-        {pick && (pick.code !== null || pick.run !== null) && (
-          <span className={ts.pick} data-testid="inl-pick" data-code={pick.code ?? ''}>
-            {pick.code !== null ? t('inl.pick.code', { c: pick.code }) : t('inl.pick.run', { n: (pick.run ?? 0) + 1 })}
-            <button type="button" onClick={() => setPick(null)} aria-label={t('inl.pick.clear')} title={t('inl.pick.clear')}>×</button>
-          </span>
-        )}
-        {warns.length > 0 && (
-          <div className={ts.warns} data-testid="inl-warnings" role="group" aria-label={t('inl.warn.title')}>
-            {warns.map((w) => (
-              <button key={w.key} type="button" className={ts.warn} data-testid="inl-warn" data-kind={w.kind} title={t('inl.warn.go')} onClick={() => go(w)}>
-                {w.text}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className={s.statusRight}>
-          <ViewHint className={s.statusItem} />
-          {x.undoLabel && !phone && <span className={s.statusItem} data-testid="inl-undo-label">{t('inl.undo.undoWhat', { what: x.undoLabel })}</span>}
-          {!phone && (
-            <button type="button" className={s.statusBtn} aria-expanded={L.dockShown} onClick={() => L.toggle('dock')} data-testid="inl-toggle-dock">
-              {t('inl.dock.title')}
-            </button>
-          )}
-        </div>
+        <TheoryTab tab={theory} references={references} />
       </div>
-      {phone && (
-        <nav className={s.phoneNav} aria-label={t('inl.shell.panels')} data-testid="inl-phone-nav">
-          {(['left', 'right', 'dock'] as const).map((p) => (
-            <button key={p} type="button" className={s.navBtn} aria-expanded={L.sheet === p} onClick={() => L.toggle(p)} data-testid={`inl-sheet-${p}`}>
-              {paneTitle[p]}
-            </button>
-          ))}
-          <button type="button" className={s.navBtn} aria-expanded={theory.open} aria-haspopup="dialog" onClick={(e) => theory.toggle(e.currentTarget)} data-testid="inl-sheet-theory">
-            {t('inl.theory.open')}
-          </button>
-        </nav>
-      )}
       <input
         ref={fileRef}
         type="file"

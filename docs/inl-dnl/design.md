@@ -23,7 +23,7 @@ Dark, High Contrast) and language choice (EN/NB) and the site rules (PageHead, h
 
 ```
 +--------------------------------------------------------------------------------+
-| title bar: home · "INL & DNL analyser" · EN/NB · theme · Theory                 |
+| title bar: home · "INL & DNL analyser" · ( Analyser | Theory ) · theme · EN/NB |
 +--------------------------------------------------------------------------------+
 | status note (what works, what is checked; dismissable)                          |
 +--------------------------------------------------------------------------------+
@@ -36,7 +36,7 @@ Dark, High Contrast) and language choice (EN/NB) and the site rules (PageHead, h
 | (Logs, then|-----------------------------------------------| source, the       |
 | Inspector  |  stage: one chart, filling the stage, its     | selected code,    |
 | sections)  |  legend inside it; the Sweep tab is the       | What stands out)  |
-|            |  overview with its own row above the lanes    | Theory panel over |
+|            |  overview with its own row above the lanes    |                   |
 +------------+-----------------------------------------------+-------------------+
 | dock: Codes · Visits · Runs · Levels · Notes                (collapsible)       |
 +--------------------------------------------------------------------------------+
@@ -61,9 +61,13 @@ Dark, High Contrast) and language choice (EN/NB) and the site rules (PageHead, h
 - **Results rail, right** (`inl-results`): a group per source (the shown one open, the others one line each) with the
   common figures (max |INL| and |DNL| with code and bar, missing codes, monotonic, offset, gain, LSB, effective
   resolution), the limits verdict, the selected code, More figures, What stands out; each value opens its chart at its
-  code, each "i" the Theory panel at its topic.
-- **Theory panel** (D33): over the rail, opened from the title bar, every "i" and every term link; wide or narrow, the
-  chart stays in view beside it at 1440 px.
+  code, each "i" the Theory tab at its topic.
+- **Theory tab** (P3, D49; the panel of D33 before): the title bar's centred tabs "Analyser · Theory" (the site's
+  PillTabs, small, 24 px in the 36 px bar, the chosen one with an accent border as the chart tabs (D50); 32 px on a phone, where the title shortens to "INL & DNL" below 420 px).
+  Theory is a full-width view under the title bar: "← Back to the analyser" and the title, then a 200 px contents list
+  sticky on the left (the topic in view marked with an accent bar) beside one text column of at most 760 px in 14 px
+  type, the topics open, the references at the end; below 1024 px the contents are a row of chips under the title. The
+  analyser stays laid out under it, hidden, so coming back finds it as it was.
 - **Dock:** the per-code table, the visits, the runs, the levels and the notes (warnings with links).
 - **Status line:** the waits (stage, share done, time left), the **assumption chips**, each opening its home, the
   undo label and the plain wheel's hint.
@@ -93,7 +97,7 @@ H3: a limit the shown value rounds onto is never shown beside a verdict it seems
 compares the value, with the digits that decide it, and the limit ("Fail · 0.4771 > 0.477 LSB"), in the same 11 px.
 On a phone the strip (one swiped row, a snap per tile) and then the chart at full width, filling the stage (at least
 300–360 px of plot), and Setup, Results, Dock
-and Theory are sheets from the bottom bar (40 px targets). In the status line a long chip ends in an ellipsis with its
+are sheets from the bottom bar (40 px targets); Theory is the top bar's tab (P3). In the status line a long chip ends in an ellipsis with its
 text in its title. Panel sizes are kept in `inl.layout.v2`.
 
 ## Charts

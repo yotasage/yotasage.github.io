@@ -28,6 +28,7 @@ import { tableAssumed } from './assumedWords';
 import { adcCodesText, adcHistText, adcRows } from '../../lib/inl/export/adcTables';
 import type { AdcShown } from './adcView';
 import { headOf } from './headState';
+import { sessionWorkspace } from './useTheoryTab';
 
 /** The stem of the files: the logs' shown names joined. */
 export function baseName(x: InlSession): string {
@@ -131,6 +132,8 @@ export function saveSession(x: InlSession, view: SessionView): string {
     view,
     plots: sessionPlots(x.edit),
     headline: headOf(x.edit.head),
+    // P3 (D49): the Theory tab, while it shows (the Export menu is on the analyser, so in practice never).
+    ...sessionWorkspace(),
   });
   return save(text, `${baseName(x)}.inl`, 'json');
 }

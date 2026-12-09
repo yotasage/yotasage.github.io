@@ -1,5 +1,5 @@
-// V1c: the INL & DNL analyser's Results rail (components/Inl/ResultsRail.tsx, rows by railRows.ts); V1d: the Theory
-// panel's frame (TheoryPanel.tsx) and the headline strip; V6d: the theory's title and topic names, which the page shows
+// V1c: the INL & DNL analyser's Results rail (components/Inl/ResultsRail.tsx, rows by railRows.ts); V1d: the headline
+// strip; P3 (D49): the workspace tabs and the Theory tab's frame (InlTitleBar.tsx, TheoryTab.tsx); V6d: the theory's title and topic names, which the page shows
 // before the theory loads (its own words, inlTheory.ts and inlTheory2.ts, load with it), in English.
 // V6d (B-JS): Norwegian in inlRailNb.ts, loaded only when Norwegian is chosen (lib/ui/i18nRegister/inl.ts).
 export const en = {
@@ -19,11 +19,11 @@ export const en = {
   'inl.rail.goTitle': 'Show it on its chart',
   'inl.rail.info': 'i',
   'inl.rail.adcName': '{name} (ADC)',
-  'inl.theory.open': 'Theory',
-  'inl.theory.close': 'Close the theory',
-  'inl.theory.wide': 'Full width',
-  'inl.theory.narrow': 'Beside the results',
-  'inl.theory.loading': 'Loading the theory…',
+  'inl.ws.nav': 'Workspace',
+  'inl.ws.analyser': 'Analyser',
+  'inl.ws.theory': 'Theory',
+  'inl.ws.back': '← Back to the analyser',
+  'inl.ws.short': 'INL & DNL',
   'inl.th.title': 'Theory: what the numbers mean',
   'inl.th.about': 'More on {topic}',
   'inl.th.topicLink': 'Theory: {topic}',

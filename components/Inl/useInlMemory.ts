@@ -52,7 +52,8 @@ export interface InlMemory {
 
 export const entryLabel = (e: RecentEntry): string => e.files.map((f) => f.name).join(', ');
 
-export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFile>, view: SessionView): InlMemory {
+/** `theoryAt`: P3 (D49), null on the analyser, else the Theory tab's topic ('' at its top), saved with the session. */
+export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFile>, view: SessionView, theoryAt: string | null = null): InlMemory {
   const { t } = useI18n();
   const [entries, setEntries] = useState<RecentEntry[] | null>(null);
   const [storage, setStorage] = useState(true);
@@ -162,13 +163,14 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
           view: { source, pick },
           plots: sessionPlots(edit),
           headline: headOf(edit.head),
+          ...(theoryAt !== null ? { workspace: 'theory' as const, ...(theoryAt ? { theoryTopic: theoryAt } : {}) } : {}),
         });
         const { st } = await recentStore();
         if ((await st.setSession(id, text).catch(() => 'none')) === 'quota') full();
       })();
     }, SAVE_MS);
     return () => clearTimeout(timer);
-  }, [x.phase, x.logs, x.edit, source, pick, tick, full]);
+  }, [x.phase, x.logs, x.edit, source, pick, theoryAt, tick, full]);
 
   const onOpened = useCallback((files: ReadonlyArray<File | FileInput>, payload: LogsPayload) => {
     const r = restore.current;

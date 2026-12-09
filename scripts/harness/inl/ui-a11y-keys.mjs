@@ -8,7 +8,7 @@
 
 import { showSweep } from './ui-overview.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
-import { openTheory } from './ui-theory.mjs';
+import { closeTheory, openTheory } from './ui-theory.mjs';
 
 /** Every focus stop from the top of the page, pressing Tab until the footer's last link or `max` presses. */
 async function tabWalk(page, max = 600) {
@@ -39,7 +39,8 @@ async function tabWalk(page, max = 600) {
         : el.closest('[data-testid=inl-dock-body]') ? 'dock'
         : el.closest('[data-testid=inl-charts]') ? 'charts'
         : el.closest('[data-testid=inl-toolbar]') ? 'toolbar'
-        : el.closest('[data-testid=inl-theory-panel]') ? 'theory'
+        : el.closest('[data-testid=inl-theory-view]') ? 'theory'
+        : el.closest('[data-testid=inl-analyser]') ? 'analyser'
         : el.closest('footer') ? 'footer'
         : el.closest('[data-testid=inl-title-bar]') ? 'title'
         : el.closest('[data-testid=inl-status-line]') ? 'status'
@@ -132,17 +133,23 @@ export async function areaA11yKeys(browser, base, flags, h) {
     if (!(await o.page.locator('[data-testid=inl-inspector]').isVisible())) await o.page.click('[data-testid=inl-toggle-left]');
     if (!(await o.page.locator('[data-testid=inl-dock-body]').count())) await o.page.click('[data-testid=inl-toggle-dock]');
     await o.page.click('[data-testid=inl-dock-tab-codes]');
-    // V1d: the theory is a panel over the rail, in the page's order after it, while open.
-    await openTheory(o.page);
-    await o.page.waitForTimeout(300);
     const stops = await tabWalk(o.page);
     const reached = new Set(stops.map((s) => s.where));
     const tids = new Set(stops.map((s) => s.tid));
-    const want = ['toolbar', 'inspector', 'charts', 'dock', 'theory', 'footer'];
+    const want = ['title', 'toolbar', 'inspector', 'charts', 'dock', 'footer'];
     const end = stops.at(-1)?.last === true;
-    ok(end && want.every((w) => reached.has(w)) && tids.has('inl-export-menu') && tids.has('inl-keys-open') && [...tids].some((t) => t.startsWith('inl-chart-tab-')) && tids.has('inl-chart'), `${theme}: Tab reaches the toolbar, the Export menu, the key map button, the Inspector, the chart tabs and the chart, the table and the theory and ends in the footer (no trap)`, `${stops.length} stops; reached ${[...reached].join(', ')}`);
-    const bad = stops.filter((s) => s.id !== 'body' && s.el && (!s.visible || s.ring < 3));
-    ok(bad.length === 0, `${theme}: every focus stop shows a focus ring of at least 3:1`, bad.length ? `${bad.length} without: ${bad.slice(0, 6).map((s) => `${s.id} (${s.ring}:1)`).join('; ')}` : `${stops.length} stops`);
+    ok(end && want.every((w) => reached.has(w)) && tids.has('inl-ws-analyser') && tids.has('inl-export-menu') && tids.has('inl-keys-open') && [...tids].some((t) => t.startsWith('inl-chart-tab-')) && tids.has('inl-chart'), `${theme}: Tab reaches the workspace tabs, the toolbar, the Export menu, the key map button, the Inspector, the chart tabs and the chart and the table and ends in the footer (no trap)`, `${stops.length} stops; reached ${[...reached].join(', ')}`);
+    // P3 (D49): on the Theory tab the walk goes title bar → the view (Back, contents, topics, citations) → footer, never
+    // into the analyser under it (inert).
+    await openTheory(o.page);
+    await o.page.waitForTimeout(300);
+    const tstops = await tabWalk(o.page);
+    const treached = new Set(tstops.map((s) => s.where));
+    const ttids = new Set(tstops.map((s) => s.tid));
+    ok(tstops.at(-1)?.last === true && treached.has('theory') && treached.has('title') && !['analyser', 'toolbar', 'inspector', 'charts', 'dock'].some((w) => treached.has(w)) && ttids.has('inl-theory-back') && ttids.has('inl-theory-toc'), `${theme}: on the Theory tab, Tab goes from the title bar through "← Back", the contents and the topics to the footer and never into the hidden analyser`, `${tstops.length} stops; reached ${[...treached].join(', ')}`);
+    await closeTheory(o.page);
+    const bad = [...stops, ...tstops].filter((s) => s.id !== 'body' && s.el && (!s.visible || s.ring < 3));
+    ok(bad.length === 0, `${theme}: every focus stop shows a focus ring of at least 3:1`, bad.length ? `${bad.length} without: ${bad.slice(0, 6).map((s) => `${s.id} (${s.ring}:1)`).join('; ')}` : `${stops.length + tstops.length} stops`);
     await o.context.close();
   }
 
@@ -185,10 +192,10 @@ export async function areaA11yKeys(browser, base, flags, h) {
     await check('key map');
     await pp.keyboard.press('Escape');
   }
-  await openTheory(pp, { phone: true });
+  await openTheory(pp);
   await pp.evaluate(() => document.querySelectorAll('#inl-theory details').forEach((d) => (d.open = true)));
   await check('theory');
-  await pp.click('[data-testid=inl-theory-close]');
+  await closeTheory(pp);
   await ph.context.close();
   const ad = await openThemed(h, browser, base, 'hc', '?inlFixture=adc', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await showFirstAdc(ad.page);

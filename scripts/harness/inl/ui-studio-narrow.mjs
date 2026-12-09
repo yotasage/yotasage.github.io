@@ -2,7 +2,7 @@
 // paired (the example when absent). H2a (D40): the headline strip (`inl-headline`, DAC static's six tiles) is the
 // stage's first row at every width: above the chart at 1000×800, where a press on a tile opens the Results rail, and
 // at 1440. At 390×844 the strip, then the chart (at least 300 px of canvas), both on screen without scrolling the page
-// or the stage; the Setup, Results, Dock and Theory sheets each open and close. Called by ui-studio.mjs (the strip's
+// or the stage; the Setup, Results and Dock sheets each open and close (P3: Theory is a tab in the top bar). Called by ui-studio.mjs (the strip's
 // own checks are area headline). V6b: the chart fills the stage below the headline, whose values are never cut; no
 // status chip is cut mid-word; the status note's × and an on More ▾ (its chart shown) read at 4.5:1 in Light.
 
@@ -164,21 +164,20 @@ export async function studioNarrow(browser, base, h, files, label) {
   ok(v6b.chartH >= 330 && v6b.gap <= 2 && v6b.labelsCut.length === 0 && v6b.rowsAligned && v6b.chipsCut.length === 0,
     `${label} 390×844: the chart fills the stage below the headline (≥ 330 px), whose values are whole and in line, and no status chip is cut mid-word`, JSON.stringify(v6b));
   const sheets = {};
-  for (const sheet of ['left', 'right', 'dock', 'theory']) {
+  for (const sheet of ['left', 'right', 'dock']) {
     await p.evaluate((q) => document.querySelector(q).click(), `[data-testid=inl-sheet-${sheet}]`);
     await p.waitForTimeout(300);
     sheets[sheet] = await p.evaluate((sheet) => {
-      const sel = { left: '[data-testid=inl-left]', right: '[data-testid=inl-results]', dock: '[data-testid=inl-dock]', theory: '[data-testid=inl-theory-panel]' }[sheet];
+      const sel = { left: '[data-testid=inl-left]', right: '[data-testid=inl-results]', dock: '[data-testid=inl-dock]' }[sheet];
       const el = document.querySelector(sel);
       if (!el || !el.getClientRects().length) return null;
       const b = el.getBoundingClientRect();
       return b.height > 100 && b.top >= 0 && b.bottom <= innerHeight + 1 && b.width >= innerWidth - 2;
     }, sheet);
-    if (sheet === 'theory') await p.click('[data-testid=inl-theory-close]');
-    else await p.evaluate((q) => document.querySelector(q).click(), `[data-testid=inl-sheet-${sheet}]`);
+    await p.evaluate((q) => document.querySelector(q).click(), `[data-testid=inl-sheet-${sheet}]`);
     await p.waitForTimeout(200);
   }
-  ok(Object.values(sheets).every(Boolean), `${label} 390×844: the Setup, Results, Dock and Theory sheets each open over the screen's width`, JSON.stringify(sheets));
+  ok(Object.values(sheets).every(Boolean), `${label} 390×844: the Setup, Results and Dock sheets each open over the screen's width (P3: the theory is a tab in the top bar)`, JSON.stringify(sheets));
   await p.click('[data-testid=inl-head-tile][data-fig=inl]');
   await p.waitForTimeout(300);
   const res = await p.evaluate(() => document.querySelector('[data-testid=inl-sheet-right]')?.getAttribute('aria-expanded'));

@@ -140,3 +140,31 @@ test('ADC tests: the kept settings keep the typed tests by log id and read them 
   const bad = parseStoredSettings(JSON.stringify({ v: 1, stages: {}, flagsIn: false, adc: { a: { mode: 3, input: null } } }));
   assert.ok(bad && !bad.ok && /stored\.adc/.test(why(bad)), bad ? why(bad) : '');
 });
+
+test('P3 (D49): the workspace is written only on the Theory tab, read leniently, and older files keep their bytes', () => {
+  const older = sessionText(session());
+  assert.equal(older.includes('workspace'), false, 'saved on the analyser: no workspace field');
+  const r0 = parseSession(older);
+  assert.ok(r0.ok, why(r0));
+  assert.deepEqual(Object.keys(r0.value), ['kind', 'v', 'saved', 'files', 'logs', 'edit', 'view'], 'an older file reads as before, with no workspace');
+  const again = sessionText(r0.value);
+  assert.equal(again.includes('workspace'), false);
+  assert.equal(sessionText((parseSession(again) as { value: SessionV1 }).value), again, 'saved again it is the same text, byte for byte');
+  const onTab = sessionText({ ...session(), workspace: 'theory', theoryTopic: 'bits' });
+  const r1 = parseSession(onTab);
+  assert.ok(r1.ok, why(r1));
+  assert.equal(r1.value.workspace, 'theory');
+  assert.equal(r1.value.theoryTopic, 'bits');
+  assert.ok(sessionText(r1.value).endsWith('"workspace": "theory",\n "theoryTopic": "bits"\n}\n'), 'written back last, as read');
+  const top = parseSession(sessionText({ ...session(), workspace: 'theory' }));
+  assert.ok(top.ok);
+  assert.equal(top.value.workspace, 'theory');
+  assert.equal('theoryTopic' in top.value, false);
+  for (const bad of [{ workspace: 'analyser' }, { workspace: 3 }, { workspace: 'theory', theoryTopic: '<b>' }, { theoryTopic: 'bits' }]) {
+    const o = { ...JSON.parse(older), ...bad };
+    const r = parseSession(JSON.stringify(o));
+    assert.ok(r.ok, `a bad workspace never refuses the file: ${JSON.stringify(bad)}`);
+    assert.equal(r.value.workspace === 'theory', bad.workspace === 'theory');
+    assert.equal('theoryTopic' in r.value, false);
+  }
+});

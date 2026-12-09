@@ -121,7 +121,7 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   tiles grow to their text, so nothing is cut (the row scrolls instead); the whole words are in the title and read by
   screen readers.
 - **Phone:** the headline strip (one row, swiped), then the chart full width with its strip (tabs in one row, the menus
-  and tools under them); the status note keeps two lines beside "Details"; Setup, Results, Dock and Theory as sheets from the bottom bar (plotter design.md §9); 40 px
+  and tools under them); the status note keeps two lines beside "Details"; Setup, Results and Dock as sheets from the bottom bar (plotter design.md §9), Theory the top bar's tab (P3); 40 px
   targets; no hover-only controls.
 
 ## Words

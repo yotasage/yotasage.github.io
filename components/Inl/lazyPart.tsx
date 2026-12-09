@@ -14,7 +14,7 @@ import { SHOW_AFTER_MS } from '../../lib/waits/registry';
 import s from '../../styles/InlShell.module.css';
 
 /** A part's name: its words are `inl.part.<name>` ("the chart"), in lib/ui/i18n/inl.ts. */
-export type PartName = 'more' | 'adc' | 'keys' | 'dock' | 'colour' | 'setup' | 'head' | 'headEdit' | 'notes';
+export type PartName = 'more' | 'adc' | 'keys' | 'dock' | 'colour' | 'setup' | 'head' | 'headEdit' | 'notes' | 'theory';
 
 export interface Part<T> {
   readonly name: PartName;
@@ -23,6 +23,8 @@ export interface Part<T> {
   load(): Promise<T>;
   /** Called once each when the module arrives (however it was asked for). */
   readonly onLoad: Set<() => void>;
+  /** P3: false for a part `prefetchParts` leaves alone (the theory, with KaTeX: loaded only when the tab opens). */
+  readonly idle: boolean;
 }
 
 const all: Part<unknown>[] = [];
@@ -33,12 +35,13 @@ function slowMs(): number {
   return Number.isFinite(v) && v > 0 ? Math.min(v, 10000) : 0;
 }
 
-export function part<T>(name: PartName, load: () => Promise<T>): Part<T> {
+export function part<T>(name: PartName, load: () => Promise<T>, idle = true): Part<T> {
   let promise: Promise<T> | null = null;
   const p: Part<T> = {
     name,
     mod: null,
     onLoad: new Set(),
+    idle,
     load: () =>
       (promise ??= (async () => {
         const d = slowMs();
@@ -142,7 +145,7 @@ export function prefetchPart(p: Part<unknown>): void {
 export function prefetchParts(): () => void {
   if (slowMs()) return () => {};
   const go = () => {
-    for (const p of all) if (!p.mod) p.load().catch(() => {});
+    for (const p of all) if (!p.mod && p.idle) p.load().catch(() => {});
   };
   const w = window as Window & { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
   if (w.requestIdleCallback) {

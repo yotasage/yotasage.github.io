@@ -29,7 +29,7 @@ export interface ExportMessage {
   link?: string;
 }
 
-export function useSessionFile(x: InlSession, applyView: (v: SessionView) => void) {
+export function useSessionFile(x: InlSession, applyView: (v: SessionView, s: SessionV1) => void) {
   const { t } = useI18n();
   const [msg, setMsg] = useState<ExportMessage | null>(null);
   const pending = useRef<{ s: SessionV1; name: string; label?: string; done?: string; dropped?: string[] } | null>(null);
@@ -61,7 +61,7 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView) => voi
     cur.commit(p.label ?? t('inl.exp.undoSession', { name: p.name }), { ...m.remapEdit(p.s, cur.logs.parts), ...(plots ? { plots } : {}), ...(head ? { head } : {}) });
     if (hl) setHeadFlags({ collapsed: hl.collapsed, meter: hl.meter });
     if (sp) setViews(viewsFrom(sp.views));
-    viewRef.current(p.s.view);
+    viewRef.current(p.s.view, p.s);
     const dropped = [...(p.dropped ?? []), ...(hl?.dropped ?? [])];
     const done = p.done ?? t('inl.exp.sessionApplied', { name: p.name });
     setMsg({ kind: 'info', text: dropped.length ? `${done} ${t('inl.head.droppedFile', { name: p.name, parts: dropped.join(', ') })}` : done });

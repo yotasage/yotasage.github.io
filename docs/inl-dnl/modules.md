@@ -63,8 +63,8 @@ The ADC tests (L11a, engine): in [modules-adc.md](modules-adc.md).
 
 ## components/Inl/, pages/inl-dnl/, styles/
 
-In [modules-page.md](modules-page.md) (split in step L7b) and [modules-page-theory.md](modules-page-theory.md) (the route, the theory and its panel, the headline strip; split in step V1d).
+In [modules-page.md](modules-page.md) (split in step L7b), [modules-page-theory.md](modules-page-theory.md) (the route, the theory and its tab, the headline strip; split in step V1d) and [modules-page-dock.md](modules-page-dock.md) (the dock, the overview, the shell's styles, the ADC test; split in step P3).
 
 ## scripts/harness/inl/
 
-In [modules-harness.md](modules-harness.md) (split in step L13b).
+In [modules-harness.md](modules-harness.md) (split in step L13b) and [modules-harness-ui.md](modules-harness-ui.md) (the browser areas' files; split in step P3).

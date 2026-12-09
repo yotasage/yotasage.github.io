@@ -1,7 +1,7 @@
 /**
  * L14a: the theory's topics (components/Inl/Theory.tsx) and which topic each short line on the page links to: the
  * summary tiles (ResultTiles.tsx), the ADC box's tiles (AdcBox.tsx) and the hints (HintList.tsx). A link is a plain
- * `#inl-theory-<topic>` anchor; V1d: useTheoryPanel.ts opens the Theory panel at the topic when one is followed.
+ * `#inl-theory-<topic>` anchor; P3 (D49): useTheoryTab.ts opens the Theory tab at the topic when one is followed.
  */
 import type { HintKey } from '../../lib/inl/hints';
 

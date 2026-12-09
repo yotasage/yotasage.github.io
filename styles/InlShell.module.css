@@ -26,9 +26,12 @@
 }
 
 /* ---- Title bar ---- */
+/* P3 (D49): three columns, so the workspace tabs sit in the middle of the bar; on a phone the sides take what they
+   need and the tabs the middle of the rest. */
 .titleBar {
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: var(--pl-space-2);
   flex: 0 0 auto;
@@ -69,12 +72,75 @@
   color: var(--pl-ink);
 }
 
+.titleLeft {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
 .appTitle {
   margin: 0;
   font-size: var(--pl-text-head);
   font-weight: 600;
   letter-spacing: 0.02em;
   white-space: nowrap;
+}
+
+.titleShort {
+  display: none;
+}
+
+/* Below about 420 px the title shortens; the full name stays for screen readers. */
+@media (max-width: 419.98px) {
+  .titleLong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .titleShort {
+    display: inline;
+  }
+}
+
+/* P3 (D49): the workspace tabs (components/UI/PillTabs.tsx, as the plotter's title bar sizes them). */
+.titleTabs {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.titleTabs [role='tablist'] {
+  padding: 2px;
+  gap: 2px;
+}
+
+.titleTabs [role='tab'] {
+  height: auto;
+  min-height: 24px;
+  padding: 0 var(--pl-space-2);
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+}
+
+/* The chosen tab's border in the accent (D50, as the chart tabs): PillTabs' own fill is 1.1–1.2 to 1 on its well. */
+.titleTabs [role='tab'][aria-selected='true'] {
+  border-color: var(--pl-accent);
+}
+
+.shell[data-mode='phone'] .titleBar {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--pl-space-1);
+  padding-left: var(--pl-space-2);
+  padding-right: var(--pl-space-2);
+}
+
+.shell[data-mode='phone'] .titleTabs [role='tab'] {
+  min-height: 32px;
 }
 
 .sessionName {
@@ -93,8 +159,31 @@
 .titleRight {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--pl-space-1);
-  margin-left: auto;
+  min-width: 0;
+}
+
+/* P3 (D49): under the title bar, the analyser (.work) and the Theory tab's view over it (InlTheory.module.css .view).
+   While Theory shows, the analyser stays laid out (its canvases keep their size, so nothing is asked of the worker)
+   but hidden and inert. */
+.below {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.work {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.work[data-off] {
+  visibility: hidden;
 }
 
 .segmented {
@@ -715,67 +804,6 @@
   color: var(--pl-danger);
 }
 
-/* ---- V1d (D33): the Theory panel over the Results rail (TheoryPanel.tsx), at least 480 px, so the chart stays in
-   view beside it; Full width covers the row; on a phone it covers the screen ---- */
-.theoryPanel {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 40;
-  display: flex;
-  flex-direction: column;
-  width: max(480px, var(--inl-right, 280px));
-  max-width: 100%;
-  border-left: 1px solid var(--pl-line);
-  background: var(--pl-panel);
-  box-shadow: var(--pl-shadow-float);
-}
-
-.theoryPanel[data-wide] {
-  left: 0;
-  width: auto;
-}
-
-.theoryHead {
-  display: flex;
-  align-items: center;
-  gap: var(--pl-space-1);
-  flex: 0 0 auto;
-  min-height: 40px;
-  padding: 0 var(--pl-space-2) 0 var(--pl-space-3);
-  border-bottom: 1px solid var(--pl-line);
-}
-
-.theoryTitle {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--pl-text-head);
-  font-weight: 600;
-}
-
-.theoryTitle:focus {
-  outline: none;
-}
-
-.theoryTitle:focus-visible {
-  outline: 2px solid var(--pl-focus);
-  outline-offset: 2px;
-}
-
-.theoryBody {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.theoryLoading {
-  margin: var(--pl-space-3);
-  color: var(--pl-ink-2);
-}
-
 /* V6d: a part loaded on first use, in its place while it loads (lazyPart.tsx). */
 .partLoading {
   margin: var(--pl-space-3);
@@ -790,15 +818,6 @@
   height: 28px;
   border: 1px dashed var(--pl-line-strong);
   border-radius: var(--pl-radius-s);
-}
-
-.shell[data-mode='phone'] .theoryPanel {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  width: auto;
-  padding-top: env(safe-area-inset-top);
-  border: 0;
 }
 
 /* V1d (D28): on a phone the chart (its strip and 300–360 px) comes first; the stage scrolls for the rest. V6b: the

@@ -1,8 +1,10 @@
 /**
  * L6a: the analyser's slim title bar, copied as a pattern from components/Plotter/PlotterTitleBar.tsx (U1b): skip
  * link, home link, "INL & DNL analyser" and the session name, and the site's theme, language, command palette and
- * settings controls in the studio's style. V1d (D33): the Theory button (`inl-theory-open`) opens and closes the
- * Theory panel.
+ * settings controls in the studio's style. P3 (D49, as the FFT's U7): the centred workspace tabs "Analyser · Theory"
+ * (the site's PillTabs, imported unchanged as ToolHeader does; `inl-ws-analyser`, `inl-ws-theory`) in place of V1d's
+ * Theory button, also on a phone; below about 420 px the title shortens to "INL & DNL" (the full name kept for screen
+ * readers). The skip link goes to the shown workspace.
  */
 import Link from 'next/link';
 import { useRef } from 'react';
@@ -12,10 +14,15 @@ import { useI18n } from '../../lib/ui/i18n';
 import { useSettingsModal } from '../../lib/ui/settingsModal';
 import { useTheme, type ResolvedTheme } from '../../lib/ui/theme';
 import HomeIcon from '../icons/home';
+import PillTabs from '../UI/PillTabs';
+import type { PillTabItem } from '../UI/PillTabs';
+import type { InlWorkspace } from './useTheoryTab';
 import { IconGear, IconMoon, IconSearch, IconSun } from './InlIcons';
 import s from '../../styles/InlShell.module.css';
 
-export default function InlTitleBar({ sessionName, theoryOpen, onTheory }: { sessionName: string | null; theoryOpen: boolean; onTheory(from: HTMLElement): void }) {
+const tabTestId = (id: InlWorkspace) => ({ 'data-testid': `inl-ws-${id}` });
+
+export default function InlTitleBar({ sessionName, ws, onWs }: { sessionName: string | null; ws: InlWorkspace; onWs(ws: InlWorkspace): void }) {
   const { t, locale, toggleLocale } = useI18n();
   const { theme, setTheme, mounted } = useTheme();
   const { open: paletteOpen, openPalette } = useCommandPalette();
@@ -25,7 +32,7 @@ export default function InlTitleBar({ sessionName, theoryOpen, onTheory }: { ses
   const active: ResolvedTheme | null = mounted ? theme : null;
 
   const skip = (e: ReactMouseEvent<HTMLAnchorElement>) => {
-    const target = document.getElementById('main-content');
+    const target = document.getElementById(ws === 'theory' ? 'inl-ws-panel-theory' : 'main-content');
     if (!target) return;
     e.preventDefault();
     if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
@@ -37,19 +44,28 @@ export default function InlTitleBar({ sessionName, theoryOpen, onTheory }: { ses
     { id: 'hc', label: t('theme.hc'), icon: <span className={`${s.hcLabel} ${s.glyphText}`} data-text="HC" /> },
   ];
   const langLabel = locale === 'en' ? t('header.switchToNb') : t('header.switchToEn');
+  const tabs: PillTabItem<InlWorkspace>[] = [
+    { id: 'analyser', label: t('inl.ws.analyser') },
+    { id: 'theory', label: t('inl.ws.theory') },
+  ];
 
   return (
     <header className={`${s.titleBar} ds-no-print`} data-testid="inl-title-bar">
       <a href="#main-content" className={s.skipLink} onClick={skip}>{t('common.skipToContent')}</a>
-      <Link href="/" className={s.homeLink} aria-label={t('header.homeAria')} title={t('header.homeAria')} data-testid="inl-home">
-        <HomeIcon width={14} height={15} color="currentColor" />
-      </Link>
-      <h1 className={s.appTitle}>{t('inl.title')}</h1>
-      {sessionName ? <span className={s.sessionName} title={sessionName}>{sessionName}</span> : null}
+      <div className={s.titleLeft}>
+        <Link href="/" className={s.homeLink} aria-label={t('header.homeAria')} title={t('header.homeAria')} data-testid="inl-home">
+          <HomeIcon width={14} height={15} color="currentColor" />
+        </Link>
+        <h1 className={s.appTitle}>
+          <span className={s.titleLong}>{t('inl.title')}</span>
+          <span className={s.titleShort} aria-hidden="true">{t('inl.ws.short')}</span>
+        </h1>
+        {sessionName ? <span className={s.sessionName} title={sessionName}>{sessionName}</span> : null}
+      </div>
+      <div className={s.titleTabs} data-testid="inl-ws-tabs">
+        <PillTabs items={tabs} value={ws} onChange={onWs} ariaLabel={t('inl.ws.nav')} size="sm" idPrefix="inl-ws" tabProps={tabTestId} />
+      </div>
       <div className={s.titleRight}>
-        <button type="button" className={`${s.titleBtn} ${s.hideOnPhone}`} onClick={(e) => onTheory(e.currentTarget)} aria-pressed={theoryOpen} aria-haspopup="dialog" title={t('inl.th.title')} data-testid="inl-theory-open">
-          {t('inl.theory.open')}
-        </button>
         <div className={`${s.segmented} ${s.hideOnPhone}`} role="group" aria-label={t('header.themeSelector')}>
           {themes.map((th) => (
             <button key={th.id} type="button" className={s.segBtn} aria-label={th.label} title={th.label} aria-pressed={active === th.id} onClick={() => setTheme(th.id)}>

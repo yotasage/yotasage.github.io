@@ -3,7 +3,7 @@
 The tool is at [/inl-dnl/main](https://yotasage.github.io/inl-dnl/main). It runs in your browser; the files you open
 never leave your device. This page is for a visitor: what the tool does, how to do the main tasks, and where its limits
 are. The plan and the build notes are in [plan.md](plan.md); the theory with its sources is on the page itself, in the
-Theory panel (the **Theory** button in the title bar; on a phone the Theory button at the bottom), and every claim it
+**Theory** tab (the tabs **Analyser · Theory** in the middle of the title bar, also on a phone), and every claim it
 makes is listed in [claims.md](claims.md).
 
 ## What it does
@@ -25,9 +25,9 @@ stepped tests.
    missing codes, monotonic or not, offset and gain error, LSB) and on the charts in the middle: the strip above them
    has Transfer, INL, DNL, the DNL histogram and, under **More ▾**, the rest.
 4. Click a code on a chart or on the Sweep to pick it; it is marked everywhere, and its row shows in the rail.
-5. A figure's name in the Results rail, and the small "i" beside it, open the Theory panel at the topic that explains
-   it, over the rail, with the chart still in view beside it. Escape or × closes it; **Full width** gives it the whole
-   row.
+5. A figure's name in the Results rail, and the small "i" beside it, open the **Theory** tab at the topic that explains
+   it. Escape, **← Back to the analyser**, the **Analyser** tab or the browser's Back brings you back to the analyser
+   exactly as you left it. A link to `#theory` (or to a topic, such as `#inl-theory-bits`) opens the tab.
 6. The **headline** above the chart shows the shown source's main figures in large type (DAC static: max |INL|, max
    |DNL|, monotonic, missing codes, offset and gain error; an ADC log ADC static). Each is a pointer to its row in the
    Results rail: click it to open the rail there, with the row flashed. A "—" says why that figure is not computed.

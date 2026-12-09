@@ -15,6 +15,7 @@ import type { SceneFont } from '../../lib/plotter/scene/font';
 import type { InlNote, NoteMeasure } from '../../lib/inl/plot/annotate';
 import type { PlotNote, PlotsState, PlotWords } from '../../lib/inl/plot/plotState';
 import { NOTES } from './notesPart';
+import { theoryShown } from './useTheoryTab';
 
 /** A change of the notes, as the page's commit takes it (one undo entry): its label in the page's words, and the change. */
 export type NoteCommit = (label: (t: PlotWords) => string, next: (p: PlotsState) => PlotsState) => void;
@@ -148,7 +149,8 @@ const inField = (el: EventTarget | null): boolean =>
 /** Delete or Backspace deletes the selected note, Escape lets it go (not while typing). Returns the cleanup. */
 export function installNoteKeys(): () => void {
   const down = (e: KeyboardEvent) => {
-    if (!selected || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || inField(e.target)) return;
+    // P3 (D49): nothing while the Theory tab shows.
+    if (!selected || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || inField(e.target) || theoryShown()) return;
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       // A note is only selected once the part `notes` is there.

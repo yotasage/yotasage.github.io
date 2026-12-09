@@ -1,7 +1,8 @@
 // Area `inventory` of npm run ui (step V1d of docs/inl-dnl/milestones-2.md; notes-V0.md §2 and §7): every control and
 // readout of R1's page (each test id its components rendered at commit 0ddd8dfb, and the Results tiles' rows by
 // `data-k`) is found in its new place after phase 5's moves: the title bar, the toolbar, Logs & Setup, the stage,
-// the Results rail, the dock, the status line, the Theory panel, the key map, a menu, or the phone bar. Each item is
+// the Results rail, the dock, the status line, the Theory tab (P3; the Theory panel until then), the key map, a menu,
+// or the phone bar. P3 (D49) also lists the workspace tabs and the Theory tab's own ids. Each item is
 // revealed the way a visitor reaches it (a menu, a tab, a dock tab, Show ▾, the Sweep tab, the ADC or drift fixture,
 // a phone); the ids that were merged away (two in V1d, the Sweep's Show all, + and − in V6a) name their replacement. Items that only show in a passing state (a
 // wait, an error, a failed file, a hover, the recent logs) are found in the components' source and name the area
@@ -25,7 +26,7 @@ const PLACES = {
   rail: 'inl-results',
   dock: 'inl-dock',
   status: 'inl-status-line',
-  theory: 'inl-theory-panel',
+  theory: 'inl-theory-view',
   keys: 'inl-keys',
   phone: 'inl-phone-nav',
   shell: 'inl-shell',
@@ -41,7 +42,7 @@ const ITEMS = [
   ['inl-shell', 'page', 'start'],
   ...['inl-file-input', 'inl-status-note', 'inl-status-note-more', 'inl-splitter-', 'inl-dock'].map((id) => [id, 'shell', 'start']),
   ['inl-status-note-detail', 'shell', 'note'],
-  ...['inl-home', 'inl-lang'].map((id) => [id, 'title', 'start']),
+  ...['inl-home', 'inl-lang', 'inl-ws-analyser', 'inl-ws-theory'].map((id) => [id, 'title', 'start']),
   ['inl-title-bar', 'shell', 'start'],
   ...['inl-file-menu', 'inl-export-menu', 'inl-undo', 'inl-redo', 'inl-keys-open', 'inl-toggle-left', 'inl-toggle-right'].map((id) => [id, 'toolbar', 'start']),
   ...['inl-toolbar', 'inl-stage', 'inl-status-line'].map((id) => [id, 'shell', 'start']),
@@ -85,7 +86,8 @@ const ITEMS = [
   ['inl-export-msg', 'toolbar', 'export-msg'],
   // The key map and the theory.
   ['inl-keys', 'shell', 'keys'],
-  ...['inl-theory', 'inl-theory-eq', 'inl-theory-refs'].map((id) => [id, 'theory', 'theory']),
+  ...['inl-theory', 'inl-theory-eq', 'inl-theory-refs', 'inl-theory-back', 'inl-theory-toc', 'inl-theory-column'].map((id) => [id, 'theory', 'theory']),
+  ['inl-theory-view', 'shell', 'theory'],
   // The ADC fixture: the ADC log's charts on the stage, its figures in the rail, its settings and codes.
   ['inl-adc', 'stage', 'adc', '[data-testid=inl-charts][data-adc]'],
   ['inl-adc-log', 'toolbar', 'adc', '[data-testid=inl-chart-source] option[data-adc]'],

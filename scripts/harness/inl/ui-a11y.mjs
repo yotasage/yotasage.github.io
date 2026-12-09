@@ -2,7 +2,7 @@
 // axe-core (harness only, MPL-2.0, never served; loaded by path from the plotter harness's node_modules as
 // playwright-core is) scans, in Light, Dark and High Contrast: the shell with the owner's A0/B0 (the example where they
 // are missing) and every Inspector section open, every dock tab, every chart tab, the Export menu, the key map, the
-// Theory panel opened, and the ADC box (`?inlFixture=adc`) with both its charts: no serious or critical violation; moderate
+// Theory tab opened (P3; the Theory panel until then), and the ADC box (`?inlFixture=adc`) with both its charts: no serious or critical violation; moderate
 // and minor ones are NOTEs by rule id. Contrast, read from the computed styles in every theme: the theory's citation
 // links ≥ 4.5:1 on their background and ≥ 3:1 against the text around them, the chart tokens (ink ≥ 4.5:1, accent,
 // axis and bad ≥ 3:1 on --pl-canvas), and every chart canvas painted in --pl-canvas, also after a theme switch without
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { areaA11yKeys } from './ui-a11y-keys.mjs';
 import { showSweep } from './ui-overview.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
-import { openTheory } from './ui-theory.mjs';
+import { closeTheory, openTheory } from './ui-theory.mjs';
 import { headEditA11y } from './ui-headedit.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -221,12 +221,12 @@ export async function areaA11y(browser, base, flags, h) {
       keysHard = await scan(page, theme, 'key map');
       await page.keyboard.press('Escape');
     }
-    // The theory (V1d: the panel over the rail), every topic open; its citation links against their background and
-    // the text around them.
+    // The theory (P3: the Theory tab, the tabs in the title bar scanned with it), every topic open; its citation links
+    // against their background and the text around them.
     await openTheory(page);
     await page.evaluate(() => document.querySelectorAll('#inl-theory details').forEach((d) => (d.open = true)));
     await settle(page, 300);
-    const theoryHard = await scan(page, theme, 'theory', '[data-testid=inl-theory-panel]');
+    const theoryHard = (await scan(page, theme, 'theory', '[data-testid=inl-theory-view]')) + (await scan(page, theme, 'workspace tabs', '[data-testid=inl-title-bar]'));
     const cites = await page.evaluate(() => {
       const A = window.__a11y;
       return [...document.querySelectorAll('#inl-theory a[href^="#ref-"]')].map((a) => {
@@ -241,7 +241,7 @@ export async function areaA11y(browser, base, flags, h) {
     const minBg = Math.min(...cites.map((c) => c.bg));
     const apart = cites.every((c) => c.text >= 3 || c.underline);
     ok(cites.length > 0 && minBg >= 4.5 && apart, `${theme}: the theory's citation links are ≥ 4.5:1 on their background and stand apart from the text (≥ 3:1 or underlined)`, `${cites.length} links, min ${minBg.toFixed(2)}:1, against text ${Math.min(...cites.map((c) => c.text)).toFixed(2)}:1, underlined ${cites.filter((c) => c.underline).length}`);
-    await page.click('[data-testid=inl-theory-close]');
+    await closeTheory(page);
     // Chart tokens and canvases (the Results chart, the overview).
     await page.click('[data-testid=inl-chart-tab-inl]').catch(() => {});
     await settle(page, 400);

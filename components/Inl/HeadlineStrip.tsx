@@ -35,6 +35,7 @@ import { headTiles, setHeadFlags } from './headState';
 import type { InlSession } from './useInlSession';
 import type * as HeadEditModule from './HeadlineEdit';
 import { part, PartLoading, usePart } from './lazyPart';
+import { theoryShown } from './useTheoryTab';
 import h from '../../styles/InlHeadline.module.css';
 import m from '../../styles/InlHeadMeter.module.css';
 
@@ -387,7 +388,8 @@ export default function HeadlineStrip({ x, doc, input, phone, openRail, sources,
     }
     // Before the page's own Escape (the pick, fullscreen), not while typing or with Customize… or a menu open.
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || openRef.current || (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable=true]')) return;
+      // P3 (D49): not while the Theory tab shows (its Escape returns to the analyser).
+      if (e.key !== 'Escape' || e.defaultPrevented || openRef.current || theoryShown() || (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable=true]')) return;
       e.preventDefault();
       setHeadFlags({ meter: false });
     };
