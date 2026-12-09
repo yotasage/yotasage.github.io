@@ -1,5 +1,14 @@
 # INL & DNL analyser: coordinator's hand-over
 
+**2026-12-09, late evening: phase 7 is finished** (coordinator `yotasage-github-io-77`). Steps after P6a: P6b-1
+`65047b4b`, P6b-2 `3bdf9d2a`, P6c-1 `7393e7b4` (B-JS 116.1), P6c-2 `d4c2d6f9` (the dialog), P7 `a44cf793` (leader
+rule flipped, shots and contrast over the new parts; whole `npm run ui` 1501 PASS, B-JS 116.6 kB, `npm run verify`
+passes); "State at the end of phase 7" in plan.md. No agent running, watchdog cancelled. Nothing pushed: `main`
+(4f313904, phases 1–6) and `inl-dnl-2` both wait for the owner. Open with the owner: pushing `main`, merging
+`inl-dnl-2` after their test, P0's Q1–Q5, BL450–BL461, the Breadboard reminder from 2026-12-14. Timing-only tests
+(the plotter's `specFrame.test.ts` "slices stay short", the harness's B-SETTING and event-loop budgets) fail now and
+then under other sessions' CPU load and pass alone. FFT (-49) is told the leader flip is in.
+
 **2026-12-09, late night: hand-over from `yotasage-github-io-9b` back to `yotasage-github-io-77`** (the owner's
 word). Branch `inl-dnl-2` at `19f79492` plus this note; tree clean but for `AGENTS.md` (leave it uncommitted).
 `main` is at `4f313904` locally, **not pushed**: the owner has been asked several times whether to push (it deploys
