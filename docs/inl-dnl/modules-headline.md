@@ -61,6 +61,42 @@ Part of [modules.md](modules.md). The model of step H1 ([milestones-3.md](milest
   and carry `data-v`; the report's summary shows it too. InlShell.module.css clamps the status note to two lines on a
   phone (`.noteText`, `data-more` while "Details" is open).
 
+## The page (H2b)
+
+- [headState.ts](../../components/Inl/headState.ts) (first load): the views outside undo (`HeadFlags` collapsed and
+  meter: `setHeadFlags`, `useHeadFlags`), `headTiles(doc)` (the doc without its views), `headOf(head, flags)` (the
+  whole doc that is kept and written to a session file).
+- useInlSession.ts: `InlEditState.head` holds the tiles, units, limits, reference and `chosen` (each change one undo
+  entry; a change of only it or the looks analyses nothing again); `setBaseHead(doc)` puts the kept strip in the edit
+  when the page opens (no entry); Close all and `setBase` keep it. session.ts's `sessionText` leaves `head` out of
+  the file's `edit` (the file has the whole doc once, in `headline`); `sessionHead(s, ids)` gives the file's tiles,
+  views and what `withSources` dropped. useSessionFile.ts applies it with the file's edits (one undo entry; a file
+  without one keeps the page's) and names every dropped part in its message (`inl.head.droppedFile`); exportRun.ts
+  and useInlMemory.ts write `headline: headOf(edit.head)`.
+- HeadlineSlot.tsx: `useHeadDoc(x, note)` → the doc (kept record read once into `setBaseHead` and the flags, dropped
+  parts named once through `note`, the toolbar's message; each change kept); `HeadToggle` sets the flag; `HEAD` is
+  exported for the rail's pins.
+- HeadlineStrip.tsx (chunk `head`): `headEdit(x, t, edit, kind)` (collapse and meter set the flags; a preset or the
+  reference edits the strip itself, anything else the strip shown on `kind`; `editHead`, then one `commitWith` labelled
+  `headUndoLabel`); `Pin` (`inl-pin-<fig>`, `aria-pressed` while the figure is on the strip shown for the kind; the
+  rail draws it once the chunk is there: ResultsRail.tsx `usePart(HEAD, false)`, open groups only, every row whose key
+  `figOf` maps); tiles in a `.cell` with their ⋮ (`inl-head-menu`, `data-fig`, also the cell's context menu), the
+  verdict word (`inl-head-verdict`, Pass or Fail) before the limit in the sub-line (`inl-head-sub`), and Customize…
+  (`inl-head-customize`, `data-preset` auto/dac/adc/production/custom, its name says the preset) at the strip's end,
+  outside the row that scrolls; both open the part `headEdit`.
+- [HeadlineEdit.tsx](../../components/Inl/HeadlineEdit.tsx) (part `headEdit`): `Pop` (fixed under its anchor, portalled
+  into the studio shell for the theme's tokens, Escape and a press outside close it, Tab kept inside a dialog, arrows
+  in a menu); Customize… (`inl-head-cz`: radios `inl-head-preset-auto|dac|adc|production|custom`, the list
+  `inl-head-cz-list` of `li[data-fig]` with `data-on` for the strip's own, `inl-head-cz-tick`, `-drag` (pointer drag
+  and ArrowUp/Down), `-up`, `-down`, `-unit`; `inl-head-reset`); the tile menu (`inl-head-menu-list`, items
+  `inl-head-menu-unit-<u>`, `-left`, `-right`, `-remove`, `-limit`, `-customize`); Limit… (`inl-head-limit`, fields
+  `inl-head-limit-lo|hi|mono`, `-set`, `-clear`, `-cancel`; INL and DNL commit the Inspector's `stages.limits` with
+  its own undo words).
+- config.ts (H2b): `chosen` (DAC static chosen or reached by an edit shows as it is on an ADC log), `autoHead`
+  (By source), `shownTiles` (moved from view.ts, which re-exports it), `figOf(kind, rowKey)`, the preset `auto`.
+- Styles: the cell, ⋮, Customize…, verdict colours (`color-mix` of good/bad with ink, ≥ 4.5:1 in every theme) and the
+  pin in InlHeadline.module.css; the editors in [InlHeadEdit.module.css](../../styles/InlHeadEdit.module.css).
+
 ## Words
 
 - [lib/ui/i18n/inlHead.ts](../../lib/ui/i18n/inlHead.ts) / `inlHeadNb.ts` (first load, registered by

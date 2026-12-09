@@ -24,6 +24,7 @@ import type { InlSession } from './useInlSession';
 import { sessionModule, type useSessionFile } from './useSessionFile';
 import { sessionPlots } from './plotLooks';
 import { keptLooks, setKeptLooks } from '../../lib/inl/memory/prefs';
+import { headOf } from './headState';
 
 type RecentModule = typeof import('../../lib/inl/memory/recent');
 let storeP: Promise<{ m: RecentModule; st: RecentStore }> | null = null;
@@ -160,6 +161,7 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
           edit,
           view: { source, pick },
           plots: sessionPlots(edit),
+          headline: headOf(edit.head),
         });
         const { st } = await recentStore();
         if ((await st.setSession(id, text).catch(() => 'none')) === 'quota') full();

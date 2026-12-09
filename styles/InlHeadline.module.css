@@ -6,6 +6,7 @@
 .strip,
 .slot {
   position: relative;
+  display: flex;
   flex: 0 0 auto;
   height: 76px;
   box-sizing: border-box;
@@ -26,10 +27,12 @@
 
 .row {
   display: flex;
-  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 4px;
   height: 100%;
   box-sizing: border-box;
-  padding: 6px var(--pl-space-2);
+  padding: 6px 4px 6px var(--pl-space-2);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -41,21 +44,29 @@
 }
 
 .strip[data-phone] .row {
-  padding: 5px var(--pl-space-2);
+  padding: 5px 4px 5px var(--pl-space-2);
   scroll-snap-type: x mandatory;
   scroll-padding: 0 var(--pl-space-2);
 }
 
-/* A tile: as wide as its value needs (at least 104 px), sharing what is left; the label and sub-line never widen it
-   (width 0, min-width 100 %) and end in an ellipsis with the whole text in the title. */
-.tile {
-  display: block;
+/* H2b: a tile and its ⋮ share a cell, as wide as the tile needs (at least 104 px), sharing what is left. */
+.cell {
+  position: relative;
+  display: flex;
   flex: 1 0 auto;
   min-width: 104px;
   height: 100%;
+}
+
+/* A tile: as wide as its value needs; the label and sub-line never widen it (width 0, min-width 100 %) and end in an
+   ellipsis with the whole text in the title. */
+.tile {
+  display: block;
+  flex: 1 0 auto;
+  height: 100%;
   box-sizing: border-box;
   margin: 0;
-  padding: 2px var(--pl-space-2);
+  padding: 2px 6px;
   border: 1px solid var(--pl-line);
   border-radius: var(--pl-radius-s);
   background: var(--pl-canvas);
@@ -79,7 +90,7 @@ button.tile:focus-visible {
   outline-offset: -2px;
 }
 
-.strip[data-phone] .tile {
+.strip[data-phone] .cell {
   flex: 0 0 auto;
   min-width: 132px;
   scroll-snap-align: start;
@@ -96,6 +107,8 @@ button.tile:focus-visible {
 }
 
 .label {
+  box-sizing: border-box;
+  padding-right: 12px;
   height: 16px;
   color: var(--pl-ink-2);
   font-size: 12px;
@@ -156,6 +169,98 @@ button.tile:focus-visible {
   color: var(--pl-bad);
 }
 
+/* Pass and fail in words before the limit (not colour alone), readable on the tile in every theme. */
+.verdict {
+  font-weight: 600;
+}
+
+.tile[data-state='pass'] .verdict {
+  color: color-mix(in srgb, var(--pl-good) 72%, var(--pl-ink));
+}
+
+.tile[data-state='fail'] .verdict {
+  color: color-mix(in srgb, var(--pl-bad) 80%, var(--pl-ink));
+}
+
+/* H2b: a tile's ⋮ (its menu) in the label's line; it widens nothing. */
+.menuBtn {
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink-2);
+  cursor: pointer;
+}
+
+.menuBtn svg {
+  fill: currentColor;
+}
+
+.menuBtn:hover,
+.menuBtn[aria-expanded='true'] {
+  border-color: var(--pl-line-strong);
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.menuBtn:focus-visible,
+.customize:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+/* H2b: Customize… at the strip's end, outside the row that scrolls. */
+.customize {
+  flex: 0 0 auto;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: calc(100% - 12px);
+  margin-right: var(--pl-space-2);
+  padding: 0;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-canvas);
+  color: var(--pl-ink-2);
+  cursor: pointer;
+}
+
+.customize svg {
+  fill: var(--pl-canvas);
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.customize:hover,
+.customize[aria-expanded='true'] {
+  border-color: var(--pl-line-strong);
+  color: var(--pl-ink);
+}
+
+/* The editors' part while it loads ("Loading the headline's settings…" after 150 ms). */
+.loading {
+  position: absolute;
+  top: 100%;
+  right: var(--pl-space-2);
+  z-index: 5;
+  background: var(--pl-panel);
+}
+
+.loading > p {
+  margin: 0;
+}
+
 /* More tiles than fit: a fade on the side that has more, and a "›" at the end. */
 .strip[data-more~='start']::before,
 .strip[data-more~='end']::after {
@@ -173,14 +278,14 @@ button.tile:focus-visible {
 }
 
 .strip[data-more~='end']::after {
-  right: 0;
+  right: 36px;
   background: linear-gradient(to left, var(--pl-panel) 30%, transparent);
 }
 
 .moreHint {
   position: absolute;
   top: 50%;
-  right: 4px;
+  right: 40px;
   z-index: 1;
   transform: translateY(-50%);
   color: var(--pl-ink);
@@ -188,4 +293,45 @@ button.tile:focus-visible {
   font-weight: 600;
   line-height: 1;
   pointer-events: none;
+}
+
+/* H2b: a row's pin (HeadlineStrip.tsx `Pin`, drawn in ResultsRail.tsx): shows the figure in the headline strip; pressed while it is there. */
+.pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: var(--pl-space-1);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink-2);
+  vertical-align: -3px;
+  cursor: pointer;
+}
+
+.pin svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.pin:hover {
+  border-color: var(--pl-line-strong);
+}
+
+.pin[aria-pressed='true'] {
+  color: var(--pl-accent);
+}
+
+.pin[aria-pressed='true'] svg path {
+  fill: currentColor;
+}
+
+.pin:focus-visible {
+  outline: 2px solid var(--pl-accent);
+  outline-offset: 1px;
 }

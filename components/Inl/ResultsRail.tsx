@@ -9,7 +9,8 @@
  * A folded group keeps its rows in the page, hidden, so nothing of a source is lost. The warnings count is
  * `RailWarnings`, in the rail's head. While an analysis runs the DAC groups are dimmed with "Updating…". V1d: each "i"
  * and TermLink opens the Theory panel at its topic (useTheoryPanel.ts). H2a: the headline strip (HeadlineStrip.tsx)
- * points at these rows and flashes one (`data-flash`).
+ * points at these rows and flashes one (`data-flash`). H2b: each row of the open group whose figure can be a tile has
+ * a pin (`inl-pin-<fig>`, pressed while the figure is on the strip shown for that source kind) that adds or removes it.
  */
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -27,6 +28,10 @@ import TermLink from './TermLink';
 import { adcTileTopic, theoryHref, tileTopic, type TheoryTopic } from './theoryTopics';
 import type { InlSession } from './useInlSession';
 import type { InlPick } from './warnings';
+import type { HeadDoc, SourceKind } from '../../lib/inl/headline/config';
+import { HEAD } from './HeadlineSlot';
+import { usePart } from './lazyPart';
+import type { Pin as PinPart } from './HeadlineStrip';
 import s from '../../styles/InlPanels.module.css';
 import rs from '../../styles/InlResults.module.css';
 
@@ -34,7 +39,15 @@ type Go = (g: ChartTarget) => void;
 
 const dataAttrs = (d: Record<string, string> | undefined) => Object.fromEntries(Object.entries(d ?? {}).map(([a, b]) => [`data-${a}`, b]));
 
-function Row({ q, topic, target, go }: { q: RailTile; topic: TheoryTopic | null; target: ChartTarget | null; go: Go }) {
+/** H2b: what a row's pin needs: the pin itself (from the strip's chunk once it is there), the page, the strip, the kind. */
+interface PinOf {
+  Pin: typeof PinPart;
+  x: InlSession;
+  doc: HeadDoc;
+  kind: SourceKind;
+}
+
+function Row({ q, topic, target, go, pin }: { q: RailTile; topic: TheoryTopic | null; target: ChartTarget | null; go: Go; pin?: PinOf }) {
   const { t } = useI18n();
   return (
     <div className={rs.row} data-k={q.k} {...dataAttrs(q.data)}>
@@ -45,6 +58,7 @@ function Row({ q, topic, target, go }: { q: RailTile; topic: TheoryTopic | null;
             {t('inl.rail.info')}
           </a>
         )}
+        {pin && <pin.Pin x={pin.x} doc={pin.doc} k={q.k} kind={pin.kind} />}
       </dt>
       <dd className={rs.rowValue} title={q.title}>
         {target ? (
@@ -100,8 +114,8 @@ export function dacRailTiles(t: TFunc, x: InlSession, src: ResultSource, pick: n
 }
 const dacTilesOf = (t: TFunc, x: InlSession, src: ResultSource, pick: number | null): RailRows<RailTile> => dacRows(dacRailTiles(t, x, src, pick));
 
-function DacGroup({ x, src, open, pick, onPick, onSource, more, setMore }: {
-  x: InlSession; src: ResultSource; open: boolean; pick: number | null; onPick(p: Omit<InlPick, 'seq'>): void; onSource(id: string): void; more: boolean; setMore(v: boolean): void;
+function DacGroup({ x, src, open, pick, onPick, onSource, more, setMore, pins }: {
+  x: InlSession; src: ResultSource; open: boolean; pick: number | null; onPick(p: Omit<InlPick, 'seq'>): void; onSource(id: string): void; more: boolean; setMore(v: boolean): void; pins?: Omit<PinOf, 'kind'>;
 }) {
   const { t } = useI18n();
   const rows = dacTilesOf(t, x, src, pick);
@@ -110,7 +124,8 @@ function DacGroup({ x, src, open, pick, onPick, onSource, more, setMore }: {
     if (g.code !== null) onPick({ log: src.log, code: g.code, visitMs: null, run: null });
     requestChart(g);
   };
-  const row = (q: RailTile) => <Row key={q.k} q={q} topic={q.k === 'missing' ? 'lines' : tileTopic(q.k, q.data?.assumed === 'true')} target={dacTarget(q)} go={go} />;
+  const pin = open && pins ? { ...pins, kind: 'dac' as const } : undefined;
+  const row = (q: RailTile) => <Row key={q.k} q={q} topic={q.k === 'missing' ? 'lines' : tileTopic(q.k, q.data?.assumed === 'true')} target={dacTarget(q)} go={go} pin={pin} />;
   const notes = (
     <>
       {src.matched !== undefined && <span className={rs.groupNote}>{t(src.matched ? 'inl.sum.matched' : 'inl.sum.pooled')}</span>}
@@ -143,7 +158,7 @@ function DacGroup({ x, src, open, pick, onPick, onSource, more, setMore }: {
   );
 }
 
-function AdcGroup({ a, open, onPick, onSource, more, setMore }: { a: AdcShown; open: boolean; onPick(p: Omit<InlPick, 'seq'>): void; onSource(id: string): void; more: boolean; setMore(v: boolean): void }) {
+function AdcGroup({ a, open, onPick, onSource, more, setMore, pins }: { a: AdcShown; open: boolean; onPick(p: Omit<InlPick, 'seq'>): void; onSource(id: string): void; more: boolean; setMore(v: boolean): void; pins?: Omit<PinOf, 'kind'> }) {
   const { t } = useI18n();
   const r = a.result;
   const tiles = r ? adcTiles(t, a) : [];
@@ -153,7 +168,8 @@ function AdcGroup({ a, open, onPick, onSource, more, setMore }: { a: AdcShown; o
     if (g.code !== null) onPick({ log: a.id, code: g.code, visitMs: null, run: null });
     requestChart(g);
   };
-  const row = (q: RailTile) => <Row key={q.k} q={q} topic={adcTileTopic()} target={adcTarget(q, hist)} go={go} />;
+  const pin = open && pins ? { ...pins, kind: 'adc' as const } : undefined;
+  const row = (q: RailTile) => <Row key={q.k} q={q} topic={adcTileTopic()} target={adcTarget(q, hist)} go={go} pin={pin} />;
   const notes = r?.notes ?? [];
   if (!tiles.length && !notes.length && open) return null;
   return (
@@ -206,9 +222,11 @@ export interface ResultsRailProps {
   pick: InlPick | null;
   onPick(p: Omit<InlPick, 'seq'>): void;
   onSource(id: string): void;
+  /** H2b: the headline strip's config, for the rows' pins. */
+  head?: HeadDoc;
 }
 
-export default function ResultsRail({ x, sources, shown, adcAll, adcShown, adcOn, pick, onPick, onSource }: ResultsRailProps) {
+export default function ResultsRail({ x, sources, shown, adcAll, adcShown, adcOn, pick, onPick, onSource, head }: ResultsRailProps) {
   const { t } = useI18n();
   const [more, setMoreState] = useState(false);
   useEffect(() => {
@@ -224,7 +242,10 @@ export default function ResultsRail({ x, sources, shown, adcAll, adcShown, adcOn
   // The ADC log shown (or the first) leads the ADC groups, as the stage's ADC chart does.
   const adcOrdered = adcShown ? [adcShown, ...adcAll.filter((a) => a.id !== adcShown.id)] : [...adcAll];
   const adcOpen = adcOn && adcShown ? adcShown : null;
-  const common = { onPick, onSource, more, setMore };
+  // H2b: the pins come with the strip's chunk (fetched at page start); none while it is collapsed and not yet loaded.
+  const Pin = usePart(HEAD, false).mod?.Pin;
+  const pins = Pin && head ? { Pin, x, doc: head } : undefined;
+  const common = { onPick, onSource, more, setMore, pins };
   return (
     <div className={rs.rail} data-testid="inl-rail">
       {adcOpen && <AdcGroup a={adcOpen} open {...common} />}

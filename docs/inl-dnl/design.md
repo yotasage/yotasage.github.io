@@ -74,6 +74,12 @@ with the rest (± bar, unit) 11 px, the sub-line 11 px; each tile as wide as its
 is left; label and sub-line end in an ellipsis with the whole text in the title; "—" in ink-3; pass and fail as a
 3 px bar in the good/bad colour (fail also colours the value); a fade and a "›" where more tiles follow; a flashed
 rail row gets the accent tint and a 3 px accent bar for 1.4 s (held without motion when reduced motion is asked).
+H2b: a tile's ⋮ (14 × 18 px, ink-2) sits in its label's line without widening it; Customize… is a 28 px sliders
+button at the strip's end, outside the scrolling row, so DAC static's six tiles still fit 832 px at 1440; a limit's
+verdict is a word ("Pass", "Fail") before the limit in the sub-line, in the good/bad colour mixed with the ink
+(≥ 4.5:1 on the tile in Light, Dark and High Contrast); the editors are raised panels (`--pl-panel-raised`,
+`--pl-shadow-pop`) under their button, Customize… 360 px wide; a pin is a 12 px outline, filled in the accent when
+pressed.
 On a phone the strip (one swiped row, a snap per tile) and then the chart at full width, filling the stage (at least
 300–360 px of plot), and Setup, Results, Dock
 and Theory are sheets from the bottom bar (40 px targets). In the status line a long chip ends in an ellipsis with its

@@ -14,7 +14,7 @@ import { SHOW_AFTER_MS } from '../../lib/waits/registry';
 import s from '../../styles/InlShell.module.css';
 
 /** A part's name: its words are `inl.part.<name>` ("the chart"), in lib/ui/i18n/inl.ts. */
-export type PartName = 'more' | 'adc' | 'keys' | 'dock' | 'colour' | 'setup' | 'head';
+export type PartName = 'more' | 'adc' | 'keys' | 'dock' | 'colour' | 'setup' | 'head' | 'headEdit';
 
 export interface Part<T> {
   readonly name: PartName;

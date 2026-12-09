@@ -4,12 +4,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TRANSLATIONS, type Locale } from '../../ui/translations';
-import { parseSession, sessionText, type SessionV1 } from '../export/session';
+import { parseSession, sessionHead, sessionText, type SessionV1 } from '../export/session';
 import { keptHeadline, setKeptHeadline } from '../memory/prefs';
 import type { InlEditState } from '../../../components/Inl/useInlSession';
 import { EMPTY_STAGES } from '../../../components/Inl/stageEdit';
 import {
-  DEFAULT_HEAD, editHead, FIG_IDS, FIGS, HEAD_LIMITS, headKeptText, headlineJson, headUndoLabel, INL_HEADLINE_KEY, limitText, parseHeadKept, plainHead, presetOf, PRESETS,
+  autoHead, DEFAULT_HEAD, editHead, figOf, shownTiles, FIG_IDS, FIGS, HEAD_LIMITS, headKeptText, headlineJson, headUndoLabel, INL_HEADLINE_KEY, limitText, parseHeadKept, plainHead, presetOf, PRESETS,
   readHeadline, sanitize, unitsOf, withSources, type HeadDoc, type HeadEdit, type HeadWords,
 } from './config';
 
@@ -88,7 +88,9 @@ test('every edit is one undo step with its words in EN and NB; none when nothing
     { kind: 'reference', ref: 'x'.repeat(161) }, { kind: 'reference', ref: null }, { kind: 'collapse', on: false }, { kind: 'meter', on: false },
   ];
   for (const e of same) assert.equal(editHead(base, e), base, JSON.stringify(e));
-  assert.equal(editHead(DEFAULT_HEAD, { kind: 'preset', preset: 'dac' }), DEFAULT_HEAD, 'the preset it already is');
+  assert.equal(editHead(DEFAULT_HEAD, { kind: 'preset', preset: 'auto' }), DEFAULT_HEAD, 'by source, as it already is');
+  const chosen = editHead(DEFAULT_HEAD, { kind: 'preset', preset: 'dac' });
+  assert.equal(editHead(chosen, { kind: 'preset', preset: 'dac' }), chosen, 'the preset it already is');
   // Collapse and the meter view are views: they change the doc but make no undo entry.
   for (const e of [{ kind: 'collapse', on: true }, { kind: 'meter', on: true }] as HeadEdit[]) {
     assert.notEqual(editHead(base, e), base);
@@ -208,4 +210,41 @@ test('the session\'s headline: written only when not plain DAC static, older fil
   assert.deepEqual(withSources({ ...DEFAULT_HEAD, reference: 'log:C' }, ['pair', 'log:A']), { doc: DEFAULT_HEAD, dropped: ['headline.reference'] });
   const kept = { ...DEFAULT_HEAD, reference: 'log:A' };
   assert.equal(withSources(kept, ['log:A']).doc, kept);
+});
+
+test('H2b: DAC static chosen shows as it is on an ADC log; by source it is ADC static there; both kept and in the session', () => {
+  assert.equal(autoHead(DEFAULT_HEAD), true);
+  const chosen = editHead(DEFAULT_HEAD, { kind: 'preset', preset: 'dac' });
+  assert.equal(chosen.chosen, true);
+  assert.equal(presetOf(chosen.tiles), 'dac');
+  assert.equal(autoHead(chosen), false);
+  assert.equal(plainHead(chosen), false, 'a chosen DAC static is written to the session');
+  assert.deepEqual(shownTiles(chosen, 'adc').tiles.map((q) => q.fig), [...PRESETS.dac]);
+  assert.deepEqual(shownTiles(DEFAULT_HEAD, 'adc').tiles.map((q) => q.fig), [...PRESETS.adc]);
+  assert.equal(headUndoLabel({ kind: 'preset', preset: 'auto' }, words('en')), 'Headline: By source');
+  const back = editHead(chosen, { kind: 'preset', preset: 'auto' });
+  assert.equal(autoHead(back), true);
+  assert.equal(back.chosen, undefined);
+  // An edit that lands on DAC static is the visitor's own too; one that leaves it drops the mark.
+  const off = editHead(DEFAULT_HEAD, { kind: 'remove', fig: 'gain' });
+  assert.equal(off.chosen, undefined);
+  assert.equal(editHead(off, { kind: 'add', fig: 'gain' }).chosen, true);
+  assert.deepEqual(parseHeadKept(headKeptText(chosen)).doc, chosen);
+  assert.deepEqual(readHeadline(JSON.parse(JSON.stringify(headlineJson(chosen)))).doc, chosen);
+  assert.equal(figOf('dac', 'inl'), 'inl');
+  assert.equal(figOf('adc', 'max-inl'), 'inl');
+  assert.equal(figOf('adc', 'nothing'), undefined);
+});
+
+test("H2b: a session's headline for the page: tiles without views, views apart, a reference to a source not opened dropped; the edit's own head is never written in the edit", () => {
+  const h: HeadDoc = { v: 1, tiles: [{ fig: 'lsb' }, { fig: 'offset', unit: 'pctfs', limit: { hi: 1, unit: 'pctfs' } }], collapsed: true, reference: 'log:Z' };
+  const s = session(h);
+  const r = parseSession(sessionText({ ...s, edit: { ...s.edit, head: h } as InlEditState }));
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  assert.equal('head' in r.value.edit, false);
+  const got = sessionHead(r.value, ['pair', 'log:A']);
+  assert.deepEqual(got, { head: { v: 1, tiles: h.tiles }, collapsed: true, meter: false, dropped: ['headline.reference'] });
+  assert.equal(sessionHead(r.value, ['log:Z'])?.head.reference, 'log:Z');
+  assert.equal(sessionHead(session() as SessionV1, ['pair']), null);
 });

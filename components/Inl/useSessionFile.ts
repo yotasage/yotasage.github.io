@@ -12,6 +12,8 @@ import { looksPlots, type InlSession } from './useInlSession';
 import { withLinkLooks } from '../../lib/inl/plot/plotState';
 import { viewsFrom } from '../../lib/inl/plot/view';
 import { setViews } from './plotViews';
+import { setHeadFlags } from './headState';
+import { PAIR_SOURCE } from './resultSources';
 
 type SessionModule = typeof import('../../lib/inl/export/session');
 let mod: Promise<SessionModule> | null = null;
@@ -30,7 +32,7 @@ export interface ExportMessage {
 export function useSessionFile(x: InlSession, applyView: (v: SessionView) => void) {
   const { t } = useI18n();
   const [msg, setMsg] = useState<ExportMessage | null>(null);
-  const pending = useRef<{ s: SessionV1; name: string; label?: string; done?: string } | null>(null);
+  const pending = useRef<{ s: SessionV1; name: string; label?: string; done?: string; dropped?: string[] } | null>(null);
   const link = useRef<(LinkSettings & { m: SessionModule }) | null>(null);
   const xRef = useRef(x);
   xRef.current = x;
@@ -52,10 +54,17 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView) => voi
     // the page's looks.
     const sp = p.s.plots;
     const plots = sp ? { views: {}, looks: sp.looks, notes: sp.notes } : cur.edit.plots;
-    cur.commit(p.label ?? t('inl.exp.undoSession', { name: p.name }), { ...m.remapEdit(p.s, cur.logs.parts), ...(plots ? { plots } : {}) });
+    // H2b (D43): the file's headline with its edits (a file without one keeps the page's); a reference to a source that
+    // did not open is dropped, and every part left out is named.
+    const hl = m.sessionHead(p.s, [PAIR_SOURCE, ...cur.logs.logs.map((q) => q.id)]);
+    const head = hl ? hl.head : cur.edit.head;
+    cur.commit(p.label ?? t('inl.exp.undoSession', { name: p.name }), { ...m.remapEdit(p.s, cur.logs.parts), ...(plots ? { plots } : {}), ...(head ? { head } : {}) });
+    if (hl) setHeadFlags({ collapsed: hl.collapsed, meter: hl.meter });
     if (sp) setViews(viewsFrom(sp.views));
     viewRef.current(p.s.view);
-    setMsg({ kind: 'info', text: p.done ?? t('inl.exp.sessionApplied', { name: p.name }) });
+    const dropped = [...(p.dropped ?? []), ...(hl?.dropped ?? [])];
+    const done = p.done ?? t('inl.exp.sessionApplied', { name: p.name });
+    setMsg({ kind: 'info', text: dropped.length ? `${done} ${t('inl.head.droppedFile', { name: p.name, parts: dropped.join(', ') })}` : done });
   }, [t]);
 
   // A settings link in the address: read once when the page opens.
@@ -102,7 +111,7 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView) => voi
       setMsg({ kind: 'error', text: t('inl.exp.sessionBad', { name: file.name, why: r.why }) });
       return;
     }
-    pending.current = { s: r.value, name: file.name };
+    pending.current = { s: r.value, name: file.name, ...(r.dropped?.length ? { dropped: r.dropped } : {}) };
     if (others.length) xRef.current.openFiles(others);
     else void tryApply();
     if (xRef.current.phase !== 'ready' && !others.length) {

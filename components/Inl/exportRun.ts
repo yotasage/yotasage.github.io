@@ -25,6 +25,7 @@ import type { TFunc } from '../../lib/ui/i18n';
 import { tableAssumed } from './assumedWords';
 import { adcCodesText, adcHistText, adcRows } from '../../lib/inl/export/adcTables';
 import type { AdcShown } from './adcView';
+import { headOf } from './headState';
 
 /** The stem of the files: the logs' shown names joined. */
 export function baseName(x: InlSession): string {
@@ -125,6 +126,7 @@ export function saveSession(x: InlSession, view: SessionView): string {
     edit: x.edit,
     view,
     plots: sessionPlots(x.edit),
+    headline: headOf(x.edit.head),
   });
   return save(text, `${baseName(x)}.inl`, 'json');
 }

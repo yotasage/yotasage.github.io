@@ -32,6 +32,10 @@ stepped tests.
    |DNL|, monotonic, missing codes, offset and gain error; an ADC log ADC static). Each is a pointer to its row in the
    Results rail: click it to open the rail there, with the row flashed. A "—" says why that figure is not computed.
    The headline button in the toolbar hides it and brings it back; on a phone, swipe the row for more.
+   **Customize…** at its end picks a preset or any figures, their order (drag or ↑ ↓) and units; the pin beside a
+   Results row adds or removes that figure; each tile's ⋮ changes its unit, moves or removes it, or sets a limit, and
+   the tile then says Pass or Fail (INL and DNL use the Inspector's limits). Undo takes back each change, and the
+   headline is kept for your next visit and saved in a session file.
 
 ## Zooming and panning
 

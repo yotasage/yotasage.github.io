@@ -1,5 +1,5 @@
 // H1 (D46): the INL & DNL analyser's headline strip words in the first load: the figures' labels, the presets, the
-// units, the limits and the undo entries (lib/inl/headline/config.ts), the toggle and the pins; in English.
+// units, the limits and the undo entries (lib/inl/headline/config.ts) and the toggle; in English (H2b: the pins' words load with the strip, inlHeadView.ts).
 // Norwegian in inlHeadNb.ts. The tiles' sub-lines, reasons and differences are inlHeadView.ts, loaded with the strip.
 export const en = {
   'inl.head.fig.inl': 'Max |INL|',
@@ -48,6 +48,6 @@ export const en = {
   'inl.head.undo.noRef': 'Headline: no comparison',
   'inl.head.toggle': 'Headline',
   'inl.head.toggleTip': 'Show or hide the headline of large figures',
-  'inl.head.pin': 'Pin to the headline',
-  'inl.head.unpin': 'Take off the headline',
+  'inl.head.dropped': 'Parts of the kept headline could not be read and were left out: {parts}',
+  'inl.head.droppedFile': 'Parts of the headline in {name} were left out: {parts}',
 };

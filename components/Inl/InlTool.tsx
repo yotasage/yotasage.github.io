@@ -296,7 +296,6 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   useEffect(() => (opened ? prefetchParts() : undefined), [opened]);
   // H2a (D46): the headline strip's chunk at page start; its config kept (collapse is a view, D43).
   useEffect(prefetchHead, []);
-  const headline = useHeadDoc();
   const paneTitle: Record<InlPane, string> = { left: t('inl.shell.left'), right: t('inl.shell.results'), dock: t('inl.dock.title') };
   const head = (pane: InlPane) => (phone ? <SheetHead title={paneTitle[pane]} onClose={() => L.close(pane)} onSwipe={L.swipe} /> : null);
   const statusChips = chips(x, t);
@@ -324,6 +323,8 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   const viewSource = adcOn && adcShown ? adcShown.id : source?.id ?? null;
   // L10: kept between visits (settings, recent logs, the dock's tab).
   const mem = useInlMemory(x, ses, { source: viewSource, pick: pick?.code ?? null });
+  // H2a, H2b (D43): the headline's config (tiles in the edit, for undo; collapse and the meter view are views).
+  const headline = useHeadDoc(x, (text) => ses.setMsg({ kind: 'info', text }));
   openedRef.current = mem.onOpened;
   const dockLoaded = useRef(false);
   useEffect(() => {
@@ -420,7 +421,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
         <button type="button" className={tb.btn} onClick={() => setKeysOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="?" aria-label={t('inl.keys.open')} title={t('inl.keys.open')} data-testid="inl-keys-open">
           <IconHelpCircle />
         </button>
-        <HeadToggle doc={headline.doc} edit={headline.edit} />
+        <HeadToggle doc={headline} />
         {!phone && (
           <>
             <button type="button" className={`${tb.btn} ${L.leftShown ? tb.on : ''}`} onClick={() => L.toggle('left')} aria-pressed={L.leftShown} aria-label={t('inl.shell.left')} title={t('inl.shell.left')} data-testid="inl-toggle-left">
@@ -454,7 +455,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
               <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} recent={<RecentLogs mem={mem} disabled={x.phase === 'opening'} />} />
             ) : (
               <>
-                <HeadlineSlot x={x} doc={headline.doc} source={adcOn ? null : source} adc={adcOn ? adcShown : null} pick={pick?.code ?? null} phone={phone} openRail={openRail} />
+                <HeadlineSlot x={x} doc={headline} source={adcOn ? null : source} adc={adcOn ? adcShown : null} pick={pick?.code ?? null} phone={phone} openRail={openRail} />
                 {adcOn && adcShown && <AdcPart all={adcAll} shown={adcShown} pick={pick} onPick={(p) => { onPick(p); setSourceId(p.log); }} sweep={sweepProps} />}
                 {!adcOn && !x.noDac && <ResultCharts sources={sources} source={source} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} sweep={sweepProps} />}
                 {!adcOn && x.noDac && <div className={rs.charts}><div className={rs.chartBar}><div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweepTab}</div><SweepShow /><ViewTools /></div></div>}
@@ -478,7 +479,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                 {empty ? (
                   <p className={`${ps.muted} ${s.railEmpty}`}>{t('inl.logs.empty')}</p>
                 ) : (
-                  <ResultsRail x={x} sources={sources} shown={source?.id ?? null} adcAll={adcAll} adcShown={adcShown} adcOn={adcOn} pick={pick} onPick={onPick} onSource={setSourceId} />
+                  <ResultsRail x={x} head={headline} sources={sources} shown={source?.id ?? null} adcAll={adcAll} adcShown={adcShown} adcOn={adcOn} pick={pick} onPick={onPick} onSource={setSourceId} />
                 )}
               </div>
             </aside>

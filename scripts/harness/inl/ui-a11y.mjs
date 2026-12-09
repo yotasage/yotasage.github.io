@@ -15,6 +15,7 @@ import { areaA11yKeys } from './ui-a11y-keys.mjs';
 import { showSweep } from './ui-overview.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { openTheory } from './ui-theory.mjs';
+import { headEditA11y } from './ui-headedit.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const AXE_PATH = join(here, '..', 'plotter', 'node_modules', 'axe-core', 'axe.min.js');
@@ -40,7 +41,7 @@ async function axeScan(page, src, include = null) {
 }
 
 /** Colours in the page: any CSS colour to [r, g, b, a] by painting it, the background behind an element, contrast. */
-const COLOUR_JS = () => {
+export const COLOUR_JS = () => {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
   const g = cv.getContext('2d', { willReadFrequently: true });
@@ -209,6 +210,10 @@ export async function areaA11y(browser, base, flags, h) {
     const menuHard = await scan(page, theme, 'Export menu');
     await page.keyboard.press('Escape');
     await settle(page, 150);
+    // H2b: the headline's Customize…, a tile's menu and Limit…; Pass and Fail in words on their tiles.
+    const he = await headEditA11y(page, theme, scan, COLOUR_JS);
+    ok(he.hard === 0 && he.contrast.some((c) => c.state === 'pass') && he.contrast.some((c) => c.state === 'fail') && he.contrast.every((c) => c.r >= 4.5),
+      `${theme}: the headline's Customize…, tile menu and Limit… have no serious or critical axe violation, and Pass and Fail read ≥ 4.5:1 on their tiles`, JSON.stringify(he));
     let keysHard = -1;
     if (await page.locator('[data-testid=inl-keys-open]').count()) {
       await page.click('[data-testid=inl-keys-open]');

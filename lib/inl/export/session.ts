@@ -25,7 +25,7 @@ import type { LogLinks } from '../../../components/Inl/links';
 import type { AdcEdit } from '../../../components/Inl/adcRuns';
 import { readPlotNote } from '../plot/annotateForm';
 import { linkPlots, plotsJson, readLinkPlots, readPlots, type KindLook, type PlotsState } from '../plot/plotState';
-import { headlineJson, readHeadline, type HeadDoc } from '../headline/config';
+import { headlineJson, readHeadline, withSources, type HeadDoc } from '../headline/config';
 
 export const SESSION_KIND = 'inl-dnl-session';
 export const LINK_KEY = 'inl';
@@ -275,7 +275,9 @@ function guard<T>(f: () => T): Parsed<T> {
 export function sessionText(s: Omit<SessionV1, 'kind' | 'v'>): string {
   // V4b-2: the page keeps its looks in the edit (for undo); the file has them once, in `plots`.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { adc, plots: _inEdit, ...edit } = s.edit;
+  // H2b: the headline's tiles live in the edit too (undo); the file has the whole headline once, in `headline`.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { adc, plots: _inEdit, head: _head, ...edit } = s.edit;
   const plots = plotsJson(s.plots, readPlotNote);
   const headline = headlineJson(s.headline);
   const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: { ...edit, ...withAdc(typedAdc(adc)) }, view: s.view, ...(plots ? { plots } : {}), ...(headline ? { headline } : {}) };
@@ -400,6 +402,15 @@ export interface OpenedPart {
 export function missingFiles(s: SessionV1, parts: readonly OpenedPart[]): string[] {
   const have = new Set(parts.map((q) => q.fileName));
   return [...new Set(s.files.map((f) => f.name))].filter((n) => !have.has(n));
+}
+
+/** H2b (D43): a session's headline for the page: its tiles (the edit's `head`, the views left out) with a reference to a
+ *  source that did not open dropped and named, and its views; null when the file has none (the page keeps its own). */
+export function sessionHead(s: SessionV1, ids: readonly string[]): { head: HeadDoc; collapsed: boolean; meter: boolean; dropped: string[] } | null {
+  if (!s.headline) return null;
+  const { collapsed, meter, ...tiles } = s.headline;
+  const r = withSources(tiles, ids);
+  return { head: r.doc, collapsed: !!collapsed, meter: !!meter, dropped: r.dropped };
 }
 
 /**

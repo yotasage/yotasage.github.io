@@ -330,6 +330,9 @@ export async function areaStudio(browser, base, flags, h) {
       ok(!(await p.locator('[data-testid=inl-ov-minimap]').count()), 'no minimap over the whole span');
       const from0 = await p.evaluate(() => +document.querySelector('[data-testid=inl-overview]').dataset.from);
       // V6a: + from the keyboard (the Sweep's own +, − and Show all buttons are the strip's view tools now).
+      // H2b: the keys act on the chart shown, which the Sweep becomes when its box is measured (a task after it is
+      // drawn); wait for the view tools to name it rather than race it.
+      await p.waitForFunction(() => /^sweep/.test(document.querySelector('[data-testid=inl-view-tools]')?.dataset.key ?? ''), null, { timeout: 5000 }).catch(() => {});
       await p.locator('[data-testid=inl-overview-canvas]').focus();
       await p.keyboard.press('+');
       await p.keyboard.press('+');

@@ -7,7 +7,9 @@
 // with ?inlSlowParts the placeholder holds the strip's height, says what it loads, and the chart does not move when
 // the strip arrives. D42: the chart canvas's share of the window at 1440×900 (both panels, note closed: ≥ 45 % shown,
 // ≥ 50 % collapsed; one panel closed ≥ 55 %), 1280×800 and 1024×768 (reported) and 390×844 on arrival (≥ 60 %). Writes
-// out/h2a-strip-1440.png and out/h2a-strip-phone.png.
+// out/h2a-strip-1440.png and out/h2a-strip-phone.png. H2b's Customize…, pins, tile menu and limits: ui-headedit.mjs.
+
+import { areaHeadEdit } from './ui-headedit.mjs';
 
 const KEY = 'inl.headline.v1';
 
@@ -285,4 +287,6 @@ export async function areaHeadline(browser, base, flags, h) {
   ok(exact(pp, pt) && pp.sheet === 'true', `${label} 390×844: a press on ${pt?.fig} opens the Results sheet and flashes its row`, JSON.stringify(pp));
   ok([w, c, a, s, ph].every((o) => o.rec.errors.length === 0), 'headline: no page error', [w, c, a, s, ph].flatMap((o) => o.rec.errors).slice(0, 3).join(' '));
   await ph.context.close();
+  // H2b: Customize…, pins, a tile's menu and limits (ui-headedit.mjs).
+  await areaHeadEdit(browser, base, h, openPair, files, label);
 }

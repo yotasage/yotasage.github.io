@@ -83,6 +83,8 @@ export interface HeadDoc {
   meter?: boolean;
   /** The source the tiles are compared with (session and undo, never kept). */
   reference?: string;
+  /** H2b: DAC static chosen or edited by the visitor, so it shows as it is on an ADC log too (absent: by source). */
+  chosen?: true;
 }
 
 export const HEAD_LIMITS = Object.freeze({ tiles: 32, reference: 160, keptChars: 8192 });
@@ -103,8 +105,21 @@ export function presetOf(tiles: readonly HeadTile[]): PresetId | 'custom' {
   return PRESET_IDS.find((p) => PRESETS[p].length === tiles.length && tiles.every((q, i) => q.fig === PRESETS[p][i] && !q.unit)) ?? 'custom';
 }
 
+/** H2b: the strip by source kind (DAC static as it comes, never chosen or limited): ADC static on an ADC log. */
+export const autoHead = (d: HeadDoc): boolean => presetOf(d.tiles) === 'dac' && !d.chosen && d.tiles.every((q) => !q.limit);
+
 /** DAC static as it comes: nothing for the session file to keep. */
-export const plainHead = (d: HeadDoc): boolean => presetOf(d.tiles) === 'dac' && d.tiles.every((q) => !q.limit) && !d.collapsed && !d.meter && d.reference === undefined;
+export const plainHead = (d: HeadDoc): boolean => autoHead(d) && !d.collapsed && !d.meter && d.reference === undefined;
+
+/** H2a, H2b: the strip a source kind shows: by source (`autoHead`) it is ADC static on an ADC log (the presets of
+ *  notes-H0.md §2 by the shown kind); any other strip, DAC static chosen included, shows as it is. */
+export function shownTiles(doc: HeadDoc, kind: SourceKind): HeadDoc {
+  if (kind !== 'adc' || !autoHead(doc)) return doc;
+  return { ...doc, tiles: PRESETS.adc.map((fig) => ({ fig })) };
+}
+
+/** The figure whose home is the rail row `k` on a source kind (the pins, H2b). */
+export const figOf = (kind: SourceKind, k: string): FigId | undefined => FIG_IDS.find((f) => FIGS[f][kind] === k);
 
 // ── Edits and their undo words ─────────────────────────────────────────────────────────────────────────────────
 
@@ -113,7 +128,7 @@ export type HeadEdit =
   | { kind: 'remove'; fig: FigId }
   | { kind: 'move'; fig: FigId; to: number }
   | { kind: 'unit'; fig: FigId; unit: HeadUnit }
-  | { kind: 'preset'; preset: PresetId }
+  | { kind: 'preset'; preset: PresetId | 'auto' }
   | { kind: 'limit'; fig: FigId; limit: HeadLimit | null }
   | { kind: 'reference'; ref: string | null }
   | { kind: 'collapse'; on: boolean }
@@ -125,13 +140,14 @@ const without = (q: HeadTile, k: 'unit' | 'limit'): HeadTile => {
   delete out[k];
   return out;
 };
-const withTiles = (d: HeadDoc, tiles: HeadTile[]): HeadDoc => ({ ...d, tiles });
-const put = <K extends 'collapsed' | 'meter' | 'reference'>(d: HeadDoc, k: K, v: HeadDoc[K] | undefined): HeadDoc => {
+const put = <K extends 'collapsed' | 'meter' | 'reference' | 'chosen'>(d: HeadDoc, k: K, v: HeadDoc[K] | undefined): HeadDoc => {
   const out = { ...d };
   if (v === undefined || v === false) delete out[k];
   else out[k] = v;
   return out;
 };
+/** H2b: tiles the visitor edited; DAC static so reached is `chosen` (it stays DAC static on an ADC log). */
+const withTiles = (d: HeadDoc, tiles: HeadTile[]): HeadDoc => put({ ...d, tiles }, 'chosen', presetOf(tiles) === 'dac' ? true : undefined);
 
 /** The doc after an edit; the same object when nothing changes or the edit is refused (a 33rd tile, a unit the figure
  *  has not, an INL/DNL limit, which is the Inspector's, a bad limit or reference). */
@@ -161,7 +177,8 @@ export function editHead(d: HeadDoc, e: HeadEdit): HeadDoc {
       return withTiles(d, tiles);
     }
     case 'preset': {
-      if (presetOf(tiles) === e.preset) return d;
+      if (e.preset === 'auto') return autoHead(d) ? d : put({ ...d, tiles: DEFAULT_HEAD.tiles }, 'chosen', undefined);
+      if (presetOf(tiles) === e.preset && (e.preset !== 'dac' || d.chosen)) return d;
       const by = new Map(tiles.map((q) => [q.fig, q.limit]));
       return withTiles(d, PRESETS[e.preset].map((fig) => (by.get(fig) ? { fig, limit: by.get(fig)! } : { fig })));
     }
@@ -266,7 +283,7 @@ export function sanitize(v: unknown, path: string): { doc: HeadDoc | null; dropp
     tiles.push(tile);
   });
   const doc: HeadDoc = { v: 1, tiles: Array.isArray(v.tiles) ? tiles : DEFAULT_HEAD.tiles };
-  for (const k of ['collapsed', 'meter'] as const) {
+  for (const k of ['collapsed', 'meter', 'chosen'] as const) {
     if (v[k] === undefined) continue;
     if (typeof v[k] === 'boolean') {
       if (v[k]) doc[k] = true;
@@ -282,7 +299,7 @@ export function sanitize(v: unknown, path: string): { doc: HeadDoc | null; dropp
 
 /** The kept record's text (`{ v: 1, tiles, collapsed?, meter? }`; the reference is not kept). */
 export function headKeptText(d: HeadDoc): string {
-  return JSON.stringify({ v: 1, tiles: d.tiles, ...(d.collapsed ? { collapsed: true } : {}), ...(d.meter ? { meter: true } : {}) });
+  return JSON.stringify({ v: 1, tiles: d.tiles, ...(d.chosen ? { chosen: true } : {}), ...(d.collapsed ? { collapsed: true } : {}), ...(d.meter ? { meter: true } : {}) });
 }
 
 /** The kept record read back: `remove` when it is damaged (not JSON, too long, no object, not version 1), else the

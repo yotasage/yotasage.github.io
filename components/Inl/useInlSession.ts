@@ -18,6 +18,7 @@ import { inlWaits } from '../../lib/inl/waits';
 import { applyStages, EMPTY_STAGES, type StageEdit } from './stageEdit';
 import { applyLinks, linkedLogs, type LogLinks } from './links';
 import type { KindLook, PlotsState } from '../../lib/inl/plot/plotState';
+import type { HeadDoc } from '../../lib/inl/headline/config';
 import { NO_ADC, runAdc, type AdcEdit, type AdcState } from './adcRuns';
 
 export interface InlEditState {
@@ -50,16 +51,23 @@ export interface InlEditState {
    * draws again without analysing again. Close all keeps the looks (they are kept per browser too).
    */
   plots?: PlotsState;
+  /**
+   * H2b (D43): the headline strip's tiles, units, limits, reference and `chosen` (headState.ts holds its views,
+   * collapse and the meter view, outside undo), so each change is one undo entry. Like the looks, a change of only this
+   * field analyses nothing again, and Close all keeps it.
+   */
+  head?: HeadDoc;
 }
 
 /** The plots state holding only these looks. */
 export const looksPlots = (looks: Readonly<Record<string, KindLook>>): PlotsState => ({ views: {}, looks, notes: {} });
 
-/** Whether two edits differ in nothing but their plots. */
+/** Whether two edits differ in nothing but their plots and headline (H2b), which analyse nothing again. */
+const VIEW_KEYS = new Set(['plots', 'head']);
 function onlyPlots(a: InlEditState, b: InlEditState): boolean {
-  if (a.plots === b.plots) return false;
-  const ka = Object.keys(a).filter((k) => k !== 'plots');
-  const kb = Object.keys(b).filter((k) => k !== 'plots');
+  if (a.plots === b.plots && a.head === b.head) return false;
+  const ka = Object.keys(a).filter((k) => !VIEW_KEYS.has(k));
+  const kb = Object.keys(b).filter((k) => !VIEW_KEYS.has(k));
   return ka.length === kb.length && ka.every((k) => (a as unknown as Record<string, unknown>)[k] === (b as unknown as Record<string, unknown>)[k]);
 }
 
@@ -119,6 +127,8 @@ export interface InlSession {
   setBase(stages: StageEdit, flagsIn: boolean, adc?: Record<string, AdcEdit>): void;
   /** V4b-2: the looks kept in this browser, read when the page opens: the looks of the edit (no undo entry). */
   setBaseLooks(looks: Readonly<Record<string, KindLook>>): void;
+  /** H2b: the headline kept in this browser, read when the page opens: the edit's `head` (no undo entry). */
+  setBaseHead(head: HeadDoc): void;
 }
 
 /** L10: told after each successful open with the files given and what the core made of them. */
@@ -357,6 +367,8 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     setPhase('empty');
     const looks = editRef.current.plots?.looks;
     if (looks && Object.keys(looks).length) baseRef.current = { ...baseRef.current, plots: looksPlots(looks) };
+    const head = editRef.current.head;
+    if (head) baseRef.current = { ...baseRef.current, head };
     setEdit(baseRef.current);
     editRef.current = baseRef.current;
     setPast([]);
@@ -417,8 +429,8 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     if (baseRef.current.stages === stages && baseRef.current.flagsIn === flagsIn && baseRef.current.adc === adc) return;
     const cur = editRef.current;
     const untouched = cur === baseRef.current && pastLen.current === 0;
-    const plots = baseRef.current.plots;
-    baseRef.current = { ...EMPTY_EDIT, stages, flagsIn, ...(adc ? { adc } : {}), ...(plots ? { plots } : {}) };
+    const { plots, head } = baseRef.current;
+    baseRef.current = { ...EMPTY_EDIT, stages, flagsIn, ...(adc ? { adc } : {}), ...(plots ? { plots } : {}), ...(head ? { head } : {}) };
     if (untouched) apply(baseRef.current, cur);
   }, [apply]);
   const setBaseLooks = useCallback((looks: Readonly<Record<string, KindLook>>) => {
@@ -427,9 +439,15 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     baseRef.current = { ...baseRef.current, plots: looksPlots(looks) };
     if (untouched || !cur.plots) apply(untouched ? baseRef.current : { ...cur, plots: looksPlots(looks) }, cur);
   }, [apply]);
+  const setBaseHead = useCallback((head: HeadDoc) => {
+    const cur = editRef.current;
+    const untouched = cur === baseRef.current;
+    baseRef.current = { ...baseRef.current, head };
+    if (untouched || !cur.head) apply(untouched ? baseRef.current : { ...cur, head }, cur);
+  }, [apply]);
 
   return {
-    phase, logs, result, busy, error, cancelled, host, edit, setBase, setBaseLooks, adc, noDac,
+    phase, logs, result, busy, error, cancelled, host, edit, setBase, setBaseLooks, setBaseHead, adc, noDac,
     pairKey: pair.key, candidate: pair.candidate,
     undoLabel: past.length ? past[past.length - 1].label : null,
     redoLabel: future.length ? future[future.length - 1].label : null,

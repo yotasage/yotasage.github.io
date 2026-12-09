@@ -48,6 +48,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.head.undo.noRef': 'Nøkkeltall: ingen sammenligning',
   'inl.head.toggle': 'Nøkkeltall',
   'inl.head.toggleTip': 'Vis eller skjul nøkkeltallene i stor skrift',
-  'inl.head.pin': 'Fest til nøkkeltallene',
-  'inl.head.unpin': 'Ta bort fra nøkkeltallene',
+  'inl.head.dropped': 'Deler av de lagrede nøkkeltallene kunne ikke leses og ble utelatt: {parts}',
+  'inl.head.droppedFile': 'Deler av nøkkeltallene i {name} ble utelatt: {parts}',
 };

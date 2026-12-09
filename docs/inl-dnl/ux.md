@@ -96,6 +96,16 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   flashes it and gives it the focus. A figure the source has not is "—" with the reason, not a button. The toolbar's
   headline toggle hides it to 0 px and back (kept, no undo entry: a view). More tiles than fit scroll sideways with a
   fade and a "›" on the side that has more; values are never cut.
+- **Configuring the strip (H2b, D41, D43, D44):** Customize… at the strip's end (its name says the preset): presets as
+  radios (By source: DAC static on a DAC source and ADC static on an ADC log; DAC static, ADC static, Production
+  chosen hold on every source; Custom when edited), every figure of the shown kind with a tick box, the strip's own
+  first with a drag handle (also ArrowUp/Down on it) and ↑ ↓ that keep the focus on the figure moved, a unit switch
+  where a figure has two, "(not in this source)" where its tile would be "—", Reset. A pin beside a Results row's
+  name shows that figure in the strip (pressed while it is there). Each tile's ⋮ (or its context menu): its units,
+  Move left, Move right, Remove, Limit… (lo/hi in the unit shown; monotonic "must be monotonic"; INL and DNL edit the
+  Inspector's limits: one setting, both ways in), Customize…. Every change is one undo entry ("Headline: add LSB");
+  collapse is not. The tiles live in the session file and the kept settings; the dialogs close on Escape or a press
+  outside and give the focus back.
 - **Phone:** the headline strip (one row, swiped), then the chart full width with its strip (tabs in one row, the menus
   and tools under them); the status note keeps two lines beside "Details"; Setup, Results, Dock and Theory as sheets from the bottom bar (plotter design.md §9); 40 px
   targets; no hover-only controls.

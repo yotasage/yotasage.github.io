@@ -34,5 +34,6 @@ export const en = {
   'inl.part.colour': 'the colours',
   'inl.part.setup': 'the settings',
   'inl.part.head': 'the headline',
+  'inl.part.headEdit': 'the headline\'s settings',
   'inl.part.failed': 'Could not load {name}. Reload the page to try again.',
 } as const;

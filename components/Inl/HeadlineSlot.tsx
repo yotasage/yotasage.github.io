@@ -5,15 +5,18 @@
  * (76 px, 73 on a phone, 0 collapsed) until the strip's chunk (HeadlineStrip.tsx, fetched at page start by
  * `prefetchHead`) and the first result are there, so the chart never moves when the strip appears. The rows it hands
  * the strip are exactly the rail's (ResultsRail's `dacRailTiles`, adcView's `adcTiles`): the one-home rule.
+ * H2b (D43): the tiles are the session's `edit.head` (each change one undo entry, made in the strip's chunk), the views
+ * (collapse, meter) headState.ts's flags.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import { DEFAULT_HEAD, editHead, type HeadDoc, type HeadEdit } from '../../lib/inl/headline/config';
+import type { HeadDoc } from '../../lib/inl/headline/config';
+import { headOf, headTiles, setHeadFlags, useHeadFlags } from './headState';
 import { keptHeadline, setKeptHeadline } from '../../lib/inl/memory/prefs';
 import { adcTiles, type AdcShown } from './adcView';
 import { dacRailTiles, sourceName } from './ResultsRail';
 import type { HeadInput } from './HeadlineStrip';
-import type HeadlineStripComponent from './HeadlineStrip';
+import type * as HeadlineStripModule from './HeadlineStrip';
 import { part, PartLoading, prefetchPart, usePart } from './lazyPart';
 import type { ResultSource } from './resultSources';
 import { limitsOf } from './stageEdit';
@@ -23,35 +26,40 @@ import h from '../../styles/InlHeadline.module.css';
 import tb from '../../styles/PlotterToolbar.module.css';
 
 // @ts-expect-error TS2835: Turbopack resolves our own files without the extension (CLAUDE.md, "tsconfig uses module node16").
-const HEAD = part('head', () => import('./HeadlineStrip') as Promise<{ default: typeof HeadlineStripComponent }>);
+export const HEAD = part('head', () => import('./HeadlineStrip') as Promise<typeof HeadlineStripModule>);
 
 /** D46: the strip's chunk fetched at page start, without a wait (not with ?inlSlowParts, whose check needs the wait). */
 export const prefetchHead = (): void => prefetchPart(HEAD);
 
-/** The strip's config: read from kept settings once, each change kept (plain DAC static removes the record). */
-export function useHeadDoc(): { doc: HeadDoc; edit(e: HeadEdit): void } {
-  const [doc, setDoc] = useState<HeadDoc>(DEFAULT_HEAD);
-  const ref = useRef(doc);
+/** The strip's config: read from kept settings once (parts left out named once through `note`) into the session's
+ *  edit (its changes are undo entries, made by the strip's chunk: HeadlineStrip.tsx `headEdit`), each change kept
+ *  (plain DAC static removes the record). Collapse and the meter view are headState.ts's flags. */
+export function useHeadDoc(x: InlSession, note: (text: string) => void): HeadDoc {
+  const { t } = useI18n();
+  const flags = useHeadFlags();
+  const head = x.edit.head;
+  const doc = useMemo(() => headOf(head, flags), [head, flags]);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    ref.current = keptHeadline().doc;
-    setDoc(ref.current);
+    const k = keptHeadline();
+    setHeadFlags({ collapsed: !!k.doc.collapsed, meter: !!k.doc.meter });
+    x.setBaseHead(headTiles(k.doc));
+    if (k.dropped.length) note(t('inl.head.dropped', { parts: k.dropped.join(', ') }));
+    setReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const edit = useCallback((e: HeadEdit) => {
-    const next = editHead(ref.current, e);
-    if (next === ref.current) return;
-    ref.current = next;
-    setKeptHeadline(next);
-    setDoc(next);
-  }, []);
-  return { doc, edit };
+  useEffect(() => {
+    if (ready) setKeptHeadline(doc);
+  }, [ready, doc]);
+  return doc;
 }
 
 /** The toolbar's toggle (D45): pressed while the strip shows; one click hides it to 0 px or brings it back. */
-export function HeadToggle({ doc, edit }: { doc: HeadDoc; edit(e: HeadEdit): void }) {
+export function HeadToggle({ doc }: { doc: HeadDoc }) {
   const { t } = useI18n();
   const shown = !doc.collapsed;
   return (
-    <button type="button" className={`${tb.btn} ${shown ? tb.on : ''}`} onClick={() => edit({ kind: 'collapse', on: shown })} aria-pressed={shown} aria-label={t('inl.head.toggle')} title={t('inl.head.toggleTip')} data-testid="inl-headline-toggle">
+    <button type="button" className={`${tb.btn} ${shown ? tb.on : ''}`} onClick={() => setHeadFlags({ collapsed: shown })} aria-pressed={shown} aria-label={t('inl.head.toggle')} title={t('inl.head.toggleTip')} data-testid="inl-headline-toggle">
       <IconPanelTop />
     </button>
   );
@@ -85,5 +93,5 @@ export default function HeadlineSlot({ x, doc, source, adc, pick, phone, openRai
       </div>
     );
   }
-  return <Strip doc={doc} input={input} phone={phone} openRail={openRail} />;
+  return <Strip x={x} doc={doc} input={input} phone={phone} openRail={openRail} />;
 }

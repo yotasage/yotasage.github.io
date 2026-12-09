@@ -34,5 +34,6 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.part.colour': 'fargene',
   'inl.part.setup': 'innstillingene',
   'inl.part.head': 'nøkkeltallene',
+  'inl.part.headEdit': 'innstillingene for nøkkeltallene',
   'inl.part.failed': 'Kunne ikke laste {name}. Last inn siden på nytt for å prøve igjen.',
 } as const;
