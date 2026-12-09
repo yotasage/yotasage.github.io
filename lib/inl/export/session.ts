@@ -244,13 +244,18 @@ function groupEdits(v: unknown, p: string): GroupEdit[] {
   return out;
 }
 
+const HEX_COLOUR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+/** P5a (D53): a log's colour, a palette index 0–63 (as before) or a hex colour. */
+const logColourOf = (x: unknown, q: string): number | string =>
+  typeof x === 'string' ? (HEX_COLOUR.test(x) ? x : bad(`${q}: a palette index in [0, 63] or a hex colour expected`)) : int(x, q, 0, 63);
+
 /** The page's hand edits, checked, unknown fields dropped. */
 export function readEdit(v: unknown, p: string): InlEditState {
   const o = obj(v, p);
   return {
     edits: groupEdits(o.edits ?? [], `${p}.edits`),
     names: rec(o.names ?? {}, `${p}.names`, (x, q) => str(x, q, 120)),
-    colours: rec(o.colours ?? {}, `${p}.colours`, (x, q) => int(x, q, 0, 63)),
+    colours: rec(o.colours ?? {}, `${p}.colours`, logColourOf),
     pairs: list(o.pairs ?? [], `${p}.pairs`, 8, (x, q) => {
       const e = obj(x, q);
       return { p: str(e.p, `${q}.p`, PROTOCOL_LIMITS.name), n: str(e.n, `${q}.n`, PROTOCOL_LIMITS.name) };

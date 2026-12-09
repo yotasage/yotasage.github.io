@@ -170,7 +170,7 @@ test('frame helpers: domains that count, recolour of every colour, a sink withou
   t.add('a', 'again', 'line', '#000', 'main');
   t.put(out, 'a', path);
   assert.equal(out[0], path);
-  assert.deepEqual(t.traces, [{ id: 'a', label: 'Named', kind: 'line', colour: '#000', panel: 'main' }]);
+  assert.deepEqual(t.traces, [{ id: 'a', label: 'Named', kind: 'line', colour: '#000', panel: 'main', drawn: { width: 1, marker: 'none' } }]);
 });
 
 test('legend: entries with hidden ones marked, the emptiest corner, a place override, hits on swatch and name', () => {

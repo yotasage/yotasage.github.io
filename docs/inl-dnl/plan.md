@@ -141,7 +141,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | P2 | Room under B-JS: the notes' code loaded on first use (BL440), B-JS ≤ 114 kB (page, D56) | Done 2026-12-09: the part `notes` behind a thin first-load hook, B-JS 119.0 → 113.0 kB ([notes-P2.md](notes-P2.md)) |
 | P3 | Theory as a tab: centred "Analyser · Theory" in the title bar (also on a phone), a full-width view with contents, links and Back returning with the focus, the analyser kept; `#theory` and the session (page, D49) | Done 2026-12-09: the tab, TheoryTab.tsx and useTheoryTab.ts in place of the panel, B-JS 115.1 kB ([notes-P3.md](notes-P3.md)) |
 | P4 | Drag zoom: right-drag everywhere, left-drag in Select on every chart but the Sweep, axis-strip pan; `dragZoomAxes` checked against the plotter (engine and page, D51) | Done 2026-12-09: [notes-P4.md](notes-P4.md) |
-| P5a | Trace looks (engine): width, dash, markers, opacity, name per trace; the log-wide kind `*`; hex log colours; forms and undo labels (D53) | Planned |
+| P5a | Trace looks (engine): width, dash, markers, opacity, name per trace; the log-wide kind `*`; hex log colours; forms and undo labels (D53) | Done 2026-12-09: [notes-P5a.md](notes-P5a.md) |
 | P5b | The trace inspector (page): the Inspector's Trace section opened from Logs, the legend and Traces ▾, in its own part (D52) | Planned |
 | P6a | Python figures (engine): `PyFigure`, the matplotlib writer with presets, Transfer, INL, DNL, histogram and ADC; `check-py.mjs` runs the scripts (D55) | Planned |
 | P6b | Python for compare, noise, bits, averaging, drift, auxiliary and the Sweep; PNG, SVG and PDF at a preset's size, text and lines (engine, D54, D55) | Planned |

@@ -13,7 +13,8 @@ export function logName(edit: InlEditState, log: LogInfo): string {
 }
 
 export function logColour(edit: InlEditState, log: LogInfo, index: number): string {
-  return LOG_COLOURS[(edit.colours[log.id] ?? index) % LOG_COLOURS.length];
+  const c = edit.colours[log.id];
+  return typeof c === 'string' ? c : LOG_COLOURS[(c ?? index) % LOG_COLOURS.length];
 }
 
 /** The pair shown (accepted, or the suggestion being tried) with its logs. */

@@ -25,8 +25,8 @@ export interface InlEditState {
   edits: GroupEdit[];
   /** Shown names by log id (the core's names otherwise). */
   names: Record<string, string>;
-  /** Palette index by log id (the log's place otherwise). */
-  colours: Record<string, number>;
+  /** Palette index or (P5a, D53) a hex colour by log id (the log's place otherwise). */
+  colours: Record<string, number | string>;
   /** Accepted P/N pairs. */
   pairs: Array<{ p: string; n: string }>;
   /** Typed clocks of N by pair key `p|n` (fitted otherwise). */

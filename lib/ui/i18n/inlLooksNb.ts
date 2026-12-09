@@ -40,4 +40,10 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.undo.moveNote': 'flytt {what}',
   'inl.undo.editNote': 'rediger {what}',
   'inl.undo.deleteNote': 'slett {what}',
+  'inl.undo.traceWidth': 'linjebredde for {name}',
+  'inl.undo.traceDash': 'linjestil for {name}',
+  'inl.undo.traceMarker': 'markører for {name}',
+  'inl.undo.traceOpacity': 'opasitet for {name}',
+  'inl.undo.traceName': 'navn i forklaringen for {name}',
+  'inl.undo.traceReset': '{name} med sitt eget utseende',
 };

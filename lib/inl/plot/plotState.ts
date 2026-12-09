@@ -8,10 +8,15 @@
  *   trace id that names a log (`log:<id>` is left out), hex colours, at most `LINK_PLOTS_MAX` characters;
  * - the kept settings (`looksText`, `readLooks`; stored by lib/inl/memory/prefs.ts under `inl.plots.v1`): the looks.
  *
+ * P5a (D53): a trace's looks (`width`, `dash`, `marker`, `markerSize`, `opacity`, `label`) sit beside hidden and colour,
+ * in the session and the kept settings but never in the link; the looks' kind `ALL_KINDS` (`*`) holds a log's looks in
+ * every chart, merged under a kind's own by `styleOf`.
+ *
  * Reading never throws: an entry that is not what it should be (a bad id, colour, domain or place, past a count cap)
  * is dropped and the rest kept. Undo labels come from `plotUndoLabel` with the page's words (`inl.undo.*`).
  */
-import type { ChartStyle, ChartView, Domain, PanelView, TraceStyle } from './frame';
+import type { LineStyle, MarkerShape } from '../../plotter/types';
+import { LINE_STYLES, LOOK_RANGE, MARKER_SHAPES, type ChartStyle, type ChartView, type Domain, type PanelView, type TraceStyle } from './frame';
 import type { Corner, LegendPlace } from './legend';
 
 /** One chart kind's look: its traces' styles and where its legend sits (absent: the emptiest corner). */
@@ -51,6 +56,11 @@ const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const FUNC = /^(?:rgba?|hsla?)\([0-9.,%\s]{1,40}\)$/i;
 const CORNER_LIST: readonly Corner[] = ['tr', 'tl', 'br', 'bl'];
 
+/** P5a: the looks' kind whose traces' looks hold in every chart (a log's width, markers, …), under each kind's own. */
+export const ALL_KINDS = '*';
+/** A kind the looks may hold: a chart kind or `ALL_KINDS`. */
+export const goodLookKind = (v: unknown): v is string => v === ALL_KINDS || goodKind(v);
+
 const goodText = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max && !CONTROL.test(v);
 export const goodKind = (v: unknown): v is string => typeof v === 'string' && KIND.test(v);
 export const goodKey = (v: unknown): v is string => goodText(v, PLOTS_LIMITS.key) && goodKind(v.slice(0, Math.max(0, v.indexOf(':')))) && v.indexOf(':') > 0;
@@ -78,13 +88,24 @@ function readView(v: unknown): ChartView | null {
   return Object.keys(panels).length ? { panels } : null;
 }
 
-function readTraceStyle(v: unknown): TraceStyle | null {
+const inRange = (v: unknown, r: readonly [number, number]): v is number => typeof v === 'number' && Number.isFinite(v) && v >= r[0] && v <= r[1];
+/** A legend name: 1 to `LOOK_RANGE.label` characters, no control characters, not only spaces. */
+export const goodLabel = (v: unknown): v is string => goodText(v, LOOK_RANGE.label) && v.trim().length > 0;
+
+/** A trace's style read back field by field: a bad field is dropped and the good ones kept; null when none is left. */
+export function readTraceStyle(v: unknown): TraceStyle | null {
   if (!isObj(v)) return null;
   const out: TraceStyle = {};
   if (v.hidden === true) out.hidden = true;
   if (v.shown === true && !out.hidden) out.shown = true;
   if (goodColour(v.colour)) out.colour = v.colour;
-  return out.hidden || out.shown || out.colour ? out : null;
+  if (inRange(v.width, LOOK_RANGE.width)) out.width = v.width;
+  if ((LINE_STYLES as readonly unknown[]).includes(v.dash)) out.dash = v.dash as LineStyle;
+  if ((MARKER_SHAPES as readonly unknown[]).includes(v.marker)) out.marker = v.marker as MarkerShape;
+  if (inRange(v.markerSize, LOOK_RANGE.markerSize)) out.markerSize = v.markerSize;
+  if (inRange(v.opacity, LOOK_RANGE.opacity) && v.opacity !== 1) out.opacity = v.opacity;
+  if (goodLabel(v.label)) out.label = v.label;
+  return Object.keys(out).length ? out : null;
 }
 
 export function readPlace(v: unknown): LegendPlace | null {
@@ -109,7 +130,7 @@ function readLook(v: unknown): KindLook | null {
 export function readLooks(v: unknown): Record<string, KindLook> {
   const out: Record<string, KindLook> = {};
   for (const [kind, l] of entries(v, PLOTS_LIMITS.kinds)) {
-    const look = goodKind(kind) ? readLook(l) : null;
+    const look = goodLookKind(kind) ? readLook(l) : null;
     if (look) out[kind] = look;
   }
   return out;
@@ -197,10 +218,19 @@ export function readLinkPlots(v: unknown): Record<string, KindLook> | undefined 
   return Object.keys(out).length ? out : undefined;
 }
 
-/** The looks a link brings put over the visitor's: hidden and colours per kind replaced, legend places kept. */
+/** The looks a link brings put over the visitor's: hidden and colours per kind replaced; legend places and (P5a) the
+ * looks a link does not carry (width, dash, markers, opacity, names) kept. */
 export function withLinkLooks(own: Readonly<Record<string, KindLook>>, link: Readonly<Record<string, KindLook>> | undefined): Record<string, KindLook> {
   const out: Record<string, KindLook> = { ...own };
-  for (const [kind, l] of Object.entries(link ?? {})) out[kind] = { traces: l.traces, ...(own[kind]?.legend ? { legend: own[kind].legend } : {}) };
+  for (const [kind, l] of Object.entries(link ?? {})) {
+    const traces: Record<string, TraceStyle> = {};
+    for (const [id, s] of Object.entries(own[kind]?.traces ?? {})) {
+      const { hidden: _h, shown: _s, colour: _c, ...rest } = s;
+      if (Object.keys(rest).length) traces[id] = rest;
+    }
+    for (const [id, s] of Object.entries(l.traces)) traces[id] = { ...s, ...traces[id] };
+    out[kind] = { traces, ...(own[kind]?.legend ? { legend: own[kind].legend } : {}) };
+  }
   return out;
 }
 
@@ -225,9 +255,14 @@ export function parseLooksText(text: string | null): Record<string, KindLook> | 
 
 // ── Changes ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The frame's style of a kind (empty when none). */
+/** The frame's style of a kind (empty when none): P5a, the looks of `ALL_KINDS` with the kind's own over them, field by field. */
 export function styleOf(p: PlotsState<PlotNote>, kind: string): ChartStyle {
-  return { traces: p.looks[kind]?.traces ?? {} };
+  const own = p.looks[kind]?.traces ?? {};
+  const all = kind === ALL_KINDS ? undefined : p.looks[ALL_KINDS]?.traces;
+  if (!all) return { traces: own };
+  const traces: Record<string, TraceStyle> = { ...own };
+  for (const [id, s] of Object.entries(all)) traces[id] = own[id] ? { ...s, ...own[id] } : s;
+  return { traces };
 }
 export const legendOf = (p: PlotsState<PlotNote>, kind: string): LegendPlace | undefined => p.looks[kind]?.legend;
 
@@ -238,11 +273,24 @@ function putLook<A extends PlotNote>(p: PlotsState<A>, kind: string, look: KindL
   return { ...p, looks };
 }
 
+/** A style without its unset fields, in the stored order (hidden or shown, colour, then P5a's looks). */
+function cleanStyle(s: TraceStyle): TraceStyle {
+  const out: TraceStyle = s.hidden ? { hidden: true } : s.shown ? { shown: true } : {};
+  if (s.colour) out.colour = s.colour;
+  if (s.width !== undefined) out.width = s.width;
+  if (s.dash !== undefined) out.dash = s.dash;
+  if (s.marker !== undefined) out.marker = s.marker;
+  if (s.markerSize !== undefined) out.markerSize = s.markerSize;
+  if (s.opacity !== undefined && s.opacity !== 1) out.opacity = s.opacity;
+  if (s.label) out.label = s.label;
+  return out;
+}
+
 function putTrace<A extends PlotNote>(p: PlotsState<A>, kind: string, id: string, f: (s: TraceStyle) => TraceStyle): PlotsState<A> {
   const look = p.looks[kind] ?? { traces: {} };
-  const s = f({ ...look.traces[id] });
+  const s = cleanStyle(f({ ...look.traces[id] }));
   const traces = { ...look.traces };
-  if (s.hidden || s.shown || s.colour) traces[id] = { ...(s.hidden ? { hidden: true } : s.shown ? { shown: true } : {}), ...(s.colour ? { colour: s.colour } : {}) };
+  if (Object.keys(s).length) traces[id] = s;
   else delete traces[id];
   return putLook(p, kind, { ...look, traces });
 }
@@ -256,6 +304,50 @@ export function setColour<A extends PlotNote>(p: PlotsState<A>, kind: string, id
   if (colour !== null && !goodColour(colour)) return p;
   return putTrace(p, kind, id, (s) => ({ ...s, colour: colour ?? undefined }));
 }
+
+const clamp = (v: number, r: readonly [number, number]): number => Math.min(r[1], Math.max(r[0], v));
+
+/** P5a: a trace's line width in px (`null`: its own), clamped to `LOOK_RANGE.width`; not a finite number: no change. */
+export function setWidth<A extends PlotNote>(p: PlotsState<A>, kind: string, id: string, width: number | null): PlotsState<A> {
+  if (width !== null && !Number.isFinite(width)) return p;
+  return putTrace(p, kind, id, (s) => ({ ...s, width: width === null ? undefined : clamp(width, LOOK_RANGE.width) }));
+}
+
+/** P5a: a trace's line style (`null`: its own); not one of `LINE_STYLES`: no change. */
+export function setDash<A extends PlotNote>(p: PlotsState<A>, kind: string, id: string, dash: LineStyle | null): PlotsState<A> {
+  if (dash !== null && !LINE_STYLES.includes(dash)) return p;
+  return putTrace(p, kind, id, (s) => ({ ...s, dash: dash ?? undefined }));
+}
+
+/** P5a: a trace's markers (`null`: its own; `none`: none on a line); not one of `MARKER_SHAPES`: no change. */
+export function setMarker<A extends PlotNote>(p: PlotsState<A>, kind: string, id: string, marker: MarkerShape | null): PlotsState<A> {
+  if (marker !== null && !MARKER_SHAPES.includes(marker)) return p;
+  return putTrace(p, kind, id, (s) => ({ ...s, marker: marker ?? undefined }));
+}
+
+/** P5a: a trace's marker radius in px (`null`: its own), clamped to `LOOK_RANGE.markerSize`. */
+export function setMarkerSize<A extends PlotNote>(p: PlotsState<A>, kind: string, id: string, size: number | null): PlotsState<A> {
+  if (size !== null && !Number.isFinite(size)) return p;
+  return putTrace(p, kind, id, (s) => ({ ...s, markerSize: size === null ? undefined : clamp(size, LOOK_RANGE.markerSize) }));
+}
+
+/** P5a: a trace's opacity 0.1–1 (`null` or 1: fully opaque, as drawn), clamped. */
+export function setOpacity<A extends PlotNote>(p: PlotsState<A>, kind: string, id: string, opacity: number | null): PlotsState<A> {
+  if (opacity !== null && !Number.isFinite(opacity)) return p;
+  return putTrace(p, kind, id, (s) => ({ ...s, opacity: opacity === null ? undefined : clamp(opacity, LOOK_RANGE.opacity) }));
+}
+
+/** P5a: a trace's name in the legend (`null`, empty or only spaces: its own), trimmed and cut to `LOOK_RANGE.label`
+ * characters; with a control character: no change. */
+export function setLabel<A extends PlotNote>(p: PlotsState<A>, kind: string, id: string, label: string | null): PlotsState<A> {
+  const t = label === null ? '' : label.trim().slice(0, LOOK_RANGE.label);
+  if (t && !goodLabel(t)) return p;
+  return putTrace(p, kind, id, (s) => ({ ...s, label: t || undefined }));
+}
+
+/** P5a: a trace's looks back to its own in a kind (colour, width, dash, markers, opacity, name); hidden or shown kept. */
+export const resetTrace = <A extends PlotNote>(p: PlotsState<A>, kind: string, id: string): PlotsState<A> =>
+  putTrace(p, kind, id, (s) => ({ hidden: s.hidden, shown: s.shown }));
 
 /** A kind's legend placed (`null`: back to the emptiest corner). */
 export function setLegend<A extends PlotNote>(p: PlotsState<A>, kind: string, place: LegendPlace | null): PlotsState<A> {
@@ -286,7 +378,7 @@ export function setNotes<A extends PlotNote>(p: PlotsState<A>, key: string, list
 // ── Undo labels ────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type PlotChange =
-  | { kind: 'hide' | 'show' | 'colour' | 'ownColour'; name: string }
+  | { kind: 'hide' | 'show' | 'colour' | 'ownColour' | 'width' | 'dash' | 'marker' | 'opacity' | 'label' | 'resetTrace'; name: string }
   | { kind: 'legend' | 'legendAuto' | 'reset' };
 
 /** The words, as the page's `t`. */
@@ -300,6 +392,12 @@ const UNDO_KEYS: Record<PlotChange['kind'], string> = {
   legend: 'inl.undo.moveLegend',
   legendAuto: 'inl.undo.legendAuto',
   reset: 'inl.undo.resetLook',
+  width: 'inl.undo.traceWidth',
+  dash: 'inl.undo.traceDash',
+  marker: 'inl.undo.traceMarker',
+  opacity: 'inl.undo.traceOpacity',
+  label: 'inl.undo.traceName',
+  resetTrace: 'inl.undo.traceReset',
 };
 
 /** The undo label of a change ("hide B", "colour of B", "move legend"), in the page's words. */

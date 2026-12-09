@@ -1,5 +1,5 @@
 // V4b-2: the INL & DNL analyser's chart looks (the legend in the chart, Traces ▾, the trace names the charts have no
-// words of their own for) and V5a's annotations (their kinds, the marker's label, their undo labels), in
+// words of their own for) and V5a's annotations (their kinds, the marker's label, their undo labels) and P5a's trace looks' undo labels, in
 // English.
 // V6d (B-JS): Norwegian in inlLooksNb.ts, loaded only when Norwegian is chosen (lib/ui/i18nRegister/inl.ts).
 export const en = {
@@ -40,4 +40,10 @@ export const en = {
   'inl.undo.moveNote': 'move {what}',
   'inl.undo.editNote': 'edit {what}',
   'inl.undo.deleteNote': 'delete {what}',
+  'inl.undo.traceWidth': 'line width of {name}',
+  'inl.undo.traceDash': 'line style of {name}',
+  'inl.undo.traceMarker': 'markers of {name}',
+  'inl.undo.traceOpacity': 'opacity of {name}',
+  'inl.undo.traceName': 'legend name of {name}',
+  'inl.undo.traceReset': '{name} in its own look',
 };

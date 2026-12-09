@@ -7,7 +7,8 @@
  * V4b-2: the page asks them to leave it out (`ownLegend: false`) and draws this one, over the room of every panel
  * (`chartLegend`, `withLegend`), on screen, in the figure exports and in the report.
  */
-import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
+import { dashOf, textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
+import type { LineStyle, MarkerShape } from '../../plotter/types';
 import { font, type ChartTheme } from '../chart/theme';
 import type { ChartPanel, ChartStyle, ChartTrace, FrameOutput, TraceKind } from './frame';
 
@@ -17,15 +18,27 @@ export interface LegendEntry {
   colour: string;
   kind: TraceKind;
   hidden: boolean;
+  /** P5a: the style's looks, present only when set (the swatch draws them; `LEGEND.markerMax` caps a marker's size). */
+  width?: number;
+  dash?: LineStyle;
+  marker?: MarkerShape;
+  markerSize?: number;
+  opacity?: number;
 }
 
-/** The entries of `traces` (of one panel when given) in the style's colours, hidden ones marked. */
+/** The entries of `traces` (of one panel when given) in the style's colours, looks and names, hidden ones marked. */
 export function legendEntries(traces: readonly ChartTrace[], style?: ChartStyle | null, panel?: string): LegendEntry[] {
   return traces
     .filter((t) => panel === undefined || t.panel === panel)
     .map((t) => {
       const s = style?.traces[t.id];
-      return { id: t.id, label: t.label, colour: s?.colour || t.colour, kind: t.kind, hidden: !!s?.hidden };
+      const e: LegendEntry = { id: t.id, label: s?.label || t.label, colour: s?.colour || t.colour, kind: t.kind, hidden: !!s?.hidden };
+      if (s?.width !== undefined) e.width = s.width;
+      if (s?.dash !== undefined) e.dash = s.dash;
+      if (s?.marker !== undefined) e.marker = s.marker;
+      if (s?.markerSize !== undefined) e.markerSize = s.markerSize;
+      if (s?.opacity !== undefined && s.opacity !== 1) e.opacity = s.opacity;
+      return e;
     });
 }
 
@@ -41,7 +54,7 @@ export interface LegendPlace {
 }
 
 /** `share`: the most of the room's height the legend takes (V6a, BL430); more entries fold into a "+ n more" row. */
-export const LEGEND = { pad: 6, row: 14, swatch: 16, gap: 5, fontPx: 10, margin: 6, cell: 8, share: 0.5 } as const;
+export const LEGEND = { pad: 6, row: 14, swatch: 16, gap: 5, fontPx: 10, margin: 6, cell: 8, share: 0.5, markerMax: 5 } as const;
 
 export interface Rect {
   x: number;
@@ -206,9 +219,17 @@ export function legendItems(L: LegendLayout, th: ChartTheme): DisplayItem[] {
     const a = r.hidden ? 0.35 : 1;
     const s = r.swatch;
     const cy = s.y + s.h / 2;
-    if (r.kind === 'bars' || r.kind === 'band') out.push({ k: 'rect', x: s.x + 2, y: s.y + 3, w: s.w - 4, h: s.h - 6, fill: r.colour, alpha: (r.kind === 'band' ? 0.35 : 0.85) * a });
-    else if (r.kind === 'points') out.push({ k: 'markers', shape: 'circle', xy: Float64Array.of(s.x + s.w / 2, cy), size: 3, color: r.colour, alpha: a });
-    else out.push({ k: 'path', xy: Float64Array.of(s.x, cy, s.x + s.w, cy), stroke: { color: r.colour, width: r.kind === 'guide' ? 1 : 1.75, ...(r.kind === 'guide' ? { dash: [4, 3] } : {}) }, alpha: a });
+    const op = r.opacity ?? 1;
+    const size = Math.min(r.markerSize ?? 3, LEGEND.markerMax);
+    const shape: MarkerShape = r.marker && r.marker !== 'none' ? r.marker : 'circle';
+    if (r.kind === 'bars' || r.kind === 'band') out.push({ k: 'rect', x: s.x + 2, y: s.y + 3, w: s.w - 4, h: s.h - 6, fill: r.colour, alpha: (r.kind === 'band' ? 0.35 : 0.85) * a * op });
+    else if (r.kind === 'points') out.push({ k: 'markers', shape, xy: Float64Array.of(s.x + s.w / 2, cy), size, color: r.colour, alpha: a * op });
+    else {
+      // P5a: the line's own width and style; a dash of its own (no `dash` in the look) as before.
+      const dash = r.dash === undefined ? (r.kind === 'guide' ? [4, 3] : null) : r.dash === 'solid' ? null : dashOf(r.dash);
+      out.push({ k: 'path', xy: Float64Array.of(s.x, cy, s.x + s.w, cy), stroke: { color: r.colour, width: r.width ?? (r.kind === 'guide' ? 1 : 1.75), ...(dash ? { dash } : {}) }, alpha: a * op });
+      if (r.kind === 'line' && r.marker && r.marker !== 'none') out.push({ k: 'markers', shape: r.marker, xy: Float64Array.of(s.x + s.w / 2, cy), size, color: r.colour, alpha: a * op });
+    }
     out.push(textItem(r.label, r.name.x, cy, font(th.sans, LEGEND.fontPx), th.ink, 'left', 'middle', { maxWidth: r.name.w, alpha: a }));
   }
   const m = L.more;

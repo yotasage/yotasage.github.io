@@ -153,7 +153,7 @@ function LogCard({ x, log, index, selected, onSelect }: { x: InlSession; log: Lo
           style={{ background: colour }}
           title={t('inl.log.colourTip')}
           aria-label={t('inl.log.colourTip')}
-          onClick={() => x.commit(t('inl.undo.colour', { name }), { ...e, colours: { ...e.colours, [log.id]: ((e.colours[log.id] ?? index) + 1) % LOG_COLOURS.length } })}
+          onClick={() => x.commit(t('inl.undo.colour', { name }), { ...e, colours: { ...e.colours, [log.id]: ((typeof e.colours[log.id] === 'number' ? (e.colours[log.id] as number) : index) + 1) % LOG_COLOURS.length } })}
         />
         {renaming !== null ? (
           <input

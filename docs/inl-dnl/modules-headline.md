@@ -148,3 +148,4 @@ Part of [modules.md](modules.md). The model of step H1 ([milestones-3.md](milest
   it after the offset.
 - [components/Inl/logLook.ts](../../components/Inl/logLook.ts): `logName`, `logColour`, `shownPair` moved out of
   LogsPanel.tsx (which re-exports them), so adcView.ts and resultSources.ts load in Node without the panel's styles.
+  P5a: `logColour` returns a hex `edit.colours[log.id]` as is (a palette index as before).

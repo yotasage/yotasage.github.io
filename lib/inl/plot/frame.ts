@@ -1,14 +1,15 @@
 /**
  * V3a (D35): the frame contract of the INL & DNL analyser's charts. Every builder in `lib/inl/chart/` takes an optional
  * `ChartView` (an x and y domain per panel, absent or null = fitted to the data as before) and `ChartStyle` (per trace
- * id: hidden, colour) and returns, beside its display list, its `traces` (what can be hidden or recoloured, listed even
+ * id: hidden, colour; P5a: width, dash, markers, opacity, name, `restyle`) and returns, beside its display list, its `traces` (what can be hidden or recoloured, listed even
  * when hidden) and its `panels` (the plot rect in px and the domains drawn, linear or log10 per axis), which the pointer
  * maths, the legend (legend.ts) and the annotations (V5) work from. With the default view and an empty style a builder
  * returns exactly the list it returned before V3a (golden.test.ts). Every panel's data are drawn inside a clip of its
  * plot rect (`plotClip`), so a zoomed domain never draws over the axes.
  * A panel that shares its x axis with another (`ChartPanel.xFrom`) reads its x domain from that panel's view.
  */
-import type { DisplayItem, DLClip } from '../../plotter/scene/list';
+import { dashOf, type DisplayItem, type DLClip, type DLMarkers, type DLPath } from '../../plotter/scene/list';
+import type { LineStyle, MarkerShape } from '../../plotter/types';
 
 export type Domain = readonly [number, number];
 
@@ -31,6 +32,36 @@ export interface TraceStyle {
   shown?: boolean;
   /** A CSS colour replacing every colour of the trace's items. */
   colour?: string;
+  /** P5a (D53): the stroke width in px of a `line` or `guide` trace's lines (`LOOK_RANGE.width`). */
+  width?: number;
+  /** P5a: the line style of a `line` or `guide` trace's lines (the plotter's `dashOf`; `solid` takes a dash away). */
+  dash?: LineStyle;
+  /** P5a: a `line` trace's markers (`none` takes its own away, a shape reshapes its own or adds them at its lines'
+   * points), or a `points` trace's symbol (`none` changes nothing there). */
+  marker?: MarkerShape;
+  /** P5a: the markers' radius in px (`LOOK_RANGE.markerSize`), on `line` and `points` traces. */
+  markerSize?: number;
+  /** P5a: multiplies the alpha of every item of the trace (`LOOK_RANGE.opacity`; 1 changes nothing). */
+  opacity?: number;
+  /** P5a: the trace's name in the legend and Traces ▾ in place of its own. */
+  label?: string;
+}
+
+/** P5a: the ranges of the looks (plotState.ts reads and clamps by them). */
+export const LOOK_RANGE = Object.freeze({ width: [0.5, 6], markerSize: [2, 12], opacity: [0.1, 1], label: 80 } as const);
+export const LINE_STYLES: readonly LineStyle[] = ['solid', 'dashed', 'dotted', 'dashdot'];
+export const MARKER_SHAPES: readonly MarkerShape[] = ['none', 'circle', 'square', 'triangle', 'diamond', 'cross'];
+/** P5a: the markers' radius when a look adds them and gives no size. */
+export const LOOK_MARKER_SIZE = 3;
+
+/** P5a: how a trace is drawn without a style, read from its first stroked line and first markers as they are put
+ * (`dash` only when it is one of the plotter's line styles; `marker` `none` for a line trace with lines and no markers
+ * yet). The inspector shows these where the style sets nothing. */
+export interface DrawnLook {
+  width?: number;
+  dash?: LineStyle;
+  marker?: MarkerShape;
+  markerSize?: number;
 }
 
 export interface ChartStyle {
@@ -49,6 +80,8 @@ export interface ChartTrace {
   /** The colour it is drawn in without a style. */
   colour: string;
   panel: string;
+  /** P5a: its own look as drawn (`DrawnLook`), set once an item of it is put. */
+  drawn?: DrawnLook;
 }
 
 export interface ChartPanel {
@@ -130,24 +163,98 @@ export function recolour(item: DisplayItem, colour: string): DisplayItem {
   }
 }
 
+/** P5a: whether a style sets a look the items show beyond hidden and colour (an opacity of 1 changes nothing). */
+export const hasLook = (s: TraceStyle | null | undefined): boolean =>
+  !!s && (s.width !== undefined || s.dash !== undefined || s.marker !== undefined || s.markerSize !== undefined || (s.opacity !== undefined && s.opacity !== 1));
+
+const stroked = (kind: TraceKind): boolean => kind === 'line' || kind === 'guide';
+const marked = (kind: TraceKind): boolean => kind === 'line' || kind === 'points';
+
+/** The plotter's line style of a dash pattern (absent or empty: solid), undefined for a pattern of its own. */
+export function lineStyleOf(dash: readonly number[] | undefined): LineStyle | undefined {
+  if (!dash || !dash.length) return 'solid';
+  for (const s of LINE_STYLES) {
+    const a = dashOf(s);
+    if (a.length === dash.length && a.every((v, i) => v === dash[i])) return s;
+  }
+  return undefined;
+}
+
+function relook(it: DisplayItem, s: TraceStyle, kind: TraceKind, op: number | null): DisplayItem {
+  switch (it.k) {
+    case 'clip':
+      return { ...it, items: it.items.map((c) => relook(c, s, kind, op)) };
+    case 'path': {
+      let out: DLPath = it;
+      if (it.stroke && stroked(kind) && (s.width !== undefined || s.dash !== undefined)) {
+        const stroke = { ...it.stroke };
+        if (s.width !== undefined) stroke.width = s.width;
+        if (s.dash === 'solid') {
+          if (stroke.dash?.length) delete stroke.dash;
+        } else if (s.dash !== undefined) stroke.dash = dashOf(s.dash);
+        out = { ...it, stroke };
+      }
+      return op === null ? out : { ...out, alpha: (out.alpha ?? 1) * op };
+    }
+    case 'markers': {
+      let out: DLMarkers = it;
+      if (marked(kind)) {
+        if (s.marker !== undefined && s.marker !== 'none' && s.marker !== it.shape) out = { ...out, shape: s.marker };
+        if (s.markerSize !== undefined && s.markerSize !== it.size) out = { ...out, size: s.markerSize };
+      }
+      return op === null ? out : { ...out, alpha: (out.alpha ?? 1) * op };
+    }
+    default:
+      return op === null ? it : { ...it, alpha: (it.alpha ?? 1) * op };
+  }
+}
+
+/**
+ * P5a (D53): a copy of one item of a trace of `kind` in the style's look: the colour as `recolour`; on a `line` or
+ * `guide` trace's stroked paths the width and the dash (`solid` takes a dash away); on a `line` or `points` trace's
+ * markers the size and the shape (`none` leaves a symbol as it is: `TraceSink.put` drops a line trace's own markers);
+ * the opacity multiplies the alpha of every item, also inside clips. Hidden and label are not the items' business.
+ */
+export function restyle(item: DisplayItem, s: TraceStyle, kind: TraceKind): DisplayItem {
+  const it = s.colour ? recolour(item, s.colour) : item;
+  if (!hasLook(s)) return it;
+  return relook(it, s, kind, s.opacity !== undefined && s.opacity !== 1 ? s.opacity : null);
+}
+
+/** P5a: the markers a marker look adds at the points of a restyled stroked path (null for anything else). */
+export function lineMarkers(path: DisplayItem, s: TraceStyle): DLMarkers | null {
+  if (path.k !== 'path' || !path.stroke || !s.marker || s.marker === 'none' || path.xy.length < 2) return null;
+  const out: DLMarkers = { k: 'markers', shape: s.marker, xy: path.xy, size: s.markerSize ?? LOOK_MARKER_SIZE, color: path.stroke.color };
+  if (path.alpha !== undefined) out.alpha = path.alpha;
+  return out;
+}
+
+/** What a line trace in a marker look has drawn so far: the markers added at its lines, or its own markers ('own'). */
+type LineMarks = { into: DisplayItem[]; item: DisplayItem }[] | 'own';
+
 /**
  * The traces of one chart as it is built: `add` lists a trace once (a builder lists every trace its input asks for,
- * drawn in the domain or not), `put` adds a trace's item unless the style hides it, in the style's colour if it has one.
- * Without a style `put` is a plain push, so the default list is the old one.
+ * drawn in the domain or not), `put` adds a trace's item unless the style hides it, restyled by its look (`restyle`).
+ * Without a style `put` is a plain push, so the default list is the old one; with a style and no look beyond the colour
+ * it recolours as before V3a's goldens. P5a: a line trace's `marker` shape reshapes its own markers when it draws any
+ * (markers added at its lines before they came are taken out again) or adds markers after each of its stroked paths;
+ * `none` drops its own. Each trace's `drawn` look is read from its first items.
  */
 export class TraceSink {
   readonly traces: ChartTrace[] = [];
-  private readonly ids = new Set<string>();
+  private readonly byId = new Map<string, ChartTrace>();
   private readonly styled: Readonly<Record<string, TraceStyle>> | null;
+  private readonly lineMarks = new Map<string, LineMarks>();
 
   constructor(style: ChartStyle | null | undefined, private readonly names: TraceNames | null | undefined) {
     this.styled = style && Object.keys(style.traces).length ? style.traces : null;
   }
 
   add(id: string, label: string, kind: TraceKind, colour: string, panel: string): void {
-    if (this.ids.has(id)) return;
-    this.ids.add(id);
-    this.traces.push({ id, label: this.names?.[id] ?? label, kind, colour, panel });
+    if (this.byId.has(id)) return;
+    const t: ChartTrace = { id, label: this.styled?.[id]?.label || (this.names?.[id] ?? label), kind, colour, panel };
+    this.byId.set(id, t);
+    this.traces.push(t);
   }
 
   hidden(id: string): boolean {
@@ -155,17 +262,71 @@ export class TraceSink {
   }
 
   put(into: DisplayItem[], id: string, item: DisplayItem): void {
+    const t = this.byId.get(id);
+    if (t) noteDrawn(t, item);
     if (!this.styled) {
       into.push(item);
       return;
     }
     const s = this.styled[id];
-    if (s?.hidden) return;
-    into.push(s?.colour ? recolour(item, s.colour) : item);
+    if (!s) {
+      into.push(item);
+      return;
+    }
+    if (s.hidden) return;
+    if (!hasLook(s)) {
+      into.push(s.colour ? recolour(item, s.colour) : item);
+      return;
+    }
+    const kind = t?.kind ?? 'line';
+    const out = restyle(item, s, kind);
+    if (kind !== 'line' || s.marker === undefined) {
+      into.push(out);
+      return;
+    }
+    const m = this.lineMarks.get(id);
+    if (out.k === 'markers') {
+      if (s.marker === 'none') return;
+      if (Array.isArray(m)) for (const a of m) {
+        const i = a.into.lastIndexOf(a.item);
+        if (i >= 0) a.into.splice(i, 1);
+      }
+      this.lineMarks.set(id, 'own');
+      into.push(out);
+      return;
+    }
+    into.push(out);
+    if (m === 'own') return;
+    const mk = lineMarkers(out, s);
+    if (!mk) return;
+    into.push(mk);
+    if (m) m.push({ into, item: mk });
+    else this.lineMarks.set(id, [{ into, item: mk }]);
   }
 
   putAll(into: DisplayItem[], id: string, items: readonly DisplayItem[]): void {
     for (const it of items) this.put(into, id, it);
+  }
+}
+
+/** Reads a trace's own look from an item put (its first stroked path and its first markers). */
+function noteDrawn(t: ChartTrace, item: DisplayItem): void {
+  if (item.k === 'clip') {
+    for (const c of item.items) noteDrawn(t, c);
+    return;
+  }
+  if (item.k === 'path' && item.stroke) {
+    if (t.drawn?.width !== undefined) return;
+    const d: DrawnLook = (t.drawn ??= {});
+    d.width = item.stroke.width;
+    const ls = lineStyleOf(item.stroke.dash);
+    if (ls) d.dash = ls;
+    if (t.kind === 'line' && d.marker === undefined) d.marker = 'none';
+  } else if (item.k === 'markers') {
+    if (t.drawn?.markerSize !== undefined) return;
+    const d: DrawnLook = (t.drawn ??= {});
+    d.marker = item.shape;
+    d.markerSize = item.size;
   }
 }
 
