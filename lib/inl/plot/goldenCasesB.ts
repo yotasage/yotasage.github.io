@@ -16,9 +16,9 @@ import { defaultSelection, selectionMask } from '../selection';
 import { detectSteps } from '../steps';
 import { linkedFixtureParts, ownerPairSpec, synthLog, synthPair, synthView, type SynthLog, type SynthLogSpec } from '../synth';
 import { compareList, lineOfSeries, runsData, updownData, type CodeLine, type CompareInput, type CompareKind, type DriftData } from '../chart/compare';
-import { auxCodeOf, auxList, driftModelData, driftModelList } from '../chart/driftfit';
+import { auxCodeOf, auxList, driftModelData, driftModelList, type AuxInput, type DriftModelInput } from '../chart/driftfit';
 import type { NoiseData } from '../chart/noise';
-import { overviewChart, type EnvelopeSource, type LaneInput } from '../chart/overview';
+import { overviewChart, type EnvelopeSource, type LaneInput, type OverviewInput } from '../chart/overview';
 import { resultsSeries } from '../chart/results';
 import { codeColour, LIGHT_THEME, OKABE_ITO, runColour } from '../chart/theme';
 import type { GoldenCase } from './goldenCases';
@@ -138,10 +138,12 @@ export function goldenCasesB(): GoldenCase[] {
     withId(lineOfSeries(su, 'A − B', OKABE_ITO[2], true, true), 'diff'),
   ];
 
+  const cmpIn = (kind: CompareKind, extra: Partial<CompareInput>, w: number, h: number, f?: object): CompareInput => ({ width: w, height: h, kind, theme: LIGHT_THEME, guides: { half: false, one: false }, pick: null, hover: null, words: CW, ...extra, ...(f ?? {}) });
   const cmp = (name: string, kind: CompareKind, extra: Partial<CompareInput>, w = 640, h = 320): GoldenCase => ({
     name: `compare-${kind}-${name}`,
     kind: `compare-${kind}`,
-    build: (f) => compareList({ width: w, height: h, kind, theme: LIGHT_THEME, guides: { half: false, one: false }, pick: null, hover: null, words: CW, ...extra, ...(f ?? {}) }),
+    build: (f) => compareList(cmpIn(kind, extra, w, h, f)),
+    input: (f) => ({ family: 'compare', input: cmpIn(kind, extra, w, h, f) }),
   });
   const all = { half: true, one: true, inlLimit: 0.3, dnlLimit: 0.25 };
 
@@ -163,6 +165,11 @@ export function goldenCasesB(): GoldenCase[] {
     lane('p', 'A', OKABE_ITO[0], [envelope(T0, T0 + 60_000, 200, (c) => -3 * c / 200)], T0, 60_000, -3, 0, 30),
   ];
 
+  const dmIn = (f?: object): DriftModelInput => ({ width: 760, height: 440, data: dm, theme: LIGHT_THEME, colour: OKABE_ITO[0], words: DW, hover: 10, ...(f ?? {}) });
+  const auxIn = (f?: object): AuxInput => ({ width: 640, height: 360, code: auxCode, theme: LIGHT_THEME, colour: OKABE_ITO[0], words: { x: 'T', y: 'Level', fit: 'fit' }, hover: 0, ...(f ?? {}) });
+  const ovLogsIn = (f?: object): OverviewInput => ({ width: 800, height: 420, fromMs: 0, toMs: 1000, timed: false, lanes: ovLogs(), theme: LIGHT_THEME, hoverX: 300, drag: { fromMs: 200, toMs: 400, kind: 'exclude' }, ...(f ?? {}) });
+  const ovPairIn = (f?: object): OverviewInput => ({ width: 480, height: 360, fromMs: T0 + 5_000, toMs: T0 + 55_000, timed: true, utc: true, lanes: ovPair(), theme: LIGHT_THEME, hoverX: 200, drag: { fromMs: T0 + 50_000, toMs: T0 + 10_000, kind: 'range' }, ...(f ?? {}) });
+
   cached = [
     cmp('overlay', 'runs', { runs, guides: all, pick: 31, hover: 33 }),
     cmp('diff', 'runs', { runs, diffView: true, pick: 31, hover: 12, guides: { half: true, one: false } }, 640, 360),
@@ -173,15 +180,17 @@ export function goldenCasesB(): GoldenCase[] {
     cmp('side', 'pair', { lines: pairLines(), cm, side: true, pick: 10 }, 900, 360),
     cmp('narrow', 'pair', { lines: pairLines(), cm, side: true, hover: 20 }, 380, 600),
     cmp('two', 'noise', { noise, pick: 31, hover: 40 }),
-    { name: 'driftfit-model', kind: 'drift-model', build: (f) => driftModelList({ width: 760, height: 440, data: dm, theme: LIGHT_THEME, colour: OKABE_ITO[0], words: DW, hover: 10, ...(f ?? {}) }) },
-    { name: 'driftfit-aux', kind: 'drift-aux', build: (f) => auxList({ width: 640, height: 360, code: auxCode, theme: LIGHT_THEME, colour: OKABE_ITO[0], words: { x: 'T', y: 'Level', fit: 'fit' }, hover: 0, ...(f ?? {}) }) },
+    { name: 'driftfit-model', kind: 'drift-model', build: (f) => driftModelList(dmIn(f)), input: (f) => ({ family: 'drift-model', input: dmIn(f) }) },
+    { name: 'driftfit-aux', kind: 'drift-aux', build: (f) => auxList(auxIn(f)), input: (f) => ({ family: 'aux', input: auxIn(f) }) },
     {
       name: 'overview-logs', kind: 'overview',
-      build: (f) => overviewChart({ width: 800, height: 420, fromMs: 0, toMs: 1000, timed: false, lanes: ovLogs(), theme: LIGHT_THEME, hoverX: 300, drag: { fromMs: 200, toMs: 400, kind: 'exclude' }, ...(f ?? {}) }),
+      build: (f) => overviewChart(ovLogsIn(f)),
+      input: (f) => ({ family: 'sweep', input: ovLogsIn(f) }),
     },
     {
       name: 'overview-pair', kind: 'overview',
-      build: (f) => overviewChart({ width: 480, height: 360, fromMs: T0 + 5_000, toMs: T0 + 55_000, timed: true, utc: true, lanes: ovPair(), theme: LIGHT_THEME, hoverX: 200, drag: { fromMs: T0 + 50_000, toMs: T0 + 10_000, kind: 'range' }, ...(f ?? {}) }),
+      build: (f) => overviewChart(ovPairIn(f)),
+      input: (f) => ({ family: 'sweep', input: ovPairIn(f) }),
     },
   ];
   return cached;

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { presetSetup } from '../../plotter/exportPresets';
 import { goldenCases } from '../plot/goldenCases';
+import { figureSpec } from './pyspec/index';
 import { resultsSpec } from './pyspec/results';
 import type { PyFigure, PyLine } from './pyspec/types';
 import { EMBED_LIMIT, pyName, pythonScript } from './python';
@@ -26,7 +27,9 @@ test('sizes: IEEE one column 3.5 × 2.5 in at 600 DPI with 8 pt text and 1 pt li
   const d = pythonScript(inlSpec(), presetSetup('screen'));
   assert.equal(d.widthIn, 10);
   assert.ok(Math.abs(d.heightIn - 10 / (640 / 320)) < 1e-12);
-  assert.equal(d.ptPerUnit, 1);
+  // P6b-1: the Default's tick text a fortieth of its width (18 pt on 10 in).
+  assert.equal(d.ptPerUnit, 1.8);
+  assert.match(d.script, /"font.size": 18,/);
   const t = pythonScript(inlSpec(), presetSetup('thesis-a4'));
   assert.match(t.script, /"font\.serif": \["cmr10", "DejaVu Serif"\],\n {4}"mathtext\.fontset": "cm"/);
 });
@@ -71,4 +74,20 @@ test('the CSV form: the columns read back equal the spec\'s arrays; past EMBED_L
   assert.ok(b.csv && b.script.length < EMBED_LIMIT);
   const e = pythonScript({ ...big, panels: [{ ...big.panels[0], series: [{ ...(big.panels[0].series[0] as PyLine), x: [0, 1], y: [0, 1] }] }] }, presetSetup('ieee-single'));
   assert.equal(e.csv, null);
+});
+
+test('P6b-1: helpers only where used, the grid of the pair side by side, the legend placed clear of the data', () => {
+  const spec = (name: string) => figureSpec(goldenCases().find((c) => c.name === name)!.input!());
+  const inl = pythonScript(inlSpec(), presetSetup('ieee-single')).script;
+  assert.ok(!inl.includes('def mesh(') && !inl.includes('class Clock'));
+  const has = (script: string, ...parts: string[]) => parts.forEach((p) => assert.ok(script.includes(p), p));
+  has(inl, '\nDATA = {"s', '\nLEGEND = place_legend(ax_main, handles, labels, "best")\n', '\nPANELS = [ax_main]\n', '\nfit_labels()\n');
+  const runs = pythonScript(spec('compare-runs-overlay'), presetSetup('ieee-single')).script;
+  has(runs, '\ndef mesh(', '\nmesh(\n    ax_map,\n', 'ax_map.set_yticks(');
+  const side = pythonScript(spec('compare-pair-side'), presetSetup('ieee-single')).script;
+  has(side, '\ngs = fig.add_gridspec(2, 3, height_ratios=[', '\nax_cm = fig.add_subplot(gs[1, 0:3])\n');
+  const drift = pythonScript(spec('compare-drift-code'), presetSetup('ieee-single')).script;
+  has(drift, '\nclass Clock(ticker.Locator):', 'ax_main.xaxis.set_major_formatter(clock(False))', 'ax_main.set_title("Code 31", loc="left"');
+  const sweep = pythonScript(spec('overview-logs'), presetSetup('ieee-single')).script;
+  has(sweep, '.fill_between(', 'set_major_formatter(seconds())', '\nfig, (ax_log_a, ax_log_b, ax_log_c) = plt.subplots(3, 1, sharex=True');
 });

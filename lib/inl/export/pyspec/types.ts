@@ -1,6 +1,6 @@
 /**
  * P6a (D55): a chart of the INL & DNL analyser as a figure for matplotlib. Each chart family has a spec builder in this
- * folder (`results.ts`, `adc.ts`; P6b: compare, more, sweep) taking the same input as its display list and returning a
+ * folder (`results.ts`, `adc.ts`; P6b-1: `compare.ts`, `more.ts`, `sweep.ts`, all reached through `index.ts`) taking the same input as its display list and returning a
  * `PyFigure`: panels stacked top to bottom (their share of the height, labels with units, the limits the chart draws,
  * log and categorical axes) holding series with their data arrays and the trace's looks, the notes, and the legend's
  * place. `lib/inl/export/python.ts` writes one figure as a matplotlib script at an `ExportSetup`.
@@ -134,7 +134,36 @@ export interface PyText extends SeriesBase {
   bold?: boolean;
 }
 
-export type PySeries = PyLine | PyStep | PyBars | PyErrorbar | PyBand | PyHline | PyVline | PyVspan | PyPoints | PyText;
+/** P6b-1: shaded y ranges across the panel (`y0[i]`…`y1[i]`). */
+export interface PyHspan extends SeriesBase {
+  kind: 'hspan';
+  y0: readonly number[];
+  y1: readonly number[];
+}
+
+/** P6b-1: the area between `lo` and `hi` over `x` (an envelope), its edges drawn in the look's width; NaN leaves a gap. */
+export interface PyFill extends SeriesBase {
+  kind: 'fill';
+  x: readonly number[];
+  lo: readonly number[];
+  hi: readonly number[];
+}
+
+/**
+ * P6b-1: a code × row map (`ax.pcolormesh`): `rows[k]` holds a value per code of `x` (sorted; each cell x ± 0.5, codes
+ * apart leave empty cells between them), row 0 at the top; a value v takes `colours[i]` where `bounds[i]` ≤ v <
+ * `bounds[i + 1]`, NaN no cell. `bar`: the colour bar's label and ticks.
+ */
+export interface PyMesh extends SeriesBase {
+  kind: 'mesh';
+  x: readonly number[];
+  rows: ReadonlyArray<readonly number[]>;
+  colours: readonly string[];
+  bounds: readonly number[];
+  bar: { label: string; ticks: readonly number[] };
+}
+
+export type PySeries = PyLine | PyStep | PyBars | PyErrorbar | PyBand | PyHline | PyVline | PyVspan | PyHspan | PyFill | PyMesh | PyPoints | PyText;
 export type PySeriesKind = PySeries['kind'];
 
 export interface PyPanel {
@@ -158,6 +187,12 @@ export interface PyPanel {
   xInteger: boolean;
   /** Categorical x: tick labels at these positions. */
   xCategories?: { at: readonly number[]; labels: readonly string[] };
+  /** P6b-1: categorical y (the Runs map's rows). */
+  yCategories?: { at: readonly number[]; labels: readonly string[] };
+  /** P6b-1: x in ms of a clock (`clock` local, `clock-utc`) written as times of day, or (`seconds`) as seconds. */
+  xTime?: 'clock' | 'clock-utc' | 'seconds';
+  /** P6b-1: a title over the panel, at its left (the Drift chart's code, the Averaging chart's). */
+  title?: string;
   series: PySeries[];
 }
 
@@ -207,4 +242,9 @@ export interface PyFigure {
   panels: PyPanel[];
   notes: PyNote[];
   legend: PyLegend | null;
+  /**
+   * P6b-1: panels in a grid (the pair side by side over its common mode); absent: stacked top to bottom in order.
+   * A row's height is the largest share of its panels; columns are equal.
+   */
+  grid?: { rows: number; cols: number; cells: ReadonlyArray<{ panel: string; row: number; col: number; colSpan?: number }> };
 }

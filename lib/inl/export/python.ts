@@ -1,9 +1,9 @@
 /**
  * P6a (D55): one `PyFigure` (lib/inl/export/pyspec/) as a matplotlib script at an `ExportSetup` of the plotter's
  * presets (lib/plotter/exportPresets.ts, imported unchanged): the figure's size in inches, the text at the preset's
- * points (`ptPerUnit = textPt / 10`, the charts' tick text being 10 units; without one (the Default) the chart at the
- * preset's width, 0.75–1 pt a unit), the widest trace's line at the preset's width and the others in proportion, STIX
- * (`STIXGeneral`, mathtext `stix`) or, for the thesis preset's CMU, matplotlib's own `cmr10` (mathtext `cm`), both
+ * points (`ptPerUnit = textPt / 10`, the charts' tick text being 10 units; without one (the Default, P6b-1) the tick
+ * text at a fortieth of the width, 9–18 pt, near the IEEE presets' ratio of text to width), the widest trace's line
+ * at the preset's width and the others in proportion, STIX (`STIXGeneral`, mathtext `stix`) or, for the thesis preset's CMU, matplotlib's own `cmr10` (mathtext `cm`), both
  * shipped with matplotlib; `savefig` to PDF and to PNG at the preset's DPI (lowered as the drawn PNG is, past 8192 px).
  *
  * The data are numpy arrays written at full precision through lib/plotter/escape.ts' `pyNum` while the script stays
@@ -13,12 +13,20 @@
  *
  * With `INL_PY_CHECK=1` in its environment the script also prints one line `INL_PY_CHECK {json}`: the figure's size,
  * each axes' limits, scales and labels, the legend's texts, and every artist it drew with its data and look, found by
- * the series' ids (`gid`); scripts/harness/inl/check-py.mjs compares them with the spec.
+ * the series' ids (`gid`); scripts/harness/inl/check-py.mjs compares them with the spec. P6b-1: also the legend's and
+ * the notes' boxes and every data point drawn, in display px, and the legend is placed where it covers no data
+ * (pyparts.ts' `place_legend`: the chart's place or matplotlib's best when free, else above the top panel).
  */
 import { csvCell, mplText, pyColour, pyNum, pyStr } from '../../plotter/escape';
 import { setupLayout, type ExportSetup } from '../../plotter/exportPresets';
 import type { MarkerShape } from '../../plotter/types';
+import { CHECK, LEGEND_HELPER, MESH_HELPER, TIME_HELPER } from './pyparts';
 import type { PyFigure, PyLook, PyNote, PyPanel, PySeries } from './pyspec/types';
+
+/** The Default's tick text is its width over this (P6b-1). */
+const DEFAULT_TEXT_SHARE = 40;
+/** The series kinds that are data: the legend keeps clear of them and the check looks for them under it. */
+const DATA_KINDS = new Set<PySeries['kind']>(['line', 'points', 'step', 'bars', 'errorbar', 'band', 'fill']);
 
 /** Scripts with the data embedded stay under this many bytes; past it the data go to a CSV beside the script. */
 export const EMBED_LIMIT = 1_000_000;
@@ -53,7 +61,7 @@ const KEYWORDS = new Set(
   'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield'.split(' ')
 );
 /** Names the script itself uses. */
-const RESERVED = new Set(['np', 'plt', 'ticker', 'os', 'fig', 'axs', 'HERE', 'DPI', 'W_IN', 'H_IN', 'D', 'split', 'si', 'tag', 'read_data', 'handles', 'labels', 'eb', 'a', 'b', 'v', 'h', 'l']);
+const RESERVED = new Set(['np', 'plt', 'ticker', 'os', 'fig', 'axs', 'gs', 'matplotlib', 'HERE', 'DPI', 'W_IN', 'H_IN', 'D', 'split', 'si', 'tag', 'read_data', 'handles', 'labels', 'eb', 'a', 'b', 'v', 'h', 'l', 'mesh', 'clock', 'seconds', 'points_of', 'drawn_points', 'covers', 'place_legend']);
 
 /** A Python identifier from an id (`stepCode` → `step_code`, `poly:2` → `poly_2`). */
 export function pyName(id: string): string {
@@ -223,6 +231,25 @@ function seriesLines(D: DataSet, s: PySeries, ax: string, S: Scale): string[] {
       L.push(`    ${call(`${ax}.axvspan`, ['a', 'b', 'linewidth=0', ...kw(s.look, S), ...labelKw(s), gidKw(s)])}`);
       break;
     }
+    case 'hspan': {
+      L.push(`for a, b in zip(${numList(s.y0, '')}, ${numList(s.y1, '')}):`);
+      L.push(`    ${call(`${ax}.axhspan`, ['a', 'b', 'linewidth=0', ...kw(s.look, S), ...labelKw(s), gidKw(s)])}`);
+      break;
+    }
+    case 'fill': {
+      const x = arrayOf(D, s, 'x', s.x);
+      const lo = arrayOf(D, s, 'lo', s.lo);
+      const hi = arrayOf(D, s, 'hi', s.hi);
+      L.push(call(`${ax}.fill_between`, [x, lo, hi, ...kw(s.look, S, { lines: true }), ...labelKw(s), gidKw(s)]));
+      break;
+    }
+    case 'mesh': {
+      const x = arrayOf(D, s, 'x', s.x);
+      const rows = s.rows.map((r, k) => arrayOf(D, s, `rows.${k}`, r));
+      const colours = `[${s.colours.map((c) => pyColour(c, '#888888')).join(', ')}]`;
+      L.push(call('mesh', [ax, x, `[${rows.join(', ')}]`, colours, numList(s.bounds, ''), pyText(s.bar.label), numList(s.bar.ticks, ''), pyStr(s.id)]));
+      break;
+    }
     case 'text': {
       const coords = s.frame === 'axes' ? ['xycoords="axes fraction"'] : s.frame === 'xdata' ? [`xycoords=${ax}.get_xaxis_transform()`] : [];
       const off = s.dx || s.dy ? [`xytext=(${r4((s.dx ?? 0) * S.k)}, ${r4((s.dy ?? 0) * S.k)})`, 'textcoords="offset points"'] : [];
@@ -238,14 +265,14 @@ function noteLines(n: PyNote, i: number, ax: string, S: Scale, bg: string): stri
   const fs = `fontsize=${r4(n.size * S.k)}`;
   const gid = `gid=${pyStr(`n${i}`)}`;
   if (n.kind === 'text')
-    return [call(`${ax}.text`, [pyNum(n.x), pyNum(n.y), pyText(n.text), `color=${c}`, fs, 'va="center"', `bbox=dict(boxstyle="round,pad=0.3", facecolor=${pyColour(bg, '#ffffff')}, edgecolor=${c}, linewidth=${r4(S.lf)})`, gid])];
+    return [call(`${ax}.text`, [pyNum(n.x), pyNum(n.y), pyText(n.text), `color=${c}`, fs, 'va="center"', `bbox=dict(boxstyle="round,pad=0.3", facecolor=${pyColour(bg, '#ffffff')}, edgecolor=${c}, linewidth=${r4(S.lf)})`, 'clip_on=True', gid])];
   if (n.kind === 'arrow') {
     const tail = n.x2 !== undefined && n.y2 !== undefined ? [`xytext=(${pyNum(n.x2)}, ${pyNum(n.y2)})`] : ['xytext=(20, 20)', 'textcoords="offset points"'];
-    return [call(`${ax}.annotate`, [pyText(n.text), `xy=(${pyNum(n.x)}, ${pyNum(n.y)})`, ...tail, `color=${c}`, fs, `arrowprops=dict(arrowstyle="->", color=${c}, linewidth=${r4(S.lf)})`, gid])];
+    return [call(`${ax}.annotate`, [pyText(n.text), `xy=(${pyNum(n.x)}, ${pyNum(n.y)})`, ...tail, `color=${c}`, fs, `arrowprops=dict(arrowstyle="->", color=${c}, linewidth=${r4(S.lf)})`, 'clip_on=True', gid])];
   }
   return [
-    call(`${ax}.plot`, [`[${pyNum(n.x)}]`, `[${pyNum(n.y)}]`, 'linestyle="none"', 'marker="o"', 'markerfacecolor="none"', `markeredgecolor=${c}`, `markersize=${r4(10 * S.k)}`, gid]),
-    ...(n.text ? [call(`${ax}.annotate`, [pyText(n.text), `(${pyNum(n.x)}, ${pyNum(n.y)})`, 'xytext=(6, 6)', 'textcoords="offset points"', `color=${c}`, fs, gid])] : []),
+    call(`${ax}.plot`, [`[${pyNum(n.x)}]`, `[${pyNum(n.y)}]`, 'linestyle="none"', 'marker="o"', 'markerfacecolor="none"', `markeredgecolor=${c}`, `markersize=${r4(10 * S.k)}`, 'clip_on=True', gid]),
+    ...(n.text ? [call(`${ax}.annotate`, [pyText(n.text), `(${pyNum(n.x)}, ${pyNum(n.y)})`, 'xytext=(6, 6)', 'textcoords="offset points"', `color=${c}`, fs, 'clip_on=True', gid])] : []),
   ];
 }
 
@@ -258,62 +285,16 @@ function axesLines(p: PyPanel, ax: string): string[] {
   if (p.xLabel !== null) L.push(`${ax}.set_xlabel(${pyText(p.xLabel)})`);
   L.push(`${ax}.set_ylabel(${pyText(p.yLabel)})`);
   if (p.xCategories) L.push(`${ax}.set_xticks(${numList(p.xCategories.at, '')}, [${p.xCategories.labels.map(pyText).join(', ')}])`);
-  else if (p.xInteger && !p.xLog) L.push(`${ax}.xaxis.set_major_locator(ticker.MaxNLocator(integer=True))`);
+  else if (p.xTime === 'seconds') L.push(`${ax}.xaxis.set_major_formatter(seconds())`);
+  else if (p.xTime) L.push(`${ax}.xaxis.set_major_locator(Clock())`, `${ax}.xaxis.set_major_formatter(clock(${p.xTime === 'clock-utc' ? 'True' : 'False'}))`);
+  else if (p.xInteger && !p.xLog) L.push(`${ax}.xaxis.set_major_locator(ticker.MaxNLocator(nbins="auto", integer=True))`);
+  if (p.yCategories) L.push(`${ax}.set_yticks(${numList(p.yCategories.at, '')}, [${p.yCategories.labels.map(pyText).join(', ')}])`, `${ax}.grid(False)`);
   if (p.yExp) L.push(`${ax}.yaxis.set_major_formatter(si(${p.yExp}))`);
   if (!p.xCategories) L.push(`${ax}.minorticks_on()`);
+  if (p.yCategories) L.push(`${ax}.yaxis.set_minor_locator(ticker.NullLocator())`);
   return L;
 }
 
-const CHECK = `
-if os.environ.get("INL_PY_CHECK") == "1":
-    # The check run (scripts/harness/inl/check-py.mjs): every artist drawn, with its data and look, as one JSON line.
-    import json
-    import math
-    from matplotlib.colors import to_hex
-
-    def nums(v):
-        return [float(a) if math.isfinite(a) else repr(float(a)) for a in np.ravel(np.asarray(v, dtype=float))]
-
-    def n1(v):
-        return None if v is None else float(v) if math.isfinite(float(v)) else repr(float(v))
-
-    def colour(c):
-        return to_hex(c, keep_alpha=True)
-
-    def artist(a):
-        out = {"gid": a.get_gid(), "type": type(a).__name__, "axes": fig.axes.index(a.axes) if a.axes in fig.axes else -1, "alpha": n1(a.get_alpha())}
-        if isinstance(a, matplotlib.lines.Line2D):
-            dash = a._dash_pattern
-            out.update(x=nums(a.get_xdata()), y=nums(a.get_ydata()), color=colour(a.get_color()), lw=n1(a.get_linewidth()),
-                       dash=None if dash[1] is None else [float(d) for d in dash[1]], marker=str(a.get_marker()), ms=n1(a.get_markersize()),
-                       label=a.get_label(), data=a.get_transform() == a.axes.transData)
-        elif isinstance(a, matplotlib.patches.StepPatch):
-            values, edges, _ = a.get_data()
-            out.update(y=nums(values), edges=nums(edges), color=colour(a.get_facecolor()), label=a.get_label())
-        elif isinstance(a, matplotlib.patches.Rectangle):
-            out.update(x=n1(a.get_x()), y=n1(a.get_y()), w=n1(a.get_width()), h=n1(a.get_height()), color=colour(a.get_facecolor()), label=a.get_label())
-        elif isinstance(a, matplotlib.patches.Polygon):
-            out.update(xy=[nums(p) for p in a.get_xy()], color=colour(a.get_facecolor()), label=a.get_label())
-        elif isinstance(a, matplotlib.collections.LineCollection):
-            out.update(segments=[[nums(p) for p in s] for s in a.get_segments()], color=colour(a.get_color()[0]), lw=n1(a.get_linewidth()[0]),
-                       dash=[None if d[1] is None else [float(v) for v in d[1]] for d in a.get_linestyle()][0], label=a.get_label())
-        elif isinstance(a, matplotlib.collections.PolyCollection):
-            out.update(paths=[[nums(p) for p in path.vertices] for path in a.get_paths()], color=colour(a.get_facecolor()[0]), label=a.get_label())
-        elif isinstance(a, matplotlib.text.Text):
-            xy = a.xy if isinstance(a, matplotlib.text.Annotation) else a.get_position()
-            out.update(text=a.get_text(), xy=nums(xy), color=colour(a.get_color()), size=n1(a.get_fontsize()), weight=str(a.get_fontweight()))
-        return out
-
-    print("INL_PY_CHECK " + json.dumps({
-        "size": [float(v) for v in fig.get_size_inches()],
-        "dpi": DPI,
-        "axes": [{"xlim": nums(ax.get_xlim()), "ylim": nums(ax.get_ylim()), "xscale": ax.get_xscale(), "yscale": ax.get_yscale(),
-                  "xlabel": ax.get_xlabel(), "ylabel": ax.get_ylabel(),
-                  "legend": [t.get_text() for t in ax.get_legend().get_texts()] if ax.get_legend() else None} for ax in fig.axes],
-        "artists": [artist(a) for a in fig.findobj(lambda a: a.get_gid() is not None and a is not fig)],
-        "font": plt.rcParams["font.serif"][0],
-    }))
-`;
 
 /** The setup's font: STIX, or matplotlib's Computer Modern for the CMU preset. */
 const fontOf = (setup: ExportSetup) => (setup.pubFont === 'cmu' ? { serif: 'cmr10', math: 'cm', name: 'Computer Modern (cmr10)' } : { serif: 'STIXGeneral', math: 'stix', name: 'STIX' });
@@ -322,10 +303,11 @@ const fontOf = (setup: ExportSetup) => (setup.pubFont === 'cmu' ? { serif: 'cmr1
 export function pythonScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions = {}): PythonFile {
   const stem = (o.stem ?? 'inl_figure').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/, '') || 'inl_figure';
   const lay = setupLayout(setup, fig.width / fig.height);
-  // A text size: the tick text at it. The Default (none): the chart at the preset's width, its text 7.5–10 pt.
-  const k = setup.textPt !== null ? setup.textPt / fig.tickSize : Math.min(1, Math.max(0.75, lay.widthPt / fig.width));
+  // A text size: the tick text at it. The Default (none): a fortieth of the width, 9–18 pt (18 pt on its 10 in), so
+  // the figure reads beside the IEEE ones (P6a's 7.5–10 pt read as tiny on the contact sheet).
+  const k = setup.textPt !== null ? setup.textPt / fig.tickSize : Math.min(18, Math.max(9, lay.widthPt / DEFAULT_TEXT_SHARE)) / fig.tickSize;
   let widest = 0;
-  for (const p of fig.panels) for (const s of p.series) if (s.trace !== null && s.look.width !== undefined && (s.kind === 'line' || s.kind === 'hline' || s.kind === 'vline' || s.kind === 'errorbar')) widest = Math.max(widest, s.look.width);
+  for (const p of fig.panels) for (const s of p.series) if (s.trace !== null && s.look.width !== undefined && (s.kind === 'line' || s.kind === 'hline' || s.kind === 'vline' || s.kind === 'errorbar' || s.kind === 'fill')) widest = Math.max(widest, s.look.width);
   const lf = setup.lineWidthPt !== null && widest > 0 ? setup.lineWidthPt / widest : k;
   const S: Scale = { k, lf };
   const font = fontOf(setup);
@@ -334,14 +316,34 @@ export function pythonScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions
   const heightIn = lay.heightPt / 72;
 
   const D = new DataSet();
-  const axName = new Map(fig.panels.map((p) => [p.id, `ax_${pyName(p.id).replace(/_data$/, '')}`]));
+  const axName = new Map<string, string>();
+  for (const p of fig.panels) {
+    let name = `ax_${pyName(p.id).replace(/_data$/, '')}`;
+    while ([...axName.values()].includes(name)) name += '_';
+    axName.set(p.id, name);
+  }
   const body: string[] = [];
   const n = fig.panels.length;
   const shared = n > 1 && fig.panels.slice(1).every((p) => p.xFrom === fig.panels[0].id);
   const axes = fig.panels.map((p) => axName.get(p.id) as string);
   const shares = fig.panels.map((p) => r4(p.share / fig.panels.reduce((a, q) => a + q.share, 0)));
-  if (n === 1) body.push(`fig, ${axes[0]} = plt.subplots(figsize=(W_IN, H_IN), layout="constrained")`);
+  if (fig.grid) {
+    // Panels in a grid (the pair side by side over its common mode): a row as high as its highest panel. Not shared:
+    // each panel's limits are set, and a shared locator would space the narrow panels' ticks for the wide one.
+    const g = fig.grid;
+    const rowH = Array.from({ length: g.rows }, (_, r) => Math.max(...g.cells.filter((c) => c.row === r).map((c) => fig.panels.find((p) => p.id === c.panel)?.share ?? 1)));
+    body.push('fig = plt.figure(figsize=(W_IN, H_IN), layout="constrained")', `gs = fig.add_gridspec(${g.rows}, ${g.cols}, height_ratios=[${rowH.map(r4).join(', ')}])`);
+    for (const c of g.cells) {
+      const p = fig.panels.find((q) => q.id === c.panel);
+      if (!p) continue;
+      const span = c.colSpan && c.colSpan > 1 ? `${c.col}:${c.col + c.colSpan}` : String(c.col);
+      body.push(`${axName.get(p.id)} = fig.add_subplot(gs[${c.row}, ${span}])`);
+    }
+  } else if (n === 1) body.push(`fig, ${axes[0]} = plt.subplots(figsize=(W_IN, H_IN), layout="constrained")`);
   else body.push(`fig, (${axes.join(', ')}) = plt.subplots(${n}, 1, sharex=${shared ? 'True' : 'False'}, height_ratios=[${shares.join(', ')}], figsize=(W_IN, H_IN), layout="constrained")`);
+  body.push(`PANELS = [${axes.join(', ')}]`);
+  const title = fig.panels[0]?.title;
+  if (title) body.push(`${axes[0]}.set_title(${pyText(title)}, loc="left", fontsize=${r4(11 * k)}, fontweight="bold")`);
   for (const p of fig.panels) {
     const ax = axName.get(p.id) as string;
     body.push('', `# Panel ${p.id.replace(/[^A-Za-z0-9_:-]/g, '')}`);
@@ -352,21 +354,23 @@ export function pythonScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions
     const ax = axName.get(nt.panel);
     if (ax) body.push(...noteLines(nt, i, ax, S, th.plot));
   });
-  if (fig.legend) {
-    const ax = axName.get(fig.legend.panel) as string;
-    body.push('');
-    if (n === 1) body.push(`${ax}.legend(loc=${pyStr(fig.legend.loc)})`);
-    else
-      body.push(
-        'handles, labels = [], []',
-        'for a in fig.axes:',
-        '    h, l = a.get_legend_handles_labels()',
-        '    handles += h',
-        '    labels += l',
-        `${ax}.legend(handles, labels, loc=${pyStr(fig.legend.loc)})`
-      );
+  const legendAx = fig.legend ? fig.panels.findIndex((p) => p.id === fig.legend!.panel) : -1;
+  body.push('', 'fit_labels()', 'LEGEND = None');
+  if (fig.legend && legendAx >= 0) {
+    body.push(
+      '# The legend over every panel, where it covers no data (else above the top panel).',
+      'handles, labels = [], []',
+      'for a in PANELS:',
+      '    h, l = a.get_legend_handles_labels()',
+      '    handles += h',
+      '    labels += l',
+      `LEGEND = place_legend(${axes[legendAx]}, handles, labels, ${pyStr(fig.legend.loc)})`
+    );
   }
 
+  const all = fig.panels.flatMap((p) => p.series);
+  const uses = { time: fig.panels.some((p) => !!p.xTime), mesh: all.some((s) => s.kind === 'mesh') };
+  const dataIds = all.filter((s) => DATA_KINDS.has(s.kind)).map((s) => s.id);
   const head = [
     `# ${o.title ? mplLabelComment(o.title) : `INL & DNL analyser: the ${fig.kind} chart`}, as matplotlib code.`,
     `# Preset: ${r4(widthIn)} x ${r4(heightIn)} in, text ${r4(fig.tickSize * k)} pt, ${font.name}, PNG at ${lay.dpi} DPI.`,
@@ -444,6 +448,14 @@ export function pythonScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions
     '    """Names every part of an error bar (the check run finds the artists by name)."""',
     '    for part in container.get_children():',
     '        part.set_gid(gid)',
+    '',
+    ...(uses.time ? [TIME_HELPER.trimEnd(), ''] : []),
+    ...(uses.mesh ? [MESH_HELPER.trimEnd(), ''] : []),
+    LEGEND_HELPER.trimEnd(),
+    '',
+    '',
+    '# The artists that are data (the legend keeps clear of them).',
+    `DATA = {${dataIds.map((id) => pyStr(id)).join(', ')}}`,
     '',
   ];
 

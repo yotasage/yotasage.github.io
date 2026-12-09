@@ -1,7 +1,7 @@
 # Backlog — INL & DNL analyser
 
 Open backlog items for the INL & DNL analyser (`/inl-dnl/main`, BL400–BL499 and earlier rows moved from
-[other.md](other.md) on 2026-12-09, step V5b) (111 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+[other.md](other.md) on 2026-12-09, step V5b) (113 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
@@ -65,6 +65,8 @@ Open backlog items for the INL & DNL analyser (`/inl-dnl/main`, BL400–BL499 an
 | BL452 | INL & DNL analyser | A whole-session Python export: one script or notebook (`.ipynb`) drawing every chart of the shown source with the report's numbers, beside L9b's numpy script that recomputes them | 2026-12-09, step P0 (D55): R22 gives one chart at a time |
 | BL453 | INL & DNL analyser | A Zoom mode in the Sweep's drag modes (range, leave out, pan), so a plain drag on the Sweep can zoom as on the other charts when the visitor chooses it | 2026-12-09, step P0 (D51, Q2): the Sweep's plain drag keeps choosing the range |
 | BL454 | INL & DNL analyser | A context menu on the charts (right click without a drag): fit, back, export the figure, the trace's properties, add a note, as the plotter's canvas menu | 2026-12-09, step P0 (D51): right-drag zoom comes first; a right click keeps the browser's menu outside plot areas |
+| BL455 | INL & DNL analyser | The Sweep's Python figure with the visits' colour band and the run bars under each lane (P6b-1 leaves them out; the legend names the lanes), drawn as a thin strip axis per lane or as spans at the panel's foot | 2026-12-09, step P6b-1: matplotlib has no strip outside an axes that the layout keeps aligned, and the figure reads without it |
+| BL456 | INL & DNL analyser | A legend that needs many rows above the panels (long trace names at IEEE one column) takes much of the figure's height: offer the legend outside right, a smaller legend text, or names shortened for the figure | 2026-12-09, step P6b-1: on the contact sheet the styled drift model at IEEE one column has a seven-row legend over two short panels |
 | BL441 | INL & DNL analyser | check-bjs.mjs tells the chunks apart only by their contents, because Turbopack merges modules and keeps no names: a breakdown per module from a build with source maps (a temporary next.config with `productionBrowserSourceMaps`), printed when B-JS grows, so a step sees which file grew it | 2026-12-09, step V6d: the modules were weighed by a static import graph of the sources instead |
 | BL442 | INL & DNL analyser | A headline limit on an ADC stepped test's LSB in the input's own unit: the LSB tile's unit is V (`FIGS.lsb`), but a stepped test whose input column is in another unit (mA, °C) has its LSB in that unit, so a typed limit is compared with the row's `data-value` in that unit while its words say V | 2026-12-09, step H1: the model knows a figure's units per source kind, not the input column's unit |
 | BL443 | INL & DNL analyser | The Inspector's INL and DNL limits checked on an ADC log too (each code's interval inside, as L8c's verdict), so the headline's max \|INL\| and \|DNL\| tiles and a Production strip get a pass/fail there; today an ADC log has no verdict row, its tiles no colour and Production's verdict tile is "—" | 2026-12-09, step H1: D44 colours INL/DNL from the verdict row, which only DAC sources have |

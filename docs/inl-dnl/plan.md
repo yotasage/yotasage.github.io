@@ -144,7 +144,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | P5a | Trace looks (engine): width, dash, markers, opacity, name per trace; the log-wide kind `*`; hex log colours; forms and undo labels (D53) | Done 2026-12-09: [notes-P5a.md](notes-P5a.md) |
 | P5b | The trace inspector (page): the Inspector's Trace section opened from Logs, the legend and Traces ▾, in its own part (D52) | Done 2026-12-09: [notes-P5b.md](notes-P5b.md) |
 | P6a | Python figures (engine): `PyFigure`, the matplotlib writer with presets, Transfer, INL, DNL, histogram and ADC; `check-py.mjs` runs the scripts (D55) | Done 2026-12-09: [notes-P6a.md](notes-P6a.md) |
-| P6b-1 | Python for compare, noise, bits, averaging, drift, auxiliary and the Sweep; P6a's faults (Default text, legends over data, notes outside the axes) (engine, D55) | Planned |
+| P6b-1 | Python for compare, noise, bits, averaging, drift, auxiliary and the Sweep; P6a's faults (Default text, legends over data, notes outside the axes) (engine, D55) | Done 2026-12-09: [notes-P6b-1.md](notes-P6b-1.md) |
 | P6b-2 | PNG, SVG and PDF at a preset's size, text and lines (engine, D54) | Planned |
 | P6c | The export dialog "Figure for publication…" with the plotter's preset fields, preview, PNG/SVG/PDF/Python/ZIP and Copy Python (page, D54) | Planned |
 | P7 | Checks: the whole `npm run ui`, area `shots` with the new parts, `contrast`, B-JS, `npm run verify`, docs and the state of phase 7 | Planned |

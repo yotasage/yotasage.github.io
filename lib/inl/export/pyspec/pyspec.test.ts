@@ -3,22 +3,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { goldenCases } from '../../plot/goldenCases';
 import { LOOK_MARKER_SIZE } from '../../plot/frame';
-import { adcField, adcSpec } from './adc';
 import { legendOf, lookOf, notesOf } from './common';
-import { resultsField, resultsSpec } from './results';
+import { figureField, figureSpec } from './index';
 import type { PyFigure, PyLine, PyPanel } from './types';
 
 const cases = () => goldenCases().filter((g) => g.input);
 const specOf = (g: ReturnType<typeof cases>[number], f?: Parameters<NonNullable<typeof g.input>>[0], extra = {}) => {
   const k = g.input!(f);
-  return { k, spec: k.family === 'results' ? resultsSpec(k.input, extra) : adcSpec(k.input, extra) };
+  return { k, spec: figureSpec(k, extra) };
 };
 const series = (fig: PyFigure) => fig.panels.flatMap((p) => p.series);
 const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.length && Array.from(a).every((v, i) => Object.is(v, b[i]) || v === b[i]);
 
-test('every results and ADC golden case: each spec array is the input array its src names, limits the chart\'s panels', () => {
+test('every golden case (P6b-1: all 29): each spec array is the input array its src names, limits the chart\'s panels', () => {
   const list = cases();
-  assert.equal(list.length, 13);
+  assert.equal(list.length, 29);
   let n = 0;
   for (const g of list) {
     const { k, spec } = specOf(g);
@@ -31,8 +30,8 @@ test('every results and ADC golden case: each spec array is the input array its 
     for (const s of series(spec)) {
       if (!s.src) continue;
       for (const [key, field] of Object.entries(s.src.fields)) {
-        const mine = (key === 'hist.values' ? (s as unknown as { hist: { values: number[] } }).hist.values : (s as unknown as Record<string, number[]>)[key]) as number[];
-        const from: ArrayLike<number> = k.family === 'results' ? resultsField(k.input, field) : adcField(k.input, field);
+        const mine = key.split('.').reduce<unknown>((o, part) => (o as Record<string, unknown>)[part], s) as number[];
+        const from = figureField(k, field);
         const want: number[] = s.src.idx ? s.src.idx.map((i) => from[i]) : Array.from(from);
         assert.ok(same(mine, want), `${g.name} ${s.id} ${key}`);
         n++;
@@ -44,7 +43,7 @@ test('every results and ADC golden case: each spec array is the input array its 
     const named = series(spec).filter((s) => s.label !== null).map((s) => s.trace);
     assert.equal(new Set(named).size, named.length, g.name);
   }
-  assert.ok(n > 60, `${n} arrays`);
+  assert.ok(n > 150, `${n} arrays`);
 });
 
 test('a hidden trace is left out, a look and a name reach its series, a view sets the limits', () => {

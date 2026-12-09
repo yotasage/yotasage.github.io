@@ -20,11 +20,12 @@ import { defaultSelection, selectionMask } from '../selection';
 import { detectSteps } from '../steps';
 import { ownerPairSpec, synthPair, synthView } from '../synth';
 import { adcChartData, adcList, type AdcChartInput } from '../chart/adc';
-import { allanData, allanList, bitsData, bitsList, carryMarks, polyOverlays } from '../chart/arch';
+import { allanData, allanList, bitsData, bitsList, carryMarks, polyOverlays, type AllanInput, type BitsInput } from '../chart/arch';
 import { resultsList, resultsSeries, type ResultsInput, type ResultsKind } from '../chart/results';
 import { LIGHT_THEME } from '../chart/theme';
 import type { ChartStyle, ChartView } from './frame';
 import { goldenCasesB } from './goldenCasesB';
+import type { FigureInput } from '../export/pyspec/index';
 
 /** What a case's builder returns: the list, and (from V3a) the traces and panels of the frame. */
 export interface GoldenChart {
@@ -39,8 +40,8 @@ export interface GoldenCase {
   /** The chart kind (`transfer`, `inl`, `dnl`, `hist`, `adc-hist`, `adc-trans`, `bits`, `allan`, …). */
   kind: string;
   build(frame?: { view?: ChartView; style?: ChartStyle; ownLegend?: boolean }): GoldenChart;
-  /** P6a: the builder's input with the frame (the results and ADC cases), for the Python spec builders. */
-  input?(frame?: { view?: ChartView; style?: ChartStyle }): { family: 'results'; input: ResultsInput } | { family: 'adc'; input: AdcChartInput };
+  /** P6a: the builder's input with the frame and its family, for the Python spec builders (P6b-1: every case). */
+  input?(frame?: { view?: ChartView; style?: ChartStyle }): FigureInput;
 }
 
 /** A 3-bit DAC measured at codes 0…7 without `missing`, 1 mV per code, the mid-scale step 0.2 LSB short (results.test.ts). */
@@ -124,6 +125,9 @@ export function goldenCases(): GoldenCase[] {
   const bErr = bitsData(O.bw, 'error', '95', BN)!;
   const bChg = bitsData(O.bw, 'change', 'u', BN)!;
   const al = allanData(O.arch, null)!;
+  const bitsIn = (data: typeof bErr, hover: number | null, f?: object): BitsInput => ({ width: 640, height: 360, data, theme: LIGHT_THEME, colour: BLUE, words: BW, hover, ...(f ?? {}) });
+  const bits = (name: string, data: typeof bErr, hover: number | null): GoldenCase => ({ name: `bits-${name}`, kind: 'bits', build: (f) => bitsList(bitsIn(data, hover, f)), input: (f) => ({ family: 'bits', input: bitsIn(data, hover, f) }) });
+  const alIn = (f?: object): AllanInput => ({ width: 640, height: 360, data: al, theme: LIGHT_THEME, colour: BLUE, words: LW, hover: 1, ...(f ?? {}) });
   cached = [
     res('owner', 'transfer', so, { pick: so.codes[20], hover: so.codes[21] }),
     res('3bit-missing', 'transfer', t3m, {}, 480, 280),
@@ -138,9 +142,9 @@ export function goldenCases(): GoldenCase[] {
     adc('narrow', 'hist', dSine, null, null, 150, 300),
     adc('sine', 'trans', dSine, 100, 120),
     adc('narrow', 'trans', dSineBest, null, null, 150, 300),
-    { name: 'bits-error', kind: 'bits', build: (f) => bitsList({ width: 640, height: 360, data: bErr, theme: LIGHT_THEME, colour: BLUE, words: BW, hover: 2, ...(f ?? {}) }) },
-    { name: 'bits-change', kind: 'bits', build: (f) => bitsList({ width: 640, height: 360, data: bChg, theme: LIGHT_THEME, colour: BLUE, words: BW, hover: null, ...(f ?? {}) }) },
-    { name: 'allan-mid', kind: 'allan', build: (f) => allanList({ width: 640, height: 360, data: al, theme: LIGHT_THEME, colour: BLUE, words: LW, hover: 1, ...(f ?? {}) }) },
+    bits('error', bErr, 2),
+    bits('change', bChg, null),
+    { name: 'allan-mid', kind: 'allan', build: (f) => allanList(alIn(f)), input: (f) => ({ family: 'allan', input: alIn(f) }) },
     ...goldenCasesB(),
   ];
   return cached;

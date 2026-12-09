@@ -90,7 +90,7 @@ export class SeriesSink {
     this.n++;
     const t = this.byId.get(trace);
     const kind = t?.kind ?? 'line';
-    const lines = s.kind !== 'points' && s.kind !== 'text' && s.kind !== 'bars' && s.kind !== 'vspan' && s.kind !== 'band' && s.kind !== 'step';
+    const lines = s.kind !== 'points' && s.kind !== 'text' && s.kind !== 'bars' && s.kind !== 'vspan' && s.kind !== 'hspan' && s.kind !== 'band' && s.kind !== 'step' && s.kind !== 'mesh';
     const look = s.kind === 'text' ? lookOf(base, this.style?.traces[trace], 'band') : lookOf(base, this.style?.traces[trace], kind, lines);
     const label = legend && t && !this.named.has(trace) ? t.label : null;
     if (label !== null) this.named.add(trace);
@@ -143,11 +143,13 @@ export function legendOf(panels: readonly PyPanel[], place: LegendPlace | null |
 }
 
 const finite = Number.isFinite;
+const inLim = (lim: readonly [number, number], v: number): boolean => v >= Math.min(lim[0], lim[1]) && v <= Math.max(lim[0], lim[1]);
 
 /**
  * The chart's notes in data units: text boxes and arrows as they are stored; a code marker at its trace's point for
  * that code (the first line or points series of the trace holding it; a marker whose trace or code is gone is left
- * out, as the chart leaves it orphaned), labelled as the chart labels it.
+ * out, as the chart leaves it orphaned), labelled as the chart labels it. P6b-1: a note whose anchor (a box's point,
+ * an arrow's tip, a marker's point) is outside its panel's limits is left out, as the chart's clip hides it.
  */
 export function notesOf(notes: readonly InlNote[] | null | undefined, panels: readonly PyPanel[], unit = ''): PyNote[] {
   const out: PyNote[] = [];
@@ -155,10 +157,11 @@ export function notesOf(notes: readonly InlNote[] | null | undefined, panels: re
     const panel = panels.find((p) => p.id === n.subplot);
     if (!panel) continue;
     const size = typeof n.fontSize === 'number' && finite(n.fontSize) ? n.fontSize : 10.5;
+    const seen = (x: number, y: number) => inLim(panel.xLim, x) && inLim(panel.yLim, y);
     if (n.kind === 'textbox') {
-      if (finite(n.x) && finite(n.y)) out.push({ panel: panel.id, kind: 'text', x: n.x, y: n.y, text: n.text, colour: n.color, size });
+      if (finite(n.x) && finite(n.y) && seen(n.x, n.y)) out.push({ panel: panel.id, kind: 'text', x: n.x, y: n.y, text: n.text, colour: n.color, size });
     } else if (n.kind === 'arrow') {
-      if (finite(n.x) && finite(n.y)) {
+      if (finite(n.x) && finite(n.y) && seen(n.x, n.y)) {
         const tail = finite(n.x2 as number) && finite(n.y2 as number);
         out.push({ panel: panel.id, kind: 'arrow', x: n.x, y: n.y, ...(tail ? { x2: n.x2, y2: n.y2 } : {}), text: n.text, colour: n.color, size });
       }
@@ -173,7 +176,7 @@ export function notesOf(notes: readonly InlNote[] | null | undefined, panels: re
           break;
         }
       }
-      if (!at) continue;
+      if (!at || !seen(at.x, at.y)) continue;
       const label = n.showLabel === false ? '' : `${n.text ? `${n.text} ` : ''}${markerText(n.code, at.y, unit)}`;
       out.push({ panel: panel.id, kind: 'marker', x: at.x, y: at.y, text: label, colour: n.color, size });
     }
