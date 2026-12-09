@@ -27,6 +27,15 @@ is running; its watchdog cron is cancelled: set your own (`7,37 * * * *`) when y
 - **Habits that worked:** page agents still ran 220–375k against 70–150k briefs; narrow briefs, one whole `npm run ui`
   per page step, coordinator looks at the step's screenshots. Timing-only tests fail now and then under other
   sessions' load (specFrame.test.ts, B-SETTING, event-loop delay) and pass alone.
+- **Taken over by `yotasage-github-io-9b`** (2026-12-10, 00:40): state confirmed at `e5885db0`, dev server on 3000 up,
+  watchdog `7,37 * * * *` set, W1 briefed (new area `toolbar`, ui-toolbar.mjs). **FFT's coordinator is
+  `yotasage-github-io-28`** (it took over from -49 at fft `5eb72f41`) and **said yes to the seam (D63)**: since the
+  merge base b2d0858, fft has changed only `useShellLayout.ts` and `lib/plotter/types.ts` (`leaderDash`) among plotter
+  files, none of the seam's, and nothing in fft imports the inspector; keep the plotter page's DOM, words and test ids
+  unchanged. -28 takes D57–D64 as the FFT's target (its Results rail becomes the Results · Inspector tabs, Results
+  first; its bottom dock and view tabs stay; PlotViewBar's Zoom to tone/band disabled, not hidden) and adopts it in a
+  step of its own after the merge. **Tell -28 any owner answer to W0's Q1–Q5 that differs from the defaults: it applies
+  to both tools.** BL462 stays with INL (a fix on inl-dnl-2 or the backlog row); fft's next free id is BL333.
 
 **2026-12-09, late evening: phase 7 is finished** (coordinator `yotasage-github-io-77`). Steps after P6a: P6b-1
 `65047b4b`, P6b-2 `3bdf9d2a`, P6c-1 `7393e7b4` (B-JS 116.1), P6c-2 `d4c2d6f9` (the dialog), P7 `a44cf793` (leader
