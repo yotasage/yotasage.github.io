@@ -152,6 +152,7 @@ export default function PlotStage(props: PlotStageProps) {
         {into(hosts?.toolbar, <PlotToolbar
           {...props}
           onTab={onTab}
+          viewsHost={hosts?.views ?? null}
           isCzt={isCzt}
           onWindowView={(v) => {
             hover.clear();

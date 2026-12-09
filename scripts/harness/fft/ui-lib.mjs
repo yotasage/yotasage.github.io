@@ -207,6 +207,30 @@ export async function openMenu(page, id) {
   await page.locator(`[data-testid=${id}-panel]`).waitFor();
 }
 
+// --- the phone layout (U5a) ------------------------------------------------------------------------------------
+/** The open phone sheet ('left' Data & Setup, 'right' Results, 'dock'), or null. */
+export const openSheetId = (page) => page.evaluate(() => document.querySelector('[data-testid=fft-shell]')?.dataset.sheet ?? null);
+
+/** At phone width: opens the bottom sheet `id` from the bottom bar unless it is open, and waits out its entrance. */
+export async function openSheet(page, id) {
+  if ((await openSheetId(page)) !== id) await page.locator(`[data-testid=fft-toggle-${id}]`).click();
+  await page.waitForFunction((s) => document.querySelector('[data-testid=fft-shell]')?.dataset.sheet === s, id, { timeout: 5000 });
+  await page.waitForTimeout(250);
+}
+
+/** At phone width: opens the top bar's More panel unless it is open. */
+export async function openMore(page) {
+  const btn = page.locator('[data-testid=fft-phone-more]');
+  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click();
+  await page.locator('[data-testid=fft-phone-more-panel]').waitFor();
+}
+
+/** At phone width: chooses the plot view `id` (spectrum, time, harmonics, window, intnoise) in the top bar's view menu. */
+export async function phoneView(page, id) {
+  await openMenu(page, 'fft-view-menu');
+  await page.locator(`[data-testid=fft-plot-tab-${id}]`).click();
+}
+
 /** Presses the figure export `label` ("SVG", "Vector PDF", …) in the toolbar's Export menu (U1c-2b). */
 export async function exportFigure(page, label) {
   await openMenu(page, 'fft-export-menu');

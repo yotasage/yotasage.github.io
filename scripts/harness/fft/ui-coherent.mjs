@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT } from './lib.mjs';
-import { check, closeArea, npyFloat64, openArea, shot as shotTo, waitFor } from './ui-lib.mjs';
+import { check, closeArea, npyFloat64, openArea, openSheet, shot as shotTo, waitFor } from './ui-lib.mjs';
 
 const A = 'coherent';
 const FS = 1.25e9;
@@ -201,6 +201,10 @@ export async function runCoherent(browser, base) {
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
+    // U5a: Record's coherence home is in the Data & Setup sheet on a phone.
+    await openSheet(page, 'left');
+    await page.locator('[data-testid=fft-open-coherent]').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(200);
     await open();
     await settled(null);
     await shot(page, 'fft-coherent-390.png');

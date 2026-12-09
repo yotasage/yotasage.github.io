@@ -7,12 +7,15 @@ import { WINDOW_CATALOGUE } from '../../lib/dsp/windows';
 import { useI18n } from '../../lib/ui/i18n';
 import PlSelect, { type PlOption } from '../Plotter/PlSelect';
 import ToolbarMenu from './ToolbarMenu';
+import { into } from './portal';
 import type { WindowViewId } from './plotStageTypes';
 import r from '../../styles/FftPanels.module.css';
 
 export interface PlotToolbarProps {
   plotTab: PlotTabId;
   onTab: (tab: PlotTabId) => void;
+  /** U5a: on a phone the views are a menu in the top bar's place (named by the view shown); elsewhere tabs here. */
+  viewsHost?: HTMLElement | null;
   isCzt: boolean;
   yUnit: YAxisUnit;
   scale: SpectrumScale;
@@ -63,23 +66,33 @@ export default function PlotToolbar(p: PlotToolbarProps) {
     </label>
   );
 
+  const views = (
+    <div className={`${r.seg} ${p.viewsHost ? r.segColumn : ''}`} role="tablist" aria-label={t('fft.toolbar.tabs')}>
+      {tabs.map((tb) => (
+        <button
+          key={tb.id}
+          type="button"
+          role="tab"
+          aria-selected={p.plotTab === tb.id}
+          className={r.segItem}
+          data-testid={`fft-plot-tab-${tb.id}`}
+          onClick={() => p.onTab(tb.id)}
+        >
+          {tb.label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className={r.bar}>
-      <div className={r.seg} role="tablist" aria-label={t('fft.toolbar.tabs')}>
-        {tabs.map((tb) => (
-          <button
-            key={tb.id}
-            type="button"
-            role="tab"
-            aria-selected={p.plotTab === tb.id}
-            className={r.segItem}
-            data-testid={`fft-plot-tab-${tb.id}`}
-            onClick={() => p.onTab(tb.id)}
-          >
-            {tb.label}
-          </button>
-        ))}
-      </div>
+      {p.viewsHost
+        ? into(p.viewsHost, (
+          <ToolbarMenu label={tabs.find((tb) => tb.id === p.plotTab)?.label ?? t('fft.toolbar.tabs')} title={t('fft.toolbar.tabs')} testId="fft-view-menu" closeOnPick>
+            {views}
+          </ToolbarMenu>
+        ))
+        : views}
 
       {p.plotTab === 'spectrum' && (
         <>

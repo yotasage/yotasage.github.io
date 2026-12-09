@@ -6,7 +6,7 @@
 // label over two lines, nothing cut, in English and Norwegian. The toolbar row is one row at 1440 and 1280 px on every
 // plot view in both languages, and the Export menu holds every figure format. U1c-3b: at 390×844 each dock tab's content
 // in the stacked dock is at least 120 px tall and visible (it was 16 px under the status line after U1c-2b).
-import { check, closeArea, idle, openArea, openMenu, shot, stored, waitFor } from './ui-lib.mjs';
+import { check, closeArea, idle, openArea, openMenu, openSheet, shot, stored, waitFor } from './ui-lib.mjs';
 
 const A = 'dock';
 const VIEW = { width: 1440, height: 900 };
@@ -200,10 +200,11 @@ async function exportsMenu(browser, base) {
   }
 }
 
-/** U1c-3b: the stacked dock at 390×844: each tab's content at least 120 px tall, visible, and not under the status line. */
+/** U1c-3b: the dock at 390×844 (U5a: its bottom sheet): each tab's content at least 120 px tall, visible, and not under the status line. */
 async function phoneDock(browser, base) {
   const { context, page } = await openArea(browser, base, A, { viewport: { width: 390, height: 844 } });
   try {
+    await openSheet(page, 'dock');
     const bad = [];
     const got = [];
     for (const t of TABS) {
@@ -226,7 +227,7 @@ async function phoneDock(browser, base) {
       got.push(`${t} ${m.h} px (content ${m.ch} px)`);
       if (m.tab !== t || m.h < 120 || m.ch < 16 || !m.seen || m.clear < 100) bad.push(`${t}: panel ${m.h} px, content ${m.ch} px, seen ${m.seen}, ${Math.round(m.clear)} px above the status line`);
     }
-    check(A, "phone (390×844): each dock tab's content is at least 120 px tall and visible in the stacked dock (Harmonics, Spurs, Window figures, Compare)", bad.length === 0, bad.join('; ') || got.join(', '));
+    check(A, "phone (390×844): each dock tab's content is at least 120 px tall and visible in the dock's sheet (Harmonics, Spurs, Window figures, Compare)", bad.length === 0, bad.join('; ') || got.join(', '));
   } finally {
     await closeArea(A, context, page);
   }

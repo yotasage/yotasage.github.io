@@ -39,4 +39,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.toolbar.exportTip': 'Lagre figuren: PNG, SVG, PDF, TikZ eller Matplotlib',
   'fft.results.headline': 'Hovedtall',
   'fft.results.all': 'Flere ytelsestall',
+  'fft.sheet.dock': 'Detaljer',
+  'fft.phone.more': 'Mer',
+  'fft.phone.moreTip': 'Flere av plottets valg: enheter, skala, stil, Vis, verktøy, zoom og Eksporter',
 };

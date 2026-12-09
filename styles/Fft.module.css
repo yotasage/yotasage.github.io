@@ -520,10 +520,10 @@
 .waitBar {
   position: fixed;
   left: 50%;
-  /* Above the studio shell's status line (U1c-1). */
-  bottom: calc(var(--pl-status-h) + 12px);
+  /* Above the studio shell's status line (U1c-1) and the phone's bottom bar and sheets (U5a). */
+  bottom: calc(var(--pl-status-h) + var(--sh-nav-h, 0px) + 12px);
   transform: translateX(-50%);
-  z-index: 60;
+  z-index: 75;
   width: min(560px, calc(100vw - 24px));
   padding: var(--pl-space-2) var(--pl-space-3) 9px;
   border-radius: 10px;

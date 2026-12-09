@@ -202,6 +202,14 @@
   outline-offset: -2px;
 }
 
+/* U5a: in the phone's dock sheet the six tabs wrap into rows instead of scrolling sideways. */
+@media (max-width: 767px) {
+  .dockBar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
 .caption {
   caption-side: top;
   padding-bottom: var(--pl-space-1);
@@ -285,6 +293,16 @@
   border: 1px solid var(--pl-line);
   border-radius: var(--pl-radius-ctrl);
   background: var(--pl-well);
+}
+
+/* U5a: on a phone the views are a column in the top bar's view menu. */
+.segColumn {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.segColumn > .segItem {
+  height: 36px;
 }
 
 .segItem {

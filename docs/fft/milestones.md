@@ -334,7 +334,7 @@ Split in two before it started:
 - **U5a: phone layout (page).** design.md §5: below the phone breakpoint the plot comes first, the toolbar is a top
   bar with More, Data & Setup and Results are bottom sheets, the dock is a sheet (P34); the Shape legend fits at phone
   width (R5). **Done when:** the plot takes ≥ 60 % of 390×844 on arrival, every control of the inventory is reachable
-  at 390×844, and nothing scrolls sideways.
+  at 390×844, and nothing scrolls sideways. **Done** ([notes-U5a.md](notes-U5a.md)).
 - **U5b: touch and targets (page).** ux.md §7: two-finger pan and pinch locked to an axis within 20°, long press places
   cursor A, double tap Fit, the readout as badges; 40 px targets at phone width (P36); the Compare tab's Checks column
   in words, not ids (BL307). **Done when:** every target at 390×844 is ≥ 40 px in both dimensions, B-PHONE passes,

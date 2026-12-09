@@ -28,12 +28,12 @@ import { check, closeArea, idle, note, openArea, openMenu, pick, waitFor } from 
 
 const A = 'onehome';
 const VIEW = { width: 1440, height: 900 };
-const VIEWS = ['spectrum', 'time', 'harmonics', 'window', 'intnoise'];
+export const VIEWS = ['spectrum', 'time', 'harmonics', 'window', 'intnoise'];
 // Compare last: the tab left open when the SPICE record is opened at the end, so its table is seen with two datasets
 // (U4b-2, P60: none of its rows has a remove button; the Datasets section holds them).
-const DOCK_TABS = ['harmonics', 'spurs', 'window', 'markers', 'compare'];
+export const DOCK_TABS = ['harmonics', 'spurs', 'window', 'markers', 'compare'];
 /** Settings that ask for more fields: [list, value, what it shows]. Each is undone after. */
-const CONDITIONS = [['fft-est', 'welch', 'Welch'], ['fft-est', 'czt', 'CZT'], ['fft-window', 'kaiser', 'Kaiser'], ['fft-window', 'chebyshev', 'Chebyshev'],
+export const CONDITIONS = [['fft-est', 'welch', 'Welch'], ['fft-est', 'czt', 'CZT'], ['fft-window', 'kaiser', 'Kaiser'], ['fft-window', 'chebyshev', 'Chebyshev'],
   ['fft-window', 'gaussian', 'Gaussian'], ['fft-window', 'tukey', 'Tukey'], ['fft-sig-mode', 'single', 'single-ended']];
 
 /**
@@ -57,7 +57,7 @@ const HOMES = [
 ];
 
 /** In the page: every visible control inside the shell as [key, place]. */
-function controlsInPage() {
+export function controlsInPage() {
   const PLACES = { 'fft-show-menu-panel': 'Show menu', 'fft-export-menu-panel': 'Export menu', 'fft-results-list': 'Results list', 'fft-checks': 'Checks',
     'fft-results-pane': 'Results', 'fft-dock': 'Dock', 'fft-toolbar-row': 'Toolbar', 'fft-status-line': 'Status line', 'fft-title-bar': 'Title bar',
     'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-legend': 'Plot legend', 'fft-compare': 'Dock: Compare', 'fft-cursors-tab': 'Dock: Cursors', 'fft-markers-tab': 'Dock: Markers', 'fft-chips': 'Plot chips', 'fft-theory': 'Theory panel' };
@@ -137,7 +137,7 @@ function add(inv, pairs) {
 const homes = (e) => (e ? e.places.size + Math.max(0, e.most - 1) : 0);
 
 const isOpen = (page, sel) => page.evaluate((s) => document.querySelector('[data-testid=fft-shell]').hasAttribute(s), sel);
-async function expandSections(page) {
+export async function expandSections(page) {
   for (const b of await page.locator('[data-testid^=fft-setup-toggle-][aria-expanded=false]').all()) await b.click();
 }
 async function closeMenus(page) {
@@ -197,6 +197,22 @@ async function walk(page) {
   await take('condition SPICE record');
   await undo(page);
   return { controls, metrics, seen };
+}
+
+/**
+ * U5a: the inventory of controls (key → the state it was first seen in) at 1440×900, for the phone area: the one
+ * `runOneHome` walked in this run, else a walk of its own.
+ */
+let walked = null;
+export async function deskInventory(browser, base) {
+  if (walked) return walked;
+  const { context, page } = await openArea(browser, base, A, { viewport: VIEW });
+  try {
+    walked = (await walk(page)).seen;
+  } finally {
+    await closeArea(A, context, page);
+  }
+  return walked;
 }
 
 /** On a first visit: each control the walk found visible at once, or after one opening click; a setting's fields when it is chosen. */
@@ -293,6 +309,7 @@ export async function runOneHome(browser, base) {
   let inv;
   try {
     inv = await walk(page);
+    walked = inv.seen;
     const chips = await chipsOpenTheirRows(page);
     check(A, `each measurement chip points at its own row in the results rail: the same value, and a click opens and flashes that row (${chips.ids.length} chips; D35, P1)`,
       chips.ids.length === 5 && chips.bad.length === 0, chips.bad.join('; ') || chips.ids.join(' '));

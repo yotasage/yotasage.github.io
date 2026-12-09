@@ -1,0 +1,339 @@
+// Area `phone` of `npm run ui` (U5a, docs/fft/design.md §5, findings P34 and R5, notes-U5a.md): the phone layout at
+// 390×844. On arrival the plot comes first (at least 60 % of the screen, all of it on the first screen) under the title
+// bar and the top bar (the view menu, Undo, Redo, More), with the status line and the bottom bar under it. Each sheet
+// (Data & Setup, Results, the dock) opens from the bottom bar over the plot and above the status line with the focus on
+// its title, scrolls only down, and closes on Escape, a tap on the plot, its × and its bottom-bar button with the focus
+// back; one sheet at a time; full height and back. More and its Show and Export menus, and the view menu, stay within
+// the screen. Every control of the 1440×900 inventory (area `onehome`'s walk) is reached on a first visit through the
+// top bar, More, the view menu, the sheets and Theory, within two taps of opening its sheet or menu, with no sideways
+// scroll in any state walked. The Shape view's legend with a long compare window fits the plot (R5). Back at 1440 px the
+// desktop toolbar and toggles return. The overflow of the dock's tables inside their own boxes is listed as a NOTE.
+import { check, closeArea, idle, note, openArea, openMenu, openMore, openSheet, openSheetId, phoneView, pick, waitFor } from './ui-lib.mjs';
+import { CONDITIONS, DOCK_TABS, VIEWS, controlsInPage, deskInventory, expandSections } from './ui-onehome.mjs';
+
+const A = 'phone';
+const PHONE = { width: 390, height: 844 };
+const SHEETS = ['left', 'right', 'dock'];
+const NAME = { left: 'Data & Setup', right: 'Results', dock: 'the dock' };
+/** Each sheet's scrolling body (the part under its head). */
+const BODY = { left: '[data-testid=fft-left-pane] > :last-child', right: '[data-testid=fft-results-pane]', dock: '[data-testid=fft-dock-panel]' };
+
+/** In the page: what sideways scroll there is: the page, the open sheet and its body, More's panel, and inner scrollers. */
+function sideways(body) {
+  const over = (e) => (e ? Math.max(0, e.scrollWidth - e.clientWidth) : 0);
+  const sheetId = document.querySelector('[data-testid=fft-shell]')?.dataset.sheet;
+  const pane = sheetId ? document.getElementById({ left: 'fft-left-pane', right: 'fft-right-pane', dock: 'fft-dock' }[sheetId]) : null;
+  const more = document.querySelector('[data-testid=fft-phone-more-panel]:not([hidden])');
+  const inner = [];
+  for (const root of [pane, more]) {
+    if (!root) continue;
+    for (const e of root.querySelectorAll('*')) {
+      const ox = getComputedStyle(e).overflowX;
+      if ((ox === 'auto' || ox === 'scroll') && over(e) > 1 && e.getClientRects().length) inner.push(`${e.dataset.testid || e.parentElement?.dataset.testid || e.tagName.toLowerCase()} ${e.scrollWidth}/${e.clientWidth}`);
+    }
+  }
+  return {
+    page: Math.max(over(document.documentElement), document.documentElement.scrollWidth - innerWidth),
+    sheet: over(pane),
+    body: sheetId ? over(document.querySelector(body[sheetId])) : 0,
+    more: over(more),
+    inner,
+  };
+}
+
+const shellData = (page) => page.evaluate(() => ({ ...document.querySelector('[data-testid=fft-shell]').dataset }));
+const box = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, sel);
+const focusIn = (page) => page.evaluate(() => { const a = document.activeElement; return { id: a?.dataset?.testid ?? '', title: a?.hasAttribute('data-sheet-title') ?? false, pane: a?.closest('#fft-left-pane, #fft-right-pane, #fft-dock')?.id ?? '' }; });
+const isSideways = (s) => s.page > 0 || s.sheet > 1 || s.body > 1 || s.more > 1;
+const fmtSide = (s) => `page +${s.page}, sheet +${s.sheet}, body +${s.body}, More +${s.more}`;
+async function closedWithFocus(page, id) {
+  const gone = await waitFor(page, async () => (await openSheetId(page)) === null, 3000);
+  const f = await focusIn(page);
+  return gone && f.id === `fft-toggle-${id}`;
+}
+
+/** On arrival: the plot's share of the screen, the bars, no sheet and no sideways scroll. */
+async function arrival(page) {
+  const m = await page.evaluate(() => {
+    const r = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom, w: b.width, h: b.height }; };
+    return {
+      stage: r('[data-testid=fft-stage]'), canvas: r('[data-testid=fft-plot] canvas'), bar: r('[data-testid=fft-toolbar-row]'), status: r('[data-testid=fft-status-line]'),
+      nav: r('[data-testid=fft-phone-nav]'), title: r('[data-testid=fft-title-bar]'),
+      barItems: ['fft-view-menu', 'fft-undo', 'fft-redo', 'fft-phone-more'].filter((id) => document.querySelector(`[data-testid=fft-toolbar-row] [data-testid=${id}]`)?.getClientRects().length),
+      navItems: [...document.querySelectorAll('[data-testid=fft-phone-nav] button')].map((b) => b.dataset.testid),
+      desk: ['fft-show-menu', 'fft-export-menu', 'fft-plot-tab-time', 'fft-view-fit'].filter((id) => document.querySelector(`[data-testid=${id}]`)?.getClientRects().length),
+      vh: innerHeight, vw: innerWidth,
+    };
+  });
+  const s = await page.evaluate(sideways, BODY);
+  const d = await shellData(page);
+  const area = m.vw * m.vh;
+  const share = m.stage ? (m.stage.w * (Math.min(m.stage.b, m.vh) - Math.max(m.stage.t, 0))) / area : 0;
+  const canvas = m.canvas ? (m.canvas.w * m.canvas.h) / area : 0;
+  check(A, 'arrival (390×844): the plot first: it takes at least 60 % of the screen, all of it on the first screen (P34)',
+    share >= 0.6 && !!m.stage && m.stage.t >= 0 && m.stage.b <= m.vh, `plot ${(share * 100).toFixed(1)} % (${Math.round(m.stage?.w)}×${Math.round(m.stage?.h)} at ${Math.round(m.stage?.t)} px), canvas ${(canvas * 100).toFixed(1)} %`);
+  check(A, 'arrival: a title bar of two rows, the top bar in one row (view menu, Undo, Redo, More; the rest in More), the status line and the bottom bar (Data & Setup, Results, the dock) on the first screen; no sheet open and nothing wider than 390 px',
+    m.title?.h <= 80 && m.bar?.h <= 48 && m.barItems.length === 4 && m.desk.length === 0 && m.navItems.join() === 'fft-toggle-left,fft-toggle-right,fft-toggle-dock' &&
+    m.status && m.status.b <= m.nav?.t + 1 && m.nav?.b <= m.vh && d.mode === 'phone' && !d.sheet && !isSideways(s),
+    `title ${Math.round(m.title?.h)} px, top bar ${Math.round(m.bar?.h)} px with ${m.barItems.join(' ')}; outside More ${m.desk.join(' ') || 'none'}; status ${Math.round(m.status?.t)}–${Math.round(m.status?.b)}, bottom bar ${Math.round(m.nav?.t)}–${Math.round(m.nav?.b)}; sheet ${d.sheet ?? 'none'}; ${fmtSide(s)}`);
+  note(A, "the plot's share on arrival", `${(share * 100).toFixed(1)} % of 390×844 (the canvas ${(canvas * 100).toFixed(1)} %)`);
+}
+
+/** Each sheet: opens over the plot with the focus on its title, nothing sideways, the four ways to close it, full height. */
+async function sheets(page) {
+  const inner = new Set();
+  for (const id of SHEETS) {
+    const bad = [];
+    const got = [];
+    await openSheet(page, id);
+    const f = await focusIn(page);
+    const sb = await box(page, `#fft-${id === 'dock' ? 'dock' : `${id}-pane`}`);
+    const st = await box(page, '[data-testid=fft-status-line]');
+    const stage = await box(page, '[data-testid=fft-stage]');
+    const statusSeen = await page.evaluate(() => { const r = document.querySelector('[data-testid=fft-status-line]').getBoundingClientRect(); const e = document.elementFromPoint(r.left + 40, r.top + r.height / 2); return !!e?.closest('[data-testid=fft-status-line]'); });
+    if (!f.title || f.pane !== (id === 'dock' ? 'fft-dock' : `fft-${id}-pane`)) bad.push(`focus on ${f.id || '?'} in ${f.pane || 'no sheet'}`);
+    if (!sb || sb.l !== 0 || Math.round(sb.r) !== PHONE.width || sb.b > st.t + 1 || sb.t < stage.t) bad.push(`sheet at ${sb ? `${Math.round(sb.t)}–${Math.round(sb.b)} × ${Math.round(sb.l)}–${Math.round(sb.r)}` : 'not shown'}`);
+    if (!statusSeen) bad.push('the status line is covered');
+    got.push(`half ${Math.round(sb?.h)} px over ${Math.round(sb?.t)}–${Math.round(sb?.b)}`);
+    // Its content in every state: each section open and Paste data (Data & Setup), each tab (the dock).
+    const states = [];
+    if (id === 'left') {
+      await expandSections(page);
+      await page.getByRole('button', { name: 'Paste data', exact: true }).click();
+      states.push('every section open, Paste data');
+    }
+    const tabs = id === 'dock' ? DOCK_TABS : [null];
+    for (const tab of tabs) {
+      if (tab) {
+        await page.locator(`[data-testid=fft-dock-tab-${tab}]`).click();
+        await page.waitForTimeout(250);
+      }
+      const s = await page.evaluate(sideways, BODY);
+      s.inner.forEach((x) => inner.add(`${NAME[id]}${tab ? ` ${tab}` : ''}: ${x}`));
+      if (isSideways(s)) bad.push(`${tab ?? 'content'}: ${fmtSide(s)}`);
+      states.push(tab ?? 'content');
+    }
+    if (id === 'left') await page.getByRole('button', { name: 'Paste data', exact: true }).click();
+    // Escape.
+    await page.keyboard.press('Escape');
+    if (!(await closedWithFocus(page, id))) bad.push('Escape left it open or the focus elsewhere');
+    // A tap on the plot.
+    await openSheet(page, id);
+    await page.mouse.click(PHONE.width / 2, stage.t + 30);
+    if (!(await waitFor(page, async () => (await openSheetId(page)) === null, 3000))) bad.push('a tap on the plot left it open');
+    // Its ×.
+    await openSheet(page, id);
+    await page.locator(`[data-testid=fft-sheet-close-${id}]`).click();
+    if (!(await closedWithFocus(page, id))) bad.push('its × left it open or the focus elsewhere');
+    // Full height, then its bottom-bar button.
+    await openSheet(page, id);
+    await page.locator(`[data-testid=fft-sheet-size-${id}]`).click();
+    await page.waitForTimeout(300);
+    const full = await box(page, `#fft-${id === 'dock' ? 'dock' : `${id}-pane`}`);
+    const d = await shellData(page);
+    if (d.sheetSize !== 'full' || !full || full.h < PHONE.height * 0.8 || full.t < 0) bad.push(`full: ${d.sheetSize}, ${Math.round(full?.h)} px at ${Math.round(full?.t)}`);
+    got.push(`full ${Math.round(full?.h)} px`);
+    await page.locator(`[data-testid=fft-toggle-${id}]`).click();
+    if (!(await closedWithFocus(page, id))) bad.push('its bottom-bar button left it open or the focus elsewhere');
+    check(A, `sheet ${NAME[id]}: opens from the bottom bar over the plot and above the status line (still in sight) with the focus on its title; nothing in it scrolls sideways (${states.join(', ')}); Escape, a tap on the plot, its × and its button close it with the focus back on the button; full height and back`,
+      bad.length === 0, bad.join('; ') || got.join(', '));
+  }
+  // One at a time.
+  await openSheet(page, 'left');
+  await page.locator('[data-testid=fft-toggle-right]').click();
+  await page.waitForTimeout(300);
+  const one = await page.evaluate(() => ['fft-left-pane', 'fft-right-pane', 'fft-dock'].filter((id) => document.getElementById(id).getClientRects().length));
+  const d = await shellData(page);
+  check(A, 'one sheet at a time: Results opened over Data & Setup closes it', d.sheet === 'right' && one.join() === 'fft-right-pane', `sheet ${d.sheet}, shown ${one.join(' ')}`);
+  await page.keyboard.press('Escape');
+  await waitFor(page, async () => (await openSheetId(page)) === null, 3000);
+  if (inner.size) note(A, "tables wider than the phone scroll inside their own box (the sheets do not; BL308)", [...inner].join('; '));
+}
+
+/** More, its Show and Export menus, and the view menu: within the screen; Escape and a tap outside close them. */
+async function menus(page) {
+  const bad = [];
+  const got = [];
+  await openMore(page);
+  let mb = await box(page, '[data-testid=fft-phone-more-panel]');
+  if (!mb || mb.l < 0 || mb.r > PHONE.width + 0.5 || mb.b > PHONE.height) bad.push(`More at ${JSON.stringify(mb)}`);
+  got.push(`More ${Math.round(mb?.w)}×${Math.round(mb?.h)}`);
+  for (const m of ['fft-show-menu', 'fft-export-menu']) {
+    await openMenu(page, m);
+    const pb = await box(page, `[data-testid=${m}-panel]`);
+    const s = await page.evaluate(sideways, BODY);
+    if (!pb || pb.l < 0 || pb.r > PHONE.width + 0.5 || isSideways(s)) bad.push(`${m}: ${JSON.stringify(pb)}, ${fmtSide(s)}`);
+    got.push(`${m.slice(4, -5)} ${Math.round(pb?.w)} px`);
+    await page.keyboard.press('Escape');
+    if ((await page.locator(`[data-testid=${m}-panel]`).count()) || (await page.locator('[data-testid=fft-phone-more]').getAttribute('aria-expanded')) !== 'true') bad.push(`Escape in ${m} did not close it alone`);
+  }
+  await page.keyboard.press('Escape');
+  const f = await focusIn(page);
+  if ((await page.locator('[data-testid=fft-phone-more]').getAttribute('aria-expanded')) !== 'false' || f.id !== 'fft-phone-more') bad.push(`Escape: More ${await page.locator('[data-testid=fft-phone-more]').getAttribute('aria-expanded')}, focus ${f.id}`);
+  await openMore(page);
+  await page.mouse.click(PHONE.width / 2, 600);
+  if ((await page.locator('[data-testid=fft-phone-more]').getAttribute('aria-expanded')) !== 'false') bad.push('a tap on the plot left More open');
+  // The view menu.
+  await openMenu(page, 'fft-view-menu');
+  mb = await box(page, '[data-testid=fft-view-menu-panel]');
+  const views = await page.locator('[data-testid=fft-view-menu-panel] [role=tab]').count();
+  if (!mb || mb.r > PHONE.width + 0.5 || views !== VIEWS.length) bad.push(`view menu ${JSON.stringify(mb)} with ${views} views`);
+  await page.locator('[data-testid=fft-plot-tab-time]').click();
+  await page.waitForTimeout(300);
+  const label = (await page.locator('[data-testid=fft-view-menu]').innerText()).trim();
+  const tab = (await page.evaluate(() => document.querySelector('[data-testid=fft-plot]')?.dataset.tab)) ?? '';
+  if (await page.locator('[data-testid=fft-view-menu-panel]').count()) bad.push('the view menu stayed open after a choice');
+  if (tab !== 'time' || !/time/i.test(label)) bad.push(`after Time: tab ${tab}, button "${label}"`);
+  got.push(`view menu ${views} views, then "${label}"`);
+  await phoneView(page, 'spectrum');
+  check(A, 'More (its Show and Export menus open in place) and the view menu stay within the screen; Escape closes the inner menu first, then More with the focus back on it; a tap on the plot closes More; a view chosen closes the view menu, which then names it',
+    bad.length === 0, bad.join('; ') || got.join(', '));
+}
+
+/** Every control of the 1440 inventory on a first visit at 390×844: the route that showed it, and sideways scroll on the way. */
+async function reach(page, want) {
+  const how = new Map();
+  const side = [];
+  let states = 0;
+  const take = async (route) => {
+    states++;
+    for (const [k] of await page.evaluate(controlsInPage)) if (want.has(k) && !how.has(k)) how.set(k, route);
+    const s = await page.evaluate(sideways, BODY);
+    if (isSideways(s)) side.push(`${route}: ${fmtSide(s)}`);
+  };
+  const escape = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(120); };
+  const undoInSheet = async () => { await page.locator('[data-testid=fft-undo]').click(); await idle(page); await openSheet(page, 'left'); };
+  await take('at once');
+  await openMore(page);
+  await take('More');
+  for (const m of ['fft-show-menu', 'fft-export-menu']) { await openMenu(page, m); await take(`More, ${m.slice(4, -5)}`); await escape(); }
+  await escape();
+  await openMenu(page, 'fft-view-menu');
+  await take('view menu');
+  await escape();
+  for (const v of VIEWS.slice(1)) {
+    await phoneView(page, v);
+    await page.waitForTimeout(200);
+    await take(`view ${v}`);
+    await openMore(page);
+    await take(`view ${v}, More`);
+    await openMenu(page, 'fft-export-menu');
+    await take(`view ${v}, More, export`);
+    await escape();
+    await escape();
+  }
+  await phoneView(page, 'spectrum');
+  // Data & Setup: as opened, each closed section's header, Paste data; then the settings that ask for more fields.
+  await openSheet(page, 'left');
+  await take('Data & Setup');
+  for (const id of await page.evaluate(() => [...document.querySelectorAll('[data-testid^=fft-setup-toggle-][aria-expanded=false]')].map((b) => b.dataset.testid))) {
+    await page.locator(`[data-testid=${id}]`).click();
+    await take(`Data & Setup, ${id.slice(17)}`);
+  }
+  await page.getByRole('button', { name: 'Paste data', exact: true }).click();
+  await take('Data & Setup, Paste data');
+  await page.getByRole('button', { name: 'Paste data', exact: true }).click();
+  // A setting's fields show in Data & Setup, and the checks it raises (with their fix buttons) in Results.
+  for (const [id, value, what] of CONDITIONS) {
+    await pick(page, id, value);
+    await idle(page);
+    await take(`choosing ${what}`);
+    await openSheet(page, 'right');
+    await take(`choosing ${what}, Results`);
+    await undoInSheet();
+  }
+  await page.getByRole('button', { name: 'SPICE Var-Step', exact: true }).click();
+  await idle(page);
+  await take('opening a non-uniform record');
+  await openSheet(page, 'right');
+  await take('opening a non-uniform record, Results');
+  await undoInSheet();
+  await openSheet(page, 'right');
+  await take('Results');
+  await openSheet(page, 'dock');
+  for (const d of DOCK_TABS) {
+    await page.locator(`[data-testid=fft-dock-tab-${d}]`).click();
+    await waitFor(page, () => page.evaluate((t) => document.querySelector('[data-testid=fft-dock-panel]')?.dataset.tab === t, d), 3000);
+    // Compare's table and its buttons come once its analysis is in.
+    if (d === 'compare') await waitFor(page, () => page.evaluate(() => !!document.querySelector('[data-testid=fft-compare-overlay]')), 15_000);
+    await take(`the dock, ${d}`);
+  }
+  await escape();
+  await page.locator('[data-testid=fft-theory-open]').click();
+  await page.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 });
+  await take('Theory');
+  await escape();
+  return { how, side, states };
+}
+
+/** R5: the Shape view's legend with a long compare window, at 390 px: inside the plot, every name whole. */
+async function shapeLegend(page) {
+  await openSheet(page, 'left');
+  await pick(page, 'fft-window', 'flattop');
+  await idle(page);
+  await phoneView(page, 'window');
+  await openMore(page);
+  await page.locator('[data-testid=fft-win-shape]').click();
+  await openMore(page);
+  await pick(page, 'fft-win-compare', 'blackman-harris');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  const m = await page.evaluate(() => {
+    const lg = document.querySelector('[data-testid=fft-legend]');
+    const cv = document.querySelector('[data-testid=fft-plot] canvas');
+    if (!lg || !cv) return null;
+    const a = lg.getBoundingClientRect();
+    const c = cv.getBoundingClientRect();
+    const labels = [...lg.querySelectorAll('[aria-pressed] > span:last-child')].map((s) => ({ text: s.textContent, cut: s.scrollWidth > s.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1 }));
+    return { inside: a.left >= c.left - 0.5 && a.right <= c.right + 0.5 && a.top >= c.top - 0.5 && a.bottom <= c.bottom + 0.5, w: a.width, labels };
+  });
+  const cut = m?.labels.filter((l) => l.cut).map((l) => l.text) ?? [];
+  check(A, 'the Shape view\'s legend fits the plot at 390 px with every name whole (Flat-Top compared with 4-term Blackman–Harris; R5)',
+    !!m && m.inside && m.labels.length >= 3 && cut.length === 0 && m.labels.some((l) => /Blackman/.test(l.text)), m ? `${Math.round(m.w)} px wide, inside ${m.inside}; ${m.labels.map((l) => `"${l.text}"${l.cut ? ' cut' : ''}`).join(', ')}` : 'no legend');
+  await phoneView(page, 'spectrum');
+}
+
+/** Back at 1440 px: the desktop toolbar and its toggles, no bottom bar, no sheet. */
+async function wide(page) {
+  await openSheet(page, 'right');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(500);
+  const m = await page.evaluate(() => ({
+    mode: document.querySelector('[data-testid=fft-shell]').dataset.mode,
+    sheet: document.querySelector('[data-testid=fft-shell]').dataset.sheet ?? null,
+    nav: !!document.querySelector('[data-testid=fft-phone-nav]'),
+    more: !!document.querySelector('[data-testid=fft-phone-more]'),
+    row: ['fft-toggle-left', 'fft-plot-tab-spectrum', 'fft-show-menu', 'fft-export-menu', 'fft-undo', 'fft-toggle-right'].filter((id) => document.querySelector(`[data-testid=fft-toolbar-row] [data-testid=${id}]`)?.getClientRects().length),
+    dock: !!document.querySelector('[data-testid=fft-status-line] [data-testid=fft-toggle-dock]'),
+  }));
+  check(A, 'widened to 1440 px: the desktop toolbar row with its toggles and the status line\'s dock toggle are back, no bottom bar, More or sheet',
+    m.mode === 'wide' && !m.sheet && !m.nav && !m.more && m.row.length === 6 && m.dock, JSON.stringify(m));
+}
+
+/** Area `phone`. */
+export async function runPhone(browser, base) {
+  const seen = await deskInventory(browser, base);
+  const want = new Set([...seen.keys()].filter((k) => !/^fft-dataset-name |^input "Show .* on the plot"$|^button "Remove /.test(k)));
+  let { context, page } = await openArea(browser, base, A, { viewport: PHONE });
+  try {
+    await arrival(page);
+    await sheets(page);
+    await menus(page);
+    await shapeLegend(page);
+    await wide(page);
+  } finally {
+    await closeArea(A, context, page);
+  }
+  ({ context, page } = await openArea(browser, base, A, { viewport: PHONE }));
+  try {
+    const { how, side, states } = await reach(page, want);
+    const missing = [...want].filter((k) => !how.has(k));
+    const by = {};
+    for (const v of how.values()) by[v] = (by[v] ?? 0) + 1;
+    check(A, `every control of the 1440×900 inventory (${want.size}) reached on a first visit at 390×844 through the top bar, More, the view menu, the sheets and Theory, within two taps of opening its sheet or menu`,
+      missing.length === 0, missing.length ? `not reached: ${missing.map((k) => `${k} (seen at 1440 in ${seen.get(k)})`).join('; ')}` : Object.entries(by).map(([w, n]) => `${w} ${n}`).join(', '));
+    check(A, `nothing scrolls sideways in any state walked (${states}: each view with More and Export, every sheet and section, each dock tab, the settings that ask for fields, Theory)`, side.length === 0, side.join('; ') || 'none');
+  } finally {
+    await closeArea(A, context, page);
+  }
+}

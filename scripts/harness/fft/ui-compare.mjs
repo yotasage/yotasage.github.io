@@ -8,7 +8,7 @@
 // where it is) removes its row (one entry). A 10 M-sample record and a 2^20-sample one analysed for Compare show their wait on the
 // status line and in the tab. An old session saved in the Compare workspace and a v2 link naming it open the Analyzer with the Compare
 // tab and the overlays on, without error (the link on a fresh visit). At phone width the table scrolls inside the dock.
-import { check, closeArea, idle, openArea, ROUTE, stored, waitFor } from './ui-lib.mjs';
+import { check, closeArea, idle, openArea, openSheet, ROUTE, stored, waitFor } from './ui-lib.mjs';
 import { perfFixtures } from './fixtures/perf.mjs';
 
 const A = 'compare';
@@ -212,10 +212,13 @@ async function old(browser, base, saved) {
 async function phone(browser, base) {
   const { context, page } = await openArea(browser, base, A, { viewport: { width: 390, height: 844 } });
   try {
+    // U5a: Data & Setup and the dock are bottom sheets on a phone.
+    await openSheet(page, 'left');
     await clickStarter(page, 'Non-coherent Audio');
+    await openSheet(page, 'dock');
     await openCompareTab(page);
     await waitFor(page, () => allDone(2)(page), 30_000);
-    // The stacked dock under the plot is U5's (its height and the status line over it); the toggle is clicked in the DOM.
+    // The overlay toggle is clicked in the DOM (its 40 px target is U5b's).
     await page.locator('[data-testid=fft-compare-overlay]').evaluate((e) => e.click());
     const s = await waitFor(page, async () => { const x = await cmpState(page); return x.overlays === 1 ? x : null; }, 30_000) || (await cmpState(page));
     const w = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, table: document.querySelector('[data-testid=fft-compare-table]')?.getBoundingClientRect().width ?? 0 }));

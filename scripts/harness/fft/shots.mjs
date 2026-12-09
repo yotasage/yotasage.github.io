@@ -44,8 +44,17 @@ const WORDS = {
 const frames = (page, n = 2) => page.evaluate((k) => new Promise((r) => { const f = () => (--k <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
 /** Clicks the first element matching `sel` through the DOM; false when there is none. */
 const jsClick = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; e.click(); return true; }, sel);
-/** Clicks the tab (workspace or plot tab) whose text is `name`, through the DOM. */
+/** U5a: below 768 px the page is in its phone layout (the top bar, the sheets). */
+const isPhone = (page) => page.evaluate((s) => document.querySelector(s)?.dataset.mode === 'phone', SHELL);
+/** U5a: on a phone, opens the bottom sheet `id` (left Data & Setup, right Results, dock) from the bottom bar. */
+async function sheet(page, id) {
+  if (!(await isPhone(page)) || (await page.evaluate((s) => document.querySelector(s)?.dataset.sheet, SHELL)) === id) return;
+  await jsClick(page, `[data-testid=fft-toggle-${id}]`);
+  await page.waitForTimeout(300);
+}
+/** Clicks the tab (workspace or plot tab) whose text is `name`, through the DOM (U5a: on a phone in the view menu). */
 async function tab(page, name) {
+  if ((await isPhone(page)) && !(await page.locator('[data-testid=fft-view-menu-panel]').count())) await jsClick(page, '[data-testid=fft-view-menu]');
   const ok = await page.evaluate((n) => {
     const t = [...document.querySelectorAll('[role=tab]')].find((e) => e.textContent.trim() === n);
     if (!t) return false;
@@ -70,10 +79,12 @@ async function openFile(page, file, stem) {
 /** Chooses `value` in the setup's list with test id `id` (U1c-2a: the plotter's PlSelect) and waits for the analysis. */
 async function choose(page, id, value) {
   if ((await page.locator(`[data-testid=${id}]`).getAttribute('data-value')) === value) return;
+  await sheet(page, 'left');
   await pick(page, id, value);
   await settle(page);
 }
 async function type(page, sel, value) {
+  await sheet(page, 'left');
   await page.locator(sel).fill(String(value));
   await page.locator(sel).press('Enter'); // D19: a field commits on Enter, Tab or blur
   await page.waitForTimeout(150);
@@ -159,6 +170,7 @@ const STATES = {
         await settle(page);
       }
       if (!(await jsClick(page, '[data-testid=fft-status-tab-compare]'))) await jsClick(page, '[data-testid=fft-dock-tab-compare]');
+      await sheet(page, 'dock'); // U5a: on a phone the Compare tab is in the dock's sheet, left open in the shot
       await page.waitForSelector('[data-testid=fft-compare-overlay]', { timeout: 15_000 });
       await jsClick(page, '[data-testid=fft-compare-overlay]');
       const drawn = await waitFor(page, () => page.evaluate(() => /cmp-1/.test(document.querySelector('[data-testid=fft-plot]')?.dataset.series ?? '')), 30_000, 50);
@@ -205,6 +217,12 @@ async function shoot(browser, base, state, [width, height], theme, lang) {
     if (!(await idle(page, 30_000))) throw new Error('the first analysis did not end within 30 s');
     await page.waitForFunction((l) => document.documentElement.lang === l, lang, { timeout: 10_000 });
     const note = await STATES[state].run(page, WORDS[lang]);
+    // U5a: on a phone a sheet opened to set a field is closed again, so the shot shows the plot (Compare keeps its own).
+    const open = await page.evaluate((s) => document.querySelector(s)?.dataset.sheet, SHELL);
+    if (open && state !== 'compare-3') {
+      await jsClick(page, `[data-testid=fft-toggle-${open}]`);
+      await page.waitForTimeout(300);
+    }
     await page.evaluate(() => document.fonts.ready);
     await frames(page, 3);
     await page.waitForTimeout(250); // CSS transitions of dialogs and tabs

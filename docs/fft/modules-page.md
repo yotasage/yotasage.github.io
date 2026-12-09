@@ -1,7 +1,7 @@
 # FFT tool: module map, the page (`components/Fft/`, styles, words)
 
 Part of the [module map](modules.md) (split out in U1c-1). One line per file with what it does and its main exports
-(sizes in kB of source); read the part you need rather than the code.
+(sizes in kB of source); read the part you need rather than the code. The phone layout (U5a): [modules-page-phone.md](modules-page-phone.md).
 
 ## components/Fft/ — the page (React)
 
@@ -48,7 +48,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
   (`onSnap(what)`: snapN, one `fft.undo.what` entry, true when N changed; U4c-1), Coherent setup as a gesture (`begin` on open, Done `commit` worded with N's change, Cancel `cancel`), `useUndoKeys` and
   `useSliderGestures` (blocked while it is open; `onPointerDownCapture` for the shell); `CoherentOverlay`: the lazy
   CoherentSetup with the setup and signal read from the store.
-- [FftShell.tsx](../../components/Fft/FftShell.tsx) (10.6, U1c-1, design.md §3): the studio shell on the plotter's
+- [FftShell.tsx](../../components/Fft/FftShell.tsx) (11.5, U1c-1, design.md §3; U5a: the phone, see modules-page-phone.md): the studio shell on the plotter's
   `useShellLayout(panels, FFT_SHELL)`: `fft-shell` (the analysis `data-*` FftTool passes as `data`, plus `data-mode`
   wide/medium/narrow/phone, `data-left-open`, `data-right-open`, `data-dock-open`), FftTitleBar, the
   notes row, the toolbar row `fft-toolbar-row` (`fft-toggle-left`, the plot's part (PlotToolbar) and the Export menu
@@ -231,7 +231,7 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
 - [useScene.ts](../../components/Fft/useScene.ts) (2.3, U2a-3a): `loadScene()` (the `await import` of
   lib/fft/plot/scene.ts, once; a failure is tried again), `preloadSceneWhenIdle()` (FftTool: `requestIdleCallback`
   after the first frame, at the latest 1.5 s; `setTimeout` 200 ms without it), `useScene()` → `{ scene, failed }`.
-- [PlotToolbar.tsx](../../components/Fft/PlotToolbar.tsx) (6.6, U1c-2b): the plot's part of the toolbar row, one row
+- [PlotToolbar.tsx](../../components/Fft/PlotToolbar.tsx) (7.2, U1c-2b; U5a: the view menu on a phone): the plot's part of the toolbar row, one row
   from 1280 px in English and Norwegian: the views as segmented tabs (`role=tab`, `fft-plot-tab-<id>`), the plotter's
   `PlSelect` for Y unit `fft-y-unit`, scale `fft-scale` (hidden for ASD and NSD, D6), X axis `fft-x-scale` (Spectrum)
   and style `fft-plot-theme`; on Spectrum "Show ▾" (`fft-show-menu`: `fft-markers`, `fft-ideal-floor`,
@@ -312,11 +312,11 @@ Part of the [module map](modules.md) (split out in U1c-1). One line per file wit
 - [styles/FftSetup.module.css](../../styles/FftSetup.module.css) (10.0, U1c-2a): the Data & Setup column: sections
   edge to edge, each a grid with a `fit-content(48%)` label column and subgrid rows (a section's controls line up,
   label words are never broken), fields at `--pl-ctrl-h`, chips, the datasets list; `--pl-*` tokens only.
-- [styles/FftShell.module.css](../../styles/FftShell.module.css) (12.3, U1c-1): the shell after PlotterShell.module.css:
+- [styles/FftShell.module.css](../../styles/FftShell.module.css) (19.4, U1c-1): the shell after PlotterShell.module.css:
   title bar, toolbar row (above the stage for its menus; the plot's part takes what is left, basis 0, so below 1280 px it
   wraps inside itself), grid with `--sh-left`/`--sh-right`/`--sh-dock`, splitters, dock (a flex column: tab strip, then
-  `.dockPanel` scrolling), status line, the medium and narrow overlays and the stacked phone layout (U1c-3b: there the
-  dock's panel takes its content's height, at least 120 px), the Theory drawer (`.theory` over the Results pane, at
+  `.dockPanel` scrolling), status line, the medium and narrow overlays, the phone part (U5a: modules-page-phone.md),
+  the Theory drawer (`.theory` over the Results pane, at
   least 480 px, `[data-wide]` the whole row, fixed over the screen on a phone; `.theoryHead`, `.theoryTitle`,
   `.theoryBody`, `.theoryMeasure` at most 880 px wide).
 - [styles/StudioTokens.module.css](../../styles/StudioTokens.module.css) (U1c-1): the studios' `--pl-*` tokens on

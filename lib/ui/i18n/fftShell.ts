@@ -37,4 +37,7 @@ export const en = {
   'fft.toolbar.exportTip': 'Save the figure: PNG, SVG, PDF, TikZ or Matplotlib',
   'fft.results.headline': 'Headline figures',
   'fft.results.all': 'More figures of merit',
+  'fft.sheet.dock': 'Details',
+  'fft.phone.more': 'More',
+  'fft.phone.moreTip': 'More of the plot’s choices: units, scale, style, Show, tools, zoom and Export',
 } as const;

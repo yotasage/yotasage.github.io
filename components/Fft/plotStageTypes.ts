@@ -11,6 +11,8 @@ export interface PlotHosts {
   toolbar: HTMLElement | null;
   readout: HTMLElement | null;
   exports: HTMLElement | null;
+  /** U5a: on a phone, the top bar's place for the plot view menu (null elsewhere: the views are tabs in the toolbar). */
+  views?: HTMLElement | null;
   /** U1c-2b: the dock, whose Window figures tab shows the window's figure strip. */
   dock?: DockHost;
   /** U3c: opens the Results pane (a measurement chip opens its row there). */

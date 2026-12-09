@@ -260,7 +260,7 @@ document and its store (settings, doc, marks, history, store, session, storage, 
 
 In [modules-page.md](modules-page.md) (split out in U1c-1 when this file passed 40 kB): FftTool and its hooks (U1c-2c), FftShell, the title
 bar, the panels, PlotStage, the dialogs, the waits, the FFT styles (on `styles/StudioTokens.module.css`) and the
-words.
+words. The phone layout (U5a: the top bar, More, the sheets) in [modules-page-phone.md](modules-page-phone.md).
 
 ## lib/waveforms/ — the FFT side of Send to FFT (shared with the plotter)
 
