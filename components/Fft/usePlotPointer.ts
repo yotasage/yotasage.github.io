@@ -37,6 +37,9 @@ export interface PressGrip<H = any> { // eslint-disable-line @typescript-eslint/
   end(cancelled: boolean): void;
   /** A double click at (`x`, `y`): true when the grip took it (else the view fits). */
   reset(x: number, y: number): boolean;
+  /** U8d-2b: a finger held still on what the press took (./plotTouch's long press): true when the grip took it (a note's
+   *  editor opens; its drag is dropped without an entry). */
+  hold?(x: number, y: number): boolean;
 }
 
 /** Drag zoom's geometry, from the scene chunk (lib/fft/plot/drag.ts through scene.ts). */
@@ -80,6 +83,8 @@ export interface PlotPointer {
   kind: () => Drag['kind'] | null;
   /** U5b-1: drops a one-finger pan or box that has not moved yet (a long press took the finger): no view, no step. */
   abort: () => void;
+  /** U8d-2b: a long press on what a held one-finger `label` press took (a note: its editor); true when taken. */
+  hold: (x: number, y: number) => boolean;
 }
 
 /** The canvas's hand (`data-hand`, read by Fft.module.css's `.plotCanvas`): grab with the Pan tool or Space held. */
@@ -177,7 +182,13 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
       return;
     }
     if (pair) {
-      // Two fingers: pinch and pan from here (a one-finger gesture before ends without a step).
+      // Two fingers: pinch and pan from here (a one-finger gesture before ends without a step: U8d-2b, a callout's or a
+      // note's drag, or a note the first finger placed, is cancelled, so the pinch leaves no entry of its own).
+      const was = drag.current;
+      if (was?.kind === 'label') {
+        drag.current = null;
+        was.g.end(true);
+      }
       const ids = [...pointers.current.entries()].filter(([, v]) => v.touch).slice(0, 2).map(([k]) => k) as [number, number];
       drag.current = { kind: 'pinch', start: pair, ids, f, area, lock: touchLockAt(pair), shown: false };
       placeBox(null);
@@ -347,6 +358,12 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
       return d !== null && !(d.kind === 'box' && d.pending) && !(d.kind === 'label' && d.held);
     },
     kind: () => drag.current?.kind ?? null,
+    hold: (x, y) => {
+      const d = drag.current;
+      if (!d || d.kind !== 'label' || !d.held || !d.g.hold?.(x, y)) return false;
+      drag.current = null;
+      return true;
+    },
     abort: () => {
       const d = drag.current;
       if (!d || (d.kind !== 'pan' && d.kind !== 'box') || !d.held) return;

@@ -57,8 +57,47 @@ const phoneMenu = async (page, menu) => {
   if (await page.evaluate((s) => document.querySelector(s)?.dataset.mode === 'phone', SHELL)) await jsClick(page, '[data-testid=fft-phone-more]');
   await openPanel(page, menu, `${menu}-panel`);
 };
+/** U8d-2b (D43): the Text tool (in More on a phone, closed again by its button), a note placed at 40 %, 35 % of the
+ *  plot area once the notes part is here (up to 8 s), its editor open. */
+const placeNote = async (page) => {
+  const phone = await page.evaluate((s) => document.querySelector(s)?.dataset.mode === 'phone', SHELL);
+  if (phone) await openPanel(page, 'fft-phone-more', 'fft-phone-more-panel');
+  await jsClick(page, '[data-testid=fft-tool-text]');
+  if (phone && (await page.getAttribute('[data-testid=fft-phone-more]', 'aria-expanded')) === 'true') await jsClick(page, '[data-testid=fft-phone-more]');
+  await page.waitForFunction(() => 'notes' in (document.querySelector('[data-testid=fft-plot]')?.dataset ?? {}), null, { timeout: 8000 });
+  await page.waitForTimeout(200);
+  const p = await page.evaluate(() => {
+    const d = document.querySelector('[data-testid=fft-plot]');
+    const c = d.querySelector('canvas').getBoundingClientRect();
+    const [x, y, w, h] = d.dataset.area.split(',').map(Number);
+    return { x: c.left + x + w * 0.4, y: c.top + y + h * 0.35 };
+  });
+  await page.mouse.click(p.x, p.y);
+  await page.waitForSelector('[data-testid=plotter-item-editor]', { timeout: 8000 });
+};
+
 /** The states axe scans besides the matrix's (kept open for the scan; `phone` only at 390; `marks`: the limit marks measured). */
 const EXTRA = {
+  'notes-editor': { run: placeNote },
+  'notes-list': {
+    run: async (page) => {
+      await placeNote(page);
+      await page.keyboard.press('Enter');
+      await page.waitForSelector('[data-testid=plotter-item-editor]', { state: 'detached', timeout: 5000 });
+      // The dock's Markers tab: from the status line's tab where it shows, else the dock opened (a sheet on a phone).
+      const vis = (sel) => page.evaluate((x) => !!document.querySelector(x)?.getClientRects().length, sel);
+      if (await vis('[data-testid=fft-status-tab-markers]')) await jsClick(page, '[data-testid=fft-status-tab-markers]');
+      else {
+        if (!(await vis('[data-testid=fft-dock-tab-markers]'))) await jsClick(page, '[data-testid=fft-toggle-dock]');
+        await page.waitForSelector('[data-testid=fft-dock-tab-markers]', { state: 'visible', timeout: 5000 });
+        await jsClick(page, '[data-testid=fft-dock-tab-markers]');
+      }
+      await page.waitForFunction(() => document.querySelector('[data-testid=fft-dock-panel]')?.dataset.tab === 'markers', null, { timeout: 5000 });
+      // The Markers table and the Notes list are lazy chunks: waited for up to 8 s.
+      await page.waitForSelector('[data-testid=fft-note-row]', { timeout: 8000 });
+      await frames(page, 2);
+    },
+  },
   customize: { run: (page) => openPanel(page, 'fft-strip-customize', 'fft-strip-panel') },
   'tile-menu': {
     run: async (page) => {
@@ -416,7 +455,8 @@ async function walkInventory(browser, base) {
   } finally {
     await closeArea(A, context, page);
   }
-  const missing = [...inventory].filter(([k]) => !reached.has(k));
+  // U8d-2b: the Notes list is in the inventory as a home (onehome's HOMES), not a control: its fields and buttons are walked in `notes-list`.
+  const missing = [...inventory].filter(([k]) => k !== 'fft-notes-list' && !reached.has(k));
   check(A, `a keyboard-only walk reaches every control of the onehome inventory (${inventory.size} controls, in its states)`, missing.length === 0 && unchosen.length === 0 && inventory.size > 50,
     unchosen.length ? `could not choose ${unchosen.join(', ')} by keys` : missing.length ? `not reached: ${missing.slice(0, 20).map(([k, s]) => `${k} [${s}]`).join(', ')}${missing.length > 20 ? ` and ${missing.length - 20} more` : ''}` : `${reached.size} keys reached, ${[...reached.values()].filter((s) => s.endsWith('(arrows)')).length} of them by the arrows`);
 }

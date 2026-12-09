@@ -66,7 +66,12 @@ in the tooltip, no toasts.
   "Move note"/"Move arrow", none under 1 px or on Escape); a click selects it (a dashed box; no marker pinned), Delete
   removes it, a double click, Enter or F2 edits it. The pointer shows "move" over a note and a crosshair with Text and
   Arrow. A spectrum note shows only in the unit and scale it was placed in. The part loads on a Text or Arrow press, for
-  a document with notes, or when the page is idle ("Loading the notes" after 150 ms).
+  a document with notes, or when the page is idle ("Loading the notes" after 150 ms). U8d-2b: the **Notes list** under
+  the Markers tab's table lists every note by its tab (this tab first, the others under their names): its text in a
+  field (one entry "Edit note"/"Edit arrow" when kept; a text box is not emptied there, Delete removes it), Show for a
+  note the plot does not show now (switches the plot to its tab and unit, scale or view), Delete (one entry) and Delete
+  all (one entry "Delete all notes"); a line counts this tab's notes kept for another unit or view and offers a switch
+  to each of those places.
 
 ## 5. Cursors and markers (U3)
 
@@ -103,6 +108,14 @@ U8c-2: with the Pointer tool one finger on a callout drags it (from the first to
 dragging it and places no A, and a double tap on a moved one puts it back. Touch's own gestures are loaded on the
 first touch; the first finger works meanwhile and its long press still counts from its start.
 
+U8d-2b (D43, the plotter's §10 for notes): with Text a tap on the plot area places "Note" and opens its editor on the
+release; with Arrow one finger draws from the press (the tip) to the release (the tail) and opens the label's editor;
+with Pointer, Text or Arrow one finger on a note moves it (held in the 10 px slop first, so a tap only selects it), and
+a long press on a note opens its editor (the ring; no A, no entry) as a double tap does; the Pointer never places a
+note. Two fingers still pinch: a note or callout the first finger had taken (or a note it had just placed) is let go
+with no entry. A callout's press comes before a note's, so a note under a callout's box or leader is reached where it
+is clear of it. On a phone the Text and Arrow tools are in More's view bar at 40 px.
+
 ## 8. Keys (X2)
 
 One key table (`lib/fft/keys.ts`, the plotter's `keys.ts` shape) that the tooltips, the shortcut sheet (?), the site
@@ -116,6 +129,7 @@ palette and the handlers read:
 | V / H / Z | Pointer / Pan / Zoom box tool (U8b) |
 | A | Arrow tool (U8d-2a; Text has no key); Escape back to Pointer |
 | Delete, Enter / F2 | remove / edit the selected note (U8d-2a) |
+| Tab, Enter, Shift+Enter, Escape | in the Markers tab's Notes list (U8d-2b): a note's text field and its Show and Delete; Enter keeps the text, Shift+Enter is a new line, Escape puts it back |
 | 1–5 | Spectrum, Time, Harmonics, Window, Integrated noise |
 | C, Shift+C | cursor A, cursor B |
 | P, N, Shift+N | highest peak, next lower, next higher |

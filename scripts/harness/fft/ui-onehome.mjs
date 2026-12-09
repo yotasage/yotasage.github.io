@@ -58,6 +58,11 @@ const HOMES = [
   // U4c-1 (D37, P2): Snap, Coherent setup… and the Simulation setup link in the coherence home under N; the f₀ row's
   // coherence line is a pointer to it (coherencePointer), not a fourth entry point.
   { kind: 'control', finding: 'P2', name: 'coherence: "Snap to integer cycles", "Coherent setup…" and the Simulation setup link in the coherence home in Record', keys: ['fft-snap', 'fft-open-coherent', 'fft-simsetup-link'], home: 'Setup: record' },
+  // U8d-2b (D43): the notes' tools in the plot's view bar, and the Notes list (a home, listed by its test id) under the
+  // Markers table in the dock.
+  { kind: 'control', finding: 'D43', name: 'the Text tool: the plot’s view bar in the toolbar', keys: ['fft-tool-text'], home: 'Toolbar' },
+  { kind: 'control', finding: 'D43', name: 'the Arrow tool: the plot’s view bar in the toolbar', keys: ['fft-tool-arrow'], home: 'Toolbar' },
+  { kind: 'control', finding: 'D43', name: 'the Notes list: the dock’s Markers tab, under the markers table', keys: ['fft-notes-list'], home: 'Dock: Markers' },
 ];
 
 /** In the page: every visible control inside the shell as [key, place]; with `active` (U6b-1's keyboard walk) only the
@@ -70,7 +75,7 @@ export function controlsInPage(active = false) {
   const txt = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const shell = document.querySelector('[data-testid=fft-shell]');
   const out = [];
-  for (const e of active ? [document.activeElement].filter((x) => x && x !== document.body) : shell.querySelectorAll('button, input, select, textarea, a[href], [role=button], [role=tab], [role=combobox], [role=switch], [role=checkbox], [role=slider], [role=radio]')) {
+  for (const e of active ? [document.activeElement].filter((x) => x && x !== document.body) : shell.querySelectorAll('button, input, select, textarea, a[href], [role=button], [role=tab], [role=combobox], [role=switch], [role=checkbox], [role=slider], [role=radio], [data-testid=fft-notes-list]')) {
     if (e.closest('[role=listbox]') || e.type === 'file' || (!active && !vis(e))) continue; // a list's options; the file input is opened by its drop zone
     if (e.closest('[data-testid=fft-theory-content]')) continue; // the Theory text's citations and reference links (U1c-3b)
     let key = e.dataset.testid || e.id || '';
@@ -162,6 +167,9 @@ async function undo(page) {
   await idle(page);
 }
 
+/** U8d-2b: the Markers tab's Notes list is a lazy chunk of its own: waited for up to 5 s once the tab shows. */
+const notesListIn = (page, tab) => (tab === 'markers' ? page.waitForSelector('[data-testid=fft-notes-list]', { timeout: 5000 }).catch(() => {}) : null);
+
 /** The walk: the inventory of controls (with the state each was first seen in) and of metrics. */
 async function walk(page) {
   const controls = new Map();
@@ -190,6 +198,7 @@ async function walk(page) {
   for (const d of DOCK_TABS) {
     await page.locator(`[data-testid=fft-dock-tab-${d}]`).click();
     await waitFor(page, () => page.evaluate((t) => document.querySelector('[data-testid=fft-dock-panel]')?.dataset.tab === t, d), 3000);
+    await notesListIn(page, d);
     await take(`dock ${d}`);
   }
   // U7 (D40): the Theory tab, opened from the title bar (a metric's "i" opens the same view).
@@ -251,6 +260,7 @@ async function reach(page, controls, seen) {
   for (const [name, open, close] of openers) {
     await open(page);
     await page.waitForTimeout(150);
+    if (name === 'fft-status-tab-markers') await notesListIn(page, 'markers');
     for (const k of await keysNow()) if (want.has(k) && !how.has(k)) how.set(k, name);
     await close(page);
   }
@@ -353,7 +363,7 @@ export async function runOneHome(browser, base) {
     const where = keys.flatMap((k) => (inv2.get(k) ? [...inv2.get(k).places].map((p) => `${k} in ${p}${inv2.get(k).most > 1 ? ` ×${inv2.get(k).most}` : ''}`) : []));
     keys.forEach((k) => known.add(`${g.kind} ${k}`));
     const ok = keys.length > 0 && keys.every((k) => homes(inv2.get(k)) === 1 && inv2.get(k).places.has(g.home));
-    check(A, `one place (${g.finding}, ${g.finding === 'P2' ? 'D37' : 'D36'}): ${g.name}`, ok, where.join('; ') || 'not found');
+    check(A, `one place (${g.finding}${g.finding === 'D43' ? '' : g.finding === 'P2' ? ', D37' : ', D36'}): ${g.name}`, ok, where.join('; ') || 'not found');
   }
   const twice = (m, kind) => [...m].filter(([k, e]) => !known.has(`${kind} ${k}`) && homes(e) > 1).map(([k, e]) => `${k} in ${[...e.places].join(' and ')}${e.most > 1 ? ` (×${e.most} at once)` : ''}`);
   const tc = twice(controls, 'control');

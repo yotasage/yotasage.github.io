@@ -1,0 +1,30 @@
+# FFT & Spectrum Analyzer: how to
+
+How to use the tool's parts, in the visitor's words. The whole guide comes with the release step (R1); this page
+starts with the notes on the plot (U8d-2b).
+
+## Notes on the plot
+
+You can write on the plot: a text note, or an arrow pointing at something with a label at its other end.
+
+- **Add a note.** Choose **Text** among the plot's tools (on a phone, under **More**), then click or tap the plot where
+  the note should go. "Note" appears with its text selected: type yours and press **Enter**. **Shift+Enter** starts a
+  new line. Undo removes the note again in one step.
+- **Add an arrow.** Choose **Arrow** (or press **A**), then drag from the point you want to show to where the label
+  should go (on a touch screen, with one finger), and type the label. A click without a drag draws a short arrow.
+- **Edit a note.** Double click it (double tap or long press on a touch screen), or select it and press **Enter** or
+  **F2**. You can also change its text in the **Notes** list under the Markers tab: Enter keeps it, Escape puts it back.
+- **Move a note.** Drag it. With an arrow, drag its tip or its label end to move only that end, or the line to move
+  both. On a touch screen one finger moves a note and two fingers still zoom the plot.
+- **Delete a note.** Click it and press **Delete**, or use × in the Notes list. **Delete all notes** in the list removes
+  every one at once. Every change is one step of Undo.
+- **Back to the pointer.** Press **Escape** (or **V**) to leave the Text or Arrow tool.
+
+**Where a note shows.** A note belongs to the view it was placed on. On the Spectrum it also belongs to the Y unit and
+scale it was placed in: a note written at a level in dBFS would point at the wrong place in dBV, so it hides when you
+switch the unit and comes back when you switch back. On the Window view it belongs to Shape or Response. The Notes list
+names every note with its view, says how many notes of this view are kept for another unit, and has a button that
+switches the plot to where they show; **Show** on a row takes you to that note's view.
+
+Notes are kept with your session in this browser and drawn in every export (PNG, SVG, PDF, TikZ, matplotlib). They are
+not part of the settings link.

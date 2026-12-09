@@ -78,7 +78,7 @@ export interface PlotViewApi {
   /** U8b: the canvas's context menu (off over the plot area and the strips). */
   onContextMenu: PlotPointer['onContextMenu'];
   /** U5b-1: what the press does now, and dropping a finger's pan or box before it moved (./usePlotTouch's long press). */
-  press: Pick<PlotPointer, 'kind' | 'abort'>;
+  press: Pick<PlotPointer, 'kind' | 'abort' | 'hold'>;
 }
 
 const WHEEL_PAUSE = 250;
@@ -323,6 +323,6 @@ export function usePlotView(
       },
     },
     onContextMenu: pointer.onContextMenu,
-    press: { kind: pointer.kind, abort: pointer.abort },
+    press: { kind: pointer.kind, abort: pointer.abort, hold: pointer.hold },
   };
 }

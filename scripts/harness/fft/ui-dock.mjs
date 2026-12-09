@@ -3,7 +3,7 @@
 // the dock is closed its tabs sit on the status line and open it at their tab; the chosen tab is kept across a reload
 // (ys.fft.dock.v1, a damaged value gives Harmonics); the Window view opens the dock at its figures. Results is one list
 // at its first-visit width (≤ 220 px) with every figure of merit and its "i" button, no row wider than the pane, no
-// label over two lines, nothing cut, in English and Norwegian. The toolbar row is one row at 1440 and 1280 px on every
+// label over two lines, nothing cut, in English and Norwegian. The toolbar row is one row at 1440, 1365 (U8d-2b) and 1280 px on every
 // plot view in both languages, and the Export menu holds every figure format. U1c-3b: at 390×844 each dock tab's content
 // in the stacked dock is at least 120 px tall and visible (it was 16 px under the status line after U1c-2b).
 import { check, closeArea, idle, openArea, openMenu, openSheet, shot, stored, waitFor } from './ui-lib.mjs';
@@ -143,6 +143,13 @@ const toolbarRow = (page) => page.evaluate(() => {
   return { h: Math.round(r.height), spread: Math.round(spread), over: row.scrollWidth > row.clientWidth + 1, n: items.length };
 });
 
+/** U8d-2b: the view bar's buttons and the Export menu's: how many, and the spread of their middles. */
+const viewBarRow = (page) => page.evaluate(() => {
+  const items = [...document.querySelectorAll('[data-testid=fft-view-bar] button, [data-testid=fft-export-menu]')].filter((e) => e.getBoundingClientRect().width > 0);
+  const mids = items.map((e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; });
+  return { vbN: items.length, vbSpread: Math.round(mids.length ? Math.max(...mids) - Math.min(...mids) : 99) };
+});
+
 async function fit(browser, base, lang) {
   const init = lang === 'nb' ? [stored('site.lang', 'nb')] : [];
   const { context, page } = await openArea(browser, base, `${A}-${lang}`, { viewport: VIEW, init });
@@ -156,7 +163,7 @@ async function fit(browser, base, lang) {
     await shot(page, `dock-results-${lang}.png`);
 
     const views = lang === 'nb' ? ['Spektrum', 'Tidsdomene', 'Harmoniske', 'Vindu', 'Int. støy'] : ['Spectrum', 'Time domain', 'Harmonics', 'Window', 'Int. noise'];
-    for (const width of [1440, 1280]) {
+    for (const width of [1440, 1365, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.waitForTimeout(200);
       const per = [];
@@ -172,6 +179,20 @@ async function fit(browser, base, lang) {
         per.map((t) => `${t.v} ${t.h} px${t.spread > 4 ? ` (spread ${t.spread})` : ''}${t.over ? ' over' : ''}`).join(', ') + `; worst ${worst.v}`);
       if (width === 1280) await shot(page, `dock-toolbar-1280-${lang}.png`);
     }
+    // U8d-2b (D43): at 1024 px the plot's choices take a second row (they did before the notes' tools came: about
+    // 1180 px of controls), but the view bar (the tools, the zoom group, Export) stays one row and nothing is cut.
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.waitForTimeout(200);
+    const per = [];
+    for (const v of views) {
+      await page.getByRole('tab', { name: v, exact: true }).click();
+      await page.waitForTimeout(80);
+      per.push({ v, ...(await toolbarRow(page)), ...(await viewBarRow(page)) });
+    }
+    await page.getByRole('tab', { name: views[0], exact: true }).click();
+    check(A, `${lang.toUpperCase()} 1024 px: the view bar (Pointer, Text, Arrow, Zoom box, Pan, the zoom group, Export) is one row on every plot view, the toolbar at most two rows and nothing over`,
+      per.every((t) => t.vbSpread <= 4 && t.vbN >= 9 && t.h <= 72 && !t.over),
+      per.map((t) => `${t.v} bar ${t.vbN} items spread ${t.vbSpread}, toolbar ${t.h} px${t.over ? ' over' : ''}`).join(', '));
     await page.setViewportSize(VIEW);
   } finally {
     await closeArea(`${A}-${lang}`, context, page);

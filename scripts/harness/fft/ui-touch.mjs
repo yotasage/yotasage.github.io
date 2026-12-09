@@ -10,7 +10,13 @@
 // one zoom-history entry. A tap's readout and badges equal the mouse hover's at the same point; one finger dragged
 // with the Pointer tool moves the readout and does not pan. The page neither scrolls nor zooms under the plot, and a
 // sheet's handle swipe makes it full, half and closed.
+// U8d-2b (D43), the notes by touch: a Pointer tap places no note; with Text a tap places "Note" and opens its editor
+// (one entry "Add note"); a finger on a note with Pointer moves it (one entry "Move note", the view left alone); a long
+// press on a note opens its editor (the ring, no cursor, no entry); with Arrow one finger draws from the press to the
+// release (tail within 2 px, one entry "Add arrow"); two fingers, the first on a note, still pinch (the view zooms, the
+// note is neither moved nor added to, no entry).
 import { check, closeArea, openArea, openMore, openSheet, openSheetId, plot, shell, waitFor } from './ui-lib.mjs';
+import { notes as notesOf } from './ui-notes.mjs';
 
 const A = 'touch';
 const PHONE = { width: 390, height: 844 };
@@ -346,8 +352,154 @@ async function swipe(browser, base) {
   }
 }
 
+/** A tool of the view bar, in More on a phone; More is closed again by its own button (Escape would leave Text). */
+async function pickTool(page, id) {
+  await openMore(page);
+  await page.locator(`[data-testid=fft-tool-${id}]`).click();
+  await page.waitForTimeout(120);
+  const more = page.locator('[data-testid=fft-phone-more]');
+  if ((await more.getAttribute('aria-expanded')) === 'true') await more.click();
+  await page.waitForTimeout(150);
+}
+const editorOpen = (page) => page.evaluate(() => {
+  const e = document.querySelector('[data-testid=plotter-item-editor]');
+  return e ? { kind: e.dataset.kind, item: e.dataset.item, value: e.value } : null;
+});
+
+async function notesByTouch(browser, base) {
+  const { context, page } = await openArea(browser, base, `${A}-notes`, { viewport: PHONE, device: DEVICE, init: [HOOK] });
+  const T = await toucher(page, context);
+  const until = async (pred, ms = 5000) => (await waitFor(page, async () => { const n = await notesOf(page); return pred(n) ? n : null; }, ms)) || (await notesOf(page));
+  const ids = (n) => Object.keys(n.at);
+  const pg = (n, p) => ({ x: n.box.x + p.x, y: n.box.y + p.y });
+  const inArea = (n, fx, fy) => ({ x: n.box.x + n.area[0] + n.area[2] * fx, y: n.box.y + n.area[1] + n.area[3] * fy });
+  const near = (a, b, px) => !!a && !!b && Math.abs(a.x - b.x) <= px && Math.abs(a.y - b.y) <= px;
+  const fmtP = (p) => (p ? `(${p.x.toFixed(1)}, ${p.y.toFixed(1)})` : 'none');
+  try {
+    await steady(page);
+    await page.waitForTimeout(400);
+    // The notes part loads at idle (or on a Text press): wait for it, up to 8 s.
+    let n = await until((x) => x.part && x.area.length === 4 && x.area[2] > 0, 8000);
+    // Pointer: a tap places nothing.
+    const p0 = inArea(n, 0.3, 0.3);
+    await T.tap(p0);
+    await page.waitForTimeout(400);
+    n = await notesOf(page);
+    const ed0 = await editorOpen(page);
+    check(A, 'notes: with Pointer a tap on the plot places no note', ids(n).length === 0 && !ed0, `${ids(n).length} notes, editor ${JSON.stringify(ed0)}`);
+
+    // Text: a tap places "Note" and opens its editor; typing and Enter are one entry. The callouts' grip comes before the
+    // notes', so the note goes where no callout is near (the plot's `data-labels`, canvas px).
+    const labels = await page.evaluate(() => (document.querySelector('[data-testid=fft-plot]')?.dataset.labels ?? '').split(';').filter(Boolean).map((x) => x.split('|').slice(1, 5).map(Number)));
+    const clear = (fx, fy) => {
+      const q = inArea(n, fx, fy);
+      const px = q.x - n.box.x, py = q.y - n.box.y;
+      return !labels.some(([bx, by, bw, bh]) => px + 70 >= bx && px - 10 <= bx + bw && py + 25 >= by && py - 25 <= by + bh);
+    };
+    const spots = [];
+    for (let fy = 0.1; fy <= 0.85; fy += 0.05) for (let fx = 0.05; fx <= 0.6; fx += 0.05) spots.push([fx, fy]);
+    const [fx1, fy1] = spots.find(([x, y]) => clear(x, y)) ?? [0.3, 0.35];
+    /** A point of a note's box (page px) under no callout (the callouts' grip would take it). */
+    const grab = (nn, id) => {
+      const b = nn.at[id].box;
+      const free = (x, y) => !labels.some(([bx, by, bw, bh]) => x >= bx - 4 && x <= bx + bw + 4 && y >= by - 4 && y <= by + bh + 4);
+      for (const fy of [0.5, 0.25, 0.75]) for (const fx of [0.5, 0.2, 0.8, 0.35, 0.65]) if (free(b.x + b.w * fx, b.y + b.h * fy)) return pg(nn, { x: b.x + b.w * fx, y: b.y + b.h * fy });
+      return pg(nn, { x: b.x + b.w / 2, y: b.y + b.h / 2 });
+    };
+    await pickTool(page, 'text');
+    const p1 = inArea(n, fx1, fy1);
+    await T.tap(p1);
+    const ed1 = await waitFor(page, () => editorOpen(page), 4000);
+    if (ed1) {
+      await page.keyboard.press('Control+A');
+      await page.keyboard.type('Tap');
+      await page.keyboard.press('Enter');
+    }
+    n = await until((x) => ids(x).length === 1 && !!Object.values(x.at)[0].box);
+    const [id1] = ids(n);
+    const t1 = await undoTitle(page);
+    check(A, 'notes: with Text a tap places "Note" at the finger and opens its editor; typed and kept, one entry "Add note"',
+      ed1?.value === 'Note' && !!id1 && near(pg(n, n.at[id1].tip), p1, 2) && t1 === 'Undo Add note', `editor ${JSON.stringify(ed1)}; ${ids(n).join(',') || 'none'} at ${fmtP(id1 && pg(n, n.at[id1].tip))} vs ${fmtP(p1)}; undo "${t1}"`);
+
+    // Pointer: one finger on the note moves it, the view stays.
+    await pickTool(page, 'pointer');
+    const g0 = await geom(page);
+    const from = grab(n, id1);
+    const to = { x: from.x + 60, y: from.y + (fy1 > 0.6 ? -40 : 40) };
+    await T.gesture([from], [to], 12);
+    const dy = to.y - from.y;
+    const moved = await until((x) => x.at[id1] && Math.abs(x.at[id1].tip.x - n.at[id1].tip.x - 60) <= 2);
+    const g1 = await geom(page);
+    const t2 = await undoTitle(page);
+    const d = moved.at[id1] ? { x: moved.at[id1].tip.x - n.at[id1].tip.x, y: moved.at[id1].tip.y - n.at[id1].tip.y } : null;
+    check(A, 'notes: one finger on a note (Pointer) moves it with the finger, one entry "Move note", and the view does not pan',
+      !!d && Math.abs(d.x - 60) <= 2 && Math.abs(d.y - dy) <= 2 && t2 === 'Undo Move note' && same(g0, g1), `moved by ${d ? `${d.x.toFixed(1)}, ${d.y.toFixed(1)}` : 'none'} (want 60, ${dy}); undo "${t2}"; view same ${same(g0, g1)}; pressed ${fmtP(from)} on box ${JSON.stringify(n.at[id1]?.box)} at ${fmtP(n.box)}; callouts ${JSON.stringify(labels)}; area ${n.area}`);
+    n = moved;
+
+    // A long press on the note opens its editor: the ring, no cursor A, no entry.
+    const b1 = n.at[id1].box;
+    const on = pg(n, { x: b1.x + b1.w / 2, y: b1.y + b1.h / 2 });
+    const cue0 = await cueCount(page);
+    await T.tap(on, 750);
+    const ed2 = await waitFor(page, () => editorOpen(page), 3000);
+    const cue1 = await cueCount(page);
+    const a2 = await cursorA(page);
+    const t3 = await undoTitle(page);
+    check(A, 'notes: a long press on a note opens its editor on its text, with the ring; no cursor placed, no entry',
+      ed2?.value === 'Tap' && ed2.item === id1 && cue1 === cue0 + 1 && !a2 && t3 === t2, `editor ${JSON.stringify(ed2)}; ring ${cue0}→${cue1}; A "${a2}"; undo "${t3}"`);
+    if (ed2) {
+      await page.keyboard.press('Escape');
+      await waitFor(page, async () => !(await editorOpen(page)), 3000);
+    }
+
+    // Arrow: one finger draws from the press (the tip) to the release (the tail).
+    await pickTool(page, 'arrow');
+    const tip = inArea(n, 0.55, 0.6);
+    const tail = { x: tip.x + 70, y: tip.y - 60 };
+    await T.gesture([tip], [tail], 12);
+    const ed3 = await waitFor(page, () => editorOpen(page), 4000);
+    if (ed3) {
+      await page.keyboard.type('A1');
+      await page.keyboard.press('Enter');
+    }
+    n = await until((x) => ids(x).length === 2);
+    const id2 = ids(n).find((k) => k !== id1);
+    const t4 = await undoTitle(page);
+    const ar = id2 && n.at[id2];
+    check(A, 'notes: with Arrow one finger draws an arrow from the press to the release (each end within 2 px) and opens its label\'s editor, one entry "Add arrow"',
+      ar?.kind === 'arrow' && near(pg(n, ar.tip), tip, 2) && near(pg(n, ar.tail), tail, 2) && ed3?.kind === 'annotation' && t4 === 'Undo Add arrow',
+      `${id2 ?? 'none'}: tip ${fmtP(ar && pg(n, ar.tip))} vs ${fmtP(tip)}, tail ${fmtP(ar && ar.tail && pg(n, ar.tail))} vs ${fmtP(tail)}; editor ${JSON.stringify(ed3)}; undo "${t4}"`);
+
+    // Two fingers, the first on a note (with Arrow, which would also draw): still a pinch.
+    await pickTool(page, 'pointer');
+    // The document's notes (the session flushed): a zoomed view may leave a note outside the plot's places.
+    const docNotes = async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+      return page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('ys.fft.session.v1') ?? '{}')?.doc?.notes ?? null));
+    };
+    const doc0 = await docNotes();
+    const g2 = await geom(page);
+    const f1 = grab(n, id1);
+    const c = { x: f1.x + 40, y: f1.y };
+    const start = [f1, { x: c.x + 40, y: c.y }];
+    const end = [{ x: f1.x - 40, y: f1.y }, { x: c.x + 80, y: c.y }];
+    await T.gesture(start, end, 12);
+    const g3 = await settled(page, g2);
+    await page.waitForTimeout(200);
+    const doc1 = await docNotes();
+    const t5 = await undoTitle(page);
+    const zoomed = span(g3.x) < span(g2.x) * 0.9;
+    check(A, 'notes: two fingers, the first on a note, still pinch: the view zooms in X, the document’s two notes unchanged, no entry',
+      zoomed && doc1 === doc0 && (JSON.parse(doc1) ?? []).length === 2 && t5 === t4, `X ${fmt(g2.x)} → ${fmt(g3.x)}; notes same ${doc1 === doc0} (${(JSON.parse(doc1) ?? []).length}); undo "${t5}"`);
+  } finally {
+    await T.close();
+    await closeArea(`${A}-notes`, context, page);
+  }
+}
+
 export async function runTouch(browser, base) {
   await gestures(browser, base);
   await longPress(browser, base);
   await swipe(browser, base);
+  await notesByTouch(browser, base);
 }

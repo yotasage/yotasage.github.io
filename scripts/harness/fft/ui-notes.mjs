@@ -14,13 +14,18 @@
 //   `\$x\$` and no < or >, the Python literal reads back with its dollars escaped);
 // - `?fftSlowParts=600`: "Loading the notes" shows after 150 ms (not before) and the part works once it is here; the
 //   part's chunk is not among the first load's scripts.
+// U8d-2b: the Markers tab's Notes list on a session with four notes (two shown, one kept for another unit, one on the
+// Time view): every note listed, this tab's first and the other tab's under its name; the hidden line counts the one
+// kept for another unit and its switch shows it; a rename is one entry "Edit note" (undo, redo), Escape puts the text
+// back with none; Tab reaches a row's Delete and Enter deletes (one entry); a row's Show switches the plot to its tab;
+// Delete all is one entry "Delete all notes" and its undo brings every note back. The list's chunk is off the first load.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { ROUTE, check, closeArea, guard, idle, openArea, pick, plot, stored, waitFor } from './ui-lib.mjs';
-import { download, pins, undoTitle } from './ui-markers.mjs';
+import { dockTab, download, pins, undoTitle } from './ui-markers.mjs';
 
 const A = 'notes';
 const VIEW = { width: 1440, height: 900 };
@@ -33,7 +38,7 @@ const CLIP = [() => {
 }, null];
 
 /** The notes on the plot (canvas px) by id, the selected one, the canvas's page box and the plot area. */
-const notes = (page) => page.evaluate((sel) => {
+export const notes = (page) => page.evaluate((sel) => {
   const d = document.querySelector('[data-testid=fft-plot]');
   const b = document.querySelector(sel)?.getBoundingClientRect();
   const at = {};
@@ -302,9 +307,14 @@ async function slowPart(browser, base) {
     const first = await page.evaluate(async () => {
       const srcs = [...document.querySelectorAll('script[src]')].map((s) => s.getAttribute('src')).filter((s) => s.includes('/_next/static/'));
       const texts = await Promise.all(srcs.map((s) => fetch(s).then((r) => r.text())));
-      return { n: srcs.length, hit: texts.filter((t) => t.includes('fft-note-sel')).length };
+      // U8d-2b: the Notes list comes with the Markers table, which is fetched at idle whatever ?fftSlowParts says: it is
+      // looked for in the served document's own scripts (the first load).
+      const html = await fetch(location.href).then((r) => r.text());
+      const own = [...new Set(html.match(/\/_next\/static\/[^"']+\.js/g) ?? [])];
+      const ownTexts = await Promise.all(own.map((s) => fetch(s).then((r) => r.text())));
+      return { n: srcs.length, hit: texts.filter((t) => t.includes('fft-note-sel')).length + ownTexts.filter((t) => t.includes('fft-notes-remove-all')).length, own: own.length };
     });
-    check(A, 'B-JS: the notes part is not among the first load\'s scripts (and not loaded at idle under ?fftSlowParts)', first.n > 0 && first.hit === 0 && !before.part, `${first.n} scripts, ${first.hit} with the part; part here ${before.part}`);
+    check(A, 'B-JS: the notes part and the Notes list are not among the first load\'s scripts (and not loaded at idle under ?fftSlowParts)', first.n > 0 && first.own > 0 && first.hit === 0 && !before.part, `${first.n} scripts (${first.own} in the document), ${first.hit} with the part or the list; part here ${before.part}`);
     const t0 = Date.now();
     await page.locator('[data-testid=fft-tool-text]').click();
     const wait = () => page.evaluate(() => {
@@ -327,8 +337,109 @@ async function slowPart(browser, base) {
   }
 }
 
+/** In the page: the Notes list's rows, groups, hidden line and the plot's tab. */
+const listState = (page) => page.evaluate(() => {
+  const l = document.querySelector('[data-testid=fft-notes-list]');
+  if (!l) return null;
+  const rows = [...l.querySelectorAll('[data-testid=fft-note-row]')].map((r) => ({ id: r.dataset.id, tab: r.dataset.tab, shown: r.dataset.shown, text: r.querySelector('textarea')?.value ?? null }));
+  const h = l.querySelector('[data-testid=fft-notes-hidden]');
+  return {
+    rows, ids: rows.map((r) => r.id).join(','), groups: [...l.querySelectorAll('[data-testid=fft-notes-group]')].map((g) => `${g.dataset.tab}:${g.querySelector('h4')?.textContent ?? ''}`),
+    hidden: h ? { n: Number(h.dataset.count), text: h.textContent } : null, empty: !!l.querySelector('[data-testid=fft-notes-empty]'),
+    tab: document.querySelector('[data-testid=fft-plot]')?.dataset.tab ?? '', plotNotes: (document.querySelector('[data-testid=fft-plot]')?.dataset.notes ?? '').split(';').filter(Boolean).map((x) => x.split('|')[0]).join(','),
+  };
+});
+
+async function list(browser, base, saved) {
+  if (!saved) return check(A, 'list: the Notes list', false, 'no session was saved by the first flow');
+  const rec = JSON.parse(saved);
+  const box = rec.doc.notes.find((x) => x.kind === 'textbox');
+  const arrow = rec.doc.notes.find((x) => x.kind === 'arrow');
+  const other = box.unit === 'dBV' ? 'dBFS' : 'dBV';
+  const time = { ...box, id: 'n4', tab: 'time', text: 'Delta' };
+  delete time.unit;
+  delete time.scale;
+  rec.doc.notes = [{ ...box, id: 'n1', text: 'Alpha' }, { ...arrow, id: 'n2', text: 'Beta' }, { ...box, id: 'n3', unit: other, scale: 'tone', text: 'Gamma' }, time];
+  const { context, page } = await openArea(browser, base, A, { viewport: VIEW, init: [stored(SESSION, JSON.stringify(rec))] });
+  const state = async (pred, ms = 5000) => (await waitFor(page, async () => { const s = await listState(page); return s && pred(s) ? s : null; }, ms)) || (await listState(page));
+  try {
+    await dockTab(page, 'markers');
+    // The table and the list are lazy chunks: waited for up to 8 s.
+    let s = await state((x) => x.rows.length === 4, 8000);
+    check(A, 'list: the Markers tab lists every note, this tab\'s first (Spectrum: two shown, one kept for another unit) and the Time view\'s under its name',
+      s?.ids === 'n1,n2,n3,n4' && s.groups.join(' ') === 'spectrum:Spectrum time:Time domain' && s.rows.map((r) => r.shown).join('') === '1100' && s.rows[0].text === 'Alpha',
+      s ? `${s.ids}; groups ${s.groups.join(' ')}; shown ${s.rows.map((r) => r.shown).join('')}` : 'no list');
+
+    // The unit rule's line and its switch.
+    const h0 = s?.hidden;
+    await page.locator('[data-testid=fft-notes-hidden-show]').first().click();
+    s = await state((x) => x.plotNotes.split(',').includes('n3'));
+    const h1 = s?.hidden;
+    await page.locator('[data-testid=fft-notes-hidden-show]').first().click();
+    s = await state((x) => x.plotNotes.split(',').includes('n1'));
+    check(A, `list: the line under the list counts the note kept for ${other} ("1 note … hidden"), its switch shows it in ${other} (then the other two are counted), and back`,
+      h0?.n === 1 && /1 note on this tab is kept for another unit/.test(h0.text) && h1?.n === 2 && s?.plotNotes === 'n1,n2' && s.hidden?.n === 1,
+      `before ${JSON.stringify(h0)}; switched ${JSON.stringify(h1)}; back: plot ${s?.plotNotes}, line ${s?.hidden?.n}`);
+
+    // Rename: one entry, undo and redo; Escape puts the text back with none.
+    const field = (id) => page.locator(`[data-testid=fft-note-text-${id}]`);
+    await field('n1').click();
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type('Renamed');
+    await page.keyboard.press('Enter');
+    s = await state((x) => x.rows[0]?.text === 'Renamed');
+    const t1 = await undoTitle(page);
+    await page.keyboard.press('Control+Z');
+    const su = await state((x) => x.rows[0]?.text === 'Alpha');
+    await page.keyboard.press('Control+Y');
+    const sr = await state((x) => x.rows[0]?.text === 'Renamed');
+    check(A, 'list: a note renamed in its field (Enter keeps it) is one undo entry "Edit note"; Undo puts "Alpha" back and Redo "Renamed"',
+      t1 === 'Undo Edit note' && su?.rows[0].text === 'Alpha' && sr?.rows[0].text === 'Renamed', `undo "${t1}"; after undo ${su?.rows[0]?.text}; after redo ${sr?.rows[0]?.text}`);
+    await field('n2').click();
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type('zzz');
+    await page.keyboard.press('Escape');
+    await page.locator('[data-testid=fft-notes-list] h3').click();
+    s = await state((x) => x.rows[1]?.text === 'Beta', 1500);
+    const t2 = await undoTitle(page);
+    check(A, 'list: Escape in a field puts its text back and leaves no entry', s?.rows[1]?.text === 'Beta' && t2 === t1, `n2 "${s?.rows[1]?.text}"; undo "${t2}"`);
+
+    // Keyboard: Tab from a field reaches its row's Delete; Enter deletes (one entry).
+    await field('n2').focus();
+    await page.keyboard.press('Tab');
+    const focused = await page.evaluate(() => document.activeElement?.dataset?.testid ?? '');
+    await page.keyboard.press('Enter');
+    s = await state((x) => x.rows.length === 3);
+    const t3 = await undoTitle(page);
+    check(A, 'list: from a note\'s field Tab reaches its Delete, and Enter there deletes the note: one entry "Delete arrow", gone from the plot',
+      focused === 'fft-note-remove-n2' && s?.ids === 'n1,n3,n4' && t3 === 'Undo Delete arrow' && !s.plotNotes.split(',').includes('n2'), `focus ${focused}; ${s?.ids}; undo "${t3}"; plot ${s?.plotNotes}`);
+
+    // A row's Show switches the plot to the note's tab.
+    await page.locator('[data-testid=fft-note-show-n4]').click();
+    s = await state((x) => x.tab === 'time' && x.rows.find((r) => r.id === 'n4')?.shown === '1');
+    const onTime = s?.tab === 'time' && s.rows.find((r) => r.id === 'n4')?.shown === '1' && s.groups[0]?.startsWith('time');
+    await page.locator('[data-testid=fft-note-show-n1]').click();
+    s = await state((x) => x.tab === 'spectrum' && x.rows[0]?.id === 'n1');
+    check(A, 'list: a hidden row\'s Show switches the plot to its tab (the Time view\'s note shown, its group first), and back to Spectrum', !!onTime && s?.tab === 'spectrum',
+      `time ${!!onTime}; then ${s?.tab} ${s?.groups.join(' ')}`);
+
+    // Delete all: one entry; its undo brings the three back.
+    await page.locator('[data-testid=fft-notes-remove-all]').click();
+    s = await state((x) => x.rows.length === 0);
+    const t4 = await undoTitle(page);
+    const gone = s?.rows.length === 0 && s.empty && s.plotNotes === '';
+    await page.keyboard.press('Control+Z');
+    s = await state((x) => x.rows.length === 3);
+    check(A, 'list: Delete all removes every note (the list says how to add one), one entry "Delete all notes"; Undo brings the three back',
+      gone && t4 === 'Undo Delete all notes' && s?.ids === 'n1,n3,n4', `gone ${gone}; undo "${t4}"; after undo ${s?.ids}`);
+  } finally {
+    await closeArea(A, context, page);
+  }
+}
+
 export async function runNotes(browser, base) {
   const saved = await mouse(browser, base);
   await hostile(browser, base, saved);
+  await list(browser, base, saved);
   await slowPart(browser, base);
 }

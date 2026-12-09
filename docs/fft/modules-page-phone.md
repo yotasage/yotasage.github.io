@@ -75,7 +75,7 @@ ux.md §7 after the plotter's §10 and its `useCanvasTouch.ts`; the timings and 
   second tap within 300 ms and 30 px of a tap puts a moved callout there back, else is Fit (usePlotView `fitAt`), and
   the browser's own double click after a touch is left out. A long press on a callout (`press.kind()` 'label') keeps
   dragging it, as on a cursor's line.
-  `TouchArgs`, `PlotTouchHandlers`.
+  `TouchArgs`, `PlotTouchHandlers`. U8d-2b: a long press on a note opens its editor (`press.hold`, before the cursor's rule), and a second finger lets a note or callout drag the first had taken go with no entry (usePlotPointer).
 - usePlotPointer.ts: two fingers use view.ts `touchView` with a `TouchLock` (the pinch's axis from the fingers' line at
   the start, the pan's axis decided once the centre leaves the slop) and show nothing until something moved, so a
   still pinch makes no zoom-history entry; one finger's pan or box is `held` until it leaves the slop (a mouse starts at

@@ -242,6 +242,11 @@ headline strip, phone, first load, accessibility) are done; their entries are in
     body, tip and tail dragged in the press order after the callouts, one entry each; the plotter's inline editor,
     lazy, as one entry with the placing; Delete, double click, Escape; the lazy notes part with "Loading the notes"
     and `?fftSlowParts`; area `notes`. U8d-2b (Notes list, phone, touch) and U8d-3 (styling) next.
+  - **U8d-2b: notes, the Notes list, touch and phone (D43). Done** ([notes-U8d-2b.md](notes-U8d-2b.md)): the Markers
+    tab's Notes list (its own chunk; rename, Show, Delete, Delete all, each one entry; the line for notes kept for
+    another unit with its switch); a Text tap, an Arrow finger, a finger moving a note, a long press opening its
+    editor, a pinch letting a taken note go; the tools in More at 40 px; rows in `notes`, `touch`, `phone`,
+    `onehome`, `a11y` and `dock` (the view bar one row at 1024 px). U8d-3 (styling) next.
 
 **Checkpoint 2.** The benchmark runs again; the work does not wait.
 

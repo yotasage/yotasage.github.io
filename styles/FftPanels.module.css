@@ -628,6 +628,162 @@
   outline: 2px solid var(--pl-focus);
 }
 
+/* ---- U8d-2b (D43): the Notes list under the Markers table (components/Fft/notes/NotesList.tsx) ---- */
+.notesList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  padding-top: var(--pl-space-2);
+  border-top: 1px solid var(--pl-line);
+  min-width: 0;
+}
+
+.notesHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pl-space-2);
+  flex-wrap: wrap;
+}
+
+.notesTitle {
+  margin: 0;
+  font-size: var(--pl-text-m, 14px);
+  font-weight: 600;
+  color: var(--pl-ink);
+}
+
+.notesCount {
+  font-weight: 400;
+  color: var(--pl-ink-3);
+}
+
+.notesBtn {
+  min-height: 24px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: 4px;
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+}
+
+.notesBtn:hover {
+  background: var(--pl-well-hover);
+}
+
+.notesBtn:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 0;
+}
+
+.notesHidden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  margin: 0;
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2, var(--pl-ink));
+}
+
+.notesGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+}
+
+.notesTab {
+  margin: 0;
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  color: var(--pl-ink-3);
+}
+
+.notesRows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.noteRow {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--pl-space-2);
+}
+
+.noteName {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--pl-text-s);
+  font-weight: 500;
+  color: var(--pl-ink);
+  white-space: nowrap;
+  padding-top: 3px;
+}
+
+.notePlace {
+  font-weight: 400;
+  color: var(--pl-ink-3);
+  white-space: normal;
+}
+
+.noteText {
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  padding: 2px var(--pl-space-1);
+  border: 1px solid var(--pl-line);
+  border-radius: 4px;
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  line-height: 1.35;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.noteText:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 0;
+}
+
+.noteActions {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+}
+
+/* Phones: the list's buttons and fields at 40 px (touch targets); the row's actions go under its field. */
+@media (max-width: 767px) {
+  .notesBtn,
+  .noteActions .markRemove {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .noteText {
+    min-height: 40px;
+  }
+
+  .noteRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .noteName {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    gap: var(--pl-space-2);
+  }
+}
+
 /* A chip's row, opened and scrolled to: a short highlight (none with reduced motion). */
 .flash {
   animation: fftFlash 1.2s ease-out 1;

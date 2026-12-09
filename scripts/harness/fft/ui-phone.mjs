@@ -242,6 +242,16 @@ async function menus(page) {
   let mb = await box(page, '[data-testid=fft-phone-more-panel]');
   if (!mb || mb.l < 0 || mb.r > PHONE.width + 0.5 || mb.b > PHONE.height) bad.push(`More at ${JSON.stringify(mb)}`);
   got.push(`More ${Math.round(mb?.w)}×${Math.round(mb?.h)}`);
+  // U8d-2b (D43): the notes' Text and Arrow tools are in More's view bar at 40 px or more, and More does not scroll sideways.
+  const tools = await page.evaluate(() => ['text', 'arrow'].map((id) => {
+    const e = document.querySelector(`[data-testid=fft-phone-more-panel] [data-testid=fft-tool-${id}]`);
+    const r = e?.getClientRects().length ? e.getBoundingClientRect() : null;
+    return r ? { id, w: r.width, h: r.height, r: r.right } : { id, missing: true };
+  }));
+  const ms = await page.evaluate(sideways, BODY);
+  const toolsOk = tools.every((x) => !x.missing && x.w >= 39.5 && x.h >= 39.5 && x.r <= PHONE.width + 0.5) && ms.more <= 1 && ms.page === 0;
+  check(A, 'More holds the notes’ Text and Arrow tools at 40 px or more within the screen, and More does not scroll sideways (D43)', toolsOk,
+    `${tools.map((x) => (x.missing ? `${x.id} missing` : `${x.id} ${Math.round(x.w)}×${Math.round(x.h)}`)).join(', ')}; ${fmtSide(ms)}`);
   for (const m of ['fft-show-menu', 'fft-export-menu']) {
     await openMenu(page, m);
     const pb = await box(page, `[data-testid=${m}-panel]`);
@@ -356,6 +366,8 @@ async function reach(page, want) {
     await waitFor(page, () => page.evaluate((t) => document.querySelector('[data-testid=fft-dock-panel]')?.dataset.tab === t, d), 3000);
     // Compare's table and its buttons come once its analysis is in.
     if (d === 'compare') await waitFor(page, () => page.evaluate(() => !!document.querySelector('[data-testid=fft-compare-overlay]')), 15_000);
+    // U8d-2b: the Markers tab's Notes list is a lazy chunk of its own (up to 5 s).
+    if (d === 'markers') await page.waitForSelector('[data-testid=fft-notes-list]', { timeout: 5000 }).catch(() => {});
     await take(`the dock, ${d}`);
   }
   await escape();

@@ -177,4 +177,18 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   (document, capture): Escape ends a drag with no entry; Delete removes the selected note; Enter or F2 on the plot edits
   it; Escape with Text or Arrow goes back to Pointer. The selection is the dashed `fft-note-sel`; `data-note` on the
   canvas (the pointer over a note, `cursor: move` in FftPlot.module.css); for the harness `data-notes`
-  ("id|kind|tipX|tipY|tailX|tailY|boxX|boxY|boxW|boxH;…") and `data-note-sel` on `fft-plot`.
+  ("id|kind|tipX|tipY|tailX|tailY|boxX|boxY|boxW|boxH;…") and `data-note-sel` on `fft-plot`. U8d-2b: the grip's `hold`
+  (a long press on a note, from plotTouch.ts through usePlotPointer's `press.hold`: the drag dropped with no entry,
+  the editor opened).
+- [notes/NotesList.tsx](../../components/Fft/notes/NotesList.tsx) (7.5; U8d-2b, D43, [notes-U8d-2b.md](notes-U8d-2b.md)):
+  the Markers tab's Notes list `fft-notes-list`, a chunk of its own (MarkersTable.tsx's own loader `loadNotesList`
+  with a local 150 ms wait, fetched when MarkersTable's chunk loads). Props `r` (the FftPanels styles: importing the
+  CSS module here split a first-load chunk, B-JS +0.9 kB), `store`, `t`, `notes`, `plot` (MarkersTable reads them);
+  imports only lib/fft/state/notes.ts and i18nRegister/fftFigure (its words `fft.notes.*` in fftFigure*.ts). Groups
+  `fft-notes-group` (`data-tab`, this tab first, `h4` the tab's name), rows `fft-note-row` (`data-id`, `data-tab`,
+  `data-kind`, `data-shown`): the name ("Note 3", "Arrow 2"), the place, the text field `fft-note-text-<id>` (Enter or
+  blur keeps it: `noteEdit`, one entry; Shift+Enter a line; Escape back; a text box not emptied), Show
+  `fft-note-show-<id>` for a note not shown (a `plot` patch to its tab and unit/scale or view), Delete
+  `fft-note-remove-<id>` (`noteDelete`); `fft-notes-remove-all` (`notesDelete()`, "Delete all notes"); the line
+  `fft-notes-hidden` (`data-count`, `notesHidden`) with a `fft-notes-hidden-show` switch per place; `fft-notes-empty`.
+  Styles `.notes*`, `.note*` in FftPanels.module.css (40 px targets under 768 px).

@@ -10,8 +10,9 @@
 //   scene's figure (it reads the note's box once, at mount); Enter commits, Shift+Enter is a new line, Escape keeps a new
 //   note as placed, a press elsewhere commits first (this layer's capture listener);
 // - the selected note (a press on it; its dashed box `fft-note-sel`): Delete removes it, Enter or F2 on the plot edits
-//   it, and a double click on a note edits it (the grip's `reset`, before the view's Fit); Escape with Text or Arrow
-//   goes back to Pointer.
+//   it, and a double click (or double tap) on a note edits it (the grip's `reset`, before the view's Fit), as a long
+//   press does on a touch screen (the grip's `hold`, U8d-2b); Escape with Text or Arrow goes back to Pointer.
+// - U8d-2b: the Markers tab's Notes list (./NotesList.tsx) is a chunk of its own, loaded with the Markers table.
 // Everything the page has comes in as props (the scene module, the store, `t`): this chunk imports no first-load module
 // (notes-U8b.md). For the harness the plot's wrap carries `data-notes` ("id|kind|tipX|tipY|tailX|tailY|boxX|boxY|boxW|
 // boxH;…", 0.1 px, CSS px of the canvas) and `data-note-sel`.
@@ -190,6 +191,15 @@ export default function NotesLayer(props: NotesLayerProps) {
         if (!g.raf) g.raf = window.requestAnimationFrame(() => show(g));
       },
       end: finish,
+      // U8d-2b: a finger held still on a note (./plotTouch's long press) opens its editor; the drag ends without an entry.
+      hold: () => {
+        const g = d;
+        if (!g || g.isNew || g.p) return false;
+        finish(true);
+        setSel(g.id);
+        setEdit({ id: g.id, kind: g.kind, isNew: false });
+        return true;
+      },
       reset: (x, y) => {
         const h = P().scene && P().mod.noteAt(places(), x, y);
         if (!h || editRef.current) return false;

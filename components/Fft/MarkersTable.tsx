@@ -8,6 +8,8 @@
 // Delete removes it; ./pageMarks). A marker beyond the spectrum after a new fs or N is listed as hidden. The page's own
 // modules (the markers on the grid, the selection, the names) come as props from ./MarkersTab: an import of them here
 // would make them modules shared with this chunk, out of the page's hoisted first-load module (B-JS +0.3 kB measured).
+// U8d-2b (D43): under the table, the Notes list (./notes/NotesList, a chunk of its own; "Loading…" after 150 ms), given
+// this file's FftPanels styles: its own import of them split a first-load chunk in two (B-JS +0.9 kB measured).
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { AnalysisResult } from '../../lib/fft/types';
 import type { MarksOnGrid } from '../../lib/fft/state/marks';
@@ -20,8 +22,54 @@ import { spectrumYMeta, type AxisWords } from '../../lib/fft/plot/spectrumY';
 import { useI18n } from '../../lib/ui/i18n';
 import { loadScene } from './useScene';
 import type { PageMarks } from './pageMarks';
+import type NotesListComponent from './notes/NotesList';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
+
+type NotesListType = typeof NotesListComponent;
+let notesList: NotesListType | null = null;
+let notesListLoad: Promise<NotesListType> | null = null;
+/** The list's chunk (once; a failed fetch is tried again on the next mount). */
+const loadNotesList = () =>
+  // @ts-expect-error TS2835 (see ./lazy).
+  (notesListLoad ??= (import('./notes/NotesList') as Promise<{ default: NotesListType }>).then((m) => (notesList = m.default), (e) => {
+    notesListLoad = null;
+    throw e;
+  }));
+// Fetched with this chunk (which comes when the page is idle), so the tab rarely waits for the list.
+if (typeof window !== 'undefined') void loadNotesList().catch(() => {});
+
+/** The Notes list once its chunk is here, "Loading…" after 150 ms until then. */
+function NotesList(props: Parameters<NotesListType>[0]) {
+  const [List, setList] = useState<NotesListType | null>(() => notesList);
+  useEffect(() => {
+    if (List) return;
+    let live = true;
+    loadNotesList().then((c) => live && setList(() => c), () => {});
+    return () => {
+      live = false;
+    };
+  }, [List]);
+  return List ? <List {...props} /> : <ListWait />;
+}
+
+/** ./lazy's FftLazyLoading written out (an import of ./lazy would share a first-load module with this chunk). */
+function ListWait() {
+  const { t } = useI18n();
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setShown(true), 150);
+    return () => window.clearTimeout(id);
+  }, []);
+  return shown ? (
+    <div className={styles.lazyInline} role="status" data-testid="fft-lazy-loading">
+      <span className={styles.lazySpin} aria-hidden="true" />
+      {t('fft.lazy.loading')}
+    </div>
+  ) : null;
+}
+
+const NO_NOTES: never[] = [];
 
 const fText = fmtFreqAt;
 const dB = (x: number, d = 2) => fmtDb(x, d, '');
@@ -53,6 +101,7 @@ export default function MarkersTable({ store, result, on, binGrid, full, marks, 
   const plot = useFftStore(store, selectPlot);
   // U8c-2 (D42): ↺ on a row whose callout is moved (on Spectrum or Integrated noise) puts it back on both, one entry.
   const labels = useFftStore(store, (s) => s.history.present.labels);
+  const notes = useFftStore(store, (s) => s.history.present.notes) ?? NO_NOTES;
   const labelReset = (row: string, id: string, name: string) =>
     labels?.spectrum?.[id] || labels?.intnoise?.[id] ? (
       <button
@@ -169,6 +218,7 @@ export default function MarkersTable({ store, result, on, binGrid, full, marks, 
           {on.markers.length === 0 && on.dropped.markers.length === 0 && <p className={r.dockEmpty} data-testid="fft-markers-empty">{t('fft.marker.empty')}</p>}
           {full && <p className={r.dockEmpty}>{t('fft.marker.full')}</p>}
           <p className={r.cursorsKeys}>{t('fft.marker.keys')}</p>
+          <NotesList r={r} store={store} t={t} notes={notes} plot={plot} />
         </div>
         );
 }

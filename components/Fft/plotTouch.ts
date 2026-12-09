@@ -8,7 +8,8 @@
 //   finger leaves the slop, and a finger on a cursor's line drags it (./usePlotCursors' grip);
 // - a long press (held 500 ms within the slop) places cursor A there with the hover's peak snap (as C does with a
 //   mouse), one undo entry, and shows a short ring where it was recognised (no vibration); it takes the finger, so the
-//   press neither pans nor opens the tap readout, and a press on a cursor's line or a callout keeps dragging it;
+//   press neither pans nor opens the tap readout, and a press on a cursor's line or a callout keeps dragging it; on a
+//   note (U8d-2b, D43) it opens the note's editor instead (the notes' grip `hold`, with the same ring);
 // - a double tap (the second tap within 300 ms and 30 px of the first) puts a moved callout under it back, else is
 //   Fit, as a double click; the browser's own double click after touches is left out (./usePlotTouch).
 // The first finger, which came while this part loaded, is adopted (`early`): its long press still counts from its
@@ -71,10 +72,18 @@ export function plotTouch(a: RefObject<TouchArgs>, early: EarlyTouch | null, [LO
     timer = 0;
     const p = press;
     const c = a.current;
-    if (!p || p.moved || !p.own || fingers.size !== 1 || !c.cursorsOn()) return;
-    // A finger held on a cursor's line or a callout keeps dragging it; a pinch is two fingers.
+    if (!p || p.moved || !p.own || fingers.size !== 1) return;
+    // A finger held on a cursor's line or a callout keeps dragging it; a pinch is two fingers. U8d-2b: on a note it
+    // opens the note's editor (the notes' grip `hold`; the drag is dropped, no entry).
     const kind = c.press.kind();
-    if (kind === 'cursor' || kind === 'pinch' || kind === 'label') return;
+    if (kind === 'label' && c.press.hold(p.x0, p.y0)) {
+      p.own = false;
+      lastTap = null;
+      c.hover.cancelTap();
+      cue(p.x0, p.y0);
+      return;
+    }
+    if (!c.cursorsOn() || kind === 'cursor' || kind === 'pinch' || kind === 'label') return;
     c.press.abort();
     if (!c.place('a', p.x0, p.y0)) return;
     p.own = false;
