@@ -152,3 +152,22 @@ Every area of `npm run ui` passes on the new layout; shots in Light, Dark and Hi
 EN and NB, looked at; the module maps (modules.md, modules-page.md, modules-harness.md), design.md and ux.md (the new
 regions, the rail, the tools and keys), howto.md and the status note updated; B-JS ≤ 120 kB and B-OWNER held.
 **Done when** all of that, with the R14 no-scroll check and the inventory area in the final run.
+
+### V6c One-code charts (page; owner, 2026-12-09)
+The owner: on the Drift chart "only a single code is shown but it is not clear and easy to change which code is
+plotted". Drift (the picked code, else the largest run-to-run spread), Averaging (the picked code, else mid-scale) and
+Auxiliary (the same) show one code, and only a pick on another chart changes it. A code selector in each one's chart
+head (`inl-code-prev`, `inl-code-next`, `inl-code-field`, Drift's `inl-code-spread`): steps through the codes with data,
+a typed code, back to the suggested code; the chart's title says which code and why; Page Up/Down step while the chart
+has focus (key map). It sets the page's one pick (undo and session as a pick is today), so INL and DNL follow.
+**Done when** an area checks on each of the three charts that ◀, ▶, a typed code and Page Up/Down change the shown code
+(the chart's `data-drift-code` or equivalent and its title), that a code without data is refused with a reason, that
+INL's pick follows, and at 390 px the selector fits; the whole `npm run ui` passes.
+
+### V6d B-JS (page; BL438)
+The page's first-load JS was 200.7 kB gzip at V6b against B-JS ≤ 120 kB (112.8 kB at L10, not measured since). Load on
+first use what the first view does not need (the More ▾ charts and their data, notes, the legend's colour picker,
+Customize-style dialogs, exports, the theory panel's frame if heavy), and make the measurement part of `npm run ui` (or
+`check:repo`) so passing the budget fails a check.
+**Done when** B-JS ≤ 120 kB measured as performance.md says, every chart still opens (with a wait shown when its chunk
+loads longer than 150 ms), B-OWNER holds, and the whole `npm run ui` passes.
