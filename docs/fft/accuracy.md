@@ -25,6 +25,7 @@ hand in A2a; MATLAB's behaviour is confirmed from its source, §2; the rules beh
 | Noise floor / NSD / ASD | mean noise power per bin; per hertz: the noise-scale power per bin ÷ fs/N (= the amplitude-scale power ÷ ENBW·fs/N, D6); its square root; in V/√Hz, dBFS/Hz, dBm/Hz |
 | Integrated noise | √(Σ noise PSD · Δf) over a band, in V rms |
 | IMD2, IMD3, OIP3 | two tones f1, f2: products at f2 ± f1, 2f1 − f2, 2f2 − f1 relative to the tones; OIP3 = P_tone + (P_tone − P_IMD3)/2 in dB, the weaker tone and the stronger product |
+| Two tones (D45) | P_s = P(f1) + P(f2); the distortion every product m·f1 + n·f2 of orders 2…H (H the Harmonics count, folded, the tones' harmonics included), dBc to the weaker tone; P_n as above without the products; SINAD = P_s / P_NAD with P_NAD = unclaimed bins + counted products + fill · (DC's, the tones' and the left-out products' bins); THD+N its inverse; ENOB with A = √(2·P_s); SFDR to the stronger tone |
 
 The sine fit (IEEE 1057, 3-parameter at a known f0, 4-parameter with f0 free) gives A, phase, offset and f0; its
 residual's rms gives SINAD and ENOB independently of any window, as the standard's time-domain method.
@@ -60,6 +61,7 @@ with its truth.
 | `tone-harm` | sine with H2…H9 at −60…−130 dBc, phases random, some aliased past Nyquist, one non-harmonic spur | each harmonic's level, THD, SFDR |
 | `tone-overlap` | a tone whose 5th harmonic folds onto the fundamental's bins | the overlap reported, THD without it |
 | `two-tone` | two tones with IMD2 and IMD3 products at known levels | IMD2, IMD3, OIP3 |
+| `two-tone-noise`, `-nc`, `-welch` | two tones at −7 dBFS (bins 1999/2111 of 16384; 1999.37/2111.71; the same on 2^18 samples in 16 Hann segments), IM3 −80, IM2 −90, each tone's H2/H3 −85 dBc, σ 1e-4 | SNR, SINAD, ENOB of D45 from the components as added; numpy's D45 account (`ref-metrics.py`) equals it within ±0.05 dB |
 | `noise-white` / `noise-pink` | Gaussian noise of known density, 1 M and 10 M samples, 32- and 64-bit | NSD, ASD, integrated noise over set bands |
 | `tone-nonuniform` | a sine sampled at jittered times (SPICE-like), 2 M points | f0, level after resampling; no alias above −100 dBc |
 | `interleave-4` | a 4-way interleaved ADC with offset, gain and timing mismatch | the interleaving spurs' positions and levels |
@@ -91,6 +93,7 @@ JSON so the checks run without MATLAB.
 | A-LEVEL-LOW | A weak tone on one DFT (U7d) | `tone-weak-dft-0.23` (2^18 samples, as A-WELCH-TONE's weak tone) | level ±0.2 dB, f0 ±0.1 bin |
 | A-NOISE-COH | No coherent claim without a tone (U7e, BL325) | white noise alone (σ 1 mV) at seeds 1–8 on one DFT of 8192 (Auto, Rectangular, Hann) and 1–4 on Welch of 2^16 (Auto, Hann); the SPICE var-step example with the band 0–100.77 kHz (Auto, Rectangular, Hann, BH4, flat top), whose in-band peak is the tone's skirt | `tone.isCoherent` false in every reading (Hann and BH4 read "6 coherent" on the skirt before); every tone row unchanged |
 | A-IMD | IMD2, IMD3, OIP3 | `two-tone` | ±0.1 dB |
+| A-TWO | The two-tone noise account (D45, U7h) | `two-tone-noise` (Auto, Rectangular), `two-tone-nc` (Auto, Hann, BH4), `two-tone-welch`; the Two-Tone example in closed form (its noiseless polynomial projected, σ nominal); `two-tone-noise` at H = 3, 5, 10 and with either tone 0.01 dB stronger | coherent: SNR, SINAD ±0.1 dB, ENOB ±0.02 bit; non-coherent: SNR ±0.2, SINAD ±0.1, ENOB ±0.02; Welch: SNR, SINAD, IMD3 ±0.2 dB; example: SNR 91.48 ±0.2, SINAD 69.24 ±0.05, ENOB 11.861 ±0.01, its 10 products ±0.05 dB, both tones' cycles 919 and 967 coherent; THD+N = −SINAD; the order sweep within 0.03 dB; the swap within 0.01 dB and the same pair of cycles |
 | A-RESAMPLE | Resampled non-uniform records | `tone-nonuniform` | level ±0.05 dB; alias products under −100 dBc |
 | A-MATLAB | The same numbers as MATLAB where the conventions are set to match (6 harmonics against `snr`/`thd` with `'aliased'`; THD and SFDR only where every counted harmonic stands above the noise) | `tone-*`, `two-tone` | ±0.1 dB, or the difference explained in §2; the numpy port equals MATLAB within 1e-6 dB (SNR < 250 dB) |
 | A-ILV | Interleaving spurs: offset at k·fs/M, gain and timing at ±f0 + k·fs/M | `interleave-4` | each at its predicted bin (±0.5 bin when not coherent), level ±0.05 dB |

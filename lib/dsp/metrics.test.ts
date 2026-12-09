@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { fftReal } from './fft';
-import { measureTone, responseAt, windowResponse, type ToneMetricsInput } from './metrics';
+import { measureTone, productCoefficients, productName, responseAt, windowResponse, type ToneMetricsInput } from './metrics';
 import { chi2InverseSurvival, chi2SurvivalEven, medianFactor, medianInPlace, spurThreshold, welchDof } from './noise';
 import { computeWindowFacts } from './windowFacts';
 import { cosineSumTerms, DEFAULT_WINDOW_PARAMS, generateWindow, type WindowKind } from './windows';
@@ -166,6 +166,115 @@ describe('lib/dsp/metrics: tone metrics', () => {
     const truth = db(r.ps / r.pn);
     const combined = -10 * Math.log10(10 ** (-truth / 10) + 10 ** (-t.leakage.limitDb / 10));
     assert.ok(Math.abs(t.snrDb - combined) < 0.2, `SNR ${t.snrDb}, limit ${t.leakage.limitDb}, combined ${combined}`);
+  });
+});
+
+describe('lib/dsp/metrics: two tones (D45, U7h)', () => {
+  const sumOf = (list: number[]) => list.reduce((a, b) => a + b, 0);
+  /** Two tones at 1001 and 1203 (the second 1 dB weaker), IM3 at −80 and IM2 at −90 dBc, noise for 100 dB. */
+  const im = (b1: number, b2: number): [number, number][] => [
+    [b2, -1],
+    [2 * b1 - b2, -80],
+    [2 * b2 - b1, -80],
+    [b2 - b1, -90],
+    [b1 + b2, -90],
+  ];
+  const truthOf = (r: Rec, extra: [number, number][]) => {
+    const ps = r.ps * (1 + 10 ** (extra[0][1] / 10));
+    const pd = sumOf(extra.slice(1).map(([, dbc]) => r.ps * 10 ** (dbc / 10)));
+    return { snr: db(ps / r.pn), sinad: db(ps / (r.pn + pd)) };
+  };
+
+  it('2k products of each order k, in the order sums then differences, named by m and n', () => {
+    assert.deepEqual(productCoefficients(2), [[2, 0], [1, 1], [0, 2], [1, -1]]);
+    assert.deepEqual(productCoefficients(3).slice(4), [[3, 0], [2, 1], [1, 2], [0, 3], [2, -1], [1, -2]]);
+    assert.equal(productCoefficients(5).length, 28);
+    assert.equal(productCoefficients(10).length, 108);
+    assert.equal(productCoefficients(50).length, 2548);
+    assert.deepEqual([[2, -1], [-1, 2], [-1, 1], [1, 1], [0, 3], [3, 0], [1, 0]].map(([m, n]) => productName(m, n)), ['2f1 − f2', '2f2 − f1', 'f2 − f1', 'f1 + f2', '3f2', '3f1', 'f1']);
+  });
+
+  it('the signal is both tones, the products are the distortion: SNR and SINAD within 0.1 dB of the truth', () => {
+    const extra = im(1001, 1203);
+    const r = record(16384, 1001, 0.9, 100, extra, 3);
+    const t = measure(r, 'rectangular', 1001, true, { twoTone: true, harmonics: 5 });
+    assert.ok(t.tone2 && t.tone2.peakBin === 1203, `tone 2 at ${t.tone2?.peakBin}`);
+    assert.equal(t.harmonics.length, 28);
+    const p = (m: number, n: number) => t.harmonics.find((h) => h.m === m && h.n === n);
+    const lower = p(2, -1);
+    assert.ok(lower && lower.peakBin === 799 && lower.order === 3 && lower.counted, `2f1 − f2 at ${lower?.peakBin}`);
+    assert.ok(Math.abs(db(lower.power / r.ps) + 80) < 0.05, `2f1 − f2 ${db(lower.power / r.ps)} dBc`);
+    assert.equal(p(-1, 2)?.peakBin, 1405);
+    assert.equal(p(-1, 1)?.peakBin, 202);
+    assert.ok(Math.abs(t.signalPower / (r.ps * (1 + 10 ** -0.1)) - 1) < 1e-3, `P_s ${t.signalPower}`);
+    const truth = truthOf(r, extra);
+    assert.ok(Math.abs(t.snrDb - truth.snr) < 0.1, `SNR ${t.snrDb} against ${truth.snr}`);
+    assert.ok(Math.abs(t.sinadDb - truth.sinad) < 0.1, `SINAD ${t.sinadDb} against ${truth.sinad}`);
+    // SFDR stays against the stronger tone: the IM3 product at −80 dBc of tone 1.
+    assert.ok(Math.abs(t.sfdr.dbc - 80) < 0.1, `SFDR ${t.sfdr.dbc}`);
+  });
+
+  it('products past Nyquist fold with their zone', () => {
+    const r = record(8192, 3001, 0.9, 100, [[3500, -1]], 4);
+    const t = measure(r, 'rectangular', 3001, true, { twoTone: true, harmonics: 3 });
+    const p2 = t.harmonics.find((h) => h.m === 0 && h.n === 2);
+    assert.ok(p2 && p2.centreBins === 1192 && p2.zone === 2 && p2.peakBin === 1192, `2f2 at ${p2?.centreBins}, zone ${p2?.zone}`);
+    const sum = t.harmonics.find((h) => h.m === 1 && h.n === 1);
+    assert.ok(sum && sum.centreBins === 1691 && sum.zone === 2);
+  });
+
+  it('a product on a tone or an earlier product is left out and names it (E15)', () => {
+    // f2 = 2·f1: 2f1 is tone 2, f2 − f1 the first tone, 3f1 = f1 + f2.
+    const r = record(8192, 1000, 0.9, 100, [[2000, -1]], 5);
+    const t = measure(r, 'rectangular', 1000, true, { twoTone: true, harmonics: 3 });
+    const p = (m: number, n: number) => t.harmonics.find((h) => h.m === m && h.n === n);
+    assert.equal(p(2, 0)?.overlappedWith, 'tone 2');
+    assert.equal(p(-1, 1)?.overlappedWith, 'the fundamental');
+    assert.equal(p(3, 0)?.overlappedWith, 'f1 + f2');
+    assert.equal(p(1, 1)?.counted, true);
+  });
+
+  it('the highest order (the Harmonics count) moves SINAD by under 0.03 dB; swapping the stronger tone by under 0.01 dB', () => {
+    const extra = im(1001, 1203);
+    const r = record(16384, 1001, 0.9, 90, extra, 6);
+    const sinads = [3, 5, 10].map((h) => measure(r, 'rectangular', 1001, true, { twoTone: true, harmonics: h }).sinadDb);
+    assert.ok(Math.max(...sinads) - Math.min(...sinads) < 0.03, `SINAD ${sinads.join(', ')}`);
+    // The same record with tone 2 0.01 dB stronger than tone 1: the other tone is measured first.
+    const a = record(16384, 1001, 0.9, 90, [[1203, 0.01], ...extra.slice(1)], 6);
+    const ta = measure(a, 'rectangular', 1203, true, { twoTone: true, harmonics: 5 });
+    const tb = measure(a, 'rectangular', 1001, true, { twoTone: true, harmonics: 5 });
+    assert.equal(ta.tone2?.peakBin, 1001);
+    assert.ok(Math.abs(ta.snrDb - tb.snrDb) < 0.01 && Math.abs(ta.sinadDb - tb.sinadDb) < 0.01, `SNR ${ta.snrDb} / ${tb.snrDb}, SINAD ${ta.sinadDb} / ${tb.sinadDb}`);
+    assert.deepEqual(ta.harmonics.map((h) => [h.m, h.n, h.peakBin]), tb.harmonics.map((h) => [h.m, h.n, h.peakBin]));
+  });
+
+  it('no noise counted twice: a non-coherent Blackman-Harris record with 108 products reads SINAD as noise + products', () => {
+    // f2 − f1 = 230.71 bins puts no product of order ≤ 10 within 70 bins of a tone (in a tone's skirt a product's region
+    // would also hold the tone's leakage there).
+    const extra = im(1001.37, 1232.08);
+    const r = record(16384, 1001.37, 0.9, 75, extra, 8);
+    const t = measure(r, 'blackman-harris', 1001.37, false, { twoTone: true, harmonics: 10, refineBin: () => ({ centre: 1232.08, coherent: false }) });
+    assert.equal(t.harmonics.length, 108);
+    assert.equal(t.tone2?.centreBins, 1232.08);
+    const truth = truthOf(r, extra);
+    assert.ok(Math.abs(t.sinadDb - truth.sinad) < 0.2 && Math.abs(t.snrDb - truth.snr) < 0.2, `SNR ${t.snrDb} against ${truth.snr}, SINAD ${t.sinadDb} against ${truth.sinad}`);
+    // Against the noise as this window measures it (BH4's floor estimate is off the noise added by −0.08 dB here) with
+    // the products as added on top: within 0.1 dB (the noise in the products' 756 bins scatters by a few hundredths).
+    const pd = sumOf(extra.slice(1).map(([, dbc]) => r.ps * 10 ** (dbc / 10)));
+    const own = db(t.signalPower / (t.noisePower + pd));
+    assert.ok(Math.abs(t.sinadDb - own) < 0.1, `SINAD ${t.sinadDb} against ${own}`);
+    // D9's fill of every claimed bin on top of the products' own regions would read about 0.4 dB low here.
+    const twice = db(t.signalPower / (t.noisePower + t.harmonicPower));
+    assert.ok(truth.sinad - twice > 0.2, `SINAD counting the noise twice ${twice}`);
+  });
+
+  it('one tone keeps its account: no products, SINAD over noise + harmonics', () => {
+    const r = record(8192, 1001, 0.9, 90, [[2002, -70]], 9);
+    const t = measure(r, 'rectangular', 1001, true);
+    assert.equal(t.tone2, null);
+    assert.ok(t.harmonics.every((h) => h.m === undefined && h.n === undefined));
+    assert.equal(t.nadPower, t.noisePower + t.harmonicPower);
+    assert.equal(t.sinadDb, db(t.signalPower / (t.noisePower + t.harmonicPower)));
   });
 });
 

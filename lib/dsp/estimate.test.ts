@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { estimateTone, type SpectrumFacts } from './estimate';
+import { estimateTone, secondToneCentre, type SpectrumFacts } from './estimate';
 import { fftReal } from './fft';
 import { computeWindowFacts, factsPrototype } from './windowFacts';
 import { DEFAULT_WINDOW_PARAMS, generateWindow } from './windows';
@@ -121,5 +121,38 @@ describe('lib/dsp/estimate: no coherent claim without a tone above the noise (U7
     const avg = estimateTone({ ...f, nu: 32 }, x, null);
     assert.ok(Math.abs(one.sigmaDelta / sigma(one, 1) - 1) < 1e-12, `one DFT ${one.sigmaDelta}`);
     assert.ok(Math.abs(avg.sigmaDelta / sigma(avg, 16) - 1) < 1e-12, `ν 32 ${avg.sigmaDelta}`);
+  });
+});
+
+describe('lib/dsp/estimate: the second tone\'s centre by its own coherence (D45, U7h)', () => {
+  /** Two tones of amplitude 0.45 at c1 and a2 at c2 cycles in 16384 samples, σ 1e-4. */
+  function twoTones(c1: number, c2: number, a2 = 0.44): Float64Array {
+    const n = 16384;
+    const u = rng(7);
+    const x = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      const g = Math.sqrt(-2 * Math.log(u() + 1e-300)) * Math.cos(2 * Math.PI * u());
+      x[i] = 0.45 * Math.sin((2 * Math.PI * c1 * i) / n + 0.3) + a2 * Math.sin((2 * Math.PI * c2 * i) / n + 1.2) + 1e-4 * g;
+    }
+    return x;
+  }
+
+  it('a coherent f1 with a non-coherent f2: f2 is read where it is, not at its peak bin', () => {
+    const x = twoTones(1999, 2111.37);
+    const s = facts(x);
+    const est = estimateTone(s, x, null);
+    assert.equal(est.coherent, true, `f1 δ ${est.delta}`);
+    const t2 = secondToneCentre(s, est.floor, 2111);
+    assert.equal(t2.coherent, false);
+    assert.ok(Math.abs(t2.centre - 2111.37) < 0.01, `f2 ${t2.centre}`);
+  });
+
+  it('a coherent f2 sits on its integer bin', () => {
+    const x = twoTones(1999.41, 2111, 0.3);
+    const s = facts(x);
+    const est = estimateTone(s, x, null);
+    assert.equal(est.coherent, false);
+    const t2 = secondToneCentre(s, est.floor, 2111);
+    assert.deepEqual(t2, { centre: 2111, coherent: true });
   });
 });

@@ -349,6 +349,11 @@ export interface NoiseAccount {
 
 export interface HarmonicInfo {
   order: number;
+  /** Two tones (D45): the product m·f1 + n·f2 (f1 the lower tone; m or n negative for a difference), its name
+   * ("2f1 − f2"); dBc then to the weaker tone. Absent on one tone. */
+  m?: number;
+  n?: number;
+  label?: string;
   idealFreqHz: number;
   foldedFreqHz: number;
   nyquistZone: number;

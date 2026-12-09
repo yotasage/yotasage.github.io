@@ -25,19 +25,24 @@ rather than the code.
   (ln 2, Wilson–Hilferty above ν = 2), `shiftCorrelation`, `welchDof(w, K, hop)` (ν = 2·K_eff), `selectInPlace`,
   `medianInPlace`, `chi2SurvivalEven`, `chi2InverseSurvival`, `spurThreshold(ν, M_U, ENBW)` (D11's q). Tested in
   `metrics.test.ts`.
-- [estimate.ts](../../lib/dsp/estimate.ts) (7.6, A2b-1): `SpectrumFacts` (a spectrum with its window's sums, first null,
+- [estimate.ts](../../lib/dsp/estimate.ts) (9.8, A2b-1): `SpectrumFacts` (a spectrum with its window's sums, first null,
   prototype, ν, band), `ToneEstimate`, `estimateTone(facts, record, hintBin)` (peak or ±2 bins of the typed f0, E12;
   fitToneBin; P_s and the floor; D7, with U7d's 1 − sinc²δ ≤ 1 % and U7e's peak over D11's spur factor and Welch σ_δ over √(ν/2), BL325 (test `estimate.test.ts`); `sineFit4` on the record's first 2^20 samples), `MeasureOptions`,
-  `measureSpectrumTone(facts, estimate, options)` (the window's responses, then `measureTone`). The FFT tool
+  `secondToneCentre(facts, floor, peakBin)` (U7h, D45: fitToneBin and D7 on the second tone's own peak, the integer bin
+  when coherent), `measureSpectrumTone(facts, estimate, options)` (the window's responses, then `measureTone`; with
+  `twoTone` it passes `refineBin` = secondToneCentre). The FFT tool
   (`lib/fft/metrics/tone.ts`, `measure.ts`) and the plotter's `harmonics.ts` both call these (E44).
-- [metrics.ts](../../lib/dsp/metrics.ts) (26.9, A2b-1): the tone metrics on plain arrays (notes-A2a §2–§5), for the FFT
+- [metrics.ts](../../lib/dsp/metrics.ts) (34.6, A2b-1): the tone metrics on plain arrays (notes-A2a §2–§5), for the FFT
   tool and, from A2b-2, the plotter. `FLOOR_REL`, `SNR_MAX_DB`, `REGION_BELOW_FLOOR`, `LEAKAGE_LIMITED_SHARE`, the bin
   labels `BIN_*`, `WindowResponse` and `windowResponse(w, frac, s1, s2, rect)` (W(j − frac) for every j from one FFT of
   the modulated window; the rectangular window at frac 0 needs none, and a cosine-sum window at frac 0 is written in closed form, P1b; the last two
   kept), `responseAt`, `RegionRule`
   (D8 extents by binary search on the outer envelope of |W|², at least the main lobe, at most N/64), `ToneMetricsInput`,
-  `BinRegion`, `HarmonicMeasure`, `ToneMetrics`, `measureTone(input, toneResponse, dcResponse)`: DC (one image, P[0]·N·S2/S1²) and the
-  tone (both images) by D8, tone 2 for two-tone records, H2…H from their folded centres (left out at DC, Nyquist, out of
+  `BinRegion`, `HarmonicMeasure` (U7h: optional `m`, `n`), `SecondToneRegion`, `ToneMetrics` (U7h: `nadPower`),
+  `productCoefficients(H)`, `productName(m, n)`, `measureTone(input, toneResponse, dcResponse)`: DC (one image, P[0]·N·S2/S1²) and the
+  tone (both images) by D8, tone 2 for two-tone records (the bin highest over the first tone's leakage, its centre by
+  `refineBin`; D45: the signal both tones, `claimProducts` the products m·f1 + n·f2 of orders 2…H in place of the
+  harmonics, SINAD's fill only outside the counted products: `nadPower`; owner ids 2… for products, tone 2 0x7fff), H2…H from their folded centres (left out at DC, Nyquist, out of
   band, or when its main lobe meets an earlier component's; otherwise it takes its region's unclaimed and skirt bins), the
   floor (median ÷ c(ν), clamped at P_s·1e−30), D11's local floor (513 unclaimed bins, exact at the bins over half the
   threshold of a grid every 256, decided there by counting the window's bins under the threshold instead of selecting

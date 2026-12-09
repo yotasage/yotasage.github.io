@@ -274,6 +274,66 @@ const twoTone = {
   },
 };
 
+// D45 (U7h): two tones with noise and distortion, the truth as added: the signal both tones (a²/2 each), the
+// distortion every product (2f1 − f2 and 2f2 − f1 at IM3, f2 − f1 and f1 + f2 at IM2, each tone's H2 and H3 at hDbc,
+// dBc to a tone), the noise its mean square. Coherent at bins b1, b2 of n, non-coherent at nc1, nc2 (the same in a
+// 2^18-sample Welch record: 16 × the bins, no segment holds whole cycles). `tilt` (dB) makes one tone stronger.
+export const TWO_NOISE = { n: 16384, b1: 1999, b2: 2111, nc1: 1999.37, nc2: 2111.71, dbfs: -7, im3Dbc: -80, im2Dbc: -90, hDbc: -85, sigma: 1e-4, welchN: 1 << 18, welchSegments: 16 };
+export function twoToneNoise(name, { nc = false, welch = false, tilt = [0, 0], ref = null } = {}) {
+  return {
+    name, family: 'two-tone-noise', tier: 'fast',
+    make() {
+      const seed = seedOf(name.replace(/-f[12]up$/, ''));
+      const T = TWO_NOISE;
+      const n = welch ? T.welchN : T.n;
+      const scale = n / T.n;
+      const [f1, f2] = nc || welch ? [T.nc1 * scale, T.nc2 * scale] : [T.b1, T.b2];
+      const a = dbfsAmp(T.dbfs);
+      const a1 = a * 10 ** (tilt[0] / 20), a2 = a * 10 ** (tilt[1] / 20);
+      const comps = [
+        { m: 1, k: 0, amp: a1 }, { m: 0, k: 1, amp: a2 },
+        { m: 2, k: -1, dbc: T.im3Dbc }, { m: -1, k: 2, dbc: T.im3Dbc },
+        { m: -1, k: 1, dbc: T.im2Dbc }, { m: 1, k: 1, dbc: T.im2Dbc },
+        { m: 2, k: 0, dbc: T.hDbc }, { m: 3, k: 0, dbc: T.hDbc }, { m: 0, k: 2, dbc: T.hDbc }, { m: 0, k: 3, dbc: T.hDbc },
+      ];
+      const x = new Float64Array(n);
+      comps.forEach((c, j) => {
+        const f = c.m * f1 + c.k * f2;
+        const amp = c.amp ?? a * 10 ** (c.dbc / 20);
+        const ph = TWO_PI * u01(j, seed);
+        if (Number.isInteger(f)) coherentSine(n, f, amp, ph, x);
+        else sineAt(n, Math.floor(f), f - Math.floor(f), amp, ph, x);
+      });
+      const noise = new Float64Array(n);
+      for (let i = 0; i < n; i++) noise[i] = T.sigma * gauss(i, seed + 1);
+      for (let i = 0; i < n; i++) x[i] += noise[i];
+      const { v } = meanVar(noise);
+      const ps = (a1 * a1 + a2 * a2) / 2;
+      const products = comps.slice(2).map((c) => ({ m: c.m, n: c.k, bins: Math.abs(c.m * f1 + c.k * f2) / scale, dbc: c.dbc, power: (a * 10 ** (c.dbc / 20)) ** 2 / 2 }));
+      const pd = products.reduce((s, p) => s + p.power, 0);
+      const snr = 10 * Math.log10(ps / v);
+      const sinad = 10 * Math.log10(ps / (v + pd));
+      const est = welch ? { estimator: 'welch', welchSegments: T.welchSegments, welchOverlap: 0.5, window: 'hann' } : {};
+      return {
+        samples: x,
+        setup: { fs: FS_HZ, n, fullScale: FS_PP, bits: null, twoToneMode: true, ...est },
+        truth: {
+          signalPower: ps, noisePower: v, distortionPower: pd, products, snrDb: snr, sinadDb: sinad, thdnDb: -sinad,
+          enob: enobOf(sinad, Math.sqrt(2 * ps), FS_PP), imd3Dbc: T.im3Dbc, imd2Dbc: T.im2Dbc, f1Bins: f1, f2Bins: f2,
+        },
+        ref,
+      };
+    },
+  };
+}
+/** A two-tone-noise record by its options, made now (not cached): the A-TWO swap rows' variants. */
+export function makeTwoToneNoise(name, opts) {
+  const def = twoToneNoise(name, opts);
+  const f = { name, family: def.family, tier: def.tier, unit: 'V', ...def.make() };
+  f.n = f.samples.length;
+  return f;
+}
+
 export const ILV = { n: 16384, m: 1013, ch: 4, offsets: [1e-3, -5e-4, 3e-4, -8e-4], gains: [0, 2e-3, -1e-3, 1.5e-3], skews: [0, 1e-3, -7e-4, 4e-4] };
 const interleave4 = {
   name: 'interleave-4', family: 'interleave-4', tier: 'fast',
@@ -442,6 +502,9 @@ export const FIXTURES = [
   toneHarm,
   toneOverlap,
   twoTone,
+  twoToneNoise('two-tone-noise', { ref: { window: 'boxcar', coherent: true, twoTone: true, H: 5 } }),
+  twoToneNoise('two-tone-nc', { nc: true, ref: { window: 'blackmanharris', coherent: false, twoTone: true, H: 5, R: 8 } }),
+  twoToneNoise('two-tone-welch', { welch: true }),
   noiseWhite('noise-white-1M', { n: 1 << 20 }),
   noiseWhite('noise-white-1M-f32', { n: 1 << 20, f32: true }),
   noiseWhite('noise-white-10M', { n: 10_000_000, tier: 'slow' }),

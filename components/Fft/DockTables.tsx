@@ -32,8 +32,8 @@ export default function DockTables({ result, show }: { result: AnalysisResult; s
             </thead>
             <tbody>
               {result.harmonics.map((h) => (
-                <tr key={h.order} data-order={h.order}>
-                  <td className={styles.mono} data-head="">H{h.order}</td>
+                <tr key={h.label ?? h.order} data-order={h.order}>
+                  <td className={styles.mono} data-head="">{h.label ?? `H${h.order}`}</td>
                   <td className={styles.mono} data-label={t('fft.table.ideal')}>{fmtSi(h.idealFreqHz, 'Hz', 5)}</td>
                   <td className={styles.mono} data-label={t('fft.table.folded')}>{fmtSi(h.foldedFreqHz, 'Hz', 5)}</td>
                   <td className={styles.mono} data-label={t('fft.table.zone')}>NZ{h.nyquistZone}</td>

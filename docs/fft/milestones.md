@@ -207,6 +207,13 @@ headline strip, phone, first load, accessibility) are done; their entries are in
   Rectangular exported as TikZ compiles with the labels apart and the matplotlib script runs with them apart; every
   other code-export golden is unchanged.
 - **U7g: two-tone mode's rail, C1 on Welch, the band's words, the export legend (BL324, BL323, BL326, BL327). Done** ([notes-U7g.md](notes-U7g.md)).
+- **U7h: the two-tone noise account (BL328, D45).** Both tones are the signal and every product m·f₁ + n·f₂ of orders
+  2…H (the Harmonics count) the distortion, so the Two-Tone example reads SNR 91.5 dB, not its IM products' 66.4 dB
+  ([research](notes-U7h-research.md)). **U7h-1 (engine). Done** ([notes-U7h-1.md](notes-U7h-1.md)): the account in
+  the shared `lib/dsp/metrics.ts` (single tone bit for bit), f₂ at its own centre, fixtures `two-tone-noise`, `-nc`,
+  `-welch`, numpy's account, A-TWO. **U7h-2 (page):** the words EN/NB, Cycles M₁/M₂, the products table, cursors, C5
+  and its fix, exports, Theory words, ui rows. **Done when:** A-TWO passes (example SNR 91.48 ±0.2, SINAD 69.24 ±0.05,
+  ENOB 11.861 ±0.01, products ±0.05 dB), A-IMD and every single-tone row unchanged, the plotter's check 257 PASS.
 - **U8: drag zoom, movable labels, annotations (owner, 2026-12-09:** "the same drag action zoom features as the plotter
   tool", "The text boxes for the harmonics and fundamental should be movable", "Annotations should be possible to add
   same as for the plotter tool"**).** U8a researches and proposes D41–D43 and the code steps ([notes-U8a.md](notes-U8a.md));

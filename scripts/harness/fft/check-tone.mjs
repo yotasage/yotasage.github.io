@@ -1,5 +1,5 @@
-// The tone budgets: A-SNR-C, A-SNR-NC, A-SNR-W, A-HARM, A-NOSPUR, A-F0, A-SINE, A-LEVEL, A-IMD, A-MATLAB, A-PLOTTER
-// and the interleaving spurs, through runAnalysis (the worker's entry), against each fixture's truth; the REF rows
+// The tone budgets: A-SNR-C, A-SNR-NC, A-SNR-W, A-HARM, A-NOSPUR, A-F0, A-SINE, A-LEVEL, A-IMD, A-TWO (D45: the
+// two-tone noise account), A-MATLAB, A-PLOTTER and the interleaving spurs, through runAnalysis (the worker's entry), against each fixture's truth; the REF rows
 // check the numpy reference itself against the truth.
 
 import * as importedAnalyze from '../../../lib/fft/metrics/analyze.ts';
@@ -7,7 +7,8 @@ import * as importedWindows from '../../../lib/dsp/windows.ts';
 import * as importedFacts from '../../../lib/dsp/windowFacts.ts';
 import * as importedHarmonics from '../../../lib/plotter/harmonics.ts';
 import * as importedSliced from '../../../lib/plotter/worker/sliced.ts';
-import { FIXTURES, fixture, stamp, FS_PP } from './fixtures/families.mjs';
+import * as importedPresets from '../../../lib/fft/data/presets.ts';
+import { FIXTURES, fixture, makeTwoToneNoise, stamp, FS_PP } from './fixtures/families.mjs';
 import { guard, loadRef, rel, row, unwrap } from './lib.mjs';
 
 const A = unwrap(importedAnalyze);
@@ -15,6 +16,7 @@ const WIN = unwrap(importedWindows);
 const FACTS = unwrap(importedFacts);
 const HARM = unwrap(importedHarmonics);
 const SL = unwrap(importedSliced);
+const PRESETS = unwrap(importedPresets);
 
 export function analyse(fx, over = {}) {
   const setup = A.createDefaultSetup({ ...fx.setup, ...over, conventions: { ...A.DEFAULT_CONVENTIONS, ...(over.conventions ?? {}) } });
@@ -62,7 +64,7 @@ export async function runToneChecks() {
       }
       const t = fx.truth;
       if (r.snrDb !== undefined && t.snrDb !== undefined) {
-        const tol = fx.family === 'tone-nc' ? 0.2 : 0.1;
+        const tol = fx.family === 'tone-nc' ? 0.2 : fx.family === 'two-tone-noise' ? 0.05 : 0.1;
         const d = Math.max(Math.abs(r.snrDb - t.snrDb), Math.abs(r.sinadDb - t.sinadDb));
         row({ budget: 'REF', fixture: `${name} numpy`, value: r.snrDb, truth: t.snrDb, diff: r.snrDb - t.snrDb, ok: d <= tol, detail: `SNR and SINAD (${r.window}) within ±${tol} dB; ENOB ${r.enob.toFixed(3)} vs ${t.enob.toFixed(3)}` });
       }
@@ -280,6 +282,8 @@ export async function runToneChecks() {
     row({ budget: 'A-IMD', fixture: 'two-tone OIP3', value: oip3, truth: t.oip3Dbm, diff: oip3 - t.oip3Dbm, ok: Math.abs(oip3 - t.oip3Dbm) <= 0.1, detail: 'dBm into 50 Ω' });
   });
 
+  await twoToneChecks();
+
   // --- A-MATLAB: the tool with MATLAB's harmonic count (6) against snr, sinad, thd, sfdr, toi -------------------------
   if (!matlab) row({ budget: 'A-MATLAB', fixture: 'ref/matlab.json', status: 'SKIP', detail: 'no MATLAB reference: npm run refs on a machine with MATLAB and the Signal Processing Toolbox' });
   else {
@@ -352,6 +356,102 @@ export async function runToneChecks() {
     });
     const w = res.reduce((a, b) => (Math.abs(b.dThd) + Math.abs(b.dF) > Math.abs(a.dThd) + Math.abs(a.dF) ? b : a));
     row({ budget: 'A-PLOTTER', fixture: 'tone-nc-0.25-96', value: w.dThd, truth: 0, diff: w.dThd, ok: res.every((x) => Math.abs(x.dF) <= 1e-9 && Math.abs(x.dThd) <= 1e-9), detail: `one core (E44): ${res.map((x) => `${x.window} f0 ${x.dF.toExponential(1)} bin, THD ${x.dThd.toFixed(3)} dB`).join('; ')}` });
+  });
+}
+
+/** The Two-Tone example (lib/fft/data/presets.ts) in closed form: its noiseless polynomial projected on every bin it
+ * fills (one coherent record: exact), the noise at its nominal σ 1.2e-5. */
+function twoToneExample() {
+  const ds = PRESETS.generateBuiltinPreset('two-tone');
+  const n = 8192, fs = 100e6, m1 = 919, m2 = 967, a = 0.45, sigma = 1.2e-5;
+  const y = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const ti = i / fs;
+    const x = a * Math.sin(2 * Math.PI * ((m1 / n) * fs) * ti) + a * Math.sin(2 * Math.PI * ((m2 / n) * fs) * ti);
+    y[i] = x + 3e-4 * x * x - 1.4e-3 * x * x * x;
+  }
+  const power = (b) => {
+    let c = 0, s = 0;
+    for (let i = 0; i < n; i++) { const ph = (2 * Math.PI * ((b * i) % n)) / n; c += y[i] * Math.cos(ph); s += y[i] * Math.sin(ph); }
+    return 2 * ((c / n) ** 2 + (s / n) ** 2);
+  };
+  let mean = 0, sq = 0;
+  for (let i = 0; i < n; i++) { mean += y[i]; sq += y[i] * y[i]; }
+  mean /= n;
+  const p1 = power(m1), p2 = power(m2);
+  const ps = p1 + p2;
+  const pd = sq / n - mean * mean - ps;
+  const products = [[2, 0], [1, 1], [0, 2], [-1, 1], [3, 0], [2, 1], [1, 2], [0, 3], [2, -1], [-1, 2]].map(([m, k]) => {
+    const b = Math.abs(m * m1 + k * m2);
+    return { m, n: k, bin: b, dbc: 10 * Math.log10(power(b) / Math.min(p1, p2)) };
+  });
+  const sinad = 10 * Math.log10(ps / (sigma * sigma + pd));
+  return {
+    fx: { name: 'Two-Tone example', samples: Float64Array.from(ds.data[1]), setup: { fs, n, fullScale: 2, bits: null, twoToneMode: true } },
+    truth: { snrDb: 10 * Math.log10(ps / (sigma * sigma)), sinadDb: sinad, enob: (sinad - 1.7609125905568124 + 20 * Math.log10(2 / (2 * Math.sqrt(2 * ps)))) / 6.020599913279624, products },
+  };
+}
+
+// --- A-TWO (D45, U7h): both tones the signal, their products of orders 2…H the distortion, no noise counted twice ------
+async function twoToneChecks() {
+  const figs = (r) => ({ snr: mv(r, 'M-SNR'), sinad: mv(r, 'M-SNDR'), enob: mv(r, 'M-ENOB'), thdn: mv(r, 'M-THDN') });
+  const rowOf = (label, r, t, tol) => {
+    const f = figs(r);
+    const d = { snr: f.snr - t.snrDb, sinad: f.sinad - t.sinadDb, enob: f.enob - t.enob, thdn: f.thdn + f.sinad };
+    const ok = Math.abs(d.snr) <= tol.snr && Math.abs(d.sinad) <= tol.sinad && Math.abs(d.enob) <= tol.enob && Math.abs(d.thdn) <= 1e-9;
+    row({ budget: 'A-TWO', fixture: label, value: f.sinad, truth: t.sinadDb, diff: d.sinad, ok, detail: `SNR ${f.snr.toFixed(3)} (${d.snr.toFixed(3)}, ±${tol.snr}), SINAD ±${tol.sinad}, ENOB ${f.enob.toFixed(4)} (${d.enob.toFixed(4)}, ±${tol.enob}), THD+N = −SINAD; window ${r.resolvedWindow}` });
+    return f;
+  };
+  for (const window of ['auto', 'rectangular']) {
+    await guard('A-TWO', `two-tone-noise ${window}`, () => {
+      const fx = fixture('two-tone-noise');
+      rowOf(`two-tone-noise ${window}`, analyse(fx, { window }), fx.truth, { snr: 0.1, sinad: 0.1, enob: 0.02 });
+    });
+  }
+  for (const window of ['auto', 'hann', 'blackman-harris']) {
+    await guard('A-TWO', `two-tone-nc ${window}`, () => {
+      const fx = fixture('two-tone-nc');
+      rowOf(`two-tone-nc ${window}`, analyse(fx, { window }), fx.truth, { snr: 0.2, sinad: 0.1, enob: 0.02 });
+    });
+  }
+  await guard('A-TWO', 'two-tone-welch', () => {
+    const fx = fixture('two-tone-welch');
+    const r = analyse(fx);
+    const f = figs(r);
+    const im3 = mv(r, 'M-IMD');
+    const ok = Math.abs(f.snr - fx.truth.snrDb) <= 0.2 && Math.abs(f.sinad - fx.truth.sinadDb) <= 0.2 && Math.abs(im3 - fx.truth.imd3Dbc) <= 0.2;
+    row({ budget: 'A-TWO', fixture: 'two-tone-welch (Hann, 16 segments)', value: f.sinad, truth: fx.truth.sinadDb, diff: f.sinad - fx.truth.sinadDb, ok, detail: `SNR ${(f.snr - fx.truth.snrDb).toFixed(3)} dB off (±0.2), SINAD ±0.2, IMD3 ${im3.toFixed(3)} (${(im3 - fx.truth.imd3Dbc).toFixed(3)}, ±0.2); ${r.conditions?.segments ?? '?'} segments` });
+  });
+  await guard('A-TWO', 'Two-Tone example', () => {
+    const { fx, truth } = twoToneExample();
+    const r = analyse(fx);
+    rowOf('Two-Tone example', r, truth, { snr: 0.2, sinad: 0.05, enob: 0.01 });
+    let worst = 0, at = '', found = 0;
+    for (const p of truth.products) {
+      const h = r.harmonics.find((x) => x.m === p.m && x.n === p.n);
+      const d = h && h.counted ? Math.abs(h.dbc - p.dbc) : Infinity;
+      if (h && h.counted) found++;
+      if (d > worst) { worst = d; at = `${h?.label ?? `${p.m},${p.n}`} at ${p.bin}`; }
+    }
+    row({ budget: 'A-TWO', fixture: 'Two-Tone example products', value: worst, truth: 0, diff: worst, ok: found === 10 && worst <= 0.05, detail: `${found} of the 10 products of orders 2–3 counted at their closed-form dBc (to the weaker tone) within ±0.05 dB, largest difference ${at}` });
+    const cyc = [r.tone, r.secondTone].map((t) => `${t?.cycles}${t?.isCoherent ? ' coherent' : ''}`).sort().join(', ');
+    row({ budget: 'A-TWO', fixture: 'Two-Tone example cycles', ok: cyc === '919 coherent, 967 coherent', detail: `M₁, M₂: ${cyc}` });
+  });
+  await guard('A-TWO', 'order', () => {
+    const fx = fixture('two-tone-noise');
+    const s = [3, 5, 10].map((h) => mv(analyse(fx, { conventions: { harmonicsCount: h } }), 'M-SNDR'));
+    const spread = Math.max(...s) - Math.min(...s);
+    row({ budget: 'A-TWO', fixture: 'two-tone-noise H 3, 5, 10', value: spread, truth: 0, diff: spread, ok: spread <= 0.03, detail: `SINAD ${s.map((x) => x.toFixed(3)).join(', ')} dB: the highest order (the Harmonics count) moves it by under 0.03 dB` });
+  });
+  await guard('A-TWO', 'swap', () => {
+    const res = [[0, 0.01], [0.01, 0]].map((tilt, i) => {
+      const fx = makeTwoToneNoise(`two-tone-noise-f${i + 1}up`, { tilt });
+      const r = analyse(fx);
+      return { ...figs(r), cycles: [r.tone.cycles, r.secondTone?.cycles].sort((a, b) => a - b).join(', '), first: r.tone.cycles };
+    });
+    const [a, b] = res;
+    const ok = Math.abs(a.snr - b.snr) <= 0.01 && Math.abs(a.sinad - b.sinad) <= 0.01 && Math.abs(a.enob - b.enob) <= 0.002 && a.cycles === b.cycles && a.first !== b.first;
+    row({ budget: 'A-TWO', fixture: 'two-tone-noise f2 then f1 stronger', value: a.sinad - b.sinad, truth: 0, diff: a.sinad - b.sinad, ok, detail: `SNR ${a.snr.toFixed(3)} / ${b.snr.toFixed(3)}, SINAD ${a.sinad.toFixed(3)} / ${b.sinad.toFixed(3)}; the stronger tone ${a.first} then ${b.first}, cycles ${a.cycles} both` });
   });
 }
 

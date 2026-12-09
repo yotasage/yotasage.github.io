@@ -2,7 +2,7 @@
 // (D8 regions, D9 fill, D11 spurs, E15 overlaps, the leakage limit), turned into the FFT tool's result shapes.
 
 import { measureSpectrumTone } from '../../dsp/estimate';
-import { BIN_NOISE, BIN_SPUR, SNR_MAX_DB, type ToneMetrics } from '../../dsp/metrics';
+import { BIN_NOISE, BIN_SPUR, productName, SNR_MAX_DB, type HarmonicMeasure, type ToneMetrics } from '../../dsp/metrics';
 import { gcd } from '../../dsp/tone';
 import type { RawSpectrum } from '../dsp/spectrum';
 import type { BinSets, HarmonicInfo, LeakageLimit, NoiseAccount, ResolvedWindowKind, Setup, SpurInfo, ToneInfo, WindowParams } from '../types';
@@ -10,7 +10,10 @@ import { spectrumFacts, transformLength, type ToneEstimate } from './tone';
 
 export interface Measured {
   tm: ToneMetrics;
+  /** The (stronger) tone's levels. */
   tone: ToneInfo;
+  /** The signal's power: the tone's, or both tones' on two tones (D45). */
+  signalPower: number;
   harmonics: HarmonicInfo[];
   topSpurs: SpurInfo[];
   worstSpur: SpurInfo | null;
@@ -56,10 +59,15 @@ export function toneInfo(power: number, bin: number, f0Bins: number, df: number,
   };
 }
 
-function harmonicInfos(tm: ToneMetrics, f0Hz: number, df: number, ps: number, pfs: number | null): HarmonicInfo[] {
+/** A two-tone product's name (D45), else null. */
+const nameOf = (h: HarmonicMeasure): string | null => (h.m !== undefined && h.n !== undefined ? productName(h.m, h.n) : null);
+
+/** The harmonics, or on two tones the products (D45) at m·f1 + n·f2 (`two`: f1 and f2 in Hz), dBc to `ps`. */
+function harmonicInfos(tm: ToneMetrics, f0Hz: number, df: number, ps: number, pfs: number | null, two: { f1: number; f2: number } | null): HarmonicInfo[] {
   return tm.harmonics.map((h) => ({
     order: h.order,
-    idealFreqHz: h.order * f0Hz,
+    ...(two && h.m !== undefined && h.n !== undefined ? { m: h.m, n: h.n, label: productName(h.m, h.n) } : {}),
+    idealFreqHz: two && h.m !== undefined && h.n !== undefined ? Math.abs(h.m * two.f1 + h.n * two.f2) : h.order * f0Hz,
     foldedFreqHz: h.centreBins * df,
     nyquistZone: h.zone,
     bin: h.peakBin,
@@ -78,7 +86,7 @@ function harmonicInfos(tm: ToneMetrics, f0Hz: number, df: number, ps: number, pf
 function spurInfos(tm: ToneMetrics, p: Float64Array, df: number, ps: number, pfs: number | null): SpurInfo[] {
   const tonePeak = Math.max(1e-300, p[tm.tone.peakBin]);
   const list: SpurInfo[] = [];
-  const add = (start: number, end: number, peakBin: number, power: number, order: number | null) =>
+  const add = (start: number, end: number, peakBin: number, power: number, order: number | null, name: string | null = null) =>
     list.push({
       bin: peakBin,
       freqHz: peakBin * df,
@@ -87,11 +95,11 @@ function spurInfos(tm: ToneMetrics, p: Float64Array, df: number, ps: number, pfs
       dbfs: pfs !== null ? dbOf(power / pfs) : null,
       isHarmonic: order !== null,
       harmonicOrder: order,
-      label: order !== null ? `H${order}` : 'Spur',
+      label: name ?? (order !== null ? `H${order}` : 'Spur'),
       bins: [start, end],
       peakBinDbc: dbOf(p[peakBin] / tonePeak),
     });
-  for (const h of tm.harmonics) if (h.counted && !h.underNoise) add(h.start, h.end, h.peakBin, h.power, h.order);
+  for (const h of tm.harmonics) if (h.counted && !h.underNoise) add(h.start, h.end, h.peakBin, h.power, h.order, nameOf(h));
   for (const s of tm.spurs) add(s.start, s.end, s.peakBin, s.power, null);
   list.sort((a, b) => b.power - a.power);
   return list;
@@ -121,9 +129,13 @@ export function measureSpectrum(raw: RawSpectrum, kind: ResolvedWindowKind, para
   const wm = raw.windowMetrics;
   const facts = { firstNullBins: sf.firstNullBins };
   const pfs = fullScalePower(setup);
-  const ps = tm.signalPower;
+  // The (stronger) tone's power: its levels, the spurs' dBc (SFDR's reference). Two tones (D45): the products in dBc to
+  // the weaker tone (as IMD), f1 the lower tone's centre and f2 the higher's.
+  const ps = Math.max(1e-300, tm.tone.power);
   const tone = toneInfo(ps, tm.tone.peakBin, est.coherent ? kc : f0Bins, df, n, est.coherent, setup);
-  const harmonics = harmonicInfos(tm, est.f0Hz, df, ps, pfs);
+  const t2 = tm.tone2;
+  const two = t2 ? { f1: Math.min(f0Bins, t2.centreBins) * df, f2: Math.max(f0Bins, t2.centreBins) * df } : null;
+  const harmonics = harmonicInfos(tm, est.f0Hz, df, t2 ? Math.max(1e-300, Math.min(ps, t2.power)) : ps, pfs, two);
   const topSpurs = spurInfos(tm, raw.power, df, ps, pfs);
   const noiseMask = new Uint8Array(raw.power.length);
   for (let k = 0; k < noiseMask.length; k++) noiseMask[k] = tm.label[k] === BIN_NOISE || tm.label[k] === BIN_SPUR ? 1 : 0;
@@ -139,6 +151,7 @@ export function measureSpectrum(raw: RawSpectrum, kind: ResolvedWindowKind, para
   return {
     tm,
     tone,
+    signalPower: tm.signalPower,
     harmonics,
     topSpurs: topSpurs.slice(0, 12),
     worstSpur: topSpurs[0] ?? null,

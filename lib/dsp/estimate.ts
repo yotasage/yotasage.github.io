@@ -70,6 +70,38 @@ function passFloor(p: Float64Array, band: [number, number], k0: number, clear: n
   return medianInPlace(vals, u) / medianFactor(nu);
 }
 
+/** P_s of a component from its peak bin k0 and the exact response at its offset: P[k0] = P_s·|W(k0 − f)|²/(N·S2). */
+function peakPower(s: SpectrumFacts, k0: number, binFit: number): number {
+  const rel = dtftMag(s.proto, k0 - binFit) / Math.max(1e-300, dtftMag(s.proto, 0));
+  return (s.power[k0] * s.enbwBins) / Math.max(1e-300, rel * rel);
+}
+
+/** D7 for a component with peak bin k0, centre binFit and power signalPower over `floor` (estimateTone's rule). */
+function onBin(s: SpectrumFacts, k0: number, binFit: number, signalPower: number, floor: number) {
+  const n1 = s.window.length;
+  const band = s.band;
+  // D7: coherent iff the rectangular window's leakage is 20 dB under the noise or the offset within 3σ, and (U7d) the
+  // tone's own one-bin loss 1 − sinc²δ is at most 1 % (|δ| ≤ 0.0551 bin): a tone under the total noise otherwise
+  // passed the leakage bound at any δ and was read at the integer bin, from one rectangular bin (BL320, BL321).
+  // BL325 (U7e): and only a tone that stands clearly above the noise, its peak bin over the floor by D11's spur factor
+  // (one false alarm in 1000 records over the band's bins), so the largest bin of a record with no tone is never called
+  // coherent. σ_δ is the averaged spectrum's: a Welch average of ν/2 periodograms knows the offset √(ν/2) times better
+  // than one segment (ν = 2 for one DFT: unchanged).
+  const pn = (floor * n1) / 2;
+  const kr = Math.round(binFit);
+  const delta = binFit - kr;
+  const snr = signalPower / pn;
+  const sigmaDelta = Math.sqrt((3 * s.enbwBins) / (Math.PI * Math.PI * Math.max(1e-300, snr) * n1 * Math.max(1, s.nu / 2)));
+  const stands = s.power[k0] > spurThreshold(s.nu, band[1] - band[0] + 1, s.enbwBins) * floor;
+  const x = Math.PI * delta;
+  const sinc = x === 0 ? 1 : Math.sin(x) / x;
+  const leak = Math.max(0, 1 - sinc * sinc);
+  const byLeak = signalPower * leak <= 0.01 * pn;
+  const byOffset = Math.abs(delta) <= Math.max(3 * sigmaDelta, 1e-9);
+  const coherent = (byLeak || byOffset) && leak <= 0.01 && kr >= 1 && stands;
+  return { pn, kr, delta, sigmaDelta, leak, byLeak, coherent };
+}
+
 /**
  * The tone of `s` (notes-A2a §3–§5): the peak (within ±2 bins of `hintBin` when given, else the largest past the DC
  * lobe), fitToneBin, P_s from the peak bin and the exact response, the floor, D7's coherence and the 4-parameter fit on
@@ -93,29 +125,9 @@ export function estimateTone(s: SpectrumFacts, record: Float64Array | null, hint
     for (let j = from; j <= band[1]; j++) if (p[j] > p[k0]) k0 = j;
   }
   const binFit = fitToneBin(p, k0, s.proto, s.firstNullBins) ?? k0;
-  // P_s from the peak bin and the exact response at its offset: P[k0] = P_s·|W(k0 − f)|²/(N·S2).
-  const rel = dtftMag(s.proto, k0 - binFit) / Math.max(1e-300, dtftMag(s.proto, 0));
-  const signalPower = (p[k0] * s.enbwBins) / Math.max(1e-300, rel * rel);
+  const signalPower = peakPower(s, k0, binFit);
   const floor = Math.max(signalPower * 1e-30, passFloor(p, band, k0, clear, s.nu), 1e-300);
-  // D7: coherent iff the rectangular window's leakage is 20 dB under the noise or the offset within 3σ, and (U7d) the
-  // tone's own one-bin loss 1 − sinc²δ is at most 1 % (|δ| ≤ 0.0551 bin): a tone under the total noise otherwise
-  // passed the leakage bound at any δ and was read at the integer bin, from one rectangular bin (BL320, BL321).
-  // BL325 (U7e): and only a tone that stands clearly above the noise, its peak bin over the floor by D11's spur factor
-  // (one false alarm in 1000 records over the band's bins), so the largest bin of a record with no tone is never called
-  // coherent. σ_δ is the averaged spectrum's: a Welch average of ν/2 periodograms knows the offset √(ν/2) times better
-  // than one segment (ν = 2 for one DFT: unchanged).
-  const pn = (floor * n1) / 2;
-  const kr = Math.round(binFit);
-  const delta = binFit - kr;
-  const snr = signalPower / pn;
-  const sigmaDelta = Math.sqrt((3 * s.enbwBins) / (Math.PI * Math.PI * Math.max(1e-300, snr) * n1 * Math.max(1, s.nu / 2)));
-  const stands = p[k0] > spurThreshold(s.nu, band[1] - band[0] + 1, s.enbwBins) * floor;
-  const x = Math.PI * delta;
-  const sinc = x === 0 ? 1 : Math.sin(x) / x;
-  const leak = Math.max(0, 1 - sinc * sinc);
-  const byLeak = signalPower * leak <= 0.01 * pn;
-  const byOffset = Math.abs(delta) <= Math.max(3 * sigmaDelta, 1e-9);
-  const coherent = (byLeak || byOffset) && leak <= 0.01 && kr >= 1 && stands;
+  const { pn, kr, delta, sigmaDelta, leak, byLeak, coherent } = onBin(s, k0, binFit, signalPower, floor);
   const fitRec = record ? (record.length > FFT_N.max ? record.subarray(0, FFT_N.max) : record) : null;
   const fit = fitRec ? sineFit4(fitRec, (binFit * fitRec.length) / n1) : null;
   let f0Bins: number;
@@ -163,6 +175,16 @@ export interface MeasureOptions {
   regionFloor?: number;
 }
 
+/**
+ * The second tone's centre for the measurement's refineBin (D45, U7h): fitToneBin from its peak bin, and D7 on its own
+ * (its power from the peak bin, the first tone's floor), so a coherent f1 with a non-coherent f2 reads f2 where it is.
+ */
+export function secondToneCentre(s: SpectrumFacts, floor: number, peakBin: number): { centre: number; coherent: boolean } {
+  const binFit = fitToneBin(s.power, peakBin, s.proto, s.firstNullBins) ?? peakBin;
+  const d = onBin(s, peakBin, binFit, peakPower(s, peakBin, binFit), floor);
+  return { centre: d.coherent ? d.kr : binFit, coherent: d.coherent };
+}
+
 /** The measurement of lib/dsp/metrics.ts for the tone of `est` on `s`, with the window's responses (one FFT each). */
 export function measureSpectrumTone(s: SpectrumFacts, est: ToneEstimate, o: MeasureOptions): ToneMetrics {
   const kc = Math.round(est.f0Bins);
@@ -190,6 +212,7 @@ export function measureSpectrumTone(s: SpectrumFacts, est: ToneEstimate, o: Meas
       dcBins: o.dcBins ?? null,
       toneBins: o.toneBins ?? null,
       twoTone: o.twoTone ?? false,
+      refineBin: o.twoTone ? (k: number) => secondToneCentre(s, est.floor, k) : null,
       fit: o.oneDft && est.fit ? { a: est.fit.a, b: est.fit.b } : null,
     },
     toneResp,

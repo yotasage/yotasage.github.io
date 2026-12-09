@@ -1,7 +1,8 @@
 // Tone metrics of a one-sided power spectrum (docs/fft/notes-A2a.md §2–§5; D7–D11): each component's bins from the
 // window's exact response, the noise floor (median ÷ c(ν)), noise fill, harmonics with their overlaps, spurs by a
 // false-alarm threshold on a local floor, SNR, SINAD, THD, SFDR and the leakage left in the noise bins. Framework-free
-// and on plain arrays, so the FFT tool and the plotter (A2b-2) measure with one core (D4).
+// and on plain arrays, so the FFT tool and the plotter (A2b-2) measure with one core (D4). In two-tone mode (D45, the
+// FFT tool only) the signal is both tones and the distortion every product m·f1 + n·f2 of orders 2…H.
 //
 // The spectrum is P[k] = 2|X[k]|²/(N·S2) (1× at DC and Nyquist): the noise-correct scale, where a tone of power P_c
 // puts P_c·|W(k − f)|²/(N·S2) into bin k per image.
@@ -180,6 +181,9 @@ export interface ToneMetricsInput {
   dcBins?: number | null;
   toneBins?: number | null;
   twoTone?: boolean;
+  /** Two-tone mode: the second tone's centre (bins) from its peak bin, and whether it sits on that bin (D7 on its own);
+   * without it the centre is the peak bin and its coherence the first tone's. */
+  refineBin?: ((peakBin: number) => { centre: number; coherent: boolean }) | null;
   /** The fitted sine at the record's first sample (one DFT): the leakage model's amplitude and phase; else the
    * leakage left is summed in power (Welch). */
   fit?: { a: number; b: number } | null;
@@ -205,6 +209,16 @@ export interface HarmonicMeasure extends BinRegion {
   /** "the fundamental", "DC", "H2", "tone 2" when it shares bins with an earlier component. */
   overlappedWith: string | null;
   leftOut: 'overlap' | 'dc' | 'nyquist' | 'band' | null;
+  /** Two tones (D45): the product m·f1 + n·f2, f1 the lower tone and f2 the higher (order = |m| + |n|; m or n negative
+   * for a difference). Absent on one tone, where the component is the harmonic `order`·f0. */
+  m?: number;
+  n?: number;
+}
+
+/** The second tone of a two-tone record: its region, its centre in bins and whether it sits on its bin. */
+export interface SecondToneRegion extends BinRegion {
+  centreBins: number;
+  coherent: boolean;
 }
 
 export interface ToneMetrics {
@@ -215,12 +229,17 @@ export interface ToneMetrics {
   spurFactor: number;
   dc: BinRegion;
   tone: BinRegion;
-  tone2: BinRegion | null;
+  tone2: SecondToneRegion | null;
+  /** H2 … H of the tone, or on two tones (D45) the products of orders 2 … H in the order productCoefficients gives. */
   harmonics: HarmonicMeasure[];
   spurs: BinRegion[];
+  /** The tone's power, or both tones' on two tones (D45). */
   signalPower: number;
   harmonicPower: number;
   noisePower: number;
+  /** Noise and distortion, SINAD's denominator: noisePower + harmonicPower on one tone; on two tones (D45) the noise
+   * fill only in the bins of DC, the tones and the products left out, so no noise is counted twice. */
+  nadPower: number;
   fillDensity: number;
   bandBins: number;
   unclaimedBins: number;
@@ -253,17 +272,44 @@ interface Ctx {
   centres: { centre: number; owner: number }[];
   /** Power per owner after the harmonics took their bins. */
   ownerPower: Map<number, number> | null;
+  /** Two tones: the products' names by owner. */
+  names: Map<number, string> | null;
 }
 
 const OWNER_DC = 0;
 const OWNER_TONE = 1;
-const OWNER_TONE2 = 99;
+/** Harmonics own as their order (2…50), two-tone products from 2 up in list order (at most 2548 of orders 2…50): tone 2
+ * is out of both ranges. */
+const OWNER_TONE2 = 0x7fff;
 
-function ownerName(o: number): string {
+function ownerName(c: Ctx, o: number): string {
   if (o === OWNER_DC) return 'DC';
   if (o === OWNER_TONE) return 'the fundamental';
   if (o === OWNER_TONE2) return 'tone 2';
-  return `H${o}`;
+  return c.names?.get(o) ?? `H${o}`;
+}
+
+/**
+ * The intermodulation products of two tones (D45) of orders 2 … maxOrder as [m, n] of m·f1 + n·f2: per order k the k + 1
+ * sums (k·f1 first, k·f2 last, the tones' own harmonics among them), then the k − 1 differences m·f1 − n·f2 from
+ * (k − 1)·f1 − f2 on, their sign still to be set by the frequencies (claimProducts makes every one positive).
+ */
+export function productCoefficients(maxOrder: number): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  for (let k = 2; k <= maxOrder; k++) {
+    for (let a = k; a >= 0; a--) out.push([a, k - a]);
+    for (let a = k - 1; a >= 1; a--) out.push([a, a - k]);
+  }
+  return out;
+}
+
+/** A product's name: "2f1 − f2", "f1 + f2", "3f2" (f1 the lower tone). */
+export function productName(m: number, n: number): string {
+  const term = (c: number, f: string) => `${Math.abs(c) === 1 ? '' : Math.abs(c)}${f}`;
+  if (n === 0) return term(m, 'f1');
+  if (m === 0) return term(n, 'f2');
+  if (m > 0 && n > 0) return `${term(m, 'f1')} + ${term(n, 'f2')}`;
+  return m > 0 ? `${term(m, 'f1')} − ${term(n, 'f2')}` : `${term(n, 'f2')} − ${term(m, 'f1')}`;
 }
 
 function sumRange(p: Float64Array, a: number, b: number): number {
@@ -335,22 +381,42 @@ function claimDcAndTone(c: Ctx, dcResp: WindowResponse): { dc: BinRegion; tone: 
   };
 }
 
-/** The second tone of a two-tone record: the largest unclaimed band bin and its region. */
-function claimSecondTone(c: Ctx): BinRegion | null {
+/**
+ * The second tone of a two-tone record: the band bin that stands highest over the first tone's leakage (an unclaimed
+ * bin, or one only in the first tone's skirt: a window that leaks far, as Blackman-Harris at a high SNR, spreads the
+ * first tone's region over the second), its region and its centre (refineBin). Like a harmonic it takes the bins of its
+ * region that are unclaimed or only the first tone's or DC's skirt.
+ */
+function claimSecondTone(c: Ctx, tone: BinRegion): SecondToneRegion | null {
+  const { p, label } = c;
+  const kc = tone.peakBin;
+  const both = (k: number) => responseAt(c.resp, k - kc) + responseAt(c.resp, -k - kc);
+  const pc = p[kc] / Math.max(1e-300, both(kc));
   let k2 = -1;
   let best = -1;
   for (let k = c.inp.band[0]; k <= c.inp.band[1]; k++) {
-    if (c.label[k] === BIN_NOISE && c.p[k] > best) {
-      best = c.p[k];
+    const l = label[k];
+    let v = -1;
+    if (l === BIN_NOISE) v = p[k];
+    else if (l === BIN_TONE && mainLobeOwner(c, k) < 0) v = p[k] - pc * both(k);
+    if (v > best) {
+      best = v;
       k2 = k;
     }
   }
   if (k2 < 0) return null;
   const [a, b] = regionAt(c, k2, c.inp.toneBins);
   let power = 0;
-  for (let k = a; k <= b; k++) if (c.label[k] === BIN_NOISE) power += c.p[k];
-  claim(c, a, b, BIN_TONE2, OWNER_TONE2);
-  return { start: a, end: b, peakBin: k2, power };
+  for (let k = a; k <= b; k++) {
+    const l = label[k];
+    if (l === BIN_NOISE || ((l === BIN_DC || l === BIN_TONE) && mainLobeOwner(c, k) < 0)) {
+      label[k] = BIN_TONE2;
+      c.owner[k] = OWNER_TONE2;
+      power += p[k];
+    }
+  }
+  const r = c.inp.refineBin ? c.inp.refineBin(k2) : null;
+  return { start: a, end: b, peakBin: k2, power, centreBins: r ? r.centre : k2, coherent: r ? r.coherent : c.inp.coherent };
 }
 
 /** The owner of bin k's main lobe, or −1 when k is only a skirt bin (or unclaimed). */
@@ -359,24 +425,40 @@ function mainLobeOwner(c: Ctx, k: number): number {
   return -1;
 }
 
+/** A component to claim: its order, its frequency in bins before folding, its owner and, on two tones, m and n. */
+interface Wanted {
+  order: number;
+  raw: number;
+  own: number;
+  m?: number;
+  n?: number;
+}
+
 /**
- * H2 … H from their folded centres, each region scaled to its peak bin (D8). One whose main lobe meets an earlier
- * component's (DC, the fundamental, tone 2, an earlier harmonic: centres within twice the lobe) is left out of THD and
- * SINAD, its bins claimed (E15); at DC or Nyquist it is left out too. Otherwise it takes every bin of its region that is
- * unclaimed or only another component's skirt (a leaking window's skirt is not an overlap).
+ * H2 … H (or two tones' products) from their folded centres, each region scaled to its peak bin (D8). One whose main
+ * lobe meets an earlier component's (DC, the fundamental, tone 2, an earlier harmonic: centres within twice the lobe) is
+ * left out of THD and SINAD, its bins claimed (E15); at DC or Nyquist it is left out too. Otherwise it takes every bin
+ * of its region that is unclaimed or only another component's skirt (a leaking window's skirt is not an overlap).
  */
-function claimHarmonics(c: Ctx): HarmonicMeasure[] {
+function claimComponents(c: Ctx, wanted: Wanted[]): HarmonicMeasure[] {
   const { inp, p, m, n } = c;
   const out: HarmonicMeasure[] = [];
+  const owners: number[] = [];
   const half = n / 2;
   const lobe = c.rule.lobe;
-  for (let h = 2; h <= inp.harmonics; h++) {
-    const raw = h * inp.f0Bins;
+  for (const w of wanted) {
+    const h = w.own;
+    const raw = w.raw;
     const r = raw % n;
     const centre = r <= half ? r : n - r;
     const zone = Math.floor(raw / half) + 1;
     const kh = Math.min(m - 1, Math.max(0, Math.round(centre)));
-    const base = { order: h, centreBins: centre, zone, peakBin: kh, counted: false, underNoise: false, overlappedWith: null as string | null };
+    const base: Omit<HarmonicMeasure, 'start' | 'end' | 'power' | 'leftOut'> = { order: w.order, centreBins: centre, zone, peakBin: kh, counted: false, underNoise: false, overlappedWith: null as string | null };
+    if (w.m !== undefined && w.n !== undefined) {
+      base.m = w.m;
+      base.n = w.n;
+    }
+    owners.push(h);
     if (kh === 0 || (n % 2 === 0 && kh === m - 1)) {
       const [a, b] = regionAt(c, kh, inp.toneBins);
       claim(c, a, b, BIN_LEFT_OUT, h);
@@ -397,7 +479,7 @@ function claimHarmonics(c: Ctx): HarmonicMeasure[] {
     }
     if (overlap >= 0) {
       claim(c, a, b, BIN_LEFT_OUT, h);
-      out.push({ ...base, start: a, end: b, power: sumRange(p, a, b), overlappedWith: ownerName(overlap), leftOut: 'overlap' });
+      out.push({ ...base, start: a, end: b, power: sumRange(p, a, b), overlappedWith: ownerName(c, overlap), leftOut: 'overlap' });
       continue;
     }
     for (let k = a; k <= b; k++) {
@@ -416,9 +498,41 @@ function claimHarmonics(c: Ctx): HarmonicMeasure[] {
     const o = c.owner[k];
     if (o >= 0 && c.label[k] !== BIN_LEFT_OUT) sums.set(o, (sums.get(o) ?? 0) + p[k]);
   }
-  for (const h of out) if (h.counted) h.power = sums.get(h.order) ?? 0;
+  for (let i = 0; i < out.length; i++) if (out[i].counted) out[i].power = sums.get(owners[i]) ?? 0;
   c.ownerPower = sums;
   return out;
+}
+
+/** H2 … H of the tone. */
+function claimHarmonics(c: Ctx): HarmonicMeasure[] {
+  const wanted: Wanted[] = [];
+  for (let h = 2; h <= c.inp.harmonics; h++) wanted.push({ order: h, raw: h * c.inp.f0Bins, own: h });
+  return claimComponents(c, wanted);
+}
+
+/**
+ * Two tones (D45): every product m·f1 + n·f2 of orders 2 … H (productCoefficients' order, each at a positive frequency),
+ * f1 the lower tone's centre and f2 the higher's, claimed like harmonics (folded, E15's overlaps).
+ */
+function claimProducts(c: Ctx, f1: number, f2: number): HarmonicMeasure[] {
+  const wanted: Wanted[] = [];
+  const names = new Map<number, string>();
+  let own = 2;
+  for (const [a0, b0] of productCoefficients(c.inp.harmonics)) {
+    let a = a0;
+    let b = b0;
+    let raw = a * f1 + b * f2;
+    if (raw < 0) {
+      a = -a;
+      b = -b;
+      raw = -raw;
+    }
+    names.set(own, productName(a, b));
+    wanted.push({ order: Math.abs(a) + Math.abs(b), raw, own, m: a, n: b });
+    own++;
+  }
+  c.names = names;
+  return claimComponents(c, wanted);
 }
 
 /** Median of the unclaimed band bins ÷ c(ν) (notes-A2a §2), every band bin when fewer than 8 are unclaimed. */
@@ -617,11 +731,13 @@ function db(x: number): number {
 }
 
 /** Noise with fill (D9), SNR, SINAD, THD, SFDR and the leakage limit, once every bin is labelled. */
-function account(c: Ctx, tone: BinRegion, harmonics: HarmonicMeasure[], spurs: BinRegion[]) {
+function account(c: Ctx, tone: BinRegion, tone2: BinRegion | null, harmonics: HarmonicMeasure[], spurs: BinRegion[]) {
   const { inp, p, label } = c;
   const [b0, b1] = inp.band;
+  // ps: the stronger tone (SFDR, the leakage); pSig: the signal, both tones on two (D45).
   const ps = Math.max(1e-300, tone.power);
-  let sumU = 0, fillSum = 0, fillCount = 0, unclaimed = 0, claimed = 0, maxU = 0;
+  const pSig = tone2 ? Math.max(1e-300, tone.power + tone2.power) : ps;
+  let sumU = 0, fillSum = 0, fillCount = 0, unclaimed = 0, claimed = 0, maxU = 0, distortionBins = 0;
   for (let k = b0; k <= b1; k++) {
     const l = label[k];
     if (l === BIN_NOISE || l === BIN_SPUR) {
@@ -632,10 +748,13 @@ function account(c: Ctx, tone: BinRegion, harmonics: HarmonicMeasure[], spurs: B
         fillSum += p[k];
         fillCount++;
       }
-    } else if (l !== BIN_OUT) claimed++;
+    } else if (l !== BIN_OUT) {
+      claimed++;
+      if (l === BIN_HARMONIC) distortionBins++;
+    }
   }
   const fillDensity = fillCount > 0 ? fillSum / fillCount : unclaimed > 0 ? sumU / unclaimed : 0;
-  const noisePower = Math.max(ps * FLOOR_REL, sumU + (inp.fill ? fillDensity * claimed : 0));
+  const noisePower = Math.max(pSig * FLOOR_REL, sumU + (inp.fill ? fillDensity * claimed : 0));
   let harmonicPower = 0;
   let includesNoise = false;
   for (const h of harmonics) {
@@ -643,6 +762,11 @@ function account(c: Ctx, tone: BinRegion, harmonics: HarmonicMeasure[], spurs: B
     harmonicPower += h.power;
     if (h.underNoise) includesNoise = true;
   }
+  // D45: the products' regions carry their own noise, so on two tones the fill goes only to the other claimed bins
+  // (one tone keeps D9's fill of every claimed bin and the harmonics on top, bit for bit as before U7h).
+  const nadPower = tone2
+    ? Math.max(pSig * FLOOR_REL, sumU + harmonicPower + (inp.fill ? fillDensity * (claimed - distortionBins) : 0))
+    : noisePower + harmonicPower;
   // SFDR over the largest detected component (harmonics above the noise and spurs).
   let worst: { power: number; peakBin: number; harmonic: number | null } | null = null;
   for (const h of harmonics) if (h.counted && !h.underNoise && (!worst || h.power > worst.power)) worst = { power: h.power, peakBin: h.peakBin, harmonic: h.order };
@@ -659,16 +783,17 @@ function account(c: Ctx, tone: BinRegion, harmonics: HarmonicMeasure[], spurs: B
     fires: lu >= LEAKAGE_LIMITED_SHARE * noisePower,
   };
   return {
-    signalPower: ps,
+    signalPower: pSig,
     harmonicPower,
     noisePower,
+    nadPower,
     fillDensity,
     bandBins,
     unclaimedBins: unclaimed,
     claimedBins: claimed,
-    snrDb: db(ps / noisePower),
-    sinadDb: db(ps / (noisePower + harmonicPower)),
-    thdDb: db(Math.max(1e-300, harmonicPower) / ps),
+    snrDb: db(pSig / noisePower),
+    sinadDb: db(pSig / nadPower),
+    thdDb: db(Math.max(1e-300, harmonicPower) / pSig),
     thdIncludesNoise: includesNoise,
     sfdr,
     leakage,
@@ -689,14 +814,17 @@ export function measureTone(inp: ToneMetricsInput, toneResponse: WindowResponse,
   const lobe = Math.max(0, Math.ceil(inp.firstNullBins - 1e-9) - 1);
   const cap = Math.max(lobe, Math.floor(n / 64));
   const rule = new RegionRule(toneResponse, lobe, Math.min(cap, m));
-  const c: Ctx = { inp, p, m, n, label, owner, rule, resp: toneResponse, thr: inp.regionFloor * REGION_BELOW_FLOOR, centres: [], ownerPower: null };
+  const c: Ctx = { inp, p, m, n, label, owner, rule, resp: toneResponse, thr: inp.regionFloor * REGION_BELOW_FLOOR, centres: [], ownerPower: null, names: null };
   // The DC region's rule uses the frac-0 response; the tone's offset only moves the others.
   const dcRule = dcResponse === toneResponse ? rule : new RegionRule(dcResponse, lobe, Math.min(cap, m));
   const { dc, tone } = claimDcAndTone({ ...c, rule: dcRule }, dcResponse);
   c.centres.push({ centre: 0, owner: OWNER_DC }, { centre: tone.peakBin, owner: OWNER_TONE });
-  const tone2 = inp.twoTone ? claimSecondTone(c) : null;
+  const tone2 = inp.twoTone ? claimSecondTone(c, tone) : null;
   if (tone2) c.centres.push({ centre: tone2.peakBin, owner: OWNER_TONE2 });
-  const harmonics = claimHarmonics(c);
+  // Two tones (D45): the products of the lower and the higher tone's centres; else the tone's harmonics.
+  const harmonics = tone2
+    ? claimProducts(c, Math.min(inp.f0Bins, tone2.centreBins), Math.max(inp.f0Bins, tone2.centreBins))
+    : claimHarmonics(c);
   const owned = c.ownerPower as Map<number, number> | null;
   if (owned) {
     tone.power = owned.get(OWNER_TONE) ?? tone.power;
@@ -709,7 +837,7 @@ export function measureTone(inp: ToneMetricsInput, toneResponse: WindowResponse,
   const lf = new LocalFloor(c, ps);
   markUnderNoise(c, lf, harmonics);
   const spurs = findSpurs(c, lf, q);
-  const acc = account(c, tone, harmonics, spurs);
+  const acc = account(c, tone, tone2, harmonics, spurs);
   const measureAt = (centreBins: number): BinRegion => {
     const k = Math.min(m - 1, Math.max(0, Math.round(centreBins)));
     const [a, b] = regionAt(c, k, inp.toneBins);

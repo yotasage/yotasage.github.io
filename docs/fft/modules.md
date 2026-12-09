@@ -202,11 +202,11 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
 - [metrics/tone.ts](../../lib/fft/metrics/tone.ts) (4.2): `ToneEstimate` (lib/dsp's with `f0Hz`), `transformLength`,
   `spectrumDof`, `bandBins`, `spectrumFacts`, `estimateTone` (lib/dsp/estimate.ts on the first pass, the typed f0 as
   a start bin), `autoWindow` (D8, with its `WindowReason`).
-- [metrics/measure.ts](../../lib/fft/metrics/measure.ts) (7.3): `Measured`, `fullScalePower`, `toneInfo`,
-  `measureSpectrum` (lib/dsp/metrics.ts on the analysed spectrum → ToneInfo, HarmonicInfo with `counted`, `underNoise`,
-  `leftOut`, `bins`, SpurInfo with `bins`, `peakBinDbc`, BinSets, the noise mask, LeakageLimit, NoiseAccount).
-- [metrics/twoTone.ts](../../lib/fft/metrics/twoTone.ts) (4.5): `twoToneStage` (second tone, IMD2, IMD3, OIP3, IIP3 by
-  region power), `interleaveStage` (offset and gain/timing spurs by region power, notes-A2a §8).
+- [metrics/measure.ts](../../lib/fft/metrics/measure.ts) (8.4): `Measured` (U7h: `signalPower`, both tones on two), `fullScalePower`, `toneInfo`,
+  `measureSpectrum` (lib/dsp/metrics.ts on the analysed spectrum → ToneInfo of the stronger tone, HarmonicInfo with `counted`, `underNoise`,
+  `leftOut`, `bins`, on two tones the products with `m`, `n`, `label`, dBc to the weaker tone, SpurInfo with `bins`, `peakBinDbc`, BinSets, the noise mask, LeakageLimit, NoiseAccount).
+- [metrics/twoTone.ts](../../lib/fft/metrics/twoTone.ts) (4.5): `twoToneStage(raw, m, setup, fs)` (second tone at its
+  own centre and coherence, U7h; IMD2, IMD3 from the measured products, else region power; OIP3, IIP3), `interleaveStage` (offset and gain/timing spurs by region power, notes-A2a §8).
 - [metrics/report.ts](../../lib/fft/metrics/report.ts) (6.4): `ChecksInput`, `buildDiagnosticsChecks` (numbers in params by format.ts; `formatSi` replaced by `fmtSi` in U4a)
   (C1–C12, C14 resampled record cut, C15 anti-alias filter, U7e's C16 `band-hides-tone` first (D44: the largest bin past DC outside a typed band > 20 dB over the band's, `bandBins` in the input; params `f`, `lo`, `hi`, `db`, `toneHz`, `wideLo`, `wideHi`); C1 by D7, info unless C10 fires; C10 is "leakage-limited" with `limitDb`; each check with `name` and, where a
   setting fixes it, an `action` id: `CheckAction` in types.ts).

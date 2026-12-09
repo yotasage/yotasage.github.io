@@ -85,17 +85,25 @@ function conditionsOf(s: SpectrumStage, m: Measured, rec: PreparedRecord, setup:
   };
 }
 
-/** SNR, SINAD, THD, ENOB, noise densities, jitter and the figures of merit from the measurement. */
+/**
+ * SNR, SINAD, THD, ENOB, noise densities, jitter and the figures of merit from the measurement. Two tones (D45): the
+ * signal is both tones, the distortion their products (lib/dsp/metrics.ts), ENOB's full-scale correction takes the
+ * sine of the same total power (A = √(2·P_s), IEEE 1241's form) and the jitter bound the power-weighted rms frequency.
+ */
 function figures(m: Measured, setup: Setup, fs: number, df: number) {
   const conv = setup.conventions;
   const tm = m.tm;
-  const pSig = tm.signalPower;
+  const t2 = tm.tone2;
+  const pSig = m.signalPower;
   const pNoise = tm.noisePower;
-  const pNoisePlusDist = pNoise + tm.harmonicPower;
+  const pNoisePlusDist = tm.nadPower;
   const snrDb = 10 * Math.log10(pSig / (conv.snrExcludesHarmonics ? pNoise : pNoisePlusDist));
   const sndrDb = tm.sinadDb;
   const thdRawDb = tm.thdDb;
-  const peakAmp = m.tone.peakAmplitude;
+  const peakAmp = t2 ? Math.sqrt(2 * pSig) : m.tone.peakAmplitude;
+  const jitterHz = t2
+    ? Math.sqrt((tm.tone.power * m.tone.refinedFreqHz ** 2 + t2.power * (t2.centreBins * df) ** 2) / Math.max(1e-300, tm.tone.power + t2.power))
+    : m.tone.refinedFreqHz;
   const fsCorrectionDb =
     conv.enobFsCorrection && setup.fullScale !== null && setup.fullScale > 0 && peakAmp > 0 ? 20 * Math.log10(setup.fullScale / (2 * peakAmp)) : 0;
   const bwHz = setup.band && setup.band[1] > setup.band[0] ? setup.band[1] - setup.band[0] : fs / 2;
@@ -116,7 +124,7 @@ function figures(m: Measured, setup: Setup, fs: number, df: number) {
     osr: bwHz > 0 ? fs / (2 * bwHz) : 1,
     intNoiseRms: Math.sqrt(pNoise) / gain,
     meanAsd: Math.sqrt(pNoise / (Math.max(1, tm.bandBins) * Math.max(1e-30, df))) / gain,
-    equivJitterSec: m.tone.refinedFreqHz > 0 ? Math.pow(10, -snrDb / 20) / (2 * Math.PI * m.tone.refinedFreqHz) : null,
+    equivJitterSec: jitterHz > 0 ? Math.pow(10, -snrDb / 20) / (2 * Math.PI * jitterHz) : null,
     pW,
     fomWalden: pW !== null && bwHz > 0 ? pW / (Math.pow(2, enob) * (2 * bwHz)) : null,
     fomSchreier: pW !== null && bwHz > 0 ? sndrDb + 10 * Math.log10(bwHz / pW) : null,
@@ -272,7 +280,7 @@ export function* runAnalysisSteps(input: AnalysisInput, cache: StageCache | null
   yield;
   const m = measureSpectrum(s.raw, s.kind, s.params, s.est, setup);
   yield;
-  const two = twoToneStage(s.raw, s.kind, s.params, m, setup, fs);
+  const two = twoToneStage(s.raw, m, setup, fs);
   const ilv = interleaveStage(s.raw, m, setup, fs);
   yield;
   const { spectrum, checks, metrics } = report(input, s, m, rec, two, ilv, fs);

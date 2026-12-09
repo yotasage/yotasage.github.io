@@ -9,6 +9,10 @@ names a reference window (generate.mjs writes them to fixtures/out/), plus the I
   marked as overlapping and left out (D11).
 - Noise (D9): the mean noise per bin times N/2 (the excluded bins filled). SNR = Ps/Pn, SINAD = Ps/(Pn + sum Ph),
   THD = sum Ph / Ps, ENOB with the full-scale correction, SFDR by peak bin.
+- Two tones with noise (D45, family two-tone-noise): both tones the signal, every product m*f1 + n*f2 of orders 2..H
+  (folded; one sharing bins with DC, a tone or an earlier product left out) the distortion, each component on its
+  bin (coherent rectangular) or +-R bins around its centre; P_n = unclaimed + fill * claimed bins, P_NAD = unclaimed +
+  counted products + fill * the other claimed bins (fill: the mean unclaimed bin), so no noise is counted twice.
 - matlabLike: a port of MATLAB R2023a's snr, sinad, thd, sfdr (and snr, thd with 'aliased'), which agrees with
   ref/matlab.json within 1e-7 dB wherever the SNR is under 250 dB (notes-A2a.md 1).
 Writes ref/metrics.json. Run: python -E -P ref-metrics.py"""
@@ -31,6 +35,8 @@ def window(name, n):
         return np.ones(n)
     if name == 'kaiser38':
         return np.asarray(get_window(('kaiser', 38.0), n, fftbins=True), dtype=np.float64)
+    if name == 'blackmanharris':
+        return np.asarray(get_window('blackmanharris', n, fftbins=True), dtype=np.float64)
     raise ValueError(name)
 
 
@@ -178,6 +184,50 @@ def tone_metrics(x, meta, H=10):
     }
 
 
+def two_tone_account(x, meta):
+    """D45 on a two-tone record: the tones at the truth's centres, products of orders 2..H claimed in order."""
+    ref, t = meta['ref'], meta['truth']
+    sp = Spectrum(x, ref['window'], ref.get('coherent', False))
+    n, P = sp.n, sp.P
+    last = len(P) - 1
+    H, R = ref.get('H', 5), ref.get('R', 0)
+    f1, f2 = t['f1Bins'], t['f2Bins']
+
+    def bins_at(c):
+        k0 = int(round(c))
+        return {k for k in range(k0 - R, k0 + R + 1) if 0 <= k <= last}
+
+    tones = bins_at(f1) | bins_at(f2)
+    claimed = set(range(0, R + 1)) | tones
+    counted, rows = set(), []
+    for k in range(2, H + 1):
+        for a, b in [(a, k - a) for a in range(k, -1, -1)] + [(a, a - k) for a in range(k - 1, 0, -1)]:
+            f = a * f1 + b * f2
+            if f < 0:
+                a, b, f = -a, -b, -f
+            c = fold_bins(f, n)
+            bs = bins_at(c)
+            left = c < 0.5 or c > n / 2 - 0.5 or bool(bs & claimed)
+            claimed |= bs
+            if not left:
+                counted |= bs
+                rows.append({'m': a, 'n': b, 'bin': int(round(c)), 'power': float(sum(P[j] for j in bs))})
+    unclaimed = [k for k in range(len(P)) if k not in claimed]
+    fill = float(np.mean(P[unclaimed]))
+    sum_u = math.fsum(P[unclaimed])
+    ps = math.fsum(P[k] for k in tones)
+    pd = math.fsum(P[k] for k in counted)
+    pn = sum_u + fill * len(claimed)
+    nad = sum_u + pd + fill * (len(claimed) - len(counted))
+    sinad = 10 * math.log10(ps / nad)
+    p_ref = min(math.fsum(P[k] for k in bins_at(f1)), math.fsum(P[k] for k in bins_at(f2)))
+    return {
+        'window': ref['window'], 'H': H, 'signalPower': num(ps), 'snrDb': num(10 * math.log10(ps / pn)), 'sinadDb': num(sinad),
+        'thdnDb': num(-sinad), 'enob': num((sinad - 1.7609125905568124 + 20 * math.log10(2.0 / (2 * math.sqrt(2 * ps)))) / 6.020599913279624),
+        'products': [{'m': r['m'], 'n': r['n'], 'bin': r['bin'], 'dbc': num(10 * math.log10(r['power'] / p_ref))} for r in rows if r['power'] > p_ref * 1e-10],
+    }
+
+
 def _ml_tone(P, F, rbw, f=None):
     """MATLAB R2023a signal.internal.getToneFromPSD: the peak (or the largest of the bins next to f), rolled down to
     the first local minimum on each side; power = df * sum (bandpower), frequency = the power centroid."""
@@ -274,6 +324,8 @@ def main():
             imd3 = max(p['dbc'] for p in prods if '2f' in p['label'])
             tone_dbm = 10 * math.log10(pt / 50) + 30
             r.update({'products': prods, 'imd3Dbc': num(imd3), 'imd2Dbc': num(max(p['dbc'] for p in prods if '2f' not in p['label'])), 'oip3Dbm': num(tone_dbm - imd3 / 2)})
+        elif fam == 'two-tone-noise':
+            r.update(two_tone_account(x, meta))
         elif fam == 'interleave-4':
             sp = Spectrum(x, 'boxcar', True)
             ps = sp.P[meta['truth']['f0Bins']]

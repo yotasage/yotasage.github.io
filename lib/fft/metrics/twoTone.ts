@@ -1,10 +1,10 @@
 // The two-tone and interleaving stages of an analysis (architecture.md §8): the second tone, IMD2, IMD3, OIP3 and
 // IIP3, and the interleaving spurs at k·fs/M and ±f0 + k·fs/M, each measured like a harmonic (region power, D8).
 
+import { productName } from '../../dsp/metrics';
 import { foldFrequency } from '../../dsp/tone';
-import { factsPrototype, fitToneBin } from '../../dsp/windowFacts';
 import type { RawSpectrum } from '../dsp/spectrum';
-import type { ImToneInfo, InterleaveSpur, ResolvedWindowKind, Setup, ToneInfo, WindowParams } from '../types';
+import type { ImToneInfo, InterleaveSpur, Setup, ToneInfo } from '../types';
 import { fullScalePower, toneInfo, type Measured } from './measure';
 import { transformLength } from './tone';
 
@@ -19,16 +19,16 @@ export interface TwoToneResult {
 
 const dbOf = (x: number) => 10 * Math.log10(Math.max(1e-300, x));
 
-/** The second tone (claimed by the measurement) and the products f2 − f1, f1 + f2, 2f1 − f2, 2f2 − f1. */
-export function twoToneStage(raw: RawSpectrum, kind: ResolvedWindowKind, params: WindowParams, m: Measured, setup: Setup, fs: number): TwoToneResult {
+/**
+ * The second tone (claimed and centred by the measurement, its coherence its own: U7h) and the products f2 − f1, f1 + f2,
+ * 2f1 − f2, 2f2 − f1, each the measurement's product (D45) when counted, else the region power at its frequency.
+ */
+export function twoToneStage(raw: RawSpectrum, m: Measured, setup: Setup, fs: number): TwoToneResult {
   const none: TwoToneResult = { secondTone: null, imTones: [], imd2Dbc: null, imd3Dbc: null, oip3Dbm: null, iip3Dbm: null };
   const t2 = m.tm.tone2;
   if (!setup.twoToneMode || !t2) return none;
   const n = transformLength(raw);
-  const coherent = m.tone.isCoherent;
-  const proto = factsPrototype(kind, params, n, raw.window);
-  const f2Bins = coherent ? t2.peakBin : (fitToneBin(raw.power, t2.peakBin, proto, m.firstNullBins) ?? t2.peakBin);
-  const secondTone = toneInfo(t2.power, t2.peakBin, f2Bins, raw.df, n, coherent, setup);
+  const secondTone = toneInfo(t2.power, t2.peakBin, t2.centreBins, raw.df, n, t2.coherent, setup);
   const f1 = Math.min(m.tone.refinedFreqHz, secondTone.refinedFreqHz);
   const f2 = Math.max(m.tone.refinedFreqHz, secondTone.refinedFreqHz);
   const refPow = Math.min(m.tone.power, secondTone.power);
@@ -42,9 +42,12 @@ export function twoToneStage(raw: RawSpectrum, kind: ResolvedWindowKind, params:
   const imTones: ImToneInfo[] = [];
   let worst2 = -Infinity;
   let worst3 = -Infinity;
+  const products = new Map<string, (typeof m.tm.harmonics)[number]>();
+  for (const h of m.tm.harmonics) if (h.counted && h.m !== undefined && h.n !== undefined) products.set(productName(h.m, h.n), h);
   for (const s of specs) {
     const { folded } = foldFrequency(s.f, fs);
-    const r = m.tm.measureAt(folded / raw.df);
+    const h = products.get(s.label);
+    const r = h ?? m.tm.measureAt(folded / raw.df);
     const dbc = dbOf(r.power / refPow);
     imTones.push({ label: s.label, order: s.order, freqHz: folded, bin: r.peakBin, dbc });
     if (s.order === 2) worst2 = Math.max(worst2, dbc);
