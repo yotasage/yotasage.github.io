@@ -1,5 +1,34 @@
 # INL & DNL analyser: coordinator's hand-over
 
+**2026-12-09, late night: hand-over from `yotasage-github-io-9b` back to `yotasage-github-io-77`** (the owner's
+word). Branch `inl-dnl-2` at `19f79492` plus this note; tree clean but for `AGENTS.md` (leave it uncommitted).
+`main` is at `4f313904` locally, **not pushed**: the owner has been asked several times whether to push (it deploys
+the site) and has not answered; ask once more, don't push without a yes. No agent of -9b is running; its watchdog
+cron is cancelled: set your own (`7,37 * * * *`) when you brief the next step.
+- **Phase 7 (R18–R22, milestones-4.md, D49–D56 in decisions-2.md) done so far:** P0 `62b4cf47` (research, notes-P0.md),
+  P1 `5cb221cd` (contrast; area `contrast`), P2 `53abd4fd` (notes on first use; B-JS 119.0 → 113.0), P3 `d6c98789`
+  (Theory tab; 1338 PASS), P4 `5ff23d55` (drag zoom; 1396 PASS), P5a `db8f917a` (trace looks, engine), P5b `03016d40`
+  (trace inspector; 1430 PASS), P6a `19f79492` (Python writer for Transfer/INL/DNL/histogram/ADC; check-py 35
+  scripts, 3185 artists equal to 1e-12). Every step's notes are in `notes-P<n>.md`.
+- **Next: P6b** (Python for the other charts, drawn formats at a preset), then P6c (export dialog), then P7 (checks,
+  and the leader-rule flip agreed with FFT, already written into P7's milestone). Put into P6b's brief what -9b saw on
+  P6a's contact sheet (`scripts/harness/inl/out/py/sheet.png`): at Default ("screen") the text is far too small to
+  read (P6a changed the Default's scale after; check it was regenerated); at IEEE one column the legend covers the data
+  on busy charts (INL, DNL with carries, the histogram); on the "styled" cases the note boxes are drawn outside the
+  axes (adc-hist-sine-styled, adc-trans-sine-styled) and the hostile legend names push into the plot. check-py falls
+  back from `-I -E` to `-E -P` because numpy and matplotlib are in the user's site-packages.
+- **B-JS is 117.5 of 120 kB** (P5b; P5a's drawing code in the first load). P6c's opener must take something out
+  first (candidates in notes-P5b.md). Page agents ran 260–410k tokens against 130–140k estimates; keep briefs narrow.
+- **Owner questions open:** push `main`; P0's Q1–Q5 (notes-P0.md §8, defaults taken and told to the owner); V0's five
+  defaults; D41's presets; the Breadboard reminder from 2026-12-14.
+- **FFT** (coordinator `yotasage-github-io-28`): the Theory tab, drag zoom (FFT's D41 = our D51, as built in P4) and
+  the leader rule (dashed while automatic, solid once dragged; FFT's U8c) are agreed and match. FFT has the
+  exact list of plotter files INL imports unchanged (exportPresets.ts, ExportSetupFields.tsx, escape.ts, fonts, scene
+  list/canvas/svg/pdf, ColorSwatchPicker, useCloseMenu, interaction.ts `resolveBoxZoomRect` in a test only, PillTabs)
+  and asks before changing any; INL asks before changing anything shared. INL does not use displayPlot.ts,
+  ItemTextEditor, `annotationItems`, scene/matplotlib.ts or tikz.ts (FFT changed or will change those). BL450: the
+  plotter's own toolbar `.on` contrast fault is left for BL309. Next free backlog id BL455.
+
 **2026-12-09, night: the owner tested phases 5 and 6** and asked for R18–R22 (plan.md: theory as a header tab,
 contrast of the panel toggles and the headline figures, drag zoom as the plotter's, a trace inspector with free
 colours, figure export with Python code and publication presets) and said "it is fine to merge what we have so far to
