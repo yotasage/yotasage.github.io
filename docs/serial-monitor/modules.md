@@ -257,6 +257,16 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   dest)`, `loggerDest`, `entryDone`, `forgetEntry`. Tests `worker/dest.test.ts`, `page/logs.test.ts`. Harness
   `ui-logs.mjs` (area `logs`), `ui-folder.mjs` (area `folder`, Edge by path; storage.mjs exports `launch`, `dialog`,
   `close`, `DISK`, `MARKER`; folder-dialog.ps1 gains mode `front` and lists the buttons it saw on NO_BUTTON).
+- S5e2, sessions and recovery: `useSession.ts` (Save session, Open session with the trial and the review, `confirm` as
+  one undo entry, Save the terminal, the recovery offer on load, `window.__serialSession`; D195–D209);
+  `SessionUi.tsx` (`SaveMenu` on the toolbar, `RecoverBar`, `SessionReview`); `saveTerminal.ts` (`saveTerminal`,
+  `pickSave`, `writeOut`, `terminalFileName`, `window.__serialSave`); `styles/SerialSession.module.css`;
+  `lib/ui/i18n/serialSession.ts`. `usePorts` gains `reopenProfiles` (D27's path as a function), `useLogs` `checked`,
+  `useReading` `filterHandle()`. lib: `page/sessionApply.ts` (`sessionOf`, `sessionPatterns`, `STRESS_LINES`,
+  `withoutRunaways`, `sessionSummary`, `planOpen`, `portKeyOfProfile`, `normalSession`, `exampleSourceId`),
+  `page/recoverOffer.ts` (`offerKind`, `offerRows`, `readSeen`, `writeSeen`, `SEEN_KEY`); `page/session.ts`'s
+  `SessionLogger` gains `port`, `portName`, `colour`, `dest` and `FilterSpec` `on`. Test `page/sessionApply.test.ts`.
+  Harness `ui-recover.mjs` (area `recover`), `ui-session.mjs` (area `session`).
 
 ## lib/serial/page/ — logic for the page steps (S5p) and shared parts
 

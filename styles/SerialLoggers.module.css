@@ -195,7 +195,7 @@
 .act[data-primary] {
   border-color: var(--pl-accent);
   background: var(--pl-accent);
-  color: var(--pl-on-accent);
+  color: var(--pl-accent-ink);
 }
 
 .act[data-primary]:hover:not(:disabled) {

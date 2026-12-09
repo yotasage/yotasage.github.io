@@ -396,12 +396,12 @@ export function usePorts(d: PortsDeps) {
     if (changed) hub.restore('ports', { list: next });
   }, [hub, list, sources, synced]);
 
-  // D27: reopen after a reload the ports that were open and that this browser still allows.
-  useEffect(() => {
-    let gone = false;
-    const run = async () => {
+  // D27: reopen after a reload the ports that were open and that this browser still allows; S5e2 (D199) reopens a
+  // session file's ports the same way (`reopenProfiles`).
+  const reopenRun = async (list: readonly PortProfile[], isGone: () => boolean): Promise<void> => {
+    {
       const serial = pageSerial();
-      const entries = serial ? toReopen(hub.get().ports.list) : [];
+      const entries = serial ? [...list] : [];
       if (!serial || entries.length === 0) return;
       let granted: SerialPortLike[] = [];
       try {
@@ -409,7 +409,7 @@ export function usePorts(d: PortsDeps) {
       } catch {
         granted = [];
       }
-      if (gone) return;
+      if (isGone()) return;
       const mod = await loadNames();
       const lost: string[] = [];
       const miss = (p: PortProfile) => {
@@ -420,7 +420,7 @@ export function usePorts(d: PortsDeps) {
       if (granted.length > 0) {
         const D = deps.current;
         const c = await D.getClient();
-        if (gone) return;
+        if (isGone()) return;
         const items = entries.map((p) => {
           const id = D.nextId();
           const name = mod.portLabel(p.ids, p.name);
@@ -447,8 +447,14 @@ export function usePorts(d: PortsDeps) {
         });
       } else entries.forEach(miss);
       if (lost.length > 0) deps.current.say(deps.current.t('serial.port.reloadMissing', { names: lost.join(', ') }));
-    };
-    void run()
+    }
+  };
+  const reopenRef = useRef(reopenRun);
+  reopenRef.current = reopenRun;
+  const reopenProfiles = useCallback((list: readonly PortProfile[]) => reopenRef.current(list, () => false), []);
+  useEffect(() => {
+    let gone = false;
+    void reopenRef.current(toReopen(hub.get().ports.list), () => gone)
       .catch(() => undefined)
       .finally(() => {
         if (!gone) setSynced(true);
@@ -477,6 +483,7 @@ export function usePorts(d: PortsDeps) {
     change,
     changeLine,
     reopen,
+    reopenProfiles,
     reconnect,
     choose,
     setOut,

@@ -12,14 +12,16 @@ import { runFind } from './ui-find.mjs';
 import { runLoggers } from './ui-loggers.mjs';
 import { runLogs } from './ui-logs.mjs';
 import { runFolder } from './ui-folder.mjs';
+import { runRecover } from './ui-recover.mjs';
 import { runRules } from './ui-rules.mjs';
 import { runSelect } from './ui-select.mjs';
 import { runSend } from './ui-send.mjs';
+import { runSession } from './ui-session.mjs';
 import { runStart } from './ui-start.mjs';
 import { runTerminal } from './ui-terminal.mjs';
 import { runValues } from './ui-values.mjs';
 
-const AREAS = { start: runStart, connect: runConnect, terminal: runTerminal, send: runSend, find: runFind, rules: runRules, select: runSelect, loggers: runLoggers, values: runValues, logs: runLogs, folder: runFolder };
+const AREAS = { start: runStart, connect: runConnect, terminal: runTerminal, send: runSend, find: runFind, rules: runRules, select: runSelect, loggers: runLoggers, values: runValues, logs: runLogs, folder: runFolder, recover: runRecover, session: runSession };
 const only = process.env.UI_ONLY ? process.env.UI_ONLY.split(',') : Object.keys(AREAS);
 
 /** Raw colours (hex, rgb(), hsl(), named-free) outside the token file. */

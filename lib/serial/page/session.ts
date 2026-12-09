@@ -11,6 +11,7 @@ import { parseView, type ViewSettings } from '../settings';
 import { checkRules, type ColorRule } from './colorRules';
 import { checkLoggerSpec, MAX_LOGGERS, MAX_PATTERN, type ProblemCode } from './loggerCheck';
 import { checkMacros, MAX_MACRO_SETS, type Macro } from './macros';
+import type { LoggerDest } from './loggers';
 import { checkTiles, type TileSpec } from './tiles';
 
 export const SESSION_FORMAT = 'serial-monitor-session';
@@ -34,6 +35,12 @@ export interface SessionLogger {
   spec: LoggerSpec;
   /** It was running or armed when saved (started again once the visitor has seen what the file holds). */
   on: boolean;
+  /** S5e2 (D196): the logger's port key (`device:lab-board`, `usb:2e8a-000a`) and name, colour and destination; absent
+   * in a link (the page's port then) and in files written before S5e2. */
+  port?: string;
+  portName?: string;
+  colour?: string;
+  dest?: LoggerDest;
 }
 
 export interface FilterSpec {
@@ -43,6 +50,8 @@ export interface FilterSpec {
   mode: 'show' | 'hide';
   /** The port it applies to (a source id), or '' for every tab. */
   source: string;
+  /** S5e2: present (false) only for a filter that was turned off. */
+  on?: false;
 }
 
 export interface Session {
@@ -116,6 +125,7 @@ export function checkFilter(x: unknown): FilterSpec | null {
     mode: x.mode === 'hide' ? 'hide' : 'show',
     source: typeof x.source === 'string' && x.source.length <= 128 ? x.source : '',
   };
+  if (x.on === false) f.on = false;
   if (f.regex) {
     try {
       new RegExp(f.text, 'm');
@@ -167,7 +177,14 @@ export function checkParts(
       return null;
     }
     names.add(r.value.name);
-    return { spec: r.value, on: !(isObj(e) && e.on === false) };
+    const out: SessionLogger = { spec: r.value, on: !(isObj(e) && e.on === false) };
+    if (isObj(e) && 'spec' in e) {
+      if (typeof e.port === 'string' && e.port !== '' && e.port.length <= 128) out.port = e.port;
+      if (typeof e.portName === 'string') out.portName = e.portName.slice(0, 128);
+      if (typeof e.colour === 'string' && /^#[0-9a-f]{6}$/.test(e.colour)) out.colour = e.colour;
+      if (e.dest === 'browser' || e.dest === 'folder' || e.dest === 'download') out.dest = e.dest;
+    }
+    return out;
   });
   const counted = <T>(part: SessionPart, x: unknown, check: (x: unknown) => T[]): T[] => {
     const got = check(x);

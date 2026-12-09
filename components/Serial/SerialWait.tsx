@@ -20,6 +20,7 @@ function whatText(t: TFunc, w: Wait): string {
   if (w.what.kind === 'copy') return t('serialSelect.wait.copy');
   if (w.what.kind.startsWith('logs.')) return t(`serialLogs.wait.${w.what.kind.slice(5)}`, { name: w.what.name ?? '' });
   if (w.what.kind === 'values') return t('serialValues.wait.suggest');
+  if (w.what.kind.startsWith('session.')) return t(`serialSession.wait.${w.what.kind.slice(8)}`, { name: w.what.name ?? '' });
   return t('serial.wait.engine');
 }
 

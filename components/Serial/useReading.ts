@@ -483,6 +483,11 @@ export function useReading(d: ReadingDeps) {
     filterOpen, setFilterOpen, filterList, setFilters, filterInfo, openFilter,
     typing, setTyping, sendFocus, macroEdit, setMacroEdit, sendEnd, autoEnd, macros, setMacros, macroKey, macroSend, connectFor, seedExample,
     toggleMark, jumpMark, markList, marksTick, undo, redo,
+    /** S5e2: the shown port's filter query (its visible lines in `list`, `done` once scanned), or null with no filter on. */
+    filterHandle: (): QueryHandle | null => {
+      const id = live.current.active;
+      return id ? filters.current.get(id)?.h ?? null : null;
+    },
   };
 }
 

@@ -54,7 +54,7 @@ async function recordNow(page) {
 }
 
 /** WCAG contrast of each matched element's text against the first opaque background behind it; the worst. */
-function worstContrast(page, selector) {
+export function worstContrast(page, selector) {
   return page.evaluate((sel) => {
     const parse = (c) => {
       const m = /rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[,/ ]+([\d.]+))?/.exec(c);

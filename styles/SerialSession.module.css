@@ -1,0 +1,150 @@
+/* The serial monitor's sessions (S5e2): the note on load about logs from an earlier visit, and the review shown
+   before an opened session file runs anything. Tokens only. */
+
+.bar {
+  /* above the start screen (z-index 5), which covers the stage while no port is open */
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  margin: var(--pl-space-1) var(--pl-space-2) 0;
+  padding: var(--pl-space-2);
+  border: 1px solid var(--pl-accent);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink);
+  font: 400 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+}
+
+.barHead {
+  margin: 0;
+  font-weight: 600;
+}
+
+.offers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  min-width: 0;
+}
+
+.offerText {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.file {
+  font-family: var(--pl-mono);
+}
+
+.muted {
+  color: var(--pl-ink-2);
+}
+
+.dialog {
+  width: min(560px, calc(100vw - 16px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-pop);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  box-shadow: var(--pl-shadow-dialog);
+  font: 400 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+}
+
+.dialog::backdrop {
+  background: var(--pl-scrim);
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  padding: var(--pl-space-3) var(--pl-space-3) var(--pl-space-2);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel-raised);
+  font: 600 var(--pl-text-m) / var(--pl-text-m-line) var(--pl-font);
+  overflow-wrap: anywhere;
+}
+
+.sec {
+  margin: 0;
+  padding: var(--pl-space-2) var(--pl-space-3);
+}
+
+.sec h3 {
+  margin: 0 0 var(--pl-space-1);
+  color: var(--pl-ink-2);
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.sec p,
+.sec ul {
+  margin: 0 0 var(--pl-space-1);
+}
+
+.sec ul {
+  padding-left: 18px;
+}
+
+.code {
+  font-family: var(--pl-mono);
+  overflow-wrap: anywhere;
+}
+
+.left {
+  border-left: 3px solid var(--pl-warn);
+  background: var(--pl-warn-soft);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  margin: 0 0 var(--pl-space-1);
+}
+
+.check input:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--pl-space-2);
+  padding: var(--pl-space-2) var(--pl-space-3);
+  border-top: 1px solid var(--pl-line);
+  background: var(--pl-panel-raised);
+}
+
+.file input {
+  display: none;
+}
+
+/* Text on the accent: the theme's own ink (dark in Dark, black in High Contrast), not always white. */
+.bar button[data-primary],
+.foot button[data-primary] {
+  color: var(--pl-accent-ink);
+}

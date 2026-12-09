@@ -57,6 +57,8 @@ export function useLogs(d: LogsDeps) {
   const [version, setVersion] = useState(0);
   const [past, setPast] = useState<FoundLog[]>([]);
   const [scanned, setScanned] = useState(false);
+  /** S5e2: the kept folder and its permission have been looked at (recovery on load waits for it). */
+  const [checked, setChecked] = useState(false);
   const live = useRef(new Map<string, JournalEntry>());
   const savedAs = useRef(new Map<string, string>());
   const folderRef = useRef(folder);
@@ -87,14 +89,21 @@ export function useLogs(d: LogsDeps) {
   useEffect(() => {
     const can = canPickFolder();
     setCanPick(can);
-    if (!can) return undefined;
+    if (!can) {
+      setChecked(true);
+      return undefined;
+    }
     let gone = false;
     void (async () => {
       const h = await loadFolder();
-      if (!h || gone) return;
-      const p = await folderPermission(h);
-      if (!gone) setFolder({ kind: p === 'granted' ? 'ready' : 'ask', handle: h, name: h.name });
-    })();
+      if (gone) return;
+      if (h) {
+        const p = await folderPermission(h);
+        if (gone) return;
+        setFolder({ kind: p === 'granted' ? 'ready' : 'ask', handle: h, name: h.name });
+      }
+      setChecked(true);
+    })().catch(() => setChecked(true));
     return () => {
       gone = true;
     };
@@ -332,8 +341,8 @@ export function useLogs(d: LogsDeps) {
   }, [bump, clientRef, past]);
 
   const api = useMemo(() => ({
-    canPick, folder, note, rows, scanned, choose, reconnect, forget, scan, download, save, remove, clearNote: () => setNote(null),
-  }), [canPick, folder, note, rows, scanned, choose, reconnect, forget, scan, download, save, remove]);
+    canPick, folder, note, rows, scanned, checked, choose, reconnect, forget, scan, download, save, remove, clearNote: () => setNote(null),
+  }), [canPick, folder, note, rows, scanned, checked, choose, reconnect, forget, scan, download, save, remove]);
 
   // The harness's handle: the list, this session's entries, and a folder handed over without the picker (an OPFS
   // stand-in where the native dialog cannot be driven).

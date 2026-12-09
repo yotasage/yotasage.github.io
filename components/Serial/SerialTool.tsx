@@ -35,6 +35,8 @@ import { TILES_CODEC } from '../../lib/serial/page/tilesCodec';
 import TileInspector from './TileInspector';
 import { useValues } from './useValues';
 import ValuesStrip, { AwakeChip, TilePin } from './ValuesStrip';
+import { RecoverBar, SaveMenu, SessionReview } from './SessionUi';
+import { useSession } from './useSession';
 
 type SpawnModule = typeof import('../../lib/serial/worker/spawn');
 type DevicesModule = typeof import('../../lib/serial/devices');
@@ -306,6 +308,9 @@ export default function SerialTool() {
   const lo = useLoggers({ t, hub, settings, history: rd.history, clientRef, engine, sources: names, states, mirrors, active, say, openInspector: openRight });
   loRef.current = lo;
   const values = useValues({ t, locale, hub, settings, history: rd.history, clientRef, engine, lo, sources: names, states, mirrors, active, say, openInspector: openRight });
+  // S5e2: Save ▾ (session file, the terminal's lines), Open session with its review, and the recovery note on load.
+  const ss = useSession({ t, hub, settings, history: rd.history, clientRef, sources: names, mirrors, active, mirror, lo, rd, ports, openExample, say, start });
+  const filtered = rd.filterList.some((f) => f.on && f.text) && rd.filterInfo ? rd.filterInfo.visible : null;
   const withLoggers = (ports: ReactNode) => (L.leftOpen ? <div className={lgcss.leftCol}>{ports}<LoggersPanel t={t} lo={lo} active={active} /></div> : ports);
   const isOpen = !!active && states[active] === 'open';
 
@@ -329,12 +334,14 @@ export default function SerialTool() {
           onFreeze={toggleFreeze}
           onCopy={onCopy}
           onClear={() => active && clientRef.current?.clear(active)}
-          reading={<><RecordTools t={t} lo={lo} active={active} shown={() => (mirror ? mirror.end - mirror.first : 0)} /><ReadingTools rd={rd} /></>}
+          reading={<><RecordTools t={t} lo={lo} active={active} shown={() => (mirror ? mirror.end - mirror.first : 0)} /><ReadingTools rd={rd} /><SaveMenu t={t} s={ss} shown={mirror ? mirror.end - mirror.first : 0} filtered={filtered} hasSource={!!entry} /></>}
         />
       }
       left={withLoggers(<PortsPanel t={t} open={L.leftOpen} sources={names} states={states} active={active} mirrors={mirrors} ports={ports} hasSerial={hasSerial} onConnect={connectPort} onOpen={() => L.setOpen('left', true)} onActivate={(id) => { setShowStart(false); setActive(id); }} onClose={(id) => void closeSource(id)} />)}
       stage={
         <>
+          <RecoverBar t={t} s={ss} />
+          <SessionReview t={t} s={ss} />
           <ValuesStrip t={t} v={values} loggers={lo.list} canAddRate={!!entry} />
           <FindBar rd={rd} />
           <FilterBar rd={rd} />
