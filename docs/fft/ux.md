@@ -30,9 +30,19 @@ in the tooltip, no toasts.
 
 ## 4. The plot
 
-- **Tools** (the plotter's §2): Pointer (hover, click a marker), Zoom box, Pan (also Space-drag), Cursor.
-- **Wheel:** Ctrl+wheel zooms X about the pointer, Shift+wheel pans X, Alt+wheel zooms Y; two fingers pan and pinch
-  on touch (§7).
+- **Tools** (the plotter's §2): Pointer (hover, click a marker), Zoom box, Pan (also Space-drag), Cursor; V, H and Z
+  pick Pointer, Pan and Zoom box (U8b).
+- **Wheel** (U8b, D41: the plotter's rule): Ctrl+wheel zooms X about the pointer, Ctrl+Shift+wheel zooms Y, Shift+wheel
+  pans X, Alt+wheel pans Y; a plain wheel scrolls the page and hints; two fingers pan and pinch on touch (§7).
+- **Drag zoom** (U8b, D41 = the INL & DNL analyser's D51, the plotter's): a right drag zooms to its box with every
+  tool: started in the plot area both axes, on the X axis strip (24 px under the area) X only, on the Y axis strip
+  (48 px beside it; on the right on Integrated noise) Y only; a side under 5 px keeps its axis; Alt held on the release
+  zooms out (the view now shown fits into the box). With Pointer a plain left drag on the plot area zooms too (mouse
+  and pen); under 5 px it stays a click (pin a badge, select a marker), and a press on a cursor's line drags the line
+  first. A middle drag pans; a drag on an axis strip pans that axis (Pointer, Pan, Space, middle). Each box is one
+  zoom-history entry (B, Shift+B); the first drag zoom of a visit shows "Drag zooms · right-drag anywhere ·
+  double-click fits · B goes back" for 2 s. The browser's context menu is kept off over the plot area and the strips
+  and once after a right drag; elsewhere it shows.
 - **Hover** snaps to the highest bin in the pointer's pixel column (E28), shows the frequency and level as badges on
   the axes, and names the nearest marked component ("H3 at 37.5 kHz, −94.1 dBc").
 - **Fit** (R key) shows the whole span; **Zoom to tone** (T) ±32 bins around f₀; **Zoom to band** fits the analysis
@@ -64,8 +74,8 @@ cursor A, double tap Fit; the readout as badges on the axes as with a mouse.
 
 U5b-1 ([notes-U5b-1.md](notes-U5b-1.md)): a pinch zooms the axis its fingers' line is within 20° of (both outside the
 cones), a pan moves the axis its centre's path is within 20° of (both outside), each gesture one zoom-history entry.
-One finger with the Pointer tool (the default, so one finger never pans by accident, the plotter's R7) taps for the
-readout and moves it when dragged; with Pan it pans, with Zoom box it draws the box (both once the finger leaves the
+One finger with the Pointer tool (the default, so one finger never pans by accident, the plotter's R7; U8b: nor zooms,
+the Pointer's drag zoom is for a mouse and a pen only) taps for the readout and moves it when dragged; with Pan it pans, with Zoom box it draws the box (both once the finger leaves the
 10 px slop), and on a cursor's line it drags the line. A long press (500 ms) places A with the peak snap, shows a ring
 (no vibration), and neither pans nor opens the readout. The canvas keeps `touch-action: none`, so the page neither
 scrolls nor zooms under the plot.
@@ -80,6 +90,7 @@ palette and the handlers read:
 | Ctrl+O, Ctrl+V | open, paste |
 | Ctrl+Z, Ctrl+Shift+Z | undo, redo |
 | R / T / B | Fit / Zoom to tone / zoom Back (Shift+B Forward) |
+| V / H / Z | Pointer / Pan / Zoom box tool (U8b) |
 | 1–5 | Spectrum, Time, Harmonics, Window, Integrated noise |
 | C, Shift+C | cursor A, cursor B |
 | P, N, Shift+N | highest peak, next lower, next higher |

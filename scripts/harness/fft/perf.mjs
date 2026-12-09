@@ -277,7 +277,7 @@ const ROWS = [
     show: (v) => `max task ${ms(v.pdfTask)} (${v.pdfCount} long) from the click to the download (@cantoo/pdf-lib's first load)`,
   },
   {
-    // U2b-1: one wheel step a frame (Ctrl zoom in and out, Shift pan, Alt zoom Y), each drawn outside React.
+    // U2b-1: one wheel step a frame (Ctrl zoom in and out, Shift pan, Alt: Y; U8b, D41: Alt pans Y), each drawn outside React.
     id: 'B-PAN', fixture: 'tone 2^20, DFT', budget: 'p95 ≤ 8 ms, p99 ≤ 16 ms', key: 'work95',
     judge: (v) => v.work95 <= 8 && v.work99 <= 16,
     show: (v) => `p95 ${ms(v.work95)} (p50 ${ms(v.work50)}, p99 ${ms(v.work99)}) main-thread work a frame, ${v.frames} frames, ${v.draws} drawn`,

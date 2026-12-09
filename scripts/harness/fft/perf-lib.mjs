@@ -155,7 +155,7 @@ export async function driveHover(page, frames = 120, limitMs = 45000) {
 
 /**
  * B-PAN (U2b-1): `frames` animation frames of wheel steps over the plot, one per frame: Ctrl+wheel zooms X in and out
- * about a moving pointer, Shift+wheel pans, Alt+wheel zooms Y, in turn; each frame's main-thread work as `driveHover`.
+ * about a moving pointer, Shift+wheel pans, Alt+wheel moves Y (U8b, D41: pans it), in turn; each frame's main-thread work as `driveHover`.
  */
 export async function drivePan(page, frames = 120, limitMs = 45000) {
   await page.locator(CANVAS).scrollIntoViewIfNeeded();
@@ -172,7 +172,7 @@ export async function drivePan(page, frames = 120, limitMs = 45000) {
         if (i >= n || performance.now() - t0 > limit) return res();
         const cx = x + w * (0.5 + 0.3 * Math.sin(i / 11));
         const k = i % 8;
-        // Four zoom steps in, a pan, four out (as a visitor's wheel goes), an Alt zoom of Y now and then.
+        // Four zoom steps in, a pan, four out (as a visitor's wheel goes), an Alt step of Y now and then (U8b: a pan).
         const ctrlKey = k < 3 || (k > 4 && k < 8);
         const deltaY = k < 3 ? -100 : k === 3 ? 100 : k === 4 ? (i % 16 < 8 ? -100 : 100) : 100;
         el.dispatchEvent(new WheelEvent('wheel', { clientX: cx, clientY: y + h * 0.45, deltaY, ctrlKey, shiftKey: k === 3, altKey: k === 4, bubbles: true, cancelable: true }));

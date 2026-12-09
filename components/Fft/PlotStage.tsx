@@ -71,6 +71,7 @@ export default function PlotStage(props: PlotStageProps) {
         tab: plotTab,
         scene,
         frame: sceneMod.sceneFrame,
+        geo: sceneMod,
         targets: freqAxis ? { tone: { f0: result.tone.freqHz, df: result.spectrum.df }, band: result.setup.band } : null,
         paint: (limits) => {
           const ctx = canvasRef.current?.getContext('2d');
@@ -226,6 +227,7 @@ export default function PlotStage(props: PlotStageProps) {
             aria-describedby="fft-plot-summary"
             data-testid="fft-canvas"
             {...touch}
+            onContextMenu={pv.onContextMenu}
           />
           <div id="fft-plot-summary" hidden data-testid="fft-plot-summary">{summary}</div>
           <div ref={liveRef} className={p.srOnly} role="status" aria-live="polite" aria-atomic="true" data-testid="fft-plot-live" />
@@ -252,7 +254,10 @@ export default function PlotStage(props: PlotStageProps) {
           </div>
           <div ref={boxRef} className={styles.zoomBox} hidden data-testid="fft-zoom-box" />
           <div ref={cueRef} className={styles.pressCue} hidden data-testid="fft-press-cue" aria-hidden="true" />
-          <div ref={hintRef} className={styles.wheelHint} hidden role="status" data-testid="fft-wheel-hint">{t('fft.view.wheelHint')}</div>
+          <div ref={hintRef} className={styles.wheelHint} hidden role="status" data-testid="fft-wheel-hint">
+            <span data-kind="wheel">{t('fft.view.wheelHint')}</span>
+            <span data-kind="drag" hidden>{t('fft.view.dragHint')}</span>
+          </div>
           {scene && <PlotChips tab={plotTab} box={{ left: scene.sub.x, bottom: scene.sub.y + scene.sub.height, width: scene.sub.width }} hosts={hosts} />}
           {scene && legend && (
             <PlotLegend

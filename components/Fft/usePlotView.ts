@@ -6,7 +6,9 @@
 // never zooms or pans (R8): it scrolls the page and shows the hint once per visit of the pointer. Double click and R
 // are Fit. Tools: Pointer (hover, as before), Zoom box, Pan (also Space held over the plot); two fingers pan and pinch
 // (./usePlotPointer, U2b-2). U2b-2 (R5): Zoom to tone (T, ±32 bins around f0) and Zoom to band (Shift+T, the analysis
-// band), each one zoom-history entry.
+// band), each one zoom-history entry. U8b (D41): drag zoom as the plotter's (./usePlotPointer): the wheel follows the
+// plotter's rule (Alt pans Y, Ctrl+Shift zooms Y), and the first drag zoom of a visit shows the drag hint for 2 s in the
+// wheel hint's place (`fft-wheel-hint`, its `drag` line; no React `key` on it).
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import {
   FIT,
@@ -30,7 +32,7 @@ import type { PlotTabId } from '../../lib/fft/types';
 import type { ViewScene } from '../../lib/fft/plot/scene';
 import { useStore } from './fftStore';
 import { usePlotKeys } from './usePlotKeys';
-import { usePlotPointer, type PlotPointer, type PlotTool } from './usePlotPointer';
+import { usePlotPointer, type DragGeo, type PlotPointer, type PlotTool } from './usePlotPointer';
 import type { CursorGrip } from './usePlotCursors';
 
 export type { PlotTool } from './usePlotPointer';
@@ -44,6 +46,8 @@ export interface ViewPainter {
   paint: (limits: ViewLimits | null) => ViewScene | null;
   /** The scene's view frame (scene.ts `sceneFrame`). */
   frame: (scene: ViewScene) => ViewFrame;
+  /** U8b: drag zoom's geometry (the scene chunk's lib/fft/plot/drag.ts). */
+  geo: DragGeo;
   /** U2b-2: what Zoom to tone and Zoom to band go to on this tab (null: the tab has no frequency axis). */
   targets: { tone: { f0: number; df: number }; band: [number, number] | null } | null;
 }
@@ -68,12 +72,16 @@ export interface PlotViewApi {
   busy: () => boolean;
   /** The canvas's pointer handlers (drag, box, pinch) and double click. */
   handlers: PlotPointer['handlers'] & { onDoubleClick: () => void };
+  /** U8b: the canvas's context menu (off over the plot area and the strips). */
+  onContextMenu: PlotPointer['onContextMenu'];
   /** U5b-1: what the press does now, and dropping a finger's pan or box before it moved (./usePlotTouch's long press). */
   press: Pick<PlotPointer, 'kind' | 'abort'>;
 }
 
 const WHEEL_PAUSE = 250;
 const HINT_MS = 1800;
+/** U8b: the drag hint's time on screen. */
+const DRAG_HINT_MS = 2000;
 
 export function usePlotView(
   painter: RefObject<ViewPainter | null>,
@@ -99,17 +107,21 @@ export function usePlotView(
   const space = useRef(false);
   const over = useRef(false);
   const hinted = useRef(false);
+  const dragHinted = useRef(false);
   const hintTimer = useRef(0);
 
   const history = (tab: PlotTabId): ViewHistory => histories.current.get(tab) ?? createViewHistory(store.getState().view.limits[tab] ?? null);
 
   /** The frame and area the next step starts from: the live one, else the scene React drew. */
-  const current = (): { f: ViewFrame; area: Area; tab: PlotTabId } | null => {
+  const current = (): { f: ViewFrame; area: Area; tab: PlotTabId; geo: DragGeo; right: boolean } | null => {
     const p = painter.current;
     if (!p?.scene) return null;
     const l = live.current;
-    if (l && l.tab === p.tab) return { f: l.frame, area: (l.scene ?? p.scene).sub, tab: l.tab };
-    return { f: p.frame(p.scene), area: p.scene.sub, tab: p.tab };
+    const s = l && l.tab === p.tab ? (l.scene ?? p.scene) : p.scene;
+    // The Y axis on the right (Integrated noise), as scene.ts `sceneFrame` reads it.
+    const right = s.figure.yRightLim != null && !!s.sub.yRight;
+    if (l && l.tab === p.tab) return { f: l.frame, area: s.sub, tab: l.tab, geo: p.geo, right };
+    return { f: p.frame(p.scene), area: p.scene.sub, tab: p.tab, geo: p.geo, right };
   };
 
   /** Shows `x`, `y` (from frame `f`) in the next animation frame; the store is not touched. */
@@ -192,19 +204,24 @@ export function usePlotView(
   const band = () => zoomTo('band');
 
   // The latest actions for the listeners below (they are added once).
-  const api = useRef({ fit, back, forward, tone, band, show, endGesture });
-  api.current = { fit, back, forward, tone, band, show, endGesture };
-
-  const hint = () => {
+  /** The hint once: the wheel's per visit of the pointer, the drag's per visit of the page (2 s). */
+  const hint = (kind: 'wheel' | 'drag' = 'wheel') => {
     const el = hintRef.current;
-    if (!el || hinted.current) return;
-    hinted.current = true;
+    const seen = kind === 'drag' ? dragHinted : hinted;
+    if (!el || seen.current) return;
+    seen.current = true;
+    el.dataset.kind = kind;
+    for (const line of el.children) (line as HTMLElement).hidden = (line as HTMLElement).dataset.kind !== kind;
     el.hidden = false;
     window.clearTimeout(hintTimer.current);
     hintTimer.current = window.setTimeout(() => {
       el.hidden = true;
-    }, HINT_MS);
+    }, kind === 'drag' ? DRAG_HINT_MS : HINT_MS);
   };
+  const dragHint = () => hint('drag');
+
+  const api = useRef({ fit, back, forward, tone, band, show, endGesture, dragHint });
+  api.current = { fit, back, forward, tone, band, show, endGesture, dragHint };
 
   // The wheel (not passive: a zoom must not also zoom or scroll the page), the pointer's visits and the keys.
   useEffect(() => {
@@ -244,7 +261,7 @@ export function usePlotView(
     // The refs and `current` read live values; the listeners are added once.
   }, []);
 
-  usePlotKeys(api, () => !!painter.current?.scene, over, space, toolRef, canvasRef);
+  usePlotKeys(api, () => !!painter.current?.scene, over, space, toolRef, canvasRef, setTool);
 
   useEffect(() => {
     const c = canvasRef.current;
@@ -290,6 +307,7 @@ export function usePlotView(
     }, []),
     busy: () => active.current || pointer.dragging(),
     handlers: { ...pointer.handlers, onDoubleClick: () => api.current.fit() },
+    onContextMenu: pointer.onContextMenu,
     press: { kind: pointer.kind, abort: pointer.abort },
   };
 }

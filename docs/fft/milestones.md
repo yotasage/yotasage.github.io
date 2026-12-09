@@ -211,6 +211,9 @@ headline strip, phone, first load, accessibility) are done; their entries are in
   tool", "The text boxes for the harmonics and fundamental should be movable", "Annotations should be possible to add
   same as for the plotter tool"**).** U8a researches and proposes D41–D43 and the code steps ([notes-U8a.md](notes-U8a.md));
   drag zoom follows the INL & DNL analyser's D51 so the two tools work alike.
+  - **U8b: drag zoom (D41). Done** ([notes-U8b.md](notes-U8b.md)): right drag in every tool (area, X strip, Y strip),
+    Alt zooms out, the Pointer's left drag, middle and strip pans, the context menu off over the plot only, the wheel
+    as the plotter's, the drag hint, V/H/Z; the Markers tab's table lazy for B-JS room. U8c (labels) and U8d (notes) next.
 
 **Checkpoint 2.** The benchmark runs again; the work does not wait.
 

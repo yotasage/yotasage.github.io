@@ -55,19 +55,28 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   page; E1 brings the Export dialog).
 - [commitCount.ts](../../components/Fft/commitCount.ts) (0.6, U2b-2): `useCommitCount(name)`, a test-only counter of
   React commits when the harness sets `window.__fft = { commits: {} }` (PlotStage, PlotLegend, FftTool count).
-- [usePlotView.ts](../../components/Fft/usePlotView.ts) (10.9, U2b-1, [notes-U2b-1.md](notes-U2b-1.md)): zoom and pan
+- [usePlotView.ts](../../components/Fft/usePlotView.ts) (12.6, U2b-1, [notes-U2b-1.md](notes-U2b-1.md)): zoom and pan
   of the plot, calling only lib/fft/plot/view.ts: the tool (`pointer` | `zoom` | `pan`), the wheel as a non-passive
   listener on `fft-plot` (a plain wheel is not prevented and shows the hint once per visit of the pointer), double
   click (Fit), U2b-2: `tone()` and `band()` (`toneLimits`, `bandLimits`; one history entry each, `canTarget` on the
   views with a frequency axis). Each step asks for one animation frame that paints its limits through the
   `ViewPainter`; the store gets the view (`{ type: 'view', tab, limits }`) when the gesture ends (release, or 250 ms
   after the last wheel step) and the tab's `ViewHistory` one entry; no React render per move. `ViewPainter`,
-  `PlotViewApi` (U5b-1: `press`); re-exports `PlotTool`.
-- [usePlotPointer.ts](../../components/Fft/usePlotPointer.ts) (6.8, U2b-2, split from usePlotView): the canvas's
+  `PlotViewApi` (U5b-1: `press`); re-exports `PlotTool`. U8b (D41): `ViewPainter.geo` (the scene chunk's drag.ts) and
+  `current()`'s `right` (the Y axis on the right) for the pointer; `onContextMenu`; the hint element `fft-wheel-hint`
+  holds two lines (`data-kind` wheel|drag, no React `key`): the wheel's once per visit of the pointer (1.8 s), the drag
+  hint "Drag zooms · right-drag anywhere · double-click fits · B goes back" once per page visit (2 s, `dragHint`).
+- [usePlotPointer.ts](../../components/Fft/usePlotPointer.ts) (14.5, U2b-2, split from usePlotView): the canvas's
   pointer handlers (Pan tool or Space held: drag; Zoom box: the box; two touch pointers: pinch and pan;
   `touch-action: none`), `dragging()`; U5b-1's touch changes in [modules-page-phone.md](modules-page-phone.md). U4c-2: the hand is `data-hand` (`grab`, `grabbing`) on the canvas, read by
   Fft.module.css (also set by usePlotKeys and usePlotView), not `style.cursor`. U3b: a press on a cursor's line (`PointerContext.grip`) drags that cursor
-  with any tool, before a pan or a box. `PlotTool`, `PointerContext`, `PlotPointer`.
+  with any tool, before a pan or a box. `PlotTool`, `PointerContext`, `PlotPointer`. U8b (D41, [notes-U8b.md](notes-U8b.md)):
+  a right drag box-zooms with every tool (from the area X and Y, the X strip X, the Y strip Y; `dragZoomFrom` of the
+  scene chunk, `DragGeo`), Alt on release zooms out (`boxOutView`); in Pointer a mouse or pen left drag on the area is
+  a pending box until 5 px (`DRAG_PX`; before that ./usePlotMarkers' click, not prevented or captured), on a strip it
+  pans that axis; the middle button pans (prevented), a strip press with Pan, Space or middle that axis only. Press
+  order: cursor line → strip → box. `onContextMenu` prevents the menu over the area and the strips; a right press holds
+  the next `contextmenu` off (a window capture listener, 600 ms after the release). Each box one `endGesture`.
 - [usePlotCursors.ts](../../components/Fft/usePlotCursors.ts) (10.3, U3b, [notes-U3b.md](notes-U3b.md)): cursors A and B
   outside React: the overlay `fft-cursors` (`data-a`, `data-b` bins drawn, `data-pa`, `data-pb` their px, `data-active`,
   `data-band`, `data-badges` as the hover's) with the band, two lines, two points and four badges, drawn by
@@ -86,7 +95,11 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   draws the markers themselves (`view.pinned` from usePlotScene, `markerName`: the name or "M<n>").
 - [pageMarks.ts](../../components/Fft/pageMarks.ts) (1.4, U3c): per store, the selected marker and the band chips' text
   (`BandChips`, set by CursorReadout) as signals; `useSignal`. Not saved, not undone.
-- [MarkersTab.tsx](../../components/Fft/MarkersTab.tsx) (11.2, U3c): the dock's sixth tab `fft-markers-tab` (`data-count`,
+- [MarkersTab.tsx](../../components/Fft/MarkersTab.tsx) (3.5, U3c; U8b: the first load's part) keeps the re-bin note and
+  passes the markers on the grid, the selection and `markerName` to [MarkersTable.tsx](../../components/Fft/MarkersTable.tsx)
+  (10.0, U8b: `next/dynamic` in ./lazy as `MarkersTable`, "Loading…" after 150 ms, fetched at idle by `preloadMarkersTable`;
+  it imports no page module, which would split them out of the page's hoisted first-load module), which draws the dock's
+  sixth tab `fft-markers-tab` (`data-count`,
   `data-selected`): rows `fft-marker-row` (`data-kind` auto|pinned, `data-id`, `data-bin`, `data-selected`, `data-dropped`)
   with `fft-marker-f|level|dbc` (`data-value`); the automatic markers read-only first, then the pinned ones with the name
   field `fft-marker-name-<id>` (Enter or blur: one `renameMarker`; Escape reverts) and `fft-marker-remove-<id>`; the
@@ -108,9 +121,10 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   each with `data-value`), the noise note (`fft-cursors-note`: claimed bins filled or left out, clipped, harmonics in
   the SNR), the CZT line (`fft-cursors-czt`), the empty line and the keys. Sets `window.__fft.cursors` for the harness
   when `window.__fft` exists.
-- [usePlotKeys.ts](../../components/Fft/usePlotKeys.ts) (2.5, U2b-2, split from usePlotView): R Fit, B and Shift+B
+- [usePlotKeys.ts](../../components/Fft/usePlotKeys.ts) (2.7, U2b-2, split from usePlotView): R Fit, B and Shift+B
   Back and Forward, T Zoom to tone and Shift+T Zoom to band, Space held over the plot pans (not in a text field or
-  with Ctrl/Alt/Meta).
+  with Ctrl/Alt/Meta). U8b: V, H and Z pick Pointer, Pan and Zoom box (`setTool`; PlotViewBar's buttons name them in
+  the tooltip and `aria-keyshortcuts`).
 - [PlotViewBar.tsx](../../components/Fft/PlotViewBar.tsx) (3.0, U2b-1, U2b-2): the toolbar's icon group Pointer, Zoom
   box, Pan (`fft-tool-pointer|zoom|pan`, `aria-pressed`) and Fit, Zoom to tone, Zoom to band, Back, Forward
   (`fft-view-fit|tone|band|back|forward`; tone and band only on the views with a frequency axis, Back and Forward disabled at the

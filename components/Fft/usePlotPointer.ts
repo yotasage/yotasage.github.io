@@ -5,17 +5,31 @@
 // ends the gesture (`endGesture`, one zoom-history entry). A one-finger touch with the Pointer tool is the hover's tap
 // readout (./usePlotHover), not a gesture here. U3b: a press on a cursor's line (./usePlotCursors' grip) drags that
 // cursor instead, with any tool and Space held: the line takes precedence over a pan or a box only there.
-import { useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+// U8b (D41 = the INL's D51, the plotter's drag zoom): a right drag box-zooms with every tool, from the plot area both
+// axes, from the X axis strip X only, from the Y axis strip (right on Integrated noise) Y only (lib/fft/plot/drag.ts,
+// in the scene chunk); a side under 5 px keeps its axis, Alt held on release zooms out (the view into the box). With
+// Pointer a plain left drag on the plot area box-zooms too (mouse and pen; a finger stays U5b-1's readout): it stays the
+// press of ./usePlotMarkers (a click pins or selects) until it moves 5 px. A middle drag pans, and a left drag on an axis
+// strip with Pointer (or a strip press with Pan, Space or the middle button) pans that axis only. The browser's menu is
+// kept off over the plot area and the strips, and once after a right drag. Order of a press: a cursor's line, an axis
+// strip, the box (labels and notes come before the strips in U8c and U8d).
+import { useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { TOUCH_SLOP_PX } from '../../lib/plotter/touch';
-import { boxView, dragView, touchLockAt, touchLockNow, touchView, type Area, type Lim, type Touch2, type TouchLock, type ViewFrame } from '../../lib/fft/plot/view';
+import { dragView, touchLockAt, touchLockNow, touchView, type Area, type Lim, type Touch2, type TouchLock, type ViewFrame } from '../../lib/fft/plot/view';
+import type { DragFrom } from '../../lib/fft/plot/drag';
+import type { Scene } from './useScene';
 import type { PlotTabId } from '../../lib/fft/types';
 import type { CursorGrip } from './usePlotCursors';
 
 export type PlotTool = 'pointer' | 'zoom' | 'pan';
 
+/** Drag zoom's geometry, from the scene chunk (lib/fft/plot/drag.ts through scene.ts). */
+export type DragGeo = Pick<Scene, 'axisStripAt' | 'dragZoomFrom' | 'dragZoomView' | 'boxOutView' | 'DRAG_PX'>;
+
+type At = { f: ViewFrame; area: Area; geo: DragGeo };
 type Drag =
-  | { kind: 'pan'; id: number; x0: number; y0: number; f: ViewFrame; area: Area; held: boolean }
-  | { kind: 'box'; id: number; x0: number; y0: number; x1: number; y1: number; f: ViewFrame; area: Area; held: boolean }
+  | ({ kind: 'pan'; id: number; x0: number; y0: number; held: boolean; ax: boolean; ay: boolean } & At)
+  | ({ kind: 'box'; id: number; x0: number; y0: number; x1: number; y1: number; held: boolean; from: DragFrom; pending: boolean; hint: boolean } & At)
   | { kind: 'pinch'; start: Touch2; ids: [number, number]; f: ViewFrame; area: Area; lock: TouchLock; shown: boolean }
   | { kind: 'cursor'; id: number };
 
@@ -24,10 +38,10 @@ export interface PointerContext {
   tool: RefObject<PlotTool>;
   space: RefObject<boolean>;
   boxRef: RefObject<HTMLDivElement | null>;
-  /** The frame and area the next step starts from, and its tab. */
-  current: () => { f: ViewFrame; area: Area; tab: PlotTabId } | null;
+  /** The frame and area the next step starts from, its tab, the drag geometry and whether the Y axis is on the right. */
+  current: () => { f: ViewFrame; area: Area; tab: PlotTabId; geo: DragGeo; right: boolean } | null;
   tab: () => PlotTabId | null;
-  actions: RefObject<{ show: (tab: PlotTabId, f: ViewFrame, x: Lim, y: Lim) => void; endGesture: () => void }>;
+  actions: RefObject<{ show: (tab: PlotTabId, f: ViewFrame, x: Lim, y: Lim) => void; endGesture: () => void; dragHint: () => void }>;
   /** U3b: the cursors' lines (a press on one drags it). */
   grip?: RefObject<CursorGrip | null>;
 }
@@ -39,7 +53,9 @@ export interface PlotPointer {
     onPointerUp: (e: ReactPointerEvent<HTMLCanvasElement>) => void;
     onPointerCancel: (e: ReactPointerEvent<HTMLCanvasElement>) => void;
   };
-  /** True while a drag, box or pinch runs. */
+  /** U8b: the canvas's context menu, kept off over the plot area and the strips (the browser's elsewhere). */
+  onContextMenu: (e: ReactMouseEvent<HTMLCanvasElement>) => void;
+  /** True while a drag, box or pinch runs (a Pointer press under 5 px is not one yet). */
   dragging: () => boolean;
   /** U5b-1: what the press does now ('pan', 'box', 'pinch', 'cursor'), or null. */
   kind: () => Drag['kind'] | null;
@@ -50,12 +66,17 @@ export interface PlotPointer {
 /** The canvas's hand (`data-hand`, read by Fft.module.css's `.plotCanvas`): grab with the Pan tool or Space held. */
 const handFor = (c: PointerContext) => (c.space.current || c.tool.current === 'pan' ? 'grab' : '');
 
+/** How long after a right drag's release its context menu is still kept off (Windows opens it on the release). */
+const MENU_MS = 600;
+
 export function usePlotPointer(c: PointerContext): PlotPointer {
   const drag = useRef<Drag | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number; touch: boolean }>());
+  // U8b: ends the right drag's hold on the context menu, after `ms` (null: none held).
+  const menuHold = useRef<((ms: number) => void) | null>(null);
 
-  const at = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+  const at = (e: { clientX: number; clientY: number; currentTarget: Element }) => {
     const r = e.currentTarget.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
@@ -63,20 +84,18 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
   const placeBox = (d: Extract<Drag, { kind: 'box' }> | null) => {
     const el = c.boxRef.current;
     if (!el) return;
-    if (!d) {
+    // The box as it will zoom: an axis it leaves (a strip's start, a side under 5 px) spans the plot.
+    const z = d && !d.pending ? d.geo.dragZoomFrom(d.area, d.from, { x: d.x0, y: d.y0 }, { x: d.x1, y: d.y1 }) : null;
+    if (!z) {
       el.hidden = true;
       return;
     }
-    const cl = (v: number, a: number, s: number) => Math.max(a, Math.min(a + s, v));
-    const x0 = cl(d.x0, d.area.x, d.area.width), x1 = cl(d.x1, d.area.x, d.area.width);
-    const y0 = cl(d.y0, d.area.y, d.area.height), y1 = cl(d.y1, d.area.y, d.area.height);
-    // A flat box zooms X only (view.ts BOX_MIN): drawn over the plot's height, as it will zoom.
-    const flat = Math.abs(y1 - y0) < 5;
+    const r = z.rect;
     el.hidden = false;
-    el.style.left = `${Math.min(x0, x1)}px`;
-    el.style.width = `${Math.abs(x1 - x0)}px`;
-    el.style.top = `${flat ? d.area.y : Math.min(y0, y1)}px`;
-    el.style.height = `${flat ? d.area.height : Math.abs(y1 - y0)}px`;
+    el.style.left = `${r.x0}px`;
+    el.style.width = `${r.x1 - r.x0}px`;
+    el.style.top = `${r.y0}px`;
+    el.style.height = `${r.y1 - r.y0}px`;
   };
 
   const touchPair = (): Touch2 | null => {
@@ -84,21 +103,49 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
     return t.length >= 2 ? [{ x: t[0].x, y: t[0].y }, { x: t[1].x, y: t[1].y }] : null;
   };
 
+  const take = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const touch = e.pointerType === 'touch';
-    if (!touch && e.button !== 0) return;
-    if (drag.current?.kind === 'cursor') return;
+    const button = touch ? 0 : e.button;
+    const prev = drag.current;
+    // A Pointer press released off the canvas before it moved 5 px left its press behind: dropped here.
+    if (prev?.kind === 'box' && prev.pending) drag.current = null;
+    else if (button > 2 || prev?.kind === 'cursor' || (!touch && prev)) return;
     const cur = c.current();
     if (!cur) return;
     const p = at(e);
     canvas.current = e.currentTarget;
+    const { f, area, geo } = cur;
+    const where = geo.axisStripAt(area, p.x, p.y, cur.right);
+    if (button === 2) {
+      // A right drag zooms with every tool, from the plot area or an axis strip; its menu stays off (onContextMenu).
+      if (!where) return;
+      take(e);
+      holdMenu();
+      drag.current = { kind: 'box', id: e.pointerId, x0: p.x, y0: p.y, x1: p.x, y1: p.y, f, area, geo, held: false, from: where, pending: false, hint: true };
+      return;
+    }
+    const strip = where === 'x' || where === 'y';
+    const pan = (ax: boolean, ay: boolean, held: boolean) => {
+      take(e);
+      drag.current = { kind: 'pan', id: e.pointerId, x0: p.x, y0: p.y, f, area, geo, held, ax, ay };
+      e.currentTarget.dataset.hand = 'grabbing';
+    };
+    if (button === 1) {
+      // The middle button pans (prevented: no autoscroll), an axis strip that axis only.
+      if (where) pan(where !== 'y', where !== 'x', false);
+      return;
+    }
     pointers.current.set(e.pointerId, { ...p, touch });
     const pair = touch ? touchPair() : null;
     const grip = pair ? null : c.grip?.current;
     const which = grip?.hit(p.x, p.y);
     if (grip && which) {
-      e.preventDefault();
-      e.currentTarget.setPointerCapture(e.pointerId);
+      take(e);
       e.currentTarget.focus({ preventScroll: true });
       drag.current = { kind: 'cursor', id: e.pointerId };
       placeBox(null);
@@ -108,7 +155,7 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
     if (pair) {
       // Two fingers: pinch and pan from here (a one-finger gesture before ends without a step).
       const ids = [...pointers.current.entries()].filter(([, v]) => v.touch).slice(0, 2).map(([k]) => k) as [number, number];
-      drag.current = { kind: 'pinch', start: pair, ids, f: cur.f, area: cur.area, lock: touchLockAt(pair), shown: false };
+      drag.current = { kind: 'pinch', start: pair, ids, f, area, lock: touchLockAt(pair), shown: false };
       placeBox(null);
       for (const id of ids) {
         try {
@@ -119,16 +166,19 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
       }
       return;
     }
-    const mode = c.space.current || c.tool.current === 'pan' ? 'pan' : c.tool.current === 'zoom' ? 'box' : null;
-    if (!mode) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    const tool = c.tool.current;
     // A finger is held until it leaves the slop (a mouse or pen starts at once).
-    const held = touch;
-    drag.current = mode === 'pan'
-      ? { kind: 'pan', id: e.pointerId, x0: p.x, y0: p.y, f: cur.f, area: cur.area, held }
-      : { kind: 'box', id: e.pointerId, x0: p.x, y0: p.y, x1: p.x, y1: p.y, f: cur.f, area: cur.area, held };
-    if (mode === 'pan') e.currentTarget.dataset.hand = 'grabbing';
+    if (c.space.current || tool === 'pan') return pan(where !== 'y', where !== 'x', touch);
+    if (tool === 'zoom') {
+      take(e);
+      drag.current = { kind: 'box', id: e.pointerId, x0: p.x, y0: p.y, x1: p.x, y1: p.y, f, area, geo, held: touch, from: strip ? where : 'plot', pending: false, hint: false };
+      return;
+    }
+    // Pointer: one finger is the readout's (U5b-1); a mouse or pen pans an axis strip, or box-zooms the plot area once
+    // it has moved 5 px (until then the press is ./usePlotMarkers' click: neither prevented nor captured).
+    if (touch || !where) return;
+    if (strip) return pan(where === 'x', where === 'y', false);
+    drag.current = { kind: 'box', id: e.pointerId, x0: p.x, y0: p.y, x1: p.x, y1: p.y, f, area, geo, held: false, from: 'plot', pending: true, hint: true };
   };
 
   const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -155,18 +205,26 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
       d.shown = true;
       act.show(tab, d.f, x, y);
     } else if (d.id === e.pointerId) {
+      const moved = Math.hypot(p.x - d.x0, p.y - d.y0);
       if (d.held) {
-        if (Math.hypot(p.x - d.x0, p.y - d.y0) <= TOUCH_SLOP_PX) return;
+        if (moved <= TOUCH_SLOP_PX) return;
         d.held = false;
       }
       if (d.kind === 'pan') {
-        const [x, y] = dragView(d.f, d.area, p.x - d.x0, p.y - d.y0);
-        act.show(tab, d.f, x, y);
-      } else {
-        d.x1 = p.x;
-        d.y1 = p.y;
-        placeBox(d);
+        const [x, y] = dragView(d.f, d.area, d.ax ? p.x - d.x0 : 0, d.ay ? p.y - d.y0 : 0);
+        act.show(tab, d.f, d.ax ? x : d.f.x.lim, d.ay ? y : d.f.y.lim);
+        return;
       }
+      if (d.pending) {
+        // A Pointer press becomes a drag at 5 px; it is the view's from here (its click no longer pins or selects).
+        if (!(e.buttons & 1)) drag.current = null;
+        if (moved < d.geo.DRAG_PX || !(e.buttons & 1)) return;
+        d.pending = false;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+      d.x1 = p.x;
+      d.y1 = p.y;
+      placeBox(d);
     }
   };
 
@@ -190,17 +248,47 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
     if (d.id !== e.pointerId) return;
     drag.current = null;
     e.currentTarget.dataset.hand = handFor(c);
+    menuHold.current?.(MENU_MS);
     if (d.kind === 'pan') {
       act.endGesture();
       return;
     }
     placeBox(null);
-    if (cancelled || d.held) return;
-    const r = boxView(d.f, d.area, d.x0, d.y0, d.x1, d.y1);
+    if (cancelled || d.held || d.pending) return;
+    const z = d.geo.dragZoomFrom(d.area, d.from, { x: d.x0, y: d.y0 }, { x: d.x1, y: d.y1 });
     const tab = c.tab();
-    if (!r || !tab) return;
+    if (!z || !tab) return;
+    // Alt held on release zooms out: the view now shown is fitted into the box.
+    const r = e.altKey ? d.geo.boxOutView(d.f, d.area, z.rect) : d.geo.dragZoomView(d.f, d.area, z);
     act.show(tab, d.f, r[0], r[1]);
     act.endGesture();
+    if (d.hint) act.dragHint();
+  };
+
+  /** Keeps the next context menu off anywhere (Windows opens it on a right drag's release, maybe off the canvas). */
+  const holdMenu = () => {
+    menuHold.current?.(0);
+    let timer = 0;
+    const done = () => {
+      window.removeEventListener('contextmenu', off, true);
+      window.clearTimeout(timer);
+      menuHold.current = null;
+    };
+    const off = (ev: Event) => {
+      ev.preventDefault();
+      done();
+    };
+    window.addEventListener('contextmenu', off, true);
+    menuHold.current = (ms) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(done, ms);
+    };
+  };
+
+  const onContextMenu = (e: ReactMouseEvent<HTMLCanvasElement>) => {
+    const cur = c.current();
+    const p = at(e);
+    if (cur && cur.geo.axisStripAt(cur.area, p.x, p.y, cur.right)) e.preventDefault();
   };
 
   return {
@@ -210,7 +298,8 @@ export function usePlotPointer(c: PointerContext): PlotPointer {
       onPointerUp: (e) => finish(e, false),
       onPointerCancel: (e) => finish(e, true),
     },
-    dragging: () => drag.current !== null,
+    onContextMenu,
+    dragging: () => drag.current !== null && !(drag.current.kind === 'box' && drag.current.pending),
     kind: () => drag.current?.kind ?? null,
     abort: () => {
       const d = drag.current;

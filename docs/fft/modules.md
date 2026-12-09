@@ -259,8 +259,8 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   `figureParts.ts` also has `plotStyle(id)` (U2a-3a: the toolbar's style as the plotter's theme, 'auto' the site's).
 - [plot/view.ts](../../lib/fft/plot/view.ts) (15.9, U2b-1, [notes-U2b-1.md](notes-U2b-1.md)): the plot's view model,
   framework-free (only `ViewLimits` from state/doc.ts; meant to move into `lib/plotter/` when the INL & DNL analyser's
-  same interactions are unified with it): `fftWheelRule` (Ctrl zoom X, Shift pan X, Alt or Ctrl+Shift zoom Y,
-  Alt+Shift pan Y, plain: hint), `pxToValue`/`valueToPx`, `clampAxis` (≥ two data steps, ≤ 100 × home, a tenth over
+  same interactions are unified with it): `fftWheelRule` (U8b, D41: the plotter's `wheelRule` over its plot, Ctrl zoom
+  X, Ctrl+Shift zoom Y, Shift pan X, Alt pan Y, plain: hint), `pxToValue`/`valueToPx`, `clampAxis` (≥ two data steps, ≤ 100 × home, a tenth over
   the data; log in decades), `keepAxis`/`keepLimits` (the persistence rule), `limitsOf` (an axis at home stored as
   null), `wheelView`, `dragView`, `boxView` (`BOX_MIN` 5 px: a flat box zooms X), U5b-1 ([notes-U5b-1.md](notes-U5b-1.md)):
   `touchView(frame, area, start, now, lock)` (two fingers: the pinch zooms by the fingers' distance ratio about their
@@ -283,6 +283,13 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   figure's legend off; the page draws its own); `FftFigure.legend` says the view has one.
   Test `scene.test.ts`. U2a-3b: it registers the figure's English words (`lib/ui/i18nRegister/fftFigure.ts`) as it
   loads, so they are not in the first load.
+- [plot/drag.ts](../../lib/fft/plot/drag.ts) (5.9, U8b, D41, [notes-U8b.md](notes-U8b.md)), part of the scene chunk
+  (re-exported by scene.ts; not in view.ts, which is on the first load): `axisStripAt(area, px, py, right)` (`plot`, `x`:
+  `X_STRIP_PX` 24 under the area, `y`: `Y_STRIP_PX` 48 beside it, right on Integrated noise, else null),
+  `dragZoomAxes(area, start, end, strips)` and `dragZoomFrom(area, from, …)` → `DragZoom` (`x`, `y`, `rect`: from the
+  area both axes clamped, a strip its axis, a side under `BOX_MIN` dropped, null when none), `dragZoomView`,
+  `boxOutView(f, area, rect)` (Alt: the view into the box), `DRAG_PX` 5. Test `drag.test.ts` (equal to the plotter's
+  `resolveBoxZoomRect` on 6000 drags, the Y strips, the zoom out on linear and log X).
 - [plot/hover.ts](../../lib/fft/plot/hover.ts) (9.0, U2b-2, [notes-U2b-2.md](notes-U2b-2.md), E28): `sceneHover(scene,
   result, view, words, shade, px, py, exact)` → `SceneHover` (on the spectrum the highest bin in the shown unit among
   the pixel columns within `SNAP_PX` = 3 px of the pointer, each column's highest bin scanned once per scene and kept in

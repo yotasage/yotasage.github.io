@@ -6,6 +6,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createDefaultSetup, runAnalysis } from '../metrics/analyze';
+import { wheelRule } from '../../plotter/wheel';
 import type { AnalysisResult } from '../types';
 import { englishWords, type FftView } from './figure';
 import { sceneFrame, sceneWithView } from './scene';
@@ -43,14 +44,22 @@ const mods = { ctrlKey: false, shiftKey: false, altKey: false };
 const close = (a: number, b: number, tol: number, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} vs ${b} (±${tol})`);
 
 describe('the wheel rule (R8)', () => {
-  it('a plain wheel only hints; Ctrl zooms X, Shift pans X, Alt zooms Y', () => {
+  it('a plain wheel only hints; Ctrl zooms X, Ctrl+Shift zooms Y, Shift pans X, Alt pans Y (as the plotter, D41)', () => {
     assert.equal(fftWheelRule(mods), 'hint');
     assert.equal(fftWheelRule({ ...mods, ctrlKey: true }), 'zoomX');
     assert.equal(fftWheelRule({ ...mods, metaKey: true }), 'zoomX');
     assert.equal(fftWheelRule({ ...mods, shiftKey: true }), 'panX');
-    assert.equal(fftWheelRule({ ...mods, altKey: true }), 'zoomY');
+    assert.equal(fftWheelRule({ ...mods, altKey: true }), 'panY');
     assert.equal(fftWheelRule({ ...mods, ctrlKey: true, shiftKey: true }), 'zoomY');
-    assert.equal(fftWheelRule({ ...mods, altKey: true, shiftKey: true }), 'panY');
+    assert.equal(fftWheelRule({ ...mods, altKey: true, shiftKey: true }), 'panX');
+  });
+  it('equals the plotter wheelRule over its plot for every modifier', () => {
+    const want = { hint: 'hint', 'zoom:x': 'zoomX', 'zoom:yLeft': 'zoomY', 'pan:x': 'panX', 'pan:yLeft': 'panY' } as Record<string, string>;
+    for (let k = 0; k < 16; k++) {
+      const m = { ctrlKey: !!(k & 1), metaKey: !!(k & 2), shiftKey: !!(k & 4), altKey: !!(k & 8) };
+      const p = wheelRule(m, 'plot');
+      assert.equal(fftWheelRule(m), want[p.kind === 'hint' ? 'hint' : `${p.kind}:${p.axis}`], JSON.stringify(m));
+    }
   });
   it('a plain wheel changes nothing', () => {
     assert.equal(wheelView(frame(lin([0, 500e3])), AREA, { deltaX: 0, deltaY: 100, ...mods }, 400, 200), null);
@@ -76,17 +85,21 @@ describe('zoom, pan and box', () => {
     close(pxToValue(r[0], true, px, AREA.x, AREA.width) / before, 1, 1e-9, 'anchor ratio');
     close(Math.log10(r[0][1] / r[0][0]), 5 * Math.exp(-200 * 0.0016), 1e-9, 'decades');
   });
-  it('Shift+wheel pans X by 12 % per 100 px; Alt+wheel zooms Y about the pointer', () => {
+  it('Shift+wheel pans X by 12 % per 100 px; Ctrl+Shift+wheel zooms Y about the pointer; Alt+wheel pans Y', () => {
     const f = frame(lin([100e3, 200e3]));
     const r = wheelView(f, AREA, { deltaX: 0, deltaY: 100, ...mods, shiftKey: true }, 400, 200)!;
     close(r[0][0], 112e3, 1e-6);
     close(r[0][1], 212e3, 1e-6);
     const py = AREA.y + 0.25 * AREA.height;
     const y0 = pxToValue(f.y.lim, false, py, AREA.y, AREA.height, true);
-    const z = wheelView(f, AREA, { deltaX: 0, deltaY: -100, ...mods, altKey: true }, 400, py)!;
+    const z = wheelView(f, AREA, { deltaX: 0, deltaY: -100, ...mods, ctrlKey: true, shiftKey: true }, 400, py)!;
     assert.deepEqual(z[0], f.x.lim);
     assert.ok(z[1][1] - z[1][0] < 160);
     close(pxToValue(z[1], false, py, AREA.y, AREA.height, true), y0, 1e-9, 'Y anchor');
+    const v = wheelView(f, AREA, { deltaX: 0, deltaY: 100, ...mods, altKey: true }, 400, py)!;
+    assert.deepEqual(v[0], f.x.lim);
+    close(v[1][1] - v[1][0], 160, 1e-9, 'Y span kept');
+    close(v[1][0], -160 - 0.12 * 160, 1e-9, 'Y panned down 12 %');
   });
   it('a drag moves the data with the pointer', () => {
     const f = frame(lin([100e3, 200e3]));

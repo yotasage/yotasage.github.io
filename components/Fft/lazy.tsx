@@ -1,7 +1,7 @@
 /**
  * The parts of the FFT tool that the first view does not draw (P2, as the plotter's P5), loaded on first use with
  * `next/dynamic`: the Compare dock tab, the Theory tab's view and content (U1c-3b, U7), the Coherent setup panel, the Window
- * figures, the headline strip's Customize… panel and tile menu (U4d-1). While a chunk arrives for more than 150 ms (the site's waits rule), a
+ * figures, the headline strip's Customize… panel and tile menu (U4d-1), the Markers tab's table (U8b). While a chunk arrives for more than 150 ms (the site's waits rule), a
  * small "Loading…" shows in its place.
  *
  * With "module": "node16", TypeScript takes the site's files for CommonJS and wants a file extension in `import()`
@@ -21,6 +21,7 @@ import type StripPopoverComponent from './StripPopover';
 import type HeadlineStripComponent from './HeadlineStrip';
 import type * as FftPhoneModule from './FftPhone';
 import type LostNoticeComponent from './LostNotice';
+import type MarkersTableComponent from './MarkersTable';
 import strip from '../../styles/FftStrip.module.css';
 
 /** Shown in a part's place while its chunk arrives; nothing for the first 150 ms. */
@@ -121,4 +122,24 @@ export const LostNotice = dynamic(
 export function preloadHeadlineStrip(): void {
   // @ts-expect-error TS2835, see above.
   void import('./HeadlineStrip');
+}
+
+/** U8b: the dock's Markers tab's table, loaded the first time the tab is shown (B-JS room for drag zoom). */
+export const MarkersTable = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./MarkersTable') as Promise<{ default: typeof MarkersTableComponent }>,
+  { ssr: false, loading: () => <FftLazyLoading /> },
+);
+
+/** Fetches the Markers table's chunk when the page is idle (at the latest after 3 s); returns the cancel. */
+export function preloadMarkersTable(): () => void {
+  if (typeof window === 'undefined') return () => {};
+  // @ts-expect-error TS2835, see above.
+  const start = () => void import('./MarkersTable').catch(() => {});
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(start, { timeout: 3000 });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = window.setTimeout(start, 1000);
+  return () => window.clearTimeout(id);
 }

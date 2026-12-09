@@ -24,10 +24,11 @@ export interface PlotViewBarProps {
 
 export default function PlotViewBar(p: PlotViewBarProps) {
   const { t } = useI18n();
-  const tools: { id: PlotTool; label: string; icon: ReactNode }[] = [
-    { id: 'pointer', label: t('fft.view.pointer'), icon: <IconMousePointer /> },
-    { id: 'zoom', label: t('fft.view.zoomBox'), icon: <IconSearch /> },
-    { id: 'pan', label: t('fft.view.pan'), icon: <IconHand /> },
+  // U8b: V, H and Z pick the tools (./usePlotKeys).
+  const tools: { id: PlotTool; label: string; icon: ReactNode; key: string }[] = [
+    { id: 'pointer', label: t('fft.view.pointer'), icon: <IconMousePointer />, key: 'V' },
+    { id: 'zoom', label: t('fft.view.zoomBox'), icon: <IconSearch />, key: 'Z' },
+    { id: 'pan', label: t('fft.view.pan'), icon: <IconHand />, key: 'H' },
   ];
   const btn = (label: string, testId: string, onClick: () => void, icon: ReactNode, disabled = false, keys?: string) => (
     <button type="button" className={`${r.segItem} ${r.iconItem}`} title={label} aria-label={label} aria-keyshortcuts={keys} data-testid={testId} disabled={disabled} onClick={onClick}>
@@ -45,6 +46,7 @@ export default function PlotViewBar(p: PlotViewBarProps) {
             aria-pressed={p.tool === tool.id}
             title={tool.label}
             aria-label={tool.label}
+            aria-keyshortcuts={tool.key}
             data-testid={`fft-tool-${tool.id}`}
             onClick={() => p.onTool(tool.id)}
           >

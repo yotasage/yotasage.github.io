@@ -1,17 +1,20 @@
 // Area `zoom` of `npm run ui` (U2b-1): zoom and pan of the plot (ux.md §4, D17). A plain wheel over the plot changes
 // nothing and is not taken from the page (R8) and shows its hint; Ctrl+wheel narrows X about the pointer's frequency
-// (within one bin); Shift+wheel pans X; Alt+wheel zooms Y; the Zoom box tool's box gives the box's limits; the Pan tool
-// and Space drag move the view; double click and R fit; Back and Forward (buttons and B, Shift+B) walk the zoom
-// history; a two-finger pinch (CDP touch events) zooms X; a reload keeps the view; a settings change keeps it.
+// (within one bin); Shift+wheel pans X; Ctrl+Shift+wheel zooms Y and Alt+wheel pans Y (U8b, D41: the plotter's rule);
+// the Zoom box tool's box gives the box's limits; the Pan tool and Space drag move the view; double click and R fit;
+// Back and Forward (buttons and B, Shift+B) walk the zoom history; a two-finger pinch (CDP touch events) zooms X; a
+// reload keeps the view; a settings change keeps it. U8b: drag zoom (right drag, strips, Alt, Pointer drag, middle
+// drag, the context menu, the hint, V/H/Z) in ./ui-dragzoom.mjs.
 import { check, closeArea, idle, openArea, pick, plot, shell, waitFor } from './ui-lib.mjs';
+import { runDragZoom } from './ui-dragzoom.mjs';
 
 const A = 'zoom';
 const CANVAS = '[data-testid=fft-plot] canvas';
 const pair = (s) => (s ? s.split(',').map(Number) : null);
-const fmt = (l) => (l ? `${l[0].toPrecision(6)}…${l[1].toPrecision(6)}` : '—');
+export const fmt = (l) => (l ? `${l[0].toPrecision(6)}…${l[1].toPrecision(6)}` : '—');
 
 /** The plot's limits and area (CSS px on the canvas) and the canvas's page box. */
-async function state(page) {
+export async function state(page) {
   const d = await plot(page);
   const box = await page.locator(CANVAS).boundingBox();
   const [x, y, w, h] = d.area.split(',').map(Number);
@@ -19,7 +22,7 @@ async function state(page) {
 }
 
 /** Waits until the view is in the store (the gesture ended) and drawn by React: the stored limits on the plot. */
-async function settled(page, before) {
+export async function settled(page, before) {
   await waitFor(page, async () => {
     const s = await state(page);
     return s.drawn > before.drawn && (s.x?.join() !== before.x?.join() || s.y?.join() !== before.y?.join() || s.zoomed !== before.zoomed);
@@ -29,13 +32,13 @@ async function settled(page, before) {
 }
 
 /** The X value at a page x on the plot. */
-const xAt = (s, pageX) => s.x[0] + ((pageX - s.box.x - s.area.x) / s.area.w) * (s.x[1] - s.x[0]);
-const yAt = (s, pageY) => s.y[1] - ((pageY - s.box.y - s.area.y) / s.area.h) * (s.y[1] - s.y[0]);
-const pageX = (s, f) => s.box.x + s.area.x + f * s.area.w;
-const pageY = (s, f) => s.box.y + s.area.y + f * s.area.h;
+export const xAt = (s, pageX) => s.x[0] + ((pageX - s.box.x - s.area.x) / s.area.w) * (s.x[1] - s.x[0]);
+export const yAt = (s, pageY) => s.y[1] - ((pageY - s.box.y - s.area.y) / s.area.h) * (s.y[1] - s.y[0]);
+export const pageX = (s, f) => s.box.x + s.area.x + f * s.area.w;
+export const pageY = (s, f) => s.box.y + s.area.y + f * s.area.h;
 
 /** Waits until the canvas has its box's size (the stage's layout settles after the first spectrum). */
-const steady = (page) => waitFor(page, () => page.evaluate((sel) => {
+export const steady = (page) => waitFor(page, () => page.evaluate((sel) => {
   const c = document.querySelector(sel);
   const k = Math.min(devicePixelRatio || 1, 2);
   return !!c && Math.abs(c.width - Math.round(c.clientWidth * k)) <= 1 && Math.abs(c.height - Math.round(c.clientHeight * k)) <= 1;
@@ -83,14 +86,19 @@ async function gestures(browser, base) {
     check(A, 'Shift+wheel pans X (the span kept)', s3.x[0] > s2.x[0] && Math.abs((s3.x[1] - s3.x[0]) - span2) < 1e-6 * span2,
       `X ${fmt(s2.x)} → ${fmt(s3.x)}`);
 
-    // Alt+wheel zooms Y about the pointer, X kept.
+    // Ctrl+Shift+wheel zooms Y about the pointer, X kept; Alt+wheel pans Y, its span kept (U8b, D41: the plotter's).
     const py = pageY(s3, 0.25);
     const y0 = yAt(s3, py);
-    await wheelWith(page, 'Alt', -300, [pageX(s3, 0.5), py]);
-    const s4 = await settled(page, s3);
+    await page.keyboard.down('Control');
+    await wheelWith(page, 'Shift', -300, [pageX(s3, 0.5), py]);
+    await page.keyboard.up('Control');
+    const s3b = await settled(page, s3);
     const ySpan = (s) => s.y[1] - s.y[0];
-    check(A, 'Alt+wheel zooms Y about the pointer (X kept)', ySpan(s4) < 0.8 * ySpan(s3) && s4.x.join() === s3.x.join() && Math.abs(yAt(s4, py) - y0) < 0.01 * ySpan(s3),
-      `Y ${fmt(s3.y)} → ${fmt(s4.y)}; under the pointer ${y0.toFixed(2)} → ${yAt(s4, py).toFixed(2)}`);
+    await wheelWith(page, 'Alt', 200, [pageX(s3b, 0.5), py]);
+    const s4 = await settled(page, s3b);
+    check(A, 'Ctrl+Shift+wheel zooms Y about the pointer (X kept); Alt+wheel pans Y (span and X kept)', ySpan(s3b) < 0.8 * ySpan(s3) && s3b.x.join() === s3.x.join() && Math.abs(yAt(s3b, py) - y0) < 0.01 * ySpan(s3)
+      && s4.y[0] < s3b.y[0] && Math.abs(ySpan(s4) - ySpan(s3b)) < 1e-6 * ySpan(s3b) && s4.x.join() === s3b.x.join(),
+      `Ctrl+Shift: Y ${fmt(s3.y)} → ${fmt(s3b.y)}; under the pointer ${y0.toFixed(2)} → ${yAt(s3b, py).toFixed(2)}; Alt: Y → ${fmt(s4.y)}`);
 
     // The Zoom box tool: the box's own limits.
     await page.locator('[data-testid=fft-tool-zoom]').click();
@@ -218,4 +226,5 @@ async function pinch(browser, base) {
 export async function runZoom(browser, base) {
   await gestures(browser, base);
   await pinch(browser, base);
+  await runDragZoom(browser, base);
 }

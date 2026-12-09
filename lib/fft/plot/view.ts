@@ -30,14 +30,14 @@ export interface ViewFrame {
 export type FftWheel = 'hint' | 'zoomX' | 'panX' | 'zoomY' | 'panY';
 
 /**
- * Ctrl+wheel zooms X about the pointer (a touchpad pinch arrives as Ctrl+wheel), Shift+wheel pans X, Alt+wheel zooms
- * Y; Ctrl+Shift+wheel also zooms Y (the plotter's rule) and Alt+Shift+wheel pans Y. A plain wheel only hints.
+ * The plotter's rule over its plot (lib/plotter/wheel.ts `wheelRule`; U8b, D41): Ctrl+wheel zooms X about the pointer
+ * (a touchpad pinch arrives as Ctrl+wheel), Ctrl+Shift+wheel zooms Y, Shift+wheel pans X, Alt+wheel pans Y. A plain
+ * wheel only hints.
  */
 export function fftWheelRule(m: { ctrlKey: boolean; metaKey?: boolean; shiftKey: boolean; altKey: boolean }): FftWheel {
   if (m.ctrlKey || m.metaKey) return m.shiftKey ? 'zoomY' : 'zoomX';
-  if (m.altKey) return m.shiftKey ? 'panY' : 'zoomY';
   if (m.shiftKey) return 'panX';
-  return 'hint';
+  return m.altKey ? 'panY' : 'hint';
 }
 
 const tf = (v: number, log: boolean) => (log ? Math.log10(Math.max(v, 1e-300)) : v);

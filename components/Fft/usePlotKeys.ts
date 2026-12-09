@@ -1,6 +1,7 @@
 // U2b-2 (P49): the plot's keys, split from ./usePlotView (ux.md §8): R Fit, B and Shift+B zoom Back and Forward, T Zoom
 // to tone and Shift+T Zoom to band, and Space held over the plot pans with a drag (the plotter's rule), also when a
-// toolbar button has the focus; elsewhere Space is the page's own. Never while typing in a field.
+// toolbar button has the focus; elsewhere Space is the page's own. Never while typing in a field. U8b (D41): V, H and Z
+// pick the Pointer, Pan and Zoom box tools (the plotter's letters; Ctrl+Z stays undo).
 import { useEffect, type RefObject } from 'react';
 import { keysOff } from './fftStore';
 import type { PlotTool } from './usePlotPointer';
@@ -20,6 +21,7 @@ export function usePlotKeys(
   space: RefObject<boolean>,
   tool: RefObject<PlotTool>,
   canvasRef: RefObject<HTMLCanvasElement | null>,
+  setTool: (t: PlotTool) => void,
 ): void {
   useEffect(() => {
     const canvasCursor = () => {
@@ -43,6 +45,7 @@ export function usePlotKeys(
       if (k === 'r' && !e.shiftKey) a.fit();
       else if (k === 'b') (e.shiftKey ? a.forward : a.back)();
       else if (k === 't') (e.shiftKey ? a.band : a.tone)();
+      else if (!e.shiftKey && (k === 'v' || k === 'h' || k === 'z')) setTool(k === 'v' ? 'pointer' : k === 'h' ? 'pan' : 'zoom');
       else return;
       e.preventDefault();
     };
