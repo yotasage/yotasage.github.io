@@ -467,7 +467,7 @@ Split in three before it started (page steps reach 250–430k tokens):
   Customize… name f₁ and f₂ and list IMD products, not harmonics, THD or HD2/HD3 counted from one tone of the pair; the
   Markers tab's dBc says which tone it is against; check C1 says "segment" on a Welch estimate. **Done when:** on the
   Two-Tone example no harmonic row counts from 11.8 MHz, area `strip` finds every tile equal to its row, and the words
-  check passes in EN and NB.
+  check passes in EN and NB. Also BL326 (the band fix's text in kHz, not raw hertz) and BL327 (the exported legend clear of the reference-line labels in every format).
 - **U8: drag zoom, movable labels, annotations (owner, 2026-12-09:** "the same drag action zoom features as the plotter
   tool", "The text boxes for the harmonics and fundamental should be movable", "Annotations should be possible to add
   same as for the plotter tool"**).** U8a researches and proposes D41–D43 and the code steps ([notes-U8a.md](notes-U8a.md));
