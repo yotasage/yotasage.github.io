@@ -25,7 +25,7 @@ function sample(): PlotsState {
   p = setLegend(p, 'adc-hist', { fx: 0.25, fy: 1 });
   p = setPlotView(p, 'inl:log:A', { panels: { main: { x: [10, 20] }, res: { y: [-1, 1] } } });
   p = setPlotView(p, 'overview:pair', { panels: { time: { x: [1.7e12, 1.7e12 + 3600e3] } } });
-  p = setNotes(p, 'inl:log:A', [{ kind: 'textbox', x: 12, y: 0.1, text: 'look here', subplot: 'main' }]);
+  p = setNotes(p, 'inl:log:A', [{ id: 'n1', kind: 'textbox', x: 12, y: 0.1, text: 'look here', subplot: 'main', color: '', yAxis: 'left' }]);
   return p;
 }
 

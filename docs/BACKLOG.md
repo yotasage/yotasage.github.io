@@ -1,6 +1,6 @@
 # Backlog
 
-Wanted, not scheduled, for every tool on the site. Ids `BL<n>`, never reused (**next free: BL432**; inl-dnl continues at BL400–BL499; fft uses BL300–BL399). When a row is
+Wanted, not scheduled, for every tool on the site. Ids `BL<n>`, never reused (**next free: BL433**; inl-dnl continues at BL400–BL499; fft uses BL300–BL399). When a row is
 scheduled it moves into the tool's plan (for the PCB viewer: [pcb-viewer/plan.md](pcb-viewer/plan.md); for the resistor
 lookup: [resistor/plan.md](resistor/plan.md); for the Smith chart: [smith-chart/plan.md](smith-chart/plan.md); for the
 EM simulation: [em-sim/plan.md](em-sim/plan.md); for the Python playground: [python/plan.md](python/plan.md); for the

@@ -152,7 +152,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | V4a | Views and plot state (engine): `view.ts` (zoom, pan, box, fit, history), `plotState.ts` (session, link, kept settings, undo labels) | Done 2026-12-08 ([notes-V4a.md](notes-V4a.md)) |
 | V4b-1 | Views on every chart (page): zoom, pan, box zoom, fit, Y fit, Back/Forward, the modifier wheel and hint, tools V/H/Z, keys, touch; the Sweep zoomed through the worker; area `plotview`; B-PAN | Done 2026-12-08 ([notes-V4b-1.md](notes-V4b-1.md)) |
 | V4b-2 | Looks (page): stable trace ids and names, the legend in the canvas (hide, colour, drag), Traces ▾, the look undo, session, link and kept settings; exports as on screen | Done 2026-12-08 ([notes-V4b-2.md](notes-V4b-2.md)) |
-| V5a | Annotations (engine): text, arrow and a marker on a code, drawn and hit-tested, in the plot state | Not started |
+| V5a | Annotations (engine): text, arrow and a marker on a code, drawn and hit-tested, in the plot state | Done 2026-12-09 ([notes-V5a.md](notes-V5a.md)) |
 | V5b | Annotations (page): tools, editor, drag, delete, undo, in exports and the report | Not started |
 | V6 | Checks and polish: every area of `npm run ui` on the new layout, all themes, phone, docs | Not started |
 

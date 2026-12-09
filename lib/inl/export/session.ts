@@ -21,6 +21,7 @@ import type { InlEditState, LogSelectionEdit } from '../../../components/Inl/use
 import type { IdealDraft, LinearityEdit, StageEdit } from '../../../components/Inl/stageEdit';
 import type { LogLinks } from '../../../components/Inl/links';
 import type { AdcEdit } from '../../../components/Inl/adcRuns';
+import { readPlotNote } from '../plot/annotateForm';
 import { linkPlots, plotsJson, readLinkPlots, readPlots, type KindLook, type PlotsState } from '../plot/plotState';
 
 export const SESSION_KIND = 'inl-dnl-session';
@@ -270,7 +271,7 @@ export function sessionText(s: Omit<SessionV1, 'kind' | 'v'>): string {
   // V4b-2: the page keeps its looks in the edit (for undo); the file has them once, in `plots`.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { adc, plots: _inEdit, ...edit } = s.edit;
-  const plots = plotsJson(s.plots);
+  const plots = plotsJson(s.plots, readPlotNote);
   const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: { ...edit, ...withAdc(typedAdc(adc)) }, view: s.view, ...(plots ? { plots } : {}) };
   return JSON.stringify(out, null, 1) + '\n';
 }
@@ -289,7 +290,7 @@ export function parseSession(text: string): Parsed<SessionV1> {
     if (o.kind !== SESSION_KIND) bad(`session.kind: ${SESSION_KIND} expected`);
     if (o.v !== 1) bad('session.v: version 1 expected');
     const view = o.view === undefined ? {} : obj(o.view, 'session.view');
-    const plots = readPlots(o.plots);
+    const plots = readPlots(o.plots, readPlotNote);
     return {
       kind: SESSION_KIND, v: 1,
       saved: o.saved === undefined ? '' : str(o.saved, 'session.saved', 40),

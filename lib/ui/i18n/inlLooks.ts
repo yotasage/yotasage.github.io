@@ -1,5 +1,6 @@
 // V4b-2: the INL & DNL analyser's chart looks (the legend in the chart, Traces ▾, the trace names the charts have no
-// words of their own for). English and Norwegian together.
+// words of their own for) and V5a's annotations (their kinds, the marker's label, their undo labels). English and
+// Norwegian together.
 export const en = {
   'inl.trace.band': 'Uncertainty band',
   'inl.trace.bars': 'Error bars',
@@ -17,6 +18,15 @@ export const en = {
   'inl.looks.reset': 'Default looks',
   'inl.looks.legendAuto': 'Legend back in the emptiest corner',
   'inl.looks.help': 'In the chart: a click on a name in the legend hides or shows it, a click on its swatch picks a colour, and the legend can be dragged.',
+  'inl.ann.text': 'text',
+  'inl.ann.arrow': 'arrow',
+  'inl.ann.marker': 'marker',
+  'inl.ann.markerLabel': 'code {code}: {value}',
+  'inl.ann.placeholder': 'Note',
+  'inl.undo.addNote': 'add {what}',
+  'inl.undo.moveNote': 'move {what}',
+  'inl.undo.editNote': 'edit {what}',
+  'inl.undo.deleteNote': 'delete {what}',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -36,4 +46,13 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.looks.reset': 'Standard utseende',
   'inl.looks.legendAuto': 'Forklaringen tilbake i det tomeste hjørnet',
   'inl.looks.help': 'I diagrammet: et klikk på et navn i forklaringen skjuler eller viser det, et klikk på fargeprøven velger en farge, og forklaringen kan dras.',
+  'inl.ann.text': 'tekst',
+  'inl.ann.arrow': 'pil',
+  'inl.ann.marker': 'markør',
+  'inl.ann.markerLabel': 'kode {code}: {value}',
+  'inl.ann.placeholder': 'Notat',
+  'inl.undo.addNote': 'legg til {what}',
+  'inl.undo.moveNote': 'flytt {what}',
+  'inl.undo.editNote': 'rediger {what}',
+  'inl.undo.deleteNote': 'slett {what}',
 };

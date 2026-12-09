@@ -20,7 +20,7 @@ export interface KindLook {
   legend?: LegendPlace;
 }
 
-/** A V5a annotation, opaque here: a plain JSON object with a `kind`. */
+/** An annotation, opaque here: a plain JSON object with a `kind` (V5a's types and checks: annotateForm.ts). */
 export type PlotNote = Readonly<Record<string, unknown>> & { kind: string };
 
 export interface PlotsState<A extends PlotNote = PlotNote> {
@@ -151,9 +151,10 @@ export function readPlots<A extends PlotNote = PlotNote>(v: unknown, readNote: (
 export const emptyPlots = (p: PlotsState<PlotNote> | null | undefined): boolean =>
   !p || (Object.keys(p.views).length === 0 && Object.keys(p.looks).length === 0 && Object.keys(p.notes).length === 0);
 
-/** The session file's `plots` field: a clean copy through the same checks as reading, or undefined when nothing is set. */
-export function plotsJson<A extends PlotNote>(p: PlotsState<A> | null | undefined): PlotsState<A> | undefined {
-  return p ? readPlots<A>(JSON.parse(JSON.stringify(p)), (n) => plainNote(n) as A | null) : undefined;
+/** The session file's `plots` field: a clean copy through the same checks as reading (`readNote`: V5a's annotate.ts
+ * `readPlotNote`, else `plainNote`), or undefined when nothing is set. */
+export function plotsJson<A extends PlotNote>(p: PlotsState<A> | null | undefined, readNote: (n: unknown) => PlotNote | null = plainNote): PlotsState<A> | undefined {
+  return p ? readPlots<A>(JSON.parse(JSON.stringify(p)), (n) => readNote(n) as A | null) : undefined;
 }
 
 // ── The settings link's short form ─────────────────────────────────────────────────────────────────────────────
