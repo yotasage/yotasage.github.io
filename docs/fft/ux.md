@@ -90,7 +90,7 @@ palette and the handlers read:
 
 ## 9. Accessibility (U6)
 
-The plotter's §11: visible focus on every stop, the tab order toolbar → Data & Setup → plot → Results → dock → status
-line; the plot is a tab stop whose arrows move the active cursor; a text alternative listing the tone, the metrics and
+The plotter's §11: visible focus on every stop, the tab order (title bar →) toolbar → Data & Setup → headline strip → plot → Results →
+dock → status line (U6b-1: the strip, the stage's first row, reads between Data & Setup and the plot); the plot is a tab stop whose arrows move the active cursor; a text alternative listing the tone, the metrics and
 the harmonics; a polite live region for the cursor readout at most once a second; dialogs take and give back focus and
 close on Escape (P39); axe-core with no serious or critical issue in every state of the screenshot matrix.

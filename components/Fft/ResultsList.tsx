@@ -9,6 +9,7 @@
 // the rail leaves the "HD2 / HD3" row out; the results exports keep both. U4d-1 (D38): each row has a pin that puts its
 // figure on the headline strip above the plot, or takes it off (one undo entry; ./HeadlineStrip); a strip tile points
 // back at its row (the same value, a click flashes the row).
+import { HEADLINE_METRICS } from '../../lib/fft/plotSummary';
 import type { ReactNode } from 'react';
 import type { AnalysisResult, MetricValue } from '../../lib/fft/types';
 import { conventionWords, metricText, type Words } from '../../lib/fft/resultsWords';
@@ -30,7 +31,7 @@ export interface ResultsListProps {
 }
 
 /** The headline figures in the rail's order (design.md §3; the chips follow it). */
-export const HEADLINE_METRICS = ['M-SNR', 'M-SNDR', 'M-ENOB', 'M-SFDR', 'M-THD', 'M-FUND'] as const;
+export { HEADLINE_METRICS };
 const HEADLINE = new Set<string>(HEADLINE_METRICS);
 /** Figures whose home is elsewhere on the page (D36): HD2 and HD3 in the dock's Harmonics table. Exports keep them. */
 const NOT_IN_RAIL = new Set<string>(['M-HD2']);

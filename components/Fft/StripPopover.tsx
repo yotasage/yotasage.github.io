@@ -354,7 +354,7 @@ export default function StripPopover({ store, result, band, fig, anchor, onClose
 
   return (
     <div {...common} role="dialog" aria-label={t('fft.strip.customizeTitle')} data-testid="fft-strip-panel">
-      <h3 className={s.title}>{t('fft.strip.customizeTitle')}</h3>
+      <h2 className={s.title}>{t('fft.strip.customizeTitle')}</h2>
       <fieldset className={s.presets}>
         <legend className={s.legend}>{t('fft.strip.presets')}</legend>
         {[...STRIP_PRESETS, ...(preset === 'custom' ? (['custom'] as const) : [])].map((p) => (

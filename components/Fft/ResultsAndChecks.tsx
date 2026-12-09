@@ -123,6 +123,8 @@ export default function ResultsAndChecks({
             type="text"
             className={`${styles.input} ${styles.inputSmall}`}
             placeholder={t('fft.results.setupName')}
+            aria-label={t('fft.results.setupNameLabel')}
+            data-testid="fft-setup-name"
             value={presetName}
             onChange={(e) => setPresetName(e.target.value)}
           />

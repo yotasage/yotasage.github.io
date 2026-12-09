@@ -2,6 +2,7 @@
 // tabs, the plotter's PlSelect for unit, scale, X axis and style, the spectrum's overlays behind "Show ▾", the Time
 // tab's "Windowed" and the Window tab's Shape | Response and "Compare with" inline. Which home each control finally gets
 // is U4's.
+import type { FocusEvent, KeyboardEvent } from 'react';
 import type { PlotTabId, PlotThemeId, ResolvedWindowKind, SpectrumScale, YAxisUnit } from '../../lib/fft/types';
 import { WINDOW_CATALOGUE } from '../../lib/dsp/windows';
 import { useI18n } from '../../lib/ui/i18n';
@@ -65,14 +66,38 @@ export default function PlotToolbar(p: PlotToolbarProps) {
     </label>
   );
 
+  // U6b-1 (P38): WAI-ARIA tabs with manual activation (a view change is an undo entry, and Window opens the dock):
+  // the arrow keys (Up and Down in the phone's column), Home and End move the focus among the tabs, Enter or Space
+  // chooses; only the chosen tab is a Tab stop. The plot is their panel (PlotStage `fft-plot-panel`, not on a phone).
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const list = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+    const i = list.indexOf(document.activeElement as HTMLButtonElement);
+    if (i < 0) return;
+    const n = list.length;
+    const k = e.key;
+    const j = k === 'ArrowRight' || k === 'ArrowDown' ? (i + 1) % n : k === 'ArrowLeft' || k === 'ArrowUp' ? (i - 1 + n) % n : k === 'Home' ? 0 : k === 'End' ? n - 1 : -1;
+    if (j < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    list.forEach((b, x) => (b.tabIndex = x === j ? 0 : -1));
+    list[j].focus();
+  };
+  // Leaving the tabs without choosing makes the chosen tab the Tab stop again.
+  const onBlur = (e: FocusEvent<HTMLDivElement>) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]').forEach((b) => (b.tabIndex = b.getAttribute('aria-selected') === 'true' ? 0 : -1));
+  };
   const views = (
-    <div className={`${r.seg} ${p.viewsHost ? r.segColumn : ''}`} role="tablist" aria-label={t('fft.toolbar.tabs')}>
+    <div className={`${r.seg} ${p.viewsHost ? r.segColumn : ''}`} role="tablist" aria-label={t('fft.toolbar.tabs')} aria-orientation={p.viewsHost ? 'vertical' : 'horizontal'} onKeyDown={onKeyDown} onBlur={onBlur}>
       {tabs.map((tb) => (
         <button
           key={tb.id}
+          id={`fft-plot-tab-${tb.id}`}
           type="button"
           role="tab"
           aria-selected={p.plotTab === tb.id}
+          aria-controls={p.viewsHost ? undefined : 'fft-plot-panel'}
+          tabIndex={p.plotTab === tb.id ? 0 : -1}
           className={r.segItem}
           data-testid={`fft-plot-tab-${tb.id}`}
           onClick={() => p.onTab(tb.id)}

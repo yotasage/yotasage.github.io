@@ -60,7 +60,11 @@ export default function ToolbarMenu({ label, title, testId, children, alignEnd, 
           aria-label={title}
           className={`${r.menuPanel} ${alignEnd ? r.menuEnd : ''}`}
           data-testid={`${testId}-panel`}
-          onClick={closeOnPick ? (e) => { if ((e.target as HTMLElement).closest('button')) setOpen(false); } : undefined}
+          onClick={closeOnPick ? (e) => {
+            if (!(e.target as HTMLElement).closest('button')) return;
+            setOpen(false);
+            btn.current?.focus(); // U6b-1: the picked item goes with the panel; the focus goes back to the button
+          } : undefined}
         >
           {children}
         </div>

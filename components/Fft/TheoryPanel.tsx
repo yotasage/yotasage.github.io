@@ -55,7 +55,7 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
       <div className={styles.theorySection}>
         <h2>{t('fft.theory.s1Title')}</h2>
         <p>{t('fft.theory.s1Body')}</p>
-        <div className={styles.formulaBox}>
+        <div className={styles.formulaBox} tabIndex={0}>
           <KatexSpan
             text={String.raw`S_2 = \sum_{n=0}^{N-1} w[n]^2,\qquad P[k] = \frac{c_k}{N S_2}\left|\sum_{n=0}^{N-1} w[n] x[n] e^{-j 2\pi k n / N}\right|^2`}
             displayMode
@@ -80,13 +80,13 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
           {t('fft.theory.s2Body')} {bib.cite('IEEE1241')} {bib.cite('IEEE1057')}{' '}
           {bib.cite('KesterMT003')}
         </p>
-        <div className={styles.formulaBox}>
+        <div className={styles.formulaBox} tabIndex={0}>
           <KatexSpan
             text={String.raw`\text{SNDR} = 10\log_{10}\!\left(\frac{P_{\text{sig}}}{P_{\text{noise}} + P_{\text{harm}}}\right),\qquad \text{ENOB} = \frac{\text{SNDR} - 1.7609}{6.0206}`}
             displayMode
           />
         </div>
-        <div className={styles.formulaBox}>
+        <div className={styles.formulaBox} tabIndex={0}>
           <KatexSpan
             text={String.raw`\text{FoM}_W = \frac{P}{2^{\text{ENOB}}\cdot 2\,\text{BW}},\qquad \text{FoM}_S = \text{SNDR} + 10\log_{10}\!\left(\frac{\text{BW}}{P}\right)`}
             displayMode
@@ -102,7 +102,7 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
           <section key={m.id} id={theoryPartId(m.id)} className={styles.theoryMetric} data-metric={m.id} aria-labelledby={`${theoryPartId(m.id)}-h`}>
             <h3 id={`${theoryPartId(m.id)}-h`} tabIndex={-1}>{metricText(m, say).label}</h3>
             <p>{metricDescription(m, say)}</p>
-            <div className={styles.formulaBox}>
+            <div className={styles.formulaBox} tabIndex={0}>
               <KatexSpan text={m.formulaTex} displayMode />
             </div>
             {conventionWords(m, say) && (
@@ -124,7 +124,7 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
         <p>
           {t('fft.theory.s3Body')} {bib.cite('Harris1978')} {bib.cite('AN9675')} {t('fft.theory.s3Tab')}
         </p>
-        <div className={styles.tableScroll}>
+        <div className={styles.tableScroll} tabIndex={0} role="group" aria-label={t('fft.theory.s3Title')}>
           <table className={styles.table}>
             <thead>
               <tr>
@@ -153,7 +153,7 @@ export default function TheoryPanel({ references, metrics, at, nonce }: TheoryPa
       <div className={styles.theorySection}>
         <h2>{t('fft.theory.s4Title')}</h2>
         <p>{t('fft.theory.s4Body')}</p>
-        <div className={styles.formulaBox}>
+        <div className={styles.formulaBox} tabIndex={0}>
           <KatexSpan
             text={String.raw`|e_{\text{${t('fft.theory.tex.linear')}}}| \le \frac{h^2}{8}\max|x''(t)|,\qquad |e_{\text{${t('fft.theory.tex.cubic')}}}| \le \frac{5\,h^4}{384}\max|x^{(4)}(t)|`}
             displayMode

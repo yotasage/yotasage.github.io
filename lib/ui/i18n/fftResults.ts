@@ -77,6 +77,7 @@ export const en = {
   'fft.table.atDc': 'at DC',
   'fft.table.atNyquist': 'at Nyquist',
   'fft.results.setupName': 'Setup name…',
+  'fft.results.setupNameLabel': 'Name of the setup to save',
   'fft.results.setupOf': '{name} setup',
   'fft.results.deleteSetup': 'Delete {name}',
   'fft.results.infoFor': 'Formula and convention for {name}',

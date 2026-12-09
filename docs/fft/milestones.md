@@ -400,7 +400,7 @@ Split in three before it started (page steps reach 250–430k tokens):
     alternative (tone, metrics, harmonics) and a polite live region at most once a second (P37), the plot tabs as real
     tabs (P38), the compare checkbox's name (P40) and the setups' name field's, dialogs take and give back focus and
     close on Escape (P39). **Done when:** axe-core finds no serious or critical issue in any state of the screenshot
-    matrix, and a keyboard-only walk reaches every control of the inventory in the ux.md order.
+    matrix, and a keyboard-only walk reaches every control of the inventory in the ux.md order. **Done** ([notes-U6b-1.md](notes-U6b-1.md)).
   - **U6b-2: contrast and the NB matrix.** Contrast ratios in Dark, Light and High Contrast as the plotter's U6b,
     covering the strip, its limits, the collapsed tab and the meter view, and the selected starter button in Light; the
     screenshot matrix in NB looked through. **Done when:** every text and focus-ring pair meets its ratio (4.5:1 text,

@@ -224,6 +224,19 @@
   outline-offset: -2px;
 }
 
+/* U6b-1 (P37): the plot's live region, read by screen readers and not seen. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* U3c: the pointer on a hover badge (a click pins a marker there). */
 .curCanvas[data-pin='1'] {
   cursor: pointer !important;

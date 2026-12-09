@@ -77,6 +77,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.table.atDc': 'ved DC',
   'fft.table.atNyquist': 'ved Nyquist',
   'fft.results.setupName': 'Navn på oppsettet…',
+  'fft.results.setupNameLabel': 'Navn på oppsettet som lagres',
   'fft.results.setupOf': 'Oppsett for {name}',
   'fft.results.deleteSetup': 'Slett {name}',
   'fft.results.infoFor': 'Formel og konvensjon for {name}',

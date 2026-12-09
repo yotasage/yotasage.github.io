@@ -192,6 +192,8 @@ export default function FftShell(p: FftShellProps) {
             className={shell.dockPanel}
             role="tabpanel"
             aria-labelledby={`fft-dock-tab-${dockTab}`}
+            // U6b-1 (axe scrollable-region-focusable): a tab that holds only a table scrolls by keys from here.
+            tabIndex={0}
             data-testid="fft-dock-panel"
             data-tab={dockTab}
           />

@@ -24,7 +24,7 @@ export interface TheoryDrawerProps {
 
 export default function TheoryDrawer({ references, metrics, at, nonce, wide, onWide, onClose }: TheoryDrawerProps) {
   const { t } = useI18n();
-  const asideRef = useRef<HTMLElement>(null);
+  const asideRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   // Each opening: from the title bar the top of the panel. The focus goes inside at once (the title), so Escape
@@ -36,7 +36,7 @@ export default function TheoryDrawer({ references, metrics, at, nonce, wide, onW
   }, [at, nonce]);
   const wideLabel = wide ? t('fft.theory.narrow') : t('fft.theory.wide');
   return (
-    <aside
+    <div
       ref={asideRef}
       id="fft-theory"
       className={`${shell.theory} ds-no-print`}
@@ -66,6 +66,6 @@ export default function TheoryDrawer({ references, metrics, at, nonce, wide, onW
           <TheoryPanel references={references} metrics={metrics} at={at} nonce={nonce} />
         </div>
       </div>
-    </aside>
+    </div>
   );
 }

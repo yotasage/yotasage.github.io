@@ -52,6 +52,9 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   (C1, C10, C5, C6, C8, C13) or null, `coherentN` (nearest N from N/2 with whole cycles by D7's rule, through
   dsp/coherent.ts), `snapN` (that, else the cycles rounded), `analysisFs`, `FixId`, `CheckFix`, `FixContext`. Test
   `checkFixes.test.ts` (each fix re-analysed clears its check; the named undo labels).
+- [plotSummary.ts](../../lib/fft/plotSummary.ts) (2.7, U6b-1, P37): the plot's text alternative (`plotSummary`:
+  the tone, the rail's `HEADLINE_METRICS` rows through `metricText`, the harmonics as the dock's table, the keys); see
+  [modules-page-a11y.md](modules-page-a11y.md).
 - [resultsWords.ts](../../lib/fft/resultsWords.ts) (6.9, U4b-1, D35, P6, P17): the results rail's words, framework-free
   with the words as `t` (`Words`): `conditionsLines(result, t)` (the conditions under Results, a line each: data, the
   estimator with N and fs, Welch's segments, overlap and detrend, the CZT zoom for the plot only, the window and

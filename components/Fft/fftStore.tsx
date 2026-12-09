@@ -150,7 +150,8 @@ export function useSliderGestures(store: FftStore, blocked: { current: boolean }
   }, [store, blocked]);
 }
 
-/** The Undo and Redo buttons, each with its entry's label in the tooltip (ux.md §3; U1c moves them to the toolbar). */
+/** The Undo and Redo buttons, each with its entry's label in the tooltip (ux.md §3; U1c moves them to the toolbar). U6b-1:
+ *  named by their text (axe label-content-name-mismatch in Norwegian); the tooltip, their description, says the step. */
 export function UndoRedo() {
   const { t } = useI18n();
   const store = useStore();
@@ -165,24 +166,22 @@ export function UndoRedo() {
         className={`${styles.btn} ${styles.btnSmall}`}
         disabled={!undo}
         title={undoTitle}
-        aria-label={undoTitle}
         aria-keyshortcuts="Control+Z"
         data-testid="fft-undo"
         onClick={() => store.dispatch({ type: 'undo' })}
       >
-        ↶ {t('fft.undo.undo')}
+        <span aria-hidden="true">↶</span> {t('fft.undo.undo')}
       </button>
       <button
         type="button"
         className={`${styles.btn} ${styles.btnSmall}`}
         disabled={!redo}
         title={redoTitle}
-        aria-label={redoTitle}
         aria-keyshortcuts="Control+Shift+Z Control+Y"
         data-testid="fft-redo"
         onClick={() => store.dispatch({ type: 'redo' })}
       >
-        ↷ {t('fft.undo.redo')}
+        <span aria-hidden="true">↷</span> {t('fft.undo.redo')}
       </button>
     </>
   );

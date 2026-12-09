@@ -3,6 +3,7 @@
 // holds the rest of the toolbar: the view's choices, Show, the tools and view buttons, Export); Data & Setup, Results
 // and the dock are bottom sheets over the plot, one at a time, opened from the bottom bar. The plotter's sheet code
 // names its own panes, words and test ids, so the FFT keeps this small copy on the plotter's `sheetAfterSwipe`.
+import { DIALOG_FOCUSABLE } from './useDialogFocus';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode, Ref } from 'react';
 import { FFT_SHELL } from '../../lib/fft/layout';
@@ -199,6 +200,12 @@ export function PhoneTopBar({ views, toolbar, exports }: { views: Ref<HTMLDivEle
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  // U6b-1 (P39): opened, the focus goes to More's first control (Escape or an acting button give it back to More).
+  useEffect(() => {
+    if (open) panel.current?.querySelector<HTMLElement>(DIALOG_FOCUSABLE)?.focus({ preventScroll: true });
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -244,8 +251,13 @@ export function PhoneTopBar({ views, toolbar, exports }: { views: Ref<HTMLDivEle
           aria-label={t('fft.phone.moreTip')}
           className={shell.phoneMorePanel}
           data-testid="fft-phone-more-panel"
+          ref={panel}
           hidden={!open}
-          onClick={(e) => { if (acts(e)) setOpen(false); }}
+          onClick={(e) => {
+            if (!acts(e)) return;
+            setOpen(false);
+            btn.current?.focus({ preventScroll: true });
+          }}
         >
           <div ref={toolbar} className={shell.toolbarPlot} />
           <div ref={exports} className={shell.toolbarExports} role="group" aria-label={t('fft.shell.exports')} />

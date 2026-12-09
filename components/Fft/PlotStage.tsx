@@ -5,7 +5,7 @@
 // the hover outside React (./usePlotHover), the legend (./PlotLegend), the view bar and the exports (./PlotExports);
 // this file builds the scene for the view and draws it. U3c: the pinned markers (./usePlotMarkers) and the
 // band chips (./PlotChips; U4d-1: the headline figures are the strip above the plot, ./HeadlineStrip).
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { PlotTabId } from '../../lib/fft/types';
 import type { ViewScene } from '../../lib/fft/plot/scene';
@@ -26,6 +26,9 @@ import p from '../../styles/FftPlot.module.css';
 import { WindowFigures } from './lazy';
 import { into } from './portal';
 import PlotToolbar from './PlotToolbar';
+import { usePlotLive } from './usePlotLive';
+import { plotSummary } from '../../lib/fft/plotSummary';
+import type { Words } from '../../lib/fft/resultsWords';
 import type { PlotStageProps } from './plotStageTypes';
 
 export type { PlotHosts, PlotStageProps, WindowViewId } from './plotStageTypes';
@@ -43,7 +46,7 @@ export default function PlotStage(props: PlotStageProps) {
   const canvasH = hosts ? Math.max(200, boxH) : Math.max(320, Math.min(540, Math.round(canvasW * 0.62)));
   const isCzt = result.setup.estimator === 'czt';
   const onSpectrum = plotTab === 'spectrum';
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { baseView, scene, view, legend, sceneMod, failed, shade, words, hidden, plotArea } = usePlotScene(props, canvasW, canvasH);
 
   // U2b-1: the gestures draw a scene for their limits outside React (one per animation frame).
@@ -149,6 +152,15 @@ export default function PlotStage(props: PlotStageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, sceneMod, canvasW, canvasH, shade, hosts, dpr]);
 
+  // U6b-1 (P37): the canvas's name and text alternative (the tone, the rail's headline figures, the harmonics, the
+  // keys), renewed with the result, the view or the language; the live region says the cursors' or hover's readout.
+  const title = scene?.figure.title ?? '';
+  const summary = useMemo(() => plotSummary(result, t as Words, title, t('fft.cursor.canvas')), [result, title, locale]); // eslint-disable-line react-hooks/exhaustive-deps
+  const liveRef = useRef<HTMLDivElement>(null);
+  usePlotLive(liveRef, hosts?.readout ?? null, t('fft.plot.hoverEmpty'));
+  // P38: the plot is the view tabs' panel, except on a phone, where the views are a menu.
+  const panel = hosts?.views ? {} : { id: 'fft-plot-panel', role: 'tabpanel', 'aria-labelledby': `fft-plot-tab-${plotTab}` };
+
   const dock = hosts?.dock;
   const onTab = (tab: PlotTabId) => {
     hover.clear();
@@ -188,6 +200,7 @@ export default function PlotStage(props: PlotStageProps) {
         <div
           ref={wrapRef}
           className={`${styles.canvasWrap} ${hosts ? styles.canvasFill : ''}`}
+          {...panel}
           data-testid="fft-plot"
           data-tab={plotTab}
           data-view={plotTab === 'window' ? windowView : ''}
@@ -204,7 +217,18 @@ export default function PlotStage(props: PlotStageProps) {
           data-xlabel={scene ? (scene.sub.xLabel ?? scene.layout.xLabel) : ''}
           data-ylabel={scene?.sub.yLeftLabel ?? ''}
         >
-          <canvas ref={canvasRef} className={`${styles.plotCanvas} ${p.curCanvas}`} tabIndex={0} aria-label={t('fft.cursor.canvas')} {...touch} />
+          <canvas
+            ref={canvasRef}
+            className={`${styles.plotCanvas} ${p.curCanvas}`}
+            tabIndex={0}
+            role="application"
+            aria-label={t('fft.a11y.plot', { title: title || t('fft.plot.stage') })}
+            aria-describedby="fft-plot-summary"
+            data-testid="fft-canvas"
+            {...touch}
+          />
+          <div id="fft-plot-summary" hidden data-testid="fft-plot-summary">{summary}</div>
+          <div ref={liveRef} className={p.srOnly} role="status" aria-live="polite" aria-atomic="true" data-testid="fft-plot-live" />
           <div ref={cursors.overlayRef} className={p.cursors} hidden data-testid="fft-cursors" aria-hidden="true">
             <span className={p.curBand} />
             <span className={p.curLine} />

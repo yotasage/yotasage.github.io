@@ -12,6 +12,8 @@ when it passed 40 kB (every line kept):
   Theory, the Window figures, the lazy parts and the waits.
 - [modules-page-phone.md](modules-page-phone.md): the phone layout (U5a), touch on the plot (U5b-1) and the 40 px
   targets and stacked tables (U5b-2).
+- [modules-page-a11y.md](modules-page-a11y.md): keyboard and screen readers (U6b-1): the plot's tab stop, text
+  alternative and live region, the tabs, names, dialogs' focus and the Tab order.
 - Below: the styles and the words.
 
 ## Styles and words

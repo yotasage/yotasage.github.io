@@ -499,6 +499,14 @@
   animation: shellSlide var(--pl-dur-slow) var(--pl-ease);
 }
 
+/* U6b-1 (axe link-in-text-block): the Theory's citations and links inside its prose are underlined, so they do not
+   stand out by colour alone. */
+.theory a[href] {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
 .theory[data-wide] {
   width: 100%;
   border-left: 0;

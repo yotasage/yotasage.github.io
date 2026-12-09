@@ -62,6 +62,15 @@ export const en = {
   'fft.plot.winAtF0Tip': 'The window\'s response drawn around the fundamental: a tone\'s leakage skirt lies on it',
   // U6a-1 (P41): the plot's region and the windows' catalogue names (lib/dsp/windows.ts; `windowLabel`, `windowShortName`).
   'fft.plot.stage': 'Plot stage',
+  // U6b-1 (P37): the plot's name, its text alternative (lib/fft/plotSummary.ts) and the live region's words.
+  'fft.a11y.plot': 'Plot: {title}',
+  'fft.a11y.tone': 'Tone at {f}, {level}.',
+  'fft.a11y.noTone': 'No tone found.',
+  'fft.a11y.figures': 'Figures: {list}.',
+  'fft.a11y.harmonics': 'Harmonics: {list}.',
+  'fft.a11y.noHarmonics': 'No harmonics measured.',
+  'fft.a11y.leftOut': 'left out',
+  'fft.a11y.more': 'and {n} more',
   'fft.wname.auto': 'Auto',
   'fft.wname.rectangular': 'Rectangular (Dirichlet)',
   'fft.wname.hann': 'Hann',

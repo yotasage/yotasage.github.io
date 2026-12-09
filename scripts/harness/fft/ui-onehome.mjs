@@ -60,8 +60,9 @@ const HOMES = [
   { kind: 'control', finding: 'P2', name: 'coherence: "Snap to integer cycles", "Coherent setup…" and the Simulation setup link in the coherence home in Record', keys: ['fft-snap', 'fft-open-coherent', 'fft-simsetup-link'], home: 'Setup: record' },
 ];
 
-/** In the page: every visible control inside the shell as [key, place]. */
-export function controlsInPage() {
+/** In the page: every visible control inside the shell as [key, place]; with `active` (U6b-1's keyboard walk) only the
+ *  element that has the focus, wherever it is, by the same rule. */
+export function controlsInPage(active = false) {
   const PLACES = { 'fft-show-menu-panel': 'Show menu', 'fft-export-menu-panel': 'Export menu', 'fft-results-list': 'Results list', 'fft-checks': 'Checks',
     'fft-results-pane': 'Results', 'fft-dock': 'Dock', 'fft-toolbar-row': 'Toolbar', 'fft-status-line': 'Status line', 'fft-title-bar': 'Title bar',
     'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-legend': 'Plot legend', 'fft-compare': 'Dock: Compare', 'fft-cursors-tab': 'Dock: Cursors', 'fft-markers-tab': 'Dock: Markers', 'fft-chips': 'Plot chips', 'fft-strip': 'Headline strip', 'fft-theory': 'Theory panel' };
@@ -69,8 +70,8 @@ export function controlsInPage() {
   const txt = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const shell = document.querySelector('[data-testid=fft-shell]');
   const out = [];
-  for (const e of shell.querySelectorAll('button, input, select, textarea, a[href], [role=button], [role=tab], [role=combobox], [role=switch], [role=checkbox], [role=slider], [role=radio]')) {
-    if (e.closest('[role=listbox]') || e.type === 'file' || !vis(e)) continue; // a list's options; the file input is opened by its drop zone
+  for (const e of active ? [document.activeElement].filter((x) => x && x !== document.body) : shell.querySelectorAll('button, input, select, textarea, a[href], [role=button], [role=tab], [role=combobox], [role=switch], [role=checkbox], [role=slider], [role=radio]')) {
+    if (e.closest('[role=listbox]') || e.type === 'file' || (!active && !vis(e))) continue; // a list's options; the file input is opened by its drop zone
     if (e.closest('[data-testid=fft-theory-content]')) continue; // the Theory text's citations and reference links (U1c-3b)
     let key = e.dataset.testid || e.id || '';
     if (key === 'fft-dataset-name') key += ` "${e.title}"`;
