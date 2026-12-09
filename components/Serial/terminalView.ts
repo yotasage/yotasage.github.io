@@ -863,8 +863,24 @@ export class TerminalView {
       if (row >= m.end) return { line: m.end - 1, col: LINE_END };
       line = Math.max(m.first, row);
     }
-    const r = this.prevFrom >= 0 ? this.pool[row - this.prevFrom] : undefined;
-    const left = r && !r.el.hidden && r.line === line ? r.x.getBoundingClientRect().left : this.p.layer.getBoundingClientRect().left;
+    // The text's edge is a drawn row's, past the time column: until the next frame after a resize (prevFrom −1) the
+    // layer's edge took the line's last word (D215).
+    let r = this.prevFrom >= 0 ? this.pool[row - this.prevFrom] : undefined;
+    if (!r || r.el.hidden || r.line !== line) {
+      r = undefined;
+      let any: RowEl | undefined;
+      for (let i = 0; i < this.count; i++) {
+        const q = this.pool[i];
+        if (q.el.hidden) continue;
+        if (q.line === line) {
+          r = q;
+          break;
+        }
+        if (!any && (q.t.textContent || !this.fmt)) any = q;
+      }
+      r ??= any;
+    }
+    const left = r ? r.x.getBoundingClientRect().left : this.p.layer.getBoundingClientRect().left;
     const cells = (clientX - left) / this.cw;
     if (cells < 0 || !m.has(line)) return { line, col: 0 };
     return { line, col: colAtCell(m.text(line), cells) };
@@ -881,8 +897,9 @@ export class TerminalView {
     // the scroll the browser makes for a size change comes before the ResizeObserver's call: take the size first
     if (st && Math.abs(this.p.scroller.clientHeight - st.win.viewport) >= 1) this.resize();
     // S5c3: a scroll the browser makes as the scroller changes size (the values strip, a bar or the window) is not
-    // the visitor leaving the end: a view that followed goes on following (else the fire hose stops on screen)
-    if (st && performance.now() - this.resizedAt < RESIZE_GRACE_MS) {
+    // the visitor leaving the end: a view that followed goes on following (else the fire hose stops on screen); one
+    // paused meanwhile (a jump, a click) stays where it was put (D216)
+    if (st && st.win.following && performance.now() - this.resizedAt < RESIZE_GRACE_MS) {
       if (st.win.follow()) this.invalidate();
       return;
     }
