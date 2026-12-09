@@ -10,7 +10,6 @@ import type { PlotThemeChoice, SiteShade } from '../../plotter/types';
 import { canvasFigure } from '../../plotter/render/base';
 import { drawDisplayList } from '../../plotter/scene/canvas';
 import { toDisplayList } from '../../plotter/scene/display';
-import { MONO_FONT } from '../../plotter/render/ctx';
 import { traceLength, traceTimeAt } from '../../plotter/traceData';
 import { buildFftFigure, type FftFigure, type FftView, type FigureWords } from './figure';
 // U2a-3b: the figure's English words come with this chunk (not the first load).
@@ -25,6 +24,9 @@ export { sceneLegend, type LegendLook, type LegendSeries } from './legend';
 // U8b (D41): drag zoom's geometry (./drag), part of this chunk so the first load does not carry it.
 export { axisStripAt, boxOutView, dragZoomAxes, dragZoomFrom, dragZoomView, DRAG_PX, type DragFrom, type DragRect, type DragZoom } from './drag';
 export { pinnedAt, pinnedPlaces, PIN_HIT_PX, type PinnedPlace } from './pinMarks';
+// U8c (D42): the callouts' boxes for the page's drag (./labelMarks), part of this chunk.
+export { dragLabel, labelAt, labelPlaces, LABEL_HIT_PX, type LabelPlace } from './labelMarks';
+import { captionMeasure } from './labelMarks';
 export { binAtPx, binsInView, cursorAt, cursorMarks, CURSOR_GRIP_PX, levelText, type CursorKey, type CursorLine, type CursorMarks, type CursorPlace } from './cursorMarks';
 import type { ViewLimits } from '../state/doc';
 
@@ -42,31 +44,8 @@ export interface FftScene extends FftFigure {
   sub: SubplotRect;
 }
 
-let measureCtx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null | undefined;
-const widths = new Map<string, number>();
-
-/** The width of `text` in the plotter's marker caption font (monospace, weight 600) at `px`, measured on a canvas. */
-function measure(text: string, px: number): number {
-  const key = `${px}\u0000${text}`;
-  const hit = widths.get(key);
-  if (hit !== undefined) return hit;
-  if (measureCtx === undefined) {
-    measureCtx =
-      typeof OffscreenCanvas !== 'undefined'
-        ? new OffscreenCanvas(1, 1).getContext('2d')
-        : typeof document !== 'undefined'
-          ? document.createElement('canvas').getContext('2d')
-          : null;
-  }
-  let w = text.length * px * 0.6;
-  if (measureCtx) {
-    measureCtx.font = `600 ${px}px ${MONO_FONT}`;
-    w = measureCtx.measureText(text).width;
-  }
-  if (widths.size > 4000) widths.clear();
-  widths.set(key, w);
-  return w;
-}
+/** The caption font's width on a canvas (./labelMarks, which the page's callout drag measures with too). */
+const measure = captionMeasure;
 
 const analogOf = (layout: PlotLayout): SubplotRect => layout.subplots.find((s) => s.kind === 'analog') ?? layout.subplots[0];
 

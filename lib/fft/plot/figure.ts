@@ -394,6 +394,7 @@ export function buildFftFigure(result: AnalysisResult, view: FftView, words: Fig
         curves: part.curves ?? part.traces.filter((t) => t.config.yAxis === 'left'),
         refLines: part.refLines,
         legend: part.showLegend ? visible.map((t) => t.config.label) : [],
+        moved: freqAxis ? view.labels : undefined,
       },
       priority,
     );

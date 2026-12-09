@@ -63,6 +63,11 @@ export interface FftView {
    * export look's cursor colours, used when only one cursor is placed.
    */
   cursors?: { a?: number; b?: number; colours?: { a: string; b: string } };
+  /**
+   * U8c (D42): the tab's moved callouts by the figure's marker id (`f0`, `H3`, `pin-m1`, …): the box's top-left minus
+   * its pin in CSS px. Placed first, clamped inside the plot, never hidden, with a solid leader (Spectrum, Integrated noise).
+   */
+  labels?: Readonly<Record<string, readonly [number, number]>>;
 }
 
 /** U3c: a pinned marker as the figure draws it. */

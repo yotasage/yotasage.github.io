@@ -191,9 +191,10 @@ function markerItems(fig: SceneFigure, out: DisplayItem[]): void {
     const ax = Math.max(bx, Math.min(bx + boxW, px));
     const ay = Math.max(by, Math.min(by + boxH, py));
     // The leader runs from the marker to the box's nearest point: dashed when the label was moved off its default
-    // place (both offsets set, as computeMarkerLabelRect places it), solid at the default place.
-    const moved = Number.isFinite(m.labelDx) && Number.isFinite(m.labelDy);
-    out.push(line(px, py, ax, ay, moved ? { color: pin, width: 1.1, dash: [3, 2] } : { color: pin, width: 1.1 }));
+    // place (both offsets set, as computeMarkerLabelRect places it), solid at the default place, unless the marker
+    // says which (leaderDash).
+    const dashed = m.leaderDash ?? (Number.isFinite(m.labelDx) && Number.isFinite(m.labelDy));
+    out.push(line(px, py, ax, ay, dashed ? { color: pin, width: 1.1, dash: [3, 2] } : { color: pin, width: 1.1 }));
     out.push({ k: 'rrect', x: bx, y: by, w: boxW, h: boxH, r: 4, fill: th.legendBg, stroke: { color: m.color || th.legendBorder, width: 1.1 } });
     out.push(text(caption, bx + 6, by + boxH / 2, CAPTION, th.fg, 'left'));
   }

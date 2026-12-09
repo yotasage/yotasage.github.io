@@ -15,6 +15,7 @@ import {
   isRecord,
   legacyWorkspace,
   checkBinGrid,
+  dropPinLabels,
   sanitizeCursors,
   sanitizeMarkers,
   sanitizePlot,
@@ -197,6 +198,11 @@ export function docFromLink(doc: FftDoc, link: DecodedLink): Partial<FftDoc> {
     out.markers = link.marks.markers;
     out.cursors = link.marks.cursors;
     out.binGrid = link.marks.grid;
+    // U8c (D42): the link holds no callout places; the pinned markers' ones go with the markers it replaces.
+    if (doc.labels) {
+      const labels = dropPinLabels(doc.labels, new Set());
+      if (labels !== doc.labels) out.labels = labels;
+    }
   }
   return out;
 }

@@ -3,6 +3,8 @@
 // `labelDx`/`labelDy` so that no two callouts overlap, none clips at the plot's edges, none covers a floor's label or
 // the legend, and each keeps clear of the curve under it where it can (the spectrum's noise). Markers are placed in
 // priority order; a callout with no free place is hidden (its pin stays; the tables and the hover still read it).
+// U8c (D42): the callouts the visitor moved are placed first, at their offset from the pin clamped inside the plot and
+// never hidden, with a solid leader (`leaderDash: false`); the automatic ones keep clear of them, their leaders dashed.
 // Framework-free: the text measure comes from the caller.
 
 import { formatEng, type PlotMarker, type RefLineItem, type ResolvedTrace } from '../../plotter/types';
@@ -40,7 +42,15 @@ export interface LabelFrame {
   refLines: RefLineItem[];
   /** The legend's entries when it is shown (upper right). */
   legend: string[];
+  /** U8c: the moved callouts by marker id: the box's top-left minus the pin (px). */
+  moved?: Readonly<Record<string, readonly [number, number]>>;
 }
+
+/** U8c: a box at `x`, `y` moved inside a `W` × `H` plot area by EDGE (the left and top win when it is wider). */
+export function clampBox(x: number, y: number, w: number, h: number, W: number, H: number): { x: number; y: number } {
+  return { x: Math.max(EDGE, Math.min(x, W - EDGE - w)), y: Math.max(EDGE, Math.min(y, H - EDGE - h)) };
+}
+
 
 /**
  * Sets `labelDx`/`labelDy` (or `showLabel: false`) on `markers` in place, in the order of `priority` (indices into
@@ -92,16 +102,38 @@ export function placeMarkerLabels(markers: PlotMarker[], frame: LabelFrame, prio
     return top;
   };
 
-  const order = [...priority, ...markers.map((_, i) => i).filter((i) => !priority.includes(i))];
+  const captionW = (m: PlotMarker): number =>
+    measure(`${m.label ? `${m.label} ` : ''}(${formatEng(m.x, frame.xUnit)}, ${formatEng(m.y, frame.unitOf(m.traceId))})`, CAPTION_PX) + 12;
   const placed: Box[] = [];
+  // U8c: the moved callouts first, where the visitor put them (clamped inside the plot), never hidden.
+  const done = new Set<number>();
+  const moved = frame.moved;
+  if (moved) {
+    for (let i = 0; i < markers.length; i++) {
+      const m = markers[i];
+      const p = pins[i];
+      const at = Object.prototype.hasOwnProperty.call(moved, m.id) ? moved[m.id] : undefined;
+      if (!at || !p || m.showLabel === false || !Number.isFinite(at[0]) || !Number.isFinite(at[1])) continue;
+      const px = p.x + 7;
+      const py = p.y + 7;
+      const w = captionW(m);
+      const b = clampBox(px + at[0], py + at[1], w, BOX_H, W, H);
+      placed.push({ x: b.x, y: b.y, w, h: BOX_H });
+      m.labelDx = b.x - px;
+      m.labelDy = b.y - py;
+      m.leaderDash = false;
+      done.add(i);
+    }
+  }
+
+  const order = [...priority, ...markers.map((_, i) => i).filter((i) => !priority.includes(i))];
   for (const i of order) {
     const m = markers[i];
     const p = pins[i];
-    if (!m || !p || m.showLabel === false) continue;
+    if (!m || !p || m.showLabel === false || done.has(i)) continue;
     const px = p.x + 7;
     const py = p.y + 7;
-    const caption = `${m.label ? `${m.label} ` : ''}(${formatEng(m.x, frame.xUnit)}, ${formatEng(m.y, frame.unitOf(m.traceId))})`;
-    const w = measure(caption, CAPTION_PX) + 12;
+    const w = captionW(m);
     const h = BOX_H;
     const cands: [number, number, number][] = [
       [10, -h - 6, 0],
@@ -140,5 +172,6 @@ export function placeMarkerLabels(markers: PlotMarker[], frame: LabelFrame, prio
     placed.push(best);
     m.labelDx = best.x - px;
     m.labelDy = best.y - py;
+    m.leaderDash = true;
   }
 }

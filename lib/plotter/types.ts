@@ -168,6 +168,8 @@ export interface PlotMarker {
   labelDy?: number;
   /** Show/hide the marker's callout textbox and leader line (default true). */
   showLabel?: boolean;
+  /** The leader's look: dashed (true) or solid (false); absent: dashed when both offsets are set. */
+  leaderDash?: boolean;
   /** Pin symbol shape (default diamond). */
   shape?: MarkerShape;
 }

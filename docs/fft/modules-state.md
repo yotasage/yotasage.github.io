@@ -36,15 +36,22 @@ the part you need here rather than the code.
   of untrusted input: `sanitizeSignal`, `sanitizePlot`, `checkBinGrid`, `checkMarker`, `sanitizeMarkers(raw, grid)`,
   `sanitizeCursors(raw, grid)` (marks off the grid, or without one, dropped and named), `checkDatasetMeta`,
   `sanitizeDatasets`, `checkLimits`, `sanitizeView`, `sanitizeUi`, `sanitizeDoc` (each names what it dropped).
+  U8c-1 (D42): `labels?: FftLabels` (per `LABEL_TABS` tab 'spectrum' | 'intnoise', figure marker id → `LabelOffset`
+  [dx, dy] CSS px from the pin; absent when none), `LABELS_MAX` (256 a tab), `isLabelId` (`f0|f1|f2`, `H<n>`, `IM<n>`,
+  `spur`, `pin-<marker id>`), `isLabelOffset` (finite, ≤ `LEGEND_OFFSET_MAX`), `sanitizeLabels` (bad entries named
+  `labels.<tab>.<id>`, the first 16 a tab), `dropPinLabels(labels, keep)`; `sanitizeDoc` drops pinned callouts without
+  their marker. Kept in the session, never in the link (`docFromLink` drops the pinned ones with the markers it replaces).
 - [state/marks.ts](../../lib/fft/state/marks.ts) (10.7, U3a): `CursorId`, `MarkAction` (`cursor`, `activeCursor`,
-  `pinMarker`, `renameMarker`, `removeMarker`, `markers`, `cursors`), `MARK_ACTIONS`, `sameGrid`, `rebin` (nearest
+  `pinMarker`, `renameMarker`, `removeMarker`, `markers`, `cursors`; U8c-1: `label` {tab, id, at | null} and `labels`
+  {tab?, ids?}, a removed marker's callouts dropped in the same entry), `MARK_ACTIONS`, `sameGrid`, `rebin` (nearest
   bin at the same frequency, null past the last), `MarksOnGrid`, `marksOn(doc, grid)` (what the page shows on a
   result's grid, with `dropped` for the note), `onGrid`, `nextMarkerId`, `applyMarkAction` (an edit on a new grid
   re-bins the document in the same entry), `binText`, `marksLabel` (the undo labels below). Tests in marks.test.ts.
 - [state/history.ts](../../lib/fft/state/history.ts) (6.5; D20): re-exports the plotter's undo stack and gesture API
   (`createUndoStack`, `pushEdit`, `beginGesture`, `updateGesture`, `commitGesture`, `cancelGesture`, `undoEdit`,
   `redoEdit`, `undoLabel`, `redoLabel`, `sameData`), `FFT_UNDO_LIMIT` (100), `windowText` ("kaiser β 14"),
-  `labelValue`, `setupChanges`, `describeEdit(before, after)` (labels `fft.undo.setup|signal|plot` with field, from,
+  `labelValue`, `setupChanges`, U8c-1's `labelsLabel` (`fft.undo.labelMove|labelReset` {name}, `labelsReset`),
+  `describeEdit(before, after)` (labels `fft.undo.setup|signal|plot` with field, from,
   to; `…Many`, `open`, `remove`, `select`, `compare`, U3a's `cursor` {cursor, from, to}, `cursors`, `cursorActive`,
   `markerPin` {f}, `markerRename`, `markerRemove`, `markers`, then `followed`, `many`, `edit`),
   `referencedDatasetIds(stack)`. U4c-1: `whatLabel(what, before, after)` (`fft.undo.what`/`whatMore`: a named action with its change, N first), `isPendingWhat`, `resolveLabel` (the store words a pending label on an edit and on a gesture's commit).

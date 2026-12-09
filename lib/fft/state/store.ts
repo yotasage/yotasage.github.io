@@ -185,6 +185,8 @@ function docAfter(doc: FftDoc, a: DocAction): FftDoc {
     case 'removeMarker':
     case 'markers':
     case 'cursors':
+    case 'label':
+    case 'labels':
       return applyMarkAction(doc, a);
     case 'openDataset': {
       const drop = new Set(a.drop ?? []);

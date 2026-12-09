@@ -258,7 +258,8 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   (15.0: `compareWindowData`, `windowShapePart`, `windowResponsePart`, `windowedTimePart`, `windowAtF0Trace`),
   [plot/figureLabels.ts](../../lib/fft/plot/figureLabels.ts) (5.9: `placeMarkerLabels`, P12: callouts without
   overlap or clipping, clear of the floors' labels (stacked by the plotter's `stackLabel`, U7c), the legend and the curve where they can; hidden when no place is
-  free), [plot/figureCheck.ts](../../lib/fft/plot/figureCheck.ts) (U2a-3b: `figureSummary(built)` (axes, each
+  free; U8c-1 (D42): `LabelFrame.moved` (the view's `labels`) placed first at their offset, `clampBox` by EDGE 4,
+  never hidden, `leaderDash: false`; the automatic ones clear of them with `leaderDash: true`), [plot/figureCheck.ts](../../lib/fft/plot/figureCheck.ts) (U2a-3b: `figureSummary(built)` (axes, each
   series' length, ends, sums and range, markers, floors, spans, legend) and `compareSummary(built, want)` per aspect
   within 1e-9 relative, against fixed values taken at 36a450f where the builder matched the old engine:
   `plot/figure.golden.json` for `figure.test.ts` (25 views; `FFT_FIG_GOLDEN=write` writes it), the harness's
@@ -316,6 +317,11 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   (re-exported by scene.ts): `PinnedPlace`, `PIN_HIT_PX` (8), `pinnedPlaces(scene)` (each `pin-<id>` marker of the
   figure inside the plot area in canvas px), `pinnedAt(places, x, y)` (the nearest within 8 px); `pinMarks.test.ts`
   (also the builder's pinned markers and cursors).
+- [plot/labelMarks.ts](../../lib/fft/plot/labelMarks.ts) (4.4, U8c-1, D42, [notes-U8c-1.md](notes-U8c-1.md)), scene
+  chunk (re-exported by scene.ts): `captionMeasure` (the caption font on a canvas; scene.ts's measure), `LabelPlace`,
+  `labelPlaces(scene, measure?)` (the callouts' boxes as displayOverlay draws them, with pin and `moved`),
+  `labelAt(places, x, y)` (topmost within `LABEL_HIT_PX` 3), `dragLabel(scene, place, p0, p)` (the new offset, clamped
+  in the plot); `labelMarks.test.ts` (placement, display-list equality, SVG/TikZ/matplotlib leaders).
 - [plot/legend.ts](../../lib/fft/plot/legend.ts) (1.2, U2b-2): `sceneLegend(scene, shade)` → `LegendLook` (every series
   with its shown colour, dashed or not and shown or hidden; the theme's legend background, border and ink; U7b,
   BL313: `notes`, the band the horizontal reference lines' labels take at the plot's right, placed as the plotter's

@@ -125,6 +125,56 @@ export interface FftDoc {
   datasets: DatasetsDoc;
   /** U4d-1 (D38): the headline strip's tiles (lib/fft/strip.ts); also kept under its own key `ys.fft.strip.v1`. */
   strip: StripDoc;
+  /** U8c (D42): the callouts the visitor moved; absent when none is. In the session, never in the link. */
+  labels?: FftLabels;
+}
+
+/** U8c (D42): the tabs whose callouts can be moved. */
+export const LABEL_TABS = ['spectrum', 'intnoise'] as const;
+export type LabelTab = (typeof LABEL_TABS)[number];
+/** A moved callout: its box's top-left minus its pin, in CSS px (the figure's `labelDx`, `labelDy`). */
+export type LabelOffset = readonly [number, number];
+/**
+ * U8c (D42): the moved callouts per tab, by the figure's marker id (`f0`, `f1`, `f2`, `H<order>`, `IM<i>`, `spur`,
+ * `pin-<marker id>`). The figure clamps each inside the plot, so a stored offset only has to be finite and bounded.
+ */
+export type FftLabels = Partial<Record<LabelTab, Readonly<Record<string, LabelOffset>>>>;
+/** At most this many moved callouts per tab (a two-tone record at 10 harmonics marks 108 products, 64 pins). */
+export const LABELS_MAX = 256;
+
+/** A figure marker id a moved callout may be kept under. */
+export function isLabelId(v: unknown): v is string {
+  if (typeof v !== 'string') return false;
+  if (v.startsWith('pin-')) return isId(v.slice(4));
+  return /^(?:f[012]|H\d{1,3}|IM\d{1,3}|spur)$/.test(v);
+}
+
+/** A stored callout offset: two finite numbers, each at most LEGEND_OFFSET_MAX from the pin. */
+export const isLabelOffset = (v: unknown): v is LabelOffset =>
+  Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= LEGEND_OFFSET_MAX);
+
+/**
+ * The labels with only the entries `keep` keeps: the same object when every one stays (and each tab's record when
+ * all of its stay), undefined when nothing is left.
+ */
+export function filterLabels(labels: FftLabels | undefined, keep: (tab: LabelTab, id: string) => boolean): FftLabels | undefined {
+  if (!labels) return labels;
+  const out: FftLabels = {};
+  let gone = false;
+  for (const tab of LABEL_TABS) {
+    const rec = labels[tab];
+    if (!rec) continue;
+    const ids = Object.keys(rec);
+    const kept = ids.filter((id) => keep(tab, id));
+    if (kept.length < ids.length) gone = true;
+    if (kept.length) out[tab] = kept.length < ids.length ? Object.fromEntries(kept.map((id) => [id, rec[id]])) : rec;
+  }
+  return !gone ? labels : Object.keys(out).length ? out : undefined;
+}
+
+/** The labels without the pinned markers' entries whose marker is not in `keep` (marker ids, without `pin-`). */
+export function dropPinLabels(labels: FftLabels | undefined, keep: ReadonlySet<string>): FftLabels | undefined {
+  return filterLabels(labels, (_, id) => !id.startsWith('pin-') || keep.has(id.slice(4)));
 }
 
 export type ViewLimits = { x: [number, number] | null; y: [number, number] | null };
@@ -605,6 +655,38 @@ export function sanitizeView(raw: unknown, problems: string[] = []): FftView {
   return view;
 }
 
+/**
+ * U8c (D42): moved callouts read back (a session file): known tabs, figure marker ids (isLabelId), finite offsets within
+ * LEGEND_OFFSET_MAX, at most LABELS_MAX a tab. Every dropped entry is named `labels.<tab>.<id>` (the first 16 a tab,
+ * then `labels.<tab>.…`); undefined when nothing is kept.
+ */
+export function sanitizeLabels(raw: unknown, problems: string[] = []): FftLabels | undefined {
+  if (raw === undefined) return undefined;
+  const out: FftLabels = {};
+  if (!isRecord(raw)) problems.push('labels');
+  else
+    for (const tab of Object.keys(raw)) {
+      const rec = raw[tab];
+      if (!oneOf(LABEL_TABS, tab) || !isRecord(rec)) {
+        problems.push(`labels.${tab.slice(0, 16)}`);
+        continue;
+      }
+      const kept: Record<string, LabelOffset> = {};
+      let n = 0;
+      let bad = 0;
+      for (const id of Object.keys(rec)) {
+        const v = rec[id];
+        if (n < LABELS_MAX && isLabelId(id) && isLabelOffset(v)) {
+          kept[id] = [v[0], v[1]];
+          n++;
+        } else if (bad++ < 16) problems.push(`labels.${tab}.${id.slice(0, 16)}`);
+        else if (bad === 17) problems.push(`labels.${tab}.…`);
+      }
+      if (n) out[tab] = kept;
+    }
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** A series id the view may hide: a figure's own trace id (letters, digits, `-`, `_`, `.`, `:`), at most 64 characters. */
 export function isSeriesId(v: unknown): v is string {
   return typeof v === 'string' && v.length > 0 && v.length <= 64 && /^[A-Za-z0-9:._-]+$/.test(v);
@@ -654,16 +736,20 @@ export function sanitizeDoc(raw: unknown, checkSetup: (raw: unknown, problems: s
   const datasets = sanitizeDatasets(raw.datasets, problems);
   const binGrid = raw.binGrid === undefined || raw.binGrid === null ? null : checkBinGrid(raw.binGrid);
   if (binGrid === null && raw.binGrid !== undefined && raw.binGrid !== null) problems.push('binGrid');
+  const markers = sanitizeMarkers(raw.markers, binGrid, problems);
+  // U8c: a pinned marker's callout is kept only with its marker (a later pin may take its id).
+  const labels = dropPinLabels(sanitizeLabels(raw.labels, problems), new Set(markers.map((m) => m.id)));
   return {
     setup: checkSetup(raw.setup, problems),
     owned: sanitizeOwned(raw.owned, problems),
     followed: sanitizeFollowed(raw.followed, problems),
     signal: sanitizeSignal(raw.signal, doc.signal, problems),
     plot: sanitizePlot(raw.plot, doc.plot, problems),
-    markers: sanitizeMarkers(raw.markers, binGrid, problems),
+    markers,
     cursors: sanitizeCursors(raw.cursors, binGrid, problems),
     binGrid,
     datasets,
     strip: sanitizeStrip(raw.strip, problems),
+    ...(labels ? { labels } : {}),
   };
 }

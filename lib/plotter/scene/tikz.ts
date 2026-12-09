@@ -547,7 +547,7 @@ function overlay(D: Doc, s: SceneSubplot, right: boolean): void {
     const cap = markerCaption(f, m);
     D.push(
       `\\node[anchor=south west, fill=${D.c(th.legendBg, '#ffffff')}, draw=${col}, rounded corners=${L(4)}, text=${D.c(th.fg, '#0f172a')}, ${font(10.5)}] (mk${i}) at (axis cs:${tn(m.x)},${tn(m.y)}) [xshift=${L(m.labelDx ?? 12)}, yshift=${L(-(m.labelDy ?? -26))}] {${texText(cap.label)}${texText(cap.coords)}};`,
-      `\\draw[${col}, line width=${L(1)}] (axis cs:${tn(m.x)},${tn(m.y)}) -- (mk${i});`
+      `\\draw[${col}, line width=${L(1)}${m.leaderDash === true ? `, dash pattern=on ${L(3)} off ${L(2)}` : ''}] (axis cs:${tn(m.x)},${tn(m.y)}) -- (mk${i});`
     );
   });
   for (const a of f.annotations) {

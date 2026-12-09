@@ -2,13 +2,14 @@
 // (lib/fft/plot/scene.ts through ./useScene; every bin, the plotter's pyramid reduces), in the site's shade or the
 // chosen look. U2b-1: the tab's stored view (the store's `view.limits`, outside undo) applied by `sceneWithView`, kept
 // for a new result while it makes sense. U2b-2: the hidden series (`view.hidden`) and the page's own legend. U3c: the
-// pinned markers (`view.pinned`), drawn by the figure.
+// pinned markers (`view.pinned`), drawn by the figure. U8c (D42): the tab's moved callouts (`view.labels`), so a session
+// file or a test store shows them and the exports draw them.
 import { useCallback, useMemo, useRef } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { useTheme } from '../../lib/ui/theme';
 import type { FftView, FigureWords, PinnedMark } from '../../lib/fft/plot/figureParts';
 import type { PlotArea } from '../../lib/fft/plot/scene';
-import type { ViewLimits } from '../../lib/fft/state/doc';
+import type { LabelOffset, ViewLimits } from '../../lib/fft/state/doc';
 import { marksOn } from '../../lib/fft/state/marks';
 import type { FftState } from '../../lib/fft/state/store';
 import type { SiteShade } from '../../lib/plotter/types';
@@ -45,6 +46,15 @@ export function usePlotScene(props: PlotStageProps, canvasW: number, canvasH: nu
     return on.map((m) => ({ id: m.id, bin: m.bin, label: markerName(m) }));
   }, [docMarkers, binGrid, gridDf, gridBins]);
 
+  // U8c: the tab's moved callouts (the stored record itself, so it is stable between edits).
+  const labels = useFft(
+    useCallback(
+      (s: FftState): Readonly<Record<string, LabelOffset>> | undefined =>
+        plotTab === 'spectrum' || plotTab === 'intnoise' ? s.history.present.labels?.[plotTab] : undefined,
+      [plotTab],
+    ),
+  );
+
   // The view without limits; `sceneWithView` applies the stored ones.
   const baseView = useMemo<FftView>(
     () => ({
@@ -65,8 +75,9 @@ export function usePlotScene(props: PlotStageProps, canvasW: number, canvasH: nu
       hidden,
       pageLegend: true,
       pinned,
+      labels,
     }),
-    [plotTab, yUnit, scale, xScale, showMarkers, showIdealFloor, showNoiseFloor, windowView, compareSpec, windowed, windowAtF0, compare, hidden, pinned],
+    [plotTab, yUnit, scale, xScale, showMarkers, showIdealFloor, showNoiseFloor, windowView, compareSpec, windowed, windowAtF0, compare, hidden, pinned, labels],
   );
   const words = t as unknown as FigureWords;
   const { scene: sceneMod, failed } = useScene();

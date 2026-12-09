@@ -620,7 +620,7 @@ function markers(S: Script): void {
     if (!m.showLabel) continue;
     const cap = markerCaption(f, m);
     const text = m.label ? `${str(cap.label)} + ${str(cap.coords)}` : str(cap.coords);
-    S.push(`${ax}.annotate(${text}, xy=(${num(m.x)}, ${num(m.y)}), xytext=(${pt(m.labelDx ?? 12)}, ${pt(-(m.labelDy ?? -26))}), textcoords="offset points", fontsize=${pt(10.5)}, color=${pyColour(f.theme.fg, '#0f172a')}, bbox=dict(boxstyle="round,pad=0.3", fc=${pyColour(f.theme.legendBg, '#ffffff')}, ec=${col}, lw=${pt(1)}), arrowprops=dict(arrowstyle="-", color=${col}, lw=${pt(1)}), zorder=7)`);
+    S.push(`${ax}.annotate(${text}, xy=(${num(m.x)}, ${num(m.y)}), xytext=(${pt(m.labelDx ?? 12)}, ${pt(-(m.labelDy ?? -26))}), textcoords="offset points", fontsize=${pt(10.5)}, color=${pyColour(f.theme.fg, '#0f172a')}, bbox=dict(boxstyle="round,pad=0.3", fc=${pyColour(f.theme.legendBg, '#ffffff')}, ec=${col}, lw=${pt(1)}), arrowprops=dict(arrowstyle="-", color=${col}, lw=${pt(1)}${m.leaderDash === true ? ', ls=(0, (3, 2))' : ''}), zorder=7)`);
   }
 }
 

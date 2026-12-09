@@ -222,6 +222,11 @@ headline strip, phone, first load, accessibility) are done; their entries are in
   - **U8b: drag zoom (D41). Done** ([notes-U8b.md](notes-U8b.md)): right drag in every tool (area, X strip, Y strip),
     Alt zooms out, the Pointer's left drag, middle and strip pans, the context menu off over the plot only, the wheel
     as the plotter's, the drag hint, V/H/Z; the Markers tab's table lazy for B-JS room. U8c (labels) and U8d (notes) next.
+  - **U8c-1: movable callouts, the engine (D42). Done** ([notes-U8c-1.md](notes-U8c-1.md)): `FftDoc.labels` per tab and
+    marker id (session yes, link no), the `label`/`labels` actions and their undo words, moved callouts placed first
+    and clamped, never hidden, with solid leaders (`leaderDash`, a shared plotter field cleared with the INL & DNL
+    session), every automatic leader dashed in every export format, `labelMarks.ts` for the drag. **U8c-2** adds the
+    drag, double click, long press, Show ▾ "Reset label places" and the Markers tab's ↺.
 
 **Checkpoint 2.** The benchmark runs again; the work does not wait.
 
