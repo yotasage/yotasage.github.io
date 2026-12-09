@@ -48,7 +48,7 @@ checks are area `a11y` in [modules-harness-ui.md](modules-harness-ui.md).
 - [ToolbarMenu.tsx](../../components/Fft/ToolbarMenu.tsx): with `closeOnPick` (the phone's view menu) the picked item
   closes the panel and the focus goes back to the menu's button.
 - [TheoryView.tsx](../../components/Fft/TheoryView.tsx) (U7, was TheoryDrawer.tsx's non-modal dialog): the Theory tab's
-  `role=tabpanel` with a `section` landmark named by its title (axe region), the analyzer under it `inert`; the tabs are
+  `role=tabpanel` with the page's `main` landmark named by its title (U7b, BL315; was a `section`), the analyzer under it `inert`; the tabs are
   the site's PillTabs (arrows, Home, End, roving Tab stop). [TheoryPanel.tsx](../../components/Fft/TheoryPanel.tsx): the formula boxes and
   the window table's scroller are Tab stops (`tabIndex=0`, the table's a labelled group) so they scroll by keys;
   styles/FftShell.module.css `.theory a[href]`: the Theory's links and citations are underlined (axe

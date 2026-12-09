@@ -422,7 +422,7 @@ Split in three before it started (page steps reach 250–430k tokens):
   (axe and the keyboard walk with the tab), `layout` and `onehome` areas pass with the new place; B-JS ≤ 251.5 kB (the
   Theory stays loaded on first use).
 
-- **U7b: three small page fixes (owner, 2026-12-09: "fix BL312 and BL313 after U7").** BL312: SFDR with no spur above
+- **U7b: three small page fixes (owner, 2026-12-09: "fix BL312 and BL313 after U7"). Done** ([notes-U7b.md](notes-U7b.md)). BL312: SFDR with no spur above
   the noise reads a short value ("> 126.94 dB") with the words in the sub-line, the rail's row changed with it so the
   tile stays exactly its home's (D35); BL313: at 390×844 the Shape legend no longer covers the coherent-gain note;
   BL315: the Theory's section is the page's `main` while it shows. **Done when:** no headline strip scrolls sideways at

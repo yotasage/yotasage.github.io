@@ -3,6 +3,7 @@
 // theme (the plotter's legendBg and legendBorder), so the page's legend looks as the figure's own did.
 import { type SiteShade, resolvePlotTheme } from '../../plotter/types';
 import { shownColor } from '../../plotter/traceStyle';
+import { mapValueToPx } from '../../plotter/layout';
 import type { FftScene } from './scene';
 
 export interface LegendSeries {
@@ -18,10 +19,24 @@ export interface LegendLook {
   bg: string;
   border: string;
   fg: string;
+  /** U7b (BL313): the band from the top of the highest to the bottom of the lowest label of a horizontal reference
+   *  line (canvas px; the plotter puts each at the plot's right, 18 px above its line and 15 px high), which the
+   *  legend's first place keeps clear of; null without such labels. */
+  notes: { top: number; bottom: number } | null;
 }
 
 export function sceneLegend(scene: FftScene, shade: SiteShade): LegendLook {
   const theme = resolvePlotTheme(scene.figure.theme, shade);
+  const s = scene.sub;
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (const r of scene.figure.refLines) {
+    if (r.orientation !== 'h' || !r.label) continue;
+    const y = Math.max(s.y + 4, mapValueToPx(r.value, r.yAxis === 'right' && s.yRight ? s.yRight : s.yLeft, s.y, s.height, true) - 18);
+    if (y > s.y + s.height) continue;
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y + 15);
+  }
   return {
     series: scene.traces.map((t) => ({
       id: t.config.id,
@@ -33,5 +48,6 @@ export function sceneLegend(scene: FftScene, shade: SiteShade): LegendLook {
     bg: theme.legendBg,
     border: theme.legendBorder,
     fg: theme.fg,
+    notes: top <= bottom ? { top, bottom } : null,
   };
 }

@@ -1,5 +1,6 @@
 // FFT U7 (owner's D40; design.md §3 "Theory"): the Theory tab's view, a full-width panel of the page under the title bar
-// (on a phone under the top bar): "Back to the analyzer" over the scrolling theory and references (./TheoryPanel.tsx).
+// (on a phone under the top bar): "Back to the analyzer" over the scrolling theory and references (./TheoryPanel.tsx),
+// in the page's `main` while it shows (U7b).
 // Loaded on first use with its content (./lazy.tsx); the tab's state and ways in and out are ./theoryTab.tsx.
 import { useEffect, useRef } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
@@ -16,6 +17,9 @@ export interface TheoryViewProps {
   onBack: () => void;
 }
 
+type NextRouter = { asPath: string; beforePopState(cb: (state: { as: string }) => boolean): void };
+let popHeld = false;
+
 /** The Theory tab's panel: "Back to the analyzer" over the scrolling theory and references. */
 export default function TheoryView({ references, metrics, theory, onBack }: TheoryViewProps) {
   const { t } = useI18n();
@@ -24,6 +28,16 @@ export default function TheoryView({ references, metrics, theory, onBack }: Theo
   useEffect(() => {
     if (at === null) bodyRef.current?.scrollTo({ top: 0 });
   }, [at, nonce]);
+  // U7b: the browser's Back or Forward between entries of this page that differ by their hash only (#theory, a part,
+  // a citation's #ref-…, the analyzer's none) is the page's own (theoryTab.tsx's hashchange): Next.js's router would
+  // write its own address of the entry over it ("/fft/main" without the hash) and the Theory would not open. Held from
+  // the first opening on (no hash entry exists before); window.next, so next/router stays off the first load.
+  useEffect(() => {
+    const router = (window as unknown as { next?: { router?: NextRouter } }).next?.router;
+    if (popHeld || !router) return;
+    popHeld = true;
+    router.beforePopState((st) => st.as.split('#')[0] !== router.asPath.split('#')[0]);
+  }, []);
   return (
     <div
       id="fft-ws-panel-theory"
@@ -33,8 +47,9 @@ export default function TheoryView({ references, metrics, theory, onBack }: Theo
       data-testid="fft-theory"
       data-at={at ?? ''}
     >
-      {/* A landmark named by the title, so the view's every part is in one (axe region). */}
-      <section className={shell.theorySection} aria-labelledby="fft-theory-title">
+      {/* U7b (BL315): the page's main landmark while Theory shows, named by the title (the analyzer's <main> under it is
+          inert and hidden, so out of the accessibility tree); the skip link focuses its text. */}
+      <main id="fft-theory-main" className={shell.theorySection} aria-labelledby="fft-theory-title" data-testid="fft-theory-main">
       <div className={shell.theoryHead}>
         <div className={shell.theoryMeasure}>
           <a
@@ -56,7 +71,7 @@ export default function TheoryView({ references, metrics, theory, onBack }: Theo
           <TheoryPanel references={references} metrics={metrics} at={at} nonce={nonce} />
         </div>
       </div>
-      </section>
+      </main>
     </div>
   );
 }

@@ -42,7 +42,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   with `setProperty`, a swatch's colour is `--sw` and its dash `data-dashed`), the grip `fft-legend-grip`
   (drag through window listeners, arrow keys 10 px or 1 px with Shift, double click back to the corner), entries
   `fft-legend-<key>` (`aria-pressed` shown, `data-entry`; a hidden one at 45 % opacity, struck through). The place is
-  the store's `view.legend[tab]` (`{ type: 'legend' }`, outside undo, autosaved), kept inside the plot's box. Each
+  the store's `view.legend[tab]` (`{ type: 'legend' }`, outside undo, autosaved), kept inside the plot's box; until
+  moved (U7b, BL313) the corner when the box fits above the reference lines' labels (`LegendLook.notes`, `data-notes`),
+  else just under them when it fits there, placed again once measured (a layout effect). Each
   series hides at its one home: `cmp:<dataset>` entries through `datasets.compareIds` (`{ type: 'compare' }`, as the
   Compare dock), `win-at-f0` through the Show menu's toggle, others through `view.hidden` (`{ type: 'hideSeries' }`);
   one hidden through another home stays listed dimmed while the page is open. Shown when the view has more than one

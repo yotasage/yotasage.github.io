@@ -204,7 +204,7 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   (C1–C12, C14 resampled record cut, C15 anti-alias filter; C1 by D7, info unless C10 fires; C10 is "leakage-limited" with `limitDb`; each check with `name` and, where a
   setting fixes it, an `action` id: `CheckAction` in types.ts).
 - [metrics/metricsList.ts](../../lib/fft/metrics/metricsList.ts) (17.1; U6a-1: each metric's `words`, `fft.m.*` keys with their formatted values beside the English the exports keep): `MetricsListInput`, `buildMetricsList` (the
-  grouped figures of merit; SNR "> 250 (no noise in the record)", SFDR "> X (no spur above the noise)", HD "≤" under the
+  grouped figures of merit; SNR "> 250 (no noise in the record)", SFDR "> X (no spur above the noise)" (U7b, BL312: its words "> X" with "No spur above the noise" first in the sub-line), HD "≤" under the
   noise or the reason it is left out, THD "includes noise").
 - [metrics/analysisPlan.ts](../../lib/fft/metrics/analysisPlan.ts) (4.2, O3c): `AnalysisPhaseName`,
   `AnalysisPlanInput`, `PlannedPhase`, `analysisPlan(p)` (each phase's share by a measured cost model),
@@ -294,7 +294,9 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   figure inside the plot area in canvas px), `pinnedAt(places, x, y)` (the nearest within 8 px); `pinMarks.test.ts`
   (also the builder's pinned markers and cursors).
 - [plot/legend.ts](../../lib/fft/plot/legend.ts) (1.2, U2b-2): `sceneLegend(scene, shade)` → `LegendLook` (every series
-  with its shown colour, dashed or not and shown or hidden; the theme's legend background, border and ink).
+  with its shown colour, dashed or not and shown or hidden; the theme's legend background, border and ink; U7b,
+  BL313: `notes`, the band the horizontal reference lines' labels take at the plot's right, placed as the plotter's
+  display list places them, which PlotLegend's first place keeps clear of).
 - [plot/figureExport.ts](../../lib/fft/plot/figureExport.ts) (U2a-3b): the figure exports, loaded with `await import`
   at the first save: `exportLook(theme)` ('auto' as MPL Grid), `exportFigureOf(result, view, words, theme)` (the
   figure through `sceneFigure` at `EXPORT_W` × `EXPORT_H` = 960 × 720 figure units, labels placed in that plot area),

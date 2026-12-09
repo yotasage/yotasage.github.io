@@ -139,6 +139,38 @@ button.main:focus-visible,
   line-height: 1.25;
 }
 
+/* U7b (BL312): on a desk a row that would scroll is tight (HeadlineStrip sets data-tight): the values a step smaller
+   at the same line height and each tile's ⋮ in its top right corner over the label's line, so six tiles fit the plot
+   column at 1024 px with both panels open. A phone's row is swiped as before. */
+@media (min-width: 768px) {
+  .row[data-tight] .tile {
+    position: relative;
+  }
+
+  .row[data-tight] .main {
+    padding-left: 6px;
+  }
+
+  .row[data-tight] .label {
+    padding-right: 22px;
+  }
+
+  .row[data-tight] .value {
+    font-size: 1.1rem;
+    line-height: 1.36;
+  }
+
+  .row[data-tight] .menuBtn {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 24px;
+    height: 24px;
+    border-left: 0;
+    border-radius: 0 var(--pl-radius-s) 0 var(--pl-radius-s);
+  }
+}
+
 .unit {
   margin-left: 0.3em;
   font-size: var(--pl-text-m);

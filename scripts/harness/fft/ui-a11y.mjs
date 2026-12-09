@@ -1,6 +1,6 @@
 // npm run ui, area `a11y` (U6b-1, ux.md §9, P37–P40; after the plotter's ui-a11y.mjs). Four parts:
 //
-// 1. axe-core (harness only, MPL-2.0, never served) in every state of the screenshot matrix (shots-states.mjs: each
+// 1. axe-core (harness only, MPL-2.0, never served; U7b: the Theory tab without a landmark violation) in every state of the screenshot matrix (shots-states.mjs: each
 //    built state at 390, 1024 and 1440 in Light, Dark and High Contrast, and at 1440 Light in Norwegian) and in the
 //    states the matrix has no shot of: Customize…, a tile's menu, the meter view (with a pass and a fail limit), the
 //    strip with those limits and collapsed to its tab, the Show and Export menus, the open dock, and on a phone the Data & Setup and Results sheets and More. A serious or critical violation fails its
@@ -23,7 +23,7 @@
 
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { check, closeArea, idle, note, openArea, record, ROUTE, SHELL, waitFor } from './ui-lib.mjs';
+import { check, closeArea, idle, note, openArea, record, ROUTE, SHELL, stored, waitFor } from './ui-lib.mjs';
 import { BUILT, fixtures, frames, jsClick, LANES, STATES, WORDS } from './shots-states.mjs';
 import { CONDITIONS, controlsInPage, deskInventory, expandSections } from './ui-onehome.mjs';
 import { collapsedWithLimits, contrastByPair, installColour, limitMarks, ringMeasure, ringOf, withLimits } from './ui-contrast.mjs';
@@ -167,6 +167,11 @@ async function axeMatrix(browser, base) {
     check(A, `${t}: every limit mark (pass, fail) is 3:1 or more against its tile and the strip (${ms.length} marks in the limits, collapsed and meter states)`, ms.length > 0 && low.length === 0 && ms.some((m) => m.verdict === 'pass') && ms.some((m) => m.verdict === 'fail'),
       low.length ? low.slice(0, 4).map((m) => `${m.at} ${m.id} ${m.verdict} ${m.mark} on ${m.bg} ${m.ratio}:1`).join(' || ') : worst ? `worst ${worst.ratio}:1 (${worst.verdict} ${worst.mark} on ${worst.bg}, ${worst.at})` : 'no marks');
   }
+  // U7b (BL315): on the Theory tab its view is the page's one main landmark (the analyzer's is inert and hidden).
+  const th = results.filter((r) => r.state === 'theory');
+  const lm = th.flatMap((r) => (r.v ?? []).filter((v) => /^landmark-(one-main|no-duplicate-main|main-is-top-level)$/.test(v.id)).map((v) => `${r.at} ${v.id}`));
+  check(A, `axe theory: no landmark-one-main, landmark-no-duplicate-main or landmark-main-is-top-level (${th.length} scans; BL315)`, th.length > 0 && th.every((r) => r.v) && lm.length === 0,
+    lm.length ? lm.slice(0, 4).join(' || ') : `${th.length} scans clean`);
   note(A, 'axe: moderate and minor violations (scans per rule)', minor.size ? [...minor].map(([k, m]) => `${k} ${m.n} (${[...m.states].join(' ')}; ${m.where})`).join(' || ') : 'none');
   note(A, 'axe: scans', `${results.length} (${results.filter((r) => r.error).length} could not be made)`);
 }
@@ -548,9 +553,46 @@ async function dialogChecks(browser, base) {
   }
 }
 
-/** A11Y_PARTS=plot,dialogs,walk,inventory,axe runs only those parts (all by default). */
+/**
+ * U7b (from the INL & DNL analyser's matching step): the chosen Analyzer · Theory tab is told from the other at 3:1 or
+ * more (WCAG 1.4.11) in each theme, by its fill or its border against the tabs' well, with either tab chosen.
+ */
+async function chosenTabs(browser, base) {
+  const rows = [];
+  for (const theme of ['light', 'dark', 'hc']) {
+    const { context, page } = await openArea(browser, base, A, { viewport: DESK, init: [stored('site.theme', theme)] });
+    try {
+      if (!(await idle(page))) throw new Error('the first analysis did not end');
+      await page.evaluate(installColour);
+      for (const id of ['analyzer', 'theory']) {
+        if (id === 'theory') {
+          await page.locator('[data-testid=fft-ws-tab-theory]').click();
+          await page.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 });
+        }
+        await frames(page, 2);
+        const m = await page.evaluate((x) => {
+          const { rgba, over, bgOf, ratio } = window.__col;
+          const el = document.querySelector(`[data-testid=fft-ws-tab-${x}]`);
+          if (el?.getAttribute('aria-selected') !== 'true') return null;
+          const well = bgOf(el.parentElement);
+          const fill = bgOf(el);
+          return { fill: ratio(fill, well), border: ratio(over(rgba(getComputedStyle(el).borderTopColor), well), well) };
+        }, id);
+        rows.push({ theme, id, m });
+      }
+    } finally {
+      await closeArea(A, context, page);
+    }
+  }
+  const cue = (m) => (m ? Math.max(m.fill, m.border) : 0);
+  check(A, 'the chosen Analyzer · Theory tab is told from the other at 3:1 or more by its fill or border against the well, either tab chosen, Light, Dark and High Contrast (WCAG 1.4.11)',
+    rows.length === 6 && rows.every((r) => cue(r.m) >= 3), rows.map((r) => `${r.theme} ${r.id} ${r.m ? `fill ${r.m.fill}, border ${r.m.border}` : 'not chosen'}`).join('; '));
+}
+
+/** A11Y_PARTS=plot,dialogs,walk,inventory,axe,tabs runs only those parts (all by default). */
 export async function runA11y(browser, base) {
-  const parts = (process.env.A11Y_PARTS || 'plot,dialogs,walk,inventory,axe').split(',');
+  const parts = (process.env.A11Y_PARTS || 'plot,dialogs,walk,inventory,axe,tabs').split(',');
+  if (parts.includes('tabs')) await chosenTabs(browser, base);
   if (parts.includes('plot')) await plotChecks(browser, base);
   if (parts.includes('dialogs')) await dialogChecks(browser, base);
   if (parts.includes('walk')) await walkThemes(browser, base);

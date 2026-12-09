@@ -337,9 +337,47 @@ async function phone(browser, base) {
 }
 
 /** Area `theory`. */
+/**
+ * U7b (the INL & DNL analyser's history bug): a citation link in the Theory pushes a history entry (#ref-…). Follow
+ * one, leave by the Analyzer tab, go back with the browser's Back and follow a second straight away: the Back opens the
+ * Theory at #theory (Next.js's router does not write "/fft/main" over that entry), the second link's entry follows,
+ * the page is never loaded again, and Back once more is the Theory at #theory.
+ */
+async function history(browser, base) {
+  const { context, page } = await openArea(browser, base, A, { viewport: VIEW });
+  try {
+    await page.evaluate(() => { window.__kept = 1; });
+    await page.locator('[data-testid=fft-ws-tab-theory]').click();
+    await page.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 });
+    const cites = page.locator('[data-testid=fft-theory] a[href^="#ref-"]');
+    const at = () => page.evaluate(() => ({ hash: location.hash, theory: !!document.querySelector('[data-testid=fft-theory]'), kept: window.__kept === 1, n: navigation.entries().length, i: navigation.currentEntry.index }));
+    const first = await cites.nth(0).getAttribute('href');
+    const second = await cites.nth(3).getAttribute('href');
+    await cites.nth(0).click();
+    await waitFor(page, () => page.evaluate(() => location.hash.startsWith('#ref-')), 4000);
+    const pushed = await at();
+    await page.locator('[data-testid=fft-ws-tab-analyzer]').click();
+    await waitFor(page, () => page.evaluate(() => !document.querySelector('[data-testid=fft-theory]')), 4000);
+    await page.goBack();
+    await page.waitForTimeout(1000);
+    const back = await at();
+    if (back.theory) await cites.nth(3).click();
+    await page.waitForTimeout(1500);
+    const again = await at();
+    await page.goBack();
+    await page.waitForTimeout(1000);
+    const back2 = await at();
+    const ok = pushed.hash === first && pushed.n === 2 && back.hash === '#theory' && back.theory && back.i === 0 && again.hash === second && again.theory && again.i === 1 && back2.hash === '#theory' && back2.theory && [pushed, back, again, back2].every((x) => x.kept);
+    check(A, "history: a citation link pushes one entry; after the Analyzer tab the browser's Back opens the Theory at #theory (not overwritten by the router), a second link followed straight away takes the next entry, Back again is #theory, and the page never loads again",
+      ok, JSON.stringify({ pushed, back, again, back2 }));
+  } finally {
+    await closeArea(A, context, page);
+  }
+}
+
 export async function runTheory(browser, base) {
   let saved = null;
-  for (const [name, f] of [['examples', async (b, u) => { saved = await examples(b, u); }], ['infos', infos], ['tabs', tabs], ['ways', ways], ['anchors', anchors], ['old', (b, u) => old(b, u, saved)], ['phone', phone]]) {
+  for (const [name, f] of [['examples', async (b, u) => { saved = await examples(b, u); }], ['infos', infos], ['tabs', tabs], ['ways', ways], ['anchors', anchors], ['old', (b, u) => old(b, u, saved)], ['phone', phone], ['history', history]]) {
     try {
       await f(browser, base);
     } catch (e) {

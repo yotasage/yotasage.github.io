@@ -283,11 +283,11 @@ export interface BandWords {
 
 /**
  * Splits a value for the large type: the number, and the rest in the smaller unit type ("−108.76" and "dBFS per bin",
- * "21.399" and "MHz"); a pair ("−75.00 / −80.00 dBc") keeps both numbers large and only its unit small.
+ * "21.399" and "MHz", a bound "> 126.94" and "dBc"); a pair ("−75.00 / −80.00 dBc") keeps both numbers large and only its unit small.
  */
 function split(value: string, unit?: string): { main: string; unit: string } {
   if (value.includes(' / ')) return unit && value.endsWith(` ${unit}`) ? { main: value.slice(0, -unit.length - 1), unit } : { main: value, unit: '' };
-  const m = /^(\S*\d)\s(\D.*)$/.exec(value);
+  const m = /^((?:[<>≤≥] )?\S*\d)\s(\D.*)$/.exec(value);
   return m ? { main: m[1], unit: m[2] } : { main: value, unit: '' };
 }
 

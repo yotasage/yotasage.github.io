@@ -53,9 +53,12 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   (`fft.compare.overlay` in FftPlot.module.css's `.srOnly`): `CompareDockProps`, default `CompareDock`.
 - [TheoryView.tsx](../../components/Fft/TheoryView.tsx) (U7, D40, design.md §3; lazy with its content): the Theory
   tab's panel `fft-theory` (`id=fft-ws-panel-theory`, `role=tabpanel` labelled by the Theory tab, `data-at` the metric
-  or empty), a `section` landmark named by the title: the head with "Back to the analyzer" `fft-theory-back` (a link;
+  or empty), the page's `main` while it shows (U7b, BL315: `fft-theory-main`, named by the title; the analyzer's
+  `main` under it is inert and hidden): the head with "Back to the analyzer" `fft-theory-back` (a link;
   the focus goes back as Escape's), the scrolling body `fft-theory-body` (to the top on each opening without a part)
-  with the title `fft-theory-title` and TheoryPanel. `TheoryViewProps`, default `TheoryView`. (TheoryDrawer.tsx, the
+  with the title `fft-theory-title` and TheoryPanel. U7b: on its first mount it sets `window.next.router.beforePopState`
+  to leave entries that differ from the route by their hash only (a citation's `#ref-…`, `#theory`) to theoryTab.tsx's
+  hashchange, so the router never writes "/fft/main" over them. `TheoryViewProps`, default `TheoryView`. (TheoryDrawer.tsx, the
   drawer with Full width and ×, went in U7.)
 - [TheoryPanel.tsx](../../components/Fft/TheoryPanel.tsx) (8.4, was TheoryWorkspace.tsx; U1c-3b): the theory and
   references (KaTeX MathML, IEEE `Bibliography` from getStaticProps) as the panel's content `fft-theory-content`;
@@ -80,8 +83,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `data-collapsed` so the `.hold` is the thin bar's height when the stored strip is collapsed).
 - [HeadlineStrip.tsx](../../components/Fft/HeadlineStrip.tsx) (U4d-1, D38, [notes-U4d-1.md](notes-U4d-1.md)): the headline
   strip `fft-strip` (`data-preset`) at the top of the stage above the plot (FftTool's stage region): the row
-  `fft-strip-row` (`data-many` from seven tiles: smaller values; `data-more` start/end when it scrolls, a fade at that
-  side) of tiles `li[data-tile]`, each a button `fft-tile-<figure>` (`data-figure`, `data-value`, `data-home` the home's
+  `fft-strip-row` (`data-many` from seven tiles: smaller values; U7b: `data-tight` with `data-need` on a desk when the
+  row would scroll, the values a step smaller and each ⋮ in its tile's corner until the row has `data-need` px again;
+  `data-more` start/end when it still scrolls, a fade at that side) of tiles `li[data-tile]`, each a button `fft-tile-<figure>` (`data-figure`, `data-value`, `data-home` the home's
   selector by `homeSelector`, `data-match` value|part) with label, value (`main` and the smaller `unit`) and sub-line, or
   a `div` with `data-empty` showing "—" and the reason; a click opens and flashes the home (rail row, Harmonics row,
   Cursors cell); its ⋮ `fft-tile-menu-<figure>`; `fft-strip-customize` (Customize… and the preset's name

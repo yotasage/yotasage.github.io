@@ -200,6 +200,12 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
 
 /** THD, HD2/HD3, SFDR and the worst non-harmonic spur. */
 function distortionAndSpurs(p: MetricsListInput): MetricValue[] {
+  const sfdrSub = [
+    p.sfdrDbfs !== null ? dbText(p.sfdrDbfs, DB_DECIMALS.level, 'dBFS') : null,
+    p.worstSpur ? `@ ${fmtSi(p.worstSpur.freqHz, 'Hz', 4)} (${p.worstSpur.label})` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return [
     {
       id: 'M-THD',
@@ -240,7 +246,10 @@ function distortionAndSpurs(p: MetricsListInput): MetricValue[] {
       label: 'SFDR',
       value: p.sfdrDbc,
       formatted: p.noise.sfdrBound ? `> ${fmtDb(p.sfdrDbc)} (no spur above the noise)` : fmtDb(p.sfdrDbc),
-      words: p.noise.sfdrBound ? { formatted: W('sfdrBound', { db: fmtDb(p.sfdrDbc) }) } : undefined,
+      // U7b (BL312): the value stays short ("> 126.94 dBc", as the strip's tile shows it); the words go first in the sub-line.
+      words: p.noise.sfdrBound
+        ? { formatted: W('sfdrBound', { db: fmtDb(p.sfdrDbc) }), sub: sfdrSub ? [W('noSpur'), W('plain', { text: sfdrSub })] : [W('noSpur')] }
+        : undefined,
       unit: 'dBc',
       convention: p.worstSpur?.isHarmonic ? `worst:${p.worstSpur.label}` : 'worst:non-harm',
       formulaTex:
@@ -248,12 +257,7 @@ function distortionAndSpurs(p: MetricsListInput): MetricValue[] {
       description:
         'Spurious-Free Dynamic Range from fundamental to the largest spur (harmonic or non-harmonic).',
       referenceKey: 'IEEE1241',
-      secondary: [
-        p.sfdrDbfs !== null ? dbText(p.sfdrDbfs, DB_DECIMALS.level, 'dBFS') : null,
-        p.worstSpur ? `@ ${fmtSi(p.worstSpur.freqHz, 'Hz', 4)} (${p.worstSpur.label})` : null,
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      secondary: sfdrSub,
     },
     {
       id: 'M-SFDR-NH',

@@ -8,8 +8,9 @@
 //  - sideways page scroll (document.documentElement.scrollWidth > innerWidth).
 // A finding fails its state's row unless an entry of ALLOW (by selector, with its reason) covers it; the allowed ones
 // are named in the row. Sideways scrollers inside the page (overflow-x auto, wider content) are a NOTE: tables and
-// formulas meant to scroll. Two rows more: the Theory's window table fits its panel at 390 px with no sideways scroll
-// (EN and NB), and the Compare table's show column header has words of its own (BL310). LAYOUT_SHOTS=<folder> keeps a
+// formulas meant to scroll. More rows: the Theory's window table fits its panel at 390 px with no sideways scroll
+// (EN and NB), and the Compare table's show column header has words of its own (BL310); U7b: the Shape view's legend
+// clear of its plot's coherent-gain and rms notes (BL313) and the headline strip not sideways at 1024 and 1440 (BL312). LAYOUT_SHOTS=<folder> keeps a
 // picture (at most 1000 px wide) of every shot with a finding, and of the Theory's table at 390.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -138,7 +139,13 @@ function probe(allow) {
   const theory = tw ? { scroll: tw.scrollWidth, client: tw.clientWidth, tableRight: Math.round(table.right), boxRight: Math.round(tw.getBoundingClientRect().right), vw, cells: tw.querySelectorAll('tbody td').length, heads: tw.querySelectorAll('thead th').length } : null;
   const ch = document.querySelector('[data-testid=fft-compare-table] thead th');
   const cmpHead = ch ? ch.textContent.trim() : null;
-  return { out, scrollers, theory, cmpHead };
+  // U7b (BL313): the page's legend against the band its plot's reference-line notes take (data-notes, canvas px).
+  const lg = document.querySelector('[data-testid=fft-legend]');
+  const cv = document.querySelector('[data-testid=fft-plot] canvas');
+  const nb = lg?.dataset.notes?.split(',').map(Number);
+  const lr = lg?.getBoundingClientRect();
+  const legend = lr && cv ? { top: Math.round(lr.top), bottom: Math.round(lr.bottom), notes: nb ? nb.map((y) => Math.round(cv.getBoundingClientRect().top + y)) : null } : null;
+  return { out, scrollers, theory, cmpHead, legend };
 }
 
 async function downscaled(context, png, path) {
@@ -215,6 +222,15 @@ export async function runLayout(browser, base) {
     check(A, 'compare-3: the show column\'s header has words of its own, EN and NB (BL310)', cs.length > 0 && cs.every((r) => r.cmpHead),
       [...new Set(cs.map((r) => `${r.lang} "${r.cmpHead}"`))].join('; '));
   }
+  if (states.includes('window-shape')) {
+    const ws = results.filter((r) => r.state === 'window-shape');
+    const apart = (l) => l && l.notes && (l.bottom <= l.notes[0] || l.top >= l.notes[1]);
+    check(A, "window-shape: the legend and the plot's coherent-gain and rms notes apart at 390, 1024 and 1440, EN and NB (BL313)", ws.length === 2 * WIDTHS.length && ws.every((r) => apart(r.legend)),
+      ws.map((r) => (r.legend ? `${r.at} legend ${r.legend.top}–${r.legend.bottom}, notes ${r.legend.notes?.join('–') ?? 'none'}` : `${r.at} no legend${r.error ? ` (${r.error})` : ''}`)).join('; '));
+  }
+  const stripScroll = results.filter((r) => r.width >= 1024).flatMap((r) => (r.scrollers ?? []).filter((x) => / in fft-strip/.test(x)).map((x) => `${r.state} ${r.at}: ${x}`));
+  check(A, 'the headline strip scrolls sideways in no state at 1024 and 1440, EN and NB (BL312)', stripScroll.length === 0,
+    stripScroll.length ? `${stripScroll.length}: ${stripScroll.slice(0, 4).join(' || ')}` : `${results.filter((r) => r.width >= 1024).length} shots`);
   note(A, 'allowed exceptions (shots)', named.size ? [...named].map(([k, n]) => `${k}: ${n}`).join(' || ') : 'none used');
   const sc = new Map();
   for (const r of results) for (const x of r.scrollers ?? []) { const k = x.replace(/ \d+\/\d+$/, ''); const v = sc.get(k) ?? new Set(); v.add(`${r.state} ${r.at}`); sc.set(k, v); }

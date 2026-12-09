@@ -106,7 +106,8 @@ function HeadlineStrip({ store, result, hosts, rows }: Props) {
     return views.map((v): TileDelta | null | 'self' | 'wait' => (v.exact === null ? null : refRow.active ? 'self' : rr ? tileDelta(v, tileView(rr, v.tile, null)) : 'wait'));
   }, [views, refRow]);
   const rootRef = useRef<HTMLDivElement>(null);
-  // More tiles than fit: the row scrolls sideways and fades at the side that has more (`data-more`, set outside React).
+  // More tiles than fit: the row is tight first (U7b), then scrolls sideways and fades at the side that has more
+  // (`data-more`, both set outside React).
   const rowRef = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
     const row = rowRef.current;
@@ -119,8 +120,21 @@ function HeadlineStrip({ store, result, hosts, rows }: Props) {
       row.style.setProperty('--mf', `${lay.font}px`);
       row.dataset.font = String(lay.font);
     };
+    // U7b (BL312): a row that would scroll takes the tight look on a desk (its values a step smaller, each ⋮ in its
+    // tile's corner; styles/FftStrip.module.css) until it has room for its natural width again.
+    delete row.dataset.tight;
+    const tight = () => {
+      if (meter) return;
+      if (row.dataset.tight === undefined) {
+        if (row.scrollWidth > row.clientWidth + 1) {
+          row.dataset.need = String(row.scrollWidth);
+          row.dataset.tight = '';
+        }
+      } else if (row.clientWidth >= Number(row.dataset.need)) delete row.dataset.tight;
+    };
     const mark = () => {
       fit();
+      tight();
       const more = [row.scrollLeft > 1 ? 'start' : '', row.scrollLeft + row.clientWidth < row.scrollWidth - 1 ? 'end' : ''].filter(Boolean).join(' ');
       if ((row.dataset.more ?? '') !== more) row.dataset.more = more;
     };

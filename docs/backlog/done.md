@@ -41,3 +41,9 @@ Done: BL307 (FFT: the Compare tab's Checks column listed check ids such as "C1, 
 Done: BL308 (FFT: the dock's Harmonics and Compare tables scrolled sideways inside their own box at 390 px), done 2026-12-09 by step U5b-2: below 600 px both are stacked rows (the row's name across, each value under its column's name, two to a line; Compare's Checks across), as the Figures of Merit got in A4b (P35); area `phone` fails on any table scrolling sideways in any sheet state and checks both tables with three datasets.
 
 Done: BL310 (FFT: the Compare tab's checkbox column header had no text of its own, axe's minor empty-table-header in compare-3), done 2026-12-09 by step U6b-2b: the header holds "Show on the plot" / "Vis i plottet" for a screen reader only (`.srOnly` of FftPlot.module.css); area `layout` checks the words in EN and NB. Its note that NVDA was never tried by hand is BL314.
+
+Done: BL312 (FFT: the SFDR tile's value said "no spur above the noise" in words, and the headline strip scrolled sideways at 1440 and 1024), done 2026-12-09 by step U7b: the row's and tile's value is "> 126.94 dBc" with the words first in the sub-line (D35 kept), and on a desk a row that would scroll is tight (values a step smaller, each ⋮ in its tile's corner), so six tiles fit 1024 px with both panels open; area `layout` fails on the strip scrolling at 1024 or 1440. Notes in [fft/notes-U7b.md](../fft/notes-U7b.md).
+
+Done: BL313 (FFT: the Shape view's legend over the coherent-gain note at 390 px), done 2026-12-09 by step U7b: the legend's first place keeps clear of the plot's reference-line labels (`LegendLook.notes`), under them when it does not fit above; area `layout` compares the boxes in EN and NB.
+
+Done: BL315 (FFT: the page's only `main` was the inert analyzer's while the Theory tab showed), done 2026-12-09 by step U7b: the Theory's view is the page's `main` while it shows; area `a11y` fails on axe's landmark-one-main on the Theory.

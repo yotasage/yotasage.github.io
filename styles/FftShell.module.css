@@ -136,6 +136,12 @@
   align-items: center;
 }
 
+/* U7b: the chosen tab has an accent border, so it is told from the other at 3:1 or more (PillTabs' own fill is 1.1 to 1
+   against its well in Light and Dark; High Contrast's accent fill already is). */
+.wsTabs [role='tab'][aria-selected='true'] {
+  border-color: var(--pl-accent);
+}
+
 /* No box of its own: its children are the shell's grid rows (the Analyzer's tab panel, the phone's top bar tools). */
 .contents {
   display: contents;

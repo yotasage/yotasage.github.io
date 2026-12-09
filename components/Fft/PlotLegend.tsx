@@ -6,7 +6,7 @@
 // every other series (the analysed spectrum, the Time tab's signal and common mode, Integrated noise's two curves, the
 // Window tab's curves) the view's `hidden` list. A series hidden here through another home stays listed dimmed while the
 // page is open, so the same click brings it back; after a reload its home (the dock, the Show menu) is the way back.
-import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { PlotTabId } from '../../lib/fft/types';
 import type { LegendLook, LegendSeries } from '../../lib/fft/plot/scene';
@@ -50,7 +50,7 @@ const selectDatasets = (s: FftState) => s.history.present.datasets;
 export default function PlotLegend({ look, wanted, tab, area, width, height, compareIds, windowAtF0, onToggleWindowAtF0 }: PlotLegendProps) {
   const { t } = useI18n();
   const store = useStore();
-  const offset = useFft(useCallback((s: FftState) => s.view.legend?.[tab] ?? NONE, [tab]));
+  const stored = useFft(useCallback((s: FftState) => s.view.legend?.[tab] ?? null, [tab]));
   const datasets = useFft(selectDatasets);
   const [linger, setLinger] = useState<ReadonlyMap<string, Lingering>>(new Map());
   const boxRef = useRef<HTMLDivElement>(null);
@@ -68,6 +68,35 @@ export default function PlotLegend({ look, wanted, tab, area, width, height, com
       : tab === 'spectrum' && !windowAtF0;
     if (still) entries.splice(Math.min(l.order, entries.length), 0, l);
   }
+  // The box's place: its corner (the plot's upper right) moved by the offset, kept inside the plot's box.
+  const anchorRight = width - (area.x + area.width) + MARGIN;
+  const anchorTop = area.y + MARGIN;
+  const fit = (o: LegendOffset): LegendOffset => {
+    const el = boxRef.current;
+    const w = el?.offsetWidth ?? 120;
+    const h = el?.offsetHeight ?? 40;
+    const right = Math.max(0, Math.min(width - w, anchorRight - o.x));
+    const top = Math.max(0, Math.min(height - h, anchorTop + o.y));
+    return { x: anchorRight - right, y: top - anchorTop };
+  };
+  const place = (el: HTMLElement, o: LegendOffset) => {
+    el.style.setProperty('--lg-right', `${Math.max(0, anchorRight - o.x)}px`);
+    el.style.setProperty('--lg-top', `${Math.max(0, anchorTop + o.y)}px`);
+  };
+  // U7b (BL313): until moved, the box sits in the corner when it fits above the reference lines' labels, else just
+  // under them when it fits there (the Shape view's coherent-gain note on a phone).
+  const home = (): LegendOffset => {
+    const n = look.notes;
+    const h = boxRef.current?.offsetHeight ?? 40;
+    if (!n || anchorTop + h + 4 <= n.top || n.bottom + 4 + h + MARGIN > area.y + area.height) return NONE;
+    return { x: 0, y: n.bottom + 4 - anchorTop };
+  };
+  const offset = stored ?? home();
+  // The first render places the box by a guessed size; once measured it is placed again.
+  useLayoutEffect(() => {
+    if (boxRef.current) place(boxRef.current, fit(stored ?? home()));
+  });
+
   if (!(wanted || entries.some((e) => !e.shown)) || entries.length === 0) return null;
 
   const toggle = (e: Entry, order: number) => {
@@ -87,21 +116,6 @@ export default function PlotLegend({ look, wanted, tab, area, width, height, com
     }
   };
 
-  // The box's place: its corner (the plot's upper right) moved by the offset, kept inside the plot's box.
-  const anchorRight = width - (area.x + area.width) + MARGIN;
-  const anchorTop = area.y + MARGIN;
-  const fit = (o: LegendOffset): LegendOffset => {
-    const el = boxRef.current;
-    const w = el?.offsetWidth ?? 120;
-    const h = el?.offsetHeight ?? 40;
-    const right = Math.max(0, Math.min(width - w, anchorRight - o.x));
-    const top = Math.max(0, Math.min(height - h, anchorTop + o.y));
-    return { x: anchorRight - right, y: top - anchorTop };
-  };
-  const place = (el: HTMLElement, o: LegendOffset) => {
-    el.style.setProperty('--lg-right', `${Math.max(0, anchorRight - o.x)}px`);
-    el.style.setProperty('--lg-top', `${Math.max(0, anchorTop + o.y)}px`);
-  };
   const commit = (o: LegendOffset | null) => store.dispatch({ type: 'legend', tab, offset: o && (o.x !== 0 || o.y !== 0) ? o : null });
 
   // A drag follows the pointer through window listeners (no capture), so a click or double click on the grip still
@@ -146,6 +160,7 @@ export default function PlotLegend({ look, wanted, tab, area, width, height, com
       aria-label={t('fft.legend.label')}
       data-testid="fft-legend"
       data-offset={`${offset.x},${offset.y}`}
+      data-notes={look.notes ? `${look.notes.top},${look.notes.bottom}` : undefined}
       style={{ '--lg-right': `${Math.max(0, anchorRight - o.x)}px`, '--lg-top': `${Math.max(0, anchorTop + o.y)}px`, '--lg-bg': look.bg, '--lg-line': look.border, '--lg-ink': look.fg } as CSSProperties}
       onPointerDown={onDown}
     >
