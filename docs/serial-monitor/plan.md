@@ -31,6 +31,7 @@ it) or **Proposed** (waits for a step's research; none left after S0); all are i
 | [research.md](research.md) | S0's index and main answers, with its parts `research-platform.md`, `research-storage-view.md`, `research-survey.md`, `research-reuse.md` |
 | [modules.md](modules.md) | The module map: engine, worker, harness; the page in [modules-page.md](modules-page.md) |
 | [howto.md](howto.md) | For visitors: the first minute, ports, logging, values, sessions |
+| [feedback-1.md](feedback-1.md) | The owner’s first feedback after trying phase 1 (R13–R22) and the steps U1–U4 that build it |
 
 ## Goal
 
@@ -63,6 +64,7 @@ Arduino IDE's monitor, because:
 | R10 | Site rules: static export, files never leave the device, every wait shown, no forced modes, undo, phone width, EN and NB, Light/Dark/High Contrast | every step |
 | R11 | A planning session first; no work before every question is settled (owner, 2026-12-09) | Q1–Q12 below |
 | R12 | Plain human-readable ASCII text is the main use; everything else is a bonus for later (Q4) | D3 |
+| R13–R22 | The owner’s first feedback (2026-12-10): Start button, loggers before connecting and moved between ports, logger settings in a sidebar tab, a Logs view and a Guide in title-bar tabs, several captures per logger, DTR/RTS and Pause on the port rows, collapsible sections with activity | [feedback-1.md](feedback-1.md), U1–U4 |
 
 ## Owner answers (2026-12-09)
 
@@ -163,6 +165,10 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | S6d2 | The key map (`?` and Keys in the title bar), colour rules and macros at home in the Inspector, the status line’s port state at once (S6r findings 5, 6; D320–D325) | **Done** 2026-12-09 ([notes-S6d2.md](notes-S6d2.md)) |
 | S6e | B-JS under 120 kB again (123.9 → 116.2 kB: the logger engine off the first load, D330; the parts' words with their parts, D332) and terminalView.ts split (input in terminalInput.ts, 39.1 → 30.5 kB, D331) | **Done** 2026-12-09 ([notes-S6e.md](notes-S6e.md)) |
 | S6 | Checks: the whole harness, budgets, a soak run, the real Pico 2; "State at the end of phase 1" | Split by the coordinator: S6a (open items), S6r (review, [notes-S6r.md](notes-S6r.md)), S6c1/S6c2/S6d (the review’s fixes), S6b (measure, soak, Pico, the state at the end) |
+| U1 | Header and sidebars: Start button, title-bar tabs Monitor · Logs · Guide, right sidebar tabs, collapsible Ports and Loggers with activity ([feedback-1.md](feedback-1.md)) | — |
+| U2 | Loggers before connecting and moved between ports; several captures per logger | — |
+| U3 | The Logs view: file browser and tabbed viewer | — |
+| U4 | The Guide; DTR, RTS and Pause on the port rows | — |
 | **Phase 2** (after the owner has tried phase 1) | | |
 | T1 | Live plot of captured values with the plotter's engine | — |
 | T2 | Triggers (beep, notification, auto-reply, start a logger), send a file, scripts | — |
