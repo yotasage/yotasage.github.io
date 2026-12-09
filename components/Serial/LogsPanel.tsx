@@ -116,6 +116,9 @@ export function LogsPanel({ t, lo }: { t: TFunc; lo: Loggers }) {
                       {!r.live && <span>{t('serialLogs.earlier')}</span>}
                     </span>
                     <span className={lgs.logActs}>
+                      <button type="button" className={lg.act} disabled={r.status === 'writing' || r.entry.format === 'raw'} onClick={() => void L.openInTab(r)} title={t('serialFiles.openRowTitle')} data-testid="serial-log-openrow">
+                        {t('serialFiles.openRow')}
+                      </button>
                       <button type="button" className={lg.act} disabled={!a.download} onClick={() => void L.download(r)} title={t('serialLogs.downloadTitle')} data-testid="serial-log-download">
                         {t('serialLogs.download')}
                       </button>

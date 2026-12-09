@@ -20,7 +20,7 @@
   --se-gap: var(--pl-warn);
   --se-err-bg: var(--pl-bad-soft);
   --se-bookmark: var(--pl-accent);
-  --se-sent: var(--pl-accent-ink);
+  --se-sent: var(--pl-accent);
   --se-note: var(--pl-ink-2);
   --se-ph: var(--pl-well);
 

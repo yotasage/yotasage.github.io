@@ -10,10 +10,12 @@ import { asDir, serialRoot } from '../../lib/serial/logger/files';
 import type { JournalEntry } from '../../lib/serial/logger/journal';
 import type { FoundLog } from '../../lib/serial/logger/recover';
 import { folderPermission, loadFolder, pickFolder, saveFolder } from '../../lib/serial/page/folder';
+import { setKeptHook } from '../../lib/serial/page/keptHook';
 import { logRows, type LogRow } from '../../lib/serial/page/logs';
 import type { StorageEvent } from '../../lib/serial/worker/protocol';
 import type { TFunc } from '../../lib/ui/i18n';
 import type { WaitHandle } from '../../lib/waits/registry';
+import { logOpener } from './useLogFile';
 import { waits } from './waits';
 
 type RecoverModule = typeof import('../../lib/serial/logger/recover');
@@ -340,9 +342,19 @@ export function useLogs(d: LogsDeps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bump, clientRef, past]);
 
+  /** S5d3: a closed file opened in a read-only tab (what was kept, up to its last whole record). */
+  const openInTab = useCallback(async (r: LogRow) => {
+    try {
+      const file = await journalFile(r.session, r.entry.id);
+      logOpener.current?.(file.slice(0, await keptLength(file, r.entry.format)), r.entry.name, r.end || r.start);
+    } catch (e) {
+      sayRef.current(tRef.current('serialFiles.failed', { name: r.entry.name, message: errText(e) }), 'error');
+    }
+  }, []);
+
   const api = useMemo(() => ({
-    canPick, folder, note, rows, scanned, checked, choose, reconnect, forget, scan, download, save, remove, clearNote: () => setNote(null),
-  }), [canPick, folder, note, rows, scanned, checked, choose, reconnect, forget, scan, download, save, remove]);
+    canPick, folder, note, rows, scanned, checked, choose, reconnect, forget, scan, download, save, remove, openInTab, clearNote: () => setNote(null),
+  }), [canPick, folder, note, rows, scanned, checked, choose, reconnect, forget, scan, download, save, remove, openInTab]);
 
   // The harness's handle: the list, this session's entries, and a folder handed over without the picker (an OPFS
   // stand-in where the native dialog cannot be driven).
@@ -360,6 +372,34 @@ export function useLogs(d: LogsDeps) {
       },
     };
   }, []);
+
+  // S5d3 (D255): the storage manager's "Clear logs" asks this tab for its running loggers, forgets its closed files
+  // through the worker and drops the folder it holds.
+  useEffect(() => {
+    setKeptHook({
+      session: () => clientRef.current?.session ?? null,
+      running: () => [...live.current.values()].filter((e) => e.state === 'open').map((e) => e.logger),
+      forget: async () => {
+        const c = clientRef.current;
+        let bytes = 0;
+        let files = 0;
+        for (const e of [...live.current.values()]) {
+          if (e.state === 'open' || !c) continue;
+          if (await c.forgetEntry(e.id)) {
+            bytes += e.bytes;
+            files++;
+            live.current.delete(e.id);
+          }
+        }
+        setPast([]);
+        bump(true);
+        void apiRef.current.scan();
+        return { bytes, files };
+      },
+      dropFolder: () => apiRef.current.forget(),
+    });
+    return () => setKeptHook(null);
+  }, [bump, clientRef]);
 
   return api;
 }

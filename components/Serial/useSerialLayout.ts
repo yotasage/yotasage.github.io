@@ -37,7 +37,8 @@ export interface SerialSplitterProps {
 
 /**
  * The shell's layout (S5a1, after the plotter's useShellLayout): the breakpoint mode (from 1280 px the panels sit
- * beside the terminal; 1024–1279 the Inspector overlays it; below 1024 both do, S5d makes the phone's sheets), the
+ * beside the terminal; 1024–1279 the Inspector overlays it; 768–1023 both do; below 768 they are the phone's sheets,
+ * PhoneSheets.tsx), the
  * panel widths and open states kept under `serial.layout`, and the splitters (drag, arrows, Home/End, Enter). A drag
  * moves the CSS variable only; React renders once when it ends.
  */

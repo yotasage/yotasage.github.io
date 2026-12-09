@@ -63,6 +63,8 @@ export interface PortSettings {
 export type SourceSpec =
   /** A built-in simulated device run inside the worker (S1). */
   | { kind: 'device'; device: DeviceId; seed?: number }
+  /** S5d3: a saved log read in slices, read-only (fileSource.ts); `modified` dates time-only lines. */
+  | { kind: 'file'; file: Blob; name: string; modified?: number }
   /** A real port the page granted (requestPort), opened in the worker by its USB IDs (architecture §1). */
   | {
       kind: 'port';

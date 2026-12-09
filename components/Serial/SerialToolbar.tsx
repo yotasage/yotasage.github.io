@@ -73,6 +73,7 @@ export default function SerialToolbar(p: ToolbarProps) {
             <MenuItem onSelect={p.onConnect} disabled={!p.hasSerial} title={p.hasSerial ? undefined : t('serial.start.noSerial')} testId="serial-menu-connect">
               {t('serial.tb.connect')}
             </MenuItem>
+            {!p.hasSerial && <MenuLabel><span data-testid="serial-menu-no-serial">{t('serialPhone.noSerialShort')}</span></MenuLabel>}
             <MenuSeparator />
             <MenuLabel>{t('serial.tb.simulated')}</MenuLabel>
             {DEVICE_IDS.map((d) => (

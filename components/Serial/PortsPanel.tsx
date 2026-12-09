@@ -115,6 +115,7 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
             </button>
           )}
           {hasSerial && firefox && <p className={pp.note}>{t('serial.port.firefox')}</p>}
+          {!hasSerial && <p className={pp.note} data-testid="serial-ports-no-serial">{t('serialPhone.noSerialShort')}</p>}
         </div>
       ) : (
         <ul className={s.ports} ref={listRef}>

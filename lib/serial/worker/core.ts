@@ -15,6 +15,7 @@ import { DiskCopy } from '../logger/copy';
 import { asDir, serialRoot, type DirLike } from '../logger/files';
 import { PortManager, type SerialLike } from '../ports';
 import { DeviceSource, PortSource, stamp, type Source } from './sources';
+import { FileSource } from './fileSource';
 import { Queries } from './queries';
 import { packRows } from './rows';
 import { Repeats, type RepeatEnd, type RepeatInfo } from './repeats';
@@ -378,6 +379,7 @@ export class SerialCore {
     };
     let source: Source;
     if (spec.kind === 'device') source = new DeviceSource(spec, host);
+    else if (spec.kind === 'file') source = new FileSource(spec, host);
     else {
       if (!this.ports) throw Object.assign(new Error('Web Serial is not available here.'), { name: 'NotSupportedError' });
       source = new PortSource(spec, this.ports, host);

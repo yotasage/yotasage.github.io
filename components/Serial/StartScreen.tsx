@@ -46,7 +46,7 @@ export default function StartScreen({ t, hasSerial, onClose, onConnect, onExampl
               <span className={s.hint}>{t('serial.start.connectHint')}</span>
             </>
           ) : (
-            <p className={s.note} data-testid="serial-no-serial">{t('serial.start.noSerial')}</p>
+            <p className={s.note} role="note" data-testid="serial-no-serial">{t('serialPhone.noSerial')}</p>
           )}
           {onClose && (
             <button type="button" className={s.secondary} onClick={onClose} data-testid="serial-start-close">

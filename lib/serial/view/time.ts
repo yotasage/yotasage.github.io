@@ -47,13 +47,15 @@ export class TimeFormatter {
   /** The time text of line n (has(n) must be true); `prev` is the line before it in the view (for 'delta'; −1 or a
    * line not loaded gives ''). */
   row(src: RowSource, n: number, prev: number): string {
+    // S5d3 (D251): a line of a saved log without a time has NaN, shown as no time
+    if (this.form !== 'device' && this.form !== 'off' && !(src.time(n) === src.time(n))) return '';
     switch (this.form) {
       case 'absolute':
         return this.absolute(src.time(n));
       case 'relative':
         return this.duration(src.time(n) - this.start, '');
       case 'delta':
-        return prev >= 0 && src.has(prev) ? this.seconds(src.time(n) - src.time(prev), '+') : '';
+        return prev >= 0 && src.has(prev) && src.time(prev) === src.time(prev) ? this.seconds(src.time(n) - src.time(prev), '+') : '';
       case 'device': {
         const d = src.deviceTime(n);
         return d === d ? this.duration(d, '') : '';

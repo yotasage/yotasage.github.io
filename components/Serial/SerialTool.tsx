@@ -14,7 +14,7 @@ import SendBar from './SendBar';
 import { useReading, type Reading } from './useReading';
 import { waits } from './waits';
 import { useI18n } from '../../lib/ui/i18n';
-import PortInspector from './PortInspector';
+import { LoggerEditor, PortInspector, SessionReview, TileInspector } from './lazy';
 import PortsPanel from './PortsPanel';
 import { usePorts } from './usePorts';
 import SerialShell from './SerialShell';
@@ -28,16 +28,15 @@ import type { TerminalView } from './terminalView';
 import type { SourceEntry, ValuePick } from './types';
 import { copySelection, type CopyMode } from './copySelection';
 import { useSerialLayout } from './useSerialLayout';
-import LoggerEditor from './LoggerEditor';
 import { LoggersPanel, RecordTools } from './LoggersPanel';
 import { useLoggers, type Loggers } from './useLoggers';
 import lgcss from '../../styles/SerialLoggers.module.css';
 import { TILES_CODEC } from '../../lib/serial/page/tilesCodec';
-import TileInspector from './TileInspector';
 import { useValues } from './useValues';
 import ValuesStrip, { AwakeChip, TilePin } from './ValuesStrip';
-import { RecoverBar, SaveMenu, SessionReview } from './SessionUi';
+import { RecoverBar, SaveMenu } from './SessionUi';
 import { useSession } from './useSession';
+import { useLogFile } from './useLogFile';
 
 type SpawnModule = typeof import('../../lib/serial/worker/spawn');
 type DevicesModule = typeof import('../../lib/serial/devices');
@@ -311,6 +310,8 @@ export default function SerialTool() {
   const values = useValues({ t, locale, hub, settings, history: rd.history, clientRef, engine, lo, sources: names, states, mirrors, active, say, openInspector: openRight });
   // S5e2: Save ▾ (session file, the terminal's lines), Open session with its review, and the recovery note on load.
   const ss = useSession({ t, hub, settings, history: rd.history, clientRef, sources: names, mirrors, active, mirror, lo, rd, ports, openExample, say, start });
+  // S5d3: a saved log opened as a read-only tab (Save ▾ › Open a saved log…, and Logs' Open).
+  const lf = useLogFile({ t, getClient, begin, setMirrors, failed, say, limits: () => ({ lines: viewSet.current.scrollback, bytes: scrollbackBytes(viewSet.current.scrollback) }) });
   const filtered = rd.filterList.some((f) => f.on && f.text) && rd.filterInfo ? rd.filterInfo.visible : null;
   const withLoggers = (ports: ReactNode) => (L.leftOpen ? <div className={lgcss.leftCol}>{ports}<LoggersPanel t={t} lo={lo} active={active} /></div> : ports);
   const isOpen = !!active && states[active] === 'open';
@@ -335,14 +336,14 @@ export default function SerialTool() {
           onFreeze={toggleFreeze}
           onCopy={onCopy}
           onClear={() => active && clientRef.current?.clear(active)}
-          reading={<><RecordTools t={t} lo={lo} active={active} shown={() => (mirror ? mirror.end - mirror.first : 0)} /><ReadingTools rd={rd} /><SaveMenu t={t} s={ss} shown={mirror ? mirror.end - mirror.first : 0} filtered={filtered} hasSource={!!entry} /></>}
+          reading={<><RecordTools t={t} lo={lo} active={active} shown={() => (mirror ? mirror.end - mirror.first : 0)} /><ReadingTools rd={rd} /><SaveMenu t={t} s={ss} onOpenLog={lf.open} shown={mirror ? mirror.end - mirror.first : 0} filtered={filtered} hasSource={!!entry} /></>}
         />
       }
       left={withLoggers(<PortsPanel t={t} open={L.leftOpen} sources={names} states={states} active={active} mirrors={mirrors} ports={ports} hasSerial={hasSerial} onConnect={connectPort} onOpen={() => L.setOpen('left', true)} onActivate={(id) => { setShowStart(false); setActive(id); }} onClose={(id) => void closeSource(id)} />)}
       stage={
         <>
           <RecoverBar t={t} s={ss} />
-          <SessionReview t={t} s={ss} />
+          {ss.review && <SessionReview t={t} s={ss} />}
           <ValuesStrip t={t} v={values} loggers={lo.list} canAddRate={!!entry} />
           <FindBar rd={rd} />
           <FilterBar rd={rd} />

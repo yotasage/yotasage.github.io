@@ -6,7 +6,7 @@ import css from '../../styles/SerialTerminal.module.css';
 import selCss from '../../styles/SerialSelect.module.css';
 import type { CopyMode } from './copySelection';
 import { IconClose, IconFreeze } from './icons';
-import TermMenu from './TermMenu';
+import { TermMenu } from './lazy';
 import { TerminalView } from './terminalView';
 import type { SourceEntry, ValuePick } from './types';
 
@@ -197,7 +197,7 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
           {t('serial.term.frozen')}
         </button>
       </div>
-      <TermMenu
+      {menu && <TermMenu
         t={t}
         at={menu}
         hasSelection={menu?.sel ?? false}
@@ -208,7 +208,7 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
         onLogValue={logValue}
         onValuesIn={onValuesIn ? valuesIn : undefined}
         onClose={closeMenu}
-      />
+      />}
     </div>
   );
 }

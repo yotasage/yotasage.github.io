@@ -230,7 +230,7 @@
 .pin[aria-pressed='true'] {
   border-color: var(--pl-accent);
   background: var(--pl-accent-soft);
-  color: var(--pl-accent-ink);
+  color: var(--pl-ink);
 }
 
 /* The status line's keep-awake chip (D11). */

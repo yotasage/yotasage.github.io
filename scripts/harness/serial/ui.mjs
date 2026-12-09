@@ -20,8 +20,17 @@ import { runSession } from './ui-session.mjs';
 import { runStart } from './ui-start.mjs';
 import { runTerminal } from './ui-terminal.mjs';
 import { runValues } from './ui-values.mjs';
+import { runPhone } from './ui-phone.mjs';
+import { runOffline } from './ui-offline.mjs';
+import { runLink } from './ui-link.mjs';
+import { runFiles } from './ui-files.mjs';
+import { checkBjs } from './check-bjs.mjs';
 
-const AREAS = { start: runStart, connect: runConnect, terminal: runTerminal, send: runSend, find: runFind, rules: runRules, select: runSelect, loggers: runLoggers, values: runValues, logs: runLogs, folder: runFolder, recover: runRecover, session: runSession };
+const AREAS = { start: runStart, connect: runConnect, terminal: runTerminal, send: runSend, find: runFind, rules: runRules, select: runSelect, loggers: runLoggers, values: runValues, logs: runLogs, folder: runFolder, recover: runRecover, session: runSession, phone: runPhone, offline: runOffline, link: runLink, files: runFiles, bjs: runBjs };
+/** Area bjs (S5d1): B-JS of the build just made (or the newest build), by check-bjs.mjs. */
+async function runBjs() {
+  checkBjs(ROOT, (ok, row, detail) => record('bjs', row, ok, detail));
+}
 const only = process.env.UI_ONLY ? process.env.UI_ONLY.split(',') : Object.keys(AREAS);
 
 /** Raw colours (hex, rgb(), hsl(), named-free) outside the token file. */

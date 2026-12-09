@@ -85,8 +85,10 @@ export function newFilterId(list: readonly FilterSpec[]): string {
 }
 
 /** The macro set key of a source: an example's device id, else the port's USB ids (D130). */
-export function portKey(s: { kind: string; device?: string; usb?: { vendorId?: number; productId?: number } }): string {
+export function portKey(s: { kind: string; device?: string; file?: string; usb?: { vendorId?: number; productId?: number } }): string {
   if (s.kind === 'device' && s.device) return `device:${s.device}`;
+  // S5d3: a saved log is a port of its own (its loggers, filters and macros never meet a live port's)
+  if (s.kind === 'file') return `file:${s.file ?? ''}`;
   const h = (n?: number) => (n === undefined ? 'x' : n.toString(16).padStart(4, '0'));
   return `usb:${h(s.usb?.vendorId)}-${h(s.usb?.productId)}`;
 }

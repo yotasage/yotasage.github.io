@@ -88,7 +88,7 @@
 
 .prompt {
   flex: 0 0 auto;
-  color: var(--pl-accent-ink);
+  color: var(--pl-accent);
   font: 600 var(--pl-text-m) / 1 var(--pl-mono);
 }
 
@@ -185,7 +185,7 @@
 }
 
 .histLabel {
-  color: var(--pl-accent-ink);
+  color: var(--pl-accent);
   font-weight: 600;
 }
 
@@ -301,22 +301,22 @@
 .on {
   border-color: var(--pl-accent);
   background: var(--pl-accent-soft);
-  color: var(--pl-accent-ink);
+  color: var(--pl-ink);
 }
 
 .onStrong {
   border-color: var(--pl-accent);
   background: var(--pl-accent);
-  color: var(--pl-on-accent);
+  color: var(--pl-accent-ink);
 }
 
 .onStrong:hover:not(:disabled) {
   background: var(--pl-accent);
-  color: var(--pl-on-accent);
+  color: var(--pl-accent-ink);
 }
 
 .link {
-  color: var(--pl-accent-ink);
+  color: var(--pl-accent);
 }
 
 .x {
@@ -328,7 +328,7 @@
 .primary {
   border-color: var(--pl-accent);
   background: var(--pl-accent);
-  color: var(--pl-on-accent);
+  color: var(--pl-accent-ink);
   font-weight: 600;
 }
 

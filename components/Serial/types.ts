@@ -5,8 +5,10 @@ export interface SourceEntry {
   id: string;
   /** The name shown (a simulated device's name in the page's language, or the port's label). */
   name: string;
-  kind: 'device' | 'port';
+  kind: 'device' | 'port' | 'file';
   device?: DeviceId;
+  /** S5d3: a saved log's file name (read-only tab). */
+  file?: string;
   /** USB IDs of a real port. */
   usb?: { vendorId?: number; productId?: number };
   /** Settings in one line ("115200 8N1"). */

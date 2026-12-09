@@ -28,12 +28,26 @@ import { waits } from './waits';
 type SessionModule = typeof import('../../lib/serial/page/session');
 type ApplyModule = typeof import('../../lib/serial/page/sessionApply');
 type SpawnModule = typeof import('../../lib/serial/worker/spawn');
+type LinkModule = typeof import('../../lib/serial/page/link');
+type LinkApplyModule = typeof import('../../lib/serial/page/linkApply');
 // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
 const loadSession = () => import('../../lib/serial/page/session') as Promise<SessionModule>;
 // @ts-expect-error -- as above
 const loadApply = () => import('../../lib/serial/page/sessionApply') as Promise<ApplyModule>;
 // @ts-expect-error -- as above
 const loadSpawn = () => import('../../lib/serial/worker/spawn') as Promise<SpawnModule>;
+// @ts-expect-error -- as above
+const loadLink = () => import('../../lib/serial/page/link') as Promise<LinkModule>;
+// @ts-expect-error -- as above
+const loadLinkApply = () => import('../../lib/serial/page/linkApply') as Promise<LinkApplyModule>;
+
+/** S5d3: the address's hash without the settings link (a reload then does not ask again, D247). */
+function clearLinkHash(): void {
+  const h = window.location.hash;
+  if (!/(^#|&)cfg=/.test(h)) return;
+  const rest = h.replace(/^#/, '').split('&').filter((p) => p !== '' && !p.startsWith('cfg=')).join('&');
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${rest ? `#${rest}` : ''}`);
+}
 
 const PALETTE = CURATED_SWATCHES.map((s) => s.hex);
 /** Newest lines of each open port the trial runs the file's patterns over (with STRESS_LINES), at most this many in all. */
@@ -104,9 +118,11 @@ export function useSession(d: SessionDeps) {
   const reviewSeq = useRef(0);
   const lastText = useRef('');
 
-  const openSources = useCallback((): OpenSource[] => dRef.current.sources.map((s) => ({
+  const openSources = useCallback((): OpenSource[] => dRef.current.sources.flatMap((s) => (s.kind === 'file' ? [] : [{
     id: s.id, kind: s.kind, device: s.device, key: portKey(s), profile: s.kind === 'port' ? dRef.current.ports.profileOf(s)?.id ?? null : null,
-  })), []);
+  }])), []);
+  /** S5d3: the review came from a settings link (its hash is cleared once the review closes). */
+  const fromLink = useRef(false);
 
   // --- Save session -------------------------------------------------------------------------------------------------
   const sessionText = useCallback(async (): Promise<string> => {
@@ -144,6 +160,14 @@ export function useSession(d: SessionDeps) {
       say(t(`serialSession.err.${r.error}`, { name }), 'error');
       return;
     }
+    fromLink.current = false;
+    await trialReview(seq, ap, r.session, r.problems, name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [say, t]);
+
+  /** The session's checks for a file or a link (D197, D246): every pattern in the trial worker, then the review. */
+  const trialReview = async (seq: number, ap: ApplyModule, session: Session, problems: Problem[], name: string) => {
+    const r = { session, problems };
     const pats = ap.sessionPatterns(r.session);
     const base: Review = { name, saved: r.session.saved, session: null, problems: r.problems, summary: null, trial: { n: pats.length, done: 0, untried: false }, startLoggers: true };
     setReview(base);
@@ -177,7 +201,62 @@ export function useSession(d: SessionDeps) {
     setReview((rv) => (rv && seq === reviewSeq.current ? {
       ...rv, session: kept.session, problems: [...r.problems, ...kept.problems], summary: ap.sessionSummary(kept.session, rv.startLoggers), trial: { n: pats.length, done: pats.length, untried },
     } : rv));
+  };
+
+  // --- Settings in a link (S5d3, D33, D108, D245–D249) -----------------------------------------------------------------
+  const lastLink = useRef<{ url?: string; error?: string; length: number } | null>(null);
+  /** Opens `#cfg=…` through the session's checks; nothing runs before the review's Open. */
+  const openLink = useCallback(async (hash: string) => {
+    const lk = await loadLink();
+    const v = lk.linkValue(hash);
+    if (v === null) return;
+    const seq = ++reviewSeq.current;
+    const r = await lk.decodeLink(hash);
+    if (r.error) {
+      clearLinkHash();
+      if (r.error !== 'none') say(t(`serialFiles.link.err.${r.error}`, { n: v.length.toLocaleString(), max: lk.MAX_LINK.toLocaleString() }), 'error');
+      return;
+    }
+    const [ap, la] = await Promise.all([loadApply(), loadLinkApply()]);
+    const D = dRef.current;
+    const sh = D.sources.find((x) => x.id === D.active);
+    fromLink.current = true;
+    await trialReview(seq, ap, la.sessionOfLink(r.setup, sh && sh.kind !== 'file' ? portKey(sh) : null), r.problems, t('serialFiles.link.name'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [say, t]);
+
+  /** "Copy settings link": the shown tab's setup in the address (D245); too long: says so with its length. */
+  const copyLink = useCallback(async () => {
+    const [lk, la] = await Promise.all([loadLink(), loadLinkApply()]);
+    const D = dRef.current;
+    const sh = D.sources.find((x) => x.id === D.active);
+    const shown = sh && sh.kind !== 'file' ? { id: sh.id, key: portKey(sh), device: sh.device, profile: sh.kind === 'port' ? D.ports.profileOf(sh) : null } : null;
+    const enc = await lk.encodeLink(la.linkOf(hub.get(), shown));
+    if ('length' in enc) {
+      lastLink.current = { error: enc.error, length: enc.length };
+      say(t('serialFiles.link.tooLong', { n: enc.length.toLocaleString(), max: lk.MAX_LINK.toLocaleString() }), 'error');
+      return;
+    }
+    const url = `${window.location.origin}${window.location.pathname}${window.location.search}${lk.withLink('', enc.value)}`;
+    lastLink.current = { url, length: enc.value.length };
+    try {
+      await navigator.clipboard.writeText(url);
+      say(t('serialFiles.link.copied', { n: url.length.toLocaleString() }));
+    } catch {
+      window.history.replaceState(window.history.state, '', url);
+      say(t('serialFiles.link.shown', { n: url.length.toLocaleString() }));
+    }
+  }, [hub, say, t]);
+
+  // A link in the address on load, or pasted into it later.
+  useEffect(() => {
+    const look = () => {
+      if (!fromLink.current && /(^#|&)cfg=/.test(window.location.hash)) void openLink(window.location.hash);
+    };
+    look();
+    window.addEventListener('hashchange', look);
+    return () => window.removeEventListener('hashchange', look);
+  }, [openLink]);
 
   const openFile = useCallback(async (file: File) => {
     const w = waits.begin({ kind: 'session.read', name: file.name });
@@ -204,6 +283,8 @@ export function useSession(d: SessionDeps) {
   const cancelReview = useCallback(() => {
     reviewSeq.current++;
     setReview(null);
+    if (fromLink.current) clearLinkHash();
+    fromLink.current = false;
   }, []);
 
   /** The plan's own left-outs (a logger without a port, a filter of a port not open), for the review. */
@@ -244,6 +325,8 @@ export function useSession(d: SessionDeps) {
     history.push({ label: t('serialSession.undo.open', { name: rv.name }), undo: () => put(before), redo: () => put(after) });
     history.seal();
     setReview(null);
+    if (fromLink.current) clearLinkHash();
+    fromLink.current = false;
     say(t('serialSession.opened', { name: rv.name }));
     for (const dev of plan.examples) await D.openExample(dev);
     if (plan.ports.length) await D.ports.reopenProfiles(plan.ports);
@@ -295,8 +378,8 @@ export function useSession(d: SessionDeps) {
   const dismiss = useCallback((key: string) => setOffered((xs) => (xs ? xs.filter((k) => k !== key) : xs)), []);
 
   // The harness's handle.
-  const apiRef = useRef({ sessionText, openText, confirm, review, offers, planProblems });
-  apiRef.current = { sessionText, openText, confirm, review, offers, planProblems };
+  const apiRef = useRef({ sessionText, openText, confirm, review, offers, planProblems, copyLink, openLink });
+  apiRef.current = { sessionText, openText, confirm, review, offers, planProblems, copyLink, openLink };
   useEffect(() => {
     (window as unknown as { __serialSession?: unknown }).__serialSession = {
       text: () => apiRef.current.sessionText(),
@@ -305,11 +388,13 @@ export function useSession(d: SessionDeps) {
       review: () => apiRef.current.review,
       offers: () => apiRef.current.offers.map((o) => ({ key: o.row.key, kind: o.kind, state: o.state, status: o.row.status, target: o.row.entry.target, dest: o.row.entry.dest, parts: o.row.entry.parts })),
       lastText: () => lastText.current,
+      copyLink: () => apiRef.current.copyLink().then(() => lastLink.current),
+      openLink: (hash: string) => apiRef.current.openLink(hash),
     };
   }, []);
 
   return {
-    saveSession, openFile, openText, review, planProblems, setStartLoggers, cancelReview, confirm, saveLines,
+    saveSession, openFile, openText, openLink, copyLink, review, planProblems, setStartLoggers, cancelReview, confirm, saveLines,
     offers, keep, dismiss, download: logs.download, folder: logs.folder, canPick: logs.canPick, chooseFolder: logs.choose,
   };
 }

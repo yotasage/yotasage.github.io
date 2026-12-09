@@ -295,7 +295,7 @@
 .on {
   border-color: var(--pl-accent);
   background: var(--pl-accent-soft);
-  color: var(--pl-accent-ink);
+  color: var(--pl-ink);
 }
 
 .row2 {
