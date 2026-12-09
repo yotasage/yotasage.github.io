@@ -100,9 +100,14 @@ export default function MarkersTab({ store, result, readout, dock }: Props) {
     const p = sp.power[Math.min(n - 1, Math.max(0, bin))];
     return { id, name, bin, f, level: level(p), dbc: 10 * Math.log10(p / p0) };
   };
-  const auto: Row[] = [rowAt('f0', 'f₀', result.tone.bin, result.tone.freqHz)];
-  if (result.secondTone) auto.push(rowAt('f1', 'f₁', result.secondTone.bin, result.secondTone.freqHz));
-  for (const h of result.harmonics.slice(0, 7)) auto.push(rowAt(`H${h.order}`, `H${h.order}`, h.bin, h.foldedFreqHz));
+  // U7d: a two-tone record's f₁ (lower) and f₂ (upper) and its IMD products, as the plot marks them (lib/fft/tonePair.ts,
+  // written out here so the first load takes no shared module); else f₀ and H2–H8.
+  const t2 = result.setup.twoToneMode ? result.secondTone : null;
+  const auto: Row[] = t2
+    ? [result.tone, t2].sort((a, b) => a.refinedFreqHz - b.refinedFreqHz).map((x, i) => rowAt(`f${i + 1}`, i ? 'f₂' : 'f₁', x.bin, x.freqHz))
+    : [rowAt('f0', 'f₀', result.tone.bin, result.tone.freqHz)];
+  if (t2) result.imTones.forEach((im, i) => auto.push(rowAt(`IM${i}`, im.label, im.bin, im.freqHz)));
+  else for (const h of result.harmonics.slice(0, 7)) auto.push(rowAt(`H${h.order}`, `H${h.order}`, h.bin, h.foldedFreqHz));
   const spur = result.worstNonHarmonicSpur;
   if (spur) auto.push(rowAt('spur', t('fft.marker.spur'), spur.bin, spur.freqHz));
   const pinned = on.markers.map((m) => ({ ...rowAt(m.id, markerName(m), m.bin), named: m.name !== undefined }));

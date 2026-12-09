@@ -39,6 +39,7 @@ export const en = {
   'fft.strip.sub.over': 'Over a band {bw} wide',
   'fft.strip.sub.jitter': 'All the noise taken as jitter',
   'fft.strip.sub.cycles': 'Cycles of f₀ in the record',
+  'fft.strip.sub.cyclesSegment': 'Cycles of f₀ in one segment',
   'fft.strip.sub.stat': 'Of the whole record',
   'fft.strip.sub.imd': 'Relative to the weaker tone',
   'fft.strip.sub.ip3': 'Power into {r}',

@@ -14,6 +14,7 @@ import type {
   SpurInfo,
   ToneInfo,
 } from '../types';
+import { tonePair } from '../tonePair';
 import { DB_DECIMALS, fmtCycles, fmtDb as dbText, fmtInt, fmtPct, fmtSi, fmtSig } from '../format';
 
 /** A words key of the metric list (`fft.m.<key>`, lib/ui/i18n/fftResults.ts) with its values (U6a-1). */
@@ -78,14 +79,19 @@ const hd = (h: HarmonicInfo) =>
 /** The fundamental, SNDR, ENOB, SNR and THD+N. */
 function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
   const unitSym = unitOf(p);
+  // U7d: a two-tone record's row is its lower tone f₁ (its level in the sub-line); f₂ is under IMD3 / IMD2.
+  const pair = tonePair(p);
+  const ft = pair ? pair.f1 : p.tone;
+  // Welch (BL321): the cycles and their coherence are of one segment, the transform's length.
+  const perSegment = p.setup.estimator === 'welch';
   return [
     {
       id: 'M-FUND',
       group: 'fundamental',
-      label: 'Fundamental (f₀)',
-      words: { label: W('fund') },
-      value: p.tone.refinedFreqHz,
-      formatted: fmtSi(p.tone.refinedFreqHz, 'Hz', 5),
+      label: pair ? 'Lower tone (f₁)' : 'Fundamental (f₀)',
+      words: { label: W(pair ? 'fundLower' : 'fund') },
+      value: ft.refinedFreqHz,
+      formatted: fmtSi(ft.refinedFreqHz, 'Hz', 5),
       unit: '',
       convention: `bins:${p.toneBins[0]}–${p.toneBins[1]}`,
       formulaTex:
@@ -94,18 +100,18 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
         'Fundamental frequency (IEEE 1057 4-parameter sine fit, or the integer bin of a coherent tone) and the power summed over the bins its exact window response needs.',
       referenceKey: 'IEEE1241',
       secondary:
-        p.tone.dbfs !== null
-          ? `${dbText(p.tone.dbfs, DB_DECIMALS.level, 'dBFS')} · ${fmtSi(p.tone.peakAmplitude, unitSym ? `${unitSym}pk` : 'pk', 4)}`
-          : `${dbText(p.tone.dbv, DB_DECIMALS.level, 'dBV')} · ${fmtSi(p.tone.peakAmplitude, unitSym ? `${unitSym}pk` : 'pk', 4)}`,
+        ft.dbfs !== null
+          ? `${dbText(ft.dbfs, DB_DECIMALS.level, 'dBFS')} · ${fmtSi(ft.peakAmplitude, unitSym ? `${unitSym}pk` : 'pk', 4)}`
+          : `${dbText(ft.dbv, DB_DECIMALS.level, 'dBV')} · ${fmtSi(ft.peakAmplitude, unitSym ? `${unitSym}pk` : 'pk', 4)}`,
     },
     {
       id: 'M-CYCLES',
       group: 'fundamental',
-      label: 'Cycles in record (M)',
+      label: perSegment ? 'Cycles per segment (M)' : 'Cycles in record (M)',
       value: p.tone.cycles,
       formatted: fmtCycles(p.tone.cycles, p.tone.isCoherent),
       unit: p.tone.isCoherent ? 'coherent' : 'non-coherent',
-      words: { label: W('cycles'), unit: W(p.tone.isCoherent ? 'coherent' : 'nonCoherent') },
+      words: { label: W(perSegment ? 'cyclesSegment' : 'cycles'), unit: W(p.tone.isCoherent ? 'coherent' : 'nonCoherent') },
       convention: 'coherence:leakage',
       formulaTex: 'M = \\frac{f_0 N}{f_s},\\quad \\gcd(M, N) = 1',
       description:
@@ -356,7 +362,8 @@ function noiseAndStats(p: MetricsListInput): MetricValue[] {
 export function buildMetricsList(p: MetricsListInput): MetricValue[] {
   const metrics: MetricValue[] = [...fundamentalAndCombined(p), ...distortionAndSpurs(p), ...noiseAndStats(p)];
 
-  if (p.setup.twoToneMode && p.secondTone) {
+  const pair = tonePair(p);
+  if (pair) {
     metrics.push({
       id: 'M-IMD',
       group: 'spurs',
@@ -369,7 +376,7 @@ export function buildMetricsList(p: MetricsListInput): MetricValue[] {
         '\\text{IMD}_3 = 10\\log_{10}\\!\\left(\\frac{\\max(P_{2f_1-f_2}, P_{2f_2-f_1})}{\\min(P_{f_1}, P_{f_2})}\\right)',
       description:
         'Worst 3rd-order and 2nd-order intermodulation products relative to the weaker fundamental tone.',
-      secondary: `f2 = ${fmtSi(p.secondTone.refinedFreqHz, 'Hz', 5)}`,
+      secondary: `f₂ = ${fmtSi(pair.f2.refinedFreqHz, 'Hz', 5)}`,
     });
     metrics.push({
       id: 'M-IP3',

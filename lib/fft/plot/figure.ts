@@ -15,6 +15,7 @@ import { createBaseFigure } from '../../plotter/figureDefaults';
 import { arrayAxis } from '../../plotter/traceData';
 import { uniformAxis, type TimeAxis } from '../../plotter/data/timeAxis';
 import { EPS_POWER } from '../dsp/spectrum';
+import { tonePair } from '../tonePair';
 import { spectrumY, spectrumYMeta, windowName } from './spectrumY';
 import { DB_DECIMALS, FIGURE_GROUP, fmtDb, fmtInt } from '../format';
 import { placeMarkerLabels } from './figureLabels';
@@ -158,10 +159,15 @@ function spectrumPart(result: AnalysisResult, view: FftView, words: FigureWords)
   const markers: PlotMarker[] = [];
   const priority: number[] = [];
   if (view.markers && !czt && view.yUnit !== 'asd' && view.yUnit !== 'nsd') {
-    markers.push(pin('f0', result.tone.freqHz, levelAt(result.tone.bin), 'f0', ROLE.fundamental, 'circle', 'primary'));
-    if (result.secondTone) markers.push(pin('f1', result.secondTone.freqHz, levelAt(result.secondTone.bin), 'f1', ROLE.fundamental, 'circle', 'primary'));
+    // U7d: a two-tone record's tones are f1 (lower) and f2 (upper), with the IMD products marked, not harmonics of one tone.
+    const pair = tonePair(result);
+    if (pair) {
+      markers.push(pin('f1', pair.f1.freqHz, levelAt(pair.f1.bin), 'f1', ROLE.fundamental, 'circle', 'primary'));
+      markers.push(pin('f2', pair.f2.freqHz, levelAt(pair.f2.bin), 'f2', ROLE.fundamental, 'circle', 'primary'));
+    } else markers.push(pin('f0', result.tone.freqHz, levelAt(result.tone.bin), 'f0', ROLE.fundamental, 'circle', 'primary'));
     const firstHarmonic = markers.length;
-    for (const h of result.harmonics.slice(0, 7)) markers.push(pin(`H${h.order}`, h.foldedFreqHz, levelAt(h.bin), `H${h.order}`, ROLE.harmonic, 'triangle', 'primary'));
+    if (pair) result.imTones.forEach((im, i) => markers.push(pin(`IM${i}`, im.freqHz, levelAt(im.bin), im.label, ROLE.harmonic, 'triangle', 'primary')));
+    else for (const h of result.harmonics.slice(0, 7)) markers.push(pin(`H${h.order}`, h.foldedFreqHz, levelAt(h.bin), `H${h.order}`, ROLE.harmonic, 'triangle', 'primary'));
     const s = result.worstNonHarmonicSpur;
     if (s) markers.push(pin('spur', s.freqHz, levelAt(s.bin), words('fft.fig.spur'), ROLE.spur, 'diamond', 'primary'));
     // The tones first, then the worst spur, then the harmonics in order.
@@ -412,7 +418,7 @@ function addPinned(part: FigurePart, result: AnalysisResult, view: FftView, prio
   part.markers = markers;
   const pins: number[] = [];
   for (let i = first; i < markers.length; i++) pins.push(i);
-  const tones = priority.filter((i) => /^f[01]$/.test(markers[i].id));
+  const tones = priority.filter((i) => /^f[012]$/.test(markers[i].id));
   return [...tones, ...pins, ...priority.filter((i) => !tones.includes(i))];
 }
 

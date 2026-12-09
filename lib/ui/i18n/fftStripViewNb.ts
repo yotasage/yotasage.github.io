@@ -39,6 +39,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.strip.sub.over': 'Over et bånd {bw} bredt',
   'fft.strip.sub.jitter': 'All støyen regnet som jitter',
   'fft.strip.sub.cycles': 'Perioder av f₀ i opptaket',
+  'fft.strip.sub.cyclesSegment': 'Perioder av f₀ i ett segment',
   'fft.strip.sub.stat': 'For hele opptaket',
   'fft.strip.sub.imd': 'Mot den svakeste tonen',
   'fft.strip.sub.ip3': 'Effekt inn i {r}',

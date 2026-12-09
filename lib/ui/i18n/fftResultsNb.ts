@@ -83,6 +83,8 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.results.infoFor': 'Formel og konvensjon for {name}',
   'fft.m.fund': 'Grunntone (f₀)',
   'fft.m.cycles': 'Perioder i opptaket (M)',
+  'fft.m.cyclesSegment': 'Perioder per segment (M)',
+  'fft.m.fundLower': 'Nedre tone (f₁)',
   'fft.m.coherent': 'koherent',
   'fft.m.nonCoherent': 'ikke-koherent',
   'fft.m.ideal': 'Ideell {bits}-bit: {db}',

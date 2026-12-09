@@ -12,6 +12,7 @@ import type { AnalysisResult, MetricValue } from './types';
 import { DB_DECIMALS, fmtDb, fmtFixed, fmtSi, fmtSig, NONE, takesPrefix } from './format';
 import type { HistoryLabel } from '../plotter/history';
 import { metricText, type Words } from './resultsWords';
+import { tonePair } from './tonePair';
 import {
   PRESET_TILES,
   sameFigs,
@@ -369,7 +370,7 @@ function railSub(fig: StripFigure, m: MetricValue, r: AnalysisResult): Phrase | 
     case 'M-JIT':
       return P('jitter');
     case 'M-CYCLES':
-      return P('cycles');
+      return P(r.setup.estimator === 'welch' ? 'cyclesSegment' : 'cycles');
     case 'M-STAT':
       return P('stat');
     case 'M-IMD':
@@ -411,11 +412,13 @@ export function tileView(r: AnalysisResult, tile: StripTile, band: BandWords | n
   const m = r.metrics.find((x) => x.id === metric);
   if (!m) return view(tile, null, null, whyMissing(fig, r), home);
   if (fig === 'M-FUND.level') {
-    const fs = r.tone.dbfs !== null;
-    const level = fs ? fmtDb(r.tone.dbfs as number, DB_DECIMALS.level, 'dBFS') : fmtDb(r.tone.dbv, DB_DECIMALS.level, 'dBV');
+    // The row's tone: f₁ of a two-tone record (U7d), else f₀.
+    const ft = tonePair(r)?.f1 ?? r.tone;
+    const fs = ft.dbfs !== null;
+    const level = fs ? fmtDb(ft.dbfs as number, DB_DECIMALS.level, 'dBFS') : fmtDb(ft.dbv, DB_DECIMALS.level, 'dBV');
     const u = unitSym(r);
-    const basis = fs ? { v: r.tone.dbfs as number, unit: 'dBFS' } : { v: r.tone.dbv, unit: 'dBV' };
-    return view(tile, level, P('amplitude', { a: fmtSi(r.tone.peakAmplitude, u ? `${u}pk` : 'pk', 4) }), null, home, 'part', undefined, basis);
+    const basis = fs ? { v: ft.dbfs as number, unit: 'dBFS' } : { v: ft.dbv, unit: 'dBV' };
+    return view(tile, level, P('amplitude', { a: fmtSi(ft.peakAmplitude, u ? `${u}pk` : 'pk', 4) }), null, home, 'part', undefined, basis);
   }
   if (fig === 'M-STAT.rms') return view(tile, fmtSi(r.stats.acRms, unitSym(r), 4), P('rms'), null, home, 'part', undefined, { v: r.stats.acRms, unit: unitSym(r) });
   if (!m.formatted || m.formatted === NONE) return view(tile, null, null, whyMissing(fig, r), home);
@@ -430,6 +433,13 @@ export function tileView(r: AnalysisResult, tile: StripTile, band: BandWords | n
   // The basis's unit: the SI base of a prefixed value, the floor's "dBFS per bin" (its row's unit is "per bin"), else the row's.
   const bu = si ? si(unitSym(r)) : fig === 'M-NF' ? split(text, unit).unit : m.unit;
   return view(tile, text, railSub(fig, m, r), null, home, 'value', unit, m.value === null ? null : { v: m.value, unit: bu });
+}
+
+/** A tile's name (U7d): the cycles per segment on Welch (the rail row's words), f₁ for f₀ on a two-tone record, else the figure's. */
+export function tileName(t: (key: string) => string, fig: StripFigure, r: AnalysisResult): string {
+  if (fig === 'M-CYCLES' && r.setup.estimator === 'welch') return t('fft.m.cyclesSegment');
+  const name = t(`fft.strip.fig.${fig}`);
+  return tonePair(r) ? name.replace('f₀', 'f₁') : name;
 }
 
 /** The figures Customize… lists: every one, the band's only while A and B are placed or when on the strip. */

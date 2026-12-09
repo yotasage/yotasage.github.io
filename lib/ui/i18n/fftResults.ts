@@ -83,6 +83,8 @@ export const en = {
   'fft.results.infoFor': 'Formula and convention for {name}',
   'fft.m.fund': 'Fundamental (f₀)',
   'fft.m.cycles': 'Cycles in record (M)',
+  'fft.m.cyclesSegment': 'Cycles per segment (M)',
+  'fft.m.fundLower': 'Lower tone (f₁)',
   'fft.m.coherent': 'coherent',
   'fft.m.nonCoherent': 'non-coherent',
   'fft.m.ideal': 'Ideal {bits}-bit: {db}',

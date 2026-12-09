@@ -86,6 +86,9 @@ JSON so the checks run without MATLAB.
 | A-SINE | IEEE 1057 sine fit | `tone-*` | A, offset within 1e-6 relative, f0 as A-F0, SINAD from the residual within ±0.1 dB of truth |
 | A-DENS | NSD, ASD, integrated noise; every Y unit's conversion | `noise-*`, Welch with K ≥ 64 | NSD ±0.1 dB; conversions exact to 1e-12 |
 | A-LEVEL | A tone's peak on the plot (D6) | full-scale tone, every window, δ = 0 and 0.5 | 0 dBFS ±0.01 dB at δ = 0; the scalloping of the window at δ = 0.5 ±0.05 dB |
+| A-WELCH-TONE | A tone's level and frequency on a Welch average (U7d, BL320) | `tone-welch-<δ>-<weak\|strong>`: 30 µVpk (16.5 dB under the total noise, the bench's T2) or 30 mVpk in 200 nV/√Hz, 2^20 samples in 32 segments of 62 500; Auto, Hann, 4-term Blackman–Harris | level ±0.2 dB, f0 ±0.1 bin of the segment at δ = 0, 0.23 and 0.5 |
+| A-WELCH-COH | No false coherence (U7d, BL321) | the same, `tone-weak-dft-0.23`, `tone-nc-0.25-96`, `tone-nc-0.5-96` | `tone.isCoherent` only when \|δ\| ≤ 0.0551 (every segment then has whole cycles), a strong tone at δ = 0 coherent; the Cycles row on Welch says "Cycles per segment (M)" |
+| A-LEVEL-LOW | A weak tone on one DFT (U7d) | `tone-weak-dft-0.23` (2^18 samples, as A-WELCH-TONE's weak tone) | level ±0.2 dB, f0 ±0.1 bin |
 | A-IMD | IMD2, IMD3, OIP3 | `two-tone` | ±0.1 dB |
 | A-RESAMPLE | Resampled non-uniform records | `tone-nonuniform` | level ±0.05 dB; alias products under −100 dBc |
 | A-MATLAB | The same numbers as MATLAB where the conventions are set to match (6 harmonics against `snr`/`thd` with `'aliased'`; THD and SFDR only where every counted harmonic stands above the noise) | `tone-*`, `two-tone` | ±0.1 dB, or the difference explained in §2; the numpy port equals MATLAB within 1e-6 dB (SNR < 250 dB) |

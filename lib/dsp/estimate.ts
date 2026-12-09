@@ -42,7 +42,7 @@ export interface ToneEstimate {
   noisePower: number;
   nu: number;
   enbw: number;
-  /** D7. */
+  /** D7: leakage 20 dB under the noise or δ within 3σ, and 1 − sinc²δ ≤ 1 % (U7d). */
   coherent: boolean;
   coherentBy: 'leakage' | 'offset' | null;
   delta: number;
@@ -97,7 +97,9 @@ export function estimateTone(s: SpectrumFacts, record: Float64Array | null, hint
   const rel = dtftMag(s.proto, k0 - binFit) / Math.max(1e-300, dtftMag(s.proto, 0));
   const signalPower = (p[k0] * s.enbwBins) / Math.max(1e-300, rel * rel);
   const floor = Math.max(signalPower * 1e-30, passFloor(p, band, k0, clear, s.nu), 1e-300);
-  // D7: coherent iff the rectangular window's leakage is 20 dB under the noise or the offset within 3σ.
+  // D7: coherent iff the rectangular window's leakage is 20 dB under the noise or the offset within 3σ, and (U7d) the
+  // tone's own one-bin loss 1 − sinc²δ is at most 1 % (|δ| ≤ 0.0551 bin): a tone under the total noise otherwise
+  // passed the leakage bound at any δ and was read at the integer bin, from one rectangular bin (BL320, BL321).
   const pn = (floor * n1) / 2;
   const kr = Math.round(binFit);
   const delta = binFit - kr;
@@ -108,7 +110,7 @@ export function estimateTone(s: SpectrumFacts, record: Float64Array | null, hint
   const leak = Math.max(0, 1 - sinc * sinc);
   const byLeak = signalPower * leak <= 0.01 * pn;
   const byOffset = Math.abs(delta) <= Math.max(3 * sigmaDelta, 1e-9);
-  const coherent = (byLeak || byOffset) && kr >= 1;
+  const coherent = (byLeak || byOffset) && leak <= 0.01 && kr >= 1;
   const fitRec = record ? (record.length > FFT_N.max ? record.subarray(0, FFT_N.max) : record) : null;
   const fit = fitRec ? sineFit4(fitRec, (binFit * fitRec.length) / n1) : null;
   let f0Bins: number;

@@ -391,6 +391,44 @@ const toneNonuniform = {
   },
 };
 
+// U7d (BL320, BL321; notes-U7d-research.md §3): the bench's T2, a tone near 234.5678 kHz δ bin off the transform's grid
+// in white Gaussian noise of 200 nV/√Hz (σ 141.4 µV) at 1 MS/s, weak (30 µVpk, 16.5 dB under the total noise) or strong
+// (30 mVpk), on a Welch average of 2^20 samples in 32 segments of 62 500 (df 16 Hz; check-welch.mjs asserts the layout)
+// or, for the one-DFT row, on 2^18 samples. Not in FIXTURES: the Python and MATLAB references do not read them.
+export const WELCH_TONE = { n: 1 << 20, segments: 32, segLen: 62500, nDft: 1 << 18, f0Near: 234567.8, nvHz: 200e-9, amps: { weak: 30e-6, strong: 30e-3 } };
+function toneWelch(delta, level, dft = false) {
+  const name = dft ? `tone-${level}-dft-${delta}` : `tone-welch-${delta}-${level}`;
+  return {
+    name, family: dft ? 'tone-dft' : 'tone-welch', tier: 'fast', delta, level,
+    make() {
+      const seed = seedOf(name);
+      const n = dft ? WELCH_TONE.nDft : WELCH_TONE.n;
+      const df = FS_HZ / (dft ? n : WELCH_TONE.segLen);
+      const f0Bins = Math.round(WELCH_TONE.f0Near / df) + delta;
+      const f0Hz = f0Bins * df;
+      const amp = WELCH_TONE.amps[level];
+      const sigma = WELCH_TONE.nvHz * Math.sqrt(FS_HZ / 2);
+      const phase = TWO_PI * u01(0, seed);
+      const noise = new Float64Array(n);
+      for (let i = 0; i < n; i++) noise[i] = sigma * gauss(i, seed + 1);
+      const x = new Float64Array(n);
+      for (let i = 0; i < n; i++) x[i] = amp * Math.sin((TWO_PI * f0Hz * i) / FS_HZ + phase) + noise[i];
+      const { v } = meanVar(noise);
+      const welch = dft ? {} : { estimator: 'welch', welchSegments: WELCH_TONE.segments, welchOverlap: 0.5 };
+      return {
+        samples: x,
+        setup: { fs: FS_HZ, n, fullScale: FS_PP, bits: null, ...welch },
+        truth: { ampPk: amp, f0Hz, f0Bins, df, noisePower: v, toneUnderNoiseDb: 10 * Math.log10((amp * amp) / 2 / v) },
+        ref: null,
+      };
+    },
+  };
+}
+export const WELCH_FIXTURES = [
+  ...[0, 0.23, 0.5].flatMap((d) => [toneWelch(d, 'weak'), toneWelch(d, 'strong')]),
+  toneWelch(0.23, 'weak', true),
+];
+
 /** Every fixture, in the order of accuracy.md §3. `--all` adds the slow tier (10 M samples). */
 export const FIXTURES = [
   toneCoh('tone-coh-8', { n: 4096, m: 127, dbfs: -0.5, bits: 8 }),
@@ -419,7 +457,7 @@ const cache = new Map();
 export function fixture(name) {
   let f = cache.get(name);
   if (!f) {
-    const def = FIXTURES.find((d) => d.name === name);
+    const def = FIXTURES.find((d) => d.name === name) ?? WELCH_FIXTURES.find((d) => d.name === name);
     if (!def) throw new Error(`no fixture ${name}`);
     f = { name, family: def.family, tier: def.tier, delta: def.delta, snrDb: def.snrDb, unit: 'V', ...def.make() };
     f.n = f.samples.length;

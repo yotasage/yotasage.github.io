@@ -82,6 +82,11 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   of the first load, B-JS): `presetOf`, `serializeStrip`, `saveStrip`, `stripLabel`. U4d-2b ([notes-U4d-2b.md](notes-U4d-2b.md)):
   `StripDoc.meter` (the meter view) and `StripDoc.reference` (a dataset's id, ≤ 64 characters), checked by `sanitizeStrip`
   (a bad one named), compared by `sameStrip`; `loadStrip` hands the stored object to `sanitizeStrip` whole.
+- [tonePair.ts](../../lib/fft/tonePair.ts) (U7d, types only): `tonePair(result)`, a two-tone record's f₁ (lower) and f₂
+  (upper), for metricsList's M-FUND and M-IMD rows, stripView's `tileName(t, fig, result)` (f₁ for f₀ in a tile's name; the
+  cycles per segment on Welch) and f₁'s level tile, and figure.ts's callouts (f1, f2 and the IMD products `IM0`–`IM3` in
+  place of H2–H8). The Markers tab (first load) writes the same rule out so the first load takes no shared module (B-JS).
+  Test `tonePair.test.ts` (the Two-Tone example).
 - [stripView.ts](../../lib/fft/stripView.ts) (U4d-1, loaded with the strip's chunk): `removeTile`, `moveTile`, `setTileUnit`,
   `Phrase`, `StripHome`, `HomeMatch`, `TileView`, `BandWords`, `tileView(result, tile, band)` (the value exactly as its
   home shows it: the rail row's `formatted` and unit, THD or THD+N in % the first part of the row's sub-line, f₀'s level

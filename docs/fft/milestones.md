@@ -437,7 +437,7 @@ Split in three before it started (page steps reach 250–430k tokens):
   **Done when:** the Shape view with Rectangular shows both labels apart in EN and NB at 390 and 1440; the plotter's
   `npm test` and harness `npm run check` pass unchanged; area `strip` finds every tile equal to its row; axe's moderate
   list has no `region` in any scan; B-JS ≤ 251.5 kB.
-- **U7d: Welch levels and frequency (engine; Checkpoint 2).** BL320: a tone's level on a Welch spectrum reads 0.81 dB
+- **U7d: Welch levels and frequency (engine; Checkpoint 2). Done** ([notes-U7d.md](notes-U7d.md)). BL320: a tone's level on a Welch spectrum reads 0.81 dB
   low (T2's spur, 0.23 bin off the segment's grid; right in S2b): find the cause (the band summed around the peak, the
   window Auto picks on a Welch, the bin centre) and fix it with an A-row against the truth. BL321: on a Welch estimate the
   frequency is interpolated as on a single record and "coherent" is judged per segment honestly (or not claimed).

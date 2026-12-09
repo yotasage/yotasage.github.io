@@ -63,7 +63,8 @@ the NOTE with the words "under the noise"; add a REF row "port = MATLAB" (|Δ| �
   total outside the tone's bin L = P_s·(1 − sinc²δ) ≈ P_s·π²δ²/3.
 - **Refinement of D7:** "10 dB under the floor" per bin is too strict to test (the offset's own noise is
   σ_δ = √(3·ENBW/(π²·SNR·N)) is 1.2 × that limit for the rectangular window) and 10 dB under the **total** noise is too loose (+0.41 dB of error).
-  **Rule:** coherent iff L ≤ 0.01·P_n (20 dB under the total noise: bias ≤ 0.043 dB) **or** |δ| ≤ max(3σ_δ, 10⁻⁹);
+  **Rule:** coherent iff L ≤ 0.01·P_n (20 dB under the total noise: bias ≤ 0.043 dB) **or** |δ| ≤ max(3σ_δ, 10⁻⁹),
+  **and** (U7d) 1 − sinc²δ ≤ 0.01 (|δ| ≤ 0.0551 bin: a tone under the total noise passed the first branch at any δ);
   then f0 is the integer bin and the tone is one bin. δ comes from `fitToneBin` on the first-pass Kaiser 30 spectrum
   (§4), not from the 4-parameter fit, which harmonics bias (δ = −1.0·10⁻⁷ on noise-free `tone-harm`, within A-F0's
   1e-5 but 100 × σ). P_n = floor·(N/2) from that pass.

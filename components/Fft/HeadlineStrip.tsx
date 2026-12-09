@@ -18,7 +18,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { keysOff } from './fftStore';
 import { editStrip, type StripFigure } from '../../lib/fft/strip';
-import { changeLabel, meterLayout, presetOf, saveStrip, setCollapsed, setMeter, tileDelta, tileView, unitBelow, type StripHome, type TileDelta, type TileView } from '../../lib/fft/stripView';
+import { changeLabel, meterLayout, presetOf, saveStrip, setCollapsed, setMeter, tileDelta, tileName, tileView, unitBelow, type StripHome, type TileDelta, type TileView } from '../../lib/fft/stripView';
 import { selectStrip, type FftStore } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
 import type { AnalysisResult } from '../../lib/fft/types';
@@ -233,7 +233,7 @@ function HeadlineStrip({ store, result, hosts, rows }: Props) {
               {meter && dw.vs && <span className={s.vs}>{dw.vs}</span>}
             </span>
           );
-          const name = figName(t, fig);
+          const name = tileName(t, fig, result);
           const sub = v.value === null ? v.why : v.sub;
           const subText = sub ? t(sub.key, sub.params) : '';
           // U4d-2a: a tile with a limit has its verdict and the limit as its sub-line (its own sub-line is in its title).
