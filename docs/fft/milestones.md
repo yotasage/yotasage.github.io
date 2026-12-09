@@ -329,6 +329,17 @@ design.md §5 and ux.md §7 (P13, P34–P36); the Shape legend at phone width (R
 
 **Done when:** the plot takes ≥ 60 % of 390×844 on arrival; all targets ≥ 40 px; B-PHONE passes.
 
+Split in two before it started:
+
+- **U5a: phone layout (page).** design.md §5: below the phone breakpoint the plot comes first, the toolbar is a top
+  bar with More, Data & Setup and Results are bottom sheets, the dock is a sheet (P34); the Shape legend fits at phone
+  width (R5). **Done when:** the plot takes ≥ 60 % of 390×844 on arrival, every control of the inventory is reachable
+  at 390×844, and nothing scrolls sideways.
+- **U5b: touch and targets (page).** ux.md §7: two-finger pan and pinch locked to an axis within 20°, long press places
+  cursor A, double tap Fit, the readout as badges; 40 px targets at phone width (P36); the Compare tab's Checks column
+  in words, not ids (BL307). **Done when:** every target at 390×844 is ≥ 40 px in both dimensions, B-PHONE passes,
+  and no check id shows in any tab. **U5 done.**
+
 ### U6: Accessibility, High Contrast, EN and NB (page)
 
 ux.md §9 (P37, P38, P40), every visible word and canvas word translated (P41, D25), `fft.ts` split by area (P49),
