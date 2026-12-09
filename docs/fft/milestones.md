@@ -334,11 +334,15 @@ configurable view of the results rail. Split in two:
   for a tile (D35). **Done when:** each preset shows exactly its figures with values equal to the rail's on the
   fixtures, a tile's click flashes its row, a custom strip survives reload, undo and a workspace file, the plot keeps
   ≥ 60 % of 390×844 and its 1440×900 share is reported, and B-JS stays ≤ 251.5 kB (Customize… loaded on first use). **Done** ([notes-U4d-1.md](notes-U4d-1.md)).
-- **U4d-2: limits, meter view, compare, collapse.** Limits per tile with pass/fail in colour and the limit in the
-  sub-line; the meter view; with several datasets the strip follows the active one and a tile can show its difference
-  to a chosen reference dataset; collapse kept. **Done when:** pass/fail flips exactly at the limit on the fixtures, the
-  meter view's tiles are readable at 1440×900 and 390×844 (sizes reported), the differences equal the Compare tab's,
-  every state survives reload and undo, and B-JS stays ≤ 251.5 kB. **U4d done.**
+- **U4d-2: limits, meter view, compare, collapse.** Split in two before it started (U4d-1 used 433k tokens):
+  - **U4d-2a: limits and collapse.** Limits per tile with pass/fail in colour and the limit in the sub-line; collapse
+    (one click, kept); the shell's and Compare's plot-share rows by D39 (≥ 55 % with the strip, ≥ 60 % collapsed).
+    **Done when:** pass/fail flips exactly at the limit on the fixtures, limits and the collapsed state survive reload,
+    undo and the session, both share rows pass, and B-JS stays ≤ 251.5 kB.
+  - **U4d-2b: meter view and compare.** The meter view; with several datasets the strip follows the active one and a
+    tile can show its difference to a chosen reference dataset. **Done when:** the meter view's tiles are readable at
+    1440×900 and 390×844 (sizes reported), the differences equal the Compare tab's, every state survives reload and
+    undo, and B-JS stays ≤ 251.5 kB. **U4d done.**
 
 ### U5: Phone layout and touch (page)
 
