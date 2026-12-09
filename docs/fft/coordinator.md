@@ -259,7 +259,10 @@ pdf, and `lib/plotter/interaction.ts` (`resolveBoxZoomRect`, test only). INL use
 `lib/plotter/types.ts`: `MarkerShape`, `LineStyle`, `PlotAnnotation`, `TraceInfo`; ask first if one of them changes
 shape. U8c's shared field is agreed as `leaderDash?: boolean` on `PlotMarker` and `SceneMarker` (absent = today's look;
 not "moved", since the plotter dashes a moved leader, the reverse of D42); INL uses neither type, displayOverlay.ts,
-tikz.ts nor scene/matplotlib.ts. Agreed: the Theory tab as U7/D40; drag zoom D41 = D51; leaders dashed while
+tikz.ts nor scene/matplotlib.ts. INL finished phase 7 (`a44cf793`, its own leader flip in `lib/inl/plot/annotate.ts`,
+no plotter file changed). INL's **BL461**: the Height field's placeholder in the shared
+`components/Plotter/ExportSetupFields.tsx` is cut at every width; it stays with INL unless an fft step touches that
+file, which then fixes it and tells INL first. Agreed: the Theory tab as U7/D40; drag zoom D41 = D51; leaders dashed while
 automatic and solid once dragged (INL flips its annotate.ts in P7).
 
 **The owner's standing words today:** fix the backlog items they name as they come; "You may start an additional agent
