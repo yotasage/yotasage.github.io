@@ -17,6 +17,8 @@ import { PortManager, type SerialLike } from '../ports';
 import { DeviceSource, PortSource, stamp, type Source } from './sources';
 import { Queries } from './queries';
 import { packRows } from './rows';
+import { Repeats, type RepeatEnd, type RepeatInfo } from './repeats';
+import { waitUntil } from '../pacing';
 import {
   FRAME_MS, PROTOCOL, TAIL_ROWS, WORKER_MARKER, errorOf, rowBuffers,
   type Batch, type Command, type LoggerInfo, type SourceBatch, type SourceCounters, type SourceEvent, type SourceOptions,
@@ -34,6 +36,25 @@ export interface CoreEnv {
 
 const DISCARD: LogSink = { open() {}, write() {}, close() {} };
 const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+/** Why a source's repeats end, by its new state (D110). */
+const REPEAT_END: Record<'closed' | 'waiting' | 'ask' | 'failed', RepeatEnd> = { closed: 'closed', waiting: 'lost', ask: 'lost', failed: 'failed' };
+/** Chromium runs timers shorter than this at high resolution; a longer one can wake a Windows timer tick (15.6 ms) late. */
+const HIGH_RES_MS = 15;
+
+/**
+ * A repeat's wait (D110). Measured in Edge's worker: timers of 28–38 ms woke up to 12.6 ms late, 8 ms ones within
+ * 0.2 ms. So a long wait sleeps in low-resolution timers until 30 ms before the deadline (a late one still leaves
+ * ≥ 14 ms; `alive` is looked at least every second), then one high-resolution timer to HIGH_RES_MS before it, then
+ * the port layer's fine wait (D51: a short timer and message-task polling).
+ */
+async function repeatWait(deadline: number, alive: () => boolean): Promise<void> {
+  for (let left = deadline - now(); left > HIGH_RES_MS && alive(); left = deadline - now()) {
+    const ms = left > 2 * HIGH_RES_MS ? Math.min(left - 2 * HIGH_RES_MS, 1000) : left - HIGH_RES_MS;
+    await new Promise<void>((r) => setTimeout(r, ms));
+  }
+  await waitUntil(deadline, now, alive);
+}
 const now = (): number => performance.now();
 
 function zeroCounters(): SourceCounters {
@@ -87,11 +108,28 @@ export class SerialCore {
   private logTimer: ReturnType<typeof setTimeout> | null = null;
   private logAt = Infinity;
   private readonly st = { chunks: 0, chunkMax: 0, chunkGapMax: 0, batches: 0 };
+  /** D110: repeating sends, timed here; their changes ride in the next batch. */
+  private readonly repeats: Repeats;
+  private readonly repeatChanges = new Map<string, RepeatInfo>();
 
   constructor(private readonly env: CoreEnv) {
     this.queries = new Queries(() => {
       this.other = true;
       this.schedule();
+    });
+    this.repeats = new Repeats({
+      now,
+      wait: repeatWait,
+      send: (id, data, echo) => this.sendBytes(this.src(id), data, echo, null),
+      changed: (info) => {
+        this.repeatChanges.set(info.id, info);
+        this.other = true;
+        this.schedule();
+      },
+      why: (id) => {
+        const k = this.sources.get(id)?.state.kind;
+        return k === 'closed' ? 'closed' : k === 'waiting' || k === 'ask' ? 'lost' : null;
+      },
     });
   }
 
@@ -183,6 +221,7 @@ export class SerialCore {
       case 'remove': {
         const s = this.sources.get(cmd.id);
         if (s && s.state.kind === 'closed') {
+          this.repeats.endSource(cmd.id, 'closed');
           this.sources.delete(cmd.id);
           this.queries.removeSource(cmd.id);
           this.dirty.delete(s);
@@ -209,6 +248,16 @@ export class SerialCore {
       }
       case 'send':
         void this.send(cmd).then(() => this.reply(cmd.req), (e) => this.fail(cmd.req, e));
+        return;
+      case 'repeat': {
+        const s = this.src(cmd.source);
+        if (!s.source || s.state.kind !== 'open') throw new Error('The source is not open.');
+        const data = typeof cmd.data === 'string' ? encoder.encode(cmd.data) : cmd.data;
+        this.repeats.start({ id: cmd.id, source: cmd.source, data, every: cmd.every, count: cmd.count, echo: cmd.echo !== false });
+        return this.reply(cmd.req);
+      }
+      case 'stopRepeat':
+        this.repeats.stop(cmd.id);
         return;
       case 'signals': {
         const s = this.src(cmd.id);
@@ -301,6 +350,8 @@ export class SerialCore {
       state: (st: SourceState) => {
         src.state = st;
         src.stateDirty = true;
+        // D110: a repeat ends with its source's open state and never resumes by itself.
+        if (st.kind !== 'open' && st.kind !== 'opening' && this.repeats.size) this.repeats.endSource(src.id, REPEAT_END[st.kind]);
         if (st.kind === 'closed' || st.kind === 'waiting') this.flushLine(src);
         this.touch(src);
       },
@@ -371,15 +422,16 @@ export class SerialCore {
     this.touch(s);
   }
 
-  private async send(cmd: Extract<Command, { type: 'send' }>): Promise<void> {
-    const s = this.src(cmd.id);
+  private send(cmd: Extract<Command, { type: 'send' }>): Promise<void> {
+    const text = typeof cmd.data === 'string' ? cmd.data : null;
+    return this.sendBytes(this.src(cmd.id), text !== null ? encoder.encode(text) : (cmd.data as Uint8Array), !!cmd.echo, text);
+  }
+
+  /** One write on a source (the send bar, a repeat): the echo line, the loggers' copy, then the port's queue. */
+  private async sendBytes(s: Src, bytes: Uint8Array, echo: boolean, text: string | null): Promise<void> {
     if (!s.source) throw new Error('The source is not open.');
-    const bytes = typeof cmd.data === 'string' ? encoder.encode(cmd.data) : cmd.data;
     const t = stamp();
-    if (cmd.echo) {
-      const text = typeof cmd.data === 'string' ? cmd.data : new TextDecoder().decode(cmd.data);
-      this.append(s, text.replace(/\r?\n$|\r$/, ''), t, SENT);
-    }
+    if (echo) this.append(s, (text ?? decoder.decode(bytes)).replace(/\r?\n$|\r$/, ''), t, SENT);
     if (this.set.loggers.length) this.set.bytes(bytes, t, s.id, true);
     await s.source.send(bytes);
   }
@@ -551,6 +603,7 @@ export class SerialCore {
   }
 
   private async dispose(): Promise<void> {
+    this.repeats.stopAll();
     for (const s of this.sources.values()) if (s.source) await this.close(s).catch(() => {});
     this.set.stopAll();
     this.copy?.stop();
@@ -612,6 +665,10 @@ export class SerialCore {
         b.storage = this.storage.concat([...this.progress.values()]);
         this.storage = [];
         this.progress.clear();
+      }
+      if (this.repeatChanges.size) {
+        b.repeats = [...this.repeatChanges.values()];
+        this.repeatChanges.clear();
       }
       const q = this.queries.updates();
       if (q) {

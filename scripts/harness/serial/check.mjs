@@ -11,12 +11,15 @@
 // `node check.mjs --ports` runs only those rows and the port unit tests.
 // (6) the worker (S4b, check-worker.mjs, port 3052): its unit tests, B-RATE at full speed and at 4×, B-RATE-LOG,
 // B-LATENCY's worker part, the D45 watchdog and the page core; `node check.mjs --worker` runs only those (about 6 min).
+// (7) the S4c engine additions (check-s4c.mjs, port 3053): repeats in the worker, raw commands on connect, the regex
+// trial worker; `node check.mjs --s4c` runs only those (about 15 s).
 
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { runPorts } from './ports.mjs';
 import { runStorage } from './storage.mjs';
 import { runWorker } from './check-worker.mjs';
+import { runS4c } from './check-s4c.mjs';
 import {
   bundleDevices, bundleSerial, compileDevices, compileSerial, devicesBundle, HERE, installFakeSerial, launchEdge, PORT, printSummary, record, ROOT, serve, timeLimit,
 } from './lib.mjs';
@@ -49,6 +52,10 @@ const portsOnly = process.argv.includes('--ports');
 const workerOnly = process.argv.includes('--worker');
 if (workerOnly) {
   await runWorker();
+  process.exit(printSummary(t0) ? 1 : 0);
+}
+if (process.argv.includes('--s4c')) {
+  await runS4c();
   process.exit(printSummary(t0) ? 1 : 0);
 }
 let bundle;
@@ -141,5 +148,8 @@ if (!portsOnly) await runStorage(serialBundle, record);
 
 // --- 6. the worker (S4b): B-RATE, B-RATE-LOG, latency, the watchdog and the page core ---------------------------------
 if (!storageOnly && !portsOnly) await runWorker();
+
+// --- 7. the S4c additions: repeats, raw commands on connect, the regex trial ---------------------------------------
+if (!storageOnly && !portsOnly) await runS4c();
 
 process.exit(printSummary(t0) ? 1 : 0);

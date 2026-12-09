@@ -120,7 +120,8 @@ test('macros: bytes, presets and commands on connect', () => {
     [m({ id: 'a', text: 'hello', onConnect: true }), m({ id: 'b', text: 'nope' }), m({ id: 'c', text: '\\q', onConnect: true }), m({ id: 'd', text: '\\xFF', onConnect: true })],
     'lf',
   );
-  assert.deepEqual(cc, { texts: ['hello\n'], bad: ['c'], raw: ['d'] });
+  // D112: raw bytes ride as they are (0xFF), no longer left out.
+  assert.deepEqual({ ...cc, commands: cc.commands.map((b) => [...b]) }, { commands: [[...new TextEncoder().encode('hello\n')], [0xff, 0x0a]], bad: ['c'], over: [] });
 });
 
 test('macros: a repeat keeps its rhythm and never bursts', () => {

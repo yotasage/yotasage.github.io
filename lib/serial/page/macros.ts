@@ -1,31 +1,25 @@
 // Macros (S5p, D103; ux.md "Macros", D25): buttons that send a text (with escapes), with their own line end or the
 // profile's, an optional F-key (F1–F12; one macro per key: giving a key to a macro takes it from the one that had it),
 // a repeat (every N ms, a number of times or until clicked again) and the "send on connect" flag. Kept per profile in
-// localStorage under MACROS_KEY in the checked form below. The repeat's timing runs where the port is (the worker); this
-// module has its schedule (RepeatSchedule), which never sends a burst to catch up. Framework-free.
+// localStorage under MACROS_KEY in the checked form below. The repeat's timing runs where the port is (the worker's
+// Repeats, D110, on RepeatSchedule, which never sends a burst to catch up; both in worker/repeats.ts and re-exported
+// here). Framework-free.
 
 import type { MacroPreset } from '../devices';
 import type { LineEnd } from '../profiles';
 import { encodeSend, type Encoded } from './escapes';
+import { MAX_REPEAT_COUNT, MAX_REPEAT_MS, MIN_REPEAT_MS, type Repeat } from '../worker/repeats';
+
+export { MAX_REPEAT_COUNT, MAX_REPEAT_MS, MIN_REPEAT_MS, RepeatSchedule, type Repeat } from '../worker/repeats';
 
 export const MACROS_KEY = 'serial.macros';
 export const MACROS_VERSION = 1;
 export const MAX_MACROS = 64;
 export const MAX_MACRO_NAME = 64;
 export const MAX_MACRO_TEXT = 4096;
-export const MIN_REPEAT_MS = 10;
-export const MAX_REPEAT_MS = 86_400_000;
-export const MAX_REPEAT_COUNT = 1_000_000;
 export const MAX_MACRO_SETS = 64;
 /** The commands on connect the port layer takes (D57). */
 export const MAX_CONNECT = 16;
-
-export interface Repeat {
-  /** ms between sends (MIN_REPEAT_MS … MAX_REPEAT_MS). */
-  every: number;
-  /** Sends in all, counting the first; 0: until stopped. */
-  count: number;
-}
 
 export interface Macro {
   /** Unique in its set: [A-Za-z0-9_-], 1–32 characters. */
@@ -202,76 +196,19 @@ export function macroBytes(m: Macro, profileEnd: LineEnd): Encoded {
   return encodeSend(m.text, m.escapes, m.lineEnd === 'profile' ? profileEnd : m.lineEnd);
 }
 
-const strict = new TextDecoder('utf-8', { fatal: true });
-
 /**
- * The texts for the port layer's commands on connect (SourceSpec.connectCommands, each already with its line end):
- * the flagged macros in order, at most MAX_CONNECT. A macro with a bad escape is left out (`bad`), and so is one whose
- * bytes are not UTF-8 (`\xFF`), which the string form cannot carry (`raw`; see notes-S5p.md).
+ * The commands on connect for the port layer (SourceSpec.connectCommands, D25): the flagged macros' bytes in order,
+ * each with its line end, raw bytes included (`\xFF` rides as 0xFF, D112), at most MAX_CONNECT. A macro with a bad
+ * escape is left out and named in `bad`; flagged macros past MAX_CONNECT are named in `over`.
  */
-export function connectCommands(list: readonly Macro[], profileEnd: LineEnd): { texts: string[]; bad: string[]; raw: string[] } {
-  const texts: string[] = [], bad: string[] = [], raw: string[] = [];
+export function connectCommands(list: readonly Macro[], profileEnd: LineEnd): { commands: Uint8Array[]; bad: string[]; over: string[] } {
+  const commands: Uint8Array[] = [], bad: string[] = [], over: string[] = [];
   for (const m of list) {
     if (!m.onConnect) continue;
     const e = macroBytes(m, profileEnd);
-    if (!e.bytes) {
-      bad.push(m.id);
-      continue;
-    }
-    let t: string;
-    try {
-      t = strict.decode(e.bytes);
-    } catch {
-      raw.push(m.id);
-      continue;
-    }
-    if (texts.length < MAX_CONNECT) texts.push(t);
+    if (!e.bytes) bad.push(m.id);
+    else if (commands.length < MAX_CONNECT) commands.push(e.bytes);
+    else over.push(m.id);
   }
-  return { texts, bad, raw };
-}
-
-// --- repeat ----------------------------------------------------------------------------------------------------------
-
-/**
- * The schedule of a repeating macro: sends at start, start + every, start + 2·every … (no drift from late timers). When
- * a send is due more than one interval late (a sleeping tab, a busy port), the missed ones are skipped, counted in
- * `skipped` (not counted against `count`), and the next is the first one still ahead: a repeat never sends a burst to
- * catch up.
- */
-export class RepeatSchedule {
-  /** Sends made. */
-  sent = 0;
-  skipped = 0;
-  /** When the next send is due (ms, the caller's clock); Infinity when done. */
-  next: number;
-  private k = 0;
-
-  constructor(readonly repeat: Repeat, readonly start: number) {
-    this.next = start;
-  }
-
-  get done(): boolean {
-    return this.next === Infinity;
-  }
-
-  /** Is a send due at `now`? When true, the caller sends once and the schedule moves on. */
-  take(now: number): boolean {
-    if (now < this.next) return false;
-    const every = this.repeat.every;
-    const late = Math.floor((now - this.next) / every);
-    if (late > 0) {
-      this.k += late;
-      this.skipped += late;
-    }
-    this.sent++;
-    this.k++;
-    const left = this.repeat.count === 0 ? Infinity : this.repeat.count - this.sent;
-    this.next = left <= 0 ? Infinity : this.start + this.k * every;
-    return true;
-  }
-
-  /** What the macro's button shows: sends made, and of how many (0: until stopped). */
-  get label(): { sent: number; of: number } {
-    return { sent: this.sent, of: this.repeat.count };
-  }
+  return { commands, bad, over };
 }

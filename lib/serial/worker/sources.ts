@@ -153,7 +153,7 @@ export class PortSource implements Source {
       dtr: s.dtr,
       rts: s.rts,
       pacing: s.pacing ? { charDelay: s.pacing.char, lineDelay: s.pacing.line } : undefined,
-      connectCommands: (s.connectCommands ?? []).map((c) => encoder.encode(c)),
+      connectCommands: (s.connectCommands ?? []).map((c) => (typeof c === 'string' ? encoder.encode(c) : c)),
       connectDelay: s.connectDelay,
       onChunk: this.host.chunk,
       onEvent: (e: LinkEvent) => {

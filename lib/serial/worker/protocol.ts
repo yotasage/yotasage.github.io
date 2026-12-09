@@ -10,6 +10,9 @@ import type { StoreLimits } from '../store';
 import type { LoggerSpec, LoggerState, PauseReason } from '../logger/logger';
 import type { Dest, JournalEntry } from '../logger/journal';
 import type { DeviceId } from '../devices/index';
+import type { RepeatInfo } from './repeats';
+
+export type { RepeatEnd, RepeatInfo } from './repeats';
 
 export const PROTOCOL = 1;
 /** In the worker's chunk so the harness's fake serial is added to it (notes-S1.md). */
@@ -70,8 +73,8 @@ export type SourceSpec =
       rts?: boolean;
       /** D17: the page confirmed a 1200-baud open of a Raspberry Pi board. */
       confirmTouch?: boolean;
-      /** D25: sent after every open, `connectDelay` ms after it. */
-      connectCommands?: string[];
+      /** D25: sent after every open, `connectDelay` ms after it; text as UTF-8, bytes as they are (D112). */
+      connectCommands?: (string | Uint8Array)[];
       connectDelay?: number;
       /** D24: ms after each character and after each line end. */
       pacing?: { char: number; line: number };
@@ -212,6 +215,8 @@ export interface Batch {
   values?: ValueInfo[];
   storage?: StorageEvent[];
   queries?: QueryUpdate[];
+  /** Repeats that sent or ended since the last batch (D110); an ended one has `end` set and is gone from the worker. */
+  repeats?: RepeatInfo[];
   /** ms the worker spent on its own work since the last batch (chunks, loggers, queries). */
   busy: number;
 }
@@ -242,6 +247,10 @@ export type Command =
   /** Stop the loggers' files cleanly before the worker ends. */
   | { type: 'dispose'; req: number }
   | { type: 'send'; req: number; id: string; data: Uint8Array | string; echo?: boolean }
+  /** D110: send `data` on source `source` every `every` ms, `count` times (0: until stopped), timed in the worker; a
+   * second repeat with the same `id` (the page's macro) replaces the first. Replies once the first send is queued. */
+  | { type: 'repeat'; req: number; id: string; source: string; data: Uint8Array | string; every: number; count: number; echo?: boolean }
+  | { type: 'stopRepeat'; id: string }
   | { type: 'signals'; req: number; id: string; dtr?: boolean; rts?: boolean; brk?: boolean }
   | { type: 'options'; id: string; options: SourceOptions }
   | { type: 'clear'; id: string }

@@ -13,7 +13,7 @@ import type { Dest } from './logger/journal';
 import type { SerialLike } from './ports';
 import type { SerialCore } from './worker/core';
 import type {
-  Batch, Command, LoggerInfo, LoggerOp, QueryUpdate, ReopenKind, SourceEvent, SourceOptions, SourceSpec, SourceState, StorageEvent,
+  Batch, Command, LoggerInfo, LoggerOp, QueryUpdate, RepeatInfo, ReopenKind, SourceEvent, SourceOptions, SourceSpec, SourceState, StorageEvent,
   WorkerEvent, WorkerStats,
 } from './worker/protocol';
 
@@ -75,6 +75,8 @@ interface ClientEvents {
   answer: [];
   /** A new worker took over after `ms` without an answer. */
   restart: [number];
+  /** Repeats that sent or ended (D110); `SerialClient.repeats` already holds the running ones. */
+  repeats: [RepeatInfo[]];
 }
 
 interface Host {
@@ -101,6 +103,8 @@ export class SerialClient {
   readonly mirrors = new Map<string, SourceMirror>();
   readonly values = new Map<number, ValueTrack>();
   loggers: LoggerInfo[] = [];
+  /** The running repeats by id (D110): the page's list with Stop. */
+  readonly repeats = new Map<string, RepeatInfo>();
   stalled = false;
   /** The last restart: ms without an answer and what failed to come back (logger or source and why). */
   lastRestart: { ms: number; errors: string[] } | null = null;
@@ -291,6 +295,13 @@ export class SerialClient {
       }
     }
     if (b.storage) for (const e of b.storage) this.emit('storage', e);
+    if (b.repeats) {
+      for (const r of b.repeats) {
+        if (r.end === null) this.repeats.set(r.id, r);
+        else this.repeats.delete(r.id);
+      }
+      this.emit('repeats', b.repeats);
+    }
     const ms = now() - t0;
     const r = this.recv;
     r.ms[r.batches % r.ms.length] = ms;
@@ -348,6 +359,12 @@ export class SerialClient {
     this.calls.clear();
     this.rowCalls.clear();
     for (const m of this.mirrors.values()) m.reset();
+    if (this.repeats.size) {
+      // D110: repeats ran in the old worker and resume only when asked.
+      const ended = [...this.repeats.values()].map((r) => ({ ...r, end: 'restart' as const }));
+      this.repeats.clear();
+      this.emit('repeats', ended);
+    }
     this.stalled = false;
     this.pingAt = -1;
     await this.start();
@@ -450,6 +467,19 @@ export class SerialClient {
   /** Sends text or bytes; with `echo` the text becomes a SENT line (D6). */
   send(id: string, data: string | Uint8Array, echo = true): Promise<void> {
     return this.call({ type: 'send', req: ++this.req, id, data, echo });
+  }
+
+  /**
+   * D110: sends `data` on `source` every `every` ms, `count` times (0: until stopped), timed in the worker with the
+   * port's pacing; `id` is the macro's (a second repeat of it replaces the first). Resolves once the first send is
+   * queued; `repeats` lists the running ones, and the `repeats` event brings their counts and ends.
+   */
+  repeat(id: string, source: string, data: string | Uint8Array, o: { every: number; count: number; echo?: boolean }): Promise<void> {
+    return this.call({ type: 'repeat', req: ++this.req, id, source, data, every: o.every, count: o.count, echo: o.echo !== false });
+  }
+
+  stopRepeat(id: string): void {
+    this.post({ type: 'stopRepeat', id });
   }
 
   setSignals(id: string, s: { dtr?: boolean; rts?: boolean; brk?: boolean }): Promise<void> {
