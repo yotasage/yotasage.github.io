@@ -15,6 +15,8 @@ function whatText(t: TFunc, w: Wait): string {
   if (w.what.kind === 'lines') return t('serial.wait.lines');
   if (w.what.kind === 'find') return t('serialSend.wait.find');
   if (w.what.kind === 'filter') return t('serialSend.wait.filter');
+  if (w.what.kind === 'trial') return t('serialLoggers.wait.trial');
+  if (w.what.kind === 'history') return t('serialLoggers.wait.history');
   if (w.what.kind === 'copy') return t('serialSelect.wait.copy');
   return t('serial.wait.engine');
 }

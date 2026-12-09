@@ -6,6 +6,7 @@
 import type { TimeForm } from './view/time';
 import { MACROS_KEY } from './page/macros';
 import { PROFILES_KEY, readProfiles, writeProfiles, type PortProfile } from './profiles';
+import { LOGGERS_KEY, readLoggers, writeLoggers, type LoggersSettings } from './page/loggers';
 import {
   DEFAULT_SEND, parseSend, readMacroSettings, SEND_KEY, writeMacroSettings,
   type FilterSettings, type MacroSettings, type RulesSettings, type SendSettings,
@@ -89,6 +90,8 @@ export interface Settings {
   filters: FilterSettings;
   /** S5a2: the port profiles (`serial.ports`, D57): settings, name, pacing and reopen per kind of device. */
   ports: PortsSettings;
+  /** S5c2: the loggers (`serial.loggers`, D150–D158): one entry per logger with its port, spec, on/off and colour. */
+  loggers: LoggersSettings;
 }
 
 /** S5a2's part: the checked profile list, newest first (profiles.ts). */
@@ -99,7 +102,7 @@ export interface PortsSettings {
 /** The parts' defaults before the page reads its storage (the server render, a fresh hub). */
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   view: DEFAULT_VIEW, send: DEFAULT_SEND, rules: { list: [] }, macros: { sets: {} }, filters: { by: {} },
-  ports: { list: [] },
+  ports: { list: [] }, loggers: { list: [] },
 });
 
 /** A kept part: its storage key, its checked reader and its written form. */
@@ -118,6 +121,7 @@ const KEPT: PartCodecs = {
   send: { key: SEND_KEY, read: parseSend, write: (v) => JSON.stringify(v) },
   macros: { key: MACROS_KEY, read: readMacroSettings, write: writeMacroSettings },
   ports: { key: PROFILES_KEY, read: (raw) => ({ list: readProfiles(raw) }), write: (v) => writeProfiles(v.list) },
+  loggers: { key: LOGGERS_KEY, read: (raw) => ({ list: readLoggers(raw) }), write: (v) => writeLoggers(v.list) },
 };
 
 export type SettingsPart = keyof Settings;
@@ -160,7 +164,7 @@ export class SettingsHub {
     this.state = {
       view: parseView(read(VIEW_KEY)), send: parseSend(read(SEND_KEY)), rules: k.rules ? k.rules.read(read(k.rules.key)) : { list: [] },
       macros: readMacroSettings(read(MACROS_KEY)), filters: { by: {} },
-      ports: { list: readProfiles(read(PROFILES_KEY)) },
+      ports: { list: readProfiles(read(PROFILES_KEY)) }, loggers: { list: readLoggers(read(LOGGERS_KEY)) },
     };
   }
 

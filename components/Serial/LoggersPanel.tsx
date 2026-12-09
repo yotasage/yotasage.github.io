@@ -1,0 +1,168 @@
+// The left panel's Loggers section and the toolbar's Record (S5c2, design.md "The shell": each logger with its state
+// dot in its colour, name, state and why, lines and bytes written, the file it writes and where it saves, Start/Stop,
+// Edit and Delete; D28's Record with "include the lines already shown"). Live counters come from LoggerLive at most
+// four times a second, so a busy logger never re-renders the page.
+import { useRef, useState, useSyncExternalStore } from 'react';
+import type { LoggerEntry } from '../../lib/serial/page/loggers';
+import type { LoggerInfo } from '../../lib/serial/worker/protocol';
+import type { TFunc } from '../../lib/ui/i18n';
+import tb from '../../styles/PlotterToolbar.module.css';
+import s from '../../styles/Serial.module.css';
+import lg from '../../styles/SerialLoggers.module.css';
+import Popover from './Popover';
+import { formatBytes } from './usePorts';
+import type { Loggers } from './useLoggers';
+
+const HISTORY_KEY = 'serial.recordShown';
+
+/** The state words of a logger (D153): what it does and, when held, why. */
+export function stateText(t: TFunc, e: LoggerEntry, info: LoggerInfo | undefined, port: { state: string } | null): { kind: string; text: string } {
+  if (!port) return { kind: 'waiting', text: t('serialLoggers.state.noPort', { port: e.portName }) };
+  if (!e.on) return { kind: 'stopped', text: t('serialLoggers.state.stopped') };
+  if (!info) return { kind: 'waiting', text: t('serialLoggers.state.starting') };
+  if (info.state === 'paused' && info.pause) {
+    const p = info.pause;
+    const why = p.kind === 'batch' ? t('serialLoggers.pause.batch', { ms: Math.round(p.ms) }) : p.kind === 'share' ? t('serialLoggers.pause.share', { pct: Math.round((p.ms / Math.max(1, p.span)) * 100) }) : t('serialLoggers.pause.restart', { s: (p.ms / 1000).toFixed(1) });
+    return { kind: 'paused', text: why };
+  }
+  if (info.state === 'armed') return { kind: 'armed', text: t('serialLoggers.state.armed') };
+  if (info.state === 'stopped') return { kind: 'stopped', text: t('serialLoggers.state.done') };
+  if (port.state !== 'open') return { kind: 'waiting', text: t('serialLoggers.state.portWaits', { port: e.portName }) };
+  return { kind: 'running', text: t('serialLoggers.state.running') };
+}
+
+export function LoggersPanel({ t, lo, active }: { t: TFunc; lo: Loggers; active: string | null }) {
+  useSyncExternalStore(lo.live.subscribe, lo.live.get, () => 0);
+  const selected = lo.draft && !lo.draft.isNew ? lo.draft.entry.id : null;
+  return (
+    <section className={lg.panel} data-testid="serial-loggers" aria-label={t('serialLoggers.title')}>
+      <div className={`${s.panelHead} ${lg.head}`}>
+        <span>{t('serialLoggers.title')}</span>
+        <button type="button" className={lg.headBtn} onClick={lo.newLogger} disabled={!active} title={t('serialLoggers.newTitle')} aria-label={t('serialLoggers.new')} data-testid="serial-logger-new">
+          +
+        </button>
+      </div>
+      {lo.list.length === 0 ? (
+        <p className={s.empty}>{t('serialLoggers.none')}</p>
+      ) : (
+        <ul className={lg.list}>
+          {lo.list.map((e) => {
+            const info = lo.live.infos.get(e.id);
+            const port = lo.sourceFor(e);
+            const st = stateText(t, e, info, port);
+            const running = e.on && info && info.state !== 'stopped';
+            const files = lo.live.files.get(e.spec.name);
+            const file = info?.file ?? files?.[files.length - 1]?.name ?? null;
+            const refused = lo.refusals[e.id];
+            return (
+              <li key={e.id} className={lg.row} data-id={e.id} data-state={st.kind} data-selected={selected === e.id ? '' : undefined} data-testid="serial-logger-row">
+                <span className={lg.colour} style={{ background: e.colour }} title={t('serialLoggers.colour', { name: e.spec.name })} data-testid="serial-logger-colour" />
+                <button type="button" className={lg.main} onClick={() => lo.edit(e.id)} title={t('serialLoggers.editTitle', { name: e.spec.name })} data-testid="serial-logger-edit">
+                  <span className={lg.name}>
+                    <span className={lg.dot} data-state={st.kind} aria-hidden="true" />
+                    {e.spec.name}
+                    <span className={lg.fmt}>{e.spec.format === 'json' ? 'JSON' : e.spec.format.toUpperCase()}</span>
+                  </span>
+                  <span className={lg.line} data-testid="serial-logger-state">
+                    {refused ? t('serialLoggers.state.refused', { message: refused }) : st.text}
+                    {lo.list.some((x) => x.port !== e.port) ? ` · ${e.portName}` : ''}
+                  </span>
+                  {info && (
+                    <span className={lg.line} data-testid="serial-logger-count">
+                      {t('serialLoggers.count', { n: info.records.toLocaleString(), size: formatBytes(info.bytes) })}
+                      {info.unmatched > 0 ? ` · ${t('serialLoggers.unmatched', { n: info.unmatched.toLocaleString() })}` : ''}
+                    </span>
+                  )}
+                  {file && (
+                    <span className={lg.file} title={t('serialLoggers.dest.browser')} data-testid="serial-logger-file">
+                      {file}
+                    </span>
+                  )}
+                </button>
+                <span className={lg.acts}>
+                  {info?.state === 'paused' ? (
+                    <button type="button" className={lg.act} onClick={() => lo.resume(e.id)} title={t('serialLoggers.resumeTitle')} data-testid="serial-logger-resume">
+                      {t('serialLoggers.resume')}
+                    </button>
+                  ) : null}
+                  {running ? (
+                    <button type="button" className={lg.act} onClick={() => lo.stop(e.id)} title={t('serialLoggers.stopTitle')} data-testid="serial-logger-stop">
+                      {t('serialLoggers.stop')}
+                    </button>
+                  ) : (
+                    <button type="button" className={lg.act} data-primary="" onClick={() => lo.start(e.id)} disabled={!!refused} title={port ? t('serialLoggers.startTitle') : t('serialLoggers.startLater', { port: e.portName })} data-testid="serial-logger-start">
+                      {t('serialLoggers.start')}
+                    </button>
+                  )}
+                  <button type="button" className={`${s.railBtn} ${lg.x}`} onClick={() => lo.remove(e.id)} aria-label={t('serialLoggers.delete', { name: e.spec.name })} title={t('serialLoggers.deleteTitle')} data-testid="serial-logger-delete">
+                    ×
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const IconRecord = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+    <circle cx="8" cy="8" r="4.5" fill="currentColor" />
+  </svg>
+);
+
+function readShown(): boolean {
+  try {
+    return localStorage.getItem(HISTORY_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** The toolbar's Record (D28, D151): one click records every line of the port shown; ▾ holds "include the lines already shown". */
+export function RecordTools({ t, lo, active, shown }: { t: TFunc; lo: Loggers; active: string | null; shown: () => number }) {
+  const [open, setOpen] = useState(false);
+  const [count, setCount] = useState(0);
+  const [withShown, setWithShown] = useState(readShown);
+  const ref = useRef<HTMLButtonElement | null>(null);
+  const keep = (v: boolean) => {
+    setWithShown(v);
+    try {
+      localStorage.setItem(HISTORY_KEY, v ? '1' : '0');
+    } catch {
+      // private mode: only not kept
+    }
+  };
+  const go = (h: boolean) => {
+    setOpen(false);
+    lo.record(h);
+  };
+  return (
+    <div className={tb.group}>
+      <button type="button" className={`${tb.btn} ${lg.record}`} disabled={!active} title={withShown ? t('serialLoggers.recordShownTitle') : t('serialLoggers.recordTitle')} onClick={() => go(withShown)} data-testid="serial-record">
+        <IconRecord />
+        {t('serialLoggers.record')}
+      </button>
+      <button ref={ref} type="button" className={tb.btn} disabled={!active} aria-haspopup="dialog" aria-expanded={open} aria-label={t('serialLoggers.recordOptions')} title={t('serialLoggers.recordOptions')} onClick={() => {
+          setCount(shown());
+          setOpen(!open);
+        }} data-testid="serial-record-menu">
+        ▾
+      </button>
+      <Popover open={open} label={t('serialLoggers.recordOptions')} anchor={ref} onClose={() => setOpen(false)} testId="serial-record-pop">
+        <div className={lg.recordPop}>
+          <label className={lg.check}>
+            <input type="checkbox" checked={withShown} onChange={(e) => keep(e.target.checked)} data-testid="serial-record-shown" />
+            {t('serialLoggers.includeShown', { n: count.toLocaleString() })}
+          </label>
+          <p className={lg.hint}>{t('serialLoggers.recordHint')}</p>
+          <button type="button" className={lg.act} data-primary="" onClick={() => go(withShown)} data-testid="serial-record-go">
+            {t('serialLoggers.recordNow')}
+          </button>
+        </div>
+      </Popover>
+    </div>
+  );
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { SerialClient } from '../../lib/serial/client';
 import type { DeviceId } from '../../lib/serial/devices';
 import type { SourceMirror } from '../../lib/serial/mirror';
@@ -27,6 +27,10 @@ import type { TerminalView } from './terminalView';
 import type { SourceEntry, ValuePick } from './types';
 import { copySelection, type CopyMode } from './copySelection';
 import { useSerialLayout } from './useSerialLayout';
+import LoggerEditor from './LoggerEditor';
+import { LoggersPanel, RecordTools } from './LoggersPanel';
+import { useLoggers, type Loggers } from './useLoggers';
+import lgcss from '../../styles/SerialLoggers.module.css';
 
 type SpawnModule = typeof import('../../lib/serial/worker/spawn');
 type DevicesModule = typeof import('../../lib/serial/devices');
@@ -96,6 +100,11 @@ export default function SerialTool() {
   const msgTimer = useRef(0);
   const attachPorts = useRef<((c: SerialClient) => void) | null>(null);
   const rdRef = useRef<Reading | null>(null);
+  // S5c2: the loggers (useLoggers.ts); the Inspector opens for the logger editor in every layout.
+  const loRef = useRef<Loggers | null>(null);
+  const layoutRef = useRef(L);
+  layoutRef.current = L;
+  const openRight = useCallback(() => layoutRef.current.setOpen('right', true), []);
   const { theme } = useTheme();
 
   useEffect(() => setHasSerial(typeof navigator !== 'undefined' && 'serial' in navigator), []);
@@ -152,8 +161,6 @@ export default function SerialTool() {
     setStates((s) => ({ ...s, [id]: 'failed' }));
     say(t('serial.err.open', { name, message: msg }), 'error');
   }, [say, t]);
-  // S5c1's "Log this value" (D142): S5c2's logger editor receives it.
-  const onLogValue = useCallback((_pick: ValuePick) => undefined, []);
 
   const openExample = useCallback(async (d: DeviceId) => {
     const id = `dev-${d}`;
@@ -244,6 +251,8 @@ export default function SerialTool() {
   const onCopy = useCallback((mode?: CopyMode) => {
     void copySelection(viewRef.current, clientRef.current, typeof mode === 'string' ? mode : 'shown', t, say);
   }, [say, t]);
+  // S5c1's "Log this value" (D142) opens S5c2's logger editor with the suggested rule (D150).
+  const onLogValue = useCallback((pick: ValuePick) => void loRef.current?.logValue(pick), []);
 
   // Ctrl+= / Ctrl+− / Ctrl+0 change the terminal's text size anywhere on the page (D30), not the browser's zoom.
   useEffect(() => {
@@ -290,6 +299,9 @@ export default function SerialTool() {
   const named = names.find((s) => s.id === active) ?? null;
   const rd = useReading({ t, hub, settings, theme, clientRef, viewRef, entry, mirror, active, say });
   rdRef.current = rd;
+  const lo = useLoggers({ t, hub, settings, history: rd.history, clientRef, engine, sources: names, states, mirrors, active, say, openInspector: openRight });
+  loRef.current = lo;
+  const withLoggers = (ports: ReactNode) => (L.leftOpen ? <div className={lgcss.leftCol}>{ports}<LoggersPanel t={t} lo={lo} active={active} /></div> : ports);
   const isOpen = !!active && states[active] === 'open';
 
   return (
@@ -312,10 +324,10 @@ export default function SerialTool() {
           onFreeze={toggleFreeze}
           onCopy={onCopy}
           onClear={() => active && clientRef.current?.clear(active)}
-          reading={<ReadingTools rd={rd} />}
+          reading={<><RecordTools t={t} lo={lo} active={active} shown={() => (mirror ? mirror.end - mirror.first : 0)} /><ReadingTools rd={rd} /></>}
         />
       }
-      left={<PortsPanel t={t} open={L.leftOpen} sources={names} states={states} active={active} mirrors={mirrors} ports={ports} hasSerial={hasSerial} onConnect={connectPort} onOpen={() => L.setOpen('left', true)} onActivate={(id) => { setShowStart(false); setActive(id); }} onClose={(id) => void closeSource(id)} />}
+      left={withLoggers(<PortsPanel t={t} open={L.leftOpen} sources={names} states={states} active={active} mirrors={mirrors} ports={ports} hasSerial={hasSerial} onConnect={connectPort} onOpen={() => L.setOpen('left', true)} onActivate={(id) => { setShowStart(false); setActive(id); }} onClose={(id) => void closeSource(id)} />)}
       stage={
         <>
           <FindBar rd={rd} />
@@ -349,7 +361,7 @@ export default function SerialTool() {
           )}
         </>
       }
-      right={named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onOpen={(o) => L.setOpen('right', o)} onClose={(id) => void closeSource(id)} /> : null}
+      right={lo.draft ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} onOpen={(o) => L.setOpen('right', o)} /> : named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onOpen={(o) => L.setOpen('right', o)} onClose={(id) => void closeSource(id)} /> : null}
       status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} onPort={() => L.setOpen('right', true)} />}
     />
   );

@@ -117,7 +117,7 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
 - [sink.ts](../../lib/serial/logger/sink.ts) (2.7 kB): `LogFile`, `LogSink`, `CloseReason`, `MemorySink` (D44).
 - [suggest.ts](../../lib/serial/logger/suggest.ts) (7.7 kB): `suggestRule(line, start, end)` → `RuleSuggestion`,
   `suggestValues(lines)` → `ValuesSuggestion` (D26, D46).
-- [logger.ts](../../lib/serial/logger/logger.ts) (23 kB): `LoggerSpec`, `LoggerSet` (`add`, `remove`, `lines`, `bytes`,
+- [logger.ts](../../lib/serial/logger/logger.ts) (23 kB): `LoggerSpec`, `LoggerSet` (`add`, `remove`, `lines`, `bytes`, S5c2: `LoggerSpec.history`, `HISTORY_SLICE`, `Logger.backlog` (D152); test `history.test.ts`.
   `tick`, `nextDue`, `deviceTime`, `stopAll`), `Logger` (`arm`, `startNow`, `stopNow`, `resume`, `hold`, `state`,
   `pause`, counters, `valueTexts`/`valueNums`/`valueTime`, `columnNames`), `LineBatch`, `PauseReason`, `fromPreset`
   (D6, D45).
@@ -235,6 +235,7 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
 - S5b, sending and reading: `useReading.ts` (find, filters, bookmarks, undo joined to the hub, page keys, D127–D134); `SendBar.tsx` (send bar, history, Type in terminal, D125, D126; DTR, RTS and Break moved to the Inspector in S5c0, D123); `MacroRow.tsx` (macros, editor, repeat, D130–D132); `FindBar.tsx` (find and filter bars); `ReadingTools.tsx` (toolbar group, colour rules editor, bookmarks); `Popover.tsx`; `styles/SerialSend.module.css`; `lib/ui/i18n/serialSend.ts`. lib: `page/readingSettings.ts` (hub parts), `page/rulesCodec.ts`, `page/ruleTypes.ts`; `LineList.dropped` in find.ts. Harness: `ui-send.mjs`, `ui-find.mjs`, `ui-rules.mjs` (areas send, find, rules).
 - S5c0: D124 in core.ts (`touchKept`, `Source.sendBreak(ms, onSet)` in sources.ts and `SerialLink.sendBreak` in port.ts); `usePorts` without `outs` (D118 dropped); SendBar without signals (D123); useReading’s filters start at a paused view’s top line (D135, D138). Harness rows in ui-connect.mjs (D124) and ui-send.mjs (D123, the send row at 1440 and 390 px).
 - S5c1, the selection: `copySelection.ts` (Ctrl+C and the menu's copies, the copy wait, `window.__serialCopy`), `TermMenu.tsx` (the terminal's menu), `pickButton.ts` ("Log this value" button); `terminalView.ts` gains `copySpec`, `valuePick`, `logged`, `picks`, `onContext`, `timesShown`, the bars' buttons; `Terminal.tsx` `onLogValue`; `SerialClient.rowsFor`; `styles/SerialSelect.module.css`; `lib/ui/i18n/serialSelect.ts`. Harness: `ui-select.mjs` (area select).
+- S5c2, loggers: `useLoggers.ts` (entries ↔ worker plan, live counters `LoggerLive`, the editor's draft and preview with the trial, Log this value, Record, `window.__serialLoggers`; D150–D164); `LoggersPanel.tsx` (the left column's Loggers section, `stateText`, `RecordTools` on the toolbar); `LoggerEditor.tsx` (Inspector › Logger with the preview); `styles/SerialLoggers.module.css`; `lib/ui/i18n/serialLoggers.ts`. lib: `page/loggers.ts` (`LoggerEntry`, `readLoggers`/`writeLoggers` for `serial.loggers`, `suggestedEntry`, `recordEntry`, `planLoggers`, `cleanSpec`, `uniqueName`), `page/loggerPreview.ts` (`previewLogger`, `specPatterns`, `csvSample`); tests `page/loggers.test.ts`, `logger/history.test.ts`. Harness `ui-loggers.mjs` (area `loggers`).
 
 ## lib/serial/page/ — logic for the page steps (S5p) and shared parts
 

@@ -1,8 +1,9 @@
 // The serial monitor's words (S5a1): the shell, start screen, terminal and status line, English and Norwegian together.
 import * as serial from '../i18n/serial';
+import * as serialLoggers from '../i18n/serialLoggers';
 import * as serialPorts from '../i18n/serialPorts';
 import * as serialSend from '../i18n/serialSend';
 import * as serialSelect from '../i18n/serialSelect';
 import { registerI18nModules } from '../i18nCore';
 
-registerI18nModules([serial, serialPorts, serialSend, serialSelect]);
+registerI18nModules([serial, serialPorts, serialSend, serialSelect, serialLoggers]);

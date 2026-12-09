@@ -46,7 +46,16 @@ export interface LoggerSpec {
   guard?: boolean;
   /** False: a watch, whose captures only feed the values (D6). */
   save?: boolean;
+  /**
+   * D28 (S5c2, D152): the lines already in the source's store are logged first, from its oldest line, then the new ones
+   * (Record's "include the lines already shown"); fed in slices of HISTORY_SLICE lines per batch of new lines. Not for
+   * raw loggers (the store keeps lines, not the bytes as they came).
+   */
+  history?: boolean;
 }
+
+/** Lines of the store a `history` logger takes per batch until it has caught up (D152). */
+export const HISTORY_SLICE = 8192;
 
 export type LoggerState = 'stopped' | 'armed' | 'running' | 'paused';
 
@@ -131,6 +140,8 @@ export class Logger {
   bytes = 0;
   files = 0;
   cpu = 0;
+  /** Internal (D152): the next store line a `history` logger takes before new ones, or -1 once it has caught up. */
+  backlog = -1;
   /** Internal: the line-clock window of the share check. */
   windowStart = NaN;
   windowCpu = 0;
@@ -173,6 +184,7 @@ export class Logger {
     this.eol = EOL[spec.format];
     this.saves = spec.save !== false;
     if (this.capture === null || this.capture.columns.length > 0) this.resolveColumns();
+    if (spec.history && spec.format !== 'raw') this.backlog = 0;
   }
 
   get state(): LoggerState {
@@ -561,6 +573,22 @@ export class LoggerSet {
     to = Math.min(to, store.end);
     const count = to - from;
     if (count <= 0) return;
+    const dev = this.devRules.get(source);
+    const batch = this.batch(store, from, to, source, dev);
+    const last = batch.times[count - 1];
+    for (const lg of this.loggers) {
+      if (!lg.rule.takesSource(source) || (lg.state === 'stopped' && lg.nextDue === Infinity)) continue;
+      if (lg.backlog >= 0) {
+        this.catchUp(lg, store, to, source);
+        continue;
+      }
+      this.run(lg, batch, batch.times[0], last);
+    }
+  }
+
+  /** Lines [from, to) decoded once (one TextDecoder call per store block) with their times and flags. */
+  private batch(store: LineStore, from: number, to: number, source: string, dev?: DeviceTimeRule): LineBatch {
+    const count = to - from;
     const texts = count === 1 ? [store.text(from)] : store.textRange(from, to).split('\n');
     if (this.times.length < count) {
       this.times = new Float64Array(count * 2);
@@ -572,29 +600,43 @@ export class LoggerSet {
       times[i] = store.time(from + i);
       flags[i] = store.flags(from + i);
     }
-    const dev = this.devRules.get(source);
     if (dev) {
       for (let i = 0; i < count; i++) {
         const v = dev.read(texts[i]);
         if (v === v) store.setDeviceTime(from + i, v);
       }
     }
-    const batch: LineBatch = { store, source, from, count, texts, times, flags };
+    return { store, source, from, count, texts, times, flags };
+  }
+
+  /** One logger over one batch, with D45's checks. */
+  private run(lg: Logger, batch: LineBatch, first: number, last: number): void {
     const cpu = this.env.cpu;
-    const last = times[count - 1];
-    for (const lg of this.loggers) {
-      if (!lg.rule.takesSource(source) || (lg.state === 'stopped' && lg.nextDue === Infinity)) continue;
-      const before = lg.pause;
-      const t0 = cpu();
-      lg.process(batch, t0 + this.env.batchLimit);
-      // D45 times the rule, not the sink: one slow storage write (S4b measured single OPFS writes of 100–220 ms)
-      // must not pause a logger whose rule is cheap.
-      const spent = cpu() - t0;
-      lg.flush();
-      lg.cpu += spent;
-      if (lg.pause !== before && lg.pause?.kind === 'batch') lg.pause.ms = spent;
-      else this.share(lg, spent, times[0], last);
-    }
+    const before = lg.pause;
+    const t0 = cpu();
+    lg.process(batch, t0 + this.env.batchLimit);
+    // D45 times the rule, not the sink: one slow storage write (S4b measured single OPFS writes of 100–220 ms)
+    // must not pause a logger whose rule is cheap.
+    const spent = cpu() - t0;
+    lg.flush();
+    lg.cpu += spent;
+    if (lg.pause !== before && lg.pause?.kind === 'batch') lg.pause.ms = spent;
+    else this.share(lg, spent, first, last);
+  }
+
+  /** D152: a `history` logger takes the store's lines from where it is, at most HISTORY_SLICE, up to `to`. */
+  private catchUp(lg: Logger, store: LineStore, to: number, source: string): void {
+    const a = Math.max(lg.backlog, store.first);
+    const b = Math.min(to, a + HISTORY_SLICE);
+    lg.backlog = b >= to ? -1 : b;
+    if (b <= a) return;
+    // Its own arrays: the shared ones hold this call's new lines for the loggers after it.
+    const keep = [this.times, this.flags] as const;
+    this.times = new Float64Array(b - a);
+    this.flags = new Uint16Array(b - a);
+    const batch = this.batch(store, a, b, source);
+    this.run(lg, batch, batch.times[0], batch.times[b - a - 1]);
+    [this.times, this.flags] = keep;
   }
 
   private share(lg: Logger, spent: number, first: number, last: number): void {

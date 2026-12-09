@@ -39,6 +39,7 @@ import { en as serialEn, nb as serialNb } from './i18n/serial';
 import { en as serialPortsEn, nb as serialPortsNb } from './i18n/serialPorts';
 import { en as serialSendEn, nb as serialSendNb } from './i18n/serialSend';
 import { en as serialSelectEn, nb as serialSelectNb } from './i18n/serialSelect';
+import { en as serialLoggersEn, nb as serialLoggersNb } from './i18n/serialLoggers';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
@@ -148,6 +149,7 @@ export const en = {
   ...serialPortsEn,
   ...serialSendEn,
   ...serialSelectEn,
+  ...serialLoggersEn,
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
@@ -267,6 +269,7 @@ export const nb: Record<TranslationKey, string> = {
   ...serialPortsNb,
   ...serialSendNb,
   ...serialSelectNb,
+  ...serialLoggersNb,
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,
