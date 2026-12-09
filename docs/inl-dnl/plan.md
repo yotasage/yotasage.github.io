@@ -5,7 +5,7 @@
 | Page | `/inl-dnl/main` (`pages/inl-dnl/main.tsx`), built; card on the main page, OG image `public/og/inl-dnl.png` |
 | Branch | `inl-dnl`, from `main` at `b2d0858` (2026-12-07), merged into `main` at `4f313904` (2026-12-09, owner: "fine to merge what we have so far"). Phase 7 on `inl-dnl-2` from that commit. One commit per step, explicit paths, no push |
 | Written | 2026-12-07 by the coordinator (Claude Code) from the owner's request of the same day and a first look at the owner's logs `A0.CSV` and `B0.CSV` ([test-files.md](test-files.md)). Modelled on `docs/plotter/` |
-| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) done 2026-12-09** (V0–V6b, see "State at the end of phase 5"), then V6c (the one-code charts' selector) and V6d (B-JS back under budget, 114.6 kB) after the owner's test of R1; **phase 6 (the headline strip, R17) done 2026-12-09** (H0–H3, see "State at the end of phase 6"). Merged into `main` 2026-12-09 after the owner's test; **phase 7 (theory tab, contrast, drag zoom, trace inspector, figure export; R18–R22) done 2026-12-09** on `inl-dnl-2` (P0–P7, see "State at the end of phase 7"). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
+| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) done 2026-12-09** (V0–V6b, see "State at the end of phase 5" in plan-done.md), then V6c (the one-code charts' selector) and V6d (B-JS back under budget, 114.6 kB) after the owner's test of R1; **phase 6 (the headline strip, R17) done 2026-12-09** (H0–H3, see "State at the end of phase 6" in plan-done.md). Merged into `main` 2026-12-09 after the owner's test; **phase 7 (theory tab, contrast, drag zoom, trace inspector, figure export; R18–R22) done 2026-12-09** on `inl-dnl-2` (P0–P7, see "State at the end of phase 7"); **phase 8 (the studio tools' common layout; R23, R25, R26) started 2026-12-10** with the research W0, steps W1–W6 planned. Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R10). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop, the owner may overrule
@@ -54,10 +54,10 @@ faster to a right answer and shows more:
 | R20 | Zoom by dragging on the chart, as the plotter does (owner, 2026-12-09) | P4 (D51) |
 | R21 | A trace inspector as the plotter has: a trace's properties opened from the left panel, with a freely chosen colour and its other looks, not a click that steps to the next colour (owner, 2026-12-09) | P5a, P5b (D52, D53) |
 | R22 | Export every chart as a figure, the Python code that draws it, and presets for publications (owner, 2026-12-09) | P6a–P6c (D54, D55) |
-| R23 | A trace or log opens in the inspector by a click on its row (the box with its colour square), not by the colour square (owner, 2026-12-10, after testing phase 7) | Phase 8 (milestones-5.md) |
+| R23 | A trace or log opens in the inspector by a click on its row (the box with its colour square), not by the colour square (owner, 2026-12-10, after testing phase 7) | Phase 8: W2, then W4b and W5b (D58) |
 | R24 | "Figure for publication…" is far from what the owner wanted; to be taken up again later, after the owner says what they want (owner, 2026-12-10). Until then the dialog stays as built in P6c-2 | Waits for the owner |
-| R25 | The chart toolbar's buttons (from Select to the chart's export) stay in one place for every chart kind, instead of left on some and right on others (owner, 2026-12-10) | Phase 8 |
-| R26 | The left side panel with the plotter's trace and data views (with a clear way to remove a trace or log) and the inspector in the right side panel, as the plotter has them, so every studio tool keeps the same things in the same place: "the INL/DNL tool is basically a plotter, but specialized. The same goes for the FFT tool" (owner, 2026-12-10) | Phase 8, with the FFT plan |
+| R25 | The chart toolbar's buttons (from Select to the chart's export) stay in one place for every chart kind, instead of left on some and right on others (owner, 2026-12-10) | Phase 8: W1 (D57) |
+| R26 | The left side panel with the plotter's trace and data views (with a clear way to remove a trace or log) and the inspector in the right side panel, as the plotter has them, so every studio tool keeps the same things in the same place: "the INL/DNL tool is basically a plotter, but specialized. The same goes for the FFT tool" (owner, 2026-12-10) | Phase 8, with the FFT plan: W3–W5b (D59–D64) |
 
 ## Ground rules (CLAUDE.md applied to this tool)
 
@@ -107,7 +107,7 @@ faster to a right answer and shows more:
 
 ## Phases and status
 
-Details and the "done when" of every step are in [milestones.md](milestones.md) (L0–R1) and [milestones-2.md](milestones-2.md) (phase 5), [milestones-3.md](milestones-3.md) (phase 6), [milestones-4.md](milestones-4.md) (phase 7). The finished rows of phases 1–4 are in [plan-done.md](plan-done.md).
+Details and the "done when" of every step are in [milestones.md](milestones.md) (L0–R1) and [milestones-2.md](milestones-2.md) (phase 5), [milestones-3.md](milestones-3.md) (phase 6), [milestones-4.md](milestones-4.md) (phase 7), [milestones-5.md](milestones-5.md) (phase 8). The finished rows of phases 1–4 are in [plan-done.md](plan-done.md).
 
 | Step | What | Status |
 |---|---|---|
@@ -153,7 +153,16 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | P6c-1 | Room under B-JS for the dialog: looks' drawing and the Export menu's items loaded on first use (page, D56) | Done 2026-12-09: [notes-P6c-1.md](notes-P6c-1.md) |
 | P6c-2 | The export dialog "Figure for publication…" with the plotter's preset fields, preview, PNG/SVG/PDF/Python/ZIP and Copy Python (page, D54) | Done 2026-12-09: [notes-P6c-2.md](notes-P6c-2.md) |
 | P7 | Checks: the whole `npm run ui`, area `shots` with the new parts, `contrast`, B-JS, `npm run verify`, docs and the state of phase 7 | Done 2026-12-09: the leader rule flipped (dashed in place, solid dragged; also in the Python figure), the dialog's subtitle in the chart's words, `npm run ui` 1501 PASS, B-JS 116.6 kB, shots sheets 11–19 looked at ([notes-P7.md](notes-P7.md)) |
-| W0 | Phase 8 research (R23, R25, R26; with the FFT plan): the plotter's left trace and data views and right inspector against this tool's Logs, Inspector and Results rail; the chart toolbar in one place; a row's click opens the inspector; a log removed; the steps W1… in milestones-5.md and decisions D57 on | Planned |
+| | **Phase 8: the studio tools' common layout** (R23, R25, R26, 2026-12-10; branch `inl-dnl-2`; [milestones-5.md](milestones-5.md), [notes-W0.md](notes-W0.md), D57–D64) | |
+| W0 | Phase 8 research (R23, R25, R26; with the FFT plan): the plotter's left trace and data views and right inspector against this tool's Logs, Inspector and Results rail; the chart toolbar in one place; a row's click opens the inspector; a log removed; the steps W1… in milestones-5.md and decisions D57 on | **Done** 2026-12-10 ([notes-W0.md](notes-W0.md)): the view tools in the toolbar row; Data and Traces tabs left, Results and Inspector tabs right; remove as a grouping edit with undo; one shared seam (the Inspector's frame and `Section`) made here, agreed with the FFT; five owner questions with defaults |
+| W1 | The view tools and the chart's export in one fixed group of the toolbar row, Undo and Redo at its right end (page, D57) | Planned |
+| W2 | A press on a log's or the pair's box opens it in the Inspector; the swatch a plain mark (page, D58) | Planned |
+| W3 | Remove a log or a file: the grouping edit `remove`, session, settings rules, unit tests (engine, D59) | Planned |
+| W4a | The shared seam: `Section`'s title and test id, `InspectorFrame` (plotter files, after the FFT agrees; D63) | Planned |
+| W4b | The right panel's tabs Results and Inspector, the Inspector's head and targets, the part `inspector`, `inl.layout.v3`, the phone bar (page, D61, D62, D64) | Planned |
+| W5a | The left panel's tabs Data and Traces; the Data tab with remove by button, menu and Delete (page, D59, D60) | Planned |
+| W5b | The Traces tab: the shown chart's traces, the toolbar's Traces opening it (page, D60) | Planned |
+| W6 | Checks: the whole `npm run ui`, shots of the new layout, contrast, B-JS, `npm run verify`, docs and the state of phase 8 | Planned |
 
 **State at the end of the plan** (2026-12-08, R1): moved to [plan-done.md](plan-done.md).
 
@@ -180,37 +189,7 @@ data inside the script up to 1 MB and the Sweep as its envelope), each with its 
 choice, now said plainly in the dialog). What is left is in the backlog: BL450–BL456 in `docs/backlog/inl-dnl.md`,
 BL457–BL461 in `docs/backlog/inl-dnl-2.md` (BL461, from P7: the shared Height field's cut placeholder, a plotter file).
 
-**State at the end of phase 6** (2026-12-09, H3). The owner's R17: a **headline strip** of large figures is the
-stage's first row on every tab and at every width (76 px, 73 on a phone, one swiped row there), each tile a pointer to
-its row in the Results rail (exactly its value, or the named part of its sub-line in % FS or V; a press opens the rail
-and flashes the row; "—" with the reason). Presets By source (DAC static on a DAC source, ADC static with an ADC gain
-error on an ADC log), DAC static, ADC static and Production, Customize… (ticks, drag, units), pins on rail rows, a
-tile's ⋮ (units, move, remove, limits with Pass and Fail in words; INL and DNL the Inspector's limits), the meter view
-over the stage, Compare with another source of the same kind (Δ in each sub-line), collapse from the toolbar; one undo
-entry per change, kept between visits and saved in session files (D40–D48). **Checks at the end**: areas `headline`
-and `headhome` (the one-home rule over every preset, source kind and both languages, the meter view, D42 at 1440×900
-46.3 / 51.4 / 61.5 % and 390×844 62.8 %), the whole `npm run ui` 1320 PASS, area `shots` with its tenth sheet looked
-at, B-JS 119.0 kB of 120, `npm test`, `npm run typecheck`, `npm run check:repo`, the harness's `npm run check` and
-`npm run verify`. **Waiting for the owner**: their test of phases 5 and 6 before the merge into `main`; V0's five
-defaults ([notes-V0.md](notes-V0.md) §8); the presets of D41 (DAC static, ADC static, Production) as taken defaults to
-confirm (H0's Q3). What is left is in `docs/backlog/inl-dnl.md` (BL442–BL448 for phase 6).
-
-**State at the end of phase 5** (2026-12-09, V6b). The owner's test of R1 asked for R13–R16; every step V0–V6b is done
-on `inl-dnl`. **R13**: the theory is a non-modal panel over the Results rail (full screen on a phone), opened from the
-title bar, every "i" and term and `#inl-theory-<topic>`, loaded on first use (D33). **R14**: a studio of Logs & Setup on
-the left, the stage with one tab strip (primary tabs, More ▾, Show ▾, the view tools, Notes ▾, Traces ▾, the export),
-the Results rail on the right with the common values on screen without scrolling at 1280×800 and up, a headline strip
-below 1024 px and sheets on a phone (D27–D32). **R15**: with a pair, the Sweep shows A − B matched in time, P, N and
-the common mode as traces to show (D34). **R16**: every chart is a display list on a frame (D35) with zoom, pan, box
-zoom, fit, Back/Forward and the modifier wheel; a legend in the canvas and Traces ▾ to hide and colour each trace, kept
-with the session and undo; text, arrows and code markers as notes, in the exports and the report (D36, D37). **Checks
-at the end**: `npm run ui` 888 PASS in 19 areas (with studio's R14 no-scroll checks and the inventory of R1's 189 test
-ids), the area `shots` (110 checks, the contact sheets looked at), `npm run check`, `npm test`, `npm run typecheck`,
-`npm run check:repo` and `npm run verify`; B-OWNER, B-SETTING (when the workstation is not loaded by other runs),
-B-PAN and B-SWEEP within budget, **B-JS not**: the page's own first-load JavaScript is 200.7 kB gzip against 120 kB
-(BL438; numbers in notes-V6b.md). **Waiting for the owner**: their test before the merge into `main`, and V0's five defaults
-([notes-V0.md](notes-V0.md) §8: the chart that opens, the common FoMs, other sources in the rail, trace colours, the
-code marker), taken and still unanswered. What is left is in `docs/backlog/inl-dnl.md` (BL413–BL438 for phase 5; BL430 was done in V6a).
+**State at the end of phase 6** (2026-12-09, H3) and **of phase 5** (2026-12-09, V6b): moved to [plan-done.md](plan-done.md).
 
 ## How a step is run
 
@@ -236,14 +215,14 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 
 ## Files of this plan
 
-- [decisions.md](decisions.md): every decision with its status and reason (D1–D48); [decisions-2.md](decisions-2.md) D49 and on.
+- [decisions.md](decisions.md): every decision with its status and reason (D1–D48); [decisions-2.md](decisions-2.md) D49 and on (D57–D64 for phase 8).
 - [research.md](research.md): the answers in short and the sources (L0), with [research-methods.md](research-methods.md),
   [research-steps.md](research-steps.md) and [research-tools.md](research-tools.md) (the features list, R8).
 - [architecture.md](architecture.md): the data model, the pipeline, the worker, what is reused from the site (L0).
 - [performance.md](performance.md): budgets, fixtures, how they are measured.
 - [ux.md](ux.md): the flow, the first minute, interaction rules. [design.md](design.md): the page's look.
 - [security.md](security.md): what the tool reads and writes, and the limits.
-- [milestones.md](milestones.md): every step's scope and "done when" (L0–R1); [milestones-2.md](milestones-2.md) the same for phase 5 (V0–V6), with [notes-V0.md](notes-V0.md) as its research; [milestones-3.md](milestones-3.md) for phase 6 (H0–H3), with [notes-H0.md](notes-H0.md); [milestones-4.md](milestones-4.md) for phase 7 (P0–P7), with [notes-P0.md](notes-P0.md); [plan-done.md](plan-done.md) the finished rows of phases 1–4.
+- [milestones.md](milestones.md): every step's scope and "done when" (L0–R1); [milestones-2.md](milestones-2.md) the same for phase 5 (V0–V6), with [notes-V0.md](notes-V0.md) as its research; [milestones-3.md](milestones-3.md) for phase 6 (H0–H3), with [notes-H0.md](notes-H0.md); [milestones-4.md](milestones-4.md) for phase 7 (P0–P7), with [notes-P0.md](notes-P0.md); [milestones-5.md](milestones-5.md) for phase 8 (W0–W6), with [notes-W0.md](notes-W0.md); [plan-done.md](plan-done.md) the finished rows of phases 1–4 and the states at the end of phases 5 and 6.
 - [test-files.md](test-files.md): the owner's logs and the generated fixtures.
 - [coordinator.md](coordinator.md): the hand-over of 2026-12-08: state, the paused L11a, how steps were run, the agreements with the FFT plan.
 - [modules.md](modules.md): the module map, one line per file (the page's files in [modules-page.md](modules-page.md) and its parts, [modules-page-dock.md](modules-page-dock.md) since P3, the harness in [modules-harness.md](modules-harness.md) with [modules-harness-ui.md](modules-harness-ui.md) since P3, the ADC tests in [modules-adc.md](modules-adc.md)).

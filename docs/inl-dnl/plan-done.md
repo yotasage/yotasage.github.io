@@ -62,3 +62,39 @@ BL289–BL290, BL297), architecture, drift and linked logs (BL285–BL286, BL291
 (BL401–BL407), exports and memory (BL238, BL274–BL284, BL288), theory and checks (BL248–BL249, BL408–BL412). **The
 merge into `main` waits for the owner's test** (owner, 2026-12-08); at the merge, the conflicts named in
 [coordinator.md](coordinator.md) (the `fft` branch's StudioTokens filter, `lib/plotter/scene/`) are resolved as it says.
+
+## States at the end of phases 5 and 6
+
+Moved from [plan.md](plan.md) in step W0 (2026-12-10) to keep it under 40 kB.
+
+**State at the end of phase 6** (2026-12-09, H3). The owner's R17: a **headline strip** of large figures is the
+stage's first row on every tab and at every width (76 px, 73 on a phone, one swiped row there), each tile a pointer to
+its row in the Results rail (exactly its value, or the named part of its sub-line in % FS or V; a press opens the rail
+and flashes the row; "—" with the reason). Presets By source (DAC static on a DAC source, ADC static with an ADC gain
+error on an ADC log), DAC static, ADC static and Production, Customize… (ticks, drag, units), pins on rail rows, a
+tile's ⋮ (units, move, remove, limits with Pass and Fail in words; INL and DNL the Inspector's limits), the meter view
+over the stage, Compare with another source of the same kind (Δ in each sub-line), collapse from the toolbar; one undo
+entry per change, kept between visits and saved in session files (D40–D48). **Checks at the end**: areas `headline`
+and `headhome` (the one-home rule over every preset, source kind and both languages, the meter view, D42 at 1440×900
+46.3 / 51.4 / 61.5 % and 390×844 62.8 %), the whole `npm run ui` 1320 PASS, area `shots` with its tenth sheet looked
+at, B-JS 119.0 kB of 120, `npm test`, `npm run typecheck`, `npm run check:repo`, the harness's `npm run check` and
+`npm run verify`. **Waiting for the owner**: their test of phases 5 and 6 before the merge into `main`; V0's five
+defaults ([notes-V0.md](notes-V0.md) §8); the presets of D41 (DAC static, ADC static, Production) as taken defaults to
+confirm (H0's Q3). What is left is in `docs/backlog/inl-dnl.md` (BL442–BL448 for phase 6).
+
+**State at the end of phase 5** (2026-12-09, V6b). The owner's test of R1 asked for R13–R16; every step V0–V6b is done
+on `inl-dnl`. **R13**: the theory is a non-modal panel over the Results rail (full screen on a phone), opened from the
+title bar, every "i" and term and `#inl-theory-<topic>`, loaded on first use (D33). **R14**: a studio of Logs & Setup on
+the left, the stage with one tab strip (primary tabs, More ▾, Show ▾, the view tools, Notes ▾, Traces ▾, the export),
+the Results rail on the right with the common values on screen without scrolling at 1280×800 and up, a headline strip
+below 1024 px and sheets on a phone (D27–D32). **R15**: with a pair, the Sweep shows A − B matched in time, P, N and
+the common mode as traces to show (D34). **R16**: every chart is a display list on a frame (D35) with zoom, pan, box
+zoom, fit, Back/Forward and the modifier wheel; a legend in the canvas and Traces ▾ to hide and colour each trace, kept
+with the session and undo; text, arrows and code markers as notes, in the exports and the report (D36, D37). **Checks
+at the end**: `npm run ui` 888 PASS in 19 areas (with studio's R14 no-scroll checks and the inventory of R1's 189 test
+ids), the area `shots` (110 checks, the contact sheets looked at), `npm run check`, `npm test`, `npm run typecheck`,
+`npm run check:repo` and `npm run verify`; B-OWNER, B-SETTING (when the workstation is not loaded by other runs),
+B-PAN and B-SWEEP within budget, **B-JS not**: the page's own first-load JavaScript is 200.7 kB gzip against 120 kB
+(BL438; numbers in notes-V6b.md). **Waiting for the owner**: their test before the merge into `main`, and V0's five defaults
+([notes-V0.md](notes-V0.md) §8: the chart that opens, the common FoMs, other sources in the rail, trace colours, the
+code marker), taken and still unanswered. What is left is in `docs/backlog/inl-dnl.md` (BL413–BL438 for phase 5; BL430 was done in V6a).
