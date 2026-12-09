@@ -49,6 +49,8 @@ import { en as inlNoiseEn } from './i18n/inlNoise';
 import { nb as inlNoiseNb } from './i18n/inlNoiseNb';
 import { en as inlExportEn } from './i18n/inlExport';
 import { nb as inlExportNb } from './i18n/inlExportNb';
+import { en as inlExportMenuEn } from './i18n/inlExportMenu';
+import { nb as inlExportMenuNb } from './i18n/inlExportMenuNb';
 import { en as inlMemoryEn } from './i18n/inlMemory';
 import { nb as inlMemoryNb } from './i18n/inlMemoryNb';
 import { en as inlArchEn } from './i18n/inlArch';
@@ -191,6 +193,7 @@ export const en = {
   ...inlCompareEn,
   ...inlNoiseEn,
   ...inlExportEn,
+  ...inlExportMenuEn,
   ...inlMemoryEn,
   ...inlArchEn,
   ...inlDriftEn,
@@ -329,6 +332,7 @@ export const nb: Record<TranslationKey, string> = {
   ...inlCompareNb,
   ...inlNoiseNb,
   ...inlExportNb,
+  ...inlExportMenuNb,
   ...inlMemoryNb,
   ...inlArchNb,
   ...inlDriftNb,

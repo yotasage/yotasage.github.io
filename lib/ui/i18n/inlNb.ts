@@ -38,5 +38,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.part.theory': 'teorien',
   'inl.part.notes': 'notatene',
   'inl.part.look': 'sporets egenskaper',
+  'inl.part.exportMenu': 'eksportmenyen',
+  'inl.part.lookDraw': 'sporenes utseende',
   'inl.part.failed': 'Kunne ikke laste {name}. Last inn siden på nytt for å prøve igjen.',
 } as const;

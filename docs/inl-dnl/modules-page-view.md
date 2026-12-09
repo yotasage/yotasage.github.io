@@ -56,7 +56,9 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
   (`subscribeLooks`). The looks live in the page state (`InlEditState.plots`, useInlSession.ts) so each change is an
   entry of the page's undo stack; InlTool.tsx hands them over with `syncLooks(looks, commit)` after each render, its
   `commit` labelling the change with `plotUndoLabel` and going through `commitWith`. `styleFor(kind)` (stable while
-  nothing changes, a colour being picked shown as a preview), `placeOf`, `useKindLook(kind)`; changes `hideTrace`,
+  nothing changes, a colour being picked shown as a preview; P6c-1: a new one once `lookDrawn()`), `placeOf`,
+  `useKindLook(kind)` (P6c-1: asks for the part `lookDraw` while the style has a look beyond the colours and its drawing
+  is not there); changes `hideTrace`,
   `hideTraces` (one entry), `colourTrace` (preview at once, committed after `COLOUR_MS` = 350 ms of quiet or on
   `flushColour`), `ownColour`, `moveLegend`, `resetKind`; `publishTraces(key, kind, traces)` and `useShownTraces(key)`
   for Traces ▾; `traceNames(t)` (the EN/NB `inl.trace.*` words for `band`, `bars`, `half`, `one`, `limit`, `carry`,

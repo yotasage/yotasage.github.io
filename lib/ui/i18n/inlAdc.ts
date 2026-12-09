@@ -99,9 +99,6 @@ export const en = {
   'inl.adc.codesTitle': 'Transition levels of {name}',
   'inl.adc.source': '{name} · ADC',
   // L11c: exports and the report.
-  'inl.adc.exp.codes': 'ADC codes of {name} ({format})',
-  'inl.adc.exp.hist': 'Code histogram of {name} (CSV)',
-  'inl.adc.exp.fig': 'ADC chart: {name}',
   'inl.adc.rep.head': 'ADC tests',
   'inl.adc.rep.test': 'Test',
   'inl.adc.rep.typed': 'chosen by hand',

@@ -7,6 +7,8 @@
  * and code histogram (lib/inl/export/adcTables.ts), its typed test in the settings link, its summary in the report.
  */
 import '../../lib/ui/i18nRegister/inlLater';
+// P6c-1: the looks' drawing (out of the first load) is there before any figure or the report is drawn.
+import '../../lib/inl/plot/restyle';
 import { triggerDownload } from '../../lib/plotter/exportBasics';
 import { inlWaits } from '../../lib/inl/waits';
 import { codeRows, codesText, levelsOverTimeText, pairColumn, runsText, safeFileName, visitColumn, visitsText, type Delimiter, type LevelColumn, type LogTables } from '../../lib/inl/export/tables';

@@ -7,6 +7,9 @@
 // wait at all. P2: the notes' part (`notes`, status line only) is asked for when Text is chosen from Notes ▾; a click
 // while it loads places nothing, the tool stays chosen and the first click after it arrives places the text box. B-JS
 // itself is area bjs (check-bjs.mjs, run by ui.mjs after its build). Called by ui.mjs with its helpers.
+// P6c-1: the Export menu's items (part `exportMenu`) show their wait in the open menu, then take the focus; a look kept
+// from an earlier visit (DNL's bars at 40 % opacity) is drawn in its colour alone while the part `lookDraw` loads, with
+// "Loading the trace looks…" on the status line, and in its look once it is there.
 import { chartTab } from './ui-strip.mjs';
 import { waitBox } from './ui-compare.mjs';
 
@@ -103,7 +106,93 @@ export async function areaParts(browser, base, flags, h) {
       return !!d && JSON.parse(d).notes.some((n) => n.text === 'slow note');
     }, null, { timeout: 3000 }).then(() => true, () => false);
     ok(placed && kept, 'parts: the first click after the part arrives places the text box with the tool still chosen');
+
+    // P6c-1: the Export menu's items, loaded when the menu first opens; their wait in the menu, then the first item focused.
+    // The new note's popover asks for the colours (part colour) first: its wait goes before the menu opens.
+    await page.waitForTimeout(300);
+    await page.waitForFunction(() => { const w = document.querySelector('[data-testid=inl-wait]'); return !(w && w.dataset.kind === 'part' && w.dataset.shown === 'true'); }, null, { timeout: 6000, polling: 50 }).catch(() => {});
+    await page.click('[data-testid=inl-export-menu]');
+    const ex = await watch(page, 'exportMenu', 600);
+    const exEarly = ex.filter((s) => s.at < 120);
+    const exLater = ex.filter((s) => s.at >= 350);
+    ok(exEarly.length > 0 && exEarly.every((s) => s.there && s.text === '' && s.status === ''), 'parts: the Export menu shows nothing in its items\' place under 150 ms', JSON.stringify(exEarly.slice(0, 2)));
+    ok(exLater.length > 0 && exLater.every((s) => s.text === 'Loading the export menu…' && /Loading the export menu…/.test(s.status)), 'parts: then "Loading the export menu…" in the menu and on the status line', JSON.stringify(exLater.slice(-1)));
+    const items = await page.locator('[data-testid=inl-exp-codes-csv]').waitFor({ timeout: 6000 }).then(() => true, () => false);
+    const exAfter = await page.evaluate(() => {
+      const pop = document.querySelector('[data-testid=inl-export-menu-pop]');
+      const r = pop?.getBoundingClientRect();
+      return { focus: document.activeElement?.dataset?.testid ?? '', inside: !!r && r.left >= 0 && r.right <= window.innerWidth, n: pop?.querySelectorAll('[role=menuitem]').length ?? 0 };
+    });
+    const exGone = await loading(page, 'exportMenu');
+    ok(items && !exGone.there && exGone.status === '' && exAfter.n >= 10 && /^inl-exp-/.test(exAfter.focus) && exAfter.inside, 'parts: then the items, the first one focused, the menu inside the window and the wait gone', JSON.stringify({ ...exAfter, exGone }));
+    await page.keyboard.press('Escape');
     ok(o.rec.errors.length === 0, 'parts: no page errors (slowed)', o.rec.errors.join(' | '));
+    await o.context.close();
+  }
+
+  // ── P6c-1: a kept look drawn once the part lookDraw is there ──
+  {
+    const MAGENTA = '#ff00ff';
+    const o = await openPage(browser, base);
+    const { page } = o;
+    await page.click('[data-testid=inl-start-example]');
+    await waitSummary(page, { logs: 2, chip: false });
+    ok(await chartTab(page, 'dnl'), 'parts: DNL is offered');
+    await page.click('[data-testid=inl-chart-traces]');
+    await page.click('[data-testid=inl-trace-props-dnl]');
+    const sec = '[data-testid=inl-trace-inspector]';
+    await page.locator(`${sec} [data-testid=inl-look-colour]`).click({ timeout: 8000 });
+    const hex = page.locator(`${sec} [role=dialog] input[type=text]`);
+    await hex.waitFor({ timeout: 4000 });
+    await hex.fill(MAGENTA);
+    await page.keyboard.press('Escape');
+    await page.fill('[data-testid=inl-look-opacity]', '40');
+    await page.press('[data-testid=inl-look-opacity]', 'Tab');
+    const kept = await page.waitForFunction(() => /"opacity":0\.4/.test(localStorage.getItem('inl.plots.v1') ?? ''), null, { timeout: 6000 }).then(() => true, () => false);
+    ok(kept, 'parts: DNL\'s bars in #ff00ff at 40 % are kept (inl.plots.v1)');
+    await chartTab(page, 'inl');
+    await page.goto(page.url().split('?')[0].split('#')[0] + '?inlSlowParts=1500', { waitUntil: 'load' });
+    await page.locator('[data-testid=inl-shell]').waitFor({ timeout: 20000 });
+    await page.click('[data-testid=inl-start-example]');
+    await waitSummary(page, { logs: 2, chip: false });
+    await chartTab(page, 'dnl');
+    const ink = () =>
+      page.evaluate((hex) => {
+        const box = document.querySelector('[data-testid=inl-chart]');
+        const c = box?.querySelector('canvas');
+        if (!c || !c.width) return -1;
+        const L = box.dataset.legend ? JSON.parse(box.dataset.legend) : null;
+        const sc = c.width / c.clientWidth;
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        const want = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+        let n = 0;
+        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+          const i = (y * c.width + x) * 4;
+          if (Math.abs(d[i] - want[0]) + Math.abs(d[i + 1] - want[1]) + Math.abs(d[i + 2] - want[2]) > 60) continue;
+          const px = x / sc, py = y / sc;
+          if (!(L && px >= L.x - 1 && px <= L.x + L.w + 1 && py >= L.y - 1 && py <= L.y + L.h + 1)) n++;
+        }
+        return n;
+      }, MAGENTA);
+    const seen = [];
+    const t0 = Date.now();
+    while (Date.now() - t0 < 8000) {
+      const l = await loading(page, 'lookDraw');
+      seen.push({ at: Date.now() - t0, status: l.status, ink: await ink() });
+      if (seen.some((s) => /Loading the trace looks…/.test(s.status)) && l.status === '') break;
+      await page.waitForTimeout(60);
+    }
+    const during = seen.filter((s) => /Loading the trace looks…/.test(s.status));
+    ok(during.length > 0 && during.every((s) => s.ink > 50), 'parts: while the looks\' drawing loads, "Loading the trace looks…" on the status line and DNL\'s bars in their kept colour', JSON.stringify(during.slice(-1)));
+    let after = -1;
+    for (let i = 0; i < 40; i++) {
+      after = await ink();
+      if (after >= 0 && after < 20) break;
+      await page.waitForTimeout(100);
+    }
+    const gone = await loading(page, 'lookDraw');
+    ok(gone.status === '' && after >= 0 && after < 20 && during.length > 0 && after < during[0].ink / 4, 'parts: then the bars at 40 % (no plain #ff00ff left) and the wait gone', JSON.stringify({ after, before: during[0]?.ink, gone }));
+    ok(o.rec.errors.length === 0, 'parts: no page errors (kept look)', o.rec.errors.join(' | '));
     await o.context.close();
   }
 

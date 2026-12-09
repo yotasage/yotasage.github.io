@@ -8,7 +8,7 @@
  * The charts publish the traces they drew (`publishTraces`), so Traces ▾ lists those of the chart shown.
  */
 import { useSyncExternalStore } from 'react';
-import type { ChartStyle, ChartTrace, TraceNames, TraceStyle } from '../../lib/inl/plot/frame';
+import { hasLook, lookDrawn, type ChartStyle, type ChartTrace, type TraceNames, type TraceStyle } from '../../lib/inl/plot/frame';
 import { LEGEND, listWithLegend, type LegendPlace, type Measure, type MoreLabel } from '../../lib/inl/plot/legend';
 import { fontCss } from '../../lib/plotter/scene/font';
 import type { DisplayList } from '../../lib/plotter/scene/list';
@@ -17,6 +17,8 @@ import { ALL_KINDS, goodColour, resetLook, setColour, setHidden, setLegend, styl
 import type { PlotWords } from '../../lib/inl/plot/plotState';
 import { shownViews } from '../../lib/inl/plot/view';
 import { getViews } from './plotViews';
+import { usePart } from './lazyPart';
+import { LOOK_DRAW } from './lookDrawPart';
 
 /** A change of the plots state, as the page's commit takes it. */
 export type LookCommit = (change: PlotChange, next: (p: PlotsState) => PlotsState) => void;
@@ -70,30 +72,40 @@ export function traceHidden(kind: string, id: string): boolean {
 /** P5b: a kind's trace styles with a log's looks in every chart (`ALL_KINDS`) under the kind's own (plotState.ts' `styleOf`). */
 export const kindTraces = (lk: Readonly<Record<string, KindLook>> | undefined, kind: string): Readonly<Record<string, TraceStyle>> =>
   styleOf({ views: {}, looks: lk ?? {}, notes: {} }, kind).traces;
-const styles = new Map<string, { traces: unknown; all: unknown; pv: unknown; style: ChartStyle }>();
-/** The builder's style of a kind (stable while nothing changes), with a colour being picked shown and the default-hidden traces hidden. */
+const styles = new Map<string, { traces: unknown; all: unknown; pv: unknown; drawn: boolean; style: ChartStyle }>();
+/**
+ * The builder's style of a kind (stable while nothing changes), with a colour being picked shown and the default-hidden
+ * traces hidden. P6c-1: a new style once the looks' drawing arrives (`lookDrawn`), so the charts draw again with it.
+ */
 export function styleFor(kind: string): ChartStyle {
   const own = looks[kind]?.traces ?? EMPTY;
   const all = looks[ALL_KINDS]?.traces;
   const pv = preview?.kind === kind ? preview : null;
   const c = styles.get(kind);
-  if (c && c.traces === own && c.all === all && c.pv === pv) return c.style;
+  const drawn = lookDrawn();
+  if (c && c.traces === own && c.all === all && c.pv === pv && c.drawn === drawn) return c.style;
   const traces = all ? kindTraces(looks, kind) : own;
   const out: Record<string, TraceStyle> = { ...traces };
   for (const id of DEFAULT_HIDDEN[kind] ?? []) if (!traces[id]?.shown) out[id] = { ...traces[id], hidden: true };
   if (pv) out[pv.id] = { ...out[pv.id], colour: pv.colour };
   const style: ChartStyle = { traces: out };
-  styles.set(kind, { traces: own, all, pv, style });
+  styles.set(kind, { traces: own, all, pv, drawn, style });
   return style;
 }
 
 /** Where the kind's legend was put (absent: the emptiest corner). */
 export const placeOf = (kind: string): LegendPlace | undefined => looks[kind]?.legend;
 
-/** The style and legend place of a kind, a render when either changes. */
+/**
+ * The style and legend place of a kind, a render when either changes. P6c-1 (B-JS): while the style has a look beyond
+ * the colours and its drawing (the part `lookDraw`) is not there, asks for it with the wait shown; the render when it
+ * arrives gets a new style.
+ */
 export function useKindLook(kind: string): { style: ChartStyle; place: LegendPlace | undefined } {
   useSyncExternalStore(subscribeLooks, snapshot, snapshot);
-  return { style: styleFor(kind), place: placeOf(kind) };
+  const style = styleFor(kind);
+  usePart(LOOK_DRAW, !lookDrawn() && Object.values(style.traces).some(hasLook));
+  return { style, place: placeOf(kind) };
 }
 
 function send(change: PlotChange, next: (p: PlotsState) => PlotsState): void {

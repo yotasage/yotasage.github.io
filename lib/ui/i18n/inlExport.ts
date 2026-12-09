@@ -1,31 +1,12 @@
 // L9a: the INL & DNL analyser's exports and sharing (components/Inl/ExportMenu.tsx, FigureButton.tsx, useSessionFile.ts):
 // tables, figures, the session file and the settings link, in English.
 // V6d (B-JS): Norwegian in inlExportNb.ts, loaded only when Norwegian is chosen (lib/ui/i18nRegister/inl.ts).
+// P6c-1 (B-JS): the menu items' words are in inlExportMenu.ts, registered by the part `exportMenu`; these are the ones
+// shown before it loads (the menu's name, the chart's export button, the session and link messages, saved and failed).
 export const en = {
   'inl.exp.menu': 'Export',
-  'inl.exp.tables': 'Tables',
-  'inl.exp.codesCsv': 'Codes of {name} (CSV)',
-  'inl.exp.codesTsv': 'Codes of {name} (TSV)',
-  'inl.exp.visitsCsv': 'Visits of every log (CSV)',
-  'inl.exp.runsCsv': 'Runs of every log (CSV)',
-  'inl.exp.levelsCsv': 'Levels over time, for the Plotter (CSV)',
-  'inl.exp.levelsTitle': 'Every visit as a flat piece at its level, on the reference clock; open the file in the Plotter',
-  'inl.exp.figures': 'Figures',
-  'inl.exp.figOverview': 'Overview',
-  'inl.exp.figSettling': 'Settling chart',
-  'inl.exp.figChart': 'Chart: {name}',
-  'inl.exp.as': '{what} as {format}',
   'inl.exp.figure': 'Export chart',
   'inl.exp.figureTitle': 'This chart as PNG, SVG or PDF, white with print-size text (8 pt and up)',
-  'inl.exp.session': 'Session',
-  'inl.exp.saveSession': 'Save session file (.inl.json)',
-  'inl.exp.saveSessionTitle': 'Settings, hand edits, file and log names; never the data',
-  'inl.exp.openSession': 'Open session file…',
-  'inl.exp.copyLink': 'Copy settings link',
-  'inl.exp.copyLinkTitle': 'A link with the stage settings, the bars, the limits and the tests chosen by hand (no file or log names), applied to the files opened with it',
-  'inl.exp.linkCopied': 'Settings link copied.',
-  'inl.exp.linkShown': 'Settings link: {link}',
-  'inl.exp.linkTooLong': 'The settings are too many for a link (over 4 kB); save a session file instead.',
   'inl.exp.linkBad': 'The settings link was not used: {why}.',
   'inl.exp.linkWaiting': 'Settings from the link will be applied to the files you open.',
   'inl.exp.linkApplied': 'Settings from the link applied.',
@@ -37,10 +18,5 @@ export const en = {
   'inl.exp.failed': 'The export did not finish: {why}.',
   'inl.exp.saved': '{name} saved.',
   'inl.exp.close': 'Close message',
-  'inl.exp.reportPdf': 'One-page report (PDF)',
-  'inl.exp.reportHtml': 'One-page report (HTML)',
-  'inl.exp.reportTitle': 'An A4 page: the files with their SHA-256, the pair and settings, the summary, the INL and DNL charts and the method',
-  'inl.exp.script': 'Python script for the visits CSV (.py)',
-  'inl.exp.scriptTitle': 'Recomputes the Codes table from the visits CSV with numpy alone, with this page\'s weights, line and counted runs',
   'inl.wait.export': 'Writing {name}',
 };
