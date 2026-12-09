@@ -454,7 +454,20 @@ Split in three before it started (page steps reach 250–430k tokens):
   included; a check says when the band leaves out the record's strongest tone, with "Clear the band" and "Widen to
   include <f>" as one undo entry each. **Done when:** a harness row sets the band to 0–100.77 kHz, opens each of the
   six examples and reads f₀ right in each; the check appears on a user file with the same band and its fixes work;
-  B-JS ≤ 251.5 kB.
+  B-JS ≤ 251.5 kB. **Also BL325** (noise with no tone above it is never called "coherent", as the owner's
+  screenshot showed "16 coherent" on noise; σ_δ on Welch from the averaged spectrum).
+- **U7f: stacked labels in the code exports (BL322; owner, 2026-12-09).** The TikZ and matplotlib writers
+  (`lib/plotter/scene/tikz.ts`, `matplotlib.ts`) stack reference-line labels as `stackLabel` does (TikZ `yshift`,
+  matplotlib an offset in points); a label that overlaps nothing is written exactly as before. Cleared with `-9b`: INL
+  writes its own matplotlib export and has no TikZ; its P6 imports `exportPresets.ts`, `ExportSetupFields.tsx`,
+  `escape.ts`, the fonts and scene list/canvas/svg/pdf, which stay unchanged. **Done when:** the Shape view with
+  Rectangular exported as TikZ compiles with the labels apart and the matplotlib script runs with them apart; every
+  other code-export golden is unchanged.
+- **U7g: two-tone mode's rail and the Welch check words (BL324, BL323).** A two-tone record's rail, tiles and
+  Customize… name f₁ and f₂ and list IMD products, not harmonics, THD or HD2/HD3 counted from one tone of the pair; the
+  Markers tab's dBc says which tone it is against; check C1 says "segment" on a Welch estimate. **Done when:** on the
+  Two-Tone example no harmonic row counts from 11.8 MHz, area `strip` finds every tile equal to its row, and the words
+  check passes in EN and NB.
 - **U8: drag zoom, movable labels, annotations (owner, 2026-12-09:** "the same drag action zoom features as the plotter
   tool", "The text boxes for the harmonics and fundamental should be movable", "Annotations should be possible to add
   same as for the plotter tool"**).** U8a researches and proposes D41–D43 and the code steps ([notes-U8a.md](notes-U8a.md));
