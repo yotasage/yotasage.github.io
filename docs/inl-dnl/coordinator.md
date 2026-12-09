@@ -1,5 +1,33 @@
 # INL & DNL analyser: coordinator's hand-over
 
+**2026-12-10, after midnight: hand-over from `yotasage-github-io-77` to `yotasage-github-io-9b`** (the owner's word).
+Branch `inl-dnl-2` at `6f7f9edd` plus this note; tree clean but for `AGENTS.md` (leave it uncommitted). Nothing
+pushed; `main` (4f313904, phases 1–6) still waits for the owner's yes to push (asked again, no answer). No agent of -77
+is running; its watchdog cron is cancelled: set your own (`7,37 * * * *`) when you brief the next step.
+- **The owner tested phase 7** (2026-12-10) and asked R23–R26 (plan.md): a row's click opens the inspector (R23); the
+  "Figure for publication…" dialog is "far from what I wanted", **to be taken up later when the owner says what they
+  want** (R24; leave it as built); the chart toolbar's buttons in one place (R25); the plotter's left Data/Traces views
+  with a clear remove and the inspector on the right, in every studio tool (R26).
+- **Phase 8:** W0 (research, no code) is done: notes-W0.md, milestones-5.md (W1 toolbar 70k, W2 row press 50k, W3
+  remove engine 70k, W4a shared seam 60k, W4b Results and Inspector tabs on the right 120k, W5a Data tab and remove
+  90k, W5b Traces tab 80k, W6 checks 100k), D57–D64 "Proposed", BL462–BL464 (BL462: the plotter's Undo of "Remove
+  file" brings back the traces but not the file; plotter code, told to FFT). **W0's five owner questions have
+  defaults** (Q1 Results a tab beside the Inspector, Q2 tools in the toolbar row, Q3 a removed log kept until Close all
+  so Undo works, Q4 a row press switches the right panel to the Inspector, Q5 nothing opened shows the analysis-wide
+  settings): -77 had not yet shown them to the owner. **Show the owner the layout and the questions before W4b/W5a**
+  (it changes how the tool looks); W1 and W2 (toolbar, row press) are safe to start first.
+- **With FFT:** fft uses only the plotter's `useShellLayout` with its own spec and its own panels (FftShell.tsx; left
+  Data & Setup, right Results rail, bottom dock). Agreed with -49 (2026-12-10): **inl-dnl-2 makes any seam in the shared
+  plotter panel files** (it writes code first); W0's seam (`inspector/Field.tsx` `Section` with optional title and test
+  id, a new `inspector/Frame.tsx`, Inspector.tsx through it; the plotter's page unchanged; no StudioTokens, no
+  useShellLayout) was sent to -49 with the layout; **W4a waits for FFT's yes**, which goes to -9b. fft changes none of
+  those files until the merge. FFT coordination goes from -49 to `yotasage-github-io-28` after fft's U8d-3; -28 plans
+  FFT's adoption of the same layout from notes-W0.md. Other agreements as below (types.ts in the import list,
+  `leaderDash` on fft, BL461 stays with INL).
+- **Habits that worked:** page agents still ran 220–375k against 70–150k briefs; narrow briefs, one whole `npm run ui`
+  per page step, coordinator looks at the step's screenshots. Timing-only tests fail now and then under other
+  sessions' load (specFrame.test.ts, B-SETTING, event-loop delay) and pass alone.
+
 **2026-12-09, late evening: phase 7 is finished** (coordinator `yotasage-github-io-77`). Steps after P6a: P6b-1
 `65047b4b`, P6b-2 `3bdf9d2a`, P6c-1 `7393e7b4` (B-JS 116.1), P6c-2 `d4c2d6f9` (the dialog), P7 `a44cf793` (leader
 rule flipped, shots and contrast over the new parts; whole `npm run ui` 1501 PASS, B-JS 116.6 kB, `npm run verify`
