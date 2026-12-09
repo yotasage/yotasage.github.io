@@ -195,3 +195,13 @@ until the owner has tested phases 5 and 6.
 **Housekeeping done:** the status table and the Checkpoint 1 paragraph moved verbatim from `plan.md` to
 [status.md](status.md) (plan.md 13.5 kB, status.md 27.4 kB); plan.md, milestones.md and this file link to it. Steps
 now write their row in status.md. **Next: U6b-2**, as the fourth handover describes.
+
+**Later the same day:** U6b-2 was split (U6b-2a contrast, U6b-2b the NB matrix with the window table and BL310);
+U6b-2a done at `71cb1ac1` (173k tokens; check 461 PASS, 1 XFAIL; ui 346 PASS, 0 FAIL; B-JS 250.8 kB; one site-wide
+change: the footer's Cite colour, BL311 for the other pages; next free **BL312**). `yotasage-github-io-9b` merged
+`inl-dnl` into `main` locally on the owner's word (fast-forward `b2d0858` → `4f313904`, not pushed when told), so
+**`fft` merges second**, against `main` as it stands: keep `Plotter|Inl|Fft` in `check-tokens.mjs` and
+`check-repo.mjs`, and the higher next-free id in `docs/BACKLOG.md` (inl-dnl's BL450 and up). INL work goes on on
+`inl-dnl-2` (phase 7, R18–R22: theory tab, contrast, drag zoom, trace inspector, figure export); `-9b` messages before
+any of its steps changes `lib/plotter/`, `components/Plotter/`, the studio tokens or `scripts/harness/plotter/`. Both
+sessions agree a shared token change before either makes one.
