@@ -72,6 +72,9 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
   levels moved between runs, which is usually the larger part. Another run makes them narrower.
 - **Drift.** Results are shown per run as well. If the runs disagree, try "normalised per run" or the drift model in
   the Inspector, and look at the bit weights' change between runs.
+- **One code at a time.** Drift, Averaging and Auxiliary show one code; the line above the chart says which and why
+  (picked, the largest run-to-run spread, mid-scale). Change it there with ◀ ▶, by typing a code, or with Page Up and
+  Page Down on the chart; the button beside it goes back to the suggested code, and INL and DNL pick the same code.
 
 ## Saving your work
 

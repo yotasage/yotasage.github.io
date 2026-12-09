@@ -1,7 +1,7 @@
 # Backlog — INL & DNL analyser
 
 Open backlog items for the INL & DNL analyser (`/inl-dnl/main`, BL400–BL499 and earlier rows moved from
-[other.md](other.md) on 2026-12-09, step V5b) (97 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+[other.md](other.md) on 2026-12-09, step V5b) (98 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
@@ -60,6 +60,7 @@ Open backlog items for the INL & DNL analyser (`/inl-dnl/main`, BL400–BL499 an
 | BL436 | INL & DNL analyser | The DNL chart's named major carry ("major carry 31→32 (bit 5)") is written just over the zero line on the other side from its bar, where the neighbouring codes' small positive bars stand, so the words sit on the bars: place it in the free part of the plot (under the bit labels at the top, or beside the bar's end) or give it a halo in `--pl-canvas` (`lib/inl/chart/results.ts`, the goldens change) | 2026-12-09, step V6b: seen on the owner's A0/B0 at 1440 px in sheet 9 |
 | BL437 | INL & DNL analyser | The status line's warnings are a sideways scroller without a scrollbar, so the last one that fits is cut at the line's end with nothing to say there are more (the Results rail's "6 warnings" lists them all): fade its end, or fold the rest into a "+ n" chip that opens the list | 2026-12-09, step V6b: below 1440 px the warnings end mid-word in every theme and language |
 | BL438 | INL & DNL analyser | **B-JS over budget**: the page's own first-load JavaScript (gzip, the scripts `out/inl-dnl/main.html` loads that `out/text-case/main.html` does not) is 200.7 kB against 120 kB (six chunks; the page chunk alone 123.1 kB, one of 34.3 kB holding the analyser's words): load on first use what a first look does not need (the notes' tools and editor, the legend's popovers and Traces ▾, the key map, the ADC, drift, noise, compare and architecture chart builders, the Norwegian words when English is shown), measure after each, and record the number in performance.md | 2026-12-09, step V6b: last measured at L10 (112.8 kB); L11–L14 and phase 5 (studio, views, looks, notes) added to it unmeasured |
+| BL439 | INL & DNL analyser | The one-code charts' selector (Drift, Averaging, Auxiliary) steps one code with data at a time: add a step of ten (Shift+Page Up/Down) and a jump to the code of the largest |INL| or |DNL|, for logs with thousands of codes | 2026-12-09, step V6c: left out to keep the head to one line at 1280 px |
 | BL280 | INL & DNL analyser | The Python script could give the D23 bars (Student t without scipy, the per-run tables from the visits CSV) and the pair's differential (from a CSV of the matched visits) | 2026-12-08, step L9b: the script recomputes values only and says what it leaves out |
 | BL279 | INL & DNL analyser | The chart builders' arrows ("major carry 31→32") are not in STIX Two Text, so PDF figures and the report fall back to a font the reader must substitute: write the step with a glyph the font has, or embed a fallback face | 2026-12-08, step L9b: pdftoppm reports no display font for the fallback |
 | BL278 | INL & DNL analyser | A longer report: a second page with the Codes table, every chart tab, the runs and the noise fit, chosen in a small dialog | 2026-12-08, step L9b: the report is one page by the milestone |

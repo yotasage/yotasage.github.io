@@ -18,12 +18,15 @@ import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
 import rs from '../../styles/InlResults.module.css';
 import { useDsTheme } from './useDsTheme';
+import { codeChoice, type CodeChoice } from './CodeSelector';
 
 export interface ArchView {
   kind: ArchKind;
   bits: BitsData | null;
   allan: AllanData | null;
   note: string;
+  /** V6c: Averaging's code, the codes with series and mid-scale, for the code selector and the title. */
+  choice: CodeChoice | null;
 }
 
 const catShort = (t: TFunc) => (c: BitCat) => (c.kind === 'segment' ? t('inl.arch.segShort', { j: c.index }) : t('inl.arch.bitShort', { k: c.index }));
@@ -59,15 +62,19 @@ export function useArch(kind: ArchKind | null, source: ResultSource | null, inte
         const lsb = source.bw?.combined?.lsbV ?? NaN;
         note = t('inl.arch.noteChange', { bars, cat: weightName(t, c.kind, c.index), v: voltText(d.largest.value, 3), lsb: signed(d.largest.value / lsb, 4, true) });
       } else if (d) note = t('inl.arch.noChange');
-      return { kind, bits: d, allan: null, note };
+      return { kind, bits: d, allan: null, note, choice: null };
     }
     const a = allanData(source.arch, pick);
-    if (!a) return { kind, bits: null, allan: null, note: t('inl.arch.noAllan') };
+    if (!a) return { kind, bits: null, allan: null, note: t('inl.arch.noAllan'), choice: null };
     const c = a.curves[0];
     const w = allanWords(t, a);
     const head = pick !== null && pick !== a.code ? t('inl.arch.notePick', { pick, c: a.code }) : '';
     const more = a.curves.length > 1 ? t('inl.arch.noteMore', { k: a.curves.length - 1 }) : '';
-    return { kind, bits: null, allan: a, note: head + t('inl.arch.noteAllan', { c: a.code, n: c.n, run: c.run + 1, more, state: w.min }) };
+    const al = source.arch?.allan;
+    const codes = (al?.codes ?? []).filter((q) => q.curves.some((v) => v.m.length)).map((q) => q.code).sort((x, y) => x - y);
+    const mid = al && codes.includes(al.midCode) ? al.midCode : null;
+    const choice = codeChoice(a.code, codes, pick, mid ?? codes[0] ?? a.code, mid !== null ? 'mid' : 'first');
+    return { kind, bits: null, allan: a, note: head + t('inl.arch.noteAllan', { c: a.code, n: c.n, run: c.run + 1, more, state: w.min }), choice };
   }, [kind, source, interval, pick, change, t]);
 }
 
@@ -122,7 +129,9 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
       const data = view.bits;
       setFigure('chart', { name: `${source.name} bits${data.view === 'change' ? ' change' : ''}`, build: (pt) => lg.figure(bitsList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words, hover: null, view: cview, style: lg.style, names: lg.names, ownLegend: false }), pt) });
     } else if (view.allan) {
+      // V6c: on screen the code selector's head is the title; a figure export names the code above the plot.
       const words = allanWords(t, view.allan);
+      const plainWords = { ...words, title: t('inl.pick.code', { c: view.allan.code }) };
       const c = allanList({ width: size.w, height: size.h, data: view.allan, theme: th, colour, words, hover: hi, view: cview, style: lg.style, names: lg.names, ownLegend: false });
       pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
@@ -133,7 +142,7 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
         plotX: String(L.plotX), plotW: String(L.plotW), items: String(c.list.items.length),
       });
       const data = view.allan;
-      setFigure('chart', { name: `${source.name} averaging code ${data.code}`, build: (pt) => lg.figure(allanList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words, hover: null, view: cview, style: lg.style, names: lg.names, ownLegend: false }), pt) });
+      setFigure('chart', { name: `${source.name} averaging code ${data.code}`, build: (pt) => lg.figure(allanList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words: plainWords, hover: null, view: cview, style: lg.style, names: lg.names, ownLegend: false }), pt) });
     } else {
       ctx.clearRect(0, 0, size.w, size.h);
       d.marks = '0';

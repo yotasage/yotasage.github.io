@@ -42,6 +42,7 @@ export const KEY_ROWS: KeyRow[] = [
   { id: 'overview-visits', group: 'overview', label: 'overview-visits', keys: ['Enter'] },
   { id: 'chart-step', group: 'charts', label: 'chart-step', keys: ['←', '→'] },
   { id: 'chart-ends', group: 'charts', label: 'chart-ends', keys: ['Home', 'End'] },
+  { id: 'chart-code', group: 'charts', label: 'chart-code', keys: ['PgUp', 'PgDn'] },
   { id: 'chart-hide', group: 'charts', label: 'chart-hide', keys: ['Esc'] },
   { id: 'fullscreen', group: 'charts', label: 'fullscreen', keys: ['F'] },
   // V4b-1: zoom and pan on every chart (usePlotView.ts, plotViews.ts).

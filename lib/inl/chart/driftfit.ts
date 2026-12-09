@@ -222,9 +222,9 @@ export interface AuxLayout extends CodeAxis {
   y1: number;
 }
 
-export function auxLayout(c: AuxCode, width: number, height: number, view?: ChartView | null): AuxLayout {
+export function auxLayout(c: AuxCode, width: number, height: number, view?: ChartView | null, titled = false): AuxLayout {
   const plotX = 58;
-  const plotY = 14;
+  const plotY = titled ? 30 : 14;
   const plotW = Math.max(10, width - plotX - 12);
   const plotH = Math.max(20, height - plotY - 36);
   const xs = c.points.map((p) => p.aux);
@@ -242,7 +242,8 @@ export interface AuxInput extends FrameInput {
   code: AuxCode;
   theme: ChartTheme;
   colour: string;
-  words: { x: string; y: string; fit: string };
+  /** V6c: `title` above the plot (the code shown and why); none leaves the plot where it was. */
+  words: { x: string; y: string; fit: string; title?: string };
   hover: number | null;
 }
 
@@ -253,11 +254,12 @@ export interface AuxChart extends FrameOutput {
   line: boolean;
 }
 
-export function auxList(input: AuxInput, L: AuxLayout = auxLayout(input.code, input.width, input.height, input.view)): AuxChart {
+export function auxList(input: AuxInput, L: AuxLayout = auxLayout(input.code, input.width, input.height, input.view, !!input.words.title)): AuxChart {
   const { code: c, theme: th, colour, words: w } = input;
   const T = new TraceSink(input.style, input.names);
   const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
   axes(items, th, L, L.y0, L.y1, L.plotY, L.plotH, w.y, w.x, true, false);
+  if (w.title) items.push(textItem(w.title, L.plotX, L.plotY - 4, font(th.sans, 11, '600'), th.ink, 'left', 'bottom', { maxWidth: L.plotW }));
   const X = (v: number) => xOfValue(L, v);
   const Y = (v: number) => L.plotY + L.plotH - ((v - L.y0) / (L.y1 - L.y0)) * L.plotH;
   const inner: DisplayItem[] = [];

@@ -26,6 +26,7 @@ import { useDsTheme } from './useDsTheme';
 import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
+import { codeChoice, type CodeChoice } from './CodeSelector';
 
 export interface CompareData {
   runs: RunsData | null;
@@ -35,6 +36,8 @@ export interface CompareData {
   /** Drift: the code shown and whether it is the suggestion (no code picked). */
   driftCode: number | null;
   suggested: boolean;
+  /** V6c: Drift's code, the codes with data and the suggestion, for the code selector and the title. */
+  choice: CodeChoice | null;
   /** The codes ←/→ step through. */
   codes: number[];
   note: string;
@@ -88,7 +91,7 @@ export function useCompare(kind: CompareKind | null, sources: readonly ResultSou
   return useMemo(() => {
     if (!kind || !source) return null;
     const runName = (n: number) => t('inl.cmp.run', { n });
-    const out: CompareData = { runs: null, lines: [], cm: null, drift: null, driftCode: null, suggested: false, codes: [], note: '', log: null, noise: null, updown: null };
+    const out: CompareData = { runs: null, lines: [], cm: null, drift: null, driftCode: null, suggested: false, choice: null, codes: [], note: '', log: null, noise: null, updown: null };
     const codesOf = (s: { codes: ArrayLike<number> } | null) => (s ? Array.from(new Set(Array.from(s.codes))).sort((a, b) => a - b) : []);
     if (kind === 'runs') {
       out.runs = source.lin ? runsData(source.lin, interval, (r) => runName(r + 1)) : null;
@@ -135,6 +138,7 @@ export function useCompare(kind: CompareKind | null, sources: readonly ResultSou
       out.driftCode = code;
       out.suggested = code !== null && code !== pick;
       if (code !== null) {
+        out.choice = codeChoice(code, out.codes, pick, sug ?? out.codes[0], sug !== null ? 'spread' : 'first');
         out.drift = driftOf(x, metas, source.log, code, own.table.levels.find((lv) => lv.code === code) ?? null, interval, runName);
         const n = out.drift?.points.length ?? 0;
         out.note = [out.suggested ? t('inl.cmp.driftSuggested', { c: code }) : t('inl.cmp.driftPicked', { c: code }), source.id === PAIR_SOURCE ? t('inl.cmp.driftPair', { p: source.pn?.[0] ?? '' }) : '', n ? '' : t('inl.cmp.driftNone', { c: code })].filter(Boolean).join(' · ');
@@ -212,7 +216,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     const c = compareList(input, L);
     pv.drawn(c.panels, c.list.items);
     // L9a: the same chart for an export, at the print size and without pick or hover.
-    setFigure('chart', { name: `${source?.name ?? 'inl'} ${kind}`, build: (th) => lg.figure(compareList({ ...input, width: CHART_W, height: CHART_H, theme: th, pick: null, hover: null }), th) });
+    setFigure('chart', { name: `${source?.name ?? 'inl'} ${kind}`, build: (th) => lg.figure(compareList({ ...input, width: CHART_W, height: CHART_H, theme: th, pick: null, hover: null}), th) });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, input.theme)] });
     const d = el.dataset;

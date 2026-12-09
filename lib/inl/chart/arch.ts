@@ -334,9 +334,9 @@ export interface AllanLayout {
 }
 
 /** V3a: `view` sets panel `main` in data units (seconds or readings, volts); both axes are log10. */
-export function allanLayout(d: AllanData, width: number, height: number, view?: ChartView | null): AllanLayout {
+export function allanLayout(d: AllanData, width: number, height: number, view?: ChartView | null, titled = false): AllanLayout {
   const plotX = 58;
-  const plotY = 14;
+  const plotY = titled ? 30 : 14;
   const plotW = Math.max(10, width - plotX - 12);
   const plotH = Math.max(20, height - plotY - 36);
   let x0 = Infinity;
@@ -386,6 +386,8 @@ export interface AllanWords {
   white: string;
   /** "minimum 31.6 µV at 91 s" or "still falling at 256 s", made by the page from the first curve's `min`. */
   min: string;
+  /** V6c: the chart's title above the plot (the code shown and why); none leaves the plot where it was. */
+  title?: string;
 }
 
 export interface AllanInput extends FrameInput {
@@ -434,7 +436,7 @@ function logAxis(items: DisplayItem[], th: ChartTheme, L: AllanLayout, vertical:
   else items.push(textItem(label, L.plotX + L.plotW / 2, L.plotY + L.plotH + 17, font(th.sans, 10.5), th.ink2, 'center', 'top'));
 }
 
-export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.data, input.width, input.height, input.view)): AllanChart {
+export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.data, input.width, input.height, input.view, !!input.words.title)): AllanChart {
   const { data: d, theme: th, words: w, colour } = input;
   const T = new TraceSink(input.style, input.names);
   T.add('adev', w.adev, 'line', colour, 'main');
@@ -444,6 +446,7 @@ export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.
   if (d.curves[0] && d.curves[0].min.adev > 0) T.add('min', w.min, 'points', th.accent, 'main');
   const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
   items.push({ k: 'rect', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, fill: th.plot, stroke: { color: th.grid, width: 1 } });
+  if (w.title) items.push(textItem(w.title, L.plotX, L.plotY - 4, font(th.sans, 11, '600'), th.ink, 'left', 'bottom', { maxWidth: L.plotW }));
   logAxis(items, th, L, true, w.y);
   logAxis(items, th, L, false, w.x);
   const X = (v: number) => L.plotX + ((Math.log10(v) - L.lx0) / (L.lx1 - L.lx0)) * L.plotW;

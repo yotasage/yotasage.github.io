@@ -154,6 +154,113 @@
   flex: 0 0 auto;
 }
 
+/* V6c: the head of Drift, Averaging and Auxiliary (components/Inl/CodeSelector.tsx), a 28 px row above the chart: its
+   title with the code selector in it; the reason shrinks to an ellipsis on a phone, the refusal of a typed code hangs
+   under the field without moving anything. */
+.codeHead {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  min-width: 0;
+  padding: 0 var(--pl-space-3);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink);
+}
+
+.codeLabel {
+  flex: 0 0 auto;
+  margin-right: 2px;
+  font-weight: 600;
+}
+
+.codeWhy {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0 var(--pl-space-2) 0 2px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.codeSuggest {
+  flex: 0 0 auto;
+}
+
+.codeStep,
+.codeSuggest {
+  min-height: 24px;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.codeStep {
+  flex: 0 0 auto;
+  min-width: 22px;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.codeStep:hover:not(:disabled),
+.codeSuggest:hover:not(:disabled) {
+  background: var(--pl-well-hover);
+}
+
+.codeStep:disabled,
+.codeSuggest:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.codeField {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 6ch;
+  min-height: 24px;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+  text-align: center;
+}
+
+.codeStep:focus-visible,
+.codeSuggest:focus-visible,
+.codeField:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.codeError {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: var(--pl-space-3);
+  z-index: 30;
+  max-width: min(320px, 80vw);
+  padding: 2px var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  white-space: normal;
+  box-shadow: var(--pl-shadow-hud);
+}
+
 @media (max-width: 559px) {
   .sourceLabel {
     display: none;

@@ -19,6 +19,7 @@ import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
 import rs from '../../styles/InlResults.module.css';
 import { useDsTheme } from './useDsTheme';
+import { codeChoice, type CodeChoice } from './CodeSelector';
 
 export interface DriftView {
   kind: DriftKind;
@@ -26,6 +27,8 @@ export interface DriftView {
   aux: AuxCode | null;
   auxName: string;
   note: string;
+  /** V6c: Auxiliary's code, the codes with visits and mid-scale, for the code selector and the title. */
+  choice: CodeChoice | null;
 }
 
 const modelWords = (t: TFunc): DriftModelWords => ({
@@ -40,16 +43,18 @@ export function useDriftView(kind: DriftKind | null, source: ResultSource | null
     if (kind === 'model') {
       const d = source.drift;
       const model = driftModelData(d, source.runList, interval);
-      if (!d || !model) return { kind, model: null, aux: null, auxName, note: t('inl.drift.none') };
+      if (!d || !model) return { kind, model: null, aux: null, auxName, note: t('inl.drift.none'), choice: null };
       const sw = spreadWords(t, d);
       const bars = t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU');
       const note = `${t('inl.drift.noteModel', { o: d.offsetDegree, g: d.gainDegree, tref: stampText(d.tRefMs), bars })} · ${sw.text}${sw.remains ? ` · ${t('inl.drift.remainsShort')}` : ''}`;
-      return { kind, model, aux: null, auxName, note };
+      return { kind, model, aux: null, auxName, note, choice: null };
     }
     const c = auxCodeOf(source.aux, pick);
-    if (!c) return { kind, model: null, aux: null, auxName, note: t('inl.aux.none') };
+    if (!c) return { kind, model: null, aux: null, auxName, note: t('inl.aux.none'), choice: null };
     const head = pick !== null && pick !== c.code ? t('inl.arch.notePick', { pick, c: c.code }) : '';
-    return { kind, model: null, aux: c, auxName, note: head + t('inl.aux.note', { c: c.code, n: c.points.length, slope: slopeText(c), name: auxName }) };
+    const codes = (source.aux?.codes ?? []).filter((q) => q.points.length > 0).map((q) => q.code).sort((x, y) => x - y);
+    const choice = codeChoice(c.code, codes, pick, auxCodeOf(source.aux, null)?.code ?? c.code, 'mid');
+    return { kind, model: null, aux: c, auxName, note: head + t('inl.aux.note', { c: c.code, n: c.points.length, slope: slopeText(c), name: auxName }), choice };
   }, [kind, source, interval, pick, auxName, t]);
 }
 
@@ -105,11 +110,13 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
     } else if (view.aux) {
       const code = view.aux;
       const words = { x: view.auxName, y: t('inl.aux.y', { c: code.code }), fit: t('inl.aux.fit', { slope: slopeText(code) }) };
+      // V6c: on screen the code selector's head is the title; a figure export names the code above the plot.
+      const plainWords = { ...words, title: t('inl.pick.code', { c: code.code }) };
       const c = auxList({ width: size.w, height: size.h, code, theme: th, colour, words, hover: hi, view: cview, style: lg.style, names: lg.names });
       pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
       Object.assign(d, { marks: String(c.points), line: String(c.line), code: String(code.code), slope: String(code.slope), slopeU: String(code.slopeU), plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length) });
-      setFigure('chart', { name: `${source.name} level against ${view.auxName} code ${code.code}`, build: (pt) => lg.figure(auxList({ width: CHART_W, height: CHART_H, code, theme: pt, colour, words, hover: null, view: cview, style: lg.style, names: lg.names }), pt) });
+      setFigure('chart', { name: `${source.name} level against ${view.auxName} code ${code.code}`, build: (pt) => lg.figure(auxList({ width: CHART_W, height: CHART_H, code, theme: pt, colour, words: plainWords, hover: null, view: cview, style: lg.style, names: lg.names }), pt) });
     } else {
       ctx.clearRect(0, 0, size.w, size.h);
       d.marks = '0';

@@ -37,7 +37,12 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   the X in view, B and Shift+B (and the strip's arrows) go back and forward through the views (one entry per wheel
   turn, drag or pinch; at most 50 per chart), + and - zoom about the centre. Touch: one finger is the tool, two fingers
   pan and pinch. The keys work when the focus is not in a field, a dialog or a menu; arrow keys keep stepping codes and
-  F stays the stage's fullscreen. Each chart (kind and source) keeps its own view while the page is open; views are
+  F stays the stage's fullscreen. V6c: the charts that show one code (Drift, Averaging, Auxiliary) have a 28 px head
+  above the chart that is their title and the code selector in one ("Code ◀ 37 ▶ · the largest run-to-run spread",
+  then Largest spread or Mid-scale back to the suggestion); ◀ ▶ step through the codes with data for that chart, a
+  typed code without data is refused with the reason under the field (↑/↓ in the field step too, Esc reverts), and
+  Page Up / Page Down step while the chart has the focus (key map row `chart-code`). Every change is the page's one
+  pick, so INL and DNL follow; the head is not in the strip, which keeps its one row at 1280 px. Each chart (kind and source) keeps its own view while the page is open; views are
   not undone (Ctrl+Z is for settings). Figure exports draw the view as on screen; the report is always fitted.
 - **Notes** (V5b, D36, D37): the strip's Notes ▾ beside V H Z (one menu button, so the strip keeps one row at 1280
   px) holds the tools Text (T), Arrow (A) and Marker (M); the keys choose them only on a chart that takes them. Text: a click places a

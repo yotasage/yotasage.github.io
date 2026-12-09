@@ -22,6 +22,7 @@ import { boolPref, pickPref, setViewPref, viewPrefs } from '../../lib/inl/memory
 import { useI18n } from '../../lib/ui/i18n';
 import CompareBox, { useCompare } from './CompareBox';
 import DriftBox, { useDriftView } from './DriftBox';
+import CodeSelector, { stepCode } from './CodeSelector';
 import { DRIFT_KINDS, type DriftKind } from '../../lib/inl/chart/driftfit';
 import { linksOf } from './links';
 import { logName } from './LogsPanel';
@@ -352,6 +353,17 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     guidesShown && <label key="half" className={rs.chartField}><input type="checkbox" checked={half && !hiddenHere('half')} onChange={(e) => showGuide(['half'], lg.names.half, e.target.checked, (on) => keepGuide('half', on))} data-testid="inl-chart-half" />±0.5 LSB</label>,
     guidesShown && <label key="one" className={rs.chartField}><input type="checkbox" checked={one && !hiddenHere('one')} onChange={(e) => showGuide(['one'], lg.names.one, e.target.checked, (on) => keepGuide('one', on))} data-testid="inl-chart-one" />±1 LSB</label>,
   ].filter(Boolean);
+  // V6c: Drift, Averaging and Auxiliary show one code: the selector in the head above the chart and Page Up / Page Down
+  // on the chart step it, each change the page's one pick.
+  const oneCode = sweepOn ? null : compareKind === 'drift' ? cmp?.choice ?? null : archKind === 'allan' ? arch?.choice ?? null : driftKind === 'aux' ? dview?.choice ?? null : null;
+  const onBodyKey = (e: React.KeyboardEvent) => {
+    if (!oneCode || (e.key !== 'PageUp' && e.key !== 'PageDown') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const el = e.target as HTMLElement;
+    if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    e.preventDefault();
+    const c = stepCode(oneCode.codes, oneCode.code, e.key === 'PageDown' ? 1 : -1);
+    if (c !== null) pickCodeAt(c);
+  };
   const noteText = dview ? dview.note : arch ? arch.note : cmp ? cmp.note : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}${polyNote}${source.driftShown && source.drift ? ` · ${t('inl.drift.shownNote', { o: source.drift.offsetDegree, g: source.drift.gainDegree })}` : ''}`;
 
   return (
@@ -379,7 +391,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         <ViewTools />
         {!sweepOn && <FigureButton slot="chart" />}
       </div>
-      <div className={rs.chartBody} data-off={sweepOn ? '' : undefined}>
+      <div className={rs.chartBody} data-off={sweepOn ? '' : undefined} onKeyDown={onBodyKey}>
+      {oneCode && <CodeSelector choice={oneCode} onCode={pickCodeAt} />}
       {driftKind && dview ? (
         <DriftBox view={dview} source={source} />
       ) : archKind && arch ? (
