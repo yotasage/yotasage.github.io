@@ -247,6 +247,12 @@ headline strip, phone, first load, accessibility) are done; their entries are in
     another unit with its switch); a Text tap, an Arrow finger, a finger moving a note, a long press opening its
     editor, a pinch letting a taken note go; the tools in More at 40 px; rows in `notes`, `touch`, `phone`,
     `onehome`, `a11y` and `dock` (the view bar one row at 1024 px). U8d-3 (styling) next.
+  - **U8d-3: notes, styling as the plotter's (D43). Done** ([notes-U8d-3.md](notes-U8d-3.md)): the fields
+    PlotAnnotation carries on `FftNote` (text and border colour, box fill, size, weight; a text box's alignment, fill
+    opacity, border and padding), checked field by field in the session, one entry each, a lazy Style popover from
+    each Notes-list row built from the plotter's ColorSwatchPicker and PlSelect with the text's contrast in Light, Dark
+    and High Contrast; every export draws them through the plotter's writers; the Markers table's empty header cell a
+    `td`. **U8d done; U8 done.**
 
 **Checkpoint 2.** The benchmark runs again; the work does not wait.
 

@@ -5,7 +5,8 @@
 // weight 600, padding 8, lines `round(1.35 · size)` apart, at least 36 px of text wide, its left middle at the anchor;
 // an arrow from its tail to its tip with its label (11 px, lines `round(1.32 · size)`, 12 px wider and 8 px taller than
 // its text, at least 24 px of text) centred 4 px above the tail. The plotter's `hitTestAnnotation` only estimates text
-// widths; this measures them as the drawing does. Framework-free.
+// widths; this measures them as the drawing does. U8d-3: a styled note's size, weight and padding (the box `2 · pad`
+// wider and `1.5 · pad` taller than its text) as the drawing takes them. Framework-free.
 import { figureXToPx, mapPxToValue, mapValueToPx, pxToFigureX } from '../../plotter/layoutMap';
 import { resolvePlotTheme, type PlotAnnotation, type SiteShade } from '../../plotter/types';
 import type { FftNote } from '../state/doc';
@@ -65,12 +66,12 @@ export function noteMeasure(text: string, font: string): number {
 const yDomOf = (scene: FftScene, a: PlotAnnotation) => (a.yAxis === 'right' && scene.sub.yRight ? scene.sub.yRight : scene.sub.yLeft);
 
 /** The text box of `lines` as the overlay sizes it (`label`: an arrow's). */
-function boxSize(lines: string[], size: number, family: string, weight: string, measure: (t: string, f: string) => number, label: boolean) {
+function boxSize(lines: string[], size: number, family: string, weight: string, measure: (t: string, f: string) => number, label: boolean, pad = 8) {
   const font = `${weight} ${size}px ${family}`;
   let maxW = label ? 24 : 36;
   for (const l of lines) maxW = Math.max(maxW, measure(l, font));
   const lineH = Math.round(size * (label ? 1.32 : 1.35));
-  return label ? { w: maxW + 12, h: lines.length * lineH + 8 } : { w: maxW + 16, h: lines.length * lineH + 12 };
+  return label ? { w: maxW + 12, h: lines.length * lineH + 8 } : { w: maxW + pad * 2, h: lines.length * lineH + pad * 1.5 };
 }
 
 /**
@@ -86,7 +87,7 @@ export function notePlaces(scene: FftScene, shade: SiteShade = false, measure: (
     const tip = { x: figureXToPx(a.x, layout.xDomain, sub), y: mapValueToPx(a.y, yd, sub.y, sub.height, true) };
     const weight = a.fontWeight === 'normal' ? '400' : '600';
     if (a.kind === 'textbox') {
-      const { w, h } = boxSize((a.text || 'Note').split('\n'), a.fontSize ?? 11.5, family, weight, measure, false);
+      const { w, h } = boxSize((a.text || 'Note').split('\n'), a.fontSize ?? 11.5, family, weight, measure, false, a.padding ?? 8);
       out.push({ id: a.id, kind: 'textbox', box: { x: tip.x, y: tip.y - h / 2, w, h }, tip });
       continue;
     }

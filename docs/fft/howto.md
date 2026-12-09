@@ -19,6 +19,11 @@ You can write on the plot: a text note, or an arrow pointing at something with a
 - **Delete a note.** Click it and press **Delete**, or use × in the Notes list. **Delete all notes** in the list removes
   every one at once. Every change is one step of Undo.
 - **Back to the pointer.** Press **Escape** (or **V**) to leave the Text or Arrow tool.
+- **Style a note.** Press **Style** on its row in the Notes list. A text note can have its own text and border colour,
+  box fill, text size, bold or normal text, alignment, fill opacity, border width and padding; an arrow its own colour,
+  label fill, text size and weight. **Theme** by a colour gives it back the theme's colour, which follows Light, Dark and
+  High Contrast. The line under the fields gives the text's contrast on its box in each theme and marks it when it is
+  low. **Reset style** puts every field back. Each change is one step of Undo, and the style goes into every export.
 
 **Where a note shows.** A note belongs to the view it was placed on. On the Spectrum it also belongs to the Y unit and
 scale it was placed in: a note written at a level in dBFS would point at the wrong place in dBV, so it hides when you

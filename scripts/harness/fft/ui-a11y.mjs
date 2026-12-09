@@ -98,6 +98,15 @@ const EXTRA = {
       await frames(page, 2);
     },
   },
+  // U8d-3: the note's style popover open under its row (a chunk of its own: up to 8 s).
+  'note-style': {
+    run: async (page) => {
+      await EXTRA['notes-list'].run(page);
+      await jsClick(page, '[data-testid^=fft-note-style-n]');
+      await page.waitForSelector('[data-testid=fft-note-style-panel]', { timeout: 8000 });
+      await frames(page, 2);
+    },
+  },
   customize: { run: (page) => openPanel(page, 'fft-strip-customize', 'fft-strip-panel') },
   'tile-menu': {
     run: async (page) => {

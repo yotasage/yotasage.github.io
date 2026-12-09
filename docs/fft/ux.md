@@ -71,7 +71,14 @@ in the tooltip, no toasts.
   field (one entry "Edit note"/"Edit arrow" when kept; a text box is not emptied there, Delete removes it), Show for a
   note the plot does not show now (switches the plot to its tab and unit, scale or view), Delete (one entry) and Delete
   all (one entry "Delete all notes"); a line counts this tab's notes kept for another unit or view and offers a switch
-  to each of those places.
+  to each of those places. U8d-3: each row's **Style** opens the note's style popover under the row (one at a time; a
+  chunk of its own, "Loading…" after 150 ms; the focus goes to its first control; Escape, unless one of its lists is
+  open, and × close it with the focus back on Style; a press outside closes it). Fields as the plotter's annotations:
+  text and border colour, box fill (the plotter's swatch picker; "Theme" clears a colour back to the theme's ink),
+  text size, weight; a text box also alignment, fill opacity, border and padding (the plotter's selects, the default
+  marked). Each change is one entry "Style note"/"Style arrow"; a value equal to the default is not stored; Reset style
+  is one entry. The text's contrast on its box in Light, Dark and High Contrast is shown, each below 4.5:1 marked low:
+  any colour stays allowed (No forced modes), the line says when it is hard to read.
 
 ## 5. Cursors and markers (U3)
 

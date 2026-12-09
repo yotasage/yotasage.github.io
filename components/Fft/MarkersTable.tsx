@@ -163,7 +163,8 @@ export default function MarkersTable({ store, result, on, binGrid, full, marks, 
                   <th className={styles.numHead}>{t('fft.marker.f')}</th>
                   <th className={styles.numHead}>{t('fft.marker.level')}</th>
                   <th className={styles.numHead} data-testid="fft-marker-dbc-head">{t2 ? t('fft.marker.dbc').replace('f₀', t2.refinedFreqHz < result.tone.refinedFreqHz ? 'f₂' : 'f₁') : t('fft.marker.dbc')}</th>
-                  <th />
+                  {/* U8d-3: the remove column has no header (a td, so axe's empty-table-header does not apply). */}
+                  <td />
                 </tr>
               </thead>
               <tbody aria-label={t('fft.marker.auto')}>

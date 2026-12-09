@@ -19,6 +19,7 @@
 // kept for another unit and its switch shows it; a rename is one entry "Edit note" (undo, redo), Escape puts the text
 // back with none; Tab reaches a row's Delete and Enter deletes (one entry); a row's Show switches the plot to its tab;
 // Delete all is one entry "Delete all notes" and its undo brings every note back. The list's chunk is off the first load.
+// U8d-3: a note's style (./ui-notestyle.mjs).
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,6 +27,7 @@ import { join } from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { ROUTE, check, closeArea, guard, idle, openArea, pick, plot, stored, waitFor } from './ui-lib.mjs';
 import { dockTab, download, pins, undoTitle } from './ui-markers.mjs';
+import { runNoteStyle } from './ui-notestyle.mjs';
 
 const A = 'notes';
 const VIEW = { width: 1440, height: 900 };
@@ -404,15 +406,17 @@ async function list(browser, base, saved) {
     const t2 = await undoTitle(page);
     check(A, 'list: Escape in a field puts its text back and leaves no entry', s?.rows[1]?.text === 'Beta' && t2 === t1, `n2 "${s?.rows[1]?.text}"; undo "${t2}"`);
 
-    // Keyboard: Tab from a field reaches its row's Delete; Enter deletes (one entry).
+    // Keyboard: Tab from a field reaches its row's Style (U8d-3), then its Delete; Enter deletes (one entry).
     await field('n2').focus();
+    await page.keyboard.press('Tab');
+    const styleStop = await page.evaluate(() => document.activeElement?.dataset?.testid ?? '');
     await page.keyboard.press('Tab');
     const focused = await page.evaluate(() => document.activeElement?.dataset?.testid ?? '');
     await page.keyboard.press('Enter');
     s = await state((x) => x.rows.length === 3);
     const t3 = await undoTitle(page);
-    check(A, 'list: from a note\'s field Tab reaches its Delete, and Enter there deletes the note: one entry "Delete arrow", gone from the plot',
-      focused === 'fft-note-remove-n2' && s?.ids === 'n1,n3,n4' && t3 === 'Undo Delete arrow' && !s.plotNotes.split(',').includes('n2'), `focus ${focused}; ${s?.ids}; undo "${t3}"; plot ${s?.plotNotes}`);
+    check(A, 'list: from a note\'s field Tab reaches its Style and then its Delete, and Enter there deletes the note: one entry "Delete arrow", gone from the plot',
+      styleStop === 'fft-note-style-n2' && focused === 'fft-note-remove-n2' && s?.ids === 'n1,n3,n4' && t3 === 'Undo Delete arrow' && !s.plotNotes.split(',').includes('n2'), `focus ${styleStop} then ${focused}; ${s?.ids}; undo "${t3}"; plot ${s?.plotNotes}`);
 
     // A row's Show switches the plot to the note's tab.
     await page.locator('[data-testid=fft-note-show-n4]').click();
@@ -441,5 +445,6 @@ export async function runNotes(browser, base) {
   const saved = await mouse(browser, base);
   await hostile(browser, base, saved);
   await list(browser, base, saved);
+  await runNoteStyle(browser, base, saved);
   await slowPart(browser, base);
 }

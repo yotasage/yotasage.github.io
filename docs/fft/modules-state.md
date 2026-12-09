@@ -54,12 +54,20 @@ the part you need here rather than the code.
   `withNotes(doc, list)` ([] → key deleted), and the store actions `noteAdd`, `noteEdit`, `noteMove` ({handle, dx, dy}
   or {at}), `noteDelete`, `notesDelete(ids?)`: each an `edit` with its words (`fft.undo.noteAdd|arrowAdd|noteEdit|
   arrowEdit|noteMove|arrowMove|noteDelete|arrowDelete|notesDelete`, in lib/ui/i18n/fftFigure*.ts). Tests: notes.test.ts.
+- [state/noteStyle.ts](../../lib/fft/state/noteStyle.ts) (U8d-3, D43, off the first load: notesCheck, figureNotes and
+  NoteStyle.tsx import it): `NOTE_STYLE_KEYS` (PlotAnnotation's `color`, `bgColor`, `fontSize`, `fontWeight`,
+  `textAlign`, `bgOpacity`, `borderWidth`, `padding`; an arrow `ARROW_STYLE_KEYS`, the first two and size and weight),
+  bounds (font 6–48, border ≤ 8, padding ≤ 40, opacity 0–1), `noteStyleDefaults(kind)` (the drawing's), `noteColour`
+  (the plotter's parseColour → lowercase hex), `checkStyleField`, `readNoteStyle(raw, out)` (the session's: bad fields'
+  names returned), `styledNote`/`styleNote` (a default clears the field), `NOTE_STYLE_RESET`, `noteStyleEdit(id, kind,
+  patch)` (one `edit`, words `fft.undo.noteStyle|arrowStyle`). Tests: lib/fft/plot/noteStyle.test.ts.
 - [state/notesCheck.ts](../../lib/fft/state/notesCheck.ts) (U8d-1, loaded by `restoreSession` only for a session with
   notes): `sanitizeNotes(raw, problems)` (not an array `notes`; bad or duplicate `notes.<i>` (16, then `notes.…`); cut
   text `notes.<i>.text`; reading stops at 64 kept or 256 read, the rest one `notes.…`; fresh literals, so no
   `__proto__`), `withNotes(checked)` (the sync twin the tests use: `rawNotes` → `doc.notes` + problems; U8d-2a: also
   `rawLabels` → `doc.labels` by ./labelsCheck, the pinned callouts kept only with their markers). U8d-2a: loaded for a
-  session with notes or moved callouts.
+  session with notes or moved callouts. U8d-3: each note's style through ./noteStyle `readNoteStyle`, a bad field
+  dropped alone and named `notes.<i>.<field>`.
 - [state/labelsCheck.ts](../../lib/fft/state/labelsCheck.ts) (U8d-2a, moved from doc.ts off the first load):
   `isLabelId`, `isLabelOffset` (also ./labelEdits'), `sanitizeLabels(raw, problems)`; session.ts keeps the raw
   `doc.labels` as `rawLabels` for it.

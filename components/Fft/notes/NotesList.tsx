@@ -8,8 +8,11 @@
 // a switch to each place they are kept for. Everything the page has comes in as props (the store, `t`, the notes and
 // the plot's choices, and the FftPanels styles object: notes-U8b's lesson, an import of the CSS module here split a
 // first-load chunk, B-JS +0.9 kB); this chunk imports only the pure notes module and the figure's words (which the
-// scene chunk registers too: the list may come first).
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+// scene chunk registers too: the list may come first). U8d-3: each row's Style button opens the note's style popover
+// (./NoteStyle, a chunk of its own fetched when a Style button is first hovered, focused or pressed; "Loading…" after
+// 150 ms), under the row; one is open at a time.
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import type NoteStyleComponent from './NoteStyle';
 import type { FftNote, PlotChoices } from '../../../lib/fft/state/doc';
 import type { FftStore } from '../../../lib/fft/state/store';
 import type { PlotTabId } from '../../../lib/fft/types';
@@ -36,6 +39,30 @@ const TAB_WORD: Record<PlotTabId, string> = {
 };
 const DB_UNITS: readonly string[] = ['dBFS', 'dBV', 'dBm'];
 
+type NoteStyleType = typeof NoteStyleComponent;
+let noteStyle: NoteStyleType | null = null;
+let noteStyleLoad: Promise<NoteStyleType> | null = null;
+const loadNoteStyle = () =>
+  // @ts-expect-error TS2835: TypeScript wants a file extension in import(), which Turbopack does not resolve (CLAUDE.md).
+  (noteStyleLoad ??= (import('./NoteStyle') as Promise<{ default: NoteStyleType }>).then((m) => (noteStyle = m.default), (e) => {
+    noteStyleLoad = null;
+    throw e;
+  }));
+
+/** "Loading…" in the popover's place once the wait passes 150 ms. */
+function StyleWait({ r, t }: { r: Record<string, string>; t: TFunc }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setShown(true), 150);
+    return () => window.clearTimeout(id);
+  }, []);
+  return (
+    <span className={r.dockEmpty} role="status" data-testid="fft-note-style-wait">
+      {shown ? t('fft.lazy.loading') : ''}
+    </span>
+  );
+}
+
 type Place = Pick<FftNote, 'unit' | 'scale' | 'view'>;
 
 /** A place's words without its tab: "dBV · Tone level", "NSD", "Response". */
@@ -60,9 +87,31 @@ export default function NotesList({ r, store, t, notes, plot }: NotesListProps) 
   // This tab first, then the others in the tabs' order.
   const order = [plot.tab, ...TABS.filter((x) => x !== plot.tab)];
   const groups = order.map((tab) => ({ tab, list: notes.filter((n) => n.tab === tab) })).filter((g) => g.list.length);
+  // The note whose style popover is open, and the popover's chunk once here.
+  const [styling, setStyling] = useState<string | null>(null);
+  const [Style, setStyle] = useState<NoteStyleType | null>(() => noteStyle);
+  const list = useRef<HTMLElement | null>(null);
+  const prefetch = () => {
+    if (!Style) loadNoteStyle().then((c) => setStyle(() => c), () => {});
+  };
+  const openStyle = (id: string) => {
+    setStyling((cur) => (cur === id ? null : id));
+    prefetch();
+  };
+  const stylingNow = useRef(styling);
+  stylingNow.current = styling;
+  const closeStyle = useCallback((focusBack: boolean) => {
+    const cur = stylingNow.current;
+    setStyling(null);
+    if (cur && focusBack) list.current?.querySelector<HTMLElement>(`[data-testid=fft-note-style-${cur}]`)?.focus();
+  }, []);
+  // A deleted note's popover goes with it.
+  useEffect(() => {
+    if (styling && !notes.some((n) => n.id === styling)) setStyling(null);
+  }, [notes, styling]);
 
   return (
-    <section className={r.notesList} data-testid="fft-notes-list" data-count={notes.length} aria-labelledby="fft-notes-title">
+    <section ref={list} className={r.notesList} data-testid="fft-notes-list" data-count={notes.length} aria-labelledby="fft-notes-title">
       <div className={r.notesHead}>
         <h3 id="fft-notes-title" className={r.notesTitle}>
           {t('fft.notes.title')} <span className={r.notesCount}>({notes.length})</span>
@@ -112,6 +161,20 @@ export default function NotesList({ r, store, t, notes, plot }: NotesListProps) 
                     onCommit={(text) => store.dispatch(noteEdit(n.id, text, n.kind))}
                   />
                   <span className={r.noteActions}>
+                    <button
+                      type="button"
+                      className={r.notesBtn}
+                      data-testid={`fft-note-style-${n.id}`}
+                      data-note-style-for={n.id}
+                      aria-expanded={styling === n.id}
+                      title={t('fft.notes.styleTip', { name })}
+                      aria-label={t('fft.notes.styleTip', { name })}
+                      onPointerEnter={prefetch}
+                      onFocus={prefetch}
+                      onClick={() => openStyle(n.id)}
+                    >
+                      {t('fft.notes.style')}
+                    </button>
                     {!shown && (
                       <button
                         type="button"
@@ -135,6 +198,7 @@ export default function NotesList({ r, store, t, notes, plot }: NotesListProps) 
                       ×
                     </button>
                   </span>
+                  {styling === n.id && (Style ? <Style note={n} name={name} store={store} t={t} onClose={closeStyle} /> : <StyleWait r={r} t={t} />)}
                 </li>
               );
             })}

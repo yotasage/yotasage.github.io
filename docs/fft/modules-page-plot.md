@@ -191,4 +191,14 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `fft-note-show-<id>` for a note not shown (a `plot` patch to its tab and unit/scale or view), Delete
   `fft-note-remove-<id>` (`noteDelete`); `fft-notes-remove-all` (`notesDelete()`, "Delete all notes"); the line
   `fft-notes-hidden` (`data-count`, `notesHidden`) with a `fft-notes-hidden-show` switch per place; `fft-notes-empty`.
-  Styles `.notes*`, `.note*` in FftPanels.module.css (40 px targets under 768 px).
+  Styles `.notes*`, `.note*` in FftPanels.module.css (40 px targets under 768 px). U8d-3: a Style button per row
+  `fft-note-style-<id>` (`aria-expanded`, `data-note-style-for`; hover or focus prefetches) opens ./NoteStyle under the
+  row (its own loader `loadNoteStyle`, `fft-note-style-wait` "Loading…" after 150 ms); `closeStyle(focusBack)`.
+- [notes/NoteStyle.tsx](../../components/Fft/notes/NoteStyle.tsx) (U8d-3, D43, [notes-U8d-3.md](notes-U8d-3.md)): a note's
+  style popover `fft-note-style-panel` (`role=dialog`, `h4` title, `data-id`), a chunk of its own; imports
+  ColorSwatchPicker (registers its `plotter.swatch.*` words from plotterShell.ts, Norwegian through an NB loader) and
+  PlSelect unchanged, lib/fft/state/noteStyle.ts, lib/plotter/contrast.ts and its own styles/FftNoteStyle.module.css
+  (no first-load module). Fields `fft-note-style-<color|bgColor|fontSize|fontWeight|textAlign|bgOpacity|borderWidth|
+  padding>` (an arrow: the first four), `-color-theme`/`-bgColor-theme` (clear), `fft-note-style-contrast`
+  (`data-ratios` Light, Dark, HC; `noteContrast(note, shade)`), `-reset`, `-close`. Each change dispatches
+  `noteStyleEdit`. Escape when no `[aria-expanded=true]` inside; a press outside closes.

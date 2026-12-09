@@ -4,15 +4,18 @@
 // Hostile input loses only what is wrong, each named: not an array (`notes`), a bad note (`notes.<i>`, the first 16,
 // then `notes.…`), a text cut at NOTE_TEXT_MAX (./notes) (`notes.<i>.text`), a duplicate id, and everything past NOTES_MAX kept
 // (one `notes.…`). Reading stops at NOTES_MAX kept or 4 × NOTES_MAX read, so 100 000 notes cost a short loop. Every
-// note is a fresh literal of known fields, so a raw `__proto__` is never copied.
+// note is a fresh literal of known fields, so a raw `__proto__` is never copied. U8d-3: a bad style field (./noteStyle:
+// out of its bounds, a colour the plotter does not read, or a text box's field on an arrow) drops only itself, named
+// `notes.<i>.<field>` (within the same 16 names).
 
 import { PLOT_TABS, dropPinLabels, isRecord, type FftDoc, type FftNote } from './doc';
 import { sanitizeLabels } from './labelsCheck';
 import { isYAxisUnit } from './settings';
 import { NOTES_MAX, isNoteCoord, isNoteId, noteText } from './notes';
+import { readNoteStyle, type NoteStyleKey } from './noteStyle';
 
-/** One note read back, or null; `cut` is set when its text was cut or cleaned. */
-function checkNote(v: unknown, flags: { cut: boolean }): FftNote | null {
+/** One note read back, or null; `cut` is set when its text was cut or cleaned, `bad` lists the style fields dropped. */
+function checkNote(v: unknown, flags: { cut: boolean; bad: NoteStyleKey[] }): FftNote | null {
   if (!isRecord(v) || !isNoteId(v.id) || (v.kind !== 'textbox' && v.kind !== 'arrow') || typeof v.text !== 'string') return null;
   const tab = v.tab;
   if (typeof tab !== 'string' || !(PLOT_TABS as readonly string[]).includes(tab) || !isNoteCoord(v.x) || !isNoteCoord(v.y)) return null;
@@ -32,6 +35,7 @@ function checkNote(v: unknown, flags: { cut: boolean }): FftNote | null {
     if (v.view !== 'shape' && v.view !== 'response') return null;
     n.view = v.view;
   }
+  flags.bad = readNoteStyle(v, n);
   return n;
 }
 
@@ -49,7 +53,7 @@ export function sanitizeNotes(raw: unknown, problems: string[] = []): FftNote[] 
     if (bad++ < 16) problems.push(p);
     else if (bad === 17) problems.push('notes.…');
   };
-  const flags = { cut: false };
+  const flags: { cut: boolean; bad: NoteStyleKey[] } = { cut: false, bad: [] };
   for (let i = 0; i < raw.length; i++) {
     if (out.length >= NOTES_MAX || i >= 4 * NOTES_MAX) {
       if (bad <= 16) problems.push('notes.…');
@@ -61,6 +65,7 @@ export function sanitizeNotes(raw: unknown, problems: string[] = []): FftNote[] 
       continue;
     }
     if (flags.cut) name(`notes.${i}.text`);
+    for (const k of flags.bad) name(`notes.${i}.${k}`);
     ids.add(n.id);
     out.push(n);
   }

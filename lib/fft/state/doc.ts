@@ -138,7 +138,7 @@ export interface FftDoc {
  * U8d (D43): a note on a plot tab, in the tab's data coordinates (the plotter's PlotAnnotation, mapped by
  * lib/fft/plot/figureNotes.ts). A textbox's anchor is its box's left middle; an arrow's (`x`, `y`) is its tip and
  * (`x2`, `y2`) its tail, where its label sits. A spectrum note keeps the unit and scale it was placed in and is shown only
- * in them; a window note only in its view (Shape or Response). Limits and checks: ./notes, ./notesCheck.
+ * in them; a window note only in its view (Shape or Response). Limits and checks: ./notes, ./notesCheck; style: ./noteStyle.
  */
 export interface FftNote {
   /** `n<1–6 digits>`, unique in the document (compared only, never an object key). */
@@ -157,6 +157,19 @@ export interface FftNote {
   scale?: SpectrumScale;
   /** Window notes: the view they were placed in. */
   view?: WindowViewId;
+  /**
+   * U8d-3: the style, as PlotAnnotation's fields of the same names (absent: the drawing's default; ./noteStyle).
+   * Every note: the text's and the box's colour (`#rrggbb`), the font size (6–48 px) and weight. A text box only: the
+   * text's alignment, the box's opacity (0–1), border width (≤ 8 px) and padding (≤ 40 px).
+   */
+  color?: string;
+  bgColor?: string;
+  fontSize?: number;
+  fontWeight?: 'normal' | 'bold';
+  textAlign?: 'left' | 'center' | 'right';
+  bgOpacity?: number;
+  borderWidth?: number;
+  padding?: number;
 }
 
 /** U8c (D42): the tabs whose callouts can be moved. */
