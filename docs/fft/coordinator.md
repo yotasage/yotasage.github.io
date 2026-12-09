@@ -345,3 +345,14 @@ change); `leaderDash` agreed and in; INL's BL461 (ExportSetupFields.tsx's Height
   (memory rule: decide, record, continue; the owner may still change them): a first visit shows the start screen with
   the 12-bit example's card first; recent files keep the file's bytes in this browser (12 files, 256 MiB, Remove and
   Clear all); the probe on fewer segments if the accuracy table stays green (a D-number in X1d).
+- 2026-12-10, INL (`-9b`): the owner took all five of W0 §7's defaults, so D57–D64 are Chosen. The owner wants INL's toolbar
+  **equal to the plotter's** (groups, order, icons, sizes, spacing, separators, pressed and disabled looks,
+  tooltips), built from PlotStageToolbar's `Btn` and group wrapper, PlotterIcons and PlotterToolbar.module.css as they
+  are; the FFT's adoption step does the same for its plot tools. Second seam agreed: INL's W1 changes `.on` and
+  `.moreBtn.on` in styles/PlotterToolbar.module.css to the accent as ink and border on the same tint (was
+  `--pl-accent-ink` on `--pl-accent-soft`, 1.2–1.3:1, the fault fft fixed in its own styles in U6b-2a); INL's BL450
+  closes with it. fft imports ToolbarMenu, so its menus take the new look at the merge: rerun `contrast` then.
+- 2026-12-10: **X1a** done (`8b58597c`, [notes-X1a.md](notes-X1a.md)): npm test 1154 pass, check 487 PASS 1 XFAIL,
+  B-JS 251.0 kB. X1b-1 must stop calling `rememberDataset` (it writes a v1 list over v2), remember every file with
+  `rememberFile`, set thumbs after the first result, re-read from `files` on restore, then delete storage.ts's v1
+  recent code for B-JS room.
