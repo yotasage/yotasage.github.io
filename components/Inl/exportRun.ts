@@ -10,6 +10,7 @@ import { triggerDownload } from '../../lib/plotter/exportBasics';
 import { inlWaits } from '../../lib/inl/waits';
 import { codeRows, codesText, levelsOverTimeText, pairColumn, runsText, safeFileName, visitColumn, visitsText, type Delimiter, type LevelColumn, type LogTables } from '../../lib/inl/export/tables';
 import { linkHash, sessionText, type SessionView } from '../../lib/inl/export/session';
+import { sessionPlots } from './plotLooks';
 import type { FigureFormat } from '../../lib/inl/export/figures';
 import { figureOf, type FigureSlot } from './figureRegistry';
 import { logName, shownPair } from './LogsPanel';
@@ -122,13 +123,14 @@ export function saveSession(x: InlSession, view: SessionView): string {
     logs: (x.logs?.logs ?? []).map((l) => ({ id: l.id, name: l.name, parts: [...l.parts] })),
     edit: x.edit,
     view,
+    plots: sessionPlots(x.edit),
   });
   return save(text, `${baseName(x)}.inl`, 'json');
 }
 
 /** The settings link of the page's stage settings (null when over 4 kB). */
 export function settingsLink(x: InlSession): string | null {
-  const hash = linkHash({ stages: x.edit.stages, flagsIn: x.edit.flagsIn, adc: x.edit.adc });
+  const hash = linkHash({ stages: x.edit.stages, flagsIn: x.edit.flagsIn, adc: x.edit.adc, looks: x.edit.plots?.looks });
   return hash ? `${location.origin}${location.pathname}${hash}` : null;
 }
 

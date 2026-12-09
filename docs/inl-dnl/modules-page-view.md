@@ -38,3 +38,48 @@ know is in [notes-V4b-1.md](notes-V4b-1.md).
   before, `applyView`), each lane's y its own panel's (`laneView` strips `time` and passes the rest to `overviewChart`);
   its own pan mode, minimap, zoom buttons and a warning's focus write the store through `setView`; other logs forget
   the key (fitted, no history). Its old wheel handler is gone.
+
+## The looks (V4b-2)
+
+What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
+
+- [plotLooks.ts](../../components/Inl/plotLooks.ts) (V4b-2): the looks as the charts read them, outside React
+  (`subscribeLooks`). The looks live in the page state (`InlEditState.plots`, useInlSession.ts) so each change is an
+  entry of the page's undo stack; InlTool.tsx hands them over with `syncLooks(looks, commit)` after each render, its
+  `commit` labelling the change with `plotUndoLabel` and going through `commitWith`. `styleFor(kind)` (stable while
+  nothing changes, a colour being picked shown as a preview), `placeOf`, `useKindLook(kind)`; changes `hideTrace`,
+  `hideTraces` (one entry), `colourTrace` (preview at once, committed after `COLOUR_MS` = 350 ms of quiet or on
+  `flushColour`), `ownColour`, `moveLegend`, `resetKind`; `publishTraces(key, kind, traces)` and `useShownTraces(key)`
+  for Traces ▾; `traceNames(t)` (the EN/NB `inl.trace.*` words for `band`, `bars`, `half`, `one`, `limit`, `carry`,
+  `largest`, `visits`, words in lib/ui/i18n/inlLooks.ts); `sessionPlots(edit)` (the session file's `plots`: the views
+  shown now and the edit's looks and notes); `legendMeasure(theme)` (the legend font's widths on a canvas of its own)
+  and `reportLegend` (the report's charts: the looks chosen, the legend in its automatic place).
+- [useChartLegend.tsx](../../components/Inl/useChartLegend.tsx) (V4b-2): `useChartLegend({ key, kind, wrap, redraw? })`
+  → `style` and `names` for the builder, `place` (the live drag's or the kept one), `draw(c, items, theme)` (the legend's
+  items after the chart's list; publishes the traces and writes `data-legend` on the box: box, corner, rows with id,
+  label, hidden, colour, kind, swatch and name rects), `figure(c, theme)` (an export's list with the same legend),
+  `skip(px, py)` (given to the view hook), `popover` (rendered by the chart beside its box: `inl-legend-pop` with the
+  picker `inl-legend-colour`, fixed over the entry, outside the box's `role=img`; closing it commits, scrolling or
+  resizing closes it). Its own capture listeners on the box take a press on the legend before the chart's handlers.
+- [TracesMenu.tsx](../../components/Inl/TracesMenu.tsx) (V4b-2): Traces ▾ (`inl-chart-traces`, a layers icon named by its
+  label, so the one-row strip still fits at 1280 px; the view buttons are 24 px wide and `.viewTools` has no gap; wrapper
+  `inl-chart-traces-wrap` with `data-kind`, `data-count`), rendered at the end of `ViewTools`, so every strip with the
+  view tools has it: per trace of the active chart a check box `inl-trace-<id>`, a `ColorSwatchPicker`
+  `inl-trace-colour-<id>` and, once coloured, `inl-trace-own-<id>`; `inl-traces-reset`, `inl-traces-legend-auto`.
+  Styles `.legendPop`, `.tracesPop`, `.traceRow`, `.tracesFoot`, `.tracesHelp`, `.looksBtn` in InlResults.module.css.
+- **The charts** (V4b-2): ResultCharts, CompareBox, ArchBox, DriftBox, AdcBox and Overview call `useChartLegend` with
+  the chart key and its kind (the Sweep's kind is `sweep`), pass `skip` to `usePlotView`/`usePlotInput`, `style`,
+  `names` and (Bits, Averaging, the comparisons, Noise) `ownLegend: false` to the builders, draw `lg.draw(…)` after the
+  list and build the figure slots through `lg.figure`; adcView.ts' `adcFigureBuild(…, view, look)` takes the looks
+  (the report's with the automatic place, adcReport.ts), reportInput.ts draws the INL and DNL charts through
+  `reportLegend`. Trace ids from the page: the Logs comparison `log:<id>` (the pair `diff`), the Pair chart `p`, `n`,
+  `diff`, Noise `p`/`n` or `log:<id>` (compareMore.ts), the Sweep's lanes `log:<id>` or the pair's `diff`, `p`, `n`,
+  `cm`. ResultCharts' Show ▾ reads its ±0.5 LSB, ±1 LSB and polynomial boxes as "asked for and not hidden": unticking
+  hides the trace (`hideTraces`), ticking asks for it and shows it.
+- **State and its forms** (V4b-2): `InlEditState.plots` (looks and notes; views stay in plotViews.ts), `looksPlots`,
+  `onlyPlots` (a change of only the plots draws without a new analysis), `commitWith`, `setBaseLooks` (the kept looks
+  when the page opens; Close all keeps the looks); `sessionText` writes them once at the top level (never inside
+  `edit`); useSessionFile.ts applies a file's looks and notes with its edits (one undo entry; a file without `plots`
+  keeps the page's) and its views with `setViews` (plotViews.ts), and a link's hidden traces and colours with
+  `withLinkLooks`; exportRun.ts' `settingsLink` adds the looks; useInlMemory.ts reads `keptLooks()` on open and writes
+  `setKeptLooks` 300 ms after a change.

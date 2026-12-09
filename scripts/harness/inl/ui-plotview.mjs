@@ -10,6 +10,7 @@
 import { chartTab, stripKinds, untilOffered } from './ui-strip.mjs';
 import { sourceId } from './ui-compare.mjs';
 import { grab, text } from './ui-exports.mjs';
+import { checkLooks, looksSession } from './ui-plotlooks.mjs';
 
 /** Longer than MERGE_GAP_MS (600 ms), so each gesture is its own history entry. */
 const GAP = 700;
@@ -368,6 +369,7 @@ export async function areaPlotview(browser, base, flags, h) {
   await idle(page);
   await page.click('[data-testid=inl-chart-tab-sweep]');
   await checkChart(h, page, SWEEP, 'example Sweep');
+  await checkLooks(h, page, SWEEP, 'example Sweep');
   await sweepRange(h, page);
   const kinds = await stripKinds(page);
   for (const k of kinds) {
@@ -377,6 +379,7 @@ export async function areaPlotview(browser, base, flags, h) {
       continue;
     }
     await checkChart(h, page, CHART, `example ${k}`);
+    await checkLooks(h, page, CHART, `example ${k}`);
   }
   await chartTab(page, 'inl');
   await ready(page, CHART);
@@ -396,6 +399,8 @@ export async function areaPlotview(browser, base, flags, h) {
   await page.click('[data-testid=inl-fit]');
   ok(o.rec.errors.length === 0, 'example: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
+  // V4b-2: Show ▾ and the legend, the session file, a reload, the link, the screenshots.
+  await looksSession(h, browser, base);
 
   // The drift fixture: Drift model and Auxiliary.
   const df = await openPage(browser, base, {}, '?inlFixture=drift');
@@ -419,13 +424,18 @@ export async function areaPlotview(browser, base, flags, h) {
   if (srcD && (await dp.locator('[data-testid=inl-chart-source]').count())) await dp.selectOption('[data-testid=inl-chart-source]', srcD);
   if (await untilOffered(dp, 'model', true)) {
     await chartTab(dp, 'model');
-    if (await ready(dp, CHART)) await checkChart(h, dp, CHART, 'drift fixture model');
+    if (await ready(dp, CHART)) {
+      await checkChart(h, dp, CHART, 'drift fixture model');
+      await checkLooks(h, dp, CHART, 'drift fixture model');
+    }
   } else ok(false, 'drift fixture: the Drift model tab is offered');
   await choose('link-auxiliary', await logId('T'));
   if (await untilOffered(dp, 'aux', true)) {
     await chartTab(dp, 'aux');
-    if (await ready(dp, CHART)) await checkChart(h, dp, CHART, 'drift fixture aux');
-    else ok(false, 'drift fixture: the Auxiliary chart is drawn');
+    if (await ready(dp, CHART)) {
+      await checkChart(h, dp, CHART, 'drift fixture aux');
+      await checkLooks(h, dp, CHART, 'drift fixture aux');
+    } else ok(false, 'drift fixture: the Auxiliary chart is drawn');
   } else ok(false, 'drift fixture: the Auxiliary tab is offered');
   ok(df.rec.errors.length === 0, 'drift fixture: no page error', df.rec.errors.slice(0, 3).join(' '));
   await df.context.close();
@@ -448,8 +458,10 @@ export async function areaPlotview(browser, base, flags, h) {
         continue;
       }
       await chartTab(ow.page, k);
-      if (await ready(ow.page, CHART)) await checkChart(h, ow.page, CHART, `owner A ${k}`);
-      else ok(false, `owner A ${k}: the chart is drawn`);
+      if (await ready(ow.page, CHART)) {
+        await checkChart(h, ow.page, CHART, `owner A ${k}`);
+        await checkLooks(h, ow.page, CHART, `owner A ${k}`);
+      } else ok(false, `owner A ${k}: the chart is drawn`);
     }
     ok(ow.rec.errors.length === 0, 'owner: no page error', ow.rec.errors.slice(0, 3).join(' '));
     await ow.context.close();
@@ -471,8 +483,10 @@ export async function areaPlotview(browser, base, flags, h) {
     }
     await tb.click();
     await ap.waitForFunction((k) => document.querySelector('[data-testid=inl-adc-chart]')?.dataset.kind === k, k, { timeout: 15000 }).catch(() => {});
-    if (await ready(ap, ADC)) await checkChart(h, ap, ADC, `adc ${k}`);
-    else ok(false, `adc ${k}: the chart is drawn`);
+    if (await ready(ap, ADC)) {
+      await checkChart(h, ap, ADC, `adc ${k}`);
+      await checkLooks(h, ap, ADC, `adc ${k}`);
+    } else ok(false, `adc ${k}: the chart is drawn`);
   }
   ok(ad.rec.errors.length === 0, 'adc fixture: no page error', ad.rec.errors.slice(0, 3).join(' '));
   await ad.context.close();

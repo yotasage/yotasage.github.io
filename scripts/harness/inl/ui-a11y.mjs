@@ -171,6 +171,39 @@ export async function areaA11y(browser, base, flags, h) {
       await page.click(`[data-testid=inl-chart-${m}]`);
       await settle(page, 150);
     }
+    // V4b-2: Traces ▾ with a colour picker open, and the legend's colour popover.
+    let looksHard = 0;
+    let looksSeen = 0;
+    if (await page.locator('[data-testid=inl-chart-traces]').count()) {
+      await page.click('[data-testid=inl-chart-traces]');
+      await settle(page, 150);
+      const firstColour = page.locator('[data-testid=inl-chart-traces-pop] [data-testid^=inl-trace-colour-]').first();
+      if (await firstColour.count()) {
+        await firstColour.click();
+        await settle(page, 150);
+        looksSeen++;
+      }
+      looksHard += await scan(page, theme, 'Traces ▾');
+      await page.keyboard.press('Escape');
+      if (await page.locator('[data-testid=inl-chart-traces-pop]').count()) await page.keyboard.press('Escape');
+      await settle(page, 150);
+    }
+    const lgd = await page.evaluate(() => {
+      const e = document.querySelector('[data-testid=inl-chart]');
+      const L = e?.dataset.legend ? JSON.parse(e.dataset.legend) : null;
+      const r = e?.getBoundingClientRect();
+      return L && r ? { x: r.left + L.rows[0].swatch.x + 8, y: r.top + L.rows[0].swatch.y + 7 } : null;
+    });
+    if (lgd) {
+      await page.mouse.click(lgd.x, lgd.y);
+      if (await page.waitForSelector('[data-testid=inl-legend-pop] [role=dialog]', { timeout: 3000 }).then(() => true, () => false)) {
+        looksSeen++;
+        looksHard += await scan(page, theme, 'legend colour popover');
+      }
+      await page.keyboard.press('Escape');
+      await settle(page, 400);
+    }
+    ok(looksSeen === 2 && looksHard === 0, `${theme}: Traces ▾ with its colour picker and the legend's colour popover have no serious or critical axe violation`, `${looksSeen} of 2 opened, ${looksHard}`);
     await page.click('[data-testid=inl-export-menu]');
     await page.waitForSelector('[role=menu]', { timeout: 5000 });
     const menuHard = await scan(page, theme, 'Export menu');

@@ -77,6 +77,12 @@ export function forgetView(key: string): void {
   emit();
 }
 
+/** V4b-2: every view replaced (a session file's `plots.views`, histories started again from them). */
+export function setViews(next: Views): void {
+  views = next;
+  emit();
+}
+
 export function setTool(t: PlotTool): void {
   if (t === tool) return;
   tool = t;

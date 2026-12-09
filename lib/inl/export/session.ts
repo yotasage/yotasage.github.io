@@ -267,7 +267,9 @@ function guard<T>(f: () => T): Parsed<T> {
 
 /** The session as the text of a `.inl.json` file. */
 export function sessionText(s: Omit<SessionV1, 'kind' | 'v'>): string {
-  const { adc, ...edit } = s.edit;
+  // V4b-2: the page keeps its looks in the edit (for undo); the file has them once, in `plots`.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { adc, plots: _inEdit, ...edit } = s.edit;
   const plots = plotsJson(s.plots);
   const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: { ...edit, ...withAdc(typedAdc(adc)) }, view: s.view, ...(plots ? { plots } : {}) };
   return JSON.stringify(out, null, 1) + '\n';

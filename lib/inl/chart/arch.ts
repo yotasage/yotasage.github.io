@@ -276,7 +276,7 @@ export function bitsList(input: BitsInput, L: BitsLayout = bitsLayout(input.data
   if (err.length) T.put(inner, 'bars', { k: 'path', xy: Float64Array.from(err), segments: true, stroke: { color: th.ink, width: 1 } });
   items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
   // The legend: one line per series, top right inside the plot.
-  const legend = [...barSeries, ...dotSeries].slice(0, 6);
+  const legend = input.ownLegend === false ? [] : [...barSeries, ...dotSeries].slice(0, 6);
   legend.forEach((s, j) => {
     T.put(items, s.id, textItem(`${s.style === 'bar' ? '■' : '●'} ${s.name}`, L.plotX + L.plotW - 6, L.plotY + 4 + j * 13, font(th.sans, 10), s.colour || input.colour, 'right', 'top', { maxWidth: L.plotW / 2 }));
   });
@@ -493,7 +493,7 @@ export function allanList(input: AllanInput, L: AllanLayout = allanLayout(input.
     if (xs[input.hover] > 0) vline(inner, Math.round(X(xs[input.hover])) + 0.5, L.plotY, L.plotH, th.ink2, 1, [2, 2]);
   }
   items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
-  ([[`● ${w.adev}`, colour, 'adev'], [`■ ${w.bm}`, colour, 'bm'], [`┄ ${w.white}`, th.ink2, 'white']] as const).forEach(([s, col, id], j) => {
+  if (input.ownLegend !== false) ([[`● ${w.adev}`, colour, 'adev'], [`■ ${w.bm}`, colour, 'bm'], [`┄ ${w.white}`, th.ink2, 'white']] as const).forEach(([s, col, id], j) => {
     T.put(items, id, textItem(s, L.plotX + L.plotW - 6, L.plotY + 4 + j * 13, font(th.sans, 10), col, 'right', 'top', { maxWidth: L.plotW / 2 }));
   });
   return { list: { width: input.width, height: input.height, items }, layout: L, points, curves: d.curves.length, falling, traces: T.traces, panels: allanPanels(L) };

@@ -7,7 +7,9 @@
  */
 import { adcChartData, adcList, type AdcChartKind, type AdcWords } from '../../lib/inl/chart/adc';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
-import type { ChartView } from '../../lib/inl/plot/frame';
+import type { ChartStyle, ChartView, TraceNames } from '../../lib/inl/plot/frame';
+import { listWithLegend, type LegendPlace } from '../../lib/inl/plot/legend';
+import { legendMeasure } from './plotLooks';
 import type { DisplayList } from '../../lib/plotter/scene/list';
 import type { AdcReason, AdcResult, InlMode } from '../../lib/inl/adc/types';
 import type { TFunc } from '../../lib/ui/i18n';
@@ -143,12 +145,20 @@ export function adcChartWords(t: TFunc, a: AdcShown): AdcWords {
   };
 }
 
+/** V4b-2: the looks an ADC figure is drawn with. */
+export interface AdcLook {
+  style?: ChartStyle;
+  names?: TraceNames;
+  place?: LegendPlace;
+}
+
 /** L11c: a chart of an ADC test as an export draws it (no pick, no hover), for the figure slot and the report. */
-export function adcFigureBuild(a: AdcShown, kind: AdcChartKind, words: AdcWords, view?: ChartView): ((theme: ChartTheme, width: number, height: number) => DisplayList) | null {
+export function adcFigureBuild(a: AdcShown, kind: AdcChartKind, words: AdcWords, view?: ChartView, look?: AdcLook): ((theme: ChartTheme, width: number, height: number) => DisplayList) | null {
   const r = a.result;
   if (!r || (kind === 'hist' && !r.histogram)) return null;
   const data = adcChartData(r, a.line, a.k);
-  return (theme, width, height) => adcList({ width, height, kind, data, theme, colour: a.colour, words, pick: null, hover: null, view }).list;
+  // V4b-2: with the looks and the legend (at its place on screen; the report's automatic).
+  return (theme, width, height) => listWithLegend(adcList({ width, height, kind, data, theme, colour: a.colour, words, pick: null, hover: null, view, style: look?.style, names: look?.names }), theme, look?.style, look?.place, legendMeasure(theme));
 }
 
 /** L11c: the file stem of an ADC chart: `<log>_code_histogram` or `<log>_transition_levels`. */

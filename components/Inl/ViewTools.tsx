@@ -1,12 +1,13 @@
 /**
  * V4b-1 (D36): the view's part of the stage's strip: the pointer tools Select, Pan and Zoom box (`inl-tool-v|h|z`, a
  * radio group), Fit, Back and Forward (`inl-fit`, `inl-view-back`, `inl-view-fwd`) acting on the chart shown
- * (plotViews.ts), and `ViewHint`, the plain wheel's hint on the status line (`inl-view-hint`, 2 s).
+ * (plotViews.ts), V4b-2's Traces ▾ (TracesMenu.tsx), and `ViewHint`, the plain wheel's hint on the status line (`inl-view-hint`, 2 s).
  */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { IconArrowLeft, IconArrowRight, IconHand, IconMousePointer, IconResetView, IconSearch } from '../Plotter/PlotterIcons';
 import { backActive, fitActive, forwardActive, HINT_MS, hintTime, setTool, subscribeViews, useViewStrip, type PlotTool } from './plotViews';
+import TracesMenu from './TracesMenu';
 import rs from '../../styles/InlResults.module.css';
 
 const TOOLS: { tool: PlotTool; id: string; label: 'inl.view.select' | 'inl.view.pan' | 'inl.view.zoom'; icon: () => ReactNode }[] = [
@@ -46,6 +47,7 @@ export default function ViewTools() {
       <button type="button" className={rs.viewBtn} onClick={forwardActive} disabled={!s.fwd} aria-label={t('inl.view.fwd')} title={t('inl.view.fwd')} data-testid="inl-view-fwd">
         <IconArrowRight size={14} />
       </button>
+      <TracesMenu />
     </span>
   );
 }

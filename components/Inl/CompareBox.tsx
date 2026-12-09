@@ -25,6 +25,7 @@ import rs from '../../styles/InlResults.module.css';
 import { useDsTheme } from './useDsTheme';
 import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
+import { useChartLegend } from './useChartLegend';
 
 export interface CompareData {
   runs: RunsData | null;
@@ -106,7 +107,7 @@ export function useCompare(kind: CompareKind | null, sources: readonly ResultSou
     } else if (kind === 'logs') {
       for (const q of sources) {
         const s = resultsSeries(q.table, interval);
-        if (s) out.lines.push(lineOfSeries(s, q.pn ? `${q.pn[0]} − ${q.pn[1]}` : q.name, q.colour, q.id === PAIR_SOURCE));
+        if (s) out.lines.push(lineOfSeries(s, q.pn ? `${q.pn[0]} − ${q.pn[1]}` : q.name, q.colour, q.id === PAIR_SOURCE, false, q.id === PAIR_SOURCE ? 'diff' : `log:${q.id}`));
       }
       out.codes = codesOf({ codes: out.lines.flatMap((l) => Array.from(l.codes)) });
       out.note = t('inl.cmp.logsNote');
@@ -117,9 +118,9 @@ export function useCompare(kind: CompareKind | null, sources: readonly ResultSou
         const p = resultsSeries(pl.p.table, interval);
         const n = resultsSeries(pl.nOnP, interval);
         const d = resultsSeries(pl.differential!, interval);
-        if (p) out.lines.push(lineOfSeries(p, ps.pn[0], ps.pnColours[0]));
-        if (n) out.lines.push(lineOfSeries(n, t('inl.cmp.nOnP', { n: ps.pn[1], p: ps.pn[0] }), ps.pnColours[1]));
-        if (d) out.lines.push(lineOfSeries(d, `${ps.pn[0]} − ${ps.pn[1]}`, ps.colour, true, true));
+        if (p) out.lines.push(lineOfSeries(p, ps.pn[0], ps.pnColours[0], false, false, 'p'));
+        if (n) out.lines.push(lineOfSeries(n, t('inl.cmp.nOnP', { n: ps.pn[1], p: ps.pn[0] }), ps.pnColours[1], false, false, 'n'));
+        if (d) out.lines.push(lineOfSeries(d, `${ps.pn[0]} − ${ps.pn[1]}`, ps.colour, true, true, 'diff'));
         const cm = pl.commonMode;
         if (cm) out.cm = { levels: cm.levels, median: cm.median, min: cm.min, max: cm.max, colour: '#CC79A7' };
         out.codes = codesOf(p);
@@ -177,7 +178,8 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
   const pickCode = kind === 'drift' ? data.driftCode : pick?.code ?? null;
   const hoverV = hover?.v ?? null;
   // V4b-1: the view of this comparison chart (per kind and source).
-  const pv = usePlotView({ key: chartKey(kind, source.id), wrap });
+  const lg = useChartLegend({ key: chartKey(kind, source.id), kind, wrap });
+  const pv = usePlotView({ key: chartKey(kind, source.id), wrap, skip: lg.skip });
   const view = pv.view;
 
   useEffect(() => {
@@ -203,15 +205,16 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     const input: CompareInput = {
       width: size.w, height: size.h, kind, theme: chartTheme(el), guides, pick: kind === 'drift' ? null : pickCode, hover: hoverV, words: compareWords(t, data, source, diffView),
       runs: kind === 'runs' ? data.runs : null, diffView, lines: data.lines, side, cm: data.cm, drift: data.drift, noise: data.noise, view,
+      style: lg.style, names: lg.names, ownLegend: false,
     };
     const L = compareLayout(input);
     layoutRef.current = L;
     const c = compareList(input, L);
     pv.drawn(c.panels, c.list.items);
     // L9a: the same chart for an export, at the print size and without pick or hover.
-    setFigure('chart', { name: `${source?.name ?? 'inl'} ${kind}`, build: (th) => compareList({ ...input, width: CHART_W, height: CHART_H, theme: th, pick: null, hover: null }).list });
+    setFigure('chart', { name: `${source?.name ?? 'inl'} ${kind}`, build: (th) => lg.figure(compareList({ ...input, width: CHART_W, height: CHART_H, theme: th, pick: null, hover: null }), th) });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawDisplayList(ctx, c.list);
+    drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, input.theme)] });
     const d = el.dataset;
     d.marks = String(c.marks);
     d.cells = String(c.cells);
@@ -248,7 +251,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     d.hystMax = data.updown ? String(data.updown.data.maxAbs) : '';
     d.hystCode = data.updown ? String(data.updown.data.maxCode) : '';
     d.limits = `${guides.inlLimit ?? ''}|${guides.dnlLimit ?? ''}`;
-  }, [kind, data, source, guides, diffView, side, pickCode, hoverV, size, t, dsTheme, view]);
+  }, [kind, data, source, guides, diffView, side, pickCode, hoverV, size, t, dsTheme, view, lg.draw, lg.figure, lg.style, lg.names]);
 
   const at = (e: { clientX: number; clientY: number }) => {
     const r = wrap.current!.getBoundingClientRect();
@@ -331,6 +334,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
   }
 
   return (
+    <>
     <div
       ref={wrap}
       className={rs.chartBox}
@@ -357,5 +361,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
         </div>
       )}
     </div>
+    {lg.popover}
+    </>
   );
 }

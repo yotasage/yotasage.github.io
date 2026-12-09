@@ -38,7 +38,7 @@ export interface GoldenCase {
   name: string;
   /** The chart kind (`transfer`, `inl`, `dnl`, `hist`, `adc-hist`, `adc-trans`, `bits`, `allan`, …). */
   kind: string;
-  build(frame?: { view?: ChartView; style?: ChartStyle }): GoldenChart;
+  build(frame?: { view?: ChartView; style?: ChartStyle; ownLegend?: boolean }): GoldenChart;
 }
 
 /** A 3-bit DAC measured at codes 0…7 without `missing`, 1 mV per code, the mid-scale step 0.2 LSB short (results.test.ts). */

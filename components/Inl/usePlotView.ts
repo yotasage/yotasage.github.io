@@ -34,6 +34,8 @@ export interface PlotInputOptions {
   wrap: RefObject<HTMLElement | null>;
   /** The axes a pan drag and `+`/`-` change (default both; the Sweep: time only). */
   axes?: readonly Axis[];
+  /** V4b-2: a press or double-click at this point is not the view's (the chart's legend). */
+  skip?: (px: number, py: number) => boolean;
 }
 
 /** Drawn panels with the domains the view asks for put in (the frame not drawn yet). */
@@ -192,6 +194,7 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
       if (onControl(e.target)) return;
       taken = false;
       const p = pos(e);
+      if (o.current.skip?.(p.x, p.y)) return;
       if (e.pointerType === 'touch') {
         touches.set(e.pointerId, p);
         if (touches.size === 2) {
@@ -328,6 +331,8 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
     };
     const onDbl = (e: MouseEvent) => {
       if (onControl(e.target)) return;
+      const q = pos(e);
+      if (o.current.skip?.(q.x, q.y)) return;
       changeView(key(), fitAll());
     };
     const noAutoscroll = (e: MouseEvent) => {

@@ -1,0 +1,194 @@
+/**
+ * V4b-2 (D36, D37): the charts' looks as the page shows them, outside React (module state with `subscribeLooks`),
+ * beside plotViews.ts' views. The looks themselves live in the page state (`InlEditState.plots.looks`, so every change
+ * is an entry of the page's one undo stack and the session, link and kept settings read them from there): InlTool
+ * hands them here with `syncLooks(looks, commit)` after each render, and every change goes back through that `commit`
+ * with its undo label (`plotUndoLabel`). A colour being picked shows at once as a preview and is committed once the
+ * picking pauses (`COLOUR_MS`) or the picker closes, so dragging the native colour input is one undo entry.
+ * The charts publish the traces they drew (`publishTraces`), so Traces ▾ lists those of the chart shown.
+ */
+import { useSyncExternalStore } from 'react';
+import type { ChartStyle, ChartTrace, TraceNames, TraceStyle } from '../../lib/inl/plot/frame';
+import { LEGEND, listWithLegend, type LegendPlace, type Measure } from '../../lib/inl/plot/legend';
+import { fontCss } from '../../lib/plotter/scene/font';
+import type { DisplayList } from '../../lib/plotter/scene/list';
+import { font, type ChartTheme } from '../../lib/inl/chart/theme';
+import { goodColour, resetLook, setColour, setHidden, setLegend, type KindLook, type PlotChange, type PlotsState } from '../../lib/inl/plot/plotState';
+import type { PlotWords } from '../../lib/inl/plot/plotState';
+import { shownViews } from '../../lib/inl/plot/view';
+import { getViews } from './plotViews';
+
+/** A change of the plots state, as the page's commit takes it. */
+export type LookCommit = (change: PlotChange, next: (p: PlotsState) => PlotsState) => void;
+
+export const COLOUR_MS = 350;
+
+let looks: Readonly<Record<string, KindLook>> = {};
+let commitFn: LookCommit | null = null;
+let preview: { kind: string; id: string; colour: string; name: string; sent: boolean } | null = null;
+let timer = 0;
+const shown = new Map<string, { kind: string; traces: readonly ChartTrace[]; sig: string }>();
+let version = 0;
+const subs = new Set<() => void>();
+const emit = () => {
+  version++;
+  subs.forEach((f) => f());
+};
+
+export const subscribeLooks = (f: () => void): (() => void) => {
+  subs.add(f);
+  return () => {
+    subs.delete(f);
+  };
+};
+const snapshot = () => version;
+
+/** The page's looks and commit, handed over after each render (a change emits). */
+export function syncLooks(next: Readonly<Record<string, KindLook>>, commit: LookCommit | null): void {
+  commitFn = commit;
+  if (next === looks) return;
+  looks = next;
+  if (preview?.sent) preview = null;
+  emit();
+}
+
+export const getLooks = (): Readonly<Record<string, KindLook>> => looks;
+
+const EMPTY: Readonly<Record<string, TraceStyle>> = Object.freeze({});
+const styles = new Map<string, { traces: unknown; pv: unknown; style: ChartStyle }>();
+/** The builder's style of a kind (stable while nothing changes), with a colour being picked shown. */
+export function styleFor(kind: string): ChartStyle {
+  const traces = looks[kind]?.traces ?? EMPTY;
+  const pv = preview?.kind === kind ? preview : null;
+  const c = styles.get(kind);
+  if (c && c.traces === traces && c.pv === pv) return c.style;
+  const style: ChartStyle = { traces: pv ? { ...traces, [pv.id]: { ...traces[pv.id], colour: pv.colour } } : traces };
+  styles.set(kind, { traces, pv, style });
+  return style;
+}
+
+/** Where the kind's legend was put (absent: the emptiest corner). */
+export const placeOf = (kind: string): LegendPlace | undefined => looks[kind]?.legend;
+
+/** The style and legend place of a kind, a render when either changes. */
+export function useKindLook(kind: string): { style: ChartStyle; place: LegendPlace | undefined } {
+  useSyncExternalStore(subscribeLooks, snapshot, snapshot);
+  return { style: styleFor(kind), place: placeOf(kind) };
+}
+
+function send(change: PlotChange, next: (p: PlotsState) => PlotsState): void {
+  commitFn?.(change, next);
+}
+
+/** A trace hidden or shown (one undo entry). */
+export function hideTrace(kind: string, id: string, hidden: boolean, name: string): void {
+  flushColour();
+  if (!!looks[kind]?.traces[id]?.hidden === hidden) return;
+  send({ kind: hidden ? 'hide' : 'show', name }, (p) => setHidden(p, kind, id, hidden));
+}
+
+/** Several traces hidden or shown as one undo entry (Show ▾'s polynomials). */
+export function hideTraces(kind: string, ids: readonly string[], hidden: boolean, name: string): void {
+  flushColour();
+  const todo = ids.filter((id) => !!looks[kind]?.traces[id]?.hidden !== hidden);
+  if (!todo.length) return;
+  send({ kind: hidden ? 'hide' : 'show', name }, (p) => todo.reduce((q, id) => setHidden(q, kind, id, hidden), p));
+}
+
+/** A colour picked for a trace: shown at once, committed when the picking pauses (`now`: at once). */
+export function colourTrace(kind: string, id: string, colour: string, name: string, now = false): void {
+  if (!goodColour(colour)) return;
+  if (preview && !preview.sent && (preview.kind !== kind || preview.id !== id)) flushColour();
+  preview = { kind, id, colour, name, sent: false };
+  window.clearTimeout(timer);
+  emit();
+  if (now) flushColour();
+  else timer = window.setTimeout(flushColour, COLOUR_MS);
+}
+
+/** The colour being picked committed (one undo entry), if any. */
+export function flushColour(): void {
+  window.clearTimeout(timer);
+  const pv = preview;
+  if (!pv || pv.sent) return;
+  pv.sent = true;
+  if (looks[pv.kind]?.traces[pv.id]?.colour === pv.colour) {
+    preview = null;
+    emit();
+    return;
+  }
+  send({ kind: 'colour', name: pv.name }, (p) => setColour(p, pv.kind, pv.id, pv.colour));
+}
+
+/** A trace's own colour again. */
+export function ownColour(kind: string, id: string, name: string): void {
+  flushColour();
+  if (!looks[kind]?.traces[id]?.colour) return;
+  send({ kind: 'ownColour', name }, (p) => setColour(p, kind, id, null));
+}
+
+/** The legend put at `place` (null: back to the emptiest corner). */
+export function moveLegend(kind: string, place: LegendPlace | null): void {
+  flushColour();
+  if (!place && !looks[kind]?.legend) return;
+  send(place ? { kind: 'legend' } : { kind: 'legendAuto' }, (p) => setLegend(p, kind, place));
+}
+
+/** A kind's looks back to their defaults. */
+export function resetKind(kind: string): void {
+  flushColour();
+  if (!looks[kind]) return;
+  send({ kind: 'reset' }, (p) => resetLook(p, kind));
+}
+
+/** The traces a chart drew (emits only when they change). */
+export function publishTraces(key: string, kind: string, traces: readonly ChartTrace[]): void {
+  const sig = traces.map((t) => `${t.id}\u0001${t.label}\u0001${t.colour}\u0001${t.kind}`).join('\u0002');
+  if (shown.get(key)?.sig === sig) return;
+  shown.set(key, { kind, traces, sig });
+  emit();
+}
+
+/** The traces of a chart key as last drawn, a render when they or the looks change. */
+export function useShownTraces(key: string | null): { kind: string; traces: readonly ChartTrace[] } | null {
+  useSyncExternalStore(subscribeLooks, snapshot, snapshot);
+  return key ? shown.get(key) ?? null : null;
+}
+
+/** The session file's `plots`: the views shown now and the edit's looks and notes. */
+export function sessionPlots(edit: { plots?: PlotsState }): PlotsState {
+  return { views: shownViews(getViews()), looks: edit.plots?.looks ?? {}, notes: edit.plots?.notes ?? {} };
+}
+
+let measureCtx: CanvasRenderingContext2D | null = null;
+const measures = new Map<string, Measure>();
+/** Text widths of the legend's font on a canvas of the page's own (an estimate without one). */
+export function legendMeasure(th: ChartTheme): Measure | undefined {
+  const css = fontCss(font(th.sans, LEGEND.fontPx));
+  const have = measures.get(css);
+  if (have) return have;
+  if (typeof document === 'undefined') return undefined;
+  measureCtx ??= document.createElement('canvas').getContext('2d');
+  if (!measureCtx) return undefined;
+  const ctx = measureCtx;
+  const m: Measure = (s) => {
+    ctx.font = css;
+    return ctx.measureText(s).width;
+  };
+  measures.set(css, m);
+  return m;
+}
+
+/** A built chart's list with the kind's looks' legend in its automatic place (the report). */
+export function reportLegend(c: Parameters<typeof listWithLegend>[0], th: ChartTheme, looks: Readonly<Record<string, KindLook>> | undefined, kind: string): DisplayList {
+  return listWithLegend(c, th, { traces: looks?.[kind]?.traces ?? {} }, null, legendMeasure(th));
+}
+
+let namesOf: { t: PlotWords; names: TraceNames } | null = null;
+/** The page's words for the traces the charts have no words of their own for (`names` of every builder). */
+export function traceNames(t: PlotWords): TraceNames {
+  if (namesOf?.t === t) return namesOf.names;
+  const names: TraceNames = Object.freeze(Object.fromEntries(['band', 'bars', 'half', 'one', 'limit', 'carry', 'largest', 'visits'].map((id) => [id, t(`inl.trace.${id}`)])));
+  namesOf = { t, names };
+  return names;
+}

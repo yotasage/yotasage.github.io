@@ -646,7 +646,7 @@
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 2px;
+  gap: 0;
 }
 
 .viewGroup {
@@ -661,7 +661,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
+  width: 24px;
   min-height: 28px;
   padding: 0;
   border: 1px solid transparent;
@@ -689,4 +689,77 @@
 .viewBtn:focus-visible {
   outline: 2px solid var(--pl-focus);
   outline-offset: -2px;
+}
+
+/* V4b-2: the legend's colour popover (placed over the entry, beside the chart box) and Traces ▾. */
+.legendPop {
+  position: fixed;
+  z-index: 60;
+  width: 9.5rem;
+}
+
+.tracesPop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  min-width: 15rem;
+  padding: var(--pl-space-2) var(--pl-space-3);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+}
+
+.traceRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8.5rem 28px;
+  align-items: center;
+  gap: var(--pl-space-2);
+}
+
+.traceRow label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.traceRow[data-hidden] label {
+  color: var(--pl-ink-3);
+}
+
+.tracesFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-2);
+  padding-top: var(--pl-space-2);
+  border-top: 1px solid var(--pl-line);
+}
+
+.tracesHelp {
+  margin: 0;
+  max-width: 22rem;
+  white-space: normal;
+  color: var(--pl-ink-2);
+}
+
+.looksBtn {
+  min-height: 28px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.looksBtn:hover:not(:disabled) {
+  background: var(--pl-well-hover);
+}
+
+.looksBtn:disabled {
+  color: var(--pl-ink-3);
+  cursor: default;
 }

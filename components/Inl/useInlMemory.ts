@@ -22,6 +22,8 @@ import type { FileInput, LogsPayload } from '../../lib/inl/worker/protocol';
 import type { SessionView } from '../../lib/inl/export/session';
 import type { InlSession } from './useInlSession';
 import { sessionModule, type useSessionFile } from './useSessionFile';
+import { sessionPlots } from './plotLooks';
+import { keptLooks, setKeptLooks } from '../../lib/inl/memory/prefs';
 
 type RecentModule = typeof import('../../lib/inl/memory/recent');
 let storeP: Promise<{ m: RecentModule; st: RecentStore }> | null = null;
@@ -61,6 +63,7 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
   const adopt = useRef<{ id: string; edit: InlSession['edit'] } | null>(null);
   const xRef = useRef(x);
   xRef.current = x;
+  const keptRef = useRef<unknown>(null);
   const sesRef = useRef(ses);
   sesRef.current = ses;
   const tRef = useRef(t);
@@ -85,6 +88,10 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
   useEffect(() => {
     void refresh();
     quotaListeners.add(full);
+    // V4b-2 (D37): the looks kept in this browser (hidden traces, colours, legend places per chart kind).
+    const kept = keptLooks();
+    keptRef.current = kept;
+    if (Object.keys(kept).length) xRef.current.setBaseLooks(kept);
     if (loadItem(INL_SETTINGS_KEY) !== null) {
       void sessionModule().then((m) => {
         const r = m.parseStoredSettings(loadItem(INL_SETTINGS_KEY));
@@ -107,6 +114,17 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
     }, SETTINGS_MS);
     return () => clearTimeout(id);
   }, [x.phase, stages, flagsIn, adc]);
+
+  // V4b-2: the looks kept after each change (whether files are open or not).
+  const looks = x.edit.plots?.looks;
+  useEffect(() => {
+    if (!looks || looks === keptRef.current) return;
+    const id = setTimeout(() => {
+      keptRef.current = looks;
+      setKeptLooks(looks);
+    }, SETTINGS_MS);
+    return () => clearTimeout(id);
+  }, [looks]);
 
   // Close all: the next files start a new entry; the list is read again for the start area.
   useEffect(() => {
@@ -141,6 +159,7 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
           logs: logs.logs.map((l) => ({ id: l.id, name: l.name, parts: [...l.parts] })),
           edit,
           view: { source, pick },
+          plots: sessionPlots(edit),
         });
         const { st } = await recentStore();
         if ((await st.setSession(id, text).catch(() => 'none')) === 'quota') full();

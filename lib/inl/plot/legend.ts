@@ -3,11 +3,13 @@
  * still listed, marked), a box of a swatch and a name per entry, placed in the corner of the panel with the least data
  * (an occupancy grid of the panel's drawn items) or where the visitor put it, with hit rects for the name (hide or
  * show) and the swatch (the colour picker). `legendItems` draws it as display items; V4b puts it on the canvas and in
- * the exports. Charts that draw a legend of their own (Bits, Averaging, Noise) keep it until then.
+ * the exports. Charts that draw a legend of their own (Bits, Averaging, Noise, the comparisons) keep it by default;
+ * V4b-2: the page asks them to leave it out (`ownLegend: false`) and draws this one, over the room of every panel
+ * (`chartLegend`, `withLegend`), on screen, in the figure exports and in the report.
  */
-import { textItem, type DisplayItem } from '../../plotter/scene/list';
+import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
 import { font, type ChartTheme } from '../chart/theme';
-import type { ChartPanel, ChartStyle, ChartTrace, TraceKind } from './frame';
+import type { ChartPanel, ChartStyle, ChartTrace, FrameOutput, TraceKind } from './frame';
 
 export interface LegendEntry {
   id: string;
@@ -198,3 +200,54 @@ export function legendItems(L: LegendLayout, th: ChartTheme): DisplayItem[] {
   }
   return out;
 }
+
+// ── V4b-2: one legend per chart ────────────────────────────────────────────────────────────────────────────────
+
+/** The room a chart's legend sits in: the box around every panel (null without panels). */
+export function legendRoom(panels: readonly ChartPanel[]): Rect | null {
+  if (!panels.length) return null;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const p of panels) {
+    x0 = Math.min(x0, p.x);
+    y0 = Math.min(y0, p.y);
+    x1 = Math.max(x1, p.x + p.w);
+    y1 = Math.max(y1, p.y + p.h);
+  }
+  return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+}
+
+/** The data items of every panel (what the legend keeps clear of). */
+export function roomItems(items: readonly DisplayItem[], panels: readonly ChartPanel[]): DisplayItem[] {
+  const out: DisplayItem[] = [];
+  for (const p of panels) out.push(...panelItems(items, p));
+  return out;
+}
+
+/** The legend of a built chart: every trace, in the room of its panels, in the corner with least data or at `place`. */
+export function chartLegend(c: FrameOutput, items: readonly DisplayItem[], style?: ChartStyle | null, place?: LegendPlace | null, measure?: Measure): LegendLayout | null {
+  const room = legendRoom(c.panels);
+  if (!room || !c.traces.length) return null;
+  return legendLayout(legendEntries(c.traces, style), room, roomItems(items, c.panels), place, measure);
+}
+
+/** The list with the legend drawn over it (the list itself when there is none). */
+export function withLegend(list: DisplayList, L: LegendLayout | null, th: ChartTheme): DisplayList {
+  return L ? { ...list, items: [...list.items, ...legendItems(L, th)] } : list;
+}
+
+/** A built chart's list with its legend (figure exports and the report). */
+export function listWithLegend(c: FrameOutput & { list: DisplayList }, th: ChartTheme, style?: ChartStyle | null, place?: LegendPlace | null, measure?: Measure): DisplayList {
+  return withLegend(c.list, chartLegend(c, c.list.items, style, place, measure), th);
+}
+
+/** Where a legend dragged by (dx, dy) px from layout `L` ends, as the share of the room left (`fx`, `fy` in 0…1). */
+export function draggedPlace(L: Rect, room: Rect, dx: number, dy: number): LegendPlace {
+  const share = (v: number, free: number) => (free > 0 ? Math.min(1, Math.max(0, v / free)) : 0);
+  return { fx: share(L.x + dx - room.x, room.w - L.w), fy: share(L.y + dy - room.y, room.h - L.h) };
+}
+
+/** Whether a point is on the legend's box. */
+export const onLegend = (L: Rect | null | undefined, px: number, py: number): boolean => !!L && inside(L, px, py);

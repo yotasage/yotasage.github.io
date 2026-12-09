@@ -17,6 +17,7 @@ import type * as SynthModule from '../../lib/inl/synth';
 import { inlWaits } from '../../lib/inl/waits';
 import { applyStages, EMPTY_STAGES, type StageEdit } from './stageEdit';
 import { applyLinks, linkedLogs, type LogLinks } from './links';
+import type { KindLook, PlotsState } from '../../lib/inl/plot/plotState';
 import { NO_ADC, runAdc, type AdcEdit, type AdcState } from './adcRuns';
 
 export interface InlEditState {
@@ -43,6 +44,23 @@ export interface InlEditState {
   links?: Record<string, LogLinks>;
   /** L11b: the typed test of each log (mode, histogram input) by its id; automatic where left out. */
   adc?: Record<string, AdcEdit>;
+  /**
+   * V4b-2 (D37): the charts' looks per chart kind (hidden traces, colours, legend place) and V5's annotations, so each
+   * change is an undo entry; `views` stay empty here (views are not undone, plotViews.ts). A change of only this field
+   * draws again without analysing again. Close all keeps the looks (they are kept per browser too).
+   */
+  plots?: PlotsState;
+}
+
+/** The plots state holding only these looks. */
+export const looksPlots = (looks: Readonly<Record<string, KindLook>>): PlotsState => ({ views: {}, looks, notes: {} });
+
+/** Whether two edits differ in nothing but their plots. */
+function onlyPlots(a: InlEditState, b: InlEditState): boolean {
+  if (a.plots === b.plots) return false;
+  const ka = Object.keys(a).filter((k) => k !== 'plots');
+  const kb = Object.keys(b).filter((k) => k !== 'plots');
+  return ka.length === kb.length && ka.every((k) => (a as unknown as Record<string, unknown>)[k] === (b as unknown as Record<string, unknown>)[k]);
 }
 
 export interface LogSelectionEdit {
@@ -88,6 +106,8 @@ export interface InlSession {
   openExample(): void;
   closeAll(): void;
   commit(label: string, next: InlEditState): void;
+  /** V4b-2: a change worked out from the edit as it is now (several in one tick each see the one before). */
+  commitWith(label: string, f: (cur: InlEditState) => InlEditState): void;
   /** L6b: min/max per column over a span (null when no core runs yet or the logs changed meanwhile). */
   overview(fromMs: number, toMs: number, width: number, lanes: OverviewLaneSpec[]): Promise<OverviewPayload | null>;
   undo(): void;
@@ -97,6 +117,8 @@ export interface InlSession {
    * Close all. Applied at once (no undo entry) while nothing has been changed by hand.
    */
   setBase(stages: StageEdit, flagsIn: boolean, adc?: Record<string, AdcEdit>): void;
+  /** V4b-2: the looks kept in this browser, read when the page opens: the looks of the edit (no undo entry). */
+  setBaseLooks(looks: Readonly<Record<string, KindLook>>): void;
 }
 
 /** L10: told after each successful open with the files given and what the core made of them. */
@@ -333,6 +355,8 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     setBusy(false);
     setError(null);
     setPhase('empty');
+    const looks = editRef.current.plots?.looks;
+    if (looks && Object.keys(looks).length) baseRef.current = { ...baseRef.current, plots: looksPlots(looks) };
     setEdit(baseRef.current);
     editRef.current = baseRef.current;
     setPast([]);
@@ -345,6 +369,7 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
   const apply = useCallback((next: InlEditState, prev: InlEditState) => {
     setEdit(next);
     editRef.current = next;
+    if (onlyPlots(next, prev)) return;
     if (!sameEdits(next.edits, prev.edits)) {
       void (async () => {
         try {
@@ -366,6 +391,8 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     setFuture([]);
     apply(next, prev);
   }, [apply]);
+
+  const commitWith = useCallback((label: string, f: (cur: InlEditState) => InlEditState) => commit(label, f(editRef.current)), [commit]);
 
   const undo = useCallback(() => {
     const last = past[past.length - 1];
@@ -390,15 +417,22 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     if (baseRef.current.stages === stages && baseRef.current.flagsIn === flagsIn && baseRef.current.adc === adc) return;
     const cur = editRef.current;
     const untouched = cur === baseRef.current && pastLen.current === 0;
-    baseRef.current = { ...EMPTY_EDIT, stages, flagsIn, ...(adc ? { adc } : {}) };
+    const plots = baseRef.current.plots;
+    baseRef.current = { ...EMPTY_EDIT, stages, flagsIn, ...(adc ? { adc } : {}), ...(plots ? { plots } : {}) };
     if (untouched) apply(baseRef.current, cur);
+  }, [apply]);
+  const setBaseLooks = useCallback((looks: Readonly<Record<string, KindLook>>) => {
+    const cur = editRef.current;
+    const untouched = cur === baseRef.current;
+    baseRef.current = { ...baseRef.current, plots: looksPlots(looks) };
+    if (untouched || !cur.plots) apply(untouched ? baseRef.current : { ...cur, plots: looksPlots(looks) }, cur);
   }, [apply]);
 
   return {
-    phase, logs, result, busy, error, cancelled, host, edit, setBase, adc, noDac,
+    phase, logs, result, busy, error, cancelled, host, edit, setBase, setBaseLooks, adc, noDac,
     pairKey: pair.key, candidate: pair.candidate,
     undoLabel: past.length ? past[past.length - 1].label : null,
     redoLabel: future.length ? future[future.length - 1].label : null,
-    openFiles, openText, openExample, closeAll, commit, overview, undo, redo,
+    openFiles, openText, openExample, closeAll, commit, commitWith, overview, undo, redo,
   };
 }

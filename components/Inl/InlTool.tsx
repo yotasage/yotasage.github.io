@@ -29,6 +29,8 @@ import ExportMenu from './ExportMenu';
 import KeyMap from './KeyMap';
 import ViewTools, { ViewHint } from './ViewTools';
 import { installViewKeys } from './plotViews';
+import { syncLooks, type LookCommit } from './plotLooks';
+import { EMPTY_PLOTS, plotUndoLabel, type KindLook, type PlotWords } from '../../lib/inl/plot/plotState';
 import { useSessionFile } from './useSessionFile';
 import LogsPanel, { logName, shownPair } from './LogsPanel';
 import Overview from './Overview';
@@ -53,6 +55,8 @@ import { inlWarnings, type InlPick, type InlWarning, type OverviewFocus } from '
 import ts from '../../styles/InlTables.module.css';
 import rs from '../../styles/InlResults.module.css';
 import ps from '../../styles/InlPanels.module.css';
+
+const NO_LOOKS: Readonly<Record<string, KindLook>> = Object.freeze({});
 
 function Splitter({ label, props, hidden }: { label: string; props: SplitterProps; hidden?: boolean }) {
   return <div {...props} className={s.splitter} aria-label={label} title={label} data-hidden={hidden ? '' : undefined} data-testid={`inl-splitter-${props['data-pane']}`} />;
@@ -112,6 +116,15 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   const theory = useTheoryPanel();
   const openedRef = useRef<OpenedListener | null>(null);
   const x = useInlSession((f, p) => openedRef.current?.(f, p));
+  // V4b-2: the charts' looks (plotLooks.ts) from the page state, and each change back into it as one undo entry.
+  const looksRef = useRef({ x, t });
+  looksRef.current = { x, t };
+  const commitLooks = useRef<LookCommit>((c, next) => {
+    const { x: cur, t: tr } = looksRef.current;
+    cur.commitWith(plotUndoLabel(c, tr as PlotWords), (e) => ({ ...e, plots: next(e.plots ?? EMPTY_PLOTS) }));
+  }).current;
+  const shownLooks = x.edit.plots?.looks ?? NO_LOOKS;
+  useEffect(() => syncLooks(shownLooks, commitLooks), [shownLooks, commitLooks]);
   const L = useInlLayout();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);

@@ -123,7 +123,7 @@ export function drawNoise(input: CompareInput, items: DisplayItem[], P: CompareP
   // Legend: each log's name, and the fitted line's.
   let x = P.plotX + 6;
   const f = font(th.sans, 10.5, '600');
-  for (let i = 0; i < d.series.length; i++) {
+  for (let i = 0; i < (input.ownLegend === false ? 0 : d.series.length); i++) {
     const s = d.series[i];
     const label = s.fit && w.fit ? `${s.name} · ${w.fit}` : s.name;
     if (x > P.plotX + P.plotW - 30) break;

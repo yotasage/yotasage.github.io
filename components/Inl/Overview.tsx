@@ -15,11 +15,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
-import { laneAt, overviewChart, overviewLayout, overviewList, timeOfX, type LaneInput, type OverviewLayout } from '../../lib/inl/chart/overview';
+import { laneAt, overviewChart, overviewLayout, timeOfX, type LaneInput, type OverviewLayout } from '../../lib/inl/chart/overview';
 import type { ChartView, PanelView } from '../../lib/inl/plot/frame';
 import { chartKey, setDomain, viewOf } from '../../lib/inl/plot/view';
 import { changeView, forgetView, getViews, subscribeViews } from './plotViews';
 import { usePlotInput } from './usePlotView';
+import { useChartLegend } from './useChartLegend';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import { lowerBound, ownTime, refTime, type OverviewLane } from '../../lib/inl/overview';
 import s from '../../styles/InlOverview.module.css';
@@ -152,7 +153,12 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   // V4b-1: zoom and pan through the page's view store (wheel, tools, keys, Back/Forward), drawn from refs.
-  const drawnView = usePlotInput({ key: SWEEP_KEY, wrap: boxRef, axes: TIME_ONLY });
+  // V4b-2: the legend of the lanes (kind `sweep`), redrawn by the frame loop while it is dragged.
+  const redrawRef = useRef<(() => void) | null>(null);
+  const lg = useChartLegend({ key: SWEEP_KEY, kind: 'sweep', wrap: boxRef, redraw: () => redrawRef.current?.() });
+  const lgRef = useRef(lg);
+  lgRef.current = lg;
+  const drawnView = usePlotInput({ key: SWEEP_KEY, wrap: boxRef, axes: TIME_ONLY, skip: lg.skip });
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const tipRef = useRef<HTMLDivElement | null>(null);
   const [mode, setMode] = useState<DragMode>('range');
@@ -199,7 +205,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
       const sel = laneSelection(xs, m);
       const mask = xs.result?.logs.find((l) => l.log === m.src)?.mask.value;
       return {
-        name: m.name, unit: m.unit, colour: m.colour, sources: [view, full].filter((q): q is OverviewLane => !!q),
+        id: m.trace ?? `log:${m.id}`, name: m.name, unit: m.unit, colour: m.colour, sources: [view, full].filter((q): q is OverviewLane => !!q),
         lo: full?.lo ?? NaN, hi: full?.hi ?? NaN, startMs: full?.startMs ?? NaN, endMs: full?.endMs ?? NaN,
         bands: st[k]?.bands ?? null, runs: st[k]?.runs ?? [], gaps: full?.gaps ?? new Float64Array(0), parts: full?.parts ?? new Float64Array(0),
         range: sel.range, exclusions: sel.exclusions, note: mask ? t('inl.ov.usedShort', { kept: countText(mask.kept), n: countText(mask.n) }) : undefined,
@@ -220,7 +226,8 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
         const timed = live.current.metas.every((m) => m.timed);
         const PL = overviewLayout(CHART_W, CHART_H, lanes.length);
         const view = laneView(viewOf(getViews(), SWEEP_KEY));
-        setFigure('overview', { name: 'overview', build: (th) => overviewList({ width: CHART_W, height: CHART_H, fromMs: v[0], toMs: v[1], timed, lanes, theme: th, hoverX: null, drag: null, view }, PL) });
+        const { style, names, figure } = lgRef.current;
+        setFigure('overview', { name: 'overview', build: (th) => figure(overviewChart({ width: CHART_W, height: CHART_H, fromMs: v[0], toMs: v[1], timed, lanes, theme: th, hoverX: null, drag: null, view, style, names }, PL), th) });
       }
       return;
     }
@@ -241,17 +248,18 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     const view = laneView(viewOf(getViews(), SWEEP_KEY));
     const chart = overviewChart({
       width: w, height: h, fromMs: v[0], toMs: v[1], timed, lanes, theme: themeRef.current!, hoverX: d ? null : hoverRef.current,
-      drag: d && d.kind !== 'pan' && d.moved ? { fromMs: d.from, toMs: d.to, kind: d.kind } : null, view,
+      drag: d && d.kind !== 'pan' && d.moved ? { fromMs: d.from, toMs: d.to, kind: d.kind } : null, view, style: lgRef.current.style, names: lgRef.current.names,
     }, L);
     const list = chart.list;
     drawnView(chart.panels, list.items);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawDisplayList(ctx, list);
+    const look = lgRef.current;
+    drawDisplayList(ctx, { ...list, items: [...list.items, ...look.draw(chart, list.items, themeRef.current!)] });
     // L9a: the overview as shown (its span and size), without hover and drag, for an export.
     const span = { fromMs: v[0], toMs: v[1] };
-    setFigure('overview', { name: 'overview', build: (th) => overviewList({ width: w, height: h, ...span, timed, lanes, theme: th, hoverX: null, drag: null, view }, L) });
+    setFigure('overview', { name: 'overview', build: (th) => look.figure(overviewChart({ width: w, height: h, ...span, timed, lanes, theme: th, hoverX: null, drag: null, view, style: look.style, names: look.names }, L), th) });
     // V1a (D29): the minimap while zoomed.
     const span0 = held.current.span;
     const isZoomed = !!span0 && v[1] - v[0] < (span0[1] - span0[0]) * MINI_ZOOMED;
@@ -290,6 +298,9 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   const schedule = useCallback(() => {
     if (!frameRef.current) frameRef.current = requestAnimationFrame(draw);
   }, [draw]);
+  redrawRef.current = schedule;
+  // V4b-2: a look changed (hidden, colour, legend place): drawn again.
+  useEffect(() => schedule(), [lg.style, lg.place, lg.names, schedule]);
 
   /** Asks the worker for the current view's columns (one request at a time; the latest view wins). */
   const fetchView = useCallback(() => {
@@ -680,6 +691,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
         {!loaded && <div className={s.loading}>{t('inl.ov.loading')}</div>}
         {x.busy && loaded && <div className={s.busy}>{t('inl.ov.busy')}</div>}
       </div>
+      {lg.popover}
       {zoomed && (
         <canvas
           ref={miniRef}

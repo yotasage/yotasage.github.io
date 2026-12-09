@@ -15,6 +15,7 @@ import { CHART_H, CHART_W, setFigure } from './figureRegistry';
 import type { ResultSource } from './resultSources';
 import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
+import { useChartLegend } from './useChartLegend';
 import rs from '../../styles/InlResults.module.css';
 import { useDsTheme } from './useDsTheme';
 
@@ -78,7 +79,8 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
   const wrap = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   // V4b-1: the view of the Bits or Averaging chart of this source.
-  const pv = usePlotView({ key: chartKey(view.allan ? 'allan' : 'bits', source.id), wrap });
+  const lg = useChartLegend({ key: chartKey(view.allan ? 'allan' : 'bits', source.id), kind: view.allan ? 'allan' : 'bits', wrap });
+  const pv = usePlotView({ key: chartKey(view.allan ? 'allan' : 'bits', source.id), wrap, skip: lg.skip });
   const cview = pv.view;
 
   useEffect(() => {
@@ -108,9 +110,9 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
     const colour = source.colour;
     if (view.bits) {
       const words = bitsWords(t, view.bits);
-      const c = bitsList({ width: size.w, height: size.h, data: view.bits, theme: th, colour, words, hover: hi, view: cview });
+      const c = bitsList({ width: size.w, height: size.h, data: view.bits, theme: th, colour, words, hover: hi, view: cview, style: lg.style, names: lg.names, ownLegend: false });
       pv.drawn(c.panels, c.list.items);
-      drawDisplayList(ctx, c.list);
+      drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
       const L = c.layout;
       Object.assign(d, {
         marks: String(c.bars + c.dots), bars: String(c.bars), dots: String(c.dots), intervals: String(c.intervals), strip: String(c.strip), view: view.bits.view,
@@ -118,12 +120,12 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
         largest: view.bits.largest ? `${catShort(t)(view.bits.cats[view.bits.largest.cat])}|${view.bits.largest.value}` : '',
       });
       const data = view.bits;
-      setFigure('chart', { name: `${source.name} bits${data.view === 'change' ? ' change' : ''}`, build: (pt) => bitsList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words, hover: null, view: cview }).list });
+      setFigure('chart', { name: `${source.name} bits${data.view === 'change' ? ' change' : ''}`, build: (pt) => lg.figure(bitsList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words, hover: null, view: cview, style: lg.style, names: lg.names, ownLegend: false }), pt) });
     } else if (view.allan) {
       const words = allanWords(t, view.allan);
-      const c = allanList({ width: size.w, height: size.h, data: view.allan, theme: th, colour, words, hover: hi, view: cview });
+      const c = allanList({ width: size.w, height: size.h, data: view.allan, theme: th, colour, words, hover: hi, view: cview, style: lg.style, names: lg.names, ownLegend: false });
       pv.drawn(c.panels, c.list.items);
-      drawDisplayList(ctx, c.list);
+      drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
       const L = c.layout;
       const c0 = view.allan.curves[0];
       Object.assign(d, {
@@ -131,13 +133,13 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
         plotX: String(L.plotX), plotW: String(L.plotW), items: String(c.list.items.length),
       });
       const data = view.allan;
-      setFigure('chart', { name: `${source.name} averaging code ${data.code}`, build: (pt) => allanList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words, hover: null, view: cview }).list });
+      setFigure('chart', { name: `${source.name} averaging code ${data.code}`, build: (pt) => lg.figure(allanList({ width: CHART_W, height: CHART_H, data, theme: pt, colour, words, hover: null, view: cview, style: lg.style, names: lg.names, ownLegend: false }), pt) });
     } else {
       ctx.clearRect(0, 0, size.w, size.h);
       d.marks = '0';
       setFigure('chart', null);
     }
-  }, [view, source, size, hi, t, dsTheme, cview]);
+  }, [view, source, size, hi, t, dsTheme, cview, lg.draw, lg.figure, lg.style, lg.names]);
 
   const onMove = (e: React.PointerEvent) => {
     const r = wrap.current!.getBoundingClientRect();
@@ -169,6 +171,7 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
   }
 
   return (
+    <>
     <div
       ref={wrap}
       className={rs.chartBox}
@@ -188,5 +191,7 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
         </div>
       )}
     </div>
+    {lg.popover}
+    </>
   );
 }

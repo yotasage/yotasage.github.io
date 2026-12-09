@@ -31,6 +31,8 @@ import { CHART_H, CHART_W, setFigure } from './figureRegistry';
 import { chartKey } from '../../lib/inl/plot/view';
 import { viewDomain } from '../../lib/inl/plot/frame';
 import { usePlotView } from './usePlotView';
+import { useChartLegend } from './useChartLegend';
+import { hideTraces, useKindLook } from './plotLooks';
 import ViewTools from './ViewTools';
 import FigureButton from './FigureButton';
 import { MoreMenu, ShowMenu, type ExtraChart } from './ChartStrip';
@@ -144,8 +146,11 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const sorted = useMemo(() => (series ? Array.from(new Set(rkind === 'dnl' ? series.stepCode : series.codes)).sort((a, b) => a - b) : []), [series, rkind]);
   const pickCode = pick?.code ?? null;
   // V4b-1: the view of the results chart shown (the comparison, architecture and drift boxes have their own).
-  const pv = usePlotView({ key: chartKey(rkind, source?.id ?? ''), wrap });
+  // V4b-2: its legend and looks; the looks of the kind shown, for Show ▾'s guides (one state with the legend).
+  const lg = useChartLegend({ key: chartKey(rkind, source?.id ?? ''), kind: rkind, wrap });
+  const pv = usePlotView({ key: chartKey(rkind, source?.id ?? ''), wrap, skip: lg.skip });
   const view = pv.view;
+  const shownStyle = useKindLook(kind).style;
 
   useEffect(() => {
     const el = wrap.current;
@@ -186,10 +191,12 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     // Every INL series here is against the chosen line: series and the polynomial fits (polyInl) use table.chosen,
     // the faint comparison (pooled or drift-corrected) its own table's chosen line, computed with the same settings.
     const curves = rkind === 'inl' ? overlays : undefined;
-    const c = resultsList({ width: size.w, height: size.h, kind: rkind, series, theme: chartTheme(el), colour: source?.colour ?? '#0072B2', guides, pick: pickCode, hover: hoverCode, words, carries: marks, poly: curves, compare: cmpIn, view }, L);
+    const th = chartTheme(el);
+    const { style, names } = lg;
+    const c = resultsList({ width: size.w, height: size.h, kind: rkind, series, theme: th, colour: source?.colour ?? '#0072B2', guides, pick: pickCode, hover: hoverCode, words, carries: marks, poly: curves, compare: cmpIn, view, style, names }, L);
     pv.drawn(c.panels, c.list.items);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawDisplayList(ctx, c.list);
+    drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
     const d = el.dataset;
     // Written with the drawing, not in the render: the line kind and the range describe the same frame.
     d.line = series.line;
@@ -211,8 +218,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     d.driftShown = String(!!source?.driftShown);
     // L9a: the same chart for an export, at the print size and without pick or hover.
     const colour = source?.colour ?? '#0072B2';
-    setFigure('chart', { name: `${source?.name ?? 'inl'} ${rkind}`, build: (th) => resultsList({ width: CHART_W, height: CHART_H, kind: rkind, series, theme: th, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves, compare: cmpIn, view }).list });
-  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, carries, overlays, compare, dsTheme, view]);
+    setFigure('chart', { name: `${source?.name ?? 'inl'} ${rkind}`, build: (pt) => lg.figure(resultsList({ width: CHART_W, height: CHART_H, kind: rkind, series, theme: pt, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves, compare: cmpIn, view, style, names }), pt) });
+  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, carries, overlays, compare, dsTheme, view, lg.draw, lg.figure, lg.style, lg.names]);
   useEffect(() => () => setFigure('chart', null), []);
 
   // V1a: before the first result the strip holds the Sweep tab alone.
@@ -317,15 +324,21 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   ];
   const extraTab = extras.find((e) => e.k === kind) ?? extras.find((e) => e.k === lastExtra);
   // V1b: the chart's options in Show ▾ (each kept under its own id), the note in the strip's free width.
+  // V4b-2: a guide asked for is a trace: Show ▾ off hides it (it stays in the legend, faded), on asks for it and shows it.
+  const hiddenHere = (id: string) => !!shownStyle.traces[id]?.hidden;
+  const showGuide = (ids: string[], name: string, on: boolean, ask: (on: boolean) => void) => {
+    if (on) ask(true);
+    hideTraces(kind, ids, !on, name);
+  };
   const guidesShown = kind !== 'transfer' && kind !== 'drift' && kind !== 'noise' && !archKind && !driftKind && !(kind === 'runs' && diffView);
   const shows = [
     kind === 'runs' && <label key="diff" className={rs.chartField} title={t('inl.cmp.diffViewTitle')}><input type="checkbox" checked={diffView} onChange={(e) => setDiffView(e.target.checked)} data-testid="inl-chart-diff" />{t('inl.cmp.diffView')}</label>,
     kind === 'pair' && <label key="side" className={rs.chartField}><input type="checkbox" checked={side} onChange={(e) => setSide(e.target.checked)} data-testid="inl-chart-side" />{t('inl.cmp.side')}</label>,
     kind === 'bits' && <label key="change" className={rs.chartField} title={t('inl.arch.changeTitle')}><input type="checkbox" checked={change} onChange={(e) => setChange(e.target.checked)} data-testid="inl-chart-change" />{t('inl.arch.change')}</label>,
-    kind === 'inl' && polyFits.length > 0 && <label key="poly" className={rs.chartField} title={t('inl.arch.polyTitle')}><input type="checkbox" checked={poly} onChange={(e) => setPoly(e.target.checked)} data-testid="inl-chart-poly" />{t('inl.arch.poly')}</label>,
+    kind === 'inl' && polyFits.length > 0 && <label key="poly" className={rs.chartField} title={t('inl.arch.polyTitle')}><input type="checkbox" checked={poly && !(hiddenHere('poly:2') && hiddenHere('poly:3'))} onChange={(e) => showGuide(['poly:2', 'poly:3'], t('inl.arch.poly'), e.target.checked, setPoly)} data-testid="inl-chart-poly" />{t('inl.arch.poly')}</label>,
     kind === 'inl' && source.other && !source.driftShown && <label key="after" className={rs.chartField} title={t('inl.drift.afterTitle')}><input type="checkbox" checked={beforeAfter} onChange={(e) => setBeforeAfter(e.target.checked)} data-testid="inl-chart-afterdrift" />{t('inl.drift.after')}</label>,
-    guidesShown && <label key="half" className={rs.chartField}><input type="checkbox" checked={half} onChange={(e) => keepGuide('half', e.target.checked)} data-testid="inl-chart-half" />±0.5 LSB</label>,
-    guidesShown && <label key="one" className={rs.chartField}><input type="checkbox" checked={one} onChange={(e) => keepGuide('one', e.target.checked)} data-testid="inl-chart-one" />±1 LSB</label>,
+    guidesShown && <label key="half" className={rs.chartField}><input type="checkbox" checked={half && !hiddenHere('half')} onChange={(e) => showGuide(['half'], lg.names.half, e.target.checked, (on) => keepGuide('half', on))} data-testid="inl-chart-half" />±0.5 LSB</label>,
+    guidesShown && <label key="one" className={rs.chartField}><input type="checkbox" checked={one && !hiddenHere('one')} onChange={(e) => showGuide(['one'], lg.names.one, e.target.checked, (on) => keepGuide('one', on))} data-testid="inl-chart-one" />±1 LSB</label>,
   ].filter(Boolean);
   const noteText = dview ? dview.note : arch ? arch.note : cmp ? cmp.note : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}${polyNote}${source.driftShown && source.drift ? ` · ${t('inl.drift.shownNote', { o: source.drift.offsetDegree, g: source.drift.gainDegree })}` : ''}`;
 
@@ -389,6 +402,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         )}
       </div>
       )}
+      {lg.popover}
       </div>
     </section>
   );

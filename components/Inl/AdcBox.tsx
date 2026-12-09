@@ -25,6 +25,7 @@ import { chartTheme } from './overviewLanes';
 import type { InlPick } from './warnings';
 import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
+import { useChartLegend } from './useChartLegend';
 import ViewTools from './ViewTools';
 import rs from '../../styles/InlResults.module.css';
 import s from '../../styles/InlPanels.module.css';
@@ -58,7 +59,8 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
   const data = useMemo(() => (r ? adcChartData(r, shown.line, shown.k) : null), [r, shown.line, shown.k]);
   const pickCode = pick && pick.log === shown.id ? pick.code : null;
   // V4b-1: the view of the ADC chart shown (code histogram or transition levels of this log).
-  const pv = usePlotView({ key: chartKey(`adc-${kind}`, shown.id), wrap });
+  const lg = useChartLegend({ key: chartKey(`adc-${kind}`, shown.id), kind: `adc-${kind}`, wrap });
+  const pv = usePlotView({ key: chartKey(`adc-${kind}`, shown.id), wrap, skip: lg.skip });
   const view = pv.view;
 
   useEffect(() => {
@@ -75,9 +77,9 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
 
   // L11c: the chart shown as the figure slot `adc` (print look, no pick or hover), gone with the box.
   useEffect(() => {
-    const build = adcFigureBuild(shown, kind, words, view);
+    const build = adcFigureBuild(shown, kind, words, view, { style: lg.style, names: lg.names, place: lg.place });
     setFigure('adc', build ? { name: adcFigureName(shown, kind), build: (theme) => build(theme, CHART_W, CHART_H) } : null);
-  }, [shown, kind, words, view]);
+  }, [shown, kind, words, view, lg.style, lg.names, lg.place]);
   useEffect(() => () => setFigure('adc', null), []);
 
   const hv = hover?.code ?? null;
@@ -91,15 +93,16 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const c = adcList({ width: size.w, height: size.h, kind, data, theme: chartTheme(el), colour: shown.colour, words, pick: pickCode, hover: hv, view });
+    const th = chartTheme(el);
+    const c = adcList({ width: size.w, height: size.h, kind, data, theme: th, colour: shown.colour, words, pick: pickCode, hover: hv, view, style: lg.style, names: lg.names });
     pv.drawn(c.panels, c.list.items);
-    drawDisplayList(ctx, c.list);
+    drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
     const L = c.layout;
     Object.assign(el.dataset, {
       bars: String(c.bars), missingN: String(c.missing), missing: data.missing.join(','), ideal: String(c.ideal), inlPoints: String(c.inlPoints),
       plotX: String(L.plotX), plotW: String(L.plotW), x0: String(L.x0), x1: String(L.x1), items: String(c.list.items.length),
     });
-  }, [data, kind, size, shown.colour, words, pickCode, hv, dsTheme, view]);
+  }, [data, kind, size, shown.colour, words, pickCode, hv, dsTheme, view, lg.draw, lg.style, lg.names]);
 
   const codeOf = (clientX: number): number | null => {
     if (!data || !wrap.current) return null;
@@ -195,6 +198,7 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
           )}
         </div>
       )}
+      {lg.popover}
       </div>
     </section>
   );

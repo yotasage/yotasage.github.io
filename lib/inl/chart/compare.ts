@@ -92,7 +92,7 @@ function drawLines(input: CompareInput, T: TraceSink, items: DisplayItem[], P: C
   }
   pickHover(input, inner, P);
   items.push({ k: 'clip', x: P.plotX, y: P.plotY, w: P.plotW, h: P.plotH, items: inner });
-  legend(T, items, P, lines, th);
+  if (input.ownLegend !== false) legend(T, items, P, lines, th);
   return marks;
 }
 

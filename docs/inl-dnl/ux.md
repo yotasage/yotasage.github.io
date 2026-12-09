@@ -39,6 +39,17 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   pan and pinch. The keys work when the focus is not in a field, a dialog or a menu; arrow keys keep stepping codes and
   F stays the stage's fullscreen. Each chart (kind and source) keeps its own view while the page is open; views are
   not undone (Ctrl+Z is for settings). Figure exports draw the view as on screen; the report is always fitted.
+- **Legend and Traces ▾** (V4b-2, D36, D37): one legend per chart drawn in its canvas over the room of all its panels,
+  in the corner with the least data (an occupancy grid of the drawn items) or where it was dragged (kept per chart kind
+  as a share of the room left). A click on a name hides or shows the trace (hidden ones stay listed at 35 % opacity), a
+  click on its swatch opens the plotter's `ColorSwatchPicker` as a popover at the entry (a colour shows at once and is
+  one undo entry once the picking pauses for 350 ms or the picker closes), a drag of 4 px or more moves the legend. A
+  press on the legend is never the tools' (no pick, pan or box). Bits, Averaging, Noise and the comparison charts no
+  longer draw a legend of their own on the page (their builders still do by default). **Traces ▾** in the strip
+  (`inl-chart-traces`, after the view buttons) is the keyboard's way: a check box and a colour button per trace of the
+  chart shown, its own colour again, Default looks and Legend back in the corner. Show ▾'s ±0.5 LSB, ±1 LSB and
+  polynomials are traces too: unticking hides them (still listed), ticking asks for them and shows them. Every change
+  is an entry of the page's one undo stack ("hide B", "colour of B", "move legend").
 - **Every wait shown** (CLAUDE.md): the running stage, its share done and time left on the status line, and a busy
   note in the place whose result is being recomputed (dimmed, never shown as current); short waits (< 150 ms) show
   nothing; Cancel within 200 ms.

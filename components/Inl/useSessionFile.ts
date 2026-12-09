@@ -8,7 +8,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { LinkSettings, SessionV1, SessionView } from '../../lib/inl/export/session';
-import type { InlSession } from './useInlSession';
+import { looksPlots, type InlSession } from './useInlSession';
+import { withLinkLooks } from '../../lib/inl/plot/plotState';
+import { viewsFrom } from '../../lib/inl/plot/view';
+import { setViews } from './plotViews';
 
 type SessionModule = typeof import('../../lib/inl/export/session');
 let mod: Promise<SessionModule> | null = null;
@@ -45,7 +48,12 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView) => voi
       return;
     }
     pending.current = null;
-    cur.commit(p.label ?? t('inl.exp.undoSession', { name: p.name }), m.remapEdit(p.s, cur.logs.parts));
+    // V4b-2 (D37): the file's looks and notes with its edits (one undo entry) and its views; a file without plots keeps
+    // the page's looks.
+    const sp = p.s.plots;
+    const plots = sp ? { views: {}, looks: sp.looks, notes: sp.notes } : cur.edit.plots;
+    cur.commit(p.label ?? t('inl.exp.undoSession', { name: p.name }), { ...m.remapEdit(p.s, cur.logs.parts), ...(plots ? { plots } : {}) });
+    if (sp) setViews(viewsFrom(sp.views));
     viewRef.current(p.s.view);
     setMsg({ kind: 'info', text: p.done ?? t('inl.exp.sessionApplied', { name: p.name }) });
   }, [t]);
@@ -72,7 +80,9 @@ export function useSessionFile(x: InlSession, applyView: (v: SessionView) => voi
     if (!l || cur.phase !== 'ready') return;
     link.current = null;
     const adc = l.m.adcFromLink(l.adc, cur.logs?.logs.map((q) => q.id) ?? [], cur.edit.adc);
-    cur.commit(t('inl.exp.undoLink'), { ...cur.edit, stages: l.stages, flagsIn: l.flagsIn, ...(adc ? { adc } : {}) });
+    // V4b-2: the link's hidden traces and colours over the page's looks (legend places kept).
+    const looks = l.looks ? looksPlots(withLinkLooks(cur.edit.plots?.looks ?? {}, l.looks)) : null;
+    cur.commit(t('inl.exp.undoLink'), { ...cur.edit, stages: l.stages, flagsIn: l.flagsIn, ...(adc ? { adc } : {}), ...(looks ? { plots: { ...looks, notes: cur.edit.plots?.notes ?? {} } } : {}) });
     setMsg({ kind: 'info', text: t('inl.exp.linkApplied') });
   };
 

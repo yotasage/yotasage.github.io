@@ -21,6 +21,8 @@ import { assumedNote } from './assumedWords';
 import type { InlSession } from './useInlSession';
 import type { LogTables } from '../../lib/inl/export/tables';
 import { adcReportSources } from './adcReport';
+import { reportLegend, traceNames } from './plotLooks';
+import type { PlotWords } from '../../lib/inl/plot/plotState';
 import type { AdcShown } from './adcView';
 
 const ROUTE = '/inl-dnl/main';
@@ -60,10 +62,13 @@ function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['cha
     code: t('inl.res.code'), level: t('inl.res.level'), residual: t('inl.res.residual'), inl: 'INL', dnl: 'DNL', dnlValue: 'DNL', count: t('inl.res.count'),
     line: t('inl.res.against', { line: t(`inl.line.${series.line}`) }), majorCarry: t('inl.res.majorCarry'),
   };
+  // V4b-2 (D37): the looks chosen (hidden traces, colours) with the legend in its automatic place, fitted.
+  const looks = x.edit.plots?.looks;
+  const names = traceNames(t as PlotWords);
   const chart = (kind: ResultsKind, title: string) => ({
     title,
     build: (theme: Parameters<typeof resultsList>[0]['theme'], width: number, height: number) =>
-      resultsList({ width, height, kind, series, theme, colour: src.colour, guides, pick: null, hover: null, words }).list,
+      reportLegend(resultsList({ width, height, kind, series, theme, colour: src.colour, guides, pick: null, hover: null, words, style: { traces: looks?.[kind]?.traces ?? {} }, names }), theme, looks, kind),
   });
   return [chart('inl', t('inl.rep.inlOf', { name: src.name })), chart('dnl', t('inl.rep.dnlOf', { name: src.name }))];
 }
@@ -115,7 +120,7 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
     title: t('inl.rep.title', { names }),
     subtitle: t('inl.rep.subtitle', { date: `${isoMinute(Date.now())} UTC`, commit: meta.commitShort || 'unknown' }),
     url: `${typeof location !== 'undefined' ? location.origin : 'https://yotasage.github.io'}${ROUTE}`,
-    files, setup, sources: repSources, adc: adcReportSources(t, adc),
+    files, setup, sources: repSources, adc: adcReportSources(t, adc, x.edit.plots?.looks),
     interval: t(st.interval === '95' ? 'inl.rep.bar95' : 'inl.rep.barU'),
     method,
     words: {

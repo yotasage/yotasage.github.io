@@ -37,6 +37,12 @@ Alt+drag zooms out); Space held or the middle button pans from any tool. Fit (R 
 Y fits Y to what is in view, and the arrows (B, Shift+B) step back and forward through the views. On a phone, two
 fingers pan and pinch. Exported figures show the chart as you see it; the report always shows the whole chart.
 
+Every chart has a legend in a corner with little data. Click a name to hide or show that trace (a hidden one stays in
+the legend, faded), click its colour to pick another, and drag the legend where you like it. **Traces ▾** (the layers button at
+the right of the strip) does the same with check boxes and colour buttons, and puts the defaults back. Ctrl+Z undoes each change.
+Hidden traces, colours and the legend's place are kept in this browser for each kind of chart, saved in a session file
+(with the zoom), and the settings link carries the hidden traces and colours.
+
 ## Changing what the tool found
 
 Everything the tool picks on its own is a default you can change, with undo (Ctrl+Z) and a way back to "Automatic".

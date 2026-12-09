@@ -19,17 +19,18 @@ const levelsOf = (x: InlSession, log: string) => x.result?.logs.find((l) => l.lo
 /** The noise chart's series: the source's log, or P and N for the pair. */
 export function noiseOf(x: InlSession, source: ResultSource): NoiseData {
   const sp = source.id === PAIR_SOURCE ? shownPair(x) : null;
-  const logs: Array<[string, string, string]> = sp && source.pn && source.pnColours
-    ? [[sp.p.id, source.pn[0], source.pnColours[0]], [sp.n.id, source.pn[1], source.pnColours[1]]]
-    : [[source.log, source.name, source.colour]];
+  // V4b-2: trace ids `p` and `n` for the pair, `log:<id>` for one log.
+  const logs: Array<[string, string, string, string]> = sp && source.pn && source.pnColours
+    ? [[sp.p.id, source.pn[0], source.pnColours[0], 'p'], [sp.n.id, source.pn[1], source.pnColours[1], 'n']]
+    : [[source.log, source.name, source.colour, `log:${source.log}`]];
   const series: NoiseData['series'] = [];
-  for (const [log, name, colour] of logs) {
+  for (const [log, name, colour, id] of logs) {
     const la = x.result?.logs.find((l) => l.log === log);
     const steps = la?.steps.value;
     const levels = la?.levels.value;
     if (!steps || !levels) continue;
     const pts = noisePoints(steps, levels);
-    series.push({ name, colour, pts, fit: noiseFit(pts.codeX, pts.codeSigma) });
+    series.push({ id, name, colour, pts, fit: noiseFit(pts.codeX, pts.codeSigma) });
   }
   return { series };
 }

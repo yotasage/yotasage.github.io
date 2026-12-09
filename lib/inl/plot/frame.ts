@@ -77,6 +77,9 @@ export interface FrameInput {
   view?: ChartView | null;
   style?: ChartStyle | null;
   names?: TraceNames | null;
+  /** V4b-2: false leaves out a legend the chart draws of its own (Bits, Averaging, Noise, the comparisons), for the
+   * page's legend (legend.ts' `chartLegend`); absent or true draws it as before. */
+  ownLegend?: boolean;
 }
 
 /** The outputs every builder on the frame adds. */
