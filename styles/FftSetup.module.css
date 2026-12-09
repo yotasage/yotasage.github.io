@@ -344,7 +344,7 @@
   border: 1px solid var(--pl-accent);
   border-radius: 999px;
   background: transparent;
-  color: var(--pl-accent-ink);
+  color: var(--pl-accent); /* U6b-2a: accent-ink is the ink on an accent fill (white in Light), not on a well */
   font: inherit;
   cursor: pointer;
   white-space: nowrap;
@@ -370,7 +370,12 @@
 .dropActive {
   border-color: var(--pl-accent);
   color: var(--pl-ink);
-  outline: none;
+}
+
+/* U6b-2a: a ring of the focus colour (the site's soft halo alone was 1.5:1 in Light, 2.2:1 in Dark). */
+.drop:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
 }
 
 .dropMain {
@@ -429,7 +434,8 @@
 .presetOn {
   border-color: var(--pl-accent);
   background: var(--pl-accent-soft);
-  color: var(--pl-accent-ink);
+  /* U6b-2a: the ink (accent-ink, the ink on an accent fill, was 1.2:1 on the tint in every theme). */
+  color: var(--pl-ink);
 }
 
 .list {

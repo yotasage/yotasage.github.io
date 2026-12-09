@@ -2,13 +2,15 @@
 //
 // 1. axe-core (harness only, MPL-2.0, never served) in every state of the screenshot matrix (shots-states.mjs: each
 //    built state at 390, 1024 and 1440 in Light, Dark and High Contrast, and at 1440 Light in Norwegian) and in the
-//    states the matrix has no shot of: Customize…, a tile's menu, the meter view, the Show and Export menus, the open
-//    dock, and on a phone the Data & Setup and Results sheets and More. A serious or critical violation fails its
-//    state's row; colour contrast is U6b-2's (a NOTE with its pairs) and the moderate and minor ones are a NOTE by rule.
+//    states the matrix has no shot of: Customize…, a tile's menu, the meter view (with a pass and a fail limit), the
+//    strip with those limits and collapsed to its tab, the Show and Export menus, the open dock, and on a phone the Data & Setup and Results sheets and More. A serious or critical violation fails its
+//    state's row; colour contrast (U6b-2a) is a check over every scan in each theme with every failing pair in
+//    out/a11y-contrast.json (ui-contrast.mjs), and the moderate and minor ones are a NOTE by rule.
 //    Four lanes (the three themes and Norwegian) run side by side, each scan in a fresh context, as shots.mjs does.
 // 2. The keyboard-only walk at 1440×900 with both panels and the dock open and every setup section expanded: Tab from
 //    the top of the page to the footer in Light, Dark and High Contrast, every stop with a drawn focus ring (its
-//    outline or box shadow, or its parent's for a :focus-within ring) and the regions in ux.md §9's order (title bar,
+//    outline or box shadow, or its parent's for a :focus-within ring) at 3:1 or more against what it is drawn on
+//    (U6b-2a, ringMeasure in ui-contrast.mjs) and the regions in ux.md §9's order (title bar,
 //    toolbar, Data & Setup, headline strip, plot, Results, dock, status line); a tab list's tabs by the arrow keys. Then
 //    the states of the onehome inventory reached by keys only (each view chosen with the arrows and Enter, the Show and
 //    Export menus opened with Enter, each dock tab by the arrows, the Theory panel, Paste data, the settings that ask
@@ -24,6 +26,7 @@ import { createRequire } from 'node:module';
 import { check, closeArea, idle, note, openArea, record, ROUTE, SHELL, waitFor } from './ui-lib.mjs';
 import { BUILT, fixtures, frames, jsClick, LANES, STATES, WORDS } from './shots-states.mjs';
 import { CONDITIONS, controlsInPage, deskInventory, expandSections } from './ui-onehome.mjs';
+import { collapsedWithLimits, contrastByPair, installColour, limitMarks, ringMeasure, ringOf, withLimits } from './ui-contrast.mjs';
 
 const require = createRequire(import.meta.url);
 const AXE_SRC = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
@@ -54,7 +57,7 @@ const phoneMenu = async (page, menu) => {
   if (await page.evaluate((s) => document.querySelector(s)?.dataset.mode === 'phone', SHELL)) await jsClick(page, '[data-testid=fft-phone-more]');
   await openPanel(page, menu, `${menu}-panel`);
 };
-/** The states axe scans besides the matrix's (kept open for the scan; `phone` only at 390). */
+/** The states axe scans besides the matrix's (kept open for the scan; `phone` only at 390; `marks`: the limit marks measured). */
 const EXTRA = {
   customize: { run: (page) => openPanel(page, 'fft-strip-customize', 'fft-strip-panel') },
   'tile-menu': {
@@ -64,7 +67,9 @@ const EXTRA = {
       await openPanel(page, id, 'fft-tile-menu-panel');
     },
   },
-  meter: { run: (page) => openPanel(page, 'fft-strip-meter', 'fft-meter') },
+  meter: { marks: true, run: async (page) => { await withLimits(page); await openPanel(page, 'fft-strip-meter', 'fft-meter'); } },
+  limits: { marks: true, run: withLimits },
+  'strip-collapsed': { marks: true, run: collapsedWithLimits },
   'show-menu': { run: (page) => phoneMenu(page, 'fft-show-menu') },
   'export-menu': { run: (page) => phoneMenu(page, 'fft-export-menu') },
   'dock-open': {
@@ -103,7 +108,8 @@ async function scan(browser, base, state, [width, height], theme, lang, extra) {
     }
     await frames(page, 3);
     await page.waitForTimeout(250); // transitions
-    return { state, at, v: await axeScan(page) };
+    const marks = extra && EXTRA[state].marks ? (await page.evaluate(installColour), await page.evaluate(limitMarks)) : null;
+    return { state, at, v: await axeScan(page), marks };
   } catch (e) {
     return { state, at, error: String(e?.message ?? e).split('\n')[0].slice(0, 160) };
   } finally {
@@ -131,7 +137,7 @@ async function axeMatrix(browser, base) {
     const bad = [];
     for (const r of rs.filter((x) => x.v)) {
       for (const v of r.v) {
-        if (v.id === 'color-contrast') contrast.push(`${s} ${r.at}: ${v.where.slice(0, 2).join('; ')}`);
+        if (v.id === 'color-contrast') contrast.push({ state: s, at: r.at, where: v.where });
         else if (v.impact === 'serious' || v.impact === 'critical') bad.push(`${r.at} ${v.impact} ${v.id} ×${v.n}: ${v.where.join(' | ')}`);
         else {
           const m = minor.get(`${v.impact} ${v.id}`) ?? { n: 0, states: new Set(), where: v.where[0] };
@@ -145,8 +151,22 @@ async function axeMatrix(browser, base) {
       bad.length === 0 && errors.length === 0 && rs.length > 0,
       [...errors.map((r) => `${r.at}: ${r.error}`), ...bad].slice(0, 4).join(' || ') || `${rs.length} scans clean`);
   }
-  const per = (t) => contrast.filter((c) => c.includes(`-${t}:`) || c.includes(`-${t}-nb:`)).length;
-  note(A, 'axe: colour contrast (U6b-2\'s, not judged here)', contrast.length ? `${contrast.length} scans (light ${per('light')}, dark ${per('dark')}, hc ${per('hc')}): ${contrast.slice(0, 3).join(' || ')}` : 'none');
+  // U6b-2a: text 4.5:1 (large 3:1) in every scan of the three themes, Norwegian included; every pair in out/a11y-contrast.json.
+  const { per, list } = contrastByPair(contrast);
+  const scanned = (t) => results.filter((r) => r.v && r.at.split('-')[1] === t).length;
+  for (const t of ['light', 'dark', 'hc']) {
+    const mine = list.filter((p) => p.scans.some((x) => x.split(' ')[1].split('-')[1] === t));
+    check(A, `axe: colour contrast, 0 violations in every ${t} scan (${scanned(t)} scans${t === 'light' ? ', Norwegian included' : ''})`, scanned(t) > 0 && per[t] === 0,
+      per[t] ? `${per[t]} scans, ${mine.length} pairs: ${mine.slice(0, 3).map((p) => `${p.pair} ×${p.scans.length}`).join(' || ')}` : `${scanned(t)} scans clean`);
+  }
+  // U6b-2a: the pass and fail marks (border, stripe) at 3:1 against their tile and around it (WCAG 1.4.11).
+  for (const t of ['light', 'dark', 'hc']) {
+    const ms = results.filter((r) => r.marks && r.at.split('-')[1] === t).flatMap((r) => r.marks.map((m) => ({ ...m, at: `${r.state} ${r.at}` })));
+    const low = ms.filter((m) => m.ratio < 3);
+    const worst = ms.reduce((w, m) => (!w || m.ratio < w.ratio ? m : w), null);
+    check(A, `${t}: every limit mark (pass, fail) is 3:1 or more against its tile and the strip (${ms.length} marks in the limits, collapsed and meter states)`, ms.length > 0 && low.length === 0 && ms.some((m) => m.verdict === 'pass') && ms.some((m) => m.verdict === 'fail'),
+      low.length ? low.slice(0, 4).map((m) => `${m.at} ${m.id} ${m.verdict} ${m.mark} on ${m.bg} ${m.ratio}:1`).join(' || ') : worst ? `worst ${worst.ratio}:1 (${worst.verdict} ${worst.mark} on ${worst.bg}, ${worst.at})` : 'no marks');
+  }
   note(A, 'axe: moderate and minor violations (scans per rule)', minor.size ? [...minor].map(([k, m]) => `${k} ${m.n} (${[...m.states].join(' ')}; ${m.where})`).join(' || ') : 'none');
   note(A, 'axe: scans', `${results.length} (${results.filter((r) => r.error).length} could not be made)`);
 }
@@ -211,6 +231,7 @@ async function tabWalk(page, state, reached, { fromTop = false, inside = (f) => 
   if (fromTop) await page.evaluate(() => { const t = document.createElement('span'); t.tabIndex = -1; t.dataset.a11yStart = ''; document.body.prepend(t); t.focus(); window.scrollTo(0, 0); });
   const stops = [];
   await page.evaluate(installRingProbe);
+  await page.evaluate(installColour);
   for (let i = 0; i < max; i++) {
     await page.keyboard.press('Tab');
     if (fromTop && i === 0) await page.evaluate(() => document.querySelector('[data-a11y-start]')?.remove());
@@ -220,7 +241,7 @@ async function tabWalk(page, state, reached, { fromTop = false, inside = (f) => 
     if (k && stops.length > 2 && k === stops[0].key) break; // round again (a walk inside a region that wraps)
     if (k && !reached.has(k)) reached.set(k, state);
     for (const sk of f.steps) if (!reached.has(sk)) reached.set(sk, `${state} (arrows)`);
-    stops.push({ key: k, ...f });
+    stops.push({ key: k, ...f, rm: await page.evaluate(ringMeasure) });
     if (f.tabs > 1) {
       for (let j = 1; j < f.tabs; j++) {
         await page.keyboard.press('ArrowRight');
@@ -228,7 +249,7 @@ async function tabWalk(page, state, reached, { fromTop = false, inside = (f) => 
         const g = await page.evaluate(focusInfo);
         const tk = await keyOf(page);
         if (tk && !reached.has(tk)) reached.set(tk, `${state} (arrows)`);
-        stops.push({ key: tk, ...g, arrow: true });
+        stops.push({ key: tk, ...g, arrow: true, rm: await page.evaluate(ringMeasure) });
       }
       await page.keyboard.press('ArrowRight'); // back to the tab it started on
       await page.waitForTimeout(60);
@@ -278,6 +299,13 @@ async function walkThemes(browser, base) {
       const missing = stops.filter((s) => s.ring !== 'own' && s.ring !== 'parent' && s.region !== 'outside');
       check(A, `${theme}: every Tab stop of the page shows its focus ring (${stops.length} stops, the tabs' arrows included)`, stops.length > 60 && missing.length === 0,
         missing.length ? missing.slice(0, 6).map((s) => `${s.key ?? s.tag} (${s.region})`).join(', ') : `${stops.filter((s) => s.ring === 'parent').length} drawn on their parent`);
+      // U6b-2a: WCAG 1.4.11, the ring against what it is drawn on, at every stop with a ring.
+      const ringed = stops.filter((s) => s.region !== 'outside' && (s.ring === 'own' || s.ring === 'parent'));
+      const low = ringed.filter((s) => !ringOf(s) || ringOf(s).ratio < 3);
+      const worst = ringed.filter(ringOf).reduce((w, s) => (!w || ringOf(s).ratio < ringOf(w).ratio ? s : w), null);
+      check(A, `${theme}: every focus ring is 3:1 or more against its background (${ringed.length} stops)`, ringed.length > 60 && low.length === 0,
+        low.length ? low.slice(0, 5).map((s) => `${s.key ?? s.tag} ${ringOf(s) ? `${ringOf(s).ring} on ${ringOf(s).bg} ${ringOf(s).ratio}:1` : 'not measured'}`).join(', ')
+          : worst ? `worst ${ringOf(worst).ratio}:1 (${worst.key ?? worst.tag}, ${ringOf(worst).ring} on ${ringOf(worst).bg})` : 'no ring measured');
       if (theme === 'light') {
         const seq = stops.filter((s) => !s.arrow && ORDER.includes(s.region)).map((s) => s.region);
         const runs = seq.filter((r, i) => r !== seq[i - 1]);

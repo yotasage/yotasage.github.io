@@ -404,8 +404,9 @@ Split in three before it started (page steps reach 250–430k tokens):
   - **U6b-2: contrast and the NB matrix.** Split in two before it started (2026-12-09): **U6b-2a** the contrast
     ratios (the first half of the done-when below; axe's colour-contrast NOTE in area `a11y` becomes a check) and
     **U6b-2b** the NB matrix (the second half), with the Theory's window table that scrolls sideways at 390 px
-    (notes-U6a-2.md) and BL310. Contrast ratios in Dark, Light and High Contrast as the plotter's U6b,
-    covering the strip, its limits, the collapsed tab and the meter view, and the selected starter button in Light; the
+    (notes-U6a-2.md) and BL310. **U6b-2a done** ([notes-U6b-2a.md](notes-U6b-2a.md)): axe's colour contrast 0 in
+    219 scans of the three themes, every focus ring and limit mark at 3:1 or more. Contrast ratios in Dark, Light
+    and High Contrast as the plotter's U6b, covering the strip, its limits, the collapsed tab and the meter view, and the selected starter button in Light; the
     screenshot matrix in NB looked through. **Done when:** every text and focus-ring pair meets its ratio (4.5:1 text,
     3:1 large text and non-text) in the three themes, and the NB matrix shows nothing cut off or overlapping.
     **U6 done.**

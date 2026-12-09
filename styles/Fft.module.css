@@ -79,7 +79,8 @@
 
 .input:focus,
 .select:focus {
-  outline: 2px solid color-mix(in srgb, var(--pl-accent) 45%, transparent);
+  /* U6b-2a: the full focus colour (its 45% tint was 1.8:1 on the panel in Light, 2.6:1 in Dark). */
+  outline: 2px solid var(--pl-focus);
   border-color: var(--pl-accent);
 }
 
@@ -108,12 +109,13 @@
 .btnPrimary {
   background: var(--pl-accent);
   border-color: var(--pl-accent);
-  color: var(--pl-on-accent);
+  /* U6b-2a: the theme's ink on the accent (white was 2.1:1 on Dark's light blue and 1.3:1 on High Contrast's yellow). */
+  color: var(--pl-accent-ink);
 }
 
 .btnPrimary:hover {
   opacity: 0.92;
-  color: var(--pl-on-accent);
+  color: var(--pl-accent-ink);
 }
 
 .btnSmall {

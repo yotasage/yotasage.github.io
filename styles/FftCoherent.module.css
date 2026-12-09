@@ -216,7 +216,7 @@
   padding: 0 5px;
   border-radius: 999px;
   background: var(--pl-accent);
-  color: var(--pl-on-accent);
+  color: var(--pl-accent-ink); /* U6b-2a: the theme's ink on the accent, as .btnPrimary */
   font-family: var(--pl-font);
   font-size: 0.62rem;
   font-weight: 600;

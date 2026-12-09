@@ -18,6 +18,27 @@
   font-family: var(--pl-font);
 }
 
+/* U6b-2a (design.md §2): text at 4.5:1 in Light. The page's accent and the state colours are lighter than that on the
+   studio's panels and tints (accent #0284c7 on white 4.1:1 and on its tint 3.6:1, good #059669 3.8:1, warn #d97706
+   3.2:1, bad #dc2626 on its tint 3.8:1), so inside the shell each moves towards the ink, hue kept (as withContrast in
+   lib/plotter/contrast.ts), the smallest step that keeps 4.5:1 on the well's hover (#e4eaf4) and on its own tint:
+   accent #056ba3, good #07785a, warn #9a5911, bad #bf2427. The shell keeps the site's values as --fft-*; its children
+   read the moved ones (a custom property cannot name itself). The focus ring keeps the site's accent (3:1 is its bar).
+   Dark and High Contrast keep the site's colours. */
+:global(html[data-ds-theme='light']) .shell {
+  --fft-accent: var(--pl-accent);
+  --fft-good: var(--pl-good);
+  --fft-warn: var(--pl-warn);
+  --fft-bad: var(--pl-bad);
+}
+
+:global(html[data-ds-theme='light']) .shell > * {
+  --pl-accent: color-mix(in srgb, var(--fft-accent) 77%, var(--pl-ink));
+  --pl-good: color-mix(in srgb, var(--fft-good) 76%, var(--pl-ink));
+  --pl-warn: color-mix(in srgb, var(--fft-warn) 69%, var(--pl-ink));
+  --pl-bad: color-mix(in srgb, var(--fft-bad) 86%, var(--pl-ink));
+}
+
 /* ---- Title bar ---- */
 .titleBar {
   position: relative;
