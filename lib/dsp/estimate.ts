@@ -6,7 +6,7 @@
 import { quietFft } from './fft';
 import { FFT_N } from './limits';
 import { measureTone, windowResponse, type ToneMetrics } from './metrics';
-import { medianFactor, medianInPlace } from './noise';
+import { medianFactor, medianInPlace, spurThreshold } from './noise';
 import { sineFit4, type SineFit } from './tone';
 import { dtftMag, fitToneBin } from './windowFacts';
 
@@ -42,7 +42,7 @@ export interface ToneEstimate {
   noisePower: number;
   nu: number;
   enbw: number;
-  /** D7: leakage 20 dB under the noise or δ within 3σ, and 1 − sinc²δ ≤ 1 % (U7d). */
+  /** D7: leakage 20 dB under the noise or δ within 3σ, and 1 − sinc²δ ≤ 1 % (U7d), and the peak above the noise (U7e). */
   coherent: boolean;
   coherentBy: 'leakage' | 'offset' | null;
   delta: number;
@@ -100,17 +100,22 @@ export function estimateTone(s: SpectrumFacts, record: Float64Array | null, hint
   // D7: coherent iff the rectangular window's leakage is 20 dB under the noise or the offset within 3σ, and (U7d) the
   // tone's own one-bin loss 1 − sinc²δ is at most 1 % (|δ| ≤ 0.0551 bin): a tone under the total noise otherwise
   // passed the leakage bound at any δ and was read at the integer bin, from one rectangular bin (BL320, BL321).
+  // BL325 (U7e): and only a tone that stands clearly above the noise, its peak bin over the floor by D11's spur factor
+  // (one false alarm in 1000 records over the band's bins), so the largest bin of a record with no tone is never called
+  // coherent. σ_δ is the averaged spectrum's: a Welch average of ν/2 periodograms knows the offset √(ν/2) times better
+  // than one segment (ν = 2 for one DFT: unchanged).
   const pn = (floor * n1) / 2;
   const kr = Math.round(binFit);
   const delta = binFit - kr;
   const snr = signalPower / pn;
-  const sigmaDelta = Math.sqrt((3 * s.enbwBins) / (Math.PI * Math.PI * Math.max(1e-300, snr) * n1));
+  const sigmaDelta = Math.sqrt((3 * s.enbwBins) / (Math.PI * Math.PI * Math.max(1e-300, snr) * n1 * Math.max(1, s.nu / 2)));
+  const stands = p[k0] > spurThreshold(s.nu, band[1] - band[0] + 1, s.enbwBins) * floor;
   const x = Math.PI * delta;
   const sinc = x === 0 ? 1 : Math.sin(x) / x;
   const leak = Math.max(0, 1 - sinc * sinc);
   const byLeak = signalPower * leak <= 0.01 * pn;
   const byOffset = Math.abs(delta) <= Math.max(3 * sigmaDelta, 1e-9);
-  const coherent = (byLeak || byOffset) && leak <= 0.01 && kr >= 1;
+  const coherent = (byLeak || byOffset) && leak <= 0.01 && kr >= 1 && stands;
   const fitRec = record ? (record.length > FFT_N.max ? record.subarray(0, FFT_N.max) : record) : null;
   const fit = fitRec ? sineFit4(fitRec, (binFit * fitRec.length) / n1) : null;
   let f0Bins: number;

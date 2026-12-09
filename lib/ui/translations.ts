@@ -55,6 +55,8 @@ import { en as fftResultsEn } from './i18n/fftResults';
 import { nb as fftResultsNb } from './i18n/fftResultsNb';
 import { en as fftChecksEn } from './i18n/fftChecks';
 import { nb as fftChecksNb } from './i18n/fftChecksNb';
+import { en as fftCheckTextEn } from './i18n/fftCheckText';
+import { nb as fftCheckTextNb } from './i18n/fftCheckTextNb';
 import { en as fftStripEn } from './i18n/fftStrip';
 import { nb as fftStripNb } from './i18n/fftStripNb';
 import { en as fftStripViewEn } from './i18n/fftStripView';
@@ -184,6 +186,7 @@ export const en = {
   ...fftMarkersEn,
   ...fftResultsEn,
   ...fftChecksEn,
+  ...fftCheckTextEn,
   ...fftStripEn,
   ...fftStripViewEn,
   ...fftSetupEn,
@@ -316,6 +319,7 @@ export const nb: Record<TranslationKey, string> = {
   ...fftMarkersNb,
   ...fftResultsNb,
   ...fftChecksNb,
+  ...fftCheckTextNb,
   ...fftStripNb,
   ...fftStripViewNb,
   ...fftSetupNb,

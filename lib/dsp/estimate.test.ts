@@ -92,3 +92,34 @@ describe('lib/dsp/estimate: D7 with the one-bin loss bound (U7d)', () => {
     assert.ok(Math.abs(est.delta) <= 0.0551);
   });
 });
+
+/** A seed whose weak peak lands within 0.0551 bin of the grid (δ −0.045), so the old rule called it coherent. */
+const SEED = 62;
+
+describe('lib/dsp/estimate: no coherent claim without a tone above the noise (U7e, BL325)', () => {
+  const n = 1 << 14;
+  const kc = 3001;
+
+  it('a peak 9 dB over the floor per bin, on the grid, is not called coherent; 30 dB over it is', () => {
+    // Per-bin ratio P[k0]/floor = A²·N/(4σ²·ENBW) with Kaiser 30's ENBW ≈ 2.4 bins.
+    const ampFor = (db: number) => Math.sqrt((4 * 2.4 * 10 ** (db / 10)) / n);
+    const weak = record(n, kc, ampFor(9), 1, SEED);
+    const w = estimateTone(facts(weak), weak, kc);
+    assert.ok(Math.abs(w.delta) <= 0.0551, `δ ${w.delta}: the old rule would have called it coherent`);
+    assert.equal(w.coherent, false);
+    const strong = record(n, kc, ampFor(30), 1, SEED);
+    const s = estimateTone(facts(strong), strong, kc);
+    assert.equal(s.coherent, true, `δ ${s.delta}`);
+  });
+
+  it('σ_δ on a Welch average is one segment’s over √(ν/2)', () => {
+    const x = record(n, kc + 0.3, Math.sqrt((4 * 2.4 * 1000) / n), 1, 5);
+    const f = facts(x);
+    const sigma = (e: ReturnType<typeof estimateTone>, half: number) =>
+      Math.sqrt((3 * e.enbw) / (Math.PI * Math.PI * (e.signalPower / e.noisePower) * n * half));
+    const one = estimateTone(f, x, null);
+    const avg = estimateTone({ ...f, nu: 32 }, x, null);
+    assert.ok(Math.abs(one.sigmaDelta / sigma(one, 1) - 1) < 1e-12, `one DFT ${one.sigmaDelta}`);
+    assert.ok(Math.abs(avg.sigmaDelta / sigma(avg, 16) - 1) < 1e-12, `ν 32 ${avg.sigmaDelta}`);
+  });
+});

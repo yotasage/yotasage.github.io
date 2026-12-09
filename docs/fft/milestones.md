@@ -448,7 +448,7 @@ Split in three before it started (page steps reach 250–430k tokens):
   and f₂ (upper), not f₀ and f₁; no harmonic marks are counted from one tone of a pair (the IMD products are what is
   marked); a unit test on the Two-Tone example. Research: [notes-U7d-research.md](notes-U7d-research.md) (cause: the
   `byLeak` rule in `lib/dsp/estimate.ts:109`; fix `leak <= 0.01`).
-- **U7e: a kept band that hides the tone (page; owner, 2026-12-09).** The owner's session kept an analysis band of
+- **U7e: a kept band that hides the tone (page; owner, 2026-12-09). Done** ([notes-U7e.md](notes-U7e.md)). The owner's session kept an analysis band of
   0–100.77 kHz across datasets (A4), so 12-bit ADC, SPICE var-step, Two-Tone and 4-ch interleaved, whose tones lie
   above it, read f₀ from the noise (SNR −17.9 dB). A starter example applies its own setup, its band (or none)
   included; a check says when the band leaves out the record's strongest tone, with "Clear the band" and "Widen to

@@ -574,10 +574,13 @@ async function chosenTabs(browser, base) {
           await page.waitForSelector('[data-testid=fft-theory-content]', { timeout: 15_000 });
         }
         await frames(page, 2);
-        const m = await page.evaluate((x) => {
+        // U7e: read after the tab's own transitions end (PillTabs' 0.14 s on the border and fill): two frames after a
+        // click caught the Light Theory border mid-way at 2.59:1 once in U7d's whole run.
+        const m = await page.evaluate(async (x) => {
           const { rgba, over, bgOf, ratio } = window.__col;
           const el = document.querySelector(`[data-testid=fft-ws-tab-${x}]`);
           if (el?.getAttribute('aria-selected') !== 'true') return null;
+          await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => null)));
           const well = bgOf(el.parentElement);
           const fill = bgOf(el);
           return { fill: ratio(fill, well), border: ratio(over(rgba(getComputedStyle(el).borderTopColor), well), well) };

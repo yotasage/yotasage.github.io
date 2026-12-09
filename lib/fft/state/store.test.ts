@@ -192,6 +192,34 @@ describe('undo history (D20)', () => {
     assert.equal(s.history.present.setup.fs, 48000);
   });
 
+  it('a starter example takes its own band and defaults, one entry; a file keeps the visitor’s band (U7e)', () => {
+    const ex = metaOf(fakeDataset('preset-two-tone', 4096, 1e8), 'preset', 'two-tone');
+    ex.defaults.twoTone = true;
+    ex.defaults.fullScale = 1.5;
+    let s = createFftState();
+    s = reduceFft(s, { type: 'openDataset', meta: META_A });
+    s = reduceFft(s, { type: 'setup', patch: { band: [0, 100.77e3], window: 'hann', fullScale: 3 } });
+    s = reduceFft(s, { type: 'openDataset', meta: META_B });
+    assert.deepEqual(s.history.present.setup.band, [0, 100.77e3], 'a file keeps the band (D18)');
+    const entries = s.history.past.length;
+    s = reduceFft(s, { type: 'openDataset', meta: ex });
+    assert.equal(s.history.past.length, entries + 1);
+    let d = s.history.present;
+    assert.equal(d.setup.band, null, 'the example’s own band');
+    assert.equal(d.setup.twoToneMode, true);
+    assert.equal(d.setup.fullScale, 1.5);
+    assert.equal(d.setup.window, 'hann', 'what the example does not set stays the visitor’s');
+    assert.ok(!d.owned.includes('band') && !d.owned.includes('fullScale') && d.owned.includes('window'));
+    s = reduceFft(s, { type: 'selectDataset', id: 'a' });
+    assert.equal(s.history.present.setup.band, null, 'the band is no longer the visitor’s');
+    s = reduceFft(s, { type: 'undo' });
+    s = reduceFft(s, { type: 'undo' });
+    d = s.history.present;
+    assert.equal(d.datasets.activeId, 'b');
+    assert.deepEqual(d.setup.band, [0, 100.77e3]);
+    assert.ok(d.owned.includes('band'));
+  });
+
   it('names every dataset the history refers to, so their samples stay', () => {
     let s = createFftState();
     s = reduceFft(s, { type: 'openDataset', meta: META_A });

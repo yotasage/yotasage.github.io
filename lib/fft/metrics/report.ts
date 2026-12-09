@@ -1,4 +1,4 @@
-// Diagnostic checks C1–C12 (numbers in their parameters by lib/fft/format.ts). Each check carries its parameters and, where one setting fixes what
+// Diagnostic checks C1–C12 and C16 (numbers in their parameters by lib/fft/format.ts). Each check carries its parameters and, where one setting fixes what
 // it found, that setting as an action id (CheckAction) the page can offer as a button. C1 and C10 follow D7 and the
 // leakage-limited rule of docs/fft/notes-A2a.md §3–§4; the figures of merit are built in metricsList.ts.
 
@@ -27,6 +27,8 @@ export interface ChecksInput {
   toneBins: [number, number];
   dcEnd: number;
   binsLen: number;
+  /** The analysis band's first and last bin (U7e, C16). */
+  bandBins: [number, number];
   /** D7's offset from the nearest bin and the rectangular window's leakage there (dBc). */
   deltaBins: number;
   leakageDbc: number;
@@ -87,9 +89,61 @@ function coherenceChecks(p: ChecksInput, checks: CheckResult[]): void {
   }
 }
 
-/** Evaluates diagnostics C1–C12 without ever hiding metrics. */
+/** Up (or down) to two significant figures: a band edge the visitor can read. */
+function round2(v: number, up: boolean): number {
+  if (!(v > 0)) return 0;
+  const step = 10 ** (Math.floor(Math.log10(v)) - 1);
+  return (up ? Math.ceil(v / step - 1e-9) : Math.floor(v / step + 1e-9)) * step;
+}
+
+/**
+ * C16 (U7e, D7/D9): a typed band leaves out the record's strongest tone when the largest bin past DC outside the band
+ * stands more than 20 dB over the largest bin in it; the tone measured is then the band's noise or a skirt. Its fixes
+ * (lib/fft/checkFixes.ts): no band, or the band widened to the tone with its lobe and a margin, edges at two figures.
+ */
+function bandCheck(p: ChecksInput): CheckResult | null {
+  const band = p.setup.band;
+  if (!band) return null;
+  const pw = p.spectrum.power;
+  const [b0, b1] = p.bandBins;
+  let inMax = 0;
+  let outMax = 0;
+  let k1 = -1;
+  for (let k = p.dcEnd + 1; k < pw.length; k++) {
+    const v = pw[k];
+    if (k >= b0 && k <= b1) {
+      if (v > inMax) inMax = v;
+    } else if (v > outMax) {
+      outMax = v;
+      k1 = k;
+    }
+  }
+  if (k1 < 0 || !(outMax > 100 * inMax)) return null;
+  const df = p.spectrum.df;
+  const margin = Math.max(3, Math.ceil((p.toneBins[1] - p.toneBins[0]) / 2)) + 2;
+  const lo = k1 < b0 ? Math.max(0, Math.min(band[0], round2((k1 - margin) * df, false))) : band[0];
+  const hi = k1 > b1 ? Math.min(p.spectrum.nyquist, Math.max(band[1], round2((k1 + margin) * df, true))) : band[1];
+  return {
+    id: 'C16',
+    level: 'warn',
+    name: 'band-hides-tone',
+    params: {
+      f: fmtSi(k1 * df, 'Hz', 4),
+      lo: fmtSi(band[0], 'Hz', 5),
+      hi: fmtSi(band[1], 'Hz', 5),
+      db: r1(Math.min(400, 10 * Math.log10(outMax / Math.max(1e-300, inMax)))),
+      toneHz: k1 * df,
+      wideLo: lo,
+      wideHi: hi,
+    },
+  };
+}
+
+/** Evaluates diagnostics C1–C16 without ever hiding metrics; C16 (the band hides the tone) first, as it explains the rest. */
 export function buildDiagnosticsChecks(p: ChecksInput): CheckResult[] {
   const checks: CheckResult[] = [];
+  const band = bandCheck(p);
+  if (band) checks.push(band);
   coherenceChecks(p, checks);
   if (p.toneBins[0] <= p.dcEnd + 1 || p.toneBins[1] >= p.binsLen - 2) {
     checks.push({ id: 'C2', level: 'warn', params: { bin: p.tone.bin, nyquistBin: p.binsLen - 1 } });

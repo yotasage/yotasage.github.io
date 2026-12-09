@@ -22,7 +22,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   that does not fit beside it goes under it; at 200 px nothing is cut in English or Norwegian. `ResultsListProps`.
 - [ChecksList.tsx](../../components/Fft/ChecksList.tsx) (U4c-1, D37, P18): `fft-checks`, the count `fft-checks-count` in words, each
   `fft-check` (`data-check` id, `data-level`) with its level and finding in words, then `fft-check-fix` (`data-fix`,
-  worded as its undo entry; lib/fft/checkFixes.ts; C1/C10's coherent N through `onSnap`) or `fft-check-look`; `fft-check-applied`.
+  worded as its undo entry; lib/fft/checkFixes.ts `checkFixes`, two for C16 (U7e); C1/C10's coherent N through `onSnap`) or `fft-check-look`; `fft-check-applied`.
+  U7e (B-JS): the sentences, fixes and looks (`lib/ui/i18n/fftCheckText.ts`, registered by `lib/ui/i18nRegister/fftCheckText.ts`) load after the first paint (`useCheckWords`; `FftLazyLoading` until then); CompareDock imports the register.
   `checkWords(params)` (exported in U5b-2 for CompareDock's Checks column).
 - [AppliedNote.tsx](../../components/Fft/AppliedNote.tsx) (U4c-1): `useApplied()` (`mark()` after a dispatch; `shown` while that
   entry is the last) and the line "Changed: …" (`fft.fix.applied`).

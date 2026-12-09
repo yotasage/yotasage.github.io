@@ -49,13 +49,13 @@ async function openFile(page, name) {
  * One fix: its button on check `id` (fix `fix`), the setting read by `read` before, after and after Undo, and `want`
  * judging the change. The check must be cleared by the click and back after one Undo.
  */
-async function fixCase(page, { label, id, fix, read, want }) {
+export async function fixCase(page, { label, id, fix, read, want, area = A }) {
   const row = rowOf(page, id);
   await waitFor(page, async () => (await row.count()) > 0, 20_000);
   const btn = row.locator(`[data-testid=fft-check-fix][data-fix="${fix}"]`);
   const has = (await btn.count()) === 1;
   if (!has) {
-    check(A, `${label}: ${id} offers its fix`, false, `checks ${(await page.evaluate(() => [...document.querySelectorAll('[data-testid=fft-check]')].map((c) => `${c.dataset.check}:${c.querySelector('[data-fix]')?.dataset.fix ?? '-'}`).join(' ')))}`);
+    check(area, `${label}: ${id} offers its fix`, false, `checks ${(await page.evaluate(() => [...document.querySelectorAll('[data-testid=fft-check]')].map((c) => `${c.dataset.check}:${c.querySelector('[data-fix]')?.dataset.fix ?? '-'}`).join(' ')))}`);
     return;
   }
   const words = ((await btn.textContent()) ?? '').trim();
@@ -74,7 +74,7 @@ async function fixCase(page, { label, id, fix, read, want }) {
   const restored = await read(page);
   const noteGone = (await page.locator('[data-testid=fft-check-applied]').count()) === 0;
   const ok = cleared && want(before, after) && note.includes(words) && undoTitle === `Undo ${words}` && back && restored === before && noteGone;
-  check(A, `${label}: "${words}" clears ${id} and changes its setting; the change is said and is one undo entry, and one Undo brings both back (P18)`, ok,
+  check(area, `${label}: "${words}" clears ${id} and changes its setting; the change is said and is one undo entry, and one Undo brings both back (P18)`, ok,
     `"${before}" → "${after}" → undo "${restored}"; cleared ${cleared}, back ${back}; note "${note}"; undo "${undoTitle}"; note gone ${noteGone}`);
 }
 

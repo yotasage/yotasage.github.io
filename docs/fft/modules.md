@@ -49,7 +49,7 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   `windowShortName` (moved from layout.ts). Locale-free. Data exports (CSV, JSON) do not use it. Test
   `format.test.ts`.
 - [checkFixes.ts](../../lib/fft/checkFixes.ts) (U4c-1, D37, P18): `checkFix(check, ctx)` the one setting that clears a check
-  (C1, C10, C5, C6, C8, C13) or null, `coherentN` (nearest N from N/2 with whole cycles by D7's rule, through
+  (C1, C10, C5, C6, C8, C13) or null, U7e's `checkFixes(check, ctx)` (every fix: C16's "band-clear" and "band-widen" from the check's `wideLo`/`wideHi`), `coherentN` (nearest N from N/2 with whole cycles by D7's rule, through
   dsp/coherent.ts), `snapN` (that, else the cycles rounded), `analysisFs`, `FixId`, `CheckFix`, `FixContext`. Test
   `checkFixes.test.ts` (each fix re-analysed clears its check; the named undo labels).
 - [plotSummary.ts](../../lib/fft/plotSummary.ts) (2.7, U6b-1, P37): the plot's text alternative (`plotSummary`:
@@ -206,7 +206,7 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
 - [metrics/twoTone.ts](../../lib/fft/metrics/twoTone.ts) (4.5): `twoToneStage` (second tone, IMD2, IMD3, OIP3, IIP3 by
   region power), `interleaveStage` (offset and gain/timing spurs by region power, notes-A2a §8).
 - [metrics/report.ts](../../lib/fft/metrics/report.ts) (6.4): `ChecksInput`, `buildDiagnosticsChecks` (numbers in params by format.ts; `formatSi` replaced by `fmtSi` in U4a)
-  (C1–C12, C14 resampled record cut, C15 anti-alias filter; C1 by D7, info unless C10 fires; C10 is "leakage-limited" with `limitDb`; each check with `name` and, where a
+  (C1–C12, C14 resampled record cut, C15 anti-alias filter, U7e's C16 `band-hides-tone` first (D44: the largest bin past DC outside a typed band > 20 dB over the band's, `bandBins` in the input; params `f`, `lo`, `hi`, `db`, `toneHz`, `wideLo`, `wideHi`); C1 by D7, info unless C10 fires; C10 is "leakage-limited" with `limitDb`; each check with `name` and, where a
   setting fixes it, an `action` id: `CheckAction` in types.ts).
 - [metrics/metricsList.ts](../../lib/fft/metrics/metricsList.ts) (17.1; U6a-1: each metric's `words`, `fft.m.*` keys with their formatted values beside the English the exports keep): `MetricsListInput`, `buildMetricsList` (the
   grouped figures of merit; SNR "> 250 (no noise in the record)", SFDR "> X (no spur above the noise)" (U7b, BL312: its words "> X" with "No spur above the noise" first in the sub-line), HD "≤" under the

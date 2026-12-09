@@ -88,7 +88,7 @@ when it passed 40 kB (every line kept):
   U6a-1: `fft.results.*` (moved from fft.ts), `fft.table.*` (the Harmonics and Spurs tables' headers, also the stacked
   rows' `data-label`, and a harmonic's overlap) and `fft.m.*` (the metrics' labels, values, units and sub-lines that are
   words: `MetricValue.words`, said by `metricText`).
-- [lib/ui/i18n/fftChecks.ts](../../lib/ui/i18n/fftChecks.ts) (U4c-1): `fft.checks.*` counts and levels, `fft.fix.*`, `fft.look.C1`–`C15`, `fft.coh.home`; NB in fftChecksNb.ts. U6a-1: the rest of `fft.checks.*` from fft.ts.
+- [lib/ui/i18n/fftChecks.ts](../../lib/ui/i18n/fftChecks.ts) (U4c-1): `fft.checks.*` counts, levels, title, `fft.fix.applied`, `fft.coh.home`; NB in fftChecksNb.ts. U7e: `fft.checks.C*`, `fft.fix.*` and `fft.look.*` moved to [fftCheckText.ts](../../lib/ui/i18n/fftCheckText.ts) (NB fftCheckTextNb.ts), off the first load (ChecksList).
 - [lib/ui/i18n/fftStrip.ts](../../lib/ui/i18n/fftStrip.ts) (U4d-1, D38): the headline strip's first-load words: the rail
   pins (`fft.strip.pin|unpin`), the figures' and presets' names (`fft.strip.fig.*`, `fft.strip.preset.*`), the units and
   the undo labels `fft.undo.strip*`; NB in fftStripNb.ts. [fftStripView.ts](../../lib/ui/i18n/fftStripView.ts): the strip's

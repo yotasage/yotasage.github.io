@@ -26,6 +26,7 @@ import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
 import plotCss from '../../styles/FftPlot.module.css';
 import '../../lib/ui/i18nRegister/fftCompare';
+import '../../lib/ui/i18nRegister/fftCheckText';
 
 export interface CompareDockProps {
   rows: CompareRow[];

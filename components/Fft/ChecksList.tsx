@@ -1,18 +1,19 @@
 // U4c-1 (P18, D37): the checks in words. The header counts them in words, each check says its level in words (its id
 // stays in `data-check` for the harness and in the results exports) and what it found, then either a button that
-// applies the one setting that clears it (lib/fft/checkFixes.ts; one undo entry worded with its change, said under the
+// applies the one setting that clears it (lib/fft/checkFixes.ts; C16 has two, U7e; one undo entry worded with its change, said under the
 // header while it is the last entry, AppliedNote) or, when no single setting does, what to look at (`fft.look.<id>`).
 // The coherence fix uses the coherence home's own Snap (`onSnap`), so both give the same N.
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { AnalysisResult } from '../../lib/fft/types';
 import type { TranslationKey } from '../../lib/ui/translations';
 import { useI18n } from '../../lib/ui/i18n';
 import { fmtParams, windowShortName, type NameWords } from '../../lib/fft/format';
-import { checkFix, type CheckFix } from '../../lib/fft/checkFixes';
+import { checkFixes, type CheckFix } from '../../lib/fft/checkFixes';
 import { whatLabel } from '../../lib/fft/state/history';
 import { selectActiveDataset } from '../../lib/fft/state/store';
 import { undoText, useStore } from './fftStore';
 import AppliedNote, { useApplied } from './AppliedNote';
+import { FftLazyLoading } from './lazy';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
 
@@ -21,6 +22,23 @@ import r from '../../styles/FftPanels.module.css';
 export function checkWords(params: Record<string, string | number> | undefined, words?: NameWords): Record<string, string | number> | undefined {
   const p = fmtParams(params);
   return p && typeof p.window === 'string' ? { ...p, window: windowShortName(p.window, null, words) } : p;
+}
+
+let wordsLoad: Promise<unknown> | null = null;
+
+/** U7e (B-JS): the checks' sentences, fixes and looks (lib/ui/i18n/fftCheckText.ts), fetched once after the first paint. */
+function useCheckWords(): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    // @ts-expect-error TS2835: our own files need no extension for Turbopack (components/Fft/lazy.tsx).
+    wordsLoad ??= import('../../lib/ui/i18nRegister/fftCheckText');
+    wordsLoad.then(() => live && setReady(true));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return ready;
 }
 
 export interface ChecksListProps {
@@ -33,17 +51,18 @@ export default function ChecksList({ result, onSnap }: ChecksListProps) {
   const { t } = useI18n();
   const store = useStore();
   const { shown, mark } = useApplied();
+  const ready = useCheckWords();
   // The fixes from the analysis and the setup it ran with (a new analysis follows every change of the setup).
   const fixes = useMemo(() => {
     const st = store.getState();
     const doc = st.history.present;
     const ctx = { result, setup: doc.setup, signal: doc.signal, rows: selectActiveDataset(st)?.rows ?? 0 };
-    return result.checks.map((c) => {
-      const fix = checkFix(c, ctx);
-      if (!fix) return null;
-      const after = { ...doc, setup: { ...doc.setup, ...fix.setup }, signal: { ...doc.signal, ...fix.signal } };
-      return { fix, label: whatLabel(`fft.fix.${fix.id}`, doc, after) };
-    });
+    return result.checks.map((c) =>
+      checkFixes(c, ctx).map((fix) => {
+        const after = { ...doc, setup: { ...doc.setup, ...fix.setup }, signal: { ...doc.signal, ...fix.signal } };
+        return { fix, label: whatLabel(`fft.fix.${fix.id}`, doc, after) };
+      }),
+    );
   }, [result, store]);
 
   const apply = (fix: CheckFix) => {
@@ -69,6 +88,8 @@ export default function ChecksList({ result, onSnap }: ChecksListProps) {
         <div className={`${styles.checkItem} ${styles.checkInfo}`} data-testid="fft-check-none">
           <span>{t('fft.checks.allClear')}</span>
         </div>
+      ) : !ready ? (
+        <FftLazyLoading />
       ) : (
         <div className={styles.checkList}>
           {result.checks.map((chk, idx) => {
@@ -80,16 +101,19 @@ export default function ChecksList({ result, onSnap }: ChecksListProps) {
                 <span className={`${styles.checkLevel} ${levelCls}`}>{t(`fft.checks.level.${chk.level}`)}</span>
                 <div className={styles.checkBody}>
                   <span>{t(`fft.checks.${chk.id}` as TranslationKey, checkWords(chk.params, t))}</span>
-                  {f ? (
-                    <button
-                      type="button"
-                      className={`${styles.btn} ${styles.btnSmall} ${styles.checkFix}`}
-                      data-testid="fft-check-fix"
-                      data-fix={f.fix.id}
-                      onClick={() => apply(f.fix)}
-                    >
-                      {undoText(f.label, t)}
-                    </button>
+                  {f.length ? (
+                    f.map((x) => (
+                      <button
+                        key={x.fix.id}
+                        type="button"
+                        className={`${styles.btn} ${styles.btnSmall} ${styles.checkFix}`}
+                        data-testid="fft-check-fix"
+                        data-fix={x.fix.id}
+                        onClick={() => apply(x.fix)}
+                      >
+                        {undoText(x.label, t)}
+                      </button>
+                    ))
                   ) : (
                     <span className={styles.checkLook} data-testid="fft-check-look">
                       {t(`fft.look.${chk.id}` as TranslationKey)}

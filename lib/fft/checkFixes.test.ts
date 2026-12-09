@@ -8,10 +8,10 @@ import { datasetFromColumns } from './data/signal';
 import { generateBuiltinPreset, type BuiltinPresetId } from './data/presets';
 import { defaultDoc, defaultSetupFor, defaultSignalFor, metaOf } from './state/doc';
 import type { ParsedDataset, Setup, SignalDef } from './types';
-import { checkFix, coherentN, snapN, type FixId } from './checkFixes';
+import { checkFix, checkFixes, coherentN, snapN, type FixId } from './checkFixes';
 import { isPendingWhat, resolveLabel, whatLabel } from './state/history';
-import { en as checksEn } from '../ui/i18n/fftChecks';
-import { nb as checksNb } from '../ui/i18n/fftChecksNb';
+import { en as checksEn } from '../ui/i18n/fftCheckText';
+import { nb as checksNb } from '../ui/i18n/fftCheckTextNb';
 
 /** A record of `n` samples with a little seeded noise (as the harness's fixtures). */
 function file(name: string, n: number, f: (i: number) => number, noise = 1e-5): ParsedDataset {
@@ -99,8 +99,32 @@ describe('check fixes (U4c-1, P18)', () => {
     const n = snapN(b);
     assert.ok(n !== null && Math.abs((b.result.tone.cycles / 4096) * n - Math.round((b.result.tone.cycles / 4096) * n)) < 0.06, String(n));
   });
+  it('C16: a band that leaves out the strongest tone; no band, or the band widened to it, clears it (U7e)', () => {
+    const owner: [number, number] = [0, 100.77e3];
+    for (const [id, f0] of [['adc-12bit', 21.4e6], ['variable-step', 317e3], ['two-tone', 11.8e6], ['interleaved-4ch', 29.93e6]] as const) {
+      const ds = preset(id);
+      const meta = metaOf(ds, 'preset', id);
+      const a = analyse(ds, { ...defaultSetupFor(meta), band: owner });
+      const chk = a.result.checks.find((c) => c.id === 'C16');
+      assert.ok(chk, `${id}: ${a.result.checks.map((c) => c.id).join(' ')}`);
+      assert.equal(a.result.checks[0].id, 'C16', `${id} first`);
+      const fixes = checkFixes(chk, a);
+      assert.deepEqual(fixes.map((f) => f.id), ['band-clear', 'band-widen']);
+      assert.equal(fixes[0].setup?.band, null);
+      for (const fix of fixes) {
+        const r = analyzeDataset(ds, a.signal, { ...a.setup, ...fix.setup });
+        assert.ok(!r.checks.some((c) => c.id === 'C16'), `${id} ${fix.id}: ${r.checks.map((c) => c.id).join(' ')}`);
+        assert.ok(Math.abs(r.tone.refinedFreqHz / f0 - 1) < 0.01, `${id} ${fix.id}: f0 ${r.tone.refinedFreqHz}`);
+      }
+    }
+    // A band holding the tone (the ΔΣ example's own, a file's) says nothing.
+    const ds = preset('delta-sigma');
+    assert.ok(!analyse(ds, defaultSetupFor(metaOf(ds, 'preset', 'delta-sigma'))).result.checks.some((c) => c.id === 'C16'));
+    assert.ok(!analyse(file('band', 8192, sine(1013, 8192)), { band: [100e3, 200e3] }).result.checks.some((c) => c.id === 'C16'));
+  });
   it('every fix and every check has its words in English and Norwegian', () => {
-    for (const id of ['coherent', 'window-auto', 'harmonics', 'offset', 'two-tone', 'zoom']) assert.ok(`fft.fix.${id}` in checksEn && `fft.fix.${id}` in checksNb, id);
+    for (const id of ['coherent', 'window-auto', 'harmonics', 'offset', 'two-tone', 'zoom', 'band-clear', 'band-widen']) assert.ok(`fft.fix.${id}` in checksEn && `fft.fix.${id}` in checksNb, id);
+    assert.ok('fft.checks.C16' in checksEn && 'fft.checks.C16' in checksNb);
     for (let i = 1; i <= 15; i++) assert.ok(`fft.look.C${i}` in checksEn, `C${i}`);
   });
 });

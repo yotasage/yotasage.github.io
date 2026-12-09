@@ -27,7 +27,7 @@ rather than the code.
   `metrics.test.ts`.
 - [estimate.ts](../../lib/dsp/estimate.ts) (7.6, A2b-1): `SpectrumFacts` (a spectrum with its window's sums, first null,
   prototype, ν, band), `ToneEstimate`, `estimateTone(facts, record, hintBin)` (peak or ±2 bins of the typed f0, E12;
-  fitToneBin; P_s and the floor; D7, with U7d's 1 − sinc²δ ≤ 1 % (test `estimate.test.ts`); `sineFit4` on the record's first 2^20 samples), `MeasureOptions`,
+  fitToneBin; P_s and the floor; D7, with U7d's 1 − sinc²δ ≤ 1 % and U7e's peak over D11's spur factor and Welch σ_δ over √(ν/2), BL325 (test `estimate.test.ts`); `sineFit4` on the record's first 2^20 samples), `MeasureOptions`,
   `measureSpectrumTone(facts, estimate, options)` (the window's responses, then `measureTone`). The FFT tool
   (`lib/fft/metrics/tone.ts`, `measure.ts`) and the plotter's `harmonics.ts` both call these (E44).
 - [metrics.ts](../../lib/dsp/metrics.ts) (26.9, A2b-1): the tone metrics on plain arrays (notes-A2a §2–§5), for the FFT

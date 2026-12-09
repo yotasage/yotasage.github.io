@@ -139,6 +139,7 @@ function report(input: AnalysisInput, s: SpectrumStage, m: Measured, rec: Prepar
     toneBins: m.bins.signalBins,
     dcEnd: m.bins.dcEnd,
     binsLen: s.raw.power.length,
+    bandBins: [m.bins.bandStartBin, m.bins.bandEndBin],
     deltaBins: s.est.delta,
     leakageDbc: s.est.leakageDbc,
     leakage: m.leakage,

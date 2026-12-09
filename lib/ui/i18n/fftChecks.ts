@@ -1,6 +1,6 @@
-// U4c-1 (P2, P18): the FFT tool's words for the checks in words (the header's count, each level, what to look at when
-// no single setting clears a check) and their fix buttons (lib/fft/checkFixes.ts, components/Fft/ChecksList.tsx), the
-// line that says what a click changed (AppliedNote) and the coherence home's title (setup/CoherenceBox.tsx).
+// U4c-1 (P2, P18): the FFT tool's first-load words for the checks (the header's count, each level, the title), the line
+// that says what a click changed (AppliedNote) and the coherence home's title (setup/CoherenceBox.tsx). What each check
+// found, its fixes and what to look at are in fftCheckText.ts, loaded with the Checks list (U7e).
 export const en = {
   'fft.checks.none': 'All clear',
   'fft.checks.one': '1 to look at',
@@ -8,43 +8,9 @@ export const en = {
   'fft.checks.level.info': 'Note',
   'fft.checks.level.warn': 'Warning',
   'fft.checks.level.error': 'Error',
-  'fft.fix.coherent': 'Make the record coherent',
-  'fft.fix.window-auto': 'Let Auto choose the window',
-  'fft.fix.harmonics': 'Count fewer harmonics',
-  'fft.fix.offset': 'Take the DC offset off',
-  'fft.fix.two-tone': 'Measure as two tones',
-  'fft.fix.zoom': 'Keep the zoom under fs/2',
   'fft.fix.applied': 'Changed: {change}. Undo takes it back.',
-  'fft.look.C1': 'Coherent setup… under N in Record finds record lengths with whole cycles; a window with low sidelobes keeps the leakage under the noise.',
-  'fft.look.C2': 'Look at where the tone lies: a longer record moves it away from DC in bins; near fs/2 only a faster capture helps.',
-  'fft.look.C3': 'Look at the record: the converter or simulator reached its limits, or Full scale (Signal) is smaller than its range.',
-  'fft.look.C4': 'The bound comes from the record\'s own time steps; cubic resampling (Record) keeps it lowest.',
-  'fft.look.C5': 'At this f₀ and fs the harmonics fold onto the tone or onto each other; another tone frequency in the capture avoids it.',
-  'fft.look.C6': 'Offset (Signal) takes the DC off before the analysis.',
-  'fft.look.C7': 'Look for very large or very small values in the record: the spectrum\'s power does not add up to the record\'s.',
-  'fft.look.C8': 'Look at the record: is the tone there, well above the noise? Two tones are measured with Two-tone IMD mode (Band).',
-  'fft.look.C9': 'Type the converter\'s full scale in Full scale (Signal): ENOB is then referred to it, and a tone far under it shows here.',
-  'fft.look.C10': 'A window with lower sidelobes (Window) or a coherent record (Coherent setup… under N) lowers the leakage.',
-  'fft.look.C11': 'Nothing to change: figures this high are close to what the arithmetic itself can resolve.',
-  'fft.look.C12': 'Look at the record: values that were not numbers were read as 0, and the time column has gaps.',
-  'fft.look.C13': 'Set Zoom from and Zoom to (Estimator) within 0 to fs/2.',
-  'fft.look.C14': 'A shorter record keeps all of it at this rate.',
-  'fft.look.C15': 'Nothing to change: this says what the resampling did.',
   'fft.coh.home': 'Coherence',
 
   'fft.checks.title': 'Diagnostics & Warnings',
   'fft.checks.allClear': 'No sampling, clipping, or leakage warnings detected.',
-  'fft.checks.C1': 'The tone does not fit a whole number of cycles in the record, so its power spreads into nearby bins; the analysis uses the {window} window.',
-  'fft.checks.C2': 'Fundamental bin ({bin}) is too close to DC or Nyquist (bin {nyquistBin}); main-lobe leakage may bias metrics.',
-  'fft.checks.C3': 'Clipping or saturation detected: {count} samples ({pct}%) at full scale.',
-  'fft.checks.C4': 'Non-uniform time grid resampled via {method} to {fs} (est. error bound {errDb} dB rel. signal).',
-  'fft.checks.C5': 'Harmonic overlap or drift detected ({overlaps} overlaps, max drift {driftBins} bins).',
-  'fft.checks.C6': 'Large DC offset ({dc}) exceeds AC peak amplitude ({amp}); DC bins are excluded from AC power.',
-  'fft.checks.C7': 'Parseval energy check exceeded tolerance (relative error {relErr}).',
-  'fft.checks.C8': 'The fundamental is weak, or a second tone is close to it in level ({marginDb} dB above the floor).',
-  'fft.checks.C9': 'Full-scale reference missing or drive far below full scale (FS correction {corrDb} dB).',
-  'fft.checks.C10': "The {window} window's leakage (sidelobes at {sidelobeDb} dB) lies above the noise floor ({floorDbc} dBc), so it sets the SNR shown.",
-  'fft.checks.C11': 'Very high SNDR ({sndr} dB) approaches double-precision or simulator numerical floor.',
-  'fft.checks.C12': 'Input quality issue: {nonFinite} non-finite values replaced with 0 and {gaps} time-grid gaps detected.',
-  'fft.checks.C13': 'The zoom FFT range {f1} to {f2} reaches past fs/2 ({nyquist}) and was cut there: a sampled record holds nothing above it.',
 };

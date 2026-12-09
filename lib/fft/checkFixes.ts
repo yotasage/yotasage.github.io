@@ -8,7 +8,7 @@ import { FFT_N } from '../dsp/limits';
 import { nearestCoherent } from './dsp/coherent';
 
 /** What a fix changes; its words are `fft.fix.<id>`. */
-export type FixId = 'coherent' | 'window-auto' | 'harmonics' | 'offset' | 'two-tone' | 'zoom';
+export type FixId = 'coherent' | 'window-auto' | 'harmonics' | 'offset' | 'two-tone' | 'zoom' | 'band-clear' | 'band-widen';
 
 export interface CheckFix {
   id: FixId;
@@ -132,4 +132,17 @@ export function checkFix(check: CheckResult, ctx: FixContext): CheckFix | null {
     default:
       return null;
   }
+}
+
+/**
+ * Every fix of `check`: checkFix's one, or for C16 (U7e: the band leaves out the strongest tone) two, each one setting
+ * that clears it by its rule: no band, or the band widened to the tone (the engine's `wideLo`, `wideHi`).
+ */
+export function checkFixes(check: CheckResult, ctx: FixContext): CheckFix[] {
+  if (check.id === 'C16') {
+    const w: [number, number] = [Number(check.params.wideLo), Number(check.params.wideHi)];
+    return [{ id: 'band-clear', setup: { band: null } }, ...(w[1] > w[0] ? [{ id: 'band-widen' as const, setup: { band: w } }] : [])];
+  }
+  const f = checkFix(check, ctx);
+  return f ? [f] : [];
 }

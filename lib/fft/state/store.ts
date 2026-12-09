@@ -119,12 +119,21 @@ function patchOf<T extends object>(cur: T, patch: Partial<T>): T {
   return next;
 }
 
-/** The document with `meta` active: D18's carried setup, the dataset's own signal columns. */
+/** U7e: the fields a starter example sets itself (its band among them); choosing one makes them its own again. */
+const EXAMPLE_OWN: readonly (keyof Setup)[] = ['band', 'fullScale', 'bits', 'interleaveChannels', 'twoToneMode'];
+
+/**
+ * The document with `meta` active: D18's carried setup, the dataset's own signal columns. A starter example (U7e) takes
+ * its own band, full scale, bits, channels and two-tone mode, and they stop being the visitor's, so a band kept from
+ * another record cannot hide its tone; a file keeps D18's rule.
+ */
 function activate(doc: FftDoc, meta: DatasetMeta, list: DatasetMeta[], compareIds: string[]): FftDoc {
-  const { next, followed } = carrySetup(meta, doc.setup, doc.owned);
+  const owned = meta.source === 'preset' ? doc.owned.filter((k) => !EXAMPLE_OWN.includes(k)) : doc.owned;
+  const { next, followed } = carrySetup(meta, doc.setup, owned);
   return {
     ...doc,
     setup: next,
+    owned: owned.length === doc.owned.length ? doc.owned : owned,
     followed,
     signal: defaultSignalFor(meta),
     datasets: { list, activeId: meta.id, compareIds },
