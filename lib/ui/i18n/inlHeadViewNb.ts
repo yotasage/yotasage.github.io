@@ -87,4 +87,18 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.head.le.cancel': 'Avbryt',
   'inl.head.le.bad': 'Skriv et tall, den nedre grensen ikke over den øvre.',
   'inl.head.moreHint': 'Flere tall til siden',
+  // H2c
+  'inl.head.limitEachShort': '± {v} LSB',
+  'inl.head.deltaShort': 'Δ {d}',
+  'inl.head.deltaNone': 'Δ ingen',
+  'inl.head.meter': 'Målervisning: tallene i stor skrift over hele scenen',
+  'inl.head.meterOff': 'Tilbake til grafen (Esc)',
+  'inl.head.meterRef': 'Δ til {name}',
+  'inl.head.compare': 'Sammenlign med',
+  'inl.head.compareNone': 'Ingen sammenligning',
+  'inl.head.compareHint': 'Hvert tall får forskjellen til denne kilden (Δ).',
+  'inl.head.menu.compare': 'Sammenlign med {name}',
+  'inl.head.refChip': 'Δ {name}',
+  'inl.head.refClear': 'Slutt å sammenligne med {name}',
+  'inl.head.refGone': 'Nøkkeltallene sammenlignes ikke lenger med {name}: den er ikke åpen.',
 };

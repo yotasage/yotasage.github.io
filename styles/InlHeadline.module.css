@@ -58,8 +58,8 @@
   height: 100%;
 }
 
-/* A tile: as wide as its value needs; the label and sub-line never widen it (width 0, min-width 100 %) and end in an
-   ellipsis with the whole text in the title. */
+/* A tile: as wide as its label, value and sub-line need (H2c: the sub-line is short, so nothing is cut; the row
+   scrolls when the tiles do not fit). */
 .tile {
   display: block;
   flex: 1 0 auto;
@@ -99,8 +99,6 @@ button.tile:focus-visible {
 .label,
 .sub {
   display: block;
-  width: 0;
-  min-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -278,14 +276,14 @@ button.tile:focus-visible {
 }
 
 .strip[data-more~='end']::after {
-  right: 36px;
+  right: var(--tools, 36px);
   background: linear-gradient(to left, var(--pl-panel) 30%, transparent);
 }
 
 .moreHint {
   position: absolute;
   top: 50%;
-  right: 40px;
+  right: calc(var(--tools, 36px) + 4px);
   z-index: 1;
   transform: translateY(-50%);
   color: var(--pl-ink);

@@ -97,6 +97,31 @@ Part of [modules.md](modules.md). The model of step H1 ([milestones-3.md](milest
 - Styles: the cell, ⋮, Customize…, verdict colours (`color-mix` of good/bad with ink, ≥ 4.5:1 in every theme) and the
   pin in InlHeadline.module.css; the editors in [InlHeadEdit.module.css](../../styles/InlHeadEdit.module.css).
 
+## The page (H2c)
+
+- HeadlineSlot.tsx: `HeadlineSlotProps` gains `sources`, `adcAll` and `note` (InlTool's `headNote`, the toolbar's
+  message); the strip gets every prop and `railOf` (`RAIL`: `dacRailTiles`, `adcTiles`, handed over so the chunk imports
+  no first-load module: an import of ResultsRail from the chunk cost 0.3 kB of B-JS by splitting its scope-hoisted
+  module out).
+- HeadlineStrip.tsx: `RefSource`, `refsOf` (the other sources of the shown kind: DAC sources by short name, "B0" or
+  "A0 − B0"; ADC logs with a result), `refRows` (the reference's rows exactly as its rail group draws them, no pick),
+  `stripView(t, rows, shown, ref)`; `headEdit(…, label?)` (the reference's undo words name the source, not its id);
+  the drop of a reference whose source went away (compared between settled renders: `phase` ready and not busy; one
+  undo entry and `inl.head.refGone` through `note`); `meterFit(w, h, values, family)` → `{ cols, rows, fs, stack }`
+  (canvas-measured value widths); the meter view (`data-meter` on `inl-headline`, `data-fs`, a spacer `h.slot`, the
+  stage's scroll set to 0 and `overflow: hidden` while open and restored after, Escape in the capture phase before the
+  page's own); tiles carry `data-number` and `data-delta`; the sub-line is `[limitShort ?? sub, deltaShort]` (the meter
+  view: the whole `limit`, `delta`), the whole words in a screen-reader span; the tools `inl-head-ref-clear` (chip),
+  `inl-headline-meter` (`aria-pressed`), `inl-head-customize`; `--tools` places the fade and "›" left of them.
+- HeadlineEdit.tsx: `HeadPopProps.refs`, `.reference`; Customize…'s `inl-head-ref` select; the tile menu's
+  `inl-head-menu-ref` items (`data-ref`, `""` for No comparison), radios.
+- view.ts: `TileView.limitShort` ("≤ 0.4 % FS", "± 0.05 LSB", "must be monotonic") and `deltaShort` ("Δ +0.012 LSB",
+  "Δ none"); words `inl.head.limitEachShort`, `.deltaShort`, `.deltaNone`, `.meter`, `.meterOff`, `.meterRef`,
+  `.compare`, `.compareNone`, `.compareHint`, `.menu.compare`, `.refChip`, `.refClear`, `.refGone` (inlHeadView.ts).
+- [styles/InlHeadMeter.module.css](../../styles/InlHeadMeter.module.css) (the chunk only): `.tools`, `.stack`,
+  `.meterBtn`, `.chip`, `.sr`, `.meter`, `.head`, `.grid` (`--fs`, `--lf`, `--sf`, `data-stack`). InlHeadline.module.css:
+  label and sub-line no longer width 0 (tiles grow to their text), the fade and "›" at `var(--tools)`.
+
 ## Words
 
 - [lib/ui/i18n/inlHead.ts](../../lib/ui/i18n/inlHead.ts) / `inlHeadNb.ts` (first load, registered by

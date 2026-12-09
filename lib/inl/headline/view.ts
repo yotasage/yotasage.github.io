@@ -46,8 +46,12 @@ export interface TileView {
   state: 'pass' | 'fail' | null;
   /** "Limit ≤ 0.5 LSB" when a limit applies. */
   limit: string | null;
+  /** H2c: the limit as the strip's sub-line shows it ("≤ 0.5 LSB", "± 0.05 LSB"); the whole words are `limit`. */
+  limitShort: string | null;
   /** "Δ to B: +0.015 LSB" or "B has none"; null without a reference or for a figure without differences. */
   delta: string | null;
+  /** H2c: the Δ as the strip's sub-line shows it ("Δ +0.015 LSB", "Δ none"); the whole words are `delta`. */
+  deltaShort: string | null;
   deltaValue: number | null;
 }
 
@@ -146,7 +150,7 @@ export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: Hea
   const row = key === null ? undefined : key === 'pick' ? (split.pick ?? undefined) : rows.tiles.find((q) => q.k === key);
   const out: TileView = {
     fig, unit, label: fig === 'pick' && row?.data?.code ? t('inl.head.pickCode', { c: row.data.code }) : t(`inl.head.fig.${fig}`), home: row ? row.k : null,
-    folded: !!row && split.folded.includes(row), find: null, part: -1, value: null, big: DASH, rest: '', sub: '', reason: null, number: null, state: null, limit: null, delta: null, deltaValue: null,
+    folded: !!row && split.folded.includes(row), find: null, part: -1, value: null, big: DASH, rest: '', sub: '', reason: null, number: null, state: null, limit: null, limitShort: null, delta: null, deltaShort: null, deltaValue: null,
   };
   const dash = (why: string, vars?: Record<string, string | number>): TileView => ({ ...out, reason: t(`inl.head.why.${why}`, vars) });
   // A row that says why it has no value (an ADC log's gain error, H1b) gives its own words.
@@ -171,29 +175,36 @@ export function tileView(t: HeadWords, rows: HeadRows, tile: HeadTile, ref?: Hea
     if (typed !== null && fails !== null) {
       out.state = fails > 0 ? 'fail' : 'pass';
       out.limit = t('inl.head.limitEach', { v: String(typed) });
+      out.limitShort = t('inl.head.limitEachShort', { v: String(typed) });
     }
   } else if (fk === 'own') {
     out.state = row.data?.state === 'fail' ? 'fail' : row.data?.state === 'pass' ? 'pass' : null;
   } else if (lim && 'mono' in lim) {
     out.state = row.data?.state === 'non-monotonic' ? 'fail' : 'pass';
-    out.limit = t('inl.head.limit', { lim: limitText(lim, t) });
+    out.limitShort = limitText(lim, t);
+    out.limit = t('inl.head.limit', { lim: out.limitShort });
   } else if (lim) {
     const { lo, hi, unit: lu } = lim as { lo?: number; hi?: number; unit: HeadUnit };
     const x = units.includes(lu) ? numberIn(row, fig, kind, lu) : null;
     if (x !== null) out.state = (lo === undefined || x >= lo) && (hi === undefined || x <= hi) ? 'pass' : 'fail';
-    out.limit = t('inl.head.limit', { lim: limitText(lim, t) });
+    out.limitShort = limitText(lim, t);
+    out.limit = t('inl.head.limit', { lim: out.limitShort });
   }
   // Δ to the reference (D45): of the rows' numbers in the unit shown, of magnitudes for max |INL| and |DNL|.
   if (ref && FIGS[fig].delta && ref.kind === kind && out.number !== null) {
     const rk = FIGS[fig][kind];
     const b = numberIn(ref.tiles.find((q) => q.k === rk), fig, kind, unit);
     const name = ref.name ?? '';
-    if (b === null) out.delta = t('inl.head.refNone', { name });
-    else {
+    if (b === null) {
+      out.delta = t('inl.head.refNone', { name });
+      out.deltaShort = t('inl.head.deltaNone');
+    } else {
       const mag = fig === 'inl' || fig === 'dnl';
       const d = mag ? Math.abs(out.number) - Math.abs(b) : out.number - b;
       out.deltaValue = d;
-      out.delta = t(mag ? 'inl.head.deltaMag' : 'inl.head.delta', { name, what: fig.toUpperCase(), d: deltaText(t, d, unit, big, rest) });
+      const dt = deltaText(t, d, unit, big, rest);
+      out.delta = t(mag ? 'inl.head.deltaMag' : 'inl.head.delta', { name, what: fig.toUpperCase(), d: dt });
+      out.deltaShort = t('inl.head.deltaShort', { d: dt });
     }
   }
   return out;

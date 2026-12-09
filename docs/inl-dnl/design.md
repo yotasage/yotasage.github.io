@@ -80,6 +80,15 @@ verdict is a word ("Pass", "Fail") before the limit in the sub-line, in the good
 (≥ 4.5:1 on the tile in Light, Dark and High Contrast); the editors are raised panels (`--pl-panel-raised`,
 `--pl-shadow-pop`) under their button, Customize… 360 px wide; a pin is a 12 px outline, filled in the accent when
 pressed.
+H2c (D45): each tile is as wide as its label, value and sub-line (no ellipsis; the sub-line's short forms keep it near
+the value's width); the meter button (four squares, a ✕ while open, focus-coloured border when pressed) sits above
+Customize… in one 28 px column at the strip's end (side by side, 34 px each, in the meter view's header), so DAC static's
+six still fit 868 px at 1440; a reference adds a 26 px pill "Δ B ✕" before them. The meter view is the strip on the
+canvas colour over the whole stage (a spacer of the strip's height keeps the chart still under it): a 15 px semibold
+header with the source's name (and "Δ to B" in ink-2), tiles in a grid with 8 px gaps and 8 px radius, the value at
+`--fs` (the stage and the longest value decide, measured in the mono font; the ± part and unit at 0.42 em beside the
+number, or under it when that makes the number a tenth larger), the label at 0.24 em and the sub-line at 0.2 em of it
+(13–26 px and 12–22 px), the sub-line wrapping with the whole words.
 On a phone the strip (one swiped row, a snap per tile) and then the chart at full width, filling the stage (at least
 300–360 px of plot), and Setup, Results, Dock
 and Theory are sheets from the bottom bar (40 px targets). In the status line a long chip ends in an ellipsis with its

@@ -106,6 +106,18 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   Inspector's limits: one setting, both ways in), Customize…. Every change is one undo entry ("Headline: add LSB");
   collapse is not. The tiles live in the session file and the kept settings; the dialogs close on Escape or a press
   outside and give the focus back.
+- **Meter view and compare (H2c, D45):** the meter button above Customize… lifts the strip over the whole stage: the
+  tiles in near-square cells in the largest type the longest value allows (at least 64 px at 1440×900, 32 px on a
+  phone), labels, sub-lines and pass/fail still shown, the shown source named at the top; a tile is still a pointer to
+  its row. The button again or Escape (not while typing, not with a menu open) gives the chart back as it was (it stays
+  mounted under it); the meter view is kept like collapse (a view, no undo entry). "Compare with" (in Customize… and
+  each tile's ⋮) picks a reference among the other sources of the shown kind (the pair and the logs, or the ADC logs);
+  each numeric tile then adds "Δ …" after its limit (the value stays its row's), of magnitudes for max |INL| and
+  |DNL|; states and the pick have none. The chip "Δ B ✕" before the buttons stops comparing in one click. The
+  reference is one undo entry and lives in the session file, never in kept settings; when its source goes away it is
+  dropped with a note in the toolbar. The strip's sub-line shows short forms ("Pass · ≤ 0.4 % FS · Δ +0.012 LSB") and
+  tiles grow to their text, so nothing is cut (the row scrolls instead); the whole words are in the title and read by
+  screen readers.
 - **Phone:** the headline strip (one row, swiped), then the chart full width with its strip (tabs in one row, the menus
   and tools under them); the status note keeps two lines beside "Details"; Setup, Results, Dock and Theory as sheets from the bottom bar (plotter design.md §9); 40 px
   targets; no hover-only controls.

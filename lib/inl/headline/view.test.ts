@@ -286,6 +286,8 @@ test('each limit flips pass/fail exactly at its value, in the unit it was typed 
   const v = tileView(T, pair, { fig: 'offset', limit: { hi: pct, unit: 'pctfs' } });
   assert.equal(v.state, 'pass');
   assert.equal(v.limit, `Limit ≤ ${String(pct).replace('-', '−')} % FS`);
+  // H2c: the strip's short form is the limit's own words, the whole in `limit`.
+  assert.equal(v.limitShort, `≤ ${String(pct).replace('-', '−')} % FS`);
   assert.equal(tileView(T, pair, { fig: 'offset', limit: { hi: below(pct), unit: 'pctfs' } }).state, 'fail');
 });
 
@@ -313,6 +315,7 @@ test('INL and DNL take the Inspector\'s limits and the verdict row\'s per-code f
   assert.equal(bad.state, 'fail');
   assert.equal(bad.sub, 'First at code 7');
   assert.equal(bad.limit, 'Limit must be monotonic');
+  assert.equal(bad.limitShort, 'must be monotonic');
 });
 
 // ── Compare ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -334,11 +337,14 @@ test('Δ to a reference is the two rows\' data-value difference (of magnitudes f
         const x = tileView(T, b, { fig, unit }).number;
         if (x === null) {
           assert.equal(v.delta, `${refName} has none`);
+          assert.equal(v.deltaShort, 'Δ none');
           continue;
         }
         const mag = fig === 'inl' || fig === 'dnl';
         assert.equal(v.deltaValue, mag ? Math.abs(v.number!) - Math.abs(x) : v.number! - x, `${shownName} − ${refName} ${fig} ${unit}`);
         assert.ok(isWords(v.delta) && v.delta!.includes(refName), v.delta!);
+        // H2c: the short Δ is the whole one's number and unit.
+        assert.ok(v.deltaShort!.startsWith('Δ ') && v.delta!.endsWith(v.deltaShort!.slice(2)), `${v.deltaShort} in ${v.delta}`);
         n++;
       }
     }
@@ -348,6 +354,8 @@ test('Δ to a reference is the two rows\' data-value difference (of magnitudes f
   assert.match(t.delta!, /^Δ \|INL\| to B: [+−]?\d+\.\d{3} LSB$/);
   const nb = tileView(words('nb'), by.A, { fig: 'missing' }, by.B);
   assert.match(nb.delta!, /^Δ til B: [+−]?\d+$/);
+  assert.match(t.deltaShort!, /^Δ [+−]?\d+\.\d{3} LSB$/);
+  assert.equal(nb.deltaShort, `Δ ${nb.delta!.slice('Δ til B: '.length)}`);
 });
 
 test('H2a: the default strip shows ADC static on an ADC log; an edited strip shows as it is on every kind', () => {

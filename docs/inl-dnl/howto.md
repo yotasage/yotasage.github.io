@@ -36,6 +36,11 @@ stepped tests.
    Results row adds or removes that figure; each tile's ⋮ changes its unit, moves or removes it, or sets a limit, and
    the tile then says Pass or Fail (INL and DNL use the Inspector's limits). Undo takes back each change, and the
    headline is kept for your next visit and saved in a session file.
+   The **meter view** button (above Customize…) shows the figures across the whole stage in very large type, to read
+   from across the room; press it again or Escape for the chart. **Compare with** (in Customize… or a tile's ⋮) picks
+   another source of the same kind, and each figure then shows its difference to it ("Δ +0.012 LSB"; for max |INL|
+   and |DNL| the difference of the magnitudes). The "Δ B ✕" chip stops comparing; the comparison is saved in a session
+   file, not kept between visits.
 
 ## Zooming and panning
 

@@ -324,7 +324,8 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   // L10: kept between visits (settings, recent logs, the dock's tab).
   const mem = useInlMemory(x, ses, { source: viewSource, pick: pick?.code ?? null });
   // H2a, H2b (D43): the headline's config (tiles in the edit, for undo; collapse and the meter view are views).
-  const headline = useHeadDoc(x, (text) => ses.setMsg({ kind: 'info', text }));
+  const headNote = (text: string) => ses.setMsg({ kind: 'info', text });
+  const headline = useHeadDoc(x, headNote);
   openedRef.current = mem.onOpened;
   const dockLoaded = useRef(false);
   useEffect(() => {
@@ -455,7 +456,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
               <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} recent={<RecentLogs mem={mem} disabled={x.phase === 'opening'} />} />
             ) : (
               <>
-                <HeadlineSlot x={x} doc={headline} source={adcOn ? null : source} adc={adcOn ? adcShown : null} pick={pick?.code ?? null} phone={phone} openRail={openRail} />
+                <HeadlineSlot x={x} doc={headline} source={adcOn ? null : source} adc={adcOn ? adcShown : null} pick={pick?.code ?? null} phone={phone} openRail={openRail} sources={sources} adcAll={adcAll} note={headNote} />
                 {adcOn && adcShown && <AdcPart all={adcAll} shown={adcShown} pick={pick} onPick={(p) => { onPick(p); setSourceId(p.log); }} sweep={sweepProps} />}
                 {!adcOn && !x.noDac && <ResultCharts sources={sources} source={source} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} sweep={sweepProps} />}
                 {!adcOn && x.noDac && <div className={rs.charts}><div className={rs.chartBar}><div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweepTab}</div><SweepShow /><ViewTools /></div></div>}

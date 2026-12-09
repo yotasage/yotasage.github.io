@@ -87,4 +87,18 @@ export const en = {
   'inl.head.le.cancel': 'Cancel',
   'inl.head.le.bad': 'Type a number, the lower limit not above the upper one.',
   'inl.head.moreHint': 'More figures to the side',
+  // H2c: the short forms of the sub-line, the meter view and the comparison.
+  'inl.head.limitEachShort': '± {v} LSB',
+  'inl.head.deltaShort': 'Δ {d}',
+  'inl.head.deltaNone': 'Δ none',
+  'inl.head.meter': 'Meter view: the figures in large type across the stage',
+  'inl.head.meterOff': 'Back to the chart (Esc)',
+  'inl.head.meterRef': 'Δ to {name}',
+  'inl.head.compare': 'Compare with',
+  'inl.head.compareNone': 'No comparison',
+  'inl.head.compareHint': 'Each figure adds its difference to this source (Δ).',
+  'inl.head.menu.compare': 'Compare with {name}',
+  'inl.head.refChip': 'Δ {name}',
+  'inl.head.refClear': 'Stop comparing with {name}',
+  'inl.head.refGone': 'The headline no longer compares with {name}: it is not open.',
 };

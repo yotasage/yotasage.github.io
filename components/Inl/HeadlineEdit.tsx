@@ -8,6 +8,8 @@
  * (`inl-head-limit`): lo and hi in the unit shown, "must be monotonic", or for INL and DNL the Inspector's own limit
  * (one state, both ways in: the same stage setting and undo words as its field). Every change is one undo entry
  * (HeadlineSlot.tsx's `edit`, or the Inspector's `commitStages`).
+ * H2c (D45): "Compare with" in Customize… (`inl-head-ref`, a select) and in each tile's menu (`inl-head-menu-ref`,
+ * `data-ref`; "No comparison" is `inl-head-menu-ref` with `data-ref=""`): the other sources of the shown kind.
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -16,7 +18,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { FIG_IDS, FIGS, goodLimit, PRESET_IDS, unitsOf, type FigId, type HeadDoc, type HeadLimit, type HeadUnit } from '../../lib/inl/headline/config';
 import { tileView, type HeadRows, type TileView } from '../../lib/inl/headline/view';
 import { commitStages, limitsOf, parseNumber } from './stageEdit';
-import type { HeadEditFn, HeadOpen } from './HeadlineStrip';
+import type { HeadEditFn, HeadOpen, RefSource } from './HeadlineStrip';
 import type { InlSession } from './useInlSession';
 import e from '../../styles/InlHeadEdit.module.css';
 
@@ -31,6 +33,9 @@ export interface HeadPopProps {
   preset: string;
   edit: HeadEditFn;
   close(focus: boolean): void;
+  /** H2c: the sources the strip may compare with, and the reference shown (null: none). */
+  refs: readonly RefSource[];
+  reference: string | null;
 }
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -248,6 +253,15 @@ function Customize({ p }: { p: HeadPopProps }) {
           <span>{t('inl.head.preset.custom')}</span>
         </label>
       </fieldset>
+      {p.refs.length > 0 && (
+        <label className={e.compare}>
+          <span className={e.legend}>{t('inl.head.compare')}</span>
+          <select className={e.unit} value={p.reference ?? ''} title={t('inl.head.compareHint')} data-testid="inl-head-ref" onChange={(ev) => edit({ kind: 'reference', ref: ev.target.value || null })}>
+            <option value="">{t('inl.head.compareNone')}</option>
+            {p.refs.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
+          </select>
+        </label>
+      )}
       <p className={e.legend} id={`${id}-f`}>{t('inl.head.cz.figs', { name: rows.name })}</p>
       <p className={e.hint}>{t('inl.head.cz.hint')}</p>
       <ul className={e.list} ref={listRef} aria-labelledby={`${id}-f`} data-testid="inl-head-cz-list">
@@ -357,9 +371,9 @@ function TileMenu({ p, fig, onLimit, onCustomize }: { p: HeadPopProps; fig: FigI
     f();
     p.close(true);
   };
-  const item = (key: string, text: string, onClick: () => void, opts: { disabled?: boolean; checked?: boolean } = {}) => (
-    <button type="button" key={key} role={opts.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={opts.checked} className={e.item} tabIndex={-1}
-      aria-disabled={opts.disabled || undefined} data-testid={`inl-head-menu-${key}`} onClick={opts.disabled ? undefined : onClick}>
+  const item = (key: string, text: string, onClick: () => void, opts: { disabled?: boolean; checked?: boolean; ref?: string } = {}) => (
+    <button type="button" key={opts.ref === undefined ? key : `ref:${opts.ref}`} role={opts.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={opts.checked} className={e.item} tabIndex={-1}
+      aria-disabled={opts.disabled || undefined} data-testid={`inl-head-menu-${key}`} data-ref={opts.ref} onClick={opts.disabled ? undefined : onClick}>
       {opts.checked !== undefined && <span className={e.check} aria-hidden="true">{opts.checked ? '●' : ''}</span>}
       {text}
     </button>
@@ -372,6 +386,9 @@ function TileMenu({ p, fig, onLimit, onCustomize }: { p: HeadPopProps; fig: FigI
         {item('right', t('inl.head.menu.right'), act(() => p.edit({ kind: 'move', fig, to: i + 1 }, kind)), { disabled: i < 0 || i >= n - 1 })}
         {item('remove', t('inl.head.menu.remove'), act(() => p.edit({ kind: 'remove', fig }, kind)))}
         {(lk === 'inspector' || lk === 'mono' || lk === 'lohi' || lk === 'lo' || lk === 'hi') && item('limit', t('inl.head.menu.limit'), onLimit)}
+        {p.refs.length > 0 && <div role="separator" className={e.sep} />}
+        {p.refs.map((q) => item('ref', t('inl.head.menu.compare', { name: q.name }), act(() => p.edit({ kind: 'reference', ref: q.id })), { checked: p.reference === q.id, ref: q.id }))}
+        {p.reference !== null && item('ref', t('inl.head.compareNone'), act(() => p.edit({ kind: 'reference', ref: null })), { checked: false, ref: '' })}
         <div role="separator" className={e.sep} />
         {item('customize', t('inl.head.menu.customize'), onCustomize)}
     </Pop>

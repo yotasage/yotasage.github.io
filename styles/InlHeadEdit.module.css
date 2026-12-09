@@ -257,3 +257,16 @@
   outline: 2px solid var(--pl-focus);
   outline-offset: 1px;
 }
+
+/* H2c: "Compare with" under the presets. */
+.compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  margin: var(--pl-space-2) 0;
+}
+
+.compare > .legend {
+  margin: 0;
+}

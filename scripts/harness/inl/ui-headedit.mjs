@@ -31,7 +31,7 @@ export const stripOf = (page) =>
 const key = (s) => JSON.stringify(s && { figs: s.figs, t: Object.entries(s.tiles).map(([f, q]) => [f, q.unit, q.state, q.value, q.sub]) });
 const undoLabel = (page) => page.evaluate(() => document.querySelector('[data-testid=inl-undo]')?.getAttribute('aria-label') ?? '');
 
-async function until(page, f, ms = 4000) {
+export async function until(page, f, ms = 4000) {
   const t0 = Date.now();
   let v = null;
   while (Date.now() - t0 < ms) {
@@ -42,17 +42,17 @@ async function until(page, f, ms = 4000) {
   return v;
 }
 
-async function openCz(page) {
+export async function openCz(page) {
   if (!(await page.locator('[data-testid=inl-head-cz]').count())) await page.click('[data-testid=inl-head-customize]');
   await page.waitForSelector('[data-testid=inl-head-cz]', { timeout: 10000 });
 }
-async function closePops(page) {
+export async function closePops(page) {
   for (let i = 0; i < 3 && (await page.locator('[data-testid=inl-head-cz], [data-testid=inl-head-menu-list], [data-testid=inl-head-limit]').count()); i++) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(80);
   }
 }
-async function menu(page, fig, item) {
+export async function menu(page, fig, item) {
   await closePops(page);
   await page.click(`[data-testid=inl-head-menu][data-fig=${fig}]`);
   await page.waitForSelector('[data-testid=inl-head-menu-list]', { timeout: 10000 });
@@ -88,7 +88,7 @@ const rowOf = (page, k) =>
     return { text: [...dd].map((d) => d.textContent.replace(/\s+/g, ' ').trim()).join(' | '), value: r.dataset.value ?? null, fails: r.dataset.inlFails ?? null, state: r.dataset.state ?? null };
   }, k);
 
-async function setLimit(page, fig, fields) {
+export async function setLimit(page, fig, fields) {
   await menu(page, fig, 'limit');
   await page.waitForSelector('[data-testid=inl-head-limit]', { timeout: 5000 });
   for (const [k, v] of Object.entries(fields)) {
@@ -227,7 +227,7 @@ export async function areaHeadEdit(browser, base, h, openPair, files, label) {
     const s = await stripOf(p);
     return s?.tiles.offset?.state === 'fail' ? s : null;
   });
-  ok(Number.isFinite(v) && pass?.tiles.offset?.state === 'pass' && pass.tiles.offset.verdict === 'Pass' && /Limit ≤/.test(pass.tiles.offset.sub) && fail?.tiles.offset?.verdict === 'Fail',
+  ok(Number.isFinite(v) && pass?.tiles.offset?.state === 'pass' && pass.tiles.offset.verdict === 'Pass' && /· ≤ /.test(pass.tiles.offset.sub) && fail?.tiles.offset?.verdict === 'Fail',
     `${label}: an offset limit at the row's number (${off?.value} LSB) passes and one just below fails, said in words`, `${pass?.tiles.offset?.sub} / ${fail?.tiles.offset?.sub}`);
   // Monotonic: "must be monotonic", agreeing with its row.
   await setLimit(p, 'mono', { mono: true });
@@ -337,6 +337,21 @@ export async function headEditA11y(page, theme, scan, colourJs) {
       return { state: tile.dataset.state, r: ratio(over(rgba(getComputedStyle(e).color), bg), bg) };
     })));
   hard.push(await scan(page, theme, 'strip with limits', '[data-testid=inl-headline]'));
+  // H2c: compared with another source (the chip and the Δs), and the meter view.
+  await menu(page, 'offset');
+  const ref = page.locator('[data-testid=inl-head-menu-ref]').first();
+  if (await ref.count()) {
+    await ref.click();
+    await page.waitForSelector('[data-testid=inl-head-ref-clear]', { timeout: 5000 }).catch(() => {});
+    hard.push(await scan(page, theme, 'strip compared', '[data-testid=inl-headline]'));
+  } else await closePops(page);
+  await page.click('[data-testid=inl-headline-meter]');
+  await page.waitForSelector('[data-testid=inl-headline][data-meter]', { timeout: 5000 });
+  await page.waitForTimeout(150);
+  hard.push(await scan(page, theme, 'meter view', '[data-testid=inl-headline]'));
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-testid=inl-headline]:not([data-meter])', { timeout: 5000 });
+  if (await page.locator('[data-testid=inl-head-ref-clear]').count()) await page.click('[data-testid=inl-head-ref-clear]');
   // The limits taken off again.
   for (const fig of ['offset', 'missing']) {
     await menu(page, fig, 'limit');

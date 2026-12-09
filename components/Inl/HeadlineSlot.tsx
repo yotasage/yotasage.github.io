@@ -76,9 +76,18 @@ export interface HeadlineSlotProps {
   phone: boolean;
   /** Opens the Results rail (the overlay, or the phone's sheet) when it is closed. */
   openRail(): void;
+  /** H2c: every source, for the comparison's reference (the strip's chunk builds its rows). */
+  sources: readonly ResultSource[];
+  adcAll: readonly AdcShown[];
+  /** H2c: a message in the toolbar (a reference dropped). */
+  note(text: string): void;
 }
 
-export default function HeadlineSlot({ x, doc, source, adc, pick, phone, openRail }: HeadlineSlotProps) {
+const RAIL = { dac: dacRailTiles, adc: adcTiles };
+export type RailOf = typeof RAIL;
+
+export default function HeadlineSlot(p: HeadlineSlotProps) {
+  const { x, doc, source, adc, pick, phone } = p;
   const { t } = useI18n();
   const strip = usePart(HEAD, !doc.collapsed);
   if (doc.collapsed) return null;
@@ -93,5 +102,6 @@ export default function HeadlineSlot({ x, doc, source, adc, pick, phone, openRai
       </div>
     );
   }
-  return <Strip x={x} doc={doc} input={input} phone={phone} openRail={openRail} />;
+  // The reference's rows are built by the same functions (handed over, so the chunk imports no first-load module).
+  return <Strip {...p} input={input} railOf={RAIL} />;
 }
