@@ -43,6 +43,12 @@ the right of the strip) does the same with check boxes and colour buttons, and p
 Hidden traces, colours and the legend's place are kept in this browser for each kind of chart, saved in a session file
 (with the zoom), and the settings link carries the hidden traces and colours.
 
+You can write on the INL, DNL and Transfer charts and on the Sweep. **Notes ▾** in the strip holds three tools, also on keys. **T** (text) and a click place a note,
+**A** and a drag draw an arrow from its tail to its tip, and **M** and a click pin a marker to a code: it shows the
+code and its value and follows that code when a setting changes the values. Click a note to select it: drag it, double-click
+to change its text, or use the small box under it for colour, size and Delete (or press Delete). Ctrl+Z undoes each
+step. Notes are saved in a session file and drawn in exported figures and in the report.
+
 ## Changing what the tool found
 
 Everything the tool picks on its own is a default you can change, with undo (Ctrl+Z) and a way back to "Automatic".

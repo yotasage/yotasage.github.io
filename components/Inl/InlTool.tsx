@@ -30,7 +30,9 @@ import KeyMap from './KeyMap';
 import ViewTools, { ViewHint } from './ViewTools';
 import { installViewKeys } from './plotViews';
 import { syncLooks, type LookCommit } from './plotLooks';
-import { EMPTY_PLOTS, plotUndoLabel, type KindLook, type PlotWords } from '../../lib/inl/plot/plotState';
+import { installNoteKeys, syncNotes, type NoteCommit } from './plotNotes';
+import { noteUndoLabel } from '../../lib/inl/plot/annotate';
+import { EMPTY_PLOTS, plotUndoLabel, type KindLook, type PlotNote, type PlotWords } from '../../lib/inl/plot/plotState';
 import { useSessionFile } from './useSessionFile';
 import LogsPanel, { logName, shownPair } from './LogsPanel';
 import Overview from './Overview';
@@ -57,6 +59,7 @@ import rs from '../../styles/InlResults.module.css';
 import ps from '../../styles/InlPanels.module.css';
 
 const NO_LOOKS: Readonly<Record<string, KindLook>> = Object.freeze({});
+const NO_NOTES: Readonly<Record<string, readonly PlotNote[]>> = Object.freeze({});
 
 function Splitter({ label, props, hidden }: { label: string; props: SplitterProps; hidden?: boolean }) {
   return <div {...props} className={s.splitter} aria-label={label} title={label} data-hidden={hidden ? '' : undefined} data-testid={`inl-splitter-${props['data-pane']}`} />;
@@ -125,6 +128,13 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   }).current;
   const shownLooks = x.edit.plots?.looks ?? NO_LOOKS;
   useEffect(() => syncLooks(shownLooks, commitLooks), [shownLooks, commitLooks]);
+  // V5b: the charts' notes (plotNotes.ts) the same way, each add, move, edit and delete one undo entry.
+  const commitNotes = useRef<NoteCommit>((c, next) => {
+    const { x: cur, t: tr } = looksRef.current;
+    cur.commitWith(noteUndoLabel(c, tr as PlotWords), (e) => ({ ...e, plots: next(e.plots ?? EMPTY_PLOTS) }));
+  }).current;
+  const shownNotes = x.edit.plots?.notes ?? NO_NOTES;
+  useEffect(() => syncNotes(shownNotes, commitNotes), [shownNotes, commitNotes]);
   const L = useInlLayout();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -225,8 +235,11 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     window.addEventListener('keydown', key);
     // V4b-1: the view keys (V, H, Z, R, Y, B, Shift+B, +, -, Space held) on the chart shown.
     const offView = installViewKeys(() => xRef.current.phase === 'ready');
+    // V5b: Delete or Backspace deletes the selected note, Escape lets it go.
+    const offNotes = installNoteKeys();
     return () => {
       offView();
+      offNotes();
       window.removeEventListener('dragover', over);
       window.removeEventListener('dragleave', leave);
       window.removeEventListener('drop', drop);

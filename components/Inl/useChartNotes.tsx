@@ -1,0 +1,434 @@
+/**
+ * V5b (D36, D37, notes-V0 §6 "Annotations"): the notes of a chart on the page, laid out by lib/inl/plot/annotate.ts on
+ * the panels the chart just drew and drawn between its list and its legend (`draw`; exports through `figure`). On the
+ * chart box, in the capture phase after the legend's listener and before the chart's own pick, hover and range drag:
+ * - the Text tool (T) places a box where clicked and opens the inline editor; the Arrow tool (A) draws from where the
+ *   press began (tail) to where it ends (tip), then the editor for its optional label; the Marker tool (M) pins a marker
+ *   to the nearest code of the shown trace nearest the pointer (`markerAt`), only on charts with codes (`markers`);
+ * - with Select, Pan or Zoom box, a press on a note selects it (its handles drawn) and a drag moves it by the handle hit
+ *   (`dragNote`, shown live, one undo entry when let go); a double-click edits its text; the view hook skips a press on
+ *   a note (`skip`), so panning and zooming off a note work as before.
+ * The selected note's popover (NoteParts.tsx) sets its colour and text size, edits and deletes it; markers whose code or
+ * trace is gone are named on a line under the chart with a way to delete them. For the harness the box carries
+ * `data-notes` (each note's anchor, tail, box and panel, the orphans and the selection, as JSON).
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useI18n } from '../../lib/ui/i18n';
+import type { DisplayItem, DisplayList } from '../../lib/plotter/scene/list';
+import type { ChartTheme } from '../../lib/inl/chart/theme';
+import type { ChartPanel, ChartStyle, ChartTrace } from '../../lib/inl/plot/frame';
+import {
+  dragNote, markerAt, newNote, nextNoteId, noteHit, noteLayout, noteNumber, onNote, withNotes,
+  type InlNote, type MarkerSource, type NoteBox, type NoteHandle, type NoteLayout, type NoteOptions,
+} from '../../lib/inl/plot/annotate';
+import { PLOTS_LIMITS } from '../../lib/inl/plot/plotState';
+import { getTool, noteTool, setTool, spaceHeld } from './plotViews';
+import { addNoteTo, dropNoteCaps, noteMeasure, putNoteIn, selectNote, setNoteCaps, setOrphans, useNotes, useSelectedNote } from './plotNotes';
+import { NoteEditor, NoteOrphans, NotePopover, type Editing } from './NoteParts';
+
+/** What a chart hands over each frame: its panels as drawn, theme, marker source, traces and looks, the value unit. */
+export interface NoteDraw {
+  panels: readonly ChartPanel[];
+  th: ChartTheme;
+  source?: MarkerSource | null;
+  traces?: readonly ChartTrace[];
+  style?: ChartStyle;
+  unit?: string;
+}
+
+export interface ChartNotes {
+  /** The notes' items over a chart just built (after its list, before its legend), with the selection's handles. */
+  draw(d: NoteDraw): DisplayItem[];
+  /** An export's list with the notes as on screen (no selection). */
+  figure(list: DisplayList, d: NoteDraw): DisplayList;
+  /** Whether a point on the box is on a note (the view hook leaves such a press alone). */
+  skip(px: number, py: number): boolean;
+  /** The editor, the popover and the orphans' line, rendered beside the chart box. */
+  overlay: ReactNode;
+}
+
+interface Laid {
+  NL: NoteLayout;
+  d: NoteDraw;
+}
+
+const onControl = (t: EventTarget | null) => t instanceof Element && !!t.closest('button,input,select,textarea,a,[role=button]');
+const inRect = (r: { x: number; y: number; w: number; h: number }, px: number, py: number) => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+const COLOUR_MS = 350;
+
+/** The handles of the selected note (screen only): a dashed frame round its box and a square on each end. */
+function selection(NL: NoteLayout, id: string | null, th: ChartTheme): DisplayItem[] {
+  const b = id ? NL.boxes.find((q) => q.id === id) : null;
+  if (!b) return [];
+  const out: DisplayItem[] = [];
+  const stroke = { color: th.accent, width: 1.25 };
+  if (b.rect) out.push({ k: 'rrect', x: b.rect.x - 3, y: b.rect.y - 3, w: b.rect.w + 6, h: b.rect.h + 6, r: 5, stroke: { ...stroke, dash: [4, 3] } });
+  const sq = (x: number, y: number) => out.push({ k: 'rrect', x: x - 4, y: y - 4, w: 8, h: 8, r: 1.5, fill: th.plot, stroke });
+  if (b.kind === 'arrow') {
+    sq(b.ax, b.ay);
+    sq(b.bx, b.by);
+  } else if (b.kind === 'marker') sq(b.ax, b.ay);
+  return out;
+}
+
+export function useChartNotes(opts: { key: string; wrap: RefObject<HTMLElement | null>; markers: boolean; redraw?: () => void; legendSkip?: (px: number, py: number) => boolean }): ChartNotes {
+  const { t } = useI18n();
+  const { key, markers } = opts;
+  const stored = useNotes(key);
+  const selected = useSelectedNote(key);
+  const [live, setLive] = useState<InlNote | null>(null);
+  const [pending, setPending] = useState<InlNote | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [pressing, setPressing] = useState(false);
+  const [tick, setTick] = useState(0);
+  const laid = useRef<Laid | null>(null);
+  const selSig = useRef('');
+  const o = useRef(opts);
+  o.current = opts;
+  // A dragged or recoloured note shows at once; the committed one arrives through the store and the live one is let go.
+  useEffect(() => setLive(null), [stored]);
+  useEffect(() => {
+    setNoteCaps(key, { markers });
+  }, [key, markers]);
+  useEffect(() => () => {
+    dropNoteCaps(key);
+    setOrphans(key, []);
+  }, [key]);
+
+  const shown = useMemo(() => {
+    let l: readonly InlNote[] = live ? stored.map((n) => (n.id === live.id ? live : n)) : stored;
+    if (pending) l = [...l, pending];
+    return l;
+  }, [stored, live, pending]);
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  const storedRef = useRef(stored);
+  storedRef.current = stored;
+
+  const label = useCallback((code: number, value: number, unit?: string) => t('inl.ann.markerLabel', { code, value: `${noteNumber(value)}${unit ? ` ${unit}` : ''}` }), [t]);
+  const options = useCallback((d: NoteDraw): NoteOptions => ({
+    measure: noteMeasure(), source: d.source ?? null, unit: d.unit, placeholder: t('inl.ann.placeholder'), label: (c, v) => label(c, v, d.unit),
+  }), [t, label]);
+
+  const draw = useCallback((d: NoteDraw): DisplayItem[] => {
+    const NL = noteLayout(shown, d.panels, d.th, options(d));
+    laid.current = { NL, d };
+    setOrphans(key, NL.orphans);
+    const el = o.current.wrap.current;
+    if (el) {
+      el.dataset.notes = JSON.stringify({
+        boxes: NL.boxes.map((b) => ({ id: b.id, kind: b.kind, panel: b.panel.id, ax: b.ax, ay: b.ay, bx: b.bx, by: b.by, rect: b.rect })),
+        notes: shown.map((n) => ({ id: n.id, kind: n.kind, text: n.text ?? '', color: n.color, fontSize: n.fontSize ?? null, ...(n.kind === 'marker' ? { trace: n.trace, code: n.code } : {}) })),
+        orphans: NL.orphans, selected,
+      });
+    }
+    // The popover follows the selected note when a frame moves it.
+    const sb = selected ? NL.boxes.find((q) => q.id === selected) : null;
+    const sig = sb ? `${sb.ax},${sb.ay},${sb.bx},${sb.by},${sb.rect?.x},${sb.rect?.y},${sb.rect?.h}` : '';
+    if (sig !== selSig.current) {
+      selSig.current = sig;
+      setTick((n) => n + 1);
+    }
+    return [...NL.items, ...selection(NL, selected, d.th)];
+  }, [shown, options, key, selected]);
+
+  const figure = useCallback((list: DisplayList, d: NoteDraw): DisplayList => {
+    const ids = new Set(storedRef.current.map((n) => n.id));
+    return withNotes(list, noteLayout(shownRef.current.filter((n) => ids.has(n.id)), d.panels, d.th, options(d)));
+  }, [options]);
+
+  const skip = useCallback((px: number, py: number) => onNote(laid.current?.NL, px, py), []);
+
+  // Where the popover goes: under the selected note's box (or its anchor), in the box's coordinates.
+  const anchor = (() => {
+    void tick;
+    const l = laid.current;
+    const b = selected && l ? l.NL.boxes.find((q) => q.id === selected) : null;
+    const el = opts.wrap.current;
+    if (!b || !el) return null;
+    const r = el.getBoundingClientRect();
+    const y = b.rect ? Math.max(b.rect.y + b.rect.h, b.ay) : Math.max(b.ay, b.by);
+    return { x: r.left + (b.rect ? b.rect.x : Math.min(b.ax, b.bx)), y: r.top + y + 8 };
+  })();
+  // The popover follows a scroll or a new frame of the chart.
+  useEffect(() => {
+    if (!selected) return undefined;
+    const on = () => setTick((n) => n + 1);
+    window.addEventListener('scroll', on, { capture: true, passive: true });
+    window.addEventListener('resize', on);
+    return () => {
+      window.removeEventListener('scroll', on, { capture: true });
+      window.removeEventListener('resize', on);
+    };
+  }, [selected]);
+  useEffect(() => {
+    if (selected) setTick((n) => n + 1);
+  }, [selected, stored]);
+
+  // The pointer, attached to the box as it is after each render (a chart's box can come and go with its tab).
+  const attached = useRef<{ el: HTMLElement; off: () => void } | null>(null);
+  useEffect(() => {
+    const el = o.current.wrap.current;
+    if (el === (attached.current?.el ?? null)) return;
+    attached.current?.off();
+    attached.current = el ? { el, off: attach(el) } : null;
+  });
+  useEffect(() => () => {
+    attached.current?.off();
+    attached.current = null;
+  }, []);
+
+  const keyRef = useRef(key);
+  keyRef.current = key;
+  const redraw = () => o.current.redraw?.();
+
+  /** Opens the editor at a point of the box for a note (new: not yet in the state). */
+  const openEditor = (el: HTMLElement, note: InlNote, isNew: boolean, px: number, py: number) => {
+    const r = el.getBoundingClientRect();
+    setEditing({ note, isNew, x: r.left + px, y: r.top + py });
+  };
+
+  function attach(el: HTMLElement): () => void {
+    type Press =
+      | { kind: 'drag'; id: number; x0: number; y0: number; note: InlNote; box: NoteBox; handle: NoteHandle; moved: boolean }
+      | { kind: 'new'; id: number; x0: number; y0: number; panel: ChartPanel; tool: 'text' | 'arrow' | 'marker'; moved: boolean };
+    let press: Press | null = null;
+    let swallow = false;
+    let cursor: string | null = null;
+    const pos = (e: { clientX: number; clientY: number }) => {
+      const r = el.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    const setCursor = (on: boolean) => {
+      const c = el.querySelector('canvas');
+      if (!c) return;
+      if (on && cursor === null) {
+        cursor = c.style.cursor;
+        c.style.cursor = 'move';
+      } else if (!on && cursor !== null) {
+        c.style.cursor = cursor;
+        cursor = null;
+      }
+    };
+    const take = (e: PointerEvent) => {
+      e.stopPropagation();
+      e.preventDefault();
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        /* a pointer already gone */
+      }
+    };
+    const full = () => storedRef.current.length >= PLOTS_LIMITS.notes;
+    const onDown = (e: PointerEvent) => {
+      const l = laid.current;
+      if (!l || e.button !== 0 || onControl(e.target) || spaceHeld()) return;
+      const p = pos(e);
+      if (o.current.legendSkip?.(p.x, p.y)) return;
+      const tool = getTool();
+      if (noteTool(tool)) {
+        const panel = l.d.panels.find((q) => q.w > 0 && q.h > 0 && inRect(q, p.x, p.y));
+        if (!panel || (tool === 'marker' && !o.current.markers) || full()) return;
+        take(e);
+        press = { kind: 'new', id: e.pointerId, x0: p.x, y0: p.y, panel, tool: tool as 'text' | 'arrow' | 'marker', moved: false };
+        return;
+      }
+      const hit = noteHit(l.NL, p.x, p.y);
+      if (!hit) {
+        if (tool === 'select') selectNote(keyRef.current, null);
+        return;
+      }
+      const box = l.NL.boxes.find((b) => b.id === hit.id);
+      const note = shownRef.current.find((n) => n.id === hit.id);
+      if (!box || !note) return;
+      take(e);
+      selectNote(keyRef.current, hit.id);
+      press = { kind: 'drag', id: e.pointerId, x0: p.x, y0: p.y, note, box, handle: hit.handle, moved: false };
+      setPressing(true);
+    };
+    const onMove = (e: PointerEvent) => {
+      const p = pos(e);
+      if (!press) {
+        setCursor(!noteTool(getTool()) && onNote(laid.current?.NL, p.x, p.y));
+        return;
+      }
+      if (e.pointerId !== press.id) return;
+      e.stopPropagation();
+      const dx = p.x - press.x0;
+      const dy = p.y - press.y0;
+      if (!press.moved && Math.hypot(dx, dy) < 3) return;
+      press.moved = true;
+      if (press.kind === 'drag') {
+        setLive(dragNote(press.note, press.handle, press.box, dx, dy, laid.current?.d.source));
+        redraw();
+      } else if (press.tool === 'arrow') {
+        setPending(newNote('arrow', press.panel, p.x, p.y, nextNoteId(storedRef.current), { tail: [press.x0, press.y0] }));
+        redraw();
+      }
+    };
+    const onUp = (e: PointerEvent) => {
+      const pr = press;
+      if (!pr || e.pointerId !== pr.id) return;
+      press = null;
+      e.stopPropagation();
+      swallow = true;
+      setPressing(false);
+      const k = keyRef.current;
+      if (e.type === 'pointercancel') {
+        setLive(null);
+        setPending(null);
+        redraw();
+        return;
+      }
+      const p = pos(e);
+      if (pr.kind === 'drag') {
+        if (!pr.moved) return;
+        const next = dragNote(pr.note, pr.handle, pr.box, p.x - pr.x0, p.y - pr.y0, laid.current?.d.source);
+        if (next === pr.note) setLive(null);
+        else {
+          setLive(next);
+          putNoteIn(k, next, 'move');
+        }
+        redraw();
+        return;
+      }
+      const id = nextNoteId(storedRef.current);
+      if (pr.tool === 'marker') {
+        const l = laid.current;
+        const src = l?.d.source;
+        if (!l || !src) return;
+        const style = l.d.style?.traces ?? {};
+        const ids = (l.d.traces ?? []).filter((q) => q.panel === pr.panel.id && !style[q.id]?.hidden).map((q) => q.id);
+        const m = markerAt(pr.panel, pr.x0, pr.y0, ids, src, id);
+        if (m) {
+          addNoteTo(k, m);
+          selectNote(k, m.id);
+        }
+        return;
+      }
+      const n = pr.tool === 'text'
+        ? newNote('textbox', pr.panel, pr.x0, pr.y0, id)
+        : pr.moved
+          ? newNote('arrow', pr.panel, p.x, p.y, id, { tail: [pr.x0, pr.y0] })
+          : newNote('arrow', pr.panel, pr.x0, pr.y0, id);
+      if (!n) {
+        setPending(null);
+        return;
+      }
+      setPending(n);
+      redraw();
+      const at = n.kind === 'arrow' ? { x: pr.moved ? pr.x0 : pr.x0 - 48, y: (pr.moved ? pr.y0 : pr.y0 - 36) - 30 } : { x: pr.x0, y: pr.y0 - 14 };
+      openEditor(el, n, true, at.x, at.y);
+    };
+    const onClick = (e: MouseEvent) => {
+      if (!swallow) return;
+      swallow = false;
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    const onDbl = (e: MouseEvent) => {
+      const l = laid.current;
+      const p = pos(e);
+      if (!l || noteTool(getTool())) {
+        if (l && noteTool(getTool())) e.stopPropagation();
+        return;
+      }
+      const hit = noteHit(l.NL, p.x, p.y);
+      if (!hit) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const note = shownRef.current.find((n) => n.id === hit.id);
+      const b = l.NL.boxes.find((q) => q.id === hit.id);
+      if (!note || !b) return;
+      const r = b.rect;
+      openEditor(el, note, false, r ? r.x : b.ax, (r ? r.y : b.ay) - 2);
+    };
+    const onLeave = () => setCursor(false);
+    const cap = { capture: true };
+    el.addEventListener('pointerdown', onDown, cap);
+    el.addEventListener('pointermove', onMove, cap);
+    el.addEventListener('pointerup', onUp, cap);
+    el.addEventListener('pointercancel', onUp, cap);
+    el.addEventListener('click', onClick, cap);
+    el.addEventListener('dblclick', onDbl, cap);
+    el.addEventListener('pointerleave', onLeave);
+    return () => {
+      el.removeEventListener('pointerdown', onDown, cap);
+      el.removeEventListener('pointermove', onMove, cap);
+      el.removeEventListener('pointerup', onUp, cap);
+      el.removeEventListener('pointercancel', onUp, cap);
+      el.removeEventListener('click', onClick, cap);
+      el.removeEventListener('dblclick', onDbl, cap);
+      el.removeEventListener('pointerleave', onLeave);
+    };
+  }
+
+  /** The editor's text kept (Enter, or the focus leaving) or dropped (Escape; empty text on a new or edited box). */
+  const finish = (text: string | null) => {
+    const ed = editing;
+    setEditing(null);
+    setPending(null);
+    redraw();
+    if (!ed || text === null) return;
+    const n = ed.note;
+    const v = text.replace(/\s+$/, '');
+    if (ed.isNew) {
+      if (n.kind === 'textbox' && !v.trim()) return;
+      addNoteTo(key, { ...n, text: v } as InlNote);
+      selectNote(key, n.id);
+      if (getTool() !== 'select') setTool('select');
+      return;
+    }
+    const old = n.text ?? '';
+    if (v === old || (n.kind === 'textbox' && !v.trim())) return;
+    putNoteIn(key, (n.kind === 'marker' && !v.trim() ? { ...n, text: undefined } : { ...n, text: v }) as InlNote, 'edit');
+  };
+
+  // A colour being picked shows at once and is committed once the picking pauses (one undo entry).
+  const colourTimer = useRef<{ id: number; note: InlNote } | null>(null);
+  const flushColour = () => {
+    const c = colourTimer.current;
+    if (!c) return;
+    window.clearTimeout(c.id);
+    colourTimer.current = null;
+    putNoteIn(keyRef.current, c.note, 'edit');
+  };
+  useEffect(() => () => flushColour(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const recolour = (n: InlNote, hex: string) => {
+    const next = { ...n, color: hex } as InlNote;
+    if (colourTimer.current) window.clearTimeout(colourTimer.current.id);
+    colourTimer.current = { id: window.setTimeout(flushColour, COLOUR_MS), note: next };
+    setLive(next);
+    redraw();
+  };
+
+  const selNote = selected ? shown.find((n) => n.id === selected) ?? null : null;
+  // The colour a note has without its own: the ink, or a marker's trace colour.
+  const ink = (selNote?.kind === 'marker' ? laid.current?.d.source?.at(selNote.trace, selNote.code)?.colour : undefined) ?? laid.current?.d.th.ink ?? '#1b2330';
+  const overlay = (
+    <>
+      {editing && <NoteEditor editing={editing} onDone={finish} />}
+      {selNote && anchor && !editing && !pressing && (
+        <NotePopover
+          key={selNote.id}
+          note={selNote}
+          ink={ink}
+          x={anchor.x}
+          y={anchor.y}
+          onColour={(hex) => recolour(selNote, hex)}
+          onSize={(size) => {
+            flushColour();
+            putNoteIn(key, { ...selNote, fontSize: size ?? undefined } as InlNote, 'edit');
+          }}
+          onEdit={() => {
+            const el = opts.wrap.current;
+            const b = laid.current?.NL.boxes.find((q) => q.id === selNote.id);
+            if (el && b) openEditor(el, selNote, false, b.rect ? b.rect.x : b.ax, (b.rect ? b.rect.y : b.ay) - 2);
+          }}
+        />
+      )}
+      <NoteOrphans chartKey={key} />
+    </>
+  );
+  return { draw, figure, skip, overlay };
+}

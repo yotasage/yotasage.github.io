@@ -6,12 +6,17 @@
  * shown (`active`, registered by the hook of the canvas that is visible) with the panels and items it last drew.
  */
 import { useSyncExternalStore } from 'react';
+import { noteCapsOf } from './plotNotes';
 import type { DisplayItem } from '../../lib/plotter/scene/list';
 import { DEFAULT_VIEW, type ChartPanel, type ChartView } from '../../lib/inl/plot/frame';
 import { panelItems } from '../../lib/inl/plot/legend';
 import { backView, canBack, canForward, fitAll, fitY, forwardView, itemsYExtent, pushView, viewOf, zoomCentre, type Axis, type Views } from '../../lib/inl/plot/view';
 
-export type PlotTool = 'select' | 'pan' | 'zoom';
+export type PlotTool = 'select' | 'pan' | 'zoom' | 'text' | 'arrow' | 'marker';
+
+/** V5b: the tools that place annotations (useChartNotes.tsx takes their presses). */
+export const NOTE_TOOLS: readonly PlotTool[] = ['text', 'arrow', 'marker'];
+export const noteTool = (t: PlotTool): boolean => NOTE_TOOLS.includes(t);
 
 /** The chart whose canvas is shown: what the keys and the strip's buttons act on. */
 export interface ActiveChart {
@@ -175,7 +180,8 @@ const inField = (el: EventTarget | null): boolean =>
 const pressable = (el: EventTarget | null): boolean => el instanceof HTMLElement && !!el.closest('button,a,summary,[role=button],[role=tab],[role=radio],[role=menuitem]');
 
 /**
- * The view keys, not while typing in a field or in a dialog or menu, nor with Ctrl, ⌘ or Alt: `V` `H` `Z` the tools,
+ * The view keys, not while typing in a field or in a dialog or menu, nor with Ctrl, ⌘ or Alt: `V` `H` `Z` the tools
+ * (V5b: `T` `A` `M` the note tools, Escape back to Select),
  * `R` fit, `Y` fit y, `B` / `Shift+B` back and forward, `+` / `-` zoom about the centre, Space held pans.
  * Returns the cleanup. `ready()` says whether a chart can be shown at all.
  */
@@ -195,6 +201,14 @@ export function installViewKeys(ready: () => boolean): () => void {
     if (k === 'v' || k === 'V') setTool('select');
     else if (k === 'h' || k === 'H') setTool('pan');
     else if (k === 'z' || k === 'Z') setTool('zoom');
+    else if (k === 't' || k === 'T' || k === 'a' || k === 'A' || k === 'm' || k === 'M') {
+      // V5b: a note tool only where the chart shown takes notes (the marker: where it has codes).
+      const c = noteCapsOf(active?.key);
+      const m = k === 'm' || k === 'M';
+      if (c && (!m || c.markers)) setTool(k === 't' || k === 'T' ? 'text' : k === 'a' || k === 'A' ? 'arrow' : 'marker');
+      else done = false;
+    }
+    else if (k === 'Escape' && tool !== 'select') setTool('select');
     else if (!active) done = false;
     else if (k === 'r' || k === 'R') fitActive();
     else if (k === 'y' || k === 'Y') fitYActive();

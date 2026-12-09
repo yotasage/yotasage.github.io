@@ -86,7 +86,7 @@ export async function areaA11yKeys(browser, base, flags, h) {
       raw: (d.textContent.match(/inl\.keys\.[\w.-]+/g) ?? []).length,
     };
   });
-  const need = ['undo', 'redo', 'open', 'paste', 'keys', 'escape', 'chart-step', 'chart-ends', 'overview-step', 'overview-visits', 'overview-zoom', 'overview-pan', 'overview-leave', 'table-rows', 'table-page', 'splitter', 'field-apply', 'view-zoom-x', 'view-zoom-y', 'view-pan-x', 'view-pan-y', 'view-select', 'view-pan', 'view-box', 'view-space', 'view-middle', 'view-fit', 'view-fity', 'view-back', 'view-step', 'view-touch'];
+  const need = ['undo', 'redo', 'open', 'paste', 'keys', 'escape', 'chart-step', 'chart-ends', 'overview-step', 'overview-visits', 'overview-zoom', 'overview-pan', 'overview-leave', 'table-rows', 'table-page', 'splitter', 'field-apply', 'view-zoom-x', 'view-zoom-y', 'view-pan-x', 'view-pan-y', 'view-select', 'view-pan', 'view-box', 'view-space', 'view-middle', 'view-fit', 'view-fity', 'view-back', 'view-step', 'view-touch', 'view-text', 'view-arrow', 'view-marker', 'view-tool-esc', 'view-note-edit', 'view-note-delete'];
   ok(opened && map && map.role === 'dialog' && map.modal === 'true' && map.name && map.focusIn, 'the key map button opens a modal dialog with a name and the focus inside', JSON.stringify(map && { role: map.role, modal: map.modal, name: map.name, focusIn: map.focusIn }));
   ok(map && need.every((n) => map.keys.includes(n)) && map.raw === 0, 'the key map lists every key the page uses, in words', map ? `${map.keys.length} keys in ${map.groups.length} groups; missing ${need.filter((n) => !map.keys.includes(n)).join(', ') || 'none'}; ${map.raw} untranslated` : 'not open');
   for (let i = 0; i < 12; i++) await p.keyboard.press('Tab');

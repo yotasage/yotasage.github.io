@@ -39,6 +39,20 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   pan and pinch. The keys work when the focus is not in a field, a dialog or a menu; arrow keys keep stepping codes and
   F stays the stage's fullscreen. Each chart (kind and source) keeps its own view while the page is open; views are
   not undone (Ctrl+Z is for settings). Figure exports draw the view as on screen; the report is always fitted.
+- **Notes** (V5b, D36, D37): the strip's Notes ▾ beside V H Z (one menu button, so the strip keeps one row at 1280
+  px) holds the tools Text (T), Arrow (A) and Marker (M); the keys choose them only on a chart that takes them. Text: a click places a
+  box and opens an editor over the chart (Enter keeps, Escape or empty text cancels, leaving the field keeps). Arrow: a
+  drag from the tail to the tip (a click: a default arrow up-left of the tip), then the editor for its optional label.
+  Marker: a click pins a marker to the nearest code of the shown trace nearest the pointer; its label is the code and
+  the value there, and it follows that code when the values change. After placing, the tool goes back to Select;
+  Escape also does. With Select (or Pan, Zoom box: a press on a note is the note's) a click selects a note (handles
+  drawn, a popover under it with colour, text size, Edit text and Delete), a drag moves it by the handle hit (an
+  arrow's tip or tail alone, a marker along its trace snapping to codes, its label freely), a double-click edits its
+  text, Delete or Backspace deletes it. Every add, move, edit and delete is one undo entry ("add text", "move arrow",
+  …; a drag is one). Notes belong to their chart (kind and source), are saved in the session file, never in the link
+  or the kept settings, and are drawn in figure exports and in the report's INL and DNL charts. A marker whose code or
+  trace is gone is drawn nowhere and named on a line under the chart with a Delete button. Charts without notes yet
+  (BL433) show the note tools off in Notes ▾ with a title saying so; the Sweep's marker is off (its x is time, not codes).
 - **Legend and Traces ▾** (V4b-2, D36, D37): one legend per chart drawn in its canvas over the room of all its panels,
   in the corner with the least data (an occupancy grid of the drawn items) or where it was dragged (kept per chart kind
   as a share of the room left). A click on a name hides or shows the trace (hidden ones stay listed at 35 % opacity), a

@@ -5,20 +5,34 @@
  */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import { IconArrowLeft, IconArrowRight, IconHand, IconMousePointer, IconResetView, IconSearch } from '../Plotter/PlotterIcons';
-import { backActive, fitActive, forwardActive, HINT_MS, hintTime, setTool, subscribeViews, useViewStrip, type PlotTool } from './plotViews';
+import { IconArrowLeft, IconArrowRight, IconArrowUpRight, IconHand, IconMousePointer, IconPin, IconResetView, IconSearch, IconType } from '../Plotter/PlotterIcons';
+import { backActive, fitActive, forwardActive, HINT_MS, hintTime, noteTool, setTool, subscribeViews, useViewStrip, type PlotTool } from './plotViews';
+import ToolbarMenu, { MenuItem } from '../Plotter/ToolbarMenu';
+import { useNoteCaps } from './plotNotes';
 import TracesMenu from './TracesMenu';
 import rs from '../../styles/InlResults.module.css';
 
-const TOOLS: { tool: PlotTool; id: string; label: 'inl.view.select' | 'inl.view.pan' | 'inl.view.zoom'; icon: () => ReactNode }[] = [
+type ToolLabel = 'inl.view.select' | 'inl.view.pan' | 'inl.view.zoom' | 'inl.view.text' | 'inl.view.arrow' | 'inl.view.marker';
+const TOOLS: { tool: PlotTool; id: string; label: ToolLabel; icon: () => ReactNode }[] = [
   { tool: 'select', id: 'v', label: 'inl.view.select', icon: () => <IconMousePointer size={14} /> },
   { tool: 'pan', id: 'h', label: 'inl.view.pan', icon: () => <IconHand size={14} /> },
   { tool: 'zoom', id: 'z', label: 'inl.view.zoom', icon: () => <IconSearch size={14} /> },
 ];
+// V5b: the note tools (useChartNotes.tsx), in one menu so the strip keeps its one row at 1280 px; off on a chart
+// without notes, the marker also on one without codes. T, A and M choose them from the keyboard.
+const NOTE_TOOLS: typeof TOOLS = [
+  { tool: 'text', id: 't', label: 'inl.view.text', icon: () => <IconType size={14} /> },
+  { tool: 'arrow', id: 'a', label: 'inl.view.arrow', icon: () => <IconArrowUpRight size={14} /> },
+  { tool: 'marker', id: 'm', label: 'inl.view.marker', icon: () => <IconPin size={14} /> },
+];
+const KEY_OF: Record<string, string> = { t: 'T', a: 'A', m: 'M' };
 
 export default function ViewTools() {
   const { t } = useI18n();
   const s = useViewStrip();
+  const caps = useNoteCaps(s.key);
+  const off = (tool: PlotTool): string | null =>
+    tool === 'select' || tool === 'pan' || tool === 'zoom' ? null : !caps ? t('inl.view.noNotes') : tool === 'marker' && !caps.markers ? t('inl.view.noMarker') : null;
   return (
     <span className={rs.viewTools} data-testid="inl-view-tools" data-key={s.key ?? ''} data-tool={s.tool}>
       <span role="radiogroup" aria-label={t('inl.view.tools')} className={rs.viewGroup}>
@@ -37,6 +51,18 @@ export default function ViewTools() {
             {o.icon()}
           </button>
         ))}
+      </span>
+      <span className={rs.stripItem} data-testid="inl-tool-notes-wrap" data-tool={noteTool(s.tool) ? s.tool : ''}>
+        <ToolbarMenu label={t('inl.view.notes')} icon={(NOTE_TOOLS.find((o) => o.tool === s.tool) ?? NOTE_TOOLS[0]).icon()} testId="inl-tool-notes" active={noteTool(s.tool)}>
+          {NOTE_TOOLS.map((o) => {
+            const why = off(o.tool);
+            return (
+              <MenuItem key={o.tool} role="menuitemradio" checked={s.tool === o.tool} onSelect={() => setTool(o.tool)} testId={`inl-tool-${o.id}`} icon={o.icon()} keys={KEY_OF[o.id]} disabled={!!why} title={why ?? t(o.label)}>
+                {t(o.label)}
+              </MenuItem>
+            );
+          })}
+        </ToolbarMenu>
       </span>
       <button type="button" className={rs.viewBtn} onClick={fitActive} disabled={!s.key} aria-label={t('inl.view.fit')} title={t('inl.view.fit')} data-testid="inl-fit">
         <IconResetView size={14} />

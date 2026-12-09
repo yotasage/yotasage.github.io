@@ -153,7 +153,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | V4b-1 | Views on every chart (page): zoom, pan, box zoom, fit, Y fit, Back/Forward, the modifier wheel and hint, tools V/H/Z, keys, touch; the Sweep zoomed through the worker; area `plotview`; B-PAN | Done 2026-12-08 ([notes-V4b-1.md](notes-V4b-1.md)) |
 | V4b-2 | Looks (page): stable trace ids and names, the legend in the canvas (hide, colour, drag), Traces ▾, the look undo, session, link and kept settings; exports as on screen | Done 2026-12-08 ([notes-V4b-2.md](notes-V4b-2.md)) |
 | V5a | Annotations (engine): text, arrow and a marker on a code, drawn and hit-tested, in the plot state | Done 2026-12-09 ([notes-V5a.md](notes-V5a.md)) |
-| V5b | Annotations (page): tools, editor, drag, delete, undo, in exports and the report | Not started |
+| V5b | Annotations (page): tools, editor, drag, delete, undo, in exports and the report | Done 2026-12-09 ([notes-V5b.md](notes-V5b.md)) |
 | V6 | Checks and polish: every area of `npm run ui` on the new layout, all themes, phone, docs | Not started |
 
 **State at the end of the plan** (2026-12-08, R1). Every step L0–L15 and R1 is done on the branch `inl-dnl`. The tool
@@ -168,7 +168,7 @@ Contrast, phone width, EN and NB. **How it is checked** (in `scripts/harness/inl
 unit tests and the numpy references `ref.py`, within 10⁻⁹, the synth truths and the coverage study, the owner's A0/B0
 against notes-CPE.md), `npm run ui` (`next build`, then every browser area against `next start` on 3028; 432 checks
 at `c9208c5`; `--area <name>` runs one), `npm run bench` (the tool against numpy, MATLAB and Excel on A0/B0,
-[notes-L15.md](notes-L15.md)); `npm run verify` at the root. **What is left** is in `docs/backlog/other.md`, none
+[notes-L15.md](notes-L15.md)); `npm run verify` at the root. **What is left** is in `docs/backlog/inl-dnl.md` (in `other.md` until V5b), none
 scheduled: reading and pairing (BL239–BL243, BL251 several pairs, BL255–BL257, BL294), linearity and error bars
 (BL244–BL247, BL258, BL270, BL287, BL299, BL400), the page and its charts (BL250, BL253–BL254, BL259–BL269, BL271–BL273,
 BL289–BL290, BL297), architecture, drift and linked logs (BL285–BL286, BL291–BL293, BL295–BL296, BL298), ADC tests
@@ -187,7 +187,7 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
   ([modules.md](modules.md)), never "read everything". Files over 40 kB are read in parts.
 - Every step updates [modules.md](modules.md) for the files it adds, splits or removes, writes its
   `notes-<step>.md`, and sets its row above.
-- Work left out of a step goes to `docs/backlog/other.md` with the next free `BL<n>` from
+- Work left out of a step goes to `docs/backlog/inl-dnl.md` with the next free `BL<n>` from
   [docs/BACKLOG.md](../BACKLOG.md).
 
 ## Start here (prompt for a new session)

@@ -1,0 +1,118 @@
+/**
+ * V5b: the parts of a chart's notes outside its canvas (useChartNotes.tsx renders them beside the chart box, outside its
+ * `role=img`): the inline editor over the chart (`inl-ann-input`: Enter keeps, Escape cancels, the focus leaving keeps),
+ * the selected note's popover (`inl-ann-pop`: colour `inl-ann-colour` with the plotter's ColorSwatchPicker, text size
+ * `inl-ann-size`, `inl-ann-edit`, `inl-ann-delete`) and the line naming the orphaned markers (`inl-ann-orphans`, with
+ * `inl-ann-orphans-delete`).
+ */
+import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../../lib/ui/i18n';
+import { NOTE_KIND_KEYS, type InlNote } from '../../lib/inl/plot/annotate';
+import ColorSwatchPicker from '../Plotter/ColorSwatchPicker';
+import { deleteNote, deleteNotes, selectedNote, useOrphans } from './plotNotes';
+import rs from '../../styles/InlResults.module.css';
+
+/** A note being written: new (not yet in the state) or one already there, and where the editor sits (viewport px). */
+export interface Editing {
+  note: InlNote;
+  isNew: boolean;
+  x: number;
+  y: number;
+}
+
+type Key = Parameters<ReturnType<typeof useI18n>['t']>[0];
+
+const clampX = (x: number, w: number) => Math.max(4, Math.min(x, (typeof window === 'undefined' ? 1000 : window.innerWidth) - w - 4));
+
+export function NoteEditor({ editing, onDone }: { editing: Editing; onDone(text: string | null): void }) {
+  const { t } = useI18n();
+  const ref = useRef<HTMLInputElement | null>(null);
+  const done = useRef(false);
+  const [text, setText] = useState(editing.note.text ?? '');
+  useEffect(() => {
+    ref.current?.focus();
+    ref.current?.select();
+  }, []);
+  const end = (v: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(v);
+  };
+  const what = t(NOTE_KIND_KEYS[editing.note.kind] as Key);
+  return (
+    <input
+      ref={ref}
+      className={rs.noteEditor}
+      style={{ left: clampX(editing.x, 224), top: Math.max(4, editing.y) }}
+      value={text}
+      maxLength={1000}
+      aria-label={t('inl.ann.editor', { what })}
+      placeholder={t('inl.ann.editorHint')}
+      data-testid="inl-ann-input"
+      data-note={editing.note.id}
+      onChange={(e) => setText(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          end(text);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          end(null);
+        }
+      }}
+      onBlur={() => end(text)}
+    />
+  );
+}
+
+const SIZES = [9, 10, 11, 12, 14, 16, 20, 24];
+
+export function NotePopover({ note, ink, x, y, onColour, onSize, onEdit }: {
+  note: InlNote;
+  ink: string;
+  x: number;
+  y: number;
+  onColour(hex: string): void;
+  onSize(size: number | null): void;
+  onEdit(): void;
+}) {
+  const { t } = useI18n();
+  const what = t(NOTE_KIND_KEYS[note.kind] as Key);
+  const size = note.fontSize;
+  return (
+    <div className={rs.notePop} style={{ left: clampX(x, 300), top: y }} role="group" aria-label={t('inl.ann.pop', { what })} data-testid="inl-ann-pop" data-note={note.id} data-kind={note.kind}>
+      <span className={rs.notePopName}>{t('inl.ann.pop', { what })}</span>
+      <ColorSwatchPicker value={note.color || ink} ariaLabel={t('inl.ann.colour', { what })} testId="inl-ann-colour" onChange={onColour} />
+      <select value={size ? String(size) : ''} aria-label={t('inl.ann.size')} title={t('inl.ann.size')} data-testid="inl-ann-size" onChange={(e) => onSize(e.target.value ? Number(e.target.value) : null)}>
+        <option value="">{t('inl.ann.sizeAuto')}</option>
+        {SIZES.map((s) => <option key={s} value={String(s)}>{s} px</option>)}
+        {size && !SIZES.includes(size) && <option value={String(size)}>{size} px</option>}
+      </select>
+      <button type="button" className={rs.looksBtn} onClick={onEdit} data-testid="inl-ann-edit">{t('inl.ann.edit')}</button>
+      <button
+        type="button"
+        className={rs.looksBtn}
+        onClick={() => {
+          const s = selectedNote();
+          if (s) deleteNote(s.key, s.id);
+        }}
+        data-testid="inl-ann-delete"
+      >
+        {t('inl.ann.delete')}
+      </button>
+    </div>
+  );
+}
+
+export function NoteOrphans({ chartKey }: { chartKey: string }) {
+  const { t } = useI18n();
+  const ids = useOrphans(chartKey);
+  if (!ids.length) return null;
+  return (
+    <div className={rs.noteOrphans} role="status" data-testid="inl-ann-orphans" data-ids={ids.join(' ')}>
+      <span>{t('inl.ann.orphans', { n: ids.length })}</span>
+      <button type="button" className={rs.looksBtn} onClick={() => deleteNotes(chartKey, ids)} data-testid="inl-ann-orphans-delete">{t('inl.ann.orphansDelete')}</button>
+    </div>
+  );
+}

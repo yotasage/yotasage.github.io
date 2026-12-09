@@ -32,6 +32,8 @@ import { chartKey } from '../../lib/inl/plot/view';
 import { viewDomain } from '../../lib/inl/plot/frame';
 import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
+import { useChartNotes } from './useChartNotes';
+import { resultsMarkers, resultsSource, resultsUnit } from './noteSources';
 import { hideTraces, useKindLook } from './plotLooks';
 import ViewTools from './ViewTools';
 import FigureButton from './FigureButton';
@@ -148,7 +150,9 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   // V4b-1: the view of the results chart shown (the comparison, architecture and drift boxes have their own).
   // V4b-2: its legend and looks; the looks of the kind shown, for Show ▾'s guides (one state with the legend).
   const lg = useChartLegend({ key: chartKey(rkind, source?.id ?? ''), kind: rkind, wrap });
-  const pv = usePlotView({ key: chartKey(rkind, source?.id ?? ''), wrap, skip: lg.skip });
+  // V5b: its notes (text, arrows, markers on its codes), drawn between the chart and the legend.
+  const nt = useChartNotes({ key: chartKey(rkind, source?.id ?? ''), wrap, markers: resultsMarkers(rkind), legendSkip: lg.skip });
+  const pv = usePlotView({ key: chartKey(rkind, source?.id ?? ''), wrap, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
   const view = pv.view;
   const shownStyle = useKindLook(kind).style;
 
@@ -196,7 +200,9 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     const c = resultsList({ width: size.w, height: size.h, kind: rkind, series, theme: th, colour: source?.colour ?? '#0072B2', guides, pick: pickCode, hover: hoverCode, words, carries: marks, poly: curves, compare: cmpIn, view, style, names }, L);
     pv.drawn(c.panels, c.list.items);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
+    const colour = source?.colour ?? '#0072B2';
+    const nd = { th, source: resultsSource(rkind, series, colour, style, cmpIn), traces: c.traces, style, unit: resultsUnit(rkind) };
+    drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ ...nd, panels: c.panels }), ...lg.draw(c, c.list.items, th)] });
     const d = el.dataset;
     // Written with the drawing, not in the render: the line kind and the range describe the same frame.
     d.line = series.line;
@@ -217,9 +223,14 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     d.compared = String(c.compared);
     d.driftShown = String(!!source?.driftShown);
     // L9a: the same chart for an export, at the print size and without pick or hover.
-    const colour = source?.colour ?? '#0072B2';
-    setFigure('chart', { name: `${source?.name ?? 'inl'} ${rkind}`, build: (pt) => lg.figure(resultsList({ width: CHART_W, height: CHART_H, kind: rkind, series, theme: pt, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves, compare: cmpIn, view, style, names }), pt) });
-  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, carries, overlays, compare, dsTheme, view, lg.draw, lg.figure, lg.style, lg.names]);
+    setFigure('chart', {
+      name: `${source?.name ?? 'inl'} ${rkind}`,
+      build: (pt) => {
+        const f = resultsList({ width: CHART_W, height: CHART_H, kind: rkind, series, theme: pt, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves, compare: cmpIn, view, style, names });
+        return lg.figure({ ...f, list: nt.figure(f.list, { ...nd, th: pt, panels: f.panels }) }, pt);
+      },
+    });
+  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, carries, overlays, compare, dsTheme, view, lg.draw, lg.figure, lg.style, lg.names, nt.draw, nt.figure]);
   useEffect(() => () => setFigure('chart', null), []);
 
   // V1a: before the first result the strip holds the Sweep tab alone.
@@ -403,6 +414,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
       </div>
       )}
       {lg.popover}
+      {!(compareKind || archKind || driftKind) && nt.overlay}
       </div>
     </section>
   );

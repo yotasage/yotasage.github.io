@@ -20,7 +20,7 @@ import type { DisplayItem } from '../../lib/plotter/scene/list';
 import { panFraction, wheelDelta, wheelRule, zoomFactor, type WheelOver } from '../../lib/plotter/wheel';
 import type { ChartPanel, ChartView } from '../../lib/inl/plot/frame';
 import { boxZoom, fitAll, MERGE_GAP_MS, ownerOf, panBy, usable, viewOf, zoomAt, type Axis } from '../../lib/inl/plot/view';
-import { changeView, dropActive, getTool, getViews, setActive, showHint, spaceHeld, subscribeViews, useChartView, type ActiveChart } from './plotViews';
+import { changeView, dropActive, getTool, noteTool, getViews, setActive, showHint, spaceHeld, subscribeViews, useChartView, type ActiveChart } from './plotViews';
 
 const XY: readonly Axis[] = ['x', 'y'];
 /** Two taps within this time and distance are a double tap. */
@@ -148,7 +148,7 @@ export function usePlotInput(opts: PlotInputOptions): (panels: readonly ChartPan
     let shown = '';
     const look = () => {
       const tool = getTool();
-      const tl = spaceHeld() || tool === 'pan' ? 'grab' : tool === 'zoom' ? 'zoom-in' : '';
+      const tl = spaceHeld() || tool === 'pan' ? 'grab' : tool === 'zoom' ? 'zoom-in' : noteTool(tool) ? 'crosshair' : '';
       const cur = drag?.kind === 'pan' ? 'grabbing' : tl;
       const sig = `${cur}|${tool}`;
       if (sig === shown) return;

@@ -44,7 +44,8 @@
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: var(--pl-space-2);
+  /* V5b: 4 px between the items, so Notes ▾ fits the one row at 1280 px. */
+  gap: var(--pl-space-1);
   height: 32px;
   padding: 0 var(--pl-space-3);
   min-width: 0;
@@ -661,7 +662,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
+  /* V5b: 22 px (24 before), so Notes ▾ fits the one-row strip at 1280 px. */
+  width: 22px;
   min-height: 28px;
   padding: 0;
   border: 1px solid transparent;
@@ -762,4 +764,69 @@
 .looksBtn:disabled {
   color: var(--pl-ink-3);
   cursor: default;
+}
+
+/* V5b: the inline note editor over the chart, the selected note's popover beside it and the line naming the orphaned
+   markers. */
+
+.noteEditor {
+  position: fixed;
+  z-index: 61;
+  box-sizing: border-box;
+  width: 14rem;
+  min-height: 28px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-accent);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  box-shadow: var(--pl-shadow-hud);
+}
+
+.noteEditor:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.notePop {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1);
+  max-width: 19rem;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  box-shadow: var(--pl-shadow-hud);
+}
+
+.notePopName {
+  flex-basis: 100%;
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
+.notePop select {
+  min-height: 28px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
+  color: var(--pl-ink);
+  font: inherit;
+}
+
+.noteOrphans {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  padding: 2px var(--pl-space-2);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
 }

@@ -21,6 +21,7 @@ import { chartKey, setDomain, viewOf } from '../../lib/inl/plot/view';
 import { changeView, forgetView, getViews, subscribeViews } from './plotViews';
 import { usePlotInput } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
+import { useChartNotes } from './useChartNotes';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import { lowerBound, ownTime, refTime, type OverviewLane } from '../../lib/inl/overview';
 import s from '../../styles/InlOverview.module.css';
@@ -158,7 +159,11 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   const lg = useChartLegend({ key: SWEEP_KEY, kind: 'sweep', wrap: boxRef, redraw: () => redrawRef.current?.() });
   const lgRef = useRef(lg);
   lgRef.current = lg;
-  const drawnView = usePlotInput({ key: SWEEP_KEY, wrap: boxRef, axes: TIME_ONLY, skip: lg.skip });
+  // V5b: text and arrows on the lanes (no markers: the Sweep's x is time, it has no codes to pin one to).
+  const nt = useChartNotes({ key: SWEEP_KEY, wrap: boxRef, markers: false, legendSkip: lg.skip, redraw: () => redrawRef.current?.() });
+  const ntRef = useRef(nt);
+  ntRef.current = nt;
+  const drawnView = usePlotInput({ key: SWEEP_KEY, wrap: boxRef, axes: TIME_ONLY, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const tipRef = useRef<HTMLDivElement | null>(null);
   const [mode, setMode] = useState<DragMode>('range');
@@ -227,7 +232,14 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
         const PL = overviewLayout(CHART_W, CHART_H, lanes.length);
         const view = laneView(viewOf(getViews(), SWEEP_KEY));
         const { style, names, figure } = lgRef.current;
-        setFigure('overview', { name: 'overview', build: (th) => figure(overviewChart({ width: CHART_W, height: CHART_H, fromMs: v[0], toMs: v[1], timed, lanes, theme: th, hoverX: null, drag: null, view, style, names }, PL), th) });
+        const notes = ntRef.current;
+        setFigure('overview', {
+          name: 'overview',
+          build: (th) => {
+            const f = overviewChart({ width: CHART_W, height: CHART_H, fromMs: v[0], toMs: v[1], timed, lanes, theme: th, hoverX: null, drag: null, view, style, names }, PL);
+            return figure({ ...f, list: notes.figure(f.list, { th, panels: f.panels, traces: f.traces, style }) }, th);
+          },
+        });
       }
       return;
     }
@@ -256,10 +268,17 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const look = lgRef.current;
-    drawDisplayList(ctx, { ...list, items: [...list.items, ...look.draw(chart, list.items, themeRef.current!)] });
+    const notes = ntRef.current;
+    drawDisplayList(ctx, { ...list, items: [...list.items, ...notes.draw({ th: themeRef.current!, panels: chart.panels, traces: chart.traces, style: look.style }), ...look.draw(chart, list.items, themeRef.current!)] });
     // L9a: the overview as shown (its span and size), without hover and drag, for an export.
     const span = { fromMs: v[0], toMs: v[1] };
-    setFigure('overview', { name: 'overview', build: (th) => look.figure(overviewChart({ width: w, height: h, ...span, timed, lanes, theme: th, hoverX: null, drag: null, view, style: look.style, names: look.names }, L), th) });
+    setFigure('overview', {
+      name: 'overview',
+      build: (th) => {
+        const f = overviewChart({ width: w, height: h, ...span, timed, lanes, theme: th, hoverX: null, drag: null, view, style: look.style, names: look.names }, L);
+        return look.figure({ ...f, list: notes.figure(f.list, { th, panels: f.panels, traces: f.traces, style: look.style }) }, th);
+      },
+    });
     // V1a (D29): the minimap while zoomed.
     const span0 = held.current.span;
     const isZoomed = !!span0 && v[1] - v[0] < (span0[1] - span0[0]) * MINI_ZOOMED;
@@ -301,6 +320,8 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
   redrawRef.current = schedule;
   // V4b-2: a look changed (hidden, colour, legend place): drawn again.
   useEffect(() => schedule(), [lg.style, lg.place, lg.names, schedule]);
+  // V5b: the notes changed (added, moved, selected): drawn again.
+  useEffect(() => schedule(), [nt.draw, schedule]);
 
   /** Asks the worker for the current view's columns (one request at a time; the latest view wins). */
   const fetchView = useCallback(() => {
@@ -692,6 +713,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
         {x.busy && loaded && <div className={s.busy}>{t('inl.ov.busy')}</div>}
       </div>
       {lg.popover}
+      {nt.overlay}
       {zoomed && (
         <canvas
           ref={miniRef}

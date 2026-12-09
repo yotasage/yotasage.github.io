@@ -22,7 +22,11 @@ import type { InlSession } from './useInlSession';
 import type { LogTables } from '../../lib/inl/export/tables';
 import { adcReportSources } from './adcReport';
 import { reportLegend, traceNames } from './plotLooks';
-import type { PlotWords } from '../../lib/inl/plot/plotState';
+import { EMPTY_PLOTS, type PlotWords } from '../../lib/inl/plot/plotState';
+import { noteLayout, noteNumber, notesOf, withNotes } from '../../lib/inl/plot/annotate';
+import { chartKey } from '../../lib/inl/plot/view';
+import { noteMeasure } from './plotNotes';
+import { resultsSource, resultsUnit } from './noteSources';
 import type { AdcShown } from './adcView';
 
 const ROUTE = '/inl-dnl/main';
@@ -65,10 +69,19 @@ function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['cha
   // V4b-2 (D37): the looks chosen (hidden traces, colours) with the legend in its automatic place, fitted.
   const looks = x.edit.plots?.looks;
   const names = traceNames(t as PlotWords);
+  // V5b: the chart's notes on it, as on screen (in data units, so they sit on the fitted chart where they belong).
   const chart = (kind: ResultsKind, title: string) => ({
     title,
-    build: (theme: Parameters<typeof resultsList>[0]['theme'], width: number, height: number) =>
-      reportLegend(resultsList({ width, height, kind, series, theme, colour: src.colour, guides, pick: null, hover: null, words, style: { traces: looks?.[kind]?.traces ?? {} }, names }), theme, looks, kind),
+    build: (theme: Parameters<typeof resultsList>[0]['theme'], width: number, height: number) => {
+      const style = { traces: looks?.[kind]?.traces ?? {} };
+      const c = resultsList({ width, height, kind, series, theme, colour: src.colour, guides, pick: null, hover: null, words, style, names });
+      const unit = resultsUnit(kind);
+      const NL = noteLayout(notesOf(x.edit.plots ?? EMPTY_PLOTS, chartKey(kind, src.id)), c.panels, theme, {
+        measure: noteMeasure(), source: resultsSource(kind, series, src.colour, style), unit, placeholder: t('inl.ann.placeholder'),
+        label: (code, v) => t('inl.ann.markerLabel', { code, value: `${noteNumber(v)} ${unit}` }),
+      });
+      return reportLegend({ ...c, list: withNotes(c.list, NL) }, theme, looks, kind);
+    },
   });
   return [chart('inl', t('inl.rep.inlOf', { name: src.name })), chart('dnl', t('inl.rep.dnlOf', { name: src.name }))];
 }
