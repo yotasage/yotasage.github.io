@@ -24,6 +24,12 @@ word). State at `6ed8f8fa`, tree clean, nothing pushed, not merged (the owner te
   coordination moves from -30 back to `yotasage-github-io-bf` when the FFT's U3c commits: message -bf about `fft`
   from then on (fft's next free backlog id was BL305). `next dev` keeps adding a Next.js block to `AGENTS.md`; leave it
   uncommitted.
+- 2026-12-09: V3b b8e435e6, V4a 94259431, V4b split into V4b-1 (332328e2, views) and V4b-2 (da03717a, looks; resumed
+  once after a weekly usage limit). Whole `npm run ui` at V4b-2: 823 PASS, 0 FAIL. V5a running. The coordinator
+  session now shows as `yotasage-github-io-77` (same conversation, new session name). The owner's dev server on 3000
+  had stopped overnight and was started again (`npm run dev`). For V6, seen in V4b-2's shots: the phone tab strip runs
+  off screen (Show ▾ cut, strip scrolls); the Sweep has both a "Traces" checkbox row and Traces ▾ (two controls named
+  Traces); BL430/BL431 (long legends, keyboard access to the canvas legend).
 
 **2026-12-08, R1: the plan is finished** with step R1's commit on `inl-dnl` (the commit after `bcb4fa8`); it waits for the owner's test before any merge into `main`.
 
