@@ -52,11 +52,20 @@ the docs and the one commit to write, and limits (context budget, time-limited w
    decision when it was wrong (D32, D33) or left OVER/XFAIL with the step that owns it (D34), never quietly exempted.
 5. **Shared code is announced.** Changes to `lib/plotter/`, `lib/waveforms/`, `lib/dsp/`, `docs/BACKLOG.md` or the
    studio tokens are named in the commit message and told to the INL & DNL session.
+6. **Page steps still overrun even with narrow briefs** (U4a–U6b-1: 180–430k tokens; strip steps 330–430k). Split
+   every page step that touches more than one finding, read by section and only once, run the whole `npm run ui` once
+   at the end, and name the files new code goes into when a budget is tight (B-JS, notes-U4d-2a.md §6).
+7. **Machine load from other sessions makes timing rows fail** (B-SETTING 534 ms, B-OPEN-WAV 1.61 s, B-START 664 ms,
+   the plotter's timing unit tests). Before treating one as a regression, check the load (`LoadPercentage`) and
+   re-measure on a quiet machine with `npm run perf -- --budget=… --runs=5–7`; each time so far it passed (U4d-2b, U6a-2).
+8. **No `git worktree add/remove`, `git stash` or `npm install` in a step.** U5c's `git worktree remove --force`
+   deleted through a node_modules junction into this worktree's packages (restored from the lockfile, nothing new
+   installed). Briefs forbid all three.
 
 ## Agreements with the INL & DNL analyser's session
 
 (Its coordinator was `yotasage-github-io-73`, then `yotasage-github-io-db`, and from 2026-12-08 about 11:30 again
-`yotasage-github-io-73` (owner's word); every line below is confirmed by both; find it again with `ListAgents`. Its own record is `docs/inl-dnl/coordinator.md` on `inl-dnl`. On 2026-12-08 the
+`yotasage-github-io-73`, then `-77`, and from 2026-12-09 `yotasage-github-io-9b` (owner's word; `inl-dnl` at `f3427b33`, phases 5 and 6 done, waiting for the owner's test); every line below is confirmed by both; find it again with `ListAgents`. Its own record is `docs/inl-dnl/coordinator.md` on `inl-dnl`. On 2026-12-08 the
 owner paused `inl-dnl` at L11a; that session messages this one before it touches `lib/plotter/`, `lib/waveforms/`,
 `styles/PlotterTokens*` or `scripts/harness/plotter/`.)
 
@@ -142,3 +151,35 @@ Checkpoint 3, N1–N10, R1. Split U4 before it starts (page steps still reach 26
 unifies `lib/fft/plot/view.ts` with `lib/inl/plot/view.ts` after both merges. `inl-dnl` finished its plan (R1,
 `0ddd8df`) and then started a phase 5 studio rework (V0–V3a by `eddc590c`) that touches nothing under `lib/plotter/`
 and copies no fft code. Shots from U2b–U3c are in the session scratchpad only, not in the repo.
+
+## State at the fourth handover (2026-12-09, from `yotasage-github-io-49` (formerly `-bf`) to the session the owner named, after `17b4b301`)
+
+**Done since the third handover** (one commit per step, each checked by the coordinator): U4 in U4a (one formatter,
+one vocabulary), U4b-1/-2 (one home per metric, D35, D36), U4c-1/-2 (coherence home D37, checks with fixes, shared
+controls); U5 in U5a (phone layout, plot 79 %), U5b-1 (touch, B-PHONE), U5b-2 (40 px targets, stacked tables); U5c
+(B-JS back to 246.8 kB: the page's engine loads only without a worker, B-JS's stale P2 owner removed); **U4d, the
+headline strip, by the owner's decision D38** (U4d-1 strip, presets, Customize…; U4d-2a limits and collapse with D39:
+plot ≥ 55 % of 1440×900 with the strip shown, ≥ 60 % collapsed; U4d-2b meter view and differences to a reference
+dataset); U6a-1/-2 (every word, the Theory included, in EN and NB with a literal-text check); U6b-1 (keyboard and
+screen reader, axe-core over 199 states with no serious or critical issue).
+
+**Counts at `17b4b301`:** `npm run check` 461 PASS, 0 FAIL, 1 XFAIL (E2); `npm run ui` whole 335 PASS, 0 FAIL,
+0 XFAIL; B-JS 250.8 kB of 251.5 (**0.7 kB of room**: anything new on the first load needs a move first, notes-U5c.md
+and notes-U4d-2a.md §6 list them), B-SETTING 182–232 ms (worker-bound, swings with load), B-START 268 ms (≤ 1.0 s),
+B-OPEN-WAV 1.29 s on a quiet machine (≤ 1.5 s), B-PHONE p95 ~6–7 ms.
+
+**Next: U6b-2** (contrast in Dark, Light and High Contrast as the plotter's U6b: the strip, its limits, the collapsed
+tab, the meter view, the selected starter button in Light; axe's colour-contrast is a NOTE row in area `a11y` for it,
+147 scans; the NB screenshot matrix looked through). Also give it: the Theory's window table scrolls sideways at
+390 px (notes-U6a-2.md), and BL310 (the Compare table's checkbox column has an empty header, axe minor) if it fits.
+Then Checkpoint 2 (benchmark again), X1 (start screen; B-OPEN-WAV is its budget), X2 (the key table: the meter view
+has no key yet, notes-U4d-2b.md), E1–E2, Checkpoint 3, N1–N10, R1.
+
+**Housekeeping left:** `docs/fft/plan.md` is 40.5 kB, over the 40 kB doc rule: split its status table out (e.g.
+`status.md` with plan.md linking to it) before the next step writes to it. fft's next free backlog id is **BL311**;
+inl-dnl's is BL450. BL309 (one shared headline strip after both merges) and BL413 (one plot view) stand.
+
+**The owner's dev server:** the outgoing coordinator stops its `next dev` on 3032 at the handover; the new coordinator
+starts its own (`npx next dev -H 0.0.0.0 -p 3032` from this worktree, in the background) so the owner can keep
+watching, restores `AGENTS.md` and `next-env.d.ts` after it starts, and keeps saying in every brief that 3032 is the
+owner's.
