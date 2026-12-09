@@ -22,6 +22,10 @@ uncommitted), nothing pushed, not merged. No agent of -77 is running; its watchd
   view. inl-dnl's backlog is in docs/backlog/inl-dnl.md, next free BL450 (docs/BACKLOG.md); fft uses BL300–BL399.
   Tell -49 that coordination moved.
 - **Next work:** none planned; the owner decides after testing. Backlog items from phases 5–6 are BL413–BL449.
+- **Taken over by `yotasage-github-io-9b`** (2026-12-09): state confirmed at `f3427b33`, the dev server on 3000 is up,
+  -49 told and agreed (the agreements above stand). -49 hands fft's coordination to a new session after its step
+  U6b-1; that session will message -9b, and fft's coordinator.md will name both sides. No agent running, so no
+  watchdog cron yet.
 
 **2026-12-09: phase 6 (the headline strip, R17) is finished** with step H3's commit (notes-H3.md; "State at the end of phase 6" in plan.md); nothing pushed, the merge into `main` waits for the owner's test of phases 5 and 6.
 
