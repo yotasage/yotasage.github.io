@@ -3,6 +3,10 @@
 // codes, monotonic) sits under the chart and a tap opens the Results rail; at 1440 there is none. At 390×844 the chart
 // comes first (at least 300 px of canvas), then the strip with its four figures, both on screen without scrolling the
 // page or the stage; the Setup, Results, Dock and Theory sheets each open and close. Called by ui-studio.mjs.
+// V6b: the chart fills the stage down to the headline, whose labels are whole; no status chip is cut mid-word; the
+// status note's × and an on More ▾ (its chart shown) read at 4.5:1 in Light.
+
+import { chartTab } from './ui-strip.mjs';
 
 const FOUR = ['inl', 'dnl', 'missing', 'mono'];
 
@@ -62,6 +66,67 @@ export const stripReach = (page) =>
     };
   });
 
+/** V6b at phone width: the chart canvas's height and its gap to the headline, headline labels cut, whether each row's
+ *  values share a line, status chips cut without an ellipsis. */
+const phoneFit = (page) =>
+  page.evaluate(() => {
+    const c = [...document.querySelectorAll('[data-testid=inl-chart] canvas')].find((e) => e.getClientRects().length);
+    const head = document.querySelector('[data-testid=inl-headline]');
+    const cb = c?.closest('[data-fill]')?.getBoundingClientRect();
+    const hb = head?.getBoundingClientRect();
+    const labels = head ? [...head.querySelectorAll('[data-k] > span:first-child')] : [];
+    const labelsCut = labels.filter((l) => l.scrollHeight > l.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1).map((l) => l.textContent);
+    const vals = head ? [...head.querySelectorAll('[data-k] > span:last-child')].map((v) => Math.round(v.getBoundingClientRect().bottom)) : [];
+    const rowsAligned = vals.length === 4 && vals[0] === vals[1] && vals[2] === vals[3];
+    const box = document.querySelector('[data-testid=inl-chips]')?.getBoundingClientRect();
+    const chipsCut = [...document.querySelectorAll('[data-testid=inl-chips] > span')].filter((s) => {
+      const r = s.getBoundingClientRect();
+      const cs = getComputedStyle(s);
+      const ellipsis = cs.textOverflow === 'ellipsis' && s.title === s.textContent;
+      const clipped = r.right > box.right + 0.5 || s.scrollWidth > s.clientWidth + 1;
+      return r.left < box.right && clipped && !ellipsis;
+    }).map((s) => s.textContent);
+    return { chartH: Math.round(c?.getBoundingClientRect().height ?? 0), gap: cb && hb ? Math.round(hb.top - cb.bottom) : null, labelsCut, rowsAligned, vals, chipsCut };
+  });
+
+/** V6b: the contrast of an element's text colour against the first opaque background behind it (colours read by
+ *  painting them, so any CSS colour form works). */
+export const textContrast = (page, sel) =>
+  page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 1;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    const rgba = (c) => {
+      g.clearRect(0, 0, 1, 1);
+      g.fillStyle = '#000';
+      g.fillStyle = c;
+      g.fillRect(0, 0, 1, 1);
+      return [...g.getImageData(0, 0, 1, 1).data];
+    };
+    // The backgrounds up to the first opaque one, painted over each other from the back.
+    const layers = [];
+    for (let e = el; e; e = e.parentElement) {
+      const c = getComputedStyle(e).backgroundColor;
+      if (!c || c === 'transparent') continue;
+      layers.push(c);
+      if (rgba(c)[3] === 255) break;
+    }
+    g.clearRect(0, 0, 1, 1);
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, 1, 1);
+    for (const c of layers.reverse()) {
+      g.fillStyle = c;
+      g.fillRect(0, 0, 1, 1);
+    }
+    const bg = [...g.getImageData(0, 0, 1, 1).data];
+    const fg = rgba(getComputedStyle(el).color);
+    const lum = ([r, gg, b]) => [r, gg, b].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const [l1, l2] = [lum(fg), lum(bg ?? [255, 255, 255])].sort((a, b) => b - a);
+    return Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100;
+  }, sel);
+
 export async function studioNarrow(browser, base, h, files, label) {
   const { ok, openPage } = h;
   // Narrow: the strip under the chart; a tap opens the rail.
@@ -89,6 +154,12 @@ export async function studioNarrow(browser, base, h, files, label) {
   console.log(`${label} 390×844: chart ${r.chart?.w}×${r.chart?.h} at ${r.chart?.y}–${r.chart?.b}, strip ${r.head?.y}–${r.head?.b}, status line at ${r.floor}`);
   ok(r.scrollY === 0 && r.stageTop === 0 && r.chart && r.chart.h >= 290 && r.chart.y >= 0 && r.chart.b <= r.floor && r.head && r.head.y >= r.chart.b - 1 && allIn && FOUR.every((k) => r.items.some((i) => i.k === k)),
     `${label} 390×844: the chart (≥ 290 px) and then the four headline figures are on screen without scrolling`, JSON.stringify({ chart: r.chart, head: r.head, floor: r.floor, items: r.items.map((i) => `${i.k} ${i.text}`) }));
+  // V6b: the chart takes the stage's room left above the headline (its least height counts the strip's two rows), each
+  // headline label whole (a long one on two lines), the values of a row on one line, no status chip cut mid-word (a
+  // long one ends in an ellipsis with its text in its title).
+  const v6b = await phoneFit(p);
+  ok(v6b.chartH >= 330 && v6b.gap <= 2 && v6b.labelsCut.length === 0 && v6b.rowsAligned && v6b.chipsCut.length === 0,
+    `${label} 390×844: the chart fills the stage down to the headline (≥ 330 px), whose labels are whole and values in line, and no status chip is cut mid-word`, JSON.stringify(v6b));
   const sheets = {};
   for (const sheet of ['left', 'right', 'dock', 'theory']) {
     await p.evaluate((q) => document.querySelector(q).click(), `[data-testid=inl-sheet-${sheet}]`);
@@ -136,6 +207,14 @@ export async function studioNarrow(browser, base, h, files, label) {
   ok(!!sr && sr.out.length === 0 && sr.cut <= 1 && sr.tabsIn && sr.show && sr.traces && sr.notes && sr.fit && Object.values(pops).every(Boolean),
     `${label} 390×844: every control of the chart strip is on screen (the menus and view tools under the tabs), and Show ▾ and Traces ▾ open on screen`, JSON.stringify({ ...sr, pops }));
   await p.screenshot({ path: h.join(h.OUT, 'v6a-phone-strip.png'), clip: { x: 0, y: 0, width: 390, height: 560 } });
+  // V6b: More ▾ on (a chart from it shown) writes in the accent, not the plotter's white accent ink on the light tint;
+  // the status note's × in the ink.
+  const moreKind = await p.evaluate(() => (document.querySelector('[data-testid=inl-chart-more-wrap]')?.dataset.kinds ?? '').split(' ').filter(Boolean)[0] ?? null);
+  if (moreKind) await chartTab(p, moreKind);
+  await p.waitForTimeout(200);
+  const moreOn = moreKind ? await textContrast(p, '[data-testid=inl-chart-more]') : null;
+  const noteX = await textContrast(p, '[data-testid=inl-status-note] > button');
+  ok(moreOn !== null && moreOn >= 4.5 && noteX !== null && noteX >= 4.5, `${label} 390×844 Light: More ▾ on (${moreKind}) and the status note's × read at 4.5:1 or more`, `More ▾ ${moreOn}:1, × ${noteX}:1`);
   ok(ph.rec.errors.length === 0 && n.rec.errors.length === 0, `${label} narrow and phone: no page error`, [...ph.rec.errors, ...n.rec.errors].slice(0, 3).join(' '));
   await ph.context.close();
 }

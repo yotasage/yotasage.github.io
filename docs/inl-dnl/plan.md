@@ -5,7 +5,7 @@
 | Page | `/inl-dnl/main` (`pages/inl-dnl/main.tsx`), built; card on the main page, OG image `public/og/inl-dnl.png` |
 | Branch | `inl-dnl`, from `main` at `b2d0858` (2026-12-07). One commit per step, explicit paths, no push |
 | Written | 2026-12-07 by the coordinator (Claude Code) from the owner's request of the same day and a first look at the owner's logs `A0.CSV` and `B0.CSV` ([test-files.md](test-files.md)). Modelled on `docs/plotter/` |
-| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) started 2026-12-08** after the owner's test. Not merged into `main`: the merge waits for the owner's test (owner, 2026-12-08). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
+| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) done 2026-12-09** (V0–V6b, see "State at the end of phase 5"; B-JS over its budget, BL438) after the owner's test of R1. Not merged into `main`: the merge waits for the owner's test (owner, 2026-12-08). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R10). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop, the owner may overrule
@@ -155,7 +155,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | V5a | Annotations (engine): text, arrow and a marker on a code, drawn and hit-tested, in the plot state | Done 2026-12-09 ([notes-V5a.md](notes-V5a.md)) |
 | V5b | Annotations (page): tools, editor, drag, delete, undo, in exports and the report | Done 2026-12-09 ([notes-V5b.md](notes-V5b.md)) |
 | V6a | Polish (page): the faults seen in V4b-2 and V5b shots (phone tab strip, the Sweep's two Traces controls and its wrapping zoom row, the hover readout over the legend, long legends BL430), docs (module maps, design.md, ux.md, howto.md, the status note) | Done 2026-12-09 ([notes-V6a.md](notes-V6a.md)) |
-| V6b | Final check: every area of `npm run ui` on the new layout, shots in Light, Dark and High Contrast at 1440, 1280, 1024 and 390 in EN and NB looked at through contact sheets, B-JS and B-OWNER, the R14 no-scroll check and the inventory area | Not started |
+| V6b | Final check: every area of `npm run ui` on the new layout, shots in Light, Dark and High Contrast at 1440, 1280, 1024 and 390 in EN and NB looked at through contact sheets, B-JS and B-OWNER, the R14 no-scroll check and the inventory area | Done 2026-12-09 ([notes-V6b.md](notes-V6b.md)): 30 shots in nine contact sheets (area `shots`), the phone chart filling the stage, whole headline labels, status chips with an ellipsis, a readable More ▾ and × fixed; BL436–BL437; whole `npm run ui` 888 PASS. **B-JS fails**: 200.7 kB gzip of 120 (112.8 at L10, not measured since), left for a step of its own (BL438) |
 
 **State at the end of the plan** (2026-12-08, R1). Every step L0–L15 and R1 is done on the branch `inl-dnl`. The tool
 is at `/inl-dnl/main` with its card on the main page: HMC8012 logs and the files `lib/waveforms` reads, joined
@@ -176,6 +176,23 @@ BL289–BL290, BL297), architecture, drift and linked logs (BL285–BL286, BL291
 (BL401–BL407), exports and memory (BL238, BL274–BL284, BL288), theory and checks (BL248–BL249, BL408–BL412). **The
 merge into `main` waits for the owner's test** (owner, 2026-12-08); at the merge, the conflicts named in
 [coordinator.md](coordinator.md) (the `fft` branch's StudioTokens filter, `lib/plotter/scene/`) are resolved as it says.
+
+**State at the end of phase 5** (2026-12-09, V6b). The owner's test of R1 asked for R13–R16; every step V0–V6b is done
+on `inl-dnl`. **R13**: the theory is a non-modal panel over the Results rail (full screen on a phone), opened from the
+title bar, every "i" and term and `#inl-theory-<topic>`, loaded on first use (D33). **R14**: a studio of Logs & Setup on
+the left, the stage with one tab strip (primary tabs, More ▾, Show ▾, the view tools, Notes ▾, Traces ▾, the export),
+the Results rail on the right with the common values on screen without scrolling at 1280×800 and up, a headline strip
+below 1024 px and sheets on a phone (D27–D32). **R15**: with a pair, the Sweep shows A − B matched in time, P, N and
+the common mode as traces to show (D34). **R16**: every chart is a display list on a frame (D35) with zoom, pan, box
+zoom, fit, Back/Forward and the modifier wheel; a legend in the canvas and Traces ▾ to hide and colour each trace, kept
+with the session and undo; text, arrows and code markers as notes, in the exports and the report (D36, D37). **Checks
+at the end**: `npm run ui` 888 PASS in 19 areas (with studio's R14 no-scroll checks and the inventory of R1's 189 test
+ids), the area `shots` (110 checks, the contact sheets looked at), `npm run check`, `npm test`, `npm run typecheck`,
+`npm run check:repo` and `npm run verify`; B-OWNER, B-SETTING (when the workstation is not loaded by other runs),
+B-PAN and B-SWEEP within budget, **B-JS not**: the page's own first-load JavaScript is 200.7 kB gzip against 120 kB
+(BL438; numbers in notes-V6b.md). **Waiting for the owner**: their test before the merge into `main`, and V0's five defaults
+([notes-V0.md](notes-V0.md) §8: the chart that opens, the common FoMs, other sources in the rail, trace colours, the
+code marker), taken and still unanswered. What is left is in `docs/backlog/inl-dnl.md` (BL413–BL438 for phase 5; BL430 was done in V6a).
 
 ## How a step is run
 

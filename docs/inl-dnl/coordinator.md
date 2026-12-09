@@ -1,5 +1,7 @@
 # INL & DNL analyser: coordinator's hand-over
 
+**2026-12-09: phase 5 (studio rework, R13–R16) is finished** with step V6b's commit (the one after `ec44adf4`): whole `npm run ui` 888 PASS, notes-V6b.md; B-JS is over its budget (200.7 kB of 120, BL438) and wants a step of its own; nothing pushed, the merge into `main` waits for the owner's test.
+
 **2026-12-08, evening: phase 5 hand-over from `yotasage-github-io-db` back to `yotasage-github-io-73`** (the owner's
 word). State at `6ed8f8fa`, tree clean, nothing pushed, not merged (the owner tests before any merge).
 - **Phase 5 (studio rework, R13–R16, owner's test of R1):** V0 (research, notes-V0.md, D27–D37), V1a–V1d (regions,

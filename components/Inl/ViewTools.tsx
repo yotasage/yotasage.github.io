@@ -53,7 +53,7 @@ export default function ViewTools() {
         ))}
       </span>
       <span className={rs.stripItem} data-testid="inl-tool-notes-wrap" data-tool={noteTool(s.tool) ? s.tool : ''}>
-        <ToolbarMenu label={t('inl.view.notes')} icon={(NOTE_TOOLS.find((o) => o.tool === s.tool) ?? NOTE_TOOLS[0]).icon()} testId="inl-tool-notes" active={noteTool(s.tool)}>
+        <ToolbarMenu label={t('inl.view.notes')} icon={(NOTE_TOOLS.find((o) => o.tool === s.tool) ?? NOTE_TOOLS[0]).icon()} testId="inl-tool-notes" active={noteTool(s.tool)} className={noteTool(s.tool) ? rs.menuOn : undefined}>
           {NOTE_TOOLS.map((o) => {
             const why = off(o.tool);
             return (

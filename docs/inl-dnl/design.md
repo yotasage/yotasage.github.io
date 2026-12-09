@@ -69,8 +69,10 @@ Dark, High Contrast) and language choice (EN/NB) and the site rules (PageHead, h
   undo label and the plain wheel's hint.
 
 Below 1024 px a headline strip of four figures (max |INL|, max |DNL|, missing codes, monotonic) sits under the chart
-and opens the rail. On a phone the chart comes first at full width with the strip under it, and Setup, Results, Dock
-and Theory are sheets from the bottom bar (40 px targets). Panel sizes are kept in `inl.layout.v2`.
+and opens the rail; a long label takes two lines and each row's values share a line. On a phone the chart comes first
+at full width, filling the stage down to the strip under it (at least 300–360 px of plot), and Setup, Results, Dock
+and Theory are sheets from the bottom bar (40 px targets). In the status line a long chip ends in an ellipsis with its
+text in its title. Panel sizes are kept in `inl.layout.v2`.
 
 ## Charts
 

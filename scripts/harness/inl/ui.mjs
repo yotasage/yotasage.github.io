@@ -9,8 +9,9 @@
 //          continuing A0 dropped later joins log A; at 390×844 nothing overflows sideways, also with the Logs sheet.
 //
 // Areas overview (L6b), settings (L7a) and tables (L7b) are in ui-overview.mjs, ui-settings.mjs and ui-tables.mjs.
-// Usage: npm run ui [-- <base URL>] [-- --area shell|studio|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|adc|theory|a11y|inventory|plotview|annotate] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
+// Usage: npm run ui [-- <base URL>] [-- --area shell|studio|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|adc|theory|a11y|inventory|plotview|annotate|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
+//   --area shots (V6b, never in the default run) writes the 30 screenshots' contact sheets out/v6b-sheet-<n>.png.
 
 import { spawn, spawnSync, execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -35,6 +36,7 @@ import { areaStudio } from './ui-studio.mjs';
 import { areaInventory } from './ui-inventory.mjs';
 import { areaPlotview } from './ui-plotview.mjs';
 import { areaAnnotate } from './ui-annotate.mjs';
+import { areaShots } from './ui-shots.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -393,6 +395,8 @@ try {
   if (!onlyArea || onlyArea === 'plotview') await areaPlotview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'annotate') await areaAnnotate(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (!onlyArea || onlyArea === 'a11y') await areaA11y(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join });
+  // V6b: the screenshots and contact sheets, only when asked for (`--area shots`).
+  if (onlyArea === 'shots') await areaShots(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   if (args.includes('--og')) await og(browser, site.base);
 } catch (e) {
   failures++;

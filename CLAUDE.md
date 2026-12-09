@@ -208,7 +208,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `scripts/harness/plotter/` (S1).
 - INL & DNL analyser (`/inl-dnl/main`; plan finished with R1, on branch `inl-dnl`, merged only after the owner's
   test): [docs/inl-dnl/plan.md](docs/inl-dnl/plan.md) (decisions, status, "State at the end of the plan"), `howto.md`
-  for visitors. **Where code lives: the module map**, `modules.md` (`lib/inl/` engine, `lib/inl/worker/` worker),
+  for visitors. Phase 5 (the studio rework, R13–R16) finished with V6b ("State at the end of phase 5" in plan.md). **Where code lives: the module map**, `modules.md` (`lib/inl/` engine, `lib/inl/worker/` worker),
   `modules-page.md` (`components/Inl/`, `styles/Inl*.module.css` in the plotter's studio look, words in
   `lib/ui/i18n/inl*.ts`) and `modules-harness.md`; read the part you need rather than the code. Checks in
   `scripts/harness/inl/`: `npm run check` (engine, numpy references), `npm run ui` (next build, then the browser areas

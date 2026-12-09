@@ -613,7 +613,7 @@
 .headItem {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-end; /* V6b: the values of a row on one line when a label takes two */
   gap: 2px;
   min-width: 0;
   min-height: 44px;
@@ -625,12 +625,15 @@
   background: var(--pl-well-hover);
 }
 
+/* V6b: a long label ("Largest distance from the line (INL)" at 390 px) takes a second line rather than an ellipsis. */
 .headLabel {
+  display: -webkit-box;
   overflow: hidden;
   color: var(--pl-ink-2);
   font-size: var(--pl-text-s);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .headValue {
@@ -833,4 +836,12 @@
   padding: 2px var(--pl-space-2);
   color: var(--pl-ink-2);
   font-size: var(--pl-text-s);
+}
+
+/* V6b: a strip menu that is on (More ▾ with its chart shown, Traces ▾ with a look changed, Notes ▾ with a note tool)
+   keeps the plotter's tint and border but writes in the accent: the plotter's white accent ink on the light tint could
+   not be read in the Light theme. Doubled class to win over the plotter's `.on:hover:not(:disabled)`. */
+.menuOn.menuOn,
+.menuOn.menuOn:hover:not(:disabled) {
+  color: var(--pl-accent);
 }

@@ -181,6 +181,11 @@
   line-height: var(--pl-text-s-line);
 }
 
+/* V6b: the note's thin × in the ink's full colour, so it reads on the accent's tint in every theme. */
+.note > .titleBtn {
+  color: var(--pl-ink);
+}
+
 .note p {
   flex: 1 1 auto;
   margin: 0;
@@ -417,6 +422,7 @@
 }
 
 .chip {
+  flex: 0 0 auto;
   padding: 0 var(--pl-space-1);
   border: 1px solid var(--pl-line);
   border-radius: var(--pl-radius-s);
@@ -424,6 +430,15 @@
   color: var(--pl-ink-2);
   font-family: var(--pl-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* V6b: a long chip (the clock's, the line's) gives way first and ends in an ellipsis, its whole text in its title,
+   instead of the chips after it being cut mid-word at the line's end. */
+.chipLong {
+  flex: 0 1 auto;
+  min-width: 6em;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .statusItem {
@@ -740,8 +755,14 @@
 }
 
 /* V1d (D28): on a phone the chart (its strip and 300–360 px) comes first, then the headline strip; the stage scrolls
-   for the rest. */
-.shell[data-mode='phone'] .stage > [data-fill],
+   for the rest. V6b: the chart takes what the stage has left below the headline strip, and its least height counts the
+   strip's two rows (58 px since V6a) so the plot keeps its 300–360 px. The Sweep keeps its fixed height. */
+.shell[data-mode='phone'] .stage > [data-fill] {
+  flex: 1 0 auto;
+  height: auto;
+  min-height: calc(clamp(300px, 40vh, 360px) + 60px);
+}
+
 .shell[data-mode='phone'] .sweep {
   flex: 0 0 auto;
   height: calc(clamp(300px, 40vh, 360px) + 36px);

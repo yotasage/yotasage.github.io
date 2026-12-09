@@ -473,7 +473,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
         <InlWait />
         <div className={s.chips} data-testid="inl-chips">
           {statusChips.map((c) => (
-            <span key={c} className={s.chip}>{c}</span>
+            <span key={c} className={c.length > 12 ? `${s.chip} ${s.chipLong}` : s.chip} title={c}>{c}</span>
           ))}
         </div>
         {pick && (pick.code !== null || pick.run !== null) && (

@@ -25,7 +25,7 @@ export default function TracesMenu() {
   const look = getLooks()[kind];
   return (
     <span className={rs.stripItem} data-testid="inl-chart-traces-wrap" data-kind={kind} data-count={shown.traces.length}>
-      <ToolbarMenu label={t('inl.looks.tracesTitle')} icon={<IconLayers size={14} />} testId="inl-chart-traces" kind="dialog" active={!!look}>
+      <ToolbarMenu label={t('inl.looks.tracesTitle')} icon={<IconLayers size={14} />} testId="inl-chart-traces" kind="dialog" active={!!look} className={look ? rs.menuOn : undefined}>
         <div className={rs.tracesPop}>
           {!shown.traces.length && <p className={rs.tracesHelp}>{t('inl.looks.none')}</p>}
           {shown.traces.map((tr) => {

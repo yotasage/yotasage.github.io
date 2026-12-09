@@ -22,7 +22,7 @@ export function MoreMenu({ items, kind, onChoose }: { items: readonly ExtraChart
   const on = items.some((e) => e.k === kind);
   return (
     <span className={rs.stripItem} data-testid="inl-chart-more-wrap" data-kinds={items.map((e) => e.k).join(' ')}>
-      <ToolbarMenu label={t('inl.res.moreTitle')} text={t('inl.res.more')} testId="inl-chart-more" active={on}>
+      <ToolbarMenu label={t('inl.res.moreTitle')} text={t('inl.res.more')} testId="inl-chart-more" active={on} className={on ? rs.menuOn : undefined}>
         {items.map((e) => (
           <MenuItem key={e.k} role="menuitemradio" checked={e.k === kind} onSelect={() => onChoose(e.k)} testId={`inl-chart-tab-${e.k}`}>
             {e.label}
