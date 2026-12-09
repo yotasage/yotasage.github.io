@@ -169,7 +169,10 @@ function fundamentalAndCombined(p: MetricsListInput): MetricValue[] {
       label: 'SNR',
       value: p.snrDb,
       formatted: p.noise.snrCapped ? '> 250 (no noise in the record)' : fmtDb(p.snrDb),
-      words: p.noise.snrCapped ? { formatted: W('snrCapped') } : undefined,
+      // U7c (BL318): the value stays short ("> 250 dB", as the strip's tile shows it); the words go first in the sub-line.
+      words: p.noise.snrCapped
+        ? { formatted: W('snrCapped'), sub: p.osr > 1.05 ? [W('noNoise'), W('plain', { text: `OSR = ${fmtSig(p.osr, 3)}×` })] : [W('noNoise')] }
+        : undefined,
       unit: 'dB',
       convention: p.conv.snrExcludesHarmonics
         ? `snr:excl-H2..H${p.harmonicsCount}`

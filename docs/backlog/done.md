@@ -47,3 +47,9 @@ Done: BL312 (FFT: the SFDR tile's value said "no spur above the noise" in words,
 Done: BL313 (FFT: the Shape view's legend over the coherent-gain note at 390 px), done 2026-12-09 by step U7b: the legend's first place keeps clear of the plot's reference-line labels (`LegendLook.notes`), under them when it does not fit above; area `layout` compares the boxes in EN and NB.
 
 Done: BL315 (FFT: the page's only `main` was the inert analyzer's while the Theory tab showed), done 2026-12-09 by step U7b: the Theory's view is the page's `main` while it shows; area `a11y` fails on axe's landmark-one-main on the Theory.
+
+Done: BL317 (FFT, plotter: two reference-line labels at one height drawn over each other at the plot's right, the Shape view's coherent gain 1 and rms 1 with Rectangular), done 2026-12-09 by step U7c: `stackLabel` in lib/plotter/scene/displayPlot.ts moves a label that would overlap an earlier one by its height + 2 px away from the nearer edge, one that overlaps none keeps its place (existing plotter figures unchanged); the FFT's legend band and callouts follow it; a scene unit test and area `layout` (EN, NB, 390 to 1440) check it. The code exports are BL322. Notes in [fft/notes-U7c.md](../fft/notes-U7c.md).
+
+Done: BL318 (FFT: SNR with no noise in the record showed "> 250 (no noise in the record)" as its value), done 2026-12-09 by step U7c: the row's and tile's value is "> 250 dB", "No noise in the record" / "Ingen støy i opptaket" in the sub-line, as SFDR's since U7b; a strip unit test checks row and tile in EN and NB.
+
+Done: BL319 (FFT: axe's moderate `region` named the analyzer's tab panel in every scan), done 2026-12-09 by step U7c: axe counts an element with an accessible name as content, so the `display: contents` panel named by its tab was content outside a landmark (the Theory's panel too); both tab panels carry no name now, their parts being named landmarks; area `a11y` fails on any `region` violation.

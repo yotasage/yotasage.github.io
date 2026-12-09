@@ -28,6 +28,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.strip.sub.enobFs': 'Henført til fullt utslag',
   'fft.strip.sub.enobNoFs': 'Ikke henført til fullt utslag',
   'fft.strip.sub.noSpur': 'Ingen spur over støyen',
+  'fft.strip.sub.noNoise': 'Ingen støy i opptaket',
   'fft.strip.sub.spurHarm': '{h} ved {f}',
   'fft.strip.sub.spurAt': 'Spur ved {f}',
   'fft.strip.sub.plain': '{text}',

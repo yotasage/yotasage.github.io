@@ -7,6 +7,7 @@
 
 import { formatEng, type PlotMarker, type RefLineItem, type ResolvedTrace } from '../../plotter/types';
 import { traceWindowY } from '../../plotter/traceData';
+import { stackLabel } from '../../plotter/scene/displayPlot';
 
 const CAPTION_PX = 10.5;
 const BOX_H = 20;
@@ -57,12 +58,14 @@ export function placeMarkerLabels(markers: PlotMarker[], frame: LabelFrame, prio
 
   // What callouts keep off: the floors' labels (right end of their line) and the legend (upper right).
   const blocked: Box[] = [];
+  const stacked: number[] = [];
   for (const r of frame.refLines) {
     if (r.orientation !== 'h' || !r.label || r.yAxis !== 'left') continue;
     const tw = measure(r.label, CAPTION_PX);
     const py = toPy(r.value);
     if (py < 0 || py > H) continue;
-    blocked.push({ x: W - tw - 12, y: Math.max(EDGE, py - 18), w: tw + 8, h: 15 });
+    const y = Math.max(EDGE, py - 18);
+    blocked.push({ x: W - tw - 12, y: y + stackLabel(stacked, 0, 1, y, 15, EDGE, H), w: tw + 8, h: 15 });
   }
   if (frame.legend.length > 0) {
     let lw = 0;

@@ -162,8 +162,10 @@ export default function FftShell(p: FftShellProps) {
       {...dataAttrs}
     >
       <FftTitleBar dataset={p.dataset} tabs={phone ? null : tabs} />
-      {/* The Analyzer tab's panel: no box of its own (display: contents), its parts are the shell's grid rows. */}
-      <div id="fft-ws-panel-analyzer" role="tabpanel" aria-labelledby="fft-ws-tab-analyzer" className={shell.contents}>
+      {/* The Analyzer tab's panel: no box of its own (display: contents), its parts are the shell's grid rows. U7c
+          (BL319): no name, as the Theory's panel, since axe's region rule counts a named element as content outside a
+          landmark; its parts are named landmarks themselves. */}
+      <div id="fft-ws-panel-analyzer" role="tabpanel" className={shell.contents}>
       <div className={shell.notes} {...deskOff}>{p.notes}</div>
       <div className={shell.toolbarRow} data-testid="fft-toolbar-row" data-phone={phone ? '' : undefined} role="region" aria-label={t('fft.shell.toolbar')} {...deskOff}>
         {phone ? (

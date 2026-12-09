@@ -30,6 +30,9 @@ import { nb as nbStrip } from '../ui/i18n/fftStripNb';
 import { en as enView } from '../ui/i18n/fftStripView';
 import { nb as nbView } from '../ui/i18n/fftStripViewNb';
 import { en as fftEn } from '../ui/i18n/fft';
+import { en as enResults } from '../ui/i18n/fftResults';
+import { nb as nbResults } from '../ui/i18n/fftResultsNb';
+import { metricText } from './resultsWords';
 
 const en: Record<string, string> = { ...enStrip, ...enView };
 const nb: Record<string, string> = { ...nbStrip, ...nbView };
@@ -242,6 +245,24 @@ describe('what a tile shows', () => {
     assert.match(sub('M-FUND'), /^(Coherent|Non-coherent)$/);
     assert.match(sub('M-SNDR'), /^Ideal 12-bit: \d+\.\d\d dB$/);
     assert.equal(tileView(single, { fig: 'M-THD', unit: 'pct' }, null).unit, '%');
+  });
+
+  it('U7c (BL318): SNR with no noise in the record is "> 250 dB" in its row and tile, the words in the sub-line, EN and NB', () => {
+    const n = 4096;
+    const x = new Float64Array(n);
+    for (let i = 0; i < n; i++) x[i] = 0.4 * Math.sin((2 * Math.PI * 127 * i) / n);
+    const r = runAnalysis({ datasetName: 'pure.csv', signalLabel: 'pure', unit: 'V', time: null, samples: x, cmMonitor: null, setup: createDefaultSetup({ fs: 1e6, n, fullScale: 1 }) });
+    assert.ok(r.noise.snrCapped, 'SNR capped');
+    const m = r.metrics.find((v) => v.id === 'M-SNR')!;
+    for (const [dict, said] of [[{ ...en, ...enResults }, 'No noise in the record'], [{ ...nb, ...nbResults }, 'Ingen støy i opptaket']] as const) {
+      const t = words(dict);
+      const row = metricText(m, t);
+      assert.equal(`${row.formatted} ${row.unit}`, '> 250 dB');
+      assert.ok(row.sub?.startsWith(said), String(row.sub));
+      const tile = tileView(r, { fig: 'M-SNR' }, null, t);
+      assert.equal(tile.value, '> 250 dB', 'the tile is its row value (D35)');
+      assert.equal(t(tile.sub!.key, tile.sub!.params), said);
+    }
   });
 });
 

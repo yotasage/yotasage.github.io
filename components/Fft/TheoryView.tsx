@@ -42,7 +42,6 @@ export default function TheoryView({ references, metrics, theory, onBack }: Theo
     <div
       id="fft-ws-panel-theory"
       role="tabpanel"
-      aria-labelledby="fft-ws-tab-theory"
       className={`${shell.theory} ds-no-print`}
       data-testid="fft-theory"
       data-at={at ?? ''}

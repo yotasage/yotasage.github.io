@@ -61,7 +61,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `fft-status-tab-<id>`, `fft-toggle-dock`). U1c-3b (D22): no workspaces and no `page`. U7 (D40): the shell is a grid
   of one column and six rows (title bar, notes, toolbar row, body, status line, phone bar); `theory` (TheoryView or
   null) spans rows 2 to the end (4 to the end on a phone) over the analyzer, whose parts are wrapped in
-  `fft-ws-panel-analyzer` (`role=tabpanel`, `display: contents`) and, while Theory shows, get `inert` and `data-away`
+  `fft-ws-panel-analyzer` (`role=tabpanel`, `display: contents`, no name since U7c: BL319, axe's `region` counts a named
+  element as content outside a landmark) and, while Theory shows, get `inert` and `data-away`
   (`visibility: hidden`; on a phone not the notes and the top bar, whose PhoneTopBar hides all but the tabs);
   `data-theory` on `fft-shell`; `WorkspaceTabs` go to the title bar (`tabs`) or on a phone to PhoneTopBar; `onTab`.
   The phone's PhoneTopBar, PhoneNav and SheetHead come from lazy.tsx, `useFftSheets` from fftSheets.ts. Exports `ShellHosts` (the toolbar, readout and exports places and `dock: DockHost`, one object while nothing in

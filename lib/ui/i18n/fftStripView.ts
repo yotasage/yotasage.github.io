@@ -28,6 +28,7 @@ export const en = {
   'fft.strip.sub.enobFs': 'Referred to full scale',
   'fft.strip.sub.enobNoFs': 'Not referred to full scale',
   'fft.strip.sub.noSpur': 'No spur above the noise',
+  'fft.strip.sub.noNoise': 'No noise in the record',
   'fft.strip.sub.spurHarm': '{h} at {f}',
   'fft.strip.sub.spurAt': 'Spur at {f}',
   'fft.strip.sub.plain': '{text}',

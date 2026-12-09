@@ -339,6 +339,7 @@ function whyMissing(fig: StripFigure, r: AnalysisResult): Phrase {
 function railSub(fig: StripFigure, m: MetricValue, r: AnalysisResult): Phrase | null {
   switch (fig) {
     case 'M-SNR': {
+      if (r.noise.snrCapped) return P('noNoise');
       const n = /^snr:excl-H2\.\.H(\d+)$/.exec(m.convention);
       return n ? P('snrExcl', { n: n[1] }) : P('snrIncl');
     }

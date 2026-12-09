@@ -10,6 +10,7 @@ import { traceSeries } from '../traceData';
 import type { FigureConfig } from '../types';
 import { drawDisplayList } from './canvas';
 import { type DLClip, type DLPath, type DLRect, type DLText, type DisplayItem, toDisplayList, walkItems } from './display';
+import type { DLRoundRect as DLRoundRectT } from './list';
 import type { SceneFigure } from './figure';
 
 (globalThis as Record<string, unknown>).ImageData ??= class {};
@@ -240,4 +241,24 @@ test('marker callouts: a moved label (labelDx/labelDy) has a dashed leader to it
   // From the marker to the nearest point of the box (its lower edge), the box where the offset puts it.
   assert.ok(Math.abs(box.x - (px + 60)) < 1e-9 && Math.abs(box.y - (py - 70)) < 1e-9, `box at ${box.x}, ${box.y}`);
   assert.ok(ex >= box.x - 1e-9 && ex <= box.x + box.w + 1e-9 && Math.abs(ey - (box.y + box.h)) < 1e-9, 'ends on the box edge');
+});
+
+test('reference-line labels (BL317): two at one height are stacked apart, a lone one stays where it was', () => {
+  const ref = (id: string, label: string, value: number, orientation: 'h' | 'v' = 'h') =>
+    ({ id, orientation, value, label, color: '', subplot: 0, yAxis: 'left' }) as FigureConfig['refLines'][number];
+  const boxes = (refLines: FigureConfig['refLines']) => {
+    const list = items(sceneOf('line', (f) => ({ refLines, xLim: f.xLim })));
+    const at = (t: string) => list.findIndex((i) => i.k === 'text' && i.text === t);
+    return refLines.map((r) => list[at(r.label) - 1] as DLRoundRectT);
+  };
+  const [lone] = boxes([ref('a', 'gain', 0.5)]);
+  const [a, b] = boxes([ref('a', 'gain', 0.5), ref('b', 'rms', 0.5)]);
+  assert.equal(lone.k, 'rrect');
+  assert.deepEqual([a.x, a.y, a.w, a.h], [lone.x, lone.y, lone.w, lone.h], 'the first keeps its place');
+  assert.ok(b.y >= a.y + a.h || b.y + b.h <= a.y, `apart: ${a.y} and ${b.y}`);
+  assert.equal(Math.abs(b.y - a.y), a.h + 2, 'one label height (and a 2 px gap) away');
+  const [c, d] = boxes([ref('a', 'gain', 0.5), ref('b', 'rms', -0.5)]);
+  assert.deepEqual([c.y, d.y], [lone.y, boxes([ref('b', 'rms', -0.5)])[0].y], 'labels that do not overlap stay put');
+  const [v1, v2] = boxes([ref('a', 'T1', 1, 'v'), ref('b', 'T2', 1, 'v')]);
+  assert.ok(v2.y >= v1.y + v1.h, 'vertical lines\' labels stack downwards from the top');
 });

@@ -44,7 +44,9 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
 - [displayPlot.ts](../../lib/plotter/scene/displayPlot.ts): the lanes' contents (from render/analog.ts, digital.ts,
   extras.ts, legend.ts): `axisSeries(tr, xDomain, columns, slot)` (FFT U2a-1: `traceSeries`, with log10 columns,
   `DrawWindow.logX`, on a log X axis; the series, fills and hover path use it); `subplotContent` (an analog lane is one clip group: spans, reference lines with their label
-  boxes, then histogram with the Gaussian, eye (`SceneEye.image` over the domain it was made for, or uniform traces from the flat fold, mask and badge at `SceneEye.badge` or threshold), X-Y through one
+  boxes (FFT U7c, BL317: `stackLabel(taken, x0, x1, y, h, lo, hi)` moves a label that would overlap an earlier one of
+  its kind, horizontal or vertical lines', by its height + 2 px away from the nearer edge; one that overlaps none keeps
+  its place; the FFT's legend.ts and figureLabels.ts use it too), then histogram with the Gaussian, eye (`SceneEye.image` over the domain it was made for, or uniform traces from the flat fold, mask and badge at `SceneEye.badge` or threshold), X-Y through one
   `XYReducer` (one point per newly occupied device pixel, F13), or fills, the series of every mode at one column per
   device pixel and the fit with residuals; then the decoder pills in their own clip), digital lanes (tint, divider,
   name, one clip per lane with the bit line or the bus hexagons and values), the mini FFT inset (grid, spectrum line and

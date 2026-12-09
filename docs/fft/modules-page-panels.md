@@ -52,7 +52,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   (`fft.compare.removeWhere`); U6b-2b (BL310): the show column's header is words for a screen reader only
   (`fft.compare.overlay` in FftPlot.module.css's `.srOnly`): `CompareDockProps`, default `CompareDock`.
 - [TheoryView.tsx](../../components/Fft/TheoryView.tsx) (U7, D40, design.md §3; lazy with its content): the Theory
-  tab's panel `fft-theory` (`id=fft-ws-panel-theory`, `role=tabpanel` labelled by the Theory tab, `data-at` the metric
+  tab's panel `fft-theory` (`id=fft-ws-panel-theory`, `role=tabpanel`, no name since U7c (BL319, as the analyzer's), `data-at` the metric
   or empty), the page's `main` while it shows (U7b, BL315: `fft-theory-main`, named by the title; the analyzer's
   `main` under it is inert and hidden): the head with "Back to the analyzer" `fft-theory-back` (a link;
   the focus goes back as Escape's), the scrolling body `fft-theory-body` (to the top on each opening without a part)

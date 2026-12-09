@@ -227,6 +227,11 @@ export async function runLayout(browser, base) {
     const apart = (l) => l && l.notes && (l.bottom <= l.notes[0] || l.top >= l.notes[1]);
     check(A, "window-shape: the legend and the plot's coherent-gain and rms notes apart at 390, 1024 and 1440, EN and NB (BL313)", ws.length === 2 * WIDTHS.length && ws.every((r) => apart(r.legend)),
       ws.map((r) => (r.legend ? `${r.at} legend ${r.legend.top}–${r.legend.bottom}, notes ${r.legend.notes?.join('–') ?? 'none'}` : `${r.at} no legend${r.error ? ` (${r.error})` : ''}`)).join('; '));
+    // U7c (BL317): Rectangular's coherent gain 1 and rms 1 sit at one height; their 15 px notes are stacked one under
+    // the other (the plotter's stackLabel), so the band is two notes and the 2 px gap tall, not one note's 15 px.
+    const stacked = (l) => l && l.notes && l.notes[1] - l.notes[0] >= 31;
+    check(A, "window-shape: Rectangular's coherent-gain and rms notes, at one height, are stacked apart (a band of two notes) at 390, 1024 and 1440, EN and NB (BL317)", ws.length === 2 * WIDTHS.length && ws.every((r) => stacked(r.legend)),
+      ws.map((r) => `${r.at} ${r.legend?.notes ? r.legend.notes[1] - r.legend.notes[0] : 'no'} px`).join('; '));
   }
   const stripScroll = results.filter((r) => r.width >= 1024).flatMap((r) => (r.scrollers ?? []).filter((x) => / in fft-strip/.test(x)).map((x) => `${r.state} ${r.at}: ${x}`));
   check(A, 'the headline strip scrolls sideways in no state at 1024 and 1440, EN and NB (BL312)', stripScroll.length === 0,

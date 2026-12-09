@@ -241,7 +241,7 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   `pin`, `hLine`, `vSpan`, `float64Of`, `finiteRange`), [plot/figureWindow.ts](../../lib/fft/plot/figureWindow.ts)
   (15.0: `compareWindowData`, `windowShapePart`, `windowResponsePart`, `windowedTimePart`, `windowAtF0Trace`),
   [plot/figureLabels.ts](../../lib/fft/plot/figureLabels.ts) (5.9: `placeMarkerLabels`, P12: callouts without
-  overlap or clipping, clear of the floors' labels, the legend and the curve where they can; hidden when no place is
+  overlap or clipping, clear of the floors' labels (stacked by the plotter's `stackLabel`, U7c), the legend and the curve where they can; hidden when no place is
   free), [plot/figureCheck.ts](../../lib/fft/plot/figureCheck.ts) (U2a-3b: `figureSummary(built)` (axes, each
   series' length, ends, sums and range, markers, floors, spans, legend) and `compareSummary(built, want)` per aspect
   within 1e-9 relative, against fixed values taken at 36a450f where the builder matched the old engine:
@@ -296,7 +296,7 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
 - [plot/legend.ts](../../lib/fft/plot/legend.ts) (1.2, U2b-2): `sceneLegend(scene, shade)` → `LegendLook` (every series
   with its shown colour, dashed or not and shown or hidden; the theme's legend background, border and ink; U7b,
   BL313: `notes`, the band the horizontal reference lines' labels take at the plot's right, placed as the plotter's
-  display list places them, which PlotLegend's first place keeps clear of).
+  display list places them, stacked by its `stackLabel` since U7c (BL317), which PlotLegend's first place keeps clear of).
 - [plot/figureExport.ts](../../lib/fft/plot/figureExport.ts) (U2a-3b): the figure exports, loaded with `await import`
   at the first save: `exportLook(theme)` ('auto' as MPL Grid), `exportFigureOf(result, view, words, theme)` (the
   figure through `sceneFigure` at `EXPORT_W` × `EXPORT_H` = 960 × 720 figure units, labels placed in that plot area),

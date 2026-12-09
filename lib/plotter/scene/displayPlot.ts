@@ -99,9 +99,32 @@ function spanItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void 
   }
 }
 
+/**
+ * BL317: how far down (+) or up (−) a label box [x0, x1] × [y, y + h] moves to keep clear of the boxes in `taken` (flat
+ * [x0, x1, y0, y1] each; the box is added where it ends): 0 when it overlaps none, else h + 2 at a time away from the
+ * nearer of the edges `lo` and `hi` to the first free place between them (0 when none is free). The reference-line
+ * labels of a lane, the FFT's legend band and callouts use it, so labels that do not overlap stay where they were.
+ */
+export function stackLabel(taken: number[], x0: number, x1: number, y: number, h: number, lo: number, hi: number): number {
+  const free = (t: number): boolean => {
+    for (let i = 0; i < taken.length; i += 4) if (x0 < taken[i + 1] && taken[i] < x1 && t < taken[i + 3] && taken[i + 2] < t + h) return false;
+    return true;
+  };
+  let d = 0;
+  if (!free(y)) {
+    const step = (y - lo <= hi - y - h ? 1 : -1) * (h + 2);
+    for (d = step; y + d >= lo && y + d + h <= hi && !free(y + d); d += step);
+    if (y + d < lo || y + d + h > hi) d = 0;
+  }
+  taken.push(x0, x1, y + d, y + d + h);
+  return d;
+}
+
 function refLineItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void {
   const theme = fig.theme;
   const font: SceneFont = { weight: '600', size: 10.5, family: theme.fontFamily };
+  const takenH: number[] = [];
+  const takenV: number[] = [];
   for (const ref of s.refLines) {
     const color = shownColor(theme, ref.color || theme.muted);
     const stroke: DLStroke = { color, width: 1.25, dash: [5, 4] };
@@ -112,7 +135,8 @@ function refLineItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): vo
       out.push({ k: 'path', xy: Float64Array.of(s.x, py, s.x + s.width, py), stroke });
       if (ref.label) {
         const rx = s.x + s.width - tw - 12;
-        const ry = Math.max(s.y + 4, py - 18);
+        const ry0 = Math.max(s.y + 4, py - 18);
+        const ry = ry0 + stackLabel(takenH, rx, rx + tw + 8, ry0, 15, s.y + 4, s.y + s.height);
         out.push({ k: 'rrect', x: rx, y: ry, w: tw + 8, h: 15, r: 3, fill: theme.legendBg });
         out.push({ k: 'text', text: ref.label, x: rx + 4, y: ry + 7.5, font, color, align: 'left', baseline: 'middle' });
       }
@@ -121,7 +145,7 @@ function refLineItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): vo
       out.push({ k: 'path', xy: Float64Array.of(px, s.y, px, s.y + s.height), stroke });
       if (ref.label) {
         const lx = px + 6;
-        const ly = s.y + 12;
+        const ly = s.y + 12 + stackLabel(takenV, lx - 3, lx + tw + 5, s.y + 10, 16, s.y + 4, s.y + s.height);
         out.push({ k: 'rrect', x: lx - 3, y: ly - 2, w: tw + 8, h: 16, r: 3, fill: theme.legendBg });
         out.push({ k: 'text', text: ref.label, x: lx + 1, y: ly + 1, font, color, align: 'left', baseline: 'top' });
       }

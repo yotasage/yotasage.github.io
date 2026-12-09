@@ -172,6 +172,10 @@ async function axeMatrix(browser, base) {
   const lm = th.flatMap((r) => (r.v ?? []).filter((v) => /^landmark-(one-main|no-duplicate-main|main-is-top-level)$/.test(v.id)).map((v) => `${r.at} ${v.id}`));
   check(A, `axe theory: no landmark-one-main, landmark-no-duplicate-main or landmark-main-is-top-level (${th.length} scans; BL315)`, th.length > 0 && th.every((r) => r.v) && lm.length === 0,
     lm.length ? lm.slice(0, 4).join(' || ') : `${th.length} scans clean`);
+  // U7c (BL319): axe's region rule counts a named element as content; the tab panels carry no name, so nothing is outside a landmark.
+  const rg = results.flatMap((r) => (r.v ?? []).filter((v) => v.id === 'region').map((v) => `${r.state} ${r.at}: ${v.where.join(' | ')}`));
+  check(A, `axe: no moderate region violation (content outside a landmark) in any scan (${results.filter((r) => r.v).length} scans; BL319)`, results.some((r) => r.v) && rg.length === 0,
+    rg.length ? `${rg.length} scans: ${rg.slice(0, 3).join(' || ')}` : 'none');
   note(A, 'axe: moderate and minor violations (scans per rule)', minor.size ? [...minor].map(([k, m]) => `${k} ${m.n} (${[...m.states].join(' ')}; ${m.where})`).join(' || ') : 'none');
   note(A, 'axe: scans', `${results.length} (${results.filter((r) => r.error).length} could not be made)`);
 }

@@ -95,13 +95,13 @@ on every reload (P25), and code duplicated with the plotter (E44).
 | Q1 | Order against the plotter's last steps and the INL & DNL analyser | **In parallel with the INL & DNL analyser, in a folder of its own on a branch of its own**: the git worktree `E:\repos\yotasage-fft` on `fft` (D30). This plan still runs one step agent at a time itself |
 | Q2 | Harness packages `playwright-core`, `tsx`, `axe-core` in `scripts/harness/fft/` | **Yes** (D27) |
 | Q3 | Studio design or Design System v2 | **The plotter's studio design** (D16); the owner wants the INL & DNL analyser to use it too, and its session was told on 2026-12-07 |
-| Q4 | New features N1–N10 | **All**, in the order of milestones.md phase 6 |
+| Q4 | New features N1–N10 | **All**, in the order of milestones-2.md phase 6 |
 | Q5 | Real captures to test with | No ADC captures; **the owner's DAC signals are in `E:\OneDrive - NTNU\MEAS`** (D31): read by exact path only, never searched or copied; S0 learns their names from that folder's `notes.txt` (read by its exact path), `docs/plotter/test-files.md` and `docs/inl-dnl/test-files.md` |
 
 ## Phases and status
 
 Every step's state, with the Checkpoint 1 paragraph, is in [status.md](status.md); each step's scope and "Done
-when" are in [milestones.md](milestones.md).
+when" are in [milestones.md](milestones.md) (phases 4 to 6 and the release in [milestones-2.md](milestones-2.md)).
 
 ## How a step is run
 

@@ -6,7 +6,8 @@
 // kept in a WeakMap by the spectrum, so switching back to a unit or redrawing makes nothing. Every trace refers to the
 // result's own arrays (a uniform frequency axis, no copies); the plotter's pyramid reduces them when drawn (the
 // worker's reduced series of P1b are not needed). Words through `words` (D25); `theme: 'auto'` follows the site
-// shade passed at draw time (P11). Framework-free; imports neither the plotter's scene nor its features.
+// shade passed at draw time (P11). Framework-free; imports neither the plotter's scene (but figureLabels.ts its
+// stackLabel, U7c) nor its features.
 
 import type { AnalysisResult, CztView, SpectrumScale, SpectrumView, YAxisUnit } from '../types';
 import type { CursorState, FigureConfig, PlotMarker, RefLineItem, ResolvedTrace, ShadedSpanItem } from '../../plotter/types';
