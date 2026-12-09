@@ -10,7 +10,7 @@ import type { AdcReason, AdcResult, InlMode } from '../../lib/inl/adc/types';
 import type { TFunc } from '../../lib/ui/i18n';
 import type { AdcLogState } from './adcRuns';
 import { countText, signed, voltText } from './format';
-import { logColour, logName } from './LogsPanel';
+import { logColour, logName } from './logLook';
 import type { InlSession } from './useInlSession';
 
 export interface AdcShown {

@@ -12,7 +12,7 @@ import type { AuxResult } from '../../lib/inl/reference';
 import type { Run } from '../../lib/inl/levelTypes';
 import { linksOf, refChip } from './links';
 import { driftOf } from './stageEdit';
-import { logColour, logName, shownPair } from './LogsPanel';
+import { logColour, logName, shownPair } from './logLook';
 import type { InlSession } from './useInlSession';
 
 export const PAIR_SOURCE = 'pair';

@@ -2,7 +2,7 @@
 // pages/inl-dnl/main.tsx imports this file. V6d (B-JS): English at once, Norwegian (the `<stem>Nb.ts` files) loaded
 // only when Norwegian is chosen, as the plotter's (P5, registerI18nNbLoader); until it arrives the page reads English.
 // The words only the parts loaded on first use show (inlLater.ts, inlLater2.ts) are registered in English by those
-// parts (lib/ui/i18nRegister/inlLater.ts). The theory's own words (inlTheory.ts, inlTheory2.ts) are registered by
+// parts (lib/ui/i18nRegister/inlLater.ts), the headline tiles' (inlHeadView.ts, H1) by the strip's chunk. The theory's own words (inlTheory.ts, inlTheory2.ts) are registered by
 // components/Inl/Theory.tsx, which loads on the Theory panel's first opening. With "module": "node16" our own files need the `@ts-expect-error` on `import()`
 // (CLAUDE.md).
 import { registerI18n, registerI18nNbLoader } from '../i18nCore';
@@ -21,9 +21,10 @@ import { en as inlKeys } from '../i18n/inlKeys';
 import { en as inlRail } from '../i18n/inlRail';
 import { en as inlView } from '../i18n/inlView';
 import { en as inlLooks } from '../i18n/inlLooks';
+import { en as inlHead } from '../i18n/inlHead';
 import type * as InlNb from '../i18n/inlNb';
 
-for (const en of [inl, inlPage, inlSettings, inlTables, inlCompare, inlNoise, inlExport, inlMemory, inlArch, inlDrift, inlAdc, inlKeys, inlRail, inlView, inlLooks]) registerI18n(en, {});
+for (const en of [inl, inlPage, inlSettings, inlTables, inlCompare, inlNoise, inlExport, inlMemory, inlArch, inlDrift, inlAdc, inlKeys, inlRail, inlView, inlLooks, inlHead]) registerI18n(en, {});
 
 type NbModule = typeof InlNb;
 registerI18nNbLoader(() =>
@@ -62,5 +63,9 @@ registerI18nNbLoader(() =>
     import('../i18n/inlLaterNb') as Promise<NbModule>,
     // @ts-expect-error TS2835, see above.
     import('../i18n/inlLater2Nb') as Promise<NbModule>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/inlHeadNb') as Promise<NbModule>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/inlHeadViewNb') as Promise<NbModule>,
   ]).then((mods) => mods.map((m) => m.nb as Readonly<Record<string, string>>)),
 );

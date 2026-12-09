@@ -1,0 +1,57 @@
+# INL & DNL analyser: module map, the headline strip (phase 6)
+
+Part of [modules.md](modules.md). The model of step H1 ([milestones-3.md](milestones-3.md), D40–D46,
+[notes-H0.md](notes-H0.md)); H2a–H2c add the page's lines here. API for the page steps: [notes-H1.md](notes-H1.md).
+
+## lib/inl/headline/ (framework-free)
+
+- [config.ts](../../lib/inl/headline/config.ts) (first load, D46): `FIG_IDS` (23), `FigId`, `FIGS` (per figure: the
+  rail row's key on a DAC source and on an ADC log, the units on each with the row's own first, `LimitKind`
+  `inspector`/`own`/`mono`/`lohi`/`lo`/`hi`, whether a Δ applies), `unitsOf(fig, kind?)`, `isFig`; `HeadTile`
+  (`fig`, `unit?` only when not the row's own, `limit?`), `HeadLimit` (`{ lo?, hi?, unit }` kept in the unit typed, or
+  `{ mono: true }`), `HeadDoc` (`v: 1`, `tiles`, `collapsed?`, `meter?`, `reference?`), `HEAD_LIMITS` (32 tiles, a
+  160-character reference, 8 kB kept), `INL_HEADLINE_KEY`; `PRESET_IDS`, `PRESETS` (D41), `DEFAULT_HEAD` (DAC
+  static), `presetOf(tiles)` (limits do not count), `plainHead(doc)`; `HeadEdit` (add, remove, move, unit, preset,
+  limit, reference, collapse, meter), `editHead(doc, edit)` (the same object when nothing changes or the edit is
+  refused: an INL/DNL limit, a unit or bound the figure has not, lo > hi, a bad reference), `headUndoLabel(edit, t)`
+  (null for collapse and meter, views), `limitText(limit, t)`, `goodLimit`; the stored forms: `sanitize(v, path)`
+  (bad parts dropped and named by path; no object or not v 1: null), `headKeptText` / `parseHeadKept` (`remove` for a
+  damaged record; the reference never kept), `headlineJson` (undefined for plain DAC static) / `readHeadline`,
+  `withSources(doc, ids)` (a reference to a source that did not open dropped and named).
+- [view.ts](../../lib/inl/headline/view.ts) (the strip's chunk): `HeadRows` (`kind`, the shown source's rail tiles,
+  the Inspector's `limits`, `name`), `TileView` (label, `home` row key, `folded`, `find` `value`/`sub` with `part`,
+  `value` exactly the row's, `big` + `rest`, `sub` in words, `reason` for "—", `number` from `data-value` /
+  `data-pct` / `data-v`, `state` pass/fail, `limit` words, `delta` words and `deltaValue`), `tileView(t, rows, tile,
+  ref?)`, `stripView(t, rows, doc, ref?)`, `splitValue`, `partOf(sub, unit)`, `DASH`. INL/DNL take their colour from
+  the verdict row's `data-inl-fails`/`data-dnl-fails`; the verdict tile its own `data-state`; Δ of magnitudes for
+  max |INL| and |DNL|, in the shown text's decimals and prefix.
+- [volt.ts](../../lib/inl/headline/volt.ts): `voltForm(lsb, lsbV)` → `{ text, v }` and `withVolt(sub, form)`: the
+  volt forms H2a puts on the DAC rows `inl`, `dnl`, `offset` (sub-line part after " · ", and `data-v`).
+- Tests: `config.test.ts` (presets and `presetOf`, every edit one undo label in EN and NB, no-change edits, limits in
+  words, `sanitize` naming dropped parts, the kept record through prefs.ts on a stand-in `localStorage`, the session
+  field: older files byte for byte, round trips, bad parts named), `view.test.ts` (on the owner-like pair, A, B and the
+  sine, ramp and stepped ADC tests built with ResultTiles' `summaryTiles` + `missingTile` and adcView's `adcTiles`:
+  every figure's value equals its row's or is "—" with a reason in EN and NB, 16/15/15/10/9/7 computed; folded homes
+  and the pick; % FS and V parts; the presets on every source; each limit flips exactly at its value; INL/DNL agree
+  with the verdict; Δ equals the rows' `data-value` difference).
+
+## Words
+
+- [lib/ui/i18n/inlHead.ts](../../lib/ui/i18n/inlHead.ts) / `inlHeadNb.ts` (first load, registered by
+  `lib/ui/i18nRegister/inl.ts`): `inl.head.fig.*`, `.preset.*`, `.unit.*`, `.lim.*`, `.undo.*`, the toggle and pins.
+- [lib/ui/i18n/inlHeadView.ts](../../lib/ui/i18n/inlHeadView.ts) / `inlHeadViewNb.ts`: `inl.head.sub.*`,
+  `.why.*`, `.limit`, `.limitEach`, `.delta`, `.deltaMag`, `.refNone`, `.pickCode`; English registered by
+  [lib/ui/i18nRegister/inlHeadView.ts](../../lib/ui/i18nRegister/inlHeadView.ts) (the strip imports it), Norwegian with
+  the analyser's other Norwegian words.
+
+## Touched outside the folder (H1)
+
+- [memory/prefs.ts](../../lib/inl/memory/prefs.ts): `keptHeadline()` → `{ doc, dropped }` (a damaged record removed),
+  `setKeptHeadline(doc)` (plain DAC static removes the record).
+- [export/session.ts](../../lib/inl/export/session.ts): `SessionV1.headline?`, written by `sessionText` through
+  `headlineJson`, read by `parseSession` through `readHeadline`; its result has `dropped` when parts were left out.
+- [components/Inl/ResultTiles.tsx](../../components/Inl/ResultTiles.tsx): `data-value` on lsb, zero, offset, rms,
+  readings, levels and cm; `data-pct` on offset and gain; offset's `data-code`; the verdict's `data-checked`; the
+  pick's `data-code`.
+- [components/Inl/logLook.ts](../../components/Inl/logLook.ts): `logName`, `logColour`, `shownPair` moved out of
+  LogsPanel.tsx (which re-exports them), so adcView.ts and resultSources.ts load in Node without the panel's styles.

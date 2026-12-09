@@ -33,8 +33,8 @@ export function barTitle(t: TFunc, k: number, u: number, interval: '95' | 'u'): 
 export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', pick: number | null, limits: Limits): Tile[] {
   const table: LinearityTable = src.table;
   const line = table.chosen;
-  const out: Tile[] = [{ k: 'lsb', label: t('inl.sum.lsb', { line: line ? t(`inl.line.${line.kind}`) : '' }), value: line ? voltText(line.lsb) : '–' }];
-  if (line) out.push({ k: 'zero', label: t('inl.res.zero'), value: voltText(line.offsetV) });
+  const out: Tile[] = [{ k: 'lsb', label: t('inl.sum.lsb', { line: line ? t(`inl.line.${line.kind}`) : '' }), value: line ? voltText(line.lsb) : '–', data: line ? { value: String(line.lsb) } : undefined }];
+  if (line) out.push({ k: 'zero', label: t('inl.res.zero'), value: voltText(line.offsetV), data: { value: String(line.offsetV) } });
   const ie = table.idealErrors;
   if (ie) {
     // L13c (D25): against a line assumed from the data the tiles say so, with the reason in the tooltip.
@@ -42,16 +42,17 @@ export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', 
     const used = src.pairLin && src.id === 'pair' ? src.pairLin.diffIdealUsed : src.lin?.idealUsed;
     const tag = assumed ? ` ${t('inl.fs.tag')}` : '';
     const title = assumed && used?.guess ? reasonText(t, used.guess) : undefined;
-    const data = assumed ? { assumed: 'true' } : undefined;
-    out.push({ k: 'offset', label: `${t('inl.sum.offset', { c: ie.atCode })}${tag}`, value: `${signed(ie.offsetLsb, 3)} LSB`, sub: `${signed(ie.offsetPctFs, 3)} % FS`, title, data });
-    out.push({ k: 'gain', label: `${t('inl.sum.gain')}${tag}`, value: `${signed(ie.gainLsb, 3)} LSB`, sub: `${signed(ie.gainPctFs, 3)} % FS`, title, data: data && { ...data, value: String(ie.gainLsb) } });
+    // H1: every row a headline tile points at carries its numbers (`data-value`, `data-pct` for % FS).
+    const data: Record<string, string> = assumed ? { assumed: 'true' } : {};
+    out.push({ k: 'offset', label: `${t('inl.sum.offset', { c: ie.atCode })}${tag}`, value: `${signed(ie.offsetLsb, 3)} LSB`, sub: `${signed(ie.offsetPctFs, 3)} % FS`, title, data: { ...data, value: String(ie.offsetLsb), pct: String(ie.offsetPctFs), code: String(ie.atCode) } });
+    out.push({ k: 'gain', label: `${t('inl.sum.gain')}${tag}`, value: `${signed(ie.gainLsb, 3)} LSB`, sub: `${signed(ie.gainPctFs, 3)} % FS`, title, data: { ...data, value: String(ie.gainLsb), pct: String(ie.gainPctFs) } });
   }
   for (const [k, e, dnl] of [['dnl', line?.maxDnl ?? null, true], ['inl', line?.maxInl ?? null, false]] as const) {
     out.push(e
       ? { k, label: t(dnl ? 'inl.sum.maxDnl' : 'inl.sum.maxInl'), value: extremeText(e, interval), sub: dnl ? t('inl.sum.atStep', { a: e.prevCode, b: e.code }) : t('inl.sum.atCode', { c: e.code }), title: barTitle(t, e.k, e.u, interval), data: { value: String(e.value), code: String(e.code), prev: String(e.prevCode) } }
       : { k, label: t(dnl ? 'inl.sum.maxDnl' : 'inl.sum.maxInl'), value: '–' });
   }
-  if (line) out.push({ k: 'rms', label: t('inl.res.rms'), value: `${line.rmsDnl.toFixed(4)} LSB` });
+  if (line) out.push({ k: 'rms', label: t('inl.res.rms'), value: `${line.rmsDnl.toFixed(4)} LSB`, data: { value: String(line.rmsDnl) } });
   // L13b: effective and noise-free resolution from one reading's σ over the measured span (lib/inl/arch.ts).
   const res = src.arch?.resolution;
   if (res && Number.isFinite(res.bits)) {
@@ -69,21 +70,21 @@ export function summaryTiles(t: TFunc, src: ResultSource, interval: '95' | 'u', 
       k: 'limits', label: t('inl.lim.tile', { what }), value: chk.failCodes.length ? t('inl.lim.fail', { n: chk.failCodes.length }) : t('inl.lim.pass'),
       sub: chk.failCodes.length ? t('inl.lim.failAt', { codes: shown, i: chk.inlFails, d: chk.dnlFails }) : t('inl.lim.allIn', { n: chk.checked }), title: t('inl.lim.title'),
       // V1c: the chart of the first failing code (INL when its INL fails, else the DNL of the step into it).
-      data: { state: chk.failCodes.length ? 'fail' : 'pass', fails: chk.failCodes.join(','), 'inl-fails': String(chk.inlFails), 'dnl-fails': String(chk.dnlFails), chart: chk.inl.find((q, i) => q === 'fail' || chk.dnl[i] === 'fail') === 'fail' ? 'inl' : 'dnl' },
+      data: { state: chk.failCodes.length ? 'fail' : 'pass', fails: chk.failCodes.join(','), 'inl-fails': String(chk.inlFails), 'dnl-fails': String(chk.dnlFails), checked: String(chk.checked), chart: chk.inl.find((q, i) => q === 'fail' || chk.dnl[i] === 'fail') === 'fail' ? 'inl' : 'dnl' },
     });
   }
   const mono = table.monotonic === 'non-monotonic' ? t('inl.sum.nonMono', { codes: table.nonMonotonicAt.join(', ') }) : t(table.monotonic === 'monotonic' ? 'inl.sum.mono' : 'inl.sum.monoInv');
   out.push({ k: 'mono', label: t('inl.sum.monotonic'), value: mono, data: { state: table.monotonic, ...(table.nonMonotonicAt.length ? { at: String(table.nonMonotonicAt[0]) } : {}) } });
   if (src.runsUsed !== null) out.push({ k: 'runs', label: t('inl.res.runsUsed'), value: t('inl.res.ofAll', { n: src.runsUsed, all: src.runsAll ?? src.runsUsed }) });
-  out.push({ k: 'readings', label: t('inl.res.readings'), value: countText(src.readings) });
-  out.push({ k: 'levels', label: t('inl.sum.levels'), value: String(table.levels.length) });
-  if (src.cm !== undefined) out.push({ k: 'cm', label: t('inl.sum.cm'), value: voltText(src.cm) });
+  out.push({ k: 'readings', label: t('inl.res.readings'), value: countText(src.readings), data: { value: String(src.readings) } });
+  out.push({ k: 'levels', label: t('inl.sum.levels'), value: String(table.levels.length), data: { value: String(table.levels.length) } });
+  if (src.cm !== undefined) out.push({ k: 'cm', label: t('inl.sum.cm'), value: voltText(src.cm), data: { value: String(src.cm) } });
   // L7b: the picked code's level, INL and the DNL of the step into it.
   const li = pick === null ? -1 : table.levels.findIndex((q) => q.code === pick);
   if (li >= 0 && line) {
     const si = table.steps.findIndex((q) => q.code === pick);
     const dnl = si >= 0 ? ` · DNL ${signed(line.dnl[si], 3)}` : '';
-    out.push({ k: 'pick', label: t('inl.sum.pick', { c: pick! }), value: `${voltText(table.levels[li].value)} · INL ${signed(line.inl[li], 3)}${dnl} LSB` });
+    out.push({ k: 'pick', label: t('inl.sum.pick', { c: pick! }), value: `${voltText(table.levels[li].value)} · INL ${signed(line.inl[li], 3)}${dnl} LSB`, data: { code: String(pick) } });
   }
   return out;
 }

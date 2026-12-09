@@ -40,6 +40,10 @@ touches. Agents find their way here instead of reading the code.
 - [export/script.ts](../../lib/inl/export/script.ts) (L9b, F31): `scriptText(input)`: the numpy script that recomputes levels, both lines, DNL and INL from the visits CSV (Role `run`, the counted runs written in with `pyStr`), printing `SUMMARY` lines.
 - [memory/prefs.ts](../../lib/inl/memory/prefs.ts) (L10, D17, S6): `localStorage` `inl.settings.v1` (`settingsText(stages, flagsIn, adc)`, L11c: the typed ADC tests by log id, read back by session.ts's `parseStoredSettings` with the link's checks; a bad record is removed) and `inl.view.v1` (`viewPrefs`, `setViewPref`, read per field by `pickPref`/`boolPref`/`listPref`: chart tab, guides, dock tab, open Inspector sections, V1c the rail's `more`); V4a `inl.plots.v1` (`keptLooks`, `setKeptLooks`: the chart looks per kind through plotState's `looksText`/`parseLooksText`, a damaged record removed); `storeItem` never throws (`quota` told to `quotaListeners`). [memory/recent.ts](../../lib/inl/memory/recent.ts) (L10, loaded on first use): `RecentStore` over IndexedDB `yotasage_inl_v1` (stores `entries` and `files` = Blobs under `<id>/<n>`): `list`, `addFiles` (same name and size skipped; `evictionPlan` drops the oldest first within `RECENT_LIMITS` 256 MiB and 8 entries; a workspace over the cap alone is `tooLarge`; a quota error drops the oldest and retries), `setSession`, `read` (files as `File`s, an entry with a missing Blob removed), `forget`, `clear`; `checkEntry` (damaged records left out), closes on `versionchange`. Test: `memory/memory.test.ts` (4).
 
+## lib/inl/headline/
+
+The headline strip's model (H1, phase 6): in [modules-headline.md](modules-headline.md).
+
 ## lib/inl/adc/
 
 The ADC tests (L11a, engine): in [modules-adc.md](modules-adc.md).

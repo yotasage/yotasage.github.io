@@ -7,6 +7,8 @@
  * settings by log id, the link by `logKey` (a hash of the id, so the link names no log; matched to the logs opened).
  * V4a (D37): the session's optional `plots` (views, looks, annotations) and the link's `p` (hidden traces and colours
  * per chart kind) are read leniently by plot/plotState.ts: a bad entry is dropped, never refuses the file or link.
+ * H1 (D43): the session's optional `headline` (the headline strip's config, headline/config.ts), written only when it
+ * is not plain DAC static and read leniently: a bad part is dropped and named in `dropped`, never refuses the file.
  *
  * Reading either is strict: JSON under a size cap (256 kB, 4 kB), a kind and a version, every field type- and
  * range-checked (the core's own `checkSettings` for every stage setting, visit edit and clock, `checkRequest` for the
@@ -23,6 +25,7 @@ import type { LogLinks } from '../../../components/Inl/links';
 import type { AdcEdit } from '../../../components/Inl/adcRuns';
 import { readPlotNote } from '../plot/annotateForm';
 import { linkPlots, plotsJson, readLinkPlots, readPlots, type KindLook, type PlotsState } from '../plot/plotState';
+import { headlineJson, readHeadline, type HeadDoc } from '../headline/config';
 
 export const SESSION_KIND = 'inl-dnl-session';
 export const LINK_KEY = 'inl';
@@ -55,6 +58,8 @@ export interface SessionV1 {
   view: SessionView;
   /** V4a (D37): the charts' views, looks and annotations (plot/plotState.ts); absent in older files and when none is set. */
   plots?: PlotsState;
+  /** H1 (D43): the headline strip's config; absent in older files and for plain DAC static. */
+  headline?: HeadDoc;
 }
 export interface LinkSettings {
   stages: StageEdit;
@@ -272,13 +277,15 @@ export function sessionText(s: Omit<SessionV1, 'kind' | 'v'>): string {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { adc, plots: _inEdit, ...edit } = s.edit;
   const plots = plotsJson(s.plots, readPlotNote);
-  const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: { ...edit, ...withAdc(typedAdc(adc)) }, view: s.view, ...(plots ? { plots } : {}) };
+  const headline = headlineJson(s.headline);
+  const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: { ...edit, ...withAdc(typedAdc(adc)) }, view: s.view, ...(plots ? { plots } : {}), ...(headline ? { headline } : {}) };
   return JSON.stringify(out, null, 1) + '\n';
 }
 
-/** A `.inl.json` file's text read back, or why it is refused. */
-export function parseSession(text: string): Parsed<SessionV1> {
-  return guard(() => {
+/** A `.inl.json` file's text read back, or why it is refused; `dropped` names the bad parts of its `headline` left out. */
+export function parseSession(text: string): Parsed<SessionV1> & { dropped?: string[] } {
+  let dropped: string[] = [];
+  const r = guard(() => {
     if (typeof text !== 'string' || text.length > SESSION_MAX_BYTES) bad(`the file is larger than ${SESSION_MAX_BYTES / 1024} kB`);
     let raw: unknown;
     try {
@@ -291,6 +298,8 @@ export function parseSession(text: string): Parsed<SessionV1> {
     if (o.v !== 1) bad('session.v: version 1 expected');
     const view = o.view === undefined ? {} : obj(o.view, 'session.view');
     const plots = readPlots(o.plots, readPlotNote);
+    const head = readHeadline(o.headline);
+    dropped = head.dropped;
     return {
       kind: SESSION_KIND, v: 1,
       saved: o.saved === undefined ? '' : str(o.saved, 'session.saved', 40),
@@ -305,8 +314,10 @@ export function parseSession(text: string): Parsed<SessionV1> {
       edit: readEdit(o.edit ?? {}, 'session.edit'),
       view: { source: nul(view.source, (x) => str(x, 'session.view.source', PROTOCOL_LIMITS.name)), pick: nul(view.pick, (x) => int(x, 'session.view.pick', -(2 ** 31), 2 ** 31)) },
       ...(plots ? { plots } : {}),
+      ...(head.doc ? { headline: head.doc } : {}),
     } satisfies SessionV1;
   });
+  return r.ok && dropped.length ? { ...r, dropped } : r;
 }
 
 // ── Settings link ───────────────────────────────────────────────────────────────────────────────────────────────

@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import type { GroupReason, LogClock } from '../../lib/inl/types';
-import type { LogInfo, PairAnalysis, PartInfo } from '../../lib/inl/worker/protocol';
+import type { LogInfo, PartInfo } from '../../lib/inl/worker/protocol';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem, MenuLabel, MenuSeparator } from '../Plotter/ToolbarMenu';
 import { IconMore } from './InlIcons';
@@ -14,23 +14,10 @@ import ClockChip from './ClockChip';
 import { countText, durationText, LOG_COLOURS, stampText } from './format';
 import { pairKeyOf, type InlEditState, type InlSession } from './useInlSession';
 import s from '../../styles/InlPanels.module.css';
+import { logColour, logName, shownPair } from './logLook';
 
-export function logName(edit: InlEditState, log: LogInfo): string {
-  return edit.names[log.id] ?? log.name;
-}
+export { logColour, logName, shownPair };
 
-export function logColour(edit: InlEditState, log: LogInfo, index: number): string {
-  return LOG_COLOURS[(edit.colours[log.id] ?? index) % LOG_COLOURS.length];
-}
-
-/** The pair shown (accepted, or the suggestion being tried) with its logs. */
-export function shownPair(x: InlSession): { pa: PairAnalysis; p: LogInfo; n: LogInfo } | null {
-  if (!x.pairKey || !x.result || !x.logs) return null;
-  const pa = x.result.pairs.find((q) => pairKeyOf(q.p, q.n) === x.pairKey);
-  const p = x.logs.logs.find((l) => l.id === pa?.p);
-  const n = x.logs.logs.find((l) => l.id === pa?.n);
-  return pa && p && n && pa.pair.value ? { pa, p, n } : null;
-}
 
 /** Swaps P and N of the accepted pair (one undo entry; the typed clock belonged to the old order and is dropped). */
 export function swapPair(x: InlSession, t: TFunc, p: LogInfo, n: LogInfo): void {

@@ -1,7 +1,7 @@
 # Backlog — INL & DNL analyser
 
 Open backlog items for the INL & DNL analyser (`/inl-dnl/main`, BL400–BL499 and earlier rows moved from
-[other.md](other.md) on 2026-12-09, step V5b) (99 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+[other.md](other.md) on 2026-12-09, step V5b) (101 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|
@@ -62,6 +62,8 @@ Open backlog items for the INL & DNL analyser (`/inl-dnl/main`, BL400–BL499 an
 | BL439 | INL & DNL analyser | The one-code charts' selector (Drift, Averaging, Auxiliary) steps one code with data at a time: add a step of ten (Shift+Page Up/Down) and a jump to the code of the largest |INL| or |DNL|, for logs with thousands of codes | 2026-12-09, step V6c: left out to keep the head to one line at 1280 px |
 | BL440 | INL & DNL analyser | The notes' code (useChartNotes.tsx, lib/inl/plot/annotate.ts, annotateForm.ts, plotNotes.ts, NoteParts.tsx: about 45 kB of source, some 9 kB gzip) is still in the first load though most visits draw no note: load it when a chart first has a note or a note tool is chosen, for more room under B-JS | 2026-12-09, step V6d: B-JS 114.6 of 120 kB; the notes are a hook every chart calls each frame, so splitting them needs a thin hook that draws nothing until the part is there |
 | BL441 | INL & DNL analyser | check-bjs.mjs tells the chunks apart only by their contents, because Turbopack merges modules and keeps no names: a breakdown per module from a build with source maps (a temporary next.config with `productionBrowserSourceMaps`), printed when B-JS grows, so a step sees which file grew it | 2026-12-09, step V6d: the modules were weighed by a static import graph of the sources instead |
+| BL442 | INL & DNL analyser | A headline limit on an ADC stepped test's LSB in the input's own unit: the LSB tile's unit is V (`FIGS.lsb`), but a stepped test whose input column is in another unit (mA, °C) has its LSB in that unit, so a typed limit is compared with the row's `data-value` in that unit while its words say V | 2026-12-09, step H1: the model knows a figure's units per source kind, not the input column's unit |
+| BL443 | INL & DNL analyser | The Inspector's INL and DNL limits checked on an ADC log too (each code's interval inside, as L8c's verdict), so the headline's max \|INL\| and \|DNL\| tiles and a Production strip get a pass/fail there; today an ADC log has no verdict row, its tiles no colour and Production's verdict tile is "—" | 2026-12-09, step H1: D44 colours INL/DNL from the verdict row, which only DAC sources have |
 | BL280 | INL & DNL analyser | The Python script could give the D23 bars (Student t without scipy, the per-run tables from the visits CSV) and the pair's differential (from a CSV of the matched visits) | 2026-12-08, step L9b: the script recomputes values only and says what it leaves out |
 | BL279 | INL & DNL analyser | The chart builders' arrows ("major carry 31→32") are not in STIX Two Text, so PDF figures and the report fall back to a font the reader must substitute: write the step with a glyph the font has, or embed a fallback face | 2026-12-08, step L9b: pdftoppm reports no display font for the fallback |
 | BL278 | INL & DNL analyser | A longer report: a second page with the Codes table, every chart tab, the runs and the noise fit, chosen in a small dialog | 2026-12-08, step L9b: the report is one page by the milestone |

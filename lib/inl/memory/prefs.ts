@@ -14,11 +14,16 @@
  * - `inl.plots.v1` (V4a, D37): the charts' looks per chart kind (hidden traces, colours, the legend's place), written
  *   by `setKeptLooks` as lib/inl/plot/plotState.ts's `looksText` and read back by `keptLooks` (bad entries dropped, a
  *   damaged record removed).
+ * - `inl.headline.v1` (H1, D43): the headline strip's tiles (order, units, limits), whether it is collapsed and the
+ *   meter view (`{ v: 1, tiles, collapsed?, meter? }`, ≤ 8 kB; never the reference), written by `setKeptHeadline` and
+ *   read back by `keptHeadline` through lib/inl/headline/config.ts's `sanitize` (bad parts dropped and named, a record
+ *   that is not JSON or not v 1 removed). Plain DAC static, not collapsed, removes the record.
  *
  * Writes never throw: a full storage is reported to `quotaListeners` (the page shows it) and returned as `quota`.
  */
 
 import { looksText, LOOKS_MAX_CHARS, parseLooksText, type KindLook } from '../plot/plotState';
+import { HEAD_LIMITS, headKeptText, INL_HEADLINE_KEY, parseHeadKept, plainHead, type HeadDoc } from '../headline/config';
 
 export const INL_SETTINGS_KEY = 'inl.settings.v1';
 export const INL_VIEW_KEY = 'inl.view.v1';
@@ -139,3 +144,21 @@ export const pickPref = <T extends string>(v: unknown, allowed: readonly T[]): T
 export const boolPref = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null);
 export const listPref = <T extends string>(v: unknown, allowed: readonly T[]): T[] | null =>
   Array.isArray(v) && v.length <= allowed.length && v.every((q) => (allowed as readonly string[]).includes(q as string)) ? [...new Set(v as T[])] : null;
+
+/** H1: the kept headline (DAC static when none; a damaged record is removed, bad parts dropped and named). */
+export function keptHeadline(): { doc: HeadDoc; dropped: string[] } {
+  const r = parseHeadKept(loadItem(INL_HEADLINE_KEY));
+  if (r.remove) dropItem(INL_HEADLINE_KEY);
+  return { doc: r.doc, dropped: r.dropped };
+}
+
+/** H1: the headline kept on each change (plain DAC static removes the record; the reference is never kept). */
+export function setKeptHeadline(doc: HeadDoc): StoreResult {
+  const text = headKeptText(doc);
+  if (text.length > HEAD_LIMITS.keptChars) return 'blocked';
+  if (plainHead({ ...doc, reference: undefined })) {
+    dropItem(INL_HEADLINE_KEY);
+    return 'ok';
+  }
+  return storeItem(INL_HEADLINE_KEY, text);
+}
