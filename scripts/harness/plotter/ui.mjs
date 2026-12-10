@@ -12,6 +12,7 @@ import { runLegend } from './ui-legend.mjs';
 import { runPanels } from './ui-panels.mjs';
 import { runUndo, runUndoItems } from './ui-undo.mjs';
 import { runUndoFields } from './ui-undo-fields.mjs';
+import { runUndoRemove } from './ui-undo-remove.mjs';
 import { runInline } from './ui-inline.mjs';
 import { runKeys, runKeysNb } from './ui-keys.mjs';
 import { runExport } from './ui-export.mjs';
@@ -58,7 +59,7 @@ import { runPresets, runPresetsNb } from './ui-presets.mjs';
 
 
 
-const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runInline, runKeys, runKeysNb, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runImport, runImportNb, runLazy, runRtb, runRtbNb, runFormats, runFormatsNb, runShell, runShellNb, runInspector, runInspectorNb, runOneHome, runRace, runToolbar, runToolbarNb, runStatus, runStatusNb, runReadouts, runReadoutsNb, runPhone, runPhoneNb, runTouch, runA11y, runAxe, runStart, runStartNb, runPackets, runPacketsNb, runPacketsBig, runFity, runFityNb, runSendfft, runSendfftNb, runInfo, runInfoNb, runBode, runBodeNb, runEdges, runEdgesNb, runEyeui, runEyeuiNb, runProgress, runProgressNb, runRealfiles, runRealfilesNb, runWaits2, runWaits2Nb, runWaits3, runWaits3Nb, runClock, runClockNb, runDayMarks, runDayMarksNb, runAlign, runAlignNb, runMulti, runMultiNb, runSpec, runSpecNb, runSpecScale, runEyeLanes, runCurrent, runPubfont, runSweep, runSweepNb, runLinked, runLinkedNb, runPresets, runPresetsNb];
+const ALL = [runOpen, runLegend, runPanels, runUndo, runUndoItems, runUndoFields, runUndoRemove, runInline, runKeys, runKeysNb, runExport, runHostile, runAutosave, runPrecision, runLoad, runLoadNb, runImport, runImportNb, runLazy, runRtb, runRtbNb, runFormats, runFormatsNb, runShell, runShellNb, runInspector, runInspectorNb, runOneHome, runRace, runToolbar, runToolbarNb, runStatus, runStatusNb, runReadouts, runReadoutsNb, runPhone, runPhoneNb, runTouch, runA11y, runAxe, runStart, runStartNb, runPackets, runPacketsNb, runPacketsBig, runFity, runFityNb, runSendfft, runSendfftNb, runInfo, runInfoNb, runBode, runBodeNb, runEdges, runEdgesNb, runEyeui, runEyeuiNb, runProgress, runProgressNb, runRealfiles, runRealfilesNb, runWaits2, runWaits2Nb, runWaits3, runWaits3Nb, runClock, runClockNb, runDayMarks, runDayMarksNb, runAlign, runAlignNb, runMulti, runMultiNb, runSpec, runSpecNb, runSpecScale, runEyeLanes, runCurrent, runPubfont, runSweep, runSweepNb, runLinked, runLinkedNb, runPresets, runPresetsNb];
 // UI_ONLY=keys,undo runs only those areas (the name after `run`, lower case); the session checks still run.
 const only = process.env.UI_ONLY?.split(',').map((s) => s.trim().toLowerCase());
 const AREAS = only ? ALL.filter((f) => only.includes(f.name.replace(/^run/, '').toLowerCase())) : ALL;

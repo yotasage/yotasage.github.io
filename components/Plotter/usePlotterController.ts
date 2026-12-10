@@ -51,7 +51,6 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
   // O4b: the day marks' weekdays in the page's language (here for the page's own scenes, in the worker by the doc).
   const lang = locale === 'nb' ? 'nb' : 'en';
   setDayMarkLang(lang);
-  plotHost.setInputs(sess.datasets, sess.traces, hostFigure, isSiteDark, lang);
   const primaryXUnit = sess.datasets[0]?.xUnit ?? '';
 
   // O4a: clock time on X (the axis switch, the alignment, the note's action), one set for every place that shows them.
@@ -61,6 +60,8 @@ export function usePlotterController(onWorkspaceChange: (ws: 'workbench') => voi
   const layoutName = useCallback((l: LaneLayout) => t(`plotter.layout.${l}` as const), [t]);
   const layoutChoice = useLayoutChoice(sess, layoutName);
   const data = usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces, onWorkspaceChange });
+  // W3b: the core keeps the datasets of the list and those removed while their removal can be undone.
+  plotHost.setInputs(data.hostDatasets, sess.traces, hostFigure, isSiteDark, lang);
   const edits = usePlotterEdits({ plotHost, sess, ui, isSiteDark, resolvedTraces, activeTrace, primaryXUnit, loadPresetById: data.loadPresetById });
   // O1b, O1d-2: Send to FFT, Quick and Advanced (says what it sends; a tab already open gets it, else a new tab).
   const sendFft = useSendFft({ plotHost, figure: sess.figure, cursors: sess.cursors, resolvedTraces, activeTrace, xUnit: primaryXUnit, pushToast: ui.pushToast, setParseError: ui.setParseError });
