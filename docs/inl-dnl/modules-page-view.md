@@ -134,7 +134,7 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
   list and build the figure slots through `lg.figure`; adcView.ts' `adcFigureBuild(…, view, look)` takes the looks
   (the report's with the automatic place, adcReport.ts), reportInput.ts draws the INL and DNL charts through
   `reportLegend`. Trace ids from the page: the Logs comparison `log:<id>` (the pair `diff`), the Pair chart `p`, `n`,
-  `diff`, Noise `p`/`n` or `log:<id>` (compareMore.ts), the Sweep's lanes `log:<id>` or the pair's `diff`, `p`, `n`,
+  `diff`, Noise `p`/`n` or `log:<id>` (export/inputs/compare.ts), the Sweep's lanes `log:<id>` or the pair's `diff`, `p`, `n`,
   `cm`. ResultCharts' Show ▾ reads its ±0.5 LSB, ±1 LSB and polynomial boxes as "asked for and not hidden": unticking
   hides the trace (`hideTraces`), ticking asks for it and shows it.
 - **State and its forms** (V4b-2): `InlEditState.plots` (looks and notes; views stay in plotViews.ts), `looksPlots`,

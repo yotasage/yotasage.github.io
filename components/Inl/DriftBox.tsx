@@ -6,11 +6,10 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
-import { auxCodeOf, auxIndexAt, auxLayout, auxList, driftIndexAt, driftModelData, driftModelLayout, driftModelList, type DriftKind, type DriftModelData, type DriftModelWords } from '../../lib/inl/chart/driftfit';
-import type { AuxCode } from '../../lib/inl/reference';
-import { useI18n, type TFunc } from '../../lib/ui/i18n';
+import { auxIndexAt, auxLayout, auxList, driftIndexAt, driftModelLayout, driftModelList, type DriftKind } from '../../lib/inl/chart/driftfit';
+import { useI18n } from '../../lib/ui/i18n';
+import { driftInput, driftView, slopeText, type DriftView } from './export/inputs/drift';
 import { signed, stampText, voltText } from './format';
-import { spreadWords } from './InspectorDrift';
 import { chartTheme } from './overviewLanes';
 import { CHART_SIZE, figureTitle, setFigure } from './figureRegistry';
 import type { ResultSource } from './resultSources';
@@ -19,43 +18,12 @@ import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
 import rs from '../../styles/InlResults.module.css';
 import { useDsTheme } from './useDsTheme';
-import { codeChoice, type CodeChoice } from './CodeSelector';
 
-export interface DriftView {
-  kind: DriftKind;
-  model: DriftModelData | null;
-  aux: AuxCode | null;
-  auxName: string;
-  note: string;
-  /** V6c: Auxiliary's code, the codes with visits and mid-scale, for the code selector and the title. */
-  choice: CodeChoice | null;
-}
-
-const modelWords = (t: TFunc): DriftModelWords => ({
-  time: t('inl.drift.time'), o: t('inl.drift.oAxis'), g: t('inl.drift.gAxis'), tRef: t('inl.drift.tRefShort'), run: (n) => t('inl.cmp.run', { n }),
-});
-const slopeText = (c: AuxCode) => (Number.isFinite(c.slope) ? `${voltText(c.slope, 3)} ± ${voltText(c.slopeU, 2)}` : '–');
+export type { DriftView } from './export/inputs/drift';
 
 export function useDriftView(kind: DriftKind | null, source: ResultSource | null, interval: '95' | 'u', pick: number | null, auxName: string): DriftView | null {
   const { t } = useI18n();
-  return useMemo(() => {
-    if (!kind || !source) return null;
-    if (kind === 'model') {
-      const d = source.drift;
-      const model = driftModelData(d, source.runList, interval);
-      if (!d || !model) return { kind, model: null, aux: null, auxName, note: t('inl.drift.none'), choice: null };
-      const sw = spreadWords(t, d);
-      const bars = t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU');
-      const note = `${t('inl.drift.noteModel', { o: d.offsetDegree, g: d.gainDegree, tref: stampText(d.tRefMs), bars })} · ${sw.text}${sw.remains ? ` · ${t('inl.drift.remainsShort')}` : ''}`;
-      return { kind, model, aux: null, auxName, note, choice: null };
-    }
-    const c = auxCodeOf(source.aux, pick);
-    if (!c) return { kind, model: null, aux: null, auxName, note: t('inl.aux.none'), choice: null };
-    const head = pick !== null && pick !== c.code ? t('inl.arch.notePick', { pick, c: c.code }) : '';
-    const codes = (source.aux?.codes ?? []).filter((q) => q.points.length > 0).map((q) => q.code).sort((x, y) => x - y);
-    const choice = codeChoice(c.code, codes, pick, auxCodeOf(source.aux, null)?.code ?? c.code, 'mid');
-    return { kind, model: null, aux: c, auxName, note: head + t('inl.aux.note', { c: c.code, n: c.points.length, slope: slopeText(c), name: auxName }), choice };
-  }, [kind, source, interval, pick, auxName, t]);
+  return useMemo(() => driftView(kind, source, interval, pick, auxName, t), [kind, source, interval, pick, auxName, t]);
 }
 
 export default function DriftBox({ view, source }: { view: DriftView; source: ResultSource }) {
@@ -69,6 +37,7 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
   const lg = useChartLegend({ key: chartKey(view.aux ? 'aux' : 'model', source.id), kind: view.aux ? 'aux' : 'model', wrap });
   const pv = usePlotView({ key: chartKey(view.aux ? 'aux' : 'model', source.id), wrap, skip: lg.skip });
   const cview = pv.view;
+  const b = useMemo(() => driftInput(view, source.colour, { view: cview, style: lg.style, names: lg.names }, t), [view, source.colour, cview, lg.style, lg.names, t]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -94,11 +63,9 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const th = chartTheme(el);
     const d = el.dataset;
-    const colour = source.colour;
-    if (view.model) {
-      const words = modelWords(t);
-      const data = view.model;
-      const c = driftModelList({ width: size.w, height: size.h, data, theme: th, colour, words, hover: hi, view: cview, style: lg.style, names: lg.names });
+    if (b && 'model' in b) {
+      const data = view.model!;
+      const c = driftModelList({ ...b.model(th, size.w, size.h), hover: hi });
       pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
       Object.assign(d, {
@@ -106,25 +73,23 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
         plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length),
         spreadBefore: String(source.drift?.before.rmsV ?? ''), spreadAfter: String(source.drift?.after.rmsV ?? ''),
       });
-      const mi = (pt: typeof th, sz: { width: number; height: number }) => ({ width: sz.width, height: sz.height, data, theme: pt, colour, words, hover: null, view: cview, style: lg.style, names: lg.names });
+      const mi = (pt: typeof th, sz: { width: number; height: number }) => b.model(pt, sz.width, sz.height);
       setFigure('chart', { name: `${source.name} drift model`, title: figureTitle(source.name, t('inl.drift.tab.model')), size: CHART_SIZE, build: (pt, sz) => lg.figure(driftModelList(mi(pt, sz)), pt), py: (pt, sz) => [{ family: 'drift-model', input: mi(pt, sz) }, { legend: lg.place }] });
-    } else if (view.aux) {
-      const code = view.aux;
-      const words = { x: view.auxName, y: t('inl.aux.y', { c: code.code }), fit: t('inl.aux.fit', { slope: slopeText(code) }) };
+    } else if (b && 'aux' in b) {
+      const code = view.aux!;
       // V6c: on screen the code selector's head is the title; a figure export names the code above the plot.
-      const plainWords = { ...words, title: t('inl.pick.code', { c: code.code }) };
-      const c = auxList({ width: size.w, height: size.h, code, theme: th, colour, words, hover: hi, view: cview, style: lg.style, names: lg.names });
+      const c = auxList({ ...b.aux(th, size.w, size.h, true), hover: hi });
       pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
       Object.assign(d, { marks: String(c.points), line: String(c.line), code: String(code.code), slope: String(code.slope), slopeU: String(code.slopeU), plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length) });
-      const xi = (pt: typeof th, sz: { width: number; height: number }) => ({ width: sz.width, height: sz.height, code, theme: pt, colour, words: plainWords, hover: null, view: cview, style: lg.style, names: lg.names });
+      const xi = (pt: typeof th, sz: { width: number; height: number }) => b.aux(pt, sz.width, sz.height);
       setFigure('chart', { name: `${source.name} level against ${view.auxName} code ${code.code}`, title: figureTitle(source.name, `${t('inl.drift.tab.aux')} · ${t('inl.pick.code', { c: code.code })}`), size: CHART_SIZE, build: (pt, sz) => lg.figure(auxList(xi(pt, sz)), pt), py: (pt, sz) => [{ family: 'aux', input: xi(pt, sz) }, { legend: lg.place }] });
     } else {
       ctx.clearRect(0, 0, size.w, size.h);
       d.marks = '0';
       setFigure('chart', null);
     }
-  }, [view, source, size, hi, t, dsTheme, cview, lg.draw, lg.figure, lg.style, lg.names]);
+  }, [view, b, source, size, hi, t, dsTheme, lg.draw, lg.figure]);
 
   const onMove = (e: React.PointerEvent) => {
     const r = wrap.current!.getBoundingClientRect();

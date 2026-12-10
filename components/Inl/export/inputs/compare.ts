@@ -1,0 +1,224 @@
+/**
+ * E2b (D83): the comparison charts' inputs from the session (CompareBox.tsx and compareMore.ts before): `compareData`
+ * (Runs, Up/down, Drift, Logs, Pair, Noise) for the code chosen by the caller (the Analyser's pick, or the Export tab's
+ * own), `compareWords` and `compareInput` (the chart at any theme and size, without pick and hover). L8c's Noise and
+ * Up/down data (`noiseOf`, `noiseNote`, `updownOf`) moved here from compareMore.ts.
+ */
+import { lineOfSeries, runsData, updownData, type CodeLine, type CompareInput, type CompareKind, type DriftData, type RunsData, type UpDownData } from '../../../../lib/inl/chart/compare';
+import { resultsSeries, type Guides } from '../../../../lib/inl/chart/results';
+import type { NoiseData } from '../../../../lib/inl/chart/noise';
+import { OKABE_ITO, type ChartTheme } from '../../../../lib/inl/chart/theme';
+import { noiseFit, noisePoints } from '../../../../lib/inl/noise';
+import { refTime } from '../../../../lib/inl/overview';
+import { studentT975 } from '../../../../lib/inl/robust';
+import type { PooledLevel } from '../../../../lib/inl/linearityTypes';
+import type { ChartStyle, ChartView } from '../../../../lib/inl/plot/frame';
+import type { TFunc } from '../../../../lib/ui/i18n';
+import { signed, voltText } from '../../format';
+import { shownPair } from '../../logLook';
+import type { LaneMeta } from '../../overviewLanes';
+import { PAIR_SOURCE, type ResultSource } from '../../resultSources';
+import type { InlSession } from '../../useInlSession';
+import { codeChoice, type CodeChoice } from './choice';
+
+const levelsOf = (x: InlSession, log: string) => x.result?.logs.find((l) => l.log === log)?.levels.value ?? null;
+
+/** The noise chart's series: the source's log, or P and N for the pair. */
+export function noiseOf(x: InlSession, source: ResultSource): NoiseData {
+  const sp = source.id === PAIR_SOURCE ? shownPair(x) : null;
+  // V4b-2: trace ids `p` and `n` for the pair, `log:<id>` for one log.
+  const logs: Array<[string, string, string, string]> = sp && source.pn && source.pnColours
+    ? [[sp.p.id, source.pn[0], source.pnColours[0], 'p'], [sp.n.id, source.pn[1], source.pnColours[1], 'n']]
+    : [[source.log, source.name, source.colour, `log:${source.log}`]];
+  const series: NoiseData['series'] = [];
+  for (const [log, name, colour, id] of logs) {
+    const la = x.result?.logs.find((l) => l.log === log);
+    const steps = la?.steps.value;
+    const levels = la?.levels.value;
+    if (!steps || !levels) continue;
+    const pts = noisePoints(steps, levels);
+    series.push({ id, name, colour, pts, fit: noiseFit(pts.codeX, pts.codeSigma) });
+  }
+  return { series };
+}
+
+/** "A: σ = 41.2 µV + 79.6 ppm · |V| (R² 0.97, 64 codes)" per series. */
+export function noiseNote(t: TFunc, d: NoiseData): string {
+  if (!d.series.length) return t('inl.noise.none');
+  return d.series
+    .map((s) => (s.fit
+      ? t('inl.noise.fit', { name: s.name, a: voltText(s.fit.a, 3), b: signed(s.fit.ppm, 1), sb: (s.fit.seB * 1e6).toFixed(1), r2: s.fit.r2.toFixed(2), n: s.fit.n })
+      : t('inl.noise.noFit', { name: s.name })))
+    .join(' · ');
+}
+
+export interface UpDownView {
+  data: UpDownData;
+  note: string;
+}
+
+/** Up against down for the source's counted runs, with the note (one way only: says so; the pair: not P against N). */
+export function updownOf(t: TFunc, x: InlSession, source: ResultSource, runs: RunsData | null): UpDownView | null {
+  if (!runs) return null;
+  const levels = levelsOf(x, source.log);
+  const dir = (run: number) => levels?.runs[run]?.codeDirection ?? 0;
+  const data = updownData(runs, dir, { up: t('inl.ud.up'), down: t('inl.ud.down'), diff: t('inl.ud.diff') }, [OKABE_ITO[0], OKABE_ITO[1], OKABE_ITO[2]]);
+  const pair = source.id === PAIR_SOURCE ? ` ${t('inl.ud.pairNote')}` : '';
+  let note: string;
+  if (!runs.runs.length) note = t('inl.cmp.noRuns');
+  else if (data.upRuns && data.downRuns) note = t('inl.ud.both', { up: data.upRuns, down: data.downRuns, v: signed(data.maxAbs, 4), c: data.maxCode }) + pair;
+  else note = t('inl.ud.oneWay', { dir: t(data.upRuns ? 'inl.ud.upWord' : 'inl.ud.downWord'), n: data.upRuns + data.downRuns }) + pair;
+  return { data, note };
+}
+
+export interface CompareData {
+  runs: RunsData | null;
+  lines: CodeLine[];
+  cm: CompareInput['cm'];
+  drift: DriftData | null;
+  /** Drift: the code shown and whether it is the suggestion (no code picked). */
+  driftCode: number | null;
+  suggested: boolean;
+  /** V6c: Drift's code, the codes with data and the suggestion, for the code selector and the title. */
+  choice: CodeChoice | null;
+  /** The codes ←/→ step through. */
+  codes: number[];
+  note: string;
+  /** Drift: the log whose visits are shown. */
+  log: string | null;
+  /** L8c: Noise's series and Up/down's lines and counts. */
+  noise: NoiseData | null;
+  updown: UpDownView | null;
+}
+
+export const vText = (v: number) => (Math.abs(v) < 1e-3 ? `${(v * 1e6).toFixed(1)} µV` : `${(v * 1e3).toFixed(3)} mV`);
+
+/** The code with the largest spread over the runs (null with fewer than two runs). */
+function suggestedCode(source: ResultSource): number | null {
+  let best: number | null = null;
+  let sd = 0;
+  for (const q of source.spread.values()) {
+    if (q.runs >= 2 && Number.isFinite(q.sd) && q.sd > sd) {
+      sd = q.sd;
+      best = q.code;
+    }
+  }
+  return best;
+}
+
+function driftOf(x: InlSession, metas: readonly LaneMeta[], log: string, code: number, pooled: PooledLevel | null, interval: '95' | 'u', runName: (n: number) => string): DriftData | null {
+  const la = x.result?.logs.find((l) => l.log === log);
+  const steps = la?.steps.value;
+  const levels = la?.levels.value;
+  const m = metas.find((q) => q.id === log);
+  if (!steps || !levels || !m) return null;
+  const at = (ms: number) => refTime(ms, m.clock, m.first);
+  const vs = steps.visits;
+  const points: DriftData['points'] = [];
+  const seen = new Set<number>();
+  for (let i = 0; i < vs.length; i++) {
+    const a = levels.visits[i];
+    if (!a || a.level < 0 || levels.levels[a.level]?.code !== code) continue;
+    const v = vs[i];
+    const k = interval === '95' ? studentT975(Math.max(1, v.nEff - 1)) : 1;
+    points.push({ ms: at((v.startMs + v.endMs) / 2), startMs: at(v.startMs), endMs: at(v.endMs), mean: v.mean, bar: k * v.se, run: a.run, used: a.role === 'run' });
+    if (a.run >= 0) seen.add(a.run);
+  }
+  const runs = levels.runs.map((r, k) => ({ run: k, name: runName(k + 1), fromMs: at(vs[r.members[0]].startMs), toMs: at(vs[r.members[r.members.length - 1]].endMs) })).filter((r) => seen.has(r.run));
+  const pooledBar = pooled ? (interval === '95' ? studentT975(pooled.df) : 1) * pooled.u : NaN;
+  return { code, points, runs, pooled, pooledBar, timed: m.timed };
+}
+
+export function compareData(kind: CompareKind | null, sources: readonly ResultSource[], source: ResultSource | null, x: InlSession, metas: readonly LaneMeta[], interval: '95' | 'u', pick: number | null, t: TFunc): CompareData | null {
+    if (!kind || !source) return null;
+    const runName = (n: number) => t('inl.cmp.run', { n });
+    const out: CompareData = { runs: null, lines: [], cm: null, drift: null, driftCode: null, suggested: false, choice: null, codes: [], note: '', log: null, noise: null, updown: null };
+    const codesOf = (s: { codes: ArrayLike<number> } | null) => (s ? Array.from(new Set(Array.from(s.codes))).sort((a, b) => a - b) : []);
+    if (kind === 'runs') {
+      out.runs = source.lin ? runsData(source.lin, interval, (r) => runName(r + 1)) : null;
+      out.codes = codesOf(out.runs?.pooled ?? null);
+      out.note = !source.lin ? t('inl.cmp.noLin') : out.runs && out.runs.runs.length >= 2 ? t('inl.cmp.spread', { v: vText(out.runs.spreadV), c: out.runs.spreadCode }) : t('inl.cmp.oneRun');
+    } else if (kind === 'noise') {
+      out.noise = noiseOf(x, source);
+      out.codes = codesOf({ codes: out.noise.series.flatMap((q) => Array.from(q.pts.codes)) });
+      out.note = noiseNote(t, out.noise);
+    } else if (kind === 'updown') {
+      out.runs = source.lin ? runsData(source.lin, interval, (r) => runName(r + 1)) : null;
+      out.updown = updownOf(t, x, source, out.runs);
+      out.lines = out.updown?.data.lines ?? [];
+      out.codes = codesOf(out.runs?.pooled ?? null);
+      out.note = !source.lin ? t('inl.cmp.noLin') : out.updown?.note ?? '';
+    } else if (kind === 'logs') {
+      for (const q of sources) {
+        const s = resultsSeries(q.table, interval);
+        if (s) out.lines.push(lineOfSeries(s, q.pn ? `${q.pn[0]} − ${q.pn[1]}` : q.name, q.colour, q.id === PAIR_SOURCE, false, q.id === PAIR_SOURCE ? 'diff' : `log:${q.id}`));
+      }
+      out.codes = codesOf({ codes: out.lines.flatMap((l) => Array.from(l.codes)) });
+      out.note = t('inl.cmp.logsNote');
+    } else if (kind === 'pair') {
+      const ps = sources.find((q) => q.id === PAIR_SOURCE);
+      const pl = ps?.pairLin;
+      if (ps && pl && ps.pn && ps.pnColours) {
+        const p = resultsSeries(pl.p.table, interval);
+        const n = resultsSeries(pl.nOnP, interval);
+        const d = resultsSeries(pl.differential!, interval);
+        if (p) out.lines.push(lineOfSeries(p, ps.pn[0], ps.pnColours[0], false, false, 'p'));
+        if (n) out.lines.push(lineOfSeries(n, t('inl.cmp.nOnP', { n: ps.pn[1], p: ps.pn[0] }), ps.pnColours[1], false, false, 'n'));
+        if (d) out.lines.push(lineOfSeries(d, `${ps.pn[0]} − ${ps.pn[1]}`, ps.colour, true, true, 'diff'));
+        const cm = pl.commonMode;
+        if (cm) out.cm = { levels: cm.levels, median: cm.median, min: cm.min, max: cm.max, colour: '#CC79A7' };
+        out.codes = codesOf(p);
+        out.note = cm ? t('inl.cmp.pairNote', { m: voltText(cm.median, 6), r: vText(cm.max - cm.min) }) : '';
+      } else out.note = t('inl.cmp.noPair');
+    } else {
+      const own = sources.find((q) => q.id === source.log) ?? source;
+      out.log = source.log;
+      out.codes = own.table.levels.map((lv) => lv.code).sort((a, b) => a - b);
+      const sug = suggestedCode(own) ?? suggestedCode(source);
+      const code = pick !== null && out.codes.includes(pick) ? pick : sug ?? out.codes[0] ?? null;
+      out.driftCode = code;
+      out.suggested = code !== null && code !== pick;
+      if (code !== null) {
+        out.choice = codeChoice(code, out.codes, pick, sug ?? out.codes[0], sug !== null ? 'spread' : 'first');
+        out.drift = driftOf(x, metas, source.log, code, own.table.levels.find((lv) => lv.code === code) ?? null, interval, runName);
+        const n = out.drift?.points.length ?? 0;
+        out.note = [out.suggested ? t('inl.cmp.driftSuggested', { c: code }) : t('inl.cmp.driftPicked', { c: code }), source.id === PAIR_SOURCE ? t('inl.cmp.driftPair', { p: source.pn?.[0] ?? '' }) : '', n ? '' : t('inl.cmp.driftNone', { c: code })].filter(Boolean).join(' · ');
+      }
+    }
+    return out;
+}
+
+export function compareWords(t: TFunc, data: CompareData, source: ResultSource, diffView: boolean): CompareInput['words'] {
+  const log = data.log ? (source.id === PAIR_SOURCE ? source.pn?.[0] ?? source.name : source.name) : '';
+  return {
+    code: t('inl.res.code'), inl: 'INL', diff: t('inl.cmp.diffAxis'), pooled: t('inl.cmp.pooled'), level: t('inl.res.level'), time: t('inl.cmp.time'), clock: t('inl.cmp.clock'),
+    cm: t('inl.cmp.cm'), cmNote: data.cm ? t('inl.cmp.cmNote', { m: voltText(data.cm.median, 6), r: vText(data.cm.max - data.cm.min) }) : '',
+    driftTitle: data.driftCode === null ? '' : t('inl.cmp.driftTitle', { c: data.driftCode, n: data.drift?.points.length ?? 0, log }), map: diffView ? '' : t('inl.cmp.map'), noRuns: t('inl.cmp.noRuns'),
+    sigma: t('inl.noise.sigma'), levelV: t('inl.noise.level'), fit: t('inl.noise.fitName'),
+  };
+}
+
+
+export interface CompareOptions {
+  guides: Guides;
+  diffView: boolean;
+  side: boolean;
+  view?: ChartView;
+  style?: ChartStyle;
+  names?: Record<string, string>;
+}
+
+export type CompareBuild = (theme: ChartTheme, width: number, height: number) => CompareInput;
+
+/** The chart's input at a theme and size, without pick and hover (CompareBox spreads its own over it). */
+export function compareInput(kind: CompareKind, data: CompareData, source: ResultSource, o: CompareOptions, t: TFunc): CompareBuild {
+  const words = compareWords(t, data, source, o.diffView);
+  const { guides, diffView, side, view } = o;
+  const style = o.style ?? { traces: {} };
+  const names = o.names ?? {};
+  return (theme, width, height) => ({
+    width, height, kind, theme, guides, pick: null, hover: null, words,
+    runs: kind === 'runs' ? data.runs : null, diffView, lines: data.lines, side, cm: data.cm, drift: data.drift, noise: data.noise, view,
+    style, names, ownLegend: false,
+  });
+}

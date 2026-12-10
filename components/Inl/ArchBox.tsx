@@ -6,9 +6,10 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
-import { allanData, allanIndexAt, allanList, allanLayout, bitsCatAt, bitsData, bitsLayout, bitsList, type AllanData, type AllanWords, type ArchKind, type BitCat, type BitsData, type BitsWords } from '../../lib/inl/chart/arch';
+import { allanIndexAt, allanList, allanLayout, bitsCatAt, bitsLayout, bitsList, type ArchKind } from '../../lib/inl/chart/arch';
 import { secondsText, weightName } from '../../lib/inl/hintWords';
-import { useI18n, type TFunc } from '../../lib/ui/i18n';
+import { useI18n } from '../../lib/ui/i18n';
+import { archInput, archView, catShort, type ArchView } from './export/inputs/arch';
 import { signed, voltText } from './format';
 import { chartTheme } from './overviewLanes';
 import { CHART_SIZE, figureTitle, setFigure } from './figureRegistry';
@@ -18,64 +19,12 @@ import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
 import rs from '../../styles/InlResults.module.css';
 import { useDsTheme } from './useDsTheme';
-import { codeChoice, type CodeChoice } from './CodeSelector';
 
-export interface ArchView {
-  kind: ArchKind;
-  bits: BitsData | null;
-  allan: AllanData | null;
-  note: string;
-  /** V6c: Averaging's code, the codes with series and mid-scale, for the code selector and the title. */
-  choice: CodeChoice | null;
-}
-
-const catShort = (t: TFunc) => (c: BitCat) => (c.kind === 'segment' ? t('inl.arch.segShort', { j: c.index }) : t('inl.arch.bitShort', { k: c.index }));
-const runName = (t: TFunc, r: number) => t('inl.cmp.run', { n: r + 1 });
-
-function allanWords(t: TFunc, d: AllanData): AllanWords {
-  const c = d.curves[0];
-  const at = d.timed ? secondsText(c.min.tauS) : String(c.min.m);
-  return {
-    x: t(d.timed ? 'inl.arch.tau' : 'inl.arch.readings'), y: t('inl.arch.adevY'), adev: t('inl.arch.adev'), bm: t('inl.arch.bm'), white: t('inl.arch.white'),
-    min: c.min.atEdge ? t('inl.arch.falling', { t: at, v: voltText(c.min.adev, 3) }) : t('inl.arch.min', { v: voltText(c.min.adev, 3), t: at }),
-  };
-}
-
-function bitsWords(t: TFunc, d: BitsData): BitsWords {
-  return { y: t(d.view === 'error' ? 'inl.arch.yError' : 'inl.arch.yChange'), cat: catShort(t), residual: t('inl.arch.residual'), code: t('inl.res.code') };
-}
+export type { ArchView } from './export/inputs/arch';
 
 export function useArch(kind: ArchKind | null, source: ResultSource | null, interval: '95' | 'u', pick: number | null, change: boolean): ArchView | null {
   const { t } = useI18n();
-  return useMemo(() => {
-    if (!kind || !source) return null;
-    const bars = t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU');
-    if (kind === 'bits') {
-      const names = { combined: t('inl.arch.combined'), run: (r: number) => runName(t, r), change: (r: number, a: number) => t('inl.arch.runDiff', { a: runName(t, r), b: runName(t, a) }) };
-      const d = bitsData(source.bw, change ? 'change' : 'error', interval, names);
-      let note = t('inl.arch.noBits');
-      if (d && d.view === 'error') {
-        const line = source.bw?.combined ? t(`inl.line.${source.table.chosen?.kind ?? 'terminal'}`) : '';
-        note = t('inl.arch.noteError', { line, bars, rms: d.residual ? d.residual.rms.toFixed(4) : '–', pct: d.residual ? (d.residual.explained * 100).toFixed(1) : '–' });
-      } else if (d && d.largest) {
-        const c = d.cats[d.largest.cat];
-        const lsb = source.bw?.combined?.lsbV ?? NaN;
-        note = t('inl.arch.noteChange', { bars, cat: weightName(t, c.kind, c.index), v: voltText(d.largest.value, 3), lsb: signed(d.largest.value / lsb, 4, true) });
-      } else if (d) note = t('inl.arch.noChange');
-      return { kind, bits: d, allan: null, note, choice: null };
-    }
-    const a = allanData(source.arch, pick);
-    if (!a) return { kind, bits: null, allan: null, note: t('inl.arch.noAllan'), choice: null };
-    const c = a.curves[0];
-    const w = allanWords(t, a);
-    const head = pick !== null && pick !== a.code ? t('inl.arch.notePick', { pick, c: a.code }) : '';
-    const more = a.curves.length > 1 ? t('inl.arch.noteMore', { k: a.curves.length - 1 }) : '';
-    const al = source.arch?.allan;
-    const codes = (al?.codes ?? []).filter((q) => q.curves.some((v) => v.m.length)).map((q) => q.code).sort((x, y) => x - y);
-    const mid = al && codes.includes(al.midCode) ? al.midCode : null;
-    const choice = codeChoice(a.code, codes, pick, mid ?? codes[0] ?? a.code, mid !== null ? 'mid' : 'first');
-    return { kind, bits: null, allan: a, note: head + t('inl.arch.noteAllan', { c: a.code, n: c.n, run: c.run + 1, more, state: w.min }), choice };
-  }, [kind, source, interval, pick, change, t]);
+  return useMemo(() => archView(kind, source, interval, pick, change, t), [kind, source, interval, pick, change, t]);
 }
 
 export default function ArchBox({ view, source }: { view: ArchView; source: ResultSource }) {
@@ -89,6 +38,7 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
   const lg = useChartLegend({ key: chartKey(view.allan ? 'allan' : 'bits', source.id), kind: view.allan ? 'allan' : 'bits', wrap });
   const pv = usePlotView({ key: chartKey(view.allan ? 'allan' : 'bits', source.id), wrap, skip: lg.skip });
   const cview = pv.view;
+  const b = useMemo(() => archInput(view, source.colour, { view: cview, style: lg.style, names: lg.names }, t), [view, source.colour, cview, lg.style, lg.names, t]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -114,43 +64,39 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const th = chartTheme(el);
     const d = el.dataset;
-    const colour = source.colour;
-    if (view.bits) {
-      const words = bitsWords(t, view.bits);
-      const c = bitsList({ width: size.w, height: size.h, data: view.bits, theme: th, colour, words, hover: hi, view: cview, style: lg.style, names: lg.names, ownLegend: false });
+    if (b && 'bits' in b) {
+      const c = bitsList({ ...b.bits(th, size.w, size.h), hover: hi });
       pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
       const L = c.layout;
+      const data = view.bits!;
       Object.assign(d, {
-        marks: String(c.bars + c.dots), bars: String(c.bars), dots: String(c.dots), intervals: String(c.intervals), strip: String(c.strip), view: view.bits.view,
-        cats: view.bits.cats.map(catShort(t)).join('|'), plotX: String(L.plotX), plotW: String(L.plotW), items: String(c.list.items.length),
-        largest: view.bits.largest ? `${catShort(t)(view.bits.cats[view.bits.largest.cat])}|${view.bits.largest.value}` : '',
+        marks: String(c.bars + c.dots), bars: String(c.bars), dots: String(c.dots), intervals: String(c.intervals), strip: String(c.strip), view: data.view,
+        cats: data.cats.map(catShort(t)).join('|'), plotX: String(L.plotX), plotW: String(L.plotW), items: String(c.list.items.length),
+        largest: data.largest ? `${catShort(t)(data.cats[data.largest.cat])}|${data.largest.value}` : '',
       });
-      const data = view.bits;
-      const bi = (pt: typeof th, sz: { width: number; height: number }) => ({ width: sz.width, height: sz.height, data, theme: pt, colour, words, hover: null, view: cview, style: lg.style, names: lg.names, ownLegend: false });
+      const bi = (pt: typeof th, sz: { width: number; height: number }) => b.bits(pt, sz.width, sz.height);
       setFigure('chart', { name: `${source.name} bits${data.view === 'change' ? ' change' : ''}`, title: figureTitle(source.name, t('inl.arch.tab.bits')), size: CHART_SIZE, build: (pt, sz) => lg.figure(bitsList(bi(pt, sz)), pt), py: (pt, sz) => [{ family: 'bits', input: bi(pt, sz) }, { legend: lg.place }] });
-    } else if (view.allan) {
+    } else if (b && 'allan' in b) {
       // V6c: on screen the code selector's head is the title; a figure export names the code above the plot.
-      const words = allanWords(t, view.allan);
-      const plainWords = { ...words, title: t('inl.pick.code', { c: view.allan.code }) };
-      const c = allanList({ width: size.w, height: size.h, data: view.allan, theme: th, colour, words, hover: hi, view: cview, style: lg.style, names: lg.names, ownLegend: false });
+      const c = allanList({ ...b.allan(th, size.w, size.h, true), hover: hi });
       pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
       const L = c.layout;
-      const c0 = view.allan.curves[0];
+      const data = view.allan!;
+      const c0 = data.curves[0];
       Object.assign(d, {
-        marks: String(c.points), curves: String(c.curves), falling: String(c.falling), code: String(view.allan.code), minTau: String(c0.min.tauS), minAdev: String(c0.min.adev),
+        marks: String(c.points), curves: String(c.curves), falling: String(c.falling), code: String(data.code), minTau: String(c0.min.tauS), minAdev: String(c0.min.adev),
         plotX: String(L.plotX), plotW: String(L.plotW), items: String(c.list.items.length),
       });
-      const data = view.allan;
-      const ai = (pt: typeof th, sz: { width: number; height: number }) => ({ width: sz.width, height: sz.height, data, theme: pt, colour, words: plainWords, hover: null, view: cview, style: lg.style, names: lg.names, ownLegend: false });
-      setFigure('chart', { name: `${source.name} averaging code ${data.code}`, title: figureTitle(source.name, `${t('inl.arch.tab.allan')} · ${plainWords.title}`), size: CHART_SIZE, build: (pt, sz) => lg.figure(allanList(ai(pt, sz)), pt), py: (pt, sz) => [{ family: 'allan', input: ai(pt, sz) }, { legend: lg.place }] });
+      const ai = (pt: typeof th, sz: { width: number; height: number }) => b.allan(pt, sz.width, sz.height);
+      setFigure('chart', { name: `${source.name} averaging code ${data.code}`, title: figureTitle(source.name, `${t('inl.arch.tab.allan')} · ${t('inl.pick.code', { c: data.code })}`), size: CHART_SIZE, build: (pt, sz) => lg.figure(allanList(ai(pt, sz)), pt), py: (pt, sz) => [{ family: 'allan', input: ai(pt, sz) }, { legend: lg.place }] });
     } else {
       ctx.clearRect(0, 0, size.w, size.h);
       d.marks = '0';
       setFigure('chart', null);
     }
-  }, [view, source, size, hi, t, dsTheme, cview, lg.draw, lg.figure, lg.style, lg.names]);
+  }, [view, b, source, size, hi, t, dsTheme, lg.draw, lg.figure]);
 
   const onMove = (e: React.PointerEvent) => {
     const r = wrap.current!.getBoundingClientRect();

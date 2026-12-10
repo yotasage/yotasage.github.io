@@ -18,15 +18,9 @@ import { Row } from '../Plotter/inspector/Field';
 import { commitStages, driftOf, type DriftEdit } from './stageEdit';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
+import { spreadWords } from './export/inputs/drift';
 
 const degOf = (text: string) => (/^\s*\d\s*$/.test(text) ? Number(text) : null);
-
-/** "267 → 113 µV RMS, 648 → 376 µV largest" and whether most of the spread remains (the honest line). */
-export function spreadWords(t: TFunc, d: DriftResult): { text: string; remains: boolean } {
-  const { before: b, after: a } = d;
-  const text = t('inl.drift.spread', { b: voltText(b.rmsV, 3), a: voltText(a.rmsV, 3), bm: voltText(b.maxV, 3), am: voltText(a.maxV, 3) });
-  return { text, remains: a.maxV > 0.5 * b.maxV || a.rmsV > 0.5 * b.rmsV };
-}
 
 export function DriftSection({ x, drift }: { x: InlSession; drift: DriftResult | null }) {
   const { t } = useI18n();

@@ -5,13 +5,16 @@
  */
 import { MONO_FONT } from '../../lib/plotter/render/ctx';
 import { codeColour, runColour, type ChartTheme } from '../../lib/inl/chart/theme';
-import type { BandSet, RunMark } from '../../lib/inl/chart/overview';
-import { refTime } from '../../lib/inl/overview';
+import type { BandSet, LaneInput, OverviewInput, RunMark } from '../../lib/inl/chart/overview';
+import { refTime, type OverviewLane } from '../../lib/inl/overview';
 import type { LevelsResult } from '../../lib/inl/levelTypes';
 import type { LogClock, StepsResult } from '../../lib/inl/types';
 import { pairLaneId } from '../../lib/inl/pairLane';
-import type { ChartTrace } from '../../lib/inl/plot/frame';
-import { logColour, logName } from './LogsPanel';
+import type { ChartStyle, ChartTrace, ChartView } from '../../lib/inl/plot/frame';
+import type { OverviewLaneSpec } from '../../lib/inl/worker/protocol';
+import type { TFunc } from '../../lib/ui/i18n';
+import { countText } from './format';
+import { logColour, logName } from './logLook';
 import { EMPTY_SELECTION, type InlSession, type LogSelectionEdit } from './useInlSession';
 
 export interface LaneMeta {
@@ -187,4 +190,59 @@ export function chartTheme(el: Element): ChartTheme {
     sans: v('--pl-font', 'Inter, system-ui, sans-serif'), mono: MONO_FONT,
     accent: v('--pl-accent', '#a21caf'), flag: '#D55E00', excluded: v('--pl-bad', '#b42318'), outside: v('--pl-ink-3', '#7f7f7f'),
   };
+}
+
+/** E2b: the whole span's columns of the Sweep (Overview.tsx, and the Export tab's sweep.ts). */
+export const SWEEP_COLUMNS = 2048;
+
+/** E2b (D83): a Sweep figure's time span and lanes, as the worker sent them (Overview.tsx, components/Inl/export/inputs/sweep.ts). */
+export interface SweepLanes {
+  fromMs: number;
+  toMs: number;
+  timed: boolean;
+  lanes: LaneInput[];
+}
+
+/** The whole span of the lanes on the reference clock, padded by 1 % (at least a second); the logs' own ends, or asked of the worker. */
+export async function sweepSpan(x: InlSession, ms: readonly LaneMeta[], specs: OverviewLaneSpec[]): Promise<[number, number] | null> {
+  let from = Infinity;
+  let to = -Infinity;
+  if (ms.every((m) => m.startMs !== null && m.endMs !== null)) {
+    for (const m of ms) {
+      const off = m.clock ? m.clock.offsetMs : 0;
+      from = Math.min(from, m.startMs! + off);
+      to = Math.max(to, m.endMs! + off);
+    }
+  } else {
+    const probe = await x.overview(-8.64e15, 8.64e15, 1, specs);
+    if (!probe) return null;
+    for (const l of probe.lanes) {
+      from = Math.min(from, l.startMs);
+      to = Math.max(to, l.endMs);
+    }
+  }
+  if (!(to >= from)) return null;
+  const pad = Math.max(1000, (to - from) * 0.01);
+  return [from - pad, to + pad];
+}
+
+/** The lanes' chart inputs: the view's columns before the whole span's, the bands and runs, the selection, the readings used. */
+export function sweepLaneInputs(x: InlSession, ms: readonly LaneMeta[], st: readonly (LaneSteps | null)[], fulls: ReadonlyMap<string, OverviewLane>, views: ReadonlyMap<string, OverviewLane>, t: TFunc): LaneInput[] {
+  return ms.map((m, k) => {
+    const full = fulls.get(m.id);
+    const view = views.get(m.id);
+    const sel = laneSelection(x, m);
+    const mask = x.result?.logs.find((l) => l.log === m.src)?.mask.value;
+    return {
+      id: m.trace ?? `log:${m.id}`, name: m.name, unit: m.unit, colour: m.colour, sources: [view, full].filter((q): q is OverviewLane => !!q),
+      lo: full?.lo ?? NaN, hi: full?.hi ?? NaN, startMs: full?.startMs ?? NaN, endMs: full?.endMs ?? NaN,
+      bands: st[k]?.bands ?? null, runs: st[k]?.runs ?? [], gaps: full?.gaps ?? new Float64Array(0), parts: full?.parts ?? new Float64Array(0),
+      range: sel.range, exclusions: sel.exclusions, note: mask ? t('inl.ov.usedShort', { kept: countText(mask.kept), n: countText(mask.n) }) : undefined,
+    };
+  });
+}
+
+/** The Sweep chart's input at a theme and size, without hover and drag (the screen spreads its own over it). */
+export function sweepInput(s: SweepLanes, theme: ChartTheme, width: number, height: number, view: ChartView | undefined, style: ChartStyle, names: Record<string, string>): OverviewInput {
+  return { width, height, fromMs: s.fromMs, toMs: s.toMs, timed: s.timed, lanes: s.lanes, theme, hoverX: null, drag: null, view, style, names };
 }

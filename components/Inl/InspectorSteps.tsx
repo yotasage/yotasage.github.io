@@ -14,6 +14,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { countText, durationText, voltText } from './format';
 import { chartTheme } from './overviewLanes';
 import { setFigure } from './figureRegistry';
+import { settlingInput, settlingWords } from './export/inputs/settling';
 import { CheckField, ChoiceField, Facts, NumField } from './SettingFields';
 import { commitStages, parseNumber, withKey } from './stageEdit';
 import type { InlSession } from './useInlSession';
@@ -41,8 +42,7 @@ function SettlingChart({ profile, lead, trail }: { profile: SettlingProfile; lea
       cv.style.height = `${h}px`;
       const ctx = cv.getContext('2d');
       if (!ctx) return;
-      const words = { x: t('inl.steps.chartX'), y: t('inl.steps.chartY'), lead: t('inl.steps.chartLead'), trail: t('inl.steps.chartTrail') };
-      const list = settlingList({ width: w, height: h, profile, usedLead: lead, usedTrail: trail, theme: chartTheme(el), words });
+      const list = settlingList({ width: w, height: h, profile, usedLead: lead, usedTrail: trail, theme: chartTheme(el), words: settlingWords(t) });
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawDisplayList(ctx, list);
       el.dataset.drawn = String(list.items.length);
@@ -67,10 +67,9 @@ function SettlingChart({ profile, lead, trail }: { profile: SettlingProfile; lea
 export function SettlingFigure({ sr }: { sr: StepsResult | null }) {
   const { t } = useI18n();
   useEffect(() => {
-    const r = sr?.resolved;
-    if (!sr || !r) return;
-    const words = { x: t('inl.steps.chartX'), y: t('inl.steps.chartY'), lead: t('inl.steps.chartLead'), trail: t('inl.steps.chartTrail') };
-    setFigure('settling', { name: 'settling', title: t('inl.steps.settling'), size: { width: 560, height: 220 }, build: (th, sz) => settlingList({ width: sz.width, height: sz.height, profile: sr.settling, usedLead: r.leadTrim, usedTrail: r.trailTrim, theme: th, words }) });
+    const b = settlingInput(sr, t);
+    if (!b) return;
+    setFigure('settling', { name: 'settling', title: t('inl.steps.settling'), size: { width: 560, height: 220 }, build: (th, sz) => settlingList(b(th, sz.width, sz.height)) });
     return () => setFigure('settling', null);
   }, [sr, t]);
   return null;
