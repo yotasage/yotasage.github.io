@@ -30,7 +30,21 @@ next step. The owner's dev server on 3000 is up (it restarted itself once during
   the start area; BL472 fixed in logs.ts) and briefed (120k); watchdog `7,37 * * * *` set; -49 told that W4d–W5c
   changed no plotter file. **FFT's coordinator is `yotasage-github-io-28` again** (from -49 at fft `003c03fc`; -49
   forwarded our update): send FFT matters there. New seam on fft: X2d-1 (`9f92aaea`) imports
-  `styles/PlotterClock.module.css` unchanged for its chips: tell -28 before changing that file.
+  `styles/PlotterClock.module.css` unchanged for its chips: tell -28 before changing that file. **-28 asked for FFT
+  step E1b** (an optional figure caption: `FigureConfig.caption?`, room in layout.ts, new scene/caption.ts, one-line
+  calls in scene/tikz.ts and matplotlib.ts, a parity row, words in plotterExport.ts; output byte for byte unchanged
+  without a caption): **agreed** on the condition that the caption stays out of `ExportSetup`, `ExportSetupFields` and
+  `ys.plotter.exportSetup.v1` (INL's FigureExport.tsx imports the fields unchanged and shares the key), or that -28
+  tells INL first. -28 accepted: the caption lives only on FigureConfig and the FFT's dialog state, E1b checks that
+  ExportSetup and the stored setup are unchanged, and -28 sends E1b's hash when it is in. Also agreed: three lines in
+  `lib/plotter/scene/display.ts` (import `captionItems`; the X label lifted by `layout.caption?.room ?? 0`;
+  `captionItems(fig, out)` before `raiseText`), nothing without a caption.
+- **Phase 8 done** (2026-12-10): W5d `36a823ec` (one copy of the recent logs; BL472, reopened files named A (2), B (2),
+  D65), W6 `5423b25c` (sheets 20–32 looked at by the coordinator, contrast over the new parts, "State at the end of
+  phase 8" in plan.md); whole `npm run ui` **1630 PASS**, B-JS **116.1 kB**, verify passes (timing tests alone). No
+  agent running; watchdog cancelled. **BL473** (chosen panel tab and field borders under 3:1 in Light and Dark) and
+  **BL474** (PlSelect cuts long values with no title) are in the plotter's shared look: -28 asked how to split the fix
+  between fft (tokens) and inl-dnl-2 (PlSelect, `.sidebarTabs`); nothing started, the owner not asked yet.
 
 **2026-12-10, morning: hand-over from `yotasage-github-io-9b` to `yotasage-github-io-77`** (the owner's word: -9b
 hands over before its context reaches 250k). Branch `inl-dnl-2` at `5d0780c4` plus this note; tree clean but for
