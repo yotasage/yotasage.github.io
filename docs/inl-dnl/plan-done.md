@@ -98,9 +98,27 @@ Moved from [plan.md](plan.md) in step T1a (2026-12-10) so plan.md stays under 40
 | H2c | Meter view, compare with a reference source (page) | **Done** 2026-12-09 ([notes-H2c.md](notes-H2c.md)): the meter view over the stage (`inl-headline-meter`, kept), "Compare with" in Customize… and the tile menu, Δ after the limit, the chip that clears it, short sub-lines and tiles sized to their text (nothing cut); area `headline` (+ ui-headmeter.mjs, 81 checks), B-JS 118.9 kB |
 | H3 | Checks: area `headline` (one home, presets, D42 at every width), the whole `npm run ui`, B-JS, docs | **Done** 2026-12-09 ([notes-H3.md](notes-H3.md)): area `headhome` (one home: 112 strips, 1062 tiles, 620 presses in EN and NB; D42 at four sizes with seven tiles, a limit and a Δ; BL449 closed), a limit the value rounds onto shown with the digits that decide it; whole `npm run ui` 1320 PASS; B-JS 119.0 kB |
 
-## States at the end of phases 5, 6, 7 and 8
+## States at the end of phases 5, 6, 7, 8 and 9
 
-Moved from [plan.md](plan.md) in step W0 (2026-12-10) to keep it under 40 kB; phase 7's in step W6 (2026-12-10), phase 8's in step T6 (2026-12-10).
+Moved from [plan.md](plan.md) in step W0 (2026-12-10) to keep it under 40 kB; phase 7's in step W6 (2026-12-10), phase 8's in step T6 (2026-12-10), phase 9's in step E5a (2026-12-10).
+
+**State at the end of phase 9** (2026-12-10, T6). The owner's R27 asked for figures in the theory; every step T0–T6
+is done on `inl-dnl-3`. **T0** (D66–D72): twenty figures ranked by how much they help, inline SVG drawn by React in
+the page's theme and language, data from `lib/inl/theory/`, two interactive. **T1a, T1b**: the data of all twenty,
+framework-free, each tested against the analyser's own engine on the same input with one hash per figure the same on
+Node 22 and 26, `sine` and the histogram against ref.py's numpy. **T2–T5**: the kit (`components/Inl/theoryFig/`),
+Figures 1–20 numbered in reading order and linked from their paragraphs as "Figure n", words in EN and NB
+(inlTheoryFig.ts, inlTheoryFig2.ts); Figure 4 (`sum`, a slider over code 4's level) and Figure 16 (`ramp`, a slider
+over 10³ … 10⁶ samples); each figure a lazy chunk of its group (six) loaded as it nears the view or a link jumps to it,
+a placeholder of its final size first. **T6**: the ramp's count runs in slices of 12 ms with a frame between them, so
+"Counting n samples … p%, about s s left" shows on a slow device (before, one long count held the thread and Edge
+never showed the wait); visits' "Pooled …" moved off the grid line High Contrast draws bright; all twenty looked at in
+Light, Dark and HC at 1440 and 390, EN and NB. **Checks at the end**: the whole `npm run ui` 1695 PASS, 0 FAIL;
+`npm run check` all passed; `npm run verify` passes; `npm test` on Node 22 1413 pass, 0 fail. B-JS 116.1 kB of 120; the part
+`theory` 110.6 kB gzip of 138.8 (B-THEORY in performance.md) plus 25.6 kB in six figure chunks; first screens 4 ms,
+every figure's first render under 30 ms. **Waiting for the owner**: their look at the figures (BL476: more
+interaction after they have used the two sliders). Left in `docs/backlog/inl-dnl-2.md`: BL475–BL479 (T0) and
+BL480–BL482 (T6: axis words checked by machine, the words' part 3, printing every figure with BL477).
 
 **State at the end of phase 8** (2026-12-10, W6). The owner's test of phase 7 asked for R23, R25 and R26; every step
 W0–W7 is done on `inl-dnl-2` (W3b, W4a–W4d, W5a–W5d and W7 added on the way). **W1** (D57): the view tools (Back,

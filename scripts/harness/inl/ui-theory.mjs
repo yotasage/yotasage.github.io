@@ -198,7 +198,7 @@ const analyserState = () => {
 };
 
 /** The title bar at a width in a language: the tabs on one row inside the bar, apart from the title and the controls. */
-const barFit = () => {
+export const barFit = () => {
   const bar = document.querySelector('[data-testid=inl-title-bar]').getBoundingClientRect();
   const list = document.querySelector('[data-testid=inl-ws-tabs] [role=tablist]');
   const lr = list.getBoundingClientRect();
@@ -222,7 +222,7 @@ export async function areaTheory(browser, base, flags, h) {
   console.log('\n=== area theory');
   const { context, page, rec } = await openPage(browser, base, { viewport: { width: 1440, height: 900 } });
   const before = await page.evaluate(() => ({ content: !!document.getElementById('inl-theory'), view: !!document.querySelector('[data-testid=inl-theory-view]'), tabs: [...document.querySelectorAll('[data-testid=inl-ws-tabs] [role=tab]')].map((b) => `${b.dataset.testid}:${b.getAttribute('aria-selected')}`) }));
-  ok(!before.content && !before.view && before.tabs.join() === 'inl-ws-analyser:true,inl-ws-theory:false', 'nothing of the theory is in the page on load; the title bar has the tabs Analyser (chosen) and Theory', JSON.stringify(before));
+  ok(!before.content && !before.view && before.tabs.join() === 'inl-ws-analyser:true,inl-ws-theory:false,inl-ws-export:false', 'nothing of the theory is in the page on load; the title bar has the tabs Analyser (chosen), Theory and Export (E5a)', JSON.stringify(before));
   // The Theory tab from the keyboard: the view, the hash, the focus kept on the tab, the analyser laid out under it.
   await page.focus(TAB_A);
   await page.keyboard.press('ArrowRight');

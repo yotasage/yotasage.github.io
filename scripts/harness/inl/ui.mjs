@@ -18,7 +18,7 @@
 // W2: area traceinsp (= plotlooks with ui-rowopen.mjs) a row's press in Logs opens the Inspector (D58).
 // W5a: area remove (ui-remove.mjs) the left panel's tabs Data · Traces and the remove of a log or a file (D59, D60).
 // W1: area toolbar (ui-toolbar.mjs) the view tools and the chart's export in one place on every tab (D57), with its shots.
-// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|toolbar|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|a11y|inventory|plotview|annotate|traceinsp|remove|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
+// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|toolbar|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|exporttab|a11y|inventory|plotview|annotate|traceinsp|remove|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
 //   --area shots (V6b, never in the default run) writes the contact sheets out/v6b-sheet-<n>.png (1–10; P7: 11–19, the Theory tab, trace inspector and figure dialog; W6: 20–32,
 //   phase 8's left and right panels and toolbar, ui-shots-w6.mjs; `--w6` makes only those).
@@ -44,6 +44,7 @@ import { areaReport } from './ui-report.mjs';
 import { areaMemory } from './ui-memory.mjs';
 import { areaTheory } from './ui-theory.mjs';
 import { areaTheoryFig } from './ui-theoryfig.mjs';
+import { areaExportTab } from './ui-exporttab.mjs';
 import { areaA11y } from './ui-a11y.mjs';
 import { areaStudio } from './ui-studio.mjs';
 import { areaInventory } from './ui-inventory.mjs';
@@ -431,6 +432,8 @@ try {
   if (want('theory')) await areaTheory(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT, dropFiles, ownerDir, join, existsSync, readFileSync });
   // T2 (D72): the theory's figures: numbering, words against the engine, links, the slider, contrast, the part's size.
   if (want('theoryfig')) await areaTheoryFig(browser, site.base, flags, { ok, openPage, OUT, join });
+  // E5a (D80): the Export tab: its three ways in, every kind of every source drawn, independence, the title bar at 390 px.
+  if (want('exporttab')) await areaExportTab(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT, join });
   if (want('plotview')) await areaPlotview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   // P5b (D52): the trace inspector, its four openings, every look on screen, in the exports and the report, kept and in a session.
   // W2 (D58): a row's press in Logs opens the Inspector (ui-rowopen.mjs); `--area traceinsp` runs both.

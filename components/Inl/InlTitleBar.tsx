@@ -4,7 +4,8 @@
  * settings controls in the studio's style. P3 (D49, as the FFT's U7): the centred workspace tabs "Analyser · Theory"
  * (the site's PillTabs, imported unchanged as ToolHeader does; `inl-ws-analyser`, `inl-ws-theory`) in place of V1d's
  * Theory button, also on a phone; below about 420 px the title shortens to "INL & DNL" (the full name kept for screen
- * readers). The skip link goes to the shown workspace.
+ * readers). The skip link goes to the shown workspace. E5a (D80): the third tab, Export (`inl-ws-export`); below 420 px
+ * the title is the home icon alone, so "Analysator · Teori · Eksport" fits at 390 px (the name kept for screen readers).
  */
 import Link from 'next/link';
 import { useRef } from 'react';
@@ -32,7 +33,7 @@ export default function InlTitleBar({ sessionName, ws, onWs }: { sessionName: st
   const active: ResolvedTheme | null = mounted ? theme : null;
 
   const skip = (e: ReactMouseEvent<HTMLAnchorElement>) => {
-    const target = document.getElementById(ws === 'theory' ? 'inl-ws-panel-theory' : 'main-content');
+    const target = document.getElementById(ws === 'analyser' ? 'main-content' : `inl-ws-panel-${ws}`);
     if (!target) return;
     e.preventDefault();
     if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
@@ -47,6 +48,7 @@ export default function InlTitleBar({ sessionName, ws, onWs }: { sessionName: st
   const tabs: PillTabItem<InlWorkspace>[] = [
     { id: 'analyser', label: t('inl.ws.analyser') },
     { id: 'theory', label: t('inl.ws.theory') },
+    { id: 'export', label: t('inl.ws.export') },
   ];
 
   return (
@@ -58,7 +60,6 @@ export default function InlTitleBar({ sessionName, ws, onWs }: { sessionName: st
         </Link>
         <h1 className={s.appTitle}>
           <span className={s.titleLong}>{t('inl.title')}</span>
-          <span className={s.titleShort} aria-hidden="true">{t('inl.ws.short')}</span>
         </h1>
         {sessionName ? <span className={s.sessionName} title={sessionName}>{sessionName}</span> : null}
       </div>

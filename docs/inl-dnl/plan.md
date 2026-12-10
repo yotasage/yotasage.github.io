@@ -5,7 +5,7 @@
 | Page | `/inl-dnl/main` (`pages/inl-dnl/main.tsx`), built; card on the main page, OG image `public/og/inl-dnl.png` |
 | Branch | `inl-dnl`, from `main` at `b2d0858` (2026-12-07), merged into `main` at `4f313904` (2026-12-09, owner: "fine to merge what we have so far"). Phase 7 on `inl-dnl-2` from that commit. Phases 9 and 10 (R27, R28) on `inl-dnl-3` from `main` at `bac1b60d` (2026-12-10), in the worktree `E:\repos\yotasage-inl`. One commit per step, explicit paths, no push |
 | Written | 2026-12-07 by the coordinator (Claude Code) from the owner's request of the same day and a first look at the owner's logs `A0.CSV` and `B0.CSV` ([test-files.md](test-files.md)). Modelled on `docs/plotter/` |
-| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) done 2026-12-09** (V0–V6b, see "State at the end of phase 5" in plan-done.md), then V6c (the one-code charts' selector) and V6d (B-JS back under budget, 114.6 kB) after the owner's test of R1; **phase 6 (the headline strip, R17) done 2026-12-09** (H0–H3, see "State at the end of phase 6" in plan-done.md). Merged into `main` 2026-12-09 after the owner's test; **phase 7 (theory tab, contrast, drag zoom, trace inspector, figure export; R18–R22) done 2026-12-09** on `inl-dnl-2` (P0–P7, see "State at the end of phase 7" in plan-done.md); **phase 8 (the studio tools' common layout; R23, R25, R26) done 2026-12-10** (W0–W6, W3b, W4a–W4d and W5a–W5d added on the way; see "State at the end of phase 8" in plan-done.md); **phase 9 (figures in the theory, R27) done 2026-12-10** on `inl-dnl-3` (T0–T6, see "State at the end of phase 9"). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
+| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) done 2026-12-09** (V0–V6b, see "State at the end of phase 5" in plan-done.md), then V6c (the one-code charts' selector) and V6d (B-JS back under budget, 114.6 kB) after the owner's test of R1; **phase 6 (the headline strip, R17) done 2026-12-09** (H0–H3, see "State at the end of phase 6" in plan-done.md). Merged into `main` 2026-12-09 after the owner's test; **phase 7 (theory tab, contrast, drag zoom, trace inspector, figure export; R18–R22) done 2026-12-09** on `inl-dnl-2` (P0–P7, see "State at the end of phase 7" in plan-done.md); **phase 8 (the studio tools' common layout; R23, R25, R26) done 2026-12-10** (W0–W6, W3b, W4a–W4d and W5a–W5d added on the way; see "State at the end of phase 8" in plan-done.md); **phase 9 (figures in the theory, R27) done 2026-12-10** on `inl-dnl-3` (T0–T6, see "State at the end of phase 9" in plan-done.md). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R10). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop, the owner may overrule
@@ -163,7 +163,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | E3 | The look on every figure (engine) | **Done** 2026-12-10: `FrameInput` look fields drawn by `lib/inl/plot/frameLook.ts` (title, grid, frame, ticks, scales, labels, legend right, below, in columns, none; auto never folded), `components/Inl/export/look.ts` (`lookInput`, palettes by trace order), the Python spec and writer; 48 look goldens and option checks (look.test.ts), check-py.mjs 126 cases with the look in matplotlib's JSON and drawn-beside-matplotlib sheets; the 29 goldens unchanged; B-JS 116.3 kB unchanged ([notes-E3.md](notes-E3.md)) |
 | E4a | TikZ/pgfplots (engine) | **Done** 2026-12-10: `lib/inl/export/tikz.ts` (`tikzFile`) and `tikzLayout.ts` write a standalone pgfplots document from the Python spec (every series kind, looks, legend, log and clock axes, the look's title, grid, frame and ticks; `.dat` files past 20 000 rows); check-tex.mjs: 108 documents (29 kinds at the Default and IEEE, 48 look cases, the hostile case, the largest with .dat files) read back equal to the spec and compiled by pdflatex with no overfull box or missing character, MediaBox within 0.005 pt; contact sheets looked at ([notes-E4a.md](notes-E4a.md)) |
 | E4b | JPG, CSV of the plotted data, one PDF and the batch (engine) | |
-| E5a | The tab, the Figures list and the preview (page) | |
+| E5a | The tab, the Figures list and the preview (page) | **Done** 2026-12-10: the third workspace tab Export (`#export`, Ctrl+E, a session's `workspace: 'export'`), ExportTab.tsx in the main chunk with the doc held by InlTool, the part `exportTab` (ExportView.tsx: toolbar, Add figure ▾ by source with disabled kinds and reasons, "Add the chart shown in the Analyser"; FiguresPanel.tsx; Preview.tsx drawing the figure as its file at 96 DPI × the device ratio, Fit and 100 %, the size line, the waits, a gone source); words EN and NB; new area `exporttab` ([notes-E5a.md](notes-E5a.md)) |
 | E5b | The settings: Figure and Look, presets, undo, session (page) | |
 | E5c | Files, the clipboard, the code views and the phone (page) | |
 | E6 | Out of the Analyser: the dialog and menus removed, the chart's button opens the tab (page) | |
@@ -171,25 +171,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 
 **State at the end of the plan** (2026-12-08, R1): moved to [plan-done.md](plan-done.md).
 
-**State at the end of phase 9** (2026-12-10, T6). The owner's R27 asked for figures in the theory; every step T0–T6
-is done on `inl-dnl-3`. **T0** (D66–D72): twenty figures ranked by how much they help, inline SVG drawn by React in
-the page's theme and language, data from `lib/inl/theory/`, two interactive. **T1a, T1b**: the data of all twenty,
-framework-free, each tested against the analyser's own engine on the same input with one hash per figure the same on
-Node 22 and 26, `sine` and the histogram against ref.py's numpy. **T2–T5**: the kit (`components/Inl/theoryFig/`),
-Figures 1–20 numbered in reading order and linked from their paragraphs as "Figure n", words in EN and NB
-(inlTheoryFig.ts, inlTheoryFig2.ts); Figure 4 (`sum`, a slider over code 4's level) and Figure 16 (`ramp`, a slider
-over 10³ … 10⁶ samples); each figure a lazy chunk of its group (six) loaded as it nears the view or a link jumps to it,
-a placeholder of its final size first. **T6**: the ramp's count runs in slices of 12 ms with a frame between them, so
-"Counting n samples … p%, about s s left" shows on a slow device (before, one long count held the thread and Edge
-never showed the wait); visits' "Pooled …" moved off the grid line High Contrast draws bright; all twenty looked at in
-Light, Dark and HC at 1440 and 390, EN and NB. **Checks at the end**: the whole `npm run ui` 1695 PASS, 0 FAIL;
-`npm run check` all passed; `npm run verify` passes; `npm test` on Node 22 1413 pass, 0 fail. B-JS 116.1 kB of 120; the part
-`theory` 110.6 kB gzip of 138.8 (B-THEORY in performance.md) plus 25.6 kB in six figure chunks; first screens 4 ms,
-every figure's first render under 30 ms. **Waiting for the owner**: their look at the figures (BL476: more
-interaction after they have used the two sliders). Left in `docs/backlog/inl-dnl-2.md`: BL475–BL479 (T0) and
-BL480–BL482 (T6: axis words checked by machine, the words' part 3, printing every figure with BL477).
-
-**State at the end of phase 8** (2026-12-10, W6), **of phase 7** (2026-12-09, P7), **of phase 6** (2026-12-09, H3) and **of phase 5** (2026-12-09, V6b): moved to [plan-done.md](plan-done.md).
+**State at the end of phase 9** (2026-12-10, T6), **of phase 8** (2026-12-10, W6), **of phase 7** (2026-12-09, P7), **of phase 6** (2026-12-09, H3) and **of phase 5** (2026-12-09, V6b): moved to [plan-done.md](plan-done.md).
 
 ## How a step is run
 

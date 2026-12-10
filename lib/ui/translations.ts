@@ -53,6 +53,8 @@ import { en as inlExportMenuEn } from './i18n/inlExportMenu';
 import { nb as inlExportMenuNb } from './i18n/inlExportMenuNb';
 import { en as inlFigEn } from './i18n/inlFig';
 import { nb as inlFigNb } from './i18n/inlFigNb';
+import { en as inlExportTabEn } from './i18n/inlExportTab';
+import { nb as inlExportTabNb } from './i18n/inlExportTabNb';
 import { en as inlMemoryEn } from './i18n/inlMemory';
 import { nb as inlMemoryNb } from './i18n/inlMemoryNb';
 import { en as inlArchEn } from './i18n/inlArch';
@@ -238,6 +240,7 @@ export const en = {
   ...inlExportEn,
   ...inlExportMenuEn,
   ...inlFigEn,
+  ...inlExportTabEn,
   ...inlMemoryEn,
   ...inlArchEn,
   ...inlDriftEn,
@@ -400,6 +403,7 @@ export const nb: Record<TranslationKey, string> = {
   ...inlExportNb,
   ...inlExportMenuNb,
   ...inlFigNb,
+  ...inlExportTabNb,
   ...inlMemoryNb,
   ...inlArchNb,
   ...inlDriftNb,
