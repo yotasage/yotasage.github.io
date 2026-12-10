@@ -160,9 +160,9 @@ plotter binds means the same here where the FFT has that action; the exceptions 
 | Space held | pan over the plot |
 | 1–5 | ⚠ Spectrum, Time, Harmonics, Window, Integrated noise (the plotter's digits repeat its tool letters) |
 | 6 | ⚠ the meter view on or off |
-| C, Shift+C | ⚠ cursor A, cursor B (the plotter's C turns its cursors on or off) |
+| C, Shift+C | ⚠ cursor A, cursor B (the plotter's C turns its cursors on or off); with Alt held (Alt+C, Shift+Alt+C) at the exact bin under the pointer |
 | P, N, Shift+N | highest peak, next lower, next higher (N held: repeats) |
-| M, Shift+M | ⚠ pin a marker at the active cursor or the hovered peak (the plotter's M is its Marker tool; Shift+M, its "marker at the pointer", does it in both) |
+| M, Shift+M | ⚠ pin a marker at the active cursor or the hovered peak (the plotter's M is its Marker tool; Shift+M, its "marker at the pointer", does it in both); Alt+M at the exact bin |
 | ←, → (Shift: ten) | ⚠ on the focused plot, the active cursor one bin (the plotter pans) |
 | Enter / F2 | edit the selected note (U8d-2a) |
 | Tab, Enter, Shift+Enter, Escape | in the Markers tab's Notes list (U8d-2b): a note's text field and its Show and Delete; Enter keeps the text, Shift+Enter is a new line, Escape puts it back |
@@ -170,8 +170,12 @@ plotter binds means the same here where the FFT has that action; the exceptions 
 | ? | shortcut sheet |
 | the wheel and drags | as the plotter's (D41): Mod+wheel zooms X, Mod+Shift+wheel Y, Shift+wheel pans X, Alt+wheel Y, middle drag pans, right drag zooms a box, a double click fits |
 
-Off: in a field the keyboard types into, while the Theory tab shows; plain keys inside an open menu, list, dialog or
-phone sheet; the plot's keys (all but the views, 6, Mod keys and ?) under the meter view. F, G, S, Q, Mod+S, Mod+Shift+C
+Off: in a field the keyboard types into, while the Theory tab shows; plain keys inside an open menu (also a toolbar
+menu such as Export ▾ or Show ▾, with the focus on its button or in it), list, dialog or phone sheet; the plot's keys
+(all but the views, 6, Mod keys and ?) under the meter view. X2b-1a: the page's existing keys run through this table's
+one router (components/Fft/useFftKeys.ts), which fixed R in an open toolbar menu, V in the Coherent setup dialog and the
+plot's keys under the meter view (they used to act), and made ⌘ work as Mod on a Mac; Mod+O never opens the browser's
+own Open file, also in a field. F, G, S, Q, Mod+S, Mod+Shift+C
 and `[` `]` stay free.
 
 ## 9. Accessibility (U6)

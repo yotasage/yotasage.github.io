@@ -101,15 +101,17 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `data-band`, `data-badges` as the hover's) with the band, two lines, two points and four badges, drawn by
   `cursorMarks` (scene chunk) on every scene PlotStage draws (`draw(scene)`, also each gesture frame) and on every change
   of the store's cursors (a subscription); `marksOn` puts the document's bins on the result's grid (`gridOf(result)`).
-  Keys on the document (not in a field, no Ctrl/Meta): C / Shift+C at `hover.point()` (else the view's middle), P / N /
-  Shift+N through `peakAsync` (newest wins), Delete, and ← → (Shift ten) while the canvas (`tabIndex` 0) has the focus,
-  `begin` … `commit` around a held key. `grip` (`CursorGrip`: `hit`, `start` = `begin` and the cursor made active,
+  Keys (X2b-1a: actions of the page's router, ./useFftKeys.ts, only on a view with cursors): C / Shift+C at
+  `hover.point()` (else the view's middle; Alt+C and Shift+Alt+C, rows of the table, at the exact bin), P / N / Shift+N through `peakAsync` (newest
+  wins), `del` (PlotStage's Delete after a selected note and a selected marker); its own document listener keeps only ← → (Shift
+  ten) while the canvas (`tabIndex` 0) has the focus, `begin` … `commit` around a held key. `grip` (`CursorGrip`: `hit`, `start` = `begin` and the cursor made active,
   `move` = the bin under the pointer, `end` = `commit` or `cancel`) for usePlotPointer; `data-grip` on the canvas shows
   `ew-resize`. `CursorSource`, `PlotCursors` (U5b-1: `placeAtPx`), `gridOf`.
 - [usePlotMarkers.ts](../../components/Fft/usePlotMarkers.ts) (6.9, U3c, [notes-U3c.md](notes-U3c.md)): pinned markers outside
   React: M pins at `hover.point()` (else the active cursor), a click on a hover badge (`hover.badgeAt`) pins there, each
   the store's `pinMarker` (one entry) and the new marker selected; a click on a pinned marker (`pinnedAt`) selects it,
-  elsewhere clears; Delete removes the selected one (usePlotCursors leaves Delete to it then). The overlay `fft-pins`
+  elsewhere clears; Delete removes the selected one. X2b-1a: M and Shift+M are a router action (./useFftKeys.ts),
+  `del` is Delete's part (PlotStage); the controller has no key listener. The overlay `fft-pins`
   (`data-pins` `id|px|py;…`, `data-selected`) with the ring `fft-marker-sel`, drawn on every scene (`draw`). The figure
   draws the markers themselves (`view.pinned` from usePlotScene, `markerName`: the name or "M<n>"). U8c-2: a click
   after a press on a callout (`data-label-press`, set by the grip after this hook's own pointerdown clears it) neither
@@ -145,9 +147,17 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   the SNR), the CZT line (`fft-cursors-czt`), the empty line and the keys. Sets `window.__fft.cursors` for the harness
   when `window.__fft` exists.
 - [usePlotKeys.ts](../../components/Fft/usePlotKeys.ts) (2.7, U2b-2, split from usePlotView): R Fit, B and Shift+B
-  Back and Forward, T Zoom to tone and Shift+T Zoom to band, Space held over the plot pans (not in a text field or
-  with Ctrl/Alt/Meta). U8b: V, H and Z pick Pointer, Pan and Zoom box (`setTool`; PlotViewBar's buttons name them in
-  the tooltip and `aria-keyshortcuts`). U8d-2a: A picks Arrow.
+  Back and Forward, T Zoom to tone and Shift+T Zoom to band, U8b: V, H and Z pick Pointer, Pan and Zoom box
+  (`setTool`; PlotViewBar's buttons name them in the tooltip and `aria-keyshortcuts`), U8d-2a: A picks Arrow; X2b-1a:
+  all of them router actions (./useFftKeys.ts `useKeyActions`, each once the plot has a scene). Its own document
+  listener keeps only Space held over the plot, which pans (not in a text field or with Ctrl/Alt/Meta).
+- [useFftKeys.ts](../../components/Fft/useFftKeys.ts) (2.3, X2b-1a, [notes-X2b-1a.md](notes-X2b-1a.md)): the page's one
+  key router: `useFftKeys(store)` (FftTool) adds one window `keydown` listener that calls lib/fft/keys.ts `routeKey(e,
+  { away: keysOff(), meter: strip.meter })` and runs the action registered for the row (`preventDefault` unless it
+  returns false); a row with none does nothing; a Mod+O the guard leaves alone is still `preventDefault`ed (never the
+  browser's Open file). `useKeyActions(acts)` registers a part's actions (the ids of its first render, one part per id,
+  the latest functions) while it is mounted; `KeyAction` (`(e) => boolean | void`). Delete is one action in PlotStage:
+  the notes part's `del`, else usePlotMarkers' `del`, else usePlotCursors' `del`.
 - [PlotViewBar.tsx](../../components/Fft/PlotViewBar.tsx) (3.0, U2b-1, U2b-2): the toolbar's icon group Pointer, Zoom
   box, Pan, Text, Arrow (`fft-tool-pointer|zoom|pan|text|arrow`, `aria-pressed`; U8d-2a: Text has no key and no
   `aria-keyshortcuts`, Arrow is A; the plotter's IconType and IconArrowUpRight) and Fit, Zoom to tone, Zoom to band, Back, Forward
@@ -167,7 +177,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
 - [notes/NotesLayer.tsx](../../components/Fft/notes/NotesLayer.tsx) (11; U8d-2a, D43, [notes-U8d-2a.md](notes-U8d-2a.md)):
   the lazy notes part (./lazy.tsx `notesPart(now, got)`: at once on a Text or Arrow tool or a document with notes,
   with the wait `notes` "Loading the notes"; else at idle; `?fftSlowParts=<ms>` ≤ 10 s delays it and skips the idle
-  load), mounted by PlotStage inside `fft-plot` with every page value as a prop (it imports no first-load module). The
+  load), mounted by PlotStage inside `fft-plot` with every page value as a prop (it imports no first-load module;
+  X2b-1a: its Delete is the `del` prop, the first part of PlotStage's one `edit.delete` action). The
   notes' `PressGrip` (`hit`: a note by `noteAt` with Pointer, Text or Arrow, else with Text or Arrow the plot area as a
   new note's place; `start`: `begin` with "Add/Move note/arrow", `noteAdd` for a new one; `move`: `noteMove` with `at`
   from `dragNote` of the note at the press, one per animation frame; `end`: `commit`/`cancel`, or for a new note the

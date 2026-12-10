@@ -6,8 +6,8 @@
 // on every change of the cursors in the store (a subscription), so a drag renders no React tree; the numbers are
 // CursorReadout's (./CursorReadout.tsx), which reads the same store.
 //
-// Keys (not while typing in a field; Ctrl and Meta are the page's): C places A and Shift+C places B at the hover's
-// point (its peak snap, or the bin under the pointer with Alt), or at the middle of the view with no pointer on the
+// Keys (X2b-1a: through the page's router, ./useFftKeys.ts, but the arrows): C places A and Shift+C places B at the hover's
+// point (its peak snap, or with Alt held, Alt+C, the bin under the pointer), or at the middle of the view with no pointer on the
 // plot; P moves the active cursor to the highest peak in view, N to the next lower peak and Shift+N to the next higher
 // (the worker's peak search, newest wins); Delete removes the active cursor (Escape clears nothing); the arrow keys move
 // it by one bin (Shift: ten) while the plot has the focus, a held key being one undo entry. A press on a line (within
@@ -22,8 +22,9 @@ import type { BinGrid, CursorsDoc } from '../../lib/fft/state/doc';
 import { marksOn, type CursorId } from '../../lib/fft/state/marks';
 import { peakAsync } from '../../lib/fft/worker/client';
 import type { PeakDirection } from '../../lib/fft/cursors';
-import { keysOff, useStore } from './fftStore';
-import { pageMarks } from './pageMarks';
+import type { RunKeyId } from '../../lib/fft/keys';
+import { useStore } from './fftStore';
+import { useKeyActions, type KeyAction } from './useFftKeys';
 import type { Scene } from './useScene';
 import type { PlotHover } from './usePlotHover';
 
@@ -56,6 +57,8 @@ export interface PlotCursors {
    * entry; false when this view shows no cursors or there is no point there.
    */
   placeAtPx: (which: CursorId, x: number, y: number) => boolean;
+  /** X2b-1a: Delete's last part: clears the active cursor on a view with cursors; false when there was none. */
+  del: () => boolean;
 }
 
 /** The shown result's bin grid (the analysed spectrum's: DFT or Welch, also under a zoom FFT's view). */
@@ -189,46 +192,44 @@ export function usePlotCursors(src: RefObject<CursorSource>, canvasRef: RefObjec
     store.dispatch({ type: 'commit' });
   };
 
+  /** The view shows cursors (a frequency axis, a scene): their keys act. */
+  const on = () => !!(src.current.on && scene.current && src.current.mod);
+  const del = () => {
+    const cur = place();
+    if (!on() || cur[cur.active] === undefined) return false;
+    setCursor(cur.active, null);
+    return true;
+  };
+
   // The latest functions for the listeners, which are added once.
-  const fns = useRef({ redraw, seek, placeAt, endStep, placeAtPx });
-  fns.current = { redraw, seek, placeAt, endStep, placeAtPx };
+  const fns = useRef({ redraw, seek, placeAt, endStep, placeAtPx, del, on });
+  fns.current = { redraw, seek, placeAt, endStep, placeAtPx, del, on };
+
+  // X2b-1a: C, Shift+C, P, N, Shift+N and Delete are rows of lib/fft/keys.ts run by the page's router (./useFftKeys.ts),
+  // only on a view with cursors; `del` (Delete, after a selected note and a selected marker: PlotStage) clears the active one.
+  const live = (f: () => void): KeyAction => () => (on() ? f() : false);
+  const acts: Partial<Record<RunKeyId, KeyAction>> = {};
+  for (const w of ['a', 'b'] as const) acts[`cursor.${w}`] = live(() => fns.current.placeAt(w));
+  for (const d of ['top', 'lower', 'higher'] as const) acts[`peak.${d}`] = live(() => fns.current.seek(d));
+  useKeyActions(acts);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || keysOff(e.target)) return;
-      const s = src.current;
-      if (!s.on || !scene.current || !s.mod) return;
+      // The arrows on the focused plot (listed-only rows of the key table; the plot is inert under Theory and the meter).
       const k = e.key;
       const c = canvasRef.current;
-      if (STEP_KEYS.has(k)) {
-        if (e.altKey || !c || document.activeElement !== c || dragging.current) return;
-        e.preventDefault();
-        const cur = place();
-        const bin = cur[cur.active];
-        if (bin === undefined) return;
-        const g = grid();
-        const next = Math.max(0, Math.min(g.bins - 1, bin + (k === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 10 : 1)));
-        if (!stepping.current) {
-          stepping.current = true;
-          store.dispatch({ type: 'begin' });
-        }
-        setCursor(cur.active, next);
-        return;
-      }
-      if (e.repeat) return;
-      const l = k.toLowerCase();
-      if (l === 'c') fns.current.placeAt(e.shiftKey ? 'b' : 'a');
-      else if (e.altKey) return;
-      else if (l === 'p' && !e.shiftKey) fns.current.seek('top');
-      else if (l === 'n') fns.current.seek(e.shiftKey ? 'higher' : 'lower');
-      else if (k === 'Delete' && !e.shiftKey) {
-        // U3c: a selected pinned marker goes first (./usePlotMarkers removes it).
-        if (pageMarks(store).selected.get()) return;
-        const cur = place();
-        if (cur[cur.active] === undefined) return;
-        setCursor(cur.active, null);
-      } else return;
+      if (!STEP_KEYS.has(k) || e.ctrlKey || e.metaKey || e.altKey || !c || document.activeElement !== c || dragging.current || !fns.current.on()) return;
       e.preventDefault();
+      const cur = place();
+      const bin = cur[cur.active];
+      if (bin === undefined) return;
+      const g = grid();
+      const next = Math.max(0, Math.min(g.bins - 1, bin + (k === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 10 : 1)));
+      if (!stepping.current) {
+        stepping.current = true;
+        store.dispatch({ type: 'begin' });
+      }
+      setCursor(cur.active, next);
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (STEP_KEYS.has(e.key)) fns.current.endStep();
@@ -313,6 +314,7 @@ export function usePlotCursors(src: RefObject<CursorSource>, canvasRef: RefObjec
       },
       grip,
       placeAtPx: (which: CursorId, x: number, y: number) => fns.current.placeAtPx(which, x, y),
+      del: () => fns.current.del(),
     }),
     // `draw` and the overlay's ref read refs only.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -31,6 +31,7 @@ import { WindowFigures, notesPart, type NotesPart } from './lazy';
 import { into } from './portal';
 import PlotToolbar from './PlotToolbar';
 import { usePlotLive } from './usePlotLive';
+import { useKeyActions } from './useFftKeys';
 import { plotSummary } from '../../lib/fft/plotSummary';
 import type { Words } from '../../lib/fft/resultsWords';
 import type { PlotStageProps } from './plotStageTypes';
@@ -113,6 +114,10 @@ export default function PlotStage(props: PlotStageProps) {
   const store = useStore();
   const labelGrip = useRef<PressGrip | null>(null);
   const noteGrip = useRef<PressGrip | null>(null);
+  // X2b-1a: Delete (and Backspace) removes the selected note (the notes part's `del`), else the selected marker, else
+  // the active cursor: the page's router (./useFftKeys.ts) runs this one action.
+  const noteDel = useRef<(() => boolean) | null>(null);
+  useKeyActions({ 'edit.delete': () => noteDel.current?.() || pinMarks.del() || cursors.del() });
   const labelHost = useRef<LabelHost>(null as unknown as LabelHost);
   useEffect(() => {
     const c = canvasRef.current;
@@ -290,7 +295,7 @@ export default function PlotStage(props: PlotStageProps) {
             <span data-kind="drag" hidden>{t('fft.view.dragHint')}</span>
           </div>
           {notes && sceneMod && (
-            <notes.default grip={noteGrip} canvas={canvasRef} scene={scene} mod={sceneMod} view={baseView} tool={pv.tool} setTool={pv.setTool} shade={shade} width={canvasW} height={canvasH} store={store} t={t} />
+            <notes.default grip={noteGrip} del={noteDel} canvas={canvasRef} scene={scene} mod={sceneMod} view={baseView} tool={pv.tool} setTool={pv.setTool} shade={shade} width={canvasW} height={canvasH} store={store} t={t} />
           )}
           {scene && <PlotChips tab={plotTab} box={{ left: scene.sub.x, bottom: scene.sub.y + scene.sub.height, width: scene.sub.width }} hosts={hosts} />}
           {scene && legend && (

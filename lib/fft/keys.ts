@@ -49,14 +49,16 @@ export interface KeyRow {
 
 /**
  * The rows a key press runs: "id keys…" separated by commas, the id followed by `!` for a plot key and `~` for one a
- * held key repeats (B-JS: one string instead of objects).
+ * held key repeats (B-JS: one string instead of objects). X2b-1a: Alt+C, Shift+Alt+C and Alt+M place the cursor or pin
+ * the marker at the exact bin under the pointer (Alt held is the hover's exact bin, U3b/U3c), as the page did before
+ * the router.
  */
 const SPEC =
   'file.open Mod+O,file.export Mod+E,edit.undo~ Mod+Z,edit.redo~ Mod+Shift+Z Mod+Y,edit.delete! Delete Backspace,' +
   'tool.pointer! V,tool.pan! H,tool.zoom! Z,tool.arrow! A,view.fit! R,view.back!~ B,view.forward!~ Shift+B,view.tone! T,' +
   'view.band! Shift+T,view.fitY! Y,view.zoomIn!~ +,view.zoomOut!~ -,tab.spectrum 1,tab.time 2,tab.harmonics 3,tab.window 4,' +
-  'tab.intnoise 5,strip.meter 6,cursor.a! C,cursor.b! Shift+C,peak.top! P,peak.lower!~ N,peak.higher!~ Shift+N,' +
-  'marker.pin! M Shift+M,help.shortcuts ?';
+  'tab.intnoise 5,strip.meter 6,cursor.a! C Alt+C,cursor.b! Shift+C Shift+Alt+C,peak.top! P,peak.lower!~ N,' +
+  'peak.higher!~ Shift+N,marker.pin! M Shift+M Alt+M,help.shortcuts ?';
 
 let rows: KeyRow[] | undefined;
 let byKey: Map<string, KeyRow> | undefined;
@@ -123,8 +125,12 @@ export interface KeyContext {
   meter: boolean;
 }
 
-/** A dialog, menu, list, open select or phone sheet keeps its plain keys (type-ahead, Escape): the plotter's OWN_KEYS and the FFT's sheets. */
-export const OWN_KEYS = 'dialog,[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[role=combobox][aria-expanded=true],[data-sheet]';
+/**
+ * A dialog, menu, list, open select or phone sheet keeps its plain keys (type-ahead, Escape): the plotter's OWN_KEYS and
+ * the FFT's sheets. X2b-1a: also an open toolbar menu (components/Fft/ToolbarMenu.tsx, a disclosure whose panel is a
+ * group, not a menu: it marks itself `data-own-keys` while open, with the focus on its button or in its panel).
+ */
+export const OWN_KEYS = 'dialog,[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[role=combobox][aria-expanded=true],[data-sheet],[data-own-keys]';
 
 /** Whether the keyboard types into `el`: a text field (not a checkbox, range or button input), a text area, a select or editable content. */
 export function typesInto(el: unknown): boolean {

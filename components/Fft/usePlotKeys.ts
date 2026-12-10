@@ -3,8 +3,11 @@
 // toolbar button has the focus; elsewhere Space is the page's own. Never while typing in a field. U8b (D41): V, H and Z
 // pick the Pointer, Pan and Zoom box tools (the plotter's letters; Ctrl+Z stays undo). U8d-2a (D43): A the Arrow tool
 // (Text has no key: T is Zoom to tone); Escape back to Pointer is the notes part's (components/Fft/notes/NotesLayer.tsx).
+// X2b-1a: the letters are rows of lib/fft/keys.ts run by the page's router (./useFftKeys.ts); Space stays here.
 import { useEffect, type RefObject } from 'react';
 import { keysOff } from './fftStore';
+import { typesInto, type RunKeyId } from '../../lib/fft/keys';
+import { useKeyActions, type KeyAction } from './useFftKeys';
 import type { PlotTool } from './usePlotPointer';
 
 export interface PlotKeyActions {
@@ -24,31 +27,23 @@ export function usePlotKeys(
   canvasRef: RefObject<HTMLCanvasElement | null>,
   setTool: (t: PlotTool) => void,
 ): void {
+  // Each acts once the plot has drawn a scene; before that the key is left alone.
+  const acts: Partial<Record<RunKeyId, KeyAction>> = {};
+  for (const k of ['fit', 'back', 'forward', 'tone', 'band'] as const) acts[`view.${k}`] = () => (ready() ? actions.current[k]() : false);
+  for (const k of ['pointer', 'pan', 'zoom', 'arrow'] as const) acts[`tool.${k}`] = () => (ready() ? setTool(k) : false);
+  useKeyActions(acts);
   useEffect(() => {
     const canvasCursor = () => {
       const c = canvasRef.current;
       if (c) c.dataset.hand = space.current || tool.current === 'pan' ? 'grab' : '';
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || keysOff(e.target) || !ready()) return;
-      if (e.key === ' ' || e.code === 'Space') {
-        if (!over.current) return;
-        e.preventDefault();
-        if (!space.current) {
-          space.current = true;
-          canvasCursor();
-        }
-        return;
-      }
-      if (e.repeat) return;
-      const a = actions.current;
-      const k = e.key.toLowerCase();
-      if (k === 'r' && !e.shiftKey) a.fit();
-      else if (k === 'b') (e.shiftKey ? a.forward : a.back)();
-      else if (k === 't') (e.shiftKey ? a.band : a.tone)();
-      else if (!e.shiftKey && (k === 'v' || k === 'h' || k === 'z' || k === 'a')) setTool(k === 'v' ? 'pointer' : k === 'h' ? 'pan' : k === 'z' ? 'zoom' : 'arrow');
-      else return;
+      if (e.ctrlKey || e.metaKey || e.altKey || keysOff() || typesInto(e.target) || !ready() || !(e.key === ' ' || e.code === 'Space') || !over.current) return;
       e.preventDefault();
+      if (!space.current) {
+        space.current = true;
+        canvasCursor();
+      }
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if ((e.key === ' ' || e.code === 'Space') && space.current) {

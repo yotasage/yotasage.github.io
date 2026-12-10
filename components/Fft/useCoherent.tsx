@@ -5,7 +5,8 @@ import { useCallback, useRef, useState } from 'react';
 import type { AnalysisResult, ParsedDataset } from '../../lib/fft/types';
 import { selectSetup, selectSignal, type FftStore } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
-import { useSliderGestures, useUndoKeys } from './fftStore';
+import { useSliderGestures } from './fftStore';
+import { useKeyActions } from './useFftKeys';
 import { CoherentSetup } from './lazy';
 import { snapN } from '../../lib/fft/checkFixes';
 
@@ -13,7 +14,7 @@ import { snapN } from '../../lib/fft/checkFixes';
  * Snap (N for whole cycles of the found tone, lib/fft/checkFixes.ts's snapN; `what` names the entry, the Checks' fix
  * of C1 and C10 passes its own) and Coherent setup (BL227): a gesture from opening to Done (one entry, worded with
  * what it changed on commit, U4c-1) or Cancel (none); each choice is used at once. ux.md §3: Ctrl+Z, Ctrl+Shift+Z and
- * Ctrl+Y on the page, a slider's drag one entry (./fftStore.tsx); `onPointerDownCapture` goes on the shell.
+ * Ctrl+Y on the page (./useFftKeys.ts), a slider's drag one entry (./fftStore.tsx); `onPointerDownCapture` goes on the shell.
  */
 export function useCoherent(store: FftStore, result: AnalysisResult | null, activeDs: ParsedDataset | undefined) {
   const dispatch = store.dispatch;
@@ -47,7 +48,9 @@ export function useCoherent(store: FftStore, result: AnalysisResult | null, acti
   const cancelCoherent = useCallback(() => endCoherent('cancel'), [endCoherent]);
   const doneCoherent = useCallback(() => endCoherent('commit'), [endCoherent]);
 
-  useUndoKeys(store, coherentRef);
+  // X2b-1a: Mod+Z, Mod+Shift+Z and Mod+Y through the page's key router (./useFftKeys.ts), not while Coherent setup is open.
+  const undoKey = (type: 'undo' | 'redo') => () => (coherentRef.current ? false : dispatch({ type }));
+  useKeyActions({ 'edit.undo': undoKey('undo'), 'edit.redo': undoKey('redo') });
   const onPointerDownCapture = useSliderGestures(store, coherentRef);
   return { onSnap, coherentOpen, openCoherent, applyCoherentN, cancelCoherent, doneCoherent, onPointerDownCapture };
 }

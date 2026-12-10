@@ -6,7 +6,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
 
 - [FftTool.tsx](../../components/Fft/FftTool.tsx) (10.2, U1b; U1c-1 renders FftShell; U1c-2c split it, P48): the store's
   page as a thin composition: `FftWorkspaceId`, `FftToolProps`, default `FftTool`. One store (`createFftStore`; X1b-1a:
-  no dataset at the start); reads only the datasets (through `useFftData`) and the signal's kind; starts the plot's scene chunk at idle (U2a-3a, `preloadSceneWhenIdle`); holds the result and
+  no dataset at the start); X2b-1a: `useFftKeys(store)`, the page's one key router; reads only the datasets (through `useFftData`) and the signal's kind; starts the plot's scene chunk at idle (U2a-3a, `preloadSceneWhenIdle`); holds the result and
   `analysing` (set by `AnalysisRunner`), the plot's column count for the worker, and passes the hooks' parts to the
   shell: the notes (`fft-session-note`, `fft-link-note`, `fft-not-kept`, `fft-storage-full`, the worker-lost notice),
   the overlays (`CoherentOverlay`, the wait bar), the regions (SetupPanel, PlotSlot or `fft-first`, ResultsAndChecks)
@@ -70,7 +70,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   result or null, active, shown, colour index) and `overlays` (`CompareOverlays`: the shown others' results, panels and (U2b-2) dataset ids,
   the same object while they do not change; `NO_OVERLAYS` otherwise).
 - [useCoherent.tsx](../../components/Fft/useCoherent.tsx) (3.5, U1c-2c): `useCoherent(store, result, activeDs)`: Snap
-  (`onSnap(what)`: snapN, one `fft.undo.what` entry, true when N changed; U4c-1), Coherent setup as a gesture (`begin` on open, Done `commit` worded with N's change, Cancel `cancel`), `useUndoKeys` and
+  (`onSnap(what)`: snapN, one `fft.undo.what` entry, true when N changed; U4c-1), Coherent setup as a gesture (`begin` on open, Done `commit` worded with N's change, Cancel `cancel`), the router's
+  `edit.undo` and `edit.redo` actions (X2b-1a, ./useFftKeys.ts; false while it is open) and
   `useSliderGestures` (blocked while it is open; `onPointerDownCapture` for the shell); `CoherentOverlay`: the lazy
   CoherentSetup with the setup and signal read from the store.
 - [FftShell.tsx](../../components/Fft/FftShell.tsx) (11.5, U1c-1, design.md §3; U5a: the phone, see modules-page-phone.md): the studio shell on the plotter's
@@ -100,7 +101,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   buttons `fft-status-tab-<id>`, each opening the dock at its tab).
 - [ToolbarMenu.tsx](../../components/Fft/ToolbarMenu.tsx) (2.3, U1c-2b): a toolbar button with a panel under it (a
   disclosure, so its items stay buttons and checkboxes): `aria-expanded`, the panel `<testId>-panel`, closes on Escape
-  (focus back on the button), a press outside, and with `closeOnPick` after an item's button; `alignEnd`.
+  (focus back on the button), a press outside, and with `closeOnPick` after an item's button; `alignEnd`. X2b-1a: its
+  wrap is `data-own-keys` while open, so the page's plain keys leave it alone (lib/fft/keys.ts `OWN_KEYS`).
 - [FftTitleBar.tsx](../../components/Fft/FftTitleBar.tsx) (4.9, U1c-1; U7, D40: the Theory button went for the tabs): `fft-title-bar`, as the plotter's: skip link
   (to the Theory's text while it shows), `.titleLeft` (home link, `h1`, the dataset name), `tabs` (the Analyzer · Theory
   WorkspaceTabs, centred: the left and right groups share the room beside them equally; none on a phone), `.titleRight`
@@ -123,15 +125,15 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   through a portal, or where it is.
 - [fftStore.tsx](../../components/Fft/fftStore.tsx) (7.6, U1b): `FftStoreContext`, `useStore`, `useFft(selector)`,
   `useFftDispatch`, `usePanel(id)` (a `<details>` open in `ui.panels`), `undoText(label, t)` (keys and field names
-  worded, windows by catalogue name), `isTextEntry`, `useUndoKeys` (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y; U7: `keysOff(el)` and `setKeysAway`: the page keys (undo, the plot's
-  keys, cursors, markers, the meter's and sheets' Escape) are off while Theory shows; not in text fields
-  or the Coherent panel), `useSliderGestures` (a range's drag is one gesture), `UndoRedo` (`fft-undo`, `fft-redo`).
+  worded, windows by catalogue name), U7: `keysOff(el)` and `setKeysAway`: the page keys (the router's, ./useFftKeys.ts,
+  and the meter's and sheets' Escape) are off while Theory shows, and with `el` in a field (lib/fft/keys.ts `typesInto`;
+  X2b-1a moved `useUndoKeys` into the router and removed `isTextEntry`), `useSliderGestures` (a range's drag is one gesture), `UndoRedo` (`fft-undo`, `fft-redo`).
 - [useOpenAnywhere.ts](../../components/Fft/useOpenAnywhere.ts) (4.3, X1b-2, ux.md §6): window `dragover`/`dragleave`/`drop`
   (files only; a drop zone that took the event, `defaultPrevented` or stopped, is left alone, so nothing opens twice;
   the overlay element's `hidden` is set directly, no React render, and goes 1 s after the last dragover), `paste`
   (files, or text of three lines or more with a digit, the plotter's rule; not in a field, menu or dialog, nor while
-  `keysOff()`), and Ctrl+O or Cmd+O on the window (always `preventDefault`; clicks the page's input unless the target
-  is a field, menu or dialog or the keys are away). X2 moves the key into lib/fft/keys.ts.
+  `keysOff()`), and Ctrl+O or Cmd+O (X2b-1a: the router's `file.open` action, ./useFftKeys.ts, which always
+  `preventDefault`s it; clicks the page's input unless the target is a field, menu or dialog or the keys are away).
 - [slots.tsx](../../components/Fft/slots.tsx) (4.0, U1b, P48): `PlotSlot` (memo; PlotStage with the plot choices from
   the store and the shell's `hosts`, the dock among them; Undo/Redo moved to the shell's toolbar row in U1c-1; U1c-2b:
   Coherent setup is opened from Results' f₀ row; U1c-3a: `overlays` passed on while `plot.compare` is on),

@@ -1,16 +1,17 @@
 // U3c (ux.md §5): the visitor's pinned markers on the plot, outside React. The figure draws them (view.pinned, through
 // ./usePlotScene); this controller pins, selects and removes them:
-// - M pins a marker at the hover's point (its peak snap, Alt the bin under the pointer), or with no pointer on the plot
-//   at the active cursor; a click on a hover badge pins one there too (./usePlotHover keeps the point while the pointer
-//   is on a badge). Each pin is one undo entry (the store's `pinMarker`), and the new marker is selected.
+// - M (and Shift+M; X2b-1a: through the page's router, ./useFftKeys.ts) pins a marker at the hover's point (its peak
+//   snap, Alt+M the bin under the pointer), or with no pointer on the plot at the active cursor; a click on a hover badge
+//   pins one there too (./usePlotHover keeps the point while the pointer is on a badge). Each pin is one undo entry (the store's `pinMarker`), and the new marker is selected.
 // - A click on a pinned marker selects it (a ring in the `fft-pins` overlay, its row in the dock's Markers tab), a
-//   click elsewhere on the plot clears the selection; Delete removes the selected marker (one undo entry) before the
-//   active cursor (./usePlotCursors leaves Delete to this controller while a marker is selected).
+//   click elsewhere on the plot clears the selection; Delete removes the selected marker (one undo entry) after a
+//   selected note and before the active cursor (the router's order, ./useFftKeys.ts).
 // The selection is the page's (./pageMarks), not the document's: it is neither saved nor undone.
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import type { PinnedPlace, ViewScene } from '../../lib/fft/plot/scene';
 import { marksOn } from '../../lib/fft/state/marks';
-import { keysOff, useStore } from './fftStore';
+import { useStore } from './fftStore';
+import { useKeyActions } from './useFftKeys';
 import { pageMarks } from './pageMarks';
 import { gridOf, type CursorSource } from './usePlotCursors';
 import type { PlotHover } from './usePlotHover';
@@ -19,6 +20,8 @@ export interface PlotMarkers {
   overlayRef: (el: HTMLDivElement | null) => void;
   /** Places the selection ring on `scene` (each scene drawn: React's or a gesture's frame). */
   draw: (scene: ViewScene | null) => void;
+  /** X2b-1a: Delete's part: removes the selected marker (one entry); false when none is selected. */
+  del: () => boolean;
 }
 
 /** A press that moves less than this (CSS px) before its release is a click. */
@@ -83,18 +86,11 @@ export function usePlotMarkers(src: RefObject<CursorSource>, canvasRef: RefObjec
   const fns = useRef({ redraw, pinAt, pinHere, removeSelected });
   fns.current = { redraw, pinAt, pinHere, removeSelected };
 
+  // X2b-1a: M and Shift+M are a row of lib/fft/keys.ts run by the page's router (./useFftKeys.ts); `del` is Delete's
+  // part after a selected note and before the active cursor (PlotStage).
+  useKeyActions({ 'marker.pin': () => (src.current.on && src.current.mod && scene.current ? fns.current.pinHere() : false) });
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || keysOff(e.target)) return;
-      if (e.key === 'Delete' && !e.shiftKey && !e.altKey) {
-        if (fns.current.removeSelected()) e.preventDefault();
-        return;
-      }
-      if (e.repeat || e.shiftKey || (e.key.toLowerCase() !== 'm' && e.code !== 'KeyM')) return;
-      const s = src.current;
-      if (!s.on || !s.mod || !scene.current) return;
-      if (fns.current.pinHere()) e.preventDefault();
-    };
     // A click (a press that hardly moved): on a hover badge it pins, on a pinned marker it selects, elsewhere on the
     // plot it clears the selection.
     let down: { x: number; y: number } | null = null;
@@ -131,13 +127,11 @@ export function usePlotMarkers(src: RefObject<CursorSource>, canvasRef: RefObjec
     });
     const unSel = marks.selected.subscribe(() => fns.current.redraw());
     const canvas = canvasRef.current;
-    document.addEventListener('keydown', onKey);
     canvas?.addEventListener('pointerdown', onDown);
     canvas?.addEventListener('click', onClick);
     return () => {
       unsubscribe();
       unSel();
-      document.removeEventListener('keydown', onKey);
       canvas?.removeEventListener('pointerdown', onDown);
       canvas?.removeEventListener('click', onClick);
     };
@@ -155,6 +149,7 @@ export function usePlotMarkers(src: RefObject<CursorSource>, canvasRef: RefObjec
         scene.current = s;
         fns.current.redraw();
       },
+      del: () => fns.current.removeSelected(),
     }),
     // `draw` and the overlay's ref read refs only.
     // eslint-disable-next-line react-hooks/exhaustive-deps

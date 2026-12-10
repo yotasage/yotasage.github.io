@@ -9,7 +9,7 @@
 // - the inline editor: components/Plotter/ItemTextEditor.tsx imported unchanged, mounted only once the note is in the
 //   scene's figure (it reads the note's box once, at mount); Enter commits, Shift+Enter is a new line, Escape keeps a new
 //   note as placed, a press elsewhere commits first (this layer's capture listener);
-// - the selected note (a press on it; its dashed box `fft-note-sel`): Delete removes it, Enter or F2 on the plot edits
+// - the selected note (a press on it; its dashed box `fft-note-sel`): Delete removes it (PlotStage's router action), Enter or F2 on the plot edits
 //   it, and a double click (or double tap) on a note edits it (the grip's `reset`, before the view's Fit), as a long
 //   press does on a touch screen (the grip's `hold`, U8d-2b); Escape with Text or Arrow goes back to Pointer.
 // - U8d-2b: the Markers tab's Notes list (./NotesList.tsx) is a chunk of its own, loaded with the Markers table.
@@ -33,6 +33,8 @@ import type { PlotTool, PressGrip } from '../usePlotPointer';
 export interface NotesLayerProps {
   /** Set to this part's grip while it is mounted. */
   grip: MutableRefObject<PressGrip | null>;
+  /** X2b-1a: set to the Delete key's part here (the selected note removed: true) while it is mounted. */
+  del: MutableRefObject<(() => boolean) | null>;
   canvas: RefObject<HTMLCanvasElement | null>;
   scene: ViewScene | null;
   mod: Scene;
@@ -111,6 +113,17 @@ export default function NotesLayer(props: NotesLayerProps) {
     if (!scene) return [];
     if (cache.current.scene !== scene) cache.current = { scene, places: mod.notePlaces(scene, shade) };
     return cache.current.places;
+  };
+
+  // X2b-1a: Delete (and Backspace) removes the selected note first, before a selected marker and the active cursor
+  // (the page's router, ../useFftKeys.ts, through PlotStage's `del`); not while its text is edited or with the plot inert.
+  props.del.current = () => {
+    const { store, mod, canvas } = live.current;
+    const n = editRef.current || canvas.current?.closest('[inert]') ? null : store.getState().history.present.notes?.find((x) => x.id === selRef.current);
+    if (!n) return false;
+    setSel(null);
+    store.dispatch(mod.noteDelete(n.id, n.kind));
+    return true;
   };
 
   useLayoutEffect(() => {
@@ -219,14 +232,9 @@ export default function NotesLayer(props: NotesLayerProps) {
       }
       // Not while typing, editing, or with the analyzer inert (the Theory tab shows: the page's keysOff).
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || editRef.current || canvas?.closest('[inert]')) return;
-      const { tool, setTool, mod } = P();
+      const { tool, setTool } = P();
       const n = notes().find((x) => x.id === selRef.current);
-      if (e.key === 'Delete' && n && !e.shiftKey) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        setSel(null);
-        dispatch(mod.noteDelete(n.id, n.kind));
-      } else if ((e.key === 'Enter' || e.key === 'F2') && n && e.target === canvas && places().some((p) => p.id === n.id)) {
+      if ((e.key === 'Enter' || e.key === 'F2') && n && e.target === canvas && places().some((p) => p.id === n.id)) {
         e.preventDefault();
         e.stopImmediatePropagation();
         setEdit({ id: n.id, kind: n.kind, isNew: false });
@@ -255,6 +263,7 @@ export default function NotesLayer(props: NotesLayerProps) {
       canvas?.removeEventListener('pointermove', onHover);
       if (d) finish(true);
       if (P().grip.current === grip) P().grip.current = null;
+      P().del.current = null;
     };
   }, []);
 

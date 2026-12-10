@@ -1,7 +1,7 @@
 // U1b: the FFT page's binding to its store (lib/fft/state/store.ts): one store per page in a context, hooks that read
 // a slice (a component re-renders only when its slice changes), the undo labels worded, the Undo and Redo buttons and
 // the open state of a panel kept in the store's ui.
-import { createContext, useCallback, useContext, useEffect, useRef, type PointerEvent as ReactPointerEvent, type SyntheticEvent } from 'react';
+import { createContext, useCallback, useContext, useRef, type PointerEvent as ReactPointerEvent, type SyntheticEvent } from 'react';
 import { fmtBandLabel, fmtNumber, fmtParams, fmtSi, windowShortName } from '../../lib/fft/format';
 import type { HistoryLabel } from '../../lib/fft/state/history';
 import { selectRedoLabel, selectUndoLabel, type FftAction, type FftState, type FftStore } from '../../lib/fft/state/store';
@@ -112,34 +112,9 @@ let away = false;
 export const setKeysAway = (v: boolean): void => {
   away = v;
 };
-/** Whether the analyzer's page keys (undo, the plot's keys, cursors, markers, the meter's and sheets' Escape) leave
- *  a key alone: the Theory tab shows (U7), or with `el`, it is typed into a field. */
-export const keysOff = (el?: EventTarget | null): boolean => away || (el !== undefined && isTextEntry(el));
-
-/** Whether Ctrl+Z belongs to the focused element (a field the keyboard types into keeps its own text undo). */
-export function isTextEntry(el: EventTarget | null): boolean {
-  if (typeof HTMLElement === 'undefined' || !(el instanceof HTMLElement)) return false;
-  if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
-  if (el.tagName !== 'INPUT') return false;
-  return ['text', 'search', 'number', 'email', 'url', 'tel', 'password', ''].includes((el as HTMLInputElement).type);
-}
-
-/** Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y on the page (not while `blocked`, a modal gesture, or typing in a field). */
-export function useUndoKeys(store: FftStore, blocked: { current: boolean }): void {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-      const k = e.key.toLowerCase();
-      const undo = k === 'z' && !e.shiftKey;
-      const redo = (k === 'z' && e.shiftKey) || (k === 'y' && !e.shiftKey);
-      if ((!undo && !redo) || keysOff(e.target) || blocked.current) return;
-      e.preventDefault();
-      store.dispatch({ type: undo ? 'undo' : 'redo' });
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [store, blocked]);
-}
+/** Whether the analyzer's page keys are off: the Theory tab shows (U7). The keys a press runs are ./useFftKeys.ts's
+ *  router, which reads this flag; a field typed into is lib/fft/keys.ts `typesInto` (X2b-1a, for the page chunk). */
+export const keysOff = (): boolean => away;
 
 /** A slider's drag as one gesture: one entry, labelled from its change when released (the shell's capture handler). */
 export function useSliderGestures(store: FftStore, blocked: { current: boolean }): (e: ReactPointerEvent) => void {

@@ -34,6 +34,7 @@ import { useFftSession } from './useFftSession';
 import { useSavedSetups } from './useSavedSetups';
 import { useFftOpen } from './useFftOpen';
 import { useOpenAnywhere } from './useOpenAnywhere';
+import { useFftKeys } from './useFftKeys';
 import { OPEN_ACCEPT } from '../../lib/fft/data/open';
 import { useFftReceive } from './useFftReceive';
 import { preloadSceneWhenIdle } from './useScene';
@@ -120,6 +121,8 @@ export default function FftTool({ references }: FftToolProps) {
   // P1b: the plot the result is shown in, so the worker posts its reduced series with the result.
 
   const coh = useCoherent(store, result, activeDs);
+  // X2b-1a: the page's one key router (lib/fft/keys.ts); the parts register their rows' actions.
+  useFftKeys(store);
   const activeId = activeDs?.id ?? null;
   // U1c-3a: the other datasets are analysed while the overlays are on or the Compare dock tab is seen.
   const [compareSeen, setCompareSeen] = useState(false);

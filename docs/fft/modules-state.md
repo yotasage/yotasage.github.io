@@ -205,10 +205,11 @@ the part you need here rather than the code.
 
 ### Keys, automatic choices and the fingerprint (X2a, [notes-X2a.md](notes-X2a.md))
 
-- [keys.ts](../../lib/fft/keys.ts) (first load from X2b-1; about 1.0 kB gzip alone, 0.3 of it the table): `RunKeyId`,
+- [keys.ts](../../lib/fft/keys.ts) (first load from X2b-1a, read by components/Fft/useFftKeys.ts; about 1.0 kB gzip alone, 0.3 of it the table): `RunKeyId`,
   `ListedKeyId`, `KeyId`, `KeyRow` {`id`, `keys`, `at?` 'plot', `repeat?`, `match?` false}, the rows a press runs as
   one string `SPEC` read once by `keyRows()`, `KeyLike`, `keyName` (the plotter's with Mod for Ctrl or Cmd),
-  `matchKey`, `KeyTarget`, `KeyContext` {`away` (Theory), `meter`}, `OWN_KEYS`, `typesInto`, `keyMay` (the guard),
+  `matchKey`, `KeyTarget`, `KeyContext` {`away` (Theory), `meter`}, `OWN_KEYS` (X2b-1a: also `[data-own-keys]`, an open
+  toolbar menu), `typesInto`, rows Alt+C, Shift+Alt+C and Alt+M (X2b-1a: the exact bin under the pointer), `keyMay` (the guard),
   `routeKey`, `isMacPlatform`, `keyText(key, mac)` ("Ctrl+Shift+Z" or "⇧⌘Z"), `keyHint(id, mac?)`. Never imports
   lib/plotter/keys.ts. Tests in keys.test.ts (no key twice, the plotter's meanings with the named exceptions, the
   guard, Mod, words).

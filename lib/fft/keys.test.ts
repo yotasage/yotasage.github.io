@@ -134,7 +134,7 @@ describe('FFT key table (X2a)', () => {
     assert.equal(keyText('?', true), '?');
     assert.equal(keyHint('edit.redo'), 'Ctrl+Shift+Z / Ctrl+Y');
     assert.equal(keyHint('edit.redo', true), '⇧⌘Z / ⌘Y');
-    assert.equal(keyHint('marker.pin'), 'M / Shift+M');
+    assert.equal(keyHint('marker.pin'), 'M / Shift+M / Alt+M');
     assert.ok(isMacPlatform('MacIntel') && isMacPlatform('iPhone') && !isMacPlatform('Win32') && !isMacPlatform(undefined));
   });
 
@@ -148,6 +148,11 @@ describe('FFT key table (X2a)', () => {
     assert.equal(id(ev('C', { shiftKey: true })), 'cursor.b');
     assert.equal(id(ev('m')), 'marker.pin');
     assert.equal(id(ev('M', { shiftKey: true })), 'marker.pin');
+    // X2b-1a: Alt held places and pins at the exact bin under the pointer (U3b, U3c), also on a Mac (by the key's place).
+    assert.equal(id(ev('c', { altKey: true, code: 'KeyC' })), 'cursor.a');
+    assert.equal(id(ev('ç', { altKey: true, code: 'KeyC' })), 'cursor.a');
+    assert.equal(id(ev('C', { altKey: true, shiftKey: true, code: 'KeyC' })), 'cursor.b');
+    assert.equal(id(ev('µ', { altKey: true, code: 'KeyM' })), 'marker.pin');
     assert.equal(id(ev('?', { shiftKey: true })), 'help.shortcuts');
     assert.equal(id(ev('=')), 'view.zoomIn');
     assert.equal(id(ev('Backspace')), 'edit.delete');

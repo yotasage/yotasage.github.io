@@ -38,7 +38,8 @@ export default function ToolbarMenu({ label, title, testId, children, alignEnd, 
   };
 
   return (
-    <div ref={wrap} className={r.menuWrap} onKeyDown={onKeyDown}>
+    // X2b-1a: while open, the page's plain keys (lib/fft/keys.ts OWN_KEYS) leave the menu alone.
+    <div ref={wrap} className={r.menuWrap} onKeyDown={onKeyDown} data-own-keys={open || undefined}>
       <button
         ref={btn}
         type="button"
