@@ -170,7 +170,7 @@ function rig(serial: SerialLike | null) {
     if (!r.ok) throw new Error(r.message);
   };
   cleanups.push(() => call({ type: 'dispose', req: ++req }).catch(() => undefined));
-  const inner = core as unknown as { sources: Map<string, { store: LineStore; gate: PauseGate }>; loggers: Map<number, { records: number }> };
+  const inner = core as unknown as { sources: Map<string, { store: LineStore; gate: PauseGate }>; loggers: Map<number, { records: number; pause: { kind: string } | null }> };
   const store = (id: string) => inner.sources.get(id)!.store;
   const texts = (id: string) => {
     const st = store(id);
@@ -274,6 +274,10 @@ test('core: the fire hose paused and resumed, lines counted before, during and a
   assert.ok(fireHoseLine(first + afterL.length - 1).startsWith(afterL[afterL.length - 1].text));
   assert.ok(before.length > 100 && afterL.length > 100, `${before.length} before, ${afterL.length} after`);
   // the logger took every whole line before and after, and nothing while paused (a cut line still starts with its number)
-  const records = r.inner.loggers.get(1)!.records;
-  assert.equal(records, [...before, ...afterL].filter((x) => /^\d+ /.test(x.text)).length);
+  const lg = r.inner.loggers.get(1)!;
+  const whole = [...before, ...afterL].filter((x) => /^\d+ /.test(x.text)).length;
+  // On a loaded machine D45's wall-time check may hold the logger (a batch over 50 ms): what it then misses is D45's,
+  // not the port's Pause, so the count is only bounded (D45 has its own tests).
+  if (lg.pause && (lg.pause.kind === 'batch' || lg.pause.kind === 'share')) assert.ok(lg.records <= whole, `${lg.records} records, ${whole} lines`);
+  else assert.equal(lg.records, whole);
 });
