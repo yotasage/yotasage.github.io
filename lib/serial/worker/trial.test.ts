@@ -54,6 +54,20 @@ function fakeWorker(o: { hang?: number; fail?: boolean } = {}): TrialWorkerLike 
   return w;
 }
 
+/**
+ * trialClient.ts unrefs its timeout timer (it must never hold a Node process open). With only that timer and a
+ * pending promise left, Node 22's test runner ends the test as cancelled ("Promise resolution is still pending but the
+ * event loop has already resolved"); Node 26 does not. A ref'd interval keeps the loop alive while a test waits.
+ */
+async function holdingLoop(f: () => Promise<void>): Promise<void> {
+  const keep = setInterval(() => undefined, 1000);
+  try {
+    await f();
+  } finally {
+    clearInterval(keep);
+  }
+}
+
 const LINES = Array.from({ length: 200 }, (_, i) => `t=${i} T=${(20 + (i % 7) / 10).toFixed(1)} H=${40 + (i % 5)}`);
 
 test('trial: a normal pattern answers with its counts; a bad one without a worker', async () => {
@@ -73,49 +87,51 @@ test('trial: a normal pattern answers with its counts; a bad one without a worke
   assert.equal(workers[0].terminated, true);
 });
 
-test('trial: a runaway is stopped at the limit with the line it stalled on, and a fresh worker takes the next', async () => {
-  let n = 0;
-  const workers: ReturnType<typeof fakeWorker>[] = [];
-  const t = new RegexTrial(() => {
-    const w = fakeWorker(n++ === 0 ? { hang: 150 } : {});
-    workers.push(w);
-    return w;
-  });
-  const t0 = performance.now();
-  const r = await t.run('(a+)+$', '', LINES, { timeoutMs: 60 });
-  const took = performance.now() - t0;
-  assert.equal(r.kind, 'timeout');
-  if (r.kind === 'timeout') {
-    assert.equal(r.line, 150);
-    assert.equal(r.text, LINES[150]);
-    assert.ok(r.ms >= 59 && took < 1000, `ms ${r.ms}, took ${took}`);
-  }
-  assert.equal(workers[0].terminated, true);
-  assert.equal(t.made, 2, 'a fresh worker is started at once');
-  const next = await t.run('T=', '', LINES);
-  assert.equal(next.kind, 'ok');
-  t.dispose();
-});
+test('trial: a runaway is stopped at the limit with the line it stalled on, and a fresh worker takes the next', () =>
+  holdingLoop(async () => {
+    let n = 0;
+    const workers: ReturnType<typeof fakeWorker>[] = [];
+    const t = new RegexTrial(() => {
+      const w = fakeWorker(n++ === 0 ? { hang: 150 } : {});
+      workers.push(w);
+      return w;
+    });
+    const t0 = performance.now();
+    const r = await t.run('(a+)+$', '', LINES, { timeoutMs: 60 });
+    const took = performance.now() - t0;
+    assert.equal(r.kind, 'timeout');
+    if (r.kind === 'timeout') {
+      assert.equal(r.line, 150);
+      assert.equal(r.text, LINES[150]);
+      assert.ok(r.ms >= 59 && took < 1000, `ms ${r.ms}, took ${took}`);
+    }
+    assert.equal(workers[0].terminated, true);
+    assert.equal(t.made, 2, 'a fresh worker is started at once');
+    const next = await t.run('T=', '', LINES);
+    assert.equal(next.kind, 'ok');
+    t.dispose();
+  }));
 
-test('trial: a later run supersedes one in flight; no worker or a failing one leaves it untried', async () => {
-  const t = new RegexTrial(() => fakeWorker({ hang: 3 }));
-  const first = t.run('a', '', LINES, { timeoutMs: 5000 });
-  await new Promise((r) => setImmediate(r));
-  const second = t.run('b', '', LINES, { timeoutMs: 20 });
-  assert.deepEqual(await first, { kind: 'superseded' });
-  assert.equal((await second).kind, 'timeout');
-  t.dispose();
-
-  const none = await new RegexTrial(null).run('a', '', LINES);
-  assert.equal(none.kind, 'untried');
-  const throws = new RegexTrial(() => {
-    throw new Error('blocked');
-  });
-  const r = await throws.run('a', '', LINES);
-  assert.ok(r.kind === 'untried' && /blocked/.test(r.reason));
-  assert.equal((await throws.run('(', '', LINES)).kind, 'error', 'a bad pattern is still named without a worker');
-  const failing = new RegexTrial(() => fakeWorker({ fail: true }));
-  const f = await failing.run('a', '', LINES);
-  assert.ok(f.kind === 'untried' && /did not load/.test(f.reason));
-  assert.equal((await failing.run('a', '', LINES)).kind, 'untried');
-});
+test('trial: a later run supersedes one in flight; no worker or a failing one leaves it untried', () =>
+  holdingLoop(async () => {
+    const t = new RegexTrial(() => fakeWorker({ hang: 3 }));
+    const first = t.run('a', '', LINES, { timeoutMs: 5000 });
+    await new Promise((r) => setImmediate(r));
+    const second = t.run('b', '', LINES, { timeoutMs: 20 });
+    assert.deepEqual(await first, { kind: 'superseded' });
+    assert.equal((await second).kind, 'timeout');
+    t.dispose();
+  
+    const none = await new RegexTrial(null).run('a', '', LINES);
+    assert.equal(none.kind, 'untried');
+    const throws = new RegexTrial(() => {
+      throw new Error('blocked');
+    });
+    const r = await throws.run('a', '', LINES);
+    assert.ok(r.kind === 'untried' && /blocked/.test(r.reason));
+    assert.equal((await throws.run('(', '', LINES)).kind, 'error', 'a bad pattern is still named without a worker');
+    const failing = new RegexTrial(() => fakeWorker({ fail: true }));
+    const f = await failing.run('a', '', LINES);
+    assert.ok(f.kind === 'untried' && /did not load/.test(f.reason));
+    assert.equal((await failing.run('a', '', LINES)).kind, 'untried');
+  }));
