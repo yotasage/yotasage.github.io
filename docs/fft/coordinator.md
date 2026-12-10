@@ -387,3 +387,10 @@ change); `leaderDash` agreed and in; INL's BL461 (ExportSetupFields.tsx's Height
   seam is in (`Section` id `string`, optional `title`, `testId` prefix; `InspectorFrame` in
   components/Plotter/inspector/Frame.tsx, props in docs/inl-dnl/notes-W4a.md on `inl-dnl-2`); the plotter's
   Inspector DOM unchanged (seam-dom.mjs). X1d (B-OPEN-WAV, D46) started.
+- 2026-12-10: **X1d** done (`62fca410`, [notes-X1d.md](notes-X1d.md), D46: the Auto window's probe on 8 evenly spaced
+  Welch segments, the full pass again for an unconverged fit or a possibly coherent tone): B-OPEN-WAV median 1.77 s →
+  1.14 s (quiet; analysis ~0.85 s); every A-row PASS; β differs in 8 of 16 A-table Welch records (≤ 0.33, readings equal
+  to 0.001 dB); in a 1,500-record stress run 3 readings moved past a tolerance (SINAD 0.22/0.25 dB on 512–600-sample
+  segments, one weak tone's f₀ 0.25 bin): told to the owner. npm test 1158 pass, check 487 PASS 1 XFAIL, verify passed;
+  B-SETTING OVER at 250 ms once and 224 ms on a 7-run rerun (its DFT path untouched; it swings 140–320 ms).
+  **X1 is done.** Next: X2 (research first).
