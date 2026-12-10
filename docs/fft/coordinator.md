@@ -111,7 +111,17 @@ owner paused `inl-dnl` at L11a; that session messages this one before it touches
   borders on `inl-dnl-2` (fft has not changed PlSelect.tsx or styles/Plotter.module.css since `b2d0858`) with existing
   tokens and no token value changed; if none reaches 3:1 its rules read `var(--pl-line-control, var(--pl-line-strong))`
   and `-9b` sends the measured colours per theme for an **additive token in styles/StudioTokens.module.css on fft**
-  (a small fft step). After the merge, fft reruns its setup, a11y and contrast areas. W7's hash to come.
+  (a small fft step). After the merge, fft reruns its setup, a11y and contrast areas. **W7 `2518a07a`**: PlSelect's
+  `title`, an inset accent ring on the chosen tab, borders `var(--pl-line-control, color-mix(…))` outside HC
+  (Plotter.module.css 13 lines, PlotterSelect.module.css 7); no existing token reached 3:1, so fft added
+  `--pl-line-control` (Light #7d8898, Dark #75757d, unset in HC) to StudioTokens.module.css. Ratios: borders 3.59/4.06,
+  the FFT's tab 3.65/7.92.
+- **E1c-2's fixes in the plotter** (2026-12-10, `-9b` said yes): display.ts `yAxisItems` (a long Y label on two
+  lines), interaction.ts `computeLegendBox` (grow, then wrap), displayPlot.ts's legend items. Conditions: scene/list.ts's
+  exports and a text item's meaning unchanged; `resolveBoxZoomRect` unchanged (INL's dragZoom.test.ts). INL's charts
+  draw their own axes and legend (lib/inl/plot/legend.ts).
+- **`main` holds `inl-dnl-2`** (owner's word, 2026-12-10, fast-forward `4f313904` → `44801e9f`, not pushed): `fft`
+  merges into that `main`; every agreed seam is in it and none of fft's E1 files changed on INL's side.
 
 ## Open with the owner
 
@@ -368,3 +378,18 @@ gains additions; `type DragSink` stays stable. fft now imports styles/PlotterClo
   (FIG-T 14.5 ms of 30). Stopped once by the brief's stop rule for display.ts, resumed after `-9b`'s yes. ~240k
   tokens. At IEEE one column the full caption is cut at 6 lines (40 %); E1d-2 decides the switch's default at narrow
   presets, Copy carries the whole text. Next **E1c**.
+- 2026-12-10: **E1c** done (`f23d0ad1`, [notes-E1c.md](notes-E1c.md)): lib/fft/plot/parity.test.ts (26 views × 5
+  formats: 885 cells proven, 745 full, 140 approx, 20 look-only, no `none`), check group `exp` (check-exp.mjs,
+  pdf-read.mjs with pdf.js, code-runners.mjs): 29 TikZ compile and scripts run, E31 (271 TikZ points in the lowest
+  decades, 2 before), IEEE PDFs of 10 views with no text under 8 pt and f₀, Δ, β, µ, Ω, √, dBFS, Hz read back; E29–E32
+  fixed. Found E50 (the Y label off the page) and E51 (legend squeeze). Coordinator: npm test 1212, check 607 PASS 3
+  XFAIL. ~267k tokens.
+- 2026-12-10: **E1c-2** done (`398eada8`, [notes-E1c-2.md](notes-E1c-2.md)): E50 and E51 fixed in the plotter as agreed
+  (hash sent to `-9b`), two departures taken: a label wraps when longer than its room (lane plus half the gap), not
+  the lane, so the digital goldens stay; layout.ts unchanged (the second line fits the margin). With the caption the
+  FFT's Y label leaves out its parenthetical. Coordinator: npm test 1216 pass, FFT check 609 PASS 0 FAIL 1 XFAIL,
+  plotter check 257 PASS; golden.json, list.ts, layout.ts and components/ unchanged. ~257k tokens. Left as BL333 (the
+  response's dots over the legend card, the wider legend over the "Main lobe" label), BL334 (a long title condensed),
+  BL335 (figure words with "f0" in ASCII). docs/fft/modules.md is at 40 953 B: split it before it next grows.
+- 2026-12-10: the coordinator added `--pl-line-control` to StudioTokens.module.css (W7's values) and BL333–BL335
+  (next free BL336). Next **E1d-1** (the Export dialog).
