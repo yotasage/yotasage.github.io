@@ -176,6 +176,27 @@ after any other remove to the next row (or the one before).
 `a11y` and `bjs` pass and then the whole `npm run ui`; B-JS ≤ 116.3 kB; a shot at 1440 and 390 with nothing open
 looked at; BL470 moved to done.md.
 
+### W5d One copy of the recent logs, and files opened again after a remove (engine and page; about 80k tokens; BL472)
+Added by the coordinator after W5c, whose shot `out/w5c-empty-1440.png` shows "Continue where you left off" twice with
+nothing open (the Data tab and the start area). **One copy at every width:** the recent logs show in the Data tab
+whenever the tab is on screen (docked, overlaying or the phone's open Data sheet, D60), otherwise in the start area,
+so a visitor with the left panel closed still finds them; the switch follows the panel's opening and closing.
+**BL472:** `applyEdits` (lib/inl/logs.ts) groups every part, removed ones included, and takes the removed parts out
+afterwards, so files opened after every log was removed (the example again) overlap their removed twins and split into
+A (2), A (3), B (2), B (3). Files opened while parts are removed group as if the removed parts were not open: the
+example again gives two logs of two files each, named A and B if that can be done without a removed log's settings
+(pair, clocks, selection, links, headline reference) attaching to a new log of the same id, else with the next free
+names. W3's rules hold: remove then Undo with nothing opened between gives the same `LogsPayload` byte for byte, a
+partial remove keeps the log's id, name and clock. Undo of the remove after files were opened gives a defined state
+(every part back, grouped as if all were opened together), tested. The work stays in logs.ts (core.ts is at the
+40 kB budget).
+**Done when** unit tests in `lib/inl/logs.test.ts` (and `worker/core.test.ts` where the payload is compared) show the
+reopened example grouped in two logs, W3's cases unchanged, Undo after the reopening; area `remove` opens the example
+again after the last log's remove and finds two logs of two files with sound charts, the recent logs once on the page
+with nothing open at 1440 (panel open, then closed), 1024 and 390 (sheet closed, then open); area `memory` checks the
+one copy; areas `shell`, `studio`, `a11y` and `bjs` pass and then the whole `npm run ui`; B-JS ≤ 116.3 kB; shots with
+nothing open at 1440 and 390 looked at; BL472 moved to done.md.
+
 ### W6 Checks (harness and docs; about 100k tokens)
 The whole `npm run ui` with its count; area `shots` gains sheets of the new layout (Data and Traces tabs, Results and
 Inspector tabs, the toolbar) in Light, Dark and High Contrast at 1440, 1024 and 390 in EN and NB, looked at; area
