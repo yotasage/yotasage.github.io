@@ -2,7 +2,8 @@
 // ref.py, where ref.py takes that input as it is: Figure `allan`'s two series through `ref.py arch` (overlapping Allan
 // deviation from moving means, batch means from reshaped blocks) and Figure `ramp`'s histogram at every slider
 // position through `ref.py adc` (IEEE 1241 eq. 20: levels and terminal DNL), both within 1e-9 relative; β₉₉ = Z99/√H_ideal
-// from the counts. Prints each figure's labelled numbers (EN) and the time the ten figures' data take on first use.
+// from the counts; T1b adds Figure `sine` through `ref.py adc` (IEEE 1241 eq. 27: levels, sine, DNL, ideal counts).
+// Prints each figure's labelled numbers (EN) and the time the figures' data take on first use.
 // Called by check.mjs with its build (7d2), or on its own: `node check-theoryfig.mjs` compiles lib/inl/theory into
 // .build-theoryfig/. T2: `writeFigRef` writes out/theoryfig/ref.json, what browser area `theoryfig` (ui-theoryfig.mjs)
 // compares the drawn figures with: per figure its labels (`data-v` and the text in EN and NB), caption and text
@@ -16,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
 const outDir = join(here, 'out', 'theoryfig');
-export const THEORY_FIG_FILES = ['theory/linesFig.ts', 'theory/poolFig.ts', 'theory/bitsFig.ts', 'theory/noiseFig.ts', 'theory/adcFig.ts', 'theory/figures.ts', 'theory/figCheck.ts', '../ui/i18n/inlTheoryFig.ts'];
+export const THEORY_FIG_FILES = ['theory/linesFig.ts', 'theory/poolFig.ts', 'theory/bitsFig.ts', 'theory/noiseFig.ts', 'theory/adcFig.ts', 'theory/fullscaleFig.ts', 'theory/figures.ts', 'theory/figCheck.ts', '../ui/i18n/inlTheoryFig.ts'];
 export const FIG_REF_FILE = join(outDir, 'ref.json');
 
 /** The figures area `theoryfig` checks, in reading order (T3–T5 add theirs). */
@@ -94,9 +95,14 @@ export async function checkTheoryFig({ build, ok }) {
   const C = T('figCheck.js');
   const figs = [L.anatomyFig(), L.linesFig(), L.sumFig(0), L.offsetGainFig(), P.visitsFig(), P.runTermFig(), B.weightsFig(), B.carryFig(), N.allanFig(), A.rampFig(A.RAMP_DEFAULT)];
   const ms = performance.now() - t0;
+  // T1b: ranks 11–20.
+  const t1 = performance.now();
+  const S = T('fullscaleFig.js');
+  figs.push(L.dacAdcFig(), L.nonMonoFig(), P.blocksFig(), P.normaliseFig(), P.topBitFig(), N.resolutionFig(), A.sineFig(), A.steppedFig(), S.bit0Fig(), S.lsbDefFig());
+  const ms2 = performance.now() - t1;
   writeFigRef(build);
   const python = findPython();
-  console.log(`\ntheory figures (T1a): ${figs.length} figures' data in ${ms.toFixed(1)} ms (modules loaded and computed once)${python ? ` (numpy ${python.numpy})` : ' (Python with numpy not found: the comparison with ref.py is skipped)'}`);
+  console.log(`\ntheory figures (T1a, T1b): ${figs.length} figures' data in ${ms.toFixed(1)} + ${ms2.toFixed(1)} ms (modules loaded and computed once)${python ? ` (numpy ${python.numpy})` : ' (Python with numpy not found: the comparison with ref.py is skipped)'}`);
   for (const f of figs) {
     const p = C.figProblems(f);
     ok(p.length === 0, `${f.id}: ${p.slice(0, 3).join('; ')}`);
@@ -153,6 +159,30 @@ export async function checkTheoryFig({ build, ok }) {
     console.log(`    numpy (ref.py adc) on ramp: ${cases.length} slider positions, worst relative difference ${worst.toExponential(2)}`);
     for (const row of rows) console.log(`      ${row}`);
     ok(worst <= 1e-9, `ramp: TS and numpy differ by ${worst.toExponential(2)}`);
+  }
+
+  // T1b: sine through ref.py adc (IEEE 1241 eq. 27): the levels, the sine's amplitude and centre, the terminal DNL, and
+  // the ideal counts (the arcsine CDF of that sine) recomputed here from numpy's amplitude and centre.
+  const sd = A.sineData();
+  const sf = A.sineFig();
+  const sIn = join(outDir, 'sine.in.json');
+  const sOut = join(outDir, 'sine.ref.json');
+  writeFileSync(sIn, JSON.stringify({ cases: [{ name: 'sine', kind: 'sine', counts: sf.series.counts }] }));
+  r = spawnSync(python.py, [join(here, 'ref.py'), 'adc', sIn, sOut], { encoding: 'utf8' });
+  if (ok(r.status === 0 && existsSync(sOut), `ref.py adc failed on the sine figure: ${r.stderr}`)) {
+    const c = JSON.parse(readFileSync(sOut, 'utf8')).cases[0];
+    const M = sf.series.counts.length;
+    const S = sf.series.counts.reduce((p, x) => p + x, 0);
+    const a = c.sine.amplitude;
+    const cc = c.sine.centre;
+    const cdf = (x) => (x <= cc - a ? 0 : x >= cc + a ? 1 : 0.5 + Math.asin((x - cc) / a) / Math.PI);
+    const ideal = Array.from({ length: M }, (_, k) => S * ((k === M - 1 ? 1 : cdf(k + 0.5)) - (k === 0 ? 0 : cdf(k - 0.5))));
+    const dnl = Array.from({ length: M - 2 }, (_, i) => (sd.levels[i + 2] - sd.levels[i + 1]) / ((sd.levels[M - 1] - sd.levels[1]) / (M - 2)) - 1);
+    const d = Math.max(
+      relDiff(Array.from(sd.levels).slice(1), c.t), relDiff([sd.amplitude, sd.centre], [a, cc]), relDiff(dnl, c.terminal.dnl, M), relDiff(sf.series.ideal, ideal, 1),
+    );
+    console.log(`    numpy (ref.py adc) on sine: ${M} codes, ${S} samples, A ${a.toFixed(3)} C ${cc.toFixed(3)} LSB, worst relative difference ${d.toExponential(2)}`);
+    ok(d <= 1e-9, `sine: TS and numpy differ by ${d.toExponential(2)}`);
   }
 }
 

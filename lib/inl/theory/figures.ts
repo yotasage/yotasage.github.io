@@ -9,6 +9,10 @@
 
 export type FigTopic = 'lines' | 'pooling' | 'runs' | 'bits' | 'allan' | 'adc' | 'fullscale';
 
+/** T1b: the module of lib/inl/theory/ that holds a figure's data; it exports `<id>Fig` (and, for a slider, its
+ *  positions), so the page can load each module as a lazy chunk of its own. */
+export type FigModule = 'linesFig' | 'poolFig' | 'bitsFig' | 'noiseFig' | 'adcFig' | 'fullscaleFig';
+
 export interface TheoryFig {
   id: string;
   topic: FigTopic;
@@ -23,12 +27,17 @@ export interface TheoryFig {
   /** The step that draws it, and the one that writes its data. */
   page: 'T2' | 'T3' | 'T4' | 'T5';
   data: 'T1a' | 'T1b';
+  /** The module with the data function `<id>Fig`. */
+  mod: FigModule;
 }
+
+const MODULE_OF: Readonly<Record<FigTopic, FigModule>> = { lines: 'linesFig', pooling: 'poolFig', runs: 'poolFig', bits: 'bitsFig', allan: 'noiseFig', adc: 'adcFig', fullscale: 'fullscaleFig' };
 
 const F = (id: string, topic: FigTopic, rank: number, no: number, after: string, panels: number, interactive = false): TheoryFig => ({
   id, topic, rank, no, after, interactive, panels,
   page: rank <= 3 ? 'T2' : rank <= 8 ? 'T3' : rank <= 14 ? 'T4' : 'T5',
   data: rank <= 10 ? 'T1a' : 'T1b',
+  mod: MODULE_OF[topic],
 });
 
 /** The twenty figures in reading order. */

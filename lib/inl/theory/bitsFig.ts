@@ -5,7 +5,7 @@
  * `carrySteps`.
  */
 
-import { dacLevels, linearityTruth, type DacSpec } from '../synth';
+import { dacLevels, linearityTruth, type DacSpec } from '../synthBase';
 import {
   barsPath, circle, codeAxis, heldPath, keysOf, linAxis, linePath, PLOT, pathItem, text, val, xScale, yScale,
   type FigData, type Item, type Panel, type Rect,

@@ -4,14 +4,21 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { rampFig, RAMP_DEFAULT } from './adcFig';
+import * as adcMod from './adcFig';
+import { rampFig, RAMP_DEFAULT, sineFig, steppedFig } from './adcFig';
+import * as bitsMod from './bitsFig';
 import { carryFig, weightsFig } from './bitsFig';
 import { figProblems } from './figCheck';
 import { FIG_BY_ID, figDomId, figNumbers, figRefIds, THEORY_FIGS } from './figures';
 import { figCanon, type FigData } from './frame';
-import { anatomyFig, linesFig, offsetGainFig, SUM_SLIDER, sumFig } from './linesFig';
-import { allanFig } from './noiseFig';
-import { runTermFig, visitsFig } from './poolFig';
+import * as fullscaleMod from './fullscaleFig';
+import { bit0Fig, lsbDefFig } from './fullscaleFig';
+import * as linesMod from './linesFig';
+import * as noiseMod from './noiseFig';
+import * as poolMod from './poolFig';
+import { anatomyFig, dacAdcFig, linesFig, nonMonoFig, offsetGainFig, SUM_SLIDER, sumFig } from './linesFig';
+import { allanFig, resolutionFig } from './noiseFig';
+import { blocksFig, normaliseFig, runTermFig, topBitFig, visitsFig } from './poolFig';
 
 test('registry: twenty figures, ranks 1–20, numbers 1–20 in reading order, at least one per topic', () => {
   assert.equal(THEORY_FIGS.length, 20);
@@ -28,6 +35,11 @@ test('registry: twenty figures, ranks 1–20, numbers 1–20 in reading order, a
     else assert.match(f.after, new RegExp(`^${f.topic}\\.p\\d(\\+eq)?$`), `${f.id} follows a paragraph of its topic`);
     assert.ok(!figDomId(f.id).startsWith('inl-theory-'));
   }
+});
+
+test("every figure's module exports its data function <id>Fig", () => {
+  const mods: Record<string, Record<string, unknown>> = { linesFig: linesMod, poolFig: poolMod, bitsFig: bitsMod, noiseFig: noiseMod, adcFig: adcMod, fullscaleFig: fullscaleMod };
+  for (const f of THEORY_FIGS) assert.equal(typeof mods[f.mod][`${f.id}Fig`], 'function', `${f.mod}.${f.id}Fig`);
 });
 
 test('figNumbers: reading order over nested block lists, unknown and repeated figures left out', () => {
@@ -53,15 +65,32 @@ const HASHES: Record<string, string> = {
   allan: 'b4a69db74885f86073041a7ab7f84162b589c0376929fc0a590fceab43a643f7',
   ramp: '71b97f38bcf5088c3510b7b8638d11ba3dc66666e62568d7502cf785890e2dce',
   'ramp-1e6': '2993cd52e5baafff2f5fa3066633fec862e3b707f7122abc2bee42c7b61b2a3c',
+  // T1b: ranks 11–20.
+  dacAdc: 'a45fdb9c789b89d519d581f17e6046b3e58e4023941070365fe12a121ab2d546',
+  nonMono: '975e25c02face69dd92dc21a5d8d69f817c2885ae8aa886bbd65e43922bd4f2c',
+  blocks: '9ddb39f895b2dfa51e3f1f3f63d7b93a43abbc1167a2d4130646e7effe4a062d',
+  normalise: 'ab787b4ee066e3e632bd9793474ab313d32bcc838e6692506bfcfb7337a4d695',
+  topBit: 'da40604ba31516cc44d148c2a4744a5d5bbc14e73b439bd0709766eabce419a6',
+  resolution: '24f6706c6c3d178d1cc70f08f8e2c51811a37adbbae0bb5de133b693ba59d1fd',
+  sine: 'db73b97896cf0c305a1167b31590e9839cd50a9089eba7e23e1c60a194ff55e4',
+  stepped: '5500731fea03440764bf21ffd1c104900366b00fffb6c2deb8ad1ce29878cfca',
+  bit0: '5cb7c1ca70be608093d0131712ea953f0874a66a77cea25d65ebae92e23f4c30',
+  lsbDef: '8a193e16779e22a457fb3ae022a7ca0930db44cf2f6296ac7980e424a3478e0d',
 };
 
-test('one hash per figure of its data rounded to 1e-9, every item inside the view box', () => {
+test('one hash per figure (all twenty) of its data rounded to 1e-9, every item inside the view box', () => {
   const t0 = performance.now();
   const figs: Record<string, FigData> = {
     anatomy: anatomyFig(), lines: linesFig(), sum: sumFig(SUM_SLIDER.value), offsetGain: offsetGainFig(), visits: visitsFig(), runTerm: runTermFig(),
     weights: weightsFig(), carry: carryFig(), allan: allanFig(), ramp: rampFig(RAMP_DEFAULT),
   };
   const ms = performance.now() - t0;
+  const t1 = performance.now();
+  Object.assign(figs, {
+    dacAdc: dacAdcFig(), nonMono: nonMonoFig(), blocks: blocksFig(), normalise: normaliseFig(), topBit: topBitFig(), resolution: resolutionFig(), sine: sineFig(), stepped: steppedFig(),
+    bit0: bit0Fig(), lsbDef: lsbDefFig(),
+  });
+  const ms2 = performance.now() - t1;
   figs['sum-1.35'] = sumFig(-1.35);
   figs['ramp-1e6'] = rampFig(6);
   const got: Record<string, string> = {};
@@ -69,11 +98,15 @@ test('one hash per figure of its data rounded to 1e-9, every item inside the vie
     assert.deepEqual(figProblems(f), [], k);
     assert.ok(f.keys.length > 0, `${k} has words`);
     assert.ok(FIG_BY_ID.has(f.id));
+    // T1b: a label's word key is never also an axis's or a panel title's (one word cannot serve both).
+    const frameKeys = new Set(f.panels.flatMap((p) => [p.key, ...p.plots.flatMap((pl) => [pl.x?.key, pl.y.key])]).filter(Boolean));
+    for (const p of f.panels) for (const it of p.items) if (it.t === 'text' && it.key) assert.ok(!frameKeys.has(it.key), `${k}: label key ${it.key} is also an axis or title key`);
     got[k] = createHash('sha256').update(figCanon(f)).digest('hex');
   }
   const bad = Object.keys(HASHES).filter((k) => got[k] !== HASHES[k]);
   if (bad.length) console.log(`figure hashes on Node ${process.versions.node} (V8 ${process.versions.v8}):\n${JSON.stringify(got, null, 2)}`);
   assert.deepEqual(bad, [], 'a figure\'s data differs from its hash');
   // Timed for the notes (D72: under 30 ms on the workstation's first render), not asserted: CI runners vary.
-  console.log(`the ten figures' data on first use: ${ms.toFixed(1)} ms`);
+  console.log(`the data on first use: ranks 1–10 ${ms.toFixed(1)} ms, ranks 11–20 ${ms2.toFixed(1)} ms`);
+  assert.equal(Object.keys(figs).length, 22, 'all twenty figures and two slider positions hashed');
 });
