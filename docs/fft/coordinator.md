@@ -366,3 +366,11 @@ change); `leaderDash` agreed and in; INL's BL461 (ExportSetupFields.tsx's Height
   the example generators off the first load; npm test 1154 pass, check 487 PASS 1 XFAIL, ui whole 531 PASS 0 FAIL,
   B-JS 249.8 kB, B-START 669 ms. The agent reached ~320k tokens (one whole ui run, but many area runs). Opening on an
   empty page makes no undo entry.
+- 2026-12-10: **X1b-1b** done (`bd5f4b17`, [notes-X1b-1b.md](notes-X1b-1b.md)): recent files on the start screen,
+  every file kept as a Blob, thumbs, big files re-read on restore, v1 recent code gone; npm test 1154 pass, check 487
+  PASS 1 XFAIL, ui whole 542 PASS 1 FAIL (axe's label mismatch on a recent item, fixed; start + a11y 87 PASS), B-JS
+  250.0 kB, B-START 457 ms. `npm run verify` never passed as one run: its `npm test` stage failed on timing tests
+  outside the step (the plotter's `sliced.test.ts`, `lib/waveforms` `handoffProgress.test.ts`) with the CPU at
+  88–100 % from other sessions; check:repo and build:export passed alone. The coordinator's check after it, at 100 %
+  CPU, failed FIG-T once (38.9 ms against 30; the whole check 26 s instead of 10): load, rerun quiet. The agent stopped
+  at 220k tokens with the work uncommitted and was resumed; it ended at ~257k.
