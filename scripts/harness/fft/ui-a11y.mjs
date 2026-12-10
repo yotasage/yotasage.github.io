@@ -455,6 +455,11 @@ async function walkInventory(browser, base) {
         const k0 = await keyOf(page);
         if (k0 && !reached.has(k0)) reached.set(k0, 'the Export dialog');
         await tabWalk(page, 'the Export dialog', reached, { inside: (f) => f.region === 'export', max: 60 });
+        // E2c-2: Report (PDF) by Enter, its paper walked, then back to PNG.
+        await press(page, '[data-testid=fft-export-fmt-report-pdf]');
+        await page.waitForSelector('[data-testid=fft-export-report][data-preview=ready]:not([data-file=""])', { timeout: 60_000 });
+        await tabWalk(page, 'the Export dialog at Report (PDF)', reached, { inside: (f) => f.region === 'export', max: 60 });
+        await press(page, '[data-testid=fft-export-fmt-png]');
         await page.focus('[data-testid=fft-export-close]');
         await page.keyboard.press('Escape');
         await page.waitForSelector('[data-testid=fft-export-dialog]', { state: 'detached', timeout: 5000 });

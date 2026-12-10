@@ -31,8 +31,14 @@
  * `initial` (a card's link, or the format chosen last: ./exportRequest.ts). BL336: with no choice stored the caption
  * is on where it fits whole and off at a size that would cut it in PNG, SVG, PDF and the bundle, with a note saying
  * so; a press of the switch is stored and wins at every size.
+ *
+ * E2c-2 (docs/fft/notes-E2c-2.md): Report (PDF) and Report (HTML) first in the Data group: ./ExportReport.tsx, a chunk
+ * of its own loaded when one is chosen, makes the file as a wait with its share (Cancel stops it; Download then makes
+ * it again), shows its preview and the paper; the dialog saves it as `<data>_report.pdf` or `.html` and copies the
+ * HTML's text.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import dynamic from 'next/dynamic';
 import '../../../lib/ui/i18nRegister/plotterExport';
 import '../../../lib/ui/i18nRegister/fftExport';
 import { useI18n, type TFunc } from '../../../lib/ui/i18n';
@@ -44,8 +50,6 @@ import { captionLayout, wrapCaption } from '../../../lib/plotter/scene/caption';
 import { type ParityFormat, featureKey, figureFeatures, parityNotes, reasonKey } from '../../../lib/plotter/scene/parity';
 import { type ExportSetup, type SetupLayout, formatSize, loadSetup, saveSetup } from '../../../lib/plotter/exportPresets';
 import { triggerDownload } from '../../../lib/plotter/exportBasics';
-import { setProgressSink } from '../../../lib/plotter/worker/sliced';
-import type { Steps } from '../../../lib/plotter/scene/steps';
 import { fftWaits } from '../../../lib/fft/waits';
 import { shownWaits, SHOW_AFTER_MS, type Wait, type WaitHandle } from '../../../lib/waits/registry';
 import { estimateTimeLeft } from '../../../lib/waits/timeLeft';
@@ -53,12 +57,25 @@ import ExportSetupFields from '../../Plotter/ExportSetupFields';
 import { useLatest } from '../../Plotter/useHostExport';
 import { IconCheck, IconCopy, IconDownload, IconX } from '../../Plotter/PlotterIcons';
 import { useDialogFocus } from '../useDialogFocus';
+import { useWaitNow } from '../FftWait';
 import ExportCaption from './ExportCaption';
 import { loadCaptionChoice, saveCaptionChoice } from './captionSetting';
 import { DATA_FORMATS, DataPreview, compareOff, dataFile, type DataFile } from './ExportData';
-import { compareResults, isDataFormat, lastExport, subscribeCompare, type DataFormat, type ExportFormat } from './exportRequest';
+import { compareResults, isDataFormat, isReportFormat, lastExport, subscribeCompare, type DataFormat, type ExportFormat } from './exportRequest';
+import { waited } from './waited';
+import { FftLazyLoading } from '../lazy';
+import type ExportReportComponent from './ExportReport';
+import type { ReportFile } from './ExportReport';
 import styles from '../../../styles/Plotter.module.css';
 import x from '../../../styles/FftExport.module.css';
+
+/** E2c-2: the report's part, a chunk of its own (with "module": "node16" TypeScript wants an extension Turbopack does
+ *  not resolve: ../lazy.tsx). */
+const ExportReport = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./ExportReport') as Promise<{ default: typeof ExportReportComponent }>,
+  { ssr: false, loading: () => <FftLazyLoading /> },
+);
 
 /** The formats in the grid's order. */
 const FORMATS: readonly FigureFormat[] = ['png', 'svg', 'pdf', 'bundle', 'tikz', 'mpl'];
@@ -81,46 +98,15 @@ const pointsOf = (r: AnalysisResult): number => Math.max(1, r.spectrum.freqs.len
 /** What the figure is built from: its size in units, the text size and the points per unit. */
 const keyOf = (l: SetupLayout): string => `${l.widthU}|${l.heightU}|${l.textSize}|${l.ptPerUnit}`;
 
-class Cancelled extends Error {
-  code = 'cancelled';
-}
-
-/** `g` with `reportProgress` pointed at `wait` around each step; throws `Cancelled` once the wait was cancelled. */
-function* waited<T>(g: Steps<T>, wait: { progress(done: number | null): void; readonly cancelled: boolean }): Steps<T> {
-  // At most one report per percent (each is a change of the page's waits).
-  let last = -1;
-  const sink = (f: number) => {
-    if (f - last < 0.01 && f < 1) return;
-    last = f;
-    wait.progress(f);
-  };
-  for (;;) {
-    if (wait.cancelled) throw new Cancelled('cancelled');
-    const was = setProgressSink(sink);
-    let s: IteratorResult<void | PromiseLike<unknown>, T>;
-    try {
-      s = g.next();
-    } finally {
-      setProgressSink(was);
-    }
-    if (s.done === true) return s.value;
-    yield s.value;
-  }
-}
-
 /** The dialog's own waits (kind `export`), with a clock that ticks while one runs (the time left counts down). */
 function useExportWaits(): { wait: Wait | null; now: number } {
   const [list, setList] = useState<readonly Wait[]>(() => fftWaits.list());
   useEffect(() => fftWaits.subscribe(() => setList(fftWaits.list())), []);
-  const mine = list.filter((w) => w.what.kind === 'export');
-  const [now, setNow] = useState(0);
+  const mine = useMemo(() => list.filter((w) => w.what.kind === 'export'), [list]);
   const on = mine.length > 0;
-  useEffect(() => {
-    if (!on) return undefined;
-    setNow(performance.now());
-    const id = window.setInterval(() => setNow(performance.now()), 250);
-    return () => window.clearInterval(id);
-  }, [on]);
+  // E2c-2: the status line's clock (../FftWait.tsx), which also ticks the moment a wait reaches 150 ms: with a tick
+  // every 250 ms alone, a report's file of 150 to 250 ms (its chunk and the file together) showed nothing.
+  const now = useWaitNow(on, mine);
   return { wait: on ? (shownWaits(mine, Math.max(now, performance.now()), SHOW_AFTER_MS)[0] ?? null) : null, now };
 }
 
@@ -161,6 +147,13 @@ export default function ExportDialog({ result, view, words, plotTheme, base, ini
   // The figure's format: the chosen one, or the last figure format while a Data format is chosen.
   const [figFmt, setFigFmt] = useState<FigureFormat>(() => (isDataFormat(initial) ? 'png' : initial));
   const data = isDataFormat(format) ? format : null;
+  // E2c-2: the report's file (./ExportReport.tsx makes it), and a count the dialog raises to make it again.
+  const report = isReportFormat(format) ? format : null;
+  const [reportFile, setReportFile] = useState<ReportFile | null>(null);
+  const [again, setAgain] = useState(0);
+  // When the report was asked for (its chunk may still be loading): its file's wait counts from there, so a chunk and
+  // a file each under 150 ms but together longer still show their wait.
+  const askedAt = useRef(isReportFormat(initial) ? performance.now() : 0);
   useEffect(() => {
     lastExport.format = format;
   }, [format]);
@@ -170,6 +163,7 @@ export default function ExportDialog({ result, view, words, plotTheme, base, ini
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [compareWhy]);
   const pick = (f: ExportFormat) => {
+    if (isReportFormat(f) && f !== format) askedAt.current = performance.now();
     setFormat(f);
     if (!isDataFormat(f)) setFigFmt(f);
   };
@@ -292,7 +286,7 @@ export default function ExportDialog({ result, view, words, plotTheme, base, ini
   // file's), then shown, downloaded and copied as it is.
   const [made, setMade] = useState<{ fmt: DataFormat; file: DataFile | null; compare: readonly AnalysisResult[] | null; at: Date } | null>(null);
   useEffect(() => {
-    if (!data) return undefined;
+    if (!data || isReportFormat(data)) return undefined;
     const w = fftWaits.begin({ kind: 'export', name: t('fft.export.waitData', { format: label(data) }), format: data });
     const id = window.setTimeout(() => {
       try {
@@ -333,10 +327,11 @@ export default function ExportDialog({ result, view, words, plotTheme, base, ini
   };
 
   const copyText = async () => {
-    if (running.current || !file) return;
+    const text = report ? reportFile?.text : file?.text;
+    if (running.current || typeof text !== 'string') return;
     setStatus(null);
     try {
-      await navigator.clipboard.writeText(file.text);
+      await navigator.clipboard.writeText(text);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -344,7 +339,24 @@ export default function ExportDialog({ result, view, words, plotTheme, base, ini
     }
   };
 
+  /** E2c-2: the report's file as made, or (after a cancel or a failure) made again. */
+  const saveReport = () => {
+    if (running.current) return;
+    setStatus(null);
+    if (!reportFile) {
+      setAgain((n) => n + 1);
+      return;
+    }
+    try {
+      triggerDownload(reportFile.blob, reportFile.filename, reportFile.mime);
+      setStatus({ kind: 'ok', text: t('fft.export.saved', { file: reportFile.filename }) });
+    } catch (err) {
+      failed(err);
+    }
+  };
+
   const download = async () => {
+    if (report) return saveReport();
     if (data) return saveData();
     if (running.current || !figOk) return;
     running.current = true;
@@ -526,7 +538,10 @@ export default function ExportDialog({ result, view, words, plotTheme, base, ini
           </div>
 
           <div className={styles.exportPreviewCol}>
-            {data && <DataPreview file={file} t={t} />}
+            {data && !report && <DataPreview file={file} t={t} />}
+            {report && (
+              <ExportReport fmt={report} result={result} view={view} words={words} plotTheme={plotTheme} setup={setup} again={again} askedAt={askedAt.current} onFile={setReportFile} onError={failed} />
+            )}
             <div className={styles.exportPreviewFrame} style={data ? HIDE : undefined}>
               <canvas ref={canvas} className={styles.exportPreviewCanvas} role="img" aria-label={t('fft.export.preview')} data-testid="fft-export-preview" />
             </div>
@@ -545,11 +560,13 @@ export default function ExportDialog({ result, view, words, plotTheme, base, ini
         </div>
 
         <div className={styles.modalFooter}>
-          <button type="button" className={styles.toolBtn} onClick={copyPng} disabled={busy || (data ? !file : !figOk)} data-testid="fft-export-copy">
-            {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
-            {copied ? t('fft.export.copied') : t(data ? 'fft.export.copyText' : 'fft.export.copyPng')}
-          </button>
-          <button type="button" className={`${styles.toolBtn} ${styles.toolBtnPrimary}`} onClick={download} disabled={busy || (data ? !file : !figOk)} data-testid="fft-export-download">
+          {report !== 'report-pdf' && (
+            <button type="button" className={styles.toolBtn} onClick={copyPng} disabled={busy || (report ? !reportFile : data ? !file : !figOk)} data-testid="fft-export-copy">
+              {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
+              {copied ? t('fft.export.copied') : t(data ? 'fft.export.copyText' : 'fft.export.copyPng')}
+            </button>
+          )}
+          <button type="button" className={`${styles.toolBtn} ${styles.toolBtnPrimary}`} onClick={download} disabled={busy || (report ? !reportFile && status?.kind !== 'error' : data ? !file : !figOk)} data-testid="fft-export-download">
             <IconDownload size={13} />
             {busy ? t('fft.export.working') : t('fft.export.download')}
           </button>

@@ -26,6 +26,7 @@ the screen. Phone budgets: Chromium's mobile emulation with 4× CPU slowdown.
 | B-JS | First-load JavaScript of `/fft/main` (compressed) | — | ≤ 251.5 kB (S1c's 335.3 − 25 %, set by P2); a plain PASS/OVER since U5c |
 | B-PHONE | Pan frame time on the phone: since U5b-1 a two-finger pan (two touch pointers dispatched on the canvas, one move each per frame; `driveTouchPan`) at 390 px and 4× CPU, before it the hover | 2^16-point DFT | p95 ≤ 16 ms |
 | B-EXPORT | SVG and PDF of a 2^20-point spectrum (1600 px once U2/E1 add a size setting) | — | ≤ 1 s, no main-thread task over 50 ms, wait shown (D32) |
+| B-EXPORT (report, note row `B-EXPORT-REPORT`) | E2c-2: Report (PDF), then Report (HTML), of a 2^20-point spectrum on a fresh page, from the format's click to the file made (the first also loads the report's chunk, pdf-lib and STIX Two) | tone 2^20, DFT | ≤ 1 s, no main-thread task over 50 ms, a wait shown when the span passes 250 ms (none under 140 ms) |
 | B-COMPARE | Four 1 M-sample datasets overlaid with the shared setup | `tone-*` | each analysis in the worker; no task over 50 ms |
 
 ## 2. Memory and work rules

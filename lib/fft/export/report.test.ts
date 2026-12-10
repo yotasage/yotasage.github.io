@@ -105,6 +105,31 @@ describe('report HTML (E2b)', () => {
     assert.match(reportHtml(model(r), pageWords('en', new Set()), '', 'letter'), /@page \{ size: letter portrait/);
   });
 
+  it('BL339: given the PDF\'s fit, hides the rows it cut in print only, with its pointer line, and prints the figure as tall as the PDF\'s less the footer', () => {
+    const t = pageWords('en', new Set());
+    const two = analyseTones('two.csv', { twoToneMode: true }, [1, 1]);
+    const m = model(two);
+    const L = reportLayout(m, t, 'a4', MEASURE, 'serif');
+    assert.ok(L.cut.harmonics > 0);
+    const tw = PAPER.a4.w - 2 * REPORT_MARGIN;
+    const html = reportHtml(m, t, '', 'a4', { cut: L.cut, figure: L.figure.h / tw });
+    const plain = reportHtml(m, t, '', 'a4');
+    // Every row keeps its cell (a reader of the cells sees all of them); the cut ones carry the print-only class.
+    const cells = (h: string) => (h.match(/data-k="harm\/\d+\/level"/g) ?? []).length;
+    assert.equal(cells(html), m.harmonics.rows.length);
+    assert.equal(cells(plain), m.harmonics.rows.length);
+    assert.equal((html.match(/<tr class="cut">/g) ?? []).length, L.cut.harmonics + L.cut.spurs);
+    assert.doesNotMatch(plain, /class="cut"|class="more"/);
+    // The pointer line: the PDF's words, shown in print only, with no key.
+    assert.ok(html.includes(`<p class="more">${xmlText(moreRows(t, L.cut.harmonics))}</p>`));
+    assert.match(html, /\.more \{ display: none; \}/);
+    assert.match(html, /@media print \{[^]*\.cut \{ display: none; \}[^]*\.more \{ display: block;/);
+    // The figure: the PDF's height over the text width, on the 182 mm of A4's print, less 10 mm.
+    const mm = Number(/figure svg \{ max-height: ([\d.]+)mm; \}\n {2}\.cut/.exec(html)?.[1]);
+    assert.ok(Math.abs(mm - Math.max(0.25 * 182, (L.figure.h / tw) * ((PAPER.a4.w * 25.4) / 72 - 28) - 10)) < 0.06, `${mm} mm`);
+    assert.match(plain, /figure svg \{ max-height: 95mm; \}/);
+  });
+
   it('inlines the figure export\'s SVG, with no script and no request', async () => {
     const t = pageWords('en', new Set());
     const fig: ReportFigure = { result: r, view: VIEW, words: t as ReportFigure['words'], theme: 'auto', setup: defaultSetup() };

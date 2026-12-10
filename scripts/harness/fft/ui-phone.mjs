@@ -13,6 +13,7 @@
 // X2d-2: the walk opens the plot's one "Auto · n" chip and a choice in its list, where the 1440 inventory's chips
 // (`fft-auto-chip-*`) are reached; the Setup fields' Auto marks are reached in Data & Setup.
 import { check, closeArea, closeExport, idle, note, openArea, openExport, openMenu, openMore, openSheet, openSheetId, phoneView, pick, stored, waitFor } from './ui-lib.mjs';
+import { reportPhone } from './ui-report-files.mjs';
 import { CONDITIONS, DOCK_TABS, VIEWS, controlsInPage, deskInventory, expandSections } from './ui-onehome.mjs';
 import { CHECK_IDS } from './ui-numbers.mjs';
 
@@ -327,6 +328,11 @@ async function reach(page, want) {
   // E1d-2: the Export dialog, a sheet at this width, opened from More.
   await openExport(page);
   await take('More, the Export dialog');
+  // E2c-2: the report's paper, with Report (PDF) chosen in the sheet.
+  await page.locator('[data-testid=fft-export-fmt-report-pdf]').click();
+  await page.waitForSelector('[data-testid=fft-export-report][data-preview=ready]:not([data-file=""])', { timeout: 60_000 });
+  await take('More, the Export dialog at Report (PDF)');
+  await page.locator('[data-testid=fft-export-fmt-png]').click();
   await closeExport(page);
   await openMenu(page, 'fft-view-menu');
   await take('view menu');
@@ -451,6 +457,9 @@ async function exportSheet(browser, base, lang) {
       && m.frame.l >= 0 && m.frame.r <= m.w + 0.5 && m.frame.h >= 290 && m.scrolls && foot && smallHere.length === 0 && m.title === (lang === 'nb' ? 'Eksporter' : 'Export');
     check(A, `the Export dialog at 390×844 in ${lang === 'nb' ? 'Norwegian' : 'English'}: a sheet at the bottom across the whole width, scrolling inside, nothing wider than the screen or sideways (the preview's frame too), every target 40 px, the footer reached`,
       ok, `sheet ${Math.round(m.l)}–${Math.round(m.r)} of ${m.w}, bottom ${Math.round(m.b)} of ${m.h}; its parts ${Math.round(m.left)}–${Math.round(m.right)}; page +${m.page}; sideways inside ${m.inner.join(', ') || 'none'}; preview frame ${Math.round(m.frame.l)}–${Math.round(m.frame.r)}, ${Math.round(m.frame.h)} px high; body scrolls ${m.scrolls}; footer in view ${foot}; small ${smallHere.join(', ') || 'none'}; title "${m.title}"`);
+    // E2c-2: the report formats and their previews in the sheet (ui-report-files.mjs).
+    const rp = await reportPhone(page, lang);
+    check(A, `the Export sheet at 390×844 in ${lang === 'nb' ? 'Norwegian' : 'English'} with Report (PDF) and Report (HTML): first in the Data group, the preview and every part no wider than the screen, nothing sideways, the paper's buttons 40 px`, rp.ok, rp.detail);
     await closeExport(page);
   } finally {
     await closeArea(`${A}-export-${lang}`, context, page);

@@ -5,21 +5,41 @@
 // shows it, without its caption, as the figure export's own SVG (lib/fft/plot/figureExport.ts, already escaped by the
 // plotter's writer) inlined. Every other string goes through the plotter's `xmlText` / `xmlAttr`. Every shown cell
 // carries `data-k`, its canonical key (scripts/harness/fft/read-exports.mjs), so a reader finds each one. The print CSS
-// sets the chosen paper; the HTML is never cut (every row is in it).
+// sets the chosen paper; the HTML is never cut on screen (every row is in it). BL339 (E2c-2): given the PDF's fit
+// (`ReportPrint`: the rows its layout left out and its figure's height), the print CSS keeps one page the same way: the
+// rows after the PDF's cut are hidden in print only, the PDF's "n more rows in the CSV and JSON files" line is shown in
+// print only (no `data-k`: a reader of the cells sees every row), and the figure is as tall as the PDF's.
 
 import type { Words } from '../resultsWords';
 import { xmlAttr, xmlText } from '../../plotter/escape';
 import { awaitStep, type Steps } from '../../plotter/scene/steps';
 import { exportFigureOf, exportLayout, figureFileSteps } from '../plot/figureExport';
 import type { ResultsModel } from './reportModel';
-import { headingRows, reportFooter } from './reportLayout';
+import { headingRows, moreChecks, moreRows, reportFooter, type ReportCut } from './reportLayout';
 import { FIGURE_RATIO, PAPER, REPORT_MARGIN, reportFigureSetup, type ReportPaper } from './reportParts';
 import type { ReportFigure } from './reportPdf';
 
 /** The policy: nothing fetched, nothing run; inline style, data-URL images and fonts (the figure's). */
 export const REPORT_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'";
 
-const STYLE = (paper: ReportPaper) => `
+/** BL339: the PDF's fit, for the print CSS: the rows it left out and its figure's height over the text width. */
+export interface ReportPrint {
+  cut: ReportCut;
+  figure: number;
+}
+
+/** The printed text width in mm: the paper less the 14 mm margins. */
+const printWidthMm = (paper: ReportPaper) => ((PAPER[paper] ?? PAPER.a4).w * 25.4) / 72 - 28;
+
+/** BL339: the printed figure's height in mm: the PDF's, less the footer's 10 mm (the PDF sets its footer in the bottom
+ *  margin, the HTML's follows the tables), never under a quarter of the text width. */
+const PRINT_FOOTER_MM = 10;
+const printFigureMm = (paper: ReportPaper, ratio: number) => {
+  const w = printWidthMm(paper);
+  return Math.max(0.25 * w, Math.min(1, ratio) * w - PRINT_FOOTER_MM);
+};
+
+const STYLE = (paper: ReportPaper, print?: ReportPrint) => `
 @page { size: ${PAPER[paper].css} portrait; margin: 14mm; }
 :root { color-scheme: light; }
 * { box-sizing: border-box; }
@@ -45,11 +65,21 @@ td.sub, .look { color: #555; }
 .look { display: block; padding-left: 10pt; font-size: 8.5pt; }
 .tables { display: flex; flex-wrap: wrap; gap: 0 16pt; align-items: flex-start; }
 footer { margin-top: 10pt; padding-top: 3pt; border-top: 0.5pt solid #9a9a9a; color: #555; font-size: 8.5pt; }
+.more { display: none; }
 @media print {
   main { max-width: none; padding: 0; }
-  body { font-size: 9pt; }
-  table, .look, footer { font-size: 8pt; }
-  figure svg { max-height: 95mm; }
+  body { font-size: 9pt; line-height: 11.5pt; }
+  h1 { line-height: 21pt; margin: 0; }
+  h2 { line-height: 15pt; margin: 6pt 0 0; }
+  dl.meta { gap: 0 10pt; margin: 0 0 4pt; }
+  figure { margin: 0 0 2pt; }
+  table, .look, footer, .more { font-size: 8pt; line-height: 10.5pt; }
+  th, td { padding: 0 10pt 0 0; }
+  section > p { margin: 0; }
+  footer { margin-top: 6pt; break-inside: avoid; }
+  figure svg { max-height: ${print ? `${printFigureMm(paper, print.figure).toFixed(1)}mm` : '95mm'}; }
+  .cut { display: none; }
+  .more { display: block; margin: 1pt 0 0; color: #555; }
 }
 `;
 
@@ -61,7 +91,12 @@ const cell = (tag: string, key: string, text: string, cls = ''): string =>
  * The report as HTML from the model and the figure's SVG text (the figure export's own file; '' for none). `t` holds
  * the report's words and the tool's name.
  */
-export function reportHtml(m: ResultsModel, t: Words, figureSvg: string, paper: ReportPaper = 'a4'): string {
+export function reportHtml(m: ResultsModel, t: Words, figureSvg: string, paper: ReportPaper = 'a4', print?: ReportPrint): string {
+  // BL339: from row `keep` on, a row is the PDF's cut (hidden in print), and the pointer line follows its table.
+  const keep = (n: number, left: number) => n - Math.max(0, Math.min(n, left));
+  const cutCls = (i: number, k: number) => (i >= k ? ' class="cut"' : '');
+  const more = (text: string, left: number) => (left > 0 ? `<p class="more">${xmlText(text)}</p>` : '');
+  const cut = print?.cut ?? { harmonics: 0, spurs: 0, checks: 0 };
   const L: string[] = [];
   const title = t('fft.report.title');
   L.push(
@@ -73,7 +108,7 @@ export function reportHtml(m: ResultsModel, t: Words, figureSvg: string, paper: 
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta name="referrer" content="no-referrer">',
     `<title>${xmlText(`${title}: ${m.dataset}`)}</title>`,
-    `<style>${STYLE(paper)}</style>`,
+    `<style>${STYLE(paper, print)}</style>`,
     '</head>',
     '<body>',
     '<main>',
@@ -104,11 +139,12 @@ export function reportHtml(m: ResultsModel, t: Words, figureSvg: string, paper: 
   if (m.checks.rows.length === 0) L.push(cell('p', 'checks/none', m.checks.none));
   else {
     L.push('<ul>');
+    const kc = keep(m.checks.rows.length, cut.checks);
     m.checks.rows.forEach((c, i) => {
       const k = `check/${i + 1}`;
-      L.push(`<li>${cell('b', `${k}/level`, c.levelText)}<span>${cell('span', `${k}/text`, c.text)}${c.look ? cell('span', `${k}/look`, c.look, 'look') : ''}</span></li>`);
+      L.push(`<li${cutCls(i, kc)}>${cell('b', `${k}/level`, c.levelText)}<span>${cell('span', `${k}/text`, c.text)}${c.look ? cell('span', `${k}/look`, c.look, 'look') : ''}</span></li>`);
     });
-    L.push('</ul>');
+    L.push('</ul>', more(moreChecks(t, cut.checks), cut.checks));
   }
   L.push('</section>');
 
@@ -121,11 +157,12 @@ export function reportHtml(m: ResultsModel, t: Words, figureSvg: string, paper: 
     const fields: Field[] = ['name', ...(two ? (['order'] as const) : []), 'ideal', 'folded', 'zone', 'level', 'overlap'];
     const heads: Record<Field, string> = { name: hh.name, order: hh.order, ideal: hh.ideal, folded: hh.folded, zone: hh.zone, level: hh.level, overlap: hh.overlap };
     L.push('<table>', `<thead><tr>${fields.map((f) => `<th>${xmlText(heads[f])}</th>`).join('')}</tr></thead>`, '<tbody>');
+    const kh = keep(h.rows.length, cut.harmonics);
     h.rows.forEach((r, i) => {
       const text = { name: r.name.text, order: r.orderText.text, ideal: r.ideal.text, folded: r.folded.text, zone: r.zone.text, level: r.level.text, overlap: r.overlap.text };
-      L.push(`<tr>${fields.map((f) => cell('td', `harm/${i + 1}/${f}`, text[f])).join('')}</tr>`);
+      L.push(`<tr${cutCls(i, kh)}>${fields.map((f) => cell('td', `harm/${i + 1}/${f}`, text[f])).join('')}</tr>`);
     });
-    L.push('</tbody>', '</table>');
+    L.push('</tbody>', '</table>', more(moreRows(t, cut.harmonics), cut.harmonics));
   }
   L.push('</section>');
   const s = m.spurs;
@@ -134,11 +171,12 @@ export function reportHtml(m: ResultsModel, t: Words, figureSvg: string, paper: 
   else {
     const sh = s.heads;
     L.push('<table>', `<thead><tr>${[sh.label, sh.freq, sh.bin, sh.level].map((x) => `<th>${xmlText(x)}</th>`).join('')}</tr></thead>`, '<tbody>');
+    const ks = keep(s.rows.length, cut.spurs);
     s.rows.forEach((r, i) => {
       const k = `spur/${i + 1}`;
-      L.push(`<tr>${cell('td', `${k}/label`, r.label)}${cell('td', `${k}/freq`, r.freq.text)}${cell('td', `${k}/bin`, r.bin.text)}${cell('td', `${k}/level`, r.level.text)}</tr>`);
+      L.push(`<tr${cutCls(i, ks)}>${cell('td', `${k}/label`, r.label)}${cell('td', `${k}/freq`, r.freq.text)}${cell('td', `${k}/bin`, r.bin.text)}${cell('td', `${k}/level`, r.level.text)}</tr>`);
     });
-    L.push('</tbody>', '</table>');
+    L.push('</tbody>', '</table>', more(moreRows(t, cut.spurs), cut.spurs));
   }
   L.push('</section>', '</div>');
   L.push(cell('footer', 'report/footer', reportFooter(t)), '</main>', '</body>', '</html>', '');
@@ -151,13 +189,14 @@ const htmlFigurePt = (paper: ReportPaper) => {
   return { w, h: w * FIGURE_RATIO };
 };
 
-/** The report as HTML, in steps: the figure's SVG made by the figure export at the text width, then the page. */
-export function* reportHtmlSteps(model: ResultsModel, t: Words, fig: ReportFigure, paper: ReportPaper = 'a4'): Steps<string> {
+/** The report as HTML, in steps: the figure's SVG made by the figure export at the text width, then the page (`print`:
+ *  the PDF's fit, BL339). */
+export function* reportHtmlSteps(model: ResultsModel, t: Words, fig: ReportFigure, paper: ReportPaper = 'a4', print?: ReportPrint): Steps<string> {
   const { w, h } = htmlFigurePt(paper);
   const setup = reportFigureSetup(fig.setup, w, h);
   const figure = exportFigureOf(fig.result, { ...fig.view, tab: 'spectrum' }, fig.words, fig.theme, exportLayout(setup));
   const file = yield* figureFileSteps(figure, 'svg', 'report', setup);
   const svg = yield* awaitStep(file.blob.text());
   yield;
-  return reportHtml(model, t, svg, paper);
+  return reportHtml(model, t, svg, paper, print);
 }

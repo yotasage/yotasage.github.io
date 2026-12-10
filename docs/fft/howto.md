@@ -64,3 +64,21 @@ switches the plot to where they show; **Show** on a row takes you to that note's
 
 Notes are kept with your session in this browser and drawn in every export (PNG, SVG, PDF, TikZ, matplotlib). They are
 not part of the settings link.
+
+## Exporting
+
+**Export…** on the toolbar (Ctrl+E) opens one dialog with two groups. **Figure** saves the plot as you see it: PNG, SVG,
+a vector PDF, a publication bundle, TikZ or a Matplotlib script, at the size, text and font of the setup, with the
+conditions caption under it if you like. **Data** saves the analysis as a file, in the language the page is in:
+
+- **Report (PDF)** and **Report (HTML)**: one page with the spectrum as the page shows it, the conditions it was
+  measured with, the figures of merit, the checks, the harmonics (or the two-tone products) and the spurs. Choose the
+  paper, A4 or Letter; the choice is remembered. The preview is the page itself. When a long table does not fit, the
+  last rows are left out with a line saying how many, and they are in the CSV and JSON files. The HTML file holds every
+  row, fetches and runs nothing, and prints from the browser on the same one page as the PDF.
+- **Results CSV, JSON, LaTeX, Markdown**: every figure, harmonic, spur and check as the page shows it (CSV and JSON
+  also carry the raw numbers for scripts).
+- **Compare CSV, LaTeX**: the dock's Compare table, when it has two or more datasets.
+
+A file that takes a moment shows its progress and the time left, with **Cancel**; after a cancel, **Download** makes
+it again. Nothing you export leaves your device.

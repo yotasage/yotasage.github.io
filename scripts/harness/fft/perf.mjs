@@ -183,6 +183,32 @@ async function exportOpenTimed(page) {
   return { build, task: lt.max, prepared };
 }
 
+/**
+ * E2c-2: a report format chosen in the open dialog (a fresh page: its chunk, pdf-lib and STIX Two arrive first), from
+ * its click until its file is made (both timed in the page): `{ ms, task, shown }`, `shown` whether a wait was on screen (the dialog's wait row, the page's
+ * floating wait or the chunk's "Loading…"), watched by a MutationObserver (a slowed or busy page skips frames).
+ */
+async function reportTimed(page, fmt) {
+  await page.evaluate((f) => {
+    window.__rep = { wait: false, clickAt: 0, doneAt: 0 };
+    const sel = `[data-testid=fft-export-report][data-format=${f}]`;
+    const seen = () => {
+      if (document.querySelector('[data-testid=fft-export-wait], [data-testid=fft-wait][data-shown=true], [data-testid=fft-lazy-loading]')) window.__rep.wait = true;
+      if (!window.__rep.doneAt && document.querySelector(sel)?.dataset.file) window.__rep.doneAt = performance.now();
+    };
+    const mo = new MutationObserver(seen);
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true });
+    window.__repMo = mo;
+    // The click itself (Playwright's own checks before it are not the visitor's wait).
+    document.querySelector(`[data-testid=fft-export-fmt-${f}]`).addEventListener('click', () => { window.__rep.clickAt = performance.now(); }, { capture: true, once: true });
+  }, fmt);
+  await page.locator(`[data-testid=fft-export-fmt-${fmt}]`).click();
+  await page.waitForSelector(`[data-testid=fft-export-report][data-format=${fmt}]:not([data-file=""])`, { timeout: 60_000 });
+  const r = await page.evaluate(() => { window.__repMo?.disconnect(); return window.__rep; });
+  const lt = await longTasks(page, r.clickAt, r.doneAt);
+  return { ms: r.doneAt - r.clickAt, task: lt.max, shown: r.wait };
+}
+
 let shared = null;
 /** The run's page with the tone's 2^20-point DFT, made once per run for B-SETTING, B-HOVER and B-EXPORT. */
 async function tonePage() {
@@ -454,6 +480,28 @@ const ROWS = [
     },
   },
   {
+    // E2c-2: a note row of B-EXPORT for the one-page report (performance.md §1): on a fresh page, so the first report
+    // also loads its chunk, pdf-lib and the font. A span over 250 ms must show a wait, one under 140 ms none.
+    id: 'B-EXPORT-REPORT', fixture: 'tone 2^20, DFT; Report (PDF), then (HTML), fresh page', budget: '≤ 1 s, no task > 50 ms, wait shown', key: 'ms',
+    judge: (v) => v.ms <= 1000 && v.task <= 50 && v.waitOk === 1,
+    show: (v) => `PDF ${ms(v.pdf)} (task ${ms(v.pdfTask)}, wait ${v.pdfShown ? 'shown' : 'not shown'}), HTML ${ms(v.html)} (task ${ms(v.htmlTask)}, wait ${v.htmlShown ? 'shown' : 'not shown'}), from the format's click to the file made, its preview after; ${v.waitOk === 1 ? 'each wait as its span asks' : 'a span past 250 ms without its wait, or one under 140 ms with one'}; the PDF left ${v.cut} rows out`,
+    async measure() {
+      const p = await newPage({ downloads: true });
+      try {
+        const { page } = p;
+        await toneDft(page);
+        await openExport(page);
+        const d = await reportTimed(page, 'report-pdf');
+        const cut = await page.evaluate(() => (document.querySelector('[data-testid=fft-export-report]')?.dataset.cut ?? '').split(',').reduce((a, x) => a + (Number(x) || 0), 0));
+        const h = await reportTimed(page, 'report-html');
+        await page.locator('[data-testid=fft-export-fmt-png]').click();
+        await closeExport(page);
+        const ok = (x) => (x.ms > 250 ? x.shown : x.ms < 140 ? !x.shown : true);
+        return { ms: Math.max(d.ms, h.ms), task: Math.max(d.task, h.task), pdf: d.ms, pdfTask: d.task, pdfShown: d.shown ? 1 : 0, html: h.ms, htmlTask: h.task, htmlShown: h.shown ? 1 : 0, waitOk: ok(d) && ok(h) ? 1 : 0, cut };
+      } finally { await closePage(p); }
+    },
+  },
+  {
     id: 'B-COMPARE', fixture: '4 × tone 2^20 (perf-cmp)', budget: 'each analysis in the worker; no task > 50 ms', key: 'task',
     judge: (v) => v.task <= 50,
     show: (v) => `max task ${ms(v.task)} (${v.count} long, ${ms(v.total)} in all) opening the Compare dock tab and its overlays with 4 + the example (U1c-3a; was the Compare workspace)`,
@@ -478,7 +526,7 @@ const ROWS = [
 ];
 
 // The order the rows run in: the shared tone page's rows first, then the rest.
-const ORDER = ['B-SETTING', 'B-HOVER', 'B-PAN', 'B-EXPORT', 'B-WELCH', 'B-CANCEL', 'B-LONG', 'B-OPEN-WAV', 'B-OPEN-CSV', 'B-MEM', 'B-START', 'B-JS', 'B-PHONE', 'B-COMPARE'];
+const ORDER = ['B-SETTING', 'B-HOVER', 'B-PAN', 'B-EXPORT', 'B-EXPORT-REPORT', 'B-WELCH', 'B-CANCEL', 'B-LONG', 'B-OPEN-WAV', 'B-OPEN-CSV', 'B-MEM', 'B-START', 'B-JS', 'B-PHONE', 'B-COMPARE'];
 
 // --- run --------------------------------------------------------------------------------------------------------
 const unknown = (ONLY ?? []).filter((id) => !ROWS.some((r) => r.id === id));

@@ -15,10 +15,13 @@
 //   label, value, unit and sub-line as the Results rail shows it, each row of the dock's Harmonics (or products) and
 //   Spurs tables, each check's level, sentence and look as the Checks list shows them, read back from the JSON and the
 //   CSV (by id), and the LaTeX and Markdown read back (read-exports.mjs) equal to the JSON's strings.
+// - E2c-2: the one-page report (ui-report-files.mjs): its formats first and its chunk; on each record and language its
+//   PDF and HTML against what the page shows, the HTML's print on one page (BL339); the paper; the wait at 20× CPU.
 import { readFileSync } from 'node:fs';
 import { tsImport } from 'tsx/esm/api';
-import { check, closeArea, closeExport, EXPORT_DIALOG, exportData, idle, openArea, openExport, openExportFrom, stored, waitFor } from './ui-lib.mjs';
+import { check, closeArea, closeExport, EXPORT_DIALOG, exportData, guard, idle, openArea, openExport, openExportFrom, stored, waitFor } from './ui-lib.mjs';
 import { openWav } from './ui-markers.mjs';
+import { reportChunk, reportFiles, reportPaper, reportWait } from './ui-report-files.mjs';
 
 const A = 'report';
 const VIEW = { width: 1440, height: 900 };
@@ -217,6 +220,7 @@ async function shownFiles(page, L, lang, label) {
   check(A, `E2c-1 (${lang}, ${label}): the four results files are exactly the writers' text and hold what the page shows: every Results row's label, value, unit and sub-line, every Harmonics and Spurs row, every check's level, sentence and look (JSON, CSV by id; LaTeX and Markdown equal to the JSON)`,
     all.length === 0 && data?.language === lang && c.rail > 5 && c.harm > 0,
     all.slice(0, 6).join('; ') || `${c.rail} Results rows, ${c.harm} harmonics, ${c.spurs} spurs, ${c.checks} checks; ${c.n} LaTeX and Markdown strings; language ${data?.language}`);
+  return dom;
 }
 
 /** The dock's Compare rows as shown: the name, then fs, N, window, the figures, the checks' count and each check. */
@@ -296,6 +300,12 @@ async function twoTone(page) {
   await idle(page);
 }
 
+/** E2c-2: one record's results files, then its report (PDF and HTML) against the same page strings. */
+async function record(page, browser, L, lang, label) {
+  const dom = await shownFiles(page, L, lang, label);
+  await guard(A, `${lang} ${label}: the report`, () => reportFiles(page, browser, L, lang, label, dom));
+}
+
 export async function runReport(browser, base) {
   const L = await load();
   for (const lang of ['en', 'nb']) {
@@ -305,13 +315,18 @@ export async function runReport(browser, base) {
       await page.waitForSelector('[data-testid=fft-plot] canvas');
       if (lang === 'nb') await page.waitForFunction(() => document.documentElement.lang === 'nb', null, { timeout: 10_000 });
       if (lang === 'en') {
+        await guard(A, "the report's chunk", () => reportChunk(page));
         await dataFiles(page, L);
         await compareReasons(page);
       }
       await openWav(page, 'tone-harm');
-      await shownFiles(page, L, lang, 'tone-harm');
+      await record(page, browser, L, lang, 'tone-harm');
+      if (lang === 'en') {
+        await guard(A, "the report's paper", () => reportPaper(page, browser));
+        await guard(A, "the report's wait", () => reportWait(page));
+      }
       await twoTone(page);
-      await shownFiles(page, L, lang, 'Two-Tone example');
+      await record(page, browser, L, lang, 'Two-Tone example');
       await compareFiles(page, L, lang);
     } catch (e) {
       check(A, `${lang}: ran to the end`, false, String(e?.message ?? e).split('\n')[0]);

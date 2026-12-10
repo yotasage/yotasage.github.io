@@ -7,11 +7,14 @@
 import type { AnalysisResult } from '../../../lib/fft/types';
 import type { FigureFormat } from '../../../lib/fft/plot/figureExport';
 
-/** The Data group's formats: the results' writers and the Compare table's (lib/fft/export/resultsText.ts). */
-export type DataFormat = 'results-csv' | 'results-json' | 'results-tex' | 'results-md' | 'compare-csv' | 'compare-tex';
+/** The one-page measurement report (E2c-2: lib/fft/export/reportPdf.ts and reportHtml.ts, a chunk of its own). */
+export type ReportFormat = 'report-pdf' | 'report-html';
+/** The Data group's formats: the report, the results' writers and the Compare table's (lib/fft/export/resultsText.ts). */
+export type DataFormat = ReportFormat | 'results-csv' | 'results-json' | 'results-tex' | 'results-md' | 'compare-csv' | 'compare-tex';
 export type ExportFormat = FigureFormat | DataFormat;
 
-export const isDataFormat = (f: ExportFormat): f is DataFormat => f.startsWith('results-') || f.startsWith('compare-');
+export const isDataFormat = (f: ExportFormat): f is DataFormat => f.startsWith('results-') || f.startsWith('compare-') || f.startsWith('report-');
+export const isReportFormat = (f: ExportFormat): f is ReportFormat => f.startsWith('report-');
 
 /** The format the dialog showed last; Ctrl+E and the palette open it there. */
 export const lastExport: { format: ExportFormat } = { format: 'png' };

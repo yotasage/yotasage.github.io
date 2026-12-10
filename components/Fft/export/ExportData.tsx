@@ -4,7 +4,8 @@
 // (reportModel.ts), so every string is the page's shown one in the page's language, beside its raw value in CSV and
 // JSON. The Compare formats need the Compare dock's analysed rows (./exportRequest.ts `publishCompare`): two or more,
 // else they are shown disabled with the reason. In place of the figure's preview the dialog shows the file's name, its
-// size and its first lines (`DataPreview`).
+// size and its first lines (`DataPreview`). E2c-2: the one-page report (PDF and HTML) comes first; its files and
+// preview are ./ExportReport.tsx's, a chunk of its own, so `dataFile` has none for it.
 import type { TFunc } from '../../../lib/ui/i18n';
 import type { Locale } from '../../../lib/ui/translations';
 import type { AnalysisResult } from '../../../lib/fft/types';
@@ -22,7 +23,7 @@ import styles from '../../../styles/Plotter.module.css';
 import x from '../../../styles/FftExport.module.css';
 
 /** The Data group's formats in the grid's order. */
-export const DATA_FORMATS: readonly DataFormat[] = ['results-csv', 'results-json', 'results-tex', 'results-md', 'compare-csv', 'compare-tex'];
+export const DATA_FORMATS: readonly DataFormat[] = ['report-pdf', 'report-html', 'results-csv', 'results-json', 'results-tex', 'results-md', 'compare-csv', 'compare-tex'];
 
 export interface DataFile {
   text: string;
@@ -51,6 +52,7 @@ const RESULTS = {
  */
 export function dataFile(f: DataFormat, result: AnalysisResult, view: CaptionView, t: TFunc, compare: readonly AnalysisResult[] | null, at: Date = new Date(), language: Locale = 'en'): DataFile | null {
   const w = t as Words;
+  if (f === 'report-pdf' || f === 'report-html') return null;
   if (f === 'compare-csv' || f === 'compare-tex') {
     if (!compare || compare.length < 2) return null;
     const c = compareModel(compare, w);

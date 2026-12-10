@@ -194,6 +194,17 @@ export const STATES = {
       return 'the Export dialog at Results CSV';
     },
   },
+  // E2c-2: the report chosen (its chunk, the paper, the PDF's preview drawn), opened by the Results card's link.
+  'export-report': {
+    how: "E2c-2: the Export dialog at Report (PDF): the paper choice, the notes and the page's preview drawn",
+    run: async (page) => {
+      if (!(await jsClick(page, '[data-testid=fft-results-export]'))) throw new Error('no fft-results-export');
+      await page.waitForSelector('[data-testid=fft-export-dialog][data-kind=data]', { timeout: 30_000 });
+      if (!(await jsClick(page, '[data-testid=fft-export-fmt-report-pdf]'))) throw new Error('no fft-export-fmt-report-pdf');
+      await page.waitForSelector('[data-testid=fft-export-report][data-format=report-pdf][data-preview=ready]:not([data-file=""])', { timeout: 60_000 });
+      return 'the Export dialog at Report (PDF)';
+    },
+  },
   // X2d-2: the automatic choices' chip menu (on a phone the one "Auto · n" chip, then the window in its list).
   'auto-menu': {
     how: "X2d-2: the example, the Auto window chip's menu open at the plot's lower right (its reason, Keep, Show in Setup); on a phone through the one 'Auto · n' chip",

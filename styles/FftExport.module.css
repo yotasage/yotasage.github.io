@@ -211,3 +211,44 @@
     min-height: 40px;
   }
 }
+
+/* E2c-2: the report's part (components/Fft/export/ExportReport.tsx), in the preview column: the preview (the PDF's page
+   drawn on a canvas, the whole page in view and never larger than its printed size; the HTML in a sandboxed frame
+   that scrolls inside), under the paper and the notes. The page is white in every theme, as the file is: the canvas is drawn on white and
+   the HTML paints its own. */
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
+.reportFrame {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+}
+
+.reportCanvas {
+  display: block;
+  width: auto;
+  height: auto;
+  max-height: 75vh;
+}
+
+.reportIframe {
+  display: block;
+  width: 100%;
+  height: min(65vh, 50rem);
+  border: 0;
+}
+
+@media (max-width: 767px) {
+  .reportIframe {
+    height: 60vh;
+  }
+}

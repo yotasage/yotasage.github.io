@@ -183,6 +183,12 @@ const notesListIn = (page, tab) => (tab === 'markers' ? page.waitForSelector('[d
 
 /** The state the Export dialog's controls are first seen in (the phone and keyboard walks reach them in theirs). */
 export const EXPORT_STATE = 'view spectrum, the Export dialog';
+/** E2c-2: the dialog at Report (PDF): the paper choice. */
+const REPORT_STATE = 'view spectrum, the Export dialog at Report (PDF)';
+const REPORT_READY = '[data-testid=fft-export-report][data-format=report-pdf][data-preview=ready]:not([data-file=""])';
+/** Opens the dialog at Report (PDF), and back to PNG before it closes (the toolbar opens it at the format chosen last). */
+const openReport = async (p) => { await openExport(p); await p.locator('[data-testid=fft-export-fmt-report-pdf]').click(); await p.waitForSelector(REPORT_READY, { timeout: 60_000 }); };
+const closeReport = async (p) => { await p.locator('[data-testid=fft-export-fmt-png]').click(); await closeExport(p); };
 
 /** The walk: the inventory of controls (with the state each was first seen in) and of metrics. */
 async function walk(page) {
@@ -212,6 +218,9 @@ async function walk(page) {
       await openExport(page);
       await take(EXPORT_STATE);
       await closeExport(page);
+      await openReport(page);
+      await take(REPORT_STATE);
+      await closeReport(page);
     }
   }
   await page.locator('[data-testid=fft-plot-tab-spectrum]').click();
@@ -301,6 +310,7 @@ async function reach(page, controls, seen) {
   openers.push(['fft-show-menu', (p) => openMenu(p, 'fft-show-menu'), closeMenus]);
   // E1d-2: the Export dialog's controls, one click on Export… away.
   openers.push(['fft-export-open', openExport, closeExport]);
+  openers.push(['fft-export-fmt-report-pdf', openReport, closeReport]);
   openers.push(['fft-toggle-dock', (p) => p.locator('[data-testid=fft-toggle-dock]').click(), (p) => p.locator('[data-testid=fft-toggle-dock]').click()]);
   // The closed dock's tabs on the status line open it at their tab (U1c-3a: Compare's toggle and exports).
   for (const d of DOCK_TABS) openers.push([`fft-status-tab-${d}`, (p) => p.locator(`[data-testid=fft-status-tab-${d}]`).click(), (p) => p.locator('[data-testid=fft-toggle-dock]').click()]);
@@ -436,6 +446,11 @@ export async function runOneHome(browser, base) {
   check(A, `one place (E1d-2): each of the Export dialog's controls is in the dialog only, once (${dlg.length} controls: the name, the six formats, the setup's fields, the caption switch and Copy, Copy PNG, Download, close)`,
     dlg.length >= 14 && elsewhere.length === 0 && ['fft-export-name', 'fft-export-caption', 'fft-export-caption-copy', 'fft-export-download'].every((k) => dlg.includes(k)),
     elsewhere.length ? elsewhere.map((k) => `${k} in ${[...controls.get(k).places].join(' and ')}${controls.get(k).most > 1 ? ` ×${controls.get(k).most}` : ''}`).join('; ') : dlg.join(', '));
+  // E2c-2: the report's paper, in the dialog only and once.
+  const paper = ['fft-export-paper-a4', 'fft-export-paper-letter'];
+  const paperAt = paper.map((k) => (controls.get(k) ? `${k} in ${[...controls.get(k).places].join(' and ')}${controls.get(k).most > 1 ? ` ×${controls.get(k).most}` : ''} (first seen in ${seen.get(k)})` : `${k} not found`));
+  check(A, "one place (E2c-2): the report's paper (A4, Letter) is in the Export dialog only, once, shown with Report (PDF)",
+    paper.every((k) => controls.get(k) && homes(controls.get(k)) === 1 && controls.get(k).places.has('Export dialog') && seen.get(k) === REPORT_STATE), paperAt.join('; '));
   const twice = (m, kind) => [...m].filter(([k, e]) => !known.has(`${kind} ${k}`) && homes(e) > 1).map(([k, e]) => `${k} in ${[...e.places].join(' and ')}${e.most > 1 ? ` (×${e.most} at once)` : ''}`);
   const tc = twice(controls, 'control');
   check(A, `every other control in one place (${controls.size} listed over the views, menus, dock tabs and settings)`, tc.length === 0, tc.join('; ') || 'none twice');

@@ -69,8 +69,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   goes through a portal into `fft-shell` (the studio tokens' root; More's panel hides when its button is pressed).
   E1e: `open(format?)` is registered with exportRequest.ts `setExportOpener` (the cards' links), and the dialog opens
   at `initial`: the link's format, else `lastExport.format` (the button, Ctrl+E, the palette).
-- [export/exportRequest.ts](../../components/Fft/export/exportRequest.ts) (2.4, E1e, first load): `DataFormat`
-  (`results-csv|json|tex|md`, `compare-csv|tex`), `ExportFormat`, `isDataFormat`, `lastExport` (the format shown last,
+- [export/exportRequest.ts](../../components/Fft/export/exportRequest.ts) (2.7, E1e, E2c-2, first load): `DataFormat`
+  (`report-pdf|html` (E2c-2: `ReportFormat`, `isReportFormat`), `results-csv|json|tex|md`, `compare-csv|tex`), `ExportFormat`, `isDataFormat`, `lastExport` (the format shown last,
   while the page is open), `setExportOpener`/`openExportAt` (the Results card's and the Compare dock's links), and the
   Compare dock's analysed rows (`publishCompare`, `compareResults`, `subscribeCompare`; null while the tab is not shown).
 - [export/ExportData.tsx](../../components/Fft/export/ExportData.tsx) (5.0, E1e, E2c-1, the dialog's chunk): the Data group's
@@ -81,7 +81,29 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   which the model asks for), `compareOff(t, rows)`
   (`fft.export.compareClosed` while the tab is not shown, `compareFew` under two rows), `DataPreview`
   (`fft-export-data` with `data-file`, `data-lines`, `data-bytes`: the name and size `fft-export-data-file`, the first
-  24 lines `fft-export-data-text`, a focusable well that scrolls inside, and how many lines more).- [export/ExportDialog.tsx](../../components/Fft/export/ExportDialog.tsx) (30.9, E1d-1, E1d-2, E1e; its chunk with lib/fft/plot/figureExport.ts,
+  24 lines `fft-export-data-text`, a focusable well that scrolls inside, and how many lines more). E2c-2: the report
+  formats first in `DATA_FORMATS`; `dataFile` gives none for them.
+- [export/ExportReport.tsx](../../components/Fft/export/ExportReport.tsx) (12.2, E2c-2, a chunk of its own: the dialog loads
+  it with next/dynamic when a report is chosen, with lib/fft/export/report*.ts and the words of
+  lib/ui/i18nRegister/fftReport): `fft-export-report` (`data-format`, `data-paper` a4|letter, `data-file` the file's
+  name once made, `data-preview` drawing|ready, `data-cut` "harmonics,spurs,checks" the PDF's fit left out) in the
+  preview column: the paper (`fft-export-paper-a4|letter`, `aria-pressed`, the plotter's `.segmented`; stored as
+  `ys.fft.reportPaper.v1`), `fft-export-report-about`, `fft-export-report-cut` (the rows the fit left out), then the
+  preview: for the PDF a canvas `fft-export-report-preview` (the layout's display list by the plotter's
+  `drawDisplayListSteps` at the PDF's measure, the figure's `figurePreviewSteps` in its rectangle, drawn off screen,
+  the whole page in view, never past its printed size), for the HTML an `<iframe sandbox="" srcdoc>`
+  `fft-export-report-frame`. The file is made a turn after the format, paper, result or setup changes, as a wait of
+  kind `export` (cancellable; its share from ./reportSteps.ts), named `<data>_report.pdf|html`, handed to the dialog by
+  `onFile` (`again` from the dialog makes it again after a cancel). The hook `window.__fft.exportReport` (`fmt`,
+  `paper`, `at`, `cut`, `figure`, `filename`) when the harness set `window.__fft`.
+- [export/reportSteps.ts](../../components/Fft/export/reportSteps.ts) (4.9, E2c-2, the report's chunk): `reportPdfShared`
+  (E2b's `reportPdfSteps` with notes-E2b's share: 5 % pdf-lib and the font, 60 % the figure's PDF, 80 % the page's items,
+  the embed and save the rest; parts told apart by what each step yields), `reportLayoutSteps` (the layout at the PDF's
+  own measure), `reportHtmlShared` (that layout to 10 %, then `reportHtmlSteps` with BL339's `print`: the PDF's cut and
+  figure height).
+- [export/waited.ts](../../components/Fft/export/waited.ts) (1.3, E2c-2, moved from ExportDialog.tsx): `waited(steps, wait)`
+  (the steps' `reportProgress` to the wait; throws `Cancelled` once cancelled), shared by the dialog and the report.
+- [export/ExportDialog.tsx](../../components/Fft/export/ExportDialog.tsx) (32.5, E1d-1, E1d-2, E1e, E2c-2; its chunk with lib/fft/plot/figureExport.ts,
   the plotter's writers, pdf-lib, fflate, fonts, ExportSetupFields and the words `fft.export.*` of lib/ui/i18n/fftExport.ts
   and `plotter.export.*`, both registered here): `fft-export-dialog` (`role=dialog`, `aria-modal`; `data-format`,
   `data-preset`, `data-figure` building|ready, `data-preview` drawing|ready, `data-preview-css` the preview's printed
