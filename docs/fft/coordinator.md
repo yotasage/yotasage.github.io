@@ -382,3 +382,15 @@ spectrum's Y label leaves out its parenthetical.
   2^20-point report 13 ms warm (250 ms cold). The figures of merit are one four-column table. BL338 (conventions in
   words in the report), BL339 (the HTML's print on one page: **taken into E2c-2**). **Coordinator at 12 % CPU:** npm
   test 1235 pass, check 788 PASS 0 FAIL 0 XFAIL. ~287k tokens. docs/BACKLOG.md's fft next id **BL340**. Next **E2c-1**.
+- 2026-12-10: **E2c-1** done (`7da243be`, [notes-E2c-1.md](notes-E2c-1.md)): the Data group on resultsText.ts, the dock's
+  tables and checks on the shared row formatters (Compare in the page's language), results.ts and the old escapers
+  gone, area `report` founded (ui-export.mjs 40.9 → 31.4 kB); a real fix: the dialog registers the Compare and check
+  words. Agent: ui whole 696 PASS 0 FAIL, B-JS 250.9 kB, verify passed; twoToneWords.test.ts moved off results.ts
+  (outside the brief, needed). BL340 (M-FUND's coherence badge in the model). ~324k tokens. **Coordinator at 6–11 % CPU:**
+  npm test 1235, check 788 PASS 0 FAIL 0 XFAIL, areas report, export, numbers, compare, dock 73 PASS **1 FAIL** (compare's
+  wait row, 3 of 3 runs on a quiet machine). A fix agent (`6f95d9dc`, ~113k tokens) found the harness's assumption (the
+  worker's kept stages answer the two Compare analyses in 70 and 150 ms, at or under the 150 ms threshold) and a page
+  bug (FftWait's `useWaitNow` ticked every 250 ms, so a 150–250 ms wait showed nothing; now it also ticks at 150 ms);
+  the row runs at 20× CPU with each analysis timed. Coordinator: areas compare, waits, export 39 PASS 0 FAIL.
+  docs/BACKLOG.md's fft next id **BL341**. Lesson: a timing row that fails on a *quiet* machine is not the load flake.
+  Next **E2c-2** (with BL339).
