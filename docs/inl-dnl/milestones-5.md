@@ -165,6 +165,17 @@ this tab (phone: the Data sheet at Traces) instead of its menu; the legend's pop
 the Inspector, undo and redo, kept settings, session), the tab follows the chart kind, the toolbar button opens and
 focuses it, `parts` checks the part's slowed wait, `a11y` and `bjs` pass; B-JS ≤ 116.6 kB.
 
+### W5c The Data tab's start and the focus after a remove (page; about 50k tokens; BL470)
+Added by the coordinator after W5a's report, which kept the Data tab to what the left panel held: as D60 says and the
+plotter's Data tab does, the Data tab also holds Paste and Example beside Open files, and the recent logs while nothing
+is open (RecentLogs' test ids and `inl-mem-head` made per place, or the list moved there from the start view, keeping
+one copy on the page); after the last log is removed the focus goes to the Data tab's Open files (not the page body),
+after any other remove to the next row (or the one before).
+**Done when** area `remove` checks the focus after each kind of remove (by button, menu and Delete; the last log), area
+`memory` finds the recent logs in the Data tab with nothing open and opens one from there, areas `shell`, `studio`,
+`a11y` and `bjs` pass and then the whole `npm run ui`; B-JS ≤ 116.3 kB; a shot at 1440 and 390 with nothing open
+looked at; BL470 moved to done.md.
+
 ### W6 Checks (harness and docs; about 100k tokens)
 The whole `npm run ui` with its count; area `shots` gains sheets of the new layout (Data and Traces tabs, Results and
 Inspector tabs, the toolbar) in Light, Dark and High Contrast at 1440, 1024 and 390 in EN and NB, looked at; area
