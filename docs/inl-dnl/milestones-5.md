@@ -108,6 +108,12 @@ InlPanels.module.css; words `inl.shell.*` in EN and NB.
 (tabs, Tab walk in every theme), `contrast` and `bjs` pass; B-JS ≤ 115.8 kB; shots at 1440, 1024 and 390 in Dark
 looked at.
 
+**Split (coordinator, 2026-12-10)** into **W4b-1** (layout: the tabs, InlInspector inside `InspectorFrame` with its
+head and targets, the row press and the tile's press, `inl.layout.v3`, D62's widths, the phone bar and the right sheet
+with its tabs; InlInspector still loaded as today; B-JS ≤ 117.6 kB for now; areas as above but `parts`) and **W4b-2**
+(the part `inspector`: lazy, prefetched at idle after the first files, at once on an opening, its wait in the tab;
+B-JS ≤ 115.8 kB; areas `parts`, `bjs`, `settings`, `traceinsp`, `a11y`, then the whole `npm run ui`).
+
 ### W5a The Data tab and remove (page; about 90k tokens; D59, D60)
 The left panel `inl-left` gets tabs **Data · Traces** (`inl-left-tab-data|traces`; Traces empty until W5b); the Data
 tab: Open files, Paste, Example, the recent logs while nothing is open, the pair block, the log cards with a trash
