@@ -109,4 +109,18 @@ export const nb: Record<keyof typeof en, string> = {
   'serial.port.touchText': 'Å åpne et Raspberry Pi-kort med 1200 baud starter det på nytt i BOOTSEL: det blir en USB-stasjon for ny fastvare (en .uf2-fil), og serieporten forsvinner til kortet kjører et program igjen.',
   'serial.port.touchGo': 'Start på nytt i BOOTSEL',
   'serial.port.touchCancel': 'Avbryt',
+  // U4a (R20, D440–D446): radens DTR, RTS og Pause, pausen og merknadene dens
+  'serial.port.pausedState': 'på pause',
+  'serial.port.pause': 'Pause',
+  'serial.port.resume': 'Fortsett',
+  'serial.port.pauseTitle': 'Sett lesingen fra {name} på pause: porten er fortsatt åpen og leses som før, så enheten merker ingenting; det den sender før du fortsetter, forkastes. Loggerne beholder filene sine og venter.',
+  'serial.port.resumeTitle': 'Fortsett å lese fra {name}: hver linje den sender fra nå av, vises og logges; en linje i terminalen og tekstloggene markerer hullet.',
+  'serial.port.dtrTitle': 'DTR (Data Terminal Ready), nå {state}: klikk for å bytte. Mange kort slutter å sende eller starter på nytt når DTR endres; fastvaren på et USB-kort skriver ofte bare mens den er på.',
+  'serial.port.rtsTitle': 'RTS (Request To Send), nå {state}: klikk for å bytte. De fleste enheter bryr seg ikke om den; noen kort starter på nytt eller går til oppstartslasteren når den endres (ESP32-kort bruker DTR og RTS sammen).',
+  'serial.port.ctlGroup': 'Signaler og lesing for {name}',
+  'serial.port.pausedNote': 'Satt på pause: det porten sender, forkastes til du fortsetter.',
+  'serial.port.resumedNote': 'Fortsatte etter {s} s; {bytes} byte sendt under pausen ble forkastet.',
+  'serial.port.reading': 'Lesing',
+  'serial.port.readingOn': 'Leser',
+  'serial.port.readingPaused': 'På pause siden {t}: {size} forkastet så langt. Fortsett ligger på portens rad under Porter.',
 };

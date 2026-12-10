@@ -36,7 +36,9 @@ const now = (): number => performance.timeOrigin + performance.now();
  * (then Reconnect when the browser forgot it) once closed. Lights and rates are written straight into the DOM by one
  * 100 ms timer (lightTimer.ts, shared with the Loggers header), so a busy port never re-renders the panel. Collapsed,
  * the panel is a rail with one button. Folded (U1a, R21), it is its header with RX and TX of all ports together and the
- * open count, lit by the same tick.
+ * open count, lit by the same tick. U4a (R20, D441–D444): an open port or example has DTR and RTS toggles (a shortcut
+ * to the Inspector's Signals, showing the state the worker reports, read by the same tick) and Pause or Resume; a
+ * paused source says so on its row (a ring for its dot, "paused" in its line).
  */
 export default function PortsPanel({ t, open, sources, states, active, mirrors, ports, hasSerial, onOpen, onActivate, onClose, onConnect, folded, onFold }: PanelProps) {
   const listRef = useRef<HTMLUListElement>(null);
@@ -44,6 +46,10 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
   const sourcesRef = useRef(sources);
   sourcesRef.current = sources;
   const [firefox, setFirefox] = useState(false);
+  /** U4a: DTR (1) and RTS (2) of each source as the worker last reported them; the tick sets it only on a change. */
+  const [sig, setSig] = useState<Readonly<Record<string, number>>>({});
+  const sigRef = useRef(sig);
+  sigRef.current = sig;
   useEffect(() => setFirefox(/\bFirefox\//.test(navigator.userAgent)), []);
 
   // RX/TX lights and rates: one timer for all rows while the panel shows any.
@@ -64,9 +70,14 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
       for (const li of listRef.current?.querySelectorAll<HTMLElement>('li[data-id]') ?? []) rows.set(li.dataset.id!, li);
       let anyRx = false;
       let anyTx = false;
+      let bits: Record<string, number> | null = null;
       for (const src of sourcesRef.current) {
         const id = src.id;
         const c = mirrorsRef.current[id]?.counters;
+        if (c) {
+          const v = (c.dtr ? 1 : 0) | (c.rts ? 2 : 0);
+          if (sigRef.current[id] !== v) (bits ??= { ...sigRef.current })[id] = v;
+        }
         let sn = seen.get(id);
         if (!sn) seen.set(id, (sn = { rx: c?.rxBytes ?? 0, tx: c?.txBytes ?? 0, rxUntil: 0, txUntil: 0 }));
         if (c) {
@@ -97,6 +108,7 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
           prev.set(id, { rx: c.rxBytes, tx: c.txBytes, at });
         }
       }
+      if (bits) setSig(bits);
       const head = headRef.current;
       head?.querySelector<HTMLElement>('[data-light=rx]')?.toggleAttribute('data-on', anyRx);
       head?.querySelector<HTMLElement>('[data-light=tx]')?.toggleAttribute('data-on', anyTx);
@@ -151,11 +163,15 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
             const isPort = src.kind === 'port';
             const reconnect = kind === 'waiting' && st?.kind === 'waiting' && st.reconnect;
             const choices = kind === 'ask' && st?.kind === 'ask' ? st.choices : 0;
-            const stateText = kind === 'failed' ? t('serial.port.closed') : kind === 'waiting' ? t('serial.port.waitingFor', { name: src.name }) : t(`serial.state.${kind}`);
+            const held = !!ports.paused[src.id];
+            const stateText = kind === 'failed' ? t('serial.port.closed') : kind === 'waiting' ? t('serial.port.waitingFor', { name: src.name }) : held && kind === 'open' ? t('serial.port.pausedState') : t(`serial.state.${kind}`);
+            const ctl = src.kind !== 'file' && (kind === 'open' || held);
+            const c = mirrors[src.id]?.counters;
+            const bits = sig[src.id] ?? (c ? (c.dtr ? 1 : 0) | (c.rts ? 2 : 0) : 3);
             return (
-              <li key={src.id} className={pp.row} data-id={src.id} data-active={src.id === active ? '' : undefined} data-state={kind}>
+              <li key={src.id} className={pp.row} data-id={src.id} data-active={src.id === active ? '' : undefined} data-state={kind} data-paused={held ? '' : undefined}>
                 <button type="button" className={pp.main} onClick={() => onActivate(src.id)} aria-current={src.id === active ? 'true' : undefined} data-testid="serial-port-row" data-id={src.id}>
-                  <span className={s.stateDot} data-state={kind} aria-hidden="true" />
+                  <span className={`${s.stateDot} ${pp.pausedDot}`} data-state={held && kind === 'open' ? 'paused' : kind} aria-hidden="true" />
                   <span className={pp.name} title={src.name}>
                     <span className={pp.nameText}>{src.name}</span>
                     {src.kind === 'device' && <span className={pp.tag}>{t('serial.start.simulated')}</span>}
@@ -176,6 +192,22 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
                 <button type="button" className={`${s.railBtn} ${pp.close}`} onClick={() => onClose(src.id)} aria-label={t('serial.term.close', { name: src.name })} title={t('serial.term.close', { name: src.name })} data-testid="serial-port-close">
                   <IconClose />
                 </button>
+                {ctl && (
+                  <div className={pp.ctls} role="group" aria-label={t('serial.port.ctlGroup', { name: src.name })}>
+                    {kind === 'open' &&
+                      (['dtr', 'rts'] as const).map((k, i) => {
+                        const on = (bits & (i + 1)) !== 0;
+                        return (
+                          <button key={k} type="button" className={pp.sig} aria-pressed={on} onClick={() => ports.setOut(src.id, { [k]: !on })} title={t(`serial.port.${k}Title`, { state: t(on ? 'serial.port.on' : 'serial.port.off').toLowerCase() })} data-testid={`serial-row-${k}`}>
+                            {k.toUpperCase()}
+                          </button>
+                        );
+                      })}
+                    <button type="button" className={pp.sig} data-primary={held ? '' : undefined} onClick={() => ports.pause(src.id, !held)} title={t(held ? 'serial.port.resumeTitle' : 'serial.port.pauseTitle', { name: src.name })} data-testid="serial-row-pause">
+                      {t(held ? 'serial.port.resume' : 'serial.port.pause')}
+                    </button>
+                  </div>
+                )}
                 {isPort && kind === 'waiting' && (
                   <div className={pp.actions}>
                     {reconnect && (

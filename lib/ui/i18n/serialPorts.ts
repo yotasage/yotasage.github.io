@@ -108,4 +108,18 @@ export const en = {
   'serial.port.touchText': 'Opening a Raspberry Pi board at 1200 baud restarts it into BOOTSEL: it becomes a USB drive for new firmware (a .uf2 file), and its serial port goes away until it runs a program again.',
   'serial.port.touchGo': 'Reboot to BOOTSEL',
   'serial.port.touchCancel': 'Cancel',
+  // U4a (R20, D440–D446): the row's DTR, RTS and Pause, the paused state and its notes
+  'serial.port.pausedState': 'paused',
+  'serial.port.pause': 'Pause',
+  'serial.port.resume': 'Resume',
+  'serial.port.pauseTitle': 'Pause reading {name}: the port stays open and is read as before, so the device notices nothing; what it sends until Resume is dropped. Its loggers keep their files and wait.',
+  'serial.port.resumeTitle': 'Resume reading {name}: every line it sends from now on is shown and logged; a line in the terminal and the text logs marks the gap.',
+  'serial.port.dtrTitle': 'DTR (Data Terminal Ready), now {state}: click to switch it. Many boards stop sending or reset when DTR changes; the firmware of a USB board often prints only while it is on.',
+  'serial.port.rtsTitle': 'RTS (Request To Send), now {state}: click to switch it. Most devices ignore it; some boards reset or start their boot loader when it changes (ESP32 boards use DTR and RTS together).',
+  'serial.port.ctlGroup': 'Signals and reading of {name}',
+  'serial.port.pausedNote': 'Paused: what the port sends is dropped until Resume.',
+  'serial.port.resumedNote': 'Resumed after {s} s; {bytes} bytes sent while paused were dropped.',
+  'serial.port.reading': 'Reading',
+  'serial.port.readingOn': 'Reading',
+  'serial.port.readingPaused': 'Paused since {t}: {size} dropped so far. Resume is on the port’s row in Ports.',
 } as const;

@@ -185,6 +185,7 @@ How to use it: [notes-S4a.md](notes-S4a.md); rules D16, D17, D24, D25, D27, D29,
 ## lib/serial/worker/ — the worker (S4b)
 
 - [protocol.ts](../../lib/serial/worker/protocol.ts) (12 kB): `Command`, `WorkerEvent`, `Batch`, `SourceBatch`, `Rows`, `SourceSpec`, `SourceCounters`, `LoggerInfo`, `ValueInfo`, `StorageEvent`, `QueryUpdate`, `WorkerStats`, `ReopenKind`, `WORKER_MARKER`, `TAIL_ROWS`, `FRAME_MS` (D60–D63). U2a: `logger` remove takes `reason: 'move'`; test `move.test.ts`.
+- [pause.ts](../../lib/serial/worker/pause.ts) (3 kB): `PauseGate` (`pause`, `resume`, `take`, `since`, `dropped`, `busy`), `SKIP_MAX` (U4a, D440, D441); test `pause.test.ts`. U4a also: protocol `pause` command and event, `SourceCounters.paused`/`dropped`; core `pause()` and the gate before `chunk()`'s hot path; client `pause(id, on, note)` (paused again after a restart).
 - [core.ts](../../lib/serial/worker/core.ts) (25 kB): `SerialCore` (`handle`; sources, LoggerSet, journal, disk copy, batches with backpressure, stats); marks a source dirty after `signals` and during and after `break` (D124, D137, `touchKept`).
 - [sources.ts](../../lib/serial/worker/sources.ts) (9 kB): `DeviceSource`, `PortSource` (over S4a's PortManager), `Source`, `SourceHost`.
 - [rows.ts](../../lib/serial/worker/rows.ts) (6 kB): `packRows`, `appendRows`, `mergeRows`, `emptyRows`, `rowsMemory`.

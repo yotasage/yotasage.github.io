@@ -102,7 +102,9 @@ export type SourceEvent =
   | { type: 'lost'; t: number; message: string }
   | { type: 'gap'; from: number; to: number }
   | { type: 'signals'; signals: InputSignals | null }
-  | { type: 'note'; text: string; t: number };
+  | { type: 'note'; text: string; t: number }
+  /** U4a (D440): reading paused at `t` (on) or resumed at `t` (off, with the bytes dropped meanwhile). */
+  | { type: 'pause'; on: boolean; t: number; dropped: number };
 
 export interface InputSignals {
   dataCarrierDetect: boolean;
@@ -139,6 +141,9 @@ export interface SourceCounters {
   lineEnd: string | null;
   /** Bytes the store holds (D31's limit). */
   storeBytes: number;
+  /** U4a (D440): when reading was paused (D8 clock), 0 while reading; bytes dropped since (or by the last pause). */
+  paused: number;
+  dropped: number;
 }
 
 /** One source's share of a batch. */
@@ -256,6 +261,13 @@ export type Command =
   | { type: 'repeat'; req: number; id: string; source: string; data: Uint8Array | string; every: number; count: number; echo?: boolean }
   | { type: 'stopRepeat'; id: string }
   | { type: 'signals'; req: number; id: string; dtr?: boolean; rts?: boolean; brk?: boolean }
+  /**
+   * U4a (R20, D440): stop or go on taking the source's bytes. The port stays open and is read as before (the device
+   * notices nothing); while paused its chunks are dropped (counted in `dropped`), at Resume the rest of a line the pause
+   * cut is left out too. `note` is the line the terminal and the text logs get, in the page's words: `{s}` (seconds
+   * paused, one decimal) and `{bytes}` (bytes dropped) are filled in at Resume.
+   */
+  | { type: 'pause'; id: string; on: boolean; note?: string }
   | { type: 'options'; id: string; options: SourceOptions }
   | { type: 'clear'; id: string }
   | { type: 'flag'; id: string; n: number; mask: number; on: boolean }

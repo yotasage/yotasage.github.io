@@ -32,6 +32,9 @@ logger writes.
 - The port's settings are in the **Inspector** on the right (click the port in the Ports panel or on the status line):
   baud rate, data bits, parity, stop bits, flow control, DTR and RTS, a break, the traffic and line-error counters, and
   a pause after each character or line for slow devices. A change is kept for this kind of device and can be undone.
+- Each open port's row has **DTR** and **RTS** (many boards stop sending or reset when DTR changes) and **Pause**:
+  the port stays open, but what it sends is dropped until **Resume**, and its loggers wait with their files open. A
+  line in the terminal marks the gap.
 - The Inspector has a tab for each thing it can show: **Port**, **Logger**, **Tile**, **Colours** and **Macro**, each
   only while there is something to show. Opening a logger, a tile, the colour rules or a macro brings its tab forward;
   the others stay a click away.

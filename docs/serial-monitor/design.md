@@ -57,7 +57,8 @@ are), its shell, toolbar, Inspector anatomy, motion, states and phone layout ([d
 | Control | Its one home | Shortcut elsewhere |
 |---|---|---|
 | Port settings (baud, bits, parity, stop, flow, DTR/RTS at open, line ends, encoding) | Inspector › Port tab | status-line chip opens it |
-| DTR, RTS, break while open | Inspector › Port tab › Signals | buttons on the port's row on hover/focus |
+| DTR, RTS, break while open | Inspector › Port tab › Signals (examples too) | the port row's DTR and RTS toggles, always shown while open (D445) |
+| Pause and Resume of a port's reading | the port's row in Ports | — (Signals' Reading row and the status line show the state) |
 | Logger rule, captures, format, start/stop, rotation, destination | Inspector › Logger tab | Record on the toolbar makes a logger and selects it |
 | Values tile | Inspector › Tile tab | pin on a capture in the logger editor |
 | Colour rules | Inspector › Colours tab (no selection) | Colours on the toolbar opens the tab |

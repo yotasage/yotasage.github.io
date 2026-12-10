@@ -341,7 +341,7 @@ export default function SerialTool() {
   useEffect(() => {
     if (parseExtras(safeStorage()?.getItem(SERIAL_LAYOUT_KEY)).rightTab === 'colours') setRulesOpen(true, false);
   }, [setRulesOpen]);
-  const lo = useLoggers({ t, hub, settings, history: rd.history, clientRef, engine, sources: names, states, mirrors, active, say, openInspector: openLogger });
+  const lo = useLoggers({ t, hub, settings, history: rd.history, clientRef, engine, sources: names, states, paused: ports.paused, mirrors, active, say, openInspector: openLogger });
   loRef.current = lo;
   const values = useValues({ t, locale, hub, settings, history: rd.history, clientRef, engine, lo, sources: names, states, mirrors, active, say, openInspector: openTile });
   // S5e2: Save ▾ (session file, the terminal's lines), Open session with its review, and the recovery note on load.
@@ -457,7 +457,7 @@ export default function SerialTool() {
       }
       right={rightPart && shown ? <RightPane t={t} tabs={tabs} shown={shown} onChoose={L.setRightTab} open={L.rightOpen} head={L.mode !== 'phone'}>{rightPart}</RightPane> : null}
       rightTabs={shown ? <RightTabBar t={t} tabs={tabs} shown={shown} onChoose={L.setRightTab} sheet /> : undefined}
-      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} onPort={toMonitor(() => { L.setOpen('right', true); L.setRightTab('port'); })} loggers={values.running} onLoggers={toMonitor(() => L.showLeft('loggers'))} state={active ? states[active] : undefined} extra={<AwakeChip t={t} v={values} />} />}
+      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} onPort={toMonitor(() => { L.setOpen('right', true); L.setRightTab('port'); })} loggers={values.running} onLoggers={toMonitor(() => L.showLeft('loggers'))} state={active ? states[active] : undefined} paused={!!active && !!ports.paused[active]} extra={<AwakeChip t={t} v={values} />} />}
     />
   );
 }

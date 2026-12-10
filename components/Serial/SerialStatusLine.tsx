@@ -30,6 +30,8 @@ interface StatusProps {
    */
   state?: string;
   onLoggers?: () => void;
+  /** U4a (D440): the source in view has its reading paused (the port chip says "paused"). */
+  paused?: boolean;
 }
 
 interface Snap {
@@ -50,7 +52,7 @@ const EOL: Record<string, string> = { '\r\n': 'CRLF', '\n': 'LF', '\r': 'CR', cr
  * running wait, and the engine's state (on the page when no worker could be made; Restart when it stalls, D65). It
  * reads the mirror twice a second, never per batch.
  */
-export default function SerialStatusLine({ t, entry, mirror, engine, stalled, onRestart, message, frozen, onPort, extra, loggers = 0, onLoggers, state }: StatusProps) {
+export default function SerialStatusLine({ t, entry, mirror, engine, stalled, onRestart, message, frozen, onPort, extra, loggers = 0, onLoggers, state, paused = false }: StatusProps) {
   const [snap, setSnap] = useState<Snap | null>(null);
   const samples = useRef<{ end: number; at: number }[]>([]);
   // the rate's samples belong to one mirror; a state change keeps them
@@ -86,16 +88,17 @@ export default function SerialStatusLine({ t, entry, mirror, engine, stalled, on
   }, [mirror, state]);
 
   const eol = snap?.eol ? EOL[snap.eol] ?? snap.eol : null;
+  const held = paused && snap?.state === 'open';
   return (
     <>
       <span className={s.statusLeft}>
         {entry && snap ? (
           <>
             <button type="button" className={`${s.chip} ${pp.chipBtn} ${s.portChip}`} data-testid="serial-status-port" onClick={onPort} title={t('serial.port.chipTitle')}>
-              <span className={s.stateDot} data-state={snap.state} aria-hidden="true" />
+              <span className={`${s.stateDot} ${pp.pausedDot}`} data-state={held ? 'paused' : snap.state} aria-hidden="true" />
               <b className={s.statusName}>{entry.name}</b>
               <span className={s.statusSettings}>{entry.settings}</span>
-              <span>{snap.state === 'failed' ? t('serial.state.failed', { message: snap.failed }) : t(`serial.state.${snap.state}`)}</span>
+              <span data-testid="serial-status-state">{snap.state === 'failed' ? t('serial.state.failed', { message: snap.failed }) : held ? t('serial.port.pausedState') : t(`serial.state.${snap.state}`)}</span>
             </button>
             <span className={s.chip} data-testid="serial-status-lines">{lineCount(t, snap.lines)}</span>
             {entry.kind !== 'file' && (

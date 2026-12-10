@@ -42,8 +42,12 @@ to a serial monitor.
   end.
 - **Macros:** a row of buttons; each has a name, text (with escapes), an optional line end, and F1–F12; a macro can
   repeat every N ms until clicked again (its button shows the count). Macros are kept per profile.
-- **Signals** (in the port Inspector’s Signals section only, D123): DTR and RTS buttons show their state; Break (hold or for N ms); CTS, DSR, DCD and RI as small lights
+- **Signals** (their home is the port Inspector’s Signals section; the port's row has DTR and RTS toggles as a shortcut, D445): DTR and RTS buttons show their state; Break (hold or for N ms); CTS, DSR, DCD and RI as small lights
   that blink on change. For devices that report none (most USB CDC), the lights say "not reported".
+- **Pause** (on the port's row; D440–D443): the port stays open and is read, but what it sends is dropped until
+  Resume; its loggers keep their files and wait; a line at Pause and one at Resume (with the gap hairline) say how long
+  and how many bytes; the row, the status line and the Port tab say "paused"; not an undo entry. Freeze holds only the
+  view.
 - **Reconnect** (D16): when the device goes away, its row says "Waiting for Raspberry Pi Pico…", the terminal shows
   the gap line, loggers keep their files open; when it is back, everything continues. When two granted devices of the
   same kind could match, it asks which; when the browser forgot the grant (a device without a serial number), the

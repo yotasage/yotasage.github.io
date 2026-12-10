@@ -175,6 +175,8 @@ export default function PortInspector({ t, open, entry, state, mirror, ports, on
 
   const isPort = entry.kind === 'port';
   const isOpen = state === 'open';
+  // U4a (D440, D443): a paused source says so in the head and in Signals' Reading row (its home is the port's row)
+  const held = ports.paused[entry.id] ?? 0;
   const st = ports.full[entry.id];
   const sig = ports.signals[entry.id] ?? null;
   const ids = idsOf(entry);
@@ -195,7 +197,7 @@ export default function PortInspector({ t, open, entry, state, mirror, ports, on
   return (
     <aside className={ins.inspector} data-testid="serial-inspector" aria-label={t('serial.a11y.inspector')}>
       <div className={ins.head}>
-        <span className={s.stateDot} data-state={state} aria-hidden="true" />
+        <span className={`${s.stateDot} ${pp.pausedDot}`} data-state={held && isOpen ? 'paused' : state} aria-hidden="true" />
         <span className={ins.title}>
           {entry.name} <span className={ins.titleKind}>· {t(isPort ? 'serial.port.kindPort' : 'serial.port.kindSim')}</span>
         </span>
@@ -280,7 +282,7 @@ export default function PortInspector({ t, open, entry, state, mirror, ports, on
           )}
         </Section>
 
-        {isPort && profile && (
+        {(isPort ? !!profile : entry.kind === 'device') && (
           <Section id="signals" title={t('serial.port.sec.signals')} closed={closed.includes('signals')} onToggle={toggle}>
             {(['dtr', 'rts'] as const).map((k) => {
               const on = !!counters?.[k];
@@ -298,6 +300,13 @@ export default function PortInspector({ t, open, entry, state, mirror, ports, on
               </button>
             </Field>
             {!isOpen && <p className={ins.hint}>{t('serial.port.notOpen')}</p>}
+            <Field label={t('serial.port.reading')} group testId="serial-insp-reading">
+              <span className={pp.value} data-paused={held ? '' : undefined}>
+                {held ? t('serial.port.readingPaused', { t: new Date(held).toLocaleTimeString(), size: formatBytes(counters?.dropped ?? 0) }) : t('serial.port.readingOn')}
+              </span>
+            </Field>
+            {isPort && profile && (
+            <>
             <Field label={t('serial.port.inputs')} group testId="serial-insp-inputs">
               {sig ? (
                 <span className={pp.inputs}>
@@ -326,6 +335,8 @@ export default function PortInspector({ t, open, entry, state, mirror, ports, on
               </span>
             </Field>
             <p className={ins.hint}>{t('serial.port.atOpenHint')}</p>
+            </>
+            )}
           </Section>
         )}
 

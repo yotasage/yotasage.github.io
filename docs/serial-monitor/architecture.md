@@ -47,7 +47,7 @@ Per source, in order:
    Bytes that are not valid text become marks (D3), never U+FFFD alone.
 3. **Line splitter:** line ends by D15 (auto LF / CRLF / CR, a pause closes a partial line). Each line keeps the time
    of its first byte and of its end, its source, direction (received, sent, note) and flags (partial, gap after a
-   reconnect, error such as a framing error).
+   reconnect, error such as a framing error). A paused source's chunks are dropped before the splitter and the loggers (U4a's `PauseGate`, D440).
 4. **Terminal interpretation:** ANSI SGR (colours, bold, underline, inverse; 16, 256 and 24-bit colours) becomes
    style runs; `\r` overwrite, backspace, tab, erase-in-line act on the current line; clear codes (FF, `ESC[2J`)
    may become a "screen cleared" separator (D32, off by default); other escape sequences are dropped from the text

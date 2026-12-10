@@ -16,6 +16,7 @@ import { asDir, serialRoot, type DirLike } from '../logger/files';
 import { PortManager, type SerialLike } from '../ports';
 import { DeviceSource, PortSource, stamp, type Source } from './sources';
 import { FileSource } from './fileSource';
+import { PauseGate } from './pause';
 import { Queries } from './queries';
 import { packRows } from './rows';
 import { Repeats, type RepeatEnd, type RepeatInfo } from './repeats';
@@ -59,7 +60,7 @@ async function repeatWait(deadline: number, alive: () => boolean): Promise<void>
 const now = (): number => performance.now();
 
 function zeroCounters(): SourceCounters {
-  return { rxBytes: 0, txBytes: 0, lastRx: 0, lastTx: 0, breaks: 0, framing: 0, parity: 0, overruns: 0, unknown: 0, losses: 0, reconnects: 0, rxChunks: 0, queued: 0, dtr: false, rts: false, brk: false, marks: 0, badBytes: 0, escapes: 0, clears: 0, lineEnd: null, storeBytes: 0 };
+  return { rxBytes: 0, txBytes: 0, lastRx: 0, lastTx: 0, breaks: 0, framing: 0, parity: 0, overruns: 0, unknown: 0, losses: 0, reconnects: 0, rxChunks: 0, queued: 0, dtr: false, rts: false, brk: false, marks: 0, badBytes: 0, escapes: 0, clears: 0, lineEnd: null, storeBytes: 0, paused: 0, dropped: 0 };
 }
 
 class Src {
@@ -76,6 +77,8 @@ class Src {
   pauseAt = Infinity;
   devRule = false;
   lastChunk = 0;
+  /** U4a (D440): the visitor's Pause of this source. */
+  readonly gate = new PauseGate();
   readonly counters = zeroCounters();
 
   constructor(readonly id: string, readonly store: LineStore, readonly sp: LineSplitter, public spec: SourceSpec) {}
@@ -281,6 +284,9 @@ export class SerialCore {
           .then(() => this.reply(cmd.req), (e) => this.fail(cmd.req, e));
         return;
       }
+      case 'pause':
+        this.pause(this.src(cmd.id), cmd.on, cmd.note);
+        return;
       case 'options':
         this.options(this.src(cmd.id), cmd.options);
         return;
@@ -483,8 +489,40 @@ export class SerialCore {
     this.touch(s);
   }
 
+  /**
+   * U4a (R20, D440, D441): Pause stops taking the source's bytes and Resume takes them again; the port is read all the
+   * while. The open line ends at Pause; a note marks each (the page's words, `note`), the one at Resume with a gap
+   * before it, so the terminal shows the hairline and a text log has both lines. Loggers stay as they are and get
+   * nothing until Resume (the page shows them waiting).
+   */
+  private pause(s: Src, on: boolean, note?: string): void {
+    const g = s.gate;
+    const t = stamp();
+    if (on) {
+      if (!g.pause(t)) return;
+      this.flushLine(s);
+      this.append(s, note ?? 'Paused: what the port sends is dropped until Resume.', t, NOTE);
+    } else {
+      const ms = g.resume(t, s.sp.options.pauseMs);
+      if (ms < 0) return;
+      this.flushLine(s);
+      const text = (note ?? 'Resumed after {s} s; {bytes} bytes sent while paused were dropped.').replace('{s}', (ms / 1000).toFixed(1)).replace('{bytes}', String(g.dropped));
+      this.append(s, text, t, NOTE | GAP);
+    }
+    s.events.push({ type: 'pause', on, t, dropped: g.dropped });
+    this.touch(s);
+  }
+
   /** The hot path: one chunk of one source. */
   private chunk(s: Src, bytes: Uint8Array, t: number): void {
+    if (s.gate.busy) {
+      const b = s.gate.take(bytes, t);
+      if (b === null || b.length === 0) {
+        this.touch(s);
+        return;
+      }
+      bytes = b;
+    }
     const t0 = now();
     try {
       if (this.set.loggers.length) this.set.bytes(bytes, t, s.id);
@@ -782,6 +820,8 @@ export class SerialCore {
     c.clears = s.sp.clears;
     c.lineEnd = s.sp.detected;
     c.storeBytes = st.bytes;
+    c.paused = s.gate.since;
+    c.dropped = s.gate.dropped;
     const sty = st.styles;
     let styles = null;
     if (sty.size > s.stylesSent) {

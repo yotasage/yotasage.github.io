@@ -119,6 +119,8 @@ export class SerialClient {
   private readonly listeners = new Map<keyof ClientEvents, Set<Listener<never[]>>>();
   private readonly specs = new Map<string, { spec: SourceSpec; options: SourceOptions; open: boolean }>();
   private readonly loggerSpecs = new Map<number, LoggerSpec>();
+  /** U4a (D440): the paused sources and their Pause note, paused again in a restarted worker. */
+  private readonly held = new Map<string, string | undefined>();
   /** S5e1: each logger's destination, given again to a restarted worker. */
   private readonly loggerDests = new Map<number, Dest>();
   private nextKey = 1;
@@ -391,6 +393,10 @@ export class SerialClient {
     if (this.folderHandle) await this.call({ type: 'folder', req: ++this.req, handle: this.folderHandle }).catch(note('folder'));
     for (const [id, s] of this.specs) {
       if (s.open) await this.call({ type: 'open', req: ++this.req, id, spec: s.spec, options: s.options, restarted: ms }).catch(note(`source ${id}`));
+      if (this.held.has(id)) {
+        const n = this.held.get(id);
+        this.post({ type: 'pause', id, on: true, ...(n !== undefined ? { note: n } : {}) });
+      }
     }
     this.lastRestart = { ms, errors };
     for (const q of this.queries.values()) {
@@ -450,6 +456,7 @@ export class SerialClient {
 
   removeSource(id: string): void {
     this.specs.delete(id);
+    this.held.delete(id);
     this.mirrors.delete(id);
     this.post({ type: 'remove', id });
   }
@@ -507,6 +514,16 @@ export class SerialClient {
 
   setSignals(id: string, s: { dtr?: boolean; rts?: boolean; brk?: boolean }): Promise<void> {
     return this.call({ type: 'signals', req: ++this.req, id, ...s });
+  }
+
+  /**
+   * U4a (R20, D440): Pause stops taking the source's bytes (the port is read on and the device notices nothing), Resume
+   * takes them again; `note` is the line the terminal and text logs get (protocol.ts). Not an undo entry (D20).
+   */
+  pause(id: string, on: boolean, note?: string): void {
+    if (on) this.held.set(id, note);
+    else this.held.delete(id);
+    this.post({ type: 'pause', id, on, ...(note !== undefined ? { note } : {}) });
   }
 
   setOptions(id: string, options: SourceOptions): void {

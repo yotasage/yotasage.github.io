@@ -136,6 +136,8 @@ export function usePorts(d: PortsDeps) {
   const list = settings.ports.list;
   const [full, setFull] = useState<Record<string, SourceState>>({});
   const [signals, setSignals] = useState<Record<string, InputSignals | null>>({});
+  /** U4a (D440): sources whose reading is paused, with when (the worker's 'pause' events). */
+  const [paused, setPaused] = useState<Record<string, number>>({});
   /** Port sources whose last open failed (Open again, then Reconnect when it is not found). */
   const [needsGrant, setNeedsGrant] = useState<Record<string, boolean>>({});
   const needsGrantRef = useRef(needsGrant);
@@ -330,6 +332,16 @@ export function usePorts(d: PortsDeps) {
       .catch((err: unknown) => D.say(D.t('serial.err.open', { name: entry(id)?.name ?? id, message: err instanceof Error ? err.message : String(err) }), 'error'));
   }, []);
 
+  /**
+   * U4a (R20, D440): Pause stops taking the source's bytes while the port stays open and is read (the device notices
+   * nothing; what it sends meanwhile is dropped), Resume takes them again. An action on the device, not an undo entry
+   * (D20, like the signals). The notes are the terminal's and the text logs' lines, in the page's words.
+   */
+  const pause = useCallback((id: string, on: boolean) => {
+    const D = deps.current;
+    D.clientRef.current?.pause(id, on, D.t(on ? 'serial.port.pausedNote' : 'serial.port.resumedNote'));
+  }, []);
+
   const sendBreak = useCallback((id: string) => {
     void deps.current.clientRef.current?.sendBreak(id, 250).catch(() => undefined);
   }, []);
@@ -338,7 +350,16 @@ export function usePorts(d: PortsDeps) {
   const attach = useCallback((c: SerialClient) => {
     c.on('state', (id, st) => setFull((m) => ({ ...m, [id]: st })));
     c.on('events', (id, evs) => {
-      for (const ev of evs) if (ev.type === 'signals') setSignals((m) => ({ ...m, [id]: ev.signals }));
+      for (const ev of evs) {
+        if (ev.type === 'signals') setSignals((m) => ({ ...m, [id]: ev.signals }));
+        else if (ev.type === 'pause')
+          setPaused((m) => {
+            if (ev.on) return { ...m, [id]: ev.t };
+            const n = { ...m };
+            delete n[id];
+            return n;
+          });
+      }
     });
   }, []);
 
@@ -361,6 +382,16 @@ export function usePorts(d: PortsDeps) {
   }, [list, reopen]);
 
   const sources = d.sources;
+  // U4a: a closed source is removed in the worker with its pause; its id may come back unpaused (an example).
+  useEffect(() => {
+    setPaused((m) => {
+      const gone = Object.keys(m).filter((id) => !sources.some((x) => x.id === id));
+      if (!gone.length) return m;
+      const n = { ...m };
+      for (const id of gone) delete n[id];
+      return n;
+    });
+  }, [sources]);
   useEffect(() => {
     if (!names || !sources.some((s) => s.kind === 'port')) return;
     const n = portNames(list, sources, names);
@@ -477,6 +508,8 @@ export function usePorts(d: PortsDeps) {
     list,
     full,
     signals,
+    paused,
+    pause,
     needsGrant,
     touch,
     connect,

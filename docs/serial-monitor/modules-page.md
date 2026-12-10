@@ -193,3 +193,8 @@ Key map and the Inspector’s reading sections (S6d2):
 - `LoggersPanel.tsx` takes `onLogs` (the line `serial-logs-open`) and shows `ReconnectBar` under its section; `LogsPanel.tsx` is gone; `SerialViews.tsx` is the Guide's only.
 - Words `serialLogView.ts` + `serialLogViewNb.ts` (`lib/ui/i18nRegister/serialLogView.ts`); `serialLogs.open*` in serialLogs.ts. Styles `SerialLogView.module.css`; SerialLoggers.module.css `.logsLink`.
 - Harness `ui-u3a.mjs` (`u3aLogs` in area logs, `u3aPhone` in area phone; `openLogs`, `toMonitor`, `pickLog`, `logAct`, `seedFive`).
+
+## DTR, RTS and Pause on the port rows (U4a)
+
+- `PortsPanel.tsx`: the row's DTR and RTS toggles (state from the light tick, `sig`) and Pause/Resume, the paused row (`data-paused`, `pp.pausedDot`). `PortInspector.tsx`: Signals for examples, the Reading row. `usePorts.ts`: `paused`, `pause`. `SerialStatusLine.tsx`: `paused`. `useLoggers.ts`: `paused` in `sourceFor` (D442).
+- Harness `ui-u4a.mjs` (`u4aConnect`, `u4aLoggers`, `u4aKeys`, `u4aPhone`).

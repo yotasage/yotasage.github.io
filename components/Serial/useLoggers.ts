@@ -45,6 +45,8 @@ export interface LoggersDeps {
   engine: string | null;
   sources: readonly SourceEntry[];
   states: Readonly<Record<string, string>>;
+  /** U4a (D442): sources whose reading is paused; their loggers show "File open, waiting for <port>". */
+  paused?: Readonly<Record<string, number>>;
   mirrors: Readonly<Record<string, SourceMirror>>;
   active: string | null;
   say: (text: string, kind?: 'info' | 'error') => void;
@@ -504,11 +506,14 @@ export function useLoggers(d: LoggersDeps) {
     return e.id;
   }, [active, commit, portOf]);
 
-  /** The port's state for a logger: its open source and that source's state, or null when not open. */
+  /** The port's state for a logger: its open source and that source's state ('paused' while paused), or null. */
+  const paused = d.paused;
   const sourceFor = useCallback((e: LoggerEntry): { id: string; state: string } | null => {
     const s = sources.find((x) => portKey(x) === e.port);
-    return s ? { id: s.id, state: states[s.id] ?? 'closed' } : null;
-  }, [sources, states]);
+    if (!s) return null;
+    const st = states[s.id] ?? 'closed';
+    return { id: s.id, state: st === 'open' && paused?.[s.id] ? 'paused' : st };
+  }, [sources, states, paused]);
 
   const profiles = settings.ports.list;
   const api = useMemo(() => ({
