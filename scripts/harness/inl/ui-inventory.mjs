@@ -334,7 +334,7 @@ export async function areaInventory(browser, base, flags, h) {
   // (the hint), then stepped with it (the stepped test's rows: steps and LSB).
   const logId = (name) => a.evaluate((name) => document.querySelector(`[data-testid=inl-log][data-name="${name}"]`)?.dataset.logId ?? null, name);
   const ids = { input: await logId('adc-in'), code: await logId('adc-code') };
-  await a.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="adc-in"]')?.querySelectorAll('button')[1]?.click());
+  await a.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="adc-in"]')?.querySelector('[data-testid=inl-log-name]')?.click());
   await settle(a, 400);
   await a.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
   if (ids.code) {
@@ -370,7 +370,7 @@ export async function areaInventory(browser, base, flags, h) {
   const dr = await openPage(browser, base, { viewport: { width: 1440, height: 900 } }, '?inlFixture=drift');
   const d = dr.page;
   await d.waitForFunction(() => document.querySelector('[data-testid=inl-summary]')?.dataset.busy === 'false', null, { timeout: 90000 }).catch(() => {});
-  await d.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="D"]')?.querySelectorAll('button')[1]?.click());
+  await d.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="D"]')?.querySelector('[data-testid=inl-log-name]')?.click());
   await settle(d, 300);
   await d.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((x) => (x.open = true)));
   const ref = await d.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="R"]')?.dataset.logId ?? null);
@@ -387,7 +387,7 @@ export async function areaInventory(browser, base, flags, h) {
     await closePop(d);
   }
   // The reference log, used by D: its Inspector says so and offers to stop.
-  await d.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="R"]')?.querySelectorAll('button')[1]?.click());
+  await d.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="R"]')?.querySelector('[data-testid=inl-log-name]')?.click());
   await settle(d, 300);
   await d.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((x) => (x.open = true)));
   await run(d, 'drift-ref');

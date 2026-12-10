@@ -62,4 +62,4 @@ In [modules-page.md](modules-page.md) (split in step L7b), [modules-page-theory.
 
 ## scripts/harness/inl/
 
-In [modules-harness.md](modules-harness.md) (split in step L13b) and [modules-harness-ui.md](modules-harness-ui.md) (the browser areas' files; split in step P3).
+In [modules-harness.md](modules-harness.md) (split in step L13b) and [modules-harness-ui.md](modules-harness-ui.md) with [modules-harness-ui-2.md](modules-harness-ui-2.md) (the browser areas' files; split in steps P3 and W2).

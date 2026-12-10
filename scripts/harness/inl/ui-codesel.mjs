@@ -146,7 +146,7 @@ async function auxiliary(h, browser, base) {
   await idle();
   const idOf = (name) => page.evaluate((name) => document.querySelector(`[data-testid=inl-log][data-name="${name}"]`)?.dataset.logId ?? null, name);
   const T = await idOf('T');
-  await page.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="D"]')?.querySelectorAll('button')[1]?.click());
+  await page.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="D"]')?.querySelector('[data-testid=inl-log-name]')?.click());
   const open = await page.evaluate(() => document.querySelector('[data-testid=inl-inspector] [data-section=links]')?.open ?? false);
   if (!open) await page.click('[data-testid=inl-inspector] [data-section=links] summary');
   const f = page.locator('[data-testid=inl-set-link-auxiliary]');

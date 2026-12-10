@@ -15,7 +15,7 @@ import { figureOk, grab, text } from './ui-exports.mjs';
 
 const idle = (page, ms = 60000) => page.waitForFunction(() => document.querySelector('[data-testid=inl-summary]')?.dataset.busy !== 'true', null, { timeout: ms, polling: 100 }).then(() => true, () => false);
 const logId = (page, name) => page.evaluate((name) => document.querySelector(`[data-testid=inl-log][data-name="${name}"]`)?.dataset.logId ?? null, name);
-const selectLog = (page, name) => page.evaluate((name) => document.querySelector(`[data-testid=inl-log][data-name="${name}"]`)?.querySelectorAll('button')[1]?.click(), name);
+const selectLog = (page, name) => page.evaluate((name) => document.querySelector(`[data-testid=inl-log][data-name="${name}"]`)?.querySelector('[data-testid=inl-log-name]')?.click(), name);
 
 async function openSection(page, id) {
   const open = await page.evaluate((id) => document.querySelector(`[data-testid=inl-inspector] [data-section=${id}]`)?.open ?? false, id);

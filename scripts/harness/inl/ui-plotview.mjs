@@ -421,7 +421,7 @@ export async function areaPlotview(browser, base, flags, h) {
   await dp.waitForFunction(() => document.querySelectorAll('[data-testid=inl-log]').length >= 5, null, { timeout: 30000 });
   await idle(dp);
   const logId = (name) => dp.evaluate((name) => document.querySelector(`[data-testid=inl-log][data-name="${name}"]`)?.dataset.logId ?? null, name);
-  await dp.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="D"]')?.querySelectorAll('button')[1]?.click());
+  await dp.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="D"]')?.querySelector('[data-testid=inl-log-name]')?.click());
   const choose = async (id, value) => {
     const sec = id === 'combine' ? 'linearity' : 'links';
     const open = await dp.evaluate((s) => document.querySelector(`[data-testid=inl-inspector] [data-section=${s}]`)?.open ?? false, sec);

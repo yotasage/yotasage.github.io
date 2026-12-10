@@ -42,7 +42,7 @@ import { NOTES } from './notesPart';
 import { EMPTY_PLOTS, plotUndoLabel, type KindLook, type PlotNote, type PlotWords } from '../../lib/inl/plot/plotState';
 import { useSessionFile } from './useSessionFile';
 import LogsPanel, { logName, shownPair } from './LogsPanel';
-import Overview from './Overview';
+import Overview, { SWEEP_KEY } from './Overview';
 import ResultCharts from './ResultCharts';
 import SourceSwitch from './SourceSwitch';
 import ResultsRail, { RailWarnings } from './ResultsRail';
@@ -176,6 +176,8 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   const L = useInlLayout();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // W2: a section the Inspector opens on a press in Logs (the pair's box opens Pair).
+  const [reveal, setReveal] = useState<{ id: 'pair' | null; seq: number }>({ id: null, seq: 0 });
   // P5b (D52): a trace opened in the Inspector's section Trace: its log selected, the left panel (a phone's Setup sheet) shown.
   const LRef = useRef(L);
   LRef.current = L;
@@ -490,10 +492,23 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
               <div className={s.left} data-shown={L.leftShown ? '' : undefined} role="region" aria-label={t('inl.shell.left')} data-testid="inl-left">
                 {head('left')}
                 <div className={s.column}>
-                  <LogsPanel x={x} selected={selected} onSelect={setSelected} onOpen={openPicker} onAccept={() => showSweep(true)} onLook={(id, n) => openTrace(null, '*', `log:${id}`, n, true)} />
+                  <LogsPanel
+                    x={x}
+                    selected={selected}
+                    onSelect={setSelected}
+                    onOpen={openPicker}
+                    onAccept={() => showSweep(true)}
+                    onLook={(id, n) => openTrace(null, '*', `log:${id}`, n)}
+                    onPair={(n) => {
+                      // W2 (D58): the pair's box opens the Pair section and the look of the Sweep's A − B.
+                      setReveal((r) => ({ id: 'pair', seq: r.seq + 1 }));
+                      openTrace(SWEEP_KEY, 'sweep', 'diff', n);
+                    }}
+                  />
                   <InlInspector
                     x={x}
                     selected={selected}
+                    reveal={reveal}
                     onShowLogs={() => {
                       if (!L.leftShown) L.toggle('left');
                       requestAnimationFrame(() => document.querySelector('[data-testid=inl-clock-chip]')?.scrollIntoView({ block: 'nearest' }));

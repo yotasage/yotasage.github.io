@@ -90,8 +90,11 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   polynomials are traces too: unticking hides them (still listed), ticking asks for them and shows them. Every change
   is an entry of the page's one undo stack ("hide B", "colour of B", "move legend").
 - **The trace inspector** (P5b, D52, D53): the left panel's Inspector gets a section **Trace** at its top ("Trace · A",
-  "Trace · INL (INL chart)"), closable with ×, opened by a log's swatch in Logs (which selects the log and focuses the
-  colour; it no longer steps through the palette), a double-click on a legend name (a name's single click waits
+  "Trace · INL (INL chart)"), closable with ×, opened by a press on a log's box in Logs (W2, D58, as the plotter's trace
+  rows: the name, the card's empty space or its colour mark, which is a plain mark dimmed while the log's trace is hidden;
+  not its ⋯ menus or P/N badge; the name is the row's button for Enter and Space, a double-click renames; it selects the
+  log, makes no undo entry, focuses the section's heading and × gives the focus back to the name) or on the pair's box
+  (the Pair section and the Sweep's A − B), a double-click on a legend name (a name's single click waits
   280 ms for a second one, so a double-click never hides it), the legend popover's **More…** and **⋯** (Properties…)
   on a Traces ▾ row (which closes the menu and focuses the section's heading); a phone opens the Setup sheet. It shows
   only what the trace's kind draws: colour (the plotter's ColorSwatchPicker: swatches, the native picker, a typed hex),

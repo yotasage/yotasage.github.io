@@ -113,7 +113,8 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
   (on Enter or blur), shown `inl-look-shown` (from a chart), scope `inl-look-scope-all|chart` (a log's trace from a
   chart), reset `inl-look-reset`. Values shown: the style's, else the trace's `drawn`. A log's trace in every chart
   writes `edit.colours[log]` (a hex, after 350 ms of quiet, `inl.undo.traceColour`) and the looks' kind `*`; its reset
-  takes both back in one entry. Numbers are committed 350 ms after the last change or when the field is left
+  takes both back in one entry. W2: an opening never takes the focus from a text field outside the section (a log's
+  rename begun by the double-click whose first click opened it). Numbers are committed 350 ms after the last change or when the field is left
   (`useQuiet`), each through lib/inl/plot/lookSetters.ts and `sendLook`; a value equal to the one set makes no entry.
   Words `inl.look.*` (and Traces ▾'s rows' and the popover's `inl.looks.*`) in lib/ui/i18n/inlLooks2.ts /
   inlLooks2Nb.ts, registered by lib/ui/i18nRegister/inlLooks2.ts; styles `.trace`, `.traceHead`, `.traceTitle`,

@@ -112,6 +112,9 @@ export default function TraceInspector({ x, target }: { x: InlSession; target: T
         const top = h.getBoundingClientRect().top - sc.getBoundingClientRect().top;
         if (top < 48 || top > sc.clientHeight - 120) sc.scrollTop += top - 48;
       }
+      // W2: never taken from a field being typed in elsewhere (a log's rename begun by the double-click that opened it).
+      const a = document.activeElement;
+      if (a instanceof HTMLElement && a.matches('input:not([type=checkbox]):not([type=radio]), textarea') && !root.current?.contains(a)) return;
       const c = target.colour ? root.current?.querySelector<HTMLButtonElement>('[data-testid=inl-look-colour]') : null;
       (c ?? head.current)?.focus({ preventScroll: true });
     });

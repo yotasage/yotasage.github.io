@@ -1,14 +1,18 @@
 /**
  * L6a: the Logs panel (design.md "Left panel", the plotter's Data & Layers): the P/N pair with its clock chip (D18,
- * D19: suggested, accept, swap, unpair), then every log with its colour (P5b: its swatch opens the log's trace in the Inspector through `onLook`), name (rename), readings and times, and its
+ * D19: suggested, accept, swap, unpair), then every log with its colour mark, name (rename), readings and times, and its
  * parts in order with the reason each is there (D5); a part can be moved to another log or a log of its own, a log
  * split at a part or joined with another. Every change is one undo entry (useInlSession `commit`).
+ * W2 (D58, the plotter's trace rows): a press on a log's box (not its ⋯ menus or P/N badge) or on the pair's box opens it
+ * in the Inspector (`onLook`, `onPair`), which makes no undo entry; the name (the pair's heading) is the row's button for
+ * the keyboard, and the focus is put on it first so the Inspector's × gives it back there.
  */
-import { useState } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import type { GroupReason, LogClock } from '../../lib/inl/types';
 import type { LogInfo, PartInfo } from '../../lib/inl/worker/protocol';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem, MenuLabel, MenuSeparator } from '../Plotter/ToolbarMenu';
+import { ALL_KINDS } from '../../lib/inl/plot/plotState';
 import { IconMore } from './InlIcons';
 import ClockChip from './ClockChip';
 import { countText, durationText, stampText } from './format';
@@ -46,8 +50,13 @@ function reasonText(t: TFunc, r: GroupReason | undefined, parts: Map<string, Par
   }
 }
 
-function PairBlock({ x, onAccept }: { x: InlSession; onAccept?(): void }) {
+/** W2: a press on a row's box, not on a control inside it (a menu, a badge, a field, the pair's other buttons). */
+const SKIP = 'input, select, textarea, a, label, [role=menu], [data-row-skip], button:not([data-row-open])';
+const pressed = (ev: MouseEvent): boolean => !(ev.target as Element).closest(SKIP) && ev.detail < 2;
+
+function PairBlock({ x, onAccept, onPair }: { x: InlSession; onAccept?(): void; onPair(name: string): void }) {
   const { t } = useI18n();
+  const openRef = useRef<HTMLButtonElement | null>(null);
   const logs = x.logs?.logs ?? [];
   const sp = shownPair(x);
   const e = x.edit;
@@ -86,16 +95,25 @@ function PairBlock({ x, onAccept }: { x: InlSession; onAccept?(): void }) {
     else delete clocks[key];
     x.commit(label, { ...e, clocks });
   };
+  const open = (ev: MouseEvent) => {
+    if (!pressed(ev)) return;
+    openRef.current?.focus({ preventScroll: true });
+    onPair(`${pName} − ${nName}`);
+  };
   return (
-    <section className={s.pair} data-testid="inl-pair" data-state={state} data-p={pName} data-n={nName}>
+    <section className={`${s.pair} ${s.press}`} data-testid="inl-pair" data-state={state} data-p={pName} data-n={nName} onClick={open}>
       <h3 className={s.pairHead}>
-        {state === 'accepted' ? t('inl.pair.accepted', { p: pName, n: nName }) : state === 'suggested' ? t('inl.pair.suggested', { p: pName, n: nName }) : t('inl.pair.unlikely', { p: pName, n: nName })}
+        <button ref={openRef} type="button" className={s.pairOpen} data-row-open="" data-testid="inl-pair-open" title={t('inl.pair.openTip')}>
+          {state === 'accepted' ? t('inl.pair.accepted', { p: pName, n: nName }) : state === 'suggested' ? t('inl.pair.suggested', { p: pName, n: nName }) : t('inl.pair.unlikely', { p: pName, n: nName })}
+        </button>
       </h3>
       <p className={s.muted}>
         {t('inl.pair.facts', { pct: Math.round(pr.suggestion.coincide * 100), relation: relText })}
         {state === 'accepted' ? ` ${t('inl.pair.shown', { p: pName, n: nName })}` : ''}
       </p>
-      <ClockChip pName={pName} nName={nName} pair={pr} typed={pr.settings.useClock ?? null} intervalMs={intervalMs} onClock={onClock} />
+      <div data-row-skip="" style={{ display: 'contents' }}>
+        <ClockChip pName={pName} nName={nName} pair={pr} typed={pr.settings.useClock ?? null} intervalMs={intervalMs} onClock={onClock} />
+      </div>
       <div className={s.rowBtns}>
         {state !== 'accepted' ? (
           <>
@@ -129,11 +147,13 @@ function PairBlock({ x, onAccept }: { x: InlSession; onAccept?(): void }) {
 function LogCard({ x, log, index, selected, onSelect, onLook }: { x: InlSession; log: LogInfo; index: number; selected: boolean; onSelect(): void; onLook(name: string): void }) {
   const { t } = useI18n();
   const [renaming, setRenaming] = useState<string | null>(null);
+  const nameRef = useRef<HTMLButtonElement | null>(null);
   const e = x.edit;
   const logs = x.logs?.logs ?? [];
   const parts = new Map((x.logs?.parts ?? []).map((q) => [q.id, q]));
   const name = logName(e, log);
   const colour = logColour(e, log, index);
+  const hidden = !!e.plots?.looks?.[ALL_KINDS]?.traces[`log:${log.id}`]?.hidden;
   const reasons = new Map(log.reasons.map((r) => [r.part, r]));
   const others = logs.filter((l) => l.id !== log.id);
   const sp = shownPair(x);
@@ -144,22 +164,18 @@ function LogCard({ x, log, index, selected, onSelect, onLook }: { x: InlSession;
     if (!v || v === name) return;
     x.commit(t('inl.undo.rename', { from: name, to: v }), { ...e, names: { ...e.names, [log.id]: v } });
   };
+  // W2 (D58): a press on the card (not on its menus, badge or field) selects the log and opens its trace (every chart, kind `*`) in the Inspector; the
+  // second click of a double-click is left to the rename.
+  const open = (ev: MouseEvent) => {
+    if (renaming !== null || !pressed(ev)) return;
+    nameRef.current?.focus({ preventScroll: true });
+    onSelect();
+    onLook(name);
+  };
   return (
-    <li className={s.log} data-testid="inl-log" data-log-id={log.id} data-name={name} data-parts={log.parts.length} aria-current={selected ? 'true' : undefined}>
+    <li className={`${s.log} ${s.press}`} data-testid="inl-log" data-log-id={log.id} data-name={name} data-parts={log.parts.length} aria-current={selected ? 'true' : undefined} onClick={open}>
       <div className={s.logHead}>
-        <button
-          type="button"
-          className={s.swatch}
-          style={{ background: colour }}
-          title={t('inl.log.colourTip')}
-          aria-label={t('inl.log.colourTip')}
-          data-testid="inl-log-swatch"
-          onClick={() => {
-            // P5b (D52): the log's trace in the Inspector's section Trace (no more stepping through the colours).
-            onSelect();
-            onLook(name);
-          }}
-        />
+        <span className={s.swatch} style={{ background: colour }} data-hidden={hidden ? '' : undefined} aria-hidden="true" data-testid="inl-log-swatch" />
         {renaming !== null ? (
           <input
             className={s.input}
@@ -174,11 +190,11 @@ function LogCard({ x, log, index, selected, onSelect, onLook }: { x: InlSession;
             }}
           />
         ) : (
-          <button type="button" className={s.logName} onClick={onSelect} onDoubleClick={() => setRenaming(name)} title={t('inl.log.selectTip')}>
+          <button ref={nameRef} type="button" className={s.logName} data-row-open="" data-testid="inl-log-name" onDoubleClick={() => setRenaming(name)} title={t('inl.log.selectTip')}>
             {name}
           </button>
         )}
-        {role && <span className={s.role} data-testid="inl-log-role">{role}</span>}
+        {role && <span className={s.role} data-row-skip="" data-testid="inl-log-role">{role}</span>}
         <ToolbarMenu label={t('inl.log.menu', { name })} icon={<IconMore />} testId="inl-log-menu">
           <MenuItem onSelect={() => setRenaming(name)}>{t('inl.log.rename')}</MenuItem>
           {others.length > 0 && <MenuSeparator />}
@@ -235,7 +251,7 @@ function LogCard({ x, log, index, selected, onSelect, onLook }: { x: InlSession;
 }
 
 /** V2b (D30): `onAccept` runs when the visitor defines the pair (the stage then shows its sweep once). */
-export default function LogsPanel({ x, selected, onSelect, onOpen, onAccept, onLook }: { x: InlSession; selected: string | null; onSelect(id: string): void; onOpen(): void; onAccept?(): void; onLook(id: string, name: string): void }) {
+export default function LogsPanel({ x, selected, onSelect, onOpen, onAccept, onLook, onPair }: { x: InlSession; selected: string | null; onSelect(id: string): void; onOpen(): void; onAccept?(): void; onLook(id: string, name: string): void; onPair(name: string): void }) {
   const { t } = useI18n();
   const logs = x.logs?.logs ?? [];
   const failed = x.logs?.failed ?? [];
@@ -247,7 +263,7 @@ export default function LogsPanel({ x, selected, onSelect, onOpen, onAccept, onL
       </div>
       <div className={s.panelBody}>
         {logs.length === 0 && <p className={s.muted}>{t('inl.logs.empty')}</p>}
-        <PairBlock x={x} onAccept={onAccept} />
+        <PairBlock x={x} onAccept={onAccept} onPair={onPair} />
         <ol className={s.logs}>
           {logs.map((l, i) => (
             <LogCard key={l.id} x={x} log={l} index={i} selected={selected === l.id} onSelect={() => onSelect(l.id)} onLook={(n) => onLook(l.id, n)} />

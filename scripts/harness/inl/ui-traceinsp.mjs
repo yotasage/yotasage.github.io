@@ -1,8 +1,8 @@
 // Step P5b of docs/inl-dnl/milestones-4.md (D52, D53), area `plotlooks` of npm run ui: the trace inspector, the
 // Inspector's section Trace (components/Inl/TraceInspector.tsx, the part `look`). On the example at 1440×900:
 // - each of the four openings names its trace: "Properties…" in Traces ▾, the legend popover's "More…", a double-click
-//   on a legend name (which neither hides the trace nor makes an undo entry) and the log's swatch in Logs (the colour
-//   field focused);
+//   on a legend name (which neither hides the trace nor makes an undo entry) and a press on the log's colour mark in Logs
+//   (W2, D58: the heading focused; the rest of W2's row press is ui-rowopen.mjs);
 // - on INL's own trace a picked swatch, a typed hex colour, a width, a dash, a marker and its size, an opacity and a
 //   legend name each show on the chart (its pixels outside the legend), in the legend (its row, its pixels inside the
 //   legend box), in Traces ▾ (the row's colour and `data-look`), each one undo entry with its label, undo and redo
@@ -38,7 +38,7 @@ const rowOf = (L, id) => L?.rows.find((r) => r.id === id) ?? null;
 const centre = (g, r) => ({ x: g.rect.x + r.x + r.w / 2, y: g.rect.y + r.y + r.h / 2 });
 const idle = (page, ms = 60000) => page.waitForFunction(() => document.querySelector('[data-testid=inl-summary]')?.dataset.busy === 'false', null, { timeout: ms, polling: 100 }).then(() => true, () => false);
 
-async function example(h, page, pair = true) {
+export async function example(h, page, pair = true) {
   await page.click('[data-testid=inl-start-example]');
   await h.waitSummary(page, { logs: 2, chip: false });
   if (pair && (await page.locator('[data-testid=inl-pair-accept]').count())) {
@@ -49,13 +49,13 @@ async function example(h, page, pair = true) {
 }
 
 /** The section as shown: its trace, scope, kind and title; null when closed. */
-const section = (page) =>
+export const section = (page) =>
   page.evaluate((sel) => {
     const e = document.querySelector(sel);
     if (!e) return null;
     return { trace: e.dataset.trace, scope: e.dataset.scope ?? null, kind: e.dataset.kind ?? null, title: e.querySelector('[data-testid=inl-look-title]')?.textContent ?? null, busy: e.getAttribute('aria-busy') === 'true', focus: document.activeElement?.dataset?.testid ?? document.activeElement?.id ?? null };
   }, SEC);
-async function untilSection(page, pred, ms = 8000) {
+export async function untilSection(page, pred, ms = 8000) {
   const t0 = Date.now();
   let s = null;
   while (Date.now() - t0 < ms) {
@@ -189,7 +189,7 @@ const pngMagenta = (page, bytes) =>
   }, bytes.toString('base64'));
 
 /** A screenshot downscaled to `w` px wide. */
-async function smallShot(browser, page, file, w = 1000) {
+export async function smallShot(browser, page, file, w = 1000) {
   const buf = await page.screenshot();
   const vw = page.viewportSize().width;
   const ctx = await browser.newContext({ viewport: { width: Math.min(w, vw), height: 400 } });
@@ -329,8 +329,8 @@ export async function areaPlotLooks(browser, base, flags, h) {
   ok(!!c && /INL/.test(c.title) && !rowOf(g2.L, 'inl').hidden && (await undoLabel(page)) === u0, 'opening 3: a double-click on a legend name names the trace, does not hide it and makes no undo entry', JSON.stringify(c));
   await page.click('[data-testid=inl-log-swatch]');
   const lname = await page.locator('[data-testid=inl-log]').first().getAttribute('data-name');
-  const d = await untilSection(page, (s) => s.trace.startsWith('log:') && s.focus === 'inl-look-colour', 3000) ?? (await section(page));
-  ok(!!d && d.title.includes(lname) && d.scope === 'all' && d.kind === '*' && d.focus === 'inl-look-colour', 'opening 4: the log\'s swatch in Logs names the log\'s trace, every chart, the colour field focused', JSON.stringify(d));
+  const d = await untilSection(page, (s) => s.trace.startsWith('log:') && s.focus === 'inl-look-title', 3000) ?? (await section(page));
+  ok(!!d && d.title.includes(lname) && d.scope === 'all' && d.kind === '*' && d.focus === 'inl-look-title', 'opening 4: a press on the log mark in Logs names the log trace, every chart, the heading focused (W2)', JSON.stringify(d));
   // A plain click on a legend name still hides it (after the double-click's wait).
   const n2 = centre(g2, rowOf(g2.L, 'band').name);
   await page.mouse.click(n2.x, n2.y);
@@ -429,14 +429,14 @@ export async function areaPlotLooks(browser, base, flags, h) {
     await s.page.waitForFunction(() => document.documentElement.dataset.dsTheme === 'dark', null, { timeout: 10000 });
     await example(h, s.page, false);
     if (w < 500) await s.page.click('[data-testid=inl-sheet-left]');
-    await s.page.click('[data-testid=inl-log-swatch]');
+    await s.page.click('[data-testid=inl-log-name]');
     const ss = await untilSection(s.page, (q) => !!q.title, 8000);
     await s.page.waitForTimeout(400);
     const ov = await s.page.evaluate((sel) => {
       const e = document.querySelector(sel)?.getBoundingClientRect();
       return { sw: document.documentElement.scrollWidth, w: innerWidth, left: e?.left ?? -1, right: e?.right ?? 1e9, shown: !!e && e.width > 0 };
     }, SEC);
-    if (w < 500) ok(!!ss && ov.shown && ov.sw <= ov.w && ov.left >= 0 && ov.right <= ov.w + 0.5, 'phone 390: the log\'s swatch opens the section in the Setup sheet, without sideways overflow', JSON.stringify(ov));
+    if (w < 500) ok(!!ss && ov.shown && ov.sw <= ov.w && ov.left >= 0 && ov.right <= ov.w + 0.5, 'phone 390: a press on the log name opens the section in the Setup sheet, without sideways overflow', JSON.stringify(ov));
     const file = join(OUT, `p5b-inspector-${w}.png`);
     await smallShot(browser, s.page, file);
     console.log(`wrote ${file}`);

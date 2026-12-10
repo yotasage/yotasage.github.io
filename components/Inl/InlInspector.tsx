@@ -52,7 +52,7 @@ function Section({ id, title, children }: { id: SectionId; title: string; childr
   );
 }
 
-export default function InlInspector({ x, selected, onShowLogs }: { x: InlSession; selected: string | null; onShowLogs(): void }) {
+export default function InlInspector({ x, selected, reveal, onShowLogs }: { x: InlSession; selected: string | null; reveal?: { id: SectionId | null; seq: number }; onShowLogs(): void }) {
   const { t } = useI18n();
   // L10: the open sections kept per browser (lib/inl/memory/prefs.ts).
   const [open, setOpen] = useState<readonly string[]>(['data', 'test']);
@@ -69,6 +69,12 @@ export default function InlInspector({ x, selected, onShowLogs }: { x: InlSessio
       return next;
     }),
   }), [open]);
+  // W2 (D58): a press in Logs opens its section (the pair's box: Pair), as if the visitor had opened it.
+  const revealSeq = reveal?.seq ?? 0;
+  useEffect(() => {
+    if (reveal?.id) ctx.toggle(reveal.id, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealSeq]);
   const logs = x.logs?.logs ?? [];
   const log = logs.find((l) => l.id === selected) ?? logs[0] ?? null;
   const first = log ? x.logs?.parts.find((p) => p.id === log.parts[0]) : undefined;

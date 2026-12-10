@@ -80,7 +80,7 @@ const homes = (page) =>
 
 /** A Setup field of a log (ui-adc.mjs's way): the log selected, its Inspector section open, the value chosen. */
 async function setup(page, log, section, field, value) {
-  await page.evaluate((n) => document.querySelector(`[data-testid=inl-log][data-name="${n}"]`)?.querySelectorAll('button')[1]?.click(), log);
+  await page.evaluate((n) => document.querySelector(`[data-testid=inl-log][data-name="${n}"]`)?.querySelector('[data-testid=inl-log-name]')?.click(), log);
   const open = await page.evaluate((id) => document.querySelector(`[data-testid=inl-inspector] [data-section=${id}]`)?.open ?? false, section);
   if (!open) await page.click(`[data-testid=inl-inspector] [data-section=${section}] summary`);
   const f = page.locator(`[data-testid=inl-set-${field}]`);

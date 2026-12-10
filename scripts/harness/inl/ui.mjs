@@ -15,8 +15,9 @@
 // V6d: area bjs (check-bjs.mjs) measures B-JS on the build just made (not with a base URL); area parts (ui-parts.mjs)
 // the parts loaded on first use and their waits.
 // P1: area contrast (ui-contrast.mjs) the toggles' and the headline's contrast in three themes, with the table.
+// W2: area traceinsp (= plotlooks with ui-rowopen.mjs) a row's press in Logs opens the Inspector (D58).
 // W1: area toolbar (ui-toolbar.mjs) the view tools and the chart's export in one place on every tab (D57), with its shots.
-// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|toolbar|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|a11y|inventory|plotview|annotate|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
+// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|toolbar|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|a11y|inventory|plotview|annotate|traceinsp|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
 //   --area shots (V6b, never in the default run) writes the contact sheets out/v6b-sheet-<n>.png (1–10; P7: 11–19, the Theory tab, trace inspector and figure dialog).
 
@@ -50,6 +51,7 @@ import { areaHeadline } from './ui-headline.mjs';
 import { areaHeadHome } from './ui-headhome.mjs';
 import { areaContrast } from './ui-contrast.mjs';
 import { areaPlotLooks } from './ui-traceinsp.mjs';
+import { areaRowOpen } from './ui-rowopen.mjs';
 import { areaToolbar } from './ui-toolbar.mjs';
 import { checkBjs } from './check-bjs.mjs';
 
@@ -420,7 +422,11 @@ try {
   if (!onlyArea || onlyArea === 'theory') await areaTheory(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT, dropFiles, ownerDir, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'plotview') await areaPlotview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   // P5b (D52): the trace inspector, its four openings, every look on screen, in the exports and the report, kept and in a session.
-  if (!onlyArea || onlyArea === 'plotlooks') await areaPlotLooks(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  // W2 (D58): a row's press in Logs opens the Inspector (ui-rowopen.mjs); `--area traceinsp` runs both.
+  if (!onlyArea || onlyArea === 'plotlooks' || onlyArea === 'traceinsp') {
+    await areaPlotLooks(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+    await areaRowOpen(browser, site.base, { ok, openPage, waitSummary, OUT, join });
+  }
   if (!onlyArea || onlyArea === 'annotate') await areaAnnotate(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (!onlyArea || onlyArea === 'a11y') await areaA11y(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join });
   // V6b: the screenshots and contact sheets, only when asked for (`--area shots`).
