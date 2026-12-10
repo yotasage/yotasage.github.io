@@ -328,3 +328,185 @@ export function readCompareLatex(text) {
   }
   return { shown, raw: new Map() };
 }
+
+// ------------------------------------------------------------------------------------------------- Report (E2b)
+
+/** Unicode sub- and superscripts → their plain characters (the SUB and SUP tables inverted). */
+const SCRIPT_PLAIN = Object.fromEntries([...Object.entries(SUB), ...Object.entries(SUP)].map(([plain, script]) => [script, plain]));
+
+/**
+ * The report PDF's two normalisations, applied to both sides of a comparison and nothing else: sub- and superscript
+ * characters as their plain forms (the PDF draws `f₁` as `f` and a lowered `1`, its fonts having no such glyphs), and
+ * the thin, narrow no-break and no-break spaces as a space (pdf.js reads every whitespace glyph as a gap, and a gap as
+ * a space).
+ */
+export const pdfPlain = (s) => (typeof s === 'string' ? [...s].map((c) => SCRIPT_PLAIN[c] ?? c).join('').replace(/[\u2009\u202F\u00A0]/g, ' ') : s);
+
+/** The report page's own text: not the embedded figure's (set in a font only the figure's form uses, or inside its
+ *  rectangle; pdf.js also lists text the figure clips away). */
+export function reportPageItems(pdf) {
+  const fig = pdf.forms?.[0];
+  const inFig = (it) => fig && it.x >= fig.x0 - 0.5 && it.x <= fig.x1 + 0.5 && it.y >= fig.y0 - 0.5 && it.y <= fig.y1 + 0.5;
+  const figFont = (it) => pdf.formFonts?.has(it.font) && !pdf.pageFonts?.has(it.font);
+  return pdf.items.filter((it) => !inFig(it) && !figFont(it));
+}
+
+/**
+ * The report PDF read back as pdf.js reads it (`readPdf` of pdf-read.mjs) into the canonical keys: the text outside the
+ * embedded figure (reportPageItems) in lines (by baseline, a raised or lowered run kept with its line),
+ * each line's runs joined into cells (a gap under 0.1 em joins, one under 0.8 em is a space, a wider one starts a new
+ * cell: the report's columns are 10 pt or more apart), then the page read in its order: the title, the heading's rows
+ * (label and value; a line starting at the value's x continues it), the sections by their 10.5 pt titles (conditions in
+ * two columns, a hanging line continuing the one above; the figures of merit, the checks, the harmonics and spurs side
+ * by side or one under the other), each table's head giving its columns and a one-cell line at its left its pointer
+ * ("n more rows"), and the footer under 34 pt. Keys as the other readers' plus `report/title`, `report/at`,
+ * `report/footer`, `unit`, `condition/title`, `metric/title`, and `harm/more`, `spur/more`, `check/more`.
+ */
+export function readReportPdf(pdf) {
+  const items = reportPageItems(pdf).sort((a, b) => b.y - a.y || a.x - b.x);
+  const lines = [];
+  for (const it of items) {
+    const l = lines[lines.length - 1];
+    if (l && it.y >= l.minY - 0.45 * Math.max(it.size, 8)) {
+      l.items.push(it);
+      l.minY = Math.min(l.minY, it.y);
+    } else lines.push({ y: it.y, minY: it.y, items: [it] });
+  }
+  for (const l of lines) {
+    l.items.sort((a, b) => a.x - b.x);
+    l.cells = [];
+    for (const it of l.items) {
+      const c = l.cells[l.cells.length - 1];
+      const gap = c ? it.x - c.end : Infinity;
+      const em = Math.max(it.size, c?.size ?? 0);
+      if (c && gap < 0.1 * em) c.text += it.str;
+      else if (c && gap < 0.8 * em) c.text += c.text.endsWith(' ') || it.str.startsWith(' ') ? it.str : ` ${it.str}`;
+      else {
+        l.cells.push({ x: it.x, text: it.str, size: it.size, end: it.x + it.width });
+        continue;
+      }
+      c.end = it.x + it.width;
+      c.size = Math.max(c.size, it.size);
+    }
+    for (const c of l.cells) c.text = c.text.trim();
+    l.size = Math.max(...l.cells.map((c) => c.size));
+  }
+  const shown = new Map();
+  const add = (k, s) => shown.set(k, shown.has(k) ? `${shown.get(k)} ${s}` : s);
+  const textOf = (cells) => cells.map((c) => c.text).join(' ');
+  const body = lines.filter((l) => l.y >= 34);
+  const foot = lines.filter((l) => l.y < 34);
+  if (foot.length) shown.set('report/footer', foot.map((l) => textOf(l.cells)).join(' '));
+  if (!body.length) return { shown, raw: new Map() };
+  const x0 = Math.min(...body.flatMap((l) => l.cells.map((c) => c.x)));
+  const atLeft = (c) => c.x < x0 + 1;
+  const isHead = (l) => l.cells.every((c) => Math.abs(c.size - 10.5) < 0.3);
+  shown.set('report/title', textOf(body[0].cells));
+  let i = 1;
+  const metaKeys = ['dataset', 'signal', 'unit', 'report/at'];
+  let mk = -1;
+  for (; i < body.length && !isHead(body[i]); i++) {
+    const c = body[i].cells;
+    if (atLeft(c[0]) && c.length >= 2) shown.set(metaKeys[++mk] ?? `meta/${mk}`, textOf(c.slice(1)));
+    else if (mk >= 0) add(metaKeys[mk], textOf(c));
+  }
+  const secs = [];
+  for (; i < body.length; i++) {
+    if (isHead(body[i])) secs.push({ head: body[i].cells, lines: [] });
+    else secs[secs.length - 1].lines.push(body[i]);
+  }
+  const [cond, fom, checks, ...tables] = secs;
+
+  // Conditions: two columns split at the page's middle; a line further right than its column's first starts hangs.
+  if (cond) {
+    shown.set('condition/title', textOf(cond.head));
+    const entries = (pick) => {
+      const out = [];
+      let cx = null;
+      for (const l of cond.lines) {
+        const cs = l.cells.filter(pick);
+        if (!cs.length) continue;
+        if (cx === null) cx = cs[0].x;
+        if (cs[0].x < cx + 2) out.push(textOf(cs));
+        else out[out.length - 1] += ` ${textOf(cs)}`;
+      }
+      return out;
+    };
+    [...entries((c) => c.x < pdf.w / 2), ...entries((c) => c.x >= pdf.w / 2)].forEach((e, k) => shown.set(`condition/${k + 1}`, e));
+  }
+
+  /** A table: the head's cells give the columns; a line starting in the first column with more than one cell is a
+   *  row, with one cell the pointer line; any other line continues the row above in its columns. */
+  const table = (ls, prefix, fieldsOf, { setAll = [] } = {}) => {
+    if (!ls.length) return;
+    if (ls[0].cells.length === 1) {
+      shown.set(`${prefix}/none`, ls.map((l) => textOf(l.cells)).join(' '));
+      return;
+    }
+    const starts = ls[0].cells.map((c) => c.x);
+    const fields = fieldsOf(starts.length);
+    const col = (x) => starts.reduce((k, s, j) => (x >= s - 1 ? j : k), 0);
+    let n = 0;
+    for (const l of ls.slice(1)) {
+      const first = l.cells[0];
+      if (first.x < starts[0] + 1 && l.cells.length === 1) {
+        shown.set(`${prefix}/more`, first.text);
+        continue;
+      }
+      if (first.x < starts[0] + 1) {
+        n++;
+        for (const f of setAll) shown.set(`${prefix}/${n}/${f}`, '');
+        for (const c of l.cells) shown.set(`${prefix}/${n}/${fields[col(c.x)]}`, c.text);
+      } else if (n > 0) for (const c of l.cells) add(`${prefix}/${n}/${fields[col(c.x)]}`, c.text);
+    }
+  };
+
+  if (fom) {
+    shown.set('metric/title', textOf(fom.head));
+    table(fom.lines, 'metric', () => ['label', 'value', 'unit', 'sub'], { setAll: ['label', 'value', 'unit'] });
+  }
+
+  if (checks) {
+    shown.set('checks/title', textOf(checks.head));
+    let n = 0;
+    let tx = null;
+    for (const l of checks.lines) {
+      const c = l.cells;
+      if (atLeft(c[0]) && c.length >= 2) {
+        n++;
+        tx = c[1].x;
+        shown.set(`check/${n}/level`, c[0].text).set(`check/${n}/text`, textOf(c.slice(1)));
+      } else if (atLeft(c[0])) add(n ? 'check/more' : 'checks/none', textOf(c));
+      else if (tx !== null && Math.abs(c[0].x - tx) < 2) add(`check/${n}/text`, textOf(c));
+      else if (tx !== null) add(`check/${n}/look`, textOf(c));
+    }
+  }
+
+  const spurFields = () => ['label', 'freq', 'bin', 'level'];
+  if (tables.length === 1 && tables[0].head.length === 2) {
+    // Side by side: the spurs' title gives where their half starts.
+    const [h, s] = tables[0].head;
+    shown.set('harm/title', h.text).set('spur/title', s.text);
+    const side = (pick) => tables[0].lines.map((l) => ({ ...l, cells: l.cells.filter(pick) })).filter((l) => l.cells.length);
+    table(side((c) => c.x < s.x - 1), 'harm', (k) => HARM_FIELDS(k === 7));
+    table(side((c) => c.x >= s.x - 1), 'spur', spurFields);
+  } else {
+    if (tables[0]) {
+      shown.set('harm/title', textOf(tables[0].head));
+      table(tables[0].lines, 'harm', (k) => HARM_FIELDS(k === 7));
+    }
+    if (tables[1]) {
+      shown.set('spur/title', textOf(tables[1].head));
+      table(tables[1].lines, 'spur', spurFields);
+    }
+  }
+  return { shown, raw: new Map() };
+}
+
+/** The report HTML's cells: every element with `data-k` (text only inside), its key and text with entities undone. */
+export function readReportHtml(text) {
+  const dec = (s) => s.replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d))).replace(/&(lt|gt|quot|apos|amp);/g, (e) => ENT[e]);
+  const shown = new Map();
+  for (const m of text.matchAll(/<(\w+)\b[^>]*?\sdata-k="([^"]*)"[^>]*>([^<]*)<\/\1>/g)) shown.set(dec(m[2]), dec(m[3]));
+  return { shown, raw: new Map() };
+}

@@ -1,4 +1,5 @@
-// E2a: the page's words for the results model's unit tests (reportModel.test.ts, resultsText.test.ts), English and
+// E2a: the page's words for the results model's unit tests (reportModel.test.ts, resultsText.test.ts; E2b: and the
+// report's, report.test.ts, with the tool's name and the report's own words), English and
 // Norwegian over English as the page falls back, and two analyses: one tone with harmonics and two tones with their
 // products. Keys without words are collected (but `fft.look.*`, which the page asks for only to know whether one is there).
 
@@ -22,9 +23,13 @@ import { en as dataEn } from '../../ui/i18n/fftData';
 import { nb as dataNb } from '../../ui/i18n/fftDataNb';
 import { en as setupEn } from '../../ui/i18n/fftSetup';
 import { nb as setupNb } from '../../ui/i18n/fftSetupNb';
+import { en as fftEn } from '../../ui/i18n/fft';
+import { nb as fftNb } from '../../ui/i18n/fftNb';
+import { en as reportEn } from '../../ui/i18n/fftReport';
+import { nb as reportNb } from '../../ui/i18n/fftReportNb';
 
-const EN: Record<string, string> = { ...resEn, ...plotEn, ...expEn, ...chkEn, ...ctEn, ...cmpEn, ...shellEn, ...dataEn, ...setupEn };
-const NB: Record<string, string> = { ...EN, ...resNb, ...plotNb, ...expNb, ...chkNb, ...ctNb, ...cmpNb, ...shellNb, ...dataNb, ...setupNb };
+const EN: Record<string, string> = { ...resEn, ...plotEn, ...expEn, ...chkEn, ...ctEn, ...cmpEn, ...shellEn, ...dataEn, ...setupEn, ...fftEn, ...reportEn };
+const NB: Record<string, string> = { ...EN, ...resNb, ...plotNb, ...expNb, ...chkNb, ...ctNb, ...cmpNb, ...shellNb, ...dataNb, ...setupNb, ...fftNb, ...reportNb };
 
 /** The page's `t` over the words of `lang`; `missing` collects keys without words. */
 export function pageWords(lang: 'en' | 'nb', missing: Set<string>): Words {

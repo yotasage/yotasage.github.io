@@ -40,6 +40,27 @@ the part you need here rather than the code.
   `resultsMarkdown`, `compareCsv` (per column the shown text and `<id>:value`, `window:id`, `checks:list`),
   `compareLatex`. Escapes: `csvCell`, `texRich`, `mdText`. Test `resultsText.test.ts` (hostile name, two-tone
   subscripts, NB). Read back by scripts/harness/fft/read-exports.mjs for A-EXPORT (group `report`).
+- [export/reportParts.ts](../../lib/fft/export/reportParts.ts) (E2b, [notes-E2b.md](notes-E2b.md)): what the report's PDF
+  and HTML share: `ReportPaper` (`a4`, `letter`), `PAPER` (points, CSS `@page` size), `REPORT_MARGIN` (40 pt),
+  `REPORT_URL`, `FIGURE_RATIO` 0.5 / `FIGURE_RATIO_MIN` 0.35 of the text width, `reportTime(iso)` (local time to the
+  minute with the UTC offset), `reportFigureSetup(setup, w, h)` (the dialog's setup at the report's size, text 8 pt,
+  STIX Two when it has no publication font), `scriptRuns` (Unicode sub- and superscripts as runs of plain characters).
+- [export/reportLayout.ts](../../lib/fft/export/reportLayout.ts) (E2b): `reportLayout(model, t, paper, measure, family)`
+  → `{ list, figure, cut, sideBySide }`: the one page as a plotter display list in points (heading, the figure's empty
+  rectangle, conditions in two columns with hanging lines, figures of merit, checks, harmonics or products and spurs
+  side by side or stacked, footer), body 9 pt, tables 8 pt, nothing under 8; the fit rule (figure × 0.5 → × 0.35, then
+  the tables cut with `moreRows`, then the checks after the first with `moreChecks`); wrapping at spaces only, columns
+  ≥ 10 pt apart. Also `headingRows`, `reportFooter`, `REPORT_PT`.
+- [export/reportPdf.ts](../../lib/fft/export/reportPdf.ts) (E2b): `reportPdfSteps(model, t, fig, paper)` → `{ bytes,
+  layout }`: pdf-lib by `await import`, `loadPubFontSteps`, `PdfFonts`, the layout written by `writeDisplayListPdfSteps`
+  at 1 pt per unit, the spectrum (`exportFigureOf` at `reportFigureSetup`, no caption) as the figure export's own PDF
+  placed with `embedPdf`/`drawPage`; title, language and the caller's time as the document's dates. `ReportFigure`
+  (result, view, figure words, look, setup).
+- [export/reportHtml.ts](../../lib/fft/export/reportHtml.ts) (E2b): `reportHtml(model, t, svg, paper)` and
+  `reportHtmlSteps` (the figure export's SVG at the text width, inlined): one self-contained file, `REPORT_CSP` meta, no
+  script, system fonts, print CSS for the paper, every shown cell with `data-k` (the harness's canonical key); never cut.
+  Words: lib/ui/i18n/fftReport.ts and fftReportNb.ts, registered by lib/ui/i18nRegister/fftReport.ts (the report's
+  chunk). Test `report.test.ts` (one page, fit and cut, hostile name, CSP, no script, the PDF's page and fonts).
 - [state/settings.ts](../../lib/fft/state/settings.ts) (21.2): `PRESET_STORAGE_KEY` (`ys.fft.presets.v1`; U1a),
   `LEGACY_PRESET_STORAGE_KEY` (`fft:presets`), `MAX_HASH_BYTES` (4096), `ShareableSettings` (`v`, setup, Y unit,
   `scale`, X scale, plot theme), `SavedUserPreset` (`dropped`: the fields E38's checks reset), `parseSiNumber(text)`
