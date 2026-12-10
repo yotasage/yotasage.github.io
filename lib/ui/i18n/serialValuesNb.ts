@@ -24,6 +24,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialValues.total.lines1': '1 linje',
   'serialValues.total.bytes1': '1 byte',
   'serialValues.tileTitle': '{name}: innstillingene i inspektøren',
+  'serialValues.tileOf': '{name}: loggeren {logger}, kolonnen {column}. Innstillingene i inspektøren',
   'serialValues.offer': 'Verdier i disse linjene: {names}',
   'serialValues.offerTake': 'Vis dem som fliser',
   'serialValues.offerTakeTitle': 'Logg disse verdiene til en CSV-fil og vis hver av dem som en flis (Ctrl+Z angrer)',

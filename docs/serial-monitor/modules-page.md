@@ -160,7 +160,7 @@ Key map and the Inspector’s reading sections (S6d2):
 
 ## The title bar's tabs, Start and the folds (U1a)
 
-- `SerialTitleBar.tsx` takes `start: { shown, onStart }`, `view`, `onView` (PillTabs `serial-ws-*`; Start `serial-start-button`, D354); `SerialViews.tsx` (default `SerialViewPanel`, the Logs and Guide views, lazy part `SerialViewPanel` in lazy.tsx with the wait `serialPhone.loading.view`; words `serialViews.ts` + `serialViewsNb.ts`, `lib/ui/i18nRegister/serialViews.ts`; D355); SerialShell takes `view` (the other tab's view over the Monitor, `#serial-ws-panel-monitor` inert and hidden, D347), sets `data-view`, closes the phone's sheets on another tab and stops Escape there (D349, D353).
+- `SerialTitleBar.tsx` takes `start: { shown, onStart }`, `view`, `onView` (PillTabs `serial-ws-*`; Start `serial-start-button`, D354); `SerialViews.tsx` (the Guide since U4b); SerialShell takes `view` (the other tab's view over the Monitor, `#serial-ws-panel-monitor` inert and hidden, D347), sets `data-view`, closes the phone's sheets on another tab and stops Escape there (D349, D353).
 - `useSerialLayout.ts` returns `view`, `setView`, `folded`, `setFold`; `showLeft` unfolds; exports `monitorShown()` (D349). lib `page/layoutExtras.ts` (`SerialView`, `SERIAL_VIEWS`, `FoldPart`, `LayoutExtras`, `DEFAULT_EXTRAS`, `parseExtras`, `withExtras`; test `layoutExtras.test.ts`, D356).
 - `SectionFold.tsx` (`FoldHead`, `PortsLights`, `LoggersLight`, D350, D351); `lightTimer.ts` (`onLightTick`, `LIGHT_MS`, `LIT_MS`, D352); `PortsPanel.tsx` and `LoggersPanel.tsx` take `folded`, `onFold`; `PhoneSheets.tsx`'s `useSerialSheets` takes `onShowPart` (D353).
 - Styles: Serial.module.css `.views`, `.monitorView`, `.wsView`, `.wsHead`, `.wsNote`, `.startBtn`, `.foldable`, `.foldBtn`, `.foldCaret`, `.foldTitle`, `.foldSummary`, `.foldCount`; SerialPhone.module.css's title-bar rule (two rows, D348). Words `serial.shell.start*`, `serial.ws.*`, `serial.fold.*` in serial.ts + serialNb.ts (`serial.shell.examples*` gone).
@@ -198,3 +198,9 @@ Key map and the Inspector’s reading sections (S6d2):
 
 - `PortsPanel.tsx`: the row's DTR and RTS toggles (state from the light tick, `sig`) and Pause/Resume, the paused row (`data-paused`, `pp.pausedDot`). `PortInspector.tsx`: Signals for examples, the Reading row. `usePorts.ts`: `paused`, `pause`. `SerialStatusLine.tsx`: `paused`. `useLoggers.ts`: `paused` in `sourceFor` (D442).
 - Harness `ui-u4a.mjs` (`u4aConnect`, `u4aLoggers`, `u4aKeys`, `u4aPhone`).
+
+## The Guide and the tiles' loggers (U4b)
+
+- `SerialViews.tsx` (lazy part `SerialViewPanel`: the Guide, `GUIDE` sections, `rich` markup, `ShellSketch`, `TileSketch`, `SignalsTable`, `KeyTable`; prop `onKeys`; test ids `serial-guide-toc`, `-toc-btn`, `-toc-link`, `-section`, `-signals`, `-keys`, `-keymap`, `-fig-shell`, `-fig-tile`; D480–D490). Words `serialGuide.ts` + `serialGuideNb.ts` (`lib/ui/i18nRegister/serialGuide.ts`; serialViews words removed). Styles `SerialGuide.module.css`.
+- `ValuesStrip.tsx`: a value tile's title `serialValues.tileOf`, prop `tileShown` (D487). `TileInspector.tsx`: Comes from first (`serial-ti-from`), `serialValues.ins.loggerGone`. `useValues.ts`: `select` and `editLogger` leave the other tab open (BL607, D486).
+- Harness `ui-u4b.mjs` (`u4bGuide` in area guide, `u4bValues` in values, `u4bLoggers` in loggers).

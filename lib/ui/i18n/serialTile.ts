@@ -35,6 +35,7 @@ export const en = {
   'serialValues.ins.secSource': 'Comes from',
   'serialValues.ins.logger': 'Logger {name}, column {column}',
   'serialValues.ins.openLogger': 'Edit the logger',
+  'serialValues.ins.loggerGone': 'Logger {name} (removed), column {column}',
   'serialValues.ins.counts': 'Counts',
   'serialValues.ins.counts.lines': 'Lines',
   'serialValues.ins.counts.bytes': 'Bytes received',

@@ -394,7 +394,7 @@ export default function SerialTool() {
     <SerialShell
       t={t}
       layout={L}
-      view={L.view === 'logs' ? <LogsView t={t} lo={lo} onView={setWs} /> : L.view === 'guide' ? <SerialViewPanel t={t} view="guide" /> : null}
+      view={L.view === 'logs' ? <LogsView t={t} lo={lo} onView={setWs} /> : L.view === 'guide' ? <SerialViewPanel t={t} view="guide" onKeys={keys.show} /> : null}
       titleBar={<><SerialTitleBar name={named?.name} start={{ shown: L.view === 'monitor' && startShown, onStart }} view={L.view} onView={setWs} keys={{ open: keys.open, onOpen: keys.show }} /><SerialNote />{keys.open && <KeyMap t={t} onClose={keys.close} />}</>}
       toolbar={
         <SerialToolbar
@@ -420,7 +420,7 @@ export default function SerialTool() {
         <>
           <RecoverBar t={t} s={ss} />
           {ss.review && <SessionReview t={t} s={ss} />}
-          <ValuesStrip t={t} v={values} loggers={lo.list} canAddRate={!!entry} />
+          <ValuesStrip t={t} v={values} loggers={lo.list} canAddRate={!!entry} tileShown={shown === 'tile' && L.rightOpen} />
           {rd.find.open && <FindBar rd={rd} />}
           {!!rd.active && (rd.filterOpen || rd.filterList.length > 0) && <FilterBar rd={rd} />}
           <Terminal

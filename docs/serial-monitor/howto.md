@@ -21,7 +21,7 @@ you try all of it without hardware.
 4. Choose **Start** in the title bar to come back to the start screen and open another device; each one is a tab
    above the terminal.
 
-The **Logs** tab lists the saved logs; the **Guide** comes in a later step. The **Ports** and **Loggers** headers fold their sections; folded, they still show when data comes in and when a
+The **Logs** tab lists the saved logs; the **Guide** tab explains the page section by section, in English and Norwegian. The **Ports** and **Loggers** headers fold their sections; folded, they still show when data comes in and when a
 logger writes.
 
 ## Connecting a real port
@@ -34,7 +34,8 @@ logger writes.
   a pause after each character or line for slow devices. A change is kept for this kind of device and can be undone.
 - Each open port's row has **DTR** and **RTS** (many boards stop sending or reset when DTR changes) and **Pause**:
   the port stays open, but what it sends is dropped until **Resume**, and its loggers wait with their files open. A
-  line in the terminal marks the gap.
+  line in the terminal marks the gap. The Guide's **Pausing and signals** tells Freeze, a logger's Stop, the port's
+  Pause, Close, DTR and RTS apart.
 - The Inspector has a tab for each thing it can show: **Port**, **Logger**, **Tile**, **Colours** and **Macro**, each
   only while there is something to show. Opening a logger, a tile, the colour rules or a macro brings its tab forward;
   the others stay a click away.
@@ -75,7 +76,7 @@ logger writes.
 ## Values strip
 
 Each pinned capture is a tile: the latest value with its unit and age, the minimum, maximum and mean of a window and a
-small graph, in its logger's colour. Click a tile for its settings (label, decimals, SI prefixes, window, statistics).
+small graph, in its logger's colour. Click a tile for its settings (its logger and column come first, with **Edit the logger**; the Tile tab stays open beside the logger's) (label, decimals, SI prefixes, window, statistics).
 **+ Lines/s** adds a counter. When lines hold several values (`temp: 21.5, hum: 40`), the strip offers **Show them as
 tiles**: one click starts a CSV logger with a tile for each.
 

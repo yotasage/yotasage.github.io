@@ -11,7 +11,7 @@ import type { Values } from './useValues';
 
 const tileName = (tile: TileSpec): string => tile.label || (tile.kind === 'value' ? tile.column : tile.counts);
 
-function Tile({ t, v, tile, colour, folded }: { t: TFunc; v: Values; tile: TileSpec; colour: string | null; folded: boolean }) {
+function Tile({ t, v, tile, colour, folded, shown }: { t: TFunc; v: Values; tile: TileSpec; colour: string | null; folded: boolean; shown: boolean }) {
   const hide = tile.kind === 'value' ? tile.hide ?? [] : ['min', 'max', 'mean', 'spark'];
   const style = colour ? ({ '--se-tile-c': colour } as CSSProperties) : undefined;
   const name = tileName(tile);
@@ -22,8 +22,8 @@ function Tile({ t, v, tile, colour, folded }: { t: TFunc; v: Values; tile: TileS
       className={css.tile}
       style={style}
       aria-pressed={v.selected === tile.id}
-      title={t('serialValues.tileTitle', { name })}
-      onClick={() => v.select(v.selected === tile.id ? null : tile.id)}
+      title={tile.kind === 'value' ? t('serialValues.tileOf', { name, logger: tile.logger, column: tile.column }) : t('serialValues.tileTitle', { name })}
+      onClick={() => v.select(v.selected === tile.id && shown ? null : tile.id)}
       data-testid="serial-tile"
       data-id={tile.id}
       data-kind={tile.kind}
@@ -55,7 +55,8 @@ function Tile({ t, v, tile, colour, folded }: { t: TFunc; v: Values; tile: TileS
   );
 }
 
-export default function ValuesStrip({ t, v, loggers, canAddRate }: { t: TFunc; v: Values; loggers: readonly LoggerEntry[]; canAddRate: boolean }) {
+/** `tileShown`: Inspector › Tile is the shown tab (U4b, D487): a click on the selected tile then closes it, else brings its tab forward. */
+export default function ValuesStrip({ t, v, loggers, canAddRate, tileShown = true }: { t: TFunc; v: Values; loggers: readonly LoggerEntry[]; canAddRate: boolean; tileShown?: boolean }) {
   const { list, collapsed } = v.tiles;
   // React drew new frames: write their live parts at once (the board's timer does the rest)
   useLayoutEffect(() => {
@@ -82,7 +83,7 @@ export default function ValuesStrip({ t, v, loggers, canAddRate }: { t: TFunc; v
           <ul className={css.tiles}>
             {list.map((tile) => (
               <li key={tile.id}>
-                <Tile t={t} v={v} tile={tile} colour={colourOf(tile)} folded={collapsed} />
+                <Tile t={t} v={v} tile={tile} colour={colourOf(tile)} folded={collapsed} shown={tileShown} />
               </li>
             ))}
           </ul>

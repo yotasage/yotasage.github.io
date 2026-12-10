@@ -69,8 +69,8 @@ import { en as serialReviewEn } from './i18n/serialReview';
 import { nb as serialReviewNb } from './i18n/serialReviewNb';
 import { en as serialLoggerEdEn } from './i18n/serialLoggerEd';
 import { nb as serialLoggerEdNb } from './i18n/serialLoggerEdNb';
-import { en as serialViewsEn } from './i18n/serialViews';
-import { nb as serialViewsNb } from './i18n/serialViewsNb';
+import { en as serialGuideEn } from './i18n/serialGuide';
+import { nb as serialGuideNb } from './i18n/serialGuideNb';
 import { en as serialLogViewEn } from './i18n/serialLogView';
 import { nb as serialLogViewNb } from './i18n/serialLogViewNb';
 import { nb as serialNoteNb } from './i18n/serialNoteNb';
@@ -197,7 +197,7 @@ export const en = {
   ...serialTileEn,
   ...serialReviewEn,
   ...serialLoggerEdEn,
-  ...serialViewsEn,
+  ...serialGuideEn,
   ...serialLogViewEn,
   ...plotterEn,
   ...plotterRtbEn,
@@ -332,7 +332,7 @@ export const nb: Record<TranslationKey, string> = {
   ...serialTileNb,
   ...serialReviewNb,
   ...serialLoggerEdNb,
-  ...serialViewsNb,
+  ...serialGuideNb,
   ...serialLogViewNb,
   ...plotterNb,
   ...plotterRtbNb,

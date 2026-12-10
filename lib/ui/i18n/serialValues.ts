@@ -25,6 +25,7 @@ export const en = {
   'serialValues.total.lines1': '1 line',
   'serialValues.total.bytes1': '1 byte',
   'serialValues.tileTitle': '{name}: its settings in the Inspector',
+  'serialValues.tileOf': '{name}: logger {logger}, column {column}. Its settings in the Inspector',
   'serialValues.offer': 'Values in these lines: {names}',
   'serialValues.offerTake': 'Show them as tiles',
   'serialValues.offerTakeTitle': 'Log these values to a CSV file and show each one as a tile (Ctrl+Z takes it back)',

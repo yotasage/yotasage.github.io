@@ -195,7 +195,7 @@ export async function u1aKeys(browser, base, bundle) {
     const kept = await waitFor(page, async () => (await selectedTab(page)) === 'serial-ws-guide' && (await page.isVisible('[data-testid=serial-view-guide]')), 5000);
     const note = (await page.textContent('[data-testid=serial-view-guide]').catch(() => '')).trim();
     await page.click('[data-testid=serial-ws-monitor]');
-    record(G, 'the chosen tab is kept across a reload (Guide, with its one-line note)', !!kept && /later step/.test(note), `kept ${!!kept}; "${note.slice(0, 80)}"`);
+    record(G, 'the chosen tab is kept across a reload (Guide, with its first section, U4b)', !!kept && /The first minute/.test(note), `kept ${!!kept}; "${note.slice(0, 80)}"`);
   } finally {
     await shut(context);
   }

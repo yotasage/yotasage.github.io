@@ -1,6 +1,6 @@
 // Inspector › Tile (S5c3, design.md "One home per control": a tile's one home): label, unit, decimals, SI prefixes, the
-// window and which statistics show, when it counts as stale, where it comes from (its logger, with a way to edit it, or
-// a port's counter), its place in the strip and Remove. Every change is one undo entry; a typed label joins its
+// window and which statistics show, when it counts as stale, where it comes from (its logger and column, first since
+// U4b, with "Edit the logger", or a port's counter), its place in the strip and Remove. Every change is one undo entry; a typed label joins its
 // keystrokes until the field is left (D109).
 import { useState, type ReactNode } from 'react';
 import type { LoggerEntry } from '../../lib/serial/page/loggers';
@@ -63,6 +63,7 @@ export default function TileInspector({ t, v, loggers, sources, open, onOpen }: 
   const i = v.tiles.list.indexOf(tile);
   const name = tile.label || (tile.kind === 'value' ? tile.column : tile.counts);
   const colour = tile.kind === 'value' ? loggers.find((e) => e.spec.name === tile.logger)?.colour : undefined;
+  const hasLogger = tile.kind === 'value' && loggers.some((e) => e.spec.name === tile.logger);
   const set = (patch: Partial<TileSpec>, seal = true) => v.update(tile.id, patch, seal);
   return (
     <aside className={ins.inspector} data-testid="serial-tile-inspector" aria-label={t('serialValues.ins.title')}>
@@ -76,6 +77,21 @@ export default function TileInspector({ t, v, loggers, sources, open, onOpen }: 
         </button>
       </div>
       <div className={ins.body}>
+        {/* U4b (R18, D485): where the tile comes from is the first thing the Tile tab says, with "Edit the logger" */}
+        <Section title={t('serialValues.ins.secSource')} testId="serial-ti-source">
+          {tile.kind === 'value' ? (
+            <>
+              <p className={ins.hint} data-testid="serial-ti-from" data-logger={tile.logger} data-column={tile.column}>
+                {t(hasLogger ? 'serialValues.ins.logger' : 'serialValues.ins.loggerGone', { name: tile.logger, column: tile.column })}
+              </p>
+              {hasLogger && (
+                <button type="button" className={lg.act} onClick={() => v.editLogger(tile.logger)} data-testid="serial-ti-logger">{t('serialValues.ins.openLogger')}</button>
+              )}
+            </>
+          ) : (
+            <p className={ins.hint} data-testid="serial-ti-from">{t('serialValues.ins.port', { name: tile.source.startsWith('device:') ? t(`serial.dev.${tile.source.slice(7)}`) : sources.find((x) => x.id === tile.source || portKey(x) === tile.source)?.name ?? tile.source })}</p>
+          )}
+        </Section>
         <div className={lg.actions}>
           <button type="button" className={lg.act} disabled={i <= 0} onClick={() => v.move(tile.id, -1)} data-testid="serial-ti-left">← {t('serialValues.ins.left')}</button>
           <button type="button" className={lg.act} disabled={i >= v.tiles.list.length - 1} onClick={() => v.move(tile.id, 1)} data-testid="serial-ti-right">{t('serialValues.ins.right')} →</button>
@@ -96,18 +112,6 @@ export default function TileInspector({ t, v, loggers, sources, open, onOpen }: 
           )}
         </Section>
         {tile.kind === 'value' && <StatsFields t={t} tile={tile} set={set} />}
-        <Section title={t('serialValues.ins.secSource')} testId="serial-ti-source">
-          {tile.kind === 'value' ? (
-            <>
-              <p className={ins.hint}>{t('serialValues.ins.logger', { name: tile.logger, column: tile.column })}</p>
-              {loggers.some((e) => e.spec.name === tile.logger) && (
-                <button type="button" className={lg.act} onClick={() => v.editLogger(tile.logger)} data-testid="serial-ti-logger">{t('serialValues.ins.openLogger')}</button>
-              )}
-            </>
-          ) : (
-            <p className={ins.hint}>{t('serialValues.ins.port', { name: tile.source.startsWith('device:') ? t(`serial.dev.${tile.source.slice(7)}`) : sources.find((x) => x.id === tile.source || portKey(x) === tile.source)?.name ?? tile.source })}</p>
-          )}
-        </Section>
       </div>
     </aside>
   );

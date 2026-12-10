@@ -60,12 +60,14 @@ are), its shell, toolbar, Inspector anatomy, motion, states and phone layout ([d
 | DTR, RTS, break while open | Inspector › Port tab › Signals (examples too) | the port row's DTR and RTS toggles, always shown while open (D445) |
 | Pause and Resume of a port's reading | the port's row in Ports | — (Signals' Reading row and the status line show the state) |
 | Logger rule, captures, format, start/stop, rotation, destination | Inspector › Logger tab | Record on the toolbar makes a logger and selects it |
-| Values tile | Inspector › Tile tab | pin on a capture in the logger editor |
+| Values tile | Inspector › Tile tab | pin on a capture in the logger editor; the tile's title names its logger and column (U4b) |
 | Colour rules | Inspector › Colours tab (no selection) | Colours on the toolbar opens the tab |
 | Macros | Inspector › Macro tab | the macro row's `+` and right-click |
 | The Inspector's tabs (which part shows) | the tab list at the right column's head (phone: the Inspector sheet's head) | each opening selects its tab: Connect, a port row, the status line's port chip (Port); the Loggers list, Log this value, Record, New logger, a tile's Edit the logger (Logger); a tile (Tile); Colours (Colours); the macro row's + and right-click (Macro) |
 | A saved log's Download, Save to folder, Delete, Open | Logs tab › the log's details | the tree's Delete key asks; "N logs · Open Logs" under Loggers opens the tab |
 | Timestamps shown | Toolbar Time ▾ | — |
+
+The Guide tab names each control by its label and place; it is no home of any control (D484).
 
 ## Terminal look
 
@@ -84,7 +86,7 @@ are), its shell, toolbar, Inspector anatomy, motion, states and phone layout ([d
 Tiles as the FFT tool's and the INL & DNL analyser's headline strip: the value in large type, its unit, a sparkline
 of the last minute (or the last 100 values), min and max since the logger started, and the age ("2 s ago"), dimmed and
 marked stale when older than the tile's limit (default 3 × the median interval). "No match yet" until the first
-match. Collapse keeps one line of chips. A click on a tile selects its logger.
+match. Collapse keeps one line of chips. A click on a tile opens Inspector › Tile, which names its logger and column with Edit the logger; the Tile and Logger tabs can be open at once (D485–D487).
 
 ## Phone layout (S5d)
 

@@ -90,3 +90,5 @@ to a serial monitor.
 
 Plain words first, the term next to it: "Line end (EOL)", "Flow control (RTS/CTS)", "Data bits", "Device time",
 "Saved in this browser (private storage)", "Copied to the folder every 10 s". Rates in bytes and lines per second.
+The Guide (U4b) uses the same words as the controls, names each control as it is labelled, and explains a term the
+first time (DTR, RTS).

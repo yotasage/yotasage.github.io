@@ -35,6 +35,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialValues.ins.secSource': 'Kommer fra',
   'serialValues.ins.logger': 'Loggeren {name}, kolonnen {column}',
   'serialValues.ins.openLogger': 'Rediger loggeren',
+  'serialValues.ins.loggerGone': 'Loggeren {name} (fjernet), kolonnen {column}',
   'serialValues.ins.counts': 'Teller',
   'serialValues.ins.counts.lines': 'Linjer',
   'serialValues.ins.counts.bytes': 'Mottatte byte',

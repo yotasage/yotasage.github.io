@@ -34,6 +34,7 @@ import { u1bKeys, u1bLoggers, u1bPhone } from './ui-u1b.mjs';
 import { u2bLoggers } from './ui-u2b.mjs';
 import { u3aLogs, u3aPhone } from './ui-u3a.mjs';
 import { u4aConnect, u4aKeys, u4aLoggers, u4aPhone } from './ui-u4a.mjs';
+import { u4bGuide, u4bLoggers, u4bValues } from './ui-u4b.mjs';
 
 /** S6c2: an area's own run, then the review fixes' rows that belong to it (ui-shellfix.mjs; U1a's in ui-u1a.mjs, U1b's in ui-u1b.mjs). */
 const also = (run, ...more) => async (...a) => {
@@ -48,7 +49,7 @@ const also = (run, ...more) => async (...a) => {
   }
   if (first) throw first;
 };
-const AREAS = { start: also(runStart, shellStart, u1aStart), connect: also(runConnect, shellConnect, u1aConnect, u4aConnect), terminal: runTerminal, send: also(runSend, shellSend), find: runFind, rules: runRules, select: runSelect, loggers: also(runLoggers, u1aLoggers, u1bLoggers, u2bLoggers, u4aLoggers), values: runValues, logs: also(runLogs, u3aLogs), folder: runFolder, recover: runRecover, session: runSession, phone: also(runPhone, shellPhone, u1aPhone, u1bPhone, u3aPhone, u4aPhone), offline: runOffline, link: runLink, files: runFiles, keys: also(runKeys, u1aKeys, u1bKeys, u4aKeys), wrap: runWrap, bjs: runBjs, perf: runPerf };
+const AREAS = { start: also(runStart, shellStart, u1aStart), connect: also(runConnect, shellConnect, u1aConnect, u4aConnect), terminal: runTerminal, send: also(runSend, shellSend), find: runFind, rules: runRules, select: runSelect, loggers: also(runLoggers, u1aLoggers, u1bLoggers, u2bLoggers, u4aLoggers, u4bLoggers), values: also(runValues, u4bValues), logs: also(runLogs, u3aLogs), folder: runFolder, recover: runRecover, session: runSession, phone: also(runPhone, shellPhone, u1aPhone, u1bPhone, u3aPhone, u4aPhone), offline: runOffline, link: runLink, files: runFiles, keys: also(runKeys, u1aKeys, u1bKeys, u4aKeys), wrap: runWrap, guide: u4bGuide, bjs: runBjs, perf: runPerf };
 /** S6b (D336): area perf (ui-perf.mjs, about 5 minutes) is `npm run perf`'s; `npm run ui` runs it only when named. */
 const BY_NAME_ONLY = new Set(['perf']);
 /** Area bjs (S5d1): B-JS of the build just made (or the newest build), by check-bjs.mjs. */

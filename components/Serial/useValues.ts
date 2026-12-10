@@ -224,23 +224,18 @@ export function useValues(d: ValuesDeps) {
   }, [active, commit]);
 
   // --- selection: Inspector › Tile ----------------------------------------------------------------------------------
+  // U4b (BL607, D486): a tile and the logger editor no longer take turns: the Tile and Logger tabs are open at once,
+  // so "Edit the logger" keeps the Tile tab one click away; each opening only selects its own tab
   const select = useCallback((id: string | null) => {
     setSelected(id);
-    if (id) {
-      loRef.current.closeEditor();
-      openInspector();
-    }
+    if (id) openInspector();
   }, [openInspector]);
-  useEffect(() => {
-    if (lo.draft) setSelected(null);
-  }, [lo.draft]);
   useEffect(() => {
     if (selected && !tiles.list.some((x) => x.id === selected)) setSelected(null);
   }, [selected, tiles.list]);
   const editLogger = useCallback((name: string) => {
     const e = loRef.current.list.find((x) => x.spec.name === name);
     if (!e) return;
-    setSelected(null);
     loRef.current.edit(e.id);
   }, []);
 

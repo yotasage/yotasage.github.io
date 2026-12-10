@@ -217,6 +217,8 @@ export async function runPhone(browser, base, bundle) {
 
     // 7. The Inspector's own button: the port (after the tile is let go).
     await page.evaluate(() => window.__serialValues?.api?.select?.(null));
+    // U4b (BL607): the tile no longer closes the logger editor, so the editor that step 3 opened is closed here too
+    await page.evaluate(() => window.__serialLoggers?.api?.closeEditor?.());
     await page.click('[data-testid=serial-nav-inspector]');
     const port = await waitFor(page, async () => (await page.isVisible('#serial-right-pane [data-testid=serial-inspector]')) && open(page, 'serial-right-pane'), 6000);
     const portSmall = await smallTargets(page, '#serial-right-pane');
