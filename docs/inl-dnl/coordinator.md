@@ -28,6 +28,9 @@ is running; its watchdog cron is cancelled: set your own (`7,37 * * * *`) when y
   hash up to W4a; tell it W4b–W4c changed no plotter file. fft's next free BL is BL333; ours is **BL469**.
 - **Open with the owner:** pushing `main`; merging `inl-dnl-2` after their test; R24 ("Figure for publication…",
   waits for their words); P0's Q1–Q5; the Breadboard reminder question from 2026-12-14.
+- **Taken over by `yotasage-github-io-77`** (2026-12-10): state confirmed at `67f7e02a`, dev server on 3000 up,
+  watchdog `7,37 * * * *` set; W4d (BL468) written into milestones-5.md and plan.md and briefed; -28 told that W4b-1
+  to W4c changed no plotter file.
 
 **2026-12-10, after midnight: hand-over from `yotasage-github-io-77` to `yotasage-github-io-9b`** (the owner's word).
 Branch `inl-dnl-2` at `6f7f9edd` plus this note; tree clean but for `AGENTS.md` (leave it uncommitted). Nothing

@@ -129,6 +129,23 @@ control on one line (their boxes' vertical centres within 4 px) in the right pan
 least width; a control may then wrap under its label only as the plotter's does at that width); B-JS ≤ 115.8 kB; shots
 of the INL and plotter Inspectors side by side in Dark looked at; BL467 moved to done.md.
 
+### W4d The Inspector's choices and buttons in the plotter's look (page; about 60k tokens; BL468)
+Added by the coordinator after W4c's shot `scripts/harness/inl/out/w4c-vs-plotter.png`, by the owner's rule that the
+studio tools look as one: every choice in the Inspector (SettingFields.tsx `ChoiceField`, the Trace section's line
+style and markers `inl-look-dash|marker`) is the plotter's `PlSelect` (components/Plotter/PlSelect.tsx, imported
+unchanged), and the Inspector's buttons (Auto, Default, Clear, Reset this trace, Swap, the links' buttons: `.back` of
+InlSettings.module.css) have the plotter's `toolBtn` look (weight 600, its border, radius and hover; the reset
+buttons beside a field may stay compact, as the plotter's own small buttons). Test ids, words, values and behaviour
+unchanged; selects outside the Inspector (the dock, the codes' source, the headline editor, the overview's colour) are
+left for a backlog row. The harness's `selectOption` on those test ids goes through one helper (pick an option of a
+PlSelect by value) shared by the INL areas.
+**Done when** at 1440 with a log open and every section open, a check in ui-rows.mjs finds no native `select` in the
+Inspector and every choice a `role=combobox` whose chosen text equals the old select's; the Inspector's buttons'
+computed font weight, border width and colour and height equal the plotter's `toolBtn` (± 1 px); a choice set with the
+keyboard (Down, Enter) and with the mouse makes one undo entry each; areas `settings`, `traceinsp`, `plotlooks`, `a11y`,
+`contrast`, `studio`, `drift`, `codesel`, `adc` and `bjs` pass, then the whole `npm run ui`; B-JS ≤ 115.8 kB; the
+shot of both Inspectors in Dark redone and looked at; BL468 moved to done.md.
+
 ### W5a The Data tab and remove (page; about 90k tokens; D59, D60)
 The left panel `inl-left` gets tabs **Data · Traces** (`inl-left-tab-data|traces`; Traces empty until W5b); the Data
 tab: Open files, Paste, Example, the recent logs while nothing is open, the pair block, the log cards with a trash
