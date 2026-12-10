@@ -56,7 +56,7 @@ export default function PlotExports({ result, view, words, plotTheme, plotTab }:
     }
   };
   return (
-    <ToolbarMenu label={t('fft.toolbar.export')} title={t('fft.toolbar.exportTip')} testId="fft-export-menu" alignEnd closeOnPick>
+    <ToolbarMenu label={t('fft.toolbar.export')} title={t('fft.toolbar.exportTip')} testId="fft-export-menu" alignEnd closeOnPick keyId="file.export">
       {FORMATS.map(([fmt, key]) => (
         <button key={fmt} type="button" className={r.menuItem} disabled={busy !== null} data-testid={`fft-export-${fmt}`} onClick={() => save(fmt)}>
           {t(key)}

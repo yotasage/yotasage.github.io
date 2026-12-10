@@ -34,8 +34,8 @@ import { useFftSession } from './useFftSession';
 import { useSavedSetups } from './useSavedSetups';
 import { useFftOpen } from './useFftOpen';
 import { useOpenAnywhere } from './useOpenAnywhere';
-import { useFftKeys } from './useFftKeys';
-import { OPEN_ACCEPT } from '../../lib/fft/data/open';
+import { keyAttrs, useFftKeys, useKeyActions, useMac } from './useFftKeys';
+import { OPEN_ACCEPT } from '../../lib/fft/data/accept';
 import { useFftReceive } from './useFftReceive';
 import { preloadSceneWhenIdle } from './useScene';
 import { HeadlineStrip, LostNotice, preloadHeadlineStrip, preloadStartScreen, ReadErrorCard, StartScreen, StripSlot, TheoryView } from './lazy';
@@ -43,7 +43,7 @@ import { AnalysisRunner, useCompareResults } from './useFftAnalysis';
 import type { DockHost } from './dock';
 import { CoherentOverlay, useCoherent } from './useCoherent';
 import { useCommitCount } from './commitCount';
-import { loadStrip } from '../../lib/fft/strip';
+import { loadStrip, toggleMeter } from '../../lib/fft/strip';
 import { FFT_STORAGE_KEYS } from '../../lib/fft/state/session';
 import type { BuiltinPresetId } from '../../lib/fft/data/presets';
 import styles from '../../styles/Fft.module.css';
@@ -123,6 +123,9 @@ export default function FftTool({ references }: FftToolProps) {
   const coh = useCoherent(store, result, activeDs);
   // X2b-1a: the page's one key router (lib/fft/keys.ts); the parts register their rows' actions.
   useFftKeys(store);
+  // X2b-1b: 6 turns the meter view on or off, here on the first load so it answers before the strip's chunk is there.
+  useKeyActions({ 'strip.meter': () => (result ? toggleMeter(store) : false) });
+  const meterKeys = keyAttrs('strip.meter', useMac());
   const activeId = activeDs?.id ?? null;
   // U1c-3a: the other datasets are analysed while the overlays are on or the Compare dock tab is seen.
   const [compareSeen, setCompareSeen] = useState(false);
@@ -273,7 +276,7 @@ export default function FftTool({ references }: FftToolProps) {
             <div className={styles.contents} inert={startShown || undefined} data-stage-work="">
             {result && (
               <StripSlot collapsed={stripCollapsed}>
-                <HeadlineStrip store={store} result={result} hosts={hosts} rows={compare.rows} />
+                <HeadlineStrip store={store} result={result} hosts={hosts} rows={compare.rows} meterKeys={meterKeys} />
               </StripSlot>
             )}
             {result ? (

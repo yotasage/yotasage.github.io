@@ -10,7 +10,7 @@ import '../../../lib/ui/i18nRegister/fftStart';
 import { useI18n } from '../../../lib/ui/i18n';
 import type { TranslationKey } from '../../../lib/ui/translations';
 import { BUILTIN_PRESETS, type BuiltinPresetId } from '../../../lib/fft/data/presets';
-import { OPEN_ACCEPT } from '../../../lib/fft/data/open';
+import { OPEN_ACCEPT } from '../../../lib/fft/data/accept';
 import { exampleThumb } from '../../../lib/fft/data/exampleThumbs';
 import { thumbPath } from '../../../lib/fft/recentThumb';
 import styles from '../../../styles/FftStart.module.css';

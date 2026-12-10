@@ -7,7 +7,7 @@ import { useI18n } from '../../../lib/ui/i18n';
 import type { TranslationKey } from '../../../lib/ui/translations';
 import type { ParsedDataset } from '../../../lib/fft/types';
 import { BUILTIN_PRESETS, type BuiltinPresetId } from '../../../lib/fft/data/presets';
-import { OPEN_ACCEPT } from '../../../lib/fft/data/open';
+import { OPEN_ACCEPT } from '../../../lib/fft/data/accept';
 import { fmtInt, fmtParams } from '../../../lib/fft/format';
 import { selectActivePreset, type FftState } from '../../../lib/fft/state/store';
 import { useFft, useStore } from '../fftStore';

@@ -71,7 +71,7 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   U6a-2: `metricDescription(metric, t)` (the Theory's description, `fft.theory.d.<id>`, else the engine's English);
   tested that the English equals the engine's for every metric of the seven analyses, the Norwegian differs and every key is used.
 - [strip.ts](../../lib/fft/strip.ts) (U4d-1, D38, [notes-U4d-1.md](notes-U4d-1.md)): the headline strip's model, in the
-  first load: `STRIP_FIGURES` (the rail's `M-…` rows, `M-FUND.level` and `M-STAT.rms` parts of a row's sub-line, `H-2`
+  first load (X2b-1b: `setMeter`, moved from stripView.ts, which re-exports it, and `toggleMeter(store)` for key 6): `STRIP_FIGURES` (the rail's `M-…` rows, `M-FUND.level` and `M-STAT.rms` parts of a row's sub-line, `H-2`
   and `H-3` the Harmonics table's, `C-POWER` and `C-SNR` the Cursors tab's band), `STRIP_UNITS` (THD and THD+N in %),
   `StripTile` {fig, unit?}, `StripDoc` {tiles}, `STRIP_PRESETS` and `PRESET_TILES` (D38's seven), `defaultStrip` (ADC),
   `presetStrip`, `sameStrip`, `presetOf` ('custom' when none), `isStripFigure`, `sanitizeStrip` (unknown figures, repeats
@@ -127,7 +127,9 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
 
 - [data/open.ts](../../lib/fft/data/open.ts) (15.2, A3, D12): the one way in for files and pasted text, through the
   plotter's readers (`lib/waveforms/stream/index.ts` and `rsRtb.ts` loaded with `await import` on the first file):
-  `OPEN_ACCEPT` (the picker's names), `ReadWatch` (`onBytes`, `signal`), `ReadFix` and `fixFor(ImportFixId)` (the
+  `OPEN_ACCEPT` (the picker's names; X2b-1b: in [data/accept.ts](../../lib/fft/data/accept.ts), re-exported here, so the
+  page's file inputs do not load this module: off the first load since X2b-1b, fetched through components/Fft/session.ts
+  `loadOpen` and, for the page's own read, by worker/client.ts), `ReadWatch` (`onBytes`, `signal`), `ReadFix` and `fixFor(ImportFixId)` (the
   readers' fixes as options), `OpenUnit` (a file and its `companion`), `pairFiles(files)` (RTB by `pairRtbFiles`,
   `.siqh`/`.siqd`, `.r3h`/`.r3a`, `.raw`/`.log`; BL225), `openUnit(unit, id, watch, fix, name)` (`streamWaveform` at
   f64 with `badLines: 'error'`; E22's sniff `looksSpacedDecimalComma` sets `delimiter: 'ws'` and `decimalComma`),
@@ -283,7 +285,8 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   clamped, positive on log X; Y home) and `bandLimits(frame, band)` (X the band, Y home; Fit without one); zoom and pan
   factors from the plotter's `wheel.ts`. Test `view.test.ts` (U5b-1: the locks inside and outside the cones, the slop, log X).
 - [plot/scene.ts](../../lib/fft/plot/scene.ts) (7.4, U2a-3a, [notes-U2a-3a.md](notes-U2a-3a.md)): the page's lazy
-  chunk (`await import` through `components/Fft/useScene.ts`): `sceneFigure(result, view, words, w, h, style, area)` →
+  chunk (`await import` through `components/Fft/useScene.ts`): X2b-1b: `fitYLim(scene, x)` (key Y: the shown traces'
+  range on the moved Y axis over `x`, padded by the plotter's `AUTO_Y_PAD` on a linear axis); `sceneFigure(result, view, words, w, h, style, area)` →
   `FftScene` (the figure with its labels placed in the plotter layout's plot area, built again once when that area
   differs from `area`; `layout`, `plot`, `sub`), `drawScene(ctx, scene, w, h, dpr, shade)` (`canvasFigure` with the
   layout, drawn with the overlay's items as exports show them: the markers and their callouts), re-exports `plotStyle`,

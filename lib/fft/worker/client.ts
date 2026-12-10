@@ -21,7 +21,8 @@ import type { FftCore, JobQueue } from './core';
 import type { AnalysisResultWire, BandPowerData, HandoffReply, PeakData, QueryData, Reply, Request, SeriesView } from './protocol';
 import type { CursorData, PeakDirection } from '../cursors';
 import type { CheckedHandoff } from '../../waveforms/fftChannel';
-import { openUnit, type OpenUnit, type ReadFix, type ReadProblem, type ReadWatch } from '../data/open';
+import type * as OpenModule from '../data/open';
+import type { OpenUnit, ReadFix, ReadProblem, ReadWatch } from '../data/open';
 
 /** O3c: an analysis's share while it runs, with what was counted. */
 export type AnalysisProgress = (done: number, count?: AnalysisCount) => void;
@@ -386,7 +387,9 @@ export function runAnalysisAsync(dataset: ParsedDataset, signal: SignalDef, setu
  */
 export function readFileAsync(unit: OpenUnit, id: string, watch?: ReadWatch, fix: ReadFix = {}): Promise<ParsedDataset> {
   const w = getWorker();
-  const onPage = () => openUnit(unit, id, watch, fix);
+  // X2b-1b: the page's own read (no worker) loads the readers' dispatcher on first use (B-JS).
+  // @ts-expect-error TS2835: no extension in import() (CLAUDE.md; components/Viewer3D/Viewer3D.tsx).
+  const onPage = () => (import('../data/open') as Promise<typeof OpenModule>).then((m) => m.openUnit(unit, id, watch, fix));
   if (!w) return onPage();
   const req = ++seq;
   const key = ++keySeq;

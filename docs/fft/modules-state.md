@@ -184,7 +184,8 @@ the part you need here rather than the code.
   8 ms slices; a newer job of the panel or `cancel(id)` stops a job at its next slice, E34; each job's progress state
   kept with it). Used by the worker and by the page's own core in client.ts. (P1b's `series`, `seriesKey`, `seriesView` and
   `seriesOf` removed in U2a-3b.)
-- [worker/client.ts](../../lib/fft/worker/client.ts) (P1a): `AnalysisProgress`, `PAGE_NS` (6 ms of modelled work),
+- [worker/client.ts](../../lib/fft/worker/client.ts) (P1a; X2b-1b: the page's own read loads lib/fft/data/open.ts by
+  `await import`): `AnalysisProgress`, `PAGE_NS` (6 ms of modelled work),
   `TRANSFER_BYTES` (4 MB), `AnalysisCancelled`, `WorkerLost`, `HandoffReceiver` (`done(p, ds, key)` with the metadata
   only; `lost`), `runAnalysisAsync(ds, signal, setup, onProgress, panel = 'main')` (the page when the cost model says
   under `PAGE_NS` and the page has the data, E35; else the worker, the dataset posted once: moved when large, D13),

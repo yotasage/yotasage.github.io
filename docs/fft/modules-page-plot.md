@@ -150,25 +150,32 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   Back and Forward, T Zoom to tone and Shift+T Zoom to band, U8b: V, H and Z pick Pointer, Pan and Zoom box
   (`setTool`; PlotViewBar's buttons name them in the tooltip and `aria-keyshortcuts`), U8d-2a: A picks Arrow; X2b-1a:
   all of them router actions (./useFftKeys.ts `useKeyActions`, each once the plot has a scene). Its own document
-  listener keeps only Space held over the plot, which pans (not in a text field or with Ctrl/Alt/Meta).
+  listener keeps only Space held over the plot, which pans (not in a text field or with Ctrl/Alt/Meta). X2b-1b: Y
+  (`fitY`), + and − (`zoomIn`, `zoomOut`) from usePlotView, each false when it did nothing.
 - [useFftKeys.ts](../../components/Fft/useFftKeys.ts) (2.3, X2b-1a, [notes-X2b-1a.md](notes-X2b-1a.md)): the page's one
   key router: `useFftKeys(store)` (FftTool) adds one window `keydown` listener that calls lib/fft/keys.ts `routeKey(e,
   { away: keysOff(), meter: strip.meter })` and runs the action registered for the row (`preventDefault` unless it
   returns false); a row with none does nothing; a Mod+O the guard leaves alone is still `preventDefault`ed (never the
   browser's Open file). `useKeyActions(acts)` registers a part's actions (the ids of its first render, one part per id,
   the latest functions) while it is mounted; `KeyAction` (`(e) => boolean | void`). Delete is one action in PlotStage:
-  the notes part's `del`, else usePlotMarkers' `del`, else usePlotCursors' `del`.
+  the notes part's `del`, else usePlotMarkers' `del`, else usePlotCursors' `del`. X2b-1b
+  ([notes-X2b-1b.md](notes-X2b-1b.md)): `useMac()` (`useSyncExternalStore`, false while hydrating) and `keyAttrs(id,
+  mac)` → `{ hint, aria }`: a row's keys for a tooltip (`keyHint`) and for `aria-keyshortcuts` (Mod as Control or Meta),
+  read by PlotViewBar, PlotToolbar, ToolbarMenu, fftStore's UndoRedo and FftTool (the meter toggle's, given to HeadlineStrip).
 - [PlotViewBar.tsx](../../components/Fft/PlotViewBar.tsx) (3.0, U2b-1, U2b-2): the toolbar's icon group Pointer, Zoom
   box, Pan, Text, Arrow (`fft-tool-pointer|zoom|pan|text|arrow`, `aria-pressed`; U8d-2a: Text has no key and no
   `aria-keyshortcuts`, Arrow is A; the plotter's IconType and IconArrowUpRight) and Fit, Zoom to tone, Zoom to band, Back, Forward
   (`fft-view-fit|tone|band|back|forward`; tone and band only on the views with a frequency axis, Back and Forward disabled at the
-  history's ends), the plotter's icons, the keys in the tooltips and `aria-keyshortcuts`; styles `.viewBar`,
+  history's ends), the plotter's icons, the keys in the tooltips and `aria-keyshortcuts` (X2b-1b: from the key table
+  through `keyAttrs`, the words' `{key}`); styles `.viewBar`,
   `.iconItem` in FftPanels.module.css, `.zoomBox`, `.wheelHint` in Fft.module.css.
 - [useScene.ts](../../components/Fft/useScene.ts) (2.3, U2a-3a): `loadScene()` (the `await import` of
   lib/fft/plot/scene.ts, once; a failure is tried again), `preloadSceneWhenIdle()` (FftTool: `requestIdleCallback`
   after the first frame, at the latest 1.5 s; `setTimeout` 200 ms without it), `useScene()` → `{ scene, failed }`.
 - [PlotToolbar.tsx](../../components/Fft/PlotToolbar.tsx) (7.2, U1c-2b; U5a: the view menu on a phone): the plot's part of the toolbar row, one row
-  from 1280 px in English and Norwegian: the views as segmented tabs (`role=tab`, `fft-plot-tab-<id>`), the plotter's
+  from 1280 px in English and Norwegian: the views as segmented tabs (`role=tab`, `fft-plot-tab-<id>`; X2b-1b: keys 1–5,
+  the router's `tab.*` actions registered here, false on the view shown; tooltip "Spectrum (1)" and `aria-keyshortcuts`
+  from the key table), the plotter's
   `PlSelect` for Y unit `fft-y-unit`, scale `fft-scale` (hidden for ASD and NSD, D6), X axis `fft-x-scale` (Spectrum)
   and style `fft-plot-theme`; on Spectrum "Show ▾" (`fft-show-menu`: `fft-markers`, `fft-ideal-floor`,
   `fft-noise-floor`, `fft-win-at-f0` hidden for CZT; U8c-2: the button `fft-labels-reset` "Reset label places" while

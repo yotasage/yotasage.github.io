@@ -16,6 +16,7 @@ import {
   bandLimits,
   canStepBack,
   canStepForward,
+  clampAxis,
   createViewHistory,
   fftWheelRule,
   limitsOf,
@@ -51,6 +52,8 @@ export interface ViewPainter {
   geo: DragGeo;
   /** U2b-2: what Zoom to tone and Zoom to band go to on this tab (null: the tab has no frequency axis). */
   targets: { tone: { f0: number; df: number }; band: [number, number] | null } | null;
+  /** X2b-1b: the Y range that fits the scene's shown data over the X range `x` (the scene chunk's `fitYLim`), or null. */
+  fitY: (scene: ViewScene, x: Lim) => Lim | null;
 }
 
 export interface PlotViewApi {
@@ -206,6 +209,29 @@ export function usePlotView(
   };
   const tone = () => zoomTo('tone');
   const band = () => zoomTo('band');
+  /** X2b-1b (Y): Y fitted to the data in the X range shown, one zoom history entry (the plotter's Fit Y to view). */
+  const fitY = () => {
+    const cur = current();
+    const s = painter.current?.scene;
+    const y = cur && s && painter.current!.fitY(s, cur.f.x.lim);
+    if (!y) return false;
+    setView(limitsOf(cur.f.x.lim, clampAxis(y, cur.f.y), cur.f), true);
+  };
+  /** A wheel step's limits shown now and put into the store and the zoom history when the steps pause (one entry). */
+  const wheel = (cur: { f: ViewFrame; tab: PlotTabId }, r: [Lim, Lim]) => {
+    api.current.show(cur.tab, cur.f, r[0], r[1]);
+    window.clearTimeout(wheelTimer.current);
+    wheelTimer.current = window.setTimeout(() => api.current.endGesture(), WHEEL_PAUSE);
+  };
+  /** X2b-1b (+ and −): X zoomed about the view's centre by one wheel notch (Mod+wheel's step), as a wheel run is kept. */
+  const zoomKey = (dir: 1 | -1) => {
+    const cur = current();
+    const r = cur && wheelView(cur.f, cur.area, { deltaX: 0, deltaY: dir * 100, ctrlKey: true, shiftKey: false, altKey: false }, cur.area.x + cur.area.width / 2, 0);
+    if (!r) return false;
+    wheel(cur, r);
+  };
+  const zoomIn = () => zoomKey(-1);
+  const zoomOut = () => zoomKey(1);
 
   // The latest actions for the listeners below (they are added once).
   /** The hint once: the wheel's per visit of the pointer, the drag's per visit of the page (2 s). */
@@ -224,8 +250,8 @@ export function usePlotView(
   };
   const dragHint = () => hint('drag');
 
-  const api = useRef({ fit, back, forward, tone, band, show, endGesture, dragHint });
-  api.current = { fit, back, forward, tone, band, show, endGesture, dragHint };
+  const api = useRef({ fit, back, forward, tone, band, fitY, zoomIn, zoomOut, wheel, show, endGesture, dragHint });
+  api.current = { fit, back, forward, tone, band, fitY, zoomIn, zoomOut, wheel, show, endGesture, dragHint };
 
   // The wheel (not passive: a zoom must not also zoom or scroll the page), the pointer's visits and the keys.
   useEffect(() => {
@@ -242,10 +268,7 @@ export function usePlotView(
       e.preventDefault();
       const rect = canvas.getBoundingClientRect();
       const r = wheelView(cur.f, cur.area, e, e.clientX - rect.left, e.clientY - rect.top);
-      if (!r) return;
-      api.current.show(cur.tab, cur.f, r[0], r[1]);
-      window.clearTimeout(wheelTimer.current);
-      wheelTimer.current = window.setTimeout(() => api.current.endGesture(), WHEEL_PAUSE);
+      if (r) api.current.wheel(cur, r);
     };
     const enter = () => {
       over.current = true;

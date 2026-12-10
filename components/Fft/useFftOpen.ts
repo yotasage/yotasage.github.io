@@ -4,16 +4,17 @@
 // chips are gone, P3). The files are kept for the next visit (`remember`); X1b-1b: a recent file opens through the same
 // read (`onOpenRecent`). X1c: a failed read is shown by the stage's error card (./start/ReadErrorCard.tsx), each with what
 // it can do next: the readers' fixes, "Read as raw samples" and "Choose" the missing half of a pair, each a read again.
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ParsedDataset } from '../../lib/fft/types';
 import type { BuiltinPresetId } from '../../lib/fft/data/presets';
-import { fixFor, openText, pairFiles, readProblem, type OpenUnit, type ReadFix, type ReadProblem } from '../../lib/fft/data/open';
+import type { OpenUnit, ReadFix, ReadProblem } from '../../lib/fft/data/open';
 import type { ImportFixId } from '../../lib/waveforms/stream/csv';
 import type { RawSampleOptions } from '../../lib/waveforms/stream/raw';
 import { ReadFailed } from '../../lib/fft/worker/client';
 import { metaOf, type DatasetSource } from '../../lib/fft/state/doc';
 import type { FftStore } from '../../lib/fft/state/store';
-import { dispatchOpen, loadPresetGen, presetMeta, readWaited, type KeptSource } from './session';
+import { dispatchOpen, loadOpen, loadPresetGen, presetMeta, readWaited, type KeptSource } from './session';
+import { whenIdle } from './lazy';
 import type { TFunc } from '../../lib/ui/i18n';
 
 export interface FftOpenDeps {
@@ -45,6 +46,10 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
   // A3 (P23): failed reads with their line, column and the readers' fixes (each re-reads that file with the fix).
   const [readProblems, setReadProblems] = useState<ReadProblemView[]>([]);
   const readUnitsRef = useRef<((units: OpenUnit[], fix?: ReadFix) => Promise<void>) | null>(null);
+  // X2b-1b: the readers' dispatcher (./session `loadOpen`) is fetched when the page is idle, off the first load.
+  useEffect(() => whenIdle(() => void loadOpen().catch(() => {})), []);
+  /** The dispatcher, or null with the Datasets section's error when it could not be fetched. */
+  const opener = useCallback(() => loadOpen().catch(() => (setParseError(t('fft.data.readerFailed')), null)), [t]);
 
   /** Opens datasets (the first active) as one undo entry; the files are kept for the next visit. */
   const openDatasets = useCallback((list: ParsedDataset[], source: DatasetSource, sources?: KeptSource[]) => {
@@ -86,6 +91,9 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
   const readUnits = useCallback(
     async (units: OpenUnit[], fix?: ReadFix) => {
       setParseError(null);
+      const m = await opener();
+      if (!m) return;
+      const { fixFor, pairFiles, readProblem } = m;
       const parsed: ParsedDataset[] = [];
       const kept: KeptSource[] = [];
       const problems: ReadProblemView[] = [];
@@ -113,16 +121,19 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
       await restored.promise;
       openDatasets(parsed, 'file', kept);
     },
-    [openDatasets, restored],
+    [openDatasets, restored, opener],
   );
   readUnitsRef.current = readUnits;
 
   const onUploadFiles = useCallback(
     async (files: FileList | File[]) => {
       setReadProblems([]);
-      await readUnits(await pairFiles(Array.from(files)));
+      // A FileList is live: the input clears it once this returns, so it is copied before the first await.
+      const list = Array.from(files);
+      const m = await opener();
+      if (m) await readUnits(await m.pairFiles(list));
     },
-    [readUnits],
+    [readUnits, opener],
   );
 
   /** Pasted text read under `name` (X1b-1b: a recent pasted text keeps its name); kept as a text file. */
@@ -132,16 +143,16 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
       setReadProblems([]);
       const read = (fix?: ReadFix) => {
         const uid = `paste-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        openText(text, name, uid, fix).then(
+        void opener().then((m) => m?.openText(text, name, uid, fix).then(
           (ds) => {
             setReadProblems([]);
             openDatasets([ds], 'file', [{ file: new File([text], 'pasted.txt', { type: 'text/plain' }), fix, pasted: true }]);
           },
           (err) => {
-            const p = readProblem(err, name);
-            setReadProblems([{ ...p, fix: p.fixes.length > 0 ? (id) => read({ ...fix, ...fixFor(id) }) : undefined }]);
+            const p = m.readProblem(err, name);
+            setReadProblems([{ ...p, fix: p.fixes.length > 0 ? (id) => read({ ...fix, ...m.fixFor(id) }) : undefined }]);
           },
-        );
+        ));
       };
       read(first);
     },

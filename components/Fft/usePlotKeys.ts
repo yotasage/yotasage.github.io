@@ -4,6 +4,7 @@
 // pick the Pointer, Pan and Zoom box tools (the plotter's letters; Ctrl+Z stays undo). U8d-2a (D43): A the Arrow tool
 // (Text has no key: T is Zoom to tone); Escape back to Pointer is the notes part's (components/Fft/notes/NotesLayer.tsx).
 // X2b-1a: the letters are rows of lib/fft/keys.ts run by the page's router (./useFftKeys.ts); Space stays here.
+// X2b-1b: Y fits Y to the X range shown, + and − zoom X about the centre (./usePlotView).
 import { useEffect, type RefObject } from 'react';
 import { keysOff } from './fftStore';
 import { typesInto, type RunKeyId } from '../../lib/fft/keys';
@@ -16,6 +17,10 @@ export interface PlotKeyActions {
   forward: () => void;
   tone: () => void;
   band: () => void;
+  /** X2b-1b: Y (Fit Y to the X range shown), + and − (zoom X about the centre); false when there was nothing to do. */
+  fitY: () => boolean | void;
+  zoomIn: () => boolean | void;
+  zoomOut: () => boolean | void;
 }
 
 export function usePlotKeys(
@@ -29,7 +34,7 @@ export function usePlotKeys(
 ): void {
   // Each acts once the plot has drawn a scene; before that the key is left alone.
   const acts: Partial<Record<RunKeyId, KeyAction>> = {};
-  for (const k of ['fit', 'back', 'forward', 'tone', 'band'] as const) acts[`view.${k}`] = () => (ready() ? actions.current[k]() : false);
+  for (const k of ['fit', 'back', 'forward', 'tone', 'band', 'fitY', 'zoomIn', 'zoomOut'] as const) acts[`view.${k}`] = () => (ready() ? actions.current[k]() : false);
   for (const k of ['pointer', 'pan', 'zoom', 'arrow'] as const) acts[`tool.${k}`] = () => (ready() ? setTool(k) : false);
   useKeyActions(acts);
   useEffect(() => {

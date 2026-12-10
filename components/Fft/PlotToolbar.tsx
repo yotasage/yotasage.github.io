@@ -9,6 +9,8 @@ import { useI18n } from '../../lib/ui/i18n';
 import PlSelect, { type PlOption } from '../Plotter/PlSelect';
 import ToolbarMenu from './ToolbarMenu';
 import { into } from './portal';
+import { keyAttrs, useKeyActions, useMac, type KeyAction } from './useFftKeys';
+import type { RunKeyId } from '../../lib/fft/keys';
 import type { WindowViewId } from './plotStageTypes';
 import r from '../../styles/FftPanels.module.css';
 
@@ -62,6 +64,11 @@ export default function PlotToolbar(p: PlotToolbarProps) {
     { id: 'window', label: t('fft.plot.tabWindow') },
     { id: 'intnoise', label: t('fft.plot.tabIntNoise') },
   ];
+  // X2b-1b: 1–5 pick the views (the key table's `tab.*` rows, run by ./useFftKeys); nothing when the view shows already.
+  const mac = useMac();
+  const acts: Partial<Record<RunKeyId, KeyAction>> = {};
+  for (const tb of tabs) acts[`tab.${tb.id}`] = () => (p.plotTab === tb.id ? false : p.onTab(tb.id));
+  useKeyActions(acts);
   const check = (on: boolean, flip: () => void, label: string, testId: string, title?: string) => (
     <label className={r.toggle} title={title}>
       <input type="checkbox" checked={on} onChange={flip} data-testid={testId} />
@@ -92,10 +99,14 @@ export default function PlotToolbar(p: PlotToolbarProps) {
   };
   const views = (
     <div className={`${r.seg} ${p.viewsHost ? r.segColumn : ''}`} role="tablist" aria-label={t('fft.toolbar.tabs')} aria-orientation={p.viewsHost ? 'vertical' : 'horizontal'} onKeyDown={onKeyDown} onBlur={onBlur}>
-      {tabs.map((tb) => (
+      {tabs.map((tb) => {
+        const k = keyAttrs(`tab.${tb.id}`, mac);
+        return (
         <button
           key={tb.id}
           id={`fft-plot-tab-${tb.id}`}
+          title={`${tb.label} (${k.hint})`}
+          aria-keyshortcuts={k.aria}
           type="button"
           role="tab"
           aria-selected={p.plotTab === tb.id}
@@ -107,7 +118,8 @@ export default function PlotToolbar(p: PlotToolbarProps) {
         >
           {tb.label}
         </button>
-      ))}
+        );
+      })}
     </div>
   );
 

@@ -4,7 +4,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
 
 ## components/Fft/ — the page (React)
 
-- [FftTool.tsx](../../components/Fft/FftTool.tsx) (10.2, U1b; U1c-1 renders FftShell; U1c-2c split it, P48): the store's
+- [FftTool.tsx](../../components/Fft/FftTool.tsx) (10.2, U1b; U1c-1 renders FftShell; U1c-2c split it, P48; X2b-1b:
+  key 6's `strip.meter` action, lib/fft/strip.ts `toggleMeter`, and the meter toggle's `meterKeys` for HeadlineStrip): the store's
   page as a thin composition: `FftWorkspaceId`, `FftToolProps`, default `FftTool`. One store (`createFftStore`; X1b-1a:
   no dataset at the start); X2b-1a: `useFftKeys(store)`, the page's one key router; reads only the datasets (through `useFftData`) and the signal's kind; starts the plot's scene chunk at idle (U2a-3a, `preloadSceneWhenIdle`); holds the result and
   `analysing` (set by `AnalysisRunner`), the plot's column count for the worker, and passes the hooks' parts to the
@@ -48,7 +49,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
 - [useSavedSetups.ts](../../components/Fft/useSavedSetups.ts) (3.1, U1c-2c): `useSavedSetups(store, t)`: the saved
   setups (`fft:presets`, read after mount), Copy settings link (copied only, P51), save, load (`apply`,
   `fft.undo.preset`, the E38 note) and delete.
-- [useFftOpen.ts](../../components/Fft/useFftOpen.ts) (7.7, U1c-2c): `useFftOpen(deps)`: `parseError`, `readProblems`
+- [useFftOpen.ts](../../components/Fft/useFftOpen.ts) (7.7, U1c-2c; X2b-1b: lib/fft/data/open.ts through session.ts
+  `loadOpen`, fetched when the page is idle and on the first file or paste, `fft.data.readerFailed` when it cannot be
+  fetched): `useFftOpen(deps)`: `parseError`, `readProblems`
   (A3, P23; X1c: `ReadProblemView` is `ReadProblem` with `fix(id)`, `source` (the File), `readRaw(raw)` when `raw` (a read
   with `{...fix, raw}`, kept with the recent file) and `pairWith(picked)` for `pair` (`pairFiles([source, picked])`),
   each through `readUnits`; `dismissProblems`), files through the readers in the worker with their wait and Cancel (session.ts `readWaited`), pasted text
@@ -101,7 +104,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   buttons `fft-status-tab-<id>`, each opening the dock at its tab).
 - [ToolbarMenu.tsx](../../components/Fft/ToolbarMenu.tsx) (2.3, U1c-2b): a toolbar button with a panel under it (a
   disclosure, so its items stay buttons and checkboxes): `aria-expanded`, the panel `<testId>-panel`, closes on Escape
-  (focus back on the button), a press outside, and with `closeOnPick` after an item's button; `alignEnd`. X2b-1a: its
+  (focus back on the button), a press outside, and with `closeOnPick` after an item's button; `alignEnd`. X2b-1b:
+  `keyId` (PlotExports: `file.export`, Mod+E) opens it with the focus on its first item, its keys in the button's
+  tooltip and `aria-keyshortcuts`. X2b-1a: its
   wrap is `data-own-keys` while open, so the page's plain keys leave it alone (lib/fft/keys.ts `OWN_KEYS`).
 - [FftTitleBar.tsx](../../components/Fft/FftTitleBar.tsx) (4.9, U1c-1; U7, D40: the Theory button went for the tabs): `fft-title-bar`, as the plotter's: skip link
   (to the Theory's text while it shows), `.titleLeft` (home link, `h1`, the dataset name), `tabs` (the Analyzer · Theory
@@ -164,7 +169,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   fixes as `button[data-fix]`; a pressed action disables them until the read ends. × and Escape (a window capture
   listener, so the start screen's Escape is not also used) close it and give the focus back to what had it when the card
   came. Words lib/ui/i18n/fftStart.ts (i18nRegister/fftStart.ts with the chunk).
-- [session.ts](../../components/Fft/session.ts) (13.4, U1b): `presetMeta`, `loadPresetGen` (X1b-1a: the examples'
+- [session.ts](../../components/Fft/session.ts) (13.4, U1b): X2b-1b: `loadOpen()` (lib/fft/data/open.ts by `await
+  import`, off the first load); `presetMeta`, `loadPresetGen` (X1b-1a: the examples'
   generators, `lib/fft/data/presetGen.ts`, by `await import`), `dispatchOpen` (X1b-1a: an open on an empty page is a
   `load`, no undo entry), `restoredDoc` (kept files and examples, made by the `gen` given, into the samples map; none
   left → no dataset, the start screen), `restoredNote`, `linkDoc` (a link's example opened with its `gen`, chosen

@@ -16,7 +16,8 @@ import { buildFftFigure, type FftFigure, type FftView, type FigureWords } from '
 import '../../ui/i18nRegister/fftFigure';
 
 export { plotStyle } from './figureParts';
-import { keepLimits, type ViewFrame } from './view';
+import { keepLimits, type Lim, type ViewFrame } from './view';
+import { AUTO_Y_PAD } from '../../plotter/fitY';
 import { firstTrace } from './hover';
 // U2b-2: the hover (peak snap, badges) is in ./hover, part of this chunk.
 export { BADGE_FONT, badgeMeasure, hoverBadges, hoverXText, hoverYText, sceneHover, SNAP_PX, type HoverSnap, type SceneHover } from './hover';
@@ -101,6 +102,35 @@ export function sceneFrame(scene: FftScene): ViewFrame {
     x: { lim: [layout.xDomain.min, layout.xDomain.max], home: home.x, log: !!layout.xDomain.log, step: Number.isFinite(step) ? step : 0 },
     y: { lim: [yd.min, yd.max], home: home.y, log: !!yd.log, step: 0 },
   };
+}
+
+/**
+ * X2b-1b (key Y): the Y range that fits the shown traces on the axis the view moves (the right one on Integrated
+ * noise) over the X range `x`, padded as the plotter's Fit Y to view (lib/plotter/fitY.ts: `AUTO_Y_PAD` of the span on
+ * a linear axis, none on a log one); null when no finite value is in it.
+ */
+export function fitYLim(scene: FftScene, x: Lim): Lim | null {
+  const right = scene.figure.yRightLim != null && !!scene.sub.yRight;
+  const log = !!(right ? scene.sub.yRight! : scene.sub.yLeft).log;
+  const x0 = Math.min(x[0], x[1]);
+  const x1 = Math.max(x[0], x[1]);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const tr of scene.traces) {
+    if (!tr.config.visible || (tr.config.yAxis === 'right') !== right) continue;
+    const xs = tr.x;
+    const ys = tr.y;
+    for (let i = 0; i < ys.length; i++) {
+      const v = ys[i];
+      if (!(xs[i] >= x0 && xs[i] <= x1) || !Number.isFinite(v) || (log && v <= 0)) continue;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+  }
+  if (!(hi >= lo)) return null;
+  if (log) return lo < hi ? [lo, hi] : [lo / 2, hi * 2];
+  const pad = (hi - lo) * AUTO_Y_PAD || Math.abs(hi) * AUTO_Y_PAD || 1;
+  return [lo - pad, hi + pad];
 }
 
 /** A scene and the view limits it shows (null: the home on both axes). */

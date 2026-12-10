@@ -78,6 +78,7 @@ export default function PlotStage(props: PlotStageProps) {
         frame: sceneMod.sceneFrame,
         geo: sceneMod,
         targets: freqAxis ? { tone: { f0: result.tone.freqHz, df: result.spectrum.df }, band: result.setup.band } : null,
+        fitY: sceneMod.fitYLim,
         paint: (limits, labels) => {
           const ctx = canvasRef.current?.getContext('2d');
           if (!ctx) return null;

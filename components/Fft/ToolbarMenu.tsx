@@ -2,6 +2,8 @@
 // stay ordinary buttons and checkboxes. Closes on Escape (the focus back on the button), on a press outside, and, with
 // `closeOnPick`, after an item's button is pressed.
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import type { RunKeyId } from '../../lib/fft/keys';
+import { keyAttrs, useKeyActions, useMac } from './useFftKeys';
 import r from '../../styles/FftPanels.module.css';
 
 export interface ToolbarMenuProps {
@@ -13,13 +15,34 @@ export interface ToolbarMenuProps {
   alignEnd?: boolean;
   closeOnPick?: boolean;
   disabled?: boolean;
+  /** X2b-1b: the key table's row that opens it (Mod+E: Export), its keys in the button's tooltip and aria-keyshortcuts. */
+  keyId?: RunKeyId;
 }
 
-export default function ToolbarMenu({ label, title, testId, children, alignEnd, closeOnPick, disabled }: ToolbarMenuProps) {
+export default function ToolbarMenu({ label, title, testId, children, alignEnd, closeOnPick, disabled, keyId }: ToolbarMenuProps) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const id = useId();
+  // X2b-1b: its key opens it with the focus on its first item (a click leaves it on the button).
+  const mac = useMac();
+  const keys = keyId && keyAttrs(keyId, mac);
+  const toFirst = useRef(false);
+  const first = () => wrap.current?.querySelector<HTMLElement>(':scope > [role=group] button')?.focus();
+  useKeyActions(keyId ? {
+    [keyId]: () => {
+      if (disabled) return false;
+      if (open) return void first();
+      toFirst.current = true;
+      setOpen(true);
+    },
+  } : {});
+  useEffect(() => {
+    if (open && toFirst.current) first();
+    toFirst.current = false;
+    // `first` reads the panel as drawn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -46,7 +69,8 @@ export default function ToolbarMenu({ label, title, testId, children, alignEnd, 
         className={r.menuBtn}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        title={title}
+        title={keys ? `${title} (${keys.hint})` : title}
+        aria-keyshortcuts={keys ? keys.aria : undefined}
         disabled={disabled}
         data-testid={testId}
         onClick={() => setOpen((o) => !o)}

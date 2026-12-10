@@ -12,7 +12,8 @@ import { FILES, openFftKv, saveDataset, type FftKv } from '../../lib/fft/state/s
 import type * as RecentModule from '../../lib/fft/state/recent';
 import type * as ThumbModule from '../../lib/fft/recentThumb';
 import { heldOnlyByWorker, readFileAsync } from '../../lib/fft/worker/client';
-import { openText, type OpenUnit, type ReadFix } from '../../lib/fft/data/open';
+import type * as OpenModule from '../../lib/fft/data/open';
+import type { OpenUnit, ReadFix } from '../../lib/fft/data/open';
 import { fftWaits } from '../../lib/fft/waits';
 import type { AnalysisResult } from '../../lib/fft/types';
 import type { Restored } from '../../lib/fft/state/autosave';
@@ -115,6 +116,14 @@ export const loadRecentModule = (): Promise<typeof RecentModule> =>
   import('../../lib/fft/state/recent') as Promise<typeof RecentModule>;
 
 /**
+ * X2b-1b: the readers' dispatcher (lib/fft/data/open.ts: pairing, pasted text, read problems and their fixes), loaded on
+ * the first file, paste or kept file read and when the page is idle (useFftOpen), off the first load (B-JS).
+ */
+export const loadOpen = (): Promise<typeof OpenModule> =>
+  // @ts-expect-error TS2835: no extension in import() (CLAUDE.md; components/Viewer3D/Viewer3D.tsx).
+  import('../../lib/fft/data/open');
+
+/**
  * O3c: a file read in the analysis worker with its wait, "Reading X (40 MB)" with the bytes read, cancellable (× on the
  * wait sets `abort.aborted`). Throws what the read throws.
  */
@@ -144,7 +153,7 @@ export async function rereadKept(kv: FftKv, meta: { id: string; name: string }):
     if (c.ok === false) return null;
     const r = c.value;
     const file = new File([r.blob], r.name, { lastModified: r.lastModified, type: r.blob.type });
-    if (r.pasted) return await openText(await file.text(), meta.name, meta.id, r.fix);
+    if (r.pasted) return await (await loadOpen()).openText(await file.text(), meta.name, meta.id, r.fix);
     const unit: OpenUnit = r.companion ? { file, companion: new File([r.companion.blob], r.companion.name, { type: r.companion.blob.type }) } : { file };
     return await readWaited(unit, meta.id, r.fix);
   } catch {

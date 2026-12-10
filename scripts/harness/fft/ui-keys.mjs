@@ -7,6 +7,14 @@
 // Theory tab shown, or under the meter view (the plot's keys; Mod+Z still undoes there). Delete's order: the selected
 // note, then the selected marker, then the active cursor. Space held over the plot still pans and ← → on the focused
 // plot still move the active cursor (their parts' own listeners).
+// X2b-1b (docs/fft/notes-X2b-1b.md): the new keys in the same rounds: Y fits Y in the zoomed X range (X kept), + and −
+// zoom X about its centre as one zoom history entry each (B undoes them), 1–5 pick the five views, 6 turns the meter
+// view on and off, Mod+E opens the Export menu with the focus in it; the new keys do nothing in a text field, with the
+// Theory tab shown or (the plot's) under the meter view; every control's aria-keyshortcuts and tooltip equal the key
+// table of lib/fft/keys.ts, read here from its source (`SPEC`), with Mod as Control and Ctrl.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT } from './lib.mjs';
 import { check, closeArea, openArea, openMenu, stored, waitFor } from './ui-lib.mjs';
 
 const A = 'keys';
@@ -23,15 +31,24 @@ const st = (page) => page.evaluate(() => {
     tool: p.tool ?? '', xlim: p.xlim ?? '', zoomed: p.zoomed ?? '', a: c.a ?? '', b: c.b ?? '', active: c.active ?? '',
     pins: n(o.pins), psel: o.selected ?? '', notes: n(p.notes), nsel: p.noteSel ?? '', notesAt: p.notes ?? '',
     undo: document.querySelector('[data-testid=fft-undo]')?.title ?? '', meter: !!document.querySelector('[data-testid=fft-meter]'),
+    ylim: p.ylim ?? '', tab: p.tab ?? '', exp: !!document.querySelector('[data-testid=fft-export-menu-panel]'),
+    inExp: !!document.activeElement?.closest('[data-testid=fft-export-menu-panel]'),
   };
 });
 /** The parts of the state a key could change (compared as one string). */
-const sig = (s) => [s.tool, s.xlim, s.zoomed, s.a, s.b, s.pins, s.notes, s.undo].join(' | ');
+const sig = (s) => [s.tool, s.xlim, s.ylim, s.zoomed, s.a, s.b, s.pins, s.notes, s.undo, s.tab, s.meter ? 'meter' : '', s.exp ? 'export' : ''].join(' | ');
 const until = async (page, pred, ms = 4000) => (await waitFor(page, async () => { const s = await st(page); return pred(s) ? s : null; }, ms)) || (await st(page));
 const blur = (page) => page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
 const chooser = (page, ms) => page.waitForEvent('filechooser', { timeout: ms }).then(() => true, () => false);
 
-/** The rows of the round: the key pressed and the change it must make (`s` now, `p` before). */
+/** An X range "lo,hi" as its width and centre. */
+const span = (x) => { const [a, b] = x.split(',').map(Number); return { w: b - a, c: (a + b) / 2 }; };
+/** X narrower (`shrink`) or wider than before about the same centre (+ and −). */
+const about = (s, p, shrink) => { const a = span(s.xlim), b = span(p.xlim); return (shrink ? a.w < b.w * 0.95 : a.w > b.w * 1.05) && Math.abs(a.c - b.c) <= 1e-6 * b.w; };
+/** A zoom's history entry is made when the steps pause (250 ms), as a wheel run's. */
+const PAUSE = 450;
+
+/** The rows of the round: the key pressed, the change it must make (`s` now, `p` before) and a pause after it (ms). */
 const ROWS = [
   ['h', (s) => s.tool === 'pan'], ['z', (s) => s.tool === 'zoom'], ['a', (s) => s.tool === 'arrow'], ['v', (s) => s.tool === 'pointer'],
   ['t', (s) => s.zoomed === '1'], ['Shift+T', (s) => s.zoomed === '0'], ['b', (s, p) => s.xlim !== p.xlim && s.zoomed === '1'],
@@ -42,6 +59,13 @@ const ROWS = [
   ['m', (s, p) => s.pins === p.pins + 1], ['Backspace', (s, p) => s.pins === p.pins - 1],
   ['Control+z', (s, p) => s.pins === p.pins + 1], ['Control+Shift+z', (s, p) => s.pins === p.pins - 1],
   ['Meta+z', (s, p) => s.pins === p.pins + 1], ['Control+y', (s, p) => s.pins === p.pins - 1],
+  // X2b-1b: Y in the tone's zoomed X range, + and − about the centre, B back through both, the views, the meter view.
+  ['t', (s) => s.zoomed === '1'], ['y', (s, p) => s.xlim === p.xlim && s.ylim !== p.ylim && s.ylim !== ''],
+  ['+', (s, p) => about(s, p, true), PAUSE], ['-', (s, p) => about(s, p, false), PAUSE],
+  ['b', (s, p) => about(s, p, true)], ['b', (s, p) => about(s, p, false)],
+  ['2', (s) => s.tab === 'time'], ['3', (s) => s.tab === 'harmonics'], ['4', (s) => s.tab === 'window'], ['5', (s) => s.tab === 'intnoise'],
+  ['1', (s) => s.tab === 'spectrum'], ['6', (s) => s.meter], ['6', (s) => !s.meter],
+  ['Control+e', (s) => s.exp && s.inExp],
 ];
 
 /** Every row with the focus on `where` (the body, or a toolbar button), in a fresh context; the rows that failed. */
@@ -51,13 +75,15 @@ async function round(browser, base, where) {
   try {
     await page.mouse.move(4, 4);
     const focus = () => (where === 'body' ? blur(page) : page.locator('[data-testid=fft-tool-pointer]').focus());
-    for (const [key, ok] of ROWS) {
+    for (const [key, ok, pause] of ROWS) {
       await focus();
       const p = await st(page);
       await page.keyboard.press(key);
       const s = await until(page, (x) => ok(x, p));
       if (!ok(s, p)) bad.push(`${key} (${sig(p)} → ${sig(s)})`);
+      if (pause) await page.waitForTimeout(pause);
     }
+    await page.keyboard.press('Escape');
     await focus();
     const [opened] = await Promise.all([chooser(page, 3000), page.keyboard.press('Control+o')]);
     if (!opened) bad.push('Control+O (no file chooser)');
@@ -90,11 +116,11 @@ async function guards(browser, base) {
     const fs = page.locator('#fft-fs');
     await fs.scrollIntoViewIfNeeded();
     await fs.focus();
-    const typed = await still(page, ['v', 'r', 'c', 'm', 'Delete', 'Control+z']);
+    const typed = await still(page, ['v', 'r', 'c', 'm', 'Delete', 'Control+z', 'y', '+', '-', '2', '6', 'Control+e']);
     const [opened] = await Promise.all([chooser(page, 1500), page.keyboard.press('Control+o')]);
     await page.keyboard.press('Escape');
     await blur(page);
-    check(A, 'in a text field the page\'s keys do nothing (V R C M Delete Ctrl+Z) and Ctrl+O opens no file chooser', typed.same && !opened, `${typed.detail}; chooser ${opened}`);
+    check(A, 'in a text field the page\'s keys do nothing (V R C M Delete Ctrl+Z, Y + − 2 6 Ctrl+E) and Ctrl+O opens no file chooser', typed.same && !opened, `${typed.detail}; chooser ${opened}`);
 
     // An open toolbar menu (a disclosure: the focus on its button, then in its panel) keeps plain R and V.
     await openMenu(page, 'fft-export-menu');
@@ -117,18 +143,18 @@ async function guards(browser, base) {
     await page.locator('[data-testid=fft-ws-tab-theory]').click();
     await page.locator('[data-testid=fft-theory]').waitFor();
     await blur(page);
-    const theory = await still(page, ['v', 'r', 'c', 'm', 'Delete', 'Control+z']);
+    const theory = await still(page, ['v', 'r', 'c', 'm', 'Delete', 'Control+z', 'y', '+', '2', '6', 'Control+e']);
     await page.locator('[data-testid=fft-ws-tab-analyzer]').click();
     await waitFor(page, async () => (await page.locator('[data-testid=fft-theory]').count()) === 0, 4000);
-    check(A, 'with the Theory tab shown the page\'s keys do nothing (V R C M Delete Ctrl+Z)', theory.same, theory.detail);
+    check(A, 'with the Theory tab shown the page\'s keys do nothing (V R C M Delete Ctrl+Z, Y + 2 6 Ctrl+E)', theory.same, theory.detail);
 
     // The meter view: the plot's keys are off; Ctrl+Z (not a plot key) still undoes, here the meter view itself.
     await page.locator('[data-testid=fft-strip-meter]').click();
     await page.locator('[data-testid=fft-meter]').waitFor();
-    const meter = await still(page, ['v', 'r', 'c', 'm', 'Delete', 't']);
+    const meter = await still(page, ['v', 'r', 'c', 'm', 'Delete', 't', 'y', '+', '-']);
     await page.keyboard.press('Control+z');
     const off = await until(page, (s) => !s.meter);
-    check(A, 'under the meter view the plot\'s keys do nothing (V R C M Delete T); Ctrl+Z still undoes (the meter view goes)', meter.same && !off.meter, `${meter.detail}; meter after Ctrl+Z ${off.meter}`);
+    check(A, 'under the meter view the plot\'s keys do nothing (V R C M Delete T Y + −); Ctrl+Z still undoes (the meter view goes)', meter.same && !off.meter, `${meter.detail}; meter after Ctrl+Z ${off.meter}`);
 
     // Delete's order: the selected note, then the selected marker, then the active cursor.
     await blur(page);
@@ -195,11 +221,53 @@ async function guards(browser, base) {
   }
 }
 
+/** The key table's run rows from lib/fft/keys.ts's source (`SPEC`): id → keys. */
+function table() {
+  const src = readFileSync(join(ROOT, 'lib', 'fft', 'keys.ts'), 'utf8');
+  const spec = /const SPEC =([\s\S]*?);\n/.exec(src)[1].match(/'[^']*'/g).map((q) => q.slice(1, -1)).join('');
+  return new Map(spec.split(',').map((r) => { const [head, ...keys] = r.split(' '); return [head.replace(/[!~]/g, ''), keys]; }));
+}
+
+/** Each control that names keys, with its row: the tooltip shows them as typed (Mod as Ctrl), aria-keyshortcuts in ARIA's names. */
+const TIPS = [
+  ['fft-tool-pointer', 'tool.pointer'], ['fft-tool-zoom', 'tool.zoom'], ['fft-tool-pan', 'tool.pan'], ['fft-tool-arrow', 'tool.arrow'],
+  ['fft-view-fit', 'view.fit'], ['fft-view-tone', 'view.tone'], ['fft-view-band', 'view.band'], ['fft-view-back', 'view.back'], ['fft-view-forward', 'view.forward'],
+  ['fft-plot-tab-spectrum', 'tab.spectrum'], ['fft-plot-tab-time', 'tab.time'], ['fft-plot-tab-harmonics', 'tab.harmonics'], ['fft-plot-tab-window', 'tab.window'],
+  ['fft-plot-tab-intnoise', 'tab.intnoise'], ['fft-strip-meter', 'strip.meter'], ['fft-export-menu', 'file.export'], ['fft-undo', 'edit.undo'], ['fft-redo', 'edit.redo'],
+];
+
+async function tips(browser, base) {
+  const { context, page } = await openArea(browser, base, `${A}-tips`, { viewport: VIEW, init: [stored('site.theme', 'light')] });
+  try {
+    const rows = table();
+    await page.locator('[data-testid=fft-strip-meter]').waitFor();
+    const got = await page.evaluate((ids) => ids.map((id) => {
+      const e = document.querySelector(`[data-testid=${id}]`);
+      return e ? [e.getAttribute('aria-keyshortcuts'), e.getAttribute('title') ?? ''] : null;
+    }), TIPS.map(([id]) => id));
+    const bad = [];
+    TIPS.forEach(([id, row], i) => {
+      const keys = rows.get(row);
+      const aria = keys?.map((k) => k.replace('Mod', 'Control')).join(' ');
+      const hint = keys?.map((k) => k.replace('Mod', 'Ctrl')).join(' / ');
+      const g = got[i];
+      // Undo and Redo say the step in their tooltips (as the plotter's); their keys are in aria-keyshortcuts only.
+      const tipOk = row.startsWith('edit.') || (g && (g[1].includes(`(${hint})`) || g[1].includes(`(${hint},`)));
+      if (!keys || !g || g[0] !== aria || !tipOk) bad.push(`${id}: ${g ? `"${g[0]}", "${g[1]}"` : 'missing'} (table ${aria})`);
+    });
+    const text = await page.locator('[data-testid=fft-tool-text]').getAttribute('aria-keyshortcuts');
+    check(A, `every control's aria-keyshortcuts and tooltip keys equal the key table (${TIPS.length} controls; Text has none)`, bad.length === 0 && text === null, bad.join('; ') || `${TIPS.length} controls`);
+  } finally {
+    await closeArea(`${A}-tips`, context, page);
+  }
+}
+
 export async function runKeys(browser, base) {
   for (const where of ['body', 'button']) {
     const bad = await round(browser, base, where);
-    check(A, `every moved key acts with the focus on the ${where === 'body' ? 'page body' : 'toolbar\'s Pointer button'} (V H Z A, T Shift+T B Shift+B R, C Shift+C P N Shift+N, M, Delete, Backspace, Ctrl+Z, Ctrl+Shift+Z, ⌘Z, Ctrl+Y, Ctrl+O)`,
+    check(A, `every key acts with the focus on the ${where === 'body' ? 'page body' : 'toolbar\'s Pointer button'} (V H Z A, T Shift+T B Shift+B R, C Shift+C P N Shift+N, M, Delete, Backspace, Ctrl+Z, Ctrl+Shift+Z, ⌘Z, Ctrl+Y, Ctrl+O; X2b-1b: Y, + and − with B back through them, 1–5, 6 on and off, Ctrl+E)`,
       bad.length === 0, bad.join('; ') || `${ROWS.length + 1} keys`);
   }
   await guards(browser, base);
+  await tips(browser, base);
 }

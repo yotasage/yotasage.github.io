@@ -4,8 +4,8 @@
 // a part registered for that row with `useKeyActions`; `preventDefault` unless it returns false. A row with no action
 // does nothing. Space held over the plot, the focused plot's arrows, a note's Enter and F2, Escape and the local
 // widgets' keys stay their parts' own listeners.
-import { useEffect, useRef } from 'react';
-import { matchKey, routeKey, type RunKeyId } from '../../lib/fft/keys';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { isMacPlatform, keyHint, keyRows, matchKey, routeKey, type RunKeyId } from '../../lib/fft/keys';
 import type { FftStore } from '../../lib/fft/state/store';
 import { keysOff } from './fftStore';
 
@@ -40,4 +40,17 @@ export function useFftKeys(store: FftStore): void {
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, [store]);
+}
+
+const still = () => () => {};
+
+/** X2b-1b: whether Mod is ⌘ here (false while the page hydrates, as the static page was written). */
+export const useMac = (): boolean => useSyncExternalStore(still, () => isMacPlatform(navigator.platform), () => false);
+
+/**
+ * X2b-1b: a row's keys for a control, from the table: `hint` for its tooltip ("Ctrl+Shift+Z / Ctrl+Y", on a Mac
+ * "⇧⌘Z / ⌘Y") and `aria` for its aria-keyshortcuts in ARIA's names ("Control+Shift+Z Control+Y", "Meta+E").
+ */
+export function keyAttrs(id: RunKeyId, mac: boolean): { hint: string; aria: string } {
+  return { hint: keyHint(id, mac), aria: keyRows().find((r) => r.id === id)!.keys.map((k) => k.replace('Mod', mac ? 'Meta' : 'Control')).join(' ') };
 }

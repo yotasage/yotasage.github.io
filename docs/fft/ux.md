@@ -149,16 +149,16 @@ plotter binds means the same here where the FFT has that action; the exceptions 
 | Key | Action |
 |---|---|
 | Mod+O, Mod+V | open, paste |
-| Mod+E | Export (the Export menu until E1's dialog; the plotter's key; was E here) |
+| Mod+E | Export: opens the Export menu with the focus on its first item (until E1's dialog; the plotter's key; was E here) |
 | Mod+Z, Mod+Shift+Z / Mod+Y | undo, redo (held: repeats) |
 | Delete, Backspace | remove the selected note, then the selected marker, then the active cursor |
 | R / B, Shift+B | Fit / zoom Back, Forward |
 | T, Shift+T | ⚠ Zoom to tone, Zoom to band (the plotter's T is its Text tool; the FFT's Text has no key) |
-| Y | Fit Y to the X range shown |
-| +, - | zoom in, out about the centre (held: repeats) |
+| Y | Fit Y to the data in the X range shown (padded 7 % on a linear axis, as the plotter's Fit Y to view); one zoom history entry, B goes back |
+| +, - | zoom X in, out about the centre by one wheel notch (held: repeats; a run of presses is one zoom history entry, as a wheel run) |
 | V / H / Z / A | Pointer / Pan / Zoom box / Arrow tool (U8b, U8d-2a); Escape back to Pointer |
 | Space held | pan over the plot |
-| 1–5 | ⚠ Spectrum, Time, Harmonics, Window, Integrated noise (the plotter's digits repeat its tool letters) |
+| 1–5 | ⚠ Spectrum, Time, Harmonics, Window, Integrated noise (the plotter's digits repeat its tool letters); also under the meter view |
 | 6 | ⚠ the meter view on or off |
 | C, Shift+C | ⚠ cursor A, cursor B (the plotter's C turns its cursors on or off); with Alt held (Alt+C, Shift+Alt+C) at the exact bin under the pointer |
 | P, N, Shift+N | highest peak, next lower, next higher (N held: repeats) |
@@ -175,7 +175,10 @@ menu such as Export ▾ or Show ▾, with the focus on its button or in it), lis
 (all but the views, 6, Mod keys and ?) under the meter view. X2b-1a: the page's existing keys run through this table's
 one router (components/Fft/useFftKeys.ts), which fixed R in an open toolbar menu, V in the Coherent setup dialog and the
 plot's keys under the meter view (they used to act), and made ⌘ work as Mod on a Mac; Mod+O never opens the browser's
-own Open file, also in a field. F, G, S, Q, Mod+S, Mod+Shift+C
+own Open file, also in a field. X2b-1b: Y, + and −, 1–6 and Mod+E; every button that has a key (the view bar's tools
+and zoom buttons, the view tabs, the meter toggle, Export, Undo and Redo) takes its tooltip's key and its
+`aria-keyshortcuts` from the table (⌘ and Meta on a Mac); Undo and Redo name the step in their tooltips, as the
+plotter's, and their keys in `aria-keyshortcuts` only. F, G, S, Q, Mod+S, Mod+Shift+C
 and `[` `]` stay free.
 
 ## 9. Accessibility (U6)

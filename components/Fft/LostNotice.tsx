@@ -1,7 +1,7 @@
 // FFT P1b (U1c-1; U7 out of ./FftNotes.tsx and loaded only when it shows, ./lazy.tsx): the notice when the worker
 // stopped with files only it held.
 import { useRef } from 'react';
-import { OPEN_ACCEPT } from '../../lib/fft/data/open';
+import { OPEN_ACCEPT } from '../../lib/fft/data/accept';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Fft.module.css';
 

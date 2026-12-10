@@ -29,6 +29,8 @@ import {
   type StripTile,
   type StripUnit,
 } from './strip';
+// X2b-1b: `setMeter` is ./strip's (key 6 turns the meter view on before this chunk loads).
+export { setMeter } from './strip';
 
 /** The preset the strip's figures and units are (limits do not count), or 'custom' once edited away from every preset. */
 export function presetOf(s: StripDoc): StripPreset | 'custom' {
@@ -144,13 +146,6 @@ export function setCollapsed(s: StripDoc, on: boolean): StripDoc {
   if (!s.collapsed === !on) return s;
   const { collapsed: _c, meter: _m, ...rest } = s;
   return on ? { ...rest, collapsed: true } : s.meter ? { ...rest, meter: true } : rest;
-}
-
-/** U4d-2b: the meter view (the tiles fill the stage; it shows a collapsed strip again), or the plot back. */
-export function setMeter(s: StripDoc, on: boolean): StripDoc {
-  if (!s.meter === !on) return s;
-  const { meter: _m, collapsed: _c, ...rest } = s;
-  return on ? { ...rest, meter: true } : s.collapsed ? { ...rest, collapsed: true } : rest;
 }
 
 /** U4d-2b: the dataset each tile shows its difference to (its id), or none. */

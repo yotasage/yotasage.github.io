@@ -68,6 +68,8 @@ interface Props {
   hosts: PlotHosts | undefined;
   /** U4d-2b: the Compare tab's rows (every listed dataset with its analysis), for the differences to the reference. */
   rows: CompareRow[];
+  /** X2b-1b: the meter toggle's keys from the key table (./useFftKeys `keyAttrs`), given by the first load. */
+  meterKeys: { hint: string; aria: string };
 }
 
 /** The meter view's icon: four corners. */
@@ -88,7 +90,7 @@ function deltaWords(t: TFunc, d: TileDelta | null | 'self' | 'wait', name: strin
 
 type Pop = { kind: 'customize'; anchor: HTMLElement } | { kind: 'tile'; fig: StripFigure; anchor: HTMLElement };
 
-function HeadlineStrip({ store, result, hosts, rows }: Props) {
+function HeadlineStrip({ store, result, hosts, rows, meterKeys }: Props) {
   const { t } = useI18n();
   const strip = useFftStore(store, selectStrip);
   const band = useSignal(pageMarks(store).band);
@@ -341,7 +343,8 @@ function HeadlineStrip({ store, result, hosts, rows }: Props) {
       className={s.meterBtn}
       aria-pressed={meter}
       aria-label={t('fft.strip.meter')}
-      title={t('fft.strip.meter')}
+      aria-keyshortcuts={meterKeys.aria}
+      title={`${t('fft.strip.meter')} (${meterKeys.hint})`}
       data-testid="fft-strip-meter"
       onClick={() => showMeter(!meter)}
     >

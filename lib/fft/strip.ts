@@ -182,6 +182,21 @@ export function figureOfMetric(id: string): StripFigure | null {
   return isStripFigure(id) && id.startsWith('M-') ? id : null;
 }
 
+/** U4d-2b: the meter view (the tiles fill the stage; it shows a collapsed strip again), or the plot back. */
+export function setMeter(s: StripDoc, on: boolean): StripDoc {
+  if (!s.meter === !on) return s;
+  const { meter: _m, collapsed: _c, ...rest } = s;
+  return on ? { ...rest, meter: true } : s.collapsed ? { ...rest, collapsed: true } : rest;
+}
+
+/**
+ * X2b-1b: the meter view on or off as one undo entry, worded as ./stripView `changeLabel` words it: key 6, from the
+ * first load, so it answers before the strip's chunk is there (components/Fft/FftTool.tsx).
+ */
+export function toggleMeter(store: FftStore): void {
+  editStrip(store, (s) => setMeter(s, !s.meter), (_a, b) => ({ key: b.meter ? 'fft.undo.stripMeter' : 'fft.undo.stripPlot' }));
+}
+
 /**
  * One undo entry for a change of the strip, labelled with what changed (nothing when it is the same): `label` is
  * `pinLabel` for a rail row's pin, ./stripView.ts `changeLabel` for every edit the strip's chunk makes. (U4d-2a moved the

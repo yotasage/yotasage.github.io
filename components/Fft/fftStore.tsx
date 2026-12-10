@@ -7,6 +7,7 @@ import type { HistoryLabel } from '../../lib/fft/state/history';
 import { selectRedoLabel, selectUndoLabel, type FftAction, type FftState, type FftStore } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
 import { hasTranslationKey, useI18n, type TFunc } from '../../lib/ui/i18n';
+import { keyAttrs, useMac } from './useFftKeys';
 import styles from '../../styles/Fft.module.css';
 
 export const FftStoreContext = createContext<FftStore | null>(null);
@@ -144,6 +145,8 @@ export function UndoRedo() {
   const redo = useFftStore(store, selectRedoLabel);
   const undoTitle = undo ? t('fft.undo.button', { label: undoText(undo, t) }) : t('fft.undo.nothing');
   const redoTitle = redo ? t('fft.redo.button', { label: undoText(redo, t) }) : t('fft.redo.nothing');
+  // X2b-1b: aria-keyshortcuts from the key table; the tooltips say the step only, as the plotter's Undo and Redo.
+  const mac = useMac();
   return (
     <>
       <button
@@ -151,7 +154,7 @@ export function UndoRedo() {
         className={`${styles.btn} ${styles.btnSmall}`}
         disabled={!undo}
         title={undoTitle}
-        aria-keyshortcuts="Control+Z"
+        aria-keyshortcuts={keyAttrs('edit.undo', mac).aria}
         aria-label={t('fft.undo.undo')}
         data-testid="fft-undo"
         onClick={() => store.dispatch({ type: 'undo' })}
@@ -163,7 +166,7 @@ export function UndoRedo() {
         className={`${styles.btn} ${styles.btnSmall}`}
         disabled={!redo}
         title={redoTitle}
-        aria-keyshortcuts="Control+Shift+Z Control+Y"
+        aria-keyshortcuts={keyAttrs('edit.redo', mac).aria}
         data-testid="fft-redo"
         aria-label={t('fft.undo.redo')}
         onClick={() => store.dispatch({ type: 'redo' })}
