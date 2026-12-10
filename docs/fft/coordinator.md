@@ -96,6 +96,13 @@ owner paused `inl-dnl` at L11a; that session messages this one before it touches
   tone and band disabled, never hidden, on views without a frequency axis), the bottom dock and the view tabs as they
   are. The plotter bug BL462 (undoing "Remove file" brings back the traces but not the file) stays on INL's side. INL's
   coordinator from 2026-12-10 is `yotasage-github-io-9b`.
+- **E1b's caption seam** (2026-12-10, `-9b` said yes): additions only in lib/plotter/types.ts (`FigureConfig.caption?`),
+  layout.ts (room under the X label when set), a new scene/caption.ts, one-line calls in scene/tikz.ts and
+  scene/matplotlib.ts, a `caption` row in scene/parity.ts, words in lib/ui/i18n/plotterExport.ts, and tests; every
+  format byte for byte as before without a caption. **Condition:** the caption stays out of `ExportSetup`,
+  `ExportSetupFields` and the stored `ys.plotter.exportSetup.v1` (INL's FigureExport.tsx imports ExportSetupFields
+  unchanged and shares the key); it lives on FigureConfig and in the FFT dialog's own state. Tell `-9b` E1b's hash.
+  `-9b` tells fft before any change to styles/PlotterClock.module.css.
 
 ## Open with the owner
 
@@ -323,3 +330,20 @@ gains additions; `type DragSink` stays stable. fft now imports styles/PlotterClo
   **X2 done.** Next **E1** (figures through the plotter's exporters): split before it starts (lesson 6). Lesson: an
   agent's whole run passing once does not make an area green; a coordinator rerun of the areas a step touched caught
   a 75 % failure.
+- 2026-12-10: **E1 research** `3ba0301f` ([notes-E1-research.md](notes-E1-research.md)): lib/fft/plot/exporters.ts was
+  already gone (U2a-3b); every figure is the plotter's `exportJob` at a fixed 960 × 720 with no preset, font or caption.
+  E1 split into **E1a** (export at a preset; caption words), **E1b** (the caption in the figure, plotter seam),
+  **E1c** (parity matrix, IEEE PDF check, E29–E32 closed), **E1d-1** (the lazy Export dialog with preview, area
+  `export`), **E1d-2** (caption switch and Copy, phone, NB, onehome, a11y, keys), **E1e** (P4: Results and Compare
+  exports into the dialog). Eight defaults in its §7, none for the owner. ~217k tokens.
+- 2026-12-10: **E1a** done (`a2c6e363`, [notes-E1a.md](notes-E1a.md)): `exportLayout`, `exportFigureOf(…, layout?)`,
+  `figureExportOpts`, `figureFileSteps` with `bundle`, `figurePreviewSteps`; callouts at the floor through the measure
+  (CP3's `flooredMeasure`); lib/fft/export/caption.ts; words fft.cap.* in lib/ui/i18n/fftExport.ts (registered in
+  lib/ui/i18nRegister/fftExport.ts, imported by nothing yet; lib/ui/translations.ts gained it for check:repo's parity,
+  type-only on the page). 16 Default hashes unchanged (PDF by content without dates). Agent and coordinator: npm test
+  1203 pass, check 488 PASS 1 XFAIL, verify passed (agent). ~242k tokens. **Coordinator's decisions:** (1) with the
+  Default setup the PNG follows the plotter's preset meaning (300 dpi at 10 in, 3000 × 2250) like the plotter and INL;
+  without a setup (today's menu) it stays 1920 × 1440 until the dialog replaces the menu. (2) At IEEE one column most
+  callouts have no room (on the test spectrum only H5 is placed; pins kept): E1c records it in the matrix as a
+  look-only row and E1d-1's preview says so; a shorter callout at presets is a backlog item if the owner wants it.
+  Next **E1b**.
