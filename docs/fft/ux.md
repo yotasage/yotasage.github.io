@@ -142,9 +142,11 @@ is clear of it. On a phone the Text and Arrow tools are in More's view bar at 40
 
 ## 8. Keys (X2)
 
-One key table (`lib/fft/keys.ts`, the plotter's `keys.ts` shape; X2a, [notes-X2a.md](notes-X2a.md)) that the tooltips,
-the shortcut sheet (?), the site palette and the one handler (X2b-1) read. Mod is Ctrl, or ⌘ on a Mac. Every key the
-plotter binds means the same here where the FFT has that action; the exceptions are marked ⚠.
+One key table (`lib/fft/keys.ts` for the keys a press runs, `lib/fft/keySheet.ts` for the rows only listed; the
+plotter's `keys.ts` shape; X2a, [notes-X2a.md](notes-X2a.md)) that the one router (X2b-1), the tooltips and
+`aria-keyshortcuts`, the shortcut sheet and the site palette (X2b-2, [notes-X2b-2.md](notes-X2b-2.md)) all read, so
+none of them can drift from the others. Mod is Ctrl, or ⌘ on a Mac (the sheet and the tooltips write ⌘, ⇧ and ⌥ there).
+Every key the plotter binds means the same here where the FFT has that action; the exceptions are marked ⚠.
 
 | Key | Action |
 |---|---|
@@ -166,8 +168,8 @@ plotter binds means the same here where the FFT has that action; the exceptions 
 | ←, → (Shift: ten) | ⚠ on the focused plot, the active cursor one bin (the plotter pans) |
 | Enter / F2 | edit the selected note (U8d-2a) |
 | Tab, Enter, Shift+Enter, Escape | in the Markers tab's Notes list (U8d-2b): a note's text field and its Show and Delete; Enter keeps the text, Shift+Enter is a new line, Escape puts it back |
-| Mod+K | the site palette with this tool's commands |
-| ? | shortcut sheet |
+| Mod+K | the site palette, with the group "FFT & Spectrum Analyzer" first |
+| ? | the shortcut sheet (also the toolbar's Keyboard shortcuts button) |
 | the wheel and drags | as the plotter's (D41): Mod+wheel zooms X, Mod+Shift+wheel Y, Shift+wheel pans X, Alt+wheel Y, middle drag pans, right drag zooms a box, a double click fits |
 
 Off: in a field the keyboard types into, while the Theory tab shows; plain keys inside an open menu (also a toolbar
@@ -180,6 +182,21 @@ and zoom buttons, the view tabs, the meter toggle, Export, Undo and Redo) takes 
 `aria-keyshortcuts` from the table (⌘ and Meta on a Mac); Undo and Redo name the step in their tooltips, as the
 plotter's, and their keys in `aria-keyshortcuts` only. F, G, S, Q, Mod+S, Mod+Shift+C
 and `[` `]` stay free.
+
+**The shortcut sheet** (X2b-2, components/Fft/KeySheet.tsx, a chunk of its own): `?` (registered on the first load, so
+it answers before the chunk is there), the Keyboard shortcuts button at the toolbar row's end (after Undo and Redo, as
+the plotter's; on a phone in More's panel) and the palette's row open it. It is the table by group (Tools, View, Views,
+Cursors, peaks and markers, Edit, File and help, The plot with the focus, Mouse and wheel), every row with its words
+and keys, the rows only listed (Space, Mod+V, Esc, Mod+K, Enter/F2, the focused plot's arrows, Shift+Enter, the mouse)
+included. A modal dialog as the plotter's: the focus goes into it, Tab stays in it, Escape, its close button or a press
+outside closes it and the focus goes back to where it was; two columns, one from 960 px down, scrolling inside at 390 px.
+
+**The palette** (X2b-2, components/Fft/fftCommands.ts, loaded when the page is idle): Ctrl+K lists the group "FFT &
+Spectrum Analyzer" first with every key row but Space, Mod+V, Esc and Mod+K, each with its keys, and each runs the
+very action its key runs (the router's registry), so a row and its key cannot differ; the rows the key would leave
+alone now are left out (all while the Theory shows, the plot's under the meter view). Then the page's own: Start
+screen, the six examples, Show the Theory (or the Analyzer), and with a result Copy settings link, Customize headline…
+(while the strip shows) and on the Spectrum the other Y-axis units, the other scale and the other X-axis.
 
 ## 9. Accessibility (U6)
 

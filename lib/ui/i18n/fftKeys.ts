@@ -54,4 +54,15 @@ export const en = {
   'fft.keys.mouse.panX': 'Pan X',
   'fft.keys.mouse.panY': 'Pan Y',
   'fft.keys.mouse.fit': 'Double-click the plot: fit the view',
+  // X2b-2: the sheet's head and the palette's own commands (components/Fft/KeySheet.tsx, fftCommands.ts).
+  'fft.keys.title': 'Keyboard shortcuts and mouse gestures',
+  'fft.keys.subtitle': 'Move the view, place cursors and markers, and switch views without leaving the keyboard.',
+  'fft.keys.close': 'Close',
+  'fft.keys.cmd.example': 'Open the example: {name}',
+  'fft.keys.cmd.copyLink': 'Copy settings link',
+  'fft.keys.cmd.start': 'Start screen',
+  'fft.keys.cmd.customize': 'Customize headline…',
+  'fft.keys.cmd.theory': 'Show the Theory',
+  'fft.keys.cmd.analyzer': 'Show the Analyzer',
+  'fft.keys.cmd.choice': '{what}: {name}',
 };

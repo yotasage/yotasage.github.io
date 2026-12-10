@@ -273,6 +273,18 @@
   display: none;
 }
 
+/* X2b-2: Undo, Redo and Keyboard shortcuts at the row's end close together (gap 1px, the plotter's end group), so the
+   row keeps one line at 1280 px with the shortcuts button; that button narrower than the panel toggles. */
+.endGroup {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.helpBtn {
+  padding: 0 var(--pl-space-1);
+}
+
 /* ---- Notes (session, link, worker lost) under the title bar ---- */
 .notes {
   grid-row: 2;
@@ -768,6 +780,10 @@
 
 .phoneMorePanel > .toolbarPlot > div {
   flex: 0 0 auto;
+}
+
+.phoneMorePanel > .helpBtn {
+  align-self: flex-start;
 }
 
 .phoneMorePanel > .toolbarExports {

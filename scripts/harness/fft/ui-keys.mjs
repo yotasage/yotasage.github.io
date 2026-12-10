@@ -12,6 +12,12 @@
 // view on and off, Mod+E opens the Export menu with the focus in it; the new keys do nothing in a text field, with the
 // Theory tab shown or (the plot's) under the meter view; every control's aria-keyshortcuts and tooltip equal the key
 // table of lib/fft/keys.ts, read here from its source (`SPEC`), with Mod as Control and Ctrl.
+// X2b-2 (docs/fft/notes-X2b-2.md): `?` opens the shortcut sheet with the focus inside, its `data-key-id` rows are the
+// table's (lib/fft/keys.ts `SPEC` and keySheet.ts `LISTED`, from their sources), each with its words (EN and NB, from
+// lib/ui/i18n/fftKeys*.ts) and keys; Escape gives the focus back to where it was, the toolbar's button opens it and its
+// close button gives the focus back to the button; at 390 px nothing of it is outside the screen. Ctrl+K lists the
+// FFT's group with every row of the table the palette lists, each with its words and keys, and Fit, view 3 and Undo
+// run from it do what their keys do.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './lib.mjs';
@@ -262,6 +268,199 @@ async function tips(browser, base) {
   }
 }
 
+/** The listed-only rows of lib/fft/keySheet.ts (`LISTED`), from its source: id → keys. */
+function listed() {
+  const src = readFileSync(join(ROOT, 'lib', 'fft', 'keySheet.ts'), 'utf8');
+  return new Map([...src.matchAll(/\{ id: '([^']+)', keys: \[([^\]]*)\]/g)].map((m) => [m[1], m[2].match(/'[^']*'/g).map((q) => q.slice(1, -1))]));
+}
+/** The key table's words, `fft.keys.<id>` → text, from lib/ui/i18n/fftKeys.ts or fftKeysNb.ts. */
+function words(nb) {
+  const src = readFileSync(join(ROOT, 'lib', 'ui', 'i18n', nb ? 'fftKeysNb.ts' : 'fftKeys.ts'), 'utf8');
+  return new Map([...src.matchAll(/'(fft\.keys\.[^']+)': '((?:[^'\\]|\\.)*)'/g)].map((m) => [m[1], m[2]]));
+}
+const hintOf = (keys) => keys.map((k) => k.replace('Mod+', 'Ctrl+')).join(' / ');
+const SHEET = '[data-testid=fft-key-sheet]';
+/** The sheet's rows as drawn: id, words, keys. */
+const sheetRows = (page) => page.$$eval(`${SHEET} [data-key-id]`, (rs) => rs.map((r) => [r.dataset.keyId, r.children[0].textContent, r.children[1].textContent]));
+const focusIn = (page, sel) => page.evaluate((x) => !!document.activeElement?.closest(x), sel);
+const focusTest = (page) => page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.tagName ?? '');
+
+/** The sheet's rows against the table and the words; '' when they agree. */
+function rowsBad(got, nb) {
+  const want = new Map([...table(), ...listed()]);
+  const w = words(nb);
+  const bad = [];
+  for (const [id, text, keys] of got) {
+    if (!want.has(id)) bad.push(`${id} not in the table`);
+    else if (keys !== hintOf(want.get(id))) bad.push(`${id} keys "${keys}"`);
+    if (text !== w.get(`fft.keys.${id}`)) bad.push(`${id} words "${text}"`);
+  }
+  for (const id of want.keys()) if (!got.some((r) => r[0] === id)) bad.push(`${id} missing`);
+  if (new Set(got.map((r) => r[0])).size !== got.length) bad.push('a row twice');
+  return bad.join('; ');
+}
+
+async function sheet(browser, base) {
+  let name = `${A}-sheet`;
+  let { context, page } = await openArea(browser, base, name, { viewport: VIEW, init: [stored('site.theme', 'light')] });
+  try {
+    await page.locator('[data-testid=fft-strip-meter]').waitFor();
+    const btn = page.locator('[data-testid=fft-tool-pointer]');
+    await btn.focus();
+    await page.keyboard.press('?');
+    await page.locator(SHEET).waitFor({ timeout: 10_000 });
+    const inside = await focusIn(page, SHEET);
+    const got = await sheetRows(page);
+    const bad = rowsBad(got, false);
+    const groups = await page.$$eval(`${SHEET} h3`, (h) => h.length);
+    check(A, `? opens the shortcut sheet with the focus inside; its rows are the key table's, listed-only and mouse rows included, each with its words and keys (${got.length} rows in ${groups} groups)`,
+      inside && !bad && groups === 8, bad || `${got.length} rows, focus inside ${inside}`);
+    // `?` inside the sheet does nothing more; Escape closes it and the focus is back on the Pointer button.
+    await page.keyboard.press('?');
+    await page.keyboard.press('Escape');
+    await page.locator(SHEET).waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+    const gone = (await page.locator(SHEET).count()) === 0;
+    const back = await focusTest(page);
+    // The toolbar's button: its tooltip and aria-keyshortcuts from the table, the close button gives the focus back to it.
+    const tb = page.locator('[data-testid=fft-open-shortcuts]');
+    const [tip, aria] = [await tb.getAttribute('title'), await tb.getAttribute('aria-keyshortcuts')];
+    await tb.click();
+    await page.locator(SHEET).waitFor({ timeout: 5000 });
+    const inside2 = await focusIn(page, SHEET);
+    await page.locator('[data-testid=fft-key-sheet-close]').click();
+    await page.locator(SHEET).waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+    const back2 = await focusTest(page);
+    check(A, 'Escape closes the sheet and gives the focus back (the Pointer button); the toolbar\'s Keyboard shortcuts button (tooltip "(?)", aria-keyshortcuts "?") opens it and its close button gives the focus back to the button',
+      gone && back === 'fft-tool-pointer' && inside2 && back2 === 'fft-open-shortcuts' && tip === 'Keyboard shortcuts (?)' && aria === '?',
+      `closed ${gone}, focus ${back}; button "${tip}" "${aria}", focus inside ${inside2}, then ${back2}`);
+    await closeArea(name, context, page);
+
+    // Norwegian: the head and every row's words from fftKeysNb.ts.
+    ({ context, page } = await openArea(browser, base, (name = `${A}-sheet-nb`), { viewport: VIEW, init: [stored('site.theme', 'light'), stored('site.lang', 'nb')] }));
+    await page.waitForFunction(() => document.documentElement.lang === 'nb');
+    await page.locator('[data-testid=fft-strip-meter]').waitFor();
+    await blur(page);
+    await page.keyboard.press('?');
+    await page.locator(SHEET).waitFor({ timeout: 10_000 });
+    await page.waitForFunction((s) => document.querySelector(`${s} h2`)?.textContent === 'Hurtigtaster og musebevegelser', SHEET, { timeout: 8000 }).catch(() => {});
+    const nbRows = await sheetRows(page);
+    const nbBad = rowsBad(nbRows, true);
+    const nbHead = await page.locator(`${SHEET} h2`).textContent();
+    check(A, `in Norwegian the sheet's head and every row's words are Norwegian (${nbRows.length} rows)`, !nbBad && nbHead === 'Hurtigtaster og musebevegelser', nbBad || nbHead);
+    await closeArea(name, context, page);
+
+    // 390 px: the sheet fits the screen; its body scrolls, nothing sticks out sideways; the close button shows.
+    ({ context, page } = await openArea(browser, base, (name = `${A}-sheet-390`), { viewport: { width: 390, height: 844 }, init: [stored('site.theme', 'light')], device: { isMobile: true, hasTouch: true } }));
+    await blur(page);
+    await page.keyboard.press('?');
+    await page.locator(SHEET).waitFor({ timeout: 10_000 });
+    const fit = await page.evaluate((s) => {
+      const d = document.querySelector(s);
+      const r = d.getBoundingClientRect();
+      const body = d.querySelector('[role=region]');
+      const out = [...d.querySelectorAll('[data-key-id], kbd, button')].filter((e) => { const b = e.getBoundingClientRect(); return b.left < r.left - 0.5 || b.right > r.right + 0.5; }).length;
+      return { l: r.left, r: r.right, t: r.top, b: r.bottom, out, scroll: body.scrollHeight > body.clientHeight, wide: body.scrollWidth > body.clientWidth + 1 };
+    }, SHEET);
+    const ok390 = fit.l >= 0 && fit.r <= 390 && fit.t >= 0 && fit.b <= 844 && fit.out === 0 && !fit.wide;
+    check(A, 'at 390 px the sheet is inside the screen, its rows scroll in it and none sticks out sideways', ok390, JSON.stringify(fit));
+    await page.keyboard.press('Escape');
+    const gone390 = await page.locator(SHEET).waitFor({ state: 'detached', timeout: 3000 }).then(() => true, () => false);
+    check(A, 'at 390 px Escape closes the sheet', gone390);
+  } finally {
+    await closeArea(name, context, page);
+  }
+}
+
+const PALETTE = '[data-testid=site-command-palette]';
+/** Opens the site palette until the FFT's group shows (its builder loads when the page is idle). */
+async function openPalette(page) {
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press('Control+k');
+    const ok = await page.locator(`${PALETTE} [data-section=page]`).waitFor({ timeout: 1000 }).then(() => true, () => false);
+    if (ok) return true;
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+  }
+  return false;
+}
+/** The FFT group's label and its rows: title (the text without the keys) and keys. */
+const paletteGroup = (page) => page.$eval(`${PALETTE} [data-section=page]`, (g) => ({
+  label: g.children[0].textContent,
+  rows: [...g.querySelectorAll('[role=option]')].map((b) => { const k = b.querySelector('kbd')?.textContent ?? ''; return [b.textContent.slice(0, b.textContent.length - k.length), k]; }),
+}));
+/** Runs the palette's row with this title (opened afresh). */
+async function runPalette(page, title) {
+  if (!(await openPalette(page))) return false;
+  const hit = await page.$$eval(`${PALETTE} [data-section=page] [role=option]`, (bs, t) => {
+    const b = bs.find((x) => x.textContent.slice(0, x.textContent.length - (x.querySelector('kbd')?.textContent.length ?? 0)) === t);
+    b?.click();
+    return !!b;
+  }, title);
+  await page.locator(PALETTE).waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+  return hit;
+}
+
+async function palette(browser, base) {
+  const { context, page } = await openArea(browser, base, `${A}-palette`, { viewport: VIEW, init: [stored('site.theme', 'light')] });
+  try {
+    await page.mouse.move(4, 4);
+    await page.locator('[data-testid=fft-strip-meter]').waitFor();
+    await blur(page);
+    const opened = await openPalette(page);
+    const g = opened ? await paletteGroup(page) : { label: '', rows: [] };
+    const w = words(false);
+    const bad = [];
+    for (const [id, keys] of table()) {
+      const row = g.rows.find((r) => r[0] === w.get(`fft.keys.${id}`));
+      if (!row) bad.push(`${id} missing`);
+      else if (row[1] !== hintOf(keys)) bad.push(`${id} keys "${row[1]}"`);
+    }
+    for (const t of ['Start screen', 'Open the example: 12-bit ADC (Diff)', 'Show the Theory', 'Copy settings link', 'Customize headline…', 'X-axis: Log']) if (!g.rows.some((r) => r[0] === t)) bad.push(`"${t}" missing`);
+    check(A, `Ctrl+K lists the group "FFT & Spectrum Analyzer" with every row of the key table (${table().size}) with its words and keys, and the page's own commands (${g.rows.length} rows)`,
+      opened && g.label === 'FFT & Spectrum Analyzer' && bad.length === 0, opened ? bad.join('; ') || g.label : 'the group did not show');
+    await page.keyboard.press('Escape');
+    await page.locator(PALETTE).waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
+
+    // Fit: zoom in, Fit by R, zoom in again, Fit from the palette: the same view.
+    const out = [];
+    await blur(page);
+    await page.keyboard.press('+');
+    await until(page, (s) => s.zoomed === '1');
+    await page.keyboard.press('r');
+    const byKey = await until(page, (s) => s.zoomed !== '1');
+    await page.keyboard.press('+');
+    await until(page, (s) => s.zoomed === '1');
+    const ranFit = await runPalette(page, 'Fit');
+    const byCmd = await until(page, (s) => s.zoomed !== '1');
+    if (!ranFit || byCmd.xlim !== byKey.xlim || byCmd.ylim !== byKey.ylim || byCmd.zoomed !== byKey.zoomed) out.push(`Fit (${sig(byKey)} → ${sig(byCmd)})`);
+    // View 3: 3 and the palette's Harmonics give the same tab.
+    await blur(page);
+    await page.keyboard.press('3');
+    const tabKey = (await until(page, (s) => s.tab === 'harmonics')).tab;
+    await page.keyboard.press('1');
+    await until(page, (s) => s.tab === 'spectrum');
+    const ranTab = await runPalette(page, w.get('fft.keys.tab.harmonics'));
+    const tabCmd = (await until(page, (s) => s.tab === 'harmonics')).tab;
+    if (!ranTab || tabKey !== 'harmonics' || tabCmd !== tabKey) out.push(`view 3 (key ${tabKey}, palette ${tabCmd})`);
+    await page.keyboard.press('1');
+    await until(page, (s) => s.tab === 'spectrum');
+    // Undo: a cursor placed, Ctrl+Z, Ctrl+Y, then Undo from the palette: the same state as after Ctrl+Z.
+    await blur(page);
+    await page.keyboard.press('c');
+    const placed = await until(page, (s) => s.a !== '');
+    await page.keyboard.press('Control+z');
+    const undoKey = await until(page, (s) => s.a === '');
+    await page.keyboard.press('Control+y');
+    await until(page, (s) => s.a === placed.a);
+    const ranUndo = await runPalette(page, 'Undo');
+    const undoCmd = await until(page, (s) => s.a === '');
+    if (!ranUndo || placed.a === '' || sig(undoCmd) !== sig(undoKey)) out.push(`Undo (${sig(undoKey)} → ${sig(undoCmd)})`);
+    check(A, 'Fit, view 3 (Harmonics) and Undo run from the palette do what R, 3 and Ctrl+Z do', out.length === 0, out.join('; ') || 'same state');
+  } finally {
+    await closeArea(`${A}-palette`, context, page);
+  }
+}
+
 export async function runKeys(browser, base) {
   for (const where of ['body', 'button']) {
     const bad = await round(browser, base, where);
@@ -270,4 +469,6 @@ export async function runKeys(browser, base) {
   }
   await guards(browser, base);
   await tips(browser, base);
+  await sheet(browser, base);
+  await palette(browser, base);
 }

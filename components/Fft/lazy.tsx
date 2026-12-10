@@ -25,6 +25,8 @@ import type MarkersTableComponent from './MarkersTable';
 import type * as NotesModule from './notes/NotesLayer';
 import type StartScreenComponent from './start/StartScreen';
 import type ReadErrorCardComponent from './start/ReadErrorCard';
+import type KeySheetComponent from './KeySheet';
+import type * as FftCommandsModule from './fftCommands';
 import { fftWaits } from '../../lib/fft/waits';
 import strip from '../../styles/FftStrip.module.css';
 
@@ -149,6 +151,20 @@ export const ReadErrorCard = dynamic(
   () => import('./start/ReadErrorCard') as Promise<{ default: typeof ReadErrorCardComponent }>,
   { ssr: false, loading: () => null },
 );
+
+/** X2b-2: the shortcut sheet (`?` and the toolbar's button), a chunk of its own. */
+export const KeySheet = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./KeySheet') as Promise<{ default: typeof KeySheetComponent }>,
+  { ssr: false, loading: () => <FftLazyLoading float /> },
+);
+
+/** X2b-2: the palette's builder (./fftCommands.ts) once loaded, else null; fetched when the page is idle. */
+let commands: typeof FftCommandsModule | null = null;
+export const fftCommands = () => commands;
+export const preloadFftCommands = (): (() => void) =>
+  // @ts-expect-error TS2835, see above.
+  whenIdle(() => void (import('./fftCommands') as Promise<typeof FftCommandsModule>).then((m) => (commands = m), () => {}));
 
 /** U8b: the dock's Markers tab's table, loaded the first time the tab is shown (B-JS room for drag zoom). */
 export const MarkersTable = dynamic(

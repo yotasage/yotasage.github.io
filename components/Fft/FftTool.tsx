@@ -34,11 +34,13 @@ import { useFftSession } from './useFftSession';
 import { useSavedSetups } from './useSavedSetups';
 import { useFftOpen } from './useFftOpen';
 import { useOpenAnywhere } from './useOpenAnywhere';
-import { keyAttrs, useFftKeys, useKeyActions, useMac } from './useFftKeys';
+import { keyAttrs, runKey, useFftKeys, useKeyActions, useMac } from './useFftKeys';
+import { Y_UNITS } from './PlotToolbar';
 import { OPEN_ACCEPT } from '../../lib/fft/data/accept';
 import { useFftReceive } from './useFftReceive';
 import { preloadSceneWhenIdle } from './useScene';
-import { HeadlineStrip, LostNotice, preloadHeadlineStrip, preloadStartScreen, ReadErrorCard, StartScreen, StripSlot, TheoryView } from './lazy';
+import { fftCommands, HeadlineStrip, LostNotice, preloadFftCommands, preloadHeadlineStrip, preloadStartScreen, ReadErrorCard, StartScreen, StripSlot, TheoryView } from './lazy';
+import { usePageCommands, type PageCommandGroup } from '../../lib/ui/commandPalette';
 import { AnalysisRunner, useCompareResults } from './useFftAnalysis';
 import type { DockHost } from './dock';
 import { CoherentOverlay, useCoherent } from './useCoherent';
@@ -92,7 +94,9 @@ export default function FftTool({ references }: FftToolProps) {
   useEffect(() => {
     if (!hasSession()) preloadStartScreen();
     preloadHeadlineStrip();
-    return preloadSceneWhenIdle();
+    const palette = preloadFftCommands();
+    const scene = preloadSceneWhenIdle();
+    return () => (palette(), scene());
   }, []);
   const store = useMemo(() => createFftStore(initialState()), []);
   const kind = useFftStore(store, selectKind);
@@ -125,7 +129,8 @@ export default function FftTool({ references }: FftToolProps) {
   useFftKeys(store);
   // X2b-1b: 6 turns the meter view on or off, here on the first load so it answers before the strip's chunk is there.
   useKeyActions({ 'strip.meter': () => (result ? toggleMeter(store) : false) });
-  const meterKeys = keyAttrs('strip.meter', useMac());
+  const mac = useMac();
+  const meterKeys = keyAttrs('strip.meter', mac);
   const activeId = activeDs?.id ?? null;
   // U1c-3a: the other datasets are analysed while the overlays are on or the Compare dock tab is seen.
   const [compareSeen, setCompareSeen] = useState(false);
@@ -165,6 +170,12 @@ export default function FftTool({ references }: FftToolProps) {
   const dropRef = useRef<HTMLDivElement | null>(null);
   const pickRef = useRef<HTMLInputElement | null>(null);
   useOpenAnywhere(dropRef, pickRef, { onFiles: onStartFiles, onText: open.onPasteText });
+
+  // X2b-2: the FFT's group in the site's palette (./fftCommands.ts, loaded when idle; nothing until then).
+  usePageCommands(() => fftCommands()?.fftCommandGroup({
+    t, mac, store, away: theory != null, result: !!result, onStart: () => setAsked(true), onExample: (id) => void onStartExample(id), onTab,
+    onCopyLink: () => void presets.onCopySettingsLink(), run: runKey, yUnits: Y_UNITS,
+  }) as PageCommandGroup);
 
   const dismiss = t('fft.wait.dismiss');
   // data-* on the shell: the analysis shown, for the harness (O1d-1: a received record against the same file opened here).

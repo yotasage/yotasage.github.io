@@ -54,4 +54,15 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.keys.mouse.panX': 'Panorer X',
   'fft.keys.mouse.panY': 'Panorer Y',
   'fft.keys.mouse.fit': 'Dobbeltklikk på plottet: tilpass visningen',
+  // X2b-2: arkets topp og palettens egne kommandoer.
+  'fft.keys.title': 'Hurtigtaster og musebevegelser',
+  'fft.keys.subtitle': 'Flytt visningen, sett markørlinjer og markører, og bytt visning uten å slippe tastaturet.',
+  'fft.keys.close': 'Lukk',
+  'fft.keys.cmd.example': 'Åpne eksempelet: {name}',
+  'fft.keys.cmd.copyLink': 'Kopier oppsettlenke',
+  'fft.keys.cmd.start': 'Startskjerm',
+  'fft.keys.cmd.customize': 'Tilpass nøkkeltallstripen…',
+  'fft.keys.cmd.theory': 'Vis teorien',
+  'fft.keys.cmd.analyzer': 'Vis analysatoren',
+  'fft.keys.cmd.choice': '{what}: {name}',
 };

@@ -110,7 +110,8 @@ function acts(e: ReactMouseEvent<HTMLElement>): boolean {
  */
 /** U7 (D40): `tabs`, the Analyzer · Theory tabs, come first; while Theory shows (`away`) they stay and the rest of the
  *  bar is hidden and inert under the view (FftShell). */
-export function PhoneTopBar({ views, toolbar, exports, tabs, away }: { views: Ref<HTMLDivElement>; toolbar: Ref<HTMLDivElement>; exports: Ref<HTMLDivElement>; tabs: ReactNode; away: boolean }) {
+/** X2b-2: `help`, the Keyboard shortcuts button (FftShell), last in More's panel. */
+export function PhoneTopBar({ views, toolbar, exports, tabs, away, help }: { views: Ref<HTMLDivElement>; toolbar: Ref<HTMLDivElement>; exports: Ref<HTMLDivElement>; tabs: ReactNode; away: boolean; help?: ReactNode }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -178,6 +179,7 @@ export function PhoneTopBar({ views, toolbar, exports, tabs, away }: { views: Re
         >
           <div ref={toolbar} className={shell.toolbarPlot} />
           <div ref={exports} className={shell.toolbarExports} role="group" aria-label={t('fft.shell.exports')} />
+          {help}
         </div>
       </div>
       </div>

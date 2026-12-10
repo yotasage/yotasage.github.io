@@ -156,6 +156,14 @@ const EXTRA = {
   'sheet-left': { phone: true, run: async (page) => { await jsClick(page, '[data-testid=fft-toggle-left]'); await page.waitForSelector(`${SHELL}[data-sheet=left]`); await page.waitForTimeout(300); } },
   'sheet-right': { phone: true, run: async (page) => { await jsClick(page, '[data-testid=fft-toggle-right]'); await page.waitForSelector(`${SHELL}[data-sheet=right]`); await page.waitForTimeout(300); } },
   more: { phone: true, run: (page) => openPanel(page, 'fft-phone-more', 'fft-phone-more-panel') },
+  // X2b-2: the shortcut sheet opened by `?` (a chunk of its own: up to 10 s).
+  'key-sheet': {
+    run: async (page) => {
+      await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+      await page.keyboard.press('?');
+      await page.waitForSelector('[data-testid=fft-key-sheet]', { timeout: 10_000 });
+    },
+  },
 };
 
 async function scan(browser, base, state, [width, height], theme, lang, extra) {

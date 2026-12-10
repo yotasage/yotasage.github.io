@@ -47,7 +47,7 @@ export interface PlotToolbarProps {
   onToggleWindowAtF0: () => void;
 }
 
-const Y_UNITS: readonly PlOption<YAxisUnit>[] = [
+export const Y_UNITS: readonly PlOption<YAxisUnit>[] = [
   ['dBFS', 'dBFS'],
   ['dBV', 'dBV'],
   ['dBm', 'dBm'],

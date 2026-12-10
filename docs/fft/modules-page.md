@@ -37,11 +37,14 @@ when it passed 40 kB (every line kept):
 - [styles/FftSetup.module.css](../../styles/FftSetup.module.css) (10.0, U1c-2a): the Data & Setup column: sections
   edge to edge, each a grid with a `fit-content(48%)` label column and subgrid rows (a section's controls line up,
   label words are never broken), fields at `--pl-ctrl-h`, chips, the datasets list; `--pl-*` tokens only.
+- [styles/FftKeySheet.module.css](../../styles/FftKeySheet.module.css) (2.8, X2b-2): the shortcut sheet (KeySheet.tsx) in the
+  plotter's ShortcutsModal look (backdrop, dialog, head, groups in two columns, one from 960 px down, `kbd`) from the studio tokens.
 - [styles/FftShell.module.css](../../styles/FftShell.module.css) (19.4, U1c-1): the shell after PlotterShell.module.css:
   title bar, toolbar row (above the stage for its menus; the plot's part takes what is left, basis 0, so below 1280 px it
   wraps inside itself), grid with `--sh-left`/`--sh-right`/`--sh-dock`, splitters, dock (a flex column: tab strip, then
   `.dockPanel` scrolling), status line, the medium and narrow overlays, the phone part (U5a, U5b-2's 40 px targets:
-  modules-page-phone.md),
+  modules-page-phone.md), X2b-2's `.endGroup` and `.helpBtn` (Undo, Redo and Keyboard shortcuts 1 px apart, so the row
+  keeps one line at 1280 px with 11 px to spare in English),
   U7 (D40): the shell's grid rows (each part `grid-column: 1`), `.titleLeft`, `.wsTabs`, `.contents`, `[data-away]`
   hidden, the Theory view (`.theory` over rows 2 to the end, rows 4 to the end on a phone; `.theorySection`,
   `.theoryHead` with `.theoryBack`, `.theoryTitle`, `.theoryBody`, `.theoryMeasure` at most 880 px wide), an open phone

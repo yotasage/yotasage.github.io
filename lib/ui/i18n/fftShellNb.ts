@@ -53,4 +53,5 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.sheet.half': 'Halv høyde',
   'fft.sheet.close': 'Lukk',
   'fft.sheet.handle': 'Dra opp for full høyde, ned for å gjøre det mindre eller lukke det',
+  'fft.shell.shortcuts': 'Hurtigtaster',
 };

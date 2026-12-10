@@ -6,7 +6,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { shownWaits, SHOW_AFTER_MS } from '../../lib/waits/registry';
 import shell from '../../styles/FftShell.module.css';
 import { useShellLayout, type SplitterProps } from '../Plotter/useShellLayout';
-import { IconDockDown, IconDockUp, IconPanelLeft, IconPanelRight } from '../Plotter/PlotterIcons';
+import { IconDockDown, IconDockUp, IconHelpCircle, IconPanelLeft, IconPanelRight } from '../Plotter/PlotterIcons';
 import FftTitleBar from './FftTitleBar';
 import { fftWaitText, useFftWaits, useWaitNow } from './FftWait';
 import { ReceivedStatus, type ReceivedNote } from './FftNotes';
@@ -14,7 +14,8 @@ import { UndoRedo } from './fftStore';
 import type { PlotHosts } from './PlotStage';
 import { DockTabStrip, StatusDockTabs, useDockTab, type DockHost } from './dock';
 import { useFftSheets } from './fftSheets';
-import { PhoneNav, PhoneTopBar, SheetHead } from './lazy';
+import { KeySheet, PhoneNav, PhoneTopBar, SheetHead } from './lazy';
+import { keyAttrs, useKeyActions, useMac } from './useFftKeys';
 import { WorkspaceTabs, type Workspace } from './theoryTab';
 
 /** The places the shell gives the panels' parts (U1c-1): the plot's tabs and choices, readout and exports, and the
@@ -130,6 +131,28 @@ export default function FftShell(p: FftShellProps) {
   const off = away ? { inert: true, 'data-away': '' } : {};
   const deskOff = phone ? {} : off;
   const tabs = <WorkspaceTabs theory={away} onTab={p.onTab} />;
+  // X2b-2: the shortcut sheet (a chunk of its own), opened by `?` (registered here, so the key works before the chunk
+  // is there), the toolbar's button and the palette's row.
+  const [keysShown, setKeysShown] = useState(false);
+  useKeyActions({ 'help.shortcuts': () => setKeysShown(true) });
+  const mac = useMac();
+  const helpKeys = keyAttrs('help.shortcuts', mac);
+  const helpWord = t('fft.shell.shortcuts');
+  // The shortcuts button: at the toolbar row's end, on a phone in More's panel (./FftPhone.tsx).
+  const helpBtn = (
+    <button
+      type="button"
+      className={`${shell.toolBtn} ${shell.helpBtn}`}
+      data-testid="fft-open-shortcuts"
+      aria-haspopup="dialog"
+      aria-label={helpWord}
+      aria-keyshortcuts={helpKeys.aria}
+      title={`${helpWord} (${helpKeys.hint})`}
+      onClick={() => setKeysShown(true)}
+    >
+      <IconHelpCircle />
+    </button>
+  );
   const dataAttrs = Object.fromEntries(Object.entries(p.data).map(([k, v]) => [`data-${k}`, v]));
 
   const toggle = (pane: 'left' | 'right' | 'dock', open: boolean, show: string, hide: string, icon: ReactNode) => (
@@ -171,13 +194,17 @@ export default function FftShell(p: FftShellProps) {
       <div className={shell.notes} {...deskOff}>{p.notes}</div>
       <div className={shell.toolbarRow} data-testid="fft-toolbar-row" data-phone={phone ? '' : undefined} role="region" aria-label={t('fft.shell.toolbar')} {...deskOff}>
         {phone ? (
-          <PhoneTopBar views={refs.views} toolbar={refs.toolbar} exports={refs.exports} tabs={tabs} away={away} />
+          <PhoneTopBar views={refs.views} toolbar={refs.toolbar} exports={refs.exports} tabs={tabs} away={away} help={helpBtn} />
         ) : (
           <>
             {toggle('left', !leftCollapsed, t('fft.shell.showLeft'), t('fft.shell.hideLeft'), <IconPanelLeft />)}
             <div ref={refs.toolbar} className={shell.toolbarPlot} />
             <div ref={refs.exports} className={shell.toolbarExports} role="group" aria-label={t('fft.shell.exports')} />
+            {/* X2b-2: Undo, Redo and Keyboard shortcuts close together, as the plotter's end group, so the row keeps one line at 1280 px. */}
+            <div className={shell.endGroup}>
             <UndoRedo />
+            {helpBtn}
+            </div>
             {toggle('right', !rightCollapsed, t('fft.shell.showRight'), t('fft.shell.hideRight'), <IconPanelRight />)}
           </>
         )}
@@ -232,6 +259,7 @@ export default function FftShell(p: FftShellProps) {
       </div>
       </div>
       {p.theory}
+      {keysShown && <KeySheet mac={mac} onClose={() => setKeysShown(false)} />}
     </div>
   );
 }

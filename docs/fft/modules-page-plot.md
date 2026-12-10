@@ -161,7 +161,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   the notes part's `del`, else usePlotMarkers' `del`, else usePlotCursors' `del`. X2b-1b
   ([notes-X2b-1b.md](notes-X2b-1b.md)): `useMac()` (`useSyncExternalStore`, false while hydrating) and `keyAttrs(id,
   mac)` → `{ hint, aria }`: a row's keys for a tooltip (`keyHint`) and for `aria-keyshortcuts` (Mod as Control or Meta),
-  read by PlotViewBar, PlotToolbar, ToolbarMenu, fftStore's UndoRedo and FftTool (the meter toggle's, given to HeadlineStrip).
+  read by PlotViewBar, PlotToolbar, ToolbarMenu, fftStore's UndoRedo, FftTool (the meter toggle's, given to HeadlineStrip)
+  and FftShell (the Keyboard shortcuts button's). X2b-2 ([notes-X2b-2.md](notes-X2b-2.md)): `runKey(id)` runs a row's
+  registered action as its key does (FftTool gives it to the palette's builder, ./fftCommands.ts).
 - [PlotViewBar.tsx](../../components/Fft/PlotViewBar.tsx) (3.0, U2b-1, U2b-2): the toolbar's icon group Pointer, Zoom
   box, Pan, Text, Arrow (`fft-tool-pointer|zoom|pan|text|arrow`, `aria-pressed`; U8d-2a: Text has no key and no
   `aria-keyshortcuts`, Arrow is A; the plotter's IconType and IconArrowUpRight) and Fit, Zoom to tone, Zoom to band, Back, Forward

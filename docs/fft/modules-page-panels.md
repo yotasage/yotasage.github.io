@@ -87,7 +87,22 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   the strip's height until then) and `StripPopover` (on first use). U4d-2a: `StripSlot` (no box of its own; FftTool marks it
   `data-collapsed` so the `.hold` is the thin bar's height when the stored strip is collapsed). X1c: `ReadErrorCard`
   (no loading line). X1b-1a: `StartScreen`
-  (./start/StartScreen.tsx) and `preloadStartScreen` (FftTool, at mount when no session is stored).
+  (./start/StartScreen.tsx) and `preloadStartScreen` (FftTool, at mount when no session is stored). X2b-2: `KeySheet`
+  (FftShell, while open) and `preloadFftCommands` (FftTool, when idle) with `fftCommands()`, the palette's builder
+  module once loaded, else null.
+- [KeySheet.tsx](../../components/Fft/KeySheet.tsx) (2.8, X2b-2, ux.md §8, [notes-X2b-2.md](notes-X2b-2.md)): the
+  shortcut sheet `fft-key-sheet` (`role=dialog`, `aria-modal`, ./useDialogFocus.ts; close `fft-key-sheet-close`; a press
+  outside closes it): lib/fft/keySheet.ts `KEY_GROUPS` and `rowsOf`, each group `fft-keys-<group>`, each row
+  `data-key-id` with `keyLabel`'s words and `keyText` per key (`mac` from FftShell, so the chunk imports no page module);
+  registers lib/ui/i18nRegister/fftKeys. Styles styles/FftKeySheet.module.css (the plotter's ShortcutsModal look from the
+  studio tokens).
+- [fftCommands.ts](../../components/Fft/fftCommands.ts) (5.0, X2b-2): the palette's builder, `fftCommandGroup(page:
+  FftCommandPage)` → the group "FFT & Spectrum Analyzer" (`fft.title`): lib/fft/keySheet.ts `paletteRows()` (not while
+  Theory shows; the plot's rows not under the meter view), each `run(id)` (./useFftKeys.ts `runKey`) with `keyHint`;
+  then Start screen, the examples, Theory or Analyzer, and with a result Copy settings link, Customize headline… (the
+  strip's button) and on the Spectrum the other Y units (`yUnits`, PlotToolbar's `Y_UNITS`), scale and X-axis (a
+  `plot` action each). Everything it runs comes in `FftCommandPage`: it imports no module of components/Fft (else its
+  chunk splits the page's first load, notes-X2b-2.md). X2c and X2d add their commands at its end.
 - [HeadlineStrip.tsx](../../components/Fft/HeadlineStrip.tsx) (U4d-1, D38, [notes-U4d-1.md](notes-U4d-1.md)): the headline
   strip `fft-strip` (`data-preset`) at the top of the stage above the plot (FftTool's stage region): the row
   `fft-strip-row` (`data-many` from seven tiles: smaller values; U7b: `data-tight` with `data-need` on a desk when the

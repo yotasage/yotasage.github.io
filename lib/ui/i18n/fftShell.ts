@@ -53,4 +53,5 @@ export const en = {
   'fft.sheet.half': 'Half height',
   'fft.sheet.close': 'Close',
   'fft.sheet.handle': 'Drag up for full height, down to make it smaller or close it',
+  'fft.shell.shortcuts': 'Keyboard shortcuts',
 } as const;

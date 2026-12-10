@@ -27,6 +27,9 @@ export function useKeyActions(acts: Partial<Record<RunKeyId, KeyAction>>): void 
   }, []);
 }
 
+/** X2b-2: runs the action registered for `id`, as its key does (the palette's rows, ./fftCommands.ts). */
+export const runKey = (id: RunKeyId): void => void reg.get(id)?.(new KeyboardEvent('keydown'));
+
 /** Adds the router's window listener (once per page, FftTool). */
 export function useFftKeys(store: FftStore): void {
   useEffect(() => {

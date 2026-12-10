@@ -7,7 +7,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
 - [FftTool.tsx](../../components/Fft/FftTool.tsx) (10.2, U1b; U1c-1 renders FftShell; U1c-2c split it, P48; X2b-1b:
   key 6's `strip.meter` action, lib/fft/strip.ts `toggleMeter`, and the meter toggle's `meterKeys` for HeadlineStrip): the store's
   page as a thin composition: `FftWorkspaceId`, `FftToolProps`, default `FftTool`. One store (`createFftStore`; X1b-1a:
-  no dataset at the start); X2b-1a: `useFftKeys(store)`, the page's one key router; reads only the datasets (through `useFftData`) and the signal's kind; starts the plot's scene chunk at idle (U2a-3a, `preloadSceneWhenIdle`); holds the result and
+  no dataset at the start); X2b-1a: `useFftKeys(store)`, the page's one key router; X2b-2: `usePageCommands` with
+  lazy.tsx `fftCommands()?.fftCommandGroup({...})` (null until the builder has loaded, `preloadFftCommands` when idle); reads only the datasets (through `useFftData`) and the signal's kind; starts the plot's scene chunk at idle (U2a-3a, `preloadSceneWhenIdle`); holds the result and
   `analysing` (set by `AnalysisRunner`), the plot's column count for the worker, and passes the hooks' parts to the
   shell: the notes (`fft-session-note`, `fft-link-note`, `fft-not-kept`, `fft-storage-full`, the worker-lost notice),
   the overlays (`CoherentOverlay`, the wait bar), the regions (SetupPanel, PlotSlot or `fft-first`, ResultsAndChecks)
@@ -81,7 +82,10 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `useShellLayout(panels, FFT_SHELL)`: `fft-shell` (the analysis `data-*` FftTool passes as `data`, plus `data-mode`
   wide/medium/narrow/phone, `data-left-open`, `data-right-open`, `data-dock-open`), FftTitleBar, the
   notes row, the toolbar row `fft-toolbar-row` (`fft-toggle-left`, the plot's part (PlotToolbar) and the Export menu
-  through portals, `UndoRedo`, `fft-toggle-right`; one row of 40 px from 1280 px, U1c-2b), `<main id=main-content>` with
+  through portals, X2b-2's `.endGroup` (gap 1 px, the plotter's end group) with `UndoRedo` and the Keyboard shortcuts
+  button `fft-open-shortcuts` (`.helpBtn`, `aria-keyshortcuts` and tooltip from `keyAttrs('help.shortcuts')`; on a phone
+  PhoneTopBar's `help`, last in More), `fft-toggle-right`; one row of 40 px from 1280 px, U1c-2b; X2b-2: the sheet's
+  state, `?` registered here (`help.shortcuts`) and lazy.tsx `KeySheet` while open), `<main id=main-content>` with
   `fft-left-pane`, `fft-splitter-left`, `fft-stage`, `fft-splitter-right`, `fft-right-pane` (`fft-results-pane` holding
   Results), `fft-splitter-dock` and `fft-dock` (`data-tab`; U1c-2b: the tab strip `DockTabStrip` and the chosen tab's
   panel `fft-dock-panel`, `role=tabpanel`, which the panels fill through portals; closed it takes no row), the status
