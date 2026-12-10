@@ -19,6 +19,10 @@
 //      spines, tick direction, the legend right of or below the axes, its columns and box; py-case.mjs `checkLook`);
 //      out/py/look-sheet-<n>.png: each case drawn (its SVG with the publication fonts, made a PNG by Edge through
 //      playwright-core from scripts/harness/plotter/node_modules when it is there) beside matplotlib's PNG, 1000 px wide.
+//   6. E4b: no script warns of a missing glyph (matplotlib's "Glyph … missing from font(s)" or mathtext's "substituting
+//      with a dummy symbol"), and in the thesis cases (cmr10) every text outside mathtext is in the ASCII cmr10 maps
+//      right; a batch (the Export tab's jobs and runner) of six figures in Python and CSV at the thesis page, unpacked
+//      into out/py/batch/, whose make_all.py makes every figure's PDF and PNG.
 // Usage: node check-py.mjs   (also run by check.mjs)
 import { spawnSync } from 'node:child_process';
 import { cpus } from 'node:os';
@@ -28,6 +32,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkCase, checkLook, checkSources } from './py-case.mjs';
 import { failureCount, findPython, ok, pngSize, pool, runPy, TIME_LIMIT_MS } from './py-util.mjs';
+import { unpackedBatch } from './batch-case.mjs';
+
+/** matplotlib's warning for a glyph its font lacks, and mathtext's for one none of its fonts has. */
+const GLYPH_WARNING = /Glyph \d+ .*missing from font\(s\).*|does not have a glyph for .*substituting with a dummy symbol.*/;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
@@ -45,7 +53,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -171,6 +179,7 @@ for (const k of cases) {
   const dir = join(outDir, k.preset);
   mkdirSync(dir, { recursive: true });
   k.setup = P.presetSetup(k.preset);
+  if (k.setup.pubFont === 'cmu') k.textOf = W.cmuText;
   k.stem = k.name.replace(/@.*/, '');
   k.file = W.pythonScript(k.spec, k.setup, { stem: k.stem, title: `golden case ${k.name}`, ...k.opts });
   k.dir = dir;
@@ -182,13 +191,21 @@ const workers = Math.max(2, Math.min(6, cpus().length - 1));
 const runs = await pool(cases.map((k) => () => runPy(python, join(k.dir, `${k.stem}.py`), k.dir, { INL_PY_CHECK: '1' })), workers);
 console.log(`  ran ${cases.length} scripts in ${((performance.now() - t0) / 1000).toFixed(1)} s, ${workers} at a time`);
 
-const tally = { artists: 0, values: 0, points: 0, outside: [], notes: 0, looks: 0 };
+const tally = { artists: 0, values: 0, points: 0, outside: [], notes: 0, looks: 0, cmTexts: 0, cmCases: 0 };
 for (let i = 0; i < cases.length; i++) {
   const k = cases[i];
   const r = runs[i];
   const line = r.out.split(/\r?\n/).find((l) => l.startsWith('INL_PY_CHECK '));
   if (!ok(r.code === 0 && line, `${k.name}: the script stopped (${r.code}): ${r.err.trim().split('\n').slice(-3).join(' | ')}`)) continue;
   const J = JSON.parse(line.slice('INL_PY_CHECK '.length));
+  const glyph = GLYPH_WARNING.exec(r.err);
+  ok(!glyph, `${k.name}: ${glyph?.[0]}`);
+  if (k.textOf) {
+    const texts = cmTexts(J);
+    tally.cmTexts += texts.length;
+    tally.cmCases++;
+    for (const t of texts) ok(cmOk(t), `${k.name}: "${t}" has a character cmr10 maps wrongly outside mathtext`);
+  }
   const n = checkCase(k, J, E, HOSTILE);
   if (k.look) tally.looks += checkLook(k, J, E);
   tally.artists += n.artists;
@@ -232,8 +249,39 @@ if (ok(sh.status === 0, `contact sheet: ${sh.stderr?.split('\n').slice(-3).join(
   ok(w <= 1200, `contact sheet ${w} px wide`);
   console.log(`  contact sheet out/py/sheet.png (${w} × ${h}): ${names.length} golden cases at Default and IEEE one column, then ${rest.length} more two a row`);
 }
+console.log(`  E4b: no missing glyph in ${cases.length} scripts; ${tally.cmTexts} texts of ${tally.cmCases} thesis (cmr10) cases only in characters cmr10 maps right outside mathtext`);
+await batchCheck();
 await lookSheet();
 finish();
+
+/** E4b: the Export tab's batch in Python and CSV at the thesis page, unpacked, its make_all.py run. */
+async function batchCheck() {
+  const dir = join(outDir, 'batch');
+  const names = ['inl-owner-all', 'dnl-owner-carries', 'compare-runs-diff', 'adc-hist-sine', 'inl-owner-all', 'transfer-owner'];
+  const { r, paths, steps } = await unpackedBatch(lib, { names, preset: 'thesis-a4', formats: ['python', 'csv'], embedPoints: 0, dir });
+  const scripts = paths.filter((p) => p.endsWith('.py') && p !== 'make_all.py');
+  ok(scripts.length === names.length && paths.includes('make_all.py') && !paths.includes('figures.tex'), `batch: ${scripts.length} scripts, files ${paths.join(', ')}`);
+  ok(scripts.every((p) => p.startsWith('python/')) && paths.filter((p) => p.endsWith('.csv') && !p.endsWith('_data.csv')).every((p) => p.startsWith('csv/')), 'batch: a folder per format');
+  ok(scripts.some((p) => /_2_matplotlib\.py$/.test(p)), 'batch: the repeated figure has no _2 stem');
+  ok(steps.at(-1) === names.length * 2 + 1, `batch: steps ${steps.join(',')}`);
+  const t0 = performance.now();
+  const run = spawnSync(python.py, [...python.flags, join(dir, 'make_all.py')], { cwd: dir, env: { ...process.env, MPLBACKEND: 'Agg' }, encoding: 'utf8', timeout: TIME_LIMIT_MS * 3 });
+  const glyph = GLYPH_WARNING.exec(run.stderr ?? '');
+  ok(run.status === 0 && !glyph, `batch: make_all.py exit ${run.status}: ${glyph?.[0] ?? run.stderr?.trim().split('\n').slice(-3).join(' | ')}`);
+  const made = scripts.filter((p) => ['pdf', 'png'].every((x) => existsSync(join(dir, p.replace(/\.py$/, `.${x}`)))));
+  ok(made.length === scripts.length, `batch: ${made.length} of ${scripts.length} scripts saved their PDF and PNG`);
+  console.log(`  E4b batch: ${names.length} figures × Python and CSV at the thesis page, ${r.data.length} bytes, ${paths.length} files; make_all.py made ${made.length} PDFs and PNGs in ${((performance.now() - t0) / 1000).toFixed(1)} s, no glyph missing`);
+}
+
+/** The texts of a case's JSON: titles, labels, legend entries and annotations. */
+function cmTexts(J) {
+  return [J.title, J.figtitle, ...(J.axes ?? []).flatMap((a) => [a.xlabel, a.ylabel, ...(a.legend ?? [])]), ...(J.legend?.texts ?? []), ...(J.artists ?? []).map((a) => a.text)].filter((t) => typeof t === 'string' && t);
+}
+/** True when the text, outside its mathtext, holds only characters cmr10 maps to their own glyphs. */
+function cmOk(t) {
+  const plain = t.replace(/\\\$/g, '').replace(/\$[^$]*\$/g, '');
+  return /^[A-Za-z0-9 !#%&'()*+,\-./:;=?@[\]^`~\n\r\t]*$/.test(plain);
+}
 
 /** E3: each look case drawn beside matplotlib's, eight a sheet, 1000 px wide. */
 async function lookSheet() {

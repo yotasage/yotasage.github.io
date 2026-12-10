@@ -53,7 +53,7 @@ test('presets: Publication keeps a journal page and takes IEEE one column for an
 const IMPORT = /^\s*(?:import|export)\b[^'"]*?\bfrom\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]|\brequire\s*\(\s*['"]([^'"]+)['"]/gm;
 /** The imports of `text` the shell may not have: anything but its own files, the plotter's and node: built-ins. */
 const foreign = (text: string): string[] =>
-  [...text.matchAll(IMPORT)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]).filter((p) => !(p.startsWith('node:') || (p.startsWith('./') && !p.includes('..')) || p.startsWith('../../plotter/')));
+  [...text.matchAll(IMPORT)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]).filter((p) => !(p.startsWith('node:') || (p.startsWith('./') && !p.includes('..')) || p.startsWith('../../plotter/') || p === 'fflate'));
 
 test('presets: the shell imports nothing of the rest of lib/inl/ (D95)', () => {
   // The reader finds what it must (the samples' quotes built, so no import reader, this test's or check-repo's, sees them).

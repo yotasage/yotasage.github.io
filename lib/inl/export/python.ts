@@ -73,8 +73,55 @@ export function pyName(id: string): string {
   return s;
 }
 
+/**
+ * E4b: matplotlib's `cmr10` (the thesis preset's Computer Modern) is in TeX's encoding: `"`, `<`, `>`, `\`, `_`, `{`,
+ * `|`, `}` and U+00A0–U+00C4 (`±`, `°`, `µ`, …) and U+2219 map to other glyphs (`±` prints "ffi"), and it has no
+ * other character outside ASCII (`−`, `→`, `æ` print as boxes). With it, every character but the letters, digits and
+ * the safe ASCII marks goes through mathtext (`cm` set): TeX's symbol where there is one (`\pm`, `\rightarrow`, `-` for
+ * the minus), else upright from STIX (matplotlib's fallback for `cm`), through `\mathbb` for the code points cmr10 maps
+ * wrongly. Spaces of every width stay plain spaces (fit_labels breaks a label at one).
+ */
+const CM_SAFE = /^[A-Za-z0-9 !#%&'()*+,\-./:;=?@[\]^`~\n\r\t]$/;
+const CM_MATH: Readonly<Record<string, string>> = {
+  '\u2212': '-', '\u00b1': '\\pm', '\u2213': '\\mp', '\u2192': '\\rightarrow', '\u2190': '\\leftarrow', '\u2194': '\\leftrightarrow', '\u21d2': '\\Rightarrow',
+  '\u00d7': '\\times', '\u00b7': '\\cdot', '\u2219': '\\cdot', '\u00f7': '\\div', '\u2248': '\\approx', '\u2264': '\\leq', '\u2265': '\\geq', '\u2260': '\\neq',
+  '\u221e': '\\infty', '\u00b5': '\\mu', '\u03bc': '\\mu', '\u00b0': '^{\\circ}', '<': '<', '>': '>', '|': '|', '\\': '\\backslash', _: '\\_',
+  '{': '\\{', '}': '\\}', '"': '\\mathrm{\u201d}', '\u0394': '\\Delta', '\u03a9': '\\Omega', '\u03a3': '\\Sigma', '\u03a6': '\\Phi', '\u0393': '\\Gamma',
+  '\u0398': '\\Theta', '\u039b': '\\Lambda', '\u03a0': '\\Pi', '\u03a8': '\\Psi', '\u039e': '\\Xi', '\u00a7': '\\S', '\u00b6': '\\P', '\u00ac': '\\neg',
+  '\u00b2': '^{2}', '\u00b3': '^{3}', '\u00b9': '^{1}', '\u2026': '\\ldots',
+};
+const SPACES = /^[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]$/;
+const cmMath = (ch: string): string => {
+  const m = CM_MATH[ch];
+  if (m !== undefined) return m;
+  const c = ch.codePointAt(0) ?? 0;
+  return (c >= 0xa0 && c <= 0xc4) || c === 0x2219 ? `\\mathbb{${ch}}` : `\\mathrm{${ch}}`;
+};
+
+/** Text for matplotlib in `cmr10`: the safe characters as they are, `$` a dollar, every other one as mathtext. */
+export function cmuText(t: string): string {
+  let out = '';
+  let math = '';
+  for (const ch of t) {
+    const space = SPACES.test(ch);
+    if (space || ch === '$' || CM_SAFE.test(ch)) {
+      if (math) {
+        out += `$${math}$`;
+        math = '';
+      }
+      out += ch === '$' ? '\\$' : space ? ' ' : ch;
+    } else math += cmMath(ch);
+  }
+  return math ? `${out}$${math}$` : out;
+}
+
+/** Text as the script writes it in the setup's font (`cmu`: `cmuText`, else `$` kept a dollar). */
+export const mplFontText = (t: string, cmu: boolean): string => (cmu ? cmuText(t) : mplText(t));
+
+/** The font of the script being written (pythonScript sets it; the writer is synchronous). */
+let CMU = false;
 /** A label for matplotlib: `$` kept a dollar; a leading `_` (which hides a legend entry) after a space. */
-const mplLabel = (t: string): string => mplText(t.startsWith('_') ? ` ${t}` : t);
+const mplLabel = (t: string): string => mplFontText(t.startsWith('_') ? ` ${t}` : t, CMU);
 const pyText = (t: string): string => pyStr(mplLabel(t));
 const r4 = (v: number): string => pyNum(Math.round(v * 1e4) / 1e4);
 
@@ -341,6 +388,16 @@ const fontOf = (setup: ExportSetup) => (setup.pubFont === 'cmu' ? { serif: 'cmr1
 
 /** The matplotlib script of `fig` at `setup`, with its data file when the data do not fit in it. */
 export function pythonScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions = {}): PythonFile {
+  const was = CMU;
+  CMU = setup.pubFont === 'cmu';
+  try {
+    return writeScript(fig, setup, o);
+  } finally {
+    CMU = was;
+  }
+}
+
+function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): PythonFile {
   const stem = (o.stem ?? 'inl_figure').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/, '') || 'inl_figure';
   const lay = setupLayout(setup, fig.width / fig.height);
   // A text size: the tick text at it. The Default (none): a fortieth of the width, 9–18 pt (18 pt on its 10 in), so
