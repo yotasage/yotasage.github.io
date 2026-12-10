@@ -411,3 +411,12 @@ spectrum's Y label leaves out its parenthetical.
   tool now; meanwhile fix steps before the merge: **F1** BL342 + BL346 (Auto's probe and the band, the worker's
   share), **F2** BL343 (memory), **F3** BL345 + BL344 + modules-harness.md's stale T1 row (harness), **F4** BL341 (short
   labels at narrow presets; T1's check). Then the merge as the owner said.
+- 2026-12-10: **F1** done (`e37b8f46`, [notes-F1.md](notes-F1.md)): stopped first with the causes (no regression in the
+  worker): BL342 was Auto's window sized for a noise peak when the band leaves the tone out (CP2's 0.08 s was an
+  accident of BL321/BL325); **coordinator's decision D47** (refines D8): with no tone standing out in the band, Auto sizes
+  the window from the record's strongest tone, cached (lib/fft/metrics/spectrumStage.ts). BL346: lib/dsp/metrics.ts's
+  leakage sum in 4 096-bin chunks, same terms in the same order, no signature or number changed. T2 f2 0.11 s (was
+  0.73), T2 page 1.55 s (numpy 1.60). var-step's example with its band picks β 16.02 (was 1.58); no check value
+  changed. Agent: ui whole 711 PASS 2 FAIL (report's clicks; alone 27 PASS). ~263k tokens. **Coordinator at 2 % CPU:**
+  npm test 1239, check 788 PASS 0 FAIL 0 XFAIL, areas report, band, auto 74 PASS 0 FAIL, **B-SETTING median 186 ms**
+  (p95 229). docs/fft/modules.md at 40 951 B: split before it next grows. Next **F2** (BL343).
