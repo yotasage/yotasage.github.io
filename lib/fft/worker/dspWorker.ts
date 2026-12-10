@@ -7,6 +7,7 @@ import { ackTaken, checkHandoffPayload, listenFftHandoff, SCAN_SLICE, scanColumn
 import { takeHandoff } from '../../waveforms/handoffStore';
 import { datasetFromHandoff } from '../data/handoff';
 import { openUnit, readProblem } from '../data/open';
+import { fingerprint } from '../data/fingerprint';
 import { computeWindowFacts, FACTS_PROTO_MAX } from '../../dsp/windowFacts';
 import { DEFAULT_WINDOW_PARAMS, type WindowKind } from '../../dsp/windows';
 import type { AnalysisCount } from '../dsp/progress';
@@ -111,6 +112,9 @@ function read(msg: Extract<Request, { t: 'read' }>): void {
     (ds) => {
       reading.delete(req);
       if (abort.aborted) return post({ t: 'read', req, phase: 'failed', problem: readProblem(Object.assign(new Error('cancelled'), { code: 'cancelled' }), msg.name) });
+      // X2a: the link's match (lib/fft/state/link.ts `linkMatches`): the file's size and a fingerprint of the samples.
+      ds.bytes = msg.file.size;
+      ds.fp = fingerprint(ds.data, ds.rows);
       const bytes = ds.data.reduce((n, c) => n + c.byteLength, 0);
       const full = bytes < KEEP_ON_PAGE_BYTES;
       // Posted (cloned) before the core holds it, which may keep an evenly spaced time column as t0 and dt.

@@ -142,25 +142,37 @@ is clear of it. On a phone the Text and Arrow tools are in More's view bar at 40
 
 ## 8. Keys (X2)
 
-One key table (`lib/fft/keys.ts`, the plotter's `keys.ts` shape) that the tooltips, the shortcut sheet (?), the site
-palette and the handlers read:
+One key table (`lib/fft/keys.ts`, the plotter's `keys.ts` shape; X2a, [notes-X2a.md](notes-X2a.md)) that the tooltips,
+the shortcut sheet (?), the site palette and the one handler (X2b-1) read. Mod is Ctrl, or ⌘ on a Mac. Every key the
+plotter binds means the same here where the FFT has that action; the exceptions are marked ⚠.
 
 | Key | Action |
 |---|---|
-| Ctrl+O, Ctrl+V | open, paste |
-| Ctrl+Z, Ctrl+Shift+Z | undo, redo |
-| R / T / B | Fit / Zoom to tone / zoom Back (Shift+B Forward) |
-| V / H / Z | Pointer / Pan / Zoom box tool (U8b) |
-| A | Arrow tool (U8d-2a; Text has no key); Escape back to Pointer |
-| Delete, Enter / F2 | remove / edit the selected note (U8d-2a) |
+| Mod+O, Mod+V | open, paste |
+| Mod+E | Export (the Export menu until E1's dialog; the plotter's key; was E here) |
+| Mod+Z, Mod+Shift+Z / Mod+Y | undo, redo (held: repeats) |
+| Delete, Backspace | remove the selected note, then the selected marker, then the active cursor |
+| R / B, Shift+B | Fit / zoom Back, Forward |
+| T, Shift+T | ⚠ Zoom to tone, Zoom to band (the plotter's T is its Text tool; the FFT's Text has no key) |
+| Y | Fit Y to the X range shown |
+| +, - | zoom in, out about the centre (held: repeats) |
+| V / H / Z / A | Pointer / Pan / Zoom box / Arrow tool (U8b, U8d-2a); Escape back to Pointer |
+| Space held | pan over the plot |
+| 1–5 | ⚠ Spectrum, Time, Harmonics, Window, Integrated noise (the plotter's digits repeat its tool letters) |
+| 6 | ⚠ the meter view on or off |
+| C, Shift+C | ⚠ cursor A, cursor B (the plotter's C turns its cursors on or off) |
+| P, N, Shift+N | highest peak, next lower, next higher (N held: repeats) |
+| M, Shift+M | ⚠ pin a marker at the active cursor or the hovered peak (the plotter's M is its Marker tool; Shift+M, its "marker at the pointer", does it in both) |
+| ←, → (Shift: ten) | ⚠ on the focused plot, the active cursor one bin (the plotter pans) |
+| Enter / F2 | edit the selected note (U8d-2a) |
 | Tab, Enter, Shift+Enter, Escape | in the Markers tab's Notes list (U8d-2b): a note's text field and its Show and Delete; Enter keeps the text, Shift+Enter is a new line, Escape puts it back |
-| 1–5 | Spectrum, Time, Harmonics, Window, Integrated noise |
-| C, Shift+C | cursor A, cursor B |
-| P, N, Shift+N | highest peak, next lower, next higher |
-| M | pin a marker at the active cursor or the hovered peak |
-| E | Export dialog |
-| Ctrl+K | the site palette with this tool's commands |
+| Mod+K | the site palette with this tool's commands |
 | ? | shortcut sheet |
+| the wheel and drags | as the plotter's (D41): Mod+wheel zooms X, Mod+Shift+wheel Y, Shift+wheel pans X, Alt+wheel Y, middle drag pans, right drag zooms a box, a double click fits |
+
+Off: in a field the keyboard types into, while the Theory tab shows; plain keys inside an open menu, list, dialog or
+phone sheet; the plot's keys (all but the views, 6, Mod keys and ?) under the meter view. F, G, S, Q, Mod+S, Mod+Shift+C
+and `[` `]` stay free.
 
 ## 9. Accessibility (U6)
 

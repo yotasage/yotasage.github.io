@@ -155,6 +155,9 @@ export interface ParsedDataset {
   notes?: string;
   /** A3: what the opener left out or found while reading, as word keys (`fft.data.note.<key>`) with their values. */
   readNotes?: ReadNote[];
+  /** X2a: the file's size in bytes and its fingerprint (lib/fft/data/fingerprint.ts), set by the worker's read. */
+  bytes?: number;
+  fp?: string;
 }
 
 /** A3: one note of a read (lib/fft/data/open.ts), shown under the file list. */

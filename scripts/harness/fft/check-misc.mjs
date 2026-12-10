@@ -14,6 +14,7 @@ import { lecroyBytes } from '../plotter/fixtures/lecroy.mjs';
 import { tekIqSet } from '../plotter/fixtures/tekiq.mjs';
 import { ngspiceAppended } from '../plotter/fixtures/sweeps.mjs';
 import * as importedSettings from '../../../lib/fft/state/settings.ts';
+import * as importedLink from '../../../lib/fft/state/link.ts';
 import * as importedResults from '../../../lib/fft/export/results.ts';
 import * as importedExporters from '../../../lib/fft/export/escape.ts';
 import { ALL, guard, row, unwrap } from './lib.mjs';
@@ -25,6 +26,7 @@ const STREAM = unwrap(importedStream);
 const TG = unwrap(importedTimegrid);
 const AN = unwrap(importedAnalyze);
 const SET = unwrap(importedSettings);
+const LINK = unwrap(importedLink);
 const RES = unwrap(importedResults);
 const EXP = unwrap(importedExporters);
 
@@ -265,6 +267,50 @@ export async function runMiscChecks({ dens = true, misc = true } = {}) {
       if (s.yUnit !== undefined && !['dBFS', 'dBV', 'dBm', 'asd', 'nsd'].includes(s.yUnit)) bad.push(`${label}: yUnit ${s.yUnit}`);
     }
     row({ budget: 'SEC', fixture: 'hostile #s= links', value: bad.length, truth: 0, ok: bad.length === 0, detail: bad.join('; ') || `${linkCases.length} links: rejected or sanitised` });
+  });
+  // X2a: links of version 2 and 3 (lib/fft/state/link.ts `decodeLink`): refused, or every field checked and a bad one
+  // dropped and named (research notes-X2-research.md §3.3).
+  await guard('SEC', 'links v2/v3', () => {
+    const enc = (o) => '#s=' + Buffer.from(JSON.stringify(o)).toString('base64url');
+    const raw = (t) => '#s=' + Buffer.from(t).toString('base64url');
+    const data = { name: 'a.csv', rows: 10 };
+    const rawFix = { sampleType: 'int16', byteOrder: 'le', offset: 0, channels: 1, interval: 1e-6, scale: 1 };
+    // [label, hash, null when refused or the problems it must name, a check of the decoded link]
+    const cases = [
+      ['v2 oversize', '#s=' + 'A'.repeat(4097), null],
+      ['v3 oversize', enc({ v: 3, setup: {}, data: { name: 'x'.repeat(4000) } }), null],
+      ['v3 not JSON', raw('{"v":3,'), null],
+      ['v4', enc({ v: 4, setup: {} }), null],
+      ['v2 hostile setup', enc({ v: 2, setup: evilSetup, data }), ['setup.window'], (l) => saneSetup(l.setup)],
+      ['v3 hostile setup', enc({ v: 3, setup: evilSetup, data }), ['setup.window'], (l) => saneSetup(l.setup)],
+      ['__proto__ in data', raw('{"v":3,"setup":{},"data":{"name":"a","__proto__":{"polluted":1},"bytes":4}}'), [], (l) => [l.data.polluted !== undefined && 'data polluted', l.data.bytes !== 4 && 'bytes lost']],
+      ['__proto__ in fix', raw('{"v":3,"setup":{},"data":{"name":"a","bytes":64,"fix":{"__proto__":{"polluted":1},"delimiter":";"}}}'), [], (l) => [l.data.fix?.polluted !== undefined && 'fix polluted', l.data.fix?.delimiter !== ';' && 'delimiter lost']],
+      ['__proto__ in owned', raw('{"v":3,"setup":{},"owned":["fs","__proto__","constructor"]}'), ['owned'], (l) => [JSON.stringify(l.owned) !== '["fs"]' && `owned ${JSON.stringify(l.owned)}`]],
+      ['bytes −1', enc({ v: 3, setup: {}, data: { ...data, bytes: -1 } }), ['data.bytes'], (l) => [l.data.bytes !== undefined && 'kept']],
+      ['bytes 1e300', enc({ v: 3, setup: {}, data: { ...data, bytes: 1e300 } }), ['data.bytes'], (l) => [l.data.bytes !== undefined && 'kept']],
+      ['bytes NaN', raw('{"v":3,"setup":{},"data":{"name":"a","bytes":NaN}}'), null],
+      ['bytes string', enc({ v: 3, setup: {}, data: { ...data, bytes: '12' } }), ['data.bytes'], (l) => [l.data.bytes !== undefined && 'kept']],
+      ['fp too long', enc({ v: 3, setup: {}, data: { ...data, fp: 'z'.repeat(17) } }), ['data.fp'], (l) => [l.data.fp !== undefined && 'kept']],
+      ['fp not base36', enc({ v: 3, setup: {}, data: { ...data, fp: '<img src=x>' } }), ['data.fp'], (l) => [l.data.fp !== undefined && 'kept']],
+      ['owned unknown keys', enc({ v: 3, setup: {}, owned: ['fs', 'evil', 7] }), ['owned'], (l) => [JSON.stringify(l.owned) !== '["fs"]' && `owned ${JSON.stringify(l.owned)}`]],
+      ['fix unknown format', enc({ v: 3, setup: {}, data: { ...data, bytes: 64, fix: { raw: { ...rawFix, sampleType: 'evil' } } } }), ['data.fix'], (l) => [l.data.fix !== undefined && 'kept']],
+      ['fix raw past the file', enc({ v: 3, setup: {}, data: { ...data, bytes: 64, fix: { raw: { ...rawFix, offset: 1e9 } } } }), ['data.fix'], (l) => [l.data.fix !== undefined && 'kept']],
+      ['fix unknown delimiter', enc({ v: 3, setup: {}, data: { ...data, fix: { delimiter: '<' } } }), ['data.fix'], (l) => [l.data.fix !== undefined && 'kept']],
+      ['strip hostile', enc({ v: 3, setup: {}, strip: { tiles: [{ fig: '<script>' }, { fig: 'M-SNR', limit: { dir: 'ge', value: 'x' } }], reference: 'r'.repeat(100) } }), ['strip.tiles', 'strip.reference'], (l) => [JSON.stringify(l.strip?.tiles) !== '[{"fig":"M-SNR"}]' && `strip ${JSON.stringify(l.strip)}`]],
+      ['strip not a strip', enc({ v: 3, setup: {}, strip: [1, 2] }), ['strip'], (l) => [l.strip !== undefined && 'kept']],
+      ['v2 with v3 fields', enc({ v: 2, setup: {}, data: { ...data, bytes: 5, fp: 'abc' }, owned: ['fs'] }), [], (l) => [(l.data.bytes !== undefined || l.owned !== undefined) && 'v3 fields read in v2']],
+    ];
+    const bad = [];
+    for (const [label, hash, problems, check] of cases) {
+      let l;
+      try { l = LINK.decodeLink(hash); } catch (e) { bad.push(`${label}: threw ${e.message}`); continue; }
+      if (problems === null) { if (l !== null) bad.push(`${label}: not refused`); continue; }
+      if (!l) { bad.push(`${label}: refused`); continue; }
+      for (const p of problems) if (!l.problems.includes(p)) bad.push(`${label}: ${p} not named (${l.problems.join(', ')})`);
+      for (const p of (check?.(l) ?? []).filter(Boolean)) bad.push(`${label}: ${p}`);
+    }
+    if (({}).polluted !== undefined) bad.push('Object.prototype polluted');
+    row({ budget: 'SEC', fixture: 'hostile v2/v3 links', value: bad.length, truth: 0, ok: bad.length === 0, detail: bad.join('; ') || `${cases.length} links: refused or every bad field dropped and named` });
   });
   await guard('SEC', 'escapes', () => {
     const name = '=HYPERLINK("http://x")<b>&"\\%\n,|';

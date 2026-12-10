@@ -73,6 +73,14 @@ export type DocAction =
   | { type: 'followBack'; field: 'fs' | 'n'; label?: HistoryLabel }
   /** Several parts at once (a preset, "Snap to integer cycles", a link): one entry with the given label. */
   | { type: 'apply'; doc: Partial<FftDoc>; label: HistoryLabel }
+  /**
+   * X2a (R7, D18): an automatic choice kept as the visitor's own (`to: 'own'`: its pick set and its `fields` owned, an
+   * entry also when no value changes) or put back to Auto (`to: 'auto'`: its `fields` no longer owned and set to the
+   * active dataset's defaults, the window 'auto', fs and N without their chips). One undo entry each. Built with its
+   * change and label by lib/fft/autoChoices.ts `keepAction`/`autoAction` (`keepDoc`/`autoDoc`), off the first load as
+   * an `edit` is.
+   */
+  | { type: 'auto'; to: 'own' | 'auto'; fields: readonly (keyof Setup)[]; edit: (doc: FftDoc) => FftDoc; label: EditAction['label'] }
   | EditAction;
 
 /**
@@ -194,6 +202,7 @@ function docAfter(doc: FftDoc, a: DocAction): FftDoc {
     case 'cursors':
       return applyMarkAction(doc, a);
     case 'edit':
+    case 'auto':
       return a.edit(doc);
     case 'openDataset': {
       const drop = new Set(a.drop ?? []);
@@ -244,7 +253,7 @@ function docAfter(doc: FftDoc, a: DocAction): FftDoc {
 }
 
 const DOC_ACTIONS: ReadonlySet<string> = new Set([
-  'setup', 'signal', 'plot', ...MARK_ACTIONS, 'openDataset', 'selectDataset', 'removeDataset', 'compare', 'followBack', 'apply', 'edit',
+  'setup', 'signal', 'plot', ...MARK_ACTIONS, 'openDataset', 'selectDataset', 'removeDataset', 'compare', 'followBack', 'apply', 'edit', 'auto',
 ]);
 
 export function isDocAction(a: FftAction): a is DocAction {

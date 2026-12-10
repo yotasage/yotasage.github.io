@@ -36,6 +36,9 @@ the part you need here rather than the code.
   of untrusted input: `sanitizeSignal`, `sanitizePlot`, `checkBinGrid`, `checkMarker`, `sanitizeMarkers(raw, grid)`,
   `sanitizeCursors(raw, grid)` (marks off the grid, or without one, dropped and named), `checkDatasetMeta`,
   `sanitizeDatasets`, `checkLimits`, `sanitizeView`, `sanitizeUi`, `sanitizeDoc` (each names what it dropped).
+  X2a: `DatasetMeta.bytes?` (the file's size) and `fp?` (data/fingerprint.ts), copied by `metaOf` from the worker's
+  read and checked by `checkDatasetMeta` (a bad one left out, the dataset kept); `isFp`; `sanitizeOwned` exported for
+  the link.
   U8c-1 (D42): `labels?: FftLabels` (per `LABEL_TABS` tab 'spectrum' | 'intnoise', figure marker id → `LabelOffset`
   [dx, dy] CSS px from the pin; absent when none), `LABELS_MAX` (256 a tab), `isLabelId` (`f0|f1|f2`, `H<n>`, `IM<n>`,
   `spur`, `pin-<marker id>`), `isLabelOffset` (finite, ≤ `LEGEND_OFFSET_MAX`), `sanitizeLabels` (bad entries named
@@ -96,7 +99,9 @@ the part you need here rather than the code.
   `load`), `createFftState`, `applyDocAction`, `reduceFft`, the selectors (`selectDoc` … `selectUndoLabel`,
   `selectReferencedDatasets`, `selectActiveDataset`, `selectActivePreset`, `selectLimits`, U4d-1's `selectStrip`; a strip
   change is an `apply` with `{ strip }` and its label: strip.ts `pinLabel` or stripView.ts `changeLabel`), `createFftStore`
-  (`getState`, `dispatch`, `subscribe`). Tests in store.test.ts (the B2 property tests).
+  (`getState`, `dispatch`, `subscribe`). Tests in store.test.ts (the B2 property tests). X2a: the DocAction `auto`
+  {`to`: 'own' | 'auto', `fields`, `edit`, `label`}, Keep and Back to Auto, one entry each, its change built off the
+  first load by lib/fft/autoChoices.ts `keepAction`/`autoAction` and run as `edit` is.
 - [state/useFftStore.ts](../../lib/fft/state/useFftStore.ts) (0.5): `useFftStore(store, selector)`
   (`useSyncExternalStore`; selectors must return stable values).
 - [state/session.ts](../../lib/fft/state/session.ts) (3.0; D21): `FFT_STORAGE_KEYS` (`ys.fft.session.v1`,
@@ -151,11 +156,16 @@ the part you need here rather than the code.
   comes back under its id, `lost` datasets taken out of the document with the reason, `problems`).
 - [state/link.ts](../../lib/fft/state/link.ts) (P27, groundwork for X2; U8d-2a: off the first load, fetched by
   components/Fft/useFftSession.ts only for an address with `s=`, beside the restore; the encoder is
-  [state/linkEncode.ts](../../lib/fft/state/linkEncode.ts), fetched at idle and by "Copy settings link"): `LINK_VERSION` 2, `encodeLink(doc, view)`
+  [state/linkEncode.ts](../../lib/fft/state/linkEncode.ts), fetched at idle and by "Copy settings link"): `LINK_VERSION` 3 (X2a), `encodeLink(doc, view, fix?)`
   (`#s=`: the setup's non-default fields, signal, plot, data as preset id or file name and rows, the shown tab's
   limits, U3a's `marks` (grid, up to 16 markers, the cursors); within 4 KiB, leaving out markers, then the cursors,
   then halving the name, then the view, said in `dropped`), `decodeLink(hash)` (v1 and v2, checked, `samples: false`, `problems`), `docFromLink(doc, link)` (for an
-  `apply` action labelled `fft.undo.link`).
+  `apply` action labelled `fft.undo.link`). X2a, v3 ([notes-X2a.md](notes-X2a.md) §3): a file's `data` adds `bytes`,
+  `fp` and `fix` (data/readFix.ts `checkReadFix` against `bytes`), the link adds `owned` (always written) and `strip`
+  (when not the default; left out first, `dropped` "strip"); every new field checked, a bad one dropped and named
+  (`data.bytes`, `data.fp`, `data.fix`, `owned`, `strip…`); v2 links never read them. `docFromLink` returns `owned`
+  and `strip` when the link has them; `linkMatches(link, meta)` → `LinkMatch` {`kind` 'same' | 'name' | 'other',
+  `differs` 'name' | 'rows' | 'bytes' | 'fp'}.
 - [worker/protocol.ts](../../lib/fft/worker/protocol.ts) (P1a, D13, architecture.md §4): `PROTOCOL_LIMITS`, `SeriesView`,
   `Request` (`open`, `drop`, `receive`, `analyse`, `fit`, `cancel`, `query`, `bandPower`, U3a's `cursors` and
   `peak`: bins checked as integers 0 … 2^31, `from` needed for N), `PeakData`, `Reply`
@@ -192,3 +202,27 @@ the part you need here rather than the code.
   held in the core under negative keys with only their metadata posted (`handoff` `done` with `meta`). P1b: files read
   with lib/fft/data/open.ts and held under the page's key; after the first
   result the fixed windows' shape figures are worked out while idle (one a task).
+
+### Keys, automatic choices and the fingerprint (X2a, [notes-X2a.md](notes-X2a.md))
+
+- [keys.ts](../../lib/fft/keys.ts) (first load from X2b-1; about 1.0 kB gzip alone, 0.3 of it the table): `RunKeyId`,
+  `ListedKeyId`, `KeyId`, `KeyRow` {`id`, `keys`, `at?` 'plot', `repeat?`, `match?` false}, the rows a press runs as
+  one string `SPEC` read once by `keyRows()`, `KeyLike`, `keyName` (the plotter's with Mod for Ctrl or Cmd),
+  `matchKey`, `KeyTarget`, `KeyContext` {`away` (Theory), `meter`}, `OWN_KEYS`, `typesInto`, `keyMay` (the guard),
+  `routeKey`, `isMacPlatform`, `keyText(key, mac)` ("Ctrl+Shift+Z" or "⇧⌘Z"), `keyHint(id, mac?)`. Never imports
+  lib/plotter/keys.ts. Tests in keys.test.ts (no key twice, the plotter's meanings with the named exceptions, the
+  guard, Mod, words).
+- [keySheet.ts](../../lib/fft/keySheet.ts) (lazy: the sheet and the palette): `LISTED` (rows never matched: paste,
+  Esc, Space, Mod+K, the focused plot's keys, the mouse), `allRows`, `KeyGroup`, `KEY_GROUPS`, `keyGroup` (by the id's
+  prefix), `keyLabel` (`fft.keys.<id>`), `PALETTE_GROUPS`, `NOT_LISTED`, `rowsOf`, `paletteRows`. Words in
+  lib/ui/i18n/fftKeys.ts / fftKeysNb.ts, registered by lib/ui/i18nRegister/fftKeys.ts.
+- [autoChoices.ts](../../lib/fft/autoChoices.ts) (lazy: chips, Setup marks, palette): `AutoId`, `AutoWords`,
+  `AutoChoice` {`id`, `fields`, `value`, `reason`, `keep`, `chip`}, `ASSUMED_FS`, `autoChoices(doc, meta, result)`
+  (window, estimator, fs, n, start, fullScale, bits, band, twoTone, channels, f0, czt, signal, most telling first),
+  `keepDoc`, `autoDoc`, `keepAction`, `autoAction` (the store's `auto` with labels `fft.undo.what` +
+  `fft.auto.keep`/`fft.auto.back`, or `fft.auto.<keep|back>.<id>` when no value changes). Words in
+  lib/ui/i18n/fftAuto.ts / fftAutoNb.ts, registered by lib/ui/i18nRegister/fftAuto.ts. Tests in autoChoices.test.ts.
+- [data/fingerprint.ts](../../lib/fft/data/fingerprint.ts) (worker only): `FP_SAMPLES` (1 024), `FP_COLUMNS` (16),
+  `fingerprint(columns, rows)` (two FNV-1a 32 lanes over rows, column count and evenly spaced samples, base36, ≤ 14
+  characters). Set with `bytes` on the read result by worker/dspWorker.ts (`ParsedDataset.bytes?`/`fp?`). Tests in
+  fingerprint.test.ts (stable, a changed sample, 10 M samples ≤ 5 ms).

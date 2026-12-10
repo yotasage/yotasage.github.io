@@ -37,6 +37,9 @@ export interface DatasetMeta {
   presetId?: BuiltinPresetId;
   /** The dataset's defaults (ParsedDataset's `default*` fields) and the unit of its default signal column. */
   defaults: DatasetDefaults;
+  /** X2a: the file's size in bytes and data/fingerprint.ts's fingerprint, when the read gave them (the link's match). */
+  bytes?: number;
+  fp?: string;
 }
 
 export interface DatasetDefaults {
@@ -353,6 +356,8 @@ export function metaOf(ds: ParsedDataset, source: DatasetSource, presetId?: Buil
     },
   };
   if (presetId) meta.presetId = presetId;
+  if (ds.bytes !== undefined) meta.bytes = ds.bytes;
+  if (ds.fp) meta.fp = ds.fp;
   return meta;
 }
 
@@ -582,8 +587,14 @@ export function checkDatasetMeta(v: unknown): DatasetMeta | null {
     },
   };
   if (v.presetId !== undefined) meta.presetId = v.presetId as BuiltinPresetId;
+  // X2a: optional; a bad one is left out (the dataset stays).
+  if (isIndex(v.bytes, 2 ** 53)) meta.bytes = v.bytes;
+  if (isFp(v.fp)) meta.fp = v.fp;
   return meta;
 }
+
+/** X2a: a fingerprint as data/fingerprint.ts writes it (base36, at most 16 characters). */
+export const isFp = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-z]{1,16}$/.test(v);
 
 export function sanitizeDatasets(raw: unknown, problems: string[] = []): DatasetsDoc {
   if (!isRecord(raw)) {
@@ -609,7 +620,7 @@ export function sanitizeDatasets(raw: unknown, problems: string[] = []): Dataset
   return { list, activeId, compareIds };
 }
 
-function sanitizeOwned(raw: unknown, problems: string[]): (keyof Setup)[] {
+export function sanitizeOwned(raw: unknown, problems: string[]): (keyof Setup)[] {
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) {
     problems.push('owned');

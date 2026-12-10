@@ -348,7 +348,7 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
 
 In [modules-state.md](modules-state.md) (split out in U3b when this file neared 40 kB): the results exports, the
 document and its store (settings, doc, marks, history, store, session, storage, autosave, link), `layout.ts`,
-`setupView.ts`, and the analysis worker (protocol, core, client, dspWorker).
+`setupView.ts`, the analysis worker (protocol, core, client, dspWorker), and X2a's keys, auto choices and fingerprint.
 
 ## components/Fft/, styles and words — the page
 

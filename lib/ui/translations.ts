@@ -63,6 +63,10 @@ import { en as fftStripViewEn } from './i18n/fftStripView';
 import { nb as fftStripViewNb } from './i18n/fftStripViewNb';
 import { en as fftStartEn } from './i18n/fftStart';
 import { nb as fftStartNb } from './i18n/fftStartNb';
+import { en as fftKeysEn } from './i18n/fftKeys';
+import { nb as fftKeysNb } from './i18n/fftKeysNb';
+import { en as fftAutoEn } from './i18n/fftAuto';
+import { nb as fftAutoNb } from './i18n/fftAutoNb';
 import { en as fftCohEn } from './i18n/fftCoh';
 import { nb as fftCohNb } from './i18n/fftCohNb';
 import { en as fftWinEn } from './i18n/fftWin';
@@ -192,6 +196,8 @@ export const en = {
   ...fftStripEn,
   ...fftStripViewEn,
   ...fftStartEn,
+  ...fftKeysEn,
+  ...fftAutoEn,
   ...fftSetupEn,
   ...fftCohEn,
   ...fftWinEn,
@@ -326,6 +332,8 @@ export const nb: Record<TranslationKey, string> = {
   ...fftStripNb,
   ...fftStripViewNb,
   ...fftStartNb,
+  ...fftKeysNb,
+  ...fftAutoNb,
   ...fftSetupNb,
   ...fftCohNb,
   ...fftWinNb,
