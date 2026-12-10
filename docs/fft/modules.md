@@ -348,7 +348,7 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   (lib/plotter/scene/caption.ts `captionLayout`) less high, so its plot area is the one drawn with the caption), `figureExportOpts(fig, setup?)`,
   `figureFileSteps(fig, fmt, base, setup?)` (`exportJob`: PNG, SVG, PDF, TikZ, `_matplotlib.zip`, `_bundle.zip`),
   `figurePreviewSteps(fig, setup, scale)`, `runSliced(steps, 8)`, `exportFigureFile(…, base, setup?)`. Test
-  `figureExport.test.ts`.
+  `figureExport.test.ts`; E1c: `parity.test.ts`, the FFT parity matrix ([notes-E1c.md](notes-E1c.md)).
 
 ### export/, state/, worker/
 

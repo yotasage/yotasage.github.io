@@ -35,7 +35,7 @@ The rows of the finished steps S, A, P and U1–U7 are in [status-done.md](statu
 | E1 | Exports through the plotter's scene: SVG, PDF with embedded fonts, PNG, TikZ, matplotlib, parity matrix; one Export dialog with preview and publication presets; the conditions caption | **Researched** ([notes-E1-research.md](notes-E1-research.md)): the old `exporters.ts` went in U2a-3b; steps E1a–E1e below, defaults in its §7 |
 | E1a | The export core at a publication preset: layout, callouts at the 8 pt floor, the caption's words (engine) | **Done** ([notes-E1a.md](notes-E1a.md)) |
 | E1b | The caption in the figure: `FigureConfig.caption` in the plotter's scene, TikZ and matplotlib (engine, plotter seam; after `-9b` agrees) | **Done** ([notes-E1b.md](notes-E1b.md)) |
-| E1c | The FFT parity matrix, check group `exp` and the IEEE one-column PDF check; E29–E32 closed (engine + harness) | Not started |
+| E1c | The FFT parity matrix, check group `exp` and the IEEE one-column PDF check; E29–E32 closed (engine + harness) | **Done** ([notes-E1c.md](notes-E1c.md)): lib/fft/plot/parity.test.ts (26 views × 5 formats: 885 cells proven, 20 look-only), check group `exp` (121 rows: TikZ and scripts of 29 cases, E31, the IEEE PDF by pdf.js); new E50 and E51 (XFAIL, the plotter's look at IEEE one column) |
 | E1d-1 | The Export dialog with setup and live preview in place of the Export ▾ menu; area `export` (page) | Not started |
 | E1d-2 | The dialog's caption switch, parity note, phone sheet and Norwegian (page) | Not started |
 | E1e | P4: the Results and Compare exports into the dialog, Copy settings link and Save setup beside Setup (page) | Not started |
