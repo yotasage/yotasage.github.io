@@ -394,3 +394,11 @@ spectrum's Y label leaves out its parenthetical.
   the row runs at 20× CPU with each analysis timed. Coordinator: areas compare, waits, export 39 PASS 0 FAIL.
   docs/BACKLOG.md's fft next id **BL341**. Lesson: a timing row that fails on a *quiet* machine is not the load flake.
   Next **E2c-2** (with BL339).
+- 2026-12-10: **E2c-2** done (`379feffa`, [notes-E2c-2.md](notes-E2c-2.md)): the report (PDF and HTML) first in the
+  Data group, ExportReport.tsx (A4/Letter in `ys.fft.reportPaper.v1`, the PDF's layout drawn as its preview, the HTML in
+  a sandboxed iframe), its own chunk, the waits from the click; BL339 done (the HTML prints on one page: rows past the
+  PDF's cut hidden in print, the figure shrunk); the dialog's wait clock on `useWaitNow` (the same 150–250 ms gap as
+  6f95d9dc); B-EXPORT-REPORT PDF 121 ms, HTML 24 ms. Agent: ui whole 708 PASS 3 FAIL (its own area `report` code; that
+  area alone 27 PASS after the fix), B-JS 250.9 kB, verify passed. ~397k tokens (over target). **Coordinator at 8 % CPU:**
+  npm test 1236 pass, check 788 PASS 0 FAIL 0 XFAIL, areas report, export, phone, onehome, layout, a11y 192 PASS 0 FAIL.
+  **E2 done.** Next **Checkpoint 3**.
