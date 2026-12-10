@@ -9,7 +9,7 @@ The owner asked on 2026-12-10 for R28: an **Export** tab beside Analyser and The
 presets, SVG, PNG, JPG, PDF, Python and TikZ, where the visitor chooses which plot and data to work with, independent
 of the Analyser; today's exports move out of the Analyser ([plan.md](plan.md); it answers R24). The research is in
 [notes-E0.md](notes-E0.md), the decisions D80–D95 in [decisions-3.md](decisions-3.md), backlog BL485–BL495. Branch
-`inl-dnl-export` in the worktree `E:/repos/yotasage-inl-export` (harness port 3029), merged into `inl-dnl-3` by the
+`inl-dnl-export` in the worktree `E:/repos/yotasage-inl-export` (harness port 3044, `INL_UI_PORT=3044`), merged into `inl-dnl-3` by the
 coordinator.
 
 Rules for the phase: **no plotter file changes** (D95): the plotter's presets, setup fields, inspector parts, escapes,
