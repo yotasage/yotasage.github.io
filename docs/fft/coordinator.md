@@ -230,3 +230,9 @@ narrowed on fft (type only).
   `[data-own-keys]` (the FFT's toolbar menus are not `role=menu`) and Alt+C, Shift+Alt+C, Alt+M as rows. npm test 1182
   pass, check 488 PASS 1 XFAIL (coordinator rerun), ui whole 583 PASS 0 FAIL (area `keys` 10), verify passed, **B-JS
   251.464 of 251.475 kB (11 bytes left)**; ~329k tokens (four area runs, B-JS trimming). X2b-1b must make room first.
+- 2026-12-10: **X2b-1b** done (`347046ad`, [notes-X2b-1b.md](notes-X2b-1b.md)): room first (lib/fft/data/open.ts off the
+  first load by `await import`, idle or on the first open; `OPEN_ACCEPT` in data/accept.ts; −6.1 kB), then Y, + and −,
+  1–5, 6 (registered in FftTool, works before the strip's chunk), Mod+E (ToolbarMenu `keyId`), tooltips and
+  `aria-keyshortcuts` from the table (`keyAttrs`, `useMac`; Undo/Redo keep their step tooltips, keys in the attribute
+  only). npm test 1182, check 488 PASS 1 XFAIL, ui whole 584 PASS 0 FAIL, verify passed; coordinator's perf (3 runs):
+  **B-JS 246.5 kB**, B-OPEN-WAV 1.13 s, B-START 401 ms, all PASS. ~315k tokens (three area runs).
