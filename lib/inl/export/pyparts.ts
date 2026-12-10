@@ -138,18 +138,21 @@ def fit_labels():
             lab.set_text(t[:cut] + "\\n" + t[cut + 1:])
 
 
-def place_legend(ax, handles, labels, loc):
-    """The legend at loc when it covers no data, else above the panels in as many columns as fit the width."""
-    leg = ax.legend(handles, labels, loc=loc)
+def place_legend(ax, handles, labels, loc, ncols=1, frameon=True, keep=False):
+    """The legend at loc when it covers no data or the place was chosen (keep), else above the panels in as many
+    columns as fit the width."""
+    leg = ax.legend(handles, labels, loc=loc, ncols=ncols, frameon=frameon)
+    if keep:
+        return leg
     fig.canvas.draw()
     if not covers(leg.get_window_extent()):
         return leg
     leg.remove()
     for cols in range(min(len(labels), 6), 0, -1):
         try:
-            leg = fig.legend(handles, labels, loc="outside upper center", ncols=cols)
+            leg = fig.legend(handles, labels, loc="outside upper center", ncols=cols, frameon=frameon)
         except ValueError:  # matplotlib before 3.7: over the top panel
-            leg = ax.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=cols)
+            leg = ax.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=cols, frameon=frameon)
         leg.outside = True
         fig.canvas.draw()
         if cols == 1 or leg.get_window_extent().width <= fig.bbox.width - 4:
@@ -214,16 +217,31 @@ if os.environ.get("INL_PY_CHECK") == "1":
             out.update(px=[round(float(v), 2) for v in np.ravel(pts)], rects=[[round(float(v), 2) for v in r] for r in rects])
         return out
 
+    def look_of(ax):
+        def on(ticks):
+            return any(t.gridline.get_visible() for t in ticks)
+        xt, yt = ax.xaxis.get_major_ticks(), ax.yaxis.get_major_ticks()
+        return {"grid": [on(xt), on(yt), on(ax.xaxis.get_minor_ticks()), on(ax.yaxis.get_minor_ticks())],
+                "spines": [bool(ax.spines[s].get_visible()) for s in ("left", "right", "top", "bottom")],
+                "tickdir": [getattr(xt[0], "_tickdir", None) if xt else None, getattr(yt[0], "_tickdir", None) if yt else None],
+                "mirror": [bool(xt) and bool(xt[0].tick2line.get_visible()), bool(yt) and bool(yt[0].tick2line.get_visible())],
+                "edge": colour(ax.spines["left"].get_edgecolor())}
+
     leg = LEGEND
+    sup = getattr(fig, "_suptitle", None)
     print("INL_PY_CHECK " + json.dumps({
         "size": [float(v) for v in fig.get_size_inches()],
         "dpi": DPI,
         "figPx": [float(fig.bbox.width), float(fig.bbox.height)],
         "axes": [{"xlim": nums(ax.get_xlim()), "ylim": nums(ax.get_ylim()), "xscale": ax.get_xscale(), "yscale": ax.get_yscale(),
                   "xlabel": ax.get_xlabel(), "ylabel": ax.get_ylabel(), "box": box(ax.bbox),
-                  "legend": [t.get_text() for t in ax.get_legend().get_texts()] if ax.get_legend() else None} for ax in PANELS],
+                  "legend": [t.get_text() for t in ax.get_legend().get_texts()] if ax.get_legend() else None, "look": look_of(ax)} for ax in PANELS],
         "legend": None if leg is None else {"box": box(leg.get_window_extent()), "outside": bool(getattr(leg, "outside", False)), "texts": [t.get_text() for t in leg.get_texts()]},
         "title": PANELS[0].get_title(loc="left"),
+        "figtitle": sup.get_text() if sup is not None else PANELS[0].get_title(),
+        "figtitleBox": box(sup.get_window_extent()) if sup is not None else box(PANELS[0].title.get_window_extent()) if PANELS[0].get_title() else None,
+        "legendCols": getattr(leg, "_ncols", None) if leg is not None else None,
+        "legendFrame": bool(leg.get_frame_on()) if leg is not None else None,
         "artists": [artist(a) for a in fig.findobj(lambda a: a.get_gid() is not None and a is not fig)],
         "font": plt.rcParams["font.serif"][0],
     }))

@@ -10,7 +10,7 @@ import type { AuxInput, DriftModelInput } from '../../chart/driftfit';
 import type { OverviewInput } from '../../chart/overview';
 import type { ResultsInput } from '../../chart/results';
 import { adcField, adcSpec } from './adc';
-import type { PyExtras } from './common';
+import { withLook, type PyExtras } from './common';
 import { compareField, compareSpec } from './compare';
 import { allanField, allanSpec, auxField, auxSpec, bitsField, bitsSpec, driftModelField, driftModelSpec } from './more';
 import { resultsField, resultsSpec } from './results';
@@ -30,8 +30,12 @@ export type FigureInput =
 
 export type FigureFamily = FigureInput['family'];
 
-/** The figure of a chart. */
+/** The figure of a chart, with the Export tab's look of its input (E3, common.ts `withLook`). */
 export function figureSpec(k: FigureInput, extra: PyExtras = {}): PyFigure {
+  return withLook(familySpec(k, extra), k.input);
+}
+
+function familySpec(k: FigureInput, extra: PyExtras): PyFigure {
   switch (k.family) {
     case 'results':
       return resultsSpec(k.input, extra);

@@ -57,7 +57,7 @@ export function checkCase(k, J, E, hostile) {
   });
   if (spec.panels[0]?.title) ok(J.title === shown(spec.panels[0].title), `${k.name}: title "${J.title}"`);
   // The legend: its texts, and its box over no data drawn.
-  const wantLegend = spec.panels.flatMap((p) => p.series.filter((s) => s.label !== null).map((s) => shown(s.label))).sort();
+  const wantLegend = !spec.legend ? [] : spec.panels.flatMap((p) => p.series.filter((s) => s.label !== null).map((s) => shown(s.label))).sort();
   const gotLegend = (J.legend?.texts ?? []).slice().sort();
   ok(JSON.stringify(gotLegend) === JSON.stringify(wantLegend), `${k.name}: legend ${JSON.stringify(gotLegend)}, expected ${JSON.stringify(wantLegend)}`);
   const L = J.legend?.box;
@@ -66,7 +66,7 @@ export function checkCase(k, J, E, hostile) {
   for (const a of J.artists) {
     if (!a.px) continue;
     n.points += a.px.length / 2;
-    if (!L) continue;
+    if (!L || spec.legend?.keep) continue;
     let under = 0;
     for (let i = 0; i < a.px.length; i += 2) if (a.px[i] > L[0] && a.px[i] < L[2] && a.px[i + 1] > L[1] && a.px[i + 1] < L[3]) under++;
     const bars = (a.rects ?? []).filter((r) => r[0] < L[2] && r[2] > L[0] && r[1] < L[3] && r[3] > L[1]).length;
@@ -247,4 +247,57 @@ export function checkSources(k, field) {
       }
     }
   return { arrays, derived };
+}
+
+/**
+ * E3 (D86): the look of a case (spec.look and the legend's place) in matplotlib's JSON: the title's text, each axes'
+ * grid (major and minor, x and y), spines, tick direction and mirrored ticks, the spines' colour, and the legend right
+ * of or below every axes, its columns and its box. Returns how many options were checked.
+ */
+export function checkLook(k, J, E) {
+  const L = k.spec.look;
+  const hex = (c) => E.colourHex(c, '#000000').slice(0, 7).toLowerCase();
+  const shown = (t) => E.mplText(t.startsWith('_') ? ` ${t}` : t);
+  let n = 0;
+  if (L?.title) {
+    n++;
+    ok(J.figtitle === shown(L.title), `${k.name}: title "${J.figtitle}", expected "${shown(L.title)}"`);
+    const b = J.figtitleBox;
+    ok(b && b[0] >= -0.5 && b[2] <= J.figPx[0] + 0.5 && b[3] <= J.figPx[1] + 0.5 && J.axes.every((a) => a.box[3] <= b[1] + 0.5), `${k.name}: the title ${b} not above the axes inside the figure`);
+  }
+  k.spec.panels.forEach((p, i) => {
+    const a = J.axes[i]?.look;
+    if (!a || !L) return;
+    if (L.grid && !p.yCategories) {
+      n++;
+      const want = L.grid === 'none' ? [false, false, false, false] : L.grid === 'major' ? [true, true, false, false] : [true, true, !p.xCategories, true];
+      ok(JSON.stringify(a.grid) === JSON.stringify(want), `${k.name} ${p.id}: grid ${JSON.stringify(a.grid)}, expected ${JSON.stringify(want)}`);
+    }
+    if (L.frame) {
+      n++;
+      const want = L.frame === 'axes' ? [true, false, false, true] : L.frame === 'none' ? [false, false, false, false] : [true, true, true, true];
+      ok(JSON.stringify(a.spines) === JSON.stringify(want), `${k.name} ${p.id}: spines (left, right, top, bottom) ${JSON.stringify(a.spines)}, expected ${JSON.stringify(want)}`);
+      ok(hex(a.edge) === hex(k.spec.frame.ink), `${k.name} ${p.id}: spines in ${a.edge}, expected the ink ${k.spec.frame.ink}`);
+    }
+    if (L.ticks) {
+      n++;
+      const m = L.ticks === 'in' && L.frame === 'box';
+      ok(a.tickdir.every((d) => d === L.ticks), `${k.name} ${p.id}: ticks ${JSON.stringify(a.tickdir)}, expected ${L.ticks}`);
+      ok(a.mirror.every((v) => v === m), `${k.name} ${p.id}: ticks on top and right ${JSON.stringify(a.mirror)}, expected ${m}`);
+    }
+  });
+  const lg = k.spec.legend;
+  const look = k.input.legend;
+  if (look) {
+    n++;
+    if (!lg) ok(!J.legend, `${k.name}: a legend with place none`);
+    else if (ok(J.legend, `${k.name}: no legend`)) {
+      const b = J.legend.box;
+      if (lg.loc === 'outside right') ok(J.axes.every((a) => b[0] >= a.box[2] - 0.5), `${k.name}: the legend ${b} is not right of the axes`);
+      if (lg.loc === 'below') ok(J.axes.every((a) => b[3] <= a.box[1] + 0.5), `${k.name}: the legend ${b} is not below the axes`);
+      if (lg.keep || lg.loc === 'outside right' || lg.loc === 'below') ok(J.legendCols === (lg.ncols ?? 1), `${k.name}: ${J.legendCols} legend columns, expected ${lg.ncols ?? 1}`);
+      ok(J.legendFrame === (lg.frameon !== false), `${k.name}: legend box ${J.legendFrame}`);
+    }
+  }
+  return n;
 }
