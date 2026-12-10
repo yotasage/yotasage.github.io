@@ -19,6 +19,11 @@ def mesh(ax, codes, rows, colours, bounds, label, ticks, gid):
     fig.canvas.draw()
     if bar.ax.yaxis.label.get_window_extent().height > bar.ax.bbox.height:
         bar.set_label("")
+    # E4c: a bar too short for its two end labels centred on their ends has them outside its ends instead.
+    marks = bar.ax.yaxis.get_ticklabels()
+    if len(marks) == 2 and bar.ax.bbox.height < 2.6 * max(t.get_window_extent().height for t in marks):
+        marks[0].set_va("top")
+        marks[1].set_va("bottom")
     return m
 `;
 
@@ -114,45 +119,169 @@ def note_box(a):
     return e
 
 
-def covers(e, pad=1.0):
-    """Whether the box e (display px) covers a data point, a line, a bar or a note."""
+def text_boxes():
+    """E4d: the boxes of the panels' texts in display px: tick labels in view, axis labels, titles, the chart's own
+    texts and the notes (as drawn, clipped to their panel), and the figure's title."""
+    out = []
+    for ax in PANELS:
+        b = ax.bbox
+        ticks = [t for t in ax.get_xticklabels() if b.x0 - 1 <= t.get_window_extent().x0 / 2 + t.get_window_extent().x1 / 2 <= b.x1 + 1]
+        ticks += [t for t in ax.get_yticklabels() if b.y0 - 1 <= t.get_window_extent().y0 / 2 + t.get_window_extent().y1 / 2 <= b.y1 + 1]
+        for t in list(ax.texts) + ticks + [ax.xaxis.label, ax.yaxis.label, ax.title]:
+            if t.get_visible() and t.get_text().strip():
+                e = note_box(t)
+                if e is not None and e.width > 0 and e.height > 0:
+                    out.append((e.x0, e.y0, e.x1, e.y1))
+    if fig._suptitle is not None and fig._suptitle.get_text():
+        e = fig._suptitle.get_window_extent()
+        out.append((e.x0, e.y0, e.x1, e.y1))
+    return out
+
+
+def covers(e, pad=1.0, texts=False):
+    """Whether the box e (display px) covers a data point, a line, a bar or a note (E4d: with texts, any text of
+    text_boxes too)."""
     pts, boxes = drawn_points(True)
     for a in fig.findobj(lambda a: isinstance(a, matplotlib.text.Text) and str(a.get_gid()).startswith("n")):
         b = note_box(a)
         if b is not None:
             boxes.append((b.x0, b.y0, b.x1, b.y1))
+    if texts:
+        boxes += text_boxes()
     x0, y0, x1, y1 = e.x0 - pad, e.y0 - pad, e.x1 + pad, e.y1 + pad
     if ((pts[:, 0] > x0) & (pts[:, 0] < x1) & (pts[:, 1] > y0) & (pts[:, 1] < y1)).any():
         return True
     return any(b[0] < x1 and b[2] > x0 and b[1] < y1 and b[3] > y0 for b in boxes)
 
 
-def fit_labels():
-    """A y label longer than its panel is high is broken at the space nearest its middle."""
+def fit_labels(min_size):
+    """The y labels of the panels stacked in each column (fitText.ts' fitStack): a panel without a label lends its
+    height to the labelled one above it (the top ones to the first below), and each label, centred on its panel, stays
+    in that room: one line, else two broken at the space nearest the middle, else shrunk to at least min_size, else
+    shrunk until it fits. Two labels never touch."""
     fig.canvas.draw()
+    r = fig.canvas.get_renderer()
+    NL = chr(10)
+    cols = {}
     for ax in PANELS:
-        lab = ax.yaxis.label
-        t = lab.get_text()
-        if " " in t and "\\n" not in t and lab.get_window_extent().height > ax.bbox.height:
-            cut = min((i for i, ch in enumerate(t) if ch == " "), key=lambda i: abs(i - len(t) / 2))
-            lab.set_text(t[:cut] + "\\n" + t[cut + 1:])
+        cols.setdefault(round(ax.get_position().x0, 3), []).append(ax)
+    for col in cols.values():
+        col.sort(key=lambda q: -q.get_position().y1)
+        boxes = [q.get_window_extent(r) for q in col]
+        texts = [q.yaxis.label.get_text() for q in col]
+        owner, last = [], -1
+        for i, t in enumerate(texts):
+            last = i if t else last
+            owner.append(last)
+        first = next((i for i, t in enumerate(texts) if t), -1)
+        owner = [first if o < 0 else o for o in owner]
+        for i, q in enumerate(col):
+            t = texts[i]
+            if not t:
+                continue
+            mine = [boxes[j] for j in range(len(col)) if owner[j] == i]
+            c = (boxes[i].y0 + boxes[i].y1) / 2
+            room = 2 * min(max(e.y1 for e in mine) - c, c - min(e.y0 for e in mine))
+            lab = q.yaxis.label
+            size = lab.get_fontsize()
+
+            def long(text):
+                lab.set_text(text)
+                lab.set_fontsize(size)
+                return max(1e-9, lab.get_window_extent(r).height)
+
+            cut = min((k for k, ch in enumerate(t) if ch == " "), key=lambda k: abs(k - len(t) / 2), default=-1)
+            forms = [t] + ([t[:cut] + NL + t[cut + 1:]] if cut >= 0 and NL not in t else [])
+            lengths = [long(f) for f in forms]
+            pick = next(((f, size) for f, n in zip(forms, lengths) if n <= room), None)
+            if pick is None:
+                pick = next(((f, size * room / n) for f, n in zip(forms, lengths) if size * room / n >= min_size), None)
+            if pick is None:
+                pick = (forms[-1], size * room / lengths[-1])
+            lab.set_text(pick[0])
+            lab.set_fontsize(pick[1])
+
+
+def fit_note(t, alts):
+    """A text running out of its panel goes to the other side of its point, else a shorter form of it does
+    (fitText.ts' fitSide); when none fits, the shortest on the side it runs out less."""
+    fig.canvas.draw()
+    r = fig.canvas.get_renderer()
+    box = t.axes.get_window_extent(r)
+    ha, dx = t.get_ha(), t.xyann
+
+    def put(text, flip):
+        t.set_text(text)
+        t.set_ha({"left": "right", "right": "left"}.get(ha, ha) if flip else ha)
+        if t.anncoords == "offset points":
+            t.xyann = (-dx[0] if flip else dx[0], dx[1])
+        e = t.get_window_extent(r)
+        return max(0.0, box.x0 - e.x0) + max(0.0, e.x1 - box.x1)
+
+    for text in [t.get_text()] + list(alts):
+        for flip in (False, True):
+            if put(text, flip) <= 0:
+                return
+    last = ([t.get_text()] + list(alts))[-1]
+    put(last, put(last, True) < put(last, False))
+
+
+def fit_corner(t):
+    """E4d: a text in a corner of its panel goes to the first corner where it covers no data, from where it is, then
+    top right, top left, bottom right, bottom left (fitText.ts' freeCorner); with none free it stays where it was, on a
+    backing of the panel's colour."""
+    fig.canvas.draw()
+    r = fig.canvas.get_renderer()
+    off = t.anncoords == "offset points"
+    first = (tuple(t.xy), tuple(t.xyann), t.get_ha(), t.get_va())
+    dx, dy = (abs(t.xyann[0]), abs(t.xyann[1])) if off else (0, 0)
+    for cx, cy in [tuple(t.xy)] + [c for c in [(1, 1), (0, 1), (1, 0), (0, 0)] if c != tuple(t.xy)]:
+        t.xy = (cx, cy)
+        t.xyann = (-dx if cx == 1 else dx, -dy if cy == 1 else dy) if off else (cx, cy)
+        t.set_ha("right" if cx == 1 else "left")
+        t.set_va("top" if cy == 1 else "bottom")
+        if not covers(t.get_window_extent(r)):
+            return
+    t.xy, t.xyann = first[0], first[1]
+    t.set_ha(first[2])
+    t.set_va(first[3])
+    t.set_bbox(dict(facecolor=t.axes.get_facecolor(), alpha=0.85, edgecolor="none", pad=1))
 
 
 def place_legend(ax, handles, labels, loc, ncols=1, frameon=True, keep=False):
-    """The legend at loc when it covers no data or the place was chosen (keep), else above the panels in as many
-    columns as fit the width."""
+    """The legend at loc when the place was chosen (keep: moved only as far as it takes to be whole in the figure),
+    else at loc or the first corner of its panel where it covers no data and no text (E4d), else above the panels in
+    as many columns as fit the width."""
     leg = ax.legend(handles, labels, loc=loc, ncols=ncols, frameon=frameon)
-    if keep:
-        return leg
     fig.canvas.draw()
-    if not covers(leg.get_window_extent()):
+    if keep:
+        e, f = leg.get_window_extent(), fig.bbox
+        dx = min(0, f.x1 - 2 - e.x1) or max(0, f.x0 + 2 - e.x0)
+        dy = min(0, f.y1 - 2 - e.y1) or max(0, f.y0 + 2 - e.y0)
+        if dx or dy:
+            # Its lower left corner at the moved place, in figure fractions (the same at every dpi).
+            leg.set_bbox_to_anchor(((e.x0 + dx - f.x0) / f.width, (e.y0 + dy - f.y0) / f.height), transform=fig.transFigure)
+            leg._loc, leg.borderaxespad = 3, 0
+            fig.canvas.draw()
         return leg
+    for alt in [loc, "upper right", "upper left", "lower left", "lower right"]:
+        if alt != loc:
+            leg.remove()
+            leg = ax.legend(handles, labels, loc=alt, ncols=ncols, frameon=frameon)
+            fig.canvas.draw()
+        if not covers(leg.get_window_extent(), texts=True):
+            return leg
     leg.remove()
+    # E4d: under a figure title, over the top panel (the figure's outside legend would share the title's place).
+    top = max(PANELS, key=lambda a: a.get_position().y1)
+    titled = fig._suptitle is not None and fig._suptitle.get_text().strip() != ""
     for cols in range(min(len(labels), 6), 0, -1):
         try:
+            if titled:
+                raise ValueError
             leg = fig.legend(handles, labels, loc="outside upper center", ncols=cols, frameon=frameon)
-        except ValueError:  # matplotlib before 3.7: over the top panel
-            leg = ax.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=cols, frameon=frameon)
+        except ValueError:  # matplotlib before 3.7, or a title: over the top panel
+            leg = top.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=cols, frameon=frameon)
         leg.outside = True
         fig.canvas.draw()
         if cols == 1 or leg.get_window_extent().width <= fig.bbox.width - 4:
@@ -235,8 +364,11 @@ if os.environ.get("INL_PY_CHECK") == "1":
         "figPx": [float(fig.bbox.width), float(fig.bbox.height)],
         "axes": [{"xlim": nums(ax.get_xlim()), "ylim": nums(ax.get_ylim()), "xscale": ax.get_xscale(), "yscale": ax.get_yscale(),
                   "xlabel": ax.get_xlabel(), "ylabel": ax.get_ylabel(), "box": box(ax.bbox),
+                  "ylabelBox": box(ax.yaxis.label.get_window_extent()) if ax.get_ylabel() else None,
                   "legend": [t.get_text() for t in ax.get_legend().get_texts()] if ax.get_legend() else None, "look": look_of(ax)} for ax in PANELS],
+        "bars": [[box(t.get_window_extent()) for t in a.yaxis.get_ticklabels() if t.get_text()] for a in fig.axes if a not in PANELS],
         "legend": None if leg is None else {"box": box(leg.get_window_extent()), "outside": bool(getattr(leg, "outside", False)), "texts": [t.get_text() for t in leg.get_texts()]},
+        "textBoxes": [box(matplotlib.transforms.Bbox.from_extents(*b)) for b in text_boxes()],
         "title": PANELS[0].get_title(loc="left"),
         "figtitle": sup.get_text() if sup is not None else PANELS[0].get_title(),
         "figtitleBox": box(sup.get_window_extent()) if sup is not None else box(PANELS[0].title.get_window_extent()) if PANELS[0].get_title() else None,

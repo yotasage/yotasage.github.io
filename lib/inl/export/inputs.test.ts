@@ -7,7 +7,7 @@
 // catalogue's facts of every source.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import '../../ui/i18nRegister/inl';
@@ -91,7 +91,10 @@ test('E2a: every results and ADC kind of every source, built from the session, d
   assert.equal(Object.keys(got).length, 80);
   assert.deepEqual(Object.keys(got).sort(), Object.keys(BEFORE).sort(), 'the same cases as recorded');
   const differ = Object.keys(got).filter((k) => got[k] !== BEFORE[k]);
-  assert.deepEqual(differ, [], 'every Default SVG as before the move');
+  // E4d moved the common mode's note and the bit names on purpose: INL_INPUTS_WRITE=1 records the hashes again.
+  if (process.env.INL_INPUTS_WRITE === '1') writeFileSync(join(root, 'lib', 'inl', 'export', 'inputs-svg.json'), `${JSON.stringify(got, null, 1)}\n`);
+  if (process.env.INL_INPUTS_WRITE === '1') console.log(`inputs-svg.json: ${differ.join(', ')}`);
+  assert.deepEqual(process.env.INL_INPUTS_WRITE === '1' ? [] : differ, [], 'every Default SVG as before the move');
 });
 
 test('E2a: the catalogue\'s facts of every source of the session', async () => {

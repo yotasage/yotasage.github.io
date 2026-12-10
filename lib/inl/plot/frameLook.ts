@@ -13,7 +13,9 @@
  */
 import { textItem, type DisplayItem, type DisplayList, type DLText } from '../../plotter/scene/list';
 import { hasRichFormatting } from '../../plotter/richText';
+import { TICK_PX } from '../chart/results';
 import { font, type ChartTheme } from '../chart/theme';
+import { fitStack, type StackSlot } from './fitText';
 import type { ChartPanel, ChartTrace, FrameInput, FrameLegendPlace, FrameOutput } from './frame';
 import { cornerBox, CORNERS, LEGEND, legendEntries, legendItems, legendLayout, legendRoom, occupancy, panelItems, roomItems, type Corner, type LegendEntry, type LegendLayout, type LegendPlace, type LegendRow, type Measure, type MoreLabel, type Rect } from './legend';
 
@@ -375,14 +377,19 @@ export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput,
   let padT = 0;
   let padR = 0;
   let g: LegendGrid | null = null;
-  if (title || place === 'outside-right' || place === 'below' || (looked && place === 'auto')) {
-    const probe = make(W, H);
+  // E4d: the plain chart at the whole size, built once; it is the figure itself when the look leaves no room around it.
+  let probe: Built | null = null;
+  const plain = looked || cols !== 1;
+  if (title || place === 'outside-right' || place === 'below' || place === 'auto') {
+    probe = make(W, H);
     const room = legendRoom(probe.panels);
     const entries = place !== 'none' && room ? lookEntries(probe.traces, f, looked) : [];
     if (entries.length && room) {
       if (place === 'auto') {
-        const one = legendGrid(entries, cols, measure);
-        if (one.h > room.h - 2 * LEGEND.margin || one.w > room.w - 2 * LEGEND.margin || dataCorner(room, one.w, one.h, probe).n > 0) place = 'above';
+        // E4d: no corner of the room or of a panel free of data and texts: above the plots.
+        const pi = textItems(probe, f, th, measure, out, ls, looked);
+        const box = plain ? legendGrid(entries, cols, measure) : legendLayout(entries, room, roomItems(probe.list.items, probe.panels), null, measure, more);
+        if (!freeSpot(probe, pi, box.w, box.h, plain ? null : (box as LegendLayout), measure)) place = 'above';
       }
       if (place === 'outside-right') padR = Math.max(0, Math.ceil(legendGrid(entries, cols, measure).w + LOOK.outGap + LOOK.edge - (W - room.x - room.w)));
       else if (place === 'below') padB = Math.ceil(out + grow + fitGrid(entries, cols, W, measure).h + 4 + LOOK.edge);
@@ -393,8 +400,8 @@ export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput,
   }
   const rw = Math.max(40, W - padL - padR);
   const rh = Math.max(40, H - padT - padB);
-  const c = make(rw, rh);
-  const items = looked ? reframe(c, f, th, measure, out, ls) : c.list.items;
+  const c = probe && rw === W && rh === H ? probe : make(rw, rh);
+  const items = parted(textItems(c, f, th, measure, out, ls, looked), c.panels, measure);
   const tf = topFree(c);
 
   // The legend, worked out on the chart's own list (its data clips), in the chart's units.
@@ -409,18 +416,27 @@ export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput,
       L = b.at(x, place === 'below' ? rh + out + grow + 4 : tf - 4 - b.h, null);
     } else {
       const at: LegendPlace | null = typeof place === 'object' ? place : place === 'auto' || place === 'none' ? null : { corner: place };
-      if (cols === 1 && !looked) L = legendLayout(entries, room, roomItems(c.list.items, c.panels), at, measure, more);
-      else {
+      if (!plain) {
+        L = legendLayout(entries, room, roomItems(c.list.items, c.panels), at, measure, more);
+        // E4d: today's corner when it covers no text, else the first place free of data and texts.
+        const spot = place === 'auto' ? freeSpot(c, items, L.w, L.h, L, measure) : null;
+        if (spot && (spot.x !== L.x || spot.y !== L.y)) L = shiftLegend(L, spot.x - L.x, spot.y - L.y, spot.corner);
+      } else {
         const b = legendGrid(entries, cols, measure);
         if (at && Number.isFinite(at.fx) && Number.isFinite(at.fy)) {
           const cl = (v: number) => Math.min(1, Math.max(0, v));
           L = b.at(room.x + cl(at.fx as number) * Math.max(0, room.w - b.w), room.y + cl(at.fy as number) * Math.max(0, room.h - b.h), null);
         } else {
-          const corner = at?.corner ?? dataCorner(room, b.w, b.h, c).corner;
-          const r = cornerBox(room, corner, b.w, b.h);
+          const spot = at?.corner ? null : freeSpot(c, items, b.w, b.h, null, measure);
+          const corner = at?.corner ?? spot?.corner ?? dataCorner(room, b.w, b.h, c).corner;
+          const r = spot ?? cornerBox(room, corner, b.w, b.h);
           L = b.at(r.x, r.y, corner);
         }
       }
+      // E4d: a legend the visitor placed stays there, but whole inside the figure.
+      const dx = Math.min(0, rw + padR - LOOK.edge - (L.x + L.w)) || Math.max(0, LOOK.edge - padL - L.x);
+      const dy = Math.min(0, rh + padB - LOOK.edge - (L.y + L.h)) || Math.max(0, LOOK.edge - padT - L.y);
+      if (dx || dy) L = shiftLegend(L, dx, dy, L.corner);
     }
   }
   let legend = L ? legendItems(L, th) : [];
@@ -440,8 +456,75 @@ export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput,
     res.push(textItem(title, cx, bottom, font(th.sans, titlePx), th.ink, 'center', 'bottom', { maxWidth: Math.max(20, 2 * half) }));
   }
   const panels = c.panels.map((p) => ({ ...p, x: p.x + padL, y: p.y + padT }));
-  if (L) L = { ...L, x: L.x + padL, y: L.y + padT, rows: L.rows.map((r) => ({ ...r, swatch: movedRect(r.swatch, padL, padT), name: movedRect(r.name, padL, padT) })), ...(L.more ? { more: { ...L.more, rect: movedRect(L.more.rect, padL, padT) } } : {}) };
+  if (L) L = shiftLegend(L, padL, padT, L.corner);
   return { list: { width: W, height: H, items: res }, traces: c.traces, panels, legend: L };
+}
+
+/**
+ * E4c: the turned y labels of panels stacked in a column. The builders squeeze a label to its panel's height, so two
+ * never touch; where one would be squeezed and panels next to each other have the same label, they share one,
+ * centred over them and fitted to their room (fitText.ts' fitStack, one line: shrunk to the tick labels' size, then
+ * until it fits). Every other label is left as it is.
+ */
+function fitYLabels(items: readonly DisplayItem[], panels: readonly ChartPanel[], measure: Measure): DisplayItem[] {
+  const turned = (it: DisplayItem): it is DLText => it.k === 'text' && !!it.text && it.rotate !== undefined && Math.abs(Math.abs(it.rotate) - Math.PI / 2) < 1e-6;
+  const labelOf = new Map<number, number>();
+  items.forEach((it, i) => {
+    if (!turned(it)) return;
+    let best = -1;
+    panels.forEach((p, j) => {
+      if (it.x < p.x && it.y >= p.y - TOL && it.y <= p.y + p.h + TOL && (best < 0 || p.x - it.x < panels[best].x - it.x)) best = j;
+    });
+    if (best >= 0 && !labelOf.has(best)) labelOf.set(best, i);
+  });
+  if (!labelOf.size) return items as DisplayItem[];
+  const out: (DisplayItem | null)[] = items.slice();
+  const columns = new Map<number, number[]>();
+  panels.forEach((p, j) => {
+    const key = [...columns.keys()].find((x) => near(x, p.x)) ?? p.x;
+    columns.set(key, [...(columns.get(key) ?? []), j]);
+  });
+  for (const col of columns.values()) {
+    col.sort((a, b) => panels[a].y - panels[b].y);
+    const text = (j: number) => (labelOf.has(j) ? (items[labelOf.get(j) as number] as DLText) : null);
+    const size = Math.max(...col.map((j) => text(j)?.font.size ?? 0));
+    if (!(size > 0)) continue;
+    const width = (t: string, z: number) => (measure(t) * z) / LEGEND.fontPx;
+    const slotsOf = (merge: boolean): { slots: StackSlot[]; members: number[][] } => {
+      const slots: StackSlot[] = [];
+      const members: number[][] = [];
+      for (const j of col) {
+        const t = text(j)?.text ?? '';
+        const prev = members[members.length - 1];
+        if (merge && t && prev && slots[slots.length - 1].text === t && prev[prev.length - 1] !== undefined) {
+          prev.push(j);
+          slots[slots.length - 1].bottom = panels[j].y + panels[j].h;
+        } else {
+          slots.push({ top: panels[j].y, bottom: panels[j].y + panels[j].h, text: t });
+          members.push([j]);
+        }
+      }
+      return { slots, members };
+    };
+    let { slots, members } = slotsOf(false);
+    let fits = fitStack(slots, width, size, TICK_PX, 0, false);
+    const short = fits.some((q, k) => q && (q.size < (text(members[k][0])?.font.size ?? size) - 1e-9 || width(q.lines[0], q.size) > q.room + 1e-9));
+    // Labels that do not fit keep the builder's squeeze to their panel (they never touch) unless panels with the same
+    // label can share one.
+    if (!short || members.length === slotsOf(true).members.length) continue;
+    ({ slots, members } = slotsOf(true));
+    fits = fitStack(slots, width, size, TICK_PX, 0, false);
+    fits.forEach((q, k) => {
+      const ms = members[k];
+      const t0 = text(ms[0]);
+      if (!q || !t0) return;
+      const at = labelOf.get(ms[0]) as number;
+      const y = (slots[k].top + slots[k].bottom) / 2;
+      out[at] = { ...t0, y: ms.length > 1 ? y : t0.y, font: { ...t0.font, size: Math.min(t0.font.size, q.size) }, maxWidth: Math.max(1, q.room) };
+      for (const j of ms.slice(1)) if (labelOf.has(j)) out[labelOf.get(j) as number] = null;
+    });
+  }
+  return out.filter((it): it is DisplayItem => it !== null);
 }
 
 /**
@@ -473,16 +556,9 @@ function dataCorner(room: Rect, w: number, h: number, c: Built): { corner: Corne
   const items: DisplayItem[] = [];
   for (const p of c.panels) for (const it of panelItems(c.list.items, p)) if (!across(it, p)) items.push(it);
   const o = occupancy(room, items);
-  const cell = LEGEND.cell;
   let best: { corner: Corner; n: number } = { corner: CORNERS[0], n: Infinity };
   for (const corner of CORNERS) {
-    const b = cornerBox(room, corner, w, h);
-    const c0 = Math.max(0, Math.floor((b.x - room.x) / cell));
-    const c1 = Math.min(o.cols - 1, Math.floor((b.x + b.w - room.x) / cell));
-    const r0 = Math.max(0, Math.floor((b.y - room.y) / cell));
-    const r1 = Math.min(o.rows - 1, Math.floor((b.y + b.h - room.y) / cell));
-    let n = 0;
-    for (let r = r0; r <= r1; r++) for (let q = c0; q <= c1; q++) n += o.grid[r * o.cols + q];
+    const n = cellsIn(o, room, cornerBox(room, corner, w, h));
     if (n < best.n) best = { corner, n };
   }
   return best;
@@ -494,4 +570,112 @@ function fitGrid(entries: readonly LegendEntry[], cols: number, W: number, measu
   let g = legendGrid(entries, k, measure);
   while (k > 1 && g.w > W - 2 * LOOK.edge) g = legendGrid(entries, --k, measure);
   return g;
+}
+
+// ── E4d: the legend and the tick labels clear of the figure's texts ──────────────────────────────────────────────
+
+/** The chart's items with the look (frame, ticks, labels) and its y labels fitted: what the legend keeps clear of. */
+function textItems(c: Built, f: FrameInput, th: ChartTheme, measure: Measure, out: number, ls: number, looked: boolean): DisplayItem[] {
+  return fitYLabels(looked ? reframe(c, f, th, measure, out, ls) : c.list.items, c.panels, measure);
+}
+
+/** A text item's box (y down): its width by `measure` scaled to its size (at most `maxWidth`), 1.2 em high, turned with it. */
+export function textBox(t: DLText, measure: Measure = estimate): Rect {
+  const w = Math.min((measure(t.text) * t.font.size) / LEGEND.fontPx, t.maxWidth ?? Infinity);
+  const h = t.font.size * 1.2;
+  const u0 = t.align === 'left' ? 0 : t.align === 'right' ? -w : -w / 2;
+  const v0 = t.baseline === 'top' ? 0 : t.baseline === 'bottom' ? -h : -h / 2;
+  if (!t.rotate) return { x: t.x + u0, y: t.y + v0, w, h };
+  const cs = Math.cos(t.rotate);
+  const sn = Math.sin(t.rotate);
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const [u, v] of [[u0, v0], [u0 + w, v0], [u0, v0 + h], [u0 + w, v0 + h]]) {
+    const x = t.x + u * cs - v * sn;
+    const y = t.y + u * sn + v * cs;
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    y0 = Math.min(y0, y);
+    y1 = Math.max(y1, y);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** Do two boxes overlap (by more than `pad` kept clear)? */
+export const meets = (a: Rect, b: Rect, pad = 0): boolean => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
+
+/** The boxes of every text of `items`, in clips too (tick and axis labels, panel headers, notes, the builders' texts). */
+export function textBoxes(items: readonly DisplayItem[], measure: Measure = estimate, out: Rect[] = []): Rect[] {
+  for (const it of items) {
+    if (it.k === 'clip') textBoxes(it.items, measure, out);
+    else if (it.k === 'text' && it.text.trim()) out.push(textBox(it, measure));
+  }
+  return out;
+}
+
+/**
+ * E4d: where an automatic w × h legend goes: the first corner of the room, then of each panel, that covers no text and
+ * no data (guides across a panel are not data); null: none is free, the legend goes above. `first` (the place legend.ts
+ * picked by data alone, the figure without look fields) is tried first, and kept when nothing is free but it covers
+ * no text (data under it, as on the page).
+ */
+function freeSpot(c: Built, items: readonly DisplayItem[], w: number, h: number, first: Rect | null, measure: Measure): (Rect & { corner: Corner }) | null {
+  const room = legendRoom(c.panels);
+  if (!room) return null;
+  const texts = textBoxes(items, measure);
+  const clear = (b: Rect) => !texts.some((t) => meets(b, t, 1));
+  const data: DisplayItem[] = [];
+  for (const p of c.panels) for (const it of panelItems(c.list.items, p)) if (!across(it, p)) data.push(it);
+  const o = occupancy(room, data);
+  // The figure without look fields keeps today's corner when it is free, and when nothing is but it covers no text.
+  const kept = first && clear(first) ? { x: first.x, y: first.y, w, h, corner: (first as LegendLayout).corner ?? CORNERS[0] } : null;
+  if (kept && !cellsIn(o, room, kept)) return kept;
+  const m = 2 * LEGEND.margin;
+  const rects: Rect[] = [room, ...(c.panels.length > 1 ? c.panels : [])];
+  for (const r of rects) {
+    if (w > r.w - m || h > r.h - m) continue;
+    for (const corner of CORNERS) {
+      const b = cornerBox(r, corner, w, h);
+      if (clear(b) && !cellsIn(o, room, b)) return { ...b, corner };
+    }
+  }
+  return kept;
+}
+
+/** The occupied cells of `o` (over `room`) under box `b`. */
+function cellsIn(o: { cols: number; rows: number; grid: Uint8Array }, room: Rect, b: Rect): number {
+  const cell = LEGEND.cell;
+  const c0 = Math.max(0, Math.floor((b.x - room.x) / cell));
+  const c1 = Math.min(o.cols - 1, Math.floor((b.x + b.w - room.x) / cell));
+  const r0 = Math.max(0, Math.floor((b.y - room.y) / cell));
+  const r1 = Math.min(o.rows - 1, Math.floor((b.y + b.h - room.y) / cell));
+  let n = 0;
+  for (let r = r0; r <= r1; r++) for (let q = c0; q <= c1; q++) n += o.grid[r * o.cols + q];
+  return n;
+}
+
+/** The legend moved by (dx, dy), rows and "+ n more" with it. */
+function shiftLegend(L: LegendLayout, dx: number, dy: number, corner: Corner | null): LegendLayout {
+  return { ...L, x: L.x + dx, y: L.y + dy, corner, rows: L.rows.map((r) => ({ ...r, swatch: movedRect(r.swatch, dx, dy), name: movedRect(r.name, dx, dy) })), ...(L.more ? { more: { ...L.more, rect: movedRect(L.more.rect, dx, dy) } } : {}) };
+}
+
+/**
+ * E4d: tick labels that meet at a panel's lower left corner (the x axis' first label and the y axis' lowest): the y
+ * label is left out, as matplotlib's `prune`.
+ */
+function parted(items: readonly DisplayItem[], panels: readonly ChartPanel[], measure: Measure): DisplayItem[] {
+  const drop = new Set<number>();
+  for (const p of panels) {
+    const xs: Rect[] = [];
+    const ys: [number, Rect][] = [];
+    items.forEach((it, i) => {
+      if (it.k !== 'text' || it.rotate || !it.text.trim()) return;
+      if (it.align === 'center' && it.baseline === 'top' && it.y >= p.y + p.h - TOL && it.y <= p.y + p.h + 16 && inX(p, it.x) && it.x <= p.x + p.w / 2) xs.push(textBox(it, measure));
+      else if (it.align === 'right' && it.baseline === 'middle' && it.x <= p.x + TOL && it.x >= p.x - 16 && inY(p, it.y) && it.y >= p.y + p.h / 2) ys.push([i, textBox(it, measure)]);
+    });
+    for (const [i, b] of ys) if (xs.some((x) => meets(x, b))) drop.add(i);
+  }
+  return drop.size ? items.filter((_, i) => !drop.has(i)) : (items as DisplayItem[]);
 }

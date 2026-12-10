@@ -42,14 +42,30 @@ function strokes(items: readonly DisplayItem[], keep: (it: DisplayItem & { k: 'p
 const near = (a: number, b: number) => Math.abs(a - b) < 0.6;
 const onRect = (it: DisplayItem, p: ChartPanel) => it.k === 'rect' && near(it.x, p.x) && near(it.y, p.y) && near(it.w, p.w) && near(it.h, p.h);
 
-test('without look fields every golden chart gives today\'s figure (its list with the legend)', () => {
+/**
+ * E4d: where today's legend covers a text (tick labels, `end-point line`, `fit`) or data while a corner is free of
+ * both, the figure moves it there, or above the plots; where the x axis' first tick label meets the y axis' lowest, the
+ * y one is left out. Every other golden chart is today's figure.
+ */
+const E4D_MOVED: Record<string, string> = {
+  'inl-owner-all': 'the legend covered the band: bottom left, free',
+  'bits-error': 'the legend covered the run dots: a free corner',
+  'hist-owner-all': 'the y tick 0 met the x tick −1.0 at the corner',
+  'adc-hist-narrow': 'the legend covered the y tick labels: above',
+  'adc-trans-narrow': 'the legend covered the y tick labels and "end-point line": above',
+  'driftfit-model': 'the legend covered the run labels and "tRef": above',
+  'driftfit-aux': 'the legend covered "fit": bottom left',
+};
+
+test('without look fields every golden chart gives today\'s figure (its list with the legend), but where E4d moved it', () => {
   for (const g of goldenCases()) {
     if (!g.input) continue;
     const fi = withFrame(g.input(), { ownLegend: false });
     const inp = fi.input as { width: number; height: number };
     const now = lookChart(fi, inp.width, inp.height);
     const before = listWithLegend(chartOf(fi), th, (fi.input as FrameInput).style);
-    assert.equal(text(now.list), text(before), g.name);
+    if (E4D_MOVED[g.name]) assert.notEqual(text(now.list), text(before), `${g.name}: ${E4D_MOVED[g.name]}`);
+    else assert.equal(text(now.list), text(before), g.name);
   }
 });
 

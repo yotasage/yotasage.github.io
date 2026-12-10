@@ -5,9 +5,10 @@
  * input's own arrays (`src` names them), so the script plots the numbers, not the pixels. Left out as a figure leaves
  * them: the hover line and the pointer's highlights; the pick stays as the chart draws it (a line in the accent).
  */
-import { dnlBins, LIMIT_DASH, limitOf, range, residuals, resultsList, TICK_PX, type ResultsInput, type ResultsSeries } from '../../chart/results';
+import { carryLabelPlace, dnlBins, LIMIT_DASH, limitOf, range, residuals, resultsLayout, resultsList, TICK_PX, type ResultsInput, type ResultsSeries } from '../../chart/results';
 import { breaksOf, frameOf, legendOf, notesOf, panelOf, pick, prefixed, SeriesSink, where, type PyExtras } from './common';
 import type { PyBand, PyBars, PyErrorbar, PyFigure, PyHline, PyLine, PyPanel, PyPoints, PyText, PyVline } from './types';
+import { carryTexts } from '../../plot/fitText';
 
 const finite = Number.isFinite;
 const LABEL = 10.5;
@@ -115,13 +116,17 @@ export function resultsSpec(input: ResultsInput, extra: PyExtras = {}): PyFigure
     const cm = input.carries ?? [];
     if (cm.length) {
       const fy = (px: number) => px / main.h;
+      const lay = resultsLayout(input.kind, input.width, input.height, input.series, input.guides, input.view);
       const tri = cm.filter((m) => m.code >= main.x0 && m.code <= main.x1);
       if (tri.length) sink.add<PyPoints>(p, 'carry', { colour: th.ink2, marker: 'triangle', markerSize: 3, alpha: 0.75 }, { kind: 'points', x: tri.map((m) => m.code), y: tri.map((m) => (m.dnl >= 0 ? fy(5) : 1 - fy(5))), yAxes: true });
       const mcCode = mc >= 0 ? s.stepCode[mc] : NaN;
       if (w.carry) for (const m of tri) {
         if (!m.label || m.code === mcCode) continue;
         const up = m.dnl >= 0;
-        sink.add<PyText>(p, 'carry', { colour: th.ink2 }, { kind: 'text', text: w.carry(m), x: m.code, y: up ? fy(11) : 1 - fy(11), frame: 'xdata', ha: 'center', va: up ? 'bottom' : 'top', size: 10, bold: true });
+        // E4d: hung from the guide line it would sit on, 3 pt clear of it (chart/results.ts' carryLabelPlace).
+        const at = carryLabelPlace(lay, input.guides, input.kind, up);
+        const place = at.line !== null ? { y: at.line, frame: 'data' as const, dy: up ? 3 : -3 } : { y: up ? fy(at.off) : 1 - fy(at.off), frame: 'xdata' as const };
+        sink.add<PyText>(p, 'carry', { colour: th.ink2 }, { kind: 'text', text: w.carry(m), x: m.code, ...place, ha: 'center', va: up ? 'bottom' : 'top', size: 10, bold: true });
       }
     }
     if (mc >= 0 && finite(s.dnl[mc])) {
@@ -129,9 +134,10 @@ export function resultsSpec(input: ResultsInput, extra: PyExtras = {}): PyFigure
       const mark = cm.find((m) => m.code === s.stepCode[mc]);
       const bit = mark && w.carry ? ` (${w.carry(mark)})` : '';
       const right = s.stepCode[mc] > (main.x0 + main.x1) / 2;
+      const texts = carryTexts(w.majorCarry, s.stepPrev[mc], s.stepCode[mc], bit);
       const below = s.dnl[mc] < 0;
       sink.add<PyText>(p, 'major', { colour: th.accent }, {
-        kind: 'text', text: `${w.majorCarry} ${s.stepPrev[mc]}→${s.stepCode[mc]}${bit}`, x: s.stepCode[mc] + (right ? -0.35 : 0.35), y: 0, frame: 'data',
+        kind: 'text', text: texts[0], alt: texts.slice(1), x: s.stepCode[mc] + (right ? -0.35 : 0.35), y: 0, frame: 'data',
         dx: right ? -3 : 3, dy: below ? 4 : -4, ha: right ? 'right' : 'left', va: below ? 'bottom' : 'top', size: LABEL, bold: true,
       });
     }

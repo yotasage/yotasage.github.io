@@ -55,6 +55,17 @@ export function checkCase(k, J, E, hostile) {
     if (view?.x) ok(close(ax.xlim[0], view.x[0]) && close(ax.xlim[1], view.x[1]), `${k.name} ${p.id}: the view's x is not applied`);
     if (view?.y) ok(close(ax.ylim[0], view.y[0]) && close(ax.ylim[1], view.y[1]), `${k.name} ${p.id}: the view's y is not applied`);
   });
+  // E4c: turned y labels never touch, and stay in the figure; a colour bar's labels never overlap.
+  const meet = (a, b) => a[0] < b[2] - 0.5 && b[0] < a[2] - 0.5 && a[1] < b[3] - 0.5 && b[1] < a[3] - 0.5;
+  const inFig = (b) => b[0] >= -0.5 && b[1] >= -0.5 && b[2] <= J.figPx[0] + 0.5 && b[3] <= J.figPx[1] + 0.5;
+  const yl = J.axes.map((a) => a.ylabelBox).filter(Boolean);
+  yl.forEach((b, i) => {
+    ok(inFig(b), `${k.name}: a y label ${b} is outside the figure`);
+    for (const c of yl.slice(i + 1)) ok(!meet(b, c), `${k.name}: y labels ${b} and ${c} touch`);
+  });
+  n.ylabels = yl.length;
+  for (const bar of J.bars ?? []) bar.forEach((b, i) => bar.slice(i + 1).forEach((c) => ok(!meet(b, c), `${k.name}: colour bar labels ${b} and ${c} overlap`)));
+  n.bars = (J.bars ?? []).length;
   if (spec.panels[0]?.title) ok(J.title === shown(spec.panels[0].title), `${k.name}: title "${J.title}"`);
   // The legend: its texts, and its box over no data drawn.
   const wantLegend = !spec.legend ? [] : spec.panels.flatMap((p) => p.series.filter((s) => s.label !== null).map((s) => shown(s.label))).sort();
@@ -63,6 +74,12 @@ export function checkCase(k, J, E, hostile) {
   const L = J.legend?.box;
   n.outside = !!J.legend?.outside;
   if (L) ok(L[0] >= -0.5 && L[1] >= -0.5 && L[2] <= J.figPx[0] + 0.5 && L[3] <= J.figPx[1] + 0.5, `${k.name}: the legend ${L} is not inside the figure ${J.figPx}`);
+  // E4d: an automatic legend over no text: tick labels in view, axis labels, titles, the chart's texts, the notes.
+  if (L && !spec.legend?.keep) {
+    const hit = (J.textBoxes ?? []).filter((b) => b[0] < L[2] - 0.5 && b[2] > L[0] + 0.5 && b[1] < L[3] - 0.5 && b[3] > L[1] + 0.5);
+    ok(hit.length === 0, `${k.name}: the legend ${L} covers ${hit.length} texts (${JSON.stringify(hit[0])})`);
+    n.texts = (J.textBoxes ?? []).length;
+  }
   for (const a of J.artists) {
     if (!a.px) continue;
     n.points += a.px.length / 2;
@@ -186,7 +203,18 @@ export function checkCase(k, J, E, hostile) {
         sameArr(a.bounds, s.bounds, `${what} bounds`);
       } else if (s.kind === 'text') {
         const a = arts[0];
-        ok(a.text === shown(s.text) && close(a.xy[0], s.x) && close(a.xy[1], s.y), `${what}: "${a.text}" at ${a.xy}, expected "${shown(s.text)}" at ${s.x}, ${s.y}`);
+        // E4c: a text with shorter forms (the major carry note) may be one of them, inside its panel.
+        const forms = [s.text, ...(s.alt ?? [])].map(shown);
+        // E4d: a text in a panel corner (fit_corner) may be in any of the four, clear of data.
+        const corner = s.frame === 'axes' && [0, 1].includes(s.x) && [0, 1].includes(s.y);
+        const at = corner ? [0, 1].some((v) => close(a.xy[0], v)) && [0, 1].some((v) => close(a.xy[1], v)) : close(a.xy[0], s.x) && close(a.xy[1], s.y);
+        ok(forms.includes(a.text) && at, `${what}: "${a.text}" at ${a.xy}, expected "${shown(s.text)}" at ${s.x}, ${s.y}`);
+        if (corner) n.corners = (n.corners ?? 0) + 1;
+        if (s.alt?.length) {
+          const ax = J.axes[a.axes]?.box;
+          ok(ax && a.box && a.box[0] >= ax[0] - 0.5 && a.box[2] <= ax[2] + 0.5, `${what}: "${a.text}" ${a.box} runs out of its panel ${ax}`);
+          n.fitted = (n.fitted ?? 0) + 1;
+        }
         ok(hex(a.color) === hex(s.look.colour), `${what}: colour`);
         n.values += 2;
       }

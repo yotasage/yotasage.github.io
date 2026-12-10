@@ -132,6 +132,8 @@ export interface PyText extends SeriesBase {
   va: 'top' | 'center' | 'bottom';
   size: number;
   bold?: boolean;
+  /** E4c: shorter forms, in order, for when `text` fits its panel on neither side of its point (fitText.ts' fitSide). */
+  alt?: readonly string[];
 }
 
 /** P6b-1: shaded y ranges across the panel (`y0[i]`…`y1[i]`). */

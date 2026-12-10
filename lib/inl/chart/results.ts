@@ -8,6 +8,7 @@
 import { linearTicks, prefixedAxisLabel } from '../../plotter/ticks';
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
 import type { LinearityTable } from '../linearityTypes';
+import { carryTexts, fitSide, pastLines } from '../plot/fitText';
 import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput } from '../plot/frame';
 import type { CarryMark, PolyOverlay } from './arch';
 import { font, type ChartTheme } from './theme';
@@ -119,6 +120,21 @@ export interface Guides {
 export function limitOf(guides: Guides, kind: string): number {
   const v = kind === 'inl' || kind === 'runs' || kind === 'logs' || kind === 'pair' || kind === 'updown' ? guides.inlLimit : kind === 'dnl' || kind === 'hist' ? guides.dnlLimit : null;
   return typeof v === 'number' && v > 0 ? v : NaN;
+}
+
+/**
+ * E4d: where a carry's bit name sits: 11 px from the plot's bottom (`up`, a step up) or top edge, or, when that is on a
+ * guide line, just past the line it would sit on (fitText.ts' pastLines; `line`: that guide's value, so every writer
+ * hangs the name from the line itself, 3 px or pt clear of it), within the plot's half. The Python and TikZ specs ask
+ * the same.
+ */
+export function carryLabelPlace(L: Pick<ResultsLayout, 'plotH' | 'y0' | 'y1'>, guides: Guides, kind: string, up: boolean): { off: number; line: number | null } {
+  const lim = limitOf(guides, kind);
+  const vals = [...(guides.half ? [0.5, -0.5] : []), ...(guides.one ? [1, -1] : []), ...(Number.isFinite(lim) ? [lim, -lim] : [])].filter((g) => g > L.y0 && g < L.y1);
+  const dist = (g: number) => ((up ? g - L.y0 : L.y1 - g) / (L.y1 - L.y0)) * L.plotH;
+  const off = pastLines(11, 12, vals.map(dist), 3, L.plotH / 2);
+  const line = off === 11 ? null : (vals.find((g) => Math.abs(dist(g) + 3 - off) < 1e-9) ?? null);
+  return { off, line };
 }
 
 /** The limit line's dash, so it reads apart from the ±0.5 and ±1 guides. */
@@ -535,7 +551,9 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
       if (m.label && w.carry) {
         if (showCarries) carryLabels.push(`${m.code}:${w.carry(m)}`);
         if (m === mcMark) continue;
-        T.put(inner, 'carry', textItem(w.carry(m), x, up ? L.plotY + L.plotH - 11 : L.plotY + 11, font(th.sans, 10, '600'), th.ink2, 'center', up ? 'bottom' : 'top'));
+        const at = carryLabelPlace(L, input.guides, input.kind, up);
+        const ty = at.line !== null ? Y(at.line) + (up ? -3 : 3) : up ? L.plotY + L.plotH - at.off : L.plotY + at.off;
+        T.put(inner, 'carry', textItem(w.carry(m), x, ty, font(th.sans, 10, '600'), th.ink2, 'center', up ? 'bottom' : 'top'));
       }
     }
     if (tri.length) T.put(inner, 'carry', { k: 'markers', shape: 'triangle', xy: Float64Array.from(tri), size: 3, color: th.ink2, alpha: 0.75 });
@@ -544,9 +562,15 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
       T.put(inner, 'major', { k: 'rect', x: x - half, y: Math.min(y0, Y(s.dnl[mc])), w: 2 * half, h: Math.abs(Y(s.dnl[mc]) - y0), fill: th.accent, alpha: 0.85 });
       // The words on the other side of the zero line from the bar.
       const below = s.dnl[mc] < 0;
-      const tx = x > L.plotX + L.plotW / 2 ? x - half - 3 : x + half + 3;
+      // E4c: on the side away from the plot's middle when it fits, else on the other side, else shorter (the legend
+      // names the bar): estimated at 0.62 em, more than any of the fonts' bold digits and letters.
       const bit = mcMark && w.carry ? ` (${w.carry(mcMark)})` : '';
-      T.put(inner, 'major', textItem(`${w.majorCarry} ${s.stepPrev[mc]}→${s.stepCode[mc]}${bit}`, tx, below ? y0 - 4 : y0 + 4, font(th.sans, 10.5, '600'), th.accent, x > L.plotX + L.plotW / 2 ? 'right' : 'left', below ? 'bottom' : 'top', { maxWidth: L.plotW / 2 }));
+      const prefer = x > L.plotX + L.plotW / 2 ? 'left' : 'right';
+      const room = { left: x - half - 3 - L.plotX - 2, right: L.plotX + L.plotW - 2 - (x + half + 3) };
+      const fit = fitSide(carryTexts(w.majorCarry, s.stepPrev[mc], s.stepCode[mc], bit), prefer, room, (t) => t.length * 10.5 * 0.62);
+      const tx = fit.side === 'left' ? x - half - 3 : x + half + 3;
+      const same = fit.side === prefer && fit.text.length === carryTexts(w.majorCarry, s.stepPrev[mc], s.stepCode[mc], bit)[0].length;
+      T.put(inner, 'major', textItem(fit.text, tx, below ? y0 - 4 : y0 + 4, font(th.sans, 10.5, '600'), th.accent, fit.side === 'left' ? 'right' : 'left', below ? 'bottom' : 'top', { maxWidth: same ? L.plotW / 2 : Math.max(10, room[fit.side]) }));
     }
     hline(inner, L, y0, th.axis, 1.5);
     if (err.length) T.put(inner, 'bars', { k: 'path', xy: Float64Array.from(err), segments: true, stroke: { color: th.ink, width: 1 } });

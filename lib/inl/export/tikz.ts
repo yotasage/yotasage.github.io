@@ -16,8 +16,9 @@ import { colourHex6, parseColour, texText } from '../../plotter/escape';
 import type { SetupLayout } from '../../plotter/exportPresets';
 import type { MarkerShape } from '../../plotter/types';
 import { NOTE_LOOK } from '../plot/annotate';
+import { cornerText, fitSide } from '../plot/fitText';
 import type { PyFigure, PyLook, PyNote, PyPanel, PySeries } from './pyspec/types';
-import { barTick, textWidth, texNum, texPlan, type AxisTicks, type LegendPlan, type PanelPlan, type TexPlan, type TexScale } from './tikzLayout';
+import { barTick, covered, textWidth, texNum, texPlan, type AxisTicks, type LegendPlan, type PanelPlan, type TexPlan, type TexScale } from './tikzLayout';
 
 /** Rows of data a document holds inline; past it every table goes to a `.dat` file (pdflatex's memory). */
 export const INLINE_LIMIT = 20_000;
@@ -270,26 +271,54 @@ function seriesText(D: Ctx, s: PySeries, p: PyPanel): void {
       break;
     }
     case 'text': {
-      const at = s.frame === 'data' ? cs(s.x, s.y) : s.frame === 'axes' ? `(rel axis cs:${texNum(s.x)},${texNum(s.y)})` : `({axis cs:${texNum(xOf(s.x))},${texNum(y0)}} |- {rel axis cs:0,${texNum(s.y)}})`;
-      // A text that would run out of the panel on its side goes to the other side of its point.
+      let at = s.frame === 'data' ? cs(s.x, s.y) : s.frame === 'axes' ? `(rel axis cs:${texNum(s.x)},${texNum(s.y)})` : `({axis cs:${texNum(xOf(s.x))},${texNum(y0)}} |- {rel axis cs:0,${texNum(s.y)}})`;
+      // A text that would run out of the panel on its side goes to the other side of its point, else (E4c) a shorter
+      // form of it does (fitText.ts' fitSide, as the drawn chart and the Python script).
       let ha = s.ha;
       let dx = s.dx ?? 0;
+      let text = s.text;
       const box = D.plan.panels.find((q) => q.p.id === p.id)?.box;
       if (box && ha !== 'center') {
         const [a, b] = p.xLim;
         const fx = s.frame === 'axes' ? s.x : p.xLog ? Math.log10(s.x / a) / Math.log10(b / a) : (s.x - a) / (b - a);
-        const x = fx * box.w + dx * S.k;
-        const tw = textWidth(s.text, s.size * S.k);
-        const over = (h: string, xx: number) => (h === 'left' ? Math.max(0, xx + tw - box.w) : Math.max(0, tw - xx));
-        const flipped = ha === 'left' ? 'right' : 'left';
-        if (over(ha, x) > 0 && over(flipped, fx * box.w - dx * S.k) < over(ha, x)) {
-          ha = flipped;
+        const px = fx * box.w;
+        const off = Math.abs(dx * S.k);
+        // A text with ha 'right' is left of its point.
+        const fit = fitSide([s.text, ...(s.alt ?? [])], ha === 'right' ? 'left' : 'right', { left: px - off, right: box.w - px - off }, (t) => textWidth(t, s.size * S.k) * (s.bold ? 1.08 : 1));
+        text = fit.text;
+        if ((fit.side === 'left') !== (ha === 'right')) {
+          ha = ha === 'left' ? 'right' : 'left';
           dx = -dx;
         }
       }
-      const shift = [...(dx ? [`xshift=${pt(dx * S.k)}`] : []), ...(s.dy ? [`yshift=${pt(s.dy * S.k)}`] : [])];
-      const o = [`anchor=${anchorOf(ha, s.va)}`, 'inner sep=0pt', `text=${c.name}`, `font=${font(s.size * S.k, s.bold)}`, ...shift, ...opacity(s.look, c.alpha)];
-      D.texts.push(head, `\\node[${o.join(', ')}] at ${at} {${texText(s.text)}};`);
+      // E4d: a text in a corner of its panel goes to the first corner where it covers no data (as Python's
+      // fit_corner), else stays on a backing of white.
+      let va = s.va;
+      let dy = s.dy ?? 0;
+      let backed = false;
+      if (box && cornerText(s)) {
+        const tw = (1.15 * textWidth(text, s.size * S.k) * (s.bold ? 1.08 : 1)) / box.w;
+        const th = (1.4 * s.size * S.k) / box.h;
+        const ox = Math.abs(dx * S.k) / box.w;
+        const oy = Math.abs(dy * S.k) / box.h;
+        const rect = (cx: number, cy: number): [number, number, number, number] => {
+          const x0 = cx === 1 ? 1 - ox - tw : ox;
+          const y0 = cy === 1 ? 1 - oy - th : oy;
+          return [x0, y0, x0 + tw, y0 + th];
+        };
+        const order: [number, number][] = [[s.x, s.y], ...([[1, 1], [0, 1], [1, 0], [0, 0]] as [number, number][]).filter(([a, b]) => a !== s.x || b !== s.y)];
+        const free = order.find(([a, b]) => !covered(p, rect(a, b)));
+        if (free) {
+          at = `(rel axis cs:${free[0]},${free[1]})`;
+          ha = free[0] === 1 ? 'right' : 'left';
+          va = free[1] === 1 ? 'top' : 'bottom';
+          dx = (free[0] === 1 ? -1 : 1) * Math.abs(dx);
+          dy = (free[1] === 1 ? -1 : 1) * Math.abs(dy);
+        } else backed = true;
+      }
+      const shift = [...(dx ? [`xshift=${pt(dx * S.k)}`] : []), ...(dy ? [`yshift=${pt(dy * S.k)}`] : [])];
+      const o = [`anchor=${anchorOf(ha, va)}`, backed ? 'inner sep=1pt, fill=white, fill opacity=0.85, text opacity=1' : 'inner sep=0pt', `text=${c.name}`, `font=${font(s.size * S.k, s.bold)}`, ...shift, ...opacity(s.look, c.alpha)];
+      D.texts.push(head, `\\node[${o.join(', ')}] at ${at} {${texText(text)}};`);
       break;
     }
   }
@@ -316,6 +345,7 @@ function meshAxisOpts(D: Ctx, s: Extract<PySeries, { kind: 'mesh' }>): string[] 
   });
   const ink = D.C.of(D.fig.frame.ink2, '#526075', 'frameinktwo').name;
   const axis = D.C.of(D.fig.look?.frame ? D.fig.frame.ink : D.fig.frame.axis, '#8a93a3', 'frameaxis').name;
+  const q = D.plan.panels.find((pp) => pp.p.series.includes(s));
   return [
     `colormap={map${s.id.replace(/[^A-Za-z0-9]/g, '')}}{${keys.join(' ')}}`,
     'colormap access=piecewise constant',
@@ -323,8 +353,16 @@ function meshAxisOpts(D: Ctx, s: Extract<PySeries, { kind: 'mesh' }>): string[] 
     `point meta max=${texNum(hi)}`,
     'colorbar',
     `colorbar shift/.style={xshift=${pt(D.plan.bar.gap)}}`,
-    `colorbar style={width=${pt(D.plan.bar.w)}, scaled ticks=false, ytick={${s.bar.ticks.map(texNum).join(',')}}, yticklabels={${s.bar.ticks.map((v) => `{${texText(barTick(v))}}`).join(',')}}, ${s.bar.label ? `ylabel={${texText(s.bar.label)}}, ` : ''}tick label style={font=${font(S.fs)}, text=${ink}}, label style={font=${font(S.ls)}, text=${ink}}, axis line style={draw=${axis}, line width=${pt(S.lf)}}, tick style={draw=${axis}}}`,
+    `colorbar style={width=${pt(D.plan.bar.w)}, scaled ticks=false, ${barTicks(s.bar.ticks, q?.barOut ?? false)}, ${s.bar.label && (q?.barLabel ?? true) ? `ylabel={${texText(s.bar.label)}}, ` : ''}tick label style={font=${font(S.fs)}, text=${ink}}, label style={font=${font(S.ls)}, text=${ink}}, axis line style={draw=${axis}, line width=${pt(S.lf)}}, tick style={draw=${axis}}}`,
   ];
+}
+
+/** E4c: the colour bar's ticks and labels; `out`: the two end labels outside the bar's ends (it is too short for them). */
+function barTicks(ticks: readonly number[], out: boolean): string {
+  const label = (v: number) => `{${texText(barTick(v))}}`;
+  if (!out) return `ytick={${ticks.map(texNum).join(',')}}, yticklabels={${ticks.map(label).join(',')}}`;
+  const [lo, hi] = [Math.min(...ticks), Math.max(...ticks)];
+  return `ytick={${texNum(lo)}}, yticklabels={${label(lo)}}, yticklabel style={anchor=north west}, extra y ticks={${texNum(hi)}}, extra y tick labels={${label(hi)}}, extra y tick style={yticklabel style={anchor=south west}}`;
 }
 
 /** Options of one axis direction: limits, scale, ticks and their labels. */
@@ -351,7 +389,10 @@ function axisOpts(D: Ctx, q: PanelPlan, legend: LegendPlan | null): string[] {
   if (p.xLim[0] > p.xLim[1]) o.push('x dir=reverse');
   if (p.yLim[0] > p.yLim[1]) o.push('y dir=reverse');
   if (q.xLabel && p.xLabel) o.push(`xlabel={${texText(p.xLabel)}}`);
-  if (p.yLabel) o.push(`ylabel={${texText(p.yLabel)}}`);
+  // E4c: a y label in two lines or smaller, where the panels of its column are short (tikzLayout's fitStack).
+  const yl = q.yLab;
+  if (p.yLabel && yl && yl.lines.length === 1 && Math.abs(yl.size - D.S.ls) < 1e-9) o.push(`ylabel={${texText(p.yLabel)}}`);
+  else if (p.yLabel && yl) o.push(`ylabel={${yl.lines.map(texText).join('\\\\')}}`, `ylabel style={align=center, font=${font(yl.size)}}`);
   if (p.title) o.push(`title={${texText(p.title)}}`);
   if (p.yCategories) o.push('xmajorgrids=false', 'ymajorgrids=false', 'xminorgrids=false', 'yminorgrids=false');
   const mesh = p.series.find((s) => s.kind === 'mesh');

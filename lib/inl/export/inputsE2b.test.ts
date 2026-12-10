@@ -6,7 +6,7 @@
 // (i18nRegister/inlLater) are registered here and E2a's hashes were recorded without them.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import '../../ui/i18nRegister/inl';
@@ -56,7 +56,11 @@ test('E2b: every comparison, architecture, drift, Sweep and settling kind, built
   const got = await e2bHashes(moved, t, async (name, size, build) => sha(await (await figureBlob({ size, build }, 'svg', name)).text()));
   assert.equal(Object.keys(got).length, 88);
   assert.deepEqual(Object.keys(got).sort(), Object.keys(BEFORE_E2B).sort(), 'the same cases as recorded');
-  assert.deepEqual(Object.keys(got).filter((k) => got[k] !== BEFORE_E2B[k]), [], 'every Default SVG as before the move');
+  const differ = Object.keys(got).filter((k) => got[k] !== BEFORE_E2B[k]);
+  // E4d moved the common mode's note and the bit names on purpose: INL_INPUTS_WRITE=1 records the hashes again.
+  if (process.env.INL_INPUTS_WRITE === '1') writeFileSync(join(root, 'lib', 'inl', 'export', 'inputs-svg-e2b.json'), `${JSON.stringify(got, null, 1)}\n`);
+  if (process.env.INL_INPUTS_WRITE === '1') console.log(`inputs-svg-e2b.json: ${differ.join(', ')}`);
+  assert.deepEqual(process.env.INL_INPUTS_WRITE === '1' ? [] : differ, [], 'every Default SVG as before the move');
   const none = Object.keys(got).filter((k) => got[k] === 'none');
   assert.deepEqual(none, ['arch/A − B/allan/plain', 'arch/A − B/allan-5/plain', 'arch/A − B/allan/all', 'arch/A − B/allan-5/all'], 'only the pair has no Averaging chart');
   assert.deepEqual(progress.slice(0, 4).map((p) => `${p.done}/${p.of}`), ['0/3', '1/3', '2/3', '3/3'], 'the Sweep passes its progress on');
