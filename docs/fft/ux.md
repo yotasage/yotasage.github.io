@@ -106,6 +106,15 @@ examples as cards with their spectra's thumbnails (12-bit ADC first, one click a
 "Files stay on this device". The title bar's **Start** shows it over the work; Continue or Escape goes back unchanged.
 An open from an empty page is the page's start, not an undo entry (Undo has no empty page to go back to; Start does).
 
+As built in X1b-2 ([notes-X1b-2.md](notes-X1b-2.md)): files dropped anywhere on the page open through the same opener;
+while files are dragged over a place that does not take them itself, an overlay says "Drop to open" (the start screen's
+zone and Data & Setup's box show their own state and keep their drops, so nothing opens twice). Ctrl+V (Cmd+V) outside
+text fields, menus and dialogs opens a pasted file, or pasted text of three lines or more with a digit (the plotter's
+rule; anything else is left alone). Ctrl+O (Cmd+O) opens the page's file chooser; its browser default is always
+prevented, and in a field, menu or dialog, or under the Theory tab, it does nothing. Paste data on the start screen
+reads the clipboard first and opens data of two lines or more with a digit; denied, missing or anything else opens the
+text box, with no browser error shown.
+
 ## 7. Touch (U5)
 
 The plotter's §10: two fingers pan and pinch (axis-locked within 20°), one finger the active tool, long press places

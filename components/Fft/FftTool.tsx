@@ -33,6 +33,8 @@ import { useFftData, useWorkerLost } from './useFftData';
 import { useFftSession } from './useFftSession';
 import { useSavedSetups } from './useSavedSetups';
 import { useFftOpen } from './useFftOpen';
+import { useOpenAnywhere } from './useOpenAnywhere';
+import { OPEN_ACCEPT } from '../../lib/fft/data/open';
 import { useFftReceive } from './useFftReceive';
 import { preloadSceneWhenIdle } from './useScene';
 import { HeadlineStrip, LostNotice, preloadHeadlineStrip, preloadStartScreen, StartScreen, StripSlot, TheoryView } from './lazy';
@@ -153,6 +155,10 @@ export default function FftTool({ references }: FftToolProps) {
     expandSetupSection('datasets');
     window.dispatchEvent(new Event(PASTE_OPEN));
   }, []);
+  // X1b-2: drop anywhere (with its overlay), paste outside fields and Ctrl+O (the page's own file input).
+  const dropRef = useRef<HTMLDivElement | null>(null);
+  const pickRef = useRef<HTMLInputElement | null>(null);
+  useOpenAnywhere(dropRef, pickRef, { onFiles: onStartFiles, onText: open.onPasteText });
 
   const dismiss = t('fft.wait.dismiss');
   // data-* on the shell: the analysis shown, for the harness (O1d-1: a received record against the same file opened here).
@@ -220,6 +226,22 @@ export default function FftTool({ references }: FftToolProps) {
             />
           )}
           <FftWaitBar />
+          <div ref={dropRef} className={styles.dropAll} hidden aria-hidden="true" data-testid="fft-drop-all">
+            <p>{t('fft.shell.dropAll')}</p>
+          </div>
+          <input
+            ref={pickRef}
+            type="file"
+            multiple
+            accept={OPEN_ACCEPT}
+            hidden
+            data-testid="fft-open-file"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = '';
+              if (files.length) onStartFiles(files);
+            }}
+          />
         </>
       }
       regions={(hosts) => {
@@ -269,6 +291,7 @@ export default function FftTool({ references }: FftToolProps) {
                 onContinue={onContinue}
                 onFiles={onStartFiles}
                 onPaste={onStartPaste}
+                onText={open.onPasteText}
                 onExample={onStartExample}
                 recent={startRecent}
               />

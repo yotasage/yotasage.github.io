@@ -8,8 +8,10 @@
 // picked; the perf fixture's 40 MB WAV (held only by the worker) survives a reload and opens from the list; Remove and
 // Clear all; a hostile `recent` or `files` record is skipped or said and forgotten; without IndexedDB the list says
 // nothing is kept; 13 files keep 12; Norwegian words and 390 px with a list.
+// X1b-2: opening from anywhere (drop, paste, Ctrl+O, Paste data reading the clipboard) in ui-start-open.mjs.
 import { check, closeArea, idle, openArea, SHELL, shell, startExample, stored, waitFor } from './ui-lib.mjs';
 import { perfFixtures } from './fixtures/perf.mjs';
+import { runStartOpen } from './ui-start-open.mjs';
 
 const A = 'start';
 const START = '[data-testid=fft-start]';
@@ -385,4 +387,5 @@ export async function runStart(browser, base) {
   await noStorage(browser, base);
   await thirteen(browser, base);
   await recentNbPhone(browser, base);
+  await runStartOpen(browser, base);
 }

@@ -4,6 +4,8 @@ export const en = {
   // X1b-1a: the title bar's Start button (the start screen over the work; Continue or Escape goes back).
   'fft.shell.start': 'Start',
   'fft.shell.startTitle': 'Start screen: open a file, paste data or an example',
+  // X1b-2: the overlay while files are dragged over the page (components/Fft/useOpenAnywhere.ts).
+  'fft.shell.dropAll': 'Drop to open',
   'fft.shell.right': 'Results',
   'fft.shell.dock': 'Dock: harmonics, spurs, window figures, Compare and cursors',
   'fft.shell.toolbar': 'Plot toolbar',

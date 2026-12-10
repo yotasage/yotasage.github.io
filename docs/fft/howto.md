@@ -5,10 +5,15 @@ starts with the notes on the plot (U8d-2b).
 
 ## Starting
 
-The first time you open the tool it shows the start screen. **Open files…** picks files (or drop them on the dashed
-box), **Paste data** opens a box in Data & Setup for numbers copied from a spreadsheet or a text file, and each example
+The first time you open the tool it shows the start screen. **Open files…** picks files, **Paste data** opens the numbers you
+copied from a spreadsheet or a text file (if the browser does not let the page read the clipboard, it opens a box in
+Data & Setup to paste them into), and each example
 card opens a synthetic signal with a known answer and analyses it at once. The line under the cards lists the files the
 tool reads. Your files are read in this browser and never leave your device.
+
+You can also open files from anywhere on the page, start screen or not: drop them anywhere (the page says "Drop to
+open"), press **Ctrl+O** (Cmd+O on a Mac) to pick them, or press **Ctrl+V** to paste copied numbers or a copied file.
+In a text field Ctrl+V pastes into the field as usual.
 
 When you come back, your last session opens as you left it, large files too (they are read again, with the wait shown).
 **Start** in the title bar shows the start screen again over your work: **Continue where you left off** (or Escape)

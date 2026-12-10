@@ -22,8 +22,10 @@ export interface StartScreenProps {
   onContinue: () => void;
   /** Files dropped on the screen or picked with Open (read through the page's opener: its wait, Cancel and fixes). */
   onFiles: (files: File[]) => void;
-  /** Opens the paste text box of Data & Setup. */
+  /** Opens the paste text box of Data & Setup (when the clipboard cannot be read or holds no data). */
   onPaste: () => void;
+  /** X1b-2: data-like text read from the clipboard, opened through the page's opener. */
+  onText: (text: string) => void;
   onExample: (id: BuiltinPresetId) => void;
   /** X1b-1b: the page's storage and reader for the recent files (notes-X1a.md §4), between the drop zone and the examples. */
   recent?: StartRecent;
@@ -66,6 +68,19 @@ export default function StartScreen(p: StartScreenProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [over, onContinue]);
 
+  // X1b-2: Paste data reads the clipboard first (the plotter's); denied, missing or no data: today's text box, with no
+  // browser error shown.
+  const paste = async () => {
+    let text = '';
+    try {
+      text = (await navigator.clipboard?.readText?.()) ?? '';
+    } catch {
+      // Not allowed: the text box (where Ctrl+V works).
+    }
+    if (/\d/.test(text) && text.trim().split(/\r?\n/).length >= 2) p.onText(text);
+    else p.onPaste();
+  };
+
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -101,7 +116,7 @@ export default function StartScreen(p: StartScreenProps) {
             <button type="button" className={styles.primary} onClick={() => fileRef.current?.click()} data-testid="fft-start-open">
               {t('fft.start.open')}
             </button>
-            <button type="button" className={styles.secondary} onClick={p.onPaste} data-testid="fft-start-paste">
+            <button type="button" className={styles.secondary} onClick={() => void paste()} data-testid="fft-start-paste">
               {t('fft.start.paste')}
             </button>
           </div>

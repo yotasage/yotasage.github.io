@@ -760,6 +760,34 @@
 }
 
 /* The stage before the first result (U1c-1): the words in the middle of the plot's place. */
+/* X1b-2: the overlay while files are dragged over the page (components/Fft/useOpenAnywhere.ts shows and hides it;
+   it never takes the drop itself). */
+.dropAll {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--pl-accent) 10%, transparent);
+  outline: 3px dashed var(--pl-accent);
+  outline-offset: -10px;
+}
+.dropAll[hidden] {
+  display: none;
+}
+.dropAll p {
+  margin: 0;
+  padding: var(--pl-space-3) var(--pl-space-4);
+  border: 1px solid var(--pl-accent);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font-size: var(--pl-text-head);
+  font-weight: 600;
+  box-shadow: var(--pl-shadow-tab);
+}
+
 .firstWait {
   display: grid;
   flex: 1 1 0;

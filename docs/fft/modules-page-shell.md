@@ -26,6 +26,10 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   holds no session (`hasSession`). `fft-first` ("Analysing…") shows only while a listed dataset waits for its result.
   X1b-1b: the start screen's `recent` prop (`kv`, `keep` = `referencedDatasetIds`, `onOpen` = useFftOpen
   `onOpenRecent`); a file's first result gives its recent entry a thumbnail (`useKeptFiles().thumb`).
+  X1b-2 ([notes-X1b-2.md](notes-X1b-2.md)): `useOpenAnywhere(dropRef, pickRef, { onFiles: onStartFiles, onText:
+  onPasteText })`; in `overlays` the drop overlay `fft-drop-all` (`styles.dropAll`, `hidden`, `aria-hidden`, words
+  `fft.shell.dropAll`) and the page's hidden file input `fft-open-file` (`OPEN_ACCEPT`, Ctrl+O clicks it); the start
+  screen's `onText` is `onPasteText`.
 - [useFftData.ts](../../components/Fft/useFftData.ts) (4.2, U1c-2c): `useFftData(store)` (X1b-1a: empty at the start): the samples by id
   (`dataRef`; the store holds metadata only) kept while `referencedDatasetIds` holds them (else `dropDataset`), `keep`,
   `bump`, `listNow`, the listed `datasets`, `activeDs`, `compareIds`; reads only the datasets slice.
@@ -117,6 +121,12 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   worded, windows by catalogue name), `isTextEntry`, `useUndoKeys` (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y; U7: `keysOff(el)` and `setKeysAway`: the page keys (undo, the plot's
   keys, cursors, markers, the meter's and sheets' Escape) are off while Theory shows; not in text fields
   or the Coherent panel), `useSliderGestures` (a range's drag is one gesture), `UndoRedo` (`fft-undo`, `fft-redo`).
+- [useOpenAnywhere.ts](../../components/Fft/useOpenAnywhere.ts) (4.3, X1b-2, ux.md §6): window `dragover`/`dragleave`/`drop`
+  (files only; a drop zone that took the event, `defaultPrevented` or stopped, is left alone, so nothing opens twice;
+  the overlay element's `hidden` is set directly, no React render, and goes 1 s after the last dragover), `paste`
+  (files, or text of three lines or more with a digit, the plotter's rule; not in a field, menu or dialog, nor while
+  `keysOff()`), and Ctrl+O or Cmd+O on the window (always `preventDefault`; clicks the page's input unless the target
+  is a field, menu or dialog or the keys are away). X2 moves the key into lib/fft/keys.ts.
 - [slots.tsx](../../components/Fft/slots.tsx) (4.0, U1b, P48): `PlotSlot` (memo; PlotStage with the plot choices from
   the store and the shell's `hosts`, the dock among them; Undo/Redo moved to the shell's toolbar row in U1c-1; U1c-2b:
   Coherent setup is opened from Results' f₀ row; U1c-3a: `overlays` passed on while `plot.compare` is on),
@@ -128,7 +138,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `fft-start-paste`, X1b-1b's recent files (./RecentFiles when the prop `recent` is given), the example cards `fft-start-example-<id>`
   in `fft-start-examples` (`thumbPath(exampleThumb(id))` drawn as a line over its fill, `fft.preset.<id>` and `.tip`),
   `fft-start-formats` (the accept list in one line), `fft-start-privacy`. Props `session`, `onContinue`, `onFiles`,
-  `onPaste`, `onExample`, `recent`. Words lib/ui/i18n/fftStart.ts (registered by i18nRegister/fftStart.ts with the
+  `onPaste`, `onText` (X1b-2: Paste data reads the clipboard with `readText` first; data of two lines or more with a
+  digit opens through it, else, denied or missing, `onPaste`'s text box), `onExample`, `recent`. Words lib/ui/i18n/fftStart.ts (registered by i18nRegister/fftStart.ts with the
   chunk; NB in the tool's loader), styles styles/FftStart.module.css (no first-load CSS module).
 - [start/RecentFiles.tsx](../../components/Fft/start/RecentFiles.tsx) (6.7, X1b-1b, [notes-X1b-1b.md](notes-X1b-1b.md);
   in the start chunk with lib/fft/state/recent.ts): `StartRecent` (`kv`, `keep`, `onOpen`); `fft-start-recent`
