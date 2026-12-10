@@ -394,3 +394,51 @@ change); `leaderDash` agreed and in; INL's BL461 (ExportSetupFields.tsx's Height
   segments, one weak tone's f₀ 0.25 bin): told to the owner. npm test 1158 pass, check 487 PASS 1 XFAIL, verify passed;
   B-SETTING OVER at 250 ms once and 224 ms on a 7-run rerun (its DFT path untouched; it swings 140–320 ms).
   **X1 is done.** Next: X2 (research first).
+- 2026-12-10: **X2a** done (`75618ef4`, [notes-X2a.md](notes-X2a.md)): lib/fft/keys.ts (one table; guard; ~1.0 kB gzip,
+  not yet on the first load), autoChoices.ts, the sample fingerprint, link v3 (`bytes`, `fp`, `fix`, `owned`, `strip`,
+  `linkMatches`), the `auto` action; npm test 1182 pass, check 488 PASS 1 XFAIL (new SEC row), verify passed, B-JS
+  250.8 kB; ~300k tokens. Exceptions to the plotter's keys: 1–5 views and 6 meter, T, C, M (Shift+M in both), ←/→ move
+  the active cursor on the focused plot. **FIG-T** ("ideal1M first of unit", max of 5 units ≤ 30 ms) failed twice at
+  32–39 ms, once at 3 % CPU, and passed twice at 22–23 ms (median 16–19 ms): one slow unit of five decides it; a
+  flaky row, not X2a's (it builds figures, which X2a does not touch).
+
+## State at the eighth handover (2026-12-10, from `yotasage-github-io-28` back to `yotasage-github-io-49`, after `75618ef4`)
+
+On the owner's word (hand over at 250k context). No step agent is running; ports 3029–3031 are free. The owner's
+`next dev` on 3032 is a background task of `-28`: it stays up while `-28` is open; if 3032 is down, start it again from
+the worktree (`npx next dev -H 0.0.0.0 -p 3032`) and restore AGENTS.md and next-env.d.ts. `-28`'s watchdog is deleted:
+set your own (`13,43 * * * *`).
+
+**Done since the seventh handover** (one commit per step, each verified by `-28`): X1 research `cfa2db35`, **X1a**
+`8b58597c`, **X1b-1a** `848f4ffa`, **X1b-1b** `bd5f4b17`, **X1b-2** `cac98bed`, **X1c** `7d5ef495`, **X1d** `62fca410`
+(D46): **X1 done**. X2 research `bc66d832` ([notes-X2-research.md](notes-X2-research.md)), **X2a** `75618ef4`. The
+owner's rule "The studio tools look and work as one" is in fft's CLAUDE.md (`5347e618`). The lines above, from "Since
+the seventh handover", have each step's counts and lessons.
+
+**Counts at `75618ef4`:** npm test 1182 pass; FFT check 488 PASS, 0 FAIL, 1 XFAIL (FIG-T flaky, above); ui whole last
+run at X1c: 573 PASS, 0 FAIL; B-JS 250.8 of 251.5 kB; B-START ~0.5–0.6 s; B-OPEN-WAV 1.14 s quiet. Timing flakes under
+other sessions' load: the plotter's `sliced.test.ts`, lib/waveforms `handoffProgress.test.ts`, FIG-T, B-SETTING
+(swings 140–320 ms around its 250 ms budget).
+
+**Next:** X2b-1 (the key router: one window listener calling `routeKey`, the seven handlers deleted to pay for
+keys.ts, Fit Y, +/−, the digits, 6, Mod+E, tooltips from `keyHint`; new area `keys`; notes-X2a.md says what it
+needs), X2b-2 (the shortcut sheet and palette commands, lazy), X2c (the link waits for its file; done-when "same file →
+same numbers"; `linkDoc` in session.ts still overrides `owned` until then), X2d (automatic choices as chips); then E1,
+E2, Checkpoint 3, N1–N10, R1, and the FFT's adoption of the studio layout after `inl-dnl-2` is merged. fft's next free
+backlog id **BL333**. B-JS has 0.7 kB of room: X2b-1 must delete the old handlers.
+
+**Owner defaults taken (2026-12-10), told to the owner, who may change them:** X1: the start screen on a first visit,
+recent files keep the file's bytes (12 files, 256 MiB), the Auto probe on 8 segments (D46: in a 1,500-record stress run
+3 readings moved past a tolerance, told to the owner). X2 (research §8): digits pick the views (unlike the plotter,
+where digits are a second key for its tools; flagged to the owner under the studio rule), T/C/M kept with Shift+M as a
+shared alias, Ctrl+E for export, the link carries size, read options and a fingerprint, chips plus Auto marks
+remembered for the session.
+
+**Cost:** page steps still reached 220–320k tokens (X1b-1a 320k, X1b-1b 257k after a resume, X1c 220k, X2a 300k);
+engine and small page steps 170–215k. Briefs that capped area runs (at most three before the whole run) helped
+X1b-2 (174k).
+
+**INL & DNL (`-9b`):** phase 8 running on `inl-dnl-2`: W1 toolbar equal to the plotter's (`b0b81ce3`, the plotter's
+`.on` fixed), W3b BL462 (`028512f8`, history.ts unchanged), W4a the inspector seam (`828396bc`, `InspectorFrame`);
+W4b next. Agreed: lib/plotter/history.ts only gains additions; `DragSink` stays stable; RawSamplesForm.tsx's props
+narrowed on fft (type only).
