@@ -107,6 +107,18 @@ test('W3 (D59): a remove edit round-trips, is renamed onto the opened parts, ref
   assert.deepEqual(o.value.edit.edits, EDIT.edits);
 });
 
+test('W5d (D65): a remove with the parts open at it round-trips, is renamed onto the opened parts and refused when malformed', () => {
+  const edit: InlEditState = { ...EDIT, edits: [...EDIT.edits, { kind: 'remove', parts: ['A0.CSV:100:5'], open: ['B1.CSV:200:5', 'A0.CSV:100:7'] }] };
+  const r = parseSession(sessionText({ ...session(), edit }));
+  assert.ok(r.ok, why(r));
+  assert.deepEqual(r.value.edit.edits, edit.edits);
+  const parts = [{ id: 'A0.CSV:100:9', fileName: 'A0.CSV', bytes: 100 }, { id: 'B1.CSV:200:9', fileName: 'B1.CSV', bytes: 200 }, { id: 'A0.CSV:100:7', fileName: 'A0.CSV', bytes: 100 }];
+  assert.deepEqual(remapEdit(r.value, parts).edits[1], { kind: 'remove', parts: ['A0.CSV:100:9'], open: ['B1.CSV:200:9', 'A0.CSV:100:7'] });
+  const o = JSON.parse(sessionText({ ...session(), edit }));
+  o.edit.edits[1].open = [3];
+  assert.match(why(parseSession(JSON.stringify(o))), /session\.edit\.edits: a string/);
+});
+
 test('settings link: a round trip under 4 kB, refused when malformed', () => {
   const hash = linkHash({ stages: EDIT.stages, flagsIn: true })!;
   assert.ok(hash.startsWith('#inl=') && hash.length < 4096);

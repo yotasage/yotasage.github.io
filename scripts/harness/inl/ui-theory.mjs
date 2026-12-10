@@ -356,8 +356,10 @@ export async function areaTheory(browser, base, flags, h) {
     await m.page.click(`${VIEW} [data-testid=inl-theory-toc] a[href="#inl-theory-runs"]`);
     await m.page.waitForTimeout(2000);
     await m.page.goto(`${base}/inl-dnl/main`, { waitUntil: 'load' });
-    const cont = await m.page.locator('[data-testid=inl-mem-continue]').waitFor({ timeout: 15000 }).then(() => true, () => false);
-    if (cont) await m.page.click('[data-testid=inl-mem-continue]');
+    // W5d (D60): Continue is in the Data tab while it is on screen, else in the start area (one copy).
+    const contBtn = m.page.locator('[data-testid=inl-mem-continue], [data-testid=inl-data-mem-continue]').first();
+    const cont = await contBtn.waitFor({ timeout: 15000 }).then(() => true, () => false);
+    if (cont) await contBtn.click();
     const contTab = await m.page.waitForFunction(() => document.querySelector('[data-testid=inl-theory-view]')?.dataset.topic === 'runs', null, { timeout: 60000 }).then(() => true, () => false);
     const q = await m.page.evaluate(state);
     ok(cont && contTab && q.hash === '#inl-theory-runs', 'the recent logs\' session kept while the tab shows (at Runs): Continue opens the tab there again', JSON.stringify({ cont, contTab, hash: q.hash }));

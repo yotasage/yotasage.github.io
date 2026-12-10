@@ -168,15 +168,37 @@ function uniqueName(base: string, taken: Set<string>): string {
  * own. Logs are ordered by name, then start.
  */
 export function groupParts(parts: readonly Part[]): Log[] {
+  const taken = new Set<string>();
+  return autoGroups(parts).map((g) => named(g, uniqueName(g.name, taken)));
+}
+
+/** D5: a part's bucket: stem (any case), channel and unit; a name without a trailing number is a bucket of its own. */
+function bucketOf(p: Part): string {
+  const key = `${p.stem.toLowerCase()}\u0000${p.channel.toLowerCase()}\u0000${p.unit}`;
+  return p.index === null ? `${key}\u0000${p.id}` : key;
+}
+
+interface AutoGroup {
+  /** The name before numbering (the stem as the bucket's first part names it). */
+  name: string;
+  start: number;
+  parts: string[];
+  reasons: GroupReason[];
+}
+
+const named = (g: AutoGroup, name: string): Log => ({ id: `log:${name}`, name, parts: g.parts, reasons: g.reasons, clock: { ...DEFAULT_CLOCK } });
+const byGroup = (a: AutoGroup, b: AutoGroup) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.start - b.start;
+
+/** `groupParts`' groups before they are named, ordered by name, then start. */
+function autoGroups(parts: readonly Part[]): AutoGroup[] {
   const buckets = new Map<string, Part[]>();
   for (const p of parts) {
-    let key = `${p.stem.toLowerCase()}\u0000${p.channel.toLowerCase()}\u0000${p.unit}`;
-    if (p.index === null) key += `\u0000${p.id}`;
+    const key = bucketOf(p);
     const b = buckets.get(key);
     if (b) b.push(p);
     else buckets.set(key, [p]);
   }
-  const groups: Array<{ name: string; start: number; parts: string[]; reasons: GroupReason[] }> = [];
+  const groups: AutoGroup[] = [];
   for (const bucket of buckets.values()) {
     const name = stemName(bucket[0].stem, nameParts(bucket[0].fileName).base);
     const timed = bucket.filter((p) => p.startMs !== null && p.endMs !== null).sort((a, b) => (a.startMs as number) - (b.startMs as number) || byName(a, b));
@@ -208,12 +230,7 @@ export function groupParts(parts: readonly Part[]): Log[] {
       });
     }
   }
-  groups.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.start - b.start);
-  const taken = new Set<string>();
-  return groups.map((g) => {
-    const name = uniqueName(g.name, taken);
-    return { id: `log:${name}`, name, parts: g.parts, reasons: g.reasons, clock: { ...DEFAULT_CLOCK } };
-  });
+  return groups.sort(byGroup);
 }
 
 /** Parts in time order when all have times, else as given. */
@@ -342,6 +359,64 @@ export function applyEdits(logs: readonly Log[], edits: readonly GroupEdit[], pa
   }
   const first = edits.find((e) => skipped.has(e));
   return { logs: out, kept: edits.filter((e) => !skipped.has(e)), removed, bad: first ? skipped.get(first)! : null };
+}
+
+const isRemove = (e: GroupEdit): e is Extract<GroupEdit, { kind: 'remove' }> => e.kind === 'remove';
+
+/**
+ * W5d (D65, BL472): the removed parts set aside for parts opened since. A part of a remove is set aside when a part of
+ * its bucket was opened after the remove (neither among the remove's parts nor its `open`) and no part kept open at the
+ * remove (in its `open` and not removed since) shares its automatic log, which a partial remove leaves as W3 has it.
+ */
+function setAside(parts: readonly Part[], auto: readonly Log[], edits: readonly GroupEdit[], map: ReadonlyMap<string, Part>): Set<string> {
+  const out = new Set<string>();
+  const removes = edits.filter(isRemove).filter((e) => e.open && e.parts.every((id) => map.has(id)));
+  if (!removes.length) return out;
+  const gone = new Set(edits.flatMap((e) => (e.kind === 'remove' ? e.parts : [])));
+  const logOf = new Map<string, Log>();
+  for (const l of auto) for (const id of l.parts) logOf.set(id, l);
+  for (const e of removes) {
+    const seen = new Set([...e.parts, ...e.open!]);
+    const since = new Set(parts.filter((p) => !seen.has(p.id)).map(bucketOf));
+    if (!since.size) continue;
+    for (const id of e.parts) {
+      if (since.has(bucketOf(map.get(id)!)) && !logOf.get(id)!.parts.some((q) => seen.has(q) && !gone.has(q))) out.add(id);
+    }
+  }
+  return out;
+}
+
+/**
+ * W5d (D65, BL472): the held parts grouped with the edits applied, `applyEdits(groupParts(parts), edits, map)` unless a
+ * part was opened after a remove that recorded the parts open then (`open`). Such a part is grouped as if the removed
+ * parts were not open: the parts `setAside` finds are grouped on their own (as the logs the remove took, so the edits
+ * naming those logs apply as before and the remove takes them out whole) and the other parts without them. A log
+ * with an automatic log's parts keeps that log's name; then the set-aside logs take theirs; the others take the next
+ * names free of those and of the names the edits gave before, so a log opened again never takes a removed log's id
+ * (whose settings the edit keeps for Undo).
+ */
+export function groupHeld(parts: readonly Part[], edits: readonly GroupEdit[], map: ReadonlyMap<string, Part>): ReturnType<typeof applyEdits> {
+  const auto = groupParts(parts);
+  const aside = setAside(parts, auto, edits, map);
+  if (!aside.size) return applyEdits(auto, edits, map);
+  const key = (ids: readonly string[]) => ids.slice().sort().join('\u0000');
+  const was = new Map(auto.map((l) => [key(l.parts), l.name]));
+  const groups = [
+    ...autoGroups(parts.filter((p) => aside.has(p.id))).map((g) => ({ g, aside: true, name: '' })),
+    ...autoGroups(parts.filter((p) => !aside.has(p.id))).map((g) => ({ g, aside: false, name: '' })),
+  ].sort((a, b) => byGroup(a.g, b.g));
+  const taken = new Set<string>();
+  for (const x of groups) {
+    const n = was.get(key(x.g.parts));
+    if (n !== undefined && !taken.has(n)) taken.add((x.name = n));
+  }
+  for (const x of groups) if (x.aside && !x.name) x.name = uniqueName(x.g.name, taken);
+  // Nor the names the edits gave the logs before (a split of a removed log): the parts every remove saw, as they were.
+  const seen = edits.filter(isRemove).filter((e) => e.open).map((e) => new Set([...e.parts, ...e.open!]));
+  const before = parts.filter((p) => seen.every((x) => x.has(p.id)));
+  for (const l of applyEdits(groupParts(before), edits.filter((e) => e.kind !== 'remove'), map).logs) taken.add(l.name);
+  for (const x of groups) if (!x.name) x.name = uniqueName(x.g.name, taken);
+  return applyEdits(groups.map((x) => named(x.g, x.name)), edits, map);
 }
 
 /**

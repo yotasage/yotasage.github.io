@@ -237,7 +237,7 @@ function groupEdits(v: unknown, p: string): GroupEdit[] {
     if (o.kind === 'move') return { kind: 'move', part: o.part as string, to: (o.to ?? null) as string | null };
     if (o.kind === 'split') return { kind: 'split', log: o.log as string, at: o.at as string };
     if (o.kind === 'join') return { kind: 'join', logs: o.logs as string[] };
-    if (o.kind === 'remove') return { kind: 'remove', parts: o.parts as string[] };
+    if (o.kind === 'remove') return { kind: 'remove', parts: o.parts as string[], ...(o.open !== undefined ? { open: o.open as string[] } : {}) };
     return bad(`${p}[${i}].kind: move, split, join or remove expected`);
   });
   const c = checkRequest({ v: 1, id: 0, type: 'group', edits: out });
@@ -449,6 +449,6 @@ export function remapEdit(s: SessionV1, parts: readonly OpenedPart[]): InlEditSt
     if (!f) return id;
     return (parts.find((q) => q.fileName === f.name && q.bytes === f.bytes) ?? parts.find((q) => q.fileName === f.name))?.id ?? id;
   };
-  const edits = s.edit.edits.map((e): GroupEdit => (e.kind === 'move' ? { ...e, part: map(e.part) } : e.kind === 'split' ? { ...e, at: map(e.at) } : e.kind === 'remove' ? { ...e, parts: e.parts.map(map) } : e));
+  const edits = s.edit.edits.map((e): GroupEdit => (e.kind === 'move' ? { ...e, part: map(e.part) } : e.kind === 'split' ? { ...e, at: map(e.at) } : e.kind === 'remove' ? { ...e, parts: e.parts.map(map), ...(e.open ? { open: e.open.map(map) } : {}) } : e));
   return { ...s.edit, edits };
 }

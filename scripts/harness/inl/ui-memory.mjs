@@ -5,7 +5,9 @@
 // Continue get the kept settings but not the edit; a reload and Open of the first entry gives the same tiles, the
 // pair, the line and one undo entry; a damaged kept settings record and view record are dropped without an error; a
 // full localStorage is reported in the toolbar's message, not thrown; the storage manager lists the `inl` keys and the
-// IndexedDB database with its size; Forget and Clear all empty the store. Called by ui.mjs with its helpers.
+// IndexedDB database with its size; Forget and Clear all empty the store. W5c, W5d (D60): the recent logs are on the
+// page once, in the left panel's Data tab while it is on screen (else in the start area), and open from there. Called by
+// ui.mjs with its helpers.
 import { tiles, untilTiles } from './ui-exports.mjs';
 import { openSection, pickChoice } from './ui-insp.mjs';
 
@@ -104,9 +106,11 @@ export async function areaMemory(browser, base, flags, h) {
 
   // A reload: Continue offered; the files opened again without it get the settings, not the edit.
   await page.reload({ waitUntil: 'load' });
-  const cont = await page.locator('[data-testid=inl-mem-continue]').waitFor({ timeout: 15000 }).then(() => true, () => false);
-  const names = cont ? norm(await page.locator('[data-testid=inl-mem-item]').first().textContent()) : '';
-  ok(cont && names.includes(owner ? 'A0.CSV' : '.csv'), 'after a reload the start area offers "Continue where you left off"', names);
+  // W5d (D60): one copy, in the Data tab while it is on screen (docked at 1440 by default).
+  const cont = await page.locator('[data-testid=inl-data-mem-continue]').waitFor({ timeout: 15000 }).then(() => true, () => false);
+  const names = cont ? norm(await page.locator('[data-testid=inl-data-mem-item]').first().textContent()) : '';
+  const startCopy = await page.locator('[data-testid=inl-mem-continue]').count();
+  ok(cont && startCopy === 0 && names.includes(owner ? 'A0.CSV' : '.csv'), 'after a reload the Data tab offers "Continue where you left off", the start area not (one copy)', `${names} start ${startCopy}`);
   await open(page);
   const fresh = await untilTiles(page, logName, (t) => t.limits && t.dnl?.value);
   const line = await page.evaluate(() => document.querySelector('[data-testid=inl-chart]')?.dataset.line ?? null);
@@ -120,7 +124,7 @@ export async function areaMemory(browser, base, flags, h) {
   // W5c (D60, BL470): the recent logs are also in the left panel's Data tab while nothing is open; opened from there.
   const item = page.locator(`#inl-left-panel-data [data-testid=inl-data-mem-item][data-id="${e0?.id}"] button[data-testid=inl-data-mem-open]`);
   await item.waitFor({ timeout: 15000 }).catch(() => {});
-  const inTab = await page.evaluate(() => {
+  const where = () => page.evaluate(() => {
     const ids = (sel) => [...document.querySelectorAll(sel)].map((e) => e.dataset.id).join();
     return {
       tab: ids('#inl-left-panel-data:not([hidden]) [data-testid=inl-data-mem-item]'),
@@ -130,8 +134,15 @@ export async function areaMemory(browser, base, flags, h) {
       labelled: document.querySelector('[data-testid=inl-data-mem]')?.getAttribute('aria-labelledby'),
     };
   });
-  ok(inTab.tab.split(',').length === 2 && inTab.tab === inTab.start && inTab.heads === 1 && inTab.tabHeads === 1 && inTab.labelled === 'inl-data-mem-head',
-    'W5c: with nothing open the Data tab lists the same recent logs as the start area (one inl-mem-head, one inl-data-mem-head)', JSON.stringify(inTab));
+  const inTab = await where();
+  // W5d (D60): with the left panel closed the start area lists them instead; opened again, the tab.
+  await page.click('[data-testid=inl-toggle-left]');
+  const inStart = await until(page, where, (w) => w.heads === 1, 5000).then((r) => r.v ?? r);
+  await page.click('[data-testid=inl-toggle-left]');
+  const back = await until(page, where, (w) => w.tabHeads === 1, 5000).then((r) => r.v ?? r);
+  ok(inTab.tab.split(',').length === 2 && inTab.start === '' && inTab.heads === 0 && inTab.tabHeads === 1 && inTab.labelled === 'inl-data-mem-head'
+    && inStart.start === inTab.tab && inStart.tab === '' && inStart.heads === 1 && inStart.tabHeads === 0 && back.tab === inTab.tab && back.heads === 0,
+    'W5c, W5d: with nothing open the Data tab lists the recent logs and the start area not; with the panel closed the start area lists the same, opened again the tab (one copy each time)', JSON.stringify({ inTab, inStart, back }));
   const t0 = Date.now();
   await item.click();
   await waitSummary(page, { logs: 2, pair: true, ms: 60000 });
@@ -186,17 +197,18 @@ export async function areaMemory(browser, base, flags, h) {
   ok(sm.ok && /inl\.settings\.v1/.test(sm.v.keys) && Number(sm.v.db) >= fileBytes, 'the storage manager lists the inl keys and the IndexedDB database with its size', `${sm.v?.keys}; ${norm(sm.v?.text)} (${sm.v?.db} B, files ${fileBytes} B)`);
   await page.keyboard.press('Escape');
 
-  // Forget and Clear all.
+  // Forget and Clear all, in the one copy on the page (W5d: the Data tab's at 1440, the start area's ids as fallback).
+  const mem = (k) => `[data-testid=inl-data-mem${k}], [data-testid=inl-mem${k}]`;
   await page.reload({ waitUntil: 'load' });
-  await page.locator('[data-testid=inl-mem-forget]').first().waitFor({ timeout: 15000 }).catch(() => {});
+  await page.locator(mem('-forget')).first().waitFor({ timeout: 15000 }).catch(() => {});
   const n0 = (await stored(page))?.length ?? 0;
-  await page.locator('[data-testid=inl-mem-forget]').first().click();
+  await page.locator(mem('-forget')).first().click();
   const f1 = await until(page, stored, (l) => l?.length === n0 - 1, 8000);
-  const items = await page.locator('[data-testid=inl-mem-item]').count();
+  const items = await page.locator(mem('-item')).count();
   ok(n0 >= 2 && f1.ok && items === n0 - 1, 'Forget removes one entry and its files', `${n0} → ${f1.v?.length} entries, ${items} shown`);
-  await page.click('[data-testid=inl-mem-clear]');
+  await page.locator(mem('-clear')).first().click();
   const c = await until(page, stored, (l) => l?.length === 0, 8000);
-  const shown = await page.locator('[data-testid=inl-mem]').count();
+  const shown = await page.locator(mem('')).count();
   const blobs = await page.evaluate((name) => new Promise((res) => {
     const r = indexedDB.open(name);
     r.onsuccess = () => {
@@ -208,7 +220,7 @@ export async function areaMemory(browser, base, flags, h) {
     };
     r.onerror = () => res(-1);
   }), DB);
-  ok(c.ok && blobs === 0 && shown === 0, 'Clear all empties the store and the start area shows no recent logs', `${c.v?.length} entries, ${blobs} files`);
+  ok(c.ok && blobs === 0 && shown === 0, 'Clear all empties the store and the page shows no recent logs', `${c.v?.length} entries, ${blobs} files`);
   ok(o.rec.errors.length === 0 && o.rec.outside.length === 0, 'area memory: no page errors, no request outside the site', `${o.rec.errors.join('; ')} ${o.rec.outside.join(' ')}`);
   await o.context.close();
 }

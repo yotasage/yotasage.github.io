@@ -90,12 +90,14 @@ export interface InlSettingsV1 {
  * Grouping edits (D5), applied in order to the automatic grouping (logs.ts `applyEdits`: `movePart`, `splitLog`,
  * `joinLogs`); D59: a `remove` (one part or more, at most `PROTOCOL_LIMITS.files`) is applied after every move, split
  * and join (`removeParts`), and its parts stay held until `close`, so dropping the edit brings them back at once.
+ * W5d (D65): a remove's `open` names the other parts held when it was made, so parts opened after it are grouped as if
+ * its parts were not open (logs.ts `groupHeld`); a remove without it (W3's, older sessions) groups as before.
  */
 export type GroupEdit =
   | { kind: 'move'; part: string; to: string | null }
   | { kind: 'split'; log: string; at: string }
   | { kind: 'join'; logs: string[] }
-  | { kind: 'remove'; parts: string[] };
+  | { kind: 'remove'; parts: string[]; open?: string[] };
 
 /** A file to read: a `File` (its name and `lastModified` are taken when left out) or bytes. */
 export interface FileInput {
@@ -387,7 +389,10 @@ const EDITS: Record<GroupEdit['kind'], Check> = {
   move: obj({ kind: lit('move'), part: str(), to: nullable(str()) }),
   split: obj({ kind: lit('split'), log: str(), at: str() }),
   join: obj({ kind: lit('join'), logs: arr(str(), PROTOCOL_LIMITS.logs) }),
-  remove: obj({ kind: lit('remove'), parts: (v, p) => (Array.isArray(v) && !v.length ? `${p}: at least one part expected` : arr(str(), PROTOCOL_LIMITS.files)(v, p)) }),
+  remove: (v, p) => obj({
+    kind: lit('remove'), parts: (w, q) => (Array.isArray(w) && !w.length ? `${q}: at least one part expected` : arr(str(), PROTOCOL_LIMITS.files)(w, q)),
+    ...(isObj(v) && v.open !== undefined ? { open: arr(str(), 1 << 16) } : {}),
+  })(v, p),
 };
 const edit: Check = (v, p) => (isObj(v) && typeof v.kind === 'string' && Object.prototype.hasOwnProperty.call(EDITS, v.kind)
   ? EDITS[v.kind as GroupEdit['kind']](v, p) : `${p}.kind: one of ${Object.keys(EDITS).join(', ')} expected`);

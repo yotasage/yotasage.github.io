@@ -36,7 +36,7 @@ export function swapPair(x: InlSession, t: TFunc, p: LogInfo, n: LogInfo): void 
 const LOGS = part('logs', () => import('./LogCards') as Promise<{ default: typeof LogCardsComponent }>);
 
 /** V2b (D30): `onAccept` runs when the visitor defines the pair (the stage then shows its sweep once). */
-export default function LogsPanel(p: Omit<LogCardsProps, 'openRef' | 'onLastGone'> & { onOpen(): void; mem: InlMemory }) {
+export default function LogsPanel(p: Omit<LogCardsProps, 'openRef' | 'onLastGone'> & { onOpen(): void; mem: InlMemory | null }) {
   const { x, onOpen, mem } = p;
   const { t } = useI18n();
   const openRef = useRef<HTMLButtonElement | null>(null);
@@ -81,7 +81,7 @@ export default function LogsPanel(p: Omit<LogCardsProps, 'openRef' | 'onLastGone
           />
         )}
         {logs.length === 0 && <p className={s.muted}>{t('inl.logs.empty')}</p>}
-        {logs.length === 0 && <RecentLogs mem={mem} disabled={opening} place="data" />}
+        {logs.length === 0 && mem && <RecentLogs mem={mem} disabled={opening} place="data" />}
         {logs.length > 0 && (Cards ? <Cards {...p} openRef={openRef} onLastGone={(from) => (lastGone.current = { from })} /> : <PartLoading name="logs" failed={cards.failed} />)}
         {failed.length > 0 && (
           <div className={s.failed} role="alert" data-testid="inl-failed">

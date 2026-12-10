@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseHmcLog } from '../waveforms/hmcLog';
-import { alignedTimes, applyEdits, clockTime, groupParts, joinLog, joinLogs, logGaps, movePart, nameParts, partFromDataset, readPart, removeParts, splitLog, viewSummary } from './logs';
+import type { GroupEdit } from './worker/protocol';
+import { alignedTimes, applyEdits, clockTime, groupHeld, groupParts, joinLog, joinLogs, logGaps, movePart, nameParts, partFromDataset, readPart, removeParts, splitLog, viewSummary } from './logs';
 import { hmcText, ownerPairSpec, synthLog, synthPair, type SynthLogSpec } from './synth';
 import type { Part } from './types';
 
@@ -196,6 +197,49 @@ test("W3 (D59): removing one part, a whole log and a joined log's middle part; r
   assert.deepEqual(bad.bad, { code: 'unknown-part', why: 'No part nope:1: is open.' }, "the first problem in the list's order");
   assert.equal(bad.kept.length, 1);
   assert.deepEqual(bad.logs.map((l) => l.name), ['A', 'A (2)', 'B']);
+});
+
+test('W5d (D65, BL472): files opened after a remove group as if the removed parts were not open', () => {
+  const t0 = at(5, 8, 0);
+  const open = (lastModified: number) => ['A0', 'A1', 'B0', 'B1'].map((n) => partFromDataset(parseHmcLog(hmc(t0 + Number(n[1]) * 20_000, 10), `${n}.CSV`), { fileName: `${n}.CSV`, bytes: 1, lastModified }));
+  const old = open(1);
+  const again = open(2);
+  const ids = (ps: Part[]) => ps.map((p) => p.id);
+  const [a0, a1, b0, b1] = ids(old);
+  const all = [...old, ...again];
+  const map = new Map(all.map((p) => [p.id, p]));
+  const removeA: GroupEdit = { kind: 'remove', parts: [a0, a1], open: [b0, b1] };
+  const removeB: GroupEdit = { kind: 'remove', parts: [b0, b1], open: [a0, a1] }; // the core still holds A's parts
+  // Nothing opened since: exactly W3's grouping.
+  const oldMap = new Map(old.map((p) => [p.id, p]));
+  assert.deepEqual(groupHeld(old, [removeA, removeB], oldMap), applyEdits(groupParts(old), [removeA, removeB], oldMap));
+  assert.deepEqual(groupHeld(old, [removeA], oldMap).logs.map((l) => l.id), ['log:B']);
+  // Every log removed, then the example again: two logs of two files under the next free names, A and B listed removed.
+  const r = groupHeld(all, [removeA, removeB], map);
+  assert.deepEqual(r.logs.map((l) => [l.id, l.parts]), [['log:A (2)', ids(again).slice(0, 2)], ['log:B (2)', ids(again).slice(2)]]);
+  assert.deepEqual(r.logs.map((l) => l.reasons.map((x) => x.kind)), [['first', 'continues'], ['first', 'continues']]);
+  assert.deepEqual([r.removed, r.kept.length, r.bad], [['log:A', 'log:B'], 2, null]);
+  // Before the fix: A (2), A (3), B (2), B (3) of one file each.
+  assert.deepEqual(applyEdits(groupParts(all), [removeA, removeB], map).logs.map((l) => l.parts.length), [1, 1, 1, 1]);
+  // Undo of the removes after the reopening: every part back, grouped as if all were opened together.
+  assert.deepEqual(groupHeld(all, [], map).logs, groupParts(all));
+  assert.deepEqual(groupHeld(all, [removeA], map).logs.map((l) => [l.name, l.parts.length]), [['A (2)', 2], ['B', 1], ['B (2)', 2], ['B (3)', 1]]);
+  // Edits naming a removed log (a split before the remove) still apply: no problem reported.
+  const split: GroupEdit = { kind: 'split', log: 'log:A', at: a1 };
+  const s2 = groupHeld(all, [split, { kind: 'remove', parts: [a0, a1], open: [b0, b1] }, removeB], map);
+  assert.deepEqual([s2.bad, s2.logs.map((l) => l.name), s2.removed], [null, ['A (3)', 'B (2)'], ['log:A', 'log:A (2)', 'log:B']]);
+  // A file opened after a partial remove keeps W3's rule: the log keeps its id and takes the new file.
+  const a2 = partFromDataset(parseHmcLog(hmc(t0 + 40_000, 10), 'A2.CSV'), { fileName: 'A2.CSV', bytes: 1, lastModified: 3 });
+  const p3 = [...old, a2];
+  const m3 = new Map(p3.map((p) => [p.id, p]));
+  const partial = groupHeld(p3, [{ kind: 'remove', parts: [a1], open: [a0, b0, b1] }], m3);
+  assert.deepEqual(partial.logs.map((l) => [l.id, l.parts]), [['log:A', [a0, a2.id]], ['log:B', [b0, b1]]]);
+  // After a whole log's remove the file that continues it is a log of its own, never log:A (whose settings the edit keeps).
+  const whole = groupHeld(p3, [removeA], m3);
+  assert.deepEqual([whole.logs.map((l) => [l.id, l.parts]), whole.removed], [[['log:A (2)', [a2.id]], ['log:B', [b0, b1]]], ['log:A']]);
+  // A remove without `open` (W3's, older sessions) groups as before.
+  const plain: GroupEdit[] = [{ kind: 'remove', parts: [a0, a1] }, { kind: 'remove', parts: [b0, b1] }];
+  assert.deepEqual(groupHeld(all, plain, map), applyEdits(groupParts(all), plain, map));
 });
 
 test('a time gap inside a part is found; clock corrections apply for display only (D19)', () => {

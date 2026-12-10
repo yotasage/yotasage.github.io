@@ -34,7 +34,9 @@ function say(next: Said): void {
 }
 
 function commitRemove(x: InlSession, label: string, parts: readonly string[]): void {
-  x.commitWith(label, (e) => ({ ...e, edits: [...e.edits, { kind: 'remove', parts: [...parts] }] }));
+  // W5d (D65): the other parts held now, so files opened later group as if these were not open.
+  const open = (x.logs?.parts ?? []).map((q) => q.id).filter((id) => !parts.includes(id));
+  x.commitWith(label, (e) => ({ ...e, edits: [...e.edits, { kind: 'remove', parts: [...parts], open }] }));
 }
 
 /** Removes the whole log (all its parts): one undo entry "remove log A". */

@@ -171,6 +171,46 @@ test('W3 (D59): remove edits take parts out after the other edits, keep them hel
   assert.deepEqual([closed.parts.length, closed.logs.length, closed.removed], [0, 0, []]);
 });
 
+test('W5d (D65, BL472): the files opened again after every log was removed group as two logs; Undo before and after', async () => {
+  const { p, n } = synthPair(ownerPairSpec({ codes: 8, dwell: 60, runs: 1, filesPerLog: 3 }));
+  const files = (lastModified: number) => [...p.files, ...n.files].map((f) => ({ name: f.name, data: new TextEncoder().encode(f.text), lastModified }));
+  const core = new InlCore({ budgetMs: Infinity, now: () => 0 });
+  const opened = await core.open(files(1_700_000_000_000));
+  const [a, b] = opened.logs;
+  const ok = (x: LogsPayload) => assert.ok(!('why' in checkReply({ v: 1, type: 'result', id: 1, stage: 'group', payload: x })), 'the reply passes the check');
+  const held = () => core.currentLogs().flatMap((l) => l.parts);
+  // As the page makes them: each remove names the other parts held then (the removed ones stay held).
+  const removeA: GroupEdit = { kind: 'remove', parts: a.parts.slice(), open: b.parts.slice() };
+  const removeB: GroupEdit = { kind: 'remove', parts: b.parts.slice(), open: a.parts.slice() };
+  assert.ok(!('why' in checkRequest({ v: 1, id: 1, type: 'group', edits: [removeA, removeB] })), 'the request with `open` passes the check');
+  assert.ok('why' in checkRequest({ v: 1, id: 1, type: 'group', edits: [{ ...removeA, open: [1] } as unknown as GroupEdit] }), 'a wrong `open` is refused');
+  // Remove then Undo with nothing opened between: the same payload byte for byte.
+  const before = core.group([]);
+  assert.deepEqual(core.group([removeA]).logs.map((l) => l.id), [b.id]);
+  assert.equal(JSON.stringify(core.group([])), JSON.stringify(before));
+  const none = core.group([removeA, removeB]);
+  assert.deepEqual([none.logs.length, none.removed], [0, [a.id, b.id]]);
+  // The same files again (new ids): two logs of three files, named next to the removed ones, with the same numbers.
+  const again = await core.open(files(1_700_000_000_001));
+  ok(again);
+  assert.deepEqual(again.logs.map((l) => [l.name, l.parts.length]), [[`${a.name} (2)`, 3], [`${b.name} (2)`, 3]]);
+  assert.deepEqual(again.logs.map((l) => [l.n, l.startMs, l.endMs]), opened.logs.map((l) => [l.n, l.startMs, l.endMs]));
+  assert.deepEqual(again.removed, [a.id, b.id]);
+  assert.deepEqual(held().filter((id) => opened.parts.some((q) => q.id === id)), [], 'no removed part in a log shown');
+  const shown = (x: LogsPayload) => JSON.stringify([x.parts, x.logs, x.removed]);
+  assert.equal(shown(core.group([removeA, removeB])), shown(again), 'the same edits sent again (strict) change nothing');
+  // Undo of a remove after the reopening: every part back, grouped as if all were opened together; no throw.
+  const undoB = core.group([removeA]);
+  ok(undoB);
+  assert.deepEqual(undoB.removed, [a.id]);
+  assert.deepEqual(undoB.logs.filter((l) => l.parts.some((id) => b.parts.includes(id))).length > 0, true, "B's files are back");
+  const undoAll = core.group([]);
+  ok(undoAll);
+  assert.deepEqual([undoAll.removed, undoAll.logs.flatMap((l) => l.parts).length], [[], 12]);
+  // Redo brings the reopened grouping back exactly.
+  assert.equal(shown(core.group([removeA, removeB])), shown(again));
+});
+
 test('overview (L6b): the view of the group stage, kept for the analysis; checked requests and replies; served during an analysis', async () => {
   const core = new InlCore({ budgetMs: Infinity });
   const { truth } = synthLog({ ...fixtureSpec('nonmono'), noText: true });

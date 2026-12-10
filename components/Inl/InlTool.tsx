@@ -327,6 +327,8 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   };
 
   const empty = x.phase !== 'ready';
+  // W5d (D60): one copy of the recent logs: in the Data tab while it is on screen, else in the start area.
+  const memInData = L.leftShown && ltab === 'data';
   // V6d: the parts loaded on first use are fetched while the first files are read, when the page is idle.
   const opened = x.phase !== 'empty';
   useEffect(() => (opened ? prefetchParts() : undefined), [opened]);
@@ -530,7 +532,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                 <LeftPanel tab={ltab} onTab={setLtab} phone={phone} onShow={() => !L.leftShown && L.toggle('left')} head={(tabs) => head('left', tabs)}>
                   <LogsPanel
                     x={x}
-                    mem={mem}
+                    mem={memInData ? mem : null}
                     selected={selected}
                     onSelect={setSelected}
                     onOpen={openPicker}
@@ -548,7 +550,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
               <Splitter label={t('inl.shell.splitLeft')} props={L.splitter('left')} hidden={!L.leftInGrid} />
               <div className={s.stage} data-testid="inl-stage">
                 {empty ? (
-                  <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} recent={<RecentLogs mem={mem} disabled={x.phase === 'opening'} />} />
+                  <StartArea opening={x.phase === 'opening'} error={x.error} onOpen={openPicker} onPaste={x.openText} onExample={x.openExample} recent={!memInData && <RecentLogs mem={mem} disabled={x.phase === 'opening'} />} />
                 ) : (
                   <>
                     <HeadlineSlot x={x} doc={headline} source={adcOn ? null : source} adc={adcOn ? adcShown : null} pick={pick?.code ?? null} phone={phone} openRail={openRail} sources={sources} adcAll={adcAll} note={headNote} />

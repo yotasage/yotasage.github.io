@@ -28,7 +28,7 @@ import type { LevelSettings, LevelsResult } from '../levelTypes';
 import { DEFAULT_LEVEL_SETTINGS, findLevels } from '../levels';
 import { analyseLinearity, analysePairLinearity, DEFAULT_PAIR_LINEARITY_SETTINGS, includeFn, levelRecords, pairRecords, runMeta } from '../linearity';
 import type { LinearityResult, LinearitySettings, PairLinearity, PairLinearitySettings } from '../linearityTypes';
-import { applyEdits, groupParts, joinLog, readPart } from '../logs';
+import { groupHeld, joinLog, readPart } from '../logs';
 import type { PairResult, PairSettings } from '../pairTypes';
 import { analysePair, DEFAULT_CLOCK_SETTINGS, DEFAULT_PAIR_SETTINGS } from '../pairs';
 import { defaultSelection, normalizeSelection, selectionMask } from '../selection';
@@ -461,8 +461,8 @@ export class InlCore {
 
   private regroup(stats: JobStats, lenient: boolean): void {
     const t = this.now();
-    // D59: removes go after the other edits; their parts stay held, so dropping the edit brings them back.
-    const r = applyEdits(groupParts([...this.parts.values()]), this.edits, this.parts);
+    // D59: removes go after the other edits; their parts stay held, so dropping the edit brings them back (W5d: D65).
+    const r = groupHeld([...this.parts.values()], this.edits, this.parts);
     if (r.bad && !lenient) throw new InlError(r.bad.code, r.bad.why);
     const logs = r.logs;
     this.edits = r.kept;
