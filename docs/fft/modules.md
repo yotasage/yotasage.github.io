@@ -175,7 +175,7 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   overlay), `SpanExtremes`, `computeWindowedSpectrum`, `computeWelchSpectrum` (segments from `lib/dsp/welch.ts`, one
   real-FFT plan for all of them), `UnitSeries`, `unitSeries(power, df, pfs, rRef, gainSq, toneDb)` (dBFS, dBV, dBm
   on the amplitude scale P·ENBW, ASD and NSD noise-calibrated; also the CZT's, A2b-2), `buildSpectrumView` (those
-  arrays, `enbwBins`, `toneDb`, the noise-scale floors, E33; D6/E6). P1a: `computeWelchSpectrumSteps` (yields per segment), `DERIVED_SPECTRUM_ARRAYS`, `SpectrumWire`, `unitLevel`, `spectrumFromWire` (freqs, every unit and the cumulative noise made from the power when first read), `spectrumWire`, `plotLevel` (the plotted level per bin for the worker's series and the page's markers, P1b); `buildSpectrumView` now computes only the floors' scalars (E33).
+  arrays, `enbwBins`, `toneDb`, the noise-scale floors, E33; D6/E6). P1a: `computeWelchSpectrumSteps` (yields per segment; D46: `maxSegments` evenly spaced), `DERIVED_SPECTRUM_ARRAYS`, `SpectrumWire`, `unitLevel`, `spectrumFromWire` (freqs, every unit and the cumulative noise made from the power when first read), `spectrumWire`, `plotLevel` (the plotted level per bin for the worker's series and the page's markers, P1b); `buildSpectrumView` now computes only the floors' scalars (E33).
 - [dsp/coherent.ts](../../lib/fft/dsp/coherent.ts) (20.3, BL227): the tone fit and coherent setups: `ToneFitReason`,
   `ToneFit`, `ToneFitFailure`, `ToneFitOptions`, `fitToneFrequency` (every rising and falling crossing),
   `CoherentSetup`, `CoherentSetupOptions` (`bits`: E18), `CoherentOptions`, `CoherentTarget`, `toneLeakageDbc(delta)`,
@@ -203,9 +203,10 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   resampled once per dataset and rate, D14). P1a: `runAnalysisSteps(input, cache)` and `analyzeDatasetSteps(ds, signal, setup, cache, grid?)` in slices, the plan told which phases the record's cache holds; `runAnalysis` and `analyzeDataset` drain them; the time grid of a time column is the cached one, and the active signal is kept per record.
 - [metrics/record.ts](../../lib/fft/metrics/record.ts) (12.4): `MAX_FFT_N` and `plannedLength` (re-exports of setupDefaults.ts), `PreparedRecord`, `resampleTarget`,
   `prepareRecord` (time grid, resampling unless `resampled` is given, slice, clean copy, statistics, clipping), `buildTimePlotData`. P1a: `RECORD_SLICE` (2^18), `prepareRecordSteps` (statistics in one pass, a copy only when there are non-finite samples (E36), the clipping pass, both sliced; kept per slice and full scale), `statsKey`, `plotKey`, `sliceOf`, `TimePlotData`, `buildTimePlotSteps` (the envelope kept per record).
-- [metrics/spectrumStage.ts](../../lib/fft/metrics/spectrumStage.ts) (4.6): `SpectrumStage`, `spectrumStage` (Auto: the
-  first pass with Kaiser β 30, then rectangular or the Kaiser β of D8, the first pass kept at β 30; a typed window:
-  one spectrum), `cztStage`. P1a: `spectrumKey` (record slice, fs, estimator settings, window and its parameters: E48), `spectrumCounter` (transforms made, for the tests), `SpectrumContext`, `spectrumStageSteps` (each pass from the cache when its key is held; the tone estimate as its own phase).
+- [metrics/spectrumStage.ts](../../lib/fft/metrics/spectrumStage.ts) (9.8): `SpectrumStage`, `spectrumStage` (Auto: the
+  first pass with Kaiser β 30, then rectangular or the Kaiser β of D8, the first pass kept at β 30 when it had every
+  segment; a typed window: one spectrum), `cztStage`. P1a: `spectrumKey` (slice, fs, estimator, window, D46's segment
+  count: E48), `spectrumCounter` (transforms and probes run again), `SpectrumContext`, `spectrumStageSteps` (passes from the cache; the tone estimate a phase). D46: `probeSegments` (Welch: Auto's probe on 8 of the segments), `probeUnsure` (then on all of them).
 - [metrics/tone.ts](../../lib/fft/metrics/tone.ts) (4.2): `ToneEstimate` (lib/dsp's with `f0Hz`), `transformLength`,
   `spectrumDof`, `bandBins`, `spectrumFacts`, `estimateTone` (lib/dsp/estimate.ts on the first pass, the typed f0 as
   a start bin), `autoWindow` (D8, with its `WindowReason`).
@@ -225,7 +226,7 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   M-IMD's sub-line, no THD, HD2/HD3 or M-SFDR-NH, SFDR's spur never "Hn".
 - [metrics/analysisPlan.ts](../../lib/fft/metrics/analysisPlan.ts) (4.2, O3c): `AnalysisPhaseName`,
   `AnalysisPlanInput`, `PlannedPhase`, `analysisPlan(p)` (each phase's share by a measured cost model),
-  `enterPhase(plan, name)`. P1a (E49): phases `resample`, `stats`, `probe`, `tone`, `spectrum`, `metrics`, `czt`, `timeplot`, with costs measured per stage (notes-P1a.md §3; Auto's second pass at half cost; cached phases free), `analysisCostNs` (the client's page-or-worker rule, E35), `phaseProbe` (the harness's per-stage timing).
+  `enterPhase(plan, name)`. P1a (E49): phases `resample`, `stats`, `probe`, `tone`, `spectrum`, `metrics`, `czt`, `timeplot`, with costs measured per stage (notes-P1a.md §3; Auto's second pass at half cost, in full after D46's probe; cached phases free), `analysisCostNs` (the client's page-or-worker rule, E35), `phaseProbe` (the harness's per-stage timing).
 - [metrics/stageCache.ts](../../lib/fft/metrics/stageCache.ts) (P1a, E48): `StageCache`, `ByteLru` (bounded by bytes, least recently used out, `dropPrefix`), `scopedCache(cache, prefix)` (one record's keys).
 - [metrics/windowView.ts](../../lib/fft/metrics/windowView.ts) (8.5, FW1): `WELCH_SHAPE_POINTS`, `WindowViewInput`,
   `buildToneView`, `toneViewAt`, `buildSpanView`, `buildWelchView`, `buildWindowView` → `AnalysisResult.windowView`

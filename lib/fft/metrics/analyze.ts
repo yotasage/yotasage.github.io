@@ -16,7 +16,7 @@ import { buildTimePlotSteps, plannedLength, plotKey, prepareRecordSteps, resampl
 import { buildDiagnosticsChecks } from './report';
 import { fmtSi } from '../format';
 import { harmonicName } from '../tonePair';
-import { cztStage, spectrumKey, spectrumStageSteps, type SpectrumStage } from './spectrumStage';
+import { cztStage, probeSegments, spectrumKey, spectrumStageSteps, type SpectrumStage } from './spectrumStage';
 import { KAISER_BETA } from '../../dsp/limits';
 import type { StageCache } from './stageCache';
 import { transformLength } from './tone';
@@ -235,7 +235,7 @@ function cachedPhases(input: AnalysisInput, setup: Setup, timeGrid: TimeGrid, ca
   if (cache.get(plotKey(!!input.time, fs))) out.add('timeplot');
   const at = `${start}|${n}`;
   if (setup.window === 'auto') {
-    if (cache.get(spectrumKey(at, fs, setup, 'kaiser', { ...setup.windowParams, kaiserBeta: KAISER_BETA.max }))) out.add('probe');
+    if (cache.get(spectrumKey(at, fs, setup, 'kaiser', { ...setup.windowParams, kaiserBeta: KAISER_BETA.max }, probeSegments(setup, n)))) out.add('probe');
   } else if (cache.get(spectrumKey(at, fs, setup, setup.window, setup.windowParams))) out.add('spectrum');
   return out;
 }

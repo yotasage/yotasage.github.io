@@ -19,7 +19,7 @@ the screen. Phone budgets: Chromium's mobile emulation with 4× CPU slowdown.
 | B-PAN | Frame time while panning and zooming the spectrum | 2^20-point DFT (524 289 bins) | p95 ≤ 8 ms, p99 ≤ 16 ms |
 | B-HOVER | Pointer move to crosshair, peak-snapped readout and badges | same | p95 ≤ 4 ms main-thread work |
 | B-OPEN-CSV | Open a 100 MB CSV: first spectrum shown / fully read | `gen-csv-100MB` (the plotter's) | ≤ 3 s / ≤ 8 s; no task over 50 ms |
-| B-OPEN-WAV | Open a 40 MB WAV and show its spectrum | `noise-white` 10 M as WAV | ≤ 1.5 s |
+| B-OPEN-WAV | Open a 40 MB WAV and show its spectrum | `noise-white` 10 M as WAV | ≤ 1.5 s (X1d, D46: median 1.14 s, 1.11–1.17, quiet; 1.77 s before) |
 | B-RECEIVE | A 10 M-sample Send to FFT into an open tab and a new tab | `gen-10M-4ch` (the plotter's) | no task over 50 ms on either page (holds today, O1e) |
 | B-MEM | Memory for a 10 M-sample record analysed by Welch | `noise-white` 10 M, 64-bit | the record once (80 MB) plus ≤ 25 MB; results per analysis ≤ 2 × (N/2+1) doubles |
 | B-START | Cold start to a shown, interactive example (X1b-1a, the plotter's: the start screen's 12-bit ADC card shown, clicked at once, the result drawn) | — | ≤ 1.0 s; no task over 50 ms (P31 has 370 ms on dev today) |

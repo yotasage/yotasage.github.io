@@ -72,6 +72,11 @@ const NS_FIXED = 2e6;
  * its cost, so the first estimate is within a factor of 1.5 either way (notes-P1a.md §3).
  */
 const AUTO_SECOND_PASS = 0.5;
+/**
+ * D46: in Welch mode Auto's probe averages at most this many segments, evenly spaced over the record; with more in the
+ * layout the analysed pass (all of them) always runs, β 30 included.
+ */
+export const AUTO_PROBE_SEGMENTS = 8;
 
 /** A real FFT of `n` samples: its stages, points and cost (complex points per stage × stages). */
 function realFft(n: number): { stages: number; points: number; cost: number } {
@@ -97,17 +102,25 @@ function parts(p: AnalysisPlanInput): Part[] {
   let bins: number;
   let transform: number;
   let spectrumCost: number;
+  let probeCost: number;
+  let secondPass = AUTO_SECOND_PASS;
   let fftStages = 0;
   let fftPoints = 0;
   if (p.estimator === 'welch') {
     const w = welchLayout(p.n, p.welchSegments, p.welchOverlap);
     const seg = realFft(w.segLen);
     spectrumCost = w.count * (seg.cost + NS_SAMPLE_WELCH * w.segLen);
+    probeCost = spectrumCost;
+    if (w.count > AUTO_PROBE_SEGMENTS) {
+      probeCost = (spectrumCost * AUTO_PROBE_SEGMENTS) / w.count;
+      secondPass = 1;
+    }
     bins = w.segLen / 2;
     transform = w.segLen;
   } else {
     const dft = realFft(p.n);
     spectrumCost = dft.cost + NS_SAMPLE_DFT * p.n;
+    probeCost = spectrumCost;
     fftStages = dft.stages;
     fftPoints = dft.points;
     bins = p.n / 2;
@@ -115,9 +128,9 @@ function parts(p: AnalysisPlanInput): Part[] {
   }
   const welch = p.estimator === 'welch';
   // Auto: the first pass with Kaiser β 30, then (unless β 30 is kept) the analysed spectrum.
-  if (p.probe) add('probe', spectrumCost, fftStages, fftPoints);
+  if (p.probe) add('probe', probeCost, fftStages, fftPoints);
   add('tone', NS_SAMPLE_FIT * Math.min(p.n, FIT_MAX) + NS_BIN_TONE * bins);
-  add('spectrum', (p.probe ? AUTO_SECOND_PASS : 1) * spectrumCost, fftStages, fftPoints);
+  add('spectrum', (p.probe ? secondPass : 1) * spectrumCost, fftStages, fftPoints);
   const perBin = (welch ? NS_BIN_METRICS_WELCH : NS_BIN_METRICS_DFT) + (p.twoTone ? NS_BIN_TWO_TONE : 0) + (p.interleave ? NS_BIN_TWO_TONE : 0);
   add('metrics', perBin * bins + NS_FIXED);
   if (p.estimator === 'czt') {

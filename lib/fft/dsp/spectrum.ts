@@ -256,7 +256,11 @@ function welchSegment(
   return wSq;
 }
 
-/** `computeWelchSpectrum` in slices (P1a, E34): yields after every segment, so a job can stop between them. */
+/**
+ * `computeWelchSpectrum` in slices (P1a, E34): yields after every segment, so a job can stop between them. With
+ * `maxSegments` under the layout's count (D46, Auto's probe), only that many segments are averaged, evenly spaced from
+ * the first to the last (segment j·(count − 1)/(max − 1), rounded); `welch.hop` is then their smallest spacing.
+ */
 export function* computeWelchSpectrumSteps(
   samples: Float64Array,
   fs: number,
@@ -265,9 +269,14 @@ export function* computeWelchSpectrumSteps(
   numSegments: number,
   overlapFraction: number,
   detrend: 'none' | 'mean' | 'linear',
+  maxSegments = Infinity,
 ): Generator<void, RawSpectrum> {
   const nTotal = samples.length;
-  const { segLen, hop, count: totalSegments } = welchLayout(nTotal, numSegments, overlapFraction);
+  const layout = welchLayout(nTotal, numSegments, overlapFraction);
+  const { segLen, count } = layout;
+  const subset = count > maxSegments && maxSegments >= 2;
+  const totalSegments = subset ? maxSegments : count;
+  const hop = subset ? layout.hop * Math.floor((count - 1) / (maxSegments - 1)) : layout.hop;
 
   const { w, windowMetrics } = windowWithMetrics(windowKind, segLen, windowParams);
 
@@ -284,7 +293,8 @@ export function* computeWelchSpectrumSteps(
   // O3c: segments done of the total, for a counted analysis (progress.ts).
   const counted = analysisCounted();
 
-  for (let seg = 0, start = 0; seg < totalSegments; seg++, start += hop) {
+  for (let seg = 0; seg < totalSegments; seg++) {
+    const start = (subset ? Math.round((seg * (count - 1)) / (maxSegments - 1)) : seg) * layout.hop;
     const wSq = welchSegment(samples, start, segLen, w, detrend, segBuf, plan, spec, avgPower, denom, isEven);
     expectedSumAvg += windowMetrics.s2 > 0 ? wSq / windowMetrics.s2 : 0;
     actualSegments++;
