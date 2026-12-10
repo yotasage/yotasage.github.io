@@ -1,11 +1,12 @@
 /**
  * T2 (phase 9, notes-T0.md §2 topic 1): the figures of topic 1 drawn so far: `anatomy` (Figure: one step's DNL and one
  * level's INL), `lines` (the end-point and best-fit lines and the INL against each) and the interactive `sum` (code 4's
- * level moved by a slider, D71: DNL bars over INL per code, the readouts in a polite live region). Data from
+ * level moved by a slider, D71: DNL bars over INL per code, the readouts in a polite live region); T3 adds
+ * `offsetGain` (the ideal and the measured end-point line, the offset and the gain error arrowed). Data from
  * lib/inl/theory/linesFig.ts, each computed when first drawn (memoised there; `sum` cached per slider position).
  */
 import React, { useId, useMemo, useState } from 'react';
-import { anatomyFig, linesFig, SUM_SLIDER, sumFig, sumIndex } from '../../../lib/inl/theory/linesFig';
+import { anatomyFig, linesFig, offsetGainFig, SUM_SLIDER, sumFig, sumIndex } from '../../../lib/inl/theory/linesFig';
 import { Fig, figCss as css, StaticFig, useFigWords } from './Kit';
 
 export function FigAnatomy({ no }: { no: number }) {
@@ -15,6 +16,11 @@ export function FigAnatomy({ no }: { no: number }) {
 
 export function FigLinesPair({ no }: { no: number }) {
   const fig = useMemo(() => linesFig(), []);
+  return <StaticFig fig={fig} no={no} />;
+}
+
+export function FigOffsetGain({ no }: { no: number }) {
+  const fig = useMemo(() => offsetGainFig(), []);
   return <StaticFig fig={fig} no={no} />;
 }
 

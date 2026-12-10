@@ -46,7 +46,12 @@ browser area's file of `npm run ui`, in the order ui.mjs runs them, from ui-adc.
   per theme and leaves the chosen tab (every theme) and the Light and Dark boundaries out of the failure as BL473,
   printed as a NOTE.
 - [ui-theoryfig.mjs](../../scripts/harness/inl/ui-theoryfig.mjs) (T2, area `theoryfig`; D72, notes-T0.md §5): the
-  theory's figures (`DRAWN_FIGS` of check-theoryfig.mjs, in reading order; T3–T5 add theirs). The reference
+  theory's figures (`DRAWN_FIGS` of check-theoryfig.mjs, in reading order; T3: anatomy, lines, sum, offsetGain,
+  visits, carry, allan, ramp; T4–T5 add theirs). T3 adds: `ramp` in the reference at all 7 slider positions; its slider
+  by keyboard (Home, each step, Home, End) against it, every move timed in the page (input → the readout's last
+  change: under 150 ms or the wait seen); a 20× slower CPU (CDP) forcing "Counting 1 000 000 samples …" once; no two
+  SVG words of a panel overlapping (client rects); the first render of all figures (User Timing `inl-fig:<id>`) under
+  30 ms at 1440 and 390, printed per figure. The reference
   `out/theoryfig/ref.json` comes from `writeFigRef` (check-theoryfig.mjs, with `npm run check`'s build or alone with
   `node check-theoryfig.mjs --ref`, rerun when lib/inl/theory or the words are newer): labels (`data-v` and the EN and
   NB text), captions and text alternatives, and `sum` at all 53 slider positions. At 1440×900 and 390×844 in EN and

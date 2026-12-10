@@ -220,9 +220,10 @@ export function offsetGainFig(): FigData {
   items.push(...arrowItems(x0 + 7, sy.at(id.zeroV), x0 + 7, sy.at(v[0]), { tone: 'accent', h: 4 }));
   items.push(...arrowItems(xl + 7, sy.at(v[0] + last * q0), xl + 7, sy.at(v[last]), { tone: 'accent', h: 4 }));
   // Labels: offset bottom-right of code 0, gain top-left, the lines' names beside them.
-  const yo = sy.at(-0.35);
-  items.push(text(sx.at(1.1), yo, 'start', 'num', { key: 'offset' }));
-  items.push(pathItem(linePath(sx.at(1.05), yo - 4, x0 + 10, sy.at(v[0] / 2)), 'leader'));
+  // T3: the offset's words in the empty area under the lines, clear of the zero line, with a leader to its arrow.
+  const yo = sy.at(0.75);
+  items.push(text(sx.at(1.6), yo, 'start', 'num', { key: 'offset' }));
+  items.push(pathItem(linePath(sx.at(1.55), yo - 4, x0 + 10, sy.at(v[0] / 2)), 'leader'));
   items.push(text(54, 26, 'start', 'num', { key: 'gain' }));
   items.push(pathItem(linePath(sx.at(4.6), 29, xl + 3, sy.at((v[0] + last * q0 + v[last]) / 2)), 'leader'));
   items.push(text(sx.at(5.9), sy.at(4.9), 'start', 'text', { key: 'idealLine' }, { tone: 'muted' }));

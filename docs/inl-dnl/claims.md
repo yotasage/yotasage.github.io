@@ -44,7 +44,11 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
   error) and the caption says it of "the same converter" shown. **sum**: each INL is the one before it plus its step's
   DNL — S3 §3.4 (terminal line); moving one level changes DNL[k] and DNL[k+1] by the same amount in opposite
   directions and INL[k] alone — follows from the p3 definitions with the end points fixed (Def); below −1.35 LSB the
-  step to code 4 goes the wrong way — computed (DNL[4] = 0.35 + δ < −1, p6).
+  step to code 4 goes the wrong way — computed (DNL[4] = 0.35 + δ < −1, p6). **offsetGain** (T3; numbers from
+  linesFig.ts, tested against `linearityTable` with the typed ideal line): offset +0.6 LSB (+7.5 % FS) and a span 8 % too
+  large give a gain error of +0.56 LSB (+7 % FS) — computed; offset error is code 0 against the ideal line, gain error
+  the last code against a line parallel to the ideal through the measured code 0 — S3 §3.1, §3.2; the ideal line from
+  bits and full scale alone, INL and DNL against a line through the levels unchanged by either — Def (p2, p5).
 
 ## 2 Every visit counts, and the error bars
 
@@ -56,6 +60,11 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
 - p4: between-run change 5–150 × a visit's SE — M (research.md). The run-to-run term by the method of moments,
   Student t with Welch–Satterthwaite df — T (D23); the t and df themselves — G. Coverage 91.6–96.2 % (written 92–96 %)
   against 12 % — M on synth pairs (D23, notes-L4b.md).
+- Figure **visits** (T3; poolFig.ts, seeded synth readings, tested against the steps stage and `poolLevel`): three
+  runs (up, down, up to code 2), 12 readings a visit, the first 3 settling and left out — Def (the figure's input) and T
+  (D8, the steps stage leaves settling readings out); code 2's visit means with 95 % bars (Student t on the visit's
+  batch-means SE) and the level pooled from all 27 settled readings, 2.359 ± 0.085 LSB with the between-visit spread
+  in its band — computed by `pool`, which the unit tests compare with `poolLevel` (T, D23). Topic 3 p1 links to it too.
 
 ## 3 Runs and drift
 
@@ -73,6 +82,9 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
   (research-methods.md §6, derived from p1's model).
 - p3: carry 31 → 32, DNL about −0.21 LSB; weights explain the INL to about 3 % (1.7·10⁻³ against 0.058 LSB RMS) — M
   (research-methods.md §6, notes-L13a.md). Segmented DACs, segment bits typed — T (L13a).
+- Figure **carry** (T3; bitsFig.ts, `dacLevels` with bit errors +0.02, −0.04, −0.10, −0.45 LSB, tested against the
+  engine and `carrySteps`): DNL[8] = −0.30 LSB, the largest, at the major carry 0111 → 1000; DNL[4] = DNL[12] = −0.04 LSB where
+  only the two lowest bits turn off — computed; why — G (p2's equation).
 
 ## 5 Averaging time and the Allan deviation
 
@@ -83,6 +95,11 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
 - p3: code 32, 1348 readings; 22.7 µV still falling at 256 s; 31.6 µV minimum at 91 s — M (notes-L13a.md).
 - p4: effective and noise-free resolution, 6.6 σ "as on ADC datasheets" — T (notes-L13a.md), G for the datasheet
   convention.
+- Figure **allan** (T3; noiseFig.ts, 4096 seeded readings of σ = 30 µV white noise and the same plus a 1.2 µV random
+  walk, curves by `allanCurve` on `allanGrid`, compared with ref.py's numpy by check-theoryfig.mjs): white noise along
+  1/√τ — computed and G (p1); the slow-noise curve's minimum 6.3 µV at m = 45, the batch-means ratio near 1 for white
+  noise and 16.2 at m = 1024 for slow noise — computed; "σ/√n that many times too small" — the ratio's definition (p2
+  equation, T).
 
 ## 6 ADC tests: histograms and steps
 
@@ -96,6 +113,13 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
   (research-methods.md §3 reproduces the number). β99 — T.
 - p6: the stepped test, the ½ crossing — T (notes-L11a.md). IEEE 1241's feedback-loop clause (6.2) was not read, so it
   is not cited.
+- Figure **ramp** (T3; adcFig.ts, `adcLevels` seed 156 with code 11 missing, a seeded uniform ramp, tested against
+  `analyseHistogram` at every slider position and against ref.py's numpy by check-theoryfig.mjs): counts in proportion
+  to code width, DNL = count / ideal count − 1 with the end codes left out — S1 eq. 20, S4 eq. 2.1; code 24 true DNL
+  +0.50 LSB, measured +0.44 LSB at 10⁴ samples; the readouts (measured max |DNL| without the missing code, the true
+  one, the largest |measured − true| over all codes, β₉₉ = Z₉₉/√H_ideal as the tile gives it) — computed and T; more
+  samples bring the measured DNL closer to the truth — S4 eq. 2.8 (p5), seen in the readouts (largest error 0.50 LSB at
+  10³ samples, 0.01 LSB at 10⁶).
 
 ## 7 The assumed full scale
 

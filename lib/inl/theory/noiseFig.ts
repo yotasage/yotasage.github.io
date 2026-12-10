@@ -8,7 +8,7 @@ import { allanCurve, allanGrid } from '../arch';
 import { normal, rng } from '../synth';
 import {
   circle, keysOf, linAxis, linePath, logAxis, logScale, PLOT, pathItem, polyPath, text, val, yScale,
-  type FigData, type Item, type Panel, type Scale,
+  type FigData, type Item, type Panel, type Scale, type Tone,
 } from './frame';
 
 export const ALLAN_SPEC = Object.freeze({ n: 4096, sigmaUv: 30, walkUv: 1.2, seed: 14 });
@@ -72,6 +72,13 @@ const curveItems = (sx: Scale, sy: Scale, ms: ArrayLike<number>, ys: ArrayLike<n
   return out;
 };
 
+/** A legend swatch from x = 54 to 72 at height `y`: a short line of the curve's look, with its dot when `dot`. */
+const swatch = (y: number, role: 'line' | 'dotted' | 'guide', o: { c?: number; tone?: Tone }, dot: boolean): Item[] => {
+  const out: Item[] = [pathItem(linePath(54, y, 72, y), role, o)];
+  if (dot) out.push(circle(63, y, 1.8, 'dot', o));
+  return out;
+};
+
 /** Panel A (log–log): σ(τ) of white noise along the dotted 1/√τ guide and of white plus slow noise, its minimum ringed;
  *  panel B: the batch-means ratio against m, the line at 1. τ in readings (τ₀ = 1). */
 export function allanFig(): FigData {
@@ -99,12 +106,14 @@ export function allanFig(): FigData {
   const xm = sx.at(ms[qMin]);
   const ym = sy.at(cv.slow.adev[qMin]);
   a.push(circle(xm, ym, 6.5, 'ring', { tone: 'accent' }));
-  const ly = PLOT.y + PLOT.h - 22;
-  a.push(text(54, ly, 'start', 'text', { key: 'min1' }, { tone: 'accent', size: 10 }), text(54, ly + 12, 'start', 'text', { key: 'min2' }, { tone: 'accent', size: 10 }));
-  a.push(pathItem(linePath(92, ly - 10, xm - 4.5, ym + 4.5), 'leader'));
-  const rx = PLOT.x + PLOT.w - 6;
-  a.push(text(rx, PLOT.y + 14, 'end', 'text', { key: 'white' }, { c: 0, size: 10 }), text(rx, PLOT.y + 27, 'end', 'text', { key: 'slow' }, { c: 1, size: 10 }));
-  a.push(text(rx, PLOT.y + 40, 'end', 'text', { key: 'guide' }, { tone: 'muted', size: 10 }));
+  // T3: the minimum's words centred above its ring (the curves lie below them there), the legend in the empty lower
+  // left, each name in ink beside a swatch of its line (notes-T2.md: a data colour as text fails 4.5:1).
+  a.push(text(xm, ym - 33, 'middle', 'text', { key: 'min1' }, { size: 10 }), text(xm, ym - 20, 'middle', 'text', { key: 'min2' }, { size: 10 }));
+  a.push(pathItem(linePath(xm, ym - 16, xm, ym - 7.5), 'leader'));
+  const ly = PLOT.y + PLOT.h - 34;
+  a.push(...swatch(ly, 'line', { c: 0 }, true), text(77, ly + 3.5, 'start', 'text', { key: 'white' }, { size: 10 }));
+  a.push(...swatch(ly + 13, 'line', { c: 1 }, true), text(77, ly + 16.5, 'start', 'text', { key: 'slow' }, { size: 10 }));
+  a.push(...swatch(ly + 26, 'dotted', { tone: 'muted' }, false), text(77, ly + 29.5, 'start', 'text', { key: 'guide' }, { size: 10 }));
   let rHi = 1;
   for (const r of [cv.white.bmRatio, cv.slow.bmRatio]) for (let q = 0; q < r.length; q++) if (r[q] > rHi) rHi = r[q];
   const by = yScale(0, rHi * 1.12);
@@ -112,8 +121,9 @@ export function allanFig(): FigData {
     pathItem(linePath(PLOT.x, by.at(1), PLOT.x + PLOT.w, by.at(1)), 'guide'),
     ...curveItems(sx, by, ms, cv.white.bmRatio, 0),
     ...curveItems(sx, by, ms, cv.slow.bmRatio, 1),
-    text(54, by.at(1) - 5, 'start', 'text', { key: 'one' }, { tone: 'muted', size: 10 }),
-    text(54, PLOT.y + 14, 'start', 'text', { key: 'white' }, { c: 0, size: 10 }), text(54, PLOT.y + 27, 'start', 'text', { key: 'slow' }, { c: 1, size: 10 }),
+    ...swatch(PLOT.y + 10, 'line', { c: 0 }, true), text(77, PLOT.y + 13.5, 'start', 'text', { key: 'white' }, { size: 10 }),
+    ...swatch(PLOT.y + 23, 'line', { c: 1 }, true), text(77, PLOT.y + 26.5, 'start', 'text', { key: 'slow' }, { size: 10 }),
+    ...swatch(PLOT.y + 36, 'guide', {}, false), text(77, PLOT.y + 39.5, 'start', 'text', { key: 'one' }, { size: 10 }),
   ];
   let qr = 0;
   for (let q = 1; q < ms.length; q++) if (cv.slow.bmRatio[q] > cv.slow.bmRatio[qr]) qr = q;

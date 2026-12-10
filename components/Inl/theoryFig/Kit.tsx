@@ -7,7 +7,8 @@
  * item views (`Mark` for paths and circles by role (`data-role`), `Label` for words with their numbers in `data-v`; `Stairs`, `Bars`,
  * `Brace` and `Arrow` name the usual marks), `useFigWords` (a figure's words in the page's language, filled with its
  * numbers) and `usePaletteVars` (the analyser's data colours of the shown theme as `--fig-c<n>`, so a theme switch
- * recolours without recomputing anything). Styles: styles/InlTheoryFig.module.css.
+ * recolours without recomputing anything). T3: `TimedFig` times each figure's first render (User Timing `inl-fig:<id>`,
+ * D72's 30 ms for all of them, measured by area `theoryfig`). Styles: styles/InlTheoryFig.module.css.
  */
 import React, { useMemo } from 'react';
 import { figDomId } from '../../../lib/inl/theory/figures';
@@ -91,7 +92,7 @@ export function Label({ it, words }: { it: TextItem; words: FigWords }) {
   const dv = it.key ? words.v(it.key, it.vals) : '';
   const cls = `${css[it.role] ?? css.text}${it.tone === 'muted' ? ` ${css.muted}` : ''}`;
   return (
-    <text x={it.x} y={it.y} textAnchor={it.anchor} fontSize={it.size ?? FONT} className={cls} data-label={it.key ?? ''} data-v={dv || undefined}>
+    <text x={it.x} y={it.y} textAnchor={it.anchor} fontSize={it.size ?? FONT} className={cls} data-label={it.key || undefined} data-v={dv || undefined}>
       {s}
     </text>
   );
@@ -206,3 +207,35 @@ export function StaticFig({ fig, no }: { fig: FigData; no: number }) {
 }
 
 export { css as figCss };
+
+// ---- T3 (D72): the first render of each figure, timed ----
+
+const figT0 = new Map<string, number>();
+const figTimed = new Set<string>();
+
+function FigStart({ id }: { id: string }) {
+  figT0.set(id, performance.now());
+  return null;
+}
+
+function FigEnd({ id }: { id: string }) {
+  const t0 = figT0.get(id);
+  if (t0 !== undefined && !figTimed.has(id)) {
+    figTimed.add(id);
+    // User Timing entry `inl-fig:<id>` (what area `theoryfig` sums and prints): the render of the figure's whole subtree
+    // the first time it is drawn, its data computed in it (React renders children depth first, so between these two).
+    performance.measure(`inl-fig:${id}`, { start: t0, end: performance.now() });
+  }
+  return null;
+}
+
+/** A figure's view with its first render timed (Theory.tsx draws every `{ fig }` block through it). */
+export function TimedFig({ id, no, View }: { id: string; no: number; View: React.ComponentType<{ no: number }> }) {
+  return (
+    <>
+      <FigStart id={id} />
+      <View no={no} />
+      <FigEnd id={id} />
+    </>
+  );
+}

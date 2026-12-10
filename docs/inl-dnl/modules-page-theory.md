@@ -24,7 +24,8 @@ the route, the theory and the Theory tab (P3, D49; the Theory panel of D33 befor
 ## The theory's figures (phase 9, T2 on; D66–D72)
 
 - Theory.tsx (T2, D70): `BLOCKS` takes `{ fig: id }` blocks (topic 1: `anatomy` and `lines` after p3's equations, `sum`
-  after p4's); `FIG_NO` numbers the placed figures (those with a view in `figViews.ts`) in reading order by
+  after p4's, `offsetGain` after p5; T3: `visits` after pooling.p1, `carry` after bits.p2's equation, `allan` after
+  allan.p2's, `ramp` after adc.p2's two), each drawn through Kit's `TimedFig`; `FIG_NO` numbers the placed figures (those with a view in `figViews.ts`) in reading order by
   lib/inl/theory/figures.ts `figNumbers`; `withFigs` turns `{fig:<id>}` in a paragraph's words into a link "Figure n" /
   "Figur n" (`a[data-fig-ref]`, `.figRef`, `href=#inl-fig-<id>`); the in-page link handler opens a folded topic
   (`details.open`, its toggle keeps `closed` in step), then scrolls the view to the figure and focuses it.
@@ -37,18 +38,32 @@ the route, the theory and the Theory tab (P3, D49; the Theory panel of D33 befor
   `--k` from `c` → `var(--fig-c<c>)` or a tone → accent, bad, ink-3, ink), `Label` (`<text data-label=<key>
   data-v="name=value …">`, always ink or ink-2 so it reads 4.5:1), `ItemView`, `Stairs`, `Bars`, `Brace`, `Arrow`,
   `useFigWords(fig)` → `{ loc, t, w(key, vals), v(key, vals) }`, `usePaletteVars()` (`DEFAULT_PALETTES[theme]` in the
-  analyser's log order, slots 4, 5, 2, 6, 0, 1, 3, 7, by `useDsTheme`).
+  analyser's log order, slots 4, 5, 2, 6, 0, 1, 3, 7, by `useDsTheme`). T3: `TimedFig({ id, no, View })` renders
+  `FigStart`, the view, `FigEnd`; the first time, `FigEnd` writes the User Timing measure `inl-fig:<id>` (the render of
+  the view's subtree with its data, React rendering depth first), which area `theoryfig` sums (D72: under 30 ms).
 - [theoryFig/FigLines.tsx](../../components/Inl/theoryFig/FigLines.tsx) (T2): `FigAnatomy`, `FigLinesPair`, `FigSum`
   (D71: its own `useState` of the slider step, `sumFig(i / 20)`; a labelled `<input type=range>` `inl-fig-sum-slider`
   with `aria-valuetext` "{delta} LSB"; `<output aria-live=polite>` `inl-fig-sum-readout` with the readout and
-  "Monotonic" / "Not monotonic at code n" in --pl-bad). T3 adds `offsetGain` here.
-- [theoryFig/figViews.ts](../../components/Inl/theoryFig/figViews.ts) (T2): `FIG_VIEWS`, id → view; T3–T5 add theirs.
+  "Monotonic" / "Not monotonic at code n" in --pl-bad); `FigOffsetGain` (T3, static).
+- [theoryFig/FigPool.tsx](../../components/Inl/theoryFig/FigPool.tsx) (T3): `FigVisits` (static, `visitsFig`); T4 adds
+  `runTerm`. [FigBits.tsx](../../components/Inl/theoryFig/FigBits.tsx) (T3): `FigCarry`; T4 adds `weights`.
+  [FigNoise.tsx](../../components/Inl/theoryFig/FigNoise.tsx) (T3): `FigAllan` (both panels with `xGrid`, log X); T5
+  adds `resolution`.
+- [theoryFig/FigAdc.tsx](../../components/Inl/theoryFig/FigAdc.tsx) (T3, D71): `FigRamp`, the samples slider
+  (`inl-fig-ramp-slider`, 0…6 over `RAMP_SAMPLES`, `aria-valuetext` "{n} samples") and `<output aria-live=polite
+  aria-busy>` `inl-fig-ramp-readout` (measured max |DNL| at its code, the true one, the largest DNL error, β₉₉). State
+  `want` (the slider) and `shown` (the figure): a position cached in adcFig.ts (`rampReady`) is shown at once, another
+  one frame later (rAF + timeout), while `[data-label=busy]` "Counting {n} samples …" fades in after 150 ms over the
+  stale readout (CSS `.wait`, `.stale`; opacity only, so it runs while the thread counts). T5 adds `sine`, `stepped`.
+- [theoryFig/figViews.ts](../../components/Inl/theoryFig/figViews.ts) (T2): `FIG_VIEWS`, id → view (T3: offsetGain,
+  visits, carry, allan, ramp); T4–T5 add theirs.
 - [styles/InlTheoryFig.module.css](../../styles/InlTheoryFig.module.css) (T2): `.fig`, `.panels` (wrap, centred,
   12 px gap), `.panel` (flex 1 1 300 px, at most 400 px), `.panelTitle`, `.svg` (--pl-canvas, --pl-line border),
   `.cap`, `.no`, the axes' `.frame .grid .tickMark .tick .axisLabel`, one class per role, `.muted`, and the controls
-  (`.controls .control .value .readout .good .bad`); `--pl-*` only.
+  (`.controls .control .value .readout .good .bad`, T3 `.wait .stale` with `figWaitIn`/`figWaitOut`); `--pl-*` only.
 - Words: [lib/ui/i18n/inlTheoryFig.ts](../../lib/ui/i18n/inlTheoryFig.ts) (EN and NB: `inl.th.fig.no`, `.ref`, and per
-  figure `cap`, `alt`/`altA`/`altB` and the data's keys; sum adds `value`), registered with the theory's words by
-  lib/ui/i18nRegister/inlTheory.ts and listed in lib/ui/translations.ts; T3 starts `inlTheoryFig2.ts` when it nears
-  40 kB. `lib/inl/theory/words.test.ts`: placeholders name registered figures, the same in EN and NB, and every word a
+  figure `cap`, `alt`/`altA`/`altB` and the data's keys; sum adds `value`, ramp `value`, `busy`, `wide2`; 21 kB after
+  T3), registered with the theory's words by
+  lib/ui/i18nRegister/inlTheory.ts and listed in lib/ui/translations.ts; T4 or T5 starts `inlTheoryFig2.ts` before it
+  nears 40 kB. `lib/inl/theory/words.test.ts`: placeholders name registered figures, the same in EN and NB, and every word a
   drawn figure uses is there with the same `{name}`s.

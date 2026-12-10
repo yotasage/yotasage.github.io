@@ -45,14 +45,14 @@ const HASHES: Record<string, string> = {
   lines: 'b7c7c6e369545be0460d4cd2fc0f5b3815a86f793f581a22e8ddf02ae314abbb',
   sum: '690cd5ac87bf2a02ba5379e44b7e14de931129f47ade8ea7e1c2f0ce6253afc9',
   'sum-1.35': '3affde4b9debe509c2547690f6f0d482ace6693a3d3f8c550c6d052e73775e0d',
-  offsetGain: '528e5b0e5dd2aaa2ae456de851b956923dde8b505414c9aadaadbb6fdd2d0100',
-  visits: '95a82aafd311f2772fc02fc56e4c6c2e61576e3ab41d520fed5f1ae1b5a41976',
+  offsetGain: '76a2b8d95aa8d219543b66dc3e5e54f66b8a080784f216e78e735259fe9123f8',
+  visits: '6f2974db4b87e3142901dd4adbc822d43339732771073799b7898eb8f0db4f6d',
   runTerm: '257cfc205cf0d2ce9d6a340ac2e1a2bfa786eef34094890609dac4d08b7016b5',
   weights: '1fed933ccdd72675d939f116af22e6f6981f6aab62c935415446d64dec31de20',
   carry: '356903ff76dd4663b6537cfc1dcb63c23f52d23641ba5d33fb018735fa4b5c55',
-  allan: '86daadd58f3910f389a73079d12b01cadbec836b938494dbcc863b2923461063',
-  ramp: '5530373ef9c888fa4f7969eb6283d6a4e7c7b4c7da5711b5595edcb9272f786c',
-  'ramp-1e6': 'ac586612dd21d1269f3dabe26fefb1d11c411a064dfbc936c99b0f7d82adaf22',
+  allan: 'b4a69db74885f86073041a7ab7f84162b589c0376929fc0a590fceab43a643f7',
+  ramp: '71b97f38bcf5088c3510b7b8638d11ba3dc66666e62568d7502cf785890e2dce',
+  'ramp-1e6': '2993cd52e5baafff2f5fa3066633fec862e3b707f7122abc2bee42c7b61b2a3c',
 };
 
 test('one hash per figure of its data rounded to 1e-9, every item inside the view box', () => {

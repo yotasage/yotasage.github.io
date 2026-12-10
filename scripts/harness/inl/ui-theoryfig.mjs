@@ -10,6 +10,10 @@
 // reload): every SVG text ≥ 4.5:1 and every data mark ≥ 3:1 against the panel, the readouts ≥ 4.5:1, and the data
 // colours differ from theme to theme. The part `theory`'s gzip size from the chunks the Theory tab's opening fetches
 // (D72: T2's baseline, later steps at most 35 kB more). No console error, no request outside the site.
+// T3: `ramp`'s samples slider by keyboard over every position (Home, each step, End) with its readouts, name and
+// `aria-valuetext` against the reference, every move timed in the page (under 150 ms, or the wait shown, which a
+// 20× slower CPU forces once); no two SVG texts of a panel overlapping; the first render of all figures drawn so far
+// (User Timing `inl-fig:<id>`, components/Inl/theoryFig/Kit.tsx `TimedFig`) under 30 ms, printed.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -73,6 +77,49 @@ const sliderState = () => {
   };
 };
 
+/** T3: `ramp`'s slider state; every change of its readout since the last call, timed against the last input. */
+const rampState = () => {
+  const s = document.querySelector('[data-testid=inl-fig-ramp-slider]');
+  const o = document.querySelector('[data-testid=inl-fig-ramp-readout]');
+  const r = o?.querySelector('[data-label=readout]');
+  const f = document.querySelector('figure[data-fig=ramp]');
+  const log = (window.__rampLog ??= { input: 0, done: 0, busySeen: false });
+  if (s && !s.dataset.watched) {
+    s.dataset.watched = '1';
+    s.addEventListener('input', () => {
+      log.input = performance.now();
+      log.done = 0;
+      log.busySeen = false;
+    }, true);
+    new MutationObserver(() => {
+      if (o.querySelector('[data-label=busy]')) log.busySeen = true;
+      else log.done = performance.now();
+    }).observe(o, { subtree: true, childList: true, characterData: true, attributes: true });
+  }
+  return {
+    value: Number(s?.value), vt: s?.getAttribute('aria-valuetext'), live: o?.getAttribute('aria-live'), busy: o?.getAttribute('aria-busy'), focus: document.activeElement === s,
+    readout: { dv: r?.dataset.v ?? '', text: r?.textContent ?? '' }, names: [...(f?.querySelectorAll('svg') ?? [])].map((x) => x.getAttribute('aria-label') ?? ''),
+    ms: log.done && log.input ? log.done - log.input : 0, busySeen: log.busySeen,
+  };
+};
+
+/** T3: pairs of SVG texts of one panel whose boxes overlap (by more than half a pixel each way). */
+const overlaps = () => {
+  const out = [];
+  for (const svg of document.querySelectorAll('#inl-theory figure[data-fig] svg')) {
+    const ts = [...svg.querySelectorAll('text')].map((t) => ({ t: t.textContent, r: t.getBoundingClientRect() })).filter((x) => x.t.trim());
+    for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++) {
+      const a = ts[i].r;
+      const b = ts[j].r;
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5) out.push(`${svg.closest('figure').dataset.fig}: "${ts[i].t}" / "${ts[j].t}"`);
+    }
+  }
+  return out;
+};
+
+/** T3: the first render of each figure drawn (ms). */
+const firstRenders = () => Object.fromEntries(performance.getEntriesByType('measure').filter((e) => e.name.startsWith('inl-fig:')).map((e) => [e.name.slice(8), Number(e.duration.toFixed(2))]));
+
 /** Contrast in the shown theme: SVG text and data marks against the panel, the readouts against the page. */
 const contrast = () => {
   const A = window.__a11y;
@@ -95,7 +142,7 @@ const contrast = () => {
       }
     }
   }
-  for (const e of document.querySelectorAll('[data-testid=inl-fig-sum-readout] span, figure[data-fig] figcaption')) {
+  for (const e of document.querySelectorAll('[data-testid=inl-fig-sum-readout] span, [data-testid=inl-fig-ramp-readout] span, figure[data-fig] figcaption')) {
     const bg = A.bgOf(e);
     out.readout = Math.min(out.readout, A.ratio(A.over(A.rgba(getComputedStyle(e).color), bg), bg));
   }
@@ -146,7 +193,7 @@ export async function areaTheoryFig(browser, base, flags, h) {
         `${w} ${lang}: the figures ${ids.join(', ')} each there once, numbered 1…${ids.length} in reading order, id inl-fig-<id>`, JSON.stringify(d.figs.map((f) => [f.id, f.no])));
       const bad = [];
       for (const f of d.figs) {
-        const r = f.id === 'sum' ? pos0 : ref.figs[f.id];
+        const r = f.id === 'sum' ? pos0 : f.id === 'ramp' ? ref.ramp[String(ref.rampDefault)] : ref.figs[f.id];
         if (!r) continue;
         if (f.cap !== `${NO[lang]} ${f.no}. ${r.cap[lang]}`) bad.push(`${f.id} caption "${f.cap.slice(0, 60)}"`);
         if (JSON.stringify(f.names) !== JSON.stringify(r.alts.map((a) => a[lang]))) bad.push(`${f.id} names ${JSON.stringify(f.names).slice(0, 80)}`);
@@ -154,6 +201,15 @@ export async function areaTheoryFig(browser, base, flags, h) {
         if (JSON.stringify(f.labels) !== JSON.stringify(want)) bad.push(`${f.id} labels ${JSON.stringify(f.labels).slice(0, 200)} ≠ ${JSON.stringify(want).slice(0, 200)}`);
       }
       ok(bad.length === 0, `${w} ${lang}: captions, accessible names and every label's text and numbers (data-v) equal the engine's reference`, bad.join('; '));
+      if (lang === 'en') {
+        const fr = await page.evaluate(firstRenders);
+        const total = Object.values(fr).reduce((a, b) => a + b, 0);
+        const missing = ids.filter((id) => !(id in fr));
+        ok(missing.length === 0 && total < 30, `${w}: the first render of all ${ids.length} figures ${total.toFixed(1)} ms, under 30 ms (D72)`, JSON.stringify({ fr, missing }));
+        console.log(`    first render per figure (ms): ${Object.entries(fr).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+      }
+      const ov = await page.evaluate(overlaps);
+      ok(ov.length === 0, `${w} ${lang}: no two words of a panel overlap`, ov.slice(0, 6).join('; '));
       const small = d.figs.filter((f) => f.minPx < 9.95).map((f) => `${f.id} ${f.minPx.toFixed(2)} px`);
       ok(small.length === 0, `${w} ${lang}: no SVG text under 10 px`, small.join(', ') || `smallest ${Math.min(...d.figs.map((f) => f.minPx)).toFixed(2)} px`);
       const wide = d.figs.filter((f) => f.left < f.colL - 0.5 || f.right > f.colR + 0.5).map((f) => f.id);
@@ -220,6 +276,37 @@ export async function areaTheoryFig(browser, base, flags, h) {
       const errs = steps.filter(Boolean);
       ok(errs.length === 0 && low.state.key === 'nonMono' && at.state.key === 'nonMono' && /4/.test(at.state.text) && above.state.key === 'mono',
         `${w} ${lang}: the slider by keyboard (Home, End, steps to −1.35 LSB: "${at.state.text}", −1.30: "${above.state.text}") updates aria-valuetext, the polite readouts and the name as the engine says`, errs.join('; ').slice(0, 600));
+      // T3: `ramp`'s samples slider by keyboard over every position, each move timed.
+      const rs = '[data-testid=inl-fig-ramp-slider]';
+      const rSteps = [];
+      const times = [];
+      const rCheck = async (what, i) => {
+        await page.waitForFunction(() => document.querySelector('[data-testid=inl-fig-ramp-readout]')?.getAttribute('aria-busy') === 'false', null, { timeout: 10000 });
+        await page.waitForTimeout(40);
+        const s = await page.evaluate(rampState);
+        const r = ref.ramp[String(i)];
+        const good = s.value === i && s.vt === r.value[lang] && s.live === 'polite' && s.focus && s.readout.dv === r.readout.dv && s.readout.text === r.readout[lang] &&
+          JSON.stringify(s.names) === JSON.stringify(r.alts.map((a) => a[lang]));
+        if (s.ms) times.push({ what, ms: Number(s.ms.toFixed(1)), busy: s.busySeen });
+        rSteps.push(good ? null : `${what}: ${JSON.stringify(s).slice(0, 300)} ≠ ${JSON.stringify({ vt: r.value[lang], readout: r.readout[lang] })}`);
+      };
+      await page.evaluate(rampState);
+      await page.focus(rs);
+      await rCheck('start', ref.rampDefault);
+      await page.keyboard.press('Home');
+      await rCheck('Home', 0);
+      for (let i = 1; i <= ref.rampLast; i++) {
+        await page.keyboard.press('ArrowRight');
+        await rCheck(`step ${i}`, i);
+      }
+      await page.keyboard.press('Home');
+      await rCheck('Home again', 0);
+      await page.keyboard.press('End');
+      await rCheck('End', ref.rampLast);
+      const rErrs = rSteps.filter(Boolean);
+      ok(rErrs.length === 0, `${w} ${lang}: the ramp's samples slider by keyboard over all ${ref.rampLast + 1} positions (Home, each step, End) updates aria-valuetext, the polite readouts and the names as the engine says`, rErrs.join('; ').slice(0, 600));
+      const slowMoves = times.filter((t) => t.ms >= 150 && !t.busy);
+      ok(slowMoves.length === 0, `${w} ${lang}: every ramp slider move done under 150 ms or shown as a wait (slowest ${Math.max(0, ...times.map((t) => t.ms)).toFixed(1)} ms)`, JSON.stringify(times));
       if (flags.shots && lang === 'en') for (const id of ids) await page.locator(`[data-fig=${id}]`).screenshot({ path: join(h.OUT, `theoryfig-${id}-${w}.png`) });
       await page.click('[data-testid=inl-ws-analyser]');
       await page.waitForTimeout(200);
@@ -235,6 +322,30 @@ export async function areaTheoryFig(browser, base, flags, h) {
         `the part theory: ${kb.toFixed(1)} kB gzip in ${files.length} chunk(s) fetched by the Theory tab's first opening, shown in ${part.ms} ms${room}`, files.map((f) => f.split('/').pop()).join(', '));
     }
     ok(o.rec.outside.length === 0 && o.rec.errors.length === 0 && o.rec.console.length === 0, `${w}: no request outside the site, no page error, no console error`, JSON.stringify({ outside: o.rec.outside.slice(0, 2), errors: o.rec.errors.slice(0, 2), console: o.rec.console.slice(0, 2) }));
+    await o.context.close();
+  }
+
+  // T3: a slow move shows its wait: with the CPU 20× slower, 10⁶ samples take long enough for "Counting … samples".
+  {
+    const o = await openPage(browser, base);
+    await openTheory(o.page);
+    await o.page.waitForSelector('#inl-theory figure[data-fig=ramp] svg', { timeout: 15000 });
+    const cdp = await o.context.newCDPSession(o.page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+    await o.page.focus('[data-testid=inl-fig-ramp-slider]');
+    const t0 = Date.now();
+    await o.page.keyboard.press('End');
+    const shown = await o.page.waitForFunction(() => {
+      const b = document.querySelector('[data-testid=inl-fig-ramp-readout] [data-label=busy]');
+      return b && Number(getComputedStyle(b).opacity) > 0.99 ? b.textContent : null;
+    }, null, { timeout: 20000, polling: 'raf' }).then((h) => h.jsonValue()).catch(() => null);
+    await o.page.waitForFunction(() => document.querySelector('[data-testid=inl-fig-ramp-readout]')?.getAttribute('aria-busy') === 'false', null, { timeout: 60000 });
+    const ms = Date.now() - t0;
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    const end = await o.page.evaluate(rampState);
+    const want = ref.ramp[String(ref.rampLast)];
+    ok(!!shown && /Counting/.test(shown) && end.readout.dv === want.readout.dv, `a slow ramp move (CPU 20× slower, ${ms} ms) shows "${shown}" while it counts, then the readouts of 10⁶ samples`, JSON.stringify({ shown, end: end.readout.text }));
+    ok(o.rec.errors.length === 0 && o.rec.console.length === 0, 'slow move: no page error, no console error', JSON.stringify({ errors: o.rec.errors.slice(0, 2), console: o.rec.console.slice(0, 2) }));
     await o.context.close();
   }
 

@@ -20,7 +20,7 @@ export const THEORY_FIG_FILES = ['theory/linesFig.ts', 'theory/poolFig.ts', 'the
 export const FIG_REF_FILE = join(outDir, 'ref.json');
 
 /** The figures area `theoryfig` checks, in reading order (T3–T5 add theirs). */
-export const DRAWN_FIGS = ['anatomy', 'lines', 'sum'];
+export const DRAWN_FIGS = ['anatomy', 'lines', 'sum', 'offsetGain', 'visits', 'carry', 'allan', 'ramp'];
 
 /** T2: the reference the browser area compares with, from the engine and the words compiled under `build`. */
 export function writeFigRef(build) {
@@ -44,7 +44,18 @@ export function writeFigRef(build) {
     const mono = f.values.monotonic.v === 1;
     sum[i] = { ...figRef(f), value: word(f, 'value'), readout: word(f, 'readout'), state: word(f, mono ? 'mono' : 'nonMono') };
   }
-  const ref = { ids: DRAWN_FIGS, figs: { anatomy: figRef(L.anatomyFig()), lines: figRef(L.linesFig()) }, sum, slider: L.SUM_SLIDER };
+  // T3: the static figures, and `ramp` at every slider position (its words with that position's numbers).
+  const A = T('adcFig.js');
+  const figs = {
+    anatomy: figRef(L.anatomyFig()), lines: figRef(L.linesFig()), offsetGain: figRef(L.offsetGainFig()), visits: figRef(T('poolFig.js').visitsFig()),
+    carry: figRef(T('bitsFig.js').carryFig()), allan: figRef(T('noiseFig.js').allanFig()),
+  };
+  const ramp = {};
+  for (let i = 0; i < A.RAMP_SAMPLES.length; i++) {
+    const f = A.rampFig(i);
+    ramp[i] = { ...figRef(f), value: word(f, 'value'), readout: word(f, 'readout') };
+  }
+  const ref = { ids: DRAWN_FIGS, figs, sum, slider: L.SUM_SLIDER, ramp, rampDefault: A.RAMP_DEFAULT, rampLast: A.RAMP_SAMPLES.length - 1 };
   mkdirSync(outDir, { recursive: true });
   writeFileSync(FIG_REF_FILE, JSON.stringify(ref, null, 1));
   return ref;

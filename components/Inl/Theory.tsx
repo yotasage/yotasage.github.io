@@ -21,6 +21,7 @@ import { FIG_REF, figDomId, figNumbers } from '../../lib/inl/theory/figures';
 import Bibliography from '../Bibliography';
 import KatexSpan from '../KatexSpan';
 import { FIG_VIEWS } from './theoryFig/figViews';
+import { TimedFig } from './theoryFig/Kit';
 import { THEORY_ID, THEORY_TOPICS, theoryHref, theoryId, type TheoryTopic } from './theoryTopics';
 
 const REFS_ID = `${THEORY_ID}-refs`;
@@ -54,11 +55,13 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { eq: String.raw`\mathrm{DNL}_\mathrm{RMS} = \sqrt{\frac{1}{2^N - 2} \sum_{k=1}^{2^N - 2} \mathrm{DNL}[k]^2}` },
     { fig: 'sum' },
     { p: 'lines.p5', cites: [[S3, { sec: '3.1, 3.2' }]] },
+    { fig: 'offsetGain' },
     { p: 'lines.p6', cites: [[S3, { sec: '3.3' }], [S1, { cl: '8.6' }]] },
     { p: 'lines.p7', cites: [[S2]] },
   ],
   pooling: [
     { p: 'pooling.p1' },
+    { fig: 'visits' },
     { p: 'pooling.p2', cites: [[S5, { eq: '10, 12' }]] },
     { eq: String.raw`\sigma^2(\bar x) = \frac{\sigma^2}{n_\mathrm{eff}}, \qquad n_\mathrm{eff} = \frac{n}{1 + 2 \sum_{k=1}^{n-1} \left(1 - \frac{k}{n}\right) \rho_k}` },
     { p: 'pooling.p3' },
@@ -77,6 +80,7 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { eq: String.raw`V(k) = V_0 + \sum_{i=0}^{N-1} b_i(k)\, w_i + r(k)` },
     { p: 'bits.p2' },
     { eq: String.raw`\mathrm{DNL}\bigl[2^j\bigr] = \frac{w_j - \sum_{i<j} w_i}{Q} - 1` },
+    { fig: 'carry' },
     { p: 'bits.p3' },
   ],
   allan: [
@@ -84,6 +88,7 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { eq: String.raw`\sigma^2(\tau) = \frac{1}{2\,(N - 2m + 1)} \sum_{j=0}^{N-2m} \bigl(\bar y_{j+m} - \bar y_j\bigr)^2, \qquad \tau = m\,\tau_0` },
     { p: 'allan.p2', cites: [[S5]] },
     { eq: String.raw`r_B(m) = \frac{\mathrm{SE}(m)}{\sigma / \sqrt{N}}` },
+    { fig: 'allan' },
     { p: 'allan.p3' },
     { p: 'allan.p4' },
   ],
@@ -92,6 +97,7 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { p: 'adc.p2', cites: [[S1, { eq: '20' }], [S4, { eq: '2.1' }]] },
     { eq: String.raw`H_\mathrm{ideal} = \frac{S - H[0] - H[2^N - 1]}{2^N - 2}, \qquad \mathrm{DNL}[k] = \frac{H[k]}{H_\mathrm{ideal}} - 1` },
     { eq: String.raw`T[k] = C + A\,H_c[k-1], \qquad H_c[j] = \sum_{i=0}^{j} H[i]` },
+    { fig: 'ramp' },
     { p: 'adc.p3', cites: [[S1, { cl: '6.4', eq: '27' }]] },
     { eq: String.raw`T[k] = C - A \cos\!\left(\frac{\pi\, H_c[k-1]}{S}\right)` },
     { p: 'adc.p4' },
@@ -285,7 +291,7 @@ export default function Theory({ references, at, seq, focus, head }: TheoryProps
                 if ('fig' in b) {
                   const View = FIG_VIEWS[b.fig];
                   const no = FIG_NO.get(b.fig);
-                  return View && no ? <View key={i} no={no} /> : null;
+                  return View && no ? <TimedFig key={i} id={b.fig} no={no} View={View} /> : null;
                 }
                 return 'eq' in b ? (
                   <div key={i} className={css.eq} data-testid="inl-theory-eq">

@@ -180,7 +180,8 @@ export function visitsFig(): FigData {
   const inp = visitsInput();
   const last = inp.t[inp.t.length - 1];
   const sx = xScale(-2, last + 2);
-  const sy = yScale(-0.5, 4.1);
+  // T3: headroom above code 3 for the legend under the run names.
+  const sy = yScale(-0.5, 4.8);
   const a: Item[] = [];
   // Run bars along the top, with their names.
   s.runs.forEach((r, run) => {
@@ -202,10 +203,11 @@ export function visitsFig(): FigData {
     return out;
   };
   a.push(...dots(false, false), ...dots(false, true), ...dots(true, false), ...dots(true, true));
-  // Legend in the empty lower middle.
-  const lx = sx.at(52);
-  a.push(circle(lx, sy.at(0.75) - 3.5, 2, 'hollow', { tone: 'ink' }), text(lx + 6, sy.at(0.75), 'start', 'text', { key: 'settling' }, { size: 10 }));
-  a.push(circle(lx, sy.at(0.35) - 3.5, 2, 'dot', { tone: 'ink' }), text(lx + 6, sy.at(0.35), 'start', 'text', { key: 'settled' }, { size: 10 }));
+  // T3: the legend in one row under the run names, above every reading (in the middle of the data its words, longer in
+  // Norwegian, covered readings).
+  const ly = PLOT.y + 33;
+  a.push(circle(60, ly - 3.5, 2, 'hollow', { tone: 'ink' }), text(66, ly, 'start', 'text', { key: 'settling' }, { size: 10 }));
+  a.push(circle(192, ly - 3.5, 2, 'dot', { tone: 'ink' }), text(198, ly, 'start', 'text', { key: 'settled' }, { size: 10 }));
   // Panel B: code 2's visits.
   const mine = inp.visits.filter((v) => v.code === s.code);
   const p = pool(mine);

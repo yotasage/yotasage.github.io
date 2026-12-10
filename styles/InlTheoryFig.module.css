@@ -259,3 +259,35 @@
   color: var(--pl-bad);
   font-weight: 600;
 }
+
+/* T3: a slider move whose figure is still being computed (`ramp`): after 150 ms (CLAUDE.md "Every wait is shown") the
+   readout gives way to "Counting … samples"; a shorter wait shows nothing. Opacity only, so it runs while the thread
+   counts. */
+.readout:has(.wait) {
+  position: relative;
+}
+
+.wait {
+  position: absolute;
+  inset: 0;
+  color: var(--pl-ink);
+  opacity: 0;
+  animation: figWaitIn 1ms linear 150ms forwards;
+}
+
+.stale {
+  animation: figWaitOut 1ms linear 150ms forwards;
+}
+
+@keyframes figWaitIn {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes figWaitOut {
+  to {
+    opacity: 0;
+  }
+}
+

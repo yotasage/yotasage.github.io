@@ -69,6 +69,10 @@ export function rampCounts(pos: number): Float64Array {
 
 const figs: Array<FigData | undefined> = new Array(RAMP_SAMPLES.length);
 
+/** T3: whether position `pos`'s figure is computed already (the page then draws it at once; else after a frame that
+ *  can show the wait, CLAUDE.md "Every wait is shown"). */
+export const rampReady = (pos: number): boolean => figs[Math.max(0, Math.min(RAMP_SAMPLES.length - 1, Math.round(pos)))] !== undefined;
+
 /** Panel A: code against input, the staircase with its uneven widths; panel B: the ramp histogram with the ideal count,
  *  the end bins grey ("left out"), the missing code's ▲ and the wide code. Cached per slider position. */
 export function rampFig(pos: number = RAMP_DEFAULT): FigData {
@@ -132,9 +136,13 @@ export function rampFig(pos: number = RAMP_DEFAULT): FigData {
     b.push(text(x, rows[1], 'middle', 'text', { key: 'missing' }, { size: 10, tone: 'bad' }));
     b.push(pathItem(linePath(x, rows[1] + 3, x, by.at(0) - 12), 'leader'));
   }
+  // T3: the ideal count named beside a swatch of its dashed line (top right), the wide code's words in two rows right
+  // of its leader, so no leader crosses a word.
+  b.push(pathItem(linePath(200, rows[0] - 3.5, 216, rows[0] - 3.5), 'dash', { tone: 'ink' }));
+  b.push(text(220, rows[0], 'start', 'num', { key: 'hIdeal' }, { size: 10 }));
   b.push(text(PLOT.x + PLOT.w - 6, rows[2], 'end', 'text', { key: 'wide' }, { size: 10, tone: 'accent' }));
-  b.push(pathItem(linePath(bx.at(w), rows[2] + 3, bx.at(w), by.at(h[w]) - 3), 'leader'));
-  b.push(text(PLOT.x + PLOT.w - 6, rows[3], 'end', 'num', { key: 'hIdeal' }, { size: 10 }));
+  b.push(text(PLOT.x + PLOT.w - 6, rows[3], 'end', 'num', { key: 'wide2' }, { size: 10, tone: 'accent' }));
+  b.push(pathItem(linePath(bx.at(w), rows[3] + 3, bx.at(w), by.at(h[w]) - 3), 'leader'));
   const panels: Panel[] = [
     { id: 'a', key: 'titleA', plots: [{ rect: PLOT, x: linAxis(ax, false, 'input'), y: codeAxis(ay, 0, 31, 8, 'codeOut') }], items: a },
     { id: 'b', key: 'titleB', plots: [{ rect: PLOT, x: codeAxis(bx, 0, 31, 4, 'code'), y: linAxis(by, true, 'countAxis') }], items: b },
