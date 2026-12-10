@@ -45,6 +45,25 @@ next step. The owner's dev server on 3000 is up (it restarted itself once during
   agent running; watchdog cancelled. **BL473** (chosen panel tab and field borders under 3:1 in Light and Dark) and
   **BL474** (PlSelect cuts long values with no title) are in the plotter's shared look: -28 asked how to split the fix
   between fft (tokens) and inl-dnl-2 (PlSelect, `.sidebarTabs`); nothing started, the owner not asked yet.
+- **E1b on fft at `a5bbfaa7`** (-28): the caption as agreed (types.ts, layout.ts, new scene/caption.ts, the three
+  display.ts lines, one call each in tikz.ts and matplotlib.ts, a parity row, words; ExportSetup and the stored setup
+  unchanged; plotter goldens unchanged). Expect these files to merge as additions at the merge.
+- **W7 briefed** (`fe30c54e`, agreed with -28): BL474 PlSelect `title`, BL473 edges at 3:1 on `.sidebarTabs`, fields
+  and PlSelect with existing tokens; if none reaches 3:1, `var(--pl-line-control, var(--pl-line-strong))` and the
+  colours to -28 for StudioTokens on fft. Send -28 W7's hash. Watchdog `7,37` on again.
+- **E1c on fft at `f23d0ad1`** (no plotter file). -28's **E1c-2** (agreed): the plotter's figures fit a long rotated Y
+  label (E50: two lines, then "…", in display.ts `yAxisItems`) and a long legend entry (E51: the box grows, entries
+  wrap, never drawn under ~90 % width), only where text does not fit today; INL's charts do not use either (own axes
+  and legend in lib/inl/plot/legend.ts), condition: scene/list.ts's exports and text items unchanged. -28 sends the
+  legend file and lines first: display.ts `yAxisItems` :153–156, layout.ts the label margin, interaction.ts
+  `computeLegendBox` :361–424, displayPlot.ts :706; agreed, keeping `resolveBoxZoomRect` (INL's dragZoom.test.ts
+  imports it). INL's own faults of the kind are BL458 (Y label) and BL459 (legend); BL458 now names E1c-2 as the model.
+- **W7 done** `2518a07a`: chosen tab an inset accent ring, field and PlSelect borders
+  `var(--pl-line-control, color-mix(in srgb, var(--pl-ink-3) 75%, var(--pl-panel)))` outside HC (Light 3.59, Dark
+  4.06; tabs 5.63 / 6.90), PlSelect `title`; INL whole run 1630 PASS, plotter areas 96 PASS 2 NOTE, plotter B-JS
+  +0.002 kB, verify passes; BL473 and BL474 done. -28 has the hash and the colours for `--pl-line-control` (Light
+  #7d8898, Dark #75757d) to add in StudioTokens on fft. No agent running; watchdog cancelled. Nothing planned next:
+  waits for the owner.
 
 **2026-12-10, morning: hand-over from `yotasage-github-io-9b` to `yotasage-github-io-77`** (the owner's word: -9b
 hands over before its context reaches 250k). Branch `inl-dnl-2` at `5d0780c4` plus this note; tree clean but for
