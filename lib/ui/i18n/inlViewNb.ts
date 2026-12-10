@@ -18,4 +18,11 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.view.marker': 'Markør (M): klikk nær et spor for å feste en markør til nærmeste kode',
   'inl.view.noMarker': 'Markør (M): dette diagrammet har ingen koder å feste en markør til; bruk INL, DNL eller Overføring',
   'inl.view.noNotes': 'Notater er ikke tilgjengelige i dette diagrammet ennå',
+  'inl.view.noFigure': 'Eksporter graf: ingenting å eksportere før denne grafen har et resultat',
+  'inl.view.toolbar': 'Diagramverktøy',
+  'inl.view.viewGroup': 'Visning',
+  'inl.view.toolsGroup': 'Verktøy',
+  'inl.view.chartGroup': 'Spor og eksport',
+  'inl.view.endGroup': 'Angre, hjelp og paneler',
+  'inl.view.noTraces': 'Spor: ingen graf med spor vises ennå',
 };

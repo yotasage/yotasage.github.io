@@ -31,7 +31,7 @@ import InlTitleBar from './InlTitleBar';
 import InlWait from './InlWait';
 import ExportMenu from './ExportMenu';
 import type KeyMapComponent from './KeyMap';
-import { FigExportHost } from './FigureButton';
+import FigureButton, { FigExportHost } from './FigureButton';
 import { part, PartLoading, prefetchParts, usePart } from './lazyPart';
 import ViewTools, { ViewHint } from './ViewTools';
 import { SweepShow } from './ChartStrip';
@@ -387,6 +387,13 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     </button>
   );
   const sweepProps = { on: sweepOn, tab: sweepTab, onLeave: () => setSweep(false) };
+  // W1 (D57): the view tools and the chart's export, once in the toolbar row (a phone's second line), the export's
+  // slot from the tab shown: the Sweep's, a chart's or the ADC box's.
+  const viewTools = (
+    <ViewTools>
+      <FigureButton slot={sweepOn ? 'overview' : adcOn ? 'adc' : 'chart'} testId={sweepOn ? 'inl-sweep-export' : adcOn ? 'inl-adc-export' : 'inl-chart-export'} />
+    </ViewTools>
+  );
   const openRail = () => {
     if (!L.rightShown) L.toggle('right');
   };
@@ -423,39 +430,61 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
               </button>
             </div>
           )}
+          {/* W1 (D57): the plotter's toolbar (PlotStageToolbar.tsx's wrap, bar, groups and end, PlotterToolbar.module.css):
+              [◧] | File ▾ Export ▾ | View | Tools | Traces ▾ export | source ······ | Undo Redo ? headline [◨]. */}
           <div className={s.toolbarRow} role="toolbar" aria-label={t('inl.shell.toolbar')} data-testid="inl-toolbar">
-            <ToolbarMenu label={t('inl.tool.file')} icon={<IconFolderOpen />} text={phone ? undefined : t('inl.tool.file')} testId="inl-file-menu">
-              <MenuItem onSelect={openPicker} keys="Ctrl+O">{t('inl.open.files')}</MenuItem>
-              <MenuItem onSelect={() => void pasteFromClipboard()} keys="Ctrl+V">{t('inl.open.paste')}</MenuItem>
-              <MenuItem onSelect={x.openExample} testId="inl-menu-example">{t('inl.open.example')}</MenuItem>
-              <MenuSeparator />
-              <MenuItem onSelect={x.closeAll} disabled={empty} testId="inl-menu-close">{t('inl.open.closeAll')}</MenuItem>
-            </ToolbarMenu>
-            <ExportMenu x={x} sources={sources} source={source} adc={adcShown} adcAll={adcAll} view={{ source: viewSource, pick: pick?.code ?? null }} msg={ses.msg} setMsg={ses.setMsg} openSession={(f, o) => void ses.openSession(f, o)} phone={phone} />
-            <SourceSwitch sources={sources} adcAll={adcAll} value={viewSource} onSource={setSourceId} />
-            <span className={s.toolSep} />
-            <button type="button" className={tb.btn} onClick={x.undo} disabled={!x.undoLabel} aria-label={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} title={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} data-testid="inl-undo">
-              <IconUndo />
-            </button>
-            <button type="button" className={tb.btn} onClick={x.redo} disabled={!x.redoLabel} aria-label={x.redoLabel ? t('inl.undo.redoWhat', { what: x.redoLabel }) : t('inl.undo.redo')} title={x.redoLabel ? t('inl.undo.redoWhat', { what: x.redoLabel }) : t('inl.undo.redo')} data-testid="inl-redo">
-              <IconRedo />
-            </button>
-            <span className={s.toolSpacer} />
-            <button type="button" className={tb.btn} onClick={() => setKeysOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="?" aria-label={t('inl.keys.open')} title={t('inl.keys.open')} data-testid="inl-keys-open">
-              <IconHelpCircle />
-            </button>
-            <HeadToggle doc={headline} />
-            {!phone && (
-              <>
-                <button type="button" className={`${tb.btn} ${s.toggle}`} onClick={() => L.toggle('left')} aria-pressed={L.leftShown} aria-label={t('inl.shell.left')} title={t('inl.shell.left')} data-testid="inl-toggle-left">
-                  <IconPanelLeft />
-                </button>
-                <button type="button" className={`${tb.btn} ${s.toggle}`} onClick={() => L.toggle('right')} aria-pressed={L.rightShown} aria-label={t('inl.shell.results')} title={t('inl.shell.results')} data-testid="inl-toggle-right">
-                  <IconPanelRight />
-                </button>
-              </>
-            )}
+            <div className={tb.wrap}>
+              <div className={tb.bar}>
+                {!phone && (
+                  <button type="button" className={`${tb.btn} ${L.leftShown ? tb.on : ''}`} onClick={() => L.toggle('left')} aria-pressed={L.leftShown} aria-label={t('inl.shell.left')} title={t('inl.shell.left')} data-testid="inl-toggle-left">
+                    <IconPanelLeft />
+                  </button>
+                )}
+                <div className={tb.group} role="group" aria-label={t('inl.tool.file')}>
+                  <ToolbarMenu label={t('inl.tool.file')} icon={<IconFolderOpen />} text={phone ? undefined : t('inl.tool.file')} testId="inl-file-menu">
+                    <MenuItem onSelect={openPicker} keys="Ctrl+O">{t('inl.open.files')}</MenuItem>
+                    <MenuItem onSelect={() => void pasteFromClipboard()} keys="Ctrl+V">{t('inl.open.paste')}</MenuItem>
+                    <MenuItem onSelect={x.openExample} testId="inl-menu-example">{t('inl.open.example')}</MenuItem>
+                    <MenuSeparator />
+                    <MenuItem onSelect={x.closeAll} disabled={empty} testId="inl-menu-close">{t('inl.open.closeAll')}</MenuItem>
+                  </ToolbarMenu>
+                  <ExportMenu x={x} sources={sources} source={source} adc={adcShown} adcAll={adcAll} view={{ source: viewSource, pick: pick?.code ?? null }} msg={ses.msg} setMsg={ses.setMsg} openSession={(f, o) => void ses.openSession(f, o)} phone={phone} />
+                </div>
+                {!phone && viewTools}
+                {sources.length + adcAll.length >= 2 && viewSource !== null && (
+                  <div className={`${tb.group} ${s.sourceGroup}`}>
+                    <SourceSwitch sources={sources} adcAll={adcAll} value={viewSource} onSource={setSourceId} />
+                  </div>
+                )}
+                <div className={tb.end} role="group" aria-label={t('inl.view.endGroup')}>
+                  <button type="button" className={tb.btn} onClick={x.undo} disabled={!x.undoLabel} aria-label={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} title={x.undoLabel ? t('inl.undo.undoWhat', { what: x.undoLabel }) : t('inl.undo.undo')} aria-keyshortcuts="Control+Z" data-testid="inl-undo">
+                    <IconUndo />
+                    <span className={tb.wideText}>{t('inl.undo.undo')}</span>
+                  </button>
+                  <button type="button" className={tb.btn} onClick={x.redo} disabled={!x.redoLabel} aria-label={x.redoLabel ? t('inl.undo.redoWhat', { what: x.redoLabel }) : t('inl.undo.redo')} title={x.redoLabel ? t('inl.undo.redoWhat', { what: x.redoLabel }) : t('inl.undo.redo')} aria-keyshortcuts="Control+Shift+Z Control+Y" data-testid="inl-redo">
+                    <IconRedo />
+                    <span className={tb.wideText}>{t('inl.undo.redo')}</span>
+                  </button>
+                  <button type="button" className={tb.btn} onClick={() => setKeysOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="?" aria-label={t('inl.keys.open')} title={t('inl.keys.open')} data-testid="inl-keys-open">
+                    <IconHelpCircle />
+                  </button>
+                  <HeadToggle doc={headline} />
+                  {!phone && (
+                    <button type="button" className={`${tb.btn} ${L.rightShown ? tb.on : ''}`} onClick={() => L.toggle('right')} aria-pressed={L.rightShown} aria-label={t('inl.shell.results')} title={t('inl.shell.results')} data-testid="inl-toggle-right">
+                      <IconPanelRight />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
+          {phone && (
+            <div className={s.toolbarRow} role="toolbar" aria-label={t('inl.view.toolbar')} data-testid="inl-toolbar-view">
+              <div className={tb.wrap}>
+                <div className={tb.bar}>{viewTools}</div>
+              </div>
+            </div>
+          )}
           <main id="main-content" className={s.body}>
             <div className={s.mainRow}>
               <div className={s.left} data-shown={L.leftShown ? '' : undefined} role="region" aria-label={t('inl.shell.left')} data-testid="inl-left">
@@ -481,7 +510,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                     <HeadlineSlot x={x} doc={headline} source={adcOn ? null : source} adc={adcOn ? adcShown : null} pick={pick?.code ?? null} phone={phone} openRail={openRail} sources={sources} adcAll={adcAll} note={headNote} />
                     {adcOn && adcShown && <AdcPart all={adcAll} shown={adcShown} pick={pick} onPick={(p) => { onPick(p); setSourceId(p.log); }} sweep={sweepProps} />}
                     {!adcOn && !x.noDac && <ResultCharts sources={sources} source={source} interval={x.edit.stages.interval} pick={pick} onPick={onPick} x={x} metas={metas} sweep={sweepProps} />}
-                    {!adcOn && x.noDac && <div className={rs.charts}><div className={rs.chartBar}><div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweepTab}</div><SweepShow /><ViewTools /></div></div>}
+                    {!adcOn && x.noDac && <div className={rs.charts}><div className={rs.chartBar}><div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweepTab}</div><SweepShow /></div></div>}
                     <div className={s.sweep} data-off={sweepOn ? undefined : ''} role="tabpanel" aria-label={t('inl.res.tab.sweep')} data-testid="inl-sweep">
                       <Overview x={x} fullscreen={fullscreen} onFullscreen={setFullscreen} pick={pick} onPick={onPick} focus={focus} onOpenVisits={() => openDock('visits')} />
                     </div>

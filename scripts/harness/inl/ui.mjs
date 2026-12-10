@@ -15,7 +15,8 @@
 // V6d: area bjs (check-bjs.mjs) measures B-JS on the build just made (not with a base URL); area parts (ui-parts.mjs)
 // the parts loaded on first use and their waits.
 // P1: area contrast (ui-contrast.mjs) the toggles' and the headline's contrast in three themes, with the table.
-// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|a11y|inventory|plotview|annotate|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
+// W1: area toolbar (ui-toolbar.mjs) the view tools and the chart's export in one place on every tab (D57), with its shots.
+// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|toolbar|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|a11y|inventory|plotview|annotate|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
 //   --area shots (V6b, never in the default run) writes the contact sheets out/v6b-sheet-<n>.png (1–10; P7: 11–19, the Theory tab, trace inspector and figure dialog).
 
@@ -49,6 +50,7 @@ import { areaHeadline } from './ui-headline.mjs';
 import { areaHeadHome } from './ui-headhome.mjs';
 import { areaContrast } from './ui-contrast.mjs';
 import { areaPlotLooks } from './ui-traceinsp.mjs';
+import { areaToolbar } from './ui-toolbar.mjs';
 import { checkBjs } from './check-bjs.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -399,6 +401,8 @@ try {
   // P1 (D50): the toggles' and the headline's contrast in Light, Dark and High Contrast, with the table.
   if (!onlyArea || onlyArea === 'contrast') await areaContrast(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (!onlyArea || onlyArea === 'studio') await areaStudio(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
+  // W1 (D57): the view tools and the chart's export, one fixed group of the toolbar row on every tab.
+  if (!onlyArea || onlyArea === 'toolbar') await areaToolbar(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (!onlyArea || onlyArea === 'overview') await areaOverview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, readout, ownerDir, OUT, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'settings') await areaSettings(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   if (!onlyArea || onlyArea === 'tables') await areaTables(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });

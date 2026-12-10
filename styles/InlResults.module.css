@@ -83,13 +83,20 @@
 }
 
 .sourceSwitch {
+  /* W1 (D57): after the view tools in the toolbar row; the first to give way, its name cut with an ellipsis. */
+  flex: 0 1 auto;
+  min-width: 0;
   margin: 0 var(--pl-space-1);
   font-size: var(--pl-text-s);
   color: var(--pl-ink-2);
+  white-space: nowrap;
 }
 
 .sourceSwitch select {
+  flex: 0 1 auto;
+  min-width: 48px;
   max-width: 220px;
+  text-overflow: ellipsis;
 }
 
 .chartTab {
@@ -260,6 +267,27 @@
   color: var(--pl-ink);
   white-space: normal;
   box-shadow: var(--pl-shadow-hud);
+}
+
+/* W1 (D57): on a phone the strip is one line that scrolls sideways (the tabs, More ▾ and Show ▾); the view tools are
+   the toolbar's second line, and the note is hidden here, kept as the strip's accessible description. */
+@media (max-width: 767.98px) {
+  .chartBar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .chartTabs {
+    flex: 0 0 auto;
+    max-width: none;
+    overflow: visible;
+  }
+
+  .chartNote {
+    display: none;
+  }
 }
 
 @media (max-width: 559px) {
@@ -719,22 +747,20 @@
   color: var(--pl-ink);
 }
 
-/* V4b-1: the view's tools in the strip (ViewTools.tsx). */
+/* V4b-1: the view's tools (ViewTools.tsx); W1 (D57): in the toolbar row, drawn with PlotterToolbar.module.css's
+   group, btn and on, so the wrapper adds no box of its own; the radio group keeps the group's 1 px between buttons. */
 .viewTools {
+  display: contents;
+}
+
+.viewRadios {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 0;
+  gap: 1px;
 }
 
-.viewGroup {
-  display: inline-flex;
-  gap: 2px;
-  padding-right: var(--pl-space-1);
-  margin-right: var(--pl-space-1);
-  border-right: 1px solid var(--pl-line);
-}
-
+/* The trace rows' small buttons (TracesRows.tsx). */
 .viewBtn {
   display: inline-flex;
   align-items: center;

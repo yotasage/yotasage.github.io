@@ -3,7 +3,7 @@
  * Codes tab), the tabs Code histogram (histogram tests only) and Transition levels, the chart (lib/inl/chart/adc.ts)
  * drawn with the canvas writer with its hover readout, a click and ←/→, Home and End picking codes, the tiles and the
  * notes in words. `data-*` on `inl-adc-chart` and the tiles describe what is drawn for the harness. L11c: the chart shown
- * is the figure slot `adc` (the Export menu and the bar's FigureButton `inl-adc-export`: PNG, SVG, PDF).
+ * is the figure slot `adc` (the Export menu and the toolbar's FigureButton `inl-adc-export`, W1: PNG, SVG, PDF).
  * V1a (D27): the tiles and notes are in the Results rail (V1c: ResultsRail.tsx); with no DAC source the box fills the stage
  * and carries the Sweep tab (`sweep`), its own chart kept mounted while the Sweep tab shows.
  * V1b (D31): the stage shows it in place of the DAC charts when the toolbar's source switch names an ADC log (or no DAC
@@ -21,7 +21,6 @@ import { signed } from './format';
 import { levelText, type AdcShown } from './adcView';
 import { adcChartWords, adcFigureBuild, adcFigureInput, adcFigureName } from './adcFigure';
 import { CHART_SIZE, figureTitle, setFigure } from './figureRegistry';
-import FigureButton from './FigureButton';
 import { isAdcTarget, onChartRequest } from './chartLink';
 import { chartTheme } from './overviewLanes';
 import type { InlPick } from './warnings';
@@ -29,7 +28,6 @@ import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
 import { SweepShow } from './ChartStrip';
-import ViewTools from './ViewTools';
 import rs from '../../styles/InlResults.module.css';
 import s from '../../styles/InlPanels.module.css';
 import { useDsTheme } from './useDsTheme';
@@ -152,7 +150,7 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
   const note = `${all.length === 1 ? `${shown.name} · ` : ''}${kind === 'hist' ? t('inl.adc.chart.noteHist') : t('inl.adc.chart.noteTrans', { line: words.line, bars: t(shown.k === 1 ? 'inl.res.barsU' : 'inl.res.bars95') })}`;
   return (
     <section className={rs.charts} data-fill={sweep && !sweepOn ? '' : undefined} data-testid="inl-charts" data-adc="" data-log={shown.id} data-name={shown.name} data-mode={st.mode ?? ''} data-typed={st.typed ? 'true' : 'false'} aria-label={t('inl.adc.title')}>
-      <div className={rs.chartBar}>
+      <div className={rs.chartBar} role="group" aria-label={t('inl.adc.title')} aria-describedby={sweepOn ? undefined : 'inl-adc-note'}>
         <div className={rs.chartTabs} role="tablist" aria-label={t('inl.adc.title')}>
           {sweep?.tab}
           {(isHist ? (['hist', 'trans'] as const) : (['trans'] as const)).map((k) => (
@@ -162,9 +160,7 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
           ))}
         </div>
         {sweepOn && <SweepShow />}
-        {!sweepOn && <span className={rs.chartNote} data-testid="inl-adc-note" title={note}>{note}</span>}
-        <ViewTools />
-        {!sweepOn && data && <FigureButton slot="adc" testId="inl-adc-export" />}
+        {!sweepOn && <span className={rs.chartNote} id="inl-adc-note" data-testid="inl-adc-note" title={note}>{note}</span>}
       </div>
       <div className={rs.chartBody} data-off={sweepOn ? '' : undefined}>
       {st.error === 'need-code' ? (

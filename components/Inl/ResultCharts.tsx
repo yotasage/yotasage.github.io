@@ -37,8 +37,6 @@ import { usePlotView } from './usePlotView';
 import { useChartLegend } from './useChartLegend';
 import { resultsMarkers, resultsUnit, useChartNotes } from './useChartNotes';
 import { hideTraces, useKindLook } from './plotLooks';
-import ViewTools from './ViewTools';
-import FigureButton from './FigureButton';
 import { MoreMenu, ShowMenu, SweepShow, type ExtraChart } from './ChartStrip';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
@@ -256,7 +254,6 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         <div className={rs.chartBar}>
           <div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweep.tab}</div>
           <SweepShow />
-          <ViewTools />
         </div>
       </section>
     ) : null;
@@ -383,7 +380,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
 
   return (
     <section className={rs.charts} data-fill={sweepOn ? undefined : ''} data-testid="inl-charts" aria-label={t('inl.res.title')}>
-      <div className={rs.chartBar}>
+      <div className={rs.chartBar} role="group" aria-label={t('inl.res.title')} aria-describedby={sweepOn ? undefined : 'inl-chart-note'}>
         <div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>
           {sweep?.tab}
           {RESULTS_KINDS.map((k) => (
@@ -401,10 +398,8 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
         {sweepOn && <SweepShow />}
         {!sweepOn && (<>
         <ShowMenu count={shows.length}>{shows}</ShowMenu>
-        <span className={rs.chartNote} data-testid="inl-chart-note" title={noteText}>{noteText}</span>
+        <span className={rs.chartNote} id="inl-chart-note" data-testid="inl-chart-note" title={noteText}>{noteText}</span>
         </>)}
-        <ViewTools />
-        <FigureButton slot={sweepOn ? 'overview' : 'chart'} testId={sweepOn ? 'inl-sweep-export' : undefined} />
       </div>
       <div className={rs.chartBody} data-off={sweepOn ? '' : undefined} onKeyDown={onBodyKey}>
       {oneCode && <CodeSelector choice={oneCode} onCode={pickCodeAt} />}

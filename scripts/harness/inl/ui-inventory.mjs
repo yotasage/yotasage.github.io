@@ -67,8 +67,9 @@ const ITEMS = [
   ...['inl-overview', 'inl-overview-canvas', 'inl-ov-flags', 'inl-ov-from', 'inl-ov-to', 'inl-ov-fullscreen', 'inl-ov-mode-', 'inl-ov-used', 'inl-ov-whole'].map((id) => [id, 'stage', 'sweep']),
   // V6a: the Sweep's band colours in its Show ▾; its Show all, + and − merged into the strip's view tools (Fit; the
   // Zoom box beside the + and − keys).
-  ['inl-ov-fit', 'stage', 'sweep', '[data-testid=inl-view-tools] [data-testid=inl-fit]'],
-  ...['inl-ov-zoom-in', 'inl-ov-zoom-out'].map((id) => [id, 'stage', 'sweep', '[data-testid=inl-view-tools] [data-testid=inl-tool-z]']),
+  // W1 (D57): the view tools are the toolbar row's.
+  ['inl-ov-fit', 'toolbar', 'sweep', '[data-testid=inl-view-tools] [data-testid=inl-fit]'],
+  ...['inl-ov-zoom-in', 'inl-ov-zoom-out'].map((id) => [id, 'toolbar', 'sweep', '[data-testid=inl-view-tools] [data-testid=inl-tool-z]']),
   ['inl-overview-tip', 'stage', 'sweep-hover'],
   // The chart's check boxes, now in Show ▾ of the chart they belong to.
   ['inl-chart-half', 'stage', 'show:dnl'],
@@ -91,7 +92,8 @@ const ITEMS = [
   // The ADC fixture: the ADC log's charts on the stage, its figures in the rail, its settings and codes.
   ['inl-adc', 'stage', 'adc', '[data-testid=inl-charts][data-adc]'],
   ['inl-adc-log', 'toolbar', 'adc', '[data-testid=inl-chart-source] option[data-adc]'],
-  ...['inl-adc-chart', 'inl-adc-tab-', 'inl-adc-export', 'inl-adc-note'].map((id) => [id, 'stage', 'adc']),
+  ...['inl-adc-chart', 'inl-adc-tab-', 'inl-adc-note'].map((id) => [id, 'stage', 'adc']),
+  ['inl-adc-export', 'toolbar', 'adc'],
   ...['inl-adc-tiles', 'inl-adc-notes'].map((id) => [id, 'rail', 'adc']),
   ...['inl-adc-test', 'inl-adc-reason', 'inl-adc-codehint', 'inl-adc-input-reason', 'inl-adc-needcode'].map((id) => [id, 'left', 'adc']),
   ...['inl-adc-codes', 'inl-adc-codes-table'].map((id) => [id, 'dock', 'adc']),

@@ -130,7 +130,7 @@ async function shoot(h, page, label, { r14 = false, strip = true } = {}) {
   const m = await measure(page);
   const sr = strip ? await stripReach(page) : null;
   ok(m.sw <= m.vw, `${label}: nothing overflows sideways`, `${m.sw} of ${m.vw}`);
-  if (sr) ok(sr.out.length === 0 && sr.cut <= 1 && sr.tabsIn, `${label}: every control of the strip in the strip and on screen`, JSON.stringify({ rows: sr.h, out: sr.out, cut: sr.cut }));
+  if (sr) ok(sr.out.length === 0 && (sr.cut <= 1 || sr.scrolls) && sr.tabsIn && sr.toolsOut.length === 0, `${label}: every control of the strip in the strip and on screen`, JSON.stringify({ rows: sr.h, out: sr.out, cut: sr.cut }));
   if (r14) ok(m.onScreen && m.scrollY === 0, `${label}: the chart on screen without scrolling (R14)`, JSON.stringify(m.chart));
   if (m.cut.length) console.log(`NOTE ${label}: text wider than its box: ${m.cut.join('; ')}`);
   const png = await page.screenshot();

@@ -16,4 +16,11 @@ export const en = {
   'inl.view.marker': 'Marker (M): click near a trace to pin a marker to its nearest code',
   'inl.view.noMarker': 'Marker (M): this chart has no codes to pin a marker to; use INL, DNL or Transfer',
   'inl.view.noNotes': 'Notes are not available on this chart yet',
+  'inl.view.noFigure': 'Export chart: nothing to export until this chart has a result',
+  'inl.view.toolbar': 'Chart tools',
+  'inl.view.viewGroup': 'View',
+  'inl.view.toolsGroup': 'Tools',
+  'inl.view.chartGroup': 'Traces and export',
+  'inl.view.endGroup': 'Undo, help and panels',
+  'inl.view.noTraces': 'Traces: no chart with traces is shown yet',
 };

@@ -27,12 +27,12 @@ Dark, High Contrast) and language choice (EN/NB) and the site rules (PageHead, h
 +--------------------------------------------------------------------------------+
 | status note (what works, what is checked; dismissable)                          |
 +--------------------------------------------------------------------------------+
-| toolbar row: File ▾ · Export ▾ · source switch (pair, A, B, ADC logs) · undo    |
-|              redo · Logs & Setup / Results toggles · key map                    |
+| toolbar row (the plotter's): [◧] | File ▾ Export ▾ | Fit ← → | V H Z Notes ▾ |  |
+|   Traces ▾ [export] | source (pair, A, B, ADC) ······ undo redo · ? · head · [◨] |
 +------------+-----------------------------------------------+-------------------+
 | Logs &     | strip (32 px): Sweep Transfer INL DNL DNL     | Results rail      |
 | Setup      |   histogram [extra] More ▾ Show ▾ note …      | 260–280           |
-| 260–280    |   V H Z Notes ▾ Fit ← → Traces ▾ [export]     | (groups per       |
+| 260–280    |                                               | (groups per       |
 | (Logs, then|-----------------------------------------------| source, the       |
 | Inspector  |  stage: one chart, filling the stage, its     | selected code,    |
 | sections)  |  legend inside it; the Sweep tab is the       | What stands out)  |
@@ -49,11 +49,15 @@ Dark, High Contrast) and language choice (EN/NB) and the site rules (PageHead, h
   closed and opens over the stage; the rail stays in the grid.
 - **Stage:** one chart at a time, filling the stage under the strip. **The strip** holds the tabs (Sweep, Transfer,
   INL, DNL, DNL histogram and the extra chart chosen last; ADC: Sweep, Code histogram, Transition levels), More ▾ (the
-  other charts the source offers), Show ▾ (the chart's options; on the Sweep its band colours), the chart's note in the
-  free width, the view tools (Select, Pan, Zoom box as a radio group, Notes ▾ with Text, Arrow and Marker, Fit, Back,
-  Forward), Traces ▾ and the figure export. It is one 32 px row at 1280 px and up in EN and NB, with 4 px between
-  items and 22 px view buttons; narrower, it wraps (V6a): the tabs keep a row of their own and scroll sideways when
-  wider than the stage, the menus and tools follow on the next row, all in sight. The Sweep's own row above its lanes
+  other charts the source offers), Show ▾ (the chart's options; on the Sweep its band colours) and the chart's note in
+  the free width. W1 (D57): the view tools are one fixed part of the **toolbar row**, right after File ▾ and
+  Export ▾ (only fixed-width items before them), the same place on every tab and chart kind, drawn as the plotter's
+  toolbar (owner, 2026-12-10: the studio tools look as one): its groups and order, View (Fit, Back, Forward) | Tools
+  (Select, Pan, Zoom box as a radio group, Notes ▾ with Text, Arrow and Marker) | Traces ▾ and the figure export, its
+  28 px buttons, 16 px icons, hairlines and pressed look; the source switch follows and gives way first (its name cut
+  with an ellipsis), Undo and Redo sit at the row's right end, the Logs toggle at its start as the plotter's. A button a chart cannot use stays, disabled, its reason as tooltip. Below 768 px the group is a
+  second toolbar line of its own and the strip one line that scrolls sideways, its note hidden (kept as the strip's
+  description); from 768 px the strip wraps where it must (V6a). The Sweep's own row above its lanes
   keeps drag mode, Whole log, From and To, flagged readings and fullscreen on one line at 1280 px.
 - **Legend:** inside each chart, in the corner with the least data or where it was dragged, at most half the chart's
   height: more traces fold into a last "+ n more" row that opens Traces ▾ (V6a). The hover readout sits at the top of

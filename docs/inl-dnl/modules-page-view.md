@@ -31,12 +31,20 @@ know is in [notes-V4b-1.md](notes-V4b-1.md).
   suppressed where `dragFrom` finds a panel or strip and after a right-drag; option `plainDrag: false` (Overview.tsx)
   leaves the plain left drag, on the plot and the axes, to the chart. The band `inl-zoom-box` is drawn from
   `dragZoomAxes`' box; one `changeView` per box; `dragHint()` after a right or plain drag zoom.
-- [ViewTools.tsx](../../components/Inl/ViewTools.tsx) (V4b-1): the strip's tools (`inl-view-tools` with `data-key`,
-  `data-tool`): the radio group Select, Pan, Zoom box (`inl-tool-v|h|z`), Fit (`inl-fit`), Back and Forward
-  (`inl-view-back`, `inl-view-fwd`, disabled with nothing to go to); in ResultCharts' strip (also while the Sweep shows
-  and before the first result), AdcBox's strip and InlTool's strip with no DAC source. `ViewHint` on the status line
-  (`inl-view-hint`, 2 s). Words `inl.view.*` and the key map's `inl.keys.view-*` in `lib/ui/i18n/inlView.ts`; styles
-  `.viewTools`, `.viewGroup`, `.viewBtn` in styles/InlResults.module.css.
+- [ViewTools.tsx](../../components/Inl/ViewTools.tsx) (V4b-1): the view tools (`inl-view-tools` with `data-key`,
+  `data-tool`; `display: contents`): Fit (`inl-fit`), Back and Forward (`inl-view-back`, `inl-view-fwd`, disabled with
+  nothing to go to), the radio group Select, Pan, Zoom box (`inl-tool-v|h|z`). W1 (D57): rendered once, by InlTool.tsx,
+  in the toolbar row after File ▾ and Export ▾ (on a phone the toolbar's second line `inl-toolbar-view`), the same place
+  for every chart; no strip holds them any more. Drawn as the plotter's toolbar (owner, 2026-12-10): its groups and
+  order, View (Fit · Back · Forward) | Tools (Select · Pan · Zoom box · Notes ▾) | Traces ▾ · the chart's export
+  (`children`: FigureButton, its slot from the tab shown), with PlotterToolbar.module.css's `group`, `btn`, `on`,
+  `menuBtn` and 16 px icons; `Group` and `Btn` copy PlotStageToolbar.tsx's markup (importing it would bring the
+  plotter's keys, scales and palette into B-JS). `ViewHint` on the status line (`inl-view-hint`, 2 s). Words
+  `inl.view.*` (W1: `noFigure`, `noTraces`, `toolbar`, `viewGroup`, `toolsGroup`, `chartGroup`, `endGroup`) and the key
+  map's `inl.keys.view-*` in `lib/ui/i18n/inlView.ts`; styles `.viewTools`, `.viewRadios` (and `.viewBtn` for
+  TracesRows.tsx) in styles/InlResults.module.css. [OffMenu.tsx](../../components/Inl/OffMenu.tsx) (W1): a toolbar
+  menu's button disabled in place with its reason as tooltip (ToolbarMenu's classes and caret), for the export without a
+  figure and Traces ▾ without a chart.
 - **The charts** (V4b-1): ResultCharts (`chartKey(rkind, source.id)`; the faint comparison widens y only without a y
   view), CompareBox (`chartKey(kind, source.id)`), ArchBox (`bits`/`allan`), DriftBox (`model`/`aux`) and AdcBox
   (`adc-hist`/`adc-trans`, key by log) call `usePlotView` on their `inl-chart` (`inl-adc-chart`) box, pass `view` to
@@ -86,8 +94,7 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
   `LegendPopover` (nothing until it is there).
 - [TracesMenu.tsx](../../components/Inl/TracesMenu.tsx) (V4b-2): Traces ▾ (`inl-chart-traces`, a layers icon named by its
   label, so the one-row strip still fits at 1280 px; the view buttons are 22 px wide since V5b (24 before), `.viewTools` has no gap and `.chartBar`'s gap is 4 px since V5b; wrapper
-  `inl-chart-traces-wrap` with `data-kind`, `data-count`), rendered at the end of `ViewTools`, so every strip with the
-  view tools has it: per trace of the active chart a check box `inl-trace-<id>`, a `ColorSwatchPicker`
+  `inl-chart-traces-wrap` with `data-kind`, `data-count`), rendered at the end of `ViewTools` (W1: in the toolbar row), so every chart has it: per trace of the active chart a check box `inl-trace-<id>`, a `ColorSwatchPicker`
   `inl-trace-colour-<id>` and, once coloured, `inl-trace-own-<id>`; `inl-traces-reset`, `inl-traces-legend-auto`.
   Styles `.legendPop`, `.tracesPop`, `.traceRow`, `.tracesFoot`, `.tracesHelp`, `.looksBtn` in InlResults.module.css.
   P5b: TracesMenu.tsx keeps the button; its rows are the part `look`'s `TracesRows` (`PartLoading` in their place).

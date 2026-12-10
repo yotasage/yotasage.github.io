@@ -388,7 +388,7 @@ export async function areaStudio(browser, base, flags, h) {
   await m.page.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click());
   await m.page.waitForTimeout(300);
   const ms = await stripReach(m.page);
-  ok(!!ms && ms.out.length === 0 && ms.cut <= 1 && ms.tabsIn && ms.show && ms.traces, 'medium 1100×800: every control of the chart strip in sight', JSON.stringify(ms));
+  ok(!!ms && ms.out.length === 0 && ms.cut <= 1 && ms.tabsIn && ms.show && ms.traces && ms.line === 'inl-toolbar' && ms.toolsOut.length === 0, 'medium 1100×800: every control of the chart strip in sight, the view tools in the toolbar row (W1)', JSON.stringify(ms));
   ok(m.rec.errors.length === 0, 'medium: no page error', m.rec.errors.slice(0, 3).join(' '));
   await m.context.close();
 

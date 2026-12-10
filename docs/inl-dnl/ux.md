@@ -31,7 +31,7 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   Ctrl (or ⌘)+wheel zooms X about the pointer, Ctrl+Shift+wheel zooms Y, Shift+wheel pans X, Alt+wheel pans Y; over
   an axis, Ctrl+wheel zooms that axis. A plain wheel changes nothing on the chart (the page may scroll) and the status
   line says "Ctrl+wheel to zoom, Shift+wheel to pan" for 2 s.
-- **Tools and drags** (V4b-1): the strip's Select (V, the default: a click picks a code, and on the Sweep a drag sets
+- **Tools and drags** (V4b-1): the view tools' Select (V, the default: a click picks a code, and on the Sweep a drag sets
   the range and Shift+drag leaves a stretch out, as before), Pan (H) and Zoom box (Z; Alt+drag zooms out, the box's
   inverse). Space held or the middle button pans from any tool. Double-click (a double tap) or R fits, Y fits Y over
   the X in view, B and Shift+B (and the strip's arrows) go back and forward through the views (one entry per wheel
@@ -53,7 +53,7 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   Page Up / Page Down step while the chart has the focus (key map row `chart-code`). Every change is the page's one
   pick, so INL and DNL follow; the head is not in the strip, which keeps its one row at 1280 px. Each chart (kind and source) keeps its own view while the page is open; views are
   not undone (Ctrl+Z is for settings). Figure exports draw the view as on screen; the report is always fitted.
-- **Notes** (V5b, D36, D37): the strip's Notes ▾ beside V H Z (one menu button, so the strip keeps one row at 1280
+- **Notes** (V5b, D36, D37): the view tools' Notes ▾ beside V H Z (one menu button, so the strip kept one row at 1280
   px) holds the tools Text (T), Arrow (A) and Marker (M); the keys choose them only on a chart that takes them. Text: a click places a
   box and opens an editor over the chart (Enter keeps, Escape or empty text cancels, leaving the field keeps). Arrow: a
   drag from the tail to the tip (a click: a default arrow up-left of the tip), then the editor for its optional label.
@@ -102,12 +102,12 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   committed after 350 ms of quiet or when the field is left: one undo entry each ("line width of INL"), none for a
   value that changes nothing. Traces ▾'s rows show each trace's look in a small sample.
 - **The strip and the Sweep** (V6a): each control has one place. Zoom, Show all and the traces of every chart are the
-  strip's (Fit, the Zoom box, + and -, Traces ▾); the Sweep's own row keeps what only the Sweep does (drag mode, Whole
+  view tools' (Fit, the Zoom box, + and -, Traces ▾; W1, D57: in the toolbar row, the same place for every chart); the Sweep's own row keeps what only the Sweep does (drag mode, Whole
   log, From and To, flagged readings, fullscreen), and its band colours are in its Show ▾. With an accepted pair the
   Sweep shows A − B alone at first; P, N and the common mode are in its legend and Traces ▾, listed hidden, and a
   click there shows each as a lane of its own (one undo entry, kept with the looks); hidden again, its lane goes. With
   every one hidden, A − B keeps its lane, empty. Below 1280 px the strip wraps rather than scrolling its controls out
-  of sight.
+  of sight; below 768 px it is one line that scrolls sideways (W1).
 - **A long legend** (V6a, BL430) takes at most half the chart's height: the traces past that fold into a last row,
   "+ n more in Traces", whose click opens Traces ▾ with every trace. The hover readout moves under the legend wherever
   it would cover it.
@@ -152,8 +152,8 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   dropped with a note in the toolbar. The strip's sub-line shows short forms ("Pass · ≤ 0.4 % FS · Δ +0.012 LSB") and
   tiles grow to their text, so nothing is cut (the row scrolls instead); the whole words are in the title and read by
   screen readers.
-- **Phone:** the headline strip (one row, swiped), then the chart full width with its strip (tabs in one row, the menus
-  and tools under them); the status note keeps two lines beside "Details"; Setup, Results and Dock as sheets from the bottom bar (plotter design.md §9), Theory the top bar's tab (P3); 40 px
+- **Phone:** the view tools on the toolbar's second line (W1, D57); the headline strip (one row, swiped), then the chart
+  full width with its strip (one line that scrolls sideways: tabs, More ▾, Show ▾; the note hidden); the status note keeps two lines beside "Details"; Setup, Results and Dock as sheets from the bottom bar (plotter design.md §9), Theory the top bar's tab (P3); 40 px
   targets; no hover-only controls.
 
 ## Words
