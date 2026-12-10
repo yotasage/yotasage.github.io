@@ -8,7 +8,7 @@ import { runBatch } from '../exportTab/batch';
 import { emptyDoc, type ExportFigure, type ExportFiles } from '../exportTab/doc';
 import { goldenCases } from '../plot/goldenCases';
 import { figureCsv } from './figCsv';
-import { figureLayout } from './figures';
+import { codeSetup, figureLayout, TICK_UNITS } from './figures';
 import { cmuText, mplFontText } from './python';
 import { fileJobs, fileSpec, layoutAtDpi, specPoints, type FileFigure } from '../../../components/Inl/export/files';
 import { withFrame } from '../../../components/Inl/export/look';
@@ -75,4 +75,52 @@ test('thesis text in cmr10: safe ASCII as it is, everything else through mathtex
   assert.equal(mplFontText('$x$ ±', false), '\\$x\\$ ±');
   // Every dollar outside an escape pairs up.
   for (const s of ['a $ b', '±$±', '"$"']) assert.equal(cmuText(s).replace(/\\\$/g, '').split('$').length % 2, 1, s);
+});
+
+/** E7a: one figure's code files from fileJobs (the Save path), as text by format. */
+async function codeFiles(figs: FileFigure[], look: ReturnType<typeof emptyDoc>['look'], files: ExportFiles): Promise<Record<string, string>> {
+  const jobs = fileJobs(figs, { look, files }, ['python', 'tikz']);
+  const out: Record<string, string> = {};
+  for (const j of jobs) for (const f of await j.run('fig')) out[f.name] = typeof f.data === 'string' ? f.data : new TextDecoder().decode(f.data);
+  return out;
+}
+
+test('E7a: the Python and TikZ files have the drawn files\' size, text and DPI, on the Default preset too', async () => {
+  const fig = fileFigure('inl-owner-all');
+  for (const [preset, dpi] of [['screen', null], ['screen', 600], ['ieee-single', null], ['thesis-a4', 150]] as const) {
+    const doc = emptyDoc(presetSetup(preset));
+    const lay = layoutAtDpi(figureLayout(doc.look.setup, fig.size), dpi);
+    const code = await codeFiles([fig], doc.look, { ...doc.files, dpi, embedPoints: 1_000_000 });
+    const py = code['fig_matplotlib.py'];
+    const wh = py.match(/^W_IN, H_IN = ([\d.]+), ([\d.]+)$/m)!;
+    assert.ok(Math.abs(Number(wh[1]) * 72 - lay.widthPt) < 0.01 && Math.abs(Number(wh[2]) * 72 - lay.heightPt) < 0.01, `${preset}: ${wh[0]} for ${lay.widthPt} x ${lay.heightPt} pt`);
+    assert.equal(Number(py.match(/^DPI = (\d+)$/m)![1]), lay.dpi, `${preset} DPI`);
+    assert.ok(py.includes(`text ${Math.round(TICK_UNITS * lay.ptPerUnit * 1e4) / 1e4} pt`), `${preset}: the tick text at the drawn size`);
+    const tex = code['fig.tex'];
+    const r3 = (v: number) => Math.round(v * 1000) / 1000;
+    assert.ok(tex.includes(`The page is ${r3(lay.widthPt)} x ${r3(lay.heightPt)} pt`), `${preset}: TikZ page ${tex.match(/The page is [^,]+/)?.[0]}`);
+    assert.ok(tex.includes(`the tick text ${r3(TICK_UNITS * lay.ptPerUnit)} pt`), `${preset}: TikZ tick text`);
+  }
+  // The Default preset: the chart's 760 × 440 units at 0.8 pt each, 180 DPI (not the plotter's 10 in at 300).
+  const def = codeSetup(presetSetup('screen'), { width: 760, height: 440 }, null, TICK_UNITS);
+  assert.deepEqual([def.widthPt, def.heightPt, def.dpi, def.textPt], [608, 352, 180, 8]);
+});
+
+test('E7a: the Python and TikZ files draw the figure\'s notes, markers labelled in the page\'s words', async () => {
+  const fig = fileFigure('inl-owner-all');
+  const notes = [
+    { id: 'a', kind: 'textbox', subplot: 'main', x: 3, y: 0.1, text: 'boxed', color: '#c00' },
+    { id: 'b', kind: 'arrow', subplot: 'main', x: 3, y: 0.1, x2: 5, y2: 0.2, text: 'pointed', color: '#c00' },
+    { id: 'c', kind: 'marker', subplot: 'main', trace: 'inl', code: 20, color: '#c00', text: 'peak' },
+  ];
+  const withNotes: FileFigure = { ...fig, figure: { ...fig.figure, notes: notes as never }, extra: { notes: notes as never, unit: 'LSB', label: (c, v) => `code ${c}: ${v.toFixed(2)} LSB` } };
+  const doc = emptyDoc(presetSetup('screen'));
+  const code = await codeFiles([withNotes], doc.look, { ...doc.files, embedPoints: 1_000_000 });
+  for (const [name, text] of Object.entries(code)) {
+    // TikZ writes the middle dot through texText (\ensuremath{\cdot} or the like), Python as it is.
+    for (const w of ['boxed', 'pointed', 'peak', 'code 20: ', ...(name.endsWith('.py') ? ['peak · code 20: '] : [])]) assert.ok(text.includes(w), `${name} has "${w}"`);
+  }
+  assert.ok(code['fig.tex'].includes('% Note 3: marker'), 'TikZ draws the marker');
+  const plain = await codeFiles([fig], doc.look, { ...doc.files, embedPoints: 1_000_000 });
+  assert.ok(!plain['fig.tex'].includes('% Note'), 'no notes without them');
 });

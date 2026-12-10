@@ -9,7 +9,7 @@ import { ownerPairSpec, synthPair } from '../synth';
 import { InlCore } from '../worker/core';
 import type { AnalysePayload, LogsPayload } from '../worker/protocol';
 import type { LinearityResult, LinearityTable } from '../linearityTypes';
-import type { Limits } from '../noise';
+import type { Limits } from '../limits';
 import { analyseHistogram } from '../adc/histogram';
 import { analyseStepped } from '../adc/stepped';
 import { adcLevels, rampCodes, sineCodes, steppedAdc } from '../adc/synth';

@@ -2,42 +2,14 @@
  * E4c: where a text of a figure fits, the same rules for the drawn chart, the Python script (which runs them again
  * with matplotlib's own text sizes) and the TikZ document. Framework-free and in any unit, y down.
  *
- * - `fitSide`: a text beside a point (the DNL's major carry note): the first of `texts` (longest first) that fits on
- *   the preferred side of the point, else on the other; none fits: the last on the side with more room.
+ * - `fitSide`, `carryTexts` and `pastLines` (the on-screen charts' texts) are in fitSide.ts (E7a: the page's first
+ *   load needs only those, and this file stays out of it).
  * - `fitStack`: the turned y labels of panels stacked in one column. A panel without a label lends its height to the
  *   labelled panel above it (the top ones to the first labelled panel below), so a label shared by several panels
  *   has their room. Each label stays centred on its own panel and within its room: one line at its size, else two
  *   lines (broken at the space nearest the middle), else one or two lines shrunk to at least `minSize`, else shrunk
  *   until it fits. Two labels in one column then never touch.
  */
-
-export type Side = 'left' | 'right';
-
-export interface SideFit {
-  text: string;
-  /** The side of the point the text goes to. */
-  side: Side;
-  fits: boolean;
-}
-
-/** `room` = the room left and right of the point; `width(text)` in the same unit. */
-export function fitSide(texts: readonly string[], prefer: Side, room: Readonly<Record<Side, number>>, width: (t: string) => number): SideFit {
-  const other: Side = prefer === 'left' ? 'right' : 'left';
-  for (const text of texts) {
-    const w = width(text);
-    if (w <= room[prefer]) return { text, side: prefer, fits: true };
-    if (w <= room[other]) return { text, side: other, fits: true };
-  }
-  const text = texts[texts.length - 1] ?? '';
-  return { text, side: room[other] > room[prefer] ? other : prefer, fits: false };
-}
-
-/** The candidate texts of the major carry note, longest first: words, codes and bit; codes and bit; codes. */
-export function carryTexts(words: string, prev: number, code: number, bit: string): string[] {
-  const codes = `${prev}→${code}`;
-  const out = [`${words} ${codes}${bit}`, `${codes}${bit}`, codes];
-  return out.filter((t, i) => out.indexOf(t) === i);
-}
 
 export interface StackSlot {
   /** The panel's top and bottom edge (y down). */
@@ -136,20 +108,6 @@ export function freeCorner(x: number, y: number, w: number, h: number, tw: numbe
     if (!hit) return { corner: c, free: true };
   }
   return { corner: order[0], free: false };
-}
-
-/**
- * The offset from a plot's edge of a text band `h` high first put `off` from it, moved past every line (its distance
- * from the same edge) it would cross, `gap` clear of it; `off` itself when that would take it past `max`.
- */
-export function pastLines(off: number, h: number, lines: readonly number[], gap: number, max: number): number {
-  let o = off;
-  for (let k = 0; k <= lines.length; k++) {
-    const crossed = lines.filter((d) => d > o - gap && d < o + h + gap);
-    if (!crossed.length) return o + h <= max ? o : off;
-    o = Math.max(...crossed) + gap;
-  }
-  return off;
 }
 
 /** A spec's text set in a corner of its panel (axes fractions 0 or 1), which Python's fit_corner and tikz.ts may move. */

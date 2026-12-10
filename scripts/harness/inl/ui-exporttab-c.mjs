@@ -15,10 +15,10 @@ import { unzipSync } from 'fflate';
 import { acceptPair, openAdd, openExport } from './ui-exporttab.mjs';
 
 const FORMATS = ['pdf', 'svg', 'png', 'jpg', 'python', 'tikz', 'csv'];
-const text = (b) => Buffer.from(b).toString('utf8').replace(/^﻿/, '');
+export const text = (b) => Buffer.from(b).toString('utf8').replace(/^﻿/, '');
 
 /** The download a click (or key) gives, or null within `ms`. */
-async function download(page, act, ms = 90000) {
+export async function download(page, act, ms = 90000) {
   const dl = page.waitForEvent('download', { timeout: ms }).catch(() => null);
   await act();
   const d = await dl;
@@ -33,7 +33,7 @@ async function openFiles(page) {
 }
 
 /** Checks exactly `list` among the formats (the wanted first, so one stays checked). */
-async function setFormats(page, list) {
+export async function setFormats(page, list) {
   await openFiles(page);
   for (const on of [true, false])
     for (const id of FORMATS) {
@@ -44,14 +44,14 @@ async function setFormats(page, list) {
   await page.waitForFunction((want) => document.querySelector('[data-testid=inl-xt-files-panel]')?.dataset.formats === want, FORMATS.filter((f) => list.includes(f)).join(','), { timeout: 5000 });
 }
 
-const preview = (page) =>
+export const preview = (page) =>
   page.evaluate(() => {
     const c = document.querySelector('[data-testid=inl-xt-canvas]');
     const z = document.querySelector('[data-testid=inl-xt-size]');
     return { w: Number(c?.dataset.widthPt), h: Number(c?.dataset.heightPt), png: z?.dataset.png ?? '', dpi: Number(z?.dataset.dpi) };
   });
 
-async function waitDrawn(page, ms = 60000) {
+export async function waitDrawn(page, ms = 60000) {
   await page.waitForFunction(() => document.querySelector('[data-testid=inl-xt-preview]')?.dataset.state === 'drawn', null, { timeout: ms, polling: 50 }).catch(() => {});
 }
 
@@ -75,7 +75,7 @@ const lineCount = (s) => {
 };
 
 /** PNG IHDR size and pHYs DPI; JPG SOF size and JFIF DPI; PDF MediaBox; SVG width and height in pt. */
-function pngInfo(b) {
+export function pngInfo(b) {
   const w = b.readUInt32BE(16);
   const h = b.readUInt32BE(20);
   const i = b.indexOf('pHYs');
@@ -105,15 +105,15 @@ function cornerAlpha(b) {
   }
   return inflateSync(Buffer.concat(parts))[4];
 }
-const mediaBox = (b) => {
+export const mediaBox = (b) => {
   const m = /\/MediaBox\s*\[\s*([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s*\]/.exec(b.toString('latin1'));
   return m ? { w: Number(m[3]) - Number(m[1]), h: Number(m[4]) - Number(m[2]) } : null;
 };
-const svgSize = (s) => {
+export const svgSize = (s) => {
   const m = /<svg[^>]*\swidth="([\d.]+)pt"[^>]*\sheight="([\d.]+)pt"/.exec(s);
   return m ? { w: Number(m[1]), h: Number(m[2]) } : null;
 };
-const near = (a, b, tol = 0.02) => Number.isFinite(a) && Math.abs(a - b) <= tol;
+export const near = (a, b, tol = 0.02) => Number.isFinite(a) && Math.abs(a - b) <= tol;
 
 /** Every enabled control of the tab inside the screen's width (none hidden off its sides). */
 const reach = () => {

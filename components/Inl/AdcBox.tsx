@@ -19,9 +19,9 @@ import { adcChartData, adcCodeAt, adcLayout, adcList, type AdcChartKind } from '
 import { useI18n } from '../../lib/ui/i18n';
 import { signed } from './format';
 import { levelText, type AdcShown } from './adcView';
-import { adcFigureBuild, adcFigureName } from './adcFigure';
+import { adcFigureName } from './adcFigure';
 import { adcChartWords, adcInput } from './export/inputs/adc';
-import { CHART_SIZE, figureTitle, setFigure } from './figureRegistry';
+import { setFigure } from './figureRegistry';
 import { isAdcTarget, onChartRequest } from './chartLink';
 import { chartTheme } from './overviewLanes';
 import type { InlPick } from './warnings';
@@ -77,13 +77,9 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
 
   const words = useMemo(() => adcChartWords(t, shown), [t, shown]);
 
-  // L11c: the chart shown as the figure slot `adc` (print look, no pick or hover), gone with the box.
-  useEffect(() => {
-    const look = { style: lg.style, names: lg.names, place: lg.place };
-    const build = adcFigureBuild(shown, kind, words, view, look);
-    const input = adcInput(shown, kind, words, view, look, data);
-    setFigure('adc', build && input ? { name: adcFigureName(shown, kind), title: figureTitle(shown.name, t(`inl.adc.tab.${kind}`)), size: CHART_SIZE, build: (theme, sz) => build(theme, sz.width, sz.height), py: (theme, sz) => [{ family: 'adc', input: input(theme, sz.width, sz.height) }, { legend: lg.place }] } : null);
-  }, [shown, kind, words, view, lg.style, lg.names, lg.place, t, data]);
+  // L11c, E7a: the slot `adc` names the chart shown while it has one, gone with the box.
+  const has = !!adcInput(shown, kind, words, view, { style: lg.style, names: lg.names, place: lg.place }, data);
+  useEffect(() => setFigure('adc', has ? adcFigureName(shown, kind) : null), [has, shown, kind]);
   useEffect(() => () => setFigure('adc', null), []);
 
   const hv = hover?.code ?? null;

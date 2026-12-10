@@ -142,6 +142,16 @@ cases.push({ ...inlCase, name: 'inl-owner-all-csv@ieee-single', golden: null, op
   }
 }
 
+// E7a: the styled INL with its notes as the Export tab writes it on the Default preset (components/Inl/export/files.ts):
+// at the drawn files' page (figures.ts `codeSetup`: 0.8 pt a unit, 180 DPI) with the page's marker words; its size, PNG
+// and notes are read back below like every case's, and the size and PNG also against the drawn layout.
+const Fg = lib('lib/inl/export/figures.js');
+{
+  const st = cases.find((k) => k.styled && k.kind === 'inl');
+  const words = { unit: 'LSB', label: (c, v) => `code ${c}: ${v.toFixed(3)} LSB`, placeholder: 'Note' };
+  cases.push({ ...st, name: `${st.name.replace(/@.*/, '')}-tab@screen`, extra: { ...st.extra, ...words }, preset: 'screen', tab: true });
+}
+
 // E3: the look's golden set.
 const Look = lib('lib/inl/export/lookCases.js');
 for (const lk of Look.lookCases()) cases.push({ name: lk.name.replace('/', '-'), golden: null, look: lk, fi: lk.fi, input: lk.fi.input, extra: {}, preset: lk.preset, opts: {} });
@@ -178,7 +188,7 @@ rmSync(outDir, { recursive: true, force: true });
 for (const k of cases) {
   const dir = join(outDir, k.preset);
   mkdirSync(dir, { recursive: true });
-  k.setup = P.presetSetup(k.preset);
+  k.setup = k.tab ? Fg.codeSetup(P.presetSetup(k.preset), { width: k.input.width, height: k.input.height }, null, k.spec.tickSize) : P.presetSetup(k.preset);
   if (k.setup.pubFont === 'cmu') k.textOf = W.cmuText;
   k.stem = k.name.replace(/@.*/, '');
   k.file = W.pythonScript(k.spec, k.setup, { stem: k.stem, title: `golden case ${k.name}`, ...k.opts });
@@ -228,6 +238,15 @@ console.log(`  E4c: ${tally.ylabels} y labels none touching another and inside t
 console.log(`  E4d: ${tally.legends} automatic legends over none of ${tally.texts} texts (tick and axis labels, titles, the charts' texts, notes); ${tally.corners} corner texts in a corner`);
 console.log(`  legend above the top panel (no free place inside) in ${tally.outside.length} of ${cases.length} cases`);
 console.log(`  E3: ${tally.looks} look options of ${cases.filter((q) => q.look).length} look cases found in matplotlib's JSON`);
+{
+  // E7a: the Export tab's script has the drawn files' size and DPI, and its marker labels in the page's words.
+  const k = cases.find((q) => q.tab);
+  const lay = Fg.figureLayout(P.presetSetup(k.preset), { width: k.input.width, height: k.input.height });
+  const labels = k.spec.notes.filter((q) => q.kind === 'marker').map((q) => q.text);
+  ok(Math.abs(k.file.widthIn * 72 - lay.widthPt) < 1e-6 && Math.abs(k.file.heightIn * 72 - lay.heightPt) < 1e-6 && k.file.dpi === lay.dpi && k.file.pngW === lay.pngW && k.file.pngH === lay.pngH && labels.length === 2 && labels.every((t) => / · code \d+: /.test(t)),
+    `${k.name}: the script at ${k.file.widthIn * 72} × ${k.file.heightIn * 72} pt, ${k.file.dpi} dpi, ${k.file.pngW} × ${k.file.pngH} px, against the drawn ${lay.widthPt} × ${lay.heightPt} pt at ${lay.dpi} (${lay.pngW} × ${lay.pngH}); markers ${labels.join(' | ')}`);
+  console.log(`  E7a: ${k.name} at the drawn ${lay.widthPt} × ${lay.heightPt} pt and ${lay.dpi} dpi, its ${k.spec.notes.length} notes read back`);
+}
 const csvCase = cases.find((q) => q.opts.embedLimit === 0);
 ok(csvCase.file.csv && csvCase.file.script.includes(`read_data(os.path.join(HERE, "${csvCase.file.csvName}"))`) && !/^\w+ = np\.array\(/m.test(csvCase.file.script), 'the CSV form does not read its data from the CSV');
 console.log(`  the CSV form: ${csvCase.file.csv.split('\r\n').length - 2} rows read back by the script, its artists equal the spec`);

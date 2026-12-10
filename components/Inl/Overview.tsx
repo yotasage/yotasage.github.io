@@ -28,12 +28,8 @@ import { lowerBound, ownTime, refTime, type OverviewLane } from '../../lib/inl/o
 import s from '../../styles/InlOverview.module.css';
 import { clockText, voltText } from './format';
 import OverviewBar from './OverviewBar';
-import { CHART_H, CHART_SIZE, CHART_W, setFigure, type Figure } from './figureRegistry';
-import type { FigureSize } from '../../lib/inl/export/figures';
-import type { ChartLegend } from './useChartLegend';
-import type { ChartNotes } from './useChartNotes';
-import { notesFor } from './plotNotes';
-import { absentPairTraces, chartTheme, getBandColour, subscribeBandColour, PAIR_TRACES, laneMetas, lanesKey, laneSteps, sweepInput, sweepLaneInputs, sweepLanes, sweepSpan, SWEEP_COLUMNS, type LaneMeta, type LaneSteps, type PairTrace, type SweepLanes } from './overviewLanes';
+import { setFigure } from './figureRegistry';
+import { absentPairTraces, chartTheme, getBandColour, subscribeBandColour, PAIR_TRACES, laneMetas, lanesKey, laneSteps, sweepInput, sweepLaneInputs, sweepLanes, sweepSpan, SWEEP_COLUMNS, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
 import type { ChartTrace } from '../../lib/inl/plot/frame';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
 import { visitAt, type InlPick, type OverviewFocus } from './warnings';
@@ -147,25 +143,6 @@ declare global {
 /** V6a: the chart's traces with the pair's hidden ones (no lane) after them, for the legend and Traces ▾. */
 const withAbsent = (traces: readonly ChartTrace[], absent: readonly ChartTrace[]): ChartTrace[] => (absent.length ? [...traces, ...absent] : traces.slice());
 
-/**
- * L9a: the overview as an export draws it (its span, without hover and drag; `L` at its own `size`, else laid out
- * again), with its looks and notes; P6c-2: and its Python figure from the same input (pyspec/sweep.ts).
- */
-function sweepFigure(size: FigureSize, L: OverviewLayout, v: readonly number[], timed: boolean, lanes: LaneInput[], view: ChartView, look: ChartLegend, notes: ChartNotes, absent: readonly ChartTrace[], title: string): Figure {
-  const sl: SweepLanes = { fromMs: v[0], toMs: v[1], timed, lanes };
-  const inp = (th: ChartTheme, sz: FigureSize) => sweepInput(sl, th, sz.width, sz.height, view, look.style, look.names);
-  return {
-    name: 'overview',
-    title,
-    size,
-    build: (th, sz) => {
-      const f = overviewChart(inp(th, sz), sz.width === size.width && sz.height === size.height ? L : overviewLayout(sz.width, sz.height, lanes.length));
-      return look.figure({ ...f, traces: withAbsent(f.traces, absent), list: notes.figure(f.list, { th, panels: f.panels, traces: f.traces, style: look.style }) }, th);
-    },
-    py: (th, sz) => [{ family: 'sweep', input: inp(th, sz) }, { notes: notesFor(SWEEP_KEY), legend: look.place }],
-  };
-}
-
 export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, focus, onOpenVisits }: {
   x: InlSession;
   fullscreen: boolean;
@@ -245,11 +222,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     if (!canvas || !v) return;
     if (w < 10 || h < 10) {
       // V1a: the Sweep tab is hidden; the export figure is kept at the print size from the whole span's columns.
-      if (held.current.full.size) {
-        const lanes = lanesFor();
-        const timed = live.current.metas.every((m) => m.timed);
-        setFigure('overview', sweepFigure(CHART_SIZE, overviewLayout(CHART_W, CHART_H, lanes.length), v, timed, lanes, laneView(viewOf(getViews(), SWEEP_KEY)), lgRef.current, ntRef.current, live.current.absent, t('inl.res.tab.sweep')));
-      }
+      if (held.current.full.size) setFigure('overview', 'overview');
       return;
     }
     const t0 = performance.now();
@@ -280,8 +253,8 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     const notes = ntRef.current;
     const { absent } = live.current;
     drawDisplayList(ctx, { ...list, items: [...list.items, ...notes.draw({ th: themeRef.current!, panels: chart.panels, traces: chart.traces, style: look.style }), ...look.draw({ ...chart, traces: withAbsent(chart.traces, absent) }, list.items, themeRef.current!)] });
-    // L9a: the overview as shown (its span and size), without hover and drag, for an export.
-    setFigure('overview', sweepFigure({ width: w, height: h }, L, v, timed, lanes, view, look, notes, absent, t('inl.res.tab.sweep')));
+    // L9a, E7a: the chart button's slot holds the Sweep (the Export tab builds the figure from its own input).
+    setFigure('overview', 'overview');
     // V1a (D29): the minimap while zoomed.
     const span0 = held.current.span;
     const isZoomed = !!span0 && v[1] - v[0] < (span0[1] - span0[0]) * MINI_ZOOMED;

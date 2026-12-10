@@ -107,6 +107,19 @@ export function figureLayout(setup: ExportSetup | null | undefined, own: FigureS
   };
 }
 
+/**
+ * E7a: the page a figure's Python script and TikZ file are written at, so that every format of one figure has the same
+ * size, text, line width, font and DPI: the drawn files' layout of `own` at `setup` (the Default preset's too: its
+ * 608 × 352 pt chart at 180 DPI, where the plotter's own Default page is 10 in at 300) as a Custom setup, at the files'
+ * `dpi` (null: the setup's). `tickSize` is the spec's tick text in figure units: python.ts and tikz.ts scale the figure
+ * by `textPt / tickSize`, which this makes the drawn layout's points per unit.
+ */
+export function codeSetup(setup: ExportSetup, own: FigureSize, dpi: number | null, tickSize: number): ExportSetup {
+  const lay = layoutAtDpi(figureLayout(setup, own), dpi);
+  const k = lay.ptPerUnit;
+  return { ...setup, preset: 'custom', widthPt: lay.widthPt, heightPt: lay.heightPt, textPt: tickSize * k, lineWidthPt: lay.lineWidth !== undefined ? lay.lineWidth * k : null, pubFont: lay.font, dpi: lay.dpi };
+}
+
 /** The widest stroke of a path drawn in a plot area (inside a clip): the traces', not the frame's or the legend's. */
 export function widestTrace(items: readonly DisplayItem[], inClip = false): number {
   let w = 0;

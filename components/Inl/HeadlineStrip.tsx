@@ -23,7 +23,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import '../../lib/ui/i18nRegister/inlHeadView';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
-import type { Limits } from '../../lib/inl/noise';
+import type { Limits } from '../../lib/inl/limits';
 import { autoHead, DEFAULT_HEAD, editHead, figOf, headUndoLabel, presetOf, type FigId, type HeadDoc, type HeadEdit, type SourceKind } from '../../lib/inl/headline/config';
 import type { HeadWords } from '../../lib/inl/headline/config';
 import { DASH, shownTiles, stripView, type HeadRows, type TileView } from '../../lib/inl/headline/view';

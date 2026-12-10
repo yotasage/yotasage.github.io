@@ -102,7 +102,7 @@ function shownTarget(entries: readonly SourceEntry[], shown: ExportTabProps['sho
   if (!entry) return null;
   const ok = (k: string | undefined) => !!k && kindsFor(entry.facts).some((q) => q.kind === k && q.available);
   const pref = viewPrefs().chart;
-  const want = shown.adc ? (slotFigure('adc')?.name.endsWith('_transition_levels') ? 'adc-trans' : 'adc-hist') : typeof pref === 'string' ? pref : undefined;
+  const want = shown.adc ? (slotFigure('adc')?.endsWith('_transition_levels') ? 'adc-trans' : 'adc-hist') : typeof pref === 'string' ? pref : undefined;
   const kind = ok(want) ? want! : [shown.adc ? 'adc-trans' : 'inl'].find(ok);
   return kind ? { entry, kind } : null;
 }

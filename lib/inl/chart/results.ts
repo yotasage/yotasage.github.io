@@ -8,7 +8,7 @@
 import { linearTicks, prefixedAxisLabel } from '../../plotter/ticks';
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
 import type { LinearityTable } from '../linearityTypes';
-import { carryTexts, fitSide, pastLines } from '../plot/fitText';
+import { carryTexts, fitSide, pastLines } from '../plot/fitSide';
 import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput } from '../plot/frame';
 import type { CarryMark, PolyOverlay } from './arch';
 import { font, type ChartTheme } from './theme';

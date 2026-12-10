@@ -20,7 +20,7 @@
 
 import { checkRequest, checkSettings, PROTOCOL_LIMITS, type GroupEdit } from '../worker/protocol';
 import type { LogClock, VisitEdit } from '../types';
-import type { Limits } from '../noise';
+import type { Limits } from '../limits';
 import type { InlEditState, LogSelectionEdit } from '../../../components/Inl/useInlSession';
 import type { IdealDraft, LinearityEdit, StageEdit } from '../../../components/Inl/stageEdit';
 import type { LogLinks } from '../../../components/Inl/links';

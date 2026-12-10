@@ -94,5 +94,5 @@ export function sweepSpec(input: OverviewInput, extra: PyExtras = {}): PyFigure 
       if (edges.length) sink.add<PyVline>(p, null, { colour: th.excluded, width: 1 }, { kind: 'vline', x: edges });
     }
   });
-  return { kind: 'overview', width: input.width, height: input.height, tickSize: TICK, labelSize: LABEL, frame: frameOf(th), panels, notes: notesOf(extra.notes, panels, extra.unit ?? ''), legend: legendOf(panels, extra.legend, extra.noLegend) };
+  return { kind: 'overview', width: input.width, height: input.height, tickSize: TICK, labelSize: LABEL, frame: frameOf(th), panels, notes: notesOf(extra.notes, panels, extra.unit ?? '', extra), legend: legendOf(panels, extra.legend, extra.noLegend) };
 }

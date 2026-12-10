@@ -18,12 +18,13 @@
  * as a Custom setup), its notes (look.ts `LookExtra.notes`), the legend measured on the canvas with the publication
  * font (`FilesContext.measureFor`, after `registerCanvasFaces`), and with the look's background none the paper and the
  * plots left clear in PDF, SVG and PNG (a JPG is always on white). A figure drawn without the look (the settling
- * chart, `plain`) has the drawn formats only.
+ * chart, `plain`) has the drawn formats only. E7a: the Python and TikZ files too are at the drawn files' size, text, line
+ * width, font and DPI (figures.ts `codeSetup`), and draw the figure's notes with the page's marker words (`FileFigure.extra`).
  */
 import { setupLayout, type ExportSetup } from '../../../lib/plotter/exportPresets';
 import { LIGHT_THEME, type ChartTheme } from '../../../lib/inl/chart/theme';
 import { figureCsv } from '../../../lib/inl/export/figCsv';
-import { figureLayout, figureList, figurePdf, figurePng, figureSvg, layoutAtDpi, pubFont, type FigureLayout, type FigureSize, type FigureSource } from '../../../lib/inl/export/figures';
+import { codeSetup, figureLayout, figureList, figurePdf, figurePng, figureSvg, layoutAtDpi, pubFont, type FigureLayout, type FigureSize, type FigureSource } from '../../../lib/inl/export/figures';
 import { withJpgDpi } from '../../../lib/inl/export/jpgDpi';
 import { pdfBook } from '../../../lib/inl/export/pdfBook';
 import { withDpi } from '../../../lib/inl/export/pngDpi';
@@ -104,7 +105,6 @@ export function specPoints(fig: PyFigure): number {
 /** One figure's makers: the list and spec made once, on the first job that needs them. */
 function figureMaker(f: FileFigure, ctx: FilesContext) {
   const page = f.setup ?? ctx.look.setup;
-  const setup: ExportSetup = ctx.files.dpi === null ? page : { ...page, dpi: ctx.files.dpi };
   const clear = ctx.look.background === 'none';
   let drawn: Promise<{ lay: FigureLayout; list: ReturnType<typeof figureList>; set: Awaited<ReturnType<typeof pubFont>> }> | null = null;
   let spec: PyFigure | null = null;
@@ -123,6 +123,8 @@ function figureMaker(f: FileFigure, ctx: FilesContext) {
       return { lay, set, list: figureList(src, theme, lay) };
     })());
   const pyFig = () => (spec ??= fileSpec(f, ctx.look));
+  // E7a: the scripts at the drawn files' size, text and DPI (the Default preset's 608 × 352 pt at 180 DPI too).
+  const pySetup = (fig: PyFigure): ExportSetup => codeSetup(page, f.size, ctx.files.dpi, fig.tickSize);
   const embedOk = () => specPoints(pyFig()) <= ctx.files.embedPoints;
 
   return async (format: FormatId, stem: string): Promise<BatchFile[]> => {
@@ -135,11 +137,11 @@ function figureMaker(f: FileFigure, ctx: FilesContext) {
     }
     const fig = pyFig();
     if (format === 'python') {
-      const py = pythonScript(fig, setup, { stem: `${stem}_matplotlib`, title: f.title, embedLimit: embedOk() ? Number.MAX_SAFE_INTEGER : 0 });
+      const py = pythonScript(fig, pySetup(fig), { stem: `${stem}_matplotlib`, title: f.title, embedLimit: embedOk() ? Number.MAX_SAFE_INTEGER : 0 });
       return [{ name: `${py.stem}.py`, data: py.script }, ...(py.csv !== null && py.csvName ? [{ name: py.csvName, data: py.csv }] : [])];
     }
     if (format === 'tikz') {
-      const tz = tikzFile(fig, setupLayout(setup, fig.width / fig.height), { stem, title: f.title, inlineLimit: ctx.files.embedPoints });
+      const tz = tikzFile(fig, setupLayout(pySetup(fig), fig.width / fig.height), { stem, title: f.title, inlineLimit: ctx.files.embedPoints });
       return [{ name: `${tz.stem}.tex`, data: tz.tex }, ...tz.dat.map((d) => ({ name: d.name, data: d.text }))];
     }
     return [{ name: `${stem}.csv`, data: enc.encode(figureCsv(fig, ctx.files.csv).text) }];

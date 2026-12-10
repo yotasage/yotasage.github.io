@@ -101,7 +101,7 @@ test('notes: text boxes and arrows as stored, a code marker at its trace\'s valu
   const s = k.family === 'results' ? k.input.series : null;
   const i = Array.from(s!.codes).indexOf(20);
   assert.equal(notes[2].y, s!.inl[i]);
-  assert.match(notes[2].text, /^peak 20: /);
+  assert.match(notes[2].text, /^peak · 20: /);
   // P7: a dragged label keeps its offset (the writer draws its leader solid); one in its place has none (dashed).
   assert.equal(notes[2].dx, undefined);
   const moved = notesOf([{ id: 'c', kind: 'marker', subplot: 'main', trace: 'inl', code: 20, color: '#f00', text: 'peak', labelDx: 30, labelDy: -40 }], spec.panels, 'LSB');

@@ -16,7 +16,8 @@ import { colourHex6, parseColour, texText } from '../../plotter/escape';
 import type { SetupLayout } from '../../plotter/exportPresets';
 import type { MarkerShape } from '../../plotter/types';
 import { NOTE_LOOK } from '../plot/annotate';
-import { cornerText, fitSide } from '../plot/fitText';
+import { cornerText } from '../plot/fitText';
+import { fitSide } from '../plot/fitSide';
 import type { PyFigure, PyLook, PyNote, PyPanel, PySeries } from './pyspec/types';
 import { barTick, covered, textWidth, texNum, texPlan, type AxisTicks, type LegendPlan, type PanelPlan, type TexPlan, type TexScale } from './tikzLayout';
 

@@ -204,5 +204,5 @@ export function compareSpec(input: CompareInput, extra: PyExtras = {}): PyFigure
     if (side) grid = { rows: strip ? 2 : 1, cols: 3, cells: [...lineIds.map((c, k) => ({ panel: c.id, row: 0, col: k })), ...(strip ? [{ panel: strip.id, row: 1, col: 0, colSpan: 3 }] : [])] };
   }
   const legend = legendOf(panels, extra.legend, extra.noLegend);
-  return { kind: `compare-${input.kind}`, width: input.width, height: input.height, tickSize: TICK_PX, labelSize: LABEL, frame: frameOf(th), panels, notes: notesOf(extra.notes, panels, extra.unit ?? 'LSB'), legend, ...(grid ? { grid } : {}) };
+  return { kind: `compare-${input.kind}`, width: input.width, height: input.height, tickSize: TICK_PX, labelSize: LABEL, frame: frameOf(th), panels, notes: notesOf(extra.notes, panels, extra.unit ?? 'LSB', extra), legend, ...(grid ? { grid } : {}) };
 }

@@ -21,6 +21,10 @@ export interface PyExtras {
   noLegend?: boolean;
   /** The unit a code marker's default label shows (`LSB`). */
   unit?: string;
+  /** E7a: a marker's label from its code and value, as the drawn figure words it (annotate.ts `NoteOptions.label`). */
+  label?: (code: number, value: number) => string;
+  /** E7a: what an empty text box shows (the page's `inl.ann.placeholder`, as the drawn figure). */
+  placeholder?: string;
 }
 
 const stroked = (kind: TraceKind): boolean => kind === 'line' || kind === 'guide';
@@ -149,9 +153,10 @@ const inLim = (lim: readonly [number, number], v: number): boolean => v >= Math.
  * The chart's notes in data units: text boxes and arrows as they are stored; a code marker at its trace's point for
  * that code (the first line or points series of the trace holding it; a marker whose trace or code is gone is left
  * out, as the chart leaves it orphaned), labelled as the chart labels it. P6b-1: a note whose anchor (a box's point,
- * an arrow's tip, a marker's point) is outside its panel's limits is left out, as the chart's clip hides it.
+ * an arrow's tip, a marker's point) is outside its panel's limits is left out, as the chart's clip hides it. E7a: a
+ * marker's label and an empty box's text as the drawn figure has them (`words`, the page's; `text · value`).
  */
-export function notesOf(notes: readonly InlNote[] | null | undefined, panels: readonly PyPanel[], unit = ''): PyNote[] {
+export function notesOf(notes: readonly InlNote[] | null | undefined, panels: readonly PyPanel[], unit = '', words: Pick<PyExtras, 'label' | 'placeholder'> = {}): PyNote[] {
   const out: PyNote[] = [];
   for (const n of notes ?? []) {
     const panel = panels.find((p) => p.id === n.subplot);
@@ -159,7 +164,7 @@ export function notesOf(notes: readonly InlNote[] | null | undefined, panels: re
     const size = typeof n.fontSize === 'number' && finite(n.fontSize) ? n.fontSize : 10.5;
     const seen = (x: number, y: number) => inLim(panel.xLim, x) && inLim(panel.yLim, y);
     if (n.kind === 'textbox') {
-      if (finite(n.x) && finite(n.y) && seen(n.x, n.y)) out.push({ panel: panel.id, kind: 'text', x: n.x, y: n.y, text: n.text, colour: n.color, size });
+      if (finite(n.x) && finite(n.y) && seen(n.x, n.y)) out.push({ panel: panel.id, kind: 'text', x: n.x, y: n.y, text: n.text || (words.placeholder ?? ''), colour: n.color, size });
     } else if (n.kind === 'arrow') {
       if (finite(n.x) && finite(n.y) && seen(n.x, n.y)) {
         const tail = finite(n.x2 as number) && finite(n.y2 as number);
@@ -177,7 +182,8 @@ export function notesOf(notes: readonly InlNote[] | null | undefined, panels: re
         }
       }
       if (!at || !seen(at.x, at.y)) continue;
-      const label = n.showLabel === false ? '' : `${n.text ? `${n.text} ` : ''}${markerText(n.code, at.y, unit)}`;
+      const value = words.label ? words.label(n.code, at.y) : markerText(n.code, at.y, unit);
+      const label = n.showLabel === false ? '' : n.text ? `${n.text} · ${value}` : value;
       const dragged = finite(n.labelDx as number) && finite(n.labelDy as number);
       out.push({ panel: panel.id, kind: 'marker', x: at.x, y: at.y, text: label, colour: n.color, size, ...(dragged ? { dx: n.labelDx, dy: n.labelDy } : {}) });
     }

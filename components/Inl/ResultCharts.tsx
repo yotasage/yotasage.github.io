@@ -27,8 +27,7 @@ import { linksOf } from './links';
 import { logName } from './LogsPanel';
 import { signed, voltText } from './format';
 import { chartTheme, type LaneMeta } from './overviewLanes';
-import { CHART_SIZE, figureTitle, setFigure } from './figureRegistry';
-import { notesFor } from './plotNotes';
+import { setFigure } from './figureRegistry';
 import { chartKey } from '../../lib/inl/plot/view';
 import { viewDomain } from '../../lib/inl/plot/frame';
 import { usePlotView } from './usePlotView';
@@ -219,19 +218,9 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     d.polys = String(c.polys);
     d.compared = String(c.compared);
     d.driftShown = String(!!source?.driftShown);
-    // L9a: the same chart for an export, at the print size and without pick or hover.
-    // P6c-2: the same input for the Python figure, with the notes and the legend's place.
-    setFigure('chart', {
-      name: `${source?.name ?? 'inl'} ${rkind}`,
-      title: figureTitle(source?.name, t(`inl.res.tab.${rkind}`)),
-      size: CHART_SIZE,
-      build: (pt, sz) => {
-        const f = resultsList(ri(pt, sz.width, sz.height));
-        return lg.figure({ ...f, list: nt.figure(f.list, { ...nd, th: pt, panels: f.panels }) }, pt);
-      },
-      py: (pt, sz) => [{ family: 'results', input: ri(pt, sz.width, sz.height) }, { notes: notesFor(chartKey(rkind, source?.id ?? '')), legend: lg.place, unit: nd.unit }],
-    });
-  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, rp, dsTheme, view, lg.draw, lg.figure, lg.style, lg.names, nt.draw, nt.figure]);
+    // L9a, E7a: the chart button's slot holds this chart (the Export tab builds the figure from its own input).
+    setFigure('chart', `${source?.name ?? 'inl'} ${rkind}`);
+  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, rp, dsTheme, view, lg.draw, lg.style, lg.names, nt.draw]);
   useEffect(() => () => setFigure('chart', null), []);
 
   // V1a: before the first result the strip holds the Sweep tab alone.

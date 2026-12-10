@@ -13,8 +13,7 @@ import type { SettlingProfile, StepSettings, StepsResult } from '../../lib/inl/t
 import { useI18n } from '../../lib/ui/i18n';
 import { countText, durationText, voltText } from './format';
 import { chartTheme } from './overviewLanes';
-import { setFigure } from './figureRegistry';
-import { settlingInput, settlingWords } from './export/inputs/settling';
+import { settlingWords } from './export/inputs/settling';
 import { CheckField, ChoiceField, Facts, NumField } from './SettingFields';
 import { commitStages, parseNumber, withKey } from './stageEdit';
 import type { InlSession } from './useInlSession';
@@ -58,21 +57,6 @@ function SettlingChart({ profile, lead, trail }: { profile: SettlingProfile; lea
       <canvas ref={canvas} role="img" aria-label={t('inl.steps.chartAria', { lead, trail, sLead: profile.leadTrim, sTrail: profile.trailTrim })} />
     </div>
   );
-}
-
-/**
- * L9a: the settling chart for an export (Export menu), at a print width. W4b-2: registered by the Inspector whether the
- * Steps section is open or not (the plotter's `Section` draws a closed section's body not at all).
- */
-export function SettlingFigure({ sr }: { sr: StepsResult | null }) {
-  const { t } = useI18n();
-  useEffect(() => {
-    const b = settlingInput(sr, t);
-    if (!b) return;
-    setFigure('settling', { name: 'settling', title: t('inl.steps.settling'), size: { width: 560, height: 220 }, build: (th, sz) => settlingList(b(th, sz.width, sz.height)) });
-    return () => setFigure('settling', null);
-  }, [sr, t]);
-  return null;
 }
 
 export default function StepsSection({ x, logId, sr, intervalMs }: { x: InlSession; logId: string; sr: StepsResult | null; intervalMs: number }) {

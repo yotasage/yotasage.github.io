@@ -23,6 +23,7 @@ import type { ResultSource } from '../resultSources';
 import type { InlSession } from '../useInlSession';
 import { figureMake, ownSetup, ownSize, sweepTraces, type FigureEnv } from './figureInput';
 import { FORMAT_NAME, nameValues } from './fileNames';
+import type { InlNote } from '../../../lib/inl/plot/annotateForm';
 import { bookCombine, fileJobs, fileSpec, pdfJobs, type FileFigure, type FilesContext } from './files';
 import { SweepRequests } from './inputs/sweep';
 
@@ -103,7 +104,10 @@ function fileFigure(fig: ExportFigure, se: SaveEnv, lanes: Parameters<typeof fig
   const made = figureMake(fig, se.env, lanes);
   if (typeof made === 'string') return null;
   const base = { figure: fig, title: fig.name, values: nameValues(fig, se.doc, se.session, se.t, date), size: made.size, setup: fig.size ? ownSetup(se.doc.look.setup, fig) : undefined };
-  return 'make' in made ? { ...base, make: made.make, noteOpts: made.notes } : { ...base, plain: made.build };
+  // E7a: the notes and the marker words for the Python and TikZ specs too, as the drawn files have them.
+  const n = 'make' in made ? made.notes : undefined;
+  const extra = { notes: fig.notes as readonly InlNote[], ...(n ? { unit: n.unit, label: n.label, placeholder: n.placeholder } : {}) };
+  return 'make' in made ? { ...base, make: made.make, noteOpts: n, extra } : { ...base, plain: made.build };
 }
 
 /** The Sweep's lanes of a Sweep figure at its size (its own request; null for any other figure or when cancelled). */

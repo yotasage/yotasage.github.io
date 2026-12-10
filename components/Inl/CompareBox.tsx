@@ -14,7 +14,7 @@ import { compareData, compareInput, vText, type CompareData } from './export/inp
 import { useI18n } from '../../lib/ui/i18n';
 import { clockText, signed, voltText } from './format';
 import { chartTheme, type LaneMeta } from './overviewLanes';
-import { CHART_SIZE, figureTitle, setFigure } from './figureRegistry';
+import { setFigure } from './figureRegistry';
 import type { ResultSource } from './resultSources';
 import type { InlSession } from './useInlSession';
 import type { InlPick } from './warnings';
@@ -85,9 +85,8 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     layoutRef.current = L;
     const c = compareList(input, L);
     pv.drawn(c.panels, c.list.items);
-    // L9a: the same chart for an export, at the print size and without pick or hover.
-    const ci = (th: CompareInput['theme'], sz: { width: number; height: number }): CompareInput => build(th, sz.width, sz.height);
-    setFigure('chart', { name: `${source?.name ?? 'inl'} ${kind}`, title: figureTitle(source?.name, t(`inl.cmp.tab.${kind}`)), size: CHART_SIZE, build: (th, sz) => lg.figure(compareList(ci(th, sz)), th), py: (th, sz) => [{ family: 'compare', input: ci(th, sz) }, { legend: lg.place }] });
+    // L9a, E7a: the chart button's slot holds this chart.
+    setFigure('chart', `${source?.name ?? 'inl'} ${kind}`);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, input.theme)] });
     const d = el.dataset;
@@ -126,7 +125,7 @@ export default function CompareBox({ kind, data, source, guides, diffView, side,
     d.hystMax = data.updown ? String(data.updown.data.maxAbs) : '';
     d.hystCode = data.updown ? String(data.updown.data.maxCode) : '';
     d.limits = `${guides.inlLimit ?? ''}|${guides.dnlLimit ?? ''}`;
-  }, [kind, data, source, guides, diffView, build, pickCode, hoverV, size, t, dsTheme, lg.draw, lg.figure]);
+  }, [kind, data, source, guides, diffView, build, pickCode, hoverV, size, t, dsTheme, lg.draw]);
 
   const at = (e: { clientX: number; clientY: number }) => {
     const r = wrap.current!.getBoundingClientRect();

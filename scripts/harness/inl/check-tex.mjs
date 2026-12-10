@@ -55,6 +55,7 @@ const T = lib('lib/inl/export/tikz.js');
 const P = lib('lib/plotter/exportPresets.js');
 const Look = lib('lib/inl/export/lookCases.js');
 const Sv = lib('lib/plotter/scene/svg.js');
+const Fg0 = lib('lib/inl/export/figures.js');
 
 // ── Cases ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 const HOSTILE = 'Run \\input{/etc/passwd} \\write18{rm -rf} ^^5c %50 #1 & a_b {x} ~ $x$ "q" 東京 😀 é ø ± µ → −';
@@ -79,6 +80,16 @@ for (const lk of Look.lookCases()) cases.push({ name: lk.name.replace('/', '-'),
   spec.look = { title: HOSTILE, gridMinor: '#eef0f4', grid: 'minor', frame: 'box', ticks: 'in' };
   spec.panels[0].yLabel = `${HOSTILE} (LSB)`;
   cases.push({ name: 'hostile@ieee-single', golden: g, spec, preset: 'ieee-single', hostile: true });
+  // E7a: the INL with a text box, an arrow and a marker as the Export tab writes it on the Default preset
+  // (components/Inl/export/files.ts): at the drawn files' page (figures.ts `codeSetup`), the marker in the page's words.
+  const tfi = g.input();
+  const tp = X.figureSpec(tfi).panels[0];
+  const tnotes = [
+    { id: 'a', kind: 'textbox', subplot: tp.id, x: mid(tp.xLim), y: mid(tp.yLim), text: 'boxed', color: '#b42318' },
+    { id: 'b', kind: 'arrow', subplot: tp.id, x: mid(tp.xLim), y: mid(tp.yLim), x2: tp.xLim[0] * 0.3 + tp.xLim[1] * 0.7, y2: tp.yLim[0] * 0.2 + tp.yLim[1] * 0.8, text: 'pointed', color: '#0072B2' },
+    { id: 'c', kind: 'marker', subplot: 'main', trace: 'inl', code: 20, color: '#a21caf', text: 'peak' },
+  ];
+  cases.push({ name: 'inl-notes-tab@screen', golden: g, spec: X.figureSpec(tfi, { notes: tnotes, unit: 'LSB', label: (c, v) => `code ${c}: ${v.toFixed(3)} LSB` }), preset: 'screen', tab: { width: tfi.input.width, height: tfi.input.height } });
 }
 
 // ── 1. Write and read back ────────────────────────────────────────────────────────────────────────────────────────
@@ -86,7 +97,8 @@ rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 const dirOf = (name) => join(outDir, name.replace(/[^\w@.-]+/g, '_'));
 function write(k, opts = {}) {
-  const lay = P.setupLayout(P.presetSetup(k.preset), k.spec.width / k.spec.height);
+  const setup = k.tab ? Fg0.codeSetup(P.presetSetup(k.preset), k.tab, null, k.spec.tickSize) : P.presetSetup(k.preset);
+  const lay = P.setupLayout(setup, k.spec.width / k.spec.height);
   k.lay = lay;
   k.tz = T.tikzFile(k.spec, lay, { stem: 'f', title: k.name, ...opts });
   k.dir = dirOf(k.name);
@@ -95,6 +107,15 @@ function write(k, opts = {}) {
   for (const d of k.tz.dat) writeFileSync(join(k.dir, d.name), d.text);
 }
 for (const k of cases) write(k);
+{
+  // E7a: the Export tab's TikZ file has the drawn files' page and draws the three notes.
+  const k = cases.find((q) => q.tab);
+  const lay = Fg0.figureLayout(P.presetSetup(k.preset), k.tab);
+  const noteLines = (k.tz.tex.match(/^% Note \d+: /gm) ?? []).length;
+  ok(Math.abs(k.tz.widthPt - lay.widthPt) < 1e-6 && Math.abs(k.tz.heightPt - lay.heightPt) < 1e-6 && noteLines === 3 && k.tz.tex.includes('code 20: '),
+    `${k.name}: page ${k.tz.widthPt} × ${k.tz.heightPt} pt against the drawn ${lay.widthPt} × ${lay.heightPt}; ${noteLines} notes`);
+  console.log(`  E7a: ${k.name} at the drawn ${lay.widthPt} × ${lay.heightPt} pt with its 3 notes (compiled below)`);
+}
 const largest = cases.reduce((a, b) => (b.tz.rows > a.tz.rows ? b : a));
 const datCase = { ...largest, name: `${largest.name.split('@')[0]}-dat@${largest.preset}`, dat: true };
 write(datCase, { inlineLimit: 0 });

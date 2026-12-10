@@ -11,11 +11,13 @@
 // Light and Dark: out/exporttab-<w>-<theme>.png (about 1000 px wide). No console error, no request outside the site.
 // E5b: the settings (Figure, Look, undo, session, kept, the colour check) in ui-exporttab-b.mjs, run at the end.
 // E5c: the files, the clipboard, the code views, the data rows and the phone in ui-exporttab-c.mjs, after it
-// (`--area exportfiles` runs that part alone).
+// (`--area exportfiles` runs that part alone). E7a: one size per figure and the Files tab by keyboard in
+// ui-exporttab-d.mjs, last (with part 3 under `--area exportfiles`).
 
 import { barFit } from './ui-theory.mjs';
 import { exportSettingsChecks } from './ui-exporttab-b.mjs';
 import { exportFilesChecks } from './ui-exporttab-c.mjs';
+import { exportSizeChecks } from './ui-exporttab-d.mjs';
 
 const VIEW = '[data-testid=inl-export-view]';
 const TAB_A = '[data-testid=inl-ws-analyser]';
@@ -312,4 +314,5 @@ export async function areaExportTab(browser, base, flags, h) {
   console.log(`  shots: out/exporttab-{1440,390}-{light,dark}[-add].png`);
   await exportSettingsChecks(browser, base, h);
   await exportFilesChecks(browser, base, h);
+  await exportSizeChecks(browser, base, h);
 }

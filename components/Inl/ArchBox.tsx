@@ -12,7 +12,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { archInput, archView, catShort, type ArchView } from './export/inputs/arch';
 import { signed, voltText } from './format';
 import { chartTheme } from './overviewLanes';
-import { CHART_SIZE, figureTitle, setFigure } from './figureRegistry';
+import { setFigure } from './figureRegistry';
 import type { ResultSource } from './resultSources';
 import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
@@ -75,8 +75,7 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
         cats: data.cats.map(catShort(t)).join('|'), plotX: String(L.plotX), plotW: String(L.plotW), items: String(c.list.items.length),
         largest: data.largest ? `${catShort(t)(data.cats[data.largest.cat])}|${data.largest.value}` : '',
       });
-      const bi = (pt: typeof th, sz: { width: number; height: number }) => b.bits(pt, sz.width, sz.height);
-      setFigure('chart', { name: `${source.name} bits${data.view === 'change' ? ' change' : ''}`, title: figureTitle(source.name, t('inl.arch.tab.bits')), size: CHART_SIZE, build: (pt, sz) => lg.figure(bitsList(bi(pt, sz)), pt), py: (pt, sz) => [{ family: 'bits', input: bi(pt, sz) }, { legend: lg.place }] });
+      setFigure('chart', `${source.name} bits${data.view === 'change' ? ' change' : ''}`);
     } else if (b && 'allan' in b) {
       // V6c: on screen the code selector's head is the title; a figure export names the code above the plot.
       const c = allanList({ ...b.allan(th, size.w, size.h, true), hover: hi });
@@ -89,14 +88,13 @@ export default function ArchBox({ view, source }: { view: ArchView; source: Resu
         marks: String(c.points), curves: String(c.curves), falling: String(c.falling), code: String(data.code), minTau: String(c0.min.tauS), minAdev: String(c0.min.adev),
         plotX: String(L.plotX), plotW: String(L.plotW), items: String(c.list.items.length),
       });
-      const ai = (pt: typeof th, sz: { width: number; height: number }) => b.allan(pt, sz.width, sz.height);
-      setFigure('chart', { name: `${source.name} averaging code ${data.code}`, title: figureTitle(source.name, `${t('inl.arch.tab.allan')} · ${t('inl.pick.code', { c: data.code })}`), size: CHART_SIZE, build: (pt, sz) => lg.figure(allanList(ai(pt, sz)), pt), py: (pt, sz) => [{ family: 'allan', input: ai(pt, sz) }, { legend: lg.place }] });
+      setFigure('chart', `${source.name} averaging code ${data.code}`);
     } else {
       ctx.clearRect(0, 0, size.w, size.h);
       d.marks = '0';
       setFigure('chart', null);
     }
-  }, [view, b, source, size, hi, t, dsTheme, lg.draw, lg.figure]);
+  }, [view, b, source, size, hi, t, dsTheme, lg.draw]);
 
   const onMove = (e: React.PointerEvent) => {
     const r = wrap.current!.getBoundingClientRect();

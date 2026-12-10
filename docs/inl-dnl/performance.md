@@ -42,7 +42,7 @@ The owner's `A0.CSV` and `B0.CSV` (test-files.md) are the real fixtures, read wh
   check-bjs.mjs [--out]` on the last `next build` or static export): the gzip (level 9) of the `<script src>` chunks
   the built `/inl-dnl/main` loads that `/text-case/main` does not, each listed; it fails over 120 kB. V6b measured
   200.7 kB, V6d's start 202.6 kB, its end 114.6 kB (notes-V6d.md, with the chunks before and after); H1 116.4,
-  H1b 116.8, H2a 117.9 kB (the strip's slot, toggle and volt forms in the first load; the strip a chunk of its own).
+  H1b 116.8, H2a 117.9 kB (the strip's slot, toggle and volt forms in the first load; the strip a chunk of its own). Phase 10's E6m read 119.1 kB; E7a **115.4 kB** (the worker's overview lane with the plotter's pyramid, the noise fit and the export-only text fitting split out of first-load modules, the charts' unread figure builders removed: notes-E7a.md).
 - B-SETTING is one reading in `npm run check` (check-core.mjs: the owner's A0/B0, line → best), so another session's
   load moves it (242 ms at V6b). V6d's interleaved A/B (agent-workflow.md; the core of R1 `0ddd8dfb` and of V6c
   `74e741fb` compiled side by side, one fresh Node process per reading, 16 readings each in two batches of opposite

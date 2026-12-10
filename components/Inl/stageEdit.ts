@@ -7,7 +7,7 @@ import type { IdealTyped } from '../../lib/inl/fullscale';
 import type { IdealSpec, PairLinearitySettings } from '../../lib/inl/linearityTypes';
 import type { LevelSettings } from '../../lib/inl/levelTypes';
 import type { StepSettings } from '../../lib/inl/types';
-import type { Limits } from '../../lib/inl/noise';
+import type { Limits } from '../../lib/inl/limits';
 import type { InlSettingsV1 } from '../../lib/inl/worker/protocol';
 import { studentT975 } from '../../lib/inl/robust';
 import type { InlSession } from './useInlSession';

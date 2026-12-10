@@ -10,7 +10,7 @@
  */
 
 import { studentT975 } from '../robust';
-import { checkLimits, type Limits } from '../noise';
+import { checkLimits, type Limits } from '../limits';
 import { refTime } from '../overview';
 import type { LinearityResult, LinearityTable, CodeSpread } from '../linearityTypes';
 import type { LevelsResult, Run } from '../levelTypes';

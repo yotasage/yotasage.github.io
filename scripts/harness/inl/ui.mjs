@@ -46,6 +46,7 @@ import { areaTheory } from './ui-theory.mjs';
 import { areaTheoryFig } from './ui-theoryfig.mjs';
 import { areaExportTab } from './ui-exporttab.mjs';
 import { exportFilesChecks } from './ui-exporttab-c.mjs';
+import { exportSizeChecks } from './ui-exporttab-d.mjs';
 import { areaA11y } from './ui-a11y.mjs';
 import { areaStudio } from './ui-studio.mjs';
 import { areaInventory } from './ui-inventory.mjs';
@@ -436,7 +437,10 @@ try {
   // E5a (D80): the Export tab: its three ways in, every kind of every source drawn, independence, the title bar at 390 px.
   if (want('exporttab')) await areaExportTab(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT, join });
   // E5c: the Export tab's files alone (part of `exporttab`; named only, never in a full run).
-  if (areas?.has('exportfiles') && !areas.has('exporttab')) await exportFilesChecks(browser, site.base, { ok, openPage, waitSummary, noOverflow, OUT, join });
+  if (areas?.has('exportfiles') && !areas.has('exporttab')) {
+    await exportFilesChecks(browser, site.base, { ok, openPage, waitSummary, noOverflow, OUT, join });
+    await exportSizeChecks(browser, site.base, { ok, openPage, waitSummary, noOverflow, OUT, join });
+  }
   if (want('plotview')) await areaPlotview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   // P5b (D52): the trace inspector, its four openings, every look on screen, in the exports and the report, kept and in a session.
   // W2 (D58): a row's press in Logs opens the Inspector (ui-rowopen.mjs); `--area traceinsp` runs both.

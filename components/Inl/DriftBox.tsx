@@ -11,7 +11,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { driftInput, driftView, slopeText, type DriftView } from './export/inputs/drift';
 import { signed, stampText, voltText } from './format';
 import { chartTheme } from './overviewLanes';
-import { CHART_SIZE, figureTitle, setFigure } from './figureRegistry';
+import { setFigure } from './figureRegistry';
 import type { ResultSource } from './resultSources';
 import { chartKey } from '../../lib/inl/plot/view';
 import { usePlotView } from './usePlotView';
@@ -73,8 +73,7 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
         plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length),
         spreadBefore: String(source.drift?.before.rmsV ?? ''), spreadAfter: String(source.drift?.after.rmsV ?? ''),
       });
-      const mi = (pt: typeof th, sz: { width: number; height: number }) => b.model(pt, sz.width, sz.height);
-      setFigure('chart', { name: `${source.name} drift model`, title: figureTitle(source.name, t('inl.drift.tab.model')), size: CHART_SIZE, build: (pt, sz) => lg.figure(driftModelList(mi(pt, sz)), pt), py: (pt, sz) => [{ family: 'drift-model', input: mi(pt, sz) }, { legend: lg.place }] });
+      setFigure('chart', `${source.name} drift model`);
     } else if (b && 'aux' in b) {
       const code = view.aux!;
       // V6c: on screen the code selector's head is the title; a figure export names the code above the plot.
@@ -82,14 +81,13 @@ export default function DriftBox({ view, source }: { view: DriftView; source: Re
       pv.drawn(c.panels, c.list.items);
       drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
       Object.assign(d, { marks: String(c.points), line: String(c.line), code: String(code.code), slope: String(code.slope), slopeU: String(code.slopeU), plotX: String(c.layout.plotX), plotW: String(c.layout.plotW), items: String(c.list.items.length) });
-      const xi = (pt: typeof th, sz: { width: number; height: number }) => b.aux(pt, sz.width, sz.height);
-      setFigure('chart', { name: `${source.name} level against ${view.auxName} code ${code.code}`, title: figureTitle(source.name, `${t('inl.drift.tab.aux')} · ${t('inl.pick.code', { c: code.code })}`), size: CHART_SIZE, build: (pt, sz) => lg.figure(auxList(xi(pt, sz)), pt), py: (pt, sz) => [{ family: 'aux', input: xi(pt, sz) }, { legend: lg.place }] });
+      setFigure('chart', `${source.name} level against ${view.auxName} code ${code.code}`);
     } else {
       ctx.clearRect(0, 0, size.w, size.h);
       d.marks = '0';
       setFigure('chart', null);
     }
-  }, [view, b, source, size, hi, t, dsTheme, lg.draw, lg.figure]);
+  }, [view, b, source, size, hi, t, dsTheme, lg.draw]);
 
   const onMove = (e: React.PointerEvent) => {
     const r = wrap.current!.getBoundingClientRect();

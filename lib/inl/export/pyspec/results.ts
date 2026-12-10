@@ -8,7 +8,7 @@
 import { carryLabelPlace, dnlBins, LIMIT_DASH, limitOf, range, residuals, resultsLayout, resultsList, TICK_PX, type ResultsInput, type ResultsSeries } from '../../chart/results';
 import { breaksOf, frameOf, legendOf, notesOf, panelOf, pick, prefixed, SeriesSink, where, type PyExtras } from './common';
 import type { PyBand, PyBars, PyErrorbar, PyFigure, PyHline, PyLine, PyPanel, PyPoints, PyText, PyVline } from './types';
-import { carryTexts } from '../../plot/fitText';
+import { carryTexts } from '../../plot/fitSide';
 
 const finite = Number.isFinite;
 const LABEL = 10.5;
@@ -159,6 +159,6 @@ export function resultsSpec(input: ResultsInput, extra: PyExtras = {}): PyFigure
     zeroLine(sink, p, input, true);
   }
   const legend = legendOf(panels, extra.legend, extra.noLegend);
-  return { kind: input.kind, width: input.width, height: input.height, tickSize: TICK_PX, labelSize: LABEL, frame: frameOf(th), panels, notes: notesOf(extra.notes, panels, extra.unit ?? 'LSB'), legend };
+  return { kind: input.kind, width: input.width, height: input.height, tickSize: TICK_PX, labelSize: LABEL, frame: frameOf(th), panels, notes: notesOf(extra.notes, panels, extra.unit ?? 'LSB', extra), legend };
 }
 
