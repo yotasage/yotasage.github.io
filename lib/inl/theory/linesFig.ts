@@ -272,7 +272,8 @@ export function nonMonoFig(): FigData {
   const xr = sx.at(back - 0.5);
   a.push(...arrowItems(xr, sy.at(v[back - 1]), xr, sy.at(v[back]), { tone: 'bad', h: 4 }));
   // Words below the rising levels on the right (codes ≤ 3 end left of x = 3.5; the levels from code 4 on lie above 4).
-  const yw = sy.at(1.75);
+  // T4: between the grid lines at 0 and 2 (High Contrast draws them bright).
+  const yw = sy.at(1.2);
   a.push(text(PLOT.x + PLOT.w - 4, yw, 'end', 'num', { key: 'dnlBack' }), text(PLOT.x + PLOT.w - 4, yw + 14, 'end', 'text', { key: 'notMono' }));
   a.push(pathItem(linePath(sx.at(back + 0.1), yw - 12, xr + 2, sy.at(v[back]) + 4), 'leader'));
   const b: Item[] = [pathItem(lineAcross(sx, sy, tb.offset, tb.lsb), 'dash', { tone: 'muted' }), ...levelItems(sx, sy, w)];

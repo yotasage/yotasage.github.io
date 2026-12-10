@@ -4,12 +4,13 @@
  * against the true one, the largest error of any code's DNL and β₉₉ for that many samples in a polite live region).
  * Data from lib/inl/theory/adcFig.ts, cached per slider position there. A position not counted yet is computed one
  * frame after the slider moves, so the readout can say "Counting … samples" (shown only after 150 ms, CLAUDE.md "Every
- * wait is shown"); the slider itself follows the key or the pointer at once. T5 adds `sine` and `stepped`.
+ * wait is shown"); the slider itself follows the key or the pointer at once. T4: `sine` (an overdriving sine and its
+ * bathtub histogram) and `stepped` (one transition found where the share of readings at code ≥ k crosses ½).
  */
 import React, { useEffect, useId, useMemo, useState } from 'react';
-import { RAMP_DEFAULT, RAMP_SAMPLES, rampFig, rampReady } from '../../../lib/inl/theory/adcFig';
+import { RAMP_DEFAULT, RAMP_SAMPLES, rampFig, rampReady, sineFig, steppedFig } from '../../../lib/inl/theory/adcFig';
 import { val } from '../../../lib/inl/theory/frame';
-import { Fig, figCss as css, useFigWords } from './Kit';
+import { Fig, figCss as css, StaticFig, useFigWords } from './Kit';
 
 const LAST = RAMP_SAMPLES.length - 1;
 
@@ -74,4 +75,14 @@ export function FigRamp({ no }: { no: number }) {
     </div>
   );
   return <Fig fig={fig} no={no} words={words} controls={controls} />;
+}
+
+export function FigSine({ no }: { no: number }) {
+  const fig = useMemo(() => sineFig(), []);
+  return <StaticFig fig={fig} no={no} />;
+}
+
+export function FigStepped({ no }: { no: number }) {
+  const fig = useMemo(() => steppedFig(), []);
+  return <StaticFig fig={fig} no={no} />;
 }

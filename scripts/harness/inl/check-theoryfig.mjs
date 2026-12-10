@@ -17,11 +17,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
 const outDir = join(here, 'out', 'theoryfig');
-export const THEORY_FIG_FILES = ['theory/linesFig.ts', 'theory/poolFig.ts', 'theory/bitsFig.ts', 'theory/noiseFig.ts', 'theory/adcFig.ts', 'theory/fullscaleFig.ts', 'theory/figures.ts', 'theory/figCheck.ts', '../ui/i18n/inlTheoryFig.ts'];
+export const THEORY_FIG_FILES = ['theory/linesFig.ts', 'theory/poolFig.ts', 'theory/bitsFig.ts', 'theory/noiseFig.ts', 'theory/adcFig.ts', 'theory/fullscaleFig.ts', 'theory/figures.ts', 'theory/figCheck.ts', '../ui/i18n/inlTheoryFig.ts', '../ui/i18n/inlTheoryFig2.ts'];
 export const FIG_REF_FILE = join(outDir, 'ref.json');
 
 /** The figures area `theoryfig` checks, in reading order (T3–T5 add theirs). */
-export const DRAWN_FIGS = ['anatomy', 'lines', 'sum', 'offsetGain', 'visits', 'carry', 'allan', 'ramp'];
+export const DRAWN_FIGS = ['anatomy', 'lines', 'sum', 'offsetGain', 'nonMono', 'visits', 'runTerm', 'topBit', 'weights', 'carry', 'allan', 'ramp', 'sine', 'stepped'];
 
 /** T2: the reference the browser area compares with, from the engine and the words compiled under `build`. */
 export function writeFigRef(build) {
@@ -29,7 +29,9 @@ export function writeFigRef(build) {
   const T = (f) => require(join(build, 'lib', 'inl', 'theory', f));
   const L = T('linesFig.js');
   const F = T('frame.js');
-  const W = require(join(build, 'lib', 'ui', 'i18n', 'inlTheoryFig.js'));
+  const W1 = require(join(build, 'lib', 'ui', 'i18n', 'inlTheoryFig.js'));
+  const W2 = require(join(build, 'lib', 'ui', 'i18n', 'inlTheoryFig2.js'));
+  const W = { en: { ...W1.en, ...W2.en }, nb: { ...W1.nb, ...W2.nb } };
   const word = (fig, key, vals) => {
     const k = `inl.th.fig.${fig.id}.${key}`;
     return { key, dv: F.dataV(W.en[k], fig, vals), en: F.fillWords(W.en[k], fig, 'en', vals), nb: F.fillWords(W.nb[k], fig, 'nb', vals) };
@@ -50,6 +52,9 @@ export function writeFigRef(build) {
   const figs = {
     anatomy: figRef(L.anatomyFig()), lines: figRef(L.linesFig()), offsetGain: figRef(L.offsetGainFig()), visits: figRef(T('poolFig.js').visitsFig()),
     carry: figRef(T('bitsFig.js').carryFig()), allan: figRef(T('noiseFig.js').allanFig()),
+    // T4.
+    nonMono: figRef(L.nonMonoFig()), runTerm: figRef(T('poolFig.js').runTermFig()), topBit: figRef(T('poolFig.js').topBitFig()),
+    weights: figRef(T('bitsFig.js').weightsFig()), sine: figRef(A.sineFig()), stepped: figRef(A.steppedFig()),
   };
   const ramp = {};
   for (let i = 0; i < A.RAMP_SAMPLES.length; i++) {

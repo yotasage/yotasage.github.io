@@ -49,6 +49,11 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
   large give a gain error of +0.56 LSB (+7 % FS) — computed; offset error is code 0 against the ideal line, gain error
   the last code against a line parallel to the ideal through the measured code 0 — S3 §3.1, §3.2; the ideal line from
   bits and full scale alone, INL and DNL against a line through the levels unchanged by either — Def (p2, p5).
+  **nonMono** (T4; linesFig.ts, tested against `linearityTruth` and `linearityTable`): a 3-bit DAC whose step 4 → 5 is
+  −0.40 LSB gives DNL[5] = −1.40 LSB, below −1 LSB, not monotonic at code 5 — computed (p6's rule, S3 §3.3); a falling
+  staircase has a negative LSB (−1 LSB), max |DNL| 0.15 LSB, and is monotonic and inverting, as the engine reports it
+  (`monotonic-inverting`) — computed and T; "monotonic, inverting" — S1 8.6; the N side of a differential DAC falls —
+  Def (p6). The errors far larger than a real converter's — Def (D66).
 
 ## 2 Every visit counts, and the error bars
 
@@ -65,6 +70,10 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
   (D8, the steps stage leaves settling readings out); code 2's visit means with 95 % bars (Student t on the visit's
   batch-means SE) and the level pooled from all 27 settled readings, 2.359 ± 0.085 LSB with the between-visit spread
   in its band — computed by `pool`, which the unit tests compare with `poolLevel` (T, D23). Topic 3 p1 links to it too.
+- Figure **runTerm** (T4; poolFig.ts `RUN_TERM_SPEC`: 5 codes, 3 runs, a run-to-run shift of σ 0.06 LSB, a visit SE of
+  0.008 LSB, seed 4; tested against `poolLevel`): per code the run means, the truth and the pooled level
+  with two 95 % bars; the bar of the within-visit noise alone holds the truth at 0 of 5 codes, the bar with the
+  run-to-run term at 5 of 5 — computed on this made-up input (Def); what the two bars are — T (D23, p4).
 
 ## 3 Runs and drift
 
@@ -73,6 +82,11 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
   (notes-L12a.md, lib/inl/drift.ts).
 - p4: the lower half moved about −0.85 mV between runs, a bit-weight change normalisation cannot remove — M
   (research-methods.md §5, test-files.md).
+- Figure **topBit** (T4; poolFig.ts `TOP_BIT_SPEC`: a 6-bit DAC, the top bit's weight changed by 0.85 LSB between two
+  runs, reading noise 0.02 LSB, seed 1; tested against `fitBitWeights` on each run): the run difference jumps at code
+  32; its least-squares straight line (what normalising per run removes, T: runs.p2) rises
+  +1.26 LSB across the codes and leaves the jump; the bit-weight fit of the difference gives the top bit +0.85 LSB and the
+  others at most 0.01 LSB — computed; the same kind of change as p4's measured one, made up larger — Def (D66).
 
 ## 4 Bit weights and major carries
 
@@ -85,6 +99,9 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
 - Figure **carry** (T3; bitsFig.ts, `dacLevels` with bit errors +0.02, −0.04, −0.10, −0.45 LSB, tested against the
   engine and `carrySteps`): DNL[8] = −0.30 LSB, the largest, at the major carry 0111 → 1000; DNL[4] = DNL[12] = −0.04 LSB where
   only the two lowest bits turn off — computed; why — G (p2's equation).
+- Figure **weights** (T4; bitsFig.ts `WEIGHTS_SPEC`, `dacLevels`): a 3-bit DAC's levels as stacks of the weights of
+  the bits that are on, w₀ = 1.08, w₁ = 1.94, w₂ = 4.10 LSB, code 111 at 7.12 LSB, their sum — computed (p1's model,
+  G); the ideal staircase dashed — Def.
 
 ## 5 Averaging time and the Allan deviation
 
@@ -120,6 +137,16 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
   one, the largest |measured − true| over all codes, β₉₉ = Z₉₉/√H_ideal as the tile gives it) — computed and T; more
   samples bring the measured DNL closer to the truth — S4 eq. 2.8 (p5), seen in the readouts (largest error 0.50 LSB at
   10³ samples, 0.01 LSB at 10⁶).
+- Figure **sine** (T4; adcFig.ts, a seeded 6-bit ADC read by 10⁵ samples of `sineCodes`, tested against `sineLevels`,
+  `analyseHistogram` (sine) and `idealCounts`, and against ref.py's numpy by check-theoryfig.mjs): amplitude 33.5 LSB
+  around 31.8 LSB, overdrive up to 2.7 LSB, the middle code 946 samples, the end codes 11 654 and 12 926 — computed; a
+  sine spends longest near its peaks, so the histogram is bathtub-shaped with the arcsine density, and the end codes
+  take the clipped samples — S1 6.4 (eq. 27, p3), the ideal counts as chart/adc.ts draws them — T.
+- Figure **stepped** (T4; adcFig.ts, `steppedAdc` with a 4-bit ADC, input noise σ 0.25 LSB, steps of 0.05 LSB, 40
+  readings each, seeded; tested against `stepGroups` + `steppedLevels`): the share of a step's readings at code ≥ 8
+  against the input, T[8] = 7.85 LSB where it crosses ½ against the true 7.84 LSB — computed; the share crossing ½ is
+  the average code crossing k − ½ when only codes k − 1 and k occur — Def (p6, T: notes-L11a.md); the ideal noise
+  curve Φ((x − T)/σ) of Gaussian noise — G.
 
 ## 7 The assumed full scale
 

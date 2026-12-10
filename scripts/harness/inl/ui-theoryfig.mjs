@@ -13,7 +13,11 @@
 // T3: `ramp`'s samples slider by keyboard over every position (Home, each step, End) with its readouts, name and
 // `aria-valuetext` against the reference, every move timed in the page (under 150 ms, or the wait shown, which a
 // 20× slower CPU forces once); no two SVG texts of a panel overlapping; the first render of all figures drawn so far
-// (User Timing `inl-fig:<id>`, components/Inl/theoryFig/Kit.tsx `TimedFig`) under 30 ms, printed.
+// (User Timing `inl-fig:<id>`, components/Inl/theoryFig/Kit.tsx `FigStart`/`FigEnd`) under 30 ms, printed.
+// T4 (figures as lazy chunks, LazyFig.tsx): the first screens' figures drawn under 30 ms, the rest placeholders with
+// their captions; a link to a figure not drawn yet (also into a folded topic) draws it where its placeholder stood,
+// its place unmoved; scrolling draws every figure at its placeholder's height; the part `theory` measured up to the
+// first figure chunk's request (mark `inl-fig-load:<group>`), the figures' chunks printed apart.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -21,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { DRAWN_FIGS, FIG_REF_FILE } from './check-theoryfig.mjs';
 import { COLOUR_JS } from './ui-a11y.mjs';
-import { openTheory } from './ui-theory.mjs';
+import { drawAllFigs, openTheory } from './ui-theory.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -31,7 +35,7 @@ const THEORY_PART_ROOM_KB = 35;
 
 /** The reference, rewritten when the engine's figure files or the words are newer. */
 function reference() {
-  const srcs = [...readdirSync(join(ROOT, 'lib', 'inl', 'theory')).map((f) => join(ROOT, 'lib', 'inl', 'theory', f)), join(ROOT, 'lib', 'ui', 'i18n', 'inlTheoryFig.ts')];
+  const srcs = [...readdirSync(join(ROOT, 'lib', 'inl', 'theory')).map((f) => join(ROOT, 'lib', 'inl', 'theory', f)), join(ROOT, 'lib', 'ui', 'i18n', 'inlTheoryFig.ts'), join(ROOT, 'lib', 'ui', 'i18n', 'inlTheoryFig2.ts')];
   const newest = Math.max(...srcs.map((f) => statSync(f).mtimeMs));
   if (!existsSync(FIG_REF_FILE) || statSync(FIG_REF_FILE).mtimeMs < newest) {
     const r = spawnSync(process.execPath, [join(here, 'check-theoryfig.mjs'), '--ref'], { cwd: here, encoding: 'utf8' });
@@ -167,26 +171,71 @@ export async function areaTheoryFig(browser, base, flags, h) {
         await page.click('[data-testid=inl-lang]');
         await page.waitForTimeout(400);
       }
-      // The part `theory`: the scripts the first opening fetches.
-      const js = [];
-      const onReq = (r) => {
-        const u = r.url();
-        if (u.startsWith(base) && /\/_next\/static\/.+\.js(\?|$)/.test(u)) js.push(new URL(u).pathname);
-      };
+      // The part `theory`: the scripts the first opening fetches before the first figure's chunk is asked for (T4:
+      // LazyFig.tsx marks `inl-fig-load:<group>` just before each group's import()); the figures' chunks after it.
       if (!part) {
         // Only the Theory tab's own chunks: the parts fetched on idle first (the part `theory` is not one of them).
         await page.waitForLoadState('networkidle').catch(() => {});
         await page.waitForTimeout(1500);
-        page.on('request', onReq);
+        await page.evaluate(() => {
+          window.__res = [];
+          new PerformanceObserver((l) => {
+            for (const e of l.getEntries()) window.__res.push({ n: e.name, t: e.startTime, k: e.entryType });
+          }).observe({ entryTypes: ['resource', 'mark'] });
+        });
       }
       const t0 = Date.now();
       await openTheory(page);
-      await page.waitForSelector('#inl-theory figure[data-fig=sum] svg', { timeout: 15000 });
+      await page.waitForSelector('#inl-theory figure[data-fig] svg', { timeout: 15000 });
+      const shownMs = Date.now() - t0;
+      await page.waitForTimeout(600);
       if (!part) {
-        page.off('request', onReq);
-        part = { files: js, ms: Date.now() - t0 };
-      }
-      await page.waitForTimeout(200);
+        // T4: the first screen: the figures drawn without scrolling, their first render (D72: under 30 ms), and the rest
+        // still placeholders of their final size, each with its caption.
+        const first = await page.evaluate(() => ({
+          drawn: [...document.querySelectorAll('#inl-theory figure[data-fig]')].map((f) => f.dataset.fig),
+          ghosts: Object.fromEntries([...document.querySelectorAll('#inl-theory figure[data-fig-wait]')].map((f) => [f.dataset.figWait, { h: f.getBoundingClientRect().height, cap: f.querySelector('figcaption')?.textContent ?? '' }])),
+        }));
+        const fr = await page.evaluate(firstRenders);
+        const sum1 = first.drawn.reduce((a, id) => a + (fr[id] ?? NaN), 0);
+        ok(first.drawn.length > 0 && Object.keys(first.ghosts).length > 0 && first.drawn.length + Object.keys(first.ghosts).length === ids.length && sum1 < 30,
+          `${w}: the Theory tab's first screens draw ${first.drawn.join(', ')} (first render ${sum1.toFixed(1)} ms, under 30 ms, D72); ${Object.keys(first.ghosts).length} figures wait as placeholders`, JSON.stringify(fr));
+        const capBad = Object.entries(first.ghosts).filter(([id, g]) => !g.cap.startsWith(`${NO[lang]} `) || g.cap.length < 40).map(([id]) => id);
+        ok(capBad.length === 0, `${w}: every placeholder shows its caption at once`, capBad.join(', '));
+        // A "Figure n" link to a figure not drawn yet, from an open topic and from a folded one: the view moves to its
+        // placeholder, the figure is drawn there and its place does not move.
+        for (const [fid, fold] of [[ids[ids.length - 1], null], ['topBit', 'runs']]) {
+          const j = await page.evaluate(async ([id, topic]) => {
+            const fig = document.getElementById(`inl-fig-${id}`);
+            const b = document.querySelector('[data-theory-body]');
+            const det = topic && document.querySelector(`details[data-topic=${topic}]`);
+            if (det) {
+              det.open = false;
+              await new Promise((r) => setTimeout(r, 120));
+            }
+            const was = { ghost: fig.hasAttribute('data-fig-wait'), open: det ? det.open : true };
+            document.querySelector(`#inl-theory a[data-fig-ref=${id}]`).click();
+            const top = () => Math.round((fig.getBoundingClientRect().top - b.getBoundingClientRect().top) * 10) / 10;
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const top0 = top();
+            const t = performance.now();
+            while (!fig.hasAttribute('data-fig') && performance.now() - t < 10000) await new Promise((r) => setTimeout(r, 20));
+            await new Promise((r) => setTimeout(r, 600));
+            return { ...was, opened: det ? det.open : true, drawn: fig.hasAttribute('data-fig'), focus: document.activeElement === fig, top0, top1: top(), ms: Math.round(performance.now() - t) };
+          }, [fid, fold]);
+          ok(j.ghost && !j.open === !!fold && j.opened && j.drawn && j.focus && Math.abs(j.top1 - j.top0) <= 1 && j.top1 >= -2 && j.top1 <= 40,
+            `${w}: a link to ${fid}${fold ? ' in a folded topic' : ''}, not drawn yet, moves the view to its placeholder, draws it there and its place stays (${j.top0} → ${j.top1} px)`, JSON.stringify(j));
+        }
+        // Every figure drawn by scrolling; each placeholder had its figure's final height (no layout shift).
+        const left = await drawAllFigs(page);
+        const hs = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#inl-theory figure[data-fig]')].map((f) => [f.dataset.fig, f.getBoundingClientRect().height])));
+        const shift = Object.entries(first.ghosts).filter(([id, g]) => Math.abs((hs[id] ?? 0) - g.h) > 0.5).map(([id, g]) => `${id} ${g.h.toFixed(1)} → ${(hs[id] ?? 0).toFixed(1)}`);
+        ok(left.length === 0 && shift.length === 0, `${w}: scrolling the theory draws every figure, each where its placeholder stood at its height`, JSON.stringify({ left, shift }));
+        const res = await page.evaluate(() => window.__res);
+        const mark = Math.min(...res.filter((e) => e.k === 'mark' && e.n.startsWith('inl-fig-load:')).map((e) => e.t));
+        const js = (e) => e.k === 'resource' && e.n.startsWith(base) && /\/_next\/static\/.+\.js(\?|$)/.test(e.n);
+        part = { files: res.filter((e) => js(e) && e.t < mark).map((e) => new URL(e.n).pathname), figs: res.filter((e) => js(e) && e.t >= mark).map((e) => new URL(e.n).pathname), ms: shownMs };
+      } else await drawAllFigs(page);
       const d = await page.evaluate(drawn);
       const got = d.figs.map((f) => f.id);
       ok(JSON.stringify(got) === JSON.stringify(ids) && d.figs.every((f, i) => f.no === i + 1 && f.id2 === `inl-fig-${f.id}`),
@@ -205,7 +254,8 @@ export async function areaTheoryFig(browser, base, flags, h) {
         const fr = await page.evaluate(firstRenders);
         const total = Object.values(fr).reduce((a, b) => a + b, 0);
         const missing = ids.filter((id) => !(id in fr));
-        ok(missing.length === 0 && total < 30, `${w}: the first render of all ${ids.length} figures ${total.toFixed(1)} ms, under 30 ms (D72)`, JSON.stringify({ fr, missing }));
+        const slow = Object.entries(fr).filter(([, ms]) => ms >= 30);
+        ok(missing.length === 0 && slow.length === 0, `${w}: every figure's first render under 30 ms (D72; all ${ids.length} drawn as they come into view, ${total.toFixed(1)} ms in all)`, JSON.stringify({ fr, missing }));
         console.log(`    first render per figure (ms): ${Object.entries(fr).map(([k, v]) => `${k} ${v}`).join(', ')}`);
       }
       const ov = await page.evaluate(overlaps);
@@ -313,10 +363,15 @@ export async function areaTheoryFig(browser, base, flags, h) {
     }
     if (part && !phone) {
       const files = [...new Set(part.files)];
-      const kb = files.reduce((t, f) => {
+      const gz = (f) => {
         const p = join(ROOT, '.next', f.replace(/^\/_next\//, ''));
-        return t + (existsSync(p) ? gzipSync(readFileSync(p), { level: 9 }).byteLength / 1000 : NaN);
-      }, 0);
+        return existsSync(p) ? gzipSync(readFileSync(p), { level: 9 }).byteLength / 1000 : NaN;
+      };
+      const kb = files.reduce((t, f) => t + gz(f), 0);
+      // T4: the figures' chunks, fetched as they near the view.
+      const figFiles = [...new Set(part.figs)].filter((f) => !files.includes(f));
+      const figKb = figFiles.map((f) => gz(f));
+      ok(figFiles.length >= 5 && figKb.every(Number.isFinite), `the figures' ${figFiles.length} lazy chunks: ${figKb.reduce((a, b) => a + b, 0).toFixed(1)} kB gzip in all (${figKb.map((k) => k.toFixed(1)).join(', ')} kB)`, figFiles.map((f) => f.split('/').pop()).join(', '));
       const room = THEORY_PART_BASE_KB ? `, at most ${THEORY_PART_BASE_KB + THEORY_PART_ROOM_KB} kB (D72)` : ' (T2 measures the baseline)';
       ok(Number.isFinite(kb) && (!THEORY_PART_BASE_KB || kb <= THEORY_PART_BASE_KB + THEORY_PART_ROOM_KB),
         `the part theory: ${kb.toFixed(1)} kB gzip in ${files.length} chunk(s) fetched by the Theory tab's first opening, shown in ${part.ms} ms${room}`, files.map((f) => f.split('/').pop()).join(', '));
@@ -329,7 +384,12 @@ export async function areaTheoryFig(browser, base, flags, h) {
   {
     const o = await openPage(browser, base);
     await openTheory(o.page);
+    // T4: every figure drawn and the page idle before the CPU is slowed, as when all figures were drawn at once (T3).
+    // With only ramp's neighbours drawn, Edge gave the "Counting" span's opacity animation its start time only after
+    // the count (the main thread read opacity 0 throughout, twice), so the check could not see it.
+    await drawAllFigs(o.page);
     await o.page.waitForSelector('#inl-theory figure[data-fig=ramp] svg', { timeout: 15000 });
+    await o.page.waitForTimeout(800);
     const cdp = await o.context.newCDPSession(o.page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
     await o.page.focus('[data-testid=inl-fig-ramp-slider]');
@@ -349,10 +409,41 @@ export async function areaTheoryFig(browser, base, flags, h) {
     await o.context.close();
   }
 
+  // T4: a figure whose chunk is slow (each script held 700 ms) shows "Drawing figure …" over its placeholder, then is drawn.
+  {
+    const o = await openPage(browser, base);
+    await openTheory(o.page);
+    await o.page.waitForSelector('#inl-theory figure[data-fig] svg', { timeout: 15000 });
+    await o.page.waitForTimeout(800);
+    await o.page.route(/\/_next\/static\/.+\.js(\?|$)/, async (r) => {
+      await new Promise((res) => setTimeout(res, 700));
+      await r.continue();
+    });
+    const id = ids[ids.length - 1];
+    const seen = await o.page.evaluate(async (fid) => {
+      const fig = document.getElementById(`inl-fig-${fid}`);
+      const was = fig.hasAttribute('data-fig-wait');
+      document.querySelector(`#inl-theory a[data-fig-ref=${fid}]`).click();
+      let text = null;
+      const t = performance.now();
+      while (!fig.hasAttribute('data-fig') && performance.now() - t < 15000) {
+        const wEl = fig.querySelector('[data-testid=inl-fig-wait]');
+        if (wEl && Number(getComputedStyle(wEl).opacity) > 0.99) text ??= wEl.textContent;
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      return { was, text, drawn: fig.hasAttribute('data-fig'), busy: fig.getAttribute('aria-busy'), ms: Math.round(performance.now() - t) };
+    }, id);
+    ok(seen.was && /Drawing figure/.test(seen.text ?? '') && seen.drawn && seen.busy === null, `a slow figure chunk (${seen.ms} ms) shows "${seen.text}" over its placeholder, then the figure`, JSON.stringify(seen));
+    await o.page.unroute(/\/_next\/static\/.+\.js(\?|$)/);
+    ok(o.rec.errors.length === 0 && o.rec.console.length === 0, 'slow chunk: no page error, no console error', JSON.stringify({ errors: o.rec.errors.slice(0, 2), console: o.rec.console.slice(0, 2) }));
+    await o.context.close();
+  }
+
   // Contrast in Light, Dark and High Contrast, switched without a reload.
   const o = await openPage(browser, base);
   await o.page.evaluate(COLOUR_JS);
   await openTheory(o.page);
+  await drawAllFigs(o.page);
   await o.page.waitForSelector('#inl-theory figure[data-fig=sum] svg', { timeout: 15000 });
   // The slider at its low end, so the readout's "not monotonic" (in --pl-bad) is measured too.
   await o.page.focus('[data-testid=inl-fig-sum-slider]');

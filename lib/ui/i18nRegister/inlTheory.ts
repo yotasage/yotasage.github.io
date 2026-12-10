@@ -6,5 +6,6 @@ import * as inlTheory from '../i18n/inlTheory';
 import * as inlTheory2 from '../i18n/inlTheory2';
 // T2: the theory figures' words.
 import * as inlTheoryFig from '../i18n/inlTheoryFig';
+import * as inlTheoryFig2 from '../i18n/inlTheoryFig2';
 
-registerI18nModules([inlTheory, inlTheory2, inlTheoryFig]);
+registerI18nModules([inlTheory, inlTheory2, inlTheoryFig, inlTheoryFig2]);

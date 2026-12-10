@@ -9,7 +9,8 @@
  * frame says which topic to show; this file opens it, scrolls the view to it and focuses its heading. T2 (phase 9,
  * D67, D70): figures as blocks `{ fig: id }` (components/Inl/theoryFig/, numbered in reading order by `figNumbers`);
  * `{fig:<id>}` in a paragraph's words becomes a link "Figure n" that moves the view to the figure and focuses it,
- * opening a folded topic first.
+ * opening a folded topic first. T4: each figure through theoryFig/LazyFig.tsx (its chunk loaded a screen ahead, a
+ * placeholder of its final size meanwhile); a link to a figure loads it at once and holds its place while it arrives.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
@@ -20,8 +21,8 @@ import css from '../../styles/InlTheory.module.css';
 import { FIG_REF, figDomId, figNumbers } from '../../lib/inl/theory/figures';
 import Bibliography from '../Bibliography';
 import KatexSpan from '../KatexSpan';
-import { FIG_VIEWS } from './theoryFig/figViews';
-import { TimedFig } from './theoryFig/Kit';
+import { FIG_DRAWN } from './theoryFig/figViews';
+import { LazyFig, requestFig } from './theoryFig/LazyFig';
 import { THEORY_ID, THEORY_TOPICS, theoryHref, theoryId, type TheoryTopic } from './theoryTopics';
 
 const REFS_ID = `${THEORY_ID}-refs`;
@@ -57,6 +58,7 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { p: 'lines.p5', cites: [[S3, { sec: '3.1, 3.2' }]] },
     { fig: 'offsetGain' },
     { p: 'lines.p6', cites: [[S3, { sec: '3.3' }], [S1, { cl: '8.6' }]] },
+    { fig: 'nonMono' },
     { p: 'lines.p7', cites: [[S2]] },
   ],
   pooling: [
@@ -67,6 +69,7 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { p: 'pooling.p3' },
     { eq: String.raw`\mathrm{SE} = \frac{s_B}{\sqrt{m}}, \qquad b = \bigl\lceil \sqrt{n}\, \bigr\rceil, \quad m = \lfloor n / b \rfloor` },
     { p: 'pooling.p4' },
+    { fig: 'runTerm' },
   ],
   runs: [
     { p: 'runs.p1' },
@@ -74,10 +77,12 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { p: 'runs.p3' },
     { eq: String.raw`V(k, t) = L[k] + o(t) + g(t)\,(k - k_0)` },
     { p: 'runs.p4' },
+    { fig: 'topBit' },
   ],
   bits: [
     { p: 'bits.p1' },
     { eq: String.raw`V(k) = V_0 + \sum_{i=0}^{N-1} b_i(k)\, w_i + r(k)` },
+    { fig: 'weights' },
     { p: 'bits.p2' },
     { eq: String.raw`\mathrm{DNL}\bigl[2^j\bigr] = \frac{w_j - \sum_{i<j} w_i}{Q} - 1` },
     { fig: 'carry' },
@@ -100,10 +105,12 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { fig: 'ramp' },
     { p: 'adc.p3', cites: [[S1, { cl: '6.4', eq: '27' }]] },
     { eq: String.raw`T[k] = C - A \cos\!\left(\frac{\pi\, H_c[k-1]}{S}\right)` },
+    { fig: 'sine' },
     { p: 'adc.p4' },
     { p: 'adc.p5', cites: [[S1, { eq: '44' }], [S4, { eq: '2.8' }]] },
     { eq: String.raw`N_t = \frac{\pi\, 2^{N-1} Z_{\alpha/2}^2}{\beta^2}` },
     { p: 'adc.p6' },
+    { fig: 'stepped' },
   ],
   fullscale: [
     { p: 'fullscale.p1' },
@@ -117,7 +124,7 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
 };
 
 /** The figures' numbers in reading order (only figures with a view are placed). */
-const FIG_NO = figNumbers(THEORY_TOPICS.map((id) => BLOCKS[id].filter((b) => !('fig' in b) || b.fig in FIG_VIEWS)));
+const FIG_NO = figNumbers(THEORY_TOPICS.map((id) => BLOCKS[id].filter((b) => !('fig' in b) || FIG_DRAWN.has(b.fig))));
 
 export interface TheoryProps {
   references: BibEntry[];
@@ -134,6 +141,26 @@ export interface TheoryProps {
 function scrollBodyTo(el: HTMLElement | null, body: HTMLElement | null) {
   if (!el || !body) return;
   body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
+}
+
+/** T4: after a link moved the view to `el`, keeps `el` where it landed for 1.5 s while content around it changes size
+ *  (a figure drawn in place of its placeholder, a font arriving), until the visitor scrolls, types or touches. */
+function holdPlace(el: HTMLElement, body: HTMLElement | null) {
+  if (!body || typeof ResizeObserver === 'undefined') return;
+  const at = el.getBoundingClientRect().top - body.getBoundingClientRect().top;
+  const content = el.closest('[data-testid="inl-theory-column"]') ?? body;
+  const ro = new ResizeObserver(() => {
+    const now = el.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    if (Math.abs(now - at) > 0.5) body.scrollTop += now - at;
+  });
+  const stop = () => {
+    ro.disconnect();
+    window.clearTimeout(timer);
+    for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) body.removeEventListener(e, stop);
+  };
+  const timer = window.setTimeout(stop, 1500);
+  for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) body.addEventListener(e, stop, { passive: true });
+  ro.observe(content);
 }
 
 export default function Theory({ references, at, seq, focus, head }: TheoryProps) {
@@ -195,10 +222,15 @@ export default function Theory({ references, at, seq, focus, head }: TheoryProps
     if (!target || !rootRef.current?.contains(target)) return;
     event.preventDefault();
     const body = rootRef.current.closest<HTMLElement>('[data-theory-body]');
+    // T4: a figure not drawn yet starts loading now; its placeholder has its final size, and `holdPlace` keeps it at the
+    // top of the view while figures around it arrive.
+    const fig = target.closest<HTMLElement>('figure[data-no]');
+    if (fig?.id.startsWith('inl-fig-')) requestFig(fig.id.slice(8));
     const go = () => {
       scrollBodyTo(target, body);
       if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
       target.focus({ preventScroll: true });
+      holdPlace(target, body);
     };
     // A figure in a folded topic (D70): the topic opens (its toggle event keeps `closed` in step), then the view moves.
     const folded = target.closest('details');
@@ -289,9 +321,8 @@ export default function Theory({ references, at, seq, focus, head }: TheoryProps
             <div className={css.topicBody}>
               {BLOCKS[id].map((b, i) => {
                 if ('fig' in b) {
-                  const View = FIG_VIEWS[b.fig];
                   const no = FIG_NO.get(b.fig);
-                  return View && no ? <TimedFig key={i} id={b.fig} no={no} View={View} /> : null;
+                  return no ? <LazyFig key={i} id={b.fig} no={no} /> : null;
                 }
                 return 'eq' in b ? (
                   <div key={i} className={css.eq} data-testid="inl-theory-eq">

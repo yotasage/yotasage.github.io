@@ -38,6 +38,31 @@ export async function closeTheory(page) {
   await page.waitForFunction(() => !document.querySelector('[data-testid=inl-theory-view]'), null, { timeout: 5000 }).catch(() => {});
 }
 
+/** T4: every topic opened and the theory's body scrolled from top to bottom a screen at a time, so each figure is drawn
+ *  (a figure loads as it nears the view, components/Inl/theoryFig/LazyFig.tsx), then back to the top. Returns the ids
+ *  of the figures still not drawn. */
+export async function drawAllFigs(page, { ms = 15000 } = {}) {
+  await page.evaluate(() => document.querySelectorAll('#inl-theory details').forEach((d) => (d.open = true)));
+  const t0 = Date.now();
+  let y = 0;
+  for (;;) {
+    const st = await page.evaluate((to) => {
+      const b = document.querySelector('[data-theory-body]');
+      b.scrollTop = to;
+      return { h: b.scrollHeight, c: b.clientHeight, top: b.scrollTop };
+    }, y);
+    await page.waitForTimeout(120);
+    await page.waitForFunction(() => !document.querySelector('#inl-theory figure[aria-busy=true]'), null, { timeout: ms }).catch(() => {});
+    if (st.top + st.c >= st.h - 1 || Date.now() - t0 > 60000) break;
+    y = st.top + st.c;
+  }
+  await page.waitForTimeout(100);
+  return page.evaluate(() => {
+    document.querySelector('[data-theory-body]').scrollTop = 0;
+    return [...document.querySelectorAll('#inl-theory figure[data-fig-wait]')].map((f) => f.dataset.figWait);
+  });
+}
+
 /** The theory's state: the view, the analyser under it, the topics, the citations against the list, the focus. */
 const state = () => {
   const view = document.querySelector('[data-testid=inl-theory-view]');

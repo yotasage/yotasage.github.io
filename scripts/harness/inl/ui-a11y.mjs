@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { areaA11yKeys } from './ui-a11y-keys.mjs';
 import { showSweep } from './ui-overview.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
-import { closeTheory, openTheory } from './ui-theory.mjs';
+import { closeTheory, drawAllFigs, openTheory } from './ui-theory.mjs';
 import { headEditA11y } from './ui-headedit.mjs';
 import { figA11y } from './ui-figexport.mjs';
 import { openAllSections, openTraces } from './ui-insp.mjs';
@@ -225,6 +225,8 @@ export async function areaA11y(browser, base, flags, h) {
     // against their background and the text around them.
     await openTheory(page);
     await page.evaluate(() => document.querySelectorAll('#inl-theory details').forEach((d) => (d.open = true)));
+    // T4: the figures load as they near the view; all of them drawn, so axe reads them.
+    await drawAllFigs(page);
     await settle(page, 300);
     const theoryHard = (await scan(page, theme, 'theory', '[data-testid=inl-theory-view]')) + (await scan(page, theme, 'workspace tabs', '[data-testid=inl-title-bar]'));
     const cites = await page.evaluate(() => {

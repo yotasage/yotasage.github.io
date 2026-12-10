@@ -231,9 +231,10 @@ export function sineFig(): FigData {
     circle(ax.at(90), ay.at(m - 1), 7, 'ring', { tone: 'accent' }),
     circle(ax.at(270), ay.at(0), 7, 'ring', { tone: 'accent' }),
   ];
-  // The sine is low from 180° to 360°: the upper right is empty for the words and the legend.
+  // The sine is low from 180° to 360°: the upper right is empty for the legend. T4: the rings' words are its third row
+  // (at the top right they lay on the end transition's guide).
   const r0 = PLOT.y + 12;
-  a.push(text(PLOT.x + PLOT.w - 4, r0, 'end', 'text', { key: 'flat' }, { size: 10 }));
+  a.push(circle(ax.at(205) + 9, r0 + 36.5, 4, 'ring', { tone: 'accent' }), text(ax.at(205) + 23, r0 + 40, 'start', 'text', { key: 'flat' }, { size: 10 }));
   a.push(pathItem(linePath(ax.at(205), r0 + 10.5, ax.at(205) + 18, r0 + 10.5), 'line', { c: 0 }), text(ax.at(205) + 23, r0 + 14, 'start', 'text', { key: 'codes' }, { size: 10 }));
   a.push(pathItem(linePath(ax.at(205), r0 + 23.5, ax.at(205) + 18, r0 + 23.5), 'dash', { tone: 'muted' }), text(ax.at(205) + 23, r0 + 27, 'start', 'text', { key: 'input' }, { size: 10 }));
   // Panel B: the inner codes' tallest count sets the scale; the end codes run past it.
@@ -250,8 +251,10 @@ export function sineFig(): FigData {
   ];
   // The bath's floor is low in the middle: the end codes' counts and the legend sit there, above it.
   const mid = bx.at((m - 1) / 2);
-  b.push(text(mid, r0, 'middle', 'num', { key: 'ends' }, { size: 10 }));
-  b.push(pathItem(linePath(mid - 52, r0 + 10.5, mid - 34, r0 + 10.5), 'dash', { c: 1 }), text(mid - 29, r0 + 14, 'start', 'text', { key: 'ideal' }, { size: 10 }));
+  // T4: 10 units lower, clear of the grid line at 3000 (High Contrast draws it bright).
+  const rb = r0 + 10;
+  b.push(text(mid, rb, 'middle', 'num', { key: 'ends' }, { size: 10 }));
+  b.push(pathItem(linePath(mid - 52, rb + 10.5, mid - 34, rb + 10.5), 'dash', { c: 1 }), text(mid - 29, rb + 14, 'start', 'text', { key: 'ideal' }, { size: 10 }));
   const panels: Panel[] = [
     { id: 'a', key: 'titleA', plots: [{ rect: PLOT, x: codeAxis(ax, 0, 360, 90, 'phase'), y: codeAxis(ay, 0, m - 1, 16, 'codeOut') }], items: a },
     { id: 'b', key: 'titleB', plots: [{ rect: PLOT, x: codeAxis(bx, 0, m - 1, 16, 'code'), y: linAxis(by, true, 'countAxis') }], items: b },
@@ -343,7 +346,8 @@ export function steppedFig(): FigData {
   const xt = sx.at(sd.tk);
   items.push(pathItem(linePath(xt, sy.at(0.5) + 6, xt, PLOT.y + PLOT.h), 'dotted', { tone: 'accent' }), circle(xt, sy.at(0.5), 6, 'ring', { tone: 'accent' }));
   // Shares rise left to right: the legend in the empty upper left, T[k]'s words in the empty lower right.
-  const r0 = PLOT.y + 12;
+  // T4: under the grid line at 1 (High Contrast draws it bright).
+  const r0 = PLOT.y + 26;
   items.push(circle(63, r0 - 3.5, 2.2, 'dot', { c: 0 }), text(77, r0, 'start', 'num', { key: 'share' }, { size: 10 }));
   items.push(pathItem(linePath(54, r0 + 9.5, 72, r0 + 9.5), 'dash', { tone: 'muted' }), text(77, r0 + 13, 'start', 'num', { key: 'noise' }, { size: 10 }));
   const yb = sy.at(0.3);

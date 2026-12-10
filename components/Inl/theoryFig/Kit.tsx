@@ -1,17 +1,16 @@
 /**
  * T2 (phase 9, D67, D68, D70): the kit every theory figure is drawn with. A figure's data comes from lib/inl/theory/
  * (`FigData`: panels of items in a 340 × 220 view box, the numbers its words show, its word keys); this file only draws
- * it, as inline SVG: `Fig` (the `<figure id="inl-fig-<id>">`, the panels' wrapping row, the slot for a slider, the
- * caption "Figure n. …"), `Panel` (one SVG, `role="img"` with its text alternative, the plot areas by `Axes`, the
+ * it, as inline SVG: `Fig` (the panels' wrapping row, the slot for a slider, the caption "Figure n. …"), `Panel` (one SVG, `role="img"` with its text alternative, the plot areas by `Axes`, the
  * items), `Axes` (plot area on --pl-canvas, horizontal grid, tick labels by `tickText`, axis words, the zero line), the
  * item views (`Mark` for paths and circles by role (`data-role`), `Label` for words with their numbers in `data-v`; `Stairs`, `Bars`,
  * `Brace` and `Arrow` name the usual marks), `useFigWords` (a figure's words in the page's language, filled with its
  * numbers) and `usePaletteVars` (the analyser's data colours of the shown theme as `--fig-c<n>`, so a theme switch
- * recolours without recomputing anything). T3: `TimedFig` times each figure's first render (User Timing `inl-fig:<id>`,
- * D72's 30 ms for all of them, measured by area `theoryfig`). Styles: styles/InlTheoryFig.module.css.
+ * recolours without recomputing anything). T3: `FigStart`/`FigEnd` time each figure's first render (User Timing
+ * `inl-fig:<id>`, D72's 30 ms, measured by area `theoryfig`). T4: `Fig` draws a figure's content, LazyFig.tsx the
+ * `<figure>` around it. Styles: styles/InlTheoryFig.module.css.
  */
 import React, { useMemo } from 'react';
-import { figDomId } from '../../../lib/inl/theory/figures';
 import {
   dataV, fillWords, FONT, FONT_SMALL, tickText, VIEW_H, VIEW_W,
   type FigData, type FigValue, type Item, type Loc, type Panel as PanelData, type PathItem, type Plot, type TextItem, type Tone,
@@ -185,18 +184,25 @@ export function Panels({ fig, words }: { fig: FigData; words: FigWords }) {
   );
 }
 
-/** The figure: `<figure id="inl-fig-<id>" data-fig>` (focusable for the "Figure n" links), the panels in a wrapping row,
- *  `controls` (a slider and its readouts) under them, and the caption "Figure n. …". */
-export function Fig({ fig, no, words, controls, children }: { fig: FigData; no: number; words: FigWords; controls?: React.ReactNode; children?: React.ReactNode }) {
-  const style = usePaletteVars();
+/** The caption "Figure n. …" (also drawn by the placeholder, LazyFig.tsx, so it shows at once). */
+export function Caption({ no, text, t }: { no: number; text: string; t: FigWords['t'] }) {
   return (
-    <figure id={figDomId(fig.id)} data-fig={fig.id} data-no={no} className={css.fig} tabIndex={-1} style={style}>
+    <figcaption className={css.cap}>
+      <span className={css.no}>{t('inl.th.fig.no', { n: no })}</span> {text}
+    </figcaption>
+  );
+}
+
+/** A figure's content: the panels in a wrapping row, `controls` (a slider and its readouts) under them, and the
+ *  caption. T4: the `<figure id="inl-fig-<id>">` around it is LazyFig.tsx's, the same element for the placeholder and
+ *  the drawn figure, so a link's focus and place survive the swap. */
+export function Fig({ fig, no, words, controls, children }: { fig: FigData; no: number; words: FigWords; controls?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <>
       <div className={css.panels}>{children ?? <Panels fig={fig} words={words} />}</div>
       {controls}
-      <figcaption className={css.cap}>
-        <span className={css.no}>{words.t('inl.th.fig.no', { n: no })}</span> {words.w('cap')}
-      </figcaption>
-    </figure>
+      <Caption no={no} text={words.w('cap')} t={words.t} />
+    </>
   );
 }
 
@@ -213,29 +219,20 @@ export { css as figCss };
 const figT0 = new Map<string, number>();
 const figTimed = new Set<string>();
 
-function FigStart({ id }: { id: string }) {
+/** Rendered just before a figure's view (LazyFig.tsx): the start of its first render. */
+export function FigStart({ id }: { id: string }) {
   figT0.set(id, performance.now());
   return null;
 }
 
-function FigEnd({ id }: { id: string }) {
+/** Rendered just after it: User Timing entry `inl-fig:<id>` (what area `theoryfig` prints and sums), the render of
+ *  the figure's whole subtree the first time it is drawn, its data computed in it (React renders children depth
+ *  first, so between these two). */
+export function FigEnd({ id }: { id: string }) {
   const t0 = figT0.get(id);
   if (t0 !== undefined && !figTimed.has(id)) {
     figTimed.add(id);
-    // User Timing entry `inl-fig:<id>` (what area `theoryfig` sums and prints): the render of the figure's whole subtree
-    // the first time it is drawn, its data computed in it (React renders children depth first, so between these two).
     performance.measure(`inl-fig:${id}`, { start: t0, end: performance.now() });
   }
   return null;
-}
-
-/** A figure's view with its first render timed (Theory.tsx draws every `{ fig }` block through it). */
-export function TimedFig({ id, no, View }: { id: string; no: number; View: React.ComponentType<{ no: number }> }) {
-  return (
-    <>
-      <FigStart id={id} />
-      <View no={no} />
-      <FigEnd id={id} />
-    </>
-  );
 }

@@ -291,3 +291,32 @@
   }
 }
 
+
+/* T4: a figure's placeholder (LazyFig.tsx) while its chunk loads: the same boxes, with "Drawing figure …" over them
+   only after 150 ms (CLAUDE.md "Every wait is shown"; opacity only, so nothing moves), or at once when it failed. */
+.ghostPanels {
+  position: relative;
+}
+
+.ghostWait,
+.ghostFailed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--pl-space-3);
+  color: var(--pl-ink-2);
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.ghostWait {
+  opacity: 0;
+  animation: figWaitIn 1ms linear 150ms forwards;
+}
+
+.ghostFailed {
+  color: var(--pl-ink);
+}

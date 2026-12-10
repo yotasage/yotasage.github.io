@@ -47,7 +47,13 @@ browser area's file of `npm run ui`, in the order ui.mjs runs them, from ui-adc.
   printed as a NOTE.
 - [ui-theoryfig.mjs](../../scripts/harness/inl/ui-theoryfig.mjs) (T2, area `theoryfig`; D72, notes-T0.md §5): the
   theory's figures (`DRAWN_FIGS` of check-theoryfig.mjs, in reading order; T3: anatomy, lines, sum, offsetGain,
-  visits, carry, allan, ramp; T4–T5 add theirs). T3 adds: `ramp` in the reference at all 7 slider positions; its slider
+  visits, carry, allan, ramp; T4: nonMono, runTerm, topBit, weights, sine, stepped; T5 adds its six). T4 (the figures
+  load as they near the view): the first screens' figures drawn and their first render summed (under 30 ms), the rest
+  placeholders with their captions; a link to a figure not drawn yet (the last one, and `topBit` in the folded topic 3)
+  moves the view to its placeholder, which is drawn there without its place moving (within 1 px); scrolling the theory
+  (ui-theory.mjs `drawAllFigs`, also used by area `a11y` before axe) draws every figure at its placeholder's height; every
+  figure's first render under 30 ms; the part `theory` is the scripts fetched before the first `inl-fig-load:` mark (a
+  PerformanceObserver in the page), the figures' lazy chunks after it, printed with their gzip sizes. T3 adds: `ramp` in the reference at all 7 slider positions; its slider
   by keyboard (Home, each step, Home, End) against it, every move timed in the page (input → the readout's last
   change: under 150 ms or the wait seen); a 20× slower CPU (CDP) forcing "Counting 1 000 000 samples …" once; no two
   SVG words of a panel overlapping (client rects); the first render of all figures (User Timing `inl-fig:<id>`) under

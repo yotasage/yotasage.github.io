@@ -64,6 +64,7 @@ import { nb as inlAdcNb } from './i18n/inlAdcNb';
 import { en as inlTheoryEn, nb as inlTheoryNb } from './i18n/inlTheory';
 import { en as inlTheory2En, nb as inlTheory2Nb } from './i18n/inlTheory2';
 import { en as inlTheoryFigEn, nb as inlTheoryFigNb } from './i18n/inlTheoryFig';
+import { en as inlTheoryFig2En, nb as inlTheoryFig2Nb } from './i18n/inlTheoryFig2';
 import { en as inlKeysEn } from './i18n/inlKeys';
 import { nb as inlKeysNb } from './i18n/inlKeysNb';
 import { en as inlRailEn } from './i18n/inlRail';
@@ -244,6 +245,7 @@ export const en = {
   ...inlTheoryEn,
   ...inlTheory2En,
   ...inlTheoryFigEn,
+  ...inlTheoryFig2En,
   ...inlKeysEn,
   ...inlRailEn,
   ...inlViewEn,
@@ -405,6 +407,7 @@ export const nb: Record<TranslationKey, string> = {
   ...inlTheoryNb,
   ...inlTheory2Nb,
   ...inlTheoryFigNb,
+  ...inlTheoryFig2Nb,
   ...inlKeysNb,
   ...inlRailNb,
   ...inlViewNb,
