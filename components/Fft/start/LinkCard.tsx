@@ -4,13 +4,16 @@
 // has one), "Open from recent files": one click through the page's recent read, where useFftOpen's `linkOpen` applies the
 // link with the open as one entry. A link made with pasted or sent data says it was not a file. × forgets the link.
 // In the start screen's chunk, with its words and styles.
+// F3 (BL345): the match is read again only when the link itself changes (its name, size or source) or the page is shown
+// again (a file opened in another tab since), never cleared for a read that only repeats one: the page rebuilds its
+// `recent` callbacks while its first state settles, and clearing on each made the button go and come back.
 import { useEffect, useRef, useState } from 'react';
 import type { TFunc } from '../../../lib/ui/i18n';
 import type { LinkSource } from '../../../lib/fft/state/link';
 import { loadRecentFile, loadRecentFiles, type RecentFile } from '../../../lib/fft/state/recent';
 import { fmtBytes, fmtCount } from '../../../lib/fft/format';
 import styles from '../../../styles/FftStart.module.css';
-import type { StartRecent } from './RecentFiles';
+import { useShownAgain, type StartRecent } from './RecentFiles';
 
 /** What the card needs of the waiting link (only these are passed from the first load). */
 export interface StartLink {
@@ -45,23 +48,30 @@ export default function LinkCard(p: { link: StartLink; recent?: StartRecent; onP
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const kvRef = useRef<Awaited<ReturnType<StartRecent['kv']>>>(null);
+  const recentRef = useRef(recent);
+  recentRef.current = recent;
+  const again = useShownAgain();
+  const { name, bytes, src } = link;
+  const hasRecent = !!recent;
 
+  // A new link: no match of the old one meanwhile.
+  useEffect(() => setHit(null), [name, bytes, src]);
   useEffect(() => {
     let off = false;
-    setHit(null);
-    if (!recent || link.src) return;
-    void recent
+    const r = recentRef.current;
+    if (!r || src) return;
+    void r
       .kv()
       .then(async (k) => {
         kvRef.current = k;
         const entries = k ? (await loadRecentFiles(k)).entries : [];
-        if (!off) setHit(recentMatch(link, entries));
+        if (!off) setHit(recentMatch({ name, bytes, src }, entries));
       })
       .catch(() => {});
     return () => {
       off = true;
     };
-  }, [recent, link]);
+  }, [name, bytes, src, hasRecent, again]);
 
   const openRecent = async () => {
     const k = kvRef.current;

@@ -91,8 +91,11 @@ const cardOf = (page) => page.evaluate(() => {
     forget: q('fft-start-link-forget')?.getAttribute('aria-label') ?? null, bold: c.querySelector('strong')?.textContent ?? '',
   };
 });
-/** X2c-2: serious or critical axe violations of the page as one line ('' when none). */
-const axeBad = async (page) => (await axeScan(page)).filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id} ${v.n} (${v.where.join('; ').slice(0, 160)})`).join(' | ');
+/**
+ * X2c-2: serious or critical axe violations of the page as one line ('' when none). F3: after the page's finite CSS
+ * transitions have ended (at most 5 s), so no colour is read halfway (the dock tabs' ink was, at 4.48:1).
+ */
+const axeBad = async (page) => (await waitFor(page, () => page.evaluate(() => !document.getAnimations().some((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))), 5000), await axeScan(page)).filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id} ${v.n} (${v.where.join('; ').slice(0, 160)})`).join(' | ');
 
 /** The text the done-when compares: the Results list, the headline strip and the Cursors tab (opened, fresh). */
 async function texts(page) {
@@ -330,6 +333,34 @@ async function pasted(browser, base) {
   }
 }
 
+/** F3: the recent list's names as stored, read straight from the page's IndexedDB (the write committed), or null. */
+const storedNames = (page) => page.evaluate(() => new Promise((res) => {
+  const r = indexedDB.open('ys-fft');
+  r.onerror = () => res(null);
+  r.onsuccess = () => {
+    const db = r.result;
+    const done = (v) => { db.close(); res(v); };
+    try {
+      const g = db.transaction('recent', 'readonly').objectStore('recent').get('list');
+      g.onsuccess = () => done((g.result?.entries ?? []).map((e) => e.name));
+      g.onerror = () => done(null);
+    } catch { done(null); }
+  };
+}));
+/** F3: records each value the link card's `data-hit` takes from the page's start (`window.__hits`, with ms). */
+const HITS = () => {
+  window.__hits = [];
+  const t0 = performance.now();
+  new MutationObserver(() => {
+    const c = document.querySelector('[data-testid=fft-start-link]');
+    const h = c ? c.dataset.hit : 'none';
+    if (window.__hits[window.__hits.length - 1]?.h !== h) window.__hits.push({ h, t: Math.round(performance.now() - t0) });
+  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-hit'] });
+};
+const hitsOf = (page) => page.evaluate(() => (window.__hits ?? []).map((x) => x.h));
+/** F3: the hits after the first '1' that are not '1' (the button went away after it was offered). */
+const lost = (hits) => { const i = hits.indexOf('1'); return i < 0 ? [] : hits.slice(i + 1).filter((h) => h !== '1'); };
+
 /** X2c-2 (d): a file kept in recent files opens from the link's card in one click, with the sender's text. */
 async function fromRecent(browser, base) {
   const area = `${A}-recent`;
@@ -351,10 +382,13 @@ async function fromRecent(browser, base) {
     await key(page, g, 0.55, 'Shift+C');
     const text = await texts(page);
     const link = await copyLink(page);
+    // F3: the file's write committed (read from the database itself) before the second tab starts.
+    await waitFor(page, async () => (await storedNames(page))?.includes('link-ab.csv'), 15_000);
     // A tab of the same context (its recent files) with no session: the session is removed before the page starts.
     tab = await context.newPage();
     tab.setDefaultTimeout(60_000);
     await tab.addInitScript(() => { try { localStorage.removeItem('ys.fft.session.v1'); } catch { /* none */ } });
+    await tab.addInitScript(HITS);
     await tab.goto(base + ROUTE + hashOf(link), { waitUntil: 'load' });
     await idle(tab, 30_000);
     await waitFor(tab, () => noteText(tab), 8000);
@@ -365,6 +399,11 @@ async function fromRecent(browser, base) {
       !!card && start === '1' && card.bold === 'link-ab.csv' && card.hit === '1' && card.recent === 'Open from recent files' && card.open === 'Open…', JSON.stringify({ start, card }));
     const bad = await axeBad(tab);
     check(A, 'X2c-2: axe on the start screen with the link card (a recent match, 1440 px): no serious or critical violation', bad === '', bad || 'none');
+    // BL345: the page rebuilds the card's `recent` callbacks while its first state settles; the card cleared its match
+    // on each and read it again, so the button went and came back within ~100 ms (seen through the axe scan's time).
+    const hits = await hitsOf(tab);
+    check(A, `F3 (BL345): the card's "Open from recent files", once offered, stays (its data-hit never goes back to 0 from the page's start through the axe scan)`,
+      hits.includes('1') && lost(hits).length === 0, hits.join(' → '));
     await tab.locator('[data-testid=fft-start-link-recent]').click();
     await started(tab, 'link-ab.csv');
     const got = await texts(tab);
@@ -372,9 +411,41 @@ async function fromRecent(browser, base) {
     const left = await tab.evaluate((k) => localStorage.getItem(k), PENDING);
     check(A, 'X2c-2 (d), the done-when: one click on "Open from recent files" opens link-ab.csv with the link (one entry "Open link-ab.csv with the link\'s settings") and gives the sender\'s Results list, headline strip and Cursors tab to the last digit shown',
       same(text, got) && /Open link-ab\.csv with the link.s settings/.test(title) && left === null, `undo "${title}"; pending ${left}; ${differ(text, got)}`);
+    return link;
   } finally {
     if (tab) await tab.close().catch(() => {});
     await closeArea(area, context, page);
+  }
+}
+
+/**
+ * F3 (BL345): the link opened first (no recent match), then its file opened in another tab of the same browser; when
+ * the link's tab is shown again its card finds the file without a reload.
+ */
+async function shownAgain(browser, base, link) {
+  const area = `${A}-again`;
+  const r = await receiver(browser, base, area, link);
+  let other;
+  try {
+    const before = await cardOf(r.page);
+    other = await r.context.newPage();
+    other.setDefaultTimeout(60_000);
+    await other.goto(base + ROUTE, { waitUntil: 'load' });
+    await idle(other, 30_000);
+    await other.locator('[data-testid=fft-start-file]').setInputFiles(csvFile());
+    await started(other, 'link-ab.csv');
+    const kept = await waitFor(other, async () => (await storedNames(other))?.includes('link-ab.csv'), 15_000);
+    const still = await cardOf(r.page);
+    await r.page.bringToFront();
+    // A headless browser may not change visibility on bringToFront: the events a visitor's tab switch gives.
+    await r.page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); });
+    await waitFor(r.page, () => r.page.evaluate(() => document.querySelector('[data-testid=fft-start-link]')?.dataset.hit === '1' || null), 8000);
+    const after = await cardOf(r.page);
+    check(A, `F3 (BL345): a link opened before its file: no recent match; the file opened in another tab of the same browser; the link's tab shown again finds it ("Open from recent files" first, no reload)`,
+      !!before && before.hit === '0' && before.recent === null && !!kept && still?.hit === '0' && after?.hit === '1' && after.recent === 'Open from recent files', JSON.stringify({ before: before?.hit, kept, still: still?.hit, after }));
+  } finally {
+    if (other) await other.close().catch(() => {});
+    await closeArea(area, r.context, r.page);
   }
 }
 
@@ -423,6 +494,7 @@ export async function runLink(browser, base) {
   await run(browser, base);
   await raw(browser, base);
   await pasted(browser, base);
-  await fromRecent(browser, base);
+  const link = await fromRecent(browser, base);
+  if (link) await shownAgain(browser, base, link);
   await nbPhone(browser, base);
 }

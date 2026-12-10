@@ -22,7 +22,7 @@ import { ROOT } from './lib.mjs';
 import { closeExport, EXPORT_DIALOG, EXPORT_FORMAT, idle, launchBrowser, openExport, ROUTE, startExample, startSite } from './ui-lib.mjs';
 import { perfFixtures } from './fixtures/perf.mjs';
 import {
-  PERF_INIT, drivePan, driveHover, driveTouchPan, firstLoadJs, frameStats, longTasks, mainThreadBusy, median, memoryNow, ms, now, q, settledAfter,
+  PERF_INIT, traced, drivePan, driveHover, driveTouchPan, firstLoadJs, frameStats, longTasks, mainThreadBusy, median, memoryNow, ms, now, q, settledAfter,
   startIsolatedProxy, withLimit,
 } from './perf-lib.mjs';
 
@@ -219,11 +219,50 @@ async function tonePage() {
 }
 
 // --- the budgets, in the order of performance.md §1 -------------------------------------------------------------
-const xfailOnly = (finding, why) => ({ xfail: finding, absent: why });
 const ROWS = [
   {
-    id: 'B-TYPE', fixture: 'any', budget: '0 analyses while typing; no task > 16 ms',
-    ...xfailOnly('P29', 'no draft and commit yet: an analysis per keystroke ("50e6" ends at 506 Hz after 3 analyses, npm run ui today)'),
+    // F3 (BL344): measured since A4a's draft and commit (P29). "50e6" typed into fs key by key at a visitor's pace
+    // (120 ms apart) with the field's text selected first, then 600 ms more of the field held (a pause before the
+    // commit); the analyses are the shell's busy records in that time and the tasks the renderer main thread's
+    // `RunTask` in a Chromium trace (the longtask API reports only tasks over 50 ms). Tab then commits it: one analysis.
+    id: 'B-TYPE', fixture: 'the first example', budget: '0 analyses while typing; no task > 16 ms', key: 'task',
+    judge: (v) => v.analyses === 0 && v.task <= 16 && v.commits >= 1 && v.fs === 1,
+    show: (v) => `${v.analyses} analyses while typing, max task ${ms(v.task)} (${v.over} over 16 ms) over ${v.keys} keys; Tab: ${v.commits} analysis, settled ${ms(v.ms)} after it${v.fs ? ', fs 50 MHz' : ', fs not 50 MHz'}`,
+    async measure() {
+      const p = await newPage();
+      try {
+        const { page } = p;
+        const t = page.locator('[data-testid=fft-setup-toggle-record][aria-expanded=false]');
+        if (await t.count()) await t.click();
+        await page.locator('#fft-fs').scrollIntoViewIfNeeded();
+        await page.locator('#fft-fs').click();
+        await page.keyboard.press('Control+A');
+        await idle(page, 30_000);
+        const text = '50e6';
+        const { out, events } = await traced(page, async () => {
+          const t0 = await page.evaluate(() => { performance.mark('ty:0'); return performance.now(); });
+          for (const k of text) {
+            await page.keyboard.type(k);
+            await page.waitForTimeout(120);
+          }
+          await page.waitForTimeout(600);
+          const t1 = await page.evaluate(() => { performance.mark('ty:1'); return performance.now(); });
+          return { t0, t1 };
+        });
+        const m0 = events.find((e) => e.name === 'ty:0');
+        const m1 = events.find((e) => e.name === 'ty:1');
+        if (!m0 || !m1) throw new Error('the trace has no typing marks');
+        const tasks = events.filter((e) => e.name === 'RunTask' && e.ph === 'X' && e.pid === m0.pid && e.tid === m0.tid && e.ts + (e.dur ?? 0) > m0.ts && e.ts < m1.ts).map((e) => (e.dur ?? 0) / 1000);
+        const analyses = await page.evaluate(([a, b]) => window.__sh.filter((r) => r.t > a && r.t <= b && r.a === '1').length, [out.t0, out.t1]);
+        const tc = await now(page);
+        await page.keyboard.press('Tab');
+        const rec = await settledAfter(page, tc, { limit: 60_000 });
+        const commits = await page.evaluate((a) => window.__sh.filter((r) => r.t > a && r.a === '1').length, tc);
+        const fsText = String(await page.evaluate(() => document.querySelector('#fft-fs')?.value ?? ''));
+        const fs = /^50(?:e6|\s*M|000000)/i.test(fsText.trim()) ? 1 : 0;
+        return { analyses, task: tasks.length ? Math.max(...tasks) : 0, over: tasks.filter((d) => d > 16).length, keys: text.length, commits, ms: rec ? rec.painted - tc : NaN, fs };
+      } finally { await closePage(p); }
+    },
   },
   {
     id: 'B-SETTING', fixture: 'tone 2^20, 16 bit, DFT', budget: '≤ 250 ms; no task > 50 ms', key: 'ms',
@@ -338,7 +377,7 @@ const ROWS = [
   {
     // D34: B-LONG's first PDF export, measured in B-LONG's session (counted, not skipped) until E1 moves exports off the page.
     id: 'B-LONG-PDF', fixture: 'B-LONG, the first Vector PDF export', budget: 'no task > 50 ms', key: 'pdfTask', from: 'B-LONG',
-    xfail: 'E1', judge: (v) => v.pdfTask <= 50,
+    judge: (v) => v.pdfTask <= 50,
     show: (v) => `max task ${ms(v.pdfTask)} (${v.pdfCount} long) from the click to the download (@cantoo/pdf-lib's first load)`,
   },
   {
@@ -526,7 +565,7 @@ const ROWS = [
 ];
 
 // The order the rows run in: the shared tone page's rows first, then the rest.
-const ORDER = ['B-SETTING', 'B-HOVER', 'B-PAN', 'B-EXPORT', 'B-EXPORT-REPORT', 'B-WELCH', 'B-CANCEL', 'B-LONG', 'B-OPEN-WAV', 'B-OPEN-CSV', 'B-MEM', 'B-START', 'B-JS', 'B-PHONE', 'B-COMPARE'];
+const ORDER = ['B-TYPE', 'B-SETTING', 'B-HOVER', 'B-PAN', 'B-EXPORT', 'B-EXPORT-REPORT', 'B-WELCH', 'B-CANCEL', 'B-LONG', 'B-OPEN-WAV', 'B-OPEN-CSV', 'B-MEM', 'B-START', 'B-JS', 'B-PHONE', 'B-COMPARE'];
 
 // --- run --------------------------------------------------------------------------------------------------------
 const unknown = (ONLY ?? []).filter((id) => !ROWS.some((r) => r.id === id));

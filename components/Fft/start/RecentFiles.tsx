@@ -20,6 +20,26 @@ export interface StartRecent {
   onOpen: (r: { file: File; companion: File | null; fix: ReadFix; pasted: boolean; name: string }) => void | Promise<void>;
 }
 
+/**
+ * F3 (BL345): a count that goes up each time the page is shown again (its tab made visible, its window focused), so the
+ * recent list and the link card read the list again after a file was opened in another tab of the same browser.
+ */
+export function useShownAgain(): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const on = () => {
+      if (document.visibilityState === 'visible') setN((x) => x + 1);
+    };
+    document.addEventListener('visibilitychange', on);
+    window.addEventListener('focus', on);
+    return () => {
+      document.removeEventListener('visibilitychange', on);
+      window.removeEventListener('focus', on);
+    };
+  }, []);
+  return n;
+}
+
 const W = 120;
 const H = 48;
 
@@ -39,6 +59,7 @@ export default function RecentFiles({ recent, t, locale }: { recent: StartRecent
   const [problem, setProblem] = useState<string | null>(null);
   const kvRef = useRef<FftKv | null>(null);
   const busy = useRef(false);
+  const again = useShownAgain();
 
   useEffect(() => {
     let off = false;
@@ -53,7 +74,7 @@ export default function RecentFiles({ recent, t, locale }: { recent: StartRecent
     return () => {
       off = true;
     };
-  }, [recent]);
+  }, [recent, again]);
 
   const open = useCallback(
     async (e: RecentFile) => {
