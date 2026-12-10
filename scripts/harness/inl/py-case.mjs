@@ -26,7 +26,7 @@ function meshGrid(s) {
  */
 export function checkCase(k, J, E, hostile) {
   const hex = (c) => E.colourHex(c, '#000000').slice(0, 7).toLowerCase();
-  const shown = (t) => E.mplText(t.startsWith('_') ? ` ${t}` : t);
+  const shown = (t) => (k.textOf ?? E.mplText)(t.startsWith('_') ? ` ${t}` : t);
   const f = k.file;
   const S = { k: f.ptPerUnit, lf: f.linePt };
   const n = { artists: 0, values: 0, points: 0, outside: false, notes: 0 };
@@ -257,7 +257,7 @@ export function checkSources(k, field) {
 export function checkLook(k, J, E) {
   const L = k.spec.look;
   const hex = (c) => E.colourHex(c, '#000000').slice(0, 7).toLowerCase();
-  const shown = (t) => E.mplText(t.startsWith('_') ? ` ${t}` : t);
+  const shown = (t) => (k.textOf ?? E.mplText)(t.startsWith('_') ? ` ${t}` : t);
   let n = 0;
   if (L?.title) {
     n++;

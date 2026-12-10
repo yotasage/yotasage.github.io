@@ -12,6 +12,9 @@
 //      is also written with every table in .dat files and compiled;
 //   3. out/tex/sheet-<n>.png: each TikZ PDF (rendered by pdf.js on @napi-rs/canvas) beside the chart as the page draws
 //      it (its SVG), 1000 px wide, 8 rows a sheet.
+//   4. E4b: a batch of eight figures in TikZ by the Export tab's jobs and runner (a figure title with TeX's specials, a
+//      repeated figure, the largest with .dat tables), unpacked into out/tex/batch/; its figures.tex compiles with
+//      pdflatex to a page per figure with no missing character.
 // Usage: node check-tex.mjs   (also run by check.mjs)
 import { spawn, spawnSync } from 'node:child_process';
 import { cpus } from 'node:os';
@@ -21,6 +24,7 @@ import { delimiter, dirname, join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { close, failureCount, ok, pool } from './py-util.mjs';
+import { unpackedBatch } from './batch-case.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
@@ -38,7 +42,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/tikz.ts', 'lib/plotter/exportPresets.ts', 'lib/inl/export/lookCases.ts', 'lib/plotter/scene/svg.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/tikz.ts', 'lib/plotter/exportPresets.ts', 'lib/inl/export/lookCases.ts', 'lib/plotter/scene/svg.ts', 'components/Inl/export/files.ts', 'lib/inl/exportTab/batch.ts', 'lib/inl/exportTab/doc.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -284,6 +288,8 @@ for (const k of cases) {
 }
 console.log(`  compiled: ${cases.length} documents with pdflatex in ${((performance.now() - t0) / 1000).toFixed(1)} s (${datCase.name} with ${datCase.tz.dat.length} .dat files), MediaBox within ${worst.toFixed(3)} pt of the preset`);
 
+await batchTex();
+
 // ── 3. Contact sheets ─────────────────────────────────────────────────────────────────────────────────────────────
 await sheets();
 finish();
@@ -350,4 +356,21 @@ function finish() {
   const failures = failureCount();
   console.log(failures ? `\n${failures} tikz figure check(s) failed` : '\nall tikz figure checks passed');
   process.exit(failures ? 1 : 0);
+}
+
+/** E4b: figures.tex of an unpacked batch compiles to a page per figure. */
+async function batchTex() {
+  const dir = join(outDir, 'batch');
+  const names = ['inl-owner-all', 'dnl-owner-carries', 'transfer-owner', 'compare-runs-overlay', 'adc-hist-sine', 'overview-logs', 'compare-pair-side', 'inl-owner-all'];
+  const { paths } = await unpackedBatch(lib, { names, preset: 'ieee-single', formats: ['tikz'], embedPoints: 300, dir });
+  const texs = paths.filter((p) => p.startsWith('tikz/') && p.endsWith('.tex'));
+  const dats = paths.filter((p) => p.endsWith('.dat'));
+  ok(texs.length === names.length && dats.length > 0 && paths.includes('figures.tex'), `batch: ${texs.length} .tex, ${dats.length} .dat, ${paths.join(', ').slice(0, 200)}`);
+  const t0 = performance.now();
+  const code = await exec(pdflatex, ['-halt-on-error', '-interaction=nonstopmode', '-no-shell-escape', 'figures.tex'], dir, 300_000);
+  const log = existsSync(join(dir, 'figures.log')) ? readFileSync(join(dir, 'figures.log'), 'latin1') : '';
+  const pages = Number((/Output written on figures\.pdf \((\d+) pages?/.exec(log) ?? [])[1] ?? 0);
+  ok(code === 0 && pages === names.length, `batch figures.tex: exit ${code}, ${pages} pages: ${(/^!.*$/m.exec(log) ?? [''])[0]}`);
+  ok(!/Missing character/.test(log), `batch figures.tex: ${(/Missing character.*$/m.exec(log) ?? [''])[0]}`);
+  console.log(`  E4b batch: figures.tex with ${texs.length} figures (${dats.length} .dat tables in tikz/) compiled to ${pages} pages in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
 }

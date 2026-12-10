@@ -1,0 +1,158 @@
+/**
+ * E4b (D88, D90): the provider's file jobs for the Export tab's runner (lib/inl/exportTab/batch.ts): one job per
+ * figure and checked format, each made from the figure's E2 input (`make`) with E3's look (look.ts), at the doc's page
+ * setup and file settings:
+ *
+ * - PDF, SVG, PNG and JPG from one display list per figure (figures.ts; PNG with its pHYs DPI, JPG on white at the
+ *   files' quality with its JFIF DPI, both at `files.dpi` over the setup's);
+ * - Python (python.ts, saving `<stem>_matplotlib.pdf/.png` so running it never overwrites the drawn files; the data in
+ *   `<stem>_matplotlib_data.csv` once the figure has more than `files.embedPoints` points), TikZ (tikz.ts, `.dat`
+ *   tables past `files.embedPoints` rows) and the CSV of the plotted data (figCsv.ts, `files.csv`'s shape) from one
+ *   `PyFigure` per figure.
+ *
+ * Jobs run figure by figure, so only the current figure's list and spec are held; the fonts and pdf-lib load inside
+ * the first drawn job. Nothing here touches the DOM until a drawn job runs, so the code formats run in Node (checks).
+ * `pdfJobs` and `bookCombine` make One PDF (pdfBook.ts).
+ */
+import { PNG_MAX_SIDE, setupLayout, type ExportSetup } from '../../../lib/plotter/exportPresets';
+import { LIGHT_THEME, type ChartTheme } from '../../../lib/inl/chart/theme';
+import { figureCsv } from '../../../lib/inl/export/figCsv';
+import { figureLayout, figureList, figurePdf, figurePng, figureSvg, pubFont, type FigureLayout, type FigureSize } from '../../../lib/inl/export/figures';
+import { withJpgDpi } from '../../../lib/inl/export/jpgDpi';
+import { pdfBook } from '../../../lib/inl/export/pdfBook';
+import { withDpi } from '../../../lib/inl/export/pngDpi';
+import type { PyExtras } from '../../../lib/inl/export/pyspec/common';
+import { figureSpec, type FigureInput } from '../../../lib/inl/export/pyspec/index';
+import type { PyFigure } from '../../../lib/inl/export/pyspec/types';
+import { pythonScript } from '../../../lib/inl/export/python';
+import { tikzFile } from '../../../lib/inl/export/tikz';
+import type { BatchFile, BatchJob, BatchOut } from '../../../lib/inl/exportTab/batch';
+import type { ExportFigure, ExportFiles, ExportLook, FormatId } from '../../../lib/inl/exportTab/doc';
+import type { NameValues } from '../../../lib/inl/exportTab/names';
+import type { Measure, MoreLabel } from '../../../lib/inl/plot/legend';
+import { lookInput, lookSource } from './look';
+
+/** A figure to make files of. */
+export interface FileFigure {
+  figure: ExportFigure;
+  /** Its name (the PDF's title, the scripts' comment, figures.tex's caption). */
+  title: string;
+  /** names.ts tokens (source, chart, code; session, preset and date are the same for the batch). */
+  values: NameValues;
+  /** The chart's own size in figure units (the Default preset's). */
+  size: FigureSize;
+  /** The E2 builder: the family's input at a theme and size. */
+  make(theme: ChartTheme, width: number, height: number): FigureInput;
+  /** The notes and the legend's place for the Python and TikZ figures. */
+  extra?: PyExtras;
+  /** Weight for the time left (default 1). */
+  weight?: number;
+}
+
+export interface FilesContext {
+  look: ExportLook;
+  files: ExportFiles;
+  measure?: Measure;
+  more?: MoreLabel;
+  /** The status line's words for a step: format, figure number (1-based), figures, title. */
+  label?: (format: FormatId, n: number, of: number, title: string) => string;
+}
+
+const enc = new TextEncoder();
+const blobBytes = async (b: Blob): Promise<Uint8Array> => new Uint8Array(await b.arrayBuffer());
+const DRAWN = new Set<FormatId>(['pdf', 'svg', 'png', 'jpg']);
+
+/** The layout at the files' DPI (null: the setup's), its pixels kept under `PNG_MAX_SIDE`. */
+export function layoutAtDpi(lay: FigureLayout, dpi: number | null): FigureLayout {
+  if (dpi === null || !(dpi > 0)) return lay;
+  let d = dpi;
+  const long = Math.max(lay.widthPt, lay.heightPt);
+  if ((long * d) / 72 > PNG_MAX_SIDE) d = Math.floor((PNG_MAX_SIDE * 72) / long);
+  const pngScale = (d * lay.ptPerUnit) / 72;
+  return { ...lay, dpi: d, pngScale, pngW: Math.min(PNG_MAX_SIDE, Math.max(1, Math.round(lay.widthU * pngScale))), pngH: Math.min(PNG_MAX_SIDE, Math.max(1, Math.round(lay.heightU * pngScale))) };
+}
+
+/** The figure's Python/TikZ/CSV spec with the look, at the setup's size (the print colours; fonts play no part). */
+export function fileSpec(f: FileFigure, look: ExportLook): PyFigure {
+  const lay = figureLayout(look.setup, f.size);
+  return figureSpec(lookInput(f.make(LIGHT_THEME, lay.widthU, lay.heightU), f.figure, look), f.extra ?? {});
+}
+
+/** The points a spec draws (for `embedPoints`). */
+export function specPoints(fig: PyFigure): number {
+  let n = 0;
+  for (const p of fig.panels) for (const s of p.series) {
+    if (s.kind === 'mesh') n += s.rows.length * s.x.length;
+    else if (s.kind === 'step') n += s.y.length;
+    else if ('x' in s && typeof s.x !== 'number') n += s.x.length;
+  }
+  return n;
+}
+
+/** One figure's makers: the list and spec made once, on the first job that needs them. */
+function figureMaker(f: FileFigure, ctx: FilesContext) {
+  const setup: ExportSetup = ctx.files.dpi === null ? ctx.look.setup : { ...ctx.look.setup, dpi: ctx.files.dpi };
+  let drawn: Promise<{ lay: FigureLayout; list: ReturnType<typeof figureList>; set: Awaited<ReturnType<typeof pubFont>> }> | null = null;
+  let spec: PyFigure | null = null;
+  const draw = () =>
+    (drawn ??= (async () => {
+      const lay = layoutAtDpi(figureLayout(ctx.look.setup, f.size), ctx.files.dpi);
+      const set = await pubFont(lay.font);
+      const src = lookSource(f.make, f.figure, ctx.look, f.size, ctx.measure, ctx.more);
+      return { lay, set, list: figureList(src, { ...LIGHT_THEME, sans: set.css, mono: set.css }, lay) };
+    })());
+  const pyFig = () => (spec ??= fileSpec(f, ctx.look));
+  const embedOk = () => specPoints(pyFig()) <= ctx.files.embedPoints;
+
+  return async (format: FormatId, stem: string): Promise<BatchFile[]> => {
+    if (DRAWN.has(format)) {
+      const { lay, set, list } = await draw();
+      if (format === 'svg') return [{ name: `${stem}.svg`, data: figureSvg(list, set, lay.ptPerUnit) }];
+      if (format === 'pdf') return [{ name: `${stem}.pdf`, data: await figurePdf(list, set, f.title, lay.ptPerUnit) }];
+      if (format === 'png') return [{ name: `${stem}.png`, data: withDpi(await blobBytes(await figurePng(list, set, lay.pngScale)), lay.dpi) }];
+      return [{ name: `${stem}.jpg`, data: withJpgDpi(await blobBytes(await figurePng(list, set, lay.pngScale, 'image/jpeg', ctx.files.jpgQuality)), lay.dpi) }];
+    }
+    const fig = pyFig();
+    if (format === 'python') {
+      const py = pythonScript(fig, setup, { stem: `${stem}_matplotlib`, title: f.title, embedLimit: embedOk() ? Number.MAX_SAFE_INTEGER : 0 });
+      return [{ name: `${py.stem}.py`, data: py.script }, ...(py.csv !== null && py.csvName ? [{ name: py.csvName, data: py.csv }] : [])];
+    }
+    if (format === 'tikz') {
+      const tz = tikzFile(fig, setupLayout(setup, fig.width / fig.height), { stem, title: f.title, inlineLimit: ctx.files.embedPoints });
+      return [{ name: `${tz.stem}.tex`, data: tz.tex }, ...tz.dat.map((d) => ({ name: d.name, data: d.text }))];
+    }
+    return [{ name: `${stem}.csv`, data: enc.encode(figureCsv(fig, ctx.files.csv).text) }];
+  };
+}
+
+/** The jobs of `figures` in `formats` (default: the checked ones), figure by figure in the formats' order. */
+export function fileJobs(figures: readonly FileFigure[], ctx: FilesContext, formats: readonly FormatId[] = ctx.files.formats): BatchJob[] {
+  const jobs: BatchJob[] = [];
+  figures.forEach((f, i) => {
+    const make = figureMaker(f, ctx);
+    for (const format of formats) {
+      jobs.push({
+        figure: i,
+        format,
+        label: ctx.label?.(format, i + 1, figures.length, f.title) ?? `${format.toUpperCase()} ${i + 1} of ${figures.length}: ${f.title}`,
+        weight: f.weight ?? 1,
+        run: (stem) => make(format, stem),
+      });
+    }
+  });
+  return jobs;
+}
+
+/** One PDF: a PDF job per figure; `bookCombine` puts their pages in one document. */
+export const pdfJobs = (figures: readonly FileFigure[], ctx: FilesContext): BatchJob[] => fileJobs(figures, ctx, ['pdf']);
+
+/** The runner's `combine` for One PDF: the pages of every PDF made, in order, as `name`. */
+export const bookCombine =
+  (name: string, title: string) =>
+  async (files: readonly BatchOut[], step: () => Promise<void>): Promise<{ name: string; data: Uint8Array }> => ({
+    name,
+    data: await pdfBook(
+      files.filter((f) => f.format === 'pdf').map((f) => f.data),
+      { title, onPage: step }
+    ),
+  });

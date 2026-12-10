@@ -150,8 +150,11 @@ export function roughMeasure(text: string, css: string): number {
   return text.length * (m ? Number(m[1]) : 10) * 0.55;
 }
 
-/** The figure as a PNG at `scale` pixels per unit (no DPI chunk: the canvas encoder writes none). */
-export async function figurePng(list: DisplayList, set: PubFontSet, scale: number): Promise<Blob> {
+/**
+ * The figure as a PNG at `scale` pixels per unit (no DPI chunk: the canvas encoder writes none); E4b: `type`
+ * `image/jpeg` with `quality` 0–1 for the JPG (white background either way; jpgDpi.ts writes its density).
+ */
+export async function figurePng(list: DisplayList, set: PubFontSet, scale: number, type: 'image/png' | 'image/jpeg' = 'image/png', quality?: number): Promise<Blob> {
   await registerCanvasFaces(set);
   const cv = document.createElement('canvas');
   cv.width = Math.min(PNG_MAX_SIDE, Math.max(1, Math.round(list.width * scale)));
@@ -162,7 +165,7 @@ export async function figurePng(list: DisplayList, set: PubFontSet, scale: numbe
   ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   drawDisplayList(ctx, list);
-  return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error('PNG encoding failed'))), 'image/png'));
+  return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error(`${type} encoding failed`))), type, quality));
 }
 
 /** The figure as SVG text, `k` points per unit. */
