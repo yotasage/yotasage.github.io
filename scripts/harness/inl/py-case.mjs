@@ -55,6 +55,17 @@ export function checkCase(k, J, E, hostile) {
     if (view?.x) ok(close(ax.xlim[0], view.x[0]) && close(ax.xlim[1], view.x[1]), `${k.name} ${p.id}: the view's x is not applied`);
     if (view?.y) ok(close(ax.ylim[0], view.y[0]) && close(ax.ylim[1], view.y[1]), `${k.name} ${p.id}: the view's y is not applied`);
   });
+  // E4c: turned y labels never touch, and stay in the figure; a colour bar's labels never overlap.
+  const meet = (a, b) => a[0] < b[2] - 0.5 && b[0] < a[2] - 0.5 && a[1] < b[3] - 0.5 && b[1] < a[3] - 0.5;
+  const inFig = (b) => b[0] >= -0.5 && b[1] >= -0.5 && b[2] <= J.figPx[0] + 0.5 && b[3] <= J.figPx[1] + 0.5;
+  const yl = J.axes.map((a) => a.ylabelBox).filter(Boolean);
+  yl.forEach((b, i) => {
+    ok(inFig(b), `${k.name}: a y label ${b} is outside the figure`);
+    for (const c of yl.slice(i + 1)) ok(!meet(b, c), `${k.name}: y labels ${b} and ${c} touch`);
+  });
+  n.ylabels = yl.length;
+  for (const bar of J.bars ?? []) bar.forEach((b, i) => bar.slice(i + 1).forEach((c) => ok(!meet(b, c), `${k.name}: colour bar labels ${b} and ${c} overlap`)));
+  n.bars = (J.bars ?? []).length;
   if (spec.panels[0]?.title) ok(J.title === shown(spec.panels[0].title), `${k.name}: title "${J.title}"`);
   // The legend: its texts, and its box over no data drawn.
   const wantLegend = !spec.legend ? [] : spec.panels.flatMap((p) => p.series.filter((s) => s.label !== null).map((s) => shown(s.label))).sort();
@@ -186,7 +197,14 @@ export function checkCase(k, J, E, hostile) {
         sameArr(a.bounds, s.bounds, `${what} bounds`);
       } else if (s.kind === 'text') {
         const a = arts[0];
-        ok(a.text === shown(s.text) && close(a.xy[0], s.x) && close(a.xy[1], s.y), `${what}: "${a.text}" at ${a.xy}, expected "${shown(s.text)}" at ${s.x}, ${s.y}`);
+        // E4c: a text with shorter forms (the major carry note) may be one of them, inside its panel.
+        const forms = [s.text, ...(s.alt ?? [])].map(shown);
+        ok(forms.includes(a.text) && close(a.xy[0], s.x) && close(a.xy[1], s.y), `${what}: "${a.text}" at ${a.xy}, expected "${shown(s.text)}" at ${s.x}, ${s.y}`);
+        if (s.alt?.length) {
+          const ax = J.axes[a.axes]?.box;
+          ok(ax && a.box && a.box[0] >= ax[0] - 0.5 && a.box[2] <= ax[2] + 0.5, `${what}: "${a.text}" ${a.box} runs out of its panel ${ax}`);
+          n.fitted = (n.fitted ?? 0) + 1;
+        }
         ok(hex(a.color) === hex(s.look.colour), `${what}: colour`);
         n.values += 2;
       }

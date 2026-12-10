@@ -212,10 +212,14 @@ for (let i = 0; i < cases.length; i++) {
   tally.values += n.values;
   tally.points += n.points;
   tally.notes += n.notes;
+  tally.ylabels = (tally.ylabels ?? 0) + (n.ylabels ?? 0);
+  tally.bars = (tally.bars ?? 0) + (n.bars ?? 0);
+  tally.fitted = (tally.fitted ?? 0) + (n.fitted ?? 0);
   if (n.outside) tally.outside.push(k.name);
 }
 console.log(`  ${tally.artists} artists and ${tally.values} values checked against the specs`);
 console.log(`  ${tally.points} data points drawn, none under a legend; ${tally.notes} note texts inside their figures`);
+console.log(`  E4c: ${tally.ylabels} y labels none touching another and inside their figures, ${tally.bars} colour bars with apart labels, ${tally.fitted} major carry notes inside their panels`);
 console.log(`  legend above the top panel (no free place inside) in ${tally.outside.length} of ${cases.length} cases`);
 console.log(`  E3: ${tally.looks} look options of ${cases.filter((q) => q.look).length} look cases found in matplotlib's JSON`);
 const csvCase = cases.find((q) => q.opts.embedLimit === 0);

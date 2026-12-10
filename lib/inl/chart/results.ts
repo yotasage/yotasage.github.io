@@ -8,6 +8,7 @@
 import { linearTicks, prefixedAxisLabel } from '../../plotter/ticks';
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
 import type { LinearityTable } from '../linearityTypes';
+import { carryTexts, fitSide } from '../plot/fitText';
 import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput } from '../plot/frame';
 import type { CarryMark, PolyOverlay } from './arch';
 import { font, type ChartTheme } from './theme';
@@ -544,9 +545,15 @@ export function resultsList(input: ResultsInput, L: ResultsLayout = resultsLayou
       T.put(inner, 'major', { k: 'rect', x: x - half, y: Math.min(y0, Y(s.dnl[mc])), w: 2 * half, h: Math.abs(Y(s.dnl[mc]) - y0), fill: th.accent, alpha: 0.85 });
       // The words on the other side of the zero line from the bar.
       const below = s.dnl[mc] < 0;
-      const tx = x > L.plotX + L.plotW / 2 ? x - half - 3 : x + half + 3;
+      // E4c: on the side away from the plot's middle when it fits, else on the other side, else shorter (the legend
+      // names the bar): estimated at 0.62 em, more than any of the fonts' bold digits and letters.
       const bit = mcMark && w.carry ? ` (${w.carry(mcMark)})` : '';
-      T.put(inner, 'major', textItem(`${w.majorCarry} ${s.stepPrev[mc]}→${s.stepCode[mc]}${bit}`, tx, below ? y0 - 4 : y0 + 4, font(th.sans, 10.5, '600'), th.accent, x > L.plotX + L.plotW / 2 ? 'right' : 'left', below ? 'bottom' : 'top', { maxWidth: L.plotW / 2 }));
+      const prefer = x > L.plotX + L.plotW / 2 ? 'left' : 'right';
+      const room = { left: x - half - 3 - L.plotX - 2, right: L.plotX + L.plotW - 2 - (x + half + 3) };
+      const fit = fitSide(carryTexts(w.majorCarry, s.stepPrev[mc], s.stepCode[mc], bit), prefer, room, (t) => t.length * 10.5 * 0.62);
+      const tx = fit.side === 'left' ? x - half - 3 : x + half + 3;
+      const same = fit.side === prefer && fit.text.length === carryTexts(w.majorCarry, s.stepPrev[mc], s.stepCode[mc], bit)[0].length;
+      T.put(inner, 'major', textItem(fit.text, tx, below ? y0 - 4 : y0 + 4, font(th.sans, 10.5, '600'), th.accent, fit.side === 'left' ? 'right' : 'left', below ? 'bottom' : 'top', { maxWidth: same ? L.plotW / 2 : Math.max(10, room[fit.side]) }));
     }
     hline(inner, L, y0, th.axis, 1.5);
     if (err.length) T.put(inner, 'bars', { k: 'path', xy: Float64Array.from(err), segments: true, stroke: { color: th.ink, width: 1 } });

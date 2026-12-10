@@ -13,7 +13,9 @@
  */
 import { textItem, type DisplayItem, type DisplayList, type DLText } from '../../plotter/scene/list';
 import { hasRichFormatting } from '../../plotter/richText';
+import { TICK_PX } from '../chart/results';
 import { font, type ChartTheme } from '../chart/theme';
+import { fitStack, type StackSlot } from './fitText';
 import type { ChartPanel, ChartTrace, FrameInput, FrameLegendPlace, FrameOutput } from './frame';
 import { cornerBox, CORNERS, LEGEND, legendEntries, legendItems, legendLayout, legendRoom, occupancy, panelItems, roomItems, type Corner, type LegendEntry, type LegendLayout, type LegendPlace, type LegendRow, type Measure, type MoreLabel, type Rect } from './legend';
 
@@ -394,7 +396,7 @@ export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput,
   const rw = Math.max(40, W - padL - padR);
   const rh = Math.max(40, H - padT - padB);
   const c = make(rw, rh);
-  const items = looked ? reframe(c, f, th, measure, out, ls) : c.list.items;
+  const items = fitYLabels(looked ? reframe(c, f, th, measure, out, ls) : c.list.items, c.panels, measure);
   const tf = topFree(c);
 
   // The legend, worked out on the chart's own list (its data clips), in the chart's units.
@@ -442,6 +444,73 @@ export function lookFigure(make: (w: number, h: number) => Built, f: FrameInput,
   const panels = c.panels.map((p) => ({ ...p, x: p.x + padL, y: p.y + padT }));
   if (L) L = { ...L, x: L.x + padL, y: L.y + padT, rows: L.rows.map((r) => ({ ...r, swatch: movedRect(r.swatch, padL, padT), name: movedRect(r.name, padL, padT) })), ...(L.more ? { more: { ...L.more, rect: movedRect(L.more.rect, padL, padT) } } : {}) };
   return { list: { width: W, height: H, items: res }, traces: c.traces, panels, legend: L };
+}
+
+/**
+ * E4c: the turned y labels of panels stacked in a column. The builders squeeze a label to its panel's height, so two
+ * never touch; where one would be squeezed and panels next to each other have the same label, they share one,
+ * centred over them and fitted to their room (fitText.ts' fitStack, one line: shrunk to the tick labels' size, then
+ * until it fits). Every other label is left as it is.
+ */
+function fitYLabels(items: readonly DisplayItem[], panels: readonly ChartPanel[], measure: Measure): DisplayItem[] {
+  const turned = (it: DisplayItem): it is DLText => it.k === 'text' && !!it.text && it.rotate !== undefined && Math.abs(Math.abs(it.rotate) - Math.PI / 2) < 1e-6;
+  const labelOf = new Map<number, number>();
+  items.forEach((it, i) => {
+    if (!turned(it)) return;
+    let best = -1;
+    panels.forEach((p, j) => {
+      if (it.x < p.x && it.y >= p.y - TOL && it.y <= p.y + p.h + TOL && (best < 0 || p.x - it.x < panels[best].x - it.x)) best = j;
+    });
+    if (best >= 0 && !labelOf.has(best)) labelOf.set(best, i);
+  });
+  if (!labelOf.size) return items as DisplayItem[];
+  const out: (DisplayItem | null)[] = items.slice();
+  const columns = new Map<number, number[]>();
+  panels.forEach((p, j) => {
+    const key = [...columns.keys()].find((x) => near(x, p.x)) ?? p.x;
+    columns.set(key, [...(columns.get(key) ?? []), j]);
+  });
+  for (const col of columns.values()) {
+    col.sort((a, b) => panels[a].y - panels[b].y);
+    const text = (j: number) => (labelOf.has(j) ? (items[labelOf.get(j) as number] as DLText) : null);
+    const size = Math.max(...col.map((j) => text(j)?.font.size ?? 0));
+    if (!(size > 0)) continue;
+    const width = (t: string, z: number) => (measure(t) * z) / LEGEND.fontPx;
+    const slotsOf = (merge: boolean): { slots: StackSlot[]; members: number[][] } => {
+      const slots: StackSlot[] = [];
+      const members: number[][] = [];
+      for (const j of col) {
+        const t = text(j)?.text ?? '';
+        const prev = members[members.length - 1];
+        if (merge && t && prev && slots[slots.length - 1].text === t && prev[prev.length - 1] !== undefined) {
+          prev.push(j);
+          slots[slots.length - 1].bottom = panels[j].y + panels[j].h;
+        } else {
+          slots.push({ top: panels[j].y, bottom: panels[j].y + panels[j].h, text: t });
+          members.push([j]);
+        }
+      }
+      return { slots, members };
+    };
+    let { slots, members } = slotsOf(false);
+    let fits = fitStack(slots, width, size, TICK_PX, 0, false);
+    const short = fits.some((q, k) => q && (q.size < (text(members[k][0])?.font.size ?? size) - 1e-9 || width(q.lines[0], q.size) > q.room + 1e-9));
+    // Labels that do not fit keep the builder's squeeze to their panel (they never touch) unless panels with the same
+    // label can share one.
+    if (!short || members.length === slotsOf(true).members.length) continue;
+    ({ slots, members } = slotsOf(true));
+    fits = fitStack(slots, width, size, TICK_PX, 0, false);
+    fits.forEach((q, k) => {
+      const ms = members[k];
+      const t0 = text(ms[0]);
+      if (!q || !t0) return;
+      const at = labelOf.get(ms[0]) as number;
+      const y = (slots[k].top + slots[k].bottom) / 2;
+      out[at] = { ...t0, y: ms.length > 1 ? y : t0.y, font: { ...t0.font, size: Math.min(t0.font.size, q.size) }, maxWidth: Math.max(1, q.room) };
+      for (const j of ms.slice(1)) if (labelOf.has(j)) out[labelOf.get(j) as number] = null;
+    });
+  }
+  return out.filter((it): it is DisplayItem => it !== null);
 }
 
 /**

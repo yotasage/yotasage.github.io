@@ -8,6 +8,7 @@
 import { dnlBins, LIMIT_DASH, limitOf, range, residuals, resultsList, TICK_PX, type ResultsInput, type ResultsSeries } from '../../chart/results';
 import { breaksOf, frameOf, legendOf, notesOf, panelOf, pick, prefixed, SeriesSink, where, type PyExtras } from './common';
 import type { PyBand, PyBars, PyErrorbar, PyFigure, PyHline, PyLine, PyPanel, PyPoints, PyText, PyVline } from './types';
+import { carryTexts } from '../../plot/fitText';
 
 const finite = Number.isFinite;
 const LABEL = 10.5;
@@ -129,9 +130,10 @@ export function resultsSpec(input: ResultsInput, extra: PyExtras = {}): PyFigure
       const mark = cm.find((m) => m.code === s.stepCode[mc]);
       const bit = mark && w.carry ? ` (${w.carry(mark)})` : '';
       const right = s.stepCode[mc] > (main.x0 + main.x1) / 2;
+      const texts = carryTexts(w.majorCarry, s.stepPrev[mc], s.stepCode[mc], bit);
       const below = s.dnl[mc] < 0;
       sink.add<PyText>(p, 'major', { colour: th.accent }, {
-        kind: 'text', text: `${w.majorCarry} ${s.stepPrev[mc]}→${s.stepCode[mc]}${bit}`, x: s.stepCode[mc] + (right ? -0.35 : 0.35), y: 0, frame: 'data',
+        kind: 'text', text: texts[0], alt: texts.slice(1), x: s.stepCode[mc] + (right ? -0.35 : 0.35), y: 0, frame: 'data',
         dx: right ? -3 : 3, dy: below ? 4 : -4, ha: right ? 'right' : 'left', va: below ? 'bottom' : 'top', size: LABEL, bold: true,
       });
     }

@@ -11,6 +11,7 @@
 import { exp10 } from '../../plotter/ticks';
 import type { SetupLayout } from '../../plotter/exportPresets';
 import type { PyFigure, PyLegend, PyPanel, PySeries } from './pyspec/types';
+import { fitStack, type StackFit } from '../plot/fitText';
 
 /** The Default's tick text is its width over this (as python.ts, P6b-1). */
 const DEFAULT_TEXT_SHARE = 40;
@@ -201,6 +202,11 @@ export interface PanelPlan {
   yt: AxisTicks;
   xTicks: boolean;
   xLabel: boolean;
+  /** E4c: the y label's lines and size (fitText.ts' fitStack: never touching the next label of its column). */
+  yLab: StackFit | null;
+  /** E4c: the colour bar's label is written (it is no longer than the bar), and its end labels hang outside its ends. */
+  barLabel: boolean;
+  barOut: boolean;
 }
 
 export interface LegendPlan {
@@ -346,8 +352,19 @@ export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
         p, c, xTicks, xLabel: p.xLabel !== null,
         xt: axisTicks(p, 'x', g ? g.box.w : (W * 0.75) / cols, S),
         yt: axisTicks(p, 'y', g ? g.box.h : (H * 0.6) / rows, S),
+        yLab: (p.yLabel ? { lines: [p.yLabel], size: S.ls, room: Infinity } : null) as StackFit | null,
+        barLabel: false,
+        barOut: false,
       };
     });
+    // E4c: with the first pass's boxes, each column's y labels fitted to their rooms (as Python's fit_labels).
+    if (guess) {
+      for (let col = 0; col < cols; col++) {
+        const idx = plans.map((q, i) => i).filter((i) => plans[i].c.col === col).sort((a, b) => guess[b].box.y - guess[a].box.y);
+        const fits = fitStack(idx.map((i) => ({ top: H - guess[i].box.y - guess[i].box.h, bottom: H - guess[i].box.y, text: plans[i].p.yLabel ?? '' })), textWidth, S.ls, S.fs);
+        idx.forEach((i, j) => (plans[i].yLab = fits[j]));
+      }
+    }
     const left = new Array<number>(cols).fill(edge);
     const bottom = new Array<number>(rows).fill(0);
     const top = new Array<number>(rows).fill(0);
@@ -355,7 +372,7 @@ export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
     for (const q of plans) {
       const { p, c } = q;
       const yw = Math.max(0, ...q.yt.text.map((t) => (q.yt.log && !q.yt.explicit ? textWidth('10', S.fs) + textWidth(t.slice(2), 0.7 * S.fs) : textWidth(t, S.fs))));
-      left[c.col] = Math.max(left[c.col], edge + (p.yLabel ? 1.25 * S.ls + 0.3 * S.ls : 0) + yw + 0.4 * S.fs + tickOut);
+      left[c.col] = Math.max(left[c.col], edge + (q.yLab ? 1.25 * q.yLab.lines.length * q.yLab.size + 0.3 * S.ls : 0) + yw + 0.4 * S.fs + tickOut);
       const xh = q.xTicks ? tickOut + 0.4 * S.fs + (q.xt.log && !q.xt.explicit ? 1.35 : 1.0) * S.fs : 0;
       const last = c.row === rows - 1;
       bottom[c.row] = Math.max(bottom[c.row], xh + (q.xLabel ? 0.35 * S.ls + 1.2 * S.ls : 0) + (last ? edge : q.xTicks ? 0.5 * S.fs : 0.6 * S.fs));
@@ -363,7 +380,14 @@ export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
       const lastLabel = q.xTicks && q.xt.text.length ? textWidth(q.xt.text[q.xt.text.length - 1], S.fs) / 2 : 0;
       let r = edge + lastLabel;
       const mesh = p.series.find((s) => s.kind === 'mesh');
-      if (mesh && mesh.kind === 'mesh') r = Math.max(r, edge + bar.gap + bar.w + tickOut + 0.4 * S.fs + Math.max(...mesh.bar.ticks.map((t) => textWidth(barTick(t), S.fs))) + (mesh.bar.label ? 1.5 * S.ls : 0));
+      if (mesh && mesh.kind === 'mesh') {
+        // E4c: the bar's label only when it is no longer than the bar (as Python's mesh), its two end labels outside
+        // its ends when they would come near each other centred on them.
+        const h = guess ? guess[plans.indexOf(q)].box.h : Infinity;
+        q.barLabel = !!mesh.bar.label && textWidth(mesh.bar.label, S.ls) <= h;
+        q.barOut = mesh.bar.ticks.length === 2 && h < 3 * S.fs;
+        r = Math.max(r, edge + bar.gap + bar.w + tickOut + 0.4 * S.fs + Math.max(...mesh.bar.ticks.map((t) => textWidth(barTick(t), S.fs))) + (q.barLabel ? 1.5 * S.ls : 0));
+      }
       if (c.col + (c.colSpan ?? 1) === cols) right = Math.max(right, r);
     }
     if (look?.title) top[0] += 1.5 * 12 * (look.titleScale ?? 1) * S.k;
@@ -395,7 +419,7 @@ export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
       const span = q.c.colSpan ?? 1;
       const end = q.c.col + span - 1;
       const w = colX[end] + colW - colX[q.c.col];
-      return { p: q.p, xt: q.xt, yt: q.yt, xTicks: q.xTicks, xLabel: q.xLabel, box: { x: colX[q.c.col], y: rowY[q.c.row], w, h: rowH[q.c.row] } };
+      return { p: q.p, xt: q.xt, yt: q.yt, xTicks: q.xTicks, xLabel: q.xLabel, yLab: q.yLab, barLabel: q.barLabel, barOut: q.barOut, box: { x: colX[q.c.col], y: rowY[q.c.row], w, h: rowH[q.c.row] } };
     });
   };
   const twice = (above: number, extra: { right: number; below: number }) => layout(above, layout(above, null, extra), extra);

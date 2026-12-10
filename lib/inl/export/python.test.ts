@@ -81,7 +81,7 @@ test('P6b-1: helpers only where used, the grid of the pair side by side, the leg
   const inl = pythonScript(inlSpec(), presetSetup('ieee-single')).script;
   assert.ok(!inl.includes('def mesh(') && !inl.includes('class Clock'));
   const has = (script: string, ...parts: string[]) => parts.forEach((p) => assert.ok(script.includes(p), p));
-  has(inl, '\nDATA = {"s', '\nLEGEND = place_legend(ax_main, handles, labels, "best")\n', '\nPANELS = [ax_main]\n', '\nfit_labels()\n');
+  has(inl, '\nDATA = {"s', '\nLEGEND = place_legend(ax_main, handles, labels, "best")\n', '\nPANELS = [ax_main]\n', '\nfit_labels(');
   const runs = pythonScript(spec('compare-runs-overlay'), presetSetup('ieee-single')).script;
   has(runs, '\ndef mesh(', '\nmesh(\n    ax_map,\n', 'ax_map.set_yticks(');
   const side = pythonScript(spec('compare-pair-side'), presetSetup('ieee-single')).script;

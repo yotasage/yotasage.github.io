@@ -62,7 +62,7 @@ const KEYWORDS = new Set(
   'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield'.split(' ')
 );
 /** Names the script itself uses. */
-const RESERVED = new Set(['np', 'plt', 'ticker', 'os', 'fig', 'axs', 'gs', 'matplotlib', 'HERE', 'DPI', 'W_IN', 'H_IN', 'D', 'split', 'si', 'tag', 'read_data', 'handles', 'labels', 'eb', 'a', 'b', 'v', 'h', 'l', 'mesh', 'clock', 'seconds', 'points_of', 'drawn_points', 'covers', 'place_legend']);
+const RESERVED = new Set(['np', 'plt', 'ticker', 'os', 'fig', 'axs', 'gs', 'matplotlib', 'HERE', 'DPI', 'W_IN', 'H_IN', 'D', 'split', 'si', 'tag', 'read_data', 'handles', 'labels', 'eb', 'a', 'b', 'v', 'h', 'l', 'mesh', 'clock', 'seconds', 'points_of', 'drawn_points', 'covers', 'place_legend', 'FIT', 'fit_note', 'fit_labels', 't', 'alts']);
 
 /** A Python identifier from an id (`stepCode` → `step_code`, `poly:2` → `poly_2`). */
 export function pyName(id: string): string {
@@ -301,7 +301,9 @@ function seriesLines(D: DataSet, s: PySeries, ax: string, S: Scale): string[] {
     case 'text': {
       const coords = s.frame === 'axes' ? ['xycoords="axes fraction"'] : s.frame === 'xdata' ? [`xycoords=${ax}.get_xaxis_transform()`] : [];
       const off = s.dx || s.dy ? [`xytext=(${r4((s.dx ?? 0) * S.k)}, ${r4((s.dy ?? 0) * S.k)})`, 'textcoords="offset points"'] : [];
-      L.push(call(`${ax}.annotate`, [pyText(s.text), `(${pyNum(s.x)}, ${pyNum(s.y)})`, ...coords, ...off, `ha=${pyStr(s.ha)}`, `va=${pyStr(s.va)}`, `fontsize=${r4(s.size * S.k)}`, ...(s.bold ? ['fontweight="bold"'] : []), ...kw(s.look, S), gidKw(s)]));
+      const note = call(`${ax}.annotate`, [pyText(s.text), `(${pyNum(s.x)}, ${pyNum(s.y)})`, ...coords, ...off, `ha=${pyStr(s.ha)}`, `va=${pyStr(s.va)}`, `fontsize=${r4(s.size * S.k)}`, ...(s.bold ? ['fontweight="bold"'] : []), ...kw(s.look, S), gidKw(s)]);
+      // E4c: fit_note puts it on the other side of its point, or a shorter form, when it runs out of its panel.
+      L.push(s.alt?.length ? `FIT.append((${note}, [${s.alt.map(pyText).join(', ')}]))` : note);
       break;
     }
   }
@@ -444,6 +446,8 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
   const look = fig.look;
   // E3: the figure's title over everything, a legend above the panels under it (constrained layout).
   if (look?.title) body.push(`fig.suptitle(${pyText(look.title)}, fontsize=${r4(12 * (look.titleScale ?? 1) * k)})`);
+  const fits = fig.panels.some((p) => p.series.some((s) => s.kind === 'text' && !!s.alt?.length));
+  if (fits) body.push('FIT = []');
   for (const p of fig.panels) {
     const ax = axName.get(p.id) as string;
     body.push('', `# Panel ${p.id.replace(/[^A-Za-z0-9_:-]/g, '')}`);
@@ -456,7 +460,7 @@ function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): Pytho
     if (ax) body.push(...noteLines(nt, i, ax, S, th.plot));
   });
   const legendAx = fig.legend ? fig.panels.findIndex((p) => p.id === fig.legend!.panel) : -1;
-  body.push('', 'fit_labels()', 'LEGEND = None');
+  body.push('', `fit_labels(${r4(fig.tickSize * k)})`, ...(fits ? ['for t, alts in FIT:', '    fit_note(t, alts)'] : []), 'LEGEND = None');
   if (fig.legend && legendAx >= 0) {
     const lg = fig.legend;
     const outside = lg.loc === 'outside right' || lg.loc === 'below';
