@@ -19,7 +19,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './lib.mjs';
-import { idle, launchBrowser, openMenu, ROUTE, startExample, startSite } from './ui-lib.mjs';
+import { closeExport, EXPORT_DIALOG, EXPORT_FORMAT, idle, launchBrowser, openExport, ROUTE, startExample, startSite } from './ui-lib.mjs';
 import { perfFixtures } from './fixtures/perf.mjs';
 import {
   PERF_INIT, drivePan, driveHover, driveTouchPan, firstLoadJs, frameStats, longTasks, mainThreadBusy, median, memoryNow, ms, now, q, settledAfter,
@@ -133,18 +133,31 @@ async function noiseWelch(page, k) {
   await ensure(page, '#fft-w-seg', k);
 }
 
-/** Clicks an export button and waits for its download: `{ ms, task }` (page clock, click to download). */
-async function exportTimed(page, label) {
-  // U1c-2b: the figure exports sit in the toolbar's Export menu, opened before the clock starts.
-  await openMenu(page, 'fft-export-menu');
+/**
+ * Saves the figure as `label` (a format id or the old menu's label) and waits for its download: `{ ms, task }` (page
+ * clock, Download pressed to the file). E1d-1: through the Export dialog, opened, at `preset` when given (a preset id of
+ * lib/plotter/exportPresets.ts, chosen in its setup) and with the format and the preview ready before the clock
+ * starts; closed after the file.
+ */
+async function exportTimed(page, label, preset) {
+  const fmt = EXPORT_FORMAT[label] ?? label;
+  await openExport(page);
+  if (preset && (await page.locator(EXPORT_DIALOG).getAttribute('data-preset')) !== preset) {
+    await page.locator('#export-size-preset').selectOption(preset);
+    await page.waitForSelector(`${EXPORT_DIALOG}[data-preset="${preset}"][data-figure=ready]`, { timeout: 60_000 });
+  }
+  await page.locator(`[data-testid=fft-export-fmt-${fmt}]`).click();
+  await page.waitForSelector(`${EXPORT_DIALOG}[data-preview=ready]`, { timeout: 60_000 });
+  await page.waitForTimeout(100);
   const { out, busy } = await mainThreadBusy(page, async () => {
     const t0 = await now(page);
-    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 120_000 }), page.locator('[data-testid=fft-export-menu-panel]').getByRole('button', { name: label, exact: true }).click()]);
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 120_000 }), page.locator('[data-testid=fft-export-download]').click()]);
     const t1 = await now(page);
     await dl.delete().catch(() => {});
     return { t0, t1 };
   });
   const lt = await longTasks(page, out.t0, out.t1);
+  await closeExport(page);
   return { ms: out.t1 - out.t0, task: lt.max, busy, t0: out.t0, t1: out.t1 };
 }
 
@@ -399,14 +412,21 @@ const ROWS = [
     },
   },
   {
-    id: 'B-EXPORT', fixture: 'tone 2^20, DFT', budget: '≤ 1 s, off the main thread', key: 'ms',
+    id: 'B-EXPORT', fixture: 'tone 2^20, DFT; Default and IEEE + STIX', budget: '≤ 1 s, no task > 50 ms', key: 'ms',
     judge: (v) => v.ms <= 1000 && v.task <= 50,
-    show: (v) => `SVG ${ms(v.svg)} (main thread ${ms(v.svgBusy)}, longest task ${ms(v.svgTask)}), PDF ${ms(v.pdf)} (main thread ${ms(v.pdfBusy)}, longest task ${ms(v.pdfTask)}); on the main thread, at the fixed export size (no 1600 px option)`,
+    show: (v) => `Default: SVG ${ms(v.svg)} (task ${ms(v.svgTask)}), PDF ${ms(v.pdf)} (task ${ms(v.pdfTask)}); IEEE one column with STIX Two (its first export): PDF ${ms(v.ieeePdf)} (task ${ms(v.ieeePdfTask)}), SVG ${ms(v.ieeeSvg)} (task ${ms(v.ieeeSvgTask)}), PNG 600 dpi ${ms(v.ieeePng)} (task ${ms(v.ieeePngTask)}); on the page in slices, through the Export dialog (E1d-1)`,
     async measure() {
       const { page } = await tonePage();
-      const s = await exportTimed(page, 'SVG');
-      const d = await exportTimed(page, 'Vector PDF');
-      return { ms: Math.max(s.ms, d.ms), task: Math.max(s.task, d.task), svg: s.ms, pdf: d.ms, svgTask: s.task, pdfTask: d.task, svgBusy: s.busy, pdfBusy: d.busy };
+      const s = await exportTimed(page, 'svg', 'screen');
+      const d = await exportTimed(page, 'pdf');
+      const ip = await exportTimed(page, 'pdf', 'ieee-single');
+      const is = await exportTimed(page, 'svg');
+      const ig = await exportTimed(page, 'png');
+      const all = [s, d, ip, is, ig];
+      return {
+        ms: Math.max(...all.map((x) => x.ms)), task: Math.max(...all.map((x) => x.task)), svg: s.ms, pdf: d.ms, svgTask: s.task, pdfTask: d.task,
+        ieeePdf: ip.ms, ieeePdfTask: ip.task, ieeeSvg: is.ms, ieeeSvgTask: is.task, ieeePng: ig.ms, ieeePngTask: ig.task,
+      };
     },
   },
   {

@@ -254,10 +254,40 @@ export async function phoneView(page, id) {
   await page.locator(`[data-testid=fft-plot-tab-${id}]`).click();
 }
 
-/** Presses the figure export `label` ("SVG", "Vector PDF", …) in the toolbar's Export menu (U1c-2b). */
-export async function exportFigure(page, label) {
-  await openMenu(page, 'fft-export-menu');
-  await page.locator('[data-testid=fft-export-menu-panel]').getByRole('button', { name: label, exact: true }).click();
+// --- the Export dialog (E1d-1) ------------------------------------------------------------------------------------
+/** The dialog's format of a label the areas used with the old Export menu ("SVG", "Vector PDF", …), or the format itself. */
+export const EXPORT_FORMAT = { 'PNG (300 dpi)': 'png', PNG: 'png', SVG: 'svg', 'Vector PDF': 'pdf', 'Publication bundle': 'bundle', 'TikZ (.tex)': 'tikz', TikZ: 'tikz', 'Matplotlib (.zip)': 'mpl', 'Matplotlib ZIP': 'mpl' };
+export const EXPORT_DIALOG = '[data-testid=fft-export-dialog]';
+
+/** Opens the Export dialog with the toolbar's Export button (on a phone in More) unless it is open; waits for its figure. */
+export async function openExport(page) {
+  if (!(await page.locator(EXPORT_DIALOG).count())) {
+    const btn = page.locator('[data-testid=fft-export-open]');
+    if (!(await btn.isVisible()) && (await page.locator('[data-testid=fft-phone-more]').isVisible())) await openMore(page);
+    await btn.click();
+  }
+  await page.waitForSelector(`${EXPORT_DIALOG}[data-figure=ready]`, { timeout: 60_000 });
+}
+
+/** Closes the Export dialog with its close button (when open) and waits until it is gone. */
+export async function closeExport(page) {
+  if (!(await page.locator(EXPORT_DIALOG).count())) return;
+  await page.locator('[data-testid=fft-export-close]').click();
+  await page.waitForSelector(EXPORT_DIALOG, { state: 'detached', timeout: 10_000 });
+}
+
+/**
+ * Saves the figure as `label` ("SVG", "Vector PDF", … or a format id: png, svg, pdf, bundle, tikz, mpl) through the
+ * Export dialog (E1d-1, in place of U1c-2b's menu): opens it, picks the format, presses Download, waits for the file,
+ * and closes the dialog (`keep` leaves it open). Returns the download.
+ */
+export async function exportFigure(page, label, { keep = false } = {}) {
+  const fmt = EXPORT_FORMAT[label] ?? label;
+  await openExport(page);
+  await page.locator(`[data-testid=fft-export-fmt-${fmt}]`).click();
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 120_000 }), page.locator('[data-testid=fft-export-download]').click()]);
+  if (!keep) await closeExport(page);
+  return dl;
 }
 
 /** The option texts of the setup's list with test id `id` (opens it, reads them, closes it with Escape). */

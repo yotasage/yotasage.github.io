@@ -1,6 +1,6 @@
 // Area `onehome` of `npm run ui` (U1c-2c, after the plotter's ui-onehome.mjs; milestones.md U1c "Done when": every
 // setting reachable, every setting and metric in one place). The Analyzer at 1440×900 with both panels and the dock
-// open and every setup section expanded is walked: each plot view, the Show and Export menus, each dock tab, Paste
+// open and every setup section expanded is walked: each plot view, the Show menu (E1d-1: Export opens a dialog), each dock tab, Paste
 // data, and the settings that ask for more fields (Welch, CZT, the windows with a parameter, single-ended, a record that
 // needs resampling), each undone after. Every visible control in the shell is listed by test id, element id or
 // accessible name with its place (title bar, toolbar, a menu, a setup section, Results, the dock, the status line), and
@@ -72,7 +72,7 @@ const HOMES = [
 /** In the page: every visible control inside the shell as [key, place]; with `active` (U6b-1's keyboard walk) only the
  *  element that has the focus, wherever it is, by the same rule. */
 export function controlsInPage(active = false) {
-  const PLACES = { 'fft-show-menu-panel': 'Show menu', 'fft-export-menu-panel': 'Export menu', 'fft-results-list': 'Results list', 'fft-checks': 'Checks',
+  const PLACES = { 'fft-show-menu-panel': 'Show menu', 'fft-results-list': 'Results list', 'fft-checks': 'Checks',
     'fft-results-pane': 'Results', 'fft-dock': 'Dock', 'fft-toolbar-row': 'Toolbar', 'fft-status-line': 'Status line', 'fft-title-bar': 'Title bar',
     'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-legend': 'Plot legend', 'fft-compare': 'Dock: Compare', 'fft-cursors-tab': 'Dock: Cursors', 'fft-markers-tab': 'Dock: Markers', 'fft-chips': 'Plot chips', 'fft-strip': 'Headline strip', 'fft-theory': 'Theory' };
   const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
@@ -192,7 +192,8 @@ async function walk(page) {
     await page.locator(`[data-testid=fft-plot-tab-${v}]`).click();
     await page.waitForTimeout(150);
     await take(`view ${v}`);
-    for (const m of v === 'spectrum' ? ['fft-show-menu', 'fft-export-menu'] : ['fft-export-menu']) {
+    // E1d-1: Export is a button that opens the Export dialog (its controls join the inventory in E1d-2).
+    for (const m of v === 'spectrum' ? ['fft-show-menu'] : []) {
       await openMenu(page, m);
       await take(`view ${v}, ${m}`);
       await closeMenus(page);
@@ -282,7 +283,7 @@ async function reach(page, controls, seen) {
   for (const id of await page.evaluate(() => [...document.querySelectorAll('[data-testid^=fft-setup-toggle-][aria-expanded=false]')].map((b) => b.dataset.testid))) {
     openers.push([id, (p) => p.locator(`[data-testid=${id}]`).click(), (p) => p.locator(`[data-testid=${id}]`).click()]);
   }
-  openers.push(['fft-show-menu', (p) => openMenu(p, 'fft-show-menu'), closeMenus], ['fft-export-menu', (p) => openMenu(p, 'fft-export-menu'), closeMenus]);
+  openers.push(['fft-show-menu', (p) => openMenu(p, 'fft-show-menu'), closeMenus]);
   openers.push(['fft-toggle-dock', (p) => p.locator('[data-testid=fft-toggle-dock]').click(), (p) => p.locator('[data-testid=fft-toggle-dock]').click()]);
   // The closed dock's tabs on the status line open it at their tab (U1c-3a: Compare's toggle and exports).
   for (const d of DOCK_TABS) openers.push([`fft-status-tab-${d}`, (p) => p.locator(`[data-testid=fft-status-tab-${d}]`).click(), (p) => p.locator('[data-testid=fft-toggle-dock]').click()]);

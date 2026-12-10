@@ -176,7 +176,7 @@ Every key the plotter binds means the same here where the FFT has that action; t
 | Key | Action |
 |---|---|
 | Mod+O, Mod+V | open, paste |
-| Mod+E | Export: opens the Export menu with the focus on its first item (until E1's dialog; the plotter's key; was E here) |
+| Mod+E | Export: opens the Export dialog with the focus in it, as the toolbar's Export button and the palette's Export do (E1d-1; the plotter's key; was E here, then the Export menu) |
 | Mod+Z, Mod+Shift+Z / Mod+Y | undo, redo (held: repeats) |
 | Delete, Backspace | remove the selected note, then the selected marker, then the active cursor |
 | R / B, Shift+B | Fit / zoom Back, Forward |

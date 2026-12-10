@@ -1,8 +1,9 @@
 // The plot stage: the plot drawn through the plotter's scene (U2a-3a: lib/fft/plot/scene.ts through ./useScene), its
-// toolbar part (PlotToolbar, a portal into the shell's toolbar row), the view bar, the Export menu, the readout on the
+// toolbar part (PlotToolbar, a portal into the shell's toolbar row), the view bar, the Export button (E1d-1: it opens
+// the Export dialog, ./export/ExportButton), the readout on the
 // status line and the Window figures in the dock (U1c-2b); the Compare overlays on the Spectrum view (U1c-3a). U2b-2
 // (P49): split by concern — the size (./usePlotSize), the gestures (./usePlotView, ./usePlotPointer, ./usePlotKeys),
-// the hover outside React (./usePlotHover), the legend (./PlotLegend), the view bar and the exports (./PlotExports);
+// the hover outside React (./usePlotHover), the legend (./PlotLegend), the view bar and the Export button;
 // this file builds the scene for the view and draws it. U3c: the pinned markers (./usePlotMarkers) and the
 // band chips (./PlotChips; X2d-1: the automatic choices' chips at the lower right, ./AutoChips through ./lazy; U4d-1: the headline figures are the strip above the plot, ./HeadlineStrip). U8c-2 (D42): the
 // callouts' grip (lib/fft/plot/labelMarks.ts `labelGrip`, in the scene chunk) and `data-labels` for the harness. U8d-2a
@@ -16,7 +17,7 @@ import { useStore } from './fftStore';
 import { usePlotScene } from './usePlotScene';
 import PlotViewBar from './PlotViewBar';
 import PlotLegend from './PlotLegend';
-import PlotExports from './PlotExports';
+import ExportButton from './export/ExportButton';
 import { usePlotView, type PlotViewApi, type ViewPainter } from './usePlotView';
 import { usePlotHover, type HoverSource } from './usePlotHover';
 import { usePlotCursors, type CursorSource } from './usePlotCursors';
@@ -326,7 +327,7 @@ export default function PlotStage(props: PlotStageProps) {
 
         <div className={`${styles.plotFooter} ${hosts?.readout && hosts.exports ? styles.footerMoved : ''}`}>
           {into(hosts?.readout, <div ref={hover.readoutRef} className={styles.cursorReadout} data-testid="fft-readout" />)}
-          {into(hosts?.exports, <PlotExports result={result} view={view} words={words} plotTheme={plotTheme} plotTab={plotTab} />)}
+          {into(hosts?.exports, <ExportButton result={result} view={view} words={words} plotTheme={plotTheme} plotTab={plotTab} />)}
         </div>
       </section>
     </>

@@ -87,7 +87,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
 - [FftShell.tsx](../../components/Fft/FftShell.tsx) (11.5, U1c-1, design.md §3; U5a: the phone, see modules-page-phone.md): the studio shell on the plotter's
   `useShellLayout(panels, FFT_SHELL)`: `fft-shell` (the analysis `data-*` FftTool passes as `data`, plus `data-mode`
   wide/medium/narrow/phone, `data-left-open`, `data-right-open`, `data-dock-open`), FftTitleBar, the
-  notes row, the toolbar row `fft-toolbar-row` (`fft-toggle-left`, the plot's part (PlotToolbar) and the Export menu
+  notes row, the toolbar row `fft-toolbar-row` (`fft-toggle-left`, the plot's part (PlotToolbar) and the Export button (E1d-1)
   through portals, X2b-2's `.endGroup` (gap 1 px, the plotter's end group) with `UndoRedo` and the Keyboard shortcuts
   button `fft-open-shortcuts` (`.helpBtn`, `aria-keyshortcuts` and tooltip from `keyAttrs('help.shortcuts')`; on a phone
   PhoneTopBar's `help`, last in More), `fft-toggle-right`; one row of 40 px from 1280 px, U1c-2b; X2b-2: the sheet's
@@ -115,7 +115,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
 - [ToolbarMenu.tsx](../../components/Fft/ToolbarMenu.tsx) (2.3, U1c-2b): a toolbar button with a panel under it (a
   disclosure, so its items stay buttons and checkboxes): `aria-expanded`, the panel `<testId>-panel`, closes on Escape
   (focus back on the button), a press outside, and with `closeOnPick` after an item's button; `alignEnd`. X2b-1b:
-  `keyId` (PlotExports: `file.export`, Mod+E) opens it with the focus on its first item, its keys in the button's
+  `keyId` (until E1d-1 the Export menu's `file.export`, Mod+E; now no menu uses it) opens it with the focus on its first item, its keys in the button's
   tooltip and `aria-keyshortcuts`. X2b-1a: its
   wrap is `data-own-keys` while open, so the page's plain keys leave it alone (lib/fft/keys.ts `OWN_KEYS`).
 - [FftTitleBar.tsx](../../components/Fft/FftTitleBar.tsx) (4.9, U1c-1; U7, D40: the Theory button went for the tabs): `fft-title-bar`, as the plotter's: skip link

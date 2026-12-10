@@ -3,7 +3,7 @@
 // 1. axe-core (harness only, MPL-2.0, never served; U7b: the Theory tab without a landmark violation) in every state of the screenshot matrix (shots-states.mjs: each
 //    built state at 390, 1024 and 1440 in Light, Dark and High Contrast, and at 1440 Light in Norwegian) and in the
 //    states the matrix has no shot of: Customize…, a tile's menu, the meter view (with a pass and a fail limit), the
-//    strip with those limits and collapsed to its tab, the Show and Export menus, the open dock, and on a phone the Data & Setup and Results sheets and More. A serious or critical violation fails its
+//    strip with those limits and collapsed to its tab, the Show menu (E1d-1: Export is a dialog, scanned from E1d-2), the open dock, and on a phone the Data & Setup and Results sheets and More. A serious or critical violation fails its
 //    state's row; colour contrast (U6b-2a) is a check over every scan in each theme with every failing pair in
 //    out/a11y-contrast.json (ui-contrast.mjs), and the moderate and minor ones are a NOTE by rule.
 //    Four lanes (the three themes and Norwegian) run side by side, each scan in a fresh context, as shots.mjs does.
@@ -12,8 +12,8 @@
 //    outline or box shadow, or its parent's for a :focus-within ring) at 3:1 or more against what it is drawn on
 //    (U6b-2a, ringMeasure in ui-contrast.mjs) and the regions in ux.md §9's order (title bar,
 //    toolbar, Data & Setup, headline strip, plot, Results, dock, status line); a tab list's tabs by the arrow keys. Then
-//    the states of the onehome inventory reached by keys only (each view chosen with the arrows and Enter, the Show and
-//    Export menus opened with Enter, each dock tab by the arrows, the Theory tab, Paste data, the settings that ask
+//    the states of the onehome inventory reached by keys only (each view chosen with the arrows and Enter, the Show
+//    menu opened with Enter, each dock tab by the arrows, the Theory tab, Paste data, the settings that ask
 //    for more fields chosen in their lists by keys, undone with Ctrl+Z): every control of the inventory is reached.
 // 3. The plot: one tab stop with role, name and text alternative (the tone, the rail's headline rows exactly, the
 //    harmonics; renewed for another dataset), the arrow keys moving cursor A one bin and Shift ten, and the polite live
@@ -145,7 +145,6 @@ const EXTRA = {
   limits: { marks: true, run: withLimits },
   'strip-collapsed': { marks: true, run: collapsedWithLimits },
   'show-menu': { run: (page) => phoneMenu(page, 'fft-show-menu') },
-  'export-menu': { run: (page) => phoneMenu(page, 'fft-export-menu') },
   'dock-open': {
     run: async (page) => {
       await jsClick(page, '[data-testid=fft-toggle-dock]');
@@ -440,7 +439,8 @@ async function walkInventory(browser, base) {
         await idle(page);
       }
       await tabWalk(page, `view ${v}`, reached, { fromTop: true });
-      for (const m of v === 'spectrum' ? ['fft-show-menu', 'fft-export-menu'] : ['fft-export-menu']) {
+      // E1d-1: Export is a button opening the Export dialog (its scan and walk are E1d-2's).
+      for (const m of v === 'spectrum' ? ['fft-show-menu'] : []) {
         await press(page, `[data-testid=${m}]`);
         await page.waitForSelector(`[data-testid=${m}-panel]`, { timeout: 3000 });
         await tabWalk(page, `view ${v}, ${m}`, reached, { inside: (f) => f.region === 'toolbar', max: 40 });

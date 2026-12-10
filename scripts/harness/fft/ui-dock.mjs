@@ -4,9 +4,9 @@
 // (ys.fft.dock.v1, a damaged value gives Harmonics); the Window view opens the dock at its figures. Results is one list
 // at its first-visit width (≤ 220 px) with every figure of merit and its "i" button, no row wider than the pane, no
 // label over two lines, nothing cut, in English and Norwegian. The toolbar row is one row at 1440, 1365 (U8d-2b) and 1280 px on every
-// plot view in both languages, and the Export menu holds every figure format. U1c-3b: at 390×844 each dock tab's content
+// plot view in both languages, and the Export dialog (E1d-1; was the Export menu) holds every figure format. U1c-3b: at 390×844 each dock tab's content
 // in the stacked dock is at least 120 px tall and visible (it was 16 px under the status line after U1c-2b).
-import { check, closeArea, idle, openArea, openMenu, openSheet, shot, stored, waitFor } from './ui-lib.mjs';
+import { check, closeArea, exportFigure, idle, openArea, openExport, openSheet, shot, stored, waitFor } from './ui-lib.mjs';
 
 const A = 'dock';
 const VIEW = { width: 1440, height: 900 };
@@ -143,9 +143,9 @@ const toolbarRow = (page) => page.evaluate(() => {
   return { h: Math.round(r.height), spread: Math.round(spread), over: row.scrollWidth > row.clientWidth + 1, n: items.length };
 });
 
-/** U8d-2b: the view bar's buttons and the Export menu's: how many, and the spread of their middles. */
+/** U8d-2b: the view bar's buttons and Export (E1d-1: the button that opens the dialog): how many, and the spread of their middles. */
 const viewBarRow = (page) => page.evaluate(() => {
-  const items = [...document.querySelectorAll('[data-testid=fft-view-bar] button, [data-testid=fft-export-menu]')].filter((e) => e.getBoundingClientRect().width > 0);
+  const items = [...document.querySelectorAll('[data-testid=fft-view-bar] button, [data-testid=fft-export-open]')].filter((e) => e.getBoundingClientRect().width > 0);
   const mids = items.map((e) => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; });
   return { vbN: items.length, vbSpread: Math.round(mids.length ? Math.max(...mids) - Math.min(...mids) : 99) };
 });
@@ -203,18 +203,19 @@ async function exportsMenu(browser, base) {
   const { context, page } = await openArea(browser, base, `${A}-export`, { viewport: VIEW, downloads: true });
   try {
     await page.waitForSelector('[data-testid=fft-plot] canvas');
-    await openMenu(page, 'fft-export-menu');
-    const items = await page.locator('[data-testid=fft-export-menu-panel] button').evaluateAll((bs) => bs.map((b) => `${b.dataset.testid}:${b.textContent.trim()}:${b.disabled ? 'off' : 'on'}`));
-    const want = ['png', 'svg', 'pdf', 'tikz', 'mpl'];
-    const listed = want.every((f) => items.some((i) => i.startsWith(`fft-export-${f}:`) && i.endsWith(':on')));
-    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.locator('[data-testid=fft-export-svg]').click()]);
-    const closed = (await page.locator('[data-testid=fft-export-menu]').getAttribute('aria-expanded')) === 'false';
-    await openMenu(page, 'fft-export-menu');
+    // E1d-1: the toolbar's Export opens the Export dialog, whose format grid holds every figure format.
+    await openExport(page);
+    const items = await page.locator('[data-testid^=fft-export-fmt-]').evaluateAll((bs) => bs.map((b) => `${b.dataset.testid}:${b.querySelector('span')?.textContent.trim()}:${b.disabled ? 'off' : 'on'}`));
+    const want = ['png', 'svg', 'pdf', 'bundle', 'tikz', 'mpl'];
+    const listed = want.every((f) => items.some((i) => i.startsWith(`fft-export-fmt-${f}:`) && i.endsWith(':on')));
+    const dl = await exportFigure(page, 'svg', { keep: true });
+    const open = (await page.locator('[data-testid=fft-export-dialog]').count()) === 1;
     await page.keyboard.press('Escape');
-    const esc = (await page.locator('[data-testid=fft-export-menu]').getAttribute('aria-expanded')) === 'false'
-      && (await page.evaluate(() => document.activeElement?.dataset.testid)) === 'fft-export-menu';
-    check(A, 'the Export menu holds every figure format; a pick saves and closes it, Escape closes it', listed && dl.suggestedFilename().endsWith('.svg') && closed && esc,
-      `${items.join(', ')}; saved ${dl.suggestedFilename()}, closed ${closed}, Escape ${esc}`);
+    await page.waitForSelector('[data-testid=fft-export-dialog]', { state: 'detached', timeout: 5000 }).catch(() => {});
+    const esc = (await page.locator('[data-testid=fft-export-dialog]').count()) === 0
+      && (await page.evaluate(() => document.activeElement?.dataset.testid)) === 'fft-export-open';
+    check(A, 'the Export dialog holds every figure format; Download saves and leaves it open, Escape closes it with the focus back on Export', listed && dl.suggestedFilename().endsWith('.svg') && open && esc,
+      `${items.join(', ')}; saved ${dl.suggestedFilename()}, still open ${open}, Escape ${esc}`);
     await dl.delete().catch(() => {});
   } finally {
     await closeArea(`${A}-export`, context, page);

@@ -83,6 +83,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
 - [lazy.tsx](../../components/Fft/lazy.tsx) (2.6, P2): `next/dynamic` parts loaded on first use: CompareDock (U1c-3a),
   TheoryView with TheoryPanel (U1c-3b, U7; `ExamplesGallery` and the info dialog's `KatexSpan` went), Coherent setup, Window figures;
   U7 (B-JS): PhoneTopBar, PhoneNav and SheetHead (below 768 px only) and LostNotice; `FftLazyLoading` after 150 ms (`fft-lazy-loading`).
+  E1d-1: `ExportDialog` (./export/ExportDialog.tsx, at its first opening; "Loading…" floating after 150 ms).
   U4d-1: `HeadlineStrip` (fetched at start by `preloadHeadlineStrip`, drawn with the first result; an empty `.hold` band of
   the strip's height until then) and `StripPopover` (on first use). U4d-2a: `StripSlot` (no box of its own; FftTool marks it
   `data-collapsed` so the `.hold` is the thin bar's height when the stored strip is collapsed). X1c: `ReadErrorCard`

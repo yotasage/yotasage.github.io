@@ -11,7 +11,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `ViewPainter` for the gestures (`paint(limits)` builds and draws a scene outside React and sets `data-drawn`,
   `data-xlim`, `data-ylim`, `data-zoomed`; `targets`: the tone (`tone.freqHz`, `spectrum.df`) and the band on the
   views with a frequency axis), "Drawing the plot…" (`fft-plot-busy`) after 150 ms while a spectrum waits for the
-  scene's chunk, PlotToolbar into the toolbar host, PlotViewBar and PlotExports into the exports host, the box
+  scene's chunk, PlotToolbar into the toolbar host, PlotViewBar and the Export button (E1d-1: export/ExportButton) into the exports host, the box
   (`fft-zoom-box`), the wheel hint (`fft-wheel-hint`), the hover overlay (`fft-hover`) and PlotLegend over the canvas,
   the readout element (`fft-readout`, written only by the hover) into the readout host, the Window figures in the
   dock's Window figures tab while it is shown (choosing the Window view opens it: `dock.show('window')`). `hosts`
@@ -59,12 +59,35 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   Compare dock), `win-at-f0` through the Show menu's toggle, others through `view.hidden` (`{ type: 'hideSeries' }`);
   one hidden through another home stays listed dimmed while the page is open. Shown when the view has more than one
   series or any is hidden. Styles in `styles/FftPlot.module.css`.
-- [PlotExports.tsx](../../components/Fft/PlotExports.tsx) (3.4, U2b-2; U3c: adds cursors A and B to the exported view): the figures' "Export ▾" menu (`fft-export-menu`,
-  items `fft-export-png|svg|pdf|tikz|mpl`; U2a-3b: the figure the page shows, its hidden series too, with the
-  figure's own legend, through lib/fft/plot/figureExport.ts loaded at the first save, written in 8 ms slices on the
-  page; E1 brings the Export dialog; E1a: figureExport takes a publication setup, which the menu does not pass, so
-  its files are as before, [notes-E1a.md](notes-E1a.md); E1b: and the conditions caption under the figure
-  (`exportFigureOf`'s `extras.caption`), which the menu does not pass either, [notes-E1b.md](notes-E1b.md)).
+- [export/ExportButton.tsx](../../components/Fft/export/ExportButton.tsx) (3.2, E1d-1, [notes-E1d-1.md](notes-E1d-1.md);
+  in place of U2b-2's PlotExports.tsx, the "Export ▾" menu, deleted): the toolbar's Export… (`fft-export-open`, the
+  plotter's primary look: FftPanels' `.menuBtn` with FftExport.module.css `.primary` and the download icon;
+  `aria-haspopup=dialog`, its keys from `keyAttrs('file.export')`) in the exports host (on a phone, More). It, Ctrl+E
+  (registers `file.export` with `useKeyActions`) and the palette's Export (the key's row, `runKey`) open the dialog:
+  the view is taken then (the page's view with `pageLegend: false`, the pinned markers, cursors A and B from the store
+  through `marksOn`/`gridOf`, U3c), the file name's default `<data>_<view>` (the menu's), and lazy.tsx `ExportDialog`
+  goes through a portal into `fft-shell` (the studio tokens' root; More's panel hides when its button is pressed).
+- [export/ExportDialog.tsx](../../components/Fft/export/ExportDialog.tsx) (17.6, E1d-1; its chunk with lib/fft/plot/figureExport.ts,
+  the plotter's writers, pdf-lib, fflate, fonts, ExportSetupFields and the words `fft.export.*` of lib/ui/i18n/fftExport.ts
+  and `plotter.export.*`, both registered here): `fft-export-dialog` (`role=dialog`, `aria-modal`; `data-format`,
+  `data-preset`, `data-figure` building|ready, `data-preview` drawing|ready, `data-preview-css` the preview's printed
+  width in CSS px, `data-labels-hidden` "n/m" marker labels without room) in styles/Plotter.module.css's modal,
+  field and format-grid classes (unchanged) plus FftExport.module.css (`.dialog`, `.wait`): the name `fft-export-name`;
+  the formats `fft-export-fmt-png|svg|pdf|bundle|tikz|mpl` (`aria-pressed`); the plotter's ExportSetupFields (imported
+  unchanged; `loadSetup`/`saveSetup` under `ys.plotter.exportSetup.v1`, shared with the plotter and the INL & DNL
+  analyser) for PNG, SVG, PDF and the bundle, a note `fft-export-code-note` for TikZ and Matplotlib (their own size);
+  the preview `fft-export-preview` (useHostExport.ts `useLatest` over `figurePreviewSteps(fig, setup, 96·dpr·ptPerUnit/72)`,
+  at most 2400 px a side, drawn at the printed width), `fft-export-dims` (size, text, `fft-export-png-size`),
+  `fft-export-dpi-capped`, `fft-export-no-room` (marker labels the layout hides: lib/fft/plot/figureLabels.ts sets
+  `showLabel: false`); the wait row `fft-export-wait` (`data-progress`, `data-left`, Cancel `fft-export-cancel`),
+  the status `fft-export-status` (`data-kind` ok|error); Copy PNG `fft-export-copy` (the promise in the
+  `ClipboardItem`), Download `fft-export-download`, close `fft-export-close`. The figure is `exportFigureOf(…,
+  exportLayout(setup))` a turn after the dialog is drawn and again only when the layout's size, text size or points per
+  unit change (`keyOf`); a DPI or line-width edit gives the same scene a new `layout`. Files are `figureFileSteps(fig,
+  fmt, name, setup)` through `runSliced` (8 ms slices), one at a time; each file and preview is a `fftWaits` wait (kind
+  `export`, the words as its `name`, FftWait.tsx shows them) with the writers' `reportProgress` share (`waited` points
+  `setProgressSink` at it around each step, at most one report per percent; a file's wait is cancellable).
+  useDialogFocus: focus in, Tab kept inside, Escape, back to what had it. No caption, parity note or phone sheet yet (E1d-2).
 - [commitCount.ts](../../components/Fft/commitCount.ts) (0.6, U2b-2): `useCommitCount(name)`, a test-only counter of
   React commits when the harness sets `window.__fft = { commits: {} }` (PlotStage, PlotLegend, FftTool count).
 - [usePlotView.ts](../../components/Fft/usePlotView.ts) (12.6, U2b-1, [notes-U2b-1.md](notes-U2b-1.md)): zoom and pan

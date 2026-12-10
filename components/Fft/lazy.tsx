@@ -1,7 +1,7 @@
 /**
  * The parts of the FFT tool that the first view does not draw (P2, as the plotter's P5), loaded on first use with
  * `next/dynamic`: the Compare dock tab, the Theory tab's view and content (U1c-3b, U7), the Coherent setup panel, the Window
- * figures, the headline strip's Customize… panel and tile menu (U4d-1), the Markers tab's table (U8b). While a chunk arrives for more than 150 ms (the site's waits rule), a
+ * figures, the headline strip's Customize… panel and tile menu (U4d-1), the Markers tab's table (U8b), the Export dialog (E1d-1). While a chunk arrives for more than 150 ms (the site's waits rule), a
  * small "Loading…" shows in its place.
  *
  * With "module": "node16", TypeScript takes the site's files for CommonJS and wants a file extension in `import()`
@@ -28,6 +28,7 @@ import type ReadErrorCardComponent from './start/ReadErrorCard';
 import type KeySheetComponent from './KeySheet';
 import type * as FftCommandsModule from './fftCommands';
 import type AutoChipsComponent from './AutoChips';
+import type ExportDialogComponent from './export/ExportDialog';
 import { fftWaits } from '../../lib/fft/waits';
 import strip from '../../styles/FftStrip.module.css';
 
@@ -165,6 +166,16 @@ export const AutoChips = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./AutoChips') as Promise<{ default: typeof AutoChipsComponent }>,
   { ssr: false, loading: () => null },
+);
+
+/**
+ * E1d-1: the Export dialog (./export/ExportDialog.tsx) with the plotter's writers, pdf-lib, fflate, the setup fields
+ * and the words, loaded at its first opening (the toolbar's Export, Ctrl+E, the palette); "Loading…" after 150 ms.
+ */
+export const ExportDialog = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./export/ExportDialog') as Promise<{ default: typeof ExportDialogComponent }>,
+  { ssr: false, loading: () => <FftLazyLoading float /> },
 );
 
 /** X2b-2: the palette's builder (./fftCommands.ts) once loaded, else null; fetched when the page is idle. */

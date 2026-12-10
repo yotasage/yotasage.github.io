@@ -1,0 +1,60 @@
+/* E1d-1: what the FFT tool's Export (components/Fft/export/) needs besides the plotter's modal, field and format-grid
+   classes (styles/Plotter.module.css, imported unchanged): the toolbar button in the plotter's primary look
+   (PlotterToolbar.module.css `.primary`, over FftPanels' `.menuBtn`) with its word where the row has room, the dialog without a focus ring of its own (it
+   takes the focus only to hand it on, as the FFT's other dialogs), and the dialog's wait row. */
+
+.primary,
+.primary:hover:not(:disabled) {
+  background: var(--pl-accent);
+  border-color: var(--pl-accent);
+  color: var(--pl-accent-ink);
+}
+
+/* The button's word only where the toolbar row has room (the plotter's `.wideText`, there from a 1240 px toolbar): from
+   1400 px, so the row stays one line at 1280 and 1365 px (area `dock`), and always in the phone's More. */
+.wideText {
+  display: none;
+}
+
+@media (min-width: 1400px) {
+  .wideText {
+    display: inline;
+  }
+}
+
+[data-testid='fft-phone-more-panel'] .wideText {
+  display: inline;
+}
+
+.dialog {
+  color: var(--pl-ink);
+  font-family: var(--pl-font);
+  outline: none;
+}
+
+.wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.waitText {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.waitBar {
+  flex: 1 0 100%;
+  height: 4px;
+  accent-color: var(--pl-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waitBar:indeterminate {
+    animation: none;
+  }
+}

@@ -9,7 +9,7 @@
 // plot still move the active cursor (their parts' own listeners).
 // X2b-1b (docs/fft/notes-X2b-1b.md): the new keys in the same rounds: Y fits Y in the zoomed X range (X kept), + and −
 // zoom X about its centre as one zoom history entry each (B undoes them), 1–5 pick the five views, 6 turns the meter
-// view on and off, Mod+E opens the Export menu with the focus in it; the new keys do nothing in a text field, with the
+// view on and off, Mod+E opens the Export dialog with the focus in it (E1d-1; was the Export menu); the new keys do nothing in a text field, with the
 // Theory tab shown or (the plot's) under the meter view; every control's aria-keyshortcuts and tooltip equal the key
 // table of lib/fft/keys.ts, read here from its source (`SPEC`), with Mod as Control and Ctrl.
 // X2b-2 (docs/fft/notes-X2b-2.md): `?` opens the shortcut sheet with the focus inside, its `data-key-id` rows are the
@@ -37,8 +37,8 @@ const st = (page) => page.evaluate(() => {
     tool: p.tool ?? '', xlim: p.xlim ?? '', zoomed: p.zoomed ?? '', a: c.a ?? '', b: c.b ?? '', active: c.active ?? '',
     pins: n(o.pins), psel: o.selected ?? '', notes: n(p.notes), nsel: p.noteSel ?? '', notesAt: p.notes ?? '',
     undo: document.querySelector('[data-testid=fft-undo]')?.title ?? '', meter: !!document.querySelector('[data-testid=fft-meter]'),
-    ylim: p.ylim ?? '', tab: p.tab ?? '', exp: !!document.querySelector('[data-testid=fft-export-menu-panel]'),
-    inExp: !!document.activeElement?.closest('[data-testid=fft-export-menu-panel]'),
+    ylim: p.ylim ?? '', tab: p.tab ?? '', exp: !!document.querySelector('[data-testid=fft-export-dialog]'),
+    inExp: !!document.activeElement?.closest('[data-testid=fft-export-dialog]'),
   };
 });
 /** The parts of the state a key could change (compared as one string). */
@@ -129,9 +129,9 @@ async function guards(browser, base) {
     check(A, 'in a text field the page\'s keys do nothing (V R C M Delete Ctrl+Z, Y + − 2 6 Ctrl+E) and Ctrl+O opens no file chooser', typed.same && !opened, `${typed.detail}; chooser ${opened}`);
 
     // An open toolbar menu (a disclosure: the focus on its button, then in its panel) keeps plain R and V.
-    await openMenu(page, 'fft-export-menu');
+    await openMenu(page, 'fft-show-menu');
     const onBtn = await still(page, ['r', 'v']);
-    await page.locator('[data-testid=fft-export-menu-panel] button').first().focus();
+    await page.locator('[data-testid=fft-show-menu-panel]').locator('input, button').first().focus();
     const inPanel = await still(page, ['r', 'v']);
     await page.keyboard.press('Escape');
     check(A, 'in an open toolbar menu plain R and V do nothing (the focus on its button and in its panel)', onBtn.same && inPanel.same, `button: ${onBtn.detail}; panel: ${inPanel.detail}`);
@@ -239,7 +239,7 @@ const TIPS = [
   ['fft-tool-pointer', 'tool.pointer'], ['fft-tool-zoom', 'tool.zoom'], ['fft-tool-pan', 'tool.pan'], ['fft-tool-arrow', 'tool.arrow'],
   ['fft-view-fit', 'view.fit'], ['fft-view-tone', 'view.tone'], ['fft-view-band', 'view.band'], ['fft-view-back', 'view.back'], ['fft-view-forward', 'view.forward'],
   ['fft-plot-tab-spectrum', 'tab.spectrum'], ['fft-plot-tab-time', 'tab.time'], ['fft-plot-tab-harmonics', 'tab.harmonics'], ['fft-plot-tab-window', 'tab.window'],
-  ['fft-plot-tab-intnoise', 'tab.intnoise'], ['fft-strip-meter', 'strip.meter'], ['fft-export-menu', 'file.export'], ['fft-undo', 'edit.undo'], ['fft-redo', 'edit.redo'],
+  ['fft-plot-tab-intnoise', 'tab.intnoise'], ['fft-strip-meter', 'strip.meter'], ['fft-export-open', 'file.export'], ['fft-undo', 'edit.undo'], ['fft-redo', 'edit.redo'],
 ];
 
 async function tips(browser, base) {

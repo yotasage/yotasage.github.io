@@ -26,7 +26,7 @@ const row = (t, id) => t[id] ?? { label: '', value: '', more: '' };
 const shownRow = (t, id) => `${row(t, id).value}${row(t, id).more ? ` (${row(t, id).more})` : ''}`;
 
 /** T1: the 16-bit codes CSV; fs, full scale and bits typed; SNR, SINAD, ENOB, SFDR, THD read in the Results rail;
- *  the spectrum as PDF from the toolbar's Export menu (U1c-2b: Export ▾, Vector PDF). */
+ *  the spectrum as PDF from the toolbar's Export dialog (E1d-1: Export…, Vector PDF, Download). */
 export async function fftT1(browser, base, fx, outDir) {
   const ctx = await context(browser);
   const t0 = performance.now();
@@ -39,11 +39,14 @@ export async function fftT1(browser, base, fx, outDir) {
     await s.analysed('bits', () => typeField(s, '#fft-bits', 16, 'Bits'));
     const t = await resultsRail(page);
     const shell = await page.evaluate((sel) => ({ ...document.querySelector(sel).dataset }), SHELL);
-    // The figure: Export ▾ in the toolbar, then Vector PDF (the Spectrum view is the one open).
-    await clickCounted(s, page.locator('[data-testid=fft-export-menu]'), 'Export ▾');
+    // The figure: Export… in the toolbar opens the Export dialog (E1d-1), then Vector PDF and Download (the Spectrum
+    // view is the one open; the setup is the Default preset in a fresh browser).
+    await clickCounted(s, page.locator('[data-testid=fft-export-open]'), 'Export…');
+    await page.waitForSelector('[data-testid=fft-export-dialog][data-figure=ready]', { timeout: 30_000 });
+    await clickCounted(s, page.locator('[data-testid=fft-export-fmt-pdf]'), 'Vector PDF');
     const dl = page.waitForEvent('download', { timeout: 30_000 });
     const t1 = performance.now();
-    await clickCounted(s, page.locator('[data-testid=fft-export-pdf]'), 'Vector PDF');
+    await clickCounted(s, page.locator('[data-testid=fft-export-download]'), 'Download');
     const d = await dl;
     s.work.push({ label: 'PDF', ms: performance.now() - t1 });
     mkdirSync(outDir, { recursive: true });

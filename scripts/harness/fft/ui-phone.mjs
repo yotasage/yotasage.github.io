@@ -3,7 +3,7 @@
 // bar and the top bar (the view menu, Undo, Redo, More), with the status line and the bottom bar under it. Each sheet
 // (Data & Setup, Results, the dock) opens from the bottom bar over the plot and above the status line with the focus on
 // its title, scrolls only down, and closes on Escape, a tap on the plot, its × and its bottom-bar button with the focus
-// back; one sheet at a time; full height and back. More and its Show and Export menus, and the view menu, stay within
+// back; one sheet at a time; full height and back. More with its Show menu and Export button, and the view menu, stay within
 // the screen. Every control of the 1440×900 inventory (area `onehome`'s walk) is reached on a first visit through the
 // top bar, More, the view menu, the sheets and Theory, within two taps of opening its sheet or menu, with no sideways
 // scroll in any state walked. The Shape view's legend with a long compare window fits the plot (R5). Back at 1440 px the
@@ -96,7 +96,7 @@ async function arrival(page) {
       nav: r('[data-testid=fft-phone-nav]'), title: r('[data-testid=fft-title-bar]'),
       barItems: ['fft-ws-tab-analyzer', 'fft-ws-tab-theory', 'fft-view-menu', 'fft-undo', 'fft-redo', 'fft-phone-more'].filter((id) => document.querySelector(`[data-testid=fft-toolbar-row] [data-testid=${id}]`)?.getClientRects().length),
       navItems: [...document.querySelectorAll('[data-testid=fft-phone-nav] button')].map((b) => b.dataset.testid),
-      desk: ['fft-show-menu', 'fft-export-menu', 'fft-plot-tab-time', 'fft-view-fit'].filter((id) => document.querySelector(`[data-testid=${id}]`)?.getClientRects().length),
+      desk: ['fft-show-menu', 'fft-export-open', 'fft-plot-tab-time', 'fft-view-fit'].filter((id) => document.querySelector(`[data-testid=${id}]`)?.getClientRects().length),
       vh: innerHeight, vw: innerWidth,
     };
   });
@@ -236,7 +236,7 @@ async function tables(page) {
   await waitFor(page, async () => (await openSheetId(page)) === null, 3000);
 }
 
-/** More, its Show and Export menus, and the view menu: within the screen; Escape and a tap outside close them. */
+/** More, its Show menu and Export button, and the view menu: within the screen; Escape and a tap outside close them. */
 async function menus(page) {
   const bad = [];
   const got = [];
@@ -254,7 +254,10 @@ async function menus(page) {
   const toolsOk = tools.every((x) => !x.missing && x.w >= 39.5 && x.h >= 39.5 && x.r <= PHONE.width + 0.5) && ms.more <= 1 && ms.page === 0;
   check(A, 'More holds the notes’ Text and Arrow tools at 40 px or more within the screen, and More does not scroll sideways (D43)', toolsOk,
     `${tools.map((x) => (x.missing ? `${x.id} missing` : `${x.id} ${Math.round(x.w)}×${Math.round(x.h)}`)).join(', ')}; ${fmtSide(ms)}`);
-  for (const m of ['fft-show-menu', 'fft-export-menu']) {
+  // E1d-1: More's Export is the button that opens the Export dialog (the dialog at 390 px is E1d-2's).
+  const eb = await box(page, '[data-testid=fft-phone-more-panel] [data-testid=fft-export-open]');
+  if (!eb || eb.l < 0 || eb.r > PHONE.width + 0.5) bad.push(`Export in More at ${JSON.stringify(eb)}`);
+  for (const m of ['fft-show-menu']) {
     await openMenu(page, m);
     const pb = await box(page, `[data-testid=${m}-panel]`);
     const s = await page.evaluate(sideways, BODY);
@@ -282,7 +285,7 @@ async function menus(page) {
   if (tab !== 'time' || !/time/i.test(label)) bad.push(`after Time: tab ${tab}, button "${label}"`);
   got.push(`view menu ${views} views, then "${label}"`);
   await phoneView(page, 'spectrum');
-  check(A, 'More (its Show and Export menus open in place) and the view menu stay within the screen; Escape closes the inner menu first, then More with the focus back on it; a tap on the plot closes More; a view chosen closes the view menu, which then names it',
+  check(A, 'More (its Show menu open in place, its Export button) and the view menu stay within the screen; Escape closes the inner menu first, then More with the focus back on it; a tap on the plot closes More; a view chosen closes the view menu, which then names it',
     bad.length === 0, bad.join('; ') || got.join(', '));
 }
 
@@ -319,7 +322,7 @@ async function reach(page, want) {
   }
   await openMore(page);
   await take('More');
-  for (const m of ['fft-show-menu', 'fft-export-menu']) { await openMenu(page, m); await take(`More, ${m.slice(4, -5)}`); await escape(); }
+  for (const m of ['fft-show-menu']) { await openMenu(page, m); await take(`More, ${m.slice(4, -5)}`); await escape(); }
   await escape();
   await openMenu(page, 'fft-view-menu');
   await take('view menu');
@@ -330,9 +333,6 @@ async function reach(page, want) {
     await take(`view ${v}`);
     await openMore(page);
     await take(`view ${v}, More`);
-    await openMenu(page, 'fft-export-menu');
-    await take(`view ${v}, More, export`);
-    await escape();
     await escape();
   }
   await phoneView(page, 'spectrum');
@@ -432,7 +432,7 @@ async function wide(page) {
     sheet: document.querySelector('[data-testid=fft-shell]').dataset.sheet ?? null,
     nav: !!document.querySelector('[data-testid=fft-phone-nav]'),
     more: !!document.querySelector('[data-testid=fft-phone-more]'),
-    row: ['fft-toggle-left', 'fft-plot-tab-spectrum', 'fft-show-menu', 'fft-export-menu', 'fft-undo', 'fft-toggle-right'].filter((id) => document.querySelector(`[data-testid=fft-toolbar-row] [data-testid=${id}]`)?.getClientRects().length),
+    row: ['fft-toggle-left', 'fft-plot-tab-spectrum', 'fft-show-menu', 'fft-export-open', 'fft-undo', 'fft-toggle-right'].filter((id) => document.querySelector(`[data-testid=fft-toolbar-row] [data-testid=${id}]`)?.getClientRects().length),
     dock: !!document.querySelector('[data-testid=fft-status-line] [data-testid=fft-toggle-dock]'),
   }));
   check(A, 'widened to 1440 px: the desktop toolbar row with its toggles and the status line\'s dock toggle are back, no bottom bar, More or sheet',

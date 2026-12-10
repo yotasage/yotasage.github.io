@@ -41,6 +41,9 @@ export function fftWaitText(t: TFunc, w: WaitWhat): string {
       return t('fft.wait.touch');
     case 'notes':
       return t('fft.wait.notes');
+    case 'export':
+      // E1d-1: the Export dialog's file or preview, its words (the dialog's chunk) given as the name.
+      return name;
     case 'read':
       return (w.count ?? 1) > 1 ? t('fft.wait.readOf', { name, size, index: w.index ?? 1, count: w.count ?? 1 }) : t('fft.wait.read', { name, size });
     case 'analysis':
