@@ -221,3 +221,12 @@ narrowed on fft (type only).
   Watchdog `13,43 * * * *` set; the owner's `next dev` on 3032 is still `-28`'s background task. X2b-1 split before it
   starts (lesson 6, page steps at 220–320k): **X2b-1a** moves the existing keys onto the router and deletes the old
   listeners (pays for keys.ts in B-JS), **X2b-1b** adds the new keys (Y, ±, 1–6, Mod+E, Backspace) and the tooltips.
+- 2026-12-10: INL (relayed by `-28`): its coordination is back with **`yotasage-github-io-77`** (`inl-dnl-2` at
+  `4d0fb50d`). W4b-1 `2ef212e0`, W4b-2 `2c117f6f` and W4c `5d0780c4` changed no plotter file; history.ts and
+  `type DragSink` untouched. Next W4d (BL468: PlSelect imported unchanged, the toolBtn look mirrored in INL's own CSS;
+  `-77` asks fft first if a plotter file must change), then W5a, W5b, W6. INL's next free id BL469.
+- 2026-12-10: **X2b-1a** done (`cd9bc9b5`, [notes-X2b-1a.md](notes-X2b-1a.md)): components/Fft/useFftKeys.ts, one window
+  listener; the old listeners gone; Delete one action in PlotStage (note → marker → cursor); keys.ts gained
+  `[data-own-keys]` (the FFT's toolbar menus are not `role=menu`) and Alt+C, Shift+Alt+C, Alt+M as rows. npm test 1182
+  pass, check 488 PASS 1 XFAIL (coordinator rerun), ui whole 583 PASS 0 FAIL (area `keys` 10), verify passed, **B-JS
+  251.464 of 251.475 kB (11 bytes left)**; ~329k tokens (four area runs, B-JS trimming). X2b-1b must make room first.
