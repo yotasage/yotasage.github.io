@@ -21,7 +21,10 @@ export const THEORY_FIG_FILES = ['theory/linesFig.ts', 'theory/poolFig.ts', 'the
 export const FIG_REF_FILE = join(outDir, 'ref.json');
 
 /** The figures area `theoryfig` checks, in reading order (T3–T5 add theirs). */
-export const DRAWN_FIGS = ['anatomy', 'lines', 'sum', 'offsetGain', 'nonMono', 'visits', 'runTerm', 'topBit', 'weights', 'carry', 'allan', 'ramp', 'sine', 'stepped'];
+export const DRAWN_FIGS = [
+  'dacAdc', 'anatomy', 'lines', 'sum', 'offsetGain', 'nonMono', 'visits', 'blocks', 'runTerm', 'normalise', 'topBit', 'weights', 'carry', 'allan',
+  'resolution', 'ramp', 'sine', 'stepped', 'bit0', 'lsbDef',
+];
 
 /** T2: the reference the browser area compares with, from the engine and the words compiled under `build`. */
 export function writeFigRef(build) {
@@ -55,6 +58,9 @@ export function writeFigRef(build) {
     // T4.
     nonMono: figRef(L.nonMonoFig()), runTerm: figRef(T('poolFig.js').runTermFig()), topBit: figRef(T('poolFig.js').topBitFig()),
     weights: figRef(T('bitsFig.js').weightsFig()), sine: figRef(A.sineFig()), stepped: figRef(A.steppedFig()),
+    // T5.
+    dacAdc: figRef(L.dacAdcFig()), blocks: figRef(T('poolFig.js').blocksFig()), normalise: figRef(T('poolFig.js').normaliseFig()),
+    resolution: figRef(T('noiseFig.js').resolutionFig()), bit0: figRef(T('fullscaleFig.js').bit0Fig()), lsbDef: figRef(T('fullscaleFig.js').lsbDefFig()),
   };
   const ramp = {};
   for (let i = 0; i < A.RAMP_SAMPLES.length; i++) {

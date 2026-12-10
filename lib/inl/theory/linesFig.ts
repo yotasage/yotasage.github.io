@@ -327,8 +327,9 @@ export function dacAdcFig(): FigData {
   const K = 5;
   a.push(circle(sx.at(K), sy.at(v[K]), 6.5, 'ring', { tone: 'accent' }));
   // The dots rise left to right, so the upper left is empty: the name there, its leader passing above codes 3 and 4.
-  a.push(text(54, 30, 'start', 'num', { key: 'vk' }), text(54, 44, 'start', 'text', { key: 'vk2' }));
-  a.push(pathItem(linePath(126, 48, sx.at(K) - 5, sy.at(v[K]) - 4), 'leader'));
+  // T5: both lines above the grid line at 6 (y 44.4; High Contrast draws it bright), as in panel B.
+  a.push(text(54, 24, 'start', 'num', { key: 'vk' }), text(54, 38, 'start', 'text', { key: 'vk2' }));
+  a.push(pathItem(linePath(126, 42, sx.at(K) - 5, sy.at(v[K]) - 4), 'leader'));
   const bx = xScale(-0.5, 7.5);
   const by = sy;
   const xs: number[] = [bx.at(bx.lo)];
@@ -348,11 +349,11 @@ export function dacAdcFig(): FigData {
   }
   b.push(pathItem(ticks.join(''), 'line', { tone: 'accent' }));
   b.push(pathItem(linePath(bx.at(t[3]), by.at(2.5) + 3, bx.at(t[3]), PLOT.y + PLOT.h - 6), 'dotted', { tone: 'muted' }));
-  b.push(text(54, 30, 'start', 'num', { key: 'trans' }), text(54, 44, 'start', 'text', { key: 'trans2' }));
-  b.push(pathItem(linePath(110, 48, bx.at(t[3]) - 4, by.at(2.5) - 4), 'leader'));
+  b.push(text(54, 24, 'start', 'num', { key: 'trans' }), text(54, 38, 'start', 'text', { key: 'trans2' }));
+  b.push(pathItem(linePath(110, 42, bx.at(t[3]) - 4, by.at(2.5) - 4), 'leader'));
   const panels: Panel[] = [
     { id: 'a', key: 'titleA', plots: [{ rect: PLOT, x: codeAxis(sx, 0, 7, 1, 'code'), y: linAxis(sy, true, 'level') }], items: a },
-    { id: 'b', key: 'titleB', plots: [{ rect: PLOT, x: linAxis(bx, false, 'input'), y: codeAxis(by, 0, 7, 1, 'outCode') }], items: b },
+    { id: 'b', key: 'titleB', plots: [{ rect: PLOT, x: codeAxis(bx, 0, 7, 1, 'input'), y: codeAxis(by, 0, 7, 2, 'outCode') }], items: b },
   ];
   dacAdcMemo = {
     id: 'dacAdc', panels,

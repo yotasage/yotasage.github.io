@@ -47,7 +47,8 @@ browser area's file of `npm run ui`, in the order ui.mjs runs them, from ui-adc.
   printed as a NOTE.
 - [ui-theoryfig.mjs](../../scripts/harness/inl/ui-theoryfig.mjs) (T2, area `theoryfig`; D72, notes-T0.md §5): the
   theory's figures (`DRAWN_FIGS` of check-theoryfig.mjs, in reading order; T3: anatomy, lines, sum, offsetGain,
-  visits, carry, allan, ramp; T4: nonMono, runTerm, topBit, weights, sine, stepped; T5 adds its six). T4 (the figures
+  visits, carry, allan, ramp; T4: nonMono, runTerm, topBit, weights, sine, stepped; T5: dacAdc, blocks, normalise, resolution, bit0, lsbDef,
+  all twenty numbered 1–20; the figures' lazy chunks at least six). T4 (the figures
   load as they near the view): the first screens' figures drawn and their first render summed (under 30 ms), the rest
   placeholders with their captions; a link to a figure not drawn yet (the last one, and `topBit` in the folded topic 3)
   moves the view to its placeholder, which is drawn there without its place moving (within 1 px); scrolling the theory

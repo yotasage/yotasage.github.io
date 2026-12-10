@@ -57,14 +57,16 @@ the route, the theory and the Theory tab (P3, D49; the Theory panel of D33 befor
   and an empty SVG of the view box, a slider's controls as first drawn (`inert`, `aria-hidden`, disabled range), the
   caption, all from lib/inl/theory/figHeads.ts; "Drawing figure …" (`.ghostWait`, after 150 ms) or the failure
   (`.ghostFailed`, `role=alert`; the next request tries again) over the panels.
-- [theoryFig/FigLines.tsx](../../components/Inl/theoryFig/FigLines.tsx) (T2; T4: `FigNonMono`): `FigAnatomy`, `FigLinesPair`, `FigSum`
+- [theoryFig/FigLines.tsx](../../components/Inl/theoryFig/FigLines.tsx) (T2; T4: `FigNonMono`; T5: `FigDacAdc`): `FigAnatomy`, `FigLinesPair`, `FigSum`
   (D71: its own `useState` of the slider step, `sumFig(i / 20)`; a labelled `<input type=range>` `inl-fig-sum-slider`
   with `aria-valuetext` "{delta} LSB"; `<output aria-live=polite>` `inl-fig-sum-readout` with the readout and
   "Monotonic" / "Not monotonic at code n" in --pl-bad); `FigOffsetGain` (T3, static).
 - [theoryFig/FigPool.tsx](../../components/Inl/theoryFig/FigPool.tsx) (T3): `FigVisits` (static, `visitsFig`); T4:
-  `FigRunTerm`, `FigTopBit`. [FigBits.tsx](../../components/Inl/theoryFig/FigBits.tsx) (T3): `FigCarry`; T4: `FigWeights`.
-  [FigNoise.tsx](../../components/Inl/theoryFig/FigNoise.tsx) (T3): `FigAllan` (both panels with `xGrid`, log X); T5
-  adds `resolution`.
+  `FigRunTerm`, `FigTopBit`; T5: `FigBlocks`, `FigNormalise`. [FigBits.tsx](../../components/Inl/theoryFig/FigBits.tsx) (T3): `FigCarry`; T4: `FigWeights`.
+  [FigNoise.tsx](../../components/Inl/theoryFig/FigNoise.tsx) (T3): `FigAllan` (both panels with `xGrid`, log X); T5:
+  `FigResolution` (static).
+- [theoryFig/FigFullScale.tsx](../../components/Inl/theoryFig/FigFullScale.tsx) (T5): `FigBit0`, `FigLsbDef` (static), the
+  lazy group `fullscaleFig` of their own (topic 7).
 - [theoryFig/FigAdc.tsx](../../components/Inl/theoryFig/FigAdc.tsx) (T3, D71): `FigRamp`, the samples slider
   (`inl-fig-ramp-slider`, 0…6 over `RAMP_SAMPLES`, `aria-valuetext` "{n} samples") and `<output aria-live=polite
   aria-busy>` `inl-fig-ramp-readout` (measured max |DNL| at its code, the true one, the largest DNL error, β₉₉). State
@@ -73,8 +75,7 @@ the route, the theory and the Theory tab (P3, D49; the Theory panel of D33 befor
   stale readout (CSS `.wait`, `.stale`; opacity only, so it runs while the thread counts). T4: `FigSine`, `FigStepped`.
 - [theoryFig/figViews.ts](../../components/Inl/theoryFig/figViews.ts) (T2; T4 lazy): `FIG_DRAWN` (the ids with a view)
   and `FIG_GROUPS`, per `FigModule` an `import()` of its Fig*.tsx (with `@ts-expect-error` TS2835) giving its views by
-  id: linesFig → FigLines, poolFig → FigPool, bitsFig → FigBits, noiseFig → FigNoise, adcFig → FigAdc (T5 adds
-  fullscaleFig → FigFullScale). Each group is its own chunk with its data module and the engine it reaches.
+  id: linesFig → FigLines, poolFig → FigPool, bitsFig → FigBits, noiseFig → FigNoise, adcFig → FigAdc, fullscaleFig → FigFullScale (T5). T5: all twenty figures drawn. Each group is its own chunk with its data module and the engine it reaches.
 - [styles/InlTheoryFig.module.css](../../styles/InlTheoryFig.module.css) (T2): `.fig`, `.panels` (wrap, centred,
   12 px gap), `.panel` (flex 1 1 300 px, at most 400 px), `.panelTitle`, `.svg` (--pl-canvas, --pl-line border),
   `.cap`, `.no`, the axes' `.frame .grid .tickMark .tick .axisLabel`, one class per role, `.muted`, and the controls
@@ -85,5 +86,5 @@ the route, the theory and the Theory tab (P3, D49; the Theory panel of D33 befor
   T3), registered with the theory's words by
   lib/ui/i18nRegister/inlTheory.ts and listed in lib/ui/translations.ts. T4: part 2,
   [inlTheoryFig2.ts](../../lib/ui/i18n/inlTheoryFig2.ts) (`inl.th.fig.drawing`, `.failed`, and nonMono, runTerm, topBit,
-  weights, sine, stepped; T5 adds its six), registered and listed the same way. `lib/inl/theory/words.test.ts`: placeholders name registered figures, the same in EN and NB, and every word a
+  weights, sine, stepped; T5: dacAdc, blocks, normalise, resolution, bit0, lsbDef; 29 kB after T5), registered and listed the same way. `lib/inl/theory/words.test.ts`: placeholders name registered figures, the same in EN and NB, and every word a
   drawn figure uses is there with the same `{name}`s.

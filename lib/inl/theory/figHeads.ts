@@ -30,4 +30,10 @@ export const FIG_HEADS: Readonly<Record<string, FigHead>> = {
   ramp: { values: { missing: { v: 11, d: 0 }, wide: { v: 24, d: 0 }, n: { v: 10000, d: 0 }, maxDnl: { v: 0.44, d: 2 }, maxDnlAt: { v: 24, d: 0 }, trueMaxDnl: { v: 0.5, d: 2 }, maxErr: { v: 0.13, d: 2 }, beta99: { v: 0.15, d: 2 } }, titles: ['titleA', 'titleB'], slider: { min: 0, max: 6, step: 1, value: 2, out: [['readout']] } },
   sine: { values: { n: { v: 100000, d: 0 }, amp: { v: 33.5, d: 1 }, centre: { v: 31.8, d: 1 }, over: { v: 2.7, d: 1 }, mid: { v: 946, d: 0 } }, titles: ['titleA', 'titleB'] },
   stepped: { values: { sigma: { v: 0.25, d: 2 }, step: { v: 0.05, d: 2 }, perStep: { v: 40, d: 0 }, k: { v: 8, d: 0 }, tk: { v: 7.85, d: 2 }, tTrue: { v: 7.84, d: 2 } } },
+  dacAdc: { values: { k: { v: 5, d: 0 }, v: { v: 4.94, d: 2 }, t3: { v: 2.6, d: 2 } }, titles: ['titleA', 'titleB'] },
+  blocks: { values: { n: { v: 240, d: 0 }, blocks: { v: 15, d: 0 }, b: { v: 16, d: 0 }, ratioW: { v: 1, d: 1 }, ratioS: { v: 1.6, d: 1 } } },
+  normalise: { values: { offset: { v: 0.3, d: 1 }, gain: { v: 4, d: 0 }, maxA: { v: 0.27, d: 2 }, maxB: { v: 0.01, d: 2 } }, titles: ['titleA', 'titleB'] },
+  resolution: { values: { sigma: { v: 30, d: 0 }, span: { v: 6.25, d: 2 }, bits: { v: 17.7, d: 1 }, factor: { v: 6.6, d: 1 }, nfBits: { v: 14.9, d: 1 } } },
+  bit0: { values: { bits: { v: 6, d: 0 }, fs: { v: 6.25, d: 2 }, n0: { v: 32, d: 0 }, q0: { v: 97.8, d: 1 }, raw: { v: 6.26, d: 2 }, pct: { v: 0.2, d: 1 } } },
+  lsbDef: { values: { bits: { v: 2, d: 0 }, n: { v: 4, d: 0 }, qA: { v: 0.25, d: 2 }, qB: { v: 0.333, d: 3 } }, titles: ['titleA', 'titleB'] },
 };

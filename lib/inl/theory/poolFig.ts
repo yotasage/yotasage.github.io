@@ -503,7 +503,8 @@ export function normaliseFig(): FigData {
   const inp = normaliseInput();
   const m = inp.pooled.length;
   const sx = xScale(-0.5, m - 0.5);
-  const lim = Math.ceil(maxAbsOf(...inp.diff) * 10 + 0.5) / 10 + 0.1;
+  // T5: ±0.4 LSB, so the ticks step by 0.2 and their words (−0.4) stay clear of the axis word.
+  const lim = Math.ceil(maxAbsOf(...inp.diff) * 10 + 0.5) / 10;
   const sy = yScale(-lim, lim);
   const xs = Array.from({ length: m }, (_, k) => sx.at(k));
   const lines = (rows: Float64Array[]): Item[] => {

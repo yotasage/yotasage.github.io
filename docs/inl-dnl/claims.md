@@ -54,6 +54,10 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
   staircase has a negative LSB (−1 LSB), max |DNL| 0.15 LSB, and is monotonic and inverting, as the engine reports it
   (`monotonic-inverting`) — computed and T; "monotonic, inverting" — S1 8.6; the N side of a differential DAC falls —
   Def (p6). The errors far larger than a real converter's — Def (D66).
+  **dacAdc** (T5; linesFig.ts `DAC_ADC_E100`, `DAC_ADC_T100`, tested against adc/synth.ts `quantise`): a 3-bit DAC's
+  levels, V[5] = 4.94 LSB; a 3-bit ADC's staircase, each transition level the input where the code changes from k − 1
+  to k, T[3] = 2.60 LSB — computed; level and transition level as the same idea from either side — Def (p1, S1);
+  the small errors made up — Def (D66).
 
 ## 2 Every visit counts, and the error bars
 
@@ -74,6 +78,10 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
   0.008 LSB, seed 4; tested against `poolLevel`): per code the run means, the truth and the pooled level
   with two 95 % bars; the bar of the within-visit noise alone holds the truth at 0 of 5 codes, the bar with the
   run-to-run term at 5 of 5 — computed on this made-up input (Def); what the two bars are — T (D23, p4).
+- Figure **blocks** (T5; poolFig.ts `BLOCKS_SPEC`: 240 readings of σ 10 µV, the second row plus a 0.9 µV random
+  walk, seed 103; tested against the steps stage's `visitMeasurer` SE): 15 blocks of b = 16 with their means; the
+  batch-means SE over σ/√n is 1.0 for white noise and 1.6 with slow noise — computed; σ/√n too small with slow noise —
+  S5 §1 (as p2); batch means take the error bar from the blocks' scatter — T (p3, lib/inl/levels.ts).
 
 ## 3 Runs and drift
 
@@ -87,6 +95,10 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
   32; its least-squares straight line (what normalising per run removes, T: runs.p2) rises
   +1.26 LSB across the codes and leaves the jump; the bit-weight fit of the difference gives the top bit +0.85 LSB and the
   others at most 0.01 LSB — computed; the same kind of change as p4's measured one, made up larger — Def (D66).
+- Figure **normalise** (T5; poolFig.ts `NORMALISE_SPEC`: 8 codes, run 2 with +0.3 LSB offset and +4 % gain, noise
+  0.025 LSB, seed 2; tested against chart/compareData.ts `runInl`): pooled, each run less the pooled level up to
+  0.27 LSB; normalised (each run fitted onto the pooled levels by least squares, `runInl`'s rule), within 0.01 LSB —
+  computed; what normalising per run takes away (each run's offset and gain) — T (runs.p2, D9).
 
 ## 4 Bit weights and major carries
 
@@ -117,6 +129,10 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
   1/√τ — computed and G (p1); the slow-noise curve's minimum 6.3 µV at m = 45, the batch-means ratio near 1 for white
   noise and 16.2 at m = 1024 for slow noise — computed; "σ/√n that many times too small" — the ratio's definition (p2
   equation, T).
+- Figure **resolution** (T5; noiseFig.ts `RESOLUTION_SPEC`: σ 30 µV, span 6.25 V; tested against arch.ts
+  `resolution`): effective log₂(span/σ) = 17.7 bits, noise-free log₂(span/6.6σ) = 14.9 bits, 6.6 σ = 198 µV —
+  computed; ±3.3 σ holds 99.9 % of Gaussian noise — G (99.90 %); the two numbers are what the tool shows — T (p4,
+  notes-L13a.md).
 
 ## 6 ADC tests: histograms and steps
 
@@ -158,6 +174,13 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
   gain error about −1.5 % FS — M (D25, notes-L13c.md).
 - p5 and its equation: IEEE 1241's Q = FSR / number of codes — S1; TI's 1 LSB = FSR/(2^n − 1) — S3. Both offered in
   the Inspector — T (`inl.lin.divisorHint`).
+- Figure **bit0** (T5; fullscaleFig.ts `BIT0_SPEC`, a 6-bit DAC of 6.25 V with bit errors; tested against
+  `guessFullScale`): 32 bit-0 steps, their median Q₀ = 97.8 mV, 2⁶ · Q₀ = 6.26 V within 0.2 % of 6.25 V, assumed 6.25 V
+  — computed and T (D25, p1, p2); an even → odd step changes bit 0 alone and crosses no carry, every odd → even step
+  has a carry — Def (binary counting); the bit errors made up larger than a real one's — Def (D66).
+- Figure **lsbDef** (T5; fullscaleFig.ts `LSB_DEF`, 2 bits, FSR = 1, by definition): IEEE 1241's Q = FSR/2^N = 0.25,
+  the last level 1 LSB below FSR — S1; TI's Q = FSR/(2^N − 1) = 0.333, levels at both ends — S3; the two differ little
+  with many bits and a lot with few — follows from 2^N against 2^N − 1 (Def).
 
 ## Short lines that link to a topic
 

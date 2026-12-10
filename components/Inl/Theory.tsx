@@ -44,6 +44,7 @@ const S5 = 'Zieba2010';
 const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
   lines: [
     { p: 'lines.p1', cites: [[S1]] },
+    { fig: 'dacAdc' },
     { p: 'lines.p2', cites: [[S1, { cl: '7.4' }], [S3, { sec: '3.4' }]] },
     { eq: String.raw`Q_\mathrm{T} = \frac{V[M-1] - V[0]}{M-1}, \qquad L_\mathrm{T}[k] = V[0] + k\,Q_\mathrm{T}` },
     { eq: String.raw`\min_{a,\,b} \sum_k \bigl(V[k] - a - b\,k\bigr)^2, \qquad Q_\mathrm{I} = b` },
@@ -68,12 +69,14 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { eq: String.raw`\sigma^2(\bar x) = \frac{\sigma^2}{n_\mathrm{eff}}, \qquad n_\mathrm{eff} = \frac{n}{1 + 2 \sum_{k=1}^{n-1} \left(1 - \frac{k}{n}\right) \rho_k}` },
     { p: 'pooling.p3' },
     { eq: String.raw`\mathrm{SE} = \frac{s_B}{\sqrt{m}}, \qquad b = \bigl\lceil \sqrt{n}\, \bigr\rceil, \quad m = \lfloor n / b \rfloor` },
+    { fig: 'blocks' },
     { p: 'pooling.p4' },
     { fig: 'runTerm' },
   ],
   runs: [
     { p: 'runs.p1' },
     { p: 'runs.p2' },
+    { fig: 'normalise' },
     { p: 'runs.p3' },
     { eq: String.raw`V(k, t) = L[k] + o(t) + g(t)\,(k - k_0)` },
     { p: 'runs.p4' },
@@ -96,6 +99,7 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { fig: 'allan' },
     { p: 'allan.p3' },
     { p: 'allan.p4' },
+    { fig: 'resolution' },
   ],
   adc: [
     { p: 'adc.p1', cites: [[S4], [S1, { cl: '6.3' }]] },
@@ -116,10 +120,12 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { p: 'fullscale.p1' },
     { eq: String.raw`Q_0 = \operatorname{median}_i \bigl(V[2i+1] - V[2i]\bigr), \qquad \mathrm{FS} = 2^N Q_0` },
     { p: 'fullscale.p2' },
+    { fig: 'bit0' },
     { p: 'fullscale.p3' },
     { p: 'fullscale.p4' },
     { p: 'fullscale.p5', cites: [[S1], [S3]] },
     { eq: String.raw`Q = \frac{\mathrm{FSR}}{2^N} \;\;\text{(IEEE 1241)}, \qquad Q = \frac{\mathrm{FSR}}{2^N - 1} \;\;\text{(TI)}` },
+    { fig: 'lsbDef' },
   ],
 };
 

@@ -10,29 +10,36 @@ import { carryFig, weightsFig } from './bitsFig';
 import { FIG_HEADS, type FigHead } from './figHeads';
 import { THEORY_FIGS } from './figures';
 import { fillWords, val, type FigData, type FigValue } from './frame';
-import { anatomyFig, linesFig, nonMonoFig, offsetGainFig, SUM_SLIDER, sumFig } from './linesFig';
-import { allanFig } from './noiseFig';
-import { runTermFig, topBitFig, visitsFig } from './poolFig';
+import { bit0Fig, lsbDefFig } from './fullscaleFig';
+import { anatomyFig, dacAdcFig, linesFig, nonMonoFig, offsetGainFig, SUM_SLIDER, sumFig } from './linesFig';
+import { allanFig, resolutionFig } from './noiseFig';
+import { blocksFig, normaliseFig, runTermFig, topBitFig, visitsFig } from './poolFig';
 
 const EN = { ...fw.en, ...fw2.en } as Record<string, string>;
 const NB = { ...fw.nb, ...fw2.nb } as Record<string, string>;
 
 /** Every figure with words: its data as first drawn, and for a slider the extra numbers of its words and its range. */
 const FIGS: Record<string, () => { fig: FigData; vals?: Record<string, FigValue>; slider?: FigHead['slider'] }> = {
+  dacAdc: () => ({ fig: dacAdcFig() }),
   anatomy: () => ({ fig: anatomyFig() }),
   lines: () => ({ fig: linesFig() }),
   sum: () => ({ fig: sumFig(SUM_SLIDER.value), slider: { min: SUM_SLIDER.min, max: SUM_SLIDER.max, step: SUM_SLIDER.step, value: SUM_SLIDER.value, out: [['readout'], ['mono', 'good']] } }),
   offsetGain: () => ({ fig: offsetGainFig() }),
   nonMono: () => ({ fig: nonMonoFig() }),
   visits: () => ({ fig: visitsFig() }),
+  blocks: () => ({ fig: blocksFig() }),
   runTerm: () => ({ fig: runTermFig() }),
+  normalise: () => ({ fig: normaliseFig() }),
   topBit: () => ({ fig: topBitFig() }),
   weights: () => ({ fig: weightsFig() }),
   carry: () => ({ fig: carryFig() }),
   allan: () => ({ fig: allanFig() }),
+  resolution: () => ({ fig: resolutionFig() }),
   ramp: () => ({ fig: rampFig(RAMP_DEFAULT), vals: { n: val(RAMP_SAMPLES[RAMP_DEFAULT], 0) }, slider: { min: 0, max: RAMP_SAMPLES.length - 1, step: 1, value: RAMP_DEFAULT, out: [['readout']] } }),
   sine: () => ({ fig: sineFig() }),
   stepped: () => ({ fig: steppedFig() }),
+  bit0: () => ({ fig: bit0Fig() }),
+  lsbDef: () => ({ fig: lsbDefFig() }),
 };
 
 /** The words a placeholder shows. */

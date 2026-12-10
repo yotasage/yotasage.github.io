@@ -60,7 +60,9 @@ export function bit0Fig(): FigData {
   let hi = -Infinity;
   for (const s of d.steps) (lo = Math.min(lo, s)), (hi = Math.max(hi, s));
   const sx = xScale(0, 64);
-  const sy = yScale(lo - 0.4, hi + 0.9 * (hi - lo) + 0.4);
+  // T5: whole mV at both ends and the top on a multiple of 5, so the ticks are 95, 100, 105 (short enough to stay clear
+  // of the axis word) and the top grid line is the frame's, leaving the three rows of words between grid lines.
+  const sy = yScale(Math.floor(lo - 0.4), 5 * Math.ceil((hi + 0.4) / 5));
   const items: Item[] = [pathItem(linePath(PLOT.x, sy.at(d.q0Mv), PLOT.x + PLOT.w, sy.at(d.q0Mv)), 'line', { tone: 'accent' })];
   d.steps.forEach((s, i) => {
     if (!d.bit0[i]) items.push(circle(sx.at(i + 1), sy.at(s), 2, 'hollow', { tone: 'muted' }));
@@ -122,7 +124,7 @@ export function lsbDefFig(): FigData {
       items.push(pathItem(bracePath(x3, sy.at(lv[n - 1]), sy.at(1), -1, 5), 'brace', { tone: 'accent' }));
       items.push(text(x3 - 9, sy.at((lv[n - 1] + 1) / 2) + 4, 'end', 'num', { key: 'gap' }, { size: 10 }));
     }
-    const y: Axis = { ticks: lv.concat(1).filter((v, i, a) => a.indexOf(v) === i).map((v) => ({ v, at: sy.at(v), d: v === 0 || v === 1 ? 0 : id === 'a' ? 2 : 3 })), minor: [], key: 'levelAxis', log: false };
+    const y: Axis = { ticks: lv.concat(1).filter((v, i, a) => a.indexOf(v) === i).map((v) => ({ v, at: sy.at(v), d: v === 0 || v === 1 ? 0 : 2 })), minor: [], key: 'levelAxis', log: false };
     return { id, key: id === 'a' ? 'titleA' : 'titleB', plots: [{ rect: PLOT, x: codeAxis(sx, 0, n - 1, 1, 'code'), y }], items };
   };
   const panels = [panel('a', qs[0]), panel('b', qs[1])];

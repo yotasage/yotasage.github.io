@@ -18,6 +18,7 @@
 // their captions; a link to a figure not drawn yet (also into a folded topic) draws it where its placeholder stood,
 // its place unmoved; scrolling draws every figure at its placeholder's height; the part `theory` measured up to the
 // first figure chunk's request (mark `inl-fig-load:<group>`), the figures' chunks printed apart.
+// T5: all twenty figures (check-theoryfig.mjs `DRAWN_FIGS`), numbered 1–20 in reading order, in six lazy groups.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -221,9 +222,12 @@ export async function areaTheoryFig(browser, base, flags, h) {
             const t = performance.now();
             while (!fig.hasAttribute('data-fig') && performance.now() - t < 10000) await new Promise((r) => setTimeout(r, 20));
             await new Promise((r) => setTimeout(r, 600));
-            return { ...was, opened: det ? det.open : true, drawn: fig.hasAttribute('data-fig'), focus: document.activeElement === fig, top0, top1: top(), ms: Math.round(performance.now() - t) };
+            // T5: the last figure (lsbDef) cannot reach the top of a tall view; then the view is at its end with the figure whole.
+            const fb = fig.getBoundingClientRect().bottom <= b.getBoundingClientRect().bottom + 1;
+            const atEnd = b.scrollTop + b.clientHeight >= b.scrollHeight - 1 && fb;
+            return { ...was, opened: det ? det.open : true, drawn: fig.hasAttribute('data-fig'), focus: document.activeElement === fig, top0, top1: top(), atEnd, ms: Math.round(performance.now() - t) };
           }, [fid, fold]);
-          ok(j.ghost && !j.open === !!fold && j.opened && j.drawn && j.focus && Math.abs(j.top1 - j.top0) <= 1 && j.top1 >= -2 && j.top1 <= 40,
+          ok(j.ghost && !j.open === !!fold && j.opened && j.drawn && j.focus && Math.abs(j.top1 - j.top0) <= 1 && j.top1 >= -2 && (j.top1 <= 40 || j.atEnd),
             `${w}: a link to ${fid}${fold ? ' in a folded topic' : ''}, not drawn yet, moves the view to its placeholder, draws it there and its place stays (${j.top0} → ${j.top1} px)`, JSON.stringify(j));
         }
         // Every figure drawn by scrolling; each placeholder had its figure's final height (no layout shift).
@@ -279,10 +283,11 @@ export async function areaTheoryFig(browser, base, flags, h) {
           const f = document.getElementById(`inl-fig-${id}`);
           const b = document.querySelector('[data-theory-body]');
           const top = f.getBoundingClientRect().top - b.getBoundingClientRect().top;
-          return { id, focus: document.activeElement === f, top: Math.round(top), y: window.scrollY };
+          const atEnd = b.scrollTop + b.clientHeight >= b.scrollHeight - 1 && f.getBoundingClientRect().bottom <= b.getBoundingClientRect().bottom + 1;
+          return { id, focus: document.activeElement === f, top: Math.round(top), atEnd, y: window.scrollY };
         }, l.id));
       }
-      const moveBad = moved.filter((m) => !m.focus || m.top < -2 || m.top > 40 || m.y !== 0);
+      const moveBad = moved.filter((m) => !m.focus || m.top < -2 || (m.top > 40 && !m.atEnd) || m.y !== 0);
       ok(d.links.length >= 3 && linkBad.length === 0 && moveBad.length === 0, `${w} ${lang}: ${d.links.length} "${NO[lang]} n" links name existing figures and each moves the view (not the page) to its figure and focuses it`, JSON.stringify({ linkBad, moveBad }));
       // From a folded topic: the topic opens first.
       const folded = await page.evaluate(async () => {
@@ -371,7 +376,7 @@ export async function areaTheoryFig(browser, base, flags, h) {
       // T4: the figures' chunks, fetched as they near the view.
       const figFiles = [...new Set(part.figs)].filter((f) => !files.includes(f));
       const figKb = figFiles.map((f) => gz(f));
-      ok(figFiles.length >= 5 && figKb.every(Number.isFinite), `the figures' ${figFiles.length} lazy chunks: ${figKb.reduce((a, b) => a + b, 0).toFixed(1)} kB gzip in all (${figKb.map((k) => k.toFixed(1)).join(', ')} kB)`, figFiles.map((f) => f.split('/').pop()).join(', '));
+      ok(figFiles.length >= 6 && figKb.every(Number.isFinite), `the figures' ${figFiles.length} lazy chunks: ${figKb.reduce((a, b) => a + b, 0).toFixed(1)} kB gzip in all (${figKb.map((k) => k.toFixed(1)).join(', ')} kB)`, figFiles.map((f) => f.split('/').pop()).join(', '));
       const room = THEORY_PART_BASE_KB ? `, at most ${THEORY_PART_BASE_KB + THEORY_PART_ROOM_KB} kB (D72)` : ' (T2 measures the baseline)';
       ok(Number.isFinite(kb) && (!THEORY_PART_BASE_KB || kb <= THEORY_PART_BASE_KB + THEORY_PART_ROOM_KB),
         `the part theory: ${kb.toFixed(1)} kB gzip in ${files.length} chunk(s) fetched by the Theory tab's first opening, shown in ${part.ms} ms${room}`, files.map((f) => f.split('/').pop()).join(', '));

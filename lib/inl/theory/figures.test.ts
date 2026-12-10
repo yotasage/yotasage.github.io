@@ -66,16 +66,16 @@ const HASHES: Record<string, string> = {
   ramp: '71b97f38bcf5088c3510b7b8638d11ba3dc66666e62568d7502cf785890e2dce',
   'ramp-1e6': '2993cd52e5baafff2f5fa3066633fec862e3b707f7122abc2bee42c7b61b2a3c',
   // T1b: ranks 11–20.
-  dacAdc: 'a45fdb9c789b89d519d581f17e6046b3e58e4023941070365fe12a121ab2d546',
+  dacAdc: '396478bf0bb29c7b5a26c6778d510d0c13f9dfdbc81f5257718f262d8dad4f78',
   nonMono: '8db8280abe711609dbc02955ca6f5537f2792537adf9142668e55d74722cd774',
   blocks: '9ddb39f895b2dfa51e3f1f3f63d7b93a43abbc1167a2d4130646e7effe4a062d',
-  normalise: 'ab787b4ee066e3e632bd9793474ab313d32bcc838e6692506bfcfb7337a4d695',
+  normalise: 'e88a2dd959efb24ea1cecf03d5d8b664f83e24df174b2696025d9535671bcfa0',
   topBit: 'da40604ba31516cc44d148c2a4744a5d5bbc14e73b439bd0709766eabce419a6',
-  resolution: '24f6706c6c3d178d1cc70f08f8e2c51811a37adbbae0bb5de133b693ba59d1fd',
+  resolution: '5a0dc6145544992c8c2c66abfbb4c546d631d302c85928fb106644045f027fd8',
   sine: 'a8f0c810c0f0be87dbde127e8f70cf84e479dae02738a4b2cff97c5daa19d45d',
   stepped: 'c7ce6f174343070148cabe0529ad1a34d2095a113a6edbbe5d7e413fc4b918fb',
-  bit0: '5cb7c1ca70be608093d0131712ea953f0874a66a77cea25d65ebae92e23f4c30',
-  lsbDef: '8a193e16779e22a457fb3ae022a7ca0930db44cf2f6296ac7980e424a3478e0d',
+  bit0: '85333ba3ae9c1d05e4324b2d9bce993f4f59c0e41beb26441870a70766e0adb5',
+  lsbDef: '389e4db2b1468c16f5e0f3c95f4128c32ec3661bde27a318fb9b477d318afb4e',
 };
 
 test('one hash per figure (all twenty) of its data rounded to 1e-9, every item inside the view box', () => {

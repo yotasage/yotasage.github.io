@@ -172,6 +172,9 @@ export function resolutionFig(): FigData {
   const items: Item[] = [
     pathItem(`M${n2(sx.at(-half * sg))} ${n2(yb - 4)}H${n2(sx.at(half * sg))}V${n2(yb + 2)}H${n2(sx.at(-half * sg))}Z`, 'band', { tone: 'accent' }),
     pathItem(polyPath(xs, ys), 'line', { c: 0 }),
+    // T5: the band arrowed end to end through its middle, so its width shows in every theme (its fill is faint in Dark).
+    ...arrowItems(sx.at(0), yb - 1, sx.at(half * sg), yb - 1, { tone: 'accent', h: 4 }),
+    ...arrowItems(sx.at(0), yb - 1, sx.at(-half * sg), yb - 1, { tone: 'accent', h: 4 }),
     ...arrowItems(sx.at(0), ya, sx.at(sg), ya, { tone: 'accent', h: 4 }),
     ...arrowItems(sx.at(0), ya, sx.at(-sg), ya, { tone: 'accent', h: 4 }),
     text(sx.at(0), ya + 13, 'middle', 'num', { key: 'sigma' }, { size: 10 }),

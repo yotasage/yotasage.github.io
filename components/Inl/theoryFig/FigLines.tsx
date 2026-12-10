@@ -3,11 +3,12 @@
  * level's INL), `lines` (the end-point and best-fit lines and the INL against each) and the interactive `sum` (code 4's
  * level moved by a slider, D71: DNL bars over INL per code, the readouts in a polite live region); T3 adds
  * `offsetGain` (the ideal and the measured end-point line, the offset and the gain error arrowed), T4 `nonMono` (a
- * backward step, not monotonic, beside a falling staircase, monotonic and inverting). Data from
+ * backward step, not monotonic, beside a falling staircase, monotonic and inverting), T5 `dacAdc` (a DAC's levels beside an
+ * ADC's transition levels). Data from
  * lib/inl/theory/linesFig.ts, each computed when first drawn (memoised there; `sum` cached per slider position).
  */
 import React, { useId, useMemo, useState } from 'react';
-import { anatomyFig, linesFig, nonMonoFig, offsetGainFig, SUM_SLIDER, sumFig, sumIndex } from '../../../lib/inl/theory/linesFig';
+import { anatomyFig, dacAdcFig, linesFig, nonMonoFig, offsetGainFig, SUM_SLIDER, sumFig, sumIndex } from '../../../lib/inl/theory/linesFig';
 import { Fig, figCss as css, StaticFig, useFigWords } from './Kit';
 
 export function FigAnatomy({ no }: { no: number }) {
@@ -67,5 +68,10 @@ export function FigSum({ no }: { no: number }) {
 
 export function FigNonMono({ no }: { no: number }) {
   const fig = useMemo(() => nonMonoFig(), []);
+  return <StaticFig fig={fig} no={no} />;
+}
+
+export function FigDacAdc({ no }: { no: number }) {
+  const fig = useMemo(() => dacAdcFig(), []);
   return <StaticFig fig={fig} no={no} />;
 }
