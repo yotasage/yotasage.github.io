@@ -393,3 +393,58 @@ gains additions; `type DragSink` stays stable. fft now imports styles/PlotterClo
   BL335 (figure words with "f0" in ASCII). docs/fft/modules.md is at 40 953 B: split it before it next grows.
 - 2026-12-10: the coordinator added `--pl-line-control` to StudioTokens.module.css (W7's values) and BL333–BL335
   (next free BL336). Next **E1d-1** (the Export dialog).
+- 2026-12-10: `main` moved again (via `-9b`): `5a19901f`, `-0c` merged `serial-monitor` onto `aca62afd`; that branch
+  moved the plotter's ColorSwatchPicker to components/UI/ColorSwatchPicker.tsx (same props). fft imports it once:
+  components/Fft/notes/NoteStyle.tsx:13. `-9b` runs the combined checks and pushes `main` when it and `-0c` agree.
+- 2026-12-10: **E1d-1** done (`2b7de02b`, [notes-E1d-1.md](notes-E1d-1.md)): the lazy Export dialog (components/Fft/export/,
+  Plotter.module.css classes and ExportSetupFields unchanged, `ys.plotter.exportSetup.v1`, preview at printed size,
+  waits of kind `export` with Cancel, a note when marker labels have no room); ExportButton on the first load in place
+  of the Export ▾ menu (PlotExports.tsx deleted), Ctrl+E and the palette; area `export` (7 checks); areas dock, keys,
+  a11y, onehome and phone moved off the old menu. FftWait.tsx gained `case 'export'` (outside the brief, needed).
+  Agent: ui whole 666 PASS 0 FAIL, B-JS 250.4 kB, B-EXPORT median 88 ms (no task over 50 ms), verify passed.
+  **Coordinator at 85 % CPU:** npm test 1216 pass, check 609 PASS 0 FAIL 1 XFAIL, areas export + dock + keys 48 PASS
+  0 FAIL twice. ~321k tokens (over target; two real faults found by the area runs and fixed). Left: the unused
+  `fft.plot.export*` words in fftPlot.ts and fftPlotNb.ts; the dialog's figure build on a 2^20 spectrum is not timed.
+
+## State at the tenth handover (2026-12-10, from `yotasage-github-io-28` to `yotasage-github-io-49`, after `2b7de02b`)
+
+On the owner's word ("hand the work over to -49 after the currently running agent has finished; that session can merge
+as you recommended"). No step agent is running; ports 3029–3031 are free; the owner's `next dev` on 3032 is up (not a
+task of `-28`'s; if it is down, start it from the worktree with `npx next dev -H 0.0.0.0 -p 3032` and restore AGENTS.md
+and next-env.d.ts). `-28`'s watchdog is deleted: set your own (`13,43 * * * *`).
+
+**Done since the ninth handover** (one commit per step, each verified by `-28`; the lines above have the counts):
+**X2d-2** `2ffa8aa8` and the coordinator's fix of area phone `f178ba9d` (**X2 done**); **E1 research** `3ba0301f`;
+**E1a** `a2c6e363` (export at a preset); **E1b** `a5bbfaa7` (the caption in the figure, plotter seam); **E1c**
+`f23d0ad1` (parity matrix, IEEE check, E29–E32 fixed); **E1c-2** `398eada8` (E50, E51 fixed in the plotter);
+`ef6240fa` (`--pl-line-control`, BL333–BL335); **E1d-1** `2b7de02b` (the Export dialog).
+
+**Counts at `2b7de02b`:** npm test 1216 pass; FFT check 609 PASS, 0 FAIL, 1 XFAIL (E2); ui whole 666 PASS 0 FAIL;
+B-JS 250.4 of 251.475 kB; B-EXPORT median 88 ms; plotter check 257 PASS. Timing flakes under load as before
+(sliced.test.ts, the plotter worker, FIG-T, B-SETTING, compare's wait row, a11y's thumbnail); check the load and rerun.
+
+**Next:** **E1d-2** (the caption switch, parity note, phone sheet, NB, onehome, a11y `export-dialog` state, keys row;
+notes-E1d-1.md "For E1d-2"; also drop the unused `fft.plot.export*` words), **E1e** (P4: Results and Compare exports
+into the dialog, Copy settings link and Save setup beside Setup), **E2** (Results exports and the measurement report;
+split it before it starts), then **Checkpoint 3** (the benchmark; the owner uses it). fft's next free id **BL336**.
+
+**The owner's word on the merge (2026-12-10):** `-49` may merge as `-28` recommended: **after E1d-2, E1e, E2 and
+Checkpoint 3** (the tool complete through export and the report, and tried by the owner), merge `main` into `fft` and
+fix the known seams (ColorSwatchPicker → components/UI/ in NoteStyle.tsx:13; check-tokens.mjs's filter
+`Plotter|Inl|Fft`; docs/BACKLOG.md keeps the higher next-free number; INL's W7 CSS in Plotter.module.css and
+PlotterSelect.module.css now reads fft's `--pl-line-control`), run `npm run verify`, the whole FFT `npm run ui`, the
+plotter's and INL's checks, and areas setup, a11y and contrast for W7; then `fft` into `main`. Tell `-9b` before the
+merge (it pushes `main` first). N1–N10, R1 and the studio-layout adoption (D57–D64) may follow on `main`.
+
+**Briefs that worked:** as at the ninth handover, plus: the coordinator reruns the areas a step touched (X2d-2's
+phone failure was 3 of 4 runs while the agent's one whole run passed); a brief that names exact plotter lines lets the
+INL session agree before the step starts, and a "stop and report" rule for any other plotter file worked (E1b).
+Cost: X2d-2 288k, E1 research 217k, E1a 242k, E1b 240k, E1c 267k, E1c-2 257k, E1d-1 321k.
+
+**INL & DNL (`-9b`):** phases 7 and 8 done and in `main`; every seam fft asked for was agreed (coordinator.md's
+agreements list); `-9b` asks fft before any change to a shared plotter file or styles/PlotterClock.module.css, and
+fft asks `-9b` before BL333 or BL334 (the plotter's scene).
+
+**Owner defaults taken since the ninth handover:** the Default setup's PNG follows the plotter's preset size; callouts
+without room at IEEE one column are hidden with their pins kept and said in the preview; with the caption the
+spectrum's Y label leaves out its parenthetical.
