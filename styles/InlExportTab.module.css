@@ -175,9 +175,38 @@
   color: var(--pl-ink-3);
 }
 
-.ext {
-  font: 500 10px / var(--pl-text-s-line) var(--pl-mono);
-  color: var(--pl-ink-3);
+/* E6: Data and documents' format buttons, Save ▾'s outcome and the note's Replace. */
+.dataRow {
+  align-items: center;
+}
+
+.dataBtns {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+}
+
+.saveMsg {
+  align-self: center;
+  max-width: 28em;
+  overflow: hidden;
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+p.saveMsg {
+  margin: var(--pl-space-1) 0 0;
+  white-space: normal;
+}
+
+.saveMsg[data-kind='error'] {
+  color: var(--pl-danger);
+}
+
+.note .chip {
+  margin-left: var(--pl-space-2);
 }
 
 .emptyList {

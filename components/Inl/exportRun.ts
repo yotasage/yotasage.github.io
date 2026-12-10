@@ -1,9 +1,9 @@
 /**
- * L9a: what the Export menu and the charts' export buttons do, loaded with `await import` on the first use (so the
- * page's first load carries none of the table writers, the session checks or the figure writers). Tables come from
- * lib/inl/export/tables.ts, figures from lib/inl/export/figures.ts (itself loaded on the first figure), the session
- * and the link from lib/inl/export/session.ts. Every file is offered as a download under a name made safe by
- * `safeFileName`; a figure's wait is shown in the page's wait list (inlWaits, kind `export`). L11c: an ADC test's Codes
+ * L9a, E6: what the Export tab's Data and documents (export/DataDocs.tsx) and File ▾'s session items
+ * (FileSession.tsx) do, loaded with `await import` on the first use (so the page's first load carries none of the
+ * table writers or the session checks). Tables come from lib/inl/export/tables.ts, the session and the link from
+ * lib/inl/export/session.ts. Every file is offered as a download under a name made safe by `safeFileName`; the
+ * report's wait is shown in the page's wait list (inlWaits, kind `export`). E6: the figures are the tab's (Save ▾). L11c: an ADC test's Codes
  * and code histogram (lib/inl/export/adcTables.ts), its typed test in the settings link, its summary in the report.
  */
 import '../../lib/ui/i18nRegister/inlLater';
@@ -14,10 +14,6 @@ import { inlWaits } from '../../lib/inl/waits';
 import { codeRows, codesText, levelsOverTimeText, pairColumn, runsText, safeFileName, visitColumn, visitsText, type Delimiter, type LevelColumn, type LogTables } from '../../lib/inl/export/tables';
 import { linkHash, sessionText, type SessionView } from '../../lib/inl/export/session';
 import { sessionPlots } from './plotLooks';
-import { anyNotes } from './plotNotes';
-import { NOTES } from './notesPart';
-import type { FigureFormat } from '../../lib/inl/export/figures';
-import { figureOf, type FigureSlot } from './figureRegistry';
 import { logName, shownPair } from './LogsPanel';
 import { laneMetas } from './overviewLanes';
 import { PAIR_SOURCE, type ResultSource } from './resultSources';
@@ -102,25 +98,6 @@ export function levelsCsv(x: InlSession, sources: readonly ResultSource[]): { te
 
 export function saveLevels(x: InlSession, sources: readonly ResultSource[]): string {
   return save(levelsCsv(x, sources).text, `${baseName(x)}_levels_over_time`, 'csv');
-}
-
-/** A figure of the page as PNG, SVG or PDF, with its wait shown. */
-export async function saveFigure(slot: FigureSlot, format: FigureFormat): Promise<string> {
-  const f = figureOf(slot);
-  if (!f) throw new Error('the chart is not shown');
-  const name = safeFileName(f.name, format);
-  const w = inlWaits.begin({ kind: 'export', name });
-  try {
-    // P2 (D56): the notes' code before the figure draws its notes (the part `notes`, mostly fetched already).
-    if (anyNotes()) await NOTES.load();
-    // @ts-expect-error -- TypeScript wants a .js extension for our own dynamic import, which Turbopack does not resolve.
-    const m: typeof import('../../lib/inl/export/figures') = await import('../../lib/inl/export/figures');
-    const blob = await m.figureBlob(f, format, f.name);
-    triggerDownload(blob, name, MIME[format]);
-    return name;
-  } finally {
-    w.end();
-  }
 }
 
 /** The session file: settings, hand edits, file and log names, the view; never data. */

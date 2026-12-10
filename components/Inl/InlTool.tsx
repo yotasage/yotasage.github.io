@@ -26,7 +26,7 @@ import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerE
 import { InspectorFrame } from '../Plotter/inspector/Frame';
 import { useI18n } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem, MenuSeparator } from '../Plotter/ToolbarMenu';
-import { IconFolderOpen, IconHelpCircle, IconPanelLeft, IconPanelRight, IconRedo, IconUndo, IconX } from './InlIcons';
+import { IconDownload, IconFolderOpen, IconHelpCircle, IconPanelLeft, IconPanelRight, IconRedo, IconUndo, IconX } from './InlIcons';
 import tb from '../../styles/PlotterToolbar.module.css';
 import s from '../../styles/InlShell.module.css';
 import type InlDockComponent from './InlDock';
@@ -36,9 +36,9 @@ import { INSPECTOR, InspectorPart } from './inspectorPart';
 import { LOOK } from './lookPart';
 import InlTitleBar from './InlTitleBar';
 import InlWait from './InlWait';
-import ExportMenu from './ExportMenu';
+import { SessionBits, SessionItems } from './FileSession';
 import type KeyMapComponent from './KeyMap';
-import FigureButton, { FigExportHost } from './FigureButton';
+import FigureButton from './FigureButton';
 import { part, PartLoading, prefetchParts, usePart } from './lazyPart';
 import ViewTools, { ViewHint } from './ViewTools';
 import { SweepShow } from './ChartStrip';
@@ -433,11 +433,13 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     </button>
   );
   const sweepProps = { on: sweepOn, tab: sweepTab, onLeave: () => setSweep(false) };
+  // E6 (D93): the toolbar's Export and the chart's export button open the Export tab.
+  const openExport = () => theory.select('export');
   // W1 (D57): the view tools and the chart's export, once in the toolbar row (a phone's second line), the export's
   // slot from the tab shown: the Sweep's, a chart's or the ADC box's.
   const viewTools = (
     <ViewTools>
-      <FigureButton slot={sweepOn ? 'overview' : adcOn ? 'adc' : 'chart'} testId={sweepOn ? 'inl-sweep-export' : adcOn ? 'inl-adc-export' : 'inl-chart-export'} />
+      <FigureButton slot={sweepOn ? 'overview' : adcOn ? 'adc' : 'chart'} testId={sweepOn ? 'inl-sweep-export' : adcOn ? 'inl-adc-export' : 'inl-chart-export'} onOpen={openExport} />
     </ViewTools>
   );
   // A headline tile's press: the Results tab (HeadlineStrip flashes its row).
@@ -458,7 +460,6 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     >
       <InlTitleBar sessionName={sessionName(x)} ws={theory.ws} onWs={theory.select} />
       <KeyMapPart open={keysOpen} onClose={() => setKeysOpen(false)} />
-      <FigExportHost />
       <div className={s.below}>
         <div className={s.work} id="inl-ws-panel-analyser" role="tabpanel" aria-labelledby="inl-ws-tab-analyser" inert={theory.ws !== 'analyser'} data-off={theory.ws !== 'analyser' ? '' : undefined} data-testid="inl-analyser">
           {noteOpen && !(fullscreen && !empty) && (
@@ -476,7 +477,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
             </div>
           )}
           {/* W1 (D57): the plotter's toolbar (PlotStageToolbar.tsx's wrap, bar, groups and end, PlotterToolbar.module.css):
-              [◧] | File ▾ Export ▾ | View | Tools | Traces export | source ······ | Undo Redo ? headline [◨]. */}
+              [◧] | File ▾ Export | View | Tools | Traces export | source ······ | Undo Redo ? headline [◨]. */}
           <div className={s.toolbarRow} role="toolbar" aria-label={t('inl.shell.toolbar')} data-testid="inl-toolbar">
             <div className={tb.wrap}>
               <div className={tb.bar}>
@@ -492,8 +493,13 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                     <MenuItem onSelect={x.openExample} testId="inl-menu-example">{t('inl.open.example')}</MenuItem>
                     <MenuSeparator />
                     <MenuItem onSelect={x.closeAll} disabled={empty} testId="inl-menu-close">{t('inl.open.closeAll')}</MenuItem>
+                    <SessionItems x={x} view={{ source: viewSource, pick: pick?.code ?? null }} setMsg={ses.setMsg} />
                   </ToolbarMenu>
-                  <ExportMenu x={x} sources={sources} source={source} adc={adcShown} adcAll={adcAll} view={{ source: viewSource, pick: pick?.code ?? null }} msg={ses.msg} setMsg={ses.setMsg} openSession={(f, o) => void ses.openSession(f, o)} phone={phone} />
+                  <button type="button" className={tb.btn} onClick={openExport} aria-label={t('inl.exp.menu')} title={t('inl.exp.openTitle')} aria-keyshortcuts="Control+E" data-testid="inl-export-open">
+                    <IconDownload />
+                    {!phone && <span className={tb.wideText}>{t('inl.exp.menu')}</span>}
+                  </button>
+                  <SessionBits x={x} msg={ses.msg} setMsg={ses.setMsg} openSession={(f, o) => void ses.openSession(f, o)} />
                 </div>
                 {!phone && viewTools}
                 {sources.length + adcAll.length >= 2 && viewSource !== null && (
@@ -684,7 +690,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
           )}
         </div>
         <TheoryTab tab={theory} references={references} />
-        <ExportTab tab={theory} hold={exportHold} x={x} sources={sources} adcAll={adcAll} shown={{ source: viewSource, sweep: sweepOn, adc: adcOn }} />
+        <ExportTab tab={theory} hold={exportHold} x={x} sources={sources} adcAll={adcAll} shown={{ source: viewSource, sweep: sweepOn, adc: adcOn, pick: pick?.code ?? null }} />
       </div>
       <input
         ref={fileRef}

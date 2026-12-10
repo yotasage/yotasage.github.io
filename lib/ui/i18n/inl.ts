@@ -42,8 +42,6 @@ export const en = {
   'inl.part.exportTab': 'the Export tab',
   'inl.part.look': 'the trace’s properties',
   'inl.part.traces': 'the traces',
-  'inl.part.exportMenu': 'the export menu',
   'inl.part.lookDraw': 'the trace looks',
-  'inl.part.figExport': 'the figure dialog',
   'inl.part.failed': 'Could not load {name}. Reload the page to try again.',
 } as const;

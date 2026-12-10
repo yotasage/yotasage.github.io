@@ -2,7 +2,7 @@
 // readout of R1's page (each test id its components rendered at commit 0ddd8dfb, and the Results tiles' rows by
 // `data-k`) is found in its new place after phase 5's moves: the title bar, the toolbar, Logs & Setup, the stage,
 // the Results rail, the dock, the status line, the Theory tab (P3; the Theory panel until then), the key map, a menu,
-// or the phone bar. P3 (D49) also lists the workspace tabs and the Theory tab's own ids. Each item is
+// or the phone bar (E6: the Export tab, its Save ▾ and File ▾ for the Export menu's items). P3 (D49) also lists the workspace tabs and the Theory tab's own ids. Each item is
 // revealed the way a visitor reaches it (a menu, a tab, a dock tab, Show ▾, the Sweep tab, the ADC or drift fixture,
 // a phone); the ids that were merged away (two in V1d, the Sweep's Show all, + and − in V6a) name their replacement. Items that only show in a passing state (a
 // wait, an error, a failed file, a hover, the recent logs) are found in the components' source and name the area
@@ -15,6 +15,7 @@ import { showSweep } from './ui-overview.mjs';
 import { chartTab, offered } from './ui-strip.mjs';
 import { openTheory } from './ui-theory.mjs';
 import { openAllInPage, openAllSections, openSection, openTarget, pickChoice, showResults } from './ui-insp.mjs';
+import { chartToTab, toAnalyser, toExport } from './ui-exports.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -33,6 +34,7 @@ const PLACES = {
   shell: 'inl-shell',
   page: null,
   menu: null,
+  export: 'inl-export-view',
 };
 
 // [R1's test id (a trailing "-" is a prefix of several), its place now, the stage that shows it, optional selector]
@@ -45,10 +47,12 @@ const ITEMS = [
   ['inl-status-note-detail', 'shell', 'note'],
   ...['inl-home', 'inl-lang', 'inl-ws-analyser', 'inl-ws-theory'].map((id) => [id, 'title', 'start']),
   ['inl-title-bar', 'shell', 'start'],
-  ...['inl-file-menu', 'inl-export-menu', 'inl-undo', 'inl-redo', 'inl-keys-open', 'inl-toggle-left', 'inl-toggle-right'].map((id) => [id, 'toolbar', 'start']),
+  ...['inl-file-menu', 'inl-export-open', 'inl-session-input', 'inl-undo', 'inl-redo', 'inl-keys-open', 'inl-toggle-left', 'inl-toggle-right'].map((id) => [id, 'toolbar', 'start']),
   ...['inl-toolbar', 'inl-stage', 'inl-status-line'].map((id) => [id, 'shell', 'start']),
   ['inl-toggle-dock', 'status', 'start'],
   ...['inl-menu-example', 'inl-menu-close'].map((id) => [id, 'menu', 'file']),
+  // E6 (D93): the session items, from the Export menu (gone) to File ▾.
+  ...['inl-menu-session-save', 'inl-menu-session-open', 'inl-menu-link'].map((id) => [id, 'menu', 'file']),
   // The pair offered, before it is accepted.
   ...['inl-pair', 'inl-pair-accept', 'inl-pair-dismiss'].map((id) => [id, 'left', 'offer']),
   // The example paired, a DNL limit typed, the dock open, every Inspector section and "More figures" open.
@@ -85,8 +89,11 @@ const ITEMS = [
   ...['inl-visits', 'inl-visits-table', 'inl-visits-info', 'inl-visit-show', 'inl-visit-exclude', 'inl-visit-split', 'inl-visit-split-at', 'inl-visit-merge', 'inl-dock-log'].map((id) => [id, 'dock', 'dock:visits']),
   ...['inl-runs', 'inl-runs-table', 'inl-run-counts'].map((id) => [id, 'dock', 'dock:runs']),
   ...['inl-levels', 'inl-levels-table'].map((id) => [id, 'dock', 'dock:levels']),
-  // The Export menu.
-  ...['inl-exp-codes-csv', 'inl-exp-codes-tsv', 'inl-exp-levels', 'inl-exp-link', 'inl-exp-report-html', 'inl-exp-report-pdf', 'inl-exp-runs', 'inl-exp-script', 'inl-exp-session-open', 'inl-exp-session-save', 'inl-exp-visits', 'inl-session-input'].map((id) => [id, 'menu', 'export']),
+  // E6 (D93): the Export menu is gone; its tables, report and script are the Export tab's Data and documents, its
+  // figures the tab's Save ▾ (the chart's button opens the tab), the session and the link File ▾'s (above).
+  ...['inl-xt-data-source', 'inl-xt-data-codes-csv', 'inl-xt-data-codes-csv-tsv', 'inl-xt-data-visits-csv', 'inl-xt-data-runs-csv', 'inl-xt-data-levels-csv', 'inl-xt-data-report-pdf', 'inl-xt-data-report-html', 'inl-xt-data-numpy-script', 'inl-xt-save'].map((id) => [id, 'export', 'export-tab']),
+  ...['pdf', 'svg', 'png', 'jpg', 'python', 'tikz', 'csv'].map((f) => [`inl-xt-save-${f}`, 'menu', 'xt-save']),
+  ['inl-xt-replace', 'export', 'xt-replace'],
   ['inl-export-msg', 'toolbar', 'export-msg'],
   // The key map and the theory.
   ['inl-keys', 'shell', 'keys'],
@@ -100,7 +107,7 @@ const ITEMS = [
   ...['inl-adc-tiles', 'inl-adc-notes'].map((id) => [id, 'rail', 'adc']),
   ...['inl-adc-test', 'inl-adc-reason', 'inl-adc-codehint', 'inl-adc-input-reason', 'inl-adc-needcode'].map((id) => [id, 'rail', 'adc']),
   ...['inl-adc-codes', 'inl-adc-codes-table'].map((id) => [id, 'dock', 'adc']),
-  ...['inl-exp-adc-codes-csv', 'inl-exp-adc-codes-tsv', 'inl-exp-adc-hist-csv'].map((id) => [id, 'menu', 'adc-export']),
+  ...['inl-xt-data-adc-codes-csv', 'inl-xt-data-adc-codes-csv-tsv', 'inl-xt-data-adc-hist-csv'].map((id) => [id, 'export', 'adc-export']),
   ['inl-adc-hover', 'stage', 'adc-hover'],
   // The drift fixture: linked logs and the drift model.
   ...['inl-insp-drift', 'inl-link-chip', 'inl-drift-models'].map((id) => [id, 'rail', 'drift']),
@@ -291,13 +298,23 @@ export async function areaInventory(browser, base, flags, h) {
     await settle(p, 200);
     await run(p, `dock:${tab}`);
   }
-  await p.click('[data-testid=inl-export-menu]');
-  await settle(p);
-  await run(p, 'export');
-  await p.click('[data-testid=inl-exp-link]').catch(() => {});
+  // E6: File ▾'s Copy settings link and its message; the Export tab from the chart's button (its Data and documents,
+  // Save ▾ open), then a second press of the button: the like figure selected, Replace offered.
+  await p.click('[data-testid=inl-file-menu]');
+  await p.click('[data-testid=inl-menu-link]').catch(() => {});
   await settle(p, 400);
   await run(p, 'export-msg');
+  await chartToTab(p, 'inl-chart-export').catch(() => {});
+  await settle(p, 300);
+  await run(p, 'export-tab');
+  await p.click('[data-testid=inl-xt-save]').catch(() => {});
+  await settle(p, 300);
+  await run(p, 'xt-save');
   await closePop(p);
+  await toAnalyser(p);
+  await chartToTab(p, 'inl-chart-export', { replace: false }).catch(() => {});
+  await run(p, 'xt-replace');
+  await toAnalyser(p);
   await showSweep(p);
   await settle(p, 400);
   await run(p, 'sweep');
@@ -371,10 +388,10 @@ export async function areaInventory(browser, base, flags, h) {
     await settle(a, 250);
   }
   await run(a, 'adc-hover');
-  await a.click('[data-testid=inl-export-menu]');
-  await settle(a);
+  await toExport(a);
+  await settle(a, 300);
   await run(a, 'adc-export');
-  await closePop(a);
+  await toAnalyser(a);
   await ad.context.close();
 
   // The drift fixture.
@@ -435,15 +452,15 @@ export async function areaInventory(browser, base, flags, h) {
   ok(r1.length === 0, `the inventory lists all ${R1_IDS.length} test ids of R1's page`, r1.join(', ') || 'all listed');
 }
 
-// The test ids R1's components rendered (commit 0ddd8dfb, components/Inl/*.tsx; a trailing "-" is a prefix).
+// The test ids R1's components rendered (commit 0ddd8dfb, components/Inl/*.tsx; a trailing "-" is a prefix). E6 (D93)
+// removed R1's Export menu (its button and its fifteen items): they are left out here; their replacements (the toolbar's
+// Export, File ▾'s session items, the Export tab's Data and documents and Save ▾) are listed in ITEMS.
 const R1_IDS = `inl-adc inl-adc-chart inl-adc-codehint inl-adc-codes inl-adc-codes-table inl-adc-error inl-adc-export inl-adc-hover
 inl-adc-input-reason inl-adc-log inl-adc-needcode inl-adc-note inl-adc-notes inl-adc-reason inl-adc-tab- inl-adc-test inl-adc-tiles
 inl-chart inl-chart-afterdrift inl-chart-change inl-chart-diff inl-chart-half inl-chart-hover inl-chart-note inl-chart-one inl-chart-poly
 inl-chart-side inl-chart-source inl-chart-tab- inl-charts inl-chips inl-clock-chip inl-clock-earlier inl-clock-field inl-clock-fitted
 inl-clock-header inl-clock-later inl-clock-type inl-codes inl-codes-copy inl-codes-levels inl-codes-source inl-codes-table inl-dock
-inl-dock-body inl-dock-log inl-dock-tab- inl-drift-models inl-drift-remains inl-error inl-exp-adc-codes-csv inl-exp-adc-codes-tsv
-inl-exp-adc-hist-csv inl-exp-codes-csv inl-exp-codes-tsv inl-exp-levels inl-exp-link inl-exp-report-html inl-exp-report-pdf inl-exp-runs
-inl-exp-script inl-exp-session-open inl-exp-session-save inl-exp-visits inl-export-menu inl-export-msg inl-failed inl-file-input
+inl-dock-body inl-dock-log inl-dock-tab- inl-drift-models inl-drift-remains inl-error inl-export-msg inl-failed inl-file-input
 inl-file-menu inl-hint-link inl-hints inl-home inl-ideal-assumed inl-ideal-assumed-diff inl-ideal-lsb inl-ideal-note inl-insp-advanced
 inl-insp-clock inl-insp-clock-edit inl-insp-codes inl-insp-drift inl-insp-linearity inl-insp-links inl-insp-pair inl-insp-steps
 inl-insp-swap inl-inspector inl-keys inl-keys-open inl-lang inl-levels inl-levels-table inl-link-chip inl-link-codelike inl-link-error

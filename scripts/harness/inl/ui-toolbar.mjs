@@ -6,7 +6,7 @@
 // `inl-chart-traces`, the export) the same within 0.5 px, in the plotter's order Fit · Back · Forward | Select · Pan ·
 // Zoom box · Notes ▾ | Traces · export, in the toolbar row, the row not scrolling at 1024 (the source switch gives way),
 // the export named after the tab (`inl-sweep-export`, `inl-chart-export`, `inl-adc-export`) and, where its slot holds
-// no figure, disabled with its reason as tooltip. At 390 the same group in the same order on a toolbar line of its own
+// no figure, disabled with its reason as tooltip (E6: a plain button, enabled with 'Open this chart in the Export tab…'). At 390 the same group in the same order on a toolbar line of its own
 // (`inl-toolbar-view`), one row, nothing of the page overflowing sideways, the stage's strip one line. Writes the shots
 // out/w1-toolbar-<light|dark|hc>-1440.png (the top of the page, downscaled to 1000 px wide) and out/w1-toolbar-390.png.
 // The owner's word (2026-12-10): the toolbar equal to the plotter's. At 1440 in each theme, against /plotter/main with its
@@ -23,6 +23,7 @@ const IDS = ['inl-fit', 'inl-view-back', 'inl-view-fwd', 'inl-tool-v', 'inl-tool
 const WIDTHS = [1440, 1280, 1024, 390];
 const LANGS = ['en', 'nb'];
 const THEMES = ['light', 'dark', 'hc'];
+const OPEN_TAB = { en: 'Open this chart in the Export tab, with its zoom, looks and notes', nb: 'Åpne denne grafen i Eksport-fanen, med zoom, utseende og notater' };
 const NO_FIGURE = { en: 'Export chart: nothing to export until this chart has a result', nb: 'Eksporter graf: ingenting å eksportere før denne grafen har et resultat' };
 
 /** A fresh context in `lang` and `theme` (in localStorage before the page's scripts) at 1440×900. */
@@ -63,7 +64,8 @@ const measure = (page) =>
     const undo = document.querySelector('[data-testid=inl-undo]');
     return {
       rects,
-      ex: ex ? { id: ex.dataset.testid, off: ex.disabled, title: ex.title } : null,
+      // E6: a plain button; its tooltip is its wrap's (the reason while disabled, else 'Open this chart in the Export tab…').
+      ex: ex ? { id: ex.dataset.testid, off: ex.disabled, title: ex.title || ex.closest('[data-testid$=-wrap]')?.title || '', menu: ex.hasAttribute('aria-haspopup') } : null,
       line: line?.dataset.testid ?? null,
       lineCut: line ? line.scrollWidth - line.clientWidth : null,
       rowCut: row ? row.scrollWidth - row.clientWidth : null,
@@ -311,7 +313,7 @@ export async function areaToolbar(browser, base, flags, h) {
 
     // The ADC fixture: the export before the box's first figure (when the wait lets it be seen) and on its tabs.
     const a = await openCtx(browser, base, { lang }, '?inlFixture=adc');
-    // The fixture's first ADC log through the source switch (as ui-figexport.mjs), then its first chart tab.
+    // The fixture's first ADC log through the source switch, then its first chart tab.
     await a.page.waitForSelector('[data-testid=inl-chart-source] option[data-adc]', { state: 'attached', timeout: 90000 });
     await a.page.selectOption('[data-testid=inl-chart-source]', await a.page.evaluate(() => document.querySelector('[data-testid=inl-chart-source] option[data-adc]').value));
     const box = await until(a.page, () => !!document.querySelector('[data-testid=inl-charts][data-adc] [data-testid^=inl-adc-tab-]'), null, 90000);
@@ -320,7 +322,8 @@ export async function areaToolbar(browser, base, flags, h) {
     if (early.ex?.id === 'inl-adc-export' && early.ex.off) ok(early.ex.title === NO_FIGURE[lang], `${lang}: the ADC export before a result is there, disabled, its reason as tooltip`, early.ex.title);
     else console.log(`NOTE ${lang}: the ADC box had its figure before it could be seen without one (${JSON.stringify(early.ex)})`);
     const fig = await until(a.page, () => document.querySelector('[data-testid=inl-adc-export]')?.disabled === false, null, 90000);
-    ok(box && fig, `${lang}: the ADC box shown with its figure, the export enabled`);
+    const on = await measure(a.page);
+    ok(box && fig && on.ex?.title === OPEN_TAB[lang] && on.ex.menu === false, `${lang}: the ADC box shown with its figure, the export enabled, a plain button (E6) with 'Open this chart in the Export tab…' as tooltip`, JSON.stringify(on.ex));
     await state(h, a.page, 'adc', lang, all, { adc: true });
     ok(a.errors.length === 0, `${lang}: the ADC page without a page error`, a.errors.slice(0, 3).join(' '));
     await a.context.close();

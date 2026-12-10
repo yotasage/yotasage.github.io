@@ -34,7 +34,7 @@ know is in [notes-V4b-1.md](notes-V4b-1.md).
 - [ViewTools.tsx](../../components/Inl/ViewTools.tsx) (V4b-1): the view tools (`inl-view-tools` with `data-key`,
   `data-tool`; `display: contents`): Fit (`inl-fit`), Back and Forward (`inl-view-back`, `inl-view-fwd`, disabled with
   nothing to go to), the radio group Select, Pan, Zoom box (`inl-tool-v|h|z`). W1 (D57): rendered once, by InlTool.tsx,
-  in the toolbar row after File ▾ and Export ▾ (on a phone the toolbar's second line `inl-toolbar-view`), the same place
+  in the toolbar row after File ▾ and Export (E6: one button opening the Export tab) (on a phone the toolbar's second line `inl-toolbar-view`), the same place
   for every chart; no strip holds them any more. Drawn as the plotter's toolbar (owner, 2026-12-10): its groups and
   order, View (Fit · Back · Forward) | Tools (Select · Pan · Zoom box · Notes ▾) | Traces ▾ · the chart's export
   (`children`: FigureButton, its slot from the tab shown), with PlotterToolbar.module.css's `group`, `btn`, `on`,

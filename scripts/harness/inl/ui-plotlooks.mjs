@@ -6,7 +6,7 @@
 // D37 keeps: a session file (views, looks, legend place), a reload (looks and legend place, not the view) and a link
 // (hidden and colour only), Show ▾'s guides as the same state as the legend, and saves the coordinator's screenshots.
 // Called by ui-plotview.mjs with ui.mjs's helpers.
-import { grab, text } from './ui-exports.mjs';
+import { grab, grabFigure, text } from './ui-exports.mjs';
 import { chartShow, chartTab } from './ui-strip.mjs';
 import { openTraces } from './ui-insp.mjs';
 
@@ -59,11 +59,10 @@ const magentaPx = (page, sel) =>
     return n;
   }, sel);
 
-/** The chart's SVG export (the Sweep through the Export menu). */
+/** The chart's SVG (E6: its export button, the Export tab with Replace, Save ▾). */
 async function svgOf(page, sel) {
-  if (sel === SWEEP) return text(await grab(page, '[data-testid=inl-exp-fig-overview-svg]'));
-  if (sel.includes('adc')) return text(await grab(page, '[data-testid=inl-adc-export-svg]', '[data-testid=inl-adc-export]'));
-  return text(await grab(page, '[data-testid=inl-chart-export-svg]', '[data-testid=inl-chart-export]'));
+  const button = sel === SWEEP ? 'inl-sweep-export' : sel.includes('adc') ? 'inl-adc-export' : 'inl-chart-export';
+  return text(await grabFigure(page, button, 'svg'));
 }
 const magentaSvg = (svg) => (svg.match(/#ff00ff/gi) ?? []).length;
 const centre = (g, r) => ({ x: g.rect.x + r.x + r.w / 2, y: g.rect.y + r.y + r.h / 2 });
@@ -111,7 +110,8 @@ export async function checkLooks(h, page, sel, label, opts = { svg: true }) {
   ok(typed && !!c1 && px1 > 0 && svg1 >= 2, `${label}: a colour set from the legend's swatch shows on the chart and in its SVG (${id})`, `popover ${typed}, ${px1} px, SVG ${svg1}×`);
 
   // Hidden from the legend: gone from the chart and the SVG, still listed (faded).
-  const g1 = c1 ?? g;
+  // E6: the SVG is saved from the Export tab; back on the Analyser the box may sit elsewhere: read it again.
+  const g1 = (await legendOf(page, sel)) ?? c1 ?? g;
   const r1 = g1.L.rows.find((r) => r.id === id);
   const n = centre(g1, r1.name);
   await page.mouse.click(n.x, n.y);
@@ -141,8 +141,9 @@ export async function checkLooks(h, page, sel, label, opts = { svg: true }) {
   ok(!!u1 && !!u2 && px3 === 0 && svg3 === 0, `${label}: undo shows the trace again, then gives it its own colour, on screen and in the SVG`, `${px3} px, SVG ${svg3}×`);
 
   // The legend dragged stays where put; undo puts it back in its corner.
-  const L0 = (u2 ?? g).L;
-  const from = { x: g.rect.x + L0.x + L0.w - 4, y: g.rect.y + L0.y + 3 };
+  const gd = (await legendOf(page, sel)) ?? u2 ?? g;
+  const L0 = gd.L;
+  const from = { x: gd.rect.x + L0.x + L0.w - 4, y: gd.rect.y + L0.y + 3 };
   const dx = L0.corner?.[1] === 'l' ? 90 : -90;
   const dy = L0.corner?.[0] === 't' ? 40 : -40;
   await page.mouse.move(from.x, from.y);
@@ -264,13 +265,13 @@ export async function looksSession(h, browser, base) {
   await page.screenshot({ path: join(OUT, 'v4b2-inl-zoomed-legend.png') });
 
   // The session file: views, looks, legend place.
-  const ses = await grab(page, '[data-testid=inl-exp-session-save]');
+  const ses = await grab(page, '[data-testid=inl-menu-session-save]');
   const json = JSON.parse(text(ses));
   const lk = json.plots?.looks?.inl;
   ok(!!lk && lk.traces?.band?.hidden === true && lk.traces?.inl?.colour?.toLowerCase() === MAGENTA && Number.isFinite(lk.legend?.fx) && Object.keys(json.plots?.views ?? {}).some((k) => k.startsWith('inl:')) && json.edit.plots === undefined,
     'session file: plots holds the INL view, the hidden band, the colour and the legend place (once, outside the edit)', JSON.stringify(json.plots ?? null).slice(0, 300));
-  await page.click('[data-testid=inl-export-menu]');
-  await page.click('[data-testid=inl-exp-link]');
+  await page.click('[data-testid=inl-file-menu]');
+  await page.click('[data-testid=inl-menu-link]');
   const lm = await untilMsg(page, (m) => !!m.link);
   ok(!!lm && /#inl=/.test(lm.link), 'settings link made with the looks', lm?.link?.length);
 

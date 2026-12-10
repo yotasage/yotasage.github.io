@@ -23,7 +23,7 @@ import { SHOW_AFTER_MS } from '../../../lib/waits/registry';
 import { useI18n } from '../../../lib/ui/i18n';
 import css from '../../../styles/InlExportTab.module.css';
 import { legendMeasure, legendMore } from '../plotLooks';
-import { figureMake, ownSize, type FigureEnv } from './figureInput';
+import { figureMake, ownSize, type FigureEnv, type FigureMake } from './figureInput';
 import { SweepRequests, type SweepProgress } from './inputs/sweep';
 import { lookSource } from './look';
 
@@ -58,9 +58,11 @@ export interface PreviewProps {
   /** Other sources of the figure's kind, for a figure whose source is gone. */
   others: readonly SourceRef[];
   onSource(ref: SourceRef): void;
+  /** E6: the figure drawn and how (Save ▾ makes its files the same way), null while none is. */
+  onMade?(m: { figure: ExportFigure; made: FigureMake } | null): void;
 }
 
-export default function Preview({ figure, look, env, zoom, others, onSource }: PreviewProps) {
+export default function Preview({ figure, look, env, zoom, others, onSource, onMade }: PreviewProps) {
   const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const roomRef = useRef<HTMLDivElement | null>(null);
@@ -124,6 +126,7 @@ export default function Preview({ figure, look, env, zoom, others, onSource }: P
             setProgress(null);
           }
           const made = figureMake(figure, env, lanes);
+          onMade?.(typeof made === 'string' ? null : { figure, made });
           if (typeof made === 'string') {
             setState({ k: 'miss', why: made });
             return;
@@ -155,6 +158,8 @@ export default function Preview({ figure, look, env, zoom, others, onSource }: P
         } catch (e) {
           if (live()) setState({ k: 'failed', why: e instanceof Error ? e.message : String(e) });
         } finally {
+          // E6: a drawing done before the 150 ms mark must not show "Drawing…" afterwards.
+          window.clearTimeout(slow);
           wait?.end();
           wait = null;
           if (live()) {

@@ -229,7 +229,7 @@ export async function areaHeadMeter(browser, base, h, deps, files, label) {
 
   // The session file keeps the reference (kept settings do not); the chip clears it in one click.
   const { grab, text } = await import('./ui-exports.mjs');
-  const ses = await grab(p, '[data-testid=inl-exp-session-save]');
+  const ses = await grab(p, '[data-testid=inl-menu-session-save]');
   const json = JSON.parse(text(ses));
   const keptRef = await p.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.reference ?? null, KEY);
   await p.click('[data-testid=inl-head-ref-clear]');

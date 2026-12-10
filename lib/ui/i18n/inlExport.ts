@@ -1,12 +1,11 @@
-// L9a: the INL & DNL analyser's exports and sharing (components/Inl/ExportMenu.tsx, FigureButton.tsx, useSessionFile.ts):
-// tables, figures, the session file and the settings link, in English.
+// L9a, E6: the INL & DNL analyser's toolbar Export button, the chart's export button (FigureButton.tsx), File ▾'s
+// session items and their messages (FileSession.tsx, useSessionFile.ts), saved and failed, in English.
 // V6d (B-JS): Norwegian in inlExportNb.ts, loaded only when Norwegian is chosen (lib/ui/i18nRegister/inl.ts).
-// P6c-1 (B-JS): the menu items' words are in inlExportMenu.ts, registered by the part `exportMenu`; these are the ones
-// shown before it loads (the menu's name, the chart's export button, the session and link messages, saved and failed).
 export const en = {
   'inl.exp.menu': 'Export',
   'inl.exp.figure': 'Export chart',
-  'inl.exp.figureTitle': 'This chart as PNG, SVG or PDF, white with print-size text (8 pt and up)',
+  'inl.exp.figureTitle': 'Open this chart in the Export tab, with its zoom, looks and notes',
+  'inl.exp.openTitle': 'Open the Export tab: figures, data and documents (Ctrl+E)',
   'inl.exp.linkBad': 'The settings link was not used: {why}.',
   'inl.exp.linkWaiting': 'Settings from the link will be applied to the files you open.',
   'inl.exp.linkApplied': 'Settings from the link applied.',
@@ -16,5 +15,15 @@ export const en = {
   'inl.exp.undoSession': 'Session {name}',
   'inl.exp.undoLink': 'Settings from a link',
   'inl.exp.close': 'Close message',
+  'inl.exp.saved': '{name} saved.',
+  'inl.exp.failed': 'The export did not finish: {why}.',
+  'inl.exp.saveSession': 'Save session file (.inl.json)',
+  'inl.exp.saveSessionTitle': 'Settings, hand edits, file and log names; never the data',
+  'inl.exp.openSession': 'Open session file…',
+  'inl.exp.copyLink': 'Copy settings link',
+  'inl.exp.copyLinkTitle': 'A link with the stage settings, the bars, the limits and the tests chosen by hand (no file or log names), applied to the files opened with it',
+  'inl.exp.linkCopied': 'Settings link copied.',
+  'inl.exp.linkShown': 'Settings link: {link}',
+  'inl.exp.linkTooLong': 'The settings are too many for a link (over 4 kB); save a session file instead.',
   'inl.wait.export': 'Writing {name}',
 };

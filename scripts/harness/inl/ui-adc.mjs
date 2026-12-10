@@ -11,7 +11,7 @@
 // export button and a PDF from the Export menu, the report's HTML (the ADC table against the tiles, its charts) and
 // PDF, and the typed mode and input coming back from a saved session, the settings link and the kept settings.
 
-import { figureOk, grab, text } from './ui-exports.mjs';
+import { chartToTab, figureOk, grab, grabData, saveSelected, text, toAnalyser } from './ui-exports.mjs';
 import { openSection, pickChoice } from './ui-insp.mjs';
 
 const idle = (page, ms = 60000) => page.waitForFunction(() => document.querySelector('[data-testid=inl-summary]')?.dataset.busy !== 'true', null, { timeout: ms, polling: 100 }).then(() => true, () => false);
@@ -251,7 +251,7 @@ async function exportsFlow(h, browser, base) {
   const T = b.b?.tiles ?? {};
 
   // Tables: the Codes CSV and the code histogram CSV.
-  const codes = await grab(page, '[data-testid=inl-exp-adc-codes-csv]');
+  const codes = await grabData(page, 'adc-codes-csv');
   const rows = csvRows(codes);
   const hd = rows[0];
   const iD = hd.indexOf('DNL end-point (LSB)');
@@ -259,26 +259,27 @@ async function exportsFlow(h, browser, base) {
   for (const r of rows.slice(1)) if (r[iD] !== '' && Math.abs(+r[iD]) > Math.abs(maxDnl)) maxDnl = +r[iD];
   ok(b.ok && rows.length === 257 && /adc-sine_adc_codes\.csv$/.test(codes.name) && rows.slice(1).every((r) => r.length === hd.length), 'exports: the ADC Codes CSV has the header and one line per code (256)', `${codes.name}: ${rows.length - 1} lines, ${hd.length} columns`);
   ok(+T['max-dnl']?.value === maxDnl, 'exports: the Codes CSV\'s largest |DNL| equals the max |DNL| tile', `${maxDnl} vs ${T['max-dnl']?.value}`);
-  const hist = csvRows(await grab(page, '[data-testid=inl-exp-adc-hist-csv]'));
+  const hist = csvRows(await grabData(page, 'adc-hist-csv'));
   const sum = hist.slice(1).reduce((s, r) => s + +r[1], 0);
   ok(hist.length === 257 && hist[0].join(',') === 'Code,Samples,Ideal samples,State' && sum === +T.samples?.value && hist.find((r) => r[0] === '77')?.[3] === 'missing', 'exports: the code histogram CSV has 256 codes, its samples sum to the samples tile and code 77 is missing', `${hist.length - 1} codes, ${sum} vs ${T.samples?.value}`);
 
-  // Figures: an SVG of each chart from the box's button, a PDF and a PNG from the Export menu.
+  // Figures (E6): each chart through the box's button into the Export tab, an SVG from its Save ▾; the last also PDF and PNG.
   const figs = [];
+  let pr = [];
   for (const kind of ['hist', 'trans']) {
     await page.click(`[data-testid=inl-adc-tab-${kind}]`);
     await untilBox(page, (b) => b.chart?.kind === kind);
-    const d = await grab(page, '[data-testid=inl-adc-export-svg]', '[data-testid=inl-adc-export]');
-    figs.push({ kind, name: d.name, ...(await figureOk(page, 'svg', d)) });
+    const f = await chartToTab(page, 'inl-adc-export');
+    const d = await saveSelected(page, 'svg');
+    figs.push({ kind, sel: f.kind, name: d.name, ...(await figureOk(page, 'svg', d)) });
+    if (kind === 'trans') pr = [await figureOk(page, 'pdf', await saveSelected(page, 'pdf')), await figureOk(page, 'png', await saveSelected(page, 'png'))];
+    await toAnalyser(page);
   }
-  ok(figs.every((f) => f.ok) && /code_histogram\.svg$/.test(figs[0].name) && /transition_levels\.svg$/.test(figs[1].name), 'exports: an SVG of each ADC chart (code histogram, transition levels) has text and shapes', figs.map((f) => `${f.name}: ${f.what}`).join('; '));
-  const pdf = await grab(page, '[data-testid=inl-exp-fig-adc-pdf]');
-  const png = await grab(page, '[data-testid=inl-exp-fig-adc-png]');
-  const pr = [await figureOk(page, 'pdf', pdf), await figureOk(page, 'png', png)];
-  ok(pr.every((r) => r.ok), 'exports: the Export menu writes the ADC chart as PDF (font embedded) and PNG (ink)', pr.map((r) => r.what).join('; '));
+  ok(figs.every((f) => f.ok && f.sel === `adc-${f.kind}`) && /code.histogram/i.test(figs[0].name) && /transition.levels/i.test(figs[1].name), 'exports: an SVG of each ADC chart (code histogram, transition levels) through its button and the Export tab has text and shapes', figs.map((f) => `${f.sel} ${f.name}: ${f.what}`).join('; '));
+  ok(pr.length === 2 && pr.every((r) => r.ok), 'exports: the Export tab saves the ADC chart as PDF (font embedded) and PNG (ink)', pr.map((r) => r.what).join('; '));
 
   // The report: HTML opened in the page (the ADC table against the tiles, its charts) and the PDF.
-  const html = await grab(page, '[data-testid=inl-exp-report-html]');
+  const html = await grabData(page, 'report-html');
   const rep = await page.evaluate((src) => {
     const doc = new DOMParser().parseFromString(src, 'text/html');
     const t = doc.querySelector('table[data-k=adc]');
@@ -292,7 +293,7 @@ async function exportsFlow(h, browser, base) {
     && rep.dnl?.startsWith(T['max-dnl'].text) && rep.inl?.startsWith(T['max-inl'].text) && rep.missing?.startsWith('1') && rep.amp === T.amplitude.text && rep.offset?.startsWith(T.offset.text) && rep.over?.startsWith(T.overdrive.text),
   'exports: the report\'s HTML holds the ADC summary (mode, input assumed, max |DNL| and |INL|, missing codes, amplitude, offset, the ends) as the tiles show it', sum2);
   ok(rep.captions.some((c) => /Code histogram of adc-sine/.test(c)) && rep.captions.some((c) => /Transition levels of adc-sine/.test(c)) && rep.svgs >= 4, 'exports: the report\'s HTML draws the ADC charts beside the DAC ones', `${rep.svgs} charts: ${rep.captions.join('; ')}`);
-  const rpdf = await grab(page, '[data-testid=inl-exp-report-pdf]');
+  const rpdf = await grabData(page, 'report-pdf');
   const rp = rpdf.bytes.toString('latin1');
   ok(rp.startsWith('%PDF-') && (rp.match(/\/Type\s*\/Page\b/g) ?? []).length === 1, 'exports: the report PDF with the ADC tests is one page', `${rpdf.bytes.length} B`);
 
@@ -305,11 +306,11 @@ async function exportsFlow(h, browser, base) {
   const R = b.b?.tiles ?? {};
   const same = (q) => q.ok && q.b.typed === 'true' && q.b.mode === 'adc-histogram' && q.b.tiles.input?.from === 'typed' && q.b.tiles['max-dnl']?.value === R['max-dnl']?.value && q.b.tiles['max-inl']?.value === R['max-inl']?.value && q.b.tiles.range?.text === R.range?.text;
   const what = (q) => q.b && `mode ${q.b.mode} (typed ${q.b.typed}), input ${q.b.tiles.input?.value} ${q.b.tiles.input?.from}, DNL ${q.b.tiles['max-dnl']?.value}, range ${q.b.tiles.range?.text}`;
-  const ses = await grab(page, '[data-testid=inl-exp-session-save]');
+  const ses = await grab(page, '[data-testid=inl-menu-session-save]');
   const json = JSON.parse(text(ses));
   ok(b.ok && JSON.stringify(json.edit.adc?.[sineId]) === '{"mode":"adc-histogram","input":"ramp"}', 'exports: the session file keeps the typed mode and input of adc-sine', JSON.stringify(json.edit.adc));
-  await page.click('[data-testid=inl-export-menu]');
-  await page.click('[data-testid=inl-exp-link]');
+  await page.click('[data-testid=inl-file-menu]');
+  await page.click('[data-testid=inl-menu-link]');
   const link = await untilLink(page);
   ok(!!link && !/adc-sine/.test(Buffer.from(link.split('#inl=')[1] ?? '', 'base64url').toString('utf8')), 'exports: the settings link carries the typed test without the log\'s name', link && `${link.length} characters`);
   // The kept settings: a new page of the same browser opens the fixture with the typed test.

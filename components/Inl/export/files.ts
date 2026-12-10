@@ -30,6 +30,7 @@ import type { BatchFile, BatchJob, BatchOut } from '../../../lib/inl/exportTab/b
 import type { ExportFigure, ExportFiles, ExportLook, FormatId } from '../../../lib/inl/exportTab/doc';
 import type { NameValues } from '../../../lib/inl/exportTab/names';
 import type { Measure, MoreLabel } from '../../../lib/inl/plot/legend';
+import type { DisplayList } from '../../../lib/plotter/scene/list';
 import { lookInput, lookSource } from './look';
 
 /** A figure to make files of. */
@@ -42,7 +43,9 @@ export interface FileFigure {
   /** The chart's own size in figure units (the Default preset's). */
   size: FigureSize;
   /** The E2 builder: the family's input at a theme and size. */
-  make(theme: ChartTheme, width: number, height: number): FigureInput;
+  make?(theme: ChartTheme, width: number, height: number): FigureInput;
+  /** E6: a chart without a look (the settling chart, formats `drawn`): its display list at a theme and size. */
+  plain?(theme: ChartTheme, width: number, height: number): DisplayList;
   /** The notes and the legend's place for the Python and TikZ figures. */
   extra?: PyExtras;
   /** Weight for the time left (default 1). */
@@ -75,6 +78,7 @@ export function layoutAtDpi(lay: FigureLayout, dpi: number | null): FigureLayout
 /** The figure's Python/TikZ/CSV spec with the look, at the setup's size (the print colours; fonts play no part). */
 export function fileSpec(f: FileFigure, look: ExportLook): PyFigure {
   const lay = figureLayout(look.setup, f.size);
+  if (!f.make) throw new Error('this chart is drawn only (PDF, SVG, PNG, JPG)');
   return figureSpec(lookInput(f.make(LIGHT_THEME, lay.widthU, lay.heightU), f.figure, look), f.extra ?? {});
 }
 
@@ -98,7 +102,8 @@ function figureMaker(f: FileFigure, ctx: FilesContext) {
     (drawn ??= (async () => {
       const lay = layoutAtDpi(figureLayout(ctx.look.setup, f.size), ctx.files.dpi);
       const set = await pubFont(lay.font);
-      const src = lookSource(f.make, f.figure, ctx.look, f.size, ctx.measure, ctx.more);
+      const { make, plain } = f;
+      const src = make ? lookSource(make, f.figure, ctx.look, f.size, ctx.measure, ctx.more) : { size: f.size, build: (th: ChartTheme, s: FigureSize) => plain!(th, s.width, s.height) };
       return { lay, set, list: figureList(src, { ...LIGHT_THEME, sans: set.css, mono: set.css }, lay) };
     })());
   const pyFig = () => (spec ??= fileSpec(f, ctx.look));
