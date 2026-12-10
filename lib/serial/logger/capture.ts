@@ -3,7 +3,8 @@
 // named `devtime` is the device's own time (D8: seconds, ms or h:mm:ss) and not a column. A values capture reads
 // lines of comma, space or tab separated numbers and the Arduino plotter's `name:value` pairs (also `name=value`)
 // without a regex (D26). Each `exec` fills reused arrays: the text of each column as it was on the line (so a CSV
-// keeps `31.20` as sent) and its number (NaN when it is not one).
+// keeps `31.20` as sent) and its number (NaN when it is not one). A logger holds a list of captures (U2a, R19, D360):
+// one is used as it is; several are joined by CaptureList, whose row is made by a line any of them matches.
 
 export type ColumnType = 'auto' | 'number' | 'text';
 
@@ -153,7 +154,7 @@ class RegexCapture implements Capture {
   private readonly isText: Uint8Array;
   private readonly dev: number;
 
-  constructor(private readonly spec: RegexCaptureSpec) {
+  constructor(private readonly spec: RegexCaptureSpec, private readonly keep = false) {
     this.re = new RegExp(spec.pattern, spec.caseSensitive === false ? 'i' : '');
     let names = regexGroups(spec.pattern);
     const count = (new RegExp(`${spec.pattern}|`).exec('') as RegExpExecArray).length - 1;
@@ -183,8 +184,10 @@ class RegexCapture implements Capture {
     const m = this.re.exec(text);
     if (m === null) return false;
     const idx = this.index;
+    const keep = this.keep;
     for (let i = 0; i < idx.length; i++) {
       const v = m[idx[i]];
+      if (keep && (v === undefined || v === '')) continue;
       this.texts[i] = v ?? '';
       this.nums[i] = this.isText[i] ? NaN : toNumber(v);
     }
@@ -243,7 +246,7 @@ class ValuesCapture implements Capture {
   private readonly values: string[] = [];
   private fixed: boolean;
 
-  constructor(spec: ValuesCaptureSpec) {
+  constructor(spec: ValuesCaptureSpec, private readonly keep = false) {
     this.fixed = !!spec.names && spec.names.length > 0;
     if (this.fixed) this.setColumns(spec.names as readonly string[]);
   }
@@ -266,9 +269,11 @@ class ValuesCapture implements Capture {
     }
     const texts = this.texts;
     const nums = this.nums;
-    for (let i = 0; i < texts.length; i++) {
-      texts[i] = '';
-      nums[i] = NaN;
+    if (!this.keep) {
+      for (let i = 0; i < texts.length; i++) {
+        texts[i] = '';
+        nums[i] = NaN;
+      }
     }
     let found = 0;
     for (let k = 0; k < n; k++) {
@@ -285,14 +290,124 @@ class ValuesCapture implements Capture {
   }
 }
 
-export function createCapture(spec: CaptureSpec): Capture {
-  return spec.kind === 'regex' ? new RegexCapture(spec) : new ValuesCapture(spec);
+/** One capture; `keep` (the logger's "Keep the last value", D362): a column the line gives no value keeps its last. */
+export function createCapture(spec: CaptureSpec, keep = false): Capture {
+  return spec.kind === 'regex' ? new RegexCapture(spec, keep) : new ValuesCapture(spec, keep);
+}
+
+/**
+ * Several captures as one (U2a, R19, D360–D363): the columns are the captures' columns in order, a name two captures
+ * share being one column (its type and unit from the first that gives them); every capture is tried on each line and
+ * the line makes a row when any matched. A shared column takes the value of the first capture in order that matched
+ * with one. A column no capture filled is emptied, or keeps its last value with `keep`. The device time is the first
+ * matching capture's. Each capture must know its columns when it is made: a values capture needs its names (D361).
+ */
+class CaptureList implements Capture {
+  readonly columns: CaptureColumn[] = [];
+  readonly texts: string[];
+  readonly nums: Float64Array;
+  devTime = NaN;
+  private readonly parts: Capture[];
+  /** Per capture, the list column of each of its columns. */
+  private readonly slots: Int32Array[];
+  private readonly matched: Uint8Array;
+  private readonly filled: Uint8Array;
+
+  constructor(specs: readonly CaptureSpec[], private readonly keep: boolean) {
+    this.parts = specs.map((sp) => createCapture(sp, keep));
+    const byName = new Map<string, number>();
+    this.slots = this.parts.map((p, n) => {
+      if (p.columns.length === 0) throw new SyntaxError(`Capture ${n + 1} reads values without names: name them when a logger has several captures.`);
+      return Int32Array.from(p.columns, (c) => {
+        let k = byName.get(c.name);
+        if (k === undefined) {
+          k = this.columns.length;
+          byName.set(c.name, k);
+          this.columns.push({ ...c });
+        } else if (!this.columns[k].unit && c.unit) this.columns[k].unit = c.unit;
+        return k;
+      });
+    });
+    this.texts = this.columns.map(() => '');
+    this.nums = new Float64Array(this.columns.length).fill(NaN);
+    this.matched = new Uint8Array(this.parts.length);
+    this.filled = new Uint8Array(this.columns.length);
+  }
+
+  exec(text: string): boolean {
+    const parts = this.parts;
+    const matched = this.matched;
+    let any = false;
+    for (let n = 0; n < parts.length; n++) {
+      const hit = parts[n].exec(text);
+      matched[n] = hit ? 1 : 0;
+      if (hit) any = true;
+    }
+    if (!any) return false;
+    const texts = this.texts;
+    const nums = this.nums;
+    const filled = this.filled;
+    filled.fill(0);
+    let dev = NaN;
+    for (let n = 0; n < parts.length; n++) {
+      if (matched[n] === 0) continue;
+      const p = parts[n];
+      const slot = this.slots[n];
+      for (let k = 0; k < slot.length; k++) {
+        const s = slot[k];
+        const v = p.texts[k];
+        if (filled[s] === 1 && (v === '' || texts[s] !== '')) continue;
+        texts[s] = v;
+        nums[s] = p.nums[k];
+        filled[s] = 1;
+      }
+      if (dev !== dev) dev = p.devTime;
+    }
+    this.devTime = dev;
+    if (!this.keep) {
+      for (let s = 0; s < filled.length; s++) {
+        if (filled[s] === 1) continue;
+        texts[s] = '';
+        nums[s] = NaN;
+      }
+    }
+    return true;
+  }
+}
+
+/** A logger's spec as far as captures go: `captures`, or the single `capture` written before U2a (D360). */
+export interface CapturesOf {
+  captures?: readonly CaptureSpec[];
+}
+
+/** The captures of a spec: its list, or the single `capture` older specs hold read as a list of one (D360). */
+export function capturesOf(spec: CapturesOf): readonly CaptureSpec[] {
+  if (spec.captures) return spec.captures;
+  const one = (spec as { capture?: CaptureSpec }).capture;
+  return one ? [one] : [];
+}
+
+/** A logger's captures as one Capture (null: none); one capture is used as it is, so it costs what it did (D360). */
+export function createCaptures(specs: readonly CaptureSpec[], keep = false): Capture | null {
+  if (specs.length === 0) return null;
+  if (specs.length === 1) return createCapture(specs[0], keep);
+  return new CaptureList(specs, keep);
 }
 
 /** The editor's check of a capture: null when it works, else the message. */
 export function captureError(spec: CaptureSpec): string | null {
   try {
     createCapture(spec);
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
+/** The check of a logger's captures together (each, then the list: a values capture among several needs names). */
+export function capturesError(specs: readonly CaptureSpec[]): string | null {
+  try {
+    createCaptures(specs);
     return null;
   } catch (e) {
     return e instanceof Error ? e.message : String(e);

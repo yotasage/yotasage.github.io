@@ -13,7 +13,7 @@ import { activeLoggers, hasValuesLogger, moved, pinOf, pinsFor, renamedTiles, va
 
 const port = { key: 'device:weather-station', name: 'Weather station' };
 const entry = (id: string, name: string, more: Partial<LoggerEntry> = {}): LoggerEntry =>
-  ({ id, port: port.key, portName: port.name, spec: { name, format: 'csv', capture: { kind: 'regex', pattern: 'T1 (?<temp>-?\\d+(?:\\.\\d+)?) C' } }, on: true, colour: '#1d4ed8', dest: 'browser', ...more });
+  ({ id, port: port.key, portName: port.name, spec: { name, format: 'csv', captures: [{ kind: 'regex', pattern: 'T1 (?<temp>-?\\d+(?:\\.\\d+)?) C' }] }, on: true, colour: '#1d4ed8', dest: 'browser', ...more });
 
 test('values: "Values in these lines" makes a values logger that reads them (D26, D170)', () => {
   const lines = ['temp=21.4,hum=48.2,press=1013.2', 'temp=21.5,hum=48.1,press=1013.2', 'boot ok'];

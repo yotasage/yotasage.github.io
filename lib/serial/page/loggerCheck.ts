@@ -4,7 +4,7 @@
 // regexes on the preview lines in the throwaway worker with the 1 s limit before it runs. Framework-free.
 
 import type { LoggerSpec } from '../logger/logger';
-import { captureError, type CaptureSpec, type ColumnSpec, type DeviceTimeFormat } from '../logger/capture';
+import { captureError, capturesError, type CaptureSpec, type ColumnSpec, type DeviceTimeFormat } from '../logger/capture';
 import { patternError, type PatternSpec, type RuleStep } from '../logger/rule';
 import type { StartSpec, StopSpec } from '../logger/gate';
 import type { LogFormat, TimeKind } from '../logger/format';
@@ -13,6 +13,8 @@ export const MAX_LOGGERS = 32;
 export const MAX_PATTERN = 1024;
 export const MAX_STEPS = 32;
 export const MAX_COLUMNS = 64;
+/** Captures of one logger (U2a, R19, D365). */
+export const MAX_CAPTURES = 16;
 export const MAX_LOGGER_NAME = 64;
 
 /** Why a part was left out (the page words it). */
@@ -119,6 +121,27 @@ function capture(x: unknown): CaptureSpec | undefined {
   return c;
 }
 
+/**
+ * A logger's captures (U2a, D360): the list `captures`, or the single `capture` a spec written before U2a holds, read as
+ * a list of one; `captures` wins when a spec has both. Each is checked, then the list together (D361).
+ */
+function captures(list: unknown, one: unknown): CaptureSpec[] {
+  let out: CaptureSpec[];
+  if (list !== undefined) {
+    if (!Array.isArray(list) || list.length > MAX_CAPTURES) throw new Bad('shape', 'captures');
+    out = list.map((c) => capture(c) as CaptureSpec);
+    if (out.some((c) => c === undefined)) throw new Bad('shape', 'captures');
+  } else {
+    const c = capture(one);
+    out = c ? [c] : [];
+  }
+  if (out.length > 1) {
+    const err = capturesError(out);
+    if (err) throw new Bad('regex', err);
+  }
+  return out;
+}
+
 /** The checked spec, or why it was left out. */
 export function checkLoggerSpec(x: unknown): Checked<LoggerSpec> {
   try {
@@ -144,8 +167,9 @@ export function checkLoggerSpec(x: unknown): Checked<LoggerSpec> {
       }
       spec.rule = rule;
     }
-    const cap = capture(x.capture);
-    if (cap) spec.capture = cap;
+    const caps = captures(x.captures, x.capture);
+    if (caps.length > 0) spec.captures = caps;
+    if (x.keepLast === true) spec.keepLast = true;
     if (x.columns !== undefined) {
       if (!Array.isArray(x.columns) || x.columns.length > MAX_COLUMNS || !x.columns.every((c) => text(c, 64))) throw new Bad('shape', 'columns');
       spec.columns = x.columns as string[];

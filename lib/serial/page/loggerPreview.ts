@@ -4,7 +4,7 @@
 // CSV sample of the captures. Its regexes are tried first in S4c's trial worker (D45, D113: `trialPatterns`), so a
 // runaway one never runs here. Framework-free.
 
-import { regexGroups } from '../logger/capture';
+import { capturesOf, regexGroups } from '../logger/capture';
 import { LoggerSet, type Logger, type LoggerSpec } from '../logger/logger';
 import { MemorySink } from '../logger/sink';
 import { Rule, type PatternSpec } from '../logger/rule';
@@ -61,14 +61,17 @@ export interface LoggerPreview {
   error?: string;
 }
 
-/** The patterns of a spec that are regexes (rule steps, the capture, start and stop), for the trial. */
+/** The patterns of a spec that are regexes (rule steps, the captures: `capture`, then `capture.1`… (U2a), start and
+ * stop), for the trial. */
 export function specPatterns(spec: LoggerSpec): { pattern: string; flags: string; where: string }[] {
   const out: { pattern: string; flags: string; where: string }[] = [];
   const add = (p: PatternSpec | undefined, where: string) => {
     if (p && p.regex && p.text) out.push({ pattern: p.text, flags: p.caseSensitive === false ? 'i' : '', where });
   };
   spec.rule?.steps?.forEach((s, i) => add(s, `rule.${i}`));
-  if (spec.capture?.kind === 'regex' && spec.capture.pattern) out.push({ pattern: spec.capture.pattern, flags: spec.capture.caseSensitive === false ? 'i' : '', where: 'capture' });
+  capturesOf(spec).forEach((c, i) => {
+    if (c.kind === 'regex' && c.pattern) out.push({ pattern: c.pattern, flags: c.caseSensitive === false ? 'i' : '', where: i === 0 ? 'capture' : `capture.${i}` });
+  });
   if (spec.start?.kind === 'pattern') add(spec.start.pattern, 'start');
   if (spec.stop?.kind === 'pattern') add(spec.stop.pattern, 'stop');
   return out;
@@ -184,10 +187,12 @@ function csvColumns(spec: LoggerSpec): string[] | undefined {
 
 /**
  * S6c1 (D282): the last `n` non-empty lines (oldest first) with what the spec's rule takes and, on those, the regex
- * capture's match and groups (named groups by name; unnamed ones as `g1`… as the capture names its columns). The
- * regexes were tried in the trial worker first, as for the rest of the preview.
+ * captures' match and groups (named groups by name; unnamed ones as `g1`… as the capture names its columns). The
+ * regexes were tried in the trial worker first, as for the rest of the preview. With several captures (U2a, D367) the
+ * match is the first capture's that matched and the groups are every matching capture's; `only` marks one capture
+ * (its index), for the editor's row of that capture.
  */
-export function markLines(spec: LoggerSpec, lines: readonly PreviewLine[], n = MARK_LINES): MarkedLine[] {
+export function markLines(spec: LoggerSpec, lines: readonly PreviewLine[], n = MARK_LINES, only?: number): MarkedLine[] {
   const pick: string[] = [];
   for (let i = lines.length - 1; i >= 0 && pick.length < n; i--) if (lines[i].text !== '') pick.unshift(lines[i].text.slice(0, MARK_CHARS));
   let rule: Rule;
@@ -196,29 +201,30 @@ export function markLines(spec: LoggerSpec, lines: readonly PreviewLine[], n = M
   } catch {
     return pick.map((text) => ({ text, taken: false, groups: [] }));
   }
-  const cap = spec.capture?.kind === 'regex' && spec.capture.pattern ? spec.capture : null;
-  let re: RegExp | null = null;
-  let names: string[] = [];
-  if (cap) {
+  const caps: { re: RegExp; names: string[] }[] = [];
+  capturesOf(spec).forEach((cap, k) => {
+    if (cap.kind !== 'regex' || !cap.pattern || (only !== undefined && only !== k)) return;
     try {
-      re = new RegExp(cap.pattern, cap.caseSensitive === false ? 'di' : 'd');
+      const re = new RegExp(cap.pattern, cap.caseSensitive === false ? 'di' : 'd');
       const g = regexGroups(cap.pattern);
       const named = g.some((x, i) => i > 0 && x !== null);
-      names = g.map((x, i) => (i === 0 ? '' : named ? x ?? '' : `g${i}`));
+      caps.push({ re, names: g.map((x, i) => (i === 0 ? '' : named ? x ?? '' : `g${i}`)) });
     } catch {
-      re = null;
+      // left unmarked
     }
-  }
+  });
   return pick.map((text) => {
     const taken = rule.test(text);
     const m: MarkedLine = { text, taken, groups: [] };
-    if (!taken || !re) return m;
-    const r = re.exec(text) as (RegExpExecArray & { indices?: ([number, number] | undefined)[] }) | null;
-    if (!r?.indices?.[0]) return m;
-    m.match = r.indices[0];
-    for (let i = 1; i < r.indices.length; i++) {
-      const at = r.indices[i];
-      if (at && names[i] && at[1] > at[0]) m.groups.push({ name: names[i], start: at[0], end: at[1] });
+    if (!taken) return m;
+    for (const { re, names } of caps) {
+      const r = re.exec(text) as (RegExpExecArray & { indices?: ([number, number] | undefined)[] }) | null;
+      if (!r?.indices?.[0]) continue;
+      if (!m.match) m.match = r.indices[0];
+      for (let i = 1; i < r.indices.length; i++) {
+        const at = r.indices[i];
+        if (at && names[i] && at[1] > at[0]) m.groups.push({ name: names[i], start: at[0], end: at[1] });
+      }
     }
     return m;
   });

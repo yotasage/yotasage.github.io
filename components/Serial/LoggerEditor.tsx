@@ -60,22 +60,31 @@ function groupNames(pattern: string): string[] {
   }
 }
 
-/** The capture with a new pattern, its columns' units kept by name, and the CSV columns following the groups. */
+/** The first capture with a new pattern, its columns' units kept by name, and the CSV columns following the groups.
+ * U2a adapter: the editor edits `captures[0]` and keeps any later captures as they are (their rows are U2b's). */
 function withPattern(spec: LoggerSpec, pattern: string, units: Record<string, string>): LoggerSpec {
-  if (pattern === '') {
-    const { capture: _c, columns: _k, ...rest } = spec;
-    return rest;
+  const first = spec.captures?.[0];
+  const rest = spec.captures?.slice(1) ?? [];
+  if (pattern === '' && rest.length === 0) {
+    const { captures: _c, columns: _k, ...other } = spec;
+    return other;
   }
   const names = groupNames(pattern);
-  const cap: RegexCaptureSpec = { kind: 'regex', pattern, ...(spec.capture?.kind === 'regex' && spec.capture.caseSensitive === false ? { caseSensitive: false } : {}) };
-  if (names.some((n) => units[n])) cap.columns = names.map((n): ColumnSpec => (units[n] ? { name: n, unit: units[n] } : { name: n }));
+  const caps = [...rest];
+  if (pattern !== '') {
+    const cap: RegexCaptureSpec = { kind: 'regex', pattern, ...(first?.kind === 'regex' && first.caseSensitive === false ? { caseSensitive: false } : {}) };
+    if (names.some((n) => units[n])) cap.columns = names.map((n): ColumnSpec => (units[n] ? { name: n, unit: units[n] } : { name: n }));
+    caps.unshift(cap);
+  }
+  for (const c of rest) for (const n of c.kind === 'regex' ? c.columns?.map((x) => x.name) ?? groupNames(c.pattern) : c.names ?? []) if (!names.includes(n)) names.push(n);
   const extra = (spec.columns ?? []).filter((c) => c === 'deviceTime' || c === 'source' || c === 'line');
-  return { ...spec, capture: cap, columns: names.length > 0 ? ['time', ...extra, ...names] : undefined };
+  return { ...spec, captures: caps, columns: names.length > 0 ? ['time', ...extra, ...names] : undefined };
 }
 
 function unitsOf(spec: LoggerSpec): Record<string, string> {
   const out: Record<string, string> = {};
-  if (spec.capture?.kind === 'regex') for (const c of spec.capture.columns ?? []) if (c.unit) out[c.name] = c.unit;
+  const first = spec.captures?.[0];
+  if (first?.kind === 'regex') for (const c of first.columns ?? []) if (c.unit) out[c.name] = c.unit;
   return out;
 }
 
@@ -196,7 +205,7 @@ export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; l
   const e: LoggerEntry = draft.entry;
   const spec = e.spec;
   const set = (fn: (s: LoggerSpec) => LoggerSpec) => lo.setDraft((x) => ({ ...x, spec: fn(x.spec) }));
-  const capPattern = spec.capture?.kind === 'regex' ? spec.capture.pattern : '';
+  const capPattern = spec.captures?.[0]?.kind === 'regex' ? spec.captures[0].pattern : '';
   const names = groupNames(capPattern);
   const units = unitsOf(spec);
   const steps = spec.rule?.steps ?? [];

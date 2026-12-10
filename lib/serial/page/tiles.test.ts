@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { DEVICES } from '../devices';
+import { capturesOf } from '../logger/capture';
 import { fromPreset } from '../logger/logger';
 import { ValueTrack } from '../mirror';
 import {
@@ -183,13 +184,13 @@ test('tiles: from the examples and kept', () => {
   assert.deepEqual(checkTiles(JSON.parse(JSON.stringify(list))), list);
   const lab = DEVICES.find((d) => d.id === 'lab-board')!;
   const spec = fromPreset(lab.loggers[0]);
-  const pins = tilesForCapture(spec.name, spec.capture, list);
+  const pins = tilesForCapture(spec.name, capturesOf(spec), list);
   assert.deepEqual(pins.map((p) => p.column), ['temp']);
   assert.ok(!list.some((t) => t.id === pins[0].id));
-  const cols = tilesForCapture('w', { kind: 'regex', pattern: 'x', columns: [{ name: 'v', unit: 'V' }] }, []);
+  const cols = tilesForCapture('w', [{ kind: 'regex', pattern: 'x', columns: [{ name: 'v', unit: 'V' }] }], []);
   assert.deepEqual(cols.map((c) => [c.column, c.unit]), [['v', 'V']]);
-  assert.deepEqual(tilesForCapture('w', { kind: 'regex', pattern: '(\\d+) (\\d+)' }, []).map((c) => c.column), ['g1', 'g2']);
-  assert.deepEqual(tilesForCapture('w', { kind: 'values', names: ['a', 'b'] }, []).map((c) => c.id), ['t1', 't2']);
+  assert.deepEqual(tilesForCapture('w', [{ kind: 'regex', pattern: '(\\d+) (\\d+)' }], []).map((c) => c.column), ['g1', 'g2']);
+  assert.deepEqual(tilesForCapture('w', [{ kind: 'values', names: ['a', 'b'] }], []).map((c) => c.id), ['t1', 't2']);
   assert.deepEqual(checkTiles([{ kind: 'value', id: 'x' }, { kind: 'counter', id: 'y', source: 'fire-hose', counts: 'bytes', label: 'B' }, { kind: 'value', id: 'z', logger: 'l', column: 'c', decimals: 99, si: 'no', staleMs: 5 }]), [
     { kind: 'counter', id: 'y', source: 'fire-hose', counts: 'bytes', label: 'B' },
     { kind: 'value', id: 'z', logger: 'l', column: 'c', label: '', unit: '', decimals: null, si: null, staleMs: null },

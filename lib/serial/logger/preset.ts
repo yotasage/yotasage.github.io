@@ -14,7 +14,7 @@ export function fromPreset(p: LoggerPreset): LoggerSpec {
     name: p.name,
     format: p.format,
     rule: { steps },
-    capture: p.rule ? { kind: 'regex', pattern: p.rule } : undefined,
+    captures: p.rule ? [{ kind: 'regex', pattern: p.rule }] : undefined,
     columns: p.columns,
     start: p.starts === 'open' ? { kind: 'now' } : { kind: 'manual' },
   };

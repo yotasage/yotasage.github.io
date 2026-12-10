@@ -7,7 +7,7 @@
 // and the stream and the other loggers go on.
 
 import { CLEAR, NOTE, SENT, type LineStore } from '../store';
-import { createCapture, DeviceTimeRule, type Capture, type CaptureSpec } from './capture';
+import { capturesOf, createCaptures, DeviceTimeRule, type Capture, type CaptureSpec } from './capture';
 import {
   clockLine, CsvWriter, EOL, jsonValue, LOCAL_ZONE, TimeWriter, type ClockPair, type LogFormat, type TimeKind, type TimeZone,
 } from './format';
@@ -22,7 +22,14 @@ export interface LoggerSpec {
   format: LogFormat;
   /** Include and exclude steps, and the sources listened to. */
   rule?: RuleSpec;
-  capture?: CaptureSpec;
+  /**
+   * The captures (U2a, R19, D360): a line matching any of them makes a row; the columns are theirs in order, a name two
+   * share being one column. A spec written before U2a holds a single `capture`, read as a list of one (`capturesOf`).
+   */
+  captures?: readonly CaptureSpec[];
+  /** D362: a column the line gives no value (its capture did not match, or its group was empty) keeps its last value
+   * instead of staying empty; default off. */
+  keepLast?: boolean;
   /**
    * CSV and JSON columns in order: `time`, `deviceTime`, `source`, `line` or a capture column. Default: time, the
    * source when the rule names several, then the captures (or the line when there are none).
@@ -52,6 +59,9 @@ export interface LoggerSpec {
    */
   history?: boolean;
 }
+
+/** A spec as written before U2a (D360): its single `capture` is read as a list of one. The engine takes both forms. */
+export type LegacyLoggerSpec = LoggerSpec & { capture?: CaptureSpec };
 
 /**
  * Lines of the store a `history` logger takes per batch until it has caught up (D152); a slice also ends, without a
@@ -177,7 +187,7 @@ export class Logger {
   ) {
     this.format = spec.format;
     this.rule = new Rule(spec.rule);
-    this.capture = spec.capture && spec.format !== 'raw' ? createCapture(spec.capture) : null;
+    this.capture = spec.format !== 'raw' ? createCaptures(capturesOf(spec), spec.keepLast === true) : null;
     this.throttle = throttleActive(spec.throttle) ? new Throttle(spec.throttle as ThrottleSpec, this.capture) : null;
     this.gate = new Gate(spec.start ?? { kind: 'now' }, spec.stop ?? { kind: 'manual' });
     this.rot = new Rotation(spec.rotate ?? {}, env.zone);
@@ -252,9 +262,9 @@ export class Logger {
     this.begin(this.pair.stamp);
   }
 
-  /** Stop by hand now. */
-  stopNow(): void {
-    this.end();
+  /** Stop by hand now; `reason` is the file's close reason (`move`: going on on another port, D364). */
+  stopNow(reason: CloseReason = 'stop'): void {
+    this.end(reason);
   }
 
   /** Go on after a pause. */
@@ -282,9 +292,9 @@ export class Logger {
     this.setDue();
   }
 
-  private end(): void {
+  private end(reason: CloseReason = 'stop'): void {
     if (this.st === STOPPED) return;
-    if (this.file) this.closeFile('stop');
+    if (this.file) this.closeFile(reason);
     this.st = STOPPED;
     this.setDue();
   }
@@ -558,15 +568,15 @@ export class LoggerSet {
   }
 
   /** A new logger (armed unless its start is by hand); throws a SyntaxError for a bad regex or column. */
-  add(spec: LoggerSpec): Logger {
+  add(spec: LegacyLoggerSpec): Logger {
     const lg = new Logger(spec, this.nextId++, this.env);
     this.loggers.push(lg);
     if (lg.gate.start.kind !== 'manual') lg.arm();
     return lg;
   }
 
-  remove(lg: Logger): void {
-    lg.stopNow();
+  remove(lg: Logger, reason: CloseReason = 'stop'): void {
+    lg.stopNow(reason);
     const i = this.loggers.indexOf(lg);
     if (i >= 0) this.loggers.splice(i, 1);
   }

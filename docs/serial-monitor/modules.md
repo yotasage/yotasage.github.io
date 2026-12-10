@@ -106,7 +106,7 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
 - [capture.ts](../../lib/serial/logger/capture.ts) (10.4 kB): `CaptureSpec` (regex or values), `ColumnSpec`,
   `createCapture` → `Capture` (`exec`, `columns`, `texts`, `nums`, `devTime`), `captureError`, `regexGroups`,
   `DeviceTimeRule` (a source's `devtime` or `h`/`m`/`s` rule), `parseDeviceTime`, `readValues` (D26), `toNumber`,
-  `NUMBER`, `JSON_NUMBER`.
+  `NUMBER`, `JSON_NUMBER`. U2a: `createCaptures` (one capture as it is, several as `CaptureList`: columns in order, a shared name one column, `keep`), `capturesOf` (the old `capture` as a list of one), `capturesError`.
 - [throttle.ts](../../lib/serial/logger/throttle.ts) (3.5 kB): `ThrottleSpec` (every, onChange, nth), `Throttle`
   (`pass`, `reset`, `held`), `throttleActive` (D41).
 - [gate.ts](../../lib/serial/logger/gate.ts) (3.9 kB): `StartSpec`, `StopSpec`, `Gate` (`arm`, `startLine`, `begin`,
@@ -116,13 +116,13 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   formula guard), `jsonValue`, `clockLine`, `EXTENSION`, `EOL` (D40).
 - [rotate.ts](../../lib/serial/logger/rotate.ts) (3.3 kB): `RotateSpec`, `Rotation` (`plan`, `full`, `dueStamp`),
   `fileName`, `safeName`, `nextLocalMidnight` (D10, D43).
-- [sink.ts](../../lib/serial/logger/sink.ts) (2.7 kB): `LogFile`, `LogSink`, `CloseReason`, `MemorySink` (D44).
+- [sink.ts](../../lib/serial/logger/sink.ts) (2.7 kB): `LogFile`, `LogSink`, `CloseReason`, `MemorySink` (D44). `CloseReason` adds `move` (U2a).
 - [suggest.ts](../../lib/serial/logger/suggest.ts) (7.7 kB): `suggestRule(line, start, end)` → `RuleSuggestion`,
   `suggestValues(lines)` → `ValuesSuggestion` (D26, D46).
 - [logger.ts](../../lib/serial/logger/logger.ts) (23 kB): `LoggerSpec`, `LoggerSet` (`add`, `remove`, `lines`, `bytes`, S5c2: `LoggerSpec.history`, `HISTORY_SLICE`, `Logger.backlog` (D152); test `history.test.ts`. S6a: `HISTORY_SHARE` (D265: a slice ends early at half the batch limit, without a pause); `Logger.process` returns the lines it went through. `fromPreset` lives in [preset.ts](../../lib/serial/logger/preset.ts) since S6e (D330), re-exported.
   `tick`, `nextDue`, `deviceTime`, `stopAll`), `Logger` (`arm`, `startNow`, `stopNow`, `resume`, `hold`, `state`,
   `pause`, counters, `valueTexts`/`valueNums`/`valueTime`, `columnNames`), `LineBatch`, `PauseReason`, `fromPreset`
-  (D6, D45).
+  (D6, D45). U2a: `LoggerSpec.captures`, `keepLast`, `LegacyLoggerSpec`; `LoggerSet.remove(lg, reason)`; tests `captures.test.ts`.
 - [testkit.ts](../../lib/serial/logger/testkit.ts) (3.8 kB): for tests: `Rig` (store, splitter, LoggerSet, MemorySink,
   settable clock; `line`, `push`, `feed`), `euZone` (EU daylight-saving rules), `BASE`, `csvRows`.
 - [files.ts](../../lib/serial/logger/files.ts) (3.3 kB): `SyncHandle`, `WritableLike`, `FileLike`, `DirLike` (the File
@@ -184,7 +184,7 @@ How to use it: [notes-S4a.md](notes-S4a.md); rules D16, D17, D24, D25, D27, D29,
 
 ## lib/serial/worker/ — the worker (S4b)
 
-- [protocol.ts](../../lib/serial/worker/protocol.ts) (12 kB): `Command`, `WorkerEvent`, `Batch`, `SourceBatch`, `Rows`, `SourceSpec`, `SourceCounters`, `LoggerInfo`, `ValueInfo`, `StorageEvent`, `QueryUpdate`, `WorkerStats`, `ReopenKind`, `WORKER_MARKER`, `TAIL_ROWS`, `FRAME_MS` (D60–D63).
+- [protocol.ts](../../lib/serial/worker/protocol.ts) (12 kB): `Command`, `WorkerEvent`, `Batch`, `SourceBatch`, `Rows`, `SourceSpec`, `SourceCounters`, `LoggerInfo`, `ValueInfo`, `StorageEvent`, `QueryUpdate`, `WorkerStats`, `ReopenKind`, `WORKER_MARKER`, `TAIL_ROWS`, `FRAME_MS` (D60–D63). U2a: `logger` remove takes `reason: 'move'`; test `move.test.ts`.
 - [core.ts](../../lib/serial/worker/core.ts) (25 kB): `SerialCore` (`handle`; sources, LoggerSet, journal, disk copy, batches with backpressure, stats); marks a source dirty after `signals` and during and after `break` (D124, D137, `touchKept`).
 - [sources.ts](../../lib/serial/worker/sources.ts) (9 kB): `DeviceSource`, `PortSource` (over S4a's PortManager), `Source`, `SourceHost`.
 - [rows.ts](../../lib/serial/worker/rows.ts) (6 kB): `packRows`, `appendRows`, `mergeRows`, `emptyRows`, `rowsMemory`.
@@ -208,8 +208,8 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
 - `lib/serial/page/history.ts`: send history per port, walks, Ctrl+R search, kept form `serial.history` (D102).
 - `lib/serial/page/macros.ts`: macros, F-keys, commands on connect, repeat schedule, kept form `serial.macros` (D103).
 - `lib/serial/page/colorRules.ts`: colour rules, suggestions, themes, applied to a row's spans, kept form `serial.colours` (D104).
-- `lib/serial/page/tiles.ts`: values-strip tiles, exact decimal and SI formatting, window and running statistics, sparkline, rate (D105).
-- `lib/serial/page/loggerCheck.ts`: a logger spec from outside, checked and rebuilt (D106).
+- `lib/serial/page/tiles.ts`: values-strip tiles, exact decimal and SI formatting, window and running statistics, sparkline, rate (D105). U2a: `tilesForCapture` takes the captures list.
+- `lib/serial/page/loggerCheck.ts`: a logger spec from outside, checked and rebuilt (D106). U2a: `captures` (`MAX_CAPTURES` 16) or the old `capture`, `keepLast`.
 - `lib/serial/page/session.ts`: the session file `.serial.json`, its checked reader (D107).
 - `lib/serial/page/link.ts`: settings in a link `#cfg=…` (D108).
 - `lib/serial/page/undo.ts`: the undo history and the settings hub's plug (D109).

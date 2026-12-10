@@ -9,6 +9,7 @@
 import { LineList, ROWS_BASE, type FilterMode, type Query } from './find';
 import { SourceMirror, ValueTrack } from './mirror';
 import type { LoggerSpec } from './logger/logger';
+import { capturesOf } from './logger/capture';
 import type { Dest } from './logger/journal';
 import type { SerialLike } from './ports';
 import type { SerialCore } from './worker/core';
@@ -93,7 +94,7 @@ const remoteError = (name: string, message: string): Error => {
   return K ? new K(message) : Object.assign(new Error(message), { name });
 };
 const now = (): number => performance.now();
-const hasRegex = (s: LoggerSpec): boolean => s.capture?.kind === 'regex' || !!s.rule?.steps?.some((x) => x.regex);
+const hasRegex = (s: LoggerSpec): boolean => capturesOf(s).some((c) => c.kind === 'regex') || !!s.rule?.steps?.some((x) => x.regex);
 
 export class SerialClient {
   kind: 'worker' | 'local' = 'worker';
@@ -554,8 +555,9 @@ export class SerialClient {
     return this.call<boolean>({ type: 'entry', req: ++this.req, op: 'forget', id });
   }
 
-  async logger(key: number, op: LoggerOp): Promise<void> {
-    await this.call({ type: 'logger', req: ++this.req, op, key });
+  /** `reason` (a remove only, U2a, D364): `move` closes the file as moved to another port. */
+  async logger(key: number, op: LoggerOp, reason?: 'move'): Promise<void> {
+    await this.call({ type: 'logger', req: ++this.req, op, key, ...(reason ? { reason } : {}) });
     if (op === 'remove') {
       this.loggerSpecs.delete(key);
       this.loggerDests.delete(key);

@@ -159,13 +159,13 @@ export function useLoggers(d: LoggersDeps) {
               placed.current.delete(op.id);
               byKey.current.delete(op.key);
               live.infos.delete(op.id);
-              await c.logger(op.key, 'remove').catch(() => undefined);
+              await c.logger(op.key, 'remove', op.reason).catch(() => undefined);
             } else if (op.op === 'add') {
               const e = listRef.current.find((x) => x.id === op.id);
               if (!e) continue;
               if (op.history) historyUsed.current.add(op.id);
               const key = await c.addLogger(op.spec, op.dest);
-              placed.current.set(op.id, { key, source: op.source, spec: placedSpec(e, op.source), on: true, dest: op.dest });
+              placed.current.set(op.id, { key, source: op.source, spec: placedSpec(e, op.source), on: true, dest: op.dest, port: e.port });
               byKey.current.set(key, op.id);
               if (op.history) watchHistory(c, op.id, key, op.source);
             } else if (op.op === 'dest') {

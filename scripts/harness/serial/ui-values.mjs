@@ -323,7 +323,7 @@ export async function runValues(browser, base, bundle) {
     const offerText = offered ? await page.textContent('[data-testid=serial-values-offer]') : '';
     const nTiles = (await tiles(page)).list.length;
     if (offered) await page.click('[data-testid=serial-values-take]');
-    const wxLogger = await waitFor(page, async () => (await list(page)).find((e) => e.spec.capture?.kind === 'values' && e.port === 'device:weather-station'), 3000);
+    const wxLogger = await waitFor(page, async () => (await list(page)).find((e) => e.spec.captures?.[0]?.kind === 'values' && e.port === 'device:weather-station'), 3000);
     const wxTiles = wxLogger ? (await tiles(page)).list.filter((x) => x.logger === wxLogger.spec.name) : [];
     const filled = await waitFor(page, async () => {
       const all = await Promise.all(wxTiles.map((x) => tileTexts(page, x.id)));
@@ -338,7 +338,7 @@ export async function runValues(browser, base, bundle) {
     const matchWx = filled && wxTiles.every((x, i) => filled[i].value === lastVals[x.column]);
     const offerGone = !(await page.isVisible('[data-testid=serial-values-offer]').catch(() => false));
     record(G, 'Arduino-style lines offer their values in one click and their tiles fill', !!offered && !!wxLogger && wxTiles.length === 3 && (await tiles(page)).list.length === nTiles + 3 && !!filled && !!matchWx && offerGone,
-      `"${offerText}"; logger ${wxLogger?.spec.name} (${wxLogger?.spec.capture?.names?.join(',')}), ${wxTiles.length} tiles; ${filled ? filled.map((x) => x.value).join(' ') : 'not filled'} vs "${lastWx}"; offer gone ${offerGone}`);
+      `"${offerText}"; logger ${wxLogger?.spec.name} (${wxLogger?.spec.captures?.[0]?.names?.join(',')}), ${wxTiles.length} tiles; ${filled ? filled.map((x) => x.value).join(' ') : 'not filled'} vs "${lastWx}"; offer gone ${offerGone}`);
     await shot(page, 'values-1440-weather');
 
     // 7. The terminal menu over a selection: "Values in these lines" (one undo entry takes it back).

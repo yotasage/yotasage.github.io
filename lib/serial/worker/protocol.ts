@@ -262,7 +262,8 @@ export type Command =
   | { type: 'note'; id: string; text: string; flags?: number }
   | { type: 'rows'; req: number; id: string; from: number; to: number }
   | { type: 'logger'; req: number; op: 'add'; key: number; spec: LoggerSpec; held?: number; dest?: Dest }
-  | { type: 'logger'; req: number; op: LoggerOp; key: number }
+  /** `reason` of a remove (U2a, D364): `move` when the logger goes on on another port (its file's close reason). */
+  | { type: 'logger'; req: number; op: LoggerOp; key: number; reason?: 'move' }
   | { type: 'find'; qid: number; id: string; query: Query }
   | { type: 'filter'; qid: number; id: string; filters: { query: Query; mode: FilterMode }[]; from?: number }
   | { type: 'unquery'; qid: number }

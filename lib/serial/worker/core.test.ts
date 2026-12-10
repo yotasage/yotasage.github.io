@@ -159,7 +159,7 @@ test('client: the fire hose for 1.2 s arrives whole, find and values follow it',
   const c = await opened(SerialClient.open({ spawn: () => fakeWorker(made), loadCore: noCore, journal: false }));
   assert.equal(c.kind, 'worker');
   assert.equal(c.storage, 'off');
-  const key = await c.addLogger({ name: 'seq', format: 'csv', capture: { kind: 'regex', pattern: String.raw`^(?<seq>\d+) ` }, columns: ['seq'] });
+  const key = await c.addLogger({ name: 'seq', format: 'csv', captures: [{ kind: 'regex', pattern: String.raw`^(?<seq>\d+) ` }], columns: ['seq'] });
   const m = await c.openSource('h', { kind: 'device', device: 'fire-hose' });
   const q = c.find('h', { text: String.raw`^\d{9}[05] `, regex: true });
   await sleep(1200);
@@ -200,7 +200,7 @@ test('client: send with echo, notes, bookmarks and a filter on the command conso
   const f = c.filter('c', [{ query: { text: 'hello' }, mode: 'show' }]);
   await until('filter', () => f.done && f.version > 0);
   assert.deepEqual(f.list.toArray(), [0, 1]);
-  await assert.rejects(c.addLogger({ name: 'bad', format: 'csv', capture: { kind: 'regex', pattern: '(' } }), SyntaxError);
+  await assert.rejects(c.addLogger({ name: 'bad', format: 'csv', captures: [{ kind: 'regex', pattern: '(' }] }), SyntaxError);
   await c.dispose();
 });
 
@@ -211,7 +211,7 @@ test('watchdog: a silent worker is stalled within 2 s; restart brings sources, l
     spawn: () => (current = fakeWorker(made)), loadCore: noCore, journal: false, pingMs: 50, watchdogMs: 300,
   }));
   const raw = await c.addLogger({ name: 'raw', format: 'raw' });
-  const rx = await c.addLogger({ name: 'temp', format: 'csv', capture: { kind: 'regex', pattern: String.raw`T1 (?<t>[\d.]+) C` } });
+  const rx = await c.addLogger({ name: 'temp', format: 'csv', captures: [{ kind: 'regex', pattern: String.raw`T1 (?<t>[\d.]+) C` }] });
   const m = await c.openSource('lab', { kind: 'device', device: 'lab-board' });
   await until('help text', () => m.size > 5);
   let stalledAfter = -1;

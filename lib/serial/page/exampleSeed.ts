@@ -31,18 +31,19 @@ export const writeSeen = (seen: ReadonlySet<string>): string => JSON.stringify([
  * `manual` preset is an entry that is off), and the units its tiles give on its capture's columns.
  */
 export function presetSpec(p: LoggerPreset, name: string, tiles: readonly TilePreset[]): LoggerSpec {
-  const { start: _s, rule, capture, columns, ...base } = fromPreset(p);
+  const { start: _s, rule, captures, columns, ...base } = fromPreset(p);
   const spec: LoggerSpec = { ...base, name };
   if (rule?.steps?.length) spec.rule = rule;
-  if (capture?.kind === 'regex') {
+  if (captures?.length) {
     const unit = new Map<string, string>();
     for (const t of tiles) if (t.kind === 'value' && t.logger === p.name && t.unit) unit.set(t.capture, t.unit);
-    const cap: RegexCaptureSpec = { ...capture };
-    if (unit.size) {
+    spec.captures = captures.map((capture) => {
+      if (capture.kind !== 'regex' || !unit.size) return capture;
+      const cap: RegexCaptureSpec = { ...capture };
       const names = regexGroups(capture.pattern).filter((g): g is string => g !== null && g !== 'devtime');
       cap.columns = names.map((n): ColumnSpec => (unit.has(n) ? { name: n, unit: unit.get(n) as string } : { name: n }));
-    }
-    spec.capture = cap;
+      return cap;
+    });
   }
   if (columns?.length) spec.columns = [...columns];
   return spec;

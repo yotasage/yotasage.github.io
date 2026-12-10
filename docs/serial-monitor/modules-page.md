@@ -167,3 +167,7 @@ Key map and the Inspector’s reading sections (S6d2):
 - `SectionFold.tsx` (`FoldHead`, `PortsLights`, `LoggersLight`, D350, D351); `lightTimer.ts` (`onLightTick`, `LIGHT_MS`, `LIT_MS`, D352); `PortsPanel.tsx` and `LoggersPanel.tsx` take `folded`, `onFold`; `PhoneSheets.tsx`'s `useSerialSheets` takes `onShowPart` (D353).
 - Styles: Serial.module.css `.views`, `.monitorView`, `.wsView`, `.wsHead`, `.wsNote`, `.startBtn`, `.foldable`, `.foldBtn`, `.foldCaret`, `.foldTitle`, `.foldSummary`, `.foldCount`; SerialPhone.module.css's title-bar rule (two rows, D348). Words `serial.shell.start*`, `serial.ws.*`, `serial.fold.*` in serial.ts + serialNb.ts (`serial.shell.examples*` gone).
 - Harness: `ui-u1a.mjs` (rows in areas start, connect, loggers, keys and phone).
+
+## Loggers without a port and several captures (U2a, engine)
+
+- lib `page/loggers.ts`: `newEntry`, `waitingFor`, `moveLogger`, `Placed.port`, the remove op's `reason`; tests `loggerPorts.test.ts`, `oldForms.test.ts` with `oldFormsFixture.ts` (HEAD f1a4ff0e's sessions, links and kept setups). `loggerPreview.ts`: `specPatterns` names `capture.1`…, `markLines(…, only?)`. Adapters until U2b: LoggerEditor.tsx edits the first capture; useLoggers.ts and useValues.ts read the list.

@@ -33,7 +33,7 @@ function exampleSession(): Session {
   s.loggers.push({
     spec: {
       name: 'everything', format: 'json', rule: { steps: [{ kind: 'exclude', text: 'GSV' }], sources: ['gps-receiver'] },
-      capture: { kind: 'regex', pattern: '(?<h>\\d+):(?<m>\\d+)', caseSensitive: false, columns: [{ name: 'h', type: 'number', unit: 'h' }, { name: 'm', group: 2 }], deviceTime: 'hms' },
+      captures: [{ kind: 'regex', pattern: '(?<h>\\d+):(?<m>\\d+)', caseSensitive: false, columns: [{ name: 'h', type: 'number', unit: 'h' }, { name: 'm', group: 2 }], deviceTime: 'hms' }],
       columns: ['time', 'h', 'm'], throttle: { every: 5, onChange: ['h'], nth: 2 }, start: { kind: 'pattern', pattern: { text: 'go' }, include: false },
       stop: { kind: 'lines', count: 100 }, rotate: { size: 1 << 20, every: 3600, midnight: true }, time: 'unix', sent: true, clockLine: false, delimiter: ';', guard: false, save: false,
     },
@@ -61,9 +61,9 @@ test('session: logger specs from every example pass the check unchanged', () => 
 });
 
 test('session: the logger check drops what is unknown and names what is bad', () => {
-  const base: LoggerSpec = { name: 'temp', format: 'csv', capture: { kind: 'regex', pattern: 'T1 (?<temp>\\d+) C' } };
+  const base: LoggerSpec = { name: 'temp', format: 'csv', captures: [{ kind: 'regex', pattern: 'T1 (?<temp>\\d+) C' }] };
   assert.deepEqual(checkLoggerSpec({ ...base, extra: 1, rule: { steps: [], sources: ['a'], other: 2 } }).value, { ...base, rule: { steps: [], sources: ['a'] } });
-  assert.equal(checkLoggerSpec({ ...base, capture: { kind: 'regex', pattern: '(' } }).problem?.code, 'regex');
+  assert.equal(checkLoggerSpec({ ...base, captures: [{ kind: 'regex', pattern: '(' }] }).problem?.code, 'regex');
   assert.equal(checkLoggerSpec({ ...base, rule: { steps: [{ kind: 'include', text: '[', regex: true }] } }).problem?.code, 'regex');
   assert.equal(checkLoggerSpec({ ...base, rule: { steps: [{ kind: 'maybe', text: 'x' }] } }).problem?.code, 'shape');
   assert.equal(checkLoggerSpec({ ...base, format: 'xml' }).problem?.detail, 'format');
@@ -94,7 +94,7 @@ test('session: round trip', () => {
 test('session: a damaged file keeps its good parts and names the bad ones', () => {
   const s = JSON.parse(writeSession(exampleSession())) as Record<string, unknown>;
   const loggers = s.loggers as { spec: Record<string, unknown>; on: boolean }[];
-  loggers[0].spec.capture = { kind: 'regex', pattern: '(?<x' };
+  loggers[0].spec.captures = [{ kind: 'regex', pattern: '(?<x' }];
   loggers.push({ ...loggers[1] });
   (s.sources as unknown[]).push({ kind: 'device', device: 'toaster' }, { kind: 'port', profile: 'usb:dead:beef' });
   (s.colours as unknown[]).push({ id: 'zz', text: 'x', colour: 'blue' });

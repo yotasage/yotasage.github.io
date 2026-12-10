@@ -198,7 +198,7 @@ export function useValues(d: ValuesDeps) {
       return;
     }
     // the column as the saved logger names it (an unsaved edit of the pattern pins once it is applied)
-    const add = pinsFor(list, { ...saved, spec: { ...saved.spec, capture: dr.entry.spec.capture } }, [column]);
+    const add = pinsFor(list, { ...saved, spec: { ...saved.spec, captures: dr.entry.spec.captures } }, [column]);
     if (add.length) commit({ list: [...list, ...add] }, tRef.current('serialValues.undo.pin', { name: column }));
   }, [commit]);
 

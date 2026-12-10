@@ -62,7 +62,7 @@ Per source, in order:
 ## 3. Loggers (S3)
 
 ```
-line ──▶ rule (include/exclude, in order) ──▶ captures (named groups → typed values)
+line ──▶ rule (include/exclude, in order) ──▶ captures (U2a: any of several regexes or values captures; named groups → typed values; a name two share is one column; a column with no value on the line empty, or its last value with Keep the last value)
      ──▶ throttle (min interval, on change) ──▶ start/stop gate ──▶ format (raw | text | CSV | JSON lines)
      ──▶ journal (OPFS, written per batch, flushed ≤ every 100 ms) ──▶ disk copy (a part every 10 s, joined at stop)
 ```

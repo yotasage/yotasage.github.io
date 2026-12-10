@@ -77,10 +77,31 @@ export function tileFromPreset(p: TilePreset, source: string, list: readonly Til
 }
 
 /** The tiles a logger's captures would give (the editor's pins, "Values in these lines"): one per named group or
- * column, with the column's unit. */
-export function tilesForCapture(logger: string, capture: CaptureSpec | undefined, list: readonly TileSpec[]): ValueTileSpec[] {
+ * column, with the column's unit; a name several captures share is one column (D360), as in the engine. */
+export function tilesForCapture(logger: string, captures: readonly CaptureSpec[], list: readonly TileSpec[]): ValueTileSpec[] {
   const cols: { name: string; unit: string }[] = [];
-  if (capture?.kind === 'regex') {
+  for (const capture of captures) {
+    const one: { name: string; unit: string }[] = [];
+    columnsOfCapture(capture, one);
+    for (const c of one) {
+      const k = cols.findIndex((x) => x.name === c.name);
+      if (k < 0) cols.push(c);
+      else if (!cols[k].unit && c.unit) cols[k].unit = c.unit;
+    }
+  }
+  const out: ValueTileSpec[] = [];
+  const all: TileSpec[] = [...list];
+  for (const c of cols) {
+    const t: ValueTileSpec = { kind: 'value', id: newTileId(all), logger, column: c.name, label: c.name, unit: c.unit, decimals: null, si: null, staleMs: null };
+    all.push(t);
+    out.push(t);
+  }
+  return out;
+}
+
+/** One capture's columns as the engine names them (logger/capture.ts). */
+function columnsOfCapture(capture: CaptureSpec, cols: { name: string; unit: string }[]): void {
+  if (capture.kind === 'regex') {
     if (capture.columns?.length) for (const c of capture.columns) cols.push({ name: c.name, unit: c.unit ?? '' });
     else {
       let groups: (string | null)[] = [];
@@ -93,15 +114,7 @@ export function tilesForCapture(logger: string, capture: CaptureSpec | undefined
       for (let i = 1; i < groups.length; i++) if (groups[i] !== null && groups[i] !== 'devtime') cols.push({ name: groups[i] as string, unit: '' });
       if (cols.length === 0) for (let i = 1; i < groups.length; i++) if (groups[i] !== 'devtime') cols.push({ name: `g${i}`, unit: '' });
     }
-  } else if (capture?.kind === 'values') for (const n of capture.names ?? []) cols.push({ name: n, unit: '' });
-  const out: ValueTileSpec[] = [];
-  const all: TileSpec[] = [...list];
-  for (const c of cols) {
-    const t: ValueTileSpec = { kind: 'value', id: newTileId(all), logger, column: c.name, label: c.name, unit: c.unit, decimals: null, si: null, staleMs: null };
-    all.push(t);
-    out.push(t);
-  }
-  return out;
+  } else for (const n of capture.names ?? []) cols.push({ name: n, unit: '' });
 }
 
 const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v.length <= max ? v : null);

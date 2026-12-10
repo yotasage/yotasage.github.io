@@ -105,7 +105,7 @@ New rows are in scripts/harness/serial/ui-u1a.mjs, run after each area's own row
 - `npm run verify`: typecheck PASS; `npm test` 1064 pass, 2 fail, neither U1a's: `session: a damaged file keeps its good
   parts…` (U2a's logger check, in progress) and `a send of every sample: the copy counts` (a plotter timing test under
   load). U1a's two tests pass. verify stops there, so check:repo and build:export ran on their own: check:repo 1 FAIL,
-  U2a's `oldForms.test.ts` importing a missing `./oldForms.fixture` at that moment (EN/NB parity and every other check
+  U2a's `oldForms.test.ts` importing a missing `./oldForms.fixture` (named `oldFormsFixture.ts` in the end) at that moment (EN/NB parity and every other check
   PASS); `npm run build:export` PASS (69 routes).
 - Screens: .local/serial-shots/u1a-*.png (Ports and Loggers folded at 1440, the phone's title bar, Ports folded in its
   sheet, the Logs tab at 390 px).

@@ -2,10 +2,12 @@
 // (one entry per logger: its id, the port it logs by D130's port key, the engine's LoggerSpec, on or off, its colour,
 // where it saves), the entries "Log this value" and Record make, and the plan that brings the worker's loggers in line
 // with the entries (`planLoggers`): undo and redo only change the entries, and the plan adds, removes, starts and
-// stops the worker's loggers to match. Framework-free (Node tests in loggers.test.ts).
+// stops the worker's loggers to match. A logger may be made for a port that is not open (U2a, R14: it waits, D153)
+// and moved to another port (`moveLogger`, R15: one change of the list, so one undo entry; the plan closes its file
+// as `move` and opens a new one on the new port). Framework-free (Node tests in loggers.test.ts).
 
 import type { RegexCaptureSpec } from '../logger/capture';
-import type { LoggerSpec } from '../logger/logger';
+import type { LegacyLoggerSpec, LoggerSpec } from '../logger/logger';
 import type { RuleSuggestion } from '../logger/suggest';
 import { checkLoggerSpec, MAX_LOGGER_NAME, MAX_LOGGERS } from './loggerCheck';
 
@@ -132,7 +134,7 @@ export function suggestedEntry(list: readonly LoggerEntry[], s: RuleSuggestion, 
     id: newLoggerId(list),
     port: port.key,
     portName: port.name,
-    spec: { name: uniqueName(list, s.name), format: 'csv', capture, columns: s.columns },
+    spec: { name: uniqueName(list, s.name), format: 'csv', captures: [capture], columns: s.columns },
     on: true,
     colour,
     dest: 'browser',
@@ -153,6 +155,35 @@ export function recordEntry(list: readonly LoggerEntry[], port: PortRef, colour:
   };
 }
 
+/**
+ * A new logger for `port` (U2a, R14, D366): an open port, a kept port profile or an example, by D130's key; nothing
+ * needs it to be open. The spec's name is made unique. While the port has no source the plan leaves the entry waiting
+ * (`waitingFor`); it starts, with a new file, when the port opens, if it is on.
+ */
+export function newEntry(list: readonly LoggerEntry[], port: PortRef, spec: LoggerSpec, colour: string, on = true): LoggerEntry {
+  return { id: newLoggerId(list), port: port.key, portName: port.name, spec: { ...spec, name: uniqueName(list, spec.name) }, on, colour, dest: 'browser' };
+}
+
+/**
+ * The list with logger `id` moved to `port` (U2a, R15, D364): one change of the entries, so the page's one undo entry
+ * (undo is the list before). Null when there is no such logger or it is on that port already. A running logger's
+ * file closes with reason `move` and a new one opens on the new port when the plan runs (D159); one whose new port is
+ * not open waits for it. Record's "include the lines already shown" is not carried over.
+ */
+export function moveLogger(list: readonly LoggerEntry[], id: string, port: PortRef): LoggerEntry[] | null {
+  const i = list.findIndex((e) => e.id === id);
+  if (i < 0 || list[i].port === port.key) return null;
+  const { history: _h, ...e } = list[i];
+  const out = list.slice();
+  out[i] = { ...e, port: port.key, portName: port.name };
+  return out;
+}
+
+/** The port an "on" logger waits for (its name, else its key), or null when its port is open or it is off (D153). */
+export function waitingFor(e: LoggerEntry, sourceOf: (port: string) => string | null): string | null {
+  return e.on && !sourceOf(e.port) ? e.portName || e.port : null;
+}
+
 /** The spec the worker gets: the entry's, listening to `source` only. */
 export function workerSpec(e: LoggerEntry, source: string, history: boolean): LoggerSpec {
   const { history: _h, ...spec } = e.spec;
@@ -168,10 +199,13 @@ export interface Placed {
   on: boolean;
   /** The destination the worker has (S5e1; a change is a `dest` op, not a new logger). */
   dest?: LoggerDest;
+  /** The port key it was placed for (U2a): a remove because the entry's port changed is a move (D364). */
+  port?: string;
 }
 
 export type LoggerOp =
-  | { op: 'remove'; id: string; key: number }
+  /** `reason: 'move'` (D364): the entry's port changed; the worker closes the file with that reason. */
+  | { op: 'remove'; id: string; key: number; reason?: 'move' }
   | { op: 'add'; id: string; source: string; spec: LoggerSpec; history: boolean; dest: LoggerDest }
   | { op: 'arm' | 'stop'; id: string; key: number }
   | { op: 'dest'; id: string; key: number; dest: LoggerDest };
@@ -195,7 +229,9 @@ export function planLoggers(
     const p = placed.get(e.id);
     const spec = src ? workerSpec(e, src, false) : null;
     const json = spec ? JSON.stringify(spec) : '';
-    if (p && (!src || p.source !== src || p.spec !== json)) ops.push({ op: 'remove', id: e.id, key: p.key });
+    if (p && (!src || p.source !== src || p.spec !== json)) {
+      ops.push(p.port !== undefined && p.port !== e.port ? { op: 'remove', id: e.id, key: p.key, reason: 'move' } : { op: 'remove', id: e.id, key: p.key });
+    }
     const kept = p && src && p.source === src && p.spec === json;
     if (!src) continue;
     if (!kept) {
@@ -217,7 +253,10 @@ export const placedSpec = (e: LoggerEntry, source: string): string => JSON.strin
  * default, an empty throttle or rotation dropped, the name trimmed. The kept form's reader (D106) would refuse an empty
  * pattern, so a logger saved with one would be lost at the next visit.
  */
-export function cleanSpec(spec: LoggerSpec): LoggerSpec {
+export function cleanSpec(specIn: LoggerSpec): LoggerSpec {
+  // U2a (D360): a single `capture` (a spec written before U2a, or the harness's) is saved as a list of one.
+  const { capture: one, ...rest } = specIn as LegacyLoggerSpec;
+  const spec: LoggerSpec = one && !rest.captures ? { ...rest, captures: [one] } : rest;
   const out: LoggerSpec = { ...spec, name: spec.name.trim() };
   const steps = spec.rule?.steps?.filter((s) => s.text !== '');
   if (spec.rule) {
@@ -236,10 +275,16 @@ export function cleanSpec(spec: LoggerSpec): LoggerSpec {
     else out.throttle = th;
   }
   if (spec.rotate && !spec.rotate.size && !spec.rotate.every && !spec.rotate.midnight) delete out.rotate;
-  if (spec.capture?.kind === 'regex' && spec.capture.pattern === '') {
-    delete out.capture;
-    delete out.columns;
+  // U2a (D360): a regex capture with an empty pattern is left out; with none left, the columns go too, as before.
+  if (spec.captures?.some((c) => c.kind === 'regex' && c.pattern === '')) {
+    const caps = spec.captures.filter((c) => c.kind !== 'regex' || c.pattern !== '');
+    if (caps.length > 0) out.captures = caps;
+    else {
+      delete out.captures;
+      delete out.columns;
+    }
   }
+  if (spec.keepLast !== true) delete out.keepLast;
   for (const k of Object.keys(out) as (keyof LoggerSpec)[]) if (out[k] === undefined) delete out[k];
   return out;
 }

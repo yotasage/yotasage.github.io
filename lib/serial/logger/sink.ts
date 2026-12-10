@@ -24,7 +24,8 @@ export interface LogFile {
   records: number;
 }
 
-export type CloseReason = 'rotate' | 'stop';
+/** `move` (U2a, R15, D364): the logger was moved to another port and goes on in a new file there. */
+export type CloseReason = 'rotate' | 'stop' | 'move';
 
 export interface LogSink {
   open(file: LogFile): void;

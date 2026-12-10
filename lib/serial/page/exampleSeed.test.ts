@@ -19,8 +19,8 @@ test('exampleSeed: the lab board opens with its temperature logger (on) and its 
   assert.deepEqual([e.id, e.port, e.on, e.colour, e.spec.name, e.spec.format], ['l1', 'device:lab-board', true, '#0072b2', 'temperature', 'csv']);
   assert.deepEqual(e.spec.columns, ['time', 'temp']);
   assert.equal(e.spec.start, undefined, 'started by the entry, not a start rule');
-  assert.ok(e.spec.capture?.kind === 'regex');
-  const cap = createCapture(e.spec.capture);
+  assert.ok(e.spec.captures?.[0]?.kind === 'regex');
+  const cap = createCapture(e.spec.captures[0]);
   assert.deepEqual(cap.columns.map((c) => [c.name, c.unit]), [['temp', '°C']]);
   assert.deepEqual(r.tiles.map((t) => t.kind === 'value' && [t.label, t.logger, t.column, t.unit]), [['T1', 'temperature', 'temp', '°C']]);
   assert.equal(checkTiles(r.tiles).length, 1, 'the tile passes the hub\'s check');
@@ -39,7 +39,7 @@ test('exampleSeed: names made unique are followed by the tiles; manual presets a
   assert.deepEqual(hose?.tiles, [{ kind: 'counter', id: 't1', source: 'device:fire-hose', counts: 'lines', label: 'lines' }]);
   const gps = exampleSetup(dev('gps-receiver'), { key: 'device:gps-receiver', name: 'GPS' }, [], [], PALETTE);
   assert.deepEqual(gps?.loggers[0].spec.rule?.steps?.map((s) => [s.kind, s.text, s.regex]), [['include', String.raw`^\$GPGGA`, true]]);
-  assert.equal(gps?.loggers[0].spec.capture?.kind === 'regex' && gps.loggers[0].spec.capture.columns, undefined, 'no tile, no units');
+  assert.equal(gps?.loggers[0].spec.captures?.[0]?.kind === 'regex' && gps.loggers[0].spec.captures[0].columns, undefined, 'no tile, no units');
   assert.equal(exampleSetup(dev('command-console'), { key: 'device:command-console', name: 'c' }, [], [], PALETTE), null);
 });
 

@@ -28,7 +28,7 @@ test('loggers: "Log this value" on the lab board\'s temperature makes a CSV logg
   const e = suggestedEntry([], s, port, '#0072b2');
   assert.equal(e.spec.name, 'temp');
   assert.equal(e.spec.format, 'csv');
-  assert.deepEqual(e.spec.capture, { kind: 'regex', pattern: String.raw`T1 (?<temp>-?\d+(?:\.\d+)?) C`, columns: [{ name: 'temp', unit: '°C' }] });
+  assert.deepEqual(e.spec.captures?.[0], { kind: 'regex', pattern: String.raw`T1 (?<temp>-?\d+(?:\.\d+)?) C`, columns: [{ name: 'temp', unit: '°C' }] });
   assert.deepEqual(e.spec.columns, ['time', 'temp']);
   assert.equal(e.on, true);
   const again = suggestedEntry([e], s, port, '#000000');
@@ -51,7 +51,7 @@ test('loggers: Record is every line as text, history only when asked; names stay
 
 test('loggers: the kept list round-trips; bad entries are left out one by one; history is never kept', () => {
   const list: LoggerEntry[] = [
-    { id: 'l1', port: 'device:lab-board', portName: 'Lab board', spec: { name: 'temp', format: 'csv', capture: { kind: 'regex', pattern: 'T1 (?<temp>\\d+) C' }, columns: ['time', 'temp'], rotate: { size: 1_048_576 } }, on: true, colour: '#0072b2', dest: 'browser' },
+    { id: 'l1', port: 'device:lab-board', portName: 'Lab board', spec: { name: 'temp', format: 'csv', captures: [{ kind: 'regex', pattern: 'T1 (?<temp>\\d+) C' }], columns: ['time', 'temp'], rotate: { size: 1_048_576 } }, on: true, colour: '#0072b2', dest: 'browser' },
     { id: 'l2', port: 'usb:2e8a-000a', portName: 'Pico', spec: { name: 'all', format: 'text', rule: { steps: [{ kind: 'exclude', text: 'debug' }] } }, on: false, colour: '#d55e00', dest: 'browser', history: true },
   ];
   const back = readLoggers(writeLoggers(list));
@@ -60,7 +60,7 @@ test('loggers: the kept list round-trips; bad entries are left out one by one; h
     return rest;
   }));
   const raw = JSON.parse(writeLoggers(list));
-  raw.list.push({ id: 'l3', port: 'x', spec: { name: 'bad', format: 'csv', capture: { kind: 'regex', pattern: '(' } }, on: true, colour: '#000000' });
+  raw.list.push({ id: 'l3', port: 'x', spec: { name: 'bad', format: 'csv', captures: [{ kind: 'regex', pattern: '(' }] }, on: true, colour: '#000000' });
   raw.list.push({ id: 'l1', port: 'x', spec: { name: 'dup', format: 'text' } });
   raw.list.push({ id: 'l4', port: 'x', spec: { name: 'temp', format: 'text' } });
   raw.list.push({ id: 'l5', port: 'x', spec: { name: 'ok', format: 'text', rule: { sources: ['dev-x'] } }, on: 'yes', colour: 'red' });
@@ -154,10 +154,10 @@ test('preview (D155): matches, value ranges, the file\'s first rows and the CSV 
   assert.ok(text.head.some((l) => l.endsWith('→ status')) || text.head.length === 9);
   assert.deepEqual(text.columns, ['time', 'line']);
   // an exclude step and a start pattern
-  const ex = previewLogger({ name: 'x', format: 'csv', rule: { steps: [{ kind: 'exclude', text: 'not ready' }] }, capture: { kind: 'regex', pattern: 'T1 (?<t>[\\d.]+)' }, start: { kind: 'lines', count: 10 } }, lines);
+  const ex = previewLogger({ name: 'x', format: 'csv', rule: { steps: [{ kind: 'exclude', text: 'not ready' }] }, captures: [{ kind: 'regex', pattern: 'T1 (?<t>[\\d.]+)' }], start: { kind: 'lines', count: 10 } }, lines);
   assert.equal(ex.records, 198 - 10);
   // marked lines: a line the rule leaves out has no match; unnamed groups are g1…; a text logger takes every line
-  const mk = markLines({ name: 'm', format: 'csv', rule: { steps: [{ kind: 'exclude', text: 'not ready' }] }, capture: { kind: 'regex', pattern: 'T1 ([\\d.]+) (C)' } }, lines.slice(48, 52), 3);
+  const mk = markLines({ name: 'm', format: 'csv', rule: { steps: [{ kind: 'exclude', text: 'not ready' }] }, captures: [{ kind: 'regex', pattern: 'T1 ([\\d.]+) (C)' }] }, lines.slice(48, 52), 3);
   assert.deepEqual(mk.map((m) => [m.taken, m.groups.map((g) => g.name).join()]), [[true, 'g1,g2'], [false, ''], [true, 'g1,g2']]);
   assert.equal(mk[1].match, undefined);
   assert.deepEqual(markLines({ name: 'all', format: 'text' }, lines.slice(0, 2)).map((m) => [m.taken, m.match]), [[true, undefined], [true, undefined]]);
@@ -171,7 +171,7 @@ test('preview: the regexes the trial must try first, and the CSV reader', () => 
   const pats = specPatterns({
     name: 'x', format: 'csv',
     rule: { steps: [{ kind: 'include', text: 'a+', regex: true }, { kind: 'exclude', text: 'plain' }] },
-    capture: { kind: 'regex', pattern: '(?<v>\\d+)', caseSensitive: false },
+    captures: [{ kind: 'regex', pattern: '(?<v>\\d+)', caseSensitive: false }],
     stop: { kind: 'pattern', pattern: { text: 'END', regex: true } },
   });
   assert.deepEqual(pats, [
@@ -186,11 +186,11 @@ test('loggers: a saved spec has no empty steps, patterns, throttles or rotations
   const spec = cleanSpec({
     name: ' t ', format: 'csv',
     rule: { steps: [{ kind: 'include', text: '' }, { kind: 'exclude', text: 'x' }] },
-    capture: { kind: 'regex', pattern: '(?<v>\d+)' }, columns: ['time', 'v'],
+    captures: [{ kind: 'regex', pattern: '(?<v>\d+)' }], columns: ['time', 'v'],
     throttle: { every: undefined, onChange: undefined }, rotate: {}, start: { kind: 'pattern', pattern: { text: '' } }, stop: undefined,
   });
-  assert.deepEqual(spec, { name: 't', format: 'csv', rule: { steps: [{ kind: 'exclude', text: 'x' }] }, capture: { kind: 'regex', pattern: '(?<v>\d+)' }, columns: ['time', 'v'] });
-  assert.deepEqual(cleanSpec({ name: 'a', format: 'text', rule: { steps: [{ kind: 'include', text: '' }] }, capture: { kind: 'regex', pattern: '' }, columns: ['time'] }), { name: 'a', format: 'text' });
+  assert.deepEqual(spec, { name: 't', format: 'csv', rule: { steps: [{ kind: 'exclude', text: 'x' }] }, captures: [{ kind: 'regex', pattern: '(?<v>\d+)' }], columns: ['time', 'v'] });
+  assert.deepEqual(cleanSpec({ name: 'a', format: 'text', rule: { steps: [{ kind: 'include', text: '' }] }, captures: [{ kind: 'regex', pattern: '' }], columns: ['time'] }), { name: 'a', format: 'text' });
   const e: LoggerEntry = { id: 'l1', port: 'p', portName: 'P', spec, on: true, colour: '#123456', dest: 'browser' };
   assert.deepEqual(readLoggers(writeLoggers([e])), [e]);
 });

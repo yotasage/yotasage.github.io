@@ -586,7 +586,7 @@ export class SerialCore {
     } else {
       const lg = this.logger(cmd.key);
       if (cmd.op === 'remove') {
-        this.set.remove(lg);
+        this.set.remove(lg, cmd.reason);
         this.dests.delete(lg.id);
         this.loggers.delete(cmd.key);
         this.keys.delete(lg);
