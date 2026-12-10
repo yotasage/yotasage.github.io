@@ -256,3 +256,49 @@ narrowed on fft (type only).
   verify` failed three times on the plotter worker's timing tests under load; the coordinator's verify at 4 % CPU
   passed. **X2c done.** Next X2d. Left for X2d: `shots-states` has no state with the card yet; with a waiting link both
   the card and the stage's note show, and only the note has "anyway".
+- 2026-12-10: **X2d-1** done (`9f92aaea`, [notes-X2d-1.md](notes-X2d-1.md)): lazy AutoChips at the plot's lower right
+  (styles/PlotterClock.module.css imported unchanged; styles/FftAuto.module.css for the row and the position through
+  custom properties, P50), the menu (reason, Keep, Back to Auto while it changes something, Show in Setup; arrow keys
+  added), the palette's Keep/Back rows, lib/fft/autoText.ts (formatting, `backChoices`, `SETUP_HOME`); hidden on the
+  phone by CSS for now (ui-phone.mjs leaves `fft-auto-chip-*`/`fft-auto-more` out until X2d-2). `tone-coh-ideal.wav`
+  shows rectangular only under DFT (its Welch segments are not coherent: Kaiser β 22). npm test 1192, check 488 PASS 1
+  XFAIL, ui whole 631 PASS 1 FAIL (`compare` "analyses show their wait", a timing row; the agent's and the
+  coordinator's reruns of compare + auto 37 PASS 0 FAIL), verify's sliced.test.ts under 82 % CPU (coordinator's npm
+  test at 4 % passed), B-JS 250.4 kB; ~246k tokens.
+
+## State at the ninth handover (2026-12-10, from `yotasage-github-io-49` to `yotasage-github-io-28`, after `9f92aaea`)
+
+On the owner's word ("hand over to -28 when it makes sense"). No step agent is running; ports 3029–3031 are free; the
+owner's `next dev` on 3032 is up (not a task of `-49`'s; if it is down, start it from the worktree with `npx next dev
+-H 0.0.0.0 -p 3032` and restore AGENTS.md and next-env.d.ts). `-49`'s watchdog is deleted: set your own (`13,43 * * * *`).
+
+**Done since the eighth handover** (one commit per step, each verified by `-49`; the lines above have each step's
+counts): coordinator.md split `287aba1e`; **X2b-1a** `cd9bc9b5` (the key router), **X2b-1b** `347046ad` (Y, ±, 1–6,
+Mod+E, key hints; lib/fft/data/open.ts off the first load), **X2b-2** `154fe4c1` (the shortcut sheet and the palette),
+**X2c-1** `8f0c57e5` (the pending link; done-when "same file → same numbers" PASS), **X2c-2** `b304e760` (the link's
+start card), **X2d-1** `9f92aaea` (automatic choices as chips). X2b-1, X2c and X2d were each split before they started
+(status.md).
+
+**Counts at `9f92aaea`:** npm test 1192 pass; FFT check 488 PASS, 0 FAIL, 1 XFAIL; ui whole 631 PASS + 1 timing FAIL
+(rerun green); B-JS 250.4 of 251.475 kB (1.1 kB room); B-OPEN-WAV 1.13 s and B-START 401 ms at X2b-1b. Timing flakes
+under other sessions' load: the plotter's `sliced.test.ts` and worker timing tests in `npm run verify`, FIG-T,
+B-SETTING, a11y's start-recent thumbnail wait, compare's "analyses show their wait". Check the CPU load and rerun
+alone before treating one as a regression.
+
+**Next:** **X2d-2** (the Setup "Auto" marks in WindowSection, EstimatorSection and RecordSection with autoChoices kept
+off the first load, the fs/N "Use own" chips kept; the phone's one "Auto · n" chip and ui-phone's exclusion removed;
+`onehome` inventory rows for the chips as pointers, D35; `shots-states` with the chips and the link card (a hand-made
+link as `nbPhone`'s in ui-link.mjs); notes-X2d-1.md §6 has the details). Then X2 is done; then E1, E2, Checkpoint 3,
+N1–N10, R1, and the FFT's adoption of the studio layout after `inl-dnl-2` is merged. fft's next free backlog id
+**BL333**.
+
+**Briefs that worked:** split before starting, name the files by range, cap area runs (two or three) before the one
+whole run, "no code change after the whole run except a fix for its failure". Cost: X2b-1a 329k, X2b-1b 315k, X2b-2
+275k, X2c-1 224k, X2c-2 150k, X2d-1 246k; the smaller scopes came in under target.
+
+**INL & DNL (`-77`, `inl-dnl-2`):** W4b-1, W4b-2 and W4c changed no plotter file; W4d (BL468: PlSelect imported
+unchanged) next, then W5a, W5b, W6; `-77` asks fft before any plotter file changes. Agreed: lib/plotter/history.ts only
+gains additions; `type DragSink` stays stable. fft now imports styles/PlotterClock.module.css unchanged (X2d-1): tell
+`-77` if it plans to change that file.
+
+**Owner defaults taken since the eighth handover:** none new beyond the X1/X2 defaults listed at the eighth handover.
