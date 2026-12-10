@@ -3,7 +3,7 @@
 // the 10 of orders 2–3 at their closed-form levels (the example's noiseless polynomial projected on each product's bin, as check-tone.mjs'
 // A-TWO computes it) to ±0.05 dB, the rail's SNR and SINAD are 91.4 and 69.2 dB, the Cycles row gives both tones'
 // cycles (919, 967) and coherence, and the conditions say the SNR convention as the IM products; the results CSV names
-// every product with m, n and its order. The 12-bit example (one tone) keeps its Harmonics table, Cycles row and words.
+// every product with m, n and its order (E2c-1: by its id m<m>n<n>, with the dock's level). The 12-bit example (one tone) keeps its Harmonics table, Cycles row and words.
 // Norwegian: the same table title, Cycles row and convention line in its words.
 import { readFile } from 'node:fs/promises';
 import { check, closeArea, closeExport, idle, openArea, openExportFrom, stored, waitFor } from './ui-lib.mjs';
@@ -105,11 +105,18 @@ export async function runTwoTone(browser, base) {
     await openExportFrom(page, 'results');
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.locator('[data-testid=fft-export-download]').click()]);
     await closeExport(page);
+    // E2c-1: the CSV of lib/fft/export/resultsText.ts (Section, Id, Field, Label, Shown, Unit, Value, Code): a product's
+    // id is m<m>n<n>, its name the page's ("2f₁ − f₂"), its order and level rows of their own, each level as the dock shows it.
     const csv = await readFile(await dl.path(), 'utf8');
-    const prod = csv.split(/\r?\n/).filter((l) => l.startsWith('Product,'));
-    check(A, 'Two-Tone example: the results CSV names every product ("2f1 − f2") with m, n and the order, and has no HD row',
-      prod.length === two.rows.length && prod.some((l) => /^Product,2f1 − f2,[-\d.]+,dBc,m=2;n=-1;order=3;/.test(l)) && !/\nHarmonic,/.test(csv),
-      `${prod.length} rows, e.g. ${prod.find((l) => l.includes('2f1 − f2')) ?? prod[0]}`);
+    const lines = csv.split(/\r?\n/);
+    const levels = lines.filter((l) => /^product,m-?\d+n-?\d+,level,/.test(l)).map((l) => l.split(','));
+    const order = lines.find((l) => l.startsWith('product,m2n-1,order,')) ?? '';
+    const dockLevel = new Map(two.rows.map((r) => [`m${r.m}n${r.n}`, r.cells[5]]));
+    // The formula guard's ' before a level that starts with '-' (lib/plotter/escape.ts csvCell) taken off.
+    const sameLevels = levels.every(([, id, , , shown]) => dockLevel.get(id) === shown.replace(/^'(?=[=+\-@])/, ''));
+    check(A, 'Two-Tone example: the results CSV lists every product by m and n (m2n-1 is "2f₁ − f₂", order 3) with its level as the dock shows it, and has no harmonic row',
+      levels.length === two.rows.length && order === 'product,m2n-1,order,2f₁ − f₂,3,,3,' && sameLevels && !/\nharmonic,/.test(csv),
+      `${levels.length} products (dock ${two.rows.length}); levels ${sameLevels ? 'equal to' : 'NOT equal to'} the dock's; ${order || 'no m2n-1 order row'}`);
     await dl.delete().catch(() => {});
   } finally {
     await closeArea(`${A}-two`, context, page);

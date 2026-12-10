@@ -149,7 +149,7 @@ const noCompare = () => null;
 const HIDE = { display: 'none' } as const;
 
 export default function ExportDialog({ result, view, words, plotTheme, base, initial, onClose }: ExportDialogProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { ref, onKeyDown } = useDialogFocus<HTMLDivElement>(onClose);
   const [name, setName] = useState(base);
   // E1e: the Compare dock's analysed rows (null while its tab is not shown), and why its formats are off.
@@ -290,13 +290,14 @@ export default function ExportDialog({ result, view, words, plotTheme, base, ini
 
   // E1e: a Data format's file, made a turn after it is chosen as a wait of its own (shown after 150 ms as a figure
   // file's), then shown, downloaded and copied as it is.
-  const [made, setMade] = useState<{ fmt: DataFormat; file: DataFile | null; compare: readonly AnalysisResult[] | null } | null>(null);
+  const [made, setMade] = useState<{ fmt: DataFormat; file: DataFile | null; compare: readonly AnalysisResult[] | null; at: Date } | null>(null);
   useEffect(() => {
     if (!data) return undefined;
     const w = fftWaits.begin({ kind: 'export', name: t('fft.export.waitData', { format: label(data) }), format: data });
     const id = window.setTimeout(() => {
       try {
-        setMade({ fmt: data, file: dataFile(data, result, compare), compare });
+        const at = new Date();
+        setMade({ fmt: data, file: dataFile(data, result, view, t, compare, at, locale), compare, at });
       } finally {
         w.end();
       }
@@ -306,14 +307,16 @@ export default function ExportDialog({ result, view, words, plotTheme, base, ini
       w.end();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, result, compare, t]);
+  }, [data, result, view, compare, t, locale]);
   const file = data && made && made.fmt === data && made.compare === compare ? made.file : null;
   // The harness's hook (only when it set `window.__fft`, as ../commitCount.ts): the result and the Compare rows the
-  // Data files are written from, so area `export` checks each file against the writer called on its own.
+  // Data files are written from, with the view, the language and the time of the file shown, so area `report` checks
+  // each file against the writers called on their own.
+  const madeAt = made?.at.toISOString() ?? null;
   useEffect(() => {
     const h = (window as unknown as { __fft?: { exportData?: unknown } }).__fft;
-    if (h) h.exportData = { result, compare };
-  }, [result, compare]);
+    if (h) h.exportData = { result, compare, view, language: locale, at: madeAt };
+  }, [result, compare, view, locale, madeAt]);
 
   const saveData = () => {
     if (running.current || !file) return;

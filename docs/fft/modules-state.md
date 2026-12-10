@@ -12,18 +12,11 @@ the part you need here rather than the code.
   datasets, `fft.cap.compare`), `captionText` (one paragraph), `enbwHz`. Words EN and NB in
   `lib/ui/i18n/fftExport.ts`, registered by `lib/ui/i18nRegister/fftExport.ts`, which only the Export dialog's chunk
   will import (E1d). Test `caption.test.ts`.
-- [export/escape.ts](../../lib/fft/export/escape.ts) (U2a-3b, from the old plot/exporters.ts): `escapeXml`,
-  `escapeLatex` (the results' LaTeX), `sanitizeCsvCell`, `pyStringLiteral` (these four go in E2c-1); E2a: `texRich`
-  (the plotter's `texRuns` with Unicode sub- and superscripts as `\textsubscript{}`/`\textsuperscript{}` and the thin
-  space U+2009/U+202F as `\,`) and `mdText` (the plotter's `xmlText`, then CommonMark's inline markup
-  characters backslash-escaped, line breaks as spaces).
-- [export/results.ts](../../lib/fft/export/results.ts) (8.6; U7h-2: on two tones the CSV's `Product` rows by name, "2f1 − f2", with
-  `m=…;n=…;order=…`; the JSON's `harmonics` carry `m`, `n`, `label`): `exportResultsCsv`, `exportResultsJson`,
-  `exportResultsLatex` (booktabs), `exportResultsMarkdown`, `exportBatchCompareCsv`, `exportBatchCompareLatex`; every
-  one carries the conventions and the fired checks. Names reach each format through the plotter's escapes (E47, A4b):
-  CSV cells through `csvCell` (the CSV starts with Record rows for the dataset and signal), LaTeX names through
-  `texText`, Markdown through `mdText(value)` (`xmlText`, `\|`, line breaks as spaces).
-  Replaced by resultsText.ts when the Export dialog moves onto it (E2c-1).
+- [export/escape.ts](../../lib/fft/export/escape.ts) (E2a, E2c-1): `texRich` (the plotter's `texRuns` with Unicode sub-
+  and superscripts as `\textsubscript{}`/`\textsuperscript{}` and the thin space U+2009/U+202F as `\,`; also the
+  Export dialog's caption Copy) and `mdText` (the plotter's `xmlText`, then CommonMark's inline markup characters
+  backslash-escaped, line breaks as spaces). E2c-1 removed `escapeXml`, `escapeLatex`, `sanitizeCsvCell`,
+  `pyStringLiteral` and results.ts (the old writers): every FFT text export escapes through lib/plotter/escape.ts.
 - [export/reportModel.ts](../../lib/fft/export/reportModel.ts) (E2a, [notes-E2a.md](notes-E2a.md)): the results model,
   the one place a result becomes text: `resultsModel(result, view, t, at, language)` → `ResultsModel` (schema 2: every
   string the page shows beside its raw value, `Shown {text, value, code?}`; metrics in the rail's order, HEAD_IDS
@@ -39,7 +32,8 @@ the part you need here rather than the code.
   `resultsLatex` (booktabs: metrics with the caption, harmonics or products, spurs; the checks as `itemize`),
   `resultsMarkdown`, `compareCsv` (per column the shown text and `<id>:value`, `window:id`, `checks:list`),
   `compareLatex`. Escapes: `csvCell`, `texRich`, `mdText`. Test `resultsText.test.ts` (hostile name, two-tone
-  subscripts, NB). Read back by scripts/harness/fft/read-exports.mjs for A-EXPORT (group `report`).
+  subscripts, NB). Read back by scripts/harness/fft/read-exports.mjs for A-EXPORT (group `report`). E2c-1: the Export dialog's Data
+  group writes with them (components/Fft/export/ExportData.tsx `dataFile`), so area `report` of `npm run ui` checks them.
 - [export/reportParts.ts](../../lib/fft/export/reportParts.ts) (E2b, [notes-E2b.md](notes-E2b.md)): what the report's PDF
   and HTML share: `ReportPaper` (`a4`, `letter`), `PAPER` (points, CSS `@page` size), `REPORT_MARGIN` (40 pt),
   `REPORT_URL`, `FIGURE_RATIO` 0.5 / `FIGURE_RATIO_MIN` 0.35 of the text width, `reportTime(iso)` (local time to the

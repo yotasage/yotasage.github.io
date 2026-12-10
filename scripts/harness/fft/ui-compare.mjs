@@ -8,6 +8,8 @@
 // where it is) removes its row (one entry). A 10 M-sample record and a 2^20-sample one analysed for Compare show their wait on the
 // status line and in the tab. An old session saved in the Compare workspace and a v2 link naming it open the Analyzer with the Compare
 // tab and the overlays on, without error (the link on a fresh visit). At phone width the table scrolls inside the dock.
+import { readFile } from 'node:fs/promises';
+import { tsImport } from 'tsx/esm/api';
 import { check, closeArea, closeExport, idle, openArea, openExportFrom, openSheet, ROUTE, stored, waitFor } from './ui-lib.mjs';
 import { perfFixtures } from './fixtures/perf.mjs';
 
@@ -57,7 +59,7 @@ async function clickStarter(page, label) {
 const rowBox = (page, part) => page.locator('[data-testid=fft-compare-row]').filter({ hasText: part }).locator('input[type=checkbox]');
 
 async function main(browser, base) {
-  const { context, page } = await openArea(browser, base, A, { viewport: VIEW });
+  const { context, page } = await openArea(browser, base, A, { viewport: VIEW, downloads: true });
   let saved = null;
   try {
     await page.waitForSelector('[data-testid=fft-plot] canvas');
@@ -73,15 +75,22 @@ async function main(browser, base) {
     check(A, 'the overlays start off: the plot has the analysed spectrum only', s.on === false && s.overlays === 0 && s.primary, fmt(s));
 
     // E1e (P4): the dock's one "Export…" link (no CSV or LaTeX button there) opens the Export dialog at Compare CSV,
-    // its file named as before and holding a row per analysed dataset (area export compares the text with the writer's).
+    // its file named as before and holding a row per analysed dataset (area report compares the text with the writers'
+    // and every cell with the dock's). E2c-1: a row's checks are one cell with a line each, so the file is read as CSV
+    // (read-exports.mjs `parseCsv`), its rows the dock's datasets by name and its window and figures the dock's cells.
     const oldBtns = await page.locator('[data-testid=fft-compare]').getByRole('button', { name: /comparison|CSV|LaTeX/ }).count();
     await openExportFrom(page, 'compare');
-    const ex = await page.evaluate(() => { const d = document.querySelector('[data-testid=fft-export-dialog]'); const f = d?.querySelector('[data-testid=fft-export-data]'); return { format: d?.dataset.format, compare: d?.dataset.compare, file: f?.dataset.file, lines: Number(f?.dataset.lines ?? 0), text: f?.querySelector('[data-testid=fft-export-data-text]')?.textContent ?? '' }; });
+    const ex = await page.evaluate(() => { const d = document.querySelector('[data-testid=fft-export-dialog]'); const f = d?.querySelector('[data-testid=fft-export-data]'); return { format: d?.dataset.format, compare: d?.dataset.compare, file: f?.dataset.file }; });
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.locator('[data-testid=fft-export-download]').click()]);
     await closeExport(page);
-    const named = s.rows.every((r) => ex.text.includes(r.name.replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ')[0]));
-    check(A, 'E1e (P4): the Compare tab has one "Export…" link and no CSV or LaTeX button; it opens the Export dialog at Compare CSV (fft_compare.csv, a line per dataset under the header)',
-      oldBtns === 0 && ex.format === 'compare-csv' && ex.compare === 'on' && ex.file === 'fft_compare.csv' && ex.lines === s.rows.length + 1 && named,
-      `old buttons ${oldBtns}; dialog at ${ex.format}, compare ${ex.compare}, file ${ex.file}, ${ex.lines} lines; names ${named ? 'found' : 'NOT found'}; "${ex.text.slice(0, 200)}"`);
+    const { parseCsv, unguard } = await tsImport('./read-exports.mjs', import.meta.url);
+    const rows = parseCsv(await readFile(await dl.path(), 'utf8')).map((r) => r.map(unguard));
+    await dl.delete().catch(() => {});
+    // The CSV's shown cells (every other one after the dataset: fs, N, window, the five figures) against the dock's.
+    const same = s.rows.every((r, i) => rows[i + 1]?.[0] === r.name && [2, 3, 4, 5, 6, 7, 8, 9].every((c, k) => rows[i + 1]?.[1 + 2 * k] === r.text[c]));
+    check(A, 'E1e (P4): the Compare tab has one "Export…" link and no CSV or LaTeX button; it opens the Export dialog at Compare CSV (fft_compare.csv, a row per dataset under the header, each with the dock\'s name, fs, N, window and figures as shown)',
+      oldBtns === 0 && ex.format === 'compare-csv' && ex.compare === 'on' && ex.file === 'fft_compare.csv' && rows.length === s.rows.length + 1 && same,
+      `old buttons ${oldBtns}; dialog at ${ex.format}, compare ${ex.compare}, file ${ex.file}, ${rows.length} rows; cells ${same ? 'equal to' : 'NOT equal to'} the dock's; ${rows[1]?.slice(0, 8).join(' · ')} / ${s.rows[0]?.text.join(' · ')}`);
 
     await page.locator('[data-testid=fft-compare-overlay]').check();
     s = await waitFor(page, async () => { const x = await cmpState(page); return x.overlays === 2 ? x : null; }, 30_000) || (await cmpState(page));

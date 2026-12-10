@@ -26,12 +26,14 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `fft-check` (`data-check` id, `data-level`) with its level and finding in words, then `fft-check-fix` (`data-fix`,
   worded as its undo entry; lib/fft/checkFixes.ts `checkFixes`, two for C16 (U7e); C1/C10's coherent N through `onSnap`) or `fft-check-look`; `fft-check-applied`.
   U7e (B-JS): the sentences, fixes and looks (`lib/ui/i18n/fftCheckText.ts`, registered by `lib/ui/i18nRegister/fftCheckText.ts`) load after the first paint (`useCheckWords`; `FftLazyLoading` until then); CompareDock imports the register.
-  `checkWords(params)` (exported in U5b-2 for CompareDock's Checks column). U7g: a check's `words` key, when set, is its
+  E2c-1: a check's level, sentence and look from lib/fft/resultsWords.ts `checkText` (its `checkParams` was this file's
+  `checkWords`), as the results files and CompareDock word it; the look only where the words have one. U7g: a check's `words` key, when set, is its
   sentence (C1 on Welch: `fft.checks.C1seg`); the band's edges in a fix or undo text by `fmtBandLabel` (fftStore.tsx).
 - [AppliedNote.tsx](../../components/Fft/AppliedNote.tsx) (U4c-1): `useApplied()` (`mark()` after a dispatch; `shown` while that
   entry is the last) and the line "Changed: …" (`fft.fix.applied`).
 - [DockTables.tsx](../../components/Fft/DockTables.tsx) (3.3, U1c-2b): the Harmonics table (`fft-harmonics-table`, the one home of HD2, HD3 and every harmonic, D36; U4d-1: rows `data-order`, the level cell `data-part=value`, the home of the strip's HD2 and HD3 tiles) and
   the top spurs (`fft-spurs-table`, or a line saying there are none) for the dock's tabs; `show` harmonics, spurs or both.
+  E2c-1: the cells from lib/fft/resultsWords.ts `harmonicCells` and `spurCells`, the results files' functions.
   U5b-2 (BL308): the Harmonics table is a `.stackTable` (Fft.module.css): below 600 px stacked rows, the order across
   (`data-head`), each value under its column's name (`data-label`). U7h-2 (D45): on two tones "Distortion products
   (orders 2–{n}, folded)", each row a product by `harmonicName` ("2f₁ − f₂") with an Order column, rows `data-m`,
@@ -44,7 +46,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   takes the focus on mount, Tab and Shift+Tab wrap inside it, Escape calls `onClose`, and the focus goes back to what
   had it on unmount: `useDialogFocus(onClose, focusable?)` → `{ ref, onKeyDown }`, `DIALOG_FOCUSABLE`, `DialogFocus`.
   Used by `CoherentSetup` (the metric info dialog it served went in U1c-3b).
-- [CompareDock.tsx](../../components/Fft/CompareDock.tsx) (10.0, U1c-3a, D22, E1e; replaces CompareWorkspace.tsx): the dock's
+- [CompareDock.tsx](../../components/Fft/CompareDock.tsx) (9.9, U1c-3a, D22, E1e, E2c-1; replaces CompareWorkspace.tsx; E2c-1: a row's
+  cells from lib/fft/resultsWords.ts `compareCells` (`COMPARE_METRICS`; each figure as the Results rail shows it, in
+  the page's language, `data-metric` on its cell) and its checks from `checkText`, as the Compare files): the dock's
   Compare tab `fft-compare` (`data-on`, `data-rows`, `data-pending`): the toggle `fft-compare-overlay` ("Show on the
   plot", `plot.compare`, one undo entry; a line when the view is not Spectrum), the wait line `fft-compare-pending`, E1e (P4): one "Export…" link `fft-compare-export` that opens the Export dialog at Compare CSV (the comparison's CSV and LaTeX are the dialog's Data group), the analysed rows published while the tab is shown (export/exportRequest.ts `publishCompare`, null on unmount), and the table `fft-compare-table` (U4c-2: the swatch's colour is `--sw`): a row `fft-compare-row` per listed
   dataset (`data-name`, `data-active`, `data-shown`, `data-state` pending/done) with its colour on the plot (U2a-3a: the scene's, `ROLE.primary` or `COMPARE_COLOURS` as `shownColor` draws them in the shown theme), name, fs,

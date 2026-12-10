@@ -2,12 +2,12 @@
 // setup column: the switch that draws the conditions caption under the figure (./captionSetting.ts, on by default,
 // remembered), a short note beside it when the figure cuts the caption at this size (IEEE one column keeps 6 lines and
 // ends them with "…"), the caption's whole text, and Copy, which always carries the whole text escaped for a LaTeX
-// `\caption{…}` (a paper's caption belongs in the text: lib/fft/export/escape.ts `escapeLatex`). The text and Copy are
+// `\caption{…}` (a paper's caption belongs in the text: lib/fft/export/escape.ts `texRich`, E2c-1). The text and Copy are
 // there with the switch off too. BL336 (E1e): with no choice stored the switch starts off at a size that would cut the
 // caption, and a note beside it says why (`offByDefault`).
 import { useState } from 'react';
 import { useI18n } from '../../../lib/ui/i18n';
-import { escapeLatex } from '../../../lib/fft/export/escape';
+import { texRich } from '../../../lib/fft/export/escape';
 import { IconCheck, IconCopy } from '../../Plotter/PlotterIcons';
 import styles from '../../../styles/Plotter.module.css';
 import x from '../../../styles/FftExport.module.css';
@@ -28,7 +28,7 @@ export default function ExportCaption({ on, onChange, text, cutAt, offByDefault 
   const [copied, setCopied] = useState<'ok' | 'no' | null>(null);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(escapeLatex(text));
+      await navigator.clipboard.writeText(texRich(text));
       setCopied('ok');
     } catch {
       setCopied('no');

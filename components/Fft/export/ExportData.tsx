@@ -1,20 +1,23 @@
-// E1e (docs/fft/notes-E1e.md, finding P4): the Export dialog's Data group, in the dialog's chunk. Today's writers of
-// lib/fft/export/results.ts, unchanged (E2 rewrites their content): the results as CSV, JSON, LaTeX and Markdown, and
-// the Compare table's CSV and LaTeX, with today's file names (`<data>_results.<ext>`, `fft_compare.<ext>`). The
-// Compare formats need the Compare dock's analysed rows (./exportRequest.ts `publishCompare`): two or more, else they
-// are shown disabled with the reason. In place of the figure's preview the dialog shows the file's name, its size and
-// its first lines (`DataPreview`).
+// E1e (docs/fft/notes-E1e.md, finding P4): the Export dialog's Data group, in the dialog's chunk: the results as CSV,
+// JSON, LaTeX and Markdown, and the Compare table's CSV and LaTeX, with the file names of E1e (`<data>_results.<ext>`,
+// `fft_compare.<ext>`). E2c-1 (notes-E2-research.md §2): written by lib/fft/export/resultsText.ts over the results model
+// (reportModel.ts), so every string is the page's shown one in the page's language, beside its raw value in CSV and
+// JSON. The Compare formats need the Compare dock's analysed rows (./exportRequest.ts `publishCompare`): two or more,
+// else they are shown disabled with the reason. In place of the figure's preview the dialog shows the file's name, its
+// size and its first lines (`DataPreview`).
 import type { TFunc } from '../../../lib/ui/i18n';
+import type { Locale } from '../../../lib/ui/translations';
 import type { AnalysisResult } from '../../../lib/fft/types';
-import {
-  exportBatchCompareCsv,
-  exportBatchCompareLatex,
-  exportResultsCsv,
-  exportResultsJson,
-  exportResultsLatex,
-  exportResultsMarkdown,
-} from '../../../lib/fft/export/results';
+import type { Words } from '../../../lib/fft/resultsWords';
+import type { CaptionView } from '../../../lib/fft/export/caption';
+import { compareModel, resultsModel } from '../../../lib/fft/export/reportModel';
+import { compareCsv, compareLatex, resultsCsv, resultsJson, resultsLatex, resultsMarkdown } from '../../../lib/fft/export/resultsText';
 import type { DataFormat } from './exportRequest';
+// The model's words the page loads only with a part of its own: the Compare dock's (`fft.compare.*`, also the files'
+// dataset label) and the checks' sentences and looks (loaded after the first paint), so a file written before either
+// part was shown carries words, never keys (area `report` found the 12-bit example's CSV with `fft.compare.dataset`).
+import '../../../lib/ui/i18nRegister/fftCompare';
+import '../../../lib/ui/i18nRegister/fftCheckText';
 import styles from '../../../styles/Plotter.module.css';
 import x from '../../../styles/FftExport.module.css';
 
@@ -33,23 +36,34 @@ export function compareOff(t: TFunc, rows: readonly AnalysisResult[] | null): st
   return rows.length < 2 ? t('fft.export.compareFew') : null;
 }
 
-/** The file of a Data format, as the Results card's and the Compare dock's buttons saved it before E1e. */
-export function dataFile(f: DataFormat, result: AnalysisResult, compare: readonly AnalysisResult[] | null): DataFile | null {
-  const slug = result.datasetName.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32) || 'fft';
-  switch (f) {
-    case 'results-csv':
-      return { text: exportResultsCsv(result), filename: `${slug}_results.csv`, mime: 'text/csv;charset=utf-8' };
-    case 'results-json':
-      return { text: exportResultsJson(result), filename: `${slug}_results.json`, mime: 'application/json;charset=utf-8' };
-    case 'results-tex':
-      return { text: exportResultsLatex(result), filename: `${slug}_results.tex`, mime: 'text/x-tex;charset=utf-8' };
-    case 'results-md':
-      return { text: exportResultsMarkdown(result), filename: `${slug}_results.md`, mime: 'text/markdown;charset=utf-8' };
-    case 'compare-csv':
-      return compare && compare.length >= 2 ? { text: exportBatchCompareCsv([...compare]), filename: 'fft_compare.csv', mime: 'text/csv;charset=utf-8' } : null;
-    case 'compare-tex':
-      return compare && compare.length >= 2 ? { text: exportBatchCompareLatex([...compare]), filename: 'fft_compare.tex', mime: 'text/x-tex;charset=utf-8' } : null;
+const RESULTS = {
+  'results-csv': [resultsCsv, 'csv', 'text/csv;charset=utf-8'],
+  'results-json': [resultsJson, 'json', 'application/json;charset=utf-8'],
+  'results-tex': [resultsLatex, 'tex', 'text/x-tex;charset=utf-8'],
+  'results-md': [resultsMarkdown, 'md', 'text/markdown;charset=utf-8'],
+} as const;
+
+/**
+ * The file of a Data format: the results of `result` as `view` shows them (the caption's conditions), in the words of
+ * `t` (the page's language `language`), written at `at`; the Compare formats of the dock's analysed rows `compare`
+ * (two or more, else null), `result` being the analysed one. The two words the model leaves to its caller are the
+ * files' own: the metric table's sub-line head and the Compare table's caption.
+ */
+export function dataFile(f: DataFormat, result: AnalysisResult, view: CaptionView, t: TFunc, compare: readonly AnalysisResult[] | null, at: Date = new Date(), language: Locale = 'en'): DataFile | null {
+  const w = t as Words;
+  if (f === 'compare-csv' || f === 'compare-tex') {
+    if (!compare || compare.length < 2) return null;
+    const c = compareModel(compare, w);
+    c.title = t('fft.export.compareTitle', { n: compare.length, name: result.datasetName });
+    return f === 'compare-csv'
+      ? { text: compareCsv(c), filename: 'fft_compare.csv', mime: 'text/csv;charset=utf-8' }
+      : { text: compareLatex(c), filename: 'fft_compare.tex', mime: 'text/x-tex;charset=utf-8' };
   }
+  const slug = result.datasetName.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32) || 'fft';
+  const m = resultsModel(result, view, w, at, language);
+  m.metrics.heads.sub = t('fft.export.subHead');
+  const [write, ext, mime] = RESULTS[f];
+  return { text: write(m), filename: `${slug}_results.${ext}`, mime };
 }
 
 /** The lines the preview shows. */

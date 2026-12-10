@@ -10,18 +10,18 @@
 // `.stackTable`): the colour and show box with the name across, then each value under its column's name.
 // E1e (P4): the comparison's CSV and LaTeX are the Export dialog's Data group; the dock keeps one "Export…" link that
 // opens it at Compare CSV, and publishes its analysed rows while it is shown (./export/exportRequest.ts), so the
-// dialog's Compare formats are there exactly then.
+// dialog's Compare formats are there exactly then. E2c-1: a row's cells and its checks from lib/fft/resultsWords.ts
+// `compareCells` and `checkText`, the functions the Compare files call, so the dock shows each figure as the Results
+// rail does, in the page's language (it showed the engine's English `formatted` before), and the files the same.
 import { useEffect, useMemo, type CSSProperties } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult } from '../../lib/fft/types';
-import { fmtInt, fmtSi, windowShortName } from '../../lib/fft/format';
 import { COMPARE_COLOURS, ROLE, plotStyle } from '../../lib/fft/plot/figureParts';
 import { resolvePlotTheme } from '../../lib/plotter/types';
 import { shownColor } from '../../lib/plotter/traceStyle';
 import { useTheme } from '../../lib/ui/theme';
 import type { FftState } from '../../lib/fft/state/store';
-import type { TranslationKey } from '../../lib/ui/translations';
-import { checkWords } from './ChecksList';
+import { checkText, COMPARE_METRICS, compareCells, type Words } from '../../lib/fft/resultsWords';
 import { useFft, useStore } from './fftStore';
 import { openExportAt, publishCompare } from './export/exportRequest';
 import type { CompareRow } from './useFftAnalysis';
@@ -39,15 +39,6 @@ const selectOn = (s: FftState) => s.history.present.plot.compare;
 const selectTab = (s: FftState) => s.history.present.plot.tab;
 const selectTheme = (s: FftState) => s.history.present.plot.theme;
 
-const METRICS = [
-  ['M-SNDR', 'SNDR (dB)'],
-  ['M-ENOB', 'ENOB'],
-  ['M-SNR', 'SNR (dB)'],
-  ['M-THD', 'THD (dBc)'],
-  ['M-SFDR', 'SFDR (dBc)'],
-] as const;
-
-const valOf = (res: AnalysisResult, id: string) => res.metrics.find((m) => m.id === id)?.formatted ?? '—';
 const levelClass = (level: string) => (level === 'error' ? styles.statusBad : level === 'warn' ? styles.statusWarn : '');
 
 export default function CompareDock({ rows }: CompareDockProps) {
@@ -102,7 +93,7 @@ export default function CompareDock({ rows }: CompareDockProps) {
               <th className={styles.numHead}>fs</th>
               <th className={styles.numHead}>N</th>
               <th>{t('fft.compare.window')}</th>
-              {METRICS.map(([id, label]) => (
+              {COMPARE_METRICS.map(([id, label]) => (
                 <th key={id} className={styles.numHead}>
                   {label}
                 </th>
@@ -114,6 +105,7 @@ export default function CompareDock({ rows }: CompareDockProps) {
             {rows.map((row) => {
               const res = row.result;
               const name = row.ds.name;
+              const c = res ? compareCells(res, t as Words) : null;
               return (
                 <tr key={row.ds.id} data-testid="fft-compare-row" data-name={name} data-active={row.active ? '1' : '0'} data-shown={row.shown ? '1' : '0'} data-state={res ? 'done' : 'pending'}>
                   <td className={r.compareShow} data-lead="">
@@ -132,32 +124,34 @@ export default function CompareDock({ rows }: CompareDockProps) {
                   <td data-head="">
                     <strong>{name}</strong>
                   </td>
-                  {res ? (
+                  {res && c ? (
                     <>
-                      <td className={styles.numCell} data-label="fs">{res.setup.fs ? fmtSi(res.setup.fs, 'S/s', 5) : '—'}</td>
-                      <td className={styles.numCell} data-label="N">{fmtInt(res.setup.n)}</td>
-                      <td className={styles.mono} data-label={t('fft.compare.window')}>{windowShortName(res.resolvedWindow, res.conditions?.kaiserBeta ?? null, t)}</td>
-                      {METRICS.map(([id, label]) => (
-                        <td key={id} className={styles.numCell} data-label={label}>
-                          {valOf(res, id)}
+                      <td className={styles.numCell} data-label="fs">{c.fs}</td>
+                      <td className={styles.numCell} data-label="N">{c.n}</td>
+                      <td className={styles.mono} data-label={t('fft.compare.window')}>{c.window}</td>
+                      {COMPARE_METRICS.map(([id, label], i) => (
+                        <td key={id} className={styles.numCell} data-label={label} data-metric={id}>
+                          {c.metrics[i]}
                         </td>
                       ))}
                       <td className={`${styles.convCell} ${r.compareChecks}`} data-label={t('fft.compare.checks')} data-wide="" data-testid="fft-compare-checks" data-checks={res.checks.length}>
-                        <span>{res.checks.length === 0 ? t('fft.checks.none') : res.checks.length === 1 ? t('fft.checks.one') : t('fft.checks.many', { count: res.checks.length })}</span>
+                        <span>{c.checks}</span>
                         {res.checks.length > 0 && (
                           <ul>
-                            {res.checks.map((c, i) => (
-                              <li key={`${c.id}-${i}`} data-check={c.id} data-level={c.level}>
-                                <span className={`${styles.checkLevel} ${levelClass(c.level)}`}>{t(`fft.checks.level.${c.level}`)}</span>{' '}
-                                {t((c.words ?? `fft.checks.${c.id}`) as TranslationKey, checkWords(c.params, t))}
-                              </li>
-                            ))}
+                            {res.checks.map((chk, i) => {
+                              const w = checkText(chk, t as Words);
+                              return (
+                                <li key={`${chk.id}-${i}`} data-check={chk.id} data-level={chk.level}>
+                                  <span className={`${styles.checkLevel} ${levelClass(chk.level)}`}>{w.level}</span> {w.text}
+                                </li>
+                              );
+                            })}
                           </ul>
                         )}
                       </td>
                     </>
                   ) : (
-                    <td colSpan={4 + METRICS.length} className={r.compareNote} aria-busy="true" data-wide="">
+                    <td colSpan={4 + COMPARE_METRICS.length} className={r.compareNote} aria-busy="true" data-wide="">
                       {t('fft.compare.rowPending')}
                     </td>
                   )}

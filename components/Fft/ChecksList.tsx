@@ -2,12 +2,13 @@
 // stays in `data-check` for the harness and in the results exports) and what it found, then either a button that
 // applies the one setting that clears it (lib/fft/checkFixes.ts; C16 has two, U7e; one undo entry worded with its change, said under the
 // header while it is the last entry, AppliedNote) or, when no single setting does, what to look at (`fft.look.<id>`).
-// The coherence fix uses the coherence home's own Snap (`onSnap`), so both give the same N.
+// The coherence fix uses the coherence home's own Snap (`onSnap`), so both give the same N. E2c-1: a check's level,
+// sentence and look from lib/fft/resultsWords.ts `checkText` (its parameters by `checkParams`, which was this file's
+// `checkWords`), the function the results files and the Compare dock call, so all show the same strings.
 import { useEffect, useMemo, useState } from 'react';
 import type { AnalysisResult } from '../../lib/fft/types';
-import type { TranslationKey } from '../../lib/ui/translations';
 import { useI18n } from '../../lib/ui/i18n';
-import { fmtParams, windowShortName, type NameWords } from '../../lib/fft/format';
+import { checkText, type Words } from '../../lib/fft/resultsWords';
 import { checkFixes, type CheckFix } from '../../lib/fft/checkFixes';
 import { whatLabel } from '../../lib/fft/state/history';
 import { selectActiveDataset } from '../../lib/fft/state/store';
@@ -16,13 +17,6 @@ import AppliedNote, { useApplied } from './AppliedNote';
 import { FftLazyLoading } from './lazy';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
-
-/** A check's parameters as the page words them: numbers by the formatter, the window by its one name (P7). Also the
- * Compare tab's Checks column (U5b-2, BL307). */
-export function checkWords(params: Record<string, string | number> | undefined, words?: NameWords): Record<string, string | number> | undefined {
-  const p = fmtParams(params);
-  return p && typeof p.window === 'string' ? { ...p, window: windowShortName(p.window, null, words) } : p;
-}
 
 let wordsLoad: Promise<unknown> | null = null;
 
@@ -96,11 +90,12 @@ export default function ChecksList({ result, onSnap }: ChecksListProps) {
             const cls = chk.level === 'error' ? styles.checkError : chk.level === 'warn' ? styles.checkWarn : styles.checkInfo;
             const levelCls = chk.level === 'error' ? styles.statusBad : chk.level === 'warn' ? styles.statusWarn : '';
             const f = fixes[idx];
+            const w = checkText(chk, t as Words);
             return (
               <div key={`${chk.id}-${idx}`} className={`${styles.checkItem} ${cls}`} data-testid="fft-check" data-check={chk.id} data-level={chk.level}>
-                <span className={`${styles.checkLevel} ${levelCls}`}>{t(`fft.checks.level.${chk.level}`)}</span>
+                <span className={`${styles.checkLevel} ${levelCls}`}>{w.level}</span>
                 <div className={styles.checkBody}>
-                  <span>{t((chk.words ?? `fft.checks.${chk.id}`) as TranslationKey, checkWords(chk.params, t))}</span>
+                  <span>{w.text}</span>
                   {f.length ? (
                     f.map((x) => (
                       <button
@@ -114,11 +109,11 @@ export default function ChecksList({ result, onSnap }: ChecksListProps) {
                         {undoText(x.label, t)}
                       </button>
                     ))
-                  ) : (
+                  ) : w.look !== undefined ? (
                     <span className={styles.checkLook} data-testid="fft-check-look">
-                      {t(`fft.look.${chk.id}` as TranslationKey)}
+                      {w.look}
                     </span>
-                  )}
+                  ) : null}
                 </div>
               </div>
             );

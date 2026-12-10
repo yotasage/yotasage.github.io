@@ -77,6 +77,10 @@ export const en = {
   'fft.export.noClipboard': 'This browser cannot copy a picture here: use Download.',
   'fft.export.waitSave': 'Saving the figure as {format}',
   'fft.export.waitPreview': 'Drawing the export preview',
+  // E2c-1: the Data files' words the results model leaves to the caller: the head of the metric table's sub-line
+  // column (LaTeX, Markdown), and the Compare table's caption written for a file rather than the dock.
+  'fft.export.subHead': 'Details',
+  'fft.export.compareTitle': 'Figures of merit of {n} datasets: {name} analysed with its setup, each other one with its own defaults',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -150,4 +154,6 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.export.noClipboard': 'Denne nettleseren kan ikke kopiere et bilde her: bruk Last ned.',
   'fft.export.waitSave': 'Lagrer figuren som {format}',
   'fft.export.waitPreview': 'Tegner forhåndsvisningen av eksporten',
+  'fft.export.subHead': 'Detaljer',
+  'fft.export.compareTitle': 'Nøkkeltall for {n} datasett: {name} analysert med sitt oppsett, hvert av de andre med sine egne standardverdier',
 };

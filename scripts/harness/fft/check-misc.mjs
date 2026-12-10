@@ -15,8 +15,11 @@ import { tekIqSet } from '../plotter/fixtures/tekiq.mjs';
 import { ngspiceAppended } from '../plotter/fixtures/sweeps.mjs';
 import * as importedSettings from '../../../lib/fft/state/settings.ts';
 import * as importedLink from '../../../lib/fft/state/link.ts';
-import * as importedResults from '../../../lib/fft/export/results.ts';
+import * as importedModel from '../../../lib/fft/export/reportModel.ts';
+import * as importedText from '../../../lib/fft/export/resultsText.ts';
 import * as importedExporters from '../../../lib/fft/export/escape.ts';
+import * as importedPlotEscape from '../../../lib/plotter/escape.ts';
+import * as importedTestWords from '../../../lib/fft/export/reportTestWords.ts';
 import { ALL, guard, row, unwrap } from './lib.mjs';
 import { FIXTURES, FS_PP, fixture, forget } from './fixtures/families.mjs';
 import { analyse } from './check-tone.mjs';
@@ -27,8 +30,11 @@ const TG = unwrap(importedTimegrid);
 const AN = unwrap(importedAnalyze);
 const SET = unwrap(importedSettings);
 const LINK = unwrap(importedLink);
-const RES = unwrap(importedResults);
+const MODEL = unwrap(importedModel);
+const RES = unwrap(importedText);
 const EXP = unwrap(importedExporters);
+const PESC = unwrap(importedPlotEscape);
+const WORDS = unwrap(importedTestWords);
 
 const ab = (u8) => u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
 const firstDiff = (a, b) => { const i = a.findIndex((v, j) => !Object.is(v, b[j])); return i < 0 ? (a.length === b.length ? '' : `lengths ${a.length} and ${b.length}`) : `sample ${i}: ${a[i]} vs ${b[i]}`; };
@@ -306,22 +312,31 @@ export async function runMiscChecks({ dens = true, misc = true } = {}) {
   await guard('SEC', 'escapes', () => {
     const name = '=HYPERLINK("http://x")<b>&"\\%\n,|';
     const p = [];
-    if (/[<>"]|&(?!(amp|lt|gt|quot|apos);)/.test(EXP.escapeXml(name))) p.push('escapeXml');
-    const tex = EXP.escapeLatex(name);
-    if (/(^|[^\\])[%&]/.test(tex)) p.push(`escapeLatex: ${tex}`);
-    const cell = EXP.sanitizeCsvCell(name);
-    if (/^"?[=+\-@]/.test(cell) || /\n/.test(cell)) p.push(`sanitizeCsvCell: ${cell}`);
+    // E2c-1: the FFT's text exports escape through the plotter's functions (lib/plotter/escape.ts `xmlText`, `csvCell`)
+    // and the FFT's `texRich` and `mdText` (lib/fft/export/escape.ts); the results files are resultsText.ts's.
+    if (/[<>"]|&(?!(amp|lt|gt|quot|apos);)/.test(PESC.xmlText(name))) p.push('xmlText');
+    const tex = EXP.texRich(name);
+    const bare = tex.replace(/\\[a-zA-Z]+\{\}/g, '').replace(/\\[%&#{}_$^~,]/g, '');
+    if (/[%&#{}$\\]/.test(bare) || /\n/.test(tex)) p.push(`texRich: ${tex}`);
+    const cell = PESC.csvCell(name, ',');
+    if (/^"?[=+\-@]/.test(cell)) p.push(`csvCell: ${cell}`);
+    const mdName = EXP.mdText(name);
+    if (/[<>\n]/.test(mdName) || /(^|[^\\])\|/.test(mdName)) p.push(`mdText: ${mdName}`);
     const r = analyse({ name, samples: fixture('tone-coh-8').samples, setup: { fs: 1e6, n: 4096, fullScale: FS_PP, bits: 8 } });
-    const hostile = { ...r, datasetName: name, signalLabel: name };
-    if (RES.exportResultsCsv(hostile).split('\n').some((l) => /(^|,)"?[=+\-@]/.test(l) && /HYPERLINK/.test(l))) p.push('results CSV has a formula cell');
-    const md = RES.exportResultsMarkdown(hostile);
+    const hostile = MODEL.resultsModel({ ...r, datasetName: name, signalLabel: name }, { tab: 'spectrum', yUnit: 'dBFS', scale: 'tone' }, WORDS.pageWords('en', new Set()), new Date(0));
+    if (RES.resultsCsv(hostile).split('\n').some((l) => /(^|,)"?[=+\-@]/.test(l) && /HYPERLINK/.test(l))) p.push('results CSV has a formula cell');
+    const md = RES.resultsMarkdown(hostile);
     if (/<b>/.test(md)) p.push('results Markdown keeps raw HTML');
     // The heading stays one line and its `|` is escaped (E47).
     const head = md.split('\n')[0];
     if (!/^# .*\\\|$/.test(head) || /(^|[^\\])\|/.test(head)) p.push(`results Markdown heading: ${head}`);
-    const cap = RES.exportResultsLatex(hostile).split('\n').find((l) => l.startsWith('\\caption')) ?? '';
+    const latex = RES.resultsLatex(hostile).split('\n');
+    const cap = latex.find((l) => l.startsWith('\\caption')) ?? '';
     if (!cap || /(^|[^\\])[%&#]/.test(cap) || /[<>|]/.test(cap)) p.push(`results LaTeX caption: ${cap}`);
-    row({ budget: 'SEC', fixture: 'names with < & \\ % " = \\n |', value: p.length, truth: 0, ok: p.length === 0, xfail: p.length ? XF_SEC.escapes : '', detail: p.join('; ') || 'escaped in XML, LaTeX, CSV and the results exports' });
+    // Every line that carries the name (the first comment, the caption) carries it as texRich writes it, on one line.
+    const named = latex.filter((l) => l.includes('HYPERLINK'));
+    if (named.length === 0 || named.some((l) => !l.includes(tex))) p.push(`results LaTeX name: ${named.join(' / ')}`);
+    row({ budget: 'SEC', fixture: 'names with < & \\ % " = \\n |', value: p.length, truth: 0, ok: p.length === 0, xfail: p.length ? XF_SEC.escapes : '', detail: p.join('; ') || 'escaped by the plotter\'s xmlText and csvCell, the FFT\'s texRich and mdText, and in the results CSV, Markdown and LaTeX' });
   });
 }
 

@@ -10,11 +10,14 @@ import { openFile } from './data/open';
 import { generateBuiltinPreset } from './data/presetGen';
 import { foldFrequency } from '../dsp/tone';
 import { analyzeDataset, createDefaultSetup } from './metrics/analyze';
-import { pyStringLiteral, sanitizeCsvCell } from './export/escape';
+import { csvCell, pyStr } from '../plotter/escape';
+import { mdText, texRich } from './export/escape';
 import { exportFigureOf } from './plot/figureExport';
 import { englishWords, type FftView } from './plot/figure';
 import { exportMatplotlibZipBundle, exportPlotSvg, exportPlotTikz } from '../plotter/exporters';
-import { exportResultsCsv, exportResultsLatex } from './export/results';
+import { resultsModel } from './export/reportModel';
+import { resultsCsv, resultsLatex, resultsMarkdown } from './export/resultsText';
+import { pageWords } from './export/reportTestWords';
 import { decodeSettingsHash, encodeSettingsHash } from './state/settings';
 import type { SignalDef } from './types';
 
@@ -260,9 +263,13 @@ describe('Security boundaries & parser/exporter hardening', () => {
   });
 
   it('prevents CSV formula injection, SVG XML injection, TikZ LaTeX injection, and Python breakout', () => {
-    assert.equal(sanitizeCsvCell('=CMD|"/C calc"!A0'), `"'=CMD|""/C calc""!A0"`);
-    assert.equal(sanitizeCsvCell('+1+2'), "'+1+2");
-    assert.equal(pyStringLiteral(`evil" + __import__('os').system('id')`), JSON.stringify(`evil" + __import__('os').system('id')`));
+    // E2c-1: the FFT's text exports escape through the plotter's functions (lib/plotter/escape.ts) and texRich, mdText.
+    assert.equal(csvCell('=CMD|"/C calc"!A0', ','), `"'=CMD|""/C calc""!A0"`);
+    assert.equal(csvCell('+1+2', ','), "'+1+2");
+    assert.equal(csvCell('-60.00', ','), '-60.00', 'a shown number stays a number');
+    assert.equal(pyStr(`evil" + __import__('os').system('id')`), `"evil\\" + __import__(\\'os\\').system(\\'id\\')"`);
+    assert.equal(texRich('\\write18{id} f₁'), '\\textbackslash{}write18\\{id\\} f\\textsubscript{1}');
+    assert.equal(mdText('<b>*x*</b>|'), '&lt;b&gt;\\*x\\*&lt;/b&gt;\\|');
 
     const ds = generateBuiltinPreset('adc-12bit');
     ds.name = '=HYPERLINK("x") <script>alert(1)</script> \\write18{id}';
@@ -292,11 +299,16 @@ describe('Security boundaries & parser/exporter hardening', () => {
     const tikz = exportPlotTikz(fig.traces, fig.figure, fig.cursors);
     assert.ok(!tikz.includes('\\write18{id}'), 'TikZ must escape \\write18');
 
-    const latex = exportResultsLatex(res);
+    const model = resultsModel(res, { tab: 'spectrum', yUnit: 'dBFS', scale: 'tone' }, pageWords('en', new Set()), new Date(0));
+    const latex = resultsLatex(model);
     assert.ok(!latex.includes('\\write18{id}'), 'LaTeX results must escape \\write18');
 
-    const csv = exportResultsCsv(res);
-    assert.ok(csv.includes('Metric,'), 'CSV generated');
+    const csv = resultsCsv(model);
+    assert.ok(csv.startsWith('Section,Id,Field,Label,Shown,Unit,Value,Code\n') && csv.includes('\nmetric,M-SNR,value,'), 'CSV generated');
+    assert.ok(!csv.split('\n').some((l) => /(^|,)"?[=+\-@]/.test(l) && /HYPERLINK/.test(l)), 'no formula cell in the CSV');
+
+    const md = resultsMarkdown(model);
+    assert.ok(!md.includes('<script>'), 'Markdown must escape <script>');
 
     const zipBytes = exportMatplotlibZipBundle(fig.traces, fig.figure, fig.cursors, 'fft');
     assert.ok(zipBytes.byteLength > 200, 'Matplotlib ZIP generated');

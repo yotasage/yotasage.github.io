@@ -8,7 +8,9 @@ import assert from 'node:assert/strict';
 import { createDefaultSetup, runAnalysis } from './metrics/analyze';
 import type { AnalysisResult, Setup } from './types';
 import { conditionsLines, conventionWords, metricText, type Words } from './resultsWords';
-import { exportResultsCsv } from './export/results';
+import { resultsModel } from './export/reportModel';
+import { resultsCsv } from './export/resultsText';
+import { pageWords } from './export/reportTestWords';
 import { bandNoise } from './cursors';
 import { buildFftFigure } from './plot/figure';
 import type { FftView } from './plot/figureParts';
@@ -83,13 +85,16 @@ describe('two-tone words (U7h-2, D45)', () => {
     assert.equal(metricText(metric(r, 'M-CYCLES'), tNb).label, 'Perioder i opptaket (M₁, M₂)');
   });
 
+  // E2c-1: the results CSV of lib/fft/export/resultsText.ts (a product's id is m<m>n<n>, its order a row of its own).
+  const csvOf = (x: AnalysisResult) => resultsCsv(resultsModel(x, { tab: 'spectrum', yUnit: 'dBFS', scale: 'tone' }, pageWords('en', new Set()), new Date(0)));
+
   it('names every product with m, n and its order in the results CSV', () => {
-    const rows = exportResultsCsv(r).split('\n').filter((l) => l.startsWith('Product,'));
+    const csv = csvOf(r);
+    const rows = csv.split('\n').filter((l) => /^product,[^,]+,level,/.test(l));
     assert.equal(rows.length, r.harmonics.length);
     assert.ok(r.harmonics.length >= 10);
-    const third = rows.find((l) => l.startsWith('Product,2f1 − f2,'));
-    assert.ok(third && /m=2;n=-1;order=3;/.test(third), third ?? 'none');
-    assert.ok(!exportResultsCsv(r).includes('\nHarmonic,'));
+    assert.ok(csv.includes('\nproduct,m2n-1,order,2f₁ − f₂,3,,3,'), csv.split('\n').find((l) => l.startsWith('product,m2n-1,order')) ?? 'none');
+    assert.ok(!csv.includes('\nharmonic,'));
   });
 
   it("names the tones and products between cursors over the whole band and gives the analysis's SNR", () => {
@@ -109,6 +114,6 @@ describe('two-tone words (U7h-2, D45)', () => {
     assert.ok(conditionsLines(one, tEn).some((l) => /^SNR leaves out H2–H\d+$/.test(l)));
     assert.equal(metricText(metric(one, 'M-CYCLES'), tEn).label, 'Cycles in record (M)');
     assert.match(metric(one, 'M-SNR').convention, /^snr:excl-H2\.\.H\d+$/);
-    assert.ok(exportResultsCsv(one).includes('\nHarmonic,HD2,'));
+    assert.ok(csvOf(one).includes('\nharmonic,H2,level,H2,'));
   });
 });

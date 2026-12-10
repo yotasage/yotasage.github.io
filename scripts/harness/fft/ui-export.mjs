@@ -17,25 +17,20 @@
 //   than without; with the switch off none of it in any format; the switch remembered over a reload in the FFT's own
 //   key (`ys.fft.exportCaption.v1`) and never in the shared setup;
 // - at IEEE one column the note that the figure cuts the caption (6 lines) and Copy carrying the whole text, escaped
-//   for LaTeX (read back through the escapes of lib/fft/export/escape.ts); no such note at the Default size;
+//   for LaTeX (read back through `texRich`'s inverse, read-exports.mjs `texDecode`); no such note at the Default size;
 // - the parity note: for every format its lines equal the plotter's `parityNotes` of the figure's features (read from
 //   lib/plotter/scene/parity.ts's source: the bundle as PDF, the Matplotlib ZIP as python, `fonts` left out for SVG and
 //   PDF with a publication font) in the plotter's words (lib/ui/i18n/plotterExport.ts's source).
 // E1e (docs/fft/notes-E1e.md, P4, BL336):
 // - the caption's default: with nothing stored it is on at the Default size and off at IEEE one column (which would
 //   cut it) with the note that says why, nothing stored; a press is stored and wins at both sizes;
-// - the Data group: the Results card's one "Export…" link opens the dialog at Results CSV with the figure's parts
-//   hidden; each results format's file has today's name and the text of lib/fft/export/results.ts's writer called here
-//   on the page's own result (through the harness's `window.__fft.exportData` hook); Copy carries the same text; the
-//   toolbar's Export opens at the format chosen last;
-// - the Compare formats: disabled with the reason while the dock's Compare tab is closed and while it has one dataset;
-//   with a second dataset the Compare dock's link opens the dialog at Compare CSV, and both files equal the writer's.
+// The Data group's files and the Compare formats moved to area `report` (ui-report.mjs, E2c-1).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { ROOT } from './lib.mjs';
 import { tsImport } from 'tsx/esm/api';
-import { check, closeArea, closeExport, EXPORT_DIALOG, exportData, exportFigure, guard, idle, openArea, openExport, openExportFrom, waitFor } from './ui-lib.mjs';
+import { check, closeArea, closeExport, EXPORT_DIALOG, exportFigure, guard, openArea, openExport, waitFor } from './ui-lib.mjs';
 import { readPdf } from './pdf-read.mjs';
 
 const A = 'export';
@@ -55,9 +50,8 @@ const svgText = (svg) => [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].m
 const tikzCaption = (tex) => { const m = /% Caption\r?\n\\node\[[^\n]*?\] at \([^)]*\) \{(.*)\};/.exec(tex); return m ? m[1].replace(/ \\\\\{\} /g, ' ') : null; };
 /** The matplotlib script's caption string (`fig.text` after `# Caption`), or null without one. */
 const pyCaption = (py) => { const m = /# Caption\r?\nfig\.text\([^,]+, [^,]+, (.*), ha="left"/.exec(py); return m ? m[1].replace(/\\n/g, ' ') : null; };
-/** Copy's LaTeX read back to text (lib/fft/export/escape.ts `escapeLatex` in reverse). */
-const unLatex = (s) => s.replace(/\$\\delta\$/g, 'δ').replace(/\$\\pm\$/g, '±').replace(/\$\\cdot\$/g, '·').replace(/\$\\Omega\$/g, 'Ω').replace(/\$\\surd\$/g, '√').replace(/\$\\mu\$/g, 'µ').replace(/\$_0\$/g, '₀')
-  .replace(/\\textasciicircum\{\}/g, '^').replace(/\\textasciitilde\{\}/g, '~').replace(/\\textbackslash\{\}/g, '\\').replace(/\\([{}$%&#_])/g, '$1');
+/** Copy's LaTeX read back to text (lib/fft/export/escape.ts `texRich` in reverse: read-exports.mjs `texDecode`). */
+const unLatex = async (s) => (await tsImport('./read-exports.mjs', import.meta.url)).texDecode(s);
 const plain = (s) => s.replace(/\s+/g, ' ').replace(/−/g, '-').replace(/μ/g, 'µ').trim();
 
 /** The plotter's parity matrix and its English words, read from their sources (the harness runs on plain Node). */
@@ -334,7 +328,7 @@ async function cutAndCopy(page) {
   await page.evaluate(() => { navigator.clipboard.writeText = async (s) => { window.__copied = s; }; });
   await page.locator('[data-testid=fft-export-caption-copy]').click();
   const copied = await waitFor(page, () => page.evaluate(() => window.__copied ?? null), 3000);
-  const back = typeof copied === 'string' ? plain(unLatex(copied)) : '';
+  const back = typeof copied === 'string' ? plain(await unLatex(copied)) : '';
   const svg = svgText((await saved(await exportFigure(page, 'svg', { keep: true }))).bytes.toString('utf8'));
   const cutInFile = svg.includes('…') && !skel(svg).includes(skel(text));
   check(A, 'IEEE one column: a note beside the switch says the figure cuts the caption (6 lines, ending in …) and Copy has all of it; Copy carries the whole text escaped for LaTeX',
@@ -419,115 +413,6 @@ async function captionDefault(page) {
   await page.evaluate((k) => localStorage.removeItem(k), CAPTION_KEY);
 }
 
-/** The page's result and Compare rows the dialog writes from (the hook), typed arrays left out (the writers read none). */
-const hookData = (page) => page.evaluate(() => {
-  const strip = (v, d = 0) => {
-    if (v === null || typeof v !== 'object') return v;
-    if (ArrayBuffer.isView(v) || d > 12) return null;
-    if (Array.isArray(v)) return v.map((x) => strip(x, d + 1));
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, strip(x, d + 1)]));
-  };
-  return strip(window.__fft?.exportData ?? null);
-});
-
-const DATA_NAMES = { 'results-csv': '_results.csv', 'results-json': '_results.json', 'results-tex': '_results.tex', 'results-md': '_results.md' };
-
-async function dataFiles(page) {
-  const RES = await tsImport('../../../lib/fft/export/results.ts', import.meta.url);
-  const writer = { 'results-csv': RES.exportResultsCsv, 'results-json': RES.exportResultsJson, 'results-tex': RES.exportResultsLatex, 'results-md': RES.exportResultsMarkdown, 'compare-csv': RES.exportBatchCompareCsv, 'compare-tex': RES.exportBatchCompareLatex };
-  // The Results card's one link: the dialog at Results CSV, its figure parts hidden.
-  const oldButtons = await page.locator('[data-testid=fft-right-pane]').getByRole('button', { name: /^(CSV|JSON|LaTeX|Markdown)$/ }).count();
-  await openExportFrom(page, 'results');
-  const d = await dialog(page);
-  const parts = await page.evaluate(() => ({
-    name: !!document.querySelector('[data-testid=fft-export-name]'), caption: !!document.querySelector('[data-testid=fft-export-caption-part]'),
-    preview: document.querySelector('[data-testid=fft-export-preview]')?.checkVisibility() ?? false, setup: !!document.querySelector('#export-size-preset'),
-    file: document.querySelector('[data-testid=fft-export-data]')?.dataset.file ?? '', head: document.querySelector('[data-testid=fft-export-data-text]')?.textContent ?? '',
-  }));
-  const data = await hookData(page);
-  const slug = (data?.result?.datasetName ?? '').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 32) || 'fft';
-  const csvLines = String(writer['results-csv'](data.result)).split(/\r?\n/);
-  if (csvLines[csvLines.length - 1] === '') csvLines.pop();
-  const firstLines = csvLines.slice(0, 24).join('\n');
-  check(A, 'E1e (P4): the Results card has one "Export…" link and no CSV, JSON, LaTeX or Markdown button; it opens the dialog at Results CSV with the file\'s name and first lines in place of the preview, setup, caption and name field',
-    oldButtons === 0 && d.format === 'results-csv' && d.kind === 'data' && !parts.name && !parts.caption && !parts.preview && !parts.setup && parts.file === `${slug}_results.csv` && parts.head === firstLines,
-    `old buttons ${oldButtons}; format ${d.format} (${d.kind}); name field ${parts.name}, caption ${parts.caption}, preview shown ${parts.preview}, setup ${parts.setup}; file ${parts.file}; first lines ${parts.head === firstLines ? 'equal to' : 'NOT equal to'} the writer's`);
-  // Every results format: today's file name, the writer's text.
-  const bad = [];
-  const got = [];
-  for (const [fmt, end] of Object.entries(DATA_NAMES)) {
-    const dl = await exportData(page, fmt, { keep: true });
-    const name = dl.suggestedFilename();
-    const text = readFileSync(await dl.path(), 'utf8');
-    const want = writer[fmt](data.result);
-    if (name !== `${slug}${end}`) bad.push(`${fmt}: ${name}`);
-    if (text !== want) bad.push(`${fmt}: the file (${text.length} chars) is not the writer's (${want.length})`);
-    got.push(`${name} ${text.length} chars`);
-    await dl.delete().catch(() => {});
-  }
-  const status = await page.locator('[data-testid=fft-export-status]').innerText();
-  // Copy: the text itself.
-  await page.evaluate(() => { window.__copied = null; navigator.clipboard.writeText = async (x) => { window.__copied = x; }; });
-  await page.locator('[data-testid=fft-export-copy]').click();
-  const copied = await waitFor(page, () => page.evaluate(() => window.__copied), 3000);
-  const copyOk = copied === writer['results-md'](data.result);
-  await closeExport(page);
-  // The toolbar's Export opens at the format chosen last.
-  await openExport(page);
-  const last = (await dialog(page)).format;
-  await page.locator('[data-testid=fft-export-fmt-png]').click();
-  await closeExport(page);
-  check(A, 'E1e: every results format downloads with today\'s name (<data>_results.csv, .json, .tex, .md) and exactly the text of lib/fft/export/results.ts\'s writer on the page\'s result; Copy copies that text; the toolbar\'s Export opens at the format chosen last',
-    bad.length === 0 && copyOk && last === 'results-md' && /Saved/.test(status), `${bad.join('; ') || got.join(', ')}; Copy ${copyOk ? 'equal' : `NOT equal (${String(copied).length} chars)`}; reopened at ${last}; status "${status}"`);
-}
-
-async function compareFormats(page) {
-  const RES = await tsImport('../../../lib/fft/export/results.ts', import.meta.url);
-  const why = async () => {
-    const r = await page.evaluate(() => {
-      const b = ['compare-csv', 'compare-tex'].map((f) => document.querySelector(`[data-testid=fft-export-fmt-${f}]`));
-      return { shown: b.every((x) => x?.checkVisibility()), disabled: b.every((x) => x?.getAttribute('aria-disabled') === 'true' && !x.disabled), described: b.every((x) => x?.getAttribute('aria-describedby') === 'fft-export-compare-why'), why: document.querySelector('[data-testid=fft-export-compare-why]')?.textContent ?? '', compare: document.querySelector('[data-testid=fft-export-dialog]')?.dataset.compare };
-    });
-    await closeExport(page);
-    return r;
-  };
-  // The dock's Compare tab closed.
-  await openExport(page);
-  const closed = await why();
-  // Open with one dataset.
-  if (!(await page.evaluate(() => document.querySelector('[data-testid=fft-shell]').hasAttribute('data-dock-open')))) await page.locator('[data-testid=fft-toggle-dock]').click();
-  await page.locator('[data-testid=fft-dock-tab-compare]').click();
-  await page.waitForSelector('[data-testid=fft-compare] [data-testid=fft-compare-row][data-state=done]', { timeout: 30_000 });
-  const oldDock = await page.locator('[data-testid=fft-compare]').getByRole('button', { name: /comparison/i }).count();
-  await openExport(page);
-  const one = await why();
-  check(A, 'E1e: the Compare formats are shown but disabled with their reason while the dock\'s Compare tab is closed and while it has one dataset; the dock has its one link and no CSV or LaTeX button',
-    closed.shown && closed.disabled && closed.described && /Compare tab/.test(closed.why) && closed.compare === 'off' && one.shown && one.disabled && /two or more/.test(one.why) && oldDock === 0,
-    `closed: shown ${closed.shown}, disabled ${closed.disabled}, "${closed.why}"; one dataset: disabled ${one.disabled}, "${one.why}"; old buttons in the dock ${oldDock}`);
-  // A second dataset: the dock's link opens the dialog at Compare CSV.
-  await page.locator('[data-testid=fft-left-pane]').getByRole('button', { name: 'Two-Tone IMD3', exact: true }).click();
-  await idle(page, 30_000);
-  await waitFor(page, () => page.evaluate(() => { const r = [...document.querySelectorAll('[data-testid=fft-compare-row]')]; return r.length === 2 && r.every((x) => x.dataset.state === 'done'); }), 30_000);
-  await openExportFrom(page, 'compare');
-  const d = await dialog(page);
-  const data = await hookData(page);
-  const bad = [];
-  const got = [];
-  for (const [fmt, name, w] of [['compare-csv', 'fft_compare.csv', RES.exportBatchCompareCsv], ['compare-tex', 'fft_compare.tex', RES.exportBatchCompareLatex]]) {
-    const dl = await exportData(page, fmt, { keep: true });
-    const text = readFileSync(await dl.path(), 'utf8');
-    const want = w(data.compare);
-    if (dl.suggestedFilename() !== name) bad.push(`${fmt}: ${dl.suggestedFilename()}`);
-    if (text !== want) bad.push(`${fmt}: the file (${text.length} chars) is not the writer's (${want.length})`);
-    got.push(`${dl.suggestedFilename()} ${text.split('\n').length} lines`);
-    await dl.delete().catch(() => {});
-  }
-  await page.locator('[data-testid=fft-export-fmt-png]').click();
-  await closeExport(page);
-  check(A, 'E1e: with two datasets the Compare dock\'s link opens the dialog at Compare CSV; fft_compare.csv and fft_compare.tex are exactly the writer\'s text on the dock\'s two analysed rows',
-    d.format === 'compare-csv' && d.compare === 'on' && data?.compare?.length === 2 && bad.length === 0, `format ${d.format}, compare ${d.compare}, rows ${data?.compare?.length}; ${bad.join('; ') || got.join(', ')}`);
-}
-
 export async function runExport(browser, base) {
   const { context, page } = await openArea(browser, base, A, { viewport: VIEW, downloads: true, init: [DIALOG_HOOK] });
   try {
@@ -542,8 +427,6 @@ export async function runExport(browser, base) {
     await guard(A, 'parity', () => parity(page));
     await guard(A, 'slow', () => slow(page));
     await guard(A, 'caption default', () => captionDefault(page));
-    await guard(A, 'data files', () => dataFiles(page));
-    await guard(A, 'compare formats', () => compareFormats(page));
   } finally {
     await closeArea(A, context, page);
   }

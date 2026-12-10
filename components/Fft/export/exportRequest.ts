@@ -7,7 +7,7 @@
 import type { AnalysisResult } from '../../../lib/fft/types';
 import type { FigureFormat } from '../../../lib/fft/plot/figureExport';
 
-/** The Data group's formats: today's results writers and the Compare table's (lib/fft/export/results.ts). */
+/** The Data group's formats: the results' writers and the Compare table's (lib/fft/export/resultsText.ts). */
 export type DataFormat = 'results-csv' | 'results-json' | 'results-tex' | 'results-md' | 'compare-csv' | 'compare-tex';
 export type ExportFormat = FigureFormat | DataFormat;
 

@@ -73,9 +73,12 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   (`results-csv|json|tex|md`, `compare-csv|tex`), `ExportFormat`, `isDataFormat`, `lastExport` (the format shown last,
   while the page is open), `setExportOpener`/`openExportAt` (the Results card's and the Compare dock's links), and the
   Compare dock's analysed rows (`publishCompare`, `compareResults`, `subscribeCompare`; null while the tab is not shown).
-- [export/ExportData.tsx](../../components/Fft/export/ExportData.tsx) (4.2, E1e, the dialog's chunk): the Data group's
-  `DATA_FORMATS`, `dataFile(format, result, compare)` (lib/fft/export/results.ts's writers unchanged, today's names
-  `<data>_results.<ext>` and `fft_compare.<ext>`; a Compare file only with two or more rows), `compareOff(t, rows)`
+- [export/ExportData.tsx](../../components/Fft/export/ExportData.tsx) (5.0, E1e, E2c-1, the dialog's chunk): the Data group's
+  `DATA_FORMATS`, `dataFile(format, result, view, t, compare, at, language)` (E2c-1: lib/fft/export/resultsText.ts's
+  writers over `resultsModel`/`compareModel`, the files' own words `fft.export.subHead` for the metric table's
+  sub-line column and `fft.export.compareTitle` for the Compare caption; E1e's names `<data>_results.<ext>` and
+  `fft_compare.<ext>`; a Compare file only with two or more rows; registers the `fftCompare` and `fftCheckText` words,
+  which the model asks for), `compareOff(t, rows)`
   (`fft.export.compareClosed` while the tab is not shown, `compareFew` under two rows), `DataPreview`
   (`fft-export-data` with `data-file`, `data-lines`, `data-bytes`: the name and size `fft-export-data-file`, the first
   24 lines `fft-export-data-text`, a focusable well that scrolls inside, and how many lines more).- [export/ExportDialog.tsx](../../components/Fft/export/ExportDialog.tsx) (30.9, E1d-1, E1d-2, E1e; its chunk with lib/fft/plot/figureExport.ts,
@@ -123,11 +126,11 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   wait ("Preparing …"), shown by `DataPreview`; Download saves it as its own wait ("Saving <file>"), Copy (`Copy text`)
   writes the text. `lastExport.format` follows the choice. BL336: `captionOn = stored choice ?? !(SET.has(figFmt) &&
   cutAt !== null)`; a press is stored (`saveCaptionChoice`). The harness's hook: with `window.__fft` set, `__fft.exportData`
-  holds `{ result, compare }`, the objects the Data files are written from.- [export/ExportCaption.tsx](../../components/Fft/export/ExportCaption.tsx) (3.5, E1d-2, E1e): the caption part
+  holds `{ result, compare, view, language, at }` (E2c-1: `at` the shown file's time, ISO), what the Data files are written from.- [export/ExportCaption.tsx](../../components/Fft/export/ExportCaption.tsx) (3.5, E1d-2, E1e): the caption part
   `fft-export-caption-part` (`data-on`, `data-cut` the lines kept when cut): the switch `fft-export-caption` (a check
   box in the plotter's `.checkLabel`), the cut note `fft-export-caption-cut` (`fft.export.captionCut`, only when on and
   cut), the whole text `fft-export-caption-text` (shown with the switch off too), Copy `fft-export-caption-copy`
-  (`navigator.clipboard.writeText(escapeLatex(text))`, lib/fft/export/escape.ts: the whole text for a LaTeX
+  (`navigator.clipboard.writeText(texRich(text))`, lib/fft/export/escape.ts, E2c-1: the whole text for a LaTeX
   `\caption{…}`; "Copied", or a status line when the browser cannot copy). E1e (BL336): `offByDefault`, the note
   `fft-export-caption-off` (`fft.export.captionOffCut`) while the switch is off because nothing is stored and the size
   would cut the caption.
