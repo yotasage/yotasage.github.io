@@ -63,6 +63,18 @@ tests show: remove of one part, of a whole log, of a joined log's middle part, r
 it) giving the same `LogsPayload` byte for byte, a pair with a removed side unpaired, a session round trip; the
 harness's `npm run check` and `npm test` pass; core.ts under 40 kB; no page file changed.
 
+### W3b The plotter's Undo of "Remove file" (plotter file; about 60k tokens; BL462)
+The owner's rule that the studio tools work as one (CLAUDE.md, 2026-12-10) and the FFT coordinator's word (BL462
+stays with INL): in the plotter, Undo of "Remove file …" brings the trace rows back but not the dataset, because
+`handleRemoveDataset` (components/Plotter/usePlotterData.ts) drops it with `setDatasets` outside the history. Keep a
+removed dataset until its entry leaves the history (as W3 keeps a removed log's parts until Close all) and bring it
+back with Undo, removed again with Redo; the plotter's DOM, words and test ids unchanged; only the plotter's data and
+history files change (fft has changed none of them since b2d0858).
+**Done when** a check in the plotter's harness (scripts/harness/plotter/) shows on the first example: 3 datasets,
+remove one, Undo gives 3 datasets with their trace rows drawing data, Redo gives 2, Undo again 3, a removed file's
+dataset freed once its entry falls off the history; the plotter's data, shell, a11y and autosave areas pass;
+`npm run typecheck` passes; B-JS of the plotter unchanged (± 0.2 kB); BL462 moved to done.md.
+
 ### W4a The shared seam (plotter files; about 60k tokens; D63)
 Only after the coordinator has the FFT coordinator's yes. `components/Plotter/inspector/Field.tsx`: `Section` takes
 optional `title` and `testId`, its id a `string` (defaults unchanged); a new `components/Plotter/inspector/Frame.tsx`

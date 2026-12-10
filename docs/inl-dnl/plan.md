@@ -158,6 +158,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | W1 | The view tools and the chart's export in one fixed group of the toolbar row, Undo and Redo at its right end (page, D57) | **Done** 2026-12-10 ([notes-W1.md](notes-W1.md)): the toolbar is the plotter's (its classes, groups, order, icons and pressed look), the view tools in the same place on every tab (0.00 px apart), a phone's second toolbar line and one-line strip; BL450 fixed in the shared `.on` |
 | W2 | A press on a log's or the pair's box opens it in the Inspector; the swatch a plain mark (page, D58) | Planned |
 | W3 | Remove a log or a file: the grouping edit `remove`, session, settings rules, unit tests (engine, D59) | Planned |
+| W3b | The plotter's Undo of "Remove file" brings the dataset back (BL462; plotter file, the owner's rule that the studio tools work as one) | Planned |
 | W4a | The shared seam: `Section`'s title and test id, `InspectorFrame` (plotter files, after the FFT agrees; D63) | Planned |
 | W4b | The right panel's tabs Results and Inspector, the Inspector's head and targets, the part `inspector`, `inl.layout.v3`, the phone bar (page, D61, D62, D64) | Planned |
 | W5a | The left panel's tabs Data and Traces; the Data tab with remove by button, menu and Delete (page, D59, D60) | Planned |
