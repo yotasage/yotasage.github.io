@@ -95,3 +95,62 @@ export function fitStack(slots: readonly StackSlot[], width: (t: string, size: n
     return { lines: ls, size: shrunk(ls), room };
   });
 }
+
+// ── E4d: builders' texts in free space ─────────────────────────────────────────────────────────────────────────────
+
+export type TextCorner = 'tr' | 'tl' | 'br' | 'bl';
+
+/** Does the segment (ax, ay) → (bx, by) touch the box (x0, y0)–(x1, y1)? (Liang–Barsky; false with a NaN end.) */
+export function segmentMeets(ax: number, ay: number, bx: number, by: number, x0: number, y0: number, x1: number, y1: number): boolean {
+  if (!(Number.isFinite(ax) && Number.isFinite(ay) && Number.isFinite(bx) && Number.isFinite(by))) return false;
+  let t0 = 0;
+  let t1 = 1;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const sides: [number, number][] = [[-dx, ax - x0], [dx, x1 - ax], [-dy, ay - y0], [dy, y1 - ay]];
+  for (const [p, q] of sides) {
+    if (p === 0) {
+      if (q < 0) return false;
+    } else if (p < 0) t0 = Math.max(t0, q / p);
+    else t1 = Math.min(t1, q / p);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+/**
+ * The corner of a plot (`x`, `y`, `w`, `h`, y down) for a `tw` × `th` text inset by `ix`, `iy` from its edges: the first
+ * of `order` whose box crosses no segment of the polyline `xy` (x, y pairs in the same unit; a NaN breaks it, a lone
+ * point counts); the first, not `free`, when none is. Both the drawn chart and the Python and TikZ specs ask it in the
+ * chart's own pixels, so every writer puts the text in the same corner.
+ */
+export function freeCorner(x: number, y: number, w: number, h: number, tw: number, th: number, ix: number, iy: number, xy: ArrayLike<number>, order: readonly TextCorner[] = ['tr', 'tl', 'br', 'bl']): { corner: TextCorner; free: boolean } {
+  for (const c of order) {
+    const x0 = c[1] === 'l' ? x + ix : x + w - ix - tw;
+    const y0 = c[0] === 't' ? y + iy : y + h - iy - th;
+    let hit = false;
+    for (let i = 0; i + 1 < xy.length && !hit; i += 2) {
+      const j = i + 2 < xy.length && Number.isFinite(xy[i + 2]) ? i + 2 : i;
+      hit = segmentMeets(xy[i], xy[i + 1], xy[j], xy[j + 1], x0, y0, x0 + tw, y0 + th);
+    }
+    if (!hit) return { corner: c, free: true };
+  }
+  return { corner: order[0], free: false };
+}
+
+/**
+ * The offset from a plot's edge of a text band `h` high first put `off` from it, moved past every line (its distance
+ * from the same edge) it would cross, `gap` clear of it; `off` itself when that would take it past `max`.
+ */
+export function pastLines(off: number, h: number, lines: readonly number[], gap: number, max: number): number {
+  let o = off;
+  for (let k = 0; k <= lines.length; k++) {
+    const crossed = lines.filter((d) => d > o - gap && d < o + h + gap);
+    if (!crossed.length) return o + h <= max ? o : off;
+    o = Math.max(...crossed) + gap;
+  }
+  return off;
+}
+
+/** A spec's text set in a corner of its panel (axes fractions 0 or 1), which Python's fit_corner and tikz.ts may move. */
+export const cornerText = (s: { kind: string; frame?: string; x?: unknown; y?: unknown }): boolean => s.kind === 'text' && s.frame === 'axes' && (s.x === 0 || s.x === 1) && (s.y === 0 || s.y === 1);

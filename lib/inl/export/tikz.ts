@@ -16,9 +16,9 @@ import { colourHex6, parseColour, texText } from '../../plotter/escape';
 import type { SetupLayout } from '../../plotter/exportPresets';
 import type { MarkerShape } from '../../plotter/types';
 import { NOTE_LOOK } from '../plot/annotate';
-import { fitSide } from '../plot/fitText';
+import { cornerText, fitSide } from '../plot/fitText';
 import type { PyFigure, PyLook, PyNote, PyPanel, PySeries } from './pyspec/types';
-import { barTick, textWidth, texNum, texPlan, type AxisTicks, type LegendPlan, type PanelPlan, type TexPlan, type TexScale } from './tikzLayout';
+import { barTick, covered, textWidth, texNum, texPlan, type AxisTicks, type LegendPlan, type PanelPlan, type TexPlan, type TexScale } from './tikzLayout';
 
 /** Rows of data a document holds inline; past it every table goes to a `.dat` file (pdflatex's memory). */
 export const INLINE_LIMIT = 20_000;
@@ -271,7 +271,7 @@ function seriesText(D: Ctx, s: PySeries, p: PyPanel): void {
       break;
     }
     case 'text': {
-      const at = s.frame === 'data' ? cs(s.x, s.y) : s.frame === 'axes' ? `(rel axis cs:${texNum(s.x)},${texNum(s.y)})` : `({axis cs:${texNum(xOf(s.x))},${texNum(y0)}} |- {rel axis cs:0,${texNum(s.y)}})`;
+      let at = s.frame === 'data' ? cs(s.x, s.y) : s.frame === 'axes' ? `(rel axis cs:${texNum(s.x)},${texNum(s.y)})` : `({axis cs:${texNum(xOf(s.x))},${texNum(y0)}} |- {rel axis cs:0,${texNum(s.y)}})`;
       // A text that would run out of the panel on its side goes to the other side of its point, else (E4c) a shorter
       // form of it does (fitText.ts' fitSide, as the drawn chart and the Python script).
       let ha = s.ha;
@@ -291,8 +291,33 @@ function seriesText(D: Ctx, s: PySeries, p: PyPanel): void {
           dx = -dx;
         }
       }
-      const shift = [...(dx ? [`xshift=${pt(dx * S.k)}`] : []), ...(s.dy ? [`yshift=${pt(s.dy * S.k)}`] : [])];
-      const o = [`anchor=${anchorOf(ha, s.va)}`, 'inner sep=0pt', `text=${c.name}`, `font=${font(s.size * S.k, s.bold)}`, ...shift, ...opacity(s.look, c.alpha)];
+      // E4d: a text in a corner of its panel goes to the first corner where it covers no data (as Python's
+      // fit_corner), else stays on a backing of white.
+      let va = s.va;
+      let dy = s.dy ?? 0;
+      let backed = false;
+      if (box && cornerText(s)) {
+        const tw = (1.15 * textWidth(text, s.size * S.k) * (s.bold ? 1.08 : 1)) / box.w;
+        const th = (1.4 * s.size * S.k) / box.h;
+        const ox = Math.abs(dx * S.k) / box.w;
+        const oy = Math.abs(dy * S.k) / box.h;
+        const rect = (cx: number, cy: number): [number, number, number, number] => {
+          const x0 = cx === 1 ? 1 - ox - tw : ox;
+          const y0 = cy === 1 ? 1 - oy - th : oy;
+          return [x0, y0, x0 + tw, y0 + th];
+        };
+        const order: [number, number][] = [[s.x, s.y], ...([[1, 1], [0, 1], [1, 0], [0, 0]] as [number, number][]).filter(([a, b]) => a !== s.x || b !== s.y)];
+        const free = order.find(([a, b]) => !covered(p, rect(a, b)));
+        if (free) {
+          at = `(rel axis cs:${free[0]},${free[1]})`;
+          ha = free[0] === 1 ? 'right' : 'left';
+          va = free[1] === 1 ? 'top' : 'bottom';
+          dx = (free[0] === 1 ? -1 : 1) * Math.abs(dx);
+          dy = (free[1] === 1 ? -1 : 1) * Math.abs(dy);
+        } else backed = true;
+      }
+      const shift = [...(dx ? [`xshift=${pt(dx * S.k)}`] : []), ...(dy ? [`yshift=${pt(dy * S.k)}`] : [])];
+      const o = [`anchor=${anchorOf(ha, va)}`, backed ? 'inner sep=1pt, fill=white, fill opacity=0.85, text opacity=1' : 'inner sep=0pt', `text=${c.name}`, `font=${font(s.size * S.k, s.bold)}`, ...shift, ...opacity(s.look, c.alpha)];
       D.texts.push(head, `\\node[${o.join(', ')}] at ${at} {${texText(text)}};`);
       break;
     }

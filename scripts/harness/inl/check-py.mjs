@@ -2,7 +2,7 @@
 // (lib/inl/export/pyspec/, through index.ts) and the writer (lib/inl/export/python.ts) with the golden cases into
 // .build-py/, then:
 //   1. every golden case's spec (all 29 chart kinds): each series' arrays equal the chart input's arrays its `src` names;
-//   2. each case's script at the Default and the IEEE one-column presets, run with INL_PY_CHECK=1 (Python from
+//   2. each case's script at the Default, the IEEE one-column and (E4d) the thesis presets, run with INL_PY_CHECK=1 (Python from
 //      INL_PY_PYTHON, else C:\Python314\python.exe, else PATH; `-I -E`, MPLBACKEND=Agg, 120 s each, six at a time;
 //      skipped with a note without Python, numpy or matplotlib): every artist's data equal the spec's (relative 1e-12),
 //      looks, limits, scales, labels and legend as the spec says, the figure's size in inches the preset's, the PNG at
@@ -12,7 +12,7 @@
 //   3. styled cases (a trace hidden, another in a colour, width, dash, marker, opacity and a hostile name with quotes,
 //      `$` and a newline, a view, notes, the legend asked for bottom left) of every kind, the CSV form (data read back
 //      from <stem>_data.csv) and an 11-bit ADC drawn as steps;
-//   4. out/py/sheet.png: matplotlib's PNGs of every golden case at both presets side by side, then the others two a
+//   4. out/py/sheet.png: matplotlib's PNGs of every golden case at the three presets side by side, then the others three a
 //      row, 1200 px wide;
 //   5. E3 (D86): the look's golden set (lib/inl/export/lookCases.ts: INL, DNL, Runs and the ADC histogram at IEEE one
 //      column and the thesis page in six looks): every check above, and the look in matplotlib's JSON (title, grid,
@@ -98,7 +98,7 @@ const STYLES = {
 const LOOK = { colour: '#12ab34', width: 3, dash: 'dashdot', marker: 'square', markerSize: 4, opacity: 0.6, label: HOSTILE };
 
 const cases = [];
-const presets = ['screen', 'ieee-single'];
+const presets = ['screen', 'ieee-single', 'thesis-a4'];
 const lerp = (lim, f) => lim[0] + (lim[1] - lim[0]) * f;
 for (const g of G.goldenCases()) {
   if (!ok(!!g.input, `${g.name}: no input for the Python spec`)) continue;
@@ -215,11 +215,17 @@ for (let i = 0; i < cases.length; i++) {
   tally.ylabels = (tally.ylabels ?? 0) + (n.ylabels ?? 0);
   tally.bars = (tally.bars ?? 0) + (n.bars ?? 0);
   tally.fitted = (tally.fitted ?? 0) + (n.fitted ?? 0);
+  tally.corners = (tally.corners ?? 0) + (n.corners ?? 0);
+  if (n.texts !== undefined) {
+    tally.texts = (tally.texts ?? 0) + n.texts;
+    tally.legends = (tally.legends ?? 0) + 1;
+  }
   if (n.outside) tally.outside.push(k.name);
 }
 console.log(`  ${tally.artists} artists and ${tally.values} values checked against the specs`);
 console.log(`  ${tally.points} data points drawn, none under a legend; ${tally.notes} note texts inside their figures`);
 console.log(`  E4c: ${tally.ylabels} y labels none touching another and inside their figures, ${tally.bars} colour bars with apart labels, ${tally.fitted} major carry notes inside their panels`);
+console.log(`  E4d: ${tally.legends} automatic legends over none of ${tally.texts} texts (tick and axis labels, titles, the charts' texts, notes); ${tally.corners} corner texts in a corner`);
 console.log(`  legend above the top panel (no free place inside) in ${tally.outside.length} of ${cases.length} cases`);
 console.log(`  E3: ${tally.looks} look options of ${cases.filter((q) => q.look).length} look cases found in matplotlib's JSON`);
 const csvCase = cases.find((q) => q.opts.embedLimit === 0);
@@ -230,11 +236,11 @@ console.log(`  the CSV form: ${csvCase.file.csv.split('\r\n').length - 2} rows r
 const names = [...new Set(cases.filter((q) => q.golden && q.png).map((q) => q.golden))];
 const grid = names.map((nm) => presets.map((p) => cases.find((q) => q.golden === nm && q.preset === p)?.png ?? ''));
 const rest = cases.filter((q) => !q.golden && !q.look && q.png).map((q) => q.png);
-for (let i = 0; i < rest.length; i += 2) grid.push([rest[i], rest[i + 1] ?? '']);
+for (let i = 0; i < rest.length; i += 3) grid.push([rest[i], rest[i + 1] ?? '', rest[i + 2] ?? '']);
 const sheetPy = `import json, sys
 import matplotlib.pyplot as plt
 rows = json.loads(open(sys.argv[1]).read())
-fig, axs = plt.subplots(len(rows), 2, figsize=(12, 2.9 * len(rows)), dpi=100, squeeze=False)
+fig, axs = plt.subplots(len(rows), len(rows[0]), figsize=(12, 2.9 * len(rows)), dpi=100, squeeze=False)
 for r, row in enumerate(rows):
     for c, path in enumerate(row):
         ax = axs[r][c]
@@ -251,7 +257,7 @@ const sh = spawnSync(python.py, [...python.flags, join(outDir, 'sheet.py'), join
 if (ok(sh.status === 0, `contact sheet: ${sh.stderr?.split('\n').slice(-3).join(' | ')}`)) {
   const [w, h] = pngSize(join(outDir, 'sheet.png'));
   ok(w <= 1200, `contact sheet ${w} px wide`);
-  console.log(`  contact sheet out/py/sheet.png (${w} × ${h}): ${names.length} golden cases at Default and IEEE one column, then ${rest.length} more two a row`);
+  console.log(`  contact sheet out/py/sheet.png (${w} × ${h}): ${names.length} golden cases at Default, IEEE one column and the thesis page, then ${rest.length} more three a row`);
 }
 console.log(`  E4b: no missing glyph in ${cases.length} scripts; ${tally.cmTexts} texts of ${tally.cmCases} thesis (cmr10) cases only in characters cmr10 maps right outside mathtext`);
 await batchCheck();

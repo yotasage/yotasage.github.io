@@ -1,6 +1,6 @@
 // E4a of docs/inl-dnl/milestones-7.md (D89): the TikZ/pgfplots figures. Compiles the spec builders
 // (lib/inl/export/pyspec/) and the writer (lib/inl/export/tikz.ts, tikzLayout.ts) with the golden cases into .build-tex/,
-// then for every golden case at the Default and the IEEE one-column presets, E3's look cases (lookCases.ts) and a
+// then for every golden case at the Default, the IEEE one-column and (E4d) the thesis presets, E3's look cases (lookCases.ts) and a
 // hostile-name case (TeX commands, braces, `%`, `^^`, `$`, CJK and emoji in a trace's name, the title, an axis label
 // and a note):
 //   1. every coordinate written equals the spec's arrays, parsed back from the .tex (or its .dat files): tables of
@@ -10,8 +10,8 @@
 //      found on PATH, else C:\texlive\<year>\bin\windows; skipped with a note without it), with no overfull box and no
 //      missing character in its log, and its MediaBox is the preset's size within 0.5 pt; the case with the most rows
 //      is also written with every table in .dat files and compiled;
-//   3. out/tex/sheet-<n>.png: each TikZ PDF (rendered by pdf.js on @napi-rs/canvas) beside the chart as the page draws
-//      it (its SVG), 1000 px wide, 8 rows a sheet.
+//   3. out/tex/sheet-<n>.png: each TikZ PDF (rendered by pdf.js on @napi-rs/canvas) beside the chart as the Export tab
+//      draws it at the preset (its SVG; a golden case with the Default look), 1000 px wide, 8 rows a sheet.
 //   4. E4b: a batch of eight figures in TikZ by the Export tab's jobs and runner (a figure title with TeX's specials, a
 //      repeated figure, the largest with .dat tables), unpacked into out/tex/batch/; its figures.tex compiles with
 //      pdflatex to a page per figure with no missing character.
@@ -62,7 +62,7 @@ const cases = [];
 for (const g of G.goldenCases()) {
   if (!g.input) continue;
   const fi = g.input();
-  for (const preset of ['screen', 'ieee-single']) cases.push({ name: `${g.name}@${preset}`, golden: g, spec: X.figureSpec(fi), preset });
+  for (const preset of ['screen', 'ieee-single', 'thesis-a4']) cases.push({ name: `${g.name}@${preset}`, golden: g, spec: X.figureSpec(fi), preset });
 }
 for (const lk of Look.lookCases()) cases.push({ name: lk.name.replace('/', '-'), look: lk, spec: X.figureSpec(lk.fi), preset: lk.preset });
 {
@@ -306,14 +306,26 @@ async function sheets() {
   }
   const { createCanvas, loadImage } = canvasLib;
   const measure = (t, f) => String(t).length * 0.55 * Number((/([\d.]+)px/.exec(f) ?? [0, 10])[1]);
-  const rows = cases.filter((k) => k.pdf && (k.look || k.hostile || k.preset === 'ieee-single'));
+  const rows = cases.filter((k) => k.pdf && (k.look || k.hostile || k.preset !== 'screen'));
+  // E4d: a golden case is drawn as the Export tab draws it at the preset with the Default look (no look fields).
+  const Lk = lib('components/Inl/export/look.js');
+  const Fg = lib('lib/inl/export/figures.js');
+  const drawnAt = (k) => {
+    const plain = Lk.withFrame(k.golden.input(), { pick: null, hover: null });
+    const look = { palette: 'analyser', grid: 'auto', frame: 'auto', ticks: 'auto', markerScale: 1, legend: { place: 'auto', columns: 1, frame: true }, background: 'white' };
+    const figure = { id: 'f1', name: k.golden.name, kind: 'inl', source: { kind: 'dac', id: 'A', name: 'A', sha256: null }, options: {}, code: null, view: { panels: {} }, looks: {}, notes: [], title: '', labels: {}, legend: null, size: null, inBatch: true };
+    const base = Lk.lookInput(plain, figure, look);
+    const own = { width: plain.input.width, height: plain.input.height };
+    const lay = Fg.figureLayout(P.presetSetup(k.preset), own);
+    return Fg.figureList({ size: own, build: (th, sz) => Lk.lookChart(base, sz.width, sz.height, (t) => measure(t, '10px')).list }, base.input.theme, lay);
+  };
   const W = 1000;
   const half = W / 2 - 6;
   const pngs = [];
   for (let s = 0; s < rows.length; s += 8) {
     const items = [];
     for (const k of rows.slice(s, s + 8)) {
-      const list = k.look ? k.look.draw(null, measure).list : k.golden.build().list;
+      const list = k.look ? k.look.draw(null, measure).list : k.hostile ? k.golden.build().list : drawnAt(k);
       const drawn = await loadImage(Buffer.from(Sv.displayListSvg(list, { measure, idPrefix: 'c' })));
       const task = pdfjs.getDocument({ data: new Uint8Array(k.pdf), disableFontFace: true, verbosity: 0, isEvalSupported: false });
       const doc = await task.promise;

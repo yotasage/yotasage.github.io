@@ -10,7 +10,7 @@
  */
 import { exp10 } from '../../plotter/ticks';
 import type { SetupLayout } from '../../plotter/exportPresets';
-import type { PyFigure, PyLegend, PyPanel, PySeries } from './pyspec/types';
+import type { PyFigure, PyLegend, PyNote, PyPanel, PySeries } from './pyspec/types';
 import { fitStack, type StackFit } from '../plot/fitText';
 
 /** The Default's tick text is its width over this (as python.ts, P6b-1). */
@@ -276,7 +276,7 @@ function hits(ax: number, ay: number, bx: number, by: number, r: [number, number
 }
 
 /** Does any data series of the panel cover the rectangle (panel fractions x0, y0, x1, y1)? */
-function covered(p: PyPanel, r: [number, number, number, number]): boolean {
+export function covered(p: PyPanel, r: [number, number, number, number]): boolean {
   const F = fracOf(p);
   const seg = (x0: number, y0: number, x1: number, y1: number) => {
     const [ax, ay] = F(x0, y0);
@@ -322,6 +322,36 @@ function covered(p: PyPanel, r: [number, number, number, number]): boolean {
     }
   }
   return false;
+}
+
+/**
+ * E4d: the boxes of a panel's texts in its fractions (x0, y0, x1, y1, y up): the builders' texts (the carry names, the
+ * common mode's note) as the writer anchors them, and the notes' texts around their points, estimated as textWidth.
+ */
+function textFracs(q: PanelPlan, S: TexScale, notes: readonly PyNote[]): [number, number, number, number][] {
+  const p = q.p;
+  const F = fracOf(p);
+  const out: [number, number, number, number][] = [];
+  const put = (fx: number, fy: number, w: number, h: number, ha: string, va: string) => {
+    if (!Number.isFinite(fx) || !Number.isFinite(fy)) return;
+    const x0 = fx - (ha === 'right' ? w : ha === 'center' ? w / 2 : 0);
+    const y0 = fy - (va === 'top' ? h : va === 'center' ? h / 2 : 0);
+    out.push([x0, y0, x0 + w, y0 + h]);
+  };
+  for (const s of p.series) {
+    if (s.kind !== 'text') continue;
+    const z = s.size * S.k;
+    const fx = s.frame === 'axes' ? s.x : F(s.x, 0)[0];
+    const fy = s.frame === 'data' ? F(0, s.y)[1] : s.y;
+    put(fx + ((s.dx ?? 0) * S.k) / q.box.w, fy + ((s.dy ?? 0) * S.k) / q.box.h, (textWidth(s.text, z) * (s.bold ? 1.08 : 1)) / q.box.w, (1.2 * z) / q.box.h, s.ha, s.va);
+  }
+  for (const n of notes) {
+    if (!n.text) continue;
+    const [fx, fy] = F(n.kind === 'arrow' && n.x2 !== undefined ? n.x2 : n.x, n.kind === 'arrow' && n.y2 !== undefined ? n.y2 : n.y);
+    const z = S.fs;
+    put(fx, fy, (textWidth(n.text, z) + 8) / q.box.w, (1.6 * z) / q.box.h, 'center', 'center');
+  }
+  return out;
 }
 
 /** The figure's plan: every panel's rectangle and ticks, and the legend's place. */
@@ -455,21 +485,23 @@ export function texPlan(fig: PyFigure, lay: SetupLayout): TexPlan {
   const panels = twice(0, { right: 0, below: 0 });
   if (lg.keep || lg.loc !== 'best') return { S, W, H, panels, edge, bar, legend: inside(panels, lg.loc) };
   const q = panels[li(panels)];
+  const words = textFracs(q, S, fig.notes.filter((nt) => nt.panel === q.p.id));
+  const meets = (r: [number, number, number, number]) => words.some((b) => b[0] < r[2] && b[2] > r[0] && b[1] < r[3] && b[3] > r[1]);
   for (const loc of CORNERS) {
     const L = inside(panels, loc);
     const x0 = L.anchor.includes('east') ? L.x - L.w : L.x;
     const y0 = L.anchor.includes('north') ? L.y - L.h : L.y;
     const r: [number, number, number, number] = [(x0 - q.box.x - 1) / q.box.w, (y0 - q.box.y - 1) / q.box.h, (x0 + L.w - q.box.x + 1) / q.box.w, (y0 + L.h - q.box.y + 1) / q.box.h];
-    if (L.w <= q.box.w * 0.9 && L.h <= q.box.h * 0.9 && !covered(q.p, r)) return { S, W, H, panels, edge, bar, legend: L };
+    if (L.w <= q.box.w * 0.9 && L.h <= q.box.h * 0.9 && !covered(q.p, r) && !meets(r)) return { S, W, H, panels, edge, bar, legend: L };
   }
-  // No corner is free: above the panels, in as many columns as fit.
+  // No corner is free of data and texts: above the panels, in as many columns as fit.
   const cell = legendSize(entries, 1, S).cell;
   const colsN = Math.min(entries.length, fit(cell));
   const sz = legendSize(entries, colsN, S);
   const up = twice(sz.h + 2 * S.k, { right: 0, below: 0 });
   const [a, b] = span(up);
   const topY = Math.max(...up.map((p) => p.box.y + p.box.h + (p.p.title ? 1.45 * 11 * S.k : 0)));
-  return { S, W, H, panels: up, edge, bar, legend: { entries, panel: li(up), x: (a + b) / 2, y: topY + 0.6 * S.fs + 1, anchor: 'south', cols: colsN, box, ...sz, where: 'above the panels (no corner is free of data)' } };
+  return { S, W, H, panels: up, edge, bar, legend: { entries, panel: li(up), x: (a + b) / 2, y: topY + 0.6 * S.fs + 1, anchor: 'south', cols: colsN, box, ...sz, where: 'above the panels (no corner is free of data and texts)' } };
 }
 
 /** A colour bar's tick label (`%.2g`, as python.ts). */

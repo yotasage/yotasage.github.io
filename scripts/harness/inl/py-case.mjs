@@ -74,6 +74,12 @@ export function checkCase(k, J, E, hostile) {
   const L = J.legend?.box;
   n.outside = !!J.legend?.outside;
   if (L) ok(L[0] >= -0.5 && L[1] >= -0.5 && L[2] <= J.figPx[0] + 0.5 && L[3] <= J.figPx[1] + 0.5, `${k.name}: the legend ${L} is not inside the figure ${J.figPx}`);
+  // E4d: an automatic legend over no text: tick labels in view, axis labels, titles, the chart's texts, the notes.
+  if (L && !spec.legend?.keep) {
+    const hit = (J.textBoxes ?? []).filter((b) => b[0] < L[2] - 0.5 && b[2] > L[0] + 0.5 && b[1] < L[3] - 0.5 && b[3] > L[1] + 0.5);
+    ok(hit.length === 0, `${k.name}: the legend ${L} covers ${hit.length} texts (${JSON.stringify(hit[0])})`);
+    n.texts = (J.textBoxes ?? []).length;
+  }
   for (const a of J.artists) {
     if (!a.px) continue;
     n.points += a.px.length / 2;
@@ -199,7 +205,11 @@ export function checkCase(k, J, E, hostile) {
         const a = arts[0];
         // E4c: a text with shorter forms (the major carry note) may be one of them, inside its panel.
         const forms = [s.text, ...(s.alt ?? [])].map(shown);
-        ok(forms.includes(a.text) && close(a.xy[0], s.x) && close(a.xy[1], s.y), `${what}: "${a.text}" at ${a.xy}, expected "${shown(s.text)}" at ${s.x}, ${s.y}`);
+        // E4d: a text in a panel corner (fit_corner) may be in any of the four, clear of data.
+        const corner = s.frame === 'axes' && [0, 1].includes(s.x) && [0, 1].includes(s.y);
+        const at = corner ? [0, 1].some((v) => close(a.xy[0], v)) && [0, 1].some((v) => close(a.xy[1], v)) : close(a.xy[0], s.x) && close(a.xy[1], s.y);
+        ok(forms.includes(a.text) && at, `${what}: "${a.text}" at ${a.xy}, expected "${shown(s.text)}" at ${s.x}, ${s.y}`);
+        if (corner) n.corners = (n.corners ?? 0) + 1;
         if (s.alt?.length) {
           const ax = J.axes[a.axes]?.box;
           ok(ax && a.box && a.box[0] >= ax[0] - 0.5 && a.box[2] <= ax[2] + 0.5, `${what}: "${a.text}" ${a.box} runs out of its panel ${ax}`);
