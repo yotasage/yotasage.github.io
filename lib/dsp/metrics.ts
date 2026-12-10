@@ -7,7 +7,7 @@
 // The spectrum is P[k] = 2|X[k]|²/(N·S2) (1× at DC and Nyquist): the noise-correct scale, where a tone of power P_c
 // puts P_c·|W(k − f)|²/(N·S2) into bin k per image.
 
-import { fftInPlace, fftPlan, fftReal } from './fft';
+import { fftInPlace, fftPlanOnce, fftReal } from './fft';
 import { medianFactor, medianInPlace, spurThreshold, SPUR_WINDOW } from './noise';
 import { cosineSumTerms } from './windows';
 
@@ -48,8 +48,26 @@ export interface WindowResponse {
 const responseCache: { w: Float64Array; frac: number; r: WindowResponse }[] = [];
 
 /**
+ * F2 (B-MEM): the bytes of responses kept for the next measurement with the same window and offset (a 2^17-point
+ * window's pair). A larger response is made again when asked for: its two arrays of N doubles stayed beside the record
+ * (9.8 MB for a 307 200-point Welch segment's pair, 33.5 MB at 2^20), and a change that keeps the window costs one
+ * transform more.
+ */
+export const RESPONSE_KEEP_BYTES = 4 << 20;
+
+function responseBytes(r: WindowResponse): number {
+  return (r.re?.byteLength ?? 0) + (r.im?.byteLength ?? 0);
+}
+
+/** The bytes of the window responses kept (the unit tests of what is held). */
+export function keptResponseBytes(): number {
+  return responseCache.reduce((s, c) => s + responseBytes(c.r), 0);
+}
+
+/**
  * The window's response at every bin offset from a component frac bins off the bin grid: for frac = 0 the window's
- * own FFT, else one complex FFT of w·e^{2πi·frac·n/N} (notes-A2a §4: all bins in O(N log N)). The last two are kept.
+ * own FFT, else one complex FFT of w·e^{2πi·frac·n/N} (notes-A2a §4: all bins in O(N log N)). The last two are kept
+ * while they hold at most RESPONSE_KEEP_BYTES (F2).
  */
 export function windowResponse(w: Float64Array, frac: number, s1: number, s2: number, rect: boolean): WindowResponse {
   const n = w.length;
@@ -93,12 +111,14 @@ export function windowResponse(w: Float64Array, frac: number, s1: number, s2: nu
           c = nc;
         }
       }
-      fftInPlace(fftPlan(n), re, im);
+      fftInPlace(fftPlanOnce(n), re, im);
     }
   }
   const r: WindowResponse = { n, frac, re, im, norm: n * s2, s1 };
+  if (responseBytes(r) > RESPONSE_KEEP_BYTES) return r;
   responseCache.unshift({ w, frac, r });
   if (responseCache.length > 2) responseCache.pop();
+  if (keptResponseBytes() > RESPONSE_KEEP_BYTES) responseCache.pop();
   return r;
 }
 

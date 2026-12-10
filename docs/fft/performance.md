@@ -21,7 +21,7 @@ the screen. Phone budgets: Chromium's mobile emulation with 4× CPU slowdown.
 | B-OPEN-CSV | Open a 100 MB CSV: first spectrum shown / fully read | `gen-csv-100MB` (the plotter's) | ≤ 3 s / ≤ 8 s; no task over 50 ms |
 | B-OPEN-WAV | Open a 40 MB WAV and show its spectrum | `noise-white` 10 M as WAV | ≤ 1.5 s (X1d, D46: median 1.14 s, 1.11–1.17, quiet; 1.77 s before) |
 | B-RECEIVE | A 10 M-sample Send to FFT into an open tab and a new tab | `gen-10M-4ch` (the plotter's) | no task over 50 ms on either page (holds today, O1e) |
-| B-MEM | Memory for a 10 M-sample record analysed by Welch | `noise-white` 10 M, 64-bit | the record once (80 MB) plus ≤ 25 MB; results per analysis ≤ 2 × (N/2+1) doubles |
+| B-MEM | Memory for a 10 M-sample record analysed by Welch | `noise-white` 10 M, 64-bit | the record once (80 MB) plus ≤ 25 MB; results per analysis ≤ 2 × (N/2+1) doubles. m0 is taken after the example has been analysed in the worker (`newPage` clicks it). F2: +101 MB (worker +96, page +5), after lib/dsp stopped keeping window responses over 4 MiB and the response's complex plan (+116 MB at CP3; notes-F2.md) |
 | B-START | Cold start to a shown, interactive example (X1b-1a, the plotter's: the start screen's 12-bit ADC card shown, clicked at once, the result drawn) | — | ≤ 1.0 s; no task over 50 ms (P31 has 370 ms on dev today) |
 | B-JS | First-load JavaScript of `/fft/main` (compressed) | — | ≤ 251.5 kB (S1c's 335.3 − 25 %, set by P2); a plain PASS/OVER since U5c |
 | B-PHONE | Pan frame time on the phone: since U5b-1 a two-finger pan (two touch pointers dispatched on the canvas, one move each per frame; `driveTouchPan`) at 390 px and 4× CPU, before it the hover | 2^16-point DFT | p95 ≤ 16 ms |

@@ -9,7 +9,7 @@ rather than the code.
   `setFftStageHook`, `quietFft(fn)`, `FftPlan`, `RealFftPlan`, `fftPlan(n)` (kept per length: `smooth` 2^a 3^b 5^c,
   Stockham passes of radix 4, 2, 3, 5; `split` S·R, S-point passes over R columns, a twiddle, one Bluestein row per
   k1, only the rows up to S/2 for real input; `bluestein` on nextSmooth(2N − 1) with the chirp and its transform
-  kept), `realFftPlan(n)` (even from 4: packed into n/2), `fftInPlace(plan, re, im, inverse)`, `fftComplex`,
+  kept), F2's `fftPlanOnce(n)` (the kept plan, else a smooth plan made for that call and not kept) and `fftPlanKept(n)`, `realFftPlan(n)` (even from 4: packed into n/2), `fftInPlace(plan, re, im, inverse)`, `fftComplex`,
   `realFft(plan, x, out)` (plans to 2^16 keep their work arrays: no allocation per call), `fftReal`, `Resumable`,
   `fftSmoothSl(re, im, inverse, work, tick)` / `fftSmoothSlSteps` (A1b: a smooth complex FFT in chunks of about
   `work` points, plan tables included, bit for bit `fftInPlace`; the plotter's alignment), `fftShape`, `realFftShape`,
@@ -36,7 +36,7 @@ rather than the code.
   tool and, from A2b-2, the plotter. `FLOOR_REL`, `SNR_MAX_DB`, `REGION_BELOW_FLOOR`, `LEAKAGE_LIMITED_SHARE`, the bin
   labels `BIN_*`, `WindowResponse` and `windowResponse(w, frac, s1, s2, rect)` (W(j − frac) for every j from one FFT of
   the modulated window; the rectangular window at frac 0 needs none, and a cosine-sum window at frac 0 is written in closed form, P1b; the last two
-  kept), `responseAt`, `RegionRule`
+  kept while they hold at most F2's `RESPONSE_KEEP_BYTES`, 4 MiB, with `keptResponseBytes()`; the off-grid transform on `fftPlanOnce`), `responseAt`, `RegionRule`
   (D8 extents by binary search on the outer envelope of |W|², at least the main lobe, at most N/64), `ToneMetricsInput`,
   `BinRegion`, `HarmonicMeasure` (U7h: optional `m`, `n`), `SecondToneRegion`, `ToneMetrics` (U7h: `nadPower`),
   `productCoefficients(H)`, `productName(m, n)`, `measureTone(input, toneResponse, dcResponse)`: DC (one image, P[0]·N·S2/S1²) and the

@@ -4,8 +4,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fftReal } from './fft';
-import { measureTone, productCoefficients, productName, responseAt, windowResponse, type ToneMetricsInput } from './metrics';
+import { fftPlan, fftPlanKept, fftReal } from './fft';
+import { keptResponseBytes, measureTone, productCoefficients, productName, responseAt, RESPONSE_KEEP_BYTES, windowResponse, type ToneMetricsInput } from './metrics';
 import { chi2InverseSurvival, chi2SurvivalEven, medianFactor, medianInPlace, spurThreshold, welchDof } from './noise';
 import { computeWindowFacts } from './windowFacts';
 import { cosineSumTerms, DEFAULT_WINDOW_PARAMS, generateWindow, type WindowKind } from './windows';
@@ -313,5 +313,58 @@ describe('cosine-sum windows in closed form (P1b)', () => {
       }
     }
     assert.equal(cosineSumTerms(generateWindow('kaiser', 1024)), null);
+  });
+});
+
+describe('what a measurement leaves held (F2, B-MEM)', () => {
+  const kaiser = (n: number) => generateWindow('kaiser', n, { ...DEFAULT_WINDOW_PARAMS, kaiserBeta: 5.99 });
+  const sums = (w: Float64Array) => {
+    let s1 = 0;
+    let s2 = 0;
+    for (const v of w) {
+      s1 += v;
+      s2 += v * v;
+    }
+    return { s1, s2 };
+  };
+
+  it("a 307 200-point segment's off-grid and on-grid responses are not kept, nor the complex plan made for them", () => {
+    const n = 307_200;
+    const w = kaiser(n);
+    const { s1, s2 } = sums(w);
+    const t = windowResponse(w, 0.37, s1, s2, false);
+    const d = windowResponse(w, 0, s1, s2, false);
+    assert.ok(keptResponseBytes() <= RESPONSE_KEEP_BYTES, `kept ${keptResponseBytes()} bytes`);
+    assert.equal(fftPlanKept(n), false);
+    // Asked again: the same values, made again.
+    const t2 = windowResponse(w, 0.37, s1, s2, false);
+    assert.notEqual(t2, t);
+    assert.deepEqual(t2.re, t.re);
+    assert.deepEqual(t2.im, t.im);
+    assert.ok(d.re && d.re.length === n);
+  });
+
+  it('the off-grid response is the same to the last bit with the kept plan as with the plan made once', () => {
+    const n = 61_440;
+    const w = kaiser(n);
+    const { s1, s2 } = sums(w);
+    const once = windowResponse(w, -0.21, s1, s2, false);
+    fftPlan(n);
+    assert.equal(fftPlanKept(n), true);
+    const kept = windowResponse(new Float64Array(w), -0.21, s1, s2, false);
+    assert.notEqual(kept, once);
+    assert.deepEqual(kept.re, once.re);
+    assert.deepEqual(kept.im, once.im);
+  });
+
+  it("a small window's pair is still kept for the next measurement", () => {
+    const n = 4096;
+    const w = kaiser(n);
+    const { s1, s2 } = sums(w);
+    const t = windowResponse(w, 0.25, s1, s2, false);
+    const d = windowResponse(w, 0, s1, s2, false);
+    assert.equal(windowResponse(w, 0.25, s1, s2, false), t);
+    assert.equal(windowResponse(w, 0, s1, s2, false), d);
+    assert.equal(keptResponseBytes(), 4 * 8 * n);
   });
 });

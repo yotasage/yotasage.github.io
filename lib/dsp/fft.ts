@@ -316,6 +316,23 @@ export function fftPlan(n: number): FftPlan {
   return s > 1 ? cached(`x${n}`, () => buildSplit(n, s)) : getBluestein(n);
 }
 
+/**
+ * F2 (B-MEM): the plan of a complex FFT of length n for a transform made once: the kept plan when there is one, else
+ * for a smooth n the same tables made for this call only and not kept (a window's off-grid response of a 307 200-point
+ * Welch segment left 4.6 MB of tables in the FFT tool's worker); other lengths as `fftPlan`.
+ */
+export function fftPlanOnce(n: number): FftPlan {
+  if (!(n >= 1) || !Number.isInteger(n)) throw new Error(`bad FFT length ${n}`);
+  if (!isSmooth(n)) return fftPlan(n);
+  const hit = plans.get(`s${n}`);
+  return hit ? hit.plan as SmoothPlan : buildSmooth(n);
+}
+
+/** Whether a plan of a complex FFT of length n is kept (the unit tests of what is held). */
+export function fftPlanKept(n: number): boolean {
+  return plans.has(`s${n}`) || plans.has(`x${n}`) || plans.has(`b${n}`);
+}
+
 /** The plan of a real FFT of length n ≥ 1. */
 export function realFftPlan(n: number): RealFftPlan {
   return cached(`r${n}`, () => {
