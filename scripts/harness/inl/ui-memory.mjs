@@ -117,15 +117,28 @@ export async function areaMemory(browser, base, flags, h) {
   // A reload and Open of the first entry: the same tiles, the pair, the line, one undo entry.
   await until(page, stored, (l) => l?.length === 2 && l.every((e) => e.session));
   await page.reload({ waitUntil: 'load' });
-  const item = page.locator(`[data-testid=inl-mem-item][data-id="${e0?.id}"] button[data-testid=inl-mem-open]`);
+  // W5c (D60, BL470): the recent logs are also in the left panel's Data tab while nothing is open; opened from there.
+  const item = page.locator(`#inl-left-panel-data [data-testid=inl-data-mem-item][data-id="${e0?.id}"] button[data-testid=inl-data-mem-open]`);
   await item.waitFor({ timeout: 15000 }).catch(() => {});
+  const inTab = await page.evaluate(() => {
+    const ids = (sel) => [...document.querySelectorAll(sel)].map((e) => e.dataset.id).join();
+    return {
+      tab: ids('#inl-left-panel-data:not([hidden]) [data-testid=inl-data-mem-item]'),
+      start: ids('[data-testid=inl-start] [data-testid=inl-mem-item]'),
+      heads: document.querySelectorAll('#inl-mem-head').length,
+      tabHeads: document.querySelectorAll('#inl-data-mem-head').length,
+      labelled: document.querySelector('[data-testid=inl-data-mem]')?.getAttribute('aria-labelledby'),
+    };
+  });
+  ok(inTab.tab.split(',').length === 2 && inTab.tab === inTab.start && inTab.heads === 1 && inTab.tabHeads === 1 && inTab.labelled === 'inl-data-mem-head',
+    'W5c: with nothing open the Data tab lists the same recent logs as the start area (one inl-mem-head, one inl-data-mem-head)', JSON.stringify(inTab));
   const t0 = Date.now();
   await item.click();
   await waitSummary(page, { logs: 2, pair: true, ms: 60000 });
   const after = await until(page, groupTiles, (g) => Object.keys(want).every((k) => g[k] === want[k]), 30000);
   const lineB = await page.evaluate(() => document.querySelector('[data-testid=inl-chart]')?.dataset.line ?? null);
   const undoLabel = await page.locator('[data-testid=inl-undo]').getAttribute('aria-label');
-  ok(after.ok && lineB === 'best' && /Continue where you left off/.test(undoLabel ?? ''), 'Continue gives the same tiles of every source, the accepted pair, the line and one undo entry', `${((Date.now() - t0) / 1000).toFixed(1)} s; undo "${undoLabel}"; ${Object.entries(after.v ?? {}).map(([k, v]) => `${k}: ${v}`).join('; ')}`);
+  ok(after.ok && lineB === 'best' && /Continue where you left off/.test(undoLabel ?? ''), 'Continue (Open in the list of the Data tab) gives the same tiles of every source, the accepted pair, the line and one undo entry', `${((Date.now() - t0) / 1000).toFixed(1)} s; undo "${undoLabel}"; ${Object.entries(after.v ?? {}).map(([k, v]) => `${k}: ${v}`).join('; ')}`);
   const m = await msgOf(page);
   ok(m?.kind === 'info' && /Continued with/.test(m.text), 'the toolbar says the files were continued', m?.text);
 

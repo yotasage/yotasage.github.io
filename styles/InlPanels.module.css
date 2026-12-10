@@ -435,6 +435,16 @@
   color: var(--pl-ink-2);
 }
 
+/* W5c: the recent logs in the Data tab, in the panel's own flow (no card of their own). */
+.recentTab {
+  margin-top: var(--pl-space-2);
+  padding: var(--pl-space-2) 0 0;
+  border: 0;
+  border-top: 1px solid var(--pl-line);
+  border-radius: 0;
+  background: none;
+}
+
 .recentHead {
   margin: 0;
   color: var(--pl-ink);

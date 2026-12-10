@@ -530,6 +530,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                 <LeftPanel tab={ltab} onTab={setLtab} phone={phone} onShow={() => !L.leftShown && L.toggle('left')} head={(tabs) => head('left', tabs)}>
                   <LogsPanel
                     x={x}
+                    mem={mem}
                     selected={selected}
                     onSelect={setSelected}
                     onOpen={openPicker}

@@ -11,6 +11,8 @@
  * W5a (D59): a log's trash button, "Remove log" in its ⋯ menu, "Remove file" in a part's menu and Delete (or
  * Backspace) on a focused row (the log's name or buttons; a part's ⋯) remove it, one undo entry each (LogRemove.tsx);
  * the focus then goes to the next log's name (the previous one's, else Open files).
+ * W5c (D60): after a file's remove the focus goes to the ⋯ of the log's next file (else the one before); after the last
+ * log's remove, LogsPanel puts it on Open files (`onLastGone`, this part is gone with the logs).
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import type { GroupReason, LogClock } from '../../lib/inl/types';
@@ -280,24 +282,30 @@ export interface LogCardsProps {
   onPair(name: string): void;
   /** The panel's Open files button, the focus's last place after a remove. */
   openRef: RefObject<HTMLButtonElement | null>;
+  /** W5c: the last log is being removed (LogsPanel focuses Open files once the logs given have changed). */
+  onLastGone(from: LogsPayload | null): void;
 }
 
 /** The pair block and the log cards (the panel's body while logs are open). */
-export default function LogCards({ x, selected, onSelect, onAccept, onLook, onPair, openRef }: LogCardsProps) {
+export default function LogCards({ x, selected, onSelect, onAccept, onLook, onPair, openRef, onLastGone }: LogCardsProps) {
   const { t } = useI18n();
   const logs = x.logs?.logs ?? [];
-  // W5a: where the focus goes once the remove has regrouped the logs (a log's id, or null for Open files).
-  const refocus = useRef<{ to: string | null; from: LogsPayload | null } | null>(null);
+  // W5a: where the focus goes once the remove has regrouped the logs: a log's name, or (W5c) a file's ⋯ by its part id.
+  const refocus = useRef<{ to: string | null; part: string | null; from: LogsPayload | null } | null>(null);
   useEffect(() => {
     const r = refocus.current;
     if (!r || x.logs === r.from) return;
     refocus.current = null;
+    const menu = r.part ? document.querySelector<HTMLElement>(`[data-testid=inl-part][data-part-id="${CSS.escape(r.part)}"] [data-testid=inl-part-menu]`) : null;
     const name = r.to ? document.querySelector<HTMLElement>(`[data-testid=inl-log][data-log-id="${CSS.escape(r.to)}"] [data-testid=inl-log-name]`) : null;
-    (name ?? document.querySelector<HTMLElement>('[data-testid=inl-log] [data-testid=inl-log-name]') ?? openRef.current)?.focus({ preventScroll: false });
+    (menu ?? name ?? document.querySelector<HTMLElement>('[data-testid=inl-log] [data-testid=inl-log-name]') ?? openRef.current)?.focus({ preventScroll: false });
   }, [x.logs]);
   const remove = (log: LogInfo, i: number, part: string | null) => {
     const whole = part === null || log.parts.length <= 1;
-    refocus.current = { to: whole ? (logs[i + 1] ?? logs[i - 1])?.id ?? null : log.id, from: x.logs };
+    const next = whole ? (logs[i + 1] ?? logs[i - 1]) : null;
+    const k = part === null ? -1 : log.parts.indexOf(part);
+    if (whole && !next) onLastGone(x.logs);
+    else refocus.current = { to: next?.id ?? log.id, part: whole ? null : (log.parts[k + 1] ?? log.parts[k - 1] ?? null), from: x.logs };
     if (whole) removeLog(x, t, log);
     else removeFile(x, t, log, part);
   };

@@ -14,6 +14,12 @@
 // - NB at 390×844: the tabs in the Data sheet's head, the trash button's Norwegian name, the remove and its Norwegian
 //   status words, no sideways overflow;
 // - shots out/w5a-remove-1440.png and out/w5a-data-390.png (Dark, at most 1000 px wide).
+// W5c (D60, BL470): the focus after each kind of remove: a log's (trash, menu, Delete) on the next log's name, else the
+// one before; a file's (menu, Delete) on the ⋯ of the log's next file, else the one before; the last log's on the Data
+// tab's Open files (also on a phone with the Data sheet open). With nothing open the Data tab holds Open files, Paste
+// and Example (the phone's pair is opened by the Data sheet's Example) and, when kept, the recent logs (one `inl-mem-head`, one
+// `inl-data-mem-head`); Paste opens a focused text box and reads the text as `pasted-1.csv`; shots
+// out/w5c-empty-1440.png and out/w5c-empty-390.png.
 import { example, smallShot } from './ui-traceinsp.mjs';
 import { grab } from './ui-exports.mjs';
 import { openCz, closePops } from './ui-headedit.mjs';
@@ -51,6 +57,25 @@ const KEYS = ['logs', 'pair', 'rail', 'head', 'chart', 'start'];
 const diff = (a, b) => KEYS.filter((k) => a?.[k] !== b?.[k]);
 const show = (a, b) => diff(a, b).map((k) => `${k}: ${String(a?.[k]).slice(0, 90)} → ${String(b?.[k]).slice(0, 90)}`).join(' | ');
 
+/** W5c: the Data tab with nothing open: its buttons, the recent logs and the heading ids on the page. */
+const dataTab = (page) =>
+  page.evaluate(() => {
+    const panel = document.querySelector('#inl-left-panel-data');
+    const seen = (sel) => {
+      const e = panel?.querySelector(sel);
+      return !!e && e.getClientRects().length > 0 && !e.disabled;
+    };
+    return {
+      open: seen('[data-testid=inl-logs-open]'),
+      paste: seen('[data-testid=inl-data-paste]'),
+      example: seen('[data-testid=inl-data-example]'),
+      recent: panel?.querySelectorAll('[data-testid=inl-data-mem-item]').length ?? 0,
+      startRecent: document.querySelectorAll('[data-testid=inl-start] [data-testid=inl-mem-item]').length,
+      heads: document.querySelectorAll('#inl-mem-head').length,
+      tabHeads: document.querySelectorAll('#inl-data-mem-head').length,
+    };
+  });
+
 /** Waits until the page's snap fulfils `pred` and the analysis has settled; the snap (or the last one). */
 async function settle(page, pred, ms = 30000) {
   const t0 = Date.now();
@@ -70,6 +95,7 @@ async function settle(page, pred, ms = 30000) {
 const nLogs = (s) => (s.logs ? s.logs.split(' ').length : 0);
 const focusName = (page) => page.evaluate(() => {
   const a = document.activeElement;
+  if (a?.dataset?.testid === 'inl-part-menu') return `part:${a.closest('[data-testid=inl-part]')?.dataset.part ?? '?'}`;
   return a?.dataset?.testid === 'inl-log-name' ? a.closest('[data-testid=inl-log]')?.dataset.name ?? null : a?.dataset?.testid ?? a?.tagName ?? null;
 });
 
@@ -177,11 +203,19 @@ export async function areaRemove(browser, base, h) {
   await page.click(`${logB} [data-testid=inl-log-menu]`);
   await page.click('[data-testid=inl-log-remove-menu]');
   const m1 = await settle(page, (s) => nLogs(s) === 1);
-  ok(diff(m1, s1).length === 0 && m1.undo.includes(`remove log ${nameB}`), '"Remove log" in the ⋯ menu: the same page as the trash button, one undo entry', show(s1, m1));
+  const focusM = await focusName(page);
+  ok(diff(m1, s1).length === 0 && m1.undo.includes(`remove log ${nameB}`) && focusM === nameA, '"Remove log" in the ⋯ menu: the same page as the trash button, one undo entry, the focus on the row before (A\'s name; B was the last row)', `${show(s1, m1)} focus ${focusM}`);
   const mu = await undoTo(page, s0);
   ok(diff(mu, s0).length === 0, '"Remove log": Undo gives the page back as before', show(s0, mu));
   ok(diff(await redoTo(page, s1), s1).length === 0, '"Remove log": Redo removes it again');
   await undoTo(page, s0);
+
+  // W5c: A (the first log) removed by its trash button: the focus on the next row, B's name.
+  await page.click(`${logA} [data-testid=inl-log-remove]`);
+  await settle(page, (s) => nLogs(s) === 1 && s.logs.startsWith(`${nameB}:`));
+  const focusA = await focusName(page);
+  ok(focusA === nameB, 'W5c: the trash button on the first log: the focus on the next row (B\'s name)', String(focusA));
+  ok(diff(await undoTo(page, s0), s0).length === 0, 'W5c: the first log removed: Undo gives the page back as before');
 
   // Delete on B's focused name.
   await page.focus(`${logB} [data-testid=inl-log-name]`);
@@ -194,13 +228,14 @@ export async function areaRemove(browser, base, h) {
   await undoTo(page, s0);
 
   // "Remove file" in the menu of A's second file.
+  const fileA1 = await page.locator(`${logA} [data-testid=inl-part]`).nth(0).getAttribute('data-part');
   const fileA2 = await page.locator(`${logA} [data-testid=inl-part]`).nth(1).getAttribute('data-part');
   await page.locator(`${logA} [data-testid=inl-part] [data-testid=inl-part-menu]`).nth(1).click();
   await page.click('[data-testid=inl-part-remove]');
   const f1 = await settle(page, (s) => s.logs.split(' ')[0]?.split('+').length === 1);
   const focusF = await focusName(page);
-  ok(!!f1 && nLogs(f1) === 2 && !f1.logs.includes(fileA2) && f1.undo.includes(`remove file ${fileA2}`) && f1.note.includes(fileA2) && f1.note.includes('Ctrl+Z') && !!f1.rail && f1.rail !== s0.rail && focusF === nameA,
-    '"Remove file": A\'s second file goes in one undo entry ("remove file …"), the rail recomputed without it, the status line names it and Ctrl+Z, the focus on A\'s name',
+  ok(!!f1 && nLogs(f1) === 2 && !f1.logs.includes(fileA2) && f1.undo.includes(`remove file ${fileA2}`) && f1.note.includes(fileA2) && f1.note.includes('Ctrl+Z') && !!f1.rail && f1.rail !== s0.rail && focusF === `part:${fileA1}`,
+    '"Remove file": A\'s second file goes in one undo entry ("remove file …"), the rail recomputed without it, the status line names it and Ctrl+Z, the focus on the row before (the ⋯ of A\'s first file; W5c)',
     JSON.stringify({ logs: f1?.logs, undo: f1?.undo, note: f1?.note, focusF }));
   ok(diff(await undoTo(page, s0), s0).length === 0, '"Remove file": Undo gives the file and the page back as before');
   ok(diff(await redoTo(page, f1), f1).length === 0, '"Remove file": Redo removes it again');
@@ -210,10 +245,19 @@ export async function areaRemove(browser, base, h) {
   await page.locator(`${logA} [data-testid=inl-part] [data-testid=inl-part-menu]`).nth(1).focus();
   await page.keyboard.press('Delete');
   const f2 = await settle(page, (s) => s.logs.split(' ')[0]?.split('+').length === 1);
-  ok(diff(f2, f1).length === 0 && f2.undo.includes(`remove file ${fileA2}`), 'Delete on a focused file row: the same page as "Remove file", one undo entry', show(f1, f2));
+  const focusF2 = await focusName(page);
+  ok(diff(f2, f1).length === 0 && f2.undo.includes(`remove file ${fileA2}`) && focusF2 === `part:${fileA1}`, 'Delete on a focused file row: the same page as "Remove file", one undo entry, the focus on the ⋯ of the file before (W5c)', `${show(f1, f2)} focus ${focusF2}`);
   ok(diff(await undoTo(page, s0), s0).length === 0, 'Delete on a file: Undo gives the page back as before');
   ok(diff(await redoTo(page, f1), f1).length === 0, 'Delete on a file: Redo removes it again');
   await undoTo(page, s0);
+
+  // W5c: Delete on the ⋯ of A's first file: the focus on the next row (the ⋯ of the file after it).
+  await page.locator(`${logA} [data-testid=inl-part] [data-testid=inl-part-menu]`).nth(0).focus();
+  await page.keyboard.press('Delete');
+  await settle(page, (s) => !s.logs.includes(fileA1));
+  const focusF3 = await focusName(page);
+  ok(focusF3 === `part:${fileA2}`, 'W5c: Delete on the first file of a log: the focus on the ⋯ of the next file', String(focusF3));
+  ok(diff(await undoTo(page, s0), s0).length === 0, 'W5c: the first file removed: Undo gives the page back as before');
 
   // The last log: the start view.
   await page.click(`${logB} [data-testid=inl-log-remove]`);
@@ -221,11 +265,37 @@ export async function areaRemove(browser, base, h) {
   await page.click(`${logA} [data-testid=inl-log-remove]`);
   const e1 = await settle(page, (s) => s.start && nLogs(s) === 0);
   ok(!!e1 && e1.start && nLogs(e1) === 0 && e1.undo.includes(`remove log ${nameA}`) && e1.note.includes(nameA), 'W5a: removing the last log gives the start view, Undo still ready ("remove log A")', JSON.stringify({ start: e1?.start, logs: e1?.logs, undo: e1?.undo, note: e1?.note }));
+  const focusE = await focusName(page);
+  ok(focusE === 'inl-logs-open', 'W5c: after the last log\'s remove the focus is on the Data tab\'s Open files', String(focusE));
+  const dt = await dataTab(page);
+  ok(dt.open && dt.paste && dt.example && dt.heads <= 1 && dt.tabHeads <= 1 && dt.recent === dt.startRecent && (dt.recent === 0 || dt.tabHeads === 1),
+    'W5c: with nothing open the Data tab holds Open files, Paste and Example, and the recent logs as the start area lists them (each heading id once)', JSON.stringify(dt));
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: join(OUT, 'w5c-empty-1440-full.png') });
+  await smallShot(browser, page, join(OUT, 'w5c-empty-1440.png'));
   await page.click('[data-testid=inl-undo]');
   const e2 = await settle(page, (s) => nLogs(s) === 1 && !s.start);
   ok(!!e2 && e2.logs.startsWith(`${nameA}:`) && !e2.start, 'the start view: Undo brings log A and the studio back', JSON.stringify({ logs: e2?.logs, start: e2?.start }));
   const e3 = await undoTo(page, s0);
   ok(diff(e3, s0).length === 0, 'the start view: a second Undo gives the page back as before (both logs, the pair, the reference)', show(s0, e3));
+  // W5c: the menu's remove of the last log also puts the focus on Open files.
+  await page.click(`${logB} [data-testid=inl-log-remove]`);
+  await settle(page, (s) => nLogs(s) === 1);
+  await page.click(`${logA} [data-testid=inl-log-menu]`);
+  await page.click('[data-testid=inl-log-remove-menu]');
+  await settle(page, (s) => s.start && nLogs(s) === 0);
+  const focusEm = await focusName(page);
+  ok(focusEm === 'inl-logs-open', 'W5c: "Remove log" in the menu of the last log: the focus on Open files', String(focusEm));
+  await undoTo(page, s1);
+  await undoTo(page, s0);
+  // W5c: Paste in the Data tab: a focused text box, the text read as pasted-1.csv (a log, or a file that could not be read).
+  await page.click('[data-testid=inl-data-paste]');
+  const pf = await page.evaluate(() => ({ focus: document.activeElement?.dataset?.testid ?? null, exp: document.querySelector('[data-testid=inl-data-paste]')?.getAttribute('aria-expanded') }));
+  await page.fill('[data-testid=inl-data-paste-text]', 'Reading\n1.000\n1.001\n1.002\n');
+  await page.click('[data-testid=inl-left-panel-data] form button[type=submit]');
+  const pasted = await page.waitForFunction(() => /pasted-1\.csv/.test(document.querySelector('#inl-left-panel-data')?.textContent ?? '') || null, null, { timeout: 20000 }).then(() => true, () => false);
+  const closed = await page.locator('[data-testid=inl-data-paste-text]').count();
+  ok(pf.focus === 'inl-data-paste-text' && pf.exp === 'true' && pasted && closed === 0, 'W5c: Paste in the Data tab opens a focused text box; Open reads the text as pasted-1.csv, as the start area\'s Paste', JSON.stringify({ ...pf, pasted, closed }));
   ok(o.rec.errors.length === 0, 'W5a: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
 
@@ -236,9 +306,12 @@ export async function areaRemove(browser, base, h) {
     localStorage.setItem('site.lang', 'nb');
   });
   await p.page.reload({ waitUntil: 'load' });
-  // The pair is accepted in the Data sheet (its button is not on screen while the sheet is closed).
-  await example(h, p.page, false);
+  // W5c: the example opened by the Data sheet's Example (nothing open yet); the pair is accepted in the Data sheet
+  // (its button is not on screen while the sheet is closed).
   await showLogs(p.page);
+  await p.page.click('[data-testid=inl-data-example]');
+  const px = await h.waitSummary(p.page, { logs: 2, chip: false });
+  ok(px !== null && (await p.page.locator(LOG).count()) === 2, 'W5c: NB at 390: Example in the Data sheet opens the example pair, as the start area does', String(px));
   if (await p.page.locator('[data-testid=inl-pair-accept]').count()) {
     await p.page.click('[data-testid=inl-pair-accept]');
     await h.waitSummary(p.page, { pair: true, chip: false });
@@ -264,6 +337,15 @@ export async function areaRemove(browser, base, h) {
   ok(!!pn && /Fjernet loggen/.test(pn.note) && pn.undo.includes('fjern loggen'), 'W5a: NB at 390: the remove with its Norwegian undo entry and status words', JSON.stringify({ note: pn?.note, undo: pn?.undo }));
   const sw = await p.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   ok(sw, 'W5a: NB at 390: no sideways overflow after the remove');
+  // W5c: the last log removed in the open Data sheet: the focus on Open files, Paste and Example beside it.
+  await p.page.locator('[data-testid=inl-log-remove]').last().click();
+  const pe = await settle(p.page, (s) => s.start && nLogs(s) === 0);
+  await p.page.waitForTimeout(300);
+  const pfoc = await focusName(p.page);
+  const pdt = await dataTab(p.page);
+  const psw = await p.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  ok(!!pe?.start && pfoc === 'inl-logs-open' && pdt.open && pdt.paste && pdt.example && psw, 'W5c: NB at 390: the last log removed in the Data sheet: the focus on Open files, Paste and Example beside it, no sideways overflow', JSON.stringify({ pfoc, ...pdt, psw }));
+  await smallShot(browser, p.page, join(OUT, 'w5c-empty-390.png'), 390);
   ok(p.rec.errors.length === 0, 'W5a: NB at 390: no page error', p.rec.errors.slice(0, 3).join(' '));
   await p.context.close();
 }
