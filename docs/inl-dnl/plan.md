@@ -55,9 +55,11 @@ faster to a right answer and shows more:
 | R21 | A trace inspector as the plotter has: a trace's properties opened from the left panel, with a freely chosen colour and its other looks, not a click that steps to the next colour (owner, 2026-12-09) | P5a, P5b (D52, D53) |
 | R22 | Export every chart as a figure, the Python code that draws it, and presets for publications (owner, 2026-12-09) | P6a–P6c (D54, D55) |
 | R23 | A trace or log opens in the inspector by a click on its row (the box with its colour square), not by the colour square (owner, 2026-12-10, after testing phase 7) | Phase 8: W2, then W4b and W5b (D58) |
-| R24 | "Figure for publication…" is far from what the owner wanted; to be taken up again later, after the owner says what they want (owner, 2026-12-10). Until then the dialog stays as built in P6c-2 | Waits for the owner |
+| R24 | "Figure for publication…" is far from what the owner wanted; to be taken up again later, after the owner says what they want (owner, 2026-12-10). Until then the dialog stays as built in P6c-2 | Answered by R28 (2026-12-10) |
 | R25 | The chart toolbar's buttons (from Select to the chart's export) stay in one place for every chart kind, instead of left on some and right on others (owner, 2026-12-10) | Phase 8: W1 (D57) |
 | R26 | The left side panel with the plotter's trace and data views (with a clear way to remove a trace or log) and the inspector in the right side panel, as the plotter has them, so every studio tool keeps the same things in the same place: "the INL/DNL tool is basically a plotter, but specialized. The same goes for the FFT tool" (owner, 2026-12-10) | Phase 8, with the FFT plan: W3–W5b (D59–D64) |
+| R27 | Figures and plots in the theory that show what each part of it talks about: "a page full of text and equations is not easy to understand for everyone, but a mix of text and images / plots is easier to tackle" (owner, 2026-12-10) | Phase 9: T0… ([milestones-6.md](milestones-6.md)) |
+| R28 | An **Export** tab beside Analyser and Theory for exporting the tool's plots: a preview, customisation and presets; SVG, PNG, JPG, PDF, Python code, maybe TikZ and more formats; the visitor chooses which plot and data to work with there, **independent of what the Analyser tab shows**. Today's exports are "too messy and limited", and keeping export inside the Analyser puts too much into one tool, so it moves out (owner, 2026-12-10; answers R24) | Phase 10: E0… ([milestones-7.md](milestones-7.md)) |
 
 ## Ground rules (CLAUDE.md applied to this tool)
 
