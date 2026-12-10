@@ -1,0 +1,141 @@
+// Step T1a of docs/inl-dnl/milestones-6.md (D72): the theory figures' data (lib/inl/theory/) against the numpy reference
+// ref.py, where ref.py takes that input as it is: Figure `allan`'s two series through `ref.py arch` (overlapping Allan
+// deviation from moving means, batch means from reshaped blocks) and Figure `ramp`'s histogram at every slider
+// position through `ref.py adc` (IEEE 1241 eq. 20: levels and terminal DNL), both within 1e-9 relative; β₉₉ = Z99/√H_ideal
+// from the counts. Prints each figure's labelled numbers (EN) and the time the ten figures' data take on first use.
+// Called by check.mjs with its build (7d2), or on its own: `node check-theoryfig.mjs` compiles lib/inl/theory into
+// .build-theoryfig/.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..', '..');
+const outDir = join(here, 'out', 'theoryfig');
+export const THEORY_FIG_FILES = ['theory/linesFig.ts', 'theory/poolFig.ts', 'theory/bitsFig.ts', 'theory/noiseFig.ts', 'theory/adcFig.ts', 'theory/figures.ts', 'theory/figCheck.ts'];
+
+function findPython() {
+  for (const py of ['C:/Python314/python.exe', 'python3', 'python']) {
+    const r = spawnSync(py, ['-c', 'import numpy; print(numpy.__version__)'], { encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'pipe'] });
+    if (r.status === 0) return { py, numpy: r.stdout.trim() };
+  }
+  return null;
+}
+
+/** Largest relative difference, floored at `floor` (DNL is a difference of levels up to M LSB). */
+function relDiff(a, b, floor = 0) {
+  const xs = Array.from(a);
+  if (xs.length !== b.length) return Infinity;
+  let worst = 0;
+  for (let i = 0; i < xs.length; i++) {
+    if (!Number.isFinite(xs[i]) && !Number.isFinite(b[i] ?? NaN)) continue;
+    worst = Math.max(worst, Math.abs(xs[i] - b[i]) / Math.max(Math.abs(xs[i]), Math.abs(b[i]), floor, 1e-300));
+  }
+  return worst;
+}
+
+export async function checkTheoryFig({ build, ok }) {
+  const require = createRequire(import.meta.url);
+  const T = (f) => require(join(build, 'lib', 'inl', 'theory', f));
+  const t0 = performance.now();
+  const L = T('linesFig.js');
+  const P = T('poolFig.js');
+  const B = T('bitsFig.js');
+  const N = T('noiseFig.js');
+  const A = T('adcFig.js');
+  const F = T('frame.js');
+  const C = T('figCheck.js');
+  const figs = [L.anatomyFig(), L.linesFig(), L.sumFig(0), L.offsetGainFig(), P.visitsFig(), P.runTermFig(), B.weightsFig(), B.carryFig(), N.allanFig(), A.rampFig(A.RAMP_DEFAULT)];
+  const ms = performance.now() - t0;
+  const python = findPython();
+  console.log(`\ntheory figures (T1a): ${figs.length} figures' data in ${ms.toFixed(1)} ms (modules loaded and computed once)${python ? ` (numpy ${python.numpy})` : ' (Python with numpy not found: the comparison with ref.py is skipped)'}`);
+  for (const f of figs) {
+    const p = C.figProblems(f);
+    ok(p.length === 0, `${f.id}: ${p.slice(0, 3).join('; ')}`);
+    const nums = Object.entries(f.values).map(([k, v]) => `${k} ${F.valueText(v, 'en')}`).join(', ');
+    console.log(`    ${f.id}: ${nums}`);
+  }
+  if (!python) return;
+  mkdirSync(outDir, { recursive: true });
+
+  // allan: ref.py arch on both series at the figure's averaging factors.
+  const inp = N.allanInput();
+  const fig = N.allanFig();
+  const m = Array.from(inp.ms);
+  const aIn = join(outDir, 'allan.in.json');
+  const aOut = join(outDir, 'allan.ref.json');
+  writeFileSync(aIn, JSON.stringify({ poly: [], series: [{ y: Array.from(inp.white), m }, { y: Array.from(inp.slow), m }] }));
+  let r = spawnSync(python.py, [join(here, 'ref.py'), 'arch', aIn, aOut], { encoding: 'utf8' });
+  if (ok(r.status === 0 && existsSync(aOut), `ref.py arch failed on the allan figure: ${r.stderr}`)) {
+    const ref = JSON.parse(readFileSync(aOut, 'utf8'));
+    const cv = N.allanCurves();
+    const d = Math.max(
+      relDiff(fig.series.white, ref.series[0].adev), relDiff(fig.series.slow, ref.series[1].adev),
+      relDiff(fig.series.whiteRatio, ref.series[0].bmRatio), relDiff(fig.series.slowRatio, ref.series[1].bmRatio),
+      relDiff([cv.white.sigma, cv.slow.sigma], [ref.series[0].sigma, ref.series[1].sigma]),
+    );
+    console.log(`    numpy (ref.py arch) on allan: 2 series × ${m.length} factors, worst relative difference ${d.toExponential(2)}`);
+    ok(d <= 1e-9, `allan: TS and numpy differ by ${d.toExponential(2)}`);
+  }
+
+  // ramp: ref.py adc on the histogram of every slider position.
+  const cases = A.RAMP_SAMPLES.map((n, p) => ({ name: `ramp-${n}`, kind: 'ramp', counts: A.rampFig(p).series.counts }));
+  const rIn = join(outDir, 'ramp.in.json');
+  const rOut = join(outDir, 'ramp.ref.json');
+  writeFileSync(rIn, JSON.stringify({ cases }));
+  r = spawnSync(python.py, [join(here, 'ref.py'), 'adc', rIn, rOut], { encoding: 'utf8' });
+  if (ok(r.status === 0 && existsSync(rOut), `ref.py adc failed on the ramp figure: ${r.stderr}`)) {
+    const ref = JSON.parse(readFileSync(rOut, 'utf8'));
+    const Z99 = 2.5758293035489004;
+    let worst = 0;
+    const rows = [];
+    A.RAMP_SAMPLES.forEach((n, p) => {
+      const f = A.rampFig(p);
+      const c = ref.cases[p];
+      const M = f.series.counts.length;
+      const dnl = c.terminal.dnl; // codes 1 … M − 2
+      const d = relDiff(f.series.dnl.slice(1, M - 1), dnl, M);
+      let inner = 0;
+      for (let k = 1; k < M - 1; k++) inner += f.series.counts[k];
+      const beta = Z99 / Math.sqrt(inner / (M - 2));
+      const db = relDiff([f.values.beta99.v], [beta]);
+      worst = Math.max(worst, d, db);
+      rows.push(`n ${n}: max |DNL| ${f.values.maxDnl.v.toFixed(3)} (true ${f.values.trueMaxDnl.v.toFixed(3)}), largest error ${f.values.maxErr.v.toFixed(3)}, β₉₉ ${f.values.beta99.v.toFixed(3)} LSB`);
+    });
+    console.log(`    numpy (ref.py adc) on ramp: ${cases.length} slider positions, worst relative difference ${worst.toExponential(2)}`);
+    for (const row of rows) console.log(`      ${row}`);
+    ok(worst <= 1e-9, `ramp: TS and numpy differ by ${worst.toExponential(2)}`);
+  }
+}
+
+// On its own: compile lib/inl/theory (and what it imports) into .build-theoryfig/ and run the check.
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const build = join(here, '.build-theoryfig');
+  const tsc = join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
+  rmSync(build, { recursive: true, force: true });
+  mkdirSync(build, { recursive: true });
+  const cfg = join(build, 'tsconfig.json');
+  writeFileSync(cfg, JSON.stringify({
+    compilerOptions: {
+      lib: ['dom', 'ES2022'], target: 'ES2022', module: 'node16', moduleResolution: 'node16', esModuleInterop: true, isolatedModules: true,
+      skipLibCheck: true, strict: false, outDir: build, rootDir: root, typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
+    },
+    files: THEORY_FIG_FILES.map((f) => join(root, 'lib', 'inl', f)),
+  }));
+  const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+  if (c.status !== 0) process.exit(c.status ?? 1);
+  writeFileSync(join(build, 'package.json'), '{"type":"commonjs"}\n');
+  let failures = 0;
+  const ok = (cond, msg) => {
+    if (!cond) {
+      failures++;
+      console.error(`  FAIL ${msg}`);
+    }
+    return !!cond;
+  };
+  await checkTheoryFig({ build, ok });
+  console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
+  process.exit(failures ? 1 : 0);
+}

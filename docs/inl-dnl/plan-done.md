@@ -1,4 +1,4 @@
-# INL & DNL analyser: finished steps of phases 1–4
+# INL & DNL analyser: finished steps of phases 1–6
 
 Moved from [plan.md](plan.md) in step H0 (2026-12-09) so plan.md stays under 40 kB: the status rows of L0–L15 and R1
 and the state at the end of the plan. Their scope and "done when" are in [milestones.md](milestones.md).
@@ -62,6 +62,41 @@ BL289–BL290, BL297), architecture, drift and linked logs (BL285–BL286, BL291
 (BL401–BL407), exports and memory (BL238, BL274–BL284, BL288), theory and checks (BL248–BL249, BL408–BL412). **The
 merge into `main` waits for the owner's test** (owner, 2026-12-08); at the merge, the conflicts named in
 [coordinator.md](coordinator.md) (the `fft` branch's StudioTokens filter, `lib/plotter/scene/`) are resolved as it says.
+
+## Finished steps of phases 5 and 6
+
+Moved from [plan.md](plan.md) in step T1a (2026-12-10) so plan.md stays under 40 kB. Their scope and "done when" are in
+[milestones-2.md](milestones-2.md) (phase 5) and [milestones-3.md](milestones-3.md) (phase 6).
+
+| Step | What | Status |
+|---|---|---|
+| | **Phase 5: studio rework** (the owner's test of R1, 2026-12-08: R13–R16) | |
+| V0 | Research: the studio layout (regions, the Results rail and which FoMs it shows, the Theory panel), the differential sweep, the charts as the plotter's figures, the interaction layer (zoom, pan, history, visibility, colours, annotations); splits V1–V6 | **Done** 2026-12-08: [notes-V0.md](notes-V0.md), D27–D37, the steps below in [milestones-2.md](milestones-2.md); the charts keep their display lists with a frame contract (D35), not the plotter's figure model; owner questions Q1–Q5 in the notes, defaults taken |
+| V1a | Studio regions (page): Logs & Setup left (Logs + Inspector), the Results rail right with today's tiles, the overview as the stage's Sweep tab, `inl.layout.v2` | Done 2026-12-08 ([notes-V1a.md](notes-V1a.md)) |
+| V1b | Tab strip (primary tabs, More ▾, Show ▾) and the toolbar's one source switch for chart and rail; ADC charts as tabs (page) | Done 2026-12-08 ([notes-V1b.md](notes-V1b.md)) |
+| V1c | The Results rail: common and folded FoMs per source, missing codes, links to chart, code and theory, hints in the rail (page); the common values without scrolling at 1280×800 and up | Done 2026-12-08 ([notes-V1c.md](notes-V1c.md)) |
+| V1d | Theory as a panel over the rail; narrow and phone (headline strip, sheets); the inventory area (page) | Done 2026-12-08 ([notes-V1d.md](notes-V1d.md)) |
+| V2a | Differential sweep (engine): `pair:diff`/`pair:cm` log views matched in time, `worker/coreOverview.ts`, B-SWEEP | Done 2026-12-08 ([notes-V2.md](notes-V2.md)) |
+| V2b | Differential sweep (page): with a pair, the Sweep tab draws A − B, with P, N and CM as traces that can be shown | Done 2026-12-08 ([notes-V2.md](notes-V2.md)) |
+| V3a | Charts on a frame (engine): `lib/inl/plot/frame.ts`, `legend.ts`; results, ADC and architecture charts with views, styles and named traces | Done 2026-12-08 ([notes-V3a.md](notes-V3a.md)) |
+| V3b | Charts on a frame (engine): compare (split), noise, drift and the Sweep's lanes | Done 2026-12-08 ([notes-V3b.md](notes-V3b.md)) |
+| V4a | Views and plot state (engine): `view.ts` (zoom, pan, box, fit, history), `plotState.ts` (session, link, kept settings, undo labels) | Done 2026-12-08 ([notes-V4a.md](notes-V4a.md)) |
+| V4b-1 | Views on every chart (page): zoom, pan, box zoom, fit, Y fit, Back/Forward, the modifier wheel and hint, tools V/H/Z, keys, touch; the Sweep zoomed through the worker; area `plotview`; B-PAN | Done 2026-12-08 ([notes-V4b-1.md](notes-V4b-1.md)) |
+| V4b-2 | Looks (page): stable trace ids and names, the legend in the canvas (hide, colour, drag), Traces ▾, the look undo, session, link and kept settings; exports as on screen | Done 2026-12-08 ([notes-V4b-2.md](notes-V4b-2.md)) |
+| V5a | Annotations (engine): text, arrow and a marker on a code, drawn and hit-tested, in the plot state | Done 2026-12-09 ([notes-V5a.md](notes-V5a.md)) |
+| V5b | Annotations (page): tools, editor, drag, delete, undo, in exports and the report | Done 2026-12-09 ([notes-V5b.md](notes-V5b.md)) |
+| V6a | Polish (page): the faults seen in V4b-2 and V5b shots (phone tab strip, the Sweep's two Traces controls and its wrapping zoom row, the hover readout over the legend, long legends BL430), docs (module maps, design.md, ux.md, howto.md, the status note) | Done 2026-12-09 ([notes-V6a.md](notes-V6a.md)) |
+| V6b | Final check: every area of `npm run ui` on the new layout, shots in Light, Dark and High Contrast at 1440, 1280, 1024 and 390 in EN and NB looked at through contact sheets, B-JS and B-OWNER, the R14 no-scroll check and the inventory area | Done 2026-12-09 ([notes-V6b.md](notes-V6b.md)): 30 shots in nine contact sheets (area `shots`), the phone chart filling the stage, whole headline labels, status chips with an ellipsis, a readable More ▾ and × fixed; BL436–BL437; whole `npm run ui` 888 PASS. **B-JS fails**: 200.7 kB gzip of 120 (112.8 at L10, not measured since), left for a step of its own (BL438) |
+| V6c | One-code charts (page, owner 2026-12-09: on Drift "it is not clear and easy to change which code is plotted"): a code selector in the head of Drift, Averaging and Auxiliary (◀ ▶, a typed code, Drift's "Largest spread"), a title saying why that code shows, Page Up/Down; the same pick as INL/DNL | Done 2026-12-09 |
+| V6d | B-JS back under 120 kB gzip (200.7 kB at V6b, BL438): code the first view does not need loaded on first use, a check that fails when B-JS is passed | Done 2026-12-09 ([notes-V6d.md](notes-V6d.md)): B-JS 114.6 kB gzip (202.6 at the start), checked by area `bjs`; B-SETTING unchanged since R1 by an A/B |
+| | **Phase 6: the headline strip** (R17, owner 2026-12-09; [headline-spec.md](headline-spec.md), D40–D46) | |
+| H0 | Research and decisions: every rail row as a tile, presets, the config's homes, compare, meter view, collapse, the layout against D39, the chunk, the one-home check, the differences from the FFT's spec | **Done** 2026-12-09 ([notes-H0.md](notes-H0.md)): 23 figures (16 DAC, 13 ADC), presets DAC static, ADC static (five: no ADC gain), Production; D39 cannot hold at 1440×900 with both panels (46.2 % with the strip), INL's numbers taken (D42); owner questions Q1–Q3 |
+| H1 | The strip's model (engine): figures, presets, edits and undo words, units, limits, Δ to a reference, kept and session forms; unit tests | **Done** 2026-12-09 ([notes-H1.md](notes-H1.md), [modules-headline.md](modules-headline.md)): `lib/inl/headline/` (config, view, volt), every figure equals its row or is "—" with a reason on the pair, A, B and the three ADC tests; BL442–BL443 |
+| H1b | ADC gain error (engine and rail row, D47, owner 2026-12-09): gain from the transition levels with its uncertainty, a numpy reference, the rail row, the figure on ADC logs, ADC static with six tiles | **Done** 2026-12-09 ([notes-H1b.md](notes-H1b.md)): `lib/inl/adc/gain.ts`, a stepped test's gain error on both lines against the full scale snapped from the data (D48), a histogram "–" with its reason; numpy within 2.6e-12; B-JS 116.8 kB; BL444–BL445 |
+| H2a | The strip on the page at every width in its own chunk, tiles as pointers that flash their rows, collapse, the phone row (page) | **Done** 2026-12-09 ([notes-H2a.md](notes-H2a.md)): HeadlineSlot.tsx (first load) and HeadlineStrip.tsx (chunk `head`), area `headline`; D42 at 1440×900 46.3 / 51.4 / 61.5 %, 390×844 62.8 %; B-JS 117.9 kB; BL446 |
+| H2b | Customize…, pins on rail rows, a tile's menu, units, limits with pass/fail (page) | **Done** 2026-12-09 ([notes-H2b.md](notes-H2b.md)): HeadlineEdit.tsx (part `headEdit`), pins and `headEdit` in the strip's chunk, the tiles in the undo edit, the session's `headline`; area `headline` (+ ui-headedit.mjs) and a11y; B-JS 118.9 kB; BL447–BL448 |
+| H2c | Meter view, compare with a reference source (page) | **Done** 2026-12-09 ([notes-H2c.md](notes-H2c.md)): the meter view over the stage (`inl-headline-meter`, kept), "Compare with" in Customize… and the tile menu, Δ after the limit, the chip that clears it, short sub-lines and tiles sized to their text (nothing cut); area `headline` (+ ui-headmeter.mjs, 81 checks), B-JS 118.9 kB |
+| H3 | Checks: area `headline` (one home, presets, D42 at every width), the whole `npm run ui`, B-JS, docs | **Done** 2026-12-09 ([notes-H3.md](notes-H3.md)): area `headhome` (one home: 112 strips, 1062 tiles, 620 presses in EN and NB; D42 at four sizes with seven tiles, a limit and a Δ; BL449 closed), a limit the value rounds onto shown with the digits that decide it; whole `npm run ui` 1320 PASS; B-JS 119.0 kB |
 
 ## States at the end of phases 5, 6 and 7
 

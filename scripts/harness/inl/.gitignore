@@ -5,3 +5,4 @@ out/
 .build-sweep/
 .build-golden/
 .build-py/
+.build-theoryfig/
