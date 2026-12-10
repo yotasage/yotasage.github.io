@@ -26,7 +26,8 @@ const row = (t, id) => t[id] ?? { label: '', value: '', more: '' };
 const shownRow = (t, id) => `${row(t, id).value}${row(t, id).more ? ` (${row(t, id).more})` : ''}`;
 
 /** T1: the 16-bit codes CSV; fs, full scale and bits typed; SNR, SINAD, ENOB, SFDR, THD read in the Results rail;
- *  the spectrum as PDF from the toolbar's Export dialog (E1d-1: Export…, Vector PDF, Download). */
+ *  the spectrum as PDF from the toolbar's Export dialog (E1d-1: Export…, the IEEE one column preset (CP3), Vector PDF,
+ *  Download). */
 export async function fftT1(browser, base, fx, outDir) {
   const ctx = await context(browser);
   const t0 = performance.now();
@@ -39,10 +40,22 @@ export async function fftT1(browser, base, fx, outDir) {
     await s.analysed('bits', () => typeField(s, '#fft-bits', 16, 'Bits'));
     const t = await resultsRail(page);
     const shell = await page.evaluate((sel) => ({ ...document.querySelector(sel).dataset }), SHELL);
-    // The figure: Export… in the toolbar opens the Export dialog (E1d-1), then Vector PDF and Download (the Spectrum
-    // view is the one open; the setup is the Default preset in a fresh browser).
+    // The figure: Export… in the toolbar opens the Export dialog (E1d-1), then the preset, Vector PDF and Download (the
+    // Spectrum view is the one open; a fresh browser starts at the Default preset).
     await clickCounted(s, page.locator('[data-testid=fft-export-open]'), 'Export…');
     await page.waitForSelector('[data-testid=fft-export-dialog][data-figure=ready]', { timeout: 30_000 });
+    // CP3: the task asks for an IEEE single column, so the size preset is chosen (a native select: open it and pick,
+    // two actions; a scroll counted when it is out of view). The Default preset is the plotter's 10 × 7.5 in.
+    const preset = page.locator('#export-size-preset');
+    await preset.waitFor({ state: 'visible', timeout: 15_000 });
+    if (!(await preset.evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }))) {
+      await preset.scrollIntoViewIfNeeded();
+      s.act('scroll', 'to Size preset');
+    }
+    s.act('click', 'Size preset');
+    s.act('pick', 'IEEE one column');
+    await preset.selectOption('ieee-single');
+    await page.waitForSelector('[data-testid=fft-export-dialog][data-preset=ieee-single][data-figure=ready]', { timeout: 30_000 });
     await clickCounted(s, page.locator('[data-testid=fft-export-fmt-pdf]'), 'Vector PDF');
     const dl = page.waitForEvent('download', { timeout: 30_000 });
     const t1 = performance.now();

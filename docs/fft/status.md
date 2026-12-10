@@ -45,7 +45,7 @@ The rows of the finished steps S, A, P and U1–U7 are in [status-done.md](statu
 | E2b | The one-page measurement report as PDF and HTML from the model (engine) | **Done** ([notes-E2b.md](notes-E2b.md)): lib/fft/export/reportLayout.ts (the page as a display list, the fit rule), reportPdf.ts (the plotter's PDF writer at 1 pt per unit, STIX Two embedded, the figure export's PDF embedded), reportHtml.ts (self-contained, CSP meta, no script, inline SVG), reportParts.ts; words in lib/ui/i18n/fftReport.ts and fftReportNb.ts; A-EXPORT PDF and HTML on 66 rows, REPORT-PAGE A4 and Letter, REPORT-FIT, SEC report, B-REPORT; `npm run check` 788 PASS, 0 FAIL, 0 XFAIL; `npm test` 1235 of 1237 (2 skipped) |
 | E2c-1 | The Export dialog's Data group on the model's writers; the dock tables, checks and Compare on the shared row formatters; area `report` (page) | **Done** ([notes-E2c-1.md](notes-E2c-1.md)): ExportData.tsx `dataFile(f, result, view, t, compare, at, language)` on resultsText.ts (words `fft.export.subHead`, `compareTitle`), DockTables, ChecksList and CompareDock on resultsWords.ts' formatters (Compare in the page's language), caption Copy on `texRich`, results.ts and the old escapes removed; area `report` (ui-report.mjs) with E1e's Data checks moved from `export`; `numbers` and `compare` on the new CSV |
 | E2c-2 | The one-page report in the Export dialog: Report (PDF) and Report (HTML) first in the Data group, their previews, the paper, the waits; BL339 (page) | **Done** ([notes-E2c-2.md](notes-E2c-2.md)): components/Fft/export/ExportReport.tsx (a chunk of its own: paper `ys.fft.reportPaper.v1`, the PDF's page drawn by `drawDisplayListSteps` with the figure's preview, the HTML in a sandboxed srcdoc frame), reportSteps.ts (notes-E2b's share; the HTML after the PDF's layout), waited.ts; the dialog's wait clock ticks at 150 ms and a report's wait counts from its click; BL339: reportHtml.ts' print keeps the PDF's one page (its cut rows hidden in print with its pointer line, the figure at its height less the footer, the PDF's line heights); area `report` 15 new rows (ui-report-files.mjs), state `export-report` in `layout` and `a11y`, `onehome` and `phone` rows; B-EXPORT-REPORT 121 ms from the click (cold, no wait needed), B-JS 250.9 kB |
-| | **Checkpoint 3: benchmark; the owner uses it** | |
+| | **Checkpoint 3: benchmark; the owner uses it** | **Reached** (2026-12-10, [notes-CP3.md](notes-CP3.md)): see the paragraph under this table |
 | N1–N10 | New features (all approved, Q4): decimation (BL228), Compare as overlays with a shared setup, complex and I/Q input, averaging and hold modes, ADC sweep across files, phase noise and jitter, two-tone and multitone, spur hunting, theory linked from each number, links to the other tools | Not started |
 | R1 | Release: status note, `howto.md`, README, CLAUDE.md section, Open Graph image, final benchmark | Not started |
 
@@ -67,4 +67,17 @@ T1's SNR, SINAD and ENOB, wrong in S2b, are now right within 0.06 dB. Two things
 10 × 7.5 in with no size setting, not a 3.5 in IEEE column; that is step E1. T2's spur level reads 0.81 dB low on the
 Welch spectrum (BL320), with a false "coherent" in its cycles row (BL321). The budgets pass; opening a 40 MB WAV, at
 1.7–1.8 s against 1.5 s before, takes 1.14 s since X1d (D46: Auto's first pass on 8 of the 64 Welch segments).
+
+**Checkpoint 3 (for the owner): ready to try.** Since Checkpoint 2 the tool has a start screen (drop a file anywhere,
+Ctrl+O, Ctrl+V, examples, recent files), keys and a palette, a settings link that gives the same numbers on the same
+file, and one Export dialog for figures, data and a one-page report as PDF or HTML. On the benchmark every number is
+now right, T2's spur level included (0.81 dB low at Checkpoint 2, now within 0.05 dB). T1's figure is now a 3.5 in IEEE column
+with 8 pt text (it was 10 × 7.5 in), but at that width only f₀ and H2 keep their labels; H3–H6 keep their markers
+without one (BL341). The tool still needs fewer actions than every alternative that does the whole task (T1 14 against
+15, T2 7 against 14), and its work beats the Python script's whole run on T1 (0.62 s against 1.82 s) and T4 (0.75
+against 1.29), but no longer on T2 (2.19 against 1.61): typing the band's upper edge takes 0.73 s, as if the Welch ran
+again (BL342). A figure, the report or a results file is 3 actions from Export…. The budgets pass but for two: a
+setting's new result takes 252–305 ms against 250 (BL346), and a 10 M-sample Welch takes 116 MB against 105 (BL343).
+Every check passes but one row that fails now and then: the link's card does not always find a recent file (BL345).
+What to try first is listed in [notes-CP3.md](notes-CP3.md).
 
