@@ -133,8 +133,10 @@ export const stored = (key, value) => [([k, v]) => { try { localStorage.setItem(
 /**
  * A fresh context (empty storage) on `route` (the FFT page unless given), with the recorders; `init` scripts run before
  * the page's own (e.g. a stored theme or language); waits until the shell is there and the first analysis is over.
+ * X1b-1a: a page without data shows the start screen; `start: 'example'` (the default) clicks its 12-bit ADC card then,
+ * as the page opened on that example until then (not when a seeded session was restored); `start: 'none'` leaves it.
  */
-export async function openArea(browser, base, area, { viewport = { width: 1280, height: 900 }, init = [], route = ROUTE, downloads = false, device = {} } = {}) {
+export async function openArea(browser, base, area, { viewport = { width: 1280, height: 900 }, init = [], route = ROUTE, downloads = false, device = {}, start = 'example' } = {}) {
   // `device` (U5b-1): more context options, e.g. a phone's { isMobile, hasTouch, deviceScaleFactor }.
   const context = await browser.newContext({ viewport, acceptDownloads: downloads, ...device });
   for (const [fn, arg] of init) await context.addInitScript(fn, arg);
@@ -143,7 +145,27 @@ export async function openArea(browser, base, area, { viewport = { width: 1280, 
   page.setDefaultTimeout(60_000);
   await page.goto(base + route, { waitUntil: 'load', timeout: 60_000 });
   if (route === ROUTE) await idle(page, 30_000);
+  // X1b-1a: also on the FFT page with a hash or a query (a link, a test switch), which the page used to open on the example.
+  if (route.startsWith(ROUTE) && start === 'example') await startExample(page);
   return { context, page };
+}
+
+/**
+ * X1b-1a: when the start screen shows (the shell's data-start), clicks the card of example `id` and waits until it is
+ * analysed and drawn; false when no start screen shows (a restored session), true after the click.
+ */
+export async function startExample(page, id = 'adc-12bit', ms = 60_000) {
+  if (!(await idle(page, 30_000))) throw new Error('the page did not start');
+  const d = await shell(page);
+  if (d?.start !== '1') return false;
+  if ('theory' in d) throw new Error("the start screen is under the Theory tab: open the area with start: 'none'");
+  const card = page.locator(`[data-testid=fft-start-example-${id}]`);
+  await card.waitFor({ state: 'visible', timeout: 30_000 });
+  await card.click();
+  if (!(await idle(page, ms, (d) => d.start !== '1' && !!d.result))) throw new Error(`the example ${id} was not analysed within ${ms / 1000} s`);
+  // Its session is written 500 ms after the open (D21), so an area's reload right after restores it.
+  await waitFor(page, () => page.evaluate(() => { try { return !!localStorage.getItem('ys.fft.session.v1'); } catch { return true; } }), 3000);
+  return true;
 }
 
 /** Records the storage keys the area left, then closes its context. UI_SHOTS=<folder> keeps a picture of the end. */

@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { BUILTIN_PRESETS, generateBuiltinPreset } from './presets';
+import { BUILTIN_PRESETS } from './presets';
+import { generateBuiltinPreset } from './presetGen';
 import { EXAMPLE_THUMBS, exampleThumb } from './exampleThumbs';
 import { analyzeDataset } from '../metrics/analyze';
 import { defaultSetupFor, defaultSignalFor, metaOf } from '../state/doc';

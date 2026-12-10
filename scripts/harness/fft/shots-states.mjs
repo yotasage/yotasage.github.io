@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT } from './lib.mjs';
-import { idle, pick, SHELL, waitFor } from './ui-lib.mjs';
+import { idle, pick, SHELL, startExample, waitFor } from './ui-lib.mjs';
 import { wavFixture } from './fixtures/wav.mjs';
 
 export const WIDTHS = [[390, 844], [1024, 768], [1440, 900]];
@@ -98,8 +98,15 @@ export function fixtures() {
 // `how` says how today's page is brought to the state; `run(page, w)` does it (w: the language's words) and returns a
 // short note of what the page shows. `later` marks a design.md §7 state that does not exist yet, with its step.
 export const STATES = {
-  start: { later: 'X1', how: 'the start screen (Continue, drop zone, recent files, examples): not built; today the page opens on the example (arrival)' },
-  arrival: { how: 'the page as it opens: the default 12-bit ADC example, analysed', run: async () => {} },
+  start: {
+    how: 'X1b-1a: a first visit, the start screen (drop zone with Open and Paste data, the examples as cards, the formats, the privacy line); X1b-1b adds recent files',
+    run: async (page) => {
+      await page.locator('[data-testid=fft-start-privacy]').waitFor({ state: 'visible', timeout: 30_000 });
+      await page.locator('[data-testid=fft-start-example-adc-12bit] svg path').first().waitFor({ state: 'attached', timeout: 10_000 });
+      return 'start screen';
+    },
+  },
+  arrival: { how: 'the 12-bit ADC example after one click on its start screen card, analysed', run: async () => {} },
   'coherent-16': {
     how: 'tone-coh-16.wav (S1a: 2^16 samples, bin 4099, 16 bit, −0.5 dBFS, 1 MS/s) opened, DFT, N 65 536, bits 16, window as the page picks it',
     run: async (page) => {
@@ -181,6 +188,16 @@ export const STATES = {
     },
   },
 };
+// X1b-1a: every state but `start` begins with one click on the start screen's 12-bit ADC card (the page opened on that
+// example until then), so the states read as before.
+for (const [name, st] of Object.entries(STATES)) {
+  if (name === 'start' || !st.run) continue;
+  const run = st.run;
+  st.run = async (page, w) => {
+    await startExample(page);
+    return run(page, w);
+  };
+}
 export const NAMES = Object.keys(STATES);
 export const BUILT = NAMES.filter((s) => !STATES[s].later);
 

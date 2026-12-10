@@ -13,7 +13,7 @@ import { adoptDataset, listenInWorker } from '../../lib/fft/worker/client';
 import { MAX_ARRAY_BYTES } from '../../lib/waveforms/limits';
 import { metaOf } from '../../lib/fft/state/doc';
 import type { FftStore } from '../../lib/fft/state/store';
-import { pageHolds } from './session';
+import { dispatchOpen, pageHolds } from './session';
 import type { ReceivedNote } from './FftNotes';
 import type { TFunc } from '../../lib/ui/i18n';
 
@@ -67,7 +67,7 @@ export function useFftReceive({ store, restored, listNow, keep, remember, setPar
     const r = keepReceived(now, ds, p.replace, MAX_ARRAY_BYTES);
     const kept = new Set(r.next.map((d) => d.id));
     keep([ds]);
-    store.dispatch({ type: 'openDataset', meta: metaOf(ds, 'received'), drop: now.filter((d) => !kept.has(d.id)).map((d) => d.id) });
+    dispatchOpen(store, { type: 'openDataset', meta: metaOf(ds, 'received'), drop: now.filter((d) => !kept.has(d.id)).map((d) => d.id) });
     setParseError(null);
     if (pageHolds(ds)) remember([ds]);
     setReceived({ ...handoffNote(p, ds.rows), dropped: r.dropped });

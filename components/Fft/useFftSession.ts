@@ -9,7 +9,7 @@ import { parseSimSetupQuery } from '../../lib/fft/state/settings';
 import { restoreSession, startAutosave, type Autosaver, type Restored, type SaveState } from '../../lib/fft/state/autosave';
 import { FFT_STORAGE_KEYS } from '../../lib/fft/state/session';
 import type * as LinkModule from '../../lib/fft/state/link';
-import { clearAddress, linkDoc, restoredDoc, restoredNote } from './session';
+import { clearAddress, linkDoc, loadPresetGen, restoredDoc, restoredNote } from './session';
 import { createSignal } from './FftShell';
 import type { TFunc } from '../../lib/ui/i18n';
 
@@ -18,8 +18,6 @@ export interface FftSessionDeps {
   dataRef: { readonly current: Map<string, ParsedDataset> };
   /** Re-renders after the samples map was changed in place (useFftData). */
   bump: () => void;
-  /** The example a restored session falls back to when nothing of it is left. */
-  initialDs: ParsedDataset;
   kv: () => { ready: Promise<FftKv | null> };
   setStorageFull: (full: boolean) => void;
   /** U1c-3a: a session or link saved in the old Compare workspace opens the Compare dock tab (the overlays are on). */
@@ -35,7 +33,7 @@ export interface FftSessionDeps {
  * read there without re-rendering the page). U1c-3b (D22): the Analyzer is the only workspace; an old session or link
  * that names Compare or Theory opens the Compare dock tab or the Theory panel.
  */
-export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageFull, onOpenCompare, onOpenTheory, t }: FftSessionDeps) {
+export function useFftSession({ store, dataRef, bump, kv, setStorageFull, onOpenCompare, onOpenTheory, t }: FftSessionDeps) {
   const dispatch = store.dispatch;
   const [sessionNote, setSessionNote] = useState<string | null>(null);
   const [linkNote, setLinkNote] = useState<string | null>(null);
@@ -51,8 +49,12 @@ export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageF
     let cancelled = false;
     let saver: Autosaver | null = null;
     const flush = () => saver?.flush();
-    const takeRestored = (r: Restored) => {
-      dispatch({ type: 'load', doc: restoredDoc(r, dataRef.current, initialDs), view: r.state.view, ui: r.state.ui });
+    // X1b-1a: the examples' generators are fetched only when the session or the link names an example.
+    const gen = () => loadPresetGen().catch(() => null);
+    const takeRestored = async (r: Restored) => {
+      const g = r.presets.length ? await gen() : null;
+      if (cancelled) return;
+      dispatch({ type: 'load', doc: restoredDoc(r, dataRef.current, g), view: r.state.view, ui: r.state.ui });
       bump();
       setSessionNote(restoredNote(r, t));
       if (r.openCompare) onOpenCompare();
@@ -64,12 +66,15 @@ export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageF
       ? // @ts-expect-error TS2835: no extension in import() (CLAUDE.md; components/Viewer3D/Viewer3D.tsx).
         (import('../../lib/fft/state/link') as Promise<typeof LinkModule>).catch(() => null)
       : null;
-    const takeLink = (m: typeof LinkModule | null) => {
+    const takeLink = async (m: typeof LinkModule | null) => {
       const link = m?.decodeLink(window.location.hash);
       const q = parseSimSetupQuery(window.location.search);
       if (m && link) {
-        const { doc, note } = linkDoc(store.getState().history.present, link, dataRef.current, t, m.docFromLink);
-        dispatch({ type: 'apply', doc, label: { key: 'fft.undo.link' } });
+        const g = link.data && 'preset' in link.data ? await gen() : null;
+        const { doc, note } = linkDoc(store.getState().history.present, link, dataRef.current, t, m.docFromLink, g);
+        // X1b-1a: a link that opens an example on an empty page is the page's start (as dispatchOpen), else one entry.
+        const fresh = !store.getState().history.present.datasets.list.length && doc.datasets.list.length > 0;
+        dispatch(fresh ? { type: 'load', doc } : { type: 'apply', doc, label: { key: 'fft.undo.link' } });
         bump();
         setLinkNote(note);
         if (link.openCompare) onOpenCompare();
@@ -94,14 +99,15 @@ export function useFftSession({ store, dataRef, bump, initialDs, kv, setStorageF
         }
         if (has) {
           const r = await restoreSession(window.localStorage, await kv().ready);
-          if (!cancelled && r.ok === true) takeRestored(r.restored);
+          if (!cancelled && r.ok === true) await takeRestored(r.restored);
         }
       } catch {
         /* a session that cannot be read is left alone; the page starts fresh */
       }
       const m = await reader;
       if (cancelled) return;
-      takeLink(m);
+      await takeLink(m);
+      if (cancelled) return;
       try {
         saver = startAutosave(store, { storage: window.localStorage, onError: (why) => why === 'quota' && setStorageFull(true), onState: saved.set });
       } catch {

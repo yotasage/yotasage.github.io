@@ -19,7 +19,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './lib.mjs';
-import { idle, launchBrowser, openMenu, ROUTE, startSite } from './ui-lib.mjs';
+import { idle, launchBrowser, openMenu, ROUTE, startExample, startSite } from './ui-lib.mjs';
 import { perfFixtures } from './fixtures/perf.mjs';
 import {
   PERF_INIT, drivePan, driveHover, driveTouchPan, firstLoadJs, frameStats, longTasks, mainThreadBusy, median, memoryNow, ms, now, q, settledAfter,
@@ -45,8 +45,11 @@ let proxy = null;
 const open = new Set();
 
 // --- pages ----------------------------------------------------------------------------------------------------
-/** A fresh context on the FFT page (or `url`), with PERF_INIT, after the example's first analysis. */
-async function newPage({ url = base, mobile = false, downloads = false } = {}) {
+/**
+ * A fresh context on the FFT page (or `url`), with PERF_INIT, after the example's first analysis. X1b-1a: the page
+ * starts on the start screen; `start: 'example'` (the default) clicks its 12-bit ADC card, `start: 'none'` leaves it.
+ */
+async function newPage({ url = base, mobile = false, downloads = false, start = 'example' } = {}) {
   const context = await browser.newContext(mobile
     ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, acceptDownloads: downloads }
     : { viewport: VIEW, acceptDownloads: downloads });
@@ -55,7 +58,8 @@ async function newPage({ url = base, mobile = false, downloads = false } = {}) {
   const page = await context.newPage();
   page.setDefaultTimeout(60_000);
   await page.goto(url + ROUTE, { waitUntil: 'load', timeout: 60_000 });
-  if (!(await settledAfter(page, 0, { limit: 15_000 }))) await idle(page, 30_000);
+  if (!(await idle(page, 30_000))) throw new Error('the page did not start');
+  if (start === 'example') await startExample(page);
   await page.waitForTimeout(300);
   return { context, page };
 }
@@ -340,9 +344,11 @@ const ROWS = [
     },
   },
   {
+    // X1b-1a (the plotter's definition): cold start → the start screen's first card (the 12-bit ADC) shows → clicked at
+    // once → the example's result settled and painted. Page time from navigation, the click included.
     id: 'B-START', fixture: '— (the example)', budget: '≤ 1.0 s; no task > 50 ms', key: 'ms',
     judge: (v) => v.ms <= 1000 && v.task <= 50,
-    show: (v) => `${ms(v.ms)} to the example's settled result, max task ${ms(v.task)} (${v.count} long)`,
+    show: (v) => `${ms(v.ms)} to the example's settled result (card shown ${ms(v.card)}), max task ${ms(v.task)} (${v.count} long)`,
     async measure() {
       const context = await browser.newContext({ viewport: VIEW });
       open.add(context);
@@ -350,12 +356,18 @@ const ROWS = [
         await context.addInitScript(PERF_INIT);
         const page = await context.newPage();
         await page.goto(base + ROUTE, { waitUntil: 'load', timeout: 60_000 });
-        let rec = await settledAfter(page, 0, { limit: 20_000 });
-        if (!rec) rec = await settledAfter(page, 0, { needBusy: false, limit: 5_000 });
+        // Polled every frame: a locator's own wait backs off to 500 ms between looks.
+        const sel = '[data-testid=fft-start-example-adc-12bit]';
+        const card = await (await page.waitForFunction((q) => {
+          const e = document.querySelector(q);
+          return e && e.getClientRects().length ? performance.now() : null;
+        }, sel, { polling: 'raf', timeout: 20_000 })).jsonValue();
+        await page.locator(sel).click();
+        const rec = await settledAfter(page, card, { pred: "r.active !== ''", limit: 20_000 });
         if (!rec) throw new Error('the example did not settle');
         await page.waitForTimeout(1500);
         const lt = await longTasks(page, 0, rec.painted + 1000);
-        return { ms: rec.painted, task: lt.max, count: lt.count };
+        return { ms: rec.painted, card, task: lt.max, count: lt.count };
       } finally { open.delete(context); await context.close().catch(() => {}); }
     },
   },

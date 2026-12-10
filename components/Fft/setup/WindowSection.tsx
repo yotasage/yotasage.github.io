@@ -37,7 +37,8 @@ export default function WindowSection({ result }: { result: AnalysisResult | nul
   const setup = useFft(selectSetup);
   const { patchWin, patch } = useSetupPatch();
   const p = setup.windowParams;
-  const auto = t('fft.setup.windowAuto', { w: result ? windowShortName(result.resolvedWindow, null, t) : `${windowShortName('rectangular', null, t)} / BH4` });
+  // X1b-1a: before a result (the start screen's empty page) plain "Auto": the pick needs the data.
+  const auto = result ? t('fft.setup.windowAuto', { w: windowShortName(result.resolvedWindow, null, t) }) : t('fft.setup.auto');
 
   return (
     <SetupSection id="window">

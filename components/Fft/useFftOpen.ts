@@ -4,14 +4,14 @@
 // chips are gone, P3). The files are kept for the next visit (`remember`).
 import { useCallback, useRef, useState } from 'react';
 import type { ParsedDataset } from '../../lib/fft/types';
-import { generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
+import type { BuiltinPresetId } from '../../lib/fft/data/presets';
 import { fixFor, openText, pairFiles, readProblem, type OpenUnit, type ReadFix } from '../../lib/fft/data/open';
 import { fftWaits } from '../../lib/fft/waits';
 import { readFileAsync, ReadFailed } from '../../lib/fft/worker/client';
 import { metaOf, type DatasetSource } from '../../lib/fft/state/doc';
 import type { FftStore } from '../../lib/fft/state/store';
 import type { ReadProblemView } from './setup/SetupPanel';
-import { presetMeta } from './session';
+import { dispatchOpen, loadPresetGen, presetMeta } from './session';
 import type { TFunc } from '../../lib/ui/i18n';
 
 export interface FftOpenDeps {
@@ -37,24 +37,36 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
     if (list.length === 0) return;
     keep(list);
     const [first, ...more] = list;
-    dispatch({ type: 'openDataset', meta: metaOf(first, source), more: more.map((d) => metaOf(d, source)) });
+    dispatchOpen(store, { type: 'openDataset', meta: metaOf(first, source), more: more.map((d) => metaOf(d, source)) });
     setParseError(null);
     remember(list);
-  }, [dispatch, keep, remember]);
+  }, [store, keep, remember]);
 
+  // X1b-1a: the example's generator is fetched on first use (lib/fft/data/presetGen.ts, off the first load); a second
+  // press while it comes selects the example the first one opened.
   const onLoadPreset = useCallback(
-    (id: BuiltinPresetId) => {
+    async (id: BuiltinPresetId) => {
       const pid = `preset-${id}`;
       setParseError(null);
-      if (store.getState().history.present.datasets.list.some((m) => m.id === pid)) {
+      const listed = () => store.getState().history.present.datasets.list.some((m) => m.id === pid);
+      if (!listed() && !dataRef.current.has(pid)) {
+        try {
+          const gen = await loadPresetGen();
+          if (!dataRef.current.has(pid)) dataRef.current.set(pid, gen(id));
+        } catch {
+          setParseError(t('fft.data.exampleFailed'));
+          return;
+        }
+      }
+      if (listed()) {
         dispatch({ type: 'selectDataset', id: pid });
         return;
       }
-      const ds = dataRef.current.get(pid) ?? generateBuiltinPreset(id);
+      const ds = dataRef.current.get(pid)!;
       keep([ds]);
-      dispatch({ type: 'openDataset', meta: presetMeta(ds, id) });
+      dispatchOpen(store, { type: 'openDataset', meta: presetMeta(ds, id) });
     },
-    [store, dispatch, keep, dataRef],
+    [store, dispatch, keep, dataRef, t],
   );
 
   const readUnits = useCallback(

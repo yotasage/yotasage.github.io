@@ -793,3 +793,8 @@
 .cursorStatus[hidden] {
   display: none;
 }
+
+/* X1b-1a: the stage's work under the start screen, without a box of its own (its parts stay the stage's flex items). */
+.contents {
+  display: contents;
+}

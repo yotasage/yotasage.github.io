@@ -15,9 +15,10 @@ import { IconGear, IconMoon, IconSearch, IconSun } from '../Plotter/PlotterIcons
  * plotter's: skip link, home link, the tool's name and the analysed dataset, the "Analyzer · Theory" tabs centred
  * (U7, D40: `tabs`, ./TheoryView.tsx's WorkspaceTabs; none on a phone, whose top bar holds them), and the site's theme,
  * language, command palette and settings controls. The left and right groups share the room left beside the tabs
- * equally, so the tabs sit in the middle while both fit (the dataset's name gives way first).
+ * equally, so the tabs sit in the middle while both fit (the dataset's name gives way first). X1b-1a: the Start button
+ * shows the start screen (the plotter's; over the work it offers Continue).
  */
-export default function FftTitleBar({ dataset, tabs }: { dataset?: string; tabs: ReactNode }) {
+export default function FftTitleBar({ dataset, tabs, onStart }: { dataset?: string; tabs: ReactNode; onStart: () => void }) {
   const { t, locale, toggleLocale } = useI18n();
   const { theme, setTheme, mounted } = useTheme();
   const { open: paletteOpen, openPalette } = useCommandPalette();
@@ -51,6 +52,9 @@ export default function FftTitleBar({ dataset, tabs }: { dataset?: string; tabs:
         </Link>
         <h1 className={shell.appTitle}>{t('fft.title')}</h1>
         {dataset ? <span className={shell.datasetName} title={dataset}>{dataset}</span> : null}
+        <button type="button" className={shell.titleBtn} onClick={onStart} title={t('fft.shell.startTitle')} data-testid="fft-start-button">
+          {t('fft.shell.start')}
+        </button>
       </div>
       {tabs}
       <div className={shell.titleRight}>

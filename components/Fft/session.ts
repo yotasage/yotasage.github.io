@@ -2,10 +2,11 @@
 // for the store; the samples the page needs go into its map by id.
 import { useCallback, useRef, useState } from 'react';
 import type { ParsedDataset, Setup } from '../../lib/fft/types';
-import { BUILTIN_PRESETS, generateBuiltinPreset, type BuiltinPresetId } from '../../lib/fft/data/presets';
+import { BUILTIN_PRESETS, type BuiltinPresetId } from '../../lib/fft/data/presets';
+import type * as PresetGen from '../../lib/fft/data/presetGen';
 import { createDefaultSetup } from '../../lib/fft/metrics/setupDefaults';
 import { metaOf, type FftDoc } from '../../lib/fft/state/doc';
-import { applyDocAction, type FftStore } from '../../lib/fft/state/store';
+import { applyDocAction, type DocAction, type FftStore } from '../../lib/fft/state/store';
 import { referencedDatasetIds } from '../../lib/fft/state/history';
 import { openFftKv, rememberDataset, type FftKv } from '../../lib/fft/state/storage';
 import { heldOnlyByWorker } from '../../lib/fft/worker/client';
@@ -15,6 +16,22 @@ import type { TFunc } from '../../lib/ui/i18n';
 
 export const presetMeta = (ds: ParsedDataset, id: BuiltinPresetId) => metaOf(ds, 'preset', id);
 
+/**
+ * X1b-1a: opens datasets as one undo entry; on an empty page (the start screen) the open is the page's start instead,
+ * with nothing to undo (as the example the page used to open with): Undo has no empty page to go back to, and the
+ * Start button shows the start screen again.
+ */
+export function dispatchOpen(store: FftStore, a: Extract<DocAction, { type: 'openDataset' }>): void {
+  const doc = store.getState().history.present;
+  store.dispatch(doc.datasets.list.length ? a : { type: 'load', doc: applyDocAction(doc, a) });
+}
+
+/** X1b-1a: an example's generator, off the first load (lib/fft/data/presetGen.ts), fetched when an example is made. */
+export type GenPreset = typeof PresetGen.generateBuiltinPreset;
+export const loadPresetGen = (): Promise<GenPreset> =>
+  // @ts-expect-error TS2835: no extension in import() (CLAUDE.md; components/Viewer3D/Viewer3D.tsx).
+  (import('../../lib/fft/data/presetGen') as Promise<typeof PresetGen>).then((m) => m.generateBuiltinPreset);
+
 /** The setup keys a link chose (those that differ from the defaults): they become the visitor's (D18). */
 function chosenKeys(setup: Partial<Setup>): (keyof Setup)[] {
   const base = createDefaultSetup() as unknown as Record<string, unknown>;
@@ -23,13 +40,15 @@ function chosenKeys(setup: Partial<Setup>): (keyof Setup)[] {
 }
 
 /**
- * The restored document: its kept files and the examples made again go into `map`; a dataset without samples is
- * taken out, and with none left the example (`fallback`) is opened.
+ * The restored document: its kept files and the examples made again (by `gen`, given when the session names one) go
+ * into `map`; a dataset without samples is taken out. X1b-1a: with none left the document has no dataset, and the
+ * page shows the start screen (it no longer opens the example).
  */
-export function restoredDoc(r: Restored, map: Map<string, ParsedDataset>, fallback: ParsedDataset): FftDoc {
+export function restoredDoc(r: Restored, map: Map<string, ParsedDataset>, gen: GenPreset | null): FftDoc {
   for (const [id, ds] of r.datasets) map.set(id, ds);
   for (const p of r.presets) {
-    const ds = generateBuiltinPreset(p.presetId);
+    if (!gen) break;
+    const ds = gen(p.presetId);
     map.set(p.id, ds.id === p.id ? ds : { ...ds, id: p.id });
   }
   let doc: FftDoc = r.state.history.present;
@@ -39,10 +58,6 @@ export function restoredDoc(r: Restored, map: Map<string, ParsedDataset>, fallba
     const d = doc.datasets;
     const activeId = d.activeId && ids.has(d.activeId) ? d.activeId : (usable[usable.length - 1]?.id ?? null);
     doc = { ...doc, datasets: { list: usable, activeId, compareIds: d.compareIds.filter((id) => ids.has(id)) } };
-  }
-  if (!doc.datasets.activeId) {
-    map.set(fallback.id, fallback);
-    doc = applyDocAction(doc, { type: 'openDataset', meta: presetMeta(fallback, 'adc-12bit') });
   }
   return doc;
 }
@@ -58,14 +73,15 @@ export function restoredNote(r: Restored, t: TFunc): string | null {
 /**
  * The document a `#s=` link gives (one entry, `fft.undo.link`): a link made with an example opens it, its setup's
  * chosen fields become the visitor's; the note says which data the link meant (a link holds no samples). U8d-2a:
- * `fromLink` is lib/fft/state/link.ts `docFromLink` (that module is off the first load, ./useFftSession).
+ * `fromLink` is lib/fft/state/link.ts `docFromLink` (that module is off the first load, ./useFftSession); X1b-1a: `gen`
+ * makes the example (given when the link names one).
  */
-export function linkDoc(base: FftDoc, link: DecodedLink, map: Map<string, ParsedDataset>, t: TFunc, fromLink: typeof docFromLink): { doc: FftDoc; note: string | null } {
+export function linkDoc(base: FftDoc, link: DecodedLink, map: Map<string, ParsedDataset>, t: TFunc, fromLink: typeof docFromLink, gen: GenPreset | null): { doc: FftDoc; note: string | null } {
   const notes: string[] = [];
-  if (link.data && 'preset' in link.data) {
+  if (link.data && 'preset' in link.data && (gen || map.has(`preset-${link.data.preset}`))) {
     const id = link.data.preset;
     const pid = `preset-${id}`;
-    const ds = map.get(pid) ?? generateBuiltinPreset(id);
+    const ds = map.get(pid) ?? gen!(id);
     map.set(pid, ds);
     base = applyDocAction(base, base.datasets.list.some((m) => m.id === pid) ? { type: 'selectDataset', id: pid } : { type: 'openDataset', meta: presetMeta(ds, id) });
     notes.push(t('fft.link.preset', { name: BUILTIN_PRESETS.some((b) => b.id === id) ? t(`fft.preset.${id}`) : id }));

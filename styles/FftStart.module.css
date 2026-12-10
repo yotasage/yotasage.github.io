@@ -1,0 +1,155 @@
+/* X1b-1a: the FFT tool's start screen (components/Fft/start/StartScreen.tsx, ux.md §6), over the stage; after the
+   plotter's PlotterStart.module.css. Only --pl-* tokens (check-tokens.mjs). Every control is at least 40 px tall, so it
+   works by touch (the plotter's F26 rule). Loaded with the start screen's chunk only. */
+
+.start {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--pl-bg);
+  color: var(--pl-ink);
+  font-size: var(--pl-text-m);
+  line-height: var(--pl-text-m-line);
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-3);
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: var(--pl-space-3) var(--pl-space-3) var(--pl-space-4);
+  box-sizing: border-box;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--pl-text-head);
+  font-weight: 600;
+}
+
+.continue,
+.drop,
+.section {
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-pop);
+  background: var(--pl-panel);
+}
+
+.continue {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 56px;
+  padding: var(--pl-space-2) var(--pl-space-3);
+  border-color: var(--pl-accent);
+  background: linear-gradient(var(--pl-accent-soft), var(--pl-accent-soft)), var(--pl-panel);
+  color: var(--pl-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.continue:hover { background: var(--pl-well-hover); }
+.continueHead { font-size: var(--pl-text-head); font-weight: 600; }
+.continueNote { color: var(--pl-ink-2); font-size: var(--pl-text-s); overflow-wrap: anywhere; }
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--pl-space-2);
+  padding: var(--pl-space-4) var(--pl-space-3);
+  border: 2px dashed var(--pl-line-strong);
+  text-align: center;
+}
+.drop[data-dragging] { border-color: var(--pl-accent); background: var(--pl-accent-soft); }
+.dropHead { margin: 0; font-size: var(--pl-text-head); font-weight: 600; }
+.dropActions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--pl-space-2); }
+.file { display: none; }
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pl-space-1);
+  min-height: 40px;
+  padding: 0 var(--pl-space-3);
+  border-radius: var(--pl-radius-ctrl);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.primary { border: 1px solid var(--pl-accent); background: var(--pl-accent); color: var(--pl-accent-ink); }
+.primary:hover { border-color: var(--pl-ink); }
+.secondary { border: 1px solid var(--pl-line-strong); background: var(--pl-panel-raised); color: var(--pl-ink); }
+.secondary:hover { background: var(--pl-well-hover); }
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  padding: var(--pl-space-2) var(--pl-space-3) var(--pl-space-3);
+}
+.sectionTitle { margin: 0; font-size: var(--pl-text-head); font-weight: 600; }
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--pl-space-2);
+  margin: var(--pl-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cards > li { display: flex; min-width: 0; }
+.card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  min-height: 40px;
+  padding: var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.card:hover { border-color: var(--pl-line-strong); background: var(--pl-well-hover); }
+.thumb {
+  display: block;
+  width: 100%;
+  height: 56px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-canvas);
+}
+.thumbFill { fill: var(--pl-accent-soft); stroke: none; }
+.thumbLine { fill: none; stroke: var(--pl-accent); stroke-width: 1.25; stroke-linejoin: round; }
+.cardName { font-weight: 600; }
+.cardTip { color: var(--pl-ink-2); font-size: var(--pl-text-s); }
+
+.continue:focus-visible,
+.primary:focus-visible,
+.secondary:focus-visible,
+.card:focus-visible,
+.title:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+.quiet { margin: 0; color: var(--pl-ink-2); font-size: var(--pl-text-s); overflow-wrap: anywhere; }
+.privacy { margin: 0; color: var(--pl-ink); font-size: var(--pl-text-s); font-weight: 500; }
+
+@media (max-width: 767px) {
+  .inner { padding: var(--pl-space-2); gap: var(--pl-space-2); }
+  .drop { padding: var(--pl-space-3) var(--pl-space-2); }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}

@@ -4,7 +4,7 @@
 // prefixes (P12: kHz/MHz on X, dBFS on Y with no prefix); the hover reads the tone's bin on the coherent example; a
 // spectrum shown before the scene's chunk says so in words; and on a warm cache the chunk delays the first spectrum by
 // no more than 100 ms.
-import { check, closeArea, idle, openArea, pick, stored, waitFor, ROUTE } from './ui-lib.mjs';
+import { check, closeArea, idle, openArea, pick, startExample, stored, waitFor, ROUTE } from './ui-lib.mjs';
 
 const A = 'scene';
 const plotData = (page) => page.evaluate(() => ({ ...document.querySelector('[data-testid=fft-plot]').dataset }));
@@ -151,6 +151,8 @@ async function firstDraw(browser, base) {
       if (i === 0) await page.goto(base + ROUTE, { waitUntil: 'load', timeout: 60_000 });
       else await page.reload({ waitUntil: 'load', timeout: 60_000 });
       await idle(page, 30_000);
+      // X1b-1a: the first visit shows the start screen; its 12-bit ADC card (the reloads restore that session).
+      if (i === 0) await startExample(page);
       times.push(await page.evaluate(() => ({ ...window.__sc })));
     }
     const warm = times.slice(1).map((t) => t.ready - t.appear);
@@ -175,6 +177,7 @@ async function firstDraw(browser, base) {
     });
     await page.goto(base + ROUTE, { waitUntil: 'load', timeout: 60_000 });
     await idle(page, 30_000);
+    await startExample(page);
     const t = await page.evaluate(() => ({ ...window.__sc }));
     check(A, 'a spectrum shown before the scene says "Drawing the plot…" until it is drawn',
       t.busy === 'Drawing the plot…' && t.ready > t.appear + 150, `waited ${(t.ready - t.appear).toFixed(0)} ms; words "${t.busy}"`);

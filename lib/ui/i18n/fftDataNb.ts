@@ -4,6 +4,7 @@ import type { en } from './fftData';
 export const nb: Record<keyof typeof en, string> = {
   'fft.data.formats': 'Slipp filer her eller klikk for å velge: CSV og tekst, WAV, .npy og .npz, SPICE .raw (LTspice, ngspice), JSON, oscilloskopfiler (Rohde & Schwarz RTB-par, Keysight, Rigol, Tektronix, LeCroy), MATLAB, HDF5, TDMS, Parquet med flere. Flere om gangen; en topptekst og datafilen dens leses sammen.',
   'fft.data.pasted': 'Limt inn',
+  'fft.data.exampleFailed': 'Eksempelet kunne ikke lastes. Sjekk tilkoblingen og prøv igjen.',
   'fft.data.err.lineColumns': '{file}, linje {line}, kolonne {column}: {expected} felt var ventet, {found} funnet.',
   'fft.data.err.lineNumber': '{file}, linje {line}, kolonne {column}: ingenting på denne linjen kan leses som et tall.',
   'fft.data.err.format.unsupported': '{file} ser ut som en {format}-fil, som ikke kan leses her ennå.',

@@ -4,24 +4,26 @@
 // file reads only the datasets and the signal's kind from the store and holds the result and the notes. U1c-3a (D22):
 // Compare is the dock's Compare tab and overlays on the one plot, no longer a workspace. U1c-3b (D22): the examples are
 // in the Datasets section only. U7 (D40): Theory is a tab in the title bar ("Analyzer · Theory") with a full-width view
-// over the analyzer (./theoryTab.tsx, ./TheoryView.tsx), also opened from each metric's "i".
+// over the analyzer (./theoryTab.tsx, ./TheoryView.tsx), also opened from each metric's "i". X1b-1a (ux.md §6): the page
+// starts with no dataset; with none (a first visit, or a session with nothing left) the stage shows the start screen
+// (./start/StartScreen.tsx, lazy), which the title bar's Start button also shows over the work (Continue, Escape).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
-import type { AnalysisResult, ParsedDataset } from '../../lib/fft/types';
-import { generateBuiltinPreset } from '../../lib/fft/data/presets';
+import type { AnalysisResult } from '../../lib/fft/types';
 import { defaultDoc } from '../../lib/fft/state/doc';
-import { applyDocAction, createFftState, createFftStore, type FftState } from '../../lib/fft/state/store';
+import { createFftState, createFftStore, type FftState } from '../../lib/fft/state/store';
 import { useFftStore } from '../../lib/fft/state/useFftStore';
 import { analysisSummary } from '../../lib/fft/layout';
 import SetupPanel from './setup/SetupPanel';
 import { expandSetupSection } from './setup/Section';
+import { PASTE_OPEN } from './setup/DatasetsSection';
 import { flashWhen } from './flashRow';
 import ResultsAndChecks from './ResultsAndChecks';
 import { FftStoreContext } from './fftStore';
 import { CompareSlot, Note, PlotSlot } from './slots';
 import CursorReadout from './CursorReadout';
 import MarkersTab from './MarkersTab';
-import { presetMeta, useKeptFiles } from './session';
+import { useKeptFiles } from './session';
 import { useI18n } from '../../lib/ui/i18n';
 import { useTheoryTab } from './theoryTab';
 import { FftWaitBar } from './FftWait';
@@ -32,12 +34,14 @@ import { useSavedSetups } from './useSavedSetups';
 import { useFftOpen } from './useFftOpen';
 import { useFftReceive } from './useFftReceive';
 import { preloadSceneWhenIdle } from './useScene';
-import { HeadlineStrip, LostNotice, preloadHeadlineStrip, StripSlot, TheoryView } from './lazy';
+import { HeadlineStrip, LostNotice, preloadHeadlineStrip, preloadStartScreen, StartScreen, StripSlot, TheoryView } from './lazy';
 import { AnalysisRunner, useCompareResults } from './useFftAnalysis';
 import type { DockHost } from './dock';
 import { CoherentOverlay, useCoherent } from './useCoherent';
 import { useCommitCount } from './commitCount';
 import { loadStrip } from '../../lib/fft/strip';
+import { FFT_STORAGE_KEYS } from '../../lib/fft/state/session';
+import type { BuiltinPresetId } from '../../lib/fft/data/presets';
 import styles from '../../styles/Fft.module.css';
 
 export interface FftToolProps {
@@ -45,10 +49,9 @@ export interface FftToolProps {
   references: BibEntry[];
 }
 
-/** The first state: the 12-bit ADC example open, its setup and signal (D18), no history; U4d-1: the visitor's strip. */
-function initialState(ds: ParsedDataset): FftState {
-  const doc = { ...defaultDoc(), strip: loadStrip(typeof localStorage === 'undefined' ? null : localStorage) };
-  return createFftState({ doc: applyDocAction(doc, { type: 'openDataset', meta: presetMeta(ds, 'adc-12bit') }) });
+/** The first state: no dataset (X1b-1a: the start screen), the default setup, no history; U4d-1: the visitor's strip. */
+function initialState(): FftState {
+  return createFftState({ doc: { ...defaultDoc(), strip: loadStrip(typeof localStorage === 'undefined' ? null : localStorage) } });
 }
 
 const NO_METRICS: AnalysisResult['metrics'] = [];
@@ -56,6 +59,15 @@ const selectKind = (s: FftState) => s.history.present.signal.kind;
 const selectCompareOn = (s: FftState) => s.history.present.plot.compare;
 const selectStripCollapsed = (s: FftState) => !!s.history.present.strip.collapsed;
 const selectStripRef = (s: FftState) => !!s.history.present.strip.reference;
+
+/** X1b-1a: a saved session to restore (else the page will be empty and the start screen's chunk is fetched at once). */
+function hasSession(): boolean {
+  try {
+    return !!window.localStorage.getItem(FFT_STORAGE_KEYS.session);
+  } catch {
+    return false;
+  }
+}
 
 /**
  * U4c-1 (P2, D37): the f₀ row's coherence line points at the coherence home: Data & Setup opens, the Record section
@@ -72,12 +84,13 @@ export default function FftTool({ references }: FftToolProps) {
   useCommitCount('FftTool');
   // U2a-3a: the plot's scene chunk, fetched when the page is idle after its first paint.
   // U4d-1: the headline strip's chunk is fetched at once (the first result draws it), the scene's when idle.
+  // X1b-1a: the start screen's chunk at once when there is no session to restore.
   useEffect(() => {
+    if (!hasSession()) preloadStartScreen();
     preloadHeadlineStrip();
     return preloadSceneWhenIdle();
   }, []);
-  const initialDs = useMemo(() => generateBuiltinPreset('adc-12bit'), []);
-  const store = useMemo(() => createFftStore(initialState(initialDs)), [initialDs]);
+  const store = useMemo(() => createFftStore(initialState()), []);
   const kind = useFftStore(store, selectKind);
   const compareOn = useFftStore(store, selectCompareOn);
   const stripCollapsed = useFftStore(store, selectStripCollapsed);
@@ -88,11 +101,11 @@ export default function FftTool({ references }: FftToolProps) {
   const onOpenCompare = useCallback(() => dockRef.current?.show('compare'), []);
   // U7 (D40): the Theory tab (null while the Analyzer shows): the metric whose part it shows (or null, the top).
   const { theory, open: openTheory, close: closeTheory, onOpenTheory, onTab } = useTheoryTab(store);
-  const { dataRef, keep, bump, listNow, datasets, activeDs, compareIds } = useFftData(store, initialDs);
+  const { dataRef, keep, bump, listNow, datasets, activeDs, compareIds } = useFftData(store);
   const { kv, remember, notKept, setNotKept, storageFull, setStorageFull } = useKeptFiles(store);
   const presets = useSavedSetups(store, t);
   const { ready, restored, saved, sessionNote, setSessionNote, linkNote, setLinkNote } = useFftSession({
-    store, dataRef, bump, initialDs, kv, setStorageFull, onOpenCompare, onOpenTheory, t,
+    store, dataRef, bump, kv, setStorageFull, onOpenCompare, onOpenTheory, t,
   });
   const open = useFftOpen({ store, dataRef, keep, remember, restored, t });
   const { received, sends } = useFftReceive({ store, restored, listNow, keep, remember, setParseError: open.setParseError, t });
@@ -108,7 +121,29 @@ export default function FftTool({ references }: FftToolProps) {
   // U1c-3a: the other datasets are analysed while the overlays are on or the Compare dock tab is seen.
   const [compareSeen, setCompareSeen] = useState(false);
   const compare = useCompareResults(compareOn || compareSeen || stripRef, datasets, compareIds, activeId, result);
-  const { lost, setLost } = useWorkerLost(store, listNow, keep);
+  const { lost, setLost } = useWorkerLost(store, listNow);
+
+  // X1b-1a: the start screen, on an empty page or asked for by the Start button over the work (no forced mode: Continue
+  // or Escape goes back, and opening anything from it ends it).
+  const [asked, setAsked] = useState(false);
+  const empty = ready && datasets.length === 0;
+  const startShown = empty || asked;
+  useEffect(() => setAsked(false), [activeId]);
+  useEffect(() => {
+    if (datasets.length === 0) setResult(null);
+  }, [datasets.length]);
+  const hostsRef = useRef<{ showSetup: () => void } | null>(null);
+  const onContinue = useCallback(() => setAsked(false), []);
+  const onStartExample = useCallback(async (id: BuiltinPresetId) => {
+    await open.onLoadPreset(id);
+    setAsked(false);
+  }, [open]);
+  const onStartFiles = useCallback((files: File[]) => void open.onUploadFiles(files), [open]);
+  const onStartPaste = useCallback(() => {
+    hostsRef.current?.showSetup();
+    expandSetupSection('datasets');
+    window.dispatchEvent(new Event(PASTE_OPEN));
+  }, []);
 
   const dismiss = t('fft.wait.dismiss');
   // data-* on the shell: the analysis shown, for the harness (O1d-1: a received record against the same file opened here).
@@ -130,6 +165,7 @@ export default function FftTool({ references }: FftToolProps) {
     estimator: result?.setup.estimator,
     window: result?.setup.window,
     analysing: analysing || !ready ? '1' : '0',
+    start: startShown ? '1' : '0',
   };
   return (
     <FftStoreContext.Provider value={store}>
@@ -179,6 +215,7 @@ export default function FftTool({ references }: FftToolProps) {
       }
       regions={(hosts) => {
         dockRef.current = hosts.dock;
+        hostsRef.current = hosts;
         return {
         left: (
           <SetupPanel
@@ -199,6 +236,8 @@ export default function FftTool({ references }: FftToolProps) {
         ),
         stage: (
           <>
+            {/* X1b-1a: the work under the start screen keeps its place and state, inert while the screen shows. */}
+            <div className={styles.contents} inert={startShown || undefined} data-stage-work="">
             {result && (
               <StripSlot collapsed={stripCollapsed}>
                 <HeadlineStrip store={store} result={result} hosts={hosts} rows={compare.rows} />
@@ -206,7 +245,7 @@ export default function FftTool({ references }: FftToolProps) {
             )}
             {result ? (
               <PlotSlot store={store} result={result} references={references} hosts={hosts} overlays={compare.overlays} />
-            ) : (
+            ) : datasets.length === 0 ? null : (
               <div className={styles.firstWait} aria-busy="true" data-testid="fft-first">
                 {t('fft.wait.first')}
               </div>
@@ -214,6 +253,16 @@ export default function FftTool({ references }: FftToolProps) {
             <CompareSlot dock={hosts.dock} rows={compare.rows} onSeen={setCompareSeen} />
             {result && <CursorReadout store={store} result={result} readout={hosts.readout} dock={hosts.dock} />}
             {result && <MarkersTab store={store} result={result} readout={hosts.readout} dock={hosts.dock} />}
+            </div>
+            {startShown && (
+              <StartScreen
+                session={empty ? null : (activeDs?.name ?? '')}
+                onContinue={onContinue}
+                onFiles={onStartFiles}
+                onPaste={onStartPaste}
+                onExample={onStartExample}
+              />
+            )}
           </>
         ),
         right: result ? (
@@ -233,6 +282,7 @@ export default function FftTool({ references }: FftToolProps) {
         };
       }}
       onTab={onTab}
+      onStart={() => setAsked(true)}
       theory={theory && <TheoryView references={references} metrics={result?.metrics ?? NO_METRICS} theory={theory} onBack={closeTheory} />}
     />
     </FftStoreContext.Provider>

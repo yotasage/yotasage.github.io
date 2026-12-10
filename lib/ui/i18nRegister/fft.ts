@@ -2,7 +2,8 @@
 // With "module": "node16" our own files need the `@ts-expect-error` on `import()` (CLAUDE.md). The figure's English
 // words load with the plot's scene (./fftFigure.ts, U2a-3b), the headline strip's own words with the strip's chunk
 // (components/Fft/HeadlineStrip.tsx, U4d-1); U6a-1: the coherent dialog's, the Window tab's, the Compare tab's and the
-// Theory's with their chunks (./fftCoh.ts, ./fftWin.ts, ./fftCompare.ts, ./fftTheory.ts).
+// Theory's with their chunks (./fftCoh.ts, ./fftWin.ts, ./fftCompare.ts, ./fftTheory.ts); X1b-1a: the start screen's
+// (./fftStart.ts).
 import { en as fftEn } from '../i18n/fft';
 import { en as fftWaitsEn } from '../i18n/fftWaits';
 import { en as fftDataEn } from '../i18n/fftData';
@@ -34,6 +35,7 @@ import type * as FftPlotNb from '../i18n/fftPlotNb';
 import type * as FftCompareNb from '../i18n/fftCompareNb';
 import type * as FftTheoryNb from '../i18n/fftTheoryNb';
 import type * as FftTheoryMetricsNb from '../i18n/fftTheoryMetricsNb';
+import type * as FftStartNb from '../i18n/fftStartNb';
 import { registerI18n, registerI18nNbLoader } from '../i18nCore';
 
 registerI18n(fftEn, {});
@@ -88,5 +90,7 @@ registerI18nNbLoader(() =>
     import('../i18n/fftTheoryNb') as Promise<typeof FftTheoryNb>,
     // @ts-expect-error TS2835, see above.
     import('../i18n/fftTheoryMetricsNb') as Promise<typeof FftTheoryMetricsNb>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/fftStartNb') as Promise<typeof FftStartNb>,
   ]).then((mods) => mods.map((m) => m.nb)),
 );

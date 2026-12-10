@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { strFromU8, unzipSync } from 'fflate';
 
 import { analyzeDataset, createDefaultSetup, runAnalysis } from '../metrics/analyze';
-import { generateBuiltinPreset } from '../data/presets';
+import { generateBuiltinPreset } from '../data/presetGen';
 import { defaultSetupFor, defaultSignalFor, metaOf, type FftNote } from '../state/doc';
 import { mplText } from '../../plotter/escape';
 import type { AnalysisResult } from '../types';

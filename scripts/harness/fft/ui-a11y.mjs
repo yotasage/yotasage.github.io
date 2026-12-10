@@ -23,7 +23,7 @@
 
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { check, closeArea, idle, note, openArea, record, ROUTE, SHELL, stored, waitFor } from './ui-lib.mjs';
+import { check, closeArea, idle, note, openArea, record, ROUTE, SHELL, startExample, stored, waitFor } from './ui-lib.mjs';
 import { BUILT, fixtures, frames, jsClick, LANES, STATES, WORDS } from './shots-states.mjs';
 import { CONDITIONS, controlsInPage, deskInventory, expandSections } from './ui-onehome.mjs';
 import { collapsedWithLimits, contrastByPair, installColour, limitMarks, ringMeasure, ringOf, withLimits } from './ui-contrast.mjs';
@@ -146,7 +146,10 @@ async function scan(browser, base, state, [width, height], theme, lang, extra) {
     await page.goto(base + ROUTE, { waitUntil: 'load', timeout: 60_000 });
     if (!(await idle(page, 30_000))) throw new Error('the first analysis did not end');
     await page.waitForFunction((l) => document.documentElement.lang === l, lang, { timeout: 10_000 });
-    if (extra) await EXTRA[state].run(page);
+    if (extra) {
+      await startExample(page); // X1b-1a: the extra states are on the 12-bit ADC example
+      await EXTRA[state].run(page);
+    }
     else {
       await STATES[state].run(page, WORDS[lang]);
       // As shots.mjs: a sheet opened to set a field is closed again (Compare keeps the dock's).

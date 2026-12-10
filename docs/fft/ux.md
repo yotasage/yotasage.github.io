@@ -98,6 +98,14 @@ The plotter's §5–§6: drop anywhere on the page, Ctrl+O, Ctrl+V (pasted text 
 recent files with spectrum thumbnails, the examples; RTB pairs by dropping both files or picking the missing one from
 the error card. Errors name the file, line and column and offer the fixes the plotter's readers offer.
 
+As built in X1b-1a ([notes-X1b-1a.md](notes-X1b-1a.md)): a first visit (no session) shows the start screen in the stage
+and analyses nothing; a returning visitor's session opens as before. Its order: Continue (only over the work), the drop
+zone (a drop on the screen itself; anywhere on the page is X1b-2) with **Open files…** and **Paste data** (which opens
+Data & Setup's paste text box; reading the clipboard and Ctrl+V are X1b-2), the recent files' place (X1b-1b), the six
+examples as cards with their spectra's thumbnails (12-bit ADC first, one click analyses one), the formats in one line,
+"Files stay on this device". The title bar's **Start** shows it over the work; Continue or Escape goes back unchanged.
+An open from an empty page is the page's start, not an undo entry (Undo has no empty page to go back to; Start does).
+
 ## 7. Touch (U5)
 
 The plotter's §10: two fingers pan and pinch (axis-locked within 20°), one finger the active tool, long press places

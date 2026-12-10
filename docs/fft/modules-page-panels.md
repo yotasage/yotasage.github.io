@@ -85,7 +85,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   U7 (B-JS): PhoneTopBar, PhoneNav and SheetHead (below 768 px only) and LostNotice; `FftLazyLoading` after 150 ms (`fft-lazy-loading`).
   U4d-1: `HeadlineStrip` (fetched at start by `preloadHeadlineStrip`, drawn with the first result; an empty `.hold` band of
   the strip's height until then) and `StripPopover` (on first use). U4d-2a: `StripSlot` (no box of its own; FftTool marks it
-  `data-collapsed` so the `.hold` is the thin bar's height when the stored strip is collapsed).
+  `data-collapsed` so the `.hold` is the thin bar's height when the stored strip is collapsed). X1b-1a: `StartScreen`
+  (./start/StartScreen.tsx) and `preloadStartScreen` (FftTool, at mount when no session is stored).
 - [HeadlineStrip.tsx](../../components/Fft/HeadlineStrip.tsx) (U4d-1, D38, [notes-U4d-1.md](notes-U4d-1.md)): the headline
   strip `fft-strip` (`data-preset`) at the top of the stage above the plot (FftTool's stage region): the row
   `fft-strip-row` (`data-many` from seven tiles: smaller values; U7b: `data-tight` with `data-need` on a desk when the

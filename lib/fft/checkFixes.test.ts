@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 
 import { analyzeDataset } from './metrics/analyze';
 import { datasetFromColumns } from './data/signal';
-import { generateBuiltinPreset, type BuiltinPresetId } from './data/presets';
+import { generateBuiltinPreset } from './data/presetGen';
+import type { BuiltinPresetId } from './data/presets';
 import { defaultDoc, defaultSetupFor, defaultSignalFor, metaOf } from './state/doc';
 import type { ParsedDataset, Setup, SignalDef } from './types';
 import { checkFix, checkFixes, coherentN, snapN, type FixId } from './checkFixes';

@@ -7,7 +7,7 @@ import * as importedWindows from '../../../lib/dsp/windows.ts';
 import * as importedFacts from '../../../lib/dsp/windowFacts.ts';
 import * as importedHarmonics from '../../../lib/plotter/harmonics.ts';
 import * as importedSliced from '../../../lib/plotter/worker/sliced.ts';
-import * as importedPresets from '../../../lib/fft/data/presets.ts';
+import * as importedPresets from '../../../lib/fft/data/presetGen.ts';
 import { FIXTURES, fixture, makeTwoToneNoise, stamp, FS_PP } from './fixtures/families.mjs';
 import { guard, loadRef, rel, row, unwrap } from './lib.mjs';
 

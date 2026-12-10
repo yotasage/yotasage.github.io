@@ -24,7 +24,7 @@ export const en = {
   'fft.wait.cancel': 'Cancel',
   'fft.wait.cancelTip': 'Cancel {what}',
   // P1b: before the first result, and when the analysis worker stops.
-  'fft.wait.first': 'Analysing the example…',
+  'fft.wait.first': 'Analysing…',
   'fft.wait.lost': 'The analysis stopped unexpectedly, and {list} went with it: open the file again to analyse it.',
   'fft.wait.lostMany': 'The analysis stopped unexpectedly, and {n} files went with it ({list}): open them again to analyse them.',
   'fft.wait.lostSent': 'Traces sent from the plotter cannot be opened here: send them again.',

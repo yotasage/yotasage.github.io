@@ -1,6 +1,9 @@
 // U1c-1: the FFT tool's words for the studio shell (title bar, toolbar row, panels, splitters, dock, status line).
 export const en = {
   'fft.shell.left': 'Data & Setup',
+  // X1b-1a: the title bar's Start button (the start screen over the work; Continue or Escape goes back).
+  'fft.shell.start': 'Start',
+  'fft.shell.startTitle': 'Start screen: open a file, paste data or an example',
   'fft.shell.right': 'Results',
   'fft.shell.dock': 'Dock: harmonics, spurs, window figures, Compare and cursors',
   'fft.shell.toolbar': 'Plot toolbar',

@@ -7,7 +7,7 @@ import { computeWindowMetrics } from './dsp/windowMetrics';
 import { computeWelchSpectrum, computeWindowedSpectrum } from './dsp/spectrum';
 import { analyseTimeGrid, resampleSignal } from './data/timegrid';
 import { openFile } from './data/open';
-import { generateBuiltinPreset } from './data/presets';
+import { generateBuiltinPreset } from './data/presetGen';
 import { foldFrequency } from '../dsp/tone';
 import { analyzeDataset, createDefaultSetup } from './metrics/analyze';
 import { pyStringLiteral, sanitizeCsvCell } from './export/escape';

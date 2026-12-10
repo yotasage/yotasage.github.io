@@ -151,7 +151,8 @@ function HeadlineStrip({ store, result, hosts, rows }: Props) {
   // them; Escape gives the plot back unless a panel or menu that has the focus closes first.
   useEffect(() => {
     const root = rootRef.current;
-    const stage = root?.closest('[data-testid=fft-stage]');
+    // X1b-1a: the stage's work is in FftTool's `data-stage-work` box (under the start screen).
+    const stage = root?.closest('[data-stage-work]') ?? root?.closest('[data-testid=fft-stage]');
     if (!meter || !root || !stage) return undefined;
     const others = [...stage.children].filter((c): c is HTMLElement => c instanceof HTMLElement && !c.contains(root));
     for (const o of others) o.inert = true;

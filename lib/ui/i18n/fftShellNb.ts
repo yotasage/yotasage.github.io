@@ -3,6 +3,8 @@ import type { en } from './fftShell';
 
 export const nb: Record<keyof typeof en, string> = {
   'fft.shell.left': 'Data og oppsett',
+  'fft.shell.start': 'Start',
+  'fft.shell.startTitle': 'Startside: åpne en fil, lim inn data eller et eksempel',
   'fft.shell.right': 'Resultater',
   'fft.shell.dock': 'Dokk: harmoniske, spuriøse, vindustall, Sammenlign og markørlinjer',
   'fft.shell.toolbar': 'Verktøylinje for plottet',

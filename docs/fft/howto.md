@@ -3,6 +3,17 @@
 How to use the tool's parts, in the visitor's words. The whole guide comes with the release step (R1); this page
 starts with the notes on the plot (U8d-2b).
 
+## Starting
+
+The first time you open the tool it shows the start screen. **Open files…** picks files (or drop them on the dashed
+box), **Paste data** opens a box in Data & Setup for numbers copied from a spreadsheet or a text file, and each example
+card opens a synthetic signal with a known answer and analyses it at once. The line under the cards lists the files the
+tool reads. Your files are read in this browser and never leave your device.
+
+When you come back, your last session opens as you left it. **Start** in the title bar shows the start screen again
+over your work: **Continue where you left off** (or Escape) takes you back to it as it was, and opening something from
+the start screen keeps your settings.
+
 ## Notes on the plot
 
 You can write on the plot: a text note, or an arrow pointing at something with a label at its other end.

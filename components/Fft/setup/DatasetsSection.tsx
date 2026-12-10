@@ -3,7 +3,7 @@
 // notes. U1c-3a: an opened dataset is a Compare row; whether it is shown on the plot is chosen in the Compare dock tab.
 // U1c-3b (D22, P3): the starter waveforms are the examples' one home (the Examples workspace went), each described in
 // its tooltip; X1's start screen adds their pictures.
-import { useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useI18n } from '../../../lib/ui/i18n';
 import type { TranslationKey } from '../../../lib/ui/translations';
 import type { ParsedDataset } from '../../../lib/fft/types';
@@ -33,6 +33,9 @@ export interface DatasetsSectionProps {
 
 const selectDatasetsDoc = (st: FftState) => st.history.present.datasets;
 
+/** X1b-1a: the window event that opens the paste text box and focuses it (the start screen's Paste data, FftTool). */
+export const PASTE_OPEN = 'fft-paste-open';
+
 export default function DatasetsSection({ datasets, parseError, readProblems, onSelectDataset, onUploadFiles, onPasteText, onLoadPreset }: DatasetsSectionProps) {
   const { t } = useI18n();
   const store = useStore();
@@ -42,6 +45,19 @@ export default function DatasetsSection({ datasets, parseError, readProblems, on
   const [dragging, setDragging] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
+  const pasteRef = useRef<HTMLTextAreaElement>(null);
+  const [pasteAsk, setPasteAsk] = useState(0);
+  useEffect(() => {
+    const ask = () => {
+      setPasteOpen(true);
+      setPasteAsk((n) => n + 1);
+    };
+    window.addEventListener(PASTE_OPEN, ask);
+    return () => window.removeEventListener(PASTE_OPEN, ask);
+  }, []);
+  useEffect(() => {
+    if (pasteAsk) pasteRef.current?.focus();
+  }, [pasteAsk]);
 
   const activeId = (doc.activeId && datasets.some((d) => d.id === doc.activeId) ? doc.activeId : datasets[0]?.id) ?? '';
   const active = datasets.find((d) => d.id === activeId);
@@ -100,6 +116,7 @@ export default function DatasetsSection({ datasets, parseError, readProblems, on
       {pasteOpen && (
         <>
           <textarea
+            ref={pasteRef}
             className={s.textarea}
             placeholder={t('fft.data.pastePlaceholder')}
             value={pasteText}

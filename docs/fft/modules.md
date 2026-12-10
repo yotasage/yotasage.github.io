@@ -153,9 +153,9 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   budget)` (adds, or replaces the newest received; the oldest go past the byte budget), `siText`, `ReceivedKind`
   (`none` | `decimated` | `resampled` | `resampledDecimated`), `HandoffNote`, `handoffNote(p)` (the `fft.received`
   note), `pause()`.
-- [data/presets.ts](../../lib/fft/data/presets.ts) (11.0): the six built-in signals, seeded (Mulberry32):
-  `BuiltinPresetId`, `BuiltinPresetMeta`, `BUILTIN_PRESETS` (coherent 12-bit ADC (diff), non-coherent audio, SPICE
-  variable step, second-order ΔΣ, two-tone IMD3, 4-channel interleaved), `generateBuiltinPreset(id)`.
+- [data/presets.ts](../../lib/fft/data/presets.ts) (1.7): the six built-in signals' `BuiltinPresetId`, `BuiltinPresetMeta`,
+  `BUILTIN_PRESETS` (12-bit ADC, non-coherent audio, SPICE var-step, ΔΣ, two-tone, 4-ch interleaved); X1b-1a: the
+  seeded (Mulberry32) `generateBuiltinPreset(id)` is [data/presetGen.ts](../../lib/fft/data/presetGen.ts) (10.0), off the first load.
 - [data/timegrid.ts](../../lib/fft/data/timegrid.ts) (14.2): `analyseTimeGrid(time)` (uniform, uniform with gaps,
   non-uniform, none), `timeGridOf` (kept per time array), `RESAMPLE_MAX_SAMPLES` (the byte budget over four columns),
   `ANTI_ALIAS_MAX_FACTOR` (64), `antiAliasFactor`, `resampleSignal(t, y, method, fs, max, dtMedian)` (linear or

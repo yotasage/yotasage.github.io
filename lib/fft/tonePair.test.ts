@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { analyzeDataset } from './metrics/analyze';
-import { generateBuiltinPreset } from './data/presets';
+import { generateBuiltinPreset } from './data/presetGen';
 import { defaultSetupFor, defaultSignalFor, metaOf } from './state/doc';
 import { buildFftFigure, type FftView } from './plot/figure';
 import { tileName, tileView } from './stripView';

@@ -24,7 +24,7 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.wait.moreTip': 'Pågår også: {list}',
   'fft.wait.cancel': 'Avbryt',
   'fft.wait.cancelTip': 'Avbryt {what}',
-  'fft.wait.first': 'Analyserer eksempelet …',
+  'fft.wait.first': 'Analyserer …',
   'fft.wait.lost': 'Analysen stoppet uventet, og {list} forsvant med den: åpne filen igjen for å analysere den.',
   'fft.wait.lostMany': 'Analysen stoppet uventet, og {n} filer forsvant med den ({list}): åpne dem igjen for å analysere dem.',
   'fft.wait.lostSent': 'Kurver sendt fra plotteren kan ikke åpnes her: send dem på nytt.',

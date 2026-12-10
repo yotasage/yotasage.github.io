@@ -23,6 +23,7 @@ import type * as FftPhoneModule from './FftPhone';
 import type LostNoticeComponent from './LostNotice';
 import type MarkersTableComponent from './MarkersTable';
 import type * as NotesModule from './notes/NotesLayer';
+import type StartScreenComponent from './start/StartScreen';
 import { fftWaits } from '../../lib/fft/waits';
 import strip from '../../styles/FftStrip.module.css';
 
@@ -124,6 +125,21 @@ export const LostNotice = dynamic(
 export function preloadHeadlineStrip(): void {
   // @ts-expect-error TS2835, see above.
   void import('./HeadlineStrip');
+}
+
+/**
+ * X1b-1a: the start screen (ux.md §6) over the stage, on a first visit and from the title bar's Start button; fetched
+ * at mount when the page has no session to restore (`preloadStartScreen`), so a first visit shows it at once.
+ */
+export const StartScreen = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./start/StartScreen') as Promise<{ default: typeof StartScreenComponent }>,
+  { ssr: false, loading: () => <FftLazyLoading float /> },
+);
+
+export function preloadStartScreen(): void {
+  // @ts-expect-error TS2835, see above.
+  void import('./start/StartScreen').catch(() => {});
 }
 
 /** U8b: the dock's Markers tab's table, loaded the first time the tab is shown (B-JS room for drag zoom). */

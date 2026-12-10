@@ -5,6 +5,7 @@
 export const en = {
   'fft.data.formats': 'Drop files or click to browse: CSV and text, WAV, .npy and .npz, SPICE .raw (LTspice, ngspice), JSON, scope files (Rohde & Schwarz RTB pairs, Keysight, Rigol, Tektronix, LeCroy), MATLAB, HDF5, TDMS, Parquet and more. Several at once; a header and its data file are read together.',
   'fft.data.pasted': 'Pasted',
+  'fft.data.exampleFailed': 'The example could not be loaded. Check the connection and try again.',
   'fft.data.err.lineColumns': '{file}, line {line}, column {column}: {expected} fields were expected, {found} found.',
   'fft.data.err.lineNumber': '{file}, line {line}, column {column}: nothing on this line reads as a number.',
   'fft.data.err.format.unsupported': '{file} looks like a {format} file, which cannot be read here yet.',

@@ -59,6 +59,8 @@ export interface FftShellProps {
    *  hidden and inert; and the Analyzer · Theory tabs' choice. */
   theory: ReactNode;
   onTab: (ws: Workspace) => void;
+  /** X1b-1a: the title bar's Start button shows the start screen (over the work, with Continue). */
+  onStart: () => void;
   summary: string | null;
   received: ReceivedNote | null;
   saved: Signal<SaveState | null>;
@@ -161,7 +163,7 @@ export default function FftShell(p: FftShellProps) {
       onPointerDownCapture={p.onPointerDownCapture}
       {...dataAttrs}
     >
-      <FftTitleBar dataset={p.dataset} tabs={phone ? null : tabs} />
+      <FftTitleBar dataset={p.dataset} tabs={phone ? null : tabs} onStart={p.onStart} />
       {/* The Analyzer tab's panel: no box of its own (display: contents), its parts are the shell's grid rows. U7c
           (BL319): no name, as the Theory's panel, since axe's region rule counts a named element as content outside a
           landmark; its parts are named landmarks themselves. */}

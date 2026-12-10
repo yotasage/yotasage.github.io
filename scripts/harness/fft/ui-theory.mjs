@@ -69,12 +69,14 @@ async function examples(browser, base) {
     const tabs = await page.evaluate(() => [...document.querySelectorAll('[data-testid=fft-title-bar] [role=tab]')].map((b) => b.dataset.testid).join(','));
     const before = await page.evaluate(() => document.querySelector('[data-testid=fft-shell]').dataset.active);
     await page.locator('[data-testid=fft-example-two-tone]').click();
-    await idle(page, 30_000);
+    // X1b-1a: the example's generator may come a moment after the press (its own chunk): waited for by name.
+    await idle(page, 30_000, (d) => /two_tone/.test(d.result ?? ''));
     const after = await page.evaluate(() => ({ active: document.querySelector('[data-testid=fft-shell]').dataset.active, result: document.querySelector('[data-testid=fft-shell]').dataset.result, pressed: document.querySelector('[data-testid=fft-example-two-tone]')?.getAttribute('aria-pressed') }));
     check(A, 'an example opens from the Datasets list (Two-Tone IMD3: analysed and marked); all six are there with their description as the tooltip; no Examples workspace; the title bar\'s tabs are Analyzer and Theory',
       list.length === 6 && list.every((e) => e.inSetup && e.tip.length > 20) && tabs === 'fft-ws-tab-analyzer,fft-ws-tab-theory' && after.active !== before && /two_tone/.test(after.active) && after.result === after.active && after.pressed === 'true',
       `${list.length} examples (${list.filter((e) => e.tip).length} with a tooltip), title bar tabs ${tabs}; active ${before} → ${after.active}, result ${after.result}, pressed ${after.pressed}`);
-    saved = await waitFor(page, () => page.evaluate((k) => localStorage.getItem(k), SESSION), 10_000);
+    // X1b-1a: the start screen's example already wrote a session; the one with Two-Tone comes 500 ms after its open.
+    saved = await waitFor(page, () => page.evaluate((k) => { const v = localStorage.getItem(k); return v && v.includes('two-tone') ? v : null; }, SESSION), 10_000);
   } finally {
     await closeArea(A, context, page);
   }
@@ -256,7 +258,13 @@ async function ways(browser, base) {
 async function anchors(browser, base) {
   const res = [];
   for (const [hash, at] of [['#theory', ''], ['#fft-theory-m-M-SNDR', 'M-SNDR']]) {
-    const { context, page } = await openArea(browser, base, A, { viewport: VIEW, route: `${ROUTE}${hash}` });
+    // X1b-1a: a first visit has no analysis, so a metric's part (made from the analysis) is followed by a visitor who
+    // has a session: the example opened from the start screen, then the address with the part's anchor loaded.
+    const { context, page } = await openArea(browser, base, A, { viewport: VIEW, route: `${ROUTE}${at ? '' : hash}`, start: at ? 'example' : 'none' });
+    if (at) {
+      await page.goto('about:blank');
+      await page.goto(`${base}${ROUTE}${hash}`, { waitUntil: 'load', timeout: 60_000 });
+    }
     const errors = errorsOf(page);
     try {
       const v = await shown(page, (x) => x.at === at, 30_000);
@@ -295,7 +303,7 @@ async function old(browser, base, saved) {
       }
     } else check(A, `an old session saved in the ${ws} workspace opens the Analyzer`, false, 'no session was saved by the first flow');
     const hash = `#s=${Buffer.from(JSON.stringify({ v: 2, setup: {}, workspace: ws })).toString('base64url')}`;
-    const l = await openArea(browser, base, A, { viewport: VIEW, route: `${ROUTE}${hash}` });
+    const l = await openArea(browser, base, A, { viewport: VIEW, route: `${ROUTE}${hash}`, start: 'none' });
     const errors = errorsOf(l.page);
     try {
       await idle(l.page, 30_000);

@@ -5,7 +5,7 @@
 // alone at several seeds, one DFT and Welch, are never called coherent (no peak above D11's false-alarm level).
 
 import * as importedWelch from '../../../lib/dsp/welch.ts';
-import * as importedPresets from '../../../lib/fft/data/presets.ts';
+import * as importedPresets from '../../../lib/fft/data/presetGen.ts';
 import { analyse } from './check-tone.mjs';
 import { WELCH_FIXTURES, WELCH_TONE, fixture } from './fixtures/families.mjs';
 import { gauss, guard, row, unwrap } from './lib.mjs';
