@@ -21,7 +21,8 @@
 // Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|toolbar|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|exporttab|exportfiles|a11y|inventory|plotview|annotate|traceinsp|remove|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
 //   --area shots (V6b, never in the default run) writes the contact sheets out/v6b-sheet-<n>.png (1–10; P7: 11–19, the Theory tab, trace inspector and Export tab (E6; the figure dialog until then); W6: 20–32,
-//   phase 8's left and right panels and toolbar, ui-shots-w6.mjs; `--w6` makes only those).
+//   phase 8's left and right panels and toolbar, ui-shots-w6.mjs; `--w6` makes only those; E7: 33–48, the Export tab,
+//   ui-shots-e7.mjs; `--e7` makes only those).
 // W6: area contrast also measures phase 8's layout (ui-contrast-w6.mjs).
 
 import { spawn, spawnSync, execSync } from 'node:child_process';

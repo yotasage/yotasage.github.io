@@ -86,7 +86,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.xt.x.example': 'For «{name}»: {file}',
   'inl.xt.x.unknown': 'Ikke et felt, utelatt: {tokens}',
   'inl.xt.x.zip': 'Oppsett i ZIP-en',
-  'inl.xt.x.zip.folders': 'Én mappe per format',
+  'inl.xt.x.zip.folders': 'Mappe per format',
   'inl.xt.x.zip.flat': 'Alt i én mappe',
   'inl.xt.x.zipHint': 'Med TikZ inneholder ZIP-en også figures.tex, med Python make_all.py.',
   'inl.xt.picker': 'Figur',

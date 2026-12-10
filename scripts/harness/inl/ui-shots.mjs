@@ -12,12 +12,14 @@
 // (E6: opened by the chart's export button; the dialog "Figure for publication…" is gone), each in Light, Dark and High Contrast at 1440×900, 1024×768 and 390×844 in English
 // and Norwegian (one context per theme, size and language, the three views in turn: 54 shots). W6 adds sheets 20 on
 // (ui-shots-w6.mjs): phase 8's layout, the left panel's Data and Traces tabs, the right panel's Results and Inspector.
+// E7 adds sheets 33 on (ui-shots-e7.mjs): the Export tab, its settings tabs, the Python view, a save, a gone source.
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { stripReach } from './ui-studio-narrow.mjs';
 import { closeTheory, openTheory } from './ui-theory.mjs';
 import { closePops, openCz, setLimit, until } from './ui-headedit.mjs';
 import { look, meterOn } from './ui-headmeter.mjs';
 import { w6Shots } from './ui-shots-w6.mjs';
+import { e7Shots } from './ui-shots-e7.mjs';
 import { chartToTab, toAnalyser } from './ui-exports.mjs';
 
 const THEMES = ['light', 'dark', 'hc'];
@@ -178,6 +180,8 @@ export async function areaShots(browser, base, flags, h) {
   const src = owner ? 'owner A0/B0' : 'example';
   // W6: only phase 8's sheets (20 on) with --w6.
   if (process.argv.includes('--w6')) return w6Shots(browser, base, h, files, src);
+  // E7: only the Export tab's sheets (33 on) with --e7.
+  if (process.argv.includes('--e7')) return e7Shots(browser, base, h, files, src);
 
   let n = 0;
   const all = [];
@@ -375,4 +379,5 @@ async function p7Shots(browser, base, h, files, src, n0) {
   let n = n0;
   for (const [v, what] of views) for (const s of sizes) await sheet(browser, h, ++n, `P7 ${what}, ${src}, ${s.w}×${s.h}`, got[`${v}${s.w}`], s.w < 600 ? 3 : 2);
   await w6Shots(browser, base, h, files, src);
+  await e7Shots(browser, base, h, files, src);
 }

@@ -68,7 +68,7 @@ export const en = {
   'inl.xt.f.place': 'Place',
   'inl.xt.f.columns': 'Columns',
   'inl.xt.f.box': 'Box',
-  'inl.xt.f.place.auto': 'Where it covers no data',
+  'inl.xt.f.place.auto': 'Clear of the data',
   'inl.xt.f.place.tr': 'Top right',
   'inl.xt.f.place.tl': 'Top left',
   'inl.xt.f.place.br': 'Bottom right',

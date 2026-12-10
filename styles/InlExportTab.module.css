@@ -182,9 +182,10 @@
   min-width: 0;
 }
 
+/* E7: the source keeps room for a short name ("A − B"); the buttons wrap under it in a narrow list. */
 .dataRow .dataPick {
   flex: 1 1 0;
-  min-width: 0;
+  min-width: 5.5rem;
 }
 
 .dataRow > .src {

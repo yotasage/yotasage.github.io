@@ -389,6 +389,30 @@ export async function exportContrast(page, theme) {
   await page.click('[data-testid=inl-xt-tab-look]');
   await page.waitForTimeout(200);
   rows.push(...(await grabRows('look')));
+  // E7: the Files tab and the preview's Python view (its text, file name and buttons over the code's background).
+  await page.click('[data-testid=inl-xt-tab-files]');
+  await page.waitForTimeout(200);
+  rows.push(...(await grabRows('files')));
+  await page.click('[data-testid=inl-xt-mode]');
+  await page.click('[data-testid=inl-xt-mode-python]');
+  const code = await page.waitForFunction(() => document.querySelector('[data-testid=inl-xt-code]')?.dataset.state === 'text', null, { timeout: 60000, polling: 50 }).then(() => true, () => false);
+  if (!code) rows.push({ what: 'inl-xt-code', state: 'missing', fg: 0, told: 0, need: 'present' });
+  else
+    rows.push(
+      ...(await page.evaluate(() => {
+        const out = [];
+        const root = document.querySelector('[data-testid=inl-xt-code]');
+        for (const el of [root.querySelector('[data-testid=inl-xt-code-text]'), ...root.querySelectorAll('p, h4, span, button:not(:disabled)')]) {
+          if (!el || !el.getClientRects().length || !el.textContent.trim()) continue;
+          const m = window.__contrast(el, window.__kindOf(el));
+          out.push({ what: `code ${el.dataset.testid || window.__nameOf(el)}`, state: 'python view', ...m, need: 'fg' });
+          if (out.length > 12) break;
+        }
+        return out;
+      })),
+    );
+  await page.click('[data-testid=inl-xt-mode]');
+  await page.click('[data-testid=inl-xt-mode-figure]');
   await page.click('[data-testid=inl-xt-tab-figure]');
   await page.click('[data-testid=inl-ws-analyser]');
   await page.waitForTimeout(300);

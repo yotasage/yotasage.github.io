@@ -67,7 +67,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.xt.f.place': 'Plassering',
   'inl.xt.f.columns': 'Kolonner',
   'inl.xt.f.box': 'Ramme',
-  'inl.xt.f.place.auto': 'Der den ikke dekker data',
+  'inl.xt.f.place.auto': 'Fritt for data',
   'inl.xt.f.place.tr': 'Øverst til høyre',
   'inl.xt.f.place.tl': 'Øverst til venstre',
   'inl.xt.f.place.br': 'Nederst til høyre',
