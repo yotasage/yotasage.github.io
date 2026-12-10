@@ -356,3 +356,13 @@ change); `leaderDash` agreed and in; INL's BL461 (ExportSetupFields.tsx's Height
   B-JS 251.0 kB. X1b-1 must stop calling `rememberDataset` (it writes a v1 list over v2), remember every file with
   `rememberFile`, set thumbs after the first result, re-read from `files` on restore, then delete storage.ts's v1
   recent code for B-JS room.
+- 2026-12-10: the owner's rule "The studio tools look and work as one" added to fft's CLAUDE.md on the owner's word
+  (`5347e618`, the same line as on `inl-dnl-2`). INL's W1 `b0b81ce3`: the plotter's `.on`/`.moreBtn.on` now 3.35 /
+  10.06 / 12.93:1 (Light / Dark / HC), BL450 done. INL's W3b (BL462) fixes the plotter's undo of "Remove file" in
+  `usePlotterData.ts`; **lib/plotter/history.ts may only gain additions** (the FFT's undo is built on its
+  createUndoStack, pushEdit, undo/redoEdit, undo/redoLabel, sameData, the gesture functions and the types HistoryLabel,
+  UndoEntry, UndoStack); no change to their signatures or the stack's behaviour without fft's word (agreed by `-9b`).
+- 2026-12-10: **X1b-1a** done (`848f4ffa`, [notes-X1b-1a.md](notes-X1b-1a.md)): the start screen on a first visit,
+  the example generators off the first load; npm test 1154 pass, check 487 PASS 1 XFAIL, ui whole 531 PASS 0 FAIL,
+  B-JS 249.8 kB, B-START 669 ms. The agent reached ~320k tokens (one whole ui run, but many area runs). Opening on an
+  empty page makes no undo entry.
