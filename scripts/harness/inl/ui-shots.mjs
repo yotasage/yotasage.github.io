@@ -317,7 +317,7 @@ async function openInspector(page, phone) {
   const shown = () => page.waitForFunction(() => {
     const e = document.querySelector('[data-testid=inl-trace-inspector]');
     const r = e?.getBoundingClientRect();
-    return !!r && r.width > 0 && r.left >= 0 && r.right <= innerWidth + 0.5 && !!e.querySelector('h3');
+    return !!r && r.width > 0 && r.left >= 0 && r.right <= innerWidth + 0.5 && !!e.querySelector('[data-testid=inl-inspector-toggle-trace]');
   }, null, { timeout: 4000 }).then(() => true, () => false);
   if (!(await shown())) {
     await page.click(`[data-testid=${phone ? 'inl-sheet-left' : 'inl-toggle-left'}]`).catch(() => {});

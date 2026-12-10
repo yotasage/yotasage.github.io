@@ -43,8 +43,6 @@ function SettlingChart({ profile, lead, trail }: { profile: SettlingProfile; lea
       if (!ctx) return;
       const words = { x: t('inl.steps.chartX'), y: t('inl.steps.chartY'), lead: t('inl.steps.chartLead'), trail: t('inl.steps.chartTrail') };
       const list = settlingList({ width: w, height: h, profile, usedLead: lead, usedTrail: trail, theme: chartTheme(el), words });
-      // L9a: the settling chart for an export (Export menu), at a print width.
-      setFigure('settling', { name: 'settling', title: t('inl.steps.settling'), size: { width: 560, height: 220 }, build: (th, sz) => settlingList({ width: sz.width, height: sz.height, profile, usedLead: lead, usedTrail: trail, theme: th, words }) });
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawDisplayList(ctx, list);
       el.dataset.drawn = String(list.items.length);
@@ -53,16 +51,29 @@ function SettlingChart({ profile, lead, trail }: { profile: SettlingProfile; lea
     draw();
     const ro = new ResizeObserver(draw);
     ro.observe(el);
-    return () => {
-      ro.disconnect();
-      setFigure('settling', null);
-    };
+    return () => ro.disconnect();
   }, [profile, lead, trail, t, dsTheme]);
   return (
     <div ref={wrap} className={s.chart} data-testid="inl-settling" data-lead={lead} data-trail={trail} data-suggested={`${profile.leadTrim},${profile.trailTrim}`}>
       <canvas ref={canvas} role="img" aria-label={t('inl.steps.chartAria', { lead, trail, sLead: profile.leadTrim, sTrail: profile.trailTrim })} />
     </div>
   );
+}
+
+/**
+ * L9a: the settling chart for an export (Export menu), at a print width. W4b-2: registered by the Inspector whether the
+ * Steps section is open or not (the plotter's `Section` draws a closed section's body not at all).
+ */
+export function SettlingFigure({ sr }: { sr: StepsResult | null }) {
+  const { t } = useI18n();
+  useEffect(() => {
+    const r = sr?.resolved;
+    if (!sr || !r) return;
+    const words = { x: t('inl.steps.chartX'), y: t('inl.steps.chartY'), lead: t('inl.steps.chartLead'), trail: t('inl.steps.chartTrail') };
+    setFigure('settling', { name: 'settling', title: t('inl.steps.settling'), size: { width: 560, height: 220 }, build: (th, sz) => settlingList({ width: sz.width, height: sz.height, profile: sr.settling, usedLead: r.leadTrim, usedTrail: r.trailTrim, theme: th, words }) });
+    return () => setFigure('settling', null);
+  }, [sr, t]);
+  return null;
 }
 
 export default function StepsSection({ x, logId, sr, intervalMs }: { x: InlSession; logId: string; sr: StepsResult | null; intervalMs: number }) {

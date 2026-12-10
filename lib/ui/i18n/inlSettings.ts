@@ -2,7 +2,6 @@
 // InspectorStages.tsx) and the summary's bars and ideal-line errors, in English.
 // V6d (B-JS): Norwegian in inlSettingsNb.ts, loaded only when Norwegian is chosen (lib/ui/i18nRegister/inl.ts).
 export const en = {
-  'inl.insp.pair': 'Pair',
   'inl.set.autoIs': 'auto {v}',
   'inl.set.auto': 'automatic',
   'inl.set.clear': 'Clear',

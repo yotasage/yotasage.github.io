@@ -3,9 +3,6 @@
 // in English, registered by that part when it first loads (lib/ui/i18nRegister/inlLooks2.ts); Norwegian in
 // inlLooks2Nb.ts, loaded with the analyser's other Norwegian words (lib/ui/i18nRegister/inl.ts).
 export const en = {
-  'inl.look.title': 'Trace · {name}',
-  'inl.look.titleChart': 'Trace · {name} ({chart} chart)',
-  'inl.look.close': 'Close the trace’s properties',
   'inl.look.colour': 'Colour',
   'inl.look.width': 'Line width',
   'inl.look.dash': 'Line style',

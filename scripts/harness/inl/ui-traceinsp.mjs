@@ -17,6 +17,7 @@
 import { grab, text } from './ui-exports.mjs';
 import { legendOf } from './ui-plotlooks.mjs';
 import { chartTab } from './ui-strip.mjs';
+import { showInspector } from './ui-insp.mjs';
 
 const CHART = '[data-testid=inl-chart]';
 const SWEEP = '[data-testid=inl-overview-canvas]';
@@ -53,7 +54,7 @@ export const section = (page) =>
   page.evaluate((sel) => {
     const e = document.querySelector(sel);
     if (!e) return null;
-    return { trace: e.dataset.trace, scope: e.dataset.scope ?? null, kind: e.dataset.kind ?? null, title: e.querySelector('[data-testid=inl-look-title]')?.textContent ?? null, busy: e.getAttribute('aria-busy') === 'true', focus: document.activeElement?.dataset?.testid ?? document.activeElement?.id ?? null };
+    return { trace: e.dataset.trace, scope: e.dataset.scope ?? null, kind: e.dataset.kind ?? null, title: document.querySelector('[data-testid=inl-inspector-title]')?.textContent ?? null, busy: e.getAttribute('aria-busy') === 'true', focus: document.activeElement?.dataset?.testid ?? document.activeElement?.id ?? null };
   }, SEC);
 export async function untilSection(page, pred, ms = 8000) {
   const t0 = Date.now();
@@ -283,6 +284,9 @@ export async function areaPlotLooks(browser, base, flags, h) {
     const o = await openPage(browser, base, {}, '?inlSlowParts=1500');
     const page = o.page;
     await example(h, page, false);
+    // W4b-2: the Inspector's own part (slowed too) there first, so the wait seen is the part look's.
+    await showInspector(page);
+    await page.waitForSelector('[data-testid=inl-inspector]', { timeout: 8000 }).catch(() => {});
     await page.click('[data-testid=inl-log-swatch]');
     const w0 = await page.waitForSelector(`${SEC} [data-testid=inl-part-loading][data-part=look]`, { timeout: 1400 }).then(() => true, () => false);
     const s1 = await untilSection(page, (s) => !!s.title, 8000);
@@ -307,8 +311,8 @@ export async function areaPlotLooks(browser, base, flags, h) {
   const g = await untilLegend(page, CHART, (L) => !!rowOf(L, 'inl') && !!rowOf(L, 'band'));
   await page.click('[data-testid=inl-chart-traces]');
   await page.click('[data-testid=inl-trace-props-inl]');
-  const a = await untilSection(page, (s) => s.trace === 'inl' && s.focus === 'inl-look-title', 3000) ?? (await section(page));
-  ok(!!a && /INL/.test(a.title) && /\(INL/.test(a.title) && a.scope === 'kind' && a.focus === 'inl-look-title' && !(await page.locator('[data-testid=inl-chart-traces-pop]').count()),
+  const a = await untilSection(page, (s) => s.trace === 'inl' && s.focus === 'inl-inspector-toggle-trace', 3000) ?? (await section(page));
+  ok(!!a && /INL/.test(a.title) && /\(INL/.test(a.title) && a.scope === 'kind' && a.focus === 'inl-inspector-toggle-trace' && !(await page.locator('[data-testid=inl-chart-traces-pop]').count()),
     'opening 1: "Properties…" in Traces ▾ closes the menu and names the trace (heading focused)', JSON.stringify(a));
   const gb = await legendOf(page, CHART);
   const band = rowOf(gb?.L ?? g?.L, 'band');
@@ -329,8 +333,8 @@ export async function areaPlotLooks(browser, base, flags, h) {
   ok(!!c && /INL/.test(c.title) && !rowOf(g2.L, 'inl').hidden && (await undoLabel(page)) === u0, 'opening 3: a double-click on a legend name names the trace, does not hide it and makes no undo entry', JSON.stringify(c));
   await page.click('[data-testid=inl-log-swatch]');
   const lname = await page.locator('[data-testid=inl-log]').first().getAttribute('data-name');
-  const d = await untilSection(page, (s) => s.trace.startsWith('log:') && s.focus === 'inl-look-title', 3000) ?? (await section(page));
-  ok(!!d && d.title.includes(lname) && d.scope === 'all' && d.kind === '*' && d.focus === 'inl-look-title', 'opening 4: a press on the log mark in Logs names the log trace, every chart, the heading focused (W2)', JSON.stringify(d));
+  const d = await untilSection(page, (s) => s.trace.startsWith('log:') && s.focus === 'inl-inspector-toggle-trace', 3000) ?? (await section(page));
+  ok(!!d && d.title.includes(lname) && d.scope === 'all' && d.kind === '*' && d.focus === 'inl-inspector-toggle-trace', 'opening 4: a press on the log mark in Logs names the log trace, every chart, the heading focused (W2)', JSON.stringify(d));
   // A plain click on a legend name still hides it (after the double-click's wait).
   const n2 = centre(g2, rowOf(g2.L, 'band').name);
   await page.mouse.click(n2.x, n2.y);
@@ -347,8 +351,8 @@ export async function areaPlotLooks(browser, base, flags, h) {
   const sj = JSON.parse(text(ses));
   const lk = sj.plots?.looks?.inl?.traces?.inl;
   ok(lk?.colour?.toLowerCase() === MAGENTA && lk.width === 4 && lk.dash === 'dashed' && lk.marker === 'square' && lk.markerSize === 6 && lk.opacity === 0.4 && lk.label === 'My INL', 'session file: plots.looks.inl holds every look of the INL trace', JSON.stringify(lk));
-  await page.click(`${SEC} [data-testid=inl-look-close]`);
-  ok((await section(page)) === null, 'the section closes with its ×');
+  await page.click('[data-testid=inl-inspector-back]');
+  ok((await section(page)) === null, "the section closes with the Inspector head's ×");
   ok(o.rec.errors.length === 0, 'inspector: no page error', o.rec.errors.slice(0, 3).join(' '));
 
   // 3. A reload keeps the looks (kept), a fresh browser gets them from the session file.
@@ -468,8 +472,8 @@ export async function traceA11y(page, theme, scan) {
     stops.push(f);
   }
   const ids = stops.map((q) => q.id);
-  const want = ['inl-look-close', 'inl-look-colour', 'inl-look-width', 'inl-look-dash', 'inl-look-opacity', 'inl-look-label', 'inl-look-shown'];
-  await page.click(`${SEC} [data-testid=inl-look-close]`).catch(() => {});
+  const want = ['inl-look-colour', 'inl-look-width', 'inl-look-dash', 'inl-look-opacity', 'inl-look-label', 'inl-look-shown'];
+  await page.click('[data-testid=inl-inspector-back]').catch(() => {});
   return { opened: true, hard, stops: ids, reached: want.every((w) => ids.includes(w)), rings: stops.every((q) => q.ring) };
 }
 
@@ -483,13 +487,13 @@ export async function traceContrast(page) {
   const rows = await page.evaluate((sel) => {
     const out = [];
     const root = document.querySelector(sel);
-    for (const el of root.querySelectorAll('h3, label > span:first-child, label > span + span, legend, p, input[type=number], input[type=text], select, button:not(:disabled)')) {
+    for (const el of root.querySelectorAll('label > span:first-child, label > span + span, legend, p, input[type=number], input[type=text], select, button:not(:disabled)')) {
       if (!el.getClientRects().length) continue;
       const kind = el.tagName === 'BUTTON' && !el.textContent.trim() ? 'icon' : 'text';
       out.push({ what: `trace ${el.dataset.testid || el.tagName.toLowerCase()}${el.tagName === 'SPAN' ? ` "${el.textContent.slice(0, 14)}"` : ''}`, state: 'section', ...window.__contrast(el, kind) });
     }
     return out;
   }, SEC);
-  await page.click(`${SEC} [data-testid=inl-look-close]`);
+  await page.click('[data-testid=inl-inspector-back]');
   return rows;
 }

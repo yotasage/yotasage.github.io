@@ -9,7 +9,7 @@
 import { showSweep } from './ui-overview.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { closeTheory, openTheory } from './ui-theory.mjs';
-import { openAllSections } from './ui-insp.mjs';
+import { openAllInPage, openAllSections } from './ui-insp.mjs';
 
 /** Every focus stop from the top of the page, pressing Tab until the footer's last link or `max` presses. */
 async function tabWalk(page, max = 600) {
@@ -182,7 +182,10 @@ export async function areaA11yKeys(browser, base, flags, h) {
   for (const sheet of ['left', 'right', 'inspector', 'dock']) {
     if (!(await pp.locator(`[data-testid=inl-sheet-${sheet}]`).count())) continue;
     await pp.evaluate((q) => document.querySelector(q).click(), `[data-testid=inl-sheet-${sheet}]`);
-    if (sheet === 'inspector') await pp.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
+    if (sheet === 'inspector') {
+      await pp.waitForSelector('[data-testid=inl-inspector]', { state: 'attached', timeout: 8000 }).catch(() => {});
+      await pp.evaluate(openAllInPage);
+    }
     await check(`sheet ${sheet}`);
     if (sheet === 'dock') {
       for (const tab of ['codes', 'visits', 'runs', 'levels', 'notes']) {

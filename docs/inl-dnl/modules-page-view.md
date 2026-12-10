@@ -107,7 +107,7 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
 - [TraceInspector.tsx](../../components/Inl/TraceInspector.tsx) (P5b, D52, D53; the part `look` through
   [lookPart.ts](../../components/Inl/lookPart.ts), which also re-exports `LegendPopover` and `TracesRows`): the
   Inspector's section **Trace** (`inl-trace-inspector`, `data-trace`, `data-kind` = the looks' kind written, `data-scope`
-  `all|chart|kind`; heading `inl-look-title`, close `inl-look-close`): colour `inl-look-colour` (the plotter's
+  `all|chart|kind`; W4b-2: a plain section, the plotter's `Section` `inl-inspector-section-trace` with its head `inl-inspector-toggle-trace` (focused on an opening; no heading or × of its own, the Inspector's head names the trace and `inl-inspector-back` closes it)): colour `inl-look-colour` (the plotter's
   ColorSwatchPicker), width `inl-look-width` and line style `inl-look-dash` (line, guide), markers `inl-look-marker` and
   size `inl-look-markerSize` (line, points; points without `none`), opacity `inl-look-opacity` (%), name `inl-look-label`
   (on Enter or blur), shown `inl-look-shown` (from a chart), scope `inl-look-scope-all|chart` (a log's trace from a

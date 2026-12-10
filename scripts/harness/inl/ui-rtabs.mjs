@@ -22,11 +22,26 @@ const headOf = (page) => page.evaluate(() => {
     target: i?.dataset.target ?? null,
     title: document.querySelector('[data-testid=inl-inspector-title]')?.textContent ?? null,
     dot: !!document.querySelector('[data-testid=inl-inspector-dot]'),
-    sections: [...(i?.querySelectorAll('[data-section], [data-testid=inl-trace-inspector]') ?? [])].map((d) => d.dataset.section ?? 'trace'),
+    sections: [...(i?.querySelectorAll('[data-testid^=inl-inspector-section-]') ?? [])].map((d) => d.dataset.testid.slice('inl-inspector-section-'.length)),
     focusIn: !!a && !!i && i.contains(a),
     focus: a?.dataset?.testid ?? a?.tagName ?? null,
   };
 });
+
+/** In the page: the ×/close buttons shown under `sel` (those in the Inspector's head) and "Trace · " headings in its body. */
+const xCount = (sel) => {
+  const root = document.querySelector(sel);
+  const i = root?.matches('[data-testid=inl-inspector]') ? root : root?.querySelector('[data-testid=inl-inspector]');
+  const head = i?.firstElementChild;
+  const body = i?.lastElementChild;
+  const xs = [...(root?.querySelectorAll('button') ?? [])].filter((b) => b.getClientRects().length && (/^[×✕]$/.test(b.textContent.trim()) || /close|hide|back|lukk|skjul|tilbake/i.test(b.getAttribute('aria-label') ?? '')));
+  return {
+    inHead: xs.filter((b) => !!head?.contains(b)).length,
+    all: xs.length,
+    labels: xs.map((b) => b.getAttribute('aria-label') ?? b.textContent.trim()),
+    traceHeads: [...(body?.querySelectorAll('*') ?? [])].filter((e) => e.children.length === 0 && /^(Trace|Spor) · /.test(e.textContent.trim())).length,
+  };
+};
 
 const ANALYSIS = ['steps', 'levels', 'linearity', 'drift', 'advanced'];
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -55,6 +70,9 @@ export async function rightTabsCheck(h, p) {
   });
   ok(r.tab === 'inspector' && r.title === `Log · ${name}` && r.dot && r.focusIn && card?.on && same(r.sections, ['trace', 'data', 'test', 'links', ...ANALYSIS]),
     `1440: a log's press shows the Inspector tab, "Log · ${name}" with its dot, the log's card still on screen, the focus in the Inspector; Trace, Data, Test, Links, then the analysis-wide sections`, JSON.stringify({ ...r, card }));
+  // W4b-2: one head. The Inspector's only × is its head's; no second "Trace · …" head in its body.
+  const one = await p.evaluate(xCount, '[data-testid=inl-inspector]');
+  ok(one.inHead === 1 && one.all === 1 && one.traceHeads === 0, '1440: with a log opened the Inspector has one × (in its head) and no "Trace · " heading in its body', JSON.stringify(one));
   await p.click('[data-testid=inl-inspector-back]');
   const b = await until(p, (q) => q.target === 'analysis');
   ok(b.title === 'Analysis' && !b.dot && same(b.sections, ANALYSIS) && b.focus === 'inl-log-name', '1440: × gives "Analysis" with Steps, Levels and codes, Linearity, Drift and Advanced, the focus back on the log\'s name', JSON.stringify(b));
@@ -96,15 +114,20 @@ async function shots(browser, base, h) {
       if (w < 500) await p.evaluate(() => document.querySelector('[data-testid=inl-sheet-left]').click());
       await p.locator('[data-testid=inl-log-name]').first().click();
       await until(p, (q) => q.target === 'log' && q.focusIn, 8000);
+      // W4b-2: on a phone the right sheet's × and the Inspector head's × are the only two.
+      if (w < 500) {
+        const two = await p.evaluate(xCount, '[data-testid=inl-results]');
+        ok(two.all === 2 && two.inHead === 1 && two.traceHeads === 0, `390: the Inspector sheet has two × (the sheet's and the Inspector head's) and no "Trace · " heading`, JSON.stringify(two));
+      }
     } else await showResults(p);
     await p.mouse.move(5, 5);
     await p.waitForTimeout(500);
-    const file = join(OUT, `w4b1-${w}.png`);
+    const file = join(OUT, `w4b2-${w}.png`);
     await smallShot(browser, p, file);
     made.push(file);
     await o.context.close();
   }
-  ok(made.length === 3, 'W4b-1 shots in Dark: out/w4b1-1440.png (a log in the Inspector), w4b1-1024.png (Results), w4b1-390.png (the Inspector sheet)', made.map((f) => f.split(/[\/]/).pop()).join(', '));
+  ok(made.length === 3, 'W4b-2 shots in Dark: out/w4b2-1440.png (a log in the Inspector), w4b2-1024.png (Results), w4b2-390.png (the Inspector sheet)', made.map((f) => f.split(/[\/]/).pop()).join(', '));
 }
 
 export async function areaRightTabs(browser, base, h) {

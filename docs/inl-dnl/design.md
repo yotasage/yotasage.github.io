@@ -54,7 +54,10 @@ Dark, High Contrast) and language choice (EN/NB) and the site rules (PageHead, h
   D63): a head with the colour dot and "Log · A", "Pair · A − B", "Trace · INL (INL)", or "Analysis" with nothing
   opened, its × back to Analysis (with nothing opened it hides the panel); the target's sections first (a log: Trace,
   Data, Test, Links; the pair: Pair, Trace; a chart's trace: Trace), then Steps, Levels and codes, Linearity, Drift,
-  Advanced.
+  Advanced. W4b-2 (BL466): the sections are the plotter's `Section` (components/Plotter/inspector/Field.tsx: a full-width
+  head button with the › chevron turned when open, `--pl-panel-head-h` tall, the body padded as the plotter's); Trace is
+  one of them, with no head or × of its own, so the Inspector has one head and one × (a phone's sheet adds its own ×).
+  The fields inside keep INL's own form rows (label above the control), not yet the plotter's `Field` rows (BL467).
 - **Stage:** one chart at a time, filling the stage under the strip. **The strip** holds the tabs (Sweep, Transfer,
   INL, DNL, DNL histogram and the extra chart chosen last; ADC: Sweep, Code histogram, Transition levels), More ▾ (the
   other charts the source offers), Show ▾ (the chart's options; on the Sweep its band colours) and the chart's note in

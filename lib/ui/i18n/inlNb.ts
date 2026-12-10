@@ -32,6 +32,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.part.keys': 'tasteoversikten',
   'inl.part.dock': 'tabellene',
   'inl.part.colour': 'fargene',
+  'inl.part.inspector': 'inspektøren',
   'inl.part.setup': 'innstillingene',
   'inl.part.head': 'nøkkeltallene',
   'inl.part.headEdit': 'innstillingene for nøkkeltallene',

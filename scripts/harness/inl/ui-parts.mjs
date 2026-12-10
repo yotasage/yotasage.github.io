@@ -12,7 +12,7 @@
 // "Loading the trace looks…" on the status line, and in its look once it is there.
 import { chartTab } from './ui-strip.mjs';
 import { waitBox } from './ui-compare.mjs';
-import { showInspector } from './ui-insp.mjs';
+import { showInspector, toggleSel } from './ui-insp.mjs';
 
 const loading = (page, part) =>
   page.evaluate((part) => {
@@ -24,6 +24,15 @@ const loading = (page, part) =>
       status: w && w.dataset.kind === 'part' && w.dataset.shown === 'true' ? w.textContent ?? '' : '',
     };
   }, part);
+
+/** W4b-2: the page's scripts fetched so far (their count) and those whose text holds `needle`. */
+const scriptsWith = (page, needle) =>
+  page.evaluate(async (needle) => {
+    const urls = [...new Set(performance.getEntriesByType('resource').map((e) => e.name).filter((u) => /\.js(\?|$)/.test(u)))];
+    const hits = [];
+    for (const u of urls) if ((await (await fetch(u)).text()).includes(needle)) hits.push(u.split('/').pop());
+    return { n: urls.length, hits };
+  }, needle);
 
 /** Polls `loading` for `ms` and gives every reading with its time (ms after the start). */
 async function watch(page, part, ms) {
@@ -67,12 +76,32 @@ export async function areaParts(browser, base, flags, h) {
     const tabs = await page.locator('[data-testid=inl-dock] [role=tab]').first().waitFor({ timeout: 6000 }).then(() => true, () => false);
     ok(tabs && !(await loading(page, 'dock')).there, 'parts: then the dock shows its tables');
 
+    // W4b-2 (D64): the part `inspector`. Not loaded with the page (no script it fetched holds the Inspector's code), nor
+    // while Results shows; a press on a log's name asks for it at once: the Inspector tab shows its wait in its place
+    // (nothing under 150 ms, then "Loading the Inspector…" there and on the status line), then the log's Inspector.
+    const NEEDLE = 'inl-inspector-dot';
+    const pre = await scriptsWith(page, NEEDLE);
+    const preDom = await page.evaluate(() => ({ tab: document.querySelector('[data-testid=inl-results]')?.dataset.tab ?? null, insp: !!document.querySelector('[data-testid=inl-inspector]') }));
+    ok(pre.n > 0 && pre.hits.length === 0 && preDom.tab === 'results' && !preDom.insp, "parts: the Inspector's code is not in the first load (none of the page's scripts holds it while Results shows)", JSON.stringify({ ...pre, ...preDom }));
+    const t0 = Date.now();
+    await page.locator('[data-testid=inl-log-name]').first().click();
+    const insp = await watch(page, 'inspector', 700);
+    const iEarly = insp.filter((s) => s.at < 120);
+    const iLater = insp.filter((s) => s.at >= 350);
+    const inTab = await page.evaluate(() => !!document.querySelector('#inl-right-panel-inspector:not([hidden]) [data-testid=inl-part-loading][data-part=inspector]'));
+    ok(iEarly.length > 0 && iEarly.every((s) => s.there && s.text === '' && s.status === ''), "parts: a row's press shows the Inspector tab with nothing in its place under 150 ms", JSON.stringify(iEarly.slice(0, 2)));
+    ok(inTab && iLater.length > 0 && iLater.every((s) => s.text === 'Loading the Inspector…' && /^Loading the Inspector…/.test(s.status)), 'parts: then "Loading the Inspector…" in the Inspector tab and on the status line', JSON.stringify({ inTab, last: iLater.slice(-1) }));
+    const came = await page.waitForFunction(() => document.querySelector('[data-testid=inl-inspector]')?.dataset.target === 'log', null, { timeout: 6000 }).then(() => Date.now() - t0, () => null);
+    const iGone = await loading(page, 'inspector');
+    const post = await scriptsWith(page, NEEDLE);
+    ok(came !== null && came < 1500 + 1500 && !iGone.there && post.hits.length > 0, "parts: the part was asked for at once on the press: the log's Inspector within the slowed load (1.5 s) and its wait gone", JSON.stringify({ ms: came, iGone, hits: post.hits }));
+
     // An Inspector stage section (Steps), opened.
     await showInspector(page);
-    await page.click('[data-testid=inl-inspector] details[data-section=steps] > summary');
+    await page.click(toggleSel('steps'));
     const setup = await watch(page, 'setup', 500);
     ok(setup.some((s) => s.at >= 300 && s.text === 'Loading the settings…'), 'parts: the Steps section says "Loading the settings…" while it loads', JSON.stringify(setup.slice(-1)));
-    const fields = await page.waitForFunction(() => !document.querySelector('[data-testid=inl-part-loading][data-part=setup]') && document.querySelector('[data-testid=inl-inspector] details[data-section=steps] input, [data-testid=inl-inspector] details[data-section=steps] select'), null, { timeout: 6000 }).then(() => true, () => false);
+    const fields = await page.waitForFunction(() => !document.querySelector('[data-testid=inl-part-loading][data-part=setup]') && document.querySelector('[data-testid=inl-inspector] [data-testid=inl-inspector-section-steps] :is(input, select)'), null, { timeout: 6000 }).then(() => true, () => false);
     ok(fields, 'parts: then the Steps section shows its fields');
 
     // P2 (D56): the notes. The INL chart draws no notes and has no `data-notes` until a note tool is chosen; Text from
@@ -228,6 +257,11 @@ export async function areaParts(browser, base, flags, h) {
     await page.click('[data-testid=inl-toggle-dock]');
     const dock = await watch(page, 'dock', 300);
     ok(dock.every((s) => !s.there), 'parts: the dock opens with its tables at once', JSON.stringify(dock.slice(0, 2)));
+    // W4b-2: the part `inspector` was fetched at idle too: the Inspector tab shows it with no wait.
+    await showInspector(page);
+    const iw = await watch(page, 'inspector', 300);
+    const ihere = await page.locator('[data-testid=inl-inspector]').count();
+    ok(ihere > 0 && iw.every((s) => !s.there && s.status === ''), 'parts: the Inspector tab shows the Inspector at once (its part fetched while the files were read)', JSON.stringify(iw.slice(0, 2)));
     ok(o.rec.errors.length === 0 && o.rec.outside.length === 0, 'parts: no page errors and no requests elsewhere', [...o.rec.errors, ...o.rec.outside].join(' | '));
     await o.context.close();
   }

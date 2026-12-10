@@ -17,7 +17,7 @@
 // Called by ui.mjs.
 
 import { showSweep } from './ui-overview.mjs';
-import { openSection, showResults } from './ui-insp.mjs';
+import { openSection, sectionSel, showResults } from './ui-insp.mjs';
 import { areaRightTabs, rightTabsCheck } from './ui-rtabs.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { stripReach, studioNarrow } from './ui-studio-narrow.mjs';
@@ -310,13 +310,13 @@ export async function areaStudio(browser, base, flags, h) {
       const ids = ['data', 'test', 'links', 'pair', 'steps', 'levels', 'linearity', 'drift', 'advanced'];
       for (const id of ids) {
         await openSection(p, id);
-        const sel = `[data-testid=inl-inspector] [data-section=${id}]`;
+        const sel = sectionSel(id);
         const st = await p.evaluate((s) => {
           const d = document.querySelector(s);
           const col = d?.closest('[data-testid=inl-results]');
           const a = d?.getBoundingClientRect();
           const c = col?.getBoundingClientRect();
-          return { open: !!d?.open, inRight: !!col && !!a && !!c && a.width > 0 && a.left >= c.left - 0.5 && a.right <= c.right + 0.5 };
+          return { open: d?.querySelector(':scope > button')?.getAttribute('aria-expanded') === 'true', inRight: !!col && !!a && !!c && a.width > 0 && a.left >= c.left - 0.5 && a.right <= c.right + 0.5 };
         }, sel);
         if (st.open && st.inRight) opened.push(id);
       }

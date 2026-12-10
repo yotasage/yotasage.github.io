@@ -2,7 +2,6 @@
 // lib/inl/adc's reasons and notes by key), in English.
 // V6d (B-JS): Norwegian in inlAdcNb.ts, loaded only when Norwegian is chosen (lib/ui/i18nRegister/inl.ts).
 export const en = {
-  'inl.insp.test': 'Test',
   'inl.adc.title': 'ADC test',
   'inl.adc.log': 'Log',
   'inl.adc.mode': 'What the log holds',

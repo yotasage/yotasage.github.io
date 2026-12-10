@@ -3,8 +3,6 @@
 import type { en } from './inlDrift';
 
 export const nb: Record<keyof typeof en, string> = {
-  'inl.insp.drift': 'Driftmodell',
-  'inl.insp.links': 'Koblede logger',
   'inl.drift.tab.model': 'Driftmodell',
   'inl.drift.tab.aux': 'Hjelpelogg',
   'inl.drift.pooledLabel': 'samlet (før driftkorrigering)',

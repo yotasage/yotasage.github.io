@@ -186,58 +186,10 @@
   padding-left: var(--pl-space-2);
 }
 
-/* P5b (D52): the Inspector's section Trace (components/Inl/TraceInspector.tsx). */
-.trace {
-  border-left: 2px solid var(--pl-accent);
-}
-
-.traceHead {
-  display: flex;
-  align-items: center;
-  gap: var(--pl-space-2);
-  min-height: var(--pl-ctrl-h);
-  padding: 0 var(--pl-space-2) 0 var(--pl-space-3);
-}
-
-.traceTitle {
-  flex: 1 1 auto;
-  scroll-margin-top: 3rem;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  color: var(--pl-ink);
-  font-size: var(--pl-text-s);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.traceTitle:focus-visible,
-.traceClose:focus-visible,
+/* P5b (D52): the Inspector's section Trace (components/Inl/TraceInspector.tsx); W4b-2: a plain section, no head of its own. */
 .scope input:focus-visible {
   outline: 2px solid var(--pl-focus);
   outline-offset: 1px;
-}
-
-.traceClose {
-  flex: 0 0 auto;
-  width: var(--pl-ctrl-h);
-  height: var(--pl-ctrl-h);
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--pl-radius-ctrl);
-  background: transparent;
-  color: var(--pl-ink-2);
-  font: inherit;
-  font-size: 1rem;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.traceClose:hover {
-  border-color: var(--pl-line);
-  background: var(--pl-well-hover);
-  color: var(--pl-ink);
 }
 
 .scope {

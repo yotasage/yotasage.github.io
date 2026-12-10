@@ -27,7 +27,7 @@ const focusOf = (page) => page.evaluate(() => {
 });
 const selectedLog = (page) => page.evaluate(() => document.querySelector('[data-testid=inl-log][aria-current=true]')?.dataset.logId ?? null);
 async function closeSection(page) {
-  if (await page.locator('[data-testid=inl-look-close]').count()) await page.click('[data-testid=inl-look-close]');
+  if (await page.locator(SEC).count()) await page.click('[data-testid=inl-inspector-back]');
   await page.waitForFunction((sel) => !document.querySelector(sel), SEC, { timeout: 4000 }).catch(() => {});
 }
 
@@ -56,8 +56,8 @@ export async function areaRowOpen(browser, base, h) {
 
   // A press on the name.
   await page.click(`${log1} [data-testid=inl-log-name]`);
-  const a = await untilSection(page, (s) => s.trace === `log:${id1}` && s.focus === 'inl-look-title', 4000) ?? (await section(page));
-  ok(!!a && a.kind === '*' && a.title.includes(names[0]) && a.focus === 'inl-look-title' && (await selectedLog(page)) === id1, 'W2: a press on a log\'s name selects it and opens its trace (every chart), the heading focused', JSON.stringify(a));
+  const a = await untilSection(page, (s) => s.trace === `log:${id1}` && s.focus === 'inl-inspector-toggle-trace', 4000) ?? (await section(page));
+  ok(!!a && a.kind === '*' && a.title.includes(names[0]) && a.focus === 'inl-inspector-toggle-trace' && (await selectedLog(page)) === id1, 'W2: a press on a log\'s name selects it and opens its trace (every chart), the heading focused', JSON.stringify(a));
   // × gives the focus back to the row.
   await closeSection(page);
   const f1 = await focusOf(page);
@@ -72,12 +72,12 @@ export async function areaRowOpen(browser, base, h) {
     return { x, y, own: document.elementFromPoint(x, y)?.dataset?.testid ?? null };
   }, log2);
   await page.mouse.click(pt.x, pt.y);
-  const b = await untilSection(page, (s) => s.trace === `log:${id2}` && s.focus === 'inl-look-title', 4000) ?? (await section(page));
+  const b = await untilSection(page, (s) => s.trace === `log:${id2}` && s.focus === 'inl-inspector-toggle-trace', 4000) ?? (await section(page));
   ok(pt.own === 'inl-log' && !!b && b.title.includes(names[1]) && (await selectedLog(page)) === id2, 'W2: a press on the empty space of a log\'s box opens that log', JSON.stringify({ pt, b }));
 
   // A press on the mark.
   await page.click(`${log1} [data-testid=inl-log-swatch]`);
-  const c = await untilSection(page, (s) => s.trace === `log:${id1}` && s.focus === 'inl-look-title', 4000) ?? (await section(page));
+  const c = await untilSection(page, (s) => s.trace === `log:${id1}` && s.focus === 'inl-inspector-toggle-trace', 4000) ?? (await section(page));
   ok(!!c && c.kind === '*' && (await selectedLog(page)) === id1, 'W2: a press on the log\'s mark opens it (the heading focused, not the colour field)', JSON.stringify(c));
   await closeSection(page);
 
@@ -98,19 +98,19 @@ export async function areaRowOpen(browser, base, h) {
     f = await focusOf(page);
   }
   await page.keyboard.press('Enter');
-  const k1 = await untilSection(page, (s) => s.trace === `log:${id1}` && s.focus === 'inl-look-title', 4000);
+  const k1 = await untilSection(page, (s) => s.trace === `log:${id1}` && s.focus === 'inl-inspector-toggle-trace', 4000);
   await closeSection(page);
   const fk = await focusOf(page);
   await page.focus(`${log2} [data-testid=inl-log-name]`);
   await page.keyboard.press(' ');
-  const k2 = await untilSection(page, (s) => s.trace === `log:${id2}` && s.focus === 'inl-look-title', 4000);
+  const k2 = await untilSection(page, (s) => s.trace === `log:${id2}` && s.focus === 'inl-inspector-toggle-trace', 4000);
   ok(f.id === 'inl-log-name' && !!k1 && fk.log === id1 && !!k2, 'W2: Tab reaches the log\'s name, Enter opens it, × gives the focus back; Space opens the next', JSON.stringify({ tabs, f, k1: !!k1, fk, k2: !!k2 }));
   await closeSection(page);
 
   // The pair's box: the Pair section and the Sweep's A − B.
   await page.click('[data-testid=inl-pair] p');
-  const pr = await untilSection(page, (s) => s.trace === 'diff' && s.kind === 'sweep' && s.focus === 'inl-look-title', 4000) ?? (await section(page));
-  const pairOpen = await page.waitForFunction(() => document.querySelector('details[data-section=pair]')?.open === true, null, { timeout: 4000 }).then(() => true, () => false);
+  const pr = await untilSection(page, (s) => s.trace === 'diff' && s.kind === 'sweep' && s.focus === 'inl-inspector-toggle-trace', 4000) ?? (await section(page));
+  const pairOpen = await page.waitForFunction(() => document.querySelector('[data-testid=inl-inspector-toggle-pair]')?.getAttribute('aria-expanded') === 'true', null, { timeout: 4000 }).then(() => true, () => false);
   ok(!!pr && pr.title.includes('−') && pairOpen, 'W2: a press on the pair\'s box opens the Pair section and the Sweep\'s A − B (heading focused)', JSON.stringify({ pr, pairOpen }));
   await closeSection(page);
   const fp = await focusOf(page);

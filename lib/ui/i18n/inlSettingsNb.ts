@@ -3,7 +3,6 @@
 import type { en } from './inlSettings';
 
 export const nb: Record<keyof typeof en, string> = {
-  'inl.insp.pair': 'Par',
   'inl.set.autoIs': 'auto {v}',
   'inl.set.auto': 'automatisk',
   'inl.set.clear': 'Tøm',

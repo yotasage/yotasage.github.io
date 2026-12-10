@@ -10,19 +10,25 @@
  * colour dot and × back to Analysis (with nothing opened × hides the panel); the target's own sections first (a log:
  * Trace, Data, Test, Links; the pair: Pair, Trace; a chart's trace: Trace), then the analysis-wide ones (Steps, Levels
  * and codes, Linearity, Drift, Advanced), whose open state is kept as before.
+ * W4b-2 (D64, BL466): this module is the part `inspector` (inspectorPart.ts), loaded when the Inspector tab first shows;
+ * its sections are the plotter's `Section` (components/Plotter/inspector/Field.tsx: `inl-inspector-section-<id>`, its
+ * head `inl-inspector-toggle-<id>` with `aria-expanded`), the Trace section among them with no head of its own. A closed
+ * section's body is not drawn, so the settling chart's export figure is registered here (`SettlingFigure`).
  */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Section as PlSection } from '../Plotter/inspector/Field';
 import { listPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { useI18n } from '../../lib/ui/i18n';
 import { countText, stampText } from './format';
 import { logName, shownPair } from './LogsPanel';
 import { logColour } from './logLook';
 import { InspectorFrame } from '../Plotter/inspector/Frame';
-import { SWEEP_KEY } from './Overview';
-import type * as InspectorPartsModule from './InspectorParts';
 import { LOOK } from './lookPart';
-import { chartName, closeTrace, shownTrace, useTraceTarget } from './plotLooks';
-import { part, PartLoading, usePart } from './lazyPart';
+import { closeTrace, shownTrace, useTraceTarget } from './plotLooks';
+import { chartName } from './chartName';
+import '../../lib/ui/i18nRegister/inlLater';
+import { PartLoading, usePart } from './lazyPart';
+import { SETUP } from './inspectorPart';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlPanels.module.css';
 
@@ -30,41 +36,44 @@ export const INSPECTOR_SECTIONS = ['data', 'test', 'links', 'steps', 'levels', '
 
 const SECTIONS = INSPECTOR_SECTIONS;
 type SectionId = (typeof SECTIONS)[number];
-// V6d (B-JS): the stage sections load when one is first open (or with the other parts while the first files are read).
-// @ts-expect-error TS2835: TypeScript wants a file extension in import(), which Turbopack does not resolve (CLAUDE.md).
-const SETUP = part('setup', () => import('./InspectorParts') as Promise<typeof InspectorPartsModule>);
+// V6d (B-JS): the stage sections (the part `setup`, inspectorPart.ts) load when one is first open (or with the other
+// parts while the first files are read).
 const EAGER: readonly string[] = ['data'];
 /** W4b-1: the sections shown only with their target opened (a log's, the pair's). */
 const OWN: readonly string[] = ['data', 'test', 'links', 'pair'];
 
 /** P5b: the section Trace while a trace is opened; its wait in its place until the part `look` is there. */
 function TraceSection({ x }: { x: InlSession }) {
+  const { t } = useI18n();
   const tg = useTraceTarget();
   const look = usePart(LOOK, !!tg);
   if (!tg) return null;
   const P = look.mod;
   return P ? <P.default key={tg.seq} x={x} target={tg} /> : (
-    <section className={s.inspSection} data-testid="inl-trace-inspector" data-trace={tg.id} aria-busy="true">
-      <div className={s.inspBody}><PartLoading name="look" failed={look.failed} /></div>
-    </section>
+    <div data-testid="inl-trace-inspector" data-trace={tg.id} aria-busy="true">
+      <PlSection id="trace" title={t('inl.shell.kindTrace')} testId="inl-inspector" open onToggle={() => {}}>
+        <PartLoading name="look" failed={look.failed} />
+      </PlSection>
+    </div>
   );
 }
 const OpenCtx = createContext<{ open: readonly string[]; toggle(id: SectionId, on: boolean): void }>({ open: ['data'], toggle: () => {} });
 
+/** A section in the plotter's look, its open state kept (prefs `sections`). */
 function Section({ id, title, children }: { id: SectionId; title: string; children: ReactNode }) {
   const c = useContext(OpenCtx);
+  const on = c.open.includes(id);
   return (
-    <details className={s.inspSection} open={c.open.includes(id)} onToggle={(e) => c.toggle(id, e.currentTarget.open)} data-section={id}>
-      <summary className={s.inspSummary}>{title}</summary>
-      <div className={s.inspBody}>{children}</div>
-    </details>
+    <PlSection id={id} title={title} testId="inl-inspector" open={on} onToggle={() => c.toggle(id, !on)}>
+      {children}
+    </PlSection>
   );
 }
 
 /** What the Inspector shows (its head and its first sections): `data-target` on the frame. */
 export type InspectorWhat = 'analysis' | 'log' | 'pair' | 'trace';
 
-export default function InlInspector({ x, selected, reveal, pairSeq, onShowLogs, onHide }: { x: InlSession; selected: string | null; reveal?: { id: SectionId | null; seq: number }; pairSeq: number | null; onShowLogs(): void; onHide(): void }) {
+export default function InlInspector({ x, selected, reveal, pairSeq, sweepKey, onShowLogs, onHide }: { x: InlSession; selected: string | null; reveal?: { id: SectionId | null; seq: number }; pairSeq: number | null; /** Overview.tsx' SWEEP_KEY, passed in so this part does not import the overview (B-JS: chunks by who imports a module). */ sweepKey: string; onShowLogs(): void; onHide(): void }) {
   const { t } = useI18n();
   // L10: the open sections kept per browser (lib/inl/memory/prefs.ts).
   const [open, setOpen] = useState<readonly string[]>(['data', 'test']);
@@ -106,7 +115,7 @@ export default function InlInspector({ x, selected, reveal, pairSeq, onShowLogs,
   const head = what === 'log' && tgLog >= 0
     ? { kind: t('inl.shell.kindLog'), name: logName(x.edit, logs[tgLog]), colour: logColour(x.edit, logs[tgLog], tgLog) }
     : what === 'pair'
-      ? { kind: t('inl.shell.kindPair'), name: sp ? `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}` : tg?.name ?? '', colour: shownTrace(SWEEP_KEY, 'diff')?.colour ?? null }
+      ? { kind: t('inl.shell.kindPair'), name: sp ? `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}` : tg?.name ?? '', colour: shownTrace(sweepKey, 'diff')?.colour ?? null }
       : tg
         ? { kind: t('inl.shell.kindTrace'), name: tg.kind === '*' ? tg.name : `${tg.name} (${chartName(t, tg.kind)})`, colour: shownTrace(tg.key, tg.id)?.colour ?? null }
         : { kind: t('inl.shell.analysis'), name: '', colour: null };
@@ -174,6 +183,7 @@ export default function InlInspector({ x, selected, reveal, pairSeq, onShowLogs,
         </Section>
           </>
         )}
+        {log && P && <P.SettlingFigure sr={la?.steps.value ?? null} />}
         <Section id="steps" title={t('inl.insp.steps')}>
           {log && (P ? <P.StepsSection x={x} logId={log.id} sr={la?.steps.value ?? null} intervalMs={(first?.intervalS ?? 1) * 1000} /> : wait)}
         </Section>

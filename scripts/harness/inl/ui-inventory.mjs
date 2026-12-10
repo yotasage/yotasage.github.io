@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { showSweep } from './ui-overview.mjs';
 import { chartTab, offered } from './ui-strip.mjs';
 import { openTheory } from './ui-theory.mjs';
-import { openAllSections, openSection, openTarget, showResults } from './ui-insp.mjs';
+import { openAllInPage, openAllSections, openSection, openTarget, showResults } from './ui-insp.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -253,7 +253,7 @@ export async function areaInventory(browser, base, flags, h) {
   await run(p, 'main');
   // W4b-1: the pair's own section (Pair) shows with the pair opened.
   await openTarget(p, 'pair');
-  await p.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
+  await p.evaluate(openAllInPage);
   await settle(p, 400);
   await run(p, 'main');
   await openAllSections(p);
@@ -383,7 +383,8 @@ export async function areaInventory(browser, base, flags, h) {
   await d.waitForFunction(() => document.querySelector('[data-testid=inl-summary]')?.dataset.busy === 'false', null, { timeout: 90000 }).catch(() => {});
   await d.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="D"]')?.querySelector('[data-testid=inl-log-name]')?.click());
   await settle(d, 300);
-  await d.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((x) => (x.open = true)));
+  await d.waitForSelector('[data-testid=inl-inspector]', { state: 'attached', timeout: 8000 }).catch(() => {});
+  await d.evaluate(openAllInPage);
   const ref = await d.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="R"]')?.dataset.logId ?? null);
   if (ref) await d.locator('[data-testid=inl-set-link-reference]').selectOption(ref).catch(() => {});
   await d.locator('[data-testid=inl-set-combine]').selectOption('drift').catch(() => {});
@@ -400,7 +401,8 @@ export async function areaInventory(browser, base, flags, h) {
   // The reference log, used by D: its Inspector says so and offers to stop.
   await d.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="R"]')?.querySelector('[data-testid=inl-log-name]')?.click());
   await settle(d, 300);
-  await d.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((x) => (x.open = true)));
+  await d.waitForSelector('[data-testid=inl-inspector]', { state: 'attached', timeout: 8000 }).catch(() => {});
+  await d.evaluate(openAllInPage);
   await run(d, 'drift-ref');
   await dr.context.close();
 

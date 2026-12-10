@@ -4,7 +4,17 @@
 // name), the pair's Pair (a press on `inl-pair-open`); Steps, Levels and codes, Linearity, Drift and Advanced are always
 // there. The areas reach the Inspector and its sections through these helpers.
 
+// W4b-2 (BL466): the sections are the plotter's `Section`: `inl-inspector-section-<id>`, its head button
+// `inl-inspector-toggle-<id>` with `aria-expanded` (a closed section's body is not in the DOM).
+
 const LOG_SECTIONS = new Set(['data', 'test', 'links']);
+
+/** The selector of the Inspector's section `id`, and of its head button. */
+export const sectionSel = (id) => `[data-testid=inl-inspector] [data-testid=inl-inspector-section-${id}]`;
+export const toggleSel = (id) => `[data-testid=inl-inspector] [data-testid=inl-inspector-toggle-${id}]`;
+
+/** In the page: opens every closed section of the Inspector (a click on each closed head). */
+export const openAllInPage = () => document.querySelectorAll('[data-testid=inl-inspector] [data-testid^=inl-inspector-toggle-][aria-expanded=false]').forEach((b) => b.click());
 
 const modeOf = (page) => page.evaluate(() => document.querySelector('[data-testid=inl-shell]')?.dataset.mode ?? 'wide');
 
@@ -49,18 +59,21 @@ export async function openTarget(page, kind) {
 
 /** The Inspector shown and its section `id` open (a log's or the pair's opened first when the section is theirs). */
 export async function openSection(page, id) {
-  const sel = `[data-testid=inl-inspector] [data-section=${id}]`;
+  const sel = sectionSel(id);
+  await showInspector(page);
+  await page.waitForSelector('[data-testid=inl-inspector]', { state: 'attached', timeout: 8000 }).catch(() => {});
   if (!(await page.locator(sel).count()) && (LOG_SECTIONS.has(id) || id === 'pair')) {
     await openTarget(page, id === 'pair' ? 'pair' : 'log');
     await page.waitForSelector(sel, { state: 'attached', timeout: 8000 });
   }
   await showInspector(page);
-  if (!(await page.evaluate((s) => document.querySelector(s)?.open ?? false, sel))) await page.click(`${sel} > summary`);
+  if ((await page.getAttribute(toggleSel(id), 'aria-expanded')) !== 'true') await page.click(toggleSel(id));
 }
 
 /** Every section open in the page (a log opened first, so its own sections are there too). */
 export async function openAllSections(page) {
   if ((await page.evaluate(() => document.querySelector('[data-testid=inl-inspector]')?.dataset.target)) !== 'log') await openTarget(page, 'log');
   await showInspector(page);
-  await page.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
+  await page.waitForSelector('[data-testid=inl-inspector]', { state: 'attached', timeout: 8000 }).catch(() => {});
+  await page.evaluate(openAllInPage);
 }

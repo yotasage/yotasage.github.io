@@ -19,6 +19,7 @@
  * (InlInspector.tsx in the plotter's InspectorFrame) moved there from the left panel, which holds Logs alone; a row's or
  * the pair's press and every trace opening show the Inspector tab, a headline tile's press Results; closed at wide or
  * medium width the right panel is the frame's narrow rail; the phone bar has Data, Results, Inspector and Tables.
+ * W4b-2 (D64): the Inspector is the part `inspector` (inspectorPart.tsx), asked for by the tab and at once by an opening.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
@@ -31,7 +32,8 @@ import s from '../../styles/InlShell.module.css';
 import type InlDockComponent from './InlDock';
 import type { DockProps } from './InlDock';
 import { DOCK_TABS, type DockTab } from './dockTabs';
-import InlInspector from './InlInspector';
+import { INSPECTOR, InspectorPart } from './inspectorPart';
+import { LOOK } from './lookPart';
 import InlTitleBar from './InlTitleBar';
 import InlWait from './InlWait';
 import ExportMenu from './ExportMenu';
@@ -194,6 +196,8 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
       if (tg.id.startsWith('log:')) setSelected(tg.id.slice(4));
       if (pairNext.current) setPairSeq(tg.seq);
       pairNext.current = false;
+      // W4b-2: the Inspector's part and the Trace section's at once, side by side.
+      for (const p of [INSPECTOR, LOOK]) p.load().catch(() => {});
       LRef.current.showRight('inspector');
     });
     return () => setTraceOpener(null);
@@ -574,11 +578,13 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                   </aside>
                 </div>
                 <div className={s.rPanel} role="tabpanel" id="inl-right-panel-inspector" aria-labelledby="inl-right-tab-inspector" hidden={rtab !== 'inspector'}>
-                  <InlInspector
+                  <InspectorPart
+                    shown={rtab === 'inspector' && L.rightShown}
                     x={x}
                     selected={selected}
                     reveal={reveal}
                     pairSeq={pairSeq}
+                    sweepKey={SWEEP_KEY}
                     onHide={() => L.close('right')}
                     onShowLogs={() => {
                       if (!L.leftShown) L.toggle('left');

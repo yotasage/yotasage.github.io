@@ -2,9 +2,6 @@
 import type { en } from './inlLooks2';
 
 export const nb: Record<keyof typeof en, string> = {
-  'inl.look.title': 'Spor · {name}',
-  'inl.look.titleChart': 'Spor · {name} ({chart}-diagrammet)',
-  'inl.look.close': 'Lukk sporets egenskaper',
   'inl.look.colour': 'Farge',
   'inl.look.width': 'Linjebredde',
   'inl.look.dash': 'Linjestil',

@@ -3,7 +3,6 @@
 import type { en } from './inlAdc';
 
 export const nb: Record<keyof typeof en, string> = {
-  'inl.insp.test': 'Test',
   'inl.adc.title': 'ADC-test',
   'inl.adc.log': 'Logg',
   'inl.adc.mode': 'Hva loggen inneholder',

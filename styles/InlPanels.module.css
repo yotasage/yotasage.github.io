@@ -69,7 +69,6 @@
 .pairOpen:focus-visible,
 .input:focus-visible,
 .textarea:focus-visible,
-.inspSummary:focus-visible,
 .dockTab:focus-visible {
   outline: 2px solid var(--pl-focus);
   outline-offset: 1px;
@@ -347,27 +346,7 @@
   font-weight: 600;
 }
 
-/* ---- Inspector ---- */
-.inspSection {
-  border-bottom: 1px solid var(--pl-line);
-}
-
-.inspSummary {
-  display: flex;
-  align-items: center;
-  min-height: var(--pl-ctrl-h);
-  padding: 0 var(--pl-space-3);
-  color: var(--pl-ink);
-  font-size: var(--pl-text-s);
-  font-weight: 600;
-  cursor: pointer;
-  list-style-position: inside;
-}
-
-.inspBody {
-  padding: 0 var(--pl-space-3) var(--pl-space-2);
-}
-
+/* ---- Inspector (W4b-2: its sections are the plotter's Section) ---- */
 .facts {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

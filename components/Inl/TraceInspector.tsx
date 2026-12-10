@@ -9,6 +9,8 @@
  * a chart's own trace is per chart kind. Each change is one undo entry through P5a's setters (plotState.ts); numbers
  * and the colour are committed after `COLOUR_MS` of quiet or when the field is left, and a value that changes nothing
  * makes no entry.
+ * W4b-2 (BL466): drawn as a plain section "Trace" of the Inspector (the plotter's `Section`, `inl-inspector-section-trace`
+ * and `-toggle-trace`), with no head or × of its own: the Inspector's head names the trace and its × closes it.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
@@ -18,10 +20,11 @@ import { ALL_KINDS, EMPTY_PLOTS, type PlotChange, type PlotsState } from '../../
 import { resetTrace, setDash, setLabel, setMarker, setMarkerSize, setOpacity, setWidth } from '../../lib/inl/plot/lookSetters';
 import type { LineStyle, MarkerShape } from '../../lib/plotter/types';
 import ColorSwatchPicker from '../Plotter/ColorSwatchPicker';
-import { chartName, closeTrace, colourTrace, COLOUR_MS, getLooks, hideTrace, kindTraces, sendLook, shownTrace, traceHidden, useKindLook, useShownTraces, type TraceTarget } from './plotLooks';
+import { Section } from '../Plotter/inspector/Field';
+import { chartName } from './chartName';
+import { closeTrace, colourTrace, COLOUR_MS, getLooks, hideTrace, kindTraces, sendLook, shownTrace, traceHidden, useKindLook, useShownTraces, type TraceTarget } from './plotLooks';
 import { logColour, logName } from './logLook';
 import type { InlSession } from './useInlSession';
-import ps from '../../styles/InlPanels.module.css';
 import s from '../../styles/InlSettings.module.css';
 
 export { LegendPopover } from './LegendPopover';
@@ -87,25 +90,26 @@ export default function TraceInspector({ x, target }: { x: InlSession; target: T
   const chart = fromChart ? chartName(t, kind) : '';
   const quiet = useQuiet();
   const [draft, setDraft] = useState<Record<string, string>>({});
-  const head = useRef<HTMLHeadingElement | null>(null);
-  const root = useRef<HTMLElement | null>(null);
+  const root = useRef<HTMLDivElement | null>(null);
+  // W4b-2 (BL466): a plain section of the Inspector, open on each opening (the component is keyed by it).
+  const [open, setOpen] = useState(true);
 
   // The section in view and focused on each opening (its colour field from the Logs swatch).
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
-      // Only the panel's own scroller moves (never the page), the heading kept below its sticky head.
-      const h = head.current;
+      // Only the panel's own scroller moves (never the page); the Inspector's head is outside it (W4b-2).
+      const h = root.current?.querySelector<HTMLButtonElement>('[data-testid=inl-inspector-toggle-trace]') ?? null;
       let sc = h?.parentElement ?? null;
       while (sc && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
       if (h && sc && sc !== document.documentElement && sc !== document.body) {
         const top = h.getBoundingClientRect().top - sc.getBoundingClientRect().top;
-        if (top < 48 || top > sc.clientHeight - 120) sc.scrollTop += top - 48;
+        if (top < 0 || top > sc.clientHeight - 120) sc.scrollTop += top;
       }
       // W2: never taken from a field being typed in elsewhere (a log's rename begun by the double-click that opened it).
       const a = document.activeElement;
       if (a instanceof HTMLElement && a.matches('input:not([type=checkbox]):not([type=radio]), textarea') && !root.current?.contains(a)) return;
       const c = target.colour ? root.current?.querySelector<HTMLButtonElement>('[data-testid=inl-look-colour]') : null;
-      (c ?? head.current)?.focus({ preventScroll: true });
+      (c ?? h)?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(raf);
   }, [target.seq, target.colour]);
@@ -171,17 +175,11 @@ export default function TraceInspector({ x, target }: { x: InlSession; target: T
   const shapes = tk === 'points' ? MARKER_SHAPES.filter((m) => m !== 'none') : MARKER_SHAPES;
   const numVal = (field: 'width' | 'markerSize' | 'opacity', v: number) => draft[field] ?? String(Math.round(v * 100) / 100);
   const dataScope = log ? scope : 'kind';
-  const title = log || !fromChart ? t('inl.look.title', { name }) : t('inl.look.titleChart', { name, chart });
 
   return (
-    <section ref={root} className={`${ps.inspSection} ${s.trace}`} data-testid="inl-trace-inspector" data-trace={id} data-kind={K} data-scope={dataScope} aria-labelledby="inl-look-title">
-      <div className={s.traceHead}>
-        <h3 id="inl-look-title" ref={head} tabIndex={-1} className={s.traceTitle} data-testid="inl-look-title">{title}</h3>
-        <button type="button" className={s.traceClose} onClick={closeTrace} aria-label={t('inl.look.close')} title={t('inl.look.close')} data-testid="inl-look-close">
-          ×
-        </button>
-      </div>
-      <div className={`${ps.inspBody} ${s.stack}`}>
+    <div ref={root} className={s.trace} data-testid="inl-trace-inspector" data-trace={id} data-kind={K} data-scope={dataScope}>
+      <Section id="trace" title={t('inl.shell.kindTrace')} testId="inl-inspector" open={open} onToggle={() => setOpen((o) => !o)}>
+      <div className={s.stack}>
         {log && fromChart && (
           <fieldset className={s.scope} data-testid="inl-look-scope">
             <legend className={s.label}>{t('inl.look.scope')}</legend>
@@ -260,6 +258,7 @@ export default function TraceInspector({ x, target }: { x: InlSession; target: T
           </button>
         </div>
       </div>
-    </section>
+      </Section>
+    </div>
   );
 }

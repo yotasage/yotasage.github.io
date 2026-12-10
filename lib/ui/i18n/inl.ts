@@ -32,6 +32,7 @@ export const en = {
   'inl.part.keys': 'the key map',
   'inl.part.dock': 'the tables',
   'inl.part.colour': 'the colours',
+  'inl.part.inspector': 'the Inspector',
   'inl.part.setup': 'the settings',
   'inl.part.head': 'the headline',
   'inl.part.headEdit': 'the headline\'s settings',
