@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkReply, checkRequest, checkSettings } from './protocol';
+import { checkReply, checkRequest, checkSettings, PROTOCOL_LIMITS } from './protocol';
 
 const bad = (raw: unknown, why: RegExp) => {
   const c = checkRequest(raw);
@@ -11,7 +11,7 @@ const bad = (raw: unknown, why: RegExp) => {
 test('requests: well-formed ones pass', () => {
   const ok = [
     { v: 1, id: 1, type: 'open', files: [{ name: 'A0.CSV', data: new Uint8Array(4), lastModified: 5 }, { name: 'B0.CSV', data: new Blob(['x']), lastModified: null }] },
-    { v: 1, id: 2, type: 'group', edits: [{ kind: 'move', part: 'A0.CSV:4:5', to: null }, { kind: 'split', log: 'log:A', at: 'x' }, { kind: 'join', logs: ['log:A', 'log:B'] }] },
+    { v: 1, id: 2, type: 'group', edits: [{ kind: 'move', part: 'A0.CSV:4:5', to: null }, { kind: 'split', log: 'log:A', at: 'x' }, { kind: 'join', logs: ['log:A', 'log:B'] }, { kind: 'remove', parts: ['A0.CSV:4:5', 'B0.CSV:1:'] }] },
     { v: 1, id: 3, type: 'close', parts: null },
     { v: 1, id: 4, type: 'cancel', target: 3 },
     { v: 1, id: 5, type: 'analyse', settings: { v: 1 } },
@@ -43,6 +43,13 @@ test('requests: malformed ones are refused with the reason', () => {
   bad({ v: 1, id: 1, type: 'open', files: [{ name: 'a', data: 'text', lastModified: null }] }, /File, Blob or bytes/);
   bad({ v: 1, id: 1, type: 'open', files: [{ name: 'a'.repeat(600), data: new Uint8Array(1), lastModified: null }] }, /at most 512/);
   bad({ v: 1, id: 1, type: 'group', edits: [{ kind: 'move', part: 'x' }] }, /to: missing/);
+  // W3 (D59): a remove names one part or more (at most PROTOCOL_LIMITS.files), as strings, and nothing else.
+  bad({ v: 1, id: 1, type: 'group', edits: [{ kind: 'remove' }] }, /parts: missing/);
+  bad({ v: 1, id: 1, type: 'group', edits: [{ kind: 'remove', parts: [] }] }, /at least one part/);
+  bad({ v: 1, id: 1, type: 'group', edits: [{ kind: 'remove', parts: 'A0.CSV:4:5' }] }, /a list/);
+  bad({ v: 1, id: 1, type: 'group', edits: [{ kind: 'remove', parts: [7] }] }, /parts\[0\]/);
+  bad({ v: 1, id: 1, type: 'group', edits: [{ kind: 'remove', parts: Array.from({ length: PROTOCOL_LIMITS.files + 1 }, (_, k) => `p${k}`) }] }, /at most 256/);
+  bad({ v: 1, id: 1, type: 'group', edits: [{ kind: 'remove', parts: ['x'], log: 'log:A' }] }, /log: not a field/);
   bad({ v: 1, id: 1, type: 'analyse', settings: {} }, /settings\.v/);
   bad({ v: 1, id: 1, type: 'analyse', settings: { v: 1, defaults: { steps: { w: 1 } } } }, /w/);
   bad({ v: 1, id: 1, type: 'analyse', settings: { v: 1, defaults: { steps: { k: NaN } } } }, /k: a number/);

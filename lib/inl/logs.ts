@@ -13,6 +13,7 @@
 import { byteSource, streamWaveform, type StreamControl } from '../waveforms/stream/index';
 import { basenameNoExt, type WaveformDataset } from '../waveforms/types';
 import { type Gap, type GroupReason, type Log, type LogClock, type LogView, MAX_FLAG_BITS, type Part } from './types';
+import type { GroupEdit } from './worker/protocol';
 
 const DAY_MS = 86_400_000;
 const OTHER_BIT = MAX_FLAG_BITS - 1;
@@ -269,6 +270,78 @@ export function joinLogs(logs: readonly Log[], ids: readonly string[], parts: Lo
   const joined: Log = { ...first, parts: ordered(all, map), reasons };
   const drop = new Set(chosen.slice(1).map((l) => l.id));
   return logs.filter((l) => !drop.has(l.id)).map((l) => (l.id === first.id ? joined : l));
+}
+
+/**
+ * D59: takes parts out of the logs. A log left without parts is gone; a log keeping some keeps its id, name and clock
+ * and is joined again from the rest (its group key changes with its parts). A part that continued a removed one is
+ * marked `edited`.
+ */
+export function removeParts(logs: readonly Log[], parts: Iterable<string>): Log[] {
+  const gone = new Set(parts);
+  const out: Log[] = [];
+  for (const l of logs) {
+    if (!l.parts.some((id) => gone.has(id))) {
+      out.push(l);
+      continue;
+    }
+    const kept = l.parts.filter((id) => !gone.has(id));
+    if (!kept.length) continue;
+    const reasons = l.reasons
+      .filter((r) => !gone.has(r.part))
+      .map((r): GroupReason => ((r.kind === 'continues' || r.kind === 'no-time') && r.after !== null && gone.has(r.after) ? { kind: 'edited', part: r.part } : r));
+    out.push({ ...l, parts: kept, reasons });
+  }
+  return out;
+}
+
+/** Why a grouping edit cannot be applied to these logs and parts (null when it can), with the core's error code. */
+export function editProblem(e: GroupEdit, logs: readonly Log[], parts: ReadonlyMap<string, Part>): { code: 'unknown-log' | 'unknown-part'; why: string } | null {
+  const noLog = (id: string) => ({ code: 'unknown-log' as const, why: `No log ${id.slice(0, 80)} is open.` });
+  const has = (id: string) => logs.some((l) => l.id === id);
+  if (e.kind === 'move' || e.kind === 'remove') {
+    const missing = e.kind === 'move' ? (parts.has(e.part) ? null : e.part) : e.parts.find((id) => !parts.has(id));
+    if (missing !== undefined && missing !== null) return { code: 'unknown-part', why: `No part ${missing.slice(0, 80)} is open.` };
+    return e.kind === 'move' && e.to !== null && !has(e.to) ? noLog(e.to) : null;
+  }
+  if (e.kind === 'split') {
+    const log = logs.find((l) => l.id === e.log);
+    if (!log) return noLog(e.log);
+    return log.parts.includes(e.at) ? null : { code: 'unknown-log', why: `Part ${e.at.slice(0, 80)} is not in ${log.name}.` };
+  }
+  const missing = e.logs.find((id) => !has(id));
+  return missing ? noLog(missing) : e.logs.length < 2 ? { code: 'unknown-log', why: 'Joining needs two logs or more.' } : null;
+}
+
+/**
+ * D5, D59: the grouping edits applied to the automatic grouping `logs`: moves, splits and joins in their order, then
+ * every remove. An edit that cannot be applied is skipped (`bad` is the first such in the list's order); `kept` are the
+ * others in their order; `removed` the ids of the logs the removes took out whole.
+ */
+export function applyEdits(logs: readonly Log[], edits: readonly GroupEdit[], parts: ReadonlyMap<string, Part>): {
+  logs: Log[];
+  kept: GroupEdit[];
+  removed: string[];
+  bad: { code: 'unknown-log' | 'unknown-part'; why: string } | null;
+} {
+  let out = logs.slice();
+  const skipped = new Map<GroupEdit, { code: 'unknown-log' | 'unknown-part'; why: string }>();
+  const gone: string[] = [];
+  for (const e of edits) {
+    const why = editProblem(e, out, parts);
+    if (why) skipped.set(e, why);
+    else if (e.kind === 'remove') gone.push(...e.parts);
+    else out = e.kind === 'move' ? movePart(out, e.part, e.to, parts) : e.kind === 'split' ? splitLog(out, e.log, e.at) : joinLogs(out, e.logs, parts);
+  }
+  let removed: string[] = [];
+  if (gone.length) {
+    const left = removeParts(out, gone);
+    const ids = new Set(left.map((l) => l.id));
+    removed = out.filter((l) => !ids.has(l.id)).map((l) => l.id);
+    out = left;
+  }
+  const first = edits.find((e) => skipped.has(e));
+  return { logs: out, kept: edits.filter((e) => !skipped.has(e)), removed, bad: first ? skipped.get(first)! : null };
 }
 
 /**

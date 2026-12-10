@@ -28,7 +28,7 @@ import type { LevelSettings, LevelsResult } from '../levelTypes';
 import { DEFAULT_LEVEL_SETTINGS, findLevels } from '../levels';
 import { analyseLinearity, analysePairLinearity, DEFAULT_PAIR_LINEARITY_SETTINGS, includeFn, levelRecords, pairRecords, runMeta } from '../linearity';
 import type { LinearityResult, LinearitySettings, PairLinearity, PairLinearitySettings } from '../linearityTypes';
-import { groupParts, joinLog, joinLogs, movePart, readPart, splitLog } from '../logs';
+import { applyEdits, groupParts, joinLog, readPart } from '../logs';
 import type { PairResult, PairSettings } from '../pairTypes';
 import { analysePair, DEFAULT_CLOCK_SETTINGS, DEFAULT_PAIR_SETTINGS } from '../pairs';
 import { defaultSelection, normalizeSelection, selectionMask } from '../selection';
@@ -286,6 +286,7 @@ export class InlCore {
   private readonly parts = new Map<string, Part>();
   private failed: Array<{ name: string; message: string }> = [];
   private edits: GroupEdit[] = [];
+  private removed: string[] = [];
   private logs: Log[] = [];
   /** `stage:slot` → the last result and its key. */
   private readonly cache = new Map<string, { key: string; value: unknown }>();
@@ -357,7 +358,7 @@ export class InlCore {
     return this.logsPayload(stats);
   }
 
-  /** Replaces the grouping edits (applied in order to the automatic grouping); an edit naming what is not there fails the request. */
+  /** Replaces the grouping edits (in order over the automatic grouping, D59 removes last, their parts kept until `close`); an edit naming what is not there fails the request. */
   group(edits: readonly GroupEdit[]): LogsPayload {
     const stats = emptyStats();
     const t0 = this.now();
@@ -460,18 +461,12 @@ export class InlCore {
 
   private regroup(stats: JobStats, lenient: boolean): void {
     const t = this.now();
-    let logs = groupParts([...this.parts.values()]);
-    const kept: GroupEdit[] = [];
-    for (const e of this.edits) {
-      const why = editProblem(e, logs, this.parts);
-      if (why) {
-        if (lenient) continue;
-        throw new InlError(e.kind === 'move' && !this.parts.has(e.part) ? 'unknown-part' : 'unknown-log', why);
-      }
-      logs = e.kind === 'move' ? movePart(logs, e.part, e.to, this.parts) : e.kind === 'split' ? splitLog(logs, e.log, e.at) : joinLogs(logs, e.logs, this.parts);
-      kept.push(e);
-    }
-    this.edits = kept;
+    // D59: removes go after the other edits; their parts stay held, so dropping the edit brings them back.
+    const r = applyEdits(groupParts([...this.parts.values()]), this.edits, this.parts);
+    if (r.bad && !lenient) throw new InlError(r.bad.code, r.bad.why);
+    const logs = r.logs;
+    this.edits = r.kept;
+    this.removed = r.removed;
     this.logs = logs;
     this.ov.prune(logs);
     // Results of logs that are gone are dropped; the others stay under their keys.
@@ -505,6 +500,7 @@ export class InlCore {
           endMs: ends.every((s) => s !== null) && ends.length ? Math.max(...(ends as number[])) : null,
         };
       }),
+      removed: this.removed.slice(),
       stats,
     };
   }
@@ -737,19 +733,4 @@ function sizeOf(d: FileInput['data']): number {
 /** The read stage's key: what logs.ts makes a part's id from (file name, size, last modified). */
 function partId(f: FileInput): string {
   return `${f.name}:${sizeOf(f.data)}:${f.lastModified ?? ''}`;
-}
-
-function editProblem(e: GroupEdit, logs: readonly Log[], parts: ReadonlyMap<string, Part>): string | null {
-  const has = (id: string) => logs.some((l) => l.id === id);
-  if (e.kind === 'move') {
-    if (!parts.has(e.part)) return `No part ${e.part.slice(0, 80)} is open.`;
-    return e.to !== null && !has(e.to) ? `No log ${e.to.slice(0, 80)} is open.` : null;
-  }
-  if (e.kind === 'split') {
-    const log = logs.find((l) => l.id === e.log);
-    if (!log) return `No log ${e.log.slice(0, 80)} is open.`;
-    return log.parts.includes(e.at) ? null : `Part ${e.at.slice(0, 80)} is not in ${log.name}.`;
-  }
-  const missing = e.logs.find((id) => !has(id));
-  return missing ? `No log ${missing.slice(0, 80)} is open.` : e.logs.length < 2 ? 'Joining needs two logs or more.' : null;
 }

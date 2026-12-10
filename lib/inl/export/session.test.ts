@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { adcFromLink, linkHash, logKey, missingFiles, parseLinkHash, parseSession, parseStoredSettings, remapEdit, sessionText, SESSION_MAX_BYTES, typedAdc, type Parsed, type SessionV1 } from './session';
 import { settingsText } from '../memory/prefs';
+import { applyEdits } from '../logs';
 const why = (r: Parsed<unknown>): string => ('why' in r ? r.why : '');
 import type { InlEditState } from '../../../components/Inl/useInlSession';
 
@@ -77,6 +78,33 @@ test('session: applied to opened files by name, parts renamed when only the date
   assert.deepEqual(missingFiles(r.value, all), []);
   const e = remapEdit(r.value, all);
   assert.deepEqual(e.edits, [{ kind: 'move', part: 'B1.CSV:200:9', to: 'log:A' }]);
+});
+
+test('W3 (D59): a remove edit round-trips, is renamed onto the opened parts, refused when malformed; an older file reads as before', () => {
+  const edit: InlEditState = { ...EDIT, edits: [...EDIT.edits, { kind: 'remove', parts: ['A0.CSV:100:5', 'B1.CSV:200:5'] }] };
+  const r = parseSession(sessionText({ ...session(), edit }));
+  assert.ok(r.ok, why(r));
+  assert.deepEqual(r.value.edit.edits, edit.edits);
+  const parts = [{ id: 'A0.CSV:100:9', fileName: 'A0.CSV', bytes: 100 }, { id: 'B1.CSV:200:9', fileName: 'B1.CSV', bytes: 200 }];
+  assert.deepEqual(remapEdit(r.value, parts).edits[1], { kind: 'remove', parts: ['A0.CSV:100:9', 'B1.CSV:200:9'] });
+  // A part that did not open keeps its id, and the core refuses the edit as it does a move of it.
+  const only = remapEdit(r.value, parts.slice(0, 1));
+  assert.deepEqual(only.edits[1], { kind: 'remove', parts: ['A0.CSV:100:9', 'B1.CSV:200:5'] });
+  assert.equal(applyEdits([], only.edits.slice(1), new Map()).bad?.code, 'unknown-part');
+  const bad = (mut: (o: Record<string, any>) => void): string => {
+    const o = JSON.parse(sessionText({ ...session(), edit }));
+    mut(o);
+    return why(parseSession(JSON.stringify(o)));
+  };
+  assert.match(bad((o) => (o.edit.edits[1].parts = [])), /session\.edit\.edits: at least one part/);
+  assert.match(bad((o) => (o.edit.edits[1].parts = [3])), /session\.edit\.edits: a string/);
+  assert.match(bad((o) => (o.edit.edits[1].kind = 'delete')), /move, split, join or remove/);
+  // A file written before W3 (no remove kind anywhere) reads to the same edits.
+  const old = sessionText(session());
+  assert.ok(!old.includes('remove'));
+  const o = parseSession(old);
+  assert.ok(o.ok);
+  assert.deepEqual(o.value.edit.edits, EDIT.edits);
 });
 
 test('settings link: a round trip under 4 kB, refused when malformed', () => {

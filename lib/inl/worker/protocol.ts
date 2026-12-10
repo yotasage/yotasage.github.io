@@ -86,11 +86,16 @@ export interface InlSettingsV1 {
   drift?: Partial<DriftSettings>;
 }
 
-/** Grouping edits (D5), applied in order to the automatic grouping (logs.ts `movePart`, `splitLog`, `joinLogs`). */
+/**
+ * Grouping edits (D5), applied in order to the automatic grouping (logs.ts `applyEdits`: `movePart`, `splitLog`,
+ * `joinLogs`); D59: a `remove` (one part or more, at most `PROTOCOL_LIMITS.files`) is applied after every move, split
+ * and join (`removeParts`), and its parts stay held until `close`, so dropping the edit brings them back at once.
+ */
 export type GroupEdit =
   | { kind: 'move'; part: string; to: string | null }
   | { kind: 'split'; log: string; at: string }
-  | { kind: 'join'; logs: string[] };
+  | { kind: 'join'; logs: string[] }
+  | { kind: 'remove'; parts: string[] };
 
 /** A file to read: a `File` (its name and `lastModified` are taken when left out) or bytes. */
 export interface FileInput {
@@ -176,6 +181,8 @@ export interface LogsPayload {
   parts: PartInfo[];
   failed: Array<{ name: string; message: string }>;
   logs: LogInfo[];
+  /** D59: ids of the logs that `remove` edits took out whole (their parts stay in `parts` until `close`). */
+  removed: string[];
   stats: JobStats;
 }
 
@@ -375,11 +382,15 @@ const settingsV1: Check = (v, p) => (isObj(v) && v.v === 1 ? settingsCheck(v, p)
 const isBlob = (v: unknown): boolean => typeof Blob === 'function' && v instanceof Blob;
 const fileData: Check = (v, p) => (isBlob(v) || v instanceof ArrayBuffer || v instanceof Uint8Array ? null : `${p}: a File, Blob or bytes expected`);
 const fileInput = obj({ name: str(), data: fileData, lastModified: nullable(finite) });
-const edit = anyOf(
-  obj({ kind: lit('move'), part: str(), to: nullable(str()) }),
-  obj({ kind: lit('split'), log: str(), at: str() }),
-  obj({ kind: lit('join'), logs: arr(str(), PROTOCOL_LIMITS.logs) }),
-);
+// Checked by kind, so a malformed edit is told its own wrong field.
+const EDITS: Record<GroupEdit['kind'], Check> = {
+  move: obj({ kind: lit('move'), part: str(), to: nullable(str()) }),
+  split: obj({ kind: lit('split'), log: str(), at: str() }),
+  join: obj({ kind: lit('join'), logs: arr(str(), PROTOCOL_LIMITS.logs) }),
+  remove: obj({ kind: lit('remove'), parts: (v, p) => (Array.isArray(v) && !v.length ? `${p}: at least one part expected` : arr(str(), PROTOCOL_LIMITS.files)(v, p)) }),
+};
+const edit: Check = (v, p) => (isObj(v) && typeof v.kind === 'string' && Object.prototype.hasOwnProperty.call(EDITS, v.kind)
+  ? EDITS[v.kind as GroupEdit['kind']](v, p) : `${p}.kind: one of ${Object.keys(EDITS).join(', ')} expected`);
 const reqId = int(0, PROTOCOL_LIMITS.id);
 
 const REQUESTS: Record<RequestType, Check> = {
@@ -452,7 +463,7 @@ const logInfo = obj({
   startMs: nullable(finite), endMs: nullable(finite), flagged: int(0, 2 ** 52),
 });
 const logsPayload = obj({
-  parts: arr(partInfo, 1 << 16), failed: arr(obj({ name: str(), message: str(4096) }), PROTOCOL_LIMITS.files), logs: arr(logInfo, 1 << 16), stats: jobStats,
+  parts: arr(partInfo, 1 << 16), failed: arr(obj({ name: str(), message: str(4096) }), PROTOCOL_LIMITS.files), logs: arr(logInfo, 1 << 16), removed: arr(str(), 1 << 16), stats: jobStats,
 });
 const analysePayload = obj({
   logs: arr(obj({ log: str(), name: str(), n: int(0, 2 ** 52), mask: keyed(maskCheck), steps: keyed(stepsCheck), levels: keyed(levelsCheck), linearity: keyed(linCheck), reference: (v, p) => (v === null || isObj(v) ? null : `${p}: a reference report expected`) }), 1 << 16),

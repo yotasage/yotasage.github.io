@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixtureSpec, ownerPairSpec, synthLog, synthPair, synthPart } from '../synth';
 import { InlCancelled, InlCore, InlError, stageKey, stableJson } from './core';
-import { checkReply, checkRequest, checkSettings, type AnalysePayload, type InlSettingsV1, type LogsPayload, type StageName } from './protocol';
+import { checkReply, checkRequest, checkSettings, type AnalysePayload, type GroupEdit, type InlSettingsV1, type LogsPayload, type StageName } from './protocol';
 import { serveCore } from './serve';
 
 /** The owner-like pair as files (bytes), small enough for a test. */
@@ -122,6 +122,53 @@ test('logs: synthetic parts, one log alone, grouping edits and closing', async (
   const closed = core.close(null);
   assert.equal(closed.logs.length, 0);
   await assert.rejects(core.analyse({ v: 1 }), (e: unknown) => e instanceof InlError && e.code === 'no-data');
+});
+
+test('W3 (D59): remove edits take parts out after the other edits, keep them held until close, and undo byte for byte', async () => {
+  const { p, n } = synthPair(ownerPairSpec({ codes: 8, dwell: 60, runs: 1, filesPerLog: 3 }));
+  const files = [...p.files, ...n.files].map((f) => ({ name: f.name, data: new TextEncoder().encode(f.text), lastModified: 1_700_000_000_000 }));
+  const core = new InlCore({ budgetMs: Infinity, now: () => 0 });
+  const opened = await core.open(files);
+  assert.equal(opened.logs.length, 2);
+  assert.deepEqual(opened.removed, []);
+  const [a, b] = opened.logs;
+  assert.equal(a.parts.length, 3);
+  const ok = (x: LogsPayload) => assert.ok(!('why' in checkReply({ v: 1, type: 'result', id: 1, stage: 'group', payload: x })), 'the reply passes the check');
+  // A split and a join first: the remove goes after them, whatever its place in the list.
+  const edits = (): GroupEdit[] => [{ kind: 'split', log: a.id, at: a.parts[1] }, { kind: 'join', logs: [a.id, `${a.id} (2)`] }];
+  const before = core.group(edits());
+  assert.deepEqual(before.logs.map((l) => l.parts), opened.logs.map((l) => l.parts));
+  // A joined log's middle part.
+  const mid = core.group([{ kind: 'remove', parts: [a.parts[1]] }, ...edits()]);
+  ok(mid);
+  assert.deepEqual(mid.logs.map((l) => [l.id, l.parts]), [[a.id, [a.parts[0], a.parts[2]]], [b.id, b.parts]]);
+  assert.equal(mid.logs[0].n, a.n - opened.parts.find((q) => q.id === a.parts[1])!.n);
+  assert.equal(mid.parts.length, 6, 'the removed part stays held');
+  assert.deepEqual(mid.removed, []);
+  // Undo (the list without the remove) gives the same payload byte for byte.
+  const undone = core.group(edits());
+  assert.equal(JSON.stringify(undone), JSON.stringify(before));
+  // One part, then a whole log: B is gone, A analyses alone, and a pair naming B is refused until it is left out.
+  const one = core.group([{ kind: 'remove', parts: [b.parts[0]] }]);
+  assert.deepEqual(one.logs.map((l) => l.parts.length), [3, 2]);
+  const whole = core.group([{ kind: 'remove', parts: b.parts.slice() }]);
+  ok(whole);
+  assert.deepEqual(whole.logs.map((l) => l.id), [a.id]);
+  assert.deepEqual(whole.removed, [b.id]);
+  await assert.rejects(core.analyse({ v: 1, pairs: [{ p: a.id, n: b.id }] }), (e: unknown) => e instanceof InlError && e.code === 'unknown-log');
+  const alone = await core.analyse({ v: 1 });
+  assert.deepEqual([alone.logs.map((l) => l.log), alone.pairs.length], [[a.id], 0], 'unpaired');
+  const paired = core.group([]);
+  assert.equal(JSON.stringify(paired), JSON.stringify(core.group([])), 'undo again');
+  assert.deepEqual(paired.logs.map((l) => l.id), [a.id, b.id]);
+  assert.equal((await core.analyse({ v: 1, pairs: [{ p: a.id, n: b.id }] })).pairs.length, 1, 'paired again at once');
+  // A remove naming a part that is not open fails the request and changes nothing.
+  core.group([{ kind: 'remove', parts: [b.parts[0]] }]);
+  assert.throws(() => core.group([{ kind: 'remove', parts: ['nope:1:'] }]), (e: unknown) => e instanceof InlError && e.code === 'unknown-part');
+  assert.deepEqual(core.currentLogs().map((l) => l.parts.length), [3, 2], 'a failed edit changes nothing');
+  // Close all frees the removed parts too.
+  const closed = core.close(null);
+  assert.deepEqual([closed.parts.length, closed.logs.length, closed.removed], [0, 0, []]);
 });
 
 test('overview (L6b): the view of the group stage, kept for the analysis; checked requests and replies; served during an analysis', async () => {

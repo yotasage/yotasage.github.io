@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseHmcLog } from '../waveforms/hmcLog';
-import { alignedTimes, clockTime, groupParts, joinLog, joinLogs, logGaps, movePart, nameParts, partFromDataset, readPart, splitLog, viewSummary } from './logs';
+import { alignedTimes, applyEdits, clockTime, groupParts, joinLog, joinLogs, logGaps, movePart, nameParts, partFromDataset, readPart, removeParts, splitLog, viewSummary } from './logs';
 import { hmcText, ownerPairSpec, synthLog, synthPair, type SynthLogSpec } from './synth';
 import type { Part } from './types';
 
@@ -160,6 +160,42 @@ test('grouping edits: move a part out and back, split, join', () => {
   const view = joinLog(logs[0], [...ps, b]);
   assert.equal(view.n, 30);
   assert.deepEqual(logGaps(view).map((g) => g.kind), ['part', 'part']);
+});
+
+test("W3 (D59): removing one part, a whole log and a joined log's middle part; removes go after the other edits", () => {
+  const t0 = at(5, 8, 0);
+  const ps = [0, 1, 2].map((k) => partOf(`A${k}.CSV`, hmc(t0 + k * 20_000, 10)));
+  const b = partOf('B0.CSV', hmc(t0, 10));
+  const all = [...ps, b];
+  const map = new Map(all.map((p) => [p.id, p]));
+  const base = groupParts(all);
+  // One part of a log: the log keeps its id, name and clock and is joined again from the rest.
+  let logs = removeParts(base, [ps[1].id]);
+  assert.deepEqual(logs.map((l) => [l.id, l.parts]), [['log:A', [ps[0].id, ps[2].id]], ['log:B', [b.id]]]);
+  assert.deepEqual(logs[0].reasons.map((r) => r.kind), ['first', 'edited'], 'the part that continued the removed one is marked edited');
+  const view = joinLog(logs[0], all);
+  assert.equal(view.n, 20);
+  assert.deepEqual(logGaps(view).map((g) => g.kind), ['part']);
+  // A whole log is gone; untouched logs are the same objects.
+  logs = removeParts(base, [b.id]);
+  assert.deepEqual(logs.map((l) => l.id), ['log:A']);
+  assert.equal(logs[0], base[0]);
+  // A joined log's middle part: A split at A1 and A2, then joined back, then A1 removed (removes go last whatever their place).
+  const r = applyEdits(base, [{ kind: 'remove', parts: [ps[1].id] }, { kind: 'split', log: 'log:A', at: ps[1].id }, { kind: 'join', logs: ['log:A', 'log:A (2)'] }], map);
+  assert.equal(r.bad, null);
+  assert.equal(r.kept.length, 3);
+  assert.deepEqual(r.logs.map((l) => [l.id, l.parts]), [['log:A', [ps[0].id, ps[2].id]], ['log:B', [b.id]]]);
+  assert.deepEqual(r.removed, []);
+  const whole = applyEdits(base, [{ kind: 'remove', parts: [b.id] }, { kind: 'remove', parts: ps.map((p) => p.id) }], map);
+  assert.deepEqual(whole.logs, []);
+  assert.deepEqual(whole.removed, ['log:A', 'log:B']);
+  // Without the remove the grouping is the automatic one again.
+  assert.deepEqual(applyEdits(base, [], map).logs, base);
+  // A remove naming a part that is not held is skipped and reported (the core refuses it), the other edits stay.
+  const bad = applyEdits(base, [{ kind: 'split', log: 'log:A', at: ps[2].id }, { kind: 'remove', parts: ['nope:1:'] }, { kind: 'join', logs: ['log:nope', 'log:A'] }], map);
+  assert.deepEqual(bad.bad, { code: 'unknown-part', why: 'No part nope:1: is open.' }, "the first problem in the list's order");
+  assert.equal(bad.kept.length, 1);
+  assert.deepEqual(bad.logs.map((l) => l.name), ['A', 'A (2)', 'B']);
 });
 
 test('a time gap inside a part is found; clock corrections apply for display only (D19)', () => {
