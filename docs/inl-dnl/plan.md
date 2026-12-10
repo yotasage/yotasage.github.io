@@ -149,7 +149,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | | **Phase 9: figures in the theory** (R27, 2026-12-10; branch `inl-dnl-3`; [milestones-6.md](milestones-6.md), [notes-T0.md](notes-T0.md), D66–D72). Order T1a → T2 → T3 → T1b → T4 → T5 → T6 | |
 | T0 | Research and decisions: twenty figures ranked by how much they help, inline SVG by React, data from `lib/inl/theory/`, two interactive figures, numbering, checks | **Done** 2026-12-10 ([notes-T0.md](notes-T0.md), D66–D72, BL475–BL479) |
 | T1a | The figure frame and the data of ranks 1–10 (engine, D69) | Done 2026-12-10: `lib/inl/theory/` (frame, registry, checks, the data of anatomy, lines, sum, offsetGain, visits, runTerm, weights, carry, allan, ramp), 18 unit tests against the engine with one hash per figure the same on Node 22 and 26, check-theoryfig.mjs against ref.py ([notes-T1a.md](notes-T1a.md)) |
-| T2 | The kit, the numbering and the figures of ranks 1–3, harness area `theoryfig` (page) | |
+| T2 | The kit, the numbering and the figures of ranks 1–3, harness area `theoryfig` (page) | Done 2026-12-10: `components/Inl/theoryFig/` (Kit, FigLines: anatomy, lines, the interactive sum), numbered figures and "Figure n" links in topic 1, words in inlTheoryFig.ts, area `theoryfig`; `--only theory,theoryfig,a11y,bjs` 118 PASS, B-JS 116.0 kB, part `theory` 103.8 kB gzip baseline ([notes-T2.md](notes-T2.md)) |
 | T3 | The figures of ranks 4–8 (page) | |
 | T1b | The data of ranks 11–20 (engine) | |
 | T4 | The figures of ranks 9–14 (page) | |

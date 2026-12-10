@@ -237,6 +237,17 @@ export function fillWords(words: string, fig: FigData, loc: Loc, vals?: Record<s
   });
 }
 
+/** T2: the numbers a word shows, as `name=value` (each rounded to its decimals) in order: a label's `data-v`, which the
+ *  browser area `theoryfig` compares with the same list written from the engine in Node. Empty when it shows none. */
+export function dataV(words: string, fig: FigData, vals?: Record<string, FigValue>): string {
+  const out: string[] = [];
+  for (const m of words.matchAll(/\{(\w+)\}/g)) {
+    const x = vals?.[m[1]] ?? fig.values[m[1]];
+    if (x) out.push(`${m[1]}=${Number(x.v.toFixed(x.d))}`);
+  }
+  return out.join(' ');
+}
+
 // ---- Paths (coordinates to 0.01 unit) ----
 
 /** A coordinate as written in a path: two decimals, no negative zero. */

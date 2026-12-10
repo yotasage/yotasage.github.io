@@ -4,5 +4,7 @@
 import { registerI18nModules } from '../i18nCore';
 import * as inlTheory from '../i18n/inlTheory';
 import * as inlTheory2 from '../i18n/inlTheory2';
+// T2: the theory figures' words.
+import * as inlTheoryFig from '../i18n/inlTheoryFig';
 
-registerI18nModules([inlTheory, inlTheory2]);
+registerI18nModules([inlTheory, inlTheory2, inlTheoryFig]);

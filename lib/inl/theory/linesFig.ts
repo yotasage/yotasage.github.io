@@ -104,7 +104,9 @@ export function linesFig(): FigData {
     for (let k = 0; k < CODES; k++) b.push(circle(xs[k], sb.at(inl[k]), 2.6, 'dot', { c }));
   }
   b.push(circle(sx.at(endMax.k), sb.at(endMax.v), 6, 'ring', { c: 1 }), circle(sx.at(bestMax.k), sb.at(bestMax.v), 6, 'ring', { c: 2 }));
-  b.push(text(54, 26, 'start', 'num', { key: 'endMax' }, { c: 1 }), text(54, 40, 'start', 'num', { key: 'bestMax' }, { c: 2 }));
+  // T2: the labels in ink with a swatch of their line (text in a data colour would not read 4.5:1 in every theme).
+  b.push(pathItem(linePath(54, 22, 72, 22), 'dash', { c: 1 }), text(77, 26, 'start', 'num', { key: 'endMax' }));
+  b.push(pathItem(linePath(54, 36, 72, 36), 'line', { c: 2 }), text(77, 40, 'start', 'num', { key: 'bestMax' }));
   const panels: Panel[] = [
     { id: 'a', key: 'titleA', plots: [{ rect: PLOT, x: codeAxis(sx, 0, 7, 1, 'code'), y: linAxis(sy, true, 'level') }], items: a },
     { id: 'b', key: 'titleB', plots: [{ rect: PLOT, x: codeAxis(sx, 0, 7, 1, 'code'), y: linAxis(sb, true, 'inlAxis'), zeroAt: sb.at(0) }], items: b },
@@ -151,8 +153,8 @@ export function sumFig(deltaLsb: number): FigData {
   const plain: number[] = [];
   const hot: number[] = [];
   for (let k = 1; k < CODES; k++) (k === 4 || k === 5 ? hot : plain).push(k);
-  top.push(pathItem(barsPath(plain.map((k) => xs[k]), st.at(0), plain.map((k) => st.at(tr.dnl[k])), 7), 'fill', { c: 0 }));
-  top.push(pathItem(barsPath(hot.map((k) => xs[k]), st.at(0), hot.map((k) => st.at(tr.dnl[k])), 7), 'fill', { tone: 'accent' }));
+  top.push(pathItem(barsPath(plain.map((k) => xs[k]), st.at(0), plain.map((k) => st.at(tr.dnl[k])), 8), 'fill', { c: 0 }));
+  top.push(pathItem(barsPath(hot.map((k) => xs[k]), st.at(0), hot.map((k) => st.at(tr.dnl[k])), 8), 'fill', { tone: 'accent' }));
   const bot: Item[] = [pathItem(guidePath(sb, SUM_BOT, [-1, 1]), 'guide')];
   bot.push(pathItem(polyPath(xs, Array.from(tr.inl, (y) => sb.at(y))), 'line', { c: 0 }));
   for (let k = 1; k < CODES; k++) {
@@ -164,8 +166,9 @@ export function sumFig(deltaLsb: number): FigData {
   const panels: Panel[] = [{
     id: 'a',
     plots: [
-      { rect: SUM_TOP, x: null, y: linAxis(st, true, 'dnlAxis'), zeroAt: st.at(0) },
-      { rect: SUM_BOT, x: codeAxis(sx, 0, 7, 1, 'code'), y: linAxis(sb, true, 'inlAxis'), zeroAt: sb.at(0) },
+      // T2: ticks at −1, 0, +1 LSB, where the guides are (linear ticks found room for 0 alone in 76 units).
+      { rect: SUM_TOP, x: null, y: codeAxis(st, -1, 1, 1, 'dnlAxis'), zeroAt: st.at(0) },
+      { rect: SUM_BOT, x: codeAxis(sx, 0, 7, 1, 'code'), y: codeAxis(sb, -1, 1, 1, 'inlAxis'), zeroAt: sb.at(0) },
     ],
     items: [...top, ...bot],
   }];

@@ -33,6 +33,18 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
 - p6: DNL < −1 LSB is a backward step — Def. "If the DNL exceeds 1 LSB … can become nonmonotonic" — S3 §3.3.
   Monotonic, inverting — S1 8.6. The N side of the differential DAC is one — M (owner's answer, D18).
 - p7: IEEE 1658 is the DAC standard and was not read — S2 (existence and scope only).
+- Figures (T2; words in `lib/ui/i18n/inlTheoryFig.ts`, every number from lib/inl/theory/linesFig.ts, which the unit
+  tests compare with `linearityTable`; area `theoryfig` compares the drawn numbers with the engine's). **anatomy**: a
+  3-bit DAC with errors far larger than a real one's (Def, D66); the step 3 → 4 of 1.35 LSB gives DNL[4] = +0.35 LSB
+  and code 4 lies +0.55 LSB above the end-point line — computed (the p3 definitions, S1 8.2, S3 §3.3, §3.4).
+  **lines**: the best-fit line by least squares lies closer to the levels as a whole, so the same levels' max |INL| is
+  0.55 LSB against the end-point line and 0.31 LSB against the best fit, and a datasheet's end-point INL is the larger
+  figure — computed on these levels (Def, research-methods.md §2; datasheets' end-point line S3 §3.4); that the
+  best fit gives the smaller max |INL| holds for these levels (least squares minimises the squares, not the largest
+  error) and the caption says it of "the same converter" shown. **sum**: each INL is the one before it plus its step's
+  DNL — S3 §3.4 (terminal line); moving one level changes DNL[k] and DNL[k+1] by the same amount in opposite
+  directions and INL[k] alone — follows from the p3 definitions with the end points fixed (Def); below −1.35 LSB the
+  step to code 4 goes the wrong way — computed (DNL[4] = 0.35 + δ < −1, p6).
 
 ## 2 Every visit counts, and the error bars
 

@@ -43,6 +43,7 @@ import { areaExports } from './ui-exports.mjs';
 import { areaReport } from './ui-report.mjs';
 import { areaMemory } from './ui-memory.mjs';
 import { areaTheory } from './ui-theory.mjs';
+import { areaTheoryFig } from './ui-theoryfig.mjs';
 import { areaA11y } from './ui-a11y.mjs';
 import { areaStudio } from './ui-studio.mjs';
 import { areaInventory } from './ui-inventory.mjs';
@@ -71,7 +72,10 @@ const opt = (name) => {
   return i >= 0 ? args[i + 1] : null;
 };
 const given = args.find((a) => /^https?:\/\//.test(a)) ?? null;
-const onlyArea = opt('--area');
+// `--area a,b` or `--only a,b`: only these areas (T2: a list; one name as before).
+const onlyArea = opt('--area') ?? opt('--only');
+const areas = onlyArea ? new Set(onlyArea.split(',').map((x) => x.trim()).filter(Boolean)) : null;
+const want = (name) => !areas || areas.has(name);
 const ownerDir = opt('--dir') ?? 'E:\\OneDrive - NTNU\\MEAS';
 const require = createRequire(import.meta.url);
 const pwPath = join(ROOT, 'scripts', 'harness', 'plotter', 'node_modules', 'playwright-core');
@@ -397,46 +401,48 @@ try {
   browser = b.browser;
   console.log(`browser: ${b.name} ${browser.version()}, site ${site.base}`);
   const flags = { shots: args.includes('--shots'), verbose: args.includes('--verbose') };
-  if (!onlyArea || onlyArea === 'shell') await areaShell(browser, site.base, flags);
+  if (want('shell')) await areaShell(browser, site.base, flags);
   // V6d: B-JS on the build just made (a given URL has no build here to measure).
-  if (!given && (!onlyArea || onlyArea === 'bjs')) checkBjs(ROOT, ok, {});
-  if (!onlyArea || onlyArea === 'parts') await areaParts(browser, site.base, flags, { ok, openPage, waitSummary });
-  if (!onlyArea || onlyArea === 'headline') await areaHeadline(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
+  if (!given && (want('bjs'))) checkBjs(ROOT, ok, {});
+  if (want('parts')) await areaParts(browser, site.base, flags, { ok, openPage, waitSummary });
+  if (want('headline')) await areaHeadline(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   // H3: the one-home rule over every preset and source kind in EN and NB, D42 at every width, BL449.
-  if (!onlyArea || onlyArea === 'headhome') await areaHeadHome(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('headhome')) await areaHeadHome(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   // P1 (D50): the toggles' and the headline's contrast in Light, Dark and High Contrast, with the table.
-  if (!onlyArea || onlyArea === 'contrast') await areaContrast(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
-  if (!onlyArea || onlyArea === 'studio') await areaStudio(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('contrast')) await areaContrast(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  if (want('studio')) await areaStudio(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   // W1 (D57): the view tools and the chart's export, one fixed group of the toolbar row on every tab.
-  if (!onlyArea || onlyArea === 'toolbar') await areaToolbar(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
-  if (!onlyArea || onlyArea === 'overview') await areaOverview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, readout, ownerDir, OUT, join, existsSync, readFileSync });
-  if (!onlyArea || onlyArea === 'settings') await areaSettings(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
-  if (!onlyArea || onlyArea === 'tables') await areaTables(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
-  if (!onlyArea || onlyArea === 'results') await areaResults(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
-  if (!onlyArea || onlyArea === 'compare') await areaCompare(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
-  if (!onlyArea || onlyArea === 'noise') await areaNoise(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
-  if (!onlyArea || onlyArea === 'exports') await areaExports(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, ROOT, join, existsSync, readFileSync });
-  if (!onlyArea || onlyArea === 'report') await areaReport(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, ROOT, join, existsSync, readFileSync });
-  if (!onlyArea || onlyArea === 'memory') await areaMemory(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, join, existsSync, readFileSync });
-  if (!onlyArea || onlyArea === 'arch') await areaArch(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
-  if (!onlyArea || onlyArea === 'drift') await areaDrift(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
-  if (!onlyArea || onlyArea === 'codesel') await areaCodesel(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
-  if (!onlyArea || onlyArea === 'adc') await areaAdc(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
-  if (!onlyArea || onlyArea === 'inventory') await areaInventory(browser, site.base, flags, { ok, openPage, waitSummary });
-  if (!onlyArea || onlyArea === 'theory') await areaTheory(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT, dropFiles, ownerDir, join, existsSync, readFileSync });
-  if (!onlyArea || onlyArea === 'plotview') await areaPlotview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('toolbar')) await areaToolbar(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  if (want('overview')) await areaOverview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, readout, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('settings')) await areaSettings(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('tables')) await areaTables(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('results')) await areaResults(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('compare')) await areaCompare(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('noise')) await areaNoise(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('exports')) await areaExports(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, ROOT, join, existsSync, readFileSync });
+  if (want('report')) await areaReport(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, ROOT, join, existsSync, readFileSync });
+  if (want('memory')) await areaMemory(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, join, existsSync, readFileSync });
+  if (want('arch')) await areaArch(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('drift')) await areaDrift(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('codesel')) await areaCodesel(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('adc')) await areaAdc(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
+  if (want('inventory')) await areaInventory(browser, site.base, flags, { ok, openPage, waitSummary });
+  if (want('theory')) await areaTheory(browser, site.base, flags, { ok, openPage, waitSummary, noOverflow, OUT, dropFiles, ownerDir, join, existsSync, readFileSync });
+  // T2 (D72): the theory's figures: numbering, words against the engine, links, the slider, contrast, the part's size.
+  if (want('theoryfig')) await areaTheoryFig(browser, site.base, flags, { ok, openPage, OUT, join });
+  if (want('plotview')) await areaPlotview(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join, existsSync, readFileSync });
   // P5b (D52): the trace inspector, its four openings, every look on screen, in the exports and the report, kept and in a session.
   // W2 (D58): a row's press in Logs opens the Inspector (ui-rowopen.mjs); `--area traceinsp` runs both.
-  if (!onlyArea || onlyArea === 'plotlooks' || onlyArea === 'traceinsp') {
+  if (want('plotlooks') || want('traceinsp')) {
     await areaPlotLooks(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
     await areaRowOpen(browser, site.base, { ok, openPage, waitSummary, OUT, join });
   }
   // W5a (D59, D60): the left panel's tabs and the remove of a log or a file (ui-remove.mjs).
-  if (!onlyArea || onlyArea === 'remove') await areaRemove(browser, site.base, { ok, openPage, waitSummary, OUT, join });
-  if (!onlyArea || onlyArea === 'annotate') await areaAnnotate(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
-  if (!onlyArea || onlyArea === 'a11y') await areaA11y(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join });
+  if (want('remove')) await areaRemove(browser, site.base, { ok, openPage, waitSummary, OUT, join });
+  if (want('annotate')) await areaAnnotate(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
+  if (want('a11y')) await areaA11y(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join });
   // V6b: the screenshots and contact sheets, only when asked for (`--area shots`).
-  if (onlyArea === 'shots') await areaShots(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
+  if (areas?.has('shots')) await areaShots(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, ownerDir, OUT, join, existsSync, readFileSync });
   if (args.includes('--og')) await og(browser, site.base);
 } catch (e) {
   failures++;

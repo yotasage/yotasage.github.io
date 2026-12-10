@@ -6,7 +6,10 @@
  * (TheoryTab.tsx, which loads this file as the part `theory` when the tab first opens): the contents list (sticky on the
  * left at 1024 px and up, the topic in view marked; a row of chips above the text below that), one text column of at
  * most 760 px with the frame's head (Back, the title) at its top, the topics open, the references at the end. The
- * frame says which topic to show; this file opens it, scrolls the view to it and focuses its heading.
+ * frame says which topic to show; this file opens it, scrolls the view to it and focuses its heading. T2 (phase 9,
+ * D67, D70): figures as blocks `{ fig: id }` (components/Inl/theoryFig/, numbered in reading order by `figNumbers`);
+ * `{fig:<id>}` in a paragraph's words becomes a link "Figure n" that moves the view to the figure and focuses it,
+ * opening a folded topic first.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
@@ -14,8 +17,10 @@ import { useI18n } from '../../lib/ui/i18n';
 // V6d (B-JS): the theory's words load with it (the title and topic names are in inlRail.ts, shown before).
 import '../../lib/ui/i18nRegister/inlTheory';
 import css from '../../styles/InlTheory.module.css';
+import { FIG_REF, figDomId, figNumbers } from '../../lib/inl/theory/figures';
 import Bibliography from '../Bibliography';
 import KatexSpan from '../KatexSpan';
+import { FIG_VIEWS } from './theoryFig/figViews';
 import { THEORY_ID, THEORY_TOPICS, theoryHref, theoryId, type TheoryTopic } from './theoryTopics';
 
 const REFS_ID = `${THEORY_ID}-refs`;
@@ -25,8 +30,8 @@ const toTab = (hash: string) => hash === '#theory' || hash === `#${THEORY_ID}` |
 /** Where in a source a claim was read: a clause of a standard, a section of a note, equation numbers. */
 type Loc = { cl?: string; sec?: string; eq?: string };
 type Cite = readonly [key: string, loc?: Loc];
-/** A paragraph by its word key, then its citations; or a display equation. */
-type Block = { p: string; cites?: readonly Cite[] } | { eq: string };
+/** A paragraph by its word key, then its citations; a display equation; or a figure (lib/inl/theory/figures.ts). */
+type Block = { p: string; cites?: readonly Cite[] } | { eq: string } | { fig: string };
 
 const S1 = 'IEEE1241v2010';
 const S2 = 'IEEE1658';
@@ -43,8 +48,11 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { p: 'lines.p3', cites: [[S1, { cl: '8.2', eq: '40, 43' }], [S3, { sec: '3.3, 3.4' }]] },
     { eq: String.raw`\mathrm{DNL}[k] = \frac{V[k] - V[k-1]}{Q} - 1, \qquad \mathrm{INL}[k] = \frac{V[k] - L[k]}{Q}` },
     { eq: String.raw`\mathrm{INL}_\mathrm{T}[k] = \sum_{j=1}^{k} \mathrm{DNL}[j]` },
+    { fig: 'anatomy' },
+    { fig: 'lines' },
     { p: 'lines.p4', cites: [[S1, { cl: '8.2', eq: '39, 45' }]] },
     { eq: String.raw`\mathrm{DNL}_\mathrm{RMS} = \sqrt{\frac{1}{2^N - 2} \sum_{k=1}^{2^N - 2} \mathrm{DNL}[k]^2}` },
+    { fig: 'sum' },
     { p: 'lines.p5', cites: [[S3, { sec: '3.1, 3.2' }]] },
     { p: 'lines.p6', cites: [[S3, { sec: '3.3' }], [S1, { cl: '8.6' }]] },
     { p: 'lines.p7', cites: [[S2]] },
@@ -101,6 +109,9 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { eq: String.raw`Q = \frac{\mathrm{FSR}}{2^N} \;\;\text{(IEEE 1241)}, \qquad Q = \frac{\mathrm{FSR}}{2^N - 1} \;\;\text{(TI)}` },
   ],
 };
+
+/** The figures' numbers in reading order (only figures with a view are placed). */
+const FIG_NO = figNumbers(THEORY_TOPICS.map((id) => BLOCKS[id].filter((b) => !('fig' in b) || b.fig in FIG_VIEWS)));
 
 export interface TheoryProps {
   references: BibEntry[];
@@ -177,9 +188,42 @@ export default function Theory({ references, at, seq, focus, head }: TheoryProps
     const target = document.getElementById(decodeURIComponent(hash.slice(1)));
     if (!target || !rootRef.current?.contains(target)) return;
     event.preventDefault();
-    scrollBodyTo(target, rootRef.current.closest<HTMLElement>('[data-theory-body]'));
-    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
-    target.focus({ preventScroll: true });
+    const body = rootRef.current.closest<HTMLElement>('[data-theory-body]');
+    const go = () => {
+      scrollBodyTo(target, body);
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    };
+    // A figure in a folded topic (D70): the topic opens (its toggle event keeps `closed` in step), then the view moves.
+    const folded = target.closest('details');
+    if (folded && !folded.open) {
+      folded.open = true;
+      requestAnimationFrame(go);
+    } else go();
+  };
+
+  // `{fig:<id>}` in a paragraph's words → a link "Figure n" (D70).
+  const withFigs = (s: string): React.ReactNode => {
+    if (s.indexOf('{fig:') < 0) return s;
+    const out: React.ReactNode[] = [];
+    let last = 0;
+    for (const m of s.matchAll(FIG_REF)) {
+      const at = m.index ?? 0;
+      out.push(s.slice(last, at));
+      const no = FIG_NO.get(m[1]);
+      out.push(
+        no ? (
+          <a key={at} href={`#${figDomId(m[1])}`} className={css.figRef} data-fig-ref={m[1]}>
+            {t('inl.th.fig.ref', { n: no })}
+          </a>
+        ) : (
+          m[0]
+        ),
+      );
+      last = at + m[0].length;
+    }
+    out.push(s.slice(last));
+    return out;
   };
 
   // Made on every render: the numbers follow the order of the citations below, and the list comes last.
@@ -237,18 +281,23 @@ export default function Theory({ references, at, seq, focus, head }: TheoryProps
               <h3>{t(`inl.th.topic.${id}`)}</h3>
             </summary>
             <div className={css.topicBody}>
-              {BLOCKS[id].map((b, i) =>
-                'eq' in b ? (
+              {BLOCKS[id].map((b, i) => {
+                if ('fig' in b) {
+                  const View = FIG_VIEWS[b.fig];
+                  const no = FIG_NO.get(b.fig);
+                  return View && no ? <View key={i} no={no} /> : null;
+                }
+                return 'eq' in b ? (
                   <div key={i} className={css.eq} data-testid="inl-theory-eq">
                     <KatexSpan text={b.eq} displayMode />
                   </div>
                 ) : (
                   <p key={i} data-key={b.p}>
-                    {t(`inl.th.${b.p}`)}
+                    {withFigs(t(`inl.th.${b.p}`))}
                     {b.cites && cites(b.cites)}
                   </p>
-                ),
-              )}
+                );
+              })}
             </div>
           </details>
         ))}

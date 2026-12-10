@@ -42,9 +42,9 @@ test('figNumbers: reading order over nested block lists, unknown and repeated fi
 /** sha256 of each figure's canonical data (`figCanon`, numbers to 1e-9). */
 const HASHES: Record<string, string> = {
   anatomy: '371c48f044a9e6379670ac33aa3819106762d0e4a3b8afded9cd96062dd93d2b',
-  lines: '5a4560912435d46370f259dd730d257b7cf257a540d7448a881407c754e9ccda',
-  sum: '3efbb4025ac21b6c857dcfe55ad74dd2f5890a655593abd5682fee8217d15789',
-  'sum-1.35': '51132ce09bf62d12e688c9537782f158c41f207aa76249b099b6c602e0d00517',
+  lines: 'b7c7c6e369545be0460d4cd2fc0f5b3815a86f793f581a22e8ddf02ae314abbb',
+  sum: '690cd5ac87bf2a02ba5379e44b7e14de931129f47ade8ea7e1c2f0ce6253afc9',
+  'sum-1.35': '3affde4b9debe509c2547690f6f0d482ace6693a3d3f8c550c6d052e73775e0d',
   offsetGain: '528e5b0e5dd2aaa2ae456de851b956923dde8b505414c9aadaadbb6fdd2d0100',
   visits: '95a82aafd311f2772fc02fc56e4c6c2e61576e3ab41d520fed5f1ae1b5a41976',
   runTerm: '257cfc205cf0d2ce9d6a340ac2e1a2bfa786eef34094890609dac4d08b7016b5',

@@ -20,3 +20,35 @@ the route, the theory and the Theory tab (P3, D49; the Theory panel of D33 befor
 
 - [TheoryTab.tsx](../../components/Inl/TheoryTab.tsx) (P3, D49): the Theory tab's frame, in the main chunk: rendered only while the tab shows, a `div` (`inl-theory-view`, `id=inl-ws-panel-theory`, `role=tabpanel` labelled by the Theory tab, `data-theory-body`, `data-topic`) over the analyser's place, holding the page's `main` (labelled by the title) while it shows; the head ("← Back to the analyser" `inl-theory-back`, a button calling `back()`; the title `h2#inl-theory-title`, `tabIndex=-1`) and Theory.tsx as the part `theory` (`part('theory', …, false)`: not fetched on idle, so KaTeX loads only when the tab opens), `PartLoading` until it is there. Opened at the top from a link, a hash or a session, the view goes to its top and the title takes the focus; at a topic the title holds it until Theory.tsx moves it to the topic.
 - [useTheoryTab.ts](../../components/Inl/useTheoryTab.ts) (P3, D49; from useTheoryPanel.ts): `useTheoryTab()` → `{ ws, at {topic, seq, focus}, select, show, restore, back }`; module flags `theoryShown()` (read by InlTool's keys, paste and view keys, plotNotes.ts' keys, HeadlineStrip.tsx's meter Escape) and `sessionWorkspace()` (exportRun.ts' session file); `theoryHash` (`#theory`, `#inl-theory` → the top, `#inl-theory-<topic>` → the topic, else undefined), `sessionTopic`. The tabs (`select`) replace the hash (`#theory` or none) and keep the focus on the tab; a click on any `a[href^="#inl-theory"]` or `#theory` opens at its topic with one `pushState` entry (`history.state.inlTheory`) and remembers the link; inside the view a contents link replaces the hash. Returns: Escape (window keydown, not in a field or a dialog), `back()` and the Analyser tab go through `history.back()` when the pushed entry is current, so the browser's Back, which `popstate`/`hashchange` turn into a return, is one path; the focus then goes to the link (else the Analyser tab; after the tabs alone it stays on the tab) once the analyser's `inert` is gone. Next.js' router is told through `window.next.router.beforePopState` to leave these pops alone (else it routes to the page again and later replaces the entry); `next/router` is not imported (B-JS). The hash on load and on `hashchange`/`popstate` opens the tab (a reload keeps it); an entry pushed before a reload is not gone back through.
+
+## The theory's figures (phase 9, T2 on; D66–D72)
+
+- Theory.tsx (T2, D70): `BLOCKS` takes `{ fig: id }` blocks (topic 1: `anatomy` and `lines` after p3's equations, `sum`
+  after p4's); `FIG_NO` numbers the placed figures (those with a view in `figViews.ts`) in reading order by
+  lib/inl/theory/figures.ts `figNumbers`; `withFigs` turns `{fig:<id>}` in a paragraph's words into a link "Figure n" /
+  "Figur n" (`a[data-fig-ref]`, `.figRef`, `href=#inl-fig-<id>`); the in-page link handler opens a folded topic
+  (`details.open`, its toggle keeps `closed` in step), then scrolls the view to the figure and focuses it.
+- [theoryFig/Kit.tsx](../../components/Inl/theoryFig/Kit.tsx) (T2, D67, D68): draws a `FigData` as inline SVG. `Fig`
+  (`<figure id="inl-fig-<id>" data-fig data-no tabIndex=-1>`, the palette as `--fig-c0…7` in its style, the panels'
+  wrapping row, `controls`, `<figcaption>` "Figure n. " + the `cap` words), `Panel` (title from `panel.key` above an SVG
+  `viewBox 0 0 340 220`, `role=img`, `aria-label` the `alt`/`altA`/`altB` words; `altKey`), `Panels`, `StaticFig`,
+  `Axes` (frame, horizontal grid unless the plot has a zero line, X tick marks, tick labels by `tickText` 10 units
+  mono, rotated Y and centred X axis words, the zero line), `Mark` (path or circle, class by role, `data-role`, colour
+  `--k` from `c` → `var(--fig-c<c>)` or a tone → accent, bad, ink-3, ink), `Label` (`<text data-label=<key>
+  data-v="name=value …">`, always ink or ink-2 so it reads 4.5:1), `ItemView`, `Stairs`, `Bars`, `Brace`, `Arrow`,
+  `useFigWords(fig)` → `{ loc, t, w(key, vals), v(key, vals) }`, `usePaletteVars()` (`DEFAULT_PALETTES[theme]` in the
+  analyser's log order, slots 4, 5, 2, 6, 0, 1, 3, 7, by `useDsTheme`).
+- [theoryFig/FigLines.tsx](../../components/Inl/theoryFig/FigLines.tsx) (T2): `FigAnatomy`, `FigLinesPair`, `FigSum`
+  (D71: its own `useState` of the slider step, `sumFig(i / 20)`; a labelled `<input type=range>` `inl-fig-sum-slider`
+  with `aria-valuetext` "{delta} LSB"; `<output aria-live=polite>` `inl-fig-sum-readout` with the readout and
+  "Monotonic" / "Not monotonic at code n" in --pl-bad). T3 adds `offsetGain` here.
+- [theoryFig/figViews.ts](../../components/Inl/theoryFig/figViews.ts) (T2): `FIG_VIEWS`, id → view; T3–T5 add theirs.
+- [styles/InlTheoryFig.module.css](../../styles/InlTheoryFig.module.css) (T2): `.fig`, `.panels` (wrap, centred,
+  12 px gap), `.panel` (flex 1 1 300 px, at most 400 px), `.panelTitle`, `.svg` (--pl-canvas, --pl-line border),
+  `.cap`, `.no`, the axes' `.frame .grid .tickMark .tick .axisLabel`, one class per role, `.muted`, and the controls
+  (`.controls .control .value .readout .good .bad`); `--pl-*` only.
+- Words: [lib/ui/i18n/inlTheoryFig.ts](../../lib/ui/i18n/inlTheoryFig.ts) (EN and NB: `inl.th.fig.no`, `.ref`, and per
+  figure `cap`, `alt`/`altA`/`altB` and the data's keys; sum adds `value`), registered with the theory's words by
+  lib/ui/i18nRegister/inlTheory.ts and listed in lib/ui/translations.ts; T3 starts `inlTheoryFig2.ts` when it nears
+  40 kB. `lib/inl/theory/words.test.ts`: placeholders name registered figures, the same in EN and NB, and every word a
+  drawn figure uses is there with the same `{name}`s.

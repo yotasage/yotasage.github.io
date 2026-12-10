@@ -4,7 +4,9 @@
 // position through `ref.py adc` (IEEE 1241 eq. 20: levels and terminal DNL), both within 1e-9 relative; β₉₉ = Z99/√H_ideal
 // from the counts. Prints each figure's labelled numbers (EN) and the time the ten figures' data take on first use.
 // Called by check.mjs with its build (7d2), or on its own: `node check-theoryfig.mjs` compiles lib/inl/theory into
-// .build-theoryfig/.
+// .build-theoryfig/. T2: `writeFigRef` writes out/theoryfig/ref.json, what browser area `theoryfig` (ui-theoryfig.mjs)
+// compares the drawn figures with: per figure its labels (`data-v` and the text in EN and NB), caption and text
+// alternatives, and for `sum` every slider position; `node check-theoryfig.mjs --ref` compiles and writes only that.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -14,7 +16,39 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
 const outDir = join(here, 'out', 'theoryfig');
-export const THEORY_FIG_FILES = ['theory/linesFig.ts', 'theory/poolFig.ts', 'theory/bitsFig.ts', 'theory/noiseFig.ts', 'theory/adcFig.ts', 'theory/figures.ts', 'theory/figCheck.ts'];
+export const THEORY_FIG_FILES = ['theory/linesFig.ts', 'theory/poolFig.ts', 'theory/bitsFig.ts', 'theory/noiseFig.ts', 'theory/adcFig.ts', 'theory/figures.ts', 'theory/figCheck.ts', '../ui/i18n/inlTheoryFig.ts'];
+export const FIG_REF_FILE = join(outDir, 'ref.json');
+
+/** The figures area `theoryfig` checks, in reading order (T3–T5 add theirs). */
+export const DRAWN_FIGS = ['anatomy', 'lines', 'sum'];
+
+/** T2: the reference the browser area compares with, from the engine and the words compiled under `build`. */
+export function writeFigRef(build) {
+  const require = createRequire(import.meta.url);
+  const T = (f) => require(join(build, 'lib', 'inl', 'theory', f));
+  const L = T('linesFig.js');
+  const F = T('frame.js');
+  const W = require(join(build, 'lib', 'ui', 'i18n', 'inlTheoryFig.js'));
+  const word = (fig, key, vals) => {
+    const k = `inl.th.fig.${fig.id}.${key}`;
+    return { key, dv: F.dataV(W.en[k], fig, vals), en: F.fillWords(W.en[k], fig, 'en', vals), nb: F.fillWords(W.nb[k], fig, 'nb', vals) };
+  };
+  const figRef = (fig) => ({
+    labels: fig.panels.flatMap((p) => p.items.filter((it) => it.t === 'text' && it.key).map((it) => word(fig, it.key, it.vals))),
+    cap: word(fig, 'cap'),
+    alts: fig.panels.map((p) => word(fig, fig.panels.length > 1 ? `alt${p.id.toUpperCase()}` : 'alt')),
+  });
+  const sum = {};
+  for (let i = -32; i <= 20; i++) {
+    const f = L.sumFig(i / 20);
+    const mono = f.values.monotonic.v === 1;
+    sum[i] = { ...figRef(f), value: word(f, 'value'), readout: word(f, 'readout'), state: word(f, mono ? 'mono' : 'nonMono') };
+  }
+  const ref = { ids: DRAWN_FIGS, figs: { anatomy: figRef(L.anatomyFig()), lines: figRef(L.linesFig()) }, sum, slider: L.SUM_SLIDER };
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(FIG_REF_FILE, JSON.stringify(ref, null, 1));
+  return ref;
+}
 
 function findPython() {
   for (const py of ['C:/Python314/python.exe', 'python3', 'python']) {
@@ -49,6 +83,7 @@ export async function checkTheoryFig({ build, ok }) {
   const C = T('figCheck.js');
   const figs = [L.anatomyFig(), L.linesFig(), L.sumFig(0), L.offsetGainFig(), P.visitsFig(), P.runTermFig(), B.weightsFig(), B.carryFig(), N.allanFig(), A.rampFig(A.RAMP_DEFAULT)];
   const ms = performance.now() - t0;
+  writeFigRef(build);
   const python = findPython();
   console.log(`\ntheory figures (T1a): ${figs.length} figures' data in ${ms.toFixed(1)} ms (modules loaded and computed once)${python ? ` (numpy ${python.numpy})` : ' (Python with numpy not found: the comparison with ref.py is skipped)'}`);
   for (const f of figs) {
@@ -127,6 +162,11 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
   if (c.status !== 0) process.exit(c.status ?? 1);
   writeFileSync(join(build, 'package.json'), '{"type":"commonjs"}\n');
+  if (process.argv.includes('--ref')) {
+    writeFigRef(build);
+    console.log(`wrote ${FIG_REF_FILE}`);
+    process.exit(0);
+  }
   let failures = 0;
   const ok = (cond, msg) => {
     if (!cond) {

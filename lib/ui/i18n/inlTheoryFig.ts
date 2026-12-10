@@ -1,0 +1,80 @@
+// T2 (phase 9, D67, D68, D70): the words of the INL & DNL analyser's theory figures (components/Inl/theoryFig/), part 1:
+// the numbering and Figures `anatomy`, `lines` and `sum`. Keys `inl.th.fig.<id>.<key>` as lib/inl/theory/ names them;
+// `{name}` takes the figure's numbers (lib/inl/theory/frame.ts `fillWords`). `cap` is the caption after "Figure n.",
+// `alt` each panel's text alternative (`alt` alone, or `altA`/`altB` per panel). Registered with the theory's words
+// (lib/ui/i18nRegister/inlTheory.ts), so they load with the part `theory`. Every claim and its source: claims.md.
+export const en = {
+  'inl.th.fig.no': 'Figure {n}.',
+  'inl.th.fig.ref': 'Figure {n}',
+
+  'inl.th.fig.anatomy.cap': 'The levels of a 3-bit DAC, with errors far larger than a real one’s, and the end-point line (dashed) through the first and the last level. DNL is about one step: the step from code 3 to 4 is {step} LSB against the ideal 1 LSB, so DNL[4] = {dnl} LSB. INL is about one level and the line: code 4 lies {inl} LSB above the line.',
+  'inl.th.fig.anatomy.alt': 'Eight levels of a 3-bit DAC drawn as steps with dots, and a dashed line through the first and the last. A brace marks the step from code 3 to code 4 beside a brace of one ideal LSB; an arrow marks how far code 4 lies above the line.',
+  'inl.th.fig.anatomy.code': 'Code k',
+  'inl.th.fig.anatomy.level': 'Level V[k] (LSB)',
+  'inl.th.fig.anatomy.ideal': '1 LSB',
+  'inl.th.fig.anatomy.step': 'Step 3 → 4: {step} LSB',
+  'inl.th.fig.anatomy.dnl': 'DNL[4] = {dnl} LSB',
+  'inl.th.fig.anatomy.inl': 'INL[4] = {inl} LSB',
+
+  'inl.th.fig.lines.cap': 'The same levels against two lines: the end-point line (dashed) through the first and the last level, and the best-fit line (solid) by least squares. The best-fit line lies closer to the levels as a whole, so the same converter’s largest |INL| is {endMax} LSB against the end-point line and {bestMax} LSB against the best fit. A datasheet’s end-point INL is the larger figure.',
+  'inl.th.fig.lines.altA': 'The eight levels with a dashed end-point line through the first and the last level and a solid best-fit line that passes between them.',
+  'inl.th.fig.lines.altB': 'INL per code against each line: the end-point INL reaches {endMax} LSB at code {endMaxAt}, the best-fit INL only {bestMax} LSB.',
+  'inl.th.fig.lines.titleA': 'The levels and two lines',
+  'inl.th.fig.lines.titleB': 'INL against each line',
+  'inl.th.fig.lines.code': 'Code k',
+  'inl.th.fig.lines.level': 'Level V[k] (LSB)',
+  'inl.th.fig.lines.inlAxis': 'INL (LSB)',
+  'inl.th.fig.lines.endLine': 'End-point',
+  'inl.th.fig.lines.bestLine': 'Best fit',
+  'inl.th.fig.lines.endMax': 'End-point: max |INL| {endMax} LSB',
+  'inl.th.fig.lines.bestMax': 'Best fit: max |INL| {bestMax} LSB',
+
+  'inl.th.fig.sum.cap': 'DNL per step (top) and INL per code (bottom) of the same DAC. Each INL is the one before it plus its step’s DNL (the arrows). Move the level of code 4: DNL[4] and DNL[5] change by the same amount in opposite directions, and only INL[4] moves. Below −1.35 LSB the step to code 4 goes the wrong way.',
+  'inl.th.fig.sum.alt': 'Bars of DNL per code above a line of INL per code, with dashed guides at ±1 LSB. Code 4 is moved by {delta} LSB: DNL[4] is {dnl4} LSB, DNL[5] {dnl5} LSB and INL[4] {inl4} LSB.',
+  'inl.th.fig.sum.dnlAxis': 'DNL (LSB)',
+  'inl.th.fig.sum.inlAxis': 'INL (LSB)',
+  'inl.th.fig.sum.code': 'Code k',
+  'inl.th.fig.sum.slider': 'Move the level of code 4',
+  'inl.th.fig.sum.value': '{delta} LSB',
+  'inl.th.fig.sum.readout': 'Max |DNL| {maxDnl} LSB at code {maxDnlAt} · max |INL| {maxInl} LSB at code {maxInlAt} · RMS DNL {rmsDnl} LSB',
+  'inl.th.fig.sum.mono': 'Monotonic',
+  'inl.th.fig.sum.nonMono': 'Not monotonic at code {nonMonoAt}',
+};
+
+export const nb: Record<keyof typeof en, string> = {
+  'inl.th.fig.no': 'Figur {n}.',
+  'inl.th.fig.ref': 'Figur {n}',
+
+  'inl.th.fig.anatomy.cap': 'Nivåene til en 3-bits DAC, med feil langt større enn i en ekte, og endepunktlinjen (stiplet) gjennom første og siste nivå. DNL handler om ett trinn: trinnet fra kode 3 til 4 er {step} LSB mot det ideelle på 1 LSB, så DNL[4] = {dnl} LSB. INL handler om ett nivå og linjen: kode 4 ligger {inl} LSB over linjen.',
+  'inl.th.fig.anatomy.alt': 'Åtte nivåer i en 3-bits DAC tegnet som trinn med prikker, og en stiplet linje gjennom første og siste. En klamme markerer trinnet fra kode 3 til kode 4 ved siden av en klamme på én ideell LSB; en pil viser hvor langt kode 4 ligger over linjen.',
+  'inl.th.fig.anatomy.code': 'Kode k',
+  'inl.th.fig.anatomy.level': 'Nivå V[k] (LSB)',
+  'inl.th.fig.anatomy.ideal': '1 LSB',
+  'inl.th.fig.anatomy.step': 'Trinn 3 → 4: {step} LSB',
+  'inl.th.fig.anatomy.dnl': 'DNL[4] = {dnl} LSB',
+  'inl.th.fig.anatomy.inl': 'INL[4] = {inl} LSB',
+
+  'inl.th.fig.lines.cap': 'De samme nivåene mot to linjer: endepunktlinjen (stiplet) gjennom første og siste nivå, og linjen for beste tilpasning (heltrukket) med minste kvadraters metode. Beste tilpasning ligger nærmere nivåene samlet sett, så den samme omformerens største |INL| er {endMax} LSB mot endepunktlinjen og {bestMax} LSB mot beste tilpasning. Endepunkt-INL i et datablad er det største tallet.',
+  'inl.th.fig.lines.altA': 'De åtte nivåene med en stiplet endepunktlinje gjennom første og siste nivå og en heltrukket linje for beste tilpasning som går mellom dem.',
+  'inl.th.fig.lines.altB': 'INL per kode mot hver linje: endepunkt-INL når {endMax} LSB ved kode {endMaxAt}, INL mot beste tilpasning bare {bestMax} LSB.',
+  'inl.th.fig.lines.titleA': 'Nivåene og to linjer',
+  'inl.th.fig.lines.titleB': 'INL mot hver linje',
+  'inl.th.fig.lines.code': 'Kode k',
+  'inl.th.fig.lines.level': 'Nivå V[k] (LSB)',
+  'inl.th.fig.lines.inlAxis': 'INL (LSB)',
+  'inl.th.fig.lines.endLine': 'Endepunkt',
+  'inl.th.fig.lines.bestLine': 'Beste tilpasning',
+  'inl.th.fig.lines.endMax': 'Endepunkt: maks |INL| {endMax} LSB',
+  'inl.th.fig.lines.bestMax': 'Beste tilpasning: maks |INL| {bestMax} LSB',
+
+  'inl.th.fig.sum.cap': 'DNL per trinn (øverst) og INL per kode (nederst) for den samme DAC-en. Hver INL er den forrige pluss trinnets DNL (pilene). Flytt nivået til kode 4: DNL[4] og DNL[5] endres like mye hver sin vei, og bare INL[4] flytter seg. Under −1,35 LSB går trinnet til kode 4 feil vei.',
+  'inl.th.fig.sum.alt': 'Søyler med DNL per kode over en linje med INL per kode, med stiplede hjelpelinjer ved ±1 LSB. Kode 4 er flyttet {delta} LSB: DNL[4] er {dnl4} LSB, DNL[5] {dnl5} LSB og INL[4] {inl4} LSB.',
+  'inl.th.fig.sum.dnlAxis': 'DNL (LSB)',
+  'inl.th.fig.sum.inlAxis': 'INL (LSB)',
+  'inl.th.fig.sum.code': 'Kode k',
+  'inl.th.fig.sum.slider': 'Flytt nivået til kode 4',
+  'inl.th.fig.sum.value': '{delta} LSB',
+  'inl.th.fig.sum.readout': 'Maks |DNL| {maxDnl} LSB ved kode {maxDnlAt} · maks |INL| {maxInl} LSB ved kode {maxInlAt} · RMS-DNL {rmsDnl} LSB',
+  'inl.th.fig.sum.mono': 'Monoton',
+  'inl.th.fig.sum.nonMono': 'Ikke monoton ved kode {nonMonoAt}',
+};

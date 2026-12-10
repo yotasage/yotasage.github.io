@@ -45,3 +45,18 @@ browser area's file of `npm run ui`, in the order ui.mjs runs them, from ui-adc.
   choice's boundary as an `edge` row), and the Data tab with nothing open. ui-contrast.mjs prints the lowest W6 ratios
   per theme and leaves the chosen tab (every theme) and the Light and Dark boundaries out of the failure as BL473,
   printed as a NOTE.
+- [ui-theoryfig.mjs](../../scripts/harness/inl/ui-theoryfig.mjs) (T2, area `theoryfig`; D72, notes-T0.md §5): the
+  theory's figures (`DRAWN_FIGS` of check-theoryfig.mjs, in reading order; T3–T5 add theirs). The reference
+  `out/theoryfig/ref.json` comes from `writeFigRef` (check-theoryfig.mjs, with `npm run check`'s build or alone with
+  `node check-theoryfig.mjs --ref`, rerun when lib/inl/theory or the words are newer): labels (`data-v` and the EN and
+  NB text), captions and text alternatives, and `sum` at all 53 slider positions. At 1440×900 and 390×844 in EN and
+  NB: the figures there once, numbered 1…n, ids `inl-fig-<id>`; captions, `role=img` names and labels equal the
+  reference; SVG text ≥ 10 px; no figure wider than the column, no sideways scroll; every "Figure n" link names its
+  figure, moves the view (not the page) to it and focuses it, also into a folded topic; the slider by keyboard (Home,
+  End, five steps up to −1.35 LSB "not monotonic at code 4", −1.30 monotonic, back to 0) with `aria-valuetext`, the
+  polite readouts and the name. The part `theory`'s gzip size from the chunks the first opening fetches
+  (`THEORY_PART_BASE_KB`, T2's baseline; D72 allows 35 kB more). At 1440 in Light, Dark and HC switched by the title
+  bar without a reload (the slider at its low end): SVG text ≥ 4.5:1, data marks (`data-role` but guide, zero,
+  leader, band) ≥ 3:1 on the panel, readouts and captions ≥ 4.5:1, `--fig-c0` and the dots' colour differ per theme.
+  No console error, no outside request. `--shots` writes `out/theoryfig-*.png`. ui.mjs: `--area` and `--only` take a
+  comma list (`npm run ui -- --only theory,theoryfig,a11y,bjs`).
