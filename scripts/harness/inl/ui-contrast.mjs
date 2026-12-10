@@ -325,14 +325,9 @@ export async function areaContrast(browser, base, flags, h) {
     console.log(`${pad(r.theme, 6)}${pad(r.what, 40)}${pad(r.state, 22)}${pad(r.ink ? `${r.ink} on ${r.bg}` : '', 22)}${pad(r.fg, 7)}${told}`);
   }
   console.log('');
-  // BL473 (W6): the studio's chosen panel tab (a raised tab in a well) and its fields' and choices' boundaries are the
-  // plotter's shared look: the tab under 3:1 in every theme (its text is bold and 4.5:1 or more), the boundaries under
-  // 3:1 in Light and Dark. They are printed, not failed, until the plotter's files take the fix for all three studio
-  // tools. High Contrast must pass the boundaries.
-  const known = (r) => r.w6 && ((r.need === 'told' && /-tab-/.test(r.what)) || (r.need === 'edge' && r.theme !== 'HC'));
-  const kn = all.filter((r) => known(r) && r.told < TOLD_MIN);
-  if (kn.length) console.log(`NOTE BL473: ${kn.length} rows under ${TOLD_MIN}:1, lowest ${Math.min(...kn.map((r) => r.told))} (${[...new Set(kn.map((r) => `${r.theme} ${r.what}`))].slice(0, 12).join(', ')}…)`);
-  const bad = all.filter((r) => r.need === 'present' || r.fg < TEXT_MIN || ((r.need === 'told' || r.need === 'edge') && r.told < TOLD_MIN && !known(r)));
+  // BL473 (W6, fixed by W7): the chosen panel tab (ringed in the accent) and the fields' and choices' boundaries (the
+  // plotter's shared look) are checked like every other row: 3:1 or more in Light, Dark and High Contrast.
+  const bad = all.filter((r) => r.need === 'present' || r.fg < TEXT_MIN || ((r.need === 'told' || r.need === 'edge') && r.told < TOLD_MIN));
   // W6: the lowest ratios of phase 8's parts per theme (text and icons; chosen tabs, the marked row and boundaries).
   for (const th of Object.values(THEME_NAME)) {
     const w = all.filter((r) => r.w6 && r.theme === th && r.need !== 'present');

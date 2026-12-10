@@ -118,6 +118,14 @@
   min-width: 0;
 }
 
+/* W7 (BL473, as the plotter's fields, WCAG 1.4.11): a field's edge is 3:1 or more against the panel in Light and Dark (the quiet ink three
+   quarters over the panel until the studio token --pl-line-control exists); High Contrast keeps --pl-line-strong.
+   :where() keeps the class's own weight, so focus, open and invalid states still win. */
+:where(html:not([data-ds-theme='hc'])) .input,
+:where(html:not([data-ds-theme='hc'])) .textarea {
+  border-color: var(--pl-line-control, color-mix(in srgb, var(--pl-ink-3) 75%, var(--pl-panel)));
+}
+
 .textarea {
   width: 100%;
   padding: var(--pl-space-2);

@@ -6,7 +6,7 @@
 // - the Traces tab: the hint, every row's eye shown and hidden, the names, inspect, the foot's buttons, and the marked
 //   row (the trace open in the Inspector) told from the list around it;
 // - the Inspector with a trace, a log and the pair opened: its head, every label, note, field, choice (the plotter's
-//   PlSelect) and button that is not disabled.
+//   PlSelect, whose title must be its whole shown value, W7) and button that is not disabled.
 // Rows need text and icons ≥ 4.5:1 on their own background ('fg'); a chosen tab and the marked row also ≥ 3:1 from the
 // surface around ('told'); a field's and a choice's boundary (border, inset ring or background) ≥ 3:1 ('edge', WCAG
 // 1.4.11) where the control draws one.
@@ -68,6 +68,8 @@ const scan = (page, sel, state) =>
       const m = window.__contrast(el, kind);
       out.push({ what: name.slice(0, 38), state, ...m, need: 'fg' });
       if (field) out.push({ what: name.slice(0, 38), state: `${state}, boundary`, ...m, fg: Math.max(m.fg, 99), need: 'edge' });
+      // W7 (BL474): a choice (the plotter's PlSelect) carries its whole shown value as its title, read when it is cut short.
+      if (el.matches('button[role=combobox]') && el.title !== (el.firstElementChild?.textContent ?? '')) out.push({ what: name.slice(0, 38), state: `${state}, title "${el.title}"`, fg: 0, told: 0, need: 'present' });
     }
     return out;
   }, [sel, state]);

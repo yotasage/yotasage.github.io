@@ -159,6 +159,6 @@ the device.
 
 **Contrast in phase 8** (W6, area `contrast`): every text and icon of the panels' tabs, the Data and Traces tabs and
 the Inspector is 4.5:1 or more in Light, Dark and High Contrast (lowest in notes-W6.md); the marked trace row is told
-from the list at 3:1 or more. Two parts of the plotter's shared look are under 3:1 and wait for a fix in the plotter's
-files for all three studio tools (BL473): the chosen panel tab (a raised tab in its well; its text is bold) in every
-theme, and the fields' and choices' boundaries in Light and Dark.
+from the list at 3:1 or more. The plotter's shared look, fixed by W7 (BL473) for all three studio tools: the chosen
+panel tab is ringed inside in the accent (5.63 / 6.90 / 14.78:1 against its well in INL), and a field's or a choice's
+border is 3:1 or more against the panel (Light 3.59, Dark 4.06; High Contrast keeps --pl-line-strong); notes-W7.md.

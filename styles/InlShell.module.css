@@ -445,10 +445,12 @@
   color: var(--pl-ink);
 }
 
+/* W7 (BL473, WCAG 1.4.11): the chosen tab, as the plotter's .sidebarTabBtnActive, is ringed in the accent, 3:1 or more against its well in every theme; the
+   ring is inset, so nothing moves. */
 .rTab[aria-selected='true'] {
   background: var(--pl-panel);
   color: var(--pl-ink);
-  box-shadow: var(--pl-shadow-tab);
+  box-shadow: inset 0 0 0 1px var(--pl-accent), var(--pl-shadow-tab);
 }
 
 .rTab:focus-visible {

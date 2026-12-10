@@ -169,12 +169,12 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | W5c | The Data tab's Paste, Example and recent logs, and the focus after a remove (page, BL470, D60) | Done 2026-12-10: Open files, Paste and Example in a row in the Data tab, the recent logs there while nothing is open (RecentLogs per place, `inl-data-mem…` ids); the focus after a remove on the next row (or the one before; a file's on the next file's ⋯), after the last log on Open files; areas remove and memory extended; whole `npm run ui` 1623 PASS, 0 FAIL; B-JS 115.9 kB ([notes-W5c.md](notes-W5c.md)); BL472 left |
 | W5d | One copy of the recent logs with nothing open; files opened again after every log was removed group as if the removed parts were not open (engine and page, BL472) | Done 2026-12-10: the recent logs once on the page, in the Data tab while it is on screen, else in the start area; a remove keeps the other parts held then (`open`), and files opened after it group without its parts under the next free names (D65: the example again gives A (2) and B (2) of two files each); areas remove and memory extended; whole `npm run ui` 1629 PASS, 0 FAIL; B-JS 116.0 kB ([notes-W5d.md](notes-W5d.md)) |
 | W6 | Checks: the whole `npm run ui`, shots of the new layout, contrast, B-JS, `npm run verify`, docs and the state of phase 8 | Done 2026-12-10: sheets 20–32 (ui-shots-w6.mjs; Data, Traces, Results and the Inspector with a log, the pair and a trace, the toolbar, three themes, 1440/1024/390, EN and NB) looked at; area contrast over the new parts (ui-contrast-w6.mjs; text ≥ 4.93:1; BL473 the chosen tab and the field boundaries, the plotter's look); whole `npm run ui` 1630 PASS, 0 FAIL; B-JS 116.1 kB; verify; howto, ux, design, the status note ([notes-W6.md](notes-W6.md)); BL473, BL474 |
-| W7 | The studio's shared controls at 3:1 (chosen panel tab, fields, choices) and long choices readable (plotter files, BL473, BL474; agreed with the FFT) | Planned |
+| W7 | The studio's shared controls at 3:1 (chosen panel tab, fields, choices) and long choices readable (plotter files, BL473, BL474; agreed with the FFT) | Done 2026-12-10: the chosen panel tab ringed inside in the accent (INL 5.63 / 6.90 / 14.78:1, was 1.09–1.12), fields' and choices' borders 3:1 or more (Light 3.59, Dark 4.06, was 1.34–1.86; HC unchanged) through `var(--pl-line-control, …)` with no token changed, `PlSelect` titled with its value; area contrast checks them (no NOTE); whole `npm run ui` 1630 PASS, 0 FAIL; plotter areas 96 PASS, 2 NOTE; plotter B-JS 277.82 kB unchanged ([notes-W7.md](notes-W7.md)) |
 
 **State at the end of the plan** (2026-12-08, R1): moved to [plan-done.md](plan-done.md).
 
 **State at the end of phase 8** (2026-12-10, W6). The owner's test of phase 7 asked for R23, R25 and R26; every step
-W0–W6 is done on `inl-dnl-2` (W3b, W4a–W4d and W5a–W5d added on the way). **W1** (D57): the view tools (Back,
+W0–W7 is done on `inl-dnl-2` (W3b, W4a–W4d, W5a–W5d and W7 added on the way). **W1** (D57): the view tools (Back,
 Forward, Select, Pan, Zoom box, Notes ▾, Fit, Traces, the chart's export) are one fixed group of the toolbar row on
 every tab, a second line on a phone. **W2** (D58): a press on a log's, the pair's or a trace's row opens it in the
 Inspector. **W3** (D59): the grouping edit `remove`, held until Close all; **W3b** (BL462): the plotter's Undo of
@@ -196,8 +196,8 @@ answered); R24, the "Figure for publication…" dialog, until they say what they
 log B", as every other undo label of the page) are fine. notes-W0.md §7's five questions were answered on 2026-12-10
 (yes to all five defaults). What is left from phase 8 is in `docs/backlog/inl-dnl-2.md`: BL463 (free a removed log's
 readings), BL464 (a shared studio kit), BL465 (the plotter's keys without a frame), BL469 (the native selects outside
-the Inspector), BL471 (the Traces tab's notes), and from W6 BL473 (the chosen tab and the field boundaries under 3:1,
-the plotter's shared look) and BL474 (`PlSelect`'s cut value without a title).
+the Inspector), BL471 (the Traces tab's notes); W6's BL473 (the chosen tab and the field boundaries under 3:1) and
+BL474 (`PlSelect`'s cut value without a title) were fixed by W7 in the plotter's shared look.
 
 **State at the end of phase 7** (2026-12-09, P7), **of phase 6** (2026-12-09, H3) and **of phase 5** (2026-12-09, V6b): moved to [plan-done.md](plan-done.md).
 
