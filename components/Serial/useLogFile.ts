@@ -12,7 +12,7 @@ import type { SourceEntry } from './types';
 import { lineCount } from './counts';
 import { waits } from './waits';
 
-/** LogsPanel's "Open" calls the page's opener through this (set while the page is mounted). */
+/** The Logs view's "Open" (LogDetails.tsx, U3a) calls the page's opener through this (set while the page is mounted). */
 export const logOpener: { current: ((file: Blob, name: string, modified?: number) => void) | null } = { current: null };
 
 export interface LogFileDeps {

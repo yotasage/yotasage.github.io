@@ -12,7 +12,7 @@ import SendBar from './SendBar';
 import { useReading, type Reading } from './useReading';
 import { waits } from './waits';
 import { useI18n } from '../../lib/ui/i18n';
-import { FilterBar, FindBar, KeyMap, MacroRow, LoggerEditor, MacroEditor, PortInspector, RulesInspector, SerialViewPanel, SessionReview, TileInspector } from './lazy';
+import { FilterBar, FindBar, KeyMap, LogsView, MacroRow, LoggerEditor, MacroEditor, PortInspector, RulesInspector, SerialViewPanel, SessionReview, TileInspector } from './lazy';
 import { useKeyMap } from './useKeyMap';
 import PortsPanel from './PortsPanel';
 import { usePorts } from './usePorts';
@@ -371,7 +371,7 @@ export default function SerialTool() {
   // S6d2 (D320, D321): the key map on `?` (outside text fields and Type in terminal) and the title bar's Keys
   const keys = useKeyMap(() => !!rdRef.current?.typing && rdRef.current.entry?.kind !== 'file');
   const filtered = rd.filterList.some((f) => f.on && f.text) && rd.filterInfo ? rd.filterInfo.visible : null;
-  const withLoggers = (ports: ReactNode) => (L.leftOpen ? <div className={lgcss.leftCol}>{ports}<LoggersPanel t={t} lo={lo} active={active} folded={L.folded.loggers} onFold={(f) => L.setFold('loggers', f)} /></div> : ports);
+  const withLoggers = (ports: ReactNode) => (L.leftOpen ? <div className={lgcss.leftCol}>{ports}<LoggersPanel t={t} lo={lo} active={active} folded={L.folded.loggers} onFold={(f) => L.setFold('loggers', f)} onLogs={() => L.setView('logs')} /></div> : ports);
   const isOpen = !!active && states[active] === 'open';
   // U1a (R13, D354): Start opens the start screen from any tab, also with a port open; pressed while it shows, a press
   // closes it again when there is something behind it (with no source it is the page, and Start brings the focus to it).
@@ -394,7 +394,7 @@ export default function SerialTool() {
     <SerialShell
       t={t}
       layout={L}
-      view={L.view === 'monitor' ? null : <SerialViewPanel t={t} view={L.view} />}
+      view={L.view === 'logs' ? <LogsView t={t} lo={lo} onView={setWs} /> : L.view === 'guide' ? <SerialViewPanel t={t} view="guide" /> : null}
       titleBar={<><SerialTitleBar name={named?.name} start={{ shown: L.view === 'monitor' && startShown, onStart }} view={L.view} onView={setWs} keys={{ open: keys.open, onOpen: keys.show }} /><SerialNote />{keys.open && <KeyMap t={t} onClose={keys.close} />}</>}
       toolbar={
         <SerialToolbar

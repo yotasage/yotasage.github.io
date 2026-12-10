@@ -15,8 +15,6 @@ export const nb: Record<keyof typeof en, string> = {
   'serialFiles.link.err.unsupported': 'Denne nettleseren kan ikke lese komprimerte innstillingslenker; ingenting ble åpnet.',
   'serialFiles.open': 'Åpne en lagret logg…',
   'serialFiles.openTitle': 'Åpne en .txt-, .log-, .csv- eller .jsonl-logg fra disken i en skrivebeskyttet fane, med tidene filen har',
-  'serialFiles.openRow': 'Åpne',
-  'serialFiles.openRowTitle': 'Åpne denne loggen i en skrivebeskyttet fane',
   'serialFiles.opened': 'Åpnet {name}: {lines} med tidene sine',
   'serialFiles.openedNoTimes': 'Åpnet {name}: {lines} (filen har ingen tider)',
   'serialFiles.cut': 'Åpnet {name}: de nyeste {n} linjene beholdes (rullehistorikken rommer {max})',

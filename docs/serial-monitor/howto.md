@@ -21,8 +21,7 @@ you try all of it without hardware.
 4. Choose **Start** in the title bar to come back to the start screen and open another device; each one is a tab
    above the terminal.
 
-The tabs **Logs** and **Guide** in the title bar are for the saved logs and a guide to the page; both come in a later
-step. The **Ports** and **Loggers** headers fold their sections; folded, they still show when data comes in and when a
+The **Logs** tab lists the saved logs; the **Guide** comes in a later step. The **Ports** and **Loggers** headers fold their sections; folded, they still show when data comes in and when a
 logger writes.
 
 ## Connecting a real port
@@ -62,8 +61,9 @@ logger writes.
   (AppData, Program Files, Windows): choose one of your own, such as one in Documents.
 - **Firefox** has no folder picker: a logger keeps its lines in the browser and downloads each finished file (when it
   starts a new file and when it stops).
-- **Logs**, folded under Loggers, lists the logs kept in this browser, from this visit and earlier ones, with
-  **Download**, **Save to folder** and **Delete**.
+- The **Logs** tab in the title bar lists the logs kept in this browser, from this visit and earlier ones, by day and
+  logger; press one to see it, with **Open**, **Download**, **Save to folder** and **Delete** (which asks). On the
+  Monitor, the Loggers section ends with a link to it.
 - While a logger runs, the screen is kept awake (the status line has a chip to let it sleep) and the page asks before
   you leave it.
 - If a tab is closed or crashes while logging, the next visit offers the logs it left once: a folder logger's file is

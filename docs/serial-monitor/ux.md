@@ -78,6 +78,9 @@ to a serial monitor.
   picker: browser only, or browser and downloads, D12). After a browser restart the folder needs one click on
   "Reconnect folder" (D10); lines wait in the journal meanwhile.
 - A logger can be duplicated, paused, renamed; deleting one with unsaved lines asks.
+- **The Logs tab** (U3a, D423): a tree (one Tab stop; ↑ ↓ Home End move, → ← open, enter and close, Enter or a click
+  selects, Delete asks); the selected log's actions are in its details; after a delete the next file is selected; on a
+  phone the list, then the log alone with “‹ All logs”.
 
 ## Words
 

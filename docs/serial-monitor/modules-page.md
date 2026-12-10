@@ -56,8 +56,7 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   `page/values.test.ts`. Harness `ui-values.mjs` (area `values`).
 - S5e1, storage: `useLogs.ts` (the folder kept in IndexedDB and posted to the worker while granted, Reconnect, the
   copy's waits, Firefox's downloads, the Logs list, `window.__serialLogs`; D180–D191; used by `useLoggers` as
-  `lo.logs`); `LogsPanel.tsx` (Logs folded under Loggers: folder line, rows, Download, Save to folder, Delete with its
-  question, `timeText`); `LogsFolder.tsx` (`DestSection` for the editor's Saves to, `ReconnectBar`, `FolderAsk` on the
+  `lo.logs`); the Logs list, since U3a the Logs view (LogsView.tsx, LogDetails.tsx); `LogsFolder.tsx` (`DestSection` for the editor's Saves to, `ReconnectBar`, `FolderAsk` on the
   toolbar, `NoteText`, `RemoveQuestion`); `styles/SerialLogs.module.css`; `lib/ui/i18n/serialLogs.ts` + `serialLogsNb.ts`. lib:
   `page/folder.ts` (`loadFolder`, `saveFolder`, `folderPermission`, `pickFolder`, `FOLDER_DB`), `page/logs.ts`
   (`LogRow`, `LogStatus`, `liveStatus`, `logRows`, `rowActions`, `unsavedLines`); `page/loggers.ts` gains `LoggerDest`
@@ -186,3 +185,11 @@ Key map and the Inspector’s reading sections (S6d2):
 - lib `page/captureEdit.ts` (`withPattern`, `withUnit`, `withCaptures`, `colsOf`, `captureAt`; test `captureEdit.test.ts`), `page/portChoices.ts` (`portChoices`, `profileKey`, `defaultChoice`; test `portChoices.test.ts`); `page/loggerPreview.ts` `previewCaptures`, `LoggerPreview.caps`.
 - `useLoggers.ts`: `Draft.ask`, New logger and Record with no port, the move in `saveDraft` (one undo entry, `serialLoggers.undo.move`), `sources` and `profiles` on its API. `LoggersPanel.tsx`: + and Record on with no port.
 - Harness `ui-u2b.mjs` (`u2bLoggers`, area `loggers`).
+
+## The Logs view (U3a)
+
+- `LogsView.tsx` (lazy part `LogsView`: the browser with the folder line and the tree `serial-logs-list` of `TreeRow`s, `serial-logtree-day`, `serial-logtree-logger`, `serial-log-row` with `data-row` = `<session>/<journal id>`; the delete question `serial-logdel-*`; module memory `kept`, D425) and `LogDetails.tsx` (`LogPane`, the right side's slot for U3b, `serial-logview-details`; `LogFileActions`; `LiveCounts`, `useRowCounts`, `stampText`); D420–D429.
+- lib `page/logTree.ts` (`logTree`, `visibleItems`, `treeMove`, `afterRemove`, `openCounts`, `dayOf`, `fileKey`; test `logTree.test.ts`).
+- `LoggersPanel.tsx` takes `onLogs` (the line `serial-logs-open`) and shows `ReconnectBar` under its section; `LogsPanel.tsx` is gone; `SerialViews.tsx` is the Guide's only.
+- Words `serialLogView.ts` + `serialLogViewNb.ts` (`lib/ui/i18nRegister/serialLogView.ts`); `serialLogs.open*` in serialLogs.ts. Styles `SerialLogView.module.css`; SerialLoggers.module.css `.logsLink`.
+- Harness `ui-u3a.mjs` (`u3aLogs` in area logs, `u3aPhone` in area phone; `openLogs`, `toMonitor`, `pickLog`, `logAct`, `seedFive`).

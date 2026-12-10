@@ -15,8 +15,6 @@ export const en = {
   'serialFiles.link.err.unsupported': 'This browser cannot read compressed settings links; nothing was opened.',
   'serialFiles.open': 'Open a saved log…',
   'serialFiles.openTitle': 'Open a .txt, .log, .csv or .jsonl log from disk as a read-only tab, with the times the file has',
-  'serialFiles.openRow': 'Open',
-  'serialFiles.openRowTitle': 'Open this log in a read-only tab',
   'serialFiles.opened': 'Opened {name}: {lines} with their times',
   'serialFiles.openedNoTimes': 'Opened {name}: {lines} (the file has no times)',
   'serialFiles.cut': 'Opened {name}: the newest {n} lines are kept (the scrollback holds {max})',

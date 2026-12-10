@@ -9,6 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { record } from './lib.mjs';
 import { openArea, shot, waitFor } from './ui-lib.mjs';
+import { logAct, openLogs, pickLog, toMonitor } from './ui-u3a.mjs';
 
 const G = 'logs';
 const LAB = 'dev-lab-board';
@@ -129,8 +130,9 @@ async function edgePath(browser, base, bundle) {
     await page.waitForTimeout(1500);
     await page.click(`${row(recId)} [data-testid=serial-logger-stop]`);
 
-    // 2. Logs: the closed files with status and size; Download equals the journal; Delete asks and removes it.
-    await page.click('[data-testid=serial-logs-head]');
+    // 2. Logs: the closed files with status and size; Download equals the journal; Delete asks and removes it (U3a: in
+    // the Logs tab's view, the file's actions with its details).
+    await openLogs(page);
     const closed = await waitFor(page, async () => {
       const es = (await live(page)).filter((e) => e.logger === 'record' && e.state === 'closed');
       return es.length >= 2 ? es : null;
@@ -138,13 +140,13 @@ async function edgePath(browser, base, bundle) {
     const first = closed ? closed[0] : null;
     const shownRow = first ? await waitFor(page, () => page.isVisible(logRow(first.id)), 3000) : false;
     const status = first ? await page.getAttribute(logRow(first.id), 'data-status') : null;
-    const meta = first ? await page.textContent(`${logRow(first.id)}`) : '';
+    const meta = first ? await page.textContent(await pickLog(page, first.id)) : '';
     record(G, 'Logs lists this visit\'s closed files (status, size, time)', !!shownRow && status === 'browser' && /In this browser/.test(meta ?? ''),
       `${closed ? closed.length : 0} closed files; ${first?.name}: ${status}; "${(meta ?? '').replace(/\s+/g, ' ').slice(0, 100)}"`);
     let dlOk = false;
     let dlDetail = 'no file';
     if (first) {
-      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.click(`${logRow(first.id)} [data-testid=serial-log-download]`)]);
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), logAct(page, 'download')]);
       const got = readFileSync(await dl.path());
       const want = await journalBytes(page, first.id);
       dlOk = !!want && got.equals(want) && dl.suggestedFilename() === first.name;
@@ -153,7 +155,8 @@ async function edgePath(browser, base, bundle) {
     record(G, 'Download from Logs gives the journal file byte for byte', dlOk, dlDetail);
     let delOk = false;
     if (first) {
-      await page.click(`${logRow(first.id)} [data-testid=serial-log-delete]`);
+      await pickLog(page, first.id);
+      await logAct(page, 'delete');
       const dlg = await page.waitForSelector('[data-testid=serial-logdel-dialog]', { state: 'visible', timeout: 3000 }).then(() => true, () => false);
       const words = dlg ? await page.textContent('[data-testid=serial-logdel-dialog]') : '';
       await page.click('[data-testid=serial-logdel-go]');
@@ -164,7 +167,8 @@ async function edgePath(browser, base, bundle) {
     }
 
     // 3. Contrast of the Logs section in Light, Dark and High Contrast.
-    const sel = '[data-testid=serial-logs] button, [data-testid=serial-logs] [data-testid=serial-log-row] span, [data-testid=serial-logs] p';
+    if (await page.isVisible('[data-testid=serial-log-row]')) await page.click('[data-testid=serial-log-row]');
+    const sel = ['button', '[role=treeitem] span', 'p', 'dt', 'dd', 'h2', 'h3'].map((x) => `[data-testid=serial-view-logs] ${x}`).join(', ');
     const out = [];
     let worst = Infinity;
     for (const th of ['light', 'dark', 'hc']) {
@@ -178,13 +182,15 @@ async function edgePath(browser, base, bundle) {
     await page.click('[data-testid=serial-theme-light]');
     record(G, 'Logs text contrast ≥ 4.5 in Light, Dark and High Contrast', worst >= 4.5, out.join('; '));
 
-    // 4. A reload: the earlier visit's files are listed (Logs stays open).
+    // 4. A reload: the earlier visit's files are listed (the Logs tab is kept).
     const session = await page.evaluate(() => window.__serial.client.session);
     await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('[data-testid=serial-shell]', { timeout: 30000 });
+    await toMonitor(page);
     await openLab(page);
-    const earlier = await waitFor(page, async () => page.locator(`[data-testid=serial-log-row][data-key^="${session}/"]`).count(), 8000);
-    const ids = await page.locator(`[data-testid=serial-log-row][data-key^="${session}/"]`).evaluateAll((xs) => xs.map((x) => `${x.dataset.id}:${x.dataset.status}:${x.dataset.live === undefined ? 'past' : 'live'}`));
+    await openLogs(page);
+    const earlier = await waitFor(page, async () => page.locator(`[data-testid=serial-log-row][data-row^="${session}/"]`).count(), 8000);
+    const ids = await page.locator(`[data-testid=serial-log-row][data-row^="${session}/"]`).evaluateAll((xs) => xs.map((x) => `${x.dataset.id}:${x.dataset.status}:${x.dataset.live === undefined ? 'past' : 'live'}`));
     record(G, 'after a reload the earlier visit\'s logs are listed', !!earlier && ids.every((x) => x.endsWith(':past')), ids.join(' '));
     await shot(page, 'logs-1440-light');
   } finally {
@@ -272,7 +278,7 @@ async function firefoxPath(browser, base, bundle) {
     record(G, 'Firefox: each finished file arrives as a download equal to its journal (at rotation and at stop)', !!rotated && !!stopped && equal === downloads.length && downloads.length === stopped.length && reasons.has('rotate') && reasons.has('stop'),
       `${downloads.length} downloads: ${rows.join('; ')}`);
     const statuses = await page.evaluate(() => [...document.querySelectorAll('[data-testid=serial-log-row]')].map((r) => r.dataset.status));
-    await page.click('[data-testid=serial-logs-head]').catch(() => undefined);
+    await openLogs(page);
     const shownStatuses = await waitFor(page, async () => {
       const st = await page.evaluate(() => [...document.querySelectorAll('[data-testid=serial-log-row]')].map((r) => r.dataset.status));
       return st.length >= 3 && st.every((x) => x === 'downloaded') ? st : null;
@@ -280,6 +286,7 @@ async function firefoxPath(browser, base, bundle) {
     record(G, 'Firefox: Logs shows them as downloaded and Firefox\'s words', Array.isArray(shownStatuses) && shownStatuses.length >= 3 && shownStatuses.every((s) => s === 'downloaded') && (await page.textContent('[data-testid=serial-logs-firefox]')) === FIREFOX_WORDS,
       `${(shownStatuses || statuses).join(', ')}`);
     // a logger whose files download does not ask before it goes
+    await toMonitor(page);
     await page.click(`${row(recId)} [data-testid=serial-logger-delete]`);
     const noAsk = await waitFor(page, async () => !(await list(page)).some((e) => e.id === recId), 2000);
     record(G, 'a logger whose files download is deleted without the question', !!noAsk && !(await page.isVisible('[data-testid=serial-remove-dialog]')), `deleted ${!!noAsk}`);

@@ -120,10 +120,11 @@ export async function u1aLoggers(browser, base, bundle) {
     const folded = await waitFor(page, async () => (await page.getAttribute('[data-testid=serial-loggers-fold]', 'aria-expanded')) === 'false' && (await page.locator('[data-testid=serial-logger-row]').count()) === 0, 2000);
     const running = (await page.textContent('[data-testid=serial-loggers-running]').catch(() => '')).trim();
     const lit = await litCount(page, '[data-testid=serial-loggers-light]', 4000);
-    const logs = await page.isVisible('[data-testid=serial-logs-head]');
+    // U3a (R22): the saved logs left the column for the Logs tab
+    const logs = (await page.locator('[data-testid=serial-logs-head], #serial-left-pane [data-testid=serial-log-row]').count()) === 0;
     await shot(page, 'u1a-loggers-folded');
-    record(G, 'Loggers folds to its header with the lab board\'s loggers running: the writing light blinks, "N running" as the status line\'s chip, Logs stays below',
-      !!folded && n > 0 && running === `${n} running` && lit.lit > 0 && logs, `folded ${!!folded}; "${running}" (chip ${n}); lit in ${lit.lit} of ${lit.n} samples; Logs ${logs}`);
+    record(G, 'Loggers folds to its header with the lab board\'s loggers running: the writing light blinks, "N running" as the status line\'s chip, no Logs list in the column (U3a)',
+      !!folded && n > 0 && running === `${n} running` && lit.lit > 0 && logs, `folded ${!!folded}; "${running}" (chip ${n}); lit in ${lit.lit} of ${lit.n} samples; no Logs list ${logs}`);
     await page.reload({ waitUntil: 'load' });
     await page.waitForSelector('[data-testid=serial-shell]', { timeout: 30000 });
     const kept = await waitFor(page, async () => (await page.getAttribute('[data-testid=serial-loggers-fold]', 'aria-expanded').catch(() => null)) === 'false', 5000);

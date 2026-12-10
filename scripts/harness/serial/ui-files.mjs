@@ -7,6 +7,7 @@ import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { record, ROOT } from './lib.mjs';
 import { openArea, pct, shot, startFrames, stopFrames, waitFor } from './ui-lib.mjs';
+import { logAct, openLogs, toMonitor } from './ui-u3a.mjs';
 
 const G = 'files';
 const LAB = 'dev-lab-board';
@@ -123,10 +124,16 @@ export async function runFiles(browser, base, bundle) {
     await page.waitForTimeout(6000);
     await page.evaluate(() => window.__serialLoggers.api.stop('csv1'));
     await waitFor(page, () => page.evaluate(() => window.__serialLogs.api.rows.some((r) => r.entry.logger === 'csvlog' && r.status !== 'writing')), 8000);
-    await page.click('[data-testid=serial-logs-head]').catch(() => undefined);
-    const rowSel = '[data-testid=serial-log-row]:has-text("csvlog") [data-testid=serial-log-openrow]';
-    if (!(await page.isVisible(rowSel))) await page.evaluate(() => { const r = window.__serialLogs.api.rows.find((x) => x.entry.logger === 'csvlog'); return window.__serialLogs.api.openInTab(r); });
-    else await page.click(rowSel);
+    // U3a: Open is the Logs tab's, with the selected log's details; it brings the Monitor back with the log's tab
+    await openLogs(page);
+    const rowSel = '[data-testid=serial-log-row]:has-text("csvlog"):not([data-status=writing])';
+    if (!(await page.isVisible(rowSel))) {
+      await toMonitor(page);
+      await page.evaluate(() => { const r = window.__serialLogs.api.rows.find((x) => x.entry.logger === 'csvlog'); return window.__serialLogs.api.openInTab(r); });
+    } else {
+      await page.click(rowSel);
+      await logAct(page, 'openrow');
+    }
     const fileId = await waitFor(page, () => page.evaluate(() => {
       const m = [...window.__serial.client.mirrors.entries()].find(([k, v]) => k.startsWith('file-') && v.state.kind === 'closed' && v.end > 3);
       return m ? m[0] : false;

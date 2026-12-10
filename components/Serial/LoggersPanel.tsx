@@ -12,8 +12,7 @@ import lg from '../../styles/SerialLoggers.module.css';
 import Popover from './Popover';
 import { formatBytes } from './usePorts';
 import type { Loggers } from './useLoggers';
-import { FolderAsk, RemoveQuestion } from './LogsFolder';
-import { LogsPanel } from './LogsPanel';
+import { FolderAsk, folderWanted, ReconnectBar, RemoveQuestion } from './LogsFolder';
 import { FoldHead, LoggersLight } from './SectionFold';
 import { activeLoggers } from '../../lib/serial/page/values';
 
@@ -47,10 +46,15 @@ export function stateText(t: TFunc, e: LoggerEntry, info: LoggerInfo | undefined
   return { kind: 'running', text: t('serialLoggers.state.running') };
 }
 
-/** U1a (R21, D350, D351): `folded` leaves the section its header, with the writing light and the running count. */
-export function LoggersPanel({ t, lo, active, folded, onFold }: { t: TFunc; lo: Loggers; active: string | null; folded: boolean; onFold: (fold: boolean) => void }) {
+/**
+ * U1a (R21, D350, D351): `folded` leaves the section its header, with the writing light and the running count. U3a
+ * (R22, D427): the saved logs are the Logs tab's; the section ends with one line to it (`onLogs`), and "Reconnect
+ * folder" stays in the column while a folder logger waits for it.
+ */
+export function LoggersPanel({ t, lo, active, folded, onFold, onLogs }: { t: TFunc; lo: Loggers; active: string | null; folded: boolean; onFold: (fold: boolean) => void; onLogs: () => void }) {
   useSyncExternalStore(lo.live.subscribe, lo.live.get, () => 0);
   const selected = lo.draft && !lo.draft.isNew ? lo.draft.entry.id : null;
+  const nLogs = lo.logs.rows.length;
   return (
     <>
     <section className={`${lg.panel} ${s.foldable}`} data-testid="serial-loggers" aria-label={t('serialLoggers.title')} data-folded={folded ? '' : undefined}>
@@ -128,9 +132,14 @@ export function LoggersPanel({ t, lo, active, folded, onFold }: { t: TFunc; lo: 
           })}
         </ul>
       )}
+      {!folded && (
+        <button type="button" className={`${lg.link} ${lg.logsLink}`} onClick={onLogs} title={t('serialLogs.openTitle')} data-testid="serial-logs-open">
+          {nLogs === 0 ? t('serialLogs.open') : nLogs === 1 ? t('serialLogs.open1') : t('serialLogs.openN', { n: nLogs.toLocaleString() })}
+        </button>
+      )}
     </section>
-    {/* S5e1: Logs folds under Loggers; the question before a logger with unsaved lines goes */}
-    <LogsPanel t={t} lo={lo} />
+    {/* S5e1: the question before a logger with unsaved lines goes; U3a: Reconnect folder stays here, the logs are the Logs tab's */}
+    {folderWanted(lo) && <ReconnectBar t={t} lo={lo} />}
     <RemoveQuestion t={t} lo={lo} />
     </>
   );

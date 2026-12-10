@@ -316,6 +316,13 @@
   cursor: pointer;
 }
 
+/* U3a: the Loggers section's last line, to the Logs tab */
+.logsLink {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin: var(--pl-space-1) var(--pl-space-3) var(--pl-space-2);
+}
+
 .link:hover {
   text-decoration-thickness: 2px;
 }

@@ -1,0 +1,283 @@
+/* The serial monitor's Logs view (U3a, R17, design.md "Logs view"): over the Monitor as the other title-bar tabs' views
+   (Serial.module.css .wsView), a compact file browser on the left (a tree by day and logger, one line a file) and the
+   selected log on the right; on a phone (< 768 px) one pane at a time, the browser first, with a back control. Loaded
+   with the view's part only. Tokens only (--pl-*, --se-*). */
+
+.view {
+  display: grid;
+  grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+}
+
+.browser {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-height: var(--pl-panel-head-h);
+  padding: 0 var(--pl-space-3);
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.title {
+  margin: 0;
+  color: var(--pl-ink-2);
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.count {
+  color: var(--pl-ink-3);
+  font: 400 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+}
+
+.folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1);
+  padding: var(--pl-space-2) var(--pl-space-3);
+  border-bottom: 1px solid var(--pl-line);
+  color: var(--pl-ink-2);
+  font: 400 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+}
+
+.folderName {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.note {
+  margin: 0;
+  padding: var(--pl-space-2) var(--pl-space-3);
+  color: var(--pl-ink-2);
+  font: 400 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--pl-space-3);
+  color: var(--pl-ink-2);
+  font: 400 var(--pl-text-m) / var(--pl-text-m-line) var(--pl-font);
+}
+
+/* The tree: one flat list (aria-level), one line an item; only its scroll moves. */
+.tree {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+  padding: var(--pl-space-1) 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.tree:focus-visible {
+  outline: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 var(--pl-space-2) 0 calc(var(--pl-space-2) + (var(--lv, 1) - 1) * 14px);
+  border-left: 2px solid transparent;
+  color: var(--pl-ink);
+  font: 400 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.item:hover {
+  background: var(--pl-well-hover);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+.item[aria-selected='true'] {
+  border-left-color: var(--pl-accent);
+  background: var(--pl-accent-soft);
+}
+
+.caret {
+  display: inline-block;
+  flex: 0 0 10px;
+  width: 10px;
+  color: var(--pl-ink-2);
+  transition: transform var(--pl-dur-fast) var(--pl-ease);
+}
+
+.item[aria-expanded='true'] .caret {
+  transform: rotate(90deg);
+}
+
+.dayName {
+  font-weight: 600;
+}
+
+.dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pl-ink-3);
+}
+
+.name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fileName {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--pl-mono);
+  text-overflow: ellipsis;
+}
+
+.meta {
+  flex: 0 0 auto;
+  color: var(--pl-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  color: var(--pl-ink-2);
+  font: 600 10px / 15px var(--pl-font);
+  white-space: nowrap;
+}
+
+.chip[data-status='writing'] {
+  border-color: var(--pl-good);
+  background: var(--pl-good-soft);
+  color: var(--pl-ink);
+}
+
+.chip[data-status='folder'],
+.chip[data-status='downloaded'] {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink);
+}
+
+.chip[data-status='waiting'],
+.chip[data-status='interrupted'],
+.chip[data-status='unsaved'] {
+  border-color: var(--pl-warn);
+  background: var(--pl-warn-soft);
+  color: var(--pl-ink);
+}
+
+/* The right side: the selected log (U3b's tabbed reader takes this place). */
+.detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--pl-space-3) var(--pl-space-4);
+}
+
+/* the phone's way back (above the button look's own display) */
+.detail .back {
+  display: none;
+}
+
+.detailHead {
+  margin: 0 0 var(--pl-space-2);
+  overflow-wrap: anywhere;
+  color: var(--pl-ink);
+  font: 600 var(--pl-text-head) / 20px var(--pl-mono);
+}
+
+.detailHead:focus {
+  outline: none;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px var(--pl-space-3);
+  max-width: 640px;
+  margin: 0 0 var(--pl-space-3);
+  font: 400 var(--pl-text-m) / var(--pl-text-m-line) var(--pl-font);
+}
+
+.facts dt {
+  color: var(--pl-ink-2);
+}
+
+.facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--pl-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-1);
+}
+
+@media (max-width: 767px) {
+  .view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .browser {
+    border-right: 0;
+  }
+
+  .view[data-pane='list'] .detail,
+  .view[data-pane='detail'] .browser {
+    display: none;
+  }
+
+  .item {
+    min-height: 40px;
+  }
+
+  .detail .back {
+    display: inline-flex;
+    align-self: flex-start;
+    margin-bottom: var(--pl-space-2);
+  }
+
+  .detail {
+    padding: var(--pl-space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    transition: none;
+  }
+}

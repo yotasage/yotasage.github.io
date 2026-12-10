@@ -2,8 +2,8 @@
  * The serial monitor's parts that the first paint does not need (S5d1, B-JS ≤ 120 kB, D234), loaded on first use with
  * `next/dynamic` as the plotter's (components/Plotter/lazy.tsx): the port Inspector (shown once a port or an example is
  * open), the logger editor, the tile settings, the terminal's menu, a macro's editor and the colour rules (Inspector
- * parts since S6d2), Marks ▾, the key map, the review of an opened session file, the Logs and Guide tabs' view
- * (U1a) and the find and filter bars and the macro row (U1b). Their
+ * parts since S6d2), Marks ▾, the key map, the review of an opened session file, the Guide tab's view (U1a),
+ * the find and filter bars and the macro row (U1b) and the Logs tab's view, the saved logs' browser (U3a, BL606). Their
  * chunks are also fetched once the page is idle after its first paint (`usePreloadParts`), so a visitor seldom waits;
  * when an Inspector part is still on its way, a "Loading the …" note shows in its place after 150 ms (shorter waits
  * show nothing).
@@ -27,6 +27,7 @@ import type * as ReadingPopsModule from './ReadingPops';
 import type RulesInspectorComponent from './RulesInspector';
 import type SessionReviewComponent from './SessionReview';
 import type SerialViewComponent from './SerialViews';
+import type LogsViewComponent from './LogsView';
 import type TermMenuComponent from './TermMenu';
 import type TileInspectorComponent from './TileInspector';
 
@@ -84,6 +85,9 @@ const loadRules = () =>
 const loadView = () =>
   // @ts-expect-error TS2835, see above.
   import('./SerialViews') as Promise<{ default: typeof SerialViewComponent }>;
+const loadLogs = () =>
+  // @ts-expect-error TS2835, see above.
+  import('./LogsView') as Promise<{ default: typeof LogsViewComponent }>;
 const loadMacroRow = () =>
   // @ts-expect-error TS2835, see above.
   import('./MacroRow') as Promise<{ default: typeof MacroRowComponent }>;
@@ -109,8 +113,10 @@ export const RulesInspector = dynamic(loadRules, { ssr: false, loading: () => <L
 /** Marks ▾: mounted with its Popover only while open, so the Popover's focus and placing run once the content is there. */
 /** S6d2: the key map (`?`, the title bar's Keys): mounted only while open; it takes the focus on mount. */
 export const KeyMap = dynamic(loadKeys, { ssr: false, loading: () => <Loading part="keys" /> }) as typeof KeyMapComponent;
-/** U1a (D355): the Logs and Guide tabs' view, with its wait over the Monitor as the view itself. */
+/** U1a (D355): the Guide tab's view, with its wait over the Monitor as the view itself. */
 export const SerialViewPanel = dynamic(loadView, { ssr: false, loading: () => <Loading part="view" /> }) as typeof SerialViewComponent;
+/** U3a (BL606): the Logs tab's view (the saved logs' browser and the selected log), with its wait over the Monitor. */
+export const LogsView = dynamic(loadLogs, { ssr: false, loading: () => <Loading part="view" /> }) as typeof LogsViewComponent;
 export const MarksPop = dynamic(() => loadPops().then((m) => m.MarksPop), { ssr: false }) as typeof ReadingPopsModule.MarksPop;
 /** U1b (D388): the find bar and the filter bar, mounted only while shown (the find bar takes the focus on mount). */
 export const FindBar = dynamic(() => loadFind().then((m) => m.FindBar), { ssr: false }) as typeof FindBarModule.FindBar;
@@ -122,7 +128,7 @@ export const FilterBar = dynamic(() => loadFind().then((m) => m.FilterBar), { ss
 export function usePreloadParts(): void {
   useEffect(() => {
     const go = () => {
-      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadReview, loadKeys, loadView, loadFind, loadMacroRow]) void load().catch(() => undefined);
+      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadReview, loadKeys, loadView, loadLogs, loadFind, loadMacroRow]) void load().catch(() => undefined);
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     if (w.requestIdleCallback) {
