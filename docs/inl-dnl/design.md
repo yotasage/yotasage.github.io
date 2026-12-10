@@ -57,7 +57,14 @@ Dark, High Contrast) and language choice (EN/NB) and the site rules (PageHead, h
   Advanced. W4b-2 (BL466): the sections are the plotter's `Section` (components/Plotter/inspector/Field.tsx: a full-width
   head button with the › chevron turned when open, `--pl-panel-head-h` tall, the body padded as the plotter's); Trace is
   one of them, with no head or × of its own, so the Inspector has one head and one × (a phone's sheet adds its own ×).
-  The fields inside keep INL's own form rows (label above the control), not yet the plotter's `Field` rows (BL467).
+  W4c (BL467): every field is the plotter's row, label left (38 %, at least 64 px) and control right, centred on one
+  line at every width down to the panel's least 240 px, as the plotter's never wraps: SettingFields.tsx's `Line` on the
+  plotter's `.field`/`.label`/`.ctrl` classes with a `<label for>` (the automatic value under the label's words, a bad
+  value spanning the row under both), a unit after the control (px, %), a tick box on the right; read-only facts (Data,
+  the Steps and Codes facts, the links' facts) are the plotter's info rows (label and a mono readout); the colour and
+  the scope are the plotter's `Field` with `group`, lone buttons (Reset this trace, Swap, the links' buttons) in its
+  `Row`. Choices are still native selects in the page's font where the plotter has its PlSelect, and INL's buttons
+  keep their own look (BL468).
 - **Stage:** one chart at a time, filling the stage under the strip. **The strip** holds the tabs (Sweep, Transfer,
   INL, DNL, DNL histogram and the extra chart chosen last; ADC: Sweep, Code histogram, Transition levels), More ▾ (the
   other charts the source offers), Show ▾ (the chart's options; on the Sweep its band colours) and the chart's note in

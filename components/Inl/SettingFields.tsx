@@ -1,11 +1,13 @@
 /**
  * L7a: the Inspector's setting fields. A number field shows the automatic value beside its label and in its
  * placeholder; a typed value replaces it, and "Automatic" brings it back (each change is the caller's undo entry). A
- * field commits on Enter or when it loses focus; a value it cannot read is marked and left out.
+ * field commits on Enter or when it loses focus; a value it cannot read is marked and left out. W4c (BL467): every field
+ * is the plotter's Inspector row (`Line`), the facts its info rows.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import s from '../../styles/InlSettings.module.css';
+import ins from '../../styles/PlotterInspector.module.css';
 
 export interface NumFieldProps {
   id: string;
@@ -50,39 +52,43 @@ export function NumField({ id, label, hint, value, auto, show = String, parse, v
     if (v !== value) onSet(v);
   };
   return (
-    <div className={s.field} data-setting={id} data-auto={auto} data-typed={value === undefined ? undefined : String(value)}>
-      <label className={s.label} htmlFor={`inl-set-${id}`} title={hint}>
-        <span>{label}</span>
-        {!noAuto && auto !== '' && (
-          <span className={`${s.autoVal} ${value === undefined ? s.inUse : ''}`} data-testid={`inl-set-${id}-autoval`}>
-            {autoText ?? t('inl.set.autoIs', { v: auto })}
-          </span>
-        )}
-      </label>
-      <div className={s.inputRow}>
-        <input
-          id={`inl-set-${id}`}
-          className={s.input}
-          data-testid={`inl-set-${id}`}
-          inputMode="decimal"
-          value={text}
-          placeholder={noAuto ? '' : auto || t('inl.set.auto')}
-          aria-invalid={bad || undefined}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') commit();
-            if (e.key === 'Escape') setText(value === undefined ? '' : show(value));
-          }}
-        />
-        {value !== undefined && (
-          <button type="button" className={s.back} data-testid={`inl-set-${id}-reset`} onClick={() => onSet(undefined)} title={noAuto ? t('inl.set.clear') : t('inl.set.backAuto')}>
-            {noAuto ? t('inl.set.clear') : t('inl.set.backAutoShort')}
-          </button>
-        )}
-      </div>
-      {bad && <p className={s.bad}>{t('inl.set.badValue')}</p>}
-    </div>
+    <Line
+      label={
+        <>
+          <span>{label}</span>
+          {!noAuto && auto !== '' && (
+            <span className={`${s.autoVal} ${value === undefined ? s.inUse : ''}`} data-testid={`inl-set-${id}-autoval`}>
+              {autoText ?? t('inl.set.autoIs', { v: auto })}
+            </span>
+          )}
+        </>
+      }
+      htmlFor={`inl-set-${id}`}
+      title={hint}
+      data={{ 'data-setting': id, 'data-auto': auto, 'data-typed': value === undefined ? undefined : String(value) }}
+      below={bad && <p className={s.bad}>{t('inl.set.badValue')}</p>}
+    >
+      <input
+        id={`inl-set-${id}`}
+        className={s.input}
+        data-testid={`inl-set-${id}`}
+        inputMode="decimal"
+        value={text}
+        placeholder={noAuto ? '' : auto || t('inl.set.auto')}
+        aria-invalid={bad || undefined}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit();
+          if (e.key === 'Escape') setText(value === undefined ? '' : show(value));
+        }}
+      />
+      {value !== undefined && (
+        <button type="button" className={s.back} data-testid={`inl-set-${id}-reset`} onClick={() => onSet(undefined)} title={noAuto ? t('inl.set.clear') : t('inl.set.backAuto')}>
+          {noAuto ? t('inl.set.clear') : t('inl.set.backAutoShort')}
+        </button>
+      )}
+    </Line>
   );
 }
 
@@ -95,46 +101,63 @@ export interface Choice<T extends string> {
 export function ChoiceField<T extends string>({ id, label, hint, value, def, choices, onSet }: { id: string; label: string; hint?: string; value: T; def: T; choices: Choice<T>[]; onSet(v: T): void }) {
   const { t } = useI18n();
   return (
-    <div className={s.field} data-setting={id}>
-      <label className={s.label} htmlFor={`inl-set-${id}`} title={hint}>
-        <span>{label}</span>
-      </label>
-      <div className={s.inputRow}>
-        <select id={`inl-set-${id}`} className={s.input} data-testid={`inl-set-${id}`} value={value} onChange={(e) => onSet(e.target.value as T)}>
-          {choices.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.value === def ? t('inl.set.default', { label: c.label }) : c.label}
-            </option>
-          ))}
-        </select>
-        {value !== def && (
-          <button type="button" className={s.back} data-testid={`inl-set-${id}-reset`} onClick={() => onSet(def)} title={t('inl.set.backDefault')}>
-            {t('inl.set.backDefaultShort')}
-          </button>
-        )}
-      </div>
-    </div>
+    <Line label={label} htmlFor={`inl-set-${id}`} title={hint} data={{ 'data-setting': id }}>
+      <select id={`inl-set-${id}`} className={s.input} data-testid={`inl-set-${id}`} value={value} onChange={(e) => onSet(e.target.value as T)}>
+        {choices.map((c) => (
+          <option key={c.value} value={c.value}>
+            {c.value === def ? t('inl.set.default', { label: c.label }) : c.label}
+          </option>
+        ))}
+      </select>
+      {value !== def && (
+        <button type="button" className={s.back} data-testid={`inl-set-${id}-reset`} onClick={() => onSet(def)} title={t('inl.set.backDefault')}>
+          {t('inl.set.backDefaultShort')}
+        </button>
+      )}
+    </Line>
   );
 }
 
+/** A tick box in the plotter's row: its label left, the box right (as the plotter's ticked fields). */
 export function CheckField({ id, label, hint, checked, onSet }: { id: string; label: string; hint?: string; checked: boolean; onSet(v: boolean): void }) {
   return (
-    <label className={s.check} title={hint} data-setting={id}>
-      <input type="checkbox" data-testid={`inl-set-${id}`} checked={checked} onChange={(e) => onSet(e.target.checked)} />
-      <span>{label}</span>
-    </label>
+    <Line label={label} htmlFor={`inl-set-${id}`} title={hint} data={{ 'data-setting': id }}>
+      <input type="checkbox" id={`inl-set-${id}`} className={s.box} data-testid={`inl-set-${id}`} checked={checked} onChange={(e) => onSet(e.target.checked)} />
+    </Line>
   );
 }
 
+/** Read-only facts as the plotter's info rows (a `Field` with a readout): the name left, the value right. */
 export function Facts({ rows, testid }: { rows: Array<[string, ReactNode, string?]>; testid?: string }) {
   return (
     <dl className={s.facts} data-testid={testid}>
       {rows.map(([k, v, id]) => (
-        <div key={k} className={s.fact} data-k={id}>
-          <dt>{k}</dt>
-          <dd>{v}</dd>
+        <div key={k} className={ins.field} data-k={id}>
+          <dt className={ins.label}>{k}</dt>
+          <dd className={`${ins.readout} ${s.factVal}`}>{v}</dd>
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * W4c (BL467): one field in the plotter's row, label left and control right, drawn with the classes of the plotter's
+ * `Field` (components/Plotter/inspector/Field.tsx) but with a `<label for>`, so the control is named by the label alone
+ * (not by the buttons beside it), the label keeps its tooltip and the automatic value, and the row its data attributes.
+ * `unit` follows the control as the plotter's; `below` (a bad value, a count check) spans the row under both.
+ */
+export function Line({ label, htmlFor, title, unit, data, below, children }: { label: ReactNode; htmlFor: string; title?: string; unit?: string; data?: Record<string, string | undefined>; below?: ReactNode; children: ReactNode }) {
+  return (
+    <div className={`${ins.field} ${s.line}`} {...data}>
+      <label className={`${ins.label} ${s.lineLabel}`} htmlFor={htmlFor} title={title}>
+        {label}
+      </label>
+      <span className={ins.ctrl}>
+        {children}
+        {unit && <span className={ins.unit}>{unit}</span>}
+      </span>
+      {below}
+    </div>
   );
 }

@@ -38,21 +38,23 @@
   font-weight: 600;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+/* W4c (BL467): a field is the plotter's Inspector row (PlotterInspector.module.css .field/.label/.ctrl, through
+   SettingFields.tsx's Line): label left, control right. The label may hold the automatic value under its words; a
+   bad value or a count check spans the row under both. */
+.line > :nth-child(n + 3) {
+  grid-column: 1 / -1;
 }
 
-.label {
+.lineLabel {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 2px var(--pl-space-2);
-  color: var(--pl-ink-2);
-  font-size: var(--pl-text-s);
+  gap: 0 var(--pl-space-1);
+  min-width: 0;
+}
+
+.box {
+  margin: 0;
 }
 
 .autoVal {
@@ -65,12 +67,6 @@
 .autoVal.inUse {
   color: var(--pl-accent);
   text-decoration: none;
-}
-
-.inputRow {
-  display: flex;
-  gap: var(--pl-space-1);
-  min-width: 0;
 }
 
 .input {
@@ -87,6 +83,11 @@
   font-family: var(--pl-mono);
   font-size: var(--pl-text-s);
   font-variant-numeric: tabular-nums;
+}
+
+/* W4c: a choice reads in the page's font, as the plotter's PlSelect; numbers stay in the mono font. */
+select.input {
+  font-family: inherit;
 }
 
 .input[aria-invalid='true'] {
@@ -128,23 +129,16 @@
   cursor: pointer;
 }
 
+/* The facts as the plotter's info rows (a Field with a readout). */
 .facts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px var(--pl-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
   margin: 0;
-  font-size: var(--pl-text-s);
 }
 
-.fact {
-  display: contents;
-}
-
-.fact dt {
-  color: var(--pl-ink-3);
-}
-
-.fact dd {
+.factVal {
+  min-width: 0;
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -174,10 +168,12 @@
   font-size: var(--pl-text-s);
 }
 
+/* W4c: a pair of fields is two of the plotter's rows, one under the other. */
 .pairRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--pl-space-2);
+  min-width: 0;
 }
 
 .runList {

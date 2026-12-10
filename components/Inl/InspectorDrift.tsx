@@ -14,6 +14,7 @@ import { countText, signed, stampText, voltText } from './format';
 import { linkedLogs, linksOf, looksLikeCodeLog, refChip, type LogLinks } from './links';
 import { logName } from './LogsPanel';
 import { ChoiceField, Facts, NumField } from './SettingFields';
+import { Row } from '../Plotter/inspector/Field';
 import { commitStages, driftOf, type DriftEdit } from './stageEdit';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
@@ -108,10 +109,12 @@ export function LinksSection({ x, log, levels, reference, aux }: { x: InlSession
     return (
       <div className={s.stack} data-testid="inl-insp-links" data-used={mine.kind}>
         <p className={s.note}>{t(`inl.link.usedAs.${mine.kind}`, { name: byName })}</p>
-        <button type="button" className={s.back} data-testid="inl-link-unuse"
-          onClick={() => x.commit(t('inl.link.undoRemove', { what: t(`inl.link.${mine.kind}`), name: byName }), { ...e, links: { ...e.links, [mine.by]: { ...cur, [mine.kind]: null } } })}>
-          {t('inl.link.remove')}
-        </button>
+        <Row>
+          <button type="button" className={s.back} data-testid="inl-link-unuse"
+            onClick={() => x.commit(t('inl.link.undoRemove', { what: t(`inl.link.${mine.kind}`), name: byName }), { ...e, links: { ...e.links, [mine.by]: { ...cur, [mine.kind]: null } } })}>
+            {t('inl.link.remove')}
+          </button>
+        </Row>
       </div>
     );
   }
@@ -149,9 +152,11 @@ export function LinksSection({ x, log, levels, reference, aux }: { x: InlSession
       )}
       <ChoiceField id="link-codeLog" label={t('inl.link.codeLog')} hint={t('inl.link.codeLogHint')} value={cur.codeLog ?? ''} def="" choices={choices(t('inl.link.inferred'))} onSet={(v) => setLink('codeLog', v)} />
       {!cur.codeLog && codeLike.length > 0 && (
-        <button type="button" className={s.back} data-testid="inl-link-codelike" onClick={() => setLink('codeLog', codeLike[0].id)}>
-          {t('inl.link.useCodeLog', { name: logName(e, codeLike[0]) })}
-        </button>
+        <Row>
+          <button type="button" className={s.back} data-testid="inl-link-codelike" onClick={() => setLink('codeLog', codeLike[0].id)}>
+            {t('inl.link.useCodeLog', { name: logName(e, codeLike[0]) })}
+          </button>
+        </Row>
       )}
       {cur.codeLog && <Facts testid="inl-link-code-facts" rows={codeLogFacts(t, levels)} />}
       <ChoiceField id="link-auxiliary" label={t('inl.link.auxiliary')} hint={t('inl.link.auxiliaryHint')} value={cur.auxiliary ?? ''} def="" choices={choices(t('inl.link.none'))} onSet={(v) => setLink('auxiliary', v)} />

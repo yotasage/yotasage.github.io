@@ -15,7 +15,8 @@ import { assumedNote, fsText, reasonText } from './assumedWords';
 import { aheadWords } from './ClockChip';
 import { countText, voltText } from './format';
 import { logName, shownPair, swapPair } from './LogsPanel';
-import { CheckField, ChoiceField, Facts, NumField } from './SettingFields';
+import { CheckField, ChoiceField, Facts, Line, NumField } from './SettingFields';
+import { Row } from '../Plotter/inspector/Field';
 import { commitStages, driftOf, idealLsb, limitsOf, parseCodes, parseNumber, withKey, type IdealDraft, type LinearityEdit } from './stageEdit';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
@@ -72,18 +73,17 @@ export function CodesSection({ x, levels }: { x: InlSession; levels: LevelsResul
       <ChoiceField id="direction" label={t('inl.codes.direction')} value={dir} def="up"
         choices={[{ value: 'up', label: t('inl.codes.dirUp') }, { value: 'down', label: t('inl.codes.dirDown') }]}
         onSet={(v) => set('direction', v === 'up' ? undefined : v, t('inl.codes.direction'), v === 'up' ? t('inl.codes.dirUp') : t('inl.codes.dirDown'))} />
-      <div className={s.field} data-setting="codes">
-        <label className={s.label} htmlFor="inl-set-codes">
-          <span>{t('inl.codes.list')}</span>
-        </label>
-        <div className={s.inputRow}>
-          <input id="inl-set-codes" className={s.input} data-testid="inl-set-codes" value={codesText} placeholder={t('inl.codes.listPh')} aria-invalid={badCodes || undefined}
-            onChange={(e) => setCodesText(e.target.value)} onBlur={commitCodes} onKeyDown={(e) => e.key === 'Enter' && commitCodes()} />
-          {lv.codes && <button type="button" className={s.back} onClick={() => set('codes', undefined, t('inl.codes.list'), '')}>{t('inl.set.clear')}</button>}
-        </div>
-        {lv.codes && n > 0 && lv.codes.length !== n && <p className={s.bad}>{t('inl.codes.listMismatch', { typed: lv.codes.length, n })}</p>}
-        {badCodes && <p className={s.bad}>{t('inl.set.badValue')}</p>}
-      </div>
+      <Line label={t('inl.codes.list')} htmlFor="inl-set-codes" data={{ 'data-setting': 'codes' }}
+        below={
+          <>
+            {lv.codes && n > 0 && lv.codes.length !== n && <p className={s.bad}>{t('inl.codes.listMismatch', { typed: lv.codes.length, n })}</p>}
+            {badCodes && <p className={s.bad}>{t('inl.set.badValue')}</p>}
+          </>
+        }>
+        <input id="inl-set-codes" className={s.input} data-testid="inl-set-codes" value={codesText} placeholder={t('inl.codes.listPh')} aria-invalid={badCodes || undefined}
+          onChange={(e) => setCodesText(e.target.value)} onBlur={commitCodes} onKeyDown={(e) => e.key === 'Enter' && commitCodes()} />
+        {lv.codes && <button type="button" className={s.back} onClick={() => set('codes', undefined, t('inl.codes.list'), '')}>{t('inl.set.clear')}</button>}
+      </Line>
       <CheckField id="fillGaps" label={t('inl.codes.fill')} hint={t('inl.codes.fillHint')} checked={!!lv.fillGaps}
         onSet={(v) => set('fillGaps', v || undefined, t('inl.codes.fill'), v ? t('inl.set.on') : t('inl.set.off'))} />
       <p className={s.note}>{t('inl.codes.expected')}</p>
@@ -112,7 +112,9 @@ export function PairSection({ x, onShowLogs }: { x: InlSession; onShowLogs(): vo
         <button type="button" className={s.back} data-testid="inl-insp-clock-edit" onClick={onShowLogs}>{t('inl.pairs.clockEdit')}</button>
       </div>
       {!x.candidate && (
-        <button type="button" className={s.back} data-testid="inl-insp-swap" onClick={() => swapPair(x, t, p, n)}>{t('inl.pairs.swap', { p: nName, n: pName })}</button>
+        <Row>
+          <button type="button" className={s.back} data-testid="inl-insp-swap" onClick={() => swapPair(x, t, p, n)}>{t('inl.pairs.swap', { p: nName, n: pName })}</button>
+        </Row>
       )}
     </div>
   );

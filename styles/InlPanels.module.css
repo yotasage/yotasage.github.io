@@ -347,19 +347,16 @@
 }
 
 /* ---- Inspector (W4b-2: its sections are the plotter's Section) ---- */
+/* The Inspector's Data facts as the plotter's info rows (W4c, BL467). */
 .facts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px var(--pl-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
   margin: 0;
-  font-size: var(--pl-text-s);
 }
 
-.facts dt {
-  color: var(--pl-ink-3);
-}
-
-.facts dd {
+.factVal {
+  min-width: 0;
   margin: 0;
   overflow-wrap: anywhere;
 }

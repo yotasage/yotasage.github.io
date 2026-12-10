@@ -31,6 +31,7 @@ import { PartLoading, usePart } from './lazyPart';
 import { SETUP } from './inspectorPart';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlPanels.module.css';
+import ins from '../../styles/PlotterInspector.module.css';
 
 export const INSPECTOR_SECTIONS = ['data', 'test', 'links', 'steps', 'levels', 'pair', 'linearity', 'drift', 'advanced'] as const;
 
@@ -144,32 +145,29 @@ export default function InlInspector({ x, selected, reveal, pairSeq, sweepKey, o
         <Section id="data" title={t('inl.insp.data')}>
           {log ? (
             <dl className={s.facts}>
-              <dt>{t('inl.insp.log')}</dt>
-              <dd>{logName(x.edit, log)}</dd>
-              <dt>{t('inl.insp.files')}</dt>
-              <dd className={s.mono}>{log.parts.map((id) => x.logs?.parts.find((p) => p.id === id)?.fileName ?? id).join(', ')}</dd>
-              <dt>{t('inl.insp.readings')}</dt>
-              <dd className={s.mono}>{countText(log.n)}</dd>
-              <dt>{t('inl.insp.flagged')}</dt>
-              <dd className={s.mono}>{countText(log.flagged)}</dd>
-              <dt>{t('inl.insp.from')}</dt>
-              <dd className={s.mono}>{stampText(log.startMs)}</dd>
-              <dt>{t('inl.insp.to')}</dt>
-              <dd className={s.mono}>{stampText(log.endMs)}</dd>
-              {first && (
-                <>
-                  <dt>{t('inl.insp.channel')}</dt>
-                  <dd className={s.mono}>{`${first.channel} [${first.unit}]`}</dd>
-                  <dt>{t('inl.insp.interval')}</dt>
-                  <dd className={s.mono}>{`${first.intervalS} s`}</dd>
-                  {first.source.instrument && (
-                    <>
-                      <dt>{t('inl.insp.meter')}</dt>
-                      <dd>{first.source.instrument}</dd>
-                    </>
-                  )}
-                </>
-              )}
+              {(
+                [
+                  [t('inl.insp.log'), logName(x.edit, log)],
+                  [t('inl.insp.files'), log.parts.map((id) => x.logs?.parts.find((p) => p.id === id)?.fileName ?? id).join(', ')],
+                  [t('inl.insp.readings'), countText(log.n)],
+                  [t('inl.insp.flagged'), countText(log.flagged)],
+                  [t('inl.insp.from'), stampText(log.startMs)],
+                  [t('inl.insp.to'), stampText(log.endMs)],
+                  ...(first
+                    ? [
+                        [t('inl.insp.channel'), `${first.channel} [${first.unit}]`],
+                        [t('inl.insp.interval'), `${first.intervalS} s`],
+                        ...(first.source.instrument ? [[t('inl.insp.meter'), first.source.instrument]] : []),
+                      ]
+                    : []),
+                ] as Array<[string, string]>
+              ).map(([k, v]) => (
+                // W4c (BL467): the plotter's info rows, as SettingFields.tsx's Facts.
+                <div key={k} className={ins.field}>
+                  <dt className={ins.label}>{k}</dt>
+                  <dd className={`${ins.readout} ${s.factVal}`}>{v}</dd>
+                </div>
+              ))}
             </dl>
           ) : (
             <p className={s.muted}>{t('inl.logs.empty')}</p>

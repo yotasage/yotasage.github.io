@@ -20,7 +20,8 @@ import { ALL_KINDS, EMPTY_PLOTS, type PlotChange, type PlotsState } from '../../
 import { resetTrace, setDash, setLabel, setMarker, setMarkerSize, setOpacity, setWidth } from '../../lib/inl/plot/lookSetters';
 import type { LineStyle, MarkerShape } from '../../lib/plotter/types';
 import ColorSwatchPicker from '../Plotter/ColorSwatchPicker';
-import { Section } from '../Plotter/inspector/Field';
+import { Field as PlField, Row, Section } from '../Plotter/inspector/Field';
+import { Line } from './SettingFields';
 import { chartName } from './chartName';
 import { closeTrace, colourTrace, COLOUR_MS, getLooks, hideTrace, kindTraces, sendLook, shownTrace, traceHidden, useKindLook, useShownTraces, type TraceTarget } from './plotLooks';
 import { logColour, logName } from './logLook';
@@ -57,15 +58,12 @@ function useQuiet(): (field: string, fn: (() => void) | null, now?: boolean) => 
   }, []);
 }
 
-function Field({ id, label, unit, children }: { id: string; label: string; unit?: string; children: ReactNode }) {
+/** One look in the plotter's row (SettingFields.tsx's Line): label left, control right, the unit after it. */
+function LookField({ id, label, unit, children }: { id: string; label: string; unit?: string; children: ReactNode }) {
   return (
-    <div className={s.field} data-look={id}>
-      <label className={s.label} htmlFor={`inl-look-${id}`}>
-        <span>{label}</span>
-        {unit && <span className={s.mono}>{unit}</span>}
-      </label>
-      <div className={s.inputRow}>{children}</div>
-    </div>
+    <Line label={label} htmlFor={`inl-look-${id}`} unit={unit} data={{ 'data-look': id }}>
+      {children}
+    </Line>
   );
 }
 
@@ -181,51 +179,51 @@ export default function TraceInspector({ x, target }: { x: InlSession; target: T
       <Section id="trace" title={t('inl.shell.kindTrace')} testId="inl-inspector" open={open} onToggle={() => setOpen((o) => !o)}>
       <div className={s.stack}>
         {log && fromChart && (
-          <fieldset className={s.scope} data-testid="inl-look-scope">
-            <legend className={s.label}>{t('inl.look.scope')}</legend>
-            {(['all', 'chart'] as const).map((v) => (
-              <label key={v} className={s.check}>
-                <input type="radio" name="inl-look-scope" value={v} checked={scope === v} onChange={() => setScope(v)} data-testid={`inl-look-scope-${v}`} />
-                <span>{v === 'all' ? t('inl.look.scopeAll') : t('inl.look.scopeChart', { chart })}</span>
-              </label>
-            ))}
-          </fieldset>
+          <PlField label={t('inl.look.scope')} group testId="inl-look-scope">
+            <div className={s.scope}>
+              {(['all', 'chart'] as const).map((v) => (
+                <label key={v} className={s.check}>
+                  <input type="radio" name="inl-look-scope" value={v} checked={scope === v} onChange={() => setScope(v)} data-testid={`inl-look-scope-${v}`} />
+                  <span>{v === 'all' ? t('inl.look.scopeAll') : t('inl.look.scopeChart', { chart })}</span>
+                </label>
+              ))}
+            </div>
+          </PlField>
         )}
         {log && scope === 'all' && <p className={s.note}>{t('inl.look.allNote')}</p>}
         {!log && fromChart && <p className={s.note}>{t('inl.look.kindNote', { chart })}</p>}
         {!tr && fromChart && <p className={s.note}>{t('inl.look.gone')}</p>}
-        <div className={s.field} data-look="colour">
-          <span className={s.label}>{t('inl.look.colour')}</span>
+        <PlField label={t('inl.look.colour')} group>
           <ColorSwatchPicker value={colour} ariaLabel={t('inl.looks.colourOf', { name })} testId="inl-look-colour" onChange={onColour} />
-        </div>
+        </PlField>
         {lines && (
           <>
-            <Field id="width" label={t('inl.look.width')} unit="px">
+            <LookField id="width" label={t('inl.look.width')} unit="px">
               <input id="inl-look-width" className={s.input} type="number" min={LOOK_RANGE.width[0]} max={LOOK_RANGE.width[1]} step={0.25} value={numVal('width', st.width ?? drawn.width ?? 1)} onChange={(e) => num('width', e.target.value)} onBlur={() => leave('width')} data-testid="inl-look-width" />
-            </Field>
-            <Field id="dash" label={t('inl.look.dash')}>
+            </LookField>
+            <LookField id="dash" label={t('inl.look.dash')}>
               <select id="inl-look-dash" className={s.input} value={st.dash ?? drawn.dash ?? 'solid'} onChange={(e) => send({ kind: 'dash', name }, (p) => setDash(p, K, id, e.target.value as LineStyle))} data-testid="inl-look-dash">
                 {LINE_STYLES.map((d) => <option key={d} value={d}>{t(`inl.look.dash.${d}`)}</option>)}
               </select>
-            </Field>
+            </LookField>
           </>
         )}
         {markers && (
           <>
-            <Field id="marker" label={t('inl.look.marker')}>
+            <LookField id="marker" label={t('inl.look.marker')}>
               <select id="inl-look-marker" className={s.input} value={marker} onChange={(e) => send({ kind: 'marker', name }, (p) => setMarker(p, K, id, e.target.value as MarkerShape))} data-testid="inl-look-marker">
                 {shapes.map((m) => <option key={m} value={m}>{t(`inl.look.marker.${m}`)}</option>)}
               </select>
-            </Field>
-            <Field id="markerSize" label={t('inl.look.markerSize')} unit="px">
+            </LookField>
+            <LookField id="markerSize" label={t('inl.look.markerSize')} unit="px">
               <input id="inl-look-markerSize" className={s.input} type="number" min={LOOK_RANGE.markerSize[0]} max={LOOK_RANGE.markerSize[1]} step={0.5} disabled={marker === 'none'} value={numVal('markerSize', st.markerSize ?? drawn.markerSize ?? LOOK_MARKER_SIZE)} onChange={(e) => num('markerSize', e.target.value)} onBlur={() => leave('markerSize')} data-testid="inl-look-markerSize" />
-            </Field>
+            </LookField>
           </>
         )}
-        <Field id="opacity" label={t('inl.look.opacity')} unit="%">
+        <LookField id="opacity" label={t('inl.look.opacity')} unit="%">
           <input id="inl-look-opacity" className={s.input} type="number" min={10} max={100} step={5} value={numVal('opacity', (st.opacity ?? 1) * 100)} onChange={(e) => num('opacity', e.target.value)} onBlur={() => leave('opacity')} data-testid="inl-look-opacity" />
-        </Field>
-        <Field id="label" label={t('inl.look.name')}>
+        </LookField>
+        <LookField id="label" label={t('inl.look.name')}>
           <input
             id="inl-look-label"
             className={`${s.input} ${s.text}`}
@@ -245,18 +243,17 @@ export default function TraceInspector({ x, target }: { x: InlSession; target: T
             }}
             data-testid="inl-look-label"
           />
-        </Field>
+        </LookField>
         {fromChart && (
-          <label className={s.check}>
-            <input type="checkbox" checked={!traceHidden(kind, id)} onChange={(e) => hideTrace(kind, id, !e.target.checked, name)} data-testid="inl-look-shown" />
-            <span>{t('inl.look.shown')}</span>
-          </label>
+          <LookField id="shown" label={t('inl.look.shown')}>
+            <input type="checkbox" id="inl-look-shown" className={s.box} checked={!traceHidden(kind, id)} onChange={(e) => hideTrace(kind, id, !e.target.checked, name)} data-testid="inl-look-shown" />
+          </LookField>
         )}
-        <div>
+        <Row>
           <button type="button" className={s.back} onClick={reset} disabled={!resettable} data-testid="inl-look-reset">
             {t('inl.look.reset')}
           </button>
-        </div>
+        </Row>
       </div>
       </Section>
     </div>
