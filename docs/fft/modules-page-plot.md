@@ -24,7 +24,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   to usePlotView; `labelHost` (renewed every render): `on` (Spectrum or Integrated noise with the Pointer tool), the
   scene, the tab, the stored record (`baseView.labels`), `paint` and the store's `dispatch`; `data-labels` on
   `fft-plot` ("id|x|y|w|h|m;…", `labelsText`, m 1 when moved).
-- [plotStageTypes.ts](../../components/Fft/plotStageTypes.ts) (2.6, U2b-2): `WindowViewId`, `PlotHosts`, `PlotStageProps`
+- [plotStageTypes.ts](../../components/Fft/plotStageTypes.ts) (2.7, U2b-2): `WindowViewId`, `PlotHosts` (X2d-1: `showSetup?`), `PlotStageProps`
   (U8c-2: `labelsMoved`, `onResetLabels` from slots.tsx's PlotSlot, for Show ▾).
 - [usePlotScene.ts](../../components/Fft/usePlotScene.ts) (3.6, U2b-2): the figure's view (`FftView` with the hidden
   series from `view.hidden` and `pageLegend`), the scene through `useScene` → `sceneWithView(result, view, stored
@@ -129,6 +129,14 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   ↺ `fft-marker-label-reset-<id>` on a row whose callout (`<id>` or `pin-<id>`) is moved on either tab (the store's
   `labels` read here), one `labels` action for both tabs worded "Reset label {name}"; the
   re-bin note `fft-marker-note` on the status line once per grid. Levels by `plotLevel` per bin, dBc re f₀'s bin. U7g: on two tones the dBc column's head names the stronger tone (`fft-marker-dbc-head`, "dBc to f₂").
+- [AutoChips.tsx](../../components/Fft/AutoChips.tsx) (8.0, X2d-1, lazy through lazy.tsx `AutoChips`,
+  [notes-X2d-1.md](notes-X2d-1.md)): `fft-auto` (`data-ids`, `data-lift`) at the plot area's lower right, in the plotter's
+  ClockChip look (styles/PlotterClock.module.css imported unchanged, plus styles/FftAuto.module.css for the row, the
+  reason and the phone): at most three `fft-auto-chip-<id>` (`data-value`) for autoChoices' `chip` choices, more as
+  `fft-auto-more`; lifted a chip's height when the band chips would meet it; hidden on a phone (X2d-2). A click opens
+  `fft-auto-menu` (`data-id`): the head, `fft-auto-reason`, `fft-auto-keep` (keepAction), `fft-auto-back` (autoAction,
+  only while Back to Auto changes something), `fft-auto-show` (`hosts.showSetup`, `expandSetupSection`, the field
+  flashed and focused); ↑ ↓ Home End, Escape gives the focus back to the chip, after Keep it goes to the plot.
 - [PlotChips.tsx](../../components/Fft/PlotChips.tsx) (2.9, U3c, after the plotter's MeasureChips): `fft-chips` at the plot
   area's bottom left (U4c-2: the area's `--area-l`, `--area-b`, `--area-w`; FftPlot.module.css places the strip). U4d-1
   (D38): only the band chips are left, `fft-chip-band-power|band-snr` (`data-band`, `data-value`) with A and B placed, on

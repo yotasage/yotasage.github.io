@@ -7,7 +7,11 @@ The plotter's [ux.md](../plotter/ux.md) applies (D17): §1 principles, §2 tools
 
 1. **No forced modes** (R7): Auto window, Welch for long records, fs from the file, N fitted to the record and the
    unit chosen by the data are defaults shown as chips with the reason and a one-click way back, remembered once the
-   visitor chooses; each is an undo entry.
+   visitor chooses; each is an undo entry. X2d-1: the Auto window, Welch on a long record and an assumed fs (1 MHz)
+   are chips at the plot's lower right (at most three, more as "+n"), each opening a menu with the reason, Keep …
+   (the pick as the visitor's own), Back to Auto (while the choice is the visitor's own) and Show in Setup (D35: the
+   chip is a pointer, Setup stays the home); the palette has "Keep …" for each automatic choice and "… back to Auto"
+   for each one the visitor owns. X2d-2 adds the Auto marks in Setup and the phone's one chip.
 2. **The visitor's settings survive** opening files, switching datasets, reloads (D18, D21).
 3. **A wheel never pans or zooms without a modifier** (R8): plain wheel scrolls the panels, or shows the hint over
    the plot as the plotter does.

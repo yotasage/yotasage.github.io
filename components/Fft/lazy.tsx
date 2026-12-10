@@ -27,6 +27,7 @@ import type StartScreenComponent from './start/StartScreen';
 import type ReadErrorCardComponent from './start/ReadErrorCard';
 import type KeySheetComponent from './KeySheet';
 import type * as FftCommandsModule from './fftCommands';
+import type AutoChipsComponent from './AutoChips';
 import { fftWaits } from '../../lib/fft/waits';
 import strip from '../../styles/FftStrip.module.css';
 
@@ -157,6 +158,13 @@ export const KeySheet = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./KeySheet') as Promise<{ default: typeof KeySheetComponent }>,
   { ssr: false, loading: () => <FftLazyLoading float /> },
+);
+
+/** X2d-1: the automatic choices' chips at the plot's lower right, with autoChoices.ts and their words (nothing while it loads). */
+export const AutoChips = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./AutoChips') as Promise<{ default: typeof AutoChipsComponent }>,
+  { ssr: false, loading: () => null },
 );
 
 /** X2b-2: the palette's builder (./fftCommands.ts) once loaded, else null; fetched when the page is idle. */

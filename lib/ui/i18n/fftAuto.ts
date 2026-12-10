@@ -62,4 +62,16 @@ export const en = {
   'fft.auto.why.notGiven': 'The data gives none: the default.',
   'fft.auto.why.signal': 'The data’s first signal column.',
   'fft.auto.why.pair': 'Two columns read as a differential pair.',
+  // X2d-1: the chips at the plot's lower right (components/Fft/AutoChips.tsx), their menu and the palette's rows.
+  'fft.auto.name.window': 'Window',
+  'fft.auto.name.estimator': 'Estimator',
+  'fft.auto.name.fs': 'fs',
+  'fft.auto.chips': 'Automatic choices',
+  'fft.auto.chipTip': '{name} picked by Auto: {value}. {reason}',
+  'fft.auto.head': '{name}: {value}, picked by Auto',
+  'fft.auto.keepPick': 'Keep {value}',
+  'fft.auto.showSetup': 'Show in Setup',
+  'fft.auto.more': '+{count}',
+  'fft.auto.moreTip': '{count} more automatic choices',
+  'fft.auto.cmd.keep': '{keep}: {value}',
 };

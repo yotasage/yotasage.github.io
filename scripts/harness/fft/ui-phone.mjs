@@ -425,7 +425,8 @@ async function wide(page) {
 /** Area `phone`. */
 export async function runPhone(browser, base) {
   const seen = await deskInventory(browser, base);
-  const want = new Set([...seen.keys()].filter((k) => !/^fft-dataset-name |^input "Show .* on the plot"$|^button "Remove /.test(k)));
+  // X2d-1: the automatic choices' chips are hidden on a phone until X2d-2 folds them into one "Auto · n" chip (then this goes).
+  const want = new Set([...seen.keys()].filter((k) => !/^fft-dataset-name |^input "Show .* on the plot"$|^button "Remove |^fft-auto-chip-|^fft-auto-more$/.test(k)));
   let { context, page } = await openArea(browser, base, A, { viewport: PHONE });
   try {
     await arrival(page);

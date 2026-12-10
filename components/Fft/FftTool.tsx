@@ -174,7 +174,7 @@ export default function FftTool({ references }: FftToolProps) {
   // X2b-2: the FFT's group in the site's palette (./fftCommands.ts, loaded when idle; nothing until then).
   usePageCommands(() => fftCommands()?.fftCommandGroup({
     t, mac, store, away: theory != null, result: !!result, onStart: () => setAsked(true), onExample: (id) => void onStartExample(id), onTab,
-    onCopyLink: () => void presets.onCopySettingsLink(), run: runKey, yUnits: Y_UNITS,
+    onCopyLink: () => void presets.onCopySettingsLink(), run: runKey, yUnits: Y_UNITS, shown: result, dispatch: store.dispatch,
   }) as PageCommandGroup);
 
   const dismiss = t('fft.wait.dismiss');

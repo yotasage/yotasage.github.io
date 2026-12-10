@@ -233,6 +233,10 @@ the part you need here rather than the code.
   `keepDoc`, `autoDoc`, `keepAction`, `autoAction` (the store's `auto` with labels `fft.undo.what` +
   `fft.auto.keep`/`fft.auto.back`, or `fft.auto.<keep|back>.<id>` when no value changes). Words in
   lib/ui/i18n/fftAuto.ts / fftAutoNb.ts, registered by lib/ui/i18nRegister/fftAuto.ts. Tests in autoChoices.test.ts.
+- [autoText.ts](../../lib/fft/autoText.ts) (X2d-1, lazy with autoChoices.ts): `autoParams`/`autoText(words, t)` (hertz by
+  `fmtSi`, β as `windowShortName` writes it, dB at one decimal, counts by `fmtNumber`), `AUTO_FIELDS` (each choice's
+  fields), `backChoices(doc)` (the choices whose Back to Auto would change something: the palette's rows),
+  `SETUP_HOME` (a chip's section and field for Show in Setup). Tests in autoText.test.ts.
 - [data/fingerprint.ts](../../lib/fft/data/fingerprint.ts) (worker only): `FP_SAMPLES` (1 024), `FP_COLUMNS` (16),
   `fingerprint(columns, rows)` (two FNV-1a 32 lanes over rows, column count and evenly spaced samples, base36, ≤ 14
   characters). Set with `bytes` on the read result by worker/dspWorker.ts (`ParsedDataset.bytes?`/`fp?`). Tests in

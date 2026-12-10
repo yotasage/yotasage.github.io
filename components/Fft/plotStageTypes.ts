@@ -17,6 +17,8 @@ export interface PlotHosts {
   dock?: DockHost;
   /** U3c: opens the Results pane (a measurement chip opens its row there). */
   showResults?: () => void;
+  /** X2d-1: opens the Data & Setup pane (an automatic choice's chip shows its field there). */
+  showSetup?: () => void;
 }
 
 export interface PlotStageProps {

@@ -4,7 +4,7 @@
 // (P49): split by concern — the size (./usePlotSize), the gestures (./usePlotView, ./usePlotPointer, ./usePlotKeys),
 // the hover outside React (./usePlotHover), the legend (./PlotLegend), the view bar and the exports (./PlotExports);
 // this file builds the scene for the view and draws it. U3c: the pinned markers (./usePlotMarkers) and the
-// band chips (./PlotChips; U4d-1: the headline figures are the strip above the plot, ./HeadlineStrip). U8c-2 (D42): the
+// band chips (./PlotChips; X2d-1: the automatic choices' chips at the lower right, ./AutoChips through ./lazy; U4d-1: the headline figures are the strip above the plot, ./HeadlineStrip). U8c-2 (D42): the
 // callouts' grip (lib/fft/plot/labelMarks.ts `labelGrip`, in the scene chunk) and `data-labels` for the harness. U8d-2a
 // (D43): the notes part (./notes/NotesLayer through ./lazy `notesPart`: the notes' grip after the callouts', the editor).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -27,7 +27,7 @@ import { usePlotSize } from './usePlotSize';
 import { useCommitCount } from './commitCount';
 import styles from '../../styles/Fft.module.css';
 import p from '../../styles/FftPlot.module.css';
-import { WindowFigures, notesPart, type NotesPart } from './lazy';
+import { AutoChips, WindowFigures, notesPart, type NotesPart } from './lazy';
 import { into } from './portal';
 import PlotToolbar from './PlotToolbar';
 import { usePlotLive } from './usePlotLive';
@@ -299,6 +299,7 @@ export default function PlotStage(props: PlotStageProps) {
             <notes.default grip={noteGrip} del={noteDel} canvas={canvasRef} scene={scene} mod={sceneMod} view={baseView} tool={pv.tool} setTool={pv.setTool} shade={shade} width={canvasW} height={canvasH} store={store} t={t} />
           )}
           {scene && <PlotChips tab={plotTab} box={{ left: scene.sub.x, bottom: scene.sub.y + scene.sub.height, width: scene.sub.width }} hosts={hosts} />}
+          {scene && <AutoChips result={result} box={{ left: scene.sub.x, bottom: scene.sub.y + scene.sub.height, width: scene.sub.width }} hosts={hosts} />}
           {scene && legend && (
             <PlotLegend
               look={legend}

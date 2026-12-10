@@ -7,13 +7,19 @@
 // meter view). Then the page's own commands that call a handler it has: Start screen, the examples, the Theory or the
 // Analyzer, Copy settings link, Customize headline…, and on the Spectrum the Y-axis unit, its scale and the X-axis.
 // X2c and X2d add theirs at the end of `fftCommandGroup` (the settings link's, the automatic choices' Keep and Auto).
+// X2d-1: last, for each automatic choice (lib/fft/autoChoices.ts) "Keep …: value", and for each choice the visitor
+// owns "… back to Auto" (lib/fft/autoText.ts `backChoices`), each one undo entry dispatched through `dispatch`.
 // It imports no module of the page's own (components/Fft): what it runs comes in `FftCommandPage`, so its chunk does not
 // split the page's first load (B-JS).
 import '../../lib/ui/i18nRegister/fftKeys';
+import '../../lib/ui/i18nRegister/fftAuto';
+import { autoAction, autoChoices, keepAction } from '../../lib/fft/autoChoices';
+import { autoText, backChoices } from '../../lib/fft/autoText';
+import { selectActiveDataset, type DocAction } from '../../lib/fft/state/store';
 import { keyLabel, paletteRows } from '../../lib/fft/keySheet';
 import { keyHint, type RunKeyId } from '../../lib/fft/keys';
 import { BUILTIN_PRESETS, type BuiltinPresetId } from '../../lib/fft/data/presets';
-import type { YAxisUnit } from '../../lib/fft/types';
+import type { AnalysisResult, YAxisUnit } from '../../lib/fft/types';
 import type { PlotChoices } from '../../lib/fft/state/doc';
 import type { FftStore } from '../../lib/fft/state/store';
 import type { TFunc } from '../../lib/ui/i18n';
@@ -38,6 +44,9 @@ export interface FftCommandPage {
   run: (id: RunKeyId) => void;
   /** The Y-axis units with their names (./PlotToolbar.tsx `Y_UNITS`). */
   yUnits: readonly (readonly [YAxisUnit, string])[];
+  /** X2d-1: the analysis shown (the automatic window's pick comes from it) and the store's dispatch for Keep and Auto. */
+  shown: AnalysisResult | null;
+  dispatch: (a: DocAction) => void;
 }
 
 export function fftCommandGroup(c: FftCommandPage): PageCommandGroup {
@@ -73,6 +82,15 @@ export function fftCommandGroup(c: FftCommandPage): PageCommandGroup {
     }
     const x = p.xScale === 'log' ? 'linear' : 'log';
     add(`x-${x}`, choice(t('fft.plot.xScale'), t(x === 'log' ? 'fft.plot.log' : 'fft.plot.lin')), set({ xScale: x }), undefined, 'x axis scale');
+  }
+  // X2d-1: the automatic choices' Keep, then Back to Auto for what the visitor owns.
+  for (const ch of autoChoices(doc, selectActiveDataset(c.store.getState()), c.shown)) {
+    const keep = keepAction(ch);
+    if (keep) add(`auto-keep-${ch.id}`, t('fft.auto.cmd.keep', { keep: t(`fft.auto.keep.${ch.id}`), value: autoText(ch.value, t) }), () => c.dispatch(keep), undefined, 'auto automatic keep own');
+  }
+  for (const ch of backChoices(doc)) {
+    const back = autoAction(ch);
+    if (back) add(`auto-back-${ch.id}`, t(`fft.auto.back.${ch.id}`), () => c.dispatch(back), undefined, 'auto automatic default reset');
   }
   return { label: t('fft.title'), items };
 }

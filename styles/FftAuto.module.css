@@ -1,0 +1,40 @@
+/* X2d-1 (docs/fft/notes-X2d-1.md): the automatic choices' chips at the plot's lower right
+   (components/Fft/AutoChips.tsx). The chip, the menu and its items are the plotter's own (styles/PlotterClock.module.css,
+   imported unchanged); here only what the plotter's one chip does not have: a row of chips, the chip's muted name, the
+   reason sentence in the menu, and the phone (one folded chip comes with X2d-2; until then none). */
+
+.row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--pl-space-1, 4px);
+  pointer-events: none;
+}
+
+.name {
+  color: var(--pl-ink-3);
+}
+
+.reason {
+  width: max-content;
+  max-width: min(300px, var(--auto-w, 300px));
+  padding: 2px 6px 4px;
+  color: var(--pl-ink);
+  font-size: var(--pl-text-head);
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.menu {
+  max-width: var(--auto-w, 320px);
+}
+
+.place {
+  /* AutoChips gives the plot area's lower right corner (the plotter's .wrap moves the box up and left of it). */
+  left: var(--auto-x, 0px);
+  top: var(--auto-y, 0px);
+}
+
+[data-mode='phone'] .place {
+  display: none;
+}
