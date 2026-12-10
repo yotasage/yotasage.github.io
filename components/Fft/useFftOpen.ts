@@ -1,24 +1,24 @@
 // FFT U1c-2c (P48): opening data, out of FftTool: files (A3, D12: through the plotter's readers in the analysis
 // worker, header and data pairs read as one), pasted text, the built-in examples and choosing a dataset. Each is one
 // undo entry (`openDataset`, `selectDataset`); an opened dataset is a shown Compare row (U1c-3a: Compare's "+ preset"
-// chips are gone, P3). The files are kept for the next visit (`remember`).
+// chips are gone, P3). The files are kept for the next visit (`remember`); X1b-1b: a recent file opens through the same
+// read (`onOpenRecent`).
 import { useCallback, useRef, useState } from 'react';
 import type { ParsedDataset } from '../../lib/fft/types';
 import type { BuiltinPresetId } from '../../lib/fft/data/presets';
 import { fixFor, openText, pairFiles, readProblem, type OpenUnit, type ReadFix } from '../../lib/fft/data/open';
-import { fftWaits } from '../../lib/fft/waits';
-import { readFileAsync, ReadFailed } from '../../lib/fft/worker/client';
+import { ReadFailed } from '../../lib/fft/worker/client';
 import { metaOf, type DatasetSource } from '../../lib/fft/state/doc';
 import type { FftStore } from '../../lib/fft/state/store';
 import type { ReadProblemView } from './setup/SetupPanel';
-import { dispatchOpen, loadPresetGen, presetMeta } from './session';
+import { dispatchOpen, loadPresetGen, presetMeta, readWaited, type KeptSource } from './session';
 import type { TFunc } from '../../lib/ui/i18n';
 
 export interface FftOpenDeps {
   store: FftStore;
   dataRef: { readonly current: Map<string, ParsedDataset> };
   keep: (list: ParsedDataset[]) => void;
-  remember: (list: ParsedDataset[]) => void;
+  remember: (list: ParsedDataset[], sources?: readonly (KeptSource | undefined)[]) => void;
   /** Resolved when the saved session is back (files opened before it wait for it). */
   restored: { promise: Promise<void> };
   t: TFunc;
@@ -33,13 +33,13 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
   const readUnitsRef = useRef<((units: OpenUnit[], fix?: ReadFix) => Promise<void>) | null>(null);
 
   /** Opens datasets (the first active) as one undo entry; the files are kept for the next visit. */
-  const openDatasets = useCallback((list: ParsedDataset[], source: DatasetSource) => {
+  const openDatasets = useCallback((list: ParsedDataset[], source: DatasetSource, sources?: KeptSource[]) => {
     if (list.length === 0) return;
     keep(list);
     const [first, ...more] = list;
     dispatchOpen(store, { type: 'openDataset', meta: metaOf(first, source), more: more.map((d) => metaOf(d, source)) });
     setParseError(null);
-    remember(list);
+    remember(list, sources);
   }, [store, keep, remember]);
 
   // X1b-1a: the example's generator is fetched on first use (lib/fft/data/presetGen.ts, off the first load); a second
@@ -73,34 +73,24 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
     async (units: OpenUnit[], fix?: ReadFix) => {
       setParseError(null);
       const parsed: ParsedDataset[] = [];
+      const kept: KeptSource[] = [];
       const problems: ReadProblemView[] = [];
       for (let i = 0; i < units.length; i++) {
         const unit = units[i];
-        const f = unit.file;
-        // O3c: "Reading X (40 MB)" with the bytes read of the file's, cancellable (× on the wait).
         const abort = { aborted: false };
-        const wait = fftWaits.begin(
-          { kind: 'read', name: f.name, bytes: f.size + (unit.companion?.size ?? 0), index: i + 1, count: units.length },
-          { cancel: () => void (abort.aborted = true) },
-        );
         try {
           const uid = `upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
           // P1b: read in the analysis worker, which keeps the dataset (the page gets its columns only when small).
-          const ds = await readFileAsync(unit, uid, {
-            onBytes: (read, total) => wait.progress(total > 0 ? read / total : null, { n: read, of: total, unit: 'bytes' }),
-            signal: abort,
-          }, fix);
-          parsed.push(ds);
+          parsed.push(await readWaited(unit, uid, fix, { index: i + 1, count: units.length }, abort));
+          kept.push({ file: unit.file, companion: unit.companion ?? null, fix });
         } catch (err) {
-          const p = !abort.aborted && err instanceof ReadFailed ? err.problem : readProblem(abort.aborted ? Object.assign(new Error('cancelled'), { code: 'cancelled' }) : err, f.name);
+          const p = !abort.aborted && err instanceof ReadFailed ? err.problem : readProblem(abort.aborted ? Object.assign(new Error('cancelled'), { code: 'cancelled' }) : err, unit.file.name);
           problems.push({ ...p, retry: p.fixes.length > 0 ? (id) => void readUnitsRef.current?.([unit], { ...fix, ...fixFor(id) }) : undefined });
-        } finally {
-          wait.end();
         }
       }
       setReadProblems(problems);
       await restored.promise;
-      openDatasets(parsed, 'file');
+      openDatasets(parsed, 'file', kept);
     },
     [openDatasets, restored],
   );
@@ -114,17 +104,17 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
     [readUnits],
   );
 
-  const onPasteText = useCallback(
-    (text: string) => {
+  /** Pasted text read under `name` (X1b-1b: a recent pasted text keeps its name); kept as a text file. */
+  const readPasted = useCallback(
+    (text: string, name: string, first?: ReadFix) => {
       setParseError(null);
       setReadProblems([]);
-      const name = `${t('fft.data.pasted')} (${new Date().toLocaleTimeString()})`;
       const read = (fix?: ReadFix) => {
         const uid = `paste-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         openText(text, name, uid, fix).then(
           (ds) => {
             setReadProblems([]);
-            openDatasets([ds], 'file');
+            openDatasets([ds], 'file', [{ file: new File([text], 'pasted.txt', { type: 'text/plain' }), fix, pasted: true }]);
           },
           (err) => {
             const p = readProblem(err, name);
@@ -132,9 +122,23 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
           },
         );
       };
-      read();
+      read(first);
     },
-    [openDatasets, t],
+    [openDatasets],
+  );
+  const onPasteText = useCallback(
+    (text: string) => readPasted(text, `${t('fft.data.pasted')} (${new Date().toLocaleTimeString()})`),
+    [readPasted, t],
+  );
+
+  /** X1b-1b: a recent file read again (its companion and its fix kept), through the same read, wait and Cancel. */
+  const onOpenRecent = useCallback(
+    async (r: { file: File; companion: File | null; fix: ReadFix; pasted: boolean; name: string }) => {
+      setReadProblems([]);
+      if (r.pasted) readPasted(await r.file.text(), r.name, r.fix);
+      else await readUnits([r.companion ? { file: r.file, companion: r.companion } : { file: r.file }], r.fix);
+    },
+    [readPasted, readUnits],
   );
 
   const onSelectDataset = useCallback((id: string) => {
@@ -142,5 +146,5 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
     dispatch({ type: 'selectDataset', id });
   }, [dispatch]);
 
-  return { parseError, setParseError, readProblems, onUploadFiles, onPasteText, onLoadPreset, onSelectDataset };
+  return { parseError, setParseError, readProblems, onUploadFiles, onPasteText, onOpenRecent, onLoadPreset, onSelectDataset };
 }

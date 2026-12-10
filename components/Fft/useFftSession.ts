@@ -9,7 +9,7 @@ import { parseSimSetupQuery } from '../../lib/fft/state/settings';
 import { restoreSession, startAutosave, type Autosaver, type Restored, type SaveState } from '../../lib/fft/state/autosave';
 import { FFT_STORAGE_KEYS } from '../../lib/fft/state/session';
 import type * as LinkModule from '../../lib/fft/state/link';
-import { clearAddress, linkDoc, loadPresetGen, restoredDoc, restoredNote } from './session';
+import { clearAddress, linkDoc, loadPresetGen, rereadKept, restoredDoc, restoredNote } from './session';
 import { createSignal } from './FftShell';
 import type { TFunc } from '../../lib/ui/i18n';
 
@@ -98,7 +98,9 @@ export function useFftSession({ store, dataRef, bump, kv, setStorageFull, onOpen
           /* storage blocked: nothing to restore */
         }
         if (has) {
-          const r = await restoreSession(window.localStorage, await kv().ready);
+          // X1b-1b: a file only the worker held (over 4 MB) is read again from its kept file, with its wait.
+          const k = await kv().ready;
+          const r = await restoreSession(window.localStorage, k, k ? (meta) => rereadKept(k, meta) : undefined);
           if (!cancelled && r.ok === true) await takeRestored(r.restored);
         }
       } catch {

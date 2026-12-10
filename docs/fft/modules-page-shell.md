@@ -24,22 +24,27 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   open (the active dataset changes, or an example's press resolves) ends `asked`; its Paste data shows Data & Setup,
   opens the Datasets section and sends `PASTE_OPEN`. At mount the start screen's chunk is fetched when localStorage
   holds no session (`hasSession`). `fft-first` ("Analysing…") shows only while a listed dataset waits for its result.
+  X1b-1b: the start screen's `recent` prop (`kv`, `keep` = `referencedDatasetIds`, `onOpen` = useFftOpen
+  `onOpenRecent`); a file's first result gives its recent entry a thumbnail (`useKeptFiles().thumb`).
 - [useFftData.ts](../../components/Fft/useFftData.ts) (4.2, U1c-2c): `useFftData(store)` (X1b-1a: empty at the start): the samples by id
   (`dataRef`; the store holds metadata only) kept while `referencedDatasetIds` holds them (else `dropDataset`), `keep`,
   `bump`, `listNow`, the listed `datasets`, `activeDs`, `compareIds`; reads only the datasets slice.
   `useWorkerLost(store, listNow)`: the worker-lost notice (`lost`) and the `load` without the lost files (E37, P1b;
   X1b-1a: with none left the start screen shows, no example is opened).
-- [useFftSession.ts](../../components/Fft/useFftSession.ts) (5.2, U1c-2c; U1c-3a: `onOpenCompare` for a restored session's or a link's `openCompare`; U1c-3b: `onOpenTheory` for `openTheory`, the workspace sync gone): `useFftSession(deps)`: on mount
+- [useFftSession.ts](../../components/Fft/useFftSession.ts) (6.7, U1c-2c; U1c-3a: `onOpenCompare` for a restored session's or a link's `openCompare`; U1c-3b: `onOpenTheory` for `openTheory`, the workspace sync gone): `useFftSession(deps)`: on mount
   `restoreSession` (session note), the `#s=` link and the `?fs=&f0=&n=` bridge (one entry, then off the
   address: P51), `startAutosave` with `flush` on `pagehide` (X1b-1a: the examples' generators fetched only when the
   session or the link names an example, `loadPresetGen`; a link that opens one on an empty page is a `load`, no undo
-  entry); gives `ready`, `restored` (the promise files and sends wait
+  entry; X1b-1b: `restoreSession(storage, kv, reread)` with session.ts `rereadKept`, so a file only the worker held
+  is read again from its kept copy with its wait); gives `ready`, `restored` (the promise files and sends wait
   for), `saved` (the status line's signal) and the two notes.
 - [useSavedSetups.ts](../../components/Fft/useSavedSetups.ts) (3.1, U1c-2c): `useSavedSetups(store, t)`: the saved
   setups (`fft:presets`, read after mount), Copy settings link (copied only, P51), save, load (`apply`,
   `fft.undo.preset`, the E38 note) and delete.
-- [useFftOpen.ts](../../components/Fft/useFftOpen.ts) (6.0, U1c-2c): `useFftOpen(deps)`: `parseError`, `readProblems`
-  (A3, P23), files through the readers in the worker with their wait and Cancel, pasted text, the built-in examples and
+- [useFftOpen.ts](../../components/Fft/useFftOpen.ts) (7.2, U1c-2c): `useFftOpen(deps)`: `parseError`, `readProblems`
+  (A3, P23), files through the readers in the worker with their wait and Cancel (session.ts `readWaited`), pasted text
+  (`readPasted`, kept as a text file), X1b-1b `onOpenRecent` (a recent file's Files and fix through the same read, a
+  pasted one as pasted text under its name; `remember` gets each file as a `KeptSource`), the built-in examples and
   choosing a dataset; each one undo entry (`openDataset`, `selectDataset`; X1b-1a: on an empty page the open is the
   page's start with nothing to undo, `dispatchOpen`; `onLoadPreset` is async, the generator fetched on first use, a
   failed fetch said by `fft.data.exampleFailed`); an opened dataset is a shown Compare row
@@ -116,21 +121,33 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   the store and the shell's `hosts`, the dock among them; Undo/Redo moved to the shell's toolbar row in U1c-1; U1c-2b:
   Coherent setup is opened from Results' f₀ row; U1c-3a: `overlays` passed on while `plot.compare` is on),
   `CompareSlot` (U1c-3a: says whether the dock's Compare tab is seen and portals the lazy CompareDock into it), `Note`.
-- [start/StartScreen.tsx](../../components/Fft/start/StartScreen.tsx) (7.0, X1b-1a, ux.md §6, [notes-X1b-1a.md](notes-X1b-1a.md);
+- [start/StartScreen.tsx](../../components/Fft/start/StartScreen.tsx) (7.2, X1b-1a, ux.md §6, [notes-X1b-1a.md](notes-X1b-1a.md);
   lazy): `fft-start` (`data-over` over the work) in the stage: `h2` (focused over the work, where Escape is Continue),
   Continue `fft-start-continue` (only over the work, with the work's name), the drop zone `fft-start-drop` (drop on it,
   `data-dragging`) with Open `fft-start-open` (its own hidden input `fft-start-file`, `OPEN_ACCEPT`) and Paste data
-  `fft-start-paste`, the place for X1b-1b's recent files (prop `recent`), the example cards `fft-start-example-<id>`
+  `fft-start-paste`, X1b-1b's recent files (./RecentFiles when the prop `recent` is given), the example cards `fft-start-example-<id>`
   in `fft-start-examples` (`thumbPath(exampleThumb(id))` drawn as a line over its fill, `fft.preset.<id>` and `.tip`),
   `fft-start-formats` (the accept list in one line), `fft-start-privacy`. Props `session`, `onContinue`, `onFiles`,
   `onPaste`, `onExample`, `recent`. Words lib/ui/i18n/fftStart.ts (registered by i18nRegister/fftStart.ts with the
   chunk; NB in the tool's loader), styles styles/FftStart.module.css (no first-load CSS module).
-- [session.ts](../../components/Fft/session.ts) (8.1, U1b): `presetMeta`, `loadPresetGen` (X1b-1a: the examples'
+- [start/RecentFiles.tsx](../../components/Fft/start/RecentFiles.tsx) (6.7, X1b-1b, [notes-X1b-1b.md](notes-X1b-1b.md);
+  in the start chunk with lib/fft/state/recent.ts): `StartRecent` (`kv`, `keep`, `onOpen`); `fft-start-recent`
+  (`data-count` once read) with `h3`, Clear all `fft-start-recent-clear` (`clearRecent`), a bad record's line
+  `fft-start-recent-problem` (`fft.start.recentGone`/`recentBad`, the entry forgotten), `fft-start-recent-none`
+  (`data-storage` `0` without IndexedDB), and the items newest first: open `fft-start-recent-<n>` (n from 0; thumbnail
+  `thumbPath(entry.thumb)`, name, `fmtBytes`, rows or rows and channels, when) through `loadRecentFile` → `onOpen`, Remove
+  `fft-start-recent-remove-<n>` (`forgetRecent`). The plotter's list look (40 px targets).
+- [session.ts](../../components/Fft/session.ts) (13.4, U1b): `presetMeta`, `loadPresetGen` (X1b-1a: the examples'
   generators, `lib/fft/data/presetGen.ts`, by `await import`), `dispatchOpen` (X1b-1a: an open on an empty page is a
   `load`, no undo entry), `restoredDoc` (kept files and examples, made by the `gen` given, into the samples map; none
   left → no dataset, the start screen), `restoredNote`, `linkDoc` (a link's example opened with its `gen`, chosen
-  fields owned, the data said), `clearAddress`, `pageHolds`, `useKeptFiles` (`rememberDataset` when the page holds the samples, with
-  the database open copied at once; else `notKept` once per file; `storageFull`).
+  fields owned, the data said), `clearAddress`, `pageHolds`; X1b-1b: `loadRecentModule` (recent.ts by `await
+  import`), `readWaited` (a read in the worker with its wait and Cancel), `rereadKept(kv, meta)` (a session dataset
+  read again from `files` under its id, a pasted one as text; null when none or bad), `KeptSource`, `useKeptFiles`
+  (`remember(list, sources)`: `saveDataset` at once when the page holds the samples, `rememberFile` for every file with
+  its companion, fix, channels and fs, one write after another; `fft-not-kept` → `notKept` once per file,
+  `fft-storage-full` → `storageFull`; `thumb(id, result)` sets a remembered file's thumbnail after its first result,
+  recentThumb.ts fetched then).
 - [setup/](../../components/Fft/setup/) (U1c-2a, design.md §3; P48, P49, P50): Data & Setup as one column of
   collapsible sections, each reading and changing the store itself (`useFft`, `useStore`), no file over 8.1 kB.
   `SetupPanel.tsx` (4.1): `fft-setup`, the notes for the whole setup (`fft-preset-note`, the resampled grid), the seven

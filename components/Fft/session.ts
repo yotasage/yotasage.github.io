@@ -8,8 +8,13 @@ import { createDefaultSetup } from '../../lib/fft/metrics/setupDefaults';
 import { metaOf, type FftDoc } from '../../lib/fft/state/doc';
 import { applyDocAction, type DocAction, type FftStore } from '../../lib/fft/state/store';
 import { referencedDatasetIds } from '../../lib/fft/state/history';
-import { openFftKv, rememberDataset, type FftKv } from '../../lib/fft/state/storage';
-import { heldOnlyByWorker } from '../../lib/fft/worker/client';
+import { FILES, openFftKv, saveDataset, type FftKv } from '../../lib/fft/state/storage';
+import type * as RecentModule from '../../lib/fft/state/recent';
+import type * as ThumbModule from '../../lib/fft/recentThumb';
+import { heldOnlyByWorker, readFileAsync } from '../../lib/fft/worker/client';
+import { openText, type OpenUnit, type ReadFix } from '../../lib/fft/data/open';
+import { fftWaits } from '../../lib/fft/waits';
+import type { AnalysisResult } from '../../lib/fft/types';
 import type { Restored } from '../../lib/fft/state/autosave';
 import type { DecodedLink, docFromLink } from '../../lib/fft/state/link';
 import type { TFunc } from '../../lib/ui/i18n';
@@ -101,20 +106,81 @@ export function clearAddress(): void {
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}`);
 }
 
-/** The page holds every sample of `ds` (not only the worker), so it can be kept in IndexedDB. */
+/** The page holds every sample of `ds` (not only the worker), so its samples can be kept in IndexedDB. */
 export const pageHolds = (ds: ParsedDataset) => ds.data.length > 0 && ds.data.every((c) => c.length === ds.rows) && !heldOnlyByWorker(ds);
+
+/** X1b-1b: the recent files' store (lib/fft/state/recent.ts), off the first load: fetched when a file is kept or read back. */
+export const loadRecentModule = (): Promise<typeof RecentModule> =>
+  // @ts-expect-error TS2835: no extension in import() (CLAUDE.md; components/Viewer3D/Viewer3D.tsx).
+  import('../../lib/fft/state/recent') as Promise<typeof RecentModule>;
+
+/**
+ * O3c: a file read in the analysis worker with its wait, "Reading X (40 MB)" with the bytes read, cancellable (× on the
+ * wait sets `abort.aborted`). Throws what the read throws.
+ */
+export async function readWaited(unit: OpenUnit, id: string, fix: ReadFix | undefined, at = { index: 1, count: 1 }, abort = { aborted: false }): Promise<ParsedDataset> {
+  const f = unit.file;
+  const wait = fftWaits.begin(
+    { kind: 'read', name: f.name, bytes: f.size + (unit.companion?.size ?? 0), index: at.index, count: at.count },
+    { cancel: () => void (abort.aborted = true) },
+  );
+  try {
+    return await readFileAsync(unit, id, { onBytes: (read, total) => wait.progress(total > 0 ? read / total : null, { n: read, of: total, unit: 'bytes' }), signal: abort }, fix);
+  } finally {
+    wait.end();
+  }
+}
+
+/**
+ * X1b-1b (notes-X1a.md §4): a session dataset whose samples are not kept (a file only the worker held, over 4 MB) is
+ * read again from its kept file (store `files`, key = the dataset id) with its wait and its fix, under the same id;
+ * null when there is no such file, it fails its check or the read fails (the dataset is then lost, as before).
+ */
+export async function rereadKept(kv: FftKv, meta: { id: string; name: string }): Promise<ParsedDataset | null> {
+  try {
+    const raw = await kv.get(FILES, meta.id);
+    if (raw === undefined) return null;
+    const c = (await loadRecentModule()).checkStoredFile(raw);
+    if (c.ok === false) return null;
+    const r = c.value;
+    const file = new File([r.blob], r.name, { lastModified: r.lastModified, type: r.blob.type });
+    if (r.pasted) return await openText(await file.text(), meta.name, meta.id, r.fix);
+    const unit: OpenUnit = r.companion ? { file, companion: new File([r.companion.blob], r.companion.name, { type: r.companion.blob.type }) } : { file };
+    return await readWaited(unit, meta.id, r.fix);
+  } catch {
+    return null;
+  }
+}
+
+/** X1b-1b: the file a dataset was read from, kept as a recent file (none for a plotter's send). */
+export interface KeptSource {
+  file: File;
+  companion?: File | null;
+  fix?: ReadFix;
+  /** Pasted text, kept as a text file and read again as pasted text. */
+  pasted?: boolean;
+}
 
 type KvSlot = { kv: FftKv | null; ready: Promise<FftKv | null> };
 
+/** The signal channels of a dataset (its columns without the time column). */
+const channelsOf = (ds: ParsedDataset) => Math.max(1, ds.columns.length - (ds.defaultTimeCol !== null ? 1 : 0));
+
 /**
- * D21: files are kept in IndexedDB (the session's own and the recent list) when the page holds their samples; a file
- * only the worker holds (over 4 MB, read there) cannot be kept, which is said once per file (`notKept`).
+ * D21, X1b-1b: every file opened is kept in IndexedDB as a recent file (the file itself, lib/fft/state/recent.ts, also
+ * a file only the worker holds), and the samples the page holds are kept besides for a fast restore. A file over
+ * 256 MiB is not kept, which is said once per file (`notKept`); a full storage says so (`storageFull`). The writes are
+ * made one after another, so files opened together do not write the list over each other. `thumb` sets a remembered
+ * file's thumbnail from its first result.
  */
 export function useKeptFiles(store: FftStore) {
   const [notKept, setNotKept] = useState<string[]>([]);
   const said = useRef(new Set<string>());
   const [storageFull, setStorageFull] = useState(false);
   const slotRef = useRef<KvSlot | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  /** Files remembered on this page whose first result has not given a thumbnail yet, with their write. */
+  const pending = useRef(new Map<string, Promise<unknown>>());
   const kv = useCallback((): KvSlot => {
     if (!slotRef.current) {
       const slot: KvSlot = { kv: null, ready: Promise.resolve(null) };
@@ -123,25 +189,51 @@ export function useKeptFiles(store: FftStore) {
     }
     return slotRef.current;
   }, []);
-  const remember = useCallback((list: ParsedDataset[]) => {
-    const big: string[] = [];
-    for (const ds of list) {
-      if (!pageHolds(ds)) {
-        if (!said.current.has(ds.name)) big.push(ds.name);
-        continue;
-      }
-      // With the database open the samples are copied at once, before an analysis may move them to the worker.
-      const save = (k: FftKv | null) => {
-        if (k) void rememberDataset(k, ds, { keep: referencedDatasetIds(store.getState().history) }).catch(() => setStorageFull(true));
+  const remember = useCallback((list: ParsedDataset[], sources?: readonly (KeptSource | undefined)[]) => {
+    const keep = () => referencedDatasetIds(store.getState().history);
+    const tooBig = (name: string) => {
+      if (said.current.has(name)) return;
+      said.current.add(name);
+      setNotKept((prev) => [...prev, name]);
+    };
+    list.forEach((ds, i) => {
+      const src = sources?.[i];
+      const holds = pageHolds(ds);
+      if (!holds && !src) return;
+      const work = async (k: FftKv | null) => {
+        if (!k) return;
+        // With the database open the samples are copied at once, before an analysis may move them to the worker.
+        const saved = holds ? saveDataset(k, ds).catch(() => setStorageFull(true)) : null;
+        if (!src) return saved;
+        const m = await loadRecentModule();
+        const run = () =>
+          m.rememberFile(k, ds, src.file, { companion: src.companion ?? null, fix: src.fix, pasted: src.pasted, channels: channelsOf(ds), fs: ds.defaultFs, keep: keep() });
+        const r = await (queue.current = queue.current.then(run, run));
+        await saved;
+        if (r.ok === false) {
+          if (r.reason === 'fft-not-kept') tooBig(ds.name);
+          else setStorageFull(true);
+        }
       };
       const slot = kv();
-      if (slot.kv) save(slot.kv);
-      else void slot.ready.then(save);
-    }
-    if (big.length) {
-      for (const n of big) said.current.add(n);
-      setNotKept((prev) => [...prev, ...big]);
-    }
+      const done = (slot.kv ? work(slot.kv) : slot.ready.then(work)).catch(() => setStorageFull(true));
+      if (src) pending.current.set(ds.id, done);
+    });
   }, [kv, store]);
-  return { kv, remember, notKept, setNotKept, storageFull, setStorageFull };
+  const thumb = useCallback((id: string, result: AnalysisResult) => {
+    const done = pending.current.get(id);
+    if (!done) return;
+    pending.current.delete(id);
+    // @ts-expect-error TS2835: no extension in import() (CLAUDE.md; components/Viewer3D/Viewer3D.tsx).
+    const th = import('../../lib/fft/recentThumb') as Promise<typeof ThumbModule>;
+    void Promise.all([th, loadRecentModule(), kv().ready, done])
+      .then(([t, m, k]) => {
+        if (!k) return;
+        const bytes = t.spectrumThumb(t.thumbSeries(result.spectrum));
+        const run = () => m.setRecentThumb(k, id, bytes);
+        return (queue.current = queue.current.then(run, run));
+      })
+      .catch(() => {});
+  }, [kv]);
+  return { kv, remember, thumb, notKept, setNotKept, storageFull, setStorageFull };
 }

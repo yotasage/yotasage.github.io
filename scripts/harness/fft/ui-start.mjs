@@ -4,7 +4,12 @@
 // bar's Start button, then Continue or Escape, gives the work back unchanged; Paste data opens the paste text box;
 // Norwegian words; at 390 px nothing is sideways and every control is a 40 px target. axe on the start screen in three
 // themes is the `a11y` area's matrix (state `start`); its layout is the `layout` area's.
+// X1b-1b: the recent files. A file opened is listed with its thumbnail and opens again in one click without being
+// picked; the perf fixture's 40 MB WAV (held only by the worker) survives a reload and opens from the list; Remove and
+// Clear all; a hostile `recent` or `files` record is skipped or said and forgotten; without IndexedDB the list says
+// nothing is kept; 13 files keep 12; Norwegian words and 390 px with a list.
 import { check, closeArea, idle, openArea, SHELL, shell, startExample, stored, waitFor } from './ui-lib.mjs';
+import { perfFixtures } from './fixtures/perf.mjs';
 
 const A = 'start';
 const START = '[data-testid=fft-start]';
@@ -16,10 +21,53 @@ const work = async (page) => {
 };
 
 /** A small CSV (4096 rows of a sine, under the worker's 4 MB). */
-function smallCsv() {
+function smallCsv(name = 'start-open.csv', cycles = 101) {
   const rows = ['t,v'];
-  for (let i = 0; i < 4096; i++) rows.push(`${(i * 1e-6).toExponential(6)},${Math.sin((2 * Math.PI * 101 * i) / 4096).toFixed(6)}`);
-  return { name: 'start-open.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n')) };
+  for (let i = 0; i < 4096; i++) rows.push(`${(i * 1e-6).toExponential(6)},${Math.sin((2 * Math.PI * cycles * i) / 4096).toFixed(6)}`);
+  return { name, mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n')) };
+}
+
+/** The recent list and the kept files' keys as IndexedDB holds them (`ys-fft` v2), or null without the database. */
+const kept = (page) => page.evaluate(() => new Promise((res) => {
+  if (!window.indexedDB) return res(null);
+  const rq = indexedDB.open('ys-fft');
+  rq.onerror = () => res(null);
+  rq.onsuccess = () => {
+    const db = rq.result;
+    try {
+      const tx = db.transaction(['recent', 'files'], 'readonly');
+      const g = tx.objectStore('recent').get('list');
+      const k = tx.objectStore('files').getAllKeys();
+      tx.oncomplete = () => {
+        db.close();
+        res({ list: (g.result?.entries ?? []).map((e) => ({ id: e.id, name: e.name, thumb: e.thumb?.length ?? 0 })), files: k.result.map(String) });
+      };
+    } catch (e) {
+      db.close();
+      res({ list: [], files: [], error: String(e) });
+    }
+  };
+}));
+/** Waits until the kept list satisfies `pred`. */
+const keptUntil = (page, pred, ms = 20_000) => waitFor(page, async () => { const k = await kept(page); return k && pred(k) ? k : null; }, ms, 100);
+/** The start screen's recent items as shown: name, the thumbnail's path length, the meta line. */
+const recentShown = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid=fft-start-recent] li')].map((li) => ({
+  name: li.querySelector('button span span')?.textContent ?? '',
+  thumb: (li.querySelector('svg path')?.getAttribute('d') ?? '').length,
+  open: li.querySelector('button')?.dataset.testid ?? '',
+  meta: [...li.querySelectorAll('span span')].map((x) => x.textContent).slice(1).join(' | '),
+})));
+/** Shows the start screen over the work (the title bar's Start button) and waits for its recent list to be read. */
+async function showStart(page) {
+  await page.locator('[data-testid=fft-start-button]').click();
+  await page.locator(START).waitFor({ state: 'visible', timeout: 15_000 });
+  await waitFor(page, () => page.evaluate(() => document.querySelector('[data-testid=fft-start-recent]')?.dataset.count !== undefined), 10_000);
+}
+/** Opens files through the start screen's own input (the page's opener; the screen shown first) and waits for `name`'s result. */
+async function openThrough(page, files, name, ms = 60_000) {
+  if ((await shell(page))?.start !== '1') await showStart(page);
+  await page.locator('[data-testid=fft-start-file]').setInputFiles(files);
+  return idle(page, ms, (d) => d.result === name && d.start === '0');
 }
 
 async function firstVisit(browser, base) {
@@ -147,9 +195,194 @@ async function phone(browser, base) {
   }
 }
 
+async function recentFiles(browser, base) {
+  const area = `${A}-recent`;
+  const { context, page } = await openArea(browser, base, area, { start: 'none' });
+  const wav = perfFixtures({ log: () => {} }).noiseWav;
+  try {
+    await page.locator('[data-testid=fft-start-open]').waitFor({ state: 'visible', timeout: 30_000 });
+    const none = await page.locator('[data-testid=fft-start-recent-none]').getAttribute('data-storage', { timeout: 10_000 }).catch(() => null);
+    const opened = await openThrough(page, [smallCsv()], 'start-open.csv');
+    const k1 = await keptUntil(page, (k) => k.list.length === 1 && k.list[0].thumb > 0);
+    check(A, 'a file opened is kept as a recent file with its thumbnail (an empty list says files will be listed)',
+      none === '1' && !!opened && !!k1 && k1.list[0].name === 'start-open.csv' && k1.files.includes(k1.list[0].id), `none ${none}; ${JSON.stringify(k1)}`);
+
+    // The perf fixture's 40 MB WAV, read in the worker (the page holds none of its samples): kept, and back after a reload.
+    const big = await openThrough(page, wav.file, wav.name, 90_000);
+    const k2 = await keptUntil(page, (k) => k.list.length === 2 && k.list[0].name === wav.name && k.list[0].thumb > 0, 30_000);
+    await page.waitForTimeout(700); // the session's autosave (500 ms after the open)
+    const full = (await shell(page))?.full;
+    await page.reload({ waitUntil: 'load', timeout: 60_000 });
+    const back = await idle(page, 90_000, (d) => d.result === wav.name);
+    const lostNote = await page.locator('[data-testid=fft-session-note]').count();
+    check(A, 'the 40 MB WAV held only by the worker is kept and survives a reload, read again from its kept copy',
+      !!big && !!k2 && !!back && back.start === '0' && back.full === full && lostNote === 0, `kept ${JSON.stringify(k2?.list)}; after the reload result "${back?.result}", full ${back?.full} of ${full}, lost note ${lostNote}`);
+
+    // One click on a recent file opens it again: no file chooser, its thumbnail drawn.
+    await showStart(page);
+    const shown = await recentShown(page);
+    let chooser = 0;
+    page.on('filechooser', () => chooser++);
+    await page.locator('[data-testid=fft-start-recent-1]').click();
+    const again = await idle(page, 60_000, (d) => d.result === 'start-open.csv' && d.start === '0');
+    check(A, 'a recent file opens again in one click without the file being picked, newest first, its thumbnail drawn',
+      shown.length === 2 && shown[0].name === wav.name && shown[1].name === 'start-open.csv' && shown.every((x) => x.thumb > 100) && /rows/.test(shown[1].meta) && !!again && chooser === 0,
+      `${JSON.stringify(shown).slice(0, 300)}; result "${again?.result}", choosers ${chooser}`);
+    await showStart(page);
+    await page.locator('[data-testid=fft-start-recent-1]').click();
+    const wavAgain = await idle(page, 90_000, (d) => d.result === wav.name && d.start === '0');
+    check(A, 'the 40 MB WAV opens from the recent list in one click', !!wavAgain && wavAgain.full === full, `result "${wavAgain?.result}", full ${wavAgain?.full}`);
+
+    // Remove, then Clear all: the list and the kept copies go, except those the session still shows.
+    await showStart(page);
+    const before = (await recentShown(page)).map((x) => x.name);
+    await page.locator('[data-testid=fft-start-recent-remove-0]').click();
+    await waitFor(page, async () => (await recentShown(page)).length === 1, 4000);
+    const afterRemove = (await recentShown(page)).map((x) => x.name);
+    const kr = await keptUntil(page, (k) => k.list.length === 1, 5000);
+    await page.locator('[data-testid=fft-start-recent-clear]').click();
+    const cleared = await waitFor(page, () => page.locator('[data-testid=fft-start-recent-none]').isVisible(), 4000);
+    const kc = await keptUntil(page, (k) => k.list.length === 0, 5000);
+    const session = await page.evaluate(() => JSON.parse(localStorage.getItem('ys.fft.session.v1') ?? '{}'));
+    const ids = JSON.stringify(session);
+    check(A, 'Remove takes one recent file off and Clear all every one; only copies the session still shows stay',
+      before.length === 2 && afterRemove.length === 1 && afterRemove[0] === before[1] && !!kr && !!cleared && !!kc && kc.files.every((f) => ids.includes(f)),
+      `${before.join(', ')} → ${afterRemove.join(', ')} → none ${!!cleared}; files left ${JSON.stringify(kc?.files)}`);
+  } finally {
+    await closeArea(area, context, page);
+  }
+}
+
+async function hostile(browser, base) {
+  const area = `${A}-hostile`;
+  const { context, page } = await openArea(browser, base, area, { start: 'none' });
+  try {
+    await page.locator('[data-testid=fft-start-open]').waitFor({ state: 'visible', timeout: 30_000 });
+    // Written straight into the database: a good file, an entry with a bad field, a markup name, a file record whose blob
+    // is a string, a repeated id and a record with an inherited field.
+    const ok = await page.evaluate(() => new Promise((res) => {
+      const rq = indexedDB.open('ys-fft', 2);
+      rq.onupgradeneeded = () => { for (const n of ['datasets', 'recent', 'files']) if (!rq.result.objectStoreNames.contains(n)) rq.result.createObjectStore(n); };
+      rq.onerror = () => res(String(rq.error));
+      rq.onsuccess = () => {
+        const db = rq.result;
+        const rows = ['t,v'];
+        for (let i = 0; i < 4096; i++) rows.push(`${i * 1e-6},${Math.sin((2 * Math.PI * 37 * i) / 4096)}`);
+        const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+        const entry = (id, name, extra = {}) => ({ id, name, format: 'csv', rows: 4096, bytes: blob.size, openedAt: Date.now() - 1000, size: blob.size, fileKey: id, lastModified: 1, ...extra });
+        const file = (name, b = blob, extra = {}) => ({ format: 'ys-fft-file', v: 1, name, size: blob.size, lastModified: 1, blob: b, ...extra });
+        const tx = db.transaction(['recent', 'files'], 'readwrite');
+        tx.objectStore('files').put(file('good.csv'), 'good');
+        tx.objectStore('files').put(file('<img src=x onerror="window.__xss=1">.csv'), 'markup');
+        tx.objectStore('files').put(file('bad.csv', 'not a blob'), 'badblob');
+        tx.objectStore('recent').put({ format: 'ys-fft-recent', v: 2, entries: [
+          entry('good', 'good.csv'),
+          entry('field', 'field.csv', { rows: -5 }),
+          entry('markup', '<img src=x onerror="window.__xss=1">.csv'),
+          entry('badblob', 'bad.csv'),
+          entry('good', 'again.csv'),
+          entry('toobig', 'toobig.csv', { bytes: 2 ** 40 }),
+        ] }, 'list');
+        tx.oncomplete = () => { db.close(); res(true); };
+        tx.onerror = () => res(String(tx.error));
+      };
+    }));
+    await page.reload({ waitUntil: 'load', timeout: 60_000 });
+    await page.locator(START).waitFor({ state: 'visible', timeout: 30_000 });
+    await waitFor(page, () => page.evaluate(() => document.querySelector('[data-testid=fft-start-recent]')?.dataset.count !== undefined), 10_000);
+    const shown = (await recentShown(page)).map((x) => x.name);
+    const imgs = await page.locator(`${START} img`).count();
+    check(A, 'hostile recent records are skipped (a bad field, a repeated id, too many bytes); a markup name is only text',
+      ok === true && shown.length === 3 && shown.includes('good.csv') && shown.includes('bad.csv') && imgs === 0 && !(await page.evaluate(() => window.__xss)),
+      `seeded ${ok}; shown ${shown.join(', ')}; img ${imgs}`);
+    const bad = shown.indexOf('bad.csv');
+    await page.locator(`[data-testid=fft-start-recent-${bad}]`).click();
+    const said = await waitFor(page, () => page.locator('[data-testid=fft-start-recent-problem]').textContent().catch(() => ''), 5000);
+    const k = await keptUntil(page, (x) => !x.list.some((e) => e.id === 'badblob'), 5000);
+    check(A, 'a recent file whose kept record is bad says so and is forgotten (nothing is read)',
+      /bad\.csv/.test(said || '') && !!k && (await recentShown(page)).length === 2 && (await shell(page))?.start === '1', `"${said}"; list ${JSON.stringify(k?.list.map((e) => e.id))}`);
+    await page.locator(`[data-testid=fft-start-recent-${(await recentShown(page)).findIndex((x) => x.name === 'good.csv')}]`).click();
+    const d = await idle(page, 30_000, (x) => x.result === 'good.csv' && x.start === '0');
+    check(A, 'a recent file written by an earlier visit opens in one click', !!d, `result "${(await shell(page))?.result}"`);
+  } finally {
+    await closeArea(area, context, page);
+  }
+}
+
+async function noStorage(browser, base) {
+  const area = `${A}-noidb`;
+  const gone = [() => { try { Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true }); } catch { /* kept */ } }, undefined];
+  const { context, page } = await openArea(browser, base, area, { start: 'none', init: [gone] });
+  try {
+    const line = page.locator('[data-testid=fft-start-recent-none]');
+    await line.waitFor({ state: 'visible', timeout: 30_000 });
+    const text = await line.textContent();
+    const storage = await line.getAttribute('data-storage');
+    const opened = await openThrough(page, [smallCsv()], 'start-open.csv');
+    check(A, 'without IndexedDB the recent list says files are not kept, and a file still opens',
+      storage === '0' && /no storage/.test(text ?? '') && !!opened, `"${text}", storage ${storage}, opened ${!!opened}`);
+  } finally {
+    await closeArea(area, context, page);
+  }
+}
+
+async function thirteen(browser, base) {
+  const area = `${A}-13`;
+  const { context, page } = await openArea(browser, base, area, { start: 'none' });
+  try {
+    await page.locator('[data-testid=fft-start-open]').waitFor({ state: 'visible', timeout: 30_000 });
+    const files = Array.from({ length: 13 }, (_, i) => smallCsv(`r${String(i).padStart(2, '0')}.csv`, 50 + i));
+    await page.locator('[data-testid=fft-start-file]').setInputFiles(files);
+    await idle(page, 60_000, (d) => !!d.result && d.start === '0');
+    const k = await keptUntil(page, (x) => x.list.length === 12 && x.list.some((e) => e.name === 'r12.csv'), 30_000);
+    await page.waitForTimeout(300);
+    const k2 = await kept(page);
+    await showStart(page);
+    const shown = await recentShown(page);
+    check(A, '13 files opened keep the newest 12 recent files', !!k && k2.list.length === 12 && !k2.list.some((e) => e.name === 'r00.csv') && shown.length === 12,
+      `kept ${k2?.list.length} (${k2?.list.map((e) => e.name).join(', ')}); shown ${shown.length}`);
+  } finally {
+    await closeArea(area, context, page);
+  }
+}
+
+async function recentNbPhone(browser, base) {
+  const area = `${A}-recent-nb`;
+  const { context, page } = await openArea(browser, base, area, { start: 'none', viewport: { width: 390, height: 844 }, device: { isMobile: true, hasTouch: true }, init: [stored('site.lang', 'nb')] });
+  try {
+    await page.locator('[data-testid=fft-start-file]').waitFor({ state: 'attached', timeout: 30_000 });
+    await page.waitForFunction(() => document.documentElement.lang === 'nb', null, { timeout: 10_000 });
+    await openThrough(page, [smallCsv()], 'start-open.csv');
+    await keptUntil(page, (k) => k.list.length === 1);
+    await showStart(page);
+    const r = await page.evaluate((s) => {
+      const root = document.querySelector(s);
+      const sec = document.querySelector('[data-testid=fft-start-recent]');
+      const small = [...root.querySelectorAll('button')].filter((b) => b.getClientRects().length)
+        .map((b) => [b.dataset.testid ?? '', b.getBoundingClientRect()]).filter(([, q]) => q.width < 39.5 || q.height < 39.5).map(([n, q]) => `${n} ${q.width.toFixed(0)}×${q.height.toFixed(0)}`);
+      return {
+        title: sec?.querySelector('h3')?.textContent ?? '', clear: document.querySelector('[data-testid=fft-start-recent-clear]')?.textContent ?? '',
+        remove: document.querySelector('[data-testid=fft-start-recent-remove-0]')?.getAttribute('aria-label') ?? '',
+        meta: sec?.querySelector('li')?.textContent ?? '', privacy: document.querySelector('[data-testid=fft-start-privacy]')?.textContent ?? '',
+        page: document.documentElement.scrollWidth, over: root.scrollWidth - root.clientWidth, small,
+      };
+    }, START);
+    check(A, 'Norwegian at 390 px: the recent list in Norwegian words, nothing sideways, every control a 40 px target',
+      r.title === 'Nylige filer' && r.clear === 'Fjern alle' && /^Fjern start-open\.csv fra nylige filer$/.test(r.remove) && /rader/.test(r.meta) && /Nylige filer lagres/.test(r.privacy) && r.page <= 390 && r.over <= 0 && r.small.length === 0,
+      JSON.stringify(r).slice(0, 300));
+  } finally {
+    await closeArea(area, context, page);
+  }
+}
+
 export async function runStart(browser, base) {
   await firstVisit(browser, base);
   await openPick(browser, base);
   await norwegian(browser, base);
   await phone(browser, base);
+  await recentFiles(browser, base);
+  await hostile(browser, base);
+  await noStorage(browser, base);
+  await thirteen(browser, base);
+  await recentNbPhone(browser, base);
 }

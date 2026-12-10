@@ -9,7 +9,7 @@ import { metaOf } from './doc';
 import { restoreSession, startAutosave } from './autosave';
 import { FFT_STORAGE_KEYS, MAX_SESSION_CHARS, parseSession, serializeSession } from './session';
 import { LEGACY_PRESET_STORAGE_KEY, PRESET_STORAGE_KEY, migrateLegacyPresets } from './settings';
-import { DATASETS, MemoryFftKv, STORAGE_LIMITS, checkStoredDataset, loadDataset, loadRecent, rememberDataset, saveDataset } from './storage';
+import { DATASETS, MemoryFftKv, STORAGE_LIMITS, checkStoredDataset, saveDataset } from './storage';
 import { createFftState, createFftStore, reduceFft, type FftState } from './store';
 
 function memoryStorage() {
@@ -216,7 +216,7 @@ describe('autosave and restore (D21)', () => {
     const saver = startAutosave(store, { storage, schedule: (fn) => (timers.push(fn), () => void timers.splice(timers.indexOf(fn), 1)) });
     const rich = richState();
     store.dispatch({ type: 'load', doc: rich.history.present, view: rich.view, ui: rich.ui });
-    for (const id of ['f1', 'f2']) await rememberDataset(kv, dataset(id, id === 'f1' ? 2048 : 4096));
+    for (const id of ['f1', 'f2']) await saveDataset(kv, dataset(id, id === 'f1' ? 2048 : 4096));
     assert.equal(timers.length, 1, 'one pending write');
     timers.pop()?.();
     const first = storage.map.get(FFT_STORAGE_KEYS.session);
@@ -282,24 +282,24 @@ describe('autosave and restore (D21)', () => {
     assert.deepEqual(c.value.readNotes, [{ key: 'cells', params: { n: 3 } }]);
   });
 
-  it('keeps at most 12 recent files and drops the oldest with their samples, not the session’s', async () => {
+  it('X1b-1b: a dataset whose samples are not kept is read again through `reread`, under its id; lost when it gives nothing', async () => {
+    const storage = memoryStorage();
     const kv = new MemoryFftKv();
-    for (let i = 0; i < 15; i++) await rememberDataset(kv, dataset(`d${i}`, 64), { now: 1000 + i, keep: new Set(['d0']) });
-    const { entries, problems } = await loadRecent(kv);
-    assert.deepEqual(problems, []);
-    assert.equal(entries.length, 12);
-    assert.equal(entries[0].id, 'd14');
-    assert.deepEqual([...kv.stores[DATASETS].keys()].sort(), ['d0', ...entries.map((e) => e.id)].sort());
-    await rememberDataset(kv, dataset('again', 64, { name: 'd14.wav' }), { now: 5000 });
-    const after = await loadRecent(kv);
-    assert.equal(after.entries.filter((e) => e.name === 'd14.wav').length, 1, 'the same file opened again replaces its entry');
-    assert.equal((await loadDataset(kv, 'd14')).ok, false);
-    kv.stores.recent.set('list', { format: 'ys-fft-recent', v: 1, entries: [entries[0], { id: 'x', name: 'n', format: 'wav', rows: -1, bytes: 0, openedAt: 0 }, { ...entries[1], thumb: new Uint8Array(4096) }] });
-    const bad = await loadRecent(kv);
-    assert.equal(bad.entries.length, 1);
-    assert.deepEqual(bad.problems, ['recent[1]', 'recent[2]']);
-    kv.stores.recent.set('list', { format: 'ys-fft-recent', v: 7, entries: [] });
-    assert.deepEqual((await loadRecent(kv)).problems, ['recent: version']);
+    storage.setItem(FFT_STORAGE_KEYS.session, serializeSession(richState()));
+    await saveDataset(kv, dataset('f1', 2048));
+    const asked: string[] = [];
+    const r = await restoreSession(storage, kv, async (m) => {
+      asked.push(`${m.id}:${m.name}`);
+      return m.id === 'f2' ? dataset('f2', 4096) : null;
+    });
+    assert.ok(r.ok);
+    assert.deepEqual(asked, ['f2:f2.wav'], 'only the dataset without kept samples is read again');
+    assert.deepEqual([...r.restored.datasets.keys()].sort(), ['f1', 'f2']);
+    assert.deepEqual(r.restored.lost, []);
+    assert.equal(r.restored.datasets.get('f2')?.rows, 4096);
+    const wrong = await restoreSession(storage, new MemoryFftKv(), async (m) => dataset(`${m.id}-other`, 16));
+    assert.ok(wrong.ok);
+    assert.deepEqual(wrong.restored.lost.map((l) => l.id).sort(), ['f1', 'f2'], 'a dataset read under another id is not taken');
   });
 
   it('moves the old fft:presets once, through E38’s checks', () => {

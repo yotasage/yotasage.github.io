@@ -95,6 +95,70 @@
   padding: var(--pl-space-2) var(--pl-space-3) var(--pl-space-3);
 }
 .sectionTitle { margin: 0; font-size: var(--pl-text-head); font-weight: 600; }
+.sectionHead { display: flex; align-items: center; justify-content: space-between; gap: var(--pl-space-2); min-height: 40px; }
+
+/* X1b-1b: the recent files, as the plotter's list (PlotterStart.module.css). */
+.recentList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--pl-space-2);
+  margin: var(--pl-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.recentItem {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+}
+.recentItem:hover { border-color: var(--pl-line-strong); }
+.recentOpen {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-width: 0;
+  min-height: 64px;
+  padding: var(--pl-space-2);
+  border: 0;
+  border-radius: var(--pl-radius-ctrl) 0 0 var(--pl-radius-ctrl);
+  background: transparent;
+  color: var(--pl-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.recentOpen:hover { background: var(--pl-well-hover); }
+.recentThumb {
+  flex: 0 0 auto;
+  width: 88px;
+  height: 52px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-canvas);
+}
+.recentText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.recentName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.recentMeta { color: var(--pl-ink-2); font-size: var(--pl-text-s); }
+.recentRemove {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-height: 40px;
+  border: 0;
+  border-left: 1px solid var(--pl-line);
+  border-radius: 0 var(--pl-radius-ctrl) var(--pl-radius-ctrl) 0;
+  background: transparent;
+  color: var(--pl-ink-2);
+  cursor: pointer;
+}
+.recentRemove:hover { background: var(--pl-danger-soft); color: var(--pl-danger); }
+.problem { margin: 0; color: var(--pl-danger); font-size: var(--pl-text-s); overflow-wrap: anywhere; }
 
 .cards {
   display: grid;
@@ -140,6 +204,8 @@
 .primary:focus-visible,
 .secondary:focus-visible,
 .card:focus-visible,
+.recentOpen:focus-visible,
+.recentRemove:focus-visible,
 .title:focus-visible {
   outline: 2px solid var(--pl-focus);
   outline-offset: 2px;
@@ -152,4 +218,5 @@
   .inner { padding: var(--pl-space-2); gap: var(--pl-space-2); }
   .drop { padding: var(--pl-space-3) var(--pl-space-2); }
   .cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .recentList { grid-template-columns: 1fr; }
 }

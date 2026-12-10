@@ -1,6 +1,6 @@
 // U1a (D21, the plotter's storage pattern, security.md): the FFT tool's IndexedDB database `ys-fft`. Datasets are kept
 // natively (structured clone: Float64Array columns, no text conversion) in `datasets`, the recent files list in
-// `recent`. Every record is versioned and checked on the way out; a bad one is skipped with a reason, never thrown.
+// `recent` (written by ./recent.ts). Every record is versioned and checked on the way out; a bad one is skipped with a reason, never thrown.
 // An in-memory store with the same structured-clone copies serves the Node tests and the harness. X1a: v2 adds the
 // store `files` (a recent file's own bytes as a Blob); its records and the v2 recent list are read and written only by
 // ./recent.ts, which the page's first load does not import.
@@ -19,15 +19,12 @@ export type FftStoreName = typeof DATASETS | typeof RECENT | typeof FILES;
 export const DATASET_FORMAT = 'ys-fft-dataset';
 export const RECENT_FORMAT = 'ys-fft-recent';
 export const STORED_VERSION = 1;
-const RECENT_KEY = 'list';
 
 export const STORAGE_LIMITS = Object.freeze({
   /** Recent files kept, newest first. */
   recent: 12,
   /** The samples of every kept dataset together. */
   bytes: 256 * 1024 * 1024,
-  /** A recent entry's spectrum thumbnail (the envelope as bytes). */
-  thumb: 512,
   columns: 4096,
 });
 
@@ -256,9 +253,12 @@ export async function loadDataset(kv: FftKv, id: string): Promise<Checked<Parsed
 }
 
 // ---- Recent files --------------------------------------------------------------------------------------------
+// X1b-1b: the v1 list (samples only) is no longer written or read here; ./recent.ts reads a v1 list as dropped and
+// names its entries.
 
+/** The fields a recent entry shares with the v1 list (./recent.ts `RecentFile` adds the kept file's). */
 export interface RecentEntry {
-  /** The dataset's key in `datasets`. */
+  /** The dataset's key in `datasets` (and the kept file's in `files`). */
   id: string;
   name: string;
   format: string;
@@ -267,109 +267,4 @@ export interface RecentEntry {
   openedAt: number;
   /** The spectrum's envelope as bytes (X1 draws it); absent until a spectrum was there. */
   thumb?: Uint8Array;
-}
-
-export function checkRecentEntry(v: unknown): RecentEntry | null {
-  if (!isRecord(v) || !isId(v.id)) return null;
-  const name = cleanText(v.name, DOC_LIMITS.name);
-  if (name === null || typeof v.format !== 'string' || !/^[a-z0-9-]{1,24}$/.test(v.format)) return null;
-  if (!intIn(v.rows, 0, MAX_ARRAY_BYTES / 8) || !intIn(v.bytes, 0, STORAGE_LIMITS.bytes) || !finite(v.openedAt)) return null;
-  const e: RecentEntry = { id: v.id, name, format: v.format, rows: v.rows, bytes: v.bytes, openedAt: v.openedAt };
-  if (v.thumb !== undefined) {
-    if (!(v.thumb instanceof Uint8Array) || v.thumb.length > STORAGE_LIMITS.thumb) return null;
-    e.thumb = v.thumb;
-  }
-  return e;
-}
-
-/** The recent list read back; entries that fail their check are skipped and named in `problems`. */
-export async function loadRecent(kv: FftKv): Promise<{ entries: RecentEntry[]; problems: string[] }> {
-  const problems: string[] = [];
-  let raw: unknown;
-  try {
-    raw = await kv.get(RECENT, RECENT_KEY);
-  } catch {
-    return { entries: [], problems: ['recent: read'] };
-  }
-  if (raw === undefined) return { entries: [], problems };
-  if (!isRecord(raw) || raw.format !== RECENT_FORMAT) return { entries: [], problems: ['recent: format'] };
-  if (raw.v !== STORED_VERSION) return { entries: [], problems: ['recent: version'] };
-  if (!Array.isArray(raw.entries)) return { entries: [], problems: ['recent: entries'] };
-  const entries: RecentEntry[] = [];
-  const seen = new Set<string>();
-  raw.entries.forEach((v, i) => {
-    if (entries.length >= STORAGE_LIMITS.recent) {
-      problems.push(`recent[${i}]: over the limit`);
-      return;
-    }
-    const e = checkRecentEntry(v);
-    if (!e || seen.has(e.id)) problems.push(`recent[${i}]`);
-    else {
-      seen.add(e.id);
-      entries.push(e);
-    }
-  });
-  return { entries, problems };
-}
-
-/** The newest first, at most 12 and 256 MiB together; the rest is dropped. */
-export function boundRecent(list: RecentEntry[]): { kept: RecentEntry[]; dropped: RecentEntry[] } {
-  const sorted = [...list].sort((a, b) => b.openedAt - a.openedAt);
-  const kept: RecentEntry[] = [];
-  const dropped: RecentEntry[] = [];
-  let bytes = 0;
-  for (const e of sorted) {
-    if (kept.length < STORAGE_LIMITS.recent && bytes + e.bytes <= STORAGE_LIMITS.bytes) {
-      kept.push(e);
-      bytes += e.bytes;
-    } else dropped.push(e);
-  }
-  return { kept, dropped };
-}
-
-async function writeRecent(kv: FftKv, entries: RecentEntry[]): Promise<void> {
-  await kv.put(RECENT, RECENT_KEY, { format: RECENT_FORMAT, v: STORED_VERSION, entries });
-}
-
-/**
- * A file opened: its samples kept and its entry first in the recent list (the same file opened again, by name, rows
- * and size, replaces its older entry). The oldest entries over the limits are dropped with their samples, except
- * datasets in `keep` (the session's own). Returns the list and the ids whose samples were deleted.
- */
-export async function rememberDataset(
-  kv: FftKv,
-  ds: ParsedDataset,
-  opts: { thumb?: Uint8Array; keep?: ReadonlySet<string>; now?: number } = {}
-): Promise<{ entries: RecentEntry[]; deleted: string[] }> {
-  const now = opts.now ?? Date.now();
-  await saveDataset(kv, ds, now);
-  const bytes = datasetBytes(ds);
-  const entry: RecentEntry = { id: ds.id, name: ds.name.slice(0, DOC_LIMITS.name), format: ds.format, rows: ds.rows, bytes, openedAt: now };
-  if (opts.thumb && opts.thumb.length <= STORAGE_LIMITS.thumb) entry.thumb = opts.thumb;
-  const { entries: old } = await loadRecent(kv);
-  const replaced = old.filter((e) => e.id === ds.id || (e.name === entry.name && e.rows === entry.rows && e.bytes === entry.bytes));
-  const { kept } = boundRecent([entry, ...old.filter((e) => !replaced.includes(e))]);
-  await writeRecent(kv, kept);
-  const deleted = await collectDatasets(kv, new Set([...kept.map((e) => e.id), ...(opts.keep ?? [])]));
-  return { entries: kept, deleted };
-}
-
-/** Takes one entry off the recent list (and its samples unless `keep` holds it). */
-export async function forgetRecent(kv: FftKv, id: string, keep: ReadonlySet<string> = new Set()): Promise<RecentEntry[]> {
-  const { entries } = await loadRecent(kv);
-  const kept = entries.filter((e) => e.id !== id);
-  await writeRecent(kv, kept);
-  if (!keep.has(id)) await kv.delete(DATASETS, id);
-  return kept;
-}
-
-/** Deletes every kept dataset that neither the recent list nor `keep` refers to; returns their ids. */
-export async function collectDatasets(kv: FftKv, keep: ReadonlySet<string>): Promise<string[]> {
-  const deleted: string[] = [];
-  for (const k of await kv.keys(DATASETS))
-    if (!keep.has(k)) {
-      await kv.delete(DATASETS, k);
-      deleted.push(k);
-    }
-  return deleted;
 }

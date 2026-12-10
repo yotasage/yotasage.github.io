@@ -1,11 +1,11 @@
 // X1b-1a (ux.md §6, D21, D22; the plotter's start screen as prior art, notes-X1-research.md §1): the FFT tool's start
 // screen, over the stage. On a first visit (no session) the page shows it instead of analysing an example; the title
 // bar's Start button shows it over the work, and Continue or Escape goes back with nothing lost. In ux.md §6's order:
-// Continue (only over the work), the drop zone with Open and Paste data, the place of the recent files (X1b-1b), the
+// Continue (only over the work), the drop zone with Open and Paste data, the recent files (X1b-1b, ./RecentFiles), the
 // examples as cards with their spectra's thumbnails (lib/fft/data/exampleThumbs.ts, no generator needed), the formats
 // in one line and the note that files stay on the device. Loaded on first use (../lazy.tsx `StartScreen`), with its
 // own words (lib/ui/i18nRegister/fftStart.ts) and styles (styles/FftStart.module.css): never a first-load CSS module.
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import '../../../lib/ui/i18nRegister/fftStart';
 import { useI18n } from '../../../lib/ui/i18n';
 import type { TranslationKey } from '../../../lib/ui/translations';
@@ -14,6 +14,7 @@ import { OPEN_ACCEPT } from '../../../lib/fft/data/open';
 import { exampleThumb } from '../../../lib/fft/data/exampleThumbs';
 import { thumbPath } from '../../../lib/fft/recentThumb';
 import styles from '../../../styles/FftStart.module.css';
+import RecentFiles, { type StartRecent } from './RecentFiles';
 
 export interface StartScreenProps {
   /** The work's name when the screen shows over it (Continue is offered), else null (an empty page). */
@@ -24,8 +25,8 @@ export interface StartScreenProps {
   /** Opens the paste text box of Data & Setup. */
   onPaste: () => void;
   onExample: (id: BuiltinPresetId) => void;
-  /** X1b-1b: the recent files' list (notes-X1a.md §4) takes this place, between the drop zone and the examples. */
-  recent?: ReactNode;
+  /** X1b-1b: the page's storage and reader for the recent files (notes-X1a.md §4), between the drop zone and the examples. */
+  recent?: StartRecent;
 }
 
 /** The thumbnail's box (SVG user units; drawn at the card's size). */
@@ -45,7 +46,7 @@ function Thumb({ id }: { id: BuiltinPresetId }) {
 }
 
 export default function StartScreen(p: StartScreenProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const headRef = useRef<HTMLHeadingElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -122,8 +123,7 @@ export default function StartScreen(p: StartScreenProps) {
           />
         </div>
 
-        {/* X1b-1b: the recent files (thumbnail, name, size, when; open, Remove, Clear all) go here. */}
-        {p.recent}
+        {p.recent && <RecentFiles recent={p.recent} t={t} locale={locale} />}
 
         <div className={styles.section}>
           <h3 className={styles.sectionTitle}>{t('fft.start.examples')}</h3>

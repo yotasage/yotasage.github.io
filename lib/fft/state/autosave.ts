@@ -117,11 +117,14 @@ export interface Restored {
 
 /**
  * The saved session for "Continue" (and the old presets moved once): null with the reason when there is none or it
- * was refused. Received data that was never kept (a plotter send not stored) counts as lost.
+ * was refused. Received data that was never kept (a plotter send not stored) counts as lost. X1b-1b: a dataset whose
+ * samples are not kept is given to `reread` (the page reads it again from its kept file, components/Fft/session.ts
+ * `rereadKept`), and is lost only when that gives nothing.
  */
 export async function restoreSession(
   storage: KeyValueStorage,
-  kv: FftKv | null
+  kv: FftKv | null,
+  reread?: (meta: { id: string; name: string }) => Promise<ParsedDataset | null>
 ): Promise<{ ok: true; restored: Restored } | { ok: false; reason: SessionRefusal | 'read' }> {
   let text: string | null;
   try {
@@ -153,7 +156,9 @@ export async function restoreSession(
       continue;
     }
     const r: Checked<ParsedDataset> = kv ? await loadDataset(kv, meta.id) : { ok: false, reason: 'no storage' };
+    const again = r.ok === false && reread ? await reread(meta) : null;
     if (r.ok === true) datasets.set(meta.id, r.value);
+    else if (again && again.id === meta.id) datasets.set(meta.id, again);
     else if (r.ok === false) lost.push({ id: meta.id, name: meta.name, reason: r.reason });
   }
   let state = createFftState({ doc: checked.doc, view: checked.view, ui: checked.ui });

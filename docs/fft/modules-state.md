@@ -104,15 +104,13 @@ the part you need here rather than the code.
   `serializeSession` (a running gesture's base), `parseSession`/`checkSession` (refused with `empty`, `size`, `json`,
   `format`, `version`; else the checked parts and `problems`; U8d-1: `rawNotes`, the unread `doc.notes`, which
   autosave.ts `restoreSession` checks by awaiting ./notesCheck `withNotes` (a failed load drops them, named `notes`)).
-- [state/storage.ts](../../lib/fft/state/storage.ts) (16.7; D21; X1a: v2 adds the store `FILES` = `files`, a blocked
+- [state/storage.ts](../../lib/fft/state/storage.ts) (12.5; D21; X1a: v2 adds the store `FILES` = `files`, a blocked
   upgrade gives no storage (null) instead of a hang, each connection closes on `versionchange`): IndexedDB `ys-fft` (stores `datasets`, `recent`, `files`),
-  `FftKv`, `openFftKv`, `MemoryFftKv` (structured-clone copies; tests), `STORAGE_LIMITS` (12 recent, 256 MiB, 512-byte
-  thumbnail), `checkStoredDataset` (format, version, ids, Float64Array columns of `rows`, size, defaults; known fields
-  only), `saveDataset`, `loadDataset` (`missing`, or the check's reason), `RecentEntry`, `checkRecentEntry`,
-  `loadRecent` (bad entries skipped and named), `boundRecent`, `rememberDataset(kv, ds, {thumb, keep})` (the same
-  file again replaces its entry; the dropped datasets' samples deleted), `forgetRecent`, `collectDatasets`. These v1
-  list functions are what session.ts calls until X1b-1 moves it to ./recent.ts (they write a v1 list, which recent.ts
-  reads as dropped and named).
+  `FftKv`, `openFftKv`, `MemoryFftKv` (structured-clone copies; tests), `STORAGE_LIMITS` (12 recent, 256 MiB),
+  `checkStoredDataset` (format, version, ids, Float64Array columns of `rows`, size, defaults; known fields
+  only), `saveDataset`, `loadDataset` (`missing`, or the check's reason), the type `RecentEntry`. X1b-1b deleted the v1
+  list's functions (`checkRecentEntry`, `loadRecent`, `boundRecent`, `rememberDataset`, `forgetRecent`,
+  `collectDatasets`): ./recent.ts writes the list, and reads a v1 list left by an older visit as dropped and named.
 
 ### Recent files (X1a, [notes-X1a.md](notes-X1a.md); off the first load)
 
@@ -146,10 +144,11 @@ the part you need here rather than the code.
   window, band, conventions, with the reasons for the order), `SetupSectionId`, `SETUP_VIEW_KEY` (`ys.fft.setup.v1`),
   `isSetupSectionId`, `parseSetupView` (anything but `{ "collapsed": [known ids] }` gives none collapsed),
   `serializeSetupView`, `toggleSetupSection`; `setupView.test.ts`.
-- [state/autosave.ts](../../lib/fft/state/autosave.ts) (5.6; D21; U1c-1: `onState` pending/saved/failed, `SaveState`): `startAutosave(store, {storage, delayMs: 500,
+- [state/autosave.ts](../../lib/fft/state/autosave.ts) (7.8; D21; U1c-1: `onState` pending/saved/failed, `SaveState`): `startAutosave(store, {storage, delayMs: 500,
   schedule, onError})` (writes the session 500 ms after the last change, not during a drag, unchanged text not again,
-  a full storage reported as `quota`; `flush`, `stop`), `restoreSession(storage, kv)` ("Continue": the session and its
-  kept datasets, presets to make again, `lost` datasets taken out of the document with the reason, `problems`).
+  a full storage reported as `quota`; `flush`, `stop`), `restoreSession(storage, kv, reread?)` ("Continue": the session and its
+  kept datasets, presets to make again, X1b-1b: a dataset without kept samples given to `reread` and taken when it
+  comes back under its id, `lost` datasets taken out of the document with the reason, `problems`).
 - [state/link.ts](../../lib/fft/state/link.ts) (P27, groundwork for X2; U8d-2a: off the first load, fetched by
   components/Fft/useFftSession.ts only for an address with `s=`, beside the restore; the encoder is
   [state/linkEncode.ts](../../lib/fft/state/linkEncode.ts), fetched at idle and by "Copy settings link"): `LINK_VERSION` 2, `encodeLink(doc, view)`

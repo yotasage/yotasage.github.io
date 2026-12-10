@@ -10,7 +10,7 @@ import { openFile, openUnit, readProblem } from '../data/open';
 import { checkReadFix } from '../data/readFix';
 import { checkRequest } from '../worker/protocol';
 import { THUMB_COLUMNS, spectrumThumb, thumbPath, thumbSeries } from '../recentThumb';
-import { DATASETS, FILES, FFT_DB_VERSION, MemoryFftKv, RECENT, loadRecent, openFftKv, rememberDataset, saveDataset } from './storage';
+import { DATASETS, FILES, FFT_DB_VERSION, MemoryFftKv, RECENT, openFftKv, saveDataset } from './storage';
 import {
   FILE_FORMAT,
   RECENT_LIMITS,
@@ -122,9 +122,10 @@ describe('X1a: the database v1 → v2', () => {
 
   it('a v1 list is read as dropped and named; v1 samples the session keeps survive the first v2 write', async () => {
     const kv = new MemoryFftKv();
-    await rememberDataset(kv, v1Dataset('old1'), { now: 1 });
-    await rememberDataset(kv, v1Dataset('old2'), { now: 2 });
-    assert.equal((await loadRecent(kv)).entries.length, 2, 'v1 still reads through storage.ts');
+    // The v1 list as U1a wrote it (X1b-1b deleted its writer): samples kept, entries with no file.
+    for (const [i, id] of ['old1', 'old2'].entries()) await saveDataset(kv, v1Dataset(id), i + 1);
+    const v1 = (id: string, at: number) => ({ id, name: `${id}.csv`, format: 'csv', rows: 10, bytes: 80, openedAt: at });
+    await kv.put(RECENT, 'list', { format: 'ys-fft-recent', v: 1, entries: [v1('old2', 2), v1('old1', 1)] });
     const r = await loadRecentFiles(kv);
     assert.deepEqual(r.entries, []);
     assert.deepEqual(r.problems, ['recent[0]: v1, no file kept', 'recent[1]: v1, no file kept']);

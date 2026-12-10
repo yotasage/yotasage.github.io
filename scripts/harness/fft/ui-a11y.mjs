@@ -79,6 +79,29 @@ const placeNote = async (page) => {
 /** The states axe scans besides the matrix's (kept open for the scan; `phone` only at 390; `marks`: the limit marks measured). */
 const EXTRA = {
   'notes-editor': { run: placeNote },
+  // X1b-1b: the start screen over the work with a recent file (its thumbnail drawn), Continue and the examples.
+  'start-recent': {
+    run: async (page) => {
+      const rows = ['t,v'];
+      for (let i = 0; i < 4096; i++) rows.push(`${i * 1e-6},${Math.sin((2 * Math.PI * 61 * i) / 4096).toFixed(6)}`);
+      await jsClick(page, '[data-testid=fft-start-button]');
+      await page.locator('[data-testid=fft-start-file]').setInputFiles({ name: 'a11y-recent.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n')) });
+      await idle(page, 30_000, (d) => d.result === 'a11y-recent.csv' && d.start === '0');
+      // Its thumbnail is written after the first result: the start screen reads the list when it opens.
+      await page.waitForFunction(() => new Promise((res) => {
+        const rq = indexedDB.open('ys-fft');
+        rq.onerror = () => res(false);
+        rq.onsuccess = () => {
+          const g = rq.result.transaction('recent').objectStore('recent').get('list');
+          g.onsuccess = () => { rq.result.close(); res(!!g.result?.entries?.[0]?.thumb); };
+          g.onerror = () => { rq.result.close(); res(false); };
+        };
+      }), null, { timeout: 10_000, polling: 200 });
+      await jsClick(page, '[data-testid=fft-start-button]');
+      await page.waitForSelector('[data-testid=fft-start-recent-0] svg path', { state: 'attached', timeout: 10_000 });
+      await frames(page, 2);
+    },
+  },
   'notes-list': {
     run: async (page) => {
       await placeNote(page);

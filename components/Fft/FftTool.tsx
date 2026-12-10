@@ -24,6 +24,7 @@ import { CompareSlot, Note, PlotSlot } from './slots';
 import CursorReadout from './CursorReadout';
 import MarkersTab from './MarkersTab';
 import { useKeptFiles } from './session';
+import { referencedDatasetIds } from '../../lib/fft/state/history';
 import { useI18n } from '../../lib/ui/i18n';
 import { useTheoryTab } from './theoryTab';
 import { FftWaitBar } from './FftWait';
@@ -102,7 +103,7 @@ export default function FftTool({ references }: FftToolProps) {
   // U7 (D40): the Theory tab (null while the Analyzer shows): the metric whose part it shows (or null, the top).
   const { theory, open: openTheory, close: closeTheory, onOpenTheory, onTab } = useTheoryTab(store);
   const { dataRef, keep, bump, listNow, datasets, activeDs, compareIds } = useFftData(store);
-  const { kv, remember, notKept, setNotKept, storageFull, setStorageFull } = useKeptFiles(store);
+  const { kv, remember, thumb, notKept, setNotKept, storageFull, setStorageFull } = useKeptFiles(store);
   const presets = useSavedSetups(store, t);
   const { ready, restored, saved, sessionNote, setSessionNote, linkNote, setLinkNote } = useFftSession({
     store, dataRef, bump, kv, setStorageFull, onOpenCompare, onOpenTheory, t,
@@ -132,6 +133,10 @@ export default function FftTool({ references }: FftToolProps) {
   useEffect(() => {
     if (datasets.length === 0) setResult(null);
   }, [datasets.length]);
+  // X1b-1b: a file's first result gives its recent entry a thumbnail (once per file opened on this page).
+  useEffect(() => {
+    if (result && activeDs && result.datasetName === activeDs.name) thumb(activeDs.id, result);
+  }, [result, activeDs, thumb]);
   const hostsRef = useRef<{ showSetup: () => void } | null>(null);
   const onContinue = useCallback(() => setAsked(false), []);
   const onStartExample = useCallback(async (id: BuiltinPresetId) => {
@@ -139,6 +144,10 @@ export default function FftTool({ references }: FftToolProps) {
     setAsked(false);
   }, [open]);
   const onStartFiles = useCallback((files: File[]) => void open.onUploadFiles(files), [open]);
+  const startRecent = useMemo(
+    () => ({ kv: () => kv().ready, keep: () => referencedDatasetIds(store.getState().history), onOpen: open.onOpenRecent }),
+    [kv, store, open.onOpenRecent],
+  );
   const onStartPaste = useCallback(() => {
     hostsRef.current?.showSetup();
     expandSetupSection('datasets');
@@ -261,6 +270,7 @@ export default function FftTool({ references }: FftToolProps) {
                 onFiles={onStartFiles}
                 onPaste={onStartPaste}
                 onExample={onStartExample}
+                recent={startRecent}
               />
             )}
           </>
