@@ -230,6 +230,11 @@ BL474 (`PlSelect`'s cut value without a title) were fixed by W7 in the plotter's
 Follow [docs/agent-workflow.md](../agent-workflow.md):
 
 - The main session is the coordinator. One step agent at a time, with the watchdog the workflow describes.
+- **Phases 9 and 10: two step agents at a time** (owner, 2026-12-10: "You may use up to 2 agents at a time"): phase 9
+  on `inl-dnl-3` in `E:/repos/yotasage-inl`, phase 10 on `inl-dnl-export` (from `inl-dnl-3` at the research commit)
+  in its own worktree `E:/repos/yotasage-inl-export`, so their tests, builds and harness runs never share a tree. Harness
+  ports: 3028 for phase 9, 3029 for phase 10. Each agent sets only its own phase's rows; the coordinator merges
+  `inl-dnl-export` into `inl-dnl-3` and resolves the shared docs (modules maps, plan.md).
 - Heavy steps split into research (a `notes-<step>.md` under 10k tokens), code (a fresh agent from the brief and the
   notes) and check. Engine and page are separate steps; page steps get less than seems to fit.
 - Each step stays under about 200k tokens of context. A brief names the files to read from the module map
