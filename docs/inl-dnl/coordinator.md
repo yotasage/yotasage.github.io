@@ -64,6 +64,10 @@ next step. The owner's dev server on 3000 is up (it restarted itself once during
   +0.002 kB, verify passes; BL473 and BL474 done. -28 has the hash and the colours for `--pl-line-control` (Light
   #7d8898, Dark #75757d) to add in StudioTokens on fft. No agent running; watchdog cancelled. Nothing planned next:
   waits for the owner.
+- **Merged into `main`** (the owner's word, 2026-12-10): a fast-forward 4f313904 → 44801e9f (no conflicts), then this
+  note and CLAUDE.md's INL lines. **Not pushed**: pushing deploys the site and waits for the owner's yes. The owner
+  asked to tell session `uds:\\.\pipe\LOCAL\cc-msg-42e63a81db64fc8b5b8be9c011b8415c` (probably the one with worktree
+  `E:\repos\yotasage-serial`, detached at the old main 4f313904) in case it has to rebase; -28 told as well.
 
 **2026-12-10, morning: hand-over from `yotasage-github-io-9b` to `yotasage-github-io-77`** (the owner's word: -9b
 hands over before its context reaches 250k). Branch `inl-dnl-2` at `5d0780c4` plus this note; tree clean but for
