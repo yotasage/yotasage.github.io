@@ -214,3 +214,10 @@ X1b-2 (174k).
 `.on` fixed), W3b BL462 (`028512f8`, history.ts unchanged), W4a the inspector seam (`828396bc`, `InspectorFrame`);
 W4b next. Agreed: lib/plotter/history.ts only gains additions; `DragSink` stays stable; RawSamplesForm.tsx's props
 narrowed on fft (type only).
+
+## Since the eighth handover (coordinator `yotasage-github-io-49`)
+
+- 2026-12-10: coordinator.md split (`287aba1e`; handovers one to seven in [coordinator-history.md](coordinator-history.md)).
+  Watchdog `13,43 * * * *` set; the owner's `next dev` on 3032 is still `-28`'s background task. X2b-1 split before it
+  starts (lesson 6, page steps at 220–320k): **X2b-1a** moves the existing keys onto the router and deletes the old
+  listeners (pays for keys.ts in B-JS), **X2b-1b** adds the new keys (Y, ±, 1–6, Mod+E, Backspace) and the tooltips.
