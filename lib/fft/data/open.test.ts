@@ -7,6 +7,7 @@ import { fixFor, looksSpacedDecimalComma, openFile, openText, openUnit, pairFile
 import { antiAliasFactor, resampleSignal, uniformDataset } from './timegrid';
 import { analyzeDataset, createDefaultSetup } from '../metrics/analyze';
 import type { SignalDef } from '../types';
+import { WaveformLimitError } from '../../waveforms/limits';
 
 const file = (bytes: Uint8Array | string, name: string): File => new File([bytes as BlobPart], name);
 
@@ -174,4 +175,13 @@ test('resampling: anti-alias low-pass on a coarser grid, the byte budget instead
   assert.equal(res.resample?.antiAlias?.factor, 4);
   assert.equal(res.timeGrid.kind, 'nonuniform');
   assert.ok(res.checks.some((ch) => ch.id === 'C15'));
+});
+
+test('X1c: a cap names its code and values, so the card words it in the page language', () => {
+  const p = readProblem(new WaveformLimitError('rows', { limit: '1,000' }), 'big.csv');
+  assert.equal(p.key, 'limit');
+  assert.equal(p.params.why, 'rows');
+  assert.equal(p.params.limit, '1,000');
+  assert.equal(p.params.file, 'big.csv');
+  assert.match(p.params.detail, /1,000 rows/);
 });

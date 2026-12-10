@@ -1,30 +1,22 @@
-// U1c-2a: the Datasets section: open files (drop or click; the formats line), paste, each failed read with its fixes
-// (A3, P23), the starter waveforms, the open datasets (choose, remove; the last one stays) with the active one's read
+// U1c-2a: the Datasets section: open files (drop or click; the formats line), paste, the starter waveforms, the open datasets (choose, remove; the last one stays) with the active one's read
 // notes. U1c-3a: an opened dataset is a Compare row; whether it is shown on the plot is chosen in the Compare dock tab.
 // U1c-3b (D22, P3): the starter waveforms are the examples' one home (the Examples workspace went), each described in
-// its tooltip; X1's start screen adds their pictures.
+// its tooltip; X1's start screen adds their pictures. X1c: a failed read is shown by the stage's error card (one home).
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useI18n } from '../../../lib/ui/i18n';
 import type { TranslationKey } from '../../../lib/ui/translations';
 import type { ParsedDataset } from '../../../lib/fft/types';
 import { BUILTIN_PRESETS, type BuiltinPresetId } from '../../../lib/fft/data/presets';
-import { OPEN_ACCEPT, type ReadProblem } from '../../../lib/fft/data/open';
+import { OPEN_ACCEPT } from '../../../lib/fft/data/open';
 import { fmtInt, fmtParams } from '../../../lib/fft/format';
-import type { ImportFixId } from '../../../lib/waveforms/stream/csv';
 import { selectActivePreset, type FftState } from '../../../lib/fft/state/store';
 import { useFft, useStore } from '../fftStore';
 import { SetupSection } from './Section';
 import s from '../../../styles/FftSetup.module.css';
 
-/** A3 (P23): a failed read as the section shows it; `retry` re-reads that file with one of the readers' fixes. */
-export interface ReadProblemView extends ReadProblem {
-  retry?: (fix: ImportFixId) => void;
-}
-
 export interface DatasetsSectionProps {
   datasets: ParsedDataset[];
   parseError: string | null;
-  readProblems: ReadProblemView[];
   onSelectDataset: (id: string) => void;
   onUploadFiles: (files: FileList | File[]) => void;
   onPasteText: (text: string) => void;
@@ -36,7 +28,7 @@ const selectDatasetsDoc = (st: FftState) => st.history.present.datasets;
 /** X1b-1a: the window event that opens the paste text box and focuses it (the start screen's Paste data, FftTool). */
 export const PASTE_OPEN = 'fft-paste-open';
 
-export default function DatasetsSection({ datasets, parseError, readProblems, onSelectDataset, onUploadFiles, onPasteText, onLoadPreset }: DatasetsSectionProps) {
+export default function DatasetsSection({ datasets, parseError, onSelectDataset, onUploadFiles, onPasteText, onLoadPreset }: DatasetsSectionProps) {
   const { t } = useI18n();
   const store = useStore();
   const doc = useFft(selectDatasetsDoc);
@@ -144,29 +136,6 @@ export default function DatasetsSection({ datasets, parseError, readProblems, on
       )}
 
       {parseError && <div className={`${s.error} ${s.wide}`} role="alert" data-testid="fft-parse-error">{parseError}</div>}
-      {readProblems.map((p, i) => (
-        <div
-          key={`${p.file}-${i}`}
-          className={`${s.error} ${s.wide}`}
-          role="alert"
-          data-testid="fft-read-error"
-          data-key={p.key}
-          data-line={p.line ?? ''}
-          data-column={p.column ?? ''}
-        >
-          <div>{t(`fft.data.err.${p.key}` as TranslationKey, fmtParams(p.params))}</div>
-          {p.line !== undefined && p.params.excerpt && <code>{p.params.excerpt}</code>}
-          {p.retry && p.fixes.length > 0 && (
-            <div className={s.actions}>
-              {p.fixes.map((f) => (
-                <button key={f} type="button" className={s.btn} data-fix={f} onClick={() => p.retry?.(f)}>
-                  {t(`fft.data.fix.${f}` as TranslationKey)}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      ))}
 
       <div className={s.subhead}>{t('fft.data.presetsLabel')}</div>
       <div className={s.presets}>

@@ -309,6 +309,7 @@ export function readProblem(err: unknown, file: string): ReadProblem {
   }
   if (e.code === 'rsRtb' && e.params && PAIR_KEYS.has(e.params.problem ?? '')) return { file, key: 'pair', params: { file, need: e.params.need ?? '' }, fixes: [] };
   if (e.code === 'fftDigitalOnly') return { file, key: 'digital', params: { file }, fixes: [] };
-  if (e.name === 'WaveformLimitError') return { file, key: 'limit', params: { file, detail }, fixes: [] };
+  // X1c: the cap's code (`why`) and values, so the card words it in the page's language (`fft.start.limit.<why>`).
+  if (e.name === 'WaveformLimitError') return { file, key: 'limit', params: { ...e.params, file, detail, ...(typeof e.code === 'string' ? { why: e.code } : {}) }, fixes: [] };
   return { file, key: 'other', params: { file, detail }, fixes: [] };
 }

@@ -30,6 +30,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   onPasteText })`; in `overlays` the drop overlay `fft-drop-all` (`styles.dropAll`, `hidden`, `aria-hidden`, words
   `fft.shell.dropAll`) and the page's hidden file input `fft-open-file` (`OPEN_ACCEPT`, Ctrl+O clicks it); the start
   screen's `onText` is `onPasteText`.
+  X1c ([notes-X1c.md](notes-X1c.md)): after the start screen in the stage, the lazy `ReadErrorCard` while
+  `open.readProblems` is not empty (`onDismiss` = `open.dismissProblems`): over the start screen or the plot, whichever
+  way the file came; Data & Setup no longer shows read errors (one home).
 - [useFftData.ts](../../components/Fft/useFftData.ts) (4.2, U1c-2c): `useFftData(store)` (X1b-1a: empty at the start): the samples by id
   (`dataRef`; the store holds metadata only) kept while `referencedDatasetIds` holds them (else `dropDataset`), `keep`,
   `bump`, `listNow`, the listed `datasets`, `activeDs`, `compareIds`; reads only the datasets slice.
@@ -45,8 +48,10 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
 - [useSavedSetups.ts](../../components/Fft/useSavedSetups.ts) (3.1, U1c-2c): `useSavedSetups(store, t)`: the saved
   setups (`fft:presets`, read after mount), Copy settings link (copied only, P51), save, load (`apply`,
   `fft.undo.preset`, the E38 note) and delete.
-- [useFftOpen.ts](../../components/Fft/useFftOpen.ts) (7.2, U1c-2c): `useFftOpen(deps)`: `parseError`, `readProblems`
-  (A3, P23), files through the readers in the worker with their wait and Cancel (session.ts `readWaited`), pasted text
+- [useFftOpen.ts](../../components/Fft/useFftOpen.ts) (7.7, U1c-2c): `useFftOpen(deps)`: `parseError`, `readProblems`
+  (A3, P23; X1c: `ReadProblemView` is `ReadProblem` with `fix(id)`, `source` (the File), `readRaw(raw)` when `raw` (a read
+  with `{...fix, raw}`, kept with the recent file) and `pairWith(picked)` for `pair` (`pairFiles([source, picked])`),
+  each through `readUnits`; `dismissProblems`), files through the readers in the worker with their wait and Cancel (session.ts `readWaited`), pasted text
   (`readPasted`, kept as a text file), X1b-1b `onOpenRecent` (a recent file's Files and fix through the same read, a
   pasted one as pasted text under its name; `remember` gets each file as a `KeptSource`), the built-in examples and
   choosing a dataset; each one undo entry (`openDataset`, `selectDataset`; X1b-1a: on an empty page the open is the
@@ -148,6 +153,15 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   (`data-storage` `0` without IndexedDB), and the items newest first: open `fft-start-recent-<n>` (n from 0; thumbnail
   `thumbPath(entry.thumb)`, name, `fmtBytes`, rows or rows and channels, when) through `loadRecentFile` → `onOpen`, Remove
   `fft-start-recent-remove-<n>` (`forgetRecent`). The plotter's list look (40 px targets).
+- [start/ReadErrorCard.tsx](../../components/Fft/start/ReadErrorCard.tsx) (6.9, X1c, P23, [notes-X1c.md](notes-X1c.md);
+  lazy, its own chunk): the plotter's error card (styles/PlotterLoad.module.css `.dock`, `.card.error`) `fft-read-card`
+  over the stage: `h2` title (`fft.start.errTitle`/`errTitleN`, focused when the card comes), × `fft-read-close`; per
+  problem `fft-read-error` (`data-key`, `data-line`, `data-column`) with `fft-read-message` (`fft.data.err.<key>`; a cap's
+  reason `fft.start.limit.<why>` in the page's language), `fft-read-excerpt` ("Found"), the plotter's `RawSamplesForm`
+  when `raw` (`plotter-raw-*`), "Choose <need>…" `fft-read-pick` with its input `fft-read-pick-input` for `pair` and the
+  fixes as `button[data-fix]`; a pressed action disables them until the read ends. × and Escape (a window capture
+  listener, so the start screen's Escape is not also used) close it and give the focus back to what had it when the card
+  came. Words lib/ui/i18n/fftStart.ts (i18nRegister/fftStart.ts with the chunk).
 - [session.ts](../../components/Fft/session.ts) (13.4, U1b): `presetMeta`, `loadPresetGen` (X1b-1a: the examples'
   generators, `lib/fft/data/presetGen.ts`, by `await import`), `dispatchOpen` (X1b-1a: an open on an empty page is a
   `load`, no undo entry), `restoredDoc` (kept files and examples, made by the `gen` given, into the samples map; none
@@ -175,8 +189,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `byPow2`; the plotter's `SiNumberInput` is not used (it scrubs, prints SI prefixes and clamps without saying so).
   `DatasetsSection.tsx` (8.6): drop zone and file input `fft-file-input` (`OPEN_ACCEPT`, formats line), Paste data
   (X1b-1a: the window event `PASTE_OPEN` opens and focuses its text box, the start screen's Paste data),
-  each failed read (`fft-read-error` with `data-key`, `data-line`, `data-column`, fixes as `button[data-fix]`), the
-  starter waveforms (`aria-pressed`, `fft-example-<id>`, the description as the tooltip; U1c-3b: the examples' one
+  (X1c: a failed read is shown by start/ReadErrorCard.tsx in the stage, no longer here), the starter waveforms (`aria-pressed`, `fft-example-<id>`, the description as the tooltip; U1c-3b: the examples' one
   home, P3), the open datasets (choose, remove through the store, the one place to remove one since U4b-2, D36, P60; the last stays; U1c-3a: the
   Compare box moved to the Compare dock tab's rows) and the active one's read notes (`fft-read-note`). `SignalSection.tsx` (5.1): signal mode,
   time column, channels A/B or unit (`PlSelect` with test ids `fft-sig-mode`, `fft-time-col`, `fft-col-a`,

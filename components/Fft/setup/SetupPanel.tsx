@@ -7,7 +7,7 @@ import { useI18n } from '../../../lib/ui/i18n';
 import type { AnalysisResult, ParsedDataset } from '../../../lib/fft/types';
 import type { BuiltinPresetId } from '../../../lib/fft/data/presets';
 import { DB_DECIMALS, fmtDb, fmtSi } from '../../../lib/fft/format';
-import DatasetsSection, { type ReadProblemView } from './DatasetsSection';
+import DatasetsSection from './DatasetsSection';
 import SignalSection from './SignalSection';
 import RecordSection from './RecordSection';
 import EstimatorSection from './EstimatorSection';
@@ -16,15 +16,12 @@ import BandSection from './BandSection';
 import ConventionsSection from './ConventionsSection';
 import s from '../../../styles/FftSetup.module.css';
 
-export type { ReadProblemView };
-
 export interface SetupPanelProps {
   datasets: ParsedDataset[];
   /** The analysed dataset's samples (its columns name the Signal section's choices). */
   dataset: ParsedDataset | undefined;
   result: AnalysisResult | null;
   parseError: string | null;
-  readProblems: ReadProblemView[];
   onSelectDataset: (id: string) => void;
   onUploadFiles: (files: FileList | File[]) => void;
   onPasteText: (text: string) => void;
@@ -68,7 +65,6 @@ export default function SetupPanel(props: SetupPanelProps) {
       <DatasetsSection
         datasets={props.datasets}
         parseError={props.parseError}
-        readProblems={props.readProblems}
         onSelectDataset={props.onSelectDataset}
         onUploadFiles={props.onUploadFiles}
         onPasteText={props.onPasteText}

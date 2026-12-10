@@ -12,6 +12,7 @@
 import { check, closeArea, idle, openArea, SHELL, shell, startExample, stored, waitFor } from './ui-lib.mjs';
 import { perfFixtures } from './fixtures/perf.mjs';
 import { runStartOpen } from './ui-start-open.mjs';
+import { runStartError } from './ui-start-error.mjs';
 
 const A = 'start';
 const START = '[data-testid=fft-start]';
@@ -388,4 +389,5 @@ export async function runStart(browser, base) {
   await thirteen(browser, base);
   await recentNbPhone(browser, base);
   await runStartOpen(browser, base);
+  await runStartError(browser, base);
 }

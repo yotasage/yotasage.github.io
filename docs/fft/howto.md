@@ -25,6 +25,15 @@ with the settings it was read with (a decimal comma, a delimiter). The files are
 256 MiB at most (the oldest go first); pasted data is kept too, the examples are not. **×** removes one and **Clear
 all** removes every one with its copy. If a kept copy cannot be read back, the list says so and takes it off.
 
+**When a file will not open**, a card over the start screen or the plot says which file, and for a text file the line
+and column where reading stopped, with what was found there. Where a setting may help (skip unreadable lines, read
+commas as decimal marks, split at another delimiter), it is a button that reads the file again with it. For a binary
+file the tool does not recognise, **Read as raw samples** lets you say how the samples are stored (type, byte order,
+bytes to skip, channels, the time between samples and a scale) and shows how many samples that gives; the file then
+opens as recent files do, with those settings. For one half of a header and data pair (an oscilloscope's header and
+data files), **Choose …** picks the other half and opens the two together. **×** or Escape closes the card; nothing
+behind it changes.
+
 ## Notes on the plot
 
 You can write on the plot: a text note, or an arrow pointing at something with a label at its other end.

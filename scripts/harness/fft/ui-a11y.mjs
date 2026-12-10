@@ -26,6 +26,7 @@ import { createRequire } from 'node:module';
 import { check, closeArea, idle, note, openArea, record, ROUTE, SHELL, startExample, stored, waitFor } from './ui-lib.mjs';
 import { BUILT, fixtures, frames, jsClick, LANES, STATES, WORDS } from './shots-states.mjs';
 import { CONDITIONS, controlsInPage, deskInventory, expandSections } from './ui-onehome.mjs';
+import { runReadCardAxe } from './ui-start-error.mjs';
 import { collapsedWithLimits, contrastByPair, installColour, limitMarks, ringMeasure, ringOf, withLimits } from './ui-contrast.mjs';
 
 const require = createRequire(import.meta.url);
@@ -675,11 +676,12 @@ async function chosenTabs(browser, base) {
 
 /** A11Y_PARTS=plot,dialogs,walk,inventory,axe,tabs runs only those parts (all by default). */
 export async function runA11y(browser, base) {
-  const parts = (process.env.A11Y_PARTS || 'plot,dialogs,walk,inventory,axe,tabs').split(',');
+  const parts = (process.env.A11Y_PARTS || 'plot,dialogs,walk,inventory,axe,tabs,card').split(',');
   if (parts.includes('tabs')) await chosenTabs(browser, base);
   if (parts.includes('plot')) await plotChecks(browser, base);
   if (parts.includes('dialogs')) await dialogChecks(browser, base);
   if (parts.includes('walk')) await walkThemes(browser, base);
   if (parts.includes('inventory')) await walkInventory(browser, base);
   if (parts.includes('axe')) await axeMatrix(browser, base);
+  if (parts.includes('card')) await runReadCardAxe(browser, base);
 }

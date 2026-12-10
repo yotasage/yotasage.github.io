@@ -37,7 +37,7 @@ import { useOpenAnywhere } from './useOpenAnywhere';
 import { OPEN_ACCEPT } from '../../lib/fft/data/open';
 import { useFftReceive } from './useFftReceive';
 import { preloadSceneWhenIdle } from './useScene';
-import { HeadlineStrip, LostNotice, preloadHeadlineStrip, preloadStartScreen, StartScreen, StripSlot, TheoryView } from './lazy';
+import { HeadlineStrip, LostNotice, preloadHeadlineStrip, preloadStartScreen, ReadErrorCard, StartScreen, StripSlot, TheoryView } from './lazy';
 import { AnalysisRunner, useCompareResults } from './useFftAnalysis';
 import type { DockHost } from './dock';
 import { CoherentOverlay, useCoherent } from './useCoherent';
@@ -254,7 +254,6 @@ export default function FftTool({ references }: FftToolProps) {
             dataset={activeDs}
             result={result}
             parseError={open.parseError}
-            readProblems={open.readProblems}
             onSelectDataset={open.onSelectDataset}
             onUploadFiles={open.onUploadFiles}
             onPasteText={open.onPasteText}
@@ -296,6 +295,8 @@ export default function FftTool({ references }: FftToolProps) {
                 recent={startRecent}
               />
             )}
+            {/* X1c: a failed read, over the start screen or the plot (one home, whichever way the file came). */}
+            {open.readProblems.length > 0 && <ReadErrorCard problems={open.readProblems} onDismiss={open.dismissProblems} />}
           </>
         ),
         right: result ? (

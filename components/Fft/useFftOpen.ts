@@ -2,15 +2,17 @@
 // worker, header and data pairs read as one), pasted text, the built-in examples and choosing a dataset. Each is one
 // undo entry (`openDataset`, `selectDataset`); an opened dataset is a shown Compare row (U1c-3a: Compare's "+ preset"
 // chips are gone, P3). The files are kept for the next visit (`remember`); X1b-1b: a recent file opens through the same
-// read (`onOpenRecent`).
+// read (`onOpenRecent`). X1c: a failed read is shown by the stage's error card (./start/ReadErrorCard.tsx), each with what
+// it can do next: the readers' fixes, "Read as raw samples" and "Choose" the missing half of a pair, each a read again.
 import { useCallback, useRef, useState } from 'react';
 import type { ParsedDataset } from '../../lib/fft/types';
 import type { BuiltinPresetId } from '../../lib/fft/data/presets';
-import { fixFor, openText, pairFiles, readProblem, type OpenUnit, type ReadFix } from '../../lib/fft/data/open';
+import { fixFor, openText, pairFiles, readProblem, type OpenUnit, type ReadFix, type ReadProblem } from '../../lib/fft/data/open';
+import type { ImportFixId } from '../../lib/waveforms/stream/csv';
+import type { RawSampleOptions } from '../../lib/waveforms/stream/raw';
 import { ReadFailed } from '../../lib/fft/worker/client';
 import { metaOf, type DatasetSource } from '../../lib/fft/state/doc';
 import type { FftStore } from '../../lib/fft/state/store';
-import type { ReadProblemView } from './setup/SetupPanel';
 import { dispatchOpen, loadPresetGen, presetMeta, readWaited, type KeptSource } from './session';
 import type { TFunc } from '../../lib/ui/i18n';
 
@@ -24,7 +26,19 @@ export interface FftOpenDeps {
   t: TFunc;
 }
 
-/** The read problems and the parse error the Datasets section shows, and the open actions. */
+/** A3 (P23), X1c: a failed read as the error card shows it, with what it can do next (each reads the file again). */
+export interface ReadProblemView extends ReadProblem {
+  /** Reads it again with one of the readers' fixes. */
+  fix?: (id: ImportFixId) => void;
+  /** The file itself (not pasted text): the raw-samples form's size, and the half of a pair already given. */
+  source?: File;
+  /** "Read as raw samples" (when `raw`): reads it again with the form's settings, which a recent file keeps. */
+  readRaw?: (raw: RawSampleOptions) => Promise<void>;
+  /** The `pair` problem: reads it with the file it needs, picked by the visitor. */
+  pairWith?: (picked: File) => Promise<void>;
+}
+
+/** The read problems the error card shows, the parse error the Datasets section shows, and the open actions. */
 export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftOpenDeps) {
   const dispatch = store.dispatch;
   const [parseError, setParseError] = useState<string | null>(null);
@@ -85,7 +99,14 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
           kept.push({ file: unit.file, companion: unit.companion ?? null, fix });
         } catch (err) {
           const p = !abort.aborted && err instanceof ReadFailed ? err.problem : readProblem(abort.aborted ? Object.assign(new Error('cancelled'), { code: 'cancelled' }) : err, unit.file.name);
-          problems.push({ ...p, retry: p.fixes.length > 0 ? (id) => void readUnitsRef.current?.([unit], { ...fix, ...fixFor(id) }) : undefined });
+          const again = (more: ReadFix) => readUnitsRef.current?.([unit], { ...fix, ...more }) ?? Promise.resolve();
+          problems.push({
+            ...p,
+            source: unit.file,
+            fix: p.fixes.length > 0 ? (id) => void again(fixFor(id)) : undefined,
+            readRaw: p.raw ? (raw) => again({ raw }) : undefined,
+            pairWith: p.key === 'pair' ? async (picked) => readUnitsRef.current?.(await pairFiles([unit.file, picked]), fix) : undefined,
+          });
         }
       }
       setReadProblems(problems);
@@ -118,7 +139,7 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
           },
           (err) => {
             const p = readProblem(err, name);
-            setReadProblems([{ ...p, retry: p.fixes.length > 0 ? (id) => read({ ...fix, ...fixFor(id) }) : undefined }]);
+            setReadProblems([{ ...p, fix: p.fixes.length > 0 ? (id) => read({ ...fix, ...fixFor(id) }) : undefined }]);
           },
         );
       };
@@ -146,5 +167,7 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
     dispatch({ type: 'selectDataset', id });
   }, [dispatch]);
 
-  return { parseError, setParseError, readProblems, onUploadFiles, onPasteText, onOpenRecent, onLoadPreset, onSelectDataset };
+  const dismissProblems = useCallback(() => setReadProblems([]), []);
+
+  return { parseError, setParseError, readProblems, dismissProblems, onUploadFiles, onPasteText, onOpenRecent, onLoadPreset, onSelectDataset };
 }

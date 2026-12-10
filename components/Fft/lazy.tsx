@@ -24,6 +24,7 @@ import type LostNoticeComponent from './LostNotice';
 import type MarkersTableComponent from './MarkersTable';
 import type * as NotesModule from './notes/NotesLayer';
 import type StartScreenComponent from './start/StartScreen';
+import type ReadErrorCardComponent from './start/ReadErrorCard';
 import { fftWaits } from '../../lib/fft/waits';
 import strip from '../../styles/FftStrip.module.css';
 
@@ -141,6 +142,13 @@ export function preloadStartScreen(): void {
   // @ts-expect-error TS2835, see above.
   void import('./start/StartScreen').catch(() => {});
 }
+
+/** X1c: the read error card over the stage, fetched when a read first fails (a short fetch, so no loading line). */
+export const ReadErrorCard = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./start/ReadErrorCard') as Promise<{ default: typeof ReadErrorCardComponent }>,
+  { ssr: false, loading: () => null },
+);
 
 /** U8b: the dock's Markers tab's table, loaded the first time the tab is shown (B-JS room for drag zoom). */
 export const MarkersTable = dynamic(
