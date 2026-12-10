@@ -70,8 +70,11 @@ export function fftLeftText(t: TFunc, p: WaitProgress, now: number): string | nu
   return t('fft.wait.left', { time: t(left.unit === 's' ? 'fft.wait.seconds' : 'fft.wait.minutes', { n: left.n }) });
 }
 
-/** A clock that ticks every 250 ms while `on` (the time left counts down; a wait turns shown at `SHOW_AFTER_MS`). */
-export function useWaitNow(on: boolean): number {
+/**
+ * A clock that ticks every 250 ms while `on` (the time left counts down), and once more the moment a wait of `list`
+ * reaches `SHOW_AFTER_MS`, so a wait turns shown at 150 ms and not up to a tick later (a 200 ms wait is shown).
+ */
+export function useWaitNow(on: boolean, list: readonly Wait[] = EMPTY): number {
   const [now, setNow] = useState(() => (typeof performance === 'undefined' ? 0 : performance.now()));
   useEffect(() => {
     if (!on) return undefined;
@@ -79,6 +82,18 @@ export function useWaitNow(on: boolean): number {
     const id = window.setInterval(() => setNow(performance.now()), 250);
     return () => window.clearInterval(id);
   }, [on]);
+  useEffect(() => {
+    if (!on || list.length === 0) return undefined;
+    const t = performance.now();
+    let due = Infinity;
+    for (const w of list) {
+      const at = w.progress.startedAt + SHOW_AFTER_MS;
+      if (at > t && at < due) due = at;
+    }
+    if (due === Infinity) return undefined;
+    const id = window.setTimeout(() => setNow(performance.now()), Math.ceil(due - t) + 1);
+    return () => window.clearTimeout(id);
+  }, [on, list]);
   return on ? Math.max(now, typeof performance === 'undefined' ? 0 : performance.now()) : now;
 }
 
@@ -89,7 +104,7 @@ export function useWaitNow(on: boolean): number {
 export function FftWaitBar() {
   const { t } = useI18n();
   const list = useFftWaits();
-  const now = useWaitNow(list.length > 0);
+  const now = useWaitNow(list.length > 0, list);
   if (list.length === 0) return null;
   const shown = shownWaits(list, now, SHOW_AFTER_MS);
   const w = shown[0] ?? list[0];

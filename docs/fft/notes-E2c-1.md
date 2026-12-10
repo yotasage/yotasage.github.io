@@ -83,3 +83,19 @@ components/Plotter/, lib/fft/plot/, and not lib/fft/export/report*.ts or results
   shows how to compare them with the readers' keys.
 - `fft.compare.caption` still titles the dock's table; the files use `fft.export.compareTitle`.
 - BL340: the M-FUND coherence badge in the model (move `coherenceKey` to lib/fft/ when reportModel.ts may change).
+
+## Coordinator's check
+
+- Area `compare`'s row "Compare's analyses show their wait" failed 3 of 3 runs at 7da243be on a quiet machine: the
+  tab's "n left…" and the pending rows showed, the status line nothing. Cause, measured in the page: the worker keeps
+  the stages it computed while each record was the active one, so Compare's two analyses (noise-white-10M.wav,
+  perf-cmp-1.wav) took about 70 and 150 ms, at or under `SHOW_AFTER_MS`, and rightly showed no wait. The row had
+  passed when the machine was loaded enough to stretch them. Not caused by E2c-1.
+- Found on the way, in the page: the wait clock (`useWaitNow`, FftWait.tsx) ticked only every 250 ms, so a wait of
+  150 to 250 ms (up to 400 ms for a wait begun after another) showed nothing. It now also ticks once when a wait
+  reaches 150 ms (StatusWait in FftShell.tsx and `FftWaitBar` pass their list).
+- The row now opens the tab at 20× CPU (CDP; the waits run 460 to 750 ms) and judges the status line by each
+  analysis's span timed from its `analyse` post to the worker's reply (init script `timeAnalyses`): past 250 ms it
+  must name a record, under 140 ms show nothing, between a NOTE. The status line is watched by a MutationObserver
+  (a rAF loop misses what a slowed page shows between frames). Area `compare` 18 PASS 0 FAIL in 3 runs in a row;
+  areas `waits` and `numbers` 23 PASS 0 FAIL; npm test 1235 pass (2 skipped).

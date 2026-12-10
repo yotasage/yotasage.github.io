@@ -75,7 +75,7 @@ function Splitter({ label, props }: { label: string; props: SplitterProps }) {
 function StatusWait() {
   const { t } = useI18n();
   const list = useFftWaits();
-  const now = useWaitNow(list.length > 0);
+  const now = useWaitNow(list.length > 0, list);
   const w = shownWaits(list, now, SHOW_AFTER_MS)[0];
   return w ? <span className={shell.statusItem} data-testid="fft-status-wait">{fftWaitText(t, w.what)}…</span> : null;
 }

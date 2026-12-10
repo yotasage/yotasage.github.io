@@ -10,7 +10,7 @@
 // tab and the overlays on, without error (the link on a fresh visit). At phone width the table scrolls inside the dock.
 import { readFile } from 'node:fs/promises';
 import { tsImport } from 'tsx/esm/api';
-import { check, closeArea, closeExport, idle, openArea, openExportFrom, openSheet, ROUTE, stored, waitFor } from './ui-lib.mjs';
+import { check, closeArea, closeExport, idle, note, openArea, openExportFrom, openSheet, ROUTE, stored, waitFor } from './ui-lib.mjs';
 import { perfFixtures } from './fixtures/perf.mjs';
 
 const A = 'compare';
@@ -175,10 +175,46 @@ async function main(browser, base) {
   return saved;
 }
 
-/** Compare's analyses of a 10 M-sample record (Welch over every sample) and a 2^20 one: their wait on the status line and in the tab. */
+/**
+ * Times every analysis the page asks of its worker (init script): from the `analyse` post (the wait begins just before
+ * it, in the same task) to the reply's arrival, stamped before the page's own `onmessage` runs (the wait ends just
+ * after it), so a span is the wait's own length, to within the reply's unpacking. Armed by `window.__cmpJobs = new Map()`.
+ */
+const timeAnalyses = [() => {
+  const W = window.Worker;
+  if (!W) return;
+  window.Worker = class extends W {
+    postMessage(m, ...rest) {
+      if (m && m.t === 'analyse' && window.__cmpJobs) window.__cmpJobs.set(m.job, { panel: m.panel, from: performance.now(), to: null });
+      return super.postMessage(m, ...rest);
+    }
+    set onmessage(fn) {
+      super.onmessage = typeof fn === 'function' ? (ev) => {
+        const d = ev.data;
+        const j = d && (d.t === 'result' || d.t === 'error' || d.t === 'cancelled') ? window.__cmpJobs?.get(d.job) : null;
+        if (j && j.to === null) j.to = performance.now();
+        return fn.call(this, ev);
+      } : fn;
+    }
+    get onmessage() {
+      return super.onmessage;
+    }
+  };
+}, null];
+
+/**
+ * Compare's analyses of a 10 M-sample record (Welch over every sample) and a 2^20 one: their wait on the status line
+ * and in the tab. The worker keeps the stages it computed while each record was the active one, so on a quiet machine
+ * it answers in about 70 and 150 ms (measured at 7da243be), at or under the 150 ms (SHOW_AFTER_MS) a wait needs before
+ * it shows: then nothing is shown, as the owner's rule wants. So the tab is opened with the page's thread slowed 20x
+ * (CDP, as area export's slow wait), where the waits run 460 to 750 ms (180 to 350 at 10x), and the status line is
+ * judged by each analysis's measured span (`timeAnalyses`): past 250 ms (150 plus 100 for a slowed page's timer) it
+ * must name a record; under 140 ms it must show nothing; between, a NOTE.
+ */
 async function waits(browser, base) {
   const F = perfFixtures({ log: () => {} });
-  const { context, page } = await openArea(browser, base, A, { viewport: VIEW });
+  const { context, page } = await openArea(browser, base, A, { viewport: VIEW, init: [timeAnalyses] });
+  const cdp = await context.newCDPSession(page);
   try {
     await page.locator('input[type=file]').first().setInputFiles([F.noiseWav.file, F.cmp[0].file]);
     await idle(page, 90_000, (d) => /perf-cmp|noise-white/.test(d.active ?? ''));
@@ -188,24 +224,51 @@ async function waits(browser, base) {
     await page.evaluate(() => {
       const rec = { pending: new Set(), status: new Set(), rows: false };
       window.__cmpWaits = rec;
+      window.__cmpJobs = new Map();
       const look = () => {
         const p = document.querySelector('[data-testid=fft-compare-pending]');
         if (p) rec.pending.add(p.textContent.trim());
         const w = document.querySelector('[data-testid=fft-status-wait]');
         if (w) rec.status.add(w.textContent.trim());
         if (document.querySelector('[data-testid=fft-compare-row][data-state=pending]')) rec.rows = true;
-        if (!rec.stop) requestAnimationFrame(look);
       };
+      // Every DOM change is seen (a rAF loop misses what a slowed page shows between two frames).
+      rec.obs = new MutationObserver(look);
+      rec.obs.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
       look();
     });
-    await openCompareTab(page);
-    const s = await waitFor(page, () => allDone(3)(page), 120_000) || (await cmpState(page));
-    const rec = await page.evaluate(() => { window.__cmpWaits.stop = true; return { pending: [...window.__cmpWaits.pending], status: [...window.__cmpWaits.status], rows: window.__cmpWaits.rows }; });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+    let s;
+    try {
+      await openCompareTab(page);
+      s = await waitFor(page, () => allDone(3)(page), 120_000) || (await cmpState(page));
+    } finally {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }).catch(() => {});
+    }
+    const rec = await page.evaluate(() => {
+      const r = window.__cmpWaits;
+      r.obs.disconnect();
+      const jobs = [...window.__cmpJobs.values()].filter((j) => String(j.panel).startsWith('compare:')).map((j) => (j.to === null ? null : Math.round(j.to - j.from)));
+      window.__cmpJobs = null;
+      return { pending: [...r.pending], status: [...r.status], rows: r.rows, jobs };
+    });
     const named = rec.status.some((x) => /noise-white-10M\.wav|perf-cmp-1\.wav/.test(x));
-    check(A, "Compare's analyses show their wait: the status line names the record, the tab says how many are analysed and marks their rows",
-      named && rec.pending.some((x) => /^Analysing for Compare: [12] left…$/.test(x)) && rec.rows && s.rows.every((r) => r.done),
-      `status line: ${rec.status.join(' | ') || 'nothing'}; tab: ${rec.pending.join(' | ') || 'nothing'}; pending rows seen ${rec.rows}; then ${fmt(s)}`);
+    const tab = rec.pending.some((x) => /^Analysing for Compare: [12] left…$/.test(x)) && rec.rows && s.rows.every((r) => r.done);
+    const spans = rec.jobs.filter((x) => x !== null);
+    const ms = spans.length ? Math.max(...spans) : 0;
+    const detail = `${rec.jobs.length} analyses ran ${rec.jobs.map((x) => (x === null ? 'unanswered' : `${x} ms`)).join(', ') || 'none'} (20x CPU); status line: ${rec.status.join(' | ') || 'nothing'}; tab: ${rec.pending.join(' | ') || 'nothing'}; pending rows seen ${rec.rows}; then ${fmt(s)}`;
+    const ok = rec.jobs.length === 2 && spans.length === 2 && tab;
+    if (ms >= 250) {
+      check(A, "Compare's analyses show their wait: the status line names the record, the tab says how many are analysed and marks their rows", ok && named, detail);
+    } else if (ms < 140) {
+      check(A, "Compare's analyses under 140 ms show no wait on the status line (SHOW_AFTER_MS); the tab says how many are analysed and marks their rows", ok && rec.status.length === 0, detail);
+      note(A, "Compare's analyses ran too briefly, even at 20x CPU, to check that the status line names the record", detail);
+    } else {
+      check(A, "Compare's analyses' wait: the tab says how many are analysed and marks their rows", ok, detail);
+      note(A, "Compare's longest analysis ran 140 to 250 ms, within the page timer's slack: the status line may or may not name it", detail);
+    }
   } finally {
+    await cdp.detach().catch(() => {});
     await closeArea(A, context, page);
   }
 }
