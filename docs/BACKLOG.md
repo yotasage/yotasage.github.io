@@ -21,9 +21,9 @@ done the row is removed and recorded there too.
 | [backlog/em-sim-2.md](backlog/em-sim-2.md) | EM simulation (BL69–BL134, incl. phase 2) | 56 |
 | [backlog/pcb-viewer.md](backlog/pcb-viewer.md) | PCB viewer | 29 |
 | [backlog/smith-chart.md](backlog/smith-chart.md) | Smith chart | 20 |
-| [backlog/other.md](backlog/other.md) | Site, Resistor lookup, QR code reader/generator, serial monitor, other tools | 19 |
+| [backlog/other.md](backlog/other.md) | Site, Resistor lookup, QR code reader/generator, serial monitor, other tools | 21 |
 | [backlog/python.md](backlog/python.md) | Python playground | 2 |
 | [backlog/plotter.md](backlog/plotter.md) | Plotter & waveform viewer (BL210–BL222 scheduled into its plan; BL223, BL225, BL228–BL238; BL224 and BL227 done) | 9 |
 | [backlog/done.md](backlog/done.md) | Done, merged, and removed history | — |
 
-Total open items: **186**.
+Total open items: **188**.

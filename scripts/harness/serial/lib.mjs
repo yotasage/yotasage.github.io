@@ -188,13 +188,18 @@ export async function installFakeSerial(context, options = {}) {
   const script = fakeSerialScript(options.bundle ?? devicesBundle(), { ...(ports ? { ports } : {}), ...(options.sentLog ? { sentLog: true } : {}) });
   await context.addInitScript({ content: script });
   await context.route(workerGlob, async (route) => {
-    const response = await route.fetch();
-    const body = await response.text();
-    if (!body.includes(marker)) {
-      await route.fulfill({ response, body });
-      return;
+    // U3b: a request still in flight when its context closes is dropped ("Response has been disposed")
+    try {
+      const response = await route.fetch();
+      const body = await response.text();
+      if (!body.includes(marker)) {
+        await route.fulfill({ response, body });
+        return;
+      }
+      await route.fulfill({ response, body: `${script}\n${body}` });
+    } catch (e) {
+      if (!/disposed|closed|Target page/i.test(String(e?.message ?? e))) throw e;
     }
-    await route.fulfill({ response, body: `${script}\n${body}` });
   });
   return script;
 }

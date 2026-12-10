@@ -66,7 +66,7 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
     });
     v.onFreezeKey = () => onFrozenRef.current(!frozenRef.current);
     v.onCopyKey = () => copyRef.current('shown');
-    v.onContext = (x, y) => setMenu({ x, y, pick: !!v.valuePick(), times: v.timesShown, sel: v.hasSelection });
+    v.onContext = (x, y) => setMenu({ x, y, pick: v.picks && !!v.valuePick(), times: v.timesShown, sel: v.hasSelection });
     v.picks = true;
     viewRef.current = v;
     // The browser's own Copy (its menu) with the terminal focused copies the terminal's selection: at once when the page
@@ -134,7 +134,7 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
     if (!v) return;
     e.preventDefault();
     const b = logBtn.current && !logBtn.current.hidden ? logBtn.current.getBoundingClientRect() : sc.current!.getBoundingClientRect();
-    setMenu({ x: b.left + 8, y: b.top + 8, pick: !!v.valuePick(), times: v.timesShown, sel: v.hasSelection });
+    setMenu({ x: b.left + 8, y: b.top + 8, pick: v.picks && !!v.valuePick(), times: v.timesShown, sel: v.hasSelection });
   };
 
   const name = sources.find((s) => s.id === active)?.name ?? '';

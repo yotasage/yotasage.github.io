@@ -37,8 +37,7 @@ are), its shell, toolbar, Inspector anatomy, motion, states and phone layout ([d
   Each section's header folds it (U1a, D350); folded, Ports shows RX and TX of all ports and the open count, Loggers a
   writing light and the running count (D351).
 - **Logs view** (U3a, R17): over the Monitor, a compact file browser on the left (a tree by day, then logger, one line
-  a file with its state and size; the folder line) and the selected log on the right (details and Open, Download, Save
-  to folder, Delete; U3b's tabs); on a phone one pane at a time with “‹ All logs”.
+  a file with its state and size; the folder line) and a tabbed reader on the right (U3b): several logs open at once in the Monitor terminal's tab look, a preview tab in italics that the next press replaces; each tab's head has the name, state, “N lines · size”, Details (the facts), Keep open, Download, Save to folder and Delete, then the notes (being written with Reload, the newest lines kept) and the read's progress, then the find and filter bars and the terminal; on a phone one pane at a time with “‹ All logs”, the open logs in a picker.
 - **Centre:** the values strip (above), the terminal view, the send bar and the macro row. With several ports open, the
   terminal has tabs per port and an "All" tab that interleaves them by time with a coloured port mark; a split view
   (two ports side by side) is in the View menu.
@@ -64,7 +63,7 @@ are), its shell, toolbar, Inspector anatomy, motion, states and phone layout ([d
 | Colour rules | Inspector › Colours tab (no selection) | Colours on the toolbar opens the tab |
 | Macros | Inspector › Macro tab | the macro row's `+` and right-click |
 | The Inspector's tabs (which part shows) | the tab list at the right column's head (phone: the Inspector sheet's head) | each opening selects its tab: Connect, a port row, the status line's port chip (Port); the Loggers list, Log this value, Record, New logger, a tile's Edit the logger (Logger); a tile (Tile); Colours (Colours); the macro row's + and right-click (Macro) |
-| A saved log's Download, Save to folder, Delete, Open | Logs tab › the log's details | the tree's Delete key asks; "N logs · Open Logs" under Loggers opens the tab |
+| A saved log's lines, find, filters, copy, Download, Save to folder, Delete | Logs tab › the log's tab | the tree's Delete key asks; "N logs · Open Logs" under Loggers opens the tab; a file from disk (Save ▾ › Open a saved log…) still opens as a read-only Monitor tab (D467) |
 | Timestamps shown | Toolbar Time ▾ | — |
 
 The Guide tab names each control by its label and place; it is no home of any control (D484).

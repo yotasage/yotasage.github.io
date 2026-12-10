@@ -1,19 +1,42 @@
-// Opening a saved log (S5d3, D250–D253): a .txt, .log, .csv or .jsonl file from disk, or a file from Logs, becomes a
-// read-only tab of its own. The worker reads it in slices (lib/serial/worker/fileSource.ts) with each line's time from
-// the file (lib/serial/logfile.ts); the page shows the read as a wait with its share and time left from the bytes read,
-// then says how many lines came and how many had a time. Find, filters, selection, copy and "Log this value" work on
-// it as on any tab; the send bar is off (it is closed once read).
-import { useCallback, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+// Opening a saved log (S5d3, D250–D253): a .txt, .log, .csv or .jsonl file from disk becomes a read-only tab of its own
+// on the Monitor; find, filters, selection, copy and "Log this value" work on it as on any tab, and the send bar is off
+// (it is closed once read). U3b (D463): the same reader, without a Monitor tab, is the Logs view's (`logReader`): its
+// tabs are sources of their own that only the view draws. The reading itself (logRead.ts) is loaded on first use.
+import { useCallback, useRef, type Dispatch, type SetStateAction } from 'react';
 import type { SerialClient } from '../../lib/serial/client';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import type { SourceOptions } from '../../lib/serial/worker/protocol';
 import type { TFunc } from '../../lib/ui/i18n';
+import type * as LogReadModule from './logRead';
 import type { SourceEntry } from './types';
-import { lineCount } from './counts';
-import { waits } from './waits';
 
-/** The Logs view's "Open" (LogDetails.tsx, U3a) calls the page's opener through this (set while the page is mounted). */
-export const logOpener: { current: ((file: Blob, name: string, modified?: number) => void) | null } = { current: null };
+/** What a read gave: the source's mirror, its lines, whether the oldest were dropped past the scrollback, whether its
+ * lines have times; `stopped` when it was cancelled. */
+export interface LogRead {
+  client: SerialClient;
+  mirror: SourceMirror;
+  lines: number;
+  cut: boolean;
+  timed: boolean;
+  stopped: boolean;
+  /** The scrollback's line limit it was read under. */
+  max: number;
+}
+
+export interface ReadHooks {
+  /** The mirror, as soon as the source is opened (before its lines come). */
+  onMirror?: (c: SerialClient, m: SourceMirror) => void;
+  /** Bytes read of the file's size, about ten times a second. */
+  onProgress?: (done: number, of: number) => void;
+}
+
+/** U3b (D463): the Logs view's way to the page's reader (set while the page is mounted). */
+export const logReader: {
+  current: {
+    read: (id: string, file: Blob, name: string, modified: number | undefined, hooks: ReadHooks) => Promise<LogRead>;
+    stop: (id: string) => void;
+  } | null;
+} = { current: null };
 
 export interface LogFileDeps {
   t: TFunc;
@@ -26,7 +49,9 @@ export interface LogFileDeps {
   limits: () => NonNullable<SourceOptions['limits']>;
 }
 
-const POLL_MS = 100;
+const load = () =>
+  // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
+  import('./logRead') as Promise<typeof LogReadModule>;
 
 export function useLogFile(d: LogFileDeps) {
   const dRef = useRef(d);
@@ -34,61 +59,11 @@ export function useLogFile(d: LogFileDeps) {
   const seq = useRef(0);
   const reading = useRef(new Map<string, () => void>());
 
-  const open = useCallback(async (file: Blob, name: string, modified?: number): Promise<string | null> => {
-    const D = dRef.current;
-    if (file.size === 0) {
-      D.say(D.t('serialFiles.empty', { name }), 'error');
-      return null;
-    }
-    const id = `file-${++seq.current}-${Date.now().toString(36)}`;
-    D.begin({ id, name, kind: 'file', file: name, settings: D.t('serialFiles.readOnly') });
-    let stop = false;
-    const w = waits.begin({ kind: 'files.read', name }, { cancel: () => { stop = true; void dRef.current.getClient().then((c) => c.closeSource(id)).catch(() => undefined); } });
-    reading.current.set(id, () => { stop = true; });
-    try {
-      const c = await D.getClient();
-      const m = c.mirror(id);
-      D.setMirrors((ms) => ({ ...ms, [id]: m }));
-      const limits = D.limits();
-      const st = await new Promise<string>((resolve, reject) => {
-        let off = () => undefined as void;
-        const timer = window.setInterval(() => {
-          const rx = m.counters?.rxBytes ?? 0;
-          w.progress(Math.min(1, rx / file.size), { n: rx, of: file.size, unit: 'bytes' });
-          if (stop) finish('closed');
-        }, POLL_MS);
-        const finish = (k: string) => {
-          window.clearInterval(timer);
-          off();
-          resolve(k);
-        };
-        off = c.on('state', (sid, s) => {
-          if (sid === id && (s.kind === 'closed' || s.kind === 'failed')) finish(s.kind === 'failed' ? `failed:${s.message}` : 'closed');
-        });
-        c.openSource(id, { kind: 'file', file, name, modified }, { limits, line: { lineEnd: 'lf', pauseMs: 0, clearSeparator: false } }).catch((e: unknown) => {
-          window.clearInterval(timer);
-          off();
-          reject(e);
-        });
-      });
-      if (st.startsWith('failed:')) throw new Error(st.slice(7));
-      if (!stop) {
-        await new Promise((r) => window.setTimeout(r, POLL_MS));
-        const lines = m.end - m.first;
-        const timed = lines > 0 && m.has(m.end - 1) && m.time(m.end - 1) === m.time(m.end - 1);
-        if (m.first > 0) D.say(D.t('serialFiles.cut', { name, n: lines.toLocaleString(), max: limits.lines?.toLocaleString() ?? '' }));
-        else D.say(D.t(timed ? 'serialFiles.opened' : 'serialFiles.openedNoTimes', { name, lines: lineCount(D.t, lines) }));
-      }
-      return id;
-    } catch (e) {
-      D.failed(id, name, e);
-      return null;
-    } finally {
-      reading.current.delete(id);
-      w.end();
-    }
-  }, []);
+  const read = useCallback(async (id: string, file: Blob, name: string, modified: number | undefined, hooks: ReadHooks) =>
+    (await load()).readLog(dRef.current, reading.current, id, file, name, modified, hooks), []);
+  const open = useCallback(async (file: Blob, name: string, modified?: number) =>
+    (await load()).openFile(dRef.current, reading.current, `file-${++seq.current}-${Date.now().toString(36)}`, file, name, modified), []);
 
-  logOpener.current = (file, name, modified) => void open(file, name, modified);
+  logReader.current = { read, stop: (id) => reading.current.get(id)?.() };
   return { open };
 }

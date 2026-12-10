@@ -7,7 +7,7 @@ import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { record, ROOT } from './lib.mjs';
 import { openArea, pct, shot, startFrames, stopFrames, waitFor } from './ui-lib.mjs';
-import { logAct, openLogs, toMonitor } from './ui-u3a.mjs';
+import { openLogs, toMonitor } from './ui-u3a.mjs';
 
 const G = 'files';
 const LAB = 'dev-lab-board';
@@ -124,18 +124,17 @@ export async function runFiles(browser, base, bundle) {
     await page.waitForTimeout(6000);
     await page.evaluate(() => window.__serialLoggers.api.stop('csv1'));
     await waitFor(page, () => page.evaluate(() => window.__serialLogs.api.rows.some((r) => r.entry.logger === 'csvlog' && r.status !== 'writing')), 8000);
-    // U3a: Open is the Logs tab's, with the selected log's details; it brings the Monitor back with the log's tab
+    // U3b (D460, D467): a press in the Logs tab reads the log into a tab of the view (a source `log-…`)
     await openLogs(page);
     const rowSel = '[data-testid=serial-log-row]:has-text("csvlog"):not([data-status=writing])';
     if (!(await page.isVisible(rowSel))) {
-      await toMonitor(page);
-      await page.evaluate(() => { const r = window.__serialLogs.api.rows.find((x) => x.entry.logger === 'csvlog'); return window.__serialLogs.api.openInTab(r); });
-    } else {
-      await page.click(rowSel);
-      await logAct(page, 'openrow');
+      await page.evaluate(() => {
+        for (const el of document.querySelectorAll('[data-testid=serial-view-logs] [role=treeitem][aria-expanded=false]')) el.click();
+      });
     }
+    await page.click(rowSel);
     const fileId = await waitFor(page, () => page.evaluate(() => {
-      const m = [...window.__serial.client.mirrors.entries()].find(([k, v]) => k.startsWith('file-') && v.state.kind === 'closed' && v.end > 3);
+      const m = [...window.__serial.client.mirrors.entries()].find(([k, v]) => k.startsWith('log-') && v.state.kind === 'closed' && v.end > 3);
       return m ? m[0] : false;
     }), 15000);
     const cmp = await page.evaluate(([fid, lab]) => {
@@ -164,6 +163,7 @@ export async function runFiles(browser, base, bundle) {
     record(G, 'a logger\'s own CSV opened from Logs has its times (each row against the store\'s line, ≤ 50 ms)',
       !!fileId && cmp.rows >= 3 && cmp.untimed === 0 && cmp.matched >= cmp.rows * 0.9 && cmp.worst <= 50,
       `${cmp.rows} rows, ${cmp.matched} matched to the lab tab, worst |Δt| ${cmp.worst.toFixed(1)} ms, ${cmp.untimed} without a time; "${(await message(page)).slice(0, 60)}"`);
+    await toMonitor(page);
 
     // 3. A 50 MB log from disk: progress, no long frame, find in it, Log this value on it.
     const big = bigLog(50);

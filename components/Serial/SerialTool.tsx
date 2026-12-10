@@ -394,7 +394,7 @@ export default function SerialTool() {
     <SerialShell
       t={t}
       layout={L}
-      view={L.view === 'logs' ? <LogsView t={t} lo={lo} onView={setWs} /> : L.view === 'guide' ? <SerialViewPanel t={t} view="guide" onKeys={keys.show} /> : null}
+      view={L.view === 'logs' ? <LogsView t={t} lo={lo} onView={setWs} rd={rd} wrap={wrap} /> : L.view === 'guide' ? <SerialViewPanel t={t} view="guide" onKeys={keys.show} /> : null}
       titleBar={<><SerialTitleBar name={named?.name} start={{ shown: L.view === 'monitor' && startShown, onStart }} view={L.view} onView={setWs} keys={{ open: keys.open, onOpen: keys.show }} /><SerialNote />{keys.open && <KeyMap t={t} onClose={keys.close} />}</>}
       toolbar={
         <SerialToolbar

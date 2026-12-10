@@ -136,7 +136,7 @@ export async function u3aLogs(browser, base, bundle) {
     const size = (await page.textContent('[data-testid=serial-logview-size]'))?.trim();
     const lines = (await page.textContent('[data-testid=serial-logview-lines]'))?.trim();
     const sel = await page.getAttribute(`[data-testid=serial-log-row][data-row="${S}/j000005"]`, 'aria-selected');
-    record(G, 'U3a: a press on a file shows its details (name, logger, format, size, lines, state, where, started, ended, visit) with Open, Download, Save to folder and Delete',
+    record(G, 'U3a: a press on a file shows its details (name, logger, format, size, lines, state, where, started, ended, visit) with Download, Save to folder and Delete',
       name === e5.name && size === `${e5.bytes} B` && lines === '7' && /CSV/.test(det) && /In this browser/.test(det) && /earlier visit/.test(det) && /temp \(no longer a logger\)/.test(det) && sel === 'true' && (await page.locator(`${DET} button`).count()) >= 4,
       `${name}; ${size}; ${lines} lines; selected ${sel}; "${det.replace(/\s+/g, ' ').slice(0, 160)}"`);
     await shot(page, 'u3a-logs-1440-details');
@@ -232,22 +232,13 @@ export async function u3aLogs(browser, base, bundle) {
       window.__u3aObs.disconnect();
       return window.__u3aMut;
     });
-    const offOpen = await page.isDisabled(`${DET} [data-testid=serial-log-openrow]`);
     const offDel = await page.isDisabled(`${DET} [data-testid=serial-log-delete]`);
     const distinct = new Set(seen).size;
-    record(G, 'U3a: while a logger writes, its file\'s size grows in its own row and in the details (Open and Delete off) and nothing else in the tree changes',
-      distinct >= 3 && mut.own > 0 && mut.other === 0 && !!detSize && offOpen && offDel,
-      `sizes ${seen.join(' → ')}; details ${detSize}; changes in the row ${mut.own}, elsewhere ${mut.other}; Open off ${offOpen}, Delete off ${offDel}`);
+    record(G, 'U3a: while a logger writes, its file\'s size grows in its own row and in the details (Delete off) and nothing else in the tree changes',
+      distinct >= 3 && mut.own > 0 && mut.other === 0 && !!detSize && offDel,
+      `sizes ${seen.join(' → ')}; details ${detSize}; changes in the row ${mut.own}, elsewhere ${mut.other}; Delete off ${offDel}`);
     await shot(page, 'u3a-logs-1440-writing');
-
-    // 8. Open: the log as a read-only tab on the Monitor
-    await pickLog(page, 'j000005', S);
-    await logAct(page, 'openrow');
-    const opened = await waitFor(page, () => page.evaluate(() => {
-      const m = [...window.__serial.client.mirrors.entries()].find(([k2, v]) => k2.startsWith('file-') && v.state.kind === 'closed' && v.end >= 7);
-      return !!m && !document.querySelector('[data-testid=serial-view-logs]');
-    }), 10000);
-    record(G, 'U3a: Open in the Logs view opens the log as a read-only tab on the Monitor', !!opened, `opened on the Monitor ${!!opened}`);
+    // 8. (U3b, D467: Open on the Monitor left the Logs view; the view's own tabs are ui-u3b.mjs's rows)
   } finally {
     await context.close();
   }

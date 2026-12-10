@@ -15,7 +15,6 @@ import { logRows, type LogRow } from '../../lib/serial/page/logs';
 import type { StorageEvent } from '../../lib/serial/worker/protocol';
 import type { TFunc } from '../../lib/ui/i18n';
 import type { WaitHandle } from '../../lib/waits/registry';
-import { logOpener } from './useLogFile';
 import { waits } from './waits';
 
 type RecoverModule = typeof import('../../lib/serial/logger/recover');
@@ -342,19 +341,16 @@ export function useLogs(d: LogsDeps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bump, clientRef, past]);
 
-  /** S5d3: a closed file opened in a read-only tab (what was kept, up to its last whole record). */
-  const openInTab = useCallback(async (r: LogRow) => {
-    try {
-      const file = await journalFile(r.session, r.entry.id);
-      logOpener.current?.(file.slice(0, await keptLength(file, r.entry.format)), r.entry.name, r.end || r.start);
-    } catch (e) {
-      sayRef.current(tRef.current('serialFiles.failed', { name: r.entry.name, message: errText(e) }), 'error');
-    }
+  /** U3b (D463): what was kept of a closed file, up to its last whole record (the Logs view's tabs read it; S5d3 opened
+   * it as a Monitor tab). */
+  const kept = useCallback(async (r: LogRow): Promise<Blob> => {
+    const file = await journalFile(r.session, r.entry.id);
+    return file.slice(0, await keptLength(file, r.entry.format));
   }, []);
 
   const api = useMemo(() => ({
-    canPick, folder, note, rows, scanned, checked, choose, reconnect, forget, scan, download, save, remove, openInTab, clearNote: () => setNote(null),
-  }), [canPick, folder, note, rows, scanned, checked, choose, reconnect, forget, scan, download, save, remove, openInTab]);
+    canPick, folder, note, rows, scanned, checked, choose, reconnect, forget, scan, download, save, remove, kept, clearNote: () => setNote(null),
+  }), [canPick, folder, note, rows, scanned, checked, choose, reconnect, forget, scan, download, save, remove, kept]);
 
   // The harness's handle: the list, this session's entries, and a folder handed over without the picker (an OPFS
   // stand-in where the native dialog cannot be driven).

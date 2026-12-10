@@ -1,8 +1,8 @@
-// The Logs view's right side (U3a, R17, D426): the selected log's details (name, logger, port, format, size, lines,
-// state, where it is saved, start and end, which visit) and the actions that stay with the file (Open as a read-only
-// tab on the Monitor, Download, Save to folder, Delete, which asks). U3b puts its tabbed reader in this place: LogsView
-// renders `LogPane` (this file's default) with `LogPaneProps`; LogFileActions and LiveCounts are for its tabs' heads.
-import { type Ref, useSyncExternalStore } from 'react';
+// A saved log's details and the actions that stay with the file (U3a, R17, D421; U3b, D466): the facts (name, logger,
+// port, format, size, lines, state, where it is saved, start and end, which visit), shown by the Details toggle in a
+// Logs view tab's head (LogTabs.tsx), and Download, Save to folder and Delete (which asks), each off with its reason.
+// A file being written follows its logger's counters (LiveCounts, the only part that re-renders with them).
+import { useSyncExternalStore } from 'react';
 import { openCounts } from '../../lib/serial/page/logTree';
 import { rowActions, type LogRow } from '../../lib/serial/page/logs';
 import type { TFunc } from '../../lib/ui/i18n';
@@ -37,22 +37,16 @@ export interface LogFileActionsProps {
   t: TFunc;
   lo: Loggers;
   row: LogRow;
-  onOpen: (row: LogRow) => void;
   onAsk: (row: LogRow) => void;
 }
 
-/** Open, Download, Save to folder (where a folder can be picked) and Delete (asks), each off with its reason. */
-export function LogFileActions({ t, lo, row, onOpen, onAsk }: LogFileActionsProps) {
+/** Download, Save to folder (where a folder can be picked) and Delete (asks), each off with its reason. */
+export function LogFileActions({ t, lo, row, onAsk }: LogFileActionsProps) {
   const L = lo.logs;
   const a = rowActions(row, L.canPick);
-  const writing = row.status === 'writing';
-  const raw = row.entry.format === 'raw';
   return (
-    <div className={v.acts} data-testid="serial-logview-acts">
-      <button type="button" className={lg.act} data-primary="" disabled={writing || raw} onClick={() => onOpen(row)} title={t(writing ? 'serialLogView.openWriting' : raw ? 'serialLogView.openRaw' : 'serialLogView.openTitle')} data-testid="serial-log-openrow">
-        {t('serialLogView.open')}
-      </button>
-      <button type="button" className={lg.act} disabled={!a.download} onClick={() => void L.download(row)} title={t('serialLogView.downloadTitle')} data-testid="serial-log-download">
+    <>
+      <button type="button" className={lg.act} disabled={!a.download} onClick={() => void L.download(row)} title={t(row.status === 'writing' ? 'serialLogView.downloadWriting' : 'serialLogView.downloadTitle')} data-testid="serial-log-download">
         {t('serialLogView.download')}
       </button>
       {L.canPick && (
@@ -63,17 +57,8 @@ export function LogFileActions({ t, lo, row, onOpen, onAsk }: LogFileActionsProp
       <button type="button" className={lg.act} disabled={!a.remove} onClick={() => onAsk(row)} title={a.remove ? t('serialLogView.deleteTitle') : t('serialLogView.deleteOpen')} data-testid="serial-log-delete">
         {t('serialLogView.delete')}
       </button>
-    </div>
+    </>
   );
-}
-
-export interface LogPaneProps extends Omit<LogFileActionsProps, 'row'> {
-  /** The selected log, or null. */
-  row: LogRow | null;
-  /** The phone's way back to the browser (hidden above 768 px). */
-  onBack: () => void;
-  /** Takes the focus when the pane replaces the browser on a phone. */
-  headRef: Ref<HTMLHeadingElement>;
 }
 
 function whereText(t: TFunc, r: LogRow): string {
@@ -83,52 +68,40 @@ function whereText(t: TFunc, r: LogRow): string {
   return t(`serialLogs.where.${r.entry.dest === 'folder' ? 'folder' : r.entry.dest === 'download' ? 'download' : 'browser'}`);
 }
 
-/** The right side: the selected log's details and actions, or a line saying to choose one. */
-export default function LogPane({ t, lo, row, onOpen, onAsk, onBack, headRef }: LogPaneProps) {
-  if (!row) {
-    return (
-      <p className={v.empty} data-testid="serial-logview-empty">
-        {t('serialLogView.pick')}
-      </p>
-    );
-  }
+/** The file's name as shown (a folder log's name in the folder). */
+export const rowName = (r: LogRow): string => (r.status === 'folder' && r.entry.target ? r.entry.target : r.entry.name);
+
+/** The log's facts as a definition list (U3a's details). */
+export function LogFacts({ t, lo, row }: { t: TFunc; lo: Loggers; row: LogRow }) {
   const e = row.entry;
   const logger = lo.list.find((x) => x.spec.name === e.logger);
-  const name = row.status === 'folder' && e.target ? e.target : e.name;
   const fmt = e.format === 'json' ? 'JSON' : e.format.toUpperCase();
   return (
-    <div data-testid="serial-logview-details" data-key={row.key} data-status={row.status}>
-      <button type="button" className={`${lg.act} ${v.back}`} onClick={onBack} data-testid="serial-logview-back">
-        ‹ {t('serialLogView.back')}
-      </button>
-      <h3 ref={headRef} className={v.detailHead} tabIndex={-1} data-testid="serial-logview-name">{name}</h3>
-      <dl className={v.facts}>
-        <dt>{t('serialLogView.d.logger')}</dt>
-        <dd data-testid="serial-logview-logger">{logger ? e.logger : t('serialLogView.d.noLogger', { name: e.logger })}</dd>
-        {logger && (
-          <>
-            <dt>{t('serialLogView.d.port')}</dt>
-            <dd>{portLabel(t, logger)}</dd>
-          </>
-        )}
-        <dt>{t('serialLogView.d.format')}</dt>
-        <dd>{fmt}</dd>
-        <dt>{t('serialLogView.d.size')}</dt>
-        <dd data-testid="serial-logview-size">{row.status === 'writing' ? <LiveCounts live={lo.live} row={row} /> : formatBytes(row.size)}</dd>
-        <dt>{t('serialLogView.d.lines')}</dt>
-        <dd data-testid="serial-logview-lines">{row.status === 'writing' ? <LiveCounts live={lo.live} row={row} lines /> : e.records.toLocaleString()}</dd>
-        <dt>{t('serialLogView.d.state')}</dt>
-        <dd><span className={v.chip} data-status={row.status}>{t(`serialLogView.status.${row.status}`)}</span></dd>
-        <dt>{t('serialLogView.d.where')}</dt>
-        <dd>{whereText(t, row)}</dd>
-        <dt>{t('serialLogView.d.started')}</dt>
-        <dd>{stampText(row.start)}</dd>
-        <dt>{t('serialLogView.d.ended')}</dt>
-        <dd>{row.end ? stampText(row.end) : row.status === 'writing' ? t('serialLogView.d.open') : '—'}</dd>
-        <dt>{t('serialLogView.d.visit')}</dt>
-        <dd>{row.live ? t('serialLogView.thisVisit') : t('serialLogView.earlier')}</dd>
-      </dl>
-      <LogFileActions t={t} lo={lo} row={row} onOpen={onOpen} onAsk={onAsk} />
-    </div>
+    <dl className={v.facts}>
+      <dt>{t('serialLogView.d.logger')}</dt>
+      <dd data-testid="serial-logview-logger">{logger ? e.logger : t('serialLogView.d.noLogger', { name: e.logger })}</dd>
+      {logger && (
+        <>
+          <dt>{t('serialLogView.d.port')}</dt>
+          <dd>{portLabel(t, logger)}</dd>
+        </>
+      )}
+      <dt>{t('serialLogView.d.format')}</dt>
+      <dd>{fmt}</dd>
+      <dt>{t('serialLogView.d.size')}</dt>
+      <dd data-testid="serial-logview-size">{row.status === 'writing' ? <LiveCounts live={lo.live} row={row} /> : formatBytes(row.size)}</dd>
+      <dt>{t('serialLogView.d.lines')}</dt>
+      <dd data-testid="serial-logview-lines">{row.status === 'writing' ? <LiveCounts live={lo.live} row={row} lines /> : e.records.toLocaleString()}</dd>
+      <dt>{t('serialLogView.d.state')}</dt>
+      <dd><span className={v.chip} data-status={row.status}>{t(`serialLogView.status.${row.status}`)}</span></dd>
+      <dt>{t('serialLogView.d.where')}</dt>
+      <dd>{whereText(t, row)}</dd>
+      <dt>{t('serialLogView.d.started')}</dt>
+      <dd>{stampText(row.start)}</dd>
+      <dt>{t('serialLogView.d.ended')}</dt>
+      <dd>{row.end ? stampText(row.end) : row.status === 'writing' ? t('serialLogView.d.open') : '—'}</dd>
+      <dt>{t('serialLogView.d.visit')}</dt>
+      <dd>{row.live ? t('serialLogView.thisVisit') : t('serialLogView.earlier')}</dd>
+    </dl>
   );
 }

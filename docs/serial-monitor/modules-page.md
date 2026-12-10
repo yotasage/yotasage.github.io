@@ -98,8 +98,7 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   [check-bjs.mjs](../../scripts/harness/serial/check-bjs.mjs) (area `bjs`, `measureBjs`, `checkBjs`, `B_JS_KB`).
 - S5d3, links, storage and saved logs: `useSession.ts` gains `openLink`, `copyLink`, `trialReview` (a file and a link
   share the session's checks), the `#cfg=` hash on load and on `hashchange`, cleared when the review closes;
-  `SessionUi.tsx`'s `SaveMenu` gains Copy settings link and Open a saved log…; `useLogFile.ts` (`useLogFile().open`,
-  `logOpener`); `useLogs.ts` gains `openInTab` and registers the storage manager's hook (`setKeptHook`);
+  `SessionUi.tsx`'s `SaveMenu` gains Copy settings link and Open a saved log…; `useLogFile.ts` (`useLogFile().open`; since U3b the reading is `logRead.ts`); `useLogs.ts` gains `openInTab` (since U3b `kept`) and registers the storage manager's hook (`setKeptHook`);
   `LogsPanel.tsx` rows gain Open; `types.ts` `SourceEntry.kind` `'file'`; `SerialWait.tsx` `files.read`;
   `components/UI/StorageExtras.tsx` in `SettingsModal.tsx`'s Data tab; `lib/ui/storageExtras.ts` (`EXTRA_STORES`,
   `ExtraStore`, `ExtraStoreView`); `lib/ui/storageManager.ts` groups `serial.`; words `lib/ui/i18n/serialFiles.ts` + `serialFilesNb.ts` and
@@ -186,13 +185,17 @@ Key map and the Inspector’s reading sections (S6d2):
 - `useLoggers.ts`: `Draft.ask`, New logger and Record with no port, the move in `saveDraft` (one undo entry, `serialLoggers.undo.move`), `sources` and `profiles` on its API. `LoggersPanel.tsx`: + and Record on with no port.
 - Harness `ui-u2b.mjs` (`u2bLoggers`, area `loggers`).
 
-## The Logs view (U3a)
+## The Logs view (U3a, U3b)
 
-- `LogsView.tsx` (lazy part `LogsView`: the browser with the folder line and the tree `serial-logs-list` of `TreeRow`s, `serial-logtree-day`, `serial-logtree-logger`, `serial-log-row` with `data-row` = `<session>/<journal id>`; the delete question `serial-logdel-*`; module memory `kept`, D425) and `LogDetails.tsx` (`LogPane`, the right side's slot for U3b, `serial-logview-details`; `LogFileActions`; `LiveCounts`, `useRowCounts`, `stampText`); D420–D429.
+- `LogsView.tsx` (lazy part `LogsView`: the browser with the folder line and the tree `serial-logs-list` of `TreeRow`s, `serial-logtree-day`, `serial-logtree-logger`, `serial-log-row` with `data-row` = `<session>/<journal id>`; the delete question `serial-logdel-*`; module memory `kept`, D425) and `LogDetails.tsx` (`LogFacts`, `LogFileActions`, `rowName`, `LiveCounts`, `useRowCounts`, `stampText`); D420–D429.
 - lib `page/logTree.ts` (`logTree`, `visibleItems`, `treeMove`, `afterRemove`, `openCounts`, `dayOf`, `fileKey`; test `logTree.test.ts`).
 - `LoggersPanel.tsx` takes `onLogs` (the line `serial-logs-open`) and shows `ReconnectBar` under its section; `LogsPanel.tsx` is gone; `SerialViews.tsx` is the Guide's only.
 - Words `serialLogView.ts` + `serialLogViewNb.ts` (`lib/ui/i18nRegister/serialLogView.ts`); `serialLogs.open*` in serialLogs.ts. Styles `SerialLogView.module.css`; SerialLoggers.module.css `.logsLink`.
 - Harness `ui-u3a.mjs` (`u3aLogs` in area logs, `u3aPhone` in area phone; `openLogs`, `toMonitor`, `pickLog`, `logAct`, `seedFive`).
+- U3b, the tabbed reader (D460–D469): `LogTabs.tsx` (the tab strip `serial-logtab` / `serial-logtab-close`, the panel `serial-logtab-body` with the head `serial-logview-details` (`data-key`, `data-status`, `data-phase`), the phone's picker `serial-logtab-pick`, Details `serial-logtab-facts`, Keep open, the notes `serial-logtab-writing` / `-stopped` / `-cut` / `-failed` / `-note`, Reload `serial-logtab-reload`, the progress `serial-logtab-progress`, the Monitor's FindBar, FilterBar and Terminal), `logViewer.ts` (the tabs' store outside React: `viewer`, `openLog`, `reloadLog`, `keepLog`, `showLog`, `closeLog`, `stopLog`, `setFilters`, `setTop`, `setDetails`, `TabRun`; sources `log-<n>-<t>`), `useLogReading.ts` (find and filters of the shown tab as `FindHost & FilterHost`), `logRead.ts` (`readLog`, `openFile`: S5d3's reader, loaded on first use by `useLogFile.ts`, which keeps `logReader` and `open`).
+- lib `page/logTabs.ts` (`openTab`, `keepTab`, `showTab`, `sizeTab`, `closeTab`, `tabMove`, `MAX_TABS`, `MAX_BYTES`; test `logTabs.test.ts`); lib `worker/openRead.ts` (a log being written: `openReadHello` posted by `spawn.ts` to each new worker, `readOpen`, `canReadOpen`; `serveOpenRead`, `copyOpen` in `serial.worker.ts`; BL612).
+- `useLogs.ts` `kept(row)` (was `openInTab`); `FindBar.tsx` exports `FindHost`, `FilterHost`; `Terminal.tsx`'s menu offers "Log this value" only where the view's `picks` is on; `LogsView.tsx` takes `rd`, `wrap`.
+- Harness `ui-u3b.mjs` (`u3bLogs` in area logs, `u3bPhone` in area phone).
 
 ## DTR, RTS and Pause on the port rows (U4a)
 

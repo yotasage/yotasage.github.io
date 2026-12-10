@@ -66,8 +66,11 @@ logger writes.
 - **Firefox** has no folder picker: a logger keeps its lines in the browser and downloads each finished file (when it
   starts a new file and when it stops).
 - The **Logs** tab in the title bar lists the logs kept in this browser, from this visit and earlier ones, by day and
-  logger; press one to see it, with **Open**, **Download**, **Save to folder** and **Delete** (which asks). On the
-  Monitor, the Loggers section ends with a link to it.
+  logger. A click shows a log on the right in a preview tab, which the next click replaces; a double-click or **Keep
+  open** keeps it in a tab of its own, so several logs can be read side by side. In a tab, **Ctrl+F** finds,
+  **Ctrl+Shift+F** filters, **Ctrl+A** and **Ctrl+C** copy; **Details** shows where it is saved and its times, with
+  **Download**, **Save to folder** and **Delete** (which asks). A log still being written shows its lines up to when
+  it was opened; **Reload** brings the rest. On the Monitor, the Loggers section ends with a link to the tab.
 - While a logger runs, the screen is kept awake (the status line has a chip to let it sleep) and the page asks before
   you leave it.
 - If a tab is closed or crashes while logging, the next visit offers the logs it left once: a folder logger's file is

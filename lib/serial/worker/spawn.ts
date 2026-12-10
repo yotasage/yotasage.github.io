@@ -4,11 +4,16 @@
 
 import { SerialClient, type ClientOptions } from '../client';
 import type { SerialCore } from './core';
+import { openReadHello } from './openRead';
 import { RegexTrial, type TrialOptions, type TrialResult } from './trialClient';
 
 export function spawnSerialWorker(): Worker {
   // @ts-expect-error -- tsconfig uses module: node16 which flags import.meta.url; Next.js bundles module workers
-  return new Worker(new URL('./serial.worker.ts', import.meta.url), { type: 'module' });
+  const w: Worker = new Worker(new URL('./serial.worker.ts', import.meta.url), { type: 'module' });
+  // U3b (D465): the channel over which the Logs view reads a log its logger still writes (openRead.ts), posted first
+  const { hello, transfer } = openReadHello();
+  w.postMessage(hello, transfer);
+  return w;
 }
 
 /** The regex trial's throwaway worker (D113). */

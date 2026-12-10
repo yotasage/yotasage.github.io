@@ -7,9 +7,14 @@ import { newFilterId, type FilterSpec } from '../../lib/serial/page/readingSetti
 import css from '../../styles/SerialSend.module.css';
 import type { Reading } from './useReading';
 
+/** What the find bar reads: the Monitor's Reading, or a Logs view tab's (U3b, useLogReading.ts). */
+export type FindHost = Pick<Reading, 't' | 'find' | 'setFind' | 'findInfo' | 'findNext' | 'closeFind' | 'findFocus'>;
+/** What the filter bar reads (its undo history only seals a typed run). */
+export type FilterHost = Pick<Reading, 't' | 'filterList' | 'filterInfo' | 'active' | 'filterOpen' | 'setFilterOpen' | 'setFilters'> & { history: { seal(): void } };
+
 const pctText = (x: number) => `${Math.floor(x * 100)} %`;
 
-export function FindBar({ rd }: { rd: Reading }) {
+export function FindBar({ rd }: { rd: FindHost }) {
   const { t, find, setFind, findInfo: fi } = rd;
   const field = useRef<HTMLInputElement | null>(null);
   // U1b (D388): mounted only while open (a part loaded on first use, lazy.tsx), so it takes the focus on mount; Ctrl+F
@@ -69,7 +74,7 @@ export function FindBar({ rd }: { rd: Reading }) {
   );
 }
 
-export function FilterBar({ rd }: { rd: Reading }) {
+export function FilterBar({ rd }: { rd: FilterHost }) {
   const { t, filterList: list, filterInfo: fi } = rd;
   if (!rd.active || (!rd.filterOpen && list.length === 0)) return null;
   const put = (id: string, patch: Partial<FilterSpec>, label: string) => rd.setFilters(list.map((f) => (f.id === id ? { ...f, ...patch } : f)), label);
@@ -109,7 +114,7 @@ export function FilterBar({ rd }: { rd: Reading }) {
                 if (e.key === 'Escape') {
                   e.preventDefault();
                   rd.setFilterOpen(false);
-                  document.querySelector<HTMLElement>('[data-testid=serial-scroller]')?.focus({ preventScroll: true });
+                  (e.currentTarget.closest('[data-testid=serial-logtab-body]') ?? document).querySelector<HTMLElement>('[data-testid=serial-scroller]')?.focus({ preventScroll: true });
                 }
               }}
               placeholder={t('serialSend.filter.placeholder')}

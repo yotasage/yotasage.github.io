@@ -1,11 +1,12 @@
 // The Logs tab's view (U3a, R17, R22, D420–D429): over the Monitor as the title bar's other views (D347), a compact file
 // browser on the left (the logs of this visit and of earlier ones as a tree by day, then logger, one line a file with
 // its state and size; the folder line with Choose, Stop using, Reconnect folder and Firefox's words) and the selected
-// log on the right (LogDetails.tsx's LogPane, U3b's tabbed reader's place). The tree follows the WAI-ARIA tree pattern
-// (one Tab stop, ↑ ↓ Home End, → ← to open, close and climb, Enter or a click selects, Delete asks); a file being
-// written grows in its own row only. On a phone one pane at a time: the browser, then the log with a way back. A part
-// loaded on first use (lazy.tsx `LogsView`) with its own words (serialLogView.ts, D332) and styles.
-import { type KeyboardEvent, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// logs on the right (U3b: LogTabs.tsx, several open at once, each in a tab). The tree follows the WAI-ARIA tree pattern
+// (one Tab stop, ↑ ↓ Home End, → ← to open, close and climb, Enter or a click previews the file in the reader, a
+// double-click keeps it open, Delete asks); the selected file is the shown tab's; a file being written grows in its own
+// row only. On a phone one pane at a time: the browser, then the log with a way back. A part loaded on first use
+// (lazy.tsx `LogsView`) with its own words (serialLogView.ts, D332) and styles.
+import { type KeyboardEvent, memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { SerialView } from '../../lib/serial/page/layoutExtras';
 import { afterRemove, dayOf, fileKey, logTree, treeMove, visibleItems, type TreeItem } from '../../lib/serial/page/logTree';
 import type { LogRow } from '../../lib/serial/page/logs';
@@ -15,13 +16,16 @@ import sv from '../../styles/Serial.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import v from '../../styles/SerialLogView.module.css';
 import pp from '../../styles/SerialPorts.module.css';
-import LogPane, { LiveCounts } from './LogDetails';
+import { LiveCounts } from './LogDetails';
+import LogTabs from './LogTabs';
+import { closeLog, openLog, viewer } from './logViewer';
 import { folderWanted, NoteText, ReconnectBar } from './LogsFolder';
 import { formatBytes } from './usePorts';
 import type { LoggerLive, Loggers } from './useLoggers';
+import type { Reading } from './useReading';
 
 /** What the view keeps while the visitor is on other tabs (the page's lifetime; D425). */
-const kept = { selected: null as string | null, focus: null as string | null, folded: new Set<string>(), pane: 'list' as 'list' | 'detail' };
+const kept = { focus: null as string | null, folded: new Set<string>(), pane: 'list' as 'list' | 'detail' };
 
 const phoneNow = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
 
@@ -36,10 +40,11 @@ interface RowProps {
   live: LoggerLive;
   setEl: (key: string, el: HTMLLIElement | null) => void;
   onPress: (item: TreeItem) => void;
+  onKeep: (item: TreeItem) => void;
 }
 
 /** One line of the tree; memo'd so a focus or selection change redraws two lines. */
-const TreeRow = memo(function TreeRow({ t, item, focused, selected, folded, dayText, colour, live, setEl, onPress }: RowProps) {
+const TreeRow = memo(function TreeRow({ t, item, focused, selected, folded, dayText, colour, live, setEl, onPress, onKeep }: RowProps) {
   const common = {
     ref: (el: HTMLLIElement | null) => setEl(item.key, el),
     role: 'treeitem',
@@ -49,6 +54,7 @@ const TreeRow = memo(function TreeRow({ t, item, focused, selected, folded, dayT
     tabIndex: focused ? 0 : -1,
     'data-key': item.key,
     onClick: () => onPress(item),
+    onDoubleClick: () => onKeep(item),
   } as const;
   if (item.kind === 'file') {
     const r = item.row;
@@ -72,9 +78,19 @@ const TreeRow = memo(function TreeRow({ t, item, focused, selected, folded, dayT
   );
 });
 
-export default function LogsView({ t, lo, onView }: { t: TFunc; lo: Loggers; onView: (view: SerialView) => void }) {
+export interface LogsViewProps {
+  t: TFunc;
+  lo: Loggers;
+  onView: (view: SerialView) => void;
+  /** U3b: the page's reading (its view settings, colour rules and messages) and whether lines wrap, for the tabs. */
+  rd: Reading;
+  wrap: boolean;
+}
+
+export default function LogsView({ t, lo, rd, wrap }: LogsViewProps) {
   const L = lo.logs;
-  const [selected, setSelectedState] = useState(kept.selected);
+  const vs = useSyncExternalStore(viewer.subscribe, viewer.get, viewer.get);
+  const selected = vs.list.active;
   const [focusKey, setFocusState] = useState(kept.focus);
   const [folded, setFoldedState] = useState(kept.folded);
   const [pane, setPaneState] = useState(kept.pane);
@@ -86,7 +102,6 @@ export default function LogsView({ t, lo, onView }: { t: TFunc; lo: Loggers; onV
   /** Where the focus goes after the next render: a tree item, the log's heading (a phone), or nowhere. */
   const want = useRef<'tree' | 'head' | null>(null);
 
-  const setSelected = (k: string | null) => setSelectedState((kept.selected = k));
   const setFocus = (k: string | null) => setFocusState((kept.focus = k));
   const setFolded = (s: Set<string>) => setFoldedState((kept.folded = s));
   const setPane = (p: 'list' | 'detail') => setPaneState((kept.pane = p));
@@ -122,10 +137,12 @@ export default function LogsView({ t, lo, onView }: { t: TFunc; lo: Loggers; onV
     else els.current.delete(key);
   }, []);
 
-  const select = (key: string) => {
+  const deps = useMemo(() => ({ kept: L.kept }), [L.kept]);
+  /** A press previews the file in the reader, a double-click keeps it open (D460). */
+  const select = (key: string, keep = false) => {
     const it = items.find((x) => x.key === key);
     if (!it || it.kind !== 'file') return;
-    setSelected(it.row.key);
+    openLog(it.row, keep, deps);
     setFocus(key);
     setPane('detail');
     want.current = phoneNow() ? 'head' : 'tree';
@@ -144,7 +161,10 @@ export default function LogsView({ t, lo, onView }: { t: TFunc; lo: Loggers; onV
   const remove = async (r: LogRow) => {
     const next = afterRemove(days, r.key);
     if (!(await L.remove(r))) return;
-    setSelected(next);
+    // D461: the deleted log's tab closes; the next file shows in its place
+    closeLog(r.key);
+    const nr = next ? L.rows.find((x) => x.key === next) : undefined;
+    if (nr) openLog(nr, false, deps);
     setFocus(next ? fileKey({ key: next }) : null);
     if (phoneNow()) setPane('list');
     want.current = 'tree';
@@ -153,6 +173,11 @@ export default function LogsView({ t, lo, onView }: { t: TFunc; lo: Loggers; onV
   const pressRef = useRef<(item: TreeItem) => void>(() => undefined);
   pressRef.current = (item) => (item.kind === 'file' ? select(item.key) : toggle(item.key));
   const onPress = useCallback((item: TreeItem) => pressRef.current(item), []);
+  const keepRef = useRef<(item: TreeItem) => void>(() => undefined);
+  keepRef.current = (item) => {
+    if (item.kind === 'file') select(item.key, true);
+  };
+  const onKeep = useCallback((item: TreeItem) => keepRef.current(item), []);
 
   const onKey = (ev: KeyboardEvent<HTMLUListElement>) => {
     if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
@@ -171,10 +196,6 @@ export default function LogsView({ t, lo, onView }: { t: TFunc; lo: Loggers; onV
     }
   };
 
-  const open = async (r: LogRow) => {
-    await L.openInTab(r);
-    onView('monitor');
-  };
   const back = () => {
     setPane('list');
     want.current = 'tree';
@@ -238,14 +259,14 @@ export default function LogsView({ t, lo, onView }: { t: TFunc; lo: Loggers; onV
                 live={lo.live}
                 setEl={setEl}
                 onPress={onPress}
+                onKeep={onKeep}
               />
             ))}
           </ul>
         )}
       </div>
-      {/* U3b: the tabbed reader takes this place (LogPaneProps). */}
       <div className={v.detail} data-testid="serial-logview-detail">
-        <LogPane t={t} lo={lo} row={row} onOpen={(r) => void open(r)} onAsk={ask} onBack={back} headRef={head} />
+        <LogTabs t={t} lo={lo} rd={rd} wrap={wrap} onAsk={ask} onBack={back} headRef={head} />
       </div>
       <dialog ref={dialog} className={pp.dialog} aria-labelledby="serial-logdel-title" data-testid="serial-logdel-dialog" onCancel={(ev) => { ev.preventDefault(); setConfirm(null); want.current = 'tree'; }}>
         <h2 id="serial-logdel-title" className={pp.dialogTitle}>{t('serialLogView.del.title', { name: confirm?.entry.name ?? '' })}</h2>

@@ -83,8 +83,13 @@ to a serial monitor.
   "Reconnect folder" (D10); lines wait in the journal meanwhile.
 - A logger can be duplicated, paused, renamed; deleting one with unsaved lines asks.
 - **The Logs tab** (U3a, D423): a tree (one Tab stop; ↑ ↓ Home End move, → ← open, enter and close, Enter or a click
-  selects, Delete asks); the selected log's actions are in its details; after a delete the next file is selected; on a
+  selects, Delete asks); a press shows the log in the reader (U3b); after a delete the next file shows; on a
   phone the list, then the log alone with “‹ All logs”.
+- **The Logs view's tabs** (U3b, D460, D461): a press in the tree previews a log in one reused tab, a double-click (or
+  Enter on the tab, Keep open, a find or a filter) keeps it; the tab list is one Tab stop (← → Home End show a tab,
+  Delete closes it, Enter keeps it), × and a middle-click close; Ctrl+F finds and Ctrl+Shift+F filters in the shown
+  tab, Escape closes them; Ctrl+W stays the browser's. A log being written shows its lines up to when it was opened,
+  with Reload (D465). At most 8 tabs and 512 MB; past them the tabs shown longest ago close, said in a note (D464).
 
 ## Words
 
