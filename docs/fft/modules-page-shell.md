@@ -50,7 +50,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   a file is pending (`pendingRef`, `pendingLink` state for X2c-2, `ys.fft.link.v1`): setup and plot at once, or the
   session's matching dataset selected and every part applied; `linkOpen(a, list)` (called by useFftOpen before an
   open: the file the link names ('same') opens with every part as one entry `fft.undo.linkOpen`; 'name' sets the
-  differs note and `linkOffer`), `linkAnyway()` (`fft.undo.linkAnyway`), `linkFix(file)` (the link's read options for
+  differs note and `linkOffer`), `linkAnyway()` (`fft.undo.linkAnyway`), X2c-2's `forgetLink()` (the start card's ×: `hold(null)` and the note cleared), `linkFix(file)` (the link's read options for
   its file). The page-held files get their fingerprint by `await import` of data/fingerprint.ts only then.
 - [useSavedSetups.ts](../../components/Fft/useSavedSetups.ts) (3.1, U1c-2c): `useSavedSetups(store, t, fixOf)`: the saved
   setups (`fft:presets`, read after mount), Copy settings link (copied only, P51; X2c-1: with the active file's
@@ -161,7 +161,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   in `fft-start-examples` (`thumbPath(exampleThumb(id))` drawn as a line over its fill, `fft.preset.<id>` and `.tip`),
   `fft-start-formats` (the accept list in one line), `fft-start-privacy`. Props `session`, `onContinue`, `onFiles`,
   `onPaste`, `onText` (X1b-2: Paste data reads the clipboard with `readText` first; data of two lines or more with a
-  digit opens through it, else, denied or missing, `onPaste`'s text box), `onExample`, `recent`. Words lib/ui/i18n/fftStart.ts (registered by i18nRegister/fftStart.ts with the
+  digit opens through it, else, denied or missing, `onPaste`'s text box), `onExample`, `recent`, X2c-2's `link` (useFftSession's `pendingLink`: ./LinkCard above the drop zone) and `onForgetLink` (the focus then on `fft-start-open`). Words lib/ui/i18n/fftStart.ts (registered by i18nRegister/fftStart.ts with the
   chunk; NB in the tool's loader), styles styles/FftStart.module.css (no first-load CSS module).
 - [start/RecentFiles.tsx](../../components/Fft/start/RecentFiles.tsx) (6.7, X1b-1b, [notes-X1b-1b.md](notes-X1b-1b.md);
   in the start chunk with lib/fft/state/recent.ts): `StartRecent` (`kv`, `keep`, `onOpen`); `fft-start-recent`
@@ -170,6 +170,13 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   (`data-storage` `0` without IndexedDB), and the items newest first: open `fft-start-recent-<n>` (n from 0; thumbnail
   `thumbPath(entry.thumb)`, name, `fmtBytes`, rows or rows and channels, when) through `loadRecentFile` → `onOpen`, Remove
   `fft-start-recent-remove-<n>` (`forgetRecent`). The plotter's list look (40 px targets).
+- [start/LinkCard.tsx](../../components/Fft/start/LinkCard.tsx) (5.3, X2c-2, [notes-X2c-2.md](notes-X2c-2.md); in the start
+  chunk): `StartLink` (`name`, `rows`, `bytes`, `src`), `recentMatch(link, entries)` (name equal, `size` = `bytes` when
+  given; none for `src`); `fft-start-link` (`data-hit`, `data-src`, accent card, `h3`) with `fft-start-link-text`
+  (`fft.start.link.file` with the name in bold, `fft.start.rows` and `fmtBytes`; `fft.start.link.src` for pasted or sent
+  data), `fft-start-link-recent` (when a kept file matches: `loadRecentFile` → `StartRecent.onOpen`, so `linkOpen`
+  applies the link with the open), `fft-start-link-open` (the screen's file input), `fft-start-link-forget` (×),
+  `fft-start-link-problem` (a record that cannot be read).
 - [start/ReadErrorCard.tsx](../../components/Fft/start/ReadErrorCard.tsx) (6.9, X1c, P23, [notes-X1c.md](notes-X1c.md);
   lazy, its own chunk): the plotter's error card (styles/PlotterLoad.module.css `.dock`, `.card.error`) `fft-read-card`
   over the stage: `h2` title (`fft.start.errTitle`/`errTitleN`, focused when the card comes), × `fft-read-close`; per

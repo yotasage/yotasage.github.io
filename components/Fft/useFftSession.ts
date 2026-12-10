@@ -275,11 +275,17 @@ export function useFftSession({ store, dataRef, bump, kv, setStorageFull, onOpen
     setLinkNote(null);
   }, [store, dispatch, hold]);
 
+  /** X2c-2: the start card's dismiss: the waiting link is forgotten (also its kept copy, so a reload has none) and its note goes. */
+  const forgetLink = useCallback(() => {
+    hold(null);
+    setLinkNote(null);
+  }, [hold]);
+
   /** X2c-1: the read options the waiting link names for `file` (its name, and its size when the link has one). */
   const linkFix = useCallback((file: File): ReadFix | undefined => {
     const d = pendingRef.current?.link.data;
     return d?.fix && !d.src && d.name === file.name && (d.bytes === undefined || d.bytes === file.size) ? d.fix : undefined;
   }, []);
 
-  return { ready, restored, saved, sessionNote, setSessionNote, linkNote, setLinkNote, pendingLink, linkOffer, linkOpen, linkAnyway, linkFix };
+  return { ready, restored, saved, sessionNote, setSessionNote, linkNote, setLinkNote, pendingLink, linkOffer, linkOpen, linkAnyway, forgetLink, linkFix };
 }

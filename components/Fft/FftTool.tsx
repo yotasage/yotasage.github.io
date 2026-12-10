@@ -112,7 +112,7 @@ export default function FftTool({ references }: FftToolProps) {
   const { dataRef, keep, bump, listNow, datasets, activeDs, compareIds } = useFftData(store);
   const { kv, remember, thumb, fixOf, notKept, setNotKept, storageFull, setStorageFull } = useKeptFiles(store);
   const presets = useSavedSetups(store, t, fixOf);
-  const { ready, restored, saved, sessionNote, setSessionNote, linkNote, setLinkNote, linkOffer, linkAnyway, linkOpen, linkFix } = useFftSession({
+  const { ready, restored, saved, sessionNote, setSessionNote, linkNote, setLinkNote, pendingLink, linkOffer, linkAnyway, forgetLink, linkOpen, linkFix } = useFftSession({
     store, dataRef, bump, kv, setStorageFull, onOpenCompare, onOpenTheory, t,
   });
   const open = useFftOpen({ store, dataRef, keep, remember, restored, linkOpen, linkFix, t });
@@ -318,6 +318,8 @@ export default function FftTool({ references }: FftToolProps) {
                 onText={open.onPasteText}
                 onExample={onStartExample}
                 recent={startRecent}
+                link={pendingLink}
+                onForgetLink={forgetLink}
               />
             )}
             {/* X1c: a failed read, over the start screen or the plot (one home, whichever way the file came). */}

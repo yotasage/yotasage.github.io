@@ -37,7 +37,7 @@ const PHONE = { width: 390, height: 844 };
 
 // --- 1. axe ----------------------------------------------------------------------------------------------------------
 /** axe-core on the whole document: each violation with its impact, count and first nodes (contrast by colour pair). */
-async function axeScan(page) {
+export async function axeScan(page) {
   await page.evaluate(AXE_SRC);
   return page.evaluate(async () => {
     const r = await window.axe.run(document, { resultTypes: ['violations'] });

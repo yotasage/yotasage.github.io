@@ -126,6 +126,13 @@ link's name that differs opens as usual; the note says what differs and offers *
 entry). Another file leaves the link waiting, with no note. A link made with pasted text or sent data says the page
 cannot match it with a file and offers the same button. A link is never applied to another dataset on its own.
 
+**The link's card on the start screen** (X2c-2, [notes-X2c-2.md](notes-X2c-2.md)): while a link waits, the start screen
+shows a card above the drop zone: "This link was made with **name** (rows, size). Open it to see the same numbers."
+with **Open…** (the screen's file picker) and, when a kept recent file has the link's name and size, **Open from recent
+files** first: one click opens it with the link as one entry. For pasted or sent data the card says it was not a file
+and that the settings apply to the data opened next with the note's button. Its × forgets the link (the note and the
+kept copy go, so a reload has none) and puts the focus on Open files…. An example's link opens the example as before.
+
 ## 7. Touch (U5)
 
 The plotter's §10: two fingers pan and pinch (axis-locked within 20°), one finger the active tool, long press places

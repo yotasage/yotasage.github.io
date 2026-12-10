@@ -43,4 +43,10 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.start.limit.zipRatio': 'En fil i dette arkivet sier at den pakker seg ut til mer enn {limit} ganger sin pakkede størrelse, så arkivet ble ikke åpnet.',
   'fft.start.limit.unpacked': 'Denne filen ville pakket seg ut til mer enn {limit}, så den ble ikke åpnet.',
   'fft.start.limit.npyShape': 'Tabellen {name} oppgir flere tall enn filen har, så den ble ikke lest.',
+  'fft.start.link.head': 'Oppsettlenke',
+  'fft.start.link.file': 'Denne lenken ble laget med {name}{meta}. Åpne den for å se de samme tallene.',
+  'fft.start.link.src': 'Denne lenken ble laget med {what} ({name}), ikke en fil, så siden kan ikke åpne den for deg. Oppsettet gjelder dataene du åpner neste gang: åpne eller lim inn de samme dataene, og trykk så «{anyway}».',
+  'fft.start.link.recent': 'Åpne fra nylige filer',
+  'fft.start.link.open': 'Åpne…',
+  'fft.start.link.forget': 'Glem denne oppsettlenken',
 };

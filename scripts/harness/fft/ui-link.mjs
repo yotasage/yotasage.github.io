@@ -9,9 +9,13 @@
 // name opens as usual with a note naming what differs and the signal not applied; "Use the link's settings anyway"
 // applies it as one entry. (e) A raw float32 file read with the raw form: the link carries the read options, and after
 // a reload before the file is opened (the pending link kept) the same file opens with no read card and the same text.
+// X2c-2 (notes-X2c-2.md): the start screen's link card. (a) opens the file through the card's Open…; (d) a file kept in
+// recent files opens from the card in one click with the sender's text; a pasted-data link's words; × forgets the link,
+// also over a reload; Norwegian at 390 px with nothing cut off; axe on the start screen with the card.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { check, closeArea, idle, openArea, pick, plot, ROUTE, shell, waitFor } from './ui-lib.mjs';
+import { check, closeArea, idle, openArea, pick, plot, ROUTE, shell, stored, waitFor } from './ui-lib.mjs';
+import { axeScan } from './ui-a11y.mjs';
 import { OUT } from './lib.mjs';
 import { fixture } from './fixtures/families.mjs';
 
@@ -76,6 +80,19 @@ async function key(page, g, fx, k) {
 }
 const undoTitle = (page) => page.evaluate(() => document.querySelector('[data-testid=fft-undo]')?.title ?? '');
 const noteText = (page) => page.evaluate(() => document.querySelector('[data-testid=fft-link-note]')?.textContent ?? '');
+/** X2c-2: the start screen's link card as text (null when none shows). */
+const cardOf = (page) => page.evaluate(() => {
+  const c = document.querySelector('[data-testid=fft-start-link]');
+  if (!c) return null;
+  const q = (id) => c.querySelector(`[data-testid=${id}]`);
+  return {
+    text: q('fft-start-link-text')?.textContent ?? '', head: c.querySelector('h3')?.textContent ?? '', hit: c.dataset.hit, src: c.dataset.src ?? '',
+    recent: q('fft-start-link-recent')?.textContent ?? null, open: q('fft-start-link-open')?.textContent ?? null,
+    forget: q('fft-start-link-forget')?.getAttribute('aria-label') ?? null, bold: c.querySelector('strong')?.textContent ?? '',
+  };
+});
+/** X2c-2: serious or critical axe violations of the page as one line ('' when none). */
+const axeBad = async (page) => (await axeScan(page)).filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id} ${v.n} (${v.where.join('; ').slice(0, 160)})`).join(' | ');
 
 /** The text the done-when compares: the Results list, the headline strip and the Cursors tab (opened, fresh). */
 async function texts(page) {
@@ -175,10 +192,17 @@ async function run(browser, base) {
       const kept = await ra.page.evaluate((k) => localStorage.getItem(k), PENDING);
       check(A, 'X2c-1 (a): with no session the link waits for link-ab.csv: the note names it, the start screen shows, the pending link is kept',
         /link-ab\.csv/.test(wait) && (await shell(ra.page))?.start === '1' && !!kept && kept === hashOf(s.link), `note "${wait.slice(0, 160)}"; kept ${kept ? kept.length : 'none'} characters`);
-      await ra.page.locator('[data-testid=fft-start-file]').setInputFiles(s.file);
+      await ra.page.locator('[data-testid=fft-start-recent][data-count]').waitFor({ timeout: 15_000 });
+      const card = await cardOf(ra.page);
+      check(A, 'X2c-2: the start screen\'s card names link-ab.csv in bold with its rows and size ("16 384 rows, … kB") and offers Open…; with no recent file there is no "Open from recent files"',
+        !!card && card.bold === 'link-ab.csv' && /^This link was made with link-ab\.csv \(16.384 rows, [\d.]+.kB\)\. Open it to see the same numbers\.$/.test(card.text) && card.head === 'Settings link'
+          && card.open === 'Open…' && card.recent === null && card.hit === '0' && card.forget === 'Forget this settings link', JSON.stringify(card));
+      // X2c-2: the file through the card's Open… (the screen's file picker).
+      const [chooser] = await Promise.all([ra.page.waitForEvent('filechooser', { timeout: 10_000 }), ra.page.locator('[data-testid=fft-start-link-open]').click()]);
+      await chooser.setFiles(s.file);
       await started(ra.page, 'link-ab.csv');
       const got = await texts(ra.page);
-      check(A, 'X2c-1 (a), the done-when: the same file opened after the link gives the sender\'s whole Results list, headline strip and Cursors tab to the last digit shown',
+      check(A, 'X2c-1 (a), the done-when (X2c-2: opened through the card\'s Open…): the same file opened after the link gives the sender\'s whole Results list, headline strip and Cursors tab to the last digit shown',
         same(s.text, got), differ(s.text, got));
       const title = await undoTitle(ra.page);
       const left = await ra.page.evaluate((k) => localStorage.getItem(k), PENDING);
@@ -287,8 +311,103 @@ async function pasted(browser, base) {
     const kept = await r.page.evaluate((k) => localStorage.getItem(k), PENDING);
     check(A, 'X2c-1: a link made with pasted text says the page cannot match its data with a file, and waits for "Use the link’s settings anyway"',
       /pasted text/.test(note) && /cannot match/.test(note) && kept === link, `note "${note.slice(0, 200)}"; kept ${!!kept}`);
+    const card = await cardOf(r.page);
+    check(A, 'X2c-2: a pasted-data link\'s card says the data was pasted text, not a file, and that its settings apply to the data opened next with "Use the link’s settings anyway"; Open… and no recent match',
+      !!card && card.src === 'pasted' && card.bold === 'Pasted (12:00:00)' && /made with pasted text \(Pasted \(12:00:00\)\), not a file/.test(card.text) && /apply to the data you open next/.test(card.text)
+        && /“Use the link’s settings anyway”/.test(card.text) && card.open === 'Open…' && card.recent === null, JSON.stringify(card));
+    await r.page.locator('[data-testid=fft-start-link-forget]').click();
+    await waitFor(r.page, async () => !(await cardOf(r.page)), 5000);
+    const gone = { card: await cardOf(r.page), note: await noteText(r.page), kept: await r.page.evaluate((k) => localStorage.getItem(k), PENDING), focus: await r.page.evaluate(() => document.activeElement?.dataset.testid ?? '') };
+    await r.page.reload({ waitUntil: 'load' });
+    await idle(r.page, 30_000);
+    await r.page.locator('[data-testid=fft-start-recent][data-count]').waitFor({ timeout: 15_000 });
+    const after = { card: await cardOf(r.page), note: await noteText(r.page), kept: await r.page.evaluate((k) => localStorage.getItem(k), PENDING), start: (await shell(r.page))?.start };
+    check(A, 'X2c-2: the card\'s × forgets the link (the card and its note go, the kept link is removed, the focus on Open files…), and after a reload no card or note comes back',
+      !gone.card && !gone.note && gone.kept === null && gone.focus === 'fft-start-open' && !after.card && !after.note && after.kept === null && after.start === '1', JSON.stringify({ gone, after }));
   } finally {
     await closeArea(area, r.context, r.page);
+  }
+}
+
+/** X2c-2 (d): a file kept in recent files opens from the link's card in one click, with the sender's text. */
+async function fromRecent(browser, base) {
+  const area = `${A}-recent`;
+  const file = csvFile();
+  const { context, page } = await openArea(browser, base, area, { viewport: VIEW, init: [CLIP], start: 'none' });
+  let tab;
+  try {
+    await page.locator('[data-testid=fft-start-file]').setInputFiles(file);
+    await started(page, 'link-ab.csv');
+    await section(page, 'record');
+    await retype(page, '#fft-n', '8000');
+    await section(page, 'signal');
+    await pick(page, 'fft-col-a', '1');
+    await idle(page, 60_000);
+    await retype(page, '#fft-gain', '3');
+    await page.waitForTimeout(400);
+    const g = await geom(page);
+    await key(page, g, 0.3, 'c');
+    await key(page, g, 0.55, 'Shift+C');
+    const text = await texts(page);
+    const link = await copyLink(page);
+    // A tab of the same context (its recent files) with no session: the session is removed before the page starts.
+    tab = await context.newPage();
+    tab.setDefaultTimeout(60_000);
+    await tab.addInitScript(() => { try { localStorage.removeItem('ys.fft.session.v1'); } catch { /* none */ } });
+    await tab.goto(base + ROUTE + hashOf(link), { waitUntil: 'load' });
+    await idle(tab, 30_000);
+    await waitFor(tab, () => noteText(tab), 8000);
+    await waitFor(tab, () => tab.evaluate(() => document.querySelector('[data-testid=fft-start-link]')?.dataset.hit === '1' || null), 15_000);
+    const card = await cardOf(tab);
+    const start = (await shell(tab))?.start;
+    check(A, 'X2c-2 (d): with link-ab.csv in recent files and no session, the start screen\'s card names it and offers "Open from recent files" first, then Open…',
+      !!card && start === '1' && card.bold === 'link-ab.csv' && card.hit === '1' && card.recent === 'Open from recent files' && card.open === 'Open…', JSON.stringify({ start, card }));
+    const bad = await axeBad(tab);
+    check(A, 'X2c-2: axe on the start screen with the link card (a recent match, 1440 px): no serious or critical violation', bad === '', bad || 'none');
+    await tab.locator('[data-testid=fft-start-link-recent]').click();
+    await started(tab, 'link-ab.csv');
+    const got = await texts(tab);
+    const title = await undoTitle(tab);
+    const left = await tab.evaluate((k) => localStorage.getItem(k), PENDING);
+    check(A, 'X2c-2 (d), the done-when: one click on "Open from recent files" opens link-ab.csv with the link (one entry "Open link-ab.csv with the link\'s settings") and gives the sender\'s Results list, headline strip and Cursors tab to the last digit shown',
+      same(text, got) && /Open link-ab\.csv with the link.s settings/.test(title) && left === null, `undo "${title}"; pending ${left}; ${differ(text, got)}`);
+  } finally {
+    if (tab) await tab.close().catch(() => {});
+    await closeArea(area, context, page);
+  }
+}
+
+/** X2c-2: the card in Norwegian at 390 px (a phone): its words, nothing cut off or sideways, 40 px targets, axe. */
+async function nbPhone(browser, base) {
+  const area = `${A}-nb-phone`;
+  const link = `#s=${Buffer.from(JSON.stringify({ v: 3, setup: { n: 4096 }, data: { name: 'a-rather-long-measurement-file-name-from-the-bench.csv', rows: 1234567, bytes: 45678901 } })).toString('base64url')}`;
+  const { context, page } = await openArea(browser, base, area, {
+    viewport: { width: 390, height: 844 }, device: { isMobile: true, hasTouch: true }, init: [CLIP, stored('site.lang', 'nb')], route: ROUTE + link, start: 'none',
+  });
+  try {
+    await page.waitForFunction(() => document.documentElement.lang === 'nb', null, { timeout: 10_000 });
+    await idle(page, 30_000);
+    await page.locator('[data-testid=fft-start-link]').waitFor({ timeout: 15_000 });
+    await page.locator('[data-testid=fft-start-recent][data-count]').waitFor({ timeout: 15_000 });
+    const card = await cardOf(page);
+    const box = await page.evaluate(() => {
+      const root = document.querySelector('[data-testid=fft-start]');
+      const c = document.querySelector('[data-testid=fft-start-link]');
+      const r = c.getBoundingClientRect();
+      const out = [...c.querySelectorAll('*')].filter((e) => e.getClientRects().length).map((e) => [e.dataset.testid || e.tagName, e.getBoundingClientRect()])
+        .filter(([, q]) => q.left < r.left - 0.5 || q.right > r.right + 0.5).map(([n]) => n);
+      const small = [...c.querySelectorAll('button')].map((b) => [b.dataset.testid, b.getBoundingClientRect()]).filter(([, q]) => q.width < 39.5 || q.height < 39.5).map(([n, q]) => `${n} ${q.width.toFixed(0)}×${q.height.toFixed(0)}`);
+      const over = [c, ...c.querySelectorAll('p, h3, strong')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.tagName);
+      return { page: document.documentElement.scrollWidth, root: root.scrollWidth - root.clientWidth, left: r.left, right: r.right, out, small, over };
+    });
+    check(A, 'X2c-2: Norwegian at 390 px: the card\'s words ("Oppsettlenke", "ble laget med", "1,23 M rader", the size, "Åpne…", "Glem denne oppsettlenken"), nothing cut off or sideways, every button a 40 px target',
+      !!card && card.head === 'Oppsettlenke' && /^Denne lenken ble laget med a-rather-long-measurement-file-name-from-the-bench\.csv \(1.23.M rader, 45.7.MB\)\. Åpne den for å se de samme tallene\.$/.test(card.text)
+        && card.open === 'Åpne…' && card.forget === 'Glem denne oppsettlenken' && box.page <= 390 && box.root <= 0 && box.left >= 0 && box.right <= 390 && box.out.length === 0 && box.small.length === 0 && box.over.length === 0,
+      JSON.stringify({ card, box }).slice(0, 600));
+    const bad = await axeBad(page);
+    check(A, 'X2c-2: axe on the start screen with the link card (Norwegian, 390 px): no serious or critical violation', bad === '', bad || 'none');
+  } finally {
+    await closeArea(area, context, page);
   }
 }
 
@@ -296,4 +415,6 @@ export async function runLink(browser, base) {
   await run(browser, base);
   await raw(browser, base);
   await pasted(browser, base);
+  await fromRecent(browser, base);
+  await nbPhone(browser, base);
 }

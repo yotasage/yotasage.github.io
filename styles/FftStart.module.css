@@ -85,6 +85,7 @@
 }
 .primary { border: 1px solid var(--pl-accent); background: var(--pl-accent); color: var(--pl-accent-ink); }
 .primary:hover { border-color: var(--pl-ink); }
+.primary:disabled { opacity: 0.6; cursor: progress; }
 .secondary { border: 1px solid var(--pl-line-strong); background: var(--pl-panel-raised); color: var(--pl-ink); }
 .secondary:hover { background: var(--pl-well-hover); }
 
@@ -158,6 +159,34 @@
   cursor: pointer;
 }
 .recentRemove:hover { background: var(--pl-danger-soft); color: var(--pl-danger); }
+/* X2c-2: the settings link's card above Open (./LinkCard.tsx), in the Continue card's accent. */
+.link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  padding: var(--pl-space-2) var(--pl-space-3) var(--pl-space-3);
+  border: 1px solid var(--pl-accent);
+  border-radius: var(--pl-radius-pop);
+  background: linear-gradient(var(--pl-accent-soft), var(--pl-accent-soft)), var(--pl-panel);
+}
+.linkTop { display: flex; align-items: center; justify-content: space-between; gap: var(--pl-space-2); }
+.linkText { margin: 0; overflow-wrap: anywhere; }
+.linkName { font-weight: 600; }
+.linkActions { display: flex; flex-wrap: wrap; gap: var(--pl-space-2); }
+.linkClose {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--pl-radius-ctrl);
+  background: transparent;
+  color: var(--pl-ink-2);
+  cursor: pointer;
+}
+.linkClose:hover { background: var(--pl-well-hover); color: var(--pl-ink); }
 .problem { margin: 0; color: var(--pl-danger); font-size: var(--pl-text-s); overflow-wrap: anywhere; }
 
 .cards {
@@ -206,6 +235,7 @@
 .card:focus-visible,
 .recentOpen:focus-visible,
 .recentRemove:focus-visible,
+.linkClose:focus-visible,
 .title:focus-visible {
   outline: 2px solid var(--pl-focus);
   outline-offset: 2px;

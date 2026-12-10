@@ -3,7 +3,8 @@
 // bar's Start button shows it over the work, and Continue or Escape goes back with nothing lost. In ux.md §6's order:
 // Continue (only over the work), the drop zone with Open and Paste data, the recent files (X1b-1b, ./RecentFiles), the
 // examples as cards with their spectra's thumbnails (lib/fft/data/exampleThumbs.ts, no generator needed), the formats
-// in one line and the note that files stay on the device. Loaded on first use (../lazy.tsx `StartScreen`), with its
+// in one line and the note that files stay on the device. X2c-2: a settings link waiting for its file has its card
+// above Open (./LinkCard). Loaded on first use (../lazy.tsx `StartScreen`), with its
 // own words (lib/ui/i18nRegister/fftStart.ts) and styles (styles/FftStart.module.css): never a first-load CSS module.
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import '../../../lib/ui/i18nRegister/fftStart';
@@ -15,6 +16,7 @@ import { exampleThumb } from '../../../lib/fft/data/exampleThumbs';
 import { thumbPath } from '../../../lib/fft/recentThumb';
 import styles from '../../../styles/FftStart.module.css';
 import RecentFiles, { type StartRecent } from './RecentFiles';
+import LinkCard, { type StartLink } from './LinkCard';
 
 export interface StartScreenProps {
   /** The work's name when the screen shows over it (Continue is offered), else null (an empty page). */
@@ -29,6 +31,10 @@ export interface StartScreenProps {
   onExample: (id: BuiltinPresetId) => void;
   /** X1b-1b: the page's storage and reader for the recent files (notes-X1a.md §4), between the drop zone and the examples. */
   recent?: StartRecent;
+  /** X2c-2: a settings link waiting for its file (its card above Open), else null. */
+  link?: StartLink | null;
+  /** X2c-2: the card's × (useFftSession's `forgetLink`). */
+  onForgetLink?: () => void;
 }
 
 /** The thumbnail's box (SVG user units; drawn at the card's size). */
@@ -51,6 +57,7 @@ export default function StartScreen(p: StartScreenProps) {
   const { t, locale } = useI18n();
   const headRef = useRef<HTMLHeadingElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const openRef = useRef<HTMLButtonElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const over = p.session !== null;
   const { onContinue } = p;
@@ -99,6 +106,18 @@ export default function StartScreen(p: StartScreenProps) {
             <span className={styles.continueNote}>{t('fft.start.continueNote', { name: p.session ?? '' })}</span>
           </button>
         )}
+        {p.link && (
+          <LinkCard
+            link={p.link}
+            recent={p.recent}
+            t={t}
+            onPick={() => fileRef.current?.click()}
+            onForget={() => {
+              p.onForgetLink?.();
+              openRef.current?.focus();
+            }}
+          />
+        )}
         <div
           className={styles.drop}
           data-dragging={dragging ? '' : undefined}
@@ -113,7 +132,7 @@ export default function StartScreen(p: StartScreenProps) {
         >
           <p className={styles.dropHead}>{dragging ? t('fft.start.dropping') : t('fft.start.drop')}</p>
           <div className={styles.dropActions}>
-            <button type="button" className={styles.primary} onClick={() => fileRef.current?.click()} data-testid="fft-start-open">
+            <button ref={openRef} type="button" className={styles.primary} onClick={() => fileRef.current?.click()} data-testid="fft-start-open">
               {t('fft.start.open')}
             </button>
             <button type="button" className={styles.secondary} onClick={() => void paste()} data-testid="fft-start-paste">
