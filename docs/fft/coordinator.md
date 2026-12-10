@@ -269,3 +269,12 @@ spectrum's Y label leaves out its parenthetical.
   waits for CSS animations before axe. BL344: B-LONG-PDF's stale XFAIL gone, B-TYPE measured (0 analyses, max task
   1.4 ms). Agent: ui whole 719 PASS 0 FAIL, verify passed. ~191k tokens. **Coordinator at 3 % CPU:** npm test 1242,
   check 788 PASS 0 FAIL, areas start, link, files 82 PASS 0 FAIL, link twice more 25 PASS 0 FAIL. Next **F4** (BL341).
+- 2026-12-10: **F4** done (`87b7bf8f`, [notes-F4.md](notes-F4.md)): a callout with no room falls back to its name
+  ("H3"), placed by the same rule, as the plotter's text box with no fill or border (no plotter change); also on the
+  live plot. T1's IEEE PDF names f₀ and H2 with numbers, H3–H7 by name: check_pdf.py ok in 3 of 3; T1 14 actions
+  0.54 s. Goldens and Default hashes unchanged. New XFAIL row BL347 (with the caption on at 3.5 in, H5 has no room even
+  as a name; the caption is off by default there). Outside the brief, needed: figure.ts, noteMarks.ts, parity.test.ts.
+  Agent: ui whole 720 PASS 0 FAIL, B-EXPORT 82 ms, verify passed (second run; sliced.test.ts timing once). ~276k
+  tokens. **Coordinator at 1 % CPU:** npm test 1245, check 792 PASS 0 FAIL 1 XFAIL (BL347), areas export, labels,
+  markers 57 PASS 0 FAIL. docs/BACKLOG.md's fft next id **BL348**. **F1–F4 done.** Next: the merge into `main`, waiting
+  for the owner's trial of the tool (Checkpoint 3), as the owner's word says.
