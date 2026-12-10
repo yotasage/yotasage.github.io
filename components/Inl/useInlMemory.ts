@@ -25,6 +25,7 @@ import { sessionModule, type useSessionFile } from './useSessionFile';
 import { sessionPlots } from './plotLooks';
 import { keptLooks, setKeptLooks } from '../../lib/inl/memory/prefs';
 import { headOf } from './headState';
+import { sessionExport } from './ExportTab';
 
 type RecentModule = typeof import('../../lib/inl/memory/recent');
 let storeP: Promise<{ m: RecentModule; st: RecentStore }> | null = null;
@@ -53,8 +54,9 @@ export interface InlMemory {
 export const entryLabel = (e: RecentEntry): string => e.files.map((f) => f.name).join(', ');
 
 /** `theoryAt`: P3 (D49), null on the analyser, else the Theory tab's topic ('' at its top), saved with the session;
- *  `onExport` (E5a, D80): the Export tab shows. */
-export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFile>, view: SessionView, theoryAt: string | null = null, onExport = false): InlMemory {
+ *  `onExport` (E5a, D80): the Export tab shows; `exportDoc` (E5b): the tab's doc or its waiting session, saved again
+ *  when it changes (the entry's `export` is `sessionExport()`). */
+export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFile>, view: SessionView, theoryAt: string | null = null, onExport = false, exportDoc: unknown = null): InlMemory {
   const { t } = useI18n();
   const [entries, setEntries] = useState<RecentEntry[] | null>(null);
   const [storage, setStorage] = useState(true);
@@ -168,6 +170,7 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
           view: { source, pick },
           plots: sessionPlots(edit),
           headline: headOf(edit.head),
+          export: sessionExport(),
           ...(onExport ? { workspace: 'export' as const } : theoryAt !== null ? { workspace: 'theory' as const, ...(theoryAt ? { theoryTopic: theoryAt } : {}) } : {}),
         });
         const { st } = await recentStore();
@@ -175,7 +178,7 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
       })();
     }, SAVE_MS);
     return () => clearTimeout(timer);
-  }, [x.phase, x.logs, x.edit, source, pick, theoryAt, onExport, tick, full]);
+  }, [x.phase, x.logs, x.edit, source, pick, theoryAt, onExport, exportDoc, tick, full]);
 
   const onOpened = useCallback((files: ReadonlyArray<File | FileInput>, payload: LogsPayload) => {
     const r = restore.current;

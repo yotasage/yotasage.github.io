@@ -20,6 +20,7 @@ import { GREYS, paletteOf, type PaletteId } from '../../../lib/inl/exportTab/pal
 import type { ChartTrace, FrameInput, TraceStyle } from '../../../lib/inl/plot/frame';
 import { lookFigure, type Built, type LookFigure } from '../../../lib/inl/plot/frameLook';
 import type { Measure, MoreLabel } from '../../../lib/inl/plot/legend';
+import { noteLayout, withNotes, type InlNote } from '../../../lib/inl/plot/annotate';
 
 /** The chart of a family's input. */
 export function chartOf(fi: FigureInput): Built {
@@ -102,11 +103,18 @@ export function lookChart(fi: FigureInput, width: number, height: number, measur
   return lookFigure((w, h) => chartOf(withFrame(fi, { width: w, height: h })), fi.input, th, width, height, measure, more);
 }
 
+/** E5b: what `lookSource` also does: draws the figure's text and arrow notes over its plots, and hands the plain
+ *  build (its traces, panels and list at the figure's view, without the look) to `seen`, for the settings' rows. */
+export interface LookExtra {
+  notes?: readonly InlNote[];
+  seen?(plain: Built): void;
+}
+
 /**
  * figures.ts' source of a figure: `make` gives the family's input at a theme and size (an E2 builder), drawn with the
  * look; the palette's trace order is read once per theme.
  */
-export function lookSource(make: (theme: ChartTheme, width: number, height: number) => FigureInput, figure: ExportFigure, look: LookFields, size: FigureSize, measure?: Measure, more?: MoreLabel): FigureSource {
+export function lookSource(make: (theme: ChartTheme, width: number, height: number) => FigureInput, figure: ExportFigure, look: LookFields, size: FigureSize, measure?: Measure, more?: MoreLabel, extra: LookExtra = {}): FigureSource {
   let traces: readonly ChartTrace[] | null = null;
   let seen: ChartTheme | null = null;
   return {
@@ -114,10 +122,13 @@ export function lookSource(make: (theme: ChartTheme, width: number, height: numb
     build(theme, s) {
       const fi = make(theme, s.width, s.height);
       if (!traces || seen !== theme) {
-        traces = chartOf(withFrame(fi, { view: figure.view, style: null, ownLegend: false })).traces;
+        const plain = chartOf(withFrame(fi, { view: figure.view, style: null, ownLegend: false }));
+        traces = plain.traces;
         seen = theme;
+        extra.seen?.(plain);
       }
-      return lookChart(lookInput(fi, figure, look, traces), s.width, s.height, measure, more).list;
+      const lf = lookChart(lookInput(fi, figure, look, traces), s.width, s.height, measure, more);
+      return extra.notes?.length ? withNotes(lf.list, noteLayout(extra.notes, lf.panels, theme)) : lf.list;
     },
   };
 }

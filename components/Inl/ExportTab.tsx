@@ -7,9 +7,12 @@
  *
  * `useExportHold` is the tab's doc (lib/inl/exportTab/doc.ts) and its undo history, held by InlTool so they live across
  * tab switches; the part makes the first doc. Only types are imported here (B-JS).
+ * E5b (D82): a session's `export` waits in the hold (`pending`) until the tab reads it; `sessionExport()` is the
+ * session's `export` field (the doc as it is, or the one still waiting) for Save session and the recent logs' entry.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
+import type { BibEntry } from '../../lib/bibtex';
 import type { ExportDoc } from '../../lib/inl/exportTab/doc';
 import type { History } from '../../lib/inl/exportTab/history';
 import { useI18n } from '../../lib/ui/i18n';
@@ -26,15 +29,30 @@ export interface ExportState {
   history: History<ExportDoc>;
 }
 
+/** A session's `export` field, not read yet (the tab reads it with forms.ts `readExport` when it shows). */
+export interface PendingExport {
+  raw: Readonly<Record<string, unknown>>;
+}
+
 export interface ExportHold {
   st: ExportState | null;
   set: Dispatch<SetStateAction<ExportState | null>>;
+  pending: PendingExport | null;
+  setPending: Dispatch<SetStateAction<PendingExport | null>>;
 }
 
-/** The tab's doc and history, kept by InlTool (null until the tab first opens). */
+let latest: Pick<ExportHold, 'st' | 'pending'> = { st: null, pending: null };
+
+/** The session's `export` (E5b, D82): the doc as it is (forms.ts' version 1: the doc's own fields), a waiting
+ *  session's own, or undefined. */
+export const sessionExport = (): Readonly<Record<string, unknown>> | undefined => latest.pending?.raw ?? (latest.st ? { v: 1, ...latest.st.doc } : undefined);
+
+/** The tab's doc and history, kept by InlTool (null until the tab first opens); the latest of both for `sessionExport`. */
 export function useExportHold(): ExportHold {
   const [st, set] = useState<ExportState | null>(null);
-  return { st, set };
+  const [pending, setPending] = useState<PendingExport | null>(null);
+  latest = { st, pending };
+  return { st, set, pending, setPending };
 }
 
 /** What the Analyser shows, for "Add the chart shown in the Analyser". */
@@ -50,6 +68,8 @@ export interface ExportTabProps {
   sources: readonly ResultSource[];
   adcAll: readonly AdcShown[];
   shown: AnalyserShown;
+  /** The page's references (the palettes' and the colour check's sources are cited on the Look tab). */
+  references: readonly BibEntry[];
 }
 
 // @ts-expect-error TS2835: TypeScript wants a file extension in import(), which Turbopack does not resolve (CLAUDE.md).

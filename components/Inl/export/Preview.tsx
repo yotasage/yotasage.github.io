@@ -26,6 +26,9 @@ import { legendMeasure, legendMore } from '../plotLooks';
 import { figureMake, ownSize, type FigureEnv } from './figureInput';
 import { SweepRequests, type SweepProgress } from './inputs/sweep';
 import { lookSource } from './look';
+import type { Built } from '../../../lib/inl/plot/frameLook';
+import type { InlNote } from '../../../lib/inl/plot/annotateForm';
+import { sweepTraces } from './figureInput';
 
 type FiguresMod = typeof import('../../../lib/inl/export/figures');
 let figuresMod: Promise<FiguresMod> | null = null;
@@ -44,6 +47,15 @@ interface Drawn {
   kind: string;
   source: string;
   dpr: number;
+  /** E5b: a hash of the figure and the look drawn, so a check sees each option reach the preview. */
+  sig: string;
+}
+
+/** FNV-1a of `text`, 8 hex digits. */
+function sigOf(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16).padStart(8, '0');
 }
 
 type State = { k: 'none' } | { k: 'miss'; why: 'gone' | 'empty' } | { k: 'drawn' } | { k: 'failed'; why: string };
@@ -58,9 +70,11 @@ export interface PreviewProps {
   /** Other sources of the figure's kind, for a figure whose source is gone. */
   others: readonly SourceRef[];
   onSource(ref: SourceRef): void;
+  /** E5b: the figure's plain build (traces, panels, list) each time it is drawn; null for a figure without one. */
+  onBuilt(b: Built | null): void;
 }
 
-export default function Preview({ figure, look, env, zoom, others, onSource }: PreviewProps) {
+export default function Preview({ figure, look, env, zoom, others, onSource, onBuilt }: PreviewProps) {
   const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const roomRef = useRef<HTMLDivElement | null>(null);
@@ -110,7 +124,7 @@ export default function Preview({ figure, look, env, zoom, others, onSource }: P
             sweep.current ??= new SweepRequests();
             setProgress({ done: 0, of: 3 });
             lanes = await sweep.current.lanes(env.x, {
-              traces: { diff: true, p: false, n: false, cm: false },
+              traces: sweepTraces(figure.options),
               width: lay.widthU,
               height: lay.heightU,
               t,
@@ -125,13 +139,17 @@ export default function Preview({ figure, look, env, zoom, others, onSource }: P
           }
           const made = figureMake(figure, env, lanes);
           if (typeof made === 'string') {
+            onBuilt(null);
             setState({ k: 'miss', why: made });
             return;
           }
-          const theme: ChartTheme = { ...LIGHT_THEME, sans: set.css, mono: set.css };
+          // E5b: background none leaves the paper and the plots unpainted (matplotlib's `transparent=True`).
+          const clear = look.background === 'none' ? { bg: 'rgba(0,0,0,0)', plot: 'rgba(0,0,0,0)' } : {};
+          const theme: ChartTheme = { ...LIGHT_THEME, sans: set.css, mono: set.css, ...clear };
           let src: FigureSource;
-          if ('make' in made) src = lookSource(made.make, figure, look, made.size, legendMeasure(theme), legendMore());
+          if ('make' in made) src = lookSource(made.make, figure, look, made.size, legendMeasure(theme), legendMore(), { notes: figure.notes as readonly InlNote[], seen: (b) => live() && onBuilt(b) });
           else {
+            onBuilt(null);
             const plain = made.build;
             src = { size: made.size, build: (th, s) => plain(th, s.width, s.height) };
           }
@@ -150,11 +168,13 @@ export default function Preview({ figure, look, env, zoom, others, onSource }: P
           }
           ctx.setTransform(cv.width / list.width, 0, 0, cv.height / list.height, 0, 0);
           drawDisplayList(ctx, list);
-          setDrawn({ lay, kind: figure.kind, source: figure.source.id, dpr });
+          setDrawn({ lay, kind: figure.kind, source: figure.source.id, dpr, sig: sigOf(JSON.stringify([figure, look])) });
           setState({ k: 'drawn' });
         } catch (e) {
           if (live()) setState({ k: 'failed', why: e instanceof Error ? e.message : String(e) });
         } finally {
+          // A drawing done before the wait shows must not have it shown after (E5b: it stayed "drawing").
+          window.clearTimeout(slow);
           wait?.end();
           wait = null;
           if (live()) {
@@ -169,7 +189,7 @@ export default function Preview({ figure, look, env, zoom, others, onSource }: P
       window.clearTimeout(slow);
       wait?.end();
     };
-  }, [figure, look, env, t]);
+  }, [figure, look, env, t, onBuilt]);
 
   useEffect(() => () => sweep.current?.cancel(), []);
 
@@ -185,7 +205,7 @@ export default function Preview({ figure, look, env, zoom, others, onSource }: P
   return (
     <section className={css.preview} aria-label={figure ? t('inl.xt.previewOf', { name: figure.name }) : t('inl.xt.noSelection')} data-testid="inl-xt-preview" data-state={busy ? 'drawing' : state.k} data-zoom={zoom}>
       <div ref={roomRef} className={css.room} data-zoom={zoom}>
-        <div className={css.page} hidden={!shown} data-busy={busy ? '' : undefined} style={shown ? { width: cssW * fit, height: cssH * fit } : undefined}>
+        <div className={css.page} hidden={!shown} data-busy={busy ? '' : undefined} data-bg={look.background} style={shown ? { width: cssW * fit, height: cssH * fit } : undefined}>
           <canvas
             ref={canvasRef}
             className={css.canvas}
@@ -197,6 +217,7 @@ export default function Preview({ figure, look, env, zoom, others, onSource }: P
             data-width-pt={lay ? fmt(lay.widthPt, 3) : undefined}
             data-height-pt={lay ? fmt(lay.heightPt, 3) : undefined}
             data-dpr={drawn?.dpr}
+            data-sig={drawn?.sig}
           />
         </div>
         {!figure && <p className={css.empty}>{t('inl.xt.noSelection')}</p>}

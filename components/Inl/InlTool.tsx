@@ -377,6 +377,8 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     // P3 (D49): a session saved on the Theory tab opens it (at its topic); older files leave the workspace as it is.
     if (file.workspace === 'theory') theory.restore(sessionTopic(file.theoryTopic));
     else if (file.workspace === 'export') theory.showExport();
+    // E5b (D82): the Export tab's doc waits until the tab reads it.
+    if (file.export) exportHold.setPending({ raw: file.export });
     if (v.source) setSourceId(v.source);
     // L11c: a session's source may be an ADC log; its pick is then on that log.
     const log = sources.find((q) => q.id === v.source)?.log ?? (v.source && x.adc.ids.includes(v.source) ? v.source : sources[0]?.log);
@@ -387,7 +389,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   const adcOn = !!adcShown && (x.noDac || adcAll.some((a) => a.id === sourceId));
   const viewSource = adcOn && adcShown ? adcShown.id : source?.id ?? null;
   // L10: kept between visits (settings, recent logs, the dock's tab).
-  const mem = useInlMemory(x, ses, { source: viewSource, pick: pick?.code ?? null }, onTheory ? theory.at.topic ?? '' : null, theory.ws === 'export');
+  const mem = useInlMemory(x, ses, { source: viewSource, pick: pick?.code ?? null }, onTheory ? theory.at.topic ?? '' : null, theory.ws === 'export', exportHold.st?.doc ?? exportHold.pending);
   // H2a, H2b (D43): the headline's config (tiles in the edit, for undo; collapse and the meter view are views).
   const headNote = (text: string) => ses.setMsg({ kind: 'info', text });
   const headline = useHeadDoc(x, headNote);
@@ -684,7 +686,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
           )}
         </div>
         <TheoryTab tab={theory} references={references} />
-        <ExportTab tab={theory} hold={exportHold} x={x} sources={sources} adcAll={adcAll} shown={{ source: viewSource, sweep: sweepOn, adc: adcOn }} />
+        <ExportTab tab={theory} hold={exportHold} x={x} sources={sources} adcAll={adcAll} shown={{ source: viewSource, sweep: sweepOn, adc: adcOn }} references={references} />
       </div>
       <input
         ref={fileRef}

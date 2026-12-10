@@ -9,8 +9,10 @@
 // drawn preview as they were. "Add the chart shown in the Analyser" adds the shown chart. At 390 px in EN and NB the
 // three tabs fit the title bar (ui-theory.mjs `barFit`) and nothing overflows sideways. Shots at 1440 and 390 px in
 // Light and Dark: out/exporttab-<w>-<theme>.png (about 1000 px wide). No console error, no request outside the site.
+// E5b: the settings (Figure, Look, undo, session, kept, the colour check) in ui-exporttab-b.mjs, run at the end.
 
 import { barFit } from './ui-theory.mjs';
+import { exportSettingsChecks } from './ui-exporttab-b.mjs';
 
 const VIEW = '[data-testid=inl-export-view]';
 const TAB_A = '[data-testid=inl-ws-analyser]';
@@ -39,7 +41,7 @@ const tabState = () => {
 };
 
 /** What a round trip must keep (as area theory's). */
-const analyserState = () => {
+export const analyserState = () => {
   const an = document.querySelector('[data-testid=inl-analyser]');
   return {
     views: [...document.querySelectorAll('[data-view-panels]')].map((e) => e.dataset.viewPanels).join('|'),
@@ -52,7 +54,7 @@ const analyserState = () => {
 };
 
 /** The preview: its state, the canvas against the layout, and whether the page has ink (a cheap sum of its pixels). */
-const previewInfo = () => {
+export const previewInfo = () => {
   const p = document.querySelector('[data-testid=inl-xt-preview]');
   const c = document.querySelector('[data-testid=inl-xt-canvas]');
   if (!p || !c) return { state: 'none' };
@@ -100,7 +102,7 @@ async function waitPreview(page, kind, source, ms = 30000) {
   return page.evaluate(previewInfo);
 }
 
-async function openAdd(page, key) {
+export async function openAdd(page, key) {
   await page.click('[data-testid=inl-xt-add]');
   await page.waitForSelector(PANEL, { timeout: 5000 });
   if (key && (await page.getAttribute(PANEL, 'data-source')) !== key) {
@@ -110,7 +112,7 @@ async function openAdd(page, key) {
   }
 }
 
-const closeAdd = async (page) => {
+export const closeAdd = async (page) => {
   if (await page.locator(PANEL).count()) await page.keyboard.press('Escape');
 };
 
@@ -159,7 +161,7 @@ async function addEvery(page, label) {
 }
 
 /** The example's suggested pair accepted, then back to the INL chart (accepting shows the Sweep once). */
-async function acceptPair(page, waitSummary) {
+export async function acceptPair(page, waitSummary) {
   // A click by script: on a phone the button is in the closed Data sheet.
   await page.evaluate(() => document.querySelector('[data-testid=inl-pair-accept]')?.click());
   await waitSummary(page, { pair: true });
@@ -305,4 +307,5 @@ export async function areaExportTab(browser, base, flags, h) {
     }
   }
   console.log(`  shots: out/exporttab-{1440,390}-{light,dark}[-add].png`);
+  await exportSettingsChecks(browser, base, h);
 }

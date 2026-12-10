@@ -56,6 +56,15 @@ const COMPARE = new Set(['runs', 'updown', 'drift', 'noise', 'pair', 'logs']);
 export const dacOf = (fig: Pick<ExportFigure, 'source'>, sources: readonly ResultSource[]): ResultSource | undefined =>
   sources.find((s) => (fig.source.id === PAIR_ID ? s.id === PAIR_SOURCE : s.id === fig.source.id));
 
+/** E5b: the Sweep's pair lanes a figure shows (`options.lanes`, a comma list of `diff`, `p`, `n`, `cm`; empty: A − B
+ *  alone, the lane the Sweep always keeps). */
+export const SWEEP_LANES = ['diff', 'p', 'n', 'cm'] as const;
+export type SweepLane = (typeof SWEEP_LANES)[number];
+export function sweepTraces(options: Readonly<Record<string, unknown>>): Record<SweepLane, boolean> {
+  const on = typeof options.lanes === 'string' && options.lanes ? options.lanes.split(',') : ['diff'];
+  return { diff: on.includes('diff'), p: on.includes('p'), n: on.includes('n'), cm: on.includes('cm') };
+}
+
 /** The figure's own size: a pair stacked is narrow, the settling chart wide and low. */
 export function ownSize(fig: Pick<ExportFigure, 'kind' | 'options'>): FigureSize {
   if (fig.kind === 'settling') return OWN_SIZE.settling;

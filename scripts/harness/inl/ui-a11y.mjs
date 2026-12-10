@@ -18,6 +18,7 @@ import { chartTab, stripKinds } from './ui-strip.mjs';
 import { closeTheory, drawAllFigs, openTheory } from './ui-theory.mjs';
 import { headEditA11y } from './ui-headedit.mjs';
 import { figA11y } from './ui-figexport.mjs';
+import { exportA11y } from './ui-exporttab-b.mjs';
 import { openAllSections, openTraces } from './ui-insp.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -209,6 +210,9 @@ export async function areaA11y(browser, base, flags, h) {
     // P6c-2: the dialog Figure for publication… from Export ▾: axe, a Tab walk kept inside with rings, Escape back.
     const fg = await figA11y(page, theme, scan);
     ok(fg.opened && fg.hard === 0 && fg.reached && fg.rings && fg.inside && fg.back, `${theme}: the figure dialog has no serious or critical axe violation, Tab stays inside it and reaches the preset, DPI, every format, Copy Python and Close (its buttons with a focus ring), Escape gives the focus back to Export ▾`, JSON.stringify(fg));
+    // E5b: the Export tab's settings (Figure with a trace's look, and Look): axe and a Tab walk with rings.
+    const xs = await exportA11y(page, theme, scan);
+    ok(xs.hard === 0 && xs.reached && xs.rings, `${theme}: the Export tab's settings have no serious or critical axe violation, and Tab from their tabs reaches the source and chart fields, each stop with a focus ring`, JSON.stringify(xs));
     await settle(page, 150);
     // H2b: the headline's Customize…, a tile's menu and Limit…; Pass and Fail in words on their tiles.
     const he = await headEditA11y(page, theme, scan, COLOUR_JS);

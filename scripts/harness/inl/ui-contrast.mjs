@@ -18,6 +18,7 @@
 // at ≥ 3:1. Prints the table. With --shots (or always: they are small) writes out/p1-toolbar-<theme>.png, the title bar,
 // toolbar, headline and chart strip at 1440 downscaled to 1000 px wide.
 import { COLOUR_JS } from './ui-a11y.mjs';
+import { exportContrast } from './ui-exporttab-b.mjs';
 import { closePops, setLimit } from './ui-headedit.mjs';
 import { traceContrast } from './ui-traceinsp.mjs';
 import { openFig } from './ui-figexport.mjs';
@@ -297,6 +298,8 @@ export async function areaContrast(browser, base, flags, h) {
     // P7: the Theory tab's tabs and view, and the figure dialog.
     rows.push(...(await theoryContrast(page, name)));
     rows.push(...(await figContrast(page, name)));
+    // E5b: the Export tab's settings.
+    rows.push(...(await exportContrast(page, name)));
     // The Sweep: its fullscreen not pressed and pressed, hovered in both, and its own row's pressed controls.
     await page.click('[data-testid=inl-chart-tab-sweep]');
     const sweep = await page.waitForSelector('[data-testid=inl-ov-fullscreen]', { timeout: 20000 }).then(() => true, () => false);

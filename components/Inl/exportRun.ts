@@ -31,6 +31,7 @@ import { adcCodesText, adcHistText, adcRows } from '../../lib/inl/export/adcTabl
 import type { AdcShown } from './adcView';
 import { headOf } from './headState';
 import { sessionWorkspace } from './useTheoryTab';
+import { sessionExport } from './ExportTab';
 
 /** The stem of the files: the logs' shown names joined. */
 export function baseName(x: InlSession): string {
@@ -136,6 +137,8 @@ export function saveSession(x: InlSession, view: SessionView): string {
     headline: headOf(x.edit.head),
     // P3 (D49): the Theory tab, while it shows (the Export menu is on the analyser, so in practice never).
     ...sessionWorkspace(),
+    // E5b (D82): the Export tab's doc.
+    export: sessionExport(),
   });
   return save(text, `${baseName(x)}.inl`, 'json');
 }

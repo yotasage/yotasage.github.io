@@ -66,6 +66,8 @@ export interface SessionV1 {
   workspace?: 'theory' | 'export';
   /** P3: the theory's topic shown (the page checks it is one); only with `workspace`. */
   theoryTopic?: string;
+  /** E5b (D82): the Export tab's doc (lib/inl/exportTab/forms.ts version 1), read by the tab (`readExport`, lenient). */
+  export?: Readonly<Record<string, unknown>>;
 }
 export interface LinkSettings {
   stages: StageEdit;
@@ -292,9 +294,12 @@ export function sessionText(s: Omit<SessionV1, 'kind' | 'v'>): string {
   const { adc, plots: _inEdit, head: _head, ...edit } = s.edit;
   const plots = plotsJson(s.plots, readPlotNote);
   const headline = headlineJson(s.headline);
-  const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: { ...edit, ...withAdc(typedAdc(adc)) }, view: s.view, ...(plots ? { plots } : {}), ...(headline ? { headline } : {}), ...workspaceJson(s) };
+  const out: SessionV1 = { kind: SESSION_KIND, v: 1, saved: s.saved, files: s.files, logs: s.logs, edit: { ...edit, ...withAdc(typedAdc(adc)) }, view: s.view, ...(plots ? { plots } : {}), ...(headline ? { headline } : {}), ...workspaceJson(s), ...exportOf(s.export) };
   return JSON.stringify(out, null, 1) + '\n';
 }
+
+/** E5b (D82): the Export tab's doc as given (a plain object; the tab checks it as it reads it). */
+const exportOf = (v: unknown): Pick<SessionV1, 'export'> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? { export: v as Readonly<Record<string, unknown>> } : {});
 
 /** P3 (D49): the workspace fields of a session, only when it was saved on the Theory tab (a topic: a short word) or
  *  (E5a, D80) on the Export tab. */
@@ -339,6 +344,7 @@ export function parseSession(text: string): Parsed<SessionV1> & { dropped?: stri
       ...(plots ? { plots } : {}),
       ...(head.doc ? { headline: head.doc } : {}),
       ...workspaceJson(o),
+      ...exportOf(o.export),
     } satisfies SessionV1;
   });
   return r.ok && dropped.length ? { ...r, dropped } : r;
