@@ -1,5 +1,5 @@
 // `npm run ui` of the INL & DNL analyser (L6a): the page in Edge (headless, through the plotter harness's
-// playwright-core 1.65 loaded by path: nothing is installed here) against `next build` + `next start -p 3028`, area by
+// playwright-core 1.65 loaded by path: nothing is installed here) against `next build` + `next start -p 3028` (or `INL_UI_PORT`), area by
 // area. Every wait polls a condition and ends at a time limit; the server and the browser are stopped at the end.
 //
 //   shell: the page loads with no request outside the site; the example opens and shows two logs (two files each,
@@ -62,7 +62,8 @@ import { checkBjs } from './check-bjs.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
 const OUT = join(here, 'out');
-const PORT = 3028;
+// E2a: INL_UI_PORT moves the server (the phase 10 worktree runs on 3029 beside phase 9's 3028).
+const PORT = Number(process.env.INL_UI_PORT) || 3028;
 const ROUTE = '/inl-dnl/main';
 const B_OWNER_MS = 1500;
 const args = process.argv.slice(2);

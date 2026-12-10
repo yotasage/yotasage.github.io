@@ -158,7 +158,7 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | | **Phase 10: the Export tab** (R28, 2026-12-10; branch `inl-dnl-3`; [milestones-7.md](milestones-7.md), [notes-E0.md](notes-E0.md), D80–D95) | |
 | E0 | Research and decisions: the tab's layout, its own state, presets, formats (SVG, PNG, JPG, PDF, Python, TikZ, CSV, batch ZIP), the clipboard, what leaves the Analyser, the shared studio kit | **Done** 2026-12-10 ([notes-E0.md](notes-E0.md), D80–D95, BL485–BL495) |
 | E1 | The Export model `ExportDoc` (engine) | **Done** 2026-12-10: `lib/inl/exportTab/` (doc, undo, presets, palettes and the colour-blind check, names, forms, catalogue), 39 unit tests ([notes-E1.md](notes-E1.md)) |
-| E2a | Chart inputs from the session: results, ADC and the report (engine) | |
+| E2a | Chart inputs from the session: results, ADC and the report (engine) | **Done** 2026-12-10: `components/Inl/export/inputs/` (words, results, adc, facts) called by ResultCharts, AdcBox, adcFigure and the report; 80 Default SVGs byte-equal to the code before; B-JS +0.095 kB ([notes-E2a.md](notes-E2a.md)) |
 | E2b | Chart inputs from the session: comparisons, architecture, drift and the Sweep (engine) | |
 | E3 | The look on every figure (engine) | |
 | E4a | TikZ/pgfplots (engine) | |
