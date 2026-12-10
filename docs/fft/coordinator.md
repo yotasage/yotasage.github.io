@@ -103,6 +103,15 @@ owner paused `inl-dnl` at L11a; that session messages this one before it touches
   `ExportSetupFields` and the stored `ys.plotter.exportSetup.v1` (INL's FigureExport.tsx imports ExportSetupFields
   unchanged and shares the key); it lives on FigureConfig and in the FFT dialog's own state. Tell `-9b` E1b's hash.
   `-9b` tells fft before any change to styles/PlotterClock.module.css.
+  `-9b` also said yes to **three lines in lib/plotter/scene/display.ts** (the import, the X label lifted by
+  `layout.caption.room`, `captionItems` before `raiseText`); INL does not call `toDisplayList`. Done in E1b `a5bbfaa7`.
+- **BL473/BL474** (INL's W6 contrast check, 2026-12-10): the chosen `.sidebarTabs` tab at 1.09–1.12:1 against its well,
+  field and PlSelect borders 1.34–1.86:1 in Light and Dark (WCAG 1.4.11), PlSelect cutting long values with no
+  `title`. Split agreed: INL's W7 (milestone `fe30c54e`) does PlSelect.tsx's `title`, the tab's edge and the stronger
+  borders on `inl-dnl-2` (fft has not changed PlSelect.tsx or styles/Plotter.module.css since `b2d0858`) with existing
+  tokens and no token value changed; if none reaches 3:1 its rules read `var(--pl-line-control, var(--pl-line-strong))`
+  and `-9b` sends the measured colours per theme for an **additive token in styles/StudioTokens.module.css on fft**
+  (a small fft step). After the merge, fft reruns its setup, a11y and contrast areas. W7's hash to come.
 
 ## Open with the owner
 
@@ -347,3 +356,15 @@ gains additions; `type DragSink` stays stable. fft now imports styles/PlotterClo
   callouts have no room (on the test spectrum only H5 is placed; pins kept): E1c records it in the matrix as a
   look-only row and E1d-1's preview says so; a shorter callout at presets is a backlog item if the owner wants it.
   Next **E1b**.
+- 2026-12-10: INL's phase 8 done (W5d `36a823ec`, W6 `5423b25c`: 1630 PASS, B-JS 116.1 kB), no plotter file changed.
+- 2026-12-10: **E1b** done (`a5bbfaa7`, [notes-E1b.md](notes-E1b.md)): the caption in the figure. Shared plotter files,
+  additions only, as agreed with `-9b` (sent the hash): types.ts `FigureConfig.caption?`, layout.ts `PlotLayout.caption`
+  and its room, new scene/caption.ts (wrapped at the preset's text size, at most 40 % of the height, "…" when cut),
+  display.ts's three lines, one call each in tikz.ts and matplotlib.ts (40 598 of 40 960 B), parity.ts's `caption`
+  row and its words; the FFT's `exportFigureOf(…, { caption })` off by default; "ENBW 1 bin". The plotter's goldens
+  unchanged; ExportSetup, ExportSetupFields, ExportOpts and the stored setup gained nothing (diff checked). Agent:
+  plotter check 257 PASS, plotter ui export, presets, presetsnb, pubfont 38 PASS 0 FAIL; its sliced.test.ts and FIG-T
+  failed at 90–100 % CPU. **Coordinator at 3 % CPU:** npm test 1208 pass 0 fail, FFT check 488 PASS 0 FAIL 1 XFAIL
+  (FIG-T 14.5 ms of 30). Stopped once by the brief's stop rule for display.ts, resumed after `-9b`'s yes. ~240k
+  tokens. At IEEE one column the full caption is cut at 6 lines (40 %); E1d-2 decides the switch's default at narrow
+  presets, Copy carries the whole text. Next **E1c**.
