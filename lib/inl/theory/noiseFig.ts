@@ -4,11 +4,11 @@
  * arch.ts `allanCurve` on `allanGrid`, the analyser's own; check-theoryfig.mjs compares them with ref.py's numpy.
  */
 
-import { allanCurve, allanGrid } from '../arch';
-import { normal, rng } from '../synth';
+import { allanCurve, allanGrid, NOISE_FREE_FACTOR } from '../allanCore';
+import { normal, rng } from '../synthBase';
 import {
-  circle, keysOf, linAxis, linePath, logAxis, logScale, PLOT, pathItem, polyPath, text, val, yScale,
-  type FigData, type Item, type Panel, type Scale,
+  arrowItems, circle, codeAxis, keysOf, linAxis, linePath, linScale, logAxis, logScale, n2, PLOT, pathItem, polyPath, text, val, yScale,
+  type FigData, type Item, type Panel, type Scale, type Tone,
 } from './frame';
 
 export const ALLAN_SPEC = Object.freeze({ n: 4096, sigmaUv: 30, walkUv: 1.2, seed: 14 });
@@ -72,6 +72,13 @@ const curveItems = (sx: Scale, sy: Scale, ms: ArrayLike<number>, ys: ArrayLike<n
   return out;
 };
 
+/** A legend swatch from x = 54 to 72 at height `y`: a short line of the curve's look, with its dot when `dot`. */
+const swatch = (y: number, role: 'line' | 'dotted' | 'guide', o: { c?: number; tone?: Tone }, dot: boolean): Item[] => {
+  const out: Item[] = [pathItem(linePath(54, y, 72, y), role, o)];
+  if (dot) out.push(circle(63, y, 1.8, 'dot', o));
+  return out;
+};
+
 /** Panel A (log–log): σ(τ) of white noise along the dotted 1/√τ guide and of white plus slow noise, its minimum ringed;
  *  panel B: the batch-means ratio against m, the line at 1. τ in readings (τ₀ = 1). */
 export function allanFig(): FigData {
@@ -99,12 +106,14 @@ export function allanFig(): FigData {
   const xm = sx.at(ms[qMin]);
   const ym = sy.at(cv.slow.adev[qMin]);
   a.push(circle(xm, ym, 6.5, 'ring', { tone: 'accent' }));
-  const ly = PLOT.y + PLOT.h - 22;
-  a.push(text(54, ly, 'start', 'text', { key: 'min1' }, { tone: 'accent', size: 10 }), text(54, ly + 12, 'start', 'text', { key: 'min2' }, { tone: 'accent', size: 10 }));
-  a.push(pathItem(linePath(92, ly - 10, xm - 4.5, ym + 4.5), 'leader'));
-  const rx = PLOT.x + PLOT.w - 6;
-  a.push(text(rx, PLOT.y + 14, 'end', 'text', { key: 'white' }, { c: 0, size: 10 }), text(rx, PLOT.y + 27, 'end', 'text', { key: 'slow' }, { c: 1, size: 10 }));
-  a.push(text(rx, PLOT.y + 40, 'end', 'text', { key: 'guide' }, { tone: 'muted', size: 10 }));
+  // T3: the minimum's words centred above its ring (the curves lie below them there), the legend in the empty lower
+  // left, each name in ink beside a swatch of its line (notes-T2.md: a data colour as text fails 4.5:1).
+  a.push(text(xm, ym - 33, 'middle', 'text', { key: 'min1' }, { size: 10 }), text(xm, ym - 20, 'middle', 'text', { key: 'min2' }, { size: 10 }));
+  a.push(pathItem(linePath(xm, ym - 16, xm, ym - 7.5), 'leader'));
+  const ly = PLOT.y + PLOT.h - 34;
+  a.push(...swatch(ly, 'line', { c: 0 }, true), text(77, ly + 3.5, 'start', 'text', { key: 'white' }, { size: 10 }));
+  a.push(...swatch(ly + 13, 'line', { c: 1 }, true), text(77, ly + 16.5, 'start', 'text', { key: 'slow' }, { size: 10 }));
+  a.push(...swatch(ly + 26, 'dotted', { tone: 'muted' }, false), text(77, ly + 29.5, 'start', 'text', { key: 'guide' }, { size: 10 }));
   let rHi = 1;
   for (const r of [cv.white.bmRatio, cv.slow.bmRatio]) for (let q = 0; q < r.length; q++) if (r[q] > rHi) rHi = r[q];
   const by = yScale(0, rHi * 1.12);
@@ -112,8 +121,9 @@ export function allanFig(): FigData {
     pathItem(linePath(PLOT.x, by.at(1), PLOT.x + PLOT.w, by.at(1)), 'guide'),
     ...curveItems(sx, by, ms, cv.white.bmRatio, 0),
     ...curveItems(sx, by, ms, cv.slow.bmRatio, 1),
-    text(54, by.at(1) - 5, 'start', 'text', { key: 'one' }, { tone: 'muted', size: 10 }),
-    text(54, PLOT.y + 14, 'start', 'text', { key: 'white' }, { c: 0, size: 10 }), text(54, PLOT.y + 27, 'start', 'text', { key: 'slow' }, { c: 1, size: 10 }),
+    ...swatch(PLOT.y + 10, 'line', { c: 0 }, true), text(77, PLOT.y + 13.5, 'start', 'text', { key: 'white' }, { size: 10 }),
+    ...swatch(PLOT.y + 23, 'line', { c: 1 }, true), text(77, PLOT.y + 26.5, 'start', 'text', { key: 'slow' }, { size: 10 }),
+    ...swatch(PLOT.y + 36, 'guide', {}, false), text(77, PLOT.y + 39.5, 'start', 'text', { key: 'one' }, { size: 10 }),
   ];
   let qr = 0;
   for (let q = 1; q < ms.length; q++) if (cv.slow.bmRatio[q] > cv.slow.bmRatio[qr]) qr = q;
@@ -131,4 +141,62 @@ export function allanFig(): FigData {
     keys: keysOf(panels),
   };
   return figMemo;
+}
+
+// ---- Figure 15: resolution (T1b) ----
+
+/** A reading's noise σ = 30 µV against a span of 6.25 V: arch.ts `resolution`'s effective log₂(span/σ) and noise-free
+ *  log₂(span/(6.6σ)) (NOISE_FREE_FACTOR, ±3.3σ holding 99.9 % of Gaussian noise). */
+export const RESOLUTION_SPEC = Object.freeze({ spanV: 6.25, sigmaUv: 30 });
+
+let resolutionMemo: FigData | null = null;
+
+/** The bell curve of one reading's noise (x in σ … µV), ±σ arrowed inside it, the noise-free band of 6.6σ as a strip
+ *  under it; the span and the two resolutions in the empty strip above the bell. */
+export function resolutionFig(): FigData {
+  if (resolutionMemo) return resolutionMemo;
+  const s = RESOLUTION_SPEC;
+  const sg = s.sigmaUv;
+  const sx = linScale(-5 * sg, 5 * sg, PLOT.x, PLOT.x + PLOT.w);
+  const sy = yScale(0, 1.8);
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let i = 0; i <= 160; i++) {
+    const u = -5 + (10 * i) / 160;
+    xs.push(sx.at(u * sg));
+    ys.push(sy.at(Math.exp(-0.5 * u * u)));
+  }
+  const half = NOISE_FREE_FACTOR / 2;
+  const yb = sy.at(0) - 3;
+  const ya = sy.at(Math.exp(-0.5));
+  const items: Item[] = [
+    pathItem(`M${n2(sx.at(-half * sg))} ${n2(yb - 4)}H${n2(sx.at(half * sg))}V${n2(yb + 2)}H${n2(sx.at(-half * sg))}Z`, 'band', { tone: 'accent' }),
+    pathItem(polyPath(xs, ys), 'line', { c: 0 }),
+    // T5: the band arrowed end to end through its middle, so its width shows in every theme (its fill is faint in Dark).
+    ...arrowItems(sx.at(0), yb - 1, sx.at(half * sg), yb - 1, { tone: 'accent', h: 4 }),
+    ...arrowItems(sx.at(0), yb - 1, sx.at(-half * sg), yb - 1, { tone: 'accent', h: 4 }),
+    ...arrowItems(sx.at(0), ya, sx.at(sg), ya, { tone: 'accent', h: 4 }),
+    ...arrowItems(sx.at(0), ya, sx.at(-sg), ya, { tone: 'accent', h: 4 }),
+    text(sx.at(0), ya + 13, 'middle', 'num', { key: 'sigma' }, { size: 10 }),
+    // Right of the bell's tail, above the strip.
+    text(PLOT.x + PLOT.w - 4, yb - 22, 'end', 'num', { key: 'band' }, { size: 10 }),
+    text(PLOT.x + PLOT.w - 4, yb - 9, 'end', 'text', { key: 'band2' }, { size: 10 }),
+  ];
+  const rows = [PLOT.y + 12, PLOT.y + 26, PLOT.y + 40];
+  items.push(text(54, rows[0], 'start', 'num', { key: 'span' }, { size: 10 }));
+  items.push(text(54, rows[1], 'start', 'num', { key: 'eff' }, { size: 10 }));
+  items.push(text(54, rows[2], 'start', 'num', { key: 'nf' }, { size: 10 }));
+  const ratio = s.spanV / (sg * 1e-6);
+  const xAxis = codeAxis(linScale(-5, 5, PLOT.x, PLOT.x + PLOT.w), -4, 4, 2, 'xAxis');
+  const panels: Panel[] = [{ id: 'a', plots: [{ rect: PLOT, x: xAxis, y: { ticks: [], minor: [], key: 'density', log: false }, zeroAt: sy.at(0) }], items }];
+  resolutionMemo = {
+    id: 'resolution', panels,
+    series: { x: xs, y: ys },
+    values: {
+      sigma: val(sg, 0), span: val(s.spanV, 2), ratio: val(ratio, 0), bits: val(Math.log2(ratio), 1), nfBits: val(Math.log2(ratio / NOISE_FREE_FACTOR), 1),
+      factor: val(NOISE_FREE_FACTOR, 1), band: val(NOISE_FREE_FACTOR * sg, 0),
+    },
+    keys: keysOf(panels),
+  };
+  return resolutionMemo;
 }

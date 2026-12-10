@@ -62,8 +62,8 @@ export interface SessionV1 {
   plots?: PlotsState;
   /** H1 (D43): the headline strip's config; absent in older files and for plain DAC static. */
   headline?: HeadDoc;
-  /** P3 (D49): saved on the Theory tab; absent on the analyser and in older files. */
-  workspace?: 'theory';
+  /** P3 (D49): saved on the Theory tab; E5a (D80): or on the Export tab; absent on the analyser and in older files. */
+  workspace?: 'theory' | 'export';
   /** P3: the theory's topic shown (the page checks it is one); only with `workspace`. */
   theoryTopic?: string;
 }
@@ -296,8 +296,10 @@ export function sessionText(s: Omit<SessionV1, 'kind' | 'v'>): string {
   return JSON.stringify(out, null, 1) + '\n';
 }
 
-/** P3 (D49): the workspace fields of a session, only when it was saved on the Theory tab (a topic: a short word). */
+/** P3 (D49): the workspace fields of a session, only when it was saved on the Theory tab (a topic: a short word) or
+ *  (E5a, D80) on the Export tab. */
 function workspaceJson(s: { workspace?: unknown; theoryTopic?: unknown }): Pick<SessionV1, 'workspace' | 'theoryTopic'> {
+  if (s.workspace === 'export') return { workspace: 'export' };
   if (s.workspace !== 'theory') return {};
   const topic = typeof s.theoryTopic === 'string' && /^[a-z]{1,24}$/.test(s.theoryTopic) ? s.theoryTopic : null;
   return { workspace: 'theory', ...(topic ? { theoryTopic: topic } : {}) };

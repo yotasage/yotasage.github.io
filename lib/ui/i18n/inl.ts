@@ -39,6 +39,7 @@ export const en = {
   'inl.part.headEdit': 'the headline\'s settings',
   'inl.part.notes': 'the notes',
   'inl.part.theory': 'the theory',
+  'inl.part.exportTab': 'the Export tab',
   'inl.part.look': 'the trace’s properties',
   'inl.part.traces': 'the traces',
   'inl.part.exportMenu': 'the export menu',

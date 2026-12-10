@@ -5,7 +5,7 @@
  * `carrySteps`.
  */
 
-import { dacLevels, linearityTruth, type DacSpec } from '../synth';
+import { dacLevels, linearityTruth, type DacSpec } from '../synthBase';
 import {
   barsPath, circle, codeAxis, heldPath, keysOf, linAxis, linePath, PLOT, pathItem, text, val, xScale, yScale,
   type FigData, type Item, type Panel, type Rect,
@@ -48,13 +48,16 @@ export function weightsFig(): FigData {
   }
   for (const k of codes) {
     items.push(circle(sx.at(k), sy.at(v[k]), 2.2, 'dot', { tone: 'ink' }));
-    items.push(text(sx.at(k), W_RECT.y + W_RECT.h + 27, 'middle', 'mono', { text: pattern(k, 3) }, { size: 10 }));
+    items.push(text(sx.at(k), W_RECT.y + W_RECT.h + 29, 'middle', 'mono', { text: pattern(k, 3) }, { size: 10 }));
   }
+  // T4: the axis word under the bit patterns (where Axes would draw it, it lay on them), in the axis words' ink.
+  items.push(text(W_RECT.x + W_RECT.w / 2, W_RECT.y + W_RECT.h + 43, 'middle', 'text', { key: 'code' }, { size: 10, tone: 'muted' }));
   for (let b = 0; b < 3; b++) {
-    const y = W_RECT.y + 14 + 14 * (2 - b);
-    items.push(pathItem(barsPath([58], y - 8, [y + 1], 4), 'fill', { c: b }), text(66, y, 'start', 'num', { key: `w${b}` }, { c: b }));
+    // T4: between the grid lines at 4 and 6 (High Contrast draws them bright), at size 10.
+    const y = W_RECT.y + 46 + 12 * (2 - b);
+    items.push(pathItem(barsPath([58], y - 7.5, [y + 0.5], 4), 'fill', { c: b }), text(66, y, 'start', 'num', { key: `w${b}` }, { c: b, size: 10 }));
   }
-  const panels: Panel[] = [{ id: 'a', plots: [{ rect: W_RECT, x: codeAxis(sx, 0, 7, 1, 'code'), y: linAxis(sy, true, 'level') }], items }];
+  const panels: Panel[] = [{ id: 'a', plots: [{ rect: W_RECT, x: codeAxis(sx, 0, 7, 1), y: linAxis(sy, true, 'level') }], items }];
   weightsMemo = { id: 'weights', panels, series: { levels: Array.from(v), w }, values: { w0: val(w[0], 2), w1: val(w[1], 2), w2: val(w[2], 2), v7: val(v[7], 2) }, keys: keysOf(panels) };
   return weightsMemo;
 }

@@ -200,6 +200,11 @@ test('P3 (D49): the workspace is written only on the Theory tab, read leniently,
   assert.ok(top.ok);
   assert.equal(top.value.workspace, 'theory');
   assert.equal('theoryTopic' in top.value, false);
+  // E5a (D80): the Export tab, without a topic (one given is dropped).
+  const ex = parseSession(sessionText({ ...session(), workspace: 'export', theoryTopic: 'bits' }));
+  assert.ok(ex.ok, why(ex));
+  assert.equal(ex.value.workspace, 'export');
+  assert.equal('theoryTopic' in ex.value, false);
   for (const bad of [{ workspace: 'analyser' }, { workspace: 3 }, { workspace: 'theory', theoryTopic: '<b>' }, { theoryTopic: 'bits' }]) {
     const o = { ...JSON.parse(older), ...bad };
     const r = parseSession(JSON.stringify(o));

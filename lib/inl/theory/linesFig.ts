@@ -6,9 +6,9 @@
  * synth.ts `linearityTruth`'s, which the tests compare with linearity.ts `linearityTable`.
  */
 
-import { linearityTruth, type LinearityTruth } from '../synth';
+import { linearityTruth, type LinearityTruth } from '../synthBase';
 import {
-  arrowItems, barsPath, bracePath, circle, codeAxis, guidePath, heldPath, keysOf, linAxis, linePath, PLOT, pathItem, polyPath, text, val, xScale, yScale,
+  arrowItems, barsPath, bracePath, circle, codeAxis, guidePath, heldPath, keysOf, linAxis, linePath, n2, PLOT, pathItem, polyPath, text, val, xScale, yScale,
   type FigData, type Item, type Panel, type Rect,
 } from './frame';
 
@@ -104,7 +104,9 @@ export function linesFig(): FigData {
     for (let k = 0; k < CODES; k++) b.push(circle(xs[k], sb.at(inl[k]), 2.6, 'dot', { c }));
   }
   b.push(circle(sx.at(endMax.k), sb.at(endMax.v), 6, 'ring', { c: 1 }), circle(sx.at(bestMax.k), sb.at(bestMax.v), 6, 'ring', { c: 2 }));
-  b.push(text(54, 26, 'start', 'num', { key: 'endMax' }, { c: 1 }), text(54, 40, 'start', 'num', { key: 'bestMax' }, { c: 2 }));
+  // T2: the labels in ink with a swatch of their line (text in a data colour would not read 4.5:1 in every theme).
+  b.push(pathItem(linePath(54, 22, 72, 22), 'dash', { c: 1 }), text(77, 26, 'start', 'num', { key: 'endMax' }));
+  b.push(pathItem(linePath(54, 36, 72, 36), 'line', { c: 2 }), text(77, 40, 'start', 'num', { key: 'bestMax' }));
   const panels: Panel[] = [
     { id: 'a', key: 'titleA', plots: [{ rect: PLOT, x: codeAxis(sx, 0, 7, 1, 'code'), y: linAxis(sy, true, 'level') }], items: a },
     { id: 'b', key: 'titleB', plots: [{ rect: PLOT, x: codeAxis(sx, 0, 7, 1, 'code'), y: linAxis(sb, true, 'inlAxis'), zeroAt: sb.at(0) }], items: b },
@@ -151,8 +153,8 @@ export function sumFig(deltaLsb: number): FigData {
   const plain: number[] = [];
   const hot: number[] = [];
   for (let k = 1; k < CODES; k++) (k === 4 || k === 5 ? hot : plain).push(k);
-  top.push(pathItem(barsPath(plain.map((k) => xs[k]), st.at(0), plain.map((k) => st.at(tr.dnl[k])), 7), 'fill', { c: 0 }));
-  top.push(pathItem(barsPath(hot.map((k) => xs[k]), st.at(0), hot.map((k) => st.at(tr.dnl[k])), 7), 'fill', { tone: 'accent' }));
+  top.push(pathItem(barsPath(plain.map((k) => xs[k]), st.at(0), plain.map((k) => st.at(tr.dnl[k])), 8), 'fill', { c: 0 }));
+  top.push(pathItem(barsPath(hot.map((k) => xs[k]), st.at(0), hot.map((k) => st.at(tr.dnl[k])), 8), 'fill', { tone: 'accent' }));
   const bot: Item[] = [pathItem(guidePath(sb, SUM_BOT, [-1, 1]), 'guide')];
   bot.push(pathItem(polyPath(xs, Array.from(tr.inl, (y) => sb.at(y))), 'line', { c: 0 }));
   for (let k = 1; k < CODES; k++) {
@@ -164,8 +166,9 @@ export function sumFig(deltaLsb: number): FigData {
   const panels: Panel[] = [{
     id: 'a',
     plots: [
-      { rect: SUM_TOP, x: null, y: linAxis(st, true, 'dnlAxis'), zeroAt: st.at(0) },
-      { rect: SUM_BOT, x: codeAxis(sx, 0, 7, 1, 'code'), y: linAxis(sb, true, 'inlAxis'), zeroAt: sb.at(0) },
+      // T2: ticks at −1, 0, +1 LSB, where the guides are (linear ticks found room for 0 alone in 76 units).
+      { rect: SUM_TOP, x: null, y: codeAxis(st, -1, 1, 1, 'dnlAxis'), zeroAt: st.at(0) },
+      { rect: SUM_BOT, x: codeAxis(sx, 0, 7, 1, 'code'), y: codeAxis(sb, -1, 1, 1, 'inlAxis'), zeroAt: sb.at(0) },
     ],
     items: [...top, ...bot],
   }];
@@ -217,9 +220,10 @@ export function offsetGainFig(): FigData {
   items.push(...arrowItems(x0 + 7, sy.at(id.zeroV), x0 + 7, sy.at(v[0]), { tone: 'accent', h: 4 }));
   items.push(...arrowItems(xl + 7, sy.at(v[0] + last * q0), xl + 7, sy.at(v[last]), { tone: 'accent', h: 4 }));
   // Labels: offset bottom-right of code 0, gain top-left, the lines' names beside them.
-  const yo = sy.at(-0.35);
-  items.push(text(sx.at(1.1), yo, 'start', 'num', { key: 'offset' }));
-  items.push(pathItem(linePath(sx.at(1.05), yo - 4, x0 + 10, sy.at(v[0] / 2)), 'leader'));
+  // T3: the offset's words in the empty area under the lines, clear of the zero line, with a leader to its arrow.
+  const yo = sy.at(0.75);
+  items.push(text(sx.at(1.6), yo, 'start', 'num', { key: 'offset' }));
+  items.push(pathItem(linePath(sx.at(1.55), yo - 4, x0 + 10, sy.at(v[0] / 2)), 'leader'));
   items.push(text(54, 26, 'start', 'num', { key: 'gain' }));
   items.push(pathItem(linePath(sx.at(4.6), 29, xl + 3, sy.at((v[0] + last * q0 + v[last]) / 2)), 'leader'));
   items.push(text(sx.at(5.9), sy.at(4.9), 'start', 'text', { key: 'idealLine' }, { tone: 'muted' }));
@@ -239,3 +243,123 @@ export function offsetGainFig(): FigData {
   return ogMemo;
 }
 
+
+// ---- Figure 6: nonMono (T1b) ----
+
+/** Panel A's level errors in hundredths of an LSB: code 5 lies 0.40 LSB below code 4 (DNL[5] = −1.40, end points on
+ *  the line so Q_T = 1); panel B's falling staircase is 7 − (k + e_k) with the small errors `NON_MONO_FALL_E100`. */
+export const NON_MONO_E100: readonly number[] = Object.freeze([0, 10, -5, 15, 60, -80, -10, 0]);
+export const NON_MONO_FALL_E100: readonly number[] = Object.freeze([0, 10, 25, 20, 30, 15, 10, 0]);
+
+export const nonMonoLevels = (): Float64Array => Float64Array.from(CODE_LIST, (k) => (100 * k + NON_MONO_E100[k]) / 100);
+export const nonMonoFallLevels = (): Float64Array => Float64Array.from(CODE_LIST, (k) => (100 * (CODES - 1 - k) - NON_MONO_FALL_E100[k]) / 100);
+
+let nonMonoMemo: FigData | null = null;
+
+/** Panel A: a rising staircase whose step 4 → 5 goes backwards (in the fault colour), "DNL < −1 LSB: not monotonic";
+ *  panel B: a falling staircase, monotonic and inverting (the N side of a pair). Labels in the empty corner of each. */
+export function nonMonoFig(): FigData {
+  if (nonMonoMemo) return nonMonoMemo;
+  const v = nonMonoLevels();
+  const w = nonMonoFallLevels();
+  const ta = linearityTruth(v);
+  const tb = linearityTruth(w);
+  const sx = sxCodes();
+  const sy = yScale(-0.6, 7.6);
+  const back = ta.nonMonotonicAt[0];
+  const a: Item[] = [pathItem(lineAcross(sx, sy, ta.offset, ta.lsb), 'dash', { tone: 'muted' }), ...levelItems(sx, sy, v)];
+  // The backward riser at x = back − ½ as an arrow in the fault colour over the level line.
+  const xr = sx.at(back - 0.5);
+  a.push(...arrowItems(xr, sy.at(v[back - 1]), xr, sy.at(v[back]), { tone: 'bad', h: 4 }));
+  // Words below the rising levels on the right (codes ≤ 3 end left of x = 3.5; the levels from code 4 on lie above 4).
+  // T4: between the grid lines at 0 and 2 (High Contrast draws them bright).
+  const yw = sy.at(1.2);
+  a.push(text(PLOT.x + PLOT.w - 4, yw, 'end', 'num', { key: 'dnlBack' }), text(PLOT.x + PLOT.w - 4, yw + 14, 'end', 'text', { key: 'notMono' }));
+  a.push(pathItem(linePath(sx.at(back + 0.1), yw - 12, xr + 2, sy.at(v[back]) + 4), 'leader'));
+  const b: Item[] = [pathItem(lineAcross(sx, sy, tb.offset, tb.lsb), 'dash', { tone: 'muted' }), ...levelItems(sx, sy, w)];
+  // Falling levels leave the upper right empty.
+  b.push(text(PLOT.x + PLOT.w - 4, PLOT.y + 14, 'end', 'num', { key: 'mono' }), text(PLOT.x + PLOT.w - 4, PLOT.y + 28, 'end', 'text', { key: 'inverting' }));
+  const panels: Panel[] = [
+    { id: 'a', key: 'titleA', plots: [{ rect: PLOT, x: codeAxis(sx, 0, 7, 1, 'code'), y: linAxis(sy, true, 'level') }], items: a },
+    { id: 'b', key: 'titleB', plots: [{ rect: PLOT, x: codeAxis(sx, 0, 7, 1, 'code'), y: linAxis(sy, true, 'level') }], items: b },
+  ];
+  nonMonoMemo = {
+    id: 'nonMono', panels,
+    series: { levelsA: Array.from(v), dnlA: Array.from(ta.dnl), levelsB: Array.from(w), dnlB: Array.from(tb.dnl) },
+    values: {
+      dnl: val(ta.dnl[back], 2, { plus: true }), at: val(back, 0), step: val(v[back] - v[back - 1], 2, { plus: true }),
+      lsbB: val(tb.lsb, 2, { few: true }), maxDnlB: val(Math.abs(tb.maxDnl[1]), 2), monoB: val(tb.nonMonotonicAt.length === 0 ? 1 : 0, 0),
+    },
+    keys: keysOf(panels),
+  };
+  return nonMonoMemo;
+}
+
+// ---- Figure 1: dacAdc (T1b) ----
+
+/** The DAC's level errors and the ADC's transition errors, in hundredths of an LSB (small, so both look ideal-ish). */
+export const DAC_ADC_E100: readonly number[] = Object.freeze([0, 8, -5, 12, 4, -6, 10, 0]);
+export const DAC_ADC_T100: readonly number[] = Object.freeze([NaN, 6, -8, 10, -4, 7, -10, 5]);
+
+/** The DAC's levels (LSB) and the ADC's transition levels T[1 … 7] (LSB; T[k] = k − ½ + error, T[0] NaN). */
+export const dacAdcLevels = (): Float64Array => Float64Array.from(CODE_LIST, (k) => (100 * k + DAC_ADC_E100[k]) / 100);
+export const dacAdcTransitions = (): Float64Array => Float64Array.from(CODE_LIST, (k) => (k === 0 ? NaN : (100 * k - 50 + DAC_ADC_T100[k]) / 100));
+
+/** The code an input x (LSB) gives: the number of transitions at or below it (adc/synth.ts `quantise`). */
+export function dacAdcCode(t: ArrayLike<number>, x: number): number {
+  let k = 0;
+  while (k + 1 < t.length && t[k + 1] <= x) k++;
+  return k;
+}
+
+let dacAdcMemo: FigData | null = null;
+
+/** Panel A (DAC): code k on x, the level V[k] as dots, V[5] named; panel B (ADC): the input on x, the output code as a
+ *  staircase, each transition level T[k] ringed on its riser and ticked on the input axis, T[3] named "T[3]: 2 → 3". */
+export function dacAdcFig(): FigData {
+  if (dacAdcMemo) return dacAdcMemo;
+  const v = dacAdcLevels();
+  const t = dacAdcTransitions();
+  const sx = sxCodes();
+  const sy = yScale(-0.6, 7.6);
+  const a: Item[] = [];
+  for (let k = 0; k < CODES; k++) a.push(circle(sx.at(k), sy.at(v[k]), 3, 'dot', { c: 0 }));
+  const K = 5;
+  a.push(circle(sx.at(K), sy.at(v[K]), 6.5, 'ring', { tone: 'accent' }));
+  // The dots rise left to right, so the upper left is empty: the name there, its leader passing above codes 3 and 4.
+  // T5: both lines above the grid line at 6 (y 44.4; High Contrast draws it bright), as in panel B.
+  a.push(text(54, 24, 'start', 'num', { key: 'vk' }), text(54, 38, 'start', 'text', { key: 'vk2' }));
+  a.push(pathItem(linePath(126, 42, sx.at(K) - 5, sy.at(v[K]) - 4), 'leader'));
+  const bx = xScale(-0.5, 7.5);
+  const by = sy;
+  const xs: number[] = [bx.at(bx.lo)];
+  const ys: number[] = [by.at(0)];
+  for (let k = 1; k < CODES; k++) {
+    xs.push(bx.at(t[k]), bx.at(t[k]));
+    ys.push(by.at(k - 1), by.at(k));
+  }
+  xs.push(bx.at(bx.hi));
+  ys.push(by.at(CODES - 1));
+  const b: Item[] = [pathItem(polyPath(xs, ys), 'line', { c: 0 })];
+  const ticks: string[] = [];
+  for (let k = 1; k < CODES; k++) {
+    const x = bx.at(t[k]);
+    ticks.push(`M${n2(x)} ${n2(PLOT.y + PLOT.h)}V${n2(PLOT.y + PLOT.h - 6)}`);
+    b.push(circle(x, by.at(k - 0.5), 2.4, 'hollow', k === 3 ? { tone: 'accent' } : { c: 0 }));
+  }
+  b.push(pathItem(ticks.join(''), 'line', { tone: 'accent' }));
+  b.push(pathItem(linePath(bx.at(t[3]), by.at(2.5) + 3, bx.at(t[3]), PLOT.y + PLOT.h - 6), 'dotted', { tone: 'muted' }));
+  b.push(text(54, 24, 'start', 'num', { key: 'trans' }), text(54, 38, 'start', 'text', { key: 'trans2' }));
+  b.push(pathItem(linePath(110, 42, bx.at(t[3]) - 4, by.at(2.5) - 4), 'leader'));
+  const panels: Panel[] = [
+    { id: 'a', key: 'titleA', plots: [{ rect: PLOT, x: codeAxis(sx, 0, 7, 1, 'code'), y: linAxis(sy, true, 'level') }], items: a },
+    { id: 'b', key: 'titleB', plots: [{ rect: PLOT, x: codeAxis(bx, 0, 7, 1, 'input'), y: codeAxis(by, 0, 7, 2, 'outCode') }], items: b },
+  ];
+  dacAdcMemo = {
+    id: 'dacAdc', panels,
+    series: { levels: Array.from(v), transitions: Array.from(t).slice(1) },
+    values: { k: val(K, 0), v: val(v[K], 2), t3: val(t[3], 2) },
+    keys: keysOf(panels),
+  };
+  return dacAdcMemo;
+}

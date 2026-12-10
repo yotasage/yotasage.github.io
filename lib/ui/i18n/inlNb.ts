@@ -38,6 +38,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.part.head': 'nøkkeltallene',
   'inl.part.headEdit': 'innstillingene for nøkkeltallene',
   'inl.part.theory': 'teorien',
+  'inl.part.exportTab': 'Eksport-fanen',
   'inl.part.notes': 'notatene',
   'inl.part.look': 'sporets egenskaper',
   'inl.part.traces': 'sporene',

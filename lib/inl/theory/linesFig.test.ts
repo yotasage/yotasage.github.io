@@ -5,7 +5,12 @@ import test from 'node:test';
 import { linearityTable } from '../linearity';
 import type { LinearityTable, PooledLevel } from '../linearityTypes';
 import { figProblems } from './figCheck';
-import { anatomyFig, anatomyLevels, linesFig, OFFSET_GAIN_IDEAL, offsetGainFig, offsetGainLevels, SUM_SLIDER, sumFig, sumIndex } from './linesFig';
+import { quantise } from '../adc/synth';
+import { linearityTruth } from '../synth';
+import {
+  anatomyFig, anatomyLevels, dacAdcCode, dacAdcFig, dacAdcLevels, dacAdcTransitions, linesFig, nonMonoFallLevels, nonMonoFig, nonMonoLevels, OFFSET_GAIN_IDEAL, offsetGainFig, offsetGainLevels,
+  SUM_SLIDER, sumFig, sumIndex,
+} from './linesFig';
 
 const lvl = (code: number, value: number): PooledLevel => ({
   code, value, u: 1e-3, uFrom: 'within', df: 10, k95: 2.228, uShape: 1e-3, shapeFrom: 'within', dfShape: 10, k95Shape: 2.228, seWithin: 1e-3, dfWithin: 10,
@@ -91,5 +96,48 @@ test('offsetGain: the offset and gain errors against the typed ideal line are th
   near(f.values.span.v, 8, 'span +8 %', 1e-9);
   f.series.ideal.forEach((x, k) => near(x, t.ideal!.offsetV + k * t.ideal!.lsb, `ideal at ${k}`));
   near(t.terminal!.inl.reduce((a, x) => Math.max(a, Math.abs(x)), 0), 0, 'a straight measured line: no INL', 1e-12);
+  assert.deepEqual(figProblems(f), []);
+});
+
+// Step T1b: Figures nonMono and dacAdc.
+test('nonMono: the backward step is DNL[5] = −1.40 and not monotonic by linearityTruth and linearityTable; the falling side is monotonic, inverting', () => {
+  const f = nonMonoFig();
+  const v = nonMonoLevels();
+  const tr = linearityTruth(v);
+  const t = table(v);
+  const T = t.terminal!;
+  near(T.lsb, 1, 'terminal LSB');
+  assert.deepEqual(tr.nonMonotonicAt, [5]);
+  assert.deepEqual(t.nonMonotonicAt, [5]);
+  assert.equal(t.monotonic, 'non-monotonic');
+  near(f.values.dnl.v, T.dnl[4], 'DNL[5]');
+  near(f.values.dnl.v, -1.4, 'DNL[5] as planned', 1e-9);
+  near(f.values.step.v, t.steps[4].deltaV, 'step 4 → 5');
+  assert.equal(f.values.at.v, 5);
+  f.series.dnlA.slice(1).forEach((d, i) => near(d, T.dnl[i], `DNL[${i + 1}]`));
+  const w = nonMonoFallLevels();
+  const tb = table(w);
+  assert.equal(tb.monotonic, 'monotonic-inverting');
+  assert.deepEqual(tb.nonMonotonicAt, []);
+  near(tb.terminal!.lsb, -1, 'falling LSB');
+  near(f.values.lsbB.v, tb.terminal!.lsb, 'falling LSB shown');
+  near(f.values.maxDnlB.v, Math.abs(tb.terminal!.maxDnl!.value), 'falling max |DNL|');
+  assert.equal(f.values.monoB.v, 1);
+  f.series.dnlB.slice(1).forEach((d, i) => near(d, tb.terminal!.dnl[i], `falling DNL[${i + 1}]`));
+  assert.deepEqual(figProblems(f), []);
+});
+
+test('dacAdc: the staircase is adc/synth.ts quantise of the transitions; V[5] and T[3] as shown', () => {
+  const f = dacAdcFig();
+  const t = dacAdcTransitions();
+  const tt = Float64Array.from(t, (x, k) => (k === 0 ? -Infinity : x));
+  for (let x = -0.5; x <= 7.5; x += 0.01) assert.equal(dacAdcCode(t, x), quantise(tt, x), `code at ${x}`);
+  for (let k = 1; k < 8; k++) assert.equal(dacAdcCode(t, t[k]), k, `T[${k}] gives code ${k}`);
+  near(f.values.v.v, dacAdcLevels()[5], 'V[5]');
+  near(f.values.t3.v, t[3], 'T[3]');
+  assert.deepEqual(f.series.transitions, Array.from(t).slice(1));
+  // Both small: the levels within 0.15 LSB of k and the transitions within 0.15 of k − ½.
+  dacAdcLevels().forEach((x, k) => assert.ok(Math.abs(x - k) < 0.15));
+  for (let k = 1; k < 8; k++) assert.ok(Math.abs(t[k] - (k - 0.5)) < 0.15);
   assert.deepEqual(figProblems(f), []);
 });

@@ -145,3 +145,7 @@ finds the repo's `node_modules`), its dev server on another port, and the same t
 Stop that server and delete the copy's `.next` with `cmd /c rmdir /s /q .next` **before** `git worktree remove`:
 Turbopack's `.next/node_modules` holds junctions to the real packages, and a recursive delete follows them (it emptied
 `node_modules/katex` once; `npm install` put it back).
+**Never link a temporary worktree's `node_modules` to a working tree's** (a junction or symlink): removing the
+temporary worktree follows the link and empties packages in the real one (INL E5a, 2026-12-10: 12 packages, the dev
+server failing on `katex` until they were copied back from another worktree with the same `package-lock.json`). Give
+the copy its own `npm ci`, or measure against a recorded baseline instead.
