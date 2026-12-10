@@ -45,7 +45,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   file name case exactly. Unit tests must give the same result on both: CI's V8 12 differs in the last bit of some
   maths (`Math.pow(10, -4)` is a bit low; `lib/plotter/ticks.ts` uses `exp10` for exact powers of ten), and the
   runner sets `TZ=Europe/Oslo` so local-time labels match CI. Node 22 is installed with nvm (owner, 2026-12-10;
-  the default stays 26): run `"<nvm>/installs/v22.24.0/node.exe" scripts/run-unit-tests.mjs` to reproduce CI.
+  the default stays 26): run `"C:/Users/Jonat/AppData/Local/Author Software/nvm/installs/v22.24.0/node.exe" scripts/run-unit-tests.mjs` to reproduce CI.
 - `postinstall` runs [scripts/copy-pdfjs-assets.mjs](scripts/copy-pdfjs-assets.mjs) (→ `public/pdfjs/`),
   [scripts/copy-pdf-wasm-assets.mjs](scripts/copy-pdf-wasm-assets.mjs) (→ `public/pdf-wasm/`, `public/ocr/`),
   [scripts/copy-3d-assets.mjs](scripts/copy-3d-assets.mjs) (→ `public/3d/`), [scripts/copy-qr-assets.mjs](scripts/copy-qr-assets.mjs) (→ `public/qr/`),
@@ -218,6 +218,8 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   against `next start` on 3028), `npm run bench`. The owner's logs: [test-files.md](docs/inl-dnl/test-files.md), read
   by exact name only. `lib/waveforms/` is shared with the plotter and FFT; `lib/inl/worker/core.ts` is at the 40 kB budget.
   Phase 6 (the headline strip: `components/Inl/Headline*.tsx`, `lib/inl/headline/`, decisions D40–D48) finished with H3.
+  Phase 9 added twenty figures to the theory (`lib/inl/theory/`, `components/Inl/theoryFig/`) and phase 10 the Export tab
+  (`lib/inl/exportTab/`, `components/Inl/export/`, module map `docs/inl-dnl/modules-export-tab.md`), on branch `inl-dnl-3`, not yet merged.
 - Serial monitor (`/serial-monitor/main`; phase 1, S0–S6, and the owner's first feedback, U1a–U4b, merged into `main`
   2026-12-10; built on branch `serial-monitor` in its own worktree `E:\repos\yotasage-serial`, dev server 3055, harness
   `next start` on 3050): [docs/serial-monitor/plan.md](docs/serial-monitor/plan.md) (requirements, owner answers, ground

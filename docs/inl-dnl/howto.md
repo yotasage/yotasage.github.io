@@ -57,7 +57,7 @@ zoom out. A click still picks its code, and a left drag on an axis pans it. The 
 Select (V), Pan (H) and Zoom box (Z; Alt+drag zooms out); Space held or the middle button pans from any tool. Fit (R or a double-click) shows everything,
 Y fits Y to what is in view, and the arrows (B, Shift+B) step back and forward through the views; + and - zoom about
 the middle. On the Sweep, Fit is the way back to the whole time. On a phone, two fingers pan and pinch, and the
-strip's buttons sit in a row under its tabs. Exported figures show the chart as you see it; the report always shows the whole chart.
+strip's buttons sit in a row under its tabs. A chart's export button takes the chart as you see it to the Export tab; the report always shows the whole chart.
 
 Every chart has a legend in a corner with little data. Click a name to hide or show that trace (a hidden one stays in
 the legend, faded), click its colour to pick another, and drag the legend where you like it. The **Traces** tab (the
@@ -89,7 +89,7 @@ step. Notes are saved in a session file and drawn in exported figures and in the
 The analyser is laid out like the site's plotter and FFT tool: data on the left, the chart in the middle, results and
 settings on the right, tables at the bottom.
 
-- **Toolbar** (the row under the title bar): File ▾ and Export ▾, then the view tools of the chart that shows, always in
+- **Toolbar** (the row under the title bar): File ▾ (session file, settings link) and Export, then the view tools of the chart that shows, always in
   the same place (Back and Forward, Select, Pan, Zoom box, Notes ▾, Fit, Traces and the chart's own export), then
   "Showing" with the source, and at the right end Undo, Redo, help and the buttons that show or hide the two panels. On
   a phone the view tools have a second line of their own.
@@ -133,14 +133,24 @@ Everything the tool picks on its own is a default you can change, with undo (Ctr
 
 ## Saving your work
 
-- **Export menu**: the tables as CSV or TSV, every chart as PNG, SVG or PDF, a one-page report (PDF or HTML) with each
-  file's SHA-256, the levels over time as a CSV the Plotter opens, and a Python script that recomputes the table.
-- **A figure for a paper**: on a chart's export button (or Export ▾), choose **Figure for publication…**. Pick a
-  journal's preset (IEEE one or two columns, ACS, Elsevier, Nature, a thesis page or a slide) or type your own size, text
-  size, line width and DPI; the preview shows the figure at its printed size. Save it as PNG, SVG or PDF, as a Python
-  (matplotlib) script that draws the same chart from its data, or all of them with the data as a ZIP; Copy Python puts
-  the script on the clipboard. The setup is the Plotter's too, and is kept in this browser; Reset goes back to the Default.
-- **Session file** and **settings link**: save everything to open later, or share the settings without the data.
+- **The Export tab** (beside Analyser and Theory at the top, or Ctrl+E) holds the figures you want to save. The
+  Export button, or a chart's own export button, opens it; a chart's button adds that chart as you see it (zoom, trace
+  looks, legend and notes). Add figure ▾ adds any chart of any log, the pair or an ADC test. The list on the left has
+  a box per figure for Save all; the middle shows the chosen one at its printed size, and what you see is the file.
+- **Figure** (on the right): the chart, its source, ranges, traces, title, legend, notes and an own size if it needs
+  one. **Look**: one look for every figure: a page setup (IEEE one or two columns, ACS, Elsevier, Nature, a thesis, a
+  slide or your own size, text size, line width and DPI), a style (publication, greyscale, slides, poster, screen),
+  grid, frame, ticks, markers, background and a palette checked for colour blindness; your own styles
+  can be saved. **Files**: the formats (PDF, SVG, PNG, JPG, a Python matplotlib script, a TikZ/pgfplots file, the plotted data as CSV), DPI, JPG quality and the file names.
+- **Save** (Ctrl+S) saves the chosen figure; **Save all ▾** saves the checked ones in a ZIP or as one PDF of a page
+  each; **Copy ▾** puts the image, SVG, Python, TikZ or the data on the clipboard. The preview's menu shows the Python,
+  TikZ or CSV as text. A long save shows its progress and can be cancelled. Undo and Redo in the tab are its own.
+- **Data and documents** (under the list): the codes and ADC tables as CSV or TSV, visits, runs, the levels over time
+  as a CSV the Plotter opens, a one-page report (PDF or HTML) with each file's SHA-256, and a Python script that
+  recomputes the table, each from a source you choose.
+- A figure whose log was closed says so and offers another source. The figures and their look are kept in this
+  browser and in a session file.
+- **Session file** and **settings link** (File ▾): save everything to open later, or share the settings without the data.
 - The settings are kept in this browser, and "Continue where you left off" opens the last files again.
 
 ## Limits

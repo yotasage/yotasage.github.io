@@ -38,6 +38,14 @@ browser area's file of `npm run ui`, in the order ui.mjs runs them, from ui-adc.
   through `checkVisibility`). Sheets `out/v6b-sheet-20.png`–`32.png` at most 1400 px wide: per desktop width and
   language the left panel (3 views × 3 themes) and the right (4 × 3), all toolbars, the phone's Data and right sheets
   per language.
+- [ui-shots-e7.mjs](../../scripts/harness/inl/ui-shots-e7.mjs) (E7; area `shots` after the W6 sheets, or alone with
+  `npm run ui -- --area shots --e7`, about 6 minutes; `e7Shots`, with ui-shots-w6.mjs' exported `left` and `measure`): the
+  Export tab on the owner's A0/B0 (the example when absent) in Light, Dark and HC at 1440, 1024 and 390 in EN and NB,
+  with three figures (the pair's INL, DNL, log A's histogram): the whole tab, the Figure, Look and Files tabs, the
+  Python view, a save under way (PNG and JPG at 1200 dpi, then Cancel) and the pair's figure after log A is removed
+  (source gone). Checks no sideways overflow and each state; NOTEs of cut text and text over text. Sheets
+  `out/v6b-sheet-33.png`–`48.png`: per desktop width and language the tab, the settings and the three states, then
+  the phone's per language.
 - [ui-contrast-w6.mjs](../../scripts/harness/inl/ui-contrast-w6.mjs) (W6; called by ui-contrast.mjs per theme, last,
   `layoutContrast`): the left and right panels' tabs (chosen and not, hovered), the Data tab (every text, button, the
   log's trash and ⋯ at rest, row hovered and hovered), the Traces tab (eyes on, one off and its name, the marked row
