@@ -9,6 +9,7 @@ import { deviceWidth, snapLine } from '../render/ctx';
 import type { SceneAxis, SceneFigure, SceneSubplot } from './figure';
 import { hoveredItems, legendItems, subplotContent } from './displayPlot';
 import { spectrogramBarItems } from './displaySpec';
+import { captionItems } from './caption';
 import { overlayItems } from './displayOverlay';
 import { type DLStroke, type DisplayItem, type DisplayList, PointList, textItem } from './list';
 
@@ -180,7 +181,7 @@ function xAxisItems(fig: SceneFigure, s: SceneSubplot, last: boolean, sy1: numbe
     for (const l of labels) out.push(l);
   }
   if (ax.showLabel && ax.label) {
-    const labelY = last || (s.xOwn && s.y + s.height + fig.layout.marginBottom >= fig.height - 1) ? fig.height - 8 : s.y + s.height + 32;
+    const labelY = last || (s.xOwn && s.y + s.height + fig.layout.marginBottom >= fig.height - 1) ? fig.height - 8 - (fig.layout.caption?.room ?? 0) : s.y + s.height + 32;
     const f = fig.fonts.label;
     const item = textItem(ax.label, s.x + s.width / 2, labelY, f, fig.theme.fg, 'center', 'bottom');
     // Rich runs are placed by their middle (the canvas renderer's rule since the engine).
@@ -243,6 +244,7 @@ export function toDisplayList(fig: SceneFigure, opts: DisplayListOptions = {}): 
   legendItems(fig, out);
   hoveredItems(fig, out);
   if (opts.overlay) overlayItems(fig, out);
+  captionItems(fig, out);
   if (fig.textFloor !== undefined) raiseText(out, fig.textFloor);
   return { width, height, items: out };
 }

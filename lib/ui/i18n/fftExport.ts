@@ -3,6 +3,7 @@
 // Export dialog's chunk imports (E1d-1), so they stay out of the page's first load (B-JS).
 export const en = {
   'fft.cond.windowEnbw': '{line}, ENBW {bins} bins ({hz})',
+  'fft.cond.windowEnbwOne': '{line}, ENBW 1 bin ({hz})',
   'fft.cap.yTone': 'Levels on the amplitude scale: a tone’s peak bin reads its level',
   'fft.cap.yNoise': 'Levels as power per bin on the noise scale (ENBW corrected)',
   'fft.cap.yDensity': 'Noise density (ENBW corrected)',
@@ -13,6 +14,7 @@ export const en = {
 
 export const nb: Record<keyof typeof en, string> = {
   'fft.cond.windowEnbw': '{line}, ENBW {bins} bins ({hz})',
+  'fft.cond.windowEnbwOne': '{line}, ENBW 1 bin ({hz})',
   'fft.cap.yTone': 'Nivåer på amplitudeskalaen: toppbinnen til en tone viser nivået',
   'fft.cap.yNoise': 'Nivåer som effekt per bin på støyskalaen (ENBW-korrigert)',
   'fft.cap.yDensity': 'Støytetthet (ENBW-korrigert)',

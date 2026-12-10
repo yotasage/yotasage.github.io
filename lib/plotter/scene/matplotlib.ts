@@ -31,6 +31,7 @@ import {
   timeLanes,
 } from './code';
 import { SPEC_BAR_GAP, SPEC_BAR_W } from './displaySpec';
+import { captionPy } from './caption';
 import { refLabelPlaces } from './displayPlot';
 import { spectrogramPy } from './specCode';
 import type { ExportFigure } from './export';
@@ -763,6 +764,7 @@ export function matplotlibScript(ef: ExportFigure, dataFile = 'plotter_data.csv'
   markers(S);
   annotations(S);
   legendAndTitle(S);
+  S.push(...captionPy(f, str, pyColour));
   S.push('', `fig.savefig("figure.png", dpi=300${transparent ? ', transparent=True' : ''})`, 'plt.show()');
   return S.lines.join('\n');
 }

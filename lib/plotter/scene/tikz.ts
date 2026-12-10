@@ -31,6 +31,7 @@ import {
   timeLanes,
   valueAt,
 } from './code';
+import { captionTikz } from './caption';
 import { refLabelPlaces } from './displayPlot';
 import { specCellFreq, specStops } from './specCode';
 import type { ExportFigure } from './export';
@@ -656,6 +657,7 @@ export function tikzDocument(ef: ExportFigure): string {
     const cx = first ? first.x + first.width / 2 : f.width / 2;
     D.push(`\\node[text=${D.c(f.theme.fg, '#0f172a')}, ${fontOf(f.title.font)}] at (${L(cx)},${L(-22)}) {${rich(f.title.text)}};`);
   }
+  D.push(...captionTikz(f, (v) => D.c(v, '#0f172a'), texText));
   return [
     "% The plotter's figure as TikZ/pgfplots (yotasage.github.io/plotter): each lane is an axis at the place the plotter",
     '% drew it, samples reduced to one point pair per column as on the screen, fits drawn from their closed form.',

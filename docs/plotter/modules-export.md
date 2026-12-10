@@ -29,5 +29,10 @@ See [notes-E3a.md](notes-E3a.md). Loaded only by the export jobs (data worker) a
 
 ## Export jobs and options (E3b)
 
+- FFT E1b: `FigureConfig.caption` (optional; scene/caption.ts, modules-scene.md) is drawn by every format under the
+  X label at the preset's text size, the plot giving up its room. It is a figure field, not an export option: it is
+  not in `ExportOpts`, `ExportSetup`, `ExportSetupFields` or the stored `ys.plotter.exportSetup.v1`. Only the FFT
+  tool sets it (docs/fft/notes-E1b.md).
+
 - `worker/exportRun.ts`: the drawn formats read one layout from `ExportOpts` (`widthPx`, `heightPx` in figure units, `ptPerUnit`, `textSize`, `lineWidth`, `pubFont`, `xUnit`): `svgSteps` (the SVG's `width`/`height` in points when `ptPerUnit` is given, `scene/svg.ts` `sizePt`), `pdfOf`, `rasterOf`; `preview` is `plotCanvasSteps` at `dpr` device pixels per unit; `bundle` makes the SVG, PDF, PNG and TikZ and packs them with the matplotlib script and data (`zipBundleSteps` with files), each part's share scaled (`scaledProgress`). `checkRequest.ts` checks the new options (DPI 72–1200); the preview's old `size` option is gone.
 - `scene/export.ts` `ExportListOptions.textSize`/`lineWidth`: ticks, axis labels and legend at `textSize` units (`FigureSize.text` in `scene/figure.ts`, title 1.125 times; with a publication font the ticks are set in it, not the mono face), the figure's `fontSize` set to match for the layout's tick spacing, and the traces' widths scaled so the widest visible one is `lineWidth`.

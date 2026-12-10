@@ -31,7 +31,9 @@ export function captionLines(r: AnalysisResult, view: CaptionView, t: Words): st
   const at = lines.indexOf(windowLine);
   const hz = enbwHz(r);
   if (at >= 0 && Number.isFinite(c.enbwBins) && Number.isFinite(hz)) {
-    lines[at] = t('fft.cond.windowEnbw', { line: windowLine, bins: fmtBins(c.enbwBins), hz: fmtSi(hz, 'Hz', 4) });
+    const bins = fmtBins(c.enbwBins);
+    // One bin (the rectangular window) in the singular.
+    lines[at] = t(bins === '1' ? 'fft.cond.windowEnbwOne' : 'fft.cond.windowEnbw', { line: windowLine, bins, hz: fmtSi(hz, 'Hz', 4) });
   }
   if (view.tab === 'spectrum') {
     const density = view.yUnit === 'asd' || view.yUnit === 'nsd';

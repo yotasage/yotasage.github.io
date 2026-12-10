@@ -339,10 +339,13 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   with its shown colour, dashed or not and shown or hidden; the theme's legend background, border and ink; U7b,
   BL313: `notes`, the band the horizontal reference lines' labels take at the plot's right, placed as the plotter's
   display list places them, stacked by its `stackLabel` since U7c (BL317), which PlotLegend's first place keeps clear of).
-- [plot/figureExport.ts](../../lib/fft/plot/figureExport.ts) (U2a-3b; E1a, [notes-E1a.md](notes-E1a.md)): the figure
+- [plot/figureExport.ts](../../lib/fft/plot/figureExport.ts) (U2a-3b; E1a, [notes-E1a.md](notes-E1a.md); E1b,
+  [notes-E1b.md](notes-E1b.md)): the figure
   exports, loaded at the first save: `exportLook(theme)`, `exportLayout(setup)` (the plotter's `setupLayout` at 4:3),
-  `exportFigureOf(result, view, words, theme, layout?)` (`sceneFigure` at the layout's units, Default 960 × 720, with
-  its `textSize`; U7g `legendClearOfNotes`, test `exportLegend.test.ts`), `figureExportOpts(fig, setup?)`,
+  `exportFigureOf(result, view, words, theme, layout?, extras?)` (`sceneFigure` at the layout's units, Default 960 × 720, with
+  its `textSize`; U7g `legendClearOfNotes`, test `exportLegend.test.ts`; E1b: `extras.caption` (`FigureExtras`, the
+  caption's `Words`) sets `FigureConfig.caption` to `captionText`, and the scene is laid out the caption's room
+  (lib/plotter/scene/caption.ts `captionLayout`) less high, so its plot area is the one drawn with the caption), `figureExportOpts(fig, setup?)`,
   `figureFileSteps(fig, fmt, base, setup?)` (`exportJob`: PNG, SVG, PDF, TikZ, `_matplotlib.zip`, `_bundle.zip`),
   `figurePreviewSteps(fig, setup, scale)`, `runSliced(steps, 8)`, `exportFigureFile(…, base, setup?)`. Test
   `figureExport.test.ts`.

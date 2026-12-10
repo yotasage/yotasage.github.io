@@ -19,6 +19,12 @@ import { englishWords, type FftView } from './figure';
 import { calloutPx, CAPTION_PX, measureAtFloor } from './figureLabels';
 import { EXPORT_H, EXPORT_W, exportFigureOf, exportLayout, figureExportOpts, figureFileSteps, runSliced, type ExportFigure, type FigureFormat } from './figureExport';
 import type { AnalysisResult } from '../types';
+import type { Words } from '../resultsWords';
+import { captionText } from '../export/caption';
+import { computePlotLayout } from '../../plotter/layout';
+import { en as resEn } from '../../ui/i18n/fftResults';
+import { en as plotEn } from '../../ui/i18n/fftPlot';
+import { en as expEn } from '../../ui/i18n/fftExport';
 
 const root = process.cwd();
 setFontFileLoader(async (f) => new Uint8Array(readFileSync(join(root, 'node_modules', ...f.pkg.split('/'), 'files', f.file))));
@@ -36,6 +42,9 @@ function record(n = 4096): AnalysisResult {
 
 const VIEW: FftView = { tab: 'spectrum', yUnit: 'dBFS', xScale: 'linear', xLim: null, yLim: null, markers: true, idealFloor: true, noiseFloor: true, windowView: 'shape', windowCompare: null, windowed: false, windowAtF0: false };
 const VIEWS: FftView[] = [VIEW, { ...VIEW, cursors: { a: 300, b: 500 }, pinned: [{ id: 'm1', bin: 802, label: 'M1' }] }, { ...VIEW, tab: 'window' }, { ...VIEW, tab: 'intnoise', xScale: 'log' }, { ...VIEW, tab: 'harmonics' }];
+
+/** The caption's words from a dictionary (as the dialog's `t`). */
+const capWords = (dict: Record<string, string>): Words => (key, params) => (dict[key] ?? key).replace(/\{(\w+)\}/g, (_, k: string) => String(params?.[k] ?? `{${k}}`));
 
 const text = async (f: { blob: Blob }) => new Uint8Array(await f.blob.arrayBuffer());
 
@@ -188,6 +197,44 @@ describe('the FFT figure export at a preset (E1a)', () => {
         assert.ok(placed >= least, `${preset} ${view.tab}: ${placed} callouts placed`);
         assert.equal(boxes.length, placed, 'every placed callout drawn');
         checkApart(boxes, plot);
+      }
+    }
+  });
+
+  it('E1b: the caption when asked for: its words under the plot the callouts were placed in, in every format, no text under 8 pt at IEEE', async () => {
+    const r = record();
+    const t = capWords({ ...resEn, ...plotEn, ...expEn });
+    const hex = (s: string) => [...s].map((c) => c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')).join('');
+    for (const setup of [defaultSetup(), presetSetup('ieee-single')]) {
+      const L = exportLayout(setup);
+      for (const view of [VIEW, VIEWS[1], VIEWS[3]]) {
+        const tag = `${setup.preset} ${view.tab}`;
+        const fig = exportFigureOf(r, view, englishWords, 'auto', L, { caption: t });
+        const caption = captionText(r, view, t);
+        assert.equal(fig.figure.caption, caption, tag);
+        // The plotter's layout with the caption at the full height has the plot area the scene was laid out in.
+        const withCap = computePlotLayout(fig.traces, fig.figure, L.widthU, L.heightU, fig.cursors);
+        const c = withCap.caption!;
+        // Whole, or (at one column, where it would take more) cut at 40 % of the height with an ellipsis.
+        const whole = caption.replace(/\s+/g, ' ').trim();
+        const joined = c.lines.join(' ');
+        assert.ok(joined === whole || (joined.endsWith('…') && whole.startsWith(joined.slice(0, -1)) && c.room <= 0.4 * L.heightU), `${tag}: ${c.lines.length} lines`);
+        const without = computePlotLayout(fig.traces, { ...fig.figure, caption: undefined }, L.widthU, L.heightU - c.room, fig.cursors);
+        const [a, b] = [withCap.subplots[0], without.subplots[0]];
+        assert.deepEqual([a.x, a.y, a.width, a.height], [b.x, b.y, b.width, b.height], tag);
+        // Files: the first words in the SVG, the TikZ and the script; the Default PDF's text (Helvetica, WinAnsi).
+        const first = c.lines[0].split(' ').slice(0, 2).join(' ');
+        const svg = strFromU8(await text(await runSliced(figureFileSteps(fig, 'svg', 'x', setup))));
+        assert.ok(svg.includes(`>${first}`), `${tag}: SVG`);
+        const tex = strFromU8(await text(await runSliced(figureFileSteps(fig, 'tikz', 'x', setup))));
+        assert.ok(tex.includes('% Caption') && tex.includes(first), `${tag}: TikZ`);
+        const pdfBytes = await text(await runSliced(figureFileSteps(fig, 'pdf', 'x', setup)));
+        if (!setup.pubFont) assert.ok(pdfContent(pdfBytes).includes(`<${hex(first)}`), `${tag}: PDF`);
+        else {
+          const sizes = pdfText(pdfBytes).sizes;
+          const title = (8 * 12) / 11;
+          assert.deepEqual(sizes.filter((v) => v < 8 - 0.005 || (v > 8 + 0.005 && Math.abs(v - title) > 0.005)), [], `${tag}: sizes`);
+        }
       }
     }
   });

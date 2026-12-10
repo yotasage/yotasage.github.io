@@ -45,6 +45,15 @@ describe('captionLines and captionText (E1a, P17, D24)', () => {
     lines.forEach((l, i) => i !== at && assert.equal(l, cond[i]));
   });
 
+  it('one bin in the singular (the rectangular window), in both languages', () => {
+    const r = analyse('rect.csv', { window: 'rectangular' });
+    assert.equal(r.conditions.enbwBins, 1);
+    const en = captionLines(r, SPEC, tEn).find((l) => l.includes('ENBW'));
+    assert.ok(en && /, ENBW 1 bin \(244\.1 Hz\)$/.test(en), String(en));
+    const nbLine = captionLines(r, SPEC, tNb).find((l) => l.includes('ENBW'));
+    assert.ok(nbLine && /, ENBW 1 bin \(244\.1 Hz\)$/.test(nbLine), String(nbLine));
+  });
+
   it('Welch: ENBW over the segment, not the record', () => {
     const r = analyse('w', { estimator: 'welch', window: 'hann' });
     const c = r.conditions;

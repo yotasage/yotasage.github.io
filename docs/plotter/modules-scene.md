@@ -102,7 +102,18 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   yields a promise to wait: `JobQueue` parks the job), `runSteps` (at once; throws if a step waits), `runStepsAsync`,
   `awaitStep(p)`, `zlibSteps` (fflate's streaming `Zlib`, 64 kB per step), `encodePngSteps` (encodePng's RGBA PNG in
   chunks of rows), `base64Steps`, `PIXEL_CHUNK`.
-- [parity.ts](../../lib/plotter/scene/parity.ts) (E2d): the parity matrix: `PARITY_FEATURES` (39) × `PARITY_FORMATS`
+- [caption.ts](../../lib/plotter/scene/caption.ts) (FFT E1b, docs/fft/notes-E1b.md): `FigureConfig.caption`, a
+  paragraph under the X label across the figure's width. `captionLayout(caption, fontSize, width, height)` →
+  `CaptionLayout` (`lines`, `size` = `tickFontPx(fontSize)`, a preset's text size, `lineHeight` 1.3 × size, `x` 10,
+  `y`, `width`, `room`), which `computePlotLayout` stores as `PlotLayout.caption` and adds to `marginBottom` (only
+  with a caption; blank is none); the lines are wrapped by `wrapCaption` with `captionWidth`, an upper bound of a
+  sans face's widths (DejaVu Sans), since the layout has no measure; at most 40 % of the height, the last line
+  ending in "…". `captionItems(fig, out)` (display.ts, after the overlay and before `raiseText`: one plain text item
+  per line, regular weight in the labels' face, `maxWidth` the width; display.ts also lifts the X label by
+  `room`), `captionTikz(fig, colour, tex)` (a node with `align=left`, lines joined by `\{}`), `captionPy(fig, str,
+  colour)` (`fig.text` at the same place, `linespacing` 1.3); the writers take their escapers so the layout does not
+  load escape.ts. Without a caption nothing is added in any format.
+- [parity.ts](../../lib/plotter/scene/parity.ts) (E2d): the parity matrix: `PARITY_FEATURES` (39; `caption` since FFT E1b, `full` in every format) × `PARITY_FORMATS`
   (png, svg, pdf, tikz, python), `parityLevel` (`full` unless listed `approx` or `none`), `featureKey`/`reasonKey`
   (`plotter.export.feat.*`, `plotter.export.why.<format>.<feature>` in lib/ui/i18n/plotterExport.ts), `parityCounts`,
   `figureFeatures(figure, traces, cursors, transparentBg)` (the features a figure uses; page-side, types only) and

@@ -308,6 +308,12 @@ export interface ViewBookmark {
 
 export interface FigureConfig {
   title: string;
+  /**
+   * FFT E1b: a paragraph drawn under the X axis label across the figure's width, in every export format
+   * (scene/caption.ts; the layout makes room for it). Set by the FFT tool's figure export only; not stored with the
+   * export setup.
+   */
+  caption?: string;
   xLabel: string;
   yLeftLabel: string;
   yRightLabel: string;

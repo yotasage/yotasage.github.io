@@ -23,6 +23,9 @@ import type { ExportFormat, ExportOpts } from '../../plotter/worker/protocol';
 import { plotStyle, type FftView, type FigureWords } from './figureParts';
 import { sceneFigure, type FftScene } from './scene';
 import { sceneLegend } from './legend';
+import { captionLayout } from '../../plotter/scene/caption';
+import { captionText } from '../export/caption';
+import type { Words } from '../resultsWords';
 
 export type FigureFormat = 'png' | 'svg' | 'pdf' | 'tikz' | 'mpl' | 'bundle';
 
@@ -46,11 +49,20 @@ export interface ExportFigure {
   layout: SetupLayout;
 }
 
+/** E1b: what the figure carries besides the view. */
+export interface FigureExtras {
+  /**
+   * The conditions caption under the figure (lib/fft/export/caption.ts `captionText` in these words, which must hold
+   * the `fft.cond.*` and `fft.cap.*` words); no caption when absent. The Export dialog's switch (E1d-2) sets it.
+   */
+  caption?: Words;
+}
+
 /**
  * The figure of `result` as `view` shows it, at `layout`'s size (E1a; the Default setup's 960 × 720 units when not
- * given) and in `theme`'s export look.
+ * given) and in `theme`'s export look; E1b: with the conditions caption when `extras.caption` gives its words.
  */
-export function exportFigureOf(result: AnalysisResult, view: FftView, words: FigureWords, theme: PlotThemeId, layout: SetupLayout = exportLayout(defaultSetup())): ExportFigure {
+export function exportFigureOf(result: AnalysisResult, view: FftView, words: FigureWords, theme: PlotThemeId, layout: SetupLayout = exportLayout(defaultSetup()), extras: FigureExtras = {}): ExportFigure {
   const look = exportLook(theme);
   // U3c: the pinned markers come with the view; cursors A and B too, in the look's cursor colours.
   if (view.cursors) {
@@ -58,9 +70,14 @@ export function exportFigureOf(result: AnalysisResult, view: FftView, words: Fig
     view = { ...view, cursors: { ...view.cursors, colours: { a: th.cursorA, b: th.cursorB } } };
   }
   const { widthU, heightU, textSize } = layout;
-  const s = sceneFigure(result, view, words, widthU, heightU, look, null, textSize !== undefined ? { textSize } : undefined);
+  // E1b: the plotter's layout puts the caption under the X label and takes its room from the plot (scene/caption.ts),
+  // so the scene, which places the callouts and the legend in the plot, is laid out that much lower: without a
+  // caption and `room` units less high its plot area is the one drawn with the caption at the full height.
+  const caption = extras.caption ? captionText(result, view, extras.caption) : undefined;
+  const room = captionLayout(caption, textSize !== undefined ? textSize + 0.5 : undefined, widthU, heightU)?.room ?? 0;
+  const s = sceneFigure(result, view, words, widthU, heightU - room, look, null, textSize !== undefined ? { textSize } : undefined);
   const legendOffset = legendClearOfNotes(s);
-  return { traces: s.traces, figure: { ...s.figure, aspectRatio: widthU / heightU, ...(legendOffset ? { legendOffset } : {}) }, cursors: s.cursors, layout };
+  return { traces: s.traces, figure: { ...s.figure, aspectRatio: widthU / heightU, ...(legendOffset ? { legendOffset } : {}), ...(caption ? { caption } : {}) }, cursors: s.cursors, layout };
 }
 
 /**
@@ -174,8 +191,8 @@ export async function runSliced<T>(g: Steps<T>, sliceMs = 8): Promise<T> {
 }
 
 /** The figure file of `fmt`: built and written in slices on the page (E1a: at `setup` when given). */
-export async function exportFigureFile(result: AnalysisResult, view: FftView, words: FigureWords, theme: PlotThemeId, fmt: FigureFormat, base: string, setup?: ExportSetup): Promise<FigureFile> {
-  const fig = exportFigureOf(result, view, words, theme, setup ? exportLayout(setup) : undefined);
+export async function exportFigureFile(result: AnalysisResult, view: FftView, words: FigureWords, theme: PlotThemeId, fmt: FigureFormat, base: string, setup?: ExportSetup, extras?: FigureExtras): Promise<FigureFile> {
+  const fig = exportFigureOf(result, view, words, theme, setup ? exportLayout(setup) : undefined, extras);
   await turn();
   return runSliced(figureFileSteps(fig, fmt, base, setup));
 }

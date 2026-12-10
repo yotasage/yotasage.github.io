@@ -11,6 +11,7 @@ import type { FigureConfig } from '../types';
 import { drawDisplayList } from './canvas';
 import { type DLClip, type DLPath, type DLRect, type DLText, type DisplayItem, toDisplayList, walkItems } from './display';
 import type { DLRoundRect as DLRoundRectT } from './list';
+import { captionLayout, captionWidth, wrapCaption } from './caption';
 import type { SceneFigure } from './figure';
 
 (globalThis as Record<string, unknown>).ImageData ??= class {};
@@ -261,4 +262,48 @@ test('reference-line labels (BL317): two at one height are stacked apart, a lone
   assert.deepEqual([c.y, d.y], [lone.y, boxes([ref('b', 'rms', -0.5)])[0].y], 'labels that do not overlap stay put');
   const [v1, v2] = boxes([ref('a', 'T1', 1, 'v'), ref('b', 'T2', 1, 'v')]);
   assert.ok(v2.y >= v1.y + v1.h, 'vertical lines\' labels stack downwards from the top');
+});
+
+test('caption (FFT E1b): the layout makes room under the X label and wraps it; nothing changes without one', () => {
+  const cap = 'Single DFT, N = 65 536, fs = 1 MHz; Hann window, ENBW 1.5 bins (22.9 Hz); band 10 Hz to 500 kHz; dBFS on the tone scale; compared with B, C and D, each as a single DFT of the same length with the same window and band.';
+  const plain = sceneOf('line');
+  const fig = sceneOf('line', () => ({ caption: cap }));
+  assert.equal(plain.layout.caption, undefined);
+  assert.equal('caption' in plain.layout, false, 'no key without a caption');
+  const c = fig.layout.caption!;
+  assert.ok(c && c.lines.length >= 2, `${c?.lines.length} lines`);
+  assert.equal(c.lines.join(' '), cap, 'every word, in order');
+  for (const l of c.lines) assert.ok(captionWidth(l, c.size) <= c.width + 1e-9, l);
+  assert.equal(c.size, fig.fonts.tick.size, 'at the tick labels\' size');
+  assert.equal(fig.layout.marginBottom, plain.layout.marginBottom + c.room);
+  assert.equal(fig.subplots[0].y, plain.subplots[0].y);
+  assert.ok(Math.abs(plain.subplots[0].height - fig.subplots[0].height - c.room) < 1e-9, 'the plot gives up the room');
+  assert.ok(c.y >= fig.subplots[0].y + fig.subplots[0].height + 40 && c.y + c.lines.length * c.lineHeight <= fig.height, 'under the X label, inside the figure');
+  // A blank caption is none: the list is the one without.
+  assert.deepEqual(items(sceneOf('line', () => ({ caption: ' \n ' }))), items(plain));
+  // A very long one takes at most 40 % of the height and ends with an ellipsis; a word wider than a line is broken.
+  const long = captionLayout(`${cap} `.repeat(30), 11.5, 400, 300)!;
+  assert.ok(long.room <= 0.4 * 300 + 1e-9 && long.lines[long.lines.length - 1].endsWith('…'), `${long.room}`);
+  const word = wrapCaption('x'.repeat(200), 200, 11);
+  assert.ok(word.length > 1 && word.every((l) => captionWidth(l, 11) <= 200) && word.join('') === 'x'.repeat(200));
+});
+
+test('caption (FFT E1b): the display list draws its lines under the X label, which moves up by the room', () => {
+  const cap = 'Single DFT, N = 65 536, fs = 1 MHz; Hann window, ENBW 1.5 bins (22.9 Hz); band 10 Hz to 500 kHz; dBFS on the tone scale; compared with B, C and D, each as a single DFT of the same length with the same window and band.';
+  const plain = sceneOf('line');
+  const fig = sceneOf('line', () => ({ caption: cap }));
+  const c = fig.layout.caption!;
+  const list = items(fig);
+  const drawnLines = list.filter((i): i is DLText => i.k === 'text' && c.lines.includes(i.text));
+  assert.deepEqual(drawnLines.map((t) => t.text), c.lines);
+  drawnLines.forEach((t, i) => {
+    assert.equal(t.x, c.x);
+    assert.equal(t.y, c.y + i * c.lineHeight);
+    assert.equal(t.maxWidth, c.width);
+    assert.equal(t.rich, undefined, 'plain text: no sub- or superscripts from `_` or `^`');
+  });
+  const labelOf = (f: SceneFigure) => items(f).find((i): i is DLText => i.k === 'text' && i.text === f.x.label)!;
+  assert.ok(labelOf(plain) && labelOf(fig));
+  assert.ok(Math.abs(labelOf(plain).y - c.room - labelOf(fig).y) < 1e-9, 'the X label moves up by the room');
+  assert.ok(labelOf(fig).y < c.y, 'above the caption');
 });

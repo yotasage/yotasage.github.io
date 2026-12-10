@@ -63,7 +63,8 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   items `fft-export-png|svg|pdf|tikz|mpl`; U2a-3b: the figure the page shows, its hidden series too, with the
   figure's own legend, through lib/fft/plot/figureExport.ts loaded at the first save, written in 8 ms slices on the
   page; E1 brings the Export dialog; E1a: figureExport takes a publication setup, which the menu does not pass, so
-  its files are as before, [notes-E1a.md](notes-E1a.md)).
+  its files are as before, [notes-E1a.md](notes-E1a.md); E1b: and the conditions caption under the figure
+  (`exportFigureOf`'s `extras.caption`), which the menu does not pass either, [notes-E1b.md](notes-E1b.md)).
 - [commitCount.ts](../../components/Fft/commitCount.ts) (0.6, U2b-2): `useCommitCount(name)`, a test-only counter of
   React commits when the harness sets `window.__fft = { commits: {} }` (PlotStage, PlotLegend, FftTool count).
 - [usePlotView.ts](../../components/Fft/usePlotView.ts) (12.6, U2b-1, [notes-U2b-1.md](notes-U2b-1.md)): zoom and pan
