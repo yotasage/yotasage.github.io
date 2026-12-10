@@ -1,4 +1,4 @@
-// A-DENS, A-RESAMPLE, A-READ, A-EXPORT, the hostile records (no crash) and the engine-only security checks of
+// A-DENS, A-RESAMPLE, A-READ, the hostile records (no crash) and the engine-only security checks of (A-EXPORT is check-report.mjs since E2a)
 // docs/fft/security.md §3 (hostile presets and links, escapes).
 
 import { readFileSync } from 'node:fs';
@@ -196,15 +196,6 @@ export async function runMiscChecks({ dens = true, misc = true } = {}) {
     let p = null;
     try { await OPEN.openFile(new File([body], 'bad.csv'), 'a'); } catch (e) { p = OPEN.readProblem(e, 'bad.csv'); }
     row({ budget: 'A-READ', fixture: 'bad line: line, column, fixes', value: p?.line ?? null, truth: 22, ok: p?.line === 22 && (p?.column ?? 0) >= 1 && !!p?.fixes.includes('skip-bad-lines'), detail: p ? `${p.key}, line ${p.line}, column ${p.column}, fixes ${p.fixes.join(', ')}` : 'read without an error (E23)' });
-  });
-
-  // --- A-EXPORT -----------------------------------------------------------------------------------------------------
-  await guard('A-EXPORT', 'results', () => {
-    const r = analyse(fixture('tone-harm'));
-    const outs = { CSV: RES.exportResultsCsv(r), JSON: RES.exportResultsJson(r), LaTeX: RES.exportResultsLatex(r), Markdown: RES.exportResultsMarkdown(r) };
-    const shown = r.metrics.filter((m) => m.value !== null && Number.isFinite(m.value));
-    const missing = Object.entries(outs).map(([k, s]) => [k, shown.filter((m) => !s.includes(m.formatted)).map((m) => m.id)]).filter(([, l]) => l.length);
-    row({ budget: 'A-EXPORT', fixture: 'tone-harm results', value: shown.length - (missing[0]?.[1].length ?? 0), truth: shown.length, ok: missing.length === 0, xfail: 'step E2', detail: missing.length ? `values as shown missing from ${missing.map(([k, l]) => `${k} (${l.slice(0, 3).join(', ')}${l.length > 3 ? '…' : ''})`).join('; ')}; the report is step E2's` : "every shown value in every format; the report is step E2's" });
   });
 
   // --- HOSTILE: no crash ----------------------------------------------------------------------------------------------

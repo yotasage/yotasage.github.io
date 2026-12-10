@@ -13,13 +13,33 @@ the part you need here rather than the code.
   `lib/ui/i18n/fftExport.ts`, registered by `lib/ui/i18nRegister/fftExport.ts`, which only the Export dialog's chunk
   will import (E1d). Test `caption.test.ts`.
 - [export/escape.ts](../../lib/fft/export/escape.ts) (U2a-3b, from the old plot/exporters.ts): `escapeXml`,
-  `escapeLatex` (the results' LaTeX), `sanitizeCsvCell`, `pyStringLiteral`.
+  `escapeLatex` (the results' LaTeX), `sanitizeCsvCell`, `pyStringLiteral` (these four go in E2c-1); E2a: `texRich`
+  (the plotter's `texRuns` with Unicode sub- and superscripts as `\textsubscript{}`/`\textsuperscript{}` and the thin
+  space U+2009/U+202F as `\,`) and `mdText` (the plotter's `xmlText`, then CommonMark's inline markup
+  characters backslash-escaped, line breaks as spaces).
 - [export/results.ts](../../lib/fft/export/results.ts) (8.6; U7h-2: on two tones the CSV's `Product` rows by name, "2f1 − f2", with
   `m=…;n=…;order=…`; the JSON's `harmonics` carry `m`, `n`, `label`): `exportResultsCsv`, `exportResultsJson`,
   `exportResultsLatex` (booktabs), `exportResultsMarkdown`, `exportBatchCompareCsv`, `exportBatchCompareLatex`; every
   one carries the conventions and the fired checks. Names reach each format through the plotter's escapes (E47, A4b):
   CSV cells through `csvCell` (the CSV starts with Record rows for the dataset and signal), LaTeX names through
   `texText`, Markdown through `mdText(value)` (`xmlText`, `\|`, line breaks as spaces).
+  Replaced by resultsText.ts when the Export dialog moves onto it (E2c-1).
+- [export/reportModel.ts](../../lib/fft/export/reportModel.ts) (E2a, [notes-E2a.md](notes-E2a.md)): the results model,
+  the one place a result becomes text: `resultsModel(result, view, t, at, language)` → `ResultsModel` (schema 2: every
+  string the page shows beside its raw value, `Shown {text, value, code?}`; metrics in the rail's order, HEAD_IDS
+  first, M-HD2 kept; conditions = `captionLines`, caption = `captionText`; checks, harmonics or two-tone products
+  (key `H3` / `m2n-1`), spurs; the heads and titles in the page's words; `conventions` and `raw` language-free) and
+  `compareModel(results, t)` (the Compare dock's columns `fs, n, window, M-SNDR…M-SFDR, checks`, each cell with its
+  raw value or code); `conventionsSummary`. Numbers only through lib/fft/resultsWords.ts' row formatters (E2a:
+  `checkParams`, `checkText`, `harmonicCells`, `spurCells`, `COMPARE_METRICS`, `compareCells`), never its own.
+  Tests `reportModel.test.ts` (EN and NB, two tones, NaN → null), words and analyses for both in
+  `reportTestWords.ts`.
+- [export/resultsText.ts](../../lib/fft/export/resultsText.ts) (E2a): the writers over the model: `resultsCsv` (one
+  long table, `CSV_COLUMNS` Section, Id, Field, Label, Shown, Unit, Value, Code), `resultsJson` (`schemaVersion: 2`),
+  `resultsLatex` (booktabs: metrics with the caption, harmonics or products, spurs; the checks as `itemize`),
+  `resultsMarkdown`, `compareCsv` (per column the shown text and `<id>:value`, `window:id`, `checks:list`),
+  `compareLatex`. Escapes: `csvCell`, `texRich`, `mdText`. Test `resultsText.test.ts` (hostile name, two-tone
+  subscripts, NB). Read back by scripts/harness/fft/read-exports.mjs for A-EXPORT (group `report`).
 - [state/settings.ts](../../lib/fft/state/settings.ts) (21.2): `PRESET_STORAGE_KEY` (`ys.fft.presets.v1`; U1a),
   `LEGACY_PRESET_STORAGE_KEY` (`fft:presets`), `MAX_HASH_BYTES` (4096), `ShareableSettings` (`v`, setup, Y unit,
   `scale`, X scale, plot theme), `SavedUserPreset` (`dropped`: the fields E38's checks reset), `parseSiNumber(text)`

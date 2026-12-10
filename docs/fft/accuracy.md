@@ -99,7 +99,7 @@ JSON so the checks run without MATLAB.
 | A-ILV | Interleaving spurs: offset at k·fs/M, gain and timing at ±f0 + k·fs/M | `interleave-4` | each at its predicted bin (±0.5 bin when not coherent), level ±0.05 dB |
 | A-PLOTTER | The plotter's harmonic table and the FFT tool agree (E44) | `tone-harm` sent through Send to FFT | identical numbers (one core, D4) |
 | A-READ | Every format gives the same samples as the plotter's reader | the plotter's format fixtures | bit-identical |
-| A-EXPORT | Numbers in CSV, JSON, LaTeX, Markdown and the report equal those shown | every fixture | identical strings at the shown precision |
+| A-EXPORT | Numbers in CSV, JSON, LaTeX, Markdown and the report equal those shown (E2a: every string the page shows, read back from CSV, JSON, LaTeX, Markdown and the Compare CSV and LaTeX by a reader of each format, equals what the page's own functions give, in English and Norwegian; raw values in CSV and JSON exactly the engine's; a hostile name read back whole; group `report`, check-report.mjs. The report's PDF and HTML are E2b's) | every fixture, EN and NB | identical strings at the shown precision |
 
 ## 5. How it is checked
 

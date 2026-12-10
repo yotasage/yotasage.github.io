@@ -5,9 +5,9 @@
 // results exports (CSV, JSON, LaTeX, Markdown), so the page reads those codes here and never shows them. Every number
 // goes through lib/fft/format.ts. Framework-free: the words come in as `t` (lib/ui/i18n/fftResults*.ts).
 
-import { fmtInt, fmtPct, fmtSi, windowShortName } from './format';
-import type { AnalysisResult, MetricPhrase, MetricValue } from './types';
-import { imName, tonePair } from './tonePair';
+import { DB_DECIMALS, fmtDb, fmtInt, fmtParams, fmtPct, fmtSi, NONE, windowShortName, type NameWords } from './format';
+import type { AnalysisResult, CheckResult, HarmonicInfo, MetricPhrase, MetricValue, SpurInfo } from './types';
+import { harmonicName, imName, tonePair } from './tonePair';
 
 /** The page's words: `useI18n().t` cast to plain keys (as FftTool does for the status summary). */
 export type Words = (key: string, params?: Record<string, string | number>) => string;
@@ -122,4 +122,101 @@ const OVERLAP: Record<string, string> = {
 export function overlapWords(raw: string, t: Words): string {
   const key = OVERLAP[raw];
   return key ? t(key) : imName(raw);
+}
+
+// E2a (notes-E2-research.md §2): the rows of the dock's tables, the check sentences and the Compare cells as the page
+// shows them, so the page's components and the results model (lib/fft/export/reportModel.ts) call the same functions
+// (DockTables, ChecksList and CompareDock move onto them in E2c-1). Every number through lib/fft/format.ts.
+
+/** A check's parameters as the page words them: numbers by the formatter, the window by its one name (P7); the same
+ *  as components/Fft/ChecksList.tsx `checkWords`, which moves here in E2c-1. */
+export function checkParams(params: Record<string, string | number> | undefined, words?: NameWords): Record<string, string | number> | undefined {
+  const p = fmtParams(params);
+  return p && typeof p.window === 'string' ? { ...p, window: windowShortName(p.window, null, words) } : p;
+}
+
+/** A check as the Checks list shows it: its level's word, its sentence and, where the words have one, where to look. */
+export interface CheckText {
+  level: string;
+  text: string;
+  look?: string;
+}
+
+export function checkText(chk: Pick<CheckResult, 'id' | 'level' | 'params' | 'words'>, t: Words): CheckText {
+  const lookKey = `fft.look.${chk.id}`;
+  const look = t(lookKey);
+  return {
+    level: t(`fft.checks.level.${chk.level}`),
+    text: t(chk.words ?? `fft.checks.${chk.id}`, checkParams(chk.params, t)),
+    ...(look !== lookKey ? { look } : {}),
+  };
+}
+
+/** A row of the dock's Harmonics table (DockTables.tsx): the name ("H3", "2f₁ − f₂"), the order, the ideal and folded
+ *  frequencies, the Nyquist zone, the level and the overlap in words. */
+export interface HarmonicCells {
+  name: string;
+  order: string;
+  ideal: string;
+  folded: string;
+  zone: string;
+  level: string;
+  overlap: string;
+}
+
+export function harmonicCells(h: HarmonicInfo, t: Words): HarmonicCells {
+  return {
+    name: harmonicName(h),
+    order: String(h.order),
+    ideal: fmtSi(h.idealFreqHz, 'Hz', 5),
+    folded: fmtSi(h.foldedFreqHz, 'Hz', 5),
+    zone: `NZ${h.nyquistZone}`,
+    level: fmtDb(h.dbc, DB_DECIMALS.level, 'dBc'),
+    overlap: h.overlappedWith ? overlapWords(h.overlappedWith, t) : NONE,
+  };
+}
+
+/** A row of the dock's Spurs table: the engine's label, the frequency, the bin and the level. */
+export interface SpurCells {
+  label: string;
+  freq: string;
+  bin: string;
+  level: string;
+}
+
+export function spurCells(s: SpurInfo): SpurCells {
+  return { label: s.label, freq: fmtSi(s.freqHz, 'Hz', 5), bin: fmtInt(s.bin), level: fmtDb(s.dbc, DB_DECIMALS.level, 'dBc') };
+}
+
+/** The Compare dock's figures of merit and their column heads (symbols and units, the same in every language). */
+export const COMPARE_METRICS: readonly (readonly [string, string])[] = [
+  ['M-SNDR', 'SNDR (dB)'],
+  ['M-ENOB', 'ENOB'],
+  ['M-SNR', 'SNR (dB)'],
+  ['M-THD', 'THD (dBc)'],
+  ['M-SFDR', 'SFDR (dBc)'],
+];
+
+/** A row of the Compare dock: fs, N, the window's one name, the figures (each as the Results rail shows it, in the
+ *  page's words) and the checks' count in words. */
+export interface CompareCells {
+  fs: string;
+  n: string;
+  window: string;
+  metrics: string[];
+  checks: string;
+}
+
+export function compareCells(r: AnalysisResult, t: Words): CompareCells {
+  const count = r.checks.length;
+  return {
+    fs: r.setup.fs ? fmtSi(r.setup.fs, 'S/s', 5) : NONE,
+    n: fmtInt(r.setup.n),
+    window: windowShortName(r.resolvedWindow, r.conditions?.kaiserBeta ?? null, t),
+    metrics: COMPARE_METRICS.map(([id]) => {
+      const m = r.metrics.find((x) => x.id === id);
+      return m ? metricText(m, t).formatted : NONE;
+    }),
+    checks: count === 0 ? t('fft.checks.none') : count === 1 ? t('fft.checks.one') : t('fft.checks.many', { count }),
+  };
 }
