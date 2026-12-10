@@ -438,3 +438,132 @@ button.tbOn.tbOn:hover:not(:disabled) {
   border-radius: 50%;
   background: var(--pl-good);
 }
+
+/* U1a (R17, D347): the title bar's tabs. The Monitor (toolbar and body) stays laid out under the Logs or Guide view,
+   hidden and inert, so the terminal keeps its size and scroll; the view covers it. */
+.views {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.monitorView {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.monitorView[data-away] {
+  visibility: hidden;
+}
+
+.wsView {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: auto;
+  padding: var(--pl-space-4) var(--pl-space-3);
+  background: var(--pl-bg);
+  color: var(--pl-ink);
+}
+
+.wsView:focus {
+  outline: none;
+}
+
+.wsHead {
+  margin: 0 0 var(--pl-space-2);
+  font: 600 var(--pl-text-head) / 20px var(--pl-font);
+}
+
+.wsNote {
+  max-width: 620px;
+  margin: 0;
+  color: var(--pl-ink-2);
+  font: 400 var(--pl-text-m) / var(--pl-text-m-line) var(--pl-font);
+}
+
+.startBtn[aria-pressed='true'] {
+  border-color: var(--pl-line);
+  background: var(--pl-panel-raised);
+  color: var(--pl-accent);
+}
+
+/* U1a (R21, D350, D351): the Ports and Loggers headers fold their sections; folded, a section is its header with
+   what goes on inside it. */
+.foldable[data-folded] {
+  flex: 0 0 auto;
+  height: auto;
+}
+
+.foldBtn {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--pl-space-1);
+  min-width: 0;
+  height: 26px;
+  margin-left: calc(-1 * var(--pl-space-1));
+  padding: 0 var(--pl-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-ctrl);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.foldBtn:hover {
+  color: var(--pl-ink);
+}
+
+.foldBtn:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.foldCaret {
+  display: inline-block;
+  width: 10px;
+  transform: rotate(90deg);
+  transition: transform var(--pl-dur-fast) var(--pl-ease);
+}
+
+.foldBtn[aria-expanded='false'] .foldCaret {
+  transform: none;
+}
+
+.foldTitle {
+  flex: 0 0 auto;
+}
+
+.foldSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  margin-left: var(--pl-space-2);
+  overflow: hidden;
+}
+
+.foldCount {
+  overflow: hidden;
+  color: var(--pl-ink-3);
+  font: 400 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .foldCaret {
+    transition: none;
+  }
+}

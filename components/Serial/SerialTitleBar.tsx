@@ -9,14 +9,28 @@ import type { ResolvedTheme } from '../../lib/ui/theme';
 import shell from '../../styles/PlotterShell.module.css';
 import ph from '../../styles/SerialPhone.module.css';
 import HomeIcon from '../icons/home';
+import PillTabs from '../UI/PillTabs';
+import type { PillTabItem } from '../UI/PillTabs';
+import type { SerialView } from '../../lib/serial/page/layoutExtras';
+import sv from '../../styles/Serial.module.css';
 import { IconGear, IconKeys, IconMoon, IconSearch, IconSun } from './icons';
+
+const tabTestId = (id: SerialView) => ({ 'data-testid': `serial-ws-${id}` });
 
 /**
  * The studio's slim title bar (design.md "The shell", after PlotterTitleBar): skip link, home link, "Serial monitor"
- * and the session's name (the port in view), Examples (the start screen), and the site's theme, language, command
- * palette and settings controls in the studio's style, and Keys (S6d2, D320: the key map, also on `?`).
+ * and the session's name (the port in view), and the site's theme, language, command palette and settings controls in
+ * the studio's style, and Keys (S6d2, D320: the key map, also on `?`). U1a: the tabs Monitor · Logs · Guide (R17, D346;
+ * the site's PillTabs, as the INL & DNL analyser's "Analyser · Theory"; `serial-ws-<id>`) and Start (R13, D354: the
+ * start screen with Connect, the examples and Open a saved log; always there, pressed while the start screen shows).
  */
-export default function SerialTitleBar({ name, onExamples, keys }: { name?: string; onExamples?: () => void; keys?: { open: boolean; onOpen: () => void } }) {
+export default function SerialTitleBar({ name, start, view, onView, keys }: {
+  name?: string;
+  start: { shown: boolean; onStart: () => void };
+  view: SerialView;
+  onView: (v: SerialView) => void;
+  keys?: { open: boolean; onOpen: () => void };
+}) {
   const { t, locale, toggleLocale } = useI18n();
   const { theme, setTheme, mounted } = useTheme();
   const { open: paletteOpen, openPalette } = useCommandPalette();
@@ -26,7 +40,7 @@ export default function SerialTitleBar({ name, onExamples, keys }: { name?: stri
   const active: ResolvedTheme | null = mounted ? theme : null;
 
   const skip = (e: ReactMouseEvent<HTMLAnchorElement>) => {
-    const target = document.getElementById('main-content');
+    const target = document.getElementById(view === 'monitor' ? 'main-content' : `serial-ws-panel-${view}`);
     if (!target) return;
     e.preventDefault();
     if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
@@ -39,6 +53,11 @@ export default function SerialTitleBar({ name, onExamples, keys }: { name?: stri
     { id: 'hc', label: t('theme.hc'), icon: <span className={`${shell.hcLabel} ${shell.glyphText}`} data-text="HC" /> },
   ];
   const langLabel = locale === 'en' ? t('header.switchToNb') : t('header.switchToEn');
+  const tabs: PillTabItem<SerialView>[] = [
+    { id: 'monitor', label: t('serial.ws.monitor') },
+    { id: 'logs', label: t('serial.ws.logs') },
+    { id: 'guide', label: t('serial.ws.guide') },
+  ];
 
   return (
     <header className={`${shell.titleBar} ${ph.titleBar} ds-no-print`} data-testid="serial-title-bar">
@@ -48,11 +67,12 @@ export default function SerialTitleBar({ name, onExamples, keys }: { name?: stri
       </Link>
       <h1 className={shell.appTitle}>{t('serial.title')}</h1>
       {name ? <span className={shell.workspaceName} title={name}>{name}</span> : null}
-      {onExamples && (
-        <button type="button" className={shell.titleBtn} onClick={onExamples} title={t('serial.shell.examplesTitle')} data-testid="serial-examples-button">
-          {t('serial.shell.examples')}
-        </button>
-      )}
+      <div className={shell.titleTabs} data-testid="serial-ws-tabs">
+        <PillTabs items={tabs} value={view} onChange={onView} ariaLabel={t('serial.ws.nav')} size="sm" idPrefix="serial-ws" tabProps={tabTestId} />
+      </div>
+      <button type="button" className={`${shell.titleBtn} ${sv.startBtn}`} onClick={start.onStart} title={t('serial.shell.startTitle')} aria-pressed={start.shown} data-testid="serial-start-button">
+        {t('serial.shell.start')}
+      </button>
       <div className={shell.titleRight}>
         <div className={shell.segmented} role="group" aria-label={t('header.themeSelector')}>
           {themes.map((th) => (

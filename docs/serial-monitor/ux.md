@@ -9,7 +9,7 @@ to a serial monitor.
 1. **The start screen** (plotter ux.md §6): "Connect a port" (the browser's port chooser), "Try an example" with the
    built-in devices as cards ([examples.md](examples.md)), "Open a saved log", and "Nothing you receive or log leaves
    this device". In a browser without Web Serial, "Connect a port" is replaced by one sentence on why and which
-   browsers have it; the examples work the same.
+   browsers have it; the examples work the same. Start in the title bar brings it back at any time, also with ports open and from the Logs and Guide tabs (R13, D354).
 2. **Connect:** the chooser lists the ports the browser offers. The page shows the chosen port with its device name
    ("Raspberry Pi Pico (USB serial)") and opens it with the last profile used for that device, or 115200 8N1 with
    DTR and RTS on. For a USB CDC device (the Pico) the baud rate does not matter and the Inspector says so.

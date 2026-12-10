@@ -18,8 +18,12 @@ you try all of it without hardware.
 2. The example opens with a CSV logger `temperature` already running, a tile **T1** in °C and a colour rule for
    `not ready`. Watch the tile follow the sensor as it warms.
 3. Type `help` in the send bar at the bottom and press **Enter**: the board answers.
-4. Choose **Examples** in the title bar to come back to the start screen and open another device; each one is a tab
+4. Choose **Start** in the title bar to come back to the start screen and open another device; each one is a tab
    above the terminal.
+
+The tabs **Logs** and **Guide** in the title bar are for the saved logs and a guide to the page; both come in a later
+step. The **Ports** and **Loggers** headers fold their sections; folded, they still show when data comes in and when a
+logger writes.
 
 ## Connecting a real port
 

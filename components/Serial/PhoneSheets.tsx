@@ -40,10 +40,12 @@ interface Panes {
   /** The left column's part (useSerialLayout): on a phone the left sheet shows only it (D300). */
   part: LeftPart;
   setPart: (p: LeftPart) => void;
+  /** U1a (D353): a part opened from the bottom bar is unfolded, so its sheet never opens on a bare header. */
+  onShowPart?: (p: LeftPart) => void;
 }
 
 /** One sheet at a time, its size, the focus moved in and back, and Escape. */
-export function useSerialSheets({ phone, leftOpen, rightOpen, setOpen, part, setPart }: Panes): PhoneSheets {
+export function useSerialSheets({ phone, leftOpen, rightOpen, setOpen, part, setPart, onShowPart }: Panes): PhoneSheets {
   const [size, setSize] = useState<SheetSize>('half');
   const prev = useRef({ left: false, right: false });
   const returnTo = useRef<HTMLElement | null>(null);
@@ -101,6 +103,7 @@ export function useSerialSheets({ phone, leftOpen, rightOpen, setOpen, part, set
     toggle: (id, want) => {
       if (id === 'left' && want) {
         setPart(want);
+        if (!now.left || want !== part) onShowPart?.(want);
         // Open on the other part: the sheet stays, shows the part asked for under its own title, and the focus moves
         // to that title.
         if (now.left && want !== part) {

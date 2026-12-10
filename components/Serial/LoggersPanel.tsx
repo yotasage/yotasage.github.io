@@ -14,6 +14,8 @@ import { formatBytes } from './usePorts';
 import type { Loggers } from './useLoggers';
 import { FolderAsk, RemoveQuestion } from './LogsFolder';
 import { LogsPanel } from './LogsPanel';
+import { FoldHead, LoggersLight } from './SectionFold';
+import { activeLoggers } from '../../lib/serial/page/values';
 
 const HISTORY_KEY = 'serial.recordShown';
 
@@ -45,22 +47,30 @@ export function stateText(t: TFunc, e: LoggerEntry, info: LoggerInfo | undefined
   return { kind: 'running', text: t('serialLoggers.state.running') };
 }
 
-export function LoggersPanel({ t, lo, active }: { t: TFunc; lo: Loggers; active: string | null }) {
+/** U1a (R21, D350, D351): `folded` leaves the section its header, with the writing light and the running count. */
+export function LoggersPanel({ t, lo, active, folded, onFold }: { t: TFunc; lo: Loggers; active: string | null; folded: boolean; onFold: (fold: boolean) => void }) {
   useSyncExternalStore(lo.live.subscribe, lo.live.get, () => 0);
   const selected = lo.draft && !lo.draft.isNew ? lo.draft.entry.id : null;
   return (
     <>
-    <section className={lg.panel} data-testid="serial-loggers" aria-label={t('serialLoggers.title')}>
+    <section className={`${lg.panel} ${s.foldable}`} data-testid="serial-loggers" aria-label={t('serialLoggers.title')} data-folded={folded ? '' : undefined}>
       <div className={`${s.panelHead} ${lg.head}`}>
-        <span>{t('serialLoggers.title')}</span>
+        <FoldHead
+          title={t('serialLoggers.title')}
+          folded={folded}
+          onFold={onFold}
+          testId="serial-loggers-fold"
+          controls="serial-loggers-body"
+          summary={<LoggersLight t={t} infos={lo.live.infos} running={activeLoggers([...lo.live.infos.values()])} />}
+        />
         <button type="button" className={lg.headBtn} onClick={lo.newLogger} disabled={!active} title={t('serialLoggers.newTitle')} aria-label={t('serialLoggers.new')} data-testid="serial-logger-new">
           +
         </button>
       </div>
-      {lo.list.length === 0 ? (
-        <p className={s.empty}>{t('serialLoggers.none')}</p>
+      {folded ? null : lo.list.length === 0 ? (
+        <p className={s.empty} id="serial-loggers-body">{t('serialLoggers.none')}</p>
       ) : (
-        <ul className={lg.list}>
+        <ul className={lg.list} id="serial-loggers-body">
           {lo.list.map((e) => {
             const info = lo.live.infos.get(e.id);
             const port = lo.sourceFor(e);

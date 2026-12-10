@@ -1,7 +1,7 @@
 // S6c2's rows (the S6r review's findings 3, 4, 10, 12–16), each in the area it belongs to and called at the end of that
 // area's run: `start` (Open a saved log on the start screen), `send` (a saved log's tab sends nothing and says why; "1
 // line" in English and Norwegian), `connect` (the loggers chip, pressed toolbar toggles in three themes, the 1024 px
-// layout) and `phone` (390 px: one-row title, the status line whole, Save ▾ in reach, Ports and Loggers as two sheets,
+// layout) and `phone` (390 px: the title whole, the status line whole, Save ▾ in reach, Ports and Loggers as two sheets,
 // no hide-panel icon in the Inspector's sheet).
 
 import { record } from './lib.mjs';
@@ -283,7 +283,7 @@ export async function shellPhone(browser, base, bundle) {
     if (await page.evaluate(() => document.querySelector('[data-testid=serial-shell]').dataset.sheet)) await page.click('[data-testid^=serial-sheet-close]');
     await page.waitForTimeout(1200);
 
-    // 2. The title bar in one row, the title whole.
+    // 2. The title bar in two rows since U1a (D348; one row in S6c2, D302), the title whole.
     const tb = await page.evaluate(() => {
       const h = document.querySelector('[data-testid=serial-title-bar]');
       const t = h.querySelector('h1');
@@ -291,7 +291,7 @@ export async function shellPhone(browser, base, bundle) {
       const mids = kids.map((e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; });
       return { h: Math.round(h.getBoundingClientRect().height), cut: t.scrollWidth > t.clientWidth + 1, title: t.textContent, items: kids.length, rows: Math.max(...mids) - Math.min(...mids) > 8 ? 2 : 1, right: Math.round(Math.max(...kids.map((e) => e.getBoundingClientRect().right))) };
     });
-    record(G, '390 px: the title bar is one row with the title whole', tb.rows === 1 && !tb.cut && tb.h <= 52 && tb.right <= 390, JSON.stringify(tb));
+    record(G, '390 px: the title bar is two rows (U1a: the tabs, Start and the settings below) with the title whole', tb.rows === 2 && !tb.cut && tb.h <= 96 && tb.right <= 390, JSON.stringify(tb));
 
     // 3. The status line: every item whole within the width; the rate gives way.
     const st = await page.evaluate(() => {

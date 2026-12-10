@@ -72,22 +72,16 @@
   }
 }
 
-/* S6c2 (D302): the title bar in one row on a phone, the title whole. The plotter's phone rules put its workspace tabs,
-   the palette and the settings in a second row; the serial monitor has no tabs, so the row stays one: home, title,
-   theme, language and settings. The command palette (Ctrl+K, a keyboard's tool) and Examples (Port ▾ lists the same
-   examples) give way below 768 px, and so does Keys (S6d2, D322: a keyboard's map; `?` still opens it). */
+/* S6c2 (D302), U1a (D348): the title bar on a phone in the plotter's two rows: home, the title whole, theme and
+   language; then the tabs Monitor · Logs · Guide, Start and the settings. The command palette (Ctrl+K, a keyboard's
+   tool) gives way below 768 px, and so does Keys (S6d2, D322: a keyboard's map; `?` still opens it). */
 @media (max-width: 767px) {
-  header.titleBar {
-    flex-wrap: nowrap;
-  }
-
-  header.titleBar::before {
-    display: none;
-  }
-
   .titleBar :global([data-cmdk-trigger]),
-  .titleBar :global([data-testid='serial-examples-button']),
   .titleBar :global([data-testid='serial-keys-button']) {
     display: none;
+  }
+
+  .titleBar :global([data-testid='serial-start-button']) {
+    order: 6;
   }
 }

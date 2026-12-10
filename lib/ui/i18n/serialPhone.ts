@@ -20,6 +20,7 @@ export const en = {
   'serialPhone.loading.port': 'Loading the port settings…',
   'serialPhone.loading.rules': 'Loading the colour rules…',
   'serialPhone.loading.macro': 'Loading the macro editor…',
+  'serialPhone.loading.view': 'Loading the view…',
   'serialPhone.noSerial': 'This browser has no Web Serial, so it cannot open a port. Edge, Chrome and Opera on a computer have it, and Firefox from version 151; Safari and browsers on phones do not. The examples work here as they do there.',
   'serialPhone.noSerialShort': 'No Web Serial in this browser: try an example',
 };

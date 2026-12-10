@@ -29,10 +29,14 @@ import { runKeys } from './ui-keys.mjs';
 import { runPerf } from './ui-perf.mjs';
 import { shellConnect, shellPhone, shellSend, shellStart } from './ui-shellfix.mjs';
 import { checkBjs } from './check-bjs.mjs';
+import { u1aConnect, u1aKeys, u1aLoggers, u1aPhone, u1aStart } from './ui-u1a.mjs';
 
-/** S6c2: an area's own run, then the review fixes' rows that belong to it (ui-shellfix.mjs). */
-const also = (run, more) => async (...a) => { await run(...a); await more(...a); };
-const AREAS = { start: also(runStart, shellStart), connect: also(runConnect, shellConnect), terminal: runTerminal, send: also(runSend, shellSend), find: runFind, rules: runRules, select: runSelect, loggers: runLoggers, values: runValues, logs: runLogs, folder: runFolder, recover: runRecover, session: runSession, phone: also(runPhone, shellPhone), offline: runOffline, link: runLink, files: runFiles, keys: runKeys, wrap: runWrap, bjs: runBjs, perf: runPerf };
+/** S6c2: an area's own run, then the review fixes' rows that belong to it (ui-shellfix.mjs; U1a's in ui-u1a.mjs). */
+const also = (run, ...more) => async (...a) => {
+  await run(...a);
+  for (const m of more) await m(...a);
+};
+const AREAS = { start: also(runStart, shellStart, u1aStart), connect: also(runConnect, shellConnect, u1aConnect), terminal: runTerminal, send: also(runSend, shellSend), find: runFind, rules: runRules, select: runSelect, loggers: also(runLoggers, u1aLoggers), values: runValues, logs: runLogs, folder: runFolder, recover: runRecover, session: runSession, phone: also(runPhone, shellPhone, u1aPhone), offline: runOffline, link: runLink, files: runFiles, keys: also(runKeys, u1aKeys), wrap: runWrap, bjs: runBjs, perf: runPerf };
 /** S6b (D336): area perf (ui-perf.mjs, about 5 minutes) is `npm run perf`'s; `npm run ui` runs it only when named. */
 const BY_NAME_ONLY = new Set(['perf']);
 /** Area bjs (S5d1): B-JS of the build just made (or the newest build), by check-bjs.mjs. */

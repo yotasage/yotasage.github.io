@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { clampPane, LAYOUT_LIMITS, parseLayout, serializeLayout, shellModeFor, sizeAfterKey } from '../../lib/plotter/shellLayout';
 import type { ShellLayout, ShellMode } from '../../lib/plotter/shellLayout';
+import { DEFAULT_EXTRAS, parseExtras, withExtras } from '../../lib/serial/page/layoutExtras';
+import type { FoldPart, LayoutExtras, SerialView } from '../../lib/serial/page/layoutExtras';
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -24,12 +26,21 @@ export function serialModeFor(width: number): ShellMode {
   return m === 'medium' ? 'wide' : m;
 }
 
-function readStored(): ShellLayout {
+function readStored(): { l: ShellLayout; x: LayoutExtras } {
+  let raw: string | null = null;
   try {
-    return parseLayout(window.localStorage.getItem(SERIAL_LAYOUT_KEY));
+    raw = window.localStorage.getItem(SERIAL_LAYOUT_KEY);
   } catch {
-    return parseLayout(null);
+    // private mode: the defaults
   }
+  return { l: parseLayout(raw), x: parseExtras(raw) };
+}
+
+/** U1a: whether the Monitor tab is shown (the Monitor's page keys act only then, D349); true before the shell is drawn. */
+export function monitorShown(): boolean {
+  if (typeof document === 'undefined') return true;
+  const v = document.querySelector<HTMLElement>('[data-testid=serial-shell]')?.dataset.view;
+  return !v || v === 'monitor';
 }
 
 export interface SerialSplitterProps {
@@ -61,11 +72,18 @@ export function useSerialLayout() {
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(false);
   const [leftPart, setLeftPart] = useState<LeftPart>('ports');
+  // U1a: the title bar's tab (R17, D346) and the folded sections of the left column (R21, D350), kept at every width
+  const [view, setView] = useState<SerialView>(DEFAULT_EXTRAS.view);
+  const [folded, setFolded] = useState<LayoutExtras['folded']>(DEFAULT_EXTRAS.folded);
   const stored = useRef<ShellLayout | null>(null);
+  const storedText = useRef('');
 
   useIsoLayoutEffect(() => {
-    const l = readStored();
+    const { l, x } = readStored();
     stored.current = l;
+    storedText.current = withExtras(serializeLayout(l), x);
+    setView(x.view);
+    setFolded(x.folded);
     const m = serialModeFor(window.innerWidth);
     setMode(m);
     setSizes({ left: l.left, right: l.right });
@@ -99,14 +117,19 @@ export function useSerialLayout() {
       leftOpen: mode === 'wide' ? leftOpen : prev.leftOpen,
       rightOpen: mode === 'wide' ? rightOpen : prev.rightOpen,
     };
-    if (serializeLayout(next) === serializeLayout(prev)) return;
+    const text = withExtras(serializeLayout(next), { view, folded });
     stored.current = next;
+    if (text === storedText.current) return;
+    storedText.current = text;
     try {
-      window.localStorage.setItem(SERIAL_LAYOUT_KEY, serializeLayout(next));
+      window.localStorage.setItem(SERIAL_LAYOUT_KEY, text);
     } catch {
       // private mode or full: the layout is only not kept
     }
-  }, [sizes, leftOpen, rightOpen, mode]);
+  }, [sizes, leftOpen, rightOpen, mode, view, folded]);
+
+  /** Folds or unfolds a section of the left column (R21, D350); not an undo entry, as the panels' open states. */
+  const setFold = useCallback((part: FoldPart, fold: boolean) => setFolded((f) => (f[part] === fold ? f : { ...f, [part]: fold })), []);
 
   const setOpen = useCallback((pane: Pane, open: boolean) => (pane === 'left' ? setLeftOpen(open) : setRightOpen(open)), []);
   /** Opens the left column on the part asked for (the status line's loggers chip, the phone's Ports and Loggers) and
@@ -114,11 +137,12 @@ export function useSerialLayout() {
   const showLeft = useCallback((part: LeftPart) => {
     setLeftPart(part);
     setLeftOpen(true);
+    setFold(part, false);
     requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`#serial-left-pane [data-testid=${part === 'loggers' ? 'serial-loggers' : 'serial-ports'}]`);
       el?.scrollIntoView({ block: 'nearest' });
     });
-  }, []);
+  }, [setFold]);
   const cssVar = (pane: Pane) => (pane === 'left' ? '--sh-left' : '--sh-right');
 
   const splitter = (pane: Pane): SerialSplitterProps => {
@@ -191,5 +215,5 @@ export function useSerialLayout() {
     '--sh-rail': `${RAIL_W}px`,
   } as CSSProperties;
 
-  return { shellRef, bodyRef, mode, leftOpen, rightOpen, setOpen, leftPart, setLeftPart, showLeft, splitter, style };
+  return { shellRef, bodyRef, mode, leftOpen, rightOpen, setOpen, leftPart, setLeftPart, showLeft, splitter, style, view, setView, folded, setFold };
 }

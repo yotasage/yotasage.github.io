@@ -4,6 +4,8 @@ import type { TFunc } from '../../lib/ui/i18n';
 import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import { IconClose, IconPanel, IconPlug } from './icons';
+import { LIT_MS, onLightTick } from './lightTimer';
+import { FoldHead, PortsLights } from './SectionFold';
 import type { SourceEntry } from './types';
 import { formatBytes, type PortsApi } from './usePorts';
 
@@ -20,10 +22,11 @@ interface PanelProps {
   onActivate: (id: string) => void;
   onClose: (id: string) => void;
   onConnect: () => void;
+  /** U1a (R21, D350): the section folded to its header, which then shows all ports' lights and the open count. */
+  folded: boolean;
+  onFold: (fold: boolean) => void;
 }
 
-/** A light stays lit this long after the last byte, so a single line still blinks visibly (D29). */
-const LIT_MS = 160;
 const now = (): number => performance.timeOrigin + performance.now();
 
 /**
@@ -31,10 +34,15 @@ const now = (): number => performance.timeOrigin + performance.now();
  * settings and state in one line, RX/TX activity lights with bytes per second in and out (D29), and the actions its
  * state needs (D16, D52–D55): Reconnect and Stop waiting while waiting, the choice between alike boards, Open again
  * (then Reconnect when the browser forgot it) once closed. Lights and rates are written straight into the DOM by one
- * 100 ms timer, so a busy port never re-renders the panel. Collapsed, the panel is a rail with one button.
+ * 100 ms timer (lightTimer.ts, shared with the Loggers header), so a busy port never re-renders the panel. Collapsed,
+ * the panel is a rail with one button. Folded (U1a, R21), it is its header with RX and TX of all ports together and the
+ * open count, lit by the same tick.
  */
-export default function PortsPanel({ t, open, sources, states, active, mirrors, ports, hasSerial, onOpen, onActivate, onClose, onConnect }: PanelProps) {
+export default function PortsPanel({ t, open, sources, states, active, mirrors, ports, hasSerial, onOpen, onActivate, onClose, onConnect, folded, onFold }: PanelProps) {
   const listRef = useRef<HTMLUListElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const sourcesRef = useRef(sources);
+  sourcesRef.current = sources;
   const [firefox, setFirefox] = useState(false);
   useEffect(() => setFirefox(/\bFirefox\//.test(navigator.userAgent)), []);
 
@@ -51,14 +59,14 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
     // later than the light would last when the counters ride on the next data, D119).
     const seen = new Map<string, { rx: number; tx: number; rxUntil: number; txUntil: number }>();
     const tick = () => {
-      const ul = listRef.current;
-      if (!ul) return;
       const at = now();
-      for (const li of ul.querySelectorAll<HTMLElement>('li[data-id]')) {
-        const id = li.dataset.id!;
+      const rows = new Map<string, HTMLElement>();
+      for (const li of listRef.current?.querySelectorAll<HTMLElement>('li[data-id]') ?? []) rows.set(li.dataset.id!, li);
+      let anyRx = false;
+      let anyTx = false;
+      for (const src of sourcesRef.current) {
+        const id = src.id;
         const c = mirrorsRef.current[id]?.counters;
-        const rx = li.querySelector<HTMLElement>('[data-light=rx]');
-        const tx = li.querySelector<HTMLElement>('[data-light=tx]');
         let sn = seen.get(id);
         if (!sn) seen.set(id, (sn = { rx: c?.rxBytes ?? 0, tx: c?.txBytes ?? 0, rxUntil: 0, txUntil: 0 }));
         if (c) {
@@ -67,8 +75,18 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
           sn.rx = c.rxBytes;
           sn.tx = c.txBytes;
         }
-        rx?.toggleAttribute('data-on', !!c && (at < sn.rxUntil || (c.lastRx > 0 && at - c.lastRx < LIT_MS)));
-        tx?.toggleAttribute('data-on', !!c && (at < sn.txUntil || (c.lastTx > 0 && at - c.lastTx < LIT_MS)));
+        const rxOn = !!c && (at < sn.rxUntil || (c.lastRx > 0 && at - c.lastRx < LIT_MS));
+        const txOn = !!c && (at < sn.txUntil || (c.lastTx > 0 && at - c.lastTx < LIT_MS));
+        anyRx ||= rxOn;
+        anyTx ||= txOn;
+        const li = rows.get(id);
+        if (!li) {
+          // folded: the rate starts again from the next tick that shows the row
+          prev.delete(id);
+          continue;
+        }
+        li.querySelector<HTMLElement>('[data-light=rx]')?.toggleAttribute('data-on', rxOn);
+        li.querySelector<HTMLElement>('[data-light=tx]')?.toggleAttribute('data-on', txOn);
         if (!c) continue;
         const p = prev.get(id);
         if (!p) prev.set(id, { rx: c.rxBytes, tx: c.txBytes, at });
@@ -79,10 +97,11 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
           prev.set(id, { rx: c.rxBytes, tx: c.txBytes, at });
         }
       }
+      const head = headRef.current;
+      head?.querySelector<HTMLElement>('[data-light=rx]')?.toggleAttribute('data-on', anyRx);
+      head?.querySelector<HTMLElement>('[data-light=tx]')?.toggleAttribute('data-on', anyTx);
     };
-    tick();
-    const id = window.setInterval(tick, 100);
-    return () => window.clearInterval(id);
+    return onLightTick(tick);
   }, [live]);
 
   if (!open) {
@@ -95,9 +114,16 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
     );
   }
   return (
-    <aside className={s.panel} data-testid="serial-ports">
-      <div className={`${s.panelHead} ${pp.head}`}>
-        <span>{t('serial.ports.title')}</span>
+    <aside className={`${s.panel} ${s.foldable}`} data-testid="serial-ports" data-folded={folded ? '' : undefined}>
+      <div ref={headRef} className={`${s.panelHead} ${pp.head}`}>
+        <FoldHead
+          title={t('serial.ports.title')}
+          folded={folded}
+          onFold={onFold}
+          testId="serial-ports-fold"
+          controls="serial-ports-body"
+          summary={<PortsLights t={t} open={sources.reduce((n, x) => n + (states[x.id] === 'open' ? 1 : 0), 0)} />}
+        />
         {hasSerial && (
           <button type="button" className={pp.headBtn} onClick={onConnect} title={t('serial.port.connectTitle')} aria-label={t('serial.port.connect')} data-testid="serial-ports-connect">
             <IconPlug />
@@ -105,8 +131,8 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
           </button>
         )}
       </div>
-      {sources.length === 0 ? (
-        <div className={pp.empty}>
+      {folded ? null : sources.length === 0 ? (
+        <div className={pp.empty} id="serial-ports-body">
           <p className={s.empty}>{t('serial.ports.none')}</p>
           {hasSerial && (
             <button type="button" className={pp.connect} onClick={onConnect} data-testid="serial-ports-connect-empty">
@@ -118,7 +144,7 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
           {!hasSerial && <p className={pp.note} data-testid="serial-ports-no-serial">{t('serialPhone.noSerialShort')}</p>}
         </div>
       ) : (
-        <ul className={s.ports} ref={listRef}>
+        <ul className={s.ports} ref={listRef} id="serial-ports-body">
           {sources.map((src) => {
             const kind = states[src.id] ?? 'closed';
             const st = ports.full[src.id];

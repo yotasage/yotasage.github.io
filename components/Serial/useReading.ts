@@ -23,6 +23,7 @@ import type { WaitHandle } from '../../lib/waits/registry';
 import type { TerminalView } from './terminalView';
 import type { SourceEntry } from './types';
 import { waits } from './waits';
+import { monitorShown } from './useSerialLayout';
 
 export interface ReadingDeps {
   t: TFunc;
@@ -491,7 +492,8 @@ export function useReading(d: ReadingDeps) {
   keyRefs.current = { openFind, openFilter, toggleMark, jumpMark, undo, redo, macros, typing };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      // U1a (D349): the Monitor's keys act while its tab is shown
+      if (e.defaultPrevented || !monitorShown()) return;
       const k = keyRefs.current, mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
       const inField = editable(document.activeElement);
       const fk = fKey(e);

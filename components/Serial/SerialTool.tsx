@@ -14,7 +14,7 @@ import SendBar from './SendBar';
 import { useReading, type Reading } from './useReading';
 import { waits } from './waits';
 import { useI18n } from '../../lib/ui/i18n';
-import { KeyMap, LoggerEditor, MacroEditor, PortInspector, RulesInspector, SessionReview, TileInspector } from './lazy';
+import { KeyMap, LoggerEditor, MacroEditor, PortInspector, RulesInspector, SerialViewPanel, SessionReview, TileInspector } from './lazy';
 import { useKeyMap } from './useKeyMap';
 import PortsPanel from './PortsPanel';
 import { usePorts } from './usePorts';
@@ -28,7 +28,7 @@ import Terminal from './Terminal';
 import type { TerminalView } from './terminalView';
 import type { SourceEntry, ValuePick } from './types';
 import { copySelection, type CopyMode } from './copySelection';
-import { useSerialLayout } from './useSerialLayout';
+import { monitorShown, useSerialLayout } from './useSerialLayout';
 import { LoggersPanel, RecordTools } from './LoggersPanel';
 import { useLoggers, type Loggers } from './useLoggers';
 import lgcss from '../../styles/SerialLoggers.module.css';
@@ -274,7 +274,7 @@ export default function SerialTool() {
   // Ctrl+= / Ctrl+− / Ctrl+0 change the terminal's text size anywhere on the page (D30), not the browser's zoom.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || !monitorShown()) return;
       const v = hub.get().view;
       let size = 0;
       if (e.key === '=' || e.key === '+') size = stepFont(v.fontSize, 1);
@@ -341,14 +341,31 @@ export default function SerialTool() {
   // S6d2 (D320, D321): the key map on `?` (outside text fields and Type in terminal) and the title bar's Keys
   const keys = useKeyMap(() => !!rdRef.current?.typing && rdRef.current.entry?.kind !== 'file');
   const filtered = rd.filterList.some((f) => f.on && f.text) && rd.filterInfo ? rd.filterInfo.visible : null;
-  const withLoggers = (ports: ReactNode) => (L.leftOpen ? <div className={lgcss.leftCol}>{ports}<LoggersPanel t={t} lo={lo} active={active} /></div> : ports);
+  const withLoggers = (ports: ReactNode) => (L.leftOpen ? <div className={lgcss.leftCol}>{ports}<LoggersPanel t={t} lo={lo} active={active} folded={L.folded.loggers} onFold={(f) => L.setFold('loggers', f)} /></div> : ports);
   const isOpen = !!active && states[active] === 'open';
+  // U1a (R13, D354): Start opens the start screen from any tab, also with a port open; pressed while it shows, a press
+  // closes it again when there is something behind it (with no source it is the page, and Start brings the focus to it).
+  const setWs = L.setView;
+  const onStart = () => {
+    if (L.view !== 'monitor') {
+      setWs('monitor');
+      setShowStart(true);
+    } else if (!startShown) setShowStart(true);
+    else if (sources.length > 0) setShowStart(false);
+    else document.querySelector<HTMLElement>('[data-testid=serial-start] button')?.focus();
+  };
+  /** The status line's chips open the Monitor's panels: from the Logs or Guide tab they go back to the Monitor first. */
+  const toMonitor = (fn: () => void) => () => {
+    setWs('monitor');
+    fn();
+  };
 
   return (
     <SerialShell
       t={t}
       layout={L}
-      titleBar={<><SerialTitleBar name={named?.name} onExamples={sources.length > 0 && !showStart ? () => setShowStart(true) : undefined} keys={{ open: keys.open, onOpen: keys.show }} /><SerialNote />{keys.open && <KeyMap t={t} onClose={keys.close} />}</>}
+      view={L.view === 'monitor' ? null : <SerialViewPanel t={t} view={L.view} />}
+      titleBar={<><SerialTitleBar name={named?.name} start={{ shown: L.view === 'monitor' && startShown, onStart }} view={L.view} onView={setWs} keys={{ open: keys.open, onOpen: keys.show }} /><SerialNote />{keys.open && <KeyMap t={t} onClose={keys.close} />}</>}
       toolbar={
         <SerialToolbar
           t={t}
@@ -368,7 +385,7 @@ export default function SerialTool() {
           reading={<><RecordTools t={t} lo={lo} active={active} shown={() => (mirror ? mirror.end - mirror.first : 0)} /><ReadingTools rd={rd} rulesShown={rulesOpen && L.rightOpen} /><SaveMenu t={t} s={ss} onOpenLog={lf.open} shown={mirror ? mirror.end - mirror.first : 0} filtered={filtered} hasSource={!!entry} /></>}
         />
       }
-      left={withLoggers(<PortsPanel t={t} open={L.leftOpen} sources={names} states={states} active={active} mirrors={mirrors} ports={ports} hasSerial={hasSerial} onConnect={connectPort} onOpen={() => L.setOpen('left', true)} onActivate={(id) => { setShowStart(false); setActive(id); }} onClose={(id) => void closeSource(id)} />)}
+      left={withLoggers(<PortsPanel t={t} open={L.leftOpen} sources={names} states={states} active={active} mirrors={mirrors} ports={ports} hasSerial={hasSerial} onConnect={connectPort} folded={L.folded.ports} onFold={(f) => L.setFold('ports', f)} onOpen={() => L.setOpen('left', true)} onActivate={(id) => { setShowStart(false); setActive(id); }} onClose={(id) => void closeSource(id)} />)}
       stage={
         <>
           <RecoverBar t={t} s={ss} />
@@ -409,7 +426,7 @@ export default function SerialTool() {
         </>
       }
       right={rulesOpen ? <RulesInspector rd={rd} open={L.rightOpen} onOpen={onRight} /> : editingMacro ? <MacroEditor key={editingMacro.id} rd={rd} m={editingMacro} open={L.rightOpen} onOpen={onRight} /> : values.selected ? <TileInspector t={t} v={values} loggers={lo.list} sources={names} open={L.rightOpen} onOpen={(o) => L.setOpen('right', o)} /> : lo.draft ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} onOpen={(o) => L.setOpen('right', o)} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} /> : named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onOpen={(o) => L.setOpen('right', o)} onClose={(id) => void closeSource(id)} /> : null}
-      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} onPort={() => L.setOpen('right', true)} loggers={values.running} onLoggers={() => L.showLeft('loggers')} state={active ? states[active] : undefined} extra={<AwakeChip t={t} v={values} />} />}
+      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} onPort={toMonitor(() => L.setOpen('right', true))} loggers={values.running} onLoggers={toMonitor(() => L.showLeft('loggers'))} state={active ? states[active] : undefined} extra={<AwakeChip t={t} v={values} />} />}
     />
   );
 }

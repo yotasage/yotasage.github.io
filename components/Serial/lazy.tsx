@@ -2,7 +2,8 @@
  * The serial monitor's parts that the first paint does not need (S5d1, B-JS ≤ 120 kB, D234), loaded on first use with
  * `next/dynamic` as the plotter's (components/Plotter/lazy.tsx): the port Inspector (shown once a port or an example is
  * open), the logger editor, the tile settings, the terminal's menu, a macro's editor and the colour rules (Inspector
- * parts since S6d2), Marks ▾, the key map, and the review of an opened session file. Their
+ * parts since S6d2), Marks ▾, the key map, the review of an opened session file and the Logs and Guide tabs' view
+ * (U1a). Their
  * chunks are also fetched once the page is idle after its first paint (`usePreloadParts`), so a visitor seldom waits;
  * when an Inspector part is still on its way, a "Loading the …" note shows in its place after 150 ms (shorter waits
  * show nothing).
@@ -23,11 +24,14 @@ import type PortInspectorComponent from './PortInspector';
 import type * as ReadingPopsModule from './ReadingPops';
 import type RulesInspectorComponent from './RulesInspector';
 import type SessionReviewComponent from './SessionReview';
+import type SerialViewComponent from './SerialViews';
 import type TermMenuComponent from './TermMenu';
 import type TileInspectorComponent from './TileInspector';
 
-type Part = 'editor' | 'tile' | 'port' | 'rules' | 'macro' | 'keys';
+type Part = 'editor' | 'tile' | 'port' | 'rules' | 'macro' | 'keys' | 'view';
 const FLOAT = { position: 'fixed', top: 44, right: 12, zIndex: 120, height: 'auto', borderRadius: 6, boxShadow: 'var(--pl-shadow-dialog)' } as const;
+/** U1a: a tab's view lies over the Monitor, and so does its wait, so the Monitor never changes size. */
+const OVER = { position: 'absolute', inset: 0, zIndex: 5, height: 'auto', alignItems: 'flex-start' } as const;
 
 function Loading({ part }: { part: Part }) {
   const { t } = useI18n();
@@ -39,7 +43,7 @@ function Loading({ part }: { part: Part }) {
   // the key map has no slot of its own while it loads: its wait floats under the title bar
   if (part === 'keys' && !shown) return null;
   return (
-    <div className={ph.lazy} style={part === 'keys' ? FLOAT : undefined} role="status" data-testid="serial-lazy-loading" data-part={part}>
+    <div className={ph.lazy} style={part === 'keys' ? FLOAT : part === 'view' ? OVER : undefined} role="status" data-testid="serial-lazy-loading" data-part={part}>
       {shown && (
         <>
           <span className={ph.lazySpin} aria-hidden="true" />
@@ -75,6 +79,9 @@ const loadPops = () =>
 const loadRules = () =>
   // @ts-expect-error TS2835, see above.
   import('./RulesInspector') as Promise<{ default: typeof RulesInspectorComponent }>;
+const loadView = () =>
+  // @ts-expect-error TS2835, see above.
+  import('./SerialViews') as Promise<{ default: typeof SerialViewComponent }>;
 const loadKeys = () =>
   // @ts-expect-error TS2835, see above.
   import('./KeyMap') as Promise<{ default: typeof KeyMapComponent }>;
@@ -94,13 +101,15 @@ export const RulesInspector = dynamic(loadRules, { ssr: false, loading: () => <L
 /** Marks ▾: mounted with its Popover only while open, so the Popover's focus and placing run once the content is there. */
 /** S6d2: the key map (`?`, the title bar's Keys): mounted only while open; it takes the focus on mount. */
 export const KeyMap = dynamic(loadKeys, { ssr: false, loading: () => <Loading part="keys" /> }) as typeof KeyMapComponent;
+/** U1a (D355): the Logs and Guide tabs' view, with its wait over the Monitor as the view itself. */
+export const SerialViewPanel = dynamic(loadView, { ssr: false, loading: () => <Loading part="view" /> }) as typeof SerialViewComponent;
 export const MarksPop = dynamic(() => loadPops().then((m) => m.MarksPop), { ssr: false }) as typeof ReadingPopsModule.MarksPop;
 
 /** Fetches the parts' chunks once the page is idle after its first paint (each at most once). */
 export function usePreloadParts(): void {
   useEffect(() => {
     const go = () => {
-      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadReview, loadKeys]) void load().catch(() => undefined);
+      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadReview, loadKeys, loadView]) void load().catch(() => undefined);
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     if (w.requestIdleCallback) {

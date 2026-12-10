@@ -9,7 +9,7 @@ are), its shell, toolbar, Inspector anatomy, motion, states and phone layout ([d
 
 ```
 +--------------------------------------------------------------------------------------------+
-| title bar 36: home · "Serial monitor" · session name · … · theme · EN/NB · help              |
+| title bar 36: home · "Serial monitor" · session name · [Monitor · Logs · Guide] · Start · … · theme · EN/NB · help |
 +--------------------------------------------------------------------------------------------+
 | toolbar 40: [+ Port ▾] [Record] | [Time ▾] [Wrap] [Marks] | [Find] [Filter ▾] [Colours] | [Clear] … [Undo][Redo][Save ▾] |
 +--------------+-------------------------------------------------------------+---------------+
@@ -34,6 +34,8 @@ are), its shell, toolbar, Inspector anatomy, motion, states and phone layout ([d
   its settings in one line; bytes per second in and out; a simulated device carries a "simulated" tag) and *Loggers*
   (each with a state dot, its name, lines written, file size, the last match time, where it saves, and a stop/start
   button). The section *Logs* (saved logs in the browser) folds under them.
+  Each section's header folds it (U1a, D350); folded, Ports shows RX and TX of all ports and the open count, Loggers a
+  writing light and the running count (D351).
 - **Centre:** the values strip (above), the terminal view, the send bar and the macro row. With several ports open, the
   terminal has tabs per port and an "All" tab that interleaves them by time with a coloured port mark; a split view
   (two ports side by side) is in the View menu.
@@ -80,3 +82,4 @@ match. Collapse keeps one line of chips. A click on a tile selects its logger.
 The terminal first, full width, with the values strip as one row swiped sideways and the send bar fixed at the
 bottom above the keyboard; Ports, Loggers and the Inspector open as sheets from a bottom bar (plotter design.md §9);
 40 px targets; no hover-only controls.
+- The title bar is in two rows: home, title, theme, language; then the tabs, Start and settings (D348).
