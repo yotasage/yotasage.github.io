@@ -112,7 +112,10 @@ looked at.
 head and targets, the row press and the tile's press, `inl.layout.v3`, D62's widths, the phone bar and the right sheet
 with its tabs; InlInspector still loaded as today; B-JS ≤ 117.6 kB for now; areas as above but `parts`) and **W4b-2**
 (the part `inspector`: lazy, prefetched at idle after the first files, at once on an opening, its wait in the tab;
-B-JS ≤ 115.8 kB; areas `parts`, `bjs`, `settings`, `traceinsp`, `a11y`, then the whole `npm run ui`).
+B-JS ≤ 115.8 kB; areas `parts`, `bjs`, `settings`, `traceinsp`, `a11y`, then the whole `npm run ui`). Added by the
+coordinator after W4b-1's shots: the Inspector's sections in the plotter's look through the shared `Section` (BL466),
+and one head only: the trace inspector inside the Inspector is a plain section "Trace" (no second "Trace · A" head
+and × under "Log · A"; on the phone the sheet's × and the head's × are the only two).
 
 ### W5a The Data tab and remove (page; about 90k tokens; D59, D60)
 The left panel `inl-left` gets tabs **Data · Traces** (`inl-left-tab-data|traces`; Traces empty until W5b); the Data
