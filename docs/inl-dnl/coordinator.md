@@ -25,6 +25,10 @@ next step. The owner's dev server on 3000 is up (it restarted itself once during
 - **Open with the owner:** as in your hand-over below (push `main`, merge `inl-dnl-2`, R24, P0's Q1–Q5, the
   Breadboard reminder from 2026-12-14).
 - Page agents ran 170–265k tokens against 60–130k briefs this round.
+- **Taken over by `yotasage-github-io-9b`** (2026-12-10, 08:3x): state confirmed at `8713d7dd`; W5d written into
+  milestones-5.md and plan.md (`1202bdee`: one copy of the recent logs, in the Data tab when it is on screen, else in
+  the start area; BL472 fixed in logs.ts) and briefed (120k); watchdog `7,37 * * * *` set; -49 told that W4d–W5c
+  changed no plotter file.
 
 **2026-12-10, morning: hand-over from `yotasage-github-io-9b` to `yotasage-github-io-77`** (the owner's word: -9b
 hands over before its context reaches 250k). Branch `inl-dnl-2` at `5d0780c4` plus this note; tree clean but for
