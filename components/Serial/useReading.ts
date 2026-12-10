@@ -103,22 +103,23 @@ export function useReading(d: ReadingDeps) {
   const [marksTick, setMarksTick] = useState(0);
   /** The macro whose editor is open (here, so it outlives a re-mount of the macro row). */
   const [macroEdit, setMacroEditState] = useState<string | null>(null);
-  /** S6d2 (D323): Inspector › Colour rules is shown. It and a macro's section take turns: opening one closes the other. */
+  /** S6d2 (D323): Inspector › Colour rules is open. U1b (D381): it and a macro's section are tabs of their own, both
+   * open at once. */
   const [rulesOpen, setRulesOpenState] = useState(false);
-  /** Counts the openings of either section, so the page shows a hidden Inspector again for each (SerialTool.tsx). */
-  const [inspectTick, setInspectTick] = useState(0);
+  /** Counts the openings of either section and says which was opened last, so the page shows a hidden Inspector again
+   * for each and selects that section's tab (SerialTool.tsx). */
+  const [inspect, setInspect] = useState<{ n: number; what: 'colours' | 'macro' }>({ n: 0, what: 'colours' });
   const setMacroEdit = useCallback((id: string | null) => {
     setMacroEditState(id);
-    if (!id) return;
-    setRulesOpenState(false);
-    setInspectTick((n) => n + 1);
+    if (id) setInspect((x) => ({ n: x.n + 1, what: 'macro' }));
   }, []);
-  const setRulesOpen = useCallback((on: boolean) => {
+  /** `show` false (a kept Colours tab brought back on load, D383) opens the section without showing the Inspector. */
+  const setRulesOpen = useCallback((on: boolean, show = true) => {
     setRulesOpenState(on);
-    if (!on) return;
-    setMacroEditState(null);
-    setInspectTick((n) => n + 1);
+    if (on && show) setInspect((x) => ({ n: x.n + 1, what: 'colours' }));
   }, []);
+  const inspectTick = inspect.n;
+  const inspectWhat = inspect.what;
   const run = useRef<FindRun>({ h: null, matcher: null, current: -1, t0: 0, firstMs: -1, doneMs: -1, wait: null, timer: 0 });
   const filterTimer = useRef(0);
   const filters = useRef(new Map<string, FilterRun>());
@@ -542,7 +543,7 @@ export function useReading(d: ReadingDeps) {
     t, hub, settings, history, entry, mirror, active, clientRef, viewRef, say,
     find, setFind, findInfo, findNext, openFind, closeFind, findFocus,
     filterOpen, setFilterOpen, filterList, setFilters, filterInfo, openFilter,
-    typing, setTyping, sendFocus, macroEdit, setMacroEdit, rulesOpen, setRulesOpen, inspectTick, sendEnd, autoEnd, macros, setMacros, macroKey, macroSend, connectFor, seedExample,
+    typing, setTyping, sendFocus, macroEdit, setMacroEdit, rulesOpen, setRulesOpen, inspectTick, inspectWhat, sendEnd, autoEnd, macros, setMacros, macroKey, macroSend, connectFor, seedExample,
     toggleMark, jumpMark, markList, marksTick, undo, redo,
     /** S5e2: the shown port's filter query (its visible lines in `list`, `done` once scanned), or null with no filter on. */
     filterHandle: (): QueryHandle | null => {

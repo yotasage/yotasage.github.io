@@ -45,12 +45,15 @@ export default function InspectorFrame({ t, open, onOpen, onClose, title, kind, 
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  // the focus into the section on its first open, and back to the opener when it closes
+  // the focus into the section on its first open, and back to the opener when it closes. U1b (D384): shown by its tab
+  // (the focus on a tab of the right sidebar) or in a closed part's place (the focus on nothing), the section leaves
+  // the focus where it is: the tab keeps it, and RightTabs.tsx moves a lost focus to the tab shown.
   useEffect(() => {
     if (!open) return undefined;
-    const back = document.activeElement instanceof HTMLElement && !ref.current?.contains(document.activeElement) ? document.activeElement : null;
+    const at = document.activeElement;
+    const back = at instanceof HTMLElement && at !== document.body && !ref.current?.contains(at) ? at : null;
     const first = ref.current?.querySelector<HTMLElement>('[data-autofocus]') ?? ref.current?.querySelector<HTMLElement>(FIELDS);
-    first?.focus({ preventScroll: true });
+    if (back && back.getAttribute('role') !== 'tab') first?.focus({ preventScroll: true });
     const aside = ref.current;
     return () => {
       const at = document.activeElement;

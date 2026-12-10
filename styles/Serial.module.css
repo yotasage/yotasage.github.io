@@ -567,3 +567,123 @@ button.tbOn.tbOn:hover:not(:disabled) {
     transition: none;
   }
 }
+
+/* U1b (R16, D380, D385): the right sidebar's tabs Port · Logger · Tile · Colours · Macro. The list is the site's
+   PillTabs (RightTabs.tsx) drawn in the studio's panel tabs look (the plotter's `.sidebarTabs`, the INL & DNL
+   analyser's `.rTabs`); the doubled classes win over DesignSystem.module.css's pill rules in every theme. */
+.rtPane {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.rtBody {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.rtBody > * {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.rtBody > aside {
+  height: auto;
+  box-sizing: border-box;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.rtHead {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--pl-panel-head-h);
+  padding: 2px var(--pl-space-2);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.rtSheet {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+
+.rtHead > div,
+.rtSheet > div {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  border-radius: var(--pl-radius-s);
+}
+
+.rtList.rtList {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+}
+
+.rtList.rtList .rtTab {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: auto;
+  padding: 0.25rem 0.45rem;
+  border: none;
+  border-radius: calc(var(--pl-radius-s) - 2px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--pl-ink-2);
+  font: 600 0.68rem / 1.3 var(--pl-font);
+  transition: background-color var(--pl-dur-fast) var(--pl-ease), color var(--pl-dur-fast) var(--pl-ease);
+}
+
+.rtList.rtList .rtTab:hover:not(:disabled) {
+  background: transparent;
+  color: var(--pl-ink);
+}
+
+.rtList.rtList .rtTab[aria-selected='true'],
+.rtList.rtList .rtTab[aria-selected='true']:hover:not(:disabled) {
+  background: var(--pl-panel);
+  box-shadow: var(--pl-shadow-tab);
+  color: var(--pl-ink);
+}
+
+.rtList.rtList .rtTab:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+@media (max-width: 767px) {
+  .rtPane {
+    flex: 1 1 0;
+    height: auto;
+  }
+}
+
+/* On a phone the tabs are the sheet head's title: 40 px targets (D386). */
+.rtSheet .rtList.rtList .rtTab {
+  min-width: 40px;
+  min-height: 40px;
+  font-size: var(--pl-text-s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rtList.rtList .rtTab {
+    transition: none;
+  }
+}

@@ -191,7 +191,7 @@ export async function shellConnect(browser, base, bundle) {
     await page.click('[data-testid=serial-tb-find]');
     await page.fill('[data-testid=serial-find-field]', 'T1');
     await page.click('[data-testid=serial-status-port]');
-    const insp = await waitFor(page, () => box(page, '#serial-right-pane > aside'), 5000);
+    const insp = await waitFor(page, () => box(page, '#serial-right-pane aside'), 5000);
     const find = await box(page, '[data-testid=serial-find]');
     const send = await box(page, '[data-testid=serial-send]');
     const macros = await box(page, '[data-testid=serial-macros]');

@@ -3,7 +3,7 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent a
 import { clampPane, LAYOUT_LIMITS, parseLayout, serializeLayout, shellModeFor, sizeAfterKey } from '../../lib/plotter/shellLayout';
 import type { ShellLayout, ShellMode } from '../../lib/plotter/shellLayout';
 import { DEFAULT_EXTRAS, parseExtras, withExtras } from '../../lib/serial/page/layoutExtras';
-import type { FoldPart, LayoutExtras, SerialView } from '../../lib/serial/page/layoutExtras';
+import type { FoldPart, LayoutExtras, RightTab, SerialView } from '../../lib/serial/page/layoutExtras';
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -75,6 +75,11 @@ export function useSerialLayout() {
   // U1a: the title bar's tab (R17, D346) and the folded sections of the left column (R21, D350), kept at every width
   const [view, setView] = useState<SerialView>(DEFAULT_EXTRAS.view);
   const [folded, setFolded] = useState<LayoutExtras['folded']>(DEFAULT_EXTRAS.folded);
+  // U1b (R16, D383): the right sidebar's chosen tab, kept as layout (not an undo entry)
+  const [rightTab, setRightTab] = useState<RightTab>(DEFAULT_EXTRAS.rightTab);
+  // U1b: the state read from storage is in place (the first effects after load still see the defaults, which must not
+  // be written over what was kept)
+  const [ready, setReady] = useState(false);
   const stored = useRef<ShellLayout | null>(null);
   const storedText = useRef('');
 
@@ -84,6 +89,8 @@ export function useSerialLayout() {
     storedText.current = withExtras(serializeLayout(l), x);
     setView(x.view);
     setFolded(x.folded);
+    setRightTab(x.rightTab);
+    setReady(true);
     const m = serialModeFor(window.innerWidth);
     setMode(m);
     setSizes({ left: l.left, right: l.right });
@@ -109,7 +116,7 @@ export function useSerialLayout() {
 
   useEffect(() => {
     const prev = stored.current;
-    if (!prev) return;
+    if (!prev || !ready) return;
     const next: ShellLayout = {
       ...prev,
       left: sizes.left,
@@ -117,7 +124,7 @@ export function useSerialLayout() {
       leftOpen: mode === 'wide' ? leftOpen : prev.leftOpen,
       rightOpen: mode === 'wide' ? rightOpen : prev.rightOpen,
     };
-    const text = withExtras(serializeLayout(next), { view, folded });
+    const text = withExtras(serializeLayout(next), { view, folded, rightTab });
     stored.current = next;
     if (text === storedText.current) return;
     storedText.current = text;
@@ -126,7 +133,7 @@ export function useSerialLayout() {
     } catch {
       // private mode or full: the layout is only not kept
     }
-  }, [sizes, leftOpen, rightOpen, mode, view, folded]);
+  }, [sizes, leftOpen, rightOpen, mode, view, folded, rightTab, ready]);
 
   /** Folds or unfolds a section of the left column (R21, D350); not an undo entry, as the panels' open states. */
   const setFold = useCallback((part: FoldPart, fold: boolean) => setFolded((f) => (f[part] === fold ? f : { ...f, [part]: fold })), []);
@@ -215,5 +222,5 @@ export function useSerialLayout() {
     '--sh-rail': `${RAIL_W}px`,
   } as CSSProperties;
 
-  return { shellRef, bodyRef, mode, leftOpen, rightOpen, setOpen, leftPart, setLeftPart, showLeft, splitter, style, view, setView, folded, setFold };
+  return { shellRef, bodyRef, mode, leftOpen, rightOpen, setOpen, leftPart, setLeftPart, showLeft, splitter, style, view, setView, folded, setFold, rightTab, setRightTab };
 }

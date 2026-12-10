@@ -12,11 +12,15 @@ const pctText = (x: number) => `${Math.floor(x * 100)} %`;
 export function FindBar({ rd }: { rd: Reading }) {
   const { t, find, setFind, findInfo: fi } = rd;
   const field = useRef<HTMLInputElement | null>(null);
+  // U1b (D388): mounted only while open (a part loaded on first use, lazy.tsx), so it takes the focus on mount; Ctrl+F
+  // while it is open focuses it again through `findFocus`
   useEffect(() => {
-    rd.findFocus.current = () => {
+    const focus = () => {
       field.current?.focus();
       field.current?.select();
     };
+    rd.findFocus.current = focus;
+    focus();
   }, [rd.findFocus]);
   if (!find.open) return null;
   let count = '';

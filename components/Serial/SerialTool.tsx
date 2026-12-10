@@ -7,14 +7,12 @@ import { DEFAULT_SETTINGS, scrollbackBytes, SettingsHub, stepFont, wrapsAt, type
 import { portKey } from '../../lib/serial/page/readingSettings';
 import { RULES_CODEC } from '../../lib/serial/page/rulesCodec';
 import { useTheme } from '../../lib/ui/theme';
-import { FilterBar, FindBar } from './FindBar';
-import MacroRow from './MacroRow';
 import ReadingTools from './ReadingTools';
 import SendBar from './SendBar';
 import { useReading, type Reading } from './useReading';
 import { waits } from './waits';
 import { useI18n } from '../../lib/ui/i18n';
-import { KeyMap, LoggerEditor, MacroEditor, PortInspector, RulesInspector, SerialViewPanel, SessionReview, TileInspector } from './lazy';
+import { FilterBar, FindBar, KeyMap, MacroRow, LoggerEditor, MacroEditor, PortInspector, RulesInspector, SerialViewPanel, SessionReview, TileInspector } from './lazy';
 import { useKeyMap } from './useKeyMap';
 import PortsPanel from './PortsPanel';
 import { usePorts } from './usePorts';
@@ -28,7 +26,9 @@ import Terminal from './Terminal';
 import type { TerminalView } from './terminalView';
 import type { SourceEntry, ValuePick } from './types';
 import { copySelection, type CopyMode } from './copySelection';
-import { monitorShown, useSerialLayout } from './useSerialLayout';
+import { monitorShown, SERIAL_LAYOUT_KEY, useSerialLayout } from './useSerialLayout';
+import { parseExtras, RIGHT_TABS, shownTab } from '../../lib/serial/page/layoutExtras';
+import { RightPane, RightTabBar } from './RightTabs';
 import { LoggersPanel, RecordTools } from './LoggersPanel';
 import { useLoggers, type Loggers } from './useLoggers';
 import lgcss from '../../styles/SerialLoggers.module.css';
@@ -112,7 +112,15 @@ export default function SerialTool() {
   const loRef = useRef<Loggers | null>(null);
   const layoutRef = useRef(L);
   layoutRef.current = L;
-  const openRight = useCallback(() => layoutRef.current.setOpen('right', true), []);
+  // U1b (R16, D381): opening a logger or a tile selects its tab of the right sidebar, as a new port selects Port
+  const openLogger = useCallback(() => {
+    layoutRef.current.setOpen('right', true);
+    layoutRef.current.setRightTab('logger');
+  }, []);
+  const openTile = useCallback(() => {
+    layoutRef.current.setOpen('right', true);
+    layoutRef.current.setRightTab('tile');
+  }, []);
   const { theme } = useTheme();
 
   useEffect(() => setHasSerial(typeof navigator !== 'undefined' && 'serial' in navigator), []);
@@ -238,6 +246,7 @@ export default function SerialTool() {
     close: (id) => void closeSource(id),
     openInspector: () => {
       if (L.mode === 'wide') L.setOpen('right', true);
+      L.setRightTab('port');
     },
     // D25: the port's macros flagged "send on connect" (S5b) go after every open and reconnect
     connectFor: (usb) => rdRef.current?.connectFor(portKey({ kind: 'port', usb })) ?? [],
@@ -316,28 +325,49 @@ export default function SerialTool() {
   const named = names.find((s) => s.id === active) ?? null;
   const rd = useReading({ t, hub, settings, theme, clientRef, viewRef, entry, mirror, active, say });
   rdRef.current = rd;
-  // S6d2 (D323): Inspector › Colour rules and Inspector › Macro open the Inspector; a tile or a logger opened later takes
-  // its place, and a macro's section closes when another port is shown (its macros are the port's)
+  // S6d2 (D323): Inspector › Colour rules and Inspector › Macro open the Inspector; a macro's section closes when another
+  // port is shown (its macros are the port's). U1b (D381): each opening selects its tab, during this render.
   const rulesOpen = rd.rulesOpen, macroEdit = rd.macroEdit, setRulesOpen = rd.setRulesOpen, setMacroEdit = rd.setMacroEdit;
+  const [seenTick, setSeenTick] = useState(0);
+  if (rd.inspectTick !== seenTick) {
+    setSeenTick(rd.inspectTick);
+    L.setRightTab(rd.inspectWhat);
+  }
   useEffect(() => {
     if (rd.inspectTick) layoutRef.current.setOpen('right', true);
   }, [rd.inspectTick]);
   useEffect(() => setMacroEdit(null), [active, setMacroEdit]);
-  const lo = useLoggers({ t, hub, settings, history: rd.history, clientRef, engine, sources: names, states, mirrors, active, say, openInspector: openRight });
+  // U1b (D383): a kept Colours tab brings the colour rules back on load, without opening a hidden Inspector
+  useEffect(() => {
+    if (parseExtras(safeStorage()?.getItem(SERIAL_LAYOUT_KEY)).rightTab === 'colours') setRulesOpen(true, false);
+  }, [setRulesOpen]);
+  const lo = useLoggers({ t, hub, settings, history: rd.history, clientRef, engine, sources: names, states, mirrors, active, say, openInspector: openLogger });
   loRef.current = lo;
-  const values = useValues({ t, locale, hub, settings, history: rd.history, clientRef, engine, lo, sources: names, states, mirrors, active, say, openInspector: openRight });
+  const values = useValues({ t, locale, hub, settings, history: rd.history, clientRef, engine, lo, sources: names, states, mirrors, active, say, openInspector: openTile });
   // S5e2: Save ▾ (session file, the terminal's lines), Open session with its review, and the recovery note on load.
   const ss = useSession({ t, hub, settings, history: rd.history, clientRef, sources: names, mirrors, active, mirror, lo, rd, ports, openExample, say, start });
   // S5d3: a saved log opened as a read-only tab (Save ▾ › Open a saved log…, and Logs' Open).
   const lf = useLogFile({ t, getClient, begin, setMirrors, failed, say, limits: () => ({ lines: viewSet.current.scrollback, bytes: scrollbackBytes(viewSet.current.scrollback) }) });
-  const draftId = lo.draft?.entry.id ?? null;
-  useEffect(() => {
-    if (!values.selected && !draftId) return;
-    setRulesOpen(false);
-    setMacroEdit(null);
-  }, [values.selected, draftId, setRulesOpen, setMacroEdit]);
   const editingMacro = macroEdit ? rd.macros.find((m) => m.id === macroEdit) ?? null : null;
   const onRight = useCallback((o: boolean) => layoutRef.current.setOpen('right', o), []);
+  // U1b (R16, D380–D382): the right sidebar's tabs with something to show; the chosen one is shown while it has, else
+  // the next one with content. When the chosen tab's subject goes (its port closed, the logger deleted or closed), the
+  // tab shown in its place becomes the chosen one, so a reload does not bring back what was closed.
+  const tabKey = `${named ? 'port,' : ''}${lo.draft ? 'logger,' : ''}${values.selected ? 'tile,' : ''}${rulesOpen ? 'colours,' : ''}${editingMacro ? 'macro' : ''}`;
+  const tabs = useMemo(() => RIGHT_TABS.filter((k) => tabKey.includes(k)), [tabKey]);
+  const shown = shownTab(L.rightTab, tabs);
+  const hadTab = useRef(false);
+  useEffect(() => {
+    const has = tabs.includes(L.rightTab);
+    if (!has && (shown || hadTab.current)) layoutRef.current.setRightTab(shown ?? 'port');
+    hadTab.current = has;
+  }, [tabs, shown, L.rightTab]);
+  const rightPart = shown === 'colours' ? <RulesInspector rd={rd} open={L.rightOpen} onOpen={onRight} />
+    : shown === 'macro' && editingMacro ? <MacroEditor key={editingMacro.id} rd={rd} m={editingMacro} open={L.rightOpen} onOpen={onRight} />
+    : shown === 'tile' ? <TileInspector t={t} v={values} loggers={lo.list} sources={names} open={L.rightOpen} onOpen={onRight} />
+    : shown === 'logger' ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} onOpen={onRight} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} />
+    : shown === 'port' && named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onOpen={onRight} onClose={(id) => void closeSource(id)} />
+    : null;
   // S6d2 (D320, D321): the key map on `?` (outside text fields and Type in terminal) and the title bar's Keys
   const keys = useKeyMap(() => !!rdRef.current?.typing && rdRef.current.entry?.kind !== 'file');
   const filtered = rd.filterList.some((f) => f.on && f.text) && rd.filterInfo ? rd.filterInfo.visible : null;
@@ -382,17 +412,17 @@ export default function SerialTool() {
           onFreeze={toggleFreeze}
           onCopy={onCopy}
           onClear={() => active && clientRef.current?.clear(active)}
-          reading={<><RecordTools t={t} lo={lo} active={active} shown={() => (mirror ? mirror.end - mirror.first : 0)} /><ReadingTools rd={rd} rulesShown={rulesOpen && L.rightOpen} /><SaveMenu t={t} s={ss} onOpenLog={lf.open} shown={mirror ? mirror.end - mirror.first : 0} filtered={filtered} hasSource={!!entry} /></>}
+          reading={<><RecordTools t={t} lo={lo} active={active} shown={() => (mirror ? mirror.end - mirror.first : 0)} /><ReadingTools rd={rd} rulesShown={rulesOpen && L.rightOpen && shown === 'colours'} /><SaveMenu t={t} s={ss} onOpenLog={lf.open} shown={mirror ? mirror.end - mirror.first : 0} filtered={filtered} hasSource={!!entry} /></>}
         />
       }
-      left={withLoggers(<PortsPanel t={t} open={L.leftOpen} sources={names} states={states} active={active} mirrors={mirrors} ports={ports} hasSerial={hasSerial} onConnect={connectPort} folded={L.folded.ports} onFold={(f) => L.setFold('ports', f)} onOpen={() => L.setOpen('left', true)} onActivate={(id) => { setShowStart(false); setActive(id); }} onClose={(id) => void closeSource(id)} />)}
+      left={withLoggers(<PortsPanel t={t} open={L.leftOpen} sources={names} states={states} active={active} mirrors={mirrors} ports={ports} hasSerial={hasSerial} onConnect={connectPort} folded={L.folded.ports} onFold={(f) => L.setFold('ports', f)} onOpen={() => L.setOpen('left', true)} onActivate={(id) => { setShowStart(false); setActive(id); L.setRightTab('port'); }} onClose={(id) => void closeSource(id)} />)}
       stage={
         <>
           <RecoverBar t={t} s={ss} />
           {ss.review && <SessionReview t={t} s={ss} />}
           <ValuesStrip t={t} v={values} loggers={lo.list} canAddRate={!!entry} />
-          <FindBar rd={rd} />
-          <FilterBar rd={rd} />
+          {rd.find.open && <FindBar rd={rd} />}
+          {!!rd.active && (rd.filterOpen || rd.filterList.length > 0) && <FilterBar rd={rd} />}
           <Terminal
             t={t}
             sources={names}
@@ -425,8 +455,9 @@ export default function SerialTool() {
           )}
         </>
       }
-      right={rulesOpen ? <RulesInspector rd={rd} open={L.rightOpen} onOpen={onRight} /> : editingMacro ? <MacroEditor key={editingMacro.id} rd={rd} m={editingMacro} open={L.rightOpen} onOpen={onRight} /> : values.selected ? <TileInspector t={t} v={values} loggers={lo.list} sources={names} open={L.rightOpen} onOpen={(o) => L.setOpen('right', o)} /> : lo.draft ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} onOpen={(o) => L.setOpen('right', o)} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} /> : named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onOpen={(o) => L.setOpen('right', o)} onClose={(id) => void closeSource(id)} /> : null}
-      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} onPort={toMonitor(() => L.setOpen('right', true))} loggers={values.running} onLoggers={toMonitor(() => L.showLeft('loggers'))} state={active ? states[active] : undefined} extra={<AwakeChip t={t} v={values} />} />}
+      right={rightPart && shown ? <RightPane t={t} tabs={tabs} shown={shown} onChoose={L.setRightTab} open={L.rightOpen} head={L.mode !== 'phone'}>{rightPart}</RightPane> : null}
+      rightTabs={shown ? <RightTabBar t={t} tabs={tabs} shown={shown} onChoose={L.setRightTab} sheet /> : undefined}
+      status={<SerialStatusLine t={t} entry={named} mirror={mirror} engine={engine} stalled={stalled} onRestart={restart} message={message} frozen={frozen} onPort={toMonitor(() => { L.setOpen('right', true); L.setRightTab('port'); })} loggers={values.running} onLoggers={toMonitor(() => L.showLeft('loggers'))} state={active ? states[active] : undefined} extra={<AwakeChip t={t} v={values} />} />}
     />
   );
 }

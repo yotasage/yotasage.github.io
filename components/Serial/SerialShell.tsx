@@ -26,6 +26,8 @@ interface ShellProps {
   stage: ReactNode;
   /** The Inspector, or null while nothing has one (its column then takes no room). */
   right: ReactNode | null;
+  /** U1b (D386): the Inspector's tabs for the phone's sheet head, in place of its title. */
+  rightTabs?: ReactNode;
   status: ReactNode;
   /** U1a (R17): the Logs or Guide tab's view, shown over the Monitor while its tab is chosen (null on the Monitor). */
   view: ReactNode | null;
@@ -41,7 +43,7 @@ interface ShellProps {
  * view over the Monitor (its toolbar and body), which stays laid out, hidden and inert underneath, so the terminal keeps
  * its size, scroll and selection and the ports their reading; the status line stays for every tab.
  */
-export default function SerialShell({ t, layout: L, titleBar, toolbar, left, stage, right, status, view }: ShellProps) {
+export default function SerialShell({ t, layout: L, titleBar, toolbar, left, stage, right, rightTabs, status, view }: ShellProps) {
   const phone = L.mode === 'phone';
   const away = L.view !== 'monitor';
   // A phone's sheet belongs to the Monitor: it closes when another tab is chosen, and the bottom bar (kept, so the
@@ -103,7 +105,7 @@ export default function SerialShell({ t, layout: L, titleBar, toolbar, left, sta
           <div className={shell.stage}>{stage}</div>
           {!noRight && <Splitter label={t('serial.shell.splitRight')} props={L.splitter('right')} />}
           <div id="serial-right-pane" className={`${shell.right} ${ph.rightPane}`} role="region" aria-label={t('serial.a11y.inspector')} hidden={noRight}>
-            {phone && !noRight && <SheetHead id="right" title={t('serialPhone.rightTitle')} sheets={sheets} t={t} />}
+            {phone && !noRight && <SheetHead id="right" title={t('serialPhone.rightTitle')} sheets={sheets} t={t} tabs={rightTabs} />}
             {right}
           </div>
         </div>

@@ -134,7 +134,8 @@ const ICONS = {
 };
 
 /** A sheet's head: the drag handle with the title, the size button and the close button. */
-export function SheetHead({ id, title, sheets, t }: { id: SheetId; title: string; sheets: PhoneSheets; t: TFunc }) {
+/** `tabs` (U1b, D386: the Inspector's tabs) take the title's place; the shown tab then carries `data-sheet-title`. */
+export function SheetHead({ id, title, sheets, t, tabs }: { id: SheetId; title: string; sheets: PhoneSheets; t: TFunc; tabs?: ReactNode }) {
   const drag = useRef<{ y0: number; pointer: number } | null>(null);
   const full = sheets.size === 'full';
   const sheetOf = (el: HTMLElement) => el.closest<HTMLElement>(`#${PANE_ID[id]}`);
@@ -174,7 +175,7 @@ export function SheetHead({ id, title, sheets, t }: { id: SheetId; title: string
       onPointerCancel={(e) => onEnd(e, true)}
     >
       <span className={shell.sheetGrip} aria-hidden="true" />
-      <h2 className={shell.sheetTitle} tabIndex={-1} data-sheet-title="">{title}</h2>
+      {tabs ?? <h2 className={shell.sheetTitle} tabIndex={-1} data-sheet-title="">{title}</h2>}
       <button
         type="button"
         className={shell.sheetBtn}

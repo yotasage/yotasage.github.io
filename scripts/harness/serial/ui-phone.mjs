@@ -200,13 +200,14 @@ export async function runPhone(browser, base, bundle) {
     await page.click('[data-testid=serial-sheet-size-right]');
     const full = await open(page, 'serial-right-pane');
     const head = await page.locator('[data-testid=serial-sheet-head-right]').boundingBox();
-    await page.mouse.move(head.x + 40, head.y + 30);
+    // U1b (D386): the tabs fill the head's middle, so the drag starts on the grip's strip at the head's top
+    await page.mouse.move(head.x + head.width / 2, head.y + 4);
     await page.mouse.down();
     await page.mouse.move(head.x + 40, head.y + 130, { steps: 5 });
     await page.mouse.up();
     const half = await sheetOf(page);
     const hb = await page.locator('[data-testid=serial-sheet-head-right]').boundingBox();
-    await page.mouse.move(hb.x + 40, hb.y + 30);
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + 4);
     await page.mouse.down();
     await page.mouse.move(hb.x + 40, hb.y + 160, { steps: 5 });
     await page.mouse.up();

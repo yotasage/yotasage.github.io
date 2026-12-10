@@ -2,8 +2,8 @@
  * The serial monitor's parts that the first paint does not need (S5d1, B-JS ≤ 120 kB, D234), loaded on first use with
  * `next/dynamic` as the plotter's (components/Plotter/lazy.tsx): the port Inspector (shown once a port or an example is
  * open), the logger editor, the tile settings, the terminal's menu, a macro's editor and the colour rules (Inspector
- * parts since S6d2), Marks ▾, the key map, the review of an opened session file and the Logs and Guide tabs' view
- * (U1a). Their
+ * parts since S6d2), Marks ▾, the key map, the review of an opened session file, the Logs and Guide tabs' view
+ * (U1a) and the find and filter bars and the macro row (U1b). Their
  * chunks are also fetched once the page is idle after its first paint (`usePreloadParts`), so a visitor seldom waits;
  * when an Inspector part is still on its way, a "Loading the …" note shows in its place after 150 ms (shorter waits
  * show nothing).
@@ -17,9 +17,11 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import ph from '../../styles/SerialPhone.module.css';
+import type * as FindBarModule from './FindBar';
 import type KeyMapComponent from './KeyMap';
 import type LoggerEditorComponent from './LoggerEditor';
 import type MacroEditorComponent from './MacroEditor';
+import type MacroRowComponent from './MacroRow';
 import type PortInspectorComponent from './PortInspector';
 import type * as ReadingPopsModule from './ReadingPops';
 import type RulesInspectorComponent from './RulesInspector';
@@ -82,6 +84,12 @@ const loadRules = () =>
 const loadView = () =>
   // @ts-expect-error TS2835, see above.
   import('./SerialViews') as Promise<{ default: typeof SerialViewComponent }>;
+const loadMacroRow = () =>
+  // @ts-expect-error TS2835, see above.
+  import('./MacroRow') as Promise<{ default: typeof MacroRowComponent }>;
+const loadFind = () =>
+  // @ts-expect-error TS2835, see above.
+  import('./FindBar') as Promise<typeof FindBarModule>;
 const loadKeys = () =>
   // @ts-expect-error TS2835, see above.
   import('./KeyMap') as Promise<{ default: typeof KeyMapComponent }>;
@@ -104,12 +112,17 @@ export const KeyMap = dynamic(loadKeys, { ssr: false, loading: () => <Loading pa
 /** U1a (D355): the Logs and Guide tabs' view, with its wait over the Monitor as the view itself. */
 export const SerialViewPanel = dynamic(loadView, { ssr: false, loading: () => <Loading part="view" /> }) as typeof SerialViewComponent;
 export const MarksPop = dynamic(() => loadPops().then((m) => m.MarksPop), { ssr: false }) as typeof ReadingPopsModule.MarksPop;
+/** U1b (D388): the find bar and the filter bar, mounted only while shown (the find bar takes the focus on mount). */
+export const FindBar = dynamic(() => loadFind().then((m) => m.FindBar), { ssr: false }) as typeof FindBarModule.FindBar;
+/** U1b (D388): the macro row, shown only with a source; its F-key sends start once it is there. */
+export const MacroRow = dynamic(loadMacroRow, { ssr: false }) as typeof MacroRowComponent;
+export const FilterBar = dynamic(() => loadFind().then((m) => m.FilterBar), { ssr: false }) as typeof FindBarModule.FilterBar;
 
 /** Fetches the parts' chunks once the page is idle after its first paint (each at most once). */
 export function usePreloadParts(): void {
   useEffect(() => {
     const go = () => {
-      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadReview, loadKeys, loadView]) void load().catch(() => undefined);
+      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadReview, loadKeys, loadView, loadFind, loadMacroRow]) void load().catch(() => undefined);
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     if (w.requestIdleCallback) {
