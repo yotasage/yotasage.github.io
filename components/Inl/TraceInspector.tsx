@@ -21,7 +21,8 @@ import { resetTrace, setDash, setLabel, setMarker, setMarkerSize, setOpacity, se
 import type { LineStyle, MarkerShape } from '../../lib/plotter/types';
 import ColorSwatchPicker from '../Plotter/ColorSwatchPicker';
 import { Field as PlField, Row, Section } from '../Plotter/inspector/Field';
-import { Line } from './SettingFields';
+import type { PlOption } from '../Plotter/PlSelect';
+import { Line, Pick } from './SettingFields';
 import { chartName } from './chartName';
 import { closeTrace, colourTrace, COLOUR_MS, getLooks, hideTrace, kindTraces, sendLook, shownTrace, traceHidden, useKindLook, useShownTraces, type TraceTarget } from './plotLooks';
 import { logColour, logName } from './logLook';
@@ -202,18 +203,16 @@ export default function TraceInspector({ x, target }: { x: InlSession; target: T
               <input id="inl-look-width" className={s.input} type="number" min={LOOK_RANGE.width[0]} max={LOOK_RANGE.width[1]} step={0.25} value={numVal('width', st.width ?? drawn.width ?? 1)} onChange={(e) => num('width', e.target.value)} onBlur={() => leave('width')} data-testid="inl-look-width" />
             </LookField>
             <LookField id="dash" label={t('inl.look.dash')}>
-              <select id="inl-look-dash" className={s.input} value={st.dash ?? drawn.dash ?? 'solid'} onChange={(e) => send({ kind: 'dash', name }, (p) => setDash(p, K, id, e.target.value as LineStyle))} data-testid="inl-look-dash">
-                {LINE_STYLES.map((d) => <option key={d} value={d}>{t(`inl.look.dash.${d}`)}</option>)}
-              </select>
+              <Pick id="inl-look-dash" label={t('inl.look.dash')} value={st.dash ?? drawn.dash ?? 'solid'} options={LINE_STYLES.map((d): PlOption<LineStyle> => [d, t(`inl.look.dash.${d}`)])}
+                onChange={(v) => send({ kind: 'dash', name }, (p) => setDash(p, K, id, v))} />
             </LookField>
           </>
         )}
         {markers && (
           <>
             <LookField id="marker" label={t('inl.look.marker')}>
-              <select id="inl-look-marker" className={s.input} value={marker} onChange={(e) => send({ kind: 'marker', name }, (p) => setMarker(p, K, id, e.target.value as MarkerShape))} data-testid="inl-look-marker">
-                {shapes.map((m) => <option key={m} value={m}>{t(`inl.look.marker.${m}`)}</option>)}
-              </select>
+              <Pick id="inl-look-marker" label={t('inl.look.marker')} value={marker} options={shapes.map((m): PlOption<MarkerShape> => [m, t(`inl.look.marker.${m}`)])}
+                onChange={(v) => send({ kind: 'marker', name }, (p) => setMarker(p, K, id, v))} />
             </LookField>
             <LookField id="markerSize" label={t('inl.look.markerSize')} unit="px">
               <input id="inl-look-markerSize" className={s.input} type="number" min={LOOK_RANGE.markerSize[0]} max={LOOK_RANGE.markerSize[1]} step={0.5} disabled={marker === 'none'} value={numVal('markerSize', st.markerSize ?? drawn.markerSize ?? LOOK_MARKER_SIZE)} onChange={(e) => num('markerSize', e.target.value)} onBlur={() => leave('markerSize')} data-testid="inl-look-markerSize" />

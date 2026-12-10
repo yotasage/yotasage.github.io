@@ -6,7 +6,7 @@
 // changes the gain error, "Automatic" and undo go back; undo and redo go through the settings;
 // the settling chart draws; the bars switch between the 95 % interval and u; 390×844 has no sideways overflow. Called
 // by ui.mjs with its helpers.
-import { openSection } from './ui-insp.mjs';
+import { openSection, pickChoice } from './ui-insp.mjs';
 
 /** The steps section's numbers (the selected log's) and the summary as the page shows them. */
 const state = (page) =>
@@ -72,7 +72,7 @@ async function flow(h, page, label, fullScale, expect = null) {
   // The line kind changes the summary.
   await openSection(page, 'linearity');
   const lsb0 = r.s.rows[0]?.lsb;
-  await page.selectOption('[data-testid=inl-set-line]', 'best');
+  await pickChoice(page, 'inl-set-line', 'best');
   r = await until(page, (s) => s.rows[0]?.lsb && s.rows[0].lsb.label !== lsb0.label);
   ok(r.ok && /best|beste/.test(r.s.rows[0].lsb.label) && r.s.rows[0].lsb.value !== lsb0.value, `${label}: the best-fit line changes the summary`, `${lsb0.label} ${lsb0.value} → ${r.s.rows[0].lsb.label} ${r.s.rows[0].lsb.value}`);
 
@@ -86,7 +86,7 @@ async function flow(h, page, label, fullScale, expect = null) {
     ok(id0.bits.auto === expect.bits && id0.fs.auto === expect.fs && id0.zero.auto === expect.zero && (!expect.diffFs || id0.diffFs?.auto === expect.diffFs),
       `${label}: the assumed line is ${expect.bits} bits, ${expect.fs} V, zero ${expect.zero} V${expect.diffFs ? `, P − N ${expect.diffFs} V` : ''} (D25)`, `bits ${id0.bits.auto}, full scale ${id0.fs.auto}, zero ${id0.zero.auto}, P − N ${id0.diffFs?.auto}, zero ${id0.diffZero?.auto}`);
   }
-  await page.selectOption('[data-testid=inl-set-line]', 'ideal');
+  await pickChoice(page, 'inl-set-line', 'ideal');
   r = await until(page, (s) => /ideal|ideell/.test(s.rows[0]?.lsb?.label ?? ''));
   const noNote = !(await page.locator('[data-testid=inl-ideal-note]').count());
   ok(r.ok && noNote, `${label}: the ideal line is used at once, nothing to type first`, `${r.s.rows[0]?.lsb?.label} ${r.s.rows[0]?.lsb?.value}`);
@@ -115,7 +115,7 @@ async function flow(h, page, label, fullScale, expect = null) {
 
   // The bars: 95 % interval by default, u on request; the tooltip carries k and the degrees of freedom.
   const dnl95 = r.s.rows[0].dnl;
-  await page.selectOption('[data-testid=inl-set-interval]', 'u');
+  await pickChoice(page, 'inl-set-interval', 'u');
   r = await until(page, (s) => s.rows[0]?.dnl?.value !== dnl95.value);
   const bar = (v) => +(/±\s*([\d.]+)/.exec(v)?.[1] ?? NaN);
   ok(r.ok && bar(r.s.rows[0].dnl.value) < bar(dnl95.value) && /degrees|frihetsgrader/.test(dnl95.title), `${label}: bars 95 % by default, u on request, k and degrees of freedom in the tooltip`, `${dnl95.value} → ${r.s.rows[0].dnl.value}; "${dnl95.title}"`);

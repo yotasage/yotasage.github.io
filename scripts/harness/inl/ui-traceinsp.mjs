@@ -17,7 +17,7 @@
 import { grab, text } from './ui-exports.mjs';
 import { legendOf } from './ui-plotlooks.mjs';
 import { chartTab } from './ui-strip.mjs';
-import { showInspector } from './ui-insp.mjs';
+import { pickChoice, showInspector } from './ui-insp.mjs';
 
 const CHART = '[data-testid=inl-chart]';
 const SWEEP = '[data-testid=inl-overview-canvas]';
@@ -243,8 +243,8 @@ async function changes(h, page) {
     return after;
   };
   await step('a width of 4 px', 'line width of INL', () => setNum(page, 'width', 4), (b, a) => a.out > b.out * 1.5 && a.inside > b.inside, (l) => l.width === 4);
-  await step('a dashed line', 'line style of INL', () => page.selectOption('[data-testid=inl-look-dash]', 'dashed'), (b, a) => a.out < b.out * 0.9 && a.inside < b.inside, (l) => l.dash === 'dashed');
-  await step('square markers', 'markers of INL', () => page.selectOption('[data-testid=inl-look-marker]', 'square'), (b, a) => a.out > b.out && a.inside > b.inside * 1.2, (l) => l.marker === 'square');
+  await step('a dashed line', 'line style of INL', () => pickChoice(page, 'inl-look-dash', 'dashed'), (b, a) => a.out < b.out * 0.9 && a.inside < b.inside, (l) => l.dash === 'dashed');
+  await step('square markers', 'markers of INL', () => pickChoice(page, 'inl-look-marker', 'square'), (b, a) => a.out > b.out && a.inside > b.inside * 1.2, (l) => l.marker === 'square');
   await step('a marker size of 6 px', 'markers of INL', () => setNum(page, 'markerSize', 6), (b, a) => a.out > b.out * 1.05, (l) => l.markerSize === 6);
   await step('an opacity of 40 %', 'opacity of INL', () => setNum(page, 'opacity', 40), (b, a) => a.out < b.out * 0.2, (l) => l.opacity === 0.4);
   // The name.
@@ -466,7 +466,10 @@ export async function traceA11y(page, theme, scan) {
       const a = document.activeElement;
       if (!a || !document.querySelector(sel)?.contains(a)) return null;
       const cs = getComputedStyle(a);
-      return { id: a.dataset.testid ?? a.id ?? a.tagName, ring: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 1 };
+      // W4d: the plotter's PlSelect (line style, markers) shows its focus as the plotter's: an accent border and a
+      // 1 px box-shadow ring in --pl-focus, no outline.
+      const shadow = a.getAttribute('role') === 'combobox' && /[1-9][\d.]*px/.test(cs.boxShadow) && cs.boxShadow !== 'none';
+      return { id: a.dataset.testid ?? a.id ?? a.tagName, ring: (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 1) || shadow };
     }, SEC);
     if (!f) break;
     stops.push(f);

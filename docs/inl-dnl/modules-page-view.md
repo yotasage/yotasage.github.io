@@ -112,7 +112,7 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
   size `inl-look-markerSize` (line, points; points without `none`), opacity `inl-look-opacity` (%), name `inl-look-label`
   (on Enter or blur), shown `inl-look-shown` (from a chart), scope `inl-look-scope-all|chart` (a log's trace from a
   chart), reset `inl-look-reset`. W4c (BL467): each field in the plotter's row (`LookField` on SettingFields.tsx's `Line`,
-  the unit after the control; colour and scope the plotter's `Field` with `group`, reset in its `Row`). Values shown: the style's, else the trace's `drawn`. A log's trace in every chart
+  the unit after the control; colour and scope the plotter's `Field` with `group`, reset in its `Row`). W4d (BL468): line style and markers are the plotter's `PlSelect` through SettingFields.tsx's `Pick` (test id on the combobox, its list `-list`), reset in the plotter's `toolBtn` look. Values shown: the style's, else the trace's `drawn`. A log's trace in every chart
   writes `edit.colours[log]` (a hex, after 350 ms of quiet, `inl.undo.traceColour`) and the looks' kind `*`; its reset
   takes both back in one entry. W2: an opening never takes the focus from a text field outside the section (a log's
   rename begun by the double-click whose first click opened it). Numbers are committed 350 ms after the last change or when the field is left

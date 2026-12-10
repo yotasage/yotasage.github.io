@@ -85,11 +85,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* W4c: a choice reads in the page's font, as the plotter's PlSelect; numbers stay in the mono font. */
-select.input {
-  font-family: inherit;
-}
-
 .input[aria-invalid='true'] {
   border-color: var(--pl-bad);
 }
@@ -101,22 +96,38 @@ select.input {
   outline-offset: 1px;
 }
 
+/* W4d (BL468): the Inspector's buttons (Automatic, Default, Clear, Reset this trace, Swap, the links' buttons) in the
+   plotter's toolBtn look (styles/Plotter.module.css), mirrored here so INL's chunks need not load that stylesheet. */
 .back {
   flex: 0 0 auto;
-  min-height: var(--pl-ctrl-h);
-  padding: 0 var(--pl-space-2);
-  border: 1px solid var(--pl-line);
-  border-radius: var(--pl-radius-ctrl);
-  background: var(--pl-panel-raised);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  padding: 0.28rem 0.52rem;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
   color: var(--pl-ink);
   font: inherit;
-  font-size: var(--pl-text-s);
+  font-size: 0.74rem;
+  font-weight: 600;
+  /* The plotter's buttons do not inherit the page's line height (INL's panel sets 1.5). */
+  line-height: normal;
   cursor: pointer;
   white-space: nowrap;
+  transition: border-color 0.12s ease, background-color 0.12s ease, opacity 0.12s ease;
 }
 
-.back:hover {
-  background: var(--pl-well-hover);
+.back:hover:not(:disabled) {
+  border-color: var(--pl-accent);
+}
+
+/* W4d: a choice is the plotter's PlSelect (SettingFields.tsx's Pick), as wide as the row's control. */
+.pick {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .check {
@@ -211,6 +222,6 @@ select.input {
 }
 
 .back:disabled {
-  color: var(--pl-ink-3);
-  cursor: default;
+  opacity: 0.45;
+  cursor: not-allowed;
 }

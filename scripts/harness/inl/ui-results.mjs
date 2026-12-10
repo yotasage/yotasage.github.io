@@ -6,7 +6,7 @@
 // P and N; hover at code 32 on the INL chart reads the table's INL; the arrow keys on the focused chart move the pick;
 // the Codes TSV has a header row and one line per code; the line kind changes the INL chart and undo restores it;
 // 390×844 has no sideways overflow. Called by ui.mjs with its helpers.
-import { openSection } from './ui-insp.mjs';
+import { openSection, pickChoice } from './ui-insp.mjs';
 
 const KINDS = ['transfer', 'inl', 'dnl', 'hist'];
 
@@ -153,7 +153,7 @@ async function flow(h, page, label, expect) {
   // The line kind changes the INL chart; undo restores it.
   const before = await chart(page);
   await openSection(page, 'linearity');
-  await page.selectOption('[data-testid=inl-set-line]', 'best');
+  await pickChoice(page, 'inl-set-line', 'best');
   const after = await waitChart(page, (c) => c.line === 'best', 10000);
   const hb = await hoverCode(page, 32);
   ok(after.ok && (after.c.y0 !== before.y0 || after.c.y1 !== before.y1) && hb && Math.abs(hb.inl - hv.inl) > 1e-4, `${label}: the best-fit line changes the INL chart`, `${before.line} ${before.y0.toFixed(3)}…${before.y1.toFixed(3)} → ${after.c?.line} ${after.c?.y0.toFixed(3)}…${after.c?.y1.toFixed(3)}; INL at 32 ${hv?.inl.toFixed(4)} → ${hb?.inl.toFixed(4)}`);

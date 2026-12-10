@@ -142,7 +142,7 @@ async function flow(h, page, label) {
   const insp = await page.evaluate((ri) => {
     const sel = document.querySelector('[data-testid=inl-set-runs]');
     const boxes = [...document.querySelectorAll('[data-testid=inl-runs-list] input[type=checkbox]')];
-    return { mode: sel?.value ?? null, boxes: boxes.length, thisOn: boxes[ri]?.checked ?? null };
+    return { mode: sel?.dataset.value ?? null, boxes: boxes.length, thisOn: boxes[ri]?.checked ?? null };
   }, ri);
   ok(r.ok && insp.mode === 'list' && insp.thisOn === false, `${label}: the runs table's "counts" box sets Linearity › Runs that count`, `run ${ri + 1}: ${r.s.runSel?.cells.counts}; Inspector ${JSON.stringify(insp)}; undo "${r.s.undo}"`);
   await page.keyboard.press('Control+z');

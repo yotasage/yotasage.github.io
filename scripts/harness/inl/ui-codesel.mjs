@@ -8,7 +8,7 @@
 // out/v6c-drift-selector.png at 1440×900. Called by ui.mjs with its helpers.
 import { chartTab, offered } from './ui-strip.mjs';
 import { waitBox } from './ui-compare.mjs';
-import { openSection } from './ui-insp.mjs';
+import { openSection, pickChoice } from './ui-insp.mjs';
 
 const ATTR = { drift: 'driftCode', allan: 'code', aux: 'code' };
 const SUGGEST = { drift: ['spread', /largest run-to-run spread/], allan: ['mid', /mid-scale/], aux: ['mid', /mid-scale/] };
@@ -151,7 +151,7 @@ async function auxiliary(h, browser, base) {
   await openSection(page, 'links');
   const f = page.locator('[data-testid=inl-set-link-auxiliary]');
   await f.scrollIntoViewIfNeeded();
-  await f.selectOption(T);
+  await pickChoice(page, 'inl-set-link-auxiliary', T);
   await page.waitForTimeout(150);
   await idle();
   const t0 = Date.now();

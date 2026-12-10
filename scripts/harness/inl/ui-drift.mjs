@@ -10,7 +10,7 @@
 import { sourceId, tab as tabOf, waitBox } from './ui-compare.mjs';
 import { chartShow, offered, untilOffered } from './ui-strip.mjs';
 import { figureOk, grab, tiles, untilTiles } from './ui-exports.mjs';
-import { openSection } from './ui-insp.mjs';
+import { openSection, pickChoice } from './ui-insp.mjs';
 
 /** The chart tab of `kind` for the source `name`, chosen first (a drift tab is offered only for a source with a model). */
 async function tab(page, kind, name) {
@@ -27,7 +27,7 @@ const idle = (page, ms = 30000) => page.waitForFunction(() => document.querySele
 async function choose(page, id, value) {
   const f = page.locator(`[data-testid=inl-set-${id}]`);
   await f.scrollIntoViewIfNeeded();
-  await f.selectOption(value);
+  await pickChoice(page, `inl-set-${id}`, value);
   await page.waitForTimeout(150);
   await idle(page);
 }

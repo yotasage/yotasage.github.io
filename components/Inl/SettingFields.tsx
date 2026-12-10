@@ -2,10 +2,12 @@
  * L7a: the Inspector's setting fields. A number field shows the automatic value beside its label and in its
  * placeholder; a typed value replaces it, and "Automatic" brings it back (each change is the caller's undo entry). A
  * field commits on Enter or when it loses focus; a value it cannot read is marked and left out. W4c (BL467): every field
- * is the plotter's Inspector row (`Line`), the facts its info rows.
+ * is the plotter's Inspector row (`Line`), the facts its info rows. W4d (BL468): every choice is the plotter's PlSelect
+ * (`Pick`), every button the plotter's `toolBtn` look (`.back` of InlSettings.module.css).
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
+import PlSelect, { type PlOption } from '../Plotter/PlSelect';
 import s from '../../styles/InlSettings.module.css';
 import ins from '../../styles/PlotterInspector.module.css';
 
@@ -100,21 +102,34 @@ export interface Choice<T extends string> {
 /** A choice of a few values; `def` is the default, marked, with a way back when another is chosen. */
 export function ChoiceField<T extends string>({ id, label, hint, value, def, choices, onSet }: { id: string; label: string; hint?: string; value: T; def: T; choices: Choice<T>[]; onSet(v: T): void }) {
   const { t } = useI18n();
+  const options = choices.map((c): PlOption<T> => [c.value, c.value === def ? t('inl.set.default', { label: c.label }) : c.label]);
   return (
     <Line label={label} htmlFor={`inl-set-${id}`} title={hint} data={{ 'data-setting': id }}>
-      <select id={`inl-set-${id}`} className={s.input} data-testid={`inl-set-${id}`} value={value} onChange={(e) => onSet(e.target.value as T)}>
-        {choices.map((c) => (
-          <option key={c.value} value={c.value}>
-            {c.value === def ? t('inl.set.default', { label: c.label }) : c.label}
-          </option>
-        ))}
-      </select>
+      <Pick id={`inl-set-${id}`} label={label} value={value} options={options} onChange={onSet} />
       {value !== def && (
         <button type="button" className={s.back} data-testid={`inl-set-${id}-reset`} onClick={() => onSet(def)} title={t('inl.set.backDefault')}>
           {t('inl.set.backDefaultShort')}
         </button>
       )}
     </Line>
+  );
+}
+
+/**
+ * W4d (BL468): a choice as the plotter's PlSelect, imported unchanged. PlSelect takes no id, so its button (the
+ * role=combobox, test id `id`) is given `id` here for the row's `<label for>`; `label` is also its aria-label, which
+ * names its list too. One change per choice: PlSelect calls `onChange` only for another value.
+ */
+export function Pick<T extends string>({ id, label, value, options, onChange }: { id: string; label: string; value: T; options: readonly PlOption<T>[]; onChange(v: T): void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const b = ref.current?.querySelector('button');
+    if (b) b.id = id;
+  }, [id]);
+  return (
+    <span ref={ref} className={s.pick}>
+      <PlSelect<T> value={value} options={options} onChange={onChange} testId={id} ariaLabel={label} />
+    </span>
   );
 }
 

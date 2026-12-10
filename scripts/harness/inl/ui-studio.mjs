@@ -307,6 +307,7 @@ export async function areaStudio(browser, base, flags, h) {
       // W4b-1 (D61): every Inspector section opens in the right panel's Inspector tab (a log's and the pair's own
       // sections with them opened), then the tab Results again.
       const opened = [];
+      const notOpen = [];
       const ids = ['data', 'test', 'links', 'pair', 'steps', 'levels', 'linearity', 'drift', 'advanced'];
       for (const id of ids) {
         await openSection(p, id);
@@ -316,11 +317,12 @@ export async function areaStudio(browser, base, flags, h) {
           const col = d?.closest('[data-testid=inl-results]');
           const a = d?.getBoundingClientRect();
           const c = col?.getBoundingClientRect();
-          return { open: d?.querySelector(':scope > button')?.getAttribute('aria-expanded') === 'true', inRight: !!col && !!a && !!c && a.width > 0 && a.left >= c.left - 0.5 && a.right <= c.right + 0.5 };
+          return { there: !!d, target: document.querySelector('[data-testid=inl-inspector]')?.dataset.target ?? null, head: d?.querySelector(':scope > button')?.dataset.testid ?? null, open: d?.querySelector(':scope > button')?.getAttribute('aria-expanded') === 'true', inRight: !!col && !!a && !!c && a.width > 0 && a.left >= c.left - 0.5 && a.right <= c.right + 0.5 };
         }, sel);
         if (st.open && st.inRight) opened.push(id);
+        else notOpen.push({ id, ...st });
       }
-      ok(opened.length === ids.length, "every Inspector section opens in the right panel's Inspector tab", `${opened.length} of ${ids.length}: ${opened.join(', ')}`);
+      ok(opened.length === ids.length, "every Inspector section opens in the right panel's Inspector tab", `${opened.length} of ${ids.length}: ${opened.join(', ')}${notOpen.length ? `; not: ${JSON.stringify(notOpen)}` : ''}`);
       await rightTabsCheck(h, p);
       await showResults(p);
 

@@ -12,7 +12,7 @@
 // PDF, and the typed mode and input coming back from a saved session, the settings link and the kept settings.
 
 import { figureOk, grab, text } from './ui-exports.mjs';
-import { openSection } from './ui-insp.mjs';
+import { openSection, pickChoice } from './ui-insp.mjs';
 
 const idle = (page, ms = 60000) => page.waitForFunction(() => document.querySelector('[data-testid=inl-summary]')?.dataset.busy !== 'true', null, { timeout: ms, polling: 100 }).then(() => true, () => false);
 const logId = (page, name) => page.evaluate((name) => document.querySelector(`[data-testid=inl-log][data-name="${name}"]`)?.dataset.logId ?? null, name);
@@ -57,7 +57,7 @@ async function untilBox(page, pred, ms = 30000) {
 async function choose(page, id, value) {
   const f = page.locator(`[data-testid=inl-set-${id}]`);
   await f.scrollIntoViewIfNeeded();
-  await f.selectOption(value);
+  await pickChoice(page, `inl-set-${id}`, value);
   await page.waitForTimeout(150);
   await idle(page);
 }
@@ -116,7 +116,7 @@ async function synth(h, browser, base) {
   await openSection(page, 'test');
   let rs = await until(page, () => {
     const r = document.querySelector('[data-testid=inl-adc-reason]');
-    return r?.dataset.mode ? { ok: true, mode: r.dataset.mode, key: r.dataset.key, text: r.textContent, sel: document.querySelector('[data-testid=inl-set-adc-mode]')?.selectedOptions[0]?.textContent } : null;
+    return r?.dataset.mode ? { ok: true, mode: r.dataset.mode, key: r.dataset.key, text: r.textContent, sel: document.querySelector('[data-testid=inl-set-adc-mode]')?.textContent } : null;
   });
   ok(rs.ok && rs.mode === 'adc-histogram' && rs.key === 'codes-only' && /whole numbers only: 255 codes/.test(rs.text) && /Automatic: ADC histogram/.test(rs.sel), 'adc-sine: detected as an ADC histogram with the reason (whole numbers only: the 255 codes seen), the switch at "Automatic: ADC histogram"', rs.text && `${rs.sel}; ${rs.text}`);
   await selectLog(page, 'adc-in');
@@ -217,7 +217,7 @@ async function synth(h, browser, base) {
   await undo(page);
   rs = await until(page, (id) => {
     const r = document.querySelector('[data-testid=inl-adc-reason]');
-    const sel = document.querySelector('[data-testid=inl-set-adc-mode]')?.value;
+    const sel = document.querySelector('[data-testid=inl-set-adc-mode]')?.dataset.value;
     const shownIn = document.querySelector('[data-testid=inl-charts][data-adc]')?.dataset.log === id || [...document.querySelectorAll('[data-testid=inl-chart-source] option[data-adc]')].some((o) => o.value === id);
     return r?.dataset.mode === 'dac-staircase' && sel === 'auto' && !shownIn ? { ok: true } : null;
   }, ids.input);

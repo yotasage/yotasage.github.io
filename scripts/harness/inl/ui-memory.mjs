@@ -7,7 +7,7 @@
 // full localStorage is reported in the toolbar's message, not thrown; the storage manager lists the `inl` keys and the
 // IndexedDB database with its size; Forget and Clear all empty the store. Called by ui.mjs with its helpers.
 import { tiles, untilTiles } from './ui-exports.mjs';
-import { openSection } from './ui-insp.mjs';
+import { openSection, pickChoice } from './ui-insp.mjs';
 
 const DB = 'yotasage_inl_v1';
 const norm = (s) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -64,7 +64,7 @@ const msgOf = (page) => page.evaluate(() => {
 
 async function setLine(page) {
   await openSection(page, 'linearity');
-  await page.selectOption('[data-testid=inl-set-line]', 'best');
+  await pickChoice(page, 'inl-set-line', 'best');
   const lim = page.locator('[data-testid=inl-set-limit-dnl]');
   await lim.scrollIntoViewIfNeeded();
   await lim.fill('0.15');

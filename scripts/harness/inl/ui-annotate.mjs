@@ -7,7 +7,7 @@
 // The box carries `data-notes` (boxes, notes, orphans, selection as JSON). Saves v5b-inl-notes.png and v5b-sweep-notes.png.
 import { grab, text } from './ui-exports.mjs';
 import { chartTab } from './ui-strip.mjs';
-import { openSection } from './ui-insp.mjs';
+import { openSection, pickChoice } from './ui-insp.mjs';
 
 const CHART = '[data-testid=inl-chart]';
 const SWEEP = '[data-testid=inl-overview-canvas]';
@@ -277,7 +277,7 @@ export async function areaAnnotate(browser, base, flags, h) {
   const m0 = inl && ofKind(inl.N, 'marker')[0];
   const mk0 = inl && inl.N.notes.find((n) => n.kind === 'marker');
   await openSection(page, 'linearity');
-  await page.selectOption('[data-testid=inl-set-line]', 'best');
+  await pickChoice(page, 'inl-set-line', 'best');
   await idle(page);
   const moved = await untilNotes(page, CHART, (N) => {
     const b = N.boxes.find((q) => q.id === m0?.id);

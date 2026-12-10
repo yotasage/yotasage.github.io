@@ -5,9 +5,15 @@
 //   default 300 px and at its least width, 240 px (D62; set through inl.layout.v3). The plotter's Inspector, with a
 //   trace inspected and its pane set to 240 px, is measured the same way first: its rows never put a control under its
 //   label (a grid of 38 % and the rest), so INL's may not either.
-// - with h.OUT: out/w4c-vs-plotter.png, the two Inspectors side by side in Dark at 1440 (INL with log A opened, the
-//   plotter with its first trace inspected), 1000 px wide at most.
-import { openSection, sectionSel, showInspector, showLogs } from './ui-insp.mjs';
+// - with h.OUT: out/w4d-vs-plotter.png (was w4c-vs-plotter.png), the two Inspectors side by side in Dark at 1440 (INL
+//   with log A opened, the plotter with its first trace inspected), 1000 px wide at most.
+// Step W4d (BL468), choicesCheck: at 1440 with log A opened and every section open, no native `select` in the
+// Inspector; every choice is the plotter's PlSelect (a role=combobox named by its row's `<label for>`) showing the text
+// of its chosen option (as the old select did; a few checked against the words); the Inspector's buttons have the
+// plotter's toolBtn weight, border width and colour and height (± 1 px; the plotter's measured in its own Inspector);
+// a choice made with the keyboard (Down opens, Down moves, Enter chooses) and one with the mouse make one undo entry
+// each (one Undo brings the value and the undo button's words back).
+import { choiceText, choiceValue, openAllSections, openSection, sectionSel, showInspector, showLogs } from './ui-insp.mjs';
 
 const SECTIONS = ['trace', 'data', 'steps', 'linearity'];
 
@@ -136,7 +142,7 @@ export async function rowsShot(browser, base, h) {
   const pl = await plotterInspecting(browser, base, 'dark');
   const b = await cut(pl.page, '[data-testid=plotter-right-inspector]');
   await pl.context.close();
-  const file = join(OUT, 'w4c-vs-plotter.png');
+  const file = join(OUT, 'w4d-vs-plotter.png');
   if (a && b) {
     const ctx = await browser.newContext({ viewport: { width: 1000, height: 400 } });
     const p = await ctx.newPage();
@@ -146,5 +152,93 @@ export async function rowsShot(browser, base, h) {
     await p.locator('#w').screenshot({ path: file });
     await ctx.close();
   }
-  ok(!!(a && b), 'W4c shot in Dark: out/w4c-vs-plotter.png (INL\'s Inspector with log A, the plotter\'s with a trace)', file.split(/[\\/]/).pop());
+  ok(!!(a && b), 'W4d shot in Dark: out/w4d-vs-plotter.png (INL\'s Inspector with log A, the plotter\'s with a trace)', file.split(/[\\/]/).pop());
+}
+
+/** In the page: the box and computed look of the button `e` (weight, border width and colour, height). */
+function btnLook(e) {
+  if (!e) return null;
+  const c = getComputedStyle(e);
+  return { id: e.dataset.testid ?? e.textContent.trim().slice(0, 20), weight: c.fontWeight, border: parseFloat(c.borderTopWidth), colour: c.borderTopColor, radius: c.borderTopLeftRadius, h: Math.round(e.getBoundingClientRect().height * 10) / 10 };
+}
+
+/** W4d (BL468): the Inspector's choices are the plotter's PlSelect, its buttons the plotter's toolBtn. */
+export async function choicesCheck(browser, base, h) {
+  const { ok } = h;
+  console.log('\n--- W4d: the Inspector\'s choices and buttons in the plotter\'s look (BL468)');
+  const pl = await plotterInspecting(browser, base, 'light');
+  const plBtn = await pl.page.evaluate(btnLook.toString().replace(/^function btnLook/, '(function') + ')(document.querySelector("[data-testid=plotter-right-inspector] [data-testid=plotter-inspector-align]") ?? [...document.querySelectorAll("[data-testid=plotter-right-inspector] button")].find((b) => /toolBtn/.test(b.className) && !/Danger|Active|Primary/.test(b.className)))');
+  await pl.context.close();
+  const o = await inlInspecting(h, browser, base, 300);
+  const p = o.page;
+  await openAllSections(p);
+  await p.waitForSelector('[data-testid=inl-insp-linearity]', { timeout: 15000 }).catch(() => {});
+  await p.waitForTimeout(300);
+  const seen = await p.evaluate(() => {
+    const root = document.querySelector('[data-testid=inl-inspector]');
+    const boxes = [...root.querySelectorAll('[role=combobox]')].map((b) => {
+      const l = b.id ? root.querySelector(`label[for="${b.id}"]`) : null;
+      return { id: b.dataset.testid, value: b.dataset.value, text: b.textContent.trim(), button: b.tagName === 'BUTTON', named: !!l && document.getElementById(l.htmlFor) === b, label: b.getAttribute('aria-label') ?? '' };
+    });
+    return { selects: root.querySelectorAll('select').length, sections: root.querySelectorAll('[data-testid^=inl-inspector-section-]').length, closed: root.querySelectorAll('[data-testid^=inl-inspector-toggle-][aria-expanded=false]').length, boxes };
+  });
+  // Each list opened: its chosen option (aria-selected) is the button's value and text.
+  const lists = [];
+  for (const b of seen.boxes) {
+    const btn = p.locator(`[data-testid=inl-inspector] [data-testid=${b.id}]`);
+    await btn.scrollIntoViewIfNeeded().catch(() => {});
+    await btn.click({ timeout: 4000 }).catch(() => {});
+    const r = await p.evaluate((id) => {
+      const o = document.querySelector(`[data-testid=${id}-list] [role=option][aria-selected=true]`);
+      return o ? { value: o.dataset.value, text: o.textContent.trim(), n: document.querySelectorAll(`[data-testid=${id}-list] [role=option]`).length } : null;
+    }, b.id);
+    await btn.press('Escape').catch(() => {});
+    lists.push({ id: b.id, ok: !!r && r.value === b.value && r.text === b.text && r.n >= 2, r });
+  }
+  const want = { 'inl-set-line': 'end-point line (default)', 'inl-set-interval': '95 % interval (default)', 'inl-set-combine': 'Pooled (default)', 'inl-look-dash': 'Solid' };
+  const byId = Object.fromEntries(seen.boxes.map((b) => [b.id, b]));
+  const words = Object.entries(want).filter(([id, w]) => byId[id]?.text !== w);
+  ok(seen.selects === 0 && seen.closed === 0 && seen.sections >= 8, `1440, log A, every section open (${seen.sections}): no native select in the Inspector`, JSON.stringify({ selects: seen.selects, closed: seen.closed }));
+  ok(seen.boxes.length >= 12 && seen.boxes.every((b) => b.button && b.named && b.label) && lists.every((l) => l.ok) && words.length === 0,
+    `every choice (${seen.boxes.length}) is the plotter's PlSelect: a role=combobox button named by its row's label, showing its chosen option's text (line, interval, combine, line style as the old words)`,
+    JSON.stringify({ bad: seen.boxes.filter((b) => !(b.button && b.named && b.label)).slice(0, 3), lists: lists.filter((l) => !l.ok).slice(0, 3), words }));
+  // The buttons: Reset this trace, and Default once Line is chosen with the keyboard.
+  const undoTitle = () => p.evaluate(() => document.querySelector('[data-testid=inl-undo]')?.getAttribute('title') ?? '');
+  const t0 = await undoTitle();
+  const line = p.locator('[data-testid=inl-set-line]');
+  await line.scrollIntoViewIfNeeded();
+  await line.focus();
+  await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => document.querySelector('[data-testid=inl-set-line]')?.dataset.value === 'best', null, { timeout: 8000 }).catch(() => {});
+  const k1 = { value: await p.evaluate(choiceValue, 'inl-set-line'), text: await p.evaluate(choiceText, 'inl-set-line'), undo: await undoTitle() };
+  await p.waitForSelector('[data-testid=inl-set-line-reset]', { timeout: 5000 }).catch(() => {});
+  const inlBtns = await p.evaluate(`(() => { const f = ${btnLook.toString()}; return ['inl-look-reset', 'inl-set-line-reset'].map((id) => f(document.querySelector('[data-testid=inl-inspector] [data-testid=' + id + ']'))); })()`);
+  await p.click('[data-testid=inl-undo]');
+  await p.waitForFunction(() => document.querySelector('[data-testid=inl-set-line]')?.dataset.value === 'terminal', null, { timeout: 8000 }).catch(() => {});
+  const k2 = { value: await p.evaluate(choiceValue, 'inl-set-line'), undo: await undoTitle() };
+  ok(k1.value === 'best' && !!k1.text && !/\(default\)/.test(k1.text) && k1.undo !== t0 && k2.value === 'terminal' && k2.undo === t0,
+    'a choice with the keyboard (Line: Down opens, Down moves, Enter chooses) makes one undo entry: one Undo brings the value and the undo button\'s words back',
+    JSON.stringify({ t0, k1, k2 }));
+  const same = (a, b) => !!a && !!b && a.weight === b.weight && Math.abs(a.border - b.border) <= 1 && a.colour === b.colour && Math.abs(a.h - b.h) <= 1;
+  ok(!!plBtn && inlBtns.every((b) => same(b, plBtn)),
+    `the Inspector's buttons (Reset this trace, Default) have the plotter's toolBtn look: weight ${plBtn?.weight}, border ${plBtn?.border} px ${plBtn?.colour}, height ${plBtn?.h} px (± 1 px)`,
+    JSON.stringify({ plotter: plBtn, inl: inlBtns }));
+  // The mouse: Line style of the Trace section, its list opened and an option clicked.
+  const m0 = await undoTitle();
+  const dash = p.locator('[data-testid=inl-inspector] [data-testid=inl-look-dash]');
+  await dash.scrollIntoViewIfNeeded();
+  await dash.click();
+  await p.locator('[data-testid=inl-look-dash-list] [role=option][data-value=dashed]').click({ timeout: 5000 }).catch(() => {});
+  await p.waitForFunction(() => document.querySelector('[data-testid=inl-look-dash]')?.dataset.value === 'dashed', null, { timeout: 8000 }).catch(() => {});
+  const m1 = { value: await p.evaluate(choiceValue, 'inl-look-dash'), undo: await undoTitle() };
+  await p.click('[data-testid=inl-undo]');
+  await p.waitForFunction(() => document.querySelector('[data-testid=inl-look-dash]')?.dataset.value === 'solid', null, { timeout: 8000 }).catch(() => {});
+  const m2 = { value: await p.evaluate(choiceValue, 'inl-look-dash'), undo: await undoTitle() };
+  ok(m1.value === 'dashed' && m1.undo !== m0 && m2.value === 'solid' && m2.undo === m0,
+    'a choice with the mouse (Line style: the list opened, Dashed clicked) makes one undo entry: one Undo brings Solid and the undo button\'s words back',
+    JSON.stringify({ m0, m1, m2 }));
+  ok(o.rec.errors.length === 0, 'W4d: no page error', o.rec.errors.slice(0, 3).join(' '));
+  await o.context.close();
 }

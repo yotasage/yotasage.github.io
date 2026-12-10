@@ -67,7 +67,16 @@ export async function openSection(page, id) {
     await page.waitForSelector(sel, { state: 'attached', timeout: 8000 });
   }
   await showInspector(page);
-  if ((await page.getAttribute(toggleSel(id), 'aria-expanded')) !== 'true') await page.click(toggleSel(id));
+  // W4d: a target just opened may still open its own first section (the pair's Pair) after the head was read, and a
+  // click then would close it again: read, click, and check that it stayed open, up to three times.
+  for (let k = 0; k < 3; k++) {
+    if ((await page.getAttribute(toggleSel(id), 'aria-expanded')) !== 'true') await page.click(toggleSel(id));
+    const open = await page.waitForFunction((s) => document.querySelector(s)?.getAttribute('aria-expanded') === 'true', toggleSel(id), { timeout: 1500 }).then(() => true, () => false);
+    if (open) {
+      await page.waitForTimeout(k === 0 ? 0 : 100);
+      if ((await page.getAttribute(toggleSel(id), 'aria-expanded')) === 'true') return;
+    }
+  }
 }
 
 /** Every section open in the page (a log opened first, so its own sections are there too). */
@@ -77,3 +86,34 @@ export async function openAllSections(page) {
   await page.waitForSelector('[data-testid=inl-inspector]', { state: 'attached', timeout: 8000 }).catch(() => {});
   await page.evaluate(openAllInPage);
 }
+
+// W4d (BL468): the Inspector's choices are the plotter's PlSelect (components/Plotter/PlSelect.tsx): a role=combobox
+// button with the test id and `data-value`, its text the chosen option's; a press opens a listbox `<testid>-list` of
+// role=option rows with `data-value`. The areas choose through pickChoice and read through choiceValue/choiceText.
+
+/**
+ * Chooses `value` in the PlSelect `testId` under `scope` (a page or a locator): opens its list and clicks the option,
+ * as a visitor does (nothing when it is already chosen). Throws when the option is not there (the list closed again).
+ * Returns the chosen value read back from the button.
+ */
+export async function pickChoice(scope, testId, value, { timeout = 5000 } = {}) {
+  const page = typeof scope.page === 'function' ? scope.page() : scope;
+  const btn = scope.locator(`[data-testid=${testId}]`).first();
+  await btn.scrollIntoViewIfNeeded({ timeout: Math.max(timeout, 8000) });
+  const want = String(value);
+  if ((await btn.getAttribute('data-value')) === want) return want;
+  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click({ timeout });
+  const opt = page.locator(`[data-testid=${testId}-list] [role=option][data-value=${JSON.stringify(want)}]`);
+  try {
+    await opt.click({ timeout });
+  } catch (e) {
+    if ((await btn.getAttribute('aria-expanded').catch(() => null)) === 'true') await btn.press('Escape').catch(() => {});
+    throw e;
+  }
+  await page.waitForFunction(([id, v]) => document.querySelector(`[data-testid=${id}]`)?.dataset.value === v, [testId, want], { timeout }).catch(() => {});
+  return btn.getAttribute('data-value');
+}
+
+/** In the page: the chosen value and text of the PlSelect `testId` (null when it is not there). */
+export const choiceValue = (testId) => document.querySelector(`[data-testid=${testId}]`)?.dataset.value ?? null;
+export const choiceText = (testId) => document.querySelector(`[data-testid=${testId}]`)?.textContent ?? null;

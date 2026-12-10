@@ -13,7 +13,7 @@ import { grab, text } from './ui-exports.mjs';
 import { checkLooks, looksSession } from './ui-plotlooks.mjs';
 import { checkLongLegend, checkReadout } from './ui-legendfit.mjs';
 import { checkDrag, checkPresses, phoneTouch, sweepDrag } from './ui-dragzoom.mjs';
-import { openSection } from './ui-insp.mjs';
+import { openSection, pickChoice } from './ui-insp.mjs';
 
 /** Longer than MERGE_GAP_MS (600 ms), so each gesture is its own history entry. */
 const GAP = 700;
@@ -428,7 +428,7 @@ export async function areaPlotview(browser, base, flags, h) {
     await openSection(dp, sec);
     const f = dp.locator(`[data-testid=inl-set-${id}]`);
     await f.scrollIntoViewIfNeeded();
-    await f.selectOption(value);
+    await pickChoice(dp, `inl-set-${id}`, value);
     await dp.waitForTimeout(150);
     await idle(dp);
   };

@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { showSweep } from './ui-overview.mjs';
 import { chartTab, offered } from './ui-strip.mjs';
 import { openTheory } from './ui-theory.mjs';
-import { openAllInPage, openAllSections, openSection, openTarget, showResults } from './ui-insp.mjs';
+import { openAllInPage, openAllSections, openSection, openTarget, pickChoice, showResults } from './ui-insp.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -261,7 +261,7 @@ export async function areaInventory(browser, base, flags, h) {
   await settle(p);
   await run(p, 'part-menu');
   await closePop(p);
-  await p.locator('[data-testid=inl-set-runs]').selectOption('list');
+  await pickChoice(p, 'inl-set-runs', 'list');
   await settle(p, 300);
   await run(p, 'runs-list');
   await p.click('[data-testid=inl-undo]');
@@ -349,15 +349,15 @@ export async function areaInventory(browser, base, flags, h) {
   await settle(a, 400);
   await openAllSections(a);
   if (ids.code) {
-    await a.locator('[data-testid=inl-set-link-codeLog]').selectOption(ids.code).catch(() => {});
+    await pickChoice(a, 'inl-set-link-codeLog', ids.code).catch(() => {});
     await a.waitForSelector('[data-testid=inl-adc-codehint]', { timeout: 15000 }).catch(() => {});
     await run(a, 'adc');
-    await a.locator('[data-testid=inl-set-adc-mode]').selectOption('adc-stepped').catch(() => {});
+    await pickChoice(a, 'inl-set-adc-mode', 'adc-stepped').catch(() => {});
     await settle(a, 400);
     if (ids.input) await a.selectOption('[data-testid=inl-chart-source]', ids.input).catch(() => {});
     await a.waitForSelector('[data-testid=inl-adc-rail][data-shown] [data-k=steps]', { state: 'attached', timeout: 30000 }).catch(() => {});
     await readRows(a);
-    await a.locator('[data-testid=inl-set-link-codeLog]').selectOption('').catch(() => {});
+    await pickChoice(a, 'inl-set-link-codeLog', '').catch(() => {});
     await a.waitForSelector('[data-testid=inl-adc-needcode]', { timeout: 15000 }).catch(() => {});
     await run(a, 'adc');
   }
@@ -386,8 +386,8 @@ export async function areaInventory(browser, base, flags, h) {
   await d.waitForSelector('[data-testid=inl-inspector]', { state: 'attached', timeout: 8000 }).catch(() => {});
   await d.evaluate(openAllInPage);
   const ref = await d.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="R"]')?.dataset.logId ?? null);
-  if (ref) await d.locator('[data-testid=inl-set-link-reference]').selectOption(ref).catch(() => {});
-  await d.locator('[data-testid=inl-set-combine]').selectOption('drift').catch(() => {});
+  if (ref) await pickChoice(d, 'inl-set-link-reference', ref).catch(() => {});
+  await pickChoice(d, 'inl-set-combine', 'drift').catch(() => {});
   await d.waitForSelector('[data-testid=inl-drift-models]', { timeout: 30000 }).catch(() => {});
   await settle(d, 400);
   await run(d, 'drift');

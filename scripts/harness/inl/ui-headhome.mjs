@@ -17,7 +17,7 @@
 import { closePops, openCz, setLimit, until } from './ui-headedit.mjs';
 import { exact, openPair, press, share, showSource } from './ui-headline.mjs';
 import { look, meterOn } from './ui-headmeter.mjs';
-import { openSection } from './ui-insp.mjs';
+import { openSection, pickChoice } from './ui-insp.mjs';
 
 /** A fresh context in `lang` (set before the page's own scripts) at a size; phone sizes are touch devices. */
 async function openLang(browser, base, lang, { w = 1440, h = 900, phone = false } = {}, query = '') {
@@ -85,7 +85,7 @@ async function setup(page, log, section, field, value) {
   await openSection(page, section);
   const f = page.locator(`[data-testid=inl-set-${field}]`);
   await f.scrollIntoViewIfNeeded();
-  await f.selectOption(value);
+  await pickChoice(page, `inl-set-${field}`, value);
   await page.waitForTimeout(150);
   await page.waitForFunction(() => document.querySelector('[data-testid=inl-summary]')?.dataset.busy !== 'true', null, { timeout: 30000 }).catch(() => {});
 }

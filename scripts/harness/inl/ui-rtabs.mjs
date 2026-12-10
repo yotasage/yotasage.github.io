@@ -10,11 +10,12 @@
 //   row's press opening the Inspector sheet with the tabs in its head.
 // - shots (Dark, ≤ 1000 px wide): out/w4b1-1440.png (log A opened, the Inspector tab), w4b1-1024.png (Results),
 //   w4b1-390.png (the Inspector sheet).
-// - W4c: rowsCheck and rowsShot of ui-rows.mjs (the fields in the plotter's rows; out/w4c-vs-plotter.png).
+// - W4c: rowsCheck and rowsShot of ui-rows.mjs (the fields in the plotter's rows; out/w4d-vs-plotter.png since W4d).
+// - W4d: choicesCheck of ui-rows.mjs (the choices as the plotter's PlSelect, the buttons in its toolBtn look).
 import { press } from './ui-headline.mjs';
 import { showLogs, showResults } from './ui-insp.mjs';
 import { smallShot } from './ui-traceinsp.mjs';
-import { rowsCheck, rowsShot } from './ui-rows.mjs';
+import { choicesCheck, rowsCheck, rowsShot } from './ui-rows.mjs';
 
 const headOf = (page) => page.evaluate(() => {
   const i = document.querySelector('[data-testid=inl-inspector]');
@@ -137,6 +138,7 @@ export async function areaRightTabs(browser, base, h) {
   if (h.OUT) await shots(browser, base, h);
   // W4c (BL467): the fields in the plotter's rows at 300 and 240 px, and the side-by-side shot (ui-rows.mjs).
   await rowsCheck(browser, base, h);
+  await choicesCheck(browser, base, h);
   if (h.OUT) await rowsShot(browser, base, h);
   console.log('\n--- W4b-1: the right panel\'s tabs (D61, D62)');
   const o = await openPage(browser, base, { viewport: { width: 1440, height: 900 } });
