@@ -5,7 +5,7 @@
  * and ⋯ (Duplicate, Rename, Move up, Move down, Remove). A row's press, or its name's button, chooses it for the
  * preview; Delete or Backspace on a row removes the chosen figure (one edit). Rename edits the name in place (Enter
  * keeps it, Escape leaves it). Under the rows, Data and documents lists the catalogue's files for the sources at hand
- * (saved from here in E5c). Rows `inl-xt-row` with `data-id`, `data-kind`, `data-source`, `data-selected`.
+ * (DataRows.tsx since E5c, each row saving with its own source). Rows `inl-xt-row` with `data-id`, `data-kind`, `data-source`, `data-selected`.
  */
 import { useState } from 'react';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
@@ -16,7 +16,6 @@ import ToolbarMenu, { MenuItem, MenuSeparator } from '../../Plotter/ToolbarMenu'
 import { IconMore } from '../InlIcons';
 import pl from '../../../styles/Plotter.module.css';
 import css from '../../../styles/InlExportTab.module.css';
-import ps from '../../../styles/InlPanels.module.css';
 
 const GROUP_MARK: Readonly<Record<string, string>> = { results: 'R', compare: 'C', arch: 'A', drift: 'D', adc: 'ADC', sweep: 'S', settling: 'St' };
 const groupOf = (kind: string) => CATALOG.find((k) => k.kind === kind)?.group ?? 'results';
@@ -30,11 +29,12 @@ export interface FiguresPanelProps {
   /** The source's name as the page shows it (the Sweep's in the page's words). */
   sourceName(f: ExportFigure): string;
   /** Data kinds the sources at hand give, each with its file extension. */
-  data: readonly { kind: string; ext: string; available: boolean }[];
+  /** E5c: the Data and documents rows (DataRows.tsx). */
+  dataRows: ReactNode;
   empty: ReactNode;
 }
 
-export default function FiguresPanel({ doc, edit, sourceName, data, empty }: FiguresPanelProps) {
+export default function FiguresPanel({ doc, edit, sourceName, dataRows, empty }: FiguresPanelProps) {
   const { t } = useI18n();
   const [renaming, setRenaming] = useState<string | null>(null);
   const n = doc.figures.length;
@@ -136,15 +136,7 @@ export default function FiguresPanel({ doc, edit, sourceName, data, empty }: Fig
         </div>
       )}
       <h3 className={css.groupHead}>{t('inl.xt.data')}</h3>
-      <p className={ps.muted}>{t('inl.xt.dataLater')}</p>
-      <ul className={css.dataList} data-testid="inl-xt-data">
-        {data.map((d) => (
-          <li key={d.kind} className={css.dataRow} data-kind={d.kind} data-available={d.available ? 'true' : 'false'}>
-            <span>{t(`inl.xt.kind.${d.kind}`)}</span>
-            <span className={css.ext}>{d.ext.toUpperCase()}</span>
-          </li>
-        ))}
-      </ul>
+      {dataRows}
     </div>
   );
 }

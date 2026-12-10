@@ -39,15 +39,21 @@ export function baseName(x: InlSession): string {
   return logs.length ? logs.map((l) => logName(x.edit, l)).join('_') : 'inl';
 }
 
-/** Every analysed log's visits, levels and clock (N of the shown pair carries its clock onto P's). */
-export function logTables(x: InlSession): LogTables[] {
+/** E5c: the Export tab's data rows pick their own source: these logs only, the files named by `stem`. */
+export interface LogPick {
+  logs: readonly string[];
+  stem: string;
+}
+
+/** Every analysed log's visits, levels and clock (N of the shown pair carries its clock onto P's); E5c: `only` some. */
+export function logTables(x: InlSession, only?: LogPick): LogTables[] {
   const metas = laneMetas(x);
   const pName = x.pairKey ? metas.find((m) => m.id === x.pairKey!.split('|')[0])?.name ?? null : null;
   const out: LogTables[] = [];
   for (const la of x.result?.logs ?? []) {
     const steps = la.steps.value;
     const levels = la.levels.value;
-    if (!steps || !levels) continue;
+    if (!steps || !levels || (only && !only.logs.includes(la.log))) continue;
     const m = metas.find((q) => q.id === la.log);
     out.push({
       name: m?.name ?? la.name, steps, levels, lin: la.linearity.value?.linearity ?? null, timed: m?.timed ?? false,
@@ -82,27 +88,27 @@ export function saveAdcHist(a: AdcShown, d: Delimiter): string {
   return save(adcHistText(adcRows(a.result, a.k), d), `${a.name}_code_histogram`, d === ',' ? 'csv' : 'tsv');
 }
 
-export function saveVisits(x: InlSession): string {
-  return save(visitsText(logTables(x), ','), `${baseName(x)}_visits`, 'csv');
+export function saveVisits(x: InlSession, only?: LogPick): string {
+  return save(visitsText(logTables(x, only), ','), `${only?.stem ?? baseName(x)}_visits`, 'csv');
 }
 
-export function saveRuns(x: InlSession): string {
-  return save(runsText(logTables(x), ','), `${baseName(x)}_runs`, 'csv');
+export function saveRuns(x: InlSession, only?: LogPick): string {
+  return save(runsText(logTables(x, only), ','), `${only?.stem ?? baseName(x)}_runs`, 'csv');
 }
 
 /** The levels over time: every log on the reference clock, and the shown pair's P − N. */
-export function levelsCsv(x: InlSession, sources: readonly ResultSource[]): { text: string; rows: number } {
-  const logs = logTables(x);
+export function levelsCsv(x: InlSession, sources: readonly ResultSource[], only?: LogPick): { text: string; rows: number } {
+  const logs = logTables(x, only);
   const cols: LevelColumn[] = logs.map(visitColumn);
   const sp = x.candidate ? null : shownPair(x);
   const pairs = sp?.pa.pair.value?.pairs;
   const pairSrc = sources.find((q) => q.id === PAIR_SOURCE);
-  if (sp && pairs && pairSrc) cols.push(pairColumn(pairSrc.name, pairs));
+  if (sp && pairs && pairSrc && (!only || !!x.pairKey?.split('|').every((id) => only.logs.includes(id)))) cols.push(pairColumn(pairSrc.name, pairs));
   return levelsOverTimeText(cols, logs.length > 0 && logs.every((g) => g.timed));
 }
 
-export function saveLevels(x: InlSession, sources: readonly ResultSource[]): string {
-  return save(levelsCsv(x, sources).text, `${baseName(x)}_levels_over_time`, 'csv');
+export function saveLevels(x: InlSession, sources: readonly ResultSource[], only?: LogPick): string {
+  return save(levelsCsv(x, sources, only).text, `${only?.stem ?? baseName(x)}_levels_over_time`, 'csv');
 }
 
 /** A figure of the page as PNG, SVG or PDF, with its wait shown. */
@@ -150,8 +156,8 @@ export function settingsLink(x: InlSession): string | null {
 }
 
 /** L9b: the one-page report (A4) as PDF or self-contained HTML, with its wait shown. */
-export async function saveReport(x: InlSession, sources: readonly ResultSource[], adc: readonly AdcShown[], format: 'pdf' | 'html', t: TFunc, lang: string): Promise<string> {
-  const name = safeFileName(`${baseName(x)}_report`, format);
+export async function saveReport(x: InlSession, sources: readonly ResultSource[], adc: readonly AdcShown[], format: 'pdf' | 'html', t: TFunc, lang: string, stem?: string): Promise<string> {
+  const name = safeFileName(`${stem ?? baseName(x)}_report`, format);
   const w = inlWaits.begin({ kind: 'export', name });
   try {
     // @ts-expect-error -- TypeScript wants a .js extension for our own dynamic import, which Turbopack does not resolve.
@@ -168,8 +174,9 @@ export async function saveReport(x: InlSession, sources: readonly ResultSource[]
 }
 
 /** L9b (F31): the Python/numpy script that recomputes the Codes table from the visit CSV. */
-export function saveScript(x: InlSession): string {
-  const name = safeFileName(`${baseName(x)}_inl_from_visits`, 'py');
-  triggerDownload(new Blob([scriptText(scriptInput(x, baseName(x)))], { type: MIME.py }), name, MIME.py);
+export function saveScript(x: InlSession, only?: LogPick): string {
+  const stem = only?.stem ?? baseName(x);
+  const name = safeFileName(`${stem}_inl_from_visits`, 'py');
+  triggerDownload(new Blob([scriptText(scriptInput(x, stem, only?.logs))], { type: MIME.py }), name, MIME.py);
   return name;
 }

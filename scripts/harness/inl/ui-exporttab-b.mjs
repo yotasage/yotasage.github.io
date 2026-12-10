@@ -114,7 +114,7 @@ export async function exportSettingsChecks(browser, base, h) {
   await page.click('[data-testid=inl-xt-add-shown]');
   await drawn(page, '');
   const right = await page.evaluate(() => ({ tabs: [...document.querySelectorAll('[data-testid=inl-xt-tabs] [role=tab]')].map((t) => `${t.dataset.testid}:${t.getAttribute('aria-selected')}`).join(), frame: !!document.querySelector('[data-testid=inl-xt-settings]'), head: document.querySelector('[data-testid=inl-xt-settings-title]')?.textContent ?? '' }));
-  ok(right.frame && right.tabs === 'inl-xt-tab-figure:true,inl-xt-tab-look:false' && /·/.test(right.head), 'the settings show on the right in the plotter\'s Inspector frame, tabs Figure (chosen) and Look, the head naming the figure', JSON.stringify(right));
+  ok(right.frame && right.tabs === 'inl-xt-tab-figure:true,inl-xt-tab-look:false,inl-xt-tab-files:false' && /·/.test(right.head), 'the settings show on the right in the plotter\'s Inspector frame, tabs Figure (chosen), Look and Files (E5c), the head naming the figure', JSON.stringify(right));
 
   const fig = [
     ['layout', () => choose(page, 'inl-xt-f-layout', 'side')],
@@ -335,6 +335,19 @@ export async function exportA11y(page, theme, scan) {
   await page.click('[data-testid=inl-xt-tab-look]');
   await page.waitForTimeout(200);
   hard += await scan(page, theme, 'Export tab, Look');
+  // E5c: the Files tab, and the Python view with Copy ▾ open.
+  await page.click('[data-testid=inl-xt-tab-files]');
+  await page.waitForTimeout(200);
+  hard += await scan(page, theme, 'Export tab, Files');
+  await page.click('[data-testid=inl-xt-mode]');
+  await page.click('[data-testid=inl-xt-mode-python]');
+  await page.waitForFunction(() => document.querySelector('[data-testid=inl-xt-code]')?.dataset.state === 'text', null, { timeout: 60000 }).catch(() => {});
+  await page.click('[data-testid=inl-xt-copy]');
+  await page.waitForTimeout(150);
+  hard += await scan(page, theme, 'Export tab, Python view and Copy');
+  await page.keyboard.press('Escape');
+  await page.click('[data-testid=inl-xt-mode]');
+  await page.click('[data-testid=inl-xt-mode-figure]');
   await page.click('[data-testid=inl-xt-tab-figure]');
   await page.click('[data-testid=inl-ws-analyser]');
   await page.waitForTimeout(300);

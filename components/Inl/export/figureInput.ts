@@ -11,6 +11,7 @@ import type { DisplayList } from '../../../lib/plotter/scene/list';
 import { settlingList } from '../../../lib/inl/chart/settling';
 import type { ChartTheme } from '../../../lib/inl/chart/theme';
 import type { FigureSize } from '../../../lib/inl/export/figures';
+import type { ExportSetup } from '../../../lib/plotter/exportPresets';
 import type { FigureInput } from '../../../lib/inl/export/pyspec/index';
 import { PAIR_ID, type ExportFigure } from '../../../lib/inl/exportTab/doc';
 import type { TFunc } from '../../../lib/ui/i18n';
@@ -63,6 +64,11 @@ export type SweepLane = (typeof SWEEP_LANES)[number];
 export function sweepTraces(options: Readonly<Record<string, unknown>>): Record<SweepLane, boolean> {
   const on = typeof options.lanes === 'string' && options.lanes ? options.lanes.split(',') : ['diff'];
   return { diff: on.includes('diff'), p: on.includes('p'), n: on.includes('n'), cm: on.includes('cm') };
+}
+
+/** E5c: the page a figure is drawn on: the look's, or its own size as a Custom setup (the preview and the files). */
+export function ownSetup(setup: ExportSetup, fig: Pick<ExportFigure, 'size'>): ExportSetup {
+  return fig.size ? { ...setup, preset: 'custom', widthPt: fig.size.widthPt, heightPt: fig.size.heightPt } : setup;
 }
 
 /** The figure's own size: a pair stacked is narrow, the settling chart wide and low. */

@@ -23,7 +23,7 @@ import { SHOW_AFTER_MS } from '../../../lib/waits/registry';
 import { useI18n } from '../../../lib/ui/i18n';
 import css from '../../../styles/InlExportTab.module.css';
 import { legendMeasure, legendMore } from '../plotLooks';
-import { figureMake, ownSize, type FigureEnv } from './figureInput';
+import { figureMake, ownSetup, ownSize, type FigureEnv } from './figureInput';
 import { SweepRequests, type SweepProgress } from './inputs/sweep';
 import { lookSource } from './look';
 import type { Built } from '../../../lib/inl/plot/frameLook';
@@ -72,9 +72,13 @@ export interface PreviewProps {
   onSource(ref: SourceRef): void;
   /** E5b: the figure's plain build (traces, panels, list) each time it is drawn; null for a figure without one. */
   onBuilt(b: Built | null): void;
+  /** E5c: the files' DPI over the setup's (the size line names the PNG's pixels as saved). */
+  dpi: number | null;
+  /** E5c: a code mode shows instead (the drawing is kept, so the Figure panel keeps its traces). */
+  hidden?: boolean;
 }
 
-export default function Preview({ figure, look, env, zoom, others, onSource, onBuilt }: PreviewProps) {
+export default function Preview({ figure, look, env, zoom, others, onSource, onBuilt, dpi, hidden }: PreviewProps) {
   const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const roomRef = useRef<HTMLDivElement | null>(null);
@@ -114,8 +118,7 @@ export default function Preview({ figure, look, env, zoom, others, onSource, onB
       void (async () => {
         try {
           const m = await loadFigures();
-          const setup = figure.size ? { ...look.setup, preset: 'custom' as const, widthPt: figure.size.widthPt, heightPt: figure.size.heightPt } : look.setup;
-          const lay = m.figureLayout(setup, ownSize(figure));
+          const lay = m.layoutAtDpi(m.figureLayout(ownSetup(look.setup, figure), ownSize(figure)), dpi);
           const set = await m.pubFont(lay.font);
           await registerCanvasFaces(set);
           if (!live()) return;
@@ -189,7 +192,7 @@ export default function Preview({ figure, look, env, zoom, others, onSource, onB
       window.clearTimeout(slow);
       wait?.end();
     };
-  }, [figure, look, env, t, onBuilt]);
+  }, [figure, look, env, t, onBuilt, dpi]);
 
   useEffect(() => () => sweep.current?.cancel(), []);
 
@@ -203,7 +206,7 @@ export default function Preview({ figure, look, env, zoom, others, onSource, onB
   const srcName = figure ? (figure.source.kind === 'sweep' ? t('inl.xt.sweep') : figure.source.name) : '';
 
   return (
-    <section className={css.preview} aria-label={figure ? t('inl.xt.previewOf', { name: figure.name }) : t('inl.xt.noSelection')} data-testid="inl-xt-preview" data-state={busy ? 'drawing' : state.k} data-zoom={zoom}>
+    <section className={css.preview} aria-label={figure ? t('inl.xt.previewOf', { name: figure.name }) : t('inl.xt.noSelection')} data-testid="inl-xt-preview" data-state={busy ? 'drawing' : state.k} data-zoom={zoom} hidden={hidden}>
       <div ref={roomRef} className={css.room} data-zoom={zoom}>
         <div className={css.page} hidden={!shown} data-busy={busy ? '' : undefined} data-bg={look.background} style={shown ? { width: cssW * fit, height: cssH * fit } : undefined}>
           <canvas
@@ -249,7 +252,7 @@ export default function Preview({ figure, look, env, zoom, others, onSource, onB
         )}
       </div>
       {shown && lay && (
-        <p className={css.sizeLine} data-testid="inl-xt-size">
+        <p className={css.sizeLine} data-testid="inl-xt-size" data-png={`${lay.pngW}x${lay.pngH}`} data-dpi={Math.round(lay.dpi)}>
           <span>{t('inl.xt.sizeLine', { w: fmt(lay.widthPt), h: fmt(lay.heightPt), text: fmt(lay.ptPerUnit * 10), pw: lay.pngW, ph: lay.pngH, dpi: Math.round(lay.dpi) })}</span>
           <span className={css.scaleNote} data-testid="inl-xt-scale" data-pct={pct}>
             {pct < 100 ? t('inl.xt.scaled', { pct }) : t('inl.xt.printed')}

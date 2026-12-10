@@ -163,9 +163,10 @@
 
 .dataRow {
   display: flex;
-  justify-content: space-between;
-  gap: var(--pl-space-2);
-  padding: 3px 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  padding: 4px 0;
   font-size: var(--pl-text-s);
   line-height: var(--pl-text-s-line);
   color: var(--pl-ink-2);
@@ -173,6 +174,22 @@
 
 .dataRow[data-available='false'] {
   color: var(--pl-ink-3);
+}
+
+/* E5c: a row is its name, then its own source and Save. */
+.dataName {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.dataRow .dataPick {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.dataRow > .src {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .ext {
@@ -289,6 +306,10 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+}
+
+.preview[hidden] {
+  display: none;
 }
 
 .preview {
@@ -446,11 +467,12 @@
   }
 
   .stage {
-    order: -1;
+    order: -2;
     border-bottom: 1px solid var(--pl-line);
   }
 
   .right {
+    order: -1;
     border-left: 0;
     border-bottom: 1px solid var(--pl-line);
   }
@@ -473,6 +495,175 @@
   .room {
     min-height: 260px;
   }
+
+  /* E5c (D81): the toolbar in two lines (Add figure and the Files group; then the view and Undo, Redo), the figure
+     picker over the preview, the code text sized by its content up to most of the screen. */
+  .tab > [role='toolbar'] > div > div {
+    flex-wrap: wrap;
+    row-gap: var(--pl-space-1);
+    overflow: visible;
+  }
+
+  .tab .lineBreak {
+    display: block;
+    flex: 0 0 100%;
+    height: 0;
+  }
+
+  .tab .lineBreak + [role='group'] {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .tab .picker {
+    display: flex;
+  }
+
+  .tab .code {
+    flex: 0 0 auto;
+  }
+
+  .tab .codeText {
+    flex: 0 0 auto;
+    max-height: 60vh;
+  }
+}
+
+/* ---- E5c: the line under the toolbar, the code modes, the phone's figure picker ---- */
+.lineBreak {
+  display: none;
+}
+
+.outRow {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-3);
+  padding: var(--pl-space-1) var(--pl-space-3);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  color: var(--pl-ink-2);
+}
+
+.outRow:empty {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.outRow[data-state='busy'] {
+  background: var(--pl-accent-soft);
+}
+
+.outLabel,
+.outMsg {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--pl-ink);
+}
+
+.outBar {
+  width: 120px;
+  height: 6px;
+  accent-color: var(--pl-accent);
+}
+
+.outMeta {
+  font: 500 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--pl-ink-2);
+}
+
+.code {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  background: var(--pl-well);
+}
+
+.codeHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-3);
+  padding: var(--pl-space-1) var(--pl-space-3);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  font-size: var(--pl-text-s);
+}
+
+.codeName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-mono);
+  color: var(--pl-ink);
+}
+
+.codeText {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: var(--pl-space-2) var(--pl-space-3);
+  overflow: auto;
+  background: var(--pl-panel);
+  color: var(--pl-ink);
+  font: 400 12px / 1.45 var(--pl-mono);
+  white-space: pre;
+  tab-size: 4;
+}
+
+.codeText[data-busy] {
+  opacity: 0.45;
+}
+
+.codeText:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+.codeMore {
+  margin: 0;
+  padding: var(--pl-space-1) var(--pl-space-3);
+  border-top: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+}
+
+.picker {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  font-size: var(--pl-text-s);
+}
+
+.pickerField {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
+.pickerField > :last-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.example {
+  overflow-wrap: anywhere;
+  font-family: var(--pl-mono);
 }
 
 /* E5b: the settings on the right: InlShell's panel head with the tabs Figure · Look, then the plotter's InspectorFrame. */

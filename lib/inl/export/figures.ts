@@ -64,6 +64,17 @@ export interface FigureLayout {
   font: PubFontId;
 }
 
+/** E4b (moved here in E5c, so the preview's size line says the files' pixels): the layout at the files' DPI (null: the
+ *  setup's), its pixels kept under `PNG_MAX_SIDE`. */
+export function layoutAtDpi(lay: FigureLayout, dpi: number | null): FigureLayout {
+  if (dpi === null || !(dpi > 0)) return lay;
+  let d = dpi;
+  const long = Math.max(lay.widthPt, lay.heightPt);
+  if ((long * d) / 72 > PNG_MAX_SIDE) d = Math.floor((PNG_MAX_SIDE * 72) / long);
+  const pngScale = (d * lay.ptPerUnit) / 72;
+  return { ...lay, dpi: d, pngScale, pngW: Math.min(PNG_MAX_SIDE, Math.max(1, Math.round(lay.widthU * pngScale))), pngH: Math.min(PNG_MAX_SIDE, Math.max(1, Math.round(lay.heightU * pngScale))) };
+}
+
 const positive = (v: number, d: number): number => (Number.isFinite(v) && v > 0 ? v : d);
 
 /** The layout of a figure of size `own` at `setup` (null or the Default preset: today's export). */
@@ -154,15 +165,18 @@ export function roughMeasure(text: string, css: string): number {
  * The figure as a PNG at `scale` pixels per unit (no DPI chunk: the canvas encoder writes none); E4b: `type`
  * `image/jpeg` with `quality` 0–1 for the JPG (white background either way; jpgDpi.ts writes its density).
  */
-export async function figurePng(list: DisplayList, set: PubFontSet, scale: number, type: 'image/png' | 'image/jpeg' = 'image/png', quality?: number): Promise<Blob> {
+export async function figurePng(list: DisplayList, set: PubFontSet, scale: number, type: 'image/png' | 'image/jpeg' = 'image/png', quality?: number, white = true): Promise<Blob> {
   await registerCanvasFaces(set);
   const cv = document.createElement('canvas');
   cv.width = Math.min(PNG_MAX_SIDE, Math.max(1, Math.round(list.width * scale)));
   cv.height = Math.min(PNG_MAX_SIDE, Math.max(1, Math.round(list.height * scale)));
   const ctx = cv.getContext('2d');
   if (!ctx) throw new Error('No 2D canvas');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, cv.width, cv.height);
+  // E5c: `white` false leaves a PNG of a clear look (background none) transparent; a JPG is always on white.
+  if (white || type === 'image/jpeg') {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+  }
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   drawDisplayList(ctx, list);
   return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error(`${type} encoding failed`))), type, quality));

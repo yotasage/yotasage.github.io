@@ -146,8 +146,9 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
 }
 
 /** What the script needs: each log's counted runs and the analyser's choices. */
-export function scriptInput(x: InlSession, stem: string): ScriptInput {
+export function scriptInput(x: InlSession, stem: string, only?: readonly string[]): ScriptInput {
   const logs = (x.result?.logs ?? []).flatMap((la) => {
+    if (only && !only.includes(la.log)) return [];
     const lin = la.linearity.value?.linearity;
     const log = x.logs?.logs.find((l) => l.id === la.log);
     if (!lin) return [];

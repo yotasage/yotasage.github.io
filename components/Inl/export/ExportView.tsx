@@ -14,10 +14,14 @@
  * list, the first doc from the kept `inl.export.v1` (figures matched to the sources by kind and name) or the shared
  * page setup, a session's `export` read when the tab shows (one undo entry), and on each change the kept settings and
  * the shared page setup (`saveSetup`, D54) written.
+ * E5c (D81, D88, D90–D92): the Files tab of the settings (FilesPanel.tsx), the toolbar's Files group (Save, Save all ▾,
+ * Copy ▾: Outputs.tsx) with the line under the toolbar for the waits and what was saved, the preview's mode (Figure,
+ * Python, TikZ, CSV: CodeView.tsx), Ctrl+S (Save) while the tab shows, the Data and documents rows (DataRows.tsx), and
+ * the phone's layout: the toolbar in two lines, a figure picker over the preview, the settings, then the list.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../../../lib/ui/i18nRegister/inlExportTab';
-import { CATALOG, defaultOptions, kindsFor } from '../../../lib/inl/exportTab/catalog';
+import { defaultOptions, kindsFor } from '../../../lib/inl/exportTab/catalog';
 import { applyEdit, editLabel, emptyDoc, EXPORT_LIMITS, figureLike, figureOf, FIT_VIEW, NOT_UNDONE, PAIR_ID, type ExportDoc, type ExportEdit, type ExportFigure, type SourceRef } from '../../../lib/inl/exportTab/doc';
 import { canRedo, canUndo, emptyHistory, record, redo, redoLabel, undo, undoLabel } from '../../../lib/inl/exportTab/history';
 import { keptDoc, loadKept, matchFigures, readExport, saveKept } from '../../../lib/inl/exportTab/forms';
@@ -30,7 +34,7 @@ import { useI18n } from '../../../lib/ui/i18n';
 import { IconPlus, IconRedo, IconUndo } from '../../Plotter/PlotterIcons';
 import { InspectorFrame } from '../../Plotter/inspector/Frame';
 import PlSelect from '../../Plotter/PlSelect';
-import ToolbarMenu, { useCloseMenu } from '../../Plotter/ToolbarMenu';
+import ToolbarMenu, { MenuItem, useCloseMenu } from '../../Plotter/ToolbarMenu';
 import tb from '../../../styles/PlotterToolbar.module.css';
 import s from '../../../styles/InlShell.module.css';
 import ps from '../../../styles/InlPanels.module.css';
@@ -46,11 +50,18 @@ import { exportShown } from '../useTheoryTab';
 import type { FigureEnv } from './figureInput';
 import { sourceFacts, type SourceEntry } from './inputs/facts';
 import Preview, { type Zoom } from './Preview';
+import CodeView, { type CodeFormat } from './CodeView';
+import DataRows from './DataRows';
+import FilesPanel from './FilesPanel';
+import { sessionStem } from './fileNames';
+import { OutRow, OutTools, useOutputs } from './Outputs';
 
 const keyOf = (r: Pick<SourceRef, 'kind' | 'id'>) => `${r.kind}:${r.id}`;
 const READ = { readNote: readPlotNote };
-type Pane = 'figure' | 'look';
-const PANES: readonly Pane[] = ['figure', 'look'];
+type Pane = 'figure' | 'look' | 'files';
+const PANES: readonly Pane[] = ['figure', 'look', 'files'];
+type Mode = 'figure' | CodeFormat;
+const MODES: readonly Mode[] = ['figure', 'python', 'tikz', 'csv'];
 /** A field that keeps its own text history keeps Ctrl+Z (InlTool's rule). */
 const textField = (el: EventTarget | null) =>
   el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable) || (el instanceof HTMLInputElement && !/^(checkbox|radio|button|range|color)$/.test(el.type));
@@ -123,6 +134,7 @@ function AddPanel({ entries, start, label, onAdd }: { entries: readonly SourceEn
 export default function ExportView({ hold, x, sources, adcAll, shown, references }: ExportTabProps) {
   const { t } = useI18n();
   const [zoom, setZoom] = useState<Zoom>('fit');
+  const [mode, setMode] = useState<Mode>('figure');
   const [note, setNote] = useState<{ text: string; replace?: () => void }>({ text: '' });
   const [pane, setPane] = useState<Pane>('figure');
   const [collapsed, setCollapsed] = useState(false);
@@ -222,11 +234,19 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
     },
     [set, t],
   );
-  // Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y on the Export tab's own stack (the Analyser's handler returns while it shows).
+  // Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y on the Export tab's own stack (the Analyser's handler returns while it shows);
+  // E5c: Ctrl+S saves the chosen figure (also from a field: the browser's own Save page is never wanted here).
+  const saveRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (!exportShown() || !(e.ctrlKey || e.metaKey) || e.altKey || textField(e.target) || e.defaultPrevented) return;
+      if (!exportShown() || !(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented) return;
       const k = e.key.toLowerCase();
+      if (k === 's' && !e.shiftKey) {
+        e.preventDefault();
+        saveRef.current();
+        return;
+      }
+      if (textField(e.target)) return;
       if (k === 'z') step(!e.shiftKey);
       else if (k === 'y') step(false);
       else return;
@@ -245,6 +265,11 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
   const fig = doc ? figureOf(doc, doc.selected) : undefined;
   const figId = fig?.id ?? null;
   const onBuilt = useCallback((b: Built | null) => setBuiltRaw({ id: figId ?? '', b }), [figId]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const session = useMemo(() => sessionStem(xRef.current), [...facts]);
+  const se = useMemo(() => (doc ? { doc, env, t, session } : null), [doc, env, t, session]);
+  const out = useOutputs(se);
+  saveRef.current = () => out.save('save');
   if (!doc || !hold.st) return null;
   const history = hold.st.history;
 
@@ -274,8 +299,6 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
     edit({ kind: 'replace', id, figure: { ...rest, source: ref } });
   };
   const sourceName = (f: ExportFigure) => label(f.source);
-  // The data and document items any source at hand gives (saved from here in E5c).
-  const data = CATALOG.filter((k) => k.formats === 'file').map((k) => ({ kind: k.kind, ext: k.ext ?? '', available: entries.some((e) => kindsFor(e.facts).some((q) => q.kind === k.kind && q.available)) }));
   const start = target ? keyOf(target.entry.ref) : null;
   const shownBtn = (
     <button type="button" className={tb.btn} onClick={addShown} disabled={!target} title={target ? t('inl.xt.addShown') : t('inl.xt.addShownNone')} aria-label={t('inl.xt.addShownShort')} data-testid="inl-xt-add-shown">
@@ -304,7 +327,8 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
   const builtNow = built && built.id === figId ? built.b : null;
   const onTabKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const i = PANES.indexOf(pane);
-    const j = e.key === 'ArrowRight' || e.key === 'ArrowLeft' ? (i + 1) % 2 : e.key === 'Home' ? 0 : e.key === 'End' ? 1 : -1;
+    const n = PANES.length;
+    const j = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i + n - 1) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
     if (j < 0) return;
     e.preventDefault();
     setPane(PANES[j]);
@@ -329,7 +353,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
           onToggle={() => setCollapsed(true)}
           label={t('inl.xt.settings')}
           hideLabel={t('inl.xt.hideSettings')}
-          head={pane === 'figure' ? { kind: t('inl.xt.tab.figure'), name: fig?.name ?? '', colour: null } : { kind: t('inl.xt.tab.look'), name: t('inl.xt.lookOfAll'), colour: null }}
+          head={pane === 'figure' ? { kind: t('inl.xt.tab.figure'), name: fig?.name ?? '', colour: null } : pane === 'look' ? { kind: t('inl.xt.tab.look'), name: t('inl.xt.lookOfAll'), colour: null } : { kind: t('inl.xt.tab.files'), name: t('inl.xt.filesOfAll'), colour: null }}
           openIcon={null}
           hideIcon={<span aria-hidden="true">›</span>}
           testIds={{ frame: 'inl-xt-settings', title: 'inl-xt-settings-title', hide: 'inl-xt-settings-hide' }}
@@ -341,8 +365,10 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
             ) : (
               <p className={`${ps.muted} ${css.pick}`}>{t('inl.xt.pickFigure')}</p>
             )
-          ) : (
+          ) : pane === 'look' ? (
             <LookPanel doc={doc} fig={fig} built={builtNow} references={references} edit={edit} />
+          ) : (
+            <FilesPanel doc={doc} fig={fig} session={session} edit={edit} />
           )}
         </InspectorFrame>
       </div>
@@ -360,13 +386,23 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
               </ToolbarMenu>
               {shownBtn}
             </div>
+            <OutTools out={out} doc={doc} fig={fig} />
+            {/* A phone's second line starts here (D81). */}
+            <span className={css.lineBreak} aria-hidden="true" />
             <div className={tb.group} role="group" aria-label={t('inl.xt.zoom')}>
-              <button type="button" className={`${tb.btn} ${zoom === 'fit' ? tb.on : ''}`} aria-pressed={zoom === 'fit'} onClick={() => setZoom('fit')} title={t('inl.xt.fitTip')} data-testid="inl-xt-fit">
+              <button type="button" className={`${tb.btn} ${zoom === 'fit' ? tb.on : ''}`} aria-pressed={zoom === 'fit'} onClick={() => setZoom('fit')} disabled={mode !== 'figure'} title={t('inl.xt.fitTip')} data-testid="inl-xt-fit">
                 {t('inl.xt.fit')}
               </button>
-              <button type="button" className={`${tb.btn} ${zoom === 'full' ? tb.on : ''}`} aria-pressed={zoom === 'full'} onClick={() => setZoom('full')} title={t('inl.xt.fullTip')} data-testid="inl-xt-full">
+              <button type="button" className={`${tb.btn} ${zoom === 'full' ? tb.on : ''}`} aria-pressed={zoom === 'full'} onClick={() => setZoom('full')} disabled={mode !== 'figure'} title={t('inl.xt.fullTip')} data-testid="inl-xt-full">
                 {t('inl.xt.full')}
               </button>
+              <ToolbarMenu label={t('inl.xt.modeTip')} text={t(`inl.xt.mode.${mode}`)} value={mode} testId="inl-xt-mode">
+                {MODES.map((m) => (
+                  <MenuItem key={m} role="menuitemradio" checked={mode === m} onSelect={() => setMode(m)} value={m} testId={`inl-xt-mode-${m}`}>
+                    {t(`inl.xt.mode.${m}`)}
+                  </MenuItem>
+                ))}
+              </ToolbarMenu>
             </div>
             <div className={`${tb.group} ${css.endGroup}`} role="group" aria-label={t('inl.xt.history')}>
               <button type="button" className={tb.btn} onClick={() => step(true)} disabled={!canUndo(history)} title={uLabel ? t('inl.xt.undoTip', { label: uLabel }) : t('inl.xt.undoNone')} aria-label={uLabel ? t('inl.xt.undoTip', { label: uLabel }) : t('inl.xt.undo')} data-testid="inl-xt-undo" data-label={uLabel ?? ''}>
@@ -379,6 +415,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
           </div>
         </div>
       </div>
+      <OutRow out={out} />
       <div className={css.body}>
         <section className={css.left} aria-labelledby="inl-xt-figures-title" data-testid="inl-xt-left">
           <div className={s.rHead}>
@@ -396,11 +433,21 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
                 )}
               </p>
             )}
-            <FiguresPanel doc={doc} edit={edit} sourceName={sourceName} data={data} empty={empty} />
+            <FiguresPanel doc={doc} edit={edit} sourceName={sourceName} dataRows={<DataRows entries={entries} x={x} sources={sources} adc={adcAll} label={label} say={out.say} />} empty={empty} />
           </div>
         </section>
         <div className={css.stage}>
-          <Preview figure={fig} look={doc.look} env={env} zoom={zoom} others={others} onSource={setSource} onBuilt={onBuilt} />
+          {doc.figures.length > 0 && (
+            <div className={css.picker}>
+              <label className={css.pickerField}>
+                <span>{t('inl.xt.picker')}</span>
+                <PlSelect value={doc.selected ?? ''} options={doc.figures.map((f) => [f.id, f.name] as const)} onChange={(id) => edit({ kind: 'select', id })} ariaLabel={t('inl.xt.picker')} testId="inl-xt-picker" />
+              </label>
+              <span className={css.count}>{t('inl.xt.pickerCount', { n: doc.figures.filter((f) => f.inBatch).length, of: doc.figures.length })}</span>
+            </div>
+          )}
+          <Preview figure={fig} look={doc.look} env={env} zoom={zoom} others={others} onSource={setSource} onBuilt={onBuilt} dpi={doc.files.dpi} hidden={mode !== 'figure'} />
+          {mode !== 'figure' && <CodeView format={mode} fig={fig} doc={doc} env={env} session={session} say={out.say} />}
         </div>
         {settings}
       </div>

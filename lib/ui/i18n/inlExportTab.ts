@@ -25,7 +25,6 @@ export const en = {
   'inl.xt.ownSize': 'Own size',
   'inl.xt.removeKey': 'Delete removes the chosen figure',
   'inl.xt.data': 'Data and documents',
-  'inl.xt.dataLater': 'Saved from here once the tab’s Files settings are in; until then the Analyser’s Export ▾ saves them.',
   'inl.xt.fit': 'Fit',
   'inl.xt.full': '100 %',
   'inl.xt.zoom': 'Preview size',

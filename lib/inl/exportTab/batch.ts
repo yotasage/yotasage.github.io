@@ -62,6 +62,8 @@ export interface BatchPlan {
   zipName: string;
   /** A ZIP even when the jobs make one file. */
   alwaysZip?: boolean;
+  /** E5c: figures.tex and make_all.py with TikZ and Python files (default true; Save of one figure leaves them out). */
+  extras?: boolean;
   /** In place of the ZIP: one file of every job's files (One PDF), `step` awaited between its parts. */
   combine?: (files: readonly BatchOut[], step: () => Promise<void>) => Promise<{ name: string; data: Uint8Array }>;
 }
@@ -267,8 +269,9 @@ export function runBatch(plan: BatchPlan, onProgress?: (p: BatchProgress) => voi
     }
     const tex = out.filter((f) => f.format === 'tikz' && /\.tex$/i.test(f.name));
     const py = out.filter((f) => f.format === 'python' && /\.py$/i.test(f.name));
-    if (tex.length) add('figures.tex', enc.encode(figuresTex(tex.map((f) => ({ path: f.path, title: plan.figures[f.figure ?? 0]?.title ?? f.name })), plan.layout)), null, null, 'figures.tex');
-    if (py.length) add('make_all.py', enc.encode(makeAllPy(py.map((f) => f.path))), null, null, 'make_all.py');
+    const extras = plan.extras ?? true;
+    if (extras && tex.length) add('figures.tex', enc.encode(figuresTex(tex.map((f) => ({ path: f.path, title: plan.figures[f.figure ?? 0]?.title ?? f.name })), plan.layout)), null, null, 'figures.tex');
+    if (extras && py.length) add('make_all.py', enc.encode(makeAllPy(py.map((f) => f.path))), null, null, 'make_all.py');
     if (out.length === 1 && !plan.alwaysZip) {
       report(steps, null, null, true);
       return { files: out, name: out[0].name, data: out[0].data, kind: 'single' };
