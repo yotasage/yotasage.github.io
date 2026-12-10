@@ -24,6 +24,8 @@
 // E1e (docs/fft/notes-E1e.md, P4, BL336):
 // - the caption's default: with nothing stored it is on at the Default size and off at IEEE one column (which would
 //   cut it) with the note that says why, nothing stored; a press is stored and wins at both sizes;
+// F4 (docs/fft/notes-F4.md, BL341): at IEEE one column the PDF names H2–H6 (short labels where the full callouts have
+// no room), the note `fft-export-short-labels` counts them and `fft-export-no-room` only the labels left out.
 // The Data group's files and the Compare formats moved to area `report` (ui-report.mjs, E2c-1).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -159,6 +161,18 @@ async function ieee(page) {
   const ok = pOk && ps.w === 2100 && ps.h === 1500 && Math.abs(pdf.w - 252) < 0.01 && Math.abs(pdf.h - 180) < 0.01 && stix && svgSize === '252pt × 180pt' && /2100 × 1500 px at 600 DPI/.test(dims);
   check(A, 'IEEE one column: the preview at its printed size (336 CSS px), the PNG 2100 × 1500 px, the PDF 252 × 180 pt with STIX Two embedded, the SVG 252pt × 180pt', ok,
     `preview ${pv.css.toFixed(1)} CSS px, ${pv.w} × ${pv.h} px at dpr ${pv.dpr}; dims "${dims}"; PNG ${ps.w} × ${ps.h}; PDF ${pdf.w} × ${pdf.h} pt, fonts ${pdf.fonts.map((f) => `${f.name}${f.embedded ? '' : ' (not embedded)'}`).join(', ')}; SVG ${svgSize}; labels hidden ${d.labelsHidden}`);
+  // F4 (BL341): the callouts with no room at 3.5 in are named by their short form ("H3"), so the PDF names H2–H6 (as
+  // the benchmark's check_pdf.py reads them: alone or with their numbers) and the dialog's note counts the short ones.
+  const texts = pdf.items.map((it) => it.str.trim());
+  const named = [2, 3, 4, 5, 6].filter((h) => texts.some((t) => /^H(\d)(\s*\(.*\))?$/.exec(t)?.[1] === String(h)));
+  const [short] = String(d.labelsShort ?? '').split('/').map(Number);
+  const [out] = String(d.labelsHidden ?? '').split('/').map(Number);
+  const note = await page.locator('[data-testid=fft-export-short-labels]').innerText().catch(() => '');
+  const gone = await page.locator('[data-testid=fft-export-no-room]').innerText({ timeout: 1000 }).catch(() => '');
+  // A label left out (H8 here sits on H6's pin) is counted apart by the no-room note, which is absent when none is.
+  check(A, 'F4: IEEE one column names H2–H6 in the PDF (short labels where the full callouts have no room); the note in the dialog counts the short ones, the no-room note only those left out',
+    named.length === 5 && short > 0 && note.startsWith(`${short} of `) && /short at this size/.test(note) && (out > 0 ? gone.startsWith(`${out} of `) : gone === ''),
+    `PDF names ${named.map((h) => `H${h}`).join(', ') || 'none'} of H2–H6; short ${d.labelsShort}, left out ${d.labelsHidden}; notes "${note}" / "${gone}"`);
   await closeExport(page);
 }
 

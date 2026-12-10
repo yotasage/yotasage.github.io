@@ -10,7 +10,7 @@
 // stackLabel, U7c) nor its features.
 
 import type { AnalysisResult, CztView, SpectrumScale, SpectrumView, YAxisUnit } from '../types';
-import type { CursorState, FigureConfig, PlotMarker, RefLineItem, ResolvedTrace, ShadedSpanItem } from '../../plotter/types';
+import type { CursorState, FigureConfig, PlotAnnotation, PlotMarker, RefLineItem, ResolvedTrace, ShadedSpanItem } from '../../plotter/types';
 import { createBaseFigure } from '../../plotter/figureDefaults';
 import { arrayAxis } from '../../plotter/traceData';
 import { uniformAxis, type TimeAxis } from '../../plotter/data/timeAxis';
@@ -379,9 +379,11 @@ export function buildFftFigure(result: AnalysisResult, view: FftView, words: Fig
   const yRight = right ? (view.yLim ?? part.yRightLim!) : null;
   const xUnit = /\[([^\]]+)\]/.exec(part.xLabel)?.[1] ?? '';
 
+  // F4 (BL341): the short labels of the callouts with no room (text boxes, under the visitor's notes).
+  let shortLabels: PlotAnnotation[] = [];
   if (part.markers.length > 0) {
     const units = new Map(part.traces.map((t) => [t.config.id, t.config.unit]));
-    placeMarkerLabels(
+    shortLabels = placeMarkerLabels(
       part.markers,
       {
         xLim,
@@ -425,7 +427,7 @@ export function buildFftFigure(result: AnalysisResult, view: FftView, words: Fig
     spans: part.spans,
     markers: part.markers,
     // U8d (D43): the visitor's notes this view shows, on the axis the view's Y range moves.
-    annotations: noteAnnotations(view, xLim, right ? yRight! : yLeft, part.xScale === 'log'),
+    annotations: withShort(shortLabels, noteAnnotations(view, xLim, right ? yRight! : yLeft, part.xScale === 'log')),
   });
 
   const [a, b] = part.xScale === 'log' && xLim[0] > 0
@@ -436,6 +438,9 @@ export function buildFftFigure(result: AnalysisResult, view: FftView, words: Fig
   if (freqAxis && view.cursors) addCursors(figure, cursors, view.cursors, result.spectrum.df);
   return { figure, traces: part.traces, cursors, home, legend: part.showLegend };
 }
+
+/** F4: the short labels first (drawn under the notes), the notes' array itself when there are none. */
+const withShort = (short: PlotAnnotation[], notes: PlotAnnotation[]): PlotAnnotation[] => (short.length > 0 ? [...short, ...notes] : notes);
 
 /**
  * U3c: the visitor's pinned markers on the analysed spectrum's bins, at its level in the view's unit and scale (on the

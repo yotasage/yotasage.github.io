@@ -114,8 +114,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   analyser) for PNG, SVG, PDF and the bundle, a note `fft-export-code-note` for TikZ and Matplotlib (their own size);
   the preview `fft-export-preview` (useHostExport.ts `useLatest` over `figurePreviewSteps(fig, setup, 96·dpr·ptPerUnit/72)`,
   at most 2400 px a side, drawn at the printed width), `fft-export-dims` (size, text, `fft-export-png-size`),
-  `fft-export-dpi-capped`, `fft-export-no-room` (marker labels the layout hides: lib/fft/plot/figureLabels.ts sets
-  `showLabel: false`); the wait row `fft-export-wait` (`data-progress`, `data-left`, Cancel `fft-export-cancel`),
+  `fft-export-dpi-capped`, `fft-export-short-labels` (F4: callouts drawn as their name alone) and `fft-export-no-room`
+  (labels left out), both from `labelRoom(figure)` (lib/fft/plot/figureLabels.ts; `data-labels-short`,
+  `data-labels-hidden` as `n/of`); the wait row `fft-export-wait` (`data-progress`, `data-left`, Cancel `fft-export-cancel`),
   the status `fft-export-status` (`data-kind` ok|error); Copy PNG `fft-export-copy` (the promise in the
   `ClipboardItem`), Download `fft-export-download`, close `fft-export-close`. The figure is `exportFigureOf(…,
   exportLayout(setup))` a turn after the dialog is drawn and again only when the layout's size, text size or points per

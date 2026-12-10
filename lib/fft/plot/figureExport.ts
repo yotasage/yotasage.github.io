@@ -26,6 +26,8 @@ import { sceneLegend } from './legend';
 import { captionLayout } from '../../plotter/scene/caption';
 import { captionText } from '../export/caption';
 import type { Words } from '../resultsWords';
+// F4: how the figure's marker labels fit (short, left out), for the Export dialog's note.
+export { labelRoom } from './figureLabels';
 
 export type FigureFormat = 'png' | 'svg' | 'pdf' | 'tikz' | 'mpl' | 'bundle';
 

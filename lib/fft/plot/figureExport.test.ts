@@ -16,7 +16,7 @@ import { defaultSetup, presetSetup, PRESET_TEXT_UNITS, type ExportPresetId } fro
 import { setFontFileLoader } from '../../plotter/fonts/load';
 import { exportJob } from '../../plotter/worker/exportRun';
 import { englishWords, type FftView } from './figure';
-import { calloutPx, CAPTION_PX, measureAtFloor } from './figureLabels';
+import { calloutPx, CAPTION_PX, labelRoom, measureAtFloor } from './figureLabels';
 import { captionedWords, EXPORT_H, EXPORT_W, exportFigureOf, exportLayout, figureExportOpts, figureFileSteps, runSliced, type ExportFigure, type FigureFormat } from './figureExport';
 import type { AnalysisResult } from '../types';
 import type { Words } from '../resultsWords';
@@ -190,11 +190,14 @@ describe('the FFT figure export at a preset (E1a)', () => {
   it('IEEE one and two columns: the callouts are apart from each other and inside the plot', () => {
     const r = record();
     // At 3.5 in only the callouts with room are placed (8 pt mono captions in a plot about 250 units wide); at 7.16 in more.
-    for (const [preset, least] of [['ieee-single', 1], ['ieee-double', 3]] as [ExportPresetId, number][]) {
+    // F4: the others are named by their short form, so at 3.5 in every marker is named, if not one with its numbers.
+    for (const [preset, least] of [['ieee-single', 0], ['ieee-double', 3]] as [ExportPresetId, number][]) {
       for (const view of [VIEW, VIEWS[1]]) {
         const fig = exportFigureOf(r, view, englishWords, 'auto', exportLayout(presetSetup(preset)));
         const { boxes, plot, placed } = callouts(fig, preset);
+        const room = labelRoom(fig.figure);
         assert.ok(placed >= least, `${preset} ${view.tab}: ${placed} callouts placed`);
+        assert.equal(room.out, 0, `${preset} ${view.tab}: ${room.short} short, ${room.out} left out`);
         assert.equal(boxes.length, placed, 'every placed callout drawn');
         checkApart(boxes, plot);
       }

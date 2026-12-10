@@ -12,6 +12,7 @@ import { resolvePlotTheme, type PlotAnnotation, type SiteShade } from '../../plo
 import type { FftNote } from '../state/doc';
 import type { NoteHandle } from '../state/notes';
 import type { FftScene } from './scene';
+import { isShortLabel } from './figureLabels';
 
 /** How near a tip or tail (CSS px) a press takes that end; how near an arrow's shaft or a box its body. */
 export const NOTE_END_PX = 12;
@@ -83,6 +84,8 @@ export function notePlaces(scene: FftScene, shade: SiteShade = false, measure: (
   const family = resolvePlotTheme(figure.theme, shade).fontFamily;
   const out: NotePlace[] = [];
   for (const a of figure.annotations ?? []) {
+    // F4: the callouts' short labels (./figureLabels) are text boxes of the figure, not notes the visitor moves.
+    if (isShortLabel(a.id)) continue;
     const yd = yDomOf(scene, a);
     const tip = { x: figureXToPx(a.x, layout.xDomain, sub), y: mapValueToPx(a.y, yd, sub.y, sub.height, true) };
     const weight = a.fontWeight === 'normal' ? '400' : '600';

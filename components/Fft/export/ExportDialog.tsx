@@ -44,7 +44,7 @@ import '../../../lib/ui/i18nRegister/fftExport';
 import { useI18n, type TFunc } from '../../../lib/ui/i18n';
 import type { AnalysisResult, PlotThemeId } from '../../../lib/fft/types';
 import type { FftView, FigureWords } from '../../../lib/fft/plot/figureParts';
-import { exportFigureOf, exportLayout, figureFileSteps, figurePreviewSteps, runSliced, type ExportFigure, type FigureFile, type FigureFormat } from '../../../lib/fft/plot/figureExport';
+import { exportFigureOf, exportLayout, figureFileSteps, figurePreviewSteps, labelRoom, runSliced, type ExportFigure, type FigureFile, type FigureFormat } from '../../../lib/fft/plot/figureExport';
 import { captionText } from '../../../lib/fft/export/caption';
 import { captionLayout, wrapCaption } from '../../../lib/plotter/scene/caption';
 import { type ParityFormat, featureKey, figureFeatures, parityNotes, reasonKey } from '../../../lib/plotter/scene/parity';
@@ -409,9 +409,9 @@ export default function ExportDialog({ result, view, words, plotTheme, base, ini
     return parityNotes(parityFmt, f);
   }, [features, parityFmt, setup.pubFont, data]);
 
-  // Marker labels the layout has no room for (lib/fft/plot/figureLabels.ts hides them; their pins stay).
-  const labelled = figOk ? figOk.figure.markers.filter((m) => m.label) : [];
-  const hidden = labelled.filter((m) => m.showLabel === false).length;
+  // Marker labels the layout has no room for (lib/fft/plot/figureLabels.ts): F4 draws a callout without room as its
+  // name alone ("H3") where that fits, and leaves out only the rest (their pins stay).
+  const room = useMemo(() => (figOk ? labelRoom(figOk.figure) : { short: 0, out: 0, of: 0 }), [figOk]);
   const png = figFmt === 'png' || figFmt === 'bundle';
   const u = setup.unit;
   // The printed size in the setup's unit, and in points when that is another (units, no words: the same in EN and NB).
@@ -440,7 +440,8 @@ export default function ExportDialog({ result, view, words, plotTheme, base, ini
         data-figure={figOk ? 'ready' : 'building'}
         data-preview={preview && figOk ? 'ready' : 'drawing'}
         data-preview-css={Math.round(previewCssW * 10) / 10}
-        data-labels-hidden={figOk ? `${hidden}/${labelled.length}` : ''}
+        data-labels-hidden={figOk ? `${room.out}/${room.of}` : ''}
+        data-labels-short={figOk ? `${room.short}/${room.of}` : ''}
         data-caption={captionOn ? 'on' : 'off'}
         data-caption-choice={captionChoice === null ? 'default' : 'stored'}
         data-features={features ? [...features].sort().join(' ') : ''}
@@ -553,8 +554,11 @@ export default function ExportDialog({ result, view, words, plotTheme, base, ini
             {!data && png && layout.dpi < setup.dpi && (
               <p className={styles.infoNote} data-testid="fft-export-dpi-capped">{t('plotter.export.dpiCapped', { dpi: layout.dpi })}</p>
             )}
-            {!data && hidden > 0 && (
-              <p className={styles.infoNote} data-testid="fft-export-no-room">{t('fft.export.noRoom', { n: hidden, of: labelled.length })}</p>
+            {!data && room.short > 0 && (
+              <p className={styles.infoNote} data-testid="fft-export-short-labels">{t('fft.export.shortLabels', { n: room.short, of: room.of })}</p>
+            )}
+            {!data && room.out > 0 && (
+              <p className={styles.infoNote} data-testid="fft-export-no-room">{t('fft.export.noRoom', { n: room.out, of: room.of })}</p>
             )}
           </div>
         </div>

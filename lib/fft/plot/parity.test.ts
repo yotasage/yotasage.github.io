@@ -25,7 +25,7 @@ import { exportJob } from '../../plotter/worker/exportRun';
 import { presetSetup } from '../../plotter/exportPresets';
 import { PARITY_FEATURES, PARITY_FORMATS, figureFeatures, parityLevel, parityNotes, type ParityFeature, type ParityFormat } from '../../plotter/scene/parity';
 import { englishWords, type FftView } from './figure';
-import { exportFigureOf, exportLayout, figureExportOpts, runSliced, type ExportFigure } from './figureExport';
+import { exportFigureOf, exportLayout, figureExportOpts, labelRoom, runSliced, type ExportFigure } from './figureExport';
 import type { Words } from '../resultsWords';
 import { en as resEn } from '../../ui/i18n/fftResults';
 import { en as plotEn } from '../../ui/i18n/fftPlot';
@@ -393,13 +393,15 @@ describe('the FFT export parity matrix (E1c)', () => {
     assert.deepEqual(cells.map((x) => `${x.format}:${x.level}:${x.status}`), PARITY_FORMATS.map((f) => `${f}:full:proven`));
   });
 
-  it('look-only at IEEE one column: callouts without room keep their pins; the caption is cut at 6 lines with "…"', () => {
+  it('look-only at IEEE one column: callouts without room keep their pins and are named short (F4); the caption is cut at 6 lines with "…"', () => {
     const setup = presetSetup('ieee-single');
     const L = exportLayout(setup);
     const e = exportFigureOf(ieee(), VIEW, englishWords, 'auto', L);
     const wide = exportFigureOf(ieee(), VIEW, englishWords, 'auto');
     const placed = (x: ExportFigure) => x.figure.markers.filter((m) => m.showLabel !== false && Number.isFinite(m.labelDx) && Number.isFinite(m.labelDy)).length;
-    assert.ok(placed(wide) >= 4 && placed(e) >= 1 && placed(e) < placed(wide), `${placed(e)} of ${placed(wide)} callouts placed`);
+    // F4 (BL341): the callouts without room are named by their short form (text boxes), so none is left out here.
+    const room = labelRoom(e.figure);
+    assert.ok(placed(wide) >= 4 && placed(e) < placed(wide) && room.short > 0 && room.out === 0, `${placed(e)} of ${placed(wide)} callouts placed, ${room.short} short, ${room.out} left out`);
     // The pins of the callouts without room are drawn (the markers stay in the figure every format draws).
     assert.equal(e.figure.markers.length, wide.figure.markers.length);
     const capped = exportFigureOf(ieee(), VIEW, englishWords, 'auto', L, { caption: capWords });

@@ -15,6 +15,8 @@
 //   Courier, √ in standard Symbol: not embedded, as the plotter's), every expected Greek letter and unit read back
 //   (f₀, Δ, β, µ, Ω, √, dBFS, Hz), each axis label read whole with every rotated line inside the page (E50, fixed in
 //   E1c-2: a long Y label on two lines), and no legend text squeezed under 0.9 of its width (E51, fixed in E1c-2).
+//   F4 (BL341): every harmonic marker H2–H6 of the figure named, by its full callout or its short label ("H3"); with the
+//   caption (a plot 80 units tall) one has no room even short, XFAIL BL347.
 // Run alone: `npx tsx check.mjs --only=exp`.
 
 import { mkdirSync, readFileSync, rmSync, statSync, existsSync, writeFileSync } from 'node:fs';
@@ -208,6 +210,14 @@ export async function runExpChecks() {
       const spaced = pdf.items.map((it) => it.str).join(' ');
       const missing = expect.filter((s) => !plain.includes(s) && !spaced.includes(s));
       row({ budget: 'EXP-PDF', fixture: `${name}: strings`, value: expect.length - missing.length, truth: expect.length, ok: missing.length === 0, detail: missing.length ? `not read back: ${missing.join(', ')}` : `read back: ${expect.join(' ')}` });
+      // F4 (BL341): every harmonic marker H2–H6 of the figure named in the PDF, its full callout or its short label.
+      const harm = fig.figure.markers.map((m) => m.id).filter((id) => /^H[2-6]$/.test(id));
+      if (harm.length > 0) {
+        const texts = pdf.items.map((it) => it.str.trim());
+        const unnamed = harm.filter((id) => !texts.some((t) => t === id || t.startsWith(`${id} (`)));
+        // With the caption the plot is 80 units tall at 3.5 in: one harmonic has no room even short (BL347).
+        row({ budget: 'EXP-PDF', fixture: `${name}: H2–H6 named`, value: harm.length - unnamed.length, truth: harm.length, ok: unnamed.length === 0, xfail: name === 'harm caption' ? 'BL347' : '', detail: unnamed.length ? `not named: ${unnamed.join(', ')}` : `named: ${harm.join(', ')} (full or short)` });
+      }
       const stix = pdf.fonts.filter((f) => /STIXTwo/.test(f.name));
       const other = pdf.fonts.filter((f) => !/STIXTwo/.test(f.name));
       const fontOk = stix.length > 0 && stix.every((f) => f.embedded) && other.every((f) => /^(Courier|Symbol)/.test(f.name.replace(/^[A-Z]{6}\+/, '')));
