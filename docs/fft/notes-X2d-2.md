@@ -78,5 +78,15 @@ way back, and the phone gets the plot's chips folded into one.
   number fields, and the place the D18 chips already use. A field held by the visitor shows "Own" with Back to Auto,
   so a way back is in Setup for the estimator, fs and N too (the estimator's list has no Auto entry).
 - `fft-auto-more` cannot show today (at most three chips); on a phone it would fold into the one chip's list too.
-- scripts/harness/fft/ui.mjs's area list still describes area `auto` as X2d-1 left it ("none at 390 px"); it was
-  outside the step's files.
+- scripts/harness/fft/ui.mjs's area list described area `auto` as X2d-1 left it ("none at 390 px"); the coordinator
+  brought it up to date after the step.
+
+## 6. Coordinator's check (after 2ffa8aa8)
+
+- npm test 1193 pass; FFT check 488 PASS, 0 FAIL, 1 XFAIL; areas notes, auto and phone: notes and auto pass (notes'
+  reload failure in the step's whole run was load), **phone failed in three runs of four, also at 4 % CPU**: the
+  reach walk's press on the Window field (Data & Setup, 390 px) left its list closed. The Setup marks moved the field
+  below the sheet's fold, Playwright scrolled the sheet before the press, and PlSelect closes on any scroll, so the
+  scroll's event arriving after the press closed the list it had just opened. ui-phone.mjs now scrolls the field into
+  view and waits 250 ms before the press: phone 17 PASS, 0 FAIL in three runs (two at 100 % CPU). A visitor's tap
+  comes after the sheet stops moving; the page is unchanged.

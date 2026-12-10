@@ -65,7 +65,7 @@ the docs and the one commit to write, and limits (context budget, time-limited w
 ## Agreements with the INL & DNL analyser's session
 
 (Its coordinator was `yotasage-github-io-73`, then `yotasage-github-io-db`, and from 2026-12-08 about 11:30 again
-`yotasage-github-io-73`, then `-77`, and from 2026-12-09 `yotasage-github-io-9b` (owner's word; `inl-dnl` at `f3427b33`, phases 5 and 6 done, waiting for the owner's test); every line below is confirmed by both; find it again with `ListAgents`. Its own record is `docs/inl-dnl/coordinator.md` on `inl-dnl`. On 2026-12-08 the
+`yotasage-github-io-73`, then `-77`, and from 2026-12-09 `yotasage-github-io-9b` (owner's word; `inl-dnl` at `f3427b33`, phases 5 and 6 done, waiting for the owner's test), on `inl-dnl-2` `-77` and from 2026-12-10 again `-9b`; every line below is confirmed by both; find it again with `ListAgents`. Its own record is `docs/inl-dnl/coordinator.md` on `inl-dnl`. On 2026-12-08 the
 owner paused `inl-dnl` at L11a; that session messages this one before it touches `lib/plotter/`, `lib/waveforms/`,
 `styles/PlotterTokens*` or `scripts/harness/plotter/`.)
 
@@ -302,3 +302,24 @@ gains additions; `type DragSink` stays stable. fft now imports styles/PlotterClo
 `-77` if it plans to change that file.
 
 **Owner defaults taken since the eighth handover:** none new beyond the X1/X2 defaults listed at the eighth handover.
+
+## Since the ninth handover (coordinator `yotasage-github-io-28`)
+
+- 2026-12-10: took over at `003c03fc`; watchdog `13,43 * * * *` set; the owner's `next dev` on 3032 up (not `-28`'s task).
+- 2026-12-10: INL (relayed by `-49`): coordination with **`yotasage-github-io-9b`** again (from `-77`). W4d `957f67d9`
+  (PlSelect imported unchanged, the toolBtn look in INL's own CSS), W5a `1e8a7ae5` (left tabs Data · Traces, remove),
+  W5b `a56cf92d` (the Traces tab), W5c `a0df8104` (Paste, Example and the recent logs in the Data tab) changed no file
+  under components/Plotter/, lib/plotter/ or styles/Plotter*. Then W5d (INL files only: one "Continue where you left
+  off", BL472 in lib/inl/logs.ts) and W6 (phase 8's checks and docs). `-9b` messages fft's coordinator before any
+  shared plotter file changes.
+- 2026-12-10: **X2d-2** done (`2ffa8aa8`, [notes-X2d-2.md](notes-X2d-2.md)): the lazy Setup Auto/Own marks under the
+  window, estimator, fs and N (components/Fft/setup/AutoMark.tsx, `markState`), the phone's one "Auto · n" chip, the
+  onehome pointer rows, the shots states `auto-menu` and `link-card`, area `auto` 40 checks. Agent: npm test 1193,
+  check 488 PASS 1 XFAIL, ui whole 659 PASS 1 FAIL (notes' reload, load), B-JS 250.4 kB, verify's unit stage under
+  87–99 % CPU (plotter timing tests). ~288k tokens (over target; the phone chip's CSS fix after the third area run).
+  **Coordinator's check found area `phone` failing in three runs of four even at 4 % CPU** (the Window list closed by
+  the sheet's scroll event after Playwright's scroll-into-view; PlSelect closes on any scroll): fixed in ui-phone.mjs
+  (scroll, settle 250 ms, press), three runs 17 PASS 0 FAIL; ui.mjs's area text for `auto` updated (notes-X2d-2.md §6).
+  **X2 done.** Next **E1** (figures through the plotter's exporters): split before it starts (lesson 6). Lesson: an
+  agent's whole run passing once does not make an area green; a coordinator rerun of the areas a step touched caught
+  a 75 % failure.

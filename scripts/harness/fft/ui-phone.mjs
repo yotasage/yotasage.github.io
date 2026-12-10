@@ -347,8 +347,12 @@ async function reach(page, want) {
   await take('Data & Setup, Paste data');
   await page.getByRole('button', { name: 'Paste data', exact: true }).click();
   // U5b-2: a list open (the Window field's options) and the Coherent setup dialog.
+  // X2d-2: the Setup marks moved the field below the sheet's fold; PlSelect closes on any scroll, so the sheet is scrolled
+  // to it and left to settle before the press (a press during the scroll's event closed the list again).
+  await page.locator('[data-testid=fft-window]').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
   await page.locator('[data-testid=fft-window]').click();
-  await page.locator('[data-testid=fft-window-list] [role=option]').first().waitFor();
+  await page.locator('[data-testid=fft-window-list] [role=option]').first().waitFor({ timeout: 10_000 });
   await take('Data & Setup, the Window list');
   await escape();
   await page.locator('[data-testid=fft-open-coherent]').first().click();
