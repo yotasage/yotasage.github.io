@@ -263,3 +263,9 @@ spectrum's Y label leaves out its parenthetical.
   (5 of 5), B-SETTING 213 ms, T2 f2 0.13 s, B-OPEN-WAV 1.18 s. Resumed once by the watchdog (API error). Agent: ui whole
   716 PASS 1 FAIL (auto's palette row; alone 4 of 4). ~251k tokens. Its verify stopped at check:repo on this file
   (41.6 kB): split into [coordinator-history-2.md](coordinator-history-2.md).
+- 2026-12-10: **F3** done (`a7421787`, [notes-F3.md](notes-F3.md)): BL345 was a page bug: LinkCard's effect re-ran on
+  the `recent` prop while the page's first state settled and cleared its match each time (hit none → 0 → 1 → 0 → 1);
+  now it reads again only for a new link or `useShownAgain` (visibilitychange, focus; also the recent list). Area `link`
+  waits for CSS animations before axe. BL344: B-LONG-PDF's stale XFAIL gone, B-TYPE measured (0 analyses, max task
+  1.4 ms). Agent: ui whole 719 PASS 0 FAIL, verify passed. ~191k tokens. **Coordinator at 3 % CPU:** npm test 1242,
+  check 788 PASS 0 FAIL, areas start, link, files 82 PASS 0 FAIL, link twice more 25 PASS 0 FAIL. Next **F4** (BL341).
