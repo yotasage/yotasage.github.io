@@ -51,6 +51,10 @@ to a serial monitor.
 - **Waits:** opening a port (> 150 ms), searching or filtering a large store, saving a log, copying journals to disk,
   opening a saved log: each shows what runs, progress and time left on the status line and at its place.
 - **Undo** (D20): every setting change is one entry with words ("Undo: logger temp: rule `U10 …`").
+- **The Inspector's tabs** (R16): Port, Logger, Tile, Colours and Macro, each only while it has something to show; ←, →,
+  Home and End move between them, one Tab stop. Opening a logger, a tile, the colour rules or a macro selects its tab;
+  the others stay one click away. Escape and × close the shown one, and the next tab with content shows. The chosen
+  tab is kept per visit (D380–D387).
 - **Keys:** a key map (`?`) in the plotter's style. The terminal takes printable keys only when "Type in terminal"
   is on (PuTTY-like: each key is sent as typed, Ctrl+C sends 0x03); otherwise typing anywhere focuses the send bar.
 - **Leaving** (D11): closing the tab with a logger running asks first; the browser's own dialog is all a page may
@@ -60,8 +64,14 @@ to a serial monitor.
 
 - **Rule** rows: Include / Exclude, a regex field with live validation (the error in words under the field), case
   switch. The preview under it marks matches and groups in the last 200 lines in colour.
-- **Captures:** one row per group: name, number or text, unit, decimal comma read or not; a pin puts it on the values
-  strip.
+- **Captures:** one row per capture (a pattern whose named groups are columns, or values `label=value`), added, moved
+  and removed; each row with its columns' units and its own preview (how many of the last 200 lines it matches, its last
+  lines marked). Under them the logger's columns as the engine makes them (a name two captures share is one column),
+  each with a pin that puts it on the values strip, and **Keep the last value** (off: a column whose capture did not
+  match stays empty) (U2b).
+- **Port:** the open ports, the kept ports and the examples; a logger for a port that is not open waits for it.
+  Changing a saved logger's port with Apply moves it (one undo entry; while it runs, its file closes and a new one
+  starts there, said before Apply). With no port shown, New logger and Record open the editor on a port to check (U2b).
 - **Format** with a sample of the output; **Throttle** (at most one line per … / only on change of …); **Start and
   stop** (by hand, at a line matching…, after N lines, after a time, at a clock time); **Rotation** (none, size, time,
   midnight); **Saves to** (browser only; browser and a folder; browser and one file; in Firefox, which has no folder

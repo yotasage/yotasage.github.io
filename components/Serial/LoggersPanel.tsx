@@ -63,7 +63,7 @@ export function LoggersPanel({ t, lo, active, folded, onFold }: { t: TFunc; lo: 
           controls="serial-loggers-body"
           summary={<LoggersLight t={t} infos={lo.live.infos} running={activeLoggers([...lo.live.infos.values()])} />}
         />
-        <button type="button" className={lg.headBtn} onClick={lo.newLogger} disabled={!active} title={t('serialLoggers.newTitle')} aria-label={t('serialLoggers.new')} data-testid="serial-logger-new">
+        <button type="button" className={lg.headBtn} onClick={lo.newLogger} title={t('serialLoggers.newTitle')} aria-label={t('serialLoggers.new')} data-testid="serial-logger-new">
           +
         </button>
       </div>
@@ -170,20 +170,21 @@ export function RecordTools({ t, lo, active, shown }: { t: TFunc; lo: Loggers; a
   };
   // S6c1 (D286): a saved log's tab is read-only and no logger runs over a finished file, so Record says why it is off
   const file = lo.isFile(active);
-  const off = !active || file;
+  // U2b (R14, D398): with no port shown Record opens its logger in the editor, which asks which port
+  const off = file;
   return (
     <div className={tb.group}>
       <button type="button" className={`${tb.btn} ${lg.record}`} disabled={off} title={file ? t('serialLoggers.recordFile') : withShown ? t('serialLoggers.recordShownTitle') : t('serialLoggers.recordTitle')} onClick={() => go(withShown)} data-testid="serial-record">
         <IconRecord />
         {t('serialLoggers.record')}
       </button>
-      <button ref={ref} type="button" className={tb.btn} disabled={off} aria-haspopup="dialog" aria-expanded={open && !off} aria-label={t('serialLoggers.recordOptions')} title={file ? t('serialLoggers.recordFile') : t('serialLoggers.recordOptions')} onClick={() => {
+      <button ref={ref} type="button" className={tb.btn} disabled={off || !active} aria-haspopup="dialog" aria-expanded={open && !off && !!active} aria-label={t('serialLoggers.recordOptions')} title={file ? t('serialLoggers.recordFile') : t('serialLoggers.recordOptions')} onClick={() => {
           setCount(shown());
           setOpen(!open);
         }} data-testid="serial-record-menu">
         ▾
       </button>
-      <Popover open={open && !off} label={t('serialLoggers.recordOptions')} anchor={ref} onClose={() => setOpen(false)} testId="serial-record-pop">
+      <Popover open={open && !off && !!active} label={t('serialLoggers.recordOptions')} anchor={ref} onClose={() => setOpen(false)} testId="serial-record-pop">
         <div className={lg.recordPop}>
           <label className={lg.check}>
             <input type="checkbox" checked={withShown} onChange={(e) => keep(e.target.checked)} data-testid="serial-record-shown" />

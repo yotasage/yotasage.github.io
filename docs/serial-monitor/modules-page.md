@@ -92,7 +92,7 @@ Rules D80–D89; how to drive it in [notes-S5a1.md](notes-S5a1.md).
   `MacroEditor`, `ColoursPop`, `MarksPop` — and `usePreloadParts()` (idle fetch). New files split out for it:
   [SessionReview.tsx](../../components/Serial/SessionReview.tsx) (from SessionUi.tsx; mounted while `ss.review`),
   [MacroEditor.tsx](../../components/Serial/MacroEditor.tsx) (from MacroRow.tsx),
-  [ReadingPops.tsx](../../components/Serial/ReadingPops.tsx) (`ColoursPop`, `MarksPop`, from ReadingTools.tsx).
+  [ReadingPops.tsx](../../components/Serial/ReadingPops.tsx) (`ColoursPop`, `MarksPop`, from ReadingTools.tsx). U1b adds `FindBar`, `FilterBar` (FindBar.tsx) and `MacroRow` (D388).
 - Words: lib/ui/i18n/serialPhone.ts + serialPhoneNb.ts (`serialPhone.*`), the Norwegian by `registerI18nNbLoader`.
 - Harness: [ui-phone.mjs](../../scripts/harness/serial/ui-phone.mjs) (area `phone`),
   [ui-offline.mjs](../../scripts/harness/serial/ui-offline.mjs) (area `offline`),
@@ -154,8 +154,7 @@ Key map and the Inspector’s reading sections (S6d2):
 - `InspectorFrame.tsx` (head, ×, rail, Escape, focus in and back; D323), `RulesInspector.tsx` (Inspector › Colour
   rules, lazy part `RulesInspector`, `serial-rules`), `MacroEditor.tsx` (Inspector › Macro, lazy part `MacroEditor`,
   `serial-macro-editor`); `styles/SerialInspect.module.css`. `useReading.ts` returns `rulesOpen`, `setRulesOpen`,
-  `inspectTick`; `ReadingTools.tsx` takes `rulesShown`; SerialTool.tsx's Inspector order: colour rules, macro, tile,
-  logger editor, port.
+  `inspectTick`; `ReadingTools.tsx` takes `rulesShown`; SerialTool.tsx's Inspector tabs since U1b: Port, Logger, Tile, Colours, Macro (D380).
 - `SerialStatusLine.tsx` takes `state` (D324).
 - Harness: `ui-keys.mjs` (area `keys`).
 - S5d1’s lazy parts: `ColoursPop` is gone (ReadingPops.tsx holds `MarksPop` only); `RulesInspector` and `KeyMap` are lazy parts too.
@@ -170,4 +169,20 @@ Key map and the Inspector’s reading sections (S6d2):
 
 ## Loggers without a port and several captures (U2a, engine)
 
-- lib `page/loggers.ts`: `newEntry`, `waitingFor`, `moveLogger`, `Placed.port`, the remove op's `reason`; tests `loggerPorts.test.ts`, `oldForms.test.ts` with `oldFormsFixture.ts` (HEAD f1a4ff0e's sessions, links and kept setups). `loggerPreview.ts`: `specPatterns` names `capture.1`…, `markLines(…, only?)`. Adapters until U2b: LoggerEditor.tsx edits the first capture; useLoggers.ts and useValues.ts read the list.
+- lib `page/loggers.ts`: `newEntry`, `waitingFor`, `moveLogger`, `Placed.port`, the remove op's `reason`; tests `loggerPorts.test.ts`, `oldForms.test.ts` with `oldFormsFixture.ts` (HEAD f1a4ff0e's sessions, links and kept setups). `loggerPreview.ts`: `specPatterns` names `capture.1`…, `markLines(…, only?)`. useLoggers.ts and useValues.ts read the list; the editor's capture rows are U2b's.
+
+## The right sidebar's tabs (U1b)
+
+- `RightTabs.tsx` (`RightTabBar`: the site's PillTabs `serial-rt-*` in the studio's panel tabs look, tabs `serial-rt-<port|logger|tile|colours|macro>`, `data-sheet-title` on the shown tab in the phone's sheet head; `RightPane`: the column `serial-right-tabs` with `data-tab`, the head `serial-rt-head`, the panel `serial-rt-panel-<tab>`, the focus moved to the tab shown in a closed part's place; D380, D382, D385). `SerialTool.tsx` lists the tabs with content, `shownTab` picks the shown one, mounts only its part (`rightPart`), selects a tab on each opening (`openLogger`, `openTile` as useLoggers' and useValues' `openInspector`; ports' `openInspector`, a port row, the status line's port chip; `rd.inspectTick` with `rd.inspectWhat` during render) and brings back a kept Colours on load (D381, D383, D387).
+- lib `page/layoutExtras.ts` gains `RightTab`, `RIGHT_TABS`, `shownTab`, `LayoutExtras.rightTab` (tests in layoutExtras.test.ts); `useSerialLayout.ts` returns `rightTab`, `setRightTab` and writes nothing until the kept layout is read into the state (`ready`).
+- `useReading.ts`: Colours and a macro's section open at once; `inspectWhat` ('colours' | 'macro'); `setRulesOpen(on, show = true)`. `InspectorFrame.tsx` moves the focus into its section only when an opener outside the tab list has it (D384). `PhoneSheets.tsx`'s `SheetHead` takes `tabs` (in the title's place) and `SerialShell.tsx` takes `rightTabs` (D386).
+- `lazy.tsx` gains the parts `FindBar`, `FilterBar` (FindBar.tsx) and `MacroRow` (D388); SerialTool mounts the find bar only while open, the filter bar only while shown, the macro row with a source.
+- Styles: Serial.module.css `.rtPane`, `.rtBody`, `.rtHead`, `.rtSheet`, `.rtList`, `.rtTab`. Words `serial.rt.*` in serial.ts + serialNb.ts.
+- Harness: `ui-u1b.mjs` (rows in areas loggers, keys and phone; `tabsOf`); ui.mjs's `also` runs every part of an area even after a throw; ui-phone.mjs's drag row starts on the sheet's grip strip.
+
+## The editor's captures and Port field (U2b)
+
+- `LoggerCaptures.tsx` (the Captures section: rows, each capture's preview, the columns list with pins, Keep the last value; also the editor's `Section`, `Field`, `MarkedRow`, `whereText`), loaded with `LoggerEditor.tsx`, which has the Port field (`PortField`) and picks a port for a logger made with no port shown (D395–D406).
+- lib `page/captureEdit.ts` (`withPattern`, `withUnit`, `withCaptures`, `colsOf`, `captureAt`; test `captureEdit.test.ts`), `page/portChoices.ts` (`portChoices`, `profileKey`, `defaultChoice`; test `portChoices.test.ts`); `page/loggerPreview.ts` `previewCaptures`, `LoggerPreview.caps`.
+- `useLoggers.ts`: `Draft.ask`, New logger and Record with no port, the move in `saveDraft` (one undo entry, `serialLoggers.undo.move`), `sources` and `profiles` on its API. `LoggersPanel.tsx`: + and Record on with no port.
+- Harness `ui-u2b.mjs` (`u2bLoggers`, area `loggers`).

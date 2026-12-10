@@ -33,6 +33,9 @@ logger writes.
 - The port's settings are in the **Inspector** on the right (click the port in the Ports panel or on the status line):
   baud rate, data bits, parity, stop bits, flow control, DTR and RTS, a break, the traffic and line-error counters, and
   a pause after each character or line for slow devices. A change is kept for this kind of device and can be undone.
+- The Inspector has a tab for each thing it can show: **Port**, **Logger**, **Tile**, **Colours** and **Macro**, each
+  only while there is something to show. Opening a logger, a tile, the colour rules or a macro brings its tab forward;
+  the others stay a click away.
 - When the board resets or is unplugged, the port waits and carries on when it is back, with a line showing the gap.
   A port that was open opens again after a reload, as long as the browser still allows it.
 - For a Raspberry Pi board, **Reboot to BOOTSEL** opens it at 1200 baud once so it restarts as a USB drive.
@@ -42,8 +45,14 @@ logger writes.
 - **Log this value:** select a number in a line (or right-click it) and choose **Log this value**. A logger that
   catches that value from every line like it starts at once, with a tile for it.
 - **Record** on the toolbar logs every line of the port as text with times. Its ▾ can include the lines already shown.
-- **New logger** (or a logger's name) opens the editor in the Inspector: the rule (lines to include or leave out),
-  captures (a regular expression whose named groups `(?<name>…)` become CSV columns, with units and a pin for a tile),
+- With no port open, **Record** and **New logger** open the editor and ask which port: an open port, one you connected
+  before, or an example. A logger for a port that is not open says "Waiting for … to open" and starts when it opens.
+  Change **Port** and Apply to move a logger to another port (its file closes and a new one starts there; Undo moves it
+  back).
+- **New logger** (or a logger's name) opens the editor in the Inspector's **Logger** tab: the rule (lines to include or leave out),
+  captures (one or more: a regular expression whose named groups `(?<name>…)` become CSV columns, with units, or
+  values `label=value`; a line matching any of them makes a row, each capture shows its own matches, and **Keep the
+  last value** fills the columns a line does not give with their last value), the columns with a pin for a tile,
   the format (CSV, text, JSON lines or raw bytes) and time, when it starts and stops, a new file by size, time or at
   midnight, and **Saves to**. The preview runs the rule on the last 200 lines as you type; a pattern that takes too
   long is stopped and not saved.

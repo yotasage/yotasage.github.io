@@ -3,15 +3,15 @@
 // its time, throttling, start and stop, rotation, where it saves (this browser, or a folder: LogsFolder.tsx), its colour,
 // and the live preview over the port's last 200 lines: the trial's verdict (a runaway regex named, D156), how many lines
 // matched and each value's range, the file's first rows and a CSV sample. A new logger starts with one click (D150).
-import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { regexGroups, type ColumnSpec, type RegexCaptureSpec } from '../../lib/serial/logger/capture';
+import { useEffect, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { DEVICE_IDS } from './SerialToolbar';
 import { fileName, type RotateSpec } from '../../lib/serial/logger/rotate';
 import { LOCAL_ZONE, type LogFormat, type TimeKind } from '../../lib/serial/logger/format';
 import type { StartSpec, StopSpec } from '../../lib/serial/logger/gate';
 import type { LoggerSpec } from '../../lib/serial/logger/logger';
 import type { RuleStep } from '../../lib/serial/logger/rule';
-import type { MarkedLine } from '../../lib/serial/page/loggerPreview';
 import type { LoggerEntry } from '../../lib/serial/page/loggers';
+import { defaultChoice, portChoices, type PortGroup } from '../../lib/serial/page/portChoices';
 import type { TFunc } from '../../lib/ui/i18n';
 import ColorSwatchPicker from '../UI/ColorSwatchPicker';
 import '../../lib/ui/i18nRegister/serialLoggerEd';
@@ -22,101 +22,23 @@ import lg from '../../styles/SerialLoggers.module.css';
 import { IconPanel } from './icons';
 import { countText, portLabel, stateText } from './LoggersPanel';
 import { DestSection } from './LogsFolder';
+import { CapturesSection, Field, MarkedRow, Section, whereText } from './LoggerCaptures';
 import type { Loggers, PreviewState } from './useLoggers';
-
-function Section({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
-  const [closed, setClosed] = useState(false);
-  return (
-    <section className={ins.section} data-testid={testId}>
-      <button type="button" className={ins.sectionHead} aria-expanded={!closed} onClick={() => setClosed(!closed)}>
-        <span className={ins.chev} aria-hidden="true">›</span>
-        {title}
-      </button>
-      {!closed && <div className={ins.sectionBody}>{children}</div>}
-    </section>
-  );
-}
-
-function Field({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
-  return (
-    <label className={ins.field} data-testid={testId}>
-      <span className={ins.label}>{label}</span>
-      <span className={ins.ctrl}>{children}</span>
-    </label>
-  );
-}
 
 const num = (v: string): number | undefined => {
   const n = Number(v.replace(',', '.'));
   return v.trim() !== '' && Number.isFinite(n) && n > 0 ? n : undefined;
 };
 
-/** The named groups of a capture pattern (its CSV columns). */
-function groupNames(pattern: string): string[] {
-  try {
-    return regexGroups(pattern).filter((g): g is string => !!g);
-  } catch {
-    return [];
-  }
-}
-
-/** The first capture with a new pattern, its columns' units kept by name, and the CSV columns following the groups.
- * U2a adapter: the editor edits `captures[0]` and keeps any later captures as they are (their rows are U2b's). */
-function withPattern(spec: LoggerSpec, pattern: string, units: Record<string, string>): LoggerSpec {
-  const first = spec.captures?.[0];
-  const rest = spec.captures?.slice(1) ?? [];
-  if (pattern === '' && rest.length === 0) {
-    const { captures: _c, columns: _k, ...other } = spec;
-    return other;
-  }
-  const names = groupNames(pattern);
-  const caps = [...rest];
-  if (pattern !== '') {
-    const cap: RegexCaptureSpec = { kind: 'regex', pattern, ...(first?.kind === 'regex' && first.caseSensitive === false ? { caseSensitive: false } : {}) };
-    if (names.some((n) => units[n])) cap.columns = names.map((n): ColumnSpec => (units[n] ? { name: n, unit: units[n] } : { name: n }));
-    caps.unshift(cap);
-  }
-  for (const c of rest) for (const n of c.kind === 'regex' ? c.columns?.map((x) => x.name) ?? groupNames(c.pattern) : c.names ?? []) if (!names.includes(n)) names.push(n);
-  const extra = (spec.columns ?? []).filter((c) => c === 'deviceTime' || c === 'source' || c === 'line');
-  return { ...spec, captures: caps, columns: names.length > 0 ? ['time', ...extra, ...names] : undefined };
-}
-
-function unitsOf(spec: LoggerSpec): Record<string, string> {
-  const out: Record<string, string> = {};
-  const first = spec.captures?.[0];
-  if (first?.kind === 'regex') for (const c of first.columns ?? []) if (c.unit) out[c.name] = c.unit;
-  return out;
-}
-
-/** S6c1 (D282): one of the last lines, the capture's match tinted in the logger's colour and each group more strongly. */
-function MarkedRow({ m }: { m: MarkedLine }) {
-  const parts: ReactNode[] = [];
-  if (!m.match) parts.push(m.text);
-  else {
-    const [ms, me] = m.match;
-    const inner: ReactNode[] = [];
-    let at = ms;
-    for (const g of [...m.groups].sort((a, b) => a.start - b.start)) {
-      if (g.start < at || g.start >= me) continue; // a nested or look-around group: the outer one is marked
-      const end = Math.min(g.end, me);
-      if (g.start > at) inner.push(m.text.slice(at, g.start));
-      inner.push(<mark key={g.start} className={lg.group} title={g.name} data-group={g.name}>{m.text.slice(g.start, end)}</mark>);
-      at = end;
-    }
-    if (at < me) inner.push(m.text.slice(at, me));
-    parts.push(m.text.slice(0, ms), <mark key="m" className={lg.match} data-testid="serial-le-match">{inner}</mark>, m.text.slice(me));
-  }
-  return <div className={lg.mline} data-taken={m.taken ? '' : undefined}>{parts}</div>;
-}
-
-function PreviewView({ t, p, format, colour }: { t: TFunc; p: PreviewState; format: LogFormat; colour: string }) {
+function PreviewView({ t, p, spec, colour }: { t: TFunc; p: PreviewState; spec: LoggerSpec; colour: string }) {
+  const format = spec.format;
   if (p.kind === 'idle') return null;
   if (p.kind === 'trying') return <p className={ins.hint} role="status" data-testid="serial-le-trying">{t('serialLoggers.ed.trying')}</p>;
   if (p.kind === 'nolines') return <p className={ins.hint} data-testid="serial-le-nolines">{t('serialLoggers.ed.noLines')}</p>;
   if (p.kind === 'runaway') {
     return (
       <p className={`${ins.hint} ${pp.bad}`} role="alert" data-testid="serial-le-runaway">
-        {t('serialLoggers.ed.runaway', { where: t(`serialLoggers.where.${p.where.split('.')[0]}`), s: (p.ms / 1000).toFixed(1), line: p.line + 1 })}
+        {t('serialLoggers.ed.runaway', { where: whereText(t, p.where, spec), s: (p.ms / 1000).toFixed(1), line: p.line + 1 })}
         <code className={lg.code}>{p.text.length > 80 ? `${p.text.slice(0, 80)}…` : p.text}</code>
       </p>
     );
@@ -124,7 +46,7 @@ function PreviewView({ t, p, format, colour }: { t: TFunc; p: PreviewState; form
   if (p.kind === 'error') {
     return (
       <p className={`${ins.hint} ${pp.bad}`} role="alert" data-testid="serial-le-error">
-        {t('serialLoggers.ed.bad', { where: t(`serialLoggers.where.${p.where.split('.')[0]}`), message: p.message })}
+        {t('serialLoggers.ed.bad', { where: whereText(t, p.where, spec), message: p.message })}
       </p>
     );
   }
@@ -179,6 +101,13 @@ export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; l
   // find bar, a selection, a field's own list, typing in the terminal) and no dialog, menu or phone sheet is open
   const editing = !!draft;
   const close = lo.closeEditor;
+  // U2b (R14, R15, D395): the Port field's ports; a logger made with no port shown takes the first (D397)
+  const de = draft?.entry;
+  const choices = de ? portChoices(lo.sources, lo.profiles, DEVICE_IDS, (id) => t(`serial.dev.${id}`), de.port ? { key: de.port, name: de.portName } : undefined) : [];
+  const first = de && de.port === '' ? defaultChoice(choices) : null;
+  useEffect(() => {
+    if (first) lo.setDraft((x) => (x.port === '' ? { ...x, port: first.key, portName: first.name } : x));
+  }, [first?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!editing) return undefined;
     const onKey = (ev: KeyboardEvent) => {
@@ -205,9 +134,6 @@ export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; l
   const e: LoggerEntry = draft.entry;
   const spec = e.spec;
   const set = (fn: (s: LoggerSpec) => LoggerSpec) => lo.setDraft((x) => ({ ...x, spec: fn(x.spec) }));
-  const capPattern = spec.captures?.[0]?.kind === 'regex' ? spec.captures[0].pattern : '';
-  const names = groupNames(capPattern);
-  const units = unitsOf(spec);
   const steps = spec.rule?.steps ?? [];
   const setSteps = (next: RuleStep[]) => set((x) => ({ ...x, rule: { ...x.rule, steps: next } }));
   const changed = draft.isNew || JSON.stringify(e) !== draft.base;
@@ -275,9 +201,7 @@ export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; l
             <input type="text" value={spec.name} maxLength={60} onChange={(ev) => set((x) => ({ ...x, name: ev.target.value }))} data-testid="serial-le-name" />
           </Field>
           <p className={ins.hint} data-testid="serial-le-filename">{t('serialLoggers.ed.fileName', { file: fileName(name, Date.now(), LOCAL_ZONE, spec.format) })}</p>
-          <Field label={t('serialLoggers.ed.port')}>
-            <span className={ins.readout} data-testid="serial-le-port">{portLabel(t, e)}</span>
-          </Field>
+          <PortField t={t} lo={lo} e={e} choices={choices} ask={draft.ask} isNew={draft.isNew} />
           <Field label={t('serialLoggers.ed.colour')}>
             <ColorSwatchPicker value={e.colour} ariaLabel={t('serialLoggers.colour', { name: spec.name })} onChange={(hex) => (draft.isNew ? lo.setDraft((x) => ({ ...x, colour: hex.toLowerCase() })) : lo.setColour(e.id, hex))} testId="serial-le-colour" />
           </Field>
@@ -305,19 +229,7 @@ export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; l
 
         {spec.format !== 'raw' && (
           <Section title={t('serialLoggers.ed.secCapture')} testId="serial-le-capture">
-            <Field label={t('serialLoggers.ed.pattern')}>
-              <input type="text" value={capPattern} spellCheck={false} placeholder={t('serialLoggers.ed.patternPh')} onChange={(ev) => set((x) => withPattern(x, ev.target.value, unitsOf(x)))} data-testid="serial-le-pattern" />
-            </Field>
-            {names.length === 0 ? (
-              <p className={ins.hint}>{t(capPattern ? 'serialLoggers.ed.noGroups' : 'serialLoggers.ed.noCapture')}</p>
-            ) : (
-              names.map((n) => (
-                <Field key={n} label={t('serialLoggers.ed.column', { name: n })}>
-                  <input type="text" value={units[n] ?? ''} maxLength={16} placeholder={t('serialLoggers.ed.unit')} onChange={(ev) => set((x) => withPattern(x, capPattern, { ...unitsOf(x), [n]: ev.target.value.trim() }))} data-testid="serial-le-unit" />
-                  {pin?.(n) /* S5c3: the column's pin to the values strip */}
-                </Field>
-              ))
-            )}
+            <CapturesSection t={t} spec={spec} set={set} preview={lo.preview} colour={e.colour} pin={pin} />
           </Section>
         )}
 
@@ -382,7 +294,7 @@ export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; l
         </Section>
 
         <Section title={t('serialLoggers.ed.secPreview')} testId="serial-le-preview-sec">
-          <PreviewView t={t} p={lo.preview} format={spec.format} colour={e.colour} />
+          <PreviewView t={t} p={lo.preview} spec={spec} colour={e.colour} />
         </Section>
       </div>
     </aside>
@@ -429,4 +341,46 @@ function GateValue({ t, g, onChange }: { t: TFunc; g: StartSpec | StopSpec; onCh
     );
   }
   return null;
+}
+
+const GROUPS: readonly PortGroup[] = ['other', 'open', 'kept', 'example'];
+
+/**
+ * U2b (R14, R15, D395, D398, D399): the logger's port. A new logger is made for the port chosen here (open or not: it
+ * waits for it); for a saved one the choice is applied with Apply as one undo entry that moves it, and while it runs
+ * the editor says first that its file closes and a new one starts on the new port.
+ */
+function PortField({ t, lo, e, choices, ask, isNew }: { t: TFunc; lo: Loggers; e: LoggerEntry; choices: ReturnType<typeof portChoices>; ask?: 'new' | 'record'; isNew: boolean }) {
+  const saved = isNew ? undefined : lo.list.find((x) => x.id === e.id);
+  const open = !!lo.sourceFor(e);
+  const label = e.port ? portLabel(t, e) : '';
+  const moving = !!saved && saved.port !== e.port;
+  const runs = moving && saved.on && !!lo.sourceFor(saved) && lo.live.infos.get(e.id)?.state !== 'stopped';
+  return (
+    <>
+      <Field label={t('serialLoggers.ed.port')}>
+        <select value={e.port} autoFocus={!!ask} onChange={(ev) => {
+          const c = choices.find((x) => x.key === ev.target.value);
+          if (c) lo.setDraft((x) => ({ ...x, port: c.key, portName: c.name }));
+        }} data-testid="serial-le-port">
+          {GROUPS.map((g) => {
+            const list = choices.filter((c) => c.group === g);
+            return list.length === 0 ? null : (
+              <optgroup key={g} label={t(`serialLoggers.ed.portGroup.${g}`)}>
+                {list.map((c) => <option key={c.key} value={c.key}>{c.key.startsWith('device:') ? t(`serial.dev.${c.key.slice(7)}`) : c.name}</option>)}
+              </optgroup>
+            );
+          })}
+        </select>
+      </Field>
+      {ask && <p className={ins.hint} role="note" data-testid="serial-le-ask">{t(ask === 'record' ? 'serialLoggers.ed.askRecord' : 'serialLoggers.ed.askNew')}</p>}
+      {isNew && e.port && !open && <p className={ins.hint} data-testid="serial-le-waits">{t('serialLoggers.ed.waits', { port: label })}</p>}
+      {moving && (
+        <p className={ins.hint} role="note" data-testid="serial-le-move" data-running={runs ? '' : undefined}>
+          {t(runs ? 'serialLoggers.ed.moveRunning' : 'serialLoggers.ed.move', { port: label })}
+          {open ? '' : ` ${t('serialLoggers.ed.moveWaits', { port: label })}`}
+        </p>
+      )}
+    </>
+  );
 }

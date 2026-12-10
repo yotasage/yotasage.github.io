@@ -4,7 +4,7 @@
 // CSV sample of the captures. Its regexes are tried first in S4c's trial worker (D45, D113: `trialPatterns`), so a
 // runaway one never runs here. Framework-free.
 
-import { capturesOf, regexGroups } from '../logger/capture';
+import { capturesOf, createCapture, regexGroups, type Capture } from '../logger/capture';
 import { LoggerSet, type Logger, type LoggerSpec } from '../logger/logger';
 import { MemorySink } from '../logger/sink';
 import { Rule, type PatternSpec } from '../logger/rule';
@@ -38,6 +38,14 @@ export interface MarkedLine {
   groups: { name: string; start: number; end: number }[];
 }
 
+/** U2b (D396): one capture's part of the preview: how many of the lines the rule took it matched, the last of them
+ * marked with its own groups, and, for a values capture without names, the names its first line gave. */
+export interface CapturePreview {
+  matched: number;
+  marked: MarkedLine[];
+  learned?: string[];
+}
+
 /** The preview's marked lines: how many of the last, and how much of each line. */
 export const MARK_LINES = 6;
 export const MARK_CHARS = 240;
@@ -57,6 +65,8 @@ export interface LoggerPreview {
   ranges: ValueRange[];
   /** S6c1 (D282): the last lines with what the rule takes and the capture's match and groups marked. */
   marked: MarkedLine[];
+  /** U2b (R19, D367, D396): per capture, the lines it matched and the last of them with its groups marked. */
+  caps: CapturePreview[];
   /** The engine refused the spec (a bad column, a regex the trial let through as untried). */
   error?: string;
 }
@@ -134,7 +144,7 @@ export function previewLogger(spec: LoggerSpec, lines: readonly PreviewLine[], o
   const start = !base.start || base.start.kind === 'manual' || base.start.kind === 'at' ? { kind: 'now' as const } : base.start;
   const stop = base.stop?.kind === 'at' ? undefined : base.stop;
   const own: LoggerSpec = { ...base, rule: { steps: base.rule?.steps }, start, stop, save: true };
-  const out: LoggerPreview = { given: lines.length, lines: 0, records: 0, unmatched: 0, file: '', head: [], columns: [], rows: [], ranges: [], marked: [] };
+  const out: LoggerPreview = { given: lines.length, lines: 0, records: 0, unmatched: 0, file: '', head: [], columns: [], rows: [], ranges: [], marked: [], caps: [] };
   let lg: Logger;
   let twin: Logger;
   try {
@@ -145,6 +155,7 @@ export function previewLogger(spec: LoggerSpec, lines: readonly PreviewLine[], o
     return out;
   }
   out.marked = markLines(spec, lines, o.marked ?? MARK_LINES);
+  out.caps = previewCaptures(spec, lines);
   const store = new LineStore({ lines: lines.length + 16 });
   for (const l of lines) store.appendText(l.text, l.time, l.flags);
   set.lines(store, store.first, store.end);
@@ -227,5 +238,46 @@ export function markLines(spec: LoggerSpec, lines: readonly PreviewLine[], n = M
       }
     }
     return m;
+  });
+}
+
+/** Lines a capture's row shows (U2b). */
+export const CAPTURE_LINES = 3;
+
+/**
+ * U2b (R19, D396): each capture on its own over the lines the rule takes: how many it matched and the last `n` of them
+ * marked with that capture's groups only (`markLines(…, only)`), so a capture whose kind of line is rare still shows
+ * its own lines. A values capture without names reports the names its first matching line gave (`learned`). The
+ * regexes were tried in the trial worker first, as for the rest of the preview.
+ */
+export function previewCaptures(spec: LoggerSpec, lines: readonly PreviewLine[], n = CAPTURE_LINES): CapturePreview[] {
+  const specs = capturesOf(spec);
+  if (specs.length === 0) return [];
+  let rule: Rule;
+  try {
+    rule = new Rule({ steps: spec.rule?.steps });
+  } catch {
+    return specs.map(() => ({ matched: 0, marked: [] }));
+  }
+  const taken = lines.filter((l) => l.text !== '' && rule.test(l.text));
+  return specs.map((c, k): CapturePreview => {
+    if (c.kind === 'regex' && !c.pattern) return { matched: 0, marked: [] };
+    let cap: Capture;
+    try {
+      cap = createCapture(c);
+    } catch {
+      return { matched: 0, marked: [] };
+    }
+    const hits: PreviewLine[] = [];
+    let matched = 0;
+    for (const l of taken) {
+      if (!cap.exec(l.text)) continue;
+      matched++;
+      hits.push(l);
+      if (hits.length > n) hits.shift();
+    }
+    const out: CapturePreview = { matched, marked: markLines(spec, hits, n, k) };
+    if (c.kind === 'values' && !c.names?.length && cap.columns.length > 0) out.learned = cap.columns.map((x) => x.name);
+    return out;
   });
 }

@@ -10,7 +10,7 @@ import type { JournalEntry } from '../../lib/serial/logger/journal';
 import type { LoggerSpec } from '../../lib/serial/logger/logger';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import {
-  cleanSpec, effectiveDest, newLoggerId, nextColour, placedSpec, planLoggers, recordEntry, suggestedEntry, uniqueName, type LoggerDest, type LoggerEntry, type Placed, type PortRef,
+  cleanSpec, effectiveDest, moveLogger, newLoggerId, nextColour, placedSpec, planLoggers, recordEntry, suggestedEntry, uniqueName, type LoggerDest, type LoggerEntry, type Placed, type PortRef,
 } from '../../lib/serial/page/loggers';
 import { unsavedLines } from '../../lib/serial/page/logs';
 import type { LoggerPreview, PreviewLine } from '../../lib/serial/page/loggerPreview';
@@ -69,7 +69,13 @@ export interface Draft {
   base: string;
   /** S5c3 (D166): capture columns this new logger pins to the values strip when it is saved. */
   pin?: string[];
+  /** U2b (R14, D397, D398): made with no port shown (New logger, Record): the editor picks the first port it lists and
+   * asks the visitor to check it; `record` says it was Record. */
+  ask?: 'new' | 'record';
 }
+
+/** U2b: a draft's port before the editor has chosen one (no port shown, D397). */
+const NO_PORT: PortRef = { key: '', name: '' };
 
 /** Live data of the panel, outside React's tree (a batch can bring logger counters every frame). */
 export class LoggerLive {
@@ -305,8 +311,8 @@ export function useLoggers(d: LoggersDeps) {
   const setColour = useCallback((id: string, hex: string) => put(id, { colour: hex.toLowerCase() }, tRef.current('serialLoggers.undo.colour', { name: nameOf(id) })), [put]);
 
   // --- the editor -------------------------------------------------------------------------------------------------------
-  const openDraft = useCallback((entry: LoggerEntry, isNew: boolean, pin?: string[]) => {
-    setDraftState({ entry, isNew, base: isNew ? '' : JSON.stringify(entry), ...(pin ? { pin } : {}) });
+  const openDraft = useCallback((entry: LoggerEntry, isNew: boolean, pin?: string[], ask?: Draft['ask']) => {
+    setDraftState({ entry, isNew, base: isNew ? '' : JSON.stringify(entry), ...(pin ? { pin } : {}), ...(ask ? { ask } : {}) });
     setPreview({ kind: 'idle' });
     openInspector();
     // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
@@ -409,7 +415,7 @@ export function useLoggers(d: LoggersDeps) {
   }, [draftSpec, draftPort, draft !== null, linesOf]);
 
   /** Saving is allowed once the trial passed (or could not run) and the engine took the spec (D156). */
-  const canSave = !!draft && draft.entry.spec.name.trim() !== '' && (preview.kind === 'ok' || preview.kind === 'nolines');
+  const canSave = !!draft && draft.entry.spec.name.trim() !== '' && draft.entry.port !== '' && (preview.kind === 'ok' || preview.kind === 'nolines');
 
   const saveDraft = useCallback((startIt: boolean) => {
     if (!draft || !canSave) return false;
@@ -429,8 +435,14 @@ export function useLoggers(d: LoggersDeps) {
       if (draft.pin?.length) pinned.current?.(entry, draft.pin); // S5c3: its tiles join this undo entry (D166)
       setDraftState({ entry, isNew: false, base: JSON.stringify(entry) });
     } else {
-      const saved = { ...e, on: all.find((x) => x.id === e.id)?.on ?? e.on };
-      commit(all.map((x) => (x.id === e.id ? saved : x)), tRef.current('serialLoggers.undo.edit', { name }));
+      // U2b (R15, D364, D399): a new port is moveLogger's change with the edit on top, still one undo entry
+      const old = all.find((x) => x.id === e.id);
+      const moved = old && old.port !== e.port ? moveLogger(all, e.id, { key: e.port, name: e.portName }) : null;
+      const base = moved ?? all;
+      const at = base.find((x) => x.id === e.id);
+      const { history: _h, ...rest } = e;
+      const saved: LoggerEntry = { ...(moved ? rest : e), on: at?.on ?? e.on };
+      commit(base.map((x) => (x.id === e.id ? saved : x)), tRef.current(moved ? 'serialLoggers.undo.move' : 'serialLoggers.undo.edit', { name, port: e.portName }));
       setDraftState({ entry: saved, isNew: false, base: JSON.stringify(saved) });
     }
     return true;
@@ -462,8 +474,13 @@ export function useLoggers(d: LoggersDeps) {
 
   const record = useCallback((withShown: boolean) => {
     const port = portOf(active);
-    if (!port || isFile(active)) return null;
+    if (isFile(active)) return null;
     const all = listRef.current;
+    if (!port) {
+      // U2b (R14, D398): no port shown: Record opens its logger in the editor, which asks which port
+      openDraft(recordEntry(all, NO_PORT, nextColour(all, PALETTE), false), true, undefined, 'record');
+      return null;
+    }
     const e = recordEntry(all, port, nextColour(all, PALETTE), withShown);
     commit([...all, e], tRef.current(withShown ? 'serialLoggers.undo.recordShown' : 'serialLoggers.undo.record', { name: e.spec.name, port: port.name }));
     openDraft(e, false);
@@ -471,10 +488,10 @@ export function useLoggers(d: LoggersDeps) {
   }, [active, commit, isFile, openDraft, portOf]);
 
   const newLogger = useCallback(() => {
-    const port = portOf(active);
-    if (!port) return;
+    // U2b (R14, D397): with no port shown the editor picks one and asks
+    const port = portOf(active) ?? NO_PORT;
     const all = listRef.current;
-    openDraft({ id: newLoggerId(all), port: port.key, portName: port.name, spec: { name: uniqueName(all, 'log'), format: 'text' }, on: true, colour: nextColour(all, PALETTE), dest: 'browser' }, true);
+    openDraft({ id: newLoggerId(all), port: port.key, portName: port.name, spec: { name: uniqueName(all, 'log'), format: 'text' }, on: true, colour: nextColour(all, PALETTE), dest: 'browser' }, true, undefined, port.key ? undefined : 'new');
   }, [active, openDraft, portOf]);
 
   /** A logger of the port shown from a spec (session files and links in S5e and S5d check theirs first, D106). */
@@ -493,12 +510,13 @@ export function useLoggers(d: LoggersDeps) {
     return s ? { id: s.id, state: states[s.id] ?? 'closed' } : null;
   }, [sources, states]);
 
+  const profiles = settings.ports.list;
   const api = useMemo(() => ({
-    list, live, draft, preview, canSave, refusals, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour,
+    sources, profiles, list, live, draft, preview, canSave, refusals, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour,
     logValue, record, isFile, addSpec, sourceFor, placedKey: (id: string) => placed.current.get(id)?.key ?? null,
     logs, setDest, asking, cancelRemove,
     pinned, setPins,
-  }), [setPins, list, live, draft, preview, canSave, refusals, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour, logValue, record, isFile, addSpec, sourceFor, logs, setDest, asking, cancelRemove]);
+  }), [sources, profiles, setPins, list, live, draft, preview, canSave, refusals, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour, logValue, record, isFile, addSpec, sourceFor, logs, setDest, asking, cancelRemove]);
 
   // The harness's handle (S5c1's terminal sends picks through onLogValue; until then the harness calls logValue here).
   const apiRef = useRef(api);
