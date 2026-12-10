@@ -24,6 +24,11 @@ next step. The owner's dev server on 3000 is up (it restarted itself once during
   changed no plotter file and the plan W4d–W6; tell -49 that W4d–W5c changed none either.
 - **Open with the owner:** as in your hand-over below (push `main`, merge `inl-dnl-2`, R24, P0's Q1–Q5, the
   Breadboard reminder from 2026-12-14).
+- **Pushed and live (2026-12-10, -9b):** `inl-dnl-2` and `serial-monitor` (coordinator `yotasage-github-io-af`) were
+  merged into `main` and pushed after both coordinators agreed; GitHub Pages deployed `8ff1ea7c` (run 48537120895).
+  The first pushes failed CI's unit tests only: the INL goldens (local-time clock labels: the runner now sets
+  `TZ=Europe/Oslo`; V8 12's `Math.pow(10, -4)`: `ticks.ts` uses `exp10`, agreed by -28) and two serial trial tests on
+  Node 22 (fixed by -af). Node 22 is installed with nvm to reproduce CI (CLAUDE.md). FFT's coordinator is now -49.
 - Page agents ran 170–265k tokens against 60–130k briefs this round.
 - **Taken over by `yotasage-github-io-9b`** (2026-12-10, 08:3x): state confirmed at `8713d7dd`; W5d written into
   milestones-5.md and plan.md (`1202bdee`: one copy of the recent logs, in the Data tab when it is on screen, else in
