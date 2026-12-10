@@ -6,3 +6,4 @@ out/
 .build-golden/
 .build-py/
 .build-theoryfig/
+.build-tex/
