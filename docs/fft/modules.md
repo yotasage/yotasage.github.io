@@ -264,7 +264,8 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   [plot/figureLabels.ts](../../lib/fft/plot/figureLabels.ts) (5.9: `placeMarkerLabels`, P12: callouts without
   overlap or clipping, clear of the floors' labels (stacked by the plotter's `stackLabel`, U7c), the legend and the curve where they can; hidden when no place is
   free; U8c-1 (D42): `LabelFrame.moved` (the view's `labels`) placed first at their offset, `clampBox` by EDGE 4,
-  never hidden, `leaderDash: false`; the automatic ones clear of them with `leaderDash: true`), [plot/figureCheck.ts](../../lib/fft/plot/figureCheck.ts) (U2a-3b: `figureSummary(built)` (axes, each
+  never hidden, `leaderDash: false`; the automatic ones clear of them with `leaderDash: true`; E1a: `CAPTION_PX`,
+  `calloutPx(floor)`, `measureAtFloor`), [plot/figureCheck.ts](../../lib/fft/plot/figureCheck.ts) (U2a-3b: `figureSummary(built)` (axes, each
   series' length, ends, sums and range, markers, floors, spans, legend) and `compareSummary(built, want)` per aspect
   within 1e-9 relative, against fixed values taken at 36a450f where the builder matched the old engine:
   `plot/figure.golden.json` for `figure.test.ts` (25 views; `FFT_FIG_GOLDEN=write` writes it), the harness's
@@ -286,7 +287,7 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   factors from the plotter's `wheel.ts`. Test `view.test.ts` (U5b-1: the locks inside and outside the cones, the slop, log X).
 - [plot/scene.ts](../../lib/fft/plot/scene.ts) (7.4, U2a-3a, [notes-U2a-3a.md](notes-U2a-3a.md)): the page's lazy
   chunk (`await import` through `components/Fft/useScene.ts`): X2b-1b: `fitYLim(scene, x)` (key Y: the shown traces'
-  range on the moved Y axis over `x`, padded by the plotter's `AUTO_Y_PAD` on a linear axis); `sceneFigure(result, view, words, w, h, style, area)` →
+  range on the moved Y axis over `x`, padded by the plotter's `AUTO_Y_PAD` on a linear axis); `sceneFigure(result, view, words, w, h, style, area, opts?)` (E1a: `SceneOptions.textSize`) →
   `FftScene` (the figure with its labels placed in the plotter layout's plot area, built again once when that area
   differs from `area`; `layout`, `plot`, `sub`), `drawScene(ctx, scene, w, h, dpr, shade)` (`canvasFigure` with the
   layout, drawn with the overlay's items as exports show them: the markers and their callouts), re-exports `plotStyle`,
@@ -338,14 +339,13 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   with its shown colour, dashed or not and shown or hidden; the theme's legend background, border and ink; U7b,
   BL313: `notes`, the band the horizontal reference lines' labels take at the plot's right, placed as the plotter's
   display list places them, stacked by its `stackLabel` since U7c (BL317), which PlotLegend's first place keeps clear of).
-- [plot/figureExport.ts](../../lib/fft/plot/figureExport.ts) (U2a-3b): the figure exports, loaded with `await import`
-  at the first save: `exportLook(theme)` ('auto' as MPL Grid), `exportFigureOf(result, view, words, theme)` (the
-  figure through `sceneFigure` at `EXPORT_W` × `EXPORT_H` = 960 × 720 figure units, labels placed in that plot area;
-  U7g `legendClearOfNotes`: the legend moved clear of the reference lines' labels by the page's rule, test
-  `exportLegend.test.ts`),
-  `figureFileSteps(fig, fmt, base)` (the plotter's `exportJob`: PNG 300 dpi, SVG, PDF, TikZ, the matplotlib ZIP as
-  `<base>_matplotlib.zip`), `runSliced(steps, 8)` (on the page, a message turn whenever a slice ran 8 ms),
-  `exportFigureFile(…, fmt, base)` → `{ blob, filename }`.
+- [plot/figureExport.ts](../../lib/fft/plot/figureExport.ts) (U2a-3b; E1a, [notes-E1a.md](notes-E1a.md)): the figure
+  exports, loaded at the first save: `exportLook(theme)`, `exportLayout(setup)` (the plotter's `setupLayout` at 4:3),
+  `exportFigureOf(result, view, words, theme, layout?)` (`sceneFigure` at the layout's units, Default 960 × 720, with
+  its `textSize`; U7g `legendClearOfNotes`, test `exportLegend.test.ts`), `figureExportOpts(fig, setup?)`,
+  `figureFileSteps(fig, fmt, base, setup?)` (`exportJob`: PNG, SVG, PDF, TikZ, `_matplotlib.zip`, `_bundle.zip`),
+  `figurePreviewSteps(fig, setup, scale)`, `runSliced(steps, 8)`, `exportFigureFile(…, base, setup?)`. Test
+  `figureExport.test.ts`.
 
 ### export/, state/, worker/
 

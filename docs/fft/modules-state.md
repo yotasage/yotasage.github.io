@@ -6,6 +6,12 @@ the part you need here rather than the code.
 
 ## lib/fft/export/, state/, worker/
 
+- [export/caption.ts](../../lib/fft/export/caption.ts) (3.0, E1a, P17, D24, [notes-E1a.md](notes-E1a.md)): the figure's
+  conditions caption: `captionLines(result, view, t)` (`conditionsLines` with the window line extended by ENBW in bins
+  and Hz, `fft.cond.windowEnbw`; on the Spectrum the Y scale, `fft.cap.yTone|yNoise|yDensity`, and the compared
+  datasets, `fft.cap.compare`), `captionText` (one paragraph), `enbwHz`. Words EN and NB in
+  `lib/ui/i18n/fftExport.ts`, registered by `lib/ui/i18nRegister/fftExport.ts`, which only the Export dialog's chunk
+  will import (E1d). Test `caption.test.ts`.
 - [export/escape.ts](../../lib/fft/export/escape.ts) (U2a-3b, from the old plot/exporters.ts): `escapeXml`,
   `escapeLatex` (the results' LaTeX), `sanitizeCsvCell`, `pyStringLiteral`.
 - [export/results.ts](../../lib/fft/export/results.ts) (8.6; U7h-2: on two tones the CSV's `Product` rows by name, "2f1 − f2", with

@@ -28,6 +28,7 @@ export { pinnedAt, pinnedPlaces, PIN_HIT_PX, type PinnedPlace } from './pinMarks
 // U8c (D42): the callouts' boxes for the page's drag (./labelMarks), part of this chunk.
 export { dragLabel, labelAt, labelGrip, labelPlaces, labelsText, LABEL_HIT_PX, type LabelGrip, type LabelHost, type LabelPlace } from './labelMarks';
 import { captionMeasure } from './labelMarks';
+import { measureAtFloor } from './figureLabels';
 // U8d-1: the callouts' edits (off the first load), for Show ▾ and the Markers tab through `loadScene`.
 export { labelEdit } from '../state/labelEdits';
 // U8d (D43): the notes' places for the page's tools (./noteMarks) and their edits (lib/fft/state/notes.ts), in this chunk.
@@ -57,9 +58,21 @@ const measure = captionMeasure;
 
 const analogOf = (layout: PlotLayout): SubplotRect => layout.subplots.find((s) => s.kind === 'analog') ?? layout.subplots[0];
 
-function frame(result: AnalysisResult, view: FftView, words: FigureWords, width: number, height: number, style: PlotThemeChoice, plot: PlotArea) {
-  const built = buildFftFigure(result, view, words, { measure, plot });
+/** E1a: how an export's scene is laid out. */
+export interface SceneOptions {
+  /**
+   * A publication preset's text size (figure units, lib/plotter/exportPresets.ts `setupLayout`): the figure's
+   * `fontSize` is `textSize + 0.5` (as the plotter's exporter sets it, so the layout and the plot area are the ones
+   * drawn) and the callouts are measured at it (the exporter raises smaller text to it, CP3).
+   */
+  textSize?: number;
+}
+
+function frame(result: AnalysisResult, view: FftView, words: FigureWords, width: number, height: number, style: PlotThemeChoice, plot: PlotArea, opts?: SceneOptions) {
+  const tx = opts?.textSize;
+  const built = buildFftFigure(result, view, words, { measure: tx !== undefined ? measureAtFloor(measure, tx) : measure, plot });
   built.figure.theme = style;
+  if (tx !== undefined) built.figure.fontSize = tx + 0.5;
   const layout = computePlotLayout(built.traces, built.figure, width, height, built.cursors);
   return { built, layout, sub: analogOf(layout) };
 }
@@ -67,7 +80,7 @@ function frame(result: AnalysisResult, view: FftView, words: FigureWords, width:
 /**
  * The figure of `result` as `view` shows it on a `width` × `height` canvas. The labels are placed in `guess` (the
  * last plot area) first; when the layout's plot area differs, the figure is built once more for it (a cached build
- * costs about 0.04 ms, notes-U2a-2.md).
+ * costs about 0.04 ms, notes-U2a-2.md). E1a: `opts` lays an export out at a preset's text size.
  */
 export function sceneFigure(
   result: AnalysisResult,
@@ -77,12 +90,13 @@ export function sceneFigure(
   height: number,
   style: PlotThemeChoice,
   guess: PlotArea | null,
+  opts?: SceneOptions,
 ): FftScene {
   let plot = guess ?? { width: Math.max(80, width - 110), height: Math.max(60, height - 90) };
-  let f = frame(result, view, words, width, height, style, plot);
+  let f = frame(result, view, words, width, height, style, plot, opts);
   if (f.sub && (Math.abs(f.sub.width - plot.width) > 0.5 || Math.abs(f.sub.height - plot.height) > 0.5)) {
     plot = { width: f.sub.width, height: f.sub.height };
-    f = frame(result, view, words, width, height, style, plot);
+    f = frame(result, view, words, width, height, style, plot, opts);
   }
   return { ...f.built, layout: f.layout, plot, sub: f.sub };
 }

@@ -5,13 +5,27 @@
 // priority order; a callout with no free place is hidden (its pin stays; the tables and the hover still read it).
 // U8c (D42): the callouts the visitor moved are placed first, at their offset from the pin clamped inside the plot and
 // never hidden, with a solid leader (`leaderDash: false`); the automatic ones keep clear of them, their leaders dashed.
+// E1a: at a publication preset the exporter raises every text below the preset's size to it (CP3), so the callouts
+// are measured at `calloutPx(floor)` (`measureAtFloor`, given to the figure by ./scene): their boxes are the ones drawn.
 // Framework-free: the text measure comes from the caller.
 
 import { formatEng, type PlotMarker, type RefLineItem, type ResolvedTrace } from '../../plotter/types';
 import { traceWindowY } from '../../plotter/traceData';
 import { stackLabel } from '../../plotter/scene/displayPlot';
 
-const CAPTION_PX = 10.5;
+/** The callouts' caption size (px, figure units): the plotter's marker caption font. */
+export const CAPTION_PX = 10.5;
+
+/** E1a: the size a callout's caption is drawn at with a text floor (a preset's text size, CP3), else CAPTION_PX. */
+export const calloutPx = (floor?: number): number => (floor !== undefined && floor > CAPTION_PX ? floor : CAPTION_PX);
+
+/**
+ * E1a: `measure` that measures every size below `floor` at `floor` (the plotter's `flooredMeasure` for the callouts,
+ * the reference lines' labels and the legend this module keeps clear of), so places are chosen for the raised text.
+ */
+export function measureAtFloor(measure: (text: string, px: number) => number, floor: number | undefined): (text: string, px: number) => number {
+  return floor === undefined ? measure : (text, px) => measure(text, px < floor ? floor : px);
+}
 const BOX_H = 20;
 const EDGE = 4;
 const GAP = 3;
