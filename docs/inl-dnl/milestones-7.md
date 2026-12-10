@@ -8,8 +8,9 @@ Part 7 of [milestones.md](milestones.md) (L0–L15 and R1; the rules for every s
 The owner asked on 2026-12-10 for R28: an **Export** tab beside Analyser and Theory, with a preview, customisation and
 presets, SVG, PNG, JPG, PDF, Python and TikZ, where the visitor chooses which plot and data to work with, independent
 of the Analyser; today's exports move out of the Analyser ([plan.md](plan.md); it answers R24). The research is in
-[notes-E0.md](notes-E0.md), the decisions D80–D95 in [decisions-2.md](decisions-2.md), backlog BL485–BL495. Branch
-`inl-dnl-3`.
+[notes-E0.md](notes-E0.md), the decisions D80–D95 in [decisions-3.md](decisions-3.md), backlog BL485–BL495. Branch
+`inl-dnl-export` in the worktree `E:/repos/yotasage-inl-export` (harness port 3029), merged into `inl-dnl-3` by the
+coordinator.
 
 Rules for the phase: **no plotter file changes** (D95): the plotter's presets, setup fields, inspector parts, escapes,
 fonts and scene writers are imported unchanged; a step that finds it needs one stops and reports, and the coordinator
