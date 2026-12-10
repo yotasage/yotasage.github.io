@@ -236,3 +236,9 @@ narrowed on fft (type only).
   `aria-keyshortcuts` from the table (`keyAttrs`, `useMac`; Undo/Redo keep their step tooltips, keys in the attribute
   only). npm test 1182, check 488 PASS 1 XFAIL, ui whole 584 PASS 0 FAIL, verify passed; coordinator's perf (3 runs):
   **B-JS 246.5 kB**, B-OPEN-WAV 1.13 s, B-START 401 ms, all PASS. ~315k tokens (three area runs).
+- 2026-12-10: **X2b-2** done (`154fe4c1`, [notes-X2b-2.md](notes-X2b-2.md)): the lazy KeySheet (`?` registered in
+  FftShell, 44 rows, 8 groups, EN/NB) and its toolbar button (Undo, Redo and it in one `.endGroup` 1 px apart, as the
+  plotter's, so the Spectrum toolbar keeps one row at 1280; also in the phone's More), the palette's group from the lazy
+  fftCommands.ts through `runKey` and an `FftCommandPage` context (never import components/Fft there: it split the first
+  load). npm test 1182, check 488 PASS 1 XFAIL (coordinator rerun), ui whole 592 PASS 0 FAIL, verify passed, B-JS
+  247.6 kB; ~275k tokens. **X2b done.** Next X2c.
