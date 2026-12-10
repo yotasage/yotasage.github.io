@@ -201,7 +201,8 @@ export async function studioNarrow(browser, base, h, files, label) {
     await p.screenshot({ path: h.join(h.OUT, 'ui-studio-phone.png') });
   }
   // V6a, W1 (D57): the chart strip at phone width on the INL chart: one line that scrolls sideways (tabs, More ▾, Show ▾),
-  // its note hidden; the view tools on the toolbar's second line, every one on screen; Show ▾ and Traces ▾ open on screen.
+  // its note hidden; the view tools on the toolbar's second line, every one on screen; Show ▾ opens on screen and (W5b) the
+  // Traces button opens the Data sheet at Traces.
   await p.evaluate(() => document.querySelector('[data-testid=inl-sheet-right]')?.click());
   await p.waitForTimeout(200);
   await p.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click());
@@ -211,6 +212,17 @@ export async function studioNarrow(browser, base, h, files, label) {
   const pops = {};
   for (const id of ['inl-chart-show', 'inl-chart-traces']) {
     await p.click(`[data-testid=${id}]`);
+    if (id === 'inl-chart-traces') {
+      // W5b (D60): on a phone the Traces button opens the Data sheet at Traces, the tab focused and its list on screen.
+      pops[id] = await p.waitForFunction(() => {
+        const el = document.querySelector('[data-testid=inl-left-panel-traces]:not([hidden]) [data-testid=inl-traces-list]');
+        const b = el?.getBoundingClientRect();
+        return document.querySelector('[data-testid=inl-sheet-left]')?.getAttribute('aria-expanded') === 'true' && document.activeElement?.getAttribute('data-testid') === 'inl-left-tab-traces' && !!b && b.width > 0 && b.left >= -0.5 && b.right <= innerWidth + 0.5;
+      }, null, { timeout: 6000 }).then(() => true, () => false);
+      await p.evaluate(() => document.querySelector('[data-testid=inl-sheet-left]')?.click());
+      await p.waitForTimeout(250);
+      continue;
+    }
     pops[id] = await p.evaluate((id) => {
       const el = document.querySelector(`[data-testid=${id}-pop]`);
       const b = el?.getBoundingClientRect();
@@ -220,7 +232,7 @@ export async function studioNarrow(browser, base, h, files, label) {
     await p.waitForTimeout(150);
   }
   ok(!!sr && sr.out.length === 0 && sr.scrolls && sr.h <= 34 && sr.tabsIn && sr.line === 'inl-toolbar-view' && sr.toolsOut.length === 0 && sr.show && sr.traces && sr.notes && sr.fit && Object.values(pops).every(Boolean),
-    `${label} 390×844: the chart strip one line scrolling sideways, the view tools all on screen in the toolbar's second line (W1), and Show ▾ and Traces ▾ open on screen`, JSON.stringify({ ...sr, pops }));
+    `${label} 390×844: the chart strip one line scrolling sideways, the view tools all on screen in the toolbar's second line (W1), Show ▾ opens on screen and the Traces button opens the Data sheet at Traces, focused (W5b)`, JSON.stringify({ ...sr, pops }));
   await p.screenshot({ path: h.join(h.OUT, 'v6a-phone-strip.png'), clip: { x: 0, y: 0, width: 390, height: 560 } });
   // V6b: More ▾ on (a chart from it shown) writes in the accent, not the plotter's white accent ink on the light tint;
   // the status note's × in the ink.

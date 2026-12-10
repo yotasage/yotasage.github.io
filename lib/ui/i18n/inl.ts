@@ -40,6 +40,7 @@ export const en = {
   'inl.part.notes': 'the notes',
   'inl.part.theory': 'the theory',
   'inl.part.look': 'the trace’s properties',
+  'inl.part.traces': 'the traces',
   'inl.part.exportMenu': 'the export menu',
   'inl.part.lookDraw': 'the trace looks',
   'inl.part.figExport': 'the figure dialog',

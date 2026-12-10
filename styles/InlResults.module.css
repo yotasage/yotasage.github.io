@@ -811,38 +811,21 @@
   flex: 0 0 auto;
 }
 
-.tracesPop {
+/* W5b (D60): the left panel's Traces tab (TracesRows.tsx), its rows the plotter's (Plotter.module.css). */
+.tracesTab {
   display: flex;
   flex-direction: column;
-  gap: var(--pl-space-1);
-  min-width: 15rem;
+  gap: var(--pl-space-2);
   padding: var(--pl-space-2) var(--pl-space-3);
   font-size: var(--pl-text-s);
   color: var(--pl-ink-2);
-}
-
-.traceRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 8.5rem 28px 28px;
-  align-items: center;
-  gap: var(--pl-space-2);
-}
-
-.traceRow label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--pl-space-1);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .traceSample {
   flex: 0 0 auto;
 }
 
-.traceRow[data-hidden] label {
+.tracesTab [data-hidden] > span {
   color: var(--pl-ink-3);
 }
 

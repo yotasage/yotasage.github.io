@@ -335,7 +335,8 @@ export function setNotes<A extends PlotNote>(p: PlotsState<A>, key: string, list
 
 export type PlotChange =
   | { kind: 'hide' | 'show' | 'colour' | 'ownColour' | 'width' | 'dash' | 'marker' | 'opacity' | 'label' | 'resetTrace'; name: string }
-  | { kind: 'legend' | 'legendAuto' | 'reset' };
+  | { kind: 'solo'; name: string }
+  | { kind: 'legend' | 'legendAuto' | 'reset' | 'allTraces' };
 
 /** The words, as the page's `t`. */
 export type PlotWords = (key: string, vars?: Record<string, string | number>) => string;
@@ -354,6 +355,8 @@ const UNDO_KEYS: Record<PlotChange['kind'], string> = {
   opacity: 'inl.undo.traceOpacity',
   label: 'inl.undo.traceName',
   resetTrace: 'inl.undo.traceReset',
+  solo: 'inl.undo.soloTrace',
+  allTraces: 'inl.undo.allTraces',
 };
 
 /** The undo label of a change ("hide B", "colour of B", "move legend"), in the page's words. */

@@ -5,7 +5,7 @@
  * hands them here with `syncLooks(looks, commit)` after each render, and every change goes back through that `commit`
  * with its undo label (`plotUndoLabel`). A colour being picked shows at once as a preview and is committed once the
  * picking pauses (`COLOUR_MS`) or the picker closes, so dragging the native colour input is one undo entry.
- * The charts publish the traces they drew (`publishTraces`), so Traces ▾ lists those of the chart shown.
+ * The charts publish the traces they drew (`publishTraces`), so the Traces tab lists those of the chart shown.
  */
 import { useSyncExternalStore } from 'react';
 import { hasLook, lookDrawn, type ChartStyle, type ChartTrace, type TraceNames, type TraceStyle } from '../../lib/inl/plot/frame';
@@ -60,7 +60,7 @@ const EMPTY: Readonly<Record<string, TraceStyle>> = Object.freeze({});
 /**
  * V6a: traces hidden until the visitor shows them (kept as `shown` then, plotState.ts' `setHidden(…, byDefault)`): the
  * Sweep's P, N and common mode of an accepted pair (D34: A − B alone at first), whose lanes Overview.tsx makes only when
- * shown, so the legend and Traces ▾ are the one place to show them.
+ * shown, so the legend and the Traces tab are the one place to show them.
  */
 const DEFAULT_HIDDEN: Readonly<Record<string, ReadonlySet<string>>> = { sweep: new Set(['p', 'n', 'cm']) };
 const byDefault = (kind: string, id: string): boolean => !!DEFAULT_HIDDEN[kind]?.has(id);
@@ -179,6 +179,19 @@ export function hideTraces(kind: string, ids: readonly string[], hidden: boolean
   const todo = ids.filter((id) => traceHidden(kind, id) !== hidden);
   if (!todo.length) return;
   send({ kind: hidden ? 'hide' : 'show', name }, (p) => todo.reduce((q, id) => setHidden(q, kind, id, hidden, byDefault(kind, id)), p));
+}
+
+/**
+ * W5b (D60): an Alt-click on a trace's eye in the Traces tab, as the plotter's: only it shown when another of `ids`
+ * shows, else every one shown again; one undo entry ("show only B", "show every trace").
+ */
+export function soloTrace(kind: string, id: string, ids: readonly string[], name: string): void {
+  flushColour();
+  const others = ids.some((q) => q !== id && !traceHidden(kind, q));
+  const want = (q: string): boolean => others && q !== id;
+  const todo = ids.filter((q) => traceHidden(kind, q) !== want(q));
+  if (!todo.length) return;
+  send(others ? { kind: 'solo', name } : { kind: 'allTraces' }, (p) => todo.reduce((q, r) => setHidden(q, kind, r, want(r), byDefault(kind, r)), p));
 }
 
 /** A colour picked for a trace: shown at once, committed when the picking pauses (`now`: at once). */

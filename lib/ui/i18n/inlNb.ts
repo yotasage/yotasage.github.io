@@ -40,6 +40,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.part.theory': 'teorien',
   'inl.part.notes': 'notatene',
   'inl.part.look': 'sporets egenskaper',
+  'inl.part.traces': 'sporene',
   'inl.part.exportMenu': 'eksportmenyen',
   'inl.part.lookDraw': 'sporenes utseende',
   'inl.part.figExport': 'figurdialogen',

@@ -2,7 +2,7 @@
  * W1 (D57): a toolbar menu's button that cannot open on the chart shown, kept in its place disabled with the reason as
  * its tooltip (the plotter's ToolbarMenu has no disabled state, and its files are shared with the FFT): the same
  * classes, icon and caret as ToolbarMenu's button, so nothing moves when it turns on. Used by FigureButton.tsx (no
- * figure in the slot yet) and TracesMenu.tsx (no chart with traces shown).
+ * figure in the slot yet) (W5b: the Traces button, TracesButton.tsx, is a plain button).
  */
 import type { ReactNode } from 'react';
 import tb from '../../styles/PlotterToolbar.module.css';

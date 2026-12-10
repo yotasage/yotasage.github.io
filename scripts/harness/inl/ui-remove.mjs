@@ -111,6 +111,8 @@ export async function areaRemove(browser, base, h) {
     'W5a: the left panel has the tabs Data · Traces (WAI-ARIA, roving tabindex) in the right panel\'s tab look, Data chosen and holding the logs', JSON.stringify(tabs));
   await page.focus('[data-testid=inl-left-tab-data]');
   await page.keyboard.press('ArrowRight');
+  // W5b: the tab's rows are the part `traces`, maybe still loading.
+  await page.waitForSelector('#inl-left-panel-traces:not([hidden]) :is([data-testid=inl-traces-list], [data-testid=inl-traces-none])', { timeout: 8000 }).catch(() => {});
   const tr = await page.evaluate(() => ({
     sel: document.querySelector('[data-testid=inl-left-tab-traces]')?.getAttribute('aria-selected'),
     focus: document.activeElement?.dataset?.testid,

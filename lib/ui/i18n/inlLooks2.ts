@@ -1,5 +1,5 @@
 // P5b (D52): the INL & DNL analyser's trace inspector (the Inspector's section Trace, components/Inl/TraceInspector.tsx),
-// Traces ▾'s rows (TracesRows.tsx) and the legend's colour popover (LegendPopover.tsx), all in the part `look`,
+// the Traces tab's rows (TracesRows.tsx, W5b: the part `traces`) and the legend's colour popover (LegendPopover.tsx), in the parts `look` and `traces`,
 // in English, registered by that part when it first loads (lib/ui/i18nRegister/inlLooks2.ts); Norwegian in
 // inlLooks2Nb.ts, loaded with the analyser's other Norwegian words (lib/ui/i18nRegister/inl.ts).
 export const en = {
@@ -38,4 +38,9 @@ export const en = {
   'inl.looks.props': 'Properties…',
   'inl.looks.propsOf': 'Properties of {name}: colour, line, markers, opacity, name',
   'inl.looks.moreLooks': 'More…',
+  // W5b (D60): the Traces tab's rows.
+  'inl.looks.eyeOf': 'Show or hide {name} (Alt-click: only this one)',
+  'inl.looks.eyeTip': 'Click to show or hide · Alt+click to show only this one',
+  'inl.looks.soloHint': 'Alt+click an eye to show only that trace; again to show them all. A press on a row opens it in the Inspector.',
+  'inl.looks.listOf': 'Traces of {chart}',
 };

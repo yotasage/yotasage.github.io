@@ -470,7 +470,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
             </div>
           )}
           {/* W1 (D57): the plotter's toolbar (PlotStageToolbar.tsx's wrap, bar, groups and end, PlotterToolbar.module.css):
-              [◧] | File ▾ Export ▾ | View | Tools | Traces ▾ export | source ······ | Undo Redo ? headline [◨]. */}
+              [◧] | File ▾ Export ▾ | View | Tools | Traces export | source ······ | Undo Redo ? headline [◨]. */}
           <div className={s.toolbarRow} role="toolbar" aria-label={t('inl.shell.toolbar')} data-testid="inl-toolbar">
             <div className={tb.wrap}>
               <div className={tb.bar}>
@@ -527,7 +527,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
           <main id="main-content" className={s.body}>
             <div className={s.mainRow}>
               <div className={s.left} data-shown={L.leftShown ? '' : undefined} role="region" aria-label={t('inl.shell.left')} data-testid="inl-left">
-                <LeftPanel tab={ltab} onTab={setLtab} phone={phone} head={(tabs) => head('left', tabs)}>
+                <LeftPanel tab={ltab} onTab={setLtab} phone={phone} onShow={() => !L.leftShown && L.toggle('left')} head={(tabs) => head('left', tabs)}>
                   <LogsPanel
                     x={x}
                     selected={selected}

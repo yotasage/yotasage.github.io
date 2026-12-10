@@ -7,7 +7,7 @@
  * moves the legend (shown while dragging, one undo entry when let go). The popover is rendered by the chart beside its
  * box (`popover`, P5b: in the part `look`, LegendPopover.tsx), outside the box's `role=img`, placed over the entry. For the harness the box carries `data-legend`
  * (the box, its corner and each row's id, label, hidden, colour and swatch and name rects, and V6a's `more` row, as JSON).
- * V6a: a legend longer than half its room ends in "+ n more" (BL430), which opens Traces ▾; the chart's hover readout
+ * V6a: a legend longer than half its room ends in "+ n more" (BL430), which opens the left panel's Traces tab (W5b); the chart's hover readout
  * (`readout`) moves under the legend where it would cover it.
  * P5b (D52): a double-click on a name opens the trace in the Inspector's section Trace (a name's single click waits
  * `DBL_MS` for a second, so a double-click never hides and shows it), and the popover's "More…" (`inl-legend-more`) does too.
@@ -20,6 +20,7 @@ import type { ChartStyle, FrameOutput, TraceNames } from '../../lib/inl/plot/fra
 import { chartLegend, draggedPlace, legendHit, legendItems, legendRoom, listWithLegend, onLegend, type Corner, type LegendLayout, type LegendPlace, type Rect } from '../../lib/inl/plot/legend';
 import { usePart } from './lazyPart';
 import { LOOK } from './lookPart';
+import { openTracesTab } from './LeftPanel';
 import { flushColour, hideTrace, legendMeasure, legendMore, moveLegend, openTrace, publishTraces, traceNames, useKindLook } from './plotLooks';
 
 /** P5b: how long a click on a legend name waits for a second one (a double-click opens the trace's properties). */
@@ -202,9 +203,9 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
         return;
       }
       const hit = legendHit(pr.L, p.x, p.y);
-      // V6a (BL430): "+ n more" opens Traces ▾ in the strip, after this press's click is done with.
+      // V6a (BL430): "+ n more" opens the left panel's Traces tab (W5b), after this press's click is done with.
       if (hit?.part === 'more') {
-        window.setTimeout(() => document.querySelector<HTMLButtonElement>('[data-testid=inl-chart-traces]')?.click(), 0);
+        window.setTimeout(openTracesTab, 0);
         return;
       }
       const row = hit && pr.L.rows.find((r) => r.id === hit.id);

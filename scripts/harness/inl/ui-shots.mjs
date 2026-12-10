@@ -8,7 +8,7 @@
 // shots in a grid, each labelled (theme, width, language and the measures), rendered by the same browser and saved as
 // out/v6b-sheet-<n>.png at most 1600 px wide. H3 adds a last sheet: the headline compared with a log and two limits,
 // and its meter view, in Light, Dark and High Contrast at 1440×900 (the meter view also on a phone in Dark). P7 adds
-// sheets 11–19: the Theory tab, the trace inspector (opened on the INL trace from Traces ▾) and the dialog "Figure for
+// sheets 11–19: the Theory tab, the trace inspector (opened on the INL trace from the Traces tab) and the dialog "Figure for
 // publication…" (from Export ▾), each in Light, Dark and High Contrast at 1440×900, 1024×768 and 390×844 in English
 // and Norwegian (one context per theme, size and language, the three views in turn: 54 shots).
 import { chartTab, stripKinds } from './ui-strip.mjs';
@@ -309,7 +309,7 @@ export async function areaShots(browser, base, flags, h) {
   await p7Shots(browser, base, h, files, src, n);
 }
 
-/** P7: the trace inspector open on the INL trace (Traces ▾'s ⋯), in sight; the left panel or Setup sheet opened when needed. */
+/** P7: the trace inspector open on the INL trace (the Traces tab's inspect button, W5b), in sight; the left panel or Setup sheet opened when needed. */
 async function openInspector(page, phone) {
   await page.click('[data-testid=inl-chart-traces]');
   const ok = await page.locator('[data-testid=inl-trace-props-inl]').click({ timeout: 6000 }).then(() => true, () => false);
@@ -363,7 +363,7 @@ async function p7Shots(browser, base, h, files, src, n0) {
         await settle(p);
         // Last, as on a phone it leaves the Setup sheet open.
         const tr = await openInspector(p, phone);
-        ok(tr, `${label}: the trace inspector opens on the INL trace from Traces ▾, in sight`);
+        ok(tr, `${label}: the trace inspector opens on the INL trace from the Traces tab, in sight`);
         await settle(p, 400);
         got[`trace${size.w}`].push(await shoot(h, p, `${label} trace inspector`, { strip: false }));
         ok(o.errors.length === 0, `${label} theory, trace inspector and figure dialog: no page errors`, o.errors.join(' | '));

@@ -10,6 +10,7 @@
 // P6c-1: the Export menu's items (part `exportMenu`) show their wait in the open menu, then take the focus; a look kept
 // from an earlier visit (DNL's bars at 40 % opacity) is drawn in its colour alone while the part `lookDraw` loads, with
 // "Loading the trace looks…" on the status line, and in its look once it is there.
+// W5b: the Traces tab's rows (part `traces`) show their wait in the tab and on the status line, then the rows.
 import { chartTab } from './ui-strip.mjs';
 import { waitBox } from './ui-compare.mjs';
 import { showInspector, toggleSel } from './ui-insp.mjs';
@@ -172,6 +173,18 @@ export async function areaParts(browser, base, flags, h) {
     const fxGone = await loading(page, 'figExport');
     ok(dlg && fxAfter && fxGone.status === '', 'parts: then the dialog with the focus inside and the wait gone', JSON.stringify({ dlg, fxAfter, fxGone }));
     await page.keyboard.press('Escape');
+
+    // W5b (D60): the Traces tab's rows (part traces), asked for when the toolbar's Traces button opens the tab: nothing
+    // in the tab under 150 ms, then "Loading the traces…" there and on the status line, then the rows, the wait gone.
+    await page.click('[data-testid=inl-chart-traces]');
+    const tw = await watch(page, 'traces', 600);
+    const twEarly = tw.filter((s) => s.at < 120);
+    const twLater = tw.filter((s) => s.at >= 350);
+    ok(twEarly.length > 0 && twEarly.every((s) => s.there && s.text === '' && s.status === ''), 'parts: the Traces tab shows nothing in its rows’ place under 150 ms', JSON.stringify(twEarly.slice(0, 2)));
+    ok(twLater.length > 0 && twLater.every((s) => s.text === 'Loading the traces…' && /Loading the traces…/.test(s.status)), 'parts: then "Loading the traces…" in the tab and on the status line', JSON.stringify(twLater.slice(-1)));
+    const twRows = await page.locator('[data-testid=inl-left-panel-traces] [data-testid=inl-trace-row]').first().waitFor({ timeout: 6000 }).then(() => true, () => false);
+    const twGone = await loading(page, 'traces');
+    ok(twRows && !twGone.there && twGone.status === '', 'parts: then the trace rows, the wait gone', JSON.stringify(twGone));
     ok(o.rec.errors.length === 0, 'parts: no page errors (slowed)', o.rec.errors.join(' | '));
     await o.context.close();
   }

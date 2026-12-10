@@ -18,7 +18,7 @@ import { chartTab, stripKinds } from './ui-strip.mjs';
 import { closeTheory, openTheory } from './ui-theory.mjs';
 import { headEditA11y } from './ui-headedit.mjs';
 import { figA11y } from './ui-figexport.mjs';
-import { openAllSections } from './ui-insp.mjs';
+import { openAllSections, openTraces } from './ui-insp.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const AXE_PATH = join(here, '..', 'plotter', 'node_modules', 'axe-core', 'axe.min.js');
@@ -174,22 +174,13 @@ export async function areaA11y(browser, base, flags, h) {
       await page.click(`[data-testid=inl-chart-${m}]`);
       await settle(page, 150);
     }
-    // V4b-2: Traces ▾ with a colour picker open, and the legend's colour popover.
+    // V4b-2, W5b: the left panel's Traces tab (opened by the toolbar's Traces button), and the legend's colour popover.
     let looksHard = 0;
     let looksSeen = 0;
-    if (await page.locator('[data-testid=inl-chart-traces]').count()) {
-      await page.click('[data-testid=inl-chart-traces]');
+    if (await page.locator('[data-testid=inl-chart-traces]:not([disabled])').count()) {
+      if (await openTraces(page)) looksSeen++;
       await settle(page, 150);
-      const firstColour = page.locator('[data-testid=inl-chart-traces-pop] [data-testid^=inl-trace-colour-]').first();
-      if (await firstColour.count()) {
-        await firstColour.click();
-        await settle(page, 150);
-        looksSeen++;
-      }
-      looksHard += await scan(page, theme, 'Traces ▾');
-      await page.keyboard.press('Escape');
-      if (await page.locator('[data-testid=inl-chart-traces-pop]').count()) await page.keyboard.press('Escape');
-      await settle(page, 150);
+      looksHard += await scan(page, theme, 'Traces tab');
     }
     const lgd = await page.evaluate(() => {
       const e = document.querySelector('[data-testid=inl-chart]');
@@ -206,7 +197,7 @@ export async function areaA11y(browser, base, flags, h) {
       await page.keyboard.press('Escape');
       await settle(page, 400);
     }
-    ok(looksSeen === 2 && looksHard === 0, `${theme}: Traces ▾ with its colour picker and the legend's colour popover have no serious or critical axe violation`, `${looksSeen} of 2 opened, ${looksHard}`);
+    ok(looksSeen === 2 && looksHard === 0, `${theme}: the Traces tab and the legend's colour popover have no serious or critical axe violation`, `${looksSeen} of 2 opened, ${looksHard}`);
     // P5b: the trace inspector (the Inspector's section Trace) from the legend popover's "More…": axe and a Tab walk.
     const ti = await traceA11y(page, theme, scan);
     ok(ti.opened && ti.hard === 0 && ti.reached && ti.rings, `${theme}: the trace inspector has no serious or critical axe violation and Tab reaches its close, colour, width, line style, opacity, name and shown, each with a focus ring`, JSON.stringify(ti));

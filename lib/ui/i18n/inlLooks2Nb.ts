@@ -37,4 +37,8 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.looks.props': 'Egenskaper…',
   'inl.looks.propsOf': 'Egenskaper for {name}: farge, linje, markører, opasitet, navn',
   'inl.looks.moreLooks': 'Mer…',
+  'inl.looks.eyeOf': 'Vis eller skjul {name} (Alt-klikk: bare dette)',
+  'inl.looks.eyeTip': 'Klikk for å vise eller skjule · Alt+klikk for å vise bare dette',
+  'inl.looks.soloHint': 'Alt+klikk et øye for å vise bare det sporet; en gang til for å vise alle. Et trykk på en rad åpner den i Inspektøren.',
+  'inl.looks.listOf': 'Spor i {chart}',
 };

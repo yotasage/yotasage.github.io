@@ -127,3 +127,12 @@ export async function pickChoice(scope, testId, value, { timeout = 5000 } = {}) 
 /** In the page: the chosen value and text of the PlSelect `testId` (null when it is not there). */
 export const choiceValue = (testId) => document.querySelector(`[data-testid=${testId}]`)?.dataset.value ?? null;
 export const choiceText = (testId) => document.querySelector(`[data-testid=${testId}]`)?.textContent ?? null;
+
+/**
+ * W5b (D60): the left panel's Traces tab, opened by the toolbar's Traces button (`inl-chart-traces`; a phone's Data
+ * sheet at Traces), its list `inl-traces-list` waited for (the part `traces`). Returns whether the list showed.
+ */
+export async function openTraces(page, ms = 8000) {
+  await page.click('[data-testid=inl-chart-traces]');
+  return page.locator('[data-testid=inl-left-panel-traces] [data-testid=inl-traces-list]').waitFor({ state: 'visible', timeout: ms }).then(() => true, () => false);
+}

@@ -1,10 +1,10 @@
 /**
  * V4b-1 (D36): the view tools: the pointer tools Select, Pan and Zoom box (`inl-tool-v|h|z`, a radio group), Fit, Back
- * and Forward (`inl-fit`, `inl-view-back`, `inl-view-fwd`) acting on the chart shown (plotViews.ts), V4b-2's Traces ▾
- * (TracesMenu.tsx), and `ViewHint`, the plain wheel's hint on the status line (`inl-view-hint`, 2 s).
+ * and Forward (`inl-fit`, `inl-view-back`, `inl-view-fwd`) acting on the chart shown (plotViews.ts), the Traces button
+ * (TracesButton.tsx, W5b: it opens the left panel's Traces tab), and `ViewHint`, the plain wheel's hint on the status line (`inl-view-hint`, 2 s).
  * W1 (D57): rendered once, in the toolbar row (InlTool.tsx; on a phone its second line), the same place for every
  * chart, and drawn as the plotter's toolbar (owner, 2026-12-10): its groups and order (View: Fit · Back · Forward |
- * Tools: Select · Pan · Zoom box · Notes ▾), then Traces ▾ and the chart's export (`children`) in a group of their own;
+ * Tools: Select · Pan · Zoom box · Notes ▾), then Traces and the chart's export (`children`) in a group of their own;
  * the plotter's classes (PlotterToolbar.module.css `group`, `btn`, `on`, `menuBtn`) and its 16 px icons (InlIcons.tsx,
  * the same glyphs). `Group` and `Btn` are the markup of PlotStageToolbar.tsx's, copied: that module would bring the
  * plotter's keys, scales and palette into the first load. `inl-view-tools` itself is `display: contents`.
@@ -15,7 +15,7 @@ import { IconArrowLeft, IconArrowRight, IconArrowUpRight, IconHand, IconMousePoi
 import { backActive, fitActive, forwardActive, HINT_MS, hintKind, hintTime, noteTool, setTool, subscribeViews, useViewStrip, type PlotTool } from './plotViews';
 import ToolbarMenu, { MenuItem } from '../Plotter/ToolbarMenu';
 import { useNoteCaps } from './plotNotes';
-import TracesMenu from './TracesMenu';
+import TracesButton from './TracesButton';
 import rs from '../../styles/InlResults.module.css';
 import tb from '../../styles/PlotterToolbar.module.css';
 
@@ -103,7 +103,7 @@ export default function ViewTools({ children }: { children?: ReactNode }) {
         </span>
       </Group>
       <Group label={t('inl.view.chartGroup')}>
-        <TracesMenu />
+        <TracesButton />
         {children}
       </Group>
     </div>

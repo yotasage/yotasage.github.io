@@ -1,6 +1,7 @@
 /**
  * P5b (D52, B-JS): the part `look` (lazyPart.tsx), loaded on first use and with the other parts on idle: the Inspector's
- * section Trace (TraceInspector.tsx), the legend's colour popover (LegendPopover.tsx) and Traces ▾'s rows (TracesRows.tsx).
+ * section Trace (TraceInspector.tsx) and the legend's colour popover (LegendPopover.tsx). W5b: Traces ▾'s rows moved to
+ * the part `traces` (tracesPart.ts), the Traces tab's.
  */
 import type * as TraceInspectorModule from './TraceInspector';
 import { part } from './lazyPart';

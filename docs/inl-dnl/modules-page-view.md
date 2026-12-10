@@ -41,8 +41,8 @@ know is in [notes-V4b-1.md](notes-V4b-1.md).
   `menuBtn` and 16 px icons; `Group` and `Btn` copy PlotStageToolbar.tsx's markup (importing it would bring the
   plotter's keys, scales and palette into B-JS). `ViewHint` on the status line (`inl-view-hint`, 2 s). Words
   `inl.view.*` (W1: `noFigure`, `noTraces`, `toolbar`, `viewGroup`, `toolsGroup`, `chartGroup`, `endGroup`) and the key
-  map's `inl.keys.view-*` in `lib/ui/i18n/inlView.ts`; styles `.viewTools`, `.viewRadios` (and `.viewBtn` for
-  TracesRows.tsx) in styles/InlResults.module.css. [OffMenu.tsx](../../components/Inl/OffMenu.tsx) (W1): a toolbar
+  map's `inl.keys.view-*` in `lib/ui/i18n/inlView.ts`; styles `.viewTools`, `.viewRadios` and `.viewBtn` in
+  styles/InlResults.module.css. [OffMenu.tsx](../../components/Inl/OffMenu.tsx) (W1): a toolbar
   menu's button disabled in place with its reason as tooltip (ToolbarMenu's classes and caret), for the export without a
   figure and Traces ▾ without a chart.
 - **The charts** (V4b-1): ResultCharts (`chartKey(rkind, source.id)`; the faint comparison widens y only without a y
@@ -92,20 +92,28 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
   P5b: a click on a name waits `DBL_MS` (280 ms) for a second; a double-click opens the trace in the Inspector
   (`openTrace`) and neither hides it nor makes an undo entry; the popover is `LegendPop`, which renders the part `look`'s
   `LegendPopover` (nothing until it is there).
-- [TracesMenu.tsx](../../components/Inl/TracesMenu.tsx) (V4b-2): Traces ▾ (`inl-chart-traces`, a layers icon named by its
-  label, so the one-row strip still fits at 1280 px; the view buttons are 22 px wide since V5b (24 before), `.viewTools` has no gap and `.chartBar`'s gap is 4 px since V5b; wrapper
-  `inl-chart-traces-wrap` with `data-kind`, `data-count`), rendered at the end of `ViewTools` (W1: in the toolbar row), so every chart has it: per trace of the active chart a check box `inl-trace-<id>`, a `ColorSwatchPicker`
-  `inl-trace-colour-<id>` and, once coloured, `inl-trace-own-<id>`; `inl-traces-reset`, `inl-traces-legend-auto`.
-  Styles `.legendPop`, `.tracesPop`, `.traceRow`, `.tracesFoot`, `.tracesHelp`, `.looksBtn` in InlResults.module.css.
-  P5b: TracesMenu.tsx keeps the button; its rows are the part `look`'s `TracesRows` (`PartLoading` in their place).
-- [TracesRows.tsx](../../components/Inl/TracesRows.tsx) (P5b, part `look`): the rows of Traces ▾ as above, plus per row
-  a sample of the trace's look (`Sample`: colour, width, dash, marker, opacity), `data-look` (the looks set: width, dash,
-  marker, markerSize, opacity, label) and **⋯** "Properties…" (`inl-trace-props-<id>`, `useCloseMenu` then `openTrace`).
+- [TracesButton.tsx](../../components/Inl/TracesButton.tsx) (W5b, D60; TracesMenu.tsx, Traces ▾, until then): the
+  toolbar's Traces button (`inl-chart-traces`, the layers icon, the plotter's `tb.btn` without a caret; wrapper
+  `inl-chart-traces-wrap` with `data-kind`, `data-count`) at the end of `ViewTools`'s chart group; it calls LeftPanel.tsx'
+  `openTracesTab` (the left panel shown, a phone's Data sheet, at Traces, the tab focused); disabled with
+  `inl.view.noTraces` as tooltip while no chart with traces shows.
+- [TracesRows.tsx](../../components/Inl/TracesRows.tsx) (P5b; W5b: the part `traces`, [tracesPart.ts](../../components/Inl/tracesPart.ts)):
+  the Traces tab's list `inl-traces-list` (`data-kind`, `data-count`) in the plotter's Data & Layers look (Plotter.module.css
+  `traceList`, `traceRow` + `traceRowCompact`, `traceRowSelected`, `iconBtn`, `traceLabel`, `runMeta`, `dropHint`; the
+  plotter's IconEye, IconEyeOff, IconEdit from PlotterIcons.tsx): the solo hint, then per trace a row `inl-trace-row`
+  (`data-trace`, `data-hidden`, `data-colour`, `data-look`, `data-current` while it is the Inspector's trace) with the eye
+  `inl-trace-<id>` (`aria-pressed` while shown; click `hideTrace`, Alt-click plotLooks.ts' `soloTrace`: only it, or all
+  again, one undo entry "show only INL" / "show every trace"), the mark (`Sample`: colour, width, dash, marker, opacity;
+  faded while hidden), the name `inl-trace-name-<id>` and the inspect button `inl-trace-props-<id>`; a press on the
+  row's box (not a button, not a double-click's second press) opens the trace in the Inspector as the inspect button does
+  (`openTrace`). No Delete: a trace is hidden, never removed. Then `inl-traces-reset`, `inl-traces-legend-auto` and the
+  legend help. Styles `.tracesTab`, `.traceSample`, `.tracesFoot`, `.tracesHelp`, `.looksBtn` in InlResults.module.css;
+  its words in inlLooks2.ts (`inl.looks.eyeOf`, `eyeTip`, `soloHint`, `listOf`).
 - [LegendPopover.tsx](../../components/Inl/LegendPopover.tsx) (P5b, part `look`; split from useChartLegend.tsx): the
   legend entry's ColorSwatchPicker opened at once, and **More…** (`inl-legend-more`, acting on the press so the picker's
   outside press does not close it first), which opens the trace in the Inspector.
 - [TraceInspector.tsx](../../components/Inl/TraceInspector.tsx) (P5b, D52, D53; the part `look` through
-  [lookPart.ts](../../components/Inl/lookPart.ts), which also re-exports `LegendPopover` and `TracesRows`): the
+  [lookPart.ts](../../components/Inl/lookPart.ts), which also re-exports `LegendPopover`): the
   Inspector's section **Trace** (`inl-trace-inspector`, `data-trace`, `data-kind` = the looks' kind written, `data-scope`
   `all|chart|kind`; W4b-2: a plain section, the plotter's `Section` `inl-inspector-section-trace` with its head `inl-inspector-toggle-trace` (focused on an opening; no heading or × of its own, the Inspector's head names the trace and `inl-inspector-back` closes it)): colour `inl-look-colour` (the plotter's
   ColorSwatchPicker), width `inl-look-width` and line style `inl-look-dash` (line, guide), markers `inl-look-marker` and

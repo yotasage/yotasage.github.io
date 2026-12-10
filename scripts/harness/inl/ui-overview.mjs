@@ -148,7 +148,7 @@ async function edits(h, page, label) {
   ok(names.every((n) => u5[n].range > 0 && u5[n].range < u1[n].range && u6[n].range === 0 && u6[n].kept === u0[n].kept), `${label}: a cleared To field opens the range to the end, Whole log uses everything`, `To was ${typed}; ${names.map((n) => `${n} ${u1[n].range} → ${u5[n].range} → ${u6[n].range}`).join('; ')}`);
 }
 
-/** V6a: the Sweep's toolbar row: how many lines its controls take, how many there are, ids of zoom or traces controls of its own, and the strip's Fit and Traces ▾ present. */
+/** V6a: the Sweep's toolbar row: how many lines its controls take, how many there are, ids of zoom or traces controls of its own, and the strip's Fit and the Traces tab present. */
 const sweepRow = (page) =>
   page.evaluate(() => {
     const row = document.querySelector('[data-testid=inl-overview] [role=toolbar]');
@@ -174,7 +174,7 @@ export async function areaOverview(browser, base, flags, h) {
   ok((await waitSummary(ex.page, { logs: 2 })) !== null, 'example: opens');
   await edits(h, ex.page, 'example');
   // V6a: without a pair the Sweep's own row (drag mode, range, flags, fullscreen) stays one line at 1440 and 1280, in
-  // EN and NB; band colours, zoom, Show all and the traces are the strip's (Show ▾, Fit, Traces ▾), each in one place.
+  // EN and NB; band colours, zoom, Show all and the traces are the strip's (Show ▾, Fit, the Traces tab), each in one place.
   for (const [w, lang] of [[1440, 'en'], [1280, 'en'], [1280, 'nb']]) {
     await ex.page.setViewportSize({ width: w, height: 900 });
     if (lang === 'nb') await ex.page.click('[data-testid=inl-lang]');

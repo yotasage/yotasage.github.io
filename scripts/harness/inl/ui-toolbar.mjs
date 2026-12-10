@@ -4,7 +4,7 @@
 // More ▾ chart; Sweep, Code histogram and Transition levels on the ADC box), at 1440, 1280 and 1024 px in English and
 // Norwegian: every tool's rectangle (`inl-tool-v|h|z`, `inl-tool-notes`, `inl-view-back|fwd`, `inl-fit`,
 // `inl-chart-traces`, the export) the same within 0.5 px, in the plotter's order Fit · Back · Forward | Select · Pan ·
-// Zoom box · Notes ▾ | Traces ▾ · export, in the toolbar row, the row not scrolling at 1024 (the source switch gives way),
+// Zoom box · Notes ▾ | Traces · export, in the toolbar row, the row not scrolling at 1024 (the source switch gives way),
 // the export named after the tab (`inl-sweep-export`, `inl-chart-export`, `inl-adc-export`) and, where its slot holds
 // no figure, disabled with its reason as tooltip. At 390 the same group in the same order on a toolbar line of its own
 // (`inl-toolbar-view`), one row, nothing of the page overflowing sideways, the stage's strip one line. Writes the shots
@@ -18,7 +18,7 @@
 
 import { chartTab, stripKinds } from './ui-strip.mjs';
 
-// The plotter's order (owner, 2026-12-10): View (Fit, Back, Forward), Tools (Select, Pan, Zoom box, Notes ▾), then Traces ▾ and the export.
+// The plotter's order (owner, 2026-12-10): View (Fit, Back, Forward), Tools (Select, Pan, Zoom box, Notes ▾), then Traces and the export.
 const IDS = ['inl-fit', 'inl-view-back', 'inl-view-fwd', 'inl-tool-v', 'inl-tool-h', 'inl-tool-z', 'inl-tool-notes', 'inl-chart-traces', 'export'];
 const WIDTHS = [1440, 1280, 1024, 390];
 const LANGS = ['en', 'nb'];

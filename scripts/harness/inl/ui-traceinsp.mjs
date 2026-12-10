@@ -1,23 +1,26 @@
 // Step P5b of docs/inl-dnl/milestones-4.md (D52, D53), area `plotlooks` of npm run ui: the trace inspector, the
 // Inspector's section Trace (components/Inl/TraceInspector.tsx, the part `look`). On the example at 1440×900:
-// - each of the four openings names its trace: "Properties…" in Traces ▾, the legend popover's "More…", a double-click
+// - each of the four openings names its trace: the inspect button in the Traces tab, the legend popover's "More…", a double-click
 //   on a legend name (which neither hides the trace nor makes an undo entry) and a press on the log's colour mark in Logs
 //   (W2, D58: the heading focused; the rest of W2's row press is ui-rowopen.mjs);
+//   W5b (D60): the toolbar's Traces button opens and focuses the left panel's Traces tab, which follows the chart kind, and
+//   a press on a row's box opens its trace too;
 // - on INL's own trace a picked swatch, a typed hex colour, a width, a dash, a marker and its size, an opacity and a
 //   legend name each show on the chart (its pixels outside the legend), in the legend (its row, its pixels inside the
-//   legend box), in Traces ▾ (the row's colour and `data-look`), each one undo entry with its label, undo and redo
+//   legend box), in the Traces tab (the row's colour and `data-look`), each one undo entry with its label, undo and redo
 //   restoring it; then all of them in the chart's SVG, PNG and PDF export and in the report (HTML);
 // - they survive a reload (kept, `inl.plots.v1`) and a session file opened in a fresh browser;
 // - a log's look (from Logs: every chart) shows on the Sweep, the Logs comparison and Noise and in the session file
 //   (`edit.colours`, the looks' kind `*`), and "Only in this chart" on the Sweep leaves the other two alone;
-// - with ?inlSlowParts=1500 the part's wait shows in the section and in Traces ▾, then the body;
+// - with ?inlSlowParts=1500 the part's wait shows in the section and in the Traces tab, then the body;
 // - a phone (390×844) opens the section in the Inspector sheet without sideways overflow;
-// - the coordinator's shots in Dark: out/p5b-inspector-1440.png and out/p5b-inspector-390.png, downscaled to ≤ 1000 px.
+// - the coordinator's shots in Dark: out/p5b-inspector-1440.png and out/p5b-inspector-390.png, downscaled to ≤ 1000 px;
+//   W5b: out/w5b-traces-<sweep|inl>-<1440|390>.png, the Traces tab on the Sweep and on the INL chart.
 // `traceA11y` (area a11y) and `traceContrast` (area contrast) check the section in each theme.
 import { grab, text } from './ui-exports.mjs';
 import { legendOf } from './ui-plotlooks.mjs';
 import { chartTab } from './ui-strip.mjs';
-import { pickChoice, showInspector } from './ui-insp.mjs';
+import { openTraces, pickChoice, showInspector } from './ui-insp.mjs';
 
 const CHART = '[data-testid=inl-chart]';
 const SWEEP = '[data-testid=inl-overview-canvas]';
@@ -114,15 +117,12 @@ async function steadyInk(page, sel, hex, pred = () => true, ms = 5000) {
   return last;
 }
 
-/** Traces ▾'s row of a trace: its colour (the swatch button's name) and `data-look`. */
+/** W5b: the Traces tab's row of a trace: its colour (`data-colour`), `data-look` and its name. */
 async function tracesRow(page, id) {
-  if (!(await page.locator('[data-testid=inl-chart-traces-pop]').count())) await page.click('[data-testid=inl-chart-traces]');
-  const row = page.locator(`[data-testid=inl-chart-traces-pop] [data-trace="${id}"]`);
+  await openTraces(page);
+  const row = page.locator(`[data-testid=inl-traces-list] [data-trace="${id}"]`);
   const ok = await row.waitFor({ timeout: 6000 }).then(() => true, () => false);
-  const out = ok ? await row.evaluate((r) => ({ look: JSON.parse(r.dataset.look || '{}'), colour: r.querySelector('[data-testid^=inl-trace-colour-]')?.getAttribute('aria-label') ?? '', label: r.querySelector('label')?.textContent ?? '' })) : null;
-  await page.keyboard.press('Escape');
-  if (await page.locator('[data-testid=inl-chart-traces-pop]').count()) await page.click('[data-testid=inl-chart-traces]');
-  return out;
+  return ok ? await row.evaluate((r) => ({ look: JSON.parse(r.dataset.look || '{}'), colour: r.dataset.colour ?? '', label: r.querySelector('[data-testid^=inl-trace-name-]')?.textContent ?? '' })) : null;
 }
 
 /** Types a colour into the section's picker and closes it. */
@@ -201,7 +201,7 @@ export async function smallShot(browser, page, file, w = 1000) {
   await ctx.close();
 }
 
-/** Each change on INL's own trace: one undo entry with its label, shown on the chart, the legend and Traces ▾. */
+/** Each change on INL's own trace: one undo entry with its label, shown on the chart, the legend and the Traces tab. */
 async function changes(h, page) {
   const { ok } = h;
   // Picked swatch.
@@ -219,7 +219,7 @@ async function changes(h, page) {
   const gm = await untilLegend(page, CHART, (L) => rowOf(L, 'inl')?.colour.toLowerCase() === MAGENTA);
   const k0 = await steadyInk(page, CHART, MAGENTA, (k) => k.out > 0);
   const tr0 = await tracesRow(page, 'inl');
-  ok(!!gm && k0.out > 50 && k0.inside > 0 && /#FF00FF/i.test(tr0?.colour ?? ''), 'INL: a typed #ff00ff shows on the chart, in the legend and in Traces ▾', `${JSON.stringify(k0)} ${tr0?.colour}`);
+  ok(!!gm && k0.out > 50 && k0.inside > 0 && /#FF00FF/i.test(tr0?.colour ?? ''), 'INL: a typed #ff00ff shows on the chart, in the legend and in the Traces tab', `${JSON.stringify(k0)} ${tr0?.colour}`);
   await page.click('[data-testid=inl-undo]');
   const gu = await untilLegend(page, CHART, (L) => rowOf(L, 'inl')?.colour.toLowerCase() === sw);
   await page.click('[data-testid=inl-redo]');
@@ -239,7 +239,7 @@ async function changes(h, page) {
     await page.click('[data-testid=inl-redo]');
     const again = await steadyInk(page, CHART, MAGENTA, (k) => Math.abs(k.out - after.out) <= Math.max(8, after.out * 0.03));
     ok(u?.includes(label) && check(before, after) && check(before, again) && Math.abs(back.out - before.out) <= Math.max(8, before.out * 0.03) && look(tr?.look ?? {}),
-      `INL: ${what} shows on the chart (ink outside the legend ${before.out} → ${after.out}, in the legend ${before.inside} → ${after.inside}) and in Traces ▾, one undo entry "${label}", undo and redo restore it`, `${u} back ${back.out} again ${again.out} ${JSON.stringify(tr?.look)}`);
+      `INL: ${what} shows on the chart (ink outside the legend ${before.out} → ${after.out}, in the legend ${before.inside} → ${after.inside}) and in the Traces tab, one undo entry "${label}", undo and redo restore it`, `${u} back ${back.out} again ${again.out} ${JSON.stringify(tr?.look)}`);
     return after;
   };
   await step('a width of 4 px', 'line width of INL', () => setNum(page, 'width', 4), (b, a) => a.out > b.out * 1.5 && a.inside > b.inside, (l) => l.width === 4);
@@ -257,7 +257,7 @@ async function changes(h, page) {
   const gnu = await untilLegend(page, CHART, (L) => !!rowOf(L, 'inl') && rowOf(L, 'inl').label !== 'My INL');
   await page.click('[data-testid=inl-redo]');
   const gnr = await untilLegend(page, CHART, (L) => rowOf(L, 'inl')?.label === 'My INL');
-  ok(/legend name of INL/.test(un ?? '') && !!gn && /My INL/.test(trn?.label ?? '') && !!gnu && !!gnr, 'INL: the legend name "My INL" shows in the legend and Traces ▾, one undo entry "legend name of INL", undo and redo restore it', un);
+  ok(/legend name of INL/.test(un ?? '') && !!gn && /My INL/.test(trn?.label ?? '') && !!gnu && !!gnr, 'INL: the legend name "My INL" shows in the legend and the Traces tab, one undo entry "legend name of INL", undo and redo restore it', un);
 }
 
 /** All the looks in the SVG, PNG and PDF exports and the report. */
@@ -297,9 +297,9 @@ export async function areaPlotLooks(browser, base, flags, h) {
     await example(h, p2.page, false);
     await chartTab(p2.page, 'inl');
     await p2.page.click('[data-testid=inl-chart-traces]');
-    const w1 = await p2.page.waitForSelector('[data-testid=inl-chart-traces-pop] [data-testid=inl-part-loading]', { timeout: 1400 }).then(() => true, () => false);
-    const r1 = await p2.page.waitForSelector('[data-testid=inl-chart-traces-pop] [data-testid^=inl-trace-props-]', { timeout: 8000 }).then(() => true, () => false);
-    ok(w1 && r1, 'slow parts: Traces ▾ shows the wait in its rows\' place, then the rows with "Properties…"');
+    const w1 = await p2.page.waitForSelector('[data-testid=inl-left-panel-traces] [data-testid=inl-part-loading][data-part=traces]', { timeout: 1400 }).then(() => true, () => false);
+    const r1 = await p2.page.waitForSelector('[data-testid=inl-traces-list] [data-testid^=inl-trace-props-]', { timeout: 8000 }).then(() => true, () => false);
+    ok(w1 && r1, 'slow parts: the Traces tab shows the wait of the part traces in its rows\' place, then the rows with their inspect buttons');
     await p2.context.close();
   }
 
@@ -309,11 +309,26 @@ export async function areaPlotLooks(browser, base, flags, h) {
   await example(h, page);
   await chartTab(page, 'inl');
   const g = await untilLegend(page, CHART, (L) => !!rowOf(L, 'inl') && !!rowOf(L, 'band'));
-  await page.click('[data-testid=inl-chart-traces]');
+  // W5b: the toolbar's Traces button opens the left panel's Traces tab and focuses it; the tab follows the chart kind.
+  const tabbed = await openTraces(page);
+  // The focus moves on the next frames (LeftPanel.tsx' opener), maybe after the list is there.
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'inl-left-tab-traces', null, { timeout: 3000 }).catch(() => {});
+  const tf = await page.evaluate(() => ({ focus: document.activeElement?.getAttribute('data-testid'), kind: document.querySelector('[data-testid=inl-traces-list]')?.dataset.kind, left: document.querySelector('[data-testid=inl-left]')?.hasAttribute('data-shown') }));
+  await chartTab(page, 'dnl');
+  const kd = await page.waitForFunction(() => document.querySelector('[data-testid=inl-traces-list]')?.dataset.kind === 'dnl', null, { timeout: 6000 }).then(() => true, () => false);
+  await page.click('[data-testid=inl-chart-tab-sweep]');
+  const ks = await page.waitForFunction(() => document.querySelector('[data-testid=inl-traces-list]')?.dataset.kind === 'sweep', null, { timeout: 6000 }).then(() => true, () => false);
+  await chartTab(page, 'inl');
+  const ki = await page.waitForFunction(() => document.querySelector('[data-testid=inl-traces-list]')?.dataset.kind === 'inl', null, { timeout: 6000 }).then(() => true, () => false);
+  ok(tabbed && tf.focus === 'inl-left-tab-traces' && tf.kind === 'inl' && tf.left && kd && ks && ki, 'the toolbar\'s Traces button opens and focuses the left panel\'s Traces tab, which follows the chart kind (INL → DNL → Sweep → INL)', JSON.stringify({ ...tf, kd, ks, ki }));
+  // W5b: a press on a row's box (its name) opens the trace too.
+  await page.click('[data-testid=inl-trace-name-band]');
+  const a2 = await untilSection(page, (s) => s.trace === 'band' && !!s.title, 4000);
+  ok(!!a2, 'opening 0: a press on a Traces tab row opens its trace in the Inspector', JSON.stringify(a2));
   await page.click('[data-testid=inl-trace-props-inl]');
   const a = await untilSection(page, (s) => s.trace === 'inl' && s.focus === 'inl-inspector-toggle-trace', 3000) ?? (await section(page));
-  ok(!!a && /INL/.test(a.title) && /\(INL/.test(a.title) && a.scope === 'kind' && a.focus === 'inl-inspector-toggle-trace' && !(await page.locator('[data-testid=inl-chart-traces-pop]').count()),
-    'opening 1: "Properties…" in Traces ▾ closes the menu and names the trace (heading focused)', JSON.stringify(a));
+  ok(!!a && /INL/.test(a.title) && /\(INL/.test(a.title) && a.scope === 'kind' && a.focus === 'inl-inspector-toggle-trace',
+    'opening 1: the Traces tab\'s inspect button names the trace (heading focused)', JSON.stringify(a));
   const gb = await legendOf(page, CHART);
   const band = rowOf(gb?.L ?? g?.L, 'band');
   if (gb && band) {
@@ -331,6 +346,7 @@ export async function areaPlotLooks(browser, base, flags, h) {
   await page.waitForTimeout(600);
   const g2 = await legendOf(page, CHART);
   ok(!!c && /INL/.test(c.title) && !rowOf(g2.L, 'inl').hidden && (await undoLabel(page)) === u0, 'opening 3: a double-click on a legend name names the trace, does not hide it and makes no undo entry', JSON.stringify(c));
+  await page.click('[data-testid=inl-left-tab-data]'); // W5b: the Traces tab was opened above.
   await page.click('[data-testid=inl-log-swatch]');
   const lname = await page.locator('[data-testid=inl-log]').first().getAttribute('data-name');
   const d = await untilSection(page, (s) => s.trace.startsWith('log:') && s.focus === 'inl-inspector-toggle-trace', 3000) ?? (await section(page));
@@ -342,7 +358,7 @@ export async function areaPlotLooks(browser, base, flags, h) {
   ok(!!gh && /band|Uncertainty/i.test((await undoLabel(page)) ?? ''), 'a single click on a legend name still hides the trace (one undo entry)');
   await page.click('[data-testid=inl-undo]');
 
-  await page.click('[data-testid=inl-chart-traces]');
+  await openTraces(page);
   await page.click('[data-testid=inl-trace-props-inl]');
   await untilSection(page, (s) => s.trace === 'inl');
   await changes(h, page);
@@ -444,6 +460,17 @@ export async function areaPlotLooks(browser, base, flags, h) {
     const file = join(OUT, `p5b-inspector-${w}.png`);
     await smallShot(browser, s.page, file);
     console.log(`wrote ${file}`);
+    // W5b (D60): the Traces tab on the Sweep and on the INL chart (a phone: the Data sheet at Traces).
+    for (const k of ['sweep', 'inl']) {
+      await s.page.evaluate((k) => document.querySelector(`[data-testid=inl-charts] [data-testid=inl-chart-tab-${k}]`)?.click(), k);
+      await s.page.waitForTimeout(300);
+      const seen = (await openTraces(s.page)) && (await s.page.waitForFunction((k) => document.querySelector('[data-testid=inl-traces-list]')?.dataset.kind === k, k, { timeout: 6000 }).then(() => true, () => false));
+      await s.page.waitForTimeout(300);
+      ok(seen, `${w} Dark: the Traces tab lists the ${k === 'sweep' ? 'Sweep' : 'INL chart'}'s traces`);
+      const f = join(OUT, `w5b-traces-${k}-${w}.png`);
+      await smallShot(browser, s.page, f);
+      console.log(`wrote ${f}`);
+    }
     await s.context.close();
   }
 }
@@ -480,9 +507,9 @@ export async function traceA11y(page, theme, scan) {
   return { opened: true, hard, stops: ids, reached: want.every((w) => ids.includes(w)), rings: stops.every((q) => q.ring) };
 }
 
-/** Area contrast: the section's text and controls over their real background, opened from Traces ▾ on INL. */
+/** Area contrast: the section's text and controls over their real background, opened from the Traces tab on INL. */
 export async function traceContrast(page) {
-  await page.click('[data-testid=inl-chart-traces]');
+  await openTraces(page);
   const ok = await page.locator('[data-testid=inl-trace-props-inl]').click({ timeout: 6000 }).then(() => true, () => false);
   if (!ok || !(await untilSection(page, (s) => !!s.title, 8000))) return [{ what: 'inl-trace-inspector', state: 'missing', fg: 0, told: 0, need: 'present' }];
   await page.mouse.move(1, 1);

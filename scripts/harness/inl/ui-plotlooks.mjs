@@ -1,13 +1,14 @@
 // V4b-2: area plotview's checks of the looks (useChartLegend.tsx, TracesMenu.tsx, plotLooks.ts). On a chart: the legend
 // is in the canvas (`data-legend` on the box: the box, its corner, each row's id, label, hidden, colour and rects); a
 // colour typed in the swatch's popover shows on the canvas and in the SVG export; a click on the name hides the trace
-// (gone from the canvas outside the legend and from the SVG but for its faded swatch), Traces ▾ agrees, undo brings
+// (gone from the canvas outside the legend and from the SVG but for its faded swatch), the Traces tab agrees, undo brings
 // both back; a dragged legend stays where put and undo puts it back. `looksSession` checks on the example's INL what
 // D37 keeps: a session file (views, looks, legend place), a reload (looks and legend place, not the view) and a link
 // (hidden and colour only), Show ▾'s guides as the same state as the legend, and saves the coordinator's screenshots.
 // Called by ui-plotview.mjs with ui.mjs's helpers.
 import { grab, text } from './ui-exports.mjs';
 import { chartShow, chartTab } from './ui-strip.mjs';
+import { openTraces } from './ui-insp.mjs';
 
 const MAGENTA = '#ff00ff';
 const CHART = '[data-testid=inl-chart]';
@@ -120,15 +121,14 @@ export async function checkLooks(h, page, sel, label, opts = { svg: true }) {
   const svg2 = opts.svg ? magentaSvg(await svgOf(page, sel)) : 1;
   ok(!!h1 && px2 === 0 && svg2 >= 1 && svg2 < svg1, `${label}: a trace hidden from the legend is gone from the chart and its SVG and stays listed`, `${px2} px, SVG ${svg2}× (the faded swatch)`);
 
-  // Traces ▾ agrees.
-  await page.click('[data-testid=inl-chart-traces]');
+  // W5b: the Traces tab agrees.
+  await openTraces(page);
   const tr = await page.evaluate((id) => {
-    const cb = document.querySelector(`[data-testid="inl-trace-${id}"]`);
-    const col = document.querySelector(`[data-testid="inl-trace-colour-${id}"]`);
-    return cb ? { checked: cb.checked, colour: col?.getAttribute('aria-label') ?? '' } : null;
+    const row = document.querySelector(`[data-testid=inl-traces-list] [data-trace="${id}"]`);
+    const eye = row?.querySelector(`[data-testid="inl-trace-${id}"]`);
+    return row && eye ? { shown: eye.getAttribute('aria-pressed') === 'true', colour: row.dataset.colour ?? '' } : null;
   }, id);
-  await page.keyboard.press('Escape');
-  ok(!!tr && tr.checked === false && /#FF00FF/i.test(tr.colour), `${label}: Traces ▾ shows the trace unticked and in its colour`, JSON.stringify(tr));
+  ok(!!tr && tr.shown === false && /#FF00FF/i.test(tr.colour), `${label}: the Traces tab shows the trace with its eye off and in its colour`, JSON.stringify(tr));
 
   // Undo brings both back.
   await undo(page);
@@ -215,15 +215,34 @@ export async function looksSession(h, browser, base) {
   ok(!!hiddenHalf, 'example INL: ±0.5 LSB unticked in Show ▾ is hidden in the legend (listed, faded)');
   await undo(page);
 
-  // Hide `band`, colour `inl` (Traces ▾), drag the legend, zoom.
-  await page.click('[data-testid=inl-chart-traces]');
-  await page.locator('[data-testid="inl-trace-band"]').uncheck();
-  await page.click('[data-testid="inl-trace-colour-inl"]');
-  await page.locator('[data-testid=inl-chart-traces-pop] [role=dialog] input[type=text]').fill(MAGENTA);
+  // W5b: solo from the Traces tab (Alt-click on an eye), one undo entry each way.
+  const tabbed = await openTraces(page);
+  const hid = (L) => L.rows.map((r) => `${r.id}:${r.hidden ? 1 : 0}`).join(',');
+  const before = await legendOf(page, CHART);
+  await page.click('[data-testid="inl-trace-inl"]', { modifiers: ['Alt'] });
+  const solo = await untilLegend(page, CHART, (L) => L.rows.every((r) => (r.id === 'inl') !== !!r.hidden));
+  const soloUndo = await page.getAttribute('[data-testid=inl-undo]', 'aria-label');
+  await page.click('[data-testid="inl-trace-inl"]', { modifiers: ['Alt'] });
+  const all = await untilLegend(page, CHART, (L) => L.rows.every((r) => !r.hidden));
+  await undo(page);
+  const back1 = await untilLegend(page, CHART, (L) => L.rows.every((r) => (r.id === 'inl') !== !!r.hidden));
+  await undo(page);
+  const back0 = before && (await untilLegend(page, CHART, (L) => hid(L) === hid(before.L)));
+  ok(tabbed && !!solo && /only/i.test(soloUndo ?? '') && !!all && !!back1 && !!back0,
+    'example INL: Alt-click on an eye in the Traces tab shows only that trace ("show only"), again shows every trace, each undone in turn', `${soloUndo} ${before ? hid(before.L) : ''}`);
+
+  // Hide `band` (the Traces tab's eye), colour `inl` (through the Inspector, opened by the row's inspect button), drag the legend, zoom.
+  await page.click('[data-testid="inl-trace-band"]');
+  await page.click('[data-testid="inl-trace-props-inl"]');
+  await page.click('[data-testid=inl-trace-inspector] [data-testid=inl-look-colour]', { timeout: 8000 });
+  await page.locator('[data-testid=inl-trace-inspector] [role=dialog] input[type=text]').fill(MAGENTA);
   await page.keyboard.press('Escape');
-  if (await page.locator('[data-testid=inl-chart-traces-pop]').count()) await page.keyboard.press('Escape');
   const g0 = await untilLegend(page, CHART, (L) => rowOf({ L }, 'band')?.hidden && rowOf({ L }, 'inl')?.colour.toLowerCase() === MAGENTA);
-  ok(!!g0, 'example INL: Traces ▾ hides the band and colours the INL line, and the legend shows both');
+  const tabRows = await page.evaluate(() => {
+    const r = (id) => document.querySelector(`[data-testid=inl-traces-list] [data-trace="${id}"]`);
+    return { band: r('band')?.hasAttribute('data-hidden'), inl: r('inl')?.dataset.colour?.toLowerCase(), current: r('inl')?.dataset.current };
+  });
+  ok(!!g0 && tabRows.band && tabRows.inl === MAGENTA && tabRows.current === 'true', 'example INL: the Traces tab hides the band, the Inspector colours the INL line; the legend and the tab show both, the INL row marked as opened', JSON.stringify(tabRows));
   if (g0) {
     const from = { x: g0.rect.x + g0.L.x + g0.L.w - 4, y: g0.rect.y + g0.L.y + 3 };
     await page.mouse.move(from.x, from.y);

@@ -1,7 +1,7 @@
 /**
  * P5b (D52, D53): the Inspector's section **Trace** (`inl-trace-inspector`, `data-trace`, `data-scope`), the part `look`
  * loaded on first use (InlInspector.tsx' `TraceSection`). It shows the trace plotLooks.ts' `openTrace` named (the log's
- * swatch in Logs, the legend popover's "More…", a double-click on a legend name, "Properties…" in Traces ▾) and only the
+ * swatch in Logs, the legend popover's "More…", a double-click on a legend name, a Traces tab row's press or inspect button) and only the
  * looks its kind draws: colour (the plotter's ColorSwatchPicker: swatches, the native picker, a typed hex), line width
  * and style (`line`, `guide`), markers and their size (`line`, `points`), opacity, the name in the legend, shown in this
  * chart (from a chart), reset. A log's trace (`log:<id>`) is the log's look in every chart (its colour in
@@ -30,7 +30,6 @@ import type { InlSession } from './useInlSession';
 import s from '../../styles/InlSettings.module.css';
 
 export { LegendPopover } from './LegendPopover';
-export { TracesRows } from './TracesRows';
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 

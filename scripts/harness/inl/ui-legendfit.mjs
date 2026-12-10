@@ -1,7 +1,7 @@
 // Step V6a of docs/inl-dnl/milestones-2.md, called by area plotview of npm run ui: the legend and what shares its room.
 // The hover readout of a result chart moves under the legend where it would cover it (the legend in the top right, the
 // pointer under it) and stays at the top elsewhere; a legend with more entries than half its room holds folds the rest
-// into "+ n more" (BL430), which opens Traces ▾ listing every trace (the 1M fixture's 13 runs on the Runs chart at
+// into "+ n more" (BL430), which opens the Traces tab listing every trace (the 1M fixture's 13 runs on the Runs chart at
 // 1440×560). Saves v6a-inl-hover-legend.png and v6a-runs-legend.png for the coordinator.
 import { legendOf } from './ui-plotlooks.mjs';
 import { chartTab } from './ui-strip.mjs';
@@ -58,7 +58,7 @@ export async function checkReadout(h, page, OUT, join) {
   }
 }
 
-/** BL430: the 1M fixture's Runs chart at 1440×560: the legend folds into "+ n more", which opens Traces ▾. */
+/** BL430: the 1M fixture's Runs chart at 1440×560: the legend folds into "+ n more", which opens the Traces tab. */
 export async function checkLongLegend(h, browser, base, OUT, join) {
   const { ok, openPage } = h;
   const o = await openPage(browser, base, { viewport: { width: 1440, height: 560 } }, '?inlFixture=1M');
@@ -86,11 +86,10 @@ export async function checkLongLegend(h, browser, base, OUT, join) {
     const box = await page.locator(CHART).boundingBox();
     await page.mouse.click(box.x + g.more.rect.x + 8, box.y + g.more.rect.y + g.more.rect.h / 2);
     const listed = await page.waitForFunction(() => {
-      const pop = document.querySelector('[data-testid=inl-chart-traces-pop]');
-      return pop ? pop.querySelectorAll('input[type=checkbox][data-testid^=inl-trace-]').length : 0;
-    }, null, { timeout: 4000 }).then((x) => x.jsonValue(), () => 0);
-    ok(listed === count, '1M fixture Runs: a click on "+ n more" opens Traces ▾ with every trace', `${listed} of ${count}`);
-    await page.keyboard.press('Escape');
+      const tab = document.querySelector('[data-testid=inl-left-panel-traces]:not([hidden]) [data-testid=inl-traces-list]');
+      return tab ? tab.querySelectorAll('[data-testid=inl-trace-row]').length : 0;
+    }, null, { timeout: 8000 }).then((x) => x.jsonValue(), () => 0);
+    ok(listed === count, '1M fixture Runs: a click on "+ n more" opens the left panel’s Traces tab with every trace (W5b)', `${listed} of ${count}`);
   }
   ok(o.rec.errors.length === 0, '1M fixture Runs: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();

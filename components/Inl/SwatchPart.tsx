@@ -1,5 +1,5 @@
 /**
- * V6d (B-JS): the plotter's ColorSwatchPicker (the legend's colour popover, Traces ▾ and a note's popover) loaded on
+ * V6d (B-JS): the plotter's ColorSwatchPicker (the legend's colour popover and a note's popover) loaded on
  * first use (lazyPart.tsx; fetched with the other parts while the first files are read), with the plotter's colour
  * list and styles. Until it is there an empty box of the trigger's size holds its place; the wait is on the status line
  * after 150 ms.
