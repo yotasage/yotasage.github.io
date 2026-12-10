@@ -72,3 +72,6 @@ TODO.md
 
 # Resistor harness (scripts/harness/resistor): its own packages
 /scripts/harness/*/node_modules/
+
+# Serial monitor harness (scripts/harness/serial): the Edge profile holding the owner's one grant of the real port
+/scripts/harness/serial/.edge-profile/

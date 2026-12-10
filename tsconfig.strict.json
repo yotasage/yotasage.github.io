@@ -61,6 +61,7 @@
     "lib/simsetup/**/*",
     "components/SimSetup/**/*",
     "lib/stimulus/**/*",
+    "lib/serial/**/*",
     "components/Stimulus/**/*",
     "pages/stimulus/**/*",
     "lib/fft/**/*",

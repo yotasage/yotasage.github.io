@@ -95,6 +95,10 @@ export const en = {
   'home.tool.emsim.category': 'RF & Signal Integrity',
   'home.tool.emsim.desc':
     'Solve microstrip, stripline, coplanar, and differential-pair impedance with a 2D/3D field solver, interactive stackups, JLCPCB/KiCad presets, and via analysis.',
+  'home.tool.serial.title': 'Serial monitor',
+  'home.tool.serial.category': 'Electronics',
+  'home.tool.serial.desc':
+    'A Web Serial terminal and logger for Arduino, Pico and any USB serial port: regex loggers to CSV, live value tiles, filters, colour rules and macros, with simulated devices to try it without hardware.',
   'home.tool.pdf.title': 'PDF tools',
   'home.tool.pdf.category': 'Documents',
   'home.tool.pdf.desc':
@@ -176,6 +180,7 @@ export const en = {
   'home.tool.smith.tags': 'Z · Y · ZY grids|Drag & snap|Auto-solver|Freq sweep|SVG · TikZ · S1P',
   'home.tool.pcb.tags': 'Gerber · Excellon|KiCad · Altium|PADS · EAGLE|Realistic view|To KiCad',
   'home.tool.emsim.tags': '2D / 3D solver|Z0 · Zdiff · Zcm|JLCPCB · KiCad|Vias|Field plots',
+  'home.tool.serial.tags': 'Web Serial|Regex loggers · CSV|Value tiles|Filters · Colour rules|Macros · Simulated devices',
   'home.tool.viewer3d.tags': 'STEP · IGES|STL · 3MF · OBJ|glTF · FBX · USDZ|Section cut|Measure',
   'home.tool.qrcode.tags': 'Model 1 & 2|Micro QR · rMQR|Custom mask|PNG · SVG · PDF',
   'home.tool.qrreader.tags': 'Camera · PDF · paste|Micro QR · rMQR|Wi-Fi · eSIM|2FA · Payments|Raw hex',
@@ -291,6 +296,10 @@ export const nb: Record<keyof typeof en, string> = {
   'home.tool.emsim.category': 'RF og signalintegritet',
   'home.tool.emsim.desc':
     'Beregn impedans for PCB-baner og differensialpar med 2D/3D-feltløser, interaktive stackups, JLCPCB/KiCad-maler og via-analyse.',
+  'home.tool.serial.title': 'Seriellmonitor',
+  'home.tool.serial.category': 'Elektronikk',
+  'home.tool.serial.desc':
+    'En Web Serial-terminal og logger for Arduino, Pico og alle USB-serieporter: regex-loggere til CSV, verdifliser som oppdateres fortløpende, filtre, fargeregler og makroer, med simulerte enheter så du kan prøve uten maskinvare.',
   'home.tool.pdf.title': 'PDF-verktøy',
   'home.tool.pdf.category': 'Dokumenter',
   'home.tool.pdf.desc':
@@ -372,6 +381,7 @@ export const nb: Record<keyof typeof en, string> = {
   'home.tool.smith.tags': 'Z · Y · ZY-rutenett|Dra og fest|Autoløser|Frekvenssveip|SVG · TikZ · S1P',
   'home.tool.pcb.tags': 'Gerber · Excellon|KiCad · Altium|PADS · EAGLE|Realistisk visning|Til KiCad',
   'home.tool.emsim.tags': '2D / 3D-løser|Z0 · Zdiff · Zcm|JLCPCB · KiCad|Viaer|Feltplott',
+  'home.tool.serial.tags': 'Web Serial|Regex-loggere · CSV|Verdifliser|Filtre · Fargeregler|Makroer · Simulerte enheter',
   'home.tool.viewer3d.tags': 'STEP · IGES|STL · 3MF · OBJ|glTF · FBX · USDZ|Snittvisning|Måling',
   'home.tool.qrcode.tags': 'Modell 1 og 2|Micro QR · rMQR|Egen maske|PNG · SVG · PDF',
   'home.tool.qrreader.tags': 'Kamera · PDF · lim inn|Micro QR · rMQR|Wi-Fi · eSIM|2FA · Betaling|Rå hex',

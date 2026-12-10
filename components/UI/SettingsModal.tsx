@@ -33,6 +33,7 @@ import { TOOL_PREFS_EVENT } from '../../lib/ui/toolPrefs';
 import styles from '../../styles/SettingsModal.module.css';
 import type KatexSpanComponent from '../KatexSpan';
 import PillTabs, { PillTabItem } from './PillTabs';
+import StorageExtras from './StorageExtras';
 
 const KatexSpan = dynamic(
   // @ts-expect-error TS2835: node16 expects an extension that Next bundler does not resolve to .tsx.
@@ -690,6 +691,8 @@ export default function SettingsModal(props: SettingsModalProps) {
                     })}
                   </ul>
                 )}
+
+                <StorageExtras t={t} version={storageOverview.totalKeys * 1e9 + storageOverview.totalBytes} onChanged={refreshStorage} />
 
                 {(storageOverview.totalKeys > 0 || dbs.length > 0) && (
                   <div className={styles.dangerBar}>

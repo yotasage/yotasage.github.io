@@ -1,0 +1,18 @@
+{
+  "name": "serial-harness",
+  "private": true,
+  "description": "Checks of lib/serial for the serial monitor: the simulated devices and the fake Web Serial in a page and its worker. The S2 engine's and S3a loggers' tests and benches in Node. Not part of the site.",
+  "type": "module",
+  "scripts": {
+    "check": "node check.mjs",
+    "bench": "node --expose-gc bench-lines.mjs && node bench-loggers.mjs",
+    "ui": "node ui.mjs",
+    "perf": "node perf.mjs",
+    "soak": "node soak.mjs",
+    "background": "node background.mjs",
+    "pico": "node pico.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.0"
+  }
+}

@@ -215,6 +215,19 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   against `next start` on 3028), `npm run bench`. The owner's logs: [test-files.md](docs/inl-dnl/test-files.md), read
   by exact name only. `lib/waveforms/` is shared with the plotter and FFT; `lib/inl/worker/core.ts` is at the 40 kB budget.
   Phase 6 (the headline strip: `components/Inl/Headline*.tsx`, `lib/inl/headline/`, decisions D40–D48) finished with H3.
+- Serial monitor (`/serial-monitor/main`; phase 1, S0–S6, and the owner's first feedback, U1a–U4b, merged into `main`
+  2026-12-10; built on branch `serial-monitor` in its own worktree `E:\repos\yotasage-serial`, dev server 3055, harness
+  `next start` on 3050): [docs/serial-monitor/plan.md](docs/serial-monitor/plan.md) (requirements, owner answers, ground
+  rules, "State at the end of phase 1", phases and status), [feedback-1.md](docs/serial-monitor/feedback-1.md) (R13–R22),
+  `howto.md` for visitors, decisions in `decisions*.md` (D346 on in `decisions-build-5.md`), `test-files.md` (the owner's
+  Pico 2 on COM11: what it prints, which commands the harness may send, never 1200 baud). **Where code lives: the module
+  map**, `modules.md` (`lib/serial/` engine, `lib/serial/logger/`, `lib/serial/worker/`, `lib/serial/devices/`, the
+  harness) and `modules-page.md` (`components/Serial/`, `styles/Serial*.module.css`, words in `lib/ui/i18n/serial*.ts`,
+  English and `*Nb.ts`, words of a lazy part with that part); read the part you need rather than the code. Checks in
+  `scripts/harness/serial/`: `npm run check` (engine, worker, devices), `npm run ui` (next build, then the areas in Edge
+  with a fake Web Serial in page and worker), `npm run perf`, `soak`, `background`, `pico` (the real board, after the
+  owner's one click in its own Edge profile). Backlog BL600–BL699. Phase 2 waits until the owner has used the tool
+  (BL616: rethink captures and their tiles).
 - `tsconfig` uses `"module": "node16"`, so our own files count as CommonJS and the ES-module-only add-ons of three.js
   (`three/examples/jsm/...`) can only be loaded with `await import(...)`, or imported as types with
   `import type ... with { 'resolution-mode': 'import' }`. A dynamic import of one of our own files needs
@@ -315,6 +328,10 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `milestones.md`, `research.md`, `architecture.md`, `performance.md`, `ux.md`, `design.md`, `security.md`,
   `test-files.md` (the owner's HMC8012 staircase logs `A0.CSV`/`B0.CSV` in `E:\OneDrive - NTNU\MEAS`, read by exact
   name only) and `modules.md`.
+- [docs/serial-monitor/](docs/serial-monitor/plan.md): Serial monitor plan (owner's request 2026-12-09; phase 1 and the
+  first feedback's U1–U4 merged into `main` 2026-12-10): `plan.md` (index), `feedback-1.md`, `decisions*.md`,
+  `architecture.md`, `ux.md`, `design.md`, `examples.md`, `performance.md`, `security.md`, `milestones.md`,
+  `test-files.md`, `modules.md`, `modules-page.md`, `howto.md`, and the `notes-<step>.md` each step leaves.
 - [docs/agent-workflow.md](docs/agent-workflow.md): how to run large work with Claude agents cheaply and safely, with
   the measured cost of the PCB viewer build.
 - [docs/ui-redesign/plan.md](docs/ui-redesign/plan.md): Modern High-Polish SaaS Design System v2 spec (`styles/design-system.css`, `lib/ui/{theme,mode,i18n,translations}.*`, `components/UI/{ToolHeader,PillTabs,TeachingCallout}.tsx`, self-hosted Inter & JetBrains Mono fonts) rolled out across every route on the site (`/`, `/licenses`, `/simsetup/main`, `/resistor/main`, `/smith-chart/main`, `/em-sim/main`, `/qrcode/main`, `/qr-reader/main`, `/base64-image/main`, `/text-case/main`, `/pdf/*`, `/3d-viewer/main`, `/pcb-viewer/main`).

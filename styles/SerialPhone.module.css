@@ -1,0 +1,87 @@
+/* The serial monitor's phone layout (S5d1, design.md "Phone layout"): the left sheet's body. Above 768 px the wrapper
+   takes no box of its own (display: contents), so the left column lays out as before; below it the column fills the
+   sheet under its head, Ports over Loggers and Logs, each scrolling as on a wide screen. The sheets themselves, the
+   bottom bar and the 40 px targets are PlotterShell.module.css's phone rules. */
+.sheetBody {
+  display: contents;
+}
+
+@media (max-width: 767px) {
+  .sheetBody {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .sheetBody > * {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    border-right: 0;
+  }
+}
+
+/* A part loaded on first use (lazy.tsx): its note in the Inspector's place while the chunk arrives. */
+.lazy {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 40px;
+  padding: var(--pl-space-3);
+  background: var(--pl-panel);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+}
+
+.lazySpin {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--pl-line-strong);
+  border-top-color: var(--pl-accent);
+  border-radius: 50%;
+  animation: lazySpin 0.8s linear infinite;
+}
+
+@keyframes lazySpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lazySpin {
+    animation: none;
+  }
+}
+
+/* S6c2 (D300): the left sheet shows the part the bottom bar asked for: Ports alone, or Loggers with Logs, each under
+   its own title, so the bar's two buttons open two different sheets. Above 768 px the column shows both as before.
+   The Inspector's own hide-panel button is left out in its sheet, whose head has the size and close buttons. */
+@media (max-width: 767px) {
+  .leftPane[data-part='ports'] :global([data-testid='serial-loggers']),
+  .leftPane[data-part='ports'] :global([data-testid='serial-logs']),
+  .leftPane[data-part='loggers'] :global([data-testid='serial-ports']) {
+    display: none;
+  }
+
+  .rightPane :global([data-testid='serial-insp-hide']) {
+    display: none;
+  }
+}
+
+/* S6c2 (D302), U1a (D348): the title bar on a phone in the plotter's two rows: home, the title whole, theme and
+   language; then the tabs Monitor · Logs · Guide, Start and the settings. The command palette (Ctrl+K, a keyboard's
+   tool) gives way below 768 px, and so does Keys (S6d2, D322: a keyboard's map; `?` still opens it). */
+@media (max-width: 767px) {
+  .titleBar :global([data-cmdk-trigger]),
+  .titleBar :global([data-testid='serial-keys-button']) {
+    display: none;
+  }
+
+  .titleBar :global([data-testid='serial-start-button']) {
+    order: 6;
+  }
+}

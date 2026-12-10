@@ -1,0 +1,67 @@
+/* The serial monitor's status note (S5d2): one slim line under the title bar, opening to two short paragraphs. */
+.note {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--pl-space-2);
+  padding: 4px var(--pl-space-3);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.line {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.note[data-open] .line {
+  white-space: normal;
+}
+
+.lead {
+  color: var(--pl-ink);
+  font-weight: 650;
+}
+
+.toggle {
+  flex: 0 0 auto;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.more {
+  flex: 0 0 100%;
+}
+
+.more p {
+  max-width: 110ch;
+  margin: 2px 0 4px;
+}
+
+/* On a phone the toggle is a 40 px touch target (the shell's F26), so the strip needs no padding of its own. */
+@media (max-width: 767px) {
+  .note {
+    padding-block: 0;
+  }
+}

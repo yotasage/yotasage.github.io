@@ -4,6 +4,7 @@
  */
 
 import { DigitalTrack } from '../waveforms/types';
+import { DEFAULT_PALETTES } from '../ui/swatches';
 import type { SweepInfo } from '../waveforms/spiceSweep';
 import type { SweepView } from './sweepView';
 import type { TimeAxis, Values } from './data/timeAxis';
@@ -529,19 +530,8 @@ export interface PlotThemeTokens {
 /** The site's theme as the canvas needs it: false (Light), true (Dark) or 'hc' (High Contrast, its own plot theme, F40). */
 export type SiteShade = boolean | 'hc';
 
-/**
- * Default trace colours (D24, design.md §7): Okabe–Ito in its order with black last (it is the axes' ink), each the
- * light, dark or High Contrast variant of its slot. Light: darkened only as far as 3:1 on the canvas needs (orange,
- * sky blue, yellow, reddish purple); Dark: each slot at least as far from the canvas as its light variant (the blue
- * leans to violet so it stays apart from sky blue); High Contrast: 7:1 on black, with grey for the yellow (the focus
- * colour is yellow there) and white for black. A trace whose stored colour is a slot of one set is drawn with the
- * same slot of the current set (`traceStyle.ts`), so a workspace made in Light looks right in Dark and HC.
- */
-export const DEFAULT_PALETTES = {
-  light: ['#bb8100', '#4794c0', '#009e73', '#968e29', '#0072b2', '#d55e00', '#c2739f', '#000000'],
-  dark: ['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#5b8cff', '#d55e00', '#cc79a7', '#ffffff'],
-  hc: ['#e69f00', '#56b4e9', '#29ae8a', '#b8b8b8', '#8fa8ff', '#df843c', '#d083ad', '#ffffff'],
-} as const;
+/** The default trace colours (D24) live in lib/ui/swatches.ts with the colour picker's swatches. */
+export { DEFAULT_PALETTES };
 
 export const PLOT_THEMES: Record<PlotThemeId, PlotThemeTokens> = {
   'mpl-default': {
@@ -709,22 +699,6 @@ export function resolvePlotTheme(
   }
   return PLOT_THEMES[choice] ?? PLOT_THEMES['mpl-grid'];
 }
-
-/**
- * The colour picker's swatches (`ColorSwatchPicker`): the eight default slots first (D24, light set; drawn as the
- * dark or High Contrast slot on those canvases), then scope and accent colours. `key` names it (`plotter.swatch.*`).
- */
-export const CURATED_SWATCHES: ReadonlyArray<{ hex: string; key: string }> = [
-  ...DEFAULT_PALETTES.light.map((hex, i) => ({ hex, key: `plotter.swatch.${['orange', 'skyBlue', 'bluishGreen', 'yellow', 'blue', 'vermilion', 'reddishPurple', 'black'][i]}` })),
-  { hex: '#0f766e', key: 'plotter.swatch.teal' },
-  { hex: '#dc2626', key: 'plotter.swatch.crimson' },
-  { hex: '#7c3aed', key: 'plotter.swatch.violet' },
-  { hex: '#facc15', key: 'plotter.swatch.scopeYellow' },
-  { hex: '#38bdf8', key: 'plotter.swatch.scopeCyan' },
-  { hex: '#4ade80', key: 'plotter.swatch.scopeGreen' },
-  { hex: '#fb7185', key: 'plotter.swatch.scopeRose' },
-  { hex: '#64748b', key: 'plotter.swatch.slate' },
-];
 
 const ENG_INPUT_PREFIX: Record<string, number> = {
   f: 1e-15,

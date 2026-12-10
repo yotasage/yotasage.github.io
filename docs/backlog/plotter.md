@@ -1,6 +1,6 @@
 # Backlog — Plotter & waveform viewer
 
-Open backlog items for the plotter (`/plotter/main`, plan in [../plotter/plan.md](../plotter/plan.md)) (9 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
+Open backlog items for the plotter (`/plotter/main`, plan in [../plotter/plan.md](../plotter/plan.md)) (10 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md).
 
 BL210–BL222 were scheduled on 2026-12-04, when the owner asked for all of them (plan.md Q7): they are steps N2 and N4–N15 of [../plotter/milestones-2.md](../plotter/milestones-2.md); the move is recorded in [done.md](done.md), as are BL224 (done in B2c) BL216 (the protocol packet table, done in N10), BL227 (the FFT tool's "Coherent setup…" panel) and BL222 (Bode gain and phase margins, done in N6). Work left out of a plotter step is added here with the next free ID.
 
@@ -18,3 +18,4 @@ BL210–BL222 were scheduled on 2026-12-04, when the owner asked for all of them
 | BL235 | plotter | Families of runs (N2b) in the Python and TikZ exports: today the code exports take the record as one series, so a run's end joins the next run's start; write one series per shown run in its ramp colour, the envelope band and the colour scale | N2b (2026-12-07): notes-N2b.md; the PNG, SVG and PDF exports already draw runs apart |
 | BL236 | plotter | Linked cursors (N3) in the Python and TikZ exports: the code exports draw A and B but not each lane's value tags; add them as text nodes at the same places. | When a code export of a stacked figure with cursors is wanted as the canvas shows it. |
 | BL237 | plotter | The Align dialog (N4c `sameTimeAxis`) says two separate files with the same stored time axis "share one time axis (one capture): the scope aligned them" (seen with the benchmark's t3-capture-a/b.csv); ask for the same dataset or file as well before saying one capture | CP3 (2026-12-07): notes-CP3.md |
+| BL600 | plotter | `lib/plotter/worker/sliced.test.ts`: in one `npm test` run under load the random case 962 of the sliced computations failed with 11.2 ms against the 10 ms slice limit, although the job test already allows three timed runs (`timedRetry`); give that check a margin that still catches a real regression (the best of the runs, or a median of slices) without changing the plotter's code | Seen by the serial monitor's step S6a (2026-12-09) while `npm test` ran beside harness runs; the plotter's code was not changed (notes-S6a.md in docs/serial-monitor/) |

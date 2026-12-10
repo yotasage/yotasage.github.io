@@ -426,102 +426,6 @@
   background: var(--pl-accent-soft);
 }
 
-/* Color swatch picker */
-.swatchPickerWrap {
-  position: relative;
-  width: 100%;
-}
-
-.swatchTrigger {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  width: 100%;
-  padding: 0.28rem 0.45rem;
-  border-radius: var(--pl-radius-s);
-  border: 1px solid var(--pl-line-strong);
-  background: var(--pl-panel);
-  color: var(--pl-ink);
-  cursor: pointer;
-}
-
-.swatchTrigger:hover {
-  border-color: var(--pl-accent);
-}
-
-.swatchPreview {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  border: 1px solid var(--pl-swatch-line);
-  flex-shrink: 0;
-}
-
-.swatchHex {
-  font-family: var(--pl-mono);
-  font-size: 0.74rem;
-  color: var(--pl-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.swatchPopover {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 40;
-  width: 212px;
-  padding: 0.55rem;
-  border-radius: var(--pl-radius-ctrl);
-  border: 1px solid var(--pl-line-strong);
-  background: var(--pl-panel-raised);
-  box-shadow: var(--pl-shadow-pop);
-}
-
-.swatchGrid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 5px;
-  margin-bottom: 0.5rem;
-}
-
-.swatchCell {
-  width: 26px;
-  height: 22px;
-  border-radius: 4px;
-  border: 1px solid var(--pl-swatch-cell-line);
-  cursor: pointer;
-  padding: 0;
-  transition: transform 0.1s ease;
-}
-
-.swatchCell:hover {
-  transform: scale(1.1);
-}
-
-.swatchCellActive {
-  outline: 2px solid var(--pl-ink);
-  outline-offset: 1px;
-}
-
-.swatchCustomRow {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding-top: 0.45rem;
-  border-top: 1px solid var(--pl-line);
-}
-
-.swatchNativeInput {
-  width: 28px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--pl-line-strong);
-  border-radius: 4px;
-  background: transparent;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
 /* Forms */
 .field {
   display: flex;
@@ -1485,9 +1389,4 @@
 .fitSelect {
   width: auto;
   min-width: 9rem;
-}
-
-/* Visible text that the accessible name already carries (U6a, axe label-content-name-mismatch). */
-.cssText::before {
-  content: attr(data-text);
 }

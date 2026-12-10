@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import ColorSwatchPicker from '../Plotter/ColorSwatchPicker';
+import ColorSwatchPicker from '../UI/ColorSwatchPicker';
 import { colourTrace, flushColour, openTrace } from './plotLooks';
 import type { Pop } from './useChartLegend';
 import rs from '../../styles/InlResults.module.css';

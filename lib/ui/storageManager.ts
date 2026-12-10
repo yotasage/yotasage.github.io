@@ -40,6 +40,7 @@ const PREFIX_MAP: ReadonlyArray<{ prefixes: readonly string[]; groupId: string; 
   { prefixes: ['fft.'], groupId: 'fft', labelKey: 'home.tool.fft.title' },
   { prefixes: ['plotter.'], groupId: 'plotter', labelKey: 'home.tool.plotter.title' },
   { prefixes: ['inl.'], groupId: 'inl', labelKey: 'home.tool.inl.title' },
+  { prefixes: ['serial.'], groupId: 'serial', labelKey: 'home.tool.serial.title' },
   { prefixes: ['resistor.'], groupId: 'resistor', labelKey: 'home.tool.resistor.title' },
   { prefixes: ['smith.'], groupId: 'smith', labelKey: 'home.tool.smith.title' },
   { prefixes: ['pcb.'], groupId: 'pcb', labelKey: 'home.tool.pcb.title' },

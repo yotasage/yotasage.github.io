@@ -4,7 +4,7 @@
  */
 
 import { IconArrowDownLeft as ArrowDownLeft, IconArrowDownRight as ArrowDownRight, IconArrowUpLeft as ArrowUpLeft, IconArrowUpRight as ArrowUpRight, IconTrash as Trash2 } from '../PlotterIcons';
-import ColorSwatchPicker from '../ColorSwatchPicker';
+import ColorSwatchPicker from '../../UI/ColorSwatchPicker';
 import PlSelect from '../PlSelect';
 import SiNumberInput from '../SiNumberInput';
 import { updateCursorById, type ResolvedCursorDescriptor } from '../../../lib/plotter/cursors';

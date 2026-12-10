@@ -19,7 +19,7 @@ import { LINE_STYLES, LOOK_MARKER_SIZE, LOOK_RANGE, MARKER_SHAPES, type TraceSty
 import { ALL_KINDS, EMPTY_PLOTS, type PlotChange, type PlotsState } from '../../lib/inl/plot/plotState';
 import { resetTrace, setDash, setLabel, setMarker, setMarkerSize, setOpacity, setWidth } from '../../lib/inl/plot/lookSetters';
 import type { LineStyle, MarkerShape } from '../../lib/plotter/types';
-import ColorSwatchPicker from '../Plotter/ColorSwatchPicker';
+import ColorSwatchPicker from '../UI/ColorSwatchPicker';
 import { Field as PlField, Row, Section } from '../Plotter/inspector/Field';
 import type { PlOption } from '../Plotter/PlSelect';
 import { Line, Pick } from './SettingFields';

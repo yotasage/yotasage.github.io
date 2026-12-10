@@ -1,0 +1,40 @@
+// The serial monitor's words for the colour rules (Inspector › Colour rules), in English. Moved from serialSend.ts in
+// S6e (D332) so that the page's first load no longer carries them; the keys keep their names. Registered by the part
+// itself (components/Serial/RulesInspector.tsx, loaded on first use or on idle) through
+// lib/ui/i18nRegister/serialRules.ts; the Norwegian is serialRulesNb.ts, loaded only when Norwegian is chosen (D236).
+export const en = {
+  'serialSend.rules.title': 'Colour rules',
+  'serialSend.rules.lead': 'Colour the lines or the text that match; the first rule in the list wins where two meet.',
+  'serialSend.rules.kind': '{n} on',
+  'serialSend.rules.close': 'Close the colour rules',
+  'serialSend.rules.none': 'No colour rules yet.',
+  'serialSend.rules.on': 'Rule on',
+  'serialSend.rules.text': 'Text or pattern to colour',
+  'serialSend.rules.placeholder': 'Text or pattern',
+  'serialSend.rules.scope': 'What to colour',
+  'serialSend.rules.line': 'Whole line',
+  'serialSend.rules.match': 'Matches',
+  'serialSend.rules.target': 'Text or background',
+  'serialSend.rules.fg': 'Text',
+  'serialSend.rules.bg': 'Background',
+  'serialSend.rules.colour': 'Colour of {what}',
+  'serialSend.rules.up': 'Move up (wins over the rules below)',
+  'serialSend.rules.remove': 'Remove the rule',
+  'serialSend.rules.add': '+ Rule',
+  'serialSend.rules.sugg.0': 'error, fail in red',
+  'serialSend.rules.sugg.1': 'warn in amber',
+  'serialSend.rules.sugg.2': 'ok, pass in green',
+
+  'serialSend.undo.ruleAdd': 'Colour rule added',
+  'serialSend.undo.ruleSuggest': 'Colour rule {what} added',
+  'serialSend.undo.ruleText': 'Colour rule "{what}"',
+  'serialSend.undo.ruleCase': 'Colour rule "{what}": case',
+  'serialSend.undo.ruleRegex': 'Colour rule "{what}": pattern',
+  'serialSend.undo.ruleScope': 'Colour rule "{what}": line or matches',
+  'serialSend.undo.ruleTarget': 'Colour rule "{what}": text or background',
+  'serialSend.undo.ruleColour': 'Colour rule "{what}": colour',
+  'serialSend.undo.ruleOn': 'Colour rule "{what}" on',
+  'serialSend.undo.ruleOff': 'Colour rule "{what}" off',
+  'serialSend.undo.ruleUp': 'Colour rule "{what}" moved up',
+  'serialSend.undo.ruleRemove': 'Colour rule "{what}" removed',
+};
