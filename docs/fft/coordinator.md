@@ -402,3 +402,12 @@ spectrum's Y label leaves out its parenthetical.
   area alone 27 PASS after the fix), B-JS 250.9 kB, verify passed. ~397k tokens (over target). **Coordinator at 8 % CPU:**
   npm test 1236 pass, check 788 PASS 0 FAIL 0 XFAIL, areas report, export, phone, onehome, layout, a11y 192 PASS 0 FAIL.
   **E2 done.** Next **Checkpoint 3**.
+- 2026-12-10: **Checkpoint 3** reached (`de3f27ee`, [notes-CP3.md](notes-CP3.md)): T1 14 actions 0.62 s (IEEE preset
+  picked: +2; only f₀ and H2 labelled at 3.5 in, BL341), T2 7 actions 2.19 s (band f2 0.73 s, was 0.08: BL342; now
+  behind Python's 1.61 s), T3 8 / 2.01 s, T4 13 / 0.75 s; budgets PASS 13, OVER 2 (B-SETTING 252–305 ms, BL346; B-MEM
+  +116 MB, BL343); ui whole 716 PASS 1 FAIL (link X2c-2 (d), intermittent on a quiet machine, BL345); check 788 PASS;
+  npm test 1238; verify passed; plotter check 303 PASS. BL344 (perf's stale XFAIL marks). ~189k tokens. The FFT page
+  has no status note yet (R1). docs/BACKLOG.md's fft next id **BL347**. **Coordinator's plan:** the owner tries the
+  tool now; meanwhile fix steps before the merge: **F1** BL342 + BL346 (Auto's probe and the band, the worker's
+  share), **F2** BL343 (memory), **F3** BL345 + BL344 + modules-harness.md's stale T1 row (harness), **F4** BL341 (short
+  labels at narrow presets; T1's check). Then the merge as the owner said.
