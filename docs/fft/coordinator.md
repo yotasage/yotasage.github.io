@@ -278,3 +278,8 @@ spectrum's Y label leaves out its parenthetical.
   tokens. **Coordinator at 1 % CPU:** npm test 1245, check 792 PASS 0 FAIL 1 XFAIL (BL347), areas export, labels,
   markers 57 PASS 0 FAIL. docs/BACKLOG.md's fft next id **BL348**. **F1–F4 done.** Next: the merge into `main`, waiting
   for the owner's trial of the tool (Checkpoint 3), as the owner's word says.
+- 2026-12-11: INL (`-9b`, FYI): the INL & DNL analyser has an **Export tab** in place of its figure dialog (owner's
+  R28) on `inl-dnl-3` (worktree E:\repos\yotasage-inl), not merged or pushed, no plotter file changed; its shell in
+  lib/inl/exportTab/ is framework-free and imports only plotter presets (D95, docs/inl-dnl/notes-E0.md §11), so it could
+  later serve the plotter and the FFT (BL487, only with fft's agreement). The FFT keeps its Export dialog (E1d–E2c);
+  the two converge only when the owner decides. At the merge: `inl-dnl-3` is not in `main` yet, so no new seam.
