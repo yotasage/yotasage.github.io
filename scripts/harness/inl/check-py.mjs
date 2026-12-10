@@ -13,15 +13,20 @@
 //      `$` and a newline, a view, notes, the legend asked for bottom left) of every kind, the CSV form (data read back
 //      from <stem>_data.csv) and an 11-bit ADC drawn as steps;
 //   4. out/py/sheet.png: matplotlib's PNGs of every golden case at both presets side by side, then the others two a
-//      row, 1200 px wide.
+//      row, 1200 px wide;
+//   5. E3 (D86): the look's golden set (lib/inl/export/lookCases.ts: INL, DNL, Runs and the ADC histogram at IEEE one
+//      column and the thesis page in six looks): every check above, and the look in matplotlib's JSON (title, grid,
+//      spines, tick direction, the legend right of or below the axes, its columns and box; py-case.mjs `checkLook`);
+//      out/py/look-sheet-<n>.png: each case drawn (its SVG with the publication fonts, made a PNG by Edge through
+//      playwright-core from scripts/harness/plotter/node_modules when it is there) beside matplotlib's PNG, 1000 px wide.
 // Usage: node check-py.mjs   (also run by check.mjs)
 import { spawnSync } from 'node:child_process';
 import { cpus } from 'node:os';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { checkCase, checkSources } from './py-case.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkCase, checkLook, checkSources } from './py-case.mjs';
 import { failureCount, findPython, ok, pngSize, pool, runPy, TIME_LIMIT_MS } from './py-util.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -40,7 +45,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts'].map((f) => join(root, f)),
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts', 'lib/inl/export/lookCases.ts', 'lib/plotter/fonts/svg.ts', 'lib/plotter/scene/svg.ts'].map((f) => join(root, f)),
 }));
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
 if (c.status !== 0) process.exit(c.status ?? 1);
@@ -129,6 +134,10 @@ cases.push({ ...inlCase, name: 'inl-owner-all-csv@ieee-single', golden: null, op
   }
 }
 
+// E3: the look's golden set.
+const Look = lib('lib/inl/export/lookCases.js');
+for (const lk of Look.lookCases()) cases.push({ name: lk.name.replace('/', '-'), golden: null, look: lk, fi: lk.fi, input: lk.fi.input, extra: {}, preset: lk.preset, opts: {} });
+
 // ── 1. Spec against the input ─────────────────────────────────────────────────────────────────────────────────────
 console.log(`python figures (P6a, P6b-1): ${cases.length} cases, ${new Set(cases.map((k) => k.golden).filter(Boolean)).size} golden kinds`);
 let srcArrays = 0;
@@ -173,13 +182,15 @@ const workers = Math.max(2, Math.min(6, cpus().length - 1));
 const runs = await pool(cases.map((k) => () => runPy(python, join(k.dir, `${k.stem}.py`), k.dir, { INL_PY_CHECK: '1' })), workers);
 console.log(`  ran ${cases.length} scripts in ${((performance.now() - t0) / 1000).toFixed(1)} s, ${workers} at a time`);
 
-const tally = { artists: 0, values: 0, points: 0, outside: [], notes: 0 };
+const tally = { artists: 0, values: 0, points: 0, outside: [], notes: 0, looks: 0 };
 for (let i = 0; i < cases.length; i++) {
   const k = cases[i];
   const r = runs[i];
   const line = r.out.split(/\r?\n/).find((l) => l.startsWith('INL_PY_CHECK '));
   if (!ok(r.code === 0 && line, `${k.name}: the script stopped (${r.code}): ${r.err.trim().split('\n').slice(-3).join(' | ')}`)) continue;
-  const n = checkCase(k, JSON.parse(line.slice('INL_PY_CHECK '.length)), E, HOSTILE);
+  const J = JSON.parse(line.slice('INL_PY_CHECK '.length));
+  const n = checkCase(k, J, E, HOSTILE);
+  if (k.look) tally.looks += checkLook(k, J, E);
   tally.artists += n.artists;
   tally.values += n.values;
   tally.points += n.points;
@@ -189,6 +200,7 @@ for (let i = 0; i < cases.length; i++) {
 console.log(`  ${tally.artists} artists and ${tally.values} values checked against the specs`);
 console.log(`  ${tally.points} data points drawn, none under a legend; ${tally.notes} note texts inside their figures`);
 console.log(`  legend above the top panel (no free place inside) in ${tally.outside.length} of ${cases.length} cases`);
+console.log(`  E3: ${tally.looks} look options of ${cases.filter((q) => q.look).length} look cases found in matplotlib's JSON`);
 const csvCase = cases.find((q) => q.opts.embedLimit === 0);
 ok(csvCase.file.csv && csvCase.file.script.includes(`read_data(os.path.join(HERE, "${csvCase.file.csvName}"))`) && !/^\w+ = np\.array\(/m.test(csvCase.file.script), 'the CSV form does not read its data from the CSV');
 console.log(`  the CSV form: ${csvCase.file.csv.split('\r\n').length - 2} rows read back by the script, its artists equal the spec`);
@@ -196,7 +208,7 @@ console.log(`  the CSV form: ${csvCase.file.csv.split('\r\n').length - 2} rows r
 // ── 4. Contact sheet ──────────────────────────────────────────────────────────────────────────────────────────────
 const names = [...new Set(cases.filter((q) => q.golden && q.png).map((q) => q.golden))];
 const grid = names.map((nm) => presets.map((p) => cases.find((q) => q.golden === nm && q.preset === p)?.png ?? ''));
-const rest = cases.filter((q) => !q.golden && q.png).map((q) => q.png);
+const rest = cases.filter((q) => !q.golden && !q.look && q.png).map((q) => q.png);
 for (let i = 0; i < rest.length; i += 2) grid.push([rest[i], rest[i + 1] ?? '']);
 const sheetPy = `import json, sys
 import matplotlib.pyplot as plt
@@ -220,7 +232,69 @@ if (ok(sh.status === 0, `contact sheet: ${sh.stderr?.split('\n').slice(-3).join(
   ok(w <= 1200, `contact sheet ${w} px wide`);
   console.log(`  contact sheet out/py/sheet.png (${w} × ${h}): ${names.length} golden cases at Default and IEEE one column, then ${rest.length} more two a row`);
 }
+await lookSheet();
 finish();
+
+/** E3: each look case drawn beside matplotlib's, eight a sheet, 1000 px wide. */
+async function lookSheet() {
+  const looks = cases.filter((q) => q.look && q.png);
+  const pwPath = join(root, 'scripts', 'harness', 'plotter', 'node_modules', 'playwright-core');
+  const dir = join(outDir, 'look');
+  mkdirSync(dir, { recursive: true });
+  let drawn = 0;
+  if (existsSync(pwPath)) {
+    const F = lib('lib/inl/export/figures.js');
+    const Fl = lib('lib/plotter/fonts/load.js');
+    const Sv = lib('lib/plotter/scene/svg.js');
+    const Fs = lib('lib/plotter/fonts/svg.js');
+    Fl.setFontFileLoader(async (f) => new Uint8Array(readFileSync(join(root, 'node_modules', ...f.pkg.split('/'), 'files', f.file))));
+    const { chromium } = createRequire(import.meta.url)(pwPath);
+    const browser = await chromium.launch({ channel: 'msedge', headless: true });
+    try {
+      const page = await browser.newPage({ deviceScaleFactor: 2 });
+      for (const k of looks) {
+        const set = await F.pubFont(k.look.lay.font);
+        const th = { ...Theme.LIGHT_THEME, sans: set.css, mono: set.css };
+        const m = set.measureWith(F.roughMeasure);
+        const { list } = k.look.draw(th, (t) => m(t, `400 10px ${set.css}`));
+        const pt = k.look.lay.ptPerUnit;
+        const svg = join(dir, `${k.stem}@${k.preset}.svg`);
+        writeFileSync(svg, Sv.displayListSvg(list, { measure: m, fonts: new Fs.SvgPubFonts(set), idPrefix: 'inl', sizePt: { w: list.width * pt, h: list.height * pt } }));
+        await page.setViewportSize({ width: Math.ceil((list.width * pt * 4) / 3), height: Math.ceil((list.height * pt * 4) / 3) });
+        await page.goto(pathToFileURL(svg).href);
+        k.drawnPng = svg.replace(/\.svg$/, '.png');
+        await page.screenshot({ path: k.drawnPng });
+        drawn++;
+      }
+    } finally {
+      await browser.close();
+    }
+  } else console.log(`  playwright-core not at ${pwPath}: the look sheets show matplotlib's PNGs alone`);
+  const rows = looks.map((k) => [k.drawnPng ?? '', k.png]);
+  const sheets = [];
+  for (let i = 0; i < rows.length; i += 8) sheets.push(rows.slice(i, i + 8));
+  const py = `import json, sys
+import matplotlib.pyplot as plt
+rows = json.loads(open(sys.argv[1]).read())
+fig, axs = plt.subplots(len(rows), 2, figsize=(10, 2.6 * len(rows)), dpi=100, squeeze=False)
+for r, row in enumerate(rows):
+    for c, path in enumerate(row):
+        ax = axs[r][c]
+        ax.axis("off")
+        if path:
+            ax.imshow(plt.imread(path))
+            ax.set_title(("drawn " if c == 0 else "matplotlib ") + path.replace("\\\\", "/").split("/")[-1], fontsize=7)
+fig.tight_layout()
+fig.savefig(sys.argv[2], dpi=100)
+`;
+  writeFileSync(join(outDir, 'look-sheet.py'), py);
+  sheets.forEach((rs, j) => {
+    writeFileSync(join(outDir, `look-sheet-${j + 1}.json`), JSON.stringify(rs));
+    const r = spawnSync(python.py, [...python.flags, join(outDir, 'look-sheet.py'), join(outDir, `look-sheet-${j + 1}.json`), join(outDir, `look-sheet-${j + 1}.png`)], { cwd: outDir, env: { ...process.env, MPLBACKEND: 'Agg' }, encoding: 'utf8', timeout: TIME_LIMIT_MS * 2 });
+    ok(r.status === 0, `look sheet ${j + 1}: ${r.stderr?.split('\n').slice(-3).join(' | ')}`);
+  });
+  console.log(`  E3: ${drawn} look cases drawn, out/py/look-sheet-1…${sheets.length}.png (drawn beside matplotlib, 1000 px wide)`);
+}
 
 function finish() {
   rmSync(build, { recursive: true, force: true });

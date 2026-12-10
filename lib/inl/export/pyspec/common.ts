@@ -6,12 +6,12 @@
  */
 import { linearTicks, prefixedAxisLabel } from '../../../plotter/ticks';
 import { dashOf } from '../../../plotter/scene/list';
-import { LOOK_MARKER_SIZE, type ChartPanel, type ChartStyle, type ChartTrace, type TraceKind, type TraceStyle } from '../../plot/frame';
+import { LOOK_MARKER_SIZE, type ChartPanel, type ChartStyle, type ChartTrace, type FrameInput, type TraceKind, type TraceStyle } from '../../plot/frame';
 import type { LegendPlace } from '../../plot/legend';
 import type { InlNote } from '../../plot/annotateForm';
 import { markerText } from '../../plot/annotate';
 import type { ChartTheme } from '../../chart/theme';
-import type { PyFrame, PyLegend, PyLook, PyNote, PyPanel, PySeries } from './types';
+import type { PyFigure, PyFigureLook, PyFrame, PyLegend, PyLook, PyNote, PyPanel, PySeries } from './types';
 
 /** What a spec builder takes beside the chart's input: the chart's notes, its legend's place, a marker's unit. */
 export interface PyExtras {
@@ -202,4 +202,49 @@ export function breaksOf(brk: ArrayLike<number>): number[] {
   const out: number[] = [];
   for (let i = 1; i < brk.length; i++) if (brk[i]) out.push(i);
   return out;
+}
+
+const scaleOf = (v: number | undefined): number | undefined => (v !== undefined && Number.isFinite(v) && v > 0 && v !== 1 ? Math.min(3, Math.max(0.5, v)) : undefined);
+
+/**
+ * E3 (D86): the Export tab's look of a chart input (frame.ts' `FrameInput` fields, drawn by frameLook.ts) on its figure:
+ * axis labels over the chart's (an x label only where the chart has one), marker sizes times the marker scale, the
+ * legend's place, columns and box (`none`: no legend), and the title, grid, frame, ticks and text scales for the
+ * writer. An input without them gives the figure as it was (the same object).
+ */
+export function withLook(fig: PyFigure, f: FrameInput & { theme?: ChartTheme }): PyFigure {
+  const title = f.title && f.title.trim() ? f.title : undefined;
+  const ms = f.markerScale !== undefined && Number.isFinite(f.markerScale) && f.markerScale > 0 && f.markerScale !== 1 ? f.markerScale : 1;
+  if (!title && !f.grid && !f.frame && !f.ticks && !f.labels && !f.legend && ms === 1 && scaleOf(f.labelScale) === undefined && scaleOf(f.titleScale) === undefined) return fig;
+  const panels = fig.panels.map((p): PyPanel => {
+    const q: PyPanel = { ...p };
+    const y = f.labels?.[`${p.id}.y`];
+    const x = f.labels?.[`${p.id}.x`];
+    if (typeof y === 'string' && y) q.yLabel = y;
+    if (typeof x === 'string' && x && p.xLabel !== null) q.xLabel = x;
+    if (ms !== 1) q.series = p.series.map((s) => (s.look.markerSize !== undefined ? ({ ...s, look: { ...s.look, markerSize: s.look.markerSize * ms } } as PySeries) : s));
+    return q;
+  });
+  let legend = fig.legend;
+  if (f.legend && legend) {
+    const pl = f.legend.place;
+    if (pl === 'none') legend = null;
+    else {
+      const loc: PyLegend['loc'] =
+        pl === 'outside-right' ? 'outside right' : pl === 'below' ? 'below' : typeof pl === 'object' ? (legendOf(panels, pl, false)?.loc ?? 'best') : pl === 'auto' ? 'best' : LOCS[pl];
+      const cols = Math.max(1, Math.min(6, Math.floor(f.legend.columns ?? 1) || 1));
+      const keep = typeof pl === 'object' || (pl !== 'auto' && pl !== 'outside-right' && pl !== 'below');
+      legend = { ...legend, loc, ...(cols > 1 ? { ncols: cols } : {}), ...(f.legend.frame === false ? { frameon: false } : {}), ...(keep ? { keep: true } : {}) };
+    }
+  }
+  const look: PyFigureLook = { gridMinor: f.theme?.gridMinor ?? '#eef0f4' };
+  if (title) look.title = title;
+  if (f.grid) look.grid = f.grid;
+  if (f.frame) look.frame = f.frame;
+  if (f.ticks) look.ticks = f.ticks;
+  const lsc = scaleOf(f.labelScale);
+  const tsc = scaleOf(f.titleScale);
+  if (lsc !== undefined) look.labelScale = lsc;
+  if (tsc !== undefined) look.titleScale = tsc;
+  return { ...fig, panels, legend, look };
 }

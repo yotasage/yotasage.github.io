@@ -26,14 +26,14 @@ import { useChartNotes } from './useChartNotes';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import { lowerBound, ownTime, refTime, type OverviewLane } from '../../lib/inl/overview';
 import s from '../../styles/InlOverview.module.css';
-import { clockText, countText, voltText } from './format';
+import { clockText, voltText } from './format';
 import OverviewBar from './OverviewBar';
 import { CHART_H, CHART_SIZE, CHART_W, setFigure, type Figure } from './figureRegistry';
 import type { FigureSize } from '../../lib/inl/export/figures';
 import type { ChartLegend } from './useChartLegend';
 import type { ChartNotes } from './useChartNotes';
 import { notesFor } from './plotNotes';
-import { absentPairTraces, chartTheme, getBandColour, subscribeBandColour, PAIR_TRACES, laneMetas, laneSelection, lanesKey, laneSteps, sweepLanes, type LaneMeta, type LaneSteps, type PairTrace } from './overviewLanes';
+import { absentPairTraces, chartTheme, getBandColour, subscribeBandColour, PAIR_TRACES, laneMetas, lanesKey, laneSteps, sweepInput, sweepLaneInputs, sweepLanes, sweepSpan, SWEEP_COLUMNS, type LaneMeta, type LaneSteps, type PairTrace, type SweepLanes } from './overviewLanes';
 import type { ChartTrace } from '../../lib/inl/plot/frame';
 import { EMPTY_SELECTION, type InlSession } from './useInlSession';
 import { visitAt, type InlPick, type OverviewFocus } from './warnings';
@@ -67,7 +67,6 @@ function marksFor(ls: LaneSteps, pick: InlPick): Uint8Array {
 }
 
 /** Columns of the whole-span envelope (drawn while a view's own is on its way, and outside it). */
-const FULL_COLUMNS = 2048;
 const FRAME_LOG = 600;
 /** V1a (D29): the minimap's height and the view's share of the span below which it shows. */
 const MINI_H = 28;
@@ -153,7 +152,8 @@ const withAbsent = (traces: readonly ChartTrace[], absent: readonly ChartTrace[]
  * again), with its looks and notes; P6c-2: and its Python figure from the same input (pyspec/sweep.ts).
  */
 function sweepFigure(size: FigureSize, L: OverviewLayout, v: readonly number[], timed: boolean, lanes: LaneInput[], view: ChartView, look: ChartLegend, notes: ChartNotes, absent: readonly ChartTrace[], title: string): Figure {
-  const inp = (th: ChartTheme, sz: FigureSize) => ({ width: sz.width, height: sz.height, fromMs: v[0], toMs: v[1], timed, lanes, theme: th, hoverX: null, drag: null, view, style: look.style, names: look.names });
+  const sl: SweepLanes = { fromMs: v[0], toMs: v[1], timed, lanes };
+  const inp = (th: ChartTheme, sz: FigureSize) => sweepInput(sl, th, sz.width, sz.height, view, look.style, look.names);
   return {
     name: 'overview',
     title,
@@ -234,19 +234,7 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
 
   const lanesFor = useCallback((): LaneInput[] => {
     const { x: xs, metas: ms, steps: st } = live.current;
-    const h = held.current;
-    return ms.map((m, k) => {
-      const full = h.full.get(m.id);
-      const view = h.view.get(m.id);
-      const sel = laneSelection(xs, m);
-      const mask = xs.result?.logs.find((l) => l.log === m.src)?.mask.value;
-      return {
-        id: m.trace ?? `log:${m.id}`, name: m.name, unit: m.unit, colour: m.colour, sources: [view, full].filter((q): q is OverviewLane => !!q),
-        lo: full?.lo ?? NaN, hi: full?.hi ?? NaN, startMs: full?.startMs ?? NaN, endMs: full?.endMs ?? NaN,
-        bands: st[k]?.bands ?? null, runs: st[k]?.runs ?? [], gaps: full?.gaps ?? new Float64Array(0), parts: full?.parts ?? new Float64Array(0),
-        range: sel.range, exclusions: sel.exclusions, note: mask ? t('inl.ov.usedShort', { kept: countText(mask.kept), n: countText(mask.n) }) : undefined,
-      };
-    });
+    return sweepLaneInputs(xs, ms, st, held.current.full, held.current.view, t);
   }, [t]);
 
   const draw = useCallback(() => {
@@ -280,8 +268,8 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     const timed = live.current.metas.every((m) => m.timed);
     const view = laneView(viewOf(getViews(), SWEEP_KEY));
     const chart = overviewChart({
-      width: w, height: h, fromMs: v[0], toMs: v[1], timed, lanes, theme: themeRef.current!, hoverX: d ? null : hoverRef.current,
-      drag: d && d.kind !== 'pan' && d.moved ? { fromMs: d.from, toMs: d.to, kind: d.kind } : null, view, style: lgRef.current.style, names: lgRef.current.names,
+      ...sweepInput({ fromMs: v[0], toMs: v[1], timed, lanes }, themeRef.current!, w, h, view, lgRef.current.style, lgRef.current.names), hoverX: d ? null : hoverRef.current,
+      drag: d && d.kind !== 'pan' && d.moved ? { fromMs: d.from, toMs: d.to, kind: d.kind } : null,
     }, L);
     const list = chart.list;
     drawnView(chart.panels, list.items);
@@ -420,26 +408,9 @@ export default function Overview({ x, fullscreen, onFullscreen, pick, onPick, fo
     let gone = false;
     void (async () => {
       const specs = ms.map((m) => ({ log: m.id, clock: m.clock }));
-      let from = Infinity;
-      let to = -Infinity;
-      if (ms.every((m) => m.startMs !== null && m.endMs !== null)) {
-        for (const m of ms) {
-          const off = m.clock ? m.clock.offsetMs : 0;
-          from = Math.min(from, m.startMs! + off);
-          to = Math.max(to, m.endMs! + off);
-        }
-      } else {
-        const probe = await live.current.x.overview(-8.64e15, 8.64e15, 1, specs);
-        if (gone || !probe) return;
-        for (const l of probe.lanes) {
-          from = Math.min(from, l.startMs);
-          to = Math.max(to, l.endMs);
-        }
-      }
-      if (!(to >= from)) return;
-      const pad = Math.max(1000, (to - from) * 0.01);
-      const span: [number, number] = [from - pad, to + pad];
-      const full = await live.current.x.overview(span[0], span[1], FULL_COLUMNS, specs);
+      const span = await sweepSpan(live.current.x, ms, specs);
+      if (gone || !span) return;
+      const full = await live.current.x.overview(span[0], span[1], SWEEP_COLUMNS, specs);
       if (gone || !full || held.current.key !== key) return;
       const ids = ms.map((m) => m.id).join('\u0000');
       // The view stays when only the clock moved and the visitor had zoomed or panned; a view showing the whole span follows it.

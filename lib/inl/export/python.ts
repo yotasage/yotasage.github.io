@@ -22,7 +22,7 @@ import { setupLayout, type ExportSetup } from '../../plotter/exportPresets';
 import type { MarkerShape } from '../../plotter/types';
 import { NOTE_LOOK } from '../plot/annotate';
 import { CHECK, LEGEND_HELPER, MESH_HELPER, TIME_HELPER } from './pyparts';
-import type { PyFigure, PyLook, PyNote, PyPanel, PySeries } from './pyspec/types';
+import type { PyFigure, PyFigureLook, PyLook, PyNote, PyPanel, PySeries } from './pyspec/types';
 
 /** The Default's tick text is its width over this (P6b-1). */
 const DEFAULT_TEXT_SHARE = 40;
@@ -316,6 +316,25 @@ function axesLines(p: PyPanel, ax: string): string[] {
   return L;
 }
 
+/** E3 (D86): the look's grid, spines and tick direction on a panel (a categorical y keeps no grid, as the chart). */
+function lookLines(p: PyPanel, ax: string, L: PyFigureLook, S: Scale): string[] {
+  const out: string[] = [];
+  if (L.grid && !p.yCategories) {
+    if (L.grid === 'none') out.push(`${ax}.grid(False, which="both")`);
+    else
+      out.push(
+        `${ax}.grid(True, which="major")`,
+        L.grid === 'minor' ? `${ax}.grid(True, which="minor", color=${pyColour(L.gridMinor, '#eef0f4')}, linewidth=${r4(0.6 * S.lf)})` : `${ax}.grid(False, which="minor")`
+      );
+  }
+  if (L.frame === 'axes') out.push(`${ax}.spines[["top", "right"]].set_visible(False)`);
+  else if (L.frame === 'none') out.push(`${ax}.spines[:].set_visible(False)`);
+  if (L.ticks) {
+    const m = L.ticks === 'in' && L.frame === 'box' ? 'True' : 'False';
+    out.push(`${ax}.tick_params(which="both", direction="${L.ticks}", top=${m}, right=${m})`);
+  }
+  return out;
+}
 
 /** The setup's font: STIX, or matplotlib's Computer Modern for the CMU preset. */
 const fontOf = (setup: ExportSetup) => (setup.pubFont === 'cmu' ? { serif: 'cmr10', math: 'cm', name: 'Computer Modern (cmr10)' } : { serif: 'STIXGeneral', math: 'stix', name: 'STIX' });
@@ -365,11 +384,15 @@ export function pythonScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions
   body.push(`PANELS = [${axes.join(', ')}]`);
   const title = fig.panels[0]?.title;
   if (title) body.push(`${axes[0]}.set_title(${pyText(title)}, loc="left", fontsize=${r4(11 * k)}, fontweight="bold")`);
+  const look = fig.look;
+  // E3: the figure's title over everything, a legend above the panels under it (constrained layout).
+  if (look?.title) body.push(`fig.suptitle(${pyText(look.title)}, fontsize=${r4(12 * (look.titleScale ?? 1) * k)})`);
   for (const p of fig.panels) {
     const ax = axName.get(p.id) as string;
     body.push('', `# Panel ${p.id.replace(/[^A-Za-z0-9_:-]/g, '')}`);
     for (const s of p.series) body.push(...seriesLines(D, s, ax, S));
     body.push(...axesLines(p, ax));
+    if (look) body.push(...lookLines(p, ax, look, S));
   }
   fig.notes.forEach((nt, i) => {
     const ax = axName.get(nt.panel);
@@ -378,14 +401,19 @@ export function pythonScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions
   const legendAx = fig.legend ? fig.panels.findIndex((p) => p.id === fig.legend!.panel) : -1;
   body.push('', 'fit_labels()', 'LEGEND = None');
   if (fig.legend && legendAx >= 0) {
+    const lg = fig.legend;
+    const outside = lg.loc === 'outside right' || lg.loc === 'below';
+    const more = lg.ncols !== undefined || lg.frameon !== undefined || lg.keep ? `, ${lg.ncols ?? 1}, ${lg.frameon === false ? 'False' : 'True'}${lg.keep ? ', True' : ''}` : '';
     body.push(
-      '# The legend over every panel, where it covers no data (else above the top panel).',
+      outside ? `# The legend ${lg.loc === 'below' ? 'below' : 'right of'} the panels.` : '# The legend over every panel, where it covers no data (else above the top panel).',
       'handles, labels = [], []',
       'for a in PANELS:',
       '    h, l = a.get_legend_handles_labels()',
       '    handles += h',
       '    labels += l',
-      `LEGEND = place_legend(${axes[legendAx]}, handles, labels, ${pyStr(fig.legend.loc)})`
+      ...(outside
+        ? [`LEGEND = fig.legend(handles, labels, loc=${pyStr(lg.loc === 'below' ? 'outside lower center' : 'outside right upper')}, ncols=${lg.ncols ?? 1}, frameon=${lg.frameon === false ? 'False' : 'True'})`, 'LEGEND.outside = True']
+        : [`LEGEND = place_legend(${axes[legendAx]}, handles, labels, ${pyStr(lg.loc)}${more})`])
     );
   }
 
@@ -413,7 +441,7 @@ export function pythonScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions
     `    "font.serif": [${pyStr(font.serif)}, "DejaVu Serif"],`,
     `    "mathtext.fontset": ${pyStr(font.math)},`,
     `    "font.size": ${r4(fig.tickSize * k)},`,
-    `    "axes.labelsize": ${r4(fig.labelSize * k)},`,
+    `    "axes.labelsize": ${r4(fig.labelSize * (fig.look?.labelScale ?? 1) * k)},`,
     `    "xtick.labelsize": ${r4(fig.tickSize * k)},`,
     `    "ytick.labelsize": ${r4(fig.tickSize * k)},`,
     `    "legend.fontsize": ${r4(fig.tickSize * k)},`,
@@ -431,11 +459,11 @@ export function pythonScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions
     `    "figure.facecolor": ${pyColour(th.bg, '#ffffff')},`,
     `    "savefig.facecolor": ${pyColour(th.bg, '#ffffff')},`,
     `    "axes.facecolor": ${pyColour(th.plot, '#ffffff')},`,
-    `    "axes.edgecolor": ${pyColour(th.axis, '#8a93a3')},`,
+    `    "axes.edgecolor": ${pyColour(fig.look?.frame ? th.ink : th.axis, '#8a93a3')},`,
     `    "axes.labelcolor": ${pyColour(th.ink2, '#526075')},`,
     `    "text.color": ${pyColour(th.ink, '#1b2330')},`,
-    `    "xtick.color": ${pyColour(th.axis, '#8a93a3')},`,
-    `    "ytick.color": ${pyColour(th.axis, '#8a93a3')},`,
+    `    "xtick.color": ${pyColour(fig.look?.frame ? th.ink : th.axis, '#8a93a3')},`,
+    `    "ytick.color": ${pyColour(fig.look?.frame ? th.ink : th.axis, '#8a93a3')},`,
     `    "xtick.labelcolor": ${pyColour(th.ink2, '#526075')},`,
     `    "ytick.labelcolor": ${pyColour(th.ink2, '#526075')},`,
     '    "axes.grid": True,',

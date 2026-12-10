@@ -157,11 +157,11 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | T6 | Checks and docs, the state of phase 9 | Done 2026-12-10: the ramp counted in slices with its wait, share and time left shown (no longer only with every figure drawn); visits' label off a grid line; all twenty reviewed in three themes, two widths, EN and NB; the whole `npm run ui` 1695 PASS, `npm run check`, `npm run verify`, `npm test` on Node 22; B-THEORY in performance.md, BL480–BL482 ([notes-T6.md](notes-T6.md)) |
 | | **Phase 10: the Export tab** (R28, 2026-12-10; branch `inl-dnl-3`; [milestones-7.md](milestones-7.md), [notes-E0.md](notes-E0.md), D80–D95) | |
 | E0 | Research and decisions: the tab's layout, its own state, presets, formats (SVG, PNG, JPG, PDF, Python, TikZ, CSV, batch ZIP), the clipboard, what leaves the Analyser, the shared studio kit | **Done** 2026-12-10 ([notes-E0.md](notes-E0.md), D80–D95, BL485–BL495) |
-| E1 | The Export model `ExportDoc` (engine) | |
-| E2a | Chart inputs from the session: results, ADC and the report (engine) | |
-| E2b | Chart inputs from the session: comparisons, architecture, drift and the Sweep (engine) | |
-| E3 | The look on every figure (engine) | |
-| E4a | TikZ/pgfplots (engine) | |
+| E1 | The Export model `ExportDoc` (engine) | **Done** 2026-12-10: `lib/inl/exportTab/` (doc, undo, presets, palettes and the colour-blind check, names, forms, catalogue), 39 unit tests ([notes-E1.md](notes-E1.md)) |
+| E2a | Chart inputs from the session: results, ADC and the report (engine) | **Done** 2026-12-10: `components/Inl/export/inputs/` (words, results, adc, facts) called by ResultCharts, AdcBox, adcFigure and the report; 80 Default SVGs byte-equal to the code before; B-JS +0.095 kB ([notes-E2a.md](notes-E2a.md)) |
+| E2b | Chart inputs from the session: comparisons, architecture, drift and the Sweep (engine) | **Done** 2026-12-10: `components/Inl/export/inputs/` compare, arch, drift, choice, settling and sweep (`SweepRequests`: a generation of its own, progress passed on); the hooks and boxes are `useMemo`s over them; the Sweep's lane code shared from overviewLanes.ts; 88 Default SVGs byte-equal to the code before (inputsE2b.test.ts); B-JS +0.094 kB ([notes-E2b.md](notes-E2b.md)) |
+| E3 | The look on every figure (engine) | **Done** 2026-12-10: `FrameInput` look fields drawn by `lib/inl/plot/frameLook.ts` (title, grid, frame, ticks, scales, labels, legend right, below, in columns, none; auto never folded), `components/Inl/export/look.ts` (`lookInput`, palettes by trace order), the Python spec and writer; 48 look goldens and option checks (look.test.ts), check-py.mjs 126 cases with the look in matplotlib's JSON and drawn-beside-matplotlib sheets; the 29 goldens unchanged; B-JS 116.3 kB unchanged ([notes-E3.md](notes-E3.md)) |
+| E4a | TikZ/pgfplots (engine) | **Done** 2026-12-10: `lib/inl/export/tikz.ts` (`tikzFile`) and `tikzLayout.ts` write a standalone pgfplots document from the Python spec (every series kind, looks, legend, log and clock axes, the look's title, grid, frame and ticks; `.dat` files past 20 000 rows); check-tex.mjs: 108 documents (29 kinds at the Default and IEEE, 48 look cases, the hostile case, the largest with .dat files) read back equal to the spec and compiled by pdflatex with no overfull box or missing character, MediaBox within 0.005 pt; contact sheets looked at ([notes-E4a.md](notes-E4a.md)) |
 | E4b | JPG, CSV of the plotted data, one PDF and the batch (engine) | |
 | E5a | The tab, the Figures list and the preview (page) | |
 | E5b | The settings: Figure and Look, presets, undo, session (page) | |
@@ -199,7 +199,7 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 - **Phases 9 and 10: two step agents at a time** (owner, 2026-12-10: "You may use up to 2 agents at a time"): phase 9
   on `inl-dnl-3` in `E:/repos/yotasage-inl`, phase 10 on `inl-dnl-export` (from `inl-dnl-3` at the research commit)
   in its own worktree `E:/repos/yotasage-inl-export`, so their tests, builds and harness runs never share a tree. Harness
-  ports: 3028 for phase 9, 3029 for phase 10. Each agent sets only its own phase's rows; the coordinator merges
+  ports: 3028 for phase 9, 3044 for phase 10 (3029 is the FFT harness's). Each agent sets only its own phase's rows; the coordinator merges
   `inl-dnl-export` into `inl-dnl-3` and resolves the shared docs (modules maps, plan.md).
 - Heavy steps split into research (a `notes-<step>.md` under 10k tokens), code (a fresh agent from the brief and the
   notes) and check. Engine and page are separate steps; page steps get less than seems to fit.

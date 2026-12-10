@@ -17,6 +17,7 @@
 //   7d2. step T1a: the theory figures' data, `allan` against `ref.py arch` and `ramp` against `ref.py adc` (check-theoryfig.mjs);
 //   7e. step V3a: the chart goldens (golden-charts.mjs): every chart kind's default display list against its hash;
 //   7f. steps P6a, P6b-1: the Python figures (check-py.mjs): every golden chart's matplotlib script run and read back;
+//   7g. step E4a: the TikZ/pgfplots figures (check-tex.mjs): every golden and look case read back and compiled with pdflatex;
 //   8. step L5: the analysis core, sliced and cached, in this thread and in a worker_threads worker (check-core.mjs);
 //      `--only core` compiles and runs this part alone.
 //   2. the owner's logs, read by exact path (never by listing the folder): A0.CSV, B0.CSV, then A1.CSV, B1.CSV, … up to
@@ -256,6 +257,11 @@ ok(golden.status === 0, 'chart goldens: a default display list differs from its 
 console.log('\npython figures (P6a, P6b-1): check-py.mjs');
 const py = spawnSync(process.execPath, [join(here, 'check-py.mjs')], { cwd: here, stdio: 'inherit', timeout: 900_000 });
 ok(py.status === 0, 'python figures: a script differs from its spec (see the lines above)');
+
+// ── 7g. The TikZ figures (E4a): every golden chart and look case as pgfplots, read back and compiled ──────────────
+console.log('\ntikz figures (E4a): check-tex.mjs');
+const tz = spawnSync(process.execPath, [join(here, 'check-tex.mjs')], { cwd: here, stdio: 'inherit', timeout: 900_000 });
+ok(tz.status === 0, 'tikz figures: a document differs from its spec or does not compile (see the lines above)');
 
 // ── 8. The analysis core (L5) ─────────────────────────────────────────────────────────────────────────────────────
 const { checkCore } = await import('./check-core.mjs');

@@ -1,0 +1,205 @@
+/**
+ * E1 (D83, notes-E0.md §2): what the Export tab can make, as data. Each chart kind and each data or document item
+ * names the source types it comes from and what it needs; `kindsFor(facts)` lists every kind of a source's type,
+ * each available or disabled with a reason key (`inl.exp.why.<need>`, never hidden: D57), from a small `SourceFacts`
+ * the provider fills from the session. The ids are the page's own chart kinds (chartLink.ts' `ChartTargetKind`) plus
+ * `sweep`, `settling` and the data items. Part of the tab's shell (D95): it names kinds but imports none of them.
+ */
+import type { OptionValue, SourceKind } from './doc';
+
+/** What a source has, as far as the catalogue's rules need. */
+export interface SourceFacts {
+  kind: SourceKind;
+  /** The differential pair (the source `pair`). */
+  pair: boolean;
+  /** Codes with a level. */
+  codes: number;
+  /** Runs with their own results (per-run linearity). */
+  runs: number;
+  /** Sources the session has (the Logs comparison draws them all). */
+  sources: number;
+  /** A drift model was fitted. */
+  driftModel: boolean;
+  /** An auxiliary fit has points. */
+  auxiliary: boolean;
+  /** Bit weights were found. */
+  bits: boolean;
+  /** Allan curves were computed. */
+  allan: boolean;
+  /** An ADC log's test: `histogram`, `stepped`, or null without a result. */
+  adcMode: 'histogram' | 'stepped' | null;
+  /** The Sweep's lanes. */
+  lanes: number;
+  /** The settling chart's steps. */
+  steps: number;
+}
+
+/** Facts with nothing: the base the provider fills. */
+export const NO_FACTS: Omit<SourceFacts, 'kind'> = Object.freeze({ pair: false, codes: 0, runs: 0, sources: 0, driftModel: false, auxiliary: false, bits: false, allan: false, adcMode: null, lanes: 0, steps: 0 });
+
+export type Need = 'codes' | 'codes2' | 'runs' | 'sources' | 'pair' | 'drift' | 'aux' | 'bits' | 'allan' | 'adc' | 'adcHist' | 'lanes' | 'steps';
+
+export type CatalogGroup = 'results' | 'compare' | 'arch' | 'drift' | 'adc' | 'sweep' | 'settling' | 'data';
+
+/** Which formats an item is written in: every figure format, the drawn ones only (no Python or TikZ yet: BL489), or
+ *  a data or document item's own file. */
+export type FormatFamily = 'figure' | 'drawn' | 'file';
+
+export interface OptionSpec {
+  key: string;
+  /** A choice of values, or a free number or text. */
+  type: 'choice' | 'number' | 'text';
+  values?: readonly string[];
+  default: OptionValue;
+}
+
+export interface CatalogKind {
+  kind: string;
+  group: CatalogGroup;
+  sources: readonly SourceKind[];
+  /** Only for the pair (the DAC logs leave it out). */
+  pairOnly?: boolean;
+  /** A one-code chart: the figure picks its own code (◀ ▶, typed, Largest spread). */
+  oneCode?: boolean;
+  needs: readonly Need[];
+  formats: FormatFamily;
+  /** The file's extension for a data or document item. */
+  ext?: string;
+  /** Options of the kind (on the pair, every figure kind also gets `PAIR_LAYOUT`). */
+  options?: readonly OptionSpec[];
+}
+
+/** The pair's charts: overlaid, side by side or stacked, chosen per figure. */
+export const PAIR_LAYOUT: OptionSpec = Object.freeze({ key: 'layout', type: 'choice', values: Object.freeze(['overlay', 'side', 'stacked']), default: 'overlay' });
+
+const DAC: readonly SourceKind[] = ['dac'];
+const ADC: readonly SourceKind[] = ['adc'];
+
+/** Every item, in the order the Add figure menu lists them (charts, then data and documents). */
+export const CATALOG: readonly CatalogKind[] = Object.freeze([
+  { kind: 'transfer', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure' },
+  { kind: 'inl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure' },
+  { kind: 'dnl', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure' },
+  { kind: 'hist', group: 'results', sources: DAC, needs: ['codes2'], formats: 'figure' },
+  { kind: 'runs', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure' },
+  { kind: 'updown', group: 'compare', sources: DAC, needs: ['runs'], formats: 'figure' },
+  { kind: 'drift', group: 'compare', sources: DAC, oneCode: true, needs: ['codes'], formats: 'figure' },
+  { kind: 'noise', group: 'compare', sources: DAC, needs: ['codes'], formats: 'figure' },
+  { kind: 'pair', group: 'compare', sources: DAC, pairOnly: true, needs: ['pair'], formats: 'figure' },
+  { kind: 'logs', group: 'compare', sources: DAC, needs: ['sources'], formats: 'figure' },
+  { kind: 'bits', group: 'arch', sources: DAC, needs: ['bits'], formats: 'figure' },
+  { kind: 'allan', group: 'arch', sources: DAC, oneCode: true, needs: ['allan'], formats: 'figure' },
+  { kind: 'model', group: 'drift', sources: DAC, needs: ['drift'], formats: 'figure' },
+  { kind: 'aux', group: 'drift', sources: DAC, oneCode: true, needs: ['aux'], formats: 'figure' },
+  { kind: 'adc-hist', group: 'adc', sources: ADC, needs: ['adcHist'], formats: 'figure' },
+  { kind: 'adc-trans', group: 'adc', sources: ADC, needs: ['adc'], formats: 'figure' },
+  {
+    kind: 'sweep', group: 'sweep', sources: ['sweep'], needs: ['lanes'], formats: 'figure',
+    options: [{ key: 'lanes', type: 'text', default: '' }, { key: 'from', type: 'number', default: 0 }, { key: 'to', type: 'number', default: 0 }],
+  },
+  { kind: 'settling', group: 'settling', sources: ['settling'], needs: ['steps'], formats: 'drawn', options: [{ key: 'step', type: 'number', default: 0 }] },
+  { kind: 'codes-csv', group: 'data', sources: DAC, needs: ['codes'], formats: 'file', ext: 'csv' },
+  { kind: 'adc-codes-csv', group: 'data', sources: ADC, needs: ['adc'], formats: 'file', ext: 'csv' },
+  { kind: 'adc-hist-csv', group: 'data', sources: ADC, needs: ['adcHist'], formats: 'file', ext: 'csv' },
+  { kind: 'visits-csv', group: 'data', sources: DAC, needs: ['codes'], formats: 'file', ext: 'csv' },
+  { kind: 'runs-csv', group: 'data', sources: DAC, needs: ['runs'], formats: 'file', ext: 'csv' },
+  { kind: 'levels-csv', group: 'data', sources: DAC, needs: ['codes'], formats: 'file', ext: 'csv' },
+  { kind: 'report-pdf', group: 'data', sources: ['dac', 'adc'], needs: [], formats: 'file', ext: 'pdf' },
+  { kind: 'report-html', group: 'data', sources: ['dac', 'adc'], needs: [], formats: 'file', ext: 'html' },
+  { kind: 'numpy-script', group: 'data', sources: DAC, needs: ['codes2'], formats: 'file', ext: 'py' },
+] as CatalogKind[]);
+
+const BY_KIND: ReadonlyMap<string, CatalogKind> = new Map(CATALOG.map((k) => [k.kind, k]));
+
+/** The catalogue's entry of `kind`, or undefined. */
+export const catalogKind = (kind: string): CatalogKind | undefined => BY_KIND.get(kind);
+/** True for a kind of the catalogue (forms.ts drops figures of other kinds). */
+export const isCatalogKind = (kind: unknown): kind is string => typeof kind === 'string' && BY_KIND.has(kind);
+
+/** True when `facts` gives what `need` asks for. */
+export function hasNeed(need: Need, f: SourceFacts): boolean {
+  switch (need) {
+    case 'codes':
+      return f.codes >= 1;
+    case 'codes2':
+      return f.codes >= 2;
+    case 'runs':
+      return f.runs >= 1;
+    case 'sources':
+      return f.sources >= 1;
+    case 'pair':
+      return f.pair && f.codes >= 1;
+    case 'drift':
+      return f.driftModel;
+    case 'aux':
+      return f.auxiliary;
+    case 'bits':
+      return f.bits;
+    case 'allan':
+      return f.allan;
+    case 'adc':
+      return f.adcMode !== null;
+    case 'adcHist':
+      return f.adcMode === 'histogram';
+    case 'lanes':
+      return f.lanes >= 1;
+    case 'steps':
+      return f.steps >= 1;
+  }
+}
+
+/** The reason key of a disabled kind. */
+export const reasonKey = (need: Need): string => `inl.exp.why.${need}`;
+
+export interface KindState {
+  kind: string;
+  group: CatalogGroup;
+  available: boolean;
+  /** The first need missing (`inl.exp.why.<need>`), or null. */
+  reason: string | null;
+}
+
+/** Every kind of `facts`' source type (the pair's own only on the pair), each available or with its reason. */
+export function kindsFor(facts: SourceFacts): KindState[] {
+  const out: KindState[] = [];
+  for (const k of CATALOG) {
+    if (!k.sources.includes(facts.kind) || (k.pairOnly && !facts.pair)) continue;
+    let miss: Need | null = null;
+    for (const n of k.needs) {
+      if (!hasNeed(n, facts)) {
+        miss = n;
+        break;
+      }
+    }
+    out.push({ kind: k.kind, group: k.group, available: miss === null, reason: miss === null ? null : reasonKey(miss) });
+  }
+  return out;
+}
+
+/** The options a figure of `kind` starts with (on the pair, the layout too). */
+export function defaultOptions(kind: string, pair: boolean): Record<string, OptionValue> {
+  const out: Record<string, OptionValue> = {};
+  const k = BY_KIND.get(kind);
+  if (!k) return out;
+  for (const o of k.options ?? []) out[o.key] = o.default;
+  if (pair && k.formats !== 'file') out[PAIR_LAYOUT.key] = PAIR_LAYOUT.default;
+  return out;
+}
+
+/** The option specs of `kind` on a source (pair or not). */
+export function optionSpecs(kind: string, pair: boolean): readonly OptionSpec[] {
+  const k = BY_KIND.get(kind);
+  if (!k) return [];
+  return pair && k.formats !== 'file' ? [...(k.options ?? []), PAIR_LAYOUT] : (k.options ?? []);
+}
+
+/** `options` checked against `kind`'s specs: unknown keys dropped, a value of the wrong type or choice set to the default. */
+export function checkOptions(kind: string, pair: boolean, options: Readonly<Record<string, OptionValue>>): Record<string, OptionValue> {
+  const out: Record<string, OptionValue> = {};
+  for (const o of optionSpecs(kind, pair)) {
+    const v = options[o.key];
+    const good = o.type === 'choice' ? typeof v === 'string' && (o.values ?? []).includes(v) : o.type === 'number' ? typeof v === 'number' && Number.isFinite(v) : typeof v === 'string';
+    out[o.key] = good ? v : o.default;
+  }
+  return out;
+}

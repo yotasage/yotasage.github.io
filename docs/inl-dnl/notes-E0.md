@@ -3,7 +3,7 @@
 Research for phase 10 (R28, the owner, 2026-12-10; it answers R24). Written 2026-12-10 on `inl-dnl-3` at `f0096c16`
 by the E0 research agent; no code changed. **V** = read in the code or docs (file named), **G** = a proposal. The steps
 are in [milestones-7.md](milestones-7.md); the decisions D80–D95 are in §12 for the coordinator to merge into
-[decisions-2.md](decisions-2.md); backlog ids BL485–BL495 in §13.
+[decisions-3.md](decisions-3.md); backlog ids BL485–BL495 in §13.
 
 ## 0. In short
 
@@ -292,7 +292,7 @@ asked for the tab in INL only; the FFT and the plotter may want it once the owne
   to the FFT coordinator when E1 starts, so the two tools keep Ctrl+E, the one button, waits of kind `export` with
   Cancel and the shared setup key alike.
 
-## 12. Decisions (for the coordinator to merge into decisions-2.md)
+## 12. Decisions (merged into decisions-3.md)
 
 | ID | Decision | Status | Reason |
 |---|---|---|---|
