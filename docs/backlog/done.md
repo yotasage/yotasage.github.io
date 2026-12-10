@@ -37,3 +37,5 @@ Done: BL227 (FFT: a "Coherent setup…" panel), done 2026-12-07: `lib/fft/dsp/co
 Done: BL606 (Serial monitor: the Logs list off the first load), done 2026-12-10 in U3a: LogsPanel.tsx and its words are the Logs view's lazy part; notes in [serial-monitor/notes-U3a.md](../serial-monitor/notes-U3a.md).
 
 Done: BL607 (Serial monitor: the Tile and Logger tabs open at once), done 2026-12-10 in U4b (D486): `useValues.ts`'s `select` and `editLogger` leave the other tab open; notes in [serial-monitor/notes-U4b.md](../serial-monitor/notes-U4b.md).
+
+Done: BL610 (Serial monitor: the row's DTR and Pause on a real board), done 2026-12-10: the owner tried DTR and Pause on the page after U4b and they work as expected.

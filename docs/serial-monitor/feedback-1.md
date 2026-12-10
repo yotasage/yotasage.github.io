@@ -32,3 +32,5 @@ requirements (R13–R22). The steps U1–U4 build them **after S6b**, before pha
 U1 and U2 touch different files and may run side by side; U3 needs U1's tabs; U4 needs U1 and U3.
 
 **Done 2026-12-10** in eight steps, each with its notes: U1a, U1b, U2a, U2b, U3a, U3b, U4a and U4b (the rows of [plan.md](plan.md) "Phases and status"; decisions D346–D490 in [decisions-build-5.md](decisions-build-5.md)).
+
+**After U4b (owner, 2026-12-10):** DTR and Pause work as expected on the owner's test. The setup of captures and how they connect to the tiles can be better (BL616); the owner will use the tool for a while before that is changed and before phase 2 starts.
