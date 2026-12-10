@@ -49,6 +49,8 @@ import { NOTES } from './notesPart';
 import { EMPTY_PLOTS, plotUndoLabel, type KindLook, type PlotNote, type PlotWords } from '../../lib/inl/plot/plotState';
 import { useSessionFile } from './useSessionFile';
 import LogsPanel, { logName, shownPair } from './LogsPanel';
+import LeftPanel, { useLeftTab } from './LeftPanel';
+import { RemoveNote } from './LogRemove';
 import Overview, { SWEEP_KEY } from './Overview';
 import ResultCharts from './ResultCharts';
 import SourceSwitch from './SourceSwitch';
@@ -183,6 +185,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   const L = useInlLayout();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [ltab, setLtab] = useLeftTab();
   // W2: a section the Inspector opens on a press in Logs (the pair's box opens Pair).
   const [reveal, setReveal] = useState<{ id: 'pair' | null; seq: number }>({ id: null, seq: 0 });
   // P5b (D52): a trace opened in the Inspector's section Trace: its log selected; W4b-1 (D61): the right panel (a
@@ -351,7 +354,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
       ))}
     </div>
   );
-  const head = (pane: InlPane) => (phone ? <SheetHead title={paneTitle[pane]} tabs={pane === 'right' ? rightTabs : undefined} onClose={() => L.close(pane)} onSwipe={L.swipe} /> : null);
+  const head = (pane: InlPane, tabs?: ReactNode) => (phone ? <SheetHead title={paneTitle[pane]} tabs={pane === 'right' ? rightTabs : tabs} onClose={() => L.close(pane)} onSwipe={L.swipe} /> : null);
   const statusChips = chips(x, t);
   const warns = inlWarnings(x, t);
   const metas = laneMetas(x);
@@ -524,8 +527,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
           <main id="main-content" className={s.body}>
             <div className={s.mainRow}>
               <div className={s.left} data-shown={L.leftShown ? '' : undefined} role="region" aria-label={t('inl.shell.left')} data-testid="inl-left">
-                {head('left')}
-                <div className={s.column}>
+                <LeftPanel tab={ltab} onTab={setLtab} phone={phone} head={(tabs) => head('left', tabs)}>
                   <LogsPanel
                     x={x}
                     selected={selected}
@@ -540,7 +542,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                       openTrace(SWEEP_KEY, 'sweep', 'diff', n);
                     }}
                   />
-                </div>
+                </LeftPanel>
               </div>
               <Splitter label={t('inl.shell.splitLeft')} props={L.splitter('left')} hidden={!L.leftInGrid} />
               <div className={s.stage} data-testid="inl-stage">
@@ -649,6 +651,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
             )}
             <div className={s.statusRight}>
               <ViewHint className={s.statusItem} />
+              <RemoveNote x={x} />
               {x.undoLabel && !phone && <span className={s.statusItem} data-testid="inl-undo-label">{t('inl.undo.undoWhat', { what: x.undoLabel })}</span>}
               {!phone && (
                 <button type="button" className={s.statusBtn} aria-expanded={L.dockShown} onClick={() => L.toggle('dock')} data-testid="inl-toggle-dock">

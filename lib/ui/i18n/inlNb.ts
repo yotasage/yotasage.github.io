@@ -27,6 +27,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.wait.noWorker': 'Denne nettleseren kunne ikke starte en bakgrunnsarbeider, så analysen kjører på siden i korte biter.',
   'inl.wait.part': 'Laster {name}',
   'inl.part.loading': 'Laster {name} …',
+  'inl.part.logs': 'loggene',
   'inl.part.more': 'diagrammet',
   'inl.part.adc': 'ADC-diagrammene',
   'inl.part.keys': 'tasteoversikten',

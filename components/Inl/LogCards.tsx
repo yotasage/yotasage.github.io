@@ -1,0 +1,314 @@
+/**
+ * W5a (B-JS): the part `logs` of the Logs panel (LogsPanel.tsx keeps its head, the empty and failed lines and
+ * `swapPair`), loaded when files start opening (lazyPart.tsx). L6a: the Logs panel (design.md "Left panel", the
+ * plotter's Data & Layers): the P/N pair with its clock chip (D18,
+ * D19: suggested, accept, swap, unpair), then every log with its colour mark, name (rename), readings and times, and its
+ * parts in order with the reason each is there (D5); a part can be moved to another log or a log of its own, a log
+ * split at a part or joined with another. Every change is one undo entry (useInlSession `commit`).
+ * W2 (D58, the plotter's trace rows): a press on a log's box (not its ⋯ menus or P/N badge) or on the pair's box opens it
+ * in the Inspector (`onLook`, `onPair`), which makes no undo entry; the name (the pair's heading) is the row's button for
+ * the keyboard, and the focus is put on it first so the Inspector's × gives it back there.
+ * W5a (D59): a log's trash button, "Remove log" in its ⋯ menu, "Remove file" in a part's menu and Delete (or
+ * Backspace) on a focused row (the log's name or buttons; a part's ⋯) remove it, one undo entry each (LogRemove.tsx);
+ * the focus then goes to the next log's name (the previous one's, else Open files).
+ */
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
+import type { GroupReason, LogClock } from '../../lib/inl/types';
+import type { LogInfo, LogsPayload, PartInfo } from '../../lib/inl/worker/protocol';
+import { useI18n, type TFunc } from '../../lib/ui/i18n';
+import ToolbarMenu, { MenuItem, MenuLabel, MenuSeparator } from '../Plotter/ToolbarMenu';
+import { ALL_KINDS } from '../../lib/inl/plot/plotState';
+import { IconMore, IconTrash } from './InlIcons';
+import { removeFile, removeLog } from './LogRemove';
+import tb from '../../styles/PlotterToolbar.module.css';
+import ClockChip from './ClockChip';
+import { countText, durationText, stampText } from './format';
+import { pairKeyOf, type InlEditState, type InlSession } from './useInlSession';
+import { swapPair } from './LogsPanel';
+import s from '../../styles/InlPanels.module.css';
+import { logColour, logName, shownPair } from './logLook';
+
+function reasonText(t: TFunc, r: GroupReason | undefined, parts: Map<string, PartInfo>): string {
+  if (!r) return '';
+  const file = (id: string | null) => (id ? parts.get(id)?.fileName ?? id : '');
+  switch (r.kind) {
+    case 'first':
+      return t('inl.reason.first');
+    case 'continues':
+      return t(r.outOfNameOrder ? 'inl.reason.continuesOut' : 'inl.reason.continues', { after: file(r.after), gap: durationText(r.gapMs) });
+    case 'gap':
+      return t('inl.reason.gap', { after: file(r.after), gap: durationText(r.gapMs) });
+    case 'overlap':
+      return t('inl.reason.overlap', { after: file(r.after), overlap: durationText(r.overlapMs) });
+    case 'no-time':
+      return r.after ? t('inl.reason.noTime', { after: file(r.after) }) : t('inl.reason.noTimeFirst');
+    default:
+      return t('inl.reason.edited');
+  }
+}
+
+/** W2: a press on a row's box, not on a control inside it (a menu, a badge, a field, the pair's other buttons). */
+const SKIP = 'input, select, textarea, a, label, [role=menu], [data-row-skip], button:not([data-row-open])';
+const pressed = (ev: MouseEvent): boolean => !(ev.target as Element).closest(SKIP) && ev.detail < 2;
+
+function PairBlock({ x, onAccept, onPair }: { x: InlSession; onAccept?(): void; onPair(name: string): void }) {
+  const { t } = useI18n();
+  const openRef = useRef<HTMLButtonElement | null>(null);
+  const logs = x.logs?.logs ?? [];
+  const sp = shownPair(x);
+  const e = x.edit;
+  if (!sp) {
+    if (logs.length < 2 || x.busy) return null;
+    const [a, b] = [...logs].sort((u, v) => u.name.localeCompare(v.name, 'en', { numeric: true }));
+    return (
+      <section className={s.pair} data-testid="inl-pair" data-state="none">
+        <button
+          type="button"
+          className={s.btn}
+          data-testid="inl-pair-make"
+          onClick={() => {
+            x.commit(t('inl.undo.pair', { p: logName(e, a), n: logName(e, b) }), { ...e, pairs: [{ p: a.id, n: b.id }], dismissed: e.dismissed.filter((k) => k !== pairKeyOf(a.id, b.id)) });
+            onAccept?.();
+          }}
+        >
+          {t('inl.pair.make', { p: logName(e, a), n: logName(e, b) })}
+        </button>
+      </section>
+    );
+  }
+  const { pa, p, n } = sp;
+  const pr = pa.pair.value!;
+  const key = pairKeyOf(p.id, n.id);
+  const pName = logName(e, p);
+  const nName = logName(e, n);
+  const rel = pr.relation;
+  const relText = rel.kind === 'mirror' ? t('inl.pair.mirror', { c: rel.constant }) : t('inl.pair.follow', { c: rel.constant });
+  const state = x.candidate ? (pr.suggestion.suggested ? 'suggested' : 'unlikely') : 'accepted';
+  const nPart = x.logs?.parts.find((q) => q.id === n.parts[0]);
+  const intervalMs = (nPart?.intervalS || 1) * 1000;
+  const onClock = (next: LogClock | null, label: string) => {
+    const clocks = { ...e.clocks };
+    if (next) clocks[key] = next;
+    else delete clocks[key];
+    x.commit(label, { ...e, clocks });
+  };
+  const open = (ev: MouseEvent) => {
+    if (!pressed(ev)) return;
+    openRef.current?.focus({ preventScroll: true });
+    onPair(`${pName} − ${nName}`);
+  };
+  return (
+    <section className={`${s.pair} ${s.press}`} data-testid="inl-pair" data-state={state} data-p={pName} data-n={nName} onClick={open}>
+      <h3 className={s.pairHead}>
+        <button ref={openRef} type="button" className={s.pairOpen} data-row-open="" data-testid="inl-pair-open" title={t('inl.pair.openTip')}>
+          {state === 'accepted' ? t('inl.pair.accepted', { p: pName, n: nName }) : state === 'suggested' ? t('inl.pair.suggested', { p: pName, n: nName }) : t('inl.pair.unlikely', { p: pName, n: nName })}
+        </button>
+      </h3>
+      <p className={s.muted}>
+        {t('inl.pair.facts', { pct: Math.round(pr.suggestion.coincide * 100), relation: relText })}
+        {state === 'accepted' ? ` ${t('inl.pair.shown', { p: pName, n: nName })}` : ''}
+      </p>
+      <div data-row-skip="" style={{ display: 'contents' }}>
+        <ClockChip pName={pName} nName={nName} pair={pr} typed={pr.settings.useClock ?? null} intervalMs={intervalMs} onClock={onClock} />
+      </div>
+      <div className={s.rowBtns}>
+        {state !== 'accepted' ? (
+          <>
+            <button type="button" className={`${s.btn} ${s.primary}`} data-testid="inl-pair-accept" onClick={() => { x.commit(t('inl.undo.pair', { p: pName, n: nName }), { ...e, pairs: [{ p: p.id, n: n.id }] }); onAccept?.(); }}>
+              {t('inl.pair.accept')}
+            </button>
+            <button type="button" className={s.btn} data-testid="inl-pair-dismiss" onClick={() => x.commit(t('inl.undo.notPair', { p: pName, n: nName }), { ...e, dismissed: [...e.dismissed, key] })}>
+              {t('inl.pair.dismiss')}
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={s.btn}
+              data-testid="inl-pair-swap"
+              onClick={() => swapPair(x, t, p, n)}
+            >
+              {t('inl.pair.swap')}
+            </button>
+            <button type="button" className={s.btn} data-testid="inl-pair-unpair" onClick={() => x.commit(t('inl.undo.unpair', { p: pName, n: nName }), { ...e, pairs: [], dismissed: [...e.dismissed, key] })}>
+              {t('inl.pair.unpair')}
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** W5a: Delete or Backspace on a focused row, not while typing or in a menu. */
+const deleteKey = (ev: KeyboardEvent): boolean =>
+  (ev.key === 'Delete' || ev.key === 'Backspace') && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !(ev.target as Element).closest('input, select, textarea, [role=menu]');
+
+function LogCard({ x, log, index, selected, onSelect, onLook, onRemove }: { x: InlSession; log: LogInfo; index: number; selected: boolean; onSelect(): void; onLook(name: string): void; onRemove(part: string | null): void }) {
+  const { t } = useI18n();
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const nameRef = useRef<HTMLButtonElement | null>(null);
+  const e = x.edit;
+  const logs = x.logs?.logs ?? [];
+  const parts = new Map((x.logs?.parts ?? []).map((q) => [q.id, q]));
+  const name = logName(e, log);
+  const colour = logColour(e, log, index);
+  const hidden = !!e.plots?.looks?.[ALL_KINDS]?.traces[`log:${log.id}`]?.hidden;
+  const reasons = new Map(log.reasons.map((r) => [r.part, r]));
+  const others = logs.filter((l) => l.id !== log.id);
+  const sp = shownPair(x);
+  const role = sp && !x.candidate ? (sp.p.id === log.id ? 'P' : sp.n.id === log.id ? 'N' : null) : null;
+  const finishRename = () => {
+    const v = renaming?.trim();
+    setRenaming(null);
+    if (!v || v === name) return;
+    x.commit(t('inl.undo.rename', { from: name, to: v }), { ...e, names: { ...e.names, [log.id]: v } });
+  };
+  // W2 (D58): a press on the card (not on its menus, badge or field) selects the log and opens its trace (every chart, kind `*`) in the Inspector; the
+  // second click of a double-click is left to the rename.
+  const open = (ev: MouseEvent) => {
+    if (renaming !== null || !pressed(ev)) return;
+    nameRef.current?.focus({ preventScroll: true });
+    onSelect();
+    onLook(name);
+  };
+  return (
+    <li
+      className={`${s.log} ${s.press}`}
+      data-testid="inl-log"
+      data-log-id={log.id}
+      data-name={name}
+      data-parts={log.parts.length}
+      aria-current={selected ? 'true' : undefined}
+      onClick={open}
+      onKeyDown={(ev) => {
+        if (renaming !== null || !deleteKey(ev)) return;
+        ev.preventDefault();
+        onRemove((ev.target as Element).closest<HTMLElement>('[data-part-id]')?.dataset.partId ?? null);
+      }}
+    >
+      <div className={s.logHead}>
+        <span className={s.swatch} style={{ background: colour }} data-hidden={hidden ? '' : undefined} aria-hidden="true" data-testid="inl-log-swatch" />
+        {renaming !== null ? (
+          <input
+            className={s.input}
+            autoFocus
+            value={renaming}
+            aria-label={t('inl.log.rename')}
+            onChange={(ev) => setRenaming(ev.target.value)}
+            onBlur={finishRename}
+            onKeyDown={(ev) => {
+              if (ev.key === 'Enter') finishRename();
+              if (ev.key === 'Escape') setRenaming(null);
+            }}
+          />
+        ) : (
+          <button ref={nameRef} type="button" className={s.logName} data-row-open="" data-testid="inl-log-name" onDoubleClick={() => setRenaming(name)} title={t('inl.log.selectTip')}>
+            {name}
+          </button>
+        )}
+        {role && <span className={s.role} data-row-skip="" data-testid="inl-log-role">{role}</span>}
+        <button type="button" className={tb.btn} aria-label={t('inl.log.removeName', { name })} title={t('inl.log.removeName', { name })} onClick={() => onRemove(null)} data-testid="inl-log-remove">
+          <IconTrash />
+        </button>
+        <ToolbarMenu label={t('inl.log.menu', { name })} icon={<IconMore />} testId="inl-log-menu">
+          <MenuItem onSelect={() => setRenaming(name)}>{t('inl.log.rename')}</MenuItem>
+          <MenuItem onSelect={() => onRemove(null)} keys="Del" testId="inl-log-remove-menu">{t('inl.log.remove')}</MenuItem>
+          {others.length > 0 && <MenuSeparator />}
+          {others.length > 0 && <MenuLabel>{t('inl.log.joinWith')}</MenuLabel>}
+          {others.map((o) => (
+            <MenuItem key={o.id} onSelect={() => x.commit(t('inl.undo.join', { a: name, b: logName(e, o) }), { ...e, edits: [...e.edits, { kind: 'join', logs: [log.id, o.id] }] })}>
+              {logName(e, o)}
+            </MenuItem>
+          ))}
+        </ToolbarMenu>
+      </div>
+      <p className={`${s.muted} ${s.mono}`}>
+        {t('inl.log.facts', { n: countText(log.n), parts: log.parts.length })} · {stampText(log.startMs)} → {stampText(log.endMs)}
+        {log.flagged > 0 ? ` · ${t('inl.log.flagged', { n: countText(log.flagged) })}` : ''}
+      </p>
+      <ol className={s.parts}>
+        {log.parts.map((pid, k) => {
+          const part = parts.get(pid);
+          const file = part?.fileName ?? pid;
+          return (
+            <li key={pid} className={s.part} data-testid="inl-part" data-part={file} data-part-id={pid}>
+              <div className={s.partHead}>
+                <span className={s.partName}>{file}</span>
+                <span className={`${s.muted} ${s.mono}`}>{part ? countText(part.n) : ''}</span>
+                <ToolbarMenu label={t('inl.part.menu', { file })} icon={<IconMore />} testId="inl-part-menu">
+                  {others.map((o) => (
+                    <MenuItem key={o.id} onSelect={() => x.commit(t('inl.undo.move', { part: file, to: logName(e, o) }), { ...e, edits: [...e.edits, { kind: 'move', part: pid, to: o.id }] })}>
+                      {t('inl.part.moveTo', { name: logName(e, o) })}
+                    </MenuItem>
+                  ))}
+                  {log.parts.length > 1 && (
+                    <MenuItem onSelect={() => x.commit(t('inl.undo.own', { part: file }), { ...e, edits: [...e.edits, { kind: 'move', part: pid, to: null }] })}>{t('inl.part.own')}</MenuItem>
+                  )}
+                  {k > 0 && (
+                    <MenuItem onSelect={() => x.commit(t('inl.undo.split', { name, part: file }), { ...e, edits: [...e.edits, { kind: 'split', log: log.id, at: pid }] })}>{t('inl.part.split')}</MenuItem>
+                  )}
+                  {others.length === 0 && log.parts.length === 1 && <MenuLabel>{t('inl.part.nothing')}</MenuLabel>}
+                  <MenuSeparator />
+                  <MenuItem onSelect={() => onRemove(pid)} keys="Del" testId="inl-part-remove">{t('inl.part.remove')}</MenuItem>
+                  {part?.sha256 && <MenuSeparator />}
+                  {part?.sha256 && (
+                    <MenuLabel>
+                      <span className={s.mono} title={t('inl.part.shaTitle', { sha: part.sha256 })} data-testid="inl-part-sha" data-sha={part.sha256}>{t('inl.part.sha', { short: part.sha256.slice(0, 16) })}</span>
+                    </MenuLabel>
+                  )}
+                  {part?.sha256 && <MenuItem onSelect={() => void navigator.clipboard?.writeText(part.sha256!).catch(() => undefined)}>{t('inl.part.copySha')}</MenuItem>}
+                </ToolbarMenu>
+              </div>
+              <p className={s.reason} data-testid="inl-reason" data-kind={reasons.get(pid)?.kind ?? ''}>{reasonText(t, reasons.get(pid), parts)}</p>
+            </li>
+          );
+        })}
+      </ol>
+    </li>
+  );
+}
+
+/** V2b (D30): `onAccept` runs when the visitor defines the pair (the stage then shows its sweep once). */
+export interface LogCardsProps {
+  x: InlSession;
+  selected: string | null;
+  onSelect(id: string): void;
+  onAccept?(): void;
+  onLook(id: string, name: string): void;
+  onPair(name: string): void;
+  /** The panel's Open files button, the focus's last place after a remove. */
+  openRef: RefObject<HTMLButtonElement | null>;
+}
+
+/** The pair block and the log cards (the panel's body while logs are open). */
+export default function LogCards({ x, selected, onSelect, onAccept, onLook, onPair, openRef }: LogCardsProps) {
+  const { t } = useI18n();
+  const logs = x.logs?.logs ?? [];
+  // W5a: where the focus goes once the remove has regrouped the logs (a log's id, or null for Open files).
+  const refocus = useRef<{ to: string | null; from: LogsPayload | null } | null>(null);
+  useEffect(() => {
+    const r = refocus.current;
+    if (!r || x.logs === r.from) return;
+    refocus.current = null;
+    const name = r.to ? document.querySelector<HTMLElement>(`[data-testid=inl-log][data-log-id="${CSS.escape(r.to)}"] [data-testid=inl-log-name]`) : null;
+    (name ?? document.querySelector<HTMLElement>('[data-testid=inl-log] [data-testid=inl-log-name]') ?? openRef.current)?.focus({ preventScroll: false });
+  }, [x.logs]);
+  const remove = (log: LogInfo, i: number, part: string | null) => {
+    const whole = part === null || log.parts.length <= 1;
+    refocus.current = { to: whole ? (logs[i + 1] ?? logs[i - 1])?.id ?? null : log.id, from: x.logs };
+    if (whole) removeLog(x, t, log);
+    else removeFile(x, t, log, part);
+  };
+  return (
+    <>
+      <PairBlock x={x} onAccept={onAccept} onPair={onPair} />
+      <ol className={s.logs}>
+        {logs.map((l, i) => (
+          <LogCard key={l.id} x={x} log={l} index={i} selected={selected === l.id} onSelect={() => onSelect(l.id)} onLook={(n) => onLook(l.id, n)} onRemove={(part) => remove(l, i, part)} />
+        ))}
+      </ol>
+    </>
+  );
+}

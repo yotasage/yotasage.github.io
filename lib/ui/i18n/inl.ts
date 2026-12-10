@@ -27,6 +27,7 @@ export const en = {
   'inl.wait.noWorker': 'This browser could not start a background worker, so the analysis runs on the page in short slices.',
   'inl.wait.part': 'Loading {name}',
   'inl.part.loading': 'Loading {name}…',
+  'inl.part.logs': 'the logs',
   'inl.part.more': 'the chart',
   'inl.part.adc': 'the ADC charts',
   'inl.part.keys': 'the key map',

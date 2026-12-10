@@ -128,13 +128,17 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
     return () => clearTimeout(id);
   }, [looks]);
 
-  // Close all: the next files start a new entry; the list is read again for the start area.
+  // Close all: the next files start a new entry; the list is read again for the start area. W5a: the start view after
+  // the last log was removed (logs still there, all of them removed) keeps the entry, so Undo saves into it again.
+  const closed = !x.logs;
   useEffect(() => {
     if (x.phase !== 'empty') return;
-    active.current = null;
-    adopt.current = null;
+    if (closed) {
+      active.current = null;
+      adopt.current = null;
+    }
     void refresh();
-  }, [x.phase, refresh]);
+  }, [x.phase, closed, refresh]);
 
   // A continued workspace is adopted (saved into again) once its session is applied.
   useEffect(() => {

@@ -1,7 +1,7 @@
 import type React from 'react';
 
 /*
- * V6d (B-JS): the INL & DNL analyser's icons, the 27 it draws copied from the plotter's icon module
+ * V6d (B-JS): the INL & DNL analyser's icons, the 28 it draws copied from the plotter's icon module
  * (components/Plotter/PlotterIcons.tsx, 69 icons), so its first load does not carry the others (the bundler keeps a
  * module whole). As there (U3a, F35, docs/plotter/design.md §11): drawn on a 24 px grid (a few on the 16 px grid,
  * `box={16}`), 16 px by default (`--pl-icon`), with one stroke weight scaled so it is 1.5 px on screen at any size.
@@ -200,6 +200,15 @@ export const IconSun = (p: IconProps) => (
   <Svg {...p} box={16}>
     <circle cx={8} cy={8} r={2.75} />
     <path d="M8 1.5v1.25M8 13.25v1.25M1.5 8h1.25M13.25 8h1.25M3.4 3.4l.9.9M11.7 11.7l.9.9M3.4 12.6l.9-.9M11.7 4.3l.9-.9" />
+  </Svg>
+);
+
+/** W5a: remove a log or a file (the plotter's dataset trash). */
+export const IconTrash = (p: IconProps) => (
+  <Svg {...p}>
+    <polyline points="3 6 5 6 21 6" />
+    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+    <path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
   </Svg>
 );
 

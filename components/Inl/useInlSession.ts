@@ -8,7 +8,7 @@
  * not. A pair is suggested by analysing the first two logs by name as P and N until the visitor accepts or dismisses
  * it (D18); its clock is N's fitted onto P's unless typed (D19).
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LogClock, Selection, VisitEdit } from '../../lib/inl/types';
 import type { AnalysePayload, FileInput, FixtureRequestName, GroupEdit, InlSettingsV1, LogInfo, LogsPayload, OverviewLaneSpec, OverviewPayload, PairSpec } from '../../lib/inl/worker/protocol';
 import type { InlClient, InlJob } from '../../lib/inl/worker/client';
@@ -20,6 +20,7 @@ import { applyLinks, linkedLogs, type LogLinks } from './links';
 import type { KindLook, PlotsState } from '../../lib/inl/plot/plotState';
 import type { HeadDoc } from '../../lib/inl/headline/config';
 import { NO_ADC, runAdc, type AdcEdit, type AdcState } from './adcRuns';
+import { withoutRemoved } from '../../lib/inl/removed';
 
 export interface InlEditState {
   edits: GroupEdit[];
@@ -104,6 +105,9 @@ export interface InlSession {
   /** `worker` or `page` once the core runs. */
   host: 'worker' | 'page' | null;
   edit: InlEditState;
+  /** W5a (D59): the edit as shown and analysed, `withoutRemoved(edit, logs.removed)`: what names a removed log is left
+   *  out while the remove holds (`edit` itself when nothing is removed). Read it, never commit from it. */
+  view: InlEditState;
   /** The pair shown: accepted, or the suggestion being tried (`candidate`). */
   pairKey: string | null;
   candidate: boolean;
@@ -232,7 +236,10 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
   }, []);
 
   /** Analyses with `state` over `list` (cancelling the analysis before); stale replies are dropped. */
-  const analyse = useCallback(async (state: InlEditState, list: readonly LogInfo[]) => {
+  const analyse = useCallback(async (stored: InlEditState, list: readonly LogInfo[], removed: readonly string[]) => {
+    // W5a (D59): the view of the edit while a remove holds (lib/inl/removed.ts), so a removed log is neither paired nor
+    // suggested and its typed settings are left out; Undo of the remove analyses the stored edit again.
+    const state = withoutRemoved(stored, removed);
     const gen = ++genRef.current;
     jobRef.current?.cancel();
     jobRef.current = null;
@@ -286,7 +293,7 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
   const took = useCallback((p: LogsPayload) => {
     setLogs(p);
     setPhase(p.logs.length ? 'ready' : 'empty');
-    void analyse(editRef.current, p.logs);
+    void analyse(editRef.current, p.logs, p.removed);
   }, [analyse]);
 
   const openFiles = useCallback((files: ReadonlyArray<File | FileInput>) => {
@@ -389,12 +396,14 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
           const p = await c.group(next.edits).result;
           if (editRef.current !== next) return;
           setLogs(p);
-          void analyse(next, p.logs);
+          // W5a: removing the last log gives the start view; Undo of it the studio again.
+          setPhase(p.logs.length ? 'ready' : 'empty');
+          void analyse(next, p.logs, p.removed);
         } catch (e) {
           setError(text(e));
         }
       })();
-    } else void analyse(next, logsRef.current?.logs ?? []);
+    } else void analyse(next, logsRef.current?.logs ?? [], logsRef.current?.removed ?? []);
   }, [analyse, client]);
 
   const commit = useCallback((label: string, next: InlEditState) => {
@@ -446,8 +455,10 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     if (untouched || !cur.head) apply(untouched ? baseRef.current : { ...cur, head }, cur);
   }, [apply]);
 
+  const view = useMemo(() => withoutRemoved(edit, logs?.removed ?? []), [edit, logs]);
+
   return {
-    phase, logs, result, busy, error, cancelled, host, edit, setBase, setBaseLooks, setBaseHead, adc, noDac,
+    phase, logs, result, busy, error, cancelled, host, edit, view, setBase, setBaseLooks, setBaseHead, adc, noDac,
     pairKey: pair.key, candidate: pair.candidate,
     undoLabel: past.length ? past[past.length - 1].label : null,
     redoLabel: future.length ? future[future.length - 1].label : null,

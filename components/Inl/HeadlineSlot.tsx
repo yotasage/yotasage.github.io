@@ -37,7 +37,9 @@ export const prefetchHead = (): void => prefetchPart(HEAD);
 export function useHeadDoc(x: InlSession, note: (text: string) => void): HeadDoc {
   const { t } = useI18n();
   const flags = useHeadFlags();
-  const head = x.edit.head;
+  // W5a (D59): the view, so a reference naming a removed log is left out (not dropped: Undo of the remove brings it
+  // back, and HeadlineStrip's H2c drop never sees it go).
+  const head = x.view.head;
   const doc = useMemo(() => headOf(head, flags), [head, flags]);
   const [ready, setReady] = useState(false);
   useEffect(() => {

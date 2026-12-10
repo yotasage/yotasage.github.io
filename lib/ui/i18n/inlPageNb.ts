@@ -187,4 +187,16 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.undo.moveLegend': 'flytt forklaringen',
   'inl.undo.legendAuto': 'forklaringen tilbake i hjørnet',
   'inl.undo.resetLook': 'grafens utseende tilbakestilt',
+  // W5a (D59, D60): venstre panels faner og fjerning av en logg eller en fil.
+  'inl.left.tabs': 'Data og spor',
+  'inl.left.tab.data': 'Data',
+  'inl.left.tab.traces': 'Spor',
+  'inl.left.tracesSoon': 'Sporene i grafen som vises, kommer her. Inntil videre viser og skjuler Spor i verktøylinjen dem.',
+  'inl.log.remove': 'Fjern loggen',
+  'inl.log.removeName': 'Fjern loggen {name}',
+  'inl.part.remove': 'Fjern filen',
+  'inl.undo.removeLog': 'fjern loggen {name}',
+  'inl.undo.removeFile': 'fjern filen {file}',
+  'inl.remove.saidLog': 'Fjernet loggen {name}. {key} henter den tilbake.',
+  'inl.remove.saidFile': 'Fjernet {file} fra {name}. {key} henter den tilbake.',
 } as const;

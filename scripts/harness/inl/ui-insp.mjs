@@ -38,10 +38,20 @@ export async function showLogs(page) {
   const mode = await modeOf(page);
   if (mode === 'phone') {
     if ((await page.getAttribute('[data-testid=inl-sheet-left]', 'aria-expanded')) !== 'true') await page.evaluate(() => document.querySelector('[data-testid=inl-sheet-left]').click());
+    await dataTab(page);
     return;
   }
   const shown = await page.evaluate(() => document.querySelector('[data-testid=inl-left]')?.hasAttribute('data-shown') ?? false);
   if (!shown) await page.click('[data-testid=inl-toggle-left]');
+  await dataTab(page);
+}
+
+/** W5a: the left panel's Data tab chosen (the logs are in it). */
+async function dataTab(page) {
+  await page.evaluate(() => {
+    const t = document.querySelector('[data-testid=inl-left-tab-data]');
+    if (t && t.getAttribute('aria-selected') !== 'true') t.click();
+  });
 }
 
 /** Opens a target in the Inspector: 'log' (the selected log, else the first) by its name, 'pair' by the pair's box. */

@@ -910,3 +910,18 @@
   height: calc(clamp(300px, 40vh, 360px) + 36px);
   min-height: 0;
 }
+
+/* W5a (D59): what a remove took and Undo's key, on the status line while that remove is the last undo entry. */
+.removeNote {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 44vw;
+  overflow: hidden;
+  color: var(--pl-ink-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.removeNote:empty {
+  display: none;
+}

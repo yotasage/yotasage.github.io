@@ -186,4 +186,16 @@ export const en = {
   'inl.undo.moveLegend': 'move legend',
   'inl.undo.legendAuto': 'legend back in its corner',
   'inl.undo.resetLook': 'chart look reset',
+  // W5a (D59, D60): the left panel's tabs and the remove of a log or a file.
+  'inl.left.tabs': 'Data and traces',
+  'inl.left.tab.data': 'Data',
+  'inl.left.tab.traces': 'Traces',
+  'inl.left.tracesSoon': 'The shown chart’s traces will be listed here. For now, Traces in the toolbar shows and hides them.',
+  'inl.log.remove': 'Remove log',
+  'inl.log.removeName': 'Remove log {name}',
+  'inl.part.remove': 'Remove file',
+  'inl.undo.removeLog': 'remove log {name}',
+  'inl.undo.removeFile': 'remove file {file}',
+  'inl.remove.saidLog': 'Removed log {name}. {key} brings it back.',
+  'inl.remove.saidFile': 'Removed {file} from {name}. {key} brings it back.',
 } as const;

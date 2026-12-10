@@ -16,8 +16,9 @@
 // the parts loaded on first use and their waits.
 // P1: area contrast (ui-contrast.mjs) the toggles' and the headline's contrast in three themes, with the table.
 // W2: area traceinsp (= plotlooks with ui-rowopen.mjs) a row's press in Logs opens the Inspector (D58).
+// W5a: area remove (ui-remove.mjs) the left panel's tabs Data · Traces and the remove of a log or a file (D59, D60).
 // W1: area toolbar (ui-toolbar.mjs) the view tools and the chart's export in one place on every tab (D57), with its shots.
-// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|toolbar|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|a11y|inventory|plotview|annotate|traceinsp|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
+// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|toolbar|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|a11y|inventory|plotview|annotate|traceinsp|remove|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
 //   --area shots (V6b, never in the default run) writes the contact sheets out/v6b-sheet-<n>.png (1–10; P7: 11–19, the Theory tab, trace inspector and figure dialog).
 
@@ -53,6 +54,7 @@ import { areaContrast } from './ui-contrast.mjs';
 import { areaPlotLooks } from './ui-traceinsp.mjs';
 import { areaRowOpen } from './ui-rowopen.mjs';
 import { areaToolbar } from './ui-toolbar.mjs';
+import { areaRemove } from './ui-remove.mjs';
 import { checkBjs } from './check-bjs.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -427,6 +429,8 @@ try {
     await areaPlotLooks(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
     await areaRowOpen(browser, site.base, { ok, openPage, waitSummary, OUT, join });
   }
+  // W5a (D59, D60): the left panel's tabs and the remove of a log or a file (ui-remove.mjs).
+  if (!onlyArea || onlyArea === 'remove') await areaRemove(browser, site.base, { ok, openPage, waitSummary, OUT, join });
   if (!onlyArea || onlyArea === 'annotate') await areaAnnotate(browser, site.base, flags, { ok, openPage, waitSummary, OUT, join });
   if (!onlyArea || onlyArea === 'a11y') await areaA11y(browser, site.base, flags, { ok, openPage, waitSummary, dropFiles, noOverflow, ownerDir, OUT, join });
   // V6b: the screenshots and contact sheets, only when asked for (`--area shots`).
