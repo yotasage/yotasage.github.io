@@ -1,10 +1,10 @@
 // U1b (D21, P25, P27, P51): the FFT page's session restored on reload and a settings link read on load, as documents
 // for the store; the samples the page needs go into its map by id.
 import { useCallback, useRef, useState } from 'react';
-import type { ParsedDataset, Setup } from '../../lib/fft/types';
+import type { ParsedDataset } from '../../lib/fft/types';
 import { BUILTIN_PRESETS, type BuiltinPresetId } from '../../lib/fft/data/presets';
 import type * as PresetGen from '../../lib/fft/data/presetGen';
-import { createDefaultSetup } from '../../lib/fft/metrics/setupDefaults';
+import type { linkOwned } from '../../lib/fft/state/linkPending';
 import { metaOf, type FftDoc } from '../../lib/fft/state/doc';
 import { applyDocAction, type DocAction, type FftStore } from '../../lib/fft/state/store';
 import { referencedDatasetIds } from '../../lib/fft/state/history';
@@ -37,13 +37,6 @@ export type GenPreset = typeof PresetGen.generateBuiltinPreset;
 export const loadPresetGen = (): Promise<GenPreset> =>
   // @ts-expect-error TS2835: no extension in import() (CLAUDE.md; components/Viewer3D/Viewer3D.tsx).
   (import('../../lib/fft/data/presetGen') as Promise<typeof PresetGen>).then((m) => m.generateBuiltinPreset);
-
-/** The setup keys a link chose (those that differ from the defaults): they become the visitor's (D18). */
-function chosenKeys(setup: Partial<Setup>): (keyof Setup)[] {
-  const base = createDefaultSetup() as unknown as Record<string, unknown>;
-  const cur = setup as Record<string, unknown>;
-  return (Object.keys(cur) as (keyof Setup)[]).filter((k) => JSON.stringify(cur[k]) !== JSON.stringify(base[k]));
-}
 
 /**
  * The restored document: its kept files and the examples made again (by `gen`, given when the session names one) go
@@ -80,9 +73,9 @@ export function restoredNote(r: Restored, t: TFunc): string | null {
  * The document a `#s=` link gives (one entry, `fft.undo.link`): a link made with an example opens it, its setup's
  * chosen fields become the visitor's; the note says which data the link meant (a link holds no samples). U8d-2a:
  * `fromLink` is lib/fft/state/link.ts `docFromLink` (that module is off the first load, ./useFftSession); X1b-1a: `gen`
- * makes the example (given when the link names one).
+ * makes the example (given when the link names one); X2c-1: `owned` is lib/fft/state/linkPending.ts `linkOwned`.
  */
-export function linkDoc(base: FftDoc, link: DecodedLink, map: Map<string, ParsedDataset>, t: TFunc, fromLink: typeof docFromLink, gen: GenPreset | null): { doc: FftDoc; note: string | null } {
+export function linkDoc(base: FftDoc, link: DecodedLink, map: Map<string, ParsedDataset>, t: TFunc, fromLink: typeof docFromLink, owned: typeof linkOwned, gen: GenPreset | null): { doc: FftDoc; note: string | null } {
   const notes: string[] = [];
   if (link.data && 'preset' in link.data && (gen || map.has(`preset-${link.data.preset}`))) {
     const id = link.data.preset;
@@ -96,8 +89,8 @@ export function linkDoc(base: FftDoc, link: DecodedLink, map: Map<string, Parsed
     notes.push(t('fft.link.file', { name: link.data.name, rows: rows !== undefined ? t('fft.link.rows', { rows }) : '' }));
   }
   if (link.problems.length) notes.push(t('fft.link.problems', { fields: link.problems.join(', ') }));
-  const owned = [...new Set([...base.owned, ...chosenKeys(link.setup)])];
-  return { doc: { ...base, ...fromLink(base, link), owned, followed: {} }, note: notes.length ? notes.join(' ') : null };
+  // X2c-1: a v3 link's own `owned` (an automatic choice stays automatic); v1 and v2 own the fields they chose.
+  return { doc: { ...base, ...fromLink(base, link), owned: owned(base, link), followed: {} }, note: notes.length ? notes.join(' ') : null };
 }
 
 /** P51: the link and the `?fs=&f0=&n=` bridge are read once; the address keeps neither, so a reload restores the session. */
@@ -190,6 +183,8 @@ export function useKeptFiles(store: FftStore) {
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   /** Files remembered on this page whose first result has not given a thumbnail yet, with their write. */
   const pending = useRef(new Map<string, Promise<unknown>>());
+  /** X2c-1: how each file opened on this page was read (a settings link carries the active file's). */
+  const fixes = useRef(new Map<string, ReadFix | undefined>());
   const kv = useCallback((): KvSlot => {
     if (!slotRef.current) {
       const slot: KvSlot = { kv: null, ready: Promise.resolve(null) };
@@ -207,6 +202,7 @@ export function useKeptFiles(store: FftStore) {
     };
     list.forEach((ds, i) => {
       const src = sources?.[i];
+      if (src) fixes.current.set(ds.id, src.fix);
       const holds = pageHolds(ds);
       if (!holds && !src) return;
       const work = async (k: FftKv | null) => {
@@ -244,5 +240,16 @@ export function useKeptFiles(store: FftStore) {
       })
       .catch(() => {});
   }, [kv]);
-  return { kv, remember, thumb, notKept, setNotKept, storageFull, setStorageFull };
+  /** X2c-1: the read options of dataset `id`: this page's, else its kept file's (a restored session), else none. */
+  const fixOf = useCallback(async (id: string): Promise<ReadFix | undefined> => {
+    if (fixes.current.has(id)) return fixes.current.get(id);
+    try {
+      const k = await kv().ready;
+      const r = k ? await (await loadRecentModule()).loadRecentFile(k, id) : null;
+      return r?.ok ? r.value.fix : undefined;
+    } catch {
+      return undefined;
+    }
+  }, [kv]);
+  return { kv, remember, thumb, fixOf, notKept, setNotKept, storageFull, setStorageFull };
 }

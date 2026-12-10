@@ -78,11 +78,18 @@ export function CompareSlot({ dock, rows, onSeen }: { dock: DockHost | undefined
   return seen && dock?.el ? into(dock.el, <CompareDock rows={rows} />) : null;
 }
 
-/** A note above the workbench with a way to dismiss it. */
-export function Note({ id, text, onDismiss, dismiss }: { id: string; text: string; onDismiss: () => void; dismiss: string }) {
+/** A note above the workbench with a way to dismiss it and (X2c-1) an action of its own. */
+export function Note({ id, text, onDismiss, dismiss, action }: { id: string; text: string; onDismiss: () => void; dismiss: string; action?: { label: string; onClick: () => void; testId: string } }) {
   return (
     <div className={styles.receivedBanner} role="status" data-testid={id}>
       {text}{' '}
+      {action && (
+        <>
+          <button type="button" className={styles.btn} onClick={action.onClick} data-testid={action.testId}>
+            {action.label}
+          </button>{' '}
+        </>
+      )}
       <button type="button" className={styles.btn} onClick={onDismiss}>
         {dismiss}
       </button>

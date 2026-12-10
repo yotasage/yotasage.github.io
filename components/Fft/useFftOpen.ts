@@ -12,7 +12,7 @@ import type { ImportFixId } from '../../lib/waveforms/stream/csv';
 import type { RawSampleOptions } from '../../lib/waveforms/stream/raw';
 import { ReadFailed } from '../../lib/fft/worker/client';
 import { metaOf, type DatasetSource } from '../../lib/fft/state/doc';
-import type { FftStore } from '../../lib/fft/state/store';
+import type { DocAction, FftStore } from '../../lib/fft/state/store';
 import { dispatchOpen, loadOpen, loadPresetGen, presetMeta, readWaited, type KeptSource } from './session';
 import { whenIdle } from './lazy';
 import type { TFunc } from '../../lib/ui/i18n';
@@ -24,6 +24,10 @@ export interface FftOpenDeps {
   remember: (list: ParsedDataset[], sources?: readonly (KeptSource | undefined)[]) => void;
   /** Resolved when the saved session is back (files opened before it wait for it). */
   restored: { promise: Promise<void> };
+  /** X2c-1: a waiting settings link's own open (./useFftSession): true when it dispatched the open with the link. */
+  linkOpen: (a: Extract<DocAction, { type: 'openDataset' }>, list: readonly ParsedDataset[]) => Promise<boolean>;
+  /** X2c-1: the read options a waiting link names for a file (the sender's raw samples, delimiter, decimal comma). */
+  linkFix: (file: File) => ReadFix | undefined;
   t: TFunc;
 }
 
@@ -40,7 +44,7 @@ export interface ReadProblemView extends ReadProblem {
 }
 
 /** The read problems the error card shows, the parse error the Datasets section shows, and the open actions. */
-export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftOpenDeps) {
+export function useFftOpen({ store, dataRef, keep, remember, restored, linkOpen, linkFix, t }: FftOpenDeps) {
   const dispatch = store.dispatch;
   const [parseError, setParseError] = useState<string | null>(null);
   // A3 (P23): failed reads with their line, column and the readers' fixes (each re-reads that file with the fix).
@@ -51,15 +55,19 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
   /** The dispatcher, or null with the Datasets section's error when it could not be fetched. */
   const opener = useCallback(() => loadOpen().catch(() => (setParseError(t('fft.data.readerFailed')), null)), [t]);
 
-  /** Opens datasets (the first active) as one undo entry; the files are kept for the next visit. */
-  const openDatasets = useCallback((list: ParsedDataset[], source: DatasetSource, sources?: KeptSource[]) => {
+  /**
+   * Opens datasets (the first active) as one undo entry; the files are kept for the next visit. X2c-1: a waiting settings
+   * link's file among them is opened with the link's settings, in the same entry.
+   */
+  const openDatasets = useCallback(async (list: ParsedDataset[], source: DatasetSource, sources?: KeptSource[]) => {
     if (list.length === 0) return;
     keep(list);
     const [first, ...more] = list;
-    dispatchOpen(store, { type: 'openDataset', meta: metaOf(first, source), more: more.map((d) => metaOf(d, source)) });
+    const a = { type: 'openDataset' as const, meta: metaOf(first, source), more: more.map((d) => metaOf(d, source)) };
+    if (!(await linkOpen(a, list))) dispatchOpen(store, a);
     setParseError(null);
     remember(list, sources);
-  }, [store, keep, remember]);
+  }, [store, keep, remember, linkOpen]);
 
   // X1b-1a: the example's generator is fetched on first use (lib/fft/data/presetGen.ts, off the first load); a second
   // press while it comes selects the example the first one opened.
@@ -89,7 +97,7 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
   );
 
   const readUnits = useCallback(
-    async (units: OpenUnit[], fix?: ReadFix) => {
+    async (units: OpenUnit[], given?: ReadFix) => {
       setParseError(null);
       const m = await opener();
       if (!m) return;
@@ -99,6 +107,8 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
       const problems: ReadProblemView[] = [];
       for (let i = 0; i < units.length; i++) {
         const unit = units[i];
+        // X2c-1: a file a waiting link names is read as the link's sender read it, unless a fix was chosen here.
+        const fix = given ?? linkFix(unit.file);
         const abort = { aborted: false };
         try {
           const uid = `upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -113,15 +123,15 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
             source: unit.file,
             fix: p.fixes.length > 0 ? (id) => void again(fixFor(id)) : undefined,
             readRaw: p.raw ? (raw) => again({ raw }) : undefined,
-            pairWith: p.key === 'pair' ? async (picked) => readUnitsRef.current?.(await pairFiles([unit.file, picked]), fix) : undefined,
+            pairWith: p.key === 'pair' ? async (picked) => readUnitsRef.current?.(await pairFiles([unit.file, picked]), given) : undefined,
           });
         }
       }
       setReadProblems(problems);
       await restored.promise;
-      openDatasets(parsed, 'file', kept);
+      await openDatasets(parsed, 'file', kept);
     },
-    [openDatasets, restored, opener],
+    [openDatasets, restored, opener, linkFix],
   );
   readUnitsRef.current = readUnits;
 
@@ -146,7 +156,7 @@ export function useFftOpen({ store, dataRef, keep, remember, restored, t }: FftO
         void opener().then((m) => m?.openText(text, name, uid, fix).then(
           (ds) => {
             setReadProblems([]);
-            openDatasets([ds], 'file', [{ file: new File([text], 'pasted.txt', { type: 'text/plain' }), fix, pasted: true }]);
+            void openDatasets([ds], 'file', [{ file: new File([text], 'pasted.txt', { type: 'text/plain' }), fix, pasted: true }]);
           },
           (err) => {
             const p = m.readProblem(err, name);

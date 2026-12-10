@@ -115,6 +115,17 @@ prevented, and in a field, menu or dialog, or under the Theory tab, it does noth
 reads the clipboard first and opens data of two lines or more with a digit; denied, missing or anything else opens the
 text box, with no browser error shown.
 
+**A settings link with its file** (X2c-1, [notes-X2c-1.md](notes-X2c-1.md)): Copy settings link writes the active
+file's name, rows, size, fingerprint and read options. A link opened where its file is not shown waits for it: its
+setup and plot apply at once (one entry, "Settings link"), its signal, Start, fs, N, marks and strip wait, and the note
+names the file; a reload keeps it waiting. When the session already has that file, it is selected and the whole link
+applied at once. The file opened any way (Open, drop, Ctrl+O, paste, a recent file) that is the link's (`linkMatches`
+'same') opens with every part of the link, read with the link's read options, as one entry "Open X with the link's
+settings": the link's fs, N and Start win with no followed chip, and an automatic choice stays automatic. A file of the
+link's name that differs opens as usual; the note says what differs and offers **Use the link's settings anyway** (one
+entry). Another file leaves the link waiting, with no note. A link made with pasted text or sent data says the page
+cannot match it with a file and offers the same button. A link is never applied to another dataset on its own.
+
 ## 7. Touch (U5)
 
 The plotter's §10: two fingers pan and pinch (axis-locked within 20°), one finger the active tool, long press places

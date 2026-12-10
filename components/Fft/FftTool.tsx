@@ -110,12 +110,12 @@ export default function FftTool({ references }: FftToolProps) {
   // U7 (D40): the Theory tab (null while the Analyzer shows): the metric whose part it shows (or null, the top).
   const { theory, open: openTheory, close: closeTheory, onOpenTheory, onTab } = useTheoryTab(store);
   const { dataRef, keep, bump, listNow, datasets, activeDs, compareIds } = useFftData(store);
-  const { kv, remember, thumb, notKept, setNotKept, storageFull, setStorageFull } = useKeptFiles(store);
-  const presets = useSavedSetups(store, t);
-  const { ready, restored, saved, sessionNote, setSessionNote, linkNote, setLinkNote } = useFftSession({
+  const { kv, remember, thumb, fixOf, notKept, setNotKept, storageFull, setStorageFull } = useKeptFiles(store);
+  const presets = useSavedSetups(store, t, fixOf);
+  const { ready, restored, saved, sessionNote, setSessionNote, linkNote, setLinkNote, linkOffer, linkAnyway, linkOpen, linkFix } = useFftSession({
     store, dataRef, bump, kv, setStorageFull, onOpenCompare, onOpenTheory, t,
   });
-  const open = useFftOpen({ store, dataRef, keep, remember, restored, t });
+  const open = useFftOpen({ store, dataRef, keep, remember, restored, linkOpen, linkFix, t });
   const { received, sends } = useFftReceive({ store, restored, listNow, keep, remember, setParseError: open.setParseError, t });
 
   // P31 (P1b): the example is analysed once, in the worker, after the page has started and the saved session is back.
@@ -222,7 +222,15 @@ export default function FftTool({ references }: FftToolProps) {
             />
           )}
           {sessionNote && <Note id="fft-session-note" text={sessionNote} onDismiss={() => setSessionNote(null)} dismiss={dismiss} />}
-          {linkNote && <Note id="fft-link-note" text={linkNote} onDismiss={() => setLinkNote(null)} dismiss={dismiss} />}
+          {linkNote && (
+            <Note
+              id="fft-link-note"
+              text={linkNote}
+              onDismiss={() => setLinkNote(null)}
+              dismiss={dismiss}
+              action={linkOffer && activeDs ? { label: t('fft.link.anyway'), onClick: linkAnyway, testId: 'fft-link-anyway' } : undefined}
+            />
+          )}
           {notKept.length > 0 && (
             <Note id="fft-not-kept" text={t('fft.session.notKept', { list: notKept.join(', ') })} onDismiss={() => setNotKept([])} dismiss={dismiss} />
           )}

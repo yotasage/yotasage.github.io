@@ -31,6 +31,9 @@ export function encodeLink(doc: FftDoc, view?: FftView, fix?: ReadFix): EncodedL
     if (active.bytes !== undefined) data.bytes = active.bytes;
     if (active.fp) data.fp = active.fp;
     if (fix && Object.keys(fix).length) data.fix = fix;
+    // X2c-1: pasted text (its dataset id `paste-…`, components/Fft/useFftOpen.ts) or another tool's send has no file to match.
+    if (active.source === 'received') data.src = 'received';
+    else if (active.id.startsWith('paste-')) data.src = 'pasted';
   }
   const limits = view?.limits[doc.plot.tab];
   const payload: Record<string, unknown> = {

@@ -46,13 +46,19 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   session or the link names an example, `loadPresetGen`; a link that opens one on an empty page is a `load`, no undo
   entry; X1b-1b: `restoreSession(storage, kv, reread)` with session.ts `rereadKept`, so a file only the worker held
   is read again from its kept copy with its wait); gives `ready`, `restored` (the promise files and sends wait
-  for), `saved` (the status line's signal) and the two notes.
-- [useSavedSetups.ts](../../components/Fft/useSavedSetups.ts) (3.1, U1c-2c): `useSavedSetups(store, t)`: the saved
-  setups (`fft:presets`, read after mount), Copy settings link (copied only, P51), save, load (`apply`,
+  for), `saved` (the status line's signal) and the two notes. X2c-1 ([notes-X2c-1.md](notes-X2c-1.md)): a link naming
+  a file is pending (`pendingRef`, `pendingLink` state for X2c-2, `ys.fft.link.v1`): setup and plot at once, or the
+  session's matching dataset selected and every part applied; `linkOpen(a, list)` (called by useFftOpen before an
+  open: the file the link names ('same') opens with every part as one entry `fft.undo.linkOpen`; 'name' sets the
+  differs note and `linkOffer`), `linkAnyway()` (`fft.undo.linkAnyway`), `linkFix(file)` (the link's read options for
+  its file). The page-held files get their fingerprint by `await import` of data/fingerprint.ts only then.
+- [useSavedSetups.ts](../../components/Fft/useSavedSetups.ts) (3.1, U1c-2c): `useSavedSetups(store, t, fixOf)`: the saved
+  setups (`fft:presets`, read after mount), Copy settings link (copied only, P51; X2c-1: with the active file's
+  `ReadFix` from session.ts `useKeptFiles().fixOf`), save, load (`apply`,
   `fft.undo.preset`, the E38 note) and delete.
 - [useFftOpen.ts](../../components/Fft/useFftOpen.ts) (7.7, U1c-2c; X2b-1b: lib/fft/data/open.ts through session.ts
   `loadOpen`, fetched when the page is idle and on the first file or paste, `fft.data.readerFailed` when it cannot be
-  fetched): `useFftOpen(deps)`: `parseError`, `readProblems`
+  fetched): `useFftOpen(deps)` (X2c-1: `linkOpen` and `linkFix` from useFftSession; `openDatasets` is async, a file the pending link names is read with its `fix`): `parseError`, `readProblems`
   (A3, P23; X1c: `ReadProblemView` is `ReadProblem` with `fix(id)`, `source` (the File), `readRaw(raw)` when `raw` (a read
   with `{...fix, raw}`, kept with the recent file) and `pairWith(picked)` for `pair` (`pairFiles([source, picked])`),
   each through `readUnits`; `dismissProblems`), files through the readers in the worker with their wait and Cancel (session.ts `readWaited`), pasted text

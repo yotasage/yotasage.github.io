@@ -5,6 +5,7 @@ import { deleteUserPreset, loadSavedPresets, saveUserPreset, type SavedUserPrese
 import type { PlotChoices } from '../../lib/fft/state/doc';
 import type { FftStore } from '../../lib/fft/state/store';
 import type * as LinkEncodeModule from '../../lib/fft/state/linkEncode';
+import type { ReadFix } from '../../lib/fft/data/open';
 import type { TFunc } from '../../lib/ui/i18n';
 import { whenIdle } from './lazy';
 
@@ -16,7 +17,7 @@ const loadEncode = () =>
   (import('../../lib/fft/state/linkEncode') as Promise<typeof LinkEncodeModule>).then((m) => (linkEncode = m));
 
 /** The saved setups (`localStorage` `fft:presets`, read after mount), the note on a loaded one (E38) and the actions. */
-export function useSavedSetups(store: FftStore, t: TFunc) {
+export function useSavedSetups(store: FftStore, t: TFunc, fixOf: (id: string) => Promise<ReadFix | undefined>) {
   const [savedPresets, setSavedPresets] = useState<SavedUserPreset[]>([]);
   const [presetNote, setPresetNote] = useState<string | null>(null);
   const dismissPresetNote = useCallback(() => setPresetNote(null), []);
@@ -28,14 +29,17 @@ export function useSavedSetups(store: FftStore, t: TFunc) {
     try {
       const s = store.getState();
       const { encodeLink } = linkEncode ?? (await loadEncode());
-      const { hash, dropped } = encodeLink(s.history.present, s.view);
+      // X2c-1: the active file's read options (raw samples, delimiter, decimal comma), so the file reads the same there.
+      const id = s.history.present.datasets.activeId;
+      const fix = id ? await fixOf(id) : undefined;
+      const { hash, dropped } = encodeLink(s.history.present, s.view, fix);
       const url = `${window.location.origin}${window.location.pathname}${hash}`;
       if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(url);
       return { ok: true, dropped };
     } catch {
       return { ok: false, dropped: [] };
     }
-  }, [store]);
+  }, [store, fixOf]);
 
   const onSaveUserPreset = useCallback((name: string) => {
     const { setup, plot } = store.getState().history.present;

@@ -105,7 +105,7 @@ the part you need here rather than the code.
 - [state/useFftStore.ts](../../lib/fft/state/useFftStore.ts) (0.5): `useFftStore(store, selector)`
   (`useSyncExternalStore`; selectors must return stable values).
 - [state/session.ts](../../lib/fft/state/session.ts) (3.0; D21): `FFT_STORAGE_KEYS` (`ys.fft.session.v1`,
-  `ys.fft.presets.v1`), `SESSION_FORMAT` (`ys-fft-session`) v1, `MAX_SESSION_CHARS` (256 Ki), `sessionOf`,
+  `ys.fft.presets.v1`, X2c-1's `ys.fft.link.v1`: the pending link), `SESSION_FORMAT` (`ys-fft-session`) v1, `MAX_SESSION_CHARS` (256 Ki), `sessionOf`,
   `serializeSession` (a running gesture's base), `parseSession`/`checkSession` (refused with `empty`, `size`, `json`,
   `format`, `version`; else the checked parts and `problems`; U8d-1: `rawNotes`, the unread `doc.notes`, which
   autosave.ts `restoreSession` checks by awaiting ./notesCheck `withNotes` (a failed load drops them, named `notes`)).
@@ -165,7 +165,16 @@ the part you need here rather than the code.
   (when not the default; left out first, `dropped` "strip"); every new field checked, a bad one dropped and named
   (`data.bytes`, `data.fp`, `data.fix`, `owned`, `strip…`); v2 links never read them. `docFromLink` returns `owned`
   and `strip` when the link has them; `linkMatches(link, meta)` → `LinkMatch` {`kind` 'same' | 'name' | 'other',
-  `differs` 'name' | 'rows' | 'bytes' | 'fp'}.
+  `differs` 'name' | 'rows' | 'bytes' | 'fp'}. X2c-1: a file's `data` may say `src` 'pasted' | 'received' (written by
+  `encodeLink` for a `paste-…` dataset or a send; any other value dropped as `data.src`): the page cannot match it.
+- [state/linkPending.ts](../../lib/fft/state/linkPending.ts) (X2c-1, [notes-X2c-1.md](notes-X2c-1.md); loaded with
+  link.ts, off the first load; tests linkPending.test.ts): `LINK_WAITS` (fs, n, start), `PENDING_LINK_KEY`
+  (= `FFT_STORAGE_KEYS.link`), `chosenKeys(setup)` (moved from components/Fft/session.ts: v1/v2 links' owned fields),
+  `linkOwned(base, link)` (`link.owned`, else D18's rule), `linkWaits(link)` (it names a file), `linkNowDoc(base, link,
+  fromLink)` (setup without fs, N and Start, and the plot: applied at once), `linkFullDoc(doc, link, fromLink, meta)`
+  (every part, `followed: {}`; a signal naming columns `meta` lacks is left out, `signalFits`), `findLinkMatch(link,
+  metas, matches)` (first 'same', else first 'name'), `readPendingLink(storage)` / `writePendingLink(storage, hash)`
+  (only `#s=` + base64url, ≤ 4 100 characters).
 - [worker/protocol.ts](../../lib/fft/worker/protocol.ts) (P1a, D13, architecture.md §4): `PROTOCOL_LIMITS`, `SeriesView`,
   `Request` (`open`, `drop`, `receive`, `analyse`, `fit`, `cancel`, `query`, `bandPower`, U3a's `cursors` and
   `peak`: bins checked as integers 0 … 2^31, `from` needed for N), `PeakData`, `Reply`

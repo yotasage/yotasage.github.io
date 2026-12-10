@@ -43,7 +43,9 @@ export const LINK_LIMITS = Object.freeze({ markers: 16, name: 120 });
 const PRESET_IDS: readonly string[] = ['adc-12bit', 'non-coherent', 'variable-step', 'delta-sigma', 'two-tone', 'interleaved-4ch'];
 
 /** Which data: a built-in example, or a file by its name and length (v3: its size, fingerprint and read options). */
-export type LinkData = { preset: BuiltinPresetId } | { name: string; rows?: number; bytes?: number; fp?: string; fix?: ReadFix };
+export type LinkData = { preset: BuiltinPresetId } | { name: string; rows?: number; bytes?: number; fp?: string; fix?: ReadFix; src?: LinkSource };
+/** X2c-1 (v3): the link's data was not a file: pasted text or data another tool sent (the page cannot match it). */
+export type LinkSource = 'pasted' | 'received';
 
 /** A link read back: the parts it held, checked. `samples: false` always (the page says the data is not in it). */
 export interface DecodedLink {
@@ -154,7 +156,11 @@ export function decodeLink(hash: string): DecodedLink | null {
 }
 
 /** X2a: a v3 file's size, fingerprint and read options, each checked (the fix's raw settings against `bytes`). */
-function fileFields(d: Record<string, unknown>, data: { bytes?: number; fp?: string; fix?: ReadFix }, problems: string[]): void {
+function fileFields(d: Record<string, unknown>, data: { bytes?: number; fp?: string; fix?: ReadFix; src?: LinkSource }, problems: string[]): void {
+  if (d.src !== undefined) {
+    if (d.src === 'pasted' || d.src === 'received') data.src = d.src;
+    else problems.push('data.src');
+  }
   if (d.bytes !== undefined) {
     if (Number.isInteger(d.bytes) && (d.bytes as number) >= 0 && (d.bytes as number) <= Number.MAX_SAFE_INTEGER) data.bytes = d.bytes as number;
     else problems.push('data.bytes');

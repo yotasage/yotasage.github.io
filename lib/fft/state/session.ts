@@ -10,6 +10,8 @@ import type { FftState } from './store';
 export const FFT_STORAGE_KEYS = Object.freeze({
   session: 'ys.fft.session.v1',
   presets: 'ys.fft.presets.v1',
+  /** X2c-1: a settings link waiting for its file (lib/fft/state/linkPending.ts), its `#s=` text. */
+  link: 'ys.fft.link.v1',
 });
 
 export const SESSION_FORMAT = 'ys-fft-session';
