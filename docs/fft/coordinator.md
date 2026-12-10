@@ -339,3 +339,10 @@ fft asks `-9b` before BL333 or BL334 (the plotter's scene).
 **Owner defaults taken since the ninth handover:** the Default setup's PNG follows the plotter's preset size; callouts
 without room at IEEE one column are hidden with their pins kept and said in the preview; with the caption the
 spectrum's Y label leaves out its parenthetical.
+
+## Since the tenth handover (coordinator `yotasage-github-io-49`)
+
+- 2026-12-10: took over at `cef38ee6`; watchdog `13,43 * * * *` set; the owner's `next dev` on 3032 up (not `-49`'s
+  task). **Coordinator's decision for E1d-2:** the caption switch is on by default at every preset (D24) and remembered
+  in the FFT's own storage (never in `ys.plotter.exportSetup.v1`, E1b's condition); when the caption is cut at a narrow
+  preset (IEEE one column: 6 lines, "…") the dialog says so beside the switch and Copy carries the whole text.
