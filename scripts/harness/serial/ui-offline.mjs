@@ -59,7 +59,10 @@ export async function runOffline(browser, base, bundle) {
       const ok = await waitFor(page, async () => (await drawnRows(page)).some((r) => /^temp=/.test(r.text)), 8000);
       record(G, '390 px: the note within the width, no sideways scroll, an example streams', !!box && box.x >= 0 && box.x + box.width <= 390 && sw <= 390 && !!ok,
         `note ${box ? `${Math.round(box.x)}–${Math.round(box.x + box.width)}` : '?'}; page ${sw}; streams ${!!ok}`);
-      await page.click('[data-testid=serial-examples-button]');
+      // Examples gives way in the title bar below 768 px (S6c2, D302), so the start screen comes back by its handler
+      // (S6b: the row had clicked the hidden button since S6c2)
+      await page.evaluate(() => document.querySelector('[data-testid=serial-examples-button]').click());
+      await page.waitForSelector('[data-testid=serial-no-serial]', { timeout: 5000 });
       await page.click('[data-testid=serial-lang]');
       const nb = await waitFor(page, async () => /nettleseren har ikke Web Serial/.test((await page.textContent('[data-testid=serial-no-serial]').catch(() => '')) ?? ''), 4000);
       record(G, 'the note in Norwegian', !!nb, nb ? 'Norwegian' : 'still English');

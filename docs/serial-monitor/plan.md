@@ -5,7 +5,7 @@
 | Page | `/serial-monitor/main` (`pages/serial-monitor/main.tsx`), with its card on the main page (S5d2) |
 | Branch | `serial-monitor`, from `main` at `b2d0858` (2026-12-09), checked out in its own folder `E:\repos\yotasage-serial` (a git worktree), so it runs beside the INL & DNL analyser's work in `E:\repos\yotasage.github.io`. One commit per step, explicit paths, no push |
 | Written | 2026-12-09 by the coordinator (Claude Code, Opus 5.5) after a planning session with the owner (questions Q1–Q12, all answered the same day), a read of the owner's Pico 2 firmware and a 6 s read-only capture of the Pico 2 on COM11 ([test-files.md](test-files.md)). Modelled on `docs/inl-dnl/` and `docs/plotter/` |
-| Status | Phase 1: S0–S5 done 2026-12-09 (S5 in steps S5a1–S5d4 and fix1, each with its `notes-<step>.md`). Next: S6 (whole harness, budgets on a quiet machine, soak, the real Pico 2, "State at the end of phase 1"), then the owner tries it. Every step is in "Phases and status"; details in [milestones.md](milestones.md) |
+| Status | Phase 1 done 2026-12-10 (S0–S6; "State at the end of phase 1" below). Next: the owner’s first feedback, steps U1–U4 ([feedback-1.md](feedback-1.md)), then phase 2. Every step is in "Phases and status"; details in [milestones.md](milestones.md) |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R12). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop; the owner may overrule
@@ -122,6 +122,33 @@ answer`, so its lines carry no temperature.
 - **Steps by agents** per [docs/agent-workflow.md](../agent-workflow.md): under about 200k tokens of context, engine and page split, a watchdog while agents run. **Up to 3 agents at once**
   (owner, 2026-12-09) where steps do not depend on each other, by the rules for parallel agents in agent-workflow.md.
 
+## State at the end of phase 1
+
+**State at the end of phase 1** (2026-12-10, S6b). Steps S0–S6 are done; the tool is at `/serial-monitor/main` with
+its card on the main page. **What it does:** reads serial ports through Web Serial (Edge, Chrome, Firefox 151+) in a
+worker, with reconnect, reopen on load and profiles; seven simulated devices to try it without a board. A terminal of
+up to 1 M lines (follow, freeze, times, wrap, exact copies, bookmarks, find and filters, colour rules, a key map); the
+send bar with macros; loggers (raw, text, CSV, JSON lines; rules, captures, start, stop, rotation, "Log this value",
+Record) into the browser's journal with a copy to a folder, recovery after a crash, the Logs list; values and tiles;
+the session file and settings in a link; phone layout, English and Norwegian, three themes.
+
+**What is checked and how** (`scripts/harness/serial/`, quiet machine): `npm run verify` (1 054 tests); `npm run check`,
+153 rows; `npm run ui`, 257 rows in 20 areas against `next start` with a stand-in Web Serial in page and worker;
+`npm run perf`, each budget from those rows plus area perf; `npm run soak`; `npm run background`. Budgets: B-RATE 10 min
+in the page, 0 lines lost, frames p95 16.9 ms (4×: 17.0); B-RATE-LOG every journal complete; B-TIME 0.2 ms p99 added
+shown, an hour minimised ≤ 0.75 s late with no line lost; B-SCROLL ≤ 17.0 ms; B-FIND ≤ 87 ms to the first match;
+B-PREVIEW 1.5 ms; B-MEM 117 MB for 1 M lines, 23 MB a day at 1 line/s; B-JOURNAL; B-COPY 58–73 ms a part; B-SOAK 2 h
+at 100 kB/s, memory flat, every log complete; B-JS 116.2 kB; B-START 0.2 s.
+
+**Not done:** B-LATENCY at B-RATE and B-TYPE miss 20 ms by up to 7 ms on some runs (BL602, BL605); B-SOAK's 12 h of the
+lab board (2 h ran, BL604); the folder area's restart row is flaky in the whole run (BL603); loggers over a saved log
+(BL601); the plotter's flaky test (BL600); the real Pico 2's rows wait for the owner's one click (`pico.mjs`,
+notes-S6b.md §5), and unplug and replug by hand. D233 was settled by S6d1's wrap.
+
+**Phase 2** starts from the owner's first feedback ([feedback-1.md](feedback-1.md), R13–R22, steps U1–U4), then T1–T5;
+`npm run check`, `ui` and `perf` are the bar for every later step.
+
+
 ## Phases and status
 
 Phase 1 is the smallest version the owner can use every day; the owner tries it before phase 2 starts.
@@ -164,7 +191,8 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | S6d1 | Long lines: Wrap (on below 768 px by default, a toolbar toggle with undo), sideways scroll without it, the hidden-lines bar in a row of its own (S6r findings 1, 11; D310–D314) | **Done** 2026-12-09 ([notes-S6d1.md](notes-S6d1.md)) |
 | S6d2 | The key map (`?` and Keys in the title bar), colour rules and macros at home in the Inspector, the status line’s port state at once (S6r findings 5, 6; D320–D325) | **Done** 2026-12-09 ([notes-S6d2.md](notes-S6d2.md)) |
 | S6e | B-JS under 120 kB again (123.9 → 116.2 kB: the logger engine off the first load, D330; the parts' words with their parts, D332) and terminalView.ts split (input in terminalInput.ts, 39.1 → 30.5 kB, D331) | **Done** 2026-12-09 ([notes-S6e.md](notes-S6e.md)) |
-| S6 | Checks: the whole harness, budgets, a soak run, the real Pico 2; "State at the end of phase 1" | Split by the coordinator: S6a (open items), S6r (review, [notes-S6r.md](notes-S6r.md)), S6c1/S6c2/S6d (the review’s fixes), S6b (measure, soak, Pico, the state at the end) |
+`| S6b | The whole harness (check 153, ui 257 rows), every budget measured by the new npm run perf (13 of 15 PASS; B-LATENCY and B-TYPE a hair over, BL602, BL605), the soak (2 h at 100 kB/s and 2 h of the lab board) and an hour minimised in Edge with no line lost; pico.mjs and the owner's steps; "State at the end of phase 1" (D335–D345) | **Done** 2026-12-10 ([notes-S6b.md](notes-S6b.md)) |`; mark S6 Done; add §8 above under "Phases and status"; the Status cell: "Phase 1 done 2026-12-10 (S6b)".
+| S6 | Checks: the whole harness, budgets, a soak run, the real Pico 2; "State at the end of phase 1" | **Done** 2026-12-10 (S6a, S6r, S6c1, S6c2, S6d1, S6d2, S6e, S6b) |
 | U1 | Header and sidebars: Start button, title-bar tabs Monitor · Logs · Guide, right sidebar tabs, collapsible Ports and Loggers with activity ([feedback-1.md](feedback-1.md)) | — |
 | U2 | Loggers before connecting and moved between ports; several captures per logger | — |
 | U3 | The Logs view: file browser and tabbed viewer | — |

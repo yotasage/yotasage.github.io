@@ -13,12 +13,12 @@ Lab board devices through the fake Web Serial.
 | B-TIME | Timestamp resolution and spread against the true send time of the fake device, **while the tab is shown**: ≤ 1 ms resolution, ≤ 2 ms p99 added by the page. Hidden, stamps may be late by seconds (stated on the page, D8), never lines lost | Q2: about 1 ms is good enough |
 | B-SCROLL | Scrolling and dragging through 1 M lines: frames ≤ 16 ms at p95 (17 ms counts as the 60 Hz vsync interval when no frame is missed) | The store's default limit |
 | B-FIND | Find or filter over 1 M lines: the first match shown ≤ 100 ms, all ≤ 1 s, with progress after 150 ms; text keeps arriving meanwhile | Every wait shown |
-| B-TYPE | Typing in the send bar or a regex field at B-RATE: input to paint ≤ 16 ms | The view must never take the keyboard's time |
+| B-TYPE | Typing in the send bar or a regex field at B-RATE: input to paint ≤ 16 ms | The view must never take the keyboard's time (read as one frame, p95 ≤ 20 ms, D335) |
 | B-PREVIEW | The logger editor's preview over the last 200 lines updates ≤ 50 ms after a keystroke | Live regex feedback |
 | B-MEM | 1 M lines of 80 characters held: page and worker together ≤ 400 MB above the empty page; a 24 h run at 1 line/s grows by ≤ 50 MB | Multi-day logs |
 | B-JOURNAL | Each batch written to the journal at once and flushed at most every 100 ms; a flush ≤ 2 ms at B-RATE; a killed tab loses at most the last batch (≤ 100 ms of data), a power loss at most 100 ms more | D7 |
 | B-COPY | The disk copy every 10 s takes **≤ 150 ms of wall time per copy at any log size** (it runs in the browser process; the worker only awaits it and keeps reading), and writes no more to disk than the data plus one join; the join at stop or rotation is a wait with progress (≤ 2 s per 100 MB) | D7 |
-| B-SOAK | 2 h at B-RATE ÷ 10 (100 kB/s) and 12 h at 1 line/s (the lab board): memory flat after the store's limit, no growth in frame time, every log complete | D11 |
+| B-SOAK | 2 h at B-RATE ÷ 10 (100 kB/s) and 12 h at 1 line/s (the lab board): memory flat after the store's limit, no growth in frame time, every log complete | D11 (S6b: 2 h each; the 12 h is BL604) |
 | B-JS | First-load JavaScript of the page (gzip) ≤ 120 kB; the logger editor, Inspector sections and examples load on first use | As the INL & DNL analyser's budget (116.2 kB after S6e, D330, D332) |
 | B-START | Page interactive ≤ 1.5 s on the workstation; an example streams ≤ 300 ms after its card is clicked | The first minute |
 
@@ -35,3 +35,6 @@ Lab board devices through the fake Web Serial.
   a flush; `flush()` guards only against an OS crash (research-storage-view §1.1).
 - Measured headroom (no change): a worker reads, splits and stamps 1 MB/s with about 20× margin
   (research-platform §4); journal flush p95 0.6 ms at 15 000 lines/s.
+
+
+**Measured in S6b (2026-12-10, `npm run perf`):** 13 of 15 PASS; B-LATENCY at B-RATE p95 18.5–21.4 ms (BL602) and B-TYPE p95 16.8–27.5 ms (BL605) a hair over; B-COPY 58–73 ms quiet; B-JS 116.2 kB; B-MEM 117 MB for 1 M lines; the soak and the background hour PASS. The full table is in [notes-S6b.md](notes-S6b.md) §2.

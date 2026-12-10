@@ -26,17 +26,20 @@ import { runOffline } from './ui-offline.mjs';
 import { runLink } from './ui-link.mjs';
 import { runFiles } from './ui-files.mjs';
 import { runKeys } from './ui-keys.mjs';
+import { runPerf } from './ui-perf.mjs';
 import { shellConnect, shellPhone, shellSend, shellStart } from './ui-shellfix.mjs';
 import { checkBjs } from './check-bjs.mjs';
 
 /** S6c2: an area's own run, then the review fixes' rows that belong to it (ui-shellfix.mjs). */
 const also = (run, more) => async (...a) => { await run(...a); await more(...a); };
-const AREAS = { start: also(runStart, shellStart), connect: also(runConnect, shellConnect), terminal: runTerminal, send: also(runSend, shellSend), find: runFind, rules: runRules, select: runSelect, loggers: runLoggers, values: runValues, logs: runLogs, folder: runFolder, recover: runRecover, session: runSession, phone: also(runPhone, shellPhone), offline: runOffline, link: runLink, files: runFiles, keys: runKeys, wrap: runWrap, bjs: runBjs };
+const AREAS = { start: also(runStart, shellStart), connect: also(runConnect, shellConnect), terminal: runTerminal, send: also(runSend, shellSend), find: runFind, rules: runRules, select: runSelect, loggers: runLoggers, values: runValues, logs: runLogs, folder: runFolder, recover: runRecover, session: runSession, phone: also(runPhone, shellPhone), offline: runOffline, link: runLink, files: runFiles, keys: runKeys, wrap: runWrap, bjs: runBjs, perf: runPerf };
+/** S6b (D336): area perf (ui-perf.mjs, about 5 minutes) is `npm run perf`'s; `npm run ui` runs it only when named. */
+const BY_NAME_ONLY = new Set(['perf']);
 /** Area bjs (S5d1): B-JS of the build just made (or the newest build), by check-bjs.mjs. */
 async function runBjs() {
   checkBjs(ROOT, (ok, row, detail) => record('bjs', row, ok, detail));
 }
-const only = process.env.UI_ONLY ? process.env.UI_ONLY.split(',') : Object.keys(AREAS);
+const only = process.env.UI_ONLY ? process.env.UI_ONLY.split(',') : Object.keys(AREAS).filter((a) => !BY_NAME_ONLY.has(a));
 
 /** Raw colours (hex, rgb(), hsl(), named-free) outside the token file. */
 function tokenProblems() {

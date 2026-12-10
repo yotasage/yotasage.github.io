@@ -47,6 +47,20 @@
     UnknownError: 'An unknown error occurred.',
   };
 
+  /** S6b: chunks given to the reader, [at (epoch ms), text, …] per slot, kept by the hub (at most 20 000 chunks). */
+  const sent = new Map();
+  const keepSent = (slot, at, text) => {
+    const a = sent.get(slot) ?? [];
+    if (a.length < 40000) a.push(at, text);
+    sent.set(slot, a);
+  };
+  const sentDecoder = new TextDecoder();
+  function sentNote(slot, at, bytes) {
+    const text = sentDecoder.decode(bytes.subarray(0, 400));
+    if (isHub) keepSent(slot, at, text);
+    else post({ t: 'sent', slot, at, text });
+  }
+
   const portConfigs = cfg.ports || D.DEVICES.map((d) => ({ device: d.id }));
   const slots = portConfigs.map((p, index) => {
     const device = D.deviceById(p.device);
@@ -59,6 +73,8 @@
       persistent: p.persistent !== false,
       inputSignals: { dataCarrierDetect: false, clearToSend: false, ringIndicator: false, dataSetReady: false, ...p.inputSignals },
       overrunBytes: p.overrunBytes ?? 64 * 1024 * 1024,
+      // S6b: the device's time runs at this factor of real time (soak.mjs: the fire hose at a tenth, 100 kB/s)
+      clockScale: p.clockScale > 0 ? p.clockScale : 1,
       // Mirrored from the hub in a worker:
       gen: 0,
       plugged: p.plugged !== false,
@@ -152,8 +168,9 @@
       this._pending = [];
       this._queued = 0;
       const slot = slots[this._slot];
+      const k = slot.clockScale;
       this._runner = D.run(slot.device.program, {
-        clock,
+        clock: k === 1 ? clock : { now: () => clock.now() * k, timer: (delay, fn) => clock.timer(delay / k, fn) },
         seed: slot.seed + this._gen,
         lineEnd: slot.device.lineEnd,
         output: (bytes) => this._out(bytes),
@@ -303,6 +320,8 @@
     _out(bytes) {
       if (!this._open || this._lost) return;
       const slot = slots[this._slot];
+      // S6b (B-TIME): with `sentLog` the time each chunk is given to the reader goes to the hub (control.sent).
+      if (cfg.sentLog) sentNote(this._slot, performance.timeOrigin + performance.now(), bytes);
       if (this._rc) {
         // -desiredSize is the bytes waiting unread (the size strategy counts bytes, highWaterMark 0).
         if (this._rc.desiredSize !== null && -this._rc.desiredSize > slot.overrunBytes) {
@@ -561,6 +580,8 @@
       const port = ports.get(`${slotIndex}:${slots[slotIndex].gen}`);
       if (port) port._rx.length = 0;
     },
+    /** S6b: the chunks the slot's port gave its reader with `sentLog`: [at (epoch ms), text, …] (hub only). */
+    sent: (slotIndex) => (sent.get(slotIndex) ?? []).slice(),
     notes: (slotIndex) => {
       const port = ports.get(`${slotIndex}:${slots[slotIndex].gen}`);
       return port ? [...port._notes] : [];
@@ -599,6 +620,9 @@
           post({ t: 'reply', id: m.id, ok, slots: snapshot() });
           return;
         }
+        case 'sent':
+          keepSent(m.slot, m.at, m.text);
+          return;
         case 'release':
           if (slots[m.slot].busy === m.from) slots[m.slot].busy = null;
           return;

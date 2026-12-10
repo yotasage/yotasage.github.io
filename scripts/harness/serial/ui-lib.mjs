@@ -77,10 +77,10 @@ export async function startSite(given) {
  * the browser's own away), the latency probe, the clipboard and the recorders. `probe`: installs
  * `window.__serialProbe` before the page's scripts (terminalView.ts reads it once).
  */
-export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, serial = true, probe = false, theme = 'light', bundle, init, lang, examples = false } = {}) {
+export async function openArea(browser, base, area, { viewport = { width: 1440, height: 900 }, serial = true, probe = false, theme = 'light', bundle, init, lang, examples = false, fake = {} } = {}) {
   const context = await browser.newContext({ viewport });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
-  if (serial) await installFakeSerial(context, { bundle });
+  if (serial) await installFakeSerial(context, { bundle, ...fake });
   else await context.addInitScript(() => {
     delete Navigator.prototype.serial;
   });

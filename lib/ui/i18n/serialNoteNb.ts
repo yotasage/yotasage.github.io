@@ -9,7 +9,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialNote.more': 'Hva som er kontrollert',
   'serialNote.less': 'Mindre',
   'serialNote.checked':
-    'Kontrollert med automatiske tester i Edge: en etterlignet serieport spiller de simulerte enhetene gjennom hele siden, og hver lagret logg sammenlignes byte for byte med linjene som kom inn. Lange kjøringer og ekte kort prøves etter hvert, så før en logg som betyr noe, er en kort prøvekjøring lurt.',
+    'Kontrollert med automatiske tester i Edge: en etterlignet serieport spiller de simulerte enhetene gjennom hele siden, hver lagret logg sammenlignes byte for byte med linjene som kom inn, og hver grense for fart og minne er målt. To timer med rask tekst og fire loggere og en time i et minimert vindu mistet ingen linje. Et ekte kort har ikke vært gjennom disse testene ennå, så før en logg som betyr noe, er en kort prøvekjøring lurt.',
   'serialNote.limits':
     'Ikke ennå: en logger som kjører over en åpnet lagret logg (forhåndsvisningen virker allerede der). Senere: fortløpende plott av verdiene og heksvisning.',
 };

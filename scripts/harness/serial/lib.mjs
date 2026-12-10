@@ -2,7 +2,7 @@
 // Serial's installation (installFakeSerial), Edge, a tiny static server, and the PASS/FAIL table.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize } from 'node:path';
@@ -180,11 +180,12 @@ export function fakeSerialScript(bundle, config = {}) {
  * Installs the fake Web Serial in a Playwright browser context: by init script in every page, and by `route` in the
  * dedicated worker whose script holds `marker` (init scripts do not run in workers, research-platform §6).
  * Options: `ports` (fakeSerial.js's config; one port per built-in device when absent), `workerGlob` (the URLs that
- * may be the worker's script; Next's chunks by default), `marker`, `bundle` (a prebuilt devices bundle).
+ * may be the worker's script; Next's chunks by default), `marker`, `bundle` (a prebuilt devices bundle), `sentLog`
+ * (S6b: each chunk's time given to the reader, read with `__fakeSerial.sent(slot)`).
  */
 export async function installFakeSerial(context, options = {}) {
   const { ports, workerGlob = '**/_next/static/**/*.js', marker = WORKER_MARKER } = options;
-  const script = fakeSerialScript(options.bundle ?? devicesBundle(), ports ? { ports } : {});
+  const script = fakeSerialScript(options.bundle ?? devicesBundle(), { ...(ports ? { ports } : {}), ...(options.sentLog ? { sentLog: true } : {}) });
   await context.addInitScript({ content: script });
   await context.route(workerGlob, async (route) => {
     const response = await route.fetch();
@@ -257,12 +258,29 @@ export function record(group, row, ok, detail = '') {
   results.push({ group, row, status: ok === null ? 'SKIP' : ok ? 'PASS' : 'FAIL', detail });
 }
 
-/** Prints one line per row (group, row, PASS/FAIL, detail) and the totals; returns the number of FAILs. */
+/** S6b: where every run leaves its rows (JSON) for `npm run perf -- --collect` (perf.mjs), which reads the newest of
+ * each row instead of measuring again: .local/serial-results/ in the worktree (git-ignored). */
+export const RESULTS_DIR = join(ROOT, '.local', 'serial-results');
+export function saveResults(name) {
+  const script = (process.argv[1] ?? '').split(/[\\/]/).pop().replace(/\.mjs$/, '');
+  const args = process.argv.slice(2).map((a) => a.replace(/^--/, '').replace(/[^\w.-]+/g, '_'));
+  const tag = name ?? [script, ...args, process.env.UI_ONLY?.replace(/,/g, '+')].filter(Boolean).join('-');
+  try {
+    mkdirSync(RESULTS_DIR, { recursive: true });
+    writeFileSync(join(RESULTS_DIR, `${tag}.json`), JSON.stringify({ at: new Date().toISOString(), tag, results }, null, 1));
+  } catch (e) {
+    console.log(`(results not saved: ${e.message})`);
+  }
+}
+
+/** Prints one line per row (group, row, PASS/FAIL, detail) and the totals; returns the number of FAILs. Saves the rows
+ * for perf.mjs (saveResults). */
 export function printSummary(t0) {
   const w = Math.max(...results.map((r) => `${r.group} / ${r.row}`.length));
   console.log('');
   for (const r of results) console.log(`${`${r.group} / ${r.row}`.padEnd(w)}  ${r.status}  ${r.detail}`);
   const count = (s) => results.filter((r) => r.status === s).length;
   console.log(`\n${results.length} rows: ${count('PASS')} PASS, ${count('FAIL')} FAIL, ${count('SKIP')} SKIP in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+  saveResults();
   return count('FAIL');
 }

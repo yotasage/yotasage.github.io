@@ -70,3 +70,5 @@ and S6.
 
 The simulated devices (seeded) are the required set; the real Pico 2 is an extra the harness skips with a note.
 No file from the owner's machines is copied into the repo.
+
+`pico.mjs` (S6b) holds the hardware rows; the worktree has no `.edge-profile` yet (S0’s was in the main folder): the owner’s steps are in [notes-S6b.md](notes-S6b.md) §5.
