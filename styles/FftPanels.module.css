@@ -146,17 +146,30 @@
   margin-top: 1px;
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--pl-space-1);
-  min-width: 0;
+/* E1e (P4): the one "Export…" link of the Results card and of the Compare dock, opening the Export dialog at its
+   Data format: a link's look on a button (it opens a dialog, so it is a button). */
+.exportLink {
+  align-self: flex-start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  text-decoration: underline;
+  text-decoration-color: var(--pl-accent);
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
-.actions input {
-  flex: 1 1 8em;
-  min-width: 0;
+.exportLink:hover {
+  color: var(--pl-accent);
+}
+
+.exportLink:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
 }
 
 /* ---- Dock: the tab strip and the chosen tab's panel ---- */

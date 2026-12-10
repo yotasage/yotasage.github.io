@@ -94,6 +94,78 @@
   color: var(--pl-ink-2);
 }
 
+/* E1e (P4): the formats in two groups, Figure and Data, each with its small head; a Data format's file in place of
+   the preview (components/Fft/export/ExportData.tsx): its name and size, then its first lines in a well that scrolls
+   inside (sideways too: a CSV's lines are long). */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  min-width: 0;
+}
+
+.group + .group {
+  margin-top: var(--pl-space-2);
+}
+
+.groupHead {
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+}
+
+/* A Compare format while Compare has fewer than two datasets: `aria-disabled` (the keyboard reaches it and its reason),
+   drawn as off by a dashed edge, never by fading its words. */
+.off.off,
+.off.off:hover {
+  border-style: dashed;
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.data {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
+.dataFile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  margin: 0;
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.dataName {
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+  overflow-wrap: anywhere;
+}
+
+.dataText {
+  margin: 0;
+  max-height: 24rem;
+  padding: var(--pl-space-2);
+  overflow: auto;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+  line-height: 1.45;
+  white-space: pre;
+  user-select: text;
+}
+
+.dataText:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
 /* E1d-2: on a phone (the studio shell's phone mode, under 768 px) the dialog is a bottom sheet in the FFT phone's way
    (as the Coherent setup's panel): the whole width, rounded at the top, scrolling inside its body, with every control
    at least 40 px (P36). The plotter's grid is one column there already (under 960 px). The doubled classes win over

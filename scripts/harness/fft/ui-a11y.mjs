@@ -155,13 +155,7 @@ const EXTRA = {
   'sheet-left': { phone: true, run: async (page) => { await jsClick(page, '[data-testid=fft-toggle-left]'); await page.waitForSelector(`${SHELL}[data-sheet=left]`); await page.waitForTimeout(300); } },
   'sheet-right': { phone: true, run: async (page) => { await jsClick(page, '[data-testid=fft-toggle-right]'); await page.waitForSelector(`${SHELL}[data-sheet=right]`); await page.waitForTimeout(300); } },
   more: { phone: true, run: (page) => openPanel(page, 'fft-phone-more', 'fft-phone-more-panel') },
-  // E1d-2: the Export dialog (a chunk of its own), its figure and preview drawn; on a phone the sheet (its button in More).
-  'export-dialog': {
-    run: async (page) => {
-      if (!(await jsClick(page, '[data-testid=fft-export-open]'))) throw new Error('no fft-export-open');
-      await page.waitForSelector('[data-testid=fft-export-dialog][data-figure=ready][data-preview=ready]', { timeout: 30_000 });
-    },
-  },
+  // E1d-2's 'export-dialog' state is a state of the matrix since E1e (shots-states.mjs, with 'export-data').
   // X2b-2: the shortcut sheet opened by `?` (a chunk of its own: up to 10 s).
   'key-sheet': {
     run: async (page) => {

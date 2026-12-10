@@ -69,6 +69,11 @@ const HOMES = [
   { kind: 'control', finding: 'D43', name: 'the Text tool: the plot’s view bar in the toolbar', keys: ['fft-tool-text'], home: 'Toolbar' },
   { kind: 'control', finding: 'D43', name: 'the Arrow tool: the plot’s view bar in the toolbar', keys: ['fft-tool-arrow'], home: 'Toolbar' },
   { kind: 'control', finding: 'D43', name: 'the Notes list: the dock’s Markers tab, under the markers table', keys: ['fft-notes-list'], home: 'Dock: Markers' },
+  // E1e (P4): the results' and the comparison's files are the Export dialog's Data group; each card keeps one link to
+  // it, and the settings link and the saved setups are in the Setup panel's head.
+  { kind: 'control', finding: 'P4', name: 'the results’ files: the Results card’s one "Export…" link (no CSV, JSON, LaTeX or Markdown button there)', keys: ['fft-results-export'], home: 'Results' },
+  { kind: 'control', finding: 'P4', name: 'the comparison’s files: the Compare dock’s one "Export…" link (no CSV or LaTeX button there)', keys: ['fft-compare-export'], home: 'Dock: Compare' },
+  { kind: 'control', finding: 'P4', name: 'Copy settings link, a setup’s name and Save setup: the Setup panel’s head', keys: ['fft-copy-link', 'fft-setup-name', 'fft-save-setup'], home: 'Setup' },
 ];
 
 /** In the page: every visible control inside the shell as [key, place]; with `active` (U6b-1's keyboard walk) only the
@@ -423,7 +428,7 @@ export async function runOneHome(browser, base) {
     const where = keys.flatMap((k) => (inv2.get(k) ? [...inv2.get(k).places].map((p) => `${k} in ${p}${inv2.get(k).most > 1 ? ` ×${inv2.get(k).most}` : ''}`) : []));
     keys.forEach((k) => known.add(`${g.kind} ${k}`));
     const ok = keys.length > 0 && keys.every((k) => homes(inv2.get(k)) === 1 && inv2.get(k).places.has(g.home));
-    check(A, `one place (${g.finding}${g.finding === 'D43' ? '' : g.finding === 'P2' ? ', D37' : ', D36'}): ${g.name}`, ok, where.join('; ') || 'not found');
+    check(A, `one place (${g.finding}${g.finding === 'D43' || g.finding === 'P4' ? '' : g.finding === 'P2' ? ', D37' : ', D36'}): ${g.name}`, ok, where.join('; ') || 'not found');
   }
   // E1d-2: the Export dialog's controls, each in the dialog only and once.
   const dlg = [...seen].filter(([, st]) => st === EXPORT_STATE).map(([k]) => k);

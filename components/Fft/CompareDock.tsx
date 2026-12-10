@@ -8,7 +8,10 @@
 // U5b-2: the Checks column in words as Results has them since U4c-1 (BL307: the count, then each check's level and
 // finding; the id only in `data-check`), and below 600 px the table is stacked rows (BL308, Fft.module.css
 // `.stackTable`): the colour and show box with the name across, then each value under its column's name.
-import type { CSSProperties } from 'react';
+// E1e (P4): the comparison's CSV and LaTeX are the Export dialog's Data group; the dock keeps one "Export…" link that
+// opens it at Compare CSV, and publishes its analysed rows while it is shown (./export/exportRequest.ts), so the
+// dialog's Compare formats are there exactly then.
+import { useEffect, useMemo, type CSSProperties } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult } from '../../lib/fft/types';
 import { fmtInt, fmtSi, windowShortName } from '../../lib/fft/format';
@@ -16,11 +19,11 @@ import { COMPARE_COLOURS, ROLE, plotStyle } from '../../lib/fft/plot/figureParts
 import { resolvePlotTheme } from '../../lib/plotter/types';
 import { shownColor } from '../../lib/plotter/traceStyle';
 import { useTheme } from '../../lib/ui/theme';
-import { exportBatchCompareCsv, exportBatchCompareLatex } from '../../lib/fft/export/results';
 import type { FftState } from '../../lib/fft/state/store';
 import type { TranslationKey } from '../../lib/ui/translations';
 import { checkWords } from './ChecksList';
 import { useFft, useStore } from './fftStore';
+import { openExportAt, publishCompare } from './export/exportRequest';
 import type { CompareRow } from './useFftAnalysis';
 import styles from '../../styles/Fft.module.css';
 import r from '../../styles/FftPanels.module.css';
@@ -35,17 +38,6 @@ export interface CompareDockProps {
 const selectOn = (s: FftState) => s.history.present.plot.compare;
 const selectTab = (s: FftState) => s.history.present.plot.tab;
 const selectTheme = (s: FftState) => s.history.present.plot.theme;
-
-function downloadText(content: string, filename: string, mime: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type: mime }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
 
 const METRICS = [
   ['M-SNDR', 'SNDR (dB)'],
@@ -68,8 +60,10 @@ export default function CompareDock({ rows }: CompareDockProps) {
   const { theme: site } = useTheme();
   const plotTokens = resolvePlotTheme(plotStyle(theme), site === 'hc' ? 'hc' : site === 'dark');
   const swatch = (k: number) => shownColor(plotTokens, k === 0 ? ROLE.primary : COMPARE_COLOURS[(k - 1) % COMPARE_COLOURS.length]);
-  const done = rows.map((x) => x.result).filter((x): x is AnalysisResult => !!x);
+  const done = useMemo(() => rows.map((x) => x.result).filter((x): x is AnalysisResult => !!x), [rows]);
   const pending = rows.length - done.length;
+  useEffect(() => publishCompare(done), [done]);
+  useEffect(() => () => publishCompare(null), []);
 
   const toggleShown = (id: string) => {
     const ids = store.getState().history.present.datasets.compareIds;
@@ -89,16 +83,11 @@ export default function CompareDock({ rows }: CompareDockProps) {
             {t('fft.compare.pending', { count: pending })}
           </span>
         )}
-        {done.length > 0 && (
-          <span className={r.compareExports}>
-            <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => downloadText(exportBatchCompareCsv(done), 'fft_compare.csv', 'text/csv;charset=utf-8')}>
-              {t('fft.compare.exportCsv')}
-            </button>
-            <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => downloadText(exportBatchCompareLatex(done), 'fft_compare.tex', 'text/x-tex;charset=utf-8')}>
-              {t('fft.compare.exportLatex')}
-            </button>
-          </span>
-        )}
+        <span className={r.compareExports}>
+          <button type="button" className={r.exportLink} aria-haspopup="dialog" title={t('fft.compare.exportTip')} onClick={() => openExportAt('compare-csv')} data-testid="fft-compare-export">
+            {t('fft.compare.export')}
+          </button>
+        </span>
       </div>
       {rows.length < 2 && <p className={r.dockEmpty}>{t('fft.compare.empty')}</p>}
       <div className={styles.tableScroll} data-testid="fft-compare-table">

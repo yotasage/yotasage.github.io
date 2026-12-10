@@ -54,7 +54,9 @@ export const en = {
   'fft.conv.bw': 'With the bandwidth BW = {bw}',
 
   'fft.results.title': 'Figures of Merit',
-  'fft.results.exportLabel': 'Export results:',
+  'fft.results.export': 'Export…',
+  'fft.results.exportTip': 'Opens Export at the results as a file: CSV, JSON, LaTeX or Markdown',
+  'fft.results.setupHead': 'Share and save this setup',
   'fft.results.copyLink': 'Copy settings link',
   'fft.results.linkCopied': 'Link copied',
   'fft.results.savePreset': 'Save setup',

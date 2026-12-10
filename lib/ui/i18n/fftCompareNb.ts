@@ -12,8 +12,8 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.compare.rowPending': 'Analyserer…',
   'fft.compare.empty': 'Åpne et annet datasett i Datasett-delen for å sammenligne det her.',
   'fft.compare.removeWhere': 'Datasett åpnes og fjernes i Datasett-delen (Data og oppsett).',
-  'fft.compare.exportCsv': 'Eksporter sammenligning CSV',
-  'fft.compare.exportLatex': 'Eksporter sammenligning LaTeX',
+  'fft.compare.export': 'Eksporter…',
+  'fft.compare.exportTip': 'Åpner Eksporter med sammenligningen som CSV eller LaTeX',
   // U6a-1 (P19): the Compare table's headers (also the phone's stacked rows).
   'fft.compare.dataset': 'Datasett',
   'fft.compare.window': 'Vindu',

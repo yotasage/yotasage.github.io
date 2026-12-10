@@ -52,10 +52,11 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   open: the file the link names ('same') opens with every part as one entry `fft.undo.linkOpen`; 'name' sets the
   differs note and `linkOffer`), `linkAnyway()` (`fft.undo.linkAnyway`), X2c-2's `forgetLink()` (the start card's ×: `hold(null)` and the note cleared), `linkFix(file)` (the link's read options for
   its file). The page-held files get their fingerprint by `await import` of data/fingerprint.ts only then.
-- [useSavedSetups.ts](../../components/Fft/useSavedSetups.ts) (3.1, U1c-2c): `useSavedSetups(store, t, fixOf)`: the saved
+- [useSavedSetups.ts](../../components/Fft/useSavedSetups.ts) (5.8, U1c-2c, E1e): `useSavedSetups(store, t, fixOf)`: the saved
   setups (`fft:presets`, read after mount), Copy settings link (copied only, P51; X2c-1: with the active file's
   `ReadFix` from session.ts `useKeptFiles().fixOf`), save, load (`apply`,
-  `fft.undo.preset`, the E38 note) and delete.
+  `fft.undo.preset`, the E38 note) and delete. E1e (P4): it publishes them as `SetupActions` while mounted;
+  `useSetupActions()` (useSyncExternalStore) is how the Setup panel's head reads them.
 - [useFftOpen.ts](../../components/Fft/useFftOpen.ts) (7.7, U1c-2c; X2b-1b: lib/fft/data/open.ts through session.ts
   `loadOpen`, fetched when the page is idle and on the first file or paste, `fft.data.readerFailed` when it cannot be
   fetched): `useFftOpen(deps)` (X2c-1: `linkOpen` and `linkFix` from useFftSession; `openDatasets` is async, a file the pending link names is read with its `fix`): `parseError`, `readProblems`
@@ -200,7 +201,10 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   recentThumb.ts fetched then).
 - [setup/](../../components/Fft/setup/) (U1c-2a, design.md §3; P48, P49, P50): Data & Setup as one column of
   collapsible sections, each reading and changing the store itself (`useFft`, `useStore`), no file over 8.1 kB.
-  `SetupPanel.tsx` (4.1): `fft-setup`, the notes for the whole setup (`fft-preset-note`, the resampled grid), the seven
+  `SetupPanel.tsx` (6.8): `fft-setup`; E1e (P4): its head `SetupHead` (`fft-setup-head`, shown with a result; FftSetup
+  `.setupHead`): Copy settings link `fft-copy-link` ("Link copied", or what the link left out), the setup's name
+  `fft-setup-name` with Save setup `fft-save-setup`, and the saved setups `fft-saved-setups` (load, ×), from
+  useSavedSetups.ts `useSetupActions` (they were in the Results card); on a phone the Setup sheet's first row; then the notes for the whole setup (`fft-preset-note`, the resampled grid), the seven
   sections in order (the `/simsetup/main` link is in the coherence home since U4c-1); `SetupPanelProps` (only what the page has: the samples, the analysis,
   the readers' messages, open/paste/preset/select, Snap, Coherent setup, the preset note), `ReadProblemView`.
   `Section.tsx` (5.4): `SetupSection` (`fft-setup-section-<id>` with `data-collapsed`, header button

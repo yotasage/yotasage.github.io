@@ -6,7 +6,7 @@
 // every product with m, n and its order. The 12-bit example (one tone) keeps its Harmonics table, Cycles row and words.
 // Norwegian: the same table title, Cycles row and convention line in its words.
 import { readFile } from 'node:fs/promises';
-import { check, closeArea, idle, openArea, stored, waitFor } from './ui-lib.mjs';
+import { check, closeArea, closeExport, idle, openArea, openExportFrom, stored, waitFor } from './ui-lib.mjs';
 
 const A = 'numbers';
 const VIEW = { width: 1440, height: 900 };
@@ -101,7 +101,10 @@ export async function runTwoTone(browser, base) {
       two.cycles?.label === 'Cycles in record (M₁, M₂)' && /^919, 967\s*coherent$/.test(two.cycles?.value ?? '') && two.conditions.includes(`SNR leaves out the IM products of orders 2–${h}`),
       `"${two.cycles?.label}" "${two.cycles?.value}"; ${two.conditions.find((l) => /^SNR/.test(l))}`);
 
-    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.locator('section[aria-label="Export results:"]').getByRole('button', { name: 'CSV', exact: true }).click()]);
+    // E1e (P4): the Results card's one "Export…" link opens the Export dialog at Results CSV.
+    await openExportFrom(page, 'results');
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.locator('[data-testid=fft-export-download]').click()]);
+    await closeExport(page);
     const csv = await readFile(await dl.path(), 'utf8');
     const prod = csv.split(/\r?\n/).filter((l) => l.startsWith('Product,'));
     check(A, 'Two-Tone example: the results CSV names every product ("2f1 − f2") with m, n and the order, and has no HD row',

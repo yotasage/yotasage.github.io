@@ -290,6 +290,29 @@ export async function exportFigure(page, label, { keep = false } = {}) {
   return dl;
 }
 
+/**
+ * E1e: opens the Export dialog through a card's one "Export…" link (`card` 'results': the Results card, at Results
+ * CSV; 'compare': the Compare dock, at Compare CSV) and waits until the Data file it opened at is shown.
+ */
+export async function openExportFrom(page, card) {
+  await page.locator(`[data-testid=fft-${card}-export]`).click();
+  await page.waitForSelector(`${EXPORT_DIALOG}[data-kind=data] [data-testid=fft-export-data][data-file]`, { timeout: 30_000 });
+}
+
+/**
+ * E1e: saves the Data format `fmt` (results-csv, results-json, results-tex, results-md, compare-csv, compare-tex)
+ * through the Export dialog (open, or opened by the toolbar): picks it, waits for its file, presses Download and
+ * returns the download (`keep` leaves the dialog open).
+ */
+export async function exportData(page, fmt, { keep = false } = {}) {
+  await openExport(page);
+  await page.locator(`[data-testid=fft-export-fmt-${fmt}]`).click();
+  await page.waitForSelector(`${EXPORT_DIALOG}[data-format=${fmt}] [data-testid=fft-export-data][data-file]`, { timeout: 30_000 });
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), page.locator('[data-testid=fft-export-download]').click()]);
+  if (!keep) await closeExport(page);
+  return dl;
+}
+
 /** The option texts of the setup's list with test id `id` (opens it, reads them, closes it with Escape). */
 export async function pickOptions(page, id) {
   await page.locator(`[data-testid=${id}]`).click();

@@ -54,7 +54,9 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.conv.bw': 'Med båndbredden BW = {bw}',
 
   'fft.results.title': 'Nøkkeltall (FoM)',
-  'fft.results.exportLabel': 'Eksporter resultater:',
+  'fft.results.export': 'Eksporter…',
+  'fft.results.exportTip': 'Åpner Eksporter med resultatene som fil: CSV, JSON, LaTeX eller Markdown',
+  'fft.results.setupHead': 'Del og lagre dette oppsettet',
   'fft.results.copyLink': 'Kopier oppsettlenke',
   'fft.results.linkCopied': 'Lenke kopiert',
   'fft.results.savePreset': 'Lagre oppsett',

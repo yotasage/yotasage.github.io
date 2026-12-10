@@ -177,7 +177,23 @@ export const STATES = {
       return seen ? 'error banner shown' : 'no error banner within 10 s';
     },
   },
-  'export-dialog': { later: 'E1', how: 'the Export dialog with its live preview: not built; today export is three rows of buttons (P4)' },
+  // E1e: the one Export dialog (E1d-1, E1d-2; P4), on a phone the bottom sheet (its button in More, clicked in place).
+  'export-dialog': {
+    how: 'E1e: the Export dialog at PNG, the Default setup: the format groups, the setup, the caption part and the preview',
+    run: async (page) => {
+      if (!(await jsClick(page, '[data-testid=fft-export-open]'))) throw new Error('no fft-export-open');
+      await page.waitForSelector('[data-testid=fft-export-dialog][data-figure=ready][data-preview=ready]', { timeout: 30_000 });
+      return 'the Export dialog at PNG';
+    },
+  },
+  'export-data': {
+    how: "E1e: the Export dialog opened by the Results card's Export… link: the Data group at Results CSV with the file's name and first lines",
+    run: async (page) => {
+      if (!(await jsClick(page, '[data-testid=fft-results-export]'))) throw new Error('no fft-results-export');
+      await page.waitForSelector('[data-testid=fft-export-dialog][data-format=results-csv] [data-testid=fft-export-data][data-file]', { timeout: 30_000 });
+      return 'the Export dialog at Results CSV';
+    },
+  },
   // X2d-2: the automatic choices' chip menu (on a phone the one "Auto · n" chip, then the window in its list).
   'auto-menu': {
     how: "X2d-2: the example, the Auto window chip's menu open at the plot's lower right (its reason, Keep, Show in Setup); on a phone through the one 'Auto · n' chip",

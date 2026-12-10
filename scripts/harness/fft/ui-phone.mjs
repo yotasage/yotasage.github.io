@@ -448,7 +448,7 @@ async function exportSheet(browser, base, lang) {
       return out;
     });
     const ok = Math.abs(m.l) <= 0.5 && Math.abs(m.r - m.w) <= 0.5 && Math.abs(m.b - m.h) <= 0.5 && m.right <= m.w + 0.5 && m.left >= -0.5 && m.inner.length === 0 && m.page <= 0
-      && m.frame.l >= 0 && m.frame.r <= m.w + 0.5 && m.frame.h >= 290 && m.scrolls && foot && smallHere.length === 0 && m.title === (lang === 'nb' ? 'Eksporter figur' : 'Export figure');
+      && m.frame.l >= 0 && m.frame.r <= m.w + 0.5 && m.frame.h >= 290 && m.scrolls && foot && smallHere.length === 0 && m.title === (lang === 'nb' ? 'Eksporter' : 'Export');
     check(A, `the Export dialog at 390×844 in ${lang === 'nb' ? 'Norwegian' : 'English'}: a sheet at the bottom across the whole width, scrolling inside, nothing wider than the screen or sideways (the preview's frame too), every target 40 px, the footer reached`,
       ok, `sheet ${Math.round(m.l)}–${Math.round(m.r)} of ${m.w}, bottom ${Math.round(m.b)} of ${m.h}; its parts ${Math.round(m.left)}–${Math.round(m.right)}; page +${m.page}; sideways inside ${m.inner.join(', ') || 'none'}; preview frame ${Math.round(m.frame.l)}–${Math.round(m.frame.r)}, ${Math.round(m.frame.h)} px high; body scrolls ${m.scrolls}; footer in view ${foot}; small ${smallHere.join(', ') || 'none'}; title "${m.title}"`);
     await closeExport(page);

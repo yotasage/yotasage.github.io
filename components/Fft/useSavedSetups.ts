@@ -1,5 +1,7 @@
-// FFT U1c-2c (P48): the settings link and the saved setups, out of FftTool (Results' last rows use them).
-import { useCallback, useEffect, useState } from 'react';
+// FFT U1c-2c (P48): the settings link and the saved setups, out of FftTool. E1e (P4): they are in the Setup panel's
+// head (./setup/SetupPanel.tsx `SetupHead`), which reads them with `useSetupActions` (published here while the page's
+// one useSavedSetups is mounted); the palette's Copy link calls FftTool's as before.
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { Setup } from '../../lib/fft/types';
 import { deleteUserPreset, loadSavedPresets, saveUserPreset, type SavedUserPreset } from '../../lib/fft/state/settings';
 import type { PlotChoices } from '../../lib/fft/state/doc';
@@ -15,6 +17,34 @@ let linkEncode: typeof LinkEncodeModule | null = null;
 const loadEncode = () =>
   // @ts-expect-error TS2835: no extension in import() (CLAUDE.md; components/Viewer3D/Viewer3D.tsx).
   (import('../../lib/fft/state/linkEncode') as Promise<typeof LinkEncodeModule>).then((m) => (linkEncode = m));
+
+/** What the Setup panel's head shows and does (E1e). */
+export interface SetupActions {
+  savedPresets: SavedUserPreset[];
+  onCopySettingsLink: () => Promise<{ ok: boolean; dropped: string[] }>;
+  onSaveUserPreset: (name: string) => void;
+  onLoadUserPreset: (preset: SavedUserPreset) => void;
+  onDeleteUserPreset: (id: string) => void;
+}
+
+let published: SetupActions | null = null;
+const listeners = new Set<() => void>();
+function publish(a: SetupActions | null): void {
+  published = a;
+  for (const l of listeners) l();
+}
+const subscribe = (fn: () => void) => {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+};
+const none = () => null;
+
+/** The page's settings link and saved setups for the Setup panel's head (null until the page has mounted them). */
+export function useSetupActions(): SetupActions | null {
+  return useSyncExternalStore(subscribe, () => published, none);
+}
 
 /** The saved setups (`localStorage` `fft:presets`, read after mount), the note on a loaded one (E38) and the actions. */
 export function useSavedSetups(store: FftStore, t: TFunc, fixOf: (id: string) => Promise<ReadFix | undefined>) {
@@ -67,6 +97,13 @@ export function useSavedSetups(store: FftStore, t: TFunc, fixOf: (id: string) =>
   const onDeleteUserPreset = useCallback((id: string) => {
     setSavedPresets(deleteUserPreset(id));
   }, []);
+
+  const actions = useMemo<SetupActions>(
+    () => ({ savedPresets, onCopySettingsLink, onSaveUserPreset, onLoadUserPreset, onDeleteUserPreset }),
+    [savedPresets, onCopySettingsLink, onSaveUserPreset, onLoadUserPreset, onDeleteUserPreset],
+  );
+  useEffect(() => publish(actions), [actions]);
+  useEffect(() => () => publish(null), []);
 
   return { savedPresets, presetNote, dismissPresetNote, onCopySettingsLink, onSaveUserPreset, onLoadUserPreset, onDeleteUserPreset };
 }

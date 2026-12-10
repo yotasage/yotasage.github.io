@@ -22,8 +22,17 @@
  * `fonts` left out for SVG and PDF with a publication font, as the plotter's ExportModal); a build expected to take
  * longer than 150 ms (from the last build's time per spectrum point, `msPerPoint`) shows "Preparing the figure" before it starts; at
  * phone width the dialog is a bottom sheet (styles/FftExport.module.css).
+ *
+ * E1e (docs/fft/notes-E1e.md, P4): the formats in two groups, Figure and Data. The Data group (./ExportData.tsx) is
+ * today's results writers and the Compare table's, unchanged, with today's file names; for them the dialog shows the
+ * file's name, size and first lines in place of the preview, setup and caption, and Copy copies the text. The Compare
+ * formats are disabled (`aria-disabled`: the keyboard still reaches them and their reason) unless the Compare dock
+ * has two or more analysed datasets. The dialog opens at
+ * `initial` (a card's link, or the format chosen last: ./exportRequest.ts). BL336: with no choice stored the caption
+ * is on where it fits whole and off at a size that would cut it in PNG, SVG, PDF and the bundle, with a note saying
+ * so; a press of the switch is stored and wins at every size.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import '../../../lib/ui/i18nRegister/plotterExport';
 import '../../../lib/ui/i18nRegister/fftExport';
 import { useI18n, type TFunc } from '../../../lib/ui/i18n';
@@ -45,7 +54,9 @@ import { useLatest } from '../../Plotter/useHostExport';
 import { IconCheck, IconCopy, IconDownload, IconX } from '../../Plotter/PlotterIcons';
 import { useDialogFocus } from '../useDialogFocus';
 import ExportCaption from './ExportCaption';
-import { loadCaptionOn, saveCaptionOn } from './captionSetting';
+import { loadCaptionChoice, saveCaptionChoice } from './captionSetting';
+import { DATA_FORMATS, DataPreview, compareOff, dataFile, type DataFile } from './ExportData';
+import { compareResults, isDataFormat, lastExport, subscribeCompare, type DataFormat, type ExportFormat } from './exportRequest';
 import styles from '../../../styles/Plotter.module.css';
 import x from '../../../styles/FftExport.module.css';
 
@@ -128,22 +139,64 @@ export interface ExportDialogProps {
   plotTheme: PlotThemeId;
   /** The file name's default (`<data>_<view>`, as the Export menu's were). */
   base: string;
+  /** The format chosen at the opening (E1e: a card's link, else the last one). */
+  initial: ExportFormat;
   onClose: () => void;
 }
 
-export default function ExportDialog({ result, view, words, plotTheme, base, onClose }: ExportDialogProps) {
+const noCompare = () => null;
+/** A figure-only part kept mounted (the preview's canvas keeps its drawing) while a Data format is chosen. */
+const HIDE = { display: 'none' } as const;
+
+export default function ExportDialog({ result, view, words, plotTheme, base, initial, onClose }: ExportDialogProps) {
   const { t } = useI18n();
   const { ref, onKeyDown } = useDialogFocus<HTMLDivElement>(onClose);
   const [name, setName] = useState(base);
-  const [format, setFormat] = useState<FigureFormat>('png');
+  // E1e: the Compare dock's analysed rows (null while its tab is not shown), and why its formats are off.
+  const compare = useSyncExternalStore(subscribeCompare, compareResults, noCompare);
+  const compareWhy = compareOff(t, compare);
+  const usable = (f: ExportFormat) => !(f === 'compare-csv' || f === 'compare-tex') || compareWhy === null;
+  // A Compare format asked for while Compare has fewer than two datasets: the Data group at Results CSV, the reason shown.
+  const [format, setFormat] = useState<ExportFormat>(() => (usable(initial) ? initial : 'results-csv'));
+  // The figure's format: the chosen one, or the last figure format while a Data format is chosen.
+  const [figFmt, setFigFmt] = useState<FigureFormat>(() => (isDataFormat(initial) ? 'png' : initial));
+  const data = isDataFormat(format) ? format : null;
+  useEffect(() => {
+    lastExport.format = format;
+  }, [format]);
+  // A Compare format chosen while the dock's rows go away: Results CSV.
+  useEffect(() => {
+    if (!usable(format)) setFormat('results-csv');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compareWhy]);
+  const pick = (f: ExportFormat) => {
+    setFormat(f);
+    if (!isDataFormat(f)) setFigFmt(f);
+  };
   // The publication setup (preset, size, text, lines, font, DPI), the plotter's and the analyser's (one stored key).
   const [setup, setSetup] = useState<ExportSetup>(() => loadSetup());
   useEffect(() => saveSetup(setup), [setup]);
   const layout = useMemo(() => exportLayout(setup), [setup]);
   const layoutKey = keyOf(layout);
-  // E1d-2: the conditions caption under the figure (the FFT's own key, never the shared setup).
-  const [captionOn, setCaptionOn] = useState<boolean>(() => loadCaptionOn());
-  useEffect(() => saveCaptionOn(captionOn), [captionOn]);
+  // E1d-2: the conditions caption under the figure (the FFT's own key, never the shared setup). BL336 (E1e): with no
+  // choice stored, on where it fits whole and off where this size cuts it (PNG, SVG, PDF and the bundle: TikZ and
+  // Matplotlib wrap it to their own size); a press is stored and wins at every size.
+  const [captionChoice, setCaptionChoice] = useState<boolean | null>(() => loadCaptionChoice());
+  const onCaption = (on: boolean) => {
+    setCaptionChoice(on);
+    saveCaptionChoice(on);
+  };
+  // E1d-2: the caption's whole text (shown and copied with the switch off too), and the lines the figure keeps when it
+  // cuts it at this size (lib/plotter/scene/caption.ts at the figure's text size, as exportFigureOf lays it out).
+  const caption = useMemo(() => captionText(result, view, t), [result, view, t]);
+  const cutAt = useMemo(() => {
+    const L = captionLayout(caption, layout.textSize !== undefined ? layout.textSize + 0.5 : undefined, layout.widthU, layout.heightU);
+    if (!L) return null;
+    return wrapCaption(caption.replace(/\s+/g, ' ').trim(), L.width, L.size).length > L.lines.length ? L.lines.length : null;
+  }, [caption, layout.textSize, layout.widthU, layout.heightU]);
+  const set = SET.has(figFmt);
+  const cuts = set && cutAt !== null;
+  const captionOn = captionChoice ?? !cuts;
 
   // The figure at the layout, a turn after the dialog is drawn (and again when the layout's size or text or the
   // caption switch changes). A build expected to pass 150 ms shows "Preparing the figure" first: the row is painted
@@ -224,7 +277,7 @@ export default function ExportDialog({ result, view, words, plotTheme, base, onC
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const { wait, now } = useExportWaits();
-  const label = (f: FigureFormat) => t(`fft.export.fmt.${f}`);
+  const label = (f: ExportFormat) => t(`fft.export.fmt.${f}`);
   const fileName = name.trim().replace(/[^a-zA-Z0-9_-]+/g, '_') || base;
 
   /** The file of `fmt` with its wait (cancellable), one at a time. */
@@ -235,13 +288,67 @@ export default function ExportDialog({ result, view, words, plotTheme, base, onC
   const failed = (err: unknown) =>
     setStatus({ kind: 'error', text: (err as { code?: string }).code === 'cancelled' ? t('fft.export.cancelled') : t('fft.export.failed', { why: err instanceof Error ? err.message : String(err) }) });
 
+  // E1e: a Data format's file, made a turn after it is chosen as a wait of its own (shown after 150 ms as a figure
+  // file's), then shown, downloaded and copied as it is.
+  const [made, setMade] = useState<{ fmt: DataFormat; file: DataFile | null; compare: readonly AnalysisResult[] | null } | null>(null);
+  useEffect(() => {
+    if (!data) return undefined;
+    const w = fftWaits.begin({ kind: 'export', name: t('fft.export.waitData', { format: label(data) }), format: data });
+    const id = window.setTimeout(() => {
+      try {
+        setMade({ fmt: data, file: dataFile(data, result, compare), compare });
+      } finally {
+        w.end();
+      }
+    }, 0);
+    return () => {
+      window.clearTimeout(id);
+      w.end();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, result, compare, t]);
+  const file = data && made && made.fmt === data && made.compare === compare ? made.file : null;
+  // The harness's hook (only when it set `window.__fft`, as ../commitCount.ts): the result and the Compare rows the
+  // Data files are written from, so area `export` checks each file against the writer called on its own.
+  useEffect(() => {
+    const h = (window as unknown as { __fft?: { exportData?: unknown } }).__fft;
+    if (h) h.exportData = { result, compare };
+  }, [result, compare]);
+
+  const saveData = () => {
+    if (running.current || !file) return;
+    setStatus(null);
+    const w = fftWaits.begin({ kind: 'export', name: t('fft.export.waitSaveData', { file: file.filename }), format: data ?? undefined });
+    try {
+      triggerDownload(new Blob([file.text], { type: file.mime }), file.filename, file.mime);
+      setStatus({ kind: 'ok', text: t('fft.export.saved', { file: file.filename }) });
+    } catch (err) {
+      failed(err);
+    } finally {
+      w.end();
+    }
+  };
+
+  const copyText = async () => {
+    if (running.current || !file) return;
+    setStatus(null);
+    try {
+      await navigator.clipboard.writeText(file.text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setStatus({ kind: 'error', text: t('fft.export.noClipboardText') });
+    }
+  };
+
   const download = async () => {
+    if (data) return saveData();
     if (running.current || !figOk) return;
     running.current = true;
     setBusy(true);
     setStatus(null);
     try {
-      const file = await make(format, figOk);
+      const file = await make(figFmt, figOk);
       triggerDownload(file.blob, file.filename, file.blob.type);
       setStatus({ kind: 'ok', text: t('fft.export.saved', { file: file.filename }) });
     } catch (err) {
@@ -253,6 +360,7 @@ export default function ExportDialog({ result, view, words, plotTheme, base, onC
   };
 
   const copyPng = async () => {
+    if (data) return copyText();
     if (running.current || !figOk) return;
     setStatus(null);
     if (typeof navigator === 'undefined' || !navigator.clipboard || typeof ClipboardItem === 'undefined') {
@@ -276,29 +384,20 @@ export default function ExportDialog({ result, view, words, plotTheme, base, onC
     }
   };
 
-  // E1d-2: the caption's whole text (shown and copied with the switch off too), and the lines the figure keeps when it
-  // cuts it at this size (lib/plotter/scene/caption.ts at the figure's text size, as exportFigureOf lays it out).
-  const caption = useMemo(() => captionText(result, view, t), [result, view, t]);
-  const cutAt = useMemo(() => {
-    const L = captionLayout(caption, layout.textSize !== undefined ? layout.textSize + 0.5 : undefined, layout.widthU, layout.heightU);
-    if (!L) return null;
-    return wrapCaption(caption.replace(/\s+/g, ' ').trim(), L.width, L.size).length > L.lines.length ? L.lines.length : null;
-  }, [caption, layout.textSize, layout.widthU, layout.heightU]);
   // E1d-2: what the chosen format draws approximately or leaves out of this figure (the plotter's parity matrix).
-  const parityFmt = PARITY[format];
+  const parityFmt = PARITY[figFmt];
   const features = useMemo(() => (figOk ? figureFeatures(figOk.figure, figOk.traces, figOk.cursors, false) : null), [figOk]);
   const parity = useMemo(() => {
-    if (!features) return [];
+    if (!features || data) return [];
     const f = new Set(features);
     if (setup.pubFont && (parityFmt === 'svg' || parityFmt === 'pdf')) f.delete('fonts');
     return parityNotes(parityFmt, f);
-  }, [features, parityFmt, setup.pubFont]);
+  }, [features, parityFmt, setup.pubFont, data]);
 
   // Marker labels the layout has no room for (lib/fft/plot/figureLabels.ts hides them; their pins stay).
   const labelled = figOk ? figOk.figure.markers.filter((m) => m.label) : [];
   const hidden = labelled.filter((m) => m.showLabel === false).length;
-  const set = SET.has(format);
-  const png = format === 'png' || format === 'bundle';
+  const png = figFmt === 'png' || figFmt === 'bundle';
   const u = setup.unit;
   // The printed size in the setup's unit, and in points when that is another (units, no words: the same in EN and NB).
   const inUnit = (unit: typeof u) => `${formatSize(layout.widthPt, unit)} × ${formatSize(layout.heightPt, unit)} ${unit}`;
@@ -320,19 +419,22 @@ export default function ExportDialog({ result, view, words, plotTheme, base, onC
         className={`${styles.modalDialog} ${styles.modalDialogWide} ${x.dialog}`}
         data-testid="fft-export-dialog"
         data-format={format}
+        data-kind={data ? 'data' : 'figure'}
+        data-compare={compareWhy === null ? 'on' : 'off'}
         data-preset={setup.preset}
         data-figure={figOk ? 'ready' : 'building'}
         data-preview={preview && figOk ? 'ready' : 'drawing'}
         data-preview-css={Math.round(previewCssW * 10) / 10}
         data-labels-hidden={figOk ? `${hidden}/${labelled.length}` : ''}
         data-caption={captionOn ? 'on' : 'off'}
+        data-caption-choice={captionChoice === null ? 'default' : 'stored'}
         data-features={features ? [...features].sort().join(' ') : ''}
         data-build-ms={buildMs === null ? '' : Math.round(buildMs * 10) / 10}
       >
         <div className={styles.modalHeader}>
           <div>
             <h2 id="fft-export-title" className={styles.modalTitle}>{t('fft.export.title')}</h2>
-            <p className={styles.modalSubtitle}>{t('fft.export.sub')}</p>
+            <p className={styles.modalSubtitle}>{t(data ? 'fft.export.subData' : 'fft.export.sub')}</p>
           </div>
           <button type="button" className={styles.iconBtn} aria-label={t('fft.export.close')} title={t('fft.export.close')} onClick={onClose} data-testid="fft-export-close">
             <IconX size={16} />
@@ -341,37 +443,57 @@ export default function ExportDialog({ result, view, words, plotTheme, base, onC
 
         <div className={styles.exportModalGrid}>
           <div className={styles.exportControls}>
-            <div className={styles.field}>
-              <label className={styles.fieldLabel} htmlFor="fft-export-name">{t('fft.export.name')}</label>
-              <input id="fft-export-name" type="text" className={styles.input} value={name} spellCheck={false} onChange={(e) => setName(e.target.value)} data-testid="fft-export-name" />
-            </div>
+            {!data && (
+              <div className={styles.field}>
+                <label className={styles.fieldLabel} htmlFor="fft-export-name">{t('fft.export.name')}</label>
+                <input id="fft-export-name" type="text" className={styles.input} value={name} spellCheck={false} onChange={(e) => setName(e.target.value)} data-testid="fft-export-name" />
+              </div>
+            )}
             <div className={styles.field} role="group" aria-labelledby="fft-export-format">
               <span id="fft-export-format" className={styles.fieldLabel}>{t('fft.export.format')}</span>
-              <div className={styles.formatGrid}>
-                {FORMATS.map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    aria-pressed={format === f}
-                    className={`${styles.formatBtn} ${format === f ? styles.formatBtnActive : ''}`}
-                    onClick={() => setFormat(f)}
-                    data-testid={`fft-export-fmt-${f}`}
-                  >
-                    <span className={styles.formatBtnLabel}>{label(f)}</span>
-                    <span className={styles.formatBtnMeta}>{t(`fft.export.fmt.${f}Meta`)}</span>
-                  </button>
-                ))}
-              </div>
+              {(
+                [
+                  ['figure', FORMATS],
+                  ['data', DATA_FORMATS],
+                ] as const
+              ).map(([group, list]) => (
+                <div key={group} className={x.group} role="group" aria-labelledby={`fft-export-group-${group}`} data-testid={`fft-export-group-${group}`}>
+                  <span id={`fft-export-group-${group}`} className={x.groupHead}>{t(group === 'figure' ? 'fft.export.groupFigure' : 'fft.export.groupData')}</span>
+                  <div className={styles.formatGrid}>
+                    {list.map((f: ExportFormat) => {
+                      const off = !usable(f);
+                      return (
+                        <button
+                          key={f}
+                          type="button"
+                          aria-pressed={format === f}
+                          aria-disabled={off || undefined}
+                          aria-describedby={off ? 'fft-export-compare-why' : undefined}
+                          className={`${styles.formatBtn} ${format === f ? styles.formatBtnActive : ''} ${off ? x.off : ''}`}
+                          onClick={() => !off && pick(f)}
+                          data-testid={`fft-export-fmt-${f}`}
+                        >
+                          <span className={styles.formatBtnLabel}>{label(f)}</span>
+                          <span className={styles.formatBtnMeta}>{t(`fft.export.fmt.${f}Meta`)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {group === 'data' && compareWhy !== null && (
+                    <p id="fft-export-compare-why" className={styles.infoNote} data-testid="fft-export-compare-why">{compareWhy}</p>
+                  )}
+                </div>
+              ))}
             </div>
-            {set ? (
+            {data ? null : set ? (
               <ExportSetupFields setup={setup} layout={layout} showDpi={png} onChange={setSetup} />
             ) : (
               <p className={styles.infoNote} data-testid="fft-export-code-note">{t('fft.export.codeSize')}</p>
             )}
-            <ExportCaption on={captionOn} onChange={setCaptionOn} text={caption} cutAt={set ? cutAt : null} />
+            {!data && <ExportCaption on={captionOn} onChange={onCaption} text={caption} cutAt={set ? cutAt : null} offByDefault={captionChoice === null && cuts} />}
             {parity.length > 0 && (
               <div className={styles.infoNote} data-testid="fft-export-parity" data-format={parityFmt}>
-                {t('plotter.export.parity', { format: label(format) })}
+                {t('plotter.export.parity', { format: label(figFmt) })}
                 <ul className={styles.parityList}>
                   {parity.map((n) => (
                     <li key={n.feature} data-parity={`${n.feature}:${n.level}`}>
@@ -401,29 +523,30 @@ export default function ExportDialog({ result, view, words, plotTheme, base, onC
           </div>
 
           <div className={styles.exportPreviewCol}>
-            <div className={styles.exportPreviewFrame}>
+            {data && <DataPreview file={file} t={t} />}
+            <div className={styles.exportPreviewFrame} style={data ? HIDE : undefined}>
               <canvas ref={canvas} className={styles.exportPreviewCanvas} role="img" aria-label={t('fft.export.preview')} data-testid="fft-export-preview" />
             </div>
-            <div className={styles.exportDimRow} data-testid="fft-export-dims">
+            <div className={styles.exportDimRow} data-testid="fft-export-dims" style={data ? HIDE : undefined}>
               <span>{size}</span>
               {setup.textPt !== null && <span>{t('plotter.export.textAt', { pt: setup.textPt })}</span>}
               {png && <span data-testid="fft-export-png-size">{t('fft.export.pngSize', { w: layout.pngW, h: layout.pngH, dpi: layout.dpi })}</span>}
             </div>
-            {png && layout.dpi < setup.dpi && (
+            {!data && png && layout.dpi < setup.dpi && (
               <p className={styles.infoNote} data-testid="fft-export-dpi-capped">{t('plotter.export.dpiCapped', { dpi: layout.dpi })}</p>
             )}
-            {hidden > 0 && (
+            {!data && hidden > 0 && (
               <p className={styles.infoNote} data-testid="fft-export-no-room">{t('fft.export.noRoom', { n: hidden, of: labelled.length })}</p>
             )}
           </div>
         </div>
 
         <div className={styles.modalFooter}>
-          <button type="button" className={styles.toolBtn} onClick={copyPng} disabled={busy || !figOk} data-testid="fft-export-copy">
+          <button type="button" className={styles.toolBtn} onClick={copyPng} disabled={busy || (data ? !file : !figOk)} data-testid="fft-export-copy">
             {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
-            {copied ? t('fft.export.copied') : t('fft.export.copyPng')}
+            {copied ? t('fft.export.copied') : t(data ? 'fft.export.copyText' : 'fft.export.copyPng')}
           </button>
-          <button type="button" className={`${styles.toolBtn} ${styles.toolBtnPrimary}`} onClick={download} disabled={busy || !figOk} data-testid="fft-export-download">
+          <button type="button" className={`${styles.toolBtn} ${styles.toolBtnPrimary}`} onClick={download} disabled={busy || (data ? !file : !figOk)} data-testid="fft-export-download">
             <IconDownload size={13} />
             {busy ? t('fft.export.working') : t('fft.export.download')}
           </button>

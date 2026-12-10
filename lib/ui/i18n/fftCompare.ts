@@ -11,8 +11,8 @@ export const en = {
   'fft.compare.rowPending': 'Analysing…',
   'fft.compare.empty': 'Open another dataset in the Datasets section to compare it here.',
   'fft.compare.removeWhere': 'Datasets are opened and removed in the Datasets section (Data & Setup).',
-  'fft.compare.exportCsv': 'Export comparison CSV',
-  'fft.compare.exportLatex': 'Export comparison LaTeX',
+  'fft.compare.export': 'Export…',
+  'fft.compare.exportTip': 'Opens Export at the comparison as CSV or LaTeX',
   // U6a-1 (P19): the Compare table's headers (also the phone's stacked rows).
   'fft.compare.dataset': 'Dataset',
   'fft.compare.window': 'Window',

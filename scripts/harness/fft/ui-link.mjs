@@ -123,7 +123,8 @@ const linkJson = (link) => {
 };
 async function copyLink(page) {
   await page.evaluate(() => { window.__copied = ''; });
-  await page.getByRole('button', { name: 'Copy settings link' }).first().click();
+  // E1e (P4): Copy settings link is in the Setup panel's head (it was in the Results card).
+  await page.locator('[data-testid=fft-left-pane] [data-testid=fft-setup-head]').getByRole('button', { name: 'Copy settings link' }).click();
   return waitFor(page, () => page.evaluate(() => window.__copied || null), 8000);
 }
 const started = (page, name, ms = 60_000) => idle(page, ms, (d) => d.result === name && d.start === '0');

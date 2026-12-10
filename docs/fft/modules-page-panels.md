@@ -4,14 +4,15 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
 
 ## components/Fft/ — the page (React), continued
 
-- [ResultsAndChecks.tsx](../../components/Fft/ResultsAndChecks.tsx) (10.2; U1c-2b): Results in the right pane:
+- [ResultsAndChecks.tsx](../../components/Fft/ResultsAndChecks.tsx) (3.8; U1c-2b, E1e): Results in the right pane:
   `fft-results` (ResultsList and the conditions `fft-conditions`; U4b-1, P17: "Measured with" (`fft.cond.title`) and a
   `<li>` per line of `conditionsLines` (lib/fft/resultsWords.ts): data, estimator with N and fs, the window and whether Auto chose it (U4b-2, D36: its ENBW is the Window figures'),
   band, harmonics and conventions in words; U4a: numbers by lib/fft/format.ts, the window by its one name, a check's parameters through `checkWords`), then the
-  checks (ChecksList), then the settings link, the results exports (P2: `loadResults()` loads
-  lib/fft/export/results.ts at the first save) and saved presets; DockTables into the dock while its Harmonics table or
-  Spurs tab is shown. U1c-3b: a metric's "i" calls `onInfo(metricId, opener)` (the Theory at its part, U7: the
-  Theory tab; the metric info dialog went). `ResultsAndChecksProps` (`dock`, `onShowCoherence`, `onSnap`, `onInfo`), default `ResultsAndChecks`.
+  checks (ChecksList); E1e (P4): under the conditions one "Export…" link `fft-results-export` (FftPanels `.exportLink`)
+  that opens the Export dialog at Results CSV (export/exportRequest.ts `openExportAt`); the four results buttons, the
+  settings link and the saved setups went (the Data group of export/ExportDialog.tsx; the Setup panel's head); DockTables
+  into the dock while its Harmonics table or Spurs tab is shown. U1c-3b: a metric's "i" calls `onInfo(metricId, opener)` (the Theory at its part, U7: the
+  Theory tab; the metric info dialog went). `ResultsAndChecksProps` (`dock`, `onShowCoherence`, `onSnap`, `onInfo`; the saved setups' props, optional and unused since E1e until FftTool drops them, BL337), default `ResultsAndChecks`.
 - [ResultsList.tsx](../../components/Fft/ResultsList.tsx) (4.2, U1c-2b, design.md §3): `fft-results-list`, one list of
   rows `fft-result-row` (U4b-1, D35, P1: one row per metric, `data-metric` the metric's id; `HEADLINE_METRICS`, SNR,
   SINAD, ENOB, SFDR, THD and f₀ (`M-FUND`), first with `data-headline="1"` under "Headline figures", the rest under
@@ -43,9 +44,9 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   takes the focus on mount, Tab and Shift+Tab wrap inside it, Escape calls `onClose`, and the focus goes back to what
   had it on unmount: `useDialogFocus(onClose, focusable?)` → `{ ref, onKeyDown }`, `DIALOG_FOCUSABLE`, `DialogFocus`.
   Used by `CoherentSetup` (the metric info dialog it served went in U1c-3b).
-- [CompareDock.tsx](../../components/Fft/CompareDock.tsx) (7.8, U1c-3a, D22; replaces CompareWorkspace.tsx): the dock's
+- [CompareDock.tsx](../../components/Fft/CompareDock.tsx) (10.0, U1c-3a, D22, E1e; replaces CompareWorkspace.tsx): the dock's
   Compare tab `fft-compare` (`data-on`, `data-rows`, `data-pending`): the toggle `fft-compare-overlay` ("Show on the
-  plot", `plot.compare`, one undo entry; a line when the view is not Spectrum), the wait line `fft-compare-pending`, the comparison CSV and LaTeX of the analysed rows, and the table `fft-compare-table` (U4c-2: the swatch's colour is `--sw`): a row `fft-compare-row` per listed
+  plot", `plot.compare`, one undo entry; a line when the view is not Spectrum), the wait line `fft-compare-pending`, E1e (P4): one "Export…" link `fft-compare-export` that opens the Export dialog at Compare CSV (the comparison's CSV and LaTeX are the dialog's Data group), the analysed rows published while the tab is shown (export/exportRequest.ts `publishCompare`, null on unmount), and the table `fft-compare-table` (U4c-2: the swatch's colour is `--sw`): a row `fft-compare-row` per listed
   dataset (`data-name`, `data-active`, `data-shown`, `data-state` pending/done) with its colour on the plot (U2a-3a: the scene's, `ROLE.primary` or `COMPARE_COLOURS` as `shownColor` draws them in the shown theme), name, fs,
   N, window, SNDR, ENOB, SNR, THD, SFDR, checks, a "Show … on the plot" box (`compare` action; U5b-2: in a label
   `.compareShowLabel` with the swatch, a 40 px target on a phone); U5b-2 (BL307): the Checks cell `fft-compare-checks`

@@ -313,19 +313,6 @@
   color: var(--pl-ink-3);
 }
 
-.exportRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.exportLabel {
-  font-size: var(--pl-text-head);
-  font-weight: 600;
-  color: var(--pl-ink-3);
-}
-
 /* Diagnostics */
 .checkList {
   display: flex;

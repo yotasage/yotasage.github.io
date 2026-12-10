@@ -59,7 +59,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   Compare dock), `win-at-f0` through the Show menu's toggle, others through `view.hidden` (`{ type: 'hideSeries' }`);
   one hidden through another home stays listed dimmed while the page is open. Shown when the view has more than one
   series or any is hidden. Styles in `styles/FftPlot.module.css`.
-- [export/ExportButton.tsx](../../components/Fft/export/ExportButton.tsx) (3.2, E1d-1, [notes-E1d-1.md](notes-E1d-1.md);
+- [export/ExportButton.tsx](../../components/Fft/export/ExportButton.tsx) (4.1, E1d-1, [notes-E1d-1.md](notes-E1d-1.md), E1e;
   in place of U2b-2's PlotExports.tsx, the "Export ▾" menu, deleted): the toolbar's Export… (`fft-export-open`, the
   plotter's primary look: FftPanels' `.menuBtn` with FftExport.module.css `.primary` and the download icon;
   `aria-haspopup=dialog`, its keys from `keyAttrs('file.export')`) in the exports host (on a phone, More). It, Ctrl+E
@@ -67,7 +67,18 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   the view is taken then (the page's view with `pageLegend: false`, the pinned markers, cursors A and B from the store
   through `marksOn`/`gridOf`, U3c), the file name's default `<data>_<view>` (the menu's), and lazy.tsx `ExportDialog`
   goes through a portal into `fft-shell` (the studio tokens' root; More's panel hides when its button is pressed).
-- [export/ExportDialog.tsx](../../components/Fft/export/ExportDialog.tsx) (24.0, E1d-1, E1d-2; its chunk with lib/fft/plot/figureExport.ts,
+  E1e: `open(format?)` is registered with exportRequest.ts `setExportOpener` (the cards' links), and the dialog opens
+  at `initial`: the link's format, else `lastExport.format` (the button, Ctrl+E, the palette).
+- [export/exportRequest.ts](../../components/Fft/export/exportRequest.ts) (2.4, E1e, first load): `DataFormat`
+  (`results-csv|json|tex|md`, `compare-csv|tex`), `ExportFormat`, `isDataFormat`, `lastExport` (the format shown last,
+  while the page is open), `setExportOpener`/`openExportAt` (the Results card's and the Compare dock's links), and the
+  Compare dock's analysed rows (`publishCompare`, `compareResults`, `subscribeCompare`; null while the tab is not shown).
+- [export/ExportData.tsx](../../components/Fft/export/ExportData.tsx) (4.2, E1e, the dialog's chunk): the Data group's
+  `DATA_FORMATS`, `dataFile(format, result, compare)` (lib/fft/export/results.ts's writers unchanged, today's names
+  `<data>_results.<ext>` and `fft_compare.<ext>`; a Compare file only with two or more rows), `compareOff(t, rows)`
+  (`fft.export.compareClosed` while the tab is not shown, `compareFew` under two rows), `DataPreview`
+  (`fft-export-data` with `data-file`, `data-lines`, `data-bytes`: the name and size `fft-export-data-file`, the first
+  24 lines `fft-export-data-text`, a focusable well that scrolls inside, and how many lines more).- [export/ExportDialog.tsx](../../components/Fft/export/ExportDialog.tsx) (30.9, E1d-1, E1d-2, E1e; its chunk with lib/fft/plot/figureExport.ts,
   the plotter's writers, pdf-lib, fflate, fonts, ExportSetupFields and the words `fft.export.*` of lib/ui/i18n/fftExport.ts
   and `plotter.export.*`, both registered here): `fft-export-dialog` (`role=dialog`, `aria-modal`; `data-format`,
   `data-preset`, `data-figure` building|ready, `data-preview` drawing|ready, `data-preview-css` the preview's printed
@@ -102,15 +113,27 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   figure" and shows the row at once (`fft-export-wait[data-what=figure]`), then builds two frames later (the row
   painted first); measured: a 2^20-point DFT's figure builds in about 1 ms (the plot's cached units), so no wait shows.
   At phone width (under 768 px) the backdrop (`.backdrop`) and dialog are a bottom sheet (FftExport.module.css).
-- [export/ExportCaption.tsx](../../components/Fft/export/ExportCaption.tsx) (3.0, E1d-2): the caption part
+  E1e ([notes-E1e.md](notes-E1e.md), P4): the title "Export"; the formats in two groups `fft-export-group-figure` and
+  `fft-export-group-data` (FftExport `.group`, `.groupHead`), the Data group's buttons `fft-export-fmt-<DataFormat>`,
+  the Compare ones `aria-disabled` (still reached by the keyboard; FftExport `.off`, a dashed edge) with `aria-describedby` the reason `fft-export-compare-why` unless the dock publishes two
+  or more rows (`useSyncExternalStore` over exportRequest.ts); `data-kind` figure|data, `data-compare` on|off,
+  `data-caption-choice` default|stored. `figFmt` is the figure's format (the last figure format while a Data format is
+  chosen). For a Data format the name field, setup, caption and parity note are left out and the preview's frame and
+  dims hidden (kept mounted, so the canvas keeps its drawing); the file is made a turn after the choice as a `fftWaits`
+  wait ("Preparing …"), shown by `DataPreview`; Download saves it as its own wait ("Saving <file>"), Copy (`Copy text`)
+  writes the text. `lastExport.format` follows the choice. BL336: `captionOn = stored choice ?? !(SET.has(figFmt) &&
+  cutAt !== null)`; a press is stored (`saveCaptionChoice`). The harness's hook: with `window.__fft` set, `__fft.exportData`
+  holds `{ result, compare }`, the objects the Data files are written from.- [export/ExportCaption.tsx](../../components/Fft/export/ExportCaption.tsx) (3.5, E1d-2, E1e): the caption part
   `fft-export-caption-part` (`data-on`, `data-cut` the lines kept when cut): the switch `fft-export-caption` (a check
   box in the plotter's `.checkLabel`), the cut note `fft-export-caption-cut` (`fft.export.captionCut`, only when on and
   cut), the whole text `fft-export-caption-text` (shown with the switch off too), Copy `fft-export-caption-copy`
   (`navigator.clipboard.writeText(escapeLatex(text))`, lib/fft/export/escape.ts: the whole text for a LaTeX
-  `\caption{…}`; "Copied", or a status line when the browser cannot copy).
-- [export/captionSetting.ts](../../components/Fft/export/captionSetting.ts) (1.2, E1d-2): `FFT_EXPORT_CAPTION_KEY`
-  `ys.fft.exportCaption.v1` (`{"on":true}`), `loadCaptionOn` (anything else gives on: the coordinator's default at
-  every preset), `saveCaptionOn`. Never in `ys.plotter.exportSetup.v1`, ExportSetup or ExportSetupFields (E1b's
+  `\caption{…}`; "Copied", or a status line when the browser cannot copy). E1e (BL336): `offByDefault`, the note
+  `fft-export-caption-off` (`fft.export.captionOffCut`) while the switch is off because nothing is stored and the size
+  would cut the caption.
+- [export/captionSetting.ts](../../components/Fft/export/captionSetting.ts) (1.5, E1d-2, E1e): `FFT_EXPORT_CAPTION_KEY`
+  `ys.fft.exportCaption.v1` (`{"on":true}`), `loadCaptionChoice` (the stored press, or null: E1d-2's `{"on":…}` counts,
+  anything else is no choice; BL336), `saveCaptionChoice` (only a press stores). Never in `ys.plotter.exportSetup.v1`, ExportSetup or ExportSetupFields (E1b's
   condition with the INL session).
 - [commitCount.ts](../../components/Fft/commitCount.ts) (0.6, U2b-2): `useCommitCount(name)`, a test-only counter of
   React commits when the harness sets `window.__fft = { commits: {} }` (PlotStage, PlotLegend, FftTool count).

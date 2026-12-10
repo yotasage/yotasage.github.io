@@ -3,7 +3,8 @@
 // remembered), a short note beside it when the figure cuts the caption at this size (IEEE one column keeps 6 lines and
 // ends them with "…"), the caption's whole text, and Copy, which always carries the whole text escaped for a LaTeX
 // `\caption{…}` (a paper's caption belongs in the text: lib/fft/export/escape.ts `escapeLatex`). The text and Copy are
-// there with the switch off too.
+// there with the switch off too. BL336 (E1e): with no choice stored the switch starts off at a size that would cut the
+// caption, and a note beside it says why (`offByDefault`).
 import { useState } from 'react';
 import { useI18n } from '../../../lib/ui/i18n';
 import { escapeLatex } from '../../../lib/fft/export/escape';
@@ -18,9 +19,11 @@ export interface ExportCaptionProps {
   text: string;
   /** The lines the figure keeps when it cuts the caption at this size, else null. */
   cutAt: number | null;
+  /** BL336: off because nothing is stored and this size would cut it (a note says so). */
+  offByDefault: boolean;
 }
 
-export default function ExportCaption({ on, onChange, text, cutAt }: ExportCaptionProps) {
+export default function ExportCaption({ on, onChange, text, cutAt, offByDefault }: ExportCaptionProps) {
   const { t } = useI18n();
   const [copied, setCopied] = useState<'ok' | 'no' | null>(null);
   const copy = async () => {
@@ -39,6 +42,9 @@ export default function ExportCaption({ on, onChange, text, cutAt }: ExportCapti
         <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} data-testid="fft-export-caption" />
         {t('fft.export.captionOn')}
       </label>
+      {!on && offByDefault && (
+        <p className={styles.infoNote} data-testid="fft-export-caption-off">{t('fft.export.captionOffCut')}</p>
+      )}
       {on && cutAt !== null && (
         <p className={styles.infoNote} data-testid="fft-export-caption-cut">{t('fft.export.captionCut', { n: cutAt })}</p>
       )}
