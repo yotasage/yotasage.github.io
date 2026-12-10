@@ -17,7 +17,7 @@ import { setFontFileLoader } from '../../plotter/fonts/load';
 import { exportJob } from '../../plotter/worker/exportRun';
 import { englishWords, type FftView } from './figure';
 import { calloutPx, CAPTION_PX, measureAtFloor } from './figureLabels';
-import { EXPORT_H, EXPORT_W, exportFigureOf, exportLayout, figureExportOpts, figureFileSteps, runSliced, type ExportFigure, type FigureFormat } from './figureExport';
+import { captionedWords, EXPORT_H, EXPORT_W, exportFigureOf, exportLayout, figureExportOpts, figureFileSteps, runSliced, type ExportFigure, type FigureFormat } from './figureExport';
 import type { AnalysisResult } from '../types';
 import type { Words } from '../resultsWords';
 import { captionText } from '../export/caption';
@@ -237,6 +237,26 @@ describe('the FFT figure export at a preset (E1a)', () => {
         }
       }
     }
+  });
+
+  it('E1c-2 (E50): with the caption the spectrum’s Y label leaves out what the caption says; without it the label is whole', () => {
+    const r = record();
+    const t = capWords({ ...resEn, ...plotEn, ...expEn });
+    const L = exportLayout(presetSetup('ieee-single'));
+    const cases: [FftView, string, string][] = [
+      [VIEW, 'Tone level, dBFS (peak-calibrated, window: Rectangular)', 'Tone level, dBFS'],
+      [{ ...VIEW, yUnit: 'dBm' }, 'Tone level, dBm, 50 Ω (peak-calibrated, window: Rectangular)', 'Tone level, dBm, 50 Ω'],
+      [{ ...VIEW, yUnit: 'asd' }, 'Noise density, dB V/√Hz (ENBW corrected)', 'Noise density, dB V/√Hz'],
+    ];
+    for (const [view, whole, short] of cases) {
+      assert.equal(exportFigureOf(r, view, englishWords, 'auto', L).figure.yLeftLabel, whole);
+      assert.equal(exportFigureOf(r, view, englishWords, 'auto', L, { caption: t }).figure.yLeftLabel, short);
+    }
+    // Every other word is the same, so the rest of the figure is too.
+    const a = exportFigureOf(r, VIEWS[2], englishWords, 'auto', L, { caption: t }).figure;
+    const b = exportFigureOf(r, VIEWS[2], englishWords, 'auto', L).figure;
+    assert.equal(a.yLeftLabel, b.yLeftLabel, 'the Window view’s label');
+    assert.equal(captionedWords(englishWords)('fft.plot.yCzt', { label: 'x' }), englishWords('fft.plot.yCzt', { label: 'x' }));
   });
 });
 

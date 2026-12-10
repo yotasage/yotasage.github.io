@@ -703,7 +703,14 @@ function legendBoxItems(fig: SceneFigure, lg: SceneLegend, out: DisplayItem[]): 
     if (it.marker !== 'none' || lg.scatter) {
       out.push({ k: 'markers', shape: it.marker === 'none' ? 'circle' : it.marker, xy: Float64Array.of(x0 + 9, ry), size: 3, color: it.color });
     }
-    out.push({ k: 'text', text: it.label, x: x0 + 24, y: ry, font, color: theme.fg, align: 'left', baseline: 'middle', maxWidth: box.width - box.padX * 2 - 24 });
+    const maxWidth = box.width - box.padX * 2 - 24;
+    // E51 (FFT E1c-2): an entry wrapped by computeLegendBox draws a text item per line around its row's centre.
+    const lines = box.lines?.[idx];
+    if (!lines) out.push({ k: 'text', text: it.label, x: x0 + 24, y: ry, font, color: theme.fg, align: 'left', baseline: 'middle', maxWidth });
+    else {
+      const lh = box.lineH ?? box.rowH;
+      lines.forEach((text, k) => out.push({ k: 'text', text, x: x0 + 24, y: ry + (k - (lines.length - 1) / 2) * lh, font, color: theme.fg, align: 'left', baseline: 'middle', maxWidth }));
+    }
   });
 }
 

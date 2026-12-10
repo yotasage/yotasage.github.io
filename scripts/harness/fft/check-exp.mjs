@@ -13,7 +13,8 @@
 // - EXP-PDF (findings E29, E30): the IEEE one-column PDF read by pdf.js (pdf-read.mjs): 252 × 180 pt, no text under
 //   8 pt (the title is larger), the text in embedded STIX Two (only the callouts' and badges' monospace in standard
 //   Courier, √ in standard Symbol: not embedded, as the plotter's), every expected Greek letter and unit read back
-//   (f₀, Δ, β, µ, Ω, √, dBFS, Hz), and each axis label read whole (XFAIL E50: a long Y label runs past the page; E51: the legend's squeeze).
+//   (f₀, Δ, β, µ, Ω, √, dBFS, Hz), each axis label read whole with every rotated line inside the page (E50, fixed in
+//   E1c-2: a long Y label on two lines), and no legend text squeezed under 0.9 of its width (E51, fixed in E1c-2).
 // Run alone: `npx tsx check.mjs --only=exp`.
 
 import { mkdirSync, readFileSync, rmSync, statSync, existsSync, writeFileSync } from 'node:fs';
@@ -193,7 +194,8 @@ export async function runExpChecks() {
     ['harm time w', () => result('tone-harm'), { tab: 'time', windowed: true }, ['·', '±']],
   ];
   const cut = [];
-  let squeeze = { s: 1, str: '' };
+  const squeeze = { s: Infinity, str: '', n: 0 };
+  const rest = { s: Infinity, str: '', n: 0 };
   for (const [name, make, over, expect] of pdfCases) {
     await guard('EXP-PDF', name, async () => {
       const fig = figureOf(make, over, { setup: IEEE, caption: name === 'harm caption' });
@@ -212,13 +214,34 @@ export async function runExpChecks() {
       row({ budget: 'EXP-PDF', fixture: `${name}: fonts`, value: pdf.fonts.length, ok: fontOk, detail: `${stix.length} STIX Two faces embedded; standard (not embedded): ${[...new Set(other.map((f) => f.name))].join(', ') || 'none'}` });
       for (const label of [fig.figure.xLabel, fig.figure.yLeftLabel, fig.figure.yRightLabel].filter(Boolean)) {
         const name0 = label.replace(/\s*\[[^\]]*\]\s*$/, '');
-        if (!plain.replace(/\s+/g, ' ').includes(name0.replace(/\s+/g, ' ')) && !spaced.includes(name0)) cut.push(`${name}: "${label}"`);
+        // A label on two lines reads back without the space between them (pdf.js joins the lines' items), and a √ in
+        // the Symbol font is an item of its own: compared without spaces too (E1c-2).
+        const bare = (t) => t.replace(/\s+/g, '');
+        if (!plain.replace(/\s+/g, ' ').includes(name0.replace(/\s+/g, ' ')) && !spaced.includes(name0) && !bare(plain).includes(bare(name0))) cut.push(`${name}: "${label}"`);
       }
-      for (const it of pdf.items) if (it.hScale < squeeze.s) squeeze = { s: it.hScale, str: `${name}: "${it.str}"` };
+      // E50 (E1c-2): every rotated text (the Y labels, on one line or two) inside the page, its glyphs' box from
+      // 0.25 em under the baseline to 0.8 em over it, and none cut with "…".
+      for (const it of pdf.items.filter((i) => Math.abs(i.dy) > 0.5)) {
+        const ux = -it.dy;
+        const uy = it.dx;
+        const ends = [[it.x, it.y], [it.x + it.dx * it.width, it.y + it.dy * it.width]];
+        const box = ends.flatMap(([x, y]) => [[x + ux * 0.8 * it.size, y + uy * 0.8 * it.size], [x - ux * 0.25 * it.size, y - uy * 0.25 * it.size]]);
+        const out = box.some(([x, y]) => x < -0.5 || y < -0.5 || x > pdf.w + 0.5 || y > pdf.h + 0.5);
+        if (out || it.str.includes('…')) cut.push(`${name}: "${it.str}" ${out ? 'past the page' : 'cut with …'}`);
+      }
+      // E51 (E1c-2): the legend's entries (any text of a visible trace's label) against everything else.
+      const names = fig.traces.filter((t) => t.config.visible).map((t) => t.config.label);
+      for (const it of pdf.items) {
+        const entry = it.str.trim().length > 1 && names.some((l) => l.includes(it.str.trim()));
+        const into = entry ? squeeze : rest;
+        into.n++;
+        if (it.hScale < into.s) Object.assign(into, { s: it.hScale, str: `${name}: "${it.str}"` });
+      }
     });
   }
-  row({ budget: 'EXP-PDF', fixture: 'IEEE axis labels whole', value: cut.length, truth: 0, ok: cut.length === 0, xfail: 'E50', detail: cut.length ? `run past the page: ${cut.join('; ')}` : 'every axis label read whole' });
-  // The plotter fits a legend entry into the legend box (displayPlot.ts `maxWidth`) and the title into the figure by
-  // squeezing it with Tz: at IEEE one column a long entry is squeezed well past a condensed face (E51).
-  row({ budget: 'EXP-PDF', fixture: 'IEEE squeezed text', value: squeeze.s, truth: 0.75, ok: squeeze.s >= 0.75, xfail: 'E51', detail: `the narrowest text's width over its height (1: not squeezed): ${squeeze.str || 'none'}` });
+  row({ budget: 'EXP-PDF', fixture: 'IEEE axis labels whole', value: cut.length, truth: 0, ok: cut.length === 0, detail: cut.length ? `cut or past the page: ${cut.join('; ')}` : 'every axis label read whole, every rotated line inside the page and none cut with "…" (E50)' });
+  // E51 (E1c-2): the legend's box grows to the plot's width less 20 and a longer entry wraps onto more rows
+  // (lib/plotter/interaction.ts computeLegendBox), so its `maxWidth` squeezes by at most about 10 %. Other text (a
+  // long title) is the plotter's title rule, listed for reference.
+  row({ budget: 'EXP-PDF', fixture: 'IEEE legend squeeze', value: squeeze.s, truth: 0.9, ok: squeeze.n > 0 && squeeze.s >= 0.9, detail: `the narrowest of ${squeeze.n} legend texts, its width over its natural width (1: not squeezed): ${squeeze.str}; the narrowest of ${rest.n} other texts ${rest.s.toFixed(2)} ${rest.str}` });
 }

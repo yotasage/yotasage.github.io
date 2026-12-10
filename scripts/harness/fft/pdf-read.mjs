@@ -7,7 +7,7 @@
 
 /**
  * @param {Uint8Array} bytes the PDF
- * @returns {Promise<{ w: number, h: number, items: Array<{ str: string, size: number, hScale: number, font: string }>, text: string, fonts: Array<{ id: string, name: string, embedded: boolean }> }>}
+ * @returns {Promise<{ w: number, h: number, items: Array<{ str: string, size: number, hScale: number, font: string, x: number, y: number, width: number, dx: number, dy: number }>, text: string, fonts: Array<{ id: string, name: string, embedded: boolean }> }>}
  */
 export async function readPdf(bytes) {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
@@ -20,7 +20,10 @@ export async function readPdf(bytes) {
     const items = content.items.filter((it) => typeof it.str === 'string' && it.str.trim()).map((it) => {
       const t = it.transform;
       const size = Math.hypot(t[2], t[3]);
-      return { str: it.str, size, hScale: size > 0 ? Math.hypot(t[0], t[1]) / size : 1, font: it.fontName };
+      // E1c-2: where the text starts (x, y in points from the page's lower left), its advance along the baseline
+      // (`width` in points) and its baseline's direction (unit vector), so a check can tell it lies inside the page.
+      const len = Math.hypot(t[0], t[1]) || 1;
+      return { str: it.str, size, hScale: size > 0 ? Math.hypot(t[0], t[1]) / size : 1, font: it.fontName, x: t[4] - x0, y: t[5] - y0, width: it.width, dx: t[0] / len, dy: t[1] / len };
     });
     const ops = await pg.getOperatorList();
     const ids = new Set();

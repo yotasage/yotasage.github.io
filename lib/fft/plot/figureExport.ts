@@ -75,10 +75,22 @@ export function exportFigureOf(result: AnalysisResult, view: FftView, words: Fig
   // caption and `room` units less high its plot area is the one drawn with the caption at the full height.
   const caption = extras.caption ? captionText(result, view, extras.caption) : undefined;
   const room = captionLayout(caption, textSize !== undefined ? textSize + 0.5 : undefined, widthU, heightU)?.room ?? 0;
-  const s = sceneFigure(result, view, words, widthU, heightU - room, look, null, textSize !== undefined ? { textSize } : undefined);
+  // E1c-2 (E50): with the caption the spectrum's Y label leaves out its parenthetical (the calibration and window, or
+  // the ENBW), which the caption says; without it the label stays whole and the plotter fits it on two lines.
+  const s = sceneFigure(result, view, caption ? captionedWords(words) : words, widthU, heightU - room, look, null, textSize !== undefined ? { textSize } : undefined);
   const legendOffset = legendClearOfNotes(s);
   return { traces: s.traces, figure: { ...s.figure, aspectRatio: widthU / heightU, ...(legendOffset ? { legendOffset } : {}), ...(caption ? { caption } : {}) }, cursors: s.cursors, layout };
 }
+
+/** E1c-2: the spectrum's Y label words without their parenthetical, for a figure drawn with the caption. */
+const CAPTIONED: Partial<Record<Parameters<FigureWords>[0], Parameters<FigureWords>[0]>> = {
+  'fft.plot.yTone': 'fft.plot.yToneShort',
+  'fft.plot.yBin': 'fft.plot.yBinShort',
+  'fft.plot.yDensity': 'fft.plot.yDensityShort',
+};
+
+/** `words` with the spectrum's Y labels short (E1c-2, E50: the caption carries what they leave out). */
+export const captionedWords = (words: FigureWords): FigureWords => (key, params) => words(CAPTIONED[key] ?? key, params);
 
 /**
  * U7g (BL327): the exported legend's place by the page's rule (U7b, BL313; components/Fft/PlotLegend.tsx `home`): in

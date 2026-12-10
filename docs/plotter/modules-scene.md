@@ -38,7 +38,10 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   `SceneFigure.textFloor`, a preset's text size, which figure.ts also measures at with `flooredMeasure`): background, title,
   per lane the axes background, minor and major grid, the day marks (O4b: `SceneFigure.dayMarks`, dashed lines in every time
   lane, the weekday and date on the first), the lane's content, spines (despine), Y ticks, tick labels and
-  rotated axis labels (left and right), X ticks and label on the lane that carries them, then the legend and the
+  rotated axis labels (left and right; FFT E1c-2: a label longer than its room, the lane to halfway into the gaps to
+  the labelled lanes beside it or the page's edge, is two rotated lines at the same font by `yLabelLines`, the second
+  a line pitch inwards and both moved out when it would meet the tick labels; a label within `labelBound` is not
+  measured, so the canvas records what it did), X ticks and label on the lane that carries them, then the legend and the
   hovered trace, then with `overlay` the overlay's items (displayOverlay.ts); grid, spines and ticks snapped to device
   pixels with `deviceWidth`/`snapLine` (U4a).
 - [displayPlot.ts](../../lib/plotter/scene/displayPlot.ts): the lanes' contents (from render/analog.ts, digital.ts,
@@ -50,8 +53,8 @@ data worker, the page's fallback) and per export (the SVG since E2a, the PDF and
   `XYReducer` (one point per newly occupied device pixel, F13), or fills, the series of every mode at one column per
   device pixel and the fit with residuals; then the decoder pills in their own clip), digital lanes (tint, divider,
   name, one clip per lane with the bit line or the bus hexagons and values), the mini FFT inset (grid, spectrum line and
-  area, badge, ticks, rotated label); `legendItems` (card with shadow, border, lane separators, entries; outside-top
-  row), `hoveredItems`. Stems after the first are 1.4 wide, as the engine's markers left them (kept for no visible change).
+  area, badge, ticks, rotated label); `legendItems` (card with shadow, border, lane separators, entries, an entry
+  wrapped by `computeLegendBox` a text item per line around its row's centre, FFT E1c-2; outside-top row), `hoveredItems`. Stems after the first are 1.4 wide, as the engine's markers left them (kept for no visible change).
 - [canvas.ts](../../lib/plotter/scene/canvas.ts): `drawDisplayList(ctx, list)` (assigns state only when it changes,
   the known state saved and restored with the context, so a font is parsed once per run of labels), `canvasHasImages(ctx)`
   (the one scratch canvas of the eye's raster), `drawDisplayListSteps(ctx, list)` (E2d: one item per step, clip groups kept open across steps; the PNG export and preview in the worker).

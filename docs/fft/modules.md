@@ -345,7 +345,8 @@ U2a-3b removed the old engine (`engine.ts`, `windowSpecs.ts`, `exporters.ts`' fi
   `exportFigureOf(result, view, words, theme, layout?, extras?)` (`sceneFigure` at the layout's units, Default 960 × 720, with
   its `textSize`; U7g `legendClearOfNotes`, test `exportLegend.test.ts`; E1b: `extras.caption` (`FigureExtras`, the
   caption's `Words`) sets `FigureConfig.caption` to `captionText`, and the scene is laid out the caption's room
-  (lib/plotter/scene/caption.ts `captionLayout`) less high, so its plot area is the one drawn with the caption), `figureExportOpts(fig, setup?)`,
+  (lib/plotter/scene/caption.ts `captionLayout`) less high, so its plot area is the one drawn with the caption; E1c-2:
+  with it `captionedWords`, the short Y labels), `figureExportOpts(fig, setup?)`,
   `figureFileSteps(fig, fmt, base, setup?)` (`exportJob`: PNG, SVG, PDF, TikZ, `_matplotlib.zip`, `_bundle.zip`),
   `figurePreviewSteps(fig, setup, scale)`, `runSliced(steps, 8)`, `exportFigureFile(…, base, setup?)`. Test
   `figureExport.test.ts`; E1c: `parity.test.ts`, the FFT parity matrix ([notes-E1c.md](notes-E1c.md)).

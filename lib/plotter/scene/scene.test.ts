@@ -9,7 +9,7 @@ import { type RenderFixture, renderFixtures } from '../render/renderFixtures';
 import { traceSeries } from '../traceData';
 import type { FigureConfig } from '../types';
 import { drawDisplayList } from './canvas';
-import { type DLClip, type DLPath, type DLRect, type DLText, type DisplayItem, toDisplayList, walkItems } from './display';
+import { type DLClip, type DLPath, type DLRect, type DLText, type DisplayItem, toDisplayList, walkItems, yLabelLines } from './display';
 import type { DLRoundRect as DLRoundRectT } from './list';
 import { captionLayout, captionWidth, wrapCaption } from './caption';
 import type { SceneFigure } from './figure';
@@ -306,4 +306,89 @@ test('caption (FFT E1b): the display list draws its lines under the X label, whi
   assert.ok(labelOf(plain) && labelOf(fig));
   assert.ok(Math.abs(labelOf(plain).y - c.room - labelOf(fig).y) < 1e-9, 'the X label moves up by the room');
   assert.ok(labelOf(fig).y < c.y, 'above the caption');
+});
+
+/** A fixture's scene at `width` × `height` with its traces' labels changed (`label(i, old)`). */
+function sceneAt(name: string, width: number, height: number, patch: Partial<FigureConfig>, label?: (i: number, old: string) => string): SceneFigure {
+  const fx = FIXTURES.get(name)!;
+  const traces = label ? fx.traces.map((t, i) => ({ ...t, config: { ...t.config, label: label(i, t.config.label) } })) : fx.traces;
+  const ctx = createRecordingContext([], undefined, fx.scale);
+  return canvasFigure(ctx, traces, { ...fx.figure, ...patch }, width, height, { isSiteDark: fx.isSiteDark, transparentBg: fx.transparentBg, cursors: fx.cursors });
+}
+
+/** The recording context's measure: 0.6 em a character. */
+const width06 = (t: DLText) => 0.6 * t.font.size * [...t.text].length;
+
+test('Y label (FFT E1c-2, E50): a label longer than the figure at IEEE one column is two rotated lines inside the page', () => {
+  const label = 'Tone level, dBFS (peak-calibrated, window: Kaiser β 14)';
+  // IEEE one column: 252 × 180 pt at 0.727 pt per unit; the label at 9.5 units in the recording's 0.6 em a character
+  // is about as long as STIX Two sets it at the preset's 11 (8 pt).
+  const fig = sceneAt('line', 346.5, 247.5, { yLeftLabel: label, fontSize: 9 });
+  const rotated = items(fig).filter((i): i is DLText => i.k === 'text' && i.rotate !== undefined);
+  assert.equal(rotated.length, 2, rotated.map((t) => t.text).join(' | '));
+  assert.equal(rotated.map((t) => t.text).join(' '), label, 'every word, in order, none cut');
+  const s = fig.subplots[0];
+  for (const t of rotated) {
+    assert.equal(t.font, fig.fonts.label, 'the label\'s font');
+    assert.equal(t.y, s.y + s.height / 2, 'centred on the lane');
+    const half = width06(t) / 2;
+    assert.ok(t.y - half >= 0 && t.y + half <= fig.height, `"${t.text}" inside the page: ${t.y - half} to ${t.y + half} of ${fig.height}`);
+    assert.ok(t.x - t.font.size * 0.6 >= 0, `"${t.text}" right of the page's edge`);
+    assert.ok(t.maxWidth === undefined || width06(t) <= t.maxWidth, 'not condensed');
+  }
+  assert.ok(rotated[1].x - rotated[0].x >= fig.fonts.label.size, 'side by side, the second inwards');
+  const ticks = items(fig).filter((i): i is DLText => i.k === 'text' && i.align === 'right' && i.x === s.x - 8);
+  const tickLeft = Math.min(...ticks.map((t) => t.x - width06(t)));
+  assert.ok(rotated[1].x + fig.fonts.label.size * 0.6 <= tickLeft, 'clear of the tick labels');
+  // At the same size a short label stays one item, as it was; so does the long one in a tall figure.
+  const short = items(sceneAt('line', 346.5, 247.5, { yLeftLabel: 'Tone level, dBFS', fontSize: 9 })).filter((i): i is DLText => i.k === 'text' && i.rotate !== undefined);
+  assert.deepEqual(short.map((t) => [t.text, t.maxWidth]), [['Tone level, dBFS', undefined]]);
+  const tall = items(sceneAt('line', 900, 700, { yLeftLabel: label })).filter((i): i is DLText => i.k === 'text' && i.rotate !== undefined);
+  assert.deepEqual(tall.map((t) => t.text), [label]);
+});
+
+test('Y label (E50): yLabelLines breaks where the longer line is shortest, past the lane only within the page, and cuts last', () => {
+  const m = (t: string) => t.length * 6;
+  assert.deepEqual(yLabelLines('Voltage [V]', 100, m), ['Voltage [V]']);
+  assert.deepEqual(yLabelLines('aaaa bbbb cccc dddd', 70, m), ['aaaa bbbb', 'cccc dddd']);
+  // Both lines over the lane but within `most`: the balanced break still.
+  assert.deepEqual(yLabelLines('aaaaaaaa bbbbbbbbbbbb ccc', 60, m, 120), ['aaaaaaaa', 'bbbbbbbbbbbb ccc']);
+  // No break fits: the longest first line, the rest cut with "…" to `most`.
+  const cut = yLabelLines('aaaa bbbb cccc dddd eeee ffff gggg', 40, m, 60);
+  assert.equal(cut[0], 'aaaa bbbb');
+  assert.ok(cut[1].endsWith('…') && m(cut[1]) <= 60, cut[1]);
+  // Braces (sub- and superscripts) are never split.
+  assert.deepEqual(yLabelLines('x_{a b} yyyyyyyyy', 60, m), ['x_{a b}', 'yyyyyyyyy']);
+});
+
+test('legend (FFT E1c-2, E51): a long entry grows the box, then wraps onto more rows; short entries keep their box', () => {
+  const W = 346.5;
+  const H = 247.5;
+  const plain = sceneAt('line', W, H, { fontSize: 11.5 });
+  const long = 'Window at f0, 4-term Blackman–Harris (compare, sidelobe −92.0 dB, ENBW 2.004 bins)';
+  const fig = sceneAt('line', W, H, { fontSize: 11.5 }, (i, old) => (i === 1 ? long : old));
+  const box = fig.legend!.box;
+  const sub = fig.subplots[0];
+  assert.equal(plain.legend!.box.lines, undefined, 'no lines without a wrapped entry');
+  assert.equal('lines' in plain.legend!.box, false);
+  assert.ok(box.width <= sub.width - 20 + 1e-9 && box.width > sub.width * 0.54, `${box.width} of ${sub.width}`);
+  const lines = box.lines![1]!;
+  assert.ok(lines.length >= 2 && lines.join(' ') === long, lines.join(' | '));
+  assert.equal(box.lines![0], undefined, 'a short entry stays one line');
+  const drawn = items(fig).filter((i): i is DLText => i.k === 'text' && lines.includes(i.text));
+  assert.deepEqual(drawn.map((t) => t.text), lines);
+  for (const t of drawn) assert.ok(width06(t) * 0.9 <= t.maxWidth!, `"${t.text}" squeezed to ${(t.maxWidth! / width06(t)).toFixed(2)}`);
+  assert.ok(Math.abs(drawn[1].y - drawn[0].y - box.lineH!) < 1e-9, 'a line pitch apart');
+  const p = plain.legend!.box;
+  assert.equal(box.itemY[0], p.itemY[0], 'the rows above stay');
+  assert.equal(box.itemY[1] - box.itemY[0], p.itemY[1] - p.itemY[0] + ((lines.length - 1) * box.lineH!) / 2, 'the wrapped row is taller by its lines');
+  assert.equal(box.height, plain.legend!.box.height + (lines.length - 1) * box.lineH!);
+  // An entry the bigger box holds grows it without wrapping.
+  const mid = sceneAt('line', W, H, { fontSize: 11.5 }, (i, old) => (i === 1 ? 'Window at f0 (Rectangular)' : old)).legend!.box;
+  assert.equal(mid.lines, undefined);
+  assert.ok(mid.width > sub.width * 0.54 && mid.width <= sub.width - 20);
+  // The line figure's own legend is the one it always was: the box from the same rule as before.
+  const fx = sceneOf('line').legend!.box;
+  assert.equal(fx.lines, undefined);
+  assert.ok(fx.width <= sceneOf('line').subplots[0].width * 0.54 + 1e-9);
 });
