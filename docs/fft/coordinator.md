@@ -368,3 +368,11 @@ spectrum's Y label leaves out its parenthetical.
 - 2026-12-10: INL (relayed by `-28`): `-9b` commits a change to the shared lib/plotter/ticks.ts on `main` (an `exp10`
   table of exact literals for 14 `Math.pow(10, …)`, for Node 22 in CI; bit-identical on Node 26). fft never changed
   ticks.ts: it merges cleanly; rerun the FFT's figure checks after merging `main`. `-9b` sends FFT agreements to `-49`.
+- 2026-12-10: **E2 research** `4839bc4c` ([notes-E2-research.md](notes-E2-research.md)): E2 split into E2a (model and
+  text writers, engine), E2b (report PDF and HTML, engine), E2c-1 (Data group on the new writers, page), E2c-2 (the
+  report in the dialog, page); its §7's 14 defaults taken, none for the owner. ~170k tokens.
+- 2026-12-10: **E2a** done (`72d277f8`, [notes-E2a.md](notes-E2a.md)): lib/fft/export/reportModel.ts and resultsText.ts
+  (CSV long form and JSON schema 2 with shown and raw values, LaTeX, Markdown, Compare CSV and LaTeX), `texRich` and
+  `mdText`, check group `report` (A-EXPORT on 33 fixtures × EN and NB plus a hostile name, read back by format; 34 LaTeX
+  documents compile). **Coordinator at 15 % CPU:** npm test 1229 pass, check 713 PASS 0 FAIL **0 XFAIL**. ~256k tokens.
+  Next **E2b**.
