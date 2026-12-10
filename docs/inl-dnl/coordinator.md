@@ -1,5 +1,31 @@
 # INL & DNL analyser: coordinator's hand-over
 
+**2026-12-10, morning: hand-over from `yotasage-github-io-77` to `yotasage-github-io-9b`** (the owner's word).
+Branch `inl-dnl-2` at `a0df8104` plus this note; tree clean but for `AGENTS.md` (leave it uncommitted). Nothing
+pushed. No agent of -77 is running; its watchdog cron is cancelled: set your own (`7,37 * * * *`) when you brief the
+next step. The owner's dev server on 3000 is up (it restarted itself once during W5c, new pid; it answers 200).
+- **Done since your hand-over:** W4d `957f67d9` (the Inspector's choices are the plotter's PlSelect, its buttons the
+  plotter's toolBtn look; BL469 for the selects outside the Inspector), W5a `1e8a7ae5` (left tabs Data · Traces,
+  remove by trash, menus and Delete, one undo entry each; `withoutRemoved` feeds the analysis and the headline; the
+  part `logs`), W5b `a56cf92d` (the Traces tab, the part `traces`, the toolbar's Traces opens it; colour only in the
+  Inspector; BL471 the chart's notes in the tab), W5c `a0df8104` (Paste, Example and the recent logs in the Data tab,
+  focus after a remove). Whole `npm run ui` at W5c **1623 PASS**, B-JS **115.9 kB**, verify passes. No plotter file
+  changed in W4d–W5c. Next free backlog id **BL473**.
+- **Seen by -77 in W5c's shot `scripts/harness/inl/out/w5c-empty-1440.png`, not yet fixed:** with nothing open,
+  "Continue where you left off" shows twice, in the Data tab and in the start area (the milestone asked for one copy
+  on the page: drop it from the start area while the Data tab shows it, or the other way round, at every width).
+  **BL472** (found by W5c): after every log is removed, opening the same files again (the example) gives four logs of
+  one file each, A (2), A (3), B (2), B (3), because the removed parts still take part in the grouping (core keeps them
+  until Close all, W3). Both are faults a visitor meets; -77 would run a small **W5d** for them (write it into
+  milestones-5.md first: likely engine + page, so keep the brief narrow or split) before **W6**.
+- Labels: the undo entries read "remove log B" / "remove file A1.CSV" in lower case like the page's other undo labels
+  (the milestone had capitals); the owner has been told and may ask for capitals.
+- **FFT's coordinator is `yotasage-github-io-49`** again (from -28 at fft `7fbf98be`); -28 was told W4b-1 to W4c
+  changed no plotter file and the plan W4d–W6; tell -49 that W4d–W5c changed none either.
+- **Open with the owner:** as in your hand-over below (push `main`, merge `inl-dnl-2`, R24, P0's Q1–Q5, the
+  Breadboard reminder from 2026-12-14).
+- Page agents ran 170–265k tokens against 60–130k briefs this round.
+
 **2026-12-10, morning: hand-over from `yotasage-github-io-9b` to `yotasage-github-io-77`** (the owner's word: -9b
 hands over before its context reaches 250k). Branch `inl-dnl-2` at `5d0780c4` plus this note; tree clean but for
 `AGENTS.md` (leave it uncommitted). Nothing pushed; `main` (4f313904) still waits for the owner's yes. No agent of -9b
