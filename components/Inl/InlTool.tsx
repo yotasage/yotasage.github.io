@@ -22,11 +22,11 @@
  * W4b-2 (D64): the Inspector is the part `inspector` (inspectorPart.tsx), asked for by the tab and at once by an opening.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { InspectorFrame } from '../Plotter/inspector/Frame';
 import { useI18n } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem, MenuSeparator } from '../Plotter/ToolbarMenu';
-import { IconFolderOpen, IconHelpCircle, IconPanelLeft, IconPanelRight, IconRedo, IconUndo, IconX } from './InlIcons';
+import { IconDownload, IconFolderOpen, IconHelpCircle, IconPanelLeft, IconPanelRight, IconRedo, IconUndo, IconX } from './InlIcons';
 import tb from '../../styles/PlotterToolbar.module.css';
 import s from '../../styles/InlShell.module.css';
 import type InlDockComponent from './InlDock';
@@ -36,9 +36,9 @@ import { INSPECTOR, InspectorPart } from './inspectorPart';
 import { LOOK } from './lookPart';
 import InlTitleBar from './InlTitleBar';
 import InlWait from './InlWait';
-import ExportMenu from './ExportMenu';
+import { SessionBits, SessionItems } from './FileSession';
 import type KeyMapComponent from './KeyMap';
-import FigureButton, { FigExportHost } from './FigureButton';
+import FigureButton from './FigureButton';
 import { part, PartLoading, prefetchParts, usePart } from './lazyPart';
 import ViewTools, { ViewHint } from './ViewTools';
 import { SweepShow } from './ChartStrip';
@@ -68,7 +68,8 @@ import RecentLogs from './RecentLogs';
 import { useInlMemory } from './useInlMemory';
 import { pickPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { aheadWords } from './ClockChip';
-import { RIGHT_TABS, useInlLayout, type InlPane, type RightTab, type SplitterProps } from './useInlLayout';
+import { RIGHT_TABS, useInlLayout, type InlPane, type RightTab } from './useInlLayout';
+import { SheetHead, Splitter } from './ShellParts';
 import { useInlSession, type InlSession, type OpenedListener } from './useInlSession';
 import { laneMetas } from './overviewLanes';
 import { inlWarnings, type InlPick, type InlWarning, type OverviewFocus } from './warnings';
@@ -78,33 +79,6 @@ import ps from '../../styles/InlPanels.module.css';
 
 const NO_LOOKS: Readonly<Record<string, KindLook>> = Object.freeze({});
 const NO_NOTES: Readonly<Record<string, readonly PlotNote[]>> = Object.freeze({});
-
-function Splitter({ label, props, hidden }: { label: string; props: SplitterProps; hidden?: boolean }) {
-  return <div {...props} className={s.splitter} aria-label={label} title={label} data-hidden={hidden ? '' : undefined} data-testid={`inl-splitter-${props['data-pane']}`} />;
-}
-
-function SheetHead({ title, tabs, onClose, onSwipe }: { title: string; tabs?: ReactNode; onClose(): void; onSwipe(dy: number): void }) {
-  const { t } = useI18n();
-  const start = useRef<number | null>(null);
-  return (
-    <div
-      className={s.sheetHead}
-      onPointerDown={(e: ReactPointerEvent<HTMLDivElement>) => {
-        start.current = e.clientY;
-      }}
-      onPointerUp={(e) => {
-        if (start.current !== null && Math.abs(e.clientY - start.current) > 8) onSwipe(e.clientY - start.current);
-        start.current = null;
-      }}
-    >
-      <span className={s.sheetGrip} aria-hidden="true" />
-      {tabs ?? <h2 className={s.sheetTitle}>{title}</h2>}
-      <button type="button" className={s.sheetBtn} onClick={onClose} aria-label={t('inl.shell.close', { what: title })}>
-        <IconX />
-      </button>
-    </div>
-  );
-}
 
 // V6d (B-JS): the key map loads on its first opening; its wait is on the status line (lazyPart.tsx).
 // @ts-expect-error TS2835: TypeScript wants a file extension in import(), which Turbopack does not resolve (CLAUDE.md).
@@ -435,11 +409,13 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     </button>
   );
   const sweepProps = { on: sweepOn, tab: sweepTab, onLeave: () => setSweep(false) };
+  // E6 (D93): the toolbar's Export and the chart's export button open the Export tab.
+  const openExport = () => theory.select('export');
   // W1 (D57): the view tools and the chart's export, once in the toolbar row (a phone's second line), the export's
   // slot from the tab shown: the Sweep's, a chart's or the ADC box's.
   const viewTools = (
     <ViewTools>
-      <FigureButton slot={sweepOn ? 'overview' : adcOn ? 'adc' : 'chart'} testId={sweepOn ? 'inl-sweep-export' : adcOn ? 'inl-adc-export' : 'inl-chart-export'} />
+      <FigureButton slot={sweepOn ? 'overview' : adcOn ? 'adc' : 'chart'} testId={sweepOn ? 'inl-sweep-export' : adcOn ? 'inl-adc-export' : 'inl-chart-export'} onOpen={openExport} />
     </ViewTools>
   );
   // A headline tile's press: the Results tab (HeadlineStrip flashes its row).
@@ -460,7 +436,6 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
     >
       <InlTitleBar sessionName={sessionName(x)} ws={theory.ws} onWs={theory.select} />
       <KeyMapPart open={keysOpen} onClose={() => setKeysOpen(false)} />
-      <FigExportHost />
       <div className={s.below}>
         <div className={s.work} id="inl-ws-panel-analyser" role="tabpanel" aria-labelledby="inl-ws-tab-analyser" inert={theory.ws !== 'analyser'} data-off={theory.ws !== 'analyser' ? '' : undefined} data-testid="inl-analyser">
           {noteOpen && !(fullscreen && !empty) && (
@@ -478,7 +453,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
             </div>
           )}
           {/* W1 (D57): the plotter's toolbar (PlotStageToolbar.tsx's wrap, bar, groups and end, PlotterToolbar.module.css):
-              [◧] | File ▾ Export ▾ | View | Tools | Traces export | source ······ | Undo Redo ? headline [◨]. */}
+              [◧] | File ▾ Export | View | Tools | Traces export | source ······ | Undo Redo ? headline [◨]. */}
           <div className={s.toolbarRow} role="toolbar" aria-label={t('inl.shell.toolbar')} data-testid="inl-toolbar">
             <div className={tb.wrap}>
               <div className={tb.bar}>
@@ -494,8 +469,13 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                     <MenuItem onSelect={x.openExample} testId="inl-menu-example">{t('inl.open.example')}</MenuItem>
                     <MenuSeparator />
                     <MenuItem onSelect={x.closeAll} disabled={empty} testId="inl-menu-close">{t('inl.open.closeAll')}</MenuItem>
+                    <SessionItems x={x} view={{ source: viewSource, pick: pick?.code ?? null }} setMsg={ses.setMsg} />
                   </ToolbarMenu>
-                  <ExportMenu x={x} sources={sources} source={source} adc={adcShown} adcAll={adcAll} view={{ source: viewSource, pick: pick?.code ?? null }} msg={ses.msg} setMsg={ses.setMsg} openSession={(f, o) => void ses.openSession(f, o)} phone={phone} />
+                  <button type="button" className={tb.btn} onClick={openExport} aria-label={t('inl.exp.menu')} title={t('inl.exp.openTitle')} aria-keyshortcuts="Control+E" data-testid="inl-export-open">
+                    <IconDownload />
+                    {!phone && <span className={tb.wideText}>{t('inl.exp.menu')}</span>}
+                  </button>
+                  <SessionBits x={x} msg={ses.msg} setMsg={ses.setMsg} openSession={(f, o) => void ses.openSession(f, o)} />
                 </div>
                 {!phone && viewTools}
                 {sources.length + adcAll.length >= 2 && viewSource !== null && (
@@ -686,7 +666,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
           )}
         </div>
         <TheoryTab tab={theory} references={references} />
-        <ExportTab tab={theory} hold={exportHold} x={x} sources={sources} adcAll={adcAll} shown={{ source: viewSource, sweep: sweepOn, adc: adcOn }} references={references} />
+        <ExportTab tab={theory} hold={exportHold} x={x} sources={sources} adcAll={adcAll} shown={{ source: viewSource, sweep: sweepOn, adc: adcOn, pick: pick?.code ?? null }} references={references} />
       </div>
       <input
         ref={fileRef}

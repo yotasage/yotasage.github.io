@@ -348,11 +348,11 @@ export async function areaTheory(browser, base, flags, h) {
 
   // The session file: saved on the analyser it has no workspace and, opened, keeps the analyser; saved again it is the
   // same but its time. A file with `workspace` opens the tab at its topic with the heading focused.
-  const s1 = await grab(page, '[data-testid=inl-exp-session-save]');
+  const s1 = await grab(page, '[data-testid=inl-menu-session-save]');
   await page.setInputFiles('[data-testid=inl-session-input]', { name: s1.name, mimeType: 'application/json', buffer: s1.bytes });
   await page.waitForTimeout(800);
   const s1ws = await page.evaluate(state);
-  const s2 = await grab(page, '[data-testid=inl-exp-session-save]');
+  const s2 = await grab(page, '[data-testid=inl-menu-session-save]');
   const noTime = (d) => text(d).replace(/"saved": "[^"]*"/, '');
   ok(!text(s1).includes('"workspace"') && !s1ws.view && noTime(s1) === noTime(s2), 'a session saved on the analyser has no workspace, opens on the analyser and is saved again byte for byte (but its time)', `${s1.bytes.length} B and ${s2.bytes.length} B`);
   const withWs = { ...JSON.parse(text(s1)), workspace: 'theory', theoryTopic: 'allan' };

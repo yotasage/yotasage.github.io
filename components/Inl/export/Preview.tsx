@@ -150,7 +150,7 @@ export default function Preview({ figure, look, env, zoom, others, onSource, onB
           const clear = look.background === 'none' ? { bg: 'rgba(0,0,0,0)', plot: 'rgba(0,0,0,0)' } : {};
           const theme: ChartTheme = { ...LIGHT_THEME, sans: set.css, mono: set.css, ...clear };
           let src: FigureSource;
-          if ('make' in made) src = lookSource(made.make, figure, look, made.size, legendMeasure(theme), legendMore(), { notes: figure.notes as readonly InlNote[], seen: (b) => live() && onBuilt(b) });
+          if ('make' in made) src = lookSource(made.make, figure, look, made.size, legendMeasure(theme), legendMore(), { notes: figure.notes as readonly InlNote[], noteOpts: made.notes, seen: (b) => live() && onBuilt(b) });
           else {
             onBuilt(null);
             const plain = made.build;

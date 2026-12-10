@@ -236,7 +236,7 @@ export async function exportSettingsChecks(browser, base, h) {
   const palette = 'okabe-ito';
   await page.click('[data-testid=inl-ws-analyser]');
   await page.waitForTimeout(200);
-  const ses = await grab(page, '[data-testid=inl-exp-session-save]');
+  const ses = await grab(page, '[data-testid=inl-menu-session-save]');
   const json = JSON.parse(text(ses));
   const ex = json.export ?? {};
   ok(ex.v === 1 && ex.figures?.length === rows.split(',').length && ex.presets?.some((p) => p.name === 'My thesis') && ex.look?.palette === palette, 'the session file holds the Export tab: its figures, look and saved presets', JSON.stringify({ v: ex.v, figures: ex.figures?.length, presets: ex.presets?.map((p) => p.name), palette: ex.look?.palette }));

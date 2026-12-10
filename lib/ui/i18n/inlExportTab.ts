@@ -25,6 +25,8 @@ export const en = {
   'inl.xt.ownSize': 'Own size',
   'inl.xt.removeKey': 'Delete removes the chosen figure',
   'inl.xt.data': 'Data and documents',
+  'inl.xt.likeShown': '{name} is already in the list, so it is chosen.',
+  'inl.xt.replaceShown': 'Replace with the Analyser’s view',
   'inl.xt.fit': 'Fit',
   'inl.xt.full': '100 %',
   'inl.xt.zoom': 'Preview size',

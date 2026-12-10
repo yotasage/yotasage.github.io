@@ -7,9 +7,10 @@
 // wait at all. P2: the notes' part (`notes`, status line only) is asked for when Text is chosen from Notes ▾; a click
 // while it loads places nothing, the tool stays chosen and the first click after it arrives places the text box. B-JS
 // itself is area bjs (check-bjs.mjs, run by ui.mjs after its build). Called by ui.mjs with its helpers.
-// P6c-1: the Export menu's items (part `exportMenu`) show their wait in the open menu, then take the focus; a look kept
-// from an earlier visit (DNL's bars at 40 % opacity) is drawn in its colour alone while the part `lookDraw` loads, with
-// "Loading the trace looks…" on the status line, and in its look once it is there.
+// P6c-1: a look kept from an earlier visit (DNL's bars at 40 % opacity) is drawn in its colour alone while the part
+// `lookDraw` loads, with "Loading the trace looks…" on the status line, and in its look once it is there.
+// E6: the Export tab (part `exportTab`; the Export menu's and the figure dialog's parts are gone) shows its wait in its
+// place and on the status line, then the tab.
 // W5b: the Traces tab's rows (part `traces`) show their wait in the tab and on the status line, then the rows.
 import { chartTab } from './ui-strip.mjs';
 import { waitBox } from './ui-compare.mjs';
@@ -139,40 +140,23 @@ export async function areaParts(browser, base, flags, h) {
     }, null, { timeout: 3000 }).then(() => true, () => false);
     ok(placed && kept, 'parts: the first click after the part arrives places the text box with the tool still chosen');
 
-    // P6c-1: the Export menu's items, loaded when the menu first opens; their wait in the menu, then the first item focused.
-    // The new note's popover asks for the colours (part colour) first: its wait goes before the menu opens.
+    // E6 (the Export menu's items and the figure dialog, and their parts, are gone): the Export tab
+    // (part exportTab), asked for when the toolbar's Export opens it: nothing in its place under 150 ms, then "Loading
+    // the Export tab…" there and on the status line, then the tab, the wait gone; back to the Analyser.
+    // The new note's popover asks for the colours (part colour) first: its wait goes before the tab opens.
     await page.waitForTimeout(300);
     await page.waitForFunction(() => { const w = document.querySelector('[data-testid=inl-wait]'); return !(w && w.dataset.kind === 'part' && w.dataset.shown === 'true'); }, null, { timeout: 6000, polling: 50 }).catch(() => {});
-    await page.click('[data-testid=inl-export-menu]');
-    const ex = await watch(page, 'exportMenu', 600);
+    await page.click('[data-testid=inl-export-open]');
+    const ex = await watch(page, 'exportTab', 600);
     const exEarly = ex.filter((s) => s.at < 120);
     const exLater = ex.filter((s) => s.at >= 350);
-    ok(exEarly.length > 0 && exEarly.every((s) => s.there && s.text === '' && s.status === ''), 'parts: the Export menu shows nothing in its items\' place under 150 ms', JSON.stringify(exEarly.slice(0, 2)));
-    ok(exLater.length > 0 && exLater.every((s) => s.text === 'Loading the export menu…' && /Loading the export menu…/.test(s.status)), 'parts: then "Loading the export menu…" in the menu and on the status line', JSON.stringify(exLater.slice(-1)));
-    const items = await page.locator('[data-testid=inl-exp-codes-csv]').waitFor({ timeout: 6000 }).then(() => true, () => false);
-    const exAfter = await page.evaluate(() => {
-      const pop = document.querySelector('[data-testid=inl-export-menu-pop]');
-      const r = pop?.getBoundingClientRect();
-      return { focus: document.activeElement?.dataset?.testid ?? '', inside: !!r && r.left >= 0 && r.right <= window.innerWidth, n: pop?.querySelectorAll('[role=menuitem]').length ?? 0 };
-    });
-    const exGone = await loading(page, 'exportMenu');
-    ok(items && !exGone.there && exGone.status === '' && exAfter.n >= 10 && /^inl-exp-/.test(exAfter.focus) && exAfter.inside, 'parts: then the items, the first one focused, the menu inside the window and the wait gone', JSON.stringify({ ...exAfter, exGone }));
-    await page.keyboard.press('Escape');
-
-    // P6c-2: the dialog "Figure for publication…" (part figExport): its wait on the status line only, then the dialog.
-    await page.click('[data-testid=inl-chart-export]');
-    await page.click('[data-testid=inl-chart-export-pub]');
-    const fx = await watch(page, 'figExport', 600);
-    const fxEarly = fx.filter((s) => s.at < 120);
-    const fxLater = fx.filter((s) => s.at >= 350);
-    ok(fxEarly.length > 0 && fxEarly.every((s) => s.status === ''), 'parts: the figure dialog shows no wait under 150 ms', JSON.stringify(fxEarly.slice(0, 2)));
-    ok(fxLater.length > 0 && fxLater.every((s) => /Loading the figure dialog…/.test(s.status)), 'parts: then "Loading the figure dialog…" on the status line', JSON.stringify(fxLater.slice(-1)));
-    const dlg = await page.locator('[data-testid=inl-fig]').waitFor({ timeout: 6000 }).then(() => true, () => false);
-    await page.waitForFunction(() => document.querySelector('[data-testid=inl-fig]')?.contains(document.activeElement), null, { timeout: 3000 }).catch(() => {});
-    const fxAfter = await page.evaluate(() => document.querySelector('[data-testid=inl-fig]')?.contains(document.activeElement) ?? false);
-    const fxGone = await loading(page, 'figExport');
-    ok(dlg && fxAfter && fxGone.status === '', 'parts: then the dialog with the focus inside and the wait gone', JSON.stringify({ dlg, fxAfter, fxGone }));
-    await page.keyboard.press('Escape');
+    ok(exEarly.length > 0 && exEarly.every((s) => s.text === '' && s.status === ''), 'parts: the Export tab shows nothing in its place under 150 ms', JSON.stringify(exEarly.slice(0, 2)));
+    ok(exLater.length > 0 && exLater.every((s) => s.text === 'Loading the Export tab…' && /Loading the Export tab…/.test(s.status)), 'parts: then "Loading the Export tab…" in its place and on the status line', JSON.stringify(exLater.slice(-1)));
+    const xt = await page.locator('[data-testid=inl-xt]').waitFor({ timeout: 8000 }).then(() => true, () => false);
+    const exGone = await loading(page, 'exportTab');
+    ok(xt && !exGone.there && exGone.status === '', 'parts: then the Export tab, the wait gone', JSON.stringify({ xt, exGone }));
+    await page.click('[data-testid=inl-ws-analyser]');
+    await page.waitForFunction(() => !document.querySelector('[data-testid=inl-export-view]'), null, { timeout: 5000 }).catch(() => {});
 
     // W5b (D60): the Traces tab's rows (part traces), asked for when the toolbar's Traces button opens the tab: nothing
     // in the tab under 150 ms, then "Loading the traces…" there and on the status line, then the rows, the wait gone.

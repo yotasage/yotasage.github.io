@@ -3,7 +3,8 @@
  * ADC tables, visits, runs, levels over time, the one-page report as PDF or HTML, the numpy script) is a row with its
  * own source (the sources that give it now, by `kindsFor`; the session-wide items also every log or source at once,
  * the first choice) and a Save button, saved through exportRun.ts (saving.ts `saveData`). The Analyser's selection is
- * never read. An item no source gives yet is shown disabled with why.
+ * never read. An item no source gives yet is shown disabled with why. E6m: the Codes and ADC tables also save as TSV
+ * (`inl-xt-data-save-tsv`), as the Analyser's Export ▾ did.
  */
 import { useState } from 'react';
 import { CATALOG, kindsFor } from '../../../lib/inl/exportTab/catalog';
@@ -20,6 +21,8 @@ import { loadSaving, type Outputs } from './Outputs';
 /** Items of the whole session: their first choice is every log (the report: every source). */
 const WIDE = new Set(['visits-csv', 'runs-csv', 'levels-csv', 'numpy-script', 'report-pdf', 'report-html']);
 const ALL = '*';
+/** Items with a TSV beside their CSV. */
+const TSV = new Set(['codes-csv', 'adc-codes-csv']);
 const keyOf = (r: SourceRef) => `${r.kind}:${r.id}`;
 
 export default function DataRows({ entries, x, sources, adc, label, say }: { entries: readonly SourceEntry[]; x: InlSession; sources: readonly ResultSource[]; adc: readonly AdcShown[]; label(r: SourceRef): string; say: Outputs['say'] }) {
@@ -39,10 +42,10 @@ export default function DataRows({ entries, x, sources, adc, label, say }: { ent
         const ref = pick && pick !== ALL ? (refs.find((r) => keyOf(r) === pick) ?? null) : null;
         const name = t(`inl.xt.kind.${k.kind}`);
         const ext = (k.ext ?? '').toUpperCase();
-        const save = () => {
+        const save = (sep: ',' | '	' = ',') => {
           setBusy(k.kind);
           void loadSaving()
-            .then((m) => m.saveData(k.kind, ref, { x, sources, adc, t, lang: locale }))
+            .then((m) => m.saveData(k.kind, ref, { x, sources, adc, t, lang: locale }, sep))
             .then((file) => say('saved', t('inl.xt.saved', { name: file })))
             .catch((e: unknown) => say('failed', t('inl.xt.saveFailed', { why: e instanceof Error ? e.message : String(e) })))
             .finally(() => setBusy(null));
@@ -52,9 +55,14 @@ export default function DataRows({ entries, x, sources, adc, label, say }: { ent
             <span className={css.dataName}>{name}</span>
             {opts.length > 1 && <PlSelect value={pick ?? ''} options={opts} onChange={(v) => setPicks((p) => ({ ...p, [k.kind]: v }))} ariaLabel={t('inl.xt.dataSource', { name })} testId="inl-xt-data-source" className={css.dataPick} />}
             {opts.length === 1 && <span className={css.src}>{opts[0][1]}</span>}
-            <button type="button" className={css.chip} onClick={save} disabled={!opts.length || busy !== null} title={opts.length ? t('inl.xt.dataSaveTip', { name, source: opts.find((o) => o[0] === pick)?.[1] ?? '' }) : t('inl.xt.dataNone')} data-testid="inl-xt-data-save">
+            <button type="button" className={css.chip} onClick={() => save()} disabled={!opts.length || busy !== null} title={opts.length ? t('inl.xt.dataSaveTip', { name, source: opts.find((o) => o[0] === pick)?.[1] ?? '' }) : t('inl.xt.dataNone')} data-testid="inl-xt-data-save">
               {t('inl.xt.dataSave', { ext })}
             </button>
+            {TSV.has(k.kind) && (
+              <button type="button" className={css.chip} onClick={() => save('	')} disabled={!opts.length || busy !== null} title={opts.length ? t('inl.xt.dataSaveTip', { name, source: opts.find((o) => o[0] === pick)?.[1] ?? '' }) : t('inl.xt.dataNone')} data-testid="inl-xt-data-save-tsv">
+                {t('inl.xt.dataSave', { ext: 'TSV' })}
+              </button>
+            )}
           </li>
         );
       })}

@@ -1,7 +1,7 @@
 // Area `a11y` of npm run ui (step L14b of docs/inl-dnl/milestones.md): accessibility, High Contrast, keys and phone.
 // axe-core (harness only, MPL-2.0, never served; loaded by path from the plotter harness's node_modules as
 // playwright-core is) scans, in Light, Dark and High Contrast: the shell with the owner's A0/B0 (the example where they
-// are missing) and every Inspector section open, every dock tab, every chart tab, the Export menu, the key map, the
+// are missing) and every Inspector section open, every dock tab, every chart tab, File ▾, the Export tab (E6), the key map, the
 // Theory tab opened (P3; the Theory panel until then), and the ADC box (`?inlFixture=adc`) with both its charts: no serious or critical violation; moderate
 // and minor ones are NOTEs by rule id. Contrast, read from the computed styles in every theme: the theory's citation
 // links ≥ 4.5:1 on their background and ≥ 3:1 against the text around them, the chart tokens (ink ≥ 4.5:1, accent,
@@ -17,8 +17,8 @@ import { showSweep } from './ui-overview.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { closeTheory, drawAllFigs, openTheory } from './ui-theory.mjs';
 import { headEditA11y } from './ui-headedit.mjs';
-import { figA11y } from './ui-figexport.mjs';
 import { exportA11y } from './ui-exporttab-b.mjs';
+import { chartToTab, toAnalyser } from './ui-exports.mjs';
 import { openAllSections, openTraces } from './ui-insp.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -202,14 +202,17 @@ export async function areaA11y(browser, base, flags, h) {
     // P5b: the trace inspector (the Inspector's section Trace) from the legend popover's "More…": axe and a Tab walk.
     const ti = await traceA11y(page, theme, scan);
     ok(ti.opened && ti.hard === 0 && ti.reached && ti.rings, `${theme}: the trace inspector has no serious or critical axe violation and Tab reaches its close, colour, width, line style, opacity, name and shown, each with a focus ring`, JSON.stringify(ti));
-    await page.click('[data-testid=inl-export-menu]');
+    // E6: File ▾ holds the session items (Save, Open, Copy settings link) the Export menu had.
+    await page.click('[data-testid=inl-file-menu]');
     await page.waitForSelector('[role=menu]', { timeout: 5000 });
-    const menuHard = await scan(page, theme, 'Export menu');
+    const menuHard = await scan(page, theme, 'File menu');
     await page.keyboard.press('Escape');
     await settle(page, 150);
-    // P6c-2: the dialog Figure for publication… from Export ▾: axe, a Tab walk kept inside with rings, Escape back.
-    const fg = await figA11y(page, theme, scan);
-    ok(fg.opened && fg.hard === 0 && fg.reached && fg.rings && fg.inside && fg.back, `${theme}: the figure dialog has no serious or critical axe violation, Tab stays inside it and reaches the preset, DPI, every format, Copy Python and Close (its buttons with a focus ring), Escape gives the focus back to Export ▾`, JSON.stringify(fg));
+    // E6 (the dialog Figure for publication… is gone): the Export tab opened by the chart's export button, axe.
+    const xt = await chartToTab(page, 'inl-chart-export').then((f) => f.state === 'drawn', () => false);
+    const xtHard = xt ? await scan(page, theme, 'Export tab') : -1;
+    await toAnalyser(page);
+    ok(xt && xtHard === 0, `${theme}: the chart's export button opens the Export tab, which has no serious or critical axe violation`, `opened ${xt}, ${xtHard}`);
     // E5b: the Export tab's settings (Figure with a trace's look, and Look): axe and a Tab walk with rings.
     const xs = await exportA11y(page, theme, scan);
     ok(xs.hard === 0 && xs.reached && xs.rings, `${theme}: the Export tab's settings (Figure, Look, Files) and its Python view with Copy ▾ have no serious or critical axe violation, and Tab from their tabs reaches the source and chart fields, each stop with a focus ring`, JSON.stringify(xs));
@@ -270,7 +273,7 @@ export async function areaA11y(browser, base, flags, h) {
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: `${h.OUT}/a11y-hc.png`, clip: { x: 0, y: 0, width: 1000, height: 900 } });
     }
-    ok(shellHard + dockHard + chartHard + menuHard + Math.max(0, keysHard) + theoryHard === 0 && keysHard === 0, `${theme}: no serious or critical axe violation on the shell, Inspector, ${tabs.length} chart tabs, 5 dock tabs, the Export menu, the key map and the theory`, JSON.stringify({ shellHard, dockHard, chartHard, menuHard, keysHard, theoryHard }));
+    ok(shellHard + dockHard + chartHard + menuHard + Math.max(0, keysHard) + theoryHard === 0 && keysHard === 0, `${theme}: no serious or critical axe violation on the shell, Inspector, ${tabs.length} chart tabs, 5 dock tabs, File ▾, the key map and the theory`, JSON.stringify({ shellHard, dockHard, chartHard, menuHard, keysHard, theoryHard }));
     ok(o.rec.outside.length === 0 && o.rec.errors.length === 0, `${theme}: no request outside the site, no page error`, JSON.stringify({ outside: o.rec.outside.slice(0, 2), errors: o.rec.errors.slice(0, 2) }));
     await o.context.close();
 

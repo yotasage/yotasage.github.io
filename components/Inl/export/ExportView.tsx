@@ -18,16 +18,23 @@
  * Copy ▾: Outputs.tsx) with the line under the toolbar for the waits and what was saved, the preview's mode (Figure,
  * Python, TikZ, CSV: CodeView.tsx), Ctrl+S (Save) while the tab shows, the Data and documents rows (DataRows.tsx), and
  * the phone's layout: the toolbar in two lines, a figure picker over the preview, the settings, then the list.
+ * E6 (D84): "Add the chart shown in the Analyser" and the Analyser's chart button (FigureButton.tsx `askShown`, taken
+ * here once the doc is there, through ExportTab.tsx' `link`) copy the chart's view, trace looks (`styleOf`), legend
+ * place, notes and code into the new figure (`shownCopy`); a like figure already in the list is selected instead, its
+ * note offering "Replace with the Analyser's view" (`inl-xt-replace`). The root's `data-sel-*` name the selected
+ * figure's kind, source, view, looks and notes (the harness).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../../../lib/ui/i18nRegister/inlExportTab';
-import { defaultOptions, kindsFor } from '../../../lib/inl/exportTab/catalog';
-import { applyEdit, editLabel, emptyDoc, EXPORT_LIMITS, figureLike, figureOf, FIT_VIEW, NOT_UNDONE, PAIR_ID, type ExportDoc, type ExportEdit, type ExportFigure, type SourceRef } from '../../../lib/inl/exportTab/doc';
+import { CATALOG, defaultOptions, kindsFor } from '../../../lib/inl/exportTab/catalog';
+import { applyEdit, DEFAULT_LEGEND, editLabel, emptyDoc, EXPORT_LIMITS, figureLike, figureOf, FIT_VIEW, NOT_UNDONE, PAIR_ID, type ExportDoc, type ExportEdit, type ExportFigure, type SourceRef } from '../../../lib/inl/exportTab/doc';
 import { canRedo, canUndo, emptyHistory, record, redo, redoLabel, undo, undoLabel } from '../../../lib/inl/exportTab/history';
 import { keptDoc, loadKept, matchFigures, readExport, saveKept } from '../../../lib/inl/exportTab/forms';
 import { sameSetup } from '../../../lib/inl/exportTab/presets';
 import { readPlotNote } from '../../../lib/inl/plot/annotateForm';
 import type { Built } from '../../../lib/inl/plot/frameLook';
+import { styleOf, type PlotsState } from '../../../lib/inl/plot/plotState';
+import { chartKey } from '../../../lib/inl/plot/view';
 import { viewPrefs } from '../../../lib/inl/memory/prefs';
 import { loadSetup, saveSetup } from '../../../lib/plotter/exportPresets';
 import { useI18n } from '../../../lib/ui/i18n';
@@ -39,7 +46,7 @@ import tb from '../../../styles/PlotterToolbar.module.css';
 import s from '../../../styles/InlShell.module.css';
 import ps from '../../../styles/InlPanels.module.css';
 import css from '../../../styles/InlExportTab.module.css';
-import type { ExportTabProps } from '../ExportTab';
+import type { AnalyserLink, ExportTabProps } from '../ExportTab';
 import { figureOf as slotFigure } from '../figureRegistry';
 import { IconLayers } from '../InlIcons';
 import { PAIR_SOURCE } from '../resultSources';
@@ -55,6 +62,23 @@ import DataRows from './DataRows';
 import FilesPanel from './FilesPanel';
 import { sessionStem } from './fileNames';
 import { OutRow, OutTools, useOutputs } from './Outputs';
+
+/** What a figure copies of the Analyser's chart (D84). */
+type ShownCopy = Pick<ExportFigure, 'view' | 'looks' | 'notes' | 'legend' | 'code'>;
+
+/** The Analyser's view, looks, legend place, notes and code of `kind` on its source `src` (an Analyser source id). */
+function shownCopy(views: ReturnType<AnalyserLink['getViews']>, plots: PlotsState | undefined, kind: string, src: string, pick: number | null): ShownCopy {
+  const key = kind === 'sweep' ? chartKey('sweep', 'lanes') : chartKey(kind, src);
+  const lg = plots?.looks[kind]?.legend;
+  const place = lg?.corner ?? (lg?.fx !== undefined && lg.fy !== undefined ? { fx: lg.fx, fy: lg.fy } : null);
+  return {
+    view: views[key]?.now ?? FIT_VIEW,
+    looks: plots ? styleOf(plots, kind).traces : {},
+    notes: plots?.notes[key] ?? [],
+    legend: place ? { ...DEFAULT_LEGEND, place } : null,
+    code: pick !== null && CATALOG.some((k) => k.kind === kind && k.oneCode) ? pick : null,
+  };
+}
 
 const keyOf = (r: Pick<SourceRef, 'kind' | 'id'>) => `${r.kind}:${r.id}`;
 const READ = { readNote: readPlotNote };
@@ -131,11 +155,11 @@ function AddPanel({ entries, start, label, onAdd }: { entries: readonly SourceEn
   );
 }
 
-export default function ExportView({ hold, x, sources, adcAll, shown, references }: ExportTabProps) {
+export default function ExportView({ hold, x, sources, adcAll, shown, references, link }: ExportTabProps & { link: AnalyserLink }) {
   const { t } = useI18n();
   const [zoom, setZoom] = useState<Zoom>('fit');
   const [mode, setMode] = useState<Mode>('figure');
-  const [note, setNote] = useState<{ text: string; replace?: () => void }>({ text: '' });
+  const [note, setNote] = useState<{ text: string; replace?: () => void; shown?: boolean }>({ text: '' });
   const [pane, setPane] = useState<Pane>('figure');
   const [collapsed, setCollapsed] = useState(false);
   const [built, setBuiltRaw] = useState<{ id: string; b: Built | null } | null>(null);
@@ -270,14 +294,27 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
   const se = useMemo(() => (doc ? { doc, env, t, session } : null), [doc, env, t, session]);
   const out = useOutputs(se);
   saveRef.current = () => out.save('save');
+  const copy = target ? shownCopy(link.getViews(), x.edit.plots, target.kind, shown.source ?? '', shown.pick) : null;
+  // A chart button's ask (FigureButton.tsx), taken once the doc and the chart's source are there.
+  const ready = !!doc && !!target;
+  useEffect(() => {
+    if (ready && link.takeShownAsk()) addShown();
+  });
   if (!doc || !hold.st) return null;
   const history = hold.st.history;
 
   const fresh = (entry: SourceEntry, kind: string) => ({ name: autoName(entry.ref, kind), kind, source: entry.ref, options: defaultOptions(kind, entry.facts.pair), code: null, view: FIT_VIEW, looks: {}, notes: [], title: '', labels: {}, legend: null, size: null, inBatch: true });
-  const add = (entry: SourceEntry, kind: string) => {
+  const add = (entry: SourceEntry, kind: string, from?: ShownCopy) => {
     const like = figureLike(doc, kind, entry.ref);
     if (like) {
       edit({ kind: 'select', id: like.id });
+      if (from) {
+        // E6: from the Analyser's chart, Replace takes the Analyser's view, looks, legend place, notes and code.
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { id, name: _n, ...rest } = like;
+        setNote({ text: t('inl.xt.likeShown', { name: like.name }), replace: () => edit({ kind: 'replace', id, figure: { ...rest, ...from } }), shown: true });
+        return;
+      }
       // D84: the figure there is chosen; Replace makes it new (its looks, ranges and texts go, one undo entry).
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { name: _n, ...f } = fresh(entry, kind);
@@ -288,9 +325,11 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
       setNote({ text: t('inl.xt.fullList', { n: EXPORT_LIMITS.figures }) });
       return;
     }
-    edit({ kind: 'add', figure: fresh(entry, kind) });
+    edit({ kind: 'add', figure: { ...fresh(entry, kind), ...from } });
   };
-  const addShown = () => target && add(target.entry, target.kind);
+  function addShown() {
+    if (target && copy) add(target.entry, target.kind, copy);
+  }
   const others = fig ? entries.filter((e) => e.ref.kind === fig.source.kind && keyOf(e.ref) !== keyOf(fig.source)).map((e) => e.ref) : [];
   const setSource = (ref: SourceRef) => {
     if (!fig) return;
@@ -376,7 +415,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
   );
 
   return (
-    <div className={css.tab} data-testid="inl-xt" data-figures={doc.figures.length} data-collapsed={collapsed ? 'true' : 'false'}>
+    <div className={css.tab} data-testid="inl-xt" data-figures={doc.figures.length} data-collapsed={collapsed ? 'true' : 'false'} data-sel-kind={fig?.kind} data-sel-source={fig?.source.id} data-sel-code={fig?.code ?? undefined} data-sel-view={fig ? JSON.stringify(fig.view.panels) : undefined} data-sel-looks={fig ? JSON.stringify(fig.looks) : undefined} data-sel-notes={fig?.notes.length} data-sel-legend={fig?.legend ? JSON.stringify(fig.legend.place) : undefined}>
       <div className={s.toolbarRow} role="toolbar" aria-label={t('inl.xt.toolbar')} data-testid="inl-xt-toolbar">
         <div className={tb.wrap}>
           <div className={tb.bar}>
@@ -428,7 +467,7 @@ export default function ExportView({ hold, x, sources, adcAll, shown, references
                 {note.text}
                 {note.replace && (
                   <button type="button" className={css.chip} onClick={note.replace} data-testid="inl-xt-replace">
-                    {t('inl.xt.replace')}
+                    {t(note.shown ? 'inl.xt.replaceShown' : 'inl.xt.replace')}
                   </button>
                 )}
               </p>

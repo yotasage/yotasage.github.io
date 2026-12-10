@@ -103,7 +103,7 @@ function fileFigure(fig: ExportFigure, se: SaveEnv, lanes: Parameters<typeof fig
   const made = figureMake(fig, se.env, lanes);
   if (typeof made === 'string') return null;
   const base = { figure: fig, title: fig.name, values: nameValues(fig, se.doc, se.session, se.t, date), size: made.size, setup: fig.size ? ownSetup(se.doc.look.setup, fig) : undefined };
-  return 'make' in made ? { ...base, make: made.make } : { ...base, plain: made.build };
+  return 'make' in made ? { ...base, make: made.make, noteOpts: made.notes } : { ...base, plain: made.build };
 }
 
 /** The Sweep's lanes of a Sweep figure at its size (its own request; null for any other figure or when cancelled). */
@@ -238,8 +238,9 @@ export interface DataEnv {
 /** The logs a DAC source stands for (the pair: P and N). */
 const logsOf = (x: InlSession, ref: SourceRef): string[] => (ref.id === PAIR_ID ? (x.pairKey?.split('|') ?? []) : [ref.id]);
 
-/** A data or document row saved with its own source (`ref` null: every log or source). Returns the file's name. */
-export async function saveData(kind: string, ref: SourceRef | null, d: DataEnv): Promise<string> {
+/** A data or document row saved with its own source (`ref` null: every log or source); `sep` a tab for the Codes
+ *  and ADC tables' TSV. Returns the file's name. */
+export async function saveData(kind: string, ref: SourceRef | null, d: DataEnv, sep: ',' | '	' = ','): Promise<string> {
   const { x, sources, adc, t, lang } = d;
   const dac = ref && ref.kind === 'dac' ? sources.find((s) => (ref.id === PAIR_ID ? s.id === 'pair' : s.id === ref.id)) : undefined;
   const a = ref && ref.kind === 'adc' ? adc.find((q) => q.id === ref.id) : undefined;
@@ -247,10 +248,10 @@ export async function saveData(kind: string, ref: SourceRef | null, d: DataEnv):
   switch (kind) {
     case 'codes-csv':
       if (!dac) throw new Error('no source');
-      return run.saveCodes(x, dac, ',');
+      return run.saveCodes(x, dac, sep);
     case 'adc-codes-csv':
       if (!a) throw new Error('no source');
-      return run.saveAdcCodes(a, ',');
+      return run.saveAdcCodes(a, sep);
     case 'adc-hist-csv':
       if (!a) throw new Error('no source');
       return run.saveAdcHist(a, ',');

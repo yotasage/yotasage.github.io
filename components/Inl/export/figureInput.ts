@@ -7,6 +7,9 @@
  * Plain TypeScript, no React; the part `exportTab`.
  */
 import '../../../lib/ui/i18nRegister/inlLater';
+import '../../../lib/ui/i18nRegister/inlNotes';
+import { noteNumber, seriesSource, type NoteOptions } from '../../../lib/inl/plot/annotate';
+import type { ResultsSeries } from '../../../lib/inl/chart/results';
 import type { DisplayList } from '../../../lib/plotter/scene/list';
 import { settlingList } from '../../../lib/inl/chart/settling';
 import type { ChartTheme } from '../../../lib/inl/chart/theme';
@@ -45,7 +48,7 @@ export const OWN_SIZE: Readonly<Record<string, FigureSize>> = Object.freeze({
 });
 
 export type FigureMake =
-  | { look: true; size: FigureSize; make(theme: ChartTheme, width: number, height: number): FigureInput }
+  | { look: true; size: FigureSize; make(theme: ChartTheme, width: number, height: number): FigureInput; notes?: NoteOptions }
   | { look: false; size: FigureSize; build(theme: ChartTheme, width: number, height: number): DisplayList };
 
 export type FigureMiss = 'gone' | 'empty';
@@ -75,6 +78,24 @@ export function ownSetup(setup: ExportSetup, fig: Pick<ExportFigure, 'size'>): E
 export function ownSize(fig: Pick<ExportFigure, 'kind' | 'options'>): FigureSize {
   if (fig.kind === 'settling') return OWN_SIZE.settling;
   return fig.options.layout === 'stacked' ? OWN_SIZE.stacked : OWN_SIZE.chart;
+}
+
+/**
+ * E6m: a results chart's markers find their code's point (as noteSources.ts `resultsSource` does for the page, kept here
+ * so the part imports no first-load module) and are labelled in the page's words, in the preview and every drawn file.
+ */
+function resultsNotes(kind: string, s: ResultsSeries, cmp: ResultsSeries | null, colour: string, looks: ExportFigure['looks'], t: TFunc): NoteOptions {
+  const col = (id: string) => looks[id]?.colour ?? colour;
+  const source =
+    kind === 'inl'
+      ? seriesSource({ inl: { codes: s.codes, y: s.inl, colour: col('inl') }, compare: cmp ? { codes: cmp.codes, y: cmp.inl, colour: looks.compare?.colour } : null })
+      : kind === 'dnl'
+        ? seriesSource({ dnl: { codes: s.stepCode, y: s.dnl, colour: col('dnl') } })
+        : kind === 'transfer'
+          ? seriesSource({ level: { codes: s.codes, y: s.levels, colour: col('level') } })
+          : null;
+  const unit = kind === 'transfer' ? 'V' : kind === 'hist' ? '' : 'LSB';
+  return { source, unit, placeholder: t('inl.ann.placeholder'), label: (code, v) => t('inl.ann.markerLabel', { code, value: `${noteNumber(v)}${unit ? ` ${unit}` : ''}` }) };
 }
 
 /** How to draw `fig` now, or why it cannot be drawn. A Sweep figure needs its `lanes` (null: not asked yet → `empty`). */
@@ -111,7 +132,7 @@ export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes
     const parts = resultsParts(src, { interval }, t);
     if (!parts) return 'empty';
     const b = resultsInput(src, fig.kind as 'inl', { guides: { half: false, one: false } }, t, parts);
-    return look((th, w, h) => ({ family: 'results', input: b(th, w, h) }));
+    return { look: true, size, make: (th: ChartTheme, w: number, h: number): FigureInput => ({ family: 'results', input: b(th, w, h) }), notes: resultsNotes(fig.kind, parts.series, parts.compare?.series ?? null, src.colour, fig.looks, t) };
   }
   if (COMPARE.has(fig.kind)) {
     const kind = fig.kind as 'runs';

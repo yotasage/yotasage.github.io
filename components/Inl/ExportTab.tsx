@@ -21,6 +21,8 @@ import type { AdcShown } from './adcView';
 import type ExportViewComponent from './export/ExportView';
 import { part, PartLoading, usePart } from './lazyPart';
 import type { ResultSource } from './resultSources';
+import { takeShownAsk } from './FigureButton';
+import { getViews } from './plotViews';
 import type { TheoryTabState } from './useTheoryTab';
 import type { InlSession } from './useInlSession';
 
@@ -60,7 +62,14 @@ export interface AnalyserShown {
   source: string | null;
   sweep: boolean;
   adc: boolean;
+  /** E6: the code picked (a one-code chart's code). */
+  pick: number | null;
 }
+
+/** E6: what the part reads of the Analyser, handed in so it imports no first-load module of its own (B-JS: a
+ *  module shared by the first load and the part splits the first load's chunks). */
+export const ANALYSER_LINK = { takeShownAsk, getViews };
+export type AnalyserLink = typeof ANALYSER_LINK;
 
 export interface ExportTabProps {
   hold: ExportHold;
@@ -91,7 +100,7 @@ export default function ExportTab({ tab, ...p }: ExportTabProps & { tab: TheoryT
         <h2 id="inl-export-title" ref={titleRef} tabIndex={-1} className={s.srOnly}>
           {t('inl.ws.export')}
         </h2>
-        {ev.mod ? <ev.mod.default {...p} /> : <PartLoading name="exportTab" failed={ev.failed} />}
+        {ev.mod ? <ev.mod.default {...p} link={ANALYSER_LINK} /> : <PartLoading name="exportTab" failed={ev.failed} />}
       </main>
     </div>
   );

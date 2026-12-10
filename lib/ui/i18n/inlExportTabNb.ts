@@ -24,6 +24,8 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.xt.ownSize': 'Egen størrelse',
   'inl.xt.removeKey': 'Delete fjerner den valgte figuren',
   'inl.xt.data': 'Data og dokumenter',
+  'inl.xt.likeShown': '{name} er allerede i listen, så den er valgt.',
+  'inl.xt.replaceShown': 'Erstatt med analysatorens visning',
   'inl.xt.fit': 'Tilpass',
   'inl.xt.full': '100 %',
   'inl.xt.zoom': 'Forhåndsvisningens størrelse',

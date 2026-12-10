@@ -37,6 +37,7 @@ import type { ExportFigure, ExportFiles, ExportLook, FormatId } from '../../../l
 import type { NameValues } from '../../../lib/inl/exportTab/names';
 import type { Measure, MoreLabel } from '../../../lib/inl/plot/legend';
 import type { InlNote } from '../../../lib/inl/plot/annotateForm';
+import type { NoteOptions } from '../../../lib/inl/plot/annotate';
 import type { DisplayList } from '../../../lib/plotter/scene/list';
 import { registerCanvasFaces } from '../../../lib/plotter/fonts/load';
 import { lookInput, lookSource } from './look';
@@ -52,6 +53,8 @@ export interface FileFigure {
   size: FigureSize;
   /** The E2 builder: the family's input at a theme and size (absent for a figure drawn without the look: `plain`). */
   make?(theme: ChartTheme, width: number, height: number): FigureInput;
+  /** E6m: the markers' source and words (figureInput.ts `FigureMake.notes`). */
+  noteOpts?: NoteOptions;
   /** E5c: a figure drawn without the look (the settling chart): its display list; drawn formats only. */
   plain?(theme: ChartTheme, width: number, height: number): DisplayList;
   /** E5c: the figure's own page (its own size as a Custom setup; absent: the look's). */
@@ -114,7 +117,7 @@ function figureMaker(f: FileFigure, ctx: FilesContext) {
       const measure = ctx.measureFor?.(theme) ?? ctx.measure;
       const { make, plain } = f;
       let src: FigureSource;
-      if (make) src = lookSource(make, f.figure, ctx.look, f.size, measure, ctx.more, { notes: f.figure.notes as readonly InlNote[] });
+      if (make) src = lookSource(make, f.figure, ctx.look, f.size, measure, ctx.more, { notes: f.figure.notes as readonly InlNote[], noteOpts: f.noteOpts });
       else if (plain) src = { size: f.size, build: (th, s) => plain(th, s.width, s.height) };
       else throw new Error('A figure needs make or plain');
       return { lay, set, list: figureList(src, theme, lay) };

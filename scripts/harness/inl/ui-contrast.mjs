@@ -8,8 +8,8 @@
 // - the headline's label, value, value's rest, sub-line, "—", Pass, Fail, a failing value and its buttons;
 // - P5b: the trace inspector's heading, labels, notes, fields and buttons (`traceContrast`, ui-traceinsp.mjs);
 // - P7: the title bar's workspace tabs (Analyser and Theory, each chosen and not, hovered) and the Theory view's
-//   "← Back" and contents; the dialog "Figure for publication…" (its heading, name, the setup's labels, fields and
-//   notes, the preview's caption, every button that is not disabled).
+//   "← Back" and contents; E6: the Export tab opened by the chart's button (its headings, labels, fields, notes and
+//   every button that is not disabled; the dialog "Figure for publication…" it replaces is gone).
 // - W6: phase 8's layout (ui-contrast-w6.mjs): the left and right panels' tabs, the Data tab (with logs and with nothing
 //   open), the Traces rows (eye on and off, the marked row), the Inspector with a trace, a log and the pair; a field's or
 //   a choice's boundary ('edge') ≥ 3:1. The lowest ratios of these rows are printed.
@@ -21,7 +21,7 @@ import { COLOUR_JS } from './ui-a11y.mjs';
 import { exportContrast } from './ui-exporttab-b.mjs';
 import { closePops, setLimit } from './ui-headedit.mjs';
 import { traceContrast } from './ui-traceinsp.mjs';
-import { openFig } from './ui-figexport.mjs';
+import { chartToTab, toAnalyser } from './ui-exports.mjs';
 import { closeTheory, openTheory } from './ui-theory.mjs';
 import { layoutContrast } from './ui-contrast-w6.mjs';
 
@@ -238,27 +238,26 @@ async function theoryContrast(page, theme) {
   return rows;
 }
 
-/** P7: the figure dialog's text and controls over their real background, opened from Export ▾. */
+/** P7, E6: the Export tab's text and controls over their real background, opened by the chart's export button (the
+ *  dialog "Figure for publication…" it replaces is gone). */
 async function figContrast(page, theme) {
-  const opened = await openFig(page, 'inl-export-menu', 'inl-exp-fig-chart-pub').catch(() => false);
-  if (!opened) return [{ theme, what: 'inl-fig', state: 'missing', fg: 0, told: 0, need: 'present' }];
-  await page.waitForFunction(() => document.querySelector('[data-testid=inl-fig] img, [data-testid=inl-fig] canvas'), null, { timeout: 30000 }).catch(() => {});
+  const opened = await chartToTab(page, 'inl-chart-export').then((f) => f.state === 'drawn', () => false);
+  if (!opened) return [{ theme, what: 'inl-xt', state: 'missing', fg: 0, told: 0, need: 'present' }];
   await rest(page);
   const rows = await page.evaluate(() => {
     const out = [];
-    const root = document.querySelector('[data-testid=inl-fig]');
+    const root = document.querySelector('[data-testid=inl-xt]');
     const seen = new Set();
     for (const el of root.querySelectorAll('h2, p, label, legend, figcaption, input[type=number], input[type=text], select, button:not(:disabled)')) {
       if (!el.getClientRects().length || !el.textContent.trim() && !el.matches('input, select, button')) continue;
       const name = el.dataset.testid || el.id || `${el.tagName.toLowerCase()} "${el.textContent.replace(/\s+/g, ' ').trim().slice(0, 18)}"`;
       if (seen.has(name)) continue;
       seen.add(name);
-      out.push({ what: `fig ${name}`, state: 'dialog', ...window.__contrast(el, window.__kindOf(el)) });
+      out.push({ what: `xt ${name}`, state: 'export tab', ...window.__contrast(el, window.__kindOf(el)) });
     }
     return out;
   });
-  await page.keyboard.press('Escape');
-  await page.waitForFunction(() => !document.querySelector('[data-testid=inl-fig]'), null, { timeout: 5000 }).catch(() => {});
+  await toAnalyser(page);
   await rest(page);
   return rows.map((r) => ({ theme, ...r, need: 'fg' }));
 }
@@ -295,7 +294,7 @@ export async function areaContrast(browser, base, flags, h) {
     for (const r of (await headParts(page)).filter((q) => ['Pass', 'Fail', 'failing value'].includes(q.what))) rows.push({ theme: name, ...r, state: 'headline', need: 'fg' });
     // P5b: the trace inspector's heading, labels, notes, fields and buttons.
     for (const r of await traceContrast(page)) rows.push({ theme: name, ...r, need: r.need ?? 'fg' });
-    // P7: the Theory tab's tabs and view, and the figure dialog.
+    // P7: the Theory tab's tabs and view; E6: the Export tab (the figure dialog's place).
     rows.push(...(await theoryContrast(page, name)));
     rows.push(...(await figContrast(page, name)));
     // E5b: the Export tab's settings.
