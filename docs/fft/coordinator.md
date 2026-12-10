@@ -346,3 +346,12 @@ spectrum's Y label leaves out its parenthetical.
   task). **Coordinator's decision for E1d-2:** the caption switch is on by default at every preset (D24) and remembered
   in the FFT's own storage (never in `ys.plotter.exportSetup.v1`, E1b's condition); when the caption is cut at a narrow
   preset (IEEE one column: 6 lines, "…") the dialog says so beside the switch and Copy carries the whole text.
+- 2026-12-10: **E1d-2** done (`d703d94a`, [notes-E1d-2.md](notes-E1d-2.md)): the caption switch (`ys.fft.exportCaption.v1`,
+  components/Fft/export/ExportCaption.tsx, captionSetting.ts) with Copy for `\caption{…}` and the cut note, the parity
+  note from the plotter's matrix, the phone's bottom sheet (EN and NB at 390 px), the unused `fft.plot.export*` words
+  removed, "Preparing the figure" past 150 ms (a 2^20-point figure builds in ~1 ms, so none shows). Agent: ui whole
+  676 PASS 0 FAIL, B-JS 250.4 kB, verify passed. **Coordinator at 2 % CPU:** npm test 1216 pass, check 609 PASS 0 FAIL 1
+  XFAIL, areas export, onehome, a11y, phone, keys 134 PASS 0 FAIL. ~325k tokens (over target). **BL336, the
+  coordinator's decision** (replaces "on at every preset"): with no choice stored, the caption is on where it fits
+  whole and off at a preset that would cut it (a note says why; Copy has the text); a press of the switch is stored and
+  wins at every preset. Done in E1e. Next **E1e**.
