@@ -12,6 +12,7 @@
 // "Loading the trace looks…" on the status line, and in its look once it is there.
 import { chartTab } from './ui-strip.mjs';
 import { waitBox } from './ui-compare.mjs';
+import { showInspector } from './ui-insp.mjs';
 
 const loading = (page, part) =>
   page.evaluate((part) => {
@@ -67,6 +68,7 @@ export async function areaParts(browser, base, flags, h) {
     ok(tabs && !(await loading(page, 'dock')).there, 'parts: then the dock shows its tables');
 
     // An Inspector stage section (Steps), opened.
+    await showInspector(page);
     await page.click('[data-testid=inl-inspector] details[data-section=steps] > summary');
     const setup = await watch(page, 'setup', 500);
     ok(setup.some((s) => s.at >= 300 && s.text === 'Loading the settings…'), 'parts: the Steps section says "Loading the settings…" while it loads', JSON.stringify(setup.slice(-1)));

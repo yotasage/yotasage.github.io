@@ -10,6 +10,7 @@
 // Visits tab; "Show in overview" zooms to the selected visit. Called by ui.mjs with its helpers.
 
 import { showSweep } from './ui-overview.mjs';
+import { openSection } from './ui-insp.mjs';
 
 /** The page as the checks need it. */
 const state = (page) =>
@@ -132,8 +133,7 @@ async function flow(h, page, label) {
   ok(afterOne && r.ok, `${label}: undo goes back through the merge and the split`, `${r.s.visits?.count} rows, "${r.s.visits?.info}"`);
 
   // A run's "counts" box is L7a's runs setting.
-  const lin = await page.evaluate(() => document.querySelector('[data-testid=inl-inspector] [data-section=linearity]')?.open ?? null);
-  if (lin === false) await page.click('[data-testid=inl-inspector] [data-section=linearity] summary');
+  await openSection(page, 'linearity');
   await tab(page, 'runs');
   const ri = await clickRow(page, 'inl-runs-table', (c) => c.counts === 'yes' || c.counts === 'ja', 0);
   r = await until(page, (s) => s.runSel?.i === ri);

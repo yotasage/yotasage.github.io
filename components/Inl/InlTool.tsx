@@ -15,9 +15,14 @@
  * (useTheoryTab.ts); the Theory tab (TheoryTab.tsx) covers the analyser's place, which stays laid out under it, hidden
  * and inert (`.work[data-off]`), its key handlers off. H2a (D40): the headline strip (HeadlineSlot.tsx) is the stage's first row on every tab and width, its
  * toggle in the toolbar.
+ * W4b-1 (D61, D62): the right panel has the tabs Results · Inspector (the tab kept in `inl.layout.v3`); the Inspector
+ * (InlInspector.tsx in the plotter's InspectorFrame) moved there from the left panel, which holds Logs alone; a row's or
+ * the pair's press and every trace opening show the Inspector tab, a headline tile's press Results; closed at wide or
+ * medium width the right panel is the frame's narrow rail; the phone bar has Data, Results, Inspector and Tables.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import { InspectorFrame } from '../Plotter/inspector/Frame';
 import { useI18n } from '../../lib/ui/i18n';
 import ToolbarMenu, { MenuItem, MenuSeparator } from '../Plotter/ToolbarMenu';
 import { IconFolderOpen, IconHelpCircle, IconPanelLeft, IconPanelRight, IconRedo, IconUndo, IconX } from './InlIcons';
@@ -58,7 +63,7 @@ import RecentLogs from './RecentLogs';
 import { useInlMemory } from './useInlMemory';
 import { pickPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { aheadWords } from './ClockChip';
-import { useInlLayout, type InlPane, type SplitterProps } from './useInlLayout';
+import { RIGHT_TABS, useInlLayout, type InlPane, type RightTab, type SplitterProps } from './useInlLayout';
 import { useInlSession, type InlSession, type OpenedListener } from './useInlSession';
 import { laneMetas } from './overviewLanes';
 import { inlWarnings, type InlPick, type InlWarning, type OverviewFocus } from './warnings';
@@ -73,7 +78,7 @@ function Splitter({ label, props, hidden }: { label: string; props: SplitterProp
   return <div {...props} className={s.splitter} aria-label={label} title={label} data-hidden={hidden ? '' : undefined} data-testid={`inl-splitter-${props['data-pane']}`} />;
 }
 
-function SheetHead({ title, onClose, onSwipe }: { title: string; onClose(): void; onSwipe(dy: number): void }) {
+function SheetHead({ title, tabs, onClose, onSwipe }: { title: string; tabs?: ReactNode; onClose(): void; onSwipe(dy: number): void }) {
   const { t } = useI18n();
   const start = useRef<number | null>(null);
   return (
@@ -88,7 +93,7 @@ function SheetHead({ title, onClose, onSwipe }: { title: string; onClose(): void
       }}
     >
       <span className={s.sheetGrip} aria-hidden="true" />
-      <h2 className={s.sheetTitle}>{title}</h2>
+      {tabs ?? <h2 className={s.sheetTitle}>{title}</h2>}
       <button type="button" className={s.sheetBtn} onClick={onClose} aria-label={t('inl.shell.close', { what: title })}>
         <IconX />
       </button>
@@ -178,13 +183,18 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   const [selected, setSelected] = useState<string | null>(null);
   // W2: a section the Inspector opens on a press in Logs (the pair's box opens Pair).
   const [reveal, setReveal] = useState<{ id: 'pair' | null; seq: number }>({ id: null, seq: 0 });
-  // P5b (D52): a trace opened in the Inspector's section Trace: its log selected, the left panel (a phone's Setup sheet) shown.
+  // P5b (D52): a trace opened in the Inspector's section Trace: its log selected; W4b-1 (D61): the right panel (a
+  // phone's right sheet) shown at the Inspector tab. The pair's box marks its opening (`pairSeq`) for the head "Pair · …".
   const LRef = useRef(L);
   LRef.current = L;
+  const pairNext = useRef(false);
+  const [pairSeq, setPairSeq] = useState<number | null>(null);
   useEffect(() => {
     setTraceOpener((tg) => {
       if (tg.id.startsWith('log:')) setSelected(tg.id.slice(4));
-      if (!LRef.current.leftShown) LRef.current.toggle('left');
+      if (pairNext.current) setPairSeq(tg.seq);
+      pairNext.current = false;
+      LRef.current.showRight('inspector');
     });
     return () => setTraceOpener(null);
   }, []);
@@ -315,8 +325,29 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
   useEffect(() => (opened ? prefetchParts() : undefined), [opened]);
   // H2a (D46): the headline strip's chunk at page start; its config kept (collapse is a view, D43).
   useEffect(prefetchHead, []);
-  const paneTitle: Record<InlPane, string> = { left: t('inl.shell.left'), right: t('inl.shell.results'), dock: t('inl.dock.title') };
-  const head = (pane: InlPane) => (phone ? <SheetHead title={paneTitle[pane]} onClose={() => L.close(pane)} onSwipe={L.swipe} /> : null);
+  const paneTitle: Record<InlPane, string> = { left: t('inl.shell.left'), right: t('inl.shell.right'), dock: t('inl.dock.title') };
+  // W4b-1 (D61): the right panel's tabs (WAI-ARIA, arrows, Home and End), in its head or a phone's sheet head.
+  const rtab = L.layout.rightTab;
+  const tabName = (k: RightTab) => t(k === 'results' ? 'inl.shell.results' : 'inl.insp.title');
+  const onTabKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const n = RIGHT_TABS.length;
+    const i = RIGHT_TABS.indexOf(rtab);
+    const j = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i + n - 1) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+    if (j < 0) return;
+    e.preventDefault();
+    L.setRightTab(RIGHT_TABS[j]);
+    e.currentTarget.querySelectorAll<HTMLElement>('[role=tab]')[j]?.focus();
+  };
+  const rightTabs = (
+    <div className={s.rTabs} role="tablist" aria-label={t('inl.shell.right')} onKeyDown={onTabKey} data-testid="inl-right-tabs">
+      {RIGHT_TABS.map((k) => (
+        <button key={k} type="button" role="tab" id={`inl-right-tab-${k}`} aria-selected={rtab === k} aria-controls={`inl-right-panel-${k}`} tabIndex={rtab === k ? 0 : -1} className={s.rTab} onClick={() => L.setRightTab(k)} data-testid={`inl-right-tab-${k}`}>
+          {tabName(k)}
+        </button>
+      ))}
+    </div>
+  );
+  const head = (pane: InlPane) => (phone ? <SheetHead title={paneTitle[pane]} tabs={pane === 'right' ? rightTabs : undefined} onClose={() => L.close(pane)} onSwipe={L.swipe} /> : null);
   const statusChips = chips(x, t);
   const warns = inlWarnings(x, t);
   const metas = laneMetas(x);
@@ -396,9 +427,8 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
       <FigureButton slot={sweepOn ? 'overview' : adcOn ? 'adc' : 'chart'} testId={sweepOn ? 'inl-sweep-export' : adcOn ? 'inl-adc-export' : 'inl-chart-export'} />
     </ViewTools>
   );
-  const openRail = () => {
-    if (!L.rightShown) L.toggle('right');
-  };
+  // A headline tile's press: the Results tab (HeadlineStrip flashes its row).
+  const openRail = () => L.showRight('results');
 
   return (
     <div
@@ -472,7 +502,7 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                   </button>
                   <HeadToggle doc={headline} />
                   {!phone && (
-                    <button type="button" className={`${tb.btn} ${L.rightShown ? tb.on : ''}`} onClick={() => L.toggle('right')} aria-pressed={L.rightShown} aria-label={t('inl.shell.results')} title={t('inl.shell.results')} data-testid="inl-toggle-right">
+                    <button type="button" className={`${tb.btn} ${L.rightShown ? tb.on : ''}`} onClick={() => L.toggle('right')} aria-pressed={L.rightShown} aria-label={t('inl.shell.right')} title={t('inl.shell.right')} data-testid="inl-toggle-right">
                       <IconPanelRight />
                     </button>
                   )}
@@ -502,16 +532,8 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                     onPair={(n) => {
                       // W2 (D58): the pair's box opens the Pair section and the look of the Sweep's A − B.
                       setReveal((r) => ({ id: 'pair', seq: r.seq + 1 }));
+                      pairNext.current = true;
                       openTrace(SWEEP_KEY, 'sweep', 'diff', n);
-                    }}
-                  />
-                  <InlInspector
-                    x={x}
-                    selected={selected}
-                    reveal={reveal}
-                    onShowLogs={() => {
-                      if (!L.leftShown) L.toggle('left');
-                      requestAnimationFrame(() => document.querySelector('[data-testid=inl-clock-chip]')?.scrollIntoView({ block: 'nearest' }));
                     }}
                   />
                 </div>
@@ -533,24 +555,43 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
                 )}
               </div>
               <Splitter label={t('inl.shell.splitRight')} props={L.splitter('right')} hidden={!L.rightInGrid} />
-              <div className={s.right} data-shown={L.rightShown ? '' : undefined} role="region" aria-label={t('inl.shell.results')} data-testid="inl-results">
-                {head('right')}
-                <aside className={ps.panel} aria-label={t('inl.shell.results')}>
-                  {!phone && (
-                    <div className={ps.panelHead}>
-                      <h2 className={ps.panelTitle}>{t('inl.shell.results')}</h2>
-                      <RailWarnings n={warns.length} onOpen={() => openDock('notes')} />
-                    </div>
-                  )}
-                  <div className={ps.panelBody} style={{ padding: 0 }}>
-                    {empty ? (
-                      <p className={`${ps.muted} ${s.railEmpty}`}>{t('inl.logs.empty')}</p>
-                    ) : (
-                      <ResultsRail x={x} head={headline} sources={sources} shown={source?.id ?? null} adcAll={adcAll} adcShown={adcShown} adcOn={adcOn} pick={pick} onPick={onPick} onSource={setSourceId} />
-                    )}
+              <div className={s.right} data-shown={L.rightShown ? '' : undefined} data-tab={rtab} role="region" aria-label={t('inl.shell.right')} data-testid="inl-results">
+                {phone ? head('right') : (
+                  <div className={s.rHead}>
+                    {rightTabs}
+                    <RailWarnings n={warns.length} onOpen={() => openDock('notes')} />
                   </div>
-                </aside>
+                )}
+                <div className={s.rPanel} role="tabpanel" id="inl-right-panel-results" aria-labelledby="inl-right-tab-results" hidden={rtab !== 'results'}>
+                  <aside className={ps.panel} aria-label={t('inl.shell.results')}>
+                    <div className={ps.panelBody} style={{ padding: 0 }}>
+                      {empty ? (
+                        <p className={`${ps.muted} ${s.railEmpty}`}>{t('inl.logs.empty')}</p>
+                      ) : (
+                        <ResultsRail x={x} head={headline} sources={sources} shown={source?.id ?? null} adcAll={adcAll} adcShown={adcShown} adcOn={adcOn} pick={pick} onPick={onPick} onSource={setSourceId} />
+                      )}
+                    </div>
+                  </aside>
+                </div>
+                <div className={s.rPanel} role="tabpanel" id="inl-right-panel-inspector" aria-labelledby="inl-right-tab-inspector" hidden={rtab !== 'inspector'}>
+                  <InlInspector
+                    x={x}
+                    selected={selected}
+                    reveal={reveal}
+                    pairSeq={pairSeq}
+                    onHide={() => L.close('right')}
+                    onShowLogs={() => {
+                      if (!L.leftShown) L.toggle('left');
+                      requestAnimationFrame(() => document.querySelector('[data-testid=inl-clock-chip]')?.scrollIntoView({ block: 'nearest' }));
+                    }}
+                  />
+                </div>
               </div>
+              {L.railShown && (
+                <div className={s.rail} data-testid="inl-right-rail">
+                  <InspectorFrame collapsed onToggle={() => L.toggle('right')} label={tabName(rtab)} hideLabel="" openIcon={<IconPanelRight />} hideIcon={null} />
+                </div>
+              )}
             </div>
             <Splitter label={t('inl.shell.splitDock')} props={L.splitter('dock')} />
             <div className={s.dock} data-testid="inl-dock">
@@ -612,11 +653,17 @@ export default function InlTool({ references }: { references: BibEntry[] }) {
           </div>
           {phone && (
             <nav className={s.phoneNav} aria-label={t('inl.shell.panels')} data-testid="inl-phone-nav">
-              {(['left', 'right', 'dock'] as const).map((p) => (
-                <button key={p} type="button" className={s.navBtn} aria-expanded={L.sheet === p} onClick={() => L.toggle(p)} data-testid={`inl-sheet-${p}`}>
-                  {paneTitle[p]}
+              <button type="button" className={s.navBtn} aria-expanded={L.sheet === 'left'} onClick={() => L.toggle('left')} data-testid="inl-sheet-left">
+                {paneTitle.left}
+              </button>
+              {RIGHT_TABS.map((k) => (
+                <button key={k} type="button" className={s.navBtn} aria-expanded={L.sheet === 'right' && rtab === k} onClick={() => L.sheetTab(k)} data-testid={k === 'results' ? 'inl-sheet-right' : 'inl-sheet-inspector'}>
+                  {tabName(k)}
                 </button>
               ))}
+              <button type="button" className={s.navBtn} aria-expanded={L.sheet === 'dock'} onClick={() => L.toggle('dock')} data-testid="inl-sheet-dock">
+                {paneTitle.dock}
+              </button>
             </nav>
           )}
         </div>

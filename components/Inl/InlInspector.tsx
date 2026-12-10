@@ -5,17 +5,24 @@
  * InspectorSteps.tsx and InspectorStages.tsx), with the selected log's automatic values and results beside them.
  * P5b (D52): at the top, while a trace is opened (plotLooks.ts' `openTrace`), the section Trace, its body the part `look`
  * (TraceInspector.tsx).
+ * W4b-1 (D61): in the right panel's Inspector tab, drawn in the plotter's InspectorFrame (components/Plotter/inspector/
+ * Frame.tsx): a head naming what is opened ("Log · A", "Pair · A − B", "Trace · INL (INL)", else "Analysis") with its
+ * colour dot and × back to Analysis (with nothing opened × hides the panel); the target's own sections first (a log:
+ * Trace, Data, Test, Links; the pair: Pair, Trace; a chart's trace: Trace), then the analysis-wide ones (Steps, Levels
+ * and codes, Linearity, Drift, Advanced), whose open state is kept as before.
  */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { listPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
 import { useI18n } from '../../lib/ui/i18n';
 import { countText, stampText } from './format';
 import { logName, shownPair } from './LogsPanel';
+import { logColour } from './logLook';
+import { InspectorFrame } from '../Plotter/inspector/Frame';
+import { SWEEP_KEY } from './Overview';
 import type * as InspectorPartsModule from './InspectorParts';
 import { LOOK } from './lookPart';
-import { useTraceTarget } from './plotLooks';
+import { chartName, closeTrace, shownTrace, useTraceTarget } from './plotLooks';
 import { part, PartLoading, usePart } from './lazyPart';
-import TestSection from './InspectorAdc';
 import type { InlSession } from './useInlSession';
 import s from '../../styles/InlPanels.module.css';
 
@@ -26,7 +33,9 @@ type SectionId = (typeof SECTIONS)[number];
 // V6d (B-JS): the stage sections load when one is first open (or with the other parts while the first files are read).
 // @ts-expect-error TS2835: TypeScript wants a file extension in import(), which Turbopack does not resolve (CLAUDE.md).
 const SETUP = part('setup', () => import('./InspectorParts') as Promise<typeof InspectorPartsModule>);
-const EAGER: readonly string[] = ['data', 'test'];
+const EAGER: readonly string[] = ['data'];
+/** W4b-1: the sections shown only with their target opened (a log's, the pair's). */
+const OWN: readonly string[] = ['data', 'test', 'links', 'pair'];
 
 /** P5b: the section Trace while a trace is opened; its wait in its place until the part `look` is there. */
 function TraceSection({ x }: { x: InlSession }) {
@@ -52,7 +61,10 @@ function Section({ id, title, children }: { id: SectionId; title: string; childr
   );
 }
 
-export default function InlInspector({ x, selected, reveal, onShowLogs }: { x: InlSession; selected: string | null; reveal?: { id: SectionId | null; seq: number }; onShowLogs(): void }) {
+/** What the Inspector shows (its head and its first sections): `data-target` on the frame. */
+export type InspectorWhat = 'analysis' | 'log' | 'pair' | 'trace';
+
+export default function InlInspector({ x, selected, reveal, pairSeq, onShowLogs, onHide }: { x: InlSession; selected: string | null; reveal?: { id: SectionId | null; seq: number }; pairSeq: number | null; onShowLogs(): void; onHide(): void }) {
   const { t } = useI18n();
   // L10: the open sections kept per browser (lib/inl/memory/prefs.ts).
   const [open, setOpen] = useState<readonly string[]>(['data', 'test']);
@@ -75,24 +87,51 @@ export default function InlInspector({ x, selected, reveal, onShowLogs }: { x: I
     if (reveal?.id) ctx.toggle(reveal.id, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealSeq]);
+  const tg = useTraceTarget();
   const logs = x.logs?.logs ?? [];
+  const what: InspectorWhat = !tg ? 'analysis' : tg.key === null && tg.id.startsWith('log:') ? 'log' : tg.seq === pairSeq ? 'pair' : 'trace';
   const log = logs.find((l) => l.id === selected) ?? logs[0] ?? null;
   const first = log ? x.logs?.parts.find((p) => p.id === log.parts[0]) : undefined;
   const la = log ? x.result?.logs.find((a) => a.log === log.id) : undefined;
   const sp = shownPair(x);
   // A pair's linearity is P's and N's own (each run list is the side's); a single log's is its own.
   const lin = la?.linearity.value?.linearity ?? null;
-  const setup = usePart(SETUP, open.some((id) => !EAGER.includes(id)));
+  // The stage sections' part when one of the sections shown for this target is open (W4b-1: a log's Test and Links, the pair's Pair only with them).
+  const own: readonly string[] = what === 'log' ? ['test', 'links'] : what === 'pair' ? ['pair'] : [];
+  const setup = usePart(SETUP, open.some((id) => !EAGER.includes(id) && (own.includes(id) || !OWN.includes(id))));
   const P = setup.mod;
   const wait = <PartLoading name="setup" failed={setup.failed} />;
+  // W4b-1: the head, by what is opened.
+  const tgLog = what === 'log' && tg ? logs.findIndex((l) => l.id === tg.id.slice(4)) : -1;
+  const head = what === 'log' && tgLog >= 0
+    ? { kind: t('inl.shell.kindLog'), name: logName(x.edit, logs[tgLog]), colour: logColour(x.edit, logs[tgLog], tgLog) }
+    : what === 'pair'
+      ? { kind: t('inl.shell.kindPair'), name: sp ? `${logName(x.edit, sp.p)} − ${logName(x.edit, sp.n)}` : tg?.name ?? '', colour: shownTrace(SWEEP_KEY, 'diff')?.colour ?? null }
+      : tg
+        ? { kind: t('inl.shell.kindTrace'), name: tg.kind === '*' ? tg.name : `${tg.name} (${chartName(t, tg.kind)})`, colour: shownTrace(tg.key, tg.id)?.colour ?? null }
+        : { kind: t('inl.shell.analysis'), name: '', colour: null };
+  const pairSection = (
+    <Section id="pair" title={t('inl.insp.pair')}>
+      {P ? <P.PairSection x={x} onShowLogs={onShowLogs} /> : wait}
+    </Section>
+  );
   return (
     <OpenCtx.Provider value={ctx}>
-    <aside className={s.panel} data-testid="inl-inspector" aria-label={t('inl.insp.title')}>
-      <div className={s.panelHead}>
-        <h2 className={s.panelTitle}>{t('inl.insp.title')}</h2>
-      </div>
-      <div className={s.panelBody} style={{ padding: 0 }}>
+    <InspectorFrame
+      collapsed={false}
+      onToggle={tg ? closeTrace : onHide}
+      label={t('inl.insp.title')}
+      hideLabel={t(tg ? 'inl.shell.backToAnalysis' : 'inl.shell.hideRight')}
+      head={head}
+      openIcon={null}
+      hideIcon={<span aria-hidden="true">×</span>}
+      testIds={{ frame: 'inl-inspector', title: 'inl-inspector-title', dot: 'inl-inspector-dot', hide: 'inl-inspector-back' }}
+      target={what}
+    >
+        {what === 'pair' && pairSection}
         <TraceSection x={x} />
+        {what === 'log' && (
+          <>
         <Section id="data" title={t('inl.insp.data')}>
           {log ? (
             <dl className={s.facts}>
@@ -128,19 +167,18 @@ export default function InlInspector({ x, selected, reveal, onShowLogs }: { x: I
           )}
         </Section>
         <Section id="test" title={t('inl.insp.test')}>
-          <TestSection x={x} log={log} />
+          {P ? <P.TestSection x={x} log={log} /> : wait}
         </Section>
         <Section id="links" title={t('inl.insp.links')}>
           {P ? <P.LinksSection x={x} log={log} levels={la?.levels.value ?? null} reference={la?.reference ?? null} aux={la?.linearity.value?.aux ?? null} /> : wait}
         </Section>
+          </>
+        )}
         <Section id="steps" title={t('inl.insp.steps')}>
           {log && (P ? <P.StepsSection x={x} logId={log.id} sr={la?.steps.value ?? null} intervalMs={(first?.intervalS ?? 1) * 1000} /> : wait)}
         </Section>
         <Section id="levels" title={t('inl.insp.levels')}>
           {P ? <P.CodesSection x={x} levels={la?.levels.value ?? null} /> : wait}
-        </Section>
-        <Section id="pair" title={t('inl.insp.pair')}>
-          {P ? <P.PairSection x={x} onShowLogs={onShowLogs} /> : wait}
         </Section>
         <Section id="linearity" title={t('inl.insp.linearity')}>
           {P ? <P.LinearitySection x={x} lin={lin} paired={!!sp} pairLin={sp?.pa.linearity.value?.linearity ?? null} /> : wait}
@@ -151,8 +189,7 @@ export default function InlInspector({ x, selected, reveal, onShowLogs }: { x: I
         <Section id="advanced" title={t('inl.insp.advanced')}>
           {P ? <P.AdvancedSection x={x} /> : wait}
         </Section>
-      </div>
-    </aside>
+    </InspectorFrame>
     </OpenCtx.Provider>
   );
 }

@@ -9,6 +9,7 @@
 // is one undo entry with its words that undo and redo restore. A custom strip with limits survives a reload and a
 // session file's round trip; on the ADC fixture DAC static chosen shows its "—" with reasons, By source ADC static.
 // Writes out/h2b-customize.png and out/h2b-limits.png.
+import { openSection } from './ui-insp.mjs';
 
 const PRESETS = { dac: 'inl,dnl,mono,missing,offset,gain', adc: 'dnl,inl,missing,rms,offset,gain', production: 'limits,inl,dnl,missing,mono' };
 
@@ -256,8 +257,7 @@ export async function areaHeadEdit(browser, base, h, openPair, files, label) {
   ok(!!mono && (mono === 'fail') === (monoRow?.state === 'non-monotonic') && /must be monotonic/.test((await stripOf(p)).tiles.mono.sub), `${label}: monotonic "must be monotonic" agrees with its row`, `${mono}, row ${monoRow?.state}`);
 
   // INL's limit from its tile is the Inspector's, and the reverse; the tile agrees with the verdict row.
-  const insp = '[data-testid=inl-inspector] [data-section=linearity]';
-  if (!(await p.evaluate((s) => document.querySelector(s)?.open ?? false, insp))) await p.click(`${insp} summary`);
+  await openSection(p, 'linearity');
   const inlLim = [];
   for (const lim of ['100', '0.001']) {
     await setLimit(p, 'inl', { hi: lim });

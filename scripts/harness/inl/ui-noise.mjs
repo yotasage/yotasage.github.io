@@ -8,6 +8,7 @@
 // shows up − down. 390×844 has no sideways overflow. Called by ui.mjs with its helpers.
 import { plain, sourceId, tab, waitBox } from './ui-compare.mjs';
 import { chartTab } from './ui-strip.mjs';
+import { openSection } from './ui-insp.mjs';
 
 async function show(page, kind, src) {
   const r = await tab(page, kind, src);
@@ -36,8 +37,7 @@ async function untilTiles(page, name, pred, ms = 15000) {
 }
 
 async function typeSetting(page, id, text) {
-  const open = await page.evaluate(() => document.querySelector('[data-testid=inl-inspector] [data-section=linearity]')?.open ?? false);
-  if (!open) await page.click('[data-testid=inl-inspector] [data-section=linearity] summary');
+  await openSection(page, 'linearity');
   const f = page.locator(`[data-testid=inl-set-${id}]`);
   await f.scrollIntoViewIfNeeded();
   await f.fill(text);

@@ -10,6 +10,7 @@
 import { sourceId, tab as tabOf, waitBox } from './ui-compare.mjs';
 import { chartShow, offered, untilOffered } from './ui-strip.mjs';
 import { figureOk, grab, tiles, untilTiles } from './ui-exports.mjs';
+import { openSection } from './ui-insp.mjs';
 
 /** The chart tab of `kind` for the source `name`, chosen first (a drift tab is offered only for a source with a model). */
 async function tab(page, kind, name) {
@@ -18,10 +19,6 @@ async function tab(page, kind, name) {
   return tabOf(page, kind, name);
 }
 
-async function openSection(page, id) {
-  const open = await page.evaluate((id) => document.querySelector(`[data-testid=inl-inspector] [data-section=${id}]`)?.open ?? false, id);
-  if (!open) await page.click(`[data-testid=inl-inspector] [data-section=${id}] summary`);
-}
 
 const logId = (page, name) => page.evaluate((name) => document.querySelector(`[data-testid=inl-log][data-name="${name}"]`)?.dataset.logId ?? null, name);
 const selectLog = (page, name) => page.evaluate((name) => document.querySelector(`[data-testid=inl-log][data-name="${name}"]`)?.querySelector('[data-testid=inl-log-name]')?.click(), name);

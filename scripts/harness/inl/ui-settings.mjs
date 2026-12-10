@@ -6,6 +6,7 @@
 // changes the gain error, "Automatic" and undo go back; undo and redo go through the settings;
 // the settling chart draws; the bars switch between the 95 % interval and u; 390×844 has no sideways overflow. Called
 // by ui.mjs with its helpers.
+import { openSection } from './ui-insp.mjs';
 
 /** The steps section's numbers (the selected log's) and the summary as the page shows them. */
 const state = (page) =>
@@ -43,10 +44,6 @@ async function until(page, pred, ms = 20000) {
   return { ok: false, s, ms: Date.now() - t0 };
 }
 
-async function openSection(page, id) {
-  const open = await page.evaluate((id) => document.querySelector(`[data-testid=inl-inspector] [data-section=${id}]`)?.open ?? false, id);
-  if (!open) await page.click(`[data-testid=inl-inspector] [data-section=${id}] summary`);
-}
 
 async function typeSetting(page, id, text) {
   const f = page.locator(`[data-testid=inl-set-${id}]`);

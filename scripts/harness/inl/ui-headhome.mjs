@@ -17,6 +17,7 @@
 import { closePops, openCz, setLimit, until } from './ui-headedit.mjs';
 import { exact, openPair, press, share, showSource } from './ui-headline.mjs';
 import { look, meterOn } from './ui-headmeter.mjs';
+import { openSection } from './ui-insp.mjs';
 
 /** A fresh context in `lang` (set before the page's own scripts) at a size; phone sizes are touch devices. */
 async function openLang(browser, base, lang, { w = 1440, h = 900, phone = false } = {}, query = '') {
@@ -81,8 +82,7 @@ const homes = (page) =>
 /** A Setup field of a log (ui-adc.mjs's way): the log selected, its Inspector section open, the value chosen. */
 async function setup(page, log, section, field, value) {
   await page.evaluate((n) => document.querySelector(`[data-testid=inl-log][data-name="${n}"]`)?.querySelector('[data-testid=inl-log-name]')?.click(), log);
-  const open = await page.evaluate((id) => document.querySelector(`[data-testid=inl-inspector] [data-section=${id}]`)?.open ?? false, section);
-  if (!open) await page.click(`[data-testid=inl-inspector] [data-section=${section}] summary`);
+  await openSection(page, section);
   const f = page.locator(`[data-testid=inl-set-${field}]`);
   await f.scrollIntoViewIfNeeded();
   await f.selectOption(value);

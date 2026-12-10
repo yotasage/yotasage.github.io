@@ -89,14 +89,14 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   chart shown, its own colour again, Default looks and Legend back in the corner. Show ▾'s ±0.5 LSB, ±1 LSB and
   polynomials are traces too: unticking hides them (still listed), ticking asks for them and shows them. Every change
   is an entry of the page's one undo stack ("hide B", "colour of B", "move legend").
-- **The trace inspector** (P5b, D52, D53): the left panel's Inspector gets a section **Trace** at its top ("Trace · A",
+- **The trace inspector** (P5b, D52, D53; W4b-1, D61: in the right panel's Inspector tab, which every opening shows, with the head "Log · A", "Pair · A − B" or "Trace · …" and × back to "Analysis"): the Inspector gets a section **Trace** at its top ("Trace · A",
   "Trace · INL (INL chart)"), closable with ×, opened by a press on a log's box in Logs (W2, D58, as the plotter's trace
   rows: the name, the card's empty space or its colour mark, which is a plain mark dimmed while the log's trace is hidden;
   not its ⋯ menus or P/N badge; the name is the row's button for Enter and Space, a double-click renames; it selects the
   log, makes no undo entry, focuses the section's heading and × gives the focus back to the name) or on the pair's box
   (the Pair section and the Sweep's A − B), a double-click on a legend name (a name's single click waits
   280 ms for a second one, so a double-click never hides it), the legend popover's **More…** and **⋯** (Properties…)
-  on a Traces ▾ row (which closes the menu and focuses the section's heading); a phone opens the Setup sheet. It shows
+  on a Traces ▾ row (which closes the menu and focuses the section's heading); a phone opens the Inspector sheet (W4b-1). It shows
   only what the trace's kind draws: colour (the plotter's ColorSwatchPicker: swatches, the native picker, a typed hex),
   line width 0.5–6 px and line style for lines and guides, markers and their size for lines and points, opacity 10–100 %
   for all, the legend name, "Shown in this chart" (from a chart) and **Reset this trace**. A log's trace (`log:<id>`)
@@ -127,7 +127,7 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   or reset to the fitted value or to "header clocks only"; the overview of the second log moves live while it changes.
 - **Headline strip (H2a, D40):** the stage's first row on every tab and at every width: one tile per figure (label,
   the value's number in large type, one sub-line), each exactly its Results row's value; a press (or Enter) opens the
-  rail (its overlay or the phone's sheet when closed), unfolds More figures if the row is there, scrolls to the row,
+  rail at its Results tab (its overlay or the phone's Results sheet when closed; W4b-1), unfolds More figures if the row is there, scrolls to the row,
   flashes it and gives it the focus. A figure the source has not is "—" with the reason, not a button. The toolbar's
   headline toggle hides it to 0 px and back (kept, no undo entry: a view). More tiles than fit scroll sideways with a
   fade and a "›" on the side that has more; values are never cut.

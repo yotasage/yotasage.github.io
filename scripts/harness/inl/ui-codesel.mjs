@@ -8,6 +8,7 @@
 // out/v6c-drift-selector.png at 1440×900. Called by ui.mjs with its helpers.
 import { chartTab, offered } from './ui-strip.mjs';
 import { waitBox } from './ui-compare.mjs';
+import { openSection } from './ui-insp.mjs';
 
 const ATTR = { drift: 'driftCode', allan: 'code', aux: 'code' };
 const SUGGEST = { drift: ['spread', /largest run-to-run spread/], allan: ['mid', /mid-scale/], aux: ['mid', /mid-scale/] };
@@ -147,8 +148,7 @@ async function auxiliary(h, browser, base) {
   const idOf = (name) => page.evaluate((name) => document.querySelector(`[data-testid=inl-log][data-name="${name}"]`)?.dataset.logId ?? null, name);
   const T = await idOf('T');
   await page.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="D"]')?.querySelector('[data-testid=inl-log-name]')?.click());
-  const open = await page.evaluate(() => document.querySelector('[data-testid=inl-inspector] [data-section=links]')?.open ?? false);
-  if (!open) await page.click('[data-testid=inl-inspector] [data-section=links] summary');
+  await openSection(page, 'links');
   const f = page.locator('[data-testid=inl-set-link-auxiliary]');
   await f.scrollIntoViewIfNeeded();
   await f.selectOption(T);

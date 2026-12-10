@@ -26,11 +26,12 @@
   color: var(--pl-ink-2);
 }
 
+/* W4b-1 (D62): 6 px between the controls, so the row stays one line in the narrower stage at 1280 px (EN). */
 .row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--pl-space-2);
+  gap: var(--pl-space-2) calc(var(--pl-space-1) * 1.5);
   min-width: 0;
 }
 

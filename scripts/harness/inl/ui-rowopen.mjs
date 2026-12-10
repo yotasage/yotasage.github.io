@@ -8,7 +8,7 @@
 // - the pair's box opens the Pair section and the Sweep's A − B (`diff`, kind `sweep`);
 // - no opening makes an undo entry (Undo's label and state unchanged);
 // - a double-click on a name still renames (an input, focused, one undo entry);
-// - a phone (390×844): a press on a log in the Setup sheet shows the section there, the sheet open, no sideways overflow;
+// - a phone (390×844): a press on a log in the Data sheet shows the section in the Inspector sheet, no sideways overflow;
 // - the shot out/w2-row-open-1440.png (≤ 1000 px wide).
 import { example, section, untilSection, smallShot } from './ui-traceinsp.mjs';
 
@@ -143,7 +143,7 @@ export async function areaRowOpen(browser, base, h) {
   ok(o.rec.errors.length === 0, 'W2: no page error', o.rec.errors.slice(0, 3).join(' '));
   await o.context.close();
 
-  // A phone: the press in the Setup sheet.
+  // A phone: the press in the Data sheet opens the Inspector sheet (W4b-1, D62).
   const ph = await openPage(browser, base, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await example(h, ph.page, false);
   await ph.page.click('[data-testid=inl-sheet-left]');
@@ -152,8 +152,8 @@ export async function areaRowOpen(browser, base, h) {
   await ph.page.waitForTimeout(400);
   const ov = await ph.page.evaluate((sel) => {
     const e = document.querySelector(sel)?.getBoundingClientRect();
-    return { sw: document.documentElement.scrollWidth, w: innerWidth, sheet: document.querySelector('[data-testid=inl-sheet-left]')?.getAttribute('aria-expanded'), shown: !!e && e.width > 0 && e.left >= 0 && e.right <= innerWidth + 0.5 };
+    return { sw: document.documentElement.scrollWidth, w: innerWidth, sheet: document.querySelector('[data-testid=inl-sheet-inspector]')?.getAttribute('aria-expanded'), shown: !!e && e.width > 0 && e.left >= 0 && e.right <= innerWidth + 0.5 };
   }, SEC);
-  ok(!!sp && ov.shown && ov.sheet === 'true' && ov.sw <= ov.w, 'W2: phone 390: a press on a log in the Setup sheet shows its section there, the sheet open, no sideways overflow', JSON.stringify(ov));
+  ok(!!sp && ov.shown && ov.sheet === 'true' && ov.sw <= ov.w, 'W2: phone 390: a press on a log in the Data sheet shows its section in the Inspector sheet, no sideways overflow', JSON.stringify(ov));
   await ph.context.close();
 }

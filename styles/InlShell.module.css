@@ -398,9 +398,94 @@
   overflow: visible;
 }
 
-.right > aside {
+/* W4b-1 (D61): the right panel's head with the tabs Results · Inspector, the plotter's panel tabs (Plotter.module.css
+   .sidebarHeader, .sidebarTabs, .sidebarTabBtn); each tab's panel fills the rest, the hidden one not drawn. */
+.rHead {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  flex: 0 0 auto;
+  min-height: var(--pl-panel-head-h);
+  padding: 0 var(--pl-space-2);
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.rTabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+}
+
+.rTab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.25rem 0.28rem;
+  border: none;
+  border-radius: calc(var(--pl-radius-s) - 2px);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--pl-dur-fast) var(--pl-ease), color var(--pl-dur-fast) var(--pl-ease);
+}
+
+.rTab:hover {
+  color: var(--pl-ink);
+}
+
+.rTab[aria-selected='true'] {
+  background: var(--pl-panel);
+  color: var(--pl-ink);
+  box-shadow: var(--pl-shadow-tab);
+}
+
+.rTab:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.rPanel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.rPanel[hidden] {
+  display: none;
+}
+
+.rPanel > aside {
   flex: 1 1 0;
   height: auto;
+  min-height: 0;
+}
+
+/* The collapsed right panel at wide and medium width: InspectorFrame's rail (38 px, the plotter's RAIL_W). */
+.rail {
+  grid-column: 5;
+  grid-row: 1;
+  min-width: 0;
+  padding: var(--pl-space-1) 2px;
+  border-left: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.shell[data-mode='phone'] .rTab {
+  min-height: 32px;
+  font-size: var(--pl-text-s);
 }
 
 .railEmpty {
@@ -761,6 +846,7 @@
 
 .shell[data-fullscreen] .left,
 .shell[data-fullscreen] .right,
+.shell[data-fullscreen] .rail,
 .shell[data-fullscreen] .splitter,
 .shell[data-fullscreen] .dock,
 .shell[data-fullscreen] .phoneNav {
@@ -770,7 +856,8 @@
 @media (prefers-reduced-motion: reduce) {
   .segBtn,
   .titleBtn,
-  .splitter::before {
+  .splitter::before,
+  .rTab {
     transition: none;
   }
 }

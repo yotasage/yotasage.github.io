@@ -7,17 +7,27 @@
  * right width was the Inspector's, so only its left width, open flags and dock height carry over); first-visit widths
  * 280/280 at 1440 px and up, 260/260 below; at medium width (1024–1279) the rail stays in the grid and Logs & Setup
  * overlays the stage, below 1024 both overlay.
+ * W4b-1 (D61, D62): the right panel holds the tabs Results and Inspector, the tab kept as `rightTab` in `inl.layout.v3`
+ * (v2 read: its left width, open flags and dock height, and its right width when the visitor had changed it); first-visit
+ * widths 280/300 from 1440 px, 260/280 below, the right panel 240–420; closed at wide or medium width it is the
+ * InspectorFrame's narrow rail (`railShown`, 38 px as the plotter's); `showRight(tab)` opens it (a phone's right sheet) at a tab.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import { shellModeFor, sheetAfterSwipe, type ShellMode, type SheetSize } from '../../lib/plotter/shellLayout';
 
-export const INL_LAYOUT_KEY = 'inl.layout.v2';
+export const INL_LAYOUT_KEY = 'inl.layout.v3';
+export const INL_LAYOUT_V2 = 'inl.layout.v2';
 export const INL_LAYOUT_V1 = 'inl.layout.v1';
 export type InlPane = 'left' | 'right' | 'dock';
 export type InlSheet = InlPane;
+/** W4b-1 (D61): the right panel's tabs, Results first. */
+export type RightTab = 'results' | 'inspector';
+export const RIGHT_TABS: readonly RightTab[] = ['results', 'inspector'];
+/** The collapsed right panel's rail, as the plotter's (useShellLayout's RAIL_W). */
+export const INL_RAIL_W = 38;
 
-const LIMITS: Record<InlPane, [number, number]> = { left: [240, 420], right: [240, 400], dock: [120, 600] };
+const LIMITS: Record<InlPane, [number, number]> = { left: [240, 420], right: [240, 420], dock: [120, 600] };
 
 export interface InlLayout {
   left: number;
@@ -26,29 +36,39 @@ export interface InlLayout {
   leftOpen: boolean;
   rightOpen: boolean;
   dockOpen: boolean;
+  rightTab: RightTab;
 }
 
-export const DEFAULT_INL_LAYOUT: Readonly<InlLayout> = Object.freeze({ left: 280, right: 280, dock: 220, leftOpen: true, rightOpen: true, dockOpen: false });
+export const DEFAULT_INL_LAYOUT: Readonly<InlLayout> = Object.freeze({ left: 280, right: 300, dock: 220, leftOpen: true, rightOpen: true, dockOpen: false, rightTab: 'results' as RightTab });
 
-/** D28's first-visit layout for a window `width` px wide: 280/280 from 1440 px, 260/260 below. */
+/** D62's first-visit layout for a window `width` px wide: 280/300 from 1440 px, 260/280 below. */
 export function defaultInlLayout(width: number): InlLayout {
-  const w = width >= 1440 ? 280 : 260;
-  return { ...DEFAULT_INL_LAYOUT, left: w, right: w };
+  const wide = width >= 1440;
+  return { ...DEFAULT_INL_LAYOUT, left: wide ? 280 : 260, right: wide ? 300 : 280 };
 }
 
 const clamp = (pane: InlPane, v: number) => Math.round(Math.min(LIMITS[pane][1], Math.max(LIMITS[pane][0], v)));
 
-/** The kept layout (v2), else v1's left width, open flags and dock height over the first-visit one. */
-export function parseInlLayout(raw: string | null, width = 1440, v1: string | null = null): InlLayout {
+/**
+ * The kept layout (v3); else v2's left width, open flags, dock height and its right width when it was not v2's
+ * first-visit one (280 from 1440 px, 260 below), the tab Results; else v1's left width, open flags and dock height.
+ */
+export function parseInlLayout(raw: string | null, width = 1440, v2: string | null = null, v1: string | null = null): InlLayout {
   const out = defaultInlLayout(width);
   const read = (text: string, panes: readonly InlPane[]) => {
     const o = JSON.parse(text) as Partial<Record<keyof InlLayout, unknown>>;
     for (const p of panes) if (typeof o[p] === 'number' && Number.isFinite(o[p])) out[p] = clamp(p, o[p] as number);
     for (const k of ['leftOpen', 'rightOpen', 'dockOpen'] as const) if (typeof o[k] === 'boolean') out[k] = o[k] as boolean;
+    if (RIGHT_TABS.includes(o.rightTab as RightTab)) out.rightTab = o.rightTab as RightTab;
+    return o;
   };
   try {
     if (raw) read(raw, ['left', 'right', 'dock']);
-    else if (v1) read(v1, ['left', 'dock']);
+    else if (v2) {
+      const o = read(v2, ['left', 'dock']);
+      if (typeof o.right === 'number' && Number.isFinite(o.right) && o.right !== (width >= 1440 ? 280 : 260)) out.right = clamp('right', o.right);
+      out.rightTab = 'results';
+    } else if (v1) read(v1, ['left', 'dock']);
   } catch {
     /* the default */
   }
@@ -81,7 +101,7 @@ export function useInlLayout() {
   useLayoutEffect(() => {
     try {
       const ls = window.localStorage;
-      setLayout(parseInlLayout(ls.getItem(INL_LAYOUT_KEY), window.innerWidth, ls.getItem(INL_LAYOUT_V1)));
+      setLayout(parseInlLayout(ls.getItem(INL_LAYOUT_KEY), window.innerWidth, ls.getItem(INL_LAYOUT_V2), ls.getItem(INL_LAYOUT_V1)));
     } catch {
       setLayout(defaultInlLayout(window.innerWidth));
     }
@@ -111,6 +131,7 @@ export function useInlLayout() {
   const leftShown = mode === 'phone' ? sheet === 'left' : leftInGrid || overlay === 'left';
   const rightShown = mode === 'phone' ? sheet === 'right' : rightInGrid || overlay === 'right';
   const dockShown = mode === 'phone' ? sheet === 'dock' : layout.dockOpen;
+  const railShown = (mode === 'wide' || mode === 'medium') && !layout.rightOpen;
 
   const toggle = useCallback((pane: InlPane) => {
     if (mode === 'phone') {
@@ -123,6 +144,21 @@ export function useInlLayout() {
     if (pane === 'right' && (mode === 'wide' || mode === 'medium')) return setLayout((l) => ({ ...l, rightOpen: !l.rightOpen }));
     setOverlay((o) => (o === pane ? null : pane));
   }, [mode]);
+
+  /** W4b-1: the right panel's tab; `showRight` also opens the panel (a phone's right sheet, an overlay below 1024). */
+  const setRightTab = useCallback((tab: RightTab) => setLayout((l) => (l.rightTab === tab ? l : { ...l, rightTab: tab })), []);
+  const showRight = useCallback((tab: RightTab) => {
+    setLayout((l) => ({ ...l, rightTab: tab, rightOpen: mode === 'wide' || mode === 'medium' ? true : l.rightOpen }));
+    if (mode === 'phone') setSheet('right');
+    else if (mode !== 'wide' && mode !== 'medium') setOverlay('right');
+  }, [mode]);
+  /** The phone bar's Results and Inspector: the right sheet at that tab, or closed when it already shows it. */
+  const sheetTab = useCallback((tab: RightTab) => {
+    if (sheet === 'right' && layout.rightTab === tab) return setSheet(null);
+    setRightTab(tab);
+    setSheet('right');
+    setSheetSize('half');
+  }, [sheet, layout.rightTab, setRightTab]);
 
   const close = useCallback((pane: InlPane) => {
     if (mode === 'phone') setSheet((s) => (s === pane ? null : s));
@@ -191,14 +227,14 @@ export function useInlLayout() {
   const style = useMemo(() => ({
     '--inl-lw': leftInGrid ? `${layout.left}px` : '0px',
     '--inl-ls': leftInGrid ? 'var(--inl-split)' : '0px',
-    '--inl-rw': rightInGrid ? `${layout.right}px` : '0px',
+    '--inl-rw': rightInGrid ? `${layout.right}px` : railShown ? `${INL_RAIL_W}px` : '0px',
     '--inl-rs': rightInGrid ? 'var(--inl-split)' : '0px',
     '--inl-left': `${layout.left}px`,
     '--inl-right': `${layout.right}px`,
     '--inl-dock': `${layout.dock}px`,
-  }) as CSSProperties, [layout, leftInGrid, rightInGrid]);
+  }) as CSSProperties, [layout, leftInGrid, rightInGrid, railShown]);
 
-  return { shellRef, layout, mode, style, dragging, leftShown, rightShown, dockShown, leftInGrid, rightInGrid, overlay, sheet, sheetSize, setSheetSize, toggle, close, splitter, swipe };
+  return { shellRef, layout, mode, style, dragging, leftShown, rightShown, dockShown, leftInGrid, rightInGrid, railShown, overlay, sheet, sheetSize, setSheetSize, toggle, close, splitter, swipe, setRightTab, showRight, sheetTab };
 }
 
 export type InlLayoutApi = ReturnType<typeof useInlLayout>;

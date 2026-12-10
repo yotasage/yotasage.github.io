@@ -11,7 +11,7 @@
 // - a log's look (from Logs: every chart) shows on the Sweep, the Logs comparison and Noise and in the session file
 //   (`edit.colours`, the looks' kind `*`), and "Only in this chart" on the Sweep leaves the other two alone;
 // - with ?inlSlowParts=1500 the part's wait shows in the section and in Traces ▾, then the body;
-// - a phone (390×844) opens the section in the Setup sheet without sideways overflow;
+// - a phone (390×844) opens the section in the Inspector sheet without sideways overflow;
 // - the coordinator's shots in Dark: out/p5b-inspector-1440.png and out/p5b-inspector-390.png, downscaled to ≤ 1000 px.
 // `traceA11y` (area a11y) and `traceContrast` (area contrast) check the section in each theme.
 import { grab, text } from './ui-exports.mjs';
@@ -420,7 +420,7 @@ export async function areaPlotLooks(browser, base, flags, h) {
   ok(l.rec.errors.length === 0, 'log looks: no page error', l.rec.errors.slice(0, 3).join(' '));
   await l.context.close();
 
-  // 5. The shots in Dark at 1440 and on a phone (the Setup sheet), the phone without sideways overflow.
+  // 5. The shots in Dark at 1440 and on a phone (the Inspector sheet), the phone without sideways overflow.
   for (const [w, hgt] of [[1440, 900], [390, 844]]) {
     const ctx = w < 500 ? { viewport: { width: w, height: hgt }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: w, height: hgt } };
     const s = await openPage(browser, base, ctx);
@@ -436,7 +436,7 @@ export async function areaPlotLooks(browser, base, flags, h) {
       const e = document.querySelector(sel)?.getBoundingClientRect();
       return { sw: document.documentElement.scrollWidth, w: innerWidth, left: e?.left ?? -1, right: e?.right ?? 1e9, shown: !!e && e.width > 0 };
     }, SEC);
-    if (w < 500) ok(!!ss && ov.shown && ov.sw <= ov.w && ov.left >= 0 && ov.right <= ov.w + 0.5, 'phone 390: a press on the log name opens the section in the Setup sheet, without sideways overflow', JSON.stringify(ov));
+    if (w < 500) ok(!!ss && ov.shown && ov.sw <= ov.w && ov.left >= 0 && ov.right <= ov.w + 0.5, 'phone 390: a press on the log name opens the section in the Inspector sheet, without sideways overflow', JSON.stringify(ov));
     const file = join(OUT, `p5b-inspector-${w}.png`);
     await smallShot(browser, s.page, file);
     console.log(`wrote ${file}`);

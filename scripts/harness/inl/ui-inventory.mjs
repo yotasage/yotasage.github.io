@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { showSweep } from './ui-overview.mjs';
 import { chartTab, offered } from './ui-strip.mjs';
 import { openTheory } from './ui-theory.mjs';
+import { openAllSections, openSection, openTarget, showResults } from './ui-insp.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -51,7 +52,9 @@ const ITEMS = [
   // The pair offered, before it is accepted.
   ...['inl-pair', 'inl-pair-accept', 'inl-pair-dismiss'].map((id) => [id, 'left', 'offer']),
   // The example paired, a DNL limit typed, the dock open, every Inspector section and "More figures" open.
-  ...['inl-logs', 'inl-logs-open', 'inl-log', 'inl-log-role', 'inl-part', 'inl-pair-swap', 'inl-pair-unpair', 'inl-clock-chip', 'inl-inspector', 'inl-insp-clock', 'inl-insp-clock-edit', 'inl-insp-codes', 'inl-insp-steps', 'inl-insp-pair', 'inl-insp-swap', 'inl-insp-linearity', 'inl-insp-advanced', 'inl-insp-links', 'inl-set-', 'inl-set-codes', 'inl-codes-levels', 'inl-ideal-lsb', 'inl-settling', 'inl-steps-edges', 'inl-steps-used', 'inl-steps-off'].map((id) => [id, 'left', 'main']),
+  ...['inl-logs', 'inl-logs-open', 'inl-log', 'inl-log-role', 'inl-part', 'inl-pair-swap', 'inl-pair-unpair', 'inl-clock-chip'].map((id) => [id, 'left', 'main']),
+  // W4b-1 (D61): the Inspector is the right panel's second tab.
+  ...['inl-inspector', 'inl-insp-clock', 'inl-insp-clock-edit', 'inl-insp-codes', 'inl-insp-steps', 'inl-insp-pair', 'inl-insp-swap', 'inl-insp-linearity', 'inl-insp-advanced', 'inl-insp-links', 'inl-set-', 'inl-set-codes', 'inl-codes-levels', 'inl-ideal-lsb', 'inl-settling', 'inl-steps-edges', 'inl-steps-used', 'inl-steps-off'].map((id) => [id, 'rail', 'main']),
   ...['inl-summary', 'inl-hints', 'inl-hint-link', 'inl-theory-link'].map((id) => [id, 'rail', 'main']),
   ...['inl-charts', 'inl-chart', 'inl-chart-tab-', 'inl-chart-note'].map((id) => [id, 'stage', 'main']),
   ['inl-chart-source', 'toolbar', 'main'],
@@ -59,7 +62,7 @@ const ITEMS = [
   ...['inl-dock-body', 'inl-dock-tab-', 'inl-codes', 'inl-codes-copy', 'inl-codes-source', 'inl-codes-table'].map((id) => [id, 'dock', 'main']),
   ...['inl-log-menu', 'inl-part-menu'].map((id) => [id, 'left', 'main']),
   ['inl-part-sha', 'menu', 'part-menu'],
-  ['inl-runs-list', 'left', 'runs-list'],
+  ['inl-runs-list', 'rail', 'runs-list'],
   ['inl-pick', 'status', 'pick'],
   ['inl-chart-hover', 'stage', 'hover'],
   // The Sweep tab (the overview, moved from above the charts).
@@ -95,13 +98,13 @@ const ITEMS = [
   ...['inl-adc-chart', 'inl-adc-tab-', 'inl-adc-note'].map((id) => [id, 'stage', 'adc']),
   ['inl-adc-export', 'toolbar', 'adc'],
   ...['inl-adc-tiles', 'inl-adc-notes'].map((id) => [id, 'rail', 'adc']),
-  ...['inl-adc-test', 'inl-adc-reason', 'inl-adc-codehint', 'inl-adc-input-reason', 'inl-adc-needcode'].map((id) => [id, 'left', 'adc']),
+  ...['inl-adc-test', 'inl-adc-reason', 'inl-adc-codehint', 'inl-adc-input-reason', 'inl-adc-needcode'].map((id) => [id, 'rail', 'adc']),
   ...['inl-adc-codes', 'inl-adc-codes-table'].map((id) => [id, 'dock', 'adc']),
   ...['inl-exp-adc-codes-csv', 'inl-exp-adc-codes-tsv', 'inl-exp-adc-hist-csv'].map((id) => [id, 'menu', 'adc-export']),
   ['inl-adc-hover', 'stage', 'adc-hover'],
   // The drift fixture: linked logs and the drift model.
-  ...['inl-insp-drift', 'inl-link-chip', 'inl-drift-models'].map((id) => [id, 'left', 'drift']),
-  ['inl-link-unuse', 'left', 'drift-ref'],
+  ...['inl-insp-drift', 'inl-link-chip', 'inl-drift-models'].map((id) => [id, 'rail', 'drift']),
+  ['inl-link-unuse', 'rail', 'drift-ref'],
   ['inl-summary-drift', 'rail', 'drift'],
   ['inl-chart-afterdrift', 'stage', 'show:afterdrift'],
   // A phone.
@@ -235,19 +238,25 @@ export async function areaInventory(browser, base, flags, h) {
   await waitSummary(p, { logs: 2, pair: true });
   await p.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click()); // V2b (D30): accepting shows the sweep once; back to INL
   // A DNL limit, so the limits row is there (and the undo label).
-  const insp = '[data-testid=inl-inspector] [data-section=linearity]';
-  if (!(await p.evaluate((s) => document.querySelector(s)?.open ?? false, insp))) await p.click(`${insp} > summary`);
+  await openSection(p, 'linearity');
   const lim = p.locator('[data-testid=inl-set-limit-dnl]');
   await lim.scrollIntoViewIfNeeded();
   await lim.fill('0.15');
   await lim.press('Enter');
   await lim.blur();
   await waitSummary(p, { logs: 2, pair: true });
-  await p.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
+  await openAllSections(p);
+  await showResults(p);
   await p.click('[data-testid=inl-results] [data-shown] [data-testid=inl-rail-more] > summary').catch(() => {});
   await openDockTab(p, 'codes');
   await settle(p, 400);
   await run(p, 'main');
+  // W4b-1: the pair's own section (Pair) shows with the pair opened.
+  await openTarget(p, 'pair');
+  await p.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
+  await settle(p, 400);
+  await run(p, 'main');
+  await openAllSections(p);
   await p.click('[data-testid=inl-part-menu] >> nth=0');
   await settle(p);
   await run(p, 'part-menu');
@@ -259,6 +268,7 @@ export async function areaInventory(browser, base, flags, h) {
   await waitSummary(p, { logs: 2, pair: true });
   await readRows(p);
   // A pick: the max |INL| value picks its code.
+  await showResults(p);
   await p.locator('[data-testid=inl-results] [data-shown] [data-k=inl] [data-testid=inl-rail-go]').click();
   await settle(p, 300);
   await run(p, 'pick');
@@ -316,7 +326,8 @@ export async function areaInventory(browser, base, flags, h) {
   await run(a, 'adc');
   if (v) await a.selectOption('[data-testid=inl-chart-source]', v);
   await a.waitForSelector('[data-testid=inl-adc-rail][data-shown] [data-k]', { timeout: 30000 }).catch(() => {});
-  await a.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
+  await openAllSections(a);
+  await showResults(a);
   await a.click('[data-testid=inl-adc-rail][data-shown] [data-testid=inl-rail-more] > summary').catch(() => {});
   await openDockTab(a, 'codes');
   await run(a, 'adc');
@@ -326,7 +337,7 @@ export async function areaInventory(browser, base, flags, h) {
   for (const id of others) {
     await a.selectOption('[data-testid=inl-chart-source]', id);
     await settle(a, 500);
-    await a.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
+    await openAllSections(a);
     await run(a, 'adc');
     await readRows(a);
   }
@@ -336,7 +347,7 @@ export async function areaInventory(browser, base, flags, h) {
   const ids = { input: await logId('adc-in'), code: await logId('adc-code') };
   await a.evaluate(() => document.querySelector('[data-testid=inl-log][data-name="adc-in"]')?.querySelector('[data-testid=inl-log-name]')?.click());
   await settle(a, 400);
-  await a.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
+  await openAllSections(a);
   if (ids.code) {
     await a.locator('[data-testid=inl-set-link-codeLog]').selectOption(ids.code).catch(() => {});
     await a.waitForSelector('[data-testid=inl-adc-codehint]', { timeout: 15000 }).catch(() => {});

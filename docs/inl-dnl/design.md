@@ -30,13 +30,13 @@ Dark, High Contrast) and language choice (EN/NB) and the site rules (PageHead, h
 | toolbar row (the plotter's): [◧] | File ▾ Export ▾ | Fit ← → | V H Z Notes ▾ |  |
 |   Traces ▾ [export] | source (pair, A, B, ADC) ······ undo redo · ? · head · [◨] |
 +------------+-----------------------------------------------+-------------------+
-| Logs &     | strip (32 px): Sweep Transfer INL DNL DNL     | Results rail      |
-| Setup      |   histogram [extra] More ▾ Show ▾ note …      | 260–280           |
-| 260–280    |                                               | (groups per       |
-| (Logs, then|-----------------------------------------------| source, the       |
-| Inspector  |  stage: one chart, filling the stage, its     | selected code,    |
-| sections)  |  legend inside it; the Sweep tab is the       | What stands out)  |
-|            |  overview with its own row above the lanes    |                   |
+| Data       | strip (32 px): Sweep Transfer INL DNL DNL     | [Results|Insp.]   |
+| 260–280    |   histogram [extra] More ▾ Show ▾ note …      | 280–300 (240–420) |
+| (Logs:     |                                               | Results: groups   |
+| the pair,  |-----------------------------------------------| per source, ...   |
+| the logs   |  stage: one chart, filling the stage, its     | Inspector: head   |
+| and parts) |  legend inside it; the Sweep tab is the       | "Log · A" ×, the  |
+|            |  overview with its own row above the lanes    | target's sections |
 +------------+-----------------------------------------------+-------------------+
 | dock: Codes · Visits · Runs · Levels · Notes                (collapsible)       |
 +--------------------------------------------------------------------------------+
@@ -44,9 +44,17 @@ Dark, High Contrast) and language choice (EN/NB) and the site rules (PageHead, h
 +--------------------------------------------------------------------------------+
 ```
 
-- **Logs & Setup, left** (`inl-left`): the logs with their parts, colours, clock chip and pair, then the Inspector's
-  sections in one column (Data, Steps, Levels and codes, Linearity, Advanced, links). Between 1024 and 1279 px it is
-  closed and opens over the stage; the rail stays in the grid.
+- **Data, left** (`inl-left`; W4b-1, D61, D62): the pair, the logs with their parts, colours and clock chip (W5a adds
+  the tabs Data · Traces). 280 px from 1440, 260 below; between 1024 and 1279 px it is closed and opens over the stage.
+- **Right panel** (`inl-results`; W4b-1, D61, D62): tabs **Results · Inspector** in its head, the plotter's panel tabs
+  (Plotter.module.css `.sidebarTabs`: a well with the chosen tab raised), Results first and shown on a first visit, the
+  tab kept in `inl.layout.v3`; 300 px from 1440 (240–420), 280 below; in the grid from 1024 px, over the stage below.
+  Closed at 1024 px and up it is the plotter's narrow rail (38 px, the shown tab's name as a vertical label; its chevron
+  or label opens it again). The Inspector tab is the plotter's InspectorFrame (`components/Plotter/inspector/Frame.tsx`,
+  D63): a head with the colour dot and "Log · A", "Pair · A − B", "Trace · INL (INL)", or "Analysis" with nothing
+  opened, its × back to Analysis (with nothing opened it hides the panel); the target's sections first (a log: Trace,
+  Data, Test, Links; the pair: Pair, Trace; a chart's trace: Trace), then Steps, Levels and codes, Linearity, Drift,
+  Advanced.
 - **Stage:** one chart at a time, filling the stage under the strip. **The strip** holds the tabs (Sweep, Transfer,
   INL, DNL, DNL histogram and the extra chart chosen last; ADC: Sweep, Code histogram, Transition levels), More ▾ (the
   other charts the source offers), Show ▾ (the chart's options; on the Sweep its band colours) and the chart's note in
@@ -62,7 +70,7 @@ Dark, High Contrast) and language choice (EN/NB) and the site rules (PageHead, h
 - **Legend:** inside each chart, in the corner with the least data or where it was dragged, at most half the chart's
   height: more traces fold into a last "+ n more" row that opens Traces ▾ (V6a). The hover readout sits at the top of
   the chart beside the pointer and moves under the legend where the two would meet (V6a).
-- **Results rail, right** (`inl-results`): a group per source (the shown one open, the others one line each) with the
+- **Results tab of the right panel** (`inl-rail` in `inl-results`): a group per source (the shown one open, the others one line each) with the
   common figures (max |INL| and |DNL| with code and bar, missing codes, monotonic, offset, gain, LSB, effective
   resolution), the limits verdict, the selected code, More figures, What stands out; each value opens its chart at its
   code, each "i" the Theory tab at its topic.

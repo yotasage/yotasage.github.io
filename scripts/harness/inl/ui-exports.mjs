@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import { tab, waitBox } from './ui-compare.mjs';
 import { offered } from './ui-strip.mjs';
 import { figExportFlow } from './ui-figexport.mjs';
+import { openSection } from './ui-insp.mjs';
 
 const KINDS = ['transfer', 'inl', 'dnl', 'hist', 'runs', 'drift', 'logs', 'pair', 'noise', 'updown'];
 
@@ -243,8 +244,7 @@ async function sessionFlow(h, browser, base, label, open) {
   await a.page.click('[data-testid=inl-pair-accept]');
   await h.waitSummary(a.page, { pair: true });
   await a.page.evaluate(() => document.querySelector('[data-testid=inl-chart-tab-inl]')?.click()); // V2b (D30): accepting shows the sweep once; back to INL
-  const insp = '[data-testid=inl-inspector] [data-section=linearity]';
-  if (!(await a.page.evaluate((s) => document.querySelector(s)?.open ?? false, insp))) await a.page.click(`${insp} summary`);
+  await openSection(a.page, 'linearity');
   await a.page.selectOption('[data-testid=inl-set-line]', 'best');
   const lim = a.page.locator('[data-testid=inl-set-limit-dnl]');
   await lim.scrollIntoViewIfNeeded();

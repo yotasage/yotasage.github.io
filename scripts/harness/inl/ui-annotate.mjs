@@ -7,6 +7,7 @@
 // The box carries `data-notes` (boxes, notes, orphans, selection as JSON). Saves v5b-inl-notes.png and v5b-sweep-notes.png.
 import { grab, text } from './ui-exports.mjs';
 import { chartTab } from './ui-strip.mjs';
+import { openSection } from './ui-insp.mjs';
 
 const CHART = '[data-testid=inl-chart]';
 const SWEEP = '[data-testid=inl-overview-canvas]';
@@ -275,8 +276,7 @@ export async function areaAnnotate(browser, base, flags, h) {
   // The marker follows its code when the line kind changes the INL.
   const m0 = inl && ofKind(inl.N, 'marker')[0];
   const mk0 = inl && inl.N.notes.find((n) => n.kind === 'marker');
-  const sec = await page.evaluate(() => document.querySelector('[data-testid=inl-inspector] [data-section=linearity]')?.open ?? null);
-  if (sec === false) await page.click('[data-testid=inl-inspector] [data-section=linearity] summary');
+  await openSection(page, 'linearity');
   await page.selectOption('[data-testid=inl-set-line]', 'best');
   await idle(page);
   const moved = await untilNotes(page, CHART, (N) => {

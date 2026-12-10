@@ -17,12 +17,14 @@
 // Called by ui.mjs.
 
 import { showSweep } from './ui-overview.mjs';
+import { openSection, showResults } from './ui-insp.mjs';
+import { areaRightTabs, rightTabsCheck } from './ui-rtabs.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { stripReach, studioNarrow } from './ui-studio-narrow.mjs';
 
 const SIZES = [
-  { w: 1440, h: 900, side: 280, dsf: 0.69 },
-  { w: 1280, h: 800, side: 260, dsf: 0.78 },
+  { w: 1440, h: 900, side: 280, right: 300, dsf: 0.69 },
+  { w: 1280, h: 800, side: 260, right: 280, dsf: 0.78 },
 ];
 
 /** Where the stage's regions are on a page that has not been scrolled. */
@@ -39,7 +41,7 @@ const regions = (page) =>
     const pair = q('[data-testid=inl-summary-pair]');
     let layout = null;
     try {
-      layout = JSON.parse(localStorage.getItem('inl.layout.v2') ?? 'null');
+      layout = JSON.parse(localStorage.getItem('inl.layout.v3') ?? 'null');
     } catch {
       /* none */
     }
@@ -59,6 +61,8 @@ const regions = (page) =>
       inl: box(pair?.querySelector('[data-k=inl]')),
       dnl: box(pair?.querySelector('[data-k=dnl]')),
       inspectorInLeft: !!q('[data-testid=inl-left] [data-testid=inl-inspector]'),
+      inspectorInRight: !!q('[data-testid=inl-results] #inl-right-panel-inspector [data-testid=inl-inspector]'),
+      tab: q('[data-testid=inl-results]')?.dataset.tab ?? null,
       logsInLeft: !!q('[data-testid=inl-left] [data-testid=inl-logs]'),
       layout,
     };
@@ -293,29 +297,32 @@ export async function areaStudio(browser, base, flags, h) {
       `${tag}: the pair's common rows (max |INL| and |DNL| with code and bar, missing codes, monotonic, offset, gain, LSB, resolution) are on screen in the rail without scrolling; A and B are one line each`,
       off.length ? `not on screen: ${off.join(', ')}` : `${rr.rows.inl.text}; ${rr.rows.dnl.text}; missing ${rr.rows.missing.text}; folded: ${rr.folded.join(' / ')}`);
     if (size.w === 1440) await railClicks(h, p, tag);
-    ok(r.left && r.left.x === 0 && r.rail && r.rail.r === r.vw && r.logsInLeft && r.inspectorInLeft,
-      `${tag}: Logs & Setup on the left (Logs and Inspector), the rail on the right`, JSON.stringify({ left: r.left, rail: r.rail }));
-    ok(r.layout && r.layout.left === size.side && r.layout.right === size.side && Math.abs(r.left.w - size.side) <= 1 && Math.abs(r.rail.w - size.side) <= 1,
-      `${tag}: first-visit widths ${size.side}/${size.side} kept in inl.layout.v2`, JSON.stringify({ kept: r.layout, left: r.left?.w, rail: r.rail?.w }));
+    ok(r.left && r.left.x === 0 && r.rail && r.rail.r === r.vw && r.logsInLeft && !r.inspectorInLeft && r.inspectorInRight && r.tab === 'results',
+      `${tag}: Logs alone on the left, the right panel with Results (shown first) and the Inspector's tab (W4b-1, D61)`, JSON.stringify({ left: r.left, rail: r.rail, tab: r.tab }));
+    ok(r.layout && r.layout.left === size.side && r.layout.right === size.right && r.layout.rightTab === 'results' && Math.abs(r.left.w - size.side) <= 1 && Math.abs(r.rail.w - size.right) <= 1,
+      `${tag}: first-visit widths ${size.side}/${size.right} (D62) and the tab Results kept in inl.layout.v3`, JSON.stringify({ kept: r.layout, left: r.left?.w, rail: r.rail?.w }));
     if (flags.shots) await p.screenshot({ path: join(OUT, `ui-studio-${size.w}.png`) });
 
     if (size.w === 1440) {
-      // Every Inspector section opens in the left column.
-      const ids = await p.evaluate(() => [...document.querySelectorAll('[data-testid=inl-inspector] details[data-section]')].map((d) => d.dataset.section));
+      // W4b-1 (D61): every Inspector section opens in the right panel's Inspector tab (a log's and the pair's own
+      // sections with them opened), then the tab Results again.
       const opened = [];
+      const ids = ['data', 'test', 'links', 'pair', 'steps', 'levels', 'linearity', 'drift', 'advanced'];
       for (const id of ids) {
-        const sel = `[data-testid=inl-left] [data-testid=inl-inspector] [data-section=${id}]`;
-        if (!(await p.evaluate((s) => document.querySelector(s)?.open, sel))) await p.click(`${sel} > summary`);
+        await openSection(p, id);
+        const sel = `[data-testid=inl-inspector] [data-section=${id}]`;
         const st = await p.evaluate((s) => {
           const d = document.querySelector(s);
-          const col = d?.closest('[data-testid=inl-left]');
+          const col = d?.closest('[data-testid=inl-results]');
           const a = d?.getBoundingClientRect();
           const c = col?.getBoundingClientRect();
-          return { open: !!d?.open, inLeft: !!col && !!a && !!c && a.left >= c.left - 0.5 && a.right <= c.right + 0.5 };
+          return { open: !!d?.open, inRight: !!col && !!a && !!c && a.width > 0 && a.left >= c.left - 0.5 && a.right <= c.right + 0.5 };
         }, sel);
-        if (st.open && st.inLeft) opened.push(id);
+        if (st.open && st.inRight) opened.push(id);
       }
-      ok(ids.length === 9 && opened.length === ids.length, 'every Inspector section opens in the left column', `${opened.length} of ${ids.length}: ${ids.join(', ')}`);
+      ok(opened.length === ids.length, "every Inspector section opens in the right panel's Inspector tab", `${opened.length} of ${ids.length}: ${opened.join(', ')}`);
+      await rightTabsCheck(h, p);
+      await showResults(p);
 
       // The Sweep tab: the overview at the stage's size, the minimap while zoomed, a press on it moves the view.
       await showSweep(p);
@@ -394,4 +401,6 @@ export async function areaStudio(browser, base, flags, h) {
 
   // V1d (D28): narrow and phone (ui-studio-narrow.mjs).
   await studioNarrow(browser, base, { ...h, flags }, files, label);
+  // W4b-1 (D61, D62): the tab kept, v2 → v3, the collapsed rail, the phone's bar and sheet (ui-rtabs.mjs).
+  await areaRightTabs(browser, base, h);
 }

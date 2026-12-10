@@ -9,6 +9,7 @@
 import { showSweep } from './ui-overview.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { closeTheory, openTheory } from './ui-theory.mjs';
+import { openAllSections } from './ui-insp.mjs';
 
 /** Every focus stop from the top of the page, pressing Tab until the footer's last link or `max` presses. */
 async function tabWalk(page, max = 600) {
@@ -130,7 +131,7 @@ export async function areaA11yKeys(browser, base, flags, h) {
     const o = await openThemed(h, browser, base, theme, '', { viewport: { width: 1440, height: 900 } });
     await o.page.click('[data-testid=inl-start-example]');
     await waitSummary(o.page, { logs: 2 });
-    if (!(await o.page.locator('[data-testid=inl-inspector]').isVisible())) await o.page.click('[data-testid=inl-toggle-left]');
+    await openAllSections(o.page);
     if (!(await o.page.locator('[data-testid=inl-dock-body]').count())) await o.page.click('[data-testid=inl-toggle-dock]');
     await o.page.click('[data-testid=inl-dock-tab-codes]');
     const stops = await tabWalk(o.page);
@@ -139,6 +140,18 @@ export async function areaA11yKeys(browser, base, flags, h) {
     const want = ['title', 'toolbar', 'inspector', 'charts', 'dock', 'footer'];
     const end = stops.at(-1)?.last === true;
     ok(end && want.every((w) => reached.has(w)) && tids.has('inl-ws-analyser') && tids.has('inl-export-menu') && tids.has('inl-keys-open') && [...tids].some((t) => t.startsWith('inl-chart-tab-')) && tids.has('inl-chart'), `${theme}: Tab reaches the workspace tabs, the toolbar, the Export menu, the key map button, the Inspector, the chart tabs and the chart and the table and ends in the footer (no trap)`, `${stops.length} stops; reached ${[...reached].join(', ')}`);
+    // W4b-1 (D61): the right panel's tabs are a WAI-ARIA tab list: the walk stops on the shown tab only, the arrows,
+    // Home and End move the choice and the focus.
+    ok(tids.has('inl-right-tab-inspector') && !tids.has('inl-right-tab-results'), `${theme}: Tab stops on the right panel's shown tab (Inspector) only`, [...tids].filter((t) => t.startsWith('inl-right-tab')).join(', '));
+    if (theme === 'light') {
+      const keys = [];
+      await o.page.focus('[data-testid=inl-right-tab-inspector]');
+      for (const k of ['ArrowLeft', 'ArrowLeft', 'End', 'Home', 'ArrowRight']) {
+        await o.page.keyboard.press(k);
+        keys.push(await o.page.evaluate(() => `${document.activeElement?.dataset.testid?.slice(14)}:${document.querySelector('[data-testid=inl-results]')?.dataset.tab}`));
+      }
+      ok(keys.join(' ') === 'results:results inspector:inspector inspector:inspector results:results inspector:inspector', `${theme}: the right panel's tabs follow ←, →, Home and End (focus and panel)`, keys.join(' '));
+    }
     // P3 (D49): on the Theory tab the walk goes title bar → the view (Back, contents, topics, citations) → footer, never
     // into the analyser under it (inert).
     await openTheory(o.page);
@@ -166,10 +179,10 @@ export async function areaA11yKeys(browser, base, flags, h) {
     return w;
   };
   await check('shell');
-  for (const sheet of ['left', 'right', 'dock']) {
+  for (const sheet of ['left', 'right', 'inspector', 'dock']) {
     if (!(await pp.locator(`[data-testid=inl-sheet-${sheet}]`).count())) continue;
     await pp.evaluate((q) => document.querySelector(q).click(), `[data-testid=inl-sheet-${sheet}]`);
-    if (sheet === 'left') await pp.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
+    if (sheet === 'inspector') await pp.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
     await check(`sheet ${sheet}`);
     if (sheet === 'dock') {
       for (const tab of ['codes', 'visits', 'runs', 'levels', 'notes']) {

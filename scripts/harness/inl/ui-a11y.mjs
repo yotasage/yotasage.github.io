@@ -18,6 +18,7 @@ import { chartTab, stripKinds } from './ui-strip.mjs';
 import { closeTheory, openTheory } from './ui-theory.mjs';
 import { headEditA11y } from './ui-headedit.mjs';
 import { figA11y } from './ui-figexport.mjs';
+import { openAllSections } from './ui-insp.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const AXE_PATH = join(here, '..', 'plotter', 'node_modules', 'axe-core', 'axe.min.js');
@@ -146,8 +147,7 @@ export async function areaA11y(browser, base, flags, h) {
       await o.context.close();
       continue;
     }
-    if (!(await page.locator('[data-testid=inl-inspector]').isVisible())) await page.click('[data-testid=inl-toggle-left]');
-    await page.evaluate(() => document.querySelectorAll('[data-testid=inl-inspector] details').forEach((d) => (d.open = true)));
+    await openAllSections(page);
     await settle(page);
     const shellHard = await scan(page, theme, 'shell + Inspector');
     if (!(await page.locator('[data-testid=inl-dock-body]').count())) await page.click('[data-testid=inl-toggle-dock]');

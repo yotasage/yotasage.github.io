@@ -18,7 +18,7 @@ import { ALL_KINDS, EMPTY_PLOTS, type PlotChange, type PlotsState } from '../../
 import { resetTrace, setDash, setLabel, setMarker, setMarkerSize, setOpacity, setWidth } from '../../lib/inl/plot/lookSetters';
 import type { LineStyle, MarkerShape } from '../../lib/plotter/types';
 import ColorSwatchPicker from '../Plotter/ColorSwatchPicker';
-import { closeTrace, colourTrace, COLOUR_MS, getLooks, hideTrace, kindTraces, sendLook, shownTrace, traceHidden, useKindLook, useShownTraces, type TraceTarget } from './plotLooks';
+import { chartName, closeTrace, colourTrace, COLOUR_MS, getLooks, hideTrace, kindTraces, sendLook, shownTrace, traceHidden, useKindLook, useShownTraces, type TraceTarget } from './plotLooks';
 import { logColour, logName } from './logLook';
 import type { InlSession } from './useInlSession';
 import ps from '../../styles/InlPanels.module.css';
@@ -27,18 +27,7 @@ import s from '../../styles/InlSettings.module.css';
 export { LegendPopover } from './LegendPopover';
 export { TracesRows } from './TracesRows';
 
-type Words = ReturnType<typeof useI18n>['t'];
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-
-/** A chart kind's name in the page's words (its tab in the strip or More ▾). */
-function chartName(t: Words, kind: string): string {
-  const keys = kind.startsWith('adc-') ? [`inl.adc.tab.${kind.slice(4)}`] : [`inl.res.tab.${kind}`, `inl.cmp.tab.${kind}`, `inl.arch.tab.${kind}`, `inl.drift.tab.${kind}`];
-  for (const k of keys) {
-    const v = t(k);
-    if (v !== k) return v;
-  }
-  return kind;
-}
 
 /** Whether a style sets a look (more than hidden or shown). */
 const hasLook = (st: TraceStyle | undefined): boolean => !!st && Object.keys(st).some((k) => k !== 'hidden' && k !== 'shown' && st[k as keyof TraceStyle] !== undefined);
