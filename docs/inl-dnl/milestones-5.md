@@ -117,6 +117,18 @@ coordinator after W4b-1's shots: the Inspector's sections in the plotter's look 
 and one head only: the trace inspector inside the Inspector is a plain section "Trace" (no second "Trace · A" head
 and × under "Log · A"; on the phone the sheet's × and the head's × are the only two).
 
+### W4c The Inspector's fields in the plotter's rows (page; about 70k tokens; BL467)
+Added by the coordinator after W4b-2's shots, by the owner's rule that the studio tools look as one: the Inspector's
+fields (every section: Trace, Data, Test, Links, Pair, Steps, Levels and codes, Linearity, Drift, Advanced) drawn as
+the plotter's Inspector draws them, label on the left and control on the right in one row, through `Field`, `Row` and
+`Hint` of components/Plotter/inspector/Field.tsx imported unchanged; read-only facts (the Data section) as the
+plotter's info rows; long hints under their row as the plotter's `Hint`. Test ids, words and behaviour unchanged.
+**Done when** areas `settings`, `traceinsp`, `plotlooks`, `a11y` (labels tied to their controls), `contrast`,
+`studio` and `bjs` pass and then the whole `npm run ui`; at 1440 with a log open a check finds each field's label and
+control on one line (their boxes' vertical centres within 4 px) in the right panel at 300 px and at 240 px (D62's
+least width; a control may then wrap under its label only as the plotter's does at that width); B-JS ≤ 115.8 kB; shots
+of the INL and plotter Inspectors side by side in Dark looked at; BL467 moved to done.md.
+
 ### W5a The Data tab and remove (page; about 90k tokens; D59, D60)
 The left panel `inl-left` gets tabs **Data · Traces** (`inl-left-tab-data|traces`; Traces empty until W5b); the Data
 tab: Open files, Paste, Example, the recent logs while nothing is open, the pair block, the log cards with a trash
