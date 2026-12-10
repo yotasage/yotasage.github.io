@@ -32,7 +32,9 @@
 // Setup fields (`fft-auto-mark-*`) and their menus' Keep, Back to Auto and Show in Setup (`fft-auto-keep|back|show`) are
 // pointers to the Setup field the choice is about (its home), each in its one place (autoPointers); they are not
 // counted as second homes. The menus' items are kept out of the walk's inventory (opened only by autoPointers).
-import { check, closeArea, idle, note, openArea, openMenu, pick, waitFor } from './ui-lib.mjs';
+// E1d-2: the Export dialog (portalled into the shell) is walked with the spectrum view, as its own place "Export dialog";
+// each of its controls must be there only, once (`exportDialogHome`).
+import { check, closeArea, closeExport, idle, note, openArea, openExport, openMenu, pick, waitFor } from './ui-lib.mjs';
 
 const A = 'onehome';
 const VIEW = { width: 1440, height: 900 };
@@ -74,7 +76,7 @@ const HOMES = [
 export function controlsInPage(active = false) {
   const PLACES = { 'fft-show-menu-panel': 'Show menu', 'fft-results-list': 'Results list', 'fft-checks': 'Checks',
     'fft-results-pane': 'Results', 'fft-dock': 'Dock', 'fft-toolbar-row': 'Toolbar', 'fft-status-line': 'Status line', 'fft-title-bar': 'Title bar',
-    'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-legend': 'Plot legend', 'fft-compare': 'Dock: Compare', 'fft-cursors-tab': 'Dock: Cursors', 'fft-markers-tab': 'Dock: Markers', 'fft-chips': 'Plot chips', 'fft-strip': 'Headline strip', 'fft-theory': 'Theory' };
+    'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-legend': 'Plot legend', 'fft-compare': 'Dock: Compare', 'fft-cursors-tab': 'Dock: Cursors', 'fft-markers-tab': 'Dock: Markers', 'fft-chips': 'Plot chips', 'fft-strip': 'Headline strip', 'fft-theory': 'Theory', 'fft-export-dialog': 'Export dialog' };
   const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   const txt = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const shell = document.querySelector('[data-testid=fft-shell]');
@@ -174,6 +176,9 @@ async function undo(page) {
 /** U8d-2b: the Markers tab's Notes list is a lazy chunk of its own: waited for up to 5 s once the tab shows. */
 const notesListIn = (page, tab) => (tab === 'markers' ? page.waitForSelector('[data-testid=fft-notes-list]', { timeout: 5000 }).catch(() => {}) : null);
 
+/** The state the Export dialog's controls are first seen in (the phone and keyboard walks reach them in theirs). */
+export const EXPORT_STATE = 'view spectrum, the Export dialog';
+
 /** The walk: the inventory of controls (with the state each was first seen in) and of metrics. */
 async function walk(page) {
   const controls = new Map();
@@ -192,11 +197,16 @@ async function walk(page) {
     await page.locator(`[data-testid=fft-plot-tab-${v}]`).click();
     await page.waitForTimeout(150);
     await take(`view ${v}`);
-    // E1d-1: Export is a button that opens the Export dialog (its controls join the inventory in E1d-2).
     for (const m of v === 'spectrum' ? ['fft-show-menu'] : []) {
       await openMenu(page, m);
       await take(`view ${v}, ${m}`);
       await closeMenus(page);
+    }
+    // E1d-2: the Export dialog's controls join the inventory (the Default setup, PNG chosen: every field shown).
+    if (v === 'spectrum') {
+      await openExport(page);
+      await take(EXPORT_STATE);
+      await closeExport(page);
     }
   }
   await page.locator('[data-testid=fft-plot-tab-spectrum]').click();
@@ -284,6 +294,8 @@ async function reach(page, controls, seen) {
     openers.push([id, (p) => p.locator(`[data-testid=${id}]`).click(), (p) => p.locator(`[data-testid=${id}]`).click()]);
   }
   openers.push(['fft-show-menu', (p) => openMenu(p, 'fft-show-menu'), closeMenus]);
+  // E1d-2: the Export dialog's controls, one click on Export… away.
+  openers.push(['fft-export-open', openExport, closeExport]);
   openers.push(['fft-toggle-dock', (p) => p.locator('[data-testid=fft-toggle-dock]').click(), (p) => p.locator('[data-testid=fft-toggle-dock]').click()]);
   // The closed dock's tabs on the status line open it at their tab (U1c-3a: Compare's toggle and exports).
   for (const d of DOCK_TABS) openers.push([`fft-status-tab-${d}`, (p) => p.locator(`[data-testid=fft-status-tab-${d}]`).click(), (p) => p.locator('[data-testid=fft-toggle-dock]').click()]);
@@ -413,6 +425,12 @@ export async function runOneHome(browser, base) {
     const ok = keys.length > 0 && keys.every((k) => homes(inv2.get(k)) === 1 && inv2.get(k).places.has(g.home));
     check(A, `one place (${g.finding}${g.finding === 'D43' ? '' : g.finding === 'P2' ? ', D37' : ', D36'}): ${g.name}`, ok, where.join('; ') || 'not found');
   }
+  // E1d-2: the Export dialog's controls, each in the dialog only and once.
+  const dlg = [...seen].filter(([, st]) => st === EXPORT_STATE).map(([k]) => k);
+  const elsewhere = dlg.filter((k) => homes(controls.get(k)) !== 1 || !controls.get(k).places.has('Export dialog'));
+  check(A, `one place (E1d-2): each of the Export dialog's controls is in the dialog only, once (${dlg.length} controls: the name, the six formats, the setup's fields, the caption switch and Copy, Copy PNG, Download, close)`,
+    dlg.length >= 14 && elsewhere.length === 0 && ['fft-export-name', 'fft-export-caption', 'fft-export-caption-copy', 'fft-export-download'].every((k) => dlg.includes(k)),
+    elsewhere.length ? elsewhere.map((k) => `${k} in ${[...controls.get(k).places].join(' and ')}${controls.get(k).most > 1 ? ` ×${controls.get(k).most}` : ''}`).join('; ') : dlg.join(', '));
   const twice = (m, kind) => [...m].filter(([k, e]) => !known.has(`${kind} ${k}`) && homes(e) > 1).map(([k, e]) => `${k} in ${[...e.places].join(' and ')}${e.most > 1 ? ` (×${e.most} at once)` : ''}`);
   const tc = twice(controls, 'control');
   check(A, `every other control in one place (${controls.size} listed over the views, menus, dock tabs and settings)`, tc.length === 0, tc.join('; ') || 'none twice');

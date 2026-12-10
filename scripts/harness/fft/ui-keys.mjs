@@ -9,7 +9,8 @@
 // plot still move the active cursor (their parts' own listeners).
 // X2b-1b (docs/fft/notes-X2b-1b.md): the new keys in the same rounds: Y fits Y in the zoomed X range (X kept), + and −
 // zoom X about its centre as one zoom history entry each (B undoes them), 1–5 pick the five views, 6 turns the meter
-// view on and off, Mod+E opens the Export dialog with the focus in it (E1d-1; was the Export menu); the new keys do nothing in a text field, with the
+// view on and off, Mod+E opens the Export dialog with the focus in it (E1d-1; was the Export menu; E1d-2: plain keys in its
+// name field stay there); the new keys do nothing in a text field, with the
 // Theory tab shown or (the plot's) under the meter view; every control's aria-keyshortcuts and tooltip equal the key
 // table of lib/fft/keys.ts, read here from its source (`SPEC`), with Mod as Control and Ctrl.
 // X2b-2 (docs/fft/notes-X2b-2.md): `?` opens the shortcut sheet with the focus inside, its `data-key-id` rows are the
@@ -127,6 +128,22 @@ async function guards(browser, base) {
     await page.keyboard.press('Escape');
     await blur(page);
     check(A, 'in a text field the page\'s keys do nothing (V R C M Delete Ctrl+Z, Y + − 2 6 Ctrl+E) and Ctrl+O opens no file chooser', typed.same && !opened, `${typed.detail}; chooser ${opened}`);
+
+    // E1d-2: Ctrl+E puts the focus in the Export dialog; plain keys typed in its name field go into the name and do
+    // nothing on the page behind it (the tool, the view, the cursors, the markers, the undo entry, the meter view).
+    await page.keyboard.press('Control+e');
+    const dlg = await until(page, (x) => x.exp && x.inExp, 30_000);
+    const name = page.locator('[data-testid=fft-export-name]');
+    await name.focus();
+    const before = await name.inputValue();
+    const keys = ['v', 'r', 'c', 'm', 'h', 't', 'b', 'y', '+', '-', '2', '6', 'n', 'p'];
+    const inName = await still(page, keys);
+    const typed2 = await name.inputValue();
+    await page.keyboard.press('Escape');
+    const shut = await until(page, (x) => !x.exp, 5000);
+    check(A, 'Ctrl+E puts the focus in the Export dialog, and plain keys typed in its name field (V R C M H T B Y + − 2 6 N P) go into the name and trigger no page shortcut; Escape closes it',
+      dlg.exp && dlg.inExp && inName.same && typed2 === before + keys.join('') && !shut.exp, `open ${dlg.exp}, focus inside ${dlg.inExp}; ${inName.detail}; name "${before}" → "${typed2}"; closed ${!shut.exp}`);
+    await blur(page);
 
     // An open toolbar menu (a disclosure: the focus on its button, then in its panel) keeps plain R and V.
     await openMenu(page, 'fft-show-menu');

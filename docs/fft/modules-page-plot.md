@@ -67,7 +67,7 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   the view is taken then (the page's view with `pageLegend: false`, the pinned markers, cursors A and B from the store
   through `marksOn`/`gridOf`, U3c), the file name's default `<data>_<view>` (the menu's), and lazy.tsx `ExportDialog`
   goes through a portal into `fft-shell` (the studio tokens' root; More's panel hides when its button is pressed).
-- [export/ExportDialog.tsx](../../components/Fft/export/ExportDialog.tsx) (17.6, E1d-1; its chunk with lib/fft/plot/figureExport.ts,
+- [export/ExportDialog.tsx](../../components/Fft/export/ExportDialog.tsx) (24.0, E1d-1, E1d-2; its chunk with lib/fft/plot/figureExport.ts,
   the plotter's writers, pdf-lib, fflate, fonts, ExportSetupFields and the words `fft.export.*` of lib/ui/i18n/fftExport.ts
   and `plotter.export.*`, both registered here): `fft-export-dialog` (`role=dialog`, `aria-modal`; `data-format`,
   `data-preset`, `data-figure` building|ready, `data-preview` drawing|ready, `data-preview-css` the preview's printed
@@ -87,7 +87,31 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   fmt, name, setup)` through `runSliced` (8 ms slices), one at a time; each file and preview is a `fftWaits` wait (kind
   `export`, the words as its `name`, FftWait.tsx shows them) with the writers' `reportProgress` share (`waited` points
   `setProgressSink` at it around each step, at most one report per percent; a file's wait is cancellable).
-  useDialogFocus: focus in, Tab kept inside, Escape, back to what had it. No caption, parity note or phone sheet yet (E1d-2).
+  useDialogFocus: focus in, Tab kept inside, Escape, back to what had it. E1d-2 ([notes-E1d-2.md](notes-E1d-2.md)): the
+  caption part (ExportCaption below) under the setup; the figure built with `exportFigureOf(…, layout, { caption: t })`
+  while the switch is on (`t` holds `fft.cond.*`, first load, and `fft.cap.*`, this chunk), again when the switch
+  changes, and `figOk` only while the built figure's caption matches the switch (`data-figure` building meanwhile);
+  `data-caption` on|off, `data-build-ms` (the last build), `data-features` (the figure's parity features, sorted). The
+  cut: `captionLayout` at the figure's text size (as exportFigureOf lays it out) keeps fewer lines than `wrapCaption`
+  makes, for PNG, SVG, PDF and the bundle (TikZ and Matplotlib wrap at their own size, which `fft.export.codeSize`
+  says). The parity note `fft-export-parity` (`data-format` the matrix column; one `li` per cell with `data-parity`
+  "feature:level"): `parityNotes(PARITY[format], figureFeatures(fig.figure, fig.traces, fig.cursors, false))`, the
+  bundle as `pdf`, the Matplotlib ZIP as `python`, `fonts` deleted for SVG and PDF with `setup.pubFont`, in the
+  plotter's words (`plotter.export.parity`, `feat.*`, `why.*`), as ExportModal. The figure's wait: a build expected over
+  150 ms (`msPerPoint`, the last build's time per spectrum point, × the points) begins a `fftWaits` wait "Preparing the
+  figure" and shows the row at once (`fft-export-wait[data-what=figure]`), then builds two frames later (the row
+  painted first); measured: a 2^20-point DFT's figure builds in about 1 ms (the plot's cached units), so no wait shows.
+  At phone width (under 768 px) the backdrop (`.backdrop`) and dialog are a bottom sheet (FftExport.module.css).
+- [export/ExportCaption.tsx](../../components/Fft/export/ExportCaption.tsx) (3.0, E1d-2): the caption part
+  `fft-export-caption-part` (`data-on`, `data-cut` the lines kept when cut): the switch `fft-export-caption` (a check
+  box in the plotter's `.checkLabel`), the cut note `fft-export-caption-cut` (`fft.export.captionCut`, only when on and
+  cut), the whole text `fft-export-caption-text` (shown with the switch off too), Copy `fft-export-caption-copy`
+  (`navigator.clipboard.writeText(escapeLatex(text))`, lib/fft/export/escape.ts: the whole text for a LaTeX
+  `\caption{…}`; "Copied", or a status line when the browser cannot copy).
+- [export/captionSetting.ts](../../components/Fft/export/captionSetting.ts) (1.2, E1d-2): `FFT_EXPORT_CAPTION_KEY`
+  `ys.fft.exportCaption.v1` (`{"on":true}`), `loadCaptionOn` (anything else gives on: the coordinator's default at
+  every preset), `saveCaptionOn`. Never in `ys.plotter.exportSetup.v1`, ExportSetup or ExportSetupFields (E1b's
+  condition with the INL session).
 - [commitCount.ts](../../components/Fft/commitCount.ts) (0.6, U2b-2): `useCommitCount(name)`, a test-only counter of
   React commits when the harness sets `window.__fft = { commits: {} }` (PlotStage, PlotLegend, FftTool count).
 - [usePlotView.ts](../../components/Fft/usePlotView.ts) (12.6, U2b-1, [notes-U2b-1.md](notes-U2b-1.md)): zoom and pan

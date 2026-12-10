@@ -155,6 +155,13 @@ const EXTRA = {
   'sheet-left': { phone: true, run: async (page) => { await jsClick(page, '[data-testid=fft-toggle-left]'); await page.waitForSelector(`${SHELL}[data-sheet=left]`); await page.waitForTimeout(300); } },
   'sheet-right': { phone: true, run: async (page) => { await jsClick(page, '[data-testid=fft-toggle-right]'); await page.waitForSelector(`${SHELL}[data-sheet=right]`); await page.waitForTimeout(300); } },
   more: { phone: true, run: (page) => openPanel(page, 'fft-phone-more', 'fft-phone-more-panel') },
+  // E1d-2: the Export dialog (a chunk of its own), its figure and preview drawn; on a phone the sheet (its button in More).
+  'export-dialog': {
+    run: async (page) => {
+      if (!(await jsClick(page, '[data-testid=fft-export-open]'))) throw new Error('no fft-export-open');
+      await page.waitForSelector('[data-testid=fft-export-dialog][data-figure=ready][data-preview=ready]', { timeout: 30_000 });
+    },
+  },
   // X2b-2: the shortcut sheet opened by `?` (a chunk of its own: up to 10 s).
   'key-sheet': {
     run: async (page) => {
@@ -273,7 +280,7 @@ function focusInfo() {
   if (!a || a === document.body) return { body: true };
   const after = !shell.contains(a) && !!(shell.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);
   const R = [['fft-splitter', 'splitter'], ['fft-title-bar', 'title'], ['fft-toolbar-row', 'toolbar'], ['fft-left-pane', 'setup'], ['fft-strip', 'strip'],
-    ['fft-stage', 'plot'], ['fft-right-pane', 'results'], ['fft-theory', 'theory'], ['fft-dock', 'dock'], ['fft-status-line', 'status']];
+    ['fft-stage', 'plot'], ['fft-right-pane', 'results'], ['fft-theory', 'theory'], ['fft-dock', 'dock'], ['fft-status-line', 'status'], ['fft-export-dialog', 'export']];
   let region = shell.contains(a) ? 'other' : 'outside';
   for (let p = a; p && p !== shell; p = p.parentElement) {
     const id = p.dataset?.testid ?? '';
@@ -439,13 +446,24 @@ async function walkInventory(browser, base) {
         await idle(page);
       }
       await tabWalk(page, `view ${v}`, reached, { fromTop: true });
-      // E1d-1: Export is a button opening the Export dialog (its scan and walk are E1d-2's).
       for (const m of v === 'spectrum' ? ['fft-show-menu'] : []) {
         await press(page, `[data-testid=${m}]`);
         await page.waitForSelector(`[data-testid=${m}-panel]`, { timeout: 3000 });
         await tabWalk(page, `view ${v}, ${m}`, reached, { inside: (f) => f.region === 'toolbar', max: 40 });
         await page.focus(`[data-testid=${m}-panel] button, [data-testid=${m}-panel] input`).catch(() => {});
         await page.keyboard.press('Escape');
+      }
+      // E1d-2: the Export dialog by Enter on Export…, walked inside (its Tab wraps), closed by Escape.
+      if (v === 'spectrum') {
+        await press(page, '[data-testid=fft-export-open]');
+        await page.waitForSelector('[data-testid=fft-export-dialog][data-figure=ready]', { timeout: 30_000 });
+        await waitFor(page, () => page.evaluate(() => !!document.activeElement?.closest('[data-testid=fft-export-dialog]')), 3000);
+        const k0 = await keyOf(page);
+        if (k0 && !reached.has(k0)) reached.set(k0, 'the Export dialog');
+        await tabWalk(page, 'the Export dialog', reached, { inside: (f) => f.region === 'export', max: 60 });
+        await page.focus('[data-testid=fft-export-close]');
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('[data-testid=fft-export-dialog]', { state: 'detached', timeout: 5000 });
       }
     }
     // Back to the Spectrum by keys.

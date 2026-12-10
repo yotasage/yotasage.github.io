@@ -58,3 +58,84 @@
     animation: none;
   }
 }
+
+/* E1d-2: the caption part (components/Fft/export/ExportCaption.tsx): the switch, the cut note, the caption's whole
+   text in a well, and Copy for LaTeX. */
+.caption {
+  gap: var(--pl-space-1);
+}
+
+.check {
+  align-self: flex-start;
+}
+
+.captionText {
+  margin: 0;
+  padding: var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.captionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+}
+
+.captionStatus {
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+}
+
+/* E1d-2: on a phone (the studio shell's phone mode, under 768 px) the dialog is a bottom sheet in the FFT phone's way
+   (as the Coherent setup's panel): the whole width, rounded at the top, scrolling inside its body, with every control
+   at least 40 px (P36). The plotter's grid is one column there already (under 960 px). The doubled classes win over
+   styles/Plotter.module.css's modal, which the dialog's chunk may load after this file (the Export button's, first load). */
+@media (max-width: 767px) {
+  .backdrop.backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .dialog.dialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    border-right: 0;
+    border-left: 0;
+    border-bottom: 0;
+    border-radius: 14px 14px 0 0;
+  }
+
+  .dialog > :nth-child(2) {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: var(--pl-space-3) 14px;
+  }
+
+  .dialog > :last-child {
+    padding-bottom: max(var(--pl-space-3), env(safe-area-inset-bottom));
+  }
+
+  .dialog button,
+  .dialog select,
+  .dialog input:not([type='checkbox']):not([type='radio']) {
+    min-height: 40px;
+  }
+
+  .dialog button[aria-pressed] {
+    min-width: 40px;
+  }
+
+  .check,
+  .dialog label:has(> input[type='checkbox']) {
+    min-height: 40px;
+  }
+}

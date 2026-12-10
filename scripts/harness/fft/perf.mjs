@@ -161,6 +161,28 @@ async function exportTimed(page, label, preset) {
   return { ms: out.t1 - out.t0, task: lt.max, busy, t0: out.t0, t1: out.t1 };
 }
 
+/**
+ * E1d-2: the Export dialog's opening on the open spectrum: `{ build, task, prepared }`: the figure's build (the dialog's
+ * `data-build-ms`, with the caption as stored), the longest main-thread task from Export… to the figure, and whether
+ * the dialog showed "Preparing the figure" before that build (`fft-export-wait[data-what=figure]`).
+ */
+async function exportOpenTimed(page) {
+  await closeExport(page);
+  await page.evaluate(() => {
+    window.__prep = false;
+    const mo = new MutationObserver(() => { if (document.querySelector('[data-testid=fft-export-wait][data-what=figure]')) window.__prep = true; });
+    mo.observe(document.body, { childList: true, subtree: true });
+    window.__prepMo = mo;
+  });
+  const t0 = await now(page);
+  await openExport(page);
+  const t1 = await now(page);
+  const build = Number(await page.locator(EXPORT_DIALOG).getAttribute('data-build-ms'));
+  const prepared = await page.evaluate(() => { window.__prepMo?.disconnect(); return window.__prep; });
+  const lt = await longTasks(page, t0, t1);
+  return { build, task: lt.max, prepared };
+}
+
 let shared = null;
 /** The run's page with the tone's 2^20-point DFT, made once per run for B-SETTING, B-HOVER and B-EXPORT. */
 async function tonePage() {
@@ -414,9 +436,10 @@ const ROWS = [
   {
     id: 'B-EXPORT', fixture: 'tone 2^20, DFT; Default and IEEE + STIX', budget: '≤ 1 s, no task > 50 ms', key: 'ms',
     judge: (v) => v.ms <= 1000 && v.task <= 50,
-    show: (v) => `Default: SVG ${ms(v.svg)} (task ${ms(v.svgTask)}), PDF ${ms(v.pdf)} (task ${ms(v.pdfTask)}); IEEE one column with STIX Two (its first export): PDF ${ms(v.ieeePdf)} (task ${ms(v.ieeePdfTask)}), SVG ${ms(v.ieeeSvg)} (task ${ms(v.ieeeSvgTask)}), PNG 600 dpi ${ms(v.ieeePng)} (task ${ms(v.ieeePngTask)}); on the page in slices, through the Export dialog (E1d-1)`,
+    show: (v) => `opening (E1d-2, not judged): the figure built in ${ms(v.openBuild)}, task ${ms(v.openTask)}, ${v.openPrepared ? '"Preparing the figure" shown first' : 'no wait shown'}; Default: SVG ${ms(v.svg)} (task ${ms(v.svgTask)}), PDF ${ms(v.pdf)} (task ${ms(v.pdfTask)}); IEEE one column with STIX Two (its first export): PDF ${ms(v.ieeePdf)} (task ${ms(v.ieeePdfTask)}), SVG ${ms(v.ieeeSvg)} (task ${ms(v.ieeeSvgTask)}), PNG 600 dpi ${ms(v.ieeePng)} (task ${ms(v.ieeePngTask)}); on the page in slices, through the Export dialog (E1d-1)`,
     async measure() {
       const { page } = await tonePage();
+      const o = await exportOpenTimed(page);
       const s = await exportTimed(page, 'svg', 'screen');
       const d = await exportTimed(page, 'pdf');
       const ip = await exportTimed(page, 'pdf', 'ieee-single');
@@ -426,6 +449,7 @@ const ROWS = [
       return {
         ms: Math.max(...all.map((x) => x.ms)), task: Math.max(...all.map((x) => x.task)), svg: s.ms, pdf: d.ms, svgTask: s.task, pdfTask: d.task,
         ieeePdf: ip.ms, ieeePdfTask: ip.task, ieeeSvg: is.ms, ieeeSvgTask: is.task, ieeePng: ig.ms, ieeePngTask: ig.task,
+        openBuild: o.build, openTask: o.task, openPrepared: o.prepared,
       };
     },
   },

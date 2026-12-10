@@ -1,6 +1,7 @@
 // E1a (P17, D24): the FFT figure's conditions caption (lib/fft/export/caption.ts), English and Norwegian together as
 // the plotter's Export words (./plotterExport.ts). E1d-1: and the Export dialog's own words
-// (components/Fft/export/ExportDialog.tsx; its setup fields are the plotter's, in ./plotterExport.ts). Registered by
+// (components/Fft/export/ExportDialog.tsx; its setup fields are the plotter's, in ./plotterExport.ts). E1d-2: the caption
+// part's words (components/Fft/export/ExportCaption.tsx) and the figure's wait. Registered by
 // lib/ui/i18nRegister/fftExport.ts, which only the Export dialog's chunk imports, so they stay out of the page's first
 // load (B-JS).
 export const en = {
@@ -29,7 +30,14 @@ export const en = {
   'fft.export.fmt.tikzMeta': 'LaTeX (.tex)',
   'fft.export.fmt.mpl': 'Matplotlib ZIP',
   'fft.export.fmt.mplMeta': 'Script and data',
-  'fft.export.codeSize': 'TikZ and Matplotlib keep their own size and fonts: the setup sets PNG, SVG, PDF and the bundle.',
+  'fft.export.codeSize': 'TikZ and Matplotlib keep their own size and fonts, and wrap the caption to that size: the setup sets PNG, SVG, PDF and the bundle.',
+  'fft.export.captionHead': 'Caption',
+  'fft.export.captionOn': 'Draw the conditions caption under the figure',
+  'fft.export.captionCut': 'At this size the figure keeps {n} lines of it and ends with “…”; Copy has all of it.',
+  'fft.export.captionCopy': 'Copy for LaTeX',
+  'fft.export.captionCopyTip': 'Copies the whole caption, escaped for LaTeX’s \\caption{…}',
+  'fft.export.noClipboardText': 'This browser cannot copy here: select the text instead.',
+  'fft.export.waitFigure': 'Preparing the figure',
   'fft.export.preview': 'Preview at the printed size',
   'fft.export.pngSize': '{w} × {h} px at {dpi} DPI',
   'fft.export.noRoom': '{n} of {of} marker labels have no room at this size and are left out; their markers stay.',
@@ -71,7 +79,14 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.export.fmt.tikzMeta': 'LaTeX (.tex)',
   'fft.export.fmt.mpl': 'Matplotlib-ZIP',
   'fft.export.fmt.mplMeta': 'Skript og data',
-  'fft.export.codeSize': 'TikZ og Matplotlib beholder sin egen størrelse og skrift: oppsettet gjelder PNG, SVG, PDF og pakken.',
+  'fft.export.codeSize': 'TikZ og Matplotlib beholder sin egen størrelse og skrift, og bryter bildeteksten til den størrelsen: oppsettet gjelder PNG, SVG, PDF og pakken.',
+  'fft.export.captionHead': 'Bildetekst',
+  'fft.export.captionOn': 'Tegn bildeteksten med betingelsene under figuren',
+  'fft.export.captionCut': 'I denne størrelsen beholder figuren {n} linjer av den og slutter med «…»; Kopier har hele teksten.',
+  'fft.export.captionCopy': 'Kopier for LaTeX',
+  'fft.export.captionCopyTip': 'Kopierer hele bildeteksten, tilpasset LaTeX’ \\caption{…}',
+  'fft.export.noClipboardText': 'Denne nettleseren kan ikke kopiere her: merk teksten i stedet.',
+  'fft.export.waitFigure': 'Forbereder figuren',
   'fft.export.preview': 'Forhåndsvisning i trykt størrelse',
   'fft.export.pngSize': '{w} × {h} px ved {dpi} DPI',
   'fft.export.noRoom': '{n} av {of} markøretiketter får ikke plass i denne størrelsen og er utelatt; markørene står.',

@@ -12,7 +12,7 @@
 // sideways scroll, and the dock's Harmonics and Compare tables are stacked rows at 390 px with Compare's Checks in words.
 // X2d-2: the walk opens the plot's one "Auto · n" chip and a choice in its list, where the 1440 inventory's chips
 // (`fft-auto-chip-*`) are reached; the Setup fields' Auto marks are reached in Data & Setup.
-import { check, closeArea, idle, note, openArea, openMenu, openMore, openSheet, openSheetId, phoneView, pick, waitFor } from './ui-lib.mjs';
+import { check, closeArea, closeExport, idle, note, openArea, openExport, openMenu, openMore, openSheet, openSheetId, phoneView, pick, stored, waitFor } from './ui-lib.mjs';
 import { CONDITIONS, DOCK_TABS, VIEWS, controlsInPage, deskInventory, expandSections } from './ui-onehome.mjs';
 import { CHECK_IDS } from './ui-numbers.mjs';
 
@@ -324,6 +324,10 @@ async function reach(page, want) {
   await take('More');
   for (const m of ['fft-show-menu']) { await openMenu(page, m); await take(`More, ${m.slice(4, -5)}`); await escape(); }
   await escape();
+  // E1d-2: the Export dialog, a sheet at this width, opened from More.
+  await openExport(page);
+  await take('More, the Export dialog');
+  await closeExport(page);
   await openMenu(page, 'fft-view-menu');
   await take('view menu');
   await escape();
@@ -395,6 +399,64 @@ async function reach(page, want) {
   return { how, side, states, small, targets };
 }
 
+/**
+ * E1d-2: the Export dialog at 390×844 in `lang`: a sheet at the screen's bottom and its whole width, scrolling inside
+ * (its body), nothing in it wider than the screen or scrolling sideways (the preview's frame with its 290 px minimum
+ * height included), every target at least 40 px, the footer within the screen when the body is scrolled to its end.
+ */
+async function exportSheet(browser, base, lang) {
+  const { context, page } = await openArea(browser, base, `${A}-export-${lang}`, { viewport: PHONE, init: [stored('site.lang', lang)] });
+  try {
+    await page.waitForFunction((l) => document.documentElement.lang === l, lang, { timeout: 10_000 });
+    await openExport(page);
+    await page.waitForSelector('[data-testid=fft-export-dialog][data-preview=ready]', { timeout: 30_000 });
+    const m = await page.evaluate(() => {
+      const d = document.querySelector('[data-testid=fft-export-dialog]');
+      const r = d.getBoundingClientRect();
+      const body = d.children[1];
+      let right = 0;
+      let left = Infinity;
+      const inner = [];
+      for (const e of d.querySelectorAll('*')) {
+        if (!e.getClientRects().length) continue;
+        const b = e.getBoundingClientRect();
+        right = Math.max(right, b.right);
+        left = Math.min(left, b.left);
+        const ox = getComputedStyle(e).overflowX;
+        if ((ox === 'auto' || ox === 'scroll') && e.scrollWidth - e.clientWidth > 1) inner.push(`${e.dataset.testid || e.className || e.tagName} ${e.scrollWidth}/${e.clientWidth}`);
+      }
+      const frame = document.querySelector('[data-testid=fft-export-preview]').parentElement.getBoundingClientRect();
+      const oy = getComputedStyle(body).overflowY;
+      const scrolls = (oy === 'auto' || oy === 'scroll') && body.scrollHeight > body.clientHeight + 1;
+      body.scrollTop = body.scrollHeight;
+      return {
+        l: r.left, r: r.right, b: r.bottom, w: innerWidth, h: innerHeight, right, left, inner, frame: { l: frame.left, r: frame.right, h: frame.height },
+        page: document.documentElement.scrollWidth - innerWidth, scrolls, title: document.getElementById('fft-export-title')?.textContent ?? '',
+      };
+    });
+    await page.waitForTimeout(150);
+    const foot = await page.evaluate(() => { const f = document.querySelector('[data-testid=fft-export-download]').getBoundingClientRect(); return f.bottom <= innerHeight + 0.5 && f.top >= 0; });
+    const smallHere = await page.evaluate(() => {
+      const out = [];
+      for (const el of document.querySelectorAll('[data-testid=fft-export-dialog] :is(button, select, input, textarea, a[href])')) {
+        if (!el.checkVisibility({ visibilityProperty: true })) continue;
+        const lab = el.type === 'checkbox' || el.type === 'radio' ? el.closest('label') : null;
+        const r = (lab ?? el).getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        if (r.width < 39.5 || r.height < 39.5) out.push(`${el.dataset.testid || el.id || el.getAttribute('aria-label') || el.textContent.trim().slice(0, 20)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+      }
+      return out;
+    });
+    const ok = Math.abs(m.l) <= 0.5 && Math.abs(m.r - m.w) <= 0.5 && Math.abs(m.b - m.h) <= 0.5 && m.right <= m.w + 0.5 && m.left >= -0.5 && m.inner.length === 0 && m.page <= 0
+      && m.frame.l >= 0 && m.frame.r <= m.w + 0.5 && m.frame.h >= 290 && m.scrolls && foot && smallHere.length === 0 && m.title === (lang === 'nb' ? 'Eksporter figur' : 'Export figure');
+    check(A, `the Export dialog at 390×844 in ${lang === 'nb' ? 'Norwegian' : 'English'}: a sheet at the bottom across the whole width, scrolling inside, nothing wider than the screen or sideways (the preview's frame too), every target 40 px, the footer reached`,
+      ok, `sheet ${Math.round(m.l)}–${Math.round(m.r)} of ${m.w}, bottom ${Math.round(m.b)} of ${m.h}; its parts ${Math.round(m.left)}–${Math.round(m.right)}; page +${m.page}; sideways inside ${m.inner.join(', ') || 'none'}; preview frame ${Math.round(m.frame.l)}–${Math.round(m.frame.r)}, ${Math.round(m.frame.h)} px high; body scrolls ${m.scrolls}; footer in view ${foot}; small ${smallHere.join(', ') || 'none'}; title "${m.title}"`);
+    await closeExport(page);
+  } finally {
+    await closeArea(`${A}-export-${lang}`, context, page);
+  }
+}
+
 /** R5: the Shape view's legend with a long compare window, at 390 px: inside the plot, every name whole. */
 async function shapeLegend(page) {
   await openSheet(page, 'left');
@@ -455,6 +517,7 @@ export async function runPhone(browser, base) {
   } finally {
     await closeArea(A, context, page);
   }
+  for (const lang of ['en', 'nb']) await exportSheet(browser, base, lang);
   ({ context, page } = await openArea(browser, base, A, { viewport: PHONE }));
   try {
     const { how, side, states, small, targets } = await reach(page, want);

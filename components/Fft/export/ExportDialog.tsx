@@ -14,7 +14,14 @@
  * of lib/fft/waits.ts (kind `export`, the share from the writers' `reportProgress`), shown after 150 ms in the dialog
  * with its share, the time left and Cancel (a file), and on the page's floating wait and status line. The focus moves
  * into the dialog and back to what had it (../useDialogFocus.ts); Escape, the close button and a press outside close it.
- * No caption yet (E1d-2).
+ *
+ * E1d-2 (docs/fft/notes-E1d-2.md): the caption part (./ExportCaption.tsx: the switch, on by default and remembered in
+ * the FFT's own `ys.fft.exportCaption.v1`, never in the shared setup; the caption's text with Copy; a note when this
+ * size cuts it), the figure built with `{ caption: t }` while the switch is on; the parity note under the options (the
+ * plotter's `parityNotes` of this figure's features and its words, the bundle as PDF and the Matplotlib ZIP as python,
+ * `fonts` left out for SVG and PDF with a publication font, as the plotter's ExportModal); a build expected to take
+ * longer than 150 ms (from the last build's time per spectrum point, `msPerPoint`) shows "Preparing the figure" before it starts; at
+ * phone width the dialog is a bottom sheet (styles/FftExport.module.css).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import '../../../lib/ui/i18nRegister/plotterExport';
@@ -23,17 +30,22 @@ import { useI18n, type TFunc } from '../../../lib/ui/i18n';
 import type { AnalysisResult, PlotThemeId } from '../../../lib/fft/types';
 import type { FftView, FigureWords } from '../../../lib/fft/plot/figureParts';
 import { exportFigureOf, exportLayout, figureFileSteps, figurePreviewSteps, runSliced, type ExportFigure, type FigureFile, type FigureFormat } from '../../../lib/fft/plot/figureExport';
+import { captionText } from '../../../lib/fft/export/caption';
+import { captionLayout, wrapCaption } from '../../../lib/plotter/scene/caption';
+import { type ParityFormat, featureKey, figureFeatures, parityNotes, reasonKey } from '../../../lib/plotter/scene/parity';
 import { type ExportSetup, type SetupLayout, formatSize, loadSetup, saveSetup } from '../../../lib/plotter/exportPresets';
 import { triggerDownload } from '../../../lib/plotter/exportBasics';
 import { setProgressSink } from '../../../lib/plotter/worker/sliced';
 import type { Steps } from '../../../lib/plotter/scene/steps';
 import { fftWaits } from '../../../lib/fft/waits';
-import { shownWaits, SHOW_AFTER_MS, type Wait } from '../../../lib/waits/registry';
+import { shownWaits, SHOW_AFTER_MS, type Wait, type WaitHandle } from '../../../lib/waits/registry';
 import { estimateTimeLeft } from '../../../lib/waits/timeLeft';
 import ExportSetupFields from '../../Plotter/ExportSetupFields';
 import { useLatest } from '../../Plotter/useHostExport';
 import { IconCheck, IconCopy, IconDownload, IconX } from '../../Plotter/PlotterIcons';
 import { useDialogFocus } from '../useDialogFocus';
+import ExportCaption from './ExportCaption';
+import { loadCaptionOn, saveCaptionOn } from './captionSetting';
 import styles from '../../../styles/Plotter.module.css';
 import x from '../../../styles/FftExport.module.css';
 
@@ -43,6 +55,17 @@ const FORMATS: readonly FigureFormat[] = ['png', 'svg', 'pdf', 'bundle', 'tikz',
 const SET = new Set<FigureFormat>(['png', 'svg', 'pdf', 'bundle']);
 /** The preview's longest side in device pixels (the plotter's: a large custom size is previewed at a lower scale). */
 const PREVIEW_MAX_SIDE = 2400;
+
+/** The parity matrix's column of each format: the bundle's figure is its PDF, the Matplotlib ZIP its script. */
+const PARITY: Record<FigureFormat, ParityFormat> = { png: 'png', svg: 'svg', pdf: 'pdf', bundle: 'pdf', tikz: 'tikz', mpl: 'python' };
+
+/**
+ * The figure build's time per spectrum point, from the last build (the dialog's chunk stays loaded, so a later opening
+ * knows it); before any, a guess well above what was measured (E1d-2: a 2^20-point DFT's 524 289 bins build in about
+ * 1 ms on a desktop, the plot's cached units doing the work; the guess, 0.15 µs per point, says 80 ms).
+ */
+let msPerPoint = 0.00015;
+const pointsOf = (r: AnalysisResult): number => Math.max(1, r.spectrum.freqs.length + (r.cztView?.freqs.length ?? 0));
 
 /** What the figure is built from: its size in units, the text size and the points per unit. */
 const keyOf = (l: SetupLayout): string => `${l.widthU}|${l.heightU}|${l.textSize}|${l.ptPerUnit}`;
@@ -118,17 +141,54 @@ export default function ExportDialog({ result, view, words, plotTheme, base, onC
   useEffect(() => saveSetup(setup), [setup]);
   const layout = useMemo(() => exportLayout(setup), [setup]);
   const layoutKey = keyOf(layout);
+  // E1d-2: the conditions caption under the figure (the FFT's own key, never the shared setup).
+  const [captionOn, setCaptionOn] = useState<boolean>(() => loadCaptionOn());
+  useEffect(() => saveCaptionOn(captionOn), [captionOn]);
 
-  // The figure at the layout, a turn after the dialog is drawn (and again when the layout's size or text changes).
+  // The figure at the layout, a turn after the dialog is drawn (and again when the layout's size or text or the
+  // caption switch changes). A build expected to pass 150 ms shows "Preparing the figure" first: the row is painted
+  // (two frames) before the build takes the main thread.
   const [fig, setFig] = useState<ExportFigure | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [buildMs, setBuildMs] = useState<number | null>(null);
   useEffect(() => {
-    const id = window.setTimeout(() => setFig(exportFigureOf(result, view, words, plotTheme, layout)), 0);
-    return () => window.clearTimeout(id);
+    let wait: WaitHandle | null = null;
+    let raf = 0;
+    let id = 0;
+    const build = () => {
+      const t0 = performance.now();
+      const f = exportFigureOf(result, view, words, plotTheme, layout, captionOn ? { caption: t } : {});
+      const ms = performance.now() - t0;
+      msPerPoint = ms / pointsOf(result);
+      wait?.end();
+      wait = null;
+      setPreparing(false);
+      setBuildMs(ms);
+      setFig(f);
+    };
+    if (msPerPoint * pointsOf(result) > SHOW_AFTER_MS) {
+      wait = fftWaits.begin({ kind: 'export', name: t('fft.export.waitFigure') });
+      setPreparing(true);
+      raf = requestAnimationFrame(() => {
+        raf = requestAnimationFrame(() => {
+          id = window.setTimeout(build, 0);
+        });
+      });
+    } else id = window.setTimeout(build, 0);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(id);
+      wait?.end();
+    };
     // `layout` is read through its key: the setup's DPI or font alone leave the figure as it is.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result, view, words, plotTheme, layoutKey]);
-  // The figure of this size with the setup's DPI and line width (the file's options read them from `fig.layout`).
-  const figOk = useMemo(() => (fig && keyOf(fig.layout) === layoutKey ? (fig.layout === layout ? fig : { ...fig, layout }) : null), [fig, layout, layoutKey]);
+  }, [result, view, words, plotTheme, layoutKey, captionOn, t]);
+  // The figure of this size with the setup's DPI and line width (the file's options read them from `fig.layout`), and
+  // with the caption as the switch says (until the new one is built, nothing is saved from the old).
+  const figOk = useMemo(
+    () => (fig && keyOf(fig.layout) === layoutKey && (fig.figure.caption !== undefined) === captionOn ? (fig.layout === layout ? fig : { ...fig, layout }) : null),
+    [fig, layout, layoutKey, captionOn],
+  );
 
   // The preview: the PNG's drawing at 96 DPI per device pixel, shown at the printed size (96 CSS px per inch).
   const previewCssW = (layout.widthPt * 96) / 72;
@@ -216,6 +276,24 @@ export default function ExportDialog({ result, view, words, plotTheme, base, onC
     }
   };
 
+  // E1d-2: the caption's whole text (shown and copied with the switch off too), and the lines the figure keeps when it
+  // cuts it at this size (lib/plotter/scene/caption.ts at the figure's text size, as exportFigureOf lays it out).
+  const caption = useMemo(() => captionText(result, view, t), [result, view, t]);
+  const cutAt = useMemo(() => {
+    const L = captionLayout(caption, layout.textSize !== undefined ? layout.textSize + 0.5 : undefined, layout.widthU, layout.heightU);
+    if (!L) return null;
+    return wrapCaption(caption.replace(/\s+/g, ' ').trim(), L.width, L.size).length > L.lines.length ? L.lines.length : null;
+  }, [caption, layout.textSize, layout.widthU, layout.heightU]);
+  // E1d-2: what the chosen format draws approximately or leaves out of this figure (the plotter's parity matrix).
+  const parityFmt = PARITY[format];
+  const features = useMemo(() => (figOk ? figureFeatures(figOk.figure, figOk.traces, figOk.cursors, false) : null), [figOk]);
+  const parity = useMemo(() => {
+    if (!features) return [];
+    const f = new Set(features);
+    if (setup.pubFont && (parityFmt === 'svg' || parityFmt === 'pdf')) f.delete('fonts');
+    return parityNotes(parityFmt, f);
+  }, [features, parityFmt, setup.pubFont]);
+
   // Marker labels the layout has no room for (lib/fft/plot/figureLabels.ts hides them; their pins stay).
   const labelled = figOk ? figOk.figure.markers.filter((m) => m.label) : [];
   const hidden = labelled.filter((m) => m.showLabel === false).length;
@@ -227,9 +305,11 @@ export default function ExportDialog({ result, view, words, plotTheme, base, onC
   const size = u === 'pt' ? inUnit('pt') : `${inUnit(u)} (${inUnit('pt')})`;
   const pct = wait && wait.progress.done !== null ? Math.floor(wait.progress.done * 100) : null;
   const left = wait ? leftText(t, wait, now) : null;
+  // The row's words: a shown wait's, else the figure being prepared (shown at once: it was expected to be long).
+  const waitName = wait ? wait.what.name : preparing ? t('fft.export.waitFigure') : null;
 
   return (
-    <div className={styles.modalBackdrop} role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={`${styles.modalBackdrop} ${x.backdrop}`} role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={ref}
         role="dialog"
@@ -245,6 +325,9 @@ export default function ExportDialog({ result, view, words, plotTheme, base, onC
         data-preview={preview && figOk ? 'ready' : 'drawing'}
         data-preview-css={Math.round(previewCssW * 10) / 10}
         data-labels-hidden={figOk ? `${hidden}/${labelled.length}` : ''}
+        data-caption={captionOn ? 'on' : 'off'}
+        data-features={features ? [...features].sort().join(' ') : ''}
+        data-build-ms={buildMs === null ? '' : Math.round(buildMs * 10) / 10}
       >
         <div className={styles.modalHeader}>
           <div>
@@ -285,18 +368,31 @@ export default function ExportDialog({ result, view, words, plotTheme, base, onC
             ) : (
               <p className={styles.infoNote} data-testid="fft-export-code-note">{t('fft.export.codeSize')}</p>
             )}
-            {wait && (
-              <div className={x.wait} role="status" data-testid="fft-export-wait" data-progress={pct ?? ''} data-left={left ?? ''}>
+            <ExportCaption on={captionOn} onChange={setCaptionOn} text={caption} cutAt={set ? cutAt : null} />
+            {parity.length > 0 && (
+              <div className={styles.infoNote} data-testid="fft-export-parity" data-format={parityFmt}>
+                {t('plotter.export.parity', { format: label(format) })}
+                <ul className={styles.parityList}>
+                  {parity.map((n) => (
+                    <li key={n.feature} data-parity={`${n.feature}:${n.level}`}>
+                      {t(featureKey(n.feature))} ({t(n.level === 'none' ? 'plotter.export.parityNone' : 'plotter.export.parityApprox')}): {t(reasonKey(parityFmt, n.feature))}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {waitName !== null && (
+              <div className={x.wait} role="status" data-testid="fft-export-wait" data-what={wait ? 'file' : 'figure'} data-progress={pct ?? ''} data-left={left ?? ''}>
                 <span className={x.waitText}>
-                  {wait.what.name}…{pct !== null && ` ${t('fft.wait.percent', { pct })}`}
+                  {waitName}…{pct !== null && ` ${t('fft.wait.percent', { pct })}`}
                   {left && ` · ${left}`}
                 </span>
-                {wait.cancellable && (
+                {wait?.cancellable && (
                   <button type="button" className={styles.toolBtn} onClick={() => fftWaits.cancel(wait.id)} data-testid="fft-export-cancel">
                     {t('fft.wait.cancel')}
                   </button>
                 )}
-                {pct === null ? <progress className={x.waitBar} aria-label={wait.what.name} /> : <progress className={x.waitBar} aria-label={wait.what.name} max={1} value={wait.progress.done ?? 0} />}
+                {pct === null || !wait ? <progress className={x.waitBar} aria-label={waitName} /> : <progress className={x.waitBar} aria-label={waitName} max={1} value={wait.progress.done ?? 0} />}
               </div>
             )}
             <p className={styles.runMeta} role="status" aria-live="polite" data-testid="fft-export-status" data-kind={status?.kind ?? ''}>
