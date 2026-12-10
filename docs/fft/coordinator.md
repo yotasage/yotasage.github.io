@@ -249,3 +249,10 @@ narrowed on fft (type only).
   new), check 488 PASS 1 XFAIL, ui whole 603 PASS 1 FAIL (a11y start-recent waited > 10 s for a stored thumbnail under
   load; the agent's a11y rerun 68 PASS; the coordinator's a11y + link rerun 80 PASS 0 FAIL), verify passed on its second
   run (a timing test under load), B-JS 249.2 kB; ~224k tokens.
+- 2026-12-10: **X2c-2** done (`b304e760`, [notes-X2c-2.md](notes-X2c-2.md)): components/Fft/start/LinkCard.tsx in the
+  start chunk (Open…, Open from recent files on a name and size match, × through `forgetLink()`), axe scans in area
+  `link` (`axeScan` exported from ui-a11y.mjs). npm test 1190, check 488 PASS 1 XFAIL, ui whole 612 PASS 0 FAIL, B-JS
+  249.2 kB; ~150k tokens (the brief's two area runs and a smaller scope kept it under target). The agent's `npm run
+  verify` failed three times on the plotter worker's timing tests under load; the coordinator's verify at 4 % CPU
+  passed. **X2c done.** Next X2d. Left for X2d: `shots-states` has no state with the card yet; with a waiting link both
+  the card and the stage's note show, and only the note has "anyway".
