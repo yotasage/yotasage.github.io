@@ -380,3 +380,10 @@ change); `leaderDash` agreed and in; INL's BL461 (ExportSetupFields.tsx's Height
   unchanged; fft also imports `type DragSink` from components/Plotter/usePlotterSession.ts (NotesLayer.tsx), which
   `-9b` keeps stable. X1c may narrow components/Plotter/RawSamplesForm.tsx's props (type only; unchanged on
   `inl-dnl-2`, which does not use it).
+- 2026-12-10: **X1c** done (`7d5ef495`, [notes-X1c.md](notes-X1c.md)): one read-error card in the stage for every way
+  of opening, Read as raw samples (RawSamplesForm.tsx's props narrowed, type only), Choose <file>… for a pair; npm
+  test 1155 pass, check 487 PASS 1 XFAIL, plotter check 257 PASS, ui whole 573 PASS 0 FAIL, B-JS 250.7 kB, B-START
+  624 ms; ~220k tokens. Left: the card under the phone's open Data sheet, untested. INL's W4a (`828396bc`): the
+  seam is in (`Section` id `string`, optional `title`, `testId` prefix; `InspectorFrame` in
+  components/Plotter/inspector/Frame.tsx, props in docs/inl-dnl/notes-W4a.md on `inl-dnl-2`); the plotter's
+  Inspector DOM unchanged (seam-dom.mjs). X1d (B-OPEN-WAV, D46) started.
