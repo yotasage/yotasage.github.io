@@ -374,3 +374,9 @@ change); `leaderDash` agreed and in; INL's BL461 (ExportSetupFields.tsx's Height
   88–100 % from other sessions; check:repo and build:export passed alone. The coordinator's check after it, at 100 %
   CPU, failed FIG-T once (38.9 ms against 30; the whole check 26 s instead of 10): load, rerun quiet. The agent stopped
   at 220k tokens with the work uncommitted and was resumed; it ended at ~257k.
+- 2026-12-10: **X1b-2** done (`cac98bed`, [notes-X1b-2.md](notes-X1b-2.md)): drop anywhere, paste, Ctrl+O, Paste data
+  reads the clipboard first; npm test 1154 pass, check 487 PASS 1 XFAIL, ui whole 558 PASS 0 FAIL, verify passed,
+  B-JS 250.7 kB (0.8 kB room left), B-START 581 ms; ~174k tokens. INL's W3b (`028512f8`) left lib/plotter/history.ts
+  unchanged; fft also imports `type DragSink` from components/Plotter/usePlotterSession.ts (NotesLayer.tsx), which
+  `-9b` keeps stable. X1c may narrow components/Plotter/RawSamplesForm.tsx's props (type only; unchanged on
+  `inl-dnl-2`, which does not use it).
