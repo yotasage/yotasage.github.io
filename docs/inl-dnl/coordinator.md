@@ -1,5 +1,34 @@
 # INL & DNL analyser: coordinator's hand-over
 
+**2026-12-10, morning: hand-over from `yotasage-github-io-9b` to `yotasage-github-io-77`** (the owner's word: -9b
+hands over before its context reaches 250k). Branch `inl-dnl-2` at `5d0780c4` plus this note; tree clean but for
+`AGENTS.md` (leave it uncommitted). Nothing pushed; `main` (4f313904) still waits for the owner's yes. No agent of -9b
+is running; its watchdog cron is cancelled: set your own (`7,37 * * * *`) when you brief the next step.
+- **The owner said (2026-12-10):** yes to all five of W0's defaults (D57–D64 Chosen); the INL toolbar **equal to the
+  plotter's**; "make the plotter fix too"; and the standing rule now in CLAUDE.md, **"The studio tools look and work
+  as one"** (plotter, FFT and INL & DNL unified; the two analysers are specialised plotters; differences only where the
+  specialisation needs them; shared-look fixes go into the plotter's files after the other coordinator agrees).
+- **Done in phase 8:** W1 `b0b81ce3` (toolbar equal to the plotter's, 69 style rows equal; the plotter's `.on` and
+  `.moreBtn.on` fixed, BL450), W2 `537eae2a` (a row's press opens the Inspector; swatch a mark), W3 `0eae4f2f` (remove
+  engine: grouping edit `remove`, `LogsPayload.removed`, `withoutRemoved` in lib/inl/removed.ts for W5a, which must also
+  hand HeadlineStrip that view; core.ts 38.3 kB), W3b `028512f8` (the plotter's Undo of "Remove file" brings the file
+  back, BL462; lib/plotter/heldDatasets.ts; history.ts unchanged), W4a `828396bc` (the seam: `Section` title/testId,
+  `InspectorFrame`; plotter DOM identical in 5 states; plotter B-JS +0.18 kB, accepted), W4b split: W4b-1 `2ef212e0`
+  (right panel Results · Inspector tabs, the frame, `inl.layout.v3`, D62 widths, phone bar and sheet), W4b-2
+  `2c117f6f` (the lazy part `inspector`, the plotter's sections, one head; B-JS 115.4), W4c `5d0780c4` (fields in the
+  plotter's rows, label left; BL467). Whole `npm run ui` at W4c **1568 PASS**, B-JS **115.5 kB**, verify passes.
+- **Next, as -9b would run it:** a small **W4d for BL468** (INL's Inspector selects as the plotter's PlSelect and its
+  buttons in the plotter's weight; shot `scripts/harness/inl/out/w4c-vs-plotter.png` shows what differs; not yet in
+  milestones-5.md), then **W5a** (Data tab and remove; uses W3's `withoutRemoved`), **W5b** (Traces tab), **W6**
+  (checks, docs, "State at the end of phase 8"). Page agents still ran 180–295k against 100–150k briefs; keep briefs
+  narrow; look at every step's shots (W4b-1's showed the double head that W4b-2 fixed).
+- **With FFT (`yotasage-github-io-28`):** it agreed the seam (D63), the `.on` fix and D57–D64 as the FFT's target;
+  its conditions: lib/plotter/history.ts only gains additions, `type DragSink` in usePlotterSession.ts stays stable;
+  tell -28 before changing either, and tell it any owner answer that changes the shared layout. -28 has every commit
+  hash up to W4a; tell it W4b–W4c changed no plotter file. fft's next free BL is BL333; ours is **BL469**.
+- **Open with the owner:** pushing `main`; merging `inl-dnl-2` after their test; R24 ("Figure for publication…",
+  waits for their words); P0's Q1–Q5; the Breadboard reminder question from 2026-12-14.
+
 **2026-12-10, after midnight: hand-over from `yotasage-github-io-77` to `yotasage-github-io-9b`** (the owner's word).
 Branch `inl-dnl-2` at `6f7f9edd` plus this note; tree clean but for `AGENTS.md` (leave it uncommitted). Nothing
 pushed; `main` (4f313904, phases 1–6) still waits for the owner's yes to push (asked again, no answer). No agent of -77
