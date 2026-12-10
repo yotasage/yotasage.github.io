@@ -1,6 +1,7 @@
 // U1c-2a: the Record section: fs, N with the coherence home under it (U4c-1, P2, D37: CoherenceBox with "Snap to
 // integer cycles", "Coherent setup…" and the Simulation setup link; P42), the start sample, the resampling method when the time grid needs it; Δf in the header. D18's chips say when fs or N followed the
-// data, with the way back to the visitor's own value.
+// data, with the way back to the visitor's own value. X2d-2: the Auto marks under fs and N (./AutoMark.tsx through
+// ./WindowSection's lazy `AutoMark`), after the D18 chips.
 import { useI18n } from '../../../lib/ui/i18n';
 import type { AnalysisResult } from '../../../lib/fft/types';
 import { FFT_N } from '../../../lib/dsp/limits';
@@ -12,6 +13,7 @@ import { useFft, useStore } from '../fftStore';
 import NumField, { by1, byPow2, shown } from './NumField';
 import { Row, SetupSection, useSetupPatch } from './Section';
 import CoherenceBox from './CoherenceBox';
+import { AutoMark } from './WindowSection';
 import s from '../../../styles/FftSetup.module.css';
 
 const selectFollowed = (st: FftState) => st.history.present.followed;
@@ -61,7 +63,12 @@ export default function RecordSection({ result, onSnapIntegerCycles, onOpenCoher
         above={0}
         max={1e15}
         onCommit={(v) => v !== null && patch({ fs: v })}
-        after={followed.fs && chip('fs', t('fft.chip.fs'), fsText(followed.fs.own))}
+        after={
+          <>
+            {followed.fs && chip('fs', t('fft.chip.fs'), fsText(followed.fs.own))}
+            <AutoMark id="fs" result={result} />
+          </>
+        }
       />
       <NumField
         id="fft-n"
@@ -73,7 +80,12 @@ export default function RecordSection({ result, onSnapIntegerCycles, onOpenCoher
         step={byPow2}
         note={nNote}
         onCommit={(v) => v !== null && patch({ n: v })}
-        after={followed.n && chip('n', t('fft.chip.n'), shown(followed.n.own))}
+        after={
+          <>
+            {followed.n && chip('n', t('fft.chip.n'), shown(followed.n.own))}
+            <AutoMark id="n" result={result} />
+          </>
+        }
       />
       <CoherenceBox result={result} onSnap={onSnapIntegerCycles} onOpenCoherent={onOpenCoherent} />
       <NumField

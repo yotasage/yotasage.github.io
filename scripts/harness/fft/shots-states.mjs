@@ -178,6 +178,31 @@ export const STATES = {
     },
   },
   'export-dialog': { later: 'E1', how: 'the Export dialog with its live preview: not built; today export is three rows of buttons (P4)' },
+  // X2d-2: the automatic choices' chip menu (on a phone the one "Auto · n" chip, then the window in its list).
+  'auto-menu': {
+    how: "X2d-2: the example, the Auto window chip's menu open at the plot's lower right (its reason, Keep, Show in Setup); on a phone through the one 'Auto · n' chip",
+    run: async (page) => {
+      const phone = await isPhone(page);
+      await page.locator(phone ? '[data-testid=fft-auto-phone]' : '[data-testid=fft-auto] > div > [data-testid=fft-auto-chip-window]').click({ timeout: 15_000 });
+      if (phone) await page.locator('[data-testid=fft-auto-menu][data-id=all] [data-testid=fft-auto-chip-window]').click({ timeout: 5000 });
+      await page.locator('[data-testid=fft-auto-menu][data-id=window] [data-testid=fft-auto-reason]').waitFor({ timeout: 5000 });
+      return "the window chip's menu open";
+    },
+  },
+  // X2c-2's link card on the start screen, reached with a hand-made link (ui-link.mjs `handLink`, as its nbPhone).
+  'link-card': {
+    bare: true,
+    how: 'X2c-2: a hand-made settings link (N 4096, made with a long-named bench file) opened in a fresh tab: the start screen with the link card',
+    run: async (page) => {
+      const { handLink } = await import('./ui-link.mjs');
+      const url = page.url().split('#')[0];
+      await page.goto('about:blank');
+      await page.goto(url + handLink(), { waitUntil: 'load', timeout: 60_000 });
+      await page.locator('[data-testid=fft-start-link]').waitFor({ timeout: 15_000 });
+      await idle(page, 30_000);
+      return 'start screen with the link card';
+    },
+  },
   theory: {
     how: 'the Theory tab (U7, D40) opened from the "i" of SNDR in Results, a full-width view over the analyzer',
     run: async (page) => {
@@ -188,10 +213,10 @@ export const STATES = {
     },
   },
 };
-// X1b-1a: every state but `start` begins with one click on the start screen's 12-bit ADC card (the page opened on that
-// example until then), so the states read as before.
+// X1b-1a: every state but `start` (and a `bare` one, which opens its own page) begins with one click on the start
+// screen's 12-bit ADC card (the page opened on that example until then), so the states read as before.
 for (const [name, st] of Object.entries(STATES)) {
-  if (name === 'start' || !st.run) continue;
+  if (name === 'start' || st.bare || !st.run) continue;
   const run = st.run;
   st.run = async (page, w) => {
     await startExample(page);

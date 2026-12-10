@@ -28,6 +28,10 @@
 // as no place only when its value equals its home's (the rail row's value, or one part of the row's sub-line for a
 // unit or a part such as THD in % or f₀'s level; HD2 and HD3 the Harmonics table's level) and a click on it opens and
 // flashes that very home (tilesOpenTheirHomes); any other copy still counts as a place of its metric.
+// X2d-2 (D35, notes-X2d-2.md): the automatic choices' chips on the plot (`fft-auto-chip-*`), the Auto marks under their
+// Setup fields (`fft-auto-mark-*`) and their menus' Keep, Back to Auto and Show in Setup (`fft-auto-keep|back|show`) are
+// pointers to the Setup field the choice is about (its home), each in its one place (autoPointers); they are not
+// counted as second homes. The menus' items are kept out of the walk's inventory (opened only by autoPointers).
 import { check, closeArea, idle, note, openArea, openMenu, pick, waitFor } from './ui-lib.mjs';
 
 const A = 'onehome';
@@ -237,6 +241,37 @@ export async function deskInventory(browser, base) {
   return walked;
 }
 
+/**
+ * X2d-2 (D35): the automatic choices' pointers and their places: the chips and the Setup marks as the page shows them,
+ * then the window chip's menu, the estimator mark's menu and, with a window of the visitor's own, the window mark's
+ * menu (Back to Auto); the window put back by Undo. Key -> its places.
+ */
+async function autoPointers(page) {
+  const at = new Map();
+  const take = async () => {
+    for (const [k, p] of await page.evaluate(controlsInPage)) if (k.startsWith('fft-auto-')) (at.get(k) ?? at.set(k, new Set()).get(k)).add(p);
+  };
+  const menuOf = async (sel, menu) => {
+    await page.locator(sel).click();
+    await page.locator(menu).waitFor({ timeout: 5000 });
+    await take();
+    await page.keyboard.press('Escape');
+    await waitFor(page, () => page.evaluate((m) => !document.querySelector(m), menu), 2000);
+  };
+  await page.locator('[data-testid=fft-plot-tab-spectrum]').click();
+  if (!(await isOpen(page, 'data-left-open'))) await page.locator('[data-testid=fft-toggle-left]').click();
+  await expandSections(page);
+  await page.locator('[data-testid=fft-auto-mark-window]').waitFor({ timeout: 10_000 });
+  await take();
+  await menuOf('[data-testid=fft-auto-chip-window]', '[data-testid=fft-auto-menu][data-id=window]');
+  await menuOf('[data-testid=fft-auto-mark-estimator]', '[data-testid=fft-auto-mark-menu][data-id=estimator]');
+  await pick(page, 'fft-window', 'hann');
+  await idle(page);
+  await menuOf('[data-testid=fft-auto-mark-window][data-state=own]', '[data-testid=fft-auto-mark-menu][data-id=window]');
+  await undo(page);
+  return at;
+}
+
 /** On a first visit: each control the walk found visible at once, or after one opening click; a setting's fields when it is chosen. */
 async function reach(page, controls, seen) {
   const keysNow = async () => new Set((await page.evaluate(controlsInPage)).map(([k]) => k));
@@ -339,6 +374,16 @@ export async function runOneHome(browser, base) {
       tiles.ids.join(' ') === 'M-SNR M-SNDR M-ENOB M-SFDR M-THD M-FUND' && tiles.bad.length === 0, tiles.bad.join('; ') || tiles.ids.join(' '));
     const ptr = await coherencePointer(page);
     check(A, 'the f₀ row\'s coherence line points at the coherence home: the same words, and a click opens Data & Setup and Record and flashes the home (D37, P2)', ptr.ok, ptr.detail);
+    // X2d-2 (D35): the automatic choices' pointers, each in its one place.
+    const at = await autoPointers(page);
+    const where = (re) => [...at].filter(([k]) => re.test(k)).map(([k, p]) => `${k} in ${[...p].join(' and ')}`);
+    const only = (k, places) => !!at.get(k) && [...at.get(k)].sort().join('|') === [...places].sort().join('|');
+    const marks = { window: 'Setup: window', estimator: 'Setup: estimator', fs: 'Setup: record', n: 'Setup: record' };
+    const chipKeys = [...at.keys()].filter((k) => k.startsWith('fft-auto-chip-'));
+    check(A, 'pointers (D35): the automatic choices\' chips are on the plot only, and the Auto marks under the window, the estimator, fs and N each in its own Setup section; both point at the Setup field, the choice\'s home',
+      chipKeys.length > 0 && chipKeys.every((k) => only(k, ['Plot'])) && Object.entries(marks).every(([id, p]) => only(`fft-auto-mark-${id}`, [p])), where(/^fft-auto-(chip|mark)-/).join('; ') || 'none found');
+    check(A, 'pointers (D35): Keep, Back to Auto and Show in Setup in the chip\'s menu (Plot) and the marks\' menus (their section) act on the field they name, so they are no second home: Keep in both, Back to Auto in a mark\'s menu, Show in Setup on the plot only',
+      only('fft-auto-keep', ['Plot', 'Setup: estimator']) && only('fft-auto-back', ['Setup: window']) && only('fft-auto-show', ['Plot']), where(/^fft-auto-(keep|back|show)$/).join('; ') || 'none found');
   } finally {
     await closeArea(A, context, page);
   }
@@ -348,6 +393,8 @@ export async function runOneHome(browser, base) {
   note(A, 'metrics listed by place', Object.entries(places(metrics)).map(([p, n]) => `${p} ${n}`).join(', ') + ` (${metrics.size} metrics)`);
 
   const known = new Set();
+  // X2d-2 (D35): the automatic choices' chips and marks are pointers (checked above), not homes.
+  for (const k of controls.keys()) if (/^fft-auto-(chip|mark|more|phone)/.test(k)) known.add(`control ${k}`);
   for (const g of KNOWN) {
     const inv2 = g.kind === 'control' ? controls : metrics;
     // `match`: one control per dataset (each its own key), each to be in one place.

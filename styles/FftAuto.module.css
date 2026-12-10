@@ -1,7 +1,8 @@
 /* X2d-1 (docs/fft/notes-X2d-1.md): the automatic choices' chips at the plot's lower right
    (components/Fft/AutoChips.tsx). The chip, the menu and its items are the plotter's own (styles/PlotterClock.module.css,
    imported unchanged); here only what the plotter's one chip does not have: a row of chips, the chip's muted name, the
-   reason sentence in the menu, and the phone (one folded chip comes with X2d-2; until then none). */
+   reason sentence in the menu. X2d-2: on a phone the row gives way to one "Auto · n" chip (.phone) whose menu lists
+   every choice; the Setup fields' Auto marks (components/Fft/setup/AutoMark.tsx) with their menu under the mark. */
 
 .row {
   display: flex;
@@ -35,6 +36,75 @@
   top: var(--auto-y, 0px);
 }
 
-[data-mode='phone'] .place {
+/* X2d-2: the row on wider layouts, the one folded chip on a phone (whose 40 px targets come from the shell's phone rule). */
+/* `.place` raises these over the plotter's `.chip { display: inline-flex }`, whichever sheet loads last. */
+.place .phone {
   display: none;
+}
+
+[data-mode='phone'] .place .row {
+  display: none;
+}
+
+[data-mode='phone'] .place .phone {
+  display: inline-flex;
+}
+
+/* ---- The Setup fields' Auto marks (X2d-2) ---- */
+
+/* A full-width line of the section's grid under the field, right-aligned as the D18 chips (FftSetup.module.css .chips). */
+.markLine {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.markWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--pl-line);
+  border-radius: 999px;
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mark[data-state='own'] {
+  background: transparent;
+}
+
+.mark:hover {
+  background: var(--pl-well-hover);
+}
+
+.mark:focus-visible {
+  outline: 2px solid var(--pl-accent);
+  outline-offset: 1px;
+}
+
+.caret {
+  font-size: 9px;
+  opacity: 0.8;
+}
+
+/* Under the mark, its right edge on the mark's, over the rows below (the plotter's menu box). */
+.markMenu {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  z-index: 30;
+  --auto-w: min(300px, calc(100vw - 24px));
 }

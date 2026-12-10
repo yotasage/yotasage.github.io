@@ -2,7 +2,7 @@
 // labels of Keep and Back to Auto (`fft.undo.what` with `what` = fft.auto.keep / fft.auto.back, or with the choice's
 // own words when no value changed). Numbers come raw: the page formats {hz}, {from} and {to} as frequencies and
 // {rows}, {count}, {limit} and {segments} as counts before it fills them in. Registered in English by
-// lib/ui/i18nRegister/fftAuto.ts with the chips' and the Setup marks' chunk (not in the first load); Norwegian in
+// lib/ui/i18nRegister/fftAuto.ts with the chips' and the Setup marks' chunks (not in the first load); Norwegian in
 // fftAutoNb.ts.
 export const en = {
   'fft.auto.keep': 'Keep',
@@ -74,4 +74,12 @@ export const en = {
   'fft.auto.more': '+{count}',
   'fft.auto.moreTip': '{count} more automatic choices',
   'fft.auto.cmd.keep': '{keep}: {value}',
+  // X2d-2: the Auto marks beside the Setup fields (components/Fft/setup/AutoMark.tsx) and the phone's one chip.
+  'fft.auto.name.n': 'N',
+  'fft.auto.mark': 'Auto',
+  'fft.auto.markOwn': 'Own',
+  'fft.auto.headOwn': '{name}: your own choice',
+  'fft.auto.wouldPick': 'Auto would pick {value}. {reason}',
+  'fft.auto.phone': 'Auto · {count}',
+  'fft.auto.phoneTip': 'Automatic choices: {count}',
 };

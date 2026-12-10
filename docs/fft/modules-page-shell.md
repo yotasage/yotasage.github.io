@@ -219,12 +219,23 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   Compare box moved to the Compare dock tab's rows) and the active one's read notes (`fft-read-note`). `SignalSection.tsx` (5.1): signal mode,
   time column, channels A/B or unit (`PlSelect` with test ids `fft-sig-mode`, `fft-time-col`, `fft-col-a`,
   `fft-col-b`, `fft-unit`), gain (not 0) and offset as `NumField`s, input gain, full scale, bits, interleave M.
-  `RecordSection.tsx` (4.7): fs (Hz) with its chip `fft-chip-fs`, N with `fft-chip-n` and the coherence home
+  `RecordSection.tsx` (4.8): fs (Hz) with its chip `fft-chip-fs` and Auto mark, N with `fft-chip-n`, its Auto mark and the coherence home
   `CoherenceBox.tsx` under it (U4c-1, D37, P2: `fft-coherence`, state `fft-coherence-state`, `fft-snap`, `fft-open-coherent`, `fft-simsetup-link`, the note `fft-coherence-note`), Start, the resampling method (`fft-rs-method`) when the
-  grid needs it; Δf in the header. `EstimatorSection.tsx` (3.6): `fft-est`, Welch segments and overlap (`fft-w-ov`),
-  CZT from/to. `WindowSection.tsx` (3.3): `fft-window` ("Auto (<chosen window>)", X1b-1a: plain "Auto" before a result, and the catalogue) and the
+  grid needs it; Δf in the header. `EstimatorSection.tsx` (3.8): `fft-est` with its Auto mark, Welch segments and overlap (`fft-w-ov`),
+  CZT from/to. `WindowSection.tsx` (4.1): `fft-window` ("Auto (<chosen window>)", X1b-1a: plain "Auto" before a result, and the catalogue) and the
   parameter's slider (`fft-kaiser-beta`, `fft-cheb-db`, `fft-gauss-sigma`, `fft-tukey-alpha`; a drag is one entry
-  through the shell's `useSliderGestures`). `BandSection.tsx` (2.3): band from f1 / to f2, two-tone IMD.
+  through the shell's `useSliderGestures`); X2d-2: the window's Auto mark, and the lazy `AutoMark` (next/dynamic,
+  nothing while it loads) the Estimator and Record sections import from here. `AutoMark.tsx` (5.3, X2d-2,
+  [notes-X2d-2.md](notes-X2d-2.md), a chunk of its own with lib/fft/autoChoices.ts, autoText.ts and the words): a line
+  under the field (styles/FftAuto.module.css `.markLine`, right-aligned as the D18 chips) with `fft-auto-mark-<id>`
+  (`data-state` auto or own; "Auto" / "Own"; autoText.ts `markState`) for window, estimator, fs and N; a press opens
+  `fft-auto-mark-menu` (`data-id`; the plotter's ClockChip menu look, under the mark): the head ("Window: Kaiser β 18.3,
+  picked by Auto" or "Window: your own choice"), `fft-auto-reason` (for an owned field "Auto would pick … ."),
+  `fft-auto-keep` (keepAction) and `fft-auto-back` (autoAction, only while it changes something), each one undo entry
+  in the chips' words, the focus kept on the mark; role dialog instead of menu while the window waits for its analysis
+  (nothing to keep). The menus' keys are lib/fft/autoText.ts `menuKey` (↑ ↓ Home End, Tab, Escape back to the opener)
+  and `menuItems`, shared with AutoChips (kept in autoText.ts so neither chunk copies the other's component).
+  `BandSection.tsx` (2.3): band from f1 / to f2, two-tone IMD.
   `ConventionsSection.tsx` (2.4): "Harmonics counted" with "H2 to H10 (MATLAB uses 6)", the four switches as sentences
   ("SNR leaves out H2–H10 (IEEE 1241); off, they count as noise"), reference impedance (Ω), power for FoM (W). Number
   fields keep their ids (`fft-fs`, `fft-n`, `fft-start`, `fft-w-seg`, `fft-band-lo`, …), so `#id` selectors still work;

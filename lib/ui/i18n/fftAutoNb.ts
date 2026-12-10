@@ -70,4 +70,11 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.auto.more': '+{count}',
   'fft.auto.moreTip': '{count} automatiske valg til',
   'fft.auto.cmd.keep': '{keep}: {value}',
+  'fft.auto.name.n': 'N',
+  'fft.auto.mark': 'Auto',
+  'fft.auto.markOwn': 'Eget',
+  'fft.auto.headOwn': '{name}: ditt eget valg',
+  'fft.auto.wouldPick': 'Auto ville valgt {value}. {reason}',
+  'fft.auto.phone': 'Auto · {count}',
+  'fft.auto.phoneTip': 'Automatiske valg: {count}',
 };

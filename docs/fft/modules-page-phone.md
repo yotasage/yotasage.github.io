@@ -52,6 +52,9 @@ The phone layout below 768 px (U5a, design.md §5, [notes-U5a.md](notes-U5a.md))
 - styles/FftPlot.module.css (R5): the legend is at least `min(100% − 20px, 280px)` wide at most (54 % as before on a
   wider plot); below 768 px a name longer than it wraps.
 - styles/Fft.module.css: the floating wait (`.waitBar`) above the bottom bar and over the sheets (z 75).
+- AutoChips.tsx and styles/FftAuto.module.css (X2d-2, [notes-X2d-2.md](notes-X2d-2.md)): the automatic choices' row
+  gives way to one "Auto · n" chip (`fft-auto-phone`) at the plot's lower right whose menu lists every choice as the
+  chips' own `fft-auto-chip-<id>`, each opening its menu; the Setup fields' Auto marks are in Data & Setup as above it.
 - Words: `fft.sheet.dock`, `fft.phone.more`, `fft.phone.moreTip` in `lib/ui/i18n/fftShell.ts` and `fftShellNb.ts`;
   the sheets' size, close, handle and nav words are the plotter's `plotter.sheet.*`.
 

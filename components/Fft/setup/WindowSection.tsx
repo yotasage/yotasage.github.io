@@ -1,5 +1,7 @@
 // U1c-2a: the Window section: the window (Auto names the one it chose) and its parameter's slider, whose drag is one
-// undo entry (the shell's useSliderGestures).
+// undo entry (the shell's useSliderGestures). X2d-2: the Auto mark under the window (./AutoMark.tsx), declared here
+// for the Estimator and Record sections too.
+import dynamic from 'next/dynamic';
 import { useI18n } from '../../../lib/ui/i18n';
 import type { AnalysisResult, WindowKind } from '../../../lib/fft/types';
 import { WINDOW_CATALOGUE } from '../../../lib/dsp/windows';
@@ -9,8 +11,18 @@ import { selectSetup } from '../../../lib/fft/state/store';
 import PlSelect, { type PlOption } from '../../Plotter/PlSelect';
 import { useFft } from '../fftStore';
 import { Row, SetupSection, useSetupPatch } from './Section';
+import type AutoMarkComponent from './AutoMark';
 import s from '../../../styles/FftSetup.module.css';
 
+/**
+ * X2d-2: a Setup field's Auto mark with its menu, a chunk of its own with lib/fft/autoChoices.ts, autoText.ts and the
+ * words (the sections are in the first load); nothing while it loads.
+ */
+export const AutoMark = dynamic(
+  // @ts-expect-error TS2835: our own files want no extension for Turbopack (CLAUDE.md).
+  () => import('./AutoMark') as Promise<{ default: typeof AutoMarkComponent }>,
+  { ssr: false, loading: () => null },
+);
 
 interface SliderProps {
   id: string;
@@ -51,6 +63,7 @@ export default function WindowSection({ result }: { result: AnalysisResult | nul
           onChange={(v) => patch({ window: v })}
         />
       </Row>
+      <AutoMark id="window" result={result} />
       {setup.window === 'kaiser' && (
         <Slider id="fft-kaiser-beta" label={t('fft.setup.kaiserBeta')} value={p.kaiserBeta} min={KAISER_BETA.min} max={KAISER_BETA.max} step={0.5}
           text={fmtField(p.kaiserBeta)} onChange={(v) => patchWin({ kaiserBeta: v })} />

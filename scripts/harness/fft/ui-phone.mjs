@@ -10,6 +10,8 @@
 // desktop toolbar and toggles return. U5b-2 (P36, BL307, BL308, notes-U5b-2.md): every target shown in every state of
 // the walk is at least 40 × 40 px (check boxes through their label), a table scrolling inside its own box counts as
 // sideways scroll, and the dock's Harmonics and Compare tables are stacked rows at 390 px with Compare's Checks in words.
+// X2d-2: the walk opens the plot's one "Auto · n" chip and a choice in its list, where the 1440 inventory's chips
+// (`fft-auto-chip-*`) are reached; the Setup fields' Auto marks are reached in Data & Setup.
 import { check, closeArea, idle, note, openArea, openMenu, openMore, openSheet, openSheetId, phoneView, pick, waitFor } from './ui-lib.mjs';
 import { CONDITIONS, DOCK_TABS, VIEWS, controlsInPage, deskInventory, expandSections } from './ui-onehome.mjs';
 import { CHECK_IDS } from './ui-numbers.mjs';
@@ -304,6 +306,17 @@ async function reach(page, want) {
   const escape = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(120); };
   const undoInSheet = async () => { await page.locator('[data-testid=fft-undo]').click(); await idle(page); await openSheet(page, 'left'); };
   await take('at once');
+  // X2d-2: the one "Auto · n" chip at the plot's lower right: its list holds the chips, a choice's menu Keep and Show in Setup.
+  const autoChip = page.locator('[data-testid=fft-auto-phone]');
+  if (await autoChip.waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
+    await autoChip.click();
+    await page.locator('[data-testid=fft-auto-menu][data-id=all]').waitFor({ timeout: 5000 });
+    await take('the Auto chip');
+    await page.locator('[data-testid=fft-auto-menu][data-id=all] [data-testid^=fft-auto-chip-]').first().click();
+    await page.locator('[data-testid=fft-auto-menu]:not([data-id=all])').waitFor({ timeout: 5000 });
+    await take('the Auto chip, a choice');
+    await escape();
+  }
   await openMore(page);
   await take('More');
   for (const m of ['fft-show-menu', 'fft-export-menu']) { await openMenu(page, m); await take(`More, ${m.slice(4, -5)}`); await escape(); }
@@ -425,8 +438,8 @@ async function wide(page) {
 /** Area `phone`. */
 export async function runPhone(browser, base) {
   const seen = await deskInventory(browser, base);
-  // X2d-1: the automatic choices' chips are hidden on a phone until X2d-2 folds them into one "Auto · n" chip (then this goes).
-  const want = new Set([...seen.keys()].filter((k) => !/^fft-dataset-name |^input "Show .* on the plot"$|^button "Remove |^fft-auto-chip-|^fft-auto-more$/.test(k)));
+  // X2d-2: the automatic choices' chips are reached on a phone in the one "Auto · n" chip's list (their own test ids).
+  const want = new Set([...seen.keys()].filter((k) => !/^fft-dataset-name |^input "Show .* on the plot"$|^button "Remove /.test(k)));
   let { context, page } = await openArea(browser, base, A, { viewport: PHONE });
   try {
     await arrival(page);

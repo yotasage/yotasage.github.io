@@ -11,7 +11,10 @@ The plotter's [ux.md](../plotter/ux.md) applies (D17): §1 principles, §2 tools
    are chips at the plot's lower right (at most three, more as "+n"), each opening a menu with the reason, Keep …
    (the pick as the visitor's own), Back to Auto (while the choice is the visitor's own) and Show in Setup (D35: the
    chip is a pointer, Setup stays the home); the palette has "Keep …" for each automatic choice and "… back to Auto"
-   for each one the visitor owns. X2d-2 adds the Auto marks in Setup and the phone's one chip.
+   for each one the visitor owns. X2d-2: each of the window, the estimator, fs and N has a mark under its Setup field,
+   "Auto" while the tool picks it (its menu: the pick, the reason, Keep …) and "Own" while the visitor holds it (its
+   menu: what Auto would pick and Back to Auto), each action one undo entry in the chips' words; on a phone the chips
+   are one "Auto · n" chip whose menu lists every choice.
 2. **The visitor's settings survive** opening files, switching datasets, reloads (D18, D21).
 3. **A wheel never pans or zooms without a modifier** (R8): plain wheel scrolls the panels, or shows the hint over
    the plot as the plotter does.

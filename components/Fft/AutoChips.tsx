@@ -5,11 +5,14 @@
 // with the reason, Keep … (the pick as the visitor's own, one undo entry, the chip goes), Back to Auto (while the
 // choice is the visitor's own) and Show in Setup (D35: a chip is a pointer, Setup stays the home). The row sits above
 // the band chips (./PlotChips, lower left) when they would meet. Lazy (./lazy.tsx `AutoChips`): this file,
-// autoChoices.ts and the words (lib/ui/i18nRegister/fftAuto) are a chunk of their own. Hidden on a phone until X2d-2.
+// autoChoices.ts and the words (lib/ui/i18nRegister/fftAuto) are a chunk of their own. X2d-2: on a phone the row
+// gives way to one "Auto · n" chip (`fft-auto-phone`, by CSS on the shell's data-mode) whose menu lists every choice
+// as the chips' own buttons (`fft-auto-chip-<id>`), each opening that choice's menu (`menuOf`); the menus' keys are
+// lib/fft/autoText.ts's `menuKey`, shared with the Setup fields' Auto marks (./setup/AutoMark.tsx).
 import '../../lib/ui/i18nRegister/fftAuto';
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { autoAction, autoChoices, autoDoc, keepAction, type AutoChoice } from '../../lib/fft/autoChoices';
-import { autoText, SETUP_HOME } from '../../lib/fft/autoText';
+import { autoText, menuItems, menuKey, SETUP_HOME } from '../../lib/fft/autoText';
 import { selectActiveDataset, selectDoc } from '../../lib/fft/state/store';
 import type { AnalysisResult } from '../../lib/fft/types';
 import { useI18n } from '../../lib/ui/i18n';
@@ -31,8 +34,6 @@ interface Props {
   hosts: PlotHosts | undefined;
 }
 
-const items = (menu: HTMLElement | null) => (menu ? [...menu.querySelectorAll<HTMLElement>('[role=menuitem]')] : []);
-
 function AutoChips({ result, box, hosts }: Props) {
   const { t } = useI18n();
   const store = useStore();
@@ -50,11 +51,12 @@ function AutoChips({ result, box, hosts }: Props) {
   const chips = all.slice(0, MAX);
   const folded = all.slice(MAX);
   const ids = all.map((c) => c.id).join(' ');
-  const shownOpen = open === 'more' ? (folded.length ? 'more' : null) : all.some((c) => c.id === open) ? open : null;
+  const shownOpen = open === 'more' ? (folded.length ? 'more' : null) : open === 'all' ? 'all' : all.some((c) => c.id === open) ? open : null;
 
   // Out of the band chips' way: lifted by a chip's height when the two rows would meet.
   useLayoutEffect(() => {
-    const r = row.current;
+    // The row, or on a phone the one chip (the row is hidden there).
+    const r = row.current?.getClientRects().length ? row.current : wrap.current?.querySelector<HTMLElement>('[data-testid=fft-auto-phone]');
     const other = r?.closest('[data-testid=fft-plot]')?.querySelector<HTMLElement>('[data-testid=fft-chips]');
     let up = 0;
     if (r && other && other.getClientRects().length) {
@@ -72,7 +74,7 @@ function AutoChips({ result, box, hosts }: Props) {
       if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(null);
     };
     document.addEventListener('pointerdown', onDown);
-    items(menu.current)[0]?.focus();
+    menuItems(menu.current)[0]?.focus();
     return () => document.removeEventListener('pointerdown', onDown);
   }, [shownOpen]);
 
@@ -80,36 +82,19 @@ function AutoChips({ result, box, hosts }: Props) {
 
   const name = (c: AutoChoice) => t(`fft.auto.name.${c.id}`);
   const value = (c: AutoChoice) => autoText(c.value, t);
-  const chipOf = (id: string) => wrap.current?.querySelector<HTMLElement>(`[data-testid=fft-auto-chip-${id}]`) ?? null;
+  // The opener shown: the chip of `id` (outside the menu), else "+n" or the phone's chip.
+  const shownEl = (sel: string) => [...(wrap.current?.querySelectorAll<HTMLElement>(sel) ?? [])].find((e) => e.getClientRects().length && !menu.current?.contains(e)) ?? null;
+  const opener = (id: string) => shownEl(`[data-testid=fft-auto-chip-${id}]`) ?? shownEl('[data-testid=fft-auto-more], [data-testid=fft-auto-phone]');
   const close = (focusId: string | null) => {
     // The chip stays: the focus goes back to it before the menu goes, so it never falls to the page.
-    if (focusId) chipOf(focusId)?.focus();
+    if (focusId) opener(focusId)?.focus();
     setOpen(null);
   };
   const afterGone = () =>
     requestAnimationFrame(() => {
-      const next = wrap.current?.querySelector<HTMLElement>('[data-testid^=fft-auto-chip-]') ?? document.querySelector<HTMLElement>('[data-testid=fft-canvas]');
+      const next = shownEl('[data-testid^=fft-auto-chip-], [data-testid=fft-auto-phone]') ?? document.querySelector<HTMLElement>('[data-testid=fft-canvas]');
       next?.focus();
     });
-
-  const onKey = (e: ReactKeyboardEvent) => {
-    if (!shownOpen) return;
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      close(shownOpen);
-      return;
-    }
-    const list = items(menu.current);
-    if (!list.length || !menu.current?.contains(document.activeElement)) return;
-    const i = list.indexOf(document.activeElement as HTMLElement);
-    const to = e.key === 'ArrowDown' ? (i + 1) % list.length : e.key === 'ArrowUp' ? (i - 1 + list.length) % list.length : e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : -1;
-    if (to >= 0) {
-      e.preventDefault();
-      e.stopPropagation();
-      list[to].focus();
-    } else if (e.key === 'Tab') setOpen(null);
-  };
 
   const current = shownOpen && shownOpen !== 'more' ? all.find((c) => c.id === shownOpen) ?? null : null;
   const menuOf = (c: AutoChoice) => {
@@ -164,13 +149,15 @@ function AutoChips({ result, box, hosts }: Props) {
       data-ids={ids}
       data-lift={lift}
       data-band={band ? '1' : '0'}
-      onKeyDown={onKey}
+      onKeyDown={shownOpen ? (e) => menuKey(e, menu.current, (back) => (back ? close(shownOpen) : setOpen(null))) : undefined}
     >
       {current && menuOf(current)}
-      {shownOpen === 'more' && (
-        <div ref={menu} className={`${pc.menu} ${a.menu}`} role="menu" aria-label={t('fft.auto.moreTip', { count: folded.length })} data-testid="fft-auto-menu" data-id="more">
-          {folded.map((c) => (
-            <button key={c.id} type="button" role="menuitem" className={pc.menuItem} onClick={() => setOpen(c.id)}>
+      {(shownOpen === 'more' || shownOpen === 'all') && (
+        <div ref={menu} className={`${pc.menu} ${a.menu}`} role="menu" aria-label={shownOpen === 'all' ? t('fft.auto.chips') : t('fft.auto.moreTip', { count: folded.length })} data-testid="fft-auto-menu" data-id={shownOpen}>
+          {(shownOpen === 'all' ? all : folded).map((c) => (
+            // The phone's list: the chips themselves (their test id), each opening its choice's menu.
+            <button key={c.id} type="button" role="menuitem" className={pc.menuItem} data-testid={shownOpen === 'all' ? `fft-auto-chip-${c.id}` : undefined} data-value={value(c)}
+              title={t('fft.auto.chipTip', { name: name(c), value: value(c), reason: autoText(c.reason, t) })} onClick={() => setOpen(c.id)}>
               <span className={a.name}>{name(c)}</span> {value(c)}
             </button>
           ))}
@@ -208,6 +195,17 @@ function AutoChips({ result, box, hosts }: Props) {
           </button>
         )}
       </div>
+      <button
+        type="button"
+        className={`${pc.chip} ${a.phone}`}
+        data-testid="fft-auto-phone"
+        aria-haspopup="menu"
+        aria-expanded={shownOpen === 'all'}
+        title={t('fft.auto.phoneTip', { count: all.length })}
+        onClick={() => setOpen((v) => (v === null ? 'all' : null))}
+      >
+        {t('fft.auto.phone', { count: all.length })}
+      </button>
     </div>
   );
 }

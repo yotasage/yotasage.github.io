@@ -378,9 +378,16 @@ async function fromRecent(browser, base) {
 }
 
 /** X2c-2: the card in Norwegian at 390 px (a phone): its words, nothing cut off or sideways, 40 px targets, axe. */
+/**
+ * X2d-2: a hand-made settings link's hash, as a visitor receives one (`#s=` and the JSON in base64url): by default N 4096
+ * made with a long-named bench file. For nbPhone and the shots' `link-card` state (shots-states.mjs).
+ */
+export const handLink = (json = { v: 3, setup: { n: 4096 }, data: { name: 'a-rather-long-measurement-file-name-from-the-bench.csv', rows: 1234567, bytes: 45678901 } }) =>
+  `#s=${Buffer.from(JSON.stringify(json)).toString('base64url')}`;
+
 async function nbPhone(browser, base) {
   const area = `${A}-nb-phone`;
-  const link = `#s=${Buffer.from(JSON.stringify({ v: 3, setup: { n: 4096 }, data: { name: 'a-rather-long-measurement-file-name-from-the-bench.csv', rows: 1234567, bytes: 45678901 } })).toString('base64url')}`;
+  const link = handLink();
   const { context, page } = await openArea(browser, base, area, {
     viewport: { width: 390, height: 844 }, device: { isMobile: true, hasTouch: true }, init: [CLIP, stored('site.lang', 'nb')], route: ROUTE + link, start: 'none',
   });

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import type { ParsedDataset } from './types';
 import { autoAction, autoChoices, keepAction } from './autoChoices';
-import { AUTO_FIELDS, autoParams, autoText, backChoices } from './autoText';
+import { AUTO_FIELDS, autoParams, autoText, backChoices, markState } from './autoText';
 import { metaOf, type FftDoc } from './state/doc';
 import { createFftState, reduceFft, type FftState } from './state/store';
 import { en } from '../ui/i18n/fftAuto';
@@ -55,5 +55,36 @@ describe('automatic choices in words (X2d-1)', () => {
     assert.deepEqual(backChoices(doc(s)), []);
     s = reduceFft(s, { type: 'setup', patch: { window: 'hann' } });
     assert.deepEqual(backChoices(doc(s)).map((c) => c.id), ['window']);
+  });
+
+  it('gives each Setup field its mark: the automatic choice, or the pick of Auto and Back to Auto while the visitor owns it (X2d-2)', () => {
+    const meta = metaOf(file(1 << 20, null), 'file');
+    let s = reduceFft(createFftState(), { type: 'openDataset', meta });
+    assert.equal(markState(doc(s), null, null, 'window'), null);
+    const est = markState(doc(s), meta, null, 'estimator')!;
+    assert.equal(est.choice?.id, 'estimator');
+    assert.equal(est.would, est.choice);
+    assert.equal(est.back, false);
+    assert.equal(markState(doc(s), meta, null, 'fs')?.choice?.value.params?.hz, 1e6);
+    assert.equal(markState(doc(s), meta, null, 'window')?.choice?.value.key, 'fft.auto.v.windowWait');
+    // Kept: no choice, Auto's pick (Welch, the record is long) and Back to Auto; back again: the choice.
+    s = reduceFft(s, keepAction(est.choice!)!);
+    const own = markState(doc(s), meta, null, 'estimator')!;
+    assert.equal(own.choice, null);
+    assert.equal(own.back, true);
+    assert.equal(own.would?.value.key, 'fft.auto.v.welch');
+    s = reduceFft(s, autoAction(own.would!)!);
+    assert.equal(markState(doc(s), meta, null, 'estimator')?.choice?.id, 'estimator');
+    // A window of the visitor's own: Back to Auto, Auto's pick waits for an analysis.
+    s = reduceFft(s, { type: 'setup', patch: { window: 'hann' } });
+    const win = markState(doc(s), meta, null, 'window')!;
+    assert.equal(win.choice, null);
+    assert.equal(win.back, true);
+    assert.equal(win.would?.value.key, 'fft.auto.v.windowWait');
+    // N typed: owned, Back to Auto gives every row again.
+    s = reduceFft(s, { type: 'setup', patch: { n: 4096 } });
+    const n = markState(doc(s), meta, null, 'n')!;
+    assert.equal(n.choice, null);
+    assert.equal(n.would?.value.params?.count, 1 << 20);
   });
 });

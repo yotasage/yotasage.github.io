@@ -1,4 +1,5 @@
-// U1c-2a: the Estimator section: DFT, Welch (segments and overlap) or the zoom FFT (its span).
+// U1c-2a: the Estimator section: DFT, Welch (segments and overlap) or the zoom FFT (its span). X2d-2: the Auto mark
+// under the estimator (./AutoMark.tsx through ./WindowSection's lazy `AutoMark`).
 import { useI18n } from '../../../lib/ui/i18n';
 import type { EstimatorKind } from '../../../lib/fft/types';
 import { welchLayout } from '../../../lib/dsp/welch';
@@ -10,6 +11,7 @@ import PlSelect from '../../Plotter/PlSelect';
 import { useFft } from '../fftStore';
 import NumField, { by1, shown } from './NumField';
 import { Row, SetupSection, useSetupPatch } from './Section';
+import { AutoMark } from './WindowSection';
 
 const selectRows = (st: FftState) => selectActiveDataset(st)?.rows ?? 16384;
 
@@ -40,6 +42,7 @@ export default function EstimatorSection() {
           onChange={(v) => patch({ estimator: v })}
         />
       </Row>
+      <AutoMark id="estimator" result={null} />
       {setup.estimator === 'welch' && (
         <>
           <NumField

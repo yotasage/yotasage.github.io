@@ -6,7 +6,10 @@
 // and its undo; a kept choice remembered over a dataset switch and a reload; the palette's Keep and Back to Auto rows;
 // the menu's keys (Enter, arrows, Escape giving the focus back to the chip) and Show in Setup (the field focused in its
 // opened section); the chips clear of the band chips, the legend and the cursors' badges at 1440 and 1024 px; the
-// Norwegian words; none on a 390 px phone (X2d-2 folds them into one); axe on an open chip menu.
+// Norwegian words; axe on an open chip menu. X2d-2 (notes-X2d-2.md): the Auto marks under the window, the estimator,
+// fs and N in Setup (the reason, Keep and Back to Auto, one undo entry each, the Results unchanged by Keep, axe with a
+// mark's menu open); on a 390 px phone one "Auto · n" chip whose menu lists the choices (English and Norwegian, 40 px
+// targets, nothing sideways, Keep from it, axe with it open).
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { OUT, ROOT } from './lib.mjs';
@@ -148,7 +151,10 @@ async function example(browser, base) {
     const c = await chipsWith(page, (x) => x.ids === 'window');
     const listText = norm(await page.locator('[data-testid=fft-window]').textContent());
     const v = norm(c.values.window);
-    check(A, 'the example: one chip, the Auto window, its value the Setup list\'s "Auto (…)"', c.ids === 'window' && !!v && listText.includes(v), `chips "${c.ids}" ${c.texts.join(' | ')}; Setup shows "${listText}"`);
+    // X2d-2: the phone's one chip is hidden above the phone layout (the row shows instead).
+    const phoneShown = await page.evaluate(() => !!document.querySelector('[data-testid=fft-auto-phone]')?.getClientRects().length);
+    check(A, 'the example: one chip, the Auto window, its value the Setup list\'s "Auto (…)"; no "Auto · n" chip above the phone layout', c.ids === 'window' && !!v && listText.includes(v) && !phoneShown,
+      `chips "${c.ids}" ${c.texts.join(' | ')}; Setup shows "${listText}"; phone chip shown ${phoneShown}`);
 
     let m = await openChip(page, 'window');
     const ids = (m?.items ?? []).map(([id]) => id).join(' ');
@@ -307,7 +313,7 @@ async function files(browser, base) {
   }
 }
 
-/** Norwegian: the chip's name, the menu's words and the reason; then a 390 px phone shows no chip (X2d-2 folds them). */
+/** Norwegian: the chip's name, the menu's words and the reason; then at 390 px the one "Auto · 1" chip with its menu (X2d-2). */
 async function norwegian(browser, base) {
   const { context, page } = await openArea(browser, base, `${A}-nb`, { viewport: { width: 1024, height: 800 }, init: [stored('site.theme', 'dark'), stored('site.lang', 'nb')] });
   try {
@@ -322,18 +328,139 @@ async function norwegian(browser, base) {
     const bad = m ? await axeBad(page) : 'no menu';
     check(A, 'axe with the chip menu open (Norwegian, dark, 1024 px): no serious or critical violation', bad === '', bad || 'none');
     await page.keyboard.press('Escape');
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForFunction(() => document.querySelector('[data-testid=fft-shell]')?.dataset.mode === 'phone', null, { timeout: 10_000 });
-    await page.waitForTimeout(400);
-    const shown = await page.evaluate(() => [...document.querySelectorAll('[data-testid^=fft-auto-chip-]')].filter((e) => e.getBoundingClientRect().width > 0).length);
-    check(A, 'on a 390 px phone no chip shows (X2d-2 brings the one folded chip)', shown === 0, `${shown} chip(s) shown`);
+    await phoneChip(page, nb, 'Norwegian, dark');
+    const bad2 = await axeBad(page);
+    check(A, 'axe on the phone with the "Auto · 1" chip\'s choice menu open (Norwegian, dark, 390 px): no serious or critical violation', bad2 === '', bad2 || 'none');
   } finally {
     await closeArea(`${A}-nb`, context, page);
   }
 }
 
+/** X2d-2: in the page, the phone chip's targets under 40 px, the page's width and the open menu's sides. */
+const phoneBoxes = () => {
+  const vis = [...document.querySelectorAll('[data-testid=fft-auto] button')].filter((b) => b.getClientRects().length);
+  const small = vis.map((b) => [b.dataset.testid || b.textContent.trim(), b.getBoundingClientRect()]).filter(([, r]) => r.width < 39.5 || r.height < 39.5).map(([n, r]) => `${n} ${r.width.toFixed(0)}×${r.height.toFixed(0)}`);
+  const m = document.querySelector('[data-testid=fft-auto-menu]')?.getBoundingClientRect();
+  return { small, page: document.documentElement.scrollWidth, left: m ? Math.round(m.left) : null, right: m ? Math.round(m.right) : null };
+};
+const fits = (b) => b.small.length === 0 && b.page <= 390 && b.left !== null && b.left >= 0 && b.right <= 390;
+
+/**
+ * X2d-2: at 390 px the plot shows one "Auto · n" chip (the row hidden); its menu lists every choice as the chips (their
+ * test ids), a choice opens its menu (`menuOf`): 40 px targets, nothing sideways. Leaves the choice's menu open.
+ */
+async function phoneChip(page, w, what) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(() => document.querySelector('[data-testid=fft-shell]')?.dataset.mode === 'phone', null, { timeout: 10_000 });
+  const chip = page.locator('[data-testid=fft-auto-phone]');
+  await chip.waitFor({ timeout: 10_000 }).catch(() => {});
+  const text = norm(await chip.textContent({ timeout: 2000 }).catch(() => ''));
+  const row = await page.evaluate(() => [...document.querySelectorAll('[data-testid=fft-auto] > div:not([role]) > [data-testid^=fft-auto-chip-]')].filter((e) => e.getClientRects().length).length);
+  await chip.click();
+  const list = await waitFor(page, async () => { const m = await menu(page); return m?.id === 'all' ? m : null; }, 5000);
+  const b1 = await page.evaluate(phoneBoxes);
+  await page.locator('[data-testid=fft-auto-menu][data-id=all] [data-testid=fft-auto-chip-window]').click();
+  const m = await waitFor(page, async () => { const x = await menu(page); return x?.id === 'window' ? x : null; }, 5000);
+  const b2 = await page.evaluate(phoneBoxes);
+  const want = w['fft.auto.phone'].replace('{count}', '1');
+  const items = (m?.items ?? []).map(([id]) => id).join(' ');
+  check(A, `on a 390 px phone (${what}): one "${want}" chip instead of the row; its menu lists the window as the chip "${w['fft.auto.name.window']} …", which opens the window's menu (reason, Keep, Show in Setup); every target 40 px, nothing sideways`,
+    text === want && row === 0 && !!list && list.items.length === 1 && list.items[0][0] === 'fft-auto-chip-window' && norm(list.items[0][1]).startsWith(w['fft.auto.name.window']) && !!m && items === 'fft-auto-keep fft-auto-show' && fits(b1) && fits(b2),
+    `chip "${text}", ${row} row chip(s); list ${list ? list.items.map(([, t]) => norm(t)).join(' | ') : 'none'}; menu ${m ? `"${norm(m.head)}" ${m.items.map(([, t]) => norm(t)).join(' | ')}` : 'none'}; list ${JSON.stringify(b1)}; menu ${JSON.stringify(b2)}`);
+  return m;
+}
+
+/** In the page: field `id`'s Auto mark (its state "auto" or "own" and its words), or null. */
+const markOf = (page, id) => page.evaluate((i) => {
+  const b = document.querySelector(`[data-testid=fft-auto-mark-${i}]`);
+  return b ? { state: b.dataset.state, text: (b.firstChild?.textContent ?? '').trim() } : null;
+}, id);
+/** In the page: field `id`'s open mark menu: its head, reason and items, or null. */
+const markMenu = (page, id) => page.evaluate((i) => {
+  const m = document.querySelector(`[data-testid=fft-auto-mark-menu][data-id=${i}]`);
+  return m ? { head: m.firstElementChild?.textContent ?? '', reason: m.querySelector('[data-testid=fft-auto-reason]')?.textContent ?? '', items: [...m.querySelectorAll('[role=menuitem]')].map((b) => [b.dataset.testid, b.textContent]) } : null;
+}, id);
+async function openMark(page, id) {
+  if (!(await markMenu(page, id))) await page.locator(`[data-testid=fft-auto-mark-${id}]`).click();
+  return waitFor(page, () => markMenu(page, id), 5000);
+}
+const markIs = (page, id, state) => waitFor(page, async () => { const m = await markOf(page, id); return m?.state === state ? m : null; }, 20_000);
+
+/**
+ * X2d-2: the Auto marks under the window, the estimator, fs and N on the example at 1440 px: "Auto" with the reason and
+ * Keep; Keep (one entry, "Own", the focus on the mark, no number changed); Back to Auto from the "Own" mark (one entry);
+ * one Ctrl+Z each. Then the phone's chip in English with its Keep.
+ */
+async function marks(browser, base) {
+  const { context, page } = await openArea(browser, base, `${A}-marks`, { viewport: VIEW, init: [stored('site.theme', 'light')] });
+  try {
+    const en = words(false);
+    await chipsWith(page, (x) => x.ids === 'window');
+    for (const b of await page.locator('[data-testid^=fft-setup-toggle-][aria-expanded=false]').all()) await b.click();
+    const reasons = { window: [en['fft.auto.why.kaiser'], en['fft.auto.why.coherent']], estimator: [en['fft.auto.why.dftShort']], fs: [en['fft.auto.why.example']], n: [en['fft.auto.why.nRows']] };
+    for (const id of ['window', 'estimator', 'fs', 'n']) {
+      const name = en[`fft.auto.name.${id}`];
+      const mk = await markIs(page, id, 'auto');
+      const m = await openMark(page, id);
+      const why = norm(m?.reason);
+      const ids = (m?.items ?? []).map(([x]) => x).join(' ');
+      check(A, `the ${id} mark: "Auto" under the field; its menu "${name}: …, picked by Auto", the reason and Keep with the pick (no Back to Auto while it is Auto)`,
+        !!mk && mk.text === en['fft.auto.mark'] && !!m && norm(m.head).startsWith(`${name}:`) && reasons[id].some((r) => why.startsWith(norm(head(r)))) && ids === 'fft-auto-keep' && norm(m.items[0][1]).startsWith(head(en['fft.auto.keepPick'])),
+        `mark ${JSON.stringify(mk)}; ${m ? `"${norm(m.head)}"; "${why}"; ${m.items.map(([, t]) => t).join(' | ')}` : 'no menu'}`);
+      if (id === 'window') {
+        const bad = m ? await axeBad(page) : 'no menu';
+        check(A, 'axe with the window mark\'s menu open (1440 px): no serious or critical violation', bad === '', bad || 'none');
+      }
+      // Keep: the pick the visitor's own, one entry, the numbers unchanged.
+      const before = await numbers(page);
+      const u0 = await undoTitle(page);
+      await page.locator('[data-testid=fft-auto-mark-menu] [data-testid=fft-auto-keep]').click();
+      const own = await markIs(page, id, 'own');
+      await idle(page, 30_000);
+      await page.waitForTimeout(300);
+      const after = await numbers(page);
+      const u1 = await undoTitle(page);
+      const diff = changed(before, after);
+      const focus = await active(page);
+      check(A, `the ${id} mark's Keep: the mark says "Own", one worded undo entry, the focus stays on the mark, the Results and the strip unchanged (but for the window's name)`,
+        !!own && own.text === en['fft.auto.markOwn'] && u1 !== u0 && /keep/i.test(u1) && focus === `fft-auto-mark-${id}` && diff.length === 0 && before.rows.length > 5,
+        `mark ${JSON.stringify(own)}; undo "${u0}" → "${u1}"; focus ${focus}; ${diff.join(' | ') || `${before.rows.length} rows and the strip equal`}`);
+      // Back to Auto from the "Own" mark.
+      const m2 = await openMark(page, id);
+      const ids2 = (m2?.items ?? []).map(([x]) => x).join(' ');
+      await page.locator('[data-testid=fft-auto-mark-menu] [data-testid=fft-auto-back]').click();
+      const back = await markIs(page, id, 'auto');
+      await idle(page, 30_000);
+      const u2 = await undoTitle(page);
+      check(A, `the ${id} mark's Back to Auto: while "Own" its menu is "${en['fft.auto.headOwn'].replace('{name}', name)}" with "${en[`fft.auto.back.${id}`]}" only; it gives "Auto" back in one worded undo entry`,
+        !!m2 && norm(m2.head) === en['fft.auto.headOwn'].replace('{name}', name) && ids2 === 'fft-auto-back' && norm(m2.items[0][1]) === en[`fft.auto.back.${id}`] && !!back && u2 !== u1 && /auto/i.test(u2),
+        `${m2 ? `"${norm(m2.head)}"; "${norm(m2.reason)}"; ${m2.items.map(([, t]) => t).join(' | ')}` : 'no menu'}; mark ${JSON.stringify(back)}; undo "${u1}" → "${u2}"`);
+      // One entry each: Ctrl+Z gives "Own" back, again "Auto" and the undo title before Keep.
+      await page.keyboard.press('Control+z');
+      const z1 = await markIs(page, id, 'own');
+      await idle(page, 30_000);
+      await page.keyboard.press('Control+z');
+      const z2 = await markIs(page, id, 'auto');
+      await idle(page, 30_000);
+      const u3 = await undoTitle(page);
+      check(A, `the ${id} mark's Keep and Back to Auto are one undo entry each: Ctrl+Z gives "Own", Ctrl+Z again "Auto" and the undo as before Keep`, !!z1 && !!z2 && u3 === u0, `after one ${JSON.stringify(z1)}, two ${JSON.stringify(z2)}; undo "${u3}" (before Keep "${u0}")`);
+    }
+
+    // The phone in English: the one chip, its menu, Keep from it.
+    const m = await phoneChip(page, en, 'English, light');
+    if (m) await page.locator('[data-testid=fft-auto-menu] [data-testid=fft-auto-keep]').click();
+    const kept = await idle(page, 30_000, (d) => d.window !== 'auto');
+    const gone = await waitFor(page, () => page.evaluate(() => !document.querySelector('[data-testid=fft-auto-phone]')), 5000);
+    const u = await undoTitle(page);
+    check(A, 'Keep from the phone\'s chip menu (390 px): the window is the visitor\'s own, one worded undo entry, the chip goes (no automatic choice left)', !!m && !!kept && !!gone && /keep/i.test(u), `window ${kept && kept.window}; chip gone ${!!gone}; undo "${u}"`);
+  } finally {
+    await closeArea(`${A}-marks`, context, page);
+  }
+}
+
 export async function runAuto(browser, base) {
   await example(browser, base);
+  await marks(browser, base);
   await files(browser, base);
   await norwegian(browser, base);
 }
