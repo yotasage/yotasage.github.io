@@ -42,7 +42,10 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   GitHub also runs its own Jekyll build on every push, and whichever deploy finishes last wins, so the site can end
   up showing README.md instead of the app.
 - CI runs on Ubuntu with Node 22 (`npm ci`); development is on Windows with a newer Node. Import paths must match
-  file name case exactly.
+  file name case exactly. Unit tests must give the same result on both: CI's V8 12 differs in the last bit of some
+  maths (`Math.pow(10, -4)` is a bit low; `lib/plotter/ticks.ts` uses `exp10` for exact powers of ten), and the
+  runner sets `TZ=Europe/Oslo` so local-time labels match CI. Node 22 is installed with nvm (owner, 2026-12-10;
+  the default stays 26): run `"<nvm>/installs/v22.24.0/node.exe" scripts/run-unit-tests.mjs` to reproduce CI.
 - `postinstall` runs [scripts/copy-pdfjs-assets.mjs](scripts/copy-pdfjs-assets.mjs) (→ `public/pdfjs/`),
   [scripts/copy-pdf-wasm-assets.mjs](scripts/copy-pdf-wasm-assets.mjs) (→ `public/pdf-wasm/`, `public/ocr/`),
   [scripts/copy-3d-assets.mjs](scripts/copy-3d-assets.mjs) (→ `public/3d/`), [scripts/copy-qr-assets.mjs](scripts/copy-qr-assets.mjs) (→ `public/qr/`),
