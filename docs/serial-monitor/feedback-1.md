@@ -30,3 +30,5 @@ requirements (R13–R22). The steps U1–U4 build them **after S6b**, before pha
 | U4 | The Guide (R18, R20 words) and the port row's DTR, RTS and Pause (R20) | The Guide covers every section named in R18 in EN and NB; DTR off on the lab board from the row stops its lines and the Inspector shows the same state; Pause stops reading, the logger waits, Resume continues with no line lost that the port sent after Resume |
 
 U1 and U2 touch different files and may run side by side; U3 needs U1's tabs; U4 needs U1 and U3.
+
+**Done 2026-12-10** in eight steps, each with its notes: U1a, U1b, U2a, U2b, U3a, U3b, U4a and U4b (the rows of [plan.md](plan.md) "Phases and status"; decisions D346–D490 in [decisions-build-5.md](decisions-build-5.md)).
