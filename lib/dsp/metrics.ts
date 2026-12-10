@@ -694,6 +694,44 @@ function markUnderNoise(c: Ctx, lf: LocalFloor, harmonics: HarmonicMeasure[]): v
   }
 }
 
+const LEAK_CHUNK = 4096;
+
+/**
+ * `total` plus the fitted tone's leakage (X = c·W1 + c*·W2, its two images) in the noise and spur bins k0…k1; the
+ * images' indices (k − kc) mod N and (−k − kc) mod N walk up and down by one from k0.
+ */
+function leakFitChunk(label: Uint8Array, re: Float64Array, im: Float64Array, norm: number, n: number, nyq: number, kc: number, k0: number, k1: number, cr: number, ci: number, total: number): number {
+  let i1 = (((k0 - kc) % n) + n) % n;
+  let i2 = (((-k0 - kc) % n) + n) % n;
+  for (let k = k0; k <= k1; k++) {
+    const l = label[k];
+    if (l === BIN_NOISE || l === BIN_SPUR) {
+      const w1r = re[i1], w1i = im[i1];
+      const w2r = re[i2], w2i = -im[i2];
+      const xr = cr * w1r - ci * w1i + (cr * w2r + ci * w2i);
+      const xi = cr * w1i + ci * w1r + (cr * w2i - ci * w2r);
+      const f = k === 0 || k === nyq ? 1 : 2;
+      total += (f * (xr * xr + xi * xi)) / norm;
+    }
+    if (++i1 === n) i1 = 0;
+    if (--i2 < 0) i2 = n - 1;
+  }
+  return total;
+}
+
+/** `total` plus P_s·(|W(k − kc)|² + |W(−k − kc)|²)/(N·S2) over the noise and spur bins k0…k1 (Welch: a power sum). */
+function leakPowerChunk(label: Uint8Array, re: Float64Array, im: Float64Array, norm: number, n: number, kc: number, k0: number, k1: number, ps: number, total: number): number {
+  let i1 = (((k0 - kc) % n) + n) % n;
+  let i2 = (((-k0 - kc) % n) + n) % n;
+  for (let k = k0; k <= k1; k++) {
+    const l = label[k];
+    if (l === BIN_NOISE || l === BIN_SPUR) total += ps * ((re[i1] * re[i1] + im[i1] * im[i1]) / norm + (re[i2] * re[i2] + im[i2] * im[i2]) / norm);
+    if (++i1 === n) i1 = 0;
+    if (--i2 < 0) i2 = n - 1;
+  }
+  return total;
+}
+
 /** Σ over the unclaimed bins of the leakage the fitted tone leaves there (notes-A2a §4: the complex two-image model
  * for one DFT, a power sum for Welch). */
 function leakageLeft(c: Ctx, ps: number): number {
@@ -701,27 +739,17 @@ function leakageLeft(c: Ctx, ps: number): number {
   if (!resp.re || !resp.im) return 0;
   const kc = Math.round(inp.f0Bins);
   const [b0, b1] = inp.band;
+  // F1 (BL346): in chunks of LEAK_CHUNK bins, each from its own indices, so the loop is a small function the worker
+  // calls often and optimises early (one long loop often ran unoptimised); the same terms summed in the same order.
+  const re = resp.re;
+  const im = resp.im;
+  const nyq = n % 2 === 0 ? n / 2 : -1;
+  const cr = inp.fit ? inp.fit.a / 2 : 0;
+  const ci = inp.fit ? -inp.fit.b / 2 : 0;
   let total = 0;
-  if (inp.fit) {
-    const cr = inp.fit.a / 2;
-    const ci = -inp.fit.b / 2;
-    for (let k = b0; k <= b1; k++) {
-      if (label[k] !== BIN_NOISE && label[k] !== BIN_SPUR) continue;
-      const i1 = (((k - kc) % n) + n) % n;
-      const i2 = (((-k - kc) % n) + n) % n;
-      const w1r = resp.re[i1], w1i = resp.im[i1];
-      const w2r = resp.re[i2], w2i = -resp.im[i2];
-      // X = c·W1 + c*·W2
-      const xr = cr * w1r - ci * w1i + (cr * w2r + ci * w2i);
-      const xi = cr * w1i + ci * w1r + (cr * w2i - ci * w2r);
-      const f = k === 0 || (n % 2 === 0 && k === n / 2) ? 1 : 2;
-      total += (f * (xr * xr + xi * xi)) / resp.norm;
-    }
-  } else {
-    for (let k = b0; k <= b1; k++) {
-      if (label[k] !== BIN_NOISE && label[k] !== BIN_SPUR) continue;
-      total += ps * (responseAt(resp, k - kc) + responseAt(resp, -k - kc));
-    }
+  for (let k0 = b0; k0 <= b1; k0 += LEAK_CHUNK) {
+    const k1 = Math.min(b1, k0 + LEAK_CHUNK - 1);
+    total = inp.fit ? leakFitChunk(label, re, im, resp.norm, n, nyq, kc, k0, k1, cr, ci, total) : leakPowerChunk(label, re, im, resp.norm, n, kc, k0, k1, ps, total);
   }
   return total;
 }

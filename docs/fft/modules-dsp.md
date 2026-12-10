@@ -32,7 +32,7 @@ rather than the code.
   when coherent), `measureSpectrumTone(facts, estimate, options)` (the window's responses, then `measureTone`; with
   `twoTone` it passes `refineBin` = secondToneCentre). The FFT tool
   (`lib/fft/metrics/tone.ts`, `measure.ts`) and the plotter's `harmonics.ts` both call these (E44).
-- [metrics.ts](../../lib/dsp/metrics.ts) (34.6, A2b-1): the tone metrics on plain arrays (notes-A2a §2–§5), for the FFT
+- [metrics.ts](../../lib/dsp/metrics.ts) (36.1, A2b-1; F1: the leakage left in the noise summed in chunks of 4 096 bins by `leakFitChunk` and `leakPowerChunk`, each index walked instead of two modulos a bin, the same sums in the same order): the tone metrics on plain arrays (notes-A2a §2–§5), for the FFT
   tool and, from A2b-2, the plotter. `FLOOR_REL`, `SNR_MAX_DB`, `REGION_BELOW_FLOOR`, `LEAKAGE_LIMITED_SHARE`, the bin
   labels `BIN_*`, `WindowResponse` and `windowResponse(w, frac, s1, s2, rect)` (W(j − frac) for every j from one FFT of
   the modulated window; the rectangular window at frac 0 needs none, and a cosine-sum window at frac 0 is written in closed form, P1b; the last two

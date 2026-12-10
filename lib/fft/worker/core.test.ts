@@ -137,6 +137,39 @@ describe('FFT analysis core (P1a)', () => {
     assert.equal(spectrumCounter.transforms, k + 1);
   });
 
+  it("a band of noise alone keeps Auto's window and the Welch spectrum: the record's tone sizes it (D47, BL342)", () => {
+    // T2 in small: white noise and a spur at 234.57 kHz outside the band 10 Hz–100 kHz, Welch with Auto (D46's probe).
+    const n = 1 << 19;
+    const fs = 1e6;
+    const d = new Float64Array(n);
+    let seed = 0x7202;
+    // mulberry32: an LCG's consecutive draws leave a line in the band.
+    const rnd = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+    };
+    for (let i = 0; i < n; i++) d[i] = 2.4e-4 * (rnd() + rnd() - 1) + 3e-5 * Math.sin((2 * Math.PI * 234567.8 * i) / fs);
+    const ds: ParsedDataset = { ...dataset(4), rows: n, data: [d], defaultFs: fs };
+    const core = new FftCore();
+    core.hold(1, ds);
+    const a = createDefaultSetup({ fs, n, estimator: 'welch', welchSegments: 32, welchOverlap: 0.5, fullScale: null, bits: null });
+    const open = drain(core.analyse(1, 'main', SIG, a));
+    assert.equal(open.resolvedWindow, 'kaiser');
+    for (const hi of [1e5, 2e5]) {
+      const before = spectrumCounter.transforms;
+      const b = { ...a, band: [10, hi] as [number, number] };
+      const r = drain(core.analyse(1, 'main', SIG, b));
+      assert.equal(spectrumCounter.transforms, before, `no new Welch for the band 10 Hz–${hi} Hz`);
+      assert.equal(r.setup.windowParams.kaiserBeta, open.setup.windowParams.kaiserBeta, "the window the record's spur needs");
+      assert.ok(r.tone.refinedFreqHz < hi, "the band's own peak is still the one measured");
+      const fresh = analyzeDataset(ds, SIG, b);
+      assert.equal(fresh.setup.windowParams.kaiserBeta, r.setup.windowParams.kaiserBeta, 'the same pick without the cache');
+      assert.equal(fresh.metrics.find((x) => x.id === 'M-NF')?.value, r.metrics.find((x) => x.id === 'M-NF')?.value);
+    }
+  });
+
   it('holds an evenly spaced time column as two numbers and gives the same result', () => {
     const ds = dataset(1 << 16, true);
     const sig = { ...SIG, timeCol: 0, colA: 1 };

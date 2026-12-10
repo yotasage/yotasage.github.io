@@ -81,6 +81,25 @@ function leakAt(delta: number): number {
   return 1 - sinc * sinc;
 }
 
+/** Whether the estimate's peak stands out from the noise of the band by D11's spur factor (a tone, not a noise peak). */
+function standsOut(pass1: RawSpectrum, est: ToneEstimate, setup: Setup): boolean {
+  const [lo, hi] = bandBins(setup, pass1);
+  return pass1.power[est.peakBin] > spurThreshold(est.nu, hi - lo + 1, est.enbw) * est.floor;
+}
+
+/**
+ * D47: the tone estimate of Auto's first pass with `setup` (the whole record: no band), kept in the record's cache by
+ * the pass's key and the typed f0 (what it depends on besides the band), so a later band of noise alone finds it.
+ */
+function toneOf(pass1: RawSpectrum, p30: WindowParams, setup: Setup, fs: number, record: Float64Array, ctx: SpectrumContext | null, of: number): ToneEstimate {
+  const key = ctx ? `${spectrumKey(ctx.at, fs, setup, 'kaiser', p30, of)}|tone|${setup.f0Hint ?? ''}` : '';
+  const hit = ctx?.cache.get<ToneEstimate>(key);
+  if (hit) return hit;
+  const est = estimateTone(pass1, 'kaiser', p30, setup, fs, record);
+  ctx?.cache.set(key, est, 1024);
+  return est;
+}
+
 /**
  * D46: whether pass 1 on every segment might read the tone differently from the subset, so it runs again on all of
  * them, as before D46. Only for a tone that stands above the noise (D11's spur factor, as D7's coherence in
@@ -91,8 +110,7 @@ function leakAt(delta: number): number {
  * window are always the full average's.
  */
 function probeUnsure(pass1: RawSpectrum, est: ToneEstimate, setup: Setup): boolean {
-  const [lo, hi] = bandBins(setup, pass1);
-  if (!(pass1.power[est.peakBin] > spurThreshold(est.nu, hi - lo + 1, est.enbw) * est.floor)) return false;
+  if (!standsOut(pass1, est, setup)) return false;
   if (est.fit && !est.fit.converged) return true;
   const d = Math.abs(est.delta);
   const leak = leakAt(Math.max(0, d - 3 * est.sigmaDelta));
@@ -129,15 +147,21 @@ export function* spectrumStageSteps(record: Float64Array, fs: number, setup: Set
   let pass1 = yield* spectrumOfSteps(record, fs, setup, 'kaiser', p30, ctx, probe);
   enterPhase(plan, 'tone');
   yield;
-  let est = estimateTone(pass1, 'kaiser', p30, setup, fs, record);
-  if (probe < Infinity && probeUnsure(pass1, est, setup)) {
+  // D47 (refines D8): a band that holds no tone standing out from its noise sizes the window for the whole record's
+  // tone, whose leakage reaches the band whatever its edges; so the window no longer follows a noise peak as they move.
+  const whole: Setup = setup.band ? { ...setup, band: null } : setup;
+  const wholeEst = (p1: RawSpectrum, of: number): ToneEstimate => toneOf(p1, p30, whole, fs, record, ctx, of);
+  let est = setup.band ? estimateTone(pass1, 'kaiser', p30, setup, fs, record) : wholeEst(pass1, probe);
+  let drive = setup.band && !standsOut(pass1, est, setup) ? wholeEst(pass1, probe) : est;
+  if (probe < Infinity && probeUnsure(pass1, drive, drive === est ? setup : whole)) {
     probe = Infinity;
     spectrumCounter.probeAgain++;
     pass1 = yield* spectrumOfSteps(record, fs, setup, 'kaiser', p30, ctx);
     yield;
-    est = estimateTone(pass1, 'kaiser', p30, setup, fs, record);
+    est = setup.band ? estimateTone(pass1, 'kaiser', p30, setup, fs, record) : wholeEst(pass1, probe);
+    drive = setup.band && !standsOut(pass1, est, setup) ? wholeEst(pass1, probe) : est;
   }
-  const pick = autoWindow(est, setup.windowParams);
+  const pick = autoWindow(drive, setup.windowParams);
   enterPhase(plan, 'spectrum');
   yield;
   const same = probe === Infinity && pick.kind === 'kaiser' && pick.params.kaiserBeta === KAISER_BETA.max;

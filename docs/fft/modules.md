@@ -205,10 +205,10 @@ In [modules-dsp.md](modules-dsp.md) (fft, windows, spectrum, limits and their te
   resampled once per dataset and rate, D14). P1a: `runAnalysisSteps(input, cache)` and `analyzeDatasetSteps(ds, signal, setup, cache, grid?)` in slices, the plan told which phases the record's cache holds; `runAnalysis` and `analyzeDataset` drain them; the time grid of a time column is the cached one, and the active signal is kept per record.
 - [metrics/record.ts](../../lib/fft/metrics/record.ts) (12.4): `MAX_FFT_N` and `plannedLength` (re-exports of setupDefaults.ts), `PreparedRecord`, `resampleTarget`,
   `prepareRecord` (time grid, resampling unless `resampled` is given, slice, clean copy, statistics, clipping), `buildTimePlotData`. P1a: `RECORD_SLICE` (2^18), `prepareRecordSteps` (statistics in one pass, a copy only when there are non-finite samples (E36), the clipping pass, both sliced; kept per slice and full scale), `statsKey`, `plotKey`, `sliceOf`, `TimePlotData`, `buildTimePlotSteps` (the envelope kept per record).
-- [metrics/spectrumStage.ts](../../lib/fft/metrics/spectrumStage.ts) (9.8): `SpectrumStage`, `spectrumStage` (Auto: the
+- [metrics/spectrumStage.ts](../../lib/fft/metrics/spectrumStage.ts) (11.4): `SpectrumStage`, `spectrumStage` (Auto: the
   first pass with Kaiser β 30, then rectangular or the Kaiser β of D8, the first pass kept at β 30 when it had every
   segment; a typed window: one spectrum), `cztStage`. P1a: `spectrumKey` (slice, fs, estimator, window, D46's segment
-  count: E48), `spectrumCounter` (transforms and probes run again), `SpectrumContext`, `spectrumStageSteps` (passes from the cache; the tone estimate a phase). D46: `probeSegments` (Welch: Auto's probe on 8 of the segments), `probeUnsure` (then on all of them).
+  count: E48), `spectrumCounter` (transforms and probes run again), `SpectrumContext`, `spectrumStageSteps` (passes from the cache, the tone a phase). D46: `probeSegments` (Auto's probe on 8 segments), `probeUnsure` (then on all). D47: `standsOut`, `toneOf`.
 - [metrics/tone.ts](../../lib/fft/metrics/tone.ts) (4.2): `ToneEstimate` (lib/dsp's with `f0Hz`), `transformLength`,
   `spectrumDof`, `bandBins`, `spectrumFacts`, `estimateTone` (lib/dsp/estimate.ts on the first pass, the typed f0 as
   a start bin), `autoWindow` (D8, with its `WindowReason`).
