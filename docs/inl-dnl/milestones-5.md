@@ -204,3 +204,17 @@ Inspector tabs, the toolbar) in Light, Dark and High Contrast at 1440, 1024 and 
 status note at the top of the page, plan.md's "State at the end of phase 8").
 **Done when** the whole `npm run ui` passes, `shots` is looked at, B-JS ≤ 120 kB with the number recorded, `npm run
 verify` passes, and plan.md's state paragraph names what waits for the owner (notes-W0.md §7's five questions).
+
+### W7 The studio's shared controls at 3:1, and long choices readable (plotter files; about 80k tokens; BL473, BL474)
+Added by the coordinator after W6, agreed with the FFT coordinator (-28, 2026-12-10): a WCAG 1.4.11 fault in the look
+all three studio tools share. On `inl-dnl-2`, plotter files only where the rule lives (fft has not changed
+`components/Plotter/PlSelect.tsx` or `styles/Plotter.module.css` since b2d0858): PlSelect's trigger gets the whole
+value as its `title` (BL474); the chosen `.sidebarTabs` tab gets a visible edge and the Inspector's fields and
+PlSelect's trigger stronger borders, each at ≥ 3:1 against what is next to it in Light and Dark (High Contrast already
+passes), with INL's mirrored rules (InlShell's `.rTabs`, the Inspector's Field CSS) alike. Existing tokens first
+(`--pl-line-strong`, the accent); if none reaches 3:1, the rules use `var(--pl-line-control, var(--pl-line-strong))`
+and the measured values go to -28, who adds the token in StudioTokens on fft; no token value changes on `inl-dnl-2`.
+**Done when** INL's area `contrast` passes those parts as checks, not NOTEs, with the ratios recorded; the plotter's
+harness areas that cover the tabs, the Inspector and PlSelect (shell, inspector, phone, a11y, axe, with NB) pass and
+its shots of the Inspector are looked at in Light and Dark; INL's areas `studio`, `a11y`, `bjs` pass and then the whole
+`npm run ui`; the plotter's B-JS within +0.1 kB; `npm run verify` passes; BL473 and BL474 moved to done.md.
