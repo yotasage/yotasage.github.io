@@ -231,7 +231,11 @@ export function visitsFig(): FigData {
     b.push(pathItem(errPath([x], [by.at(v.mean - tv * v.se)], [by.at(v.mean + tv * v.se)], 3.5), 'errbar', { c: v.run }));
     b.push(circle(x, by.at(v.mean), 3, 'dot', { c: v.run }));
   });
-  b.push(text(PLOT.x + 6, PLOT.y + 14, 'start', 'num', { key: 'pooled' }, { tone: 'accent' }));
+  // T6: the label goes under the top grid line when that line would strike through it (High Contrast draws it bright).
+  const yAxisB = linAxis(by, true, 'level');
+  const topTick = Math.min(...yAxisB.ticks.map((t) => t.at));
+  const pooledY = topTick > PLOT.y + 2 && topTick < PLOT.y + 18 ? topTick + 14 : PLOT.y + 14;
+  b.push(text(PLOT.x + 6, pooledY, 'start', 'num', { key: 'pooled' }, { tone: 'accent' }));
   const vals: Record<string, FigValue> = {
     pooled: val(p.value, 3), pooledU: val(p.u, 3), pooledK: val(p.k95, 2), halfWidth: val(p.k95 * p.u, 3), readings: val(mine.reduce((x, v) => x + v.n, 0), 0),
     visits: val(mine.length, 0), perVisit: val(s.perVisit, 0), settling: val(s.settling, 0),
@@ -242,7 +246,7 @@ export function visitsFig(): FigData {
   });
   const panels: Panel[] = [
     { id: 'a', key: 'titleA', plots: [{ rect: PLOT, x: linAxis(sx, false, 'time'), y: linAxis(sy, true, 'reading') }], items: a },
-    { id: 'b', key: 'titleB', plots: [{ rect: PLOT, x: codeAxis(bx, 1, mine.length, 1, 'visitAxis'), y: linAxis(by, true, 'level') }], items: b },
+    { id: 'b', key: 'titleB', plots: [{ rect: PLOT, x: codeAxis(bx, 1, mine.length, 1, 'visitAxis'), y: yAxisB }], items: b },
   ];
   visitsMemo = {
     id: 'visits', panels, values: vals, keys: keysOf(panels),

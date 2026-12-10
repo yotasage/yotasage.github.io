@@ -103,7 +103,8 @@ export const en = {
   'inl.th.fig.ramp.hIdeal': 'Ideal count {hIdeal}',
   'inl.th.fig.ramp.slider': 'Samples',
   'inl.th.fig.ramp.value': '{n} samples',
-  'inl.th.fig.ramp.busy': 'Counting {n} samples …',
+  'inl.th.fig.ramp.busy': 'Counting {n} samples … {pct}%',
+  'inl.th.fig.ramp.busyLeft': ', about {left} s left',
   'inl.th.fig.ramp.readout': 'Measured max |DNL| {maxDnl} LSB at code {maxDnlAt} (true {trueMaxDnl} LSB) · largest DNL error {maxErr} LSB · β₉₉ {beta99} LSB',
 };
 
@@ -206,6 +207,7 @@ export const nb: Record<keyof typeof en, string> = {
   'inl.th.fig.ramp.hIdeal': 'Ideell telling {hIdeal}',
   'inl.th.fig.ramp.slider': 'Sampler',
   'inl.th.fig.ramp.value': '{n} sampler',
-  'inl.th.fig.ramp.busy': 'Teller {n} sampler …',
+  'inl.th.fig.ramp.busy': 'Teller {n} sampler … {pct} %',
+  'inl.th.fig.ramp.busyLeft': ', omtrent {left} s igjen',
   'inl.th.fig.ramp.readout': 'Målt maks |DNL| {maxDnl} LSB ved kode {maxDnlAt} (sann {trueMaxDnl} LSB) · største DNL-feil {maxErr} LSB · β₉₉ {beta99} LSB',
 };

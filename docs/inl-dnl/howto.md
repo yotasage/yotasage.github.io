@@ -4,7 +4,10 @@ The tool is at [/inl-dnl/main](https://yotasage.github.io/inl-dnl/main). It runs
 never leave your device. This page is for a visitor: what the tool does, how to do the main tasks, and where its limits
 are. The plan and the build notes are in [plan.md](plan.md); the theory with its sources is on the page itself, in the
 **Theory** tab (the tabs **Analyser · Theory** in the middle of the title bar, also on a phone), and every claim it
-makes is listed in [claims.md](claims.md).
+makes is listed in [claims.md](claims.md). The theory has twenty numbered figures beside its text (each drawn as it
+comes near the view; a "Figure n" link in a paragraph jumps to it). Two can be moved: in Figure 4 a slider moves one
+level of a 3-bit DAC and shows its DNL, INL and whether it stays monotonic; in Figure 16 (the ramp histogram) a slider
+sets the number of samples (10³ … 10⁶) and shows how close the measured DNL comes to the true one.
 
 ## What it does
 

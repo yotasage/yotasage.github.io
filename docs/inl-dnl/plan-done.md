@@ -98,9 +98,35 @@ Moved from [plan.md](plan.md) in step T1a (2026-12-10) so plan.md stays under 40
 | H2c | Meter view, compare with a reference source (page) | **Done** 2026-12-09 ([notes-H2c.md](notes-H2c.md)): the meter view over the stage (`inl-headline-meter`, kept), "Compare with" in Customize… and the tile menu, Δ after the limit, the chip that clears it, short sub-lines and tiles sized to their text (nothing cut); area `headline` (+ ui-headmeter.mjs, 81 checks), B-JS 118.9 kB |
 | H3 | Checks: area `headline` (one home, presets, D42 at every width), the whole `npm run ui`, B-JS, docs | **Done** 2026-12-09 ([notes-H3.md](notes-H3.md)): area `headhome` (one home: 112 strips, 1062 tiles, 620 presses in EN and NB; D42 at four sizes with seven tiles, a limit and a Δ; BL449 closed), a limit the value rounds onto shown with the digits that decide it; whole `npm run ui` 1320 PASS; B-JS 119.0 kB |
 
-## States at the end of phases 5, 6 and 7
+## States at the end of phases 5, 6, 7 and 8
 
-Moved from [plan.md](plan.md) in step W0 (2026-12-10) to keep it under 40 kB; phase 7's in step W6 (2026-12-10).
+Moved from [plan.md](plan.md) in step W0 (2026-12-10) to keep it under 40 kB; phase 7's in step W6 (2026-12-10), phase 8's in step T6 (2026-12-10).
+
+**State at the end of phase 8** (2026-12-10, W6). The owner's test of phase 7 asked for R23, R25 and R26; every step
+W0–W7 is done on `inl-dnl-2` (W3b, W4a–W4d, W5a–W5d and W7 added on the way). **W1** (D57): the view tools (Back,
+Forward, Select, Pan, Zoom box, Notes ▾, Fit, Traces, the chart's export) are one fixed group of the toolbar row on
+every tab, a second line on a phone. **W2** (D58): a press on a log's, the pair's or a trace's row opens it in the
+Inspector. **W3** (D59): the grouping edit `remove`, held until Close all; **W3b** (BL462): the plotter's Undo of
+"Remove file" brings the dataset back. **W4a** (D63): the one shared seam, `InspectorFrame` and `Section`'s title and
+test id. **W4b–W4d** (D61, D62, D64, BL466–BL468): the right panel's tabs Results · Inspector, the Inspector in the
+plotter's frame, rows, `PlSelect` and buttons as the lazy part `inspector`. **W5a–W5d** (D59, D60, D65, BL470,
+BL472): the left panel's tabs Data · Traces, remove by trash, menu or Delete with one undo entry and the focus kept,
+Open files · Paste · Example and the recent logs once on the page, the Traces tab in the plotter's trace rows, and
+files opened after a remove grouped as if the removed parts were not open. **W6**: shots 20–32 of the new layout and
+contrast over its parts. **Checks at the end**: the whole `npm run ui` 1630 PASS, 0 FAIL, area `shots` (sheets 20–32, 301
+checks) looked at, area `contrast` over the new parts (text ≥ 4.93:1), B-JS 116.1 kB of 120 (D64), `npm run verify` (its four timing tests of the plotter, failed once under load, pass alone; check:repo and build:export then run on their own).
+**Plotter files changed in the phase** (`git diff --stat 4f313904..HEAD`): W1's `.on` in
+styles/PlotterToolbar.module.css; W3b's components/Plotter/usePlotterData.ts, usePlotterController.ts,
+usePlotterSession.ts and lib/plotter/heldDatasets.ts (with its test); W4a's components/Plotter/Inspector.tsx,
+inspector/Field.tsx, the new inspector/Frame.tsx and styles/PlotterInspector.module.css; the FFT coordinator was told
+of each. **Waiting for the owner**: their test of phase 8, then pushing `main` and merging `inl-dnl-2` (asked, not
+answered); R24, the "Figure for publication…" dialog, until they say what they want; P0's questions Q1, Q2, Q4 and Q5
+([notes-P0.md](notes-P0.md) §8, defaults taken; Q3 superseded by D58); whether the undo labels in lower case ("remove
+log B", as every other undo label of the page) are fine. notes-W0.md §7's five questions were answered on 2026-12-10
+(yes to all five defaults). What is left from phase 8 is in `docs/backlog/inl-dnl-2.md`: BL463 (free a removed log's
+readings), BL464 (a shared studio kit), BL465 (the plotter's keys without a frame), BL469 (the native selects outside
+the Inspector), BL471 (the Traces tab's notes); W6's BL473 (the chosen tab and the field boundaries under 3:1) and
+BL474 (`PlSelect`'s cut value without a title) were fixed by W7 in the plotter's shared look.
 
 **State at the end of phase 7** (2026-12-09, P7). The owner's test of phases 5 and 6 asked for R18–R22; every step
 P0–P7 is done on `inl-dnl-2`. **R18**: the theory is a tab, "Analyser · Theory" centred in the title bar (also on a

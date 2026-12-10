@@ -38,11 +38,15 @@ test('the drawn figures have every word in EN and NB, with the same numbers', ()
     nonMonoFig(), runTermFig(), topBitFig(), weightsFig(), sineFig(), steppedFig()];
   for (const f of figs) {
     const alts = f.panels.length > 1 ? f.panels.map((p) => `alt${p.id.toUpperCase()}`) : ['alt'];
-    // T3: `ramp`'s slider words (value, busy) are filled with the position's own numbers too.
-    for (const key of [...f.keys, 'cap', ...alts, ...(f.id === 'ramp' ? ['value', 'busy'] : [])]) {
+    // T3: `ramp`'s slider words (value, busy) are filled with the position's own numbers too; T6: and the wait's share
+    // counted and time left (busyLeft), which the page fills.
+    const counting = new Set(['pct', 'left']);
+    for (const key of [...f.keys, 'cap', ...alts, ...(f.id === 'ramp' ? ['value', 'busy', 'busyLeft'] : [])]) {
       const k = `inl.th.fig.${f.id}.${key}`;
       assert.ok(en[k] && nb[k], `${k} in EN and NB`);
-      for (const n of names(en[k])) assert.ok(n in f.values || f.panels.some((p) => p.items.some((it) => it.t === 'text' && it.key === key && it.vals?.[n])), `${k}: {${n}} is a number of ${f.id}`);
+      for (const n of names(en[k])) {
+        assert.ok(n in f.values || (f.id === 'ramp' && counting.has(n)) || f.panels.some((p) => p.items.some((it) => it.t === 'text' && it.key === key && it.vals?.[n])), `${k}: {${n}} is a number of ${f.id}`);
+      }
     }
   }
 });

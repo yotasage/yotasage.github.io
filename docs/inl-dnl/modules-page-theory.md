@@ -71,8 +71,10 @@ the route, the theory and the Theory tab (P3, D49; the Theory panel of D33 befor
   (`inl-fig-ramp-slider`, 0…6 over `RAMP_SAMPLES`, `aria-valuetext` "{n} samples") and `<output aria-live=polite
   aria-busy>` `inl-fig-ramp-readout` (measured max |DNL| at its code, the true one, the largest DNL error, β₉₉). State
   `want` (the slider) and `shown` (the figure): a position cached in adcFig.ts (`rampReady`) is shown at once, another
-  one frame later (rAF + timeout), while `[data-label=busy]` "Counting {n} samples …" fades in after 150 ms over the
-  stale readout (CSS `.wait`, `.stale`; opacity only, so it runs while the thread counts). T4: `FigSine`, `FigStepped`.
+  counted in slices (T6: one frame, then `rampCount(want, 12 ms)` per task, the share shown at most every 100 ms through a MessageChannel until done, so
+  frames paint between them), while `[data-label=busy]` "Counting {n} samples … {pct}%" (and ", about {left} s left"
+  past a second, from the rate so far; words `busy`, `busyLeft`) fades in after 150 ms over the stale readout (CSS
+  `.wait`, `.stale`; opacity only). T4: `FigSine`, `FigStepped`.
 - [theoryFig/figViews.ts](../../components/Inl/theoryFig/figViews.ts) (T2; T4 lazy): `FIG_DRAWN` (the ids with a view)
   and `FIG_GROUPS`, per `FigModule` an `import()` of its Fig*.tsx (with `@ts-expect-error` TS2835) giving its views by
   id: linesFig → FigLines, poolFig → FigPool, bitsFig → FigBits, noiseFig → FigNoise, adcFig → FigAdc, fullscaleFig → FigFullScale (T5). T5: all twenty figures drawn. Each group is its own chunk with its data module and the engine it reaches.

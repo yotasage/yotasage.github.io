@@ -43,36 +43,60 @@ export function rampTruth(): RampTruth {
   return truthMemo;
 }
 
-// The ramp drawn on as far as asked; a copy of the counts kept per position.
+// The ramp drawn on as far as asked; a copy of the counts kept at every position it passes.
 const counts: Array<Float64Array | undefined> = new Array(RAMP_SAMPLES.length);
 let gen: { r: () => number; h: Float64Array; n: number } | null = null;
+
+/** T6: samples drawn between two looks at the clock in `rampCount` (about 0.1 ms each at full speed). */
+const RAMP_CHUNK = 1 << 13;
+
+/**
+ * T6: counts the ramp on towards position `pos` for about `budgetMs` (Infinity: to the end) and returns how many of its
+ * samples are counted, so the page can count in slices with a frame between them and show its progress (CLAUDE.md
+ * "Every wait is shown"). Every position passed on the way is kept; the samples are the same in any slicing.
+ */
+export function rampCount(pos: number, budgetMs = Infinity): number {
+  const p = Math.max(0, Math.min(RAMP_SAMPLES.length - 1, Math.round(pos)));
+  const want = RAMP_SAMPLES[p];
+  if (counts[p]) return want;
+  const t = rampTruth().t;
+  if (!gen || gen.n > want) {
+    // Positions are counted upwards; a lower one after a higher one starts again (only when the cache was cleared).
+    gen = { r: rng(RAMP_INPUT.seed), h: new Float64Array(t.length), n: 0 };
+  }
+  const g = gen;
+  const { r, h } = g;
+  const from = RAMP_INPUT.fromLsb;
+  const span = RAMP_INPUT.toLsb - RAMP_INPUT.fromLsb;
+  const end = budgetMs === Infinity ? 0 : performance.now() + budgetMs;
+  let q = 0;
+  while (q < p && RAMP_SAMPLES[q] <= g.n) q++;
+  while (g.n < want) {
+    // Up to the next position, the end of this chunk or the asked count, whichever is first.
+    const stop = Math.min(RAMP_SAMPLES[q], g.n + RAMP_CHUNK);
+    for (let i = g.n; i < stop; i++) h[quantise(t, from + span * r())]++;
+    g.n = stop;
+    if (stop === RAMP_SAMPLES[q]) {
+      counts[q] ??= Float64Array.from(h);
+      q++;
+    }
+    if (end && g.n < want && performance.now() >= end) break;
+  }
+  return g.n;
+}
 
 /** The histogram of the first `RAMP_SAMPLES[pos]` samples. */
 export function rampCounts(pos: number): Float64Array {
   const p = Math.max(0, Math.min(RAMP_SAMPLES.length - 1, Math.round(pos)));
-  const hit = counts[p];
-  if (hit) return hit;
-  const t = rampTruth().t;
-  if (!gen) gen = { r: rng(RAMP_INPUT.seed), h: new Float64Array(t.length), n: 0 };
-  const want = RAMP_SAMPLES[p];
-  if (gen.n > want) {
-    // Positions are counted upwards; a lower one after a higher one starts again (only when the cache was cleared).
-    gen = { r: rng(RAMP_INPUT.seed), h: new Float64Array(t.length), n: 0 };
-  }
-  const { r, h } = gen;
-  const from = RAMP_INPUT.fromLsb;
-  const span = RAMP_INPUT.toLsb - RAMP_INPUT.fromLsb;
-  for (let i = gen.n; i < want; i++) h[quantise(t, from + span * r())]++;
-  gen.n = want;
-  counts[p] = Float64Array.from(h);
+  rampCount(p);
   return counts[p]!;
 }
 
 const figs: Array<FigData | undefined> = new Array(RAMP_SAMPLES.length);
 
-/** T3: whether position `pos`'s figure is computed already (the page then draws it at once; else after a frame that
- *  can show the wait, CLAUDE.md "Every wait is shown"). */
-export const rampReady = (pos: number): boolean => figs[Math.max(0, Math.min(RAMP_SAMPLES.length - 1, Math.round(pos)))] !== undefined;
+/** T3: whether position `pos` is counted already (its figure is then drawn at once, the rest is cheap; else the page
+ *  counts in slices with `rampCount` and shows the wait, CLAUDE.md "Every wait is shown"). */
+export const rampReady = (pos: number): boolean => counts[Math.max(0, Math.min(RAMP_SAMPLES.length - 1, Math.round(pos)))] !== undefined;
 
 /** Panel A: code against input, the staircase with its uneven widths; panel B: the ramp histogram with the ideal count,
  *  the end bins grey ("left out"), the missing code's ▲ and the wide code. Cached per slider position. */

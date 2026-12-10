@@ -389,10 +389,13 @@ export async function areaTheoryFig(browser, base, flags, h) {
   {
     const o = await openPage(browser, base);
     await openTheory(o.page);
-    // T4: every figure drawn and the page idle before the CPU is slowed, as when all figures were drawn at once (T3).
-    // With only ramp's neighbours drawn, Edge gave the "Counting" span's opacity animation its start time only after
-    // the count (the main thread read opacity 0 throughout, twice), so the check could not see it.
-    await drawAllFigs(o.page);
+    // T6: in the normal lazy state (only ramp and its neighbours drawn). T4 drew every figure first, because Edge, with
+    // the count holding the thread in one task, never started the wait's fade; the page now counts in slices.
+    await o.page.evaluate(() => {
+      document.querySelectorAll('#inl-theory details').forEach((d) => (d.open = true));
+      document.getElementById('inl-fig-ramp')?.scrollIntoView({ block: 'center' });
+    });
+    const lazy = await o.page.evaluate(() => document.querySelectorAll('#inl-theory figure[data-fig-wait]').length);
     await o.page.waitForSelector('#inl-theory figure[data-fig=ramp] svg', { timeout: 15000 });
     await o.page.waitForTimeout(800);
     const cdp = await o.context.newCDPSession(o.page);
@@ -409,7 +412,7 @@ export async function areaTheoryFig(browser, base, flags, h) {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     const end = await o.page.evaluate(rampState);
     const want = ref.ramp[String(ref.rampLast)];
-    ok(!!shown && /Counting/.test(shown) && end.readout.dv === want.readout.dv, `a slow ramp move (CPU 20× slower, ${ms} ms) shows "${shown}" while it counts, then the readouts of 10⁶ samples`, JSON.stringify({ shown, end: end.readout.text }));
+    ok(!!shown && /Counting .* \d+%/.test(shown) && end.readout.dv === want.readout.dv, `a slow ramp move (CPU 20× slower, ${ms} ms, ${lazy} figures not drawn) shows "${shown}" while it counts, then the readouts of 10⁶ samples`, JSON.stringify({ shown, end: end.readout.text }));
     ok(o.rec.errors.length === 0 && o.rec.console.length === 0, 'slow move: no page error, no console error', JSON.stringify({ errors: o.rec.errors.slice(0, 2), console: o.rec.console.slice(0, 2) }));
     await o.context.close();
   }

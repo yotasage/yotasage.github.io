@@ -56,7 +56,7 @@ browser area's file of `npm run ui`, in the order ui.mjs runs them, from ui-adc.
   figure's first render under 30 ms; the part `theory` is the scripts fetched before the first `inl-fig-load:` mark (a
   PerformanceObserver in the page), the figures' lazy chunks after it, printed with their gzip sizes. T3 adds: `ramp` in the reference at all 7 slider positions; its slider
   by keyboard (Home, each step, Home, End) against it, every move timed in the page (input → the readout's last
-  change: under 150 ms or the wait seen); a 20× slower CPU (CDP) forcing "Counting 1 000 000 samples …" once; no two
+  change: under 150 ms or the wait seen); a 20× slower CPU (CDP) forcing "Counting 1 000 000 samples … n%" once (T6: seen at full opacity in the normal lazy state, only ramp's neighbours drawn); no two
   SVG words of a panel overlapping (client rects); the first render of all figures (User Timing `inl-fig:<id>`) under
   30 ms at 1440 and 390, printed per figure. The reference
   `out/theoryfig/ref.json` comes from `writeFigRef` (check-theoryfig.mjs, with `npm run check`'s build or alone with

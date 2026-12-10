@@ -10,8 +10,24 @@ import { idealCounts } from '../chart/adc';
 import { DEFAULT_ADC_SETTINGS } from '../adc/types';
 import { figProblems } from './figCheck';
 import {
-  normCdf, RAMP_ADC, RAMP_DEFAULT, RAMP_INPUT, RAMP_SAMPLES, rampFig, rampTruth, SINE_ADC, SINE_INPUT, sineData, sineFig, steppedData, steppedFig, STEPPED_SPEC,
+  normCdf, RAMP_ADC, RAMP_DEFAULT, RAMP_INPUT, RAMP_SAMPLES, rampCount, rampFig, rampReady, rampTruth, SINE_ADC, SINE_INPUT, sineData, sineFig, steppedData, steppedFig, STEPPED_SPEC,
 } from './adcFig';
+
+// T6: the page counts in slices (rampCount with a time budget); counted in the smallest slices to the end first, every
+// position passed on the way is kept, and the next test checks each against the histogram test.
+test('ramp: counted in slices, every position passed is kept and the count only grows', () => {
+  const last = RAMP_SAMPLES.length - 1;
+  let n = 0;
+  let calls = 0;
+  while (n < RAMP_SAMPLES[last]) {
+    const m = rampCount(last, 0);
+    assert.ok(m > n && m <= RAMP_SAMPLES[last], `slice ${calls}: ${n} → ${m}`);
+    n = m;
+    calls++;
+  }
+  assert.ok(calls > 100, `${calls} slices`);
+  RAMP_SAMPLES.forEach((_, p) => assert.ok(rampReady(p), `position ${p} kept`));
+});
 
 test('ramp: at every slider position the counts, DNL, H_ideal and β₉₉ are the histogram test\'s', () => {
   const truth = rampTruth();
