@@ -35,7 +35,12 @@ is running; its watchdog cron is cancelled: set your own (`7,37 * * * *`) when y
   unchanged. -28 takes D57–D64 as the FFT's target (its Results rail becomes the Results · Inspector tabs, Results
   first; its bottom dock and view tabs stay; PlotViewBar's Zoom to tone/band disabled, not hidden) and adopts it in a
   step of its own after the merge. **Tell -28 any owner answer to W0's Q1–Q5 that differs from the defaults: it applies
-  to both tools.** BL462 stays with INL (a fix on inl-dnl-2 or the backlog row); fft's next free id is BL333.
+  to both tools.** BL462 stays with INL (a fix on inl-dnl-2 or the backlog row); fft's next free id is BL333. Since then: W1 `b0b81ce3`
+  (the toolbar equal to the plotter's, the owner's wish; the plotter's `.on` and `.moreBtn.on` fixed with -28's yes,
+  BL450), W2 `537eae2a`, W3 `0eae4f2f`, W3b `028512f8` (BL462 fixed in usePlotterData.ts; history.ts unchanged),
+  W4a briefed. **-28's conditions on shared plotter files:** lib/plotter/history.ts may only gain additions (fft's
+  undo re-exports its names); `type DragSink` in components/Plotter/usePlotterSession.ts stays stable (fft's
+  NotesLayer.tsx imports it); tell -28 before changing either.
 
 **2026-12-09, late evening: phase 7 is finished** (coordinator `yotasage-github-io-77`). Steps after P6a: P6b-1
 `65047b4b`, P6b-2 `3bdf9d2a`, P6c-1 `7393e7b4` (B-JS 116.1), P6c-2 `d4c2d6f9` (the dialog), P7 `a44cf793` (leader
