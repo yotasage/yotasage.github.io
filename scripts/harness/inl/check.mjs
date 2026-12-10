@@ -14,6 +14,7 @@
 //   7b. step L13a: the architecture view against `ref.py arch` (numpy), and on the owner's A0/B0 and differential (check-arch.mjs);
 //   7c. step L12a: the drift model against `ref.py drift` (numpy), on a synth drift and the owner's A0/B0 and differential, and BL300 (check-drift.mjs);
 //   7d. step L11a: the ADC tests against `ref.py adc` (numpy), on synth ADCs with a known transfer, and the owner's A0/B0 mode (check-adc.mjs);
+//   7d2. step T1a: the theory figures' data, `allan` against `ref.py arch` and `ramp` against `ref.py adc` (check-theoryfig.mjs);
 //   7e. step V3a: the chart goldens (golden-charts.mjs): every chart kind's default display list against its hash;
 //   7f. steps P6a, P6b-1: the Python figures (check-py.mjs): every golden chart's matplotlib script run and read back;
 //   8. step L5: the analysis core, sliced and cached, in this thread and in a worker_threads worker (check-core.mjs);
@@ -27,6 +28,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { THEORY_FIG_FILES } from './check-theoryfig.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
@@ -50,7 +52,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'pairSweep.ts', 'overview.ts', 'linearityTypes.ts', 'linearity.ts', 'bitweights.ts', 'noise.ts', 'hints.ts', 'arch.ts', 'waits.ts', 'worker/protocol.ts', 'worker/core.ts', 'worker/serve.ts', 'worker/client.ts', 'worker/local.ts', 'adc/analyse.ts', 'adc/synth.ts'].map((f) => join(root, 'lib', 'inl', f)),
+  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'pairSweep.ts', 'overview.ts', 'linearityTypes.ts', 'linearity.ts', 'bitweights.ts', 'noise.ts', 'hints.ts', 'arch.ts', 'waits.ts', 'worker/protocol.ts', 'worker/core.ts', 'worker/serve.ts', 'worker/client.ts', 'worker/local.ts', 'adc/analyse.ts', 'adc/synth.ts', ...THEORY_FIG_FILES].map((f) => join(root, 'lib', 'inl', f)),
 }));
 const t0 = performance.now();
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
@@ -240,6 +242,10 @@ await checkDrift({ build, ok, ownerViews });
 // ── 7d. ADC tests (L11a) ──────────────────────────────────────────────────────────────────────────────────────────
 const { checkAdc } = await import('./check-adc.mjs');
 await checkAdc({ build, ok, ownerViews });
+
+// ── 7d2. The theory figures' data (T1a) against ref.py's numpy: allan and ramp ────────────────────────────────────
+const { checkTheoryFig } = await import('./check-theoryfig.mjs');
+await checkTheoryFig({ build, ok });
 
 // ── 7e. The chart goldens (V3a): every chart kind's default list against lib/inl/plot/golden-charts.json ──────────
 console.log('\nchart goldens (V3a): golden-charts.mjs');
