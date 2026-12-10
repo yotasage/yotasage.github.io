@@ -15,11 +15,17 @@ test('golden: every case\'s default list is R1\'s (hashes of golden-charts.json)
   const known = hashes as Record<string, string>;
   const cases = goldenCases();
   assert.deepEqual(cases.map((k) => k.name).sort(), Object.keys(known).sort(), 'the cases and the hash file list the same names');
+  const differ: string[] = [];
   for (const k of cases) {
     const text = canonicalText(k.build().list);
-    assert.equal(sha(text), known[k.name], `${k.name}: the list differs from R1's (run scripts/harness/inl/golden-charts.mjs --against r1 for the first differing item)`);
+    if (sha(text) !== known[k.name]) {
+      differ.push(k.name);
+      // Only the hashes are kept, so a runner elsewhere (CI) prints the list to compare with the workstation's.
+      console.log(`--- golden ${k.name} ${sha(text)} (Node ${process.versions.node}, V8 ${process.versions.v8})\n${text}\n--- end ${k.name}`);
+    }
     assert.equal(canonicalText(k.build({ view: DEFAULT_VIEW, style: EMPTY_STYLE }).list), text, `${k.name}: explicit defaults`);
   }
+  assert.deepEqual(differ, [], 'these lists differ from R1\'s (run scripts/harness/inl/golden-charts.mjs --against r1 for the first differing item)');
 });
 
 /** The items in drawing order as JSON, clips as their rect only (so a clip's count does not differ). */
