@@ -355,3 +355,16 @@ spectrum's Y label leaves out its parenthetical.
   coordinator's decision** (replaces "on at every preset"): with no choice stored, the caption is on where it fits
   whole and off at a preset that would cut it (a note says why; Copy has the text); a press of the switch is stored and
   wins at every preset. Done in E1e. Next **E1e**.
+- 2026-12-10: **E1e** done (`3a3a867d`, [notes-E1e.md](notes-E1e.md)): the dialog's Data group (components/Fft/export/
+  ExportData.tsx, exportRequest.ts; today's results and Compare writers, Compare formats `aria-disabled` with their
+  reason under two datasets), one "Export…" link in the Results card and the Compare dock, Copy settings link, Save
+  setup and the saved setups in the Setup panel's head, BL336 done (caption off by default where it would be cut, a press
+  wins), the dialog in `layout`'s and `a11y`'s matrices; P4 fixed; **E1 done**. BL337 (FftTool's unused props; FftTool.tsx
+  was outside the brief). Agent: ui whole 690 PASS 1 FAIL (the walk and plain `disabled`, fixed; a11y + export 89 PASS),
+  B-JS 250.5 kB, verify passed. **Coordinator at 9 % CPU:** npm test 1216 pass, check 609 PASS 0 FAIL 1 XFAIL, areas
+  export, numbers (two tones), compare, link, onehome, a11y, phone, layout 214 PASS 0 FAIL. ~319k tokens. docs/BACKLOG.md's
+  fft next id set to **BL338**. Brief lesson: name harness **areas** by `ui.mjs`'s list (`twotone` is a file run by area
+  `numbers`).
+- 2026-12-10: INL (relayed by `-28`): `-9b` commits a change to the shared lib/plotter/ticks.ts on `main` (an `exp10`
+  table of exact literals for 14 `Math.pow(10, …)`, for Node 22 in CI; bit-identical on Node 26). fft never changed
+  ticks.ts: it merges cleanly; rerun the FFT's figure checks after merging `main`. `-9b` sends FFT agreements to `-49`.
