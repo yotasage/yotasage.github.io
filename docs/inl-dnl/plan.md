@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Page | `/inl-dnl/main` (`pages/inl-dnl/main.tsx`), built; card on the main page, OG image `public/og/inl-dnl.png` |
-| Branch | `inl-dnl`, from `main` at `b2d0858` (2026-12-07), merged into `main` at `4f313904` (2026-12-09, owner: "fine to merge what we have so far"). Phase 7 on `inl-dnl-2` from that commit. One commit per step, explicit paths, no push |
+| Branch | `inl-dnl`, from `main` at `b2d0858` (2026-12-07), merged into `main` at `4f313904` (2026-12-09, owner: "fine to merge what we have so far"). Phase 7 on `inl-dnl-2` from that commit. Phases 9 and 10 (R27, R28) on `inl-dnl-3` from `main` at `bac1b60d` (2026-12-10), in the worktree `E:\repos\yotasage-inl`. One commit per step, explicit paths, no push |
 | Written | 2026-12-07 by the coordinator (Claude Code) from the owner's request of the same day and a first look at the owner's logs `A0.CSV` and `B0.CSV` ([test-files.md](test-files.md)). Modelled on `docs/plotter/` |
 | Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) done 2026-12-09** (V0–V6b, see "State at the end of phase 5" in plan-done.md), then V6c (the one-code charts' selector) and V6d (B-JS back under budget, 114.6 kB) after the owner's test of R1; **phase 6 (the headline strip, R17) done 2026-12-09** (H0–H3, see "State at the end of phase 6" in plan-done.md). Merged into `main` 2026-12-09 after the owner's test; **phase 7 (theory tab, contrast, drag zoom, trace inspector, figure export; R18–R22) done 2026-12-09** on `inl-dnl-2` (P0–P7, see "State at the end of phase 7" in plan-done.md); **phase 8 (the studio tools' common layout; R23, R25, R26) done 2026-12-10** (W0–W6, W3b, W4a–W4d and W5a–W5d added on the way; see "State at the end of phase 8"). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
 
@@ -172,6 +172,28 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | W5d | One copy of the recent logs with nothing open; files opened again after every log was removed group as if the removed parts were not open (engine and page, BL472) | Done 2026-12-10: the recent logs once on the page, in the Data tab while it is on screen, else in the start area; a remove keeps the other parts held then (`open`), and files opened after it group without its parts under the next free names (D65: the example again gives A (2) and B (2) of two files each); areas remove and memory extended; whole `npm run ui` 1629 PASS, 0 FAIL; B-JS 116.0 kB ([notes-W5d.md](notes-W5d.md)) |
 | W6 | Checks: the whole `npm run ui`, shots of the new layout, contrast, B-JS, `npm run verify`, docs and the state of phase 8 | Done 2026-12-10: sheets 20–32 (ui-shots-w6.mjs; Data, Traces, Results and the Inspector with a log, the pair and a trace, the toolbar, three themes, 1440/1024/390, EN and NB) looked at; area contrast over the new parts (ui-contrast-w6.mjs; text ≥ 4.93:1; BL473 the chosen tab and the field boundaries, the plotter's look); whole `npm run ui` 1630 PASS, 0 FAIL; B-JS 116.1 kB; verify; howto, ux, design, the status note ([notes-W6.md](notes-W6.md)); BL473, BL474 |
 | W7 | The studio's shared controls at 3:1 (chosen panel tab, fields, choices) and long choices readable (plotter files, BL473, BL474; agreed with the FFT) | Done 2026-12-10: the chosen panel tab ringed inside in the accent (INL 5.63 / 6.90 / 14.78:1, was 1.09–1.12), fields' and choices' borders 3:1 or more (Light 3.59, Dark 4.06, was 1.34–1.86; HC unchanged) through `var(--pl-line-control, …)` with no token changed, `PlSelect` titled with its value; area contrast checks them (no NOTE); whole `npm run ui` 1630 PASS, 0 FAIL; plotter areas 96 PASS, 2 NOTE; plotter B-JS 277.82 kB unchanged ([notes-W7.md](notes-W7.md)) |
+| | **Phase 9: figures in the theory** (R27, 2026-12-10; branch `inl-dnl-3`; [milestones-6.md](milestones-6.md), [notes-T0.md](notes-T0.md), D66–D72). Order T1a → T2 → T3 → T1b → T4 → T5 → T6 | |
+| T0 | Research and decisions: twenty figures ranked by how much they help, inline SVG by React, data from `lib/inl/theory/`, two interactive figures, numbering, checks | **Done** 2026-12-10 ([notes-T0.md](notes-T0.md), D66–D72, BL475–BL479) |
+| T1a | The figure frame and the data of ranks 1–10 (engine, D69) | |
+| T2 | The kit, the numbering and the figures of ranks 1–3, harness area `theoryfig` (page) | |
+| T3 | The figures of ranks 4–8 (page) | |
+| T1b | The data of ranks 11–20 (engine) | |
+| T4 | The figures of ranks 9–14 (page) | |
+| T5 | The figures of ranks 15–20 (page) | |
+| T6 | Checks and docs, the state of phase 9 | |
+| | **Phase 10: the Export tab** (R28, 2026-12-10; branch `inl-dnl-3`; [milestones-7.md](milestones-7.md), [notes-E0.md](notes-E0.md), D80–D95) | |
+| E0 | Research and decisions: the tab's layout, its own state, presets, formats (SVG, PNG, JPG, PDF, Python, TikZ, CSV, batch ZIP), the clipboard, what leaves the Analyser, the shared studio kit | **Done** 2026-12-10 ([notes-E0.md](notes-E0.md), D80–D95, BL485–BL495) |
+| E1 | The Export model `ExportDoc` (engine) | |
+| E2a | Chart inputs from the session: results, ADC and the report (engine) | |
+| E2b | Chart inputs from the session: comparisons, architecture, drift and the Sweep (engine) | |
+| E3 | The look on every figure (engine) | |
+| E4a | TikZ/pgfplots (engine) | |
+| E4b | JPG, CSV of the plotted data, one PDF and the batch (engine) | |
+| E5a | The tab, the Figures list and the preview (page) | |
+| E5b | The settings: Figure and Look, presets, undo, session (page) | |
+| E5c | Files, the clipboard, the code views and the phone (page) | |
+| E6 | Out of the Analyser: the dialog and menus removed, the chart's button opens the tab (page) | |
+| E7 | Checks and docs, the state of phase 10 | |
 
 **State at the end of the plan** (2026-12-08, R1): moved to [plan-done.md](plan-done.md).
 
@@ -227,14 +249,14 @@ Follow [docs/agent-workflow.md](../agent-workflow.md):
 
 ## Files of this plan
 
-- [decisions.md](decisions.md): every decision with its status and reason (D1–D48); [decisions-2.md](decisions-2.md) D49 and on (D57–D64 for phase 8).
+- [decisions.md](decisions.md): every decision with its status and reason (D1–D48); [decisions-2.md](decisions-2.md) D49–D65 (D57–D65 for phase 8); [decisions-3.md](decisions-3.md) D66 and on (D66–D72 phase 9, D80–D95 phase 10).
 - [research.md](research.md): the answers in short and the sources (L0), with [research-methods.md](research-methods.md),
   [research-steps.md](research-steps.md) and [research-tools.md](research-tools.md) (the features list, R8).
 - [architecture.md](architecture.md): the data model, the pipeline, the worker, what is reused from the site (L0).
 - [performance.md](performance.md): budgets, fixtures, how they are measured.
 - [ux.md](ux.md): the flow, the first minute, interaction rules. [design.md](design.md): the page's look.
 - [security.md](security.md): what the tool reads and writes, and the limits.
-- [milestones.md](milestones.md): every step's scope and "done when" (L0–R1); [milestones-2.md](milestones-2.md) the same for phase 5 (V0–V6), with [notes-V0.md](notes-V0.md) as its research; [milestones-3.md](milestones-3.md) for phase 6 (H0–H3), with [notes-H0.md](notes-H0.md); [milestones-4.md](milestones-4.md) for phase 7 (P0–P7), with [notes-P0.md](notes-P0.md); [milestones-5.md](milestones-5.md) for phase 8 (W0–W6), with [notes-W0.md](notes-W0.md); [plan-done.md](plan-done.md) the finished rows of phases 1–4 and the states at the end of phases 5 and 6.
+- [milestones.md](milestones.md): every step's scope and "done when" (L0–R1); [milestones-2.md](milestones-2.md) the same for phase 5 (V0–V6), with [notes-V0.md](notes-V0.md) as its research; [milestones-3.md](milestones-3.md) for phase 6 (H0–H3), with [notes-H0.md](notes-H0.md); [milestones-4.md](milestones-4.md) for phase 7 (P0–P7), with [notes-P0.md](notes-P0.md); [milestones-5.md](milestones-5.md) for phase 8 (W0–W6), with [notes-W0.md](notes-W0.md); [plan-done.md](plan-done.md) the finished rows of phases 1–4 and the states at the end of phases 5 and 6. [milestones-6.md](milestones-6.md) for phase 9 (T0–T6), with [notes-T0.md](notes-T0.md); [milestones-7.md](milestones-7.md) for phase 10 (E0–E7), with [notes-E0.md](notes-E0.md).
 - [test-files.md](test-files.md): the owner's logs and the generated fixtures.
 - [coordinator.md](coordinator.md): the hand-over of 2026-12-08: state, the paused L11a, how steps were run, the agreements with the FFT plan.
 - [modules.md](modules.md): the module map, one line per file (the page's files in [modules-page.md](modules-page.md) and its parts, [modules-page-dock.md](modules-page-dock.md) since P3, the harness in [modules-harness.md](modules-harness.md) with [modules-harness-ui.md](modules-harness-ui.md) since P3 and [modules-harness-ui-2.md](modules-harness-ui-2.md) since W2, the ADC tests in [modules-adc.md](modules-adc.md)).
