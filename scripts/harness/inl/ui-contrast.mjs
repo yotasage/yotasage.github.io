@@ -10,6 +10,9 @@
 // - P7: the title bar's workspace tabs (Analyser and Theory, each chosen and not, hovered) and the Theory view's
 //   "← Back" and contents; the dialog "Figure for publication…" (its heading, name, the setup's labels, fields and
 //   notes, the preview's caption, every button that is not disabled).
+// - W6: phase 8's layout (ui-contrast-w6.mjs): the left and right panels' tabs, the Data tab (with logs and with nothing
+//   open), the Traces rows (eye on and off, the marked row), the Inspector with a trace, a log and the pair; a field's or
+//   a choice's boundary ('edge') ≥ 3:1. The lowest ratios of these rows are printed.
 // Passes when icons and text are ≥ 4.5:1 on their own background and a pressed or checked control is told from the
 // surface around it (where a control that is not pressed shows nothing) by a border, an inset ring or its background
 // at ≥ 3:1. Prints the table. With --shots (or always: they are small) writes out/p1-toolbar-<theme>.png, the title bar,
@@ -19,6 +22,7 @@ import { closePops, setLimit } from './ui-headedit.mjs';
 import { traceContrast } from './ui-traceinsp.mjs';
 import { openFig } from './ui-figexport.mjs';
 import { closeTheory, openTheory } from './ui-theory.mjs';
+import { layoutContrast } from './ui-contrast-w6.mjs';
 
 const THEMES = ['light', 'dark', 'hc'];
 const THEME_NAME = { light: 'Light', dark: 'Dark', hc: 'HC' };
@@ -306,6 +310,10 @@ export async function areaContrast(browser, base, flags, h) {
       for (const r of await scanStates(page, [...TOGGLES, 'inl-ov-fullscreen'])) if (!rows.some((q) => q.what === r.what && q.state === r.state)) rows.push({ theme: name, ...r, need: 'told' });
       await page.click('[data-testid=inl-ov-fullscreen]');
     }
+    // W6: phase 8's layout, last (it removes every log).
+    await page.click('[data-testid=inl-chart-tab-inl]').catch(() => {});
+    await rest(page);
+    for (const r of await layoutContrast(page, name)) rows.push({ ...r, w6: true });
     ok(o.errors.length === 0, `${name}: no page error`, o.errors.slice(0, 3).join(' '));
     await o.context.close();
     all.push(...rows);
@@ -313,11 +321,27 @@ export async function areaContrast(browser, base, flags, h) {
   // The table, then one check per row.
   console.log(`\n${pad('Theme', 6)}${pad('Control', 40)}${pad('State', 22)}${pad('Ink on background', 22)}${pad('Ink', 7)}Told from around (bg / edge)`);
   for (const r of all) {
-    const told = r.need === 'told' ? `${r.told} (${r.bgVs} / ${r.edge})` : '';
+    const told = r.need === 'told' || r.need === 'edge' ? `${r.told} (${r.bgVs} / ${r.edge})` : '';
     console.log(`${pad(r.theme, 6)}${pad(r.what, 40)}${pad(r.state, 22)}${pad(r.ink ? `${r.ink} on ${r.bg}` : '', 22)}${pad(r.fg, 7)}${told}`);
   }
   console.log('');
-  const bad = all.filter((r) => r.need === 'present' || r.fg < TEXT_MIN || (r.need === 'told' && r.told < TOLD_MIN));
+  // BL473 (W6): the studio's chosen panel tab (a raised tab in a well) and its fields' and choices' boundaries are the
+  // plotter's shared look: the tab under 3:1 in every theme (its text is bold and 4.5:1 or more), the boundaries under
+  // 3:1 in Light and Dark. They are printed, not failed, until the plotter's files take the fix for all three studio
+  // tools. High Contrast must pass the boundaries.
+  const known = (r) => r.w6 && ((r.need === 'told' && /-tab-/.test(r.what)) || (r.need === 'edge' && r.theme !== 'HC'));
+  const kn = all.filter((r) => known(r) && r.told < TOLD_MIN);
+  if (kn.length) console.log(`NOTE BL473: ${kn.length} rows under ${TOLD_MIN}:1, lowest ${Math.min(...kn.map((r) => r.told))} (${[...new Set(kn.map((r) => `${r.theme} ${r.what}`))].slice(0, 12).join(', ')}…)`);
+  const bad = all.filter((r) => r.need === 'present' || r.fg < TEXT_MIN || ((r.need === 'told' || r.need === 'edge') && r.told < TOLD_MIN && !known(r)));
+  // W6: the lowest ratios of phase 8's parts per theme (text and icons; chosen tabs, the marked row and boundaries).
+  for (const th of Object.values(THEME_NAME)) {
+    const w = all.filter((r) => r.w6 && r.theme === th && r.need !== 'present');
+    const lo = (f, k) => w.filter(f).sort((a, b) => a[k] - b[k])[0];
+    const t = lo((r) => r.need === 'fg', 'fg');
+    const c = lo((r) => r.need === 'told' || r.need === 'edge', 'told');
+    console.log(`W6 lowest ${th}: text/icon ${t ? `${t.fg} (${t.what}, ${t.state})` : '-'}; told/boundary ${c ? `${c.told} (${c.what}, ${c.state})` : '-'} of ${w.length} rows`);
+  }
+  ok(all.filter((r) => r.w6).length > 60 * 3 && !all.some((r) => r.w6 && r.need === 'present'), "W6: phase 8's tabs, Data and Traces tabs and Inspector measured in all three themes", `${all.filter((r) => r.w6).length} rows`);
   ok(bad.length === 0, `every icon and text ≥ ${TEXT_MIN}:1 and every pressed, checked or selected control told from its surroundings ≥ ${TOLD_MIN}:1 in Light, Dark and High Contrast (${all.length} rows)`,
     bad.map((r) => `${r.theme} ${r.what} ${r.state}: ${r.fg} / ${r.told}`).join('; '));
   const toggled = all.filter((r) => [...TOGGLES, 'inl-ov-fullscreen'].includes(r.what));

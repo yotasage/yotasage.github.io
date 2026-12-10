@@ -63,9 +63,33 @@ BL289–BL290, BL297), architecture, drift and linked logs (BL285–BL286, BL291
 merge into `main` waits for the owner's test** (owner, 2026-12-08); at the merge, the conflicts named in
 [coordinator.md](coordinator.md) (the `fft` branch's StudioTokens filter, `lib/plotter/scene/`) are resolved as it says.
 
-## States at the end of phases 5 and 6
+## States at the end of phases 5, 6 and 7
 
-Moved from [plan.md](plan.md) in step W0 (2026-12-10) to keep it under 40 kB.
+Moved from [plan.md](plan.md) in step W0 (2026-12-10) to keep it under 40 kB; phase 7's in step W6 (2026-12-10).
+
+**State at the end of phase 7** (2026-12-09, P7). The owner's test of phases 5 and 6 asked for R18–R22; every step
+P0–P7 is done on `inl-dnl-2`. **R18**: the theory is a tab, "Analyser · Theory" centred in the title bar (also on a
+phone), a full-width view with its contents, links and "← Back" returning with the focus, the analyser kept as it was
+(D49). **R19**: the pressed panel, headline and fullscreen toggles and the checked view tools read at 5.28 / 5.88 /
+12.93:1 (Light / Dark / HC) instead of 1.20 / 1.30 / 1.28 (D50). **R20**: a right-drag zooms to a box on every chart,
+a left drag in Select on every chart but the Sweep, an axis strip pans its axis (D51). **R21**: the trace inspector,
+the Inspector's Trace section opened from Logs, the legend and Traces ▾: colour from a swatch, picker or hex, width,
+dash, markers, opacity and name per trace, a log's look shared by its charts unless one keeps its own (D52, D53).
+**R22**: "Figure for publication…" with the plotter's presets (shared with the plotter), a preview at the printed
+size, PNG at the preset's DPI, SVG, PDF, a matplotlib script per chart kind that draws the same figure, a ZIP of all
+and Copy Python (D54, D55). The notes' code and the dialog load on first use, so B-JS is 116.6 kB of 120 (D56; 119.0
+at the end of phase 6). A note marker's leader is dashed in its automatic place and solid once dragged, as the FFT and
+the plotter draw it. **Checks at the end**: the whole `npm run ui` 1501 PASS, area `shots` with sheets 11–19 (the
+Theory tab, the trace inspector and the dialog in three themes at 1440, 1024 and 390 in EN and NB) looked at, area
+`contrast` over the new parts, the harness's `npm run check` (with the Python figures run by Python 3.14 and
+matplotlib), `npm test`, `npm run typecheck`, `npm run check:repo` and `npm run verify`. **Waiting for the owner**:
+the five questions of [notes-P0.md](notes-P0.md) §8 (Q1 the tabs with References inside the Theory tab, Q2 the plain
+left drag zooming, Q3 the log's swatch opening its properties, Q4 one publication setup shared with the plotter, Q5
+data inside the script up to 1 MB and the Sweep as its envelope), each with its default taken; whether to push `main`
+(asked, not answered); the Default preset drawing the chart's own size while its fields say 10 in at 300 DPI (P6b-2's
+choice, now said plainly in the dialog). What is left is in the backlog: BL450–BL456 in `docs/backlog/inl-dnl.md`,
+BL457–BL461 in `docs/backlog/inl-dnl-2.md` (BL461, from P7: the shared Height field's cut placeholder, a plotter file).
+
 
 **State at the end of phase 6** (2026-12-09, H3). The owner's R17: a **headline strip** of large figures is the
 stage's first row on every tab and at every width (76 px, 73 on a phone, one swiped row there), each tile a pointer to

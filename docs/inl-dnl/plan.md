@@ -5,7 +5,7 @@
 | Page | `/inl-dnl/main` (`pages/inl-dnl/main.tsx`), built; card on the main page, OG image `public/og/inl-dnl.png` |
 | Branch | `inl-dnl`, from `main` at `b2d0858` (2026-12-07), merged into `main` at `4f313904` (2026-12-09, owner: "fine to merge what we have so far"). Phase 7 on `inl-dnl-2` from that commit. One commit per step, explicit paths, no push |
 | Written | 2026-12-07 by the coordinator (Claude Code) from the owner's request of the same day and a first look at the owner's logs `A0.CSV` and `B0.CSV` ([test-files.md](test-files.md)). Modelled on `docs/plotter/` |
-| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) done 2026-12-09** (V0–V6b, see "State at the end of phase 5" in plan-done.md), then V6c (the one-code charts' selector) and V6d (B-JS back under budget, 114.6 kB) after the owner's test of R1; **phase 6 (the headline strip, R17) done 2026-12-09** (H0–H3, see "State at the end of phase 6" in plan-done.md). Merged into `main` 2026-12-09 after the owner's test; **phase 7 (theory tab, contrast, drag zoom, trace inspector, figure export; R18–R22) done 2026-12-09** on `inl-dnl-2` (P0–P7, see "State at the end of phase 7"); **phase 8 (the studio tools' common layout; R23, R25, R26) started 2026-12-10** with the research W0, steps W1–W6 planned (W3b, W4a–W4d and W5a–W5d added on the way). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
+| Status | L0–L15 and R1 done 2026-12-08 (see "State at the end of the plan"); **phase 5 (studio rework, R13–R16) done 2026-12-09** (V0–V6b, see "State at the end of phase 5" in plan-done.md), then V6c (the one-code charts' selector) and V6d (B-JS back under budget, 114.6 kB) after the owner's test of R1; **phase 6 (the headline strip, R17) done 2026-12-09** (H0–H3, see "State at the end of phase 6" in plan-done.md). Merged into `main` 2026-12-09 after the owner's test; **phase 7 (theory tab, contrast, drag zoom, trace inspector, figure export; R18–R22) done 2026-12-09** on `inl-dnl-2` (P0–P7, see "State at the end of phase 7" in plan-done.md); **phase 8 (the studio tools' common layout; R23, R25, R26) done 2026-12-10** (W0–W6, W3b, W4a–W4d and W5a–W5d added on the way; see "State at the end of phase 8"). Every step's state is in "Phases and status"; details in [milestones.md](milestones.md), each step's results in its `notes-<step>.md` |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R10). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop, the owner may overrule
@@ -168,34 +168,37 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 | W5b | The Traces tab: the shown chart's traces, the toolbar's Traces opening it (page, D60) | Done 2026-12-10: the Traces tab lists the shown chart's traces in the plotter's trace rows (eye with Alt-click solo, mark, name, inspect; a row's press opens the Inspector), following the chart kind, in the new part `traces` (TracesRows.tsx); the toolbar's Traces button (TracesButton.tsx) and the legend's "+ n more" open and focus it (a phone: the Data sheet at Traces); colour through the Inspector; areas plotlooks, plotview, parts, a11y, studio through the tab; whole `npm run ui` 1613 PASS, 0 FAIL; B-JS 114.6 kB ([notes-W5b.md](notes-W5b.md)); BL471 left |
 | W5c | The Data tab's Paste, Example and recent logs, and the focus after a remove (page, BL470, D60) | Done 2026-12-10: Open files, Paste and Example in a row in the Data tab, the recent logs there while nothing is open (RecentLogs per place, `inl-data-mem…` ids); the focus after a remove on the next row (or the one before; a file's on the next file's ⋯), after the last log on Open files; areas remove and memory extended; whole `npm run ui` 1623 PASS, 0 FAIL; B-JS 115.9 kB ([notes-W5c.md](notes-W5c.md)); BL472 left |
 | W5d | One copy of the recent logs with nothing open; files opened again after every log was removed group as if the removed parts were not open (engine and page, BL472) | Done 2026-12-10: the recent logs once on the page, in the Data tab while it is on screen, else in the start area; a remove keeps the other parts held then (`open`), and files opened after it group without its parts under the next free names (D65: the example again gives A (2) and B (2) of two files each); areas remove and memory extended; whole `npm run ui` 1629 PASS, 0 FAIL; B-JS 116.0 kB ([notes-W5d.md](notes-W5d.md)) |
-| W6 | Checks: the whole `npm run ui`, shots of the new layout, contrast, B-JS, `npm run verify`, docs and the state of phase 8 | Planned |
+| W6 | Checks: the whole `npm run ui`, shots of the new layout, contrast, B-JS, `npm run verify`, docs and the state of phase 8 | Done 2026-12-10: sheets 20–32 (ui-shots-w6.mjs; Data, Traces, Results and the Inspector with a log, the pair and a trace, the toolbar, three themes, 1440/1024/390, EN and NB) looked at; area contrast over the new parts (ui-contrast-w6.mjs; text ≥ 4.93:1; BL473 the chosen tab and the field boundaries, the plotter's look); whole `npm run ui` 1630 PASS, 0 FAIL; B-JS 116.1 kB; verify; howto, ux, design, the status note ([notes-W6.md](notes-W6.md)); BL473, BL474 |
 
 **State at the end of the plan** (2026-12-08, R1): moved to [plan-done.md](plan-done.md).
 
-**State at the end of phase 7** (2026-12-09, P7). The owner's test of phases 5 and 6 asked for R18–R22; every step
-P0–P7 is done on `inl-dnl-2`. **R18**: the theory is a tab, "Analyser · Theory" centred in the title bar (also on a
-phone), a full-width view with its contents, links and "← Back" returning with the focus, the analyser kept as it was
-(D49). **R19**: the pressed panel, headline and fullscreen toggles and the checked view tools read at 5.28 / 5.88 /
-12.93:1 (Light / Dark / HC) instead of 1.20 / 1.30 / 1.28 (D50). **R20**: a right-drag zooms to a box on every chart,
-a left drag in Select on every chart but the Sweep, an axis strip pans its axis (D51). **R21**: the trace inspector,
-the Inspector's Trace section opened from Logs, the legend and Traces ▾: colour from a swatch, picker or hex, width,
-dash, markers, opacity and name per trace, a log's look shared by its charts unless one keeps its own (D52, D53).
-**R22**: "Figure for publication…" with the plotter's presets (shared with the plotter), a preview at the printed
-size, PNG at the preset's DPI, SVG, PDF, a matplotlib script per chart kind that draws the same figure, a ZIP of all
-and Copy Python (D54, D55). The notes' code and the dialog load on first use, so B-JS is 116.6 kB of 120 (D56; 119.0
-at the end of phase 6). A note marker's leader is dashed in its automatic place and solid once dragged, as the FFT and
-the plotter draw it. **Checks at the end**: the whole `npm run ui` 1501 PASS, area `shots` with sheets 11–19 (the
-Theory tab, the trace inspector and the dialog in three themes at 1440, 1024 and 390 in EN and NB) looked at, area
-`contrast` over the new parts, the harness's `npm run check` (with the Python figures run by Python 3.14 and
-matplotlib), `npm test`, `npm run typecheck`, `npm run check:repo` and `npm run verify`. **Waiting for the owner**:
-the five questions of [notes-P0.md](notes-P0.md) §8 (Q1 the tabs with References inside the Theory tab, Q2 the plain
-left drag zooming, Q3 the log's swatch opening its properties, Q4 one publication setup shared with the plotter, Q5
-data inside the script up to 1 MB and the Sweep as its envelope), each with its default taken; whether to push `main`
-(asked, not answered); the Default preset drawing the chart's own size while its fields say 10 in at 300 DPI (P6b-2's
-choice, now said plainly in the dialog). What is left is in the backlog: BL450–BL456 in `docs/backlog/inl-dnl.md`,
-BL457–BL461 in `docs/backlog/inl-dnl-2.md` (BL461, from P7: the shared Height field's cut placeholder, a plotter file).
+**State at the end of phase 8** (2026-12-10, W6). The owner's test of phase 7 asked for R23, R25 and R26; every step
+W0–W6 is done on `inl-dnl-2` (W3b, W4a–W4d and W5a–W5d added on the way). **W1** (D57): the view tools (Back,
+Forward, Select, Pan, Zoom box, Notes ▾, Fit, Traces, the chart's export) are one fixed group of the toolbar row on
+every tab, a second line on a phone. **W2** (D58): a press on a log's, the pair's or a trace's row opens it in the
+Inspector. **W3** (D59): the grouping edit `remove`, held until Close all; **W3b** (BL462): the plotter's Undo of
+"Remove file" brings the dataset back. **W4a** (D63): the one shared seam, `InspectorFrame` and `Section`'s title and
+test id. **W4b–W4d** (D61, D62, D64, BL466–BL468): the right panel's tabs Results · Inspector, the Inspector in the
+plotter's frame, rows, `PlSelect` and buttons as the lazy part `inspector`. **W5a–W5d** (D59, D60, D65, BL470,
+BL472): the left panel's tabs Data · Traces, remove by trash, menu or Delete with one undo entry and the focus kept,
+Open files · Paste · Example and the recent logs once on the page, the Traces tab in the plotter's trace rows, and
+files opened after a remove grouped as if the removed parts were not open. **W6**: shots 20–32 of the new layout and
+contrast over its parts. **Checks at the end**: the whole `npm run ui` 1630 PASS, 0 FAIL, area `shots` (sheets 20–32, 301
+checks) looked at, area `contrast` over the new parts (text ≥ 4.93:1), B-JS 116.1 kB of 120 (D64), `npm run verify` (its four timing tests of the plotter, failed once under load, pass alone; check:repo and build:export then run on their own).
+**Plotter files changed in the phase** (`git diff --stat 4f313904..HEAD`): W1's `.on` in
+styles/PlotterToolbar.module.css; W3b's components/Plotter/usePlotterData.ts, usePlotterController.ts,
+usePlotterSession.ts and lib/plotter/heldDatasets.ts (with its test); W4a's components/Plotter/Inspector.tsx,
+inspector/Field.tsx, the new inspector/Frame.tsx and styles/PlotterInspector.module.css; the FFT coordinator was told
+of each. **Waiting for the owner**: their test of phase 8, then pushing `main` and merging `inl-dnl-2` (asked, not
+answered); R24, the "Figure for publication…" dialog, until they say what they want; P0's questions Q1, Q2, Q4 and Q5
+([notes-P0.md](notes-P0.md) §8, defaults taken; Q3 superseded by D58); whether the undo labels in lower case ("remove
+log B", as every other undo label of the page) are fine. notes-W0.md §7's five questions were answered on 2026-12-10
+(yes to all five defaults). What is left from phase 8 is in `docs/backlog/inl-dnl-2.md`: BL463 (free a removed log's
+readings), BL464 (a shared studio kit), BL465 (the plotter's keys without a frame), BL469 (the native selects outside
+the Inspector), BL471 (the Traces tab's notes), and from W6 BL473 (the chosen tab and the field boundaries under 3:1,
+the plotter's shared look) and BL474 (`PlSelect`'s cut value without a title).
 
-**State at the end of phase 6** (2026-12-09, H3) and **of phase 5** (2026-12-09, V6b): moved to [plan-done.md](plan-done.md).
+**State at the end of phase 7** (2026-12-09, P7), **of phase 6** (2026-12-09, H3) and **of phase 5** (2026-12-09, V6b): moved to [plan-done.md](plan-done.md).
 
 ## How a step is run
 

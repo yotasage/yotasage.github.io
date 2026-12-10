@@ -84,11 +84,20 @@ cannot leave: every automatic choice has a visible way back to automatic, and un
   click on its swatch opens the plotter's `ColorSwatchPicker` as a popover at the entry (a colour shows at once and is
   one undo entry once the picking pauses for 350 ms or the picker closes), a drag of 4 px or more moves the legend. A
   press on the legend is never the tools' (no pick, pan or box). Bits, Averaging, Noise and the comparison charts no
-  longer draw a legend of their own on the page (their builders still do by default). **Traces ▾** in the strip
-  (`inl-chart-traces`, after the view buttons) is the keyboard's way: a check box and a colour button per trace of the
-  chart shown, its own colour again, Default looks and Legend back in the corner. Show ▾'s ±0.5 LSB, ±1 LSB and
+  longer draw a legend of their own on the page (their builders still do by default). The left panel's **Traces**
+  tab (W5b, D60; opened by the toolbar's Traces button `inl-chart-traces` and the legend's "+ n more") is the
+  keyboard's way: the plotter's trace rows for the chart shown (eye with Alt-click solo, the row marked while its trace
+  is in the Inspector, name, the pen opening the Inspector), Default looks and Legend back in the corner. Show ▾'s ±0.5 LSB, ±1 LSB and
   polynomials are traces too: unticking hides them (still listed), ticking asks for them and shows them. Every change
   is an entry of the page's one undo stack ("hide B", "colour of B", "move legend").
+- **The left panel** (W5a–W5d, D59, D60, D65): tabs **Data · Traces** (arrows, Home, End; the tab kept). Data holds
+  Open files (the accent button while nothing is open), Paste and Example in one row, the recent logs while nothing is
+  open (once on the page: here while the tab is on screen, else in the start area), the pair block and the log cards.
+  **Remove** a log or a file by the card's trash, "Remove log" / "Remove file" in a ⋯ menu or Delete on the focused
+  row: one undo entry ("remove log B"), the status line saying what went and that Ctrl+Z brings it back; Undo gives the
+  same logs, pair, clocks, selections and headline back. The focus goes to the next row (else the one before), after
+  the last log to Open files. A removed part stays in memory until Close all; files opened after a remove group as if
+  the removed parts were not open and take the next free names (D65: the example again gives A (2) and B (2)).
 - **The trace inspector** (P5b, D52, D53; W4b-1, D61: in the right panel's Inspector tab, which every opening shows, with the head "Log · A", "Pair · A − B" or "Trace · …" and × back to "Analysis"): the Inspector gets a section **Trace** at its top ("Trace · A",
   "Trace · INL (INL chart)"), closable with ×, opened by a press on a log's box in Logs (W2, D58, as the plotter's trace
   rows: the name, the card's empty space or its colour mark, which is a plain mark dimmed while the log's trace is hidden;

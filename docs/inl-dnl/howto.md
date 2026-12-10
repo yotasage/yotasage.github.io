@@ -20,7 +20,7 @@ stepped tests.
    another are joined into one log.
 2. When two logs look like the P and N sides of one DAC, the tool suggests the pair. Accept it to see the differential
    P − N; the meters' clocks are lined up for you. The Sweep tab then shows A − B reading by reading over the whole
-   time; click A, B or (A + B)/2 in its legend, or tick them in **Traces ▾**, to see them too.
+   time; click A, B or (A + B)/2 in its legend, or show them in the **Traces** tab, to see them too.
 3. Read the result in the **Results** rail on the right (largest |INL| and |DNL| with their codes and error bars,
    missing codes, monotonic or not, offset and gain error, LSB) and on the charts in the middle: the strip above them
    has Transfer, INL, DNL, the DNL histogram and, under **More ▾**, the rest.
@@ -57,23 +57,23 @@ the middle. On the Sweep, Fit is the way back to the whole time. On a phone, two
 strip's buttons sit in a row under its tabs. Exported figures show the chart as you see it; the report always shows the whole chart.
 
 Every chart has a legend in a corner with little data. Click a name to hide or show that trace (a hidden one stays in
-the legend, faded), click its colour to pick another, and drag the legend where you like it. **Traces ▾** (the layers button at
-the right of the strip) does the same with check boxes and colour buttons, and puts the defaults back. Ctrl+Z undoes each change.
+the legend, faded), click its colour to pick another, and drag the legend where you like it. The **Traces** tab (the
+layers button in the toolbar opens it) does the same with an eye per trace, and puts the defaults back. Ctrl+Z undoes each change.
 A legend with many traces (many runs, say) keeps to half the chart and ends in "+ n more in Traces", which opens
-Traces ▾ with all of them. The readout under the pointer steps below the legend rather than covering it.
+the Traces tab with all of them. The readout under the pointer steps below the legend rather than covering it.
 Hidden traces, colours and the legend's place are kept in this browser for each kind of chart, saved in a session file
 (with the zoom), and the settings link carries the hidden traces and colours.
 
-To change more than the colour, open the trace's properties: click a log's colour square in **Logs**, double-click a
-name in a legend, choose **More…** under a legend's colour picker, or **⋯** (Properties…) on a row of Traces ▾. The
-**Trace** section at the top of the left panel then shows what that trace draws: its colour (a swatch, the colour
+To change more than the colour, open the trace's properties: press a log's row in the **Data** tab, double-click a
+name in a legend, choose **More…** under a legend's colour picker, or the pen on a row of the **Traces** tab. The
+**Trace** section at the top of the **Inspector** then shows what that trace draws: its colour (a swatch, the colour
 picker or a typed hex code such as #ff00ff), line width and style, markers and their size, opacity, the name in the
 legend, whether this chart shows it, and **Reset this trace**. A log's trace is the log's look in every chart that draws
 it (the Sweep, the Logs comparison and Noise); opened from one of those charts you can choose **Only in this chart**
 instead. Each change is one step of Ctrl+Z; the looks are kept in this browser and saved in a session file (the
-settings link keeps only hidden traces and colours). On a phone the section opens in the Setup sheet.
+settings link keeps only hidden traces and colours). On a phone the section opens in the Inspector sheet.
 
-You can write on the INL, DNL and Transfer charts and on the Sweep. **Notes ▾** in the strip holds three tools, also on keys. **T** (text) and a click place a note,
+You can write on the INL, DNL and Transfer charts and on the Sweep. **Notes ▾** in the toolbar holds three tools, also on keys. **T** (text) and a click place a note,
 **A** and a drag draw an arrow from its tail to its tip, and **M** and a click pin a marker to a code: it shows the
 code and its value and follows that code when a setting changes the values. A marker's label sits beside it on a
 dashed line; drag the label anywhere and the line turns solid, so you can tell a placed label from one put there
@@ -81,13 +81,37 @@ for you. Click a note to select it: drag it, double-click
 to change its text, or use the small box under it for colour, size and Delete (or press Delete). Ctrl+Z undoes each
 step. Notes are saved in a session file and drawn in exported figures and in the report.
 
+## The panels and the toolbar
+
+The analyser is laid out like the site's plotter and FFT tool: data on the left, the chart in the middle, results and
+settings on the right, tables at the bottom.
+
+- **Toolbar** (the row under the title bar): File ▾ and Export ▾, then the view tools of the chart that shows, always in
+  the same place (Back and Forward, Select, Pan, Zoom box, Notes ▾, Fit, Traces and the chart's own export), then
+  "Showing" with the source, and at the right end Undo, Redo, help and the buttons that show or hide the two panels. On
+  a phone the view tools have a second line of their own.
+- **Left panel, tab Data**: Open files, Paste text and Try an example; the suggested pair with its clock chip; each log
+  with its files. With nothing open it also lists the logs you opened before ("Continue where you left off").
+  **Removing**: the trash button on a log, "Remove log" or "Remove file" in a ⋯ menu, or Delete on a selected row takes
+  a log or one file away. One Ctrl+Z (or Undo) brings it back exactly as it was, and the status line says so. Files
+  you open after removing every log are grouped as if the removed ones had never been open.
+- **Left panel, tab Traces**: the traces of the chart that shows. The eye hides or shows a trace (Alt-click shows only
+  that one, again shows them all); the pen opens its look in the Inspector. The toolbar's Traces button and the
+  legend's "+ n more" open this tab.
+- **Right panel, tab Results**: the rail of figures for the shown source and "What stands out".
+- **Right panel, tab Inspector**: the settings of what you pressed. A press on a log, the pair or a trace row opens
+  it here ("Log · A", "Pair · A − B", "Trace · INL"); its colour, line and markers, then the steps, levels and codes,
+  the line, the drift model and Advanced. × goes back to the analysis-wide settings.
+- **Phone**: the bar at the bottom opens Data, Results, Inspector and the tables as sheets.
+
 ## Changing what the tool found
 
 Everything the tool picks on its own is a default you can change, with undo (Ctrl+Z) and a way back to "Automatic".
 
 - **Sweep tab**: choose the time range, leave out stretches, or let flagged readings back in.
-- **Logs & Setup** (left): the settings of each stage (steps, settling, levels, runs, codes, the line), the ideal line
-  (bits and full scale), INL and DNL limits, the drift model and linked logs, and for an ADC log the test it holds.
+- **Inspector** (right; a press on a log or the pair opens it): the settings of each stage (steps, settling, levels,
+  runs, codes, the line), the ideal line (bits and full scale), INL and DNL limits, the drift model and linked logs, and
+  for an ADC log the test it holds.
 - **Dock** (bottom): the tables of visits, runs and codes, where you can leave out, split or merge a visit and choose
   the runs that count, and the Notes tab with the warnings; "What stands out" in plain sentences is in the rail.
 

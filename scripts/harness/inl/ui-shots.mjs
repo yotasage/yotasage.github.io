@@ -10,12 +10,14 @@
 // and its meter view, in Light, Dark and High Contrast at 1440×900 (the meter view also on a phone in Dark). P7 adds
 // sheets 11–19: the Theory tab, the trace inspector (opened on the INL trace from the Traces tab) and the dialog "Figure for
 // publication…" (from Export ▾), each in Light, Dark and High Contrast at 1440×900, 1024×768 and 390×844 in English
-// and Norwegian (one context per theme, size and language, the three views in turn: 54 shots).
+// and Norwegian (one context per theme, size and language, the three views in turn: 54 shots). W6 adds sheets 20 on
+// (ui-shots-w6.mjs): phase 8's layout, the left panel's Data and Traces tabs, the right panel's Results and Inspector.
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { stripReach } from './ui-studio-narrow.mjs';
 import { closeTheory, openTheory } from './ui-theory.mjs';
 import { closePops, openCz, setLimit, until } from './ui-headedit.mjs';
 import { look, meterOn } from './ui-headmeter.mjs';
+import { w6Shots } from './ui-shots-w6.mjs';
 
 const THEMES = ['light', 'dark', 'hc'];
 const LANGS = ['en', 'nb'];
@@ -28,7 +30,7 @@ const SIZES = [
 const THEME_NAME = { light: 'Light', dark: 'Dark', hc: 'High Contrast' };
 
 /** A fresh context in `theme` and `lang` (set in localStorage before the page's own scripts run). */
-async function openAs(h, browser, base, { w, h: ht }, theme, lang) {
+export async function openAs(h, browser, base, { w, h: ht }, theme, lang) {
   const context = await browser.newContext({ viewport: { width: w, height: ht } });
   await context.addInitScript(([th, lg]) => {
     try {
@@ -48,7 +50,7 @@ async function openAs(h, browser, base, { w, h: ht }, theme, lang) {
 }
 
 /** The owner's pair (or the example) opened, accepted and the INL tab shown. */
-async function openPair(h, page, files) {
+export async function openPair(h, page, files) {
   if (files) await h.dropFiles(page, files);
   else await page.evaluate(() => document.querySelector('[data-testid=inl-start-example]').click());
   await h.waitSummary(page, { logs: 2 });
@@ -59,7 +61,7 @@ async function openPair(h, page, files) {
   await settle(page);
 }
 
-async function settle(page, ms = 350) {
+export async function settle(page, ms = 350) {
   await page.mouse.move(2, 2);
   await page.evaluate(() => document.fonts?.ready);
   await page.waitForTimeout(ms);
@@ -141,10 +143,10 @@ async function shoot(h, page, label, { r14 = false, strip = true } = {}) {
 }
 
 /** A contact sheet of `shots` in `cols` columns, at most 1600 px wide, written to out/v6b-sheet-<n>.png. */
-async function sheet(browser, h, n, title, shots, cols) {
+export async function sheet(browser, h, n, title, shots, cols, max = 1600) {
   const gap = 12;
   const natural = Math.max(...shots.map((s) => s.w));
-  const cell = Math.min(natural, Math.floor((1600 - gap * (cols + 1)) / cols));
+  const cell = Math.min(natural, Math.floor((max - gap * (cols + 1)) / cols));
   const width = cell * cols + gap * (cols + 1);
   const cells = shots
     .map((s) => `<figure><img src="data:image/png;base64,${s.png.toString('base64')}" style="width:${Math.min(s.w, cell)}px"><figcaption><b>${s.label}</b> · ${s.facts}</figcaption></figure>`)
@@ -173,6 +175,8 @@ export async function areaShots(browser, base, flags, h) {
   if (!owner) console.log(`NOTE shots: ${a0p} or ${b0p} not found, the example is used`);
   const files = owner ? [{ name: 'A0.CSV', b64: readFileSync(a0p).toString('base64') }, { name: 'B0.CSV', b64: readFileSync(b0p).toString('base64') }] : null;
   const src = owner ? 'owner A0/B0' : 'example';
+  // W6: only phase 8's sheets (20 on) with --w6.
+  if (process.argv.includes('--w6')) return w6Shots(browser, base, h, files, src);
 
   let n = 0;
   const all = [];
@@ -373,4 +377,5 @@ async function p7Shots(browser, base, h, files, src, n0) {
   }
   let n = n0;
   for (const [v, what] of views) for (const s of sizes) await sheet(browser, h, ++n, `P7 ${what}, ${src}, ${s.w}×${s.h}`, got[`${v}${s.w}`], s.w < 600 ? 3 : 2);
+  await w6Shots(browser, base, h, files, src);
 }

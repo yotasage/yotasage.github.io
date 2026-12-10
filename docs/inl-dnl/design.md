@@ -44,8 +44,12 @@ Dark, High Contrast) and language choice (EN/NB) and the site rules (PageHead, h
 +--------------------------------------------------------------------------------+
 ```
 
-- **Data, left** (`inl-left`; W4b-1, D61, D62): the pair, the logs with their parts, colours and clock chip (W5a adds
-  the tabs Data · Traces). 280 px from 1440, 260 below; between 1024 and 1279 px it is closed and opens over the stage.
+- **Data, left** (`inl-left`; W4b-1, D61, D62; W5a–W5d, D60): the tabs **Data · Traces** in the right panel's tab look
+  (a well with the chosen tab raised). Data: the head "Logs", the row Open files · Paste text · Try an example (the
+  plotter's buttons; Open files the accent one while nothing is open), the pair block, the log cards with their parts,
+  colours, clock chip, trash and ⋯ in the toolbar's button look; with nothing open "No logs open yet." and the recent
+  logs without the start area's card look. Traces: the plotter's trace rows (`.traceRow`, compact; the marked row
+  `.traceRowSelected`), its hint, Default looks and Legend back in the corner. 280 px from 1440, 260 below; between 1024 and 1279 px it is closed and opens over the stage.
 - **Right panel** (`inl-results`; W4b-1, D61, D62): tabs **Results · Inspector** in its head, the plotter's panel tabs
   (Plotter.module.css `.sidebarTabs`: a well with the chosen tab raised), Results first and shown on a first visit, the
   tab kept in `inl.layout.v3`; 300 px from 1440 (240–420), 280 below; in the grid from 1024 px, over the stage below.
@@ -152,3 +156,9 @@ stay on this device"), a progress card with file name, bytes and Cancel while re
 no spinner without a number; motion only as the plotter's tokens allow, none with reduced motion; the plotter's icon
 set and one stroke weight. Tiles and chips state facts (monotonic yes/no, codes never visited), never a judgement of
 the device.
+
+**Contrast in phase 8** (W6, area `contrast`): every text and icon of the panels' tabs, the Data and Traces tabs and
+the Inspector is 4.5:1 or more in Light, Dark and High Contrast (lowest in notes-W6.md); the marked trace row is told
+from the list at 3:1 or more. Two parts of the plotter's shared look are under 3:1 and wait for a fix in the plotter's
+files for all three studio tools (BL473): the chosen panel tab (a raised tab in its well; its text is bold) in every
+theme, and the fields' and choices' boundaries in Light and Dark.

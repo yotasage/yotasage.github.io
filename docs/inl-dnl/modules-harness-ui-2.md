@@ -27,3 +27,21 @@ browser area's file of `npm run ui`, in the order ui.mjs runs them, from ui-adc.
   moving when the line goes end-point → best fit, the session file's `plots.notes` per chart key read back in a fresh
   browser (one undo takes them out), no notes in the link, and an orphaned marker (code 999999) named under the chart
   and deleted from there. Screenshots `out/v5b-inl-notes.png` (the marker's popover open) and `v5b-sweep-notes.png`.
+- [ui-shots-w6.mjs](../../scripts/harness/inl/ui-shots-w6.mjs) (W6; area `shots` after the P7 sheets, or alone with
+  `npm run ui -- --area shots --w6`, about 4 minutes; `w6Shots`, with ui-shots.mjs' exported `openAs`, `openPair`,
+  `settle` and `sheet`, which takes a width limit): phase 8's layout on the owner's A0/B0 (the example when absent) in
+  Light, Dark and HC at 1440, 1024 and 390 in EN and NB: the toolbar, the Data tab with the logs, the Traces tab, the
+  Results tab, the Inspector with a log, the pair and the INL trace (a row's press, D58), and the Data tab with nothing
+  open (every log removed by its trash). A desktop view is the panel cropped at 1:1 to its content, a phone the screen
+  with its sheet open. Checks no sideways overflow, the panel inside the screen and each opening; prints as NOTEs text
+  cut in its box and text over text (own-text boxes crossing by 40 % of the lower one, closed `<details>` left out
+  through `checkVisibility`). Sheets `out/v6b-sheet-20.png`–`32.png` at most 1400 px wide: per desktop width and
+  language the left panel (3 views × 3 themes) and the right (4 × 3), all toolbars, the phone's Data and right sheets
+  per language.
+- [ui-contrast-w6.mjs](../../scripts/harness/inl/ui-contrast-w6.mjs) (W6; called by ui-contrast.mjs per theme, last,
+  `layoutContrast`): the left and right panels' tabs (chosen and not, hovered), the Data tab (every text, button, the
+  log's trash and ⋯ at rest, row hovered and hovered), the Traces tab (eyes on, one off and its name, the marked row
+  told from the list), the Inspector with a trace, a log and the pair (every text, field and PlSelect; a field's or
+  choice's boundary as an `edge` row), and the Data tab with nothing open. ui-contrast.mjs prints the lowest W6 ratios
+  per theme and leaves the chosen tab (every theme) and the Light and Dark boundaries out of the failure as BL473,
+  printed as a NOTE.
