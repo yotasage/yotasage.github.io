@@ -242,3 +242,10 @@ narrowed on fft (type only).
   fftCommands.ts through `runKey` and an `FftCommandPage` context (never import components/Fft there: it split the first
   load). npm test 1182, check 488 PASS 1 XFAIL (coordinator rerun), ui whole 592 PASS 0 FAIL, verify passed, B-JS
   247.6 kB; ~275k tokens. **X2b done.** Next X2c.
+- 2026-12-10: **X2c-1** done (`8f0c57e5`, [notes-X2c-1.md](notes-X2c-1.md)): the pending link (its `#s=` text under its
+  own key `ys.fft.link.v1`, decoded again on read), applied with the matching file's open as one entry, 'name' noted
+  with "anyway", `data.src` (pasted/received) added to link v3, `chosenKeys` in lib/fft/state/linkPending.ts.
+  **Done-when "same file → same numbers": (a) and (b) PASS** (Results, strip and Cursors text equal). npm test 1190 (8
+  new), check 488 PASS 1 XFAIL, ui whole 603 PASS 1 FAIL (a11y start-recent waited > 10 s for a stored thumbnail under
+  load; the agent's a11y rerun 68 PASS; the coordinator's a11y + link rerun 80 PASS 0 FAIL), verify passed on its second
+  run (a timing test under load), B-JS 249.2 kB; ~224k tokens.
