@@ -376,3 +376,9 @@ spectrum's Y label leaves out its parenthetical.
   `mdText`, check group `report` (A-EXPORT on 33 fixtures × EN and NB plus a hostile name, read back by format; 34 LaTeX
   documents compile). **Coordinator at 15 % CPU:** npm test 1229 pass, check 713 PASS 0 FAIL **0 XFAIL**. ~256k tokens.
   Next **E2b**.
+- 2026-12-10: **E2b** done (`b0454198`, [notes-E2b.md](notes-E2b.md)): lib/fft/export/reportLayout.ts, reportPdf.ts
+  (A4/Letter, the plotter's display-list PDF with the figure's page placed, STIX Two), reportHtml.ts (CSP meta, no
+  script, inline SVG), words fftReport*.ts; A-EXPORT reads the PDF and HTML on 66 rows; one page at A4 and Letter; the
+  2^20-point report 13 ms warm (250 ms cold). The figures of merit are one four-column table. BL338 (conventions in
+  words in the report), BL339 (the HTML's print on one page: **taken into E2c-2**). **Coordinator at 12 % CPU:** npm
+  test 1235 pass, check 788 PASS 0 FAIL 0 XFAIL. ~287k tokens. docs/BACKLOG.md's fft next id **BL340**. Next **E2c-1**.

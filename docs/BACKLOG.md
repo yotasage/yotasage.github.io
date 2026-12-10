@@ -1,6 +1,6 @@
 # Backlog
 
-Wanted, not scheduled, for every tool on the site. Ids `BL<n>`, never reused (**next free: BL238**; while the FFT plan runs beside the INL & DNL analyser on its own branch (owner, 2026-12-07), the FFT plan takes ids from the block BL300–BL399, next BL338, and the INL & DNL analyser's branch BL238–BL299 and then BL400–BL499, so the two branches never take the same id). When a row is
+Wanted, not scheduled, for every tool on the site. Ids `BL<n>`, never reused (**next free: BL238**; while the FFT plan runs beside the INL & DNL analyser on its own branch (owner, 2026-12-07), the FFT plan takes ids from the block BL300–BL399, next BL340, and the INL & DNL analyser's branch BL238–BL299 and then BL400–BL499, so the two branches never take the same id). When a row is
 scheduled it moves into the tool's plan (for the PCB viewer: [pcb-viewer/plan.md](pcb-viewer/plan.md); for the resistor
 lookup: [resistor/plan.md](resistor/plan.md); for the Smith chart: [smith-chart/plan.md](smith-chart/plan.md); for the
 EM simulation: [em-sim/plan.md](em-sim/plan.md); for the Python playground: [python/plan.md](python/plan.md); for the
