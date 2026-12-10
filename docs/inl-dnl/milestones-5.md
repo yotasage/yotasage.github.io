@@ -68,8 +68,13 @@ The owner's rule that the studio tools work as one (CLAUDE.md, 2026-12-10) and t
 stays with INL): in the plotter, Undo of "Remove file …" brings the trace rows back but not the dataset, because
 `handleRemoveDataset` (components/Plotter/usePlotterData.ts) drops it with `setDatasets` outside the history. Keep a
 removed dataset until its entry leaves the history (as W3 keeps a removed log's parts until Close all) and bring it
-back with Undo, removed again with Redo; the plotter's DOM, words and test ids unchanged; only the plotter's data and
-history files change (fft has changed none of them since b2d0858).
+back with Undo, removed again with Redo; the plotter's DOM, words and test ids unchanged; the fix is made in
+usePlotterData.ts (fft has changed neither it nor lib/plotter/history.ts since b2d0858). **FFT's condition (-28,
+2026-12-10):** fft's whole undo is built on lib/plotter/history.ts (lib/fft/state/history.ts re-exports
+createUndoStack, pushEdit, undoEdit, redoEdit, undoLabel, redoLabel, sameData, the gesture functions and the types
+HistoryLabel, UndoEntry, UndoStack); adding to it (an optional field, a new function such as a hook when an entry
+leaves the stack) is fine, changing those names' signatures or the stack's behaviour (when entries drop, the size cap,
+gesture merging) is not without the FFT coordinator's word first.
 **Done when** a check in the plotter's harness (scripts/harness/plotter/) shows on the first example: 3 datasets,
 remove one, Undo gives 3 datasets with their trace rows drawing data, Redo gives 2, Undo again 3, a removed file's
 dataset freed once its entry falls off the history; the plotter's data, shell, a11y and autosave areas pass;
