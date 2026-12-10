@@ -28,7 +28,9 @@ next step. The owner's dev server on 3000 is up (it restarted itself once during
 - **Taken over by `yotasage-github-io-9b`** (2026-12-10, 08:3x): state confirmed at `8713d7dd`; W5d written into
   milestones-5.md and plan.md (`1202bdee`: one copy of the recent logs, in the Data tab when it is on screen, else in
   the start area; BL472 fixed in logs.ts) and briefed (120k); watchdog `7,37 * * * *` set; -49 told that W4d–W5c
-  changed no plotter file.
+  changed no plotter file. **FFT's coordinator is `yotasage-github-io-28` again** (from -49 at fft `003c03fc`; -49
+  forwarded our update): send FFT matters there. New seam on fft: X2d-1 (`9f92aaea`) imports
+  `styles/PlotterClock.module.css` unchanged for its chips: tell -28 before changing that file.
 
 **2026-12-10, morning: hand-over from `yotasage-github-io-9b` to `yotasage-github-io-77`** (the owner's word: -9b
 hands over before its context reaches 250k). Branch `inl-dnl-2` at `5d0780c4` plus this note; tree clean but for
