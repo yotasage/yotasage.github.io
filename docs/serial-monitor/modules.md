@@ -121,6 +121,10 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   `RegexCaptureSpec`; [stepsRun.ts](../../lib/serial/logger/stepsRun.ts) (6 kB): `runSteps` → `StepRun` (value, span,
   each step's part); test `steps.test.ts` (known lines, compiled regex = runSteps on 4000 generated lines per step
   kind, checks, words).
+- V1b ([notes-V1b.md](notes-V1b.md), D540–D557): [template.ts](../../lib/serial/logger/template.ts) (3 kB):
+  `parseTemplate`, `writeTemplate`, `templateNames`, `escapeTemplate`, `renameInTemplate`, `TEMPLATE_FIELDS`; logger.ts
+  gains `LoggerSpec.template` (a text row from a template, D542) and `when: 'all'` (D543); capture.ts the types
+  `ValuesCaptureSpec.as`/`units`, applied by mods.ts (D545). Test `template.test.ts`.
 - [throttle.ts](../../lib/serial/logger/throttle.ts) (3.5 kB): `ThrottleSpec` (every, onChange, nth), `Throttle`
   (`pass`, `reset`, `held`), `throttleActive` (D41).
 - [gate.ts](../../lib/serial/logger/gate.ts) (3.9 kB): `StartSpec`, `StopSpec`, `Gate` (`arm`, `startLine`, `begin`,
@@ -227,6 +231,15 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
 - `lib/serial/page/tiles.ts`: values-strip tiles, exact decimal and SI formatting, window and running statistics, sparkline, rate (D105). U2a: `tilesForCapture` takes the captures list.
 - `lib/serial/page/loggerCheck.ts`: a logger spec from outside, checked and rebuilt (D106). U2a: `captures` (`MAX_CAPTURES` 16) or the old `capture`, `keepLast`. V1a: unchanged; a spec's `read` and `mods` are dropped (D532).
 - `lib/serial/page/explain.ts` (V1a, D528): `explainRegex(source)` → `ExplainPiece[]` (on lib/regex/parser.ts), `pieceText`; loaded on first use with its words (`lib/ui/i18n/serialCapture.ts` + Nb, registered by `lib/ui/i18nRegister/serialCapture.ts`); test `explain.test.ts` (F5's pieces, both languages, step words).
+- V1b, the captures list and its model (D540–D557, API in [notes-V1b.md](notes-V1b.md); not on the first load):
+  `lib/serial/page/captureList.ts` (types `ListCapture`, `ModelParts`, `valuesOf`, `regexColumns`, `watchName`,
+  `tileSourceOf`, `usedBy`); `captureCheck.ts` (`checkListCapture`, `checkCaptureList`, `readCaptures`/`writeCaptures`,
+  `uniqueValueName`, `renameValue`); `capturePlan.ts` (`planCaptures` → loggers' inline captures and a hidden watch
+  per port, `plannedSpec`, `pickCaptures`); `captureMigrate.ts` (`migrate`: old loggers and tiles to the list, values
+  and port tiles, D506); `loggerValues.ts` (`checkLoggerValues`, `readLoggerEntries`/`writeLoggerEntries`);
+  `portTiles.ts` (`checkPortTile`, `checkAnyTiles`, `portTile`, `moveTile`, `tileWaitsFor`). Types: tiles.ts
+  `PortTileSpec`, `StripTileSpec`, `TileLook`; loggers.ts `LoggerEntry.values`/`headers`. Tests
+  `captureModel.test.ts`, `captureMigrate.test.ts` (old forms write the same bytes).
 - `lib/serial/page/session.ts`: the session file `.serial.json`, its checked reader (D107).
 - `lib/serial/page/link.ts`: settings in a link `#cfg=…` (D108).
 - `lib/serial/page/undo.ts`: the undo history and the settings hub's plug (D109).

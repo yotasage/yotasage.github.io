@@ -2,7 +2,8 @@
 // through four loggers (raw, text rotated at midnight, the temperature CSV, filtered JSON lines), and B-RATE-LOG's
 // cost: the fire hose's lines (B-RATE's stream) through four loggers (raw, text, CSV with 3 captures, filtered JSON
 // lines), measured against the same stream without loggers. V1a: captures built of steps against the same capture
-// written by hand, and the cost of modifiers. Prints one row per measurement and, last,
+// written by hand, and the cost of modifiers. V1b: a logger of ten values planned from the captures list on the fire
+// hose, as CSV and as a text template. Prints one row per measurement and, last,
 // `BENCH <json>` for check.mjs.
 //
 // usage: node bench-loggers.mjs [folder of compiled lib/serial]
@@ -146,6 +147,64 @@ const row = (name, ok, detail) => {
   const [p] = cost(plain, labLines, 20);
   const [m] = cost(modded, labLines, 20);
   row('steps: modifiers (× 1.8 + 32, 1 decimal) on the lab board', null, `${m.toFixed(0)} ns a line with modifiers vs ${p.toFixed(0)} ns without (a capture without modifiers is not wrapped: the loop it ran before V1a)`);
+}
+
+// --- V1b: a logger of ten values (captures built of steps, planned from the list) on the fire hose (D501, D554) ------
+{
+  const { planCaptures } = require('./page/capturePlan.js');
+  const { compileSteps } = require('./logger/stepsCompile.js');
+  const LINES = 150_000;
+  const enc = new TextEncoder();
+  const chunks = [];
+  for (let n = 0; n < LINES; n += 150) {
+    let s = '';
+    for (let k = n; k < n + 150; k++) s += `${fireHoseLine(k)}\n`;
+    chunks.push(enc.encode(s));
+  }
+  const steps = [
+    ['seq', [{ kind: 'word', n: 1 }, { kind: 'read', as: 'integer' }]],
+    ['tail', [{ kind: 'word', n: 2 }]],
+    ['num', [{ kind: 'number', n: 1 }]],
+    ['rest', [{ kind: 'after', text: ' ' }]],
+    ['digits', [{ kind: 'before', text: ' ' }, { kind: 'read', as: 'digits', digits: 10 }]],
+    ['f1', [{ kind: 'field', n: 1, sep: ' ' }, { kind: 'read', as: 'integer' }]],
+    ['f2', [{ kind: 'field', n: 2, sep: ' ' }]],
+    ['zero', [{ kind: 'startsWith', text: '0' }, { kind: 'word', n: 1 }]],
+    ['anyA', [{ kind: 'contains', text: 'a', ignoreCase: true }, { kind: 'word', n: 2 }]],
+    ['nohash', [{ kind: 'notContains', text: '#' }, { kind: 'number', n: 1 }]],
+  ];
+  const list = steps.map(([name, st], i) => ({ id: `c${i + 1}`, kind: 'steps', steps: st, name }));
+  const values = steps.map(([name]) => name);
+  const base = { port: 'p', portName: 'p', on: true, colour: '#000000', dest: 'browser' };
+  const plan = planCaptures(list, [
+    { ...base, id: 'l1', spec: { name: 'ten', format: 'csv' }, values },
+    { ...base, id: 'l2', spec: { name: 'tentext', format: 'text', template: `{time} ${values.map((v) => `{${v}}`).join(' ')}` }, values },
+  ], [], compileSteps);
+  const run = (specs) => {
+    const rig = new Rig();
+    rig.now = BASE;
+    for (const sp of specs) rig.set.add(sp);
+    const t = performance.now();
+    for (let k = 0; k < chunks.length; k++) rig.push(chunks[k], BASE + k * 10);
+    rig.set.stopAll();
+    return [performance.now() - t, rig.set.loggers.map((l) => [l.records, l.state])];
+  };
+  const [csv, text] = plan.entries.map((e) => e.spec);
+  const plainText = { name: 'whole', format: 'text' };
+  run([csv]);
+  let best = { none: Infinity, csv: Infinity, text: Infinity, whole: Infinity };
+  let recs = [];
+  for (let k = 0; k < 3; k++) {
+    best.none = Math.min(best.none, run([])[0]);
+    const c = run([csv]);
+    if (c[0] < best.csv) [best.csv, recs] = [c[0], c[1]];
+    best.text = Math.min(best.text, run([text])[0]);
+    best.whole = Math.min(best.whole, run([plainText])[0]);
+  }
+  const rate = (ms) => LINES / (Math.max(ms - best.none, 1e-3) / 1000);
+  const complete = recs.length === 1 && recs[0][0] === LINES && recs[0][1] === 'stopped';
+  row('V1b: ten values (steps) on the fire hose, CSV', rate(best.csv) >= 45_000 && complete, `${(rate(best.csv) / 1000).toFixed(0)} k lines/s through the logger alone (${((best.csv - best.none) * 1000 / LINES).toFixed(2)} µs a line, ${plan.entries[0].spec.captures.length} captures); records ${recs.map((r) => r[0]).join('/')} of ${LINES}; = ${(rate(best.csv) / 15_000).toFixed(1)}× B-RATE's 15 000 lines/s (budget ≥ 3×, no line lost)`);
+  row('V1b: the same ten values as a text template', rate(best.text) >= 45_000, `${(rate(best.text) / 1000).toFixed(0)} k lines/s (${((best.text - best.none) * 1000 / LINES).toFixed(2)} µs a line); a whole-line text logger ${(Math.max(best.whole - best.none, 0) * 1000 / LINES).toFixed(2)} µs a line (budget ≥ 3× B-RATE)`);
 }
 
 console.log(`BENCH ${JSON.stringify(rows)}`);

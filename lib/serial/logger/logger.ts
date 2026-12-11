@@ -15,6 +15,7 @@ import { Gate, NOT_LINE, WITH_LINE, GO_ON, type StartSpec, type StopSpec } from 
 import { fileName, Rotation, type RotateSpec } from './rotate';
 import { Rule, type RuleSpec } from './rule';
 import type { CloseReason, LogFile, LogSink } from './sink';
+import { parseTemplate } from './template';
 import { Throttle, throttleActive, type ThrottleSpec } from './throttle';
 
 export interface LoggerSpec {
@@ -35,6 +36,16 @@ export interface LoggerSpec {
    * source when the rule names several, then the captures (or the line when there are none).
    */
   columns?: readonly string[];
+  /**
+   * V1b (D504, D542): a text logger's row from a template (template.ts: `{time}  T1 = {temp} °C`) instead of the whole
+   * line; `{name}` is a capture column or `time`, `port`, `line`, `deviceTime`. Only for the text format.
+   */
+  template?: string;
+  /**
+   * V1b (D505, D543): `all`: a row only when the line gives every capture column (a non-empty value from this line;
+   * "Keep the last value" does not count). Absent: any of them, as before.
+   */
+  when?: 'all';
   throttle?: ThrottleSpec;
   /** Default: now. */
   start?: StartSpec;
@@ -171,6 +182,12 @@ export class Logger {
   private readonly sent: boolean;
   private readonly clockLine: boolean;
   private readonly eol: string;
+  /** V1b: the "all of them" rule (D543). */
+  private readonly all: boolean;
+  /** V1b: a text template's texts around its parts (`tplLit[k]` before part k, one more at the end), and each part's
+   * capture column or special column (D542); null: the whole line. */
+  private readonly tplLit: string[] | null = null;
+  private readonly tplCols: Int32Array | null = null;
   private cols: Int32Array | null = null;
   private colKeys: string[] = [];
   private headerDue = false;
@@ -187,7 +204,8 @@ export class Logger {
   ) {
     this.format = spec.format;
     this.rule = new Rule(spec.rule);
-    this.capture = spec.format !== 'raw' ? createCaptures(capturesOf(spec), spec.keepLast === true) : null;
+    this.all = spec.when === 'all';
+    this.capture = spec.format !== 'raw' ? createCaptures(capturesOf(spec), spec.keepLast === true && !this.all) : null;
     this.throttle = throttleActive(spec.throttle) ? new Throttle(spec.throttle as ThrottleSpec, this.capture) : null;
     this.gate = new Gate(spec.start ?? { kind: 'now' }, spec.stop ?? { kind: 'manual' });
     this.rot = new Rotation(spec.rotate ?? {}, env.zone);
@@ -199,6 +217,26 @@ export class Logger {
     this.saves = spec.save !== false;
     if (this.capture === null || this.capture.columns.length > 0) this.resolveColumns();
     if (spec.history && spec.format !== 'raw') this.backlog = 0;
+    if (spec.format === 'text' && spec.template !== undefined) {
+      const t = parseTemplate(spec.template);
+      if (!t.parts) throw new SyntaxError(t.error);
+      const capNames = this.capture ? this.capture.columns.map((c) => c.name) : [];
+      const lit = [''];
+      const cols: number[] = [];
+      for (const p of t.parts) {
+        if (typeof p === 'string') {
+          lit[lit.length - 1] += p;
+          continue;
+        }
+        const k = capNames.indexOf(p.name);
+        const special = p.name === 'port' ? COL_SOURCE : Object.hasOwn(SPECIAL, p.name) ? SPECIAL[p.name] : 0;
+        if (k < 0 && special === 0) throw new SyntaxError(`There is no value “${p.name}” for the template.`);
+        cols.push(k >= 0 ? k : special);
+        lit.push('');
+      }
+      this.tplLit = lit;
+      this.tplCols = Int32Array.from(cols);
+    }
   }
 
   get state(): LoggerState {
@@ -446,6 +484,10 @@ export class Logger {
         this.valueNums[k] = cap.nums[k];
       }
       this.valueTime = t;
+      if (this.all) {
+        const tx = cap.texts;
+        for (let k = 0; k < n; k++) if (tx[k] === '') return false;
+      }
     }
     if (this.throttle !== null && !this.throttle.pass(t, text)) return false;
     this.records++;
@@ -466,7 +508,10 @@ export class Logger {
 
   private row(b: LineBatch, i: number, text: string, t: number, f: number): string {
     const time = this.tw.write(this.wallOf(t), t - this.startStamp);
-    if (this.format === 'text') return `${time === '' ? '' : `${time} `}${f & SENT ? '→ ' : ''}${text}${this.eol}`;
+    if (this.format === 'text') {
+      if (this.tplLit === null) return `${time === '' ? '' : `${time} `}${f & SENT ? '→ ' : ''}${text}${this.eol}`;
+      return this.fill(b, i, text, time);
+    }
     if (this.cols === null) this.resolveColumns();
     const cols = this.cols as Int32Array;
     const cap = this.capture;
@@ -507,6 +552,24 @@ export class Logger {
     }
     if (f & SENT) s += ',"sent":true';
     return `${head}${s}}${this.eol}`;
+  }
+
+  /** A template's row (D542): its texts and, between them, each part's value ('' for one the line did not give). */
+  private fill(b: LineBatch, i: number, text: string, time: string): string {
+    const lit = this.tplLit as string[];
+    const cols = this.tplCols as Int32Array;
+    const cap = this.capture;
+    let s = lit[0];
+    for (let k = 0; k < cols.length; k++) {
+      const c = cols[k];
+      if (c >= 0) s += (cap as Capture).texts[c];
+      else if (c === COL_TIME) s += time;
+      else if (c === COL_DEV) s += seconds(this.devTime(b, i));
+      else if (c === COL_SOURCE) s += b.source;
+      else s += text;
+      s += lit[k + 1];
+    }
+    return s + this.eol;
   }
 
   private devTime(b: LineBatch, i: number): number {

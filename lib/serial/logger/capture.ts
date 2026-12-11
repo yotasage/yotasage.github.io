@@ -55,8 +55,12 @@ export interface ValuesCaptureSpec {
   kind: 'values';
   /** Column names: labels, or `v1`, `v2`… for unlabelled values by position; default: those of the first line. */
   names?: readonly string[];
-  /** V1a: modifiers of the values named. */
+  /** V1a: modifiers of the values named (V1b: by their column names, `as` when given). */
   mods?: readonly { name: string; mods: readonly ValueMod[] }[];
+  /** V1b (D545): the column of each of `names` by position, when it is not the label itself (a value renamed in
+   * serial.captures) and its unit. Applied by mods.ts (the worker), as modifiers are (D532). */
+  as?: readonly string[];
+  units?: readonly string[];
 }
 
 export type CaptureSpec = RegexCaptureSpec | ValuesCaptureSpec;

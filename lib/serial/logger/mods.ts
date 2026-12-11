@@ -142,6 +142,16 @@ export function hasMods(spec: CaptureSpec): boolean {
 
 /** A capture with modifiers wrapped to run them, else the capture itself (registered with capture.ts). */
 export function withMods(spec: CaptureSpec, capture: Capture): Capture {
+  if (spec.kind === 'values' && (spec.as || spec.units) && spec.names) {
+    // V1b (D545): a values capture's columns named and given units by position (its columns are known: names given).
+    const cols = capture.columns as CaptureColumn[];
+    for (let i = 0; i < cols.length; i++) {
+      const as = spec.as?.[i];
+      if (as) cols[i].name = as;
+      const unit = spec.units?.[i];
+      if (unit) cols[i].unit = unit;
+    }
+  }
   if (!hasMods(spec)) return capture;
   if (spec.kind === 'values') {
     const byName = new Map((spec.mods ?? []).filter((m) => m.mods.length > 0).map((m) => [m.name, m.mods] as const));
