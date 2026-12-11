@@ -41,7 +41,7 @@ test('every golden case: one legend with a row per trace, inside the room of its
   }
 });
 
-test('ownLegend false leaves out only the chart\'s own legend (Bits, Averaging, Noise, the comparisons)', () => {
+test('ownLegend false leaves out only the chart\'s own legend (Bits, Averaging, Noise, the comparisons; E3: the ADC charts\' ideal density and missing codes)', () => {
   let some = 0;
   for (const c of all()) {
     const a = c.build();
@@ -49,8 +49,8 @@ test('ownLegend false leaves out only the chart\'s own legend (Bits, Averaging, 
     const na = count(a.list.items);
     const nb = count(b.list.items);
     assert.ok(nb <= na, c.name);
-    if (/^(bits|allan|compare|noise)/.test(c.kind) && nb < na) some++;
-    if (!/^(bits|allan|compare|noise)/.test(c.kind)) assert.equal(nb, na, c.name);
+    if (/^(bits|allan|compare|noise|adc)/.test(c.kind) && nb < na) some++;
+    if (!/^(bits|allan|compare|noise|adc)/.test(c.kind)) assert.equal(nb, na, c.name);
     assert.deepEqual(b.traces?.map((t) => t.id), a.traces?.map((t) => t.id), c.name);
   }
   assert.ok(some >= 4, `own legends left out on ${some} cases`);

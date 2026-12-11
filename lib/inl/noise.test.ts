@@ -9,7 +9,8 @@ import { LIGHT_THEME } from './chart/theme';
 import { linearityOfRecords, type RunMeta } from './linearity';
 import type { LevelsResult } from './levelTypes';
 import type { LinearityRecord, LinearityTable } from './linearityTypes';
-import { checkLimits, noiseFit, noisePoints } from './noise';
+import { noiseFit, noisePoints } from './noise';
+import { checkLimits } from './limits';
 import type { StepsResult } from './types';
 
 let seed = 3;

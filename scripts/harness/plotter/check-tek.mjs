@@ -15,7 +15,7 @@
 // 5. Hostile headers stop before any allocation: cut curve buffers, huge FastFrame counts and buffer sizes, offsets
 //    out of order, a byte count that does not fit the format, pixel maps, histograms, several curves; `.isf` blocks
 //    longer than the file, BYT_NR 3, ASCII encoding, a huge NR_PT (read to the block with a warning).
-// 6. The FFT tool's `parseUploadedFile` opens a `.wfm` and an `.isf` by content, and reading speed in Node
+// 6. The FFT tool's opener (`openFile`, lib/fft/data/open.ts) opens a `.wfm` and an `.isf` by content, and reading speed in Node
 //    (20 M int16 samples of each format).
 
 import { spawnSync } from 'node:child_process';
@@ -24,7 +24,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import * as importedDetect from '../../../lib/waveforms/detect.ts';
 import * as importedStream from '../../../lib/waveforms/stream/index.ts';
-import * as importedFft from '../../../lib/fft/data/parsers.ts';
+import * as importedFft from '../../../lib/fft/data/open.ts';
 import { isfBytes, tekWfmBytes } from './fixtures/tek.mjs';
 import { publicFiles } from './fixtures/public.mjs';
 import { expect, HERE, rel, section, skip } from './lib.mjs';
@@ -403,15 +403,15 @@ async function fftAndSpeed() {
   const isf = isfBytes({ points: 4096, order: 'LSB' });
   for (const [f, n, fs] of [[wfm, wfm.n, null], [{ name: 'scope.isf', bytes: isf.bytes }, 4096, 1 / 4e-9]]) {
     try {
-      const ds = await fft.parseUploadedFile(new File([f.bytes], f.name), 'x');
-      if (ds.format !== 'scope' || ds.rows !== n || ds.columns.length !== 2 || ds.defaultTimeCol !== 0 || ds.defaultSigACol !== 1) p.push(`${f.name}: ${ds.format} ${ds.rows} rows, ${ds.columns.length} columns, time ${ds.defaultTimeCol}, signal ${ds.defaultSigACol}`);
+      const ds = await fft.openFile(new File([f.bytes], f.name), 'x');
+      if (ds.format === 'csv' || ds.rows !== n || ds.columns.length !== 2 || ds.defaultTimeCol !== 0 || ds.defaultSigACol !== 1) p.push(`${f.name}: ${ds.format} ${ds.rows} rows, ${ds.columns.length} columns, time ${ds.defaultTimeCol}, signal ${ds.defaultSigACol}`);
       if (fs && rel(ds.defaultFs, fs) > 1e-9) p.push(`${f.name}: fs ${ds.defaultFs}`);
     } catch (e) {
       p.push(`${f.name}: ${e.message}`);
     }
   }
   try {
-    const csv = await fft.parseUploadedFile(new File(['t,v\n0,1\n1,2\n2,3\n'], 'a.csv'), 'y');
+    const csv = await fft.openFile(new File(['t,v\n0,1\n1,2\n2,3\n'], 'a.csv'), 'y');
     if (csv.format !== 'csv' || csv.rows !== 3) p.push(`a.csv: ${csv.format} ${csv.rows}`);
   } catch (e) { p.push(`a.csv: ${e.message}`); }
   expect('the FFT tool opens a .wfm and an .isf by content through the same readers (time and channel columns, sample rate); CSV unchanged', p, `${wfm.name} ${wfm.n} rows, scope.isf 4096 rows`);

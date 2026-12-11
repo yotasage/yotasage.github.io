@@ -15,6 +15,7 @@
  * zero lines, the pick and hover marks, the Runs map and its row names.
  */
 import { textItem, type DisplayItem } from '../../plotter/scene/list';
+import { freeCorner, type TextCorner } from '../plot/fitText';
 import { TraceSink } from '../plot/frame';
 import { axes, hline, hlineItem, limitOf, LIMIT_DASH, pieces, vline, xOfValue } from './results';
 import { drawNoise } from './noise';
@@ -120,7 +121,31 @@ function drawCm(input: CompareInput, T: TraceSink, items: DisplayItem[], S: Comp
   if (p.xy.length) T.put(inner, 'cm', { k: 'markers', shape: 'circle', xy: p.xy, size: 2, color: cm.colour });
   pickHover(input, inner, S);
   items.push({ k: 'clip', x: S.plotX, y: S.plotY, w: S.plotW, h: S.plotH, items: inner });
-  T.put(items, 'cm', textItem(input.words.cmNote, S.plotX + S.plotW - 6, S.plotY + 4, font(th.sans, 10.5, '600'), cm.colour, 'right', 'top', { maxWidth: S.plotW - 12 }));
+  const { corner: at, free } = cmNoteCorner(input, { x: S.plotX, y: S.plotY, w: S.plotW, h: S.plotH, x0: S.x0, x1: S.x1, y0: S.y0, y1: S.y1 });
+  const left = at[1] === 'l';
+  const top = at[0] === 't';
+  // No corner free (a narrow figure): the note on a backing of the plot's colour, so the levels never strike it through.
+  if (!free) {
+    const tw = Math.min(input.words.cmNote.length * 10.5 * 0.62, S.plotW - 12);
+    T.put(items, 'cm', { k: 'rect', x: left ? S.plotX + 4 : S.plotX + S.plotW - 8 - tw, y: top ? S.plotY + 2 : S.plotY + S.plotH - 17, w: tw + 4, h: 15, fill: th.plot, alpha: 0.85 });
+  }
+  T.put(items, 'cm', textItem(input.words.cmNote, left ? S.plotX + 6 : S.plotX + S.plotW - 6, top ? S.plotY + 4 : S.plotY + S.plotH - 4, font(th.sans, 10.5, '600'), cm.colour, left ? 'left' : 'right', top ? 'top' : 'bottom', { maxWidth: S.plotW - 12 }));
+}
+
+/**
+ * E4d: the corner of the common mode's panel for its note ("median … · range …"): top right unless the levels run
+ * under it, then top left, bottom right, bottom left (fitText.ts' freeCorner, the note estimated at 0.62 em). The
+ * Python and TikZ specs ask the same with the chart's panel, so every writer puts it in the same corner.
+ */
+export function cmNoteCorner(input: CompareInput, P: { x: number; y: number; w: number; h: number; x0: number; x1: number; y0: number; y1: number }): { corner: TextCorner; free: boolean } {
+  const lv = input.cm?.levels ?? [];
+  const xy = new Float64Array(lv.length * 2);
+  lv.forEach((q, i) => {
+    xy[2 * i] = P.x + ((q.code - P.x0) / (P.x1 - P.x0)) * P.w;
+    xy[2 * i + 1] = P.y + P.h - ((q.value - P.y0) / (P.y1 - P.y0)) * P.h;
+  });
+  const tw = Math.min(input.words.cmNote.length * 10.5 * 0.62, P.w - 12);
+  return freeCorner(P.x, P.y, P.w, P.h, tw, 10.5 * 1.25, 6, 4, xy);
 }
 
 /** The chart as a display list. Drift's `hover` is a point index, the others' a code. */

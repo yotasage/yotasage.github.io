@@ -26,7 +26,7 @@ function meshGrid(s) {
  */
 export function checkCase(k, J, E, hostile) {
   const hex = (c) => E.colourHex(c, '#000000').slice(0, 7).toLowerCase();
-  const shown = (t) => E.mplText(t.startsWith('_') ? ` ${t}` : t);
+  const shown = (t) => (k.textOf ?? E.mplText)(t.startsWith('_') ? ` ${t}` : t);
   const f = k.file;
   const S = { k: f.ptPerUnit, lf: f.linePt };
   const n = { artists: 0, values: 0, points: 0, outside: false, notes: 0 };
@@ -55,18 +55,35 @@ export function checkCase(k, J, E, hostile) {
     if (view?.x) ok(close(ax.xlim[0], view.x[0]) && close(ax.xlim[1], view.x[1]), `${k.name} ${p.id}: the view's x is not applied`);
     if (view?.y) ok(close(ax.ylim[0], view.y[0]) && close(ax.ylim[1], view.y[1]), `${k.name} ${p.id}: the view's y is not applied`);
   });
+  // E4c: turned y labels never touch, and stay in the figure; a colour bar's labels never overlap.
+  const meet = (a, b) => a[0] < b[2] - 0.5 && b[0] < a[2] - 0.5 && a[1] < b[3] - 0.5 && b[1] < a[3] - 0.5;
+  const inFig = (b) => b[0] >= -0.5 && b[1] >= -0.5 && b[2] <= J.figPx[0] + 0.5 && b[3] <= J.figPx[1] + 0.5;
+  const yl = J.axes.map((a) => a.ylabelBox).filter(Boolean);
+  yl.forEach((b, i) => {
+    ok(inFig(b), `${k.name}: a y label ${b} is outside the figure`);
+    for (const c of yl.slice(i + 1)) ok(!meet(b, c), `${k.name}: y labels ${b} and ${c} touch`);
+  });
+  n.ylabels = yl.length;
+  for (const bar of J.bars ?? []) bar.forEach((b, i) => bar.slice(i + 1).forEach((c) => ok(!meet(b, c), `${k.name}: colour bar labels ${b} and ${c} overlap`)));
+  n.bars = (J.bars ?? []).length;
   if (spec.panels[0]?.title) ok(J.title === shown(spec.panels[0].title), `${k.name}: title "${J.title}"`);
   // The legend: its texts, and its box over no data drawn.
-  const wantLegend = spec.panels.flatMap((p) => p.series.filter((s) => s.label !== null).map((s) => shown(s.label))).sort();
+  const wantLegend = !spec.legend ? [] : spec.panels.flatMap((p) => p.series.filter((s) => s.label !== null).map((s) => shown(s.label))).sort();
   const gotLegend = (J.legend?.texts ?? []).slice().sort();
   ok(JSON.stringify(gotLegend) === JSON.stringify(wantLegend), `${k.name}: legend ${JSON.stringify(gotLegend)}, expected ${JSON.stringify(wantLegend)}`);
   const L = J.legend?.box;
   n.outside = !!J.legend?.outside;
   if (L) ok(L[0] >= -0.5 && L[1] >= -0.5 && L[2] <= J.figPx[0] + 0.5 && L[3] <= J.figPx[1] + 0.5, `${k.name}: the legend ${L} is not inside the figure ${J.figPx}`);
+  // E4d: an automatic legend over no text: tick labels in view, axis labels, titles, the chart's texts, the notes.
+  if (L && !spec.legend?.keep) {
+    const hit = (J.textBoxes ?? []).filter((b) => b[0] < L[2] - 0.5 && b[2] > L[0] + 0.5 && b[1] < L[3] - 0.5 && b[3] > L[1] + 0.5);
+    ok(hit.length === 0, `${k.name}: the legend ${L} covers ${hit.length} texts (${JSON.stringify(hit[0])})`);
+    n.texts = (J.textBoxes ?? []).length;
+  }
   for (const a of J.artists) {
     if (!a.px) continue;
     n.points += a.px.length / 2;
-    if (!L) continue;
+    if (!L || spec.legend?.keep) continue;
     let under = 0;
     for (let i = 0; i < a.px.length; i += 2) if (a.px[i] > L[0] && a.px[i] < L[2] && a.px[i + 1] > L[1] && a.px[i + 1] < L[3]) under++;
     const bars = (a.rects ?? []).filter((r) => r[0] < L[2] && r[2] > L[0] && r[1] < L[3] && r[3] > L[1]).length;
@@ -186,7 +203,18 @@ export function checkCase(k, J, E, hostile) {
         sameArr(a.bounds, s.bounds, `${what} bounds`);
       } else if (s.kind === 'text') {
         const a = arts[0];
-        ok(a.text === shown(s.text) && close(a.xy[0], s.x) && close(a.xy[1], s.y), `${what}: "${a.text}" at ${a.xy}, expected "${shown(s.text)}" at ${s.x}, ${s.y}`);
+        // E4c: a text with shorter forms (the major carry note) may be one of them, inside its panel.
+        const forms = [s.text, ...(s.alt ?? [])].map(shown);
+        // E4d: a text in a panel corner (fit_corner) may be in any of the four, clear of data.
+        const corner = s.frame === 'axes' && [0, 1].includes(s.x) && [0, 1].includes(s.y);
+        const at = corner ? [0, 1].some((v) => close(a.xy[0], v)) && [0, 1].some((v) => close(a.xy[1], v)) : close(a.xy[0], s.x) && close(a.xy[1], s.y);
+        ok(forms.includes(a.text) && at, `${what}: "${a.text}" at ${a.xy}, expected "${shown(s.text)}" at ${s.x}, ${s.y}`);
+        if (corner) n.corners = (n.corners ?? 0) + 1;
+        if (s.alt?.length) {
+          const ax = J.axes[a.axes]?.box;
+          ok(ax && a.box && a.box[0] >= ax[0] - 0.5 && a.box[2] <= ax[2] + 0.5, `${what}: "${a.text}" ${a.box} runs out of its panel ${ax}`);
+          n.fitted = (n.fitted ?? 0) + 1;
+        }
         ok(hex(a.color) === hex(s.look.colour), `${what}: colour`);
         n.values += 2;
       }
@@ -247,4 +275,57 @@ export function checkSources(k, field) {
       }
     }
   return { arrays, derived };
+}
+
+/**
+ * E3 (D86): the look of a case (spec.look and the legend's place) in matplotlib's JSON: the title's text, each axes'
+ * grid (major and minor, x and y), spines, tick direction and mirrored ticks, the spines' colour, and the legend right
+ * of or below every axes, its columns and its box. Returns how many options were checked.
+ */
+export function checkLook(k, J, E) {
+  const L = k.spec.look;
+  const hex = (c) => E.colourHex(c, '#000000').slice(0, 7).toLowerCase();
+  const shown = (t) => (k.textOf ?? E.mplText)(t.startsWith('_') ? ` ${t}` : t);
+  let n = 0;
+  if (L?.title) {
+    n++;
+    ok(J.figtitle === shown(L.title), `${k.name}: title "${J.figtitle}", expected "${shown(L.title)}"`);
+    const b = J.figtitleBox;
+    ok(b && b[0] >= -0.5 && b[2] <= J.figPx[0] + 0.5 && b[3] <= J.figPx[1] + 0.5 && J.axes.every((a) => a.box[3] <= b[1] + 0.5), `${k.name}: the title ${b} not above the axes inside the figure`);
+  }
+  k.spec.panels.forEach((p, i) => {
+    const a = J.axes[i]?.look;
+    if (!a || !L) return;
+    if (L.grid && !p.yCategories) {
+      n++;
+      const want = L.grid === 'none' ? [false, false, false, false] : L.grid === 'major' ? [true, true, false, false] : [true, true, !p.xCategories, true];
+      ok(JSON.stringify(a.grid) === JSON.stringify(want), `${k.name} ${p.id}: grid ${JSON.stringify(a.grid)}, expected ${JSON.stringify(want)}`);
+    }
+    if (L.frame) {
+      n++;
+      const want = L.frame === 'axes' ? [true, false, false, true] : L.frame === 'none' ? [false, false, false, false] : [true, true, true, true];
+      ok(JSON.stringify(a.spines) === JSON.stringify(want), `${k.name} ${p.id}: spines (left, right, top, bottom) ${JSON.stringify(a.spines)}, expected ${JSON.stringify(want)}`);
+      ok(hex(a.edge) === hex(k.spec.frame.ink), `${k.name} ${p.id}: spines in ${a.edge}, expected the ink ${k.spec.frame.ink}`);
+    }
+    if (L.ticks) {
+      n++;
+      const m = L.ticks === 'in' && L.frame === 'box';
+      ok(a.tickdir.every((d) => d === L.ticks), `${k.name} ${p.id}: ticks ${JSON.stringify(a.tickdir)}, expected ${L.ticks}`);
+      ok(a.mirror.every((v) => v === m), `${k.name} ${p.id}: ticks on top and right ${JSON.stringify(a.mirror)}, expected ${m}`);
+    }
+  });
+  const lg = k.spec.legend;
+  const look = k.input.legend;
+  if (look) {
+    n++;
+    if (!lg) ok(!J.legend, `${k.name}: a legend with place none`);
+    else if (ok(J.legend, `${k.name}: no legend`)) {
+      const b = J.legend.box;
+      if (lg.loc === 'outside right') ok(J.axes.every((a) => b[0] >= a.box[2] - 0.5), `${k.name}: the legend ${b} is not right of the axes`);
+      if (lg.loc === 'below') ok(J.axes.every((a) => b[3] <= a.box[1] + 0.5), `${k.name}: the legend ${b} is not below the axes`);
+      if (lg.keep || lg.loc === 'outside right' || lg.loc === 'below') ok(J.legendCols === (lg.ncols ?? 1), `${k.name}: ${J.legendCols} legend columns, expected ${lg.ncols ?? 1}`);
+      ok(J.legendFrame === (lg.frameon !== false), `${k.name}: legend box ${J.legendFrame}`);
+    }
+  }
+  return n;
 }

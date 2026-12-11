@@ -14,8 +14,10 @@
 //   7b. step L13a: the architecture view against `ref.py arch` (numpy), and on the owner's A0/B0 and differential (check-arch.mjs);
 //   7c. step L12a: the drift model against `ref.py drift` (numpy), on a synth drift and the owner's A0/B0 and differential, and BL300 (check-drift.mjs);
 //   7d. step L11a: the ADC tests against `ref.py adc` (numpy), on synth ADCs with a known transfer, and the owner's A0/B0 mode (check-adc.mjs);
+//   7d2. step T1a: the theory figures' data, `allan` against `ref.py arch` and `ramp` against `ref.py adc` (check-theoryfig.mjs);
 //   7e. step V3a: the chart goldens (golden-charts.mjs): every chart kind's default display list against its hash;
 //   7f. steps P6a, P6b-1: the Python figures (check-py.mjs): every golden chart's matplotlib script run and read back;
+//   7g. step E4a: the TikZ/pgfplots figures (check-tex.mjs): every golden and look case read back and compiled with pdflatex;
 //   8. step L5: the analysis core, sliced and cached, in this thread and in a worker_threads worker (check-core.mjs);
 //      `--only core` compiles and runs this part alone.
 //   2. the owner's logs, read by exact path (never by listing the folder): A0.CSV, B0.CSV, then A1.CSV, B1.CSV, … up to
@@ -27,6 +29,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { THEORY_FIG_FILES } from './check-theoryfig.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
@@ -50,7 +53,7 @@ writeFileSync(cfg, JSON.stringify({
     resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
     typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
   },
-  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'pairSweep.ts', 'overview.ts', 'linearityTypes.ts', 'linearity.ts', 'bitweights.ts', 'noise.ts', 'hints.ts', 'arch.ts', 'waits.ts', 'worker/protocol.ts', 'worker/core.ts', 'worker/serve.ts', 'worker/client.ts', 'worker/local.ts', 'adc/analyse.ts', 'adc/synth.ts'].map((f) => join(root, 'lib', 'inl', f)),
+  files: ['types.ts', 'logs.ts', 'selection.ts', 'synth.ts', 'robust.ts', 'settling.ts', 'steps.ts', 'synthCheck.ts', 'levelTypes.ts', 'levels.ts', 'pairTypes.ts', 'pairs.ts', 'pairSweep.ts', 'overview.ts', 'overviewLane.ts', 'linearityTypes.ts', 'linearity.ts', 'bitweights.ts', 'noise.ts', 'limits.ts', 'hints.ts', 'arch.ts', 'waits.ts', 'worker/protocol.ts', 'worker/core.ts', 'worker/serve.ts', 'worker/client.ts', 'worker/local.ts', 'adc/analyse.ts', 'adc/synth.ts', ...THEORY_FIG_FILES].map((f) => join(root, 'lib', 'inl', f)),
 }));
 const t0 = performance.now();
 const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
@@ -172,30 +175,42 @@ for (const stem of ['A', 'B']) {
 }
 if (!found.length) console.log('  not found on this machine: skipped (the generated fixtures above are the required set)');
 else {
+  const readSet = (list) => readFiles(list.map((f) => ({ name: f.name, bytes: new Uint8Array(readFileSync(f.path)), lastModified: statSync(f.path).mtimeMs })));
   const t = performance.now();
-  const parts = await readFiles(found.map((f) => ({ name: f.name, bytes: new Uint8Array(readFileSync(f.path)), lastModified: statSync(f.path).mtimeMs })));
+  const parts = await readSet(found);
   const readMs = performance.now() - t;
   const logs = L.groupParts(parts);
   const rows = summaryRows(logs, parts);
   table(rows);
-  // L11a: the channel and unit of each log's first file, for check-adc.mjs's mode detection.
-  const first = (log) => (parts instanceof Map ? parts.get(log.parts[0]) : parts.find((p) => p.id === log.parts[0]));
-  rows.forEach((r, i) => ownerViews.push({ name: r.log, view: r.view, channel: first(logs[i])?.channel, unit: first(logs[i])?.unit }));
   console.log(`  read ${found.length} file(s) in ${(readMs / 1000).toFixed(2)} s`);
   for (const p of parts) for (const w of p.source.warnings) if (!/flagged/.test(w)) console.log(`  note ${p.fileName}: ${w}`);
-  if (found.length === 2) {
+  // The figures of test-files.md, and every owner-log check below, are for A0.CSV and B0.CSV alone. Later logs the
+  // owner adds (A1.CSV, B1.CSV, …: 2026-12-11) are read and listed above, never joined to A0 and B0 for the checks.
+  const base = found.filter((f) => /^[AB]0\.CSV$/.test(f.name));
+  let bParts = parts, bLogs = logs, bRows = rows;
+  if (base.length !== found.length) {
+    bParts = await readSet(base);
+    bLogs = L.groupParts(bParts);
+    bRows = summaryRows(bLogs, bParts);
+    console.log(`  the checks below use ${base.map((f) => f.name).join(' and ')} alone; ${found.length - base.length} later file(s) only listed`);
+  }
+  // L11a: the channel and unit of each log's first file, for check-adc.mjs's mode detection.
+  const first = (log) => (bParts instanceof Map ? bParts.get(log.parts[0]) : bParts.find((p) => p.id === log.parts[0]));
+  bRows.forEach((r, i) => ownerViews.push({ name: r.log, view: r.view, channel: first(bLogs[i])?.channel, unit: first(bLogs[i])?.unit }));
+  const rowsChecked = bRows;
+  if (base.length === 2) {
     // docs/inl-dnl/test-files.md "Per file".
     const want = {
       A: { n: 141046, start: '2026-12-05 14:59:32', end: '2026-12-07 06:10:17', flagged: 706 },
       B: { n: 140074, start: '2026-12-05 23:18:38', end: '2026-12-07 14:13:11', flagged: 39 },
     };
-    for (const r of rows) {
+    for (const r of rowsChecked) {
       const w = want[r.log];
       if (!ok(!!w, `unexpected log ${r.log}`)) continue;
       ok(r.n === w.n && when(r.startMs) === w.start && when(r.endMs) === w.end && r.flagged === w.flagged, `${r.log}: ${r.n} readings ${when(r.startMs)} → ${when(r.endMs)}, ${r.flagged} flagged; test-files.md says ${w.n}, ${w.start} → ${w.end}, ${w.flagged}`);
     }
-    if (rows.length === 2) console.log('  counts, first and last reading and flagged readings agree with test-files.md');
-  } else console.log('  more files than A0 and B0: the numbers of test-files.md are not checked');
+    if (rowsChecked.length === 2) console.log('  counts, first and last reading and flagged readings agree with test-files.md');
+  } else console.log('  A0.CSV and B0.CSV are not both there: the numbers of test-files.md are not checked');
 }
 
 // ── 3. Steps (L2) ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -241,6 +256,10 @@ await checkDrift({ build, ok, ownerViews });
 const { checkAdc } = await import('./check-adc.mjs');
 await checkAdc({ build, ok, ownerViews });
 
+// ── 7d2. The theory figures' data (T1a) against ref.py's numpy: allan and ramp ────────────────────────────────────
+const { checkTheoryFig } = await import('./check-theoryfig.mjs');
+await checkTheoryFig({ build, ok });
+
 // ── 7e. The chart goldens (V3a): every chart kind's default list against lib/inl/plot/golden-charts.json ──────────
 console.log('\nchart goldens (V3a): golden-charts.mjs');
 const golden = spawnSync(process.execPath, [join(here, 'golden-charts.mjs')], { cwd: here, stdio: 'inherit' });
@@ -250,6 +269,11 @@ ok(golden.status === 0, 'chart goldens: a default display list differs from its 
 console.log('\npython figures (P6a, P6b-1): check-py.mjs');
 const py = spawnSync(process.execPath, [join(here, 'check-py.mjs')], { cwd: here, stdio: 'inherit', timeout: 900_000 });
 ok(py.status === 0, 'python figures: a script differs from its spec (see the lines above)');
+
+// ── 7g. The TikZ figures (E4a): every golden chart and look case as pgfplots, read back and compiled ──────────────
+console.log('\ntikz figures (E4a): check-tex.mjs');
+const tz = spawnSync(process.execPath, [join(here, 'check-tex.mjs')], { cwd: here, stdio: 'inherit', timeout: 900_000 });
+ok(tz.status === 0, 'tikz figures: a document differs from its spec or does not compile (see the lines above)');
 
 // ── 8. The analysis core (L5) ─────────────────────────────────────────────────────────────────────────────────────
 const { checkCore } = await import('./check-core.mjs');

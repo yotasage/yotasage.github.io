@@ -141,3 +141,29 @@ test('the page is as large as the publication preset (E3b), its text the preset 
   assert.ok(Math.abs(courier - 18) < 1e-9, 'monospace is Courier, 0.6 em');
   assert.ok(fonts.measure('µs', 'bold 10px Inter') > 0 && fonts.measure('Δ', '10px Inter') > 0);
 });
+
+test('a caption (FFT E1b): its lines are text in the PDF, at the preset\'s text size, under the X label', async () => {
+  const fx = FIXTURES.find((f) => f.name === 'line')!;
+  const caption = 'Single DFT, N = 65 536, fs = 1 MHz; Hann window, ENBW 1.5 bins (22.9 Hz); band 10 Hz to 500 kHz; dBFS on the tone scale.';
+  const hex = (s: string) => [...s].map((c) => c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')).join('');
+  for (const id of ['ieee-single', 'acs-double'] as const) {
+    const L = setupLayout(presetSetup(id), fx.figure.aspectRatio);
+    const doc = await pdfLib.PDFDocument.create();
+    const fonts = new PdfFonts(doc, pdfLib);
+    const opts = { measure: fonts.measure, textSize: L.textSize, height: L.heightU };
+    const { list } = exportDisplayList(fx.traces, { ...fx.figure, caption }, fx.cursors, L.widthU, false, false, opts);
+    const lines = list.items.filter((i) => i.k === 'text' && i.font.weight === '400' && i.baseline === 'top' && i.align === 'left');
+    assert.ok(lines.length >= (id === 'ieee-single' ? 2 : 1), `${id}: ${lines.length} caption lines`);
+    const { content } = writeDisplayListPdf(doc, list, fonts, L.ptPerUnit);
+    for (const l of lines) {
+      if (l.k !== 'text') continue;
+      assert.ok(content.includes(`<${hex(l.text)}> Tj`), `${id}: ${l.text}`);
+      assert.ok(l.font.size >= L.textSize! - 1e-9, `${id}: ${l.font.size} units`);
+    }
+    assert.deepEqual(contentProblems(content), [], id);
+    // The X label's bottom is above the first caption line.
+    const label = list.items.find((i) => i.k === 'text' && i.text === fx.figure.xLabel);
+    if (label && label.k === 'text' && lines[0].k === 'text') assert.ok(label.y < lines[0].y, `${id}: label ${label.y}, caption ${lines[0].y}`);
+    await pdfLib.PDFDocument.load(await doc.save());
+  }
+});

@@ -6,7 +6,11 @@
  * (TheoryTab.tsx, which loads this file as the part `theory` when the tab first opens): the contents list (sticky on the
  * left at 1024 px and up, the topic in view marked; a row of chips above the text below that), one text column of at
  * most 760 px with the frame's head (Back, the title) at its top, the topics open, the references at the end. The
- * frame says which topic to show; this file opens it, scrolls the view to it and focuses its heading.
+ * frame says which topic to show; this file opens it, scrolls the view to it and focuses its heading. T2 (phase 9,
+ * D67, D70): figures as blocks `{ fig: id }` (components/Inl/theoryFig/, numbered in reading order by `figNumbers`);
+ * `{fig:<id>}` in a paragraph's words becomes a link "Figure n" that moves the view to the figure and focuses it,
+ * opening a folded topic first. T4: each figure through theoryFig/LazyFig.tsx (its chunk loaded a screen ahead, a
+ * placeholder of its final size meanwhile); a link to a figure loads it at once and holds its place while it arrives.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import type { BibEntry } from '../../lib/bibtex';
@@ -14,8 +18,11 @@ import { useI18n } from '../../lib/ui/i18n';
 // V6d (B-JS): the theory's words load with it (the title and topic names are in inlRail.ts, shown before).
 import '../../lib/ui/i18nRegister/inlTheory';
 import css from '../../styles/InlTheory.module.css';
+import { FIG_REF, figDomId, figNumbers } from '../../lib/inl/theory/figures';
 import Bibliography from '../Bibliography';
 import KatexSpan from '../KatexSpan';
+import { FIG_DRAWN } from './theoryFig/figViews';
+import { LazyFig, requestFig } from './theoryFig/LazyFig';
 import { THEORY_ID, THEORY_TOPICS, theoryHref, theoryId, type TheoryTopic } from './theoryTopics';
 
 const REFS_ID = `${THEORY_ID}-refs`;
@@ -25,8 +32,8 @@ const toTab = (hash: string) => hash === '#theory' || hash === `#${THEORY_ID}` |
 /** Where in a source a claim was read: a clause of a standard, a section of a note, equation numbers. */
 type Loc = { cl?: string; sec?: string; eq?: string };
 type Cite = readonly [key: string, loc?: Loc];
-/** A paragraph by its word key, then its citations; or a display equation. */
-type Block = { p: string; cites?: readonly Cite[] } | { eq: string };
+/** A paragraph by its word key, then its citations; a display equation; or a figure (lib/inl/theory/figures.ts). */
+type Block = { p: string; cites?: readonly Cite[] } | { eq: string } | { fig: string };
 
 const S1 = 'IEEE1241v2010';
 const S2 = 'IEEE1658';
@@ -37,38 +44,51 @@ const S5 = 'Zieba2010';
 const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
   lines: [
     { p: 'lines.p1', cites: [[S1]] },
+    { fig: 'dacAdc' },
     { p: 'lines.p2', cites: [[S1, { cl: '7.4' }], [S3, { sec: '3.4' }]] },
     { eq: String.raw`Q_\mathrm{T} = \frac{V[M-1] - V[0]}{M-1}, \qquad L_\mathrm{T}[k] = V[0] + k\,Q_\mathrm{T}` },
     { eq: String.raw`\min_{a,\,b} \sum_k \bigl(V[k] - a - b\,k\bigr)^2, \qquad Q_\mathrm{I} = b` },
     { p: 'lines.p3', cites: [[S1, { cl: '8.2', eq: '40, 43' }], [S3, { sec: '3.3, 3.4' }]] },
     { eq: String.raw`\mathrm{DNL}[k] = \frac{V[k] - V[k-1]}{Q} - 1, \qquad \mathrm{INL}[k] = \frac{V[k] - L[k]}{Q}` },
     { eq: String.raw`\mathrm{INL}_\mathrm{T}[k] = \sum_{j=1}^{k} \mathrm{DNL}[j]` },
+    { fig: 'anatomy' },
+    { fig: 'lines' },
     { p: 'lines.p4', cites: [[S1, { cl: '8.2', eq: '39, 45' }]] },
     { eq: String.raw`\mathrm{DNL}_\mathrm{RMS} = \sqrt{\frac{1}{2^N - 2} \sum_{k=1}^{2^N - 2} \mathrm{DNL}[k]^2}` },
+    { fig: 'sum' },
     { p: 'lines.p5', cites: [[S3, { sec: '3.1, 3.2' }]] },
+    { fig: 'offsetGain' },
     { p: 'lines.p6', cites: [[S3, { sec: '3.3' }], [S1, { cl: '8.6' }]] },
+    { fig: 'nonMono' },
     { p: 'lines.p7', cites: [[S2]] },
   ],
   pooling: [
     { p: 'pooling.p1' },
+    { fig: 'visits' },
     { p: 'pooling.p2', cites: [[S5, { eq: '10, 12' }]] },
     { eq: String.raw`\sigma^2(\bar x) = \frac{\sigma^2}{n_\mathrm{eff}}, \qquad n_\mathrm{eff} = \frac{n}{1 + 2 \sum_{k=1}^{n-1} \left(1 - \frac{k}{n}\right) \rho_k}` },
     { p: 'pooling.p3' },
     { eq: String.raw`\mathrm{SE} = \frac{s_B}{\sqrt{m}}, \qquad b = \bigl\lceil \sqrt{n}\, \bigr\rceil, \quad m = \lfloor n / b \rfloor` },
+    { fig: 'blocks' },
     { p: 'pooling.p4' },
+    { fig: 'runTerm' },
   ],
   runs: [
     { p: 'runs.p1' },
     { p: 'runs.p2' },
+    { fig: 'normalise' },
     { p: 'runs.p3' },
     { eq: String.raw`V(k, t) = L[k] + o(t) + g(t)\,(k - k_0)` },
     { p: 'runs.p4' },
+    { fig: 'topBit' },
   ],
   bits: [
     { p: 'bits.p1' },
     { eq: String.raw`V(k) = V_0 + \sum_{i=0}^{N-1} b_i(k)\, w_i + r(k)` },
+    { fig: 'weights' },
     { p: 'bits.p2' },
     { eq: String.raw`\mathrm{DNL}\bigl[2^j\bigr] = \frac{w_j - \sum_{i<j} w_i}{Q} - 1` },
+    { fig: 'carry' },
     { p: 'bits.p3' },
   ],
   allan: [
@@ -76,31 +96,41 @@ const BLOCKS: Record<TheoryTopic, readonly Block[]> = {
     { eq: String.raw`\sigma^2(\tau) = \frac{1}{2\,(N - 2m + 1)} \sum_{j=0}^{N-2m} \bigl(\bar y_{j+m} - \bar y_j\bigr)^2, \qquad \tau = m\,\tau_0` },
     { p: 'allan.p2', cites: [[S5]] },
     { eq: String.raw`r_B(m) = \frac{\mathrm{SE}(m)}{\sigma / \sqrt{N}}` },
+    { fig: 'allan' },
     { p: 'allan.p3' },
     { p: 'allan.p4' },
+    { fig: 'resolution' },
   ],
   adc: [
     { p: 'adc.p1', cites: [[S4], [S1, { cl: '6.3' }]] },
     { p: 'adc.p2', cites: [[S1, { eq: '20' }], [S4, { eq: '2.1' }]] },
     { eq: String.raw`H_\mathrm{ideal} = \frac{S - H[0] - H[2^N - 1]}{2^N - 2}, \qquad \mathrm{DNL}[k] = \frac{H[k]}{H_\mathrm{ideal}} - 1` },
     { eq: String.raw`T[k] = C + A\,H_c[k-1], \qquad H_c[j] = \sum_{i=0}^{j} H[i]` },
+    { fig: 'ramp' },
     { p: 'adc.p3', cites: [[S1, { cl: '6.4', eq: '27' }]] },
     { eq: String.raw`T[k] = C - A \cos\!\left(\frac{\pi\, H_c[k-1]}{S}\right)` },
+    { fig: 'sine' },
     { p: 'adc.p4' },
     { p: 'adc.p5', cites: [[S1, { eq: '44' }], [S4, { eq: '2.8' }]] },
     { eq: String.raw`N_t = \frac{\pi\, 2^{N-1} Z_{\alpha/2}^2}{\beta^2}` },
     { p: 'adc.p6' },
+    { fig: 'stepped' },
   ],
   fullscale: [
     { p: 'fullscale.p1' },
     { eq: String.raw`Q_0 = \operatorname{median}_i \bigl(V[2i+1] - V[2i]\bigr), \qquad \mathrm{FS} = 2^N Q_0` },
     { p: 'fullscale.p2' },
+    { fig: 'bit0' },
     { p: 'fullscale.p3' },
     { p: 'fullscale.p4' },
     { p: 'fullscale.p5', cites: [[S1], [S3]] },
     { eq: String.raw`Q = \frac{\mathrm{FSR}}{2^N} \;\;\text{(IEEE 1241)}, \qquad Q = \frac{\mathrm{FSR}}{2^N - 1} \;\;\text{(TI)}` },
+    { fig: 'lsbDef' },
   ],
 };
+
+/** The figures' numbers in reading order (only figures with a view are placed). */
+const FIG_NO = figNumbers(THEORY_TOPICS.map((id) => BLOCKS[id].filter((b) => !('fig' in b) || FIG_DRAWN.has(b.fig))));
 
 export interface TheoryProps {
   references: BibEntry[];
@@ -117,6 +147,26 @@ export interface TheoryProps {
 function scrollBodyTo(el: HTMLElement | null, body: HTMLElement | null) {
   if (!el || !body) return;
   body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
+}
+
+/** T4: after a link moved the view to `el`, keeps `el` where it landed for 1.5 s while content around it changes size
+ *  (a figure drawn in place of its placeholder, a font arriving), until the visitor scrolls, types or touches. */
+function holdPlace(el: HTMLElement, body: HTMLElement | null) {
+  if (!body || typeof ResizeObserver === 'undefined') return;
+  const at = el.getBoundingClientRect().top - body.getBoundingClientRect().top;
+  const content = el.closest('[data-testid="inl-theory-column"]') ?? body;
+  const ro = new ResizeObserver(() => {
+    const now = el.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    if (Math.abs(now - at) > 0.5) body.scrollTop += now - at;
+  });
+  const stop = () => {
+    ro.disconnect();
+    window.clearTimeout(timer);
+    for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) body.removeEventListener(e, stop);
+  };
+  const timer = window.setTimeout(stop, 1500);
+  for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) body.addEventListener(e, stop, { passive: true });
+  ro.observe(content);
 }
 
 export default function Theory({ references, at, seq, focus, head }: TheoryProps) {
@@ -177,9 +227,47 @@ export default function Theory({ references, at, seq, focus, head }: TheoryProps
     const target = document.getElementById(decodeURIComponent(hash.slice(1)));
     if (!target || !rootRef.current?.contains(target)) return;
     event.preventDefault();
-    scrollBodyTo(target, rootRef.current.closest<HTMLElement>('[data-theory-body]'));
-    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
-    target.focus({ preventScroll: true });
+    const body = rootRef.current.closest<HTMLElement>('[data-theory-body]');
+    // T4: a figure not drawn yet starts loading now; its placeholder has its final size, and `holdPlace` keeps it at the
+    // top of the view while figures around it arrive.
+    const fig = target.closest<HTMLElement>('figure[data-no]');
+    if (fig?.id.startsWith('inl-fig-')) requestFig(fig.id.slice(8));
+    const go = () => {
+      scrollBodyTo(target, body);
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+      holdPlace(target, body);
+    };
+    // A figure in a folded topic (D70): the topic opens (its toggle event keeps `closed` in step), then the view moves.
+    const folded = target.closest('details');
+    if (folded && !folded.open) {
+      folded.open = true;
+      requestAnimationFrame(go);
+    } else go();
+  };
+
+  // `{fig:<id>}` in a paragraph's words → a link "Figure n" (D70).
+  const withFigs = (s: string): React.ReactNode => {
+    if (s.indexOf('{fig:') < 0) return s;
+    const out: React.ReactNode[] = [];
+    let last = 0;
+    for (const m of s.matchAll(FIG_REF)) {
+      const at = m.index ?? 0;
+      out.push(s.slice(last, at));
+      const no = FIG_NO.get(m[1]);
+      out.push(
+        no ? (
+          <a key={at} href={`#${figDomId(m[1])}`} className={css.figRef} data-fig-ref={m[1]}>
+            {t('inl.th.fig.ref', { n: no })}
+          </a>
+        ) : (
+          m[0]
+        ),
+      );
+      last = at + m[0].length;
+    }
+    out.push(s.slice(last));
+    return out;
   };
 
   // Made on every render: the numbers follow the order of the citations below, and the list comes last.
@@ -237,18 +325,22 @@ export default function Theory({ references, at, seq, focus, head }: TheoryProps
               <h3>{t(`inl.th.topic.${id}`)}</h3>
             </summary>
             <div className={css.topicBody}>
-              {BLOCKS[id].map((b, i) =>
-                'eq' in b ? (
+              {BLOCKS[id].map((b, i) => {
+                if ('fig' in b) {
+                  const no = FIG_NO.get(b.fig);
+                  return no ? <LazyFig key={i} id={b.fig} no={no} /> : null;
+                }
+                return 'eq' in b ? (
                   <div key={i} className={css.eq} data-testid="inl-theory-eq">
                     <KatexSpan text={b.eq} displayMode />
                   </div>
                 ) : (
                   <p key={i} data-key={b.p}>
-                    {t(`inl.th.${b.p}`)}
+                    {withFigs(t(`inl.th.${b.p}`))}
                     {b.cites && cites(b.cites)}
                   </p>
-                ),
-              )}
+                );
+              })}
             </div>
           </details>
         ))}

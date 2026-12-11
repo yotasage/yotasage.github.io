@@ -43,7 +43,7 @@ export const PROTOCOL_LIMITS = Object.freeze({
   id: 2 ** 31,
   /** Columns of an overview (pixels across, device pixels included). */
   columns: 8192,
-  /** Gaps listed per log in an overview (overview.ts `MAX_GAPS`). */
+  /** Gaps listed per log in an overview (overviewLane.ts `MAX_GAPS`). */
   gaps: 4096,
 });
 

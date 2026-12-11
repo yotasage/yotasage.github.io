@@ -939,7 +939,7 @@ const checks = [
   ['EN/NB translation parity', checkTranslations],
   ['Generated page metadata', checkPageMeta],
   ['Package lockfile sync', checkLockfileSync],
-  ['Plotter CSS tokens (no raw colours or --ds-* outside PlotterTokens)', plotterCssTokenProblems],
+  ['Studio CSS tokens (Plotter*, Inl*, Fft*: no raw colours or --ds-* outside StudioTokens)', plotterCssTokenProblems],
 ];
 
 let totalErrors = 0;

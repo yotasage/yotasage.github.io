@@ -13,7 +13,7 @@
  * W4b-2 (D64, BL466): this module is the part `inspector` (inspectorPart.ts), loaded when the Inspector tab first shows;
  * its sections are the plotter's `Section` (components/Plotter/inspector/Field.tsx: `inl-inspector-section-<id>`, its
  * head `inl-inspector-toggle-<id>` with `aria-expanded`), the Trace section among them with no head of its own. A closed
- * section's body is not drawn, so the settling chart's export figure is registered here (`SettlingFigure`).
+ * section's body is not drawn.
  */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Section as PlSection } from '../Plotter/inspector/Field';
@@ -181,7 +181,6 @@ export default function InlInspector({ x, selected, reveal, pairSeq, sweepKey, o
         </Section>
           </>
         )}
-        {log && P && <P.SettlingFigure sr={la?.steps.value ?? null} />}
         <Section id="steps" title={t('inl.insp.steps')}>
           {log && (P ? <P.StepsSection x={x} logId={log.id} sr={la?.steps.value ?? null} intervalMs={(first?.intervalS ?? 1) * 1000} /> : wait)}
         </Section>

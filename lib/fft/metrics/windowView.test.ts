@@ -1,15 +1,19 @@
 // The window view on AnalysisResult and its plot specs: the "Window at f0" curve against the DFT bins it predicts,
 // the time overlay against x[i] w[i - start] made here from generateWindow, Welch's segments against
-// computeWelchSpectrum's loop, and the exporters drawing what the new views add.
+// computeWelchSpectrum's loop, and the exporters drawing what the new views add. U2a-3b: the figures are the FFT
+// figure builder's (lib/fft/plot/figure.ts) and the files the plotter's exporters.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createDefaultSetup, runAnalysis } from './analyze';
 import { buildSpanView } from './windowView';
 import { computeWelchSpectrum } from '../dsp/spectrum';
-import { generateWindow } from '../dsp/windows';
-import { buildPlotSpec, type SpectrumPlotOptions } from '../plot/engine';
-import { exportPlotMatplotlibZip, exportPlotSvg, exportPlotTikz } from '../plot/exporters';
+import { generateWindow } from '../../dsp/windows';
+import { buildFftFigure, type FftFigure, type FftView } from '../plot/figure';
+import { spectrumY } from '../plot/spectrumY';
+import { exportMatplotlibZipBundle, exportPlotSvg, exportPlotTikz } from '../../plotter/exporters';
+import { traceLength, traceTimeAt, traceValueAt } from '../../plotter/traceData';
+import type { ResolvedTrace } from '../../plotter/types';
 import type { AnalysisResult, ResolvedWindowKind, Setup } from '../types';
 
 function approx(actual: number, expected: number, tol: number, label: string): void {
@@ -45,14 +49,25 @@ function analyse(samples: Float64Array, setup: Partial<Setup>, time: Float64Arra
   });
 }
 
-const BASE: SpectrumPlotOptions = {
+const BASE: FftView = {
+  tab: 'spectrum',
   yUnit: 'dBFS',
   xScale: 'linear',
-  themeId: 'mpl-default',
-  showMarkers: false,
-  showIdealFloor: false,
-  showNoiseFloor: false,
+  xLim: null,
+  yLim: null,
+  markers: false,
+  idealFloor: false,
+  noiseFloor: false,
+  windowView: 'shape',
+  windowCompare: null,
+  windowed: false,
+  windowAtF0: false,
 };
+
+const fig = (res: AnalysisResult, tab: FftView['tab'], over: Partial<FftView> = {}): FftFigure => buildFftFigure(res, { ...BASE, tab, ...over });
+const trace = (b: FftFigure, id: string): ResolvedTrace | undefined => b.traces.find((t) => t.config.id === id);
+const xsOf = (t: ResolvedTrace): number[] => Array.from({ length: traceLength(t) }, (_, i) => traceTimeAt(t, i));
+const ysOf = (t: ResolvedTrace): number[] => Array.from({ length: traceLength(t) }, (_, i) => traceValueAt(t, i));
 
 describe('Spectrum "Window at f0" lies on the leakage skirt', () => {
   const cases: { est: 'dft' | 'welch'; kind: ResolvedWindowKind; n: number; cycles: number }[] = [
@@ -75,10 +90,10 @@ describe('Spectrum "Window at f0" lies on the leakage skirt', () => {
       const wv = res.windowView!;
       assert.ok(wv.tone && wv.tone.fitted, 'tone fitted');
       for (const yUnit of ['dBFS', 'dBV', 'asd'] as const) {
-        const spec = buildPlotSpec(res, 'spectrum', { ...BASE, yUnit, windowAtF0: true });
-        const ov = spec.series.find((s) => s.id === 'win-at-f0');
-        assert.ok(ov, 'overlay series');
-        const plotted = spec.series[0].y;
+        const t = trace(fig(res, 'spectrum', { yUnit, windowAtF0: true }), 'win-at-f0');
+        assert.ok(t, 'overlay series');
+        const ov = { x: xsOf(t), y: ysOf(t) };
+        const plotted = spectrumY(res, yUnit).y;
         const k0 = res.tone.bin;
         // The injected noise per bin, 2 sigma^2 / length in P[k] (dBV), moved into the plotted unit.
         const noise = 10 * Math.log10((2 * 1e-18) / wv.length) - res.spectrum.dbv[k0] + plotted[k0];
@@ -98,9 +113,9 @@ describe('Spectrum "Window at f0" lies on the leakage skirt', () => {
 
   it('is left out for CZT and absent without the option', () => {
     const res = analyse(sine(4096, 100.37, 4096), { fs: 4096, n: 4096, window: 'hann', estimator: 'czt' });
-    assert.ok(!buildPlotSpec(res, 'spectrum', { ...BASE, windowAtF0: true }).series.some((s) => s.id === 'win-at-f0'));
+    assert.ok(!trace(fig(res, 'spectrum', { windowAtF0: true }), 'win-at-f0'));
     const dft = analyse(sine(4096, 100.37, 4096), { fs: 4096, n: 4096, window: 'hann' });
-    assert.ok(!buildPlotSpec(dft, 'spectrum', BASE).series.some((s) => s.id === 'win-at-f0'));
+    assert.ok(!trace(fig(dft, 'spectrum'), 'win-at-f0'));
   });
 });
 
@@ -122,11 +137,11 @@ describe('Time overlay: x[n]·w[n] over the FFT span', () => {
       assert.equal(span.t[i], (start + i) / fs, `t[${i}]`);
     }
     approx(span.peakAbs, Math.max(...Array.from(x.subarray(start, start + n), Math.abs)), 0, 'peak|x|');
-    const spec = buildPlotSpec(res, 'time', { ...BASE, windowed: true });
-    assert.deepEqual(spec.xLim, [span.startT, span.endT]);
-    assert.ok(spec.series.some((s) => s.id === 'signal-windowed'));
-    const plain = buildPlotSpec(res, 'time', BASE);
-    assert.equal(plain.vSpans[0]?.label, 'FFT window', 'unchanged without the option');
+    const b = fig(res, 'time', { windowed: true });
+    assert.deepEqual(b.figure.xLim, [span.startT, span.endT]);
+    assert.ok(trace(b, 'signal-windowed'));
+    const plain = fig(res, 'time');
+    assert.equal(plain.figure.spans[0]?.label, 'FFT window', 'unchanged without the option');
   });
 
   it('a long span is min-max decimated with every point an exact sample, and keeps the extremes', () => {
@@ -189,10 +204,11 @@ describe('Welch segments', () => {
     assert.ok(res.windowView!.overlapInUse! > 0 && res.windowView!.overlapInUse! < 1);
     assert.equal(res.windowView!.span, null);
     assert.ok(ws.shapeW.length <= 256);
-    const spec = buildPlotSpec(res, 'time', { ...BASE, windowed: true });
-    const segs = spec.series.filter((s) => s.id.startsWith('seg-'));
-    assert.equal(segs.length, Math.min(64, ws.count));
-    assert.equal(segs.filter((s) => s.legend !== false).length, 1);
+    // The drawn segments are one trace joined along zero (one legend entry), its name counting them.
+    const b = fig(res, 'time', { windowed: true });
+    const segs = b.traces.filter((t) => t.config.id === 'segments');
+    assert.equal(segs.length, 1);
+    assert.ok(segs[0].config.label.includes(String(Math.min(64, ws.count))), segs[0].config.label);
   });
 });
 
@@ -200,47 +216,46 @@ describe('Window tab specs', () => {
   it('Shape is the default: the real window at <= 1024 samples, coherent gain and rms lines', () => {
     const n = 5000;
     const res = analyse(sine(n, 51.3, n), { fs: 1e4, n, window: 'hamming' });
-    const spec = buildPlotSpec(res, 'window', BASE);
-    assert.ok(spec.title.startsWith('Window shape'));
-    const shape = spec.series.find((s) => s.id === 'win-shape')!;
+    const b = fig(res, 'window');
+    assert.ok(b.figure.title.startsWith('Window shape'), b.figure.title);
+    const t = trace(b, 'win-shape')!;
+    const shape = { x: xsOf(t), y: ysOf(t) };
     assert.equal(shape.x.length, 1024);
     const w = generateWindow('hamming', n);
     for (let i = 0; i < shape.x.length; i += 97) assert.equal(shape.y[i], w[shape.x[i]]);
     assert.equal(shape.x[shape.x.length - 1], n - 1);
-    approx(spec.hLines[0].y, res.windowView!.facts.coherentGain, 0, 'CG line');
-    assert.equal(spec.markers.length, 0, 'no dots above 128 samples');
+    approx(b.figure.refLines[0].value, res.windowView!.facts.coherentGain, 0, 'CG line');
+    assert.equal(t.config.marker, 'none', 'no dots above 128 samples');
     const small = analyse(sine(64, 5.3, 64), { fs: 64, n: 64, window: 'hann' });
-    assert.equal(buildPlotSpec(small, 'window', BASE).markers.length, 64);
+    const st = trace(fig(small, 'window'), 'win-shape')!;
+    assert.equal(st.config.marker, 'circle');
+    assert.equal(traceLength(st), 64);
   });
 
   it('Response: exact curve, 33 tone-bin dots clipped to the floor, widths and compare window dashed', () => {
     const res = analyse(sine(4096, 100, 4096, 0.9, 0), { fs: 4096, n: 4096, window: 'rectangular' });
-    const spec = buildPlotSpec(res, 'window', {
-      ...BASE,
-      windowView: 'response',
-      windowCompare: { kind: 'blackman-harris', params: res.setup.windowParams },
-    });
-    assert.deepEqual(spec.xLim, [-16, 16]);
-    const dots = spec.markers.filter((m) => m.shape === 'circle');
+    const b = fig(res, 'window', { windowView: 'response', windowCompare: { kind: 'blackman-harris', params: res.setup.windowParams } });
+    const f = b.figure;
+    assert.deepEqual(f.xLim, [-16, 16]);
+    const dots = f.markers.filter((m) => m.shape === 'circle');
     assert.equal(dots.length, 33);
-    assert.ok(dots.every((m) => m.y >= spec.yLim[0]));
-    const cmp = spec.series.find((s) => s.id === 'win-compare')!;
-    assert.ok(cmp.dash && cmp.dash.length > 0);
-    assert.equal(spec.vSpans.length, 1);
-    approx(spec.vSpans[0].x1, 1, 1e-4, 'rectangular main lobe');
-    // Exporters draw what the views add
-    const tikz = exportPlotTikz(spec);
-    assert.ok(tikz.includes('only marks') && tikz.includes('dash pattern') && tikz.includes('\\fill['));
-    const zip = exportPlotMatplotlibZip(spec);
+    assert.ok(dots.every((m) => m.y >= f.yLeftLim![0]));
+    assert.equal(trace(b, 'win-compare')!.config.lineStyle, 'dashed');
+    assert.equal(f.spans.length, 1);
+    approx(f.spans[0].max, 1, 1e-4, 'rectangular main lobe');
+    // The plotter's exporters draw what the views add: the dashed compare window, the main lobe's span, the dots.
+    const tikz = exportPlotTikz(b.traces, f, b.cursors);
+    assert.ok(tikz.includes('dashed') && tikz.includes('\\fill'), 'TikZ: dashed line and span');
+    const zip = exportMatplotlibZipBundle(b.traces, f, b.cursors, 'fft');
     assert.ok(zip.length > 0);
-    if (typeof document !== 'undefined') assert.ok(exportPlotSvg(spec).includes('stroke-dasharray'));
+    assert.ok(exportPlotSvg(b.traces, f, b.cursors).includes('stroke-dasharray'));
   });
 
   it('copes with a tiny record and with no tone', () => {
     const res = analyse(new Float64Array(8), { fs: 8, n: 8, window: 'hann' });
     assert.ok(res.windowView);
-    for (const view of ['shape', 'response'] as const) buildPlotSpec(res, 'window', { ...BASE, windowView: view });
-    buildPlotSpec(res, 'spectrum', { ...BASE, windowAtF0: true });
-    buildPlotSpec(res, 'time', { ...BASE, windowed: true });
+    for (const view of ['shape', 'response'] as const) fig(res, 'window', { windowView: view });
+    fig(res, 'spectrum', { windowAtF0: true });
+    fig(res, 'time', { windowed: true });
   });
 });

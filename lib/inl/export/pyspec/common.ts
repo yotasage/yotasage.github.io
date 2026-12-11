@@ -6,12 +6,12 @@
  */
 import { linearTicks, prefixedAxisLabel } from '../../../plotter/ticks';
 import { dashOf } from '../../../plotter/scene/list';
-import { LOOK_MARKER_SIZE, type ChartPanel, type ChartStyle, type ChartTrace, type TraceKind, type TraceStyle } from '../../plot/frame';
+import { LOOK_MARKER_SIZE, type ChartPanel, type ChartStyle, type ChartTrace, type FrameInput, type TraceKind, type TraceStyle } from '../../plot/frame';
 import type { LegendPlace } from '../../plot/legend';
 import type { InlNote } from '../../plot/annotateForm';
 import { markerText } from '../../plot/annotate';
 import type { ChartTheme } from '../../chart/theme';
-import type { PyFrame, PyLegend, PyLook, PyNote, PyPanel, PySeries } from './types';
+import type { PyFigure, PyFigureLook, PyFrame, PyLegend, PyLook, PyNote, PyPanel, PySeries } from './types';
 
 /** What a spec builder takes beside the chart's input: the chart's notes, its legend's place, a marker's unit. */
 export interface PyExtras {
@@ -21,6 +21,10 @@ export interface PyExtras {
   noLegend?: boolean;
   /** The unit a code marker's default label shows (`LSB`). */
   unit?: string;
+  /** E7a: a marker's label from its code and value, as the drawn figure words it (annotate.ts `NoteOptions.label`). */
+  label?: (code: number, value: number) => string;
+  /** E7a: what an empty text box shows (the page's `inl.ann.placeholder`, as the drawn figure). */
+  placeholder?: string;
 }
 
 const stroked = (kind: TraceKind): boolean => kind === 'line' || kind === 'guide';
@@ -149,9 +153,10 @@ const inLim = (lim: readonly [number, number], v: number): boolean => v >= Math.
  * The chart's notes in data units: text boxes and arrows as they are stored; a code marker at its trace's point for
  * that code (the first line or points series of the trace holding it; a marker whose trace or code is gone is left
  * out, as the chart leaves it orphaned), labelled as the chart labels it. P6b-1: a note whose anchor (a box's point,
- * an arrow's tip, a marker's point) is outside its panel's limits is left out, as the chart's clip hides it.
+ * an arrow's tip, a marker's point) is outside its panel's limits is left out, as the chart's clip hides it. E7a: a
+ * marker's label and an empty box's text as the drawn figure has them (`words`, the page's; `text · value`).
  */
-export function notesOf(notes: readonly InlNote[] | null | undefined, panels: readonly PyPanel[], unit = ''): PyNote[] {
+export function notesOf(notes: readonly InlNote[] | null | undefined, panels: readonly PyPanel[], unit = '', words: Pick<PyExtras, 'label' | 'placeholder'> = {}): PyNote[] {
   const out: PyNote[] = [];
   for (const n of notes ?? []) {
     const panel = panels.find((p) => p.id === n.subplot);
@@ -159,7 +164,7 @@ export function notesOf(notes: readonly InlNote[] | null | undefined, panels: re
     const size = typeof n.fontSize === 'number' && finite(n.fontSize) ? n.fontSize : 10.5;
     const seen = (x: number, y: number) => inLim(panel.xLim, x) && inLim(panel.yLim, y);
     if (n.kind === 'textbox') {
-      if (finite(n.x) && finite(n.y) && seen(n.x, n.y)) out.push({ panel: panel.id, kind: 'text', x: n.x, y: n.y, text: n.text, colour: n.color, size });
+      if (finite(n.x) && finite(n.y) && seen(n.x, n.y)) out.push({ panel: panel.id, kind: 'text', x: n.x, y: n.y, text: n.text || (words.placeholder ?? ''), colour: n.color, size });
     } else if (n.kind === 'arrow') {
       if (finite(n.x) && finite(n.y) && seen(n.x, n.y)) {
         const tail = finite(n.x2 as number) && finite(n.y2 as number);
@@ -177,7 +182,8 @@ export function notesOf(notes: readonly InlNote[] | null | undefined, panels: re
         }
       }
       if (!at || !seen(at.x, at.y)) continue;
-      const label = n.showLabel === false ? '' : `${n.text ? `${n.text} ` : ''}${markerText(n.code, at.y, unit)}`;
+      const value = words.label ? words.label(n.code, at.y) : markerText(n.code, at.y, unit);
+      const label = n.showLabel === false ? '' : n.text ? `${n.text} · ${value}` : value;
       const dragged = finite(n.labelDx as number) && finite(n.labelDy as number);
       out.push({ panel: panel.id, kind: 'marker', x: at.x, y: at.y, text: label, colour: n.color, size, ...(dragged ? { dx: n.labelDx, dy: n.labelDy } : {}) });
     }
@@ -202,4 +208,49 @@ export function breaksOf(brk: ArrayLike<number>): number[] {
   const out: number[] = [];
   for (let i = 1; i < brk.length; i++) if (brk[i]) out.push(i);
   return out;
+}
+
+const scaleOf = (v: number | undefined): number | undefined => (v !== undefined && Number.isFinite(v) && v > 0 && v !== 1 ? Math.min(3, Math.max(0.5, v)) : undefined);
+
+/**
+ * E3 (D86): the Export tab's look of a chart input (frame.ts' `FrameInput` fields, drawn by frameLook.ts) on its figure:
+ * axis labels over the chart's (an x label only where the chart has one), marker sizes times the marker scale, the
+ * legend's place, columns and box (`none`: no legend), and the title, grid, frame, ticks and text scales for the
+ * writer. An input without them gives the figure as it was (the same object).
+ */
+export function withLook(fig: PyFigure, f: FrameInput & { theme?: ChartTheme }): PyFigure {
+  const title = f.title && f.title.trim() ? f.title : undefined;
+  const ms = f.markerScale !== undefined && Number.isFinite(f.markerScale) && f.markerScale > 0 && f.markerScale !== 1 ? f.markerScale : 1;
+  if (!title && !f.grid && !f.frame && !f.ticks && !f.labels && !f.legend && ms === 1 && scaleOf(f.labelScale) === undefined && scaleOf(f.titleScale) === undefined) return fig;
+  const panels = fig.panels.map((p): PyPanel => {
+    const q: PyPanel = { ...p };
+    const y = f.labels?.[`${p.id}.y`];
+    const x = f.labels?.[`${p.id}.x`];
+    if (typeof y === 'string' && y) q.yLabel = y;
+    if (typeof x === 'string' && x && p.xLabel !== null) q.xLabel = x;
+    if (ms !== 1) q.series = p.series.map((s) => (s.look.markerSize !== undefined ? ({ ...s, look: { ...s.look, markerSize: s.look.markerSize * ms } } as PySeries) : s));
+    return q;
+  });
+  let legend = fig.legend;
+  if (f.legend && legend) {
+    const pl = f.legend.place;
+    if (pl === 'none') legend = null;
+    else {
+      const loc: PyLegend['loc'] =
+        pl === 'outside-right' ? 'outside right' : pl === 'below' ? 'below' : typeof pl === 'object' ? (legendOf(panels, pl, false)?.loc ?? 'best') : pl === 'auto' ? 'best' : LOCS[pl];
+      const cols = Math.max(1, Math.min(6, Math.floor(f.legend.columns ?? 1) || 1));
+      const keep = typeof pl === 'object' || (pl !== 'auto' && pl !== 'outside-right' && pl !== 'below');
+      legend = { ...legend, loc, ...(cols > 1 ? { ncols: cols } : {}), ...(f.legend.frame === false ? { frameon: false } : {}), ...(keep ? { keep: true } : {}) };
+    }
+  }
+  const look: PyFigureLook = { gridMinor: f.theme?.gridMinor ?? '#eef0f4' };
+  if (title) look.title = title;
+  if (f.grid) look.grid = f.grid;
+  if (f.frame) look.frame = f.frame;
+  if (f.ticks) look.ticks = f.ticks;
+  const lsc = scaleOf(f.labelScale);
+  const tsc = scaleOf(f.titleScale);
+  if (lsc !== undefined) look.labelScale = lsc;
+  if (tsc !== undefined) look.titleScale = tsc;
+  return { ...fig, panels, legend, look };
 }

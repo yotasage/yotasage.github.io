@@ -14,7 +14,8 @@ import tokens from '../../styles/PlotterTokens.module.css';
 // panel over the Results rail (V1d, D33), loaded on its first opening; only the entries it cites are handed to the
 // page, and an unknown key stops the build.
 export async function getStaticProps() {
-  const keys: readonly string[] = THEORY_REFS;
+  // E5b: the Export tab's Look cites the palettes' and the colour check's sources.
+  const keys: readonly string[] = [...THEORY_REFS, 'OkabeItoCUD', 'TolColourSchemes', 'Machado2009', 'Sharma2005'];
   return { props: { references: loadReferences().filter((e) => keys.includes(e.key)) } };
 }
 

@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import {
-  DEFAULT_LAYOUT,
-  LAYOUT_KEY,
-  LAYOUT_LIMITS,
+  PLOTTER_SHELL,
   clampPane,
   parseLayout,
   serializeLayout,
   shellModeFor,
   sizeAfterKey,
 } from '../../lib/plotter/shellLayout';
-import type { ShellLayout, ShellMode, ShellPane } from '../../lib/plotter/shellLayout';
+import type { ShellLayout, ShellMode, ShellPane, ShellSpec } from '../../lib/plotter/shellLayout';
 import type { PlotterUi } from './usePlotterUi';
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -18,13 +16,16 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 /** Width of a side panel's collapsed rail (the panels draw it themselves). */
 export const RAIL_W = 38;
 
-function readStored(): ShellLayout {
-  try { return parseLayout(window.localStorage.getItem(LAYOUT_KEY)); } catch { return { ...DEFAULT_LAYOUT }; }
+function readStored(spec: ShellSpec): ShellLayout {
+  try { return parseLayout(window.localStorage.getItem(spec.key), spec); } catch { return { ...spec.defaults }; }
 }
 
-function writeStored(l: ShellLayout) {
-  try { window.localStorage.setItem(LAYOUT_KEY, serializeLayout(l)); } catch { /* private mode or full: the layout is only not kept */ }
+function writeStored(spec: ShellSpec, l: ShellLayout) {
+  try { window.localStorage.setItem(spec.key, serializeLayout(l)); } catch { /* private mode or full: the layout is only not kept */ }
 }
+
+/** What the hook needs of the side panels' open state (the plotter's usePlotterUi; the FFT tool's own state). */
+export type ShellPanels = Pick<PlotterUi, 'leftCollapsed' | 'rightCollapsed' | 'setLeftCollapsed' | 'setRightCollapsed'>;
 
 export interface SplitterProps {
   role: 'separator';
@@ -47,19 +48,22 @@ export interface SplitterProps {
  * `rightCollapsed`), which the panels, the toolbar and a canvas selection already use; this hook reads it, starts it
  * from the stored layout and keeps it. A splitter drag moves the CSS variable on the shell element only, so React
  * renders nothing but the canvas's own resize while the pointer moves; the size is kept when the pointer is released.
+ * `spec` (FFT U1c-1) gives another studio its own key, limits, first-visit layout and pane ids; the default is the
+ * plotter's.
  */
-export function useShellLayout(ui: PlotterUi) {
+export function useShellLayout(ui: ShellPanels, spec: ShellSpec = PLOTTER_SHELL) {
+  const { limits, defaults, ids } = spec;
   const shellRef = useRef<HTMLDivElement | null>(null);
   const bodyRef = useRef<HTMLElement | null>(null);
   const [mode, setMode] = useState<ShellMode>('wide');
-  const [sizes, setSizes] = useState({ left: DEFAULT_LAYOUT.left, right: DEFAULT_LAYOUT.right, dock: DEFAULT_LAYOUT.dock });
-  const [dockOpen, setDockOpen] = useState(DEFAULT_LAYOUT.dockOpen);
+  const [sizes, setSizes] = useState({ left: defaults.left, right: defaults.right, dock: defaults.dock });
+  const [dockOpen, setDockOpen] = useState(defaults.dockOpen);
   const stored = useRef<ShellLayout | null>(null);
   const { leftCollapsed, rightCollapsed, setLeftCollapsed, setRightCollapsed } = ui;
 
   // Read the stored layout before the first paint; the panels that overlay the canvas at this width start closed.
   useIsoLayoutEffect(() => {
-    const l = readStored();
+    const l = readStored(spec);
     stored.current = l;
     const m = shellModeFor(window.innerWidth);
     setMode(m);
@@ -82,6 +86,8 @@ export function useShellLayout(ui: PlotterUi) {
     };
     queries.forEach((q) => q.addEventListener('change', onChange));
     return () => queries.forEach((q) => q.removeEventListener('change', onChange));
+    // The spec is fixed for a page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setLeftCollapsed, setRightCollapsed]);
 
   // Keep the layout: sizes always; a side panel's open state only where it sits beside the canvas (an overlay that
@@ -101,7 +107,8 @@ export function useShellLayout(ui: PlotterUi) {
     };
     if (serializeLayout(next) === serializeLayout(prev)) return;
     stored.current = next;
-    writeStored(next);
+    writeStored(spec, next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sizes, dockOpen, leftCollapsed, rightCollapsed, mode]);
 
   const isOpen = useCallback((pane: ShellPane) => (pane === 'left' ? !leftCollapsed : pane === 'right' ? !rightCollapsed : dockOpen), [leftCollapsed, rightCollapsed, dockOpen]);
@@ -125,14 +132,14 @@ export function useShellLayout(ui: PlotterUi) {
       'aria-orientation': pane === 'dock' ? 'horizontal' : 'vertical',
       'aria-valuenow': open ? Math.round(value * scale) : 0,
       'aria-valuemin': 0,
-      'aria-valuemax': Math.round(LAYOUT_LIMITS[pane].max * scale),
-      'aria-controls': pane === 'left' ? 'plotter-left-pane' : pane === 'right' ? 'plotter-right-pane' : 'plotter-dock',
+      'aria-valuemax': Math.round(limits[pane].max * scale),
+      'aria-controls': ids[pane],
       'data-open': open,
       'data-pane': pane,
       onDoubleClick: () => setOpen(pane, !open),
       onKeyDown: (e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(pane, !open); return; }
-        const next = sizeAfterKey(pane, value, e.key, e.shiftKey, grow);
+        const next = sizeAfterKey(pane, value, e.key, e.shiftKey, grow, limits);
         if (next === null) return;
         e.preventDefault();
         e.stopPropagation();
@@ -148,7 +155,7 @@ export function useShellLayout(ui: PlotterUi) {
         e.preventDefault();
         el.setPointerCapture(e.pointerId);
         const x0 = e.clientX;
-        const start = open ? value : LAYOUT_LIMITS[pane].min;
+        const start = open ? value : limits[pane].min;
         const rect = body.getBoundingClientRect();
         let current = value;
         let moved = false;
@@ -161,8 +168,8 @@ export function useShellLayout(ui: PlotterUi) {
             if (!open) setOpen(pane, true);
           }
           current = pane === 'dock'
-            ? clampPane('dock', (rect.bottom - ev.clientY) / Math.max(1, rect.height))
-            : clampPane(pane, start + d);
+            ? clampPane('dock', (rect.bottom - ev.clientY) / Math.max(1, rect.height), limits)
+            : clampPane(pane, start + d, limits);
           shell.style.setProperty(cssVar(pane), cssValue(pane, current));
         };
         const up = () => {

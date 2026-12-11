@@ -107,6 +107,9 @@ export interface ChartPanel {
 /** Names of the traces by id, from the page's words; a builder's own label is used where none is given. */
 export type TraceNames = Readonly<Record<string, string>>;
 
+/** E3 (D86): the legend's place in a figure: legend.ts' corners or a dragged `{ fx, fy }`, right of or below the plots, or none. */
+export type FrameLegendPlace = 'auto' | 'tr' | 'tl' | 'br' | 'bl' | 'outside-right' | 'below' | 'none' | { fx: number; fy: number };
+
 /** The optional inputs every builder on the frame takes. */
 export interface FrameInput {
   view?: ChartView | null;
@@ -115,6 +118,17 @@ export interface FrameInput {
   /** V4b-2: false leaves out a legend the chart draws of its own (Bits, Averaging, Noise, the comparisons), for the
    * page's legend (legend.ts' `chartLegend`); absent or true draws it as before. */
   ownLegend?: boolean;
+  /** E3 (D86): the Export tab's look, drawn by frameLook.ts and the Python spec, never by the builders (absent: as before). */
+  title?: string;
+  grid?: 'none' | 'major' | 'minor';
+  frame?: 'box' | 'axes' | 'none';
+  ticks?: 'in' | 'out';
+  labelScale?: number;
+  titleScale?: number;
+  markerScale?: number;
+  /** Axis labels by `<panel>.<x|y>`, over the chart's own. */
+  labels?: Readonly<Record<string, string>>;
+  legend?: { place: FrameLegendPlace; columns?: number; frame?: boolean };
 }
 
 /** The outputs every builder on the frame adds. */

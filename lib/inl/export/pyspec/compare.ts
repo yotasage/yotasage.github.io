@@ -5,7 +5,7 @@
  * by `noiseSpec` in more.ts. As P6a's results.ts: the chart is built once for its traces and panels, the series hold
  * the input's own arrays (`src` names them for `compareField`), the hover is left out and the pick kept.
  */
-import { compareList, lineId, panelLines, type CodeLine, type CompareInput } from '../../chart/compare';
+import { cmNoteCorner, compareList, lineId, panelLines, type CodeLine, type CompareInput } from '../../chart/compare';
 import { divergingColour } from '../../chart/compareMap';
 import { limitOf, LIMIT_DASH, TICK_PX } from '../../chart/results';
 import { runColour } from '../../chart/theme';
@@ -110,13 +110,17 @@ function mapPanel(sink: SeriesSink, p: PyPanel, input: CompareInput): void {
 }
 
 /** The pair's common mode: its range shaded, the median dashed, the levels, the note top right. */
-function cmPanel(sink: SeriesSink, p: PyPanel, input: CompareInput): void {
+function cmPanel(sink: SeriesSink, p: PyPanel, input: CompareInput, panel: Parameters<typeof cmNoteCorner>[1]): void {
   const cm = input.cm!;
   sink.add<PyHspan>(p, 'cm', { colour: cm.colour, alpha: 0.1 }, { kind: 'hspan', y0: [cm.min], y1: [cm.max] });
   sink.add<PyHline>(p, 'cm', { colour: cm.colour, width: 1, dash: [6, 3] }, { kind: 'hline', y: [cm.median] });
   const f = { x: 'cm.code', y: 'cm.value' };
   sink.add<PyLine>(p, 'cm', { colour: cm.colour, width: 1.25, marker: 'circle', markerSize: 2 }, { kind: 'line', x: cm.levels.map((q) => q.code), y: cm.levels.map((q) => q.value), src: { fields: f } });
-  sink.add<PyText>(p, 'cm', { colour: cm.colour }, { kind: 'text', text: input.words.cmNote, x: 1, y: 1, frame: 'axes', dx: -6, dy: -4, ha: 'right', va: 'top', size: LABEL, bold: true });
+  // E4d: in the corner the levels leave free, as the drawn chart.
+  const at = cmNoteCorner(input, panel).corner;
+  const l = at[1] === 'l';
+  const t = at[0] === 't';
+  sink.add<PyText>(p, 'cm', { colour: cm.colour }, { kind: 'text', text: input.words.cmNote, x: l ? 0 : 1, y: t ? 1 : 0, frame: 'axes', dx: l ? 6 : -6, dy: t ? -4 : 4, ha: l ? 'left' : 'right', va: t ? 'top' : 'bottom', size: LABEL, bold: true });
   pickLine(sink, p, input);
 }
 
@@ -194,11 +198,11 @@ export function compareSpec(input: CompareInput, extra: PyExtras = {}): PyFigure
       const yl = cm ? prefixed(`${w.cm} (V)`, strip.y0, strip.y1, strip.h, TICK_PX) : { label: '', exp: 0 };
       const p = panelOf(strip, w.code, yl.label, { yExp: yl.exp, xInteger: true });
       panels.push(p);
-      if (cm) cmPanel(sink, p, input);
+      if (cm) cmPanel(sink, p, input, strip);
       else mapPanel(sink, p, input);
     }
     if (side) grid = { rows: strip ? 2 : 1, cols: 3, cells: [...lineIds.map((c, k) => ({ panel: c.id, row: 0, col: k })), ...(strip ? [{ panel: strip.id, row: 1, col: 0, colSpan: 3 }] : [])] };
   }
   const legend = legendOf(panels, extra.legend, extra.noLegend);
-  return { kind: `compare-${input.kind}`, width: input.width, height: input.height, tickSize: TICK_PX, labelSize: LABEL, frame: frameOf(th), panels, notes: notesOf(extra.notes, panels, extra.unit ?? 'LSB'), legend, ...(grid ? { grid } : {}) };
+  return { kind: `compare-${input.kind}`, width: input.width, height: input.height, tickSize: TICK_PX, labelSize: LABEL, frame: frameOf(th), panels, notes: notesOf(extra.notes, panels, extra.unit ?? 'LSB', extra), legend, ...(grid ? { grid } : {}) };
 }

@@ -1,0 +1,821 @@
+/* E5a (D80, D81): the INL & DNL analyser's Export tab (components/Inl/export/; the frame's view is InlShell's .xtView), in the
+   plotter's studio look (the --pl-* tokens, the toolbar and trace rows imported unchanged): a view over the analyser's
+   place, the toolbar row, the Figures panel (280 px; 220 px at 1024 px), the preview on a paper page in the middle. One
+   column below 768 px. E5b: the settings on the right (320 px; 280 px below 1280 px; the rail of 38 px when hidden). */
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) 320px;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.left {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.paneTitle {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  color: var(--pl-ink);
+}
+
+.count {
+  font: 500 var(--pl-text-s) / 1 var(--pl-mono);
+  color: var(--pl-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.leftBody {
+  padding: var(--pl-space-2);
+}
+
+.note {
+  margin: 0 0 var(--pl-space-2);
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border-left: 2px solid var(--pl-accent);
+  background: var(--pl-accent-soft);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+/* ---- Figures ---- */
+
+.figures {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+}
+
+.row {
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+}
+
+.check {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--pl-accent);
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 16px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: 3px;
+  font: 600 9px / 1 var(--pl-mono);
+  color: var(--pl-ink-2);
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.name > span {
+  max-width: 100%;
+}
+
+.name:focus-visible,
+.kindBtn:focus-visible,
+.chip:focus-visible,
+.check:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+
+.src {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rename {
+  min-width: 0;
+  height: 24px;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-accent);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+}
+
+.sizeChip {
+  padding: 1px 5px;
+  border: 1px solid var(--pl-line);
+  border-radius: 8px;
+  font-size: 10px;
+  color: var(--pl-ink-2);
+  white-space: nowrap;
+}
+
+/* Over the toolbar's .btn.menuBtn: the row's ⋯ is a small icon button. */
+.row .rowMenu.rowMenu {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 2px;
+}
+
+.groupHead {
+  margin: var(--pl-space-3) 0 0;
+  padding-top: var(--pl-space-2);
+  border-top: 1px solid var(--pl-line);
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+}
+
+.dataList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dataRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  padding: 4px 0;
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  color: var(--pl-ink-2);
+}
+
+.dataRow[data-available='false'] {
+  color: var(--pl-ink-3);
+}
+
+/* E5c: a row is its name, then its own source and Save. */
+.dataName {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+/* E7: the source keeps room for a short name ("A − B"); the buttons wrap under it in a narrow list. */
+.dataRow .dataPick {
+  flex: 1 1 0;
+  min-width: 5.5rem;
+}
+
+.dataRow > .src {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ext {
+  font: 500 10px / var(--pl-text-s-line) var(--pl-mono);
+  color: var(--pl-ink-3);
+}
+
+.emptyList {
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.emptyList > p:first-child {
+  margin: 0 0 var(--pl-space-1);
+  font-weight: 600;
+}
+
+.emptyActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pl-space-1);
+  margin-top: var(--pl-space-2);
+}
+
+.chip {
+  min-height: 28px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  text-align: left;
+  cursor: pointer;
+}
+
+.chip:hover:not(:disabled) {
+  background: var(--pl-well-hover);
+}
+
+.chip:disabled {
+  color: var(--pl-ink-3);
+  cursor: default;
+}
+
+/* ---- Add figure ▾ ---- */
+
+.addPanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  width: min(300px, calc(100vw - 32px));
+  padding: var(--pl-space-1);
+  box-sizing: border-box;
+}
+
+.addField {
+  display: grid;
+  gap: 2px;
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+}
+
+.addGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.addHead {
+  margin: 0 0 2px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pl-ink-3);
+}
+
+.kindBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 4px var(--pl-space-2);
+  border: 0;
+  border-radius: var(--pl-radius-ctrl);
+  background: transparent;
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  text-align: left;
+  cursor: pointer;
+}
+
+.kindBtn:hover:not(:disabled) {
+  background: var(--pl-well-hover);
+}
+
+.kindBtn:disabled {
+  color: var(--pl-ink-3);
+  cursor: default;
+}
+
+.why {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--pl-ink-3);
+}
+
+/* ---- Preview ---- */
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.preview[hidden] {
+  display: none;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.room {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: var(--pl-space-3);
+  box-sizing: border-box;
+  background: var(--pl-well);
+}
+
+.room[data-zoom='full'] {
+  overflow: auto;
+}
+
+/* Centred while it fits, scrolled from its corner when larger (margin: auto). */
+.page {
+  flex: 0 0 auto;
+  margin: auto;
+  /* The canvas paints the paper (white unless the look's background is none), as the file. */
+  box-shadow: 0 0 0 1px var(--pl-line-strong), var(--pl-shadow-preview);
+  transition: opacity var(--pl-dur-fast) var(--pl-ease);
+}
+
+/* E5b: a transparent figure over a checker board, so it reads as no background. */
+.page[data-bg='none'] {
+  background-color: var(--pl-panel);
+  background-image:
+    linear-gradient(45deg, var(--pl-checker) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--pl-checker) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--pl-checker) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--pl-checker) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.page[data-busy] {
+  opacity: 0.45;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.empty,
+.miss {
+  margin: auto;
+  max-width: 420px;
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  color: var(--pl-ink-2);
+  text-align: center;
+}
+
+.missChoices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--pl-space-1);
+}
+
+.drawing {
+  position: absolute;
+  top: var(--pl-space-2);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  margin: 0;
+  padding: var(--pl-space-1) var(--pl-space-3);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-pop);
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+}
+
+.bar {
+  width: 80px;
+  height: 6px;
+  accent-color: var(--pl-accent);
+}
+
+.sizeLine {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--pl-space-1) var(--pl-space-3);
+  margin: 0;
+  padding: var(--pl-space-1) var(--pl-space-3);
+  border-top: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  font: 500 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--pl-ink-2);
+}
+
+.scaleNote {
+  font-family: var(--pl-font);
+  color: var(--pl-ink-3);
+}
+
+@media (max-width: 1279.98px) {
+  .body {
+    grid-template-columns: 220px minmax(0, 1fr) 280px;
+  }
+}
+
+.tab[data-collapsed='true'] .body {
+  grid-template-columns: 280px minmax(0, 1fr) 38px;
+}
+
+@media (max-width: 1279.98px) {
+  .tab[data-collapsed='true'] .body {
+    grid-template-columns: 220px minmax(0, 1fr) 38px;
+  }
+}
+
+/* A phone: one column, the preview first, then the Figures with Data and documents at the bottom (D81; the figure
+   picker above the preview comes with E5c). */
+@media (max-width: 767.98px) {
+  .tab,
+  .body {
+    flex: 0 0 auto;
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .left {
+    border-right: 0;
+    border-bottom: 1px solid var(--pl-line);
+  }
+
+  /* Over InlShell's .column (a scrolling pane): the list takes its own height. */
+  .left .leftBody {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .stage {
+    order: -2;
+    border-bottom: 1px solid var(--pl-line);
+  }
+
+  .right {
+    order: -1;
+    border-left: 0;
+    border-bottom: 1px solid var(--pl-line);
+  }
+
+  /* Over InlShell's .rPanel and the InspectorFrame (a scrolling panel of full height): sized by the content here. */
+  .right > div:last-child,
+  .right aside,
+  .right aside > div:last-child {
+    flex: 0 0 auto;
+    height: auto;
+    overflow: visible;
+  }
+
+  /* Sized by their content here: a basis of 0 in a column of auto height would let the preview spill over the list. */
+  .preview,
+  .room {
+    flex: 0 0 auto;
+  }
+
+  .room {
+    min-height: 260px;
+  }
+
+  /* E5c (D81): the toolbar in two lines (Add figure and the Files group; then the view and Undo, Redo), the figure
+     picker over the preview, the code text sized by its content up to most of the screen. */
+  .tab > [role='toolbar'] > div > div {
+    flex-wrap: wrap;
+    row-gap: var(--pl-space-1);
+    overflow: visible;
+  }
+
+  .tab .lineBreak {
+    display: block;
+    flex: 0 0 100%;
+    height: 0;
+  }
+
+  .tab .lineBreak + [role='group'] {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .tab .picker {
+    display: flex;
+  }
+
+  .tab .code {
+    flex: 0 0 auto;
+  }
+
+  .tab .codeText {
+    flex: 0 0 auto;
+    max-height: 60vh;
+  }
+}
+
+/* ---- E5c: the line under the toolbar, the code modes, the phone's figure picker ---- */
+.lineBreak {
+  display: none;
+}
+
+.outRow {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-3);
+  padding: var(--pl-space-1) var(--pl-space-3);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  color: var(--pl-ink-2);
+}
+
+.outRow:empty {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.outRow[data-state='busy'] {
+  background: var(--pl-accent-soft);
+}
+
+.outLabel,
+.outMsg {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--pl-ink);
+}
+
+.outBar {
+  width: 120px;
+  height: 6px;
+  accent-color: var(--pl-accent);
+}
+
+.outMeta {
+  font: 500 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--pl-ink-2);
+}
+
+.code {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  background: var(--pl-well);
+}
+
+.codeHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-3);
+  padding: var(--pl-space-1) var(--pl-space-3);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  font-size: var(--pl-text-s);
+}
+
+.codeName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-mono);
+  color: var(--pl-ink);
+}
+
+.codeText {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: var(--pl-space-2) var(--pl-space-3);
+  overflow: auto;
+  background: var(--pl-panel);
+  color: var(--pl-ink);
+  font: 400 12px / 1.45 var(--pl-mono);
+  white-space: pre;
+  tab-size: 4;
+}
+
+.codeText[data-busy] {
+  opacity: 0.45;
+}
+
+.codeText:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+.codeMore {
+  margin: 0;
+  padding: var(--pl-space-1) var(--pl-space-3);
+  border-top: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+}
+
+.picker {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  font-size: var(--pl-text-s);
+}
+
+.pickerField {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
+.pickerField > :last-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.example {
+  overflow-wrap: anywhere;
+  font-family: var(--pl-mono);
+}
+
+/* E5b: the settings on the right: InlShell's panel head with the tabs Figure · Look, then the plotter's InspectorFrame. */
+.right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.endGroup {
+  margin-left: auto;
+}
+
+.pick {
+  margin: 0;
+  padding: var(--pl-space-3);
+  font-size: 0.8rem;
+}
+
+.panelBody {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.select {
+  width: 100%;
+  min-width: 0;
+}
+
+.checkLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  font-size: 0.78rem;
+}
+
+.fieldHint {
+  color: var(--pl-ink-2);
+  font-size: 0.72rem;
+}
+
+.lanes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.btnRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.25rem 0 0.4rem;
+}
+
+.panelGroup + .panelGroup {
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--pl-line);
+}
+
+.subHead {
+  margin: 0.5rem 0 0.2rem;
+  color: var(--pl-ink-2);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.traceItem {
+  min-width: 0;
+}
+
+.traceLook {
+  margin: 0.15rem 0 0.4rem 1.4rem;
+  padding-left: 0.5rem;
+  border-left: 2px solid var(--pl-line);
+}
+
+.noteRow + .noteRow {
+  border-top: 1px solid var(--pl-line);
+}
+
+.setup {
+  min-width: 0;
+}
+
+.swatches {
+  display: flex;
+  gap: 3px;
+  padding: 0.15rem 0 0.35rem;
+}
+
+.swatch {
+  width: 18px;
+  height: 12px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--pl-line);
+}
+
+.cvd {
+  min-width: 0;
+}
+
+.warn {
+  margin: 0.25rem 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--pl-warn, var(--pl-bad));
+  border-radius: var(--pl-radius-s);
+  color: var(--pl-ink);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.sources {
+  margin: 0.4rem 0 0.2rem;
+  color: var(--pl-ink-2);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.refs {
+  color: var(--pl-ink-2);
+  font-size: 0.7rem;
+}
+
+/* As the theory's citations: the accent, underlined (axe link-in-text-block; in High Contrast the accent and the ink
+   are both light). */
+.refs a,
+.sources a {
+  color: var(--pl-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.naming {
+  min-width: 0;
+}
+
+.note .chip {
+  margin-left: 0.4rem;
+}
+
+/* The settings' buttons and the colour picker's button: an edge of 3:1 or more against the panel (WCAG 1.4.11). */
+.btnRow button:not(:disabled),
+.traceLook [data-testid='inl-xt-t-colour'] {
+  border-color: var(--pl-ink-3);
+}

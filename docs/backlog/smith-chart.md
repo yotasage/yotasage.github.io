@@ -1,6 +1,6 @@
 # Backlog — Smith chart
 
-Open Smith chart backlog items (20 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md). Plan: [../smith-chart/plan.md](../smith-chart/plan.md).
+Open Smith chart backlog items (21 rows). Index and next free ID: [../BACKLOG.md](../BACKLOG.md). Plan: [../smith-chart/plan.md](../smith-chart/plan.md).
 
 | id | tool | what | why / trigger |
 |---|---|---|---|

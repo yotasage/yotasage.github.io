@@ -1,0 +1,175 @@
+﻿log test over vcp, HAMEG,HMC8012,029645241,01.207, 2026-12-11T15:54:22.2629117+01:00
+  CONF?                                <- "VOLT,4.0000000E+01" (35,3 ms)
+  ADCR?                                <- SLOW (1,8 ms)
+  VOLT:DC:NULL?                        <- 1 (2,8 ms)
+  VOLT:DC:NULL:VAL?                    <- 4.410E-04 (3,9 ms)
+  DATA:LOG:FNAM?                       <- "/USB_FRONT/B0005.CSV" (3,7 ms)
+  DATA:LIST? EXT                       <- "B0.CSV","B1.CSV","B2.CSV" (83,5 ms)
+
+== Which names DATA:LOG:FNAM accepts (internal memory; setting a name writes nothing)
+  DATA:LOG:FNAM "BT5.CSV",INT
+  *OPC?                                <- 1 (2639 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/BT5.CSV" (3,7 ms)
+  name BT5.CSV    -> accepted, FNAM? "/INT/DATA/BT5.CSV"
+  DATA:LOG:FNAM "BT10.CSV",INT
+  *OPC?                                <- 1 (2784,5 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/BT10.CSV" (3,7 ms)
+  name BT10.CSV   -> accepted, FNAM? "/INT/DATA/BT10.CSV"
+  DATA:LOG:FNAM "BF1.CSV",INT
+  *OPC?                                <- 1 (2673,2 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/BF1.CSV" (3,7 ms)
+  name BF1.CSV    -> accepted, FNAM? "/INT/DATA/BF1.CSV"
+  DATA:LOG:FNAM "BFX.CSV",INT
+  *OPC?                                <- 1 (2869,4 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/BFX.CSV" (3,7 ms)
+  name BFX.CSV    -> accepted, FNAM? "/INT/DATA/BFX.CSV"
+  DATA:LOG:FNAM "AB.CSV",INT
+  *OPC?                                <- 1 (2656,9 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/AB.CSV" (3,5 ms)
+  name AB.CSV     -> accepted, FNAM? "/INT/DATA/AB.CSV"
+  DATA:LOG:FNAM "ABC.CSV",INT
+  *OPC?                                <- 1 (2815,2 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/ABC.CSV" (3,7 ms)
+  name ABC.CSV    -> accepted, FNAM? "/INT/DATA/ABC.CSV"
+  DATA:LOG:FNAM "ABCD.CSV",INT
+  *OPC?                                <- 1 (2683,3 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/ABCD.CSV" (3,8 ms)
+  name ABCD.CSV   -> accepted, FNAM? "/INT/DATA/ABCD.CSV"
+  DATA:LOG:FNAM "ABCDE.CSV",INT
+  *OPC?                                <- 1 (2855,5 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/ABCDE.CSV" (3,8 ms)
+  name ABCDE.CSV  -> accepted, FNAM? "/INT/DATA/ABCDE.CSV"
+  DATA:LOG:FNAM "X1.CSV",INT
+  *OPC?                                <- 1 (2632,7 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/X1.CSV" (3,7 ms)
+  name X1.CSV     -> accepted, FNAM? "/INT/DATA/X1.CSV"
+  DATA:LOG:FNAM "TEST.CSV",INT
+  *OPC?                                <- 1 (2793,4 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/TEST.CSV" (3,9 ms)
+  name TEST.CSV   -> accepted, FNAM? "/INT/DATA/TEST.CSV"
+  DATA:LOG:FNAM "LOG.CSV",INT
+  *OPC?                                <- 1 (2644,4 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/LOG.CSV" (4,2 ms)
+  name LOG.CSV    -> accepted, FNAM? "/INT/DATA/LOG.CSV"
+  DATA:LOG:FNAM "BT5.TXT",INT
+  *OPC?                                <- 1 (2813,7 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/BT5.CSV" (3,7 ms)
+  name BT5.TXT    -> accepted, FNAM? "/INT/DATA/BT5.CSV"
+  DATA:LOG:FNAM "bt5.csv",INT
+  *OPC?                                <- 1 (2737,7 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/bt5.CSV" (3,7 ms)
+  name bt5.csv    -> accepted, FNAM? "/INT/DATA/bt5.CSV"
+  DATA:LOG:FNAM "BT_5.CSV",INT
+  *OPC?                                <- 1 (2656,9 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/BT_5.CSV" (3,9 ms)
+  name BT_5.CSV   -> accepted, FNAM? "/INT/DATA/BT_5.CSV"
+
+== Logging, 400 readings, FAST, interval 0, DC V
+  ADCR FAST
+  TRIG:MODE AUTO
+  DATA:LOG:FORM CSV
+  DATA:LOG:MODE COUN
+  DATA:LOG:COUN 400
+  DATA:LOG:INT 0
+  *OPC?                                <- 1 (192,4 ms)
+  DATA:LOG:FNAM "BT5.CSV",EXT
+  *OPC?                                <- 1 (2865,5 ms)
+  DATA:LOG:FNAM?                       <- "/USB_FRONT/BT5.CSV" (5,5 ms)
+  DATA:LOG:STAT ON
+  BT5.CSV,EXT load=none : done after 2,17 s, 0 FETC? polls, 0 screenshots
+  DATA:POIN? "BT5.CSV",EXT             <- 400 (16,6 ms)
+  read back 9767 B in 2785 ms; rows 400, span 1666 ms, step median 4 ms, max 5 ms, steps over 2x median 0; steps(ms):count 4:329 5:70; columns "DCV[V];Flag;Timestamp";
+  DATA:DEL "BT5.CSV",EXT
+  *OPC?                                <- 1 (441,3 ms)
+  DATA:LOG:FNAM "BT6.CSV",EXT
+  *OPC?                                <- 1 (2980,7 ms)
+  DATA:LOG:FNAM?                       <- "/USB_FRONT/BT6.CSV" (4,6 ms)
+  DATA:LOG:STAT ON
+  BT6.CSV,EXT load=poll : done after 2,12 s, 460 FETC? polls, 0 screenshots
+  DATA:POIN? "BT6.CSV",EXT             <- 400 (77,1 ms)
+  read back 9767 B in 2803 ms; rows 400, span 1681 ms, step median 4 ms, max 5 ms, steps over 2x median 0; steps(ms):count 4:314 5:85; columns "DCV[V];Flag;Timestamp";
+  DATA:DEL "BT6.CSV",EXT
+  *OPC?                                <- 1 (506,1 ms)
+  DATA:LOG:FNAM "BT7.CSV",EXT
+  *OPC?                                <- 1 (2960,3 ms)
+  DATA:LOG:FNAM?                       <- "/USB_FRONT/BT7.CSV" (10 ms)
+  DATA:LOG:STAT ON
+  BT7.CSV,EXT load=poll+shots : done after 3,66 s, 300 FETC? polls, 1 screenshots
+  DATA:POIN? "BT7.CSV",EXT             <- 400 (4,1 ms)
+  read back 9767 B in 2620 ms; rows 400, span 1676 ms, step median 4 ms, max 5 ms, steps over 2x median 0; steps(ms):count 4:319 5:80; columns "DCV[V];Flag;Timestamp";
+  DATA:DEL "BT7.CSV",EXT
+  *OPC?                                <- 1 (467,9 ms)
+  error: -410,"Query INTERRUPTED"
+  DATA:LOG:FNAM "BT8.CSV",INT
+  *OPC?                                <- 1 (2962,1 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/BT8.CSV" (5 ms)
+  DATA:LOG:STAT ON
+  BT8.CSV,INT load=none : done after 3,72 s, 0 FETC? polls, 0 screenshots
+  DATA:POIN? "BT8.CSV",INT             <- TIMEOUT 3828 ms
+  read back 0 B in 8007 ms; rows 0
+  DATA:DEL "BT8.CSV",INT
+  *OPC?                                <- 1 (312,3 ms)
+  error: -257,"File name error"
+  error: -410,"Query INTERRUPTED"
+  error: -257,"File name error"
+  error: -410,"Query INTERRUPTED"
+  error: -256,"File name not found"
+  DATA:LOG:FNAM "BT9.CSV",INT
+  *OPC?                                <- 1 (3039,1 ms)
+  DATA:LOG:FNAM?                       <- "/INT/DATA/BT9.CSV" (4,8 ms)
+  DATA:LOG:STAT ON
+  BT9.CSV,INT load=poll+shots : done after 6,7 s, 280 FETC? polls, 2 screenshots
+  DATA:POIN? "BT9.CSV",INT             <- TIMEOUT 3823 ms
+  read back 0 B in 8014 ms; rows 0
+  DATA:DEL "BT9.CSV",INT
+  *OPC?                                <- 1 (393,2 ms)
+  error: -410,"Query INTERRUPTED"
+  error: -257,"File name error"
+  error: -410,"Query INTERRUPTED"
+  error: -257,"File name error"
+  error: -410,"Query INTERRUPTED"
+  error: -256,"File name not found"
+
+== Logging at SLOW to the stick with polling (60 readings)
+  ADCR SLOW
+  DATA:LOG:COUN 60
+  *OPC?                                <- 1 (68,7 ms)
+  DATA:LOG:FNAM "BT5.CSV",EXT
+  *OPC?                                <- 1 (2674,9 ms)
+  DATA:LOG:FNAM?                       <- "/USB_FRONT/BT5.CSV" (3,9 ms)
+  DATA:LOG:STAT ON
+  BT5.CSV,EXT load=poll : done after 12,07 s, 3980 FETC? polls, 0 screenshots
+  DATA:POIN? "BT5.CSV",EXT             <- TIMEOUT 3805 ms
+  read back 0 B in 8015 ms; rows 0
+  DATA:DEL "BT5.CSV",EXT
+  *OPC?                                <- 1 (329,9 ms)
+  error: -257,"File name error"
+  error: -410,"Query INTERRUPTED"
+  error: -257,"File name error"
+  error: -410,"Query INTERRUPTED"
+  error: -256,"File name not found"
+
+== Restore (no CONF, so the null offset stays)
+  DATA:LOG:STAT OFF
+  ADCR SLOW
+  TRIG:MODE AUTO
+  DATA:LOG:FORM CSV
+  DATA:LOG:MODE UNL
+  DATA:LOG:COUN 1
+  DATA:LOG:INT 0
+  DATA:LOG:FNAM "B0005.CSV",EXT
+  *OPC?                                <- 1 (2699,4 ms)
+  CONF?                                <- "VOLT,4.0000000E+01" (3,2 ms)
+  ADCR?                                <- SLOW (1,7 ms)
+  VOLT:DC:NULL?                        <- 1 (2,8 ms)
+  VOLT:DC:NULL:VAL?                    <- 4.410E-04 (3,3 ms)
+  DATA:LOG:FNAM?                       <- "/USB_FRONT/B0005.CSV" (8 ms)
+  DATA:LOG:MODE?                       <- UNL (5,5 ms)
+  DATA:LOG:INT?                        <- 0.0E+00 (3 ms)
+  DATA:LOG:STAT?                       <- 0 (2,8 ms)
+  DATA:LIST? EXT                       <- "No Logging Files found" (3,4 ms)
+  DATA:LIST? INT                       <- "No Logging Files found" (3,3 ms)
+  error: -257,"File name error"
+  error: -257,"File name error"
+  SYST:LOC
+finished 2026-12-11T15:56:39.9188214+01:00

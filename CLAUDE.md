@@ -11,7 +11,10 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - **No server, ever.** The site is a static export. Everything runs client-side (JS or WebAssembly). Not allowed:
   API routes (`pages/api`), `getServerSideProps`, middleware, ISR/`revalidate`, rewrites/redirects/headers in config,
   the default `next/image` loader, dynamic routes without `getStaticPaths`, or features that need a backend service.
-  `getStaticProps` is fine (runs at build time).
+  `getStaticProps` is fine (runs at build time). One exception (owner, 2026-12-11): the lab bench tool may talk to an
+  optional local helper program the visitor runs on their own computer, listening on `127.0.0.1` only, for
+  instruments a browser cannot reach (LAN, vendor DLLs). It is not a server of the site, the site stays a static
+  export, and USB/serial instruments work without it (WebUSB, Web Serial). See [docs/bench/plan.md](docs/bench/plan.md) D1–D2.
 - **Every tool is reachable from a card on the main page** ([pages/index.tsx](pages/index.tsx): an entry in `TOOLS`,
   with an icon in `components/Home/ToolIcon.tsx`). Don't add placeholder cards for tools that don't exist.
 - **Self-hosted assets only.** No CDN scripts, fonts, workers or wasm. pdf.js files are copied into `public/pdfjs/`
@@ -45,7 +48,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   file name case exactly. Unit tests must give the same result on both: CI's V8 12 differs in the last bit of some
   maths (`Math.pow(10, -4)` is a bit low; `lib/plotter/ticks.ts` uses `exp10` for exact powers of ten), and the
   runner sets `TZ=Europe/Oslo` so local-time labels match CI. Node 22 is installed with nvm (owner, 2026-12-10;
-  the default stays 26): run `"<nvm>/installs/v22.24.0/node.exe" scripts/run-unit-tests.mjs` to reproduce CI.
+  the default stays 26): run `"C:/Users/Jonat/AppData/Local/Author Software/nvm/installs/v22.24.0/node.exe" scripts/run-unit-tests.mjs` to reproduce CI.
 - `postinstall` runs [scripts/copy-pdfjs-assets.mjs](scripts/copy-pdfjs-assets.mjs) (→ `public/pdfjs/`),
   [scripts/copy-pdf-wasm-assets.mjs](scripts/copy-pdf-wasm-assets.mjs) (→ `public/pdf-wasm/`, `public/ocr/`),
   [scripts/copy-3d-assets.mjs](scripts/copy-3d-assets.mjs) (→ `public/3d/`), [scripts/copy-qr-assets.mjs](scripts/copy-qr-assets.mjs) (→ `public/qr/`),
@@ -218,6 +221,8 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   against `next start` on 3028), `npm run bench`. The owner's logs: [test-files.md](docs/inl-dnl/test-files.md), read
   by exact name only. `lib/waveforms/` is shared with the plotter and FFT; `lib/inl/worker/core.ts` is at the 40 kB budget.
   Phase 6 (the headline strip: `components/Inl/Headline*.tsx`, `lib/inl/headline/`, decisions D40–D48) finished with H3.
+  Phase 9 added twenty figures to the theory (`lib/inl/theory/`, `components/Inl/theoryFig/`) and phase 10 the Export tab
+  (`lib/inl/exportTab/`, `components/Inl/export/`, module map `docs/inl-dnl/modules-export-tab.md`), on branch `inl-dnl-3`, not yet merged.
 - Serial monitor (`/serial-monitor/main`; phase 1, S0–S6, and the owner's first feedback, U1a–U4b, merged into `main`
   2026-12-10; built on branch `serial-monitor` in its own worktree `E:\repos\yotasage-serial`, dev server 3055, harness
   `next start` on 3050): [docs/serial-monitor/plan.md](docs/serial-monitor/plan.md) (requirements, owner answers, ground
@@ -230,10 +235,27 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `scripts/harness/serial/`: `npm run check` (engine, worker, devices), `npm run ui` (next build, then the areas in Edge
   with a fake Web Serial in page and worker), `npm run perf`, `soak`, `background`, `pico` (the real board, after the
   owner's one click in its own Edge profile). Backlog BL600–BL699. Phase 2 waits until the owner has used the tool
-  (BL616: rethink captures and their tiles). The owner's second feedback (captures made of steps without regex,
-  captures as one list that tiles and loggers pick from with their own port, the builder in Inspector › Capture and the
-  Captures view, the logged row) was built in steps V0–V6 on 2026-12-11, in
-  [feedback-2.md](docs/serial-monitor/feedback-2.md) ("State after the second feedback" in plan.md).
+  (BL616: rethink captures and their tiles). The second feedback (captures as steps, one list that tiles and loggers
+  pick from) was built in V0–V6 on 2026-12-11: [feedback-2.md](docs/serial-monitor/feedback-2.md).
+- FFT & Spectrum Analyzer (`/fft/main`; plan written and answered 2026-12-07; phases 0–5 (S, A, P, U, X, E),
+  Checkpoint 3 and its fixes F1–F4 built on branch `fft` in the worktree `E:\repos\yotasage-fft` (the owner's dev
+  server 3032, harness `next start` on 3029), merged into `main` 2026-12-11): [docs/fft/plan.md](docs/fft/plan.md)
+  (goal, decisions, owner answers), [status.md](docs/fft/status.md) (every step, the checkpoints' summaries for the
+  owner), [coordinator.md](docs/fft/coordinator.md) (how the steps were run, lessons, the agreements with the INL & DNL
+  session), `findings.md` / `findings-page.md`, `accuracy.md` (budgets against numpy/scipy and MATLAB),
+  `performance.md`, `architecture.md`, `design.md`, `ux.md`, `security.md`, `milestones.md` / `milestones-2.md`,
+  `research.md`, decisions in `decisions*.md`, and the `notes-<step>.md` each step leaves. **Where code lives: the
+  module map**, `modules.md` (index, at the 40 kB budget: split it before it grows) with its parts `modules-state.md`,
+  `modules-dsp.md`, `modules-waveforms.md`, `modules-page*.md` and `modules-harness*.md`; read the part you need rather
+  than the code. Engine in `lib/fft/` (worker `lib/fft/worker/`, exports and the one-page report in
+  `lib/fft/export/`, figures through the plotter's scene in `lib/fft/plot/`), shared DSP in `lib/dsp/` (the INL & DNL
+  analyser will use its sine fit and metrics: keep their signatures), the page in `components/Fft/`, styles
+  `styles/Fft*.module.css` on the studio tokens, words in `lib/ui/i18n/fft*.ts` (English and `*Nb.ts`). Checks in
+  `scripts/harness/fft/`: `npm run check` (accuracy against numpy/scipy, exports, report), `npm run ui` (next build,
+  then the browser areas against `next start` on 3029), `npm run perf` (budgets), `npm run bench` (the four benchmark
+  tasks). Next: phase 6 (N1–N10), R1 (the page's status note, `howto.md`, Open Graph image) and the studio layout of the
+  INL & DNL analyser (D57–D64). Backlog BL300–BL399 in `docs/backlog/fft.md`. The owner's DAC signals in
+  `E:\OneDrive - NTNU\MEAS` are test files, read by exact path only.
 - `tsconfig` uses `"module": "node16"`, so our own files count as CommonJS and the ES-module-only add-ons of three.js
   (`three/examples/jsm/...`) can only be loaded with `await import(...)`, or imported as types with
   `import type ... with { 'resolution-mode': 'import' }`. A dynamic import of one of our own files needs
@@ -326,6 +348,9 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - [docs/em-sim/](docs/em-sim/plan.md): EM simulation plan (phase 1 done; branch `em-sim`): `plan.md`, `howto.md` (for visitors), `milestones.md`, `engine.md`,
   `later.md`, and the `notes-<step>.md` each step leaves.
 - [docs/smart-calculator/plan.md](docs/smart-calculator/plan.md): Smart Calculator plan (`/calculator/main`), module map, `SmartCalcLayoutV1` JSON schema, and step status (C0–C6).
+- [docs/fft/](docs/fft/plan.md): FFT & Spectrum Analyzer improvement plan (the plotter's treatment), in parts:
+  `plan.md` (index), findings, `accuracy.md`, `performance.md`, `architecture.md`, `design.md`, `ux.md`, `security.md`,
+  `milestones.md`, `research.md`.
 - [docs/plotter/](docs/plotter/plan.md): Plotter & waveform viewer improvement plan (performance, studio UI, UX,
   export), in parts: `plan.md` (index), `findings.md`, `architecture.md`, `performance.md`, `design.md`, `ux.md`,
   `security.md`, `milestones.md`, `milestones-2.md`, `research.md`, `modules.md`, `modules-page.md`.
@@ -338,6 +363,11 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   first feedback's U1–U4 merged into `main` 2026-12-10): `plan.md` (index), `feedback-1.md`, `decisions*.md`,
   `architecture.md`, `ux.md`, `design.md`, `examples.md`, `performance.md`, `security.md`, `milestones.md`,
   `test-files.md`, `modules.md`, `modules-page.md`, `howto.md`, and the `notes-<step>.md` each step leaves.
+- [docs/bench/](docs/bench/plan.md): Lab bench plan (owner's request 2026-12-11; research and planning, no code yet):
+  control, log and live screen views of bench instruments over a local helper (LAN), WebUSB and Web Serial.
+  `plan.md` (index, decisions, open questions), `lab-setup.md` (the owner's instruments and network, measurements on
+  the two HMC8012s), `interfaces.md` (LAN, VXI-11, USB VCP and USB TMC compared), `hmc8012.md` (the meter's command set as measured, including the undocumented `DATA:STREAM`), `firmware.md`, `research-*.md`; probe scripts in
+  `scripts/harness/bench/probe/` (with a local Web Serial/WebUSB test page in `browser/`).
 - [docs/agent-workflow.md](docs/agent-workflow.md): how to run large work with Claude agents cheaply and safely, with
   the measured cost of the PCB viewer build.
 - [docs/ui-redesign/plan.md](docs/ui-redesign/plan.md): Modern High-Polish SaaS Design System v2 spec (`styles/design-system.css`, `lib/ui/{theme,mode,i18n,translations}.*`, `components/UI/{ToolHeader,PillTabs,TeachingCallout}.tsx`, self-hosted Inter & JetBrains Mono fonts) rolled out across every route on the site (`/`, `/licenses`, `/simsetup/main`, `/resistor/main`, `/smith-chart/main`, `/em-sim/main`, `/qrcode/main`, `/qr-reader/main`, `/base64-image/main`, `/text-case/main`, `/pdf/*`, `/3d-viewer/main`, `/pcb-viewer/main`).

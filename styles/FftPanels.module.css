@@ -1,0 +1,847 @@
+/* FFT U1c-2b: the Results list, the dock's tabs and the plot toolbar's groups and menus. Only --pl-* tokens
+   (check-tokens.mjs). The shell's own layout is FftShell.module.css. */
+
+/* ---- Results: one list of rows (label, value, unit), the conditions line, then the checks ---- */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  min-width: 0;
+}
+
+.secHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pl-space-2);
+  margin: 0;
+  font-size: var(--pl-text-s);
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pl-ink-3);
+}
+
+.secMeta {
+  font-family: var(--pl-mono);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list + .secHead {
+  margin-top: var(--pl-space-2);
+}
+
+/* Label and value share a line while both fit; else the value goes under the label, right-aligned. A label wraps at
+   its spaces (two lines at most at 200 px), never cut. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--pl-space-2);
+  row-gap: 0;
+  padding: var(--pl-space-1) 0;
+  border-bottom: 1px solid var(--pl-line);
+  font-size: var(--pl-text-m);
+  line-height: var(--pl-text-m-line);
+  min-width: 0;
+}
+
+.label {
+  flex: 1 1 6.5em;
+  min-width: 0;
+  color: var(--pl-ink-2);
+  overflow-wrap: break-word;
+}
+
+.label > button,
+.rowBtns > button {
+  margin-left: var(--pl-space-1);
+  vertical-align: 1px;
+}
+
+.value {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin-left: auto;
+  text-align: right;
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  color: var(--pl-ink);
+  overflow-wrap: anywhere;
+}
+
+.unit {
+  margin-left: 0.3em;
+  font-weight: 400;
+  color: var(--pl-ink-3);
+}
+
+.sub {
+  flex: 1 0 100%;
+  min-width: 0;
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  color: var(--pl-ink-3);
+  overflow-wrap: anywhere;
+}
+
+/* The coherence line under f₀ is a button (it opens Coherent setup). */
+.subBtn {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.subBtn:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.conditions {
+  margin: var(--pl-space-1) 0 0;
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  color: var(--pl-ink-3);
+  overflow-wrap: anywhere;
+}
+
+/* U4b-1 (P17): "Measured with" and one short line per setting. */
+.condHead {
+  margin: 0;
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  color: var(--pl-ink-2);
+}
+
+.condList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.condList li + li {
+  margin-top: 1px;
+}
+
+/* E1e (P4): the one "Export…" link of the Results card and of the Compare dock, opening the Export dialog at its
+   Data format: a link's look on a button (it opens a dialog, so it is a button). */
+.exportLink {
+  align-self: flex-start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  text-decoration: underline;
+  text-decoration-color: var(--pl-accent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.exportLink:hover {
+  color: var(--pl-accent);
+}
+
+.exportLink:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+/* ---- Dock: the tab strip and the chosen tab's panel ---- */
+.dockBar {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  flex: 0 0 auto;
+  min-height: var(--pl-ctrl-h);
+  padding: 0 var(--pl-space-2);
+  border-bottom: 1px solid var(--pl-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dockTab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  height: calc(var(--pl-ctrl-h) - 1px);
+  padding: 0 var(--pl-space-2);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--pl-ink-3);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dockTab:hover {
+  color: var(--pl-ink);
+}
+
+.dockTab[aria-selected='true'] {
+  border-bottom-color: var(--pl-accent);
+  color: var(--pl-ink);
+}
+
+.dockTab:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+/* U5a: in the phone's dock sheet the six tabs wrap into rows instead of scrolling sideways. */
+@media (max-width: 767px) {
+  .dockBar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
+.caption {
+  caption-side: top;
+  padding-bottom: var(--pl-space-1);
+  text-align: left;
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  color: var(--pl-ink-3);
+}
+
+.dockEmpty {
+  margin: 0;
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-3);
+}
+
+/* ---- U1c-3a: the Compare dock tab (toggle, rows shown on the plot, exports) ---- */
+.compare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+}
+
+.compareHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-2) var(--pl-space-3);
+}
+
+.compareExports {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-1);
+  margin-left: auto;
+}
+
+.compareShow {
+  white-space: nowrap;
+}
+
+.compareShow > * {
+  vertical-align: middle;
+}
+
+/* U5b-2: the colour and the show box are one label (a 40 px target on a phone, FftShell.module.css). */
+.compareShowLabel {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+/* U5b-2 (BL307): the Checks column in words: the count, then each check's level and finding. */
+.compareChecks {
+  min-width: 16rem;
+  max-width: 26rem;
+}
+
+.compareChecks ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compareChecks li {
+  margin-top: 2px;
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+/* Stacked (below 600 px, Fft.module.css `.stackTable`): the colour and show box, then the name, on one line. */
+@media (max-width: 599px) {
+  .compare td[data-lead] {
+    flex: 0 0 auto;
+  }
+
+  .compare td[data-lead] + td[data-head] {
+    flex: 1 1 calc(100% - 72px);
+  }
+
+  .compareChecks {
+    min-width: 0;
+    max-width: none;
+  }
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--pl-space-1);
+  border-radius: var(--pl-radius-s);
+  border: 1px solid var(--pl-swatch-line);
+  background: var(--sw);
+}
+
+.compareNote {
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-3);
+}
+
+.statusTabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex: 0 0 auto;
+}
+
+/* ---- Toolbar: view tabs as segmented buttons, compact lists, Show and Export menus ---- */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  min-width: 0;
+}
+
+.seg {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 1px;
+  gap: 1px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+}
+
+/* U5a: on a phone the views are a column in the top bar's view menu. */
+.segColumn {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.segColumn > .segItem {
+  height: 36px;
+}
+
+.segItem {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segItem:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.segItem[aria-selected='true'],
+.segItem[aria-pressed='true'] {
+  background: var(--pl-panel-raised);
+  border-color: var(--pl-line);
+  color: var(--pl-accent);
+}
+
+.segItem:focus-visible,
+.menuBtn:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.group {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--pl-space-1);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-3);
+  white-space: nowrap;
+}
+
+/* The plotter's PlSelect, as wide as its value, at the toolbar's height. */
+/* Over PlSelect's own `.wrap { width: 100% }`: two classes, so it holds whatever order the CSS chunks load in
+   (U1c-3b: with the title bar's PillTabs gone the chunks' order changed and the lists took the whole row). */
+.bar .compact,
+.compact.compact {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.compact > button {
+  min-height: 26px;
+  font-size: var(--pl-text-s);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.menuWrap {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.menuBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  height: 26px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menuBtn:hover:not(:disabled) {
+  background: var(--pl-well-hover);
+}
+
+.menuBtn[aria-expanded='true'] {
+  border-color: var(--pl-accent);
+}
+
+.chev::after {
+  content: '';
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-top: 4px solid currentColor;
+  vertical-align: 2px;
+}
+
+.menuPanel {
+  position: absolute;
+  top: calc(100% + var(--pl-space-1));
+  left: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 100%;
+  padding: var(--pl-space-1);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-pop);
+  background: var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-pop);
+  white-space: nowrap;
+}
+
+.menuEnd {
+  left: auto;
+  right: 0;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-height: var(--pl-ctrl-h);
+  padding: 0 var(--pl-space-2);
+  border: 0;
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover:not(:disabled),
+.menuItem:focus-visible {
+  background: var(--pl-well-hover);
+  outline: none;
+}
+
+.menuItem:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* U2b-1: the plot's tools and view buttons (PlotViewBar.tsx): square icon items in the segmented groups. */
+.viewBar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--pl-space-1);
+}
+
+/* U2b-2: 24 px (the WCAG 2.2 target size) so the zoom group's Tone and Band keep the toolbar one row at 1280 px. */
+.iconItem.iconItem {
+  justify-content: center;
+  width: 24px;
+  padding: 0;
+}
+
+.iconItem:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* U3b: the dock's Cursors tab: the readings at A and B beside the band's, a note and the keys. */
+.cursorsTab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  min-height: 8rem;
+}
+
+.cursorsGrid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--pl-space-3);
+}
+
+.cursorsGrid > div {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.cursorsGrid th[scope='row'] {
+  text-align: left;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.cursorsGrid th[data-active='1'] {
+  color: var(--pl-ink);
+}
+
+.cursorsNote,
+.cursorsKeys {
+  margin: var(--pl-space-1) 0 0;
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-3);
+}
+
+/* ---- U3c: the dock's Markers tab and the chips' flash ---- */
+.markersTab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  min-height: 8rem;
+}
+
+.markersTab th[scope='row'] {
+  text-align: left;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.markersTab tr[data-selected='1'] > * {
+  background: var(--pl-well-hover);
+}
+
+.markersTab tr[data-pinned='1'] {
+  cursor: pointer;
+}
+
+.markersTab tr[data-dropped='1'] {
+  color: var(--pl-ink-3);
+}
+
+.markName {
+  width: 9rem;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-line);
+  border-radius: 4px;
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+}
+
+.markName:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 0;
+}
+
+.markRemove {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--pl-ink-3);
+  cursor: pointer;
+  line-height: 1;
+}
+
+.markRemove:hover {
+  border-color: var(--pl-line);
+  color: var(--pl-ink);
+}
+
+.markRemove:focus-visible {
+  outline: 2px solid var(--pl-focus);
+}
+
+/* ---- U8d-2b (D43): the Notes list under the Markers table (components/Fft/notes/NotesList.tsx) ---- */
+.notesList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  padding-top: var(--pl-space-2);
+  border-top: 1px solid var(--pl-line);
+  min-width: 0;
+}
+
+.notesHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pl-space-2);
+  flex-wrap: wrap;
+}
+
+.notesTitle {
+  margin: 0;
+  font-size: var(--pl-text-m, 14px);
+  font-weight: 600;
+  color: var(--pl-ink);
+}
+
+.notesCount {
+  font-weight: 400;
+  color: var(--pl-ink-3);
+}
+
+.notesBtn {
+  min-height: 24px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: 4px;
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+}
+
+.notesBtn:hover {
+  background: var(--pl-well-hover);
+}
+
+.notesBtn:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 0;
+}
+
+.notesHidden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  margin: 0;
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2, var(--pl-ink));
+}
+
+.notesGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+}
+
+.notesTab {
+  margin: 0;
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  color: var(--pl-ink-3);
+}
+
+.notesRows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.noteRow {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--pl-space-2);
+}
+
+.noteName {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--pl-text-s);
+  font-weight: 500;
+  color: var(--pl-ink);
+  white-space: nowrap;
+  padding-top: 3px;
+}
+
+.notePlace {
+  font-weight: 400;
+  color: var(--pl-ink-3);
+  white-space: normal;
+}
+
+.noteText {
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  padding: 2px var(--pl-space-1);
+  border: 1px solid var(--pl-line);
+  border-radius: 4px;
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  line-height: 1.35;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.noteText:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 0;
+}
+
+.noteActions {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+}
+
+/* Phones: the list's buttons and fields at 40 px (touch targets); the row's actions go under its field. */
+@media (max-width: 767px) {
+  .notesBtn,
+  .noteActions .markRemove {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .noteText {
+    min-height: 40px;
+  }
+
+  .noteRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .noteName {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    gap: var(--pl-space-2);
+  }
+}
+
+/* A chip's row, opened and scrolled to: a short highlight (none with reduced motion). */
+.flash {
+  animation: fftFlash 1.2s ease-out 1;
+}
+
+@keyframes fftFlash {
+  0%,
+  30% {
+    background: color-mix(in srgb, var(--pl-accent) 28%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    animation: none;
+  }
+}
+
+/* U4d-1 (D38): a rail row's pin (ResultsList.tsx; the "i"'s ring, Fft.module.css .infoBtn, also its 40 px phone target),
+   kept on one line with the "i"; drawn in the accent while its figure is on the headline strip. */
+.rowBtns {
+  white-space: nowrap;
+}
+
+.pinBtn {
+  color: var(--pl-ink-3);
+}
+
+.pinBtn[aria-pressed='true'] {
+  border-color: var(--pl-accent);
+  color: var(--pl-accent);
+}
+
+[data-mode='phone'] .pinBtn[aria-pressed='true'] {
+  border-color: transparent;
+}
+
+[data-mode='phone'] .pinBtn[aria-pressed='true']::before {
+  border-color: var(--pl-accent);
+}
+
+.pinBtn > svg {
+  position: relative;
+  flex: none;
+}

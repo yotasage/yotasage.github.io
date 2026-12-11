@@ -13,7 +13,7 @@
 // 4. Hostile headers stop before any allocation: short descriptors, negative or huge block lengths, arrays past the
 //    end, a second array of another size, segment counts that do not split the points or pass the channel limit,
 //    unknown templates and COMM_TYPE, complex results and histograms (not read, with the reason).
-// 5. The FFT tool's `parseUploadedFile` opens a `.trc` by content, and reading speed in Node (20 M int16 samples).
+// 5. The FFT tool's opener (`openFile`, lib/fft/data/open.ts) opens a `.trc` by content, and reading speed in Node (20 M int16 samples).
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import * as importedDetect from '../../../lib/waveforms/detect.ts';
 import * as importedStream from '../../../lib/waveforms/stream/index.ts';
-import * as importedFft from '../../../lib/fft/data/parsers.ts';
+import * as importedFft from '../../../lib/fft/data/open.ts';
 import { lecroyBytes } from './fixtures/lecroy.mjs';
 import { publicFiles } from './fixtures/public.mjs';
 import { expect, HERE, rel, section, skip } from './lib.mjs';
@@ -265,14 +265,14 @@ async function fftAndSpeed() {
   const pub = pubTrc().find((e) => /lecroy_2\.trc$/i.test(e.path));
   const f = pub ? { name: 'lecroy_2.trc', bytes: readFileSync(pub.path), n: 100002 } : { name: 'syn.trc', bytes: lecroyBytes({ points: 5000 }).bytes, n: 5000 };
   try {
-    const ds = await fft.parseUploadedFile(new File([f.bytes], f.name), 'x');
-    if (ds.format !== 'scope' || ds.rows !== f.n || ds.columns.length !== 2 || ds.defaultTimeCol !== 0 || ds.defaultSigACol !== 1) p.push(`${f.name}: ${ds.format} ${ds.rows} rows, ${ds.columns.length} columns`);
+    const ds = await fft.openFile(new File([f.bytes], f.name), 'x');
+    if (ds.format === 'csv' || ds.rows !== f.n || ds.columns.length !== 2 || ds.defaultTimeCol !== 0 || ds.defaultSigACol !== 1) p.push(`${f.name}: ${ds.format} ${ds.rows} rows, ${ds.columns.length} columns`);
   } catch (e) {
     p.push(`${f.name}: ${e.message}`);
   }
   const seq = lecroyBytes({ segments: 3, points: 1000 });
   try {
-    const ds = await fft.parseUploadedFile(new File([seq.bytes], 'seq.trc'), 'y');
+    const ds = await fft.openFile(new File([seq.bytes], 'seq.trc'), 'y');
     if (ds.rows !== 1000 || ds.columns.length !== 4 || rel(ds.defaultFs, 1 / seq.expect.dx) > 1e-9) p.push(`seq.trc: ${ds.rows} rows, ${ds.columns.length} columns, fs ${ds.defaultFs}`);
   } catch (e) { p.push(`seq.trc: ${e.message}`); }
   expect('the FFT tool opens a .trc by content through the same reader (time and channel columns, a sequence as one column per segment, sample rate)', p, `${f.name} ${f.n} rows, seq.trc 3 segments`);

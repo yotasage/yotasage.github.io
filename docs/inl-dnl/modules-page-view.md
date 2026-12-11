@@ -34,7 +34,7 @@ know is in [notes-V4b-1.md](notes-V4b-1.md).
 - [ViewTools.tsx](../../components/Inl/ViewTools.tsx) (V4b-1): the view tools (`inl-view-tools` with `data-key`,
   `data-tool`; `display: contents`): Fit (`inl-fit`), Back and Forward (`inl-view-back`, `inl-view-fwd`, disabled with
   nothing to go to), the radio group Select, Pan, Zoom box (`inl-tool-v|h|z`). W1 (D57): rendered once, by InlTool.tsx,
-  in the toolbar row after File ▾ and Export ▾ (on a phone the toolbar's second line `inl-toolbar-view`), the same place
+  in the toolbar row after File ▾ and Export (E6: one button opening the Export tab) (on a phone the toolbar's second line `inl-toolbar-view`), the same place
   for every chart; no strip holds them any more. Drawn as the plotter's toolbar (owner, 2026-12-10): its groups and
   order, View (Fit · Back · Forward) | Tools (Select · Pan · Zoom box · Notes ▾) | Traces ▾ · the chart's export
   (`children`: FigureButton, its slot from the tab shown), with PlotterToolbar.module.css's `group`, `btn`, `on`,
@@ -131,10 +131,10 @@ What V5a/V5b must know is in [notes-V4b-2.md](notes-V4b-2.md).
 - **The charts** (V4b-2): ResultCharts, CompareBox, ArchBox, DriftBox, AdcBox and Overview call `useChartLegend` with
   the chart key and its kind (the Sweep's kind is `sweep`), pass `skip` to `usePlotView`/`usePlotInput`, `style`,
   `names` and (Bits, Averaging, the comparisons, Noise) `ownLegend: false` to the builders, draw `lg.draw(…)` after the
-  list and build the figure slots through `lg.figure`; adcView.ts' `adcFigureBuild(…, view, look)` takes the looks
+  list (E7a: `lg.figure` is gone with the figure slots' builders); adcView.ts' `adcFigureBuild(…, view, look)` takes the looks
   (the report's with the automatic place, adcReport.ts), reportInput.ts draws the INL and DNL charts through
   `reportLegend`. Trace ids from the page: the Logs comparison `log:<id>` (the pair `diff`), the Pair chart `p`, `n`,
-  `diff`, Noise `p`/`n` or `log:<id>` (compareMore.ts), the Sweep's lanes `log:<id>` or the pair's `diff`, `p`, `n`,
+  `diff`, Noise `p`/`n` or `log:<id>` (export/inputs/compare.ts), the Sweep's lanes `log:<id>` or the pair's `diff`, `p`, `n`,
   `cm`. ResultCharts' Show ▾ reads its ±0.5 LSB, ±1 LSB and polynomial boxes as "asked for and not hidden": unticking
   hides the trace (`hideTraces`), ticking asks for it and shows it.
 - **State and its forms** (V4b-2): `InlEditState.plots` (looks and notes; views stay in plotViews.ts), `looksPlots`,
@@ -169,12 +169,11 @@ What V6 must know is in [notes-V5b.md](notes-V5b.md); the engine (annotate.ts, a
   notes), `skip` (given to the view hook with the legend's), `overlay` (the part's `ChartNotesHost`: editor, popover,
   orphans line; `quiet` hides them and keeps their state). `NoteDraw` = `{ panels, th, source?, results?, traces?,
   style?, unit? }` (`results`: a results chart's data, its marker source made in the part). Sets the chart's caps and asks
-  for the part while a note tool is chosen or the chart has notes; until it is there it draws nothing, `figure` returns
-  the list, and with a note tool a press on the box is held (no pick, the tool stays chosen). Then the host hands
-  `draw`/`figure`/`skip` through a ref and `draw` changes with the host's (`figure` falls back to the part's
-  `figureNotes` before the host has rendered). Also `resultsMarkers`, `resultsUnit`, `onControl`.
+  for the part while a note tool is chosen or the chart has notes; until it is there it draws nothing, and with a note
+  tool a press on the box is held (no pick, the tool stays chosen). Then the host hands `draw`/`skip` through a ref
+  and `draw` changes with the host's (E7a: `figure` and the part's `figureNotes` removed; the Export tab draws notes). Also `resultsMarkers`, `resultsUnit`, `onControl`.
 - [ChartNotes.tsx](../../components/Inl/ChartNotes.tsx) (P2, the part `notes`; the V5b hook moved here):
-  `ChartNotesHost` runs `useNotesImpl` and fills the thin hook's ref; `figureNotes`; re-exports `deleteNote`. Capture
+  `ChartNotesHost` runs `useNotesImpl` and fills the thin hook's ref; re-exports `deleteNote`. Capture
   listeners on the box after the legend's: the note tools create (text, arrow drag, marker via
   `markerAt` over the shown traces of the panel), otherwise a press on a note selects and drags it (`dragNote`, live,
   one `putNoteIn` at the end), a double-click edits. A colour from the popover shows live and is committed after 350 ms
@@ -187,8 +186,7 @@ What V6 must know is in [notes-V5b.md](notes-V5b.md); the engine (annotate.ts, a
   `resultsSource(kind, series, colour, style, compare)` (INL `inl` and `compare`, DNL `dnl` by step code, Transfer
   `level`); `resultsMarkers` (not on `hist`) and `resultsUnit` moved to useChartNotes.tsx.
 - **The charts** (V5b): ResultCharts (markers but on `hist`) and Overview (the Sweep, `markers: false`) call
-  `useChartNotes`, draw `nt.draw` between the list and `lg.draw`, build the figure slots as `lg.figure({ ...f, list:
-  nt.figure(f.list, …) })` and render `nt.overlay` (ResultCharts always, `quiet` while a More ▾ chart is shown);
+  `useChartNotes`, draw `nt.draw` between the list and `lg.draw` and render `nt.overlay` (ResultCharts always, `quiet` while a More ▾ chart is shown);
   exportRun.ts' `saveFigure` loads the part first when any note exists; reportInput.ts lays the notes of `chartKey(kind, src.id)` on the
   report's INL and DNL charts. ViewTools has Notes ▾ (`inl-tool-notes`, the plotter's ToolbarMenu, icon of the note tool chosen) with the
   `menuitemradio` items `inl-tool-t|a|m` (disabled with the reason as title where the chart takes no notes or markers); plotViews.ts' `PlotTool` adds `text`, `arrow`,

@@ -10,12 +10,18 @@
  * While Theory shows, the analyser stays laid out under it (`visibility: hidden`, `inert`, InlTool.tsx), so its
  * canvases keep their size and ask the worker nothing; its document key handlers read `theoryShown()` and do nothing.
  * The session file keeps the tab (`sessionWorkspace()`) only while it shows.
+ *
+ * E5a (D80): a third workspace, the Export tab (ExportTab.tsx): its tab, `#export` in the link (replaced, never pushed;
+ * on load, `hashchange` and `popstate` too), Ctrl+E from anywhere but a dialog, a session saved on it. It has no Escape
+ * and no "Back" (its menus and fields use Escape); the Analyser tab returns. `exportShown()`, and `analyserOff()` for the
+ * analyser's key handlers while either other tab shows.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { THEORY_ID, THEORY_TOPICS, type TheoryTopic } from './theoryTopics';
 
-export type InlWorkspace = 'analyser' | 'theory';
+export type InlWorkspace = 'analyser' | 'theory' | 'export';
 export const THEORY_HASH = '#theory';
+export const EXPORT_HASH = '#export';
 
 export interface TheoryAt {
   /** The topic to show, or null for the top of the theory. */
@@ -26,9 +32,16 @@ export interface TheoryAt {
   focus: boolean;
 }
 
+/** E5a: an opening of the Export tab (`focus`: by Ctrl+E, the hash or a session, so its title takes the focus). */
+export interface ExportAt {
+  seq: number;
+  focus: boolean;
+}
+
 export interface TheoryTabState {
   ws: InlWorkspace;
   at: TheoryAt;
+  ex: ExportAt;
   /** The tabs' choice: the hash replaced, the focus left on the tab. */
   select(ws: InlWorkspace): void;
   /** Opens the tab at a topic as a link does (one history entry pushed; `from` gets the focus back). */
@@ -37,16 +50,24 @@ export interface TheoryTabState {
   restore(topic: TheoryTopic | null): void;
   /** Escape and "← Back to the analyser": the analyser with the focus on the opener. */
   back(): void;
+  /** E5a: opens the Export tab as a session or a key asks (the hash replaced, its title focused). */
+  showExport(): void;
 }
 
 let shown = false;
+let exShown = false;
 let shownTopic: TheoryTopic | null = null;
 
-/** Read by the analyser's document key handlers (InlTool.tsx, plotViews.ts, plotNotes.ts, HeadlineStrip.tsx). */
 export const theoryShown = (): boolean => shown;
+/** E5a: the Export tab shows. */
+export const exportShown = (): boolean => exShown;
+/** Read by the analyser's document key handlers (InlTool.tsx, plotViews.ts, plotNotes.ts, HeadlineStrip.tsx): the
+ *  analyser is hidden under the Theory or the Export tab. */
+export const analyserOff = (): boolean => shown || exShown;
 
-/** The session file's fields while Theory shows (exportRun.ts, useInlMemory.ts), else null. */
-export function sessionWorkspace(): { workspace: 'theory'; theoryTopic?: TheoryTopic } | null {
+/** The session file's fields while Theory or Export shows (exportRun.ts, useInlMemory.ts), else null. */
+export function sessionWorkspace(): { workspace: 'theory' | 'export'; theoryTopic?: TheoryTopic } | null {
+  if (exShown) return { workspace: 'export' };
   return shown ? { workspace: 'theory', ...(shownTopic ? { theoryTopic: shownTopic } : {}) } : null;
 }
 
@@ -70,9 +91,10 @@ const setHash = (hash: string) => {
 };
 const topicHash = (topic: TheoryTopic | null) => (topic ? `#${THEORY_ID}-${topic}` : THEORY_HASH);
 const VIEW = '[data-testid=inl-theory-view]';
+const inDialog = (e: Event) => e.target instanceof Element && !!e.target.closest('[role=dialog], [aria-modal=true]');
 const ANALYSER_TAB = '[data-testid=inl-ws-analyser]';
 
-type How = 'tab' | 'link' | 'hash' | 'session';
+type How = 'tab' | 'link' | 'hash' | 'session' | 'key';
 
 /** Next.js' router (pages), as its client exposes it on `window.next`: read there, so this first-load module does not
  *  import next/router (B-JS, D56). */
@@ -81,6 +103,7 @@ const nextRouter = () => (window as unknown as { next?: { router?: { beforePopSt
 export function useTheoryTab(): TheoryTabState {
   const [ws, setWs] = useState<InlWorkspace>('analyser');
   const [at, setAt] = useState<TheoryAt>({ topic: null, seq: 0, focus: false });
+  const [ex, setEx] = useState<ExportAt>({ seq: 0, focus: false });
   const opener = useRef<HTMLElement | null>(null);
   // The entry pushed by a link in this document (Back returns through it), and how the coming return was asked for.
   const pushed = useRef(false);
@@ -91,6 +114,7 @@ export function useTheoryTab(): TheoryTabState {
   const open = useCallback((topic: TheoryTopic | null, how: How, from?: HTMLElement | null) => {
     const was = shown;
     shown = true;
+    exShown = false;
     shownTopic = topic;
     if (!was) {
       // A link's opener gets the focus back; the tabs, a hash and a session leave it to the Analyser tab.
@@ -106,8 +130,30 @@ export function useTheoryTab(): TheoryTabState {
     } else if (how !== 'hash') setHash(topicHash(topic));
   }, []);
 
+  /** E5a: the Export tab (from the analyser or the theory; a theory entry pushed by a link is left as it is: its hash
+   *  replaced, so Back from it returns to the analyser). */
+  const openExport = useCallback((how: How) => {
+    if (!exShown) {
+      shown = false;
+      shownTopic = null;
+      pushed.current = false;
+      opener.current = null;
+      exShown = true;
+    }
+    setEx((a) => ({ seq: a.seq + 1, focus: how !== 'tab' }));
+    setWs('export');
+    if (how !== 'hash') setHash(EXPORT_HASH);
+  }, []);
+
   /** Back to the analyser; through the pushed entry when it is the current one, so Back and the tabs agree. */
   const close = useCallback((how: 'tab' | 'key' | 'pop') => {
+    if (exShown) {
+      exShown = false;
+      if (how !== 'pop') setHash('');
+      focusBack.current = how === 'tab' ? null : 'tab';
+      setWs('analyser');
+      return;
+    }
     if (!shown) return;
     if (how !== 'pop' && pushed.current && (window.history.state as { inlTheory?: boolean } | null)?.inlTheory) {
       closing.current = how;
@@ -139,10 +185,12 @@ export function useTheoryTab(): TheoryTabState {
   useEffect(() => {
     const fromHash = () => {
       const topic = theoryHash(window.location.hash);
-      if (topic !== undefined) {
+      if (window.location.hash === EXPORT_HASH) {
+        if (!exShown) openExport('hash');
+      } else if (topic !== undefined) {
         if (!shown || topic !== shownTopic) open(topic, 'hash');
         pushed.current = pushed.current || !!(window.history.state as { inlTheory?: boolean } | null)?.inlTheory;
-      } else if (shown) close('pop');
+      } else if (shown || exShown) close('pop');
     };
     fromHash();
     // A theory entry from before a reload belongs to the old document: Back through it would load the page again.
@@ -156,6 +204,12 @@ export function useTheoryTab(): TheoryTabState {
       open(topic, 'link', link);
     };
     const onKey = (e: KeyboardEvent) => {
+      // E5a: Ctrl+E opens the Export tab from anywhere but a dialog (Edge's own Ctrl+E is the address bar's search).
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'e' && !e.defaultPrevented && !inDialog(e)) {
+        e.preventDefault();
+        openExport('key');
+        return;
+      }
       if (!shown || e.key !== 'Escape' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       const tgt = e.target instanceof Element ? e.target : null;
       if (tgt?.closest('input, textarea, select, [contenteditable=true], [role=dialog], [aria-modal=true]')) return;
@@ -164,7 +218,7 @@ export function useTheoryTab(): TheoryTabState {
     };
     // Next.js' router leaves alone a Back or Forward into or out of the theory (the same page): left to it, it would
     // route to the page again and later replace the history entry, which can drop an entry pushed in between.
-    nextRouter()?.beforePopState(() => !(shown || theoryHash(window.location.hash) !== undefined));
+    nextRouter()?.beforePopState(() => !(shown || exShown || theoryHash(window.location.hash) !== undefined || window.location.hash === EXPORT_HASH));
     document.addEventListener('click', onClick);
     window.addEventListener('hashchange', fromHash);
     window.addEventListener('popstate', fromHash);
@@ -176,12 +230,13 @@ export function useTheoryTab(): TheoryTabState {
       window.removeEventListener('popstate', fromHash);
       window.removeEventListener('keydown', onKey);
     };
-  }, [open, close]);
+  }, [open, openExport, close]);
 
-  const select = useCallback((w: InlWorkspace) => (w === 'theory' ? open(null, 'tab') : close('tab')), [open, close]);
+  const select = useCallback((w: InlWorkspace) => (w === 'theory' ? open(null, 'tab') : w === 'export' ? openExport('tab') : close('tab')), [open, openExport, close]);
   const show = useCallback((topic: TheoryTopic | null, from?: HTMLElement | null) => open(topic, 'link', from), [open]);
   const restore = useCallback((topic: TheoryTopic | null) => open(topic, 'session'), [open]);
   const back = useCallback(() => close('key'), [close]);
+  const showExport = useCallback(() => openExport('session'), [openExport]);
 
-  return { ws, at, select, show, restore, back };
+  return { ws, at, ex, select, show, restore, back, showExport };
 }

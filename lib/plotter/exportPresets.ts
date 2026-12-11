@@ -146,25 +146,28 @@ function storage(): Storage | null {
   }
 }
 
-/** The remembered setup, or the default (no storage, nothing stored, or not valid). */
-export function loadSetup(): ExportSetup {
+/**
+ * The remembered setup under `key`, or the default (no storage, nothing stored, or not valid). Another tool that uses
+ * these presets keeps its own setup under its own key (the FFT tool's `ys.fft.exportSetup.v1`, U2a-1).
+ */
+export function loadSetup(key: string = EXPORT_SETUP_STORAGE_KEY): ExportSetup {
   const st = storage();
   if (!st) return defaultSetup();
   try {
-    const text = st.getItem(EXPORT_SETUP_STORAGE_KEY);
+    const text = st.getItem(key);
     return text ? normalizeSetup(JSON.parse(text)) : defaultSetup();
   } catch {
     return defaultSetup();
   }
 }
 
-/** Remembers `s`; the default is remembered by forgetting. */
-export function saveSetup(s: ExportSetup): void {
+/** Remembers `s` under `key`; the default is remembered by forgetting. */
+export function saveSetup(s: ExportSetup, key: string = EXPORT_SETUP_STORAGE_KEY): void {
   const st = storage();
   if (!st) return;
   try {
-    if (isDefaultSetup(s) && s.unit === defaultSetup().unit) st.removeItem(EXPORT_SETUP_STORAGE_KEY);
-    else st.setItem(EXPORT_SETUP_STORAGE_KEY, JSON.stringify(s));
+    if (isDefaultSetup(s) && s.unit === defaultSetup().unit) st.removeItem(key);
+    else st.setItem(key, JSON.stringify(s));
   } catch {
     /* a full or refused storage: the setup lasts this visit */
   }
