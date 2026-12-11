@@ -2,7 +2,7 @@
 
 The owner used the tool after U4b and asked for the changes below (R23–R29). The coordinator proposed a design on
 2026-12-11; the owner answered Q13–Q16 the same day and asked for all of it to be built (steps V0–V6), before phase 2.
-This file is the contract for those steps. Decisions are D500 on, in [decisions-build-6.md](decisions-build-6.md).
+This file is the contract for those steps. Decisions are D500 on, in [decisions-build-6.md](decisions-build-6.md) and, from D580, [decisions-build-7.md](decisions-build-7.md).
 It replaces BL616.
 
 ## What the owner asked
@@ -182,7 +182,7 @@ closed rail go away; the phone keeps its Inspector sheet. The left toggle uses t
 | V1a | Engine: the step model, its exact compile to one regex, modifiers (applied in the capture, so in the worker), the step interpreter used to test the compile, `suggestSteps` from a clicked value, Explain (regex → pieces with word keys) | Unit tests: every step and modifier on known lines; compiled regex = interpreter on generated lines; the lab board's steps compile to the owner's regex; Explain gives F5's pieces | Done 2026-12-11 ([notes-V1a.md](notes-V1a.md)) |
 | V1b | Engine and page logic: `serial.captures` (list, checks, undo), tiles as port + value, loggers picking values, the row (columns, text whole line or template, "all of them"), the hidden watch per port, reading old sessions, links and kept setups (D506) | Unit tests: old specs give byte-identical files; every old session fixture reads to the new form and back; B-RATE on the fire hose with ten values loses no line | Done 2026-12-11 ([notes-V1b.md](notes-V1b.md)) |
 | V2 | Page: the capture list (left column, foldable), tiles as port + value with the Port field and waiting, Tile Inspector, "used by" both ways | A tile for temp on the lab board made before the board opens shows the value once it opens; deleting a logger leaves its tile live; each change undoes | V2a done 2026-12-11 ([notes-V2a.md](notes-V2a.md)); V2b done 2026-12-11 ([notes-V2b.md](notes-V2b.md)) |
-| V3 | Page: the builder (steps, sample, marks in the terminal, Explain, Edit) in Inspector › Capture and in the Captures view; "Capture this value"; the strip's offer | The lab board's temperature made by clicking 31.25 and naming it, with no regex typed, in each place; 390 px works | |
+| V3 | Page: the builder (steps, sample, marks in the terminal, Explain, Edit) in Inspector › Capture and in the Captures view; "Capture this value"; the strip's offer | The lab board's temperature made by clicking 31.25 and naming it, with no regex typed, in each place; 390 px works | V3a done 2026-12-11 ([notes-V3a.md](notes-V3a.md)); V3b to do |
 | V4 | Page: the logger's Values and row: chips, the text choice, when a row is written | One value in a CSV logger and in a text logger with a template; two values from different lines at most every 5 s | |
 | V5 | The examples in the builder; the simulated devices open with captures made of steps | Every example's sample gives its stated value; each device's tiles and logs as before | |
 | V6 | The Guide's chapter with F1–F5 in English and Norwegian, howto.md, the status note; the whole harness, budgets (B-RATE, B-JS); "State after the second feedback" | `npm run verify`, the harness's check, ui and perf pass | |
@@ -195,4 +195,7 @@ SerialTool.tsx); V5 and V6 last.
 and waiting in Inspector › Tile, the logger editor picking values; decisions D560–D569) and **V2b** (the Captures section
 in the left column, "used by" both ways, Log this value and the strip's offer through the list; D570–D579). V5 into
 **V5a** (done 2026-12-11, [notes-V5a.md](notes-V5a.md); library: the examples catalogue with sample lines and steps, and the simulated devices' presets as step
-captures, checked by tests; D620–D624; runs beside V2a) and **V5b** (the examples in the builder; D625–D629).
+captures, checked by tests; D620–D624; runs beside V2a) and **V5b** (the examples in the builder; D625–D629). V3 into **V3a** (done 2026-12-11, [notes-V3a.md](notes-V3a.md): the builder as one component in Inspector › Capture,
+`openCapture`, "Capture this value", the terminal's marks, Explain and Edit; D580–D589; it also put the examples in the
+builder with Use, which was V5b's: what is left of V5b is the simulated devices opening with step captures, done by V2b's
+`exampleModel`) and **V3b** (the title-bar view Captures with the same builder, wide).

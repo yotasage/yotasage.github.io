@@ -21,7 +21,8 @@ it) or **Proposed** (waits for a step's research; none left after S0); all are i
 | [decisions-build-3.md](decisions-build-3.md) | Decisions made while building (D165–D309) |
 | [decisions-build-4.md](decisions-build-4.md) | Decisions made while building (D310–D345) |
 | [decisions-build-5.md](decisions-build-5.md) | Decisions made while building (D346–D490: the steps U1a–U4b) |
-| [decisions-build-6.md](decisions-build-6.md) | Decisions made while building (D500 on: the steps V0–V6) |
+| [decisions-build-6.md](decisions-build-6.md) | Decisions made while building (D500–D579, D620–D624: the steps V0–V2, V5a) |
+| [decisions-build-7.md](decisions-build-7.md) | Decisions made while building (D580 on: the steps V3 on) |
 | [architecture.md](architecture.md) | Sources, the worker pipeline, the line store, loggers and storage, the device contract |
 | [ux.md](ux.md) | The flow, the first minute, interaction rules, words |
 | [design.md](design.md) | The studio shell applied to this tool |
@@ -31,7 +32,7 @@ it) or **Proposed** (waits for a step's research; none left after S0); all are i
 | [milestones.md](milestones.md) | Every step's scope and "done when" |
 | [test-files.md](test-files.md) | The Pico 2 on COM11, what it prints, what the harness may send, how it reaches it; the disk test folder |
 | [research.md](research.md) | S0's index and main answers, with its parts `research-platform.md`, `research-storage-view.md`, `research-survey.md`, `research-reuse.md` |
-| [modules.md](modules.md) | The module map: engine, worker, harness; the page in [modules-page.md](modules-page.md) |
+| [modules.md](modules.md) | The module map: engine, worker, harness; the page in [modules-page.md](modules-page.md) and [modules-page-2.md](modules-page-2.md) (V3a on) |
 | [howto.md](howto.md) | For visitors: the first minute, ports, logging, values, sessions |
 | [feedback-1.md](feedback-1.md) | The owner’s first feedback after trying phase 1 (R13–R22) and the steps U1–U4 that build it |
 | [feedback-2.md](feedback-2.md) | The owner’s second feedback (R23–R29): the sidebar toggle, a capture builder without regex, values shared by tiles and loggers, the logged row; steps V0–V6 with their status |

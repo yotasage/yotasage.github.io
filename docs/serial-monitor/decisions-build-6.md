@@ -77,6 +77,8 @@ brief gives them.
 | D623 | **The devices' step captures** are `LoggerPreset.captures` (one per named group of `rule`, in `columns`' order, with the tiles' units), beside `rule`, not a list on the device: the preset already holds the rule and its columns, the weather station and the flaky sensor share one preset, and ids are given by the list they join. Lab: between `T1 ` and ` C`, a number; weather: the word after `temp=`/`hum=`/`press=`, a number; GPS: starts with `$GPGGA,`, fields 3–8 (number, text, number, text, 1 digit, whole number). The lab board's device-time rule stays a regex (D529) | Chosen 2026-12-11 (V5a) | the smallest addition; exampleSeed.ts is unchanged until V5b switches it |
 | D624 | **Same values as the rule** is checked line by line on each device's own seeded output (lab 600 s with commands and `T1 not ready`, weather and flaky 800 s, GPS 70 s across its fix): text and number of every value through the compiled capture and through runSteps, '' and NaN where the rule gives nothing | Chosen 2026-12-11 (V5a) | the owner's "each device's tiles and logs as before" rests on it; hand-made lines that break the device's format may differ (the steps take each value on its own) |
 
+From D580 (V3a on) the rows are in [decisions-build-7.md](decisions-build-7.md).
+
 Number blocks for the steps: V0 D510–D519, V1a D520–D539, V1b D540–D559, V2 D560–D579, V3 D580–D599, V4 D600–D619,
 V5 D620–D629, V6 D630–D649. Backlog: BL618 (choose where the builder stays) is the coordinator's; steps take BL619 on
 in order and bump the counter in docs/BACKLOG.md.

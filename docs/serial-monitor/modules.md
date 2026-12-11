@@ -310,6 +310,16 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
   Automation for "Allow"; an OPFS stand-in when the dialog cannot be driven). `node check.mjs --storage` runs only these.
 - S6b: perf.mjs (D337), ui-perf.mjs (D336, area perf), soak.mjs (D338, D345), background.mjs (D339), pico.mjs (D344); lib.mjs `saveResults`/`RESULTS_DIR` and `installFakeSerial`'s `sentLog`; fakeSerial.js `sentLog` with `control.sent(slot)` (D340) and the slot option `clockScale`; ui-lib.mjs `openArea`'s `fake` option; package.json scripts perf, soak, background, pico.
 
+## The capture builder's logic (V3a)
+
+- `lib/serial/page/captureBuild.ts` (loaded with the builder; imports mods.ts so previews run modifiers): the step kinds
+  that fit at a place (`orderOk`, `kindsAt`, `addable`, D520's order), `newStep`, `moveStep`, `problemStep`;
+  `suggestedCapture` (Capture this value, D581), `exampleCapture` (an example with free names, D588), `toRegex`
+  (Edit, D583), `regexWithColumns`; `engineSpec` (through capturePlan's `pickCaptures`) and `lineRunner` (values as the
+  worker gives them), `spanRegex` / `spansOn` / `markerOf` (value spans, the terminal's marker, D582); `applyCapture`
+  (D580, D587: checked, names free, renames carried by `renameValue`). Tests: `captureBuild.test.ts`.
+- `lib/serial/page/layoutExtras.ts`: `RightTab` `capture` after `tile` (D584).
+
 ## The capture examples (V5a)
 
 - `lib/serial/page/captureExamples.ts`: the builder's eleven examples (R26, D620–D622): `CAPTURE_EXAMPLES`

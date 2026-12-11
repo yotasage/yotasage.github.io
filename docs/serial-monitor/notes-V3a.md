@@ -1,7 +1,7 @@
 # Notes from V3a: the capture builder in Inspector › Capture
 
 Step V3a of [feedback-2.md](feedback-2.md) (R24–R27; "The builder", "Where it lives", "Examples"; D502, D503, D508).
-Decisions D580–D589 below, for the coordinator to merge into [decisions-build-6.md](decisions-build-6.md).
+Decisions D580–D589 below, also in [decisions-build-7.md](decisions-build-7.md).
 
 ## What changed
 
@@ -79,39 +79,14 @@ Decisions D580–D589 below, for the coordinator to merge into [decisions-build-
 - The sample shows one line; the wide view may want several (the `matched` lines are computed already).
 - The strip's offer (D509) is V2a's and V2b's; the builder opens pairs captures as rows of labels.
 
-## For the coordinator to merge
+## Merged
 
-### Module lines (modules-page.md)
+Decisions D580–D589 are in [decisions-build-7.md](decisions-build-7.md) (part 6 neared 36 kB); module lines in
+[modules-page-2.md](modules-page-2.md) ("The capture builder and Inspector › Capture (V3a)", part 1 neared 36 kB) and
+[modules.md](modules.md) ("The capture builder's logic (V3a)"); backlog BL626–BL629 in
+[../backlog/other.md](../backlog/other.md); feedback-2.md marks V3a done (V5b's examples in the builder went into V3a).
 
-- `components/Serial/CaptureBuilder.tsx` (lazy): the capture builder over one capture of the list (draft, Apply,
-  sample, sections, marks in the terminal), Inspector › Capture; `layout`/`frame` for the Captures view.
-- `components/Serial/CaptureSteps.tsx`: the step cards, "+ Add a step", what each step leaves (`Marked`).
-- `components/Serial/CaptureValue.tsx`: the values' name, unit, modifiers (`ModsList`), result and "Used by".
-- `components/Serial/CaptureRegex.tsx`: "As a regular expression", Explain (loads explain.ts), Edit, the regex field,
-  the examples.
-- `components/Serial/useCaptureEdit.ts` (first load): the builder's ask and draft, `openCapture`.
-- `components/Serial/terminalRows.ts` / `terminalView.ts`: `setMarker` and the `serial-cap` highlight.
-- `components/Serial/Terminal.tsx`, `TermMenu.tsx`: Capture this value (menu item, the pick bar's second button).
-- `styles/SerialCapture.module.css`.
-
-### Module lines (modules.md)
-
-- `lib/serial/page/captureBuild.ts`: the builder's logic (order of steps, suggestion, examples, Edit, engine spec and
-  line runner, spans and marker, Apply); `captureBuild.test.ts`.
-- `lib/serial/page/layoutExtras.ts`: `RightTab` `capture`.
-
-### For V6
+## For V6
 
 - The steps' `?` opens the Guide and brings its section "Logging" (`serial-guide-logging-h`) into sight; **V6 retargets
   it** to its chapter on captures (`GUIDE_ID` in components/Serial/CaptureBuilder.tsx).
-
-### Backlog (for the coordinator to number)
-
-- The builder's sample shows one line; several lines with their values (as the logger preview's last lines) would show
-  at a glance where a capture fails (the wide view first).
-- A step's fields could show their texts' spaces visibly (`T1·`), as notes-V1a.md suggests; inputs cannot, so a hint
-  under the field would be needed.
-- The pairs capture's marks in the terminal are a label=number finder, not the engine's own reading of the line
-  (`readValues`), so a pair the engine reads in another form (two tokens `temp: 21.4`) may be unmarked.
-- Number fields of modifiers are uncontrolled (they keep what is typed while it is no number): Revert does not reset a
-  modifier row that stays in place.

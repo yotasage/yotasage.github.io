@@ -1,6 +1,7 @@
 # Serial monitor: module map, the page
 
 The page’s files (`pages/serial-monitor/main.tsx`, `components/Serial/`, `styles/Serial*.module.css`, the words). The engine, worker and harness are in [modules.md](modules.md).
+From V3a (the capture builder) on: [modules-page-2.md](modules-page-2.md).
 
 ## The page — shell, start screen, terminal (S5a1)
 
@@ -264,7 +265,7 @@ Key map and the Inspector’s reading sections (S6d2):
   `serial-capture-usedby` with links `serial-capture-use[data-kind=tile|logger][data-id]` (`v.select`, `lo.edit`); the
   question `serial-capture-remove-dialog` (`-text`, `-cancel`, `-go`; D575). Styles `styles/SerialCapList.module.css`,
   `.capsPanel` in SerialLoggers.module.css, the Ports sheet hides it in SerialPhone.module.css (D576).
-- `SerialTool.tsx`: `openCapture(id | null)` (until V3a's Inspector › Capture it only sets
+- `SerialTool.tsx`: `openCapture(id | null)` (V3a: opens Inspector › Capture, modules-page-2.md; it also sets
   `window.__serialCaptureOpened`, D571), passed to the rows, `TileInspector` (`FromText`: "Comes from" with
   `serial-ti-capture`) and `LoggerEditor` → `ValuesSection` (`serial-le-capture[data-capture]`). `layoutExtras.ts`:
   `FoldPart` `captures`.

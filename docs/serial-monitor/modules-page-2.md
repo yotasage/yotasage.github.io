@@ -1,0 +1,43 @@
+# Serial monitor: module map, the page (part 2: V3a on)
+
+Part 1, [modules-page.md](modules-page.md), has the route, the shell and every part up to V2b; this part goes on from
+the capture builder (V3a), started because part 1 neared 36 kB. The engine, worker and harness are in
+[modules.md](modules.md).
+
+## The capture builder and Inspector › Capture (V3a)
+
+Decisions D580–D589 in [decisions-build-7.md](decisions-build-7.md); notes in [notes-V3a.md](notes-V3a.md).
+
+- `components/Serial/useCaptureEdit.ts` (first load): the builder's ask (`{ id | null, pick?, n }`) and draft
+  (`CaptureDraft`: the capture, `isNew`, `base`, the sample, `prior` for Edit's undo) kept on the page, so a draft
+  outlives its tab; `openCapture(id | null, pick?)` selects the tab. SerialTool.tsx: `cap = useCaptureEdit(...)`,
+  `openCapture` (also sets `window.__serialCaptureOpened` for V2b's rows), `onCaptureValue`, the tab `capture` in
+  `tabKey` while `cap.ask`, and `CaptureBuilder` as the right part; `useValues` gets `openCapture` for "Edit the
+  capture" (`editCapture`: the tile's value's capture; TileInspector shows the button whenever the list has the value).
+- `components/Serial/CaptureBuilder.tsx` (lazy, `CaptureBuilder` in lazy.tsx with its 150 ms wait, preloaded at idle;
+  `serial-capture-builder` in the InspectorFrame, `serial-cb[data-capture][data-capture-kind][data-new]`): the ask
+  turned into a draft (`suggestedCapture` for a pick), the draft following the list on undo and redo, the shown port's
+  last 200 lines read every second, a hand-written regex tried in the trial worker first, the sample
+  (`serial-cb-sample`, `serial-cb-mark`, the stepper `serial-cb-prev`/`-pos`/`-next`, `serial-cb-paste` with no port),
+  Apply / Add to the list (`serial-cb-apply`), Revert, Cancel, Edit, Use, the Guide `?` (`GUIDE_ID`, V6 retargets it),
+  and the terminal's marker while shown. Props `layout` (`side` | `wide`) and `frame` for V3b's Captures view.
+- `components/Serial/CaptureSteps.tsx`: `StepCards` (`serial-cb-step[data-kind]` with `serial-cb-kind`, the fields
+  `serial-cb-text`/`-until`/`-n`/`-sep`/`-as`/`-digits`, `serial-cb-case`, ↑ ↓, `serial-cb-remove`, `serial-cb-help`,
+  `serial-cb-step-err`, `serial-cb-leaves[data-ok][data-kept]`), "+ Add a step" `serial-cb-add`, `Marked`.
+- `components/Serial/CaptureValue.tsx`: `ValueFields` (a row per value: `serial-cb-label` for pairs, `serial-cb-name`
+  with `data-autofocus`, `serial-cb-name-err`, `serial-cb-unit`, `ModsList` with `serial-cb-addmod`, `serial-cb-factor`,
+  the result `serial-cb-result[data-text]`, "Used by" `serial-cb-used` with `serial-cb-used-tile` / `-logger`).
+- `components/Serial/CaptureRegex.tsx`: `RegexSection` ("As a regular expression", `serial-cb-regex-head`, the regex
+  `serial-cb-regex` with the pointed piece marked, `serial-cb-explain` loading lib/serial/page/explain.ts,
+  `serial-cb-pieces` / `serial-cb-piece[data-key]`, `serial-cb-edit`), `RegexField` (`serial-cb-pattern`,
+  `serial-cb-pattern-err`), `Examples` (`serial-cb-examples`, `[data-example]`, `serial-cb-use`).
+- The terminal: `terminalView.ts` `setMarker(fn | null)`; `terminalRows.ts` asks the marker for drawn text rows only,
+  cached per line, and draws the `serial-cap` highlight; every highlight's name carries the CSS module's prefix
+  (`<hash>_serial-sel`, `-find`, `-cur`, `-cap`, D589). `Terminal.tsx`: the selection's bar `serial-pick-bar` with
+  `serial-log-value` and `serial-capture-value` (placed by pickButton.ts as one element); `TermMenu.tsx`:
+  `serial-menu-capture-value`.
+- Styles: `styles/SerialCapture.module.css` (the Inspector's look, `data-wide` side by side);
+  `.pickBar` in SerialSelect.module.css; `::highlight(serial-cap)` in SerialTerminal.module.css.
+- Words: `serialCapture.b.*` in lib/ui/i18n/serialCapture.ts / serialCaptureNb.ts (lazy, D332); first load:
+  `serial.rt.capture`, `serialPhone.loading.capture`, `serialSelect.captureValue`, `serialSelect.captureValueTitle`.
+- Harness: `ui-v3a.mjs` (areas values, phone, perf).
