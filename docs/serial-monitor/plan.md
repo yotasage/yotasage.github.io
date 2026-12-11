@@ -36,6 +36,7 @@ it) or **Proposed** (waits for a step's research; none left after S0); all are i
 | [howto.md](howto.md) | For visitors: the first minute, ports, logging, values, sessions |
 | [feedback-1.md](feedback-1.md) | The owner’s first feedback after trying phase 1 (R13–R22) and the steps U1–U4 that build it |
 | [feedback-2.md](feedback-2.md) | The owner’s second feedback (R23–R29): the sidebar toggle, a capture builder without regex, values shared by tiles and loggers, the logged row; steps V0–V6 with their status |
+| [../log-hub/plan.md](../log-hub/plan.md) | The planned Log hub (owner, 2026-12-11): built on this tool's logging engine moved into shared code (BL635), fed by this tool and the bench tab to tab, and the only tool that may send logs to a computer of the visitor's own |
 
 ## Goal
 

@@ -41,6 +41,10 @@ Probe scripts: [scripts/harness/bench/probe/](../../scripts/harness/bench/probe/
 
 ## Ground rules
 
+- **The bench connects only to its instruments and its local helper** (owner, 2026-12-11), never to a remote end.
+  It logs by itself, and may also feed the planned Log hub tab to tab, which alone may send logs to a computer of
+  the visitor's own ([../log-hub/plan.md](../log-hub/plan.md) D1–D5). Connections follow
+  [../connections/policy.md](../connections/policy.md).
 - The site's rules hold: no server of the site, self-hosted assets, no third-party requests, licences checked
   (CLAUDE.md). Files and readings never leave the visitor's computer and instrument network.
 - **Safety first for outputs.** Connecting never changes an output, a setting or the front panel. **Never `*RST`
