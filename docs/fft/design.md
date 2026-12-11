@@ -39,6 +39,10 @@ Dark) become export presets, not page themes (P11).
 └ status line: tool hint · cursor A/B deltas · waits · N, fs, estimator · saved ────────────────┘
 ```
 
+- **Status note (R1a):** "New." and one line saying what the tool does, with "What is checked" opening a popover (how
+  it is checked, what is not done yet) that moves nothing. From 1360 px it sits in the title bar's row, between the
+  tabs and the site's controls (no row of its own, D39); below that, a slim row under the title bar (on a phone too,
+  its toggle a 40 px target). In the served HTML, over the start screen too (components/Fft/FftNote.tsx).
 - **Data & Setup** (left, resizable, kept in `ys.fft.layout.v1`): sections collapsible, label-left fields, the
   plotter's field components (`SiNumberInput`, `PlSelect`); Conventions written in words with the setting inline
   ("Harmonics counted: 10 (MATLAB uses 6)") instead of codes (P6).

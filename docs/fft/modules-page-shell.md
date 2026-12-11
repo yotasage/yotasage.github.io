@@ -119,6 +119,23 @@ Part of the page's module map ([modules-page.md](modules-page.md), the index; sp
   `keyId` (until E1d-1 the Export menu's `file.export`, Mod+E; now no menu uses it) opens it with the focus on its first item, its keys in the button's
   tooltip and `aria-keyshortcuts`. X2b-1a: its
   wrap is `data-own-keys` while open, so the page's plain keys leave it alone (lib/fft/keys.ts `OWN_KEYS`).
+- [FftNote.tsx](../../components/Fft/FftNote.tsx) (1.6, R1a, after the serial monitor's SerialNote): the status note
+  `fft-status-note`, an `aside` named "About this tool": "New." and one line (`fft.note.lead`, `.now`, lib/ui/i18n/fftNote.ts
+  on the first load; ellipsised, its whole text as the title) and "What is checked" (`fft-status-note-more`,
+  `aria-expanded`, `data-own-keys` while open). FftTitleBar renders it first in `.titleRight`, so the server renders it
+  and it shows before the script. From 1360 px it fills what the right group leaves (`contain: inline-size`, the tabs
+  stay centred; D39 unchanged); below 1360 px it lies under the bar across its width, in the top of FftShell's
+  `.noteRow`, which keeps `--fft-note-row` (25 px, 41 px on a phone; set on `.shell`) free. styles/FftNote.module.css.
+- [FftNoteMore.tsx](../../components/Fft/FftNoteMore.tsx) (1.6, R1a; lazy.tsx `NoteMore`, a chunk loaded at the first
+  press, "Loading…" after 150 ms): the popover `fft-status-note-detail` (role group, named "What is checked") in the
+  toolbar menus' look (FftPanels `menuPanel`, `menuEnd`; styles/FftNotePop.module.css): `fft.note.checked` and
+  `fft.note.limits` (lib/ui/i18n/fftNoteMore.ts and fftNoteMoreNb.ts, both registered by
+  lib/ui/i18nRegister/fftNoteMore.ts in the chunk). Escape (focus back on the toggle) and a press outside the note close
+  it. Checks: area `statusnote`, `onehome` (place "Status note"), `a11y` (state `status-note`, the keys), `layout`,
+  `phone`, `start`.
+- R1a (B-JS): [CursorReadout.tsx](../../components/Fft/CursorReadout.tsx) is a chunk of its own (lazy.tsx
+  `CursorReadout`, `preloadCursorReadout` at FftTool's mount, drawn with the first result) with its words
+  (lib/ui/i18nRegister/fftCursors.ts; `fft.cursor.canvas`, the plot's text alternative, moved to fftPlot.ts).
 - [FftTitleBar.tsx](../../components/Fft/FftTitleBar.tsx) (4.9, U1c-1; U7, D40: the Theory button went for the tabs): `fft-title-bar`, as the plotter's: skip link
   (to the Theory's text while it shows), `.titleLeft` (home link, `h1`, the dataset name), `tabs` (the Analyzer · Theory
   WorkspaceTabs, centred: the left and right groups share the room beside them equally; none on a phone), `.titleRight`

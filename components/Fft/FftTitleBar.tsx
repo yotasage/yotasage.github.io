@@ -8,6 +8,7 @@ import { useTheme } from '../../lib/ui/theme';
 import type { ResolvedTheme } from '../../lib/ui/theme';
 import shell from '../../styles/FftShell.module.css';
 import HomeIcon from '../icons/home';
+import FftNote from './FftNote';
 import { IconGear, IconMoon, IconSearch, IconSun } from '../Plotter/PlotterIcons';
 
 /**
@@ -16,7 +17,8 @@ import { IconGear, IconMoon, IconSearch, IconSun } from '../Plotter/PlotterIcons
  * (U7, D40: `tabs`, ./TheoryView.tsx's WorkspaceTabs; none on a phone, whose top bar holds them), and the site's theme,
  * language, command palette and settings controls. The left and right groups share the room left beside the tabs
  * equally, so the tabs sit in the middle while both fit (the dataset's name gives way first). X1b-1a: the Start button
- * shows the start screen (the plotter's; over the work it offers Continue).
+ * shows the start screen (the plotter's; over the work it offers Continue). R1a: the status note (./FftNote.tsx) first in
+ * the right group.
  */
 export default function FftTitleBar({ dataset, tabs, onStart }: { dataset?: string; tabs: ReactNode; onStart: () => void }) {
   const { t, locale, toggleLocale } = useI18n();
@@ -58,6 +60,8 @@ export default function FftTitleBar({ dataset, tabs, onStart }: { dataset?: stri
       </div>
       {tabs}
       <div className={shell.titleRight}>
+        {/* R1a: the status note, here from 1360 px; under the bar in FftShell's `.noteRow` below that (FftNote.module.css). */}
+        <FftNote />
         <div className={shell.segmented} role="group" aria-label={t('header.themeSelector')}>
           {themes.map((th) => (
             <button key={th.id} type="button" className={shell.segBtn} aria-label={th.label} title={th.label} aria-pressed={active === th.id} onClick={() => setTheme(th.id)}>

@@ -1,9 +1,10 @@
 // npm run ui, area `a11y` (U6b-1, ux.md §9, P37–P40; after the plotter's ui-a11y.mjs). Four parts:
 //
-// 1. axe-core (harness only, MPL-2.0, never served; U7b: the Theory tab without a landmark violation) in every state of the screenshot matrix (shots-states.mjs: each
+// 1. axe-core (harness only, MPL-2.0, never served; U7b: the Theory tab without a landmark violation) in every state of the screenshot matrix (R1a: its
+//    state `status-note` has the status note open, every other state has it closed) (shots-states.mjs: each
 //    built state at 390, 1024 and 1440 in Light, Dark and High Contrast, and at 1440 Light in Norwegian) and in the
 //    states the matrix has no shot of: Customize…, a tile's menu, the meter view (with a pass and a fail limit), the
-//    strip with those limits and collapsed to its tab, the Show menu (E1d-1: Export is a dialog, scanned from E1d-2), the open dock, and on a phone the Data & Setup and Results sheets and More. A serious or critical violation fails its
+//    strip with those limits and collapsed to its tab,  the Show menu (E1d-1: Export is a dialog, scanned from E1d-2), the open dock, and on a phone the Data & Setup and Results sheets and More. A serious or critical violation fails its
 //    state's row; colour contrast (U6b-2a) is a check over every scan in each theme with every failing pair in
 //    out/a11y-contrast.json (ui-contrast.mjs), and the moderate and minor ones are a NOTE by rule.
 //    Four lanes (the three themes and Norwegian) run side by side, each scan in a fresh context, as shots.mjs does.
@@ -405,6 +406,23 @@ async function walkThemes(browser, base) {
         const runs = seq.filter((r, i) => r !== seq[i - 1]);
         const ok = runs.every((r, i) => i === 0 || ORDER.indexOf(r) > ORDER.indexOf(runs[i - 1]));
         check(A, 'the Tab order is title bar → toolbar → Data & Setup → headline strip → plot → Results → dock → status line (ux.md §9)', ok && ORDER.every((r) => runs.includes(r)), runs.join(' → '));
+        // R1a: the status note's toggle is one Tab stop in the title bar; Enter opens its popover (named, its chunk loaded
+        // at the press), Escape closes it with the focus kept on the toggle, Enter again opens it and Enter closes it.
+        const ns = stops.filter((s) => s.key === 'fft-status-note-more');
+        const T = '[data-testid=fft-status-note-more]';
+        const D = '[data-testid=fft-status-note-detail]';
+        await page.focus(T);
+        await page.keyboard.press('Enter');
+        const opened = await page.waitForSelector(D, { state: 'visible', timeout: 10_000 }).then(() => page.evaluate(([t, d]) => document.querySelector(t).getAttribute('aria-expanded') === 'true' && document.querySelector(t).getAttribute('aria-controls') === document.querySelector(d).id && !!document.querySelector(d).getAttribute('aria-label'), [T, D])).catch(() => false);
+        await page.keyboard.press('Escape');
+        const esc = await page.evaluate(([t, d]) => !document.querySelector(d) && document.activeElement === document.querySelector(t) && document.querySelector(t).getAttribute('aria-expanded') === 'false', [T, D]);
+        await page.keyboard.press('Enter');
+        const again = await page.waitForSelector(D, { state: 'visible', timeout: 5000 }).then(() => true).catch(() => false);
+        await page.keyboard.press('Enter');
+        const closed = await page.evaluate(([t, d]) => !document.querySelector(d) && document.querySelector(t).getAttribute('aria-expanded') === 'false', [T, D]);
+        check(A, 'the status note’s "What is checked" is one Tab stop in the title bar with its ring; Enter opens its named popover, Escape closes it with the focus back, Enter opens and closes it again (R1a)',
+          ns.length === 1 && (ns[0].ring === 'own' || ns[0].ring === 'parent') && ns[0].region === 'title' && opened && esc && again && closed,
+          `stops ${ns.length}, ring ${ns[0]?.ring}, region ${ns[0]?.region}, opened ${opened}, Escape ${esc}, again ${again}, closed ${closed}`);
         const other = stops.filter((s) => s.region === 'other');
         if (other.length) note(A, 'Tab stops outside the named regions', other.map((s) => s.key ?? s.tag).join(', '));
       }

@@ -1,3 +1,4 @@
+import '../../lib/ui/i18nRegister/fftCursors';
 // U3b (ux.md §5): the numbers of cursors A and B, on the status line (one line) and in the dock's Cursors tab (every
 // number of U3a): at A and B the frequency, the level in the plotted unit and the density; between them Δf, ΔdB, the
 // band power, the integrated noise as the analysis counts it (its claimed bins filled or left out, said in a note), the

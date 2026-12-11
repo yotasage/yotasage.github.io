@@ -85,4 +85,6 @@ export const en = {
   'fft.wname.tukey': 'Tukey (α)',
   'fft.wname.bartlett': 'Bartlett (Triangular)',
   'fft.wname.welch': 'Welch (Parabolic)',
+  // R1a: the plot's text alternative, used by PlotStage on the first load (fftCursors.ts loads with CursorReadout).
+  'fft.cursor.canvas': 'Plot. C and Shift+C place cursors A and B, the arrow keys move the active one (Shift: ten bins), P, N and Shift+N find peaks, Delete removes it (or the selected note or marker), M pins a marker, A picks the Arrow tool.',
 } as const;

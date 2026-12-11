@@ -85,4 +85,6 @@ export const nb: Record<keyof typeof en, string> = {
   'fft.wname.tukey': 'Tukey (α)',
   'fft.wname.bartlett': 'Bartlett (trekant)',
   'fft.wname.welch': 'Welch (parabolsk)',
+  // R1a: the plot's text alternative, used by PlotStage on the first load (fftCursors.ts loads with CursorReadout).
+  'fft.cursor.canvas': 'Plott. C og Shift+C setter markørlinje A og B, piltastene flytter den aktive (Shift: ti bin), P, N og Shift+N finner topper, Delete fjerner den (eller det valgte notatet eller den valgte markøren), M fester en markør, A velger pilverktøyet.',
 };

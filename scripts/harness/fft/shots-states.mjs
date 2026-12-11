@@ -107,6 +107,15 @@ export const STATES = {
     },
   },
   arrival: { how: 'the 12-bit ADC example after one click on its start screen card, analysed', run: async () => {} },
+  'status-note': {
+    how: 'R1a: the example with the status note’s popover open (What is checked: how it is checked, what is not done yet; a chunk loaded at the press); closed in every other state',
+    run: async (page) => {
+      if (!(await jsClick(page, '[data-testid=fft-status-note-more]'))) throw new Error('no fft-status-note-more');
+      await page.waitForSelector('[data-testid=fft-status-note-detail]', { state: 'visible', timeout: 10_000 });
+      await frames(page, 2);
+      return 'the status note opened';
+    },
+  },
   'coherent-16': {
     how: 'tone-coh-16.wav (S1a: 2^16 samples, bin 4099, 16 bit, −0.5 dBFS, 1 MS/s) opened, DFT, N 65 536, bits 16, window as the page picks it',
     run: async (page) => {

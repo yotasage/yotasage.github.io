@@ -191,7 +191,11 @@ export default function FftShell(p: FftShellProps) {
           (BL319): no name, as the Theory's panel, since axe's region rule counts a named element as content outside a
           landmark; its parts are named landmarks themselves. */}
       <div id="fft-ws-panel-analyzer" role="tabpanel" className={shell.contents}>
-      <div className={shell.notes} {...deskOff}>{p.notes}</div>
+      {/* R1a: below 1360 px the title bar's status note (./FftNote.tsx) lies in this row's top, which keeps its height
+          free (styles/FftShell.module.css `.noteRow`); from 1360 px it is in the title bar's own row. */}
+      <div className={shell.noteRow} {...deskOff}>
+        <div className={shell.notes}>{p.notes}</div>
+      </div>
       <div className={shell.toolbarRow} data-testid="fft-toolbar-row" data-phone={phone ? '' : undefined} role="region" aria-label={t('fft.shell.toolbar')} {...deskOff}>
         {phone ? (
           <PhoneTopBar views={refs.views} toolbar={refs.toolbar} exports={refs.exports} tabs={tabs} away={away} help={helpBtn} />

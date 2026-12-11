@@ -1,0 +1,16 @@
+/* R1a: the FFT status note's popover (components/Fft/FftNoteMore.tsx), in its own chunk with it (B-JS). Studio tokens
+   only. */
+/* The popover: the menus' panel (FftPanels.module.css menuPanel, menuEnd) with running text. */
+div.pop {
+  gap: var(--pl-space-2);
+  width: min(46ch, calc(100vw - 2 * var(--pl-space-3)));
+  padding: var(--pl-space-2) var(--pl-space-3);
+  color: var(--pl-ink-2);
+  white-space: normal;
+  text-align: left;
+}
+
+div.pop p {
+  margin: 0;
+}
+

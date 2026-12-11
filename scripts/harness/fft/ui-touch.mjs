@@ -437,8 +437,9 @@ async function notesByTouch(browser, base) {
     n = moved;
 
     // A long press on the note opens its editor: the ring, no cursor A, no entry.
-    const b1 = n.at[id1].box;
-    const on = pg(n, { x: b1.x + b1.w / 2, y: b1.y + b1.h / 2 });
+    // R1a: on a point of the note under no callout (`grab`), as the move above: with the status note's row the plot is
+    // 41 px shorter, and the moved note's centre came under a harmonic's callout, whose grip comes first (by design).
+    const on = grab(n, id1);
     const cue0 = await cueCount(page);
     await T.tap(on, 750);
     const ed2 = await waitFor(page, () => editorOpen(page), 3000);

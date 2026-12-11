@@ -9,6 +9,7 @@
 // Clear all; a hostile `recent` or `files` record is skipped or said and forgotten; without IndexedDB the list says
 // nothing is kept; 13 files keep 12; Norwegian words and 390 px with a list.
 // X1b-2: opening from anywhere (drop, paste, Ctrl+O, Paste data reading the clipboard) in ui-start-open.mjs.
+// R1a: the status note shows over the start screen too (EN, NB), and its toggle is a 40 px target at 390 px.
 import { check, closeArea, idle, openArea, SHELL, shell, startExample, stored, waitFor } from './ui-lib.mjs';
 import { perfFixtures } from './fixtures/perf.mjs';
 import { runStartOpen } from './ui-start-open.mjs';
@@ -96,6 +97,18 @@ async function firstVisit(browser, base) {
     check(A, 'the start screen has Open, Paste data, no Continue (nothing to go back to), the formats and the privacy line',
       parts.open && parts.paste && !parts.cont && /this device/.test(parts.privacy) && /\.csv/.test(parts.formats) && /\.wav/.test(parts.formats) && /\.h5/.test(parts.formats),
       `open ${parts.open}, paste ${parts.paste}, continue ${parts.cont}; "${parts.privacy}"; "${parts.formats.slice(0, 80)}…"`);
+    // R1a: the status note under the title bar on the start screen too, above it and not covered, closed.
+    const sn = await page.evaluate((s) => {
+      const n = document.querySelector('[data-testid=fft-status-note]');
+      const st = document.querySelector(s);
+      if (!n || !n.getClientRects().length) return null;
+      const b = n.getBoundingClientRect();
+      const top = document.elementFromPoint(b.left + 8, b.top + b.height / 2);
+      return { text: n.querySelector('p')?.textContent ?? '', above: b.bottom <= st.getBoundingClientRect().top + 1, seen: !!top?.closest('[data-testid=fft-status-note]'),
+        open: n.querySelector('[data-testid=fft-status-note-more]')?.getAttribute('aria-expanded') };
+    }, START);
+    check(A, 'the status note shows on the start screen too: under the title bar, above the start screen, not covered, closed (R1a)',
+      !!sn && sn.above && sn.seen && sn.open === 'false' && /^New\. .*browser/.test(sn.text), sn ? `"${sn.text.slice(0, 70)}…", above ${sn.above}, seen ${sn.seen}, open ${sn.open}` : 'no note');
     check(A, 'the six examples are cards with their thumbnails, the 12-bit ADC first',
       parts.cards.length === 6 && parts.cards[0] === 'fft-start-example-adc-12bit' && parts.thumbs === 6, `${parts.cards.join(', ')}; ${parts.thumbs} thumbnails drawn`);
 
@@ -164,9 +177,12 @@ async function norwegian(browser, base) {
       privacy: document.querySelector('[data-testid=fft-start-privacy]')?.textContent ?? '',
       card: document.querySelector('[data-testid=fft-start-example-adc-12bit]')?.textContent ?? '',
       button: document.querySelector('[data-testid=fft-start-button]')?.getAttribute('title') ?? '',
+      note: document.querySelector('[data-testid=fft-status-note]')?.textContent ?? '',
     }), START);
     check(A, 'Norwegian: the start screen, its cards and the Start button in Norwegian words',
       w.title === 'Åpne data for analyse' && w.open === 'Åpne filer…' && /denne enheten/.test(w.privacy) && /diff\./.test(w.card) && /^Startside/.test(w.button), JSON.stringify(w).slice(0, 220));
+    // R1a: the status note in Norwegian on the start screen, its line and its toggle.
+    check(A, 'Norwegian: the status note on the start screen in Norwegian words (R1a)', /^Nytt\. .*nettleseren/.test(w.note) && /Hva som er kontrollert/.test(w.note), w.note.slice(0, 160));
   } finally {
     await closeArea(`${A}-nb`, context, page);
   }
@@ -179,7 +195,7 @@ async function phone(browser, base) {
     await page.waitForTimeout(300);
     const r = await page.evaluate(([s, sh]) => {
       const root = document.querySelector(s);
-      const small = [...root.querySelectorAll('button'), document.querySelector('[data-testid=fft-start-button]')]
+      const small = [...root.querySelectorAll('button'), document.querySelector('[data-testid=fft-start-button]'), document.querySelector('[data-testid=fft-status-note-more]')]
         .filter((b) => b && b.getClientRects().length)
         .map((b) => [b.dataset.testid ?? b.textContent.trim().slice(0, 20), b.getBoundingClientRect()])
         .filter(([, q]) => q.width < 39.5 || q.height < 39.5)

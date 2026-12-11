@@ -28,6 +28,7 @@ const LANGS = ['nb', 'en'];
 const ALLOW = [
   { kind: 'ellipsis', sel: '[class*=datasetName]', reason: 'a file name shortened with an ellipsis (the title bar’s dataset; its whole name in the Datasets list)' },
   { kind: 'overlap', sel: '[data-mode=phone] [data-testid=fft-theory-content] a[href]', reason: 'P36: on a phone a link in running text (a citation, a DOI) has a 40 px hit area by padding that a negative margin takes back out of the line, so its box overlaps its neighbours and its text does not' },
+  { kind: 'ellipsis', sel: '[data-testid=fft-status-note] p', reason: 'R1a: the status note is one line (in the title bar from 1360 px), ending in an ellipsis where it is too long, with its whole text as its title' },
   { kind: 'ellipsis', sel: '[data-tile] [class*=sub], [data-tile] [class*=label]', reason: 'D38: the headline strip is one row, a tile’s sub-line or label ends in an ellipsis with its whole text in the tile’s tooltip and in Results' },
 ];
 

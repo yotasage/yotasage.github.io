@@ -34,6 +34,7 @@
 // counted as second homes. The menus' items are kept out of the walk's inventory (opened only by autoPointers).
 // E1d-2: the Export dialog (portalled into the shell) is walked with the spectrum view, as its own place "Export dialog";
 // each of its controls must be there only, once (`exportDialogHome`).
+// R1a: the status note's toggle (`fft-status-note-more`) in its place "Status note" (in the title bar), a HOMES row.
 import { check, closeArea, closeExport, idle, note, openArea, openExport, openMenu, pick, waitFor } from './ui-lib.mjs';
 
 const A = 'onehome';
@@ -74,6 +75,8 @@ const HOMES = [
   { kind: 'control', finding: 'P4', name: 'the results’ files: the Results card’s one "Export…" link (no CSV, JSON, LaTeX or Markdown button there)', keys: ['fft-results-export'], home: 'Results' },
   { kind: 'control', finding: 'P4', name: 'the comparison’s files: the Compare dock’s one "Export…" link (no CSV or LaTeX button there)', keys: ['fft-compare-export'], home: 'Dock: Compare' },
   { kind: 'control', finding: 'P4', name: 'Copy settings link, a setup’s name and Save setup: the Setup panel’s head', keys: ['fft-copy-link', 'fft-setup-name', 'fft-save-setup'], home: 'Setup' },
+  // R1a: the status note's "What is checked" under the title bar, its one place.
+  { kind: 'control', finding: 'R1a', name: 'the status note’s "What is checked": the note in the title bar (its own row under it below 1360 px)', keys: ['fft-status-note-more'], home: 'Status note' },
 ];
 
 /** In the page: every visible control inside the shell as [key, place]; with `active` (U6b-1's keyboard walk) only the
@@ -81,7 +84,7 @@ const HOMES = [
 export function controlsInPage(active = false) {
   const PLACES = { 'fft-show-menu-panel': 'Show menu', 'fft-results-list': 'Results list', 'fft-checks': 'Checks',
     'fft-results-pane': 'Results', 'fft-dock': 'Dock', 'fft-toolbar-row': 'Toolbar', 'fft-status-line': 'Status line', 'fft-title-bar': 'Title bar',
-    'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-legend': 'Plot legend', 'fft-compare': 'Dock: Compare', 'fft-cursors-tab': 'Dock: Cursors', 'fft-markers-tab': 'Dock: Markers', 'fft-chips': 'Plot chips', 'fft-strip': 'Headline strip', 'fft-theory': 'Theory', 'fft-export-dialog': 'Export dialog' };
+    'fft-left-pane': 'Setup', 'fft-stage': 'Plot', 'fft-legend': 'Plot legend', 'fft-compare': 'Dock: Compare', 'fft-cursors-tab': 'Dock: Cursors', 'fft-markers-tab': 'Dock: Markers', 'fft-chips': 'Plot chips', 'fft-strip': 'Headline strip', 'fft-theory': 'Theory', 'fft-export-dialog': 'Export dialog', 'fft-status-note': 'Status note' };
   const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   const txt = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const shell = document.querySelector('[data-testid=fft-shell]');

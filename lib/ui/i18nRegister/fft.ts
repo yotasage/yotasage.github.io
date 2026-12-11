@@ -3,19 +3,19 @@
 // words load with the plot's scene (./fftFigure.ts, U2a-3b), the headline strip's own words with the strip's chunk
 // (components/Fft/HeadlineStrip.tsx, U4d-1); U6a-1: the coherent dialog's, the Window tab's, the Compare tab's and the
 // Theory's with their chunks (./fftCoh.ts, ./fftWin.ts, ./fftCompare.ts, ./fftTheory.ts); X1b-1a: the start screen's
-// (./fftStart.ts).
+// (./fftStart.ts). R1a: the status note's (../i18n/fftNote.ts), on the first load since the note is in the served page.
 import { en as fftEn } from '../i18n/fft';
 import { en as fftWaitsEn } from '../i18n/fftWaits';
 import { en as fftDataEn } from '../i18n/fftData';
 import { en as fftUndoEn } from '../i18n/fftUndo';
 import { en as fftShellEn } from '../i18n/fftShell';
 import { en as fftSetupEn } from '../i18n/fftSetup';
-import { en as fftCursorsEn } from '../i18n/fftCursors';
 import { en as fftMarkersEn } from '../i18n/fftMarkers';
 import { en as fftResultsEn } from '../i18n/fftResults';
 import { en as fftChecksEn } from '../i18n/fftChecks';
 import { en as fftStripEn } from '../i18n/fftStrip';
 import { en as fftPlotEn } from '../i18n/fftPlot';
+import { en as fftNoteEn } from '../i18n/fftNote';
 import type * as FftNb from '../i18n/fftNb';
 import type * as FftWaitsNb from '../i18n/fftWaitsNb';
 import type * as FftDataNb from '../i18n/fftDataNb';
@@ -36,6 +36,7 @@ import type * as FftCompareNb from '../i18n/fftCompareNb';
 import type * as FftTheoryNb from '../i18n/fftTheoryNb';
 import type * as FftTheoryMetricsNb from '../i18n/fftTheoryMetricsNb';
 import type * as FftStartNb from '../i18n/fftStartNb';
+import type * as FftNoteNb from '../i18n/fftNoteNb';
 import { registerI18n, registerI18nNbLoader } from '../i18nCore';
 
 registerI18n(fftEn, {});
@@ -44,12 +45,12 @@ registerI18n(fftDataEn, {});
 registerI18n(fftUndoEn, {});
 registerI18n(fftShellEn, {});
 registerI18n(fftSetupEn, {});
-registerI18n(fftCursorsEn, {});
 registerI18n(fftMarkersEn, {});
 registerI18n(fftResultsEn, {});
 registerI18n(fftChecksEn, {});
 registerI18n(fftStripEn, {});
 registerI18n(fftPlotEn, {});
+registerI18n(fftNoteEn, {});
 registerI18nNbLoader(() =>
   Promise.all([
     // @ts-expect-error TS2835, see above.
@@ -92,5 +93,7 @@ registerI18nNbLoader(() =>
     import('../i18n/fftTheoryMetricsNb') as Promise<typeof FftTheoryMetricsNb>,
     // @ts-expect-error TS2835, see above.
     import('../i18n/fftStartNb') as Promise<typeof FftStartNb>,
+    // @ts-expect-error TS2835, see above.
+    import('../i18n/fftNoteNb') as Promise<typeof FftNoteNb>,
   ]).then((mods) => mods.map((m) => m.nb)),
 );

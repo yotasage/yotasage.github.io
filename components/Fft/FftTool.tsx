@@ -21,7 +21,6 @@ import { flashWhen } from './flashRow';
 import ResultsAndChecks from './ResultsAndChecks';
 import { FftStoreContext } from './fftStore';
 import { CompareSlot, Note, PlotSlot } from './slots';
-import CursorReadout from './CursorReadout';
 import MarkersTab from './MarkersTab';
 import { useKeptFiles } from './session';
 import { referencedDatasetIds } from '../../lib/fft/state/history';
@@ -39,7 +38,7 @@ import { Y_UNITS } from './PlotToolbar';
 import { OPEN_ACCEPT } from '../../lib/fft/data/accept';
 import { useFftReceive } from './useFftReceive';
 import { preloadSceneWhenIdle } from './useScene';
-import { fftCommands, HeadlineStrip, LostNotice, preloadFftCommands, preloadHeadlineStrip, preloadStartScreen, ReadErrorCard, StartScreen, StripSlot, TheoryView } from './lazy';
+import { CursorReadout, fftCommands, HeadlineStrip, LostNotice, preloadFftCommands, preloadCursorReadout, preloadHeadlineStrip, preloadStartScreen, ReadErrorCard, StartScreen, StripSlot, TheoryView } from './lazy';
 import { usePageCommands, type PageCommandGroup } from '../../lib/ui/commandPalette';
 import { AnalysisRunner, useCompareResults } from './useFftAnalysis';
 import type { DockHost } from './dock';
@@ -94,6 +93,8 @@ export default function FftTool({ references }: FftToolProps) {
   useEffect(() => {
     if (!hasSession()) preloadStartScreen();
     preloadHeadlineStrip();
+    // R1a (B-JS): the cursors' readout is a chunk of its own, fetched at once.
+    preloadCursorReadout();
     const palette = preloadFftCommands();
     const scene = preloadSceneWhenIdle();
     return () => (palette(), scene());

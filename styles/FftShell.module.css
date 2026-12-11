@@ -6,6 +6,9 @@
   --sh-split: 6px;
   /* U5a: the phone's bottom bar (none above 768 px); the floating wait keeps above it. */
   --sh-nav-h: 0px;
+  /* R1a: the status note's own row below 1360 px (FftNote.module.css): one 16 px line, 4 px padding, its border; on a
+     phone its toggle's 40 px target and the border. `.noteRow` keeps that height free under the title bar. */
+  --fft-note-row: 25px;
   /* U7 (D40): a grid of one column and the rows title bar, notes, toolbar, body, status line, phone bar, so the Theory
      view can lie over the rows under the title bar (under the top bar on a phone) while the analyzer keeps its size. */
   display: grid;
@@ -150,7 +153,7 @@
 /* U7: every row in the one column (the Theory view spans rows 2 to the end over them; without this, a row whose cells
    it takes would be placed in a second column). */
 .titleBar,
-.notes,
+.noteRow,
 .toolbarRow,
 .body,
 .status,
@@ -285,9 +288,28 @@
   padding: 0 var(--pl-space-1);
 }
 
-/* ---- Notes (session, link, worker lost) under the title bar ---- */
-.notes {
+/* ---- R1a: the notes (session, link, worker lost) under the title bar; below 1360 px the row's top is kept free for the
+   title bar's status note, which lies there (FftNote.module.css; --fft-note-row, set on .shell, is its height) ---- */
+.noteRow {
   grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+@media (max-width: 1359px) {
+  .noteRow {
+    padding-top: var(--fft-note-row);
+  }
+}
+
+@media (max-width: 767px) {
+  .shell {
+    --fft-note-row: 41px;
+  }
+}
+
+.notes {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;

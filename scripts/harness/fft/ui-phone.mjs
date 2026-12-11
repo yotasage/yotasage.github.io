@@ -11,7 +11,8 @@
 // the walk is at least 40 × 40 px (check boxes through their label), a table scrolling inside its own box counts as
 // sideways scroll, and the dock's Harmonics and Compare tables are stacked rows at 390 px with Compare's Checks in words.
 // X2d-2: the walk opens the plot's one "Auto · n" chip and a choice in its list, where the 1440 inventory's chips
-// (`fft-auto-chip-*`) are reached; the Setup fields' Auto marks are reached in Data & Setup.
+// (`fft-auto-chip-*`) are reached; the Setup fields' Auto marks are reached in Data & Setup. R1a: the status note under
+// the title bar is one line, and its toggle opens its popover inside the screen (statusNote).
 import { check, closeArea, closeExport, idle, note, openArea, openExport, openMenu, openMore, openSheet, openSheetId, phoneView, pick, stored, waitFor } from './ui-lib.mjs';
 import { reportPhone } from './ui-report-files.mjs';
 import { CONDITIONS, DOCK_TABS, VIEWS, controlsInPage, deskInventory, expandSections } from './ui-onehome.mjs';
@@ -116,6 +117,31 @@ async function arrival(page) {
     m.status && m.status.b <= m.nav?.t + 1 && m.nav?.b <= m.vh && d.mode === 'phone' && !d.sheet && !isSideways(s),
     `title ${Math.round(m.title?.h)} px, top bar ${Math.round(m.bar?.h)} px with ${m.barItems.join(' ')}; outside More ${m.desk.join(' ') || 'none'}; status ${Math.round(m.status?.t)}–${Math.round(m.status?.b)}, bottom bar ${Math.round(m.nav?.t)}–${Math.round(m.nav?.b)}; sheet ${d.sheet ?? 'none'}; ${fmtSide(s)}`);
   note(A, "the plot's share on arrival", `${(share * 100).toFixed(1)} % of 390×844 (the canvas ${(canvas * 100).toFixed(1)} %)`);
+}
+
+/** R1a: the status note under the title bar: one line, its toggle a 40 px target; a press opens its popover inside the
+ *  screen with nothing moved or sideways, a press outside closes it. */
+async function statusNote(page) {
+  const m = async () => page.evaluate(() => {
+    const r = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom, w: b.width, h: b.height, l: b.left, r: b.right }; };
+    const line = document.querySelector('[data-testid=fft-status-note] p');
+    return { note: r('[data-testid=fft-status-note]'), btn: r('[data-testid=fft-status-note-more]'), title: r('[data-testid=fft-title-bar]'), bar: r('[data-testid=fft-toolbar-row]'), pop: r('[data-testid=fft-status-note-detail]'),
+      lineH: line ? Math.round(line.getBoundingClientRect().height) : 0, lh: line ? parseFloat(getComputedStyle(line).lineHeight) : 0, vw: innerWidth, vh: innerHeight,
+      open: document.querySelector('[data-testid=fft-status-note-more]')?.getAttribute('aria-expanded') };
+  });
+  const a = await m();
+  await page.locator('[data-testid=fft-status-note-more]').click();
+  await page.waitForSelector('[data-testid=fft-status-note-detail]', { state: 'visible', timeout: 10_000 }).catch(() => {});
+  const b = await m();
+  const s = await page.evaluate(sideways, BODY);
+  await page.locator('[data-testid=fft-title-bar] h1').click();
+  await page.waitForSelector('[data-testid=fft-status-note-detail]', { state: 'detached', timeout: 3000 }).catch(() => {});
+  const c = await m();
+  const one = (x) => x.note && x.lineH <= Math.ceil(x.lh) + 1 && x.note.h <= 42;
+  check(A, 'the status note (R1a): one line under the title bar and above the top bar, its "What is checked" a 40 px target; a press opens its popover inside the screen with nothing moved or sideways, a press outside closes it',
+    one(a) && a.note.t >= a.title.b - 1 && a.note.b <= a.bar.t + 1 && a.note.r <= 391 && a.btn.w >= 40 && a.btn.h >= 40 && a.open === 'false' && !a.pop &&
+      b.open === 'true' && !!b.pop && b.pop.l >= 0 && b.pop.r <= b.vw && b.pop.b <= b.vh && Math.abs(b.bar.t - a.bar.t) <= 0.5 && !isSideways(s) && c.open === 'false' && !c.pop,
+    `closed ${Math.round(a.note?.h)} px (line ${a.lineH}/${a.lh} px) at ${Math.round(a.note?.t)}, toggle ${Math.round(a.btn?.w)}×${Math.round(a.btn?.h)}; popover ${b.pop ? `${Math.round(b.pop.l)}–${Math.round(b.pop.r)} × ${Math.round(b.pop.t)}–${Math.round(b.pop.b)}` : 'none'}, top bar moved ${b.bar && a.bar ? (b.bar.t - a.bar.t).toFixed(1) : '?'} px, ${fmtSide(s)}; after a press outside ${c.open}`);
 }
 
 /** Each sheet: opens over the plot with the focus on its title, nothing sideways, the four ways to close it, full height. */
@@ -518,6 +544,7 @@ export async function runPhone(browser, base) {
   let { context, page } = await openArea(browser, base, A, { viewport: PHONE });
   try {
     await arrival(page);
+    await statusNote(page);
     await sheets(page);
     await menus(page);
     await shapeLegend(page);

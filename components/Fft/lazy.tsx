@@ -26,6 +26,8 @@ import type * as NotesModule from './notes/NotesLayer';
 import type StartScreenComponent from './start/StartScreen';
 import type ReadErrorCardComponent from './start/ReadErrorCard';
 import type KeySheetComponent from './KeySheet';
+import type FftNoteMoreComponent from './FftNoteMore';
+import type CursorReadoutComponent from './CursorReadout';
 import type * as FftCommandsModule from './fftCommands';
 import type AutoChipsComponent from './AutoChips';
 import type ExportDialogComponent from './export/ExportDialog';
@@ -152,6 +154,29 @@ export const ReadErrorCard = dynamic(
   // @ts-expect-error TS2835, see above.
   () => import('./start/ReadErrorCard') as Promise<{ default: typeof ReadErrorCardComponent }>,
   { ssr: false, loading: () => null },
+);
+
+/**
+ * R1a (B-JS): the cursors' numbers on the status line and in the dock's Cursors tab (./CursorReadout.tsx) with their
+ * words, a chunk of its own: fetched at mount (`preloadCursorReadout`) and drawn with the first result; nothing while
+ * it loads (no cursor can be placed before a result, and its own "Reading the cursors…" wait is unchanged).
+ */
+export const CursorReadout = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./CursorReadout') as Promise<{ default: typeof CursorReadoutComponent }>,
+  { ssr: false, loading: () => null },
+);
+
+export function preloadCursorReadout(): void {
+  // @ts-expect-error TS2835, see above.
+  void import('./CursorReadout');
+}
+
+/** R1a: the status note's opened part (how it is checked, what is not done yet) with its words, at the first press. */
+export const NoteMore = dynamic(
+  // @ts-expect-error TS2835, see above.
+  () => import('./FftNoteMore') as Promise<{ default: typeof FftNoteMoreComponent }>,
+  { ssr: false, loading: () => <FftLazyLoading float /> },
 );
 
 /** X2b-2: the shortcut sheet (`?` and the toolbar's button), a chunk of its own. */
