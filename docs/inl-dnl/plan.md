@@ -174,6 +174,8 @@ Details and the "done when" of every step are in [milestones.md](milestones.md) 
 
 **State at the end of the plan** (2026-12-08, R1): moved to [plan-done.md](plan-done.md).
 
+**The owner's first look at phases 9 and 10** (2026-12-11): the figures in the theory (looked at quickly, the text not yet read) "are great"; the Export tab is "a great start", not yet fully tested, and will need more work once the owner has looked at what was built (they will say what). The owner asked to merge `inl-dnl-3` into `main`, coordinated with the FFT coordinator's merge of `fft`, and to push once both coordinators agree it is ready.
+
 **State at the end of phase 10** (2026-12-10, E7b). The owner's R28 asked for an Export tab; every step E0–E7 is done on
 `inl-dnl-3` (E2a/b, E4a–E4d, E5a–E5c, E6m and E7a/b split on the way). **E0** (D80–D95): the tab's layout, its own
 state and undo, presets, formats, the clipboard, what leaves the Analyser. **E1–E4d** (engine): the model `ExportDoc`
