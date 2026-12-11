@@ -230,7 +230,10 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `scripts/harness/serial/`: `npm run check` (engine, worker, devices), `npm run ui` (next build, then the areas in Edge
   with a fake Web Serial in page and worker), `npm run perf`, `soak`, `background`, `pico` (the real board, after the
   owner's one click in its own Edge profile). Backlog BL600–BL699. Phase 2 waits until the owner has used the tool
-  (BL616: rethink captures and their tiles).
+  (BL616: rethink captures and their tiles). The owner's second feedback (captures made of steps without regex,
+  captures as one list that tiles and loggers pick from with their own port, the builder in Inspector › Capture and the
+  Captures view, the logged row) was built in steps V0–V6 on 2026-12-11, in
+  [feedback-2.md](docs/serial-monitor/feedback-2.md) ("State after the second feedback" in plan.md).
 - `tsconfig` uses `"module": "node16"`, so our own files count as CommonJS and the ES-module-only add-ons of three.js
   (`three/examples/jsm/...`) can only be loaded with `await import(...)`, or imported as types with
   `import type ... with { 'resolution-mode': 'import' }`. A dynamic import of one of our own files needs

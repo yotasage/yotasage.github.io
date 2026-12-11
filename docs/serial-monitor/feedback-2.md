@@ -185,10 +185,30 @@ closed rail go away; the phone keeps its Inspector sheet. The left toggle uses t
 | V3 | Page: the builder (steps, sample, marks in the terminal, Explain, Edit) in Inspector › Capture and in the Captures view; "Capture this value"; the strip's offer | The lab board's temperature made by clicking 31.25 and naming it, with no regex typed, in each place; 390 px works | V3a done 2026-12-11 ([notes-V3a.md](notes-V3a.md)); V3b done 2026-12-11 ([notes-V3b.md](notes-V3b.md)) |
 | V4 | Page: the logger's Values and row: chips, the text choice, when a row is written | One value in a CSV logger and in a text logger with a template; two values from different lines at most every 5 s | Done 2026-12-11 ([notes-V4.md](notes-V4.md)) |
 | V5 | The examples in the builder; the simulated devices open with captures made of steps | Every example's sample gives its stated value; each device's tiles and logs as before || Done 2026-12-11: V5a ([notes-V5a.md](notes-V5a.md)); the examples in the builder by V3a, the devices opening with step captures by V2b |
-| V6 | The Guide's chapter with F1–F5 in English and Norwegian, howto.md, the status note; the whole harness, budgets (B-RATE, B-JS); "State after the second feedback" | `npm run verify`, the harness's check, ui and perf pass | |
+| V6 | The Guide's chapter with F1–F5 in English and Norwegian, howto.md, the status note; the whole harness, budgets (B-RATE, B-JS); "State after the second feedback" | `npm run verify`, the harness's check, ui and perf pass | Done 2026-12-11: V6a ([notes-V6a.md](notes-V6a.md)); V6b, the whole harness and the state ([notes-V6b.md](notes-V6b.md)) |
 
 V0 and V1a run side by side (page and engine); V1b after V1a; V2–V4 after V1b, one at a time (they share
 SerialTool.tsx); V5 and V6 last.
+
+**What the owner should look at** (after V6b; the state is in plan.md, "State after the second feedback"):
+
+- **Try first:** open the lab board, right-click a T1 value (31.25 or what it reads) and choose **Capture this value**:
+  the steps are written, name it, **Add to the list**. Then **+ Tile** (also before the board opens: it waits for
+  it), a **New logger** that ticks temp under **Values and row** with **Each row is** a template, and the **Captures**
+  tab in the title bar. The Guide's chapter "Captures, tiles and logs" says it all with figures.
+- **BL618, the builder's home:** Inspector › Capture (beside the live terminal, narrow) or the Captures view (wide,
+  several sample lines, the examples beside), or both. Both edit one draft; the choice decides what stays.
+- **Decisions that went beyond the brief:** D622, the brackets example's sample is `[warn] low battery` in lower case,
+  so the upper-case modifier visibly changes it; D589, the terminal's highlight names carry the style sheet's prefix,
+  which fixed the selection and find colours missing in the built page; D602 (V4), "When a row is written" is one
+  choice in words, so the old "Keep the last value" box and "At most one line every (s)" field are gone (older loggers
+  show their own setting and write as before); D632 (V6a), the Guide's figures F2, F3, F4's file and F5 are worked out
+  by the page's own engine each time, so they cannot drift from what it does.
+- **Also worth a look:** D509 and D569, the strip's "Show them as tiles" makes tiles and no logger; D563, Log this
+  value makes a capture, a CSV logger and a tile, while Capture this value makes only the capture; D574 and D575,
+  deleting a capture asks first and removes its tiles and unpicks it from loggers as one undo entry; D513, no toolbar
+  toggle for the Inspector below 768 px (the bottom bar's Inspector does it); D601, "New capture…" in the logger editor
+  replaced the typed capture rows; D640, a capture in words ends each step's sentence with a full stop.
 
 **Split by the coordinator (2026-12-11):** V2 into **V2a** (the page on the new model: the settings hub's `serial.captures`,
 `migrate` on load, sessions and links, loggers placed through `planCaptures`, tiles as port + value with the Port field
