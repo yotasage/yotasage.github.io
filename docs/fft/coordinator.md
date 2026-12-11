@@ -283,3 +283,17 @@ spectrum's Y label leaves out its parenthetical.
   lib/inl/exportTab/ is framework-free and imports only plotter presets (D95, docs/inl-dnl/notes-E0.md §11), so it could
   later serve the plotter and the FFT (BL487, only with fft's agreement). The FFT keeps its Export dialog (E1d–E2c);
   the two converge only when the owner decides. At the merge: `inl-dnl-3` is not in `main` yet, so no new seam.
+- 2026-12-11: **The merge** (owner's word: "a good point to merge to main"; `-9b` agreed and holds `main`): `main`
+  (`bac1b60d`, = origin/main) merged into `fft` as `bc74b1df`. Conflicts: translations.ts (union), check-tokens
+  (fft's `Plotter|Inl|Fft`), CLAUDE.md (the FFT bullet as merged), BACKLOG.md (next free BL475, fft BL348, serial BL618),
+  agent-workflow.md (both exceptions), backlog done/plotter, plotter modules-page-dialogs; NoteStyle.tsx onto
+  components/UI/ColorSwatchPicker. Checks: verify (after `npm run generate:meta`), Node 22 unit tests 1838, FFT check
+  792 PASS 1 XFAIL, plotter check 303 PASS, FFT ui whole 720 PASS 0 FAIL. The INL check's 30 FAILs were on `main` too:
+  the owner's new A1.CSV/B1.CSV (2026-12-11) joined A0/B0; `-9b` fixed it on `inl-dnl-3` (`2142fb41`).
+- 2026-12-11: **R1a** done (`2457767c`, [notes-R1a.md](notes-R1a.md), owner's yes): the status note ("New." and one line,
+  "What is checked" as a lazy popover) in the title bar's row from 1360 px, its own row below; CursorReadout off the
+  first load for room (B-JS 248.8 kB). Coordinator's decisions: no D39 or B-JS change (the note in the title bar, the
+  popover lazy). Agent: areas 413 PASS, ui whole 734 PASS 1 FAIL (a11y's thumbnail under four lanes; alone 74 PASS),
+  verify passed. ~285k tokens. **Coordinator at 4 % CPU:** areas statusnote, a11y, cursors, hover 106 PASS 0 FAIL.
+  Next: `main` fast-forwarded to `fft`; `-9b` merges it into `inl-dnl-3`, runs the FFT must-runs, and pushes after both
+  coordinators' OK. R1's howto.md and Open Graph image stay open.
