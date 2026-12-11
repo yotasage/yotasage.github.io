@@ -5,7 +5,7 @@
 | Page | `/serial-monitor/main` (`pages/serial-monitor/main.tsx`), with its card on the main page (S5d2) |
 | Branch | `serial-monitor`, from `main` at `b2d0858` (2026-12-09), checked out in its own folder `E:\repos\yotasage-serial` (a git worktree), so it runs beside the INL & DNL analyser's work in `E:\repos\yotasage.github.io`. One commit per step, explicit paths, no push |
 | Written | 2026-12-09 by the coordinator (Claude Code, Opus 5.5) after a planning session with the owner (questions Q1–Q12, all answered the same day), a read of the owner's Pico 2 firmware and a 6 s read-only capture of the Pico 2 on COM11 ([test-files.md](test-files.md)). Modelled on `docs/inl-dnl/` and `docs/plotter/` |
-| Status | Phase 1 done 2026-12-10 (S0–S6; "State at the end of phase 1" below). The owner’s first feedback (R13–R22) is built in steps U1a–U4b, done 2026-12-10 ([feedback-1.md](feedback-1.md)). The owner’s second feedback (R23–R32: the capture builder, captures shared by tiles and loggers, the logged row) is built in steps V0–V6b, done 2026-12-11 ([feedback-2.md](feedback-2.md); "State after the second feedback" below); phase 2 waits for the owner's trial and BL618's choice. Every step is in "Phases and status"; details in [milestones.md](milestones.md) |
+| Status | Phase 1 done 2026-12-10 (S0–S6; "State at the end of phase 1" below). The owner’s first feedback (R13–R22) is built in steps U1a–U4b, done 2026-12-10 ([feedback-1.md](feedback-1.md)). The owner’s second feedback (R23–R32: the capture builder, captures shared by tiles and loggers, the logged row) is built in steps V0–V6b, done 2026-12-11 ([feedback-2.md](feedback-2.md); "State after the second feedback" below); The owner’s third feedback (R33–R43: selection colours, tiles that fit, the compact Captures section, SCOM port names, several logs deleted at once, a logger’s and a tile’s own names, the × that closes the terminal, the meter view) is built in steps W1–W7, done 2026-12-11 ([feedback-3.md](feedback-3.md); "State after the third feedback" below); phase 2 waits for the owner's trial and BL618's choice. Every step is in "Phases and status"; details in [milestones.md](milestones.md) |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R12). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop; the owner may overrule
@@ -23,6 +23,7 @@ it) or **Proposed** (waits for a step's research; none left after S0); all are i
 | [decisions-build-5.md](decisions-build-5.md) | Decisions made while building (D346–D490: the steps U1a–U4b) |
 | [decisions-build-6.md](decisions-build-6.md) | Decisions made while building (D500–D579, D620–D624: the steps V0–V2, V5a) |
 | [decisions-build-7.md](decisions-build-7.md) | Decisions made while building (D580–D641: the steps V3–V6b) |
+| [decisions-build-8.md](decisions-build-8.md) | Decisions made while building (D650 on: the steps W1–W7) |
 | [architecture.md](architecture.md) | Sources, the worker pipeline, the line store, loggers and storage, the device contract |
 | [ux.md](ux.md) | The flow, the first minute, interaction rules, words |
 | [design.md](design.md) | The studio shell applied to this tool |
@@ -36,7 +37,7 @@ it) or **Proposed** (waits for a step's research; none left after S0); all are i
 | [howto.md](howto.md) | For visitors: the first minute, ports, logging, values, sessions |
 | [feedback-1.md](feedback-1.md) | The owner’s first feedback after trying phase 1 (R13–R22) and the steps U1–U4 that build it |
 | [feedback-2.md](feedback-2.md) | The owner’s second feedback (R23–R29): the sidebar toggle, a capture builder without regex, values shared by tiles and loggers, the logged row; steps V0–V6 with their status |
-| [feedback-3.md](feedback-3.md) | The owner’s third feedback (R33–R43), after V0–V6 went live: verdicts, requirements, handover; not planned yet |
+| [feedback-3.md](feedback-3.md) | The owner’s third feedback (R33–R43), after V0–V6 went live: verdicts, requirements, handover, the steps W1–W7 with their status and what the owner should look at |
 
 ## Goal
 
@@ -193,6 +194,46 @@ BL634 each step's `?` to its own part of the Guide; from before, BL600–BL605 a
 wait for the owner's one click.
 
 
+## State after the third feedback
+
+**State after the third feedback** (2026-12-11, W7). The owner's third feedback (R33–R43,
+[feedback-3.md](feedback-3.md)) is built in steps W1–W7 on top of the second; phase 2 still waits. **What it does
+now**, beyond "State after the second feedback": the terminal's selection is a solid block in the page's accent
+(6.2:1 or more against the terminal and under the text in Light and Dark), find a marker yellow or deep amber with an
+orange or bright amber current match. A tile grows sideways to show its whole value (the lab board's `25000000` at
+every width) and keeps that width. The Monitor's Captures section lists each capture by name with ×; the Captures view
+keeps the full rows. Units are written in square brackets (`temp [°C]`) in Inspector › Tile, the logger editor and the
+CSV headers new loggers write. The examples have port names of their own (SCOM1 the lab board … SCOM7 the fire hose),
+shown wherever a port is named, with the device's name beside it in the Ports list and the Port fields; a template's
+`{port}` writes the name the page shows (SCOMn, or a real port's name) and follows a rename. The Logs view selects
+several logs (Ctrl- and Shift-click, Ctrl+A, the keys, checkboxes, taps on a phone) and deletes them after one question,
+leaving out logs being written. A CSV or JSON lines logger may give a value its own name in the file (a template takes
+either name); a tile has its own name, the first field of Inspector › Tile and opened by a double-click or F2 on the
+tile, following the capture's name when left empty; the builder says that a capture belongs to no port. The title
+bar's Start is gone: the terminal's head (now also with one port) ends in an × that shows the start page while ports
+and loggers run on, and Back, Escape, a port's row or the Monitor tab bring the terminal back. ▣ at the values strip's
+end shows the tiles as large meters over the stage, as in the FFT tool and the INL & DNL analyser (one undo entry each
+way, kept over a reload, Escape or Back to leave). The Guide, howto.md and the status note tell all of it in English
+and Norwegian.
+
+**What is checked and how** (quiet machine, 2026-12-11, [notes-W7.md](notes-W7.md)): `npm run verify` (2 046 unit
+tests over the whole site, 2 043 pass, 3 skipped; check:repo 9 checks; the static export, 70 routes); the same unit
+tests on Node 22.24.0 as CI runs them; `npm run check`, 172 rows (169 PASS, 3 SKIP for information benches); `npm run
+ui`, 430 rows in 21 areas against `next start` with a stand-in Web Serial, 430 PASS on the first run (the W steps'
+rows in ui-w1.mjs to ui-w6.mjs among them: the measured selection contrasts, the `25000000` tile at 1440 and 390 px,
+SCOM names and `{port}` on simulated and real ports with old sessions and links, three logs deleted with one question,
+the meter in Light, Dark and High Contrast at both widths, the names in the file and on the tile, the × and every way
+back); `npm run perf`, 15 budgets, 14 PASS on the first run and B-TYPE's find field at p95 21.5 ms over 13 keys (BL605's known edge), which passed on the rerun of the find and perf areas at 18.8 ms, so 0 FAIL. Budgets: B-RATE in the page 0 lines lost, frames p95 16.8 ms (4×: 16.9); B-RATE-LOG every journal complete, also at 4×; B-LATENCY p95 18.3 ms at B-RATE in the page (7.4 ms max at 1 line/s); B-TYPE p95 17.3 ms (send bar) and 18.8 ms (find field, rerun); B-SCROLL p95 ≤ 16.9 ms, also with Inspector › Capture's marks; B-FIND 88 ms to the first match, 105 ms in all; B-PREVIEW 1.2 ms at most; B-MEM 114 MB for 1 M lines; B-JS 119.4 kB of 120; B-START 0.20 s, an example streaming 0.10 s after its click. B-SOAK and B-TIME hidden were not run again (S6b's 2 h runs stand).
+
+**Not done** (open backlog rows): from the third feedback BL640 SCOM names on the start cards, BL641 the device's name
+in the tab's tooltip, BL645 several downloads as one ZIP, BL650 the head's 31 px with one port, BL651 the status
+line's chips and the start page, BL655 a tile menu, BL656–BL658 a logger's own names in templates, text loggers and the
+preview, BL660–BL664 the meter view's send bar, key, min and max since start, chosen tiles and settings, BL665 a tile's
+width that never shrinks; from before, BL618 the builder's home (the owner chooses after trying both), BL620, BL621 and
+BL623–BL634 (the second feedback's leftovers), BL601–BL605, BL608, BL609 and BL612–BL617. The real Pico 2's rows still wait for the
+owner's one click.
+
+
 ## Phases and status
 
 Phase 1 is the smallest version the owner can use every day; the owner tries it before phase 2 starts.
@@ -249,3 +290,4 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | T5 | Python devices (Pyodide from the Python playground, JSPI or the async device API) and replay of a saved log as a device | — |
 | **Later** (bonus, R12) | Hex and mixed view, hex send, binary framing (COBS, SLIP, length-prefixed), decoders (NMEA fields, Modbus); software flow control (XON/XOFF); Bluetooth serial ports; Android (WebUSB polyfill, or Web Serial on Android 17) | — |
 | V | The owner’s second feedback: the right sidebar toggle in the toolbar (V0), captures as steps (V1a), captures shared by tiles and loggers (V1b, V2), the builder in Inspector › Capture and the Captures view (V3), the logged row (V4), examples (V5), the Guide’s figures and the whole harness (V6) ([feedback-2.md](feedback-2.md)) | **Done** 2026-12-11: V0, V1a, V1b, V2a, V2b, V3a, V3b, V4, V5a, V6a, V6b (the whole harness, [notes-V6b.md](notes-V6b.md); "State after the second feedback") |
+| W | The owner’s third feedback: selection and find colours, tiles that fit, the compact Captures section and units in square brackets (W1), SCOM port names for the examples and `{port}` (W2), several logs deleted at once (W3), the meter view (W4r, W4), a logger’s and a tile’s own names and captures tied to no port (W5), the × that closes the terminal in place of Start (W6), the words and the whole harness (W7) ([feedback-3.md](feedback-3.md)) | **Done** 2026-12-11: W1, W2, W3, W4r, W5, W6, W4, W7 (the whole harness, [notes-W7.md](notes-W7.md); "State after the third feedback") |

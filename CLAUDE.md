@@ -237,6 +237,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   owner's one click in its own Edge profile). Backlog BL600–BL699. Phase 2 waits until the owner has used the tool
   (BL616: rethink captures and their tiles). The second feedback (captures as steps, one list that tiles and loggers
   pick from) was built in V0–V6 on 2026-12-11: [feedback-2.md](docs/serial-monitor/feedback-2.md).
+  The third feedback (W1–W7, [feedback-3.md](docs/serial-monitor/feedback-3.md)) was built on 2026-12-11.
 - FFT & Spectrum Analyzer (`/fft/main`; plan written and answered 2026-12-07; phases 0–5 (S, A, P, U, X, E),
   Checkpoint 3 and its fixes F1–F4 built on branch `fft` in the worktree `E:\repos\yotasage-fft` (the owner's dev
   server 3032, harness `next start` on 3029), merged into `main` 2026-12-11): [docs/fft/plan.md](docs/fft/plan.md)

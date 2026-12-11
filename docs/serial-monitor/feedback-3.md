@@ -42,7 +42,7 @@ order needs agreeing.
 ## Steps (planned by the new coordinator, 2026-12-11)
 
 Decisions from D650 in a new [decisions-build-8.md](decisions-build-8.md) (decisions-build-7.md keeps D580–D641);
-each step has its own range. Backlog from BL635. Notes in `notes-W<n>.md`.
+each step has its own range. Backlog from BL635 (W1's BL635 renumbered BL665 in W7, D710, as `main` used BL635). Notes in `notes-W<n>.md`.
 
 | Step | What | Done when | Decisions | Status |
 |---|---|---|---|---|
@@ -53,8 +53,22 @@ each step has its own range. Backlog from BL635. Notes in `notes-W<n>.md`.
 | W5 | R38 a logger's own header per value, R39 a tile's own name that follows a rename when empty, R40 "a capture belongs to no port" said where the owner looks | Both found from the place the owner looks first (screens checked); CSV, JSON and template use the header | D690–D699 | Done 2026-12-11 ([notes-W5.md](notes-W5.md)) |
 | W6 | R42 the Start button gone; the terminal view closes (×) to the start page; how it comes back; phone; keys | Closing keeps ports and loggers running; the terminal returns from the start page and the Monitor tab; 390 px | D700–D709 | Done 2026-12-11 ([notes-W6.md](notes-W6.md)) |
 | W4 | R41 the meter view for tiles, from W4r | A per-strip choice with undo, kept in the session; Light, Dark, HC, 390 px | D680–D689 | Done 2026-12-11 ([notes-W4.md](notes-W4.md)) |
-| W7 | The Guide, howto.md, the status note for W1–W6; the whole harness (verify, check, ui, perf, Node 22); "State after the third feedback"; merge to main and push | All pass as after V6b | D710–D719 | — |
+| W7 | The Guide, howto.md, the status note for W1–W6; the whole harness (verify, check, ui, perf, Node 22); "State after the third feedback"; merge to main and push | All pass as after V6b | D710–D719 | Done 2026-12-11 ([notes-W7.md](notes-W7.md)); the merge and push are the coordinator's |
 
 Order: W1, W2 and W3 side by side (different files; W1 owns the shared docs while they run, W2 and W3 leave their
 decision rows and module-map lines under "For the coordinator to merge" in their notes); then W5 and W6 side by side
 with W4r reading; then W4; then W7.
+
+## What the owner should look at (W7, 2026-12-11)
+
+The state is in plan.md, "State after the third feedback"; the decisions the step agents made on their own, shortest first:
+
+1. **A tile keeps the width of its widest value** (D651) while it stays, so the strip never jumps; one long text keeps it wide until a reload (BL665).
+2. **The compact Captures section keeps ×** (D652, R35 asked for the name only): every row of the left column has one; the pin is gone there and stays in the Captures view and the logger editor.
+3. **Fixed SCOM numbers** (D661): SCOM1 the lab board … SCOM7 the fire hose, the same in every visit, link and log.
+4. **`{port}` writes the shown name** (D660): SCOM1 for an example, a real port's name as the page shows it (such as "Raspberry Pi Pico 2 (RP2350)"), and follows a rename; before it wrote an internal id.
+5. **Ticks on hover, always on a phone** (D671, D672): the Logs view's checkboxes show on a hover, while several are selected and always on a phone, where a tap then adds or takes away a log.
+6. **A template may use either name** (D692): `{temp}` (the capture's) or `{temperature}` (the logger's own name in the file).
+7. **"Name on the tile" is the Tile tab's first field** (D693), before Comes from; a double-click or F2 on a tile opens it.
+8. **The terminal's head shows with one port too** (D701), so the × always has a place; it costs 31 px of the terminal (BL650).
+9. **FFT's meter layout helpers moved to `lib/studio/meterLayout.ts`** (D684), unchanged, re-exported by the FFT tool; and **57 words moved from the first load to the lazy parts** (D688) to keep B-JS under 120 kB.

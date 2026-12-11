@@ -1,7 +1,7 @@
 # Notes from step W1 (feedback-3.md R33–R36)
 
 Decisions D650–D654 in [decisions-build-8.md](decisions-build-8.md); module map in
-[modules-page-2.md](modules-page-2.md) "The third feedback (W1)"; backlog BL635.
+[modules-page-2.md](modules-page-2.md) "The third feedback (W1)"; backlog BL635 (renumbered BL665 in W7, D710).
 
 ## What was built
 
@@ -59,5 +59,5 @@ for `name (` (one in `loggerPreview.ts`, changed).
 
 ## Left
 
-- BL635: the value part's width never shrinks while the tile stays.
+- BL635 (now BL665, D710): the value part's width never shrinks while the tile stays.
 - The Guide's chapter and howto.md say the section is compact; W7 reviews the Guide as a whole.
