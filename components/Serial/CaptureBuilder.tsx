@@ -43,8 +43,8 @@ type SpawnModule = typeof import('../../lib/serial/worker/spawn');
 const LINES = 200;
 /** How often the lines are read again while the builder is shown. */
 const POLL_MS = 1000;
-/** The Guide's section the steps' `?` opens (V6 writes the chapter on captures and retargets it). */
-const GUIDE_ID = 'serial-guide-logging-h';
+/** The Guide's part the steps' `?` opens: "A capture's steps" in the chapter Captures, tiles and logs (V6a, D631). */
+const GUIDE_ID = 'serial-guide-captures-steps';
 
 function linesOf(m: SourceMirror | null): Line[] {
   if (!m) return [];

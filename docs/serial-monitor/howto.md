@@ -7,21 +7,22 @@ main tasks, and where its limits are. The plan and the build notes are in [plan.
 ## What it does
 
 It reads a serial port (a COM port, a USB serial adapter, an Arduino or a Raspberry Pi Pico) line by line, with a time
-on every line, and keeps millions of lines in reach. **Loggers** write the lines you choose to files, each with its own
-rule and format; the latest values they catch show as large **tiles** above the terminal. Seven simulated devices let
-you try all of it without hardware.
+on every line, and keeps millions of lines in reach. **Captures** find values in the lines, made of plain steps (no
+regular expressions needed); **tiles** above the terminal show the latest of a value, and **loggers** write the lines
+or the values you choose to files, each with its own rule and row. Seven simulated devices let you try all of it
+without hardware.
 
 ## The first minute
 
 1. Open the page and choose **Lab board with a temperature sensor** under **Try an example**. It prints a help text,
    then a status line every second ending in `T1 31.25 C`.
-2. The example opens with a CSV logger `temperature` already running, a tile **T1** in °C and a colour rule for
-   `not ready`. Watch the tile follow the sensor as it warms.
+2. The example opens with a capture `temp` (the text between `T1 ` and ` C`, read as a number), a CSV logger
+   `temperature` already writing it, a tile **T1** in °C and a colour rule for `not ready`. Watch the tile follow the sensor as it warms.
 3. Type `help` in the send bar at the bottom and press **Enter**: the board answers.
 4. Choose **Start** in the title bar to come back to the start screen and open another device; each one is a tab
    above the terminal.
 
-The **Logs** tab lists the saved logs; the **Guide** tab explains the page section by section, in English and Norwegian. The **Ports** and **Loggers** headers fold their sections; folded, they still show when data comes in and when a
+The **Captures** tab holds the capture builder beside the list of captures; the **Logs** tab lists the saved logs; the **Guide** tab explains the page section by section, in English and Norwegian. The **Ports**, **Captures** and **Loggers** headers fold their sections; folded, they still show when data comes in and when a
 logger writes.
 
 ## Connecting a real port
@@ -36,29 +37,27 @@ logger writes.
   the port stays open, but what it sends is dropped until **Resume**, and its loggers wait with their files open. A
   line in the terminal marks the gap. The Guide's **Pausing and signals** tells Freeze, a logger's Stop, the port's
   Pause, Close, DTR and RTS apart.
-- The Inspector has a tab for each thing it can show: **Port**, **Logger**, **Tile**, **Colours** and **Macro**, each
-  only while there is something to show. Opening a logger, a tile, the colour rules or a macro brings its tab forward;
-  the others stay a click away.
+- The Inspector has a tab for each thing it can show: **Port**, **Logger**, **Tile**, **Capture**, **Colours** and
+  **Macro**, each only while there is something to show. Opening a logger, a tile, a capture, the colour rules or a
+  macro brings its tab forward; the others stay a click away. The panel-right button at the right end of the toolbar
+  shows and hides the Inspector; on a phone it is **Inspector** in the bar at the bottom.
 - When the board resets or is unplugged, the port waits and carries on when it is back, with a line showing the gap.
   A port that was open opens again after a reload, as long as the browser still allows it.
 - For a Raspberry Pi board, **Reboot to BOOTSEL** opens it at 1200 baud once so it restarts as a USB drive.
 
 ## Logging
 
-- **Log this value:** select a number in a line (or right-click it) and choose **Log this value**. A logger that
-  catches that value from every line like it starts at once, with a tile for it.
+- **Log this value:** select a number in a line (or right-click it) and choose **Log this value**. It makes a capture
+  of that value, a CSV logger that picks it and a tile, at once. **Capture this value** makes only the capture.
 - **Record** on the toolbar logs every line of the port as text with times. Its ▾ can include the lines already shown.
 - With no port open, **Record** and **New logger** open the editor and ask which port: an open port, one you connected
   before, or an example. A logger for a port that is not open says "Waiting for … to open" and starts when it opens.
   Change **Port** and Apply to move a logger to another port (its file closes and a new one starts there; Undo moves it
   back).
-- **New logger** (or a logger's name) opens the editor in the Inspector's **Logger** tab: the rule (lines to include or leave out),
-  captures (one or more: a regular expression whose named groups `(?<name>…)` become CSV columns, with units, or
-  values `label=value`; a line matching any of them makes a row, each capture shows its own matches, and **Keep the
-  last value** fills the columns a line does not give with their last value), the columns with a pin for a tile,
-  the format (CSV, text, JSON lines or raw bytes) and time, when it starts and stops, a new file by size, time or at
-  midnight, and **Saves to**. The preview runs the rule on the last 200 lines as you type; a pattern that takes too
-  long is stopped and not saved.
+- **New logger** (or a logger's name) opens the editor in the Inspector's **Logger** tab: the format (CSV, text, JSON
+  lines or raw bytes) and time, **Values and row** (below), the rule (lines to include or leave out), when it starts
+  and stops, a new file by size, time or at midnight, and **Saves to**. Under it the file's next lines are shown as
+  they will be written, from the last 200 lines; a pattern that takes too long is stopped and not saved.
 - **Saves to:** every line is first kept in this browser. In Edge and Chrome you can choose a folder; the log is then
   copied there every 10 s and becomes one file when the logger stops or starts a new file. The folder is remembered;
   after a browser restart a **Reconnect folder** bar asks once, and the copy catches up. Browsers refuse system folders
@@ -76,12 +75,40 @@ logger writes.
 - If a tab is closed or crashes while logging, the next visit offers the logs it left once: a folder logger's file is
   finished in the folder by itself, and any other log can be saved or downloaded as it was kept.
 
-## Values strip
+## Captures, tiles and logs
 
-Each pinned capture is a tile: the latest value with its unit and age, the minimum, maximum and mean of a window and a
-small graph, in its logger's colour. Click a tile for its settings (its logger and column come first, with **Edit the logger**; the Tile tab stays open beside the logger's) (label, decimals, SI prefixes, window, statistics).
-**+ Lines/s** adds a counter. When lines hold several values (`temp: 21.5, hum: 40`), the strip offers **Show them as
-tiles**: one click starts a CSV logger with a tile for each.
+A **capture** finds a value in a port's lines and names it; a **tile** shows one value of one port; a **logger**
+writes the values it picks from one port's lines to a file, a row at a time. Tiles and loggers name a value and the
+list of captures says where it comes from. The Guide's chapter of the same name has figures worked out by the page.
+
+- **Captures** are one list for the whole page, in the **Captures** section on the left: each row says in words what
+  it does, each value's latest reading, a pin for a tile, and **Used by** (its tiles and loggers, each a link).
+- **A capture is a few steps**, read from the top, each keeping a part of the line: which lines (contain, start with,
+  do not contain), narrow it down (text after, before or between; field N split by `,` `;` tab, space or `|`; the
+  word after; the Nth number or word), and read it as (a number, a whole number, N digits, hex, binary, text, a time
+  `h:mm:ss`). The lab board's `temp` is "the text between `T1 ` and ` C`, read as a number". **Ignore upper/lower
+  case** on a step finds `T1` and `t1` alike. **Modifiers** change the value once found: lower or upper case, trim,
+  replace, × scale and + offset, words to numbers (`ON` → 1), decimals. Two other kinds give several values at once:
+  every `label=value` pair, and a regular expression of your own (each named group a value).
+- **Making one:** right-click a number in the terminal › **Capture this value** (the steps are written for you), **+**
+  in the Captures section or the Captures view, or an example with **Use** (each example has its own sample line). The
+  builder is in Inspector › **Capture** and in the **Captures** view; both edit the same capture. It shows a sample
+  line with the value marked and what each step leaves of it; the terminal marks the value in every line on screen.
+  **As a regular expression** shows the pattern the steps become, with **Explain** (piece by piece in words) and
+  **Edit** (to change it by hand; Undo brings the steps back). **Apply** saves it as one undo step.
+- **A tile** is a port and a value: the latest value with its unit and age, the minimum, maximum and mean of a window
+  and a small graph. **+ Tile** in the strip makes one for the port shown; so do the pins and Log this value.
+  Inspector › Tile chooses its **Port** and **Value**; a tile made before its port opens says "Waits for …" and shows
+  the value once the port opens. **Comes from** names its value, port and capture, with **Edit the capture**. A tile
+  needs no logger. **+ Lines/s** adds a counter; when lines hold several values (`temp: 21.5, hum: 40`) the strip
+  offers **Show them as tiles** (a capture and a tile each, no logger).
+- **What a logger writes:** its **Values and row** ticks values from the list (**New capture…** opens the builder),
+  then the row: CSV and JSON columns as chips in order, each with its header; for text, the time and the whole line or
+  a template such as `{time}  T1 = {temp} °C`; raw is the bytes as they came. **When a row is written:** for each line
+  that gives any of its values, the same with the others at their latest, only when a line gives all of them, or at
+  most every few seconds with the latest values (for a device that prints its values on different lines).
+- **Rename** a value in the logger editor and it changes everywhere. **×** on a capture deletes it; if tiles or
+  loggers use it, it names them first, and Undo brings it all back.
 
 ## Find, filters, colour rules and macros
 
@@ -120,6 +147,6 @@ tiles**: one click starts a CSV logger with a tile for each.
 ## Limits
 
 - Text only for now: a hex view, binary framing and live plots of the values come later.
-- The layout is made for a computer; on a phone the examples run, but the side panels are not yet laid out for it.
+- On a phone the terminal fills the screen and the side columns open as sheets from the bar at the bottom.
 - Web Serial has no XON/XOFF flow control; use RTS/CTS or the send pauses.
 - Long runs on real boards are still being checked: for a log that matters, try a short run first.

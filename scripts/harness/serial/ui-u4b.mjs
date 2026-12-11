@@ -12,10 +12,11 @@ import { record } from './lib.mjs';
 import { mirrorOf, openArea, SHOTS, waitFor } from './ui-lib.mjs';
 
 const LAB = 'dev-lab-board';
-const IDS = ['first', 'ports', 'logging', 'tiles', 'reading', 'sessions', 'keys', 'signals'];
+// V6a (D630): the chapter Captures, tiles and logs took the place of Tiles and their loggers, before Logging
+const IDS = ['first', 'ports', 'captures', 'logging', 'reading', 'sessions', 'keys', 'signals'];
 const HEADS = {
-  en: ['The first minute', 'Ports', 'Logging', 'Tiles and their loggers', 'Reading tools', 'Sessions and links', 'Keys', 'Pausing and signals'],
-  nb: ['Det første minuttet', 'Porter', 'Logging', 'Fliser og loggerne deres', 'Leseverktøy', 'Økter og lenker', 'Taster', 'Pause og signaler'],
+  en: ['The first minute', 'Ports', 'Captures, tiles and logs', 'Logging', 'Reading tools', 'Sessions and links', 'Keys', 'Pausing and signals'],
+  nb: ['Det første minuttet', 'Porter', 'Fangster, fliser og logger', 'Logging', 'Leseverktøy', 'Økter og lenker', 'Taster', 'Pause og signaler'],
 };
 const TILE = '[data-testid=serial-tile][data-kind=value]';
 

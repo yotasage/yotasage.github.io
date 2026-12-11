@@ -4,6 +4,7 @@ import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/serialGuide';
 // the Keys section lists the key map's own table with its words (D490)
 import '../../lib/ui/i18nRegister/serialKeys';
+import { FlowFigure, LatestFigure, RegexFigure, StepsFigure, UsesFigure } from './GuideFigures';
 import sv from '../../styles/Serial.module.css';
 import g from '../../styles/SerialGuide.module.css';
 
@@ -11,7 +12,7 @@ import g from '../../styles/SerialGuide.module.css';
  * U4b (R18, R20; D480–D490): the title bar's Guide tab, a view over the Monitor (SerialShell's `view` slot, U1a), a part
  * loaded on first use (lazy.tsx `SerialViewPanel`) with its words in serialGuide.ts and serialGuideNb.ts. A readable
  * page: a contents list (a column beside the text; at phone width a fold, D483) that jumps to each section without
- * touching the address (the hash holds settings links, S5d3), the sections in R18's order, two small CSS sketches and the
+ * touching the address (the hash holds settings links, S5d3), the sections in R18's order, a CSS sketch, the chapter's figures (V6a) and the
  * table that tells the ways of pausing apart. The panel's id and labelling match PillTabs' `serial-ws` prefix.
  *
  * The words carry a small markup, read by `rich`: `{{test-id|Name}}` is a control of the page named as it is labelled
@@ -22,13 +23,23 @@ type Sec = readonly [id: string, blocks: readonly string[]];
 
 /**
  * The sections and their blocks, each a key under `serialGuide.<section>.`: a paragraph by its key, `ul:a,b` and
- * `ol:a,b` lists of keys, `fig:shell` and `fig:tile` the sketches, `table` the pausing table, `keys` the key table.
+ * `ol:a,b` lists of keys, `h:a` a heading inside the section (id `serial-guide-<section>-<a>`), `fig:shell` the
+ * sketch of the page, `fig:flow`, `fig:steps`, `fig:uses`, `fig:latest` and `fig:regex` the chapter's figures F1–F5
+ * (V6a, GuideFigures.tsx), `table` the pausing table, `keys` the key table.
  */
 const GUIDE: readonly Sec[] = [
   ['first', ['p1', 'fig:shell', 'ol:s1,s2,s3,s4', 'p2']],
   ['ports', ['connect', 'settings', 'reconnect', 'profiles', 'bootsel']],
-  ['logging', ['p1', 'ul:value,record,new', 'editor', 'captures', 'port', 'files', 'logs', 'awake']],
-  ['tiles', ['p1', 'fig:tile', 'ul:hover,edit,pin,rename,rate']],
+  // V6a (R28, D630): the chapter that replaced "Tiles and their loggers" and the logging section's captures paragraph
+  ['captures', [
+    'p1', 'fig:flow',
+    'h:list', 'list', 'h:steps', 'steps', 'fig:steps', 'ul:lines,narrow,read,mods', 'case', 'many',
+    'h:build', 'ul:fromValue,fromNothing,fromExample,fromStrip', 'where', 'sample', 'regex', 'fig:regex',
+    'h:tiles', 'tile', 'ul:hover,own,rate',
+    'h:logs', 'logger', 'ul:csv,text,raw', 'fig:uses', 'when', 'fig:latest',
+    'h:used', 'used', 'rename', 'delete',
+  ]],
+  ['logging', ['p1', 'ul:value,record,new', 'editor', 'port', 'files', 'logs', 'awake']],
   ['reading', ['p1', 'ul:find,filter,colours,marks,wrap,time,freeze,select,macros']],
   ['sessions', ['save', 'link', 'terminal']],
   ['keys', ['p1', 'keys']],
@@ -67,7 +78,7 @@ function rich(text: string): ReactNode[] {
 }
 
 const headId = (id: string) => `serial-guide-${id}-h`;
-type Words = (k: string) => string;
+type Words = (k: string, vars?: Record<string, string | number>) => string;
 
 function ShellSketch({ w }: { w: Words }) {
   return (
@@ -82,30 +93,6 @@ function ShellSketch({ w }: { w: Words }) {
         <span className={g.sRight}>{w('fig.right')}</span>
       </div>
       <figcaption className={g.caption}>{w('fig.shellCaption')}</figcaption>
-    </figure>
-  );
-}
-
-function TileSketch({ w }: { w: Words }) {
-  return (
-    <figure className={g.fig}>
-      <div className={g.tileFig} role="img" aria-label={w('fig.tileAlt')} data-testid="serial-guide-fig-tile">
-        <span className={g.lgBox}>
-          <span className={g.boxKind}>{w('fig.logger')}</span>
-          <span className={g.boxName}><span className={g.dot} aria-hidden="true" />temperature</span>
-          <span className={g.col}>time</span>
-          <span className={`${g.col} ${g.colOn}`}>temp <span className={g.pin} aria-hidden="true">●</span></span>
-        </span>
-        <svg className={g.arrow} viewBox="0 0 48 16" aria-hidden="true">
-          <path d="M2 8h40M36 3l6 5-6 5" />
-        </svg>
-        <span className={g.tileBox}>
-          <span className={g.boxKind}>{w('fig.tile')}</span>
-          <span className={g.boxName}>T1</span>
-          <span className={g.tileVal}>31.25 <small>°C</small></span>
-        </span>
-      </div>
-      <figcaption className={g.caption}>{w('fig.tileCaption')}</figcaption>
     </figure>
   );
 }
@@ -170,7 +157,7 @@ function KeyTable({ t, w, onKeys }: { t: TFunc; w: Words; onKeys?: () => void })
 
 export default function SerialViewPanel({ t, view, onKeys }: { t: TFunc; view: 'guide'; onKeys?: () => void }) {
   const [tocOpen, setTocOpen] = useState(false);
-  const w: Words = (k) => t(`serialGuide.${k}` as Parameters<TFunc>[0]);
+  const w: Words = (k, vars) => t(`serialGuide.${k}` as Parameters<TFunc>[0], vars);
   // a jump moves the view, not the address: the hash is the settings link's (S5d3)
   const go = (id: string) => (e: MouseEvent) => {
     e.preventDefault();
@@ -184,7 +171,12 @@ export default function SerialViewPanel({ t, view, onKeys }: { t: TFunc; view: '
   };
   const block = (sec: string, b: string): ReactNode => {
     if (b === 'fig:shell') return <ShellSketch key={b} w={w} />;
-    if (b === 'fig:tile') return <TileSketch key={b} w={w} />;
+    if (b === 'fig:flow') return <FlowFigure key={b} w={w} />;
+    if (b === 'fig:steps') return <StepsFigure key={b} t={t} w={w} />;
+    if (b === 'fig:uses') return <UsesFigure key={b} w={w} />;
+    if (b === 'fig:latest') return <LatestFigure key={b} w={w} />;
+    if (b === 'fig:regex') return <RegexFigure key={b} t={t} w={w} />;
+    if (b.startsWith('h:')) return <h4 key={b} id={`serial-guide-${sec}-${b.slice(2)}`} className={g.h4} tabIndex={-1}>{w(`${sec}.${b.slice(2)}H`)}</h4>;
     if (b === 'table') return <SignalsTable key={b} w={w} />;
     if (b === 'keys') return <KeyTable key={b} t={t} w={w} onKeys={onKeys} />;
     if (b.startsWith('ul:') || b.startsWith('ol:')) {
