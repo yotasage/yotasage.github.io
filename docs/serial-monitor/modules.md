@@ -305,3 +305,13 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
   [win/folder-dialog.ps1](../../scripts/harness/serial/win/folder-dialog.ps1): Win32 `WM_SETTEXT`/`BM_CLICK`, UI
   Automation for "Allow"; an OPFS stand-in when the dialog cannot be driven). `node check.mjs --storage` runs only these.
 - S6b: perf.mjs (D337), ui-perf.mjs (D336, area perf), soak.mjs (D338, D345), background.mjs (D339), pico.mjs (D344); lib.mjs `saveResults`/`RESULTS_DIR` and `installFakeSerial`'s `sentLog`; fakeSerial.js `sentLog` with `control.sent(slot)` (D340) and the slot option `clockScale`; ui-lib.mjs `openArea`'s `fake` option; package.json scripts perf, soak, background, pico.
+
+## The capture examples (V5a)
+
+- `lib/serial/page/captureExamples.ts`: the builder's eleven examples (R26, D620–D622): `CAPTURE_EXAMPLES`
+  (`{ id, sample, capture, values }`), `ExampleId`, `ExampleCapture`, `ExampleValue`, `CaptureExample`,
+  `exampleTitleKey(id)`, `exampleIdeaKey(id)`; types only imported; loaded with the builder. Test:
+  `captureExamples.test.ts`.
+- `lib/serial/devices/index.ts`: `LoggerPreset.captures` (V5a, D623): the rule's values as step captures without ids.
+  Test: `lib/serial/devices/stepCaptures.test.ts` (same values as the rule on the devices' own lines, D624).
+- `lib/ui/i18n/serialCapture.ts` / `serialCaptureNb.ts`: `serialCapture.ex.<id>` and `serialCapture.ex.<id>.idea`.

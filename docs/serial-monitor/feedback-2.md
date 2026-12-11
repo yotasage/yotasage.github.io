@@ -194,5 +194,5 @@ SerialTool.tsx); V5 and V6 last.
 `migrate` on load, sessions and links, loggers placed through `planCaptures`, tiles as port + value with the Port field
 and waiting in Inspector › Tile, the logger editor picking values; decisions D560–D569) and **V2b** (the Captures section
 in the left column, "used by" both ways, Log this value and the strip's offer through the list; D570–D579). V5 into
-**V5a** (library: the examples catalogue with sample lines and steps, and the simulated devices' presets as step
+**V5a** (done 2026-12-11, [notes-V5a.md](notes-V5a.md); library: the examples catalogue with sample lines and steps, and the simulated devices' presets as step
 captures, checked by tests; D620–D624; runs beside V2a) and **V5b** (the examples in the builder; D625–D629).
