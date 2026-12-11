@@ -297,3 +297,12 @@ spectrum's Y label leaves out its parenthetical.
   verify passed. ~285k tokens. **Coordinator at 4 % CPU:** areas statusnote, a11y, cursors, hover 106 PASS 0 FAIL.
   Next: `main` fast-forwarded to `fft`; `-9b` merges it into `inl-dnl-3`, runs the FFT must-runs, and pushes after both
   coordinators' OK. R1's howto.md and Open Graph image stay open.
+- 2026-12-11: **Pushed.** `-9b` merged `main` (72a4406f) into `inl-dnl-3` as `3746d4c9` (only BACKLOG.md conflicted:
+  next free BL500, fft's BL348 kept) and ran the FFT must-runs: FFT check 792 PASS 1 XFAIL, areas export and report 42
+  PASS twice, setup, dock, a11y, layout, statusnote 157 PASS 1 FAIL (a11y's thumbnail under load; alone 74 PASS), plus
+  verify on Node 26, Node 22 unit tests 1949, plotter check 257 PASS, INL check and ui 1696 PASS. The coordinator checked
+  that the merge changed no FFT, plotter, dsp, waveforms or token file. My OK to push was refused by the permission system
+  (a peer's push is the owner's call); **the owner gave `-9b` the OK**, and `-9b` pushed **origin/main = `b192b164`**
+  (also `ddf700bb`, another session's lab-bench docs). `fft` fast-forwarded to `b192b164`. **The FFT plan's phases 0–5,
+  Checkpoint 3, F1–F4 and R1a are on main and live.** Next on `main`: R1's howto.md and Open Graph image, N1–N10, the
+  studio layout (D57–D64); BL336-era backlog in docs/backlog/fft.md (next BL348).
