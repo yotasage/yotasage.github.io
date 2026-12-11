@@ -140,6 +140,9 @@ register('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
       stdio: 'inherit',
       env: {
         ...process.env,
+        // Charts label clock axes in local time (lib/plotter/ticks.ts timeTicks), so goldens hashed on the workstation
+        // (Europe/Oslo) differ on a UTC runner: every run uses the workstation's zone.
+        TZ: 'Europe/Oslo',
         NODE_PATH: `${existingNodePath}${nodeModulesPath}`,
       },
     },

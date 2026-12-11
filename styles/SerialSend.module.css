@@ -1,0 +1,615 @@
+/* Sending and reading (S5b): the find and filter bars over the terminal, the send bar and the macro row under it, the
+   editors' popovers (colour rules, macros, bookmarks) and the filtered view's "N lines hidden" bars. The studio's
+   tokens only (--pl-*, --se-*), as every Serial*.module.css but the token file. */
+
+/* ---- Bars over and under the terminal ---- */
+.bar,
+.send,
+.macros {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-width: 0;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font: var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+}
+
+.filters {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.compact {
+  flex-wrap: wrap;
+}
+
+.filterRows {
+  display: flex;
+  flex: 1 1 420px;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  min-width: 0;
+}
+
+.filterRow {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
+.filterSide {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-height: var(--pl-ctrl-h);
+}
+
+.filterSum {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--pl-ink-2);
+  font-family: var(--pl-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.off {
+  opacity: 0.55;
+}
+
+.send {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--pl-space-1);
+  border-top: 1px solid var(--pl-line);
+  border-bottom: 0;
+}
+
+.sendRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
+.macros {
+  flex-wrap: wrap;
+  border-top: 1px solid var(--pl-line);
+  border-bottom: 0;
+}
+
+.prompt {
+  flex: 0 0 auto;
+  color: var(--pl-accent);
+  font: 600 var(--pl-text-m) / 1 var(--pl-mono);
+}
+
+/* The field with its backdrop: the backdrop draws the same text (transparent) with the bad escape underlined. */
+.fieldWrap {
+  position: relative;
+  display: flex;
+  flex: 1 1 240px;
+  min-width: 160px;
+}
+
+.field,
+.backdrop {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--pl-ctrl-h);
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-ctrl);
+  font: var(--pl-text-m) / calc(var(--pl-ctrl-h) - 2px) var(--pl-mono);
+  letter-spacing: 0;
+  white-space: pre;
+}
+
+.field {
+  position: relative;
+  background: transparent;
+  color: var(--pl-ink);
+}
+
+.fieldWrap::before {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel);
+  content: '';
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-color: transparent;
+  color: transparent;
+  pointer-events: none;
+}
+
+.badMark {
+  border-radius: 2px;
+  background: var(--pl-bad-soft);
+  color: transparent;
+  text-decoration: underline wavy var(--pl-bad);
+  text-underline-offset: 3px;
+}
+
+.field:focus-visible,
+.input:focus-visible,
+.sel:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.field[aria-invalid='true'],
+.input[aria-invalid='true'] {
+  border-color: var(--pl-bad);
+}
+
+.field:disabled {
+  opacity: 0.6;
+}
+
+.escErr,
+.err,
+.errText {
+  color: var(--pl-bad);
+}
+
+.escErr {
+  padding: 0 var(--pl-space-1);
+}
+
+.err {
+  margin: 0;
+  flex-basis: 100%;
+}
+
+.histSearch {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pl-space-2);
+  padding: 0 var(--pl-space-1);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.histLabel {
+  color: var(--pl-accent);
+  font-weight: 600;
+}
+
+.histMatch {
+  overflow: hidden;
+  font-family: var(--pl-mono);
+  text-overflow: ellipsis;
+}
+
+.dim,
+.count {
+  color: var(--pl-ink-3);
+}
+
+.count {
+  min-width: 6ch;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.note {
+  margin: 0;
+  color: var(--pl-ink-2);
+}
+
+/* ---- Controls ---- */
+.input,
+.sel {
+  box-sizing: border-box;
+  height: var(--pl-ctrl-h);
+  min-width: 0;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel);
+  color: var(--pl-ink);
+  font: var(--pl-text-s) / 1 var(--pl-font);
+}
+
+.mono,
+.barField {
+  font-family: var(--pl-mono);
+}
+
+.barField {
+  flex: 1 1 220px;
+}
+
+.grow {
+  flex: 1 1 160px;
+}
+
+.num {
+  width: 9ch;
+}
+
+.selWrap {
+  display: contents;
+}
+
+.srOnly {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tog,
+.icon,
+.x,
+.link,
+.primary,
+.danger,
+.suggest,
+.macro,
+.macroAdd {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pl-space-1);
+  box-sizing: border-box;
+  height: var(--pl-ctrl-h);
+  min-width: var(--pl-ctrl-h);
+  padding: 0 var(--pl-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-ctrl);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: var(--pl-text-s) / 1 var(--pl-font);
+  cursor: pointer;
+  transition: background var(--pl-dur-fast) var(--pl-ease), color var(--pl-dur-fast) var(--pl-ease);
+}
+
+.tog {
+  border-color: var(--pl-line);
+  font-family: var(--pl-mono);
+}
+
+.tog:hover:not(:disabled),
+.icon:hover:not(:disabled),
+.x:hover:not(:disabled),
+.link:hover:not(:disabled),
+.suggest:hover,
+.macro:hover:not(:disabled),
+.macroAdd:hover:not(:disabled) {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.on {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink);
+}
+
+.onStrong {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent);
+  color: var(--pl-accent-ink);
+}
+
+.onStrong:hover:not(:disabled) {
+  background: var(--pl-accent);
+  color: var(--pl-accent-ink);
+}
+
+.link {
+  color: var(--pl-accent);
+}
+
+.x {
+  min-width: 24px;
+  padding: 0 var(--pl-space-1);
+  font-size: var(--pl-text-m);
+}
+
+.primary {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent);
+  color: var(--pl-accent-ink);
+  font-weight: 600;
+}
+
+.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.danger {
+  border-color: var(--pl-danger-line);
+  color: var(--pl-danger);
+}
+
+.danger:hover {
+  background: var(--pl-danger-soft);
+}
+
+.tog:disabled,
+.icon:disabled,
+.primary:disabled,
+.macro:disabled,
+.macroAdd:disabled,
+.link:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tog:focus-visible,
+.icon:focus-visible,
+.x:focus-visible,
+.link:focus-visible,
+.primary:focus-visible,
+.danger:focus-visible,
+.suggest:focus-visible,
+.macro:focus-visible,
+.macroAdd:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.sep {
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 0;
+  background: var(--pl-line);
+}
+
+.chip {
+  padding: 2px var(--pl-space-2);
+  border-radius: 999px;
+  background: var(--pl-well);
+  color: var(--pl-ink-2);
+  white-space: nowrap;
+}
+
+/* ---- Progress at its place ---- */
+.progress {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  min-width: 120px;
+  height: 18px;
+  padding: 0 var(--pl-space-2);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink-2);
+  white-space: nowrap;
+}
+
+.progressBar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--pl-accent-soft);
+  transition: width var(--pl-dur-fast) linear;
+}
+
+.progress > span:last-child {
+  position: relative;
+}
+
+/* ---- Macros ---- */
+.macro {
+  max-width: 220px;
+  border-color: var(--pl-line);
+  background: var(--pl-panel);
+  color: var(--pl-ink);
+}
+
+.macro > span:nth-child(2),
+.macro > span:only-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.macroOn {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent-soft);
+}
+
+.fkey {
+  padding: 0 4px;
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink-3);
+  font: 600 10px / 16px var(--pl-mono);
+}
+
+.count {
+  font-family: var(--pl-mono);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pl-accent);
+}
+
+.macroAdd {
+  border: 1px dashed var(--pl-line-strong);
+  font-size: var(--pl-text-m);
+}
+
+.anchor {
+  display: inline-flex;
+}
+
+/* ---- Popovers ---- */
+.pop {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 16px));
+  overflow: auto;
+  padding: var(--pl-space-3);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-pop);
+  background: var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-pop);
+  color: var(--pl-ink);
+  font: var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+}
+
+.popWide {
+  width: min(640px, calc(100vw - 16px));
+}
+
+.popHead,
+.popFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pl-space-2);
+}
+
+.popFoot {
+  justify-content: flex-start;
+}
+
+.popFoot .primary {
+  margin-left: auto;
+}
+
+.row2 {
+  display: grid;
+  grid-template-columns: 5.5em 1fr;
+  align-items: center;
+  gap: var(--pl-space-2);
+}
+
+.row3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-2) var(--pl-space-3);
+}
+
+.check,
+.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+}
+
+.ruleList,
+.markList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1);
+  padding: var(--pl-space-1);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+}
+
+.suggest {
+  border: 1px dashed var(--pl-line-strong);
+  color: var(--pl-ink);
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.markList {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.markItem {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+}
+
+.markGo {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--pl-space-2);
+  min-width: 0;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border: 0;
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.markGo:hover,
+.markGo:focus-visible {
+  background: var(--pl-well-hover);
+}
+
+.markText {
+  overflow: hidden;
+  font-family: var(--pl-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- The filtered view's "N lines hidden" bar (terminalView.ts adds .hid and data-hid to a row) ----
+   S6d1 (D312): the bar takes a row of its own above the line (terminalLayout.ts counts it), so its label never covers
+   text: the hairline runs through the middle of that row and the label sits on it. */
+/* (twice: over .row's own padding whatever order the style sheets load in) */
+.hid.hid {
+  padding-top: var(--se-rh, 18px);
+}
+
+.hid::before {
+  position: absolute;
+  top: calc(var(--se-rh, 18px) / 2);
+  right: 0;
+  left: 0;
+  border-top: 1px dotted var(--pl-ink-3);
+  content: '';
+}
+
+/* Its count is a button (S5c1: a click shows those lines): .hidBtn in SerialSelect.module.css. */
+
+@media (prefers-reduced-motion: reduce) {
+  .progressBar,
+  .tog,
+  .macro {
+    transition: none;
+  }
+}

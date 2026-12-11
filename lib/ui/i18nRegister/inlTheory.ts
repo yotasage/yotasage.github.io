@@ -1,0 +1,8 @@
+// V6d (B-JS): the INL & DNL analyser's theory words (lib/ui/i18n/inlTheory.ts, inlTheory2.ts), English and Norwegian
+// together, registered by components/Inl/Theory.tsx, which loads on the Theory panel's first opening. Its title and
+// topic names, shown before, are in inlRail.ts.
+import { registerI18nModules } from '../i18nCore';
+import * as inlTheory from '../i18n/inlTheory';
+import * as inlTheory2 from '../i18n/inlTheory2';
+
+registerI18nModules([inlTheory, inlTheory2]);

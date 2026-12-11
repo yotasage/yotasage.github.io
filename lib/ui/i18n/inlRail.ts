@@ -1,0 +1,37 @@
+// V1c: the INL & DNL analyser's Results rail (components/Inl/ResultsRail.tsx, rows by railRows.ts); V1d: the headline
+// strip; P3 (D49): the workspace tabs and the Theory tab's frame (InlTitleBar.tsx, TheoryTab.tsx); V6d: the theory's title and topic names, which the page shows
+// before the theory loads (its own words, inlTheory.ts and inlTheory2.ts, load with it), in English.
+// V6d (B-JS): Norwegian in inlRailNb.ts, loaded only when Norwegian is chosen (lib/ui/i18nRegister/inl.ts).
+export const en = {
+  'inl.rail.missing': 'Missing codes',
+  'inl.rail.none': 'none',
+  'inl.rail.gaps': '{n} gap(s) of unknown width',
+  'inl.rail.more': 'More figures',
+  'inl.rail.hints': 'What stands out',
+  'inl.rail.hintsAll': 'All ({n})',
+  'inl.rail.hintsFewer': 'Fewer',
+  'inl.rail.warns': '{n} warnings',
+  'inl.rail.warn1': '1 warning',
+  'inl.rail.warnsTitle': 'Show the warnings in the Notes tab of the dock',
+  'inl.rail.foldInl': 'max |INL| {v}',
+  'inl.rail.foldDnl': 'max |DNL| {v} LSB',
+  'inl.rail.foldTitle': 'Show {name} on the chart and here',
+  'inl.rail.goTitle': 'Show it on its chart',
+  'inl.rail.info': 'i',
+  'inl.rail.adcName': '{name} (ADC)',
+  'inl.ws.nav': 'Workspace',
+  'inl.ws.analyser': 'Analyser',
+  'inl.ws.theory': 'Theory',
+  'inl.ws.back': '← Back to the analyser',
+  'inl.ws.short': 'INL & DNL',
+  'inl.th.title': 'Theory: what the numbers mean',
+  'inl.th.about': 'More on {topic}',
+  'inl.th.topicLink': 'Theory: {topic}',
+  'inl.th.short.lines': 'INL and DNL',
+  'inl.th.short.pooling': 'error bars',
+  'inl.th.short.runs': 'runs and drift',
+  'inl.th.short.bits': 'bit weights',
+  'inl.th.short.allan': 'the Allan deviation',
+  'inl.th.short.adc': 'ADC tests',
+  'inl.th.short.fullscale': 'the assumed full scale',
+} as const;

@@ -42,6 +42,7 @@ const CANONICAL_TITLES = {
   '/simsetup/main': 'FFT & coherent sampling',
   '/fft/main': 'FFT & spectrum analyzer',
   '/plotter/main': 'Plotter & waveform viewer',
+  '/inl-dnl/main': 'INL & DNL analyser',
   '/resistor/main': 'Resistor lookup',
   '/smith-chart/main': 'Smith chart',
   '/pcb-viewer/main': 'PCB viewer',

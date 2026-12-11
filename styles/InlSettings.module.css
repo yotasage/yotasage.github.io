@@ -1,0 +1,234 @@
+/* L7a: the Inspector's stage settings (components/Inl/SettingFields.tsx, InspectorSteps.tsx, InspectorStages.tsx);
+   the plotter's --pl-* tokens only (scripts/harness/plotter/check-tokens.mjs). */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
+.note {
+  margin: 0;
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.warn {
+  margin: 0;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.bad {
+  margin: 2px 0 0;
+  color: var(--pl-bad);
+  font-size: var(--pl-text-s);
+}
+
+.sub {
+  margin: var(--pl-space-2) 0 0;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+}
+
+/* W4c (BL467): a field is the plotter's Inspector row (PlotterInspector.module.css .field/.label/.ctrl, through
+   SettingFields.tsx's Line): label left, control right. The label may hold the automatic value under its words; a
+   bad value or a count check spans the row under both. */
+.line > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.lineLabel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--pl-space-1);
+  min-width: 0;
+}
+
+.box {
+  margin: 0;
+}
+
+.autoVal {
+  color: var(--pl-ink-3);
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+  text-decoration: line-through;
+}
+
+.autoVal.inUse {
+  color: var(--pl-accent);
+  text-decoration: none;
+}
+
+.input {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--pl-ctrl-h);
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+  font-variant-numeric: tabular-nums;
+}
+
+/* W7 (BL473, as the plotter's fields, WCAG 1.4.11): a field's edge is 3:1 or more against the panel in Light and Dark (the quiet ink three
+   quarters over the panel until the studio token --pl-line-control exists); High Contrast keeps --pl-line-strong.
+   :where() keeps the class's own weight, so focus, open and invalid states still win. */
+:where(html:not([data-ds-theme='hc'])) .input {
+  border-color: var(--pl-line-control, color-mix(in srgb, var(--pl-ink-3) 75%, var(--pl-panel)));
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--pl-bad);
+}
+
+.input:focus-visible,
+.back:focus-visible,
+.check input:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+/* W4d (BL468): the Inspector's buttons (Automatic, Default, Clear, Reset this trace, Swap, the links' buttons) in the
+   plotter's toolBtn look (styles/Plotter.module.css), mirrored here so INL's chunks need not load that stylesheet. */
+.back {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  padding: 0.28rem 0.52rem;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  /* The plotter's buttons do not inherit the page's line height (INL's panel sets 1.5). */
+  line-height: normal;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.12s ease, background-color 0.12s ease, opacity 0.12s ease;
+}
+
+.back:hover:not(:disabled) {
+  border-color: var(--pl-accent);
+}
+
+/* W4d: a choice is the plotter's PlSelect (SettingFields.tsx's Pick), as wide as the row's control. */
+.pick {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-height: var(--pl-ctrl-h);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+}
+
+/* The facts as the plotter's info rows (a Field with a readout). */
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  margin: 0;
+}
+
+.factVal {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-canvas);
+}
+
+.chart canvas {
+  display: block;
+}
+
+.clockRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  font-size: var(--pl-text-s);
+}
+
+/* W4c: a pair of fields is two of the plotter's rows, one under the other. */
+.pairRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
+.runList {
+  display: flex;
+  flex-direction: column;
+  padding-left: var(--pl-space-2);
+}
+
+/* P5b (D52): the Inspector's section Trace (components/Inl/TraceInspector.tsx); W4b-2: a plain section, no head of its own. */
+.scope input:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.scope {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.scope .check {
+  min-height: 24px;
+}
+
+.text {
+  font-family: inherit;
+}
+
+.trace .input:disabled {
+  color: var(--pl-ink-3);
+  cursor: default;
+}
+
+.back:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

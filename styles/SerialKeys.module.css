@@ -1,0 +1,163 @@
+/* The serial monitor's key map (S6d2, D320): the plotter's shortcut sheet (Plotter.module.css "Shortcuts Modal") on the
+   studio's tokens, loaded with the dialog's part only. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: var(--pl-scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.dialog {
+  width: min(880px, 100%);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--pl-radius-pop);
+  border: 1px solid var(--pl-line-strong);
+  background: var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-dialog);
+  color: var(--pl-ink);
+  overflow: hidden;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.1rem;
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-well);
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--pl-ink);
+}
+
+.subtitle {
+  margin: 0.18rem 0 0;
+  font-size: 0.77rem;
+  color: var(--pl-ink-2);
+}
+
+.x {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.x:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.x:focus-visible,
+.body:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.5rem;
+  padding: 1rem 1.1rem;
+  overflow-y: auto;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.groupTitle {
+  margin: 0 0 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pl-ink-2);
+}
+
+.list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.28rem 0;
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.desc {
+  margin: 0;
+  font-size: 0.77rem;
+  color: var(--pl-ink);
+  min-width: 0;
+}
+
+.keys {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  flex: none;
+  max-width: 55%;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.38rem;
+  border-radius: 4px;
+  border: 1px solid var(--pl-line-strong);
+  background: var(--pl-well);
+  font-family: var(--pl-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--pl-ink);
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .backdrop {
+    padding: 0.5rem;
+    align-items: flex-end;
+  }
+  .dialog {
+    max-height: 92dvh;
+  }
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,147 @@
+// Step L3b of docs/inl-dnl/milestones.md: pairs and clocks (D18, D19) on synthetic logs with a known answer.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { findLevels } from './levels';
+import type { PairResult, PairSide } from './pairTypes';
+import { analysePair } from './pairs';
+import { defaultSelection, selectionMask } from './selection';
+import { detectSteps } from './steps';
+import { ownerPairSpec, synthLog, synthPair, synthView, type SynthLogSpec, type SynthLogTruth, type SynthPairSpec } from './synth';
+import type { LevelSettings } from './levelTypes';
+import type { LogClock } from './types';
+
+const START = Date.UTC(2026, 11, 1, 8);
+
+function side(truth: SynthLogTruth, settings: Partial<LevelSettings> = {}): PairSide {
+  const view = synthView(truth);
+  const mask = selectionMask(view, defaultSelection());
+  const steps = detectSteps(view, mask);
+  return { view, steps, levels: findLevels(steps, settings), mask };
+}
+
+const at = (t: number, c: LogClock, first: number) => t + c.offsetMs + c.ratePpm * 1e-6 * (t - (c.refMs ?? first));
+
+/** Largest gap (in readings) between the fitted clock and the truth's over every reading of the other log. */
+function clockError(got: LogClock, truth: SynthLogTruth): number {
+  const t = truth.tMeterMs.subarray(truth.loggedFrom);
+  let worst = 0;
+  for (let i = 0; i < t.length; i++) worst = Math.max(worst, Math.abs(at(t[i], got, t[0]) - at(t[i], truth.clock, t[0])));
+  return worst / truth.intervalMs;
+}
+
+/** z-scores of the paired visits' differential and common mode against the noise-free readings they pair. */
+function zScores(r: PairResult, p: SynthLogTruth, n: SynthLogTruth): { diff: number[]; cm: number[] } {
+  const diff: number[] = [];
+  const cm: number[] = [];
+  for (const q of r.pairs) {
+    if (!q.dominant || !q.consistent) continue;
+    let sd = 0;
+    let sc = 0;
+    let m = 0;
+    for (let i = q.pFrom; i < q.pTo; i++) {
+      const a = p.clean[i + p.loggedFrom];
+      const b = n.clean[i + q.lag + n.loggedFrom];
+      sd += a - b;
+      sc += (a + b) / 2;
+      m++;
+    }
+    diff.push(Math.abs(q.diff - sd / m) / q.diffSe);
+    cm.push(Math.abs(q.cm - sc / m) / q.cmSe);
+  }
+  return { diff, cm };
+}
+
+function checkWithin3Se(r: PairResult, p: SynthLogTruth, n: SynthLogTruth, label: string): void {
+  const z = zScores(r, p, n);
+  assert.ok(z.diff.length >= 10, `${label}: ${z.diff.length} dominant pairs`);
+  for (const [name, zs] of Object.entries(z)) {
+    const within = zs.filter((v) => v <= 3).length / zs.length;
+    assert.ok(within >= 0.95, `${label}: ${name} within 3 SE for ${(within * 100).toFixed(0)} % of pairs`);
+    assert.ok(Math.max(...zs) < 5, `${label}: ${name} worst z ${Math.max(...zs).toFixed(2)}`);
+  }
+}
+
+test('owner-like pair: B\'s clock within one reading, offset only, levels k ↔ 15 − k, differential and common mode within 3 SE', () => {
+  const { p, n } = synthPair(ownerPairSpec({ codes: 16, dwell: 120, runs: 3, filesPerLog: 1 }));
+  const r = analysePair(side(p.truth), side(n.truth));
+  assert.equal(r.fit.method, 'edges');
+  assert.ok(clockError(r.fit.clock, n.truth) <= 1, `clock off by ${clockError(r.fit.clock, n.truth).toFixed(2)} readings`);
+  assert.ok(Math.abs(r.fit.aheadMs - 28_973_000) <= 1000, `ahead ${r.fit.aheadMs}`);
+  assert.equal(r.fit.rate.kept, false, '2 ppm over a few hours moves the alignment by far less than half a reading');
+  assert.equal(r.fit.relation, 'opposite');
+  assert.ok(r.fit.residual.rmsReadings < 1);
+  assert.deepEqual([r.relation.kind, r.relation.constant], ['mirror', 15]);
+  assert.ok(r.relation.share >= 0.95, `relation share ${r.relation.share}`);
+  assert.ok(r.suggestion.suggested, r.suggestion.reasons.join('; '));
+  // P's numbering: code k pairs P level k with N level 15 − k; the differential rises with the code.
+  r.codes.forEach((c, k) => {
+    assert.equal(c.code, k);
+    assert.equal(c.nLevel, 15 - k);
+    assert.ok(c.matched && c.pooled, `code ${k} has both results`);
+  });
+  assert.ok(r.codes[15].matched!.diff - r.codes[0].matched!.diff > 5.5);
+  // Matched and pooled agree when every visit has its partner (to within a few SE).
+  for (const c of r.codes) assert.ok(Math.abs(c.matched!.diff - c.pooled!.diff) < 5 * c.pooled!.diffSe + 5e-5, `code ${c.code}: matched ${c.matched!.diff} pooled ${c.pooled!.diff}`);
+  for (const q of r.pairs) assert.ok(q.skewMs <= 500);
+  checkWithin3Se(r, p.truth, n.truth, 'owner-like');
+  // Shared noise is common mode: the paired readings correlate and the difference is quieter than the independent sum.
+  const rs = r.pairs.filter((q) => q.dominant).map((q) => q.r).sort((a, b) => a - b);
+  assert.ok(rs[rs.length >> 1] > 0.4, `median r ${rs[rs.length >> 1]}`);
+});
+
+test('a clock rate that matters is fitted and kept; a typed clock is used instead of the fit', () => {
+  const spec: SynthPairSpec = ownerPairSpec({ codes: 16, dwell: 120, runs: 3, filesPerLog: 1 });
+  spec.n.meter = { aheadMs: 3_600_000, ratePpm: 1000 };
+  const { p, n } = synthPair(spec);
+  const ps = side(p.truth);
+  const ns = side(n.truth);
+  const r = analysePair(ps, ns);
+  assert.equal(r.fit.method, 'edges');
+  assert.ok(r.fit.rate.kept && r.fit.rate.significant, `rate ${r.fit.rate.ppm.toFixed(0)} ± ${r.fit.rate.sePpm.toFixed(0)} ppm, shift ${r.fit.rate.shiftReadings.toFixed(2)}`);
+  assert.ok(Math.abs(r.fit.rate.ppm - 1000) < Math.max(150, 3 * r.fit.rate.sePpm), `rate ${r.fit.rate.ppm}`);
+  assert.ok(clockError(r.fit.clock, n.truth) <= 1, `clock off by ${clockError(r.fit.clock, n.truth).toFixed(2)} readings`);
+  assert.ok(r.suggestion.suggested);
+  checkWithin3Se(r, p.truth, n.truth, 'rate');
+  // The same pair with the offset alone: the alignment drifts by about seven readings, and the pairing still works on
+  // the visits' overlap, but the fit's own clock is the better one.
+  const typed = analysePair(ps, ns, { useClock: { offsetMs: -3_600_000, ratePpm: 0, refMs: null, auto: false } });
+  assert.equal(typed.clock.offsetMs, -3_600_000);
+  assert.ok(typed.notes.some((t) => /typed/.test(t)));
+});
+
+const stairs = (seed: number, dwell: number, extra: Partial<SynthLogSpec> = {}): SynthLogSpec => ({
+  name: 'S', seed, startMs: START, intervalMs: 1000, noise: { whiteV: 2e-4, ppm: 0, flickerV: 0 }, settleTauS: 0.05,
+  dac: { codes: 16, zeroV: 0, lsbV: 0.1, randomLsb: 0.05, seed: 3 },
+  steps: [{ kind: 'hold', v: 0.05, readings: 200 }, { kind: 'run', dir: 1, dwell: 10 }, { kind: 'hold', v: 0.83, readings: 77 }, { kind: 'run', dir: -1, dwell }, { kind: 'run', dir: 1, dwell }],
+  ...extra,
+});
+
+test('two meters on one output: levels follow each other, the pair is suggested', () => {
+  const a = synthLog({ ...stairs(1, 60), name: 'A' }).truth;
+  const b = synthLog({ ...stairs(2, 60), name: 'B', meter: { aheadMs: -7_200_000, ratePpm: 0 }, loggedFrom: 150 }).truth;
+  const r = analysePair(side(a), side(b));
+  assert.equal(r.fit.method, 'edges');
+  assert.ok(clockError(r.fit.clock, b) <= 1, `clock off by ${clockError(r.fit.clock, b).toFixed(2)} readings`);
+  assert.equal(r.fit.relation, 'same');
+  assert.deepEqual([r.relation.kind, r.relation.constant], ['follow', 0]);
+  assert.ok(r.suggestion.suggested, r.suggestion.reasons.join('; '));
+  checkWithin3Se(r, a, b, 'follow');
+});
+
+test('two unrelated logs are not suggested as a pair', () => {
+  const a = synthLog({ ...stairs(1, 60), name: 'A' }).truth;
+  const b = synthLog({ ...stairs(5, 37, { dac: { codes: 16, zeroV: -1, lsbV: 0.07, randomLsb: 0.05, seed: 9 } }), name: 'B', steps: [{ kind: 'run', dir: -1, dwell: 37 }, { kind: 'run', dir: 1, dwell: 23 }, { kind: 'run', dir: -1, dwell: 37 }] }).truth;
+  const r = analysePair(side(a), side(b));
+  assert.equal(r.suggestion.suggested, false, r.suggestion.reasons.join('; '));
+});
+
+test('without edges to match: the header clocks with the typed offset, and visits still pair by time', () => {
+  const a = synthLog({ ...stairs(1, 60), name: 'A' }).truth;
+  const b = synthLog({ ...stairs(2, 60), name: 'B', steps: [{ kind: 'hold', v: 0.4, readings: 2400 }], meter: { aheadMs: 5000, ratePpm: 0 } }).truth;
+  const r = analysePair(side(a), side(b), { clock: { fallbackOffsetMs: -5000 } });
+  assert.equal(r.fit.method, 'header');
+  assert.deepEqual([r.clock.offsetMs, r.clock.ratePpm], [-5000, 0]);
+  assert.ok(r.fit.notes.some((t) => /header clocks/.test(t)));
+  assert.equal(r.suggestion.suggested, false);
+  assert.ok(r.pairs.length > 0 && r.pairs.every((q) => q.lag === 0 && q.skewMs <= 1), 'readings pair by the typed offset');
+});

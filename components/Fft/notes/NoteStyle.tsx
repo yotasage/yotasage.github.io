@@ -10,7 +10,7 @@
 // a press outside closes it. The styles object and everything of the page come in as props, apart from this chunk's
 // own CSS module (no first-load module is imported here: notes-U8b).
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
-import ColorSwatchPicker from '../../Plotter/ColorSwatchPicker';
+import ColorSwatchPicker from '../../UI/ColorSwatchPicker';
 import PlSelect, { type PlOption } from '../../Plotter/PlSelect';
 import { contrastRatio } from '../../../lib/plotter/contrast';
 import { parseColour } from '../../../lib/plotter/colour';

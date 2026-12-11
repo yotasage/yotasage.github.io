@@ -203,3 +203,71 @@
   border-radius: 2px;
   flex: none;
 }
+
+/* The frame's rail and buttons (inspector/Frame.tsx, D63), copied from PlotterStudio.module.css (.studioDrawerCollapsed)
+   and Plotter.module.css (.verticalRailLabel, .iconBtn), so the frame needs this module only; keep the copies alike. */
+.studioDrawerCollapsed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.55rem;
+  height: 100%;
+  padding: 0.5rem 0.2rem;
+  background: var(--pl-panel-raised);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-pop);
+  box-shadow: var(--pl-shadow-card);
+}
+
+.verticalRailLabel {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  border: none;
+  background: transparent;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--pl-ink-2);
+  cursor: pointer;
+  padding: 0.35rem 0.1rem;
+  white-space: nowrap;
+}
+
+.verticalRailLabel:hover {
+  color: var(--pl-ink);
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--pl-ink-3);
+  cursor: pointer;
+}
+
+.iconBtn:hover {
+  color: var(--pl-ink);
+  background: var(--pl-well);
+  border-color: var(--pl-line);
+}
+
+/* Below 768 the studio shell stacks the side panels: the rail lies flat. */
+@media (max-width: 767px) {
+  .studioDrawerCollapsed {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 0.4rem 0.65rem;
+  }
+
+  .verticalRailLabel {
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+}

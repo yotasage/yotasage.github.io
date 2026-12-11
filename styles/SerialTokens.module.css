@@ -1,0 +1,84 @@
+/*
+ * The serial monitor's own tokens (S5a1, D81), on the page's root next to the plotter's `.plotterRoot` (D13: the studio
+ * tokens are imported as they are). This is the only Serial*.module.css with raw colour values: the terminal's
+ * 16-colour ANSI palette per theme (one palette each for Light, Dark and High Contrast, every colour at 4.5:1 or more on
+ * the terminal's background, so text a device colours stays readable), and the terminal's few colours of its own named
+ * after the studio tokens. The other Serial*.module.css files use only --pl-* and --se-* (checked by the serial harness).
+ */
+
+.serialRoot {
+  /* The terminal surface and its parts. */
+  --se-term-bg: var(--pl-panel);
+  --se-term-ink: var(--pl-ink);
+  --se-time: var(--pl-ink-3);
+  --se-mark-bg: var(--pl-well);
+  --se-mark-ink: var(--pl-ink-2);
+  --se-sel: var(--pl-accent-soft);
+  --se-sel-line: var(--pl-accent);
+  --se-find: var(--pl-warn-soft);
+  --se-find-cur: var(--pl-warn);
+  --se-gap: var(--pl-warn);
+  --se-err-bg: var(--pl-bad-soft);
+  --se-bookmark: var(--pl-accent);
+  --se-sent: var(--pl-accent);
+  --se-note: var(--pl-ink-2);
+  --se-ph: var(--pl-well);
+
+  /* ANSI colours, Light (on the light panel). */
+  --se-a0: #1f2328;
+  --se-a1: #b42318;
+  --se-a2: #1a7f37;
+  --se-a3: #7a5c00;
+  --se-a4: #1d4ed8;
+  --se-a5: #9d1aa8;
+  --se-a6: #0e6f85;
+  --se-a7: #57606a;
+  --se-a8: #5f6773;
+  --se-a9: #c9301f;
+  --se-a10: #157a33;
+  --se-a11: #8a6200;
+  --se-a12: #2f5fe0;
+  --se-a13: #a62dba;
+  --se-a14: #0b7287;
+  --se-a15: #24292f;
+}
+
+:global(html[data-ds-theme='dark']) .serialRoot {
+  --se-a0: #8b8b94;
+  --se-a1: #f87171;
+  --se-a2: #4ade80;
+  --se-a3: #facc15;
+  --se-a4: #60a5fa;
+  --se-a5: #e879f9;
+  --se-a6: #22d3ee;
+  --se-a7: #d4d4d8;
+  --se-a8: #a1a1aa;
+  --se-a9: #fca5a5;
+  --se-a10: #86efac;
+  --se-a11: #fde68a;
+  --se-a12: #93c5fd;
+  --se-a13: #f0abfc;
+  --se-a14: #67e8f9;
+  --se-a15: #fafafa;
+}
+
+:global(html[data-ds-theme='hc']) .serialRoot {
+  --se-a0: #c8c8c8;
+  --se-a1: #ff7b7b;
+  --se-a2: #4dff88;
+  --se-a3: #ffe600;
+  --se-a4: #8cc4ff;
+  --se-a5: #ff8cff;
+  --se-a6: #4df7ff;
+  --se-a7: #ffffff;
+  --se-a8: #d9d9d9;
+  --se-a9: #ffa6a6;
+  --se-a10: #9dffbd;
+  --se-a11: #fff38c;
+  --se-a12: #b3d7ff;
+  --se-a13: #ffb3ff;
+  --se-a14: #9ffbff;
+  --se-a15: #ffffff;
+  --se-sel: #1f4fbf;
+  --se-find: #6b5200;
+}

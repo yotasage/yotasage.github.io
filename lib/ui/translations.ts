@@ -82,6 +82,93 @@ import { en as fftTheoryEn } from './i18n/fftTheory';
 import { nb as fftTheoryNb } from './i18n/fftTheoryNb';
 import { en as fftTheoryMetricsEn } from './i18n/fftTheoryMetrics';
 import { nb as fftTheoryMetricsNb } from './i18n/fftTheoryMetricsNb';
+import { en as inlEn } from './i18n/inl';
+import { nb as inlNb } from './i18n/inlNb';
+import { en as inlPageEn } from './i18n/inlPage';
+import { nb as inlPageNb } from './i18n/inlPageNb';
+import { en as inlSettingsEn } from './i18n/inlSettings';
+import { nb as inlSettingsNb } from './i18n/inlSettingsNb';
+import { en as inlTablesEn } from './i18n/inlTables';
+import { nb as inlTablesNb } from './i18n/inlTablesNb';
+import { en as inlCompareEn } from './i18n/inlCompare';
+import { nb as inlCompareNb } from './i18n/inlCompareNb';
+import { en as inlNoiseEn } from './i18n/inlNoise';
+import { nb as inlNoiseNb } from './i18n/inlNoiseNb';
+import { en as inlExportEn } from './i18n/inlExport';
+import { nb as inlExportNb } from './i18n/inlExportNb';
+import { en as inlExportMenuEn } from './i18n/inlExportMenu';
+import { nb as inlExportMenuNb } from './i18n/inlExportMenuNb';
+import { en as inlFigEn } from './i18n/inlFig';
+import { nb as inlFigNb } from './i18n/inlFigNb';
+import { en as inlMemoryEn } from './i18n/inlMemory';
+import { nb as inlMemoryNb } from './i18n/inlMemoryNb';
+import { en as inlArchEn } from './i18n/inlArch';
+import { nb as inlArchNb } from './i18n/inlArchNb';
+import { en as inlDriftEn } from './i18n/inlDrift';
+import { nb as inlDriftNb } from './i18n/inlDriftNb';
+import { en as inlAdcEn } from './i18n/inlAdc';
+import { nb as inlAdcNb } from './i18n/inlAdcNb';
+import { en as inlTheoryEn, nb as inlTheoryNb } from './i18n/inlTheory';
+import { en as inlTheory2En, nb as inlTheory2Nb } from './i18n/inlTheory2';
+import { en as inlKeysEn } from './i18n/inlKeys';
+import { nb as inlKeysNb } from './i18n/inlKeysNb';
+import { en as inlRailEn } from './i18n/inlRail';
+import { nb as inlRailNb } from './i18n/inlRailNb';
+import { en as inlViewEn } from './i18n/inlView';
+import { nb as inlViewNb } from './i18n/inlViewNb';
+import { en as inlLooksEn } from './i18n/inlLooks';
+import { nb as inlLooksNb } from './i18n/inlLooksNb';
+import { en as inlLaterEn } from './i18n/inlLater';
+import { nb as inlLaterNb } from './i18n/inlLaterNb';
+import { en as inlLater2En } from './i18n/inlLater2';
+import { nb as inlLater2Nb } from './i18n/inlLater2Nb';
+import { en as inlHeadEn } from './i18n/inlHead';
+import { nb as inlHeadNb } from './i18n/inlHeadNb';
+import { en as inlHeadViewEn } from './i18n/inlHeadView';
+import { nb as inlHeadViewNb } from './i18n/inlHeadViewNb';
+import { en as inlLooks2En } from './i18n/inlLooks2';
+import { nb as inlLooks2Nb } from './i18n/inlLooks2Nb';
+import { en as inlNotesEn } from './i18n/inlNotes';
+import { nb as inlNotesNb } from './i18n/inlNotesNb';
+import { en as serialEn } from './i18n/serial';
+import { nb as serialNb } from './i18n/serialNb';
+import { en as serialPortsEn } from './i18n/serialPorts';
+import { nb as serialPortsNb } from './i18n/serialPortsNb';
+import { en as serialSendEn } from './i18n/serialSend';
+import { nb as serialSendNb } from './i18n/serialSendNb';
+import { en as serialSelectEn } from './i18n/serialSelect';
+import { nb as serialSelectNb } from './i18n/serialSelectNb';
+import { en as serialLoggersEn } from './i18n/serialLoggers';
+import { nb as serialLoggersNb } from './i18n/serialLoggersNb';
+import { en as serialValuesEn } from './i18n/serialValues';
+import { nb as serialValuesNb } from './i18n/serialValuesNb';
+import { en as serialLogsEn } from './i18n/serialLogs';
+import { nb as serialLogsNb } from './i18n/serialLogsNb';
+import { en as serialSessionEn } from './i18n/serialSession';
+import { nb as serialSessionNb } from './i18n/serialSessionNb';
+import { en as serialFilesEn } from './i18n/serialFiles';
+import { nb as serialFilesNb } from './i18n/serialFilesNb';
+import { en as serialFilesStoreEn, nb as serialFilesStoreNb } from './i18n/serialFilesStore';
+import { en as serialPhoneEn } from './i18n/serialPhone';
+import { nb as serialPhoneNb } from './i18n/serialPhoneNb';
+import { en as serialNoteEn } from './i18n/serialNote';
+import { en as serialKeysEn } from './i18n/serialKeys';
+import { nb as serialKeysNb } from './i18n/serialKeysNb';
+import { en as serialRulesEn } from './i18n/serialRules';
+import { nb as serialRulesNb } from './i18n/serialRulesNb';
+import { en as serialMacroEn } from './i18n/serialMacro';
+import { nb as serialMacroNb } from './i18n/serialMacroNb';
+import { en as serialTileEn } from './i18n/serialTile';
+import { nb as serialTileNb } from './i18n/serialTileNb';
+import { en as serialReviewEn } from './i18n/serialReview';
+import { nb as serialReviewNb } from './i18n/serialReviewNb';
+import { en as serialLoggerEdEn } from './i18n/serialLoggerEd';
+import { nb as serialLoggerEdNb } from './i18n/serialLoggerEdNb';
+import { en as serialGuideEn } from './i18n/serialGuide';
+import { nb as serialGuideNb } from './i18n/serialGuideNb';
+import { en as serialLogViewEn } from './i18n/serialLogView';
+import { nb as serialLogViewNb } from './i18n/serialLogViewNb';
+import { nb as serialNoteNb } from './i18n/serialNoteNb';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
@@ -210,6 +297,51 @@ export const en = {
   ...fftReportEn,
   ...fftTheoryEn,
   ...fftTheoryMetricsEn,
+  ...inlEn,
+  ...inlPageEn,
+  ...inlSettingsEn,
+  ...inlTablesEn,
+  ...inlCompareEn,
+  ...inlNoiseEn,
+  ...inlExportEn,
+  ...inlExportMenuEn,
+  ...inlFigEn,
+  ...inlMemoryEn,
+  ...inlArchEn,
+  ...inlDriftEn,
+  ...inlAdcEn,
+  ...inlTheoryEn,
+  ...inlTheory2En,
+  ...inlKeysEn,
+  ...inlRailEn,
+  ...inlViewEn,
+  ...inlLooksEn,
+  ...inlLaterEn,
+  ...inlLater2En,
+  ...inlHeadEn,
+  ...inlHeadViewEn,
+  ...inlLooks2En,
+  ...inlNotesEn,
+  ...serialEn,
+  ...serialPortsEn,
+  ...serialSendEn,
+  ...serialSelectEn,
+  ...serialLoggersEn,
+  ...serialValuesEn,
+  ...serialLogsEn,
+  ...serialSessionEn,
+  ...serialFilesEn,
+  ...serialFilesStoreEn,
+  ...serialPhoneEn,
+  ...serialNoteEn,
+  ...serialKeysEn,
+  ...serialRulesEn,
+  ...serialMacroEn,
+  ...serialTileEn,
+  ...serialReviewEn,
+  ...serialLoggerEdEn,
+  ...serialGuideEn,
+  ...serialLogViewEn,
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
@@ -348,6 +480,51 @@ export const nb: Record<TranslationKey, string> = {
   ...fftReportNb,
   ...fftTheoryNb,
   ...fftTheoryMetricsNb,
+  ...inlNb,
+  ...inlPageNb,
+  ...inlSettingsNb,
+  ...inlTablesNb,
+  ...inlCompareNb,
+  ...inlNoiseNb,
+  ...inlExportNb,
+  ...inlExportMenuNb,
+  ...inlFigNb,
+  ...inlMemoryNb,
+  ...inlArchNb,
+  ...inlDriftNb,
+  ...inlAdcNb,
+  ...inlTheoryNb,
+  ...inlTheory2Nb,
+  ...inlKeysNb,
+  ...inlRailNb,
+  ...inlViewNb,
+  ...inlLooksNb,
+  ...inlLaterNb,
+  ...inlLater2Nb,
+  ...inlHeadNb,
+  ...inlHeadViewNb,
+  ...inlLooks2Nb,
+  ...inlNotesNb,
+  ...serialNb,
+  ...serialPortsNb,
+  ...serialSendNb,
+  ...serialSelectNb,
+  ...serialLoggersNb,
+  ...serialValuesNb,
+  ...serialLogsNb,
+  ...serialSessionNb,
+  ...serialFilesNb,
+  ...serialFilesStoreNb,
+  ...serialPhoneNb,
+  ...serialNoteNb,
+  ...serialKeysNb,
+  ...serialRulesNb,
+  ...serialMacroNb,
+  ...serialTileNb,
+  ...serialReviewNb,
+  ...serialLoggerEdNb,
+  ...serialGuideNb,
+  ...serialLogViewNb,
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,

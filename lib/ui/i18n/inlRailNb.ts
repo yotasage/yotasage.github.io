@@ -1,0 +1,37 @@
+// Norwegian (bokmål) for inlRail.ts, loaded only when Norwegian is chosen (V6d, B-JS: the first load of the INL & DNL
+// analyser holds the English only, as the plotter's; lib/ui/i18nRegister/inl.ts).
+import type { en } from './inlRail';
+
+export const nb: Record<keyof typeof en, string> = {
+  'inl.rail.missing': 'Manglende koder',
+  'inl.rail.none': 'ingen',
+  'inl.rail.gaps': '{n} hull med ukjent bredde',
+  'inl.rail.more': 'Flere tall',
+  'inl.rail.hints': 'Det som skiller seg ut',
+  'inl.rail.hintsAll': 'Alle ({n})',
+  'inl.rail.hintsFewer': 'Færre',
+  'inl.rail.warns': '{n} advarsler',
+  'inl.rail.warn1': '1 advarsel',
+  'inl.rail.warnsTitle': 'Vis advarslene under Notater nederst',
+  'inl.rail.foldInl': 'maks |INL| {v}',
+  'inl.rail.foldDnl': 'maks |DNL| {v} LSB',
+  'inl.rail.foldTitle': 'Vis {name} i diagrammet og her',
+  'inl.rail.goTitle': 'Vis i diagrammet',
+  'inl.rail.info': 'i',
+  'inl.rail.adcName': '{name} (ADC)',
+  'inl.ws.nav': 'Arbeidsflate',
+  'inl.ws.analyser': 'Analysator',
+  'inl.ws.theory': 'Teori',
+  'inl.ws.back': '← Tilbake til analysatoren',
+  'inl.ws.short': 'INL og DNL',
+  'inl.th.title': 'Teori: hva tallene betyr',
+  'inl.th.about': 'Mer om {topic}',
+  'inl.th.topicLink': 'Teori: {topic}',
+  'inl.th.short.lines': 'INL og DNL',
+  'inl.th.short.pooling': 'feilstolper',
+  'inl.th.short.runs': 'runder og drift',
+  'inl.th.short.bits': 'bitvekter',
+  'inl.th.short.allan': 'Allan-avviket',
+  'inl.th.short.adc': 'ADC-tester',
+  'inl.th.short.fullscale': 'antatt fullt utslag',
+} as const;

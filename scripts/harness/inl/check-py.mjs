@@ -1,0 +1,230 @@
+// P6a/P6b-1 of docs/inl-dnl/milestones-4.md (D55): the Python figures. Compiles the spec builders
+// (lib/inl/export/pyspec/, through index.ts) and the writer (lib/inl/export/python.ts) with the golden cases into
+// .build-py/, then:
+//   1. every golden case's spec (all 29 chart kinds): each series' arrays equal the chart input's arrays its `src` names;
+//   2. each case's script at the Default and the IEEE one-column presets, run with INL_PY_CHECK=1 (Python from
+//      INL_PY_PYTHON, else C:\Python314\python.exe, else PATH; `-I -E`, MPLBACKEND=Agg, 120 s each, six at a time;
+//      skipped with a note without Python, numpy or matplotlib): every artist's data equal the spec's (relative 1e-12),
+//      looks, limits, scales, labels and legend as the spec says, the figure's size in inches the preset's, the PNG at
+//      its pixel size ± 1, the PDF written (py-case.mjs); P6b-1: the legend's box covers no data point or line vertex
+//      drawn (the JSON's `px` of every data artist inside its panel, every one tested, no subsampling) and every note's
+//      box lies inside the figure;
+//   3. styled cases (a trace hidden, another in a colour, width, dash, marker, opacity and a hostile name with quotes,
+//      `$` and a newline, a view, notes, the legend asked for bottom left) of every kind, the CSV form (data read back
+//      from <stem>_data.csv) and an 11-bit ADC drawn as steps;
+//   4. out/py/sheet.png: matplotlib's PNGs of every golden case at both presets side by side, then the others two a
+//      row, 1200 px wide.
+// Usage: node check-py.mjs   (also run by check.mjs)
+import { spawnSync } from 'node:child_process';
+import { cpus } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { checkCase, checkSources } from './py-case.mjs';
+import { failureCount, findPython, ok, pngSize, pool, runPy, TIME_LIMIT_MS } from './py-util.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..', '..');
+const build = join(here, '.build-py');
+const outDir = join(here, 'out', 'py');
+
+// ── Compile ────────────────────────────────────────────────────────────────────────────────────────────────────────
+const tsc = join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
+rmSync(build, { recursive: true, force: true });
+mkdirSync(build, { recursive: true });
+const cfg = join(build, 'tsconfig.json');
+writeFileSync(cfg, JSON.stringify({
+  compilerOptions: {
+    lib: ['dom', 'dom.iterable', 'ES2022'], target: 'ES2022', module: 'node16', moduleResolution: 'node16', esModuleInterop: true,
+    resolveJsonModule: true, isolatedModules: true, skipLibCheck: true, strict: false, outDir: build, rootDir: root,
+    typeRoots: [join(root, 'node_modules', '@types')], types: ['node'],
+  },
+  files: ['lib/inl/plot/goldenCases.ts', 'lib/inl/export/pyspec/index.ts', 'lib/inl/export/python.ts', 'lib/plotter/exportPresets.ts', 'lib/plotter/escape.ts'].map((f) => join(root, f)),
+}));
+const c = spawnSync(tsc, ['-p', cfg], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+if (c.status !== 0) process.exit(c.status ?? 1);
+writeFileSync(join(build, 'package.json'), '{"type":"commonjs"}\n');
+const require = createRequire(import.meta.url);
+const lib = (f) => require(join(build, ...f.split('/')));
+const G = lib('lib/inl/plot/goldenCases.js');
+const X = lib('lib/inl/export/pyspec/index.js');
+const W = lib('lib/inl/export/python.js');
+const P = lib('lib/plotter/exportPresets.js');
+const E = lib('lib/plotter/escape.js');
+const Synth = lib('lib/inl/adc/synth.js');
+const Hist = lib('lib/inl/adc/histogram.js');
+const AdcT = lib('lib/inl/adc/types.js');
+const Chart = lib('lib/inl/chart/adc.js');
+const Theme = lib('lib/inl/chart/theme.js');
+
+// ── Cases ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+const HOSTILE = 'He said "hi" & it\'s $x$ \\n\nline two';
+const NOTE_TEXT = 'Note: "q" $5 \\ end';
+
+/** A style per chart kind: one trace hidden, another in every look with the hostile name, and a view. */
+const STYLES = {
+  transfer: { hide: 'line', look: 'residual', squares: true, view: { panels: { main: { x: [5, 50] }, res: { y: [-0.4, 0.4] } } } },
+  inl: { hide: 'band', look: 'inl', squares: true, view: { panels: { main: { x: [8, 40], y: [-0.6, 0.6] } } } },
+  dnl: { hide: 'bars', look: 'one', view: { panels: { main: { x: [10, 50] } } } },
+  hist: { hide: 'half', look: 'one', view: { panels: { main: { y: [0, 30] } } } },
+  'adc-hist': { hide: 'ideal', look: 'counts', view: { panels: { main: { x: [60, 120] } } } },
+  'adc-trans': { hide: 'band', look: 'inl', squares: true, view: { panels: { dnl: { x: [70, 110] }, inl: { y: [-1, 1] } } } },
+  'compare-runs': { hide: 'run:0', look: 'pooled', view: { panels: { main: { x: [10, 40] } } } },
+  'compare-updown': { hide: 'down', look: 'up', view: { panels: { main: { y: [-1, 1] } } } },
+  'compare-drift': { hide: 'outside', look: 'pooled' },
+  'compare-logs': { hide: 'diff', look: 'log:A' },
+  'compare-pair': { hide: 'cm', look: 'p', view: { panels: { main: { x: [5, 40] } } } },
+  'compare-noise': { hide: 'fit:log:A', look: 'log:B' },
+  bits: { hide: 'bars', look: 'residual', squares: true },
+  allan: { hide: 'visits', look: 'adev', squares: true },
+  'drift-model': { hide: 'band:g', look: 'o' },
+  'drift-aux': { hide: 'fit', look: 'points' },
+  overview: { hide: 'flags', look: 'log:A' },
+};
+const LOOK = { colour: '#12ab34', width: 3, dash: 'dashdot', marker: 'square', markerSize: 4, opacity: 0.6, label: HOSTILE };
+
+const cases = [];
+const presets = ['screen', 'ieee-single'];
+const lerp = (lim, f) => lim[0] + (lim[1] - lim[0]) * f;
+for (const g of G.goldenCases()) {
+  if (!ok(!!g.input, `${g.name}: no input for the Python spec`)) continue;
+  const fi = g.input();
+  for (const preset of presets) cases.push({ name: `${g.name}@${preset}`, golden: g.name, fi, input: fi.input, extra: {}, preset, opts: {} });
+  const want = STYLES[g.kind];
+  if (!ok(!!want, `${g.kind}: no style for the styled case`) || cases.some((k) => k.styled && k.kind === g.kind)) continue;
+  // A run's trace id is the engine's run index: the first of the chart's runs stands for `run:0`.
+  const ids = g.build().traces.map((t) => t.id);
+  const idOf = (id) => (ids.includes(id) ? id : (ids.find((q) => q.startsWith(id.replace(/d+$/, ''))) ?? id));
+  const st = { ...want, hide: idOf(want.hide), look: idOf(want.look) };
+  const style = { traces: { [st.hide]: { hidden: true }, [st.look]: LOOK } };
+  const sfi = g.input({ style, view: st.view });
+  const hiddenLabel = g.build({ style, view: st.view }).traces.find((t) => t.id === st.hide)?.label;
+  // Notes in the first panel's view: a text box, an arrow and (on the INL) a code marker.
+  const p0 = X.figureSpec(sfi).panels[0];
+  const lx = (f) => (p0.xLog ? 10 ** lerp(p0.xLim.map(Math.log10), f) : lerp(p0.xLim, f));
+  const ly = (f) => (p0.yLog ? 10 ** lerp(p0.yLim.map(Math.log10), f) : lerp(p0.yLim, f));
+  const notes = [
+    { id: 'a', kind: 'textbox', subplot: p0.id, x: lx(0.3), y: ly(0.35), text: NOTE_TEXT, color: '#b42318' },
+    { id: 'b', kind: 'arrow', subplot: p0.id, x: lx(0.55), y: ly(0.5), x2: lx(0.65), y2: ly(0.7), text: 'arrow "x"', color: '#0072B2' },
+    { id: 'z', kind: 'textbox', subplot: p0.id, x: lx(-0.5), y: ly(0.5), text: 'out of view', color: '#b42318' },
+  ];
+  if (g.kind === 'inl') {
+    notes.push({ id: 'c', kind: 'marker', subplot: 'main', trace: 'inl', code: 20, color: '#a21caf', text: 'peak' });
+    notes.push({ id: 'd', kind: 'marker', subplot: 'main', trace: 'inl', code: 30, color: '#a21caf', text: 'moved', labelDx: -110, labelDy: -40 });
+  }
+  cases.push({ name: `${g.name}-styled@ieee-single`, golden: null, kind: g.kind, styled: st, hiddenLabel, fi: sfi, input: sfi.input, extra: { notes, legend: { corner: 'bl' } }, preset: 'ieee-single', opts: {} });
+}
+// The CSV form, and an 11-bit ramp ADC (more codes than STEP_CODES: steps).
+const inlCase = cases.find((k) => k.name === 'inl-owner-all@ieee-single');
+cases.push({ ...inlCase, name: 'inl-owner-all-csv@ieee-single', golden: null, opts: { embedLimit: 0 } });
+{
+  const t = Synth.adcLevels({ bits: 11, seed: 5, dnlSigma: 0.05, bowLsb: 1.5 });
+  const h = Hist.analyseHistogram(Synth.rampCodes(t, { n: 400_000, fromLsb: -1, toLsb: 2048, seed: 6 }), null, { ...AdcT.DEFAULT_ADC_SETTINGS, input: 'ramp' });
+  const data = Chart.adcChartData(h, 'terminal', 1.96);
+  const words = { code: 'Code', count: 'Samples', ideal: 'ideal density', dnl: 'DNL', inl: 'INL', missing: 'missing codes', line: 'end-point line' };
+  for (const kind of ['hist', 'trans']) {
+    const input = { width: 900, height: 360, kind, data, theme: Theme.LIGHT_THEME, colour: '#0072B2', words, pick: null, hover: null };
+    cases.push({ name: `adc-${kind}-11bit@ieee-single`, golden: null, fi: { family: 'adc', input }, input, extra: {}, preset: 'ieee-single', opts: {} });
+  }
+}
+
+// ── 1. Spec against the input ─────────────────────────────────────────────────────────────────────────────────────
+console.log(`python figures (P6a, P6b-1): ${cases.length} cases, ${new Set(cases.map((k) => k.golden).filter(Boolean)).size} golden kinds`);
+let srcArrays = 0;
+let derived = 0;
+for (const k of cases) {
+  k.spec = X.figureSpec(k.fi, k.extra);
+  const r = checkSources(k, (name) => X.figureField(k.fi, name));
+  srcArrays += r.arrays;
+  derived += r.derived;
+}
+console.log(`  ${srcArrays} spec arrays equal the input's fields; ${derived} derived series (lines through limits, fits, polynomials, bins, envelopes)`);
+for (const k of cases.filter((q) => q.styled)) {
+  const all = k.spec.panels.flatMap((p) => p.series);
+  ok(!all.some((s) => s.trace === k.styled.hide), `${k.name}: hidden trace ${k.styled.hide} is in the spec`);
+  const looked = all.filter((s) => s.trace === k.styled.look);
+  ok(looked.length > 0, `${k.name}: no series of ${k.styled.look}`);
+  ok(looked.some((s) => s.label === HOSTILE), `${k.name}: the styled trace's name is not the given one`);
+  for (const s of looked) ok(E.colourHex(s.look.colour, '#000').slice(0, 7).toLowerCase() === '#12ab34' && s.look.alpha !== undefined && s.look.alpha <= 0.6 + 1e-12, `${k.name} ${s.id}: colour ${s.look.colour}, alpha ${s.look.alpha}`);
+  ok(k.spec.notes.length === k.extra.notes.length - 1, `${k.name}: ${k.spec.notes.length} notes; the one out of view should be left out`);
+}
+
+// ── 2. Run the scripts ────────────────────────────────────────────────────────────────────────────────────────────
+const python = findPython();
+if (!python) {
+  console.log('  Python with numpy and matplotlib not found (INL_PY_PYTHON, C:/Python314/python.exe, PATH): the scripts are not run');
+  finish();
+}
+console.log(`  Python ${python.py} ${python.flags.join(' ')}: numpy ${python.numpy}, matplotlib ${python.mpl}`);
+rmSync(outDir, { recursive: true, force: true });
+for (const k of cases) {
+  const dir = join(outDir, k.preset);
+  mkdirSync(dir, { recursive: true });
+  k.setup = P.presetSetup(k.preset);
+  k.stem = k.name.replace(/@.*/, '');
+  k.file = W.pythonScript(k.spec, k.setup, { stem: k.stem, title: `golden case ${k.name}`, ...k.opts });
+  k.dir = dir;
+  writeFileSync(join(dir, `${k.stem}.py`), k.file.script);
+  if (k.file.csv) writeFileSync(join(dir, k.file.csvName), k.file.csv);
+}
+const t0 = performance.now();
+const workers = Math.max(2, Math.min(6, cpus().length - 1));
+const runs = await pool(cases.map((k) => () => runPy(python, join(k.dir, `${k.stem}.py`), k.dir, { INL_PY_CHECK: '1' })), workers);
+console.log(`  ran ${cases.length} scripts in ${((performance.now() - t0) / 1000).toFixed(1)} s, ${workers} at a time`);
+
+const tally = { artists: 0, values: 0, points: 0, outside: [], notes: 0 };
+for (let i = 0; i < cases.length; i++) {
+  const k = cases[i];
+  const r = runs[i];
+  const line = r.out.split(/\r?\n/).find((l) => l.startsWith('INL_PY_CHECK '));
+  if (!ok(r.code === 0 && line, `${k.name}: the script stopped (${r.code}): ${r.err.trim().split('\n').slice(-3).join(' | ')}`)) continue;
+  const n = checkCase(k, JSON.parse(line.slice('INL_PY_CHECK '.length)), E, HOSTILE);
+  tally.artists += n.artists;
+  tally.values += n.values;
+  tally.points += n.points;
+  tally.notes += n.notes;
+  if (n.outside) tally.outside.push(k.name);
+}
+console.log(`  ${tally.artists} artists and ${tally.values} values checked against the specs`);
+console.log(`  ${tally.points} data points drawn, none under a legend; ${tally.notes} note texts inside their figures`);
+console.log(`  legend above the top panel (no free place inside) in ${tally.outside.length} of ${cases.length} cases`);
+const csvCase = cases.find((q) => q.opts.embedLimit === 0);
+ok(csvCase.file.csv && csvCase.file.script.includes(`read_data(os.path.join(HERE, "${csvCase.file.csvName}"))`) && !/^\w+ = np\.array\(/m.test(csvCase.file.script), 'the CSV form does not read its data from the CSV');
+console.log(`  the CSV form: ${csvCase.file.csv.split('\r\n').length - 2} rows read back by the script, its artists equal the spec`);
+
+// ── 4. Contact sheet ──────────────────────────────────────────────────────────────────────────────────────────────
+const names = [...new Set(cases.filter((q) => q.golden && q.png).map((q) => q.golden))];
+const grid = names.map((nm) => presets.map((p) => cases.find((q) => q.golden === nm && q.preset === p)?.png ?? ''));
+const rest = cases.filter((q) => !q.golden && q.png).map((q) => q.png);
+for (let i = 0; i < rest.length; i += 2) grid.push([rest[i], rest[i + 1] ?? '']);
+const sheetPy = `import json, sys
+import matplotlib.pyplot as plt
+rows = json.loads(open(sys.argv[1]).read())
+fig, axs = plt.subplots(len(rows), 2, figsize=(12, 2.9 * len(rows)), dpi=100, squeeze=False)
+for r, row in enumerate(rows):
+    for c, path in enumerate(row):
+        ax = axs[r][c]
+        ax.axis("off")
+        if path:
+            ax.imshow(plt.imread(path))
+            ax.set_title(path.replace("\\\\", "/").split("/py/")[-1], fontsize=8)
+fig.tight_layout()
+fig.savefig(sys.argv[2], dpi=100)
+`;
+writeFileSync(join(outDir, 'sheet.py'), sheetPy);
+writeFileSync(join(outDir, 'sheet.json'), JSON.stringify(grid));
+const sh = spawnSync(python.py, [...python.flags, join(outDir, 'sheet.py'), join(outDir, 'sheet.json'), join(outDir, 'sheet.png')], { cwd: outDir, env: { ...process.env, MPLBACKEND: 'Agg' }, encoding: 'utf8', timeout: TIME_LIMIT_MS * 2 });
+if (ok(sh.status === 0, `contact sheet: ${sh.stderr?.split('\n').slice(-3).join(' | ')}`)) {
+  const [w, h] = pngSize(join(outDir, 'sheet.png'));
+  ok(w <= 1200, `contact sheet ${w} px wide`);
+  console.log(`  contact sheet out/py/sheet.png (${w} × ${h}): ${names.length} golden cases at Default and IEEE one column, then ${rest.length} more two a row`);
+}
+finish();
+
+function finish() {
+  rmSync(build, { recursive: true, force: true });
+  const failures = failureCount();
+  console.log(failures ? `\n${failures} python figure check(s) failed` : '\nall python figure checks passed');
+  process.exit(failures ? 1 : 0);
+}

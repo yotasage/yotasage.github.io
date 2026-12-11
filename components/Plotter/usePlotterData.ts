@@ -25,8 +25,19 @@ import {
 } from './usePlotterStudioHelpers';
 import { ingestWithDefaults, relabelClashes } from '../../lib/plotter/defaults';
 import { clockOffsetOf, withoutClockIfUndated } from '../../lib/plotter/clock';
+import type * as HeldModule from '../../lib/plotter/heldDatasets';
+import type { HeldDataset } from '../../lib/plotter/heldDatasets';
+import { editLabel } from '../../lib/plotter/session';
 
 export type PlotterSession = ReturnType<typeof usePlotterSession>;
+
+/** W3b: the held datasets' bookkeeping, loaded on the first Remove (not in the first load; "module": "node16" needs the `@ts-expect-error`, CLAUDE.md). */
+let heldModule: Promise<typeof HeldModule> | null = null;
+function loadHeldModule(): Promise<typeof HeldModule> {
+  // @ts-expect-error TS2835, see above.
+  heldModule ??= import('../../lib/plotter/heldDatasets') as Promise<typeof HeldModule>;
+  return heldModule;
+}
 
 interface DataDeps {
   plotHost: PlotHostLink;
@@ -43,7 +54,7 @@ interface DataDeps {
  */
 export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces, onWorkspaceChange }: DataDeps) {
   const { t } = useI18n();
-  const { datasets, setDatasets, traces, figure, cursors, editDoc } = sess;
+  const { datasets, setDatasets, traces, figure, cursors, edit, editDoc, history } = sess;
   const { updateCursors: handleUpdateCursors, selectTrace: setSelectedTraceId } = sess;
   const { setSelectedItems, setParseError, setCalcError, setIsBusy, pushToast, setCsvModal, setSidebarTab } = ui;
 
@@ -268,16 +279,35 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
     [datasets, nextColor, editDoc]
   );
 
+  // BL462 (INL W3b): a removed dataset is held (and kept in the data core) while its remove's undo entry is in the
+  // history, found there by its label object; Undo puts it back, Redo takes it out, and once the entry is gone (the
+  // history's cap, a new edit after Undo, a new workspace) the record goes and the core frees a dataset not in the list.
+  const [held, setHeld] = useState<readonly HeldDataset[]>([]);
+  // After each change of the history or the list, in a microtask once the module is loaded: before the frame is painted
+  // (an Undo or Redo is a discrete event, whose effects run at once), and the core holds the dataset meanwhile.
+  useEffect(() => {
+    if (held.length) void loadHeldModule().then((m) => m.syncHeld(held, datasets, history, setHeld, setDatasets));
+  }, [held, datasets, history, setDatasets]);
+  // What the data core keeps: the list, then the held datasets not in it (the same array when there are none).
+  const hostDatasets = useMemo(() => {
+    const extra = held.filter((h) => !datasets.some((d) => d.id === h.shell.id)).map((h) => h.shell);
+    return extra.length ? [...datasets, ...extra] : datasets;
+  }, [datasets, held]);
+
   const handleRemoveDataset = useCallback(
     (datasetId: string) => {
+      const index = datasets.findIndex((d) => d.id === datasetId);
+      if (index < 0) return;
+      const shell = datasets[index];
       // The last dataset can go too (F43): the start screen shows then.
       setDatasets((prev) => prev.filter((d) => d.id !== datasetId));
-      const name = datasets.find((d) => d.id === datasetId)?.name ?? '';
       // O4a: with the last dataset that has a clock time the figure's origin goes (X in seconds again).
       const rest = datasets.filter((d) => d.id !== datasetId);
-      editDoc('plotter.edit.removeDataset', { name }, (prev) => ({ ...prev, traces: prev.traces.filter((tr) => tr.datasetId !== datasetId), figure: withoutClockIfUndated(prev.figure, rest) }));
+      const label = editLabel('plotter.edit.removeDataset', { name: shell.name });
+      setHeld((prev) => [...prev, { shell, index, label }]);
+      edit(label, (prev) => ({ ...prev, traces: prev.traces.filter((tr) => tr.datasetId !== datasetId), figure: withoutClockIfUndated(prev.figure, rest) }));
     },
-    [datasets, setDatasets, editDoc]
+    [datasets, setDatasets, edit]
   );
 
   const handleSliceAnalogToDigital = useCallback(
@@ -310,7 +340,7 @@ export function usePlotterData({ plotHost, sess, ui, isSiteDark, resolvedTraces,
   return {
     loader, recent, start, openRecent, loadPresetById, handleUploadFiles, handlePasteData, handleImportMappedCsv, handleLoadWorkspaceFile, handleSaveWorkspace,
     handleToggleSignal, handleAddAllFromDataset, handleRemoveDataset, handleSliceAnalogToDigital,
-    signalNameList, handleAddDerivedTrace, handleReevaluateDerivedTrace,
+    signalNameList, handleAddDerivedTrace, handleReevaluateDerivedTrace, hostDatasets,
     addFormulaTrace: formulas.addFormulaTrace, ownView: formulas.ownView, showTimeTraces: formulas.showTimeTraces,
   };
 }

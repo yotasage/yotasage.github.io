@@ -19,6 +19,10 @@ import {
   buildBackupPayload,
   clearAllStorage,
   clearStorageKeys,
+  deleteIndexedDb,
+  INDEXED_DBS,
+  inspectIndexedDbs,
+  type IndexedDbSummary,
   formatByteSize,
   inspectStorage,
   parseBackupPayload,
@@ -29,6 +33,7 @@ import { TOOL_PREFS_EVENT } from '../../lib/ui/toolPrefs';
 import styles from '../../styles/SettingsModal.module.css';
 import type KatexSpanComponent from '../KatexSpan';
 import PillTabs, { PillTabItem } from './PillTabs';
+import StorageExtras from './StorageExtras';
 
 const KatexSpan = dynamic(
   // @ts-expect-error TS2835: node16 expects an extension that Next bundler does not resolve to .tsx.
@@ -106,8 +111,12 @@ export default function SettingsModal(props: SettingsModalProps) {
   const [dataMessage, setDataMessage] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
 
+  const [dbs, setDbs] = useState<IndexedDbSummary[]>([]);
+  const idb = () => (typeof indexedDB === 'undefined' ? null : indexedDB);
+
   const refreshStorage = useCallback(() => {
     if (typeof window === 'undefined') return;
+    void inspectIndexedDbs(idb()).then(setDbs, () => setDbs([]));
     try {
       setStorageOverview(inspectStorage(window.localStorage));
     } catch {
@@ -265,8 +274,19 @@ export default function SettingsModal(props: SettingsModalProps) {
     [refreshStorage, t],
   );
 
+  const handleClearDb = useCallback(
+    (groupLabel: string, name: string) => {
+      void deleteIndexedDb(idb(), name).then(() => {
+        refreshStorage();
+        setDataMessage({ kind: 'info', text: t('settings.data.clearedDbMsg', { group: groupLabel }) });
+      });
+    },
+    [refreshStorage, t],
+  );
+
   const handleClearAll = useCallback(() => {
     if (typeof window === 'undefined') return;
+    for (const d of INDEXED_DBS) void deleteIndexedDb(idb(), d.name);
     const removed = clearAllStorage(window.localStorage);
     window.dispatchEvent(new Event(TOOL_PREFS_EVENT));
     setConfirmClearAll(false);
@@ -626,14 +646,14 @@ export default function SettingsModal(props: SettingsModalProps) {
                   </p>
                 )}
 
-                {storageOverview.groups.length === 0 ? (
+                {storageOverview.groups.length === 0 && dbs.length === 0 ? (
                   <p className={styles.emptyData}>{t('settings.data.empty')}</p>
                 ) : (
                   <ul className={styles.storageList}>
                     {storageOverview.groups.map((group) => {
                       const groupLabel = t(group.labelKey);
                       return (
-                        <li key={group.groupId} className={styles.storageRow}>
+                        <li key={group.groupId} className={styles.storageRow} data-testid="settings-data-group" data-group={group.groupId} data-keys={group.keys.join(' ')}>
                           <div className={styles.storageMeta}>
                             <span className={styles.storageName}>{groupLabel}</span>
                             <span className={styles.storageDetails}>
@@ -653,10 +673,28 @@ export default function SettingsModal(props: SettingsModalProps) {
                         </li>
                       );
                     })}
+                    {dbs.map((db) => {
+                      const groupLabel = t(db.labelKey);
+                      return (
+                        <li key={`idb-${db.name}`} className={styles.storageRow} data-testid="settings-data-db" data-db={db.name} data-bytes={db.bytes}>
+                          <div className={styles.storageMeta}>
+                            <span className={styles.storageName}>{groupLabel}</span>
+                            <span className={styles.storageDetails}>
+                              {t('settings.data.dbDetails', { count: db.records, size: formatByteSize(db.bytes) })}
+                            </span>
+                          </div>
+                          <button type="button" className={styles.clearGroupBtn} onClick={() => handleClearDb(groupLabel, db.name)} data-testid="settings-data-db-clear">
+                            {t('settings.data.clearGroup')}
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
 
-                {storageOverview.totalKeys > 0 && (
+                <StorageExtras t={t} version={storageOverview.totalKeys * 1e9 + storageOverview.totalBytes} onChanged={refreshStorage} />
+
+                {(storageOverview.totalKeys > 0 || dbs.length > 0) && (
                   <div className={styles.dangerBar}>
                     {confirmClearAll ? (
                       <div className={styles.confirmRow}>

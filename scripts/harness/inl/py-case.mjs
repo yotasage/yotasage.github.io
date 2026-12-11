@@ -1,0 +1,250 @@
+// P6a/P6b-1: one run of a figure's script against its spec (split from check-py.mjs): the figure's size, the panels'
+// limits, scales and labels, the legend's texts, every artist's data (relative 1e-12) and look, nothing drawn the spec
+// has not, the styled trace's looks; P6b-1: the legend's box over no data point or line vertex drawn and every note's
+// box inside the figure.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { at, close, MK, near, num, ok, pngSize, r4, sameArr, split } from './py-util.mjs';
+
+/** The cells of a mesh as the script's `mesh` lays them out: edges of codes ± 0.5, rows bottom up. */
+function meshGrid(s) {
+  const lo = s.x.map((c) => c - 0.5);
+  const edges = [...new Set([...lo, ...s.x.map((c) => c + 0.5)])].sort((a, b) => a - b);
+  const cols = edges.length - 1;
+  const z = [];
+  for (let r = s.rows.length - 1; r >= 0; r--) {
+    const row = new Array(cols).fill(NaN);
+    lo.forEach((v, i) => (row[edges.indexOf(v)] = s.rows[r][i]));
+    z.push(...row);
+  }
+  return { edges, z };
+}
+
+/**
+ * Checks case `k` (spec, file, setup, preset, styled, input) against its run's JSON `J`. `E` is escape.ts (`colourHex`,
+ * `mplText`), `hostile` the styled cases' trace name. Returns the counts.
+ */
+export function checkCase(k, J, E, hostile) {
+  const hex = (c) => E.colourHex(c, '#000000').slice(0, 7).toLowerCase();
+  const shown = (t) => E.mplText(t.startsWith('_') ? ` ${t}` : t);
+  const f = k.file;
+  const S = { k: f.ptPerUnit, lf: f.linePt };
+  const n = { artists: 0, values: 0, points: 0, outside: false, notes: 0 };
+  // Figure, PNG, PDF.
+  ok(close(J.size[0], f.widthIn, 1e-9) && close(J.size[1], f.heightIn, 1e-9), `${k.name}: figure ${J.size} in, expected ${f.widthIn} × ${f.heightIn}`);
+  ok(close(f.widthIn, k.setup.widthPt / 72, 1e-12) && (k.setup.heightPt === null || close(f.heightIn, k.setup.heightPt / 72, 1e-12)), `${k.name}: the script's size is not the preset's`);
+  const png = join(k.dir, `${k.stem}.png`);
+  if (ok(existsSync(png), `${k.name}: no PNG`)) {
+    const [w, h] = pngSize(png);
+    ok(Math.abs(w - f.pngW) <= 1 && Math.abs(h - f.pngH) <= 1, `${k.name}: PNG ${w} × ${h}, expected ${f.pngW} × ${f.pngH}`);
+    k.png = png;
+  }
+  ok(existsSync(join(k.dir, `${k.stem}.pdf`)), `${k.name}: no PDF`);
+  ok(J.font === (k.setup.pubFont === 'cmu' ? 'cmr10' : 'STIXGeneral'), `${k.name}: font ${J.font}`);
+  // Panels.
+  const spec = k.spec;
+  ok(J.axes.length === spec.panels.length, `${k.name}: ${J.axes.length} axes, expected ${spec.panels.length}`);
+  spec.panels.forEach((p, a) => {
+    const ax = J.axes[a];
+    if (!ax) return;
+    ok(close(ax.xlim[0], p.xLim[0]) && close(ax.xlim[1], p.xLim[1]) && close(ax.ylim[0], p.yLim[0]) && close(ax.ylim[1], p.yLim[1]), `${k.name} ${p.id}: limits ${ax.xlim} ${ax.ylim}, expected ${p.xLim} ${p.yLim}`);
+    ok(ax.xscale === (p.xLog ? 'log' : 'linear') && ax.yscale === (p.yLog ? 'log' : 'linear'), `${k.name} ${p.id}: scales`);
+    // A y label longer than its panel is high may be broken in two (fit_labels).
+    ok(ax.ylabel.replace(/\n/g, ' ') === shown(p.yLabel).replace(/\n/g, ' ') && ax.xlabel === (p.xLabel === null ? '' : shown(p.xLabel)), `${k.name} ${p.id}: labels "${ax.xlabel}" "${ax.ylabel}"`);
+    const view = k.input.view?.panels?.[p.id];
+    if (view?.x) ok(close(ax.xlim[0], view.x[0]) && close(ax.xlim[1], view.x[1]), `${k.name} ${p.id}: the view's x is not applied`);
+    if (view?.y) ok(close(ax.ylim[0], view.y[0]) && close(ax.ylim[1], view.y[1]), `${k.name} ${p.id}: the view's y is not applied`);
+  });
+  if (spec.panels[0]?.title) ok(J.title === shown(spec.panels[0].title), `${k.name}: title "${J.title}"`);
+  // The legend: its texts, and its box over no data drawn.
+  const wantLegend = spec.panels.flatMap((p) => p.series.filter((s) => s.label !== null).map((s) => shown(s.label))).sort();
+  const gotLegend = (J.legend?.texts ?? []).slice().sort();
+  ok(JSON.stringify(gotLegend) === JSON.stringify(wantLegend), `${k.name}: legend ${JSON.stringify(gotLegend)}, expected ${JSON.stringify(wantLegend)}`);
+  const L = J.legend?.box;
+  n.outside = !!J.legend?.outside;
+  if (L) ok(L[0] >= -0.5 && L[1] >= -0.5 && L[2] <= J.figPx[0] + 0.5 && L[3] <= J.figPx[1] + 0.5, `${k.name}: the legend ${L} is not inside the figure ${J.figPx}`);
+  for (const a of J.artists) {
+    if (!a.px) continue;
+    n.points += a.px.length / 2;
+    if (!L) continue;
+    let under = 0;
+    for (let i = 0; i < a.px.length; i += 2) if (a.px[i] > L[0] && a.px[i] < L[2] && a.px[i + 1] > L[1] && a.px[i + 1] < L[3]) under++;
+    const bars = (a.rects ?? []).filter((r) => r[0] < L[2] && r[2] > L[0] && r[1] < L[3] && r[3] > L[1]).length;
+    ok(under === 0 && bars === 0, `${k.name}: the legend ${L} covers ${under} points and ${bars} bars of ${a.gid} (${a.type})`);
+  }
+  // Notes inside the figure and clear of the legend.
+  for (const a of J.artists) {
+    if (!a.gid?.startsWith('n') || !('box' in a)) continue;
+    n.notes++;
+    const b = a.box;
+    if (b) ok(b[0] >= -0.5 && b[1] >= -0.5 && b[2] <= J.figPx[0] + 0.5 && b[3] <= J.figPx[1] + 0.5, `${k.name} note ${a.gid}: box ${b} outside the figure ${J.figPx}`);
+    if (b && L) ok(!(b[0] < L[2] && b[2] > L[0] && b[1] < L[3] && b[3] > L[1]), `${k.name} note ${a.gid}: box ${b} under the legend ${L}`);
+  }
+  if (k.styled) {
+    ok(!J.artists.some((a) => a.label && a.label === k.hiddenLabel), `${k.name}: an artist of the hidden trace is drawn`);
+    ok(!gotLegend.includes(k.hiddenLabel), `${k.name}: the hidden trace is in the legend`);
+    ok(gotLegend.includes(shown(hostile)), `${k.name}: the hostile name is not in the legend as text`);
+  }
+  // Artists.
+  const byGid = new Map();
+  for (const a of J.artists) (byGid.get(a.gid) ?? byGid.set(a.gid, []).get(a.gid)).push(a);
+  const lookOk = (s, a, what, o = {}) => {
+    ok(hex(a.color) === hex(s.look.colour), `${what}: colour ${a.color}, expected ${s.look.colour}`);
+    const al = s.look.alpha !== undefined && s.look.alpha !== 1 ? r4(s.look.alpha) : null;
+    ok(al === null ? a.alpha === null : close(a.alpha, al, 1e-9), `${what}: alpha ${a.alpha}, expected ${al}`);
+    if (o.lines && s.look.width !== undefined) ok(close(a.lw, r4(s.look.width * S.lf), 1e-9), `${what}: width ${a.lw}, expected ${r4(s.look.width * S.lf)}`);
+    if (o.lines && !o.noDash) {
+      const d = s.look.dash?.length ? s.look.dash.map((v) => r4(v * S.k)) : null;
+      ok(d === null ? a.dash === null : !!a.dash && sameArr(a.dash, d, `${what} dash`, 1e-9), `${what}: dash ${JSON.stringify(a.dash)}, expected ${JSON.stringify(d)}`);
+    }
+    if (o.markers) {
+      const m = s.look.marker && s.look.marker !== 'none' ? s.look.marker : o.points ? 'circle' : null;
+      ok(m === null ? a.marker === 'None' : a.marker === MK[m], `${what}: marker ${a.marker}, expected ${m}`);
+      if (m) ok(close(a.ms, r4(2 * (s.look.markerSize ?? 3) * S.k), 1e-9), `${what}: marker size ${a.ms}`);
+    }
+  };
+  const spans = (s, arts, what, lo, hi) => {
+    const rs = arts.filter((a) => a.type === 'Rectangle' || a.type === 'Polygon');
+    ok(rs.length === lo.length, `${what}: ${rs.length} spans, expected ${lo.length}`);
+    rs.forEach((a, j) => {
+      const v = s.kind === 'vspan';
+      const a0 = a.type === 'Rectangle' ? (v ? a.x : a.y) : num(a.xy[0][v ? 0 : 1]);
+      const a1 = a.type === 'Rectangle' ? (v ? a.x + a.w : a.y + a.h) : num(a.xy[2][v ? 0 : 1]);
+      ok(close(a0, lo[j]) && close(a1, hi[j]), `${what}[${j}]: ${a0}…${a1}, expected ${lo[j]}…${hi[j]}`);
+    });
+    if (rs[0]) lookOk(s, rs[0], what);
+    return 2 * rs.length;
+  };
+  for (const p of spec.panels)
+    for (const s of p.series) {
+      const what = `${k.name} ${s.id} ${s.kind} (${s.trace})`;
+      const arts = byGid.get(s.id) ?? [];
+      if (!ok(arts.length > 0, `${what}: no artist drawn`)) continue;
+      n.artists += arts.length;
+      const lines = arts.filter((a) => a.type === 'Line2D');
+      if (s.kind === 'line' || s.kind === 'points') {
+        const a = lines[0];
+        const [x, y] = s.kind === 'line' ? split(s.breaks, s.x, s.y) : [s.x, s.y];
+        if (sameArr(a.x, x, `${what} x`) && sameArr(a.y, y, `${what} y`)) n.values += x.length * 2;
+        ok(a.data === !(s.kind === 'points' && s.yAxes), `${what}: transform`);
+        lookOk(s, a, what, { lines: s.kind === 'line', markers: true, points: s.kind === 'points' });
+      } else if (s.kind === 'hline' || s.kind === 'vline') {
+        const vs = s.kind === 'hline' ? s.y : s.x;
+        ok(lines.length === vs.length, `${what}: ${lines.length} lines, expected ${vs.length}`);
+        vs.forEach((v, j) => lines[j] && ok(close((s.kind === 'hline' ? lines[j].y : lines[j].x)[0], v), `${what}: at ${v}`));
+        n.values += vs.length;
+        if (lines[0]) lookOk(s, lines[0], what, { lines: true });
+      } else if (s.kind === 'step') {
+        const a = arts[0];
+        if (sameArr(a.y, s.y, `${what} y`) && sameArr(a.edges, s.edges, `${what} edges`)) n.values += s.y.length + s.edges.length;
+        lookOk(s, a, what);
+      } else if (s.kind === 'bars') {
+        const rects = arts.filter((a) => a.type === 'Rectangle');
+        if (!ok(rects.length === s.x.length, `${what}: ${rects.length} bars, expected ${s.x.length}`)) continue;
+        for (let j = 0; j < rects.length; j++) {
+          const a = rects[j];
+          const x0 = s.align === 'edge' ? a.x : a.x + a.w / 2;
+          ok(near(x0, s.x[j], 1e-12 * Math.max(1, Math.abs(s.x[j]))) && close(a.h, s.height[j]), `${what}[${j}]: bar at ${x0} of ${a.h}, expected ${s.x[j]} of ${s.height[j]}`);
+          ok(s.hist ? true : close(a.w, s.width), `${what}[${j}]: width ${a.w}`);
+        }
+        n.values += 2 * rects.length;
+        lookOk(s, rects[0], what);
+      } else if (s.kind === 'errorbar') {
+        const lc = arts.find((a) => a.type === 'LineCollection');
+        if (!ok(lc && lc.segments.length === s.x.length, `${what}: ${lc?.segments.length} error bars, expected ${s.x.length}`)) continue;
+        lc.segments.forEach((sg, j) => {
+          ok(close(sg[0][0], s.x[j]) && close(sg[0][1], s.y[j] - s.err[j]) && close(sg[1][1], s.y[j] + s.err[j]), `${what}[${j}]: ${JSON.stringify(sg)}`);
+        });
+        n.values += 3 * s.x.length;
+        lookOk(s, lc, what, { lines: true });
+      } else if (s.kind === 'band' || s.kind === 'fill') {
+        const pc = arts.find((a) => a.type.includes('PolyCollection'));
+        if (!ok(pc, `${what}: no area`)) continue;
+        const keys = new Set(pc.paths.flat().map(([x, y]) => `${num(x)}|${num(y)}`));
+        let missing = 0;
+        let m = 0;
+        for (let j = 0; j < s.x.length; j++) {
+          const lo = s.kind === 'band' ? s.y[j] - s.err[j] : s.lo[j];
+          const hi = s.kind === 'band' ? s.y[j] + s.err[j] : s.hi[j];
+          if (!Number.isFinite(lo) || !Number.isFinite(hi)) continue;
+          m++;
+          if (!keys.has(`${s.x[j]}|${lo}`) || !keys.has(`${s.x[j]}|${hi}`)) missing++;
+        }
+        ok(missing === 0, `${what}: ${missing} of ${m} points not among the polygon's vertices`);
+        n.values += 3 * m;
+        lookOk(s, pc, what);
+        if (s.kind === 'fill' && s.look.width !== undefined) ok(close(pc.lw, r4(s.look.width * S.lf), 1e-9), `${what}: edge width ${pc.lw}`);
+      } else if (s.kind === 'vspan') n.values += spans(s, arts, what, s.x0, s.x1);
+      else if (s.kind === 'hspan') n.values += spans(s, arts, what, s.y0, s.y1);
+      else if (s.kind === 'mesh') {
+        const a = arts.find((q) => q.type === 'QuadMesh');
+        if (!ok(a, `${what}: no mesh`)) continue;
+        const g = meshGrid(s);
+        if (sameArr(a.xe, g.edges, `${what} edges`) && sameArr(a.z, g.z, `${what} cells`)) n.values += g.z.filter(Number.isFinite).length + g.edges.length;
+        sameArr(a.ye, s.rows.map((_, r) => r).concat(s.rows.length), `${what} rows`);
+        ok(JSON.stringify(a.colours.map((c) => c.slice(0, 7).toLowerCase())) === JSON.stringify(s.colours.map(hex)), `${what}: colours`);
+        sameArr(a.bounds, s.bounds, `${what} bounds`);
+      } else if (s.kind === 'text') {
+        const a = arts[0];
+        ok(a.text === shown(s.text) && close(a.xy[0], s.x) && close(a.xy[1], s.y), `${what}: "${a.text}" at ${a.xy}, expected "${shown(s.text)}" at ${s.x}, ${s.y}`);
+        ok(hex(a.color) === hex(s.look.colour), `${what}: colour`);
+        n.values += 2;
+      }
+    }
+  spec.notes.forEach((nt, j) => {
+    const arts = byGid.get(`n${j}`) ?? [];
+    const t = arts.find((a) => a.type === 'Text' || a.type === 'Annotation');
+    if (nt.kind === 'marker') {
+      const m = arts.find((a) => a.type === 'Line2D');
+      ok(m && close(m.x[0], nt.x) && close(m.y[0], nt.y), `${k.name} note ${j}: the marker is not at ${nt.x}, ${nt.y}`);
+      // P7: the leader dashed in the automatic place, solid once dragged (as the chart, the FFT and the plotter).
+      if (nt.text) ok(t && (nt.dx === undefined ? t.leader !== '-' && t.leader !== 'solid' : t.leader === '-'), `${k.name} note ${j}: leader "${t?.leader}" for a ${nt.dx === undefined ? 'label in its place (dashed)' : 'dragged label (solid)'}`);
+    } else ok(t && close(t.xy[0], nt.x) && close(t.xy[1], nt.y), `${k.name} note ${j}: not at ${nt.x}, ${nt.y}`);
+    if (nt.text) ok(t && t.text === shown(nt.text), `${k.name} note ${j}: text "${t?.text}", expected "${shown(nt.text)}"`);
+    n.artists += arts.length;
+  });
+  // No artist of a hidden trace, nothing drawn that the spec has not.
+  const ids = new Set(spec.panels.flatMap((p) => p.series.map((s) => s.id)).concat(spec.notes.map((_, j) => `n${j}`)));
+  const extra = J.artists.filter((a) => !ids.has(a.gid));
+  ok(extra.length === 0, `${k.name}: ${extra.length} artists not in the spec (${[...new Set(extra.map((a) => a.gid))].join(', ')})`);
+  if (k.styled) {
+    const looked = spec.panels.flatMap((p) => p.series).filter((s) => s.trace === k.styled.look);
+    ok(looked.length > 0, `${k.name}: nothing of the styled trace ${k.styled.look} drawn`);
+    for (const s of looked) {
+      const a = (byGid.get(s.id) ?? [])[0];
+      if (!a || s.kind === 'mesh') continue;
+      ok(hex(a.color) === '#12ab34', `${k.name} ${s.id}: the look's colour is not drawn`);
+      ok(a.alpha !== null && close(a.alpha, r4(s.look.alpha), 1e-9) && s.look.alpha <= 0.6 + 1e-12, `${k.name} ${s.id}: the opacity is not drawn (${a.alpha})`);
+      if (a.type === 'Line2D' && s.kind !== 'points') {
+        ok(close(a.lw, r4(3 * S.lf), 1e-9), `${k.name} ${s.id}: width ${a.lw}`);
+        ok(a.dash && a.dash.length === 4, `${k.name} ${s.id}: dash-dot not drawn (${JSON.stringify(a.dash)})`);
+        if (k.styled.squares) ok(a.marker === 's' && close(a.ms, r4(8 * S.k), 1e-9), `${k.name} ${s.id}: square markers of 4 not drawn`);
+      }
+    }
+  }
+  return n;
+}
+
+/** Every spec array named by `src` against the input's field (`field(name)`); returns how many matched. */
+export function checkSources(k, field) {
+  let arrays = 0;
+  let derived = 0;
+  for (const p of k.spec.panels)
+    for (const s of p.series) {
+      if (!s.src) {
+        if (s.kind !== 'text' && s.kind !== 'hline' && s.kind !== 'vline' && s.kind !== 'vspan' && s.kind !== 'hspan') derived++;
+        continue;
+      }
+      for (const [key, name] of Object.entries(s.src.fields)) {
+        const mine = at(s, key);
+        const from = field(name);
+        const want = s.src.idx ? s.src.idx.map((i) => from[i]) : Array.from(from);
+        if (sameArr(mine, want, `${k.name} ${s.id} (${s.trace}) ${key} from ${name}`, 0)) arrays++;
+      }
+      if (s.hist) {
+        const finite = s.hist.values.filter(Number.isFinite).length;
+        ok(s.height.reduce((a, b) => a + b, 0) === finite, `${k.name}: the bins hold ${finite} steps`);
+      }
+    }
+  return { arrays, derived };
+}

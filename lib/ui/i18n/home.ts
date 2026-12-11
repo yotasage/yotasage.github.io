@@ -71,6 +71,10 @@ export const en = {
   'home.tool.fft.category': 'Signal processing',
   'home.tool.fft.desc':
     'Analyze CSV, NumPy .npy, WAV, and SPICE .raw waveforms locally with SNDR, ENOB, SFDR, THD, Welch PSD, diagnostics, and Matplotlib-style PNG/SVG/PDF/TikZ exports.',
+  'home.tool.inl.title': 'INL & DNL analyser',
+  'home.tool.inl.category': 'Measurement',
+  'home.tool.inl.desc':
+    'Find the INL and DNL of a DAC from a multimeter log of its staircase: steps, levels and codes found for you, P and N of a differential output paired across meter clocks, with uncertainties.',
   'home.tool.plotter.title': 'Plotter & waveform viewer',
   'home.tool.plotter.category': 'Signal processing',
   'home.tool.plotter.desc':
@@ -91,6 +95,10 @@ export const en = {
   'home.tool.emsim.category': 'RF & Signal Integrity',
   'home.tool.emsim.desc':
     'Solve microstrip, stripline, coplanar, and differential-pair impedance with a 2D/3D field solver, interactive stackups, JLCPCB/KiCad presets, and via analysis.',
+  'home.tool.serial.title': 'Serial monitor',
+  'home.tool.serial.category': 'Electronics',
+  'home.tool.serial.desc':
+    'A Web Serial terminal and logger for Arduino, Pico and any USB serial port: regex loggers to CSV, live value tiles, filters, colour rules and macros, with simulated devices to try it without hardware.',
   'home.tool.pdf.title': 'PDF tools',
   'home.tool.pdf.category': 'Documents',
   'home.tool.pdf.desc':
@@ -167,10 +175,12 @@ export const en = {
   'home.tool.stimulus.tags': 'Multi-tone · PRBS · Ramps|Noise · Jitter|SPICE PWL · CSV|.npy · WAV',
   'home.tool.fft.tags': 'SNDR · ENOB · SFDR|CSV · .npy · WAV · SPICE|Welch · CZT|PNG · SVG · PDF · TikZ',
   'home.tool.plotter.tags': 'CSV · SPICE .raw · VCD|Cursors · Eye · Stats|Calculator · Dual-Y|SVG · PDF · TikZ · Python',
+  'home.tool.inl.tags': 'INL · DNL · LSB|DAC · staircase|HMC8012 logs|IEEE 1658 · 1241',
   'home.tool.resistor.tags': 'E3–E192|Colour bands|SMD · EIA-96|Combinations|Temp design',
   'home.tool.smith.tags': 'Z · Y · ZY grids|Drag & snap|Auto-solver|Freq sweep|SVG · TikZ · S1P',
   'home.tool.pcb.tags': 'Gerber · Excellon|KiCad · Altium|PADS · EAGLE|Realistic view|To KiCad',
   'home.tool.emsim.tags': '2D / 3D solver|Z0 · Zdiff · Zcm|JLCPCB · KiCad|Vias|Field plots',
+  'home.tool.serial.tags': 'Web Serial|Regex loggers · CSV|Value tiles|Filters · Colour rules|Macros · Simulated devices',
   'home.tool.viewer3d.tags': 'STEP · IGES|STL · 3MF · OBJ|glTF · FBX · USDZ|Section cut|Measure',
   'home.tool.qrcode.tags': 'Model 1 & 2|Micro QR · rMQR|Custom mask|PNG · SVG · PDF',
   'home.tool.qrreader.tags': 'Camera · PDF · paste|Micro QR · rMQR|Wi-Fi · eSIM|2FA · Payments|Raw hex',
@@ -262,6 +272,10 @@ export const nb: Record<keyof typeof en, string> = {
   'home.tool.fft.category': 'Signalbehandling',
   'home.tool.fft.desc':
     'Analyser CSV-, NumPy .npy-, WAV- og SPICE .raw-bølgeformer lokalt med SNDR, ENOB, SFDR, THD, Welch PSD, diagnostikk og Matplotlib-eksport til PNG/SVG/PDF/TikZ.',
+  'home.tool.inl.title': 'INL- og DNL-analyse',
+  'home.tool.inl.category': 'Måling',
+  'home.tool.inl.desc':
+    'Finn INL og DNL for en DAC fra en multimeterlogg av trappen: trinn, nivåer og koder finnes for deg, P og N i en differensiell utgang pares på tvers av målerklokker, med usikkerheter.',
   'home.tool.plotter.title': 'Plotter og bølgeformviser',
   'home.tool.plotter.category': 'Signalbehandling',
   'home.tool.plotter.desc':
@@ -282,6 +296,10 @@ export const nb: Record<keyof typeof en, string> = {
   'home.tool.emsim.category': 'RF og signalintegritet',
   'home.tool.emsim.desc':
     'Beregn impedans for PCB-baner og differensialpar med 2D/3D-feltløser, interaktive stackups, JLCPCB/KiCad-maler og via-analyse.',
+  'home.tool.serial.title': 'Seriellmonitor',
+  'home.tool.serial.category': 'Elektronikk',
+  'home.tool.serial.desc':
+    'En Web Serial-terminal og logger for Arduino, Pico og alle USB-serieporter: regex-loggere til CSV, verdifliser som oppdateres fortløpende, filtre, fargeregler og makroer, med simulerte enheter så du kan prøve uten maskinvare.',
   'home.tool.pdf.title': 'PDF-verktøy',
   'home.tool.pdf.category': 'Dokumenter',
   'home.tool.pdf.desc':
@@ -358,10 +376,12 @@ export const nb: Record<keyof typeof en, string> = {
   'home.tool.stimulus.tags': 'Flertone · PRBS · Ramper|Støy · Jitter|SPICE PWL · CSV|.npy · WAV',
   'home.tool.fft.tags': 'SNDR · ENOB · SFDR|CSV · .npy · WAV · SPICE|Welch · CZT|PNG · SVG · PDF · TikZ',
   'home.tool.plotter.tags': 'CSV · SPICE .raw · VCD|Markører · Øye · Statistikk|Kalkulator · Dobbel-Y|SVG · PDF · TikZ · Python',
+  'home.tool.inl.tags': 'INL · DNL · LSB|DAC · trapp|HMC8012-logger|IEEE 1658 · 1241',
   'home.tool.resistor.tags': 'E3–E192|Fargebånd|SMD · EIA-96|Kombinasjoner|Temperaturdesign',
   'home.tool.smith.tags': 'Z · Y · ZY-rutenett|Dra og fest|Autoløser|Frekvenssveip|SVG · TikZ · S1P',
   'home.tool.pcb.tags': 'Gerber · Excellon|KiCad · Altium|PADS · EAGLE|Realistisk visning|Til KiCad',
   'home.tool.emsim.tags': '2D / 3D-løser|Z0 · Zdiff · Zcm|JLCPCB · KiCad|Viaer|Feltplott',
+  'home.tool.serial.tags': 'Web Serial|Regex-loggere · CSV|Verdifliser|Filtre · Fargeregler|Makroer · Simulerte enheter',
   'home.tool.viewer3d.tags': 'STEP · IGES|STL · 3MF · OBJ|glTF · FBX · USDZ|Snittvisning|Måling',
   'home.tool.qrcode.tags': 'Modell 1 og 2|Micro QR · rMQR|Egen maske|PNG · SVG · PDF',
   'home.tool.qrreader.tags': 'Kamera · PDF · lim inn|Micro QR · rMQR|Wi-Fi · eSIM|2FA · Betaling|Rå hex',

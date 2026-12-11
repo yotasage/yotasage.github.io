@@ -1,0 +1,272 @@
+/* H2b: the headline strip's editors (components/Inl/HeadlineEdit.tsx, loaded on first use): Customize…, a tile's menu
+   and its Limit… form, each a box placed under the button that opened it, inside the studio shell. Studio tokens only. */
+.pop {
+  position: fixed;
+  z-index: 60;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 180px;
+  max-width: calc(100vw - 16px);
+  overflow: auto;
+  padding: var(--pl-space-2);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-pop);
+  background: var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-pop);
+  color: var(--pl-ink);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  overscroll-behavior: contain;
+}
+
+.wide {
+  width: 360px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pl-space-2);
+}
+
+.title {
+  margin: 0 0 var(--pl-space-2);
+  font-size: var(--pl-text-m);
+  font-weight: 600;
+  line-height: var(--pl-text-m-line);
+}
+
+.head .title {
+  margin: 0;
+}
+
+.presets {
+  margin: var(--pl-space-2) 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  margin: var(--pl-space-2) 0 var(--pl-space-1);
+  padding: 0;
+  color: var(--pl-ink-2);
+  font-weight: 600;
+}
+
+.radio,
+.tick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--pl-space-1);
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.radio input,
+.tick input {
+  margin: 0;
+  accent-color: var(--pl-accent);
+}
+
+.tick {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.away {
+  color: var(--pl-ink-2);
+  font-size: 11px;
+}
+
+.hint {
+  margin: 0 0 var(--pl-space-1);
+  color: var(--pl-ink-2);
+  font-size: 11px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fig {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  min-height: 28px;
+  padding: 1px 2px;
+  border-radius: var(--pl-radius-s);
+}
+
+.fig[data-on] {
+  background: var(--pl-well);
+}
+
+.fig[data-on] + .fig:not([data-on]) {
+  margin-top: var(--pl-space-2);
+}
+
+.fig[data-dragging] {
+  outline: 2px dashed var(--pl-accent);
+  outline-offset: -2px;
+}
+
+.handle,
+.handleGap {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 24px;
+}
+
+.handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink-2);
+  cursor: grab;
+  touch-action: none;
+}
+
+.handle svg {
+  fill: currentColor;
+}
+
+.unit {
+  flex: 0 0 auto;
+  height: 24px;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-canvas);
+  color: var(--pl-ink);
+  font: inherit;
+}
+
+.moves {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+}
+
+.small,
+.btn,
+.item {
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-canvas);
+  color: var(--pl-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.small {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  line-height: 1;
+}
+
+.small:disabled {
+  color: var(--pl-ink-3);
+  border-color: var(--pl-line);
+  cursor: default;
+}
+
+.btn {
+  min-height: 28px;
+  padding: 0 var(--pl-space-2);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-1);
+  margin-top: var(--pl-space-2);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  width: 100%;
+  min-height: 28px;
+  padding: 0 var(--pl-space-2);
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+
+.item:hover,
+.item:focus {
+  background: var(--pl-well-hover);
+}
+
+.item[aria-disabled='true'] {
+  color: var(--pl-ink-2);
+  cursor: default;
+  opacity: 0.75;
+}
+
+.check {
+  width: 10px;
+  color: var(--pl-accent);
+  font-size: 9px;
+}
+
+.sep {
+  height: 1px;
+  margin: var(--pl-space-1) 0;
+  background: var(--pl-line);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: var(--pl-space-2);
+}
+
+.field input {
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-canvas);
+  color: var(--pl-ink);
+  font: inherit;
+  font-family: var(--pl-mono);
+}
+
+.field input[aria-invalid] {
+  border-color: var(--pl-bad);
+}
+
+.bad {
+  margin: 0 0 var(--pl-space-1);
+  color: color-mix(in srgb, var(--pl-bad) 80%, var(--pl-ink));
+}
+
+.pop :focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+/* H2c: "Compare with" under the presets. */
+.compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  margin: var(--pl-space-2) 0;
+}
+
+.compare > .legend {
+  margin: 0;
+}

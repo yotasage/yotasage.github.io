@@ -49,9 +49,22 @@ cost about 45% less, before counting savings from fewer checks.
   the steps that need them.
 - **One agent at a time.** Do not run two agents side by side, not even a research agent beside a code agent: the
   owner often has other sessions open, and parallel agents use up the 5-hour limit too fast (2026-11-11, resistor
-  lookup). Pause the second one and resume it with `SendMessage` when the first is done.
-  Exception (owner, 2026-12-09): one research or documentation agent may run beside the code step agent, if it
-  only reads and writes its own notes file, runs no builds, browsers or harness UI, and commits only its own path.
+  lookup). Pause the second one and resume it with `SendMessage` when the first is done. **Exceptions:** the owner may
+  allow more for a build (the serial monitor: up to 3 at once, 2026-12-09); then follow the rules for parallel agents. And
+  (owner, 2026-12-09) one research or documentation agent may run beside the code step agent, if it only reads and
+  writes its own notes file, runs no builds, browsers or harness UI, and commits only its own path.
+- **Rules for parallel agents in one worktree** (learnt in the serial monitor's S4a, S4b and S2b, 2026-12-09):
+  - one shared lock folder (`.local/harness.lock`, taken with `mkdir` in a loop with a time limit) around every
+    `npm test`, `npm run verify`, build and harness browser run, each wrapped in `timeout` and released whatever the
+    exit code; never held while editing;
+  - a new test file is run on its own until it passes, and every timer it starts is cleared or `unref`'d: `npm test`
+    runs every agent's tests, and a half-written test that hung held the lock for half an hour, twice;
+  - each agent gets its own decision numbers and harness port; one agent owns the shared docs and commits itself, the
+    others leave their doc changes in a "For the coordinator to merge" section of their notes and the coordinator
+    commits them;
+  - an agent never stops another agent's processes; the coordinator asks the owner;
+  - timing tests fail under the load of three agents and other sessions: rerun them when the machine is quiet before
+    calling a step done.
 - **Split a step into engine and page** when it has both: an agent that writes framework-free code checked by tests
   alone (no dev server, no screenshots) stays smaller than one that also builds and looks at the page. In the
   resistor lookup the page steps still reached 215–285k tokens against briefs asking for 150–180k, so give a page

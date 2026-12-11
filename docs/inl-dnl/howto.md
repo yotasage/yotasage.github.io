@@ -1,0 +1,156 @@
+# INL & DNL analyser – how to use it
+
+The tool is at [/inl-dnl/main](https://yotasage.github.io/inl-dnl/main). It runs in your browser; the files you open
+never leave your device. This page is for a visitor: what the tool does, how to do the main tasks, and where its limits
+are. The plan and the build notes are in [plan.md](plan.md); the theory with its sources is on the page itself, in the
+**Theory** tab (the tabs **Analyser · Theory** in the middle of the title bar, also on a phone), and every claim it
+makes is listed in [claims.md](claims.md).
+
+## What it does
+
+You log a DAC's output with a multimeter while the DAC steps through its codes (a staircase). The tool finds the
+steps, the level of every code and the runs, and works out the INL and DNL with honest error bars. It can also pair the
+P and N outputs of a differential DAC, follow drift between runs, show the DAC's bit weights, and run ADC histogram and
+stepped tests.
+
+## Quick start
+
+1. Open the page and choose **Try an example**, or open your own logs: **File → Open files** (Ctrl+O), drop them on the
+   page, or paste the text (Ctrl+V). Rohde & Schwarz HMC8012 logs are read as they are; files that continue one
+   another are joined into one log.
+2. When two logs look like the P and N sides of one DAC, the tool suggests the pair. Accept it to see the differential
+   P − N; the meters' clocks are lined up for you. The Sweep tab then shows A − B reading by reading over the whole
+   time; click A, B or (A + B)/2 in its legend, or show them in the **Traces** tab, to see them too.
+3. Read the result in the **Results** rail on the right (largest |INL| and |DNL| with their codes and error bars,
+   missing codes, monotonic or not, offset and gain error, LSB) and on the charts in the middle: the strip above them
+   has Transfer, INL, DNL, the DNL histogram and, under **More ▾**, the rest.
+4. Click a code on a chart or on the Sweep to pick it; it is marked everywhere, and its row shows in the rail.
+5. A figure's name in the Results rail, and the small "i" beside it, open the **Theory** tab at the topic that explains
+   it. Escape, **← Back to the analyser**, the **Analyser** tab or the browser's Back brings you back to the analyser
+   exactly as you left it. A link to `#theory` (or to a topic, such as `#inl-theory-bits`) opens the tab.
+6. The **headline** above the chart shows the shown source's main figures in large type (DAC static: max |INL|, max
+   |DNL|, monotonic, missing codes, offset and gain error; an ADC log ADC static). Each is a pointer to its row in the
+   Results rail: click it to open the rail there, with the row flashed. A "—" says why that figure is not computed.
+   The headline button in the toolbar hides it and brings it back; on a phone, swipe the row for more.
+   **Customize…** at its end picks a preset or any figures, their order (drag or ↑ ↓) and units; the pin beside a
+   Results row adds or removes that figure; each tile's ⋮ changes its unit, moves or removes it, or sets a limit, and
+   the tile then says Pass or Fail (INL and DNL use the Inspector's limits; a value that only rounds onto its limit is
+   shown with the digits that decide it, as "0.4771 > 0.477 LSB"). Undo takes back each change, and the
+   headline is kept for your next visit and saved in a session file.
+   The **meter view** button (above Customize…) shows the figures across the whole stage in very large type, to read
+   from across the room; press it again or Escape for the chart. **Compare with** (in Customize… or a tile's ⋮) picks
+   another source of the same kind, and each figure then shows its difference to it ("Δ +0.012 LSB"; for max |INL|
+   and |DNL| the difference of the magnitudes). The "Δ B ✕" chip stops comparing; the comparison is saved in a session
+   file, not kept between visits.
+
+## Zooming and panning
+
+Every chart zooms and pans, the Sweep included (zooming in there shows finer data, down to single readings). Hold
+**Ctrl** and turn the wheel to zoom X about the pointer (Ctrl+Shift: Y); **Shift**+wheel pans X, **Alt**+wheel pans Y.
+A plain wheel leaves the chart alone. **Drag a box** to zoom to it: with the right button on every chart and with any
+tool, or with the left button in Select on every chart but the Sweep (there the plain drag chooses the range). Start
+the drag on an axis to zoom only that axis, drag across the transfer's two panels to zoom only X, and hold **Alt** to
+zoom out. A click still picks its code, and a left drag on an axis pans it. The tools at the right of the chart strip:
+Select (V), Pan (H) and Zoom box (Z; Alt+drag zooms out); Space held or the middle button pans from any tool. Fit (R or a double-click) shows everything,
+Y fits Y to what is in view, and the arrows (B, Shift+B) step back and forward through the views; + and - zoom about
+the middle. On the Sweep, Fit is the way back to the whole time. On a phone, two fingers pan and pinch, and the
+strip's buttons sit in a row under its tabs. Exported figures show the chart as you see it; the report always shows the whole chart.
+
+Every chart has a legend in a corner with little data. Click a name to hide or show that trace (a hidden one stays in
+the legend, faded), click its colour to pick another, and drag the legend where you like it. The **Traces** tab (the
+layers button in the toolbar opens it) does the same with an eye per trace, and puts the defaults back. Ctrl+Z undoes each change.
+A legend with many traces (many runs, say) keeps to half the chart and ends in "+ n more in Traces", which opens
+the Traces tab with all of them. The readout under the pointer steps below the legend rather than covering it.
+Hidden traces, colours and the legend's place are kept in this browser for each kind of chart, saved in a session file
+(with the zoom), and the settings link carries the hidden traces and colours.
+
+To change more than the colour, open the trace's properties: press a log's row in the **Data** tab, double-click a
+name in a legend, choose **More…** under a legend's colour picker, or the pen on a row of the **Traces** tab. The
+**Trace** section at the top of the **Inspector** then shows what that trace draws: its colour (a swatch, the colour
+picker or a typed hex code such as #ff00ff), line width and style, markers and their size, opacity, the name in the
+legend, whether this chart shows it, and **Reset this trace**. A log's trace is the log's look in every chart that draws
+it (the Sweep, the Logs comparison and Noise); opened from one of those charts you can choose **Only in this chart**
+instead. Each change is one step of Ctrl+Z; the looks are kept in this browser and saved in a session file (the
+settings link keeps only hidden traces and colours). On a phone the section opens in the Inspector sheet.
+
+You can write on the INL, DNL and Transfer charts and on the Sweep. **Notes ▾** in the toolbar holds three tools, also on keys. **T** (text) and a click place a note,
+**A** and a drag draw an arrow from its tail to its tip, and **M** and a click pin a marker to a code: it shows the
+code and its value and follows that code when a setting changes the values. A marker's label sits beside it on a
+dashed line; drag the label anywhere and the line turns solid, so you can tell a placed label from one put there
+for you. Click a note to select it: drag it, double-click
+to change its text, or use the small box under it for colour, size and Delete (or press Delete). Ctrl+Z undoes each
+step. Notes are saved in a session file and drawn in exported figures and in the report.
+
+## The panels and the toolbar
+
+The analyser is laid out like the site's plotter and FFT tool: data on the left, the chart in the middle, results and
+settings on the right, tables at the bottom.
+
+- **Toolbar** (the row under the title bar): File ▾ and Export ▾, then the view tools of the chart that shows, always in
+  the same place (Back and Forward, Select, Pan, Zoom box, Notes ▾, Fit, Traces and the chart's own export), then
+  "Showing" with the source, and at the right end Undo, Redo, help and the buttons that show or hide the two panels. On
+  a phone the view tools have a second line of their own.
+- **Left panel, tab Data**: Open files, Paste text and Try an example; the suggested pair with its clock chip; each log
+  with its files. With nothing open it also lists the logs you opened before ("Continue where you left off").
+  **Removing**: the trash button on a log, "Remove log" or "Remove file" in a ⋯ menu, or Delete on a selected row takes
+  a log or one file away. One Ctrl+Z (or Undo) brings it back exactly as it was, and the status line says so. Files
+  you open after removing every log are grouped as if the removed ones had never been open.
+- **Left panel, tab Traces**: the traces of the chart that shows. The eye hides or shows a trace (Alt-click shows only
+  that one, again shows them all); the pen opens its look in the Inspector. The toolbar's Traces button and the
+  legend's "+ n more" open this tab.
+- **Right panel, tab Results**: the rail of figures for the shown source and "What stands out".
+- **Right panel, tab Inspector**: the settings of what you pressed. A press on a log, the pair or a trace row opens
+  it here ("Log · A", "Pair · A − B", "Trace · INL"); its colour, line and markers, then the steps, levels and codes,
+  the line, the drift model and Advanced. × goes back to the analysis-wide settings.
+- **Phone**: the bar at the bottom opens Data, Results, Inspector and the tables as sheets.
+
+## Changing what the tool found
+
+Everything the tool picks on its own is a default you can change, with undo (Ctrl+Z) and a way back to "Automatic".
+
+- **Sweep tab**: choose the time range, leave out stretches, or let flagged readings back in.
+- **Inspector** (right; a press on a log or the pair opens it): the settings of each stage (steps, settling, levels,
+  runs, codes, the line), the ideal line (bits and full scale), INL and DNL limits, the drift model and linked logs, and
+  for an ADC log the test it holds.
+- **Dock** (bottom): the tables of visits, runs and codes, where you can leave out, split or merge a visit and choose
+  the runs that count, and the Notes tab with the warnings; "What stands out" in plain sentences is in the rail.
+
+## The numbers, in short
+
+- **Lines.** INL and DNL are measured against a straight line. The end-point line (through the first and last code) is
+  shown first, as datasheets do; the best-fit line is always in the table too. Offset and gain errors need the ideal
+  line: type the bits and full scale, or let the tool assume them from the data (it says so, and why).
+- **Error bars.** Each code's level pools every visit. The bars carry both the noise within a visit and how much the
+  levels moved between runs, which is usually the larger part. Another run makes them narrower.
+- **Drift.** Results are shown per run as well. If the runs disagree, try "normalised per run" or the drift model in
+  the Inspector, and look at the bit weights' change between runs.
+- **One code at a time.** Drift, Averaging and Auxiliary show one code; the line above the chart says which and why
+  (picked, the largest run-to-run spread, mid-scale). Change it there with ◀ ▶, by typing a code, or with Page Up and
+  Page Down on the chart; the button beside it goes back to the suggested code, and INL and DNL pick the same code.
+
+## Saving your work
+
+- **Export menu**: the tables as CSV or TSV, every chart as PNG, SVG or PDF, a one-page report (PDF or HTML) with each
+  file's SHA-256, the levels over time as a CSV the Plotter opens, and a Python script that recomputes the table.
+- **A figure for a paper**: on a chart's export button (or Export ▾), choose **Figure for publication…**. Pick a
+  journal's preset (IEEE one or two columns, ACS, Elsevier, Nature, a thesis page or a slide) or type your own size, text
+  size, line width and DPI; the preview shows the figure at its printed size. Save it as PNG, SVG or PDF, as a Python
+  (matplotlib) script that draws the same chart from its data, or all of them with the data as a ZIP; Copy Python puts
+  the script on the clipboard. The setup is the Plotter's too, and is kept in this browser; Reset goes back to the Default.
+- **Session file** and **settings link**: save everything to open later, or share the settings without the data.
+- The settings are kept in this browser, and "Continue where you left off" opens the last files again.
+
+## Limits
+
+- The tool reads the static levels a meter sees: a 1 s reading averages the DAC's noise, so glitches and settling are
+  not measured.
+- An ADC histogram test assumes the ADC is monotonic and has no hysteresis, as the standard does.
+- An ADC's gain error comes from a stepped test only: its line's span against 2^bits × the LSB snapped to a common full
+  scale within 0.5 % (as for a DAC); a histogram scales its levels by its own end transitions, so it cannot see one.
+- The DAC standard (IEEE 1658) could not be read for this tool; its words follow IEEE 1241 and TI's application note.
+- Not done yet: one P/N pair at a time; charts and tables in LSB only (not in V or % of full scale); the report is
+  one page, without the bit weights or the drift model; ADC results are in LSB, a gain error only from a stepped test
+  and an offset only from a sine histogram, and a stepped ADC test needs its input and its codes as two logs; notes only on the Transfer, INL, DNL,
+  histogram and Sweep charts; pinch zoom on touch screens is built but not yet checked by the tests.
+- The numbers are checked against an independent numpy computation and against synthetic logs with a known INL and
+  DNL. If something looks wrong, the **Report an issue** link at the bottom of the page is very welcome.

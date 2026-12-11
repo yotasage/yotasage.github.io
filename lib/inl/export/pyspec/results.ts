@@ -1,0 +1,158 @@
+/**
+ * P6a (D55): the result charts (lib/inl/chart/results.ts: the transfer with its residual, the INL, the DNL and the DNL
+ * histogram) as `PyFigure`s, from the same `ResultsInput` as their display list. The chart is built once for its
+ * traces (names, colours, drawn looks) and panels (the limits it draws, the view's when set); the series hold the
+ * input's own arrays (`src` names them), so the script plots the numbers, not the pixels. Left out as a figure leaves
+ * them: the hover line and the pointer's highlights; the pick stays as the chart draws it (a line in the accent).
+ */
+import { dnlBins, LIMIT_DASH, limitOf, range, residuals, resultsList, TICK_PX, type ResultsInput, type ResultsSeries } from '../../chart/results';
+import { breaksOf, frameOf, legendOf, notesOf, panelOf, pick, prefixed, SeriesSink, where, type PyExtras } from './common';
+import type { PyBand, PyBars, PyErrorbar, PyFigure, PyHline, PyLine, PyPanel, PyPoints, PyText, PyVline } from './types';
+
+const finite = Number.isFinite;
+const LABEL = 10.5;
+
+/** An array of a results input by the name a series' `src` gives (a field of `series`, or `residual`). */
+export function resultsField(input: ResultsInput, name: string): ArrayLike<number> {
+  if (name === 'residual') return residuals(input.series);
+  const v = (input.series as unknown as Record<string, unknown>)[name];
+  if (ArrayBuffer.isView(v) || Array.isArray(v)) return v as ArrayLike<number>;
+  throw new Error(`results field ${name} unknown`);
+}
+
+/** The ±guides and the typed limit of an INL or DNL chart as horizontal lines (the histogram's as vertical ones). */
+function guides(sink: SeriesSink, p: PyPanel, input: ResultsInput, vertical: boolean): void {
+  const th = input.theme;
+  const lim = limitOf(input.guides, input.kind);
+  const put = (trace: string, v: number, colour: string, width: number, dash: number[]) => {
+    const look = { colour, width, dash };
+    if (vertical) sink.add<PyVline>(p, trace, look, { kind: 'vline', x: [v, -v] });
+    else sink.add<PyHline>(p, trace, look, { kind: 'hline', y: [v, -v] });
+  };
+  if (input.guides.half) put('half', 0.5, th.ink2, 1, [4, 3]);
+  if (input.guides.one) put('one', 1, th.ink, 1, [7, 3]);
+  if (finite(lim)) put('limit', lim, th.excluded, 1.5, LIMIT_DASH);
+}
+
+const zeroLine = (sink: SeriesSink, p: PyPanel, input: ResultsInput, vertical = false) =>
+  vertical
+    ? sink.add<PyVline>(p, null, { colour: input.theme.axis, width: 1.5 }, { kind: 'vline', x: [0] })
+    : sink.add<PyHline>(p, null, { colour: input.theme.axis, width: 1.5 }, { kind: 'hline', y: [0] });
+
+function pickLine(sink: SeriesSink, p: PyPanel, input: ResultsInput): void {
+  if (input.pick !== null && finite(input.pick)) sink.add<PyVline>(p, null, { colour: input.theme.accent, width: 1.5 }, { kind: 'vline', x: [input.pick] });
+}
+
+/** The polynomial INL sampled over the measured codes in view (as the chart, at 400 steps). */
+function polyCurve(s: ResultsSeries, x0: number, x1: number, p: { coef: readonly number[]; centre: number; half: number }): { x: number[]; y: number[] } | null {
+  const [m0, m1] = range(s.codes);
+  const a = Math.max(m0, x0);
+  const b = Math.min(m1, x1);
+  if (!(b > a || m1 === m0)) return null;
+  const n = 400;
+  const x: number[] = [];
+  const y: number[] = [];
+  for (let i = 0; i <= n; i++) {
+    const code = a + ((b - a) * i) / n;
+    const u = (code - p.centre) / (p.half || 1);
+    let v = 0;
+    for (let q = p.coef.length - 1; q >= 0; q--) v = v * u + p.coef[q];
+    x.push(code);
+    y.push(v);
+  }
+  return { x, y };
+}
+
+/** A result chart (`input.kind`) as a figure. */
+export function resultsSpec(input: ResultsInput, extra: PyExtras = {}): PyFigure {
+  const chart = resultsList(input);
+  const { series: s, theme: th, colour: c, words: w } = input;
+  const sink = new SeriesSink(chart.traces, input.style);
+  const P = new Map(chart.panels.map((p) => [p.id, p]));
+  const main = P.get('main')!;
+  const panels: PyPanel[] = [];
+  const brk = breaksOf(s.breakBefore);
+
+  if (input.kind === 'transfer') {
+    const res = P.get('res')!;
+    const yl = prefixed(`${w.level} (V)`, main.y0, main.y1, main.h, TICK_PX);
+    const top = panelOf(main, null, yl.label, { yExp: yl.exp, xInteger: true });
+    const low = panelOf(res, w.code, w.residual, { xInteger: true });
+    panels.push(top, low);
+    sink.add<PyPoints>(top, 'level', { colour: c, marker: 'circle', markerSize: s.codes.length > 300 ? 2 : 3 }, { kind: 'points', x: pick(s.codes), y: pick(s.levels), src: { fields: { x: 'codes', y: 'levels' } } });
+    sink.add<PyLine>(top, 'line', { colour: th.ink2, width: 1, dash: [6, 3] }, { kind: 'line', x: [main.x0, main.x1], y: [s.offsetV + s.lsb * main.x0, s.offsetV + s.lsb * main.x1] });
+    pickLine(sink, top, input);
+    zeroLine(sink, low, input);
+    sink.add<PyLine>(low, 'residual', { colour: c, width: 1.25, marker: 'circle', markerSize: 2 }, { kind: 'line', x: pick(s.codes), y: Array.from(residuals(s)), breaks: brk, src: { fields: { x: 'codes', y: 'residual' } } });
+    pickLine(sink, low, input);
+  } else if (input.kind === 'inl') {
+    const p = panelOf(main, w.code, `${w.inl} (LSB)`, { xInteger: true });
+    panels.push(p);
+    sink.add<PyBand>(p, 'band', { colour: c, alpha: 0.18 }, { kind: 'band', x: pick(s.codes), y: pick(s.inl), err: pick(s.inlBar), breaks: brk, src: { fields: { x: 'codes', y: 'inl', err: 'inlBar' } } });
+    guides(sink, p, input, false);
+    zeroLine(sink, p, input);
+    if (input.compare) {
+      const o = input.compare.series;
+      sink.add<PyLine>(p, 'compare', { colour: th.ink2, width: 1.25, dash: [5, 3], alpha: 0.8 }, { kind: 'line', x: pick(o.codes), y: pick(o.inl), breaks: breaksOf(o.breakBefore) });
+    }
+    sink.add<PyLine>(p, 'inl', { colour: c, width: 1.5, marker: 'circle', markerSize: s.codes.length > 300 ? 1.5 : 2.5 }, { kind: 'line', x: pick(s.codes), y: pick(s.inl), breaks: brk, src: { fields: { x: 'codes', y: 'inl' } } });
+    (input.poly ?? []).forEach((q, j) => {
+      const curve = polyCurve(s, main.x0, main.x1, q);
+      if (curve) sink.add<PyLine>(p, `poly:${q.degree}`, { colour: j ? th.ink : th.ink2, width: 1.5, dash: q.degree === 2 ? [7, 3] : [2, 2] }, { kind: 'line', ...curve });
+    });
+    pickLine(sink, p, input);
+  } else if (input.kind === 'dnl') {
+    const p = panelOf(main, w.code, `${w.dnl} (LSB)`, { xInteger: true });
+    panels.push(p);
+    guides(sink, p, input, false);
+    const mc = s.majorCarry;
+    const dnlSrc = (idx: number[]) => ({ fields: { x: 'stepCode', height: 'dnl' }, idx });
+    const shown = where(s.dnl.length, (j) => finite(s.dnl[j]) && j !== mc && !s.stepGap[j]);
+    const faded = where(s.dnl.length, (j) => finite(s.dnl[j]) && j !== mc && !!s.stepGap[j]);
+    if (shown.length) sink.add<PyBars>(p, 'dnl', { colour: c, alpha: 0.85 }, { kind: 'bars', x: pick(s.stepCode, shown), height: pick(s.dnl, shown), width: 0.7, align: 'center', src: dnlSrc(shown) });
+    if (faded.length) sink.add<PyBars>(p, 'dnl', { colour: c, alpha: 0.35 }, { kind: 'bars', x: pick(s.stepCode, faded), height: pick(s.dnl, faded), width: 0.7, align: 'center', src: dnlSrc(faded) });
+    // Carry steps: a triangle under the top edge (over the bottom edge for a step up), the largest named.
+    const cm = input.carries ?? [];
+    if (cm.length) {
+      const fy = (px: number) => px / main.h;
+      const tri = cm.filter((m) => m.code >= main.x0 && m.code <= main.x1);
+      if (tri.length) sink.add<PyPoints>(p, 'carry', { colour: th.ink2, marker: 'triangle', markerSize: 3, alpha: 0.75 }, { kind: 'points', x: tri.map((m) => m.code), y: tri.map((m) => (m.dnl >= 0 ? fy(5) : 1 - fy(5))), yAxes: true });
+      const mcCode = mc >= 0 ? s.stepCode[mc] : NaN;
+      if (w.carry) for (const m of tri) {
+        if (!m.label || m.code === mcCode) continue;
+        const up = m.dnl >= 0;
+        sink.add<PyText>(p, 'carry', { colour: th.ink2 }, { kind: 'text', text: w.carry(m), x: m.code, y: up ? fy(11) : 1 - fy(11), frame: 'xdata', ha: 'center', va: up ? 'bottom' : 'top', size: 10, bold: true });
+      }
+    }
+    if (mc >= 0 && finite(s.dnl[mc])) {
+      sink.add<PyBars>(p, 'major', { colour: th.accent, alpha: 0.85 }, { kind: 'bars', x: [s.stepCode[mc]], height: [s.dnl[mc]], width: 0.7, align: 'center', src: { fields: { x: 'stepCode', height: 'dnl' }, idx: [mc] } });
+      const mark = cm.find((m) => m.code === s.stepCode[mc]);
+      const bit = mark && w.carry ? ` (${w.carry(mark)})` : '';
+      const right = s.stepCode[mc] > (main.x0 + main.x1) / 2;
+      const below = s.dnl[mc] < 0;
+      sink.add<PyText>(p, 'major', { colour: th.accent }, {
+        kind: 'text', text: `${w.majorCarry} ${s.stepPrev[mc]}→${s.stepCode[mc]}${bit}`, x: s.stepCode[mc] + (right ? -0.35 : 0.35), y: 0, frame: 'data',
+        dx: right ? -3 : 3, dy: below ? 4 : -4, ha: right ? 'right' : 'left', va: below ? 'bottom' : 'top', size: LABEL, bold: true,
+      });
+    }
+    zeroLine(sink, p, input);
+    const err = where(s.dnl.length, (j) => finite(s.dnl[j]) && finite(s.dnlBar[j]) && s.dnlBar[j] > 0);
+    if (err.length) sink.add<PyErrorbar>(p, 'bars', { colour: th.ink, width: 1 }, { kind: 'errorbar', x: pick(s.stepCode, err), y: pick(s.dnl, err), err: pick(s.dnlBar, err), cap: 4, src: { fields: { x: 'stepCode', y: 'dnl', err: 'dnlBar' }, idx: err } });
+    pickLine(sink, p, input);
+  } else {
+    const p = panelOf(main, `${w.dnlValue} (LSB)`, w.count);
+    panels.push(p);
+    const bins = dnlBins(s.dnl);
+    const edges = Array.from({ length: bins.counts.length + 1 }, (_, b) => bins.lo + b * bins.width);
+    const vals = where(s.dnl.length, (j) => finite(s.dnl[j]));
+    sink.add<PyBars>(p, 'bins', { colour: c, alpha: 0.85 }, {
+      kind: 'bars', x: edges.slice(0, -1), height: Array.from(bins.counts), width: bins.width, align: 'edge',
+      hist: { values: pick(s.dnl, vals), edges }, src: { fields: { 'hist.values': 'dnl' }, idx: vals },
+    });
+    guides(sink, p, input, true);
+    zeroLine(sink, p, input, true);
+  }
+  const legend = legendOf(panels, extra.legend, extra.noLegend);
+  return { kind: input.kind, width: input.width, height: input.height, tickSize: TICK_PX, labelSize: LABEL, frame: frameOf(th), panels, notes: notesOf(extra.notes, panels, extra.unit ?? 'LSB'), legend };
+}
+

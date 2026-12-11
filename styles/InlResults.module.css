@@ -1,0 +1,938 @@
+/* L8a: the INL & DNL analyser's results: the chart tabs and canvas below the overview (components/Inl/ResultCharts.tsx)
+   and the summary tiles (ResultTiles.tsx). Only --pl-* tokens (scripts/harness/plotter/check-tokens.mjs checks Inl*). */
+
+.charts {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  min-width: 0;
+  border-top: 1px solid var(--pl-line);
+}
+
+/* V1a (D27, D29): the stage's chart fills the stage below its tabs; the chart body is kept mounted, out of sight,
+   while the Sweep tab shows. */
+.charts[data-fill] {
+  flex: 1 1 auto;
+  min-height: 280px;
+}
+
+.chartBody {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.charts[data-fill] > .chartBody {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.charts[data-fill] > .chartBody > .chartBox {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 200px;
+}
+
+.chartBody[data-off] {
+  display: none;
+}
+
+/* V1b: the strip is one 32 px row (tabs, More ▾, Show ▾, the note in the free width, the export). V6a: where it does
+   not fit (below 1280 px, the phone) it wraps rather than scrolling off screen: the tabs scroll sideways in a row of
+   their own when wider than the strip, and the menus and view tools follow on the next row, every one in sight. */
+.chartBar {
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  /* V5b: 4 px between the items, so Notes ▾ fits the one row at 1280 px. */
+  gap: 2px var(--pl-space-1);
+  min-height: 32px;
+  padding: 0 var(--pl-space-3);
+  min-width: 0;
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+}
+
+.chartTabs {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  gap: var(--pl-space-1);
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.stripItem {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.showPop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  padding: var(--pl-space-2) var(--pl-space-3);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+  white-space: nowrap;
+}
+
+.sourceSwitch {
+  /* W1 (D57): after the view tools in the toolbar row; the first to give way, its name cut with an ellipsis. */
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0 var(--pl-space-1);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+  white-space: nowrap;
+}
+
+.sourceSwitch select {
+  flex: 0 1 auto;
+  min-width: 48px;
+  max-width: 220px;
+  text-overflow: ellipsis;
+}
+
+.chartTab {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 28px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+}
+
+.chartTab:hover {
+  background: var(--pl-well-hover);
+}
+
+/* P1 (D50): the chosen tab's border in the accent, so it is told from the others at ≥ 3:1, not by its hue alone. */
+.chartTab[aria-selected='true'] {
+  border-color: var(--pl-accent);
+  background: var(--pl-panel-raised);
+  color: var(--pl-accent);
+  font-weight: 600;
+}
+
+.chartTab:focus-visible,
+.chartBox:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+.chartField {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  min-width: 0;
+}
+
+.chartField select {
+  min-height: 24px;
+  max-width: 100%;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+}
+
+.chartNote {
+  flex: 1 1 0;
+  color: var(--pl-ink-3);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.chartBar > .chartField {
+  flex: 0 0 auto;
+}
+
+/* V6c: the head of Drift, Averaging and Auxiliary (components/Inl/CodeSelector.tsx), a 28 px row above the chart: its
+   title with the code selector in it; the reason shrinks to an ellipsis on a phone, the refusal of a typed code hangs
+   under the field without moving anything. */
+.codeHead {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  min-width: 0;
+  padding: 0 var(--pl-space-3);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink);
+}
+
+.codeLabel {
+  flex: 0 0 auto;
+  margin-right: 2px;
+  font-weight: 600;
+}
+
+.codeWhy {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0 var(--pl-space-2) 0 2px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.codeSuggest {
+  flex: 0 0 auto;
+}
+
+.codeStep,
+.codeSuggest {
+  min-height: 24px;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.codeStep {
+  flex: 0 0 auto;
+  min-width: 22px;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.codeStep:hover:not(:disabled),
+.codeSuggest:hover:not(:disabled) {
+  background: var(--pl-well-hover);
+}
+
+.codeStep:disabled,
+.codeSuggest:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.codeField {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 6ch;
+  min-height: 24px;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+  text-align: center;
+}
+
+.codeStep:focus-visible,
+.codeSuggest:focus-visible,
+.codeField:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.codeError {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: var(--pl-space-3);
+  z-index: 30;
+  max-width: min(320px, 80vw);
+  padding: 2px var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  white-space: normal;
+  box-shadow: var(--pl-shadow-hud);
+}
+
+/* W1 (D57): on a phone the strip is one line that scrolls sideways (the tabs, More ▾ and Show ▾); the view tools are
+   the toolbar's second line, and the note is hidden here, kept as the strip's accessible description. */
+@media (max-width: 767.98px) {
+  .chartBar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .chartTabs {
+    flex: 0 0 auto;
+    max-width: none;
+    overflow: visible;
+  }
+
+  .chartNote {
+    display: none;
+  }
+}
+
+@media (max-width: 559px) {
+  .sourceLabel {
+    display: none;
+  }
+
+  .sourceSwitch select {
+    max-width: 38vw;
+  }
+}
+
+.chartBox {
+  position: relative;
+  height: clamp(240px, 40vh, 520px);
+  min-width: 0;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.chartCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hover {
+  position: absolute;
+  top: var(--pl-space-1);
+  max-width: min(420px, 80%);
+  padding: 2px var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* ---- Summary tiles ---- */
+.summary {
+  padding: var(--pl-space-2) var(--pl-space-3) var(--pl-space-4);
+  border-top: 1px solid var(--pl-line);
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  transition: opacity var(--pl-dur) var(--pl-ease);
+}
+
+.groups[data-stale] {
+  opacity: 0.55;
+}
+
+.group {
+  min-width: 0;
+}
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-2);
+  margin: 0 0 var(--pl-space-1);
+  font-size: var(--pl-text-m);
+  font-weight: 600;
+}
+
+.groupNote {
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+  font-weight: 400;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: var(--pl-space-1);
+  margin: 0;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
+}
+
+.tile dt {
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.tileValue {
+  margin: 0;
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-m);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.tileSub {
+  margin: 0;
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+}
+
+.tile[data-k='dnl'],
+.tile[data-k='inl'] {
+  border-color: var(--pl-line-strong);
+}
+
+.tile[data-k='pick'] {
+  grid-column: 1 / -1;
+  border-color: var(--pl-accent);
+}
+
+.summaryNote {
+  margin: var(--pl-space-2) 0 0;
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+}
+
+/* ---- L13b: what stands out (the Notes tab) ---- */
+.hints {
+  margin: 0 0 var(--pl-space-3);
+}
+
+.hints h3 {
+  margin: 0 0 var(--pl-space-1);
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  color: var(--pl-ink);
+}
+
+.hints li {
+  margin-bottom: var(--pl-space-1);
+  overflow-wrap: anywhere;
+}
+
+.hintLink {
+  margin-left: var(--pl-space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pl-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.hintLink:focus-visible {
+  outline: 2px solid var(--pl-accent);
+  outline-offset: 1px;
+}
+
+/* ---- L11b: the ADC test (AdcBox.tsx); V1a: its tiles and notes in the Results rail (AdcTiles) ---- */
+.adcRail {
+  padding: var(--pl-space-2) var(--pl-space-3) var(--pl-space-3);
+  border-top: 1px solid var(--pl-line);
+}
+
+.adcRail .adcNotes {
+  padding-left: 1em;
+  padding-right: 0;
+}
+
+.adcMsg {
+  margin: var(--pl-space-2) var(--pl-space-3);
+}
+
+.adcNotes {
+  margin: var(--pl-space-2) 0 var(--pl-space-3);
+  padding: 0 var(--pl-space-3) 0 calc(var(--pl-space-3) + 1em);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+}
+
+.adcNotes li {
+  margin-bottom: var(--pl-space-1);
+  overflow-wrap: anywhere;
+}
+
+/* ---- V1c (D32): the Results rail (ResultsRail.tsx): a group per source, rows of label and value, the shown group
+   open and the others one line each ---- */
+.rail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rail > .summary {
+  border-top: 0;
+  padding-top: var(--pl-space-1);
+}
+
+.rail > .adcRail:first-child {
+  border-top: 0;
+}
+
+.busyNote {
+  margin: 0 0 var(--pl-space-1);
+  font-size: var(--pl-text-s);
+}
+
+.groupBody {
+  min-width: 0;
+}
+
+.groupNotes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-2);
+  margin: 0;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--pl-space-2);
+  align-items: baseline;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--pl-line);
+}
+
+/* H2a: the row a headline tile points at, flashed once when the tile is pressed (HeadlineStrip.tsx). */
+.row[data-flash] {
+  animation: rowFlash 1.4s ease-out;
+}
+
+@keyframes rowFlash {
+  0%,
+  35% {
+    background: var(--pl-accent-soft);
+    box-shadow: inset 3px 0 0 var(--pl-accent);
+  }
+  100% {
+    background: transparent;
+    box-shadow: inset 3px 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row[data-flash] {
+    animation: none;
+    background: var(--pl-accent-soft);
+    box-shadow: inset 3px 0 0 var(--pl-accent);
+  }
+}
+
+.rowLabel {
+  min-width: 0;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.rowValue {
+  margin: 0;
+  text-align: right;
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rowSub {
+  grid-column: 1 / -1;
+  margin: 0;
+  text-align: right;
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  overflow-wrap: anywhere;
+}
+
+.row[data-k='inl'] .rowValue,
+.row[data-k='dnl'] .rowValue,
+.row[data-k='max-inl'] .rowValue,
+.row[data-k='max-dnl'] .rowValue {
+  font-weight: 600;
+}
+
+/* Long values (monotonic with its codes, a range) wrap under the label rather than widen the rail. */
+.row[data-k='mono'] .rowValue,
+.row[data-k='range'] .rowValue,
+.row[data-k='input'] .rowValue,
+.row[data-k='overdrive'] .rowValue {
+  white-space: normal;
+}
+
+.go {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.go:hover {
+  color: var(--pl-accent);
+  text-decoration: underline;
+}
+
+.go:focus-visible,
+.fold:focus-visible,
+.info:focus-visible,
+.railWarns:focus-visible,
+.more > summary:focus-visible {
+  outline: 2px solid var(--pl-accent);
+  outline-offset: 1px;
+}
+
+.info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-left: var(--pl-space-1);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: 50%;
+  color: var(--pl-ink-3);
+  font-size: 10px;
+  font-style: italic;
+  line-height: 1;
+  text-decoration: none;
+  vertical-align: 1px;
+}
+
+.info:hover {
+  color: var(--pl-accent);
+  border-color: var(--pl-accent);
+}
+
+.pick {
+  margin: var(--pl-space-2) 0 0;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-accent);
+  border-radius: var(--pl-radius-s);
+}
+
+.pick .row {
+  grid-template-columns: minmax(0, 1fr);
+  border-bottom: 0;
+}
+
+.pick .rowValue {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rail .hints {
+  margin: var(--pl-space-2) 0 0;
+  font-size: var(--pl-text-s);
+}
+
+.rail .hints ul {
+  margin: 0;
+  padding-left: 1.1em;
+}
+
+.more {
+  margin: var(--pl-space-1) 0 0;
+}
+
+.more > summary {
+  padding: 2px 0;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  width: 100%;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fold:hover {
+  color: var(--pl-ink);
+}
+
+.foldText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fold .dot {
+  flex: 0 0 auto;
+}
+
+.group:not([data-shown]) > .groupHead,
+.adcRail:not([data-shown]) > .groupHead {
+  margin: 0;
+}
+
+.adcRail:not([data-shown]) {
+  padding-top: var(--pl-space-1);
+  padding-bottom: var(--pl-space-1);
+}
+
+.railWarns {
+  margin-left: auto;
+  padding: 1px var(--pl-space-2);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: 999px;
+  background: var(--pl-panel);
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+}
+
+.railWarns:hover {
+  color: var(--pl-ink);
+}
+
+/* V4b-1: the view's tools (ViewTools.tsx); W1 (D57): in the toolbar row, drawn with PlotterToolbar.module.css's
+   group, btn and on, so the wrapper adds no box of its own; the radio group keeps the group's 1 px between buttons. */
+.viewTools {
+  display: contents;
+}
+
+.viewRadios {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 1px;
+}
+
+/* The trace rows' small buttons (TracesRows.tsx). */
+.viewBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* V5b: 22 px (24 before), so Notes ▾ fits the one-row strip at 1280 px. */
+  width: 22px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink-2);
+  cursor: pointer;
+}
+
+.viewBtn:hover:not(:disabled) {
+  background: var(--pl-well-hover);
+}
+
+/* P1 (D50): checked as a pressed toggle (InlShell's .toggle): the accent on its tint with an accent border. */
+.viewBtn[aria-checked='true'] {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent-soft);
+  color: var(--pl-accent);
+}
+
+.viewBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.viewBtn:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+/* V4b-2: the legend's colour popover (placed over the entry, beside the chart box) and Traces ▾. */
+.legendPop {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  width: 14rem;
+}
+
+.legendPop > .looksBtn {
+  flex: 0 0 auto;
+}
+
+/* W5b (D60): the left panel's Traces tab (TracesRows.tsx), its rows the plotter's (Plotter.module.css). */
+.tracesTab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  padding: var(--pl-space-2) var(--pl-space-3);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-2);
+}
+
+.traceSample {
+  flex: 0 0 auto;
+}
+
+.tracesTab [data-hidden] > span {
+  color: var(--pl-ink-3);
+}
+
+.tracesFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-2);
+  padding-top: var(--pl-space-2);
+  border-top: 1px solid var(--pl-line);
+}
+
+.tracesHelp {
+  margin: 0;
+  max-width: 22rem;
+  white-space: normal;
+  color: var(--pl-ink-2);
+}
+
+.looksBtn {
+  min-height: 28px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.looksBtn:hover:not(:disabled) {
+  background: var(--pl-well-hover);
+}
+
+.looksBtn:disabled {
+  color: var(--pl-ink-3);
+  cursor: default;
+}
+
+/* V5b: the inline note editor over the chart, the selected note's popover beside it and the line naming the orphaned
+   markers. */
+
+.noteEditor {
+  position: fixed;
+  z-index: 61;
+  box-sizing: border-box;
+  width: 14rem;
+  min-height: 28px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-accent);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  box-shadow: var(--pl-shadow-hud);
+}
+
+.noteEditor:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.notePop {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1);
+  max-width: 19rem;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  box-shadow: var(--pl-shadow-hud);
+}
+
+.notePopName {
+  flex-basis: 100%;
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
+.notePop select {
+  min-height: 28px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
+  color: var(--pl-ink);
+  font: inherit;
+}
+
+.noteOrphans {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  padding: 2px var(--pl-space-2);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+}
+
+/* V6b: a strip menu that is on (More ▾ with its chart shown, Traces ▾ with a look changed, Notes ▾ with a note tool)
+   keeps the plotter's tint and border but writes in the accent: the plotter's white accent ink on the light tint could
+   not be read in the Light theme. Doubled class to win over the plotter's `.on:hover:not(:disabled)`. */
+.menuOn.menuOn,
+.menuOn.menuOn:hover:not(:disabled) {
+  color: var(--pl-accent);
+}

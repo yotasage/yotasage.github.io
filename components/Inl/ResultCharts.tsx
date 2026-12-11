@@ -1,0 +1,446 @@
+/**
+ * L8a: the result charts below the overview (design.md "Charts"): tabs Transfer, INL, DNL and DNL histogram over one
+ * source (the pair's differential, P or N, or a log), the ±0.5 and ±1 LSB guides as toggles. Each chart is a display
+ * list of lib/inl/chart/results.ts drawn by the plotter's canvas writer (L9 exports the same list). The pointer reads
+ * code, level, INL and DNL with their bars; a click picks the code (L7b's pick, marked on every chart and table);
+ * with the chart focused, ←/→ step the code, Home and End go to the ends. The wrapper carries `data-*` for the harness.
+ * V1a (D29): the stage's one chart at full height; the Sweep tab (InlTool's, `sweep`) is first in the tab list, and
+ * while it shows only the tabs stay and the chart is kept mounted out of sight.
+ * V1b: one 32 px strip: Sweep, Transfer, INL, DNL, DNL histogram, the extra chart chosen last, More ▾ (the other
+ * extras), Show ▾ (the check boxes), the note in the free width and the figure export; the source is the toolbar's.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { drawDisplayList } from '../../lib/plotter/scene/canvas';
+import { binAt, codeAt, limitOf, padded, range, resultsLayout, resultsList, resultsSeries, RESULTS_KINDS, type ResultsKind, type ResultsLayout } from '../../lib/inl/chart/results';
+import { ARCH_KINDS, COMPARE_KINDS, DRIFT_KINDS, type ArchKind, type CompareKind, type DriftKind } from '../../lib/inl/chart/kinds';
+import { carryMarks, polyOverlays } from '../../lib/inl/chart/archMarks';
+import { pctText, weightName } from '../../lib/inl/hintWords';
+import { onChartRequest } from './chartLink';
+import { boolPref, pickPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
+import { useI18n } from '../../lib/ui/i18n';
+import type MoreChartComponent from './MoreChart';
+import type { MoreInfo } from './MoreChart';
+import { part, PartLoading, usePart } from './lazyPart';
+import CodeSelector, { stepCode } from './CodeSelector';
+import { linksOf } from './links';
+import { logName } from './LogsPanel';
+import { signed, voltText } from './format';
+import { chartTheme, type LaneMeta } from './overviewLanes';
+import { CHART_SIZE, figureTitle, setFigure } from './figureRegistry';
+import { notesFor } from './plotNotes';
+import type { ChartTheme } from '../../lib/inl/chart/theme';
+import type { FigureSize } from '../../lib/inl/export/figures';
+import { chartKey } from '../../lib/inl/plot/view';
+import { viewDomain } from '../../lib/inl/plot/frame';
+import { usePlotView } from './usePlotView';
+import { useChartLegend } from './useChartLegend';
+import { resultsMarkers, resultsUnit, useChartNotes } from './useChartNotes';
+import { hideTraces, useKindLook } from './plotLooks';
+import { MoreMenu, ShowMenu, SweepShow, type ExtraChart } from './ChartStrip';
+import { PAIR_SOURCE, type ResultSource } from './resultSources';
+import type { InlSession } from './useInlSession';
+import { barTitle } from './ResultTiles';
+import { limitsOf } from './stageEdit';
+import type { InlPick } from './warnings';
+import rs from '../../styles/InlResults.module.css';
+import { useDsTheme } from './useDsTheme';
+
+// V6d: the More ▾ charts load on first use. With "module": "node16" TypeScript wants a file extension in import(),
+// which Turbopack does not resolve (CLAUDE.md).
+// @ts-expect-error TS2835, see above.
+const MORE = part('more', () => import('./MoreChart') as Promise<{ default: typeof MoreChartComponent }>);
+
+export interface ChartsProps {
+  sources: readonly ResultSource[];
+  source: ResultSource | null;
+  interval: '95' | 'u';
+  pick: InlPick | null;
+  onPick(p: Omit<InlPick, 'seq'>): void;
+  /** L8b: the session and the lanes' clocks (Drift reads the visits on the overview's clock). */
+  x: InlSession;
+  metas: readonly LaneMeta[];
+  /** V1a: the stage's Sweep tab (first in the tab list), whether it is shown, and leaving it for a chart. */
+  sweep?: { on: boolean; tab: ReactNode; onLeave(): void };
+}
+
+export default function ResultCharts({ sources, source, interval, pick, onPick, x, metas, sweep }: ChartsProps) {
+  const { t } = useI18n();
+  const sweepOn = !!sweep?.on;
+  const leaveRef = useRef(sweep?.onLeave);
+  leaveRef.current = sweep?.onLeave;
+  const dsTheme = useDsTheme();
+  const [chosenKind, setKind] = useState<ResultsKind | CompareKind | ArchKind | DriftKind>('inl');
+  // V1b: the extra chart chosen last from More ▾ stays a tab beside the primary ones.
+  const [lastExtra, setLastExtra] = useState<string | null>(null);
+  // L13b: the Bits tab's change view and the INL chart's polynomial overlay.
+  const [change, setChange] = useState(false);
+  const [poly, setPoly] = useState(false);
+  // L12b: the INL after (or, with the drift model shown, before) the drift correction as a faint comparison.
+  const [beforeAfter, setBeforeAfter] = useState(false);
+  useEffect(() => onChartRequest((g) => {
+    const k = g.chart;
+    if (k === 'adc-hist' || k === 'adc-trans') return;
+    if (k === 'bits') setChange(!!g.change);
+    if (g.poly) setPoly(true);
+    setKind(k);
+    // V1c: an extra chart asked for (Runs, Noise, Pair, Bits …) becomes the strip's sixth tab.
+    if (!(RESULTS_KINDS as readonly string[]).includes(k)) setLastExtra(k);
+    leaveRef.current?.();
+    document.querySelector('[data-testid=inl-charts]')?.scrollIntoView({ block: 'nearest' });
+  }), []);
+  const [half, setHalf] = useState(false);
+  const [one, setOne] = useState(false);
+  const [diffView, setDiffView] = useState(false);
+  const [side, setSide] = useState(false);
+  // L10: the chart tab and the guides kept per browser (lib/inl/memory/prefs.ts); first run only reads.
+  const viewRead = useRef(false);
+  useEffect(() => {
+    const v = viewPrefs();
+    const k = pickPref(v.chart, [...RESULTS_KINDS, ...COMPARE_KINDS, ...ARCH_KINDS, ...DRIFT_KINDS] as const);
+    if (k) setKind(k);
+    if (boolPref(v.half) !== null) setHalf(v.half as boolean);
+    if (boolPref(v.one) !== null) setOne(v.one as boolean);
+  }, []);
+  useEffect(() => {
+    if (!viewRead.current) {
+      viewRead.current = true;
+      return;
+    }
+    setViewPref('chart', chosenKind);
+  }, [chosenKind]);
+  const keepGuide = (field: 'half' | 'one', on: boolean) => {
+    (field === 'half' ? setHalf : setOne)(on);
+    setViewPref(field, on);
+  };
+  // L8c: the typed limits (undoable stage settings) are drawn with the guides.
+  const limits = limitsOf(x.edit.stages);
+  const guidesMemo = useMemo(() => ({ half, one, inlLimit: limits.inl, dnlLimit: limits.dnl }), [half, one, limits.inl, limits.dnl]);
+  // L8b: the comparison tabs a source offers (Runs with per-run results, Logs with any, Pair with an accepted pair).
+  const offered = useMemo(() => COMPARE_KINDS.filter((k) => (k === 'runs' || k === 'updown' ? !!source?.lin : k === 'pair' ? sources.some((q) => q.id === PAIR_SOURCE && q.pairLin) : sources.length > 0)), [sources, source]);
+  // L13b: Bits with bit weights, Averaging with Allan curves.
+  const archOffered = useMemo(() => ARCH_KINDS.filter((k) => (k === 'bits' ? !!source?.bw?.combined : !!source?.arch?.allan?.codes.length)), [source]);
+  const isCompare = (COMPARE_KINDS as readonly string[]).includes(chosenKind);
+  const isArch = (ARCH_KINDS as readonly string[]).includes(chosenKind);
+  // L12b: Drift model with a drift model, Auxiliary with an auxiliary fit.
+  const driftOffered = useMemo(() => DRIFT_KINDS.filter((k) => (k === 'model' ? !!source?.drift : !!source?.aux?.codes.some((c) => c.points.length))), [source]);
+  const isDrift = (DRIFT_KINDS as readonly string[]).includes(chosenKind);
+  const kind: ResultsKind | CompareKind | ArchKind | DriftKind = (isCompare && !offered.includes(chosenKind as CompareKind)) || (isArch && !archOffered.includes(chosenKind as ArchKind)) || (isDrift && !driftOffered.includes(chosenKind as DriftKind)) ? 'inl' : chosenKind;
+  const driftKind = (DRIFT_KINDS as readonly string[]).includes(kind) ? (kind as DriftKind) : null;
+  const auxId = source ? linksOf(x.edit.links, source.id).auxiliary : null;
+  const auxLog = auxId ? x.logs?.logs.find((l) => l.id === auxId) : undefined;
+  const auxName = auxLog ? logName(x.edit, auxLog) : t('inl.aux.value');
+  const compare = useMemo(() => {
+    if (!source?.other || !(source.driftShown || beforeAfter)) return null;
+    const cs = resultsSeries(source.other, interval);
+    return cs ? { series: cs, label: t(source.driftShown ? 'inl.drift.pooledLabel' : 'inl.drift.correctedLabel') } : null;
+  }, [source, beforeAfter, interval, t]);
+  const compareKind = (COMPARE_KINDS as readonly string[]).includes(kind) ? (kind as CompareKind) : null;
+  const archKind = (ARCH_KINDS as readonly string[]).includes(kind) ? (kind as ArchKind) : null;
+  // V6d: the More ▾ chart shown, from its part (MoreChart.tsx), and the note and one-code choice it hands back.
+  const moreOn = !!(compareKind || archKind || driftKind);
+  const more = usePart(MORE, moreOn);
+  const [moreInfo, setMoreInfo] = useState<MoreInfo | null>(null);
+  const info = moreOn && moreInfo?.kind === kind ? moreInfo : null;
+  const carries = useMemo(() => carryMarks(source?.arch?.carries), [source]);
+  const polyFits = source?.arch?.poly.fits ?? [];
+  const overlays = useMemo(() => (poly ? polyOverlays(source?.arch?.poly, [2, 3], (n, e) => t('inl.arch.polyLabel', { n: t(`inl.arch.order${n}`), pct: pctText(e) })) : []), [poly, source, t]);
+  const [hover, setHover] = useState<{ x: number; y: number; code: number | null; bin: number } | null>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const wrap = useRef<HTMLDivElement | null>(null);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  const layoutRef = useRef<ResultsLayout | null>(null);
+  const down = useRef<{ x: number; y: number } | null>(null);
+  const series = useMemo(() => (source ? resultsSeries(source.table, interval) : null), [source, interval]);
+  const rkind = (compareKind || archKind || driftKind ? 'inl' : kind) as ResultsKind;
+  const sorted = useMemo(() => (series ? Array.from(new Set(rkind === 'dnl' ? series.stepCode : series.codes)).sort((a, b) => a - b) : []), [series, rkind]);
+  const pickCode = pick?.code ?? null;
+  // V4b-1: the view of the results chart shown (the comparison, architecture and drift boxes have their own).
+  // V4b-2: its legend and looks; the looks of the kind shown, for Show ▾'s guides (one state with the legend).
+  const lg = useChartLegend({ key: chartKey(rkind, source?.id ?? ''), kind: rkind, wrap });
+  // V5b: its notes (text, arrows, markers on its codes), drawn between the chart and the legend; P2: their code loads on
+  // first use, their overlay is kept (quiet) while a More ▾ chart is shown.
+  const nt = useChartNotes({ key: chartKey(rkind, source?.id ?? ''), wrap, markers: resultsMarkers(rkind), legendSkip: lg.skip, quiet: !!(compareKind || archKind || driftKind) });
+  const pv = usePlotView({ key: chartKey(rkind, source?.id ?? ''), wrap, skip: (px, py) => lg.skip(px, py) || nt.skip(px, py) });
+  const view = pv.view;
+  const shownStyle = useKindLook(kind).style;
+
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const measure = () => setSize({ w: Math.floor(el.clientWidth), h: Math.floor(el.clientHeight) });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+    // The box exists once there is something to show, and is replaced while a comparison tab is shown.
+  }, [!!series, !!compareKind, !!archKind, !!driftKind]);
+
+  const hoverCode = hover?.code ?? null;
+  useEffect(() => {
+    const el = wrap.current;
+    const cv = canvas.current;
+    if (!el || !cv || !series || compareKind || archKind || driftKind || size.w < 40 || size.h < 40) return;
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(size.w * dpr);
+    cv.height = Math.round(size.h * dpr);
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    const guides = guidesMemo;
+    const L = resultsLayout(rkind, size.w, size.h, series, guides, view);
+    const cmpIn = rkind === 'inl' ? compare : null;
+    if (cmpIn && !viewDomain(view, 'main', 'y')) {
+      // The comparison INL inside the plot too.
+      const [lo, hi] = range(cmpIn.series.inl);
+      if (lo < L.y0 || hi > L.y1) [L.y0, L.y1] = padded(Math.min(lo, L.y0), Math.max(hi, L.y1), 0.01);
+    }
+    layoutRef.current = L;
+    const words = {
+      code: t('inl.res.code'), level: t('inl.res.level'), residual: t('inl.res.residual'), inl: 'INL', dnl: 'DNL', dnlValue: 'DNL', count: t('inl.res.count'),
+      line: t('inl.res.against', { line: t(`inl.line.${series.line}`) }), majorCarry: t('inl.res.majorCarry'),
+      carry: (m: { kind: string; index: number }) => weightName(t, m.kind === 'segment' ? 'segment' : 'bit', m.index),
+    };
+    const marks = rkind === 'dnl' ? carries : undefined;
+    // Every INL series here is against the chosen line: series and the polynomial fits (polyInl) use table.chosen,
+    // the faint comparison (pooled or drift-corrected) its own table's chosen line, computed with the same settings.
+    const curves = rkind === 'inl' ? overlays : undefined;
+    const th = chartTheme(el);
+    const { style, names } = lg;
+    const c = resultsList({ width: size.w, height: size.h, kind: rkind, series, theme: th, colour: source?.colour ?? '#0072B2', guides, pick: pickCode, hover: hoverCode, words, carries: marks, poly: curves, compare: cmpIn, view, style, names }, L);
+    pv.drawn(c.panels, c.list.items);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colour = source?.colour ?? '#0072B2';
+    const nd = { th, results: { kind: rkind, series, colour, style, compare: cmpIn }, traces: c.traces, style, unit: resultsUnit(rkind) };
+    drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ ...nd, panels: c.panels }), ...lg.draw(c, c.list.items, th)] });
+    const d = el.dataset;
+    // Written with the drawing, not in the render: the line kind and the range describe the same frame.
+    d.line = series.line;
+    d.marks = String(c.marks);
+    d.gaps = String(c.gaps);
+    d.limit = String(limitOf(guides, rkind));
+    d.items = String(c.list.items.length);
+    d.plotX = String(L.plotX);
+    d.plotW = String(L.plotW);
+    d.x0 = String(L.x0);
+    d.x1 = String(L.x1);
+    d.y0 = String(L.y0);
+    d.y1 = String(L.y1);
+    d.lsbTicks = c.lsbTicks.join('|');
+    d.carries = String(c.carries);
+    d.carryLabels = c.carryLabels.join('|');
+    d.polys = String(c.polys);
+    d.compared = String(c.compared);
+    d.driftShown = String(!!source?.driftShown);
+    // L9a: the same chart for an export, at the print size and without pick or hover.
+    // P6c-2: the same input for the Python figure, with the notes and the legend's place.
+    const ri = (pt: ChartTheme, sz: FigureSize) => ({ width: sz.width, height: sz.height, kind: rkind, series, theme: pt, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves, compare: cmpIn, view, style, names });
+    setFigure('chart', {
+      name: `${source?.name ?? 'inl'} ${rkind}`,
+      title: figureTitle(source?.name, t(`inl.res.tab.${rkind}`)),
+      size: CHART_SIZE,
+      build: (pt, sz) => {
+        const f = resultsList(ri(pt, sz));
+        return lg.figure({ ...f, list: nt.figure(f.list, { ...nd, th: pt, panels: f.panels }) }, pt);
+      },
+      py: (pt, sz) => [{ family: 'results', input: ri(pt, sz) }, { notes: notesFor(chartKey(rkind, source?.id ?? '')), legend: lg.place, unit: nd.unit }],
+    });
+  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, carries, overlays, compare, dsTheme, view, lg.draw, lg.figure, lg.style, lg.names, nt.draw, nt.figure]);
+  useEffect(() => () => setFigure('chart', null), []);
+
+  // V1a: before the first result the strip holds the Sweep tab alone.
+  if (!source || !series) {
+    return sweep ? (
+      <section className={rs.charts} data-testid="inl-charts" aria-label={t('inl.res.title')}>
+        <div className={rs.chartBar}>
+          <div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>{sweep.tab}</div>
+          <SweepShow />
+        </div>
+      </section>
+    ) : null;
+  }
+  const choose = (k: typeof chosenKind) => {
+    setKind(k);
+    if (!(RESULTS_KINDS as readonly string[]).includes(k)) setLastExtra(k);
+    if (sweepOn) {
+      sweep?.onLeave();
+      setViewPref('chart', k);
+    }
+  };
+  const at = (e: { clientX: number; clientY: number }) => {
+    const r = wrap.current!.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const pickCodeAt = (code: number | null) => {
+    if (code !== null) onPick({ log: source.log, code, visitMs: null, run: null });
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const p = at(e);
+    const L = layoutRef.current;
+    if (!L) return;
+    const inside = p.x >= L.plotX && p.x <= L.plotX + L.plotW;
+    setHover(inside ? { ...p, code: codeAt(L, series, p.x), bin: binAt(L, p.x) } : null);
+  };
+  const onUp = (e: React.PointerEvent) => {
+    const p = at(e);
+    const d = down.current;
+    down.current = null;
+    const L = layoutRef.current;
+    if (!d || !L || Math.hypot(p.x - d.x, p.y - d.y) > 4) return;
+    if (L.kind === 'hist') {
+      // The step of the clicked bin with the largest |DNL|.
+      const b = binAt(L, p.x);
+      let best = -1;
+      for (let j = 0; j < series.dnl.length; j++) {
+        const v = series.dnl[j];
+        if (Number.isFinite(v) && Math.floor((v - L.binLo) / L.binW) === b && (best < 0 || Math.abs(v) > Math.abs(series.dnl[best]))) best = j;
+      }
+      if (best >= 0) pickCodeAt(series.stepCode[best]);
+    } else pickCodeAt(codeAt(L, series, p.x));
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (!sorted.length) return;
+    const i = pickCode === null ? -1 : sorted.indexOf(pickCode);
+    let next: number | null = null;
+    if (e.key === 'ArrowRight') next = sorted[i < 0 ? 0 : Math.min(sorted.length - 1, i + 1)];
+    else if (e.key === 'ArrowLeft') next = sorted[i < 0 ? sorted.length - 1 : Math.max(0, i - 1)];
+    else if (e.key === 'Home') next = sorted[0];
+    else if (e.key === 'End') next = sorted[sorted.length - 1];
+    if (next === null) return;
+    e.preventDefault();
+    pickCodeAt(next);
+  };
+
+  // The readout: code, level, INL and the DNL of the step into the code, with their bars.
+  let readout: React.ReactNode = null;
+  let readData: Record<string, string> = {};
+  if (hover && kind === 'hist' && hover.bin >= 0 && layoutRef.current) {
+    const L = layoutRef.current;
+    readout = t('inl.res.binRead', { a: signed(L.binLo + hover.bin * L.binW, 3), b: signed(L.binLo + (hover.bin + 1) * L.binW, 3), n: L.counts[hover.bin] });
+    readData = { 'data-bin': String(hover.bin), 'data-count': String(L.counts[hover.bin]) };
+  } else if (hover && hover.code !== null) {
+    const li = series.codes.indexOf(hover.code);
+    const si = series.stepCode.indexOf(hover.code);
+    const parts = [t('inl.pick.code', { c: hover.code })];
+    if (li >= 0) {
+      parts.push(voltText(series.levels[li], 7));
+      parts.push(`INL ${signed(series.inl[li], 4)} ± ${series.inlBar[li].toFixed(4)}`);
+    }
+    if (si >= 0) parts.push(`DNL ${series.stepPrev[si]}→${hover.code} ${signed(series.dnl[si], 4)} ± ${series.dnlBar[si].toFixed(4)}`);
+    readout = `${parts.join(' · ')} LSB`;
+    // L13b: a major carry's bit and what the bit weights predict for it.
+    const cm = kind === 'dnl' ? carries.find((m) => m.code === hover.code) : undefined;
+    if (cm) readout += ` · ${t('inl.arch.carryRead', { bit: weightName(t, cm.kind === 'segment' ? 'segment' : 'bit', cm.index), p: `${signed(cm.predicted, 4)} LSB` })}`;
+    readData = { 'data-code': String(hover.code), 'data-inl': li >= 0 ? String(series.inl[li]) : '', 'data-dnl': si >= 0 ? String(series.dnl[si]) : '' };
+  }
+  const tip = (() => {
+    const li = pickCode === null ? -1 : series.codes.indexOf(pickCode);
+    return li >= 0 ? barTitle(t, source.table.chosen?.inlK[li] ?? 2, source.table.chosen?.inlU[li] ?? 0, interval) : undefined;
+  })();
+
+  const p2 = polyFits.find((f) => f.degree === 2);
+  const p3 = polyFits.find((f) => f.degree === 3);
+  const polyNote = kind === 'inl' && poly && p2 && p3 ? ` · ${t('inl.arch.polyNote', { p2: pctText(p2.explained), p3: pctText(p3.explained) })}` : '';
+
+  // V1b: the extra charts the source offers (More ▾); the chosen one, or the last chosen, shows as a tab.
+  const extras: ExtraChart[] = [
+    ...offered.map((k) => ({ k, label: t(`inl.cmp.tab.${k}`) })),
+    ...archOffered.map((k) => ({ k, label: t(`inl.arch.tab.${k}`) })),
+    ...driftOffered.map((k) => ({ k, label: t(`inl.drift.tab.${k}`) })),
+  ];
+  const extraTab = extras.find((e) => e.k === kind) ?? extras.find((e) => e.k === lastExtra);
+  // V1b: the chart's options in Show ▾ (each kept under its own id), the note in the strip's free width.
+  // V4b-2: a guide asked for is a trace: Show ▾ off hides it (it stays in the legend, faded), on asks for it and shows it.
+  const hiddenHere = (id: string) => !!shownStyle.traces[id]?.hidden;
+  const showGuide = (ids: string[], name: string, on: boolean, ask: (on: boolean) => void) => {
+    if (on) ask(true);
+    hideTraces(kind, ids, !on, name);
+  };
+  const guidesShown = kind !== 'transfer' && kind !== 'drift' && kind !== 'noise' && !archKind && !driftKind && !(kind === 'runs' && diffView);
+  const shows = [
+    kind === 'runs' && <label key="diff" className={rs.chartField} title={t('inl.cmp.diffViewTitle')}><input type="checkbox" checked={diffView} onChange={(e) => setDiffView(e.target.checked)} data-testid="inl-chart-diff" />{t('inl.cmp.diffView')}</label>,
+    kind === 'pair' && <label key="side" className={rs.chartField}><input type="checkbox" checked={side} onChange={(e) => setSide(e.target.checked)} data-testid="inl-chart-side" />{t('inl.cmp.side')}</label>,
+    kind === 'bits' && <label key="change" className={rs.chartField} title={t('inl.arch.changeTitle')}><input type="checkbox" checked={change} onChange={(e) => setChange(e.target.checked)} data-testid="inl-chart-change" />{t('inl.arch.change')}</label>,
+    kind === 'inl' && polyFits.length > 0 && <label key="poly" className={rs.chartField} title={t('inl.arch.polyTitle')}><input type="checkbox" checked={poly && !(hiddenHere('poly:2') && hiddenHere('poly:3'))} onChange={(e) => showGuide(['poly:2', 'poly:3'], t('inl.arch.poly'), e.target.checked, setPoly)} data-testid="inl-chart-poly" />{t('inl.arch.poly')}</label>,
+    kind === 'inl' && source.other && !source.driftShown && <label key="after" className={rs.chartField} title={t('inl.drift.afterTitle')}><input type="checkbox" checked={beforeAfter} onChange={(e) => setBeforeAfter(e.target.checked)} data-testid="inl-chart-afterdrift" />{t('inl.drift.after')}</label>,
+    guidesShown && <label key="half" className={rs.chartField}><input type="checkbox" checked={half && !hiddenHere('half')} onChange={(e) => showGuide(['half'], lg.names.half, e.target.checked, (on) => keepGuide('half', on))} data-testid="inl-chart-half" />±0.5 LSB</label>,
+    guidesShown && <label key="one" className={rs.chartField}><input type="checkbox" checked={one && !hiddenHere('one')} onChange={(e) => showGuide(['one'], lg.names.one, e.target.checked, (on) => keepGuide('one', on))} data-testid="inl-chart-one" />±1 LSB</label>,
+  ].filter(Boolean);
+  // V6c: Drift, Averaging and Auxiliary show one code: the selector in the head above the chart and Page Up / Page Down
+  // on the chart step it, each change the page's one pick.
+  const oneCode = sweepOn ? null : (compareKind === 'drift' || archKind === 'allan' || driftKind === 'aux') ? info?.choice ?? null : null;
+  const onBodyKey = (e: React.KeyboardEvent) => {
+    if (!oneCode || (e.key !== 'PageUp' && e.key !== 'PageDown') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const el = e.target as HTMLElement;
+    if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    e.preventDefault();
+    const c = stepCode(oneCode.codes, oneCode.code, e.key === 'PageDown' ? 1 : -1);
+    if (c !== null) pickCodeAt(c);
+  };
+  const noteText = moreOn ? info?.note ?? '' : `${t('inl.res.against', { line: t(`inl.line.${series.line}`) })} · ${t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU')}${polyNote}${source.driftShown && source.drift ? ` · ${t('inl.drift.shownNote', { o: source.drift.offsetDegree, g: source.drift.gainDegree })}` : ''}`;
+
+  return (
+    <section className={rs.charts} data-fill={sweepOn ? undefined : ''} data-testid="inl-charts" aria-label={t('inl.res.title')}>
+      <div className={rs.chartBar} role="group" aria-label={t('inl.res.title')} aria-describedby={sweepOn ? undefined : 'inl-chart-note'}>
+        <div className={rs.chartTabs} role="tablist" aria-label={t('inl.res.title')}>
+          {sweep?.tab}
+          {RESULTS_KINDS.map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={kind === k && !sweepOn} className={rs.chartTab} onClick={() => choose(k)} data-testid={`inl-chart-tab-${k}`}>
+              {t(`inl.res.tab.${k}`)}
+            </button>
+          ))}
+          {extraTab && (
+            <button type="button" role="tab" aria-selected={kind === extraTab.k && !sweepOn} className={rs.chartTab} onClick={() => choose(extraTab.k as typeof chosenKind)} data-testid={`inl-chart-tab-${extraTab.k}`}>
+              {extraTab.label}
+            </button>
+          )}
+        </div>
+        <MoreMenu items={extras} kind={sweepOn ? '' : kind} onChoose={(k) => choose(k as typeof chosenKind)} />
+        {sweepOn && <SweepShow />}
+        {!sweepOn && (<>
+        <ShowMenu count={shows.length}>{shows}</ShowMenu>
+        <span className={rs.chartNote} id="inl-chart-note" data-testid="inl-chart-note" title={noteText}>{noteText}</span>
+        </>)}
+      </div>
+      <div className={rs.chartBody} data-off={sweepOn ? '' : undefined} onKeyDown={onBodyKey}>
+      {oneCode && <CodeSelector choice={oneCode} onCode={pickCodeAt} />}
+      {moreOn ? (
+        more.mod ? (
+          <more.mod.default compareKind={compareKind} archKind={archKind} driftKind={driftKind} sources={sources} source={source} x={x} metas={metas} interval={interval} pick={pick} onPick={onPick} change={change} guides={guidesMemo} diffView={diffView} side={side} auxName={auxName} onInfo={setMoreInfo} />
+        ) : (
+          <PartLoading name="more" failed={more.failed} />
+        )
+      ) : (
+      <div
+        ref={wrap}
+        className={rs.chartBox}
+        tabIndex={0}
+        role="img"
+        aria-label={t('inl.res.aria', { chart: t(`inl.res.tab.${kind}`), name: source.name })}
+        title={tip}
+        data-testid="inl-chart"
+        data-kind={kind}
+        data-source={source.id}
+        data-pick={pickCode ?? ''}
+        onPointerDown={(e) => {
+          down.current = at(e);
+          wrap.current?.focus();
+        }}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerLeave={() => setHover(null)}
+        onKeyDown={onKey}
+      >
+        <canvas ref={canvas} className={rs.chartCanvas} />
+        {readout && (
+          <div ref={lg.readout} className={rs.hover} data-testid="inl-chart-hover" {...readData} style={hover && hover.x > size.w / 2 ? { right: size.w - hover.x + 12 } : { left: (hover?.x ?? 0) + 12 }}>
+            {readout}
+          </div>
+        )}
+      </div>
+      )}
+      {lg.popover}
+      {nt.overlay}
+      </div>
+    </section>
+  );
+}

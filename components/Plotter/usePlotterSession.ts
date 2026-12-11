@@ -401,6 +401,8 @@ export function usePlotterSession(plotHost: PlotHostLink) {
     figure,
     cursors: fig.cursors,
     selectedTraceId: fig.selectedTraceId,
+    /** The active figure's undo stack (W3b: usePlotterData.ts holds a removed dataset while its entry is in it). */
+    history: fig.history,
     edit,
     editDoc,
     updateFigure,

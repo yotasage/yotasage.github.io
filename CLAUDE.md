@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 A personal collection of browser tools (smart calculator, simulation setup calculator, QR code generator and reader, PDF tools, Base64 image
-converter, text case converter, 3D viewer, PCB viewer, resistor lookup, Smith chart, EM simulation), so the owner does not have to use other people's sites with ads and bad design. Next.js 16 Pages Router,
+converter, text case converter, 3D viewer, PCB viewer, resistor lookup, Smith chart, EM simulation, INL & DNL analyser), so the owner does not have to use other people's sites with ads and bad design. Next.js 16 Pages Router,
 React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 
 > **Before starting multi-step work:** For any feature, phase, or plan work beyond a quick single-file fix, **read [docs/agent-workflow.md](docs/agent-workflow.md) before writing code** and follow it (coordinator + one step subagent at a time, targeted briefs, watchdog schedule, verification bar, and per-step commits). `AGENTS.md`, `GEMINI.md`, and `.agents/rules/agent-workflow.md` all point here so every AI tool follows the same workflow.
@@ -42,7 +42,10 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   GitHub also runs its own Jekyll build on every push, and whichever deploy finishes last wins, so the site can end
   up showing README.md instead of the app.
 - CI runs on Ubuntu with Node 22 (`npm ci`); development is on Windows with a newer Node. Import paths must match
-  file name case exactly.
+  file name case exactly. Unit tests must give the same result on both: CI's V8 12 differs in the last bit of some
+  maths (`Math.pow(10, -4)` is a bit low; `lib/plotter/ticks.ts` uses `exp10` for exact powers of ten), and the
+  runner sets `TZ=Europe/Oslo` so local-time labels match CI. Node 22 is installed with nvm (owner, 2026-12-10;
+  the default stays 26): run `"<nvm>/installs/v22.24.0/node.exe" scripts/run-unit-tests.mjs` to reproduce CI.
 - `postinstall` runs [scripts/copy-pdfjs-assets.mjs](scripts/copy-pdfjs-assets.mjs) (→ `public/pdfjs/`),
   [scripts/copy-pdf-wasm-assets.mjs](scripts/copy-pdf-wasm-assets.mjs) (→ `public/pdf-wasm/`, `public/ocr/`),
   [scripts/copy-3d-assets.mjs](scripts/copy-3d-assets.mjs) (→ `public/3d/`), [scripts/copy-qr-assets.mjs](scripts/copy-qr-assets.mjs) (→ `public/qr/`),
@@ -206,14 +209,47 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `lib/waveforms/`), `modules-engine.md` (data, render, worker, storage) and `modules-page.md` (`components/Plotter/`); read the part you need rather than the code.
   `lib/waveforms/` is shared with the FFT tool. Feature freeze until the plan's U6. Checks will live in
   `scripts/harness/plotter/` (S1).
-- FFT & Spectrum Analyzer (`pages/fft/main.tsx`; plan written and answered 2026-12-07): [docs/fft/plan.md](docs/fft/plan.md)
-  (goal: the numbers are right first, then speed, the plotter's studio design and interaction rules, first minute,
-  exports; decisions, owner answers, status), `findings.md` / `findings-page.md`, `accuracy.md` (accuracy budgets
-  against numpy/scipy and MATLAB), `performance.md`, `architecture.md`, `design.md`, `ux.md`, `security.md`,
-  `milestones.md`, `research.md`. It runs **in parallel with the INL & DNL analyser** (owner, 2026-12-07): its work is
-  on the branch `fft` in the separate git worktree `E:\repos\yotasage-fft` (dev port 3030, harness 3029), never in
-  the main folder. Shared DSP goes to `lib/dsp/` (used by the FFT tool, the plotter and the INL & DNL analyser).
-  The owner's DAC signals in `E:\OneDrive - NTNU\MEAS` are test files, read by exact path only.
+- INL & DNL analyser (`/inl-dnl/main`; phases 1–6 merged into `main` 2026-12-09;
+  phases 7–8 and W7, R18–R26 but R24, on `inl-dnl-2`, merged into `main` 2026-12-10): [docs/inl-dnl/plan.md](docs/inl-dnl/plan.md) (decisions, status, "State at the end of the plan"), `howto.md`
+  for visitors. Phase 5 (the studio rework, R13–R16) finished with V6b ("State at the end of phase 5" in plan.md). **Where code lives: the module map**, `modules.md` (`lib/inl/` engine, `lib/inl/worker/` worker),
+  `modules-page.md` (`components/Inl/`, `styles/Inl*.module.css` in the plotter's studio look, words in
+  `lib/ui/i18n/inl*.ts`) and `modules-harness.md`; read the part you need rather than the code. Checks in
+  `scripts/harness/inl/`: `npm run check` (engine, numpy references), `npm run ui` (next build, then the browser areas
+  against `next start` on 3028), `npm run bench`. The owner's logs: [test-files.md](docs/inl-dnl/test-files.md), read
+  by exact name only. `lib/waveforms/` is shared with the plotter and FFT; `lib/inl/worker/core.ts` is at the 40 kB budget.
+  Phase 6 (the headline strip: `components/Inl/Headline*.tsx`, `lib/inl/headline/`, decisions D40–D48) finished with H3.
+- Serial monitor (`/serial-monitor/main`; phase 1, S0–S6, and the owner's first feedback, U1a–U4b, merged into `main`
+  2026-12-10; built on branch `serial-monitor` in its own worktree `E:\repos\yotasage-serial`, dev server 3055, harness
+  `next start` on 3050): [docs/serial-monitor/plan.md](docs/serial-monitor/plan.md) (requirements, owner answers, ground
+  rules, "State at the end of phase 1", phases and status), [feedback-1.md](docs/serial-monitor/feedback-1.md) (R13–R22),
+  `howto.md` for visitors, decisions in `decisions*.md` (D346 on in `decisions-build-5.md`), `test-files.md` (the owner's
+  Pico 2 on COM11: what it prints, which commands the harness may send, never 1200 baud). **Where code lives: the module
+  map**, `modules.md` (`lib/serial/` engine, `lib/serial/logger/`, `lib/serial/worker/`, `lib/serial/devices/`, the
+  harness) and `modules-page.md` (`components/Serial/`, `styles/Serial*.module.css`, words in `lib/ui/i18n/serial*.ts`,
+  English and `*Nb.ts`, words of a lazy part with that part); read the part you need rather than the code. Checks in
+  `scripts/harness/serial/`: `npm run check` (engine, worker, devices), `npm run ui` (next build, then the areas in Edge
+  with a fake Web Serial in page and worker), `npm run perf`, `soak`, `background`, `pico` (the real board, after the
+  owner's one click in its own Edge profile). Backlog BL600–BL699. Phase 2 waits until the owner has used the tool
+  (BL616: rethink captures and their tiles).
+- FFT & Spectrum Analyzer (`/fft/main`; plan written and answered 2026-12-07; phases 0–5 (S, A, P, U, X, E),
+  Checkpoint 3 and its fixes F1–F4 built on branch `fft` in the worktree `E:\repos\yotasage-fft` (the owner's dev
+  server 3032, harness `next start` on 3029), merged into `main` 2026-12-11): [docs/fft/plan.md](docs/fft/plan.md)
+  (goal, decisions, owner answers), [status.md](docs/fft/status.md) (every step, the checkpoints' summaries for the
+  owner), [coordinator.md](docs/fft/coordinator.md) (how the steps were run, lessons, the agreements with the INL & DNL
+  session), `findings.md` / `findings-page.md`, `accuracy.md` (budgets against numpy/scipy and MATLAB),
+  `performance.md`, `architecture.md`, `design.md`, `ux.md`, `security.md`, `milestones.md` / `milestones-2.md`,
+  `research.md`, decisions in `decisions*.md`, and the `notes-<step>.md` each step leaves. **Where code lives: the
+  module map**, `modules.md` (index, at the 40 kB budget: split it before it grows) with its parts `modules-state.md`,
+  `modules-dsp.md`, `modules-waveforms.md`, `modules-page*.md` and `modules-harness*.md`; read the part you need rather
+  than the code. Engine in `lib/fft/` (worker `lib/fft/worker/`, exports and the one-page report in
+  `lib/fft/export/`, figures through the plotter's scene in `lib/fft/plot/`), shared DSP in `lib/dsp/` (the INL & DNL
+  analyser will use its sine fit and metrics: keep their signatures), the page in `components/Fft/`, styles
+  `styles/Fft*.module.css` on the studio tokens, words in `lib/ui/i18n/fft*.ts` (English and `*Nb.ts`). Checks in
+  `scripts/harness/fft/`: `npm run check` (accuracy against numpy/scipy, exports, report), `npm run ui` (next build,
+  then the browser areas against `next start` on 3029), `npm run perf` (budgets), `npm run bench` (the four benchmark
+  tasks). Next: phase 6 (N1–N10), R1 (the page's status note, `howto.md`, Open Graph image) and the studio layout of the
+  INL & DNL analyser (D57–D64). Backlog BL300–BL399 in `docs/backlog/fft.md`. The owner's DAC signals in
+  `E:\OneDrive - NTNU\MEAS` are test files, read by exact path only.
 - `tsconfig` uses `"module": "node16"`, so our own files count as CommonJS and the ES-module-only add-ons of three.js
   (`three/examples/jsm/...`) can only be loaded with `await import(...)`, or imported as types with
   `import type ... with { 'resolution-mode': 'import' }`. A dynamic import of one of our own files needs
@@ -240,7 +276,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `.local/Breadboard/letter-to-fritzing.md`. **Push nothing of `breadboard` until they answer.** At the start of a
   session, remind the owner to check for a reply if none is recorded here, and ask whether to send a polite reminder
   after about two weeks (2026-11-29). On 2026-12-07 the owner chose to wait another week before a reminder: ask
-  again from 2026-12-14. When they answer: their conditions decide whether to merge and publish, keep
+  again from 2026-12-14 (still no reply on 2026-12-08). When they answer: their conditions decide whether to merge and publish, keep
   it private, or draw our own part pictures (options in `docs/breadboard/notes.md` on the branch, "Licences in plain
   words"; the GPL audit in `docs/breadboard/code-provenance.md`). Then update or remove this note.
 
@@ -312,12 +348,21 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - [docs/plotter/](docs/plotter/plan.md): Plotter & waveform viewer improvement plan (performance, studio UI, UX,
   export), in parts: `plan.md` (index), `findings.md`, `architecture.md`, `performance.md`, `design.md`, `ux.md`,
   `security.md`, `milestones.md`, `milestones-2.md`, `research.md`, `modules.md`, `modules-page.md`.
+- [docs/inl-dnl/](docs/inl-dnl/plan.md): INL & DNL analyser plan (owner's request 2026-12-07; branch `inl-dnl`,
+  steps L0–L15 and R1, finished 2026-12-08; phases 5–6 after it; merged into `main` 2026-12-09; phases 7–8 on `inl-dnl-2`, merged 2026-12-10): `plan.md` (index: goal, requirements, ground rules, open questions, status), `decisions.md`,
+  `milestones.md`, `research.md`, `architecture.md`, `performance.md`, `ux.md`, `design.md`, `security.md`,
+  `test-files.md` (the owner's HMC8012 staircase logs `A0.CSV`/`B0.CSV` in `E:\OneDrive - NTNU\MEAS`, read by exact
+  name only) and `modules.md`.
+- [docs/serial-monitor/](docs/serial-monitor/plan.md): Serial monitor plan (owner's request 2026-12-09; phase 1 and the
+  first feedback's U1–U4 merged into `main` 2026-12-10): `plan.md` (index), `feedback-1.md`, `decisions*.md`,
+  `architecture.md`, `ux.md`, `design.md`, `examples.md`, `performance.md`, `security.md`, `milestones.md`,
+  `test-files.md`, `modules.md`, `modules-page.md`, `howto.md`, and the `notes-<step>.md` each step leaves.
 - [docs/agent-workflow.md](docs/agent-workflow.md): how to run large work with Claude agents cheaply and safely, with
   the measured cost of the PCB viewer build.
 - [docs/ui-redesign/plan.md](docs/ui-redesign/plan.md): Modern High-Polish SaaS Design System v2 spec (`styles/design-system.css`, `lib/ui/{theme,mode,i18n,translations}.*`, `components/UI/{ToolHeader,PillTabs,TeachingCallout}.tsx`, self-hosted Inter & JetBrains Mono fonts) rolled out across every route on the site (`/`, `/licenses`, `/simsetup/main`, `/resistor/main`, `/smith-chart/main`, `/em-sim/main`, `/qrcode/main`, `/qr-reader/main`, `/base64-image/main`, `/text-case/main`, `/pdf/*`, `/3d-viewer/main`, `/pcb-viewer/main`).
 - [docs/sharing/plan.md](docs/sharing/plan.md) and [docs/sharing/channels.md](docs/sharing/channels.md): sharing-readiness plan (metadata, Open Graph previews, built-in demo files, home/footer polish) and pre-share / community-posting playbook.
 - [docs/hygiene/plan.md](docs/hygiene/plan.md) and [docs/hygiene/notes-H4.md](docs/hygiene/notes-H4.md): engineering hygiene and guardrails plan (`npm run verify`, `scripts/check-repo.mjs`, `scripts/build-export.mjs`, 40 kB file-size budget, `tsconfig.strict.json`, and TypeScript strictness audit baseline).
-- [docs/BACKLOG.md](docs/BACKLOG.md): index for wanted-but-unscheduled work across every tool (ids `BL<n>`, never reused; holds the next free ID and links to category files under `docs/backlog/`: `em-sim.md`, `em-sim-2.md`, `pcb-viewer.md`, `smith-chart.md`, `plotter.md`, `python.md`, `other.md`, and `done.md` for completed/merged history). Work left out of a step goes here.
+- [docs/BACKLOG.md](docs/BACKLOG.md): index for wanted-but-unscheduled work across every tool (ids `BL<n>`, never reused; holds the next free ID and links to category files under `docs/backlog/`: `em-sim.md`, `em-sim-2.md`, `pcb-viewer.md`, `smith-chart.md`, `plotter.md`, `python.md`, `other.md`, `inl-dnl.md`, `inl-dnl-2.md`, and `done.md` for completed/merged history). Work left out of a step goes here.
 
 ## Commits
 

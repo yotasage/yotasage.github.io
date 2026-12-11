@@ -1,0 +1,296 @@
+/* L14a: the INL & DNL analyser's theory (components/Inl/Theory.tsx); P3 (D49): the Theory tab, its frame
+   (TheoryTab.tsx: the view, Back, the title) and its layout: the contents list sticky on the left at 1024 px and up
+   (chips above the text below), one text column of at most 760 px. Only --pl-* tokens
+   (scripts/harness/plotter/check-tokens.mjs checks Inl*). */
+
+/* The view: over the analyser's place under the title bar (InlShell.module.css .below), scrolling on its own. */
+.view {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--pl-bg);
+  color: var(--pl-ink);
+}
+
+.theory {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 760px);
+  grid-template-areas: 'toc head' 'toc text';
+  justify-content: center;
+  align-items: start;
+  column-gap: 40px;
+  padding: var(--pl-space-4) var(--pl-space-4) 48px;
+  font-family: var(--pl-font);
+  font-size: var(--pl-text-m);
+  line-height: var(--pl-text-m-line);
+  overflow-wrap: break-word;
+}
+
+/* While the part `theory` loads: the head and the wait where the column will be. */
+.waiting {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--pl-space-4) var(--pl-space-4) 48px;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.headArea {
+  grid-area: head;
+  min-width: 0;
+}
+
+/* The text column: one measure for reading, a step larger than the studio's controls. */
+.column {
+  grid-area: text;
+  min-width: 0;
+  max-width: 760px;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.head {
+  margin: 0 0 var(--pl-space-2);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin: 0 0 var(--pl-space-2) calc(-1 * var(--pl-space-1));
+  padding: 0 var(--pl-space-1);
+  border: 0;
+  border-radius: var(--pl-radius-ctrl);
+  background: transparent;
+  color: var(--pl-accent);
+  font: inherit;
+  font-size: var(--pl-text-m);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.back:hover {
+  background: var(--pl-well-hover);
+}
+
+.back:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.title:focus {
+  outline: none;
+}
+
+.title:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+/* The contents list: sticky beside the column; the topic in view marked (aria-current). */
+.contents {
+  grid-area: toc;
+  position: sticky;
+  top: 0;
+  padding-top: var(--pl-space-4);
+}
+
+.contents ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents li a {
+  display: block;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border-left: 2px solid var(--pl-line);
+  color: var(--pl-ink-2);
+  text-decoration: none;
+}
+
+.contents li a:hover {
+  color: var(--pl-ink);
+  border-left-color: var(--pl-line-strong);
+}
+
+.contents li a[aria-current] {
+  border-left-color: var(--pl-accent);
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
+.contents li a:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+/* Below 1024 px: one column, the contents a row of chips above the text. */
+@media (max-width: 1023.98px) {
+  .theory {
+    grid-template-columns: minmax(0, 760px);
+    grid-template-areas: 'head' 'toc' 'text';
+    row-gap: var(--pl-space-3);
+    padding: var(--pl-space-3) var(--pl-space-3) 40px;
+  }
+
+  .contents {
+    position: static;
+    padding-top: 0;
+  }
+
+  .contents h3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .contents ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pl-space-1);
+  }
+
+  .contents li a,
+  .contents li a:hover {
+    min-height: 28px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 var(--pl-space-2);
+    border: 1px solid var(--pl-line);
+    border-radius: 999px;
+    background: var(--pl-panel);
+    font-size: var(--pl-text-s);
+  }
+
+  .contents li a[aria-current] {
+    border-color: var(--pl-accent);
+    font-weight: 400;
+  }
+}
+
+.topic > summary:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+.intro {
+  margin: 0 0 var(--pl-space-3);
+  color: var(--pl-ink-2);
+}
+
+.contents h3 {
+  margin: 0 0 var(--pl-space-2);
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.refs h3 {
+  margin: 0 0 var(--pl-space-1);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.theory a {
+  color: var(--pl-accent);
+}
+
+.topic {
+  margin: 0 0 var(--pl-space-2);
+  border-top: 1px solid var(--pl-line);
+  scroll-margin-top: var(--pl-space-3);
+}
+
+.topic > summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pl-space-2);
+  padding: var(--pl-space-2) 0 var(--pl-space-1);
+  cursor: pointer;
+}
+
+.topic > summary h3 {
+  display: inline;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.topicNo {
+  flex: none;
+  min-width: 1.5em;
+  color: var(--pl-ink-3);
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.topicBody p {
+  margin: 0 0 var(--pl-space-2);
+}
+
+.cites {
+  white-space: normal;
+}
+
+/* L14b: a citation stands apart from the text around it by more than its colour (in High Contrast the accent and the
+   ink are both light), so it is underlined in every theme (axe link-in-text-block). */
+.cites a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.loc {
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+}
+
+.eq {
+  margin: 0 0 var(--pl-space-2);
+  padding: var(--pl-space-1) 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+}
+
+.refs {
+  margin-top: var(--pl-space-3);
+  padding-top: var(--pl-space-2);
+  border-top: 1px solid var(--pl-line);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+/* The short lines' links to a topic (ResultTiles.tsx, AdcBox.tsx, HintList.tsx): the term itself, dotted. */
+.term {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.term:hover,
+.term:focus-visible {
+  color: var(--pl-accent);
+}
+
+.about {
+  margin-left: var(--pl-space-2);
+  color: var(--pl-accent);
+  font-size: var(--pl-text-s);
+}

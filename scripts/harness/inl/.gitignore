@@ -1,0 +1,7 @@
+.build/
+out/
+.build-exports/
+.build-bench/
+.build-sweep/
+.build-golden/
+.build-py/

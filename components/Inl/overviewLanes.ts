@@ -1,0 +1,190 @@
+/**
+ * L6b: what the overview draws for each log, from the page state: the lane's log, colour, unit and clock (N of the
+ * shown pair on P's clock, typed or fitted, D19), its visits as a band coloured by code or run, its runs, the chosen
+ * range and excluded ranges on the reference clock, the chart's colours from the plotter's CSS variables.
+ */
+import { MONO_FONT } from '../../lib/plotter/render/ctx';
+import { codeColour, runColour, type ChartTheme } from '../../lib/inl/chart/theme';
+import type { BandSet, RunMark } from '../../lib/inl/chart/overview';
+import { refTime } from '../../lib/inl/overview';
+import type { LevelsResult } from '../../lib/inl/levelTypes';
+import type { LogClock, StepsResult } from '../../lib/inl/types';
+import { pairLaneId } from '../../lib/inl/pairLane';
+import type { ChartTrace } from '../../lib/inl/plot/frame';
+import { logColour, logName } from './LogsPanel';
+import { EMPTY_SELECTION, type InlSession, type LogSelectionEdit } from './useInlSession';
+
+export interface LaneMeta {
+  id: string;
+  name: string;
+  colour: string;
+  unit: string;
+  clock: LogClock | null;
+  /** The log's first reading on its own clock (the clock's reference when it has none), and whether times are clock times. */
+  first: number;
+  timed: boolean;
+  startMs: number | null;
+  endMs: number | null;
+  n: number;
+  /** V2b: the log whose visits, selection, mask and picks the lane shows (its own id; P for the pair's sweep). */
+  src: string;
+  /** The logs a stretch left out on the lane goes to (P and N for the pair's sweep). */
+  logs: string[];
+  /** V2b: the pair's trace the lane is, and what the core made its sweep with (a new one reads it again). */
+  trace?: PairTrace;
+  sweep?: string;
+}
+
+/** V2b (D34): the traces of an accepted pair on the Sweep tab: A − B (the main lane), P, N and the common mode. */
+export type PairTrace = 'diff' | 'p' | 'n' | 'cm';
+export const PAIR_TRACES: readonly PairTrace[] = ['diff', 'p', 'n', 'cm'];
+const DIFF_COLOUR = '#0b7285';
+const CM_COLOUR = '#7048e8';
+
+/** The lanes in the Logs panel's order; N of the shown pair carries its clock onto P's. */
+export function laneMetas(x: InlSession): LaneMeta[] {
+  const logs = x.logs?.logs ?? [];
+  const parts = new Map((x.logs?.parts ?? []).map((p) => [p.id, p]));
+  let nId: string | null = null;
+  let clock: LogClock | null = null;
+  if (x.pairKey) {
+    const [p, n] = x.pairKey.split('|');
+    const pa = x.result?.pairs.find((q) => q.p === p && q.n === n);
+    clock = x.edit.clocks[x.pairKey] ?? pa?.pair.value?.clock ?? null;
+    nId = clock ? n : null;
+  }
+  return logs.map((l, i) => ({
+    id: l.id, name: logName(x.edit, l), colour: logColour(x.edit, l, i), unit: parts.get(l.parts[0])?.unit ?? '',
+    clock: l.id === nId ? clock : null, first: l.startMs ?? 0, timed: l.startMs !== null, startMs: l.startMs, endMs: l.endMs, n: l.n,
+    src: l.id, logs: [l.id],
+  }));
+}
+
+/** V2b: the accepted pair's P and N lanes when the pair has a result (its sweep exists in the core), else null. */
+export function sweepPair(x: InlSession, metas: readonly LaneMeta[]): { p: LaneMeta; n: LaneMeta; sweep: string } | null {
+  if (!x.pairKey || x.candidate) return null;
+  const [pid, nid] = x.pairKey.split('|');
+  const r = x.result?.pairs.find((q) => q.p === pid && q.n === nid)?.pair.value;
+  const p = metas.find((m) => m.id === pid);
+  const n = metas.find((m) => m.id === nid);
+  if (!r || !p || !n) return null;
+  return { p, n, sweep: JSON.stringify([r.clock.offsetMs, r.clock.ratePpm, r.clock.refMs, r.settings.pairWithin]) };
+}
+
+/**
+ * V2b: the lanes the Sweep tab draws. With an accepted, analysed pair: A − B first (`pair:diff` on P's times, P's
+ * visits and runs), then P, N and the common mode where `shown`, then the other logs; else every log, as before.
+ */
+export function sweepLanes(x: InlSession, metas: readonly LaneMeta[], shown: Readonly<Record<PairTrace, boolean>>, cmName: (p: string, n: string) => string): LaneMeta[] {
+  const pr = sweepPair(x, metas);
+  if (!pr) return metas.slice();
+  const { p, n, sweep } = pr;
+  const pair = (trace: 'diff' | 'cm'): LaneMeta => ({
+    ...p, id: pairLaneId(trace, p.id, n.id), name: trace === 'diff' ? `${p.name} − ${n.name}` : cmName(p.name, n.name), colour: trace === 'diff' ? DIFF_COLOUR : CM_COLOUR,
+    src: p.id, logs: [p.id, n.id], trace, sweep,
+  });
+  const out: LaneMeta[] = [];
+  if (shown.diff || !(shown.p || shown.n || shown.cm)) out.push(pair('diff'));
+  if (shown.p) out.push({ ...p, trace: 'p' });
+  if (shown.n) out.push({ ...n, trace: 'n' });
+  if (shown.cm) out.push(pair('cm'));
+  for (const m of metas) if (m !== p && m !== n) out.push(m);
+  return out;
+}
+
+/**
+ * V6a: the pair's traces without a lane (hidden ones the Sweep leaves out), as legend and Traces ▾ entries on the first
+ * lane's panel, so a click there shows them (plotLooks.ts' default-hidden P, N and common mode).
+ */
+export function absentPairTraces(x: InlSession, logMetas: readonly LaneMeta[], lanes: readonly LaneMeta[], cmName: (p: string, n: string) => string): ChartTrace[] {
+  const pr = sweepPair(x, logMetas);
+  if (!pr || !lanes.length) return [];
+  const { p, n } = pr;
+  const panel = lanes[0].trace ?? `log:${lanes[0].id}`;
+  const all: ChartTrace[] = [
+    { id: 'diff', label: `${p.name} − ${n.name}`, kind: 'line', colour: DIFF_COLOUR, panel },
+    { id: 'p', label: p.name, kind: 'line', colour: p.colour, panel },
+    { id: 'n', label: n.name, kind: 'line', colour: n.colour, panel },
+    { id: 'cm', label: cmName(p.name, n.name), kind: 'line', colour: CM_COLOUR, panel },
+  ];
+  return all.filter((tr) => !lanes.some((m) => m.trace === tr.id));
+}
+
+/** V6a: what the Sweep's bands are coloured by, chosen in its Show ▾ (ChartStrip.tsx) and kept while the page is open. */
+export type BandColour = 'code' | 'run';
+let bandColour: BandColour = 'code';
+const bandSubs = new Set<() => void>();
+export const getBandColour = (): BandColour => bandColour;
+export function setBandColour(c: BandColour): void {
+  if (c === bandColour) return;
+  bandColour = c;
+  bandSubs.forEach((f) => f());
+}
+export const subscribeBandColour = (f: () => void): (() => void) => {
+  bandSubs.add(f);
+  return () => {
+    bandSubs.delete(f);
+  };
+};
+
+/** A key that changes when a lane's data must be read again (its parts, readings or clock). */
+export function lanesKey(x: InlSession, metas: readonly LaneMeta[]): string {
+  const logs = new Map((x.logs?.logs ?? []).map((l) => [l.id, l]));
+  return JSON.stringify(metas.map((m) => [m.id, m.n, logs.get(m.src)?.parts.join('/'), m.clock && [m.clock.offsetMs, m.clock.ratePpm, m.clock.refMs], m.sweep ?? null]));
+}
+
+export interface LaneSteps {
+  bands: BandSet;
+  runs: RunMark[];
+  steps: StepsResult;
+  levels: LevelsResult;
+}
+
+/** The lane's visits as a band (by code: a ramp over the levels; by run) and its runs, on the reference clock. */
+export function laneSteps(x: InlSession, m: LaneMeta, colourBy: 'code' | 'run', runWord: (n: number) => string): LaneSteps | null {
+  const la = x.result?.logs.find((l) => l.log === m.src);
+  const steps = la?.steps.value;
+  const levels = la?.levels.value;
+  if (!steps || !levels) return null;
+  const vs = steps.visits;
+  const startMs = new Float64Array(vs.length);
+  const endMs = new Float64Array(vs.length);
+  const colours: string[] = new Array(vs.length);
+  const count = levels.levels.length;
+  for (let i = 0; i < vs.length; i++) {
+    startMs[i] = refTime(vs[i].startMs, m.clock, m.first);
+    endMs[i] = refTime(vs[i].endMs, m.clock, m.first);
+    const a = levels.visits[i];
+    colours[i] = !a || a.level < 0 ? '#9aa3b2' : colourBy === 'code' ? codeColour(a.level, count) : a.run < 0 ? '#9aa3b2' : runColour(a.run);
+  }
+  const runs: RunMark[] = levels.runs.map((r, k) => ({
+    startMs: refTime(vs[r.members[0]].startMs, m.clock, m.first),
+    endMs: refTime(vs[r.members[r.members.length - 1]].endMs, m.clock, m.first),
+    label: runWord(k + 1),
+    colour: runColour(k),
+  }));
+  return { bands: { startMs, endMs, colours }, runs, steps, levels };
+}
+
+/** The lane's selection on the reference clock. */
+export function laneSelection(x: InlSession, m: LaneMeta): { range: { fromMs: number; toMs: number }; exclusions: Array<[number, number]>; edit: LogSelectionEdit } {
+  const sel = x.edit.selections[m.src] ?? EMPTY_SELECTION;
+  const r = (t: number | null, open: number) => (t === null ? open : refTime(t, m.clock, m.first));
+  return {
+    range: { fromMs: r(sel.fromMs, -Infinity), toMs: r(sel.toMs, Infinity) },
+    exclusions: sel.exclusions.map(([a, b]): [number, number] => [r(a, -Infinity), r(b, Infinity)]),
+    edit: sel,
+  };
+}
+
+/** The chart's colours from the plotter's tokens on `el` (a node inside the tool's root). */
+export function chartTheme(el: Element): ChartTheme {
+  const cs = getComputedStyle(el);
+  const v = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
+  return {
+    bg: v('--pl-canvas', '#ffffff'), plot: v('--pl-canvas', '#ffffff'), grid: v('--pl-canvas-grid', '#dfe3ea'), gridMinor: v('--pl-well', '#f2f4f7'),
+    axis: v('--pl-line-strong', '#8a93a3'), ink: v('--pl-ink', '#1b2330'), ink2: v('--pl-ink-2', '#526075'),
+    sans: v('--pl-font', 'Inter, system-ui, sans-serif'), mono: MONO_FONT,
+    accent: v('--pl-accent', '#a21caf'), flag: '#D55E00', excluded: v('--pl-bad', '#b42318'), outside: v('--pl-ink-3', '#7f7f7f'),
+  };
+}

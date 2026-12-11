@@ -107,7 +107,7 @@ export function formatTickValue(val: number, fmt: TickFormatMode = 'si'): string
   }
   if (fmt === 'sci') {
     const exp = Math.floor(Math.log10(abs));
-    const mant = Number((val / Math.pow(10, exp)).toPrecision(3));
+    const mant = Number((val / exp10(exp)).toPrecision(3));
     if (exp === 0) return String(mant);
     return `${mant}e${exp}`;
   }
@@ -116,12 +116,12 @@ export function formatTickValue(val: number, fmt: TickFormatMode = 'si'): string
     const exp3 = Math.floor(Math.log10(abs) / 3) * 3;
     const entry = SI.find((p) => p.exp === exp3);
     if (entry) {
-      const clean = Number((val / Math.pow(10, entry.exp)).toPrecision(4));
+      const clean = Number((val / exp10(entry.exp)).toPrecision(4));
       return `${clean}${siPrefix(entry.exp, fmt)}`;
     }
   }
   const exp = Math.floor(Math.log10(abs));
-  const mantClean = Number((val / Math.pow(10, exp)).toPrecision(3));
+  const mantClean = Number((val / exp10(exp)).toPrecision(3));
   if (Math.abs(mantClean - 1) < 1e-6) return `10${toSuperscript(exp)}`;
   if (Math.abs(mantClean + 1) < 1e-6) return `-10${toSuperscript(exp)}`;
   return `${mantClean}×10${toSuperscript(exp)}`;
@@ -130,7 +130,7 @@ export function formatTickValue(val: number, fmt: TickFormatMode = 'si'): string
 /** The fewest decimals that write `step` (and so every multiple of it) exactly. */
 export function decimalsFor(step: number): number {
   for (let d = 0; d < 15; d++) {
-    const x = step * Math.pow(10, d);
+    const x = step * exp10(d);
     if (Math.abs(x - Math.round(x)) <= 1e-6 * Math.max(1, Math.abs(x))) return d;
   }
   return 15;
@@ -191,13 +191,20 @@ export function labelsFit(px: readonly number[], labels: readonly string[], o: T
   return true;
 }
 
+/** 10^k for an integer k in ±22 as its literal (correctly rounded on every engine: V8 12's Math.pow(10, -4) and
+ * Math.pow(10, -5) are a bit low, which moved ticks on a narrow axis by 1e-10 px between Node 22 and 26). */
+const POW10 = Array.from({ length: 45 }, (_, i) => Number(`1e${i - 22}`));
+export function exp10(k: number): number {
+  return k >= -22 && k <= 22 && Number.isInteger(k) ? POW10[k + 22] : Math.pow(10, k);
+}
+
 const NICE = [1, 2, 2.5, 5];
 
 /** Steps of 1, 2, 2.5, 5 × 10^k from the first ≥ `min`. */
 function* niceSteps(min: number): Generator<number> {
   let k = Math.floor(Math.log10(min));
   for (let n = 0; n < 200; k++) {
-    const p = Math.pow(10, k);
+    const p = exp10(k);
     for (const m of NICE) {
       const s = m * p;
       if (s >= min * (1 - 1e-9)) {
@@ -209,7 +216,7 @@ function* niceSteps(min: number): Generator<number> {
 }
 
 function mantissa(step: number): number {
-  return step / Math.pow(10, Math.floor(Math.log10(step) + 1e-9));
+  return step / exp10(Math.floor(Math.log10(step) + 1e-9));
 }
 
 /** Multiples of `minorStep` in [lo, hi] that are not majors (every `div`-th), when at least 4 px apart. */
@@ -241,7 +248,7 @@ function multiples(lo: number, hi: number, step: number, max = 400): number[] | 
 function linearLabels(values: readonly number[], step: number, exp: number, o: TickOptions): string[] {
   const fmt = o.fmt ?? 'si';
   if (fmt === 'sci') return values.map((v) => formatTickValue(v, 'sci'));
-  const scale = Math.pow(10, -exp);
+  const scale = exp10(-exp);
   const d = decimalsFor(step * scale);
   if (fmt === 'plain') {
     const maxAbs = Math.max(...values.map(Math.abs));
@@ -291,7 +298,7 @@ export function linearTicks(lo: number, hi: number, o: TickOptions): TickSet {
 }
 
 function decadeLabel(d: number, fmt: TickFormatMode): string {
-  return d >= -15 && d <= 12 ? formatTickValue(Math.pow(10, d), fmt) : `10${toSuperscript(d)}`;
+  return d >= -15 && d <= 12 ? formatTickValue(exp10(d), fmt) : `10${toSuperscript(d)}`;
 }
 
 const LOG_MINOR_LABELS = [[2, 3, 4, 5, 6, 7, 8, 9], [2, 3, 5], [2, 5], [5]];
@@ -317,23 +324,23 @@ export function logTicks(lo: number, hi: number, o: TickOptions): TickSet {
       majors = [];
       for (let d = Math.ceil(dMin / s) * s; d <= dMax; d += s) majors.push(d);
       if (pxPerDec * s < pitch) continue;
-      if (labelsFit(majors.map((d) => pos(Math.pow(10, d))), majors.map((d) => decadeLabel(d, fmt)), o)) break;
+      if (labelsFit(majors.map((d) => pos(exp10(d))), majors.map((d) => decadeLabel(d, fmt)), o)) break;
     }
   }
-  const ticks: TickMark[] = majors.map((d) => ({ value: Math.pow(10, d), label: decadeLabel(d, fmt) }));
+  const ticks: TickMark[] = majors.map((d) => ({ value: exp10(d), label: decadeLabel(d, fmt) }));
   const minorTicks: number[] = [];
   const dFirst = Math.floor(L0);
   const dLast = Math.ceil(L1);
   if (stride === 1) {
     // 2..9 per decade when the closest pair (9 and 10) is at least 3 px apart, else 2 and 5, else none.
     const ms = pxPerDec * Math.log10(10 / 9) >= 3 ? [2, 3, 4, 5, 6, 7, 8, 9] : pxPerDec * Math.log10(5 / 2) >= 6 ? [2, 5] : [];
-    for (let d = dFirst; d <= dLast; d++) for (const m of ms) if (inside(m * Math.pow(10, d))) minorTicks.push(m * Math.pow(10, d));
+    for (let d = dFirst; d <= dLast; d++) for (const m of ms) if (inside(m * exp10(d))) minorTicks.push(m * exp10(d));
     for (const set of LOG_MINOR_LABELS) {
       if (!set.every((m) => ms.includes(m))) continue;
       const extra: TickMark[] = [];
       for (let d = dFirst; d <= dLast; d++) {
         for (const m of set) {
-          const v = m * Math.pow(10, d);
+          const v = m * exp10(d);
           if (inside(v)) extra.push({ value: v, label: formatTickValue(v, fmt), minor: true });
         }
       }
@@ -347,7 +354,7 @@ export function logTicks(lo: number, hi: number, o: TickOptions): TickSet {
       }
     }
   } else {
-    for (let d = dFirst; d <= dLast; d++) if (d % stride !== 0 && inside(Math.pow(10, d))) minorTicks.push(Math.pow(10, d));
+    for (let d = dFirst; d <= dLast; d++) if (d % stride !== 0 && inside(exp10(d))) minorTicks.push(exp10(d));
   }
   if (ticks.length < 2) {
     // Less than about a decade: nice linear values, placed on the log scale.

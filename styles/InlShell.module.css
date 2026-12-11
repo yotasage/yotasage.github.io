@@ -1,0 +1,929 @@
+/* The INL & DNL analyser's studio shell (L6a, docs/inl-dnl/design.md "The shell"), copied as a pattern from
+   styles/PlotterShell.module.css: title bar, note, toolbar row, Logs | canvas | Inspector with splitters, dock,
+   status line, phone sheets. Only --pl-* tokens (scripts/harness/plotter/check-tokens.mjs checks Inl* files too).
+   --inl-lw/-ls/-rw/-rs, --inl-left/-right/-dock come from components/Inl/useInlLayout.ts. */
+
+.shell {
+  --inl-split: 6px;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--pl-bg);
+  color: var(--pl-ink);
+  font-family: var(--pl-font);
+  font-size: var(--pl-text-m);
+  line-height: var(--pl-text-m-line);
+}
+
+.shell[data-fullscreen] {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+}
+
+/* ---- Title bar ---- */
+/* P3 (D49): three columns, so the workspace tabs sit in the middle of the bar; on a phone the sides take what they
+   need and the tabs the middle of the rest. */
+.titleBar {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--pl-space-2);
+  flex: 0 0 auto;
+  min-height: var(--pl-titlebar-h);
+  padding: env(safe-area-inset-top) var(--pl-space-3) 0;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.skipLink {
+  position: absolute;
+  left: var(--pl-space-2);
+  top: -40px;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  z-index: 120;
+}
+
+.skipLink:focus {
+  top: var(--pl-space-1);
+}
+
+.homeLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--pl-radius-ctrl);
+  color: var(--pl-ink-2);
+}
+
+.homeLink:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.titleLeft {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
+.appTitle {
+  margin: 0;
+  font-size: var(--pl-text-head);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.titleShort {
+  display: none;
+}
+
+/* Below about 420 px the title shortens; the full name stays for screen readers. */
+@media (max-width: 419.98px) {
+  .titleLong {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .titleShort {
+    display: inline;
+  }
+}
+
+/* P3 (D49): the workspace tabs (components/UI/PillTabs.tsx, as the plotter's title bar sizes them). */
+.titleTabs {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.titleTabs [role='tablist'] {
+  padding: 2px;
+  gap: 2px;
+}
+
+.titleTabs [role='tab'] {
+  height: auto;
+  min-height: 24px;
+  padding: 0 var(--pl-space-2);
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+}
+
+/* The chosen tab's border in the accent (D50, as the chart tabs): PillTabs' own fill is 1.1–1.2 to 1 on its well. */
+.titleTabs [role='tab'][aria-selected='true'] {
+  border-color: var(--pl-accent);
+}
+
+.shell[data-mode='phone'] .titleBar {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--pl-space-1);
+  padding-left: var(--pl-space-2);
+  padding-right: var(--pl-space-2);
+}
+
+.shell[data-mode='phone'] .titleTabs [role='tab'] {
+  min-height: 32px;
+}
+
+.sessionName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pl-ink-3);
+}
+
+.sessionName::before {
+  content: '·';
+  margin-right: var(--pl-space-2);
+}
+
+.titleRight {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pl-space-1);
+  min-width: 0;
+}
+
+/* P3 (D49): under the title bar, the analyser (.work) and the Theory tab's view over it (InlTheory.module.css .view).
+   While Theory shows, the analyser stays laid out (its canvases keep their size, so nothing is asked of the worker)
+   but hidden and inert. */
+.below {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.work {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.work[data-off] {
+  visibility: hidden;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+}
+
+.segBtn,
+.titleBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pl-space-1);
+  height: 24px;
+  min-width: 24px;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+  transition: background var(--pl-dur-fast) var(--pl-ease), color var(--pl-dur-fast) var(--pl-ease);
+}
+
+.titleBtn {
+  height: 28px;
+  padding: 0 var(--pl-space-2);
+}
+
+.segBtn:hover,
+.titleBtn:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.segBtn[aria-pressed='true'] {
+  background: var(--pl-panel-raised);
+  border-color: var(--pl-accent);
+  color: var(--pl-accent);
+}
+
+.segBtn:focus-visible,
+.titleBtn:focus-visible,
+.homeLink:focus-visible,
+.splitter:focus-visible,
+.statusBtn:focus-visible,
+.navBtn:focus-visible,
+.sheetBtn:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.glyphText::before {
+  content: attr(data-text);
+}
+
+.hcLabel {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.langActive {
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
+/* ---- The status note at the top (CLAUDE.md: what works, how it is checked, what is not done) ---- */
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pl-space-2);
+  flex: 0 0 auto;
+  padding: var(--pl-space-1) var(--pl-space-3);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+/* V6b: the note's thin × in the ink's full colour, so it reads on the accent's tint in every theme. */
+.note > .titleBtn {
+  color: var(--pl-ink);
+}
+
+.note p {
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+}
+
+.noteMore {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pl-accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* H2a (D42): on a phone the note keeps two lines beside "What works", which opens the whole text and its details. */
+.shell[data-mode='phone'] .note:not([data-more]) p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pl-space-2);
+}
+
+.shell[data-mode='phone'] .note:not([data-more]) .noteText {
+  display: -webkit-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.shell[data-mode='phone'] .note:not([data-more]) .noteMore {
+  flex: 0 0 auto;
+}
+
+.noteDetail {
+  display: block;
+  margin-top: var(--pl-space-1);
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+/* ---- Toolbar row ---- */
+/* W1 (D57): as the plotter's (PlotterShell.module.css .toolbarRow): its wrap, bar, groups and end are
+   PlotterToolbar.module.css's, the bar scrolling sideways where the row is too narrow. */
+.toolbarRow {
+  flex: 0 0 auto;
+  min-height: var(--pl-toolbar-h);
+  padding: var(--pl-space-1) var(--pl-space-2);
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+/* The source switch is the first to give way (its name cut with an ellipsis), so nothing before it moves. */
+.sourceGroup {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* A phone has no left toggle before the first group, nor anything before the view tools' line: no hairline there. */
+.shell[data-mode='phone'] .toolbarRow [role='group']:first-child {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+
+/* ---- Body: panels and canvas, then the dock ---- */
+.body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  outline: none;
+}
+
+.mainRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--inl-lw) var(--inl-ls) minmax(0, 1fr) var(--inl-rs) var(--inl-rw);
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.left,
+.right {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pl-panel);
+}
+
+/* V1a (D27): Logs & Setup is one scrolling column (the Logs panel, then the Inspector's sections), each panel's head
+   kept in view; the rail's panel scrolls on its own. */
+.column {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.column > aside {
+  height: auto;
+}
+
+.column > aside > div:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--pl-panel);
+}
+
+.column > aside > div:last-child {
+  overflow: visible;
+}
+
+/* W4b-1 (D61): the right panel's head with the tabs Results · Inspector, the plotter's panel tabs (Plotter.module.css
+   .sidebarHeader, .sidebarTabs, .sidebarTabBtn); each tab's panel fills the rest, the hidden one not drawn. */
+.rHead {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  flex: 0 0 auto;
+  min-height: var(--pl-panel-head-h);
+  padding: 0 var(--pl-space-2);
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.rTabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+}
+
+.rTab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.25rem 0.28rem;
+  border: none;
+  border-radius: calc(var(--pl-radius-s) - 2px);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--pl-dur-fast) var(--pl-ease), color var(--pl-dur-fast) var(--pl-ease);
+}
+
+.rTab:hover {
+  color: var(--pl-ink);
+}
+
+/* W7 (BL473, WCAG 1.4.11): the chosen tab, as the plotter's .sidebarTabBtnActive, is ringed in the accent, 3:1 or more against its well in every theme; the
+   ring is inset, so nothing moves. */
+.rTab[aria-selected='true'] {
+  background: var(--pl-panel);
+  color: var(--pl-ink);
+  box-shadow: inset 0 0 0 1px var(--pl-accent), var(--pl-shadow-tab);
+}
+
+.rTab:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.rPanel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.rPanel[hidden] {
+  display: none;
+}
+
+.rPanel > aside {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
+/* The collapsed right panel at wide and medium width: InspectorFrame's rail (38 px, the plotter's RAIL_W). */
+.rail {
+  grid-column: 5;
+  grid-row: 1;
+  min-width: 0;
+  padding: var(--pl-space-1) 2px;
+  border-left: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.shell[data-mode='phone'] .rTab {
+  min-height: 32px;
+  font-size: var(--pl-text-s);
+}
+
+.railEmpty {
+  margin: var(--pl-space-3);
+}
+
+/* V1a (D29): the Sweep tab's panel fills the stage below the tabs; kept mounted while another tab shows. */
+.sweep {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 280px;
+  min-width: 0;
+}
+
+.sweep[data-off] {
+  display: none;
+}
+
+.left { grid-column: 1; grid-row: 1; border-right: 1px solid var(--pl-line); }
+.mainRow > [data-pane='left'] { grid-column: 2; grid-row: 1; }
+.stage { grid-column: 3; grid-row: 1; }
+.mainRow > [data-pane='right'] { grid-column: 4; grid-row: 1; }
+.right { grid-column: 5; grid-row: 1; border-left: 1px solid var(--pl-line); }
+
+.left:not([data-shown]),
+.right:not([data-shown]) {
+  display: none;
+}
+
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--pl-canvas);
+}
+
+.splitter {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.splitter::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: transparent;
+  transition: background var(--pl-dur-fast) var(--pl-ease);
+}
+
+.splitter[aria-orientation='horizontal'] {
+  height: var(--inl-split);
+  cursor: row-resize;
+}
+
+.splitter[aria-orientation='horizontal']::before {
+  top: 50%;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 1px;
+}
+
+.splitter:hover::before,
+.splitter:focus-visible::before,
+.shell[data-dragging] .splitter::before {
+  background: var(--pl-accent);
+}
+
+.shell[data-dragging] {
+  user-select: none;
+}
+
+.mainRow > .splitter[data-hidden] {
+  display: none;
+}
+
+/* ---- Dock ---- */
+.dock {
+  display: none;
+  flex: 0 0 var(--inl-dock);
+  min-height: 0;
+  border-top: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.shell[data-dock-open] .dock {
+  display: flex;
+  flex-direction: column;
+}
+
+.shell:not([data-dock-open]) .body > .splitter {
+  display: none;
+}
+
+/* ---- Status line ---- */
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  flex: 0 0 auto;
+  min-height: var(--pl-status-h);
+  padding: 0 var(--pl-space-2);
+  box-sizing: border-box;
+  border-top: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.chips {
+  display: flex;
+  gap: var(--pl-space-1);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.chip {
+  flex: 0 0 auto;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink-2);
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* V6b: a long chip (the clock's, the line's) gives way first and ends in an ellipsis, its whole text in its title,
+   instead of the chips after it being cut mid-word at the line's end. */
+.chipLong {
+  flex: 0 1 auto;
+  min-width: 6em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statusItem {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pl-ink-3);
+}
+
+.statusBtn {
+  flex: 0 0 auto;
+  height: 20px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.statusBtn:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.statusBtn[aria-expanded='true'] {
+  color: var(--pl-accent);
+  border-color: var(--pl-accent);
+}
+
+.wait {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.wait[hidden] {
+  display: none;
+}
+
+.waitWhat {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pl-ink);
+}
+
+.waitNum {
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.waitBar {
+  width: 72px;
+  height: 4px;
+  flex: 0 0 auto;
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  background: var(--pl-well);
+  accent-color: var(--pl-accent);
+}
+
+.waitBar::-webkit-progress-bar {
+  border-radius: 2px;
+  background: var(--pl-well);
+}
+
+.waitBar::-webkit-progress-value {
+  border-radius: 2px;
+  background: var(--pl-accent);
+}
+
+.waitBar::-moz-progress-bar {
+  background: var(--pl-accent);
+}
+
+.statusRight {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  margin-left: auto;
+}
+
+/* ---- Medium: Logs & Setup over the stage; narrow: both panels over it (V1a, D28) ---- */
+.shell[data-mode='narrow'] .right[data-shown] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: min(var(--inl-right), 90vw);
+  z-index: 30;
+  box-shadow: var(--pl-shadow-float);
+}
+
+.shell[data-mode='medium'] .left[data-shown],
+.shell[data-mode='narrow'] .left[data-shown] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(var(--inl-left), 90vw);
+  z-index: 30;
+  box-shadow: var(--pl-shadow-float);
+}
+
+/* ---- Phone (< 768 px): the canvas first, panels and the dock as bottom sheets ---- */
+.shell[data-mode='phone'] .mainRow {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.shell[data-mode='phone'] .stage {
+  grid-column: 1;
+}
+
+.shell[data-mode='phone'] .mainRow > .splitter,
+.shell[data-mode='phone'] .body > .splitter {
+  display: none;
+}
+
+.shell[data-mode='phone'] .left[data-shown],
+.shell[data-mode='phone'] .right[data-shown],
+.shell[data-mode='phone'][data-dock-open] .dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  height: 55dvh;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-pop) var(--pl-radius-pop) 0 0;
+  box-shadow: var(--pl-shadow-dialog);
+}
+
+.shell[data-mode='phone'][data-sheet-size='full'] .left[data-shown],
+.shell[data-mode='phone'][data-sheet-size='full'] .right[data-shown],
+.shell[data-mode='phone'][data-sheet-size='full'][data-dock-open] .dock {
+  height: 92dvh;
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 var(--pl-space-2);
+  border-bottom: 1px solid var(--pl-line);
+  touch-action: none;
+}
+
+.sheetGrip {
+  width: 36px;
+  height: 4px;
+  flex: 0 0 auto;
+  border-radius: 2px;
+  background: var(--pl-line-strong);
+}
+
+.sheetTitle {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--pl-text-m);
+  font-weight: 600;
+}
+
+.sheetBtn,
+.navBtn {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-ctrl);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.phoneNav {
+  display: flex;
+  justify-content: space-around;
+  flex: 0 0 auto;
+  border-top: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.navBtn[aria-expanded='true'] {
+  color: var(--pl-accent);
+}
+
+.shell[data-mode='phone'] .toolbarRow {
+  padding: 0 var(--pl-space-1);
+}
+
+.shell[data-mode='phone'] .sessionName,
+.shell[data-mode='phone'] .hideOnPhone {
+  display: none;
+}
+
+/* ---- Fullscreen (L6b; V1a: the stage's, for every chart): the toolbar, the stage and the status line only ---- */
+.shell[data-fullscreen]:not([data-mode='phone']) .mainRow {
+  grid-template-columns: 0 0 minmax(0, 1fr) 0 0;
+}
+
+.shell[data-fullscreen] .left,
+.shell[data-fullscreen] .right,
+.shell[data-fullscreen] .rail,
+.shell[data-fullscreen] .splitter,
+.shell[data-fullscreen] .dock,
+.shell[data-fullscreen] .phoneNav {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segBtn,
+  .titleBtn,
+  .splitter::before,
+  .rTab {
+    transition: none;
+  }
+}
+
+/* L9a: the Export menu's message (saved, refused, a session waiting for its files). */
+.exportMsg {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  min-width: 0;
+  max-width: min(46ch, 50vw);
+  margin-left: var(--pl-space-2);
+  overflow: hidden;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.exportMsg[data-kind='error'] {
+  color: var(--pl-danger);
+}
+
+/* V6d: a part loaded on first use, in its place while it loads (lazyPart.tsx). */
+.partLoading {
+  margin: var(--pl-space-3);
+  color: var(--pl-ink-2);
+  min-height: 1.4em;
+}
+
+/* V6d: the colour picker's place while it loads (SwatchPart.tsx), the size of its trigger. */
+.swatchWait {
+  display: block;
+  width: 100%;
+  height: 28px;
+  border: 1px dashed var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+}
+
+/* V1d (D28): on a phone the chart (its strip and 300–360 px) comes first; the stage scrolls for the rest. V6b: the
+   chart takes what the stage has left, and its least height counts the chart strip's two rows (58 px since V6a) so the
+   plot keeps its 300–360 px. H2a: the headline strip is above it now. The Sweep keeps its fixed height. */
+.shell[data-mode='phone'] .stage > [data-fill] {
+  flex: 1 0 auto;
+  height: auto;
+  min-height: calc(clamp(300px, 40vh, 360px) + 60px);
+}
+
+.shell[data-mode='phone'] .sweep {
+  flex: 0 0 auto;
+  height: calc(clamp(300px, 40vh, 360px) + 36px);
+  min-height: 0;
+}
+
+/* W5a (D59): what a remove took and Undo's key, on the status line while that remove is the last undo entry. */
+.removeNote {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 44vw;
+  overflow: hidden;
+  color: var(--pl-ink-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.removeNote:empty {
+  display: none;
+}

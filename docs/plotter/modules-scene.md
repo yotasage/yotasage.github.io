@@ -5,6 +5,7 @@ The figure description of [architecture.md §10](architecture.md): two levels, b
 data worker, the page's fallback) and per export (the SVG since E2a, the PDF and PNG since E2b, TikZ and matplotlib since E2c; sliced jobs and the parity matrix since E2d). Notes: [notes-E1.md](notes-E1.md),
 [notes-E2.md](notes-E2.md).
 
+- [font.ts](../../lib/plotter/scene/font.ts) (INL & DNL analyser L6b): `SceneFont` and `fontCss`, moved out of figure.ts (which re-exports them) so `canvas.ts`, `svg.ts` and `list.ts` import no plotter figure code.
 - [figure.ts](../../lib/plotter/scene/figure.ts): the **semantic figure**. `buildFigure(doc, view, data, size, theme)` →
   `SceneFigure`, with `doc = { figure, cursors }` (`FigureDocument`), `view = { layout?, hoveredTraceId?, transparentBg?, xUnit? }`
   (`FigureViewState`; the data core passes its own layout), `data` the `ResolvedTrace`s, `size = { width, height, dpr,

@@ -1,0 +1,158 @@
+/**
+ * L8b: the comparison charts of D12's chart module (design.md "Charts"), display lists for the plotter's writers like
+ * results.ts: Runs (each included run's INL on its own line overlaid with the pooled INL bold, or each run's level
+ * minus the pooled level in LSB, and the code × run map of those differences on a diverging scale with its legend),
+ * Drift (one code's visits over clock time with their bars, the runs as bands, the pooled level), Logs (every log's
+ * INL against its own codes, the pair's differential too) and Pair (P, N on P's codes and the differential overlaid
+ * or side by side, the common mode against code with its median and range). LSB axes are plain decimals, volts and
+ * seconds carry their SI prefix.
+ * V3b (D35): split (the data in compareData.ts, the layout and pointer maths in compareLayout.ts, the map in
+ * compareMap.ts, the Drift chart in compareDrift.ts, Noise in noise.ts) and on the frame: `CompareInput` takes `view`,
+ * `style` and `names`, `CompareChart` returns `traces` and `panels`. Trace ids: each line's (`CodeLine.id`: `run:<k>`
+ * and `pooled` on Runs, `up`, `down`, `diff` on Up/down, `log:<id>` and `diff` on Logs, `p`, `n`, `diff` on Pair;
+ * `line:<i>` without one) with its band and its legend entry, `half`, `one`, `limit` (the guides), `cm` (the common
+ * mode strip with its range, median and note); Drift and Noise list theirs in their files. Not traces: axes, grid,
+ * zero lines, the pick and hover marks, the Runs map and its row names.
+ */
+import { textItem, type DisplayItem } from '../../plotter/scene/list';
+import { TraceSink } from '../plot/frame';
+import { axes, hline, hlineItem, limitOf, LIMIT_DASH, pieces, vline, xOfValue } from './results';
+import { drawNoise } from './noise';
+import { font, type ChartTheme } from './theme';
+import type { CodeLine } from './compareData';
+import { compareLayout, comparePanels, panelLines, type CompareChart, type CompareInput, type CompareLayout, type ComparePanel } from './compareLayout';
+import { drawMap } from './compareMap';
+import { drawDrift } from './compareDrift';
+
+// V3b: the data, the layout, the map and the drift chart live in modules of their own; the page imports them from here.
+export * from './compareData';
+export * from './compareLayout';
+export { divergingColour } from './compareMap';
+
+const finite = (v: number) => Number.isFinite(v);
+
+/** A line with its trace id. */
+interface IdLine {
+  l: CodeLine;
+  id: string;
+}
+
+/** A line's trace id: its own, else `line:<i>` by its place among the chart's lines. */
+export const lineId = (l: CodeLine, i: number): string => l.id ?? `line:${i}`;
+
+/** A row of coloured names at the top of a panel. */
+function legend(T: TraceSink, out: DisplayItem[], P: ComparePanel, lines: readonly IdLine[], th: ChartTheme): void {
+  let x = P.plotX + 6;
+  const f = font(th.sans, 10.5, '600');
+  for (const { l, id } of lines) {
+    if (x > P.plotX + P.plotW - 30) break;
+    T.put(out, id, { k: 'rect', x, y: P.plotY + 8, w: 10, h: l.bold ? 3 : 2, fill: l.colour });
+    T.put(out, id, textItem(l.name, x + 13, P.plotY + 9, f, l.colour, 'left', 'middle'));
+    x += 13 + l.name.length * 6.4 + 12;
+  }
+}
+
+function drawLines(input: CompareInput, T: TraceSink, items: DisplayItem[], P: ComparePanel, lines: readonly IdLine[], yLabel: string, ticks: string[]): number {
+  const th = input.theme;
+  ticks.push(...axes(items, th, P, P.y0, P.y1, P.plotY, P.plotH, yLabel, input.words.code, false, true));
+  const inner: DisplayItem[] = [];
+  const X = (v: number) => xOfValue(P, v);
+  const Y = (v: number) => P.plotY + P.plotH - ((v - P.y0) / (P.y1 - P.y0)) * P.plotH;
+  if (input.guides.half) for (const g of [0.5, -0.5]) if (g > P.y0 && g < P.y1) T.put(inner, 'half', hlineItem(P, Y(g), th.ink2, 1, [4, 3]));
+  if (input.guides.one) for (const g of [1, -1]) if (g > P.y0 && g < P.y1) T.put(inner, 'one', hlineItem(P, Y(g), th.ink, 1, [7, 3]));
+  const lim = input.kind === 'runs' && input.diffView ? NaN : limitOf(input.guides, input.kind);
+  if (finite(lim)) for (const g of [lim, -lim]) if (g > P.y0 && g < P.y1) T.put(inner, 'limit', hlineItem(P, Y(g), th.excluded, 1.5, LIMIT_DASH));
+  hline(inner, P, Y(0), th.axis, 1.5);
+  let marks = 0;
+  // Thin lines first, the bold (pooled) one on top.
+  for (const { l, id } of [...lines].sort((a, b) => Number(!!a.l.bold) - Number(!!b.l.bold))) {
+    if (l.bars) {
+      const up = pieces(l.codes, Array.from(l.values, (v, i) => v + (finite(l.bars![i]) ? l.bars![i] : 0)), l.breakBefore, X, Y);
+      const dn = pieces(l.codes, Array.from(l.values, (v, i) => v - (finite(l.bars![i]) ? l.bars![i] : 0)), l.breakBefore, X, Y);
+      const n = up.xy.length / 2;
+      for (let k = 0; k < up.starts.length && up.starts.length === dn.starts.length; k++) {
+        const a = up.starts[k];
+        const b = k + 1 < up.starts.length ? up.starts[k + 1] : n;
+        const poly: number[] = [];
+        for (let i = a; i < b; i++) poly.push(up.xy[2 * i], up.xy[2 * i + 1]);
+        for (let i = b - 1; i >= a; i--) poly.push(dn.xy[2 * i], dn.xy[2 * i + 1]);
+        if (poly.length >= 4) T.put(inner, id, { k: 'path', xy: Float64Array.from(poly), close: true, fill: l.colour, alpha: 0.14 });
+      }
+    }
+    const p = pieces(l.codes, l.values, l.breakBefore, X, Y);
+    const n = p.xy.length / 2;
+    if (!n) continue;
+    if (!T.hidden(id)) marks++;
+    if (n >= 2) T.put(inner, id, { k: 'path', xy: p.xy, starts: p.starts, stroke: { color: l.colour, width: l.bold ? 2.5 : 1.25 } });
+    if (n <= 300) T.put(inner, id, { k: 'markers', shape: 'circle', xy: p.xy, size: l.bold ? 2.5 : 2, color: l.colour });
+    if (input.pick !== null) {
+      const i = l.codes.indexOf(input.pick);
+      if (i >= 0 && finite(l.values[i])) inner.push({ k: 'markers', shape: 'circle', xy: Float64Array.of(X(l.codes[i]), Y(l.values[i])), size: 4.5, color: th.accent });
+    }
+  }
+  pickHover(input, inner, P);
+  items.push({ k: 'clip', x: P.plotX, y: P.plotY, w: P.plotW, h: P.plotH, items: inner });
+  if (input.ownLegend !== false) legend(T, items, P, lines, th);
+  return marks;
+}
+
+function pickHover(input: CompareInput, inner: DisplayItem[], P: ComparePanel): void {
+  const at = (c: number | null) => (c !== null && finite(c) ? Math.round(xOfValue(P, c)) + 0.5 : null);
+  const px = at(input.pick);
+  const hx = at(input.hover);
+  if (px !== null) vline(inner, px, P.plotY, P.plotH, input.theme.accent, 1.5);
+  if (hx !== null) vline(inner, hx, P.plotY, P.plotH, input.theme.ink2, 1, [2, 2]);
+}
+
+function drawCm(input: CompareInput, T: TraceSink, items: DisplayItem[], S: ComparePanel): void {
+  const th = input.theme;
+  const cm = input.cm!;
+  axes(items, th, S, S.y0, S.y1, S.plotY, S.plotH, `${input.words.cm} (V)`, input.words.code, true, true);
+  const inner: DisplayItem[] = [];
+  const X = (v: number) => xOfValue(S, v);
+  const Y = (v: number) => S.plotY + S.plotH - ((v - S.y0) / (S.y1 - S.y0)) * S.plotH;
+  T.put(inner, 'cm', { k: 'rect', x: S.plotX, y: Y(cm.max), w: S.plotW, h: Math.max(1, Y(cm.min) - Y(cm.max)), fill: cm.colour, alpha: 0.1 });
+  T.put(inner, 'cm', hlineItem(S, Y(cm.median), cm.colour, 1, [6, 3]));
+  const codes = Float64Array.from(cm.levels, (q) => q.code);
+  const vals = Float64Array.from(cm.levels, (q) => q.value);
+  const p = pieces(codes, vals, null, X, Y);
+  if (p.xy.length >= 4) T.put(inner, 'cm', { k: 'path', xy: p.xy, starts: p.starts, stroke: { color: cm.colour, width: 1.25 } });
+  if (p.xy.length) T.put(inner, 'cm', { k: 'markers', shape: 'circle', xy: p.xy, size: 2, color: cm.colour });
+  pickHover(input, inner, S);
+  items.push({ k: 'clip', x: S.plotX, y: S.plotY, w: S.plotW, h: S.plotH, items: inner });
+  T.put(items, 'cm', textItem(input.words.cmNote, S.plotX + S.plotW - 6, S.plotY + 4, font(th.sans, 10.5, '600'), cm.colour, 'right', 'top', { maxWidth: S.plotW - 12 }));
+}
+
+/** The chart as a display list. Drift's `hover` is a point index, the others' a code. */
+export function compareList(input: CompareInput, L: CompareLayout = compareLayout(input)): CompareChart {
+  const th = input.theme;
+  const w = input.words;
+  const T = new TraceSink(input.style, input.names);
+  const items: DisplayItem[] = [{ k: 'rect', x: 0, y: 0, w: input.width, h: input.height, fill: th.bg }];
+  const lsbTicks: string[] = [];
+  let marks = 0;
+  let cells = 0;
+  if (input.kind === 'drift') {
+    if (input.drift) marks = drawDrift(input, T, items, L.panels[0], input.drift);
+  } else if (input.kind === 'noise') {
+    if (input.noise) marks = drawNoise(input, items, L.panels[0], input.noise, T);
+  } else {
+    let n = 0;
+    const groups = panelLines(input).map((g) => g.map((l) => ({ l, id: lineId(l, n++) })));
+    groups.forEach((g, k) => g.forEach(({ l, id }) => T.add(id, l.name, 'line', l.colour, L.panels[k]?.id ?? 'main')));
+    const lim = input.kind === 'runs' && input.diffView ? NaN : limitOf(input.guides, input.kind);
+    if (input.guides.half) T.add('half', '±0.5 LSB', 'guide', th.ink2, 'main');
+    if (input.guides.one) T.add('one', '±1 LSB', 'guide', th.ink, 'main');
+    if (finite(lim)) T.add('limit', `±${lim} LSB`, 'guide', th.excluded, 'main');
+    if (input.kind === 'pair' && input.cm && L.strip) T.add('cm', w.cm, 'line', input.cm.colour, 'cm');
+    const yLabel = input.kind === 'runs' && input.diffView ? w.diff : `${w.inl} (LSB)`;
+    // Side by side, the Y label is written once (at the left edge).
+    L.panels.forEach((P, k) => {
+      marks += drawLines(input, T, items, P, groups[k] ?? [], k === 0 || P.plotX === L.panels[0].plotX ? yLabel : '', lsbTicks);
+    });
+    if (input.kind === 'runs' && input.runs && L.strip) cells = drawMap(input, items, L.strip, input.runs);
+    else if (input.kind === 'runs' && input.runs && !input.runs.runs.length) items.push(textItem(w.noRuns, input.width / 2, input.height / 2, font(th.sans, 12), th.ink2, 'center', 'middle'));
+    if (input.kind === 'pair' && input.cm && L.strip) drawCm(input, T, items, L.strip);
+  }
+  return { list: { width: input.width, height: input.height, items }, layout: L, marks, cells, lsbTicks, traces: T.traces, panels: comparePanels(L) };
+}

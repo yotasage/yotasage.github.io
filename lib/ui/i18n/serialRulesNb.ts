@@ -1,0 +1,40 @@
+// The Norwegian of serialRules.ts (S6e, D332): loaded only when Norwegian is chosen (D236), by the registration of the
+// colour rules' part (components/Serial/RulesInspector.tsx, lib/ui/i18nRegister/serialRules.ts).
+import type { en } from './serialRules';
+
+export const nb: Record<keyof typeof en, string> = {
+  'serialSend.rules.title': 'Fargeregler',
+  'serialSend.rules.lead': 'Farg linjene eller teksten som passer; den første regelen i listen vinner der to møtes.',
+  'serialSend.rules.kind': '{n} på',
+  'serialSend.rules.close': 'Lukk fargereglene',
+  'serialSend.rules.none': 'Ingen fargeregler ennå.',
+  'serialSend.rules.on': 'Regel på',
+  'serialSend.rules.text': 'Tekst eller mønster som skal farges',
+  'serialSend.rules.placeholder': 'Tekst eller mønster',
+  'serialSend.rules.scope': 'Hva som farges',
+  'serialSend.rules.line': 'Hele linjen',
+  'serialSend.rules.match': 'Treffene',
+  'serialSend.rules.target': 'Tekst eller bakgrunn',
+  'serialSend.rules.fg': 'Tekst',
+  'serialSend.rules.bg': 'Bakgrunn',
+  'serialSend.rules.colour': 'Fargen til {what}',
+  'serialSend.rules.up': 'Flytt opp (vinner over reglene under)',
+  'serialSend.rules.remove': 'Fjern regelen',
+  'serialSend.rules.add': '+ Regel',
+  'serialSend.rules.sugg.0': 'error, fail i rødt',
+  'serialSend.rules.sugg.1': 'warn i oransjegult',
+  'serialSend.rules.sugg.2': 'ok, pass i grønt',
+
+  'serialSend.undo.ruleAdd': 'Fargeregel lagt til',
+  'serialSend.undo.ruleSuggest': 'Fargeregel {what} lagt til',
+  'serialSend.undo.ruleText': 'Fargeregel «{what}»',
+  'serialSend.undo.ruleCase': 'Fargeregel «{what}»: store og små bokstaver',
+  'serialSend.undo.ruleRegex': 'Fargeregel «{what}»: mønster',
+  'serialSend.undo.ruleScope': 'Fargeregel «{what}»: linje eller treff',
+  'serialSend.undo.ruleTarget': 'Fargeregel «{what}»: tekst eller bakgrunn',
+  'serialSend.undo.ruleColour': 'Fargeregel «{what}»: farge',
+  'serialSend.undo.ruleOn': 'Fargeregel «{what}» på',
+  'serialSend.undo.ruleOff': 'Fargeregel «{what}» av',
+  'serialSend.undo.ruleUp': 'Fargeregel «{what}» flyttet opp',
+  'serialSend.undo.ruleRemove': 'Fargeregel «{what}» fjernet',
+};

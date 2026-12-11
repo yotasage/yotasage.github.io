@@ -1,0 +1,454 @@
+/**
+ * The joint drift model of the INL & DNL analyser (step L12a of docs/inl-dnl/milestones.md; research-methods.md §5.5):
+ *
+ *   level(code, t) = L(code) + o(t) + g(t)·(code − c0)
+ *
+ * fitted by weighted least squares on every visit of the included runs (a visit's mean and its SE). o and g are
+ * polynomials in s = (t − tRef)/halfSpan without a constant term, so o(tRef) = g(tRef) = 0: the model is fixed at the
+ * middle of the visits' time span and L(code) is the transfer at that time. That removes the degeneracy of L's own
+ * offset and gain with o and g; the INL and DNL of L do not depend on it (a line is taken out of L).
+ *
+ * L(code) are fixed effects: each column of the drift part and the visit means are centred per code (weighted), the
+ * small system is solved by Cholesky, then L(code) is the code's weighted mean of the corrected visits. A visit's weight
+ * is 1/(se² + τ²), τ² the run-to-run variance per visit left by the model (method of moments on an equal-weight first
+ * pass: Σr²/(N − K) − mean se²). The degrees are chosen by leave-one-visit-out cross-validation (PRESS of the
+ * equal-weight fit, r/(1 − h)): the smallest PRESS wins unless a model with fewer terms is within 1 % of it. A model
+ * whose matrix is singular (o or g not separable from the INL, as when every run visits the codes in the same order at
+ * the same pace) is skipped and listed. The corrected visits (each visit's mean less o(t) + g(t)·(code − c0)) go through
+ * `linearityOfRecords` like the pooled ones, so the table and its D23 bars come from the same code; the bars do not
+ * include the uncertainty of the model's coefficients (it is reported per code in `levels[].uModel`).
+ */
+
+import { includeFn, linearityOfRecords, type RunMeta } from './linearity';
+import type { LinearityRecord, LinearityResult, LinearitySettings } from './linearityTypes';
+
+export interface DriftSettings {
+  /** Degree of o(t) and g(t) in time (0: none); `auto` picks by cross-validation up to the maxima. */
+  offsetDegree: 'auto' | number;
+  gainDegree: 'auto' | number;
+  maxOffsetDegree: number;
+  maxGainDegree: number;
+}
+
+export const DEFAULT_DRIFT_SETTINGS: Readonly<DriftSettings> = Object.freeze({ offsetDegree: 'auto', gainDegree: 'auto', maxOffsetDegree: 4, maxGainDegree: 2 });
+
+/** A linearity record with its visit's middle time (ms, on the log's own clock). */
+export interface DriftRecord extends LinearityRecord {
+  tMs: number;
+}
+
+export interface DriftModel {
+  offsetDegree: number;
+  gainDegree: number;
+  params: number;
+  /** Leave-one-visit-out sum of squares (V²) of the equal-weight fit; NaN when the model is singular. */
+  press: number;
+  singular: boolean;
+}
+
+export interface DriftCurve {
+  tMs: Float64Array;
+  /** o(t) (V) and g(t) (V per code) with their standard uncertainties from the coefficients' covariance. */
+  o: Float64Array;
+  oU: Float64Array;
+  g: Float64Array;
+  gU: Float64Array;
+}
+
+export interface DriftLevel {
+  code: number;
+  /** L(code) (V) with its standard uncertainty: within-fit 1/Σw plus the model's part (`uModel`). */
+  value: number;
+  u: number;
+  uModel: number;
+  visits: number;
+}
+
+/** Run-to-run spread over the codes in two or more included runs (SD per code): largest and RMS, V. */
+export interface SpreadSummary {
+  maxV: number;
+  rmsV: number;
+  codes: number;
+}
+
+export interface DriftResult {
+  settings: DriftSettings;
+  offsetDegree: number;
+  gainDegree: number;
+  models: DriftModel[];
+  c0: number;
+  tRefMs: number;
+  halfSpanMs: number;
+  /** Coefficients: o's s¹…s^do (V), then g's s¹…s^dg (V per code); their covariance, row-major. */
+  coef: number[];
+  cov: number[];
+  /** Run-to-run SD per visit left by the model and by no model (the same rule on the pooled fit), V. */
+  tauV: number;
+  tauNoneV: number;
+  residualRmsV: number;
+  records: number;
+  levels: DriftLevel[];
+  curve: DriftCurve;
+  /** Largest |o| and |g| over the visits' span, V and V per code. */
+  oRangeV: [number, number];
+  gRangeV: [number, number];
+  /** The corrected visits through the pooled path (D23 bars), and the spread per code before and after. */
+  linearity: LinearityResult;
+  before: SpreadSummary;
+  after: SpreadSummary;
+  notes: string[];
+  ms: number;
+}
+
+/** The inputs of the fit after the unique-visit and run filter, for the numpy check (`ref.py drift`). */
+export interface DriftTable {
+  code: number[];
+  tMs: number[];
+  mean: number[];
+  se: number[];
+}
+
+const CURVE_POINTS = 64;
+const PRESS_SLACK = 0.01;
+
+/** Records the fit uses: each (visit, code) once, of the included runs. */
+export function driftTable(records: ReadonlyArray<DriftRecord>, include: (run: number) => boolean): DriftTable {
+  const seen = new Set<string>();
+  const t: DriftTable = { code: [], tMs: [], mean: [], se: [] };
+  for (const r of records) {
+    if (!include(r.run) || !Number.isFinite(r.tMs)) continue;
+    const k = `${r.visit}\u0000${r.code}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    t.code.push(r.code);
+    t.tMs.push(r.tMs);
+    t.mean.push(r.mean);
+    t.se.push(r.se);
+  }
+  return t;
+}
+
+/** In-place Cholesky of a p×p row-major matrix; false when a pivot falls below 1e-12 of the largest diagonal. */
+function cholesky(a: Float64Array, p: number): boolean {
+  let dmax = 0;
+  for (let i = 0; i < p; i++) dmax = Math.max(dmax, a[i * p + i]);
+  for (let j = 0; j < p; j++) {
+    let d = a[j * p + j];
+    for (let k = 0; k < j; k++) d -= a[j * p + k] ** 2;
+    if (!(d > 1e-12 * dmax)) return false;
+    const l = Math.sqrt(d);
+    a[j * p + j] = l;
+    for (let i = j + 1; i < p; i++) {
+      let s = a[i * p + j];
+      for (let k = 0; k < j; k++) s -= a[i * p + k] * a[j * p + k];
+      a[i * p + j] = s / l;
+    }
+  }
+  return true;
+}
+
+function cholSolve(l: Float64Array, p: number, b: Float64Array): Float64Array {
+  const y = Float64Array.from(b);
+  for (let i = 0; i < p; i++) {
+    for (let k = 0; k < i; k++) y[i] -= l[i * p + k] * y[k];
+    y[i] /= l[i * p + i];
+  }
+  for (let i = p - 1; i >= 0; i--) {
+    for (let k = i + 1; k < p; k++) y[i] -= l[k * p + i] * y[k];
+    y[i] /= l[i * p + i];
+  }
+  return y;
+}
+
+interface Design {
+  n: number;
+  p: number;
+  /** Row-major n×p drift columns. */
+  x: Float64Array;
+  /** Code group per record (dense index) and the number of groups. */
+  grp: Int32Array;
+  groups: number;
+}
+
+function design(t: DriftTable, c0: number, tRef: number, half: number, dO: number, dG: number): Design {
+  const n = t.code.length;
+  const p = dO + dG;
+  const x = new Float64Array(n * p);
+  const idx = new Map<number, number>();
+  const grp = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const s = (t.tMs[i] - tRef) / half;
+    let sj = 1;
+    for (let j = 0; j < Math.max(dO, dG); j++) {
+      sj *= s;
+      if (j < dO) x[i * p + j] = sj;
+      if (j < dG) x[i * p + dO + j] = sj * (t.code[i] - c0);
+    }
+    let gI = idx.get(t.code[i]);
+    if (gI === undefined) idx.set(t.code[i], (gI = idx.size));
+    grp[i] = gI;
+  }
+  return { n, p, x, grp, groups: idx.size };
+}
+
+interface Fit {
+  ok: boolean;
+  theta: Float64Array;
+  /** Cholesky factor of X̃ᵀWX̃ and the centred columns. */
+  chol: Float64Array;
+  xc: Float64Array;
+  resid: Float64Array;
+  /** Per group: Σw, weighted mean of y and of each column. */
+  W: Float64Array;
+  ybar: Float64Array;
+  xbar: Float64Array;
+}
+
+/** Fixed-effects weighted least squares: centre per code, solve the drift part. */
+function solve(d: Design, y: ArrayLike<number>, w: ArrayLike<number>): Fit {
+  const { n, p, x, grp, groups } = d;
+  const W = new Float64Array(groups);
+  const ybar = new Float64Array(groups);
+  const xbar = new Float64Array(groups * p);
+  for (let i = 0; i < n; i++) {
+    const g = grp[i];
+    W[g] += w[i];
+    ybar[g] += w[i] * y[i];
+    for (let j = 0; j < p; j++) xbar[g * p + j] += w[i] * x[i * p + j];
+  }
+  for (let g = 0; g < groups; g++) {
+    ybar[g] /= W[g];
+    for (let j = 0; j < p; j++) xbar[g * p + j] /= W[g];
+  }
+  const xc = new Float64Array(n * p);
+  const a = new Float64Array(p * p);
+  const b = new Float64Array(p);
+  for (let i = 0; i < n; i++) {
+    const g = grp[i];
+    const yc = y[i] - ybar[g];
+    for (let j = 0; j < p; j++) xc[i * p + j] = x[i * p + j] - xbar[g * p + j];
+    for (let j = 0; j < p; j++) {
+      const v = w[i] * xc[i * p + j];
+      b[j] += v * yc;
+      for (let k = 0; k <= j; k++) a[j * p + k] += v * xc[i * p + k];
+    }
+  }
+  for (let j = 0; j < p; j++) for (let k = 0; k < j; k++) a[k * p + j] = a[j * p + k];
+  const ok = p === 0 || cholesky(a, p);
+  const theta = ok && p ? cholSolve(a, p, b) : new Float64Array(p);
+  const resid = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let r = y[i] - ybar[grp[i]];
+    for (let j = 0; j < p; j++) r -= xc[i * p + j] * theta[j];
+    resid[i] = r;
+  }
+  return { ok, theta, chol: a, xc, resid, W, ybar, xbar };
+}
+
+/** Leave-one-out leverage of record i in an equal-weight fit: 1/n_code + x̃ᵢᵀ(X̃ᵀX̃)⁻¹x̃ᵢ. */
+function leverage(f: Fit, d: Design, i: number, w: number): number {
+  const p = d.p;
+  let h = w / f.W[d.grp[i]];
+  if (p) {
+    const xi = f.xc.subarray(i * p, i * p + p);
+    const z = cholSolve(f.chol, p, xi);
+    let q = 0;
+    for (let j = 0; j < p; j++) q += xi[j] * z[j];
+    h += w * q;
+  }
+  return h;
+}
+
+function tauSq(f: Fit, t: DriftTable, d: Design): number {
+  const dof = d.n - d.groups - d.p;
+  if (dof <= 0) return 0;
+  let rr = 0;
+  let ss = 0;
+  for (let i = 0; i < d.n; i++) {
+    rr += f.resid[i] ** 2;
+    ss += t.se[i] ** 2;
+  }
+  return Math.max(0, rr / dof - ss / d.n);
+}
+
+/** The two passes of a model: equal weights (PRESS, τ²), then w = 1/(se² + τ²). */
+function fitModel(t: DriftTable, c0: number, tRef: number, half: number, dO: number, dG: number): { d: Design; f: Fit; press: number; tau2: number; w: Float64Array } {
+  const d = design(t, c0, tRef, half, dO, dG);
+  const ones = new Float64Array(d.n).fill(1);
+  const f1 = solve(d, t.mean, ones);
+  if (!f1.ok) return { d, f: f1, press: NaN, tau2: NaN, w: ones };
+  let press = 0;
+  for (let i = 0; i < d.n; i++) {
+    const h = leverage(f1, d, i, 1);
+    if (h < 1 - 1e-9) press += (f1.resid[i] / (1 - h)) ** 2;
+  }
+  const tau2 = tauSq(f1, t, d);
+  const w = new Float64Array(d.n);
+  for (let i = 0; i < d.n; i++) w[i] = 1 / Math.max(t.se[i] ** 2 + tau2, 1e-30);
+  return { d, f: solve(d, t.mean, w), press, tau2, w };
+}
+
+function spreadOf(res: LinearityResult): SpreadSummary {
+  let mx = 0;
+  let s2 = 0;
+  let n = 0;
+  for (const s of res.spread) {
+    if (s.runs < 2 || !Number.isFinite(s.sd)) continue;
+    mx = Math.max(mx, s.sd);
+    s2 += s.sd * s.sd;
+    n++;
+  }
+  return { maxV: n ? mx : NaN, rmsV: n ? Math.sqrt(s2 / n) : NaN, codes: n };
+}
+
+/** The candidate degree pairs, fewest terms first. */
+function candidates(set: DriftSettings): Array<[number, number]> {
+  const os = set.offsetDegree === 'auto' ? Array.from({ length: set.maxOffsetDegree + 1 }, (_, i) => i) : [set.offsetDegree];
+  const gs = set.gainDegree === 'auto' ? Array.from({ length: set.maxGainDegree + 1 }, (_, i) => i) : [set.gainDegree];
+  const out: Array<[number, number]> = [];
+  for (const o of os) for (const g of gs) out.push([o, g]);
+  return out.sort((a, b) => a[0] + a[1] - (b[0] + b[1]) || a[1] - b[1]);
+}
+
+/**
+ * The drift model on the records of one log (or a pair's differential): `records` as the pooled path's, each with its
+ * visit's middle time. `pooled` is the pooled path's result on the same records and settings (for the spread before).
+ */
+export function analyseDrift(
+  records: ReadonlyArray<DriftRecord>, runs: ReadonlyArray<RunMeta>, lin: Partial<LinearitySettings>, pooled: LinearityResult,
+  settings: Partial<DriftSettings> = {}, codeStep = 1,
+): DriftResult {
+  const t0 = performance.now();
+  const set: DriftSettings = { ...DEFAULT_DRIFT_SETTINGS, ...settings };
+  const notes: string[] = [];
+  const t = driftTable(records, includeFn(runs, lin.runs ?? pooled.settings.runs));
+  const n = t.code.length;
+  let cMin = Infinity;
+  let cMax = -Infinity;
+  let tMin = Infinity;
+  let tMax = -Infinity;
+  for (let i = 0; i < n; i++) {
+    cMin = Math.min(cMin, t.code[i]);
+    cMax = Math.max(cMax, t.code[i]);
+    tMin = Math.min(tMin, t.tMs[i]);
+    tMax = Math.max(tMax, t.tMs[i]);
+  }
+  const c0 = n ? (cMin + cMax) / 2 : 0;
+  const tRef = n ? (tMin + tMax) / 2 : 0;
+  const half = n && tMax > tMin ? (tMax - tMin) / 2 : 1;
+  const groups = new Set(t.code).size;
+
+  const models: DriftModel[] = [];
+  let best: { dO: number; dG: number; press: number; params: number } | null = null;
+  const fits = new Map<string, ReturnType<typeof fitModel>>();
+  for (const [dO, dG] of candidates(set)) {
+    const params = dO + dG;
+    if (n - groups - params < 2 && params > 0) {
+      models.push({ offsetDegree: dO, gainDegree: dG, params, press: NaN, singular: true });
+      continue;
+    }
+    const m = fitModel(t, c0, tRef, half, dO, dG);
+    fits.set(`${dO},${dG}`, m);
+    const singular = !m.f.ok;
+    models.push({ offsetDegree: dO, gainDegree: dG, params, press: m.press, singular });
+    if (singular || !Number.isFinite(m.press)) continue;
+    if (!best || m.press < best.press * (1 - PRESS_SLACK)) best = { dO, dG, press: m.press, params };
+  }
+  if (!best) best = { dO: 0, dG: 0, press: NaN, params: 0 };
+  const skipped = models.filter((m) => m.singular && m.params > 0).length;
+  if (skipped) notes.push(`${skipped} model(s) left out: their drift cannot be told apart from the INL with these visits (or too few repeated visits).`);
+  const chosen = fits.get(`${best.dO},${best.dG}`) ?? fitModel(t, c0, tRef, half, best.dO, best.dG);
+  const none = fits.get('0,0') ?? fitModel(t, c0, tRef, half, 0, 0);
+  const { d, f } = chosen;
+  const p = d.p;
+
+  // Covariance (X̃ᵀWX̃)⁻¹ and the final τ from the weighted fit's residuals (same rule).
+  const cov = new Float64Array(p * p);
+  for (let j = 0; j < p; j++) {
+    const e = new Float64Array(p);
+    e[j] = 1;
+    const col = cholSolve(f.chol, p, e);
+    for (let k = 0; k < p; k++) cov[k * p + j] = col[k];
+  }
+  const tau2 = tauSq(f, t, d);
+  let rr = 0;
+  for (let i = 0; i < n; i++) rr += f.resid[i] ** 2;
+
+  // o(t) and g(t) with their uncertainties on a grid over the span.
+  const basis = (s: number, which: 'o' | 'g'): Float64Array => {
+    const v = new Float64Array(p);
+    let sj = 1;
+    const deg = which === 'o' ? best!.dO : best!.dG;
+    const off = which === 'o' ? 0 : best!.dO;
+    for (let j = 0; j < deg; j++) {
+      sj *= s;
+      v[off + j] = sj;
+    }
+    return v;
+  };
+  const quad = (v: Float64Array): [number, number] => {
+    let m = 0;
+    let q = 0;
+    for (let j = 0; j < p; j++) {
+      m += v[j] * f.theta[j];
+      for (let k = 0; k < p; k++) q += v[j] * cov[j * p + k] * v[k];
+    }
+    return [m, Math.sqrt(Math.max(0, q))];
+  };
+  const curve: DriftCurve = { tMs: new Float64Array(CURVE_POINTS), o: new Float64Array(CURVE_POINTS), oU: new Float64Array(CURVE_POINTS), g: new Float64Array(CURVE_POINTS), gU: new Float64Array(CURVE_POINTS) };
+  const oR: [number, number] = [0, 0];
+  const gR: [number, number] = [0, 0];
+  for (let k = 0; k < CURVE_POINTS; k++) {
+    const s = -1 + (2 * k) / (CURVE_POINTS - 1);
+    curve.tMs[k] = tRef + s * half;
+    [curve.o[k], curve.oU[k]] = quad(basis(s, 'o'));
+    [curve.g[k], curve.gU[k]] = quad(basis(s, 'g'));
+    oR[0] = Math.min(oR[0], curve.o[k]);
+    oR[1] = Math.max(oR[1], curve.o[k]);
+    gR[0] = Math.min(gR[0], curve.g[k]);
+    gR[1] = Math.max(gR[1], curve.g[k]);
+  }
+
+  // L(code): the code's weighted mean of the corrected visits; u from 1/Σw and the model's part a_cᵀ Cov a_c.
+  const levels: DriftLevel[] = [];
+  const codeOf = new Map<number, number>();
+  for (let i = 0; i < n; i++) if (!codeOf.has(d.grp[i])) codeOf.set(d.grp[i], t.code[i]);
+  const counts = new Int32Array(d.groups);
+  for (let i = 0; i < n; i++) counts[d.grp[i]]++;
+  for (let g = 0; g < d.groups; g++) {
+    let corr = 0;
+    let q = 0;
+    for (let j = 0; j < p; j++) {
+      corr += f.xbar[g * p + j] * f.theta[j];
+      for (let k = 0; k < p; k++) q += f.xbar[g * p + j] * cov[j * p + k] * f.xbar[g * p + k];
+    }
+    const uModel = Math.sqrt(Math.max(0, q));
+    levels.push({ code: codeOf.get(g)!, value: f.ybar[g] - corr, u: Math.sqrt(1 / f.W[g] + uModel * uModel), uModel, visits: counts[g] });
+  }
+  levels.sort((a, b) => a.code - b.code);
+
+  // The corrected visits through the pooled path.
+  const corrected: LinearityRecord[] = records.map((r) => {
+    const s = (r.tMs - tRef) / half;
+    let c = 0;
+    let sj = 1;
+    for (let j = 0; j < Math.max(best!.dO, best!.dG); j++) {
+      sj *= s;
+      if (j < best!.dO) c += f.theta[j] * sj;
+      if (j < best!.dG) c += f.theta[best!.dO + j] * sj * (r.code - c0);
+    }
+    return { row: r.row, code: r.code, visit: r.visit, run: r.run, n: r.n, mean: Number.isFinite(c) ? r.mean - c : r.mean, se: r.se };
+  });
+  const linearity = linearityOfRecords(corrected, runs, { ...pooled.settings, ...lin }, codeStep, pooled.idealUsed);
+  if (p === 0) notes.push('No drift term is supported by the repeated visits: the model equals the pooled levels.');
+  return {
+    settings: set, offsetDegree: best.dO, gainDegree: best.dG, models, c0, tRefMs: tRef, halfSpanMs: half, coef: Array.from(f.theta), cov: Array.from(cov),
+    tauV: Math.sqrt(tau2), tauNoneV: Math.sqrt(none.f.ok ? tauSq(none.f, t, none.d) : NaN), residualRmsV: n ? Math.sqrt(rr / n) : NaN, records: n,
+    levels, curve, oRangeV: oR, gRangeV: gR, linearity, before: spreadOf(pooled), after: spreadOf(linearity), notes, ms: performance.now() - t0,
+  };
+}
+
+/** Records of a log with their visit's middle time (`levelRecords` plus `steps.visits[visit]`). */
+export function withTimes(records: ReadonlyArray<LinearityRecord>, timeOf: (visit: number) => number): DriftRecord[] {
+  return records.map((r) => ({ ...r, tMs: timeOf(r.visit) }));
+}

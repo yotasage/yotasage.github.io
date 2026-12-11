@@ -39,6 +39,8 @@ const PREFIX_MAP: ReadonlyArray<{ prefixes: readonly string[]; groupId: string; 
   { prefixes: ['simsetup.'], groupId: 'simsetup', labelKey: 'home.tool.simsetup.title' },
   { prefixes: ['fft.'], groupId: 'fft', labelKey: 'home.tool.fft.title' },
   { prefixes: ['plotter.'], groupId: 'plotter', labelKey: 'home.tool.plotter.title' },
+  { prefixes: ['inl.'], groupId: 'inl', labelKey: 'home.tool.inl.title' },
+  { prefixes: ['serial.'], groupId: 'serial', labelKey: 'home.tool.serial.title' },
   { prefixes: ['resistor.'], groupId: 'resistor', labelKey: 'home.tool.resistor.title' },
   { prefixes: ['smith.'], groupId: 'smith', labelKey: 'home.tool.smith.title' },
   { prefixes: ['pcb.'], groupId: 'pcb', labelKey: 'home.tool.pcb.title' },
@@ -247,4 +249,95 @@ export function clearAllStorage(storage: StorageLike): number {
     if (k !== null) keys.push(k);
   }
   return clearStorageKeys(storage, keys);
+}
+
+// ── IndexedDB databases of a tool (L10 of the INL & DNL analyser) ─────────────────────────────────────────────────
+
+/** A tool's own IndexedDB database, listed under its storage group with its size and a way to clear it. */
+export interface IndexedDbGroup {
+  name: string;
+  groupId: string;
+  labelKey: TranslationKey;
+}
+export interface IndexedDbSummary extends IndexedDbGroup {
+  records: number;
+  bytes: number;
+}
+
+/**
+ * The databases listed. Their records are walked to count the bytes, so only stores whose large values are Blobs
+ * (whose size is known without reading them) belong here: the INL analyser's recent logs. The plotter's autosave
+ * keeps its samples as ArrayBuffer chunks and is not listed yet (BL282).
+ */
+export const INDEXED_DBS: readonly IndexedDbGroup[] = [{ name: 'yotasage_inl_v1', groupId: 'inl', labelKey: 'home.tool.inl.title' }];
+
+/** The bytes a stored value takes, roughly: Blobs by size, buffers by length, text as UTF-16, objects by their fields. */
+export function valueBytes(v: unknown, depth = 0): number {
+  if (v === null || v === undefined) return 0;
+  if (typeof v === 'string') return utf16ByteSize(v);
+  if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'bigint') return 8;
+  if (typeof Blob !== 'undefined' && v instanceof Blob) return v.size;
+  if (v instanceof ArrayBuffer) return v.byteLength;
+  if (ArrayBuffer.isView(v)) return v.byteLength;
+  if (typeof v !== 'object' || depth > 8) return 0;
+  let n = 0;
+  if (Array.isArray(v)) for (const e of v) n += valueBytes(e, depth + 1);
+  else for (const [k, e] of Object.entries(v)) n += utf16ByteSize(k) + valueBytes(e, depth + 1);
+  return n;
+}
+
+const idbReq = <T>(r: IDBRequest<T>): Promise<T> =>
+  new Promise((res, rej) => {
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+
+/** The listed databases that exist, with their record counts and sizes ([] without `indexedDB.databases()`). */
+export async function inspectIndexedDbs(factory: IDBFactory | null, list: readonly IndexedDbGroup[] = INDEXED_DBS): Promise<IndexedDbSummary[]> {
+  if (!factory || typeof factory.databases !== 'function') return [];
+  const have = new Set((await factory.databases()).map((d) => d.name));
+  const out: IndexedDbSummary[] = [];
+  for (const g of list) {
+    if (!have.has(g.name)) continue;
+    const db = await new Promise<IDBDatabase | null>((res) => {
+      const r = factory.open(g.name);
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+      r.onblocked = () => res(null);
+    });
+    if (!db) continue;
+    let records = 0;
+    let bytes = 0;
+    try {
+      for (const store of Array.from(db.objectStoreNames)) {
+        const os = db.transaction(store, 'readonly').objectStore(store);
+        await new Promise<void>((res, rej) => {
+          const c = os.openCursor();
+          c.onsuccess = () => {
+            const cur = c.result;
+            if (!cur) return res();
+            records++;
+            bytes += valueBytes(cur.key) + valueBytes(cur.value);
+            cur.continue();
+          };
+          c.onerror = () => rej(c.error);
+        });
+      }
+    } finally {
+      db.close();
+    }
+    out.push({ ...g, records, bytes });
+  }
+  return out;
+}
+
+/** Deletes a database (pages that hold it open close their connection on `versionchange`). */
+export async function deleteIndexedDb(factory: IDBFactory | null, name: string): Promise<boolean> {
+  if (!factory) return false;
+  try {
+    await idbReq(factory.deleteDatabase(name));
+    return true;
+  } catch {
+    return false;
+  }
 }

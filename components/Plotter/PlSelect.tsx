@@ -197,6 +197,7 @@ export default function PlSelect<T extends string | number>({
         aria-controls={open ? `${id}-list` : undefined}
         aria-activedescendant={open ? `${id}-${active}` : undefined}
         aria-label={ariaLabel}
+        title={chosen >= 0 ? label : undefined}
         data-testid={testId}
         data-value={String(value)}
         disabled={disabled}

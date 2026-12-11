@@ -1,0 +1,234 @@
+/**
+ * Settling of the INL & DNL analyser (step L2; docs/inl-dnl/research-steps.md §4, decision D7): the average
+ * edge-aligned response of the visits, normalised by their steps, the z-score rule for the lead and trail trims, and an
+ * exponential fit A·e^(−j/τ) of the median lead response for logs that settle over several readings. Framework-free.
+ */
+import { median, quantile } from './robust';
+import type { AlignedResponse, SettlingProfile } from './types';
+
+/** One visit for the profile: readings [start, end), the signed step into it and out of it (NaN at a boundary). */
+export interface SettlingSpan {
+  start: number;
+  end: number;
+  stepIn: number;
+  stepOut: number;
+}
+
+export interface SettlingOptions {
+  /** Tolerance of the settling time, in LSB (a step of the median size counts as one LSB); default 0.1. */
+  tolLsb?: number;
+  /** Lower bound of a visit's σ (the readings' resolution), so quantised quiet levels do not give infinite z. */
+  sigmaFloor?: number;
+  /** J at most (default 200). */
+  maxOffsets?: number;
+  intervalMs: number;
+}
+
+const emptyResponse = (J: number): AlignedResponse => ({
+  median: new Float64Array(J + 1), p10: new Float64Array(J + 1), p90: new Float64Array(J + 1), outside: new Float64Array(J + 1), zMedian: new Float64Array(J + 1), visits: 0,
+});
+
+/**
+ * The settling profile of a log's visits. Each long visit (at least 2J readings) gets a level line fitted by least
+ * squares over its middle (the first and last min(J, len/4) readings left out, so slow drift is followed) and the σ of
+ * its residuals within 5 robust σ (which also holds the low-frequency noise the line does not follow). For offsets
+ * j = 0 … J after the edge (lead) and before the next edge (trail) the readings give z = (x − line)/σ_pred (σ widened
+ * by the line's own uncertainty where it is extrapolated) and the remaining fraction of the step. The rule's trim
+ * is the first j from which three offsets in a row have at most max(1 %, twice the share of the settled offsets, the
+ * Poisson expectation + 3 of its σ + 1 visit) of the visits beyond 3σ and a median z, signed toward the other level,
+ * within ±max(0.25, 3 standard errors of that median).
+ */
+/** Readings of work between two yields of `settlingJob` (as the steps job's slices). */
+const SETTLING_SLICE = 65_536;
+
+/** Runs `settlingJob` to the end. */
+export function settlingProfile(x: Float64Array, spans: readonly SettlingSpan[], opts: SettlingOptions): SettlingProfile {
+  const job = settlingJob(x, spans, opts);
+  for (;;) {
+    const r = job.next();
+    if (r.done) return r.value as SettlingProfile;
+  }
+}
+
+/**
+ * L5: the settling profile in slices: yields its share done (0–1) after about `SETTLING_SLICE` readings or offsets of
+ * work, so the steps job (and the worker's core) can pause; the same arithmetic in the same order as one call.
+ */
+export function* settlingJob(x: Float64Array, spans: readonly SettlingSpan[], opts: SettlingOptions): Generator<number, SettlingProfile, void> {
+  const tolLsb = opts.tolLsb ?? 0.1;
+  const floor = opts.sigmaFloor ?? 0;
+  const lens = new Float64Array(spans.length);
+  for (let k = 0; k < spans.length; k++) lens[k] = spans[k].end - spans[k].start;
+  const medDwell = spans.length ? median(lens, spans.length) : 0;
+  const J = Math.max(0, Math.min(opts.maxOffsets ?? 200, Math.floor(medDwell / 2)));
+  const empty: SettlingProfile = {
+    J, lead: emptyResponse(J), trail: emptyResponse(J), leadRule: 0, trailRule: 0, tauReadings: null, amplitude: null, settleReadings: null, settleS: null, tolLsb, leadTrim: 0, trailTrim: 0,
+  };
+  if (J < 1) return empty;
+  // Level lines of the long visits.
+  const used: number[] = [];
+  for (let k = 0; k < spans.length; k++) if (spans[k].end - spans[k].start >= Math.max(4, 2 * J)) used.push(k);
+  const V = used.length;
+  if (!V) return empty;
+  const A = new Float64Array(V);
+  const B = new Float64Array(V);
+  const C = new Float64Array(V);
+  const S = new Float64Array(V);
+  const D = new Float64Array(V);
+  const Mn = new Float64Array(V);
+  let maxLen = 0;
+  for (const k of used) maxLen = Math.max(maxLen, spans[k].end - spans[k].start);
+  const res = new Float64Array(maxLen);
+  let work = 0;
+  for (let u = 0; u < V; u++) {
+    const sp = spans[used[u]];
+    const len = sp.end - sp.start;
+    work += 4 * len;
+    if (work >= SETTLING_SLICE) {
+      work = 0;
+      yield (0.8 * u) / V;
+    }
+    const q = Math.min(J, len >> 2);
+    const a = sp.start + q;
+    const b = sp.end - q;
+    const m = b - a;
+    const c = (a + b - 1) / 2;
+    let sx = 0;
+    let sxy = 0;
+    let sxx = 0;
+    for (let i = a; i < b; i++) {
+      const d = i - c;
+      sx += x[i];
+      sxy += d * x[i];
+      sxx += d * d;
+    }
+    const level = sx / m;
+    const slope = sxx > 0 ? sxy / sxx : 0;
+    for (let i = a; i < b; i++) res[i - a] = Math.abs(x[i] - level - slope * (i - c));
+    let s = 1.4826 * median(res, m);
+    if (!(s > 0)) {
+      let sum = 0;
+      for (let i = a; i < b; i++) sum += Math.abs(x[i] - level - slope * (i - c));
+      s = (1.2533 * sum) / m;
+    }
+    // σ of the residuals within 5 robust σ (more efficient than the MAD alone).
+    let s2 = 0;
+    let k2 = 0;
+    for (let i = a; i < b; i++) {
+      const r = x[i] - level - slope * (i - c);
+      if (Math.abs(r) <= 5 * s) {
+        s2 += r * r;
+        k2++;
+      }
+    }
+    if (k2 > 2 && s2 > 0) s = Math.sqrt(s2 / (k2 - 2));
+    A[u] = level;
+    B[u] = slope;
+    C[u] = c;
+    S[u] = Math.max(s, floor, 1e-300);
+    D[u] = sxx;
+    Mn[u] = m;
+  }
+  const colR = new Float64Array(V);
+  const colZ = new Float64Array(V);
+  function* side(lead: boolean): Generator<number, AlignedResponse, void> {
+    const r = emptyResponse(J);
+    let vis = 0;
+    for (let u = 0; u < V; u++) {
+      const sp = spans[used[u]];
+      if (Number.isFinite(lead ? sp.stepIn : sp.stepOut)) vis++;
+    }
+    r.visits = vis;
+    if (!vis) return r;
+    for (let j = 0; j <= J; j++) {
+      work += 8 * V;
+      if (work >= SETTLING_SLICE) {
+        work = 0;
+        yield 0.8 + (0.1 * j) / (J + 1) + (lead ? 0 : 0.1);
+      }
+      let m = 0;
+      let out = 0;
+      for (let u = 0; u < V; u++) {
+        const sp = spans[used[u]];
+        // Remaining fraction of the step: (x − level)/(other level − level); other − level = −stepIn before, stepOut after.
+        const toward = lead ? -sp.stepIn : sp.stepOut;
+        if (!Number.isFinite(toward) || toward === 0) continue;
+        const i = lead ? sp.start + j : sp.end - 1 - j;
+        const dev = x[i] - (A[u] + B[u] * (i - C[u]));
+        // z against the prediction interval of the extrapolated line.
+        const d = i - C[u];
+        const z = dev / (S[u] * Math.sqrt(1 + 1 / Mn[u] + (D[u] > 0 ? (d * d) / D[u] : 0)));
+        if (Math.abs(z) > 3) out++;
+        colR[m] = dev / toward;
+        colZ[m] = toward > 0 ? z : -z;
+        m++;
+      }
+      r.outside[j] = out / m;
+      r.zMedian[j] = median(colZ, m);
+      r.median[j] = median(colR, m);
+      r.p10[j] = quantile(colR, m, 0.1);
+      r.p90[j] = quantile(colR, m, 0.9);
+    }
+    return r;
+  }
+  const lead = yield* side(true);
+  const trail = yield* side(false);
+  const rule = (r: AlignedResponse): number => {
+    if (!r.visits) return 0;
+    // The share beyond 3σ once settled (the second half of the offsets) sets the bar when the noise is not Gaussian.
+    const tail = r.outside.slice(J >> 1);
+    const base = median(tail, tail.length);
+    // Counts beyond 3σ are Poisson-like: allow three of their standard deviations (and one more) above the expectation.
+    const lambda = Math.max(0.0027, base) * r.visits;
+    const allowed = Math.max(0.01, 2 * base, (lambda + 3 * Math.sqrt(lambda) + 1) / r.visits) + 1e-12;
+    // The median of V standard normal z has a standard error of 1.2533/√V.
+    const zTol = Math.max(0.25, (3 * 1.2533) / Math.sqrt(r.visits));
+    const good = (j: number) => r.outside[j] <= allowed && Math.abs(r.zMedian[j]) <= zTol;
+    for (let j = 0; j + 2 <= J; j++) if (good(j) && good(j + 1) && good(j + 2)) return j;
+    return J;
+  };
+  const leadRule = rule(lead);
+  const trailRule = rule(trail);
+  // Exponential fit of the median lead response while it stands clear of its own noise.
+  let tauReadings: number | null = null;
+  let amplitude: number | null = null;
+  let settleReadings: number | null = null;
+  if (lead.visits >= 3) {
+    let m = 0;
+    for (let u = 0; u < V; u++) {
+      const sp = spans[used[u]];
+      if (Number.isFinite(sp.stepIn) && sp.stepIn !== 0) colR[m++] = S[u] / Math.abs(sp.stepIn);
+    }
+    const noise = (1.2533 * median(colR, m)) / Math.sqrt(m);
+    let sj = 0;
+    let sy = 0;
+    let sjj = 0;
+    let sjy = 0;
+    let pts = 0;
+    for (let j = 0; j <= J; j++) {
+      const y = lead.median[j];
+      if (!(y > 3 * noise) || (j > 0 && y >= lead.median[j - 1])) break;
+      const ly = Math.log(y);
+      sj += j;
+      sy += ly;
+      sjj += j * j;
+      sjy += j * ly;
+      pts++;
+    }
+    if (pts >= 3) {
+      const den = pts * sjj - sj * sj;
+      const slope = den > 0 ? (pts * sjy - sj * sy) / den : 0;
+      if (slope < 0) {
+        tauReadings = -1 / slope;
+        amplitude = Math.exp((sy - slope * sj) / pts);
+        settleReadings = Math.max(0, tauReadings * Math.log(amplitude / tolLsb));
+      }
+    }
+  }
+  const settleS = settleReadings === null ? null : ((settleReadings + 0.5) * opts.intervalMs) / 1000;
+  return {
+    J, lead, trail, leadRule, trailRule, tauReadings, amplitude, settleReadings, settleS, tolLsb,
+    leadTrim: Math.max(leadRule, settleReadings === null ? 0 : Math.ceil(settleReadings)),
+    trailTrim: trailRule,
+  };
+}

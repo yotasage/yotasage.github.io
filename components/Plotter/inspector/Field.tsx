@@ -6,16 +6,20 @@
 
 import type { ReactNode } from 'react';
 import { useI18n } from '../../../lib/ui/i18n';
-import type { InspectorSectionId } from '../../../lib/plotter/inspectorState';
 import s from '../../../styles/PlotterInspector.module.css';
 
-export function Section({ id, open, onToggle, children }: { id: InspectorSectionId; open: boolean; onToggle: () => void; children: ReactNode }) {
+/**
+ * A collapsible section. `title` defaults to the plotter's word for `id` (`plotter.inspector.section.<id>`); `testId` is
+ * the test ids' prefix (default `plotter-inspector`): the section is `<testId>-section-<id>`, its head
+ * `<testId>-toggle-<id>`. Another studio tool (INL, D63) passes its own words and prefix.
+ */
+export function Section({ id, open, onToggle, children, title, testId = 'plotter-inspector' }: { id: string; open: boolean; onToggle: () => void; children: ReactNode; title?: string; testId?: string }) {
   const { t } = useI18n();
   return (
-    <section className={s.section} data-testid={`plotter-inspector-section-${id}`}>
-      <button type="button" className={s.sectionHead} aria-expanded={open} data-testid={`plotter-inspector-toggle-${id}`} onClick={onToggle}>
+    <section className={s.section} data-testid={`${testId}-section-${id}`}>
+      <button type="button" className={s.sectionHead} aria-expanded={open} data-testid={`${testId}-toggle-${id}`} onClick={onToggle}>
         <span className={s.chev} aria-hidden="true">›</span>
-        {t(`plotter.inspector.section.${id}`)}
+        {title ?? t(`plotter.inspector.section.${id}`)}
       </button>
       {open && <div className={s.sectionBody}>{children}</div>}
     </section>

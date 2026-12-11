@@ -1,0 +1,74 @@
+/**
+ * L8b (split from compare.ts in V3b): the Runs chart's code × run map: a column per pooled code, a row per run, the run
+ * − pooled difference on a diverging scale quantised into a few filled paths, and its legend bar.
+ */
+import { textItem, type DisplayItem } from '../../plotter/scene/list';
+import { TICK_PX, vline, xOfValue } from './results';
+import { font } from './theme';
+import type { RunsData } from './compareData';
+import type { CompareInput, ComparePanel } from './compareLayout';
+
+const finite = (v: number) => Number.isFinite(v);
+
+/** Diverging colour of `t` in [−1, 1]: blue below, a light neutral at 0, vermilion above (Okabe–Ito ends). */
+export function divergingColour(t: number): string {
+  const c = Math.max(-1, Math.min(1, t));
+  const mid = [0xf4, 0xf1, 0xec];
+  const end = c < 0 ? [0x00, 0x72, 0xb2] : [0xd5, 0x5e, 0x00];
+  const f = Math.abs(c);
+  const ch = (i: number) => Math.round(mid[i] + (end[i] - mid[i]) * f);
+  return `rgb(${ch(0)}, ${ch(1)}, ${ch(2)})`;
+}
+
+/** Colour bins of the map (each side), so the cells are a few filled paths rather than one item each. */
+const MAP_BINS = 8;
+
+/** The code × run map: a column per pooled code, a row per run, quantised colours drawn as one path per bin. */
+export function drawMap(input: CompareInput, items: DisplayItem[], S: ComparePanel, d: RunsData): number {
+  const th = input.theme;
+  items.push({ k: 'rect', x: S.plotX, y: S.plotY, w: S.plotW, h: S.plotH, fill: th.plot, stroke: { color: th.grid, width: 1 } });
+  const rowH = S.plotH / Math.max(1, d.runs.length);
+  const m = Math.max(d.maxAbs, 1e-6);
+  const bins: number[][] = Array.from({ length: 2 * MAP_BINS + 1 }, () => []);
+  const starts: number[][] = Array.from({ length: 2 * MAP_BINS + 1 }, () => []);
+  const X = (v: number) => xOfValue(S, v);
+  let cells = 0;
+  const tf = font(input.theme.sans, 10);
+  d.runs.forEach((r, k) => {
+    const y = S.plotY + k * rowH;
+    items.push(textItem(r.name, S.plotX - 4, y + rowH / 2, tf, r.colour, 'right', 'middle', { maxWidth: S.plotX - 6 }));
+    for (let i = 0; i < r.diff.length; i++) {
+      const v = r.diff[i];
+      if (!finite(v)) continue;
+      cells++;
+      const b = Math.round((v / m) * MAP_BINS) + MAP_BINS;
+      const a = X(d.pooled.codes[i] - 0.5);
+      const z = X(d.pooled.codes[i] + 0.5);
+      starts[b].push(bins[b].length / 2);
+      bins[b].push(a, y, z, y, z, y + rowH, a, y + rowH);
+    }
+  });
+  const inner: DisplayItem[] = [];
+  bins.forEach((xy, b) => {
+    if (xy.length) inner.push({ k: 'path', xy: Float64Array.from(xy), starts: starts[b], fill: divergingColour((b - MAP_BINS) / MAP_BINS) });
+  });
+  if (input.pick !== null) {
+    const a = X(input.pick - 0.5);
+    inner.push({ k: 'rect', x: a, y: S.plotY + 1, w: X(input.pick + 0.5) - a, h: S.plotH - 2, stroke: { color: th.accent, width: 2 } });
+  }
+  if (input.hover !== null) vline(inner, Math.round(X(input.hover)) + 0.5, S.plotY, S.plotH, th.ink2, 1, [2, 2]);
+  items.push({ k: 'clip', x: S.plotX, y: S.plotY, w: S.plotW, h: S.plotH, items: inner });
+  // The legend: a bar from −m to +m with its ends and middle written.
+  const ly = S.plotY + S.plotH + 8;
+  const lw = Math.min(180, S.plotW * 0.5);
+  const lx = S.plotX + S.plotW - lw;
+  const n = 2 * MAP_BINS + 1;
+  for (let b = 0; b < n; b++) items.push({ k: 'rect', x: lx + (b * lw) / n, y: ly, w: lw / n + 0.5, h: 8, fill: divergingColour((b - MAP_BINS) / MAP_BINS) });
+  const lf = font(th.mono, TICK_PX);
+  const dec = m >= 0.1 ? 3 : m >= 0.01 ? 4 : 5;
+  items.push(textItem((-m).toFixed(dec).replace('-', '−'), lx, ly + 10, lf, th.ink2, 'left', 'top'));
+  items.push(textItem('0', lx + lw / 2, ly + 10, lf, th.ink2, 'center', 'top'));
+  items.push(textItem(`+${m.toFixed(dec)}`, lx + lw, ly + 10, lf, th.ink2, 'right', 'top'));
+  items.push(textItem(input.words.map, lx - 8, ly + 4, font(th.sans, 10.5), th.ink2, 'right', 'middle', { maxWidth: Math.max(40, lx - S.plotX - 8) }));
+  return cells;
+}
