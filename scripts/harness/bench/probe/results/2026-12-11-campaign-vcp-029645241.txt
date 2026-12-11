@@ -1,0 +1,525 @@
+HMC8012 campaign over vcp (COM9), HAMEG,HMC8012,029645241,01.207, started 2026-12-11T15:27:31.0037140+01:00
+
+== Snapshot of settings (restored at the end)
+  CONF?                                        <- "VOLT,4.0000000E+01" (25,9 ms)
+  ADCR?                                        <- SLOW (9,4 ms)
+  TRIG:MODE?                                   <- AUTO (2,4 ms)
+  TRIG:COUN?                                   <- 1 (2,7 ms)
+  TRIG:INT?                                    <- 0.0E+00 (2,5 ms)
+  TRIG:LEV?                                    <- 0.0E+00 (25,1 ms)
+  TRIG:LEV:MODE?                               <- CONT (2,9 ms)
+  CALC:FUNC?                                   <- NULL (2,5 ms)
+  CALC:STAT?                                   <- 0 (22,4 ms)
+  VOLT:DC:RANG?                                <- 4.00000000E+01 (3 ms)
+  VOLT:DC:RANG:AUTO?                           <- 0 (3,2 ms)
+  VOLT:DC:NULL?                                <- 1 (3,7 ms)
+  VOLT:DC:NULL:VAL?                            <- 4.410E-04 (3,7 ms)
+  VOLT:DC:ZERO:AUTO?                           <- 0 (3,4 ms)
+  SYST:BEEP:STAT?                              <- 1 (4,3 ms)
+  HCOP:FORM?                                   <- BMP (2,4 ms)
+  DATA:LOG:FNAM?                               <- "/USB_FRONT/B0005.CSV" (3,7 ms)
+  DATA:LOG:FORM?                               <- CSV (2,8 ms)
+  DATA:LOG:MODE?                               <- UNL (5,5 ms)
+  DATA:LOG:COUN?                               <- 1 (3 ms)
+  DATA:LOG:TIME?                               <- 1.0E+00 (5,7 ms)
+  DATA:LOG:INT?                                <- 0.0E+00 (3 ms)
+  DATA:LOG:STAT?                               <- 0 (2,9 ms)
+  *ESE?                                        <- 0 (2 ms)
+  *SRE?                                        <- 0 (2 ms)
+
+== IEEE 488.2 common commands
+  *IDN?                                        <- HAMEG,HMC8012,029645241,01.207 (2,8 ms)
+  *OPT?                                        <- TIMEOUT 2508 ms
+  *ESR?                                        <- 164 (2,1 ms)
+  *STB?                                        <- 4 (1,9 ms)
+  *ESE?                                        <- 0 (2,4 ms)
+  *SRE?                                        <- 0 (1,9 ms)
+  *OPC?                                        <- 1 (2 ms)
+  *CLS
+  *WAI
+  *OPC?                                        <- 1 (28,5 ms)
+  *OPC
+  *ESR?                                        <- 1 (7 ms)
+  *ESE 255
+  *ESE?                                        <- 255 (9,2 ms)
+  *ESE 0
+
+== SYSTem and display
+  SYST:VERS?                                   <- 01.207-02.430-03.730 (6,5 ms)
+  SYST:ERR?                                    <- 0,"No error" (2,6 ms)
+  SYST:ERR:ALL?                                <- 0,"No error" (2,9 ms)
+  SYST:ERR:COUN?                               <- TIMEOUT 1508,7 ms
+  SYST:ERR:NEXT?                               <- -113,"Undefined header" (3,3 ms)
+  SYST:BEEP:STAT?                              <- 1 (13,7 ms)
+  SYST:DATE?                                   <- 2026,12,11 (4,4 ms)
+  SYST:TIME?                                   <- 15,27,36 (4,5 ms)
+  HCOP:SIZE:X?                                 <- 320 (3,2 ms)
+  HCOP:SIZE:Y?                                 <- 240 (5,1 ms)
+  SYST:REM
+  HCOP:FORM PNG
+  screenshot remote : 5909 B in 1060 ms
+  HCOP:FORM BMP
+  SYST:RWL
+  *IDN?                                        <- HAMEG,HMC8012,029645241,01.207 (3,2 ms)
+  SYST:LOC
+  DISP:TEXT "LAB BENCH TEST"
+  HCOP:FORM PNG
+  screenshot display-text : 6579 B in 985 ms
+  HCOP:FORM BMP
+  DISP:TEXT:CLE
+  SYST:BEEP:IMM
+  *OPC?                                        <- 1 (3,8 ms)
+
+== Compound queries (several in one line)
+  *IDN?;SYST:ERR?                              <- HAMEG,HMC8012,029645241,01.207;0,"No error" (21,4 ms)
+  CONF?;ADCR?;TRIG:MODE?                       <- "VOLT,4.0000000E+01";SLOW;AUTO (8 ms)
+  FETC?;FETC?;FETC?                            <- -4.89552975E+00;-4.89552975E+00;-4.89552975E+00 (6,9 ms)
+  ADCR?;:SYST:VERS?                            <- SLOW;01.207-02.430-03.730 (43,1 ms)
+
+== Latency of single queries (DC V, SLOW)
+  CONF:VOLT:DC AUTO
+  ADCR SLOW
+  *OPC?                                        <- 1 (209,8 ms)
+  poll *IDN?: 457 in 1,51 s = 302,4/s, median 2,73 ms, p95 5,35 ms, max 31,94 ms, 0 changes/s, last HAMEG,HMC8012,029645241,01.207 HAMEG,HMC8012,029645241,01.207 HAMEG,HMC8012,029645241,01.207
+  poll SYST:ERR?: 433 in 1,5 s = 288,5/s, median 2,6 ms, p95 7,67 ms, max 33,59 ms, 0 changes/s, last 0,"No error" 0,"No error" 0,"No error"
+  poll CONF?: 378 in 1,5 s = 251,8/s, median 2,97 ms, p95 8,64 ms, max 37,52 ms, 0 changes/s, last "VOLT,4.0000000E+01" "VOLT,4.0000000E+01" "VOLT,4.0000000E+01"
+  poll ADCR?: 553 in 1,5 s = 368,2/s, median 2,01 ms, p95 6,82 ms, max 33,46 ms, 0 changes/s, last SLOW SLOW SLOW
+  poll FETC?: 493 in 1,5 s = 328,5/s, median 2,24 ms, p95 7,22 ms, max 34,23 ms, 4,7 changes/s, last -4.11001682E+00 -4.11001682E+00 -4.11001682E+00
+  poll SYST:TIME?: 234 in 1,5 s = 155,9/s, median 4,5 ms, p95 22,5 ms, max 38,21 ms, 1,3 changes/s, last 15,27,48 15,27,48 15,27,48
+
+== ADC rates: readings per second, READ? and MEAS? timing
+  ADCR SLOW
+  ADCR?                                        <- SLOW (3,1 ms)
+  poll FETC?: 984 in 3 s = 327,8/s, median 2,24 ms, p95 7,07 ms, max 35,69 ms, 5 changes/s, last -3.55551243E+00 -3.55551243E+00 -3.55551243E+00
+  poll READ?: 539 in 2 s = 269,4/s, median 2,65 ms, p95 9,31 ms, max 34,92 ms, 5 changes/s, last -3.36353300E+00 -3.36353300E+00 -3.36353300E+00
+  MEAS:VOLT:DC?                                <- -3.36353300E+00 (5,4 ms)
+  MEAS:VOLT:DC?                                <- -3.26600700E+00 (1384 ms)
+  MEAS:VOLT:DC?                                <- -3.26600700E+00 (5,2 ms)
+  ADCR MED
+  ADCR?                                        <- MED (215,2 ms)
+  poll FETC?: 892 in 3 s = 297,2/s, median 2,23 ms, p95 9,89 ms, max 40,98 ms, 9,7 changes/s, last -2.89508462E+00 -2.89508462E+00 -2.89508462E+00
+  poll READ?: 482 in 2 s = 240,9/s, median 2,61 ms, p95 11,81 ms, max 40,76 ms, 9,5 changes/s, last -2.70010000E+00 -2.70010000E+00 -2.70010000E+00
+  MEAS:VOLT:DC?                                <- -2.70010000E+00 (5,2 ms)
+  MEAS:VOLT:DC?                                <- -2.70010000E+00 (5,2 ms)
+  MEAS:VOLT:DC?                                <- -2.60579900E+00 (1384,9 ms)
+  ADCR FAST
+  ADCR?                                        <- FAST (20,1 ms)
+  poll FETC?: 776 in 3 s = 258,6/s, median 2,28 ms, p95 11,6 ms, max 37,12 ms, 10,3 changes/s, last -2.21998906E+00 -2.21998906E+00 -2.21998906E+00
+  poll READ?: 333 in 2 s = 166,2/s, median 3,64 ms, p95 25,26 ms, max 50,11 ms, 10,5 changes/s, last -2.02548300E+00 -2.02548300E+00 -2.02548300E+00
+  MEAS:VOLT:DC?                                <- -2.02548900E+00 (13,1 ms)
+  MEAS:VOLT:DC?                                <- -2.02548900E+00 (6,3 ms)
+  MEAS:VOLT:DC?                                <- -2.02548900E+00 (43,2 ms)
+  ADCR SLOW
+
+== DC V ranges
+  CONF:VOLT:DC AUTO
+  VOLT:DC:RANG 0.4
+  VOLT:DC:RANG?                                <- 4.00000000E+00 (218,6 ms)
+  VOLT:DC:RANG:AUTO?                           <- 1 (3,4 ms)
+  READ?                                        <- -1.83347800E+00 (916,4 ms)
+  CONF?                                        <- "VOLT,4.0000000E+00" (2,9 ms)
+  VOLT:DC:RANG 4
+  VOLT:DC:RANG?                                <- 4.00000000E+00 (43,2 ms)
+  VOLT:DC:RANG:AUTO?                           <- 0 (3,4 ms)
+  READ?                                        <- -1.83347800E+00 (3,2 ms)
+  CONF?                                        <- "VOLT,4.0000000E+00" (21,9 ms)
+  VOLT:DC:RANG 40
+  VOLT:DC:RANG?                                <- 4.00000000E+01 (114,2 ms)
+  VOLT:DC:RANG:AUTO?                           <- 0 (3,3 ms)
+  READ?                                        <- -1.83329600E+00 (2,8 ms)
+  CONF?                                        <- "VOLT,4.0000000E+01" (2,9 ms)
+  VOLT:DC:RANG 400
+  VOLT:DC:RANG?                                <- 4.00000000E+02 (28,6 ms)
+  VOLT:DC:RANG:AUTO?                           <- 0 (3,5 ms)
+  READ?                                        <- -1.83329600E+00 (2,5 ms)
+  CONF?                                        <- "VOLT,4.0000000E+02" (2,8 ms)
+  VOLT:DC:RANG 1000
+  VOLT:DC:RANG?                                <- 1.00000000E+03 (40,5 ms)
+  VOLT:DC:RANG:AUTO?                           <- 0 (9,1 ms)
+  READ?                                        <- -1.83329600E+00 (2,4 ms)
+  CONF?                                        <- "VOLT,1.0000000E+03" (3,2 ms)
+  VOLT:DC:RANG:AUTO ON
+  VOLT:DC:RANG:AUTO?                           <- 1 (17,8 ms)
+  READ?                                        <- -1.83329600E+00 (2,4 ms)
+  VOLT:DC:RANG?                                <- 1.00000000E+03 (26,1 ms)
+  VOLT:DC:RANG 5000
+  VOLT:DC:RANG?                                <- 1.00000000E+03 (10,1 ms)
+  errors: -108,"Parameter not allowed" | -222,"Data out of range"
+
+== Every function (CONF, read back, one reading)
+  CONF:VOLT:DC
+  CONF?                                        <- "VOLT,1.0000000E+03" (179,3 ms)
+  FUNC?                                        <- "VOLT" (2,8 ms)
+  FETC?                                        <- -1.73565471E+00 (2,2 ms)
+  READ?                                        <- -1.69239500E+00 (217,2 ms)
+  CONF:VOLT:AC
+  CONF?                                        <- "VOLT:AC,4.0000001E-01" (198,5 ms)
+  FUNC?                                        <- "VOLT:AC" (2,9 ms)
+  FETC?                                        <- 3.49932820E-01 (2,1 ms)
+  READ?                                        <- 4.46620000E-02 (263,6 ms)
+  VOLT:AC:RANG?                                <- 4.00000000E-01 (7,2 ms)
+  VOLT:AC:RANG:AUTO?                           <- 1 (3,4 ms)
+  CONF:CURR:DC
+  CONF?                                        <- "CURR,2.0000000E-02" (156 ms)
+  FUNC?                                        <- "CURR" (2,6 ms)
+  FETC?                                        <- -8.35324772E-06 (2,1 ms)
+  READ?                                        <- -8.34464000E-06 (237,8 ms)
+  CURR:DC:RANG?                                <- 2.00000000E-02 (3,2 ms)
+  CURR:DC:RANG:AUTO?                           <- 1 (3,3 ms)
+  CONF:CURR:AC
+  CONF?                                        <- "CURR:AC,2.0000000E-02" (158,7 ms)
+  FUNC?                                        <- "CURR:AC" (2,7 ms)
+  FETC?                                        <- 4.19013486E-06 (2,4 ms)
+  READ?                                        <- 2.46131000E-06 (244,4 ms)
+  CURR:AC:RANG?                                <- 2.00000000E-02 (3 ms)
+  CURR:AC:RANG:AUTO?                           <- 1 (3,6 ms)
+  CONF:RES
+  CONF?                                        <- "RES,4.0000000E+02" (210 ms)
+  FUNC?                                        <- "RES" (2,7 ms)
+  FETC?                                        <- 4.98035522E+02 (2,3 ms)
+  READ?                                        <- 1.25203000E+03 (206,7 ms)
+  RES:RANG?                                    <- 4.00000000E+03 (2,6 ms)
+  RES:RANG:AUTO?                               <- 1 (2,8 ms)
+  CONF:FRES
+  CONF?                                        <- "FRES,4.0000000E+03" (216 ms)
+  FUNC?                                        <- "FRES" (2,7 ms)
+  FETC?                                        <- 2.57103223E+03 (2,3 ms)
+  READ?                                        <- -6.53548800E+02 (201,9 ms)
+  FRES:RANG?                                   <- 4.00000000E+02 (2,6 ms)
+  FRES:RANG:AUTO?                              <- 1 (2,9 ms)
+  CONF:FREQ
+  CONF?                                        <- "FREQ:VOLT,7.0000000E+05" (163,3 ms)
+  FUNC?                                        <- "FREQ" (2,8 ms)
+  FETC?                                        <- 1.56505302E-01 (2,3 ms)
+  READ?                                        <- 0.00000000E+00 (214,7 ms)
+  CONF:FREQ:CURR
+  CONF?                                        <- "FREQ:CURR,5.0000000E+03" (137,8 ms)
+  FUNC?                                        <- "FREQ:CURR" (6,8 ms)
+  FETC?                                        <- 1.24324928E-03 (2,2 ms)
+  READ?                                        <- 9.91000000E+37 (238,5 ms)
+  CONF:CONT
+  CONF?                                        <- "CONT" (196,5 ms)
+  FUNC?                                        <- "CONT" (8,2 ms)
+  FETC?                                        <- 7.69464233E+02 (2,3 ms)
+  READ?                                        <- TIMEOUT 5014,1 ms
+  CONF:DIOD
+  CONF?                                        <- "DIOD" (611,9 ms)
+  FUNC?                                        <- "DIOD" (2,7 ms)
+  FETC?                                        <- -1.94158286E-01 (2,2 ms)
+  READ?                                        <- TIMEOUT 5001,2 ms
+  CONF:CAP
+  CONF?                                        <- "CAP,5.0000000E-09" (512,7 ms)
+  FUNC?                                        <- "CAP" (2,7 ms)
+  FETC?                                        <- 0.00000000E+00 (2,1 ms)
+  READ?                                        <- TIMEOUT 5006,6 ms
+  CAP:RANG?                                    <- 5.00000000E-06 (305,7 ms)
+  CAP:RANG:AUTO?                               <- 1 (2,8 ms)
+  CONF:TEMP
+  CONF?                                        <- "TEMP, PT100, RTD" (225,3 ms)
+  FUNC?                                        <- "SENS" (4,8 ms)
+  FETC?                                        <- 0.00000000E+00 (2,2 ms)
+  READ?                                        <- 0.00000000E+00 (3124,2 ms)
+  CONF:SENS
+  CONF?                                        <- "TEMP, PT100, RTD" (12 ms)
+  FUNC?                                        <- "SENS" (3,2 ms)
+  FETC?                                        <- 0.00000000E+00 (2,1 ms)
+  READ?                                        <- 0.00000000E+00 (28,7 ms)
+  CONF:VOLT:AC
+  VOLT:AC:BAND?                                <- 5.00000000E+01 (219,7 ms)
+  FREQ:APER?                                   <- 1.00000000E+00 (2,6 ms)
+  HCOP:FORM PNG
+  screenshot acv : 5168 B in 1034 ms
+  HCOP:FORM BMP
+  CONF:TEMP RTD,PT100
+  CONF?                                        <- "TEMP, PT100, RTD" (380,3 ms)
+  TEMP:TRAN?                                   <- TIMEOUT 1501,3 ms
+  MEAS:VOLT:AC?                                <- 6.71147000E-01 (1414,9 ms)
+  MEAS:RES?                                    <- 4.12073500E+03 (1174 ms)
+  MEAS:FREQ?                                   <- 0.00000000E+00 (1153,2 ms)
+  CONF:VOLT:DC AUTO
+  CONF?                                        <- "VOLT,4.0000000E+00" (216,1 ms)
+  errors: -410,"Query INTERRUPTED" | -410,"Query INTERRUPTED" | -410,"Query INTERRUPTED" | -113,"Undefined header" | -113,"Undefined header" | -410,"Query INTERRUPTED"
+
+== Null, auto zero
+  VOLT:DC:NULL?                                <- 0 (2,9 ms)
+  VOLT:DC:NULL ON
+  VOLT:DC:NULL?                                <- 1 (11,8 ms)
+  VOLT:DC:NULL:VAL?                            <- -1.692395E+00 (36,1 ms)
+  READ?                                        <- -2.16200000E+00 (803,7 ms)
+  VOLT:DC:NULL OFF
+  VOLT:DC:ZERO:AUTO?                           <- 0 (14,5 ms)
+  CALC:FUNC?                                   <- NULL (24,3 ms)
+
+== CALCulate: statistics, limits, dB, power
+  CALC:FUNC AVER
+  CALC:STAT ON
+  CALC:FUNC?                                   <- AVER (26,7 ms)
+  CALC:STAT?                                   <- 1 (2,3 ms)
+  CALC:AVER:CLE
+  CALC:AVER:AVER?                              <- -3.73563E+00 (3,1 ms)
+  CALC:AVER:MAX?                               <- -3.65143E+00 (3 ms)
+  CALC:AVER:MIN?                               <- -3.84386E+00 (4,9 ms)
+  CALC:AVER:PTP?                               <- 1.92435E-01 (3 ms)
+  CALC:AVER:SDEV?                              <- 7.62131E-02 (3 ms)
+  CALC:AVER:COUN?                              <- 1.30E+01 (3 ms)
+  CALC:AVER?                                   <- TIMEOUT 1511 ms
+  CALC:STAT:AVER?                              <- TIMEOUT 1512,2 ms
+  HCOP:FORM PNG
+  screenshot stats : 6107 B in 969 ms
+  HCOP:FORM BMP
+  CALC:FUNC LIM
+  CALC:LIM:LOW -1
+  CALC:LIM:UPP 1
+  CALC:LIM:LOW?                                <- -1.0E+00 (68,4 ms)
+  CALC:LIM:UPP?                                <- 1.0E+00 (3,2 ms)
+  CALC:FUNC?                                   <- LIM (2,4 ms)
+  READ?                                        <- -3.16852500E+00 (2,5 ms)
+  CALC:FUNC DB
+  CALC:DB:REF?                                 <- 1.0E+00 (159,2 ms)
+  READ?                                        <- 9.74442200E+00 (956,9 ms)
+  CALC:FUNC DBM
+  CALC:DBM:REF?                                <- 5.00E+01 (152,4 ms)
+  READ?                                        <- 2.25310600E+01 (961,5 ms)
+  CALC:FUNC POW
+  CALC:POW?                                    <- 0.00000E+00 (159,8 ms)
+  CALC:FUNC?                                   <- POW (6,8 ms)
+  CALC:FUNC NULL
+  CALC:STAT OFF
+  CALC:STAT?                                   <- 0 (18,6 ms)
+  errors: -113,"Undefined header" | -410,"Query INTERRUPTED" | -113,"Undefined header"
+
+== Trigger modes
+  TRIG:MODE?                                   <- AUTO (2,3 ms)
+  TRIG:COUN?                                   <- 1 (2,8 ms)
+  TRIG:INT?                                    <- 0.0E+00 (5,1 ms)
+  TRIG:LEV?                                    <- 0.0E+00 (2,6 ms)
+  TRIG:LEV:MODE?                               <- CONT (2,8 ms)
+  TRIG:MODE SING
+  TRIG:COUN 3
+  TRIG:INT 0
+  TRIG:MODE?                                   <- SING (62,2 ms)
+  FETC?                                        <- -2.98647475E+00 (2 ms)
+  *TRG
+  FETC?                                        <- -4.99675333E-01 (2,1 ms)
+  READ?                                        <- TIMEOUT 5015,1 ms
+  READ?                                        <- TIMEOUT 5014,3 ms
+  TRIG:MODE MAN
+  TRIG:MODE?                                   <- MAN (352,9 ms)
+  FETC?                                        <- -2.12216544E+00 (2,1 ms)
+  *TRG
+  FETC?                                        <- -1.73573220E+00 (7,5 ms)
+  READ?                                        <- TIMEOUT 5003,1 ms
+  TRIG:MODE AUTO
+  TRIG:LEV:MODE CONT
+  TRIG:MODE?                                   <- AUTO (336,8 ms)
+  errors: -410,"Query INTERRUPTED" | -410,"Query INTERRUPTED" | -410,"Query INTERRUPTED"
+
+== Undocumented guesses (expect timeouts; they show what is missing)
+  VOLT:DC:IMP?                                 <- TIMEOUT 900,9 ms
+  INP:IMP?                                     <- TIMEOUT 908,8 ms
+  SENS:VOLT:DC:IMP:AUTO?                       <- TIMEOUT 909,2 ms
+  FUNC2?                                       <- TIMEOUT 912 ms
+  SENS:FUNC2?                                  <- TIMEOUT 913,3 ms
+  SYST:LANG?                                   <- TIMEOUT 909,4 ms
+  STAT:OPER?                                   <- 0 (2,5 ms)
+  STAT:QUES?                                   <- 0 (2,4 ms)
+  SYST:COMM:LAN:IPAD?                          <- TIMEOUT 912,5 ms
+  SYST:SER?                                    <- TIMEOUT 909,7 ms
+  DISP?                                        <- 1 (4,3 ms)
+  DISP:STAT?                                   <- 1 (2,3 ms)
+  SYST:DISP:UPD?                               <- TIMEOUT 906,5 ms
+  ROUT:TERM?                                   <- TIMEOUT 915,3 ms
+  SYST:BEEP?                                   <- TIMEOUT 908,7 ms
+  errors: -113,"Undefined header" | -113,"Undefined header" | -113,"Undefined header" | -114,"Header suffix out of range" | -114,"Header suffix out of range" | -113,"Undefined header" | -113,"Undefined header" | -113,"Undefined header" | -113,"Undefined header" | -113,"Undefined header" | -510,"Such a query not allowed" | -410,"Query INTERRUPTED"
+
+== Error behaviour
+  FOO:BAR 1
+  errors: -113,"Undefined header"
+  ADCR SUPERFAST
+  errors: -101,"Invalid character"
+  VOLT:DC:RANG -5
+  errors: -222,"Data out of range"
+  FOO:BAR?                                     <- TIMEOUT 1208,7 ms
+  errors: -113,"Undefined header"
+  ADCR
+  errors: -109,"Missing parameter"
+  two *IDN? without reading between: HAMEG,HMC8012,029645241,01.207\n
+  errors: -410,"Query INTERRUPTED"
+  HCOP:DATA? abandoned, then *IDN?: got 13387 B, ends with '                          ??3 ??3 '
+  errors: -410,"Query INTERRUPTED" | -410,"Query INTERRUPTED"
+
+== Screenshots: BMP and PNG timing
+  HCOP:FORM BMP
+  HCOP:DATA? BMP : 268854 B in 1733 ms
+  HCOP:FORM PNG
+  HCOP:DATA? PNG : 5879 B in 904 ms
+  HCOP:FORM PNG
+  HCOP:DATA? PNG : 5827 B in 894 ms
+  HCOP:FORM BMP
+
+== Files: internal memory and USB stick (read only)
+  DATA:LIST? INT                               <- TIMEOUT 4013 ms
+  DATA:LIST? EXT                               <- "B0.CSV","B1.CSV","B2.CSV" (335,5 ms)
+  DATA:LIST?                                   <- TIMEOUT 4013,8 ms
+  errors: -410,"Query INTERRUPTED" | -410,"Query INTERRUPTED"
+
+== Logging to internal memory: 400 readings at 5 ms, FAST, no polling
+  ADCR FAST
+  TRIG:MODE AUTO
+  DATA:LOG:FNAM "BT1.CSV",INT
+  DATA:LOG:FORM CSV
+  DATA:LOG:MODE COUN
+  DATA:LOG:COUN 400
+  DATA:LOG:INT 0.005
+  DATA:LOG:FNAM?                               <- TIMEOUT 1509,1 ms
+  DATA:LOG:FORM?                               <- CSV (1280,7 ms)
+  DATA:LOG:MODE?                               <- COUN (2,9 ms)
+  DATA:LOG:COUN?                               <- 400 (2,9 ms)
+  DATA:LOG:INT?                                <- 0.0E+00 (3,4 ms)
+  DATA:LOG:STAT ON
+  (DATA:LOG:STAT? <- 1, 26 times)
+  DATA:LOG:STAT?                               <- 0 (30,9 ms)
+  logging finished after 13.87 s (polled every 0.5 s)
+  DATA:LIST? INT                               <- TIMEOUT 4005,3 ms
+  DATA:POIN? "BT1.CSV",INT                     <- 400 (312,5 ms)
+  DATA:DATA? BT1.CSV: 18119 B in 1216 ms, starts '"Rohde&Schwarz HMC8012 -Log-File"\n"Date:"; 2026-12-11\n"Start Time:"; 15:29:57\n"Stop Time:"; 15:30:10\n\n"Measurement Setti'
+  errors: -410,"Query INTERRUPTED" | -410,"Query INTERRUPTED"
+
+== Logging again while polling FETC? as fast as the link allows
+  DATA:LOG:FNAM "BT2.CSV",INT
+  DATA:LOG:COUN 400
+  DATA:LOG:INT 0.005
+  DATA:LOG:STAT ON
+  (DATA:LOG:STAT? <- 1, 138 times)
+  DATA:LOG:STAT?                               <- 0 (4,6 ms)
+  logging finished after 16.69 s with 2780 FETC? polls
+  DATA:DATA? BT2.CSV: 18200 B
+  errors: -410,"Query INTERRUPTED"
+
+== Logging formats and modes: TXT, TIME mode, interval 0.1 s
+  ADCR SLOW
+  DATA:LOG:FNAM "BT3.TXT",INT
+  DATA:LOG:FORM TXT
+  DATA:LOG:MODE TIME
+  DATA:LOG:TIME 2
+  DATA:LOG:INT 0.1
+  DATA:LOG:TIME?                               <- TIMEOUT 2505,3 ms
+  DATA:LOG:FORM?                               <- TXT (350,5 ms)
+  DATA:LOG:STAT ON
+  (DATA:LOG:STAT? <- 1, 4 times)
+  DATA:LOG:STAT?                               <- 0 (468,2 ms)
+  DATA:POIN? "BT3.TXT",INT                     <- 3 (3,8 ms)
+  DATA:DATA? BT3.TXT: 512 B
+  DATA:LOG:FNAM "BT4.CSV",INT
+  DATA:LOG:FORM CSV
+  DATA:LOG:MODE UNL
+  DATA:LOG:INT 0.5
+  DATA:LOG:STAT ON
+  HCOP:FORM PNG
+  screenshot logging : 6465 B in 2437 ms
+  HCOP:FORM BMP
+  (DATA:LOG:STAT? <- 1, 1 times)
+  DATA:LOG:STAT OFF
+  DATA:LOG:STAT?                               <- 0 (788,6 ms)
+  DATA:POIN? "BT4.CSV",INT                     <- 0 (3,8 ms)
+  DATA:DEL "BT1.CSV",INT
+  DATA:DEL "BT2.CSV",INT
+  DATA:DEL "BT3.TXT",INT
+  DATA:DEL "BT4.CSV",INT
+  DATA:LIST? INT                               <- "No Logging Files found" (1576,5 ms)
+  errors: -410,"Query INTERRUPTED" | -256,"File name not found" | -257,"File name error"
+
+== A file on the USB stick (read only)
+  DATA:LIST? EXT                               <- "B0.CSV","B1.CSV","B2.CSV" (43,2 ms)
+  files: B0.CSV, B1.CSV, B2.CSV
+  DATA:POIN? "B0.CSV",EXT                      <- 140074 (14,9 ms)
+  DATA:POIN? "B1.CSV",EXT                      <- 345883 (9,1 ms)
+  DATA:POIN? "B2.CSV",EXT                      <- 125846 (9,1 ms)
+  DATA:DATA? B2.CSV,EXT (125846 points): 3019095 B in 100192 ms = 30,1 kB/s, starts '"Rohde&Schwarz HMC8012 -Log-File"\n"Date:"; 2026-12-11\n"Start Time:"; 07:43:40\n"S'
+  DATA:DATA? B1.CSV,EXT (345883 points): 8296198 B in 266978 ms = 31,1 kB/s, starts '"Rohde&Schwarz HMC8012 -Log-File"\n"Date:"; 2026-12-07\n"Start Time:"; 14:23:54\n"S'
+
+== *RST and the state it leaves
+  *RST
+  *OPC?                                        <- 1 (594,2 ms)
+  CONF?                                        <- "VOLT,1.0000000E+03" (38,4 ms)
+  ADCR?                                        <- SLOW (1,9 ms)
+  TRIG:MODE?                                   <- AUTO (2,5 ms)
+  TRIG:COUN?                                   <- 1 (15,9 ms)
+  TRIG:INT?                                    <- 1.0E+00 (2,8 ms)
+  TRIG:LEV?                                    <- 0.0E+00 (2,6 ms)
+  TRIG:LEV:MODE?                               <- CONT (2,9 ms)
+  CALC:FUNC?                                   <- NULL (20,1 ms)
+  CALC:STAT?                                   <- 0 (2,3 ms)
+  VOLT:DC:RANG?                                <- 1.00000000E+03 (3,4 ms)
+  VOLT:DC:RANG:AUTO?                           <- 1 (3,9 ms)
+  VOLT:DC:NULL?                                <- 0 (9,6 ms)
+  VOLT:DC:NULL:VAL?                            <- 0.0E+00 (4,5 ms)
+  VOLT:DC:ZERO:AUTO?                           <- 0 (3,4 ms)
+  SYST:BEEP:STAT?                              <- 1 (2,8 ms)
+  HCOP:FORM?                                   <- BMP (2,5 ms)
+  DATA:LOG:FNAM?                               <- "/INT/DATA/BT0001.CSV" (3,8 ms)
+  DATA:LOG:FORM?                               <- CSV (3 ms)
+  DATA:LOG:MODE?                               <- UNL (20 ms)
+  DATA:LOG:COUN?                               <- 1 (423,9 ms)
+  DATA:LOG:TIME?                               <- 1.0E+00 (3 ms)
+  DATA:LOG:INT?                                <- 1.0E+00 (3,1 ms)
+  DATA:LOG:STAT?                               <- 0 (2,9 ms)
+  *ESE?                                        <- 0 (1,9 ms)
+  *SRE?                                        <- 0 (1,9 ms)
+
+== Session: COM port close and reopen timing
+  reopen 0 : open 4 ms, first reply after 7 ms (HAMEG,HMC8012,029645241,01.207)
+  reopen 1 : open 4 ms, first reply after 7 ms (HAMEG,HMC8012,029645241,01.207)
+  reopen 2 : open 4 ms, first reply after 77 ms (HAMEG,HMC8012,029645241,01.207)
+  reopen 3 : open 5 ms, first reply after 16 ms (HAMEG,HMC8012,029645241,01.207)
+  reopen 4 : open 5 ms, first reply after 7 ms (HAMEG,HMC8012,029645241,01.207)
+  *IDN?                                        <- HAMEG,HMC8012,029645241,01.207 (3 ms)
+  (query after 70 s idle)
+
+== Restore settings
+  CONF:VOLT:DC 4.0000000E+01
+  VOLT:DC:RANG 4.00000000E+01
+  ADCR SLOW
+  TRIG:MODE AUTO
+  CALC:FUNC NULL
+  CALC:STAT OFF
+  VOLT:DC:NULL ON
+  SYST:BEEP:STAT ON
+  HCOP:FORM BMP
+  DATA:LOG:FNAM "/USB_FRONT/B0005.CSV",INT
+  DATA:LOG:FORM CSV
+  DATA:LOG:MODE UNL
+  DATA:LOG:COUN 1
+  DATA:LOG:TIME 1.0E+00
+  DATA:LOG:INT 0.0E+00
+  *OPC?                                        <- 1 (1713,3 ms)
+  CONF?                                        <- "VOLT,4.0000000E+01" (2,8 ms)
+  ADCR?                                        <- SLOW (1,9 ms)
+  TRIG:MODE?                                   <- AUTO (32,6 ms)
+  TRIG:COUN?                                   <- 1 (2,6 ms)
+  TRIG:INT?                                    <- 0.0E+00 (8,7 ms)
+  TRIG:LEV?                                    <- 0.0E+00 (2,5 ms)
+  TRIG:LEV:MODE?                               <- CONT (3,7 ms)
+  CALC:FUNC?                                   <- NULL (2,6 ms)
+  CALC:STAT?                                   <- 0 (3 ms)
+  VOLT:DC:RANG?                                <- 4.00000000E+01 (3 ms)
+  VOLT:DC:RANG:AUTO?                           <- 0 (3,4 ms)
+  VOLT:DC:NULL?                                <- 1 (4 ms)
+  VOLT:DC:NULL:VAL?                            <- 3.0E-06 (3,6 ms)
+  VOLT:DC:ZERO:AUTO?                           <- 0 (3,4 ms)
+  SYST:BEEP:STAT?                              <- 1 (3 ms)
+  HCOP:FORM?                                   <- BMP (2,3 ms)
+  DATA:LOG:FNAM?                               <- "/INT/DATA/BT0001.CSV" (3,8 ms)
+  DATA:LOG:FORM?                               <- CSV (2,9 ms)
+  DATA:LOG:MODE?                               <- UNL (6 ms)
+  DATA:LOG:COUN?                               <- 1 (2,9 ms)
+  DATA:LOG:TIME?                               <- 1.0E+00 (3 ms)
+  DATA:LOG:INT?                                <- 0.0E+00 (3 ms)
+  DATA:LOG:STAT?                               <- 0 (2,8 ms)
+  *ESE?                                        <- 0 (1,8 ms)
+  *SRE?                                        <- 0 (1,8 ms)
+  settings that differ from the start: VOLT:DC:NULL:VAL? was 4.410E-04 now 3.0E-06; DATA:LOG:FNAM? was "/USB_FRONT/B0005.CSV" now "/INT/DATA/BT0001.CSV"
+  errors: -108,"Parameter not allowed"
+  SYST:LOC
+
+finished 2026-12-11T15:38:10.8217267+01:00

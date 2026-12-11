@@ -1,0 +1,144 @@
+follow-up over vcp, HAMEG,HMC8012,029645241,01.207, 2026-12-11T15:41:10.6601179+01:00
+
+== Range syntax for 400 mV
+  CONF:VOLT:DC 40
+  VOLT:DC:RANG 0.4
+  VOLT:DC:RANG?                        <- 4.00000000E+01 (186,7 ms)
+  error: -108,"Parameter not allowed"
+  VOLT:DC:RANG 400E-3
+  VOLT:DC:RANG?                        <- 4.00000000E+01 (3,5 ms)
+  error: -108,"Parameter not allowed"
+  VOLT:DC:RANG 4E-1
+  VOLT:DC:RANG?                        <- 4.00000000E+01 (3,4 ms)
+  error: -108,"Parameter not allowed"
+  VOLT:DC:RANG 0.400
+  VOLT:DC:RANG?                        <- 4.00000000E+01 (4 ms)
+  error: -108,"Parameter not allowed"
+  VOLT:DC:RANG MIN
+  VOLT:DC:RANG?                        <- 4.00000000E-01 (72,8 ms)
+  VOLT:DC:RANG MINimum
+  VOLT:DC:RANG?                        <- 4.00000000E-01 (38,3 ms)
+  VOLT:DC:RANG 400mV
+  VOLT:DC:RANG?                        <- 4.00000000E-01 (3,2 ms)
+  error: -108,"Parameter not allowed"
+  CONF:VOLT:DC 0.4
+  CONF?                                <- "VOLT,4.0000001E-01" (245,8 ms)
+  CONF:VOLT:DC 400E-3
+  CONF?                                <- "VOLT,4.0000001E-01" (260,9 ms)
+  VOLT:DC:RANG MAX
+  VOLT:DC:RANG?                        <- 1.00000000E+03 (73,6 ms)
+  CONF:VOLT:DC 40
+
+== Accepted log intervals (DATA:LOG:INT)
+  DATA:LOG:INT 0.005
+  DATA:LOG:INT?                        <- 0.0E+00 (155,4 ms)
+  DATA:LOG:INT 0.01
+  DATA:LOG:INT?                        <- 0.0E+00 (3,3 ms)
+  DATA:LOG:INT 0.02
+  DATA:LOG:INT?                        <- 0.0E+00 (3,1 ms)
+  DATA:LOG:INT 0.05
+  DATA:LOG:INT?                        <- 0.0E+00 (3,2 ms)
+  DATA:LOG:INT 0.1
+  DATA:LOG:INT?                        <- 0.0E+00 (3,2 ms)
+  DATA:LOG:INT 0.5
+  DATA:LOG:INT?                        <- 1.0E+00 (6,8 ms)
+  DATA:LOG:INT 1
+  DATA:LOG:INT?                        <- 1.0E+00 (3,5 ms)
+  DATA:LOG:INT 2
+  DATA:LOG:INT?                        <- 2.0E+00 (9 ms)
+  DATA:LOG:INT 10
+  DATA:LOG:INT?                        <- 1.00E+01 (5,9 ms)
+  DATA:LOG:INT 0
+  DATA:LOG:INT?                        <- 0.0E+00 (7,5 ms)
+  DATA:LOG:INT MIN
+  DATA:LOG:INT?                        <- 0.0E+00 (11,9 ms)
+  DATA:LOG:INT MAX
+  DATA:LOG:INT?                        <- 3.6000E+03 (33,2 ms)
+
+== Logging rate per ADC rate, DC V only, interval 0
+  CONF:VOLT:DC 40
+  TRIG:MODE AUTO
+  DATA:LOG:FORM CSV
+  DATA:LOG:MODE COUN
+  DATA:LOG:INT 0
+  ADCR SLOW
+  DATA:LOG:FNAM "BFSLOW.CSV",INT
+  DATA:LOG:COUN 30
+  *OPC?                                <- 1 (2929,8 ms)
+  DATA:LOG:STAT ON
+  SLOW : 30 readings logged in 7.12 s
+  SLOW log: rows 0
+  DATA:DEL "BFSLOW.CSV",INT
+  error: -257,"File name error"
+  error: -410,"Query INTERRUPTED"
+  error: -256,"File name not found"
+  ADCR MED
+  DATA:LOG:FNAM "BFMED.CSV",INT
+  DATA:LOG:COUN 60
+  *OPC?                                <- 1 (2705,8 ms)
+  DATA:LOG:STAT ON
+  MED : 60 readings logged in 7.47 s
+  MED log: rows 0
+  DATA:DEL "BFMED.CSV",INT
+  error: -257,"File name error"
+  error: -410,"Query INTERRUPTED"
+  error: -256,"File name not found"
+  ADCR FAST
+  DATA:LOG:FNAM "BFFAST.CSV",INT
+  DATA:LOG:COUN 400
+  *OPC?                                <- 1 (2976,3 ms)
+  DATA:LOG:STAT ON
+  FAST : 400 readings logged in 3.49 s
+  FAST log: rows 0
+  DATA:DEL "BFFAST.CSV",INT
+  error: -257,"File name error"
+  error: -410,"Query INTERRUPTED"
+  error: -256,"File name not found"
+
+== Logging with interval 1 s at SLOW (5 readings)
+  ADCR SLOW
+  DATA:LOG:FNAM "BFI1.CSV",INT
+  DATA:LOG:COUN 5
+  DATA:LOG:INT 1
+  DATA:LOG:INT?                        <- TIMEOUT 2988 ms
+  DATA:LOG:STAT ON
+  interval 1 s log: rows 0
+  DATA:DEL "BFI1.CSV",INT
+  error: -257,"File name error"
+  error: -410,"Query INTERRUPTED"
+  error: -256,"File name not found"
+
+== READ? in single trigger mode, long timeout
+  TRIG:MODE SING
+  TRIG:COUN 1
+  *OPC?                                <- 1 (47,7 ms)
+  READ?                                <- 4.40523000E-04 (11 ms)
+  TRIG:MODE AUTO
+  TRIG:MODE?                           <- AUTO (62,7 ms)
+
+== Restore
+  ADCR SLOW
+  CONF:VOLT:DC 40
+  TRIG:MODE AUTO
+  TRIG:COUN 1
+  TRIG:INT 0
+  DATA:LOG:FORM CSV
+  DATA:LOG:MODE UNL
+  DATA:LOG:COUN 1
+  DATA:LOG:TIME 1
+  DATA:LOG:INT 0
+  DATA:LOG:FNAM "B0005.CSV",EXT
+  *OPC?                                <- 1 (2835,8 ms)
+  CONF?                                <- "VOLT,4.0000000E+01" (2,9 ms)
+  VOLT:DC:RANG:AUTO?                   <- 0 (3,5 ms)
+  ADCR?                                <- SLOW (2,2 ms)
+  TRIG:MODE?                           <- AUTO (3,1 ms)
+  VOLT:DC:NULL?                        <- 0 (2,9 ms)
+  VOLT:DC:NULL:VAL?                    <- 0.0E+00 (15,3 ms)
+  DATA:LOG:FNAM?                       <- "/USB_FRONT/B0005.CSV" (3,7 ms)
+  DATA:LOG:MODE?                       <- UNL (2,9 ms)
+  DATA:LOG:INT?                        <- 0.0E+00 (3 ms)
+  DATA:LIST? INT                       <- "No Logging Files found" (3,8 ms)
+  error: -257,"File name error"
+  SYST:LOC
+finished 2026-12-11T15:42:13.8413287+01:00
