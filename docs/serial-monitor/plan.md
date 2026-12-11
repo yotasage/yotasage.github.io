@@ -36,6 +36,7 @@ it) or **Proposed** (waits for a step's research; none left after S0); all are i
 | [howto.md](howto.md) | For visitors: the first minute, ports, logging, values, sessions |
 | [feedback-1.md](feedback-1.md) | The owner’s first feedback after trying phase 1 (R13–R22) and the steps U1–U4 that build it |
 | [feedback-2.md](feedback-2.md) | The owner’s second feedback (R23–R29): the sidebar toggle, a capture builder without regex, values shared by tiles and loggers, the logged row; steps V0–V6 with their status |
+| [feedback-3.md](feedback-3.md) | The owner’s third feedback (R33–R43), after V0–V6 went live: verdicts, requirements, handover; not planned yet |
 
 ## Goal
 
