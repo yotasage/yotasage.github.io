@@ -237,6 +237,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialCapture.b.places': 'Desimaler',
   'serialCapture.b.noValue': 'Ingen verdi i eksempellinjen',
   'serialCapture.b.usedBy': 'Brukes av',
+  'serialCapture.b.noPort': 'En fangst hører ikke til noen port: fliser og loggere velger hver sin port og plukker den ved navn.',
   'serialCapture.b.usedNone': 'ingen flis eller logger ennå',
   'serialCapture.b.usedTile': 'flisen {name}',
   'serialCapture.b.usedLogger': 'loggeren {name}',

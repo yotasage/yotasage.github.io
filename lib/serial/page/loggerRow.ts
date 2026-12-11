@@ -151,9 +151,11 @@ export function seedTemplate(names: readonly string[]): string {
 export const templateChoices = (names: readonly string[]): string[] => [...TEMPLATE_FIELDS, ...names.filter((n) => !TEMPLATE_FIELDS.includes(n))];
 
 /** The names of a template that are neither a field nor one of `names` (none when it does not parse). */
-export function unknownNames(template: string, names: readonly string[]): string[] {
+export function unknownNames(template: string, names: readonly string[], headers: Readonly<Record<string, string>> = {}): string[] {
   const t = parseTemplate(template);
-  return t.parts ? templateNames(t.parts).filter((n) => !TEMPLATE_FIELDS.includes(n) && !names.includes(n)) : [];
+  // W5 (D692): a value may be named by the logger's own header too
+  const own = Object.entries(headers).filter(([v]) => names.includes(v)).map(([, h]) => h);
+  return t.parts ? templateNames(t.parts).filter((n) => !TEMPLATE_FIELDS.includes(n) && !names.includes(n) && !own.includes(n)) : [];
 }
 
 /** The spec writing the whole line (no template) or `template`. */

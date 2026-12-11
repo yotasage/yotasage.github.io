@@ -243,6 +243,7 @@ export default function CaptureBuilder({ t, ed, hub, settings, history, mirror, 
     return (
       <div className={c.builder} data-wide="" data-testid="serial-cb-intro">
         <p className={`${ins.hint} ${c.intro}`}>{t('serialCapture.v.intro')}</p>
+        <p className={`${ins.hint} ${c.intro}`} role="note" data-testid="serial-cb-noport">{t('serialCapture.b.noPort')}</p>
         <Sec title={t('serialCapture.b.secExamples')} testId="serial-cb-examples-sec">
           <Examples t={t} onUse={startFrom} />
         </Sec>
@@ -396,6 +397,8 @@ export default function CaptureBuilder({ t, ed, hub, settings, history, mirror, 
     <div className={c.cols}>
       <Sec title={t(names.length > 1 ? 'serialCapture.b.secValues' : 'serialCapture.b.secValue')} testId="serial-cb-value-sec">
         <ValueFields t={t} cap={cap} set={set} values={values} used={used} nameErr={nameErr} onTile={onTile} onLogger={onLogger} />
+        {/* W5 (R40, D696): a capture is one of the tool's list, tied to no port, file or tile (D500) */}
+        <p className={ins.hint} role="note" data-testid="serial-cb-noport">{t('serialCapture.b.noPort')}</p>
       </Sec>
       {cap.kind === 'steps' && <RegexSection t={t} source={stepProblem ? '' : compilePattern(cap)} onEdit={() => void edit()} />}
       {showExamples && (

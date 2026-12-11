@@ -283,3 +283,16 @@
 label.fieldWide {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* W5 (R39, D693): "Name on the tile" first in Inspector › Tile, set apart from the sections under it. */
+.nameField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  padding: var(--pl-space-3);
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.nameField input::placeholder {
+  color: var(--pl-ink-3);
+}

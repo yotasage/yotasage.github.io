@@ -31,6 +31,7 @@ export const en = {
   'serialValues.total.lines1': '1 line',
   'serialValues.total.bytes1': '1 byte',
   'serialValues.tileTitle': '{name}: its settings in the Inspector',
+  'serialValues.renameHint': 'Double-click or F2 to rename it',
   'serialValues.tileOf': '{name}: {value} on {port}. Its settings in the Inspector',
   'serialValues.offer': 'Values in these lines: {names}',
   'serialValues.offerTake': 'Show them as tiles',

@@ -30,6 +30,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialValues.total.lines1': '1 linje',
   'serialValues.total.bytes1': '1 byte',
   'serialValues.tileTitle': '{name}: innstillingene i inspektøren',
+  'serialValues.renameHint': 'Dobbeltklikk eller F2 for å gi den nytt navn',
   'serialValues.tileOf': '{name}: {value} på {port}. Innstillingene i inspektøren',
   'serialValues.offer': 'Verdier i disse linjene: {names}',
   'serialValues.offerTake': 'Vis dem som fliser',

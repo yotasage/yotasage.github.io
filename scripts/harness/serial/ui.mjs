@@ -30,6 +30,7 @@ import { runPerf } from './ui-perf.mjs';
 import { shellConnect, shellPhone, shellSend, shellStart } from './ui-shellfix.mjs';
 import { checkBjs } from './check-bjs.mjs';
 import { w3Logs, w3Phone } from './ui-w3.mjs';
+import { w5Loggers, w5Phone, w5Values } from './ui-w5.mjs';
 import { u1aConnect, u1aKeys, u1aLoggers, u1aPhone, u1aStart } from './ui-u1a.mjs';
 import { u1bKeys, u1bLoggers, u1bPhone } from './ui-u1b.mjs';
 import { u2bLoggers } from './ui-u2b.mjs';
@@ -78,6 +79,10 @@ AREAS.loggers = also(AREAS.loggers, w2Loggers);
 /** W6 (R42): no Start; the terminal's × shows the start page while the ports run on, and the ways back (ui-w6.mjs). */
 AREAS.start = also(AREAS.start, w6Start);
 AREAS.phone = also(AREAS.phone, w6Phone);
+/** W5 (R38–R40): a logger's own names in the file, a tile's own name from the tile, captures tied to no port (ui-w5.mjs). */
+AREAS.loggers = also(AREAS.loggers, w5Loggers);
+AREAS.values = also(AREAS.values, w5Values);
+AREAS.phone = also(AREAS.phone, w5Phone);
 
 /** Raw colours (hex, rgb(), hsl(), named-free) outside the token file. */
 function tokenProblems() {

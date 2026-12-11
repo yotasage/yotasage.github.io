@@ -2,11 +2,12 @@
 // window and which statistics show, when it counts as stale, where it comes from (its logger and column, first since
 // U4b, with "Edit the logger", or a port's counter), its place in the strip and Remove. Every change is one undo entry; a typed label joins its
 // keystrokes until the field is left (D109).
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { valuesOf } from '../../lib/serial/page/captureList';
 import type { LoggerEntry } from '../../lib/serial/page/loggers';
 import { portChoices } from '../../lib/serial/page/portChoices';
 import { portKey } from '../../lib/serial/page/readingSettings';
+import { TILE_RENAME_EVENT, takeRename } from '../../lib/serial/page/tileRename';
 import { MAX_DECIMALS, siDefault, TILE_STATS, WINDOW_MS, WINDOWS, windowOf, type PortTileSpec, type StripTileSpec as TileSpec, type TileStat } from '../../lib/serial/page/tiles';
 import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/serialTile';
@@ -79,7 +80,8 @@ export default function TileInspector({ t, v, lo, sources, open, openCapture }: 
         </button>
       </div>
       <div className={ins.body}>
-        {/* U4b (R18, D485): where the tile comes from is the first thing the Tile tab says, with "Edit the logger" */}
+        {/* W5 (R39, D693): the tile's own name comes first, then (U4b, R18, D485) where it comes from */}
+        <NameField key={tile.id} t={t} tile={tile} set={set} seal={v.seal} />
         <Section title={t('serialValues.ins.secSource')} testId="serial-ti-source">
           {tile.kind === 'value' ? (
             <TileFrom t={t} v={v} lo={lo} tile={tile} sources={sources} openCapture={openCapture} />
@@ -93,9 +95,6 @@ export default function TileInspector({ t, v, lo, sources, open, openCapture }: 
           <button type="button" className={lg.act} onClick={() => v.remove(tile.id)} data-testid="serial-ti-remove">{t('serialValues.ins.remove')}</button>
         </div>
         <Section title={t('serialValues.ins.secValue')} testId="serial-ti-value">
-          <Field label={t('serialValues.ins.label')}>
-            <input type="text" value={tile.label} maxLength={64} onChange={(e) => set({ label: e.target.value }, false)} onBlur={v.seal} data-testid="serial-ti-label" />
-          </Field>
           {tile.kind === 'value' && <ValueFields t={t} tile={tile} set={set} v={v} />}
           {tile.kind === 'counter' && (
             <Field label={t('serialValues.ins.counts')}>
@@ -109,6 +108,53 @@ export default function TileInspector({ t, v, lo, sources, open, openCapture }: 
         {tile.kind === 'value' && <StatsFields t={t} tile={tile} set={set} />}
       </div>
     </aside>
+  );
+}
+
+/**
+ * W5 (R39, D693, D694): "Name on the tile", the tile's own name, with the name it shows without one as the
+ * placeholder: a value tile's capture value (a label equal to it is no name of its own, so the field shows it empty
+ * and the tile follows a rename of the value, captureCheck.ts `renameValue`), a counter's kind. Typing joins its
+ * keystrokes into one undo entry until the field is left (D109). A double-click or F2 on the tile puts the focus here
+ * (tileRename.ts).
+ */
+function NameField({ t, tile, set, seal }: { t: TFunc; tile: TileSpec; set: (patch: Partial<TileSpec>, seal?: boolean) => void; seal: () => void }) {
+  const field = useRef<HTMLInputElement | null>(null);
+  const id = tile.id;
+  useEffect(() => {
+    const focus = () => {
+      const f = field.current;
+      if (!f) return;
+      f.focus();
+      f.select();
+      f.scrollIntoView({ block: 'nearest' });
+    };
+    if (takeRename(id)) focus();
+    const on = (ev: Event) => {
+      if ((ev as CustomEvent<string>).detail === id && takeRename(id)) focus();
+    };
+    window.addEventListener(TILE_RENAME_EVENT, on);
+    return () => window.removeEventListener(TILE_RENAME_EVENT, on);
+  }, [id]);
+  const fallback = tile.kind === 'value' ? tile.value : tile.counts;
+  const own = tile.kind === 'value' && tile.label === tile.value ? '' : tile.label;
+  // what is typed stays while it is the label (typing the value's own name does not empty the field); a change from
+  // elsewhere (a rename, undo) shows the label
+  const [text, setText] = useState(own);
+  useEffect(() => setText((x) => (x === tile.label ? x : own)), [own, tile.label]);
+  return (
+    <div className={css.nameField} data-testid="serial-ti-name">
+      <Field label={t('serialValues.ins.label')} wide>
+        <input ref={field} type="text" value={text} placeholder={fallback} maxLength={64} spellCheck={false} onChange={(e) => {
+          setText(e.target.value);
+          set({ label: e.target.value }, false);
+        }} onBlur={() => {
+          setText(own);
+          seal();
+        }} data-testid="serial-ti-label" />
+      </Field>
+      <p className={ins.hint}>{t(tile.kind === 'value' ? 'serialValues.ins.nameHint' : 'serialValues.ins.nameHintCounter')}</p>
+    </div>
   );
 }
 

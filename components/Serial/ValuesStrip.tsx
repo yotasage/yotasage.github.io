@@ -7,10 +7,18 @@ import type { LoggerEntry } from '../../lib/serial/page/loggers';
 import type { StripTileSpec as TileSpec } from '../../lib/serial/page/tiles';
 import type { TFunc } from '../../lib/ui/i18n';
 import { shownPort } from '../../lib/serial/simPorts';
+import { askRename } from '../../lib/serial/page/tileRename';
 import css from '../../styles/SerialValues.module.css';
 import type { Values } from './useValues';
 
 const tileName = (tile: TileSpec): string => tile.label || (tile.kind === 'value' ? tile.value : tile.counts);
+
+/** W5 (R39, D694): a double-click or F2 on a tile renames it in Inspector › Tile (a double-click's second click is no
+ * toggle). */
+function rename(v: Values, id: string): void {
+  askRename(id);
+  v.select(id);
+}
 
 function Tile({ t, v, tile, colour, folded, shown }: { t: TFunc; v: Values; tile: TileSpec; colour: string | null; folded: boolean; shown: boolean }) {
   const hide = tile.kind === 'value' ? tile.hide ?? [] : ['min', 'max', 'mean', 'spark'];
@@ -23,8 +31,14 @@ function Tile({ t, v, tile, colour, folded, shown }: { t: TFunc; v: Values; tile
       className={css.tile}
       style={style}
       aria-pressed={v.selected === tile.id}
-      title={tile.kind === 'value' ? t('serialValues.tileOf', { name, port: shownPort(tile.port, tile.portName), value: tile.value }) : t('serialValues.tileTitle', { name })}
-      onClick={() => v.select(v.selected === tile.id && shown ? null : tile.id)}
+      title={`${tile.kind === 'value' ? t('serialValues.tileOf', { name, port: shownPort(tile.port, tile.portName), value: tile.value }) : t('serialValues.tileTitle', { name })}. ${t('serialValues.renameHint')}`}
+      onClick={(ev) => ev.detail < 2 && v.select(v.selected === tile.id && shown ? null : tile.id)}
+      onDoubleClick={() => rename(v, tile.id)}
+      onKeyDown={(ev) => {
+        if (ev.key !== 'F2') return;
+        ev.preventDefault();
+        rename(v, tile.id);
+      }}
       data-testid="serial-tile"
       data-id={tile.id}
       data-kind={tile.kind}

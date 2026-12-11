@@ -155,7 +155,7 @@ export async function v4Loggers(browser, base, bundle) {
     await page.click(`${ED} [data-testid=serial-le-col][data-column=temp] [data-testid=serial-le-col-right]`);
     const back = await waitFor(page, async () => ((await chips(page)).join() === 'time:time,temp:temp' ? true : null), 3000);
     await page.click(`${ED} [data-testid=serial-le-col][data-column=temp] [data-testid=serial-le-col-left]`);
-    await page.fill(`${ED} [data-testid=serial-le-col][data-column=temp] [data-testid=serial-le-col-header]`, 'T1');
+    await page.fill(`${ED} [data-testid=serial-le-col-header][data-column=temp]`, 'T1');
     const renamed = await waitFor(page, async () => (/\nT1,time\n/.test((await head(page)) ?? '') ? head(page) : null), 6000);
     record(G, 'V4: a chip moved with Alt+← (focus kept) and with ◂ ▸, and a header typed, change the row and the preview\'s header (T1,time)',
       !!moved && focusKept === 'temp' && !!back && !!renamed, `moved ${moved ? moved.c.join(' ') : (await chips(page)).join(' ')}; focus on ${focusKept}; ▸ back ${!!back}; preview ${renamed ? 'T1,time' : (await head(page))?.split('\n').slice(0, 3).join(' | ')}`);
