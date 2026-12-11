@@ -1,0 +1,84 @@
+﻿DATA:DEL reproduction over vcp, HAMEG,HMC8012,029645241,01.207, 2026-12-11T16:22:49.0866768+01:00
+
+== settings for the test logs: ADC SLOW, COUNT 20, interval 0, CSV
+    ADCR SLOW
+    TRIG:MODE AUTO
+    DATA:LOG:FORM CSV
+    DATA:LOG:MODE COUN
+    DATA:LOG:COUN 20
+    DATA:LOG:INT 0
+    *OPC?                              <- 1 (59 ms)
+  -- check before
+    DATA:LIST? INT                     <- TIMEOUT (6311 ms)
+    errors: -410,"Query INTERRUPTED"
+    DATA:LIST? EXT                     <- "B0.CSV","BT5.CSV","B1.CSV","B2.CSV" (40 ms)
+    DATA:POIN? "B0.CSV",EXT            <- 140074 (11 ms)
+  => internal: works; stick: works
+
+== log 20 readings to BT1.CSV,INT, read it, delete it
+    DATA:LOG:FNAM "BT1.CSV",INT
+    *OPC?                              <- 1 (2622 ms)
+    DATA:LOG:STAT ON
+    logging ended after 5.1 s
+    DATA:POIN? "BT1.CSV",INT           <- 20 (3 ms)
+    DATA:DATA? -> 846 B
+    DATA:DEL "BT1.CSV",INT
+    *OPC?                              <- 1 (594 ms)
+  -- check after deleting an internal file
+    DATA:LIST? INT                     <- TIMEOUT (6311 ms)
+    errors: -410,"Query INTERRUPTED"
+    DATA:LIST? EXT                     <- "B0.CSV","BT5.CSV","B1.CSV","B2.CSV" (50 ms)
+    DATA:POIN? "B0.CSV",EXT            <- 140074 (8 ms)
+  => internal: works; stick: works
+
+== log 20 readings to BT6.CSV,EXT, read it, delete it
+    DATA:LOG:FNAM "BT6.CSV",EXT
+    *OPC?                              <- 1 (2675 ms)
+    DATA:LOG:STAT ON
+    logging ended after 4.1 s
+    DATA:POIN? "BT6.CSV",EXT           <- 20 (4 ms)
+    DATA:DATA? -> 845 B
+    DATA:DEL "BT6.CSV",EXT
+    *OPC?                              <- 1 (40 ms)
+  -- check after deleting BT6.CSV on the stick
+    DATA:LIST? INT                     <- TIMEOUT (6315 ms)
+    errors: -410,"Query INTERRUPTED"
+    DATA:LIST? EXT                     <- "B0.CSV","BT5.CSV","B1.CSV","B2.CSV" (46 ms)
+    DATA:POIN? "B0.CSV",EXT            <- 140074 (9 ms)
+  => internal: works; stick: works
+
+== log 20 readings to BT7.CSV,EXT, read it, delete it
+    DATA:LOG:FNAM "BT7.CSV",EXT
+    *OPC?                              <- 1 (2497 ms)
+    DATA:LOG:STAT ON
+    logging ended after 4.1 s
+    DATA:POIN? "BT7.CSV",EXT           <- 20 (4 ms)
+    DATA:DATA? -> 842 B
+    DATA:DEL "BT7.CSV",EXT
+    *OPC?                              <- 1 (18 ms)
+  -- check after deleting BT7.CSV on the stick
+    DATA:LIST? INT                     <- TIMEOUT (6306 ms)
+    errors: -410,"Query INTERRUPTED"
+    DATA:LIST? EXT                     <- "B0.CSV","BT5.CSV","B1.CSV","B2.CSV" (48 ms)
+    DATA:POIN? "B0.CSV",EXT            <- 140074 (9 ms)
+  => internal: works; stick: works
+
+== log 20 readings to BT8.CSV,EXT, read it, delete it
+    DATA:LOG:FNAM "BT8.CSV",EXT
+    *OPC?                              <- 1 (2556 ms)
+    DATA:LOG:STAT ON
+    logging ended after 4.2 s
+    DATA:POIN? "BT8.CSV",EXT           <- 20 (24 ms)
+    DATA:DATA? -> 840 B
+    DATA:DEL "BT8.CSV",EXT
+    *OPC?                              <- 1 (28 ms)
+  -- check after deleting BT8.CSV on the stick
+    DATA:LIST? INT                     <- TIMEOUT (6313 ms)
+    errors: -410,"Query INTERRUPTED"
+    DATA:LIST? EXT                     <- "No Logging Files found" (3 ms)
+    DATA:POIN? "B0.CSV",EXT            <- TIMEOUT (6304 ms)
+    errors: -257,"File name error" | -257,"File name error" | -410,"Query INTERRUPTED"
+  => internal: works; stick: STUCK (-257)
+
+finished 2026-12-11T16:24:04.5520281+01:00
+    SYST:LOC

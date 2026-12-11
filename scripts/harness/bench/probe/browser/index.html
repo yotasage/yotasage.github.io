@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lab bench probe: Web Serial and WebUSB</title>
+<style>
+  body { font: 14px system-ui, sans-serif; background: #2b2b2b; color: #ddd; margin: 2rem; max-width: 60rem; }
+  button { font: inherit; padding: .5rem 1rem; margin: 0 .5rem .5rem 0; }
+  pre { background: #1e1e1e; padding: 1rem; white-space: pre-wrap; min-height: 10rem; }
+  img { image-rendering: pixelated; border: 1px solid #555; margin: .5rem .5rem 0 0; }
+</style>
+</head>
+<body>
+<h1>Lab bench probe</h1>
+<p>Queries only, plus a screenshot test that sets <code>HCOP:FORM PNG</code> and back to <code>BMP</code>.
+Results are shown here and sent to the probe server on this computer (nowhere else).</p>
+<button id="serial">Test Web Serial (meter in USB VCP mode)</button>
+<button id="usb">Test WebUSB (meter in USB TMC mode, WinUSB driver)</button>
+<div id="shots"></div>
+<pre id="log"></pre>
+<script>
+'use strict';
+const logEl = document.getElementById('log');
+const lines = [];
+const log = (s) => { lines.push(s); logEl.textContent = lines.join('\n'); };
+const now = () => performance.now();
+const enc = new TextEncoder(), dec = new TextDecoder();
+const POLLS = 200;
+
+// ---- a byte transport: write(bytes), read() -> Uint8Array chunk ----
+function lineReader(t) {
+  let buf = new Uint8Array(0);
+  const more = async () => { const c = await t.read(); const b = new Uint8Array(buf.length + c.length); b.set(buf); b.set(c, buf.length); buf = b; };
+  return {
+    async line(timeoutMs = 3000) {
+      const end = now() + timeoutMs;
+      while (buf.length && (buf[0] === 10 || buf[0] === 13)) buf = buf.slice(1);
+      for (;;) { const i = buf.indexOf(10); if (i >= 0) { const s = dec.decode(buf.subarray(0, i)); buf = buf.slice(i + 1); return s.trim(); } if (now() > end) throw new Error('timeout'); await more(); }
+    },
+    async block(timeoutMs = 15000) {
+      const end = now() + timeoutMs;
+      // the LF that ends the previous reply may arrive in a later chunk than the reply itself: skip CR/LF first
+      for (;;) { while (buf.length && (buf[0] === 10 || buf[0] === 13)) buf = buf.slice(1); if (buf.length >= 2) break; await more(); }
+      if (buf[0] !== 0x23) throw new Error('not a block: ' + dec.decode(buf.subarray(0, 20)));
+      const nd = buf[1] - 48; while (buf.length < 2 + nd) await more();
+      const len = Number(dec.decode(buf.subarray(2, 2 + nd)));
+      while (buf.length < 2 + nd + len) { if (now() > end) throw new Error('timeout'); await more(); }
+      const data = buf.slice(2 + nd, 2 + nd + len); buf = buf.slice(2 + nd + len);
+      if (buf[0] === 10) buf = buf.slice(1);
+      return data;
+    },
+  };
+}
+
+async function runTests(kind, t, extra) {
+  const r = lineReader(t);
+  const ask = async (c, to) => { const t0 = now(); await t.write(enc.encode(c + '\n')); const a = await r.line(to); log(`${c.padEnd(16)} <- ${a} (${(now() - t0).toFixed(1)} ms)`); return a; };
+  const send = (c) => t.write(enc.encode(c + '\n'));
+  const result = { kind, ua: navigator.userAgent, extra, at: new Date().toISOString() };
+  try {
+    result.idn = await ask('*IDN?');
+    await ask('SYST:ERR?'); result.logging = await ask('DATA:LOG:STAT?'); await ask('CONF?'); await ask('ADCR?'); await ask('HCOP:FORM?');
+    const times = [], vals = []; const t0 = now();
+    for (let i = 0; i < POLLS; i++) { const a = now(); await send('FETC?'); vals.push(await r.line()); times.push(now() - a); }
+    const tot = now() - t0; times.sort((a, b) => a - b);
+    const changes = vals.filter((v, i) => i && v !== vals[i - 1]).length;
+    result.poll = { n: POLLS, totalMs: +tot.toFixed(1), perSecond: +(POLLS / tot * 1000).toFixed(1), medianMs: +times[POLLS >> 1].toFixed(2), maxMs: +times[POLLS - 1].toFixed(2), newPerSecond: +(changes / tot * 1000).toFixed(1) };
+    log(`FETC? x${POLLS}: ${JSON.stringify(result.poll)}`);
+    result.shots = [];
+    for (const fmt of ['BMP', 'PNG', 'PNG']) {
+      await send('HCOP:FORM ' + fmt);
+      const a = now(); await send('HCOP:DATA?'); const data = await r.block(); const ms = now() - a;
+      result.shots.push({ fmt, bytes: data.length, ms: +ms.toFixed(0) });
+      log(`HCOP:DATA? ${fmt}: ${data.length} bytes in ${ms.toFixed(0)} ms`);
+      const img = new Image(); img.src = URL.createObjectURL(new Blob([data], { type: fmt === 'PNG' ? 'image/png' : 'image/bmp' })); document.getElementById('shots').append(img);
+    }
+    await send('HCOP:FORM BMP'); await ask('HCOP:FORM?'); result.errAfter = await ask('SYST:ERR?');
+    await send('SYST:LOC');
+  } catch (e) {
+    log('ERROR ' + e.message); result.error = e.message;
+    try { await new Promise((ok) => setTimeout(ok, 2500)); await send('HCOP:FORM BMP'); await send('SYST:LOC'); log('(sent HCOP:FORM BMP after the error)'); } catch {}
+  }
+  try { await fetch('/result', { method: 'POST', body: JSON.stringify({ result, log: lines }) }); log('(sent to the probe server)'); } catch (e) { log('could not send to probe server: ' + e.message); }
+}
+
+// ---- Web Serial ----
+document.getElementById('serial').onclick = async () => {
+  lines.length = 0;
+  if (!('serial' in navigator)) return log('No Web Serial in this browser.');
+  let port;
+  try {
+    port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x0aad }] });
+    await port.open({ baudRate: 115200, bufferSize: 1 << 20 });
+    const info = port.getInfo(); log(`Web Serial port open: ${JSON.stringify(info)}`);
+    const writer = port.writable.getWriter(), reader = port.readable.getReader();
+    const t = { write: (b) => writer.write(b), read: async () => { const { value, done } = await reader.read(); if (done) throw new Error('closed'); return value; } };
+    // a read that never ends must not hang the whole test: line()/block() time out between chunks only, so race reads
+    const t2 = { write: t.write, read: () => Promise.race([t.read(), new Promise((_, j) => setTimeout(() => j(new Error('timeout')), 15000))]) };
+    await runTests('webserial', t2, info);
+    reader.releaseLock(); writer.releaseLock();
+  } catch (e) { log('ERROR ' + e.message); }
+  finally { try { await port?.close(); } catch {} }
+};
+
+// ---- WebUSB + USBTMC (IVI USBTMC 1.0 / USB488) ----
+document.getElementById('usb').onclick = async () => {
+  lines.length = 0;
+  if (!('usb' in navigator)) return log('No WebUSB in this browser.');
+  let dev;
+  try {
+    dev = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x0aad }] });
+    await dev.open(); if (!dev.configuration) await dev.selectConfiguration(1);
+    let intf, alt;
+    for (const i of dev.configuration.interfaces) for (const a of i.alternates) if (a.interfaceClass === 0xfe && a.interfaceSubclass === 3) { intf = i; alt = a; }
+    if (!intf) throw new Error('no USBTMC interface (class FE/03); is the meter in TMC mode?');
+    await dev.claimInterface(intf.interfaceNumber);
+    const ep = (dir, type) => alt.endpoints.find((e) => e.direction === dir && e.type === type);
+    const out = ep('out', 'bulk'), inn = ep('in', 'bulk'), irq = ep('in', 'interrupt');
+    const info = { vendorId: dev.vendorId, productId: dev.productId, serial: dev.serialNumber, product: dev.productName, interface: intf.interfaceNumber, protocol: alt.interfaceProtocol, bulkOut: out.endpointNumber, bulkIn: inn.endpointNumber, bulkInPacket: inn.packetSize, interrupt: irq?.endpointNumber };
+    // GET_CAPABILITIES (class request 7 to the interface)
+    const cap = await dev.controlTransferIn({ requestType: 'class', recipient: 'interface', request: 7, value: 0, index: intf.interfaceNumber }, 0x18);
+    info.capabilities = [...new Uint8Array(cap.data.buffer)].map((b) => b.toString(16).padStart(2, '0')).join(' ');
+    log(`WebUSB USBTMC open: ${JSON.stringify(info)}`);
+    let tag = 0; const nextTag = () => (tag = (tag % 255) + 1);
+    const hdr = (id, t, size, attr, term = 0) => { const h = new Uint8Array(12); const v = new DataView(h.buffer); h[0] = id; h[1] = t; h[2] = ~t & 0xff; v.setUint32(4, size, true); h[8] = attr; h[9] = term; return h; };
+    const MAX_IN = 1 << 20;
+    const t = {
+      async write(bytes) {
+        const tg = nextTag(); const pad = (4 - (bytes.length % 4)) % 4;
+        const m = new Uint8Array(12 + bytes.length + pad); m.set(hdr(1, tg, bytes.length, 1)); m.set(bytes, 12);
+        const r = await dev.transferOut(out.endpointNumber, m); if (r.status !== 'ok') throw new Error('bulk out ' + r.status);
+      },
+      async read() {
+        // ask for the reply (REQUEST_DEV_DEP_MSG_IN), then read the whole transfer (header + data)
+        const tg = nextTag();
+        const r0 = await dev.transferOut(out.endpointNumber, hdr(2, tg, MAX_IN, 0)); if (r0.status !== 'ok') throw new Error('req ' + r0.status);
+        let res = await dev.transferIn(inn.endpointNumber, MAX_IN + 12 + 3);
+        let d = new Uint8Array(res.data.buffer, res.data.byteOffset, res.data.byteLength);
+        if (d.length < 12 || d[0] !== 2) throw new Error('bad USBTMC reply header');
+        const size = new DataView(d.buffer, d.byteOffset).getUint32(4, true);
+        const parts = [d.slice(12)]; let got = d.length - 12;
+        while (got < size) { res = await dev.transferIn(inn.endpointNumber, MAX_IN); const c = new Uint8Array(res.data.buffer, res.data.byteOffset, res.data.byteLength); parts.push(c.slice()); got += c.length; }
+        const all = new Uint8Array(got); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+        return all.subarray(0, size);
+      },
+    };
+    // reads only happen after a query was written; the line reader asks for more when it needs it
+    await runTests('webusb-usbtmc', t, info);
+    await dev.releaseInterface(intf.interfaceNumber);
+  } catch (e) { log('ERROR ' + e.message); }
+  finally { try { await dev?.close(); } catch {} }
+};
+</script>
+</body>
+</html>

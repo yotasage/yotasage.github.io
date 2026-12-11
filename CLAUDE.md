@@ -11,7 +11,10 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - **No server, ever.** The site is a static export. Everything runs client-side (JS or WebAssembly). Not allowed:
   API routes (`pages/api`), `getServerSideProps`, middleware, ISR/`revalidate`, rewrites/redirects/headers in config,
   the default `next/image` loader, dynamic routes without `getStaticPaths`, or features that need a backend service.
-  `getStaticProps` is fine (runs at build time).
+  `getStaticProps` is fine (runs at build time). One exception (owner, 2026-12-11): the lab bench tool may talk to an
+  optional local helper program the visitor runs on their own computer, listening on `127.0.0.1` only, for
+  instruments a browser cannot reach (LAN, vendor DLLs). It is not a server of the site, the site stays a static
+  export, and USB/serial instruments work without it (WebUSB, Web Serial). See [docs/bench/plan.md](docs/bench/plan.md) D1–D2.
 - **Every tool is reachable from a card on the main page** ([pages/index.tsx](pages/index.tsx): an entry in `TOOLS`,
   with an icon in `components/Home/ToolIcon.tsx`). Don't add placeholder cards for tools that don't exist.
 - **Self-hosted assets only.** No CDN scripts, fonts, workers or wasm. pdf.js files are copied into `public/pdfjs/`
@@ -359,6 +362,11 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   first feedback's U1–U4 merged into `main` 2026-12-10): `plan.md` (index), `feedback-1.md`, `decisions*.md`,
   `architecture.md`, `ux.md`, `design.md`, `examples.md`, `performance.md`, `security.md`, `milestones.md`,
   `test-files.md`, `modules.md`, `modules-page.md`, `howto.md`, and the `notes-<step>.md` each step leaves.
+- [docs/bench/](docs/bench/plan.md): Lab bench plan (owner's request 2026-12-11; research and planning, no code yet):
+  control, log and live screen views of bench instruments over a local helper (LAN), WebUSB and Web Serial.
+  `plan.md` (index, decisions, open questions), `lab-setup.md` (the owner's instruments and network, measurements on
+  the two HMC8012s), `interfaces.md` (LAN, VXI-11, USB VCP and USB TMC compared), `hmc8012.md` (the meter's command set as measured, including the undocumented `DATA:STREAM`), `firmware.md`, `research-*.md`; probe scripts in
+  `scripts/harness/bench/probe/` (with a local Web Serial/WebUSB test page in `browser/`).
 - [docs/agent-workflow.md](docs/agent-workflow.md): how to run large work with Claude agents cheaply and safely, with
   the measured cost of the PCB viewer build.
 - [docs/ui-redesign/plan.md](docs/ui-redesign/plan.md): Modern High-Polish SaaS Design System v2 spec (`styles/design-system.css`, `lib/ui/{theme,mode,i18n,translations}.*`, `components/UI/{ToolHeader,PillTabs,TeachingCallout}.tsx`, self-hosted Inter & JetBrains Mono fonts) rolled out across every route on the site (`/`, `/licenses`, `/simsetup/main`, `/resistor/main`, `/smith-chart/main`, `/em-sim/main`, `/qrcode/main`, `/qr-reader/main`, `/base64-image/main`, `/text-case/main`, `/pdf/*`, `/3d-viewer/main`, `/pcb-viewer/main`).
