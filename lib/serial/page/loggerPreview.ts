@@ -5,6 +5,9 @@
 // runaway one never runs here. Framework-free.
 
 import { capturesOf, createCapture, regexGroups, type Capture } from '../logger/capture';
+// V4 (D605): the captures' modifiers, units and renamed pairs run here as in the worker, so the file's rows are the
+// engine's (this file is loaded with the logger editor only)
+import '../logger/mods';
 import { LoggerSet, type Logger, type LoggerSpec } from '../logger/logger';
 import { MemorySink } from '../logger/sink';
 import { Rule, type PatternSpec } from '../logger/rule';
@@ -56,9 +59,12 @@ export interface LoggerPreview {
   lines: number;
   records: number;
   unmatched: number;
-  /** The first file's name and its first rows as written (the clock pair line included). */
+  /** The first file's name and, as written, its lines before the first row (the clock pair line, a CSV header) and
+   * then its newest rows (V4, D605: the file's next lines as they will be written). */
   file: string;
   head: string[];
+  /** V4: rows written before those in `head` and left out of it. */
+  skipped: number;
   /** The CSV sample: header and the first rows (captures; or the time and line without them). */
   columns: string[];
   rows: string[][];
@@ -144,7 +150,7 @@ export function previewLogger(spec: LoggerSpec, lines: readonly PreviewLine[], o
   const start = !base.start || base.start.kind === 'manual' || base.start.kind === 'at' ? { kind: 'now' as const } : base.start;
   const stop = base.stop?.kind === 'at' ? undefined : base.stop;
   const own: LoggerSpec = { ...base, rule: { steps: base.rule?.steps }, start, stop, save: true };
-  const out: LoggerPreview = { given: lines.length, lines: 0, records: 0, unmatched: 0, file: '', head: [], columns: [], rows: [], ranges: [], marked: [], caps: [] };
+  const out: LoggerPreview = { given: lines.length, lines: 0, records: 0, unmatched: 0, file: '', head: [], skipped: 0, columns: [], rows: [], ranges: [], marked: [], caps: [] };
   let lg: Logger;
   let twin: Logger;
   try {
@@ -166,8 +172,16 @@ export function previewLogger(spec: LoggerSpec, lines: readonly PreviewLine[], o
   const f = sink.files.find((x) => x.logger === lg.spec.name);
   if (f) {
     out.file = f.name;
-    const text = spec.format === 'raw' ? '' : sink.text(f);
-    out.head = text.split('\n', max + 2).map((l) => l.replace(/\r$/, '')).filter((l) => l !== '').slice(0, max + 1);
+    if (spec.format !== 'raw') {
+      // each record is one line of the file (a line never holds a line break); the lines before them are the file's
+      // own (the clock pair line, the CSV header written with the first row)
+      const all = sink.text(f).split('\n').map((l) => l.replace(/\r$/, ''));
+      if (all.at(-1) === '') all.pop();
+      const pre = Math.max(0, all.length - f.records);
+      const rows = all.length - pre;
+      out.skipped = Math.max(0, rows - max);
+      out.head = [...all.slice(0, pre), ...all.slice(all.length - Math.min(rows, max))];
+    }
   }
   const tf = sink.files.find((x) => x.logger === twin.spec.name);
   if (tf) {

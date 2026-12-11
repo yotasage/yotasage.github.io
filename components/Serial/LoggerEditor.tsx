@@ -1,8 +1,9 @@
 // The Inspector's Logger (S5c2, design.md "One home per control", ux.md "Logger editor"): name and file, the rule's
-// include and exclude steps, the captures (a regex whose named groups are the CSV columns, with units), the format and
-// its time, throttling, start and stop, rotation, where it saves (this browser, or a folder: LogsFolder.tsx), its colour,
-// and the live preview over the port's last 200 lines: the trial's verdict (a runaway regex named, D156), how many lines
-// matched and each value's range, the file's first rows and a CSV sample. A new logger starts with one click (D150).
+// include and exclude steps, the format and its time, Values and row (V4: the values it picks, "New capture…", what
+// one row holds and when it is written, LoggerRow.tsx), start and stop, rotation, where it saves (this browser, or a
+// folder: LogsFolder.tsx), its colour, and the live preview over the port's last 200 lines: the trial's verdict (a
+// runaway regex named, D156), how many lines matched and each value's range, the file's header and newest rows as the
+// engine writes them (D605) and a CSV sample. A new logger starts with one click (D150).
 import { useEffect, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { DEVICE_IDS } from './SerialToolbar';
 import { fileName, type RotateSpec } from '../../lib/serial/logger/rotate';
@@ -24,8 +25,26 @@ import { countText, portLabel, stateText } from './LoggersPanel';
 import { DestSection } from './LogsFolder';
 import { CapturesSection, Field, MarkedRow, Section, ValuesSection, whereText } from './LoggerCaptures';
 import { capturesOf } from '../../lib/serial/logger/capture';
-import type { ListCapture } from '../../lib/serial/page/captureList';
+import { parseTemplate } from '../../lib/serial/logger/template';
+import { valuesOf, type ListCapture } from '../../lib/serial/page/captureList';
+import { colsOf } from '../../lib/serial/page/captureEdit';
+import { checkLoggerValues } from '../../lib/serial/page/loggerValues';
+import { rowValues, unknownNames } from '../../lib/serial/page/loggerRow';
+import { RowSection } from './LoggerRow';
 import type { Loggers, PreviewState } from './useLoggers';
+
+/**
+ * V4: the names a logger's row can write (its values in the engine's order, or an inline logger's capture columns)
+ * and what V1b's check says of its values, headers, columns and template (null when the template's own notes say it).
+ */
+function rowOf(e: LoggerEntry, list: readonly ListCapture[]): { names: string[]; problem: string | null } {
+  const inline = e.values ? [] : [...new Set(capturesOf(e.spec).flatMap((c) => colsOf(c).map((x) => x.name)))];
+  const names = rowValues(e.values, list, inline);
+  const tpl = e.spec.format === 'text' ? e.spec.template : undefined;
+  if (tpl !== undefined && (!parseTemplate(tpl).parts || unknownNames(tpl, names).length > 0)) return { names, problem: null };
+  const c = checkLoggerValues({ ...e, spec: { ...e.spec, template: tpl } }, { ...e.spec, template: tpl }, new Set(valuesOf(list).map((v) => v.name)));
+  return { names, problem: c.problem ? c.problem.detail : null };
+}
 
 const num = (v: string): number | undefined => {
   const n = Number(v.replace(',', '.'));
@@ -72,7 +91,8 @@ function PreviewView({ t, p, spec, colour }: { t: TFunc; p: PreviewState; spec: 
       {format !== 'raw' && r.head.length > 0 && (
         <>
           <span className={ins.label}>{t('serialLoggers.ed.fileRows', { file: r.file })}</span>
-          <pre className={lg.rows} data-testid="serial-le-head">{r.head.join('\n')}</pre>
+          <pre className={lg.rows} data-testid="serial-le-head" data-skipped={r.skipped}>{r.head.join('\n')}</pre>
+          {r.skipped > 0 && <p className={ins.hint} data-testid="serial-le-skipped">{t('serialLoggers.ed.skipped', { n: r.skipped })}</p>}
         </>
       )}
       {r.columns.length > 0 && (
@@ -143,6 +163,9 @@ export default function LoggerEditor({ t, lo, open, pin, captures, openCapture }
   const headName = draft.isNew ? t('serialLoggers.ed.new') : spec.name;
   const kindWord = t('serialLoggers.ed.kind');
   const headSays = headName.toLocaleLowerCase().includes(kindWord.toLocaleLowerCase());
+  const pending = (draft.add ?? []).filter((c) => !captures.some((x) => x.id === c.id));
+  const row = spec.format === 'raw' ? null : rowOf(e, pending.length > 0 ? [...captures, ...pending] : captures);
+  const valuesMode = !!e.values || capturesOf(spec).length === 0;
   return (
     <aside className={ins.inspector} data-testid="serial-logger-editor" aria-label={t('serialLoggers.ed.title')}>
       <div className={ins.head}>
@@ -221,15 +244,6 @@ export default function LoggerEditor({ t, lo, open, pin, captures, openCapture }
           </div>
         </Section>
 
-        {spec.format !== 'raw' && (
-          <Section title={t(e.values || capturesOf(spec).length === 0 ? 'serialLoggers.ed.secValues' : 'serialLoggers.ed.secCapture')} testId="serial-le-capture">
-            {/* V2a (D562): a logger picks values of the list; one from before with its own captures keeps them (D551) */}
-            {e.values || capturesOf(spec).length === 0
-              ? <ValuesSection t={t} e={e} captures={captures} add={draft.add} set={set} setEntry={lo.setDraft} colour={e.colour} pin={pin} rename={(from, to) => void lo.renameValue(from, to)} preview={lo.preview} openCapture={openCapture} />
-              : <CapturesSection t={t} spec={spec} set={set} preview={lo.preview} colour={e.colour} />}
-          </Section>
-        )}
-
         <Section title={t('serialLoggers.ed.secFormat')} testId="serial-le-format-sec">
           <Field label={t('serialLoggers.ed.format')}>
             <select value={spec.format} onChange={(ev) => set((x) => ({ ...x, format: ev.target.value as LogFormat }))} data-testid="serial-le-format">
@@ -244,14 +258,21 @@ export default function LoggerEditor({ t, lo, open, pin, captures, openCapture }
             </Field>
           )}
           {spec.format === 'raw' && <p className={ins.hint}>{t('serialLoggers.ed.rawNote')}</p>}
-          <Field label={t('serialLoggers.ed.every')}>
-            <input type="text" inputMode="decimal" value={spec.throttle?.every ?? ''} placeholder={t('serialLoggers.ed.everyPh')} onChange={(ev) => set((x) => ({ ...x, throttle: { ...x.throttle, every: num(ev.target.value) } }))} data-testid="serial-le-every" />
-          </Field>
-          <label className={lg.check}>
-            <input type="checkbox" checked={!!spec.throttle?.onChange} onChange={(ev) => set((x) => ({ ...x, throttle: { ...x.throttle, onChange: ev.target.checked || undefined } }))} />
-            {t('serialLoggers.ed.onChange')}
-          </label>
         </Section>
+
+        {row && (
+          <Section title={t(valuesMode ? 'serialLoggers.ed.secValues' : 'serialLoggers.ed.secCapture')} testId="serial-le-capture">
+            {/* V2a (D562): a logger picks values of the list; one from before with its own captures keeps them (D551) */}
+            {valuesMode
+              ? <ValuesSection t={t} e={e} captures={captures} add={draft.add} setEntry={lo.setDraft} pin={pin} rename={(from, to) => void lo.renameValue(from, to)} openCapture={openCapture} newCapture={openCapture ? () => {
+                lo.awaitCapture();
+                openCapture(null);
+              } : undefined} waiting={!!draft.waitFor} />
+              : <CapturesSection t={t} spec={spec} set={set} preview={lo.preview} colour={e.colour} />}
+            {/* V4 (R29, R32): what one row holds and when it is written */}
+            <RowSection t={t} e={e} names={row.names} setEntry={lo.setDraft} problem={row.problem} />
+          </Section>
+        )}
 
         <Section title={t('serialLoggers.ed.secStart')} testId="serial-le-gate">
           <Field label={t('serialLoggers.ed.start')}>

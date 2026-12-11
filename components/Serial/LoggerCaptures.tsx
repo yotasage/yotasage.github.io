@@ -2,8 +2,9 @@
 // columns, or a values capture reading `label=value` pairs), added, removed and moved; each row with its columns'
 // units and its own preview (how many of the port's last lines it matched and the last of them with its groups
 // marked, D396); then the logger's columns as the engine makes them (a name two captures share is one column, D363)
-// with their pins to the values strip, and "Keep the last value" (D362, off by default). Also the editor's shared
-// pieces: Section, Field, MarkedRow and the words for where a regex failed. Loaded with LoggerEditor.tsx only.
+// with their pins to the values strip ("Keep the last value", D362, is a choice of When a row is written from V4 on,
+// LoggerRow.tsx). Also the editor's Values (V2a, V4) and shared pieces: Section, Field, MarkedRow and the words for
+// where a regex failed. Loaded with LoggerEditor.tsx only.
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { capturesError, capturesOf, type CaptureSpec } from '../../lib/serial/logger/capture';
 import { captureAt, colsOf, withCaptures, withPattern, withUnit } from '../../lib/serial/page/captureEdit';
@@ -18,6 +19,7 @@ import type { PreviewState } from './useLoggers';
 import { valuesOf, type ListCapture } from '../../lib/serial/page/captureList';
 import type { LoggerEntry } from '../../lib/serial/page/loggers';
 import { captureText } from './captureText';
+import { pickValues } from '../../lib/serial/page/loggerRow';
 
 export function Section({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
   const [closed, setClosed] = useState(false);
@@ -86,17 +88,13 @@ const EMPTY: CaptureSpec = { kind: 'regex', pattern: '' };
 
 // --- the section -------------------------------------------------------------------------------------------------------
 
-export function CapturesSection({ t, spec, set, preview, colour, pin, adding, offset = 0 }: {
+export function CapturesSection({ t, spec, set, preview, colour, pin }: {
   t: TFunc;
   spec: LoggerSpec;
   set: (fn: (s: LoggerSpec) => LoggerSpec) => void;
   preview: PreviewState;
   colour: string;
   pin?: (column: string) => ReactNode;
-  /** V2a (D562): the rows add captures to the list (their values are picked when the logger is saved). */
-  adding?: boolean;
-  /** V2a: the preview's captures before the rows' (those of the values already picked). */
-  offset?: number;
 }) {
   // D404: with no capture one empty pattern row is shown (typing in it makes the first capture), as before U2b
   const none = capturesOf(spec).length === 0;
@@ -117,7 +115,7 @@ export function CapturesSection({ t, spec, set, preview, colour, pin, adding, of
   const at: number[] = [];
   let n = 0;
   for (const c of caps) at.push(c.kind === 'regex' && c.pattern === '' ? -1 : n++);
-  const ran = preview.kind === 'ok' ? preview.result.caps.slice(offset) : [];
+  const ran = preview.kind === 'ok' ? preview.result.caps : [];
   const given = preview.kind === 'ok' ? preview.result.given : 0;
   const badAt = preview.kind === 'runaway' || preview.kind === 'error' ? captureAt(preview.where) : -1;
   const bad = badAt >= 0 ? at.indexOf(badAt) : -1;
@@ -137,7 +135,7 @@ export function CapturesSection({ t, spec, set, preview, colour, pin, adding, of
   const listError = live.length > 1 ? capturesError(live) : null;
   return (
     <>
-      {none && !adding && <p className={ins.hint}>{t('serialLoggers.ed.noCapture')}</p>}
+      {none && <p className={ins.hint}>{t('serialLoggers.ed.noCapture')}</p>}
       {caps.map((c, k) => {
         const p = at[k] >= 0 ? ran[at[k]] : undefined;
         const cols = each[k];
@@ -215,40 +213,29 @@ export function CapturesSection({ t, spec, set, preview, colour, pin, adding, of
         </>
       )}
       {listError && <p className={`${ins.hint} ${pp.bad}`} role="alert" data-testid="serial-le-caps-error">{listError}</p>}
-      {(!none || adding) && (
-        <>
-          <label className={lg.check}>
-            <input type="checkbox" checked={spec.keepLast === true} onChange={(ev) => set((x) => {
-              const { keepLast: _k, ...y } = x;
-              return ev.target.checked ? { ...y, keepLast: true } : y;
-            })} data-testid="serial-le-keep" />
-            {t('serialLoggers.ed.keepLast')}
-          </label>
-          <p className={ins.hint}>{t('serialLoggers.ed.keepLastHint')}</p>
-        </>
-      )}
     </>
   );
 }
 
 /**
  * V2a (D562): a logger's Values: the list's values it picks, each with its capture in a few words, a pin that makes a
- * tile of the logger's port and the value, and Rename (renameValue: the list, every logger and tile, one undo entry);
- * below, today's capture rows as the way to add a regex or label=value capture to the list (V3's builder replaces
- * them). With nothing picked the whole line is logged. "Keep the last value" stays the logger's.
+ * tile of the logger's port and the value, and Rename (renameValue: the list, every logger and tile, one undo entry).
+ * V4 (D601): "New capture…" opens the builder (Inspector › Capture) and the capture it adds is picked here; the typed
+ * capture rows are gone. With nothing picked the whole line is logged.
  */
-export function ValuesSection({ t, e, captures, add, set, setEntry, colour, pin, rename, preview, openCapture }: {
+export function ValuesSection({ t, e, captures, add, setEntry, pin, rename, openCapture, newCapture, waiting }: {
   t: TFunc;
   /** V2b (D571): a value's capture names itself as a link that opens it (Inspector › Capture). */
   openCapture?: (id: string | null) => void;
-  preview: PreviewState;
+  /** V4 (D601): "New capture…": the builder opened for a new capture, whose values this logger picks once added. */
+  newCapture?: () => void;
+  /** The draft waits for that capture. */
+  waiting?: boolean;
   e: LoggerEntry;
   captures: readonly ListCapture[];
   /** Captures made for this draft, joined when it is saved. */
   add?: readonly ListCapture[];
-  set: (fn: (s: LoggerSpec) => LoggerSpec) => void;
   setEntry: (fn: (e: LoggerEntry) => LoggerEntry) => void;
-  colour: string;
   pin?: (value: string) => ReactNode;
   rename: (from: string, to: string) => void;
 }) {
@@ -256,12 +243,7 @@ export function ValuesSection({ t, e, captures, add, set, setEntry, colour, pin,
   const pending = (add ?? []).filter((c) => !captures.some((x) => x.id === c.id));
   const all = [...captures, ...pending];
   const values = valuesOf(all);
-  const toggle = (name: string, on: boolean) => setEntry((x) => {
-    const vs = x.values ?? [];
-    const cols = x.spec.columns;
-    const spec = cols ? { ...x.spec, columns: on ? (cols.includes(name) ? cols : [...cols, name]) : cols.filter((c) => c !== name) } : x.spec;
-    return { ...x, values: on ? (vs.includes(name) ? vs : [...vs, name]) : vs.filter((v) => v !== name), spec };
-  });
+  const toggle = (name: string, on: boolean) => setEntry((x) => pickValues(x, [name], on));
   return (
     <>
       {values.length === 0 ? <p className={ins.hint}>{t('serialLoggers.ed.noValues')}</p> : (
@@ -286,9 +268,12 @@ export function ValuesSection({ t, e, captures, add, set, setEntry, colour, pin,
         </ul>
       )}
       {picks.length === 0 && <p className={ins.hint} data-testid="serial-le-everyline">{t('serialLoggers.ed.noPicks')}</p>}
-      <span className={ins.label}>{t('serialLoggers.ed.addCapture')}</span>
-      <p className={ins.hint}>{t('serialLoggers.ed.addCaptureHint')}</p>
-      <CapturesSection t={t} spec={e.spec} set={set} preview={preview} colour={colour} adding offset={new Set(values.filter((v) => picks.includes(v.name)).map((v) => v.captureId)).size} />
+      {newCapture && (
+        <div className={lg.row2}>
+          <button type="button" className={lg.link} title={t('serialLoggers.ed.newCaptureTitle')} onClick={newCapture} data-testid="serial-le-new-capture">{t('serialLoggers.ed.newCapture')}</button>
+        </div>
+      )}
+      {waiting && <p className={ins.hint} role="status" data-testid="serial-le-new-waits">{t('serialLoggers.ed.newCaptureWaits')}</p>}
     </>
   );
 }

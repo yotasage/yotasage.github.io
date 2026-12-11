@@ -29,6 +29,7 @@ export {
   cleanSpec, effectiveDest, moveLogger, newLoggerId, nextColour, placedSpec, planLoggers, recordEntry, uniqueName,
 } from './loggers';
 export { stepsWords } from '../logger/steps';
+export { pickValues } from './loggerRow';
 
 export type ModelPart = 'captures' | 'loggers' | 'tiles';
 type Parts = Pick<Settings, ModelPart>;

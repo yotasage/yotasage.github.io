@@ -320,6 +320,17 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
   (D580, D587: checked, names free, renames carried by `renameValue`). Tests: `captureBuild.test.ts`.
 - `lib/serial/page/layoutExtras.ts`: `RightTab` `capture` after `tile` (D584).
 
+## The logger's row (V4)
+
+- `lib/serial/page/loggerRow.ts` (loaded with the logger editor; `pickValues` also through model.ts): `pickValues`
+  (a tick with its row, headers and "on change"), `rowValues` (the values in the engine's capture order), `rowColumns`
+  (the logger's columns or the engine's default), `withColumns`, `moveColumn`, `columnChoices`, `FIELD_HEADER`,
+  `columnHeader`, `withHeader`, `sharedHeaders`; `templateChip`, `insertAtCaret`, `seedTemplate`, `templateChoices`,
+  `unknownNames`, `withTemplate`; `WhenKind`, `WhenChoice`, `WHEN_TIMED`, `WHEN_SECONDS`, `whenOf`, `whenChoices`,
+  `withWhen`, `whenKind` (D600–D606). Test: `loggerRow.test.ts` (also the preview against a separate engine run).
+- `lib/serial/page/loggerPreview.ts` (V4, D605): loads mods.ts; `LoggerPreview.head` is the file's lines before its
+  first row and its newest rows, `skipped` the rows left out between.
+
 ## The capture examples (V5a)
 
 - `lib/serial/page/captureExamples.ts`: the builder's eleven examples (R26, D620–D622): `CAPTURE_EXAMPLES`

@@ -41,3 +41,25 @@ Decisions D580–D589 in [decisions-build-7.md](decisions-build-7.md); notes in 
 - Words: `serialCapture.b.*` in lib/ui/i18n/serialCapture.ts / serialCaptureNb.ts (lazy, D332); first load:
   `serial.rt.capture`, `serialPhone.loading.capture`, `serialSelect.captureValue`, `serialSelect.captureValueTitle`.
 - Harness: `ui-v3a.mjs` (areas values, phone, perf).
+
+## The logger's Values and row (V4)
+
+Decisions D600–D609 in [decisions-build-7.md](decisions-build-7.md); notes in [notes-V4.md](notes-V4.md).
+
+- `components/Serial/LoggerEditor.tsx`: Format (format, time) now before **Values and row** (`serial-le-capture`):
+  `ValuesSection` or, for a logger with captures of its own (D551), `CapturesSection`, then `RowSection`; `rowOf`
+  gives the row's names (`rowValues`) and V1b's check (`checkLoggerValues`, `serial-le-row-problem`). The preview's
+  file lines (`serial-le-head[data-skipped]`, `serial-le-skipped`) are the header and the newest rows (D605).
+- `components/Serial/LoggerCaptures.tsx`: `ValuesSection` with "New capture…" (`serial-le-new-capture`, the wait note
+  `serial-le-new-waits`; D601), ticks through `pickValues`; `CapturesSection` without "Keep the last value".
+- `components/Serial/LoggerRow.tsx` (lazy, with the editor): `RowSection` (`serial-le-row`); CSV and JSON chips
+  (`serial-le-row-cols`, `serial-le-col[data-column][data-header]` focusable, Alt+← Alt+→ move, Delete removes, with
+  `serial-le-col-left`/`-right`/`-remove` and a value's `serial-le-col-header`), "+ Add a column…"
+  (`serial-le-col-add`), the shared-header note `serial-le-col-shared`; text: `serial-le-text-kind` (line | template),
+  `serial-le-template`, its "+" `serial-le-template-add`, `serial-le-template-bad`, `serial-le-template-unknown`;
+  `serial-le-when` with `serial-le-every` for the timed choices and `serial-le-onchange`; `columnWord`.
+- `components/Serial/useLoggers.ts`: `Draft.waitFor` and `awaitCapture()` (D601), the effect that ticks the values of
+  the capture the list gains while a draft waits (through `model().pickValues`).
+- Words `serialLoggers.row.*` and `serialLoggers.ed.newCapture*`, `.skipped` in `lib/ui/i18n/serialLoggerEd.ts` and
+  `serialLoggerEdNb.ts`; styles `.rowSec`, `.chips`, `.chip`, `.chipName`, `.chipHead`, `.chipBtn`, `.plusSel` in
+  `styles/SerialLoggers.module.css`.

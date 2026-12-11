@@ -1,6 +1,6 @@
 # Backlog
 
-Wanted, not scheduled, for every tool on the site. Ids `BL<n>`, never reused (**next free: BL475**; inl-dnl continues at BL400–BL499; fft uses BL300–BL399; serial-monitor continues at BL600–BL699, next BL630). When a row is
+Wanted, not scheduled, for every tool on the site. Ids `BL<n>`, never reused (**next free: BL475**; inl-dnl continues at BL400–BL499; fft uses BL300–BL399; serial-monitor continues at BL600–BL699, next BL634). When a row is
 scheduled it moves into the tool's plan (for the PCB viewer: [pcb-viewer/plan.md](pcb-viewer/plan.md); for the resistor
 lookup: [resistor/plan.md](resistor/plan.md); for the Smith chart: [smith-chart/plan.md](smith-chart/plan.md); for the
 EM simulation: [em-sim/plan.md](em-sim/plan.md); for the Python playground: [python/plan.md](python/plan.md); for the
@@ -21,7 +21,7 @@ done the row is removed and recorded there too.
 | [backlog/em-sim-2.md](backlog/em-sim-2.md) | EM simulation (BL69–BL134, incl. phase 2) | 56 |
 | [backlog/pcb-viewer.md](backlog/pcb-viewer.md) | PCB viewer | 29 |
 | [backlog/smith-chart.md](backlog/smith-chart.md) | Smith chart | 20 |
-| [backlog/other.md](backlog/other.md) | Site, Resistor lookup, QR code reader/generator, serial monitor, other tools | 39 |
+| [backlog/other.md](backlog/other.md) | Site, Resistor lookup, QR code reader/generator, serial monitor, other tools | 43 |
 | [backlog/inl-dnl.md](backlog/inl-dnl.md) | INL & DNL analyser | 102 |
 | [backlog/inl-dnl-2.md](backlog/inl-dnl-2.md) | INL & DNL analyser (BL457 on) | 8 |
 | [backlog/python.md](backlog/python.md) | Python playground | 2 |

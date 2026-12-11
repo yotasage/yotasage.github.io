@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { compileDevices, record, ROOT } from './lib.mjs';
 import { f1, openArea, shot, waitFor } from './ui-lib.mjs';
+import { addCaptures } from './ui-v4.mjs';
 
 const G = 'loggers';
 const LAB = 'dev-lab-board';
@@ -227,6 +228,8 @@ export async function runLoggers(browser, base, bundle) {
     await page.click('[data-testid=serial-le-add-include]');
     await page.fill('[data-testid=serial-le-step-text]', 'clock locked');
     await page.selectOption('[data-testid=serial-le-format]', 'json');
+    // V4 (D602): "at most one line every N seconds" is a choice of When a row is written, with its seconds
+    await page.selectOption('[data-testid=serial-le-when]', 'latest');
     await page.fill('[data-testid=serial-le-every]', '3');
     await waitFor(page, () => page.isEnabled('[data-testid=serial-le-start]'), 6000);
     await page.click('[data-testid=serial-le-start]');
@@ -259,8 +262,11 @@ export async function runLoggers(browser, base, bundle) {
       `CSV ${ra?.rows} rows worst ${f1(ra?.worst)} ms; text ${tb.length} lines in order ${seqB}; JSON ${jc.length} records gaps ≥ ${Math.min(...gaps)} ms; raw ${rawLines.length} whole lines in order ${okD}`);
 
     // 3. The preview and a runaway regex (D45, D113, D156).
+    // V4 (D601): the editor's typed capture rows are gone: the captures are the list's (a regex value `t`, and a runaway
+    // regex `x` picked only for the trial), and the new logger ticks them
+    await addCaptures(page, [{ id: 'c90', kind: 'regex', pattern: String.raw`T1 (?<t>-?[\d.]+) C` }, { id: 'c91', kind: 'regex', pattern: '^(?<x>(.+)+Z)$' }]);
     await page.click('[data-testid=serial-logger-new]');
-    await page.fill('[data-testid=serial-le-pattern]', String.raw`T1 (?<t>-?[\d.]+) C`);
+    await page.check('[data-testid=serial-le-value][data-value=t]');
     await waitFor(page, () => page.isVisible('[data-testid=serial-le-preview-count]'), 6000);
     const pc = await page.textContent('[data-testid=serial-le-preview-count]');
     const last = (await lines(page)).lines.slice(-200);
@@ -277,7 +283,7 @@ export async function runLoggers(browser, base, bundle) {
       });
       obs.observe(document.body, { subtree: true, childList: true, characterData: true });
     });
-    await page.fill('[data-testid=serial-le-pattern]', '^(?<x>(.+)+Z)$');
+    await page.check('[data-testid=serial-le-value][data-value=x]');
     await waitFor(page, () => page.isVisible('[data-testid=serial-le-runaway]'), 5000);
     const ra2 = await page.evaluate(() => window.__runaway);
     const msg = await page.textContent('[data-testid=serial-le-runaway]').catch(() => '');
@@ -291,6 +297,10 @@ export async function runLoggers(browser, base, bundle) {
       `${f1(ra2.runaway - ra2.trying)} ms from the trial's start; "${msg?.slice(0, 90)}"; Start disabled ${blocked}; lines still arriving ${linesMoved}`);
     await shot(page, 'loggers-1440-runaway');
     await page.click('[data-testid=serial-le-cancel]');
+    await page.evaluate(() => {
+      const hub = window.__serial.hub;
+      hub.set('captures', { list: hub.get().captures.list.filter((c) => c.id !== 'c90' && c.id !== 'c91') }, 'harness');
+    });
 
     // 4. Record without and with "include the lines already shown" (D28).
     const before = await lines(page);

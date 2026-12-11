@@ -75,6 +75,9 @@ export interface Draft {
   ask?: 'new' | 'record';
   /** V2a (D562): captures made for it ("Log this value") that join the list when it is saved. */
   add?: ListCapture[];
+  /** V4 (D601): "New capture…" opened the builder: the list's capture ids then. The first capture the list gains has
+   * its values picked in this draft. */
+  waitFor?: string[];
 }
 
 /** U2b: a draft's port before the editor has chosen one (no port shown, D397). */
@@ -359,6 +362,8 @@ export function useLoggers(d: LoggersDeps) {
   }, []);
   // S5c3: the values strip's pins of a new logger (the editor's pin buttons) and who adds them when it is saved (D166)
   const setPins = useCallback((pin: string[]) => setDraftState((dr) => (dr ? { ...dr, pin } : dr)), []);
+  /** V4 (D601): "New capture…": the next capture the list gains (the builder's Apply) is picked in the draft. */
+  const awaitCapture = useCallback(() => setDraftState((dr) => (dr ? { ...dr, waitFor: hub.get().captures.list.map((c) => c.id) } : dr)), [hub]);
 
   // An undo or redo that changes the entry under an unchanged draft shows the entry as it now is; a deleted one closes.
   useEffect(() => {
@@ -389,6 +394,21 @@ export function useLoggers(d: LoggersDeps) {
   const draftSpec = draft ? JSON.stringify([draft.entry, draft.add ?? null]) : '';
   const draftPort = draft?.entry.port ?? '';
   const captures = settings.captures.list;
+  // V4 (D601): a capture the builder added after "New capture…" has its values picked in the open draft (the logger's
+  // own change, applied with the rest of the draft; the capture's Apply was its own undo entry)
+  useEffect(() => {
+    const m = model();
+    if (!m) return;
+    setDraftState((dr) => {
+      const known = dr?.waitFor;
+      if (!dr || !known) return dr;
+      const fresh = captures.filter((c) => !known.includes(c.id));
+      if (fresh.length === 0) return dr;
+      const names = fresh.flatMap((c) => m.captureValues(c).map((v) => v.name));
+      const { waitFor: _w, ...rest } = dr;
+      return { ...rest, entry: m.pickValues(dr.entry, names) };
+    });
+  }, [captures]);
   useEffect(() => {
     if (!draft) return undefined;
     const seq = ++previewSeq.current;
@@ -574,8 +594,8 @@ export function useLoggers(d: LoggersDeps) {
       const key = f ? placed.current.get(f.id)?.key : undefined;
       return f && key !== undefined ? { key, column: f.column } : null;
     },
-    blocked, logs, setDest, asking, cancelRemove, setPins, renameValue,
-  }), [sources, profiles, setPins, renameValue, list, live, draft, preview, canSave, refusals, blocked, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour, logValue, record, isFile, addSpec, sourceFor, logs, setDest, asking, cancelRemove]);
+    blocked, logs, setDest, asking, cancelRemove, setPins, renameValue, awaitCapture,
+  }), [sources, profiles, setPins, renameValue, awaitCapture, list, live, draft, preview, canSave, refusals, blocked, setDraft, saveDraft, closeEditor, edit, newLogger, start, stop, resume, remove, setColour, logValue, record, isFile, addSpec, sourceFor, logs, setDest, asking, cancelRemove]);
 
   // The harness's handle (S5c1's terminal sends picks through onLogValue; until then the harness calls logValue here).
   const apiRef = useRef(api);
