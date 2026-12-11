@@ -3,7 +3,8 @@
  * `next/dynamic` as the plotter's (components/Plotter/lazy.tsx): the port Inspector (shown once a port or an example is
  * open), the logger editor, the tile settings, the capture builder (V3a), the terminal's menu, a macro's editor and the colour rules (Inspector
  * parts since S6d2), Marks ▾, the key map, the review of an opened session file, the Guide tab's view (U1a),
- * the find and filter bars and the macro row (U1b) and the Logs tab's view, the saved logs' browser (U3a, BL606). Their
+ * the find and filter bars and the macro row (U1b), the Logs tab's view, the saved logs' browser (U3a, BL606), and the
+ * values strip's meter view (W4). Their
  * chunks are also fetched once the page is idle after its first paint (`usePreloadParts`), so a visitor seldom waits;
  * when an Inspector part is still on its way, a "Loading the …" note shows in its place after 150 ms (shorter waits
  * show nothing).
@@ -33,6 +34,7 @@ import type CapturesViewComponent from './CapturesView';
 import type TermMenuComponent from './TermMenu';
 import type TileInspectorComponent from './TileInspector';
 import type CaptureRowsComponent from './CaptureRows';
+import type TileMeterComponent from './TileMeter';
 
 type Part = 'editor' | 'tile' | 'capture' | 'port' | 'rules' | 'macro' | 'keys' | 'view';
 const FLOAT = { position: 'fixed', top: 44, right: 12, zIndex: 120, height: 'auto', borderRadius: 6, boxShadow: 'var(--pl-shadow-dialog)' } as const;
@@ -109,6 +111,9 @@ const loadKeys = () =>
 const loadCapRows = () =>
   // @ts-expect-error TS2835, see above.
   import('./CaptureRows') as Promise<{ default: typeof CaptureRowsComponent }>;
+const loadMeter = () =>
+  // @ts-expect-error TS2835, see above.
+  import('./TileMeter') as Promise<{ default: typeof TileMeterComponent }>;
 
 export const LoggerEditor = dynamic(loadEditor, { ssr: false, loading: () => <Loading part="editor" /> }) as typeof LoggerEditorComponent;
 export const TileInspector = dynamic(loadTile, { ssr: false, loading: () => <Loading part="tile" /> }) as typeof TileInspectorComponent;
@@ -140,13 +145,15 @@ export const FindBar = dynamic(() => loadFind().then((m) => m.FindBar), { ssr: f
 export const MacroRow = dynamic(loadMacroRow, { ssr: false }) as typeof MacroRowComponent;
 /** V2b (D570): the Captures section's rows, below its header on the first load; fetched with the idle parts. */
 export const CaptureRows = dynamic(loadCapRows, { ssr: false }) as typeof CaptureRowsComponent;
+/** W4 (R41, D688): the values strip's meter view, with its wait over the stage as the views'. */
+export const TileMeter = dynamic(loadMeter, { ssr: false, loading: () => <Loading part="view" /> }) as typeof TileMeterComponent;
 export const FilterBar = dynamic(() => loadFind().then((m) => m.FilterBar), { ssr: false }) as typeof FindBarModule.FilterBar;
 
 /** Fetches the parts' chunks once the page is idle after its first paint (each at most once). */
 export function usePreloadParts(): void {
   useEffect(() => {
     const go = () => {
-      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadCapture, loadReview, loadKeys, loadView, loadLogs, loadCapView, loadFind, loadMacroRow, loadCapRows]) void load().catch(() => undefined);
+      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadCapture, loadReview, loadKeys, loadView, loadLogs, loadCapView, loadFind, loadMacroRow, loadCapRows, loadMeter]) void load().catch(() => undefined);
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     if (w.requestIdleCallback) {

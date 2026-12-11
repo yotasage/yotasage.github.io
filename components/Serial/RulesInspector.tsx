@@ -10,6 +10,7 @@ import ic from '../../styles/SerialInspect.module.css';
 import ColorSwatchPicker from '../UI/ColorSwatchPicker';
 import InspectorFrame from './InspectorFrame';
 import type { Reading } from './useReading';
+import '../../lib/ui/i18nRegister/serialReadParts';
 
 export default function RulesInspector({ rd, open }: { rd: Reading; open: boolean }) {
   const { t, hub } = rd;

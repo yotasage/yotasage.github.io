@@ -25,6 +25,7 @@ export const en = {
   'serialKeys.k.size0': 'Terminal text back to 13 px',
   'serialKeys.k.palette': "The site's command palette",
   'serialKeys.k.startBack': 'On the start page with a port or log open: back to the terminal',
+  'serialKeys.k.meterBack': 'In the values\' meter view: back to the terminal and the values strip',
   'serialKeys.k.follow': 'Follow the newest lines',
   'serialKeys.k.top': 'Go to the oldest line kept',
   'serialKeys.k.page': 'A page up or down',

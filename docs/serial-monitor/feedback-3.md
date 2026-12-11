@@ -52,7 +52,7 @@ each step has its own range. Backlog from BL635. Notes in `notes-W<n>.md`.
 | W4r | Research for R41: the FFT and INL & DNL meter look (module maps, the parts to import), a design for tiles as meters | notes-W4r.md under ~10k tokens | — | Done 2026-12-11 ([notes-W4r.md](notes-W4r.md)) |
 | W5 | R38 a logger's own header per value, R39 a tile's own name that follows a rename when empty, R40 "a capture belongs to no port" said where the owner looks | Both found from the place the owner looks first (screens checked); CSV, JSON and template use the header | D690–D699 | Done 2026-12-11 ([notes-W5.md](notes-W5.md)) |
 | W6 | R42 the Start button gone; the terminal view closes (×) to the start page; how it comes back; phone; keys | Closing keeps ports and loggers running; the terminal returns from the start page and the Monitor tab; 390 px | D700–D709 | Done 2026-12-11 ([notes-W6.md](notes-W6.md)) |
-| W4 | R41 the meter view for tiles, from W4r | A per-strip choice with undo, kept in the session; Light, Dark, HC, 390 px | D680–D689 | — |
+| W4 | R41 the meter view for tiles, from W4r | A per-strip choice with undo, kept in the session; Light, Dark, HC, 390 px | D680–D689 | Done 2026-12-11 ([notes-W4.md](notes-W4.md)) |
 | W7 | The Guide, howto.md, the status note for W1–W6; the whole harness (verify, check, ui, perf, Node 22); "State after the third feedback"; merge to main and push | All pass as after V6b | D710–D719 | — |
 
 Order: W1, W2 and W3 side by side (different files; W1 owns the shared docs while they run, W2 and W3 leave their

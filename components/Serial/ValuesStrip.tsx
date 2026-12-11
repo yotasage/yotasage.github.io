@@ -9,6 +9,7 @@ import type { TFunc } from '../../lib/ui/i18n';
 import { shownPort } from '../../lib/serial/simPorts';
 import { askRename } from '../../lib/serial/page/tileRename';
 import css from '../../styles/SerialValues.module.css';
+import { TileMeter } from './lazy';
 import type { Values } from './useValues';
 
 const tileName = (tile: TileSpec): string => tile.label || (tile.kind === 'value' ? tile.value : tile.counts);
@@ -74,6 +75,7 @@ function Tile({ t, v, tile, colour, folded, shown }: { t: TFunc; v: Values; tile
  * its tab forward. `canAdd`: a port is shown (V2a, D565: "+ Tile" with values in the list, and "+ Lines/s"). */
 export default function ValuesStrip({ t, v, loggers, canAdd, tileShown = true }: { t: TFunc; v: Values; loggers: readonly LoggerEntry[]; canAdd: boolean; tileShown?: boolean }) {
   const { list, collapsed } = v.tiles;
+  const meter = v.meter;
   // React drew new frames: write their live parts at once (the board's timer does the rest)
   useLayoutEffect(() => {
     v.board.paint(true);
@@ -82,6 +84,13 @@ export default function ValuesStrip({ t, v, loggers, canAdd, tileShown = true }:
   if (list.length === 0 && !v.offer && !canTile) return null;
   // a tile takes the colour of a logger of its port that picks its value (V2a)
   const colourOf = (tile: TileSpec) => (tile.kind === 'value' ? loggers.find((e) => e.port === tile.port && e.values?.includes(tile.value))?.colour ?? null : null);
+  const tiles = list.map((tile) => (
+    <li key={tile.id}>
+      <Tile t={t} v={v} tile={tile} colour={colourOf(tile)} folded={collapsed && !meter} shown={tileShown} />
+    </li>
+  ));
+  // W4 (R41): the same tiles as meters over the stage (a lazy part), the strip's place left empty
+  if (meter) return <section className={css.strip} aria-label={t('serialValues.strip')} data-testid="serial-values" data-meter=""><TileMeter t={t} v={v} list={list}>{tiles}</TileMeter></section>;
   return (
     <section className={css.strip} aria-label={t('serialValues.strip')} data-testid="serial-values" data-collapsed={collapsed ? '' : undefined}>
       {v.offer && (
@@ -98,16 +107,15 @@ export default function ValuesStrip({ t, v, loggers, canAdd, tileShown = true }:
           {list.length > 0 && <button type="button" className={css.fold} onClick={() => v.setCollapsed(!collapsed)} aria-expanded={!collapsed} title={t(collapsed ? 'serialValues.expand' : 'serialValues.collapse')} aria-label={t(collapsed ? 'serialValues.expand' : 'serialValues.collapse')} data-testid="serial-values-fold">
             {collapsed ? '▸' : '▾'}
           </button>}
-          <ul className={css.tiles}>
-            {list.map((tile) => (
-              <li key={tile.id}>
-                <Tile t={t} v={v} tile={tile} colour={colourOf(tile)} folded={collapsed} shown={tileShown} />
-              </li>
-            ))}
-          </ul>
+          <ul className={css.tiles}>{tiles}</ul>
           {canTile && <button type="button" className={css.add} onClick={v.addTile} title={t('serialValues.addTileTitle')} data-testid="serial-values-tile">{t('serialValues.addTile')}</button>}
           {canAdd && list.length > 0 && (
             <button type="button" className={css.add} onClick={v.addRate} title={t('serialValues.addRateTitle')} data-testid="serial-values-rate">{t('serialValues.addRate')}</button>
+          )}
+          {list.length > 0 && (
+            <button type="button" className={css.fold} onClick={() => v.setMeter(true)} aria-pressed="false" aria-label={t('serialValues.meter')} title={t('serialValues.meter')} data-testid="serial-values-meter">
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M2 4h5v4H2zM9 4h5v4H9zM2 10h5v3H2zM9 10h5v3H9z" /></svg>
+            </button>
           )}
         </div>
       )}

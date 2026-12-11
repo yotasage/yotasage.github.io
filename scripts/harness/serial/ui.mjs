@@ -48,6 +48,7 @@ import { v6aGuide, v6aPhone } from './ui-v6a.mjs';
 import { w1Phone, w1Select, w1Values } from './ui-w1.mjs';
 import { w2Connect, w2Loggers } from './ui-w2.mjs';
 import { w6Phone, w6Start } from './ui-w6.mjs';
+import { w4Keys, w4Phone, w4Values } from './ui-w4.mjs';
 
 /** S6c2: an area's own run, then the review fixes' rows that belong to it (ui-shellfix.mjs; U1a's in ui-u1a.mjs, U1b's in ui-u1b.mjs). */
 const also = (run, ...more) => async (...a) => {
@@ -83,6 +84,10 @@ AREAS.phone = also(AREAS.phone, w6Phone);
 AREAS.loggers = also(AREAS.loggers, w5Loggers);
 AREAS.values = also(AREAS.values, w5Values);
 AREAS.phone = also(AREAS.phone, w5Phone);
+/** W4 (R41): the values strip's meter view (ui-w4.mjs). */
+AREAS.values = also(AREAS.values, w4Values);
+AREAS.phone = also(AREAS.phone, w4Phone);
+AREAS.keys = also(AREAS.keys, w4Keys);
 
 /** Raw colours (hex, rgb(), hsl(), named-free) outside the token file. */
 function tokenProblems() {

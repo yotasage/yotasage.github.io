@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { newFilterId, type FilterSpec } from '../../lib/serial/page/readingSettings';
 import css from '../../styles/SerialSend.module.css';
 import type { Reading } from './useReading';
+import '../../lib/ui/i18nRegister/serialReadParts';
 
 /** What the find bar reads: the Monitor's Reading, or a Logs view tab's (U3b, useLogReading.ts). */
 export type FindHost = Pick<Reading, 't' | 'find' | 'setFind' | 'findInfo' | 'findNext' | 'closeFind' | 'findFocus'>;

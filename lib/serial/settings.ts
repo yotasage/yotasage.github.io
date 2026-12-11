@@ -119,6 +119,8 @@ export interface Settings {
 export interface TilesSettings {
   list: StripTileSpec[];
   collapsed: boolean;
+  /** W4 (R41, D680): the tiles shown as meters over the stage; absent is off (kept forms from before read as off). */
+  meter?: true;
 }
 
 /** S5c3: keep the screen awake while a logger runs (D11, D171; on unless turned off). */

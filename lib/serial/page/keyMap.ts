@@ -53,6 +53,7 @@ export const KEY_TABLE: readonly KeyEntry[] = [
   k('size0', 'page', ['Ctrl+0']),
   k('palette', 'page', ['Ctrl+K']),
   k('startBack', 'page', ['Esc']),
+  k('meterBack', 'page', ['Esc']),
 
   k('follow', 'terminal', ['End']),
   k('top', 'terminal', ['Home']),

@@ -11,6 +11,7 @@ import ic from '../../styles/SerialInspect.module.css';
 import InspectorFrame from './InspectorFrame';
 import { REPEATS } from './MacroRow';
 import type { Reading } from './useReading';
+import '../../lib/ui/i18nRegister/serialReadParts';
 
 const ENDS = ['profile', 'none', 'cr', 'lf', 'crlf'] as const;
 

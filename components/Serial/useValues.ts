@@ -11,6 +11,7 @@ import type { PortRef } from '../../lib/serial/page/loggers';
 import { portKey } from '../../lib/serial/page/readingSettings';
 import type { PortTileSpec, StripTileSpec } from '../../lib/serial/page/tiles';
 import type { UndoHistory } from '../../lib/serial/page/undo';
+import { meterPatch, meterShown, tilesPatch } from '../../lib/serial/page/tileMeter';
 import { activeLoggers, moved } from '../../lib/serial/page/values';
 import type { Settings, SettingsHub, TilesSettings } from '../../lib/serial/settings';
 import type { TFunc } from '../../lib/ui/i18n';
@@ -127,7 +128,7 @@ export function useValues(d: ValuesDeps) {
 
   // --- changes (one undo entry each, D165) ----------------------------------------------------------------------------
   const commit = useCallback((patch: Partial<TilesSettings>, label: string, seal = true) => {
-    if (hub.set('tiles', patch, label) && seal) history.seal();
+    if (hub.set('tiles', tilesPatch(patch), label) && seal) history.seal();
   }, [history, hub]);
   const nameOf = (tile: StripTileSpec | undefined) => (tile ? tile.label || (tile.kind === 'value' ? tile.value : tile.counts) : '');
   const portRef = (sourceId: string | null): PortRef | null => {
@@ -173,6 +174,9 @@ export function useValues(d: ValuesDeps) {
   }, [commit, hub]);
 
   const setCollapsed = useCallback((on: boolean) => commit({ collapsed: on }, tRef.current(on ? 'serialValues.undo.collapse' : 'serialValues.undo.expand')), [commit]);
+  /** W4 (R41, D681): the tiles as meters over the stage, one undo entry each way. */
+  const setMeter = useCallback((on: boolean) => commit(meterPatch(on), tRef.current(on ? 'serialValues.undo.meterOn' : 'serialValues.undo.meterOff')), [commit]);
+  const meter = meterShown(tiles, sources.length === 0);
 
   /** The editor's pin beside a value the logger picks (D166): a tile of the logger's port and the value. A new logger
    * keeps the pin in its draft until it is saved. */
@@ -406,9 +410,9 @@ export function useValues(d: ValuesDeps) {
 
   const captures = settings.captures.list;
   const api = useMemo(() => ({
-    tiles, captures, board, selected, select, offer, take, dismiss, valuesIn, remove, update, move, setPort, setValue, setCollapsed, addRate, addTile, togglePin, pinned, editCapture,
+    tiles, captures, board, selected, select, offer, take, dismiss, valuesIn, remove, update, move, setPort, setValue, setCollapsed, setMeter, meter, addRate, addTile, togglePin, pinned, editCapture,
     running, awake, awakeOn: settings.awake.on, setAwakeOn, seal: history.seal.bind(history),
-  }), [tiles, captures, board, selected, select, offer, take, dismiss, valuesIn, remove, update, move, setPort, setValue, setCollapsed, addRate, addTile, togglePin, pinned, editCapture, running, awake, settings.awake.on, setAwakeOn, history]);
+  }), [tiles, captures, board, selected, select, offer, take, dismiss, valuesIn, remove, update, move, setPort, setValue, setCollapsed, setMeter, meter, addRate, addTile, togglePin, pinned, editCapture, running, awake, settings.awake.on, setAwakeOn, history]);
 
   // The harness's handle.
   const apiRef = useRef(api);

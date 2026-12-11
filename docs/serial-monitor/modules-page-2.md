@@ -167,3 +167,30 @@ Decisions D690–D697; notes in [notes-W5.md](notes-W5.md).
 - `components/Serial/CaptureBuilder.tsx`: `serial-cb-noport` in the Value section and the intro.
 - Tests `lib/serial/page/ownNames.test.ts`; harness `scripts/harness/serial/ui-w5.mjs` (`w5Loggers`, `w5Values`,
   `w5Phone`, hooked into areas loggers, values, phone); `ui-v4.mjs` fills the header by its new selector.
+
+## The meter view (W4)
+
+Decisions D680–D689; notes in [notes-W4.md](notes-W4.md); research in [notes-W4r.md](notes-W4r.md).
+
+- State (first load): `lib/serial/settings.ts` `TilesSettings.meter?: true`; `lib/serial/page/tileMeter.ts` (`meterPatch`,
+  `tilesPatch`: the last tile removed ends the meter in the same entry, `meterShown`: on, a tile, a port or log open);
+  `components/Serial/useValues.ts` `setMeter(on)` (one undo entry, `serialValues.undo.meterOn`/`meterOff`) and
+  `meter` (shown) on the API, `commit` through `tilesPatch`. Kept: `tilesCodec.ts` reads and writes `meter` (only
+  when on), `model.ts` `keptParts` passes it; not in session files or links. Test `lib/serial/page/tileMeter.test.ts`.
+- `components/Serial/ValuesStrip.tsx`: ▣ `serial-values-meter` (`aria-pressed=false`) at the row's end; with
+  `v.meter` the section `serial-values[data-meter]` holds the lazy `TileMeter` with the same `Tile` `<li>`s.
+- `components/Serial/TileMeter.tsx` (lazy, `lazy.tsx` `TileMeter`, wait `part="view"`, preloaded at idle): the box
+  `serial-meter-view` (`data-cols`, `data-mf`, `data-multi`) from the strip's place down; head `serial-meter-head`,
+  ▣ pressed `serial-values-meter`, `serial-meter-back`; grid `serial-meter`. `meterLayout`/`unitBelow` from
+  `lib/studio/meterLayout.ts` (moved unchanged from `lib/fft/stripView.ts`, which re-exports them); widths from the value and unit parts' `min-width` (the board's, W1); a ResizeObserver and a
+  MutationObserver of `style` re-fit; it sets `data-below` on long units and `data-port` on age lines (several ports).
+  Escape (capture phase) and the reading keys' block are its own; it adds `.host` to the section.
+- `styles/SerialMeter.module.css`: `.host ~ *` hides the stage's later children; `.meter`, `.head`, `.name`, `.toggle`,
+  `.back`, `.grid`; the cards by `[data-testid=serial-tile]` and `[data-f=…]`; High Contrast's stale card.
+- Words: `serialValues.meter`, `serialValues.undo.meterOn`, `meterOff` (serialValues*.ts, first load);
+  `lib/ui/i18n/serialMeter.ts` + `serialMeterNb.ts` through `lib/ui/i18nRegister/serialMeter.ts` (the part's);
+  `serialKeys.k.meterBack` with `keyMap.ts`'s `page.meterBack` (Esc).
+- Harness `ui-w4.mjs` (`w4Values` in area values, `w4Phone` in area phone, `w4Keys` in area keys).
+- B-JS (D688): the words only the find and filter bars, the macro row, Marks ▾, the macro editor and the colour rules read
+  are `lib/ui/i18n/serialReadParts.ts` + `serialReadPartsNb.ts` (moved from serialSend*.ts, keys unchanged), registered
+  by `lib/ui/i18nRegister/serialReadParts.ts`, which those five parts import.

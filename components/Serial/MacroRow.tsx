@@ -7,6 +7,7 @@ import type { RepeatInfo } from '../../lib/serial/worker/protocol';
 import { blankMacro, freeKey, MAX_MACROS, macroBytes, type Macro } from '../../lib/serial/page/macros';
 import css from '../../styles/SerialSend.module.css';
 import type { Reading } from './useReading';
+import '../../lib/ui/i18nRegister/serialReadParts';
 
 /** Repeats run in the worker (S4c's `repeat`, D110); the control shows only with them (D131). */
 export const REPEATS = true;
