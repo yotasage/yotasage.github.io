@@ -63,3 +63,21 @@ Decisions D600–D609 in [decisions-build-7.md](decisions-build-7.md); notes in 
 - Words `serialLoggers.row.*` and `serialLoggers.ed.newCapture*`, `.skipped` in `lib/ui/i18n/serialLoggerEd.ts` and
   `serialLoggerEdNb.ts`; styles `.rowSec`, `.chips`, `.chip`, `.chipName`, `.chipHead`, `.chipBtn`, `.plusSel` in
   `styles/SerialLoggers.module.css`.
+
+## The Captures view (V3b)
+
+- `components/Serial/CapturesView.tsx` (lazy part `CapturesView` in lazy.tsx, preloaded at idle):
+  `serial-view-captures[data-pane]` (`#serial-ws-panel-captures`), the list `serial-capview-list` with
+  `serial-capview-count`, `serial-capview-new` and the rows (V2b's `CaptureRows` element, cloned with `selected`,
+  `toMonitor`, `bodyId="serial-capview-body"`), the builder `serial-capview-main` with `serial-capview-back` and
+  `serial-capview-title`; Used by links go to the Monitor (D593). Styles `styles/SerialCapView.module.css`.
+- `components/Serial/CaptureLines.tsx` (with the builder): `shownLines`, `marked`, `CaptureLines`
+  (`serial-cb-lines`, `serial-cb-line[data-line][data-ok][data-selected]`, `serial-cb-line-value`,
+  `serial-cb-line-mark`); CaptureBuilder.tsx wide: the lines, the examples always, Use on a listed capture starts a
+  new one, the intro `serial-cb-intro` with no capture open; SerialCapture.module.css `.lines`, `.line`, `.lineText`,
+  `.lineValue`, `.intro`, the stacked split below 1280 px.
+- `CaptureRows.tsx`: `selected`, `toMonitor`, `bodyId`. SerialTool.tsx: `capB(wide?)`, the view in SerialShell's
+  `view` slot, Inspector › Capture empty while the view shows, `openCaptureTab` leaves the sidebar alone there.
+- lib `page/layoutExtras.ts`: `SerialView` and `SERIAL_VIEWS` with `captures`. Words: `serial.ws.captures` (first
+  load), `serialCapture.v.*` (lazy).
+- Harness: `ui-v3b.mjs` (`v3bValues` in area values, `v3bPhone` in area phone); ui-u1a.mjs's tab keys.
