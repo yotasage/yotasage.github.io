@@ -135,7 +135,11 @@ export async function u4bGuide(browser, base, bundle) {
       await page.click(TILE);
       await page.waitForSelector('[data-testid=serial-tile-inspector]', { timeout: 5000 }).catch(() => undefined);
       await look();
+      // V3a (D584): "Edit the capture" opens the capture builder; the logger editor is opened from its logger
       await page.click('[data-testid=serial-ti-logger]').catch(() => undefined);
+      await page.waitForSelector('[data-testid=serial-capture-builder]', { timeout: 5000 }).catch(() => undefined);
+      await look();
+      await page.evaluate(() => { const a = window.__serialLoggers.api; a.edit(a.list[0].id); });
       await page.waitForSelector('[data-testid=serial-logger-editor]', { timeout: 5000 }).catch(() => undefined);
       await look();
       const missing = controls.filter((c) => !found.has(c));
@@ -207,7 +211,7 @@ const tabsOf = (page) => page.evaluate(() => {
   const tabs = [...document.querySelectorAll('#serial-right-pane [role=tab]')].filter((e) => e.getClientRects().length > 0);
   const id = (e) => e?.dataset.testid?.replace('serial-rt-', '') ?? null;
   const pane = document.getElementById('serial-right-pane');
-  const parts = ['serial-inspector', 'serial-logger-editor', 'serial-tile-inspector', 'serial-rules', 'serial-macro-editor'];
+  const parts = ['serial-inspector', 'serial-logger-editor', 'serial-tile-inspector', 'serial-capture-builder', 'serial-rules', 'serial-macro-editor'];
   return { tabs: tabs.map(id), selected: id(tabs.find((e) => e.getAttribute('aria-selected') === 'true')), part: parts.find((p) => !!pane?.querySelector(`[data-testid=${p}]`)) ?? null };
 });
 const until = (page, fn, ms = 4000) => waitFor(page, async () => { const x = await tabsOf(page); return fn(x) ? x : false; }, ms);
@@ -236,23 +240,24 @@ export async function u4bValues(browser, base, bundle) {
       `${brief(a)}; first section ${ins.first}; "${ins.text}"; button "${ins.edit}"`);
 
     await page.click('[data-testid=serial-ti-logger]');
-    const b = await until(page, (x) => x.selected === 'logger' && x.part === 'serial-logger-editor' && x.tabs.includes('tile'));
-    const name = b ? await page.inputValue('[data-testid=serial-le-name]').catch(() => null) : null;
+    const b = await until(page, (x) => x.selected === 'capture' && x.part === 'serial-capture-builder' && x.tabs.includes('tile'), 8000);
+    const name = b ? await page.inputValue('[data-testid=serial-cb-name]').catch(() => null) : null;
     await page.click('[data-testid=serial-rt-tile]');
-    const c = await until(page, (x) => x.selected === 'tile' && x.part === 'serial-tile-inspector' && x.tabs.includes('logger'));
-    await page.click('[data-testid=serial-rt-logger]');
-    const d = await until(page, (x) => x.selected === 'logger' && x.part === 'serial-logger-editor' && x.tabs.includes('tile'));
-    const name2 = d ? await page.inputValue('[data-testid=serial-le-name]').catch(() => null) : null;
-    record(G, 'U4b (BL607), V2a: "Edit the capture" opens Inspector › Logger on the logger that picks the tile\'s value with the Tile tab still offered; each tab is one click from the other and keeps its content',
-      !!b && name === 'temperature' && !!c && !!d && name2 === 'temperature', `after Edit: ${brief(b)}, editing "${name}"; Tile: ${brief(c)}; Logger again: ${brief(d)}, "${name2}"`);
+    const c = await until(page, (x) => x.selected === 'tile' && x.part === 'serial-tile-inspector' && x.tabs.includes('capture'));
+    await page.click('[data-testid=serial-rt-capture]');
+    const d = await until(page, (x) => x.selected === 'capture' && x.part === 'serial-capture-builder' && x.tabs.includes('tile'));
+    const name2 = d ? await page.inputValue('[data-testid=serial-cb-name]').catch(() => null) : null;
+    record(G, 'U4b (BL607), V3a: "Edit the capture" opens Inspector › Capture on the tile\'s value\'s capture with the Tile tab still offered; each tab is one click from the other and keeps its content',
+      !!b && name === 'temp' && !!c && !!d && name2 === 'temp', `after Edit: ${brief(b)}, value "${name}"; Tile: ${brief(c)}; Capture again: ${brief(d)}, "${name2}"`);
 
-    // D487: with the Logger tab shown, a click on the selected tile brings its tab forward; a second click closes it
+    // D487: with another tab shown (V3a: the Capture tab "Edit the capture" opened), a click on the selected tile
+    // brings its tab forward; a second click closes it
     await page.click(TILE);
-    const e = await until(page, (x) => x.selected === 'tile' && x.tabs.includes('logger'));
+    const e = await until(page, (x) => x.selected === 'tile' && x.tabs.includes('capture'));
     await page.click(TILE);
-    const f = await until(page, (x) => !x.tabs.includes('tile') && x.tabs.includes('logger') && x.selected === 'logger');
+    const f = await until(page, (x) => !x.tabs.includes('tile') && x.tabs.includes('capture') && x.selected === 'capture');
     const pressed = await page.getAttribute(TILE, 'aria-pressed');
-    record(G, 'U4b: a click on the selected tile while another tab shows brings the Tile tab forward; a click while it shows closes it (the logger editor stays)',
+    record(G, 'U4b: a click on the selected tile while another tab shows brings the Tile tab forward; a click while it shows closes it (the capture builder stays)',
       !!e && !!f && pressed === 'false', `first click: ${brief(e)}; second: ${brief(f)}; tile pressed ${pressed}`);
   } finally {
     await shut(context);

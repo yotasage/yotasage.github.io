@@ -31,11 +31,21 @@
   cursor: default;
 }
 
-.logBtn {
+/* V3a (D581): the selection's actions, Log this value and Capture this value, placed together by the view. */
+.pickBar {
   position: absolute;
   top: 0;
   left: 0;
   z-index: 3;
+  display: flex;
+  gap: 4px;
+}
+
+.pickBar[hidden] {
+  display: none;
+}
+
+.logBtn {
   padding: 2px 10px;
   border: 1px solid var(--pl-accent);
   border-radius: 999px;
@@ -47,8 +57,9 @@
   cursor: pointer;
 }
 
-.logBtn[hidden] {
-  display: none;
+.logBtn[data-second] {
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
 }
 
 .logBtn:focus-visible {

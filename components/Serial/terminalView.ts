@@ -279,6 +279,12 @@ export class TerminalView {
     this.invalidate();
   }
 
+  /** V3a (D582): the capture builder's value marked in the drawn rows: a line's value spans [start, end…], or null. */
+  setMarker(fn: ((text: string) => number[] | null) | null): void {
+    this.painter.setMarker(fn);
+    this.invalidate();
+  }
+
   /** Colour rules (S5b, D129): drawn over the rows' own colours; null for none. */
   setRules(set: ColorRuleSet | null): void {
     if (set === this.painter.rules) return;

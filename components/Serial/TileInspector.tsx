@@ -19,7 +19,6 @@ import type { SourceEntry } from './types';
 import type { Values } from './useValues';
 import type { Loggers } from './useLoggers';
 import { captureText } from './captureText';
-import { model } from './modelLoad';
 import PortSelect from './PortSelect';
 import { DEVICE_IDS } from './SerialToolbar';
 import '../../lib/ui/i18nRegister/serialLoggerEd';
@@ -126,7 +125,6 @@ function TileFrom({ t, v, lo, tile, sources, openCapture }: { t: TFunc; v: Value
   const open = sources.some((x) => portKey(x) === tile.port);
   const port = choices.find((c) => c.key === tile.port);
   const portName = port ? (port.key.startsWith('device:') ? t(`serial.dev.${port.key.slice(7)}`) : port.name) : tile.portName || tile.port;
-  const logger = model()?.loggerOfTile(lo.list, tile) ?? null;
   return (
     <>
       <p className={ins.hint} data-testid="serial-ti-from" data-port={tile.port} data-value={tile.value} data-capture={capture?.id ?? ''}>
@@ -142,7 +140,7 @@ function TileFrom({ t, v, lo, tile, sources, openCapture }: { t: TFunc; v: Value
           {values.map((x) => <option key={x.name} value={x.name}>{x.unit ? `${x.name} (${x.unit})` : x.name}</option>)}
         </select>
       </Field>
-      {logger && <button type="button" className={lg.act} onClick={() => v.editCapture(tile.id)} data-testid="serial-ti-logger">{t('serialValues.ins.editCapture')}</button>}
+      {capture && <button type="button" className={lg.act} onClick={() => v.editCapture(tile.id)} data-testid="serial-ti-logger">{t('serialValues.ins.editCapture')}</button>}
     </>
   );
 }

@@ -2,7 +2,8 @@
 // written into them. A row is rewritten only when its model's key changes; text goes in only by `textContent`; colour
 // rules (D129) split a row's spans; the "N lines hidden" bars of a filtered view (D128, D143) and the selection and
 // find highlights (CSS Custom Highlight API ranges over the spans' text nodes, no DOM changes) are drawn over the rows
-// as they stand. TerminalView owns the pool, the models and the frame; this class owns the DOM a row holds.
+// as they stand, and so is the value of the capture the builder edits (V3a, D582: asked only of the drawn rows, once
+// a line). TerminalView owns the pool, the models and the frame; this class owns the DOM a row holds.
 
 import { newRuleSpans, type ColorRuleSet } from '../../lib/serial/page/colorRules';
 import type { SourceMirror } from '../../lib/serial/mirror';
@@ -48,6 +49,11 @@ export interface RowEl {
 }
 
 const HL = typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight === 'function';
+/** The highlights' names as the built CSS module names them: its idents are hashed as its class names are
+ * (`.rows ::highlight(serial-find)` becomes `<hash>_serial-find` where `.rows` is `<hash>_rows`), so a bare name would
+ * draw nothing (V3a, D589: found with the capture marks; selection and find were unstyled in the built page). */
+const HP = css.rows && css.rows.endsWith('rows') ? css.rows.slice(0, -4) : '';
+const SEL = `${HP}serial-sel`, FIND = `${HP}serial-find`, CUR = `${HP}serial-cur`, CAP = `${HP}serial-cap`;
 const PARTIAL_KEY = 'o';
 
 export class RowPainter {
@@ -56,10 +62,15 @@ export class RowPainter {
   rules: ColorRuleSet | null = null;
   /** The widest time drawn, in characters (the time column's width, `--se-tw`). */
   tw = 0;
+  /** V3a (D582): the edited capture's value spans of a line ([start, end…]) or null; null: no capture marks. */
+  private marker: ((text: string) => number[] | null) | null = null;
+  /** The marker's answers by line (a line's text is checked, so the partial last line is asked again). */
+  private readonly marks = new Map<number, { text: string; at: number[] | null }>();
   private readonly rowCls = new Map<string, string>();
   private styleCls: string[] = [];
   private readonly rspans = newRuleSpans();
   private hlWas = false;
+  private capWas = false;
 
   constructor(
     private readonly rowsEl: HTMLElement,
@@ -68,7 +79,27 @@ export class RowPainter {
   ) {}
 
   dispose(): void {
-    if (HL) for (const n of ['serial-sel', 'serial-find', 'serial-cur']) CSS.highlights.delete(n);
+    if (HL) for (const n of [SEL, FIND, CUR, CAP]) CSS.highlights.delete(n);
+  }
+
+  /** V3a (D582): the capture whose value is marked in the drawn rows, or null. */
+  setMarker(fn: ((text: string) => number[] | null) | null): void {
+    this.marker = fn;
+    this.marks.clear();
+  }
+
+  private markOf(line: number, text: string, fn: (text: string) => number[] | null): number[] | null {
+    const m = this.marks.get(line);
+    if (m && m.text === text) return m.at;
+    if (this.marks.size >= 1024) this.marks.clear();
+    let at: number[] | null = null;
+    try {
+      at = fn(text);
+    } catch {
+      at = null;
+    }
+    this.marks.set(line, { text, at });
+    return at;
   }
 
   /** The source's styles changed (a new style table): span classes are looked up again. */
@@ -253,7 +284,8 @@ export class RowPainter {
   /** Selection and find as highlight ranges over the drawn rows' text nodes; `current` is the line find stepped to. */
   highlights(pool: RowEl[], models: RowModel[], n: number, current: number): void {
     if (!HL) return;
-    const sel: Range[] = [], fnd: Range[] = [], cur: Range[] = [];
+    const sel: Range[] = [], fnd: Range[] = [], cur: Range[] = [], cap: Range[] = [];
+    const mk = this.marker;
     const seolCls = css.r_seol;
     for (let i = 0; i < n; i++) {
       const md = models[i], r = pool[i];
@@ -264,13 +296,20 @@ export class RowPainter {
       if (md.kind !== ROW_TEXT || r.used === 0) continue;
       if (md.selStart >= 0 && md.selEnd > md.selStart) sel.push(range(r, md.selStart, md.selEnd));
       for (let j = 0; j < md.matches; j++) (md.line === current ? cur : fnd).push(range(r, md.match[2 * j], md.match[2 * j + 1]));
+      if (mk) {
+        const at = this.markOf(md.line, md.text, mk);
+        if (at) for (let j = 0; j + 1 < at.length; j += 2) cap.push(range(r, at[j], at[j + 1]));
+      }
     }
-    const any = sel.length + fnd.length + cur.length > 0;
+    const any = sel.length + fnd.length + cur.length + cap.length > 0;
     if (!any && !this.hlWas) return;
     this.hlWas = any;
-    CSS.highlights.set('serial-sel', new Highlight(...sel));
-    CSS.highlights.set('serial-find', new Highlight(...fnd));
-    CSS.highlights.set('serial-cur', new Highlight(...cur));
+    CSS.highlights.set(SEL, new Highlight(...sel));
+    CSS.highlights.set(FIND, new Highlight(...fnd));
+    CSS.highlights.set(CUR, new Highlight(...cur));
+    // the capture marks' highlight only while there are marks or were (no new registry entry a frame otherwise)
+    if (cap.length > 0 || this.capWas) CSS.highlights.set(CAP, new Highlight(...cap));
+    this.capWas = cap.length > 0;
   }
 }
 

@@ -8,9 +8,10 @@
 export type SerialView = 'monitor' | 'logs' | 'guide';
 export const SERIAL_VIEWS: readonly SerialView[] = ['monitor', 'logs', 'guide'];
 
-/** The right sidebar's tabs (R16, D380), in their order; each is shown only while it has something to show. */
-export type RightTab = 'port' | 'logger' | 'tile' | 'colours' | 'macro';
-export const RIGHT_TABS: readonly RightTab[] = ['port', 'logger', 'tile', 'colours', 'macro'];
+/** The right sidebar's tabs (R16, D380), in their order; each is shown only while it has something to show. V3a
+ * (D584): Capture, the capture builder, after Tile. */
+export type RightTab = 'port' | 'logger' | 'tile' | 'capture' | 'colours' | 'macro';
+export const RIGHT_TABS: readonly RightTab[] = ['port', 'logger', 'tile', 'capture', 'colours', 'macro'];
 
 /**
  * The tab the right sidebar shows (D382): the chosen one while it has something to show, else the next one after it

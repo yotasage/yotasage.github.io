@@ -12,7 +12,7 @@ import SendBar from './SendBar';
 import { useReading, type Reading } from './useReading';
 import { waits } from './waits';
 import { useI18n } from '../../lib/ui/i18n';
-import { FilterBar, FindBar, KeyMap, LogsView, MacroRow, LoggerEditor, MacroEditor, PortInspector, RulesInspector, SerialViewPanel, SessionReview, TileInspector } from './lazy';
+import { FilterBar, FindBar, KeyMap, LogsView, MacroRow, LoggerEditor, MacroEditor, PortInspector, CaptureBuilder, RulesInspector, SerialViewPanel, SessionReview, TileInspector } from './lazy';
 import { useKeyMap } from './useKeyMap';
 import PortsPanel from './PortsPanel';
 import { usePorts } from './usePorts';
@@ -36,6 +36,7 @@ import { useLoggers, type Loggers } from './useLoggers';
 import lgcss from '../../styles/SerialLoggers.module.css';
 import { loadModel, modelHub } from './modelLoad';
 import { useValues } from './useValues';
+import { useCaptureEdit } from './useCaptureEdit';
 import ValuesStrip, { AwakeChip, TilePin } from './ValuesStrip';
 import { RecoverBar, SaveMenu } from './SessionUi';
 import { useSession } from './useSession';
@@ -130,11 +131,18 @@ export default function SerialTool() {
     layoutRef.current.setRightTab('tile');
   }, []);
   // V2b (D570, D571): the Captures section's "+" and rows, "Comes from" in Inspector › Tile and the logger editor's
-  // Values open a capture (null: a new one) in Inspector › Capture; until V3a's builder is there it selects nothing and
-  // only tells the harness which capture was asked for
-  const openCapture = useCallback((id: string | null) => {
-    (window as unknown as { __serialCaptureOpened?: string | null }).__serialCaptureOpened = id;
+  // Values open a capture (null: a new one) in Inspector › Capture. V3a (D584): the builder's state is useCaptureEdit's,
+  // every opening selects the Capture tab; a value pick is "Capture this value" (D581). The harness reads the last ask.
+  const openCaptureTab = useCallback(() => {
+    layoutRef.current.setOpen('right', true);
+    layoutRef.current.setRightTab('capture');
   }, []);
+  const cap = useCaptureEdit(openCaptureTab);
+  const capOpen = cap.openCapture;
+  const openCapture = useCallback((id: string | null, pick?: ValuePick) => {
+    (window as unknown as { __serialCaptureOpened?: string | null }).__serialCaptureOpened = id;
+    capOpen(id, pick);
+  }, [capOpen]);
   const { theme } = useTheme();
 
   useEffect(() => setHasSerial(typeof navigator !== 'undefined' && 'serial' in navigator), []);
@@ -288,6 +296,13 @@ export default function SerialTool() {
   // S5c1's "Log this value" (D142) opens S5c2's logger editor with the suggested rule (D150).
   // S6c1 (D283): once the editor has the value, the selection, its button and the pause it made go; the view follows
   // again, so the new values are seen arriving (finding 7)
+  // V3a (D581): "Capture this value" opens the capture builder with steps suggested for the value; the view follows again
+  const onCaptureValue = useCallback((pick: ValuePick) => {
+    openCapture(null, pick);
+    const v = viewRef.current;
+    v?.clearSelection();
+    v?.follow();
+  }, [openCapture]);
   const onLogValue = useCallback((pick: ValuePick) => void loRef.current?.logValue(pick).then((ok) => {
     const v = viewRef.current;
     if (!ok || !v) return;
@@ -358,7 +373,7 @@ export default function SerialTool() {
   }, [setRulesOpen]);
   const lo = useLoggers({ t, hub, settings, history: rd.history, clientRef, engine, sources: names, states, paused: ports.paused, mirrors, active, say, openInspector: openLogger });
   loRef.current = lo;
-  const values = useValues({ t, locale, hub, settings, history: rd.history, clientRef, engine, lo, sources: names, states, mirrors, active, say, openInspector: openTile });
+  const values = useValues({ t, locale, hub, settings, history: rd.history, clientRef, engine, lo, sources: names, states, mirrors, active, say, openInspector: openTile, openCapture });
   // S5e2: Save ▾ (session file, the terminal's lines), Open session with its review, and the recovery note on load.
   const ss = useSession({ t, hub, settings, history: rd.history, clientRef, sources: names, mirrors, active, mirror, lo, rd, ports, openExample, say, start });
   // S5d3: a saved log opened as a read-only tab (Save ▾ › Open a saved log…, and Logs' Open).
@@ -367,7 +382,7 @@ export default function SerialTool() {
   // U1b (R16, D380–D382): the right sidebar's tabs with something to show; the chosen one is shown while it has, else
   // the next one with content. When the chosen tab's subject goes (its port closed, the logger deleted or closed), the
   // tab shown in its place becomes the chosen one, so a reload does not bring back what was closed.
-  const tabKey = `${named ? 'port,' : ''}${lo.draft ? 'logger,' : ''}${values.selected ? 'tile,' : ''}${rulesOpen ? 'colours,' : ''}${editingMacro ? 'macro' : ''}`;
+  const tabKey = `${named ? 'port,' : ''}${lo.draft ? 'logger,' : ''}${values.selected ? 'tile,' : ''}${cap.ask ? 'capture,' : ''}${rulesOpen ? 'colours,' : ''}${editingMacro ? 'macro' : ''}`;
   const tabs = useMemo(() => RIGHT_TABS.filter((k) => tabKey.includes(k)), [tabKey]);
   const shown = shownTab(L.rightTab, tabs);
   const hadTab = useRef(false);
@@ -380,6 +395,8 @@ export default function SerialTool() {
     : shown === 'macro' && editingMacro ? <MacroEditor key={editingMacro.id} rd={rd} m={editingMacro} open={L.rightOpen} />
     : shown === 'tile' ? <TileInspector t={t} v={values} lo={lo} sources={names} open={L.rightOpen} openCapture={openCapture} />
     : shown === 'logger' ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} captures={settings.captures.list} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} openCapture={openCapture} />
+    : shown === 'capture' ? <CaptureBuilder t={t} ed={cap} hub={hub} settings={settings} history={rd.history} mirror={mirror} viewRef={viewRef} open={L.rightOpen}
+      onTile={values.select} onLogger={lo.edit} onGuide={() => L.setView('guide')} />
     : shown === 'port' && named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onClose={(id) => void closeSource(id)} />
     : null;
   // S6d2 (D320, D321): the key map on `?` (outside text fields and Type in terminal) and the title bar's Keys
@@ -459,6 +476,7 @@ export default function SerialTool() {
             viewRef={viewRef}
             onCopy={onCopy}
             onLogValue={onLogValue}
+            onCaptureValue={onCaptureValue}
             onValuesIn={values.valuesIn}
           />
           {entry && <SendBar rd={rd} open={isOpen} />}

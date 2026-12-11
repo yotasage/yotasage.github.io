@@ -1,7 +1,7 @@
 /**
  * The serial monitor's parts that the first paint does not need (S5d1, B-JS ≤ 120 kB, D234), loaded on first use with
  * `next/dynamic` as the plotter's (components/Plotter/lazy.tsx): the port Inspector (shown once a port or an example is
- * open), the logger editor, the tile settings, the terminal's menu, a macro's editor and the colour rules (Inspector
+ * open), the logger editor, the tile settings, the capture builder (V3a), the terminal's menu, a macro's editor and the colour rules (Inspector
  * parts since S6d2), Marks ▾, the key map, the review of an opened session file, the Guide tab's view (U1a),
  * the find and filter bars and the macro row (U1b) and the Logs tab's view, the saved logs' browser (U3a, BL606). Their
  * chunks are also fetched once the page is idle after its first paint (`usePreloadParts`), so a visitor seldom waits;
@@ -17,6 +17,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import ph from '../../styles/SerialPhone.module.css';
+import type CaptureBuilderComponent from './CaptureBuilder';
 import type * as FindBarModule from './FindBar';
 import type KeyMapComponent from './KeyMap';
 import type LoggerEditorComponent from './LoggerEditor';
@@ -32,7 +33,7 @@ import type TermMenuComponent from './TermMenu';
 import type TileInspectorComponent from './TileInspector';
 import type CaptureRowsComponent from './CaptureRows';
 
-type Part = 'editor' | 'tile' | 'port' | 'rules' | 'macro' | 'keys' | 'view';
+type Part = 'editor' | 'tile' | 'capture' | 'port' | 'rules' | 'macro' | 'keys' | 'view';
 const FLOAT = { position: 'fixed', top: 44, right: 12, zIndex: 120, height: 'auto', borderRadius: 6, boxShadow: 'var(--pl-shadow-dialog)' } as const;
 /** U1a: a tab's view lies over the Monitor, and so does its wait, so the Monitor never changes size. */
 const OVER = { position: 'absolute', inset: 0, zIndex: 5, height: 'auto', alignItems: 'flex-start' } as const;
@@ -64,6 +65,9 @@ const loadEditor = () =>
 const loadTile = () =>
   // @ts-expect-error TS2835, see above.
   import('./TileInspector') as Promise<{ default: typeof TileInspectorComponent }>;
+const loadCapture = () =>
+  // @ts-expect-error TS2835, see above.
+  import('./CaptureBuilder') as Promise<{ default: typeof CaptureBuilderComponent }>;
 const loadPort = () =>
   // @ts-expect-error TS2835, see above.
   import('./PortInspector') as Promise<{ default: typeof PortInspectorComponent }>;
@@ -104,6 +108,8 @@ const loadCapRows = () =>
 
 export const LoggerEditor = dynamic(loadEditor, { ssr: false, loading: () => <Loading part="editor" /> }) as typeof LoggerEditorComponent;
 export const TileInspector = dynamic(loadTile, { ssr: false, loading: () => <Loading part="tile" /> }) as typeof TileInspectorComponent;
+/** V3a (D584): Inspector › Capture, the capture builder, with its wait in the Inspector's place as the other parts. */
+export const CaptureBuilder = dynamic(loadCapture, { ssr: false, loading: () => <Loading part="capture" /> }) as typeof CaptureBuilderComponent;
 export const PortInspector = dynamic(loadPort, { ssr: false, loading: () => <Loading part="port" /> }) as typeof PortInspectorComponent;
 /** The review of an opened session file: mounted only while one is under review (its dialog opens on mount). */
 export const SessionReview = dynamic(loadReview, { ssr: false }) as typeof SessionReviewComponent;
@@ -134,7 +140,7 @@ export const FilterBar = dynamic(() => loadFind().then((m) => m.FilterBar), { ss
 export function usePreloadParts(): void {
   useEffect(() => {
     const go = () => {
-      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadReview, loadKeys, loadView, loadLogs, loadFind, loadMacroRow, loadCapRows]) void load().catch(() => undefined);
+      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadCapture, loadReview, loadKeys, loadView, loadLogs, loadFind, loadMacroRow, loadCapRows]) void load().catch(() => undefined);
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     if (w.requestIdleCallback) {

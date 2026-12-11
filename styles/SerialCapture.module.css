@@ -1,0 +1,402 @@
+/* V3a (R24–R27, D585): the capture builder in the Inspector's look (PlotterInspector.module.css's sections and fields,
+   the logger editor's buttons): the sample line with its value marked, the steps as cards each showing what it leaves
+   of the sample, the value with its modifiers, "As a regular expression" with Explain, and the examples. In a wide
+   place (the Captures view, V3b: `data-wide`) the sections sit side by side. */
+
+.builder {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.split {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.builder[data-wide] .split {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 0 var(--pl-space-3);
+  align-items: start;
+}
+
+.cols {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
+.mono {
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.sample {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+}
+
+.val {
+  border-radius: 2px;
+  background: var(--pl-good-soft);
+  color: var(--pl-ink);
+  box-shadow: inset 0 -2px 0 var(--pl-good);
+}
+
+.kept {
+  border-radius: 2px;
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink);
+  outline: 1px dashed var(--pl-accent);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+}
+
+.stepBtn {
+  min-width: 26px;
+  height: 24px;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  cursor: pointer;
+}
+
+.stepBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.stepBtn:focus-visible,
+.iconBtn:focus-visible,
+.linkBtn:focus-visible,
+.piece:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+}
+
+.card[data-bad] {
+  border-color: var(--pl-bad);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cardNo {
+  flex: 0 0 auto;
+  min-width: 18px;
+  color: var(--pl-ink-3);
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+}
+
+.cardHead > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.iconBtn {
+  flex: 0 0 auto;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-ctrl);
+  background: transparent;
+  color: var(--pl-ink-2);
+  cursor: pointer;
+}
+
+.iconBtn:hover:not(:disabled) {
+  border-color: var(--pl-line);
+  background: var(--pl-well-hover);
+}
+
+.iconBtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fields > input[type='text'] {
+  flex: 1 1 90px;
+  min-width: 0;
+}
+
+.fields > input[type='number'] {
+  flex: 0 0 64px;
+  width: 64px;
+}
+
+.fields > select {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.small {
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+}
+
+.leaves {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.leaves[data-ok='no'] {
+  color: var(--pl-bad);
+}
+
+.leavesText {
+  min-width: 0;
+}
+
+.err {
+  margin: 0;
+  color: var(--pl-bad);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.result {
+  margin: 0;
+  color: var(--pl-ink);
+  font: 600 var(--pl-text-m) / var(--pl-text-m-line) var(--pl-mono);
+  overflow-wrap: anywhere;
+}
+
+.result[data-none] {
+  color: var(--pl-ink-3);
+  font-weight: 400;
+  font-family: var(--pl-font);
+  font-size: var(--pl-text-s);
+}
+
+.mods {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mod {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.modName {
+  flex: 0 0 auto;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+}
+
+.mod > input[type='text'] {
+  flex: 1 1 70px;
+  min-width: 0;
+}
+
+.mod > input[type='number'] {
+  flex: 0 1 64px;
+  width: 64px;
+  min-width: 0;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+}
+
+.groupHead {
+  color: var(--pl-ink-2);
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+}
+
+.used {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.linkBtn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pl-ink);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--pl-accent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.regex {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+}
+
+.regex mark {
+  border-radius: 2px;
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink);
+  outline: 1px solid var(--pl-accent);
+}
+
+.pieces {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.piece {
+  display: grid;
+  grid-template-columns: minmax(48px, auto) minmax(0, 1fr);
+  gap: 8px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  cursor: default;
+}
+
+.piece:hover,
+.piece[data-on] {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.pieceSrc {
+  font-family: var(--pl-mono);
+  color: var(--pl-ink);
+  overflow-wrap: anywhere;
+}
+
+.examples {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.builder[data-wide] .examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+.example {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+}
+
+.exHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--pl-ink);
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+}
+
+.exSample {
+  margin: 0;
+  color: var(--pl-ink-2);
+}
+
+@media (forced-colors: active) {
+  .val,
+  .kept,
+  .regex mark {
+    background: Mark;
+    color: MarkText;
+  }
+}

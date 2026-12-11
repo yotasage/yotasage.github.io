@@ -394,6 +394,13 @@
   color: var(--se-term-bg);
 }
 
+/* V3a (D582): the value of the capture the builder edits, in every drawn line it matches. */
+.rows ::highlight(serial-cap) {
+  background-color: var(--pl-good-soft);
+  text-decoration: underline 2px var(--pl-good);
+  text-underline-offset: 2px;
+}
+
 /* ---- Overlays: the new-lines pill, Frozen, the empty note ---- */
 .pill {
   position: absolute;

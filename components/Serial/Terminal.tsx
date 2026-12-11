@@ -30,6 +30,8 @@ interface TerminalProps {
   onCopy: (mode?: CopyMode) => void;
   /** S5c1, D142: "Log this value" on a value the selection picks (S5c2's logger editor receives it). */
   onLogValue?: (pick: ValuePick) => void;
+  /** V3a (D581): "Capture this value" opens the capture builder with steps suggested for the picked value. */
+  onCaptureValue?: (pick: ValuePick) => void;
   /** S5c3, D26: "Values in these lines" over the selected lines (the newest 200 the page holds). */
   onValuesIn?: (source: string, lines: string[]) => unknown;
 }
@@ -39,7 +41,7 @@ interface TerminalProps {
  * pill, the Frozen badge and the empty note. The view itself is outside React: React only hands it the source and the
  * settings; batches call `view.schedule()` (SerialTool.tsx).
  */
-export default function Terminal({ t, sources, active, states, onActivate, onClose, mirror, view, wrap, start, frozen, onFrozen, viewRef, onCopy, onLogValue, onValuesIn }: TerminalProps) {
+export default function Terminal({ t, sources, active, states, onActivate, onClose, mirror, view, wrap, start, frozen, onFrozen, viewRef, onCopy, onLogValue, onCaptureValue, onValuesIn }: TerminalProps) {
   const vp = useRef<HTMLDivElement | null>(null);
   const sc = useRef<HTMLDivElement | null>(null);
   const ly = useRef<HTMLDivElement | null>(null);
@@ -48,10 +50,12 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
   const pill = useRef<HTMLButtonElement | null>(null);
   const empty = useRef<HTMLDivElement | null>(null);
   const meas = useRef<HTMLSpanElement | null>(null);
-  const logBtn = useRef<HTMLButtonElement | null>(null);
+  const logBtn = useRef<HTMLDivElement | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; pick: boolean; times: boolean; sel: boolean } | null>(null);
   const logRef = useRef(onLogValue);
   logRef.current = onLogValue;
+  const capRef = useRef(onCaptureValue);
+  capRef.current = onCaptureValue;
   const frozenRef = useRef(frozen);
   frozenRef.current = frozen;
   const copyRef = useRef(onCopy);
@@ -114,6 +118,11 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
     if (!v || !p) return;
     v.logged = p;
     logRef.current?.(p);
+  }, [viewRef]);
+  /** V3a (D581): "Capture this value": the picked value to the capture builder. */
+  const captureValue = useCallback(() => {
+    const p = viewRef.current?.valuePick();
+    if (p) capRef.current?.(p);
   }, [viewRef]);
   /** S5c3: the selected lines' texts for "Values in these lines". */
   const valuesIn = useCallback(() => {
@@ -184,18 +193,32 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
           </div>
         </div>
         <div ref={empty} className={css.empty} hidden>{t('serial.term.empty')}</div>
-        <button
-          ref={logBtn}
-          type="button"
-          className={selCss.logBtn}
-          hidden
-          title={t('serialSelect.logValueTitle')}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={logValue}
-          data-testid="serial-log-value"
-        >
-          {t('serialSelect.logValue')}
-        </button>
+        {/* V3a (D581): the selection's actions, placed together by the view (pickButton.ts) */}
+        <div ref={logBtn} className={selCss.pickBar} hidden data-testid="serial-pick-bar">
+          <button
+            type="button"
+            className={selCss.logBtn}
+            title={t('serialSelect.logValueTitle')}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={logValue}
+            data-testid="serial-log-value"
+          >
+            {t('serialSelect.logValue')}
+          </button>
+          {onCaptureValue && (
+            <button
+              type="button"
+              className={selCss.logBtn}
+              data-second=""
+              title={t('serialSelect.captureValueTitle')}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={captureValue}
+              data-testid="serial-capture-value"
+            >
+              {t('serialSelect.captureValue')}
+            </button>
+          )}
+        </div>
         <button ref={pill} type="button" className={css.pill} hidden title={t('serial.term.newLinesTitle')} onClick={() => viewRef.current?.follow()} data-testid="serial-pill" />
         <button type="button" className={css.frozen} hidden={!frozen} title={t('serial.term.frozenTitle')} onClick={() => onFrozen(false)} data-testid="serial-frozen">
           <IconFreeze />
@@ -211,6 +234,7 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
         onCopy={(m) => onCopy(m)}
         onSelectAll={() => viewRef.current?.selectAll()}
         onLogValue={logValue}
+        onCaptureValue={onCaptureValue ? captureValue : undefined}
         onValuesIn={onValuesIn ? valuesIn : undefined}
         onClose={closeMenu}
       />}

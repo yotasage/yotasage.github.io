@@ -18,6 +18,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialPhone.loading': 'Laster …',
   'serialPhone.loading.editor': 'Laster loggeredigeringen …',
   'serialPhone.loading.tile': 'Laster innstillingene for flisen …',
+  'serialPhone.loading.capture': 'Laster fangstbyggeren …',
   'serialPhone.loading.port': 'Laster portinnstillingene …',
   'serialPhone.loading.rules': 'Laster fargereglene …',
   'serialPhone.loading.macro': 'Laster makroredigeringen …',

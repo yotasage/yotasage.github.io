@@ -138,7 +138,7 @@ async function perWidth(browser, base, bundle, vp, tag) {
     ({ row, layer } = await statusRow(page));
     if (row) {
       await page.mouse.dblclick(row.sub.x, row.sub.y);
-      const shown = await waitFor(page, () => page.$eval('[data-testid=serial-log-value]', (b) => (!b.hidden ? b.getBoundingClientRect().toJSON() : null)), 2000);
+      const shown = await waitFor(page, () => page.$eval('[data-testid=serial-log-value]', (b) => (!b.closest('[hidden]') ? b.getBoundingClientRect().toJSON() : null)), 2000);
       if (shown) await page.click('[data-testid=serial-log-value]');
       const lg = await logged(page);
       const near = shown && (Math.abs(shown.top - (row.sub.bottom + 2)) < 6 || Math.abs(shown.bottom - (row.sub.top - 2)) < 6);
@@ -175,7 +175,7 @@ async function perWidth(browser, base, bundle, vp, tag) {
       await page.mouse.click(row.xl + g.cols * g.cw - 1, row.bottom - row.rh / 2);
       await page.keyboard.up('Shift');
       const rects = (await waitFor(page, () => page.evaluate(() => {
-        const h = CSS.highlights?.get('serial-sel');
+        const h = CSS.highlights?.get([...CSS.highlights.keys()].find((k) => k.endsWith('serial-sel')) ?? 'serial-sel');
         if (!h) return 0;
         const tops = new Set();
         for (const r of h.keys()) for (const b of r.getClientRects()) if (b.width > 0) tops.add(Math.round(b.top));
@@ -205,14 +205,14 @@ async function perWidth(browser, base, bundle, vp, tag) {
     await page.keyboard.press('Control+f');
     await page.waitForSelector('[data-testid=serial-find-field]');
     await page.fill('[data-testid=serial-find-field]', 'clock locked');
-    await waitFor(page, () => page.evaluate(() => (CSS.highlights?.get('serial-find')?.size ?? 0) + (CSS.highlights?.get('serial-cur')?.size ?? 0) > 0), 4000);
+    await waitFor(page, () => page.evaluate(() => (CSS.highlights?.get([...CSS.highlights.keys()].find((k) => k.endsWith('serial-find')) ?? 'serial-find')?.size ?? 0) + (CSS.highlights?.get([...CSS.highlights.keys()].find((k) => k.endsWith('serial-cur')) ?? 'serial-cur')?.size ?? 0) > 0), 4000);
     g = await geom(page);
     const fh = await page.evaluate(([cw, cols]) => {
       const rh = parseFloat(getComputedStyle(document.querySelector('[data-testid=serial-scroller]').parentElement).getPropertyValue('--se-rh')) || 18;
       const layer = document.querySelector('[data-testid=serial-layer]').getBoundingClientRect();
       const out = [];
       for (const name of ['serial-find', 'serial-cur']) {
-        for (const r of CSS.highlights?.get(name) ?? []) {
+        for (const r of CSS.highlights?.get([...CSS.highlights.keys()].find((k) => k.endsWith(name)) ?? name) ?? []) {
           // (a match over a wrap point has a box on each row: its start is the first)
           const bb = r.getBoundingClientRect(), b = r.getClientRects()[0] ?? bb;
           if (bb.top < layer.top || bb.bottom > layer.bottom) continue;
@@ -309,7 +309,7 @@ async function perWidth(browser, base, bundle, vp, tag) {
         `scroll width ${sw.w} of ${sw.c} px, at ${sw.l}; "${row?.sub?.text}" ${row && inside(row.sub, layer) ? 'in sight' : 'out of sight'}; time column ${f1(timeLeft0)} → ${f1(timeLeft1)} px`);
       if (row) {
         await page.mouse.dblclick(row.sub.x, row.sub.y);
-        const shown = await waitFor(page, () => page.$eval('[data-testid=serial-log-value]', (b) => !b.hidden), 2000);
+        const shown = await waitFor(page, () => page.$eval('[data-testid=serial-log-value]', (b) => !b.closest('[hidden]')), 2000);
         if (shown) await page.click('[data-testid=serial-log-value]');
         const lg = await logged(page);
         record(G, `${tag}: "Log this value" on a line scrolled sideways`, !!lg && lg.text === row.text && lg.text.slice(lg.start, lg.end) === row.sub.text, lg ? `"${lg.text.slice(lg.start, lg.end)}"` : 'nothing logged');

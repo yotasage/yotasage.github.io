@@ -292,8 +292,9 @@ export async function runValues(browser, base, bundle) {
       `value ${d0} → ${d1}; mean hidden ${!!noMean}; label "${labStart}" → "${lab1}" → undo "${lab0}"; undo brings back mean ${!!meanBack}, window ${winBack}, decimals ${!!decBack}; redo decimals ${!!decRe}, window ${winRe}`);
     await shot(page, 'values-1440-inspector');
 
-    // 4. Pins in the logger editor: unpin, undo, redo, undo.
-    await page.click('[data-testid=serial-ti-logger]');
+    // 4. Pins in the logger editor: unpin, undo, redo, undo (V3a: "Edit the capture" opens the capture, so the editor
+    // is opened from its logger).
+    await page.evaluate(() => { const a = window.__serialLoggers.api; a.edit(a.list[0].id); });
     await page.waitForSelector('[data-testid=serial-logger-editor]', { timeout: 3000 });
     const pin = '[data-testid=serial-le-pin][data-column=temp]';
     const p0 = await page.getAttribute(pin, 'aria-pressed');

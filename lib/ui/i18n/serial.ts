@@ -26,6 +26,7 @@ export const en = {
   'serial.rt.port': 'Port',
   'serial.rt.logger': 'Logger',
   'serial.rt.tile': 'Tile',
+  'serial.rt.capture': 'Capture',
   'serial.rt.colours': 'Colours',
   'serial.rt.macro': 'Macro',
   'serial.fold.rxAll': 'Received: any port',

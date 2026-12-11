@@ -409,7 +409,7 @@ export async function runLoggers(browser, base, bundle) {
       const v = /T1 (\d+\.\d\d) C$/.exec(rowAt.text)[1];
       const p = await locate(page, STATUS, rowAt.text.lastIndexOf(v) + 1);
       await page.mouse.dblclick(p.x, p.y);
-      await waitFor(page, () => page.$eval('[data-testid=serial-log-value]', (b) => !b.hidden), 2000);
+      await waitFor(page, () => page.$eval('[data-testid=serial-log-value]', (b) => !b.closest('[hidden]')), 2000);
       await page.click('[data-testid=serial-log-value]');
       const opened = await waitFor(page, () => page.isVisible('[data-testid=serial-logger-editor]'), 3000);
       const pat = opened ? await page.getAttribute('[data-testid=serial-le-value]:checked', 'data-value').catch(() => null) : '';

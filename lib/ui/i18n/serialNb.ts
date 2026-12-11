@@ -26,6 +26,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serial.rt.port': 'Port',
   'serial.rt.logger': 'Logger',
   'serial.rt.tile': 'Flis',
+  'serial.rt.capture': 'Fangst',
   'serial.rt.colours': 'Farger',
   'serial.rt.macro': 'Makro',
   'serial.fold.rxAll': 'Mottatt: en av portene',

@@ -10,6 +10,8 @@ export const en = {
   'serialSelect.selectAll': 'Select all',
   'serialSelect.logValue': 'Log this value',
   'serialSelect.logValueTitle': 'Record this value from every line like this one (a logger)',
+  'serialSelect.captureValue': 'Capture this value',
+  'serialSelect.captureValueTitle': 'Make a capture that finds this value in every line like this one, step by step',
   'serialSelect.showHidden': 'Show these lines',
   'serialSelect.wait.copy': 'Copying lines',
   'serialSelect.copyLost': 'Copied {lines}; lines dropped by the scrollback limit before they were copied: {m}',

@@ -42,6 +42,8 @@ export interface ValuesDeps {
   active: string | null;
   say: (text: string, kind?: 'info' | 'error') => void;
   openInspector: () => void;
+  /** V3a (D584): opens a capture of the list in Inspector › Capture. */
+  openCapture?: (id: string | null) => void;
 }
 
 export interface ValuesOffer {
@@ -65,7 +67,7 @@ function newestLines(m: SourceMirror, n: number): string[] {
 }
 
 export function useValues(d: ValuesDeps) {
-  const { t, locale, hub, settings, history, clientRef, engine, lo, sources, states, mirrors, active, say, openInspector } = d;
+  const { t, locale, hub, settings, history, clientRef, engine, lo, sources, states, mirrors, active, say, openInspector, openCapture } = d;
   const tiles = settings.tiles;
   const [board] = useState(() => new TileBoard());
   const [selected, setSelected] = useState<string | null>(null);
@@ -231,12 +233,12 @@ export function useValues(d: ValuesDeps) {
     select(tile.id);
   }, [active, commit, hub, select]);
 
-  /** "Edit the capture" (D566): until V3's capture editor, the editor of a logger that picks the tile's value. */
+  /** "Edit the capture" (D566; V3a, D584): the capture of the tile's value, in Inspector › Capture. */
   const editCapture = useCallback((id: string) => {
     const tile = tilesRef.current.list.find((x) => x.id === id);
-    const e = tile?.kind === 'value' ? model()?.loggerOfTile(loRef.current.list, tile) : null;
-    if (e) loRef.current.edit(e.id);
-  }, []);
+    const c = tile?.kind === 'value' && 'port' in tile ? model()?.valueMap(hub.get().captures.list).get(tile.value)?.captureId : undefined;
+    if (c) openCapture?.(c);
+  }, [hub, openCapture]);
 
   // --- "Values in these lines" (D26, D170; D509) ----------------------------------------------------------------------
   /** One click: a pairs capture of the labels and a tile per value on the port, one undo entry; no logger (D509). */
