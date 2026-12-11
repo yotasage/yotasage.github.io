@@ -68,3 +68,5 @@ Done: BL607 (Serial monitor: the Tile and Logger tabs open at once), done 2026-1
 Done: BL610 (Serial monitor: the row's DTR and Pause on a real board), done 2026-12-10: the owner tried DTR and Pause on the page after U4b and they work as expected.
 
 Done: BL619 (Serial monitor: a tile counting its kept value again at another capture’s lines), done 2026-12-11 in V2a (D561): one hidden watch per port and capture, with no “Keep the last value”, so a tile’s statistics and sparkline count only lines of its own capture; notes in [serial-monitor/notes-V2a.md](../serial-monitor/notes-V2a.md).
+
+Done: BL622 (Serial monitor: captures nothing uses stay in the list), done 2026-12-11 in V2b (D574, D575): the Captures section deletes a capture with ×; when tiles or loggers use its values a question names them, and the delete is one undo entry that removes those tiles and unpicks those values; notes in [serial-monitor/notes-V2b.md](../serial-monitor/notes-V2b.md).

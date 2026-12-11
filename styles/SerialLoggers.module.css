@@ -1,7 +1,7 @@
 /* The serial monitor's loggers (S5c2): the left panel's Loggers section, the Inspector's Logger editor and its
    preview, the toolbar's Record. Only --pl-* and --se-* tokens (D81); a logger's own colour comes inline. */
 
-/* The left column: Ports above, Loggers below, each scrolling on its own. */
+/* The left column: Ports above, Captures (V2b) and Loggers below, each scrolling on its own. */
 .leftCol {
   display: flex;
   flex-direction: column;
@@ -24,6 +24,11 @@
   flex-direction: column;
   min-height: 0;
   border-top: 1px solid var(--pl-line);
+}
+
+/* V2b (D570): the Captures section between Ports and Loggers takes a smaller share of the column */
+.capsPanel {
+  flex-basis: 30%;
 }
 
 .head {

@@ -30,6 +30,8 @@ import { monitorShown, SERIAL_LAYOUT_KEY, useSerialLayout } from './useSerialLay
 import { parseExtras, RIGHT_TABS, shownTab } from '../../lib/serial/page/layoutExtras';
 import { RightPane, RightTabBar } from './RightTabs';
 import { LoggersPanel, RecordTools } from './LoggersPanel';
+import { CapturesPanel } from './CapturesPanel';
+import { CaptureRows } from './lazy';
 import { useLoggers, type Loggers } from './useLoggers';
 import lgcss from '../../styles/SerialLoggers.module.css';
 import { loadModel, modelHub } from './modelLoad';
@@ -126,6 +128,12 @@ export default function SerialTool() {
   const openTile = useCallback(() => {
     layoutRef.current.setOpen('right', true);
     layoutRef.current.setRightTab('tile');
+  }, []);
+  // V2b (D570, D571): the Captures section's "+" and rows, "Comes from" in Inspector › Tile and the logger editor's
+  // Values open a capture (null: a new one) in Inspector › Capture; until V3a's builder is there it selects nothing and
+  // only tells the harness which capture was asked for
+  const openCapture = useCallback((id: string | null) => {
+    (window as unknown as { __serialCaptureOpened?: string | null }).__serialCaptureOpened = id;
   }, []);
   const { theme } = useTheme();
 
@@ -370,14 +378,18 @@ export default function SerialTool() {
   }, [tabs, shown, L.rightTab]);
   const rightPart = shown === 'colours' ? <RulesInspector rd={rd} open={L.rightOpen} />
     : shown === 'macro' && editingMacro ? <MacroEditor key={editingMacro.id} rd={rd} m={editingMacro} open={L.rightOpen} />
-    : shown === 'tile' ? <TileInspector t={t} v={values} lo={lo} sources={names} open={L.rightOpen} />
-    : shown === 'logger' ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} captures={settings.captures.list} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} />
+    : shown === 'tile' ? <TileInspector t={t} v={values} lo={lo} sources={names} open={L.rightOpen} openCapture={openCapture} />
+    : shown === 'logger' ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} captures={settings.captures.list} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} openCapture={openCapture} />
     : shown === 'port' && named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onClose={(id) => void closeSource(id)} />
     : null;
   // S6d2 (D320, D321): the key map on `?` (outside text fields and Type in terminal) and the title bar's Keys
   const keys = useKeyMap(() => !!rdRef.current?.typing && rdRef.current.entry?.kind !== 'file');
   const filtered = rd.filterList.some((f) => f.on && f.text) && rd.filterInfo ? rd.filterInfo.visible : null;
-  const withLoggers = (ports: ReactNode) => (L.leftOpen ? <div className={lgcss.leftCol}>{ports}<LoggersPanel t={t} lo={lo} active={active} folded={L.folded.loggers} onFold={(f) => L.setFold('loggers', f)} onLogs={() => L.setView('logs')} /></div> : ports);
+  // V2b (D570): the Captures section between Ports and Loggers; its rows (lazy) read the port shown
+  const shownPort = entry && entry.kind !== 'file' ? { key: portKey(entry), name: entry.name } : null;
+  const capRows = <CaptureRows t={t} v={values} lo={lo} hub={hub} history={rd.history} client={() => clientRef.current} port={shownPort} openCapture={openCapture} />;
+  const capsPanel = <CapturesPanel t={t} captures={settings.captures.list} folded={L.folded.captures} onFold={(f) => L.setFold('captures', f)} onNew={() => openCapture(null)} rows={capRows} />;
+  const withLoggers = (ports: ReactNode) => (L.leftOpen ? <div className={lgcss.leftCol}>{ports}{capsPanel}<LoggersPanel t={t} lo={lo} active={active} folded={L.folded.loggers} onFold={(f) => L.setFold('loggers', f)} onLogs={() => L.setView('logs')} /></div> : ports);
   const isOpen = !!active && states[active] === 'open';
   // U1a (R13, D354): Start opens the start screen from any tab, also with a port open; pressed while it shows, a press
   // closes it again when there is something behind it (with no source it is the page, and Start brings the focus to it).

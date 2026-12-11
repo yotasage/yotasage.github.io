@@ -38,6 +38,7 @@ import { u4aConnect, u4aKeys, u4aLoggers, u4aPhone } from './ui-u4a.mjs';
 import { u4bGuide, u4bLoggers, u4bValues } from './ui-u4b.mjs';
 import { v0Loggers, v0Phone } from './ui-v0.mjs';
 import { v2aSession, v2aValues } from './ui-v2a.mjs';
+import { v2bPhone, v2bValues } from './ui-v2b.mjs';
 
 /** S6c2: an area's own run, then the review fixes' rows that belong to it (ui-shellfix.mjs; U1a's in ui-u1a.mjs, U1b's in ui-u1b.mjs). */
 const also = (run, ...more) => async (...a) => {
@@ -52,7 +53,7 @@ const also = (run, ...more) => async (...a) => {
   }
   if (first) throw first;
 };
-const AREAS = { start: also(runStart, shellStart, u1aStart), connect: also(runConnect, shellConnect, u1aConnect, u4aConnect), terminal: runTerminal, send: also(runSend, shellSend), find: runFind, rules: runRules, select: runSelect, loggers: also(runLoggers, u1aLoggers, u1bLoggers, u2bLoggers, u4aLoggers, u4bLoggers, v0Loggers), values: also(runValues, u4bValues, v2aValues), logs: also(runLogs, u3aLogs, u3bLogs), folder: runFolder, recover: runRecover, session: also(runSession, v2aSession), phone: also(runPhone, shellPhone, u1aPhone, u1bPhone, u3aPhone, u3bPhone, u4aPhone, v0Phone), offline: runOffline, link: runLink, files: runFiles, keys: also(runKeys, u1aKeys, u1bKeys, u4aKeys), wrap: runWrap, guide: u4bGuide, bjs: runBjs, perf: runPerf };
+const AREAS = { start: also(runStart, shellStart, u1aStart), connect: also(runConnect, shellConnect, u1aConnect, u4aConnect), terminal: runTerminal, send: also(runSend, shellSend), find: runFind, rules: runRules, select: runSelect, loggers: also(runLoggers, u1aLoggers, u1bLoggers, u2bLoggers, u4aLoggers, u4bLoggers, v0Loggers), values: also(runValues, u4bValues, v2aValues, v2bValues), logs: also(runLogs, u3aLogs, u3bLogs), folder: runFolder, recover: runRecover, session: also(runSession, v2aSession), phone: also(runPhone, shellPhone, u1aPhone, u1bPhone, u3aPhone, u3bPhone, u4aPhone, v0Phone, v2bPhone), offline: runOffline, link: runLink, files: runFiles, keys: also(runKeys, u1aKeys, u1bKeys, u4aKeys), wrap: runWrap, guide: u4bGuide, bjs: runBjs, perf: runPerf };
 /** S6b (D336): area perf (ui-perf.mjs, about 5 minutes) is `npm run perf`'s; `npm run ui` runs it only when named. */
 const BY_NAME_ONLY = new Set(['perf']);
 /** Area bjs (S5d1): B-JS of the build just made (or the newest build), by check-bjs.mjs. */

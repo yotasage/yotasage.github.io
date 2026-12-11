@@ -237,8 +237,10 @@ export function CapturesSection({ t, spec, set, preview, colour, pin, adding, of
  * below, today's capture rows as the way to add a regex or label=value capture to the list (V3's builder replaces
  * them). With nothing picked the whole line is logged. "Keep the last value" stays the logger's.
  */
-export function ValuesSection({ t, e, captures, add, set, setEntry, colour, pin, rename, preview }: {
+export function ValuesSection({ t, e, captures, add, set, setEntry, colour, pin, rename, preview, openCapture }: {
   t: TFunc;
+  /** V2b (D571): a value's capture names itself as a link that opens it (Inspector › Capture). */
+  openCapture?: (id: string | null) => void;
   preview: PreviewState;
   e: LoggerEntry;
   captures: readonly ListCapture[];
@@ -273,7 +275,9 @@ export function ValuesSection({ t, e, captures, add, set, setEntry, colour, pin,
                   <input type="checkbox" checked={on} onChange={(ev) => toggle(v.name, ev.target.checked)} data-testid="serial-le-value" data-value={v.name} />
                   <span className={lg.colName}>{v.unit ? `${v.name} (${v.unit})` : v.name}</span>
                 </label>
-                <span className={lg.colFrom}>{captureText(c, t)}</span>
+                {openCapture && !pending.includes(c)
+                  ? <button type="button" className={`${lg.link} ${lg.colFrom}`} onClick={() => openCapture(c.id)} data-testid="serial-le-capture" data-capture={c.id}>{captureText(c, t)}</button>
+                  : <span className={lg.colFrom}>{captureText(c, t)}</span>}
                 {on && pin?.(v.name)}
                 {!pending.includes(c) && <Rename t={t} name={v.name} onRename={(to) => rename(v.name, to)} />}
               </li>

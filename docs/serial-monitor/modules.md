@@ -253,6 +253,10 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
   `SessionLogger.values`/`headers`; link.ts `LinkSetup.captures`/`picks` (key `k`); sessionApply.ts `planOpen`
   migrates. Tests `values.test.ts` (rewritten for the model), `captureModel.test.ts` (the watches),
   `captureMigrate.test.ts` (sessions and links through planOpen).
+- V2b, the Captures section (D570–D576, notes-V2b.md): exampleSeed.ts `exampleModel` (the examples' values as the
+  presets' step captures, D572; model.ts `exampleParts` uses it), model.ts `deleteCapture` (D574), layoutExtras.ts
+  `FoldPart` `captures`. Test `exampleModel.test.ts` (each example's files byte for byte as through its rules, the GPS
+  without a fix, shared and renamed values, the delete). The page's parts are in modules-page.md.
 - `lib/serial/page/session.ts`: the session file `.serial.json`, its checked reader (D107).
 - `lib/serial/page/link.ts`: settings in a link `#cfg=…` (D108).
 - `lib/serial/page/undo.ts`: the undo history and the settings hub's plug (D109).

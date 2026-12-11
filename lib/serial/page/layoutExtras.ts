@@ -1,6 +1,6 @@
 // U1a (D346, D350): what the serial monitor keeps under `serial.layout` besides the plotter's panel sizes and open
 // states (lib/plotter/shellLayout.ts, whose reader keeps only its own fields): the title bar's chosen tab (Monitor, Logs
-// or Guide) and which left-column sections are folded (Ports, Loggers); U1b (R16, D383): the right sidebar's chosen tab.
+// or Guide) and which left-column sections are folded (Ports, Captures since V2b, Loggers); U1b (R16, D383): the right sidebar's chosen tab.
 // All are layout, not undo entries. A missing or bad value is the default (Monitor, nothing folded, Port), so a layout
 // kept before reads as it did. Framework-free (Node tests in layoutExtras.test.ts).
 
@@ -24,8 +24,8 @@ export function shownTab(chosen: RightTab, have: readonly RightTab[]): RightTab 
   return null;
 }
 
-/** The left column's foldable sections (R21). */
-export type FoldPart = 'ports' | 'loggers';
+/** The left column's foldable sections (R21; V2b, D570: Captures between Ports and Loggers). */
+export type FoldPart = 'ports' | 'captures' | 'loggers';
 
 export interface LayoutExtras {
   view: SerialView;
@@ -33,7 +33,7 @@ export interface LayoutExtras {
   rightTab: RightTab;
 }
 
-export const DEFAULT_EXTRAS: LayoutExtras = { view: 'monitor', folded: { ports: false, loggers: false }, rightTab: 'port' };
+export const DEFAULT_EXTRAS: LayoutExtras = { view: 'monitor', folded: { ports: false, captures: false, loggers: false }, rightTab: 'port' };
 
 function objectOf(raw: string | null | undefined): Record<string, unknown> {
   if (typeof raw !== 'string' || raw.length === 0 || raw.length >= 4096) return {};
@@ -51,10 +51,10 @@ export function parseExtras(raw: string | null | undefined): LayoutExtras {
   const view = SERIAL_VIEWS.includes(o.view as SerialView) ? (o.view as SerialView) : DEFAULT_EXTRAS.view;
   const f = o.folded && typeof o.folded === 'object' && !Array.isArray(o.folded) ? (o.folded as Record<string, unknown>) : {};
   const rightTab = RIGHT_TABS.includes(o.rightTab as RightTab) ? (o.rightTab as RightTab) : DEFAULT_EXTRAS.rightTab;
-  return { view, folded: { ports: f.ports === true, loggers: f.loggers === true }, rightTab };
+  return { view, folded: { ports: f.ports === true, captures: f.captures === true, loggers: f.loggers === true }, rightTab };
 }
 
 /** `base` (serializeLayout's JSON of the plotter's fields) with the tabs and the folds added. */
 export function withExtras(base: string, x: LayoutExtras): string {
-  return JSON.stringify({ ...objectOf(base), view: x.view, folded: { ports: x.folded.ports, loggers: x.folded.loggers }, rightTab: x.rightTab });
+  return JSON.stringify({ ...objectOf(base), view: x.view, folded: { ports: x.folded.ports, captures: x.folded.captures, loggers: x.folded.loggers }, rightTab: x.rightTab });
 }

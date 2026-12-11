@@ -14,11 +14,11 @@ test('a layout kept before U1a, a bad value or none reads as Monitor with nothin
 
 test('the tab and the folds are kept and read back with the plotter fields unchanged', () => {
   const base = serializeLayout(parseLayout('{"left":300,"right":340,"leftOpen":false}'));
-  const raw = withExtras(base, { view: 'logs', folded: { ports: true, loggers: false }, rightTab: 'port' });
-  assert.deepEqual(parseExtras(raw), { view: 'logs', folded: { ports: true, loggers: false }, rightTab: 'port' });
+  const raw = withExtras(base, { view: 'logs', folded: { ports: true, captures: false, loggers: false }, rightTab: 'port' });
+  assert.deepEqual(parseExtras(raw), { view: 'logs', folded: { ports: true, captures: false, loggers: false }, rightTab: 'port' });
   assert.equal(serializeLayout(parseLayout(raw)), base);
-  const g = withExtras(raw, { view: 'guide', folded: { ports: false, loggers: true }, rightTab: 'colours' });
-  assert.deepEqual(parseExtras(g), { view: 'guide', folded: { ports: false, loggers: true }, rightTab: 'colours' });
+  const g = withExtras(raw, { view: 'guide', folded: { ports: false, captures: true, loggers: true }, rightTab: 'colours' });
+  assert.deepEqual(parseExtras(g), { view: 'guide', folded: { ports: false, captures: true, loggers: true }, rightTab: 'colours' });
   assert.equal(serializeLayout(parseLayout(g)), base);
 });
 

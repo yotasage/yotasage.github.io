@@ -16,7 +16,7 @@ import { readCaptures, renameValue, uniqueValueName, writeCaptures } from './cap
 import { CAPTURES_KEY, captureValues, newCaptureId, valueMap, valuesOf, type ListCapture, type PairsListCapture, type StepsListCapture } from './captureList';
 import { migrate } from './captureMigrate';
 import { planCaptures, plannedSpec, type CapturePlan } from './capturePlan';
-import { exampleSetup } from './exampleSeed';
+import { exampleModel } from './exampleSeed';
 import { readLoggerEntries, writeLoggerEntries } from './loggerValues';
 import { cleanSpec, LOGGERS_KEY, newLoggerId, uniqueName, type LoggerEntry, type PortRef } from './loggers';
 import { moveTile, portTile } from './portTiles';
@@ -72,11 +72,14 @@ export function commitParts(hub: SettingsHub, history: UndoHistory, after: Parti
 
 // --- examples (S6c1, D280; D506) ---------------------------------------------------------------------------------------
 
-/** An example's loggers and tiles added to the page's parts (as exampleSetup.ts), in the model; null when it has none. */
+/**
+ * An example's loggers and tiles added to the page's parts, in the model; null when it has none. V2b (D572): its values
+ * are the presets' captures made of steps (exampleSeed.ts `exampleModel`); what has none passes through `migrate`.
+ */
 export function exampleParts(dev: { loggers: readonly LoggerPreset[]; tiles: readonly TilePreset[] }, port: PortRef, s: Parts, palette: readonly string[]): Parts | null {
-  const r = exampleSetup(dev, port, s.loggers.list, s.tiles.list as unknown as TileSpec[], palette);
+  const r = exampleModel(dev, port, { captures: s.captures.list, loggers: s.loggers.list, tiles: s.tiles.list }, palette);
   if (!r) return null;
-  const m = imported(s.captures.list, r.loggers, r.tiles);
+  const m = imported(r.captures, r.loggers, r.tiles);
   return { captures: { list: m.captures }, loggers: { list: m.loggers }, tiles: { ...s.tiles, list: m.tiles } };
 }
 
@@ -238,4 +241,36 @@ export function togglePin(tiles: readonly StripTileSpec[], port: PortRef, value:
 export function loggerOfTile(loggers: readonly LoggerEntry[], tile: PortTileSpec): LoggerEntry | null {
   const picks = loggers.filter((e) => e.values?.includes(tile.value));
   return picks.find((e) => e.port === tile.port) ?? picks[0] ?? null;
+}
+
+// --- deleting a capture (V2b, BL622, D574) --------------------------------------------------------------------------
+
+/**
+ * The parts after capture `id` is deleted (D574): the capture leaves the list, the tiles of its values go, and the
+ * loggers that pick its values stop picking them (their columns and "on change" lose them, their own headers for them
+ * go). A logger that would pick nothing else keeps its picks and waits, saying "Not started: no value … in the
+ * captures" (D567), rather than turning into a logger of whole lines; a template that names a value makes it wait the
+ * same way. `tiles` and `loggers` in `gone` say who was touched, for the question and the undo label. Null when the list
+ * has no such capture.
+ */
+export function deleteCapture(s: Parts, id: string): (Parts & { gone: { tiles: string[]; loggers: string[] } }) | null {
+  const c = s.captures.list.find((x) => x.id === id);
+  if (!c) return null;
+  const values = new Set(captureValues(c).map((v) => v.name));
+  const tiles = s.tiles.list.filter((t) => !(t.kind === 'value' && values.has(t.value)));
+  const gone = { tiles: s.tiles.list.filter((t) => !tiles.includes(t)).map((t) => t.id), loggers: [] as string[] };
+  const loggers = s.loggers.list.map((e) => {
+    if (!e.values?.some((v) => values.has(v))) return e;
+    gone.loggers.push(e.id);
+    const keep = e.values.filter((v) => !values.has(v));
+    if (keep.length === 0) return e;
+    const spec: LoggerSpec = { ...e.spec };
+    if (spec.columns) spec.columns = spec.columns.filter((n) => !values.has(n));
+    const oc = spec.throttle?.onChange;
+    if (spec.throttle && Array.isArray(oc)) spec.throttle = { ...spec.throttle, onChange: (oc as readonly string[]).filter((n) => !values.has(n)) };
+    const { headers: h, ...rest } = e;
+    const headers = h ? Object.fromEntries(Object.entries(h).filter(([k]) => !values.has(k))) : {};
+    return { ...rest, spec, values: keep, ...(Object.keys(headers).length > 0 ? { headers } : {}) };
+  });
+  return { captures: { list: s.captures.list.filter((x) => x !== c) }, loggers: { list: loggers }, tiles: { ...s.tiles, list: tiles }, gone };
 }

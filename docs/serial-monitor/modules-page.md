@@ -252,3 +252,25 @@ Key map and the Inspector’s reading sections (S6d2):
 - Harness: `ui-v2a.mjs` (`v2aValues` in area values, `v2aSession` in area session); rows in ui-loggers.mjs,
   ui-values.mjs and ui-u4b.mjs read tiles by port and value; `lib.mjs`'s `compileDevices` compiles with lib/serial
   as its root; bench-loggers.mjs row "V2a: ten tiles on one port, a watch per capture".
+
+## The Captures section and "Used by" (V2b)
+
+- `CapturesPanel.tsx` (first load: the section `serial-captures[data-folded]` between Ports and Loggers, its fold
+  `serial-captures-fold` with the count `serial-captures-count`, "+" `serial-capture-new` calling `openCapture(null)`,
+  the empty line; D570). `CaptureRows.tsx` (lazy, `CaptureRows` in lazy.tsx, preloaded at idle): rows
+  `serial-capture-row[data-id][data-kind]` with `serial-capture-open` (`openCapture(id)`), `serial-capture-text`,
+  `serial-capture-delete`; values `serial-capture-value[data-value]` with `serial-capture-reading` (`latestReading`:
+  tile watches, then loggers of the port shown, every 250 ms into the DOM, D576), the unit and `serial-capture-pin`;
+  `serial-capture-usedby` with links `serial-capture-use[data-kind=tile|logger][data-id]` (`v.select`, `lo.edit`); the
+  question `serial-capture-remove-dialog` (`-text`, `-cancel`, `-go`; D575). Styles `styles/SerialCapList.module.css`,
+  `.capsPanel` in SerialLoggers.module.css, the Ports sheet hides it in SerialPhone.module.css (D576).
+- `SerialTool.tsx`: `openCapture(id | null)` (until V3a's Inspector › Capture it only sets
+  `window.__serialCaptureOpened`, D571), passed to the rows, `TileInspector` (`FromText`: "Comes from" with
+  `serial-ti-capture`) and `LoggerEditor` → `ValuesSection` (`serial-le-capture[data-capture]`). `layoutExtras.ts`:
+  `FoldPart` `captures`.
+- Model (lib/serial/page): `exampleSeed.ts` `exampleModel` (the presets' step captures, D572) used by model.ts
+  `exampleParts`; model.ts `deleteCapture` (D574). Tests: exampleModel.test.ts (bytes against the rules on each
+  device's own output, the GPS without a fix, shared and renamed values, the delete).
+- Words: `serial.caps.*`, `serial.fold.captures`, `serial.fold.captures1` (first load, serial.ts); `serialCaps.*` in
+  `lib/ui/i18n/serialCapsList.ts` / `serialCapsListNb.ts`, registered by `lib/ui/i18nRegister/serialCapsList.ts`.
+- Harness: `ui-v2b.mjs` (`v2bValues` in area values, `v2bPhone` in area phone).

@@ -33,6 +33,13 @@ export const nb: Record<keyof typeof en, string> = {
   'serial.fold.open': '{n} åpne',
   'serial.fold.writing': 'Skriver: en av loggerne',
   'serial.fold.running': '{n} kjører',
+  'serial.fold.captures': '{n} fangster',
+  'serial.fold.captures1': '1 fangst',
+  // V2b (D570): Fangster-delen i venstre kolonne; ordene til radene lastes med dem (serialCapsListNb.ts)
+  'serial.caps.title': 'Fangster',
+  'serial.caps.new': 'Ny fangst',
+  'serial.caps.newTitle': 'Ny fangst: en verdi lest fra linjene til en port',
+  'serial.caps.none': 'Ingen fangster ennå. En fangst leser en verdi fra linjene, til fliser og loggere.',
   'serial.shell.keys': 'Tastekart (?)',
   'serial.shell.keysLoading': 'Laster tastekartet …',
 

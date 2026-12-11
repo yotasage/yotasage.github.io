@@ -113,6 +113,8 @@ import { en as serialMacroEn } from './i18n/serialMacro';
 import { nb as serialMacroNb } from './i18n/serialMacroNb';
 import { en as serialTileEn } from './i18n/serialTile';
 import { nb as serialTileNb } from './i18n/serialTileNb';
+import { en as serialCapsListEn } from './i18n/serialCapsList';
+import { nb as serialCapsListNb } from './i18n/serialCapsListNb';
 import { en as serialReviewEn } from './i18n/serialReview';
 import { nb as serialReviewNb } from './i18n/serialReviewNb';
 import { en as serialLoggerEdEn } from './i18n/serialLoggerEd';
@@ -270,6 +272,7 @@ export const en = {
   ...serialRulesEn,
   ...serialMacroEn,
   ...serialTileEn,
+  ...serialCapsListEn,
   ...serialReviewEn,
   ...serialLoggerEdEn,
   ...serialGuideEn,
@@ -431,6 +434,7 @@ export const nb: Record<TranslationKey, string> = {
   ...serialRulesNb,
   ...serialMacroNb,
   ...serialTileNb,
+  ...serialCapsListNb,
   ...serialReviewNb,
   ...serialLoggerEdNb,
   ...serialGuideNb,

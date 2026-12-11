@@ -33,6 +33,13 @@ export const en = {
   'serial.fold.open': '{n} open',
   'serial.fold.writing': 'Writing: any logger',
   'serial.fold.running': '{n} running',
+  'serial.fold.captures': '{n} captures',
+  'serial.fold.captures1': '1 capture',
+  // V2b (D570): the Captures section of the left column; its rows' words load with them (serialCapsList.ts)
+  'serial.caps.title': 'Captures',
+  'serial.caps.new': 'New capture',
+  'serial.caps.newTitle': 'New capture: a value read from the lines of a port',
+  'serial.caps.none': 'No captures yet. A capture reads a value from the lines, for tiles and loggers.',
   'serial.shell.keys': 'Key map (?)',
   'serial.shell.keysLoading': 'Loading the key map…',
 

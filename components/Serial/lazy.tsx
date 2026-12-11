@@ -30,6 +30,7 @@ import type SerialViewComponent from './SerialViews';
 import type LogsViewComponent from './LogsView';
 import type TermMenuComponent from './TermMenu';
 import type TileInspectorComponent from './TileInspector';
+import type CaptureRowsComponent from './CaptureRows';
 
 type Part = 'editor' | 'tile' | 'port' | 'rules' | 'macro' | 'keys' | 'view';
 const FLOAT = { position: 'fixed', top: 44, right: 12, zIndex: 120, height: 'auto', borderRadius: 6, boxShadow: 'var(--pl-shadow-dialog)' } as const;
@@ -97,6 +98,9 @@ const loadFind = () =>
 const loadKeys = () =>
   // @ts-expect-error TS2835, see above.
   import('./KeyMap') as Promise<{ default: typeof KeyMapComponent }>;
+const loadCapRows = () =>
+  // @ts-expect-error TS2835, see above.
+  import('./CaptureRows') as Promise<{ default: typeof CaptureRowsComponent }>;
 
 export const LoggerEditor = dynamic(loadEditor, { ssr: false, loading: () => <Loading part="editor" /> }) as typeof LoggerEditorComponent;
 export const TileInspector = dynamic(loadTile, { ssr: false, loading: () => <Loading part="tile" /> }) as typeof TileInspectorComponent;
@@ -122,13 +126,15 @@ export const MarksPop = dynamic(() => loadPops().then((m) => m.MarksPop), { ssr:
 export const FindBar = dynamic(() => loadFind().then((m) => m.FindBar), { ssr: false }) as typeof FindBarModule.FindBar;
 /** U1b (D388): the macro row, shown only with a source; its F-key sends start once it is there. */
 export const MacroRow = dynamic(loadMacroRow, { ssr: false }) as typeof MacroRowComponent;
+/** V2b (D570): the Captures section's rows, below its header on the first load; fetched with the idle parts. */
+export const CaptureRows = dynamic(loadCapRows, { ssr: false }) as typeof CaptureRowsComponent;
 export const FilterBar = dynamic(() => loadFind().then((m) => m.FilterBar), { ssr: false }) as typeof FindBarModule.FilterBar;
 
 /** Fetches the parts' chunks once the page is idle after its first paint (each at most once). */
 export function usePreloadParts(): void {
   useEffect(() => {
     const go = () => {
-      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadReview, loadKeys, loadView, loadLogs, loadFind, loadMacroRow]) void load().catch(() => undefined);
+      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadReview, loadKeys, loadView, loadLogs, loadFind, loadMacroRow, loadCapRows]) void load().catch(() => undefined);
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     if (w.requestIdleCallback) {

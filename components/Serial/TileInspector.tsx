@@ -54,9 +54,11 @@ interface Props {
   lo: Loggers;
   sources: readonly SourceEntry[];
   open: boolean;
+  /** V2b (D571): opens a capture of the list (Inspector › Capture). */
+  openCapture?: (id: string | null) => void;
 }
 
-export default function TileInspector({ t, v, lo, sources, open }: Props) {
+export default function TileInspector({ t, v, lo, sources, open, openCapture }: Props) {
   const loggers: readonly LoggerEntry[] = lo.list;
   const tile = v.tiles.list.find((x) => x.id === v.selected);
   if (!tile) return null;
@@ -80,7 +82,7 @@ export default function TileInspector({ t, v, lo, sources, open }: Props) {
         {/* U4b (R18, D485): where the tile comes from is the first thing the Tile tab says, with "Edit the logger" */}
         <Section title={t('serialValues.ins.secSource')} testId="serial-ti-source">
           {tile.kind === 'value' ? (
-            <TileFrom t={t} v={v} lo={lo} tile={tile} sources={sources} />
+            <TileFrom t={t} v={v} lo={lo} tile={tile} sources={sources} openCapture={openCapture} />
           ) : (
             <p className={ins.hint} data-testid="serial-ti-from">{t('serialValues.ins.port', { name: tile.source.startsWith('device:') ? t(`serial.dev.${tile.source.slice(7)}`) : sources.find((x) => x.id === tile.source || portKey(x) === tile.source)?.name ?? tile.source })}</p>
           )}
@@ -116,7 +118,7 @@ export default function TileInspector({ t, v, lo, sources, open }: Props) {
  * the value and its capture; "Edit the capture" opens the editor of a logger that picks the value (V3 brings the
  * capture's own editor), and is not shown when none does.
  */
-function TileFrom({ t, v, lo, tile, sources }: { t: TFunc; v: Values; lo: Loggers; tile: PortTileSpec; sources: readonly SourceEntry[] }) {
+function TileFrom({ t, v, lo, tile, sources, openCapture }: { t: TFunc; v: Values; lo: Loggers; tile: PortTileSpec; sources: readonly SourceEntry[]; openCapture?: (id: string | null) => void }) {
   const choices = portChoices(lo.sources, lo.profiles, DEVICE_IDS, (id) => t(`serial.dev.${id}`), { key: tile.port, name: tile.portName });
   const values = valuesOf(v.captures);
   const value = values.find((x) => x.name === tile.value);
@@ -128,7 +130,7 @@ function TileFrom({ t, v, lo, tile, sources }: { t: TFunc; v: Values; lo: Logger
   return (
     <>
       <p className={ins.hint} data-testid="serial-ti-from" data-port={tile.port} data-value={tile.value} data-capture={capture?.id ?? ''}>
-        {capture ? t('serialValues.ins.from', { value: tile.value, port: portName, capture: captureText(capture, t) }) : t('serialValues.ins.noValue', { value: tile.value, port: portName })}
+        {capture ? <FromText t={t} value={tile.value} port={portName} capture={captureText(capture, t)} onCapture={openCapture && (() => openCapture(capture.id))} /> : t('serialValues.ins.noValue', { value: tile.value, port: portName })}
       </p>
       {!open && <p className={ins.hint} role="note" data-testid="serial-ti-waits">{t('serialValues.waits', { port: portName })}</p>}
       <Field label={t('serialValues.ins.portField')} wide>
@@ -141,6 +143,19 @@ function TileFrom({ t, v, lo, tile, sources }: { t: TFunc; v: Values; lo: Logger
         </select>
       </Field>
       {logger && <button type="button" className={lg.act} onClick={() => v.editCapture(tile.id)} data-testid="serial-ti-logger">{t('serialValues.ins.editCapture')}</button>}
+    </>
+  );
+}
+
+/** V2b (D571): "Comes from" with its capture as a link that opens it (Inspector › Capture); the sentence stays whole. */
+function FromText({ t, value, port, capture, onCapture }: { t: TFunc; value: string; port: string; capture: string; onCapture?: () => void }) {
+  if (!onCapture) return <>{t('serialValues.ins.from', { value, port, capture })}</>;
+  const [before, after = ''] = t('serialValues.ins.from', { value, port, capture: '\u0000' }).split('\u0000');
+  return (
+    <>
+      {before}
+      <button type="button" className={lg.link} onClick={onCapture} data-testid="serial-ti-capture">{capture}</button>
+      {after}
     </>
   );
 }
