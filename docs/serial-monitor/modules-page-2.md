@@ -81,3 +81,13 @@ Decisions D600–D609 in [decisions-build-7.md](decisions-build-7.md); notes in 
 - lib `page/layoutExtras.ts`: `SerialView` and `SERIAL_VIEWS` with `captures`. Words: `serial.ws.captures` (first
   load), `serialCapture.v.*` (lazy).
 - Harness: `ui-v3b.mjs` (`v3bValues` in area values, `v3bPhone` in area phone); ui-u1a.mjs's tab keys.
+
+## The Guide's chapter on captures (V6a)
+
+- `GuideFigures.tsx` (V6a): the Guide's figures F1–F5 (`FlowFigure`, `StepsFigure`, `UsesFigure`, `LatestFigure`,
+  `RegexFigure`; test ids `serial-guide-fig-flow|steps|uses|latest|regex`, `serial-guide-f2-line|step|left|value`,
+  `serial-guide-f3-tile`, `serial-guide-file` with `data-format`, `serial-guide-f5-regex|piece`), drawn by
+  `SerialViews.tsx`'s `fig:` blocks; `h:<part>` blocks are the chapter's part headings. Words `serialGuide.captures.*`
+  and `serialGuide.fig.*`; styles in `SerialGuide.module.css` ("the chapter's figures").
+- Harness `ui-v6a.mjs` (`v6aGuide` in area guide, `v6aPhone` in area phone); `ui-u4b.mjs`'s section list names the
+  chapter.

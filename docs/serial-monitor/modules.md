@@ -340,3 +340,9 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
 - `lib/serial/devices/index.ts`: `LoggerPreset.captures` (V5a, D623): the rule's values as step captures without ids.
   Test: `lib/serial/devices/stepCaptures.test.ts` (same values as the rule on the devices' own lines, D624).
 - `lib/ui/i18n/serialCapture.ts` / `serialCaptureNb.ts`: `serialCapture.ex.<id>` and `serialCapture.ex.<id>.idea`.
+
+## The Guide's figures (V6a)
+
+- `lib/serial/page/guideFigures.ts` (V6a): what the Guide's F2–F5 show, run by the engine (`figureSteps`,
+  `figureUses`, `figureLatest`, `figureRegex`, `LAB_LINE`, `LAB_CAPTURE`); `guideFigures.test.ts`. Loaded with the
+  Guide's part only.
