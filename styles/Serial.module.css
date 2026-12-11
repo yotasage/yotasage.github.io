@@ -381,15 +381,24 @@ button.tbOn.tbOn:hover:not(:disabled) {
   }
 }
 
-/* Save ▾ stays at the row's right end while the rest scrolls under it (D297), with a fade where the row goes on. */
-.saveGroup {
+/* Save ▾ and the right sidebar's toggle (the part's own button) stay at the row's right end while the rest scrolls under them (D297, V0), with
+   a fade where the row goes on. The part grows into the row's free room, so the toggle sits at the very end (as the
+   plotter's and the INL & DNL analyser's) while Save ▾ stays beside the reading tools. */
+.tbEnd {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
   position: sticky;
   right: 0;
   z-index: 1;
   background: var(--pl-panel);
 }
 
-.saveGroup::before {
+.tbEnd > button {
+  margin-left: auto;
+}
+
+.tbEnd::before {
   content: '';
   position: absolute;
   top: 0;

@@ -59,15 +59,12 @@
 
 /* S6c2 (D300): the left sheet shows the part the bottom bar asked for: Ports alone, or Loggers with Logs, each under
    its own title, so the bar's two buttons open two different sheets. Above 768 px the column shows both as before.
-   The Inspector's own hide-panel button is left out in its sheet, whose head has the size and close buttons. */
+   The Inspector has no hide-panel button of its own since V0 (R23): the toolbar's right end shows and hides it from
+   768 px, and below that the bottom bar and the sheet's head do. */
 @media (max-width: 767px) {
   .leftPane[data-part='ports'] :global([data-testid='serial-loggers']),
   .leftPane[data-part='ports'] :global([data-testid='serial-logs']),
   .leftPane[data-part='loggers'] :global([data-testid='serial-ports']) {
-    display: none;
-  }
-
-  .rightPane :global([data-testid='serial-insp-hide']) {
     display: none;
   }
 }

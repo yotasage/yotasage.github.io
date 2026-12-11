@@ -14,6 +14,8 @@ export const en = {
   'serial.shell.splitRight': 'Resize the Inspector',
   'serial.shell.showLeft': 'Show the Ports panel',
   'serial.shell.hideLeft': 'Hide the Ports panel',
+  'serial.shell.showRight': 'Show the Inspector',
+  'serial.shell.hideRight': 'Hide the Inspector',
   'serial.shell.start': 'Start',
   'serial.shell.startTitle': 'Show the start screen: connect a port, try an example or open a saved log',
   'serial.ws.nav': 'Views',
@@ -122,8 +124,6 @@ export const en = {
 
   'serial.ports.title': 'Ports',
   'serial.ports.none': 'No port open.',
-  'serial.ports.close': 'Close',
-  'serial.ports.remove': 'Remove',
 
   'serial.state.closed': 'closed',
   'serial.state.opening': 'opening…',

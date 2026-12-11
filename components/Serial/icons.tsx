@@ -47,10 +47,13 @@ export const IconClear = () => (
     <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-8.5" />
   </Svg>
 );
-export const IconPanel = () => (
+/** V0 (R23): the plotter's IconPanelLeft (`x` 6) and IconPanelRight (`x` 10) (PlotterIcons.tsx, 24 px grid) drawn on
+ * this 16 px grid at the same size and stroke, so the toolbar's side panel toggles look as in the plotter and the INL &
+ * DNL analyser without loading the plotter's icon set. */
+export const IconPanelSide = ({ x }: { x: number }) => (
   <Svg>
-    <rect x="2.25" y="2.75" width="11.5" height="10.5" rx="1.5" />
-    <path d="M6.25 2.75v10.5" />
+    <rect x="2" y="2" width="12" height="12" rx="1.33" />
+    <path d={`M${x} 2v12`} />
   </Svg>
 );
 export const IconClose = ({ size = 12 }: { size?: number }) => (

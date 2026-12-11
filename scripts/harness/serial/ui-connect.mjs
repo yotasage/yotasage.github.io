@@ -7,7 +7,7 @@
 // Screenshots at 1440, 1024 and 390 px.
 
 import { installFakeSerial, record } from './lib.mjs';
-import { ROUTE, session, shot, waitFor } from './ui-lib.mjs';
+import { ROUTE, session, shot, showRight, waitFor } from './ui-lib.mjs';
 
 const G = 'connect';
 const PICO = { vendorId: 0x2e8a, productId: 0x0009 };
@@ -287,7 +287,7 @@ export async function runConnect(browser, base, bundle) {
 
     // 10. Reopen after a reload off: nothing reopens.
     if (chosen) {
-      if (await page.locator('[data-testid=serial-insp-show]').count()) await page.click('[data-testid=serial-insp-show]');
+      await showRight(page);
       await page.click('[data-testid=serial-insp-reopen]');
       await waitFor(page, async () => (await kept(page)).find((p) => p.id === 'usb:2e8a:0009')?.reopen === false, 3000);
     }

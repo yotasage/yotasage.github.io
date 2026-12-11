@@ -274,11 +274,6 @@
   padding: 0 6px;
 }
 
-.railRight {
-  border-right: 0;
-  border-left: 1px solid var(--pl-line);
-}
-
 /* Inspector controls. */
 .value {
   color: var(--pl-ink-2);

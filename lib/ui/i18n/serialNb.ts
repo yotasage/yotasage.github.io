@@ -14,6 +14,8 @@ export const nb: Record<keyof typeof en, string> = {
   'serial.shell.splitRight': 'Endre bredden på inspektøren',
   'serial.shell.showLeft': 'Vis portpanelet',
   'serial.shell.hideLeft': 'Skjul portpanelet',
+  'serial.shell.showRight': 'Vis inspektøren',
+  'serial.shell.hideRight': 'Skjul inspektøren',
   'serial.shell.start': 'Start',
   'serial.shell.startTitle': 'Vis startsiden: koble til en port, prøv et eksempel eller åpne en lagret logg',
   'serial.ws.nav': 'Visninger',
@@ -122,8 +124,6 @@ export const nb: Record<keyof typeof en, string> = {
 
   'serial.ports.title': 'Porter',
   'serial.ports.none': 'Ingen port er åpen.',
-  'serial.ports.close': 'Lukk',
-  'serial.ports.remove': 'Fjern',
 
   'serial.state.closed': 'lukket',
   'serial.state.opening': 'åpner …',

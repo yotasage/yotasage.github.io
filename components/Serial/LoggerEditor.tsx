@@ -19,7 +19,6 @@ import ins from '../../styles/PlotterInspector.module.css';
 import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
-import { IconPanel } from './icons';
 import { countText, portLabel, stateText } from './LoggersPanel';
 import { DestSection } from './LogsFolder';
 import { CapturesSection, Field, MarkedRow, Section, whereText } from './LoggerCaptures';
@@ -94,7 +93,7 @@ function PreviewView({ t, p, spec, colour }: { t: TFunc; p: PreviewState; spec: 
   );
 }
 
-export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; lo: Loggers; open: boolean; onOpen: (open: boolean) => void; pin?: (column: string) => ReactNode }) {
+export default function LoggerEditor({ t, lo, open, pin }: { t: TFunc; lo: Loggers; open: boolean; pin?: (column: string) => ReactNode }) {
   useSyncExternalStore(lo.live.subscribe, lo.live.get, () => 0);
   const draft = lo.draft;
   // S6c1 (D289): Escape closes the editor from anywhere on the page, as × does, once nothing else took the key (the
@@ -122,15 +121,7 @@ export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; l
     return () => document.removeEventListener('keydown', onKey);
   }, [editing, close]);
   if (!draft) return null;
-  if (!open) {
-    return (
-      <div className={`${s.rail} ${pp.railRight}`}>
-        <button type="button" className={s.railBtn} onClick={() => onOpen(true)} aria-label={t('serial.port.showInspector')} title={t('serial.port.showInspector')} aria-controls="serial-right-pane" aria-expanded={false} data-testid="serial-insp-show">
-          <IconPanel />
-        </button>
-      </div>
-    );
-  }
+  if (!open) return null;
   const e: LoggerEntry = draft.entry;
   const spec = e.spec;
   const set = (fn: (s: LoggerSpec) => LoggerSpec) => lo.setDraft((x) => ({ ...x, spec: fn(x.spec) }));

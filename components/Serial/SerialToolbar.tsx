@@ -6,7 +6,7 @@ import type { TFunc } from '../../lib/ui/i18n';
 import tb from '../../styles/PlotterToolbar.module.css';
 import ss from '../../styles/Serial.module.css';
 import ToolbarMenu, { MenuItem, MenuLabel, MenuSeparator } from '../Plotter/ToolbarMenu';
-import { IconClear, IconClock, IconCopy, IconFreeze, IconPanel, IconPlug, IconText, IconWrap } from './icons';
+import { IconClear, IconClock, IconCopy, IconFreeze, IconPanelSide, IconPlug, IconText, IconWrap } from './icons';
 
 export const DEVICE_IDS: readonly DeviceId[] = ['lab-board', 'weather-station', 'gps-receiver', 'booting-gadget', 'command-console', 'flaky-sensor', 'fire-hose'];
 const FORMS: readonly TimeForm[] = ['off', 'absolute', 'relative', 'delta', 'device'];
@@ -47,6 +47,11 @@ interface ToolbarProps {
   onClear: () => void;
   /** S5b's group: Find, Filter, Colours, Marks, Undo, Redo (ReadingTools.tsx). */
   reading?: ReactNode;
+  /** S5e2's Save ▾ (SessionUi.tsx), kept in sight at the row's end when it scrolls sideways (D297). */
+  save?: ReactNode;
+  /** V0 (R23): the right sidebar's toggle at the row's end, as in the plotter and the INL & DNL analyser; left out on
+   * a phone, whose bottom bar opens the Inspector's sheet. `has`: the sidebar has a tab to show. */
+  right?: { shown: boolean; has: boolean; onToggle: () => void };
 }
 
 /**
@@ -60,18 +65,7 @@ export default function SerialToolbar(p: ToolbarProps) {
   return (
     <div className={tb.wrap}>
       <div className={tb.bar} role="toolbar" aria-label={t('serial.a11y.toolbar')} data-testid="serial-toolbar">
-        <button
-          type="button"
-          className={`${tb.btn} ${p.leftOpen ? ss.tbOn : ''}`}
-          aria-pressed={p.leftOpen}
-          aria-controls="serial-left-pane"
-          title={t(p.leftOpen ? 'serial.shell.hideLeft' : 'serial.shell.showLeft')}
-          aria-label={t(p.leftOpen ? 'serial.shell.hideLeft' : 'serial.shell.showLeft')}
-          onClick={p.onToggleLeft}
-          data-testid="serial-toggle-left"
-        >
-          <IconPanel />
-        </button>
+        <PanelToggle t={t} side="Left" on={p.leftOpen} onToggle={p.onToggleLeft} />
         <div className={tb.group}>
           <ToolbarMenu label={t('serial.tb.portMenu')} testId="serial-port-menu" icon={<IconPlug />} text={t('serial.tb.port')}>
             <MenuItem onSelect={p.onConnect} disabled={!p.hasSerial} title={p.hasSerial ? undefined : t('serial.start.noSerial')} testId="serial-menu-connect">
@@ -132,44 +126,60 @@ export default function SerialToolbar(p: ToolbarProps) {
               </MenuItem>
             ))}
           </ToolbarMenu>
-          <button
-            type="button"
-            className={`${tb.btn} ${p.wrap ? ss.tbOn : ''}`}
-            aria-pressed={p.wrap}
-            aria-label={t('serial.tb.wrap')}
-            title={t('serial.tb.wrapTitle')}
-            onClick={() => set({ wrap: p.wrap ? 'off' : 'on' })}
-            data-testid="serial-wrap"
-          >
-            <IconWrap />
-            <span className={ss.tbText}>{t('serial.tb.wrap')}</span>
-          </button>
+          <TbBtn t={t} k="wrap" icon={<IconWrap />} on={p.wrap} onClick={() => set({ wrap: p.wrap ? 'off' : 'on' })} />
         </div>
         <div className={tb.group}>
-          <button
-            type="button"
-            className={`${tb.btn} ${p.frozen ? ss.tbOn : ''}`}
-            aria-pressed={p.frozen}
-            aria-label={t('serial.tb.freeze')}
-            disabled={!p.hasSource}
-            title={t('serial.tb.freezeTitle')}
-            onClick={p.onFreeze}
-            data-testid="serial-freeze"
-          >
-            <IconFreeze />
-            <span className={ss.tbText}>{t('serial.tb.freeze')}</span>
-          </button>
-          <button type="button" className={tb.btn} disabled={!p.hasSource} title={t('serial.tb.copyTitle')} aria-label={t('serial.tb.copy')} onClick={p.onCopy} data-testid="serial-copy">
-            <IconCopy />
-            <span className={ss.tbText}>{t('serial.tb.copy')}</span>
-          </button>
-          <button type="button" className={tb.btn} disabled={!p.hasSource} title={t('serial.tb.clearTitle')} aria-label={t('serial.tb.clear')} onClick={p.onClear} data-testid="serial-clear">
-            <IconClear />
-            <span className={ss.tbText}>{t('serial.tb.clear')}</span>
-          </button>
+          <TbBtn t={t} k="freeze" icon={<IconFreeze />} on={p.frozen} off={!p.hasSource} onClick={p.onFreeze} />
+          <TbBtn t={t} k="copy" icon={<IconCopy />} off={!p.hasSource} onClick={p.onCopy} />
+          <TbBtn t={t} k="clear" icon={<IconClear />} off={!p.hasSource} onClick={p.onClear} />
         </div>
         {p.reading}
+        <div className={ss.tbEnd} data-testid="serial-tb-end">
+          {p.save}
+          {p.right && <PanelToggle t={t} side="Right" on={p.right.shown && p.right.has} has={p.right.has} onToggle={p.right.onToggle} />}
+        </div>
       </div>
     </div>
+  );
+}
+
+/** A toolbar button with its icon and a text that gives way when the row is narrow: words `serial.tb.<k>` (name) and
+ * `serial.tb.<k>Title` (title), test id `serial-<k>`; `on` makes it a toggle (aria-pressed and the pressed look). */
+function TbBtn({ t, k, icon, on, off, onClick }: { t: TFunc; k: string; icon: ReactNode; on?: boolean; off?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className={on ? `${tb.btn} ${ss.tbOn}` : tb.btn}
+      aria-pressed={on}
+      aria-label={t(`serial.tb.${k}`)}
+      title={t(`serial.tb.${k}Title`)}
+      disabled={off}
+      onClick={onClick}
+      data-testid={`serial-${k}`}
+    >
+      {icon}
+      <span className={ss.tbText}>{t(`serial.tb.${k}`)}</span>
+    </button>
+  );
+}
+
+/** The side panel toggles (V0, R23, D510–D512): pressed while the panel shows, as the plotter's. The right one is
+ * disabled (and not pressed) while no tab has anything to show (no port, logger, tile, colours or macro yet). */
+function PanelToggle({ t, side, on, has = true, onToggle }: { t: TFunc; side: 'Left' | 'Right'; on: boolean; has?: boolean; onToggle: () => void }) {
+  const label = t(`serial.shell.${on ? 'hide' : 'show'}${side}`);
+  return (
+    <button
+      type="button"
+      className={`${tb.btn} ${on ? ss.tbOn : ''}`}
+      aria-pressed={on}
+      aria-controls={`serial-${side.toLowerCase()}-pane`}
+      title={label}
+      aria-label={label}
+      disabled={!has}
+      onClick={onToggle}
+      data-testid={`serial-toggle-${side.toLowerCase()}`}
+    >
+      <IconPanelSide x={side === 'Left' ? 6 : 10} />
+    </button>
   );
 }

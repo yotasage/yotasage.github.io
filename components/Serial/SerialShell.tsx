@@ -8,7 +8,8 @@ import { usePreloadParts } from './lazy';
 import { PhoneNav, SheetHead, useSerialSheets } from './PhoneSheets';
 import type { SerialSplitterProps, useSerialLayout } from './useSerialLayout';
 
-/** No Inspector yet: its splitter's and its own columns take no room. */
+/** No Inspector yet, or hidden (V0: no rail, the toolbar's right end shows it again): its splitter's and its own
+ * columns take no room. In the 768–1023 px overlay it lays over the terminal from the row's right edge either way. */
 const NO_RIGHT = { gridTemplateColumns: 'var(--sh-lw, var(--sh-left)) var(--sh-split) minmax(0, 1fr) 0 0' } as CSSProperties;
 
 function Splitter({ label, props }: { label: string; props: SerialSplitterProps }) {
@@ -74,6 +75,10 @@ export default function SerialShell({ t, layout: L, titleBar, toolbar, left, sta
     };
   }, [away, shellRef]);
   const noRight = right === null;
+  // V0 (R23, D511): a hidden Inspector leaves no rail; its column and splitter take no room (a phone's sheets are not
+  // in the grid)
+  const rightGone = noRight || (!phone && (!L.rightOpen || L.mode === 'narrow'));
+  const rightHidden = noRight || (!phone && !L.rightOpen);
   usePreloadParts();
   const sheets = useSerialSheets({ phone, leftOpen: L.leftOpen, rightOpen: L.rightOpen && !noRight, setOpen: L.setOpen, part: L.leftPart, setPart: L.setLeftPart, onShowPart: (p) => L.setFold(p, false) });
   return (
@@ -96,15 +101,15 @@ export default function SerialShell({ t, layout: L, titleBar, toolbar, left, sta
         {toolbar}
       </div>
       <main id="main-content" ref={L.bodyRef} className={shell.body}>
-        <div className={shell.mainRow} style={noRight ? NO_RIGHT : undefined}>
+        <div className={shell.mainRow} style={rightGone ? NO_RIGHT : undefined}>
           <div id="serial-left-pane" className={`${shell.left} ${ph.leftPane}`} role="region" aria-label={t('serial.a11y.ports')} data-part={L.leftPart}>
             {phone && <SheetHead id="left" title={t(L.leftPart === 'loggers' ? 'serialPhone.loggersTitle' : 'serialPhone.portsTitle')} sheets={sheets} t={t} />}
             <div className={ph.sheetBody}>{left}</div>
           </div>
           <Splitter label={t('serial.shell.splitLeft')} props={L.splitter('left')} />
           <div className={shell.stage}>{stage}</div>
-          {!noRight && <Splitter label={t('serial.shell.splitRight')} props={L.splitter('right')} />}
-          <div id="serial-right-pane" className={`${shell.right} ${ph.rightPane}`} role="region" aria-label={t('serial.a11y.inspector')} hidden={noRight}>
+          {!rightHidden && <Splitter label={t('serial.shell.splitRight')} props={L.splitter('right')} />}
+          <div id="serial-right-pane" className={`${shell.right} ${ph.rightPane}`} role="region" aria-label={t('serial.a11y.inspector')} hidden={rightHidden}>
             {phone && !noRight && <SheetHead id="right" title={t('serialPhone.rightTitle')} sheets={sheets} t={t} tabs={rightTabs} />}
             {right}
           </div>

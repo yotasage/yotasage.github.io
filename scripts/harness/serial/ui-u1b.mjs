@@ -6,7 +6,7 @@
 // Inspector sheet's head, 40 px targets, a tab press shows its part, a shot).
 
 import { record } from './lib.mjs';
-import { mirrorOf, openArea, shot, SHOTS, waitFor } from './ui-lib.mjs';
+import { mirrorOf, openArea, shot, showRight, SHOTS, waitFor } from './ui-lib.mjs';
 import { join } from 'node:path';
 
 const LAB = 'dev-lab-board';
@@ -42,7 +42,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const until = (page, fn, ms = 4000) => waitFor(page, async () => { const x = await tabsOf(page); return fn(x) ? x : false; }, ms);
 
 async function showInspector(page) {
-  if (await page.locator('[data-testid=serial-insp-show]').count()) await page.click('[data-testid=serial-insp-show]');
+  await showRight(page);
 }
 
 /** Area `loggers`: the tabs with content only, Logger selected with Port one click away, the fallbacks (D380–D382). */

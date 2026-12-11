@@ -3,7 +3,7 @@ import type { SourceMirror } from '../../lib/serial/mirror';
 import type { TFunc } from '../../lib/ui/i18n';
 import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';
-import { IconClose, IconPanel, IconPlug } from './icons';
+import { IconClose, IconPanelSide, IconPlug } from './icons';
 import { LIT_MS, onLightTick } from './lightTimer';
 import { FoldHead, PortsLights } from './SectionFold';
 import type { SourceEntry } from './types';
@@ -120,7 +120,7 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
     return (
       <div className={s.rail}>
         <button type="button" className={s.railBtn} onClick={onOpen} aria-label={t('serial.shell.showLeft')} title={t('serial.shell.showLeft')} aria-controls="serial-left-pane" aria-expanded={false}>
-          <IconPanel />
+          <IconPanelSide x={6} />
         </button>
       </div>
     );

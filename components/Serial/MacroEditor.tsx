@@ -14,7 +14,7 @@ import type { Reading } from './useReading';
 
 const ENDS = ['profile', 'none', 'cr', 'lf', 'crlf'] as const;
 
-export default function MacroEditor({ rd, m, open, onOpen }: { rd: Reading; m: Macro; open: boolean; onOpen: (open: boolean) => void }) {
+export default function MacroEditor({ rd, m, open }: { rd: Reading; m: Macro; open: boolean }) {
   const onClose = () => rd.setMacroEdit(null);
   const { t, macros } = rd;
   const put = (patch: Partial<Macro>, label: string) => rd.setMacros(macros.map((x) => (x.id === m.id ? { ...x, ...patch } : x)), label);
@@ -23,7 +23,7 @@ export default function MacroEditor({ rd, m, open, onOpen }: { rd: Reading; m: M
   const owner = (k: number) => macros.find((x) => x.key === k && x.id !== m.id);
   const isPort = rd.entry?.kind === 'port';
   return (
-    <InspectorFrame t={t} open={open} onOpen={onOpen} onClose={onClose} title={name} kind={t('serialSend.macro.kind')} closeLabel={t('serialSend.macro.close')} testId="serial-macro-editor">
+    <InspectorFrame open={open} onClose={onClose} title={name} kind={t('serialSend.macro.kind')} closeLabel={t('serialSend.macro.close')} testId="serial-macro-editor">
       <div className={ic.stack}>
       <label className={ic.field}>
         <span>{t('serialSend.macro.name')}</span>

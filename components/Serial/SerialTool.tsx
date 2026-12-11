@@ -349,7 +349,6 @@ export default function SerialTool() {
   // S5d3: a saved log opened as a read-only tab (Save ▾ › Open a saved log…, and Logs' Open).
   const lf = useLogFile({ t, getClient, begin, setMirrors, failed, say, limits: () => ({ lines: viewSet.current.scrollback, bytes: scrollbackBytes(viewSet.current.scrollback) }) });
   const editingMacro = macroEdit ? rd.macros.find((m) => m.id === macroEdit) ?? null : null;
-  const onRight = useCallback((o: boolean) => layoutRef.current.setOpen('right', o), []);
   // U1b (R16, D380–D382): the right sidebar's tabs with something to show; the chosen one is shown while it has, else
   // the next one with content. When the chosen tab's subject goes (its port closed, the logger deleted or closed), the
   // tab shown in its place becomes the chosen one, so a reload does not bring back what was closed.
@@ -362,11 +361,11 @@ export default function SerialTool() {
     if (!has && (shown || hadTab.current)) layoutRef.current.setRightTab(shown ?? 'port');
     hadTab.current = has;
   }, [tabs, shown, L.rightTab]);
-  const rightPart = shown === 'colours' ? <RulesInspector rd={rd} open={L.rightOpen} onOpen={onRight} />
-    : shown === 'macro' && editingMacro ? <MacroEditor key={editingMacro.id} rd={rd} m={editingMacro} open={L.rightOpen} onOpen={onRight} />
-    : shown === 'tile' ? <TileInspector t={t} v={values} loggers={lo.list} sources={names} open={L.rightOpen} onOpen={onRight} />
-    : shown === 'logger' ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} onOpen={onRight} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} />
-    : shown === 'port' && named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onOpen={onRight} onClose={(id) => void closeSource(id)} />
+  const rightPart = shown === 'colours' ? <RulesInspector rd={rd} open={L.rightOpen} />
+    : shown === 'macro' && editingMacro ? <MacroEditor key={editingMacro.id} rd={rd} m={editingMacro} open={L.rightOpen} />
+    : shown === 'tile' ? <TileInspector t={t} v={values} loggers={lo.list} sources={names} open={L.rightOpen} />
+    : shown === 'logger' ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} />
+    : shown === 'port' && named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onClose={(id) => void closeSource(id)} />
     : null;
   // S6d2 (D320, D321): the key map on `?` (outside text fields and Type in terminal) and the title bar's Keys
   const keys = useKeyMap(() => !!rdRef.current?.typing && rdRef.current.entry?.kind !== 'file');
@@ -412,7 +411,9 @@ export default function SerialTool() {
           onFreeze={toggleFreeze}
           onCopy={onCopy}
           onClear={() => active && clientRef.current?.clear(active)}
-          reading={<><RecordTools t={t} lo={lo} active={active} shown={() => (mirror ? mirror.end - mirror.first : 0)} /><ReadingTools rd={rd} rulesShown={rulesOpen && L.rightOpen && shown === 'colours'} /><SaveMenu t={t} s={ss} onOpenLog={lf.open} shown={mirror ? mirror.end - mirror.first : 0} filtered={filtered} hasSource={!!entry} /></>}
+          reading={<><RecordTools t={t} lo={lo} active={active} shown={() => (mirror ? mirror.end - mirror.first : 0)} /><ReadingTools rd={rd} rulesShown={rulesOpen && L.rightOpen && shown === 'colours'} /></>}
+          save={<SaveMenu t={t} s={ss} onOpenLog={lf.open} shown={mirror ? mirror.end - mirror.first : 0} filtered={filtered} hasSource={!!entry} />}
+          right={L.mode === 'phone' ? undefined : { shown: L.rightOpen, has: !!(rightPart && shown), onToggle: () => L.setOpen('right', !L.rightOpen) }}
         />
       }
       left={withLoggers(<PortsPanel t={t} open={L.leftOpen} sources={names} states={states} active={active} mirrors={mirrors} ports={ports} hasSerial={hasSerial} onConnect={connectPort} folded={L.folded.ports} onFold={(f) => L.setFold('ports', f)} onOpen={() => L.setOpen('left', true)} onActivate={(id) => { setShowStart(false); setActive(id); L.setRightTab('port'); }} onClose={(id) => void closeSource(id)} />)}

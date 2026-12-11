@@ -7,7 +7,6 @@ import type { TFunc } from '../../lib/ui/i18n';
 import lg from '../../styles/SerialLoggers.module.css';
 import css from '../../styles/SerialSession.module.css';
 import tb from '../../styles/PlotterToolbar.module.css';
-import ss from '../../styles/Serial.module.css';
 import ToolbarMenu, { MenuItem, MenuLabel, MenuSeparator } from '../Plotter/ToolbarMenu';
 import { lineCount } from './counts';
 import type { SessionApi } from './useSession';
@@ -41,7 +40,7 @@ export function SaveMenu({ t, s, shown, filtered, hasSource, onOpenLog }: { t: T
     }
   };
   return (
-    <div className={`${tb.group} ${ss.saveGroup}`}>
+    <div className={tb.group}>
       <ToolbarMenu label={t('serialSession.menuLabel')} testId="serial-save-menu" icon={<IconSave />} text={t('serialSession.menu')}>
         <MenuItem onSelect={() => void s.saveSession()} title={t('serialSession.saveTitle')} testId="serial-session-save">
           {t('serialSession.save')}

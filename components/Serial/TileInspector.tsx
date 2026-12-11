@@ -13,7 +13,6 @@ import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import css from '../../styles/SerialValues.module.css';
-import { IconPanel } from './icons';
 import type { SourceEntry } from './types';
 import type { Values } from './useValues';
 
@@ -45,21 +44,12 @@ interface Props {
   loggers: readonly LoggerEntry[];
   sources: readonly SourceEntry[];
   open: boolean;
-  onOpen: (open: boolean) => void;
 }
 
-export default function TileInspector({ t, v, loggers, sources, open, onOpen }: Props) {
+export default function TileInspector({ t, v, loggers, sources, open }: Props) {
   const tile = v.tiles.list.find((x) => x.id === v.selected);
   if (!tile) return null;
-  if (!open) {
-    return (
-      <div className={`${s.rail} ${pp.railRight}`}>
-        <button type="button" className={s.railBtn} onClick={() => onOpen(true)} aria-label={t('serial.port.showInspector')} title={t('serial.port.showInspector')} aria-controls="serial-right-pane" aria-expanded={false} data-testid="serial-insp-show">
-          <IconPanel />
-        </button>
-      </div>
-    );
-  }
+  if (!open) return null;
   const i = v.tiles.list.indexOf(tile);
   const name = tile.label || (tile.kind === 'value' ? tile.column : tile.counts);
   const colour = tile.kind === 'value' ? loggers.find((e) => e.spec.name === tile.logger)?.colour : undefined;

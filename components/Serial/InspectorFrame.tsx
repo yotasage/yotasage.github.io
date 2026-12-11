@@ -1,23 +1,19 @@
 // The frame of the Inspector's reading sections (S6d2, D323): Inspector › Colour rules and Inspector › Macro, the one
 // home design.md's "One home per control" gives them. The plotter's Inspector anatomy as the port's and the logger's:
-// a head with a dot, the title and ×, the body; the rail with "Show the Inspector" while the panel is hidden. On mount
+// a head with a dot, the title and ×, the body; nothing while the sidebar is hidden (the toolbar's right end shows
+// it again, V0, R23). On mount
 // the focus moves to the section's first field (the toolbar's Colours, the macro row's `+` or a right-click opened it)
 // and goes back to the opener when the section closes. Escape closes it from anywhere on the page, as the logger
 // editor's (D289), once nothing else took the key and no dialog, menu or phone sheet is open.
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
 import s from '../../styles/Serial.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
-import pp from '../../styles/SerialPorts.module.css';
-import { IconPanel } from './icons';
 
 const FIELDS = 'input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])';
 
 interface FrameProps {
-  t: TFunc;
   open: boolean;
-  onOpen: (open: boolean) => void;
   onClose: () => void;
   title: string;
   kind?: string;
@@ -27,7 +23,7 @@ interface FrameProps {
   children: ReactNode;
 }
 
-export default function InspectorFrame({ t, open, onOpen, onClose, title, kind, closeLabel, dot, testId, children }: FrameProps) {
+export default function InspectorFrame({ open, onClose, title, kind, closeLabel, dot, testId, children }: FrameProps) {
   const ref = useRef<HTMLElement | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -61,15 +57,7 @@ export default function InspectorFrame({ t, open, onOpen, onClose, title, kind, 
     };
   }, [open]);
 
-  if (!open) {
-    return (
-      <div className={`${s.rail} ${pp.railRight}`}>
-        <button type="button" className={s.railBtn} onClick={() => onOpen(true)} aria-label={t('serial.port.showInspector')} title={t('serial.port.showInspector')} aria-controls="serial-right-pane" aria-expanded={false} data-testid="serial-insp-show">
-          <IconPanel />
-        </button>
-      </div>
-    );
-  }
+  if (!open) return null;
   return (
     <aside ref={ref} className={ins.inspector} data-testid={testId} aria-label={title}>
       <div className={ins.head}>

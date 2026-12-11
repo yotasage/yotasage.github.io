@@ -7,7 +7,6 @@ import type { TFunc } from '../../lib/ui/i18n';
 import ins from '../../styles/PlotterInspector.module.css';
 import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';
-import { IconPanel } from './icons';
 import type { SourceEntry } from './types';
 import { formatBytes, idsOf, type PortsApi } from './usePorts';
 
@@ -19,7 +18,6 @@ interface InspectorProps {
   state: string;
   mirror: SourceMirror | null;
   ports: PortsApi;
-  onOpen: (open: boolean) => void;
   onClose: (id: string) => void;
 }
 
@@ -117,9 +115,10 @@ const clock = (ms: number): string => new Date(ms).toLocaleTimeString();
  * Signals (DTR, RTS, break while open; CTS, DSR, DCD, RI or "not reported"; DTR and RTS at open), Traffic and line
  * errors (D29), Send pacing (D24) and Reconnect (state, Reconnect, the choice, Reopen after a reload, D27). Changes go
  * through `ports.change` (the settings hub, one undo entry each); a line setting reopens the port, the rest apply at
- * the next open. The 1200-baud confirmation (D17) is a modal dialog. Collapsed, it is a rail with one button.
+ * the next open. The 1200-baud confirmation (D17) is a modal dialog. Hidden, it draws nothing: the toolbar's right end
+ * shows and hides the sidebar (V0, R23).
  */
-export default function PortInspector({ t, open, entry, state, mirror, ports, onOpen, onClose }: InspectorProps) {
+export default function PortInspector({ t, open, entry, state, mirror, ports, onClose }: InspectorProps) {
   const [closed, setClosed] = useState<SectionId[]>([]);
   useEffect(() => setClosed(readClosed()), []);
   const toggle = (id: SectionId) =>
@@ -163,15 +162,7 @@ export default function PortInspector({ t, open, entry, state, mirror, ports, on
     setBaudBad(false);
   }, [entry.id]);
 
-  if (!open) {
-    return (
-      <div className={`${s.rail} ${pp.railRight}`}>
-        <button type="button" className={s.railBtn} onClick={() => onOpen(true)} aria-label={t('serial.port.showInspector')} title={t('serial.port.showInspector')} aria-controls="serial-right-pane" aria-expanded={false} data-testid="serial-insp-show">
-          <IconPanel />
-        </button>
-      </div>
-    );
-  }
+  if (!open) return null;
 
   const isPort = entry.kind === 'port';
   const isOpen = state === 'open';
@@ -201,9 +192,6 @@ export default function PortInspector({ t, open, entry, state, mirror, ports, on
         <span className={ins.title}>
           {entry.name} <span className={ins.titleKind}>· {t(isPort ? 'serial.port.kindPort' : 'serial.port.kindSim')}</span>
         </span>
-        <button type="button" className={s.railBtn} onClick={() => onOpen(false)} aria-label={t('serial.port.hideInspector')} title={t('serial.port.hideInspector')} data-testid="serial-insp-hide">
-          <IconPanel />
-        </button>
       </div>
       <div className={ins.body}>
         <Section id="connection" title={t('serial.port.sec.connection')} closed={closed.includes('connection')} onToggle={toggle}>

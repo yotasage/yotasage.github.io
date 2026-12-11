@@ -11,7 +11,7 @@ import ColorSwatchPicker from '../UI/ColorSwatchPicker';
 import InspectorFrame from './InspectorFrame';
 import type { Reading } from './useReading';
 
-export default function RulesInspector({ rd, open, onOpen }: { rd: Reading; open: boolean; onOpen: (open: boolean) => void }) {
+export default function RulesInspector({ rd, open }: { rd: Reading; open: boolean }) {
   const { t, hub } = rd;
   const list = rd.settings.rules.list;
   const set = (next: ColorRule[], label: string) => hub.set('rules', { list: next }, label);
@@ -20,7 +20,7 @@ export default function RulesInspector({ rd, open, onOpen }: { rd: Reading; open
   const missing = SUGGESTIONS.filter((s) => !list.some((r) => r.text === s.text));
   const on = list.filter((r) => r.on).length;
   return (
-    <InspectorFrame t={t} open={open} onOpen={onOpen} onClose={() => rd.setRulesOpen(false)} title={t('serialSend.rules.title')} kind={t('serialSend.rules.kind', { n: on })} closeLabel={t('serialSend.rules.close')} testId="serial-rules">
+    <InspectorFrame open={open} onClose={() => rd.setRulesOpen(false)} title={t('serialSend.rules.title')} kind={t('serialSend.rules.kind', { n: on })} closeLabel={t('serialSend.rules.close')} testId="serial-rules">
       <div className={ic.stack}>
         <p className={css.note}>{t('serialSend.rules.lead')}</p>
         {list.length === 0 && <p className={css.dim}>{t('serialSend.rules.none')}</p>}
