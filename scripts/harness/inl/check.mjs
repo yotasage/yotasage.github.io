@@ -175,30 +175,42 @@ for (const stem of ['A', 'B']) {
 }
 if (!found.length) console.log('  not found on this machine: skipped (the generated fixtures above are the required set)');
 else {
+  const readSet = (list) => readFiles(list.map((f) => ({ name: f.name, bytes: new Uint8Array(readFileSync(f.path)), lastModified: statSync(f.path).mtimeMs })));
   const t = performance.now();
-  const parts = await readFiles(found.map((f) => ({ name: f.name, bytes: new Uint8Array(readFileSync(f.path)), lastModified: statSync(f.path).mtimeMs })));
+  const parts = await readSet(found);
   const readMs = performance.now() - t;
   const logs = L.groupParts(parts);
   const rows = summaryRows(logs, parts);
   table(rows);
-  // L11a: the channel and unit of each log's first file, for check-adc.mjs's mode detection.
-  const first = (log) => (parts instanceof Map ? parts.get(log.parts[0]) : parts.find((p) => p.id === log.parts[0]));
-  rows.forEach((r, i) => ownerViews.push({ name: r.log, view: r.view, channel: first(logs[i])?.channel, unit: first(logs[i])?.unit }));
   console.log(`  read ${found.length} file(s) in ${(readMs / 1000).toFixed(2)} s`);
   for (const p of parts) for (const w of p.source.warnings) if (!/flagged/.test(w)) console.log(`  note ${p.fileName}: ${w}`);
-  if (found.length === 2) {
+  // The figures of test-files.md, and every owner-log check below, are for A0.CSV and B0.CSV alone. Later logs the
+  // owner adds (A1.CSV, B1.CSV, …: 2026-12-11) are read and listed above, never joined to A0 and B0 for the checks.
+  const base = found.filter((f) => /^[AB]0\.CSV$/.test(f.name));
+  let bParts = parts, bLogs = logs, bRows = rows;
+  if (base.length !== found.length) {
+    bParts = await readSet(base);
+    bLogs = L.groupParts(bParts);
+    bRows = summaryRows(bLogs, bParts);
+    console.log(`  the checks below use ${base.map((f) => f.name).join(' and ')} alone; ${found.length - base.length} later file(s) only listed`);
+  }
+  // L11a: the channel and unit of each log's first file, for check-adc.mjs's mode detection.
+  const first = (log) => (bParts instanceof Map ? bParts.get(log.parts[0]) : bParts.find((p) => p.id === log.parts[0]));
+  bRows.forEach((r, i) => ownerViews.push({ name: r.log, view: r.view, channel: first(bLogs[i])?.channel, unit: first(bLogs[i])?.unit }));
+  const rowsChecked = bRows;
+  if (base.length === 2) {
     // docs/inl-dnl/test-files.md "Per file".
     const want = {
       A: { n: 141046, start: '2026-12-05 14:59:32', end: '2026-12-07 06:10:17', flagged: 706 },
       B: { n: 140074, start: '2026-12-05 23:18:38', end: '2026-12-07 14:13:11', flagged: 39 },
     };
-    for (const r of rows) {
+    for (const r of rowsChecked) {
       const w = want[r.log];
       if (!ok(!!w, `unexpected log ${r.log}`)) continue;
       ok(r.n === w.n && when(r.startMs) === w.start && when(r.endMs) === w.end && r.flagged === w.flagged, `${r.log}: ${r.n} readings ${when(r.startMs)} → ${when(r.endMs)}, ${r.flagged} flagged; test-files.md says ${w.n}, ${w.start} → ${w.end}, ${w.flagged}`);
     }
-    if (rows.length === 2) console.log('  counts, first and last reading and flagged readings agree with test-files.md');
-  } else console.log('  more files than A0 and B0: the numbers of test-files.md are not checked');
+    if (rowsChecked.length === 2) console.log('  counts, first and last reading and flagged readings agree with test-files.md');
+  } else console.log('  A0.CSV and B0.CSV are not both there: the numbers of test-files.md are not checked');
 }
 
 // ── 3. Steps (L2) ────────────────────────────────────────────────────────────────────────────────────────────────

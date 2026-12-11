@@ -14,6 +14,8 @@ code log; the meter is on auto range and `Overrange` marks readings taken while 
 meter clock runs 8 h 02 min 53 s ahead of A's (see "The pair" below): times of B below are B's own clock unless
 marked "A clock".
 
+**Later logs (2026-12-11):** `A1.CSV` (8 300 038 B) and `B1.CSV` (8 296 197 B) appeared in the same folder on 2026-12-11, read by exact name only and not yet described here. The harness reads and lists them, but every figure below and every owner-log check is for `A0.CSV` and `B0.CSV` alone (check.mjs never joins the later files to them for the checks; before this, they were joined and 30 checks failed).
+
 ### Format
 
 - 21 header lines: `"Rohde&Schwarz HMC8012 -Log-File"`, `"Date:"; 2026-12-05`, start and stop time, `#ADC Rate;Slow`,
