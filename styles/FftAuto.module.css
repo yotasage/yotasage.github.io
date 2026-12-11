@@ -1,0 +1,110 @@
+/* X2d-1 (docs/fft/notes-X2d-1.md): the automatic choices' chips at the plot's lower right
+   (components/Fft/AutoChips.tsx). The chip, the menu and its items are the plotter's own (styles/PlotterClock.module.css,
+   imported unchanged); here only what the plotter's one chip does not have: a row of chips, the chip's muted name, the
+   reason sentence in the menu. X2d-2: on a phone the row gives way to one "Auto · n" chip (.phone) whose menu lists
+   every choice; the Setup fields' Auto marks (components/Fft/setup/AutoMark.tsx) with their menu under the mark. */
+
+.row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--pl-space-1, 4px);
+  pointer-events: none;
+}
+
+.name {
+  color: var(--pl-ink-3);
+}
+
+.reason {
+  width: max-content;
+  max-width: min(300px, var(--auto-w, 300px));
+  padding: 2px 6px 4px;
+  color: var(--pl-ink);
+  font-size: var(--pl-text-head);
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.menu {
+  max-width: var(--auto-w, 320px);
+}
+
+.place {
+  /* AutoChips gives the plot area's lower right corner (the plotter's .wrap moves the box up and left of it). */
+  left: var(--auto-x, 0px);
+  top: var(--auto-y, 0px);
+}
+
+/* X2d-2: the row on wider layouts, the one folded chip on a phone (whose 40 px targets come from the shell's phone rule). */
+/* `.place` raises these over the plotter's `.chip { display: inline-flex }`, whichever sheet loads last. */
+.place .phone {
+  display: none;
+}
+
+[data-mode='phone'] .place .row {
+  display: none;
+}
+
+[data-mode='phone'] .place .phone {
+  display: inline-flex;
+}
+
+/* ---- The Setup fields' Auto marks (X2d-2) ---- */
+
+/* A full-width line of the section's grid under the field, right-aligned as the D18 chips (FftSetup.module.css .chips). */
+.markLine {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.markWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--pl-line);
+  border-radius: 999px;
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mark[data-state='own'] {
+  background: transparent;
+}
+
+.mark:hover {
+  background: var(--pl-well-hover);
+}
+
+.mark:focus-visible {
+  outline: 2px solid var(--pl-accent);
+  outline-offset: 1px;
+}
+
+.caret {
+  font-size: 9px;
+  opacity: 0.8;
+}
+
+/* Under the mark, its right edge on the mark's, over the rows below (the plotter's menu box). */
+.markMenu {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  z-index: 30;
+  --auto-w: min(300px, calc(100vw - 24px));
+}

@@ -7,7 +7,7 @@
 import type { ParsedDataset } from '../types';
 import type { CheckedHandoff, ColumnScan, HandoffRange } from '../../waveforms/fftChannel';
 import { secondsPerXUnit } from '../../waveforms/handoffBase';
-import { countText } from '../../plotter/sendFft';
+import { fmtInt as countText, fmtSi } from '../format';
 
 /**
  * The dataset of a received payload: each column's samples (O1e: several traces, or a differential pair P and N) with
@@ -41,9 +41,12 @@ export function datasetFromHandoff(p: CheckedHandoff, scans: readonly ColumnScan
   };
 }
 
-/** Bytes a dataset's columns hold (8 per value): what the kept received datasets are capped by (O1e). */
+/**
+ * Bytes a dataset's columns hold (8 per value): what the kept received datasets are capped by (O1e). By its columns'
+ * metadata (P1a: the page may hold none of the samples, D13).
+ */
 export function datasetBytes(ds: ParsedDataset): number {
-  return ds.rows * ds.data.length * 8;
+  return ds.rows * ds.columns.length * 8;
 }
 
 /**
@@ -70,16 +73,8 @@ export function keepReceived(list: readonly ParsedDataset[], add: ParsedDataset,
   return { next, dropped, replaced };
 }
 
-const PREFIXES: ReadonlyArray<readonly [number, string]> = [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p'], [1e-15, 'f']];
-
-/** 4 significant digits with an SI prefix and no trailing zeros, as the plotter writes them (1 MS/s, 3.6 ms, 20 ms). */
-export function siText(v: number, unit: string): string {
-  if (!Number.isFinite(v)) return '—';
-  const a = Math.abs(v);
-  if (a === 0) return `0 ${unit}`.trim();
-  for (const [scale, p] of PREFIXES) if (a >= scale * 0.9999 && a < scale * 1000 * 0.9999) return `${Number((v / scale).toPrecision(4))} ${p}${unit}`;
-  return `${Number(v.toPrecision(4))} ${unit}`.trim();
-}
+/** 4 significant figures with an SI prefix and no padded zeros (1 MS/s, 3.6 ms, 20 ms): lib/fft/format.ts's fmtSi. */
+export const siText = (v: number, unit: string): string => fmtSi(v, unit, 4);
 
 /** Which `fft.received.*` sentence says how the samples were reduced. */
 export type ReceivedKind = 'none' | 'decimated' | 'resampled' | 'resampledDecimated';
@@ -96,13 +91,14 @@ export interface HandoffNote {
   mapped: { n: string; first: string; filtered: boolean } | null;
 }
 
-export function handoffNote(p: CheckedHandoff): HandoffNote {
+export function handoffNote(p: CheckedHandoff, samples = p.samples.length): HandoffNote {
   const info = p.info;
   const xUnit = info?.xUnit ?? 's';
   const fmt = (v: number) => siText(v, xUnit);
   // The rate is in Hz on a time axis (the plotter converts), else in samples per X unit.
   const rate = siText(p.sampleRateHz, secondsPerXUnit(xUnit) !== null ? 'S/s' : xUnit ? `S/${xUnit}` : 'S');
-  const n = p.samples.length;
+  // P1a: the samples' count is given when the page holds only the metadata (the worker keeps the samples).
+  const n = samples;
   const r = p.reduction;
   const kind: ReceivedKind = r.kind === 'none' ? 'none' : r.kind === 'decimated' ? 'decimated' : r.factor > 1 ? 'resampledDecimated' : 'resampled';
   return {

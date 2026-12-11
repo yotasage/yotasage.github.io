@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import {
   coherentCandidates,
   coherentSetupFor,
+  coherentTargetDbc,
+  coherentTolForBits,
   fitToneFrequency,
   nearestCoherent,
   stepCoherent,
@@ -234,5 +236,30 @@ describe('candidates', () => {
     assert.equal(nearestCoherent({ n: 200e-6 * FS }, base)?.m, 10);
     assert.equal(nearestCoherent({ m: 30 }, { ...base, primeOnly: true })?.m, 29);
     assert.equal(nearestCoherent({ m: 500 }, base)?.m, 41);
+  });
+});
+
+describe('Coherent setup search target from the ADC bits (E18, notes-A2a §3)', () => {
+  it('keeps the leakage 20 dB under the ideal quantiser SNR', () => {
+    for (const [bits, tol] of [[8, 1.8e-4], [12, 1.1e-5], [14, 2.8e-6], [16, 6.9e-7], [24, 2.7e-9]] as const) {
+      const t = coherentTolForBits(bits);
+      assert.ok(Math.abs(t / tol - 1) < 0.05, `${bits} bits: ${t}`);
+      assert.ok(toneLeakageDbc(t) <= coherentTargetDbc(bits) + 1e-9, `${bits} bits under the target`);
+      assert.ok(toneLeakageDbc(t * 1.01) > coherentTargetDbc(bits), `${bits} bits: the largest such offset`);
+    }
+    assert.ok(Math.abs(coherentTargetDbc(16) - (-(6.02 * 16 + 1.76) - 20)) < 0.02);
+    for (const bad of [null, undefined, 0, -3, NaN, Infinity]) assert.ok(Number.isNaN(coherentTolForBits(bad)));
+  });
+
+  it('proposes only setups under the target when bits are given', () => {
+    const opts = { fs: 1e6, f0: 1e6 / Math.PI, maxN: 1 << 20, tol: 1e-3 };
+    const loose = coherentCandidates({ ...opts, count: 9 });
+    const tight = coherentCandidates({ ...opts, bits: 12, count: 9 });
+    assert.ok(loose.some((s) => s.leakageDbc > coherentTargetDbc(12)), 'the 1e-3 tolerance lets leaky setups through');
+    assert.ok(tight.length > 0);
+    for (const s of tight) assert.ok(s.leakageDbc <= coherentTargetDbc(12), `M ${s.m}: ${s.leakageDbc} dBc`);
+    // bits never loosen a typed tolerance
+    const typed = coherentCandidates({ ...opts, tol: 1e-9, bits: 8, count: 3 });
+    for (const s of typed) assert.ok(Math.abs(s.errorCycles) <= 1e-9);
   });
 });

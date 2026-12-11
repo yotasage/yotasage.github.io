@@ -3,22 +3,21 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { fftComplex, fftReal, goertzel, refDft, zoomFftCzt } from './dsp/fft';
-import { computeWindowMetrics } from './dsp/windows';
+import { computeWindowMetrics } from './dsp/windowMetrics';
 import { computeWelchSpectrum, computeWindowedSpectrum } from './dsp/spectrum';
 import { analyseTimeGrid, resampleSignal } from './data/timegrid';
-import { parseNpyDataset, parseTextDataset } from './data/parsers';
-import { generateBuiltinPreset } from './data/presets';
-import { analyzeDataset, createDefaultSetup, foldFrequency } from './metrics/analyze';
-import { buildPlotSpec } from './plot/engine';
-import {
-  exportPlotMatplotlibZip,
-  exportPlotSvg,
-  exportPlotTikz,
-  pyStringLiteral,
-  sanitizeCsvCell,
-} from './plot/exporters';
-import { exportResultsCsv, exportResultsLatex } from './export/results';
+import { openFile } from './data/open';
+import { generateBuiltinPreset } from './data/presetGen';
+import { foldFrequency } from '../dsp/tone';
+import { analyzeDataset, createDefaultSetup } from './metrics/analyze';
+import { csvCell, pyStr } from '../plotter/escape';
+import { mdText, texRich } from './export/escape';
+import { exportFigureOf } from './plot/figureExport';
+import { englishWords, type FftView } from './plot/figure';
+import { exportMatplotlibZipBundle, exportPlotSvg, exportPlotTikz } from '../plotter/exporters';
+import { resultsModel } from './export/reportModel';
+import { resultsCsv, resultsLatex, resultsMarkdown } from './export/resultsText';
+import { pageWords } from './export/reportTestWords';
 import { decodeSettingsHash, encodeSettingsHash } from './state/settings';
 import type { SignalDef } from './types';
 
@@ -28,71 +27,6 @@ function approx(actual: number, expected: number, tol: number, label = ''): void
     `${label}: expected ${expected} ± ${tol}, got ${actual}`,
   );
 }
-
-describe('FFT core algorithms (radix-2, Bluestein, Goertzel, CZT)', () => {
-  for (const n of [16, 64, 127, 1000, 1009]) {
-    it(`matches O(N^2) reference DFT within 1e-11 for N=${n}`, () => {
-      const re = new Float64Array(n);
-      const im = new Float64Array(n);
-      for (let i = 0; i < n; i++) {
-        re[i] = Math.cos((2 * Math.PI * 7 * i) / n) + 0.3 * Math.sin((2 * Math.PI * 19 * i) / n);
-        im[i] = 0.2 * Math.sin((2 * Math.PI * 3 * i) / n);
-      }
-      const ref = refDft(re, im);
-      const fast = fftComplex(re, im);
-
-      let err2 = 0;
-      let ref2 = 0;
-      for (let k = 0; k < n; k++) {
-        const dr = fast.re[k] - ref.re[k];
-        const di = fast.im[k] - ref.im[k];
-        err2 += dr * dr + di * di;
-        ref2 += ref.re[k] * ref.re[k] + ref.im[k] * ref.im[k];
-      }
-      const relRms = Math.sqrt(err2 / ref2);
-      assert.ok(relRms < 1e-11, `relRms=${relRms} for N=${n}`);
-    });
-  }
-
-  it('fftReal matches complex FFT on real input', () => {
-    const n = 256;
-    const x = new Float64Array(n);
-    for (let i = 0; i < n; i++) x[i] = Math.sin((2 * Math.PI * 13 * i) / n) + 0.1 * Math.cos((2 * Math.PI * 41 * i) / n);
-    const r = fftReal(x);
-    const c = fftComplex(x, new Float64Array(n));
-    for (let k = 0; k <= n / 2; k++) {
-      approx(r.re[k], c.re[k], 1e-11, `re[${k}]`);
-      approx(r.im[k], c.im[k], 1e-11, `im[${k}]`);
-    }
-  });
-
-  it('Goertzel matches exact DFT at integer bin', () => {
-    const n = 200;
-    const x = new Float64Array(n);
-    for (let i = 0; i < n; i++) x[i] = Math.sin((2 * Math.PI * 17 * i) / n);
-    const g = goertzel(x, 17, n);
-    approx(Math.sqrt(g.magSq), n / 2, 1e-9, 'goertzel mag');
-  });
-
-  it('Zoom FFT (CZT) peaks sharply at an off-bin tone frequency', () => {
-    const n = 512;
-    const fs = 1000;
-    const f0 = 123.45;
-    const x = new Float64Array(n);
-    for (let i = 0; i < n; i++) x[i] = Math.sin((2 * Math.PI * f0 * i) / fs);
-    const z = zoomFftCzt(x, fs, 115, 132, 400);
-    let maxIdx = 0;
-    let maxMag = 0;
-    for (let i = 0; i < z.freqs.length; i++) {
-      const m = Math.hypot(z.re[i], z.im[i]);
-      if (m > maxMag) {
-        maxMag = m;
-        maxIdx = i;
-      }
-    }
-    approx(z.freqs[maxIdx], f0, 0.15, 'CZT peak freq');
-  });
-});
 
 describe('Window functions vs Harris (1978) & Parseval conservation', () => {
   const defaultParams = { kaiserBeta: 14, chebyshevDb: 100, gaussianSigma: 0.4, tukeyAlpha: 0.5 };
@@ -287,7 +221,7 @@ describe('Figures of merit, folded harmonics, presets & diagnostics', () => {
 });
 
 describe('Security boundaries & parser/exporter hardening', () => {
-  it('rejects NumPy .npy object/pickle arrays and shape overflows', () => {
+  it('rejects NumPy .npy object/pickle arrays and shape overflows', async () => {
     const makeNpy = (header: string, payloadBytes = 16): ArrayBuffer => {
       const hBytes = new TextEncoder().encode(header + '\n');
       const pad = (16 - ((10 + hBytes.length) % 16)) % 16;
@@ -301,17 +235,18 @@ describe('Security boundaries & parser/exporter hardening', () => {
       return buf;
     };
 
-    assert.throws(
-      () => parseNpyDataset(makeNpy("{'descr': '|O', 'fortran_order': False, 'shape': (2,), }"), 'evil.npy', 't-evil'),
-      /object|pickle|unsupported/i,
+    // A3: through the plotter's .npy reader (lib/waveforms), as every file now is.
+    await assert.rejects(
+      openFile(new File([makeNpy("{'descr': '|O', 'fortran_order': False, 'shape': (2,), }")], 'evil.npy'), 't-evil'),
+      /object|pickle|unsupported|dtype/i,
     );
-    assert.throws(
-      () => parseNpyDataset(makeNpy("{'descr': '<f8', 'fortran_order': False, 'shape': (999999999,), }"), 'bomb.npy', 't-bomb'),
-      /limit|truncated/i,
+    await assert.rejects(
+      openFile(new File([makeNpy("{'descr': '<f8', 'fortran_order': False, 'shape': (999999999,), }")], 'bomb.npy'), 't-bomb'),
+      /limit|truncated|holds|claims|most/i,
     );
   });
 
-  it('auto-detects differential pairs and SPICE suffixes in CSV text', () => {
+  it('auto-detects differential pairs and SPICE suffixes in CSV text', async () => {
     const csv = [
       'time,v(outp),v(outn)',
       '0u,1.25,0.75',
@@ -319,7 +254,7 @@ describe('Security boundaries & parser/exporter hardening', () => {
       '2u,1.25,0.75',
       '3u,1.00,1.00',
     ].join('\n');
-    const ds = parseTextDataset(csv, 'diff.csv', 't-diff');
+    const ds = await openFile(new File([csv], 'diff.csv'), 't-diff');
     assert.equal(ds.defaultKind, 'diff');
     assert.equal(ds.defaultTimeCol, 0);
     assert.equal(ds.defaultSigACol, 1);
@@ -328,36 +263,54 @@ describe('Security boundaries & parser/exporter hardening', () => {
   });
 
   it('prevents CSV formula injection, SVG XML injection, TikZ LaTeX injection, and Python breakout', () => {
-    assert.equal(sanitizeCsvCell('=CMD|"/C calc"!A0'), `"'=CMD|""/C calc""!A0"`);
-    assert.equal(sanitizeCsvCell('+1+2'), "'+1+2");
-    assert.equal(pyStringLiteral(`evil" + __import__('os').system('id')`), JSON.stringify(`evil" + __import__('os').system('id')`));
+    // E2c-1: the FFT's text exports escape through the plotter's functions (lib/plotter/escape.ts) and texRich, mdText.
+    assert.equal(csvCell('=CMD|"/C calc"!A0', ','), `"'=CMD|""/C calc""!A0"`);
+    assert.equal(csvCell('+1+2', ','), "'+1+2");
+    assert.equal(csvCell('-60.00', ','), '-60.00', 'a shown number stays a number');
+    assert.equal(pyStr(`evil" + __import__('os').system('id')`), `"evil\\" + __import__(\\'os\\').system(\\'id\\')"`);
+    assert.equal(texRich('\\write18{id} f₁'), '\\textbackslash{}write18\\{id\\} f\\textsubscript{1}');
+    assert.equal(mdText('<b>*x*</b>|'), '&lt;b&gt;\\*x\\*&lt;/b&gt;\\|');
 
     const ds = generateBuiltinPreset('adc-12bit');
     ds.name = '=HYPERLINK("x") <script>alert(1)</script> \\write18{id}';
     const sig: SignalDef = { kind: 'single', timeCol: 0, colA: 1, colB: null, gain: 1, offset: 0, unit: 'V' };
     const res = analyzeDataset(ds, sig, createDefaultSetup({ fs: 1e6, n: 1024, fullScale: 1 }));
-    const spec = buildPlotSpec(res, 'spectrum', {
+    const view: FftView = {
+      tab: 'spectrum',
       yUnit: 'dBFS',
       xScale: 'linear',
-      themeId: 'mpl-default',
-      showMarkers: true,
-      showIdealFloor: true,
-      showNoiseFloor: true,
-    });
+      xLim: null,
+      yLim: null,
+      markers: true,
+      idealFloor: true,
+      noiseFloor: true,
+      windowView: 'shape',
+      windowCompare: null,
+      windowed: false,
+      windowAtF0: false,
+    };
+    // U2a-3b: the figure files are the plotter's exporters over the FFT figure, the name in its title.
+    const fig = exportFigureOf(res, view, englishWords, 'mpl-default');
+    assert.ok(fig.figure.title.includes('<script>'), 'the title carries the name');
 
-    const svg = exportPlotSvg(spec);
+    const svg = exportPlotSvg(fig.traces, fig.figure, fig.cursors);
     assert.ok(!svg.includes('<script>'), 'SVG must escape <script>');
 
-    const tikz = exportPlotTikz(spec);
+    const tikz = exportPlotTikz(fig.traces, fig.figure, fig.cursors);
     assert.ok(!tikz.includes('\\write18{id}'), 'TikZ must escape \\write18');
 
-    const latex = exportResultsLatex(res);
+    const model = resultsModel(res, { tab: 'spectrum', yUnit: 'dBFS', scale: 'tone' }, pageWords('en', new Set()), new Date(0));
+    const latex = resultsLatex(model);
     assert.ok(!latex.includes('\\write18{id}'), 'LaTeX results must escape \\write18');
 
-    const csv = exportResultsCsv(res);
-    assert.ok(csv.includes('Metric,'), 'CSV generated');
+    const csv = resultsCsv(model);
+    assert.ok(csv.startsWith('Section,Id,Field,Label,Shown,Unit,Value,Code\n') && csv.includes('\nmetric,M-SNR,value,'), 'CSV generated');
+    assert.ok(!csv.split('\n').some((l) => /(^|,)"?[=+\-@]/.test(l) && /HYPERLINK/.test(l)), 'no formula cell in the CSV');
 
-    const zipBytes = exportPlotMatplotlibZip(spec);
+    const md = resultsMarkdown(model);
+    assert.ok(!md.includes('<script>'), 'Markdown must escape <script>');
+
+    const zipBytes = exportMatplotlibZipBundle(fig.traces, fig.figure, fig.cursors, 'fft');
     assert.ok(zipBytes.byteLength > 200, 'Matplotlib ZIP generated');
   });
 

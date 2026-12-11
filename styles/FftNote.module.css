@@ -1,0 +1,86 @@
+/* The FFT & Spectrum Analyzer's status note (R1a, after the serial monitor's SerialNote.module.css). From 1360 px it is
+   in the title bar's row, first in its right group, shrinking to an ellipsis before the site's controls (no row of its
+   own, D39). Below 1360 px it lies under the title bar, across its width, in the top of FftShell's `.noteRow`, which
+   keeps --fft-note-row (set on the shell) free for it. Its opened part is a popover (FftNoteMore.tsx, FftNotePop.module.css)
+   in the toolbar menus' look, over the page. Studio tokens only. */
+.note {
+  position: relative;
+  display: flex;
+  /* It takes what the right group has left and adds nothing to the group's own size (contain), so the Analyzer · Theory
+     tabs stay centred and the line gives way first. */
+  flex: 1 1 0;
+  justify-content: flex-end;
+  contain: inline-size;
+  align-items: center;
+  gap: var(--pl-space-2);
+  min-width: 0;
+  margin-right: var(--pl-space-2);
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.line {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lead {
+  color: var(--pl-ink);
+  font-weight: 650;
+}
+
+.toggle {
+  flex: 0 0 auto;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+/* Below 1360 px: a slim row of its own under the title bar, its whole width. */
+@media (max-width: 1359px) {
+  .note {
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 0;
+    right: 0;
+    height: var(--fft-note-row);
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 var(--pl-space-3);
+    border-bottom: 1px solid var(--pl-line);
+    background: var(--pl-accent-soft);
+  }
+
+  .note {
+    justify-content: flex-start;
+    contain: none;
+  }
+
+  .line {
+    flex: 1 1 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .note {
+    padding: 0 var(--pl-space-2);
+  }
+}

@@ -1,0 +1,143 @@
+/* X2b-2: the FFT tool's shortcut sheet (components/Fft/KeySheet.tsx), in the look of the plotter's ShortcutsModal
+   (styles/Plotter.module.css "Shortcuts Modal": a centred dialog, the groups in two columns, one from 960 px down),
+   written from the studio tokens (styles/StudioTokens.module.css) so the plotter's whole module is not loaded here. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  background: var(--pl-scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.dialog {
+  width: min(720px, 100%);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--pl-radius-pop);
+  border: 1px solid var(--pl-line-strong);
+  background: var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-dialog);
+  color: var(--pl-ink);
+  font-family: var(--pl-font);
+  overflow: hidden;
+  outline: none;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1.1rem;
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-well);
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.sub {
+  margin: 0.18rem 0 0;
+  font-size: var(--pl-text-m);
+  color: var(--pl-ink-2);
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--pl-ink-2);
+  cursor: pointer;
+}
+
+.close:hover {
+  color: var(--pl-ink);
+  background: var(--pl-well-hover);
+  border-color: var(--pl-line);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 1rem 1.1rem;
+  overflow-y: auto;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.groupTitle {
+  margin: 0 0 0.1rem;
+  font-size: var(--pl-text-s);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--pl-ink-2);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.desc {
+  font-size: var(--pl-text-m);
+  color: var(--pl-ink-2);
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 0.14rem 0.38rem;
+  border-radius: 4px;
+  border: 1px solid var(--pl-line-strong);
+  background: var(--pl-well);
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  color: var(--pl-ink);
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .backdrop {
+    padding: 0.5rem;
+  }
+  .kbd {
+    white-space: normal;
+    text-align: right;
+  }
+}

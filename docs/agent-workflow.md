@@ -49,8 +49,10 @@ cost about 45% less, before counting savings from fewer checks.
   the steps that need them.
 - **One agent at a time.** Do not run two agents side by side, not even a research agent beside a code agent: the
   owner often has other sessions open, and parallel agents use up the 5-hour limit too fast (2026-11-11, resistor
-  lookup). Pause the second one and resume it with `SendMessage` when the first is done. **Exception:** the owner may
-  allow more for a build (the serial monitor: up to 3 at once, 2026-12-09); then follow the rules for parallel agents.
+  lookup). Pause the second one and resume it with `SendMessage` when the first is done. **Exceptions:** the owner may
+  allow more for a build (the serial monitor: up to 3 at once, 2026-12-09); then follow the rules for parallel agents. And
+  (owner, 2026-12-09) one research or documentation agent may run beside the code step agent, if it only reads and
+  writes its own notes file, runs no builds, browsers or harness UI, and commits only its own path.
 - **Rules for parallel agents in one worktree** (learnt in the serial monitor's S4a, S4b and S2b, 2026-12-09):
   - one shared lock folder (`.local/harness.lock`, taken with `mkdir` in a loop with a time limit) around every
     `npm test`, `npm run verify`, build and harness browser run, each wrapped in `timeout` and released whatever the

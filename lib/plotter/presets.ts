@@ -12,6 +12,10 @@ import { WaveformDataset } from '../waveforms/types';
 import { PlotDataset, fromWaveformDataset } from './data/dataset';
 import { parseVcdText } from '../waveforms/vcd';
 import { CursorState, FigureConfig, TraceConfig } from './types';
+import { createBaseFigure } from './figureDefaults';
+
+/** The default figure lives in figureDefaults.ts (no readers, for the FFT tool, U2a-1); re-exported for every import. */
+export { createBaseFigure };
 
 /**
  * The examples keep the colours they were made with (before the Okabe–Ito default palette, D24, U6b); lime is a
@@ -53,50 +57,6 @@ function gaussian(rng: () => number): number {
   const u1 = Math.max(1e-9, rng());
   const u2 = rng();
   return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-}
-
-export function createBaseFigure(overrides: Partial<FigureConfig> = {}): FigureConfig {
-  return {
-    title: '',
-    xLabel: 'Time [s]',
-    yLeftLabel: 'Voltage [V]',
-    yRightLabel: '',
-    mode: 'line',
-    theme: 'auto',
-    xScale: 'linear',
-    yLeftScale: 'linear',
-    yRightScale: 'linear',
-    showGrid: true,
-    showMinorGrid: false,
-    showLegend: true,
-    legendPos: 'upper-right',
-    subplotMode: 'single',
-    autoDualY: true,
-    aspectRatio: 16 / 9,
-    xLim: null,
-    yLeftLim: null,
-    yRightLim: null,
-    homeXLim: null,
-    homeYLeftLim: null,
-    showXLabel: true,
-    showYLabel: true,
-    showXTicks: true,
-    showYTicks: true,
-    xTickFormat: 'si',
-    yTickFormat: 'si',
-    xDisplayRange: null,
-    yDisplayRange: null,
-    refLines: [],
-    spans: [],
-    markers: [],
-    annotations: [],
-    xyXTraceId: null,
-    eye: { uiPeriod: 1e-10, triggerOffset: 0, uiSpan: 2, threshold: null },
-    histogram: { bins: 28, density: true, showGaussianFit: true },
-    regression: { enabled: false, traceId: null, degree: 1 },
-    exportShowCursors: false,
-    ...overrides,
-  };
 }
 
 function buildRlcCorners() {

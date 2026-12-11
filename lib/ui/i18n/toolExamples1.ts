@@ -91,9 +91,6 @@ export const en = {
   'ex.paint.iso.desc': 'High-contrast shaded isometric blocks with a separate shadow layer for testing selection, cropping, and color sampling.',
 
   /* ── FFT & Spectrum Analyzer ────────────────────────────────────────── */
-  'ex.fft.title': 'Signal & spectrum examples',
-  'ex.fft.lead': 'Load a synthesized test signal to explore spectral leakage, window trade-offs, harmonics, chirps, and SNR / ENOB metrics.',
-  'ex.fft.action': 'Load signal →',
 
   /* ── Integral Calculator ────────────────────────────────────────────── */
   'ex.int.title': 'Worked integral examples',
@@ -258,9 +255,6 @@ export const nb: Record<keyof typeof en, string> = {
   'ex.paint.iso.desc': 'Kontrastrike isometriske blokker med eget skyggelag for utvalg, beskjæring og fargeplukking.',
 
   /* ── FFT & Spectrum Analyzer ────────────────────────────────────────── */
-  'ex.fft.title': 'Signal- og spektrumeksempler',
-  'ex.fft.lead': 'Last inn et testnettverk eller syntetisk signal for å utforske spektrallekkasje, vindusfunksjoner, harmoniske og SNR/ENOB.',
-  'ex.fft.action': 'Last inn signal →',
 
   /* ── Integral Calculator ────────────────────────────────────────────── */
   'ex.int.title': 'Løste integraleksempler',

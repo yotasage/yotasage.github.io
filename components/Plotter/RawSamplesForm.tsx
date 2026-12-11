@@ -28,7 +28,7 @@ const BYTES = new Map(TYPES);
 
 const num = (s: string) => (s.trim() === '' ? NaN : Number(s));
 
-export function RawSamplesForm({ loader, f, t }: { loader: FileLoader; f: LoadFailure; t: TFunc }) {
+export function RawSamplesForm({ loader, f, t }: { loader: Pick<FileLoader, 'readRaw'>; f: Pick<LoadFailure, 'file' | 'params'>; t: TFunc }) {
   const guess = f.params.rawType as RawSampleType;
   const [type, setType] = useState<RawSampleType>(BYTES.has(guess) ? guess : 'int16');
   const [order, setOrder] = useState<ByteOrder>(f.params.rawOrder === 'be' ? 'be' : 'le');

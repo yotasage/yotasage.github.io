@@ -33,8 +33,59 @@ import { en as emWavesEn, nb as emWavesNb } from './i18n/emWaves';
 import { en as emWhys1En, nb as emWhys1Nb } from './i18n/emWhys1';
 import { en as emWhys2En, nb as emWhys2Nb } from './i18n/emWhys2';
 import { en as emWhys3En, nb as emWhys3Nb } from './i18n/emWhys3';
-import { en as fftEn, nb as fftNb } from './i18n/fft';
-import { en as fftWaitsEn, nb as fftWaitsNb } from './i18n/fftWaits';
+import { en as fftEn } from './i18n/fft';
+import { nb as fftNb } from './i18n/fftNb';
+import { en as fftWaitsEn } from './i18n/fftWaits';
+import { nb as fftWaitsNb } from './i18n/fftWaitsNb';
+import { en as fftFigureEn } from './i18n/fftFigure';
+import { nb as fftFigureNb } from './i18n/fftFigureNb';
+import { en as fftDataEn } from './i18n/fftData';
+import { nb as fftDataNb } from './i18n/fftDataNb';
+import { en as fftUndoEn } from './i18n/fftUndo';
+import { nb as fftUndoNb } from './i18n/fftUndoNb';
+import { en as fftShellEn } from './i18n/fftShell';
+import { nb as fftShellNb } from './i18n/fftShellNb';
+import { en as fftSetupEn } from './i18n/fftSetup';
+import { nb as fftSetupNb } from './i18n/fftSetupNb';
+import { en as fftCursorsEn } from './i18n/fftCursors';
+import { nb as fftCursorsNb } from './i18n/fftCursorsNb';
+import { en as fftMarkersEn } from './i18n/fftMarkers';
+import { nb as fftMarkersNb } from './i18n/fftMarkersNb';
+import { en as fftResultsEn } from './i18n/fftResults';
+import { nb as fftResultsNb } from './i18n/fftResultsNb';
+import { en as fftChecksEn } from './i18n/fftChecks';
+import { nb as fftChecksNb } from './i18n/fftChecksNb';
+import { en as fftCheckTextEn } from './i18n/fftCheckText';
+import { nb as fftCheckTextNb } from './i18n/fftCheckTextNb';
+import { en as fftStripEn } from './i18n/fftStrip';
+import { nb as fftStripNb } from './i18n/fftStripNb';
+import { en as fftStripViewEn } from './i18n/fftStripView';
+import { nb as fftStripViewNb } from './i18n/fftStripViewNb';
+import { en as fftStartEn } from './i18n/fftStart';
+import { en as fftNoteEn } from './i18n/fftNote';
+import { en as fftNoteMoreEn } from './i18n/fftNoteMore';
+import { nb as fftStartNb } from './i18n/fftStartNb';
+import { nb as fftNoteNb } from './i18n/fftNoteNb';
+import { nb as fftNoteMoreNb } from './i18n/fftNoteMoreNb';
+import { en as fftKeysEn } from './i18n/fftKeys';
+import { nb as fftKeysNb } from './i18n/fftKeysNb';
+import { en as fftAutoEn } from './i18n/fftAuto';
+import { nb as fftAutoNb } from './i18n/fftAutoNb';
+import { en as fftCohEn } from './i18n/fftCoh';
+import { nb as fftCohNb } from './i18n/fftCohNb';
+import { en as fftWinEn } from './i18n/fftWin';
+import { nb as fftWinNb } from './i18n/fftWinNb';
+import { en as fftPlotEn } from './i18n/fftPlot';
+import { nb as fftPlotNb } from './i18n/fftPlotNb';
+import { en as fftCompareEn } from './i18n/fftCompare';
+import { nb as fftCompareNb } from './i18n/fftCompareNb';
+import { en as fftExportEn, nb as fftExportNb } from './i18n/fftExport';
+import { en as fftReportEn } from './i18n/fftReport';
+import { nb as fftReportNb } from './i18n/fftReportNb';
+import { en as fftTheoryEn } from './i18n/fftTheory';
+import { nb as fftTheoryNb } from './i18n/fftTheoryNb';
+import { en as fftTheoryMetricsEn } from './i18n/fftTheoryMetrics';
+import { nb as fftTheoryMetricsNb } from './i18n/fftTheoryMetricsNb';
 import { en as inlEn } from './i18n/inl';
 import { nb as inlNb } from './i18n/inlNb';
 import { en as inlPageEn } from './i18n/inlPage';
@@ -231,6 +282,31 @@ export const en = {
   ...calculusIdentitiesEn,
   ...fftEn,
   ...fftWaitsEn,
+  ...fftFigureEn,
+  ...fftDataEn,
+  ...fftUndoEn,
+  ...fftShellEn,
+  ...fftCursorsEn,
+  ...fftMarkersEn,
+  ...fftResultsEn,
+  ...fftChecksEn,
+  ...fftCheckTextEn,
+  ...fftStripEn,
+  ...fftStripViewEn,
+  ...fftStartEn,
+  ...fftNoteEn,
+  ...fftNoteMoreEn,
+  ...fftKeysEn,
+  ...fftAutoEn,
+  ...fftSetupEn,
+  ...fftCohEn,
+  ...fftWinEn,
+  ...fftPlotEn,
+  ...fftCompareEn,
+  ...fftExportEn,
+  ...fftReportEn,
+  ...fftTheoryEn,
+  ...fftTheoryMetricsEn,
   ...inlEn,
   ...inlPageEn,
   ...inlSettingsEn,
@@ -394,6 +470,31 @@ export const nb: Record<TranslationKey, string> = {
   ...calculusIdentitiesNb,
   ...fftNb,
   ...fftWaitsNb,
+  ...fftFigureNb,
+  ...fftDataNb,
+  ...fftUndoNb,
+  ...fftShellNb,
+  ...fftCursorsNb,
+  ...fftMarkersNb,
+  ...fftResultsNb,
+  ...fftChecksNb,
+  ...fftCheckTextNb,
+  ...fftStripNb,
+  ...fftStripViewNb,
+  ...fftStartNb,
+  ...fftNoteNb,
+  ...fftNoteMoreNb,
+  ...fftKeysNb,
+  ...fftAutoNb,
+  ...fftSetupNb,
+  ...fftCohNb,
+  ...fftWinNb,
+  ...fftPlotNb,
+  ...fftCompareNb,
+  ...fftExportNb,
+  ...fftReportNb,
+  ...fftTheoryNb,
+  ...fftTheoryMetricsNb,
   ...inlNb,
   ...inlPageNb,
   ...inlSettingsNb,

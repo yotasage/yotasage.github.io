@@ -1,25 +1,28 @@
 /**
- * N7a: the harmonic and peak table of a spectrum: the fundamental (the largest peak above the DC bins, or the peak
- * within ±2 bins of a given f0), harmonics 2…H folded into the first Nyquist zone, THD (dB and %), THD+N, SINAD, SNR,
- * SFDR with its spur and ENOB, by the FFT tool's definitions and bin summation (lib/fft/metrics/analyze.ts
- * `runAnalysis` with its default conventions, one tone, the whole band): every tone is the sum of its main lobe's bins
- * (± the window's main-lobe half width, `computeWindowMetrics`), a harmonic's bins that belong to DC, the fundamental
- * or an earlier harmonic are not counted again, the noise is every other bin, THD+N and SINAD count harmonics and
- * noise, SNR the noise alone, SFDR is against the largest local maximum outside DC and the fundamental summed over its
- * own main lobe, and ENOB = (SINAD − 1.76 dB + 20·log10(FS / (2·A))) / 6.02 when a full scale is given. The same
- * spectrum gives the same numbers in both tools (harmonics.test.ts compares them).
+ * N7a: the harmonic and peak table of a spectrum, measured by the FFT tool's own core (D4, E44; since A2b-1):
+ * lib/dsp/estimate.ts finds the fundamental (the largest peak past the DC lobe, or the peak within ±2 bins of a given
+ * f0, which only picks the start), its exact centre (fitToneBin, then the IEEE 1057 4-parameter sine fit on the
+ * samples) and whether it is coherent (D7); lib/dsp/metrics.ts gives every component the bins its exact window
+ * response needs (D8), fills the noise under them (D9), folds harmonics 2…H into the first Nyquist zone and leaves out
+ * those on DC, the fundamental, an earlier harmonic or Nyquist (E15), finds spurs by a false-alarm threshold (D11), and
+ * gives THD (dB and %), THD+N, SINAD, SNR and SFDR over the largest detected component; ENOB = (SINAD − 1.76 dB +
+ * 20·log10(FS / (2·A))) / 6.02 when a full scale is given. The same samples give the FFT tool's numbers
+ * (spectrogram.test.ts and the FFT harness's A-PLOTTER rows compare them).
  *
  * The spectrum is the FFT tool's P[k] (one-sided, unit² rms per bin, normalised by S2 = Σw², so a tone's main lobe
  * sums to its mean square). `harmonicsSl` makes it from a trace's samples over a range: the first N of them, N the
- * largest power of two up to `maxPoints` (2^16), windowed (Blackman-Harris by default, as the FFT tool's auto window
- * for a record that is not coherent) and transformed in steps.
+ * largest power of two up to `maxPoints` (2^16), windowed (Blackman-Harris by default) and transformed in steps.
  */
 
-import { computeWindowMetrics, DEFAULT_WINDOW_PARAMS, generateWindow } from '../fft/dsp/windows';
-import type { ResolvedWindowKind } from '../fft/types';
+import { fftPlan, realFft, realFftPlan } from '../dsp/fft';
+import { estimateTone, measureSpectrumTone, type SpectrumFacts, type ToneEstimate } from '../dsp/estimate';
+import type { HarmonicMeasure, ToneMetrics } from '../dsp/metrics';
+import { computeWindowFacts, factsPrototype } from '../dsp/windowFacts';
+import { DEFAULT_WINDOW_PARAMS, generateWindow, type WindowKind as ResolvedWindowKind } from '../dsp/windows';
+import { computeWindowMetrics } from '../fft/dsp/windowMetrics';
 import type { Samples, Times } from './measurements';
 import { SPEC_WINDOWS } from './specConfig';
-import { fftPlan, fftPow2, indexRange, timeAt } from './spectrogram';
+import { indexRange, timeAt } from './spectrogram';
 import { drain, reportProgress, sliceStep, type Sl } from './worker/sliced';
 
 const EPS_POWER = 1e-300;
@@ -80,175 +83,104 @@ export interface HarmonicTable {
   noisePower: number;
 }
 
-export function foldFreq(f: number, fs: number): { folded: number; zone: number } {
-  if (fs <= 0) return { folded: 0, zone: 1 };
-  const af = Math.abs(f);
-  const nyq = fs / 2;
-  const zone = Math.floor(af / nyq) + 1;
-  const rem = af % fs;
-  return { folded: rem <= nyq ? rem : fs - rem, zone };
-}
+const dbOf = (x: number) => 10 * Math.log10(Math.max(EPS_POWER, x));
 
-function gcd(a: number, b: number): number {
-  let x = Math.abs(Math.round(a));
-  let y = Math.abs(Math.round(b));
-  while (y !== 0) {
-    const t = x % y;
-    x = y;
-    y = t;
-  }
-  return x;
-}
-
-function refineLog(power: Float64Array, k: number): number {
-  if (k <= 1 || k >= power.length - 2) return k;
-  const y0 = Math.log(Math.max(EPS_POWER, power[k - 1]));
-  const y1 = Math.log(Math.max(EPS_POWER, power[k]));
-  const y2 = Math.log(Math.max(EPS_POWER, power[k + 1]));
-  const den = y0 - 2 * y1 + y2;
-  if (Math.abs(den) < 1e-15) return k;
-  const d = 0.5 * ((y0 - y2) / den);
-  return !Number.isFinite(d) || Math.abs(d) > 0.55 ? k : k + d;
-}
-
-/** Grandke's two-bin interpolation for the periodic Hann window (the FFT tool's, also for a rectangular record). */
-function refineHann(power: Float64Array, k: number): number {
-  if (k <= 1 || k >= power.length - 2) return k;
-  const m0 = Math.sqrt(Math.max(EPS_POWER, power[k]));
-  const mp = Math.sqrt(Math.max(EPS_POWER, power[k - 1]));
-  const mn = Math.sqrt(Math.max(EPS_POWER, power[k + 1]));
-  if (m0 <= 0) return k;
-  const d = mn >= mp ? (2 * (mn / m0) - 1) / (mn / m0 + 1) : -(2 * (mp / m0) - 1) / (mp / m0 + 1);
-  return !Number.isFinite(d) || Math.abs(d) > 0.55 ? k : k + d;
+/** HarmonicRow.overlapped from lib/dsp/metrics.ts' reason a harmonic is left out. */
+function overlapOf(h: HarmonicMeasure): HarmonicRow['overlapped'] {
+  if (h.leftOut === 'dc' || h.overlappedWith === 'DC') return 'dc';
+  if (h.overlappedWith === 'the fundamental') return 'fundamental';
+  return h.leftOut === 'overlap' || h.leftOut === 'nyquist' ? 'harmonic' : null;
 }
 
 /**
  * The table of a one-sided power spectrum `power` (P[k], unit² per bin, k = 0 … n/2) of `n` samples at rate `fs`,
- * windowed by `window` with main-lobe half width `halfWidth` bins.
+ * windowed by `window` (null: rectangular) whose main-lobe half width `halfWidth` stands in when the window's first
+ * null is not found. With `record` (the n samples, not windowed) f0 is the 4-parameter sine fit's; without, fitToneBin's.
  */
-export function harmonicTable(power: Float64Array, fs: number, n: number, window: ResolvedWindowKind | null, halfWidth: number, opts: HarmonicOptions): HarmonicTable {
-  const bins = power.length;
+export function harmonicTable(power: Float64Array, fs: number, n: number, window: ResolvedWindowKind | null, halfWidth: number, opts: HarmonicOptions, record?: Float64Array): HarmonicTable {
+  const sf = spectrumFactsOf(power, n, window, halfWidth);
+  const est = estimateTone(sf, record ?? null, hintBin(fs, n, opts));
+  return tableOf(sf, est, measureOf(sf, est, n, opts, !!record), fs, n, window, opts);
+}
+
+/** The typed f0 as a starting bin (E12), or null. */
+function hintBin(fs: number, n: number, opts: HarmonicOptions): number | null {
+  return opts.f0 !== null && opts.f0 > 0 && opts.f0 < fs / 2 ? Math.round(opts.f0 / (fs / n)) : null;
+}
+
+function measureOf(sf: SpectrumFacts, est: ToneEstimate, n: number, opts: HarmonicOptions, fitted: boolean): ToneMetrics {
+  return measureSpectrumTone(sf, est, { harmonics: opts.harmonics, fill: true, oneDft: fitted && est.fitSamples === n });
+}
+
+/** What lib/dsp/estimate.ts needs of the spectrum: the window (DEFAULT_WINDOW_PARAMS), its sums and first null. */
+function spectrumFactsOf(power: Float64Array, n: number, window: ResolvedWindowKind | null, halfWidth: number): SpectrumFacts {
+  const kind: ResolvedWindowKind = window ?? 'rectangular';
+  const w = generateWindow(kind, n, DEFAULT_WINDOW_PARAMS);
+  let s1 = 0;
+  let s2 = 0;
+  for (let i = 0; i < n; i++) {
+    const v = w[i];
+    s1 += v;
+    s2 += v * v;
+  }
+  const facts = computeWindowFacts(kind, DEFAULT_WINDOW_PARAMS, n, w, { s1, s2 });
+  return {
+    power,
+    window: w,
+    s1,
+    s2,
+    enbwBins: s1 !== 0 ? (n * s2) / (s1 * s1) : 1,
+    firstNullBins: facts.firstNullBins,
+    lobeFallback: halfWidth,
+    proto: factsPrototype(kind, DEFAULT_WINDOW_PARAMS, n, w),
+    nu: 2,
+    band: [0, power.length - 1],
+    rect: kind === 'rectangular',
+  };
+}
+
+/** The table from the measurement. */
+function tableOf(sf: SpectrumFacts, est: ToneEstimate, tm: ToneMetrics, fs: number, n: number, window: ResolvedWindowKind | null, opts: HarmonicOptions): HarmonicTable {
   const df = fs / n;
   const pfs = opts.fullScale !== null && opts.fullScale > 0 ? (opts.fullScale * opts.fullScale) / 8 : null;
-  const end = bins - 1;
-  let k0 = halfWidth + 1;
-  if (opts.f0 !== null && opts.f0 > 0 && opts.f0 < fs / 2) {
-    const hint = Math.round(opts.f0 / df);
-    let best = Math.max(1, Math.min(end, hint));
-    let bv = power[best];
-    for (let k = Math.max(1, hint - 2); k <= Math.min(end, hint + 2); k++) {
-      if (power[k] > bv) {
-        bv = power[k];
-        best = k;
-      }
-    }
-    k0 = best;
-  } else {
-    let bv = -1;
-    for (let k = halfWidth + 1; k <= end; k++) {
-      if (power[k] > bv) {
-        bv = power[k];
-        k0 = k;
-      }
-    }
-  }
-  const refined = window === 'hann' || window === 'rectangular' ? refineHann(power, k0) : refineLog(power, k0);
-  const mr = Math.round(refined);
-  const coherent = mr >= 1 && Math.abs(refined - mr) <= 1e-3 && gcd(mr, n) === 1;
-  const sigHalf = window === 'rectangular' && coherent ? 0 : halfWidth;
-  const dcEnd = sigHalf;
-  const sum = (a: number, b: number): number => {
-    let s = 0;
-    for (let k = Math.max(0, a); k <= Math.min(end, b); k++) s += power[k];
-    return s;
-  };
-  const sigStart = Math.max(1, k0 - sigHalf);
-  const sigEnd = Math.min(end, k0 + sigHalf);
-  const pSig = Math.max(EPS_POWER, sum(sigStart, sigEnd));
-  const f0 = opts.f0 !== null && opts.f0 > 0 ? opts.f0 : refined * df;
-  const cls = new Uint8Array(bins).fill(1);
-  for (let k = 0; k <= Math.min(dcEnd, end); k++) cls[k] = 2;
-  for (let k = sigStart; k <= sigEnd; k++) cls[k] = 3;
-
-  const count = Math.max(2, Math.min(50, Math.floor(opts.harmonics)));
-  const harmonics: HarmonicRow[] = [];
-  let pThd = 0;
-  for (let h = 2; h <= count; h++) {
-    const { folded, zone } = foldFreq(h * f0, fs);
-    const hb = Math.max(0, Math.min(end, Math.round(folded / df)));
-    let overlapped: HarmonicRow['overlapped'] = null;
-    let hp = 0;
-    for (let k = Math.max(0, hb - sigHalf); k <= Math.min(end, hb + sigHalf); k++) {
-      const c = cls[k];
-      if (c === 2) overlapped = overlapped ?? 'dc';
-      else if (c === 3) overlapped = overlapped ?? 'fundamental';
-      else if (c === 4) overlapped = overlapped ?? 'harmonic';
-      else if (c === 1) {
-        hp += power[k];
-        cls[k] = 4;
-      }
-    }
-    pThd += hp;
-    const safe = Math.max(EPS_POWER, hp);
-    harmonics.push({
-      order: h,
-      freq: h * f0,
-      folded,
-      zone,
-      bin: hb,
-      power: hp,
-      dbc: 10 * Math.log10(safe / pSig),
-      db: 10 * Math.log10(safe),
-      dbfs: pfs !== null ? 10 * Math.log10(safe / pfs) : null,
-      overlapped,
-    });
-  }
-
-  let pNoise = 0;
-  for (let k = 0; k <= end; k++) if (cls[k] === 1) pNoise += power[k];
-  const pN = Math.max(EPS_POWER, pNoise);
-  const pND = Math.max(EPS_POWER, pN + pThd);
-  const snrDb = 10 * Math.log10(pSig / pN);
-  const sinadDb = 10 * Math.log10(pSig / pND);
+  const pSig = tm.signalPower;
+  const f0 = est.f0Bins * df;
+  const harmonics: HarmonicRow[] = tm.harmonics.map((h) => ({
+    order: h.order,
+    freq: h.order * f0,
+    folded: h.centreBins * df,
+    zone: h.zone,
+    bin: h.peakBin,
+    power: h.power,
+    dbc: dbOf(h.power / pSig),
+    db: dbOf(h.power),
+    dbfs: pfs !== null ? dbOf(h.power / pfs) : null,
+    overlapped: overlapOf(h),
+  }));
   const amplitude = Math.sqrt(2 * pSig);
   const fsCorr = pfs !== null && opts.fullScale !== null && amplitude > 0 ? 20 * Math.log10(opts.fullScale / (2 * amplitude)) : 0;
-
-  // Spurs: local maxima outside DC and the fundamental, each summed over its own main lobe (harmonic bins included).
-  const harmonicAt = new Map<number, number>();
-  for (const h of harmonics) for (let k = Math.max(0, h.bin - sigHalf); k <= Math.min(end, h.bin + sigHalf); k++) if (!harmonicAt.has(k)) harmonicAt.set(k, h.order);
-  let spur: HarmonicTable['spur'] = null;
-  let spurPower = -1;
-  for (let k = Math.max(dcEnd + 1, 1); k <= end - 1; k++) {
-    if (cls[k] === 2 || cls[k] === 3) continue;
-    if (power[k] >= power[k - 1] && power[k] >= power[k + 1]) {
-      let sp = 0;
-      for (let j = Math.max(dcEnd + 1, k - sigHalf); j <= Math.min(end, k + sigHalf); j++) if (cls[j] !== 2 && cls[j] !== 3) sp += power[j];
-      if (sp > spurPower) {
-        spurPower = sp;
-        const safe = Math.max(EPS_POWER, sp);
-        spur = { bin: k, freq: k * df, dbc: 10 * Math.log10(safe / pSig), dbfs: pfs !== null ? 10 * Math.log10(safe / pfs) : null, order: harmonicAt.get(k) ?? null };
-      }
-    }
-  }
-
+  const sd = tm.sfdr;
+  const spur: HarmonicTable['spur'] = sd.bound
+    ? null
+    : { bin: sd.peakBin, freq: sd.peakBin * df, dbc: dbOf(sd.power / pSig), dbfs: pfs !== null ? dbOf(sd.power / pfs) : null, order: sd.harmonic };
   return {
     fs,
     n,
     df,
     window,
-    halfWidth: sigHalf,
-    fundamental: { bin: k0, freq: f0, power: pSig, db: 10 * Math.log10(pSig), dbfs: pfs !== null ? 10 * Math.log10(pSig / pfs) : null, amplitude },
+    halfWidth: Math.max(tm.tone.peakBin - tm.tone.start, tm.tone.end - tm.tone.peakBin),
+    fundamental: { bin: tm.tone.peakBin, freq: f0, power: pSig, db: dbOf(pSig), dbfs: pfs !== null ? dbOf(pSig / pfs) : null, amplitude },
     harmonics,
-    thdDb: 10 * Math.log10(Math.max(EPS_POWER, pThd) / pSig),
-    thdPercent: 100 * Math.sqrt(Math.max(0, pThd) / pSig),
-    thdnDb: 10 * Math.log10(pND / pSig),
-    sinadDb,
-    snrDb,
-    sfdrDbc: spur ? 10 * Math.log10(pSig / Math.max(EPS_POWER, spurPower)) : 0,
-    sfdrDbfs: spur && pfs !== null ? 10 * Math.log10(pfs / Math.max(EPS_POWER, spurPower)) : null,
+    thdDb: tm.thdDb,
+    thdPercent: 100 * Math.sqrt(Math.max(0, tm.harmonicPower) / pSig),
+    thdnDb: 10 * Math.log10((tm.noisePower + tm.harmonicPower) / pSig),
+    sinadDb: tm.sinadDb,
+    snrDb: tm.snrDb,
+    sfdrDbc: sd.dbc,
+    sfdrDbfs: !sd.bound && pfs !== null ? 10 * Math.log10(pfs / Math.max(EPS_POWER, sd.power)) : null,
     spur,
-    enob: (sinadDb - 1.7609125905568124 + fsCorr) / 6.020599913279624,
-    noisePower: pNoise,
+    enob: (tm.sinadDb - 1.7609125905568124 + fsCorr) / 6.020599913279624,
+    noisePower: tm.noisePower,
   };
 }
 
@@ -273,12 +205,16 @@ export function* harmonicsSl(x: Times, y: Samples, lo: number | undefined, hi: n
   reportProgress(0.15);
   yield;
   const buf = new Float64Array(N);
+  // The samples themselves too (non-finite as 0, as the FFT tool's record): the sine fit reads them.
+  const rec = new Float64Array(N);
   const st = sliceStep();
   for (let s = 0; s < N; s += st) {
     const e = Math.min(N, s + st);
     for (let i = s; i < e; i++) {
       const v = y[i0 + i];
-      buf[i] = (Number.isFinite(v) ? v : 0) * w[i];
+      const c = Number.isFinite(v) ? v : 0;
+      rec[i] = c;
+      buf[i] = c * w[i];
     }
     if (e < N) {
       reportProgress(0.15 + 0.15 * (e / N));
@@ -287,20 +223,30 @@ export function* harmonicsSl(x: Times, y: Samples, lo: number | undefined, hi: n
   }
   reportProgress(0.3);
   yield;
-  // The FFT on kept tables (spectrogram.ts; made in a step of their own), so no step passes about 3 ms on 2^16 points.
-  const plan = fftPlan(N);
+  // The real FFT on a kept plan (lib/dsp/fft.ts; made in a step of its own), so no step passes about 3 ms on 2^16 points.
+  const plan = realFftPlan(N);
   reportProgress(0.4);
   yield;
-  const re = buf;
-  const im = new Float64Array(N);
-  fftPow2(re, im, plan);
+  const { re, im } = realFft(plan, buf);
   reportProgress(0.8);
   yield;
   const bins = (N >>> 1) + 1;
   const power = new Float64Array(bins);
   const denom = N * (metrics.s2 || 1);
   for (let k = 0; k < bins; k++) power[k] = ((k === 0 || k === bins - 1 ? 1 : 2) * (re[k] * re[k] + im[k] * im[k])) / denom;
-  return harmonicTable(power, fs, N, p.window, metrics.mainLobeHalfWidth, p);
+  // The complex plan of the window's response (lib/dsp/metrics.ts windowResponse, kept per length) in a step of its own.
+  fftPlan(N);
+  reportProgress(0.84);
+  yield;
+  // harmonicTable in three steps: the tone and its sine fit, the measurement, the table.
+  const sf = spectrumFactsOf(power, N, p.window, metrics.mainLobeHalfWidth);
+  const est = estimateTone(sf, rec, hintBin(fs, N, p));
+  reportProgress(0.9);
+  yield;
+  const tm = measureOf(sf, est, N, p, true);
+  reportProgress(0.97);
+  yield;
+  return tableOf(sf, est, tm, fs, N, p.window, p);
 }
 
 export function harmonics(x: Times, y: Samples, lo: number | undefined, hi: number | undefined, params: Partial<HarmonicParams>): HarmonicTable | { reason: HarmonicReason } {

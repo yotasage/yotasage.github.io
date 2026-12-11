@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import * as importedStream from '../../../lib/waveforms/stream/index.ts';
 import * as importedLimits from '../../../lib/waveforms/limits.ts';
-import * as importedFft from '../../../lib/fft/data/parsers.ts';
+import * as importedFft from '../../../lib/fft/data/open.ts';
 import { findPython } from './check-mat5.mjs';
 import { publicFiles } from './fixtures/public.mjs';
 import { segment, tdmsHostile, tdmsSet, values } from './fixtures/tdms.mjs';
@@ -230,9 +230,9 @@ async function capsFftSpeed(set) {
   const q = [];
   const clock = set.find((f) => f.name === 'clock.tdms');
   try {
-    const ds = await fft.parseUploadedFile(new File([clock.bytes], 'bench.tdms'), 'fft1');
+    const ds = await fft.openFile(new File([clock.bytes], 'bench.tdms'), 'fft1');
     const names = ds.columns.map((c) => c.name).join(', ');
-    if (ds.format !== 'scope' || ds.rows !== 1000 || !/^Time.*, Ch1, Ch2$/.test(names)) q.push(`FFT: ${ds.format}, ${ds.rows} rows, columns ${names}`);
+    if (ds.format === 'csv' || ds.rows !== 1000 || !/^Time.*, Ch1, Ch2$/.test(names)) q.push(`FFT: ${ds.format}, ${ds.rows} rows, columns ${names}`);
     if (ds.data[1][100] !== clock.want.channels.Ch1[100]) q.push(`FFT: Ch1[100] = ${ds.data[1][100]}`);
   } catch (e) {
     q.push(`FFT tool: ${e.message}`);

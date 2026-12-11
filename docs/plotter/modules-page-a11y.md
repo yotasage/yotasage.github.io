@@ -18,5 +18,5 @@ Keyboard access, focus and the screen-reader parts of the page (U6a, ux.md §11,
 
 ## Styles
 
-- `styles/PlotterTokens.module.css` (U6a): `--pl-ink-3` is `#526075` in Light (5.3:1 on a hovered menu row) and `#96969f` in Dark (5.1:1 on the menu, 6.3:1 on the panels); High Contrast keeps the site's. The page's accent in Light is `#047857` (`useDesignSystemPage` in `pages/plotter/main.tsx`; white on it 5.5:1, it on the soft accent 4.7:1).
+- `styles/PlotterTokens.module.css` (U6a; since FFT U1c-1 in `styles/StudioTokens.module.css`): `--pl-ink-3` is `#526075` in Light (5.3:1 on a hovered menu row) and `#96969f` in Dark (5.1:1 on the menu, 6.3:1 on the panels); High Contrast keeps the site's. The page's accent in Light is `#047857` (`useDesignSystemPage` in `pages/plotter/main.tsx`; white on it 5.5:1, it on the soft accent 4.7:1).
 - `styles/Plotter.module.css`: `.canvasOverlay:focus-visible` (2 px `--pl-focus`, inset, so the viewport does not clip it), `.metricTileDim` dashed instead of faded, `.formatBtnActive .formatBtnMeta` in ink-2, `.cssText`; `styles/PlotterToolbar.module.css`: `.primary` in `--pl-accent-ink`, `.cssText`; `styles/PlotterStudio.module.css`: `.srOnly`; `styles/PlotterShell.module.css`: `.glyphText`. `styles/SiteFooter.module.css`: the footer's meta line in ink-2 (ink-3 is 4.1:1 on the dark page).

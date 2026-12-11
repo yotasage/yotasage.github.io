@@ -233,6 +233,25 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   with a fake Web Serial in page and worker), `npm run perf`, `soak`, `background`, `pico` (the real board, after the
   owner's one click in its own Edge profile). Backlog BL600–BL699. Phase 2 waits until the owner has used the tool
   (BL616: rethink captures and their tiles).
+- FFT & Spectrum Analyzer (`/fft/main`; plan written and answered 2026-12-07; phases 0–5 (S, A, P, U, X, E),
+  Checkpoint 3 and its fixes F1–F4 built on branch `fft` in the worktree `E:\repos\yotasage-fft` (the owner's dev
+  server 3032, harness `next start` on 3029), merged into `main` 2026-12-11): [docs/fft/plan.md](docs/fft/plan.md)
+  (goal, decisions, owner answers), [status.md](docs/fft/status.md) (every step, the checkpoints' summaries for the
+  owner), [coordinator.md](docs/fft/coordinator.md) (how the steps were run, lessons, the agreements with the INL & DNL
+  session), `findings.md` / `findings-page.md`, `accuracy.md` (budgets against numpy/scipy and MATLAB),
+  `performance.md`, `architecture.md`, `design.md`, `ux.md`, `security.md`, `milestones.md` / `milestones-2.md`,
+  `research.md`, decisions in `decisions*.md`, and the `notes-<step>.md` each step leaves. **Where code lives: the
+  module map**, `modules.md` (index, at the 40 kB budget: split it before it grows) with its parts `modules-state.md`,
+  `modules-dsp.md`, `modules-waveforms.md`, `modules-page*.md` and `modules-harness*.md`; read the part you need rather
+  than the code. Engine in `lib/fft/` (worker `lib/fft/worker/`, exports and the one-page report in
+  `lib/fft/export/`, figures through the plotter's scene in `lib/fft/plot/`), shared DSP in `lib/dsp/` (the INL & DNL
+  analyser will use its sine fit and metrics: keep their signatures), the page in `components/Fft/`, styles
+  `styles/Fft*.module.css` on the studio tokens, words in `lib/ui/i18n/fft*.ts` (English and `*Nb.ts`). Checks in
+  `scripts/harness/fft/`: `npm run check` (accuracy against numpy/scipy, exports, report), `npm run ui` (next build,
+  then the browser areas against `next start` on 3029), `npm run perf` (budgets), `npm run bench` (the four benchmark
+  tasks). Next: phase 6 (N1–N10), R1 (the page's status note, `howto.md`, Open Graph image) and the studio layout of the
+  INL & DNL analyser (D57–D64). Backlog BL300–BL399 in `docs/backlog/fft.md`. The owner's DAC signals in
+  `E:\OneDrive - NTNU\MEAS` are test files, read by exact path only.
 - `tsconfig` uses `"module": "node16"`, so our own files count as CommonJS and the ES-module-only add-ons of three.js
   (`three/examples/jsm/...`) can only be loaded with `await import(...)`, or imported as types with
   `import type ... with { 'resolution-mode': 'import' }`. A dynamic import of one of our own files needs
@@ -325,6 +344,9 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - [docs/em-sim/](docs/em-sim/plan.md): EM simulation plan (phase 1 done; branch `em-sim`): `plan.md`, `howto.md` (for visitors), `milestones.md`, `engine.md`,
   `later.md`, and the `notes-<step>.md` each step leaves.
 - [docs/smart-calculator/plan.md](docs/smart-calculator/plan.md): Smart Calculator plan (`/calculator/main`), module map, `SmartCalcLayoutV1` JSON schema, and step status (C0–C6).
+- [docs/fft/](docs/fft/plan.md): FFT & Spectrum Analyzer improvement plan (the plotter's treatment), in parts:
+  `plan.md` (index), findings, `accuracy.md`, `performance.md`, `architecture.md`, `design.md`, `ux.md`, `security.md`,
+  `milestones.md`, `research.md`.
 - [docs/plotter/](docs/plotter/plan.md): Plotter & waveform viewer improvement plan (performance, studio UI, UX,
   export), in parts: `plan.md` (index), `findings.md`, `architecture.md`, `performance.md`, `design.md`, `ux.md`,
   `security.md`, `milestones.md`, `milestones-2.md`, `research.md`, `modules.md`, `modules-page.md`.

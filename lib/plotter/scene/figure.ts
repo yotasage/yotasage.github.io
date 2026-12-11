@@ -286,6 +286,8 @@ export interface SceneMarker {
   /** The callout's offset from the pin when the visitor moved it. */
   labelDx?: number;
   labelDy?: number;
+  /** The leader's look: dashed (true) or solid (false); absent: each writer's own default. */
+  leaderDash?: boolean;
 }
 
 export interface SceneFigure {
@@ -696,6 +698,7 @@ export function buildFigure(
       unit: (m.traceId ? data.find((t) => t.config.id === m.traceId)?.config.unit : undefined) ?? '',
       labelDx: m.labelDx,
       labelDy: m.labelDy,
+      ...(typeof m.leaderDash === 'boolean' ? { leaderDash: m.leaderDash } : {}),
     })),
     cursors: cursorsOf(doc.cursors, theme, layout, data),
     cursorSpans: cursorSpansOf(figure, doc.cursors, xUnit),

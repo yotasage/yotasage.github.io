@@ -13,7 +13,7 @@ import type {
   WindowView,
 } from '../types';
 import { SPAN_MAX_POINTS, type RawSpectrum, type SpanExtremes } from '../dsp/spectrum';
-import { generateWindow } from '../dsp/windows';
+import { generateWindow } from '../../dsp/windows';
 import {
   RESPONSE_SPAN_BINS,
   RESPONSE_STEPS_PER_BIN,
@@ -23,7 +23,7 @@ import {
   overlapCorrelation,
   responseGrid,
   windowKey,
-} from '../dsp/windowFacts';
+} from '../../dsp/windowFacts';
 
 /** Samples of the Welch segment window drawn per segment. */
 export const WELCH_SHAPE_POINTS = 256;

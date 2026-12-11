@@ -129,6 +129,7 @@ const fit = (model: CurveFitModel, name: string, traceIndex: number, mark: strin
 };
 const overlay = (patch: (f: Fx) => Fx, t: string, p: string): Row => ({ with: () => patch(fx('line')), base: () => fx('line'), marks: { tikz: tex(t), python: py(p) } });
 const textOf = (o: Out) => texts(o.list).join('\n');
+const CAPTION = 'Single DFT, N = 65 536, fs = 1 MHz; Hann window, ENBW 1.5 bins (22.9 Hz); band 10 Hz to 500 kHz; dBFS on the tone scale.';
 const svgTexts = (svg: string) => (svg.match(/>[^<>]+</g) ?? []).join('|');
 const pdfTexts = (pdf: string) => (pdf.match(/<[0-9A-F]+> Tj/g) ?? []).join('|');
 
@@ -218,6 +219,17 @@ const ROWS: Record<ParityFeature, Row> = {
   legendInside: { with: () => fig(fx('line'), { showLegend: true, legendPos: 'upper-right' }), base: () => fig(fx('line'), { showLegend: false }), marks: { tikz: tex('\\addlegendentry{'), python: py('.legend(') } },
   legendOutside: { with: () => fx('line-zoomed'), base: () => fig(fx('line-zoomed'), { showLegend: false }), marks: { tikz: tex('legend columns=-1'), python: py('fig.legend(') } },
   title: { with: () => fig(fx('line'), { title: 'Step response' }), base: () => fig(fx('line'), { title: '' }), own: { png: (w) => texts(w.list).includes('Step response'), svg: (w) => w.svg.includes('>Step response<'), pdf: (w) => w.pdf.includes(`<${winHex('Step response')}> Tj`) }, marks: { tikz: tex('Step response'), python: py('"Step response"') } },
+  // FFT E1b: the caption's lines in every format (scene/caption.ts); the base has none, so it draws nothing more.
+  caption: {
+    with: () => fig(fx('line'), { caption: CAPTION }),
+    base: () => fx('line'),
+    own: {
+      png: (w, b) => drawn(w.list) > drawn(b.list) && texts(w.list).some((t) => t.startsWith('Single DFT')),
+      svg: (w) => w.svg.includes('>Single DFT'),
+      pdf: (w) => w.pdf.includes(`<${winHex('Single DFT')}`),
+    },
+    marks: { tikz: tex('% Caption'), python: py('# Caption') },
+  },
   logAxes: {
     with: () => fx('line-log'),
     base: () => fig(fx('line-log'), { xScale: 'linear', yLeftScale: 'linear', yRightScale: 'linear' }),
@@ -303,6 +315,10 @@ test('the matrix counts and the dialog notes follow the figure', () => {
   assert.deepEqual(parityNotes('png', feats), []);
   const t = figureFeatures(fig(line, { title: 'Ω 漢字' }).figure, line.traces, line.cursors, true);
   assert.ok(t.has('unicode') && t.has('transparent') && t.has('title'));
+  // FFT E1b: a caption is a feature (with its characters); a blank one is none.
+  const capF = figureFeatures(fig(line, { caption: 'Window ENBW 1.5 bins, 漢字' }).figure, line.traces, line.cursors, false);
+  assert.ok(capF.has('caption') && capF.has('unicode'));
+  assert.ok(!figureFeatures(fig(line, { caption: '  ' }).figure, line.traces, line.cursors, false).has('caption'));
   assert.deepEqual(
     parityNotes('pdf', t).map((n) => `${n.feature}:${n.level}`),
     PARITY_FEATURES.filter((f) => t.has(f) && parityLevel(f, 'pdf') !== 'full').map((f) => `${f}:${parityLevel(f, 'pdf')}`)

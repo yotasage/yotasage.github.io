@@ -9,6 +9,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import { fftWaits } from '../../lib/fft/waits';
+import { fmtBytes, fmtCount } from '../../lib/fft/format';
 import { shownWaits, SHOW_AFTER_MS, type Wait, type WaitCount, type WaitProgress, type WaitWhat } from '../../lib/waits/registry';
 import { estimateTimeLeft } from '../../lib/waits/timeLeft';
 import styles from '../../styles/Fft.module.css';
@@ -23,18 +24,11 @@ export function useFftWaits(): readonly Wait[] {
   return useSyncExternalStore(subscribe, snapshot, serverSnapshot);
 }
 
-/** Bytes as kB, MB or GB with three figures ("40.0 MB"). */
-export function bytesText(n: number): string {
-  if (n < 1e3) return `${Math.round(n)} B`;
-  const [v, u] = n < 1e6 ? [n / 1e3, 'kB'] : n < 1e9 ? [n / 1e6, 'MB'] : [n / 1e9, 'GB'];
-  return `${v.toFixed(v < 10 ? 1 : 0)} ${u}`;
-}
+/** Bytes as kB, MB or GB with three figures ("40 MB"). */
+export const bytesText = fmtBytes;
 
-/** A count in words: "4 800" (a narrow space between thousands), "2.10 M" from 1 M on. */
-export function countText(n: number): string {
-  if (n >= 1e6) return `${(n / 1e6).toFixed(n < 1e7 ? 2 : 1)} M`;
-  return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ' ');
-}
+/** A count in words: "4800", "12 800", "2.1 M" from 1 M on. */
+export const countText = fmtCount;
 
 /** What a wait is doing, without the ending "…". */
 export function fftWaitText(t: TFunc, w: WaitWhat): string {
@@ -43,6 +37,13 @@ export function fftWaitText(t: TFunc, w: WaitWhat): string {
   switch (w.kind) {
     case 'receive':
       return w.name ? t('fft.wait.receiveOf', { name, size }) : t('fft.wait.receive');
+    case 'touch':
+      return t('fft.wait.touch');
+    case 'notes':
+      return t('fft.wait.notes');
+    case 'export':
+      // E1d-1: the Export dialog's file or preview, its words (the dialog's chunk) given as the name.
+      return name;
     case 'read':
       return (w.count ?? 1) > 1 ? t('fft.wait.readOf', { name, size, index: w.index ?? 1, count: w.count ?? 1 }) : t('fft.wait.read', { name, size });
     case 'analysis':
@@ -69,8 +70,11 @@ export function fftLeftText(t: TFunc, p: WaitProgress, now: number): string | nu
   return t('fft.wait.left', { time: t(left.unit === 's' ? 'fft.wait.seconds' : 'fft.wait.minutes', { n: left.n }) });
 }
 
-/** A clock that ticks every 250 ms while `on` (the time left counts down; a wait turns shown at `SHOW_AFTER_MS`). */
-export function useWaitNow(on: boolean): number {
+/**
+ * A clock that ticks every 250 ms while `on` (the time left counts down), and once more the moment a wait of `list`
+ * reaches `SHOW_AFTER_MS`, so a wait turns shown at 150 ms and not up to a tick later (a 200 ms wait is shown).
+ */
+export function useWaitNow(on: boolean, list: readonly Wait[] = EMPTY): number {
   const [now, setNow] = useState(() => (typeof performance === 'undefined' ? 0 : performance.now()));
   useEffect(() => {
     if (!on) return undefined;
@@ -78,6 +82,18 @@ export function useWaitNow(on: boolean): number {
     const id = window.setInterval(() => setNow(performance.now()), 250);
     return () => window.clearInterval(id);
   }, [on]);
+  useEffect(() => {
+    if (!on || list.length === 0) return undefined;
+    const t = performance.now();
+    let due = Infinity;
+    for (const w of list) {
+      const at = w.progress.startedAt + SHOW_AFTER_MS;
+      if (at > t && at < due) due = at;
+    }
+    if (due === Infinity) return undefined;
+    const id = window.setTimeout(() => setNow(performance.now()), Math.ceil(due - t) + 1);
+    return () => window.clearTimeout(id);
+  }, [on, list]);
   return on ? Math.max(now, typeof performance === 'undefined' ? 0 : performance.now()) : now;
 }
 
@@ -88,7 +104,7 @@ export function useWaitNow(on: boolean): number {
 export function FftWaitBar() {
   const { t } = useI18n();
   const list = useFftWaits();
-  const now = useWaitNow(list.length > 0);
+  const now = useWaitNow(list.length > 0, list);
   if (list.length === 0) return null;
   const shown = shownWaits(list, now, SHOW_AFTER_MS);
   const w = shown[0] ?? list[0];

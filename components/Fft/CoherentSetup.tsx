@@ -2,7 +2,7 @@
 // lengths N holding a whole, coprime number of periods M (lib/fft/dsp/coherent.ts). Every choice is applied at once
 // through the page's own analysis (DFT, Auto window), so the spectrum behind updates; Cancel restores the setup.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useDialogFocus } from './useDialogFocus';
 import { useI18n } from '../../lib/ui/i18n';
 import type { AnalysisResult, ParsedDataset, Setup, SignalDef } from '../../lib/fft/types';
 import {
@@ -15,10 +15,12 @@ import {
 } from '../../lib/fft/dsp/coherent';
 import type { RecordToneFit } from '../../lib/fft/dsp/coherentRecord';
 import { fitToneAsync } from '../../lib/fft/worker/client';
-import { formatSi, MAX_FFT_N } from '../../lib/fft/metrics/analyze';
+import { MAX_FFT_N } from '../../lib/fft/metrics/setupDefaults';
+import { DB_DECIMALS, fmtDb, fmtInt, fmtSi, fmtSig } from '../../lib/fft/format';
 import fft from '../../styles/Fft.module.css';
 import { fftLeftText, useFftWaits, useWaitNow } from './FftWait';
 import styles from '../../styles/FftCoherent.module.css';
+import '../../lib/ui/i18nRegister/fftCoh';
 
 export type CoherentLock = 'm' | 'n' | 'bin' | 'span';
 const LOCKS: CoherentLock[] = ['m', 'n', 'bin', 'span'];
@@ -101,7 +103,7 @@ function lockValue(s: Coherent, lock: CoherentLock): number {
 function lockText(v: number, lock: CoherentLock): string {
   if (!Number.isFinite(v)) return '';
   if (lock === 'm' || lock === 'n') return String(Math.round(v));
-  return formatSi(v, lock === 'bin' ? 'Hz' : 's', 6);
+  return fmtSi(v, lock === 'bin' ? 'Hz' : 's', 7);
 }
 
 function targetOf(v: number, lock: CoherentLock, fs: number): CoherentTarget | null {
@@ -114,8 +116,8 @@ function targetOf(v: number, lock: CoherentLock, fs: number): CoherentTarget | n
 function leakText(db: number): string {
   if (db === -Infinity) return '—';
   if (!Number.isFinite(db)) return '—';
-  if (db < -300) return '< −300 dBc';
-  return `${db.toFixed(1).replace('-', '−')} dBc`;
+  if (db < -300) return '< -300 dBc';
+  return fmtDb(db, DB_DECIMALS.note, 'dBc');
 }
 
 export default function CoherentSetup({ dataset, signal, setup, result, analysing, onApply, onCancel, onDone }: CoherentSetupProps) {
@@ -157,9 +159,9 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
   const opts = useMemo<CoherentOptions | null>(
     () =>
       f0Settled && f0Settled > 0 && fs > 0
-        ? { fs, f0: f0Settled, primeOnly, maxN: maxNSettled, tol: setup.conventions.coherenceTol }
+        ? { fs, f0: f0Settled, primeOnly, maxN: maxNSettled, tol: setup.conventions.coherenceTol, bits: setup.bits }
         : null,
-    [fs, f0Settled, primeOnly, maxNSettled, setup.conventions.coherenceTol],
+    [fs, f0Settled, primeOnly, maxNSettled, setup.conventions.coherenceTol, setup.bits],
   );
 
   // --- the setup chosen ----------------------------------------------------------------------------------------------
@@ -211,7 +213,7 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
   );
 
   // A new f0, prime filter or largest N: the setup nearest the locked value under them, if one was chosen here.
-  const optsKey = opts ? `${opts.f0}|${opts.primeOnly}|${opts.maxN}` : '';
+  const optsKey = opts ? `${opts.f0}|${opts.primeOnly}|${opts.maxN}|${opts.bits ?? ''}` : '';
   const lastKey = useRef(optsKey);
   useEffect(() => {
     if (lastKey.current === optsKey) return;
@@ -259,37 +261,7 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
   const waitLeft = analysisWait ? fftLeftText(t, analysisWait.progress, waitNow) : null;
 
   // --- focus ---------------------------------------------------------------------------------------------------------
-  const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus();
-    return () => {
-      if (before && document.contains(before)) before.focus();
-    };
-  }, []);
-  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      onCancel();
-      return;
-    }
-    if (e.key !== 'Tab' || !panelRef.current) return;
-    const items = Array.from(
-      panelRef.current.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), tr[tabindex="0"]'),
-    );
-    if (items.length === 0) return;
-    const first = items[0];
-    const last = items[items.length - 1];
-    const active = document.activeElement;
-    if (e.shiftKey && (active === first || active === panelRef.current)) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && active === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
+  const { ref: panelRef, onKeyDown } = useDialogFocus<HTMLDivElement>(onCancel);
 
   const ready = !!opts;
   const lockLabel = t(`fft.coh.lock.${lock}`);
@@ -349,14 +321,14 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
                 {f0Text !== '' && <span>{t('fft.coh.typed')} </span>}
                 {fit?.ok && f0Text === '' && (
                   <span>
-                    {t('fft.coh.fitted', { crossings: fit.crossings, err: formatSi(fit.stdErrHz, 'Hz', 2) })}
+                    {t('fft.coh.fitted', { crossings: fit.crossings, err: fmtSi(fit.stdErrHz, 'Hz', 3) })}
                     {fit.dropped > 0 && ` ${t('fft.coh.dropped', { dropped: fit.dropped })}`}
                   </span>
                 )}
                 {failReason && (
                   <span className={fft.statusWarn}>
                     {t(`fft.coh.fail.${failReason}`)}
-                    {fallbackOk && ` ${t('fft.coh.fallback', { f0: formatSi(opened.fallbackF0, 'Hz', 4) })}`}
+                    {fallbackOk && ` ${t('fft.coh.fallback', { f0: fmtSi(opened.fallbackF0, 'Hz', 5) })}`}
                   </span>
                 )}
               </div>
@@ -364,11 +336,11 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
             <dl className={styles.facts}>
               <div>
                 <dt>{t('fft.coh.fs')}</dt>
-                <dd>{formatSi(fs, 'S/s', 4)}</dd>
+                <dd>{fmtSi(fs, 'S/s', 5)}</dd>
               </div>
               <div>
                 <dt>{t('fft.coh.available')}</dt>
-                <dd data-testid="fft-coh-available">{available.toLocaleString('en-US').replace(/,/g, ' ')}</dd>
+                <dd data-testid="fft-coh-available">{fmtInt(available)}</dd>
               </div>
             </dl>
           </section>
@@ -514,13 +486,13 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
                         }}
                       >
                         <td>
-                          {s.m}
+                          {fmtInt(s.m)}
                           {inUse && <span className={styles.inUseTag}>{t('fft.coh.inUse')}</span>}
                         </td>
-                        <td>{s.n}</td>
-                        <td>{s.errorCycles.toExponential(1).replace('-', '−')}</td>
-                        <td>{formatSi(s.binWidthHz, 'Hz', 4)}</td>
-                        <td>{formatSi(s.spanS, 's', 4)}</td>
+                        <td>{fmtInt(s.n)}</td>
+                        <td>{fmtSig(s.errorCycles, 2)}</td>
+                        <td>{fmtSi(s.binWidthHz, 'Hz', 5)}</td>
+                        <td>{fmtSi(s.spanS, 's', 5)}</td>
                         <td>{leakText(s.leakageDbc)}</td>
                       </tr>
                     );
@@ -540,7 +512,7 @@ export default function CoherentSetup({ dataset, signal, setup, result, analysin
               (waitLeft
                 ? `${t('fft.coh.computing')} ${waitLeft}`
                 : leftMs > 1000
-                  ? t('fft.coh.computingLeft', { time: formatSi(leftMs / 1000, 's', 1) })
+                  ? t('fft.coh.computingLeft', { time: fmtSi(leftMs / 1000, 's', 2) })
                   : t('fft.coh.computing'))}
             {showComputing && sharePct !== null && <span data-testid="fft-coh-progress"> · {t('fft.wait.percent', { pct: sharePct })}</span>}
           </div>
