@@ -207,3 +207,17 @@ Key map and the Inspector’s reading sections (S6d2):
 - `SerialViews.tsx` (lazy part `SerialViewPanel`: the Guide, `GUIDE` sections, `rich` markup, `ShellSketch`, `TileSketch`, `SignalsTable`, `KeyTable`; prop `onKeys`; test ids `serial-guide-toc`, `-toc-btn`, `-toc-link`, `-section`, `-signals`, `-keys`, `-keymap`, `-fig-shell`, `-fig-tile`; D480–D490). Words `serialGuide.ts` + `serialGuideNb.ts` (`lib/ui/i18nRegister/serialGuide.ts`; serialViews words removed). Styles `SerialGuide.module.css`.
 - `ValuesStrip.tsx`: a value tile's title `serialValues.tileOf`, prop `tileShown` (D487). `TileInspector.tsx`: Comes from first (`serial-ti-from`), `serialValues.ins.loggerGone`. `useValues.ts`: `select` and `editLogger` leave the other tab open (BL607, D486).
 - Harness `ui-u4b.mjs` (`u4bGuide` in area guide, `u4bValues` in values, `u4bLoggers` in loggers).
+
+## The right sidebar's toggle (V0)
+
+- Under "The right sidebar's tabs (U1b)" or a new section "The right sidebar's toggle (V0)": `SerialToolbar.tsx`
+  takes `save` (Save ▾, SessionUi's `SaveMenu`) and `right` (`{ shown, has, onToggle }`, left out on a phone) and
+  draws `PanelToggle` (`side` Left: `serial-toggle-left`; Right: `serial-toggle-right`, after Save ▾ in the sticky end
+  part `serial-tb-end`); `icons.tsx` has `IconPanelSide` (no `IconPanel`); PortInspector, LoggerEditor, TileInspector and InspectorFrame
+  render nothing while hidden and take no `onOpen` (InspectorFrame no `t`); `SerialShell.tsx` gives a hidden sidebar
+  no column or splitter (`rightGone`, `rightHidden`). Styles: Serial.module.css `.tbEnd` (was `.saveGroup`);
+  SerialPorts.module.css `.railRight` gone. Words `serial.shell.showRight`/`hideRight`. Harness: `ui-v0.mjs` (areas
+  loggers and phone), `ui-lib.mjs` `showRight`.
+- `SerialToolbar.tsx`'s `TbBtn` draws Wrap, Freeze, Copy and Clear; the words `serial.ports.close`/`remove` (unused) are gone.
+- In "Review fixes (S6c1, S6c2)": SerialPhone.module.css no longer hides the Inspector's hide icon (there is none);
+  `.saveGroup` is now `.tbEnd`.
