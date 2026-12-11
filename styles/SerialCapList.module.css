@@ -95,6 +95,15 @@
   color: var(--pl-ink-3);
 }
 
+/* V6b: a link and the comma after it stay together, so a wrapped list never starts a line with a comma */
+.useItem {
+  white-space: nowrap;
+}
+
+.useItem > button {
+  white-space: normal;
+}
+
 .unused {
   color: var(--pl-ink-3);
   font-style: italic;

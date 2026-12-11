@@ -6,7 +6,8 @@ import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/serialCapture';
 
 export function captureText(c: ListCapture, t: TFunc): string {
-  if (c.kind === 'steps') return stepsWords(c, t).slice(0, -1).join(' ');
+  // V6b: one sentence per step, ended so that two never run together on one line
+  if (c.kind === 'steps') return stepsWords(c, t).slice(0, -1).join('. ');
   if (c.kind === 'regex') return `/${c.pattern}/`;
   return c.values.map((v) => `${v.label ?? v.name}=…`).join(', ');
 }

@@ -214,18 +214,24 @@ export default function CaptureRows({ t, v, lo, hub, history, client, port, open
                     <span className={cl.usedLabel}>{t('serialCaps.usedBy')}</span>{' '}
                     {users.tiles.map((x, i) => (
                       <Fragment key={x.id}>
-                        {i > 0 ? ', ' : ''}
-                        <button type="button" className={lg.link} onClick={() => { toMonitor?.(); v.select(x.id); }} title={t('serialCaps.tileTitle', { name: x.label || x.id })} data-testid="serial-capture-use" data-kind="tile" data-id={x.id}>
-                          {tileName(x)}
-                        </button>
+                        {i > 0 ? ' ' : ''}
+                        <span className={cl.useItem}>
+                          <button type="button" className={lg.link} onClick={() => { toMonitor?.(); v.select(x.id); }} title={t('serialCaps.tileTitle', { name: x.label || x.id })} data-testid="serial-capture-use" data-kind="tile" data-id={x.id}>
+                            {tileName(x)}
+                          </button>
+                          {i < users.tiles.length - 1 || users.loggers.length > 0 ? ',' : ''}
+                        </span>
                       </Fragment>
                     ))}
                     {users.loggers.map((e, i) => (
                       <Fragment key={e.id}>
-                        {i > 0 || users.tiles.length > 0 ? ', ' : ''}
-                        <button type="button" className={lg.link} onClick={() => { toMonitor?.(); lo.edit(e.id); }} title={t('serialCaps.loggerTitle', { name: e.spec.name })} data-testid="serial-capture-use" data-kind="logger" data-id={e.id}>
-                          {t('serialCaps.logger', { name: e.spec.name })}
-                        </button>
+                        {i > 0 || users.tiles.length > 0 ? ' ' : ''}
+                        <span className={cl.useItem}>
+                          <button type="button" className={lg.link} onClick={() => { toMonitor?.(); lo.edit(e.id); }} title={t('serialCaps.loggerTitle', { name: e.spec.name })} data-testid="serial-capture-use" data-kind="logger" data-id={e.id}>
+                            {t('serialCaps.logger', { name: e.spec.name })}
+                          </button>
+                          {i < users.loggers.length - 1 ? ',' : ''}
+                        </span>
                       </Fragment>
                     ))}
                   </>

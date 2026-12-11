@@ -319,6 +319,8 @@
   text-decoration-color: var(--pl-accent);
   text-underline-offset: 3px;
   font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+  /* V6b: a long link that wraps (a capture in words, a tile's name) reads from the start, as text */
+  text-align: start;
   cursor: pointer;
 }
 
