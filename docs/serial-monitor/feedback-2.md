@@ -181,7 +181,7 @@ closed rail go away; the phone keeps its Inspector sheet. The left toggle uses t
 | V0 | R23: the right sidebar toggle in the toolbar | The toggle shows and hides the sidebar from every tab, kept in `serial.layout` as before; no hide button in the Inspector heads, no rail; areas start, connect, loggers, values and phone pass || Done 2026-12-11 ([notes-V0.md](notes-V0.md)) |
 | V1a | Engine: the step model, its exact compile to one regex, modifiers (applied in the capture, so in the worker), the step interpreter used to test the compile, `suggestSteps` from a clicked value, Explain (regex → pieces with word keys) | Unit tests: every step and modifier on known lines; compiled regex = interpreter on generated lines; the lab board's steps compile to the owner's regex; Explain gives F5's pieces | Done 2026-12-11 ([notes-V1a.md](notes-V1a.md)) |
 | V1b | Engine and page logic: `serial.captures` (list, checks, undo), tiles as port + value, loggers picking values, the row (columns, text whole line or template, "all of them"), the hidden watch per port, reading old sessions, links and kept setups (D506) | Unit tests: old specs give byte-identical files; every old session fixture reads to the new form and back; B-RATE on the fire hose with ten values loses no line | Done 2026-12-11 ([notes-V1b.md](notes-V1b.md)) |
-| V2 | Page: the capture list (left column, foldable), tiles as port + value with the Port field and waiting, Tile Inspector, "used by" both ways | A tile for temp on the lab board made before the board opens shows the value once it opens; deleting a logger leaves its tile live; each change undoes | |
+| V2 | Page: the capture list (left column, foldable), tiles as port + value with the Port field and waiting, Tile Inspector, "used by" both ways | A tile for temp on the lab board made before the board opens shows the value once it opens; deleting a logger leaves its tile live; each change undoes | V2a done 2026-12-11 ([notes-V2a.md](notes-V2a.md)); V2b to do |
 | V3 | Page: the builder (steps, sample, marks in the terminal, Explain, Edit) in Inspector › Capture and in the Captures view; "Capture this value"; the strip's offer | The lab board's temperature made by clicking 31.25 and naming it, with no regex typed, in each place; 390 px works | |
 | V4 | Page: the logger's Values and row: chips, the text choice, when a row is written | One value in a CSV logger and in a text logger with a template; two values from different lines at most every 5 s | |
 | V5 | The examples in the builder; the simulated devices open with captures made of steps | Every example's sample gives its stated value; each device's tiles and logs as before | |
@@ -189,3 +189,10 @@ closed rail go away; the phone keeps its Inspector sheet. The left toggle uses t
 
 V0 and V1a run side by side (page and engine); V1b after V1a; V2–V4 after V1b, one at a time (they share
 SerialTool.tsx); V5 and V6 last.
+
+**Split by the coordinator (2026-12-11):** V2 into **V2a** (the page on the new model: the settings hub's `serial.captures`,
+`migrate` on load, sessions and links, loggers placed through `planCaptures`, tiles as port + value with the Port field
+and waiting in Inspector › Tile, the logger editor picking values; decisions D560–D569) and **V2b** (the Captures section
+in the left column, "used by" both ways, Log this value and the strip's offer through the list; D570–D579). V5 into
+**V5a** (library: the examples catalogue with sample lines and steps, and the simulated devices' presets as step
+captures, checked by tests; D620–D624; runs beside V2a) and **V5b** (the examples in the builder; D625–D629).

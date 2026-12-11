@@ -221,7 +221,7 @@ export async function u4bValues(browser, base, bundle) {
     await openLab(page);
     await page.waitForSelector(TILE, { timeout: 10000 });
     const title = (await page.getAttribute(TILE, 'title')) ?? '';
-    record(G, 'U4b: a tile\'s title (on hover) names its logger and column', /logger temperature, column temp\b/.test(title), `"${title}"`);
+    record(G, 'U4b, V2a: a tile\'s title (on hover) names its value and port', /^T1: temp on Lab board/.test(title), `"${title}"`);
 
     await page.click(TILE);
     const a = await until(page, (x) => x.selected === 'tile' && x.part === 'serial-tile-inspector');
@@ -229,10 +229,10 @@ export async function u4bValues(browser, base, bundle) {
       const el = document.querySelector('[data-testid=serial-tile-inspector]');
       const first = el?.querySelector('section');
       const from = el?.querySelector('[data-testid=serial-ti-from]');
-      return { first: first?.dataset.testid ?? null, text: from?.textContent ?? '', logger: from?.dataset.logger, column: from?.dataset.column, edit: el?.querySelector('[data-testid=serial-ti-logger]')?.textContent ?? null };
+      return { first: first?.dataset.testid ?? null, text: from?.textContent ?? '', port: from?.dataset.port, value: from?.dataset.value, edit: el?.querySelector('[data-testid=serial-ti-logger]')?.textContent ?? null };
     });
-    record(G, 'U4b: Inspector › Tile names the logger and column first (Comes from), with "Edit the logger"',
-      !!a && ins.first === 'serial-ti-source' && /temperature/.test(ins.text) && /temp\b/.test(ins.text) && ins.logger === 'temperature' && ins.column === 'temp' && ins.edit === 'Edit the logger',
+    record(G, 'U4b, V2a: Inspector › Tile names the port, the value and its capture first (Comes from), with "Edit the capture"',
+      !!a && ins.first === 'serial-ti-source' && /^temp on Lab board/.test(ins.text) && /capture/.test(ins.text) && ins.port === 'device:lab-board' && ins.value === 'temp' && ins.edit === 'Edit the capture',
       `${brief(a)}; first section ${ins.first}; "${ins.text}"; button "${ins.edit}"`);
 
     await page.click('[data-testid=serial-ti-logger]');
@@ -243,7 +243,7 @@ export async function u4bValues(browser, base, bundle) {
     await page.click('[data-testid=serial-rt-logger]');
     const d = await until(page, (x) => x.selected === 'logger' && x.part === 'serial-logger-editor' && x.tabs.includes('tile'));
     const name2 = d ? await page.inputValue('[data-testid=serial-le-name]').catch(() => null) : null;
-    record(G, 'U4b (BL607): "Edit the logger" opens Inspector › Logger on the tile\'s logger with the Tile tab still offered; each tab is one click from the other and keeps its content',
+    record(G, 'U4b (BL607), V2a: "Edit the capture" opens Inspector › Logger on the logger that picks the tile\'s value with the Tile tab still offered; each tab is one click from the other and keeps its content',
       !!b && name === 'temperature' && !!c && !!d && name2 === 'temperature', `after Edit: ${brief(b)}, editing "${name}"; Tile: ${brief(c)}; Logger again: ${brief(d)}, "${name2}"`);
 
     // D487: with the Logger tab shown, a click on the selected tile brings its tab forward; a second click closes it

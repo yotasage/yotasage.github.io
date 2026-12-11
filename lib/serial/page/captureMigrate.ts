@@ -236,8 +236,8 @@ export function migrate(parts: OldParts): ModelParts & { notes: MigrateNote[] } 
       notes.push({ kind: 'tile', tile: t.id, logger: t.logger, detail: `The tile “${t.label || t.column}” has no logger or column to show.` });
       continue;
     }
-    const { logger: _l, column: _c, ...look } = t;
-    const pt: PortTileSpec = { ...look, port: c.e.port, portName: c.e.portName, value };
+    const { logger: _l, column: _c, kind, id, ...look } = t;
+    const pt: PortTileSpec = { kind, id, port: c.e.port, portName: c.e.portName, value, ...look };
     tiles.push(pt);
   }
   return { captures: j.list, loggers, tiles, notes };

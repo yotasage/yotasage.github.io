@@ -6,8 +6,9 @@
 import type { TimeForm } from './view/time';
 import { MACROS_KEY } from './page/macros';
 import { PROFILES_KEY, readProfiles, writeProfiles, type PortProfile } from './profiles';
-import { LOGGERS_KEY, readLoggers, writeLoggers, type LoggersSettings } from './page/loggers';
-import type { TileSpec } from './page/tiles';
+import type { LoggersSettings } from './page/loggers';
+import type { StripTileSpec } from './page/tiles';
+import type { CapturesSettings } from './page/captureList';
 import {
   DEFAULT_SEND, parseSend, readMacroSettings, SEND_KEY, writeMacroSettings,
   type FilterSettings, type MacroSettings, type RulesSettings, type SendSettings,
@@ -109,11 +110,14 @@ export interface Settings {
   /** S5c3: the values strip (`serial.tiles`, D165–D170; the page hands in page/tilesCodec.ts) and keep awake (`serial.awake`, D11, D171). */
   tiles: TilesSettings;
   awake: AwakeSettings;
+  /** V2a (D500, D560): the tool's captures (`serial.captures`); with the loggers and tiles read by the page's model
+   * part once it has loaded (`adopt`), so the first load carries none of their checks. */
+  captures: CapturesSettings;
 }
 
 /** S5c3's values strip: the tiles in order (tiles.ts `checkTiles`) and whether the strip is folded to one line of chips. */
 export interface TilesSettings {
-  list: TileSpec[];
+  list: StripTileSpec[];
   collapsed: boolean;
 }
 
@@ -132,7 +136,7 @@ export interface PortsSettings {
 /** The parts' defaults before the page reads its storage (the server render, a fresh hub). */
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   view: DEFAULT_VIEW, send: DEFAULT_SEND, rules: { list: [] }, macros: { sets: {} }, filters: { by: {} },
-  ports: { list: [] }, loggers: { list: [] }, tiles: { list: [], collapsed: false }, awake: { on: true },
+  ports: { list: [] }, loggers: { list: [] }, tiles: { list: [], collapsed: false }, awake: { on: true }, captures: { list: [] },
 });
 
 /** A kept part: its storage key, its checked reader and its written form. */
@@ -151,7 +155,6 @@ const KEPT: PartCodecs = {
   send: { key: SEND_KEY, read: parseSend, write: (v) => JSON.stringify(v) },
   macros: { key: MACROS_KEY, read: readMacroSettings, write: writeMacroSettings },
   ports: { key: PROFILES_KEY, read: (raw) => ({ list: readProfiles(raw) }), write: (v) => writeProfiles(v.list) },
-  loggers: { key: LOGGERS_KEY, read: (raw) => ({ list: readLoggers(raw) }), write: (v) => writeLoggers(v.list) },
   awake: { key: AWAKE_KEY, read: (raw) => ({ on: raw !== 'off' }), write: (v) => (v.on ? 'on' : 'off') },
 };
 
@@ -185,19 +188,32 @@ export class SettingsHub {
 
   constructor(private readonly store: Storage | null, codecs: PartCodecs = {}) {
     const k = (this.kept = { ...KEPT, ...codecs });
-    const read = (k: string): string | null => {
-      try {
-        return store?.getItem(k) ?? null;
-      } catch {
-        return null;
-      }
-    };
+    const read = this.read;
     this.state = {
       view: parseView(read(VIEW_KEY)), send: parseSend(read(SEND_KEY)), rules: k.rules ? k.rules.read(read(k.rules.key)) : { list: [] },
       macros: readMacroSettings(read(MACROS_KEY)), filters: { by: {} },
-      ports: { list: readProfiles(read(PROFILES_KEY)) }, loggers: { list: readLoggers(read(LOGGERS_KEY)) },
-      tiles: k.tiles ? k.tiles.read(read(k.tiles.key)) : { list: [], collapsed: false }, awake: { on: read(AWAKE_KEY) !== 'off' },
+      ports: { list: readProfiles(read(PROFILES_KEY)) }, loggers: DEFAULT_SETTINGS.loggers,
+      tiles: DEFAULT_SETTINGS.tiles, awake: { on: read(AWAKE_KEY) !== 'off' }, captures: DEFAULT_SETTINGS.captures,
     };
+  }
+
+  /** A kept value's text (null when none or unreadable). */
+  readonly read = (k: string): string | null => {
+    try {
+      return this.store?.getItem(k) ?? null;
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * V2a (D560): the parts the page's model part reads once it has loaded (captures, loggers, tiles: read together and
+   * migrated, D506): their codecs from now on, their values written back in the new form. Not an undo entry. Until
+   * then those parts are kept nowhere, so nothing writes over the kept setup before it is read.
+   */
+  adopt(codecs: PartCodecs, values: Partial<Settings>): void {
+    Object.assign(this.kept, codecs);
+    for (const [part, value] of Object.entries(values)) this.apply(part as SettingsPart, value as never);
   }
 
   get = (): Settings => this.state;

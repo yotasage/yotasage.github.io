@@ -8,6 +8,7 @@ import type { DeviceId } from '../devices';
 import { defaultProfile, type PortProfile } from '../profiles';
 import { linkProfileOf, type LinkSetup } from './link';
 import { emptySession, type FilterSpec, type Session } from './session';
+import { captureValues } from './captureList';
 import type { SessionParts } from './sessionApply';
 
 /** The tab the link is made from: its source id, D130's port key, its example or its port's profile. */
@@ -24,14 +25,19 @@ const macroKey = (s: LinkShown): string => (s.profile ? s.profile.id : s.key);
 /** The shown tab's setup as a link (D245); with no tab, every logger and no port. */
 export function linkOf(parts: SessionParts, shown: LinkShown | null): LinkSetup {
   const loggers = parts.loggers.list.filter((e) => !shown || e.port === shown.key);
-  const names = new Set(loggers.map((e) => e.spec.name));
+  // V2a (D568): the tiles of the shown port, and the captures those tiles and loggers use
+  const tiles = parts.tiles.list.filter((t) => t.kind !== 'value' || !shown || t.port === shown.key);
+  const used = new Set<string>([...loggers.flatMap((e) => e.values ?? []), ...tiles.flatMap((t) => (t.kind === 'value' ? [t.value] : []))]);
   const setup: LinkSetup = {
     loggers: loggers.map((e) => e.spec),
     colours: parts.rules.list.slice(),
     macros: shown ? (parts.macros.sets[macroKey(shown)] ?? []).slice() : [],
-    tiles: parts.tiles.list.filter((t) => t.kind !== 'value' || names.has(t.logger)),
+    tiles,
     filters: [],
   };
+  const captures = parts.captures.list.filter((c) => captureValues(c).some((v) => used.has(v.name)));
+  if (captures.length) setup.captures = captures;
+  for (const e of loggers) if (e.values) (setup.picks ??= {})[e.spec.name] = { values: e.values, ...(e.headers ? { headers: e.headers } : {}) };
   if (shown?.device) setup.example = shown.device;
   else if (shown?.profile) setup.profile = linkProfileOf(shown.profile);
   for (const f of shown ? parts.filters.by[shown.id] ?? [] : []) {
@@ -72,12 +78,14 @@ export function sessionOfLink(setup: LinkSetup, fallbackKey: string | null, now 
       key = `usb:${h(lp.ids.usbVendorId)}-${h(lp.ids.usbProductId)}`;
     }
   }
-  s.loggers = setup.loggers.map((spec) => (key ? { spec, on: true, port: key, portName: setup.example ?? setup.profile?.name ?? '' } : { spec, on: true }));
+  s.loggers = setup.loggers.map((spec) => ({ ...(key ? { spec, on: true, port: key, portName: setup.example ?? setup.profile?.name ?? '' } : { spec, on: true }), ...setup.picks?.[spec.name] }));
+  s.captures = setup.captures ?? [];
   if (macros && setup.macros.length) s.macros.push([macros, setup.macros]);
   else if (!macros && setup.macros.length && fallbackKey) s.macros.push([fallbackKey, setup.macros]);
   s.colours = setup.colours;
-  s.tiles = setup.tiles;
   const fk = key ?? fallbackKey;
+  // a link is the shown port's setup: its port tiles go to the link's port (D568)
+  s.tiles = setup.tiles.map((t) => (fk && t.kind === 'value' && 'port' in t ? { ...t, port: fk, portName: key ? setup.example ?? setup.profile?.name ?? t.portName : t.portName } : t));
   s.filters = fk ? setup.filters.map((f) => ({ ...f, source: fk })) : setup.filters.slice();
   return s;
 }

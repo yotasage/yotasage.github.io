@@ -80,6 +80,12 @@ export interface CounterTileSpec {
 export type TileSpec = ValueTileSpec | CounterTileSpec;
 /** V1b: the strip's tiles in the model of feedback-2.md (port + value, or a counter). */
 export type StripTileSpec = PortTileSpec | CounterTileSpec;
+/** The column a value tile shows: a port tile's value, an old tile's capture column. */
+export const tileColumn = (t: ValueTileSpec | PortTileSpec): string => ('port' in t ? t.value : t.column);
+/** V2a (D550, D561): the hidden watches that feed port tiles start their names with a control character no typed name
+ * has; the page's lists, counts and warnings leave them out. */
+export const WATCH_PREFIX = '\u0001watch ';
+export const isWatchName = (name: string): boolean => name.startsWith(WATCH_PREFIX);
 
 const ID = /^[A-Za-z0-9_-]{1,32}$/;
 
@@ -443,9 +449,10 @@ export interface TileView {
 
 /** A value tile as drawn at `now` (the line clock the track's times are in). `track` undefined: the logger is gone or
  * has not run. */
-export function tileView(spec: ValueTileSpec, track: ValueTrack | undefined, stats: TileStats | null, now: number, comma = false): TileView {
-  const c = track ? track.columns.indexOf(spec.column) : -1;
-  const base = { label: spec.label || spec.column, unit: spec.unit, window: EMPTY, total: stats?.stats ?? EMPTY, minText: '', maxText: '', meanText: '' };
+export function tileView(spec: ValueTileSpec | PortTileSpec, track: ValueTrack | undefined, stats: TileStats | null, now: number, comma = false): TileView {
+  const col = tileColumn(spec);
+  const c = track ? track.columns.indexOf(col) : -1;
+  const base = { label: spec.label || col, unit: spec.unit, window: EMPTY, total: stats?.stats ?? EMPTY, minText: '', maxText: '', meanText: '' };
   if (!track || c < 0 || track.count === 0 || track.time !== track.time) {
     return { ...base, state: 'none', value: null, raw: '', age: NaN, stale: false };
   }

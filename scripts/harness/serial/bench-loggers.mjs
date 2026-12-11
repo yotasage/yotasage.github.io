@@ -205,6 +205,17 @@ const row = (name, ok, detail) => {
   const complete = recs.length === 1 && recs[0][0] === LINES && recs[0][1] === 'stopped';
   row('V1b: ten values (steps) on the fire hose, CSV', rate(best.csv) >= 45_000 && complete, `${(rate(best.csv) / 1000).toFixed(0)} k lines/s through the logger alone (${((best.csv - best.none) * 1000 / LINES).toFixed(2)} µs a line, ${plan.entries[0].spec.captures.length} captures); records ${recs.map((r) => r[0]).join('/')} of ${LINES}; = ${(rate(best.csv) / 15_000).toFixed(1)}× B-RATE's 15 000 lines/s (budget ≥ 3×, no line lost)`);
   row('V1b: the same ten values as a text template', rate(best.text) >= 45_000, `${(rate(best.text) / 1000).toFixed(0)} k lines/s (${((best.text - best.none) * 1000 / LINES).toFixed(2)} µs a line); a whole-line text logger ${(Math.max(best.whole - best.none, 0) * 1000 / LINES).toFixed(2)} µs a line (budget ≥ 3× B-RATE)`);
+  // V2a (D561): ten tiles of those ten values on one port: one hidden watch per port and capture (ten watches of one
+  // capture each) against V1b's one watch per port holding all ten with "Keep the last value"
+  const tiles = values.map((v, i) => ({ kind: 'value', id: `t${i + 1}`, port: 'p', portName: 'p', value: v, label: v, unit: '', decimals: null, si: null, staleMs: null }));
+  const watches = planCaptures(list, [], tiles, compileSteps).entries.map((e) => e.spec);
+  const one = { name: '\u0001watch p', format: 'csv', save: false, keepLast: true, captures: watches.flatMap((w) => w.captures) };
+  let bw = { many: Infinity, one: Infinity };
+  for (let k = 0; k < 3; k++) {
+    bw.many = Math.min(bw.many, run(watches)[0]);
+    bw.one = Math.min(bw.one, run([one])[0]);
+  }
+  row('V2a: ten tiles on one port, a watch per capture', rate(bw.many) >= 45_000, `${(rate(bw.many) / 1000).toFixed(0)} k lines/s (${((bw.many - best.none) * 1000 / LINES).toFixed(2)} µs a line, ${watches.length} watches) vs one watch of ten captures ${(rate(bw.one) / 1000).toFixed(0)} k lines/s (${((bw.one - best.none) * 1000 / LINES).toFixed(2)} µs a line): ${((bw.many - best.none) / Math.max(bw.one - best.none, 1e-3)).toFixed(2)}× (budget ≥ 3× B-RATE)`);
 }
 
 console.log(`BENCH ${JSON.stringify(rows)}`);

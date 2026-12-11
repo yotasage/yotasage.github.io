@@ -13,7 +13,8 @@ import { checkProfile, type LineEnd, type PortProfile } from '../profiles';
 import type { ColorRule } from './colorRules';
 import { checkMacros, type Macro } from './macros';
 import { checkParts, DEVICE_IDS, type FilterSpec, type Problem } from './session';
-import type { TileSpec } from './tiles';
+import type { PortTileSpec, TileSpec } from './tiles';
+import type { ListCapture } from './captureList';
 
 export const LINK_KEY = 'cfg';
 export const LINK_VERSION = 1;
@@ -42,8 +43,12 @@ export interface LinkSetup {
   loggers: LoggerSpec[];
   colours: ColorRule[];
   macros: Macro[];
-  tiles: TileSpec[];
+  tiles: (TileSpec | PortTileSpec)[];
   filters: FilterSpec[];
+  /** V2a (D568): the captures its loggers and tiles use (key `k`), and the values each logger picks, by its name (its
+   * entry in `l` is then `{ spec, values, headers }`; a logger with captures of its own stays its spec). */
+  captures?: ListCapture[];
+  picks?: Record<string, { values: string[]; headers?: Record<string, string> }>;
 }
 
 export type LinkError =
@@ -133,7 +138,8 @@ function payload(s: LinkSetup): Record<string, unknown> {
   const o: Record<string, unknown> = { v: LINK_VERSION };
   if (s.example) o.e = s.example;
   if (s.profile) o.p = s.profile;
-  if (s.loggers.length) o.l = s.loggers;
+  if (s.captures?.length) o.k = s.captures;
+  if (s.loggers.length) o.l = s.loggers.map((spec) => (s.picks?.[spec.name] ? { spec, ...s.picks[spec.name] } : spec));
   if (s.colours.length) o.c = s.colours;
   if (s.macros.length) o.m = s.macros;
   if (s.tiles.length) o.t = s.tiles;
@@ -201,8 +207,10 @@ export async function decodeLink(hash: string): Promise<{ setup: LinkSetup; prob
   const o = raw as Record<string, unknown>;
   if (typeof o.v === 'number' && o.v > LINK_VERSION) return { error: 'newer' };
   const problems: Problem[] = [];
-  const parts = checkParts({ loggers: o.l, colours: o.c, tiles: o.t, filters: o.f }, problems);
+  const parts = checkParts({ loggers: o.l, colours: o.c, tiles: o.t, filters: o.f, captures: o.k }, problems);
   const setup: LinkSetup = { loggers: parts.loggers.map((l) => l.spec), colours: parts.colours, tiles: parts.tiles, filters: parts.filters, macros: [] };
+  if (parts.captures.length) setup.captures = parts.captures;
+  for (const l of parts.loggers) if (l.values) (setup.picks ??= {})[l.spec.name] = { values: l.values, ...(l.headers ? { headers: l.headers } : {}) };
   if (o.e !== undefined) {
     if (DEVICE_IDS.includes(o.e as DeviceId)) setup.example = o.e as DeviceId;
     else problems.push({ part: 'sources', code: 'unknown', detail: String(o.e).slice(0, 64) });

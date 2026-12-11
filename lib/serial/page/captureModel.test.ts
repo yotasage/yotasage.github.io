@@ -57,7 +57,7 @@ test('captures list: the values, their units, a regex’s columns as the engine 
   assert.deepEqual(regexColumns('(', undefined), []);
   assert.deepEqual(regexColumns('(?<x>a)', [{ name: 'y', group: 'x' }, { name: 'x' }]), [{ name: 'y', group: 'x' }, { name: 'x', group: 'x' }]);
   assert.equal(newCaptureId(LIST), 'c4');
-  assert.ok(isWatchName(watchName('device:lab-board')) && !isWatchName('temperature'));
+  assert.ok(isWatchName(watchName('device:lab-board', 'c1')) && !isWatchName('temperature'));
 });
 
 test('captures check: good captures are rebuilt, bad ones refused with a message', () => {
@@ -162,7 +162,7 @@ test('rename: a value carries its capture, the loggers that pick it and its tile
   assert.equal(renameValue(parts, 'hum', 'hum').value, parts);
 });
 
-test('plan: loggers get their picked values as inline captures; one hidden watch per port holds exactly its tiles’ captures', () => {
+test('plan: loggers get their picked values as inline captures; one hidden watch per port and capture holds the whole capture', () => {
   const loggers: LoggerEntry[] = [
     entry('l1', { name: 'mixed', format: 'csv', columns: ['time', 'temp', 'hum'] }, { values: ['temp', 'hum'], headers: { hum: 'H' }, port: W_PORT.key }),
     entry('l2', { name: 'old', format: 'csv', captures: [{ kind: 'regex', pattern: String.raw`x=(?<x>\d+)` }] }),
@@ -177,39 +177,47 @@ test('plan: loggers get their picked values as inline captures; one hidden watch
   const plan = planCaptures(LIST, loggers, tiles, compileSteps);
   assert.deepEqual(plan.blocked, [{ id: 'l3', missing: ['gone'] }, { id: 'l4', missing: ['nope'] }, { id: 'l5', missing: ['temp'] }]);
   assert.deepEqual(plan.unfed, ['t7']);
-  assert.deepEqual(plan.entries.map((e) => e.id), ['l1', 'l2', `w:${W_PORT.key}`, `w:${LAB_PORT.key}`]);
+  assert.deepEqual(plan.entries.map((e) => e.id), ['l1', 'l2', `w:${W_PORT.key}|c2`, `w:${W_PORT.key}|c1`, `w:${LAB_PORT.key}|c3`]);
   assert.equal(plan.entries[1], loggers[1], 'a logger from before passes as it is');
   const l1 = plan.entries[0];
   assert.equal(l1.values, undefined);
   assert.deepEqual(l1.spec.captures, [compileSteps(LAB), { kind: 'regex', pattern: WEATHER, columns: [{ name: 'H', unit: '%', group: 'hum' }] }]);
   assert.deepEqual(l1.spec.columns, ['time', 'temp', 'H']);
-  // the watches: the values in the list's order (not the tiles'), only the columns the tiles show
-  const w = plan.entries[2];
-  assert.equal(w.spec.name, watchName(W_PORT.key));
+  // the watches (D561): one per port and capture its tiles use, in the order of the first tile, each the whole capture
+  const [w, wl, lw] = plan.entries.slice(2);
+  assert.equal(w.spec.name, watchName(W_PORT.key, 'c2'));
   assert.equal(w.spec.save, false);
-  assert.equal(w.spec.keepLast, true);
+  assert.equal(w.spec.keepLast, undefined);
   assert.equal(w.portName, W_PORT.name);
-  assert.deepEqual(w.spec.captures, [compileSteps(LAB), { kind: 'regex', pattern: WEATHER, columns: [{ name: 'hum', unit: '%', group: 'hum' }, { name: 'press', unit: 'hPa', group: 'press' }] }]);
-  const lw = plan.entries[3];
-  assert.deepEqual(lw.spec.captures, [{ kind: 'values', names: ['B'], as: ['b'], units: ['V'] }]);
-  assert.equal(lw.spec.keepLast, undefined);
-  // moving tiles does not change a watch
+  assert.deepEqual(w.spec.captures, [{ kind: 'regex', pattern: WEATHER, columns: LIST[1].kind === 'regex' ? LIST[1].columns : [] }]);
+  assert.deepEqual(wl.spec.captures, [compileSteps(LAB)]);
+  assert.deepEqual(lw.spec.captures, [{ kind: 'values', names: ['a', 'B'], as: ['a', 'b'], units: ['', 'V'] }]);
+  assert.deepEqual(plan.feeds, {
+    t1: { id: w.id, column: 'press' }, t2: { id: w.id, column: 'hum' }, t3: { id: wl.id, column: 'temp' }, t4: { id: w.id, column: 'hum' }, t5: { id: lw.id, column: 'b' },
+  });
+  // moving tiles does not change a watch; a tile of another capture leaves the others' watches as they were
   const again = planCaptures(LIST, loggers, [...tiles].reverse(), compileSteps);
   assert.deepEqual(again.entries.find((e) => e.id === w.id)?.spec, w.spec);
+  const fewer = planCaptures(LIST, loggers, tiles.filter((x) => x.id !== 't3'), compileSteps);
+  assert.deepEqual(fewer.entries.find((e) => e.id === w.id)?.spec, w.spec);
+  assert.equal(fewer.entries.some((e) => e.id === wl.id), false);
   // tiles read their watch's column; a tile from before reads its logger's
-  assert.deepEqual(tileSourceOf(tiles[1]), { logger: w.spec.name, column: 'hum' });
-  assert.deepEqual(tileSourceOf({ kind: 'value', id: 'x', logger: 'temperature', column: 'temp', label: '', unit: '', decimals: null, si: null, staleMs: null }), { logger: 'temperature', column: 'temp' });
-  assert.equal(tileSourceOf(tiles[5]), null);
-  // the watch feeds its tiles in the engine: the latest value of each column, from different lines
+  assert.deepEqual(tileSourceOf(tiles[1], LIST), { logger: w.spec.name, column: 'hum' });
+  assert.deepEqual(tileSourceOf({ kind: 'value', id: 'x', logger: 'temperature', column: 'temp', label: '', unit: '', decimals: null, si: null, staleMs: null }, LIST), { logger: 'temperature', column: 'temp' });
+  assert.equal(tileSourceOf(tiles[5], LIST), null);
+  assert.equal(tileSourceOf(tiles[6], LIST), null);
+  // the watches feed their tiles in the engine, each from its own capture's lines
   const rig = new Rig();
   rig.now = BASE;
   const lg = rig.set.add(w.spec);
+  const lt = rig.set.add(wl.spec);
   for (const [i, l] of ['T1 30 C', 'temp=20,hum=41,press=1000', 'T1 31 C'].entries()) rig.line(l, BASE + i * 10);
-  assert.deepEqual(lg.columnNames, ['time', 'temp (°C)', 'hum (%)', 'press (hPa)']);
-  assert.deepEqual(lg.valueTexts, ['31', '41', '1000']);
-  // planLoggers places the logger and the watch of an open port; the closed port's watch waits
+  assert.deepEqual(lg.columnNames, ['time', 'wtemp (°C)', 'hum (%)', 'press (hPa)']);
+  assert.deepEqual(lg.valueTexts, ['20', '41', '1000']);
+  assert.deepEqual(lt.valueTexts, ['31']);
+  // planLoggers places the logger and the watches of an open port; the closed port's watch waits
   const ops = planLoggers(plan.entries, new Map(), (p) => (p === W_PORT.key ? 'dev-weather' : null), new Set());
-  assert.deepEqual(ops.map((o) => `${o.op}:${o.id}`), ['add:l1', `add:w:${W_PORT.key}`]);
+  assert.deepEqual(ops.map((o) => `${o.op}:${o.id}`), ['add:l1', `add:${w.id}`, `add:${wl.id}`]);
 });
 
 test('plan: an every-5-s logger of two values from different lines, and a text template, through the engine', () => {
@@ -256,7 +264,7 @@ test('kept loggers with V1b’s parts: read and written; the checks refuse bad p
     [{ values: ['temp'], spec: { template: '{hum}' } }, spec({ format: 'text' }), /names “hum”/],
     [{ values: ['temp'], spec: { template: '{temp' } }, spec({ format: 'text' }), /not closed/],
     [{ values: ['temp'], spec: { when: 'sometimes' } }, spec(), /any or all/],
-    [{ values: [] }, spec({ name: watchName('device:x') }), /watches/],
+    [{ values: [] }, spec({ name: watchName('device:x', 'c1') }), /watches/],
   ];
   for (const [x, s, re] of bad) {
     const c = checkLoggerValues(x, s, names);

@@ -11,7 +11,8 @@ import type { StartSpec, StopSpec } from '../../lib/serial/logger/gate';
 import type { LoggerSpec } from '../../lib/serial/logger/logger';
 import type { RuleStep } from '../../lib/serial/logger/rule';
 import type { LoggerEntry } from '../../lib/serial/page/loggers';
-import { defaultChoice, portChoices, type PortGroup } from '../../lib/serial/page/portChoices';
+import { defaultChoice, portChoices } from '../../lib/serial/page/portChoices';
+import PortSelect from './PortSelect';
 import type { TFunc } from '../../lib/ui/i18n';
 import ColorSwatchPicker from '../UI/ColorSwatchPicker';
 import '../../lib/ui/i18nRegister/serialLoggerEd';
@@ -21,7 +22,9 @@ import pp from '../../styles/SerialPorts.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import { countText, portLabel, stateText } from './LoggersPanel';
 import { DestSection } from './LogsFolder';
-import { CapturesSection, Field, MarkedRow, Section, whereText } from './LoggerCaptures';
+import { CapturesSection, Field, MarkedRow, Section, ValuesSection, whereText } from './LoggerCaptures';
+import { capturesOf } from '../../lib/serial/logger/capture';
+import type { ListCapture } from '../../lib/serial/page/captureList';
 import type { Loggers, PreviewState } from './useLoggers';
 
 const num = (v: string): number | undefined => {
@@ -93,7 +96,7 @@ function PreviewView({ t, p, spec, colour }: { t: TFunc; p: PreviewState; spec: 
   );
 }
 
-export default function LoggerEditor({ t, lo, open, pin }: { t: TFunc; lo: Loggers; open: boolean; pin?: (column: string) => ReactNode }) {
+export default function LoggerEditor({ t, lo, open, pin, captures }: { t: TFunc; lo: Loggers; open: boolean; pin?: (column: string) => ReactNode; captures: readonly ListCapture[] }) {
   useSyncExternalStore(lo.live.subscribe, lo.live.get, () => 0);
   const draft = lo.draft;
   // S6c1 (D289): Escape closes the editor from anywhere on the page, as × does, once nothing else took the key (the
@@ -130,7 +133,7 @@ export default function LoggerEditor({ t, lo, open, pin }: { t: TFunc; lo: Logge
   const changed = draft.isNew || JSON.stringify(e) !== draft.base;
   const info = lo.live.infos.get(e.id);
   const port = lo.sourceFor(e);
-  const st = draft.isNew ? null : stateText(t, lo.list.find((x) => x.id === e.id) ?? e, info, port);
+  const st = draft.isNew ? null : stateText(t, lo.list.find((x) => x.id === e.id) ?? e, info, port, lo.blocked[e.id]);
   const start: StartSpec = spec.start ?? { kind: 'now' };
   const stop: StopSpec = spec.stop ?? { kind: 'manual' };
   const rot: RotateSpec = spec.rotate ?? {};
@@ -219,8 +222,11 @@ export default function LoggerEditor({ t, lo, open, pin }: { t: TFunc; lo: Logge
         </Section>
 
         {spec.format !== 'raw' && (
-          <Section title={t('serialLoggers.ed.secCapture')} testId="serial-le-capture">
-            <CapturesSection t={t} spec={spec} set={set} preview={lo.preview} colour={e.colour} pin={pin} />
+          <Section title={t(e.values || capturesOf(spec).length === 0 ? 'serialLoggers.ed.secValues' : 'serialLoggers.ed.secCapture')} testId="serial-le-capture">
+            {/* V2a (D562): a logger picks values of the list; one from before with its own captures keeps them (D551) */}
+            {e.values || capturesOf(spec).length === 0
+              ? <ValuesSection t={t} e={e} captures={captures} add={draft.add} set={set} setEntry={lo.setDraft} colour={e.colour} pin={pin} rename={(from, to) => void lo.renameValue(from, to)} preview={lo.preview} />
+              : <CapturesSection t={t} spec={spec} set={set} preview={lo.preview} colour={e.colour} />}
           </Section>
         )}
 
@@ -334,8 +340,6 @@ function GateValue({ t, g, onChange }: { t: TFunc; g: StartSpec | StopSpec; onCh
   return null;
 }
 
-const GROUPS: readonly PortGroup[] = ['other', 'open', 'kept', 'example'];
-
 /**
  * U2b (R14, R15, D395, D398, D399): the logger's port. A new logger is made for the port chosen here (open or not: it
  * waits for it); for a saved one the choice is applied with Apply as one undo entry that moves it, and while it runs
@@ -350,19 +354,7 @@ function PortField({ t, lo, e, choices, ask, isNew }: { t: TFunc; lo: Loggers; e
   return (
     <>
       <Field label={t('serialLoggers.ed.port')}>
-        <select value={e.port} autoFocus={!!ask} onChange={(ev) => {
-          const c = choices.find((x) => x.key === ev.target.value);
-          if (c) lo.setDraft((x) => ({ ...x, port: c.key, portName: c.name }));
-        }} data-testid="serial-le-port">
-          {GROUPS.map((g) => {
-            const list = choices.filter((c) => c.group === g);
-            return list.length === 0 ? null : (
-              <optgroup key={g} label={t(`serialLoggers.ed.portGroup.${g}`)}>
-                {list.map((c) => <option key={c.key} value={c.key}>{c.key.startsWith('device:') ? t(`serial.dev.${c.key.slice(7)}`) : c.name}</option>)}
-              </optgroup>
-            );
-          })}
-        </select>
+        <PortSelect t={t} choices={choices} value={e.port} autoFocus={!!ask} onChange={(c) => lo.setDraft((x) => ({ ...x, port: c.key, portName: c.name }))} testId="serial-le-port" />
       </Field>
       {ask && <p className={ins.hint} role="note" data-testid="serial-le-ask">{t(ask === 'record' ? 'serialLoggers.ed.askRecord' : 'serialLoggers.ed.askNew')}</p>}
       {isNew && e.port && !open && <p className={ins.hint} data-testid="serial-le-waits">{t('serialLoggers.ed.waits', { port: label })}</p>}

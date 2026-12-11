@@ -32,7 +32,7 @@ import { RightPane, RightTabBar } from './RightTabs';
 import { LoggersPanel, RecordTools } from './LoggersPanel';
 import { useLoggers, type Loggers } from './useLoggers';
 import lgcss from '../../styles/SerialLoggers.module.css';
-import { TILES_CODEC } from '../../lib/serial/page/tilesCodec';
+import { loadModel, modelHub } from './modelLoad';
 import { useValues } from './useValues';
 import ValuesStrip, { AwakeChip, TilePin } from './ValuesStrip';
 import { RecoverBar, SaveMenu } from './SessionUi';
@@ -81,7 +81,13 @@ function frameInterval(): Promise<number> {
  */
 export default function SerialTool() {
   const { t, locale } = useI18n();
-  const [hub] = useState(() => new SettingsHub(typeof window === 'undefined' ? null : safeStorage(), { rules: RULES_CODEC, tiles: TILES_CODEC }));
+  const [hub] = useState(() => {
+    const h = new SettingsHub(typeof window === 'undefined' ? null : safeStorage(), { rules: RULES_CODEC });
+    modelHub(h);
+    return h;
+  });
+  // V2a (D560): the model part, which reads the kept captures, loggers and tiles, as soon as the page is up
+  useEffect(() => void loadModel(), []);
   const settings = useSyncExternalStore(hub.subscribe, hub.get, () => SERVER_SETTINGS);
   const view = settings.view;
   const L = useSerialLayout();
@@ -193,11 +199,12 @@ export default function SerialTool() {
     try {
       // @ts-expect-error -- module: node16 wants a .js extension, which Turbopack does not resolve (CLAUDE.md)
       const devs = import('../../lib/serial/devices') as Promise<DevicesModule>;
+      const md = loadModel();
       const c = await getClient();
       setMirrors((m) => ({ ...m, [id]: c.mirror(id) }));
       const entry = (await devs).DEVICES.find((x) => x.id === d);
       if (entry) setSources((list) => list.map((s) => (s.id === id ? { ...s, settings: settingsText(entry.settings) } : s)));
-      if (entry) rdRef.current?.seedExample(id, entry);
+      if (entry) rdRef.current?.seedExample(id, entry, await md);
       await c.openSource(id, { kind: 'device', device: d }, sourceOptions(viewSet.current, entry?.deviceTime));
     } catch (e) {
       failed(id, name, e);
@@ -363,8 +370,8 @@ export default function SerialTool() {
   }, [tabs, shown, L.rightTab]);
   const rightPart = shown === 'colours' ? <RulesInspector rd={rd} open={L.rightOpen} />
     : shown === 'macro' && editingMacro ? <MacroEditor key={editingMacro.id} rd={rd} m={editingMacro} open={L.rightOpen} />
-    : shown === 'tile' ? <TileInspector t={t} v={values} loggers={lo.list} sources={names} open={L.rightOpen} />
-    : shown === 'logger' ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} />
+    : shown === 'tile' ? <TileInspector t={t} v={values} lo={lo} sources={names} open={L.rightOpen} />
+    : shown === 'logger' ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} captures={settings.captures.list} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} />
     : shown === 'port' && named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onClose={(id) => void closeSource(id)} />
     : null;
   // S6d2 (D320, D321): the key map on `?` (outside text fields and Type in terminal) and the title bar's Keys
@@ -421,7 +428,7 @@ export default function SerialTool() {
         <>
           <RecoverBar t={t} s={ss} />
           {ss.review && <SessionReview t={t} s={ss} />}
-          <ValuesStrip t={t} v={values} loggers={lo.list} canAddRate={!!entry} tileShown={shown === 'tile' && L.rightOpen} />
+          <ValuesStrip t={t} v={values} loggers={lo.list} canAdd={!!entry && entry.kind !== 'file'} tileShown={shown === 'tile' && L.rightOpen} />
           {rd.find.open && <FindBar rd={rd} />}
           {!!rd.active && (rd.filterOpen || rd.filterList.length > 0) && <FilterBar rd={rd} />}
           <Terminal

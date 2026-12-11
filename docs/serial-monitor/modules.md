@@ -240,6 +240,19 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
   `portTiles.ts` (`checkPortTile`, `checkAnyTiles`, `portTile`, `moveTile`, `tileWaitsFor`). Types: tiles.ts
   `PortTileSpec`, `StripTileSpec`, `TileLook`; loggers.ts `LoggerEntry.values`/`headers`. Tests
   `captureModel.test.ts`, `captureMigrate.test.ts` (old forms write the same bytes).
+- V2a, the page on the model (D560–D569, notes-V2a.md): `lib/serial/page/model.ts` (the model part, loaded on first
+  use by components/Serial/modelLoad.ts: `CODECS` and `keptParts` for the hub's `adopt`, `imported` (migrate),
+  `plan` (the watches per port and capture, `feeds`), `commitParts` (one undo entry over several parts),
+  `exampleParts`, `newTile`, `withValue`, `offers`/`offerParts`, `logValueDraft`, `joinDraft`/`draftSpec`/`savedParts`,
+  `togglePin`, `loggerOfTile`, and re-exports of loggers.ts' helpers); `examplesSeen.ts` (`serial.examplesSeen`, on
+  the first load, apart from exampleSeed.ts); `tilesCodec.ts` reads either form (`readAnyTiles`) and keeps port tiles;
+  `values.ts` keeps only `activeLoggers` (watches left out) and `moved`; capturePlan.ts `planCaptures` makes a watch per
+  port and capture (`watchId(port, capture)`, `watchName(port, capture)`, `CapturePlan.feeds`); captureList.ts
+  `tileSourceOf(tile, list)`; tiles.ts `tileColumn`, `WATCH_PREFIX`, `isWatchName`; settings.ts the part `captures`
+  and `SettingsHub.adopt`/`read` (loggers and tiles no longer read at construction); session.ts `Session.captures`,
+  `SessionLogger.values`/`headers`; link.ts `LinkSetup.captures`/`picks` (key `k`); sessionApply.ts `planOpen`
+  migrates. Tests `values.test.ts` (rewritten for the model), `captureModel.test.ts` (the watches),
+  `captureMigrate.test.ts` (sessions and links through planOpen).
 - `lib/serial/page/session.ts`: the session file `.serial.json`, its checked reader (D107).
 - `lib/serial/page/link.ts`: settings in a link `#cfg=…` (D108).
 - `lib/serial/page/undo.ts`: the undo history and the settings hub's plug (D109).

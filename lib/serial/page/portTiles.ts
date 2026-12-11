@@ -18,8 +18,9 @@ export function checkPortTile(x: unknown): PortTileSpec | null {
   if (typeof port !== 'string' || port === '' || port.length > 128 || nameProblem(value)) return null;
   const t = checkTile({ ...x, logger: '-', column: '-' });
   if (!t || t.kind !== 'value') return null;
-  const { logger: _l, column: _c, ...look } = t;
-  return { ...look, port, portName: typeof portName === 'string' ? portName.slice(0, 128) : '', value: value as string };
+  // the keys in portTile's order, so a tile kept and read back is the same object as the one made (D564)
+  const { logger: _l, column: _c, kind, id, ...look } = t;
+  return { kind, id, port, portName: typeof portName === 'string' ? portName.slice(0, 128) : '', value: value as string, ...look };
 }
 
 /** A tile in either form (a port tile when it names a port), or null. */

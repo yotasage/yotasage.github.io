@@ -12,19 +12,7 @@ import type { LoggerPreset, TilePreset } from '../devices';
 import { newLoggerId, nextColour, uniqueName, type LoggerEntry, type PortRef } from './loggers';
 import { MAX_TILES, tileFromPreset, type TileSpec } from './tiles';
 
-export const EXAMPLES_SEEN_KEY = 'serial.examplesSeen';
-
-/** The examples already set up (device ids); a bad or missing value is none. */
-export function readSeen(raw: string | null | undefined): Set<string> {
-  try {
-    const x: unknown = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string' && v.length <= 64).slice(0, 64) : []);
-  } catch {
-    return new Set();
-  }
-}
-
-export const writeSeen = (seen: ReadonlySet<string>): string => JSON.stringify([...seen]);
+export { EXAMPLES_SEEN_KEY, readSeen, writeSeen } from './examplesSeen';
 
 /**
  * A preset's spec (the engine's `fromPreset`) for the page: named `name`, its start left to the entry's on/off (a

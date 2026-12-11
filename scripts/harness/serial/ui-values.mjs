@@ -163,7 +163,8 @@ export async function runValues(browser, base, bundle) {
     await waitFor(page, () => page.isEnabled('[data-testid=serial-le-start]'), 6000);
     await page.click('[data-testid=serial-le-start]');
     const tempId = await waitFor(page, () => idOf(page, 'temp'), 3000);
-    const tile1 = await waitFor(page, async () => (await tiles(page)).list.find((x) => x.logger === 'temp' && x.column === 'temp'), 3000);
+    // V2a: the tile is the lab board's tile of the value temp (a capture of steps in the list)
+    const tile1 = await waitFor(page, async () => (await tiles(page)).list.find((x) => x.kind === 'value' && x.port === 'device:lab-board' && x.value === 'temp'), 3000);
     const drawn1 = tile1 ? await waitFor(page, () => page.$(tileSel(tile1.id)), 2000) : null;
     // the logger and its tile are one undo entry
     await undo(page);
@@ -322,9 +323,11 @@ export async function runValues(browser, base, bundle) {
     const offered = await waitFor(page, () => page.isVisible('[data-testid=serial-values-offer]'), 12000);
     const offerText = offered ? await page.textContent('[data-testid=serial-values-offer]') : '';
     const nTiles = (await tiles(page)).list.length;
+    const nLoggers = (await list(page)).length;
     if (offered) await page.click('[data-testid=serial-values-take]');
-    const wxLogger = await waitFor(page, async () => (await list(page)).find((e) => e.spec.captures?.[0]?.kind === 'values' && e.port === 'device:weather-station'), 3000);
-    const wxTiles = wxLogger ? (await tiles(page)).list.filter((x) => x.logger === wxLogger.spec.name) : [];
+    // V2a (D509): a pairs capture of the labels and a tile of each on the port; no logger
+    const wxLogger = await waitFor(page, async () => (await page.evaluate(() => window.__serial.hub.get().captures.list)).find((c) => c.kind === 'pairs'), 3000);
+    const wxTiles = wxLogger ? (await tiles(page)).list.filter((x) => x.kind === 'value' && x.port === 'device:weather-station') : [];
     const filled = await waitFor(page, async () => {
       const all = await Promise.all(wxTiles.map((x) => tileTexts(page, x.id)));
       return all.every((x) => x?.state === 'number') && all;
@@ -335,13 +338,19 @@ export async function runValues(browser, base, bundle) {
       return '';
     }, WX);
     const lastVals = Object.fromEntries(lastWx.split(',').map((kv) => kv.split('=')));
-    const matchWx = filled && wxTiles.every((x, i) => filled[i].value === lastVals[x.column]);
+    const matchWx = filled && wxTiles.every((x, i) => filled[i].value === lastVals[x.label]);
     const offerGone = !(await page.isVisible('[data-testid=serial-values-offer]').catch(() => false));
-    record(G, 'Arduino-style lines offer their values in one click and their tiles fill', !!offered && !!wxLogger && wxTiles.length === 3 && (await tiles(page)).list.length === nTiles + 3 && !!filled && !!matchWx && offerGone,
-      `"${offerText}"; logger ${wxLogger?.spec.name} (${wxLogger?.spec.captures?.[0]?.names?.join(',')}), ${wxTiles.length} tiles; ${filled ? filled.map((x) => x.value).join(' ') : 'not filled'} vs "${lastWx}"; offer gone ${offerGone}`);
+    const nLoggers2 = (await list(page)).length;
+    record(G, 'Arduino-style lines offer their values in one click and their tiles fill (a pairs capture and tiles, no logger: D509)', !!offered && !!wxLogger && wxTiles.length === 3 && (await tiles(page)).list.length === nTiles + 3 && !!filled && !!matchWx && offerGone && nLoggers2 === nLoggers,
+      `"${offerText}"; capture ${wxLogger?.id} (${wxLogger?.values?.map((v) => v.name).join(',')}), ${wxTiles.length} tiles, loggers ${nLoggers} → ${nLoggers2}; ${filled ? filled.map((x) => x.value).join(' ') : 'not filled'} vs "${lastWx}"; offer gone ${offerGone}`);
     await shot(page, 'values-1440-weather');
 
     // 7. The terminal menu over a selection: "Values in these lines" (one undo entry takes it back).
+    // V2a (D509): the weather station's tiles from the offer go first (one undo entry), so the menu makes them again
+    await page.evaluate(() => {
+      const h = window.__serial.hub;
+      h.set('tiles', { list: h.get().tiles.list.filter((t) => t.kind !== 'value' || t.port !== 'device:weather-station') }, 'clear');
+    });
     const n7 = (await list(page)).length;
     const t7 = (await tiles(page)).list.length;
     await page.evaluate(() => window.__serial.view.selectAll());
@@ -355,11 +364,12 @@ export async function runValues(browser, base, bundle) {
       await page.mouse.click(row.x, row.y, { button: 'right' });
       await page.waitForSelector('[data-testid=serial-menu-values-in]', { timeout: 3000 });
       await page.click('[data-testid=serial-menu-values-in]');
-      menuOk = !!(await waitFor(page, async () => (await list(page)).length === n7 + 1 && (await tiles(page)).list.length === t7 + 3, 3000));
+      menuOk = !!(await waitFor(page, async () => (await list(page)).length === n7 && (await tiles(page)).list.length === t7 + 3, 3000));
       await undo(page);
       menuUndo = !!(await waitFor(page, async () => (await list(page)).length === n7 && (await tiles(page)).list.length === t7, 3000));
     }
-    record(G, '"Values in these lines" from the terminal menu over a selection, one undo entry', menuOk && menuUndo, `row ${!!row}; added a logger and 3 tiles ${menuOk}; undone ${menuUndo}`);
+    await undo(page); // the tiles cleared above come back
+    record(G, '"Values in these lines" from the terminal menu over a selection: 3 tiles, no logger (D509), one undo entry', menuOk && menuUndo, `row ${!!row}; added 3 tiles and no logger ${menuOk}; undone ${menuUndo}`);
     await page.keyboard.press('Escape');
 
     // 8. Themes and the phone width.
@@ -434,7 +444,16 @@ async function latencyRow(browser, base, bundle) {
     await page.click('[data-testid=serial-menu-dev-fire-hose]');
     await waitFor(page, async () => ((await mirrorOf(page, HOSE))?.size ?? 0) > 20000, 15000);
     const base0 = await latencyOver(page, 8000);
-    const hoseId = await page.evaluate(() => window.__serialLoggers.api.addSpec({ name: 'hose', format: 'csv', save: false, capture: { kind: 'regex', pattern: '^(?<seq>\\d{10}) (?<a>\\S)(?<b>\\S)(?<c>\\S)' } }, true));
+    // V2a (D561): the hose's capture in the list and one tile of it: its port's watch runs the whole capture (as the
+    // watch logger of four captures did before V2a); then its four tiles
+    const hoseId = await page.evaluate(() => {
+      const hub = window.__serial.hub;
+      const list = hub.get().captures.list;
+      const id = `c${list.length + 1}`;
+      hub.set('captures', { list: [...list, { id, kind: 'regex', pattern: '^(?<seq>\\d{10}) (?<a>\\S)(?<b>\\S)(?<c>\\S)' }] }, 'hose capture');
+      hub.set('tiles', { list: [{ kind: 'value', id: 'h0', port: 'device:fire-hose', portName: 'fire hose', value: 'seq', label: 'seq', unit: '', decimals: null, si: null, staleMs: null }] }, 'hose tile');
+      return `w:device:fire-hose|${id}`;
+    });
     await waitFor(page, async () => (await infos(page))[hoseId]?.state === 'running', 5000);
     await page.waitForTimeout(1000);
     const withLogger = await latencyOver(page, 8000);
@@ -453,7 +472,7 @@ async function latencyRow(browser, base, bundle) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.waitForTimeout(500);
     await page.evaluate(() => {
-      const add = ['seq', 'a', 'b', 'c'].map((c, i) => ({ kind: 'value', id: `h${i}`, logger: 'hose', column: c, label: c, unit: '', decimals: null, si: null, staleMs: null }));
+      const add = ['seq', 'a', 'b', 'c'].map((c, i) => ({ kind: 'value', id: `h${i}`, port: 'device:fire-hose', portName: 'fire hose', value: c, label: c, unit: '', decimals: null, si: null, staleMs: null }));
       window.__serial.hub.set('tiles', { list: add }, 'hose tiles');
     });
     const hoseFilled = await waitFor(page, async () => (await tileTexts(page, 'h0'))?.state === 'number', 8000);
@@ -474,7 +493,7 @@ async function latencyRow(browser, base, bundle) {
     record(G, 'the view goes on following the fire hose when the strip appears or the window changes size', follows && f2 && d2 - d1 > 5000 && r2 - r1 > 5000,
       `window 95 px lower: drawn ${r1} → ${r2} in 1 s, following ${f2}; the strip appearing: ${d1} → ${d2}, following ${follows}`);
     record(G, 'B-LATENCY at B-RATE (fire hose) with four tiles', !!hoseId && !!hoseFilled && lat.length > 100 && pct(lat, 95) <= 20 && seqNear,
-      `with four tiles ${latText(lat)} (p95 ≤ 20); the hose alone ${latText(base0)}; with the watch logger, no tiles ${latText(withLogger)}; frames p95 ${f1(pct(fr, 95))} ms; ${paints} paints of 4 tiles, ${paintMs.toFixed(2)} ms each (max ${f1(perf1.max)}); seq tile ${seq?.value} at store end ${end}`);
+      `with four tiles ${latText(lat)} (p95 ≤ 20); the hose alone ${latText(base0)}; with its watch and one tile ${latText(withLogger)}; frames p95 ${f1(pct(fr, 95))} ms; ${paints} paints of 4 tiles, ${paintMs.toFixed(2)} ms each (max ${f1(perf1.max)}); seq tile ${seq?.value} at store end ${end}`);
   } finally {
     await context.close();
   }

@@ -4,12 +4,12 @@
 // line's keep-awake chip (D11, D171).
 import { useLayoutEffect, type CSSProperties } from 'react';
 import type { LoggerEntry } from '../../lib/serial/page/loggers';
-import type { TileSpec } from '../../lib/serial/page/tiles';
+import type { StripTileSpec as TileSpec } from '../../lib/serial/page/tiles';
 import type { TFunc } from '../../lib/ui/i18n';
 import css from '../../styles/SerialValues.module.css';
 import type { Values } from './useValues';
 
-const tileName = (tile: TileSpec): string => tile.label || (tile.kind === 'value' ? tile.column : tile.counts);
+const tileName = (tile: TileSpec): string => tile.label || (tile.kind === 'value' ? tile.value : tile.counts);
 
 function Tile({ t, v, tile, colour, folded, shown }: { t: TFunc; v: Values; tile: TileSpec; colour: string | null; folded: boolean; shown: boolean }) {
   const hide = tile.kind === 'value' ? tile.hide ?? [] : ['min', 'max', 'mean', 'spark'];
@@ -22,7 +22,7 @@ function Tile({ t, v, tile, colour, folded, shown }: { t: TFunc; v: Values; tile
       className={css.tile}
       style={style}
       aria-pressed={v.selected === tile.id}
-      title={tile.kind === 'value' ? t('serialValues.tileOf', { name, logger: tile.logger, column: tile.column }) : t('serialValues.tileTitle', { name })}
+      title={tile.kind === 'value' ? t('serialValues.tileOf', { name, port: tile.portName || tile.port, value: tile.value }) : t('serialValues.tileTitle', { name })}
       onClick={() => v.select(v.selected === tile.id && shown ? null : tile.id)}
       data-testid="serial-tile"
       data-id={tile.id}
@@ -55,15 +55,18 @@ function Tile({ t, v, tile, colour, folded, shown }: { t: TFunc; v: Values; tile
   );
 }
 
-/** `tileShown`: Inspector › Tile is the shown tab (U4b, D487): a click on the selected tile then closes it, else brings its tab forward. */
-export default function ValuesStrip({ t, v, loggers, canAddRate, tileShown = true }: { t: TFunc; v: Values; loggers: readonly LoggerEntry[]; canAddRate: boolean; tileShown?: boolean }) {
+/** `tileShown`: Inspector › Tile is the shown tab (U4b, D487): a click on the selected tile then closes it, else brings
+ * its tab forward. `canAdd`: a port is shown (V2a, D565: "+ Tile" with values in the list, and "+ Lines/s"). */
+export default function ValuesStrip({ t, v, loggers, canAdd, tileShown = true }: { t: TFunc; v: Values; loggers: readonly LoggerEntry[]; canAdd: boolean; tileShown?: boolean }) {
   const { list, collapsed } = v.tiles;
   // React drew new frames: write their live parts at once (the board's timer does the rest)
   useLayoutEffect(() => {
     v.board.paint(true);
   });
-  if (list.length === 0 && !v.offer) return null;
-  const colourOf = (tile: TileSpec) => (tile.kind === 'value' ? loggers.find((e) => e.spec.name === tile.logger)?.colour ?? null : null);
+  const canTile = canAdd && v.captures.length > 0;
+  if (list.length === 0 && !v.offer && !canTile) return null;
+  // a tile takes the colour of a logger of its port that picks its value (V2a)
+  const colourOf = (tile: TileSpec) => (tile.kind === 'value' ? loggers.find((e) => e.port === tile.port && e.values?.includes(tile.value))?.colour ?? null : null);
   return (
     <section className={css.strip} aria-label={t('serialValues.strip')} data-testid="serial-values" data-collapsed={collapsed ? '' : undefined}>
       {v.offer && (
@@ -75,11 +78,11 @@ export default function ValuesStrip({ t, v, loggers, canAddRate, tileShown = tru
           <button type="button" className={css.fold} onClick={v.dismiss} data-testid="serial-values-dismiss">{t('serialValues.offerDismiss')}</button>
         </div>
       )}
-      {list.length > 0 && (
+      {(list.length > 0 || canTile) && (
         <div className={css.row}>
-          <button type="button" className={css.fold} onClick={() => v.setCollapsed(!collapsed)} aria-expanded={!collapsed} title={t(collapsed ? 'serialValues.expand' : 'serialValues.collapse')} aria-label={t(collapsed ? 'serialValues.expand' : 'serialValues.collapse')} data-testid="serial-values-fold">
+          {list.length > 0 && <button type="button" className={css.fold} onClick={() => v.setCollapsed(!collapsed)} aria-expanded={!collapsed} title={t(collapsed ? 'serialValues.expand' : 'serialValues.collapse')} aria-label={t(collapsed ? 'serialValues.expand' : 'serialValues.collapse')} data-testid="serial-values-fold">
             {collapsed ? '▸' : '▾'}
-          </button>
+          </button>}
           <ul className={css.tiles}>
             {list.map((tile) => (
               <li key={tile.id}>
@@ -87,7 +90,8 @@ export default function ValuesStrip({ t, v, loggers, canAddRate, tileShown = tru
               </li>
             ))}
           </ul>
-          {canAddRate && (
+          {canTile && <button type="button" className={css.add} onClick={v.addTile} title={t('serialValues.addTileTitle')} data-testid="serial-values-tile">{t('serialValues.addTile')}</button>}
+          {canAdd && list.length > 0 && (
             <button type="button" className={css.add} onClick={v.addRate} title={t('serialValues.addRateTitle')} data-testid="serial-values-rate">{t('serialValues.addRate')}</button>
           )}
         </div>
@@ -97,7 +101,7 @@ export default function ValuesStrip({ t, v, loggers, canAddRate, tileShown = tru
 }
 
 /** The logger editor's pin beside a capture column (design.md "One home per control": pin on a capture). */
-export function TilePin({ t, v, column, isNew }: { t: TFunc; v: Values; column: string; isNew: boolean }) {
+export function TilePin({ t, v, column, isNew }: { t: TFunc; v: Values; /** The value's name. */ column: string; isNew: boolean }) {
   const on = v.pinned(column);
   const label = t(isNew ? 'serialValues.pinNew' : on ? 'serialValues.unpin' : 'serialValues.pin', { name: column });
   return (

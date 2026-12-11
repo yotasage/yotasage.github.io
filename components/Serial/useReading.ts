@@ -8,7 +8,8 @@ import type { DeviceEntry } from '../../lib/serial/devices';
 import { compileQuery, type Matcher, type Query } from '../../lib/serial/find';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import { ColorRuleSet, checkRules, ruleFromPreset } from '../../lib/serial/page/colorRules';
-import { EXAMPLES_SEEN_KEY, exampleSetup, readSeen, writeSeen } from '../../lib/serial/page/exampleSeed';
+import { EXAMPLES_SEEN_KEY, readSeen, writeSeen } from '../../lib/serial/page/examplesSeen';
+import type { Model } from './modelLoad';
 import { defaultSendEnd } from '../../lib/serial/page/escapes';
 import { connectCommands, fKey, keyMap, macroFromPreset, type Macro } from '../../lib/serial/page/macros';
 import { newFilterId, portKey, type FilterSpec } from '../../lib/serial/page/readingSettings';
@@ -182,7 +183,7 @@ export function useReading(d: ReadingDeps) {
    * its very first open its loggers and tiles (S6c1, D280; examples.md "Opens with"): the rules, loggers and tiles it
    * adds are one undo entry.
    */
-  const seedExample = useCallback((id: string, dev: DeviceEntry) => {
+  const seedExample = useCallback((id: string, dev: DeviceEntry, md: Model) => {
     const s = hub.get();
     const key = `device:${dev.id}`;
     if (dev.macros.length && !s.macros.sets[key]) {
@@ -199,7 +200,7 @@ export function useReading(d: ReadingDeps) {
       hub.restore('filters', { by: { ...s.filters.by, [id]: list } });
     }
     const name = t(`serial.dev.${dev.id}`);
-    const before = { rules: s.rules, loggers: s.loggers, tiles: s.tiles };
+    const before = { rules: s.rules, loggers: s.loggers, tiles: s.tiles, captures: s.captures };
     const after = { ...before };
     const have = new Set(s.rules.list.map((r) => r.text));
     const add = dev.colourRules.filter((p) => !have.has(p.pattern));
@@ -217,10 +218,12 @@ export function useReading(d: ReadingDeps) {
     const first = seen ? !seen.has(dev.id) : !seededHere.current.has(dev.id);
     seededHere.current.add(dev.id);
     if (first) {
-      const r = exampleSetup(dev, { key, name }, s.loggers.list, s.tiles.list, PALETTE);
+      // V2a (D506, D560): the example's loggers and tiles in the model: its captures join the list, its tiles are port tiles
+      const r = md.exampleParts(dev, { key, name }, s, PALETTE);
       if (r) {
-        after.loggers = { list: r.loggers };
-        after.tiles = { ...s.tiles, list: r.tiles };
+        after.loggers = r.loggers;
+        after.tiles = r.tiles;
+        after.captures = r.captures;
       }
       if (seen) {
         seen.add(dev.id);
@@ -231,7 +234,7 @@ export function useReading(d: ReadingDeps) {
         }
       }
     }
-    const parts = (['rules', 'loggers', 'tiles'] as const).filter((p) => after[p] !== before[p]);
+    const parts = (['rules', 'loggers', 'tiles', 'captures'] as const).filter((p) => after[p] !== before[p]);
     if (parts.length === 0) return;
     const put = (v: typeof before) => {
       for (const p of parts) hub.restore(p, v[p] as never);

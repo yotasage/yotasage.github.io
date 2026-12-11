@@ -282,15 +282,16 @@ async function oldAndNarrow(browser, base, bundle) {
   try {
     await page.waitForSelector('[data-testid=serial-logger-row][data-id=l1]', { timeout: 10000 });
     await page.click('[data-testid=serial-logger-row][data-id=l1] [data-testid=serial-logger-edit]');
-    await page.waitForSelector('[data-testid=serial-le-pattern]', { timeout: 8000 });
-    const pat = await page.inputValue('[data-testid=serial-le-pattern]');
-    const unit = await page.inputValue('[data-testid=serial-le-unit][data-column=temp]').catch(() => '');
+    // V2a (D506, D562): the kept logger is read into the model: its capture joins the list and it picks its value
+    await page.waitForSelector('[data-testid=serial-le-value][data-value=temp]', { timeout: 8000 });
+    const pat = await page.isChecked('[data-testid=serial-le-value][data-value=temp]') ? 'temp' : '';
+    const unit = await page.textContent('[data-testid=serial-le-values] li[data-value=temp]').catch(() => '');
     const port = await page.inputValue('[data-testid=serial-le-port]');
-    const caps = await page.locator('[data-testid=serial-le-cap]').count();
+    const caps = await page.evaluate(() => window.__serial.hub.get().captures.list.filter((c) => c.kind === 'regex').length);
     const apply = await page.isEnabled('[data-testid=serial-le-apply]');
     const revert = await page.isEnabled('[data-testid=serial-le-revert]');
-    record(G, 'U2b: a kept setup written before U2a (one capture) opens unchanged in the editor (pattern, unit, port; nothing to apply)',
-      pat === TEMP && unit === '°C' && port === 'device:lab-board' && caps === 1 && !apply && !revert, `"${pat.slice(0, 20)}…", unit "${unit}", port ${port}, ${caps} capture; Apply ${apply}, Revert ${revert}`);
+    record(G, 'U2b, V2a: a kept setup written before U2a (one capture) opens in the editor picking its value from the list (temp in °C, its port; nothing to apply)',
+      pat === 'temp' && /temp \(°C\)/.test(unit ?? '') && port === 'device:lab-board' && caps === 1 && !apply && !revert, `picked "${pat}", "${(unit ?? '').slice(0, 60)}", port ${port}, ${caps} capture in the list; Apply ${apply}, Revert ${revert}`);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);

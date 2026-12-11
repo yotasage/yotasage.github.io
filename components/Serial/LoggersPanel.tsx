@@ -31,7 +31,9 @@ export function portLabel(t: TFunc, e: Pick<LoggerEntry, 'port' | 'portName'>): 
 }
 
 /** The state words of a logger (D153): what it does and, when held, why. */
-export function stateText(t: TFunc, e: LoggerEntry, info: LoggerInfo | undefined, port: { state: string } | null): { kind: string; text: string } {
+export function stateText(t: TFunc, e: LoggerEntry, info: LoggerInfo | undefined, port: { state: string } | null, missing?: readonly string[]): { kind: string; text: string } {
+  // V2a (D556, D567): a logger picking a value the list no longer has is not started; it says which
+  if (e.on && missing?.length) return { kind: 'blocked', text: t('serialLoggers.state.blocked', { names: missing.join(', ') }) };
   if (!port) return { kind: 'waiting', text: t('serialLoggers.state.noPort', { port: portLabel(t, e) }) };
   if (!e.on) return { kind: 'stopped', text: t('serialLoggers.state.stopped') };
   if (!info) return { kind: 'waiting', text: t('serialLoggers.state.starting') };
@@ -78,7 +80,7 @@ export function LoggersPanel({ t, lo, active, folded, onFold, onLogs }: { t: TFu
           {lo.list.map((e) => {
             const info = lo.live.infos.get(e.id);
             const port = lo.sourceFor(e);
-            const st = stateText(t, e, info, port);
+            const st = stateText(t, e, info, port, lo.blocked[e.id]);
             const running = e.on && info && info.state !== 'stopped';
             const files = lo.live.files.get(e.spec.name);
             const file = info?.file ?? files?.[files.length - 1]?.name ?? null;

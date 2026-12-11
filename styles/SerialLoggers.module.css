@@ -145,6 +145,7 @@
 
 .dot[data-state='armed'],
 .dot[data-state='waiting'],
+.dot[data-state='blocked'],
 .dot[data-state='paused'] {
   background: var(--pl-warn);
 }

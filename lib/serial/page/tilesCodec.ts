@@ -1,12 +1,15 @@
-// The values strip's kept form for the settings hub (S5c3, D165): the page hands it to `new SettingsHub(store, { tiles })`
-// as it does the colour rules' (rulesCodec.ts), so lib/serial/settings.ts never pulls tiles.ts into its own load. The
-// list is read back through S5p's `checkTiles` (a damaged or hand-edited entry is left out, the rest kept).
-import type { PartCodec, TilesSettings } from '../settings';
-import { checkTiles } from './tiles';
+// The values strip's kept form for the settings hub (S5c3, D165; V2a, D560): `serial.tiles`, the tiles in order and
+// whether the strip is folded. Read in either form (tiles of a port and a value, tiles of a logger's column from before
+// V2a, which model.ts migrates with the loggers, D506); the hub takes this codec from the model part (`adopt`), so the
+// page's first load carries none of it. A damaged or hand-edited entry is left out, the rest kept.
+import type { PartCodec } from '../settings';
+import { checkAnyTiles } from './portTiles';
+import type { PortTileSpec, StripTileSpec, TileSpec } from './tiles';
 
 export const TILES_KEY = 'serial.tiles';
 
-export function readTiles(raw: string | null): TilesSettings {
+/** The kept strip with tiles in either form. */
+export function readAnyTiles(raw: string | null): { list: (TileSpec | PortTileSpec)[]; collapsed: boolean } {
   let o: unknown = null;
   if (typeof raw === 'string' && raw.length > 0 && raw.length < 262_144) {
     try {
@@ -16,9 +19,17 @@ export function readTiles(raw: string | null): TilesSettings {
     }
   }
   const r = (o && typeof o === 'object' && !Array.isArray(o) ? o : {}) as Record<string, unknown>;
-  return { list: checkTiles(Array.isArray(o) ? o : r.list), collapsed: r.collapsed === true };
+  return { list: checkAnyTiles(Array.isArray(o) ? o : r.list), collapsed: r.collapsed === true };
 }
 
-export const writeTiles = (v: TilesSettings): string => JSON.stringify({ list: checkTiles(v.list), collapsed: v.collapsed });
+const isStrip = (t: TileSpec | StripTileSpec): t is StripTileSpec => t.kind === 'counter' || 'port' in t;
+
+/** The kept strip in the new form only (a tile from before needs its logger: model.ts's keptParts reads those). */
+export function readTiles(raw: string | null): { list: StripTileSpec[]; collapsed: boolean } {
+  const t = readAnyTiles(raw);
+  return { list: t.list.filter(isStrip), collapsed: t.collapsed };
+}
+
+export const writeTiles = (v: { list: readonly StripTileSpec[]; collapsed: boolean }): string => JSON.stringify({ list: checkAnyTiles(v.list), collapsed: v.collapsed });
 
 export const TILES_CODEC: PartCodec<'tiles'> = { key: TILES_KEY, read: readTiles, write: writeTiles };

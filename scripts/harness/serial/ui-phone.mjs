@@ -154,7 +154,8 @@ export async function runPhone(browser, base, bundle) {
     const s2 = await sheetOf(page);
     const edFit = await page.evaluate(() => { const e = document.querySelector('[data-testid=serial-logger-editor]'); return { over: e.scrollWidth - e.clientWidth, right: Math.round(e.getBoundingClientRect().right) }; });
     const ready = await waitFor(page, () => page.isEnabled('[data-testid=serial-le-start]'), 8000);
-    const pattern = await page.inputValue('[data-testid=serial-le-pattern]').catch(() => '');
+    // V2a (D563): the value is picked (a capture of steps in the list)
+    const pattern = await page.getAttribute('[data-testid=serial-le-value]:checked', 'data-value').catch(() => '') ?? '';
     await shot(page, 'phone-390-editor-light');
     record(G, '"Log this value" by the long press\'s menu opens the logger editor in the Inspector\'s sheet, within the width',
       !!ed && s2.sheet === 'right' && edFit.over <= 1 && edFit.right <= 390 && !!ready && /temp/.test(pattern) && !!menuBox && menuBox.x >= 0 && menuBox.x + menuBox.width <= 390,

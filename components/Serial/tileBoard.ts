@@ -6,7 +6,7 @@
 import type { SerialClient } from '../../lib/serial/client';
 import type { SourceMirror, ValueTrack } from '../../lib/serial/mirror';
 import {
-  ageParts, countOf, formatValue, RateMeter, sparkPath, TileStats, tileView, windowOf, type TileSpec, type TileView, type ValueTileSpec,
+  ageParts, countOf, formatValue, RateMeter, sparkPath, TileStats, tileView, windowOf, type PortTileSpec, type StripTileSpec as TileSpec, type TileView,
 } from '../../lib/serial/page/tiles';
 import type { TFunc } from '../../lib/ui/i18n';
 
@@ -35,10 +35,10 @@ export class TileBoard {
   t: TFunc = (k) => k;
   comma = false;
   locale = 'en';
-  /** The worker key of a value tile's logger (its entry by name, then `lo.placedKey`), or null. */
-  resolve: (t: ValueTileSpec) => number | null = () => null;
-  /** Whether a logger of that name exists (else the tile says so). */
-  hasLogger: (name: string) => boolean = () => false;
+  /** The worker key of a value tile's watch (V2a, D561: the plan's feed, then `lo.placedKey`), or null. */
+  resolve: (t: PortTileSpec) => number | null = () => null;
+  /** What a tile with no value yet says (no match yet, waits for its port, no such value). */
+  noteOf: (t: PortTileSpec) => string = () => '';
   /** A counter tile's mirror (by port key or source id). */
   mirrorOf: (source: string) => SourceMirror | null = () => null;
   /** Paints done and their total ms (the harness reads them). */
@@ -58,14 +58,14 @@ export class TileBoard {
     if (c) this.off = c.on('values', this.onValues);
   }
 
-  /** The tiles in the strip (keeps each tile's statistics while its logger and column stay). */
+  /** The tiles in the strip (keeps each tile's statistics while its port and value stay). */
   setTiles(list: readonly TileSpec[]): void {
     const seen = new Set<string>();
     for (const spec of list) {
       seen.add(spec.id);
       const old = this.rt.get(spec.id);
       const same = old && old.spec.kind === spec.kind && (spec.kind === 'value'
-        ? old.spec.kind === 'value' && old.spec.logger === spec.logger && old.spec.column === spec.column
+        ? old.spec.kind === 'value' && old.spec.port === spec.port && old.spec.value === spec.value
         : old.spec.kind === 'counter' && old.spec.source === spec.source && old.spec.counts === spec.counts);
       if (old && same) {
         old.spec = spec;
@@ -74,7 +74,7 @@ export class TileBoard {
         continue;
       }
       this.rt.set(spec.id, {
-        spec, key: null, stats: spec.kind === 'value' ? new TileStats(spec.column) : null, rate: spec.kind === 'counter' ? new RateMeter(2000) : null,
+        spec, key: null, stats: spec.kind === 'value' ? new TileStats(spec.value) : null, rate: spec.kind === 'counter' ? new RateMeter(2000) : null,
         el: old?.el ?? null, parts: old?.parts ?? {}, shown: {}, dirty: true,
       });
     }
@@ -112,7 +112,7 @@ export class TileBoard {
     const v = tileView(r.spec, track, r.stats, now, this.comma);
     const samples: { time: number; num: number }[] = [];
     if (track) {
-      const c = track.columns.indexOf(r.spec.column), k = track.columns.length, cap = track.capacity;
+      const c = track.columns.indexOf(r.spec.value), k = track.columns.length, cap = track.capacity;
       const from = now - windowOf(r.spec), count = countOf(r.spec);
       for (let i = 0; i < track.count; i++) {
         const j = (track.head - 1 - i + cap) % cap;
@@ -191,7 +191,7 @@ export class TileBoard {
     else r.el?.setAttribute(name, value);
   }
 
-  private paintValue(r: Rt, spec: ValueTileSpec, now: number): void {
+  private paintValue(r: Rt, spec: PortTileSpec, now: number): void {
     const t = this.t;
     const track = this.track(r);
     const v = tileView(spec, track, r.stats, now, this.comma);
@@ -201,7 +201,7 @@ export class TileBoard {
       this.put(r, 'value', '–');
       this.put(r, 'unit', spec.unit);
       this.put(r, 'age', '');
-      this.put(r, 'note', this.hasLogger(spec.logger) ? t('serialValues.none') : t('serialValues.gone', { name: spec.logger }));
+      this.put(r, 'note', this.noteOf(spec));
       for (const p of ['min', 'max', 'mean'] as const) this.put(r, p, '–');
       this.spark(r, '');
       return;
@@ -223,7 +223,7 @@ export class TileBoard {
     this.put(r, 'age', v.stale ? `${age} · ${t('serialValues.stale')}` : age);
     if (r.dirty || r.shown.spark === undefined || r.shown['@spark-at'] !== String(Math.floor(now / 1000))) {
       r.shown['@spark-at'] = String(Math.floor(now / 1000));
-      const c = track ? track.columns.indexOf(spec.column) : -1;
+      const c = track ? track.columns.indexOf(spec.value) : -1;
       this.spark(r, track && v.state === 'number' && !spec.hide?.includes('spark') ? sparkPath(track, c, now, SPARK_W, SPARK_H, windowOf(spec), countOf(spec)) : '');
     }
   }

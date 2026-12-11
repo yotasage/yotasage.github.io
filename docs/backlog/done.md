@@ -66,3 +66,5 @@ Done: BL606 (Serial monitor: the Logs list off the first load), done 2026-12-10 
 Done: BL607 (Serial monitor: the Tile and Logger tabs open at once), done 2026-12-10 in U4b (D486): `useValues.ts`'s `select` and `editLogger` leave the other tab open; notes in [serial-monitor/notes-U4b.md](../serial-monitor/notes-U4b.md).
 
 Done: BL610 (Serial monitor: the row's DTR and Pause on a real board), done 2026-12-10: the owner tried DTR and Pause on the page after U4b and they work as expected.
+
+Done: BL619 (Serial monitor: a tile counting its kept value again at another capture’s lines), done 2026-12-11 in V2a (D561): one hidden watch per port and capture, with no “Keep the last value”, so a tile’s statistics and sparkline count only lines of its own capture; notes in [serial-monitor/notes-V2a.md](../serial-monitor/notes-V2a.md).

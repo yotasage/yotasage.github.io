@@ -24,6 +24,7 @@ import type { Reading } from './useReading';
 import type { SourceEntry } from './types';
 import { pickSave, saveTerminal, writeOut } from './saveTerminal';
 import { waits } from './waits';
+import { loadModel } from './modelLoad';
 
 type SessionModule = typeof import('../../lib/serial/page/session');
 type ApplyModule = typeof import('../../lib/serial/page/sessionApply');
@@ -52,7 +53,7 @@ function clearLinkHash(): void {
 const PALETTE = CURATED_SWATCHES.map((s) => s.hex);
 /** Newest lines of each open port the trial runs the file's patterns over (with STRESS_LINES), at most this many in all. */
 const TRIAL_LINES = 200;
-const PARTS: readonly (keyof SessionParts)[] = ['ports', 'macros', 'rules', 'tiles', 'loggers', 'filters', 'view'];
+const PARTS: readonly (keyof SessionParts)[] = ['ports', 'macros', 'rules', 'tiles', 'loggers', 'filters', 'view', 'captures'];
 
 export interface SessionDeps {
   t: TFunc;
@@ -311,7 +312,8 @@ export function useSession(d: SessionDeps) {
   const confirm = useCallback(async () => {
     const rv = review;
     if (!rv?.session) return;
-    const ap = await loadApply();
+    // V2a (D560): the kept parts are read before the file's replace them
+    const [ap] = await Promise.all([loadApply(), loadModel()]);
     const D = dRef.current;
     const sh = D.sources.find((x) => x.id === D.active);
     const plan = ap.planOpen(rv.session, hub.get(), { open: openSources(), fallback: sh ? { key: portKey(sh), name: sh.name } : null, startLoggers: rv.startLoggers, palette: PALETTE });

@@ -191,12 +191,13 @@ export async function runLoggers(browser, base, bundle) {
     await page.evaluate((p) => window.__serialLoggers.logValue(p), pick);
     await page.waitForSelector('[data-testid=serial-logger-editor]', { timeout: 5000 });
     const ready = await waitFor(page, () => page.isEnabled('[data-testid=serial-le-start]'), 6000);
-    const pattern = await page.inputValue('[data-testid=serial-le-pattern]');
+    // V2a (D563): the value is a capture made of steps that the logger picks (ticked in its Values)
+    const pattern = await page.getAttribute('[data-testid=serial-le-value]:checked', 'data-value').catch(() => null);
     const count = await page.textContent('[data-testid=serial-le-preview-count]').catch(() => '');
     const shown = (await lines(page)).lines.slice(-200);
     const want = shown.filter((l) => T1.test(l.text)).length;
-    record(G, '"Log this value" opens the editor with the rule, its preview counting the matches', ready && pattern === String.raw`T1 (?<temp>-?\d+(?:\.\d+)?) C` && near(count, want, shown.length),
-      `pick ${pick?.value}; "${pattern}"; "${count}" (want ${want} of ${shown.length})`);
+    record(G, '"Log this value" opens the editor with the value picked (a capture of steps), its preview counting the matches', ready && pattern === 'temp' && near(count, want, shown.length),
+      `pick ${pick?.value}; picked "${pattern}"; "${count}" (want ${want} of ${shown.length})`);
     const csvHead = await page.locator('[data-testid=serial-le-csv] th').allTextContents();
     await page.click('[data-testid=serial-le-start]');
     const tempId = await waitFor(page, () => idOf(page, 'temp'), 3000);
@@ -411,9 +412,9 @@ export async function runLoggers(browser, base, bundle) {
       await waitFor(page, () => page.$eval('[data-testid=serial-log-value]', (b) => !b.hidden), 2000);
       await page.click('[data-testid=serial-log-value]');
       const opened = await waitFor(page, () => page.isVisible('[data-testid=serial-logger-editor]'), 3000);
-      const pat = opened ? await page.inputValue('[data-testid=serial-le-pattern]') : '';
+      const pat = opened ? await page.getAttribute('[data-testid=serial-le-value]:checked', 'data-value').catch(() => null) : '';
       const can = !!(await waitFor(page, () => page.isEnabled('[data-testid=serial-le-start]'), 6000));
-      record(G, '"Log this value" from the terminal opens the editor ready to Start', !!opened && pat === String.raw`T1 (?<temp>-?\d+(?:\.\d+)?) C` && can, `value ${v}; "${pat}"; Start enabled ${can}`);
+      record(G, '"Log this value" from the terminal opens the editor ready to Start', !!opened && pat === 'temp' && can, `value ${v}; picked "${pat}"; Start enabled ${can}`);
       await page.click('[data-testid=serial-le-cancel]').catch(() => undefined);
     }
 
@@ -487,7 +488,7 @@ export async function runLoggersS6c1(browser, base, bundle) {
     const undoTitle = await page.getAttribute('[data-testid=serial-undo]', 'title');
     await shot(page, 'loggers-1440-example');
     record(G, 'the lab board opens with its temperature logger running and its T1 tile in °C (examples.md, finding 2)',
-      !!lg && lg.spec.name === 'temperature' && lg.on && !!running && tile?.label === 'T1' && tile?.unit === '°C' && tile?.logger === 'temperature' && drawn?.unit === '°C' && seeded?.rules === 1,
+      !!lg && lg.spec.name === 'temperature' && lg.on && !!running && tile?.label === 'T1' && tile?.unit === '°C' && tile?.port === 'device:lab-board' && tile?.value === 'temp' && lg.values?.[0] === 'temp' && drawn?.unit === '°C' && seeded?.rules === 1,
       `logger ${lg?.spec.name} ${running ? 'running' : 'not running'}; tile ${tile?.label} "${drawn?.value} ${drawn?.unit}"; ${seeded?.rules} colour rule; undo "${undoTitle}"`);
 
     await page.click('[data-testid=serial-undo]');

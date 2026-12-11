@@ -34,7 +34,9 @@ export function compileDevices() {
       strict: true,
       noEmit: false,
       outDir,
-      rootDir: DEVICES_DIR,
+      // V2a: lib/serial (the devices' presets name page types and their tests check through the engine since V5a);
+      // the devices' own modules are read from outDir/devices
+      rootDir: join(ROOT, 'lib', 'serial'),
       typeRoots: [join(ROOT, 'node_modules', '@types')],
       types: ['node'],
     },
@@ -46,10 +48,11 @@ export function compileDevices() {
   const r = spawnSync(process.execPath, [tsc, '-p', cfg], { cwd: ROOT, encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`tsc failed:\n${r.stdout}${r.stderr}`);
   writeFileSync(join(outDir, 'package.json'), '{"type":"commonjs"}\n');
-  const names = readdirSync(outDir).filter((f) => f.endsWith('.js'));
+  const dev = join(outDir, 'devices');
+  const names = readdirSync(dev).filter((f) => f.endsWith('.js'));
   return {
-    outDir,
-    tests: names.filter((f) => f.endsWith('.test.js')).map((f) => join(outDir, f)),
+    outDir: dev,
+    tests: names.filter((f) => f.endsWith('.test.js')).map((f) => join(dev, f)),
     modules: names.filter((f) => !f.endsWith('.test.js')).map((f) => f.slice(0, -3)),
     cleanup: () => rmSync(outDir, { recursive: true, force: true }),
   };

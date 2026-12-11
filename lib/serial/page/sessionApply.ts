@@ -8,12 +8,13 @@ import { MAX_PROFILES, type PortProfile } from '../profiles';
 import type { Settings } from '../settings';
 import { cleanSpec, newLoggerId, nextColour, uniqueName, type LoggerEntry } from './loggers';
 import { specPatterns } from './loggerPreview';
+import { migrate } from './captureMigrate';
 import { newFilterId, type FilterSpec as ViewFilter } from './readingSettings';
 import { emptySession, type FilterSpec, type Problem, type Session, type SessionLogger, type SessionPart, type SessionSource } from './session';
 
 /** The hub's parts a session file sets. */
-export type SessionParts = Pick<Settings, 'ports' | 'macros' | 'rules' | 'tiles' | 'loggers' | 'filters' | 'view'>;
-export const SESSION_PARTS: readonly (keyof SessionParts)[] = ['ports', 'macros', 'rules', 'tiles', 'loggers', 'filters', 'view'];
+export type SessionParts = Pick<Settings, 'ports' | 'macros' | 'rules' | 'tiles' | 'loggers' | 'filters' | 'view' | 'captures'>;
+export const SESSION_PARTS: readonly (keyof SessionParts)[] = ['ports', 'macros', 'rules', 'tiles', 'loggers', 'filters', 'view', 'captures'];
 
 /** A source open on the page as the session sees it. */
 export interface OpenSource {
@@ -37,7 +38,10 @@ export function sessionOf(s: SessionParts, open: readonly OpenSource[]): Session
     else if (o.kind === 'port' && o.profile && s.ports.list.some((p) => p.id === o.profile)) out.sources.push({ kind: 'port', profile: o.profile });
   }
   out.profiles = s.ports.list.map((p) => ({ ...p }));
-  out.loggers = s.loggers.list.map((e): SessionLogger => ({ spec: e.spec, on: e.on, port: e.port, portName: e.portName, colour: e.colour, dest: e.dest }));
+  out.loggers = s.loggers.list.map((e): SessionLogger => ({
+    spec: e.spec, on: e.on, port: e.port, portName: e.portName, colour: e.colour, dest: e.dest, ...(e.values ? { values: e.values } : {}), ...(e.headers ? { headers: e.headers } : {}),
+  }));
+  out.captures = s.captures.list;
   out.macros = Object.entries(s.macros.sets).filter(([, l]) => l.length > 0);
   out.colours = s.rules.list;
   out.tiles = s.tiles.list;
@@ -58,7 +62,7 @@ export function sessionOf(s: SessionParts, open: readonly OpenSource[]): Session
 
 /** A regex of the file for the trial: its part, its entry's place, the entry's name and where in the entry. */
 export interface SessionPattern {
-  part: 'loggers' | 'colours' | 'filters';
+  part: 'loggers' | 'colours' | 'filters' | 'captures';
   index: number;
   name: string;
   where: string;
@@ -70,6 +74,10 @@ export function sessionPatterns(s: Session): SessionPattern[] {
   const out: SessionPattern[] = [];
   s.loggers.forEach((l, i) => {
     for (const p of specPatterns(l.spec)) out.push({ part: 'loggers', index: i, name: l.spec.name, where: p.where, pattern: p.pattern, flags: p.flags });
+  });
+  // V2a: the list's regex captures (steps compile to regexes that cannot run away, D524)
+  s.captures.forEach((c, i) => {
+    if (c.kind === 'regex') out.push({ part: 'captures', index: i, name: c.id, where: 'pattern', pattern: c.pattern, flags: c.caseSensitive === false ? 'i' : '' });
   });
   s.colours.forEach((r, i) => {
     if (r.regex && r.text) out.push({ part: 'colours', index: i, name: r.text, where: 'text', pattern: r.text, flags: r.caseSensitive ? '' : 'i' });
@@ -104,7 +112,7 @@ export interface Runaway extends SessionPattern {
 /** The session without the entries whose patterns ran away, and their problems (code 'regex', the detail names it). */
 export function withoutRunaways(s: Session, hits: readonly Runaway[]): { session: Session; problems: Problem[] } {
   const drop = (part: SessionPattern['part']) => new Set(hits.filter((h) => h.part === part).map((h) => h.index));
-  const dl = drop('loggers'), dc = drop('colours'), df = drop('filters');
+  const dl = drop('loggers'), dc = drop('colours'), df = drop('filters'), dk = drop('captures');
   const problems: Problem[] = [];
   const seen = new Set<string>();
   for (const h of hits) {
@@ -119,6 +127,7 @@ export function withoutRunaways(s: Session, hits: readonly Runaway[]): { session
       loggers: s.loggers.filter((_, i) => !dl.has(i)),
       colours: s.colours.filter((_, i) => !dc.has(i)),
       filters: s.filters.filter((_, i) => !df.has(i)),
+      captures: s.captures.filter((_, i) => !dk.has(i)),
     },
     problems,
   };
@@ -219,9 +228,13 @@ export function planOpen(s: Session, cur: SessionParts, o: OpenOptions): OpenPla
     const e: LoggerEntry = {
       id, port: port.key, portName: port.name, spec: { ...spec, name: uniqueName(loggers, spec.name) },
       on: o.startLoggers && l.on, colour: l.colour ?? nextColour(loggers, o.palette), dest: l.dest ?? 'browser',
+      ...(l.values ? { values: l.values } : {}), ...(l.headers ? { headers: l.headers } : {}),
     };
     loggers.push(e);
   });
+  // V2a (D506, D568): the file's captures, loggers and tiles in the model (a file from before: its loggers' captures
+  // join the list, its tiles become tiles of a port and a value)
+  const model = migrate({ captures: s.captures, loggers, tiles: s.tiles });
 
   const by: Record<string, ViewFilter[]> = {};
   const idOfKey = (key: string): string | null => {
@@ -247,8 +260,9 @@ export function planOpen(s: Session, cur: SessionParts, o: OpenOptions): OpenPla
       ports: { list: profiles },
       macros: { sets },
       rules: { list: s.colours },
-      tiles: { ...cur.tiles, list: s.tiles },
-      loggers: { list: loggers },
+      tiles: { ...cur.tiles, list: model.tiles },
+      loggers: { list: model.loggers },
+      captures: { list: model.captures },
       filters: { by },
       view: s.view ?? cur.view,
     },

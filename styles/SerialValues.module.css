@@ -271,3 +271,8 @@
   align-items: center;
   gap: 4px;
 }
+
+/* V2a (D564): Inspector › Tile's Port and Value, the label above a list as wide as the panel, so long port names show whole. */
+label.fieldWide {
+  grid-template-columns: minmax(0, 1fr);
+}

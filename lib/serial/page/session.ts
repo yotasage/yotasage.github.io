@@ -12,7 +12,12 @@ import { checkRules, type ColorRule } from './colorRules';
 import { checkLoggerSpec, MAX_LOGGERS, MAX_PATTERN, type ProblemCode } from './loggerCheck';
 import { checkMacros, MAX_MACRO_SETS, type Macro } from './macros';
 import type { LoggerDest } from './loggers';
-import { checkTiles, type TileSpec } from './tiles';
+import type { PortTileSpec, TileSpec } from './tiles';
+import { checkAnyTiles } from './portTiles';
+import { checkCaptureList } from './captureCheck';
+import { valuesOf, type ListCapture } from './captureList';
+import { checkLoggerValues } from './loggerValues';
+import { compilePattern } from '../logger/stepsCompile';
 
 export const SESSION_FORMAT = 'serial-monitor-session';
 export const SESSION_VERSION = 1;
@@ -41,6 +46,9 @@ export interface SessionLogger {
   portName?: string;
   colour?: string;
   dest?: LoggerDest;
+  /** V2a (D541, D568): the values of the captures list it picks, and its own headers. */
+  values?: string[];
+  headers?: Record<string, string>;
 }
 
 export interface FilterSpec {
@@ -63,13 +71,16 @@ export interface Session {
   /** Macros per profile id (or `device:<id>`). */
   macros: [string, Macro[]][];
   colours: ColorRule[];
-  tiles: TileSpec[];
+  /** Tiles of a port and a value (V2a), or of a logger and column (files from before). */
+  tiles: (TileSpec | PortTileSpec)[];
   filters: FilterSpec[];
+  /** V2a (D500, D568): the captures list (files from before have none; their loggers' captures join it on open). */
+  captures: ListCapture[];
   /** Null: the file had none (keep the visitor's own). */
   view: ViewSettings | null;
 }
 
-export type SessionPart = 'file' | 'sources' | 'profiles' | 'loggers' | 'macros' | 'colours' | 'tiles' | 'filters' | 'view';
+export type SessionPart = 'file' | 'sources' | 'profiles' | 'loggers' | 'macros' | 'colours' | 'tiles' | 'filters' | 'view' | 'captures';
 
 export interface Problem {
   part: SessionPart;
@@ -84,7 +95,7 @@ export interface Problem {
 export type ReadSession = { session: Session; problems: Problem[]; error?: undefined } | { session?: undefined; problems?: undefined; error: 'too-large' | 'not-json' | 'not-session' };
 
 export function emptySession(): Session {
-  return { saved: '', sources: [], profiles: [], loggers: [], macros: [], colours: [], tiles: [], filters: [], view: null };
+  return { saved: '', sources: [], profiles: [], loggers: [], macros: [], colours: [], tiles: [], filters: [], captures: [], view: null };
 }
 
 export function writeSession(s: Session, now = Date.now()): string {
@@ -95,6 +106,7 @@ export function writeSession(s: Session, now = Date.now()): string {
       saved: new Date(now).toISOString(),
       sources: s.sources,
       profiles: s.profiles,
+      ...(s.captures.length ? { captures: s.captures } : {}),
       loggers: s.loggers,
       macros: s.macros,
       colours: s.colours,
@@ -143,7 +155,7 @@ export function checkFilter(x: unknown): FilterSpec | null {
 export function checkParts(
   o: Record<string, unknown>,
   problems: Problem[],
-): Pick<Session, 'loggers' | 'colours' | 'tiles' | 'filters'> {
+): Pick<Session, 'loggers' | 'colours' | 'tiles' | 'filters' | 'captures'> {
   const list = <T>(part: SessionPart, x: unknown, max: number, one: (e: unknown, i: number) => T | null): T[] => {
     if (x === undefined || x === null) return [];
     if (!Array.isArray(x)) {
@@ -163,6 +175,14 @@ export function checkParts(
     });
     return out;
   };
+  // V2a (D568): the captures list, then loggers that pick its values
+  let captures: ListCapture[] = [];
+  if (o.captures !== undefined && o.captures !== null) {
+    const c = checkCaptureList(o.captures, compilePattern);
+    captures = c.list;
+    for (const p of c.problems) problems.push({ part: 'captures', index: p.index, code: p.code, detail: p.detail });
+  }
+  const valueNames = new Set(valuesOf(captures).map((v) => v.name));
   const names = new Set<string>();
   const loggers = list<SessionLogger>('loggers', o.loggers, MAX_LOGGERS, (e, i) => {
     const spec = isObj(e) && 'spec' in e ? e.spec : e;
@@ -176,8 +196,15 @@ export function checkParts(
       problems.push({ part: 'loggers', index: i, name: r.value.name, code: 'duplicate' });
       return null;
     }
+    const v = checkLoggerValues(isObj(e) && 'spec' in e ? e : { spec }, r.value, valueNames);
+    if (!v.value) {
+      problems.push({ part: 'loggers', index: i, name: r.value.name, code: v.problem.code, detail: v.problem.detail });
+      return null;
+    }
     names.add(r.value.name);
-    const out: SessionLogger = { spec: r.value, on: !(isObj(e) && e.on === false) };
+    const { values, headers, template, when } = v.value;
+    const sp = { ...r.value, ...(template !== undefined ? { template } : {}), ...(when ? { when } : {}) };
+    const out: SessionLogger = { spec: sp, on: !(isObj(e) && e.on === false), ...(values ? { values } : {}), ...(headers ? { headers } : {}) };
     if (isObj(e) && 'spec' in e) {
       if (typeof e.port === 'string' && e.port !== '' && e.port.length <= 128) out.port = e.port;
       if (typeof e.portName === 'string') out.portName = e.portName.slice(0, 128);
@@ -193,13 +220,13 @@ export function checkParts(
     return got;
   };
   const colours = counted('colours', o.colours, checkRules);
-  const tiles = counted('tiles', o.tiles, checkTiles);
+  const tiles = counted('tiles', o.tiles, checkAnyTiles);
   const filters = list<FilterSpec>('filters', o.filters, MAX_FILTERS, (e, i) => {
     const f = checkFilter(e);
     if (!f) problems.push({ part: 'filters', index: i, code: isObj(e) && e.regex === true ? 'regex' : 'shape' });
     return f;
   });
-  return { loggers, colours, tiles, filters };
+  return { loggers, colours, tiles, filters, captures };
 }
 
 /** Reads a session file's text. */
@@ -244,6 +271,7 @@ export function readSession(textIn: string): ReadSession {
   s.colours = parts.colours;
   s.tiles = parts.tiles;
   s.filters = parts.filters;
+  s.captures = parts.captures;
 
   if (Array.isArray(raw.macros)) {
     for (const [i, e] of raw.macros.entries()) {

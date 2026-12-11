@@ -10,7 +10,7 @@
 import { regexGroups, type ColumnSpec, type DeviceTimeFormat, type ValueMod } from '../logger/capture';
 import type { StepCapture } from '../logger/steps';
 import type { LoggerEntry } from './loggers';
-import type { StripTileSpec, TileSpec } from './tiles';
+import { isWatchName, WATCH_PREFIX, type StripTileSpec, type TileSpec } from './tiles';
 
 export const CAPTURES_KEY = 'serial.captures';
 /** Captures in the list (D548). */
@@ -127,24 +127,26 @@ export function valueMap(list: readonly ListCapture[]): Map<string, ValueInfo> {
 }
 
 /**
- * The hidden watch of a port (D501, D550): one logger per port that has value tiles, `save: false`, holding only the
- * captures its tiles need. Its name starts with a control character no name typed in the page has (the readers of
- * the new forms refuse it in a visitor's logger), and the page's lists leave it out.
+ * The hidden watches (D501, D550; V2a, D561): one logger per port and capture that value tiles of that port use,
+ * `save: false`, holding the whole capture (so a tile added or removed never changes another capture's watch and its
+ * tiles keep their history). Its name starts with a control character no name typed in the page has (the readers of
+ * the new forms refuse it in a visitor's logger), and the page's lists leave it out (tiles.ts `isWatchName`).
  */
-export const WATCH_PREFIX = '\u0001watch ';
-export const watchName = (port: string): string => `${WATCH_PREFIX}${port}`;
-export const isWatchName = (name: string): boolean => name.startsWith(WATCH_PREFIX);
+export { WATCH_PREFIX, isWatchName };
+export const watchName = (port: string, capture: string): string => `${WATCH_PREFIX}${port} ${capture}`;
 /** The watch's entry id (loggers' ids are `l<n>`). */
-export const watchId = (port: string): string => `w:${port}`;
+export const watchId = (port: string, capture: string): string => `w:${port}|${capture}`;
 
 /**
  * Where a tile's numbers come from, as the values strip reads them (a logger's name and its column): a port tile from
- * its port's watch and the value's column (named as the value), a tile from before V1b from its logger and column;
- * null for a counter tile.
+ * the watch of its port and its value's capture and the value's column (named as the value; null when the list lacks
+ * the value), a tile from before V1b from its logger and column; null for a counter tile.
  */
-export function tileSourceOf(t: StripTileSpec | TileSpec): { logger: string; column: string } | null {
+export function tileSourceOf(t: StripTileSpec | TileSpec, list: readonly ListCapture[]): { logger: string; column: string } | null {
   if (t.kind !== 'value') return null;
-  return 'port' in t ? { logger: watchName(t.port), column: t.value } : { logger: t.logger, column: t.column };
+  if (!('port' in t)) return { logger: t.logger, column: t.column };
+  const v = valueMap(list).get(t.value);
+  return v ? { logger: watchName(t.port, v.captureId), column: t.value } : null;
 }
 
 /** The tiles and loggers that use a value ("Used by", D500). */

@@ -10,7 +10,7 @@ import type { CaptureSpec, RegexCaptureSpec, ValuesCaptureSpec } from '../logger
 import type { LegacyLoggerSpec, LoggerSpec } from '../logger/logger';
 import type { StepCapture } from '../logger/steps';
 import { parseTemplate, TEMPLATE_FIELDS, writeTemplate } from '../logger/template';
-import { regexColumns, valueMap, valuesOf, watchId, watchName, type ListCapture } from './captureList';
+import { captureValues, regexColumns, valueMap, watchId, watchName, type ListCapture } from './captureList';
 import type { LoggerEntry } from './loggers';
 import type { StripTileSpec } from './tiles';
 
@@ -117,12 +117,15 @@ export interface CapturePlan {
   blocked: { id: string; missing: string[] }[];
   /** Tiles whose value the list does not have (nothing feeds them). */
   unfed: string[];
+  /** Each fed tile's watch (its entry id) and column. */
+  feeds: Record<string, { id: string; column: string }>;
 }
 
 /**
- * The plan (D501, D550): the loggers' specs and a watch per port with value tiles (id `w:<port>`, name watchName(port),
- * `save: false`, on; its values in the list's order, so moving tiles does not change it; "Keep the last value" when it
- * holds several captures, so each tile shows its latest value). Tiles read their numbers from it by `tileSourceOf`.
+ * The plan (D501, D550, D561): the loggers' specs and a watch per port and capture that value tiles of the port use (id
+ * watchId(port, capture), name watchName(port, capture), `save: false`, on), holding the whole capture with every
+ * value under its own name. A tile added, moved or removed changes no other capture's watch, so the other tiles keep
+ * their tracks and statistics, and each watch's values come from one capture's lines (no kept values counted again).
  */
 export function planCaptures(list: readonly ListCapture[], loggers: readonly LoggerEntry[], tiles: readonly StripTileSpec[], compile: CompileSteps): CapturePlan {
   const entries: LoggerEntry[] = [];
@@ -140,25 +143,24 @@ export function planCaptures(list: readonly ListCapture[], loggers: readonly Log
     const { values: _v, headers: _h, ...rest } = e;
     entries.push({ ...rest, spec: r.spec });
   }
-  const order = new Map(valuesOf(list).map((v, i) => [v.name, i]));
-  const ports = new Map<string, { portName: string; values: string[] }>();
+  const vm = valueMap(list);
+  const watches = new Map<string, LoggerEntry>();
   const unfed: string[] = [];
+  const feeds: Record<string, { id: string; column: string }> = {};
   for (const t of tiles) {
     if (t.kind !== 'value') continue;
-    if (!order.has(t.value)) {
+    const v = vm.get(t.value);
+    if (!v) {
       unfed.push(t.id);
       continue;
     }
-    let p = ports.get(t.port);
-    if (!p) ports.set(t.port, (p = { portName: t.portName, values: [] }));
-    if (!p.values.includes(t.value)) p.values.push(t.value);
+    const id = watchId(t.port, v.captureId);
+    feeds[t.id] = { id, column: t.value };
+    if (watches.has(id)) continue;
+    const c = list.find((x) => x.id === v.captureId) as ListCapture;
+    const { captures } = pickCaptures(list, captureValues(c).map((x) => ({ value: x.name, header: x.name })), compile);
+    watches.set(id, { id, port: t.port, portName: t.portName, spec: { name: watchName(t.port, c.id), format: 'csv', save: false, captures }, on: true, colour: '#000000', dest: 'browser' });
   }
-  for (const [port, p] of ports) {
-    p.values.sort((a, b) => (order.get(a) as number) - (order.get(b) as number));
-    const { captures } = pickCaptures(list, p.values.map((v) => ({ value: v, header: v })), compile);
-    const spec: LoggerSpec = { name: watchName(port), format: 'csv', save: false, captures };
-    if (captures.length > 1) spec.keepLast = true;
-    entries.push({ id: watchId(port), port, portName: p.portName, spec, on: true, colour: '#000000', dest: 'browser' });
-  }
-  return { entries, blocked, unfed };
+  entries.push(...watches.values());
+  return { entries, blocked, unfed, feeds };
 }

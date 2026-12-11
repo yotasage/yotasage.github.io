@@ -21,14 +21,13 @@ import { planCaptures } from './capturePlan';
 import { exampleSetup } from './exampleSeed';
 import { decodeLink, withLink } from './link';
 import { sessionOfLink } from './linkApply';
-import { readLoggers, type LoggerEntry } from './loggers';
+import { cleanSpec, readLoggers, type LoggerEntry } from './loggers';
 import { readLoggerEntries, writeLoggerEntries } from './loggerValues';
 import { OLD_FORMS } from './oldFormsFixture';
 import { checkAnyTiles } from './portTiles';
-import { readSession } from './session';
+import { readSession, type Session } from './session';
 import { planOpen, type SessionParts } from './sessionApply';
 import type { StripTileSpec, TileSpec, ValueTileSpec } from './tiles';
-import { valuesEntry } from './values';
 
 const PALETTE = ['#0072b2', '#d55e00', '#009e73', '#cc79a7'];
 const NUM = String.raw`-?\d+(?:\.\d+)?`;
@@ -123,18 +122,29 @@ test('old forms: the kept loggers written before U2a migrate and write the same 
 });
 
 test('old forms: the session file and both links migrate and write the same bytes', async () => {
-  const empty = (): SessionParts => ({ ports: { list: [] }, macros: { sets: {} }, rules: { list: [] }, tiles: { list: [], collapsed: false }, loggers: { list: [] }, filters: { by: {} }, view: DEFAULT_SETTINGS.view });
+  const empty = (): SessionParts => ({ ports: { list: [] }, macros: { sets: {} }, rules: { list: [] }, tiles: { list: [], collapsed: false }, loggers: { list: [] }, filters: { by: {} }, view: DEFAULT_SETTINGS.view, captures: { list: [] } });
   const r = readSession(OLD_FORMS.session);
   assert.ok(r.session);
+  // V2a (D568): planOpen migrates; the file's loggers as entries (ids as planOpen gives them) write the same bytes,
+  // and planOpen's parts are migrate's
+  const asEntries = (x: Session, fb: string): LoggerEntry[] => x.loggers.map((l, i) => ({
+    id: `l${i + 1}`, port: l.port ?? fb, portName: l.portName ?? '', spec: cleanSpec(l.spec), on: l.on, colour: l.colour ?? '#000000', dest: l.dest ?? 'browser',
+  }));
+  const same = (p: ReturnType<typeof planOpen>, m: Awaited<ReturnType<typeof sameBytes>>, what: string) => {
+    assert.deepEqual(p.after.captures.list, m.captures, `${what}: captures`);
+    assert.deepEqual(p.after.loggers.list.map((e) => [e.spec, e.values, e.headers]), m.loggers.map((e) => [e.spec, e.values, e.headers]), `${what}: loggers`);
+    assert.deepEqual(p.after.tiles.list, m.tiles, `${what}: tiles`);
+  };
+  const first = r.session.sources[0];
   const plan = planOpen(r.session, empty(), { open: [], fallback: null, startLoggers: true, palette: PALETTE });
-  await sameBytes('session', { loggers: plan.after.loggers.list, tiles: plan.after.tiles.list });
+  same(plan, await sameBytes('session', { loggers: asEntries(r.session, first?.kind === 'device' ? `device:${first.device}` : ''), tiles: r.session.tiles }), 'session');
   for (const [what, value] of [['link', OLD_FORMS.link], ['linkPico', OLD_FORMS.linkPico]] as const) {
     const d = await decodeLink(withLink('', value));
     assert.ok(d.setup, what);
     const s = sessionOfLink(d.setup, 'device:lab-board', 7);
     const p = planOpen(s, empty(), { open: [], fallback: { key: 'device:lab-board', name: 'shown' }, startLoggers: true, palette: PALETTE });
     assert.ok(p.after.loggers.list.length > 0, what);
-    await sameBytes(what, { loggers: p.after.loggers.list, tiles: p.after.tiles.list });
+    same(p, await sameBytes(what, { loggers: asEntries(s, 'device:lab-board'), tiles: s.tiles }), what);
   }
 });
 
@@ -153,7 +163,7 @@ test('examples: every device’s preset loggers and tiles migrate, write the sam
   assert.ok(vm.has('weather_temp'));
   assert.deepEqual(m.loggers.find((e) => e.spec.name === 'weather')?.headers, { weather_temp: 'temp' });
   assert.deepEqual(m.loggers.find((e) => e.spec.name === 'weather-2')?.values, m.loggers.find((e) => e.spec.name === 'weather')?.values);
-  // each example tile is a tile of its port and value, fed by its port's watch with the value the logger's column had
+  // each example tile is a tile of its port and value, fed by the watch of its port and capture with the value the logger's column had
   const plan = planCaptures(m.captures, m.loggers, m.tiles, compileSteps);
   for (const t of tiles) {
     if (t.kind !== 'value') continue;
@@ -161,7 +171,7 @@ test('examples: every device’s preset loggers and tiles migrate, write the sam
     assert.ok(now && now.kind === 'value', t.id);
     const logger = loggers.find((e) => e.spec.name === t.logger)!;
     assert.equal(now.port, logger.port);
-    const watch = plan.entries.find((e) => e.id === `w:${now.port}`)!;
+    const watch = plan.entries.find((e) => e.id === plan.feeds[t.id]?.id)!;
     const all = await lines();
     const latest = (spec: LoggerSpec, column: string): string => {
       const rig = new Rig();
@@ -191,7 +201,7 @@ test('hand-made setups: watches, values loggers, shared and clashing names, valu
     entry('l6', port, { name: 'unicode', format: 'csv', captures: [{ kind: 'regex', pattern: String.raw`températur=(?<températur>\d+)` }] }),
     // a watch (save: false) and a values logger ("Values in these lines")
     entry('l7', port, { name: 'watch', format: 'csv', save: false, captures: [{ kind: 'regex', pattern: `hum=(?<hum>${NUM})` }] }),
-    { ...valuesEntry([], ['temp', 'hum'], { key: port, name: port }, '#000000'), id: 'l8' },
+    { id: 'l8', port, portName: port, spec: { name: 'values', format: 'csv', captures: [{ kind: 'values', names: ['temp', 'hum'] }], columns: ['time', 'temp', 'hum'] }, on: true, colour: '#000000', dest: 'browser' },
     // a text logger whose captures choose its lines, and one whose column names no capture (refused both ways)
     entry('l9', port, { name: 'matching', format: 'text', captures: [TEMP], sent: false }),
     entry('l10', port, { name: 'broken', format: 'csv', captures: [TEMP], columns: ['time', 'nope'] }),
