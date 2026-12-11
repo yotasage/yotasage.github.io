@@ -29,6 +29,7 @@ import { runKeys } from './ui-keys.mjs';
 import { runPerf } from './ui-perf.mjs';
 import { shellConnect, shellPhone, shellSend, shellStart } from './ui-shellfix.mjs';
 import { checkBjs } from './check-bjs.mjs';
+import { w3Logs, w3Phone } from './ui-w3.mjs';
 import { u1aConnect, u1aKeys, u1aLoggers, u1aPhone, u1aStart } from './ui-u1a.mjs';
 import { u1bKeys, u1bLoggers, u1bPhone } from './ui-u1b.mjs';
 import { u2bLoggers } from './ui-u2b.mjs';
@@ -66,6 +67,9 @@ async function runBjs() {
   checkBjs(ROOT, (ok, row, detail) => record('bjs', row, ok, detail));
 }
 const only = process.env.UI_ONLY ? process.env.UI_ONLY.split(',') : Object.keys(AREAS).filter((a) => !BY_NAME_ONLY.has(a));
+/** W3 (R43): several logs selected and deleted at once, rows in areas logs and phone (ui-w3.mjs). */
+AREAS.logs = also(AREAS.logs, w3Logs);
+AREAS.phone = also(AREAS.phone, w3Phone);
 
 /** Raw colours (hex, rgb(), hsl(), named-free) outside the token file. */
 function tokenProblems() {
