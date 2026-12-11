@@ -222,7 +222,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   by exact name only. `lib/waveforms/` is shared with the plotter and FFT; `lib/inl/worker/core.ts` is at the 40 kB budget.
   Phase 6 (the headline strip: `components/Inl/Headline*.tsx`, `lib/inl/headline/`, decisions D40–D48) finished with H3.
   Phase 9 added twenty figures to the theory (`lib/inl/theory/`, `components/Inl/theoryFig/`) and phase 10 the Export tab
-  (`lib/inl/exportTab/`, `components/Inl/export/`, module map `docs/inl-dnl/modules-export-tab.md`), on branch `inl-dnl-3`, not yet merged.
+  (`lib/inl/exportTab/`, `components/Inl/export/`, module map `docs/inl-dnl/modules-export-tab.md`), on branch `inl-dnl-3`, merged into `main` and pushed 2026-12-11 (`b192b164`).
 - Serial monitor (`/serial-monitor/main`; phase 1, S0–S6, and the owner's first feedback, U1a–U4b, merged into `main`
   2026-12-10; built on branch `serial-monitor` in its own worktree `E:\repos\yotasage-serial`, dev server 3055, harness
   `next start` on 3050): [docs/serial-monitor/plan.md](docs/serial-monitor/plan.md) (requirements, owner answers, ground
