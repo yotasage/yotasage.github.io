@@ -255,7 +255,7 @@
 }
 
 .r_cur {
-  background: var(--se-find);
+  background: var(--se-find-row);
 }
 
 .r_gap::before {
@@ -391,7 +391,17 @@
 
 .rows ::highlight(serial-cur) {
   background-color: var(--se-find-cur);
-  color: var(--se-term-bg);
+  color: var(--se-find-cur-ink);
+}
+
+/* W1 (R33, D650): in Light and Dark the selection and the find marks bring their own ink (4.5:1 or more over them,
+   whatever colour a device gave the text); High Contrast keeps the text's own colours as before. */
+:global(html:not([data-ds-theme='hc'])) .rows ::highlight(serial-sel) {
+  color: var(--se-sel-ink);
+}
+
+:global(html:not([data-ds-theme='hc'])) .rows ::highlight(serial-find) {
+  color: var(--se-find-ink);
 }
 
 /* V3a (D582): the value of the capture the builder edits, in every drawn line it matches. */

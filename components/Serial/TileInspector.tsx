@@ -137,7 +137,7 @@ function TileFrom({ t, v, lo, tile, sources, openCapture }: { t: TFunc; v: Value
       <Field label={t('serialValues.ins.value')} wide>
         <select value={value ? tile.value : ''} onChange={(e) => v.setValue(tile.id, e.target.value)} data-testid="serial-ti-pick">
           {!value && <option value="">{tile.value}</option>}
-          {values.map((x) => <option key={x.name} value={x.name}>{x.unit ? `${x.name} (${x.unit})` : x.name}</option>)}
+          {values.map((x) => <option key={x.name} value={x.name}>{x.unit ? `${x.name} [${x.unit}]` : x.name}</option>)}
         </select>
       </Field>
       {capture && <button type="button" className={lg.act} onClick={() => v.editCapture(tile.id)} data-testid="serial-ti-logger">{t('serialValues.ins.editCapture')}</button>}

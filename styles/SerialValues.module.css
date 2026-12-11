@@ -84,8 +84,9 @@
     'age age';
   column-gap: var(--pl-space-2);
   align-items: center;
+  /* W1 (R34, D651): no widest size: the tile grows sideways with its value (the board keeps the value's part as wide
+     as the widest text it showed, so a flickering length never moves the strip); the label alone keeps the old cap */
   min-width: 132px;
-  max-width: 260px;
   padding: 4px 8px 4px 10px;
   border: 1px solid var(--pl-line);
   border-left: 3px solid var(--se-tile-c, var(--pl-accent));
@@ -119,6 +120,7 @@
 
 .label {
   grid-area: label;
+  max-width: 150px;
   overflow: hidden;
   color: var(--pl-ink-2);
   font-weight: 600;
@@ -131,16 +133,21 @@
   display: flex;
   align-items: baseline;
   gap: 4px;
-  min-width: 0;
   white-space: nowrap;
 }
 
+/* a text value (not a number) longer than 20 characters ends in an ellipsis; its title has it whole */
 .val b {
+  flex: 0 0 auto;
+  max-width: 20ch;
+  overflow: hidden;
   font: 600 22px / 26px var(--pl-mono);
   font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
 }
 
 .unit {
+  flex: 0 0 auto;
   color: var(--pl-ink-2);
   font: 500 var(--pl-text-s) / 1 var(--pl-font);
 }

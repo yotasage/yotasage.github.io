@@ -146,7 +146,7 @@ test('rename: a value carries its capture, the loggers that pick it and its tile
   assert.deepEqual(p.tiles.map((t) => (t.kind === 'value' ? `${t.value}/${t.label}` : '')), ['humidity/humidity', 'humidity/Hum', 'press/press']);
   // the engine reads the renamed column from the same group: the file follows the name (its own header stays)
   const lines = ['temp=20,hum=41,press=1000', 'temp=21,hum=42,press=1001'];
-  assert.equal(write(plannedSpec(p.loggers[0], p.captures, compileSteps).spec, lines), 'time,humidity (%),wtemp (°C)\r\n0.000,41,20\r\n0.100,42,21\r\n');
+  assert.equal(write(plannedSpec(p.loggers[0], p.captures, compileSteps).spec, lines), 'time,humidity [%],wtemp [°C]\r\n0.000,41,20\r\n0.100,42,21\r\n');
   assert.equal(write(plannedSpec(p.loggers[1], p.captures, compileSteps).spec, lines), '0.000 41 % {hum}\n0.100 42 % {hum}\n');
   // a derived regex column and a pair keep their group and label; steps name their group anew
   const v = renameValue(parts, 'volt', 'u').value!;
@@ -212,7 +212,7 @@ test('plan: loggers get their picked values as inline captures; one hidden watch
   const lg = rig.set.add(w.spec);
   const lt = rig.set.add(wl.spec);
   for (const [i, l] of ['T1 30 C', 'temp=20,hum=41,press=1000', 'T1 31 C'].entries()) rig.line(l, BASE + i * 10);
-  assert.deepEqual(lg.columnNames, ['time', 'wtemp (°C)', 'hum (%)', 'press (hPa)']);
+  assert.deepEqual(lg.columnNames, ['time', 'wtemp [°C]', 'hum [%]', 'press [hPa]']);
   assert.deepEqual(lg.valueTexts, ['20', '41', '1000']);
   assert.deepEqual(lt.valueTexts, ['31']);
   // planLoggers places the logger and the watches of an open port; the closed port's watch waits

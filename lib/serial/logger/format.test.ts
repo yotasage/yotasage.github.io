@@ -58,7 +58,7 @@ test('format: CSV quoting (RFC 4180) and the formula guard (D40); JSON values', 
   assert.equal(new CsvWriter(',', false).field('=1+1'), '=1+1');
   const semi = new CsvWriter(';');
   assert.deepEqual([semi.field('a,b'), semi.field('a;b')], ['a,b', '"a;b"']);
-  assert.equal(c.header(['time', 'temp (°C)', 'a,b']), 'time,temp (°C),"a,b"');
+  assert.equal(c.header(['time', 'temp [°C]', 'a,b']), 'time,temp [°C],"a,b"');
   assert.deepEqual(
     [jsonValue('31.20', 31.2, true), jsonValue('+5', 5, true), jsonValue('.5', 0.5, true), jsonValue('0x1F', 31, true), jsonValue('abc', NaN, true), jsonValue('', NaN, true), jsonValue('7', 7, false)],
     ['31.20', '5', '0.5', '31', '"abc"', 'null', '"7"'],

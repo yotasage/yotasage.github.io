@@ -196,7 +196,7 @@ export async function v2aSession(browser, base, bundle) {
       }, 8000);
       const rows = await page.evaluate(() => Object.values(window.__serialLoggers.infos()).filter((i) => i.name === 'temperature').map((i) => i.columns));
       record(G, 'V2a: an old kept setup (a logger with its own capture, a tile of its column) opens with the same logger, tile and file names, written back in the new form',
-        !!read && !!files && /^temperature/.test(files[0].name) && !!tile && JSON.stringify(rows[0]) === JSON.stringify(['time', 'temp (°C)']) && !!kept.c && JSON.parse(kept.t).list[0].port === LAB_KEY,
+        !!read && !!files && /^temperature/.test(files[0].name) && !!tile && JSON.stringify(rows[0]) === JSON.stringify(['time', 'temp [°C]']) && !!kept.c && JSON.parse(kept.t).list[0].port === LAB_KEY,
         `${read ? brief(read) : 'not read'}; file ${files?.[0]?.name}; columns ${JSON.stringify(rows[0])}; T1 ${tile?.value?.text}`);
     } finally {
       await shut(context);

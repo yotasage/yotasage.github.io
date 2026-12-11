@@ -81,8 +81,9 @@ A **capture** finds a value in a port's lines and names it; a **tile** shows one
 writes the values it picks from one port's lines to a file, a row at a time. Tiles and loggers name a value and the
 list of captures says where it comes from. The Guide's chapter of the same name has figures worked out by the page.
 
-- **Captures** are one list for the whole page, in the **Captures** section on the left: each row says in words what
-  it does, each value's latest reading, a pin for a tile, and **Used by** (its tiles and loggers, each a link).
+- **Captures** are one list for the whole page, in the **Captures** section on the left, one line per capture with its
+  name (click it to open the capture). The **Captures** view lists them in full: each row says in words what it does,
+  each value's latest reading, a pin for a tile, and **Used by** (its tiles and loggers, each a link).
 - **A capture is a few steps**, read from the top, each keeping a part of the line: which lines (contain, start with,
   do not contain), narrow it down (text after, before or between; field N split by `,` `;` tab, space or `|`; the
   word after; the Nth number or word), and read it as (a number, a whole number, N digits, hex, binary, text, a time

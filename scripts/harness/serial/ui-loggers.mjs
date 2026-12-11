@@ -204,7 +204,7 @@ export async function runLoggers(browser, base, bundle) {
     const tempId = await waitFor(page, () => idOf(page, 'temp'), 3000);
     const running = await waitFor(page, async () => (await infos(page))[tempId]?.state === 'running', 5000);
     // S6c1 (D281): the capture takes the unit the line writes after the value
-    record(G, 'Start (the second click) runs the temperature logger', !!running && csvHead.join(',') === 'time,temp (°C)', `id ${tempId}; CSV sample ${csvHead.join(',')}`);
+    record(G, 'Start (the second click) runs the temperature logger', !!running && csvHead.join(',') === 'time,temp [°C]', `id ${tempId}; CSV sample ${csvHead.join(',')}`);
     await shot(page, 'loggers-1440-editor');
     await page.waitForTimeout(12000);
     await stopById(page, tempId);

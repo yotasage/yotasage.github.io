@@ -166,7 +166,7 @@ test('preview: the header and newest rows are the engine’s file, for CSV, JSON
   }
   // what they hold: the CSV header follows the chips and the header; the template's rows; the modifier (× 1000) ran
   const moved = previewHead(plannedSpec(cases[1][1], list, compileSteps).spec);
-  assert.ok(moved.includes('code,T1 (°C),time'), moved.join(' | '));
+  assert.ok(moved.includes('code,T1 [°C],time'), moved.join(' | '));
   const tpl = previewHead(plannedSpec(cases[3][1], list, compileSteps).spec);
   const last = /^(\S+)  T1 = (\d+) °C$/.exec(tpl.at(-1) ?? '');
   assert.ok(last && Number(last[2]) >= 25000 && Number(last[2]) % 125 === 0, `a template row with the value × 1000: ${tpl.at(-1)}`);

@@ -13,10 +13,18 @@
   --se-time: var(--pl-ink-3);
   --se-mark-bg: var(--pl-well);
   --se-mark-ink: var(--pl-ink-2);
-  --se-sel: var(--pl-accent-soft);
+  /* W1 (R33, D650): the selection is the accent with its own ink (Light 6.29:1 against the terminal and under its
+     text, Dark 6.22 and 6.29), drawn over find; find is a marker yellow and the current match orange (Light), a deep
+     amber and the bright warn (Dark), each with an ink of at least 4.5:1. The row of the current match keeps the soft
+     warn wash. High Contrast keeps its own below and no ink of its own for selection and find. */
+  --se-sel: var(--pl-accent);
+  --se-sel-ink: var(--pl-accent-ink);
   --se-sel-line: var(--pl-accent);
-  --se-find: var(--pl-warn-soft);
-  --se-find-cur: var(--pl-warn);
+  --se-find: #fde047;
+  --se-find-ink: var(--pl-ink);
+  --se-find-cur: #f97316;
+  --se-find-cur-ink: var(--pl-ink);
+  --se-find-row: var(--pl-warn-soft);
   --se-gap: var(--pl-warn);
   --se-err-bg: var(--pl-bad-soft);
   --se-bookmark: var(--pl-accent);
@@ -44,6 +52,9 @@
 }
 
 :global(html[data-ds-theme='dark']) .serialRoot {
+  --se-find: #a16207;
+  --se-find-cur: var(--pl-warn);
+  --se-find-cur-ink: var(--se-term-bg);
   --se-a0: #8b8b94;
   --se-a1: #f87171;
   --se-a2: #4ade80;
@@ -81,4 +92,7 @@
   --se-a15: #ffffff;
   --se-sel: #1f4fbf;
   --se-find: #6b5200;
+  --se-find-row: #6b5200;
+  --se-find-cur: var(--pl-warn);
+  --se-find-cur-ink: var(--se-term-bg);
 }

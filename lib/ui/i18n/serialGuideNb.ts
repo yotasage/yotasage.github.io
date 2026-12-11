@@ -46,7 +46,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialGuide.fig.fileRow': 'en rad i temperature.csv',
 
   'serialGuide.captures.listH': 'Listen over fangster',
-  'serialGuide.captures.list': 'Fangstene er **én liste** for hele siden, i delen {{serial-captures|Fangster}} til venstre (på en telefon i arket Loggere). Hver rad sier med ord hva fangsten gjør, viser siste avlesning av hver verdi på porten som vises, og nevner under **Brukt av** flisene og loggerne som bruker den. Et verdinavn brukes bare én gang i listen, så et navn betyr alltid den samme verdien.',
+  'serialGuide.captures.list': 'Fangstene er **én liste** for hele siden, i delen {{serial-captures|Fangster}} til venstre (på en telefon i arket Loggere), én linje per fangst med navnet. Visningen Fangster viser dem i sin helhet: hver rad sier med ord hva fangsten gjør, viser siste avlesning av hver verdi på porten som vises, og nevner under **Brukt av** flisene og loggerne som bruker den. Et verdinavn brukes bare én gang i listen, så et navn betyr alltid den samme verdien.',
   'serialGuide.captures.stepsH': 'Trinnene i en fangst',
   'serialGuide.captures.steps': 'En fangst er noen få **trinn**, lest ovenfra. Hvert trinn beholder en del av linjen, og det som er igjen til slutt, er verdien. Figuren kjører trinnene til laboratoriekortet på en av linjene det skriver; byggeren viser det samme under hvert trinn mens du lager fangsten.',
   'serialGuide.fig.stepsAlt': 'Linjen fra laboratoriekortet «{line}», og hva hvert trinn lar være igjen av den:',
@@ -74,7 +74,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialGuide.fig.regexCaption': 'Trinnene til laboratoriekortet som et regulært uttrykk, lest av Forklar.',
 
   'serialGuide.captures.tilesH': 'Fliser',
-  'serialGuide.captures.tile': 'En **flis** er en port og en verdi: siste avlesning med enhet og alder, minimum, maksimum og gjennomsnitt over et vindu, og en liten graf. {{serial-values-tile|+ Flis}} i stripen over terminalen lager en for porten som vises, og det gjør også nålen ved en verdi i delen Fangster eller i loggerredigereren, og Logg denne verdien. Inspektør › {{serial-rt-tile|Flis}} velger **Port** og **Verdi**. En flis kan lages før porten er åpen: den sier «Venter på …» og viser verdien så snart porten åpnes.',
+  'serialGuide.captures.tile': 'En **flis** er en port og en verdi: siste avlesning med enhet og alder, minimum, maksimum og gjennomsnitt over et vindu, og en liten graf. {{serial-values-tile|+ Flis}} i stripen over terminalen lager en for porten som vises, og det gjør også nålen ved en verdi i visningen Fangster eller i loggerredigereren, og Logg denne verdien. Inspektør › {{serial-rt-tile|Flis}} velger **Port** og **Verdi**. En flis kan lages før porten er åpen: den sier «Venter på …» og viser verdien så snart porten åpnes.',
   'serialGuide.captures.hover': 'Hold pekeren over en {{serial-tile|flis}} eller klikk den: Inspektør › Flis nevner verdien, porten og fangsten først, under **Kommer fra**, med {{serial-ti-logger|Rediger fangsten}}, og har etikett, desimaler, SI-prefikser, vindu og statistikk.',
   'serialGuide.captures.own': 'En flis trenger ingen logger. Sletter du en logger, fortsetter flisene å vise; fjerner du en flis, fortsetter loggerne å skrive.',
   'serialGuide.captures.rate': '{{serial-values-rate|+ Linjer/s}} legger til en teller for en ports linjer.',

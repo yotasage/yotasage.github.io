@@ -50,7 +50,7 @@ export const en = {
   'serialGuide.fig.fileRow': 'a row of temperature.csv',
 
   'serialGuide.captures.listH': 'The list of captures',
-  'serialGuide.captures.list': 'Captures are **one list** for the whole page, in the {{serial-captures|Captures}} section on the left (on a phone, in the Loggers sheet). Each row says in words what its capture does, shows each value’s latest reading on the port shown, and lists under **Used by** the tiles and loggers that use it. A value’s name is used only once in the list, so a name always means the same value.',
+  'serialGuide.captures.list': 'Captures are **one list** for the whole page, in the {{serial-captures|Captures}} section on the left (on a phone, in the Loggers sheet), one line per capture with its name. The Captures view lists them in full: each row says in words what its capture does, shows each value’s latest reading on the port shown, and lists under **Used by** the tiles and loggers that use it. A value’s name is used only once in the list, so a name always means the same value.',
   'serialGuide.captures.stepsH': 'A capture’s steps',
   'serialGuide.captures.steps': 'A capture is a few **steps**, read from the top. Each step keeps a part of the line, and what is left at the end is the value. The figure runs the lab board’s steps on one of its lines; the builder shows the same under every step while you make it.',
   'serialGuide.fig.stepsAlt': 'The lab board’s line “{line}”, and what each step leaves of it:',
@@ -78,7 +78,7 @@ export const en = {
   'serialGuide.fig.regexCaption': 'The lab board’s steps as a regular expression, read by Explain.',
 
   'serialGuide.captures.tilesH': 'Tiles',
-  'serialGuide.captures.tile': 'A **tile** is a port and a value: the latest reading with its unit and age, the minimum, maximum and mean over a window, and a small graph. {{serial-values-tile|+ Tile}} in the strip above the terminal makes one for the port shown, and so do the pin beside a value in the Captures section or the logger editor, and Log this value. Inspector › {{serial-rt-tile|Tile}} chooses its **Port** and **Value**. A tile can be made before its port is open: it says “Waits for …” and shows the value as soon as the port opens.',
+  'serialGuide.captures.tile': 'A **tile** is a port and a value: the latest reading with its unit and age, the minimum, maximum and mean over a window, and a small graph. {{serial-values-tile|+ Tile}} in the strip above the terminal makes one for the port shown, and so do the pin beside a value in the Captures view or the logger editor, and Log this value. Inspector › {{serial-rt-tile|Tile}} chooses its **Port** and **Value**. A tile can be made before its port is open: it says “Waits for …” and shows the value as soon as the port opens.',
   'serialGuide.captures.hover': 'Hover over a {{serial-tile|tile}} or click it: Inspector › Tile names its value, port and capture first, under **Comes from**, with {{serial-ti-logger|Edit the capture}}, and holds the label, decimals, SI prefixes, window and statistics.',
   'serialGuide.captures.own': 'A tile needs no logger. Deleting a logger leaves its tiles showing; removing a tile leaves the loggers writing.',
   'serialGuide.captures.rate': '{{serial-values-rate|+ Lines/s}} adds a counter of a port’s lines.',

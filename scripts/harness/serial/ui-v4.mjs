@@ -278,7 +278,7 @@ export async function v4Session(browser, base, bundle) {
     const lab = await storeLines(page, 'dev-lab-board');
     const temps = new Set(lab.map((l) => T1.exec(l)?.[1]).filter(Boolean));
     record(G, 'V4: an old logger (a session file from before, its own capture, at most every 3 s) shows its row (time, temp) and the older "with that line\'s values" choice with nothing to apply, and writes the rows its old spec wrote',
-      c.join() === 'time:time,temp:temp' && when === 'every' && every === '3' && !apply && f[0] === 'time,temp (°C)' && rows.length >= 3 && gaps.every((x) => x >= 2940) && rows.every((r) => temps.has(r[1])),
+      c.join() === 'time:time,temp:temp' && when === 'every' && every === '3' && !apply && f[0] === 'time,temp [°C]' && rows.length >= 3 && gaps.every((x) => x >= 2940) && rows.every((r) => temps.has(r[1])),
       `chips ${c.join(' ')}; when ${when} ${every} s; Apply ${apply}; header "${f[0]}"; ${rows.length} rows, gaps ${gaps.join(', ')} ms`);
   } finally {
     await shut(context);

@@ -59,16 +59,16 @@ test('template: a text logger writes its values, time, port, line and device tim
   assert.throws(() => new Rig().set.add({ name: 'x', format: 'text', template: '{nope}' }), /no value “nope”/);
   assert.throws(() => new Rig().set.add({ name: 'x', format: 'text', template: '{nope' }), /not closed/);
   // a template on CSV is ignored (text logs only); no template writes the whole line as before
-  assert.equal(write({ name: 'csv', format: 'csv', time: 'none', captures: [TEMP], template: '{nope}' }, lines), 'time,temp (°C)\r\n,31.25\r\n,7\r\n');
+  assert.equal(write({ name: 'csv', format: 'csv', time: 'none', captures: [TEMP], template: '{nope}' }, lines), 'time,temp [°C]\r\n,31.25\r\n,7\r\n');
   assert.equal(write({ name: 'whole', format: 'text', time: 'none', captures: [TEMP] }, lines), 'T1 31.25 C\nT1 -- C, T1 7 C\n');
 });
 
 test('when: "all of them" writes a row only when the line gives every value; "Keep the last value" does not count', () => {
   const lines = [['T1 20 C', 0], ['hum=40', 100], ['T1 21 C hum=41', 200], ['hum=42 T1 22 C', 300], ['T1 23 C', 400]] as const;
   const base: LoggerSpec = { name: 'csv', format: 'csv', time: 'none', captures: [TEMP, HUM] };
-  assert.equal(write({ ...base, when: 'all' }, lines), 'time,temp (°C),hum\r\n,21,41\r\n,22,42\r\n');
-  assert.equal(write({ ...base, when: 'all', keepLast: true }, lines), 'time,temp (°C),hum\r\n,21,41\r\n,22,42\r\n', 'kept values do not make a line whole');
-  assert.equal(write(base, lines), 'time,temp (°C),hum\r\n,20,\r\n,,40\r\n,21,41\r\n,22,42\r\n,23,\r\n', 'any (the default) as before');
+  assert.equal(write({ ...base, when: 'all' }, lines), 'time,temp [°C],hum\r\n,21,41\r\n,22,42\r\n');
+  assert.equal(write({ ...base, when: 'all', keepLast: true }, lines), 'time,temp [°C],hum\r\n,21,41\r\n,22,42\r\n', 'kept values do not make a line whole');
+  assert.equal(write(base, lines), 'time,temp [°C],hum\r\n,20,\r\n,,40\r\n,21,41\r\n,22,42\r\n,23,\r\n', 'any (the default) as before');
   // one capture with an optional group: the line must give it too
   const opt: CaptureSpec = { kind: 'regex', pattern: String.raw`v=(?<a>\d+)(?:,(?<b>\d+))?` };
   assert.equal(write({ name: 'o', format: 'csv', time: 'none', captures: [opt], when: 'all' }, [['v=1', 0], ['v=2,3', 10]]), 'time,a,b\r\n,2,3\r\n');
@@ -82,7 +82,7 @@ test('every N s with the latest values: two values from different lines, a row a
   }
   const spec: LoggerSpec = { name: 'slow', format: 'csv', time: 'since', captures: [TEMP, HUM], keepLast: true, throttle: { every: 5 } };
   assert.equal(write(spec, lines), [
-    'time,temp (°C),hum', '0.000,20,', '5.000,25,44', '10.000,30,49', '15.000,35,54', '',
+    'time,temp [°C],hum', '0.000,20,', '5.000,25,44', '10.000,30,49', '15.000,35,54', '',
   ].join('\r\n'));
   // the same as a template
   assert.equal(write({ ...spec, format: 'text', name: 'slowtxt', template: '{time} {temp} {hum}' }, lines), '0.000 20 \n5.000 25 44\n10.000 30 49\n15.000 35 54\n');
@@ -91,7 +91,7 @@ test('every N s with the latest values: two values from different lines, a row a
 test('values capture: columns named and given units by position (V1b, mods.ts); without them as before', () => {
   const lines = [['temp:21.5 hum:40', 0], ['temp:22 hum:41', 10]] as const;
   const named: CaptureSpec = { kind: 'values', names: ['temp', 'hum'], as: ['t1', 'h'], units: ['°C', ''], mods: [{ name: 't1', mods: [{ kind: 'scale', factor: 2 }] }] };
-  assert.equal(write({ name: 'v', format: 'csv', time: 'none', captures: [named] }, lines), 'time,t1 (°C),h\r\n,43,40\r\n,44,41\r\n');
+  assert.equal(write({ name: 'v', format: 'csv', time: 'none', captures: [named] }, lines), 'time,t1 [°C],h\r\n,43,40\r\n,44,41\r\n');
   assert.equal(write({ name: 'v2', format: 'csv', time: 'none', captures: [{ kind: 'values', names: ['temp', 'hum'] }] }, lines), 'time,temp,hum\r\n,21.5,40\r\n,22,41\r\n');
   // a template names the column by its new name
   assert.equal(write({ name: 'v3', format: 'text', time: 'none', captures: [named], template: '{t1}/{h}' }, lines), '43/40\n44/41\n');

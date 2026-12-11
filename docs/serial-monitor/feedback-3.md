@@ -46,7 +46,7 @@ each step has its own range. Backlog from BL635. Notes in `notes-W<n>.md`.
 
 | Step | What | Done when | Decisions | Status |
 |---|---|---|---|---|
-| W1 | R33 selection and find colours, R34 tiles grow to fit, R35 the compact Captures section, R36 units in square brackets everywhere (CSV headers too) | Selection contrast measured ≥ 3:1 against the terminal's background in Light and Dark; a `25000000` tile fits at 1440 and 390 px; the Monitor's section lists names only, the Captures view unchanged; no `name (unit)` left (grep), new CSV headers `temp [°C]` | D650–D659 | — |
+| W1 | R33 selection and find colours, R34 tiles grow to fit, R35 the compact Captures section, R36 units in square brackets everywhere (CSV headers too) | Selection contrast measured ≥ 3:1 against the terminal's background in Light and Dark; a `25000000` tile fits at 1440 and 390 px; the Monitor's section lists names only, the Captures view unchanged; no `name (unit)` left (grep), new CSV headers `temp [°C]` | D650–D659 | Done 2026-12-11 ([notes-W1.md](notes-W1.md)) |
 | W2 | R37 simulated ports named like real ones (`SCOM7`), in the Ports list, status line, Logs and `{port}` | A logger template with `{port}` on the lab board writes its SCOM name; old sessions and links open as before | D660–D669 | — |
 | W3 | R43 several logs selected and deleted at once | Shift/Ctrl-click and checkboxes select; one question names the count; logs being written are left out as today; one action | D670–D679 | — |
 | W4r | Research for R41: the FFT and INL & DNL meter look (module maps, the parts to import), a design for tiles as meters | notes-W4r.md under ~10k tokens | — | — |

@@ -292,7 +292,7 @@ async function oldAndNarrow(browser, base, bundle) {
     const apply = await page.isEnabled('[data-testid=serial-le-apply]');
     const revert = await page.isEnabled('[data-testid=serial-le-revert]');
     record(G, 'U2b, V2a: a kept setup written before U2a (one capture) opens in the editor picking its value from the list (temp in °C, its port; nothing to apply)',
-      pat === 'temp' && /temp \(°C\)/.test(unit ?? '') && port === 'device:lab-board' && caps === 1 && !apply && !revert, `picked "${pat}", "${(unit ?? '').slice(0, 60)}", port ${port}, ${caps} capture in the list; Apply ${apply}, Revert ${revert}`);
+      pat === 'temp' && /temp \[°C\]/.test(unit ?? '') && port === 'device:lab-board' && caps === 1 && !apply && !revert, `picked "${pat}", "${(unit ?? '').slice(0, 60)}", port ${port}, ${caps} capture in the list; Apply ${apply}, Revert ${revert}`);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);

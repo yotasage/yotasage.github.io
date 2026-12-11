@@ -269,7 +269,7 @@ export class Logger {
       const k = capNames.indexOf(n);
       if (k < 0) return HEADER[n];
       const unit = (this.capture as Capture).columns[k].unit;
-      return unit && this.format === 'csv' ? `${n} (${unit})` : n;
+      return unit && this.format === 'csv' ? `${n} [${unit}]` : n;
     });
   }
 

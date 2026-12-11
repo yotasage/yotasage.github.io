@@ -91,3 +91,22 @@ Decisions D600–D609 in [decisions-build-7.md](decisions-build-7.md); notes in 
   and `serialGuide.fig.*`; styles in `SerialGuide.module.css` ("the chapter's figures").
 - Harness `ui-v6a.mjs` (`v6aGuide` in area guide, `v6aPhone` in area phone); `ui-u4b.mjs`'s section list names the
   chapter.
+
+## The third feedback (W1)
+
+- Selection and find colours (R33, D650): tokens `--se-sel`, `--se-sel-ink`, `--se-find`, `--se-find-ink`,
+  `--se-find-cur`, `--se-find-cur-ink`, `--se-find-row` in `SerialTokens.module.css` (Light on `.serialRoot`, Dark and
+  High Contrast in their theme blocks); `SerialTerminal.module.css` sets the inks for every theme but High Contrast;
+  `terminalRows.ts` `highlights()` gives the selection's Highlight priority 1.
+- Tiles that fit their value (R34, D651): `SerialValues.module.css` (no `max-width` on `.tile`, `.label` capped at
+  150 px, `.val b` cut at 20ch); `tileBoard.ts` `put()` keeps `Rt.wide` (the most characters the value and unit parts
+  showed) as their `min-width` in `ch`, and a value's whole text as its title past 20 characters.
+- The compact Captures section (R35, D652): `CaptureRows.tsx` takes `compact` (one `<li data-testid=serial-capture-row>`
+  per capture: `serial-capture-open` with `serial-capture-name`, and `serial-capture-delete`; no reading timer);
+  `CapturesPanel.tsx` clones its `rows` with `compact: true`; the Captures view's clone is the full form. Styles
+  `.line`, `.name` in `SerialCapList.module.css`. The delete question's title id comes from `useId` (D654).
+- Units in square brackets (R36, D653): `LoggerCaptures.tsx` (columns and values), `TileInspector.tsx` (value list),
+  `lib/serial/logger/logger.ts` `resolveColumns` (CSV header), `lib/serial/page/loggerPreview.ts` (finds a column by
+  `name [`).
+- Harness `ui-w1.mjs` (`w1Select` in area select, `w1Values` in area values, `w1Phone` in area phone); `ui-v2b.mjs`
+  checks the full rows in the Captures view and the Monitor's compact row for opening a capture.
