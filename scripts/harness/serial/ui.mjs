@@ -46,6 +46,7 @@ import { v3bPhone, v3bValues } from './ui-v3b.mjs';
 import { v6aGuide, v6aPhone } from './ui-v6a.mjs';
 import { w1Phone, w1Select, w1Values } from './ui-w1.mjs';
 import { w2Connect, w2Loggers } from './ui-w2.mjs';
+import { w6Phone, w6Start } from './ui-w6.mjs';
 
 /** S6c2: an area's own run, then the review fixes' rows that belong to it (ui-shellfix.mjs; U1a's in ui-u1a.mjs, U1b's in ui-u1b.mjs). */
 const also = (run, ...more) => async (...a) => {
@@ -74,6 +75,9 @@ AREAS.phone = also(AREAS.phone, w3Phone);
 /** W2 (R37): simulated ports named like real ones (SCOM1) and {port} in a logger's template (ui-w2.mjs). */
 AREAS.connect = also(AREAS.connect, w2Connect);
 AREAS.loggers = also(AREAS.loggers, w2Loggers);
+/** W6 (R42): no Start; the terminal's × shows the start page while the ports run on, and the ways back (ui-w6.mjs). */
+AREAS.start = also(AREAS.start, w6Start);
+AREAS.phone = also(AREAS.phone, w6Phone);
 
 /** Raw colours (hex, rgb(), hsl(), named-free) outside the token file. */
 function tokenProblems() {

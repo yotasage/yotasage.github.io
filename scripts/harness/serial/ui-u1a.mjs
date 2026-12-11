@@ -1,9 +1,9 @@
 // U1a's rows (the owner's feedback R13, R17's tabs, R21; docs/serial-monitor/notes-U1a.md), each in the area it
-// belongs to and called at the end of that area's run: `start` (Start with no port, with a port open and from another
-// tab, at 1440 px), `connect` (Ports folded: the lights of all ports and the open count, the fold kept across a
+// belongs to and called at the end of that area's run: `start` (the start screen with no port, over an open one by the
+// terminal's × since W6, and the Monitor tab from another tab, at 1440 px), `connect` (Ports folded: the lights of all ports and the open count, the fold kept across a
 // reload), `loggers` (Loggers folded with the lab board's loggers running: the writing light and the running count,
 // kept across a reload), `keys` (the tabs' keys, the tab kept, the Monitor's state kept across a switch, the Monitor's
-// keys only on its tab) and `phone` (390 px: the title bar's two rows, Start with a port open, folds in the sheets, the
+// keys only on its tab) and `phone` (390 px: the title bar's two rows, the terminal's × with a port open (W6), folds in the sheets, the
 // bottom bar from another tab).
 
 import { record } from './lib.mjs';
@@ -45,36 +45,37 @@ async function litCount(page, sel, ms) {
   }), [sel, ms]);
 }
 
-/** Area `start`: Start in the title bar before a port, with one open and from the Logs tab (R13, D354). */
+/** Area `start`: the start screen before a port and over an open one (R13, D354; since W6, R42, D700, the terminal's ×
+ * in place of the title bar's Start). */
 export async function u1aStart(browser, base, bundle) {
   const G = 'start';
   const { context, page } = await openArea(browser, base, G, { bundle, lang: 'en' });
   try {
     await page.waitForSelector('[data-testid=serial-start]', { timeout: 15000 });
-    const before = await page.isVisible('[data-testid=serial-start-button]');
-    const text = (await page.textContent('[data-testid=serial-start-button]').catch(() => '')).trim();
-    const pressed0 = await page.getAttribute('[data-testid=serial-start-button]', 'aria-pressed');
+    const startBtn = async () => page.locator('[data-testid=serial-start-button]').count();
+    const before = await startBtn();
+    const xBefore = await page.locator('[data-testid=serial-term-close]').count();
     await openLab(page);
-    const after = await page.isVisible('[data-testid=serial-start-button]');
-    const pressed1 = await page.getAttribute('[data-testid=serial-start-button]', 'aria-pressed');
-    await page.click('[data-testid=serial-start-button]');
+    const after = await startBtn();
+    const xAfter = await page.isVisible('[data-testid=serial-term-close]');
+    await page.click('[data-testid=serial-term-close]');
     const opened = await waitFor(page, () => startShown(page), 3000);
-    const pressed2 = await page.getAttribute('[data-testid=serial-start-button]', 'aria-pressed');
-    const hasAll = await page.evaluate(() => ['[data-device=lab-board]', '[data-testid=serial-start-open-log]'].every((s) => !!document.querySelector(`[data-testid=serial-start] ${s}`)));
-    await page.click('[data-testid=serial-start-button]');
+    const hasAll = await page.evaluate(() => ['[data-device=lab-board]', '[data-testid=serial-start-open-log]', '[data-testid=serial-start-close]'].every((s) => !!document.querySelector(`[data-testid=serial-start] ${s}`)));
+    await page.click('[data-testid=serial-start-close]');
     const closed = await waitFor(page, async () => !(await startShown(page)), 3000);
     const stillOpen = (await mirrorOf(page, LAB))?.state === 'open';
-    record(G, '1440 px: Start is in the title bar before a port and with one open; it opens the start screen (examples, Open a saved log) pressed, a second press closes it, the port stays open',
-      before && after && text === 'Start' && pressed0 === 'true' && pressed1 === 'false' && !!opened && pressed2 === 'true' && hasAll && !!closed && stillOpen,
-      `"${text}" before ${before} (pressed ${pressed0}), with a port ${after} (pressed ${pressed1}); opens ${!!opened} (pressed ${pressed2}, examples and open-log ${hasAll}); closes ${!!closed}; port open ${stillOpen}`);
+    record(G, '1440 px: no Start in the title bar (W6); the terminal\'s × (only with a port open) opens the start screen (examples, Open a saved log, Back to the terminal), Back closes it, the port stays open',
+      before === 0 && after === 0 && xBefore === 0 && xAfter && !!opened && hasAll && !!closed && stillOpen,
+      `Start buttons ${before}/${after}; × before a port ${xBefore}, with one ${xAfter}; opens ${!!opened} (examples, open-log and back ${hasAll}); closes ${!!closed}; port open ${stillOpen}`);
 
+    await page.click('[data-testid=serial-term-close]');
+    await waitFor(page, () => startShown(page), 3000);
     await page.click('[data-testid=serial-ws-logs]');
     await waitFor(page, async () => (await viewOf(page)) === 'logs', 2000);
-    await page.click('[data-testid=serial-start-button]');
-    const back = await waitFor(page, async () => (await viewOf(page)) === 'monitor' && (await startShown(page)), 3000);
+    await page.click('[data-testid=serial-ws-monitor]');
+    const back = await waitFor(page, async () => (await viewOf(page)) === 'monitor' && !(await startShown(page)), 3000);
     const sel = await selectedTab(page);
-    record(G, 'Start from the Logs tab goes back to the Monitor with the start screen', !!back && sel === 'serial-ws-monitor', `view ${await viewOf(page)}, tab ${sel}`);
-    await page.keyboard.press('Escape');
+    record(G, 'the Monitor tab from the Logs tab, with the terminal closed, goes back to the Monitor with the terminal (W6, D703)', !!back && sel === 'serial-ws-monitor', `view ${await viewOf(page)}, tab ${sel}, start shown ${await startShown(page)}`);
   } finally {
     await shut(context);
   }
@@ -202,7 +203,7 @@ export async function u1aKeys(browser, base, bundle) {
   }
 }
 
-/** Area `phone`: 390 px: the title bar's two rows, Start with a port open, the folds in the sheets, the bottom bar from the Logs tab. */
+/** Area `phone`: 390 px: the title bar's two rows, the terminal's × with a port open (W6), the folds in the sheets, the bottom bar from the Logs tab. */
 export async function u1aPhone(browser, base, bundle) {
   const G = 'phone';
   const { context, page } = await openArea(browser, base, G, { bundle, lang: 'en', viewport: { width: 390, height: 844 } });
@@ -218,7 +219,7 @@ export async function u1aPhone(browser, base, bundle) {
       const rows = { size: mids.filter((m, i) => i === 0 || m - mids[i - 1] > 8).length };
       const r = (sel) => { const e = h.querySelector(sel); return e && vis(e) ? e.getBoundingClientRect() : null; };
       const tabs = r('[data-testid=serial-ws-tabs]');
-      const start = r('[data-testid=serial-start-button]');
+      const start = h.querySelector('[data-testid=serial-start-button]');
       const title = t.getBoundingClientRect();
       return {
         h: Math.round(h.getBoundingClientRect().height),
@@ -226,20 +227,20 @@ export async function u1aPhone(browser, base, bundle) {
         rows: rows.size,
         right: Math.round(Math.max(...kids.map((e) => e.getBoundingClientRect().right))),
         tabsBelow: !!tabs && tabs.top >= title.bottom - 1,
-        startBelow: !!start && start.top >= title.bottom - 1,
+        noStart: !start,
         tabsWhole: [...h.querySelectorAll('[role=tab]')].every((e) => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= 390; }),
       };
     });
     await shot(page, 'u1a-phone-title');
-    record(G, '390 px: the title bar in two rows, the title whole; the tabs and Start in the second row, every item within the width',
-      tb.rows === 2 && !tb.cut && tb.h <= 96 && tb.right <= 390 && tb.tabsBelow && tb.startBelow && tb.tabsWhole, JSON.stringify(tb));
+    record(G, '390 px: the title bar in two rows, the title whole; the tabs in the second row (no Start since W6), every item within the width',
+      tb.rows === 2 && !tb.cut && tb.h <= 96 && tb.right <= 390 && tb.tabsBelow && tb.noStart && tb.tabsWhole, JSON.stringify(tb));
 
-    await page.click('[data-testid=serial-start-button]');
+    await page.click('[data-testid=serial-term-close]');
     const opened = await waitFor(page, () => startShown(page), 3000);
     const portOpen = (await mirrorOf(page, LAB))?.state === 'open';
-    await page.click('[data-testid=serial-start-button]');
+    await page.click('[data-testid=serial-start-close]');
     const closed = await waitFor(page, async () => !(await startShown(page)), 3000);
-    record(G, '390 px: Start with a port open opens the start screen and closes it again', !!opened && !!closed && portOpen, `opened ${!!opened}, closed ${!!closed}, port open ${portOpen}`);
+    record(G, '390 px: the terminal\'s × with a port open opens the start screen, Back to the terminal closes it again (W6)', !!opened && !!closed && portOpen, `opened ${!!opened}, closed ${!!closed}, port open ${portOpen}`);
 
     // the folds in the Ports sheet; the bottom bar unfolds the part it opens (D353)
     await page.click('[data-testid=serial-nav-ports]');

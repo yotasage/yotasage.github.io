@@ -20,7 +20,7 @@ async function shut(context) {
 }
 
 async function openDevice(page, id) {
-  if (!(await page.isVisible('[data-testid=serial-start]'))) await page.click('[data-testid=serial-start-button]');
+  if (!(await page.isVisible('[data-testid=serial-start]'))) await page.click('[data-testid=serial-term-close]');
   await page.waitForSelector('[data-testid=serial-start]', { timeout: 15000 });
   await page.click(`[data-device=${id}]`);
   await waitFor(page, async () => (await mirrorOf(page, `dev-${id}`))?.state === 'open', 8000);

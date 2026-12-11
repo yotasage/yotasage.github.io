@@ -16,8 +16,6 @@ export const nb: Record<keyof typeof en, string> = {
   'serial.shell.hideLeft': 'Skjul portpanelet',
   'serial.shell.showRight': 'Vis inspektøren',
   'serial.shell.hideRight': 'Skjul inspektøren',
-  'serial.shell.start': 'Start',
-  'serial.shell.startTitle': 'Vis startsiden: koble til en port, prøv et eksempel eller åpne en lagret logg',
   'serial.ws.nav': 'Visninger',
   'serial.ws.monitor': 'Monitor',
   'serial.ws.captures': 'Fangster',
@@ -54,6 +52,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serial.start.simulated': 'simulert',
   'serial.start.private': 'Ingenting du mottar eller logger, forlater denne enheten.',
   'serial.start.close': 'Tilbake til terminalen',
+  'serial.start.closeHint': 'Portene og loggerne dine fortsetter å kjøre imens.',
 
   'serial.dev.lab-board': 'Laboratoriekort med temperaturføler',
   'serial.dev.lab-board.short': 'Laboratoriekort',
@@ -131,6 +130,8 @@ export const nb: Record<keyof typeof en, string> = {
   'serial.term.copied1': 'Kopierte 1 linje',
   'serial.term.copyMissing': 'Kopierte {lines}; linjer langt fra visningen som ble utelatt: {m}',
   'serial.term.close': 'Lukk {name}',
+  'serial.term.closeView': 'Lukk terminalen',
+  'serial.term.closeViewTitle': 'Lukk terminalen for å vise startsiden. Porter og loggere fortsetter å kjøre; Monitor-fanen henter den tilbake.',
 
   'serial.ports.title': 'Porter',
   'serial.ports.none': 'Ingen port er åpen.',

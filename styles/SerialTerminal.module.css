@@ -14,17 +14,44 @@
 }
 
 /* ---- Tabs per port ---- */
-.tabs {
+/* W6 (R42, D701): the head holds the tabs (they scroll sideways) and, outside their scroll, the view's × */
+.head {
   display: flex;
   flex: 0 0 auto;
   align-items: stretch;
-  gap: 1px;
   min-height: 30px;
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.tabs {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  gap: 1px;
+  min-width: 0;
   padding: 0 var(--pl-space-2);
   overflow-x: auto;
   scrollbar-width: thin;
-  border-bottom: 1px solid var(--pl-line);
-  background: var(--pl-panel);
+}
+
+.viewClose {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--pl-line);
+  background: transparent;
+  color: var(--pl-ink-2);
+  cursor: pointer;
+}
+
+.viewClose:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
 }
 
 .tab {
@@ -49,6 +76,7 @@
 
 .tab:focus-visible,
 .tabClose:focus-visible,
+.viewClose:focus-visible,
 .pill:focus-visible,
 .frozen:focus-visible {
   outline: 2px solid var(--pl-focus);

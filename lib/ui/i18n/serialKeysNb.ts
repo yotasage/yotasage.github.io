@@ -24,6 +24,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serialKeys.k.bigger': 'Større eller mindre tekst i terminalen',
   'serialKeys.k.size0': 'Terminalteksten tilbake til 13 px',
   'serialKeys.k.palette': 'Nettstedets kommandopalett',
+  'serialKeys.k.startBack': 'På startsiden med en port eller logg åpen: tilbake til terminalen',
   'serialKeys.k.follow': 'Følg de nyeste linjene',
   'serialKeys.k.top': 'Gå til den eldste linjen som er tatt vare på',
   'serialKeys.k.page': 'En side opp eller ned',

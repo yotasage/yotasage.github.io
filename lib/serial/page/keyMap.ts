@@ -3,7 +3,8 @@
  * lib/plotter/keys.ts. The key map dialog (components/Serial/KeyMap.tsx) lists this one table, so a key added to a
  * handler is added here as well. Where the keys are handled:
  * - page: components/Serial/useReading.ts (Ctrl+F, Ctrl+Shift+F, Ctrl+B, Alt+↓/↑, F1–F12, Ctrl+Z/Y), SerialTool.tsx
- *   (Ctrl+= / Ctrl+− / Ctrl+0, `?`), the site's command palette (Ctrl+K);
+ *   (Ctrl+= / Ctrl+− / Ctrl+0, `?`), the site's command palette (Ctrl+K), StartScreen.tsx (Escape back to the terminal, W6
+ *   D704; closing the terminal has no key: Ctrl+W and Ctrl+Shift+W are the browser's);
  * - terminal and select: components/Serial/terminalView.ts `onKey` (with lib/serial/view/select.ts `shiftMove`) and
  *   Terminal.tsx (Shift+F10, the menu key); a printable key moves to the send bar (SendBar.tsx `keyHook`);
  * - send: SendBar.tsx `onKey`; typing: SendBar.tsx `keyHook` with lib/serial/page/keys.ts `keyBytes`;
@@ -51,6 +52,7 @@ export const KEY_TABLE: readonly KeyEntry[] = [
   k('bigger', 'page', ['Ctrl+=', 'Ctrl+−']),
   k('size0', 'page', ['Ctrl+0']),
   k('palette', 'page', ['Ctrl+K']),
+  k('startBack', 'page', ['Esc']),
 
   k('follow', 'terminal', ['End']),
   k('top', 'terminal', ['Home']),

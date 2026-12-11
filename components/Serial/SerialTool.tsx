@@ -27,7 +27,7 @@ import type { TerminalView } from './terminalView';
 import type { SourceEntry, ValuePick } from './types';
 import { copySelection, type CopyMode } from './copySelection';
 import { monitorShown, SERIAL_LAYOUT_KEY, useSerialLayout } from './useSerialLayout';
-import { parseExtras, RIGHT_TABS, shownTab } from '../../lib/serial/page/layoutExtras';
+import { parseExtras, RIGHT_TABS, shownTab, type SerialView } from '../../lib/serial/page/layoutExtras';
 import { RightPane, RightTabBar } from './RightTabs';
 import { LoggersPanel, RecordTools } from './LoggersPanel';
 import { CapturesPanel } from './CapturesPanel';
@@ -413,16 +413,16 @@ export default function SerialTool() {
   const capsPanel = <CapturesPanel t={t} captures={settings.captures.list} folded={L.folded.captures} onFold={(f) => L.setFold('captures', f)} onNew={() => openCapture(null)} rows={capRows} />;
   const withLoggers = (ports: ReactNode) => (L.leftOpen ? <div className={lgcss.leftCol}>{ports}{capsPanel}<LoggersPanel t={t} lo={lo} active={active} folded={L.folded.loggers} onFold={(f) => L.setFold('loggers', f)} onLogs={() => L.setView('logs')} /></div> : ports);
   const isOpen = !!active && states[active] === 'open';
-  // U1a (R13, D354): Start opens the start screen from any tab, also with a port open; pressed while it shows, a press
-  // closes it again when there is something behind it (with no source it is the page, and Start brings the focus to it).
   const setWs = L.setView;
-  const onStart = () => {
-    if (L.view !== 'monitor') {
-      setWs('monitor');
-      setShowStart(true);
-    } else if (!startShown) setShowStart(true);
-    else if (sources.length > 0) setShowStart(false);
-    else document.querySelector<HTMLElement>('[data-testid=serial-start] button')?.focus();
+  // W6 (R42, D700, D703): the terminal's × shows the start page (only the view: ports, loggers and lines run on); its
+  // Back, Escape, a port's row, the Monitor tab or anything opened shows the terminal again
+  const backToTerminal = useCallback(() => {
+    setShowStart(false);
+    window.setTimeout(() => document.querySelector<HTMLElement>('[data-testid=serial-scroller]')?.focus({ preventScroll: true }), 0);
+  }, []);
+  const onView = (v: SerialView) => {
+    if (v === 'monitor') setShowStart(false);
+    setWs(v);
   };
   /** The status line's chips open the Monitor's panels: from the Logs or Guide tab they go back to the Monitor first. */
   const toMonitor = (fn: () => void) => () => {
@@ -434,8 +434,8 @@ export default function SerialTool() {
     <SerialShell
       t={t}
       layout={L}
-      view={L.view === 'captures' ? <CapturesView t={t} ed={cap} count={settings.captures.list.length} rows={capRows} builder={capB(true)} onView={setWs} /> : L.view === 'logs' ? <LogsView t={t} lo={lo} onView={setWs} rd={rd} wrap={wrap} /> : L.view === 'guide' ? <SerialViewPanel t={t} view="guide" onKeys={keys.show} /> : null}
-      titleBar={<><SerialTitleBar name={named?.name} start={{ shown: L.view === 'monitor' && startShown, onStart }} view={L.view} onView={setWs} keys={{ open: keys.open, onOpen: keys.show }} /><SerialNote />{keys.open && <KeyMap t={t} onClose={keys.close} />}</>}
+      view={L.view === 'captures' ? <CapturesView t={t} ed={cap} count={settings.captures.list.length} rows={capRows} builder={capB(true)} onView={onView} /> : L.view === 'logs' ? <LogsView t={t} lo={lo} onView={onView} rd={rd} wrap={wrap} /> : L.view === 'guide' ? <SerialViewPanel t={t} view="guide" onKeys={keys.show} /> : null}
+      titleBar={<><SerialTitleBar name={named?.name} onMonitor={() => setShowStart(false)} view={L.view} onView={onView} keys={{ open: keys.open, onOpen: keys.show }} /><SerialNote />{keys.open && <KeyMap t={t} onClose={keys.close} />}</>}
       toolbar={
         <SerialToolbar
           t={t}
@@ -483,6 +483,7 @@ export default function SerialTool() {
             onLogValue={onLogValue}
             onCaptureValue={onCaptureValue}
             onValuesIn={values.valuesIn}
+            onCloseView={() => setShowStart(true)}
           />
           {entry && <SendBar rd={rd} open={isOpen} />}
           {entry && <MacroRow rd={rd} open={isOpen} />}
@@ -490,7 +491,7 @@ export default function SerialTool() {
             <StartScreen
               t={t}
               hasSerial={hasSerial}
-              onClose={sources.length > 0 ? () => setShowStart(false) : undefined}
+              onClose={sources.length > 0 ? backToTerminal : undefined}
               onConnect={connectPort}
               onExample={(d) => void openExample(d)}
               onOpenLog={(f, n, m) => { setShowStart(false); return lf.open(f, n, m); }}

@@ -34,14 +34,17 @@ interface TerminalProps {
   onCaptureValue?: (pick: ValuePick) => void;
   /** S5c3, D26: "Values in these lines" over the selected lines (the newest 200 the page holds). */
   onValuesIn?: (source: string, lines: string[]) => unknown;
+  /** W6 (R42, D700): the head's × closes the terminal view to the start page; the ports and loggers run on. */
+  onCloseView?: () => void;
 }
 
 /**
- * The terminal (S5a1): tabs per port when more than one is open, the view (terminalView.ts) with its "N new lines"
+ * The terminal (S5a1): a head with a tab per port and, at its right end, the × that closes the terminal view to the start
+ * page (W6, R42, D700–D701: shown while a source is open; ports and loggers run on), the view (terminalView.ts) with its "N new lines"
  * pill, the Frozen badge and the empty note. The view itself is outside React: React only hands it the source and the
  * settings; batches call `view.schedule()` (SerialTool.tsx).
  */
-export default function Terminal({ t, sources, active, states, onActivate, onClose, mirror, view, wrap, start, frozen, onFrozen, viewRef, onCopy, onLogValue, onCaptureValue, onValuesIn }: TerminalProps) {
+export default function Terminal({ t, sources, active, states, onActivate, onClose, mirror, view, wrap, start, frozen, onFrozen, viewRef, onCopy, onLogValue, onCaptureValue, onValuesIn, onCloseView }: TerminalProps) {
   const vp = useRef<HTMLDivElement | null>(null);
   const sc = useRef<HTMLDivElement | null>(null);
   const ly = useRef<HTMLDivElement | null>(null);
@@ -149,7 +152,8 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
   const name = sources.find((s) => s.id === active)?.name ?? '';
   return (
     <div className={css.term} data-testid="serial-terminal">
-      {sources.length > 1 && (
+      {sources.length > 0 && (
+        <div className={css.head} data-testid="serial-term-head">
         <div className={css.tabs} role="tablist" aria-label={t('serial.term.tabs')} data-testid="serial-tabs">
           {sources.map((s) => (
             <div key={s.id} style={{ display: 'flex' }}>
@@ -171,6 +175,12 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
               </button>
             </div>
           ))}
+        </div>
+        {onCloseView && (
+          <button type="button" className={css.viewClose} aria-label={t('serial.term.closeView')} title={t('serial.term.closeViewTitle')} onClick={onCloseView} data-testid="serial-term-close">
+            <IconClose />
+          </button>
+        )}
         </div>
       )}
       <div ref={vp} className={css.viewport}>

@@ -12,15 +12,15 @@ export const en = {
 
   'serialGuide.first.h': 'The first minute',
   'serialGuide.first.p1': 'The page has a column of ports, captures and loggers on the left, the terminal in the middle with tiles above it and the send bar under it, and the Inspector on the right for whatever you choose.',
-  'serialGuide.first.s1': 'Choose {{serial-start-button|Start}} in the title bar, then **Lab board with a temperature sensor** under **Try an example**. It prints a help text, then a status line every second ending in `T1 31.25 C`.',
+  'serialGuide.first.s1': 'On the start page, under **Try an example**, choose **Lab board with a temperature sensor**. It prints a help text, then a status line every second ending in `T1 31.25 C`.',
   'serialGuide.first.s2': 'The example comes with a capture `temp` that reads the sensor’s value, a logger `temperature` already writing it, a tile **T1** that follows it as the sensor warms, and a colour rule for `not ready`.',
   'serialGuide.first.s3': 'Type `help` in the {{serial-send-field|send bar}} at the bottom and press Enter: the board answers.',
-  'serialGuide.first.s4': 'Open another device from **Start** at any time. Each port is a row in **Ports** and a tab above the terminal.',
+  'serialGuide.first.s4': 'To open another device, close the terminal with the {{serial-term-close|×}} at the right end of its tabs: the start page shows, and the ports and loggers keep running. **Back to the terminal**, Escape, a port’s row or the {{serial-ws-monitor|Monitor}} tab brings the terminal back. Each port is a row in **Ports** and a tab above the terminal.',
   'serialGuide.first.p2': 'The tabs in the title bar switch between the {{serial-ws-monitor|Monitor}}, the {{serial-ws-captures|Captures}}, the saved {{serial-ws-logs|Logs}} and this guide. The Monitor goes on reading and logging while you are elsewhere.',
 
   'serialGuide.fig.shellAlt': 'A sketch of the page: the title bar and the toolbar at the top, Ports, Captures and Loggers on the left, the tiles, the terminal and the send bar in the middle, the Inspector on the right.',
   'serialGuide.fig.shellCaption': 'Where things are on a computer. On a phone the terminal fills the screen and the side columns open as sheets from the bar at the bottom.',
-  'serialGuide.fig.title': 'Title bar: Monitor · Captures · Logs · Guide, Start',
+  'serialGuide.fig.title': 'Title bar: Monitor · Captures · Logs · Guide',
   'serialGuide.fig.toolbar': 'Toolbar: Port, Record, Time, Wrap, Find, Filter, Colours, Save, Inspector',
   'serialGuide.fig.left': 'Ports, Captures and Loggers',
   'serialGuide.fig.strip': 'Tiles',

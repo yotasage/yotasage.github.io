@@ -19,8 +19,9 @@ without hardware.
 2. The example opens with a capture `temp` (the text between `T1 ` and ` C`, read as a number), a CSV logger
    `temperature` already writing it, a tile **T1** in °C and a colour rule for `not ready`. Watch the tile follow the sensor as it warms.
 3. Type `help` in the send bar at the bottom and press **Enter**: the board answers.
-4. Choose **Start** in the title bar to come back to the start screen and open another device; each one is a tab
-   above the terminal.
+4. Close the terminal with the **×** at the right end of its tabs to come back to the start page and open another
+   device; the ports and loggers keep running meanwhile, and **Back to the terminal**, Escape, a port's row or the
+   **Monitor** tab brings the terminal back. Each device is a tab above the terminal.
 
 The **Captures** tab holds the capture builder beside the list of captures; the **Logs** tab lists the saved logs; the **Guide** tab explains the page section by section, in English and Norwegian. The **Ports**, **Captures** and **Loggers** headers fold their sections; folded, they still show when data comes in and when a
 logger writes.

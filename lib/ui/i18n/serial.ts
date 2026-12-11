@@ -16,8 +16,6 @@ export const en = {
   'serial.shell.hideLeft': 'Hide the Ports panel',
   'serial.shell.showRight': 'Show the Inspector',
   'serial.shell.hideRight': 'Hide the Inspector',
-  'serial.shell.start': 'Start',
-  'serial.shell.startTitle': 'Show the start screen: connect a port, try an example or open a saved log',
   'serial.ws.nav': 'Views',
   'serial.ws.monitor': 'Monitor',
   'serial.ws.captures': 'Captures',
@@ -54,6 +52,7 @@ export const en = {
   'serial.start.simulated': 'simulated',
   'serial.start.private': 'Nothing you receive or log leaves this device.',
   'serial.start.close': 'Back to the terminal',
+  'serial.start.closeHint': 'Your ports and loggers keep running meanwhile.',
 
   'serial.dev.lab-board': 'Lab board with a temperature sensor',
   'serial.dev.lab-board.short': 'Lab board',
@@ -131,6 +130,8 @@ export const en = {
   'serial.term.copied1': 'Copied 1 line',
   'serial.term.copyMissing': 'Copied {lines}; lines far from the view left out: {m}',
   'serial.term.close': 'Close {name}',
+  'serial.term.closeView': 'Close the terminal',
+  'serial.term.closeViewTitle': 'Close the terminal to show the start page. Ports and loggers keep running; the Monitor tab brings it back.',
 
   'serial.ports.title': 'Ports',
   'serial.ports.none': 'No port open.',

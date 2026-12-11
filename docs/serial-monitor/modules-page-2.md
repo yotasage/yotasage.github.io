@@ -110,3 +110,21 @@ Decisions D600–D609 in [decisions-build-7.md](decisions-build-7.md); notes in 
   `name [`).
 - Harness `ui-w1.mjs` (`w1Select` in area select, `w1Values` in area values, `w1Phone` in area phone); `ui-v2b.mjs`
   checks the full rows in the Captures view and the Monitor's compact row for opening a capture.
+
+## Closing the terminal (W6)
+
+- `SerialTitleBar.tsx`: no Start (D700); takes `onMonitor`, given to the Monitor tab as `onClickCapture` through
+  PillTabs' `tabProps`, so the tab shows the terminal also while it is the chosen tab (D703).
+- `Terminal.tsx`: `onCloseView`; the head `serial-term-head` (`.head` in SerialTerminal.module.css) holds the tabs
+  (`serial-tabs`, now from one source on) and, outside their scroll, the × `serial-term-close` (`.viewClose`, D701).
+- `SerialTool.tsx`: `showStart` is the closed state (never in `serial.layout`, never undone, D705); the ×
+  sets it, `backToTerminal` (Back, Escape) clears it and focuses `serial-scroller`, `onView` clears it whenever the
+  Monitor is chosen (title-bar tabs, the Captures and Logs views' links); a port's row and `begin` clear it as before.
+- `StartScreen.tsx`: over open ports, `.startBack` (Serial.module.css) at the top: "Back to the terminal"
+  (`serial-start-close`, focused on open) and `serial.start.closeHint`; Escape through the latest `onClose` (D702).
+- Words: `serial.term.closeView`, `serial.term.closeViewTitle`, `serial.start.closeHint` (serial.ts + serialNb.ts;
+  `serial.shell.start*` removed); the key map's `startBack` (keyMap.ts, serialKeys*.ts, D704); the Guide's first
+  minute (serialGuide*.ts `first.s1`, `first.s4`, `fig.title`) and howto.md step 4.
+- Harness: `ui-w6.mjs` (areas start and phone); `ui-u1a.mjs`'s Start rows now use the ×; every other press of
+  `serial-start-button` (ui-start, ui-offline, ui-u2b, ui-v2a, ui-v2b, ui-v3a, ui-v3b, ui-v4, ui-w1, ui-w2) presses
+  `serial-term-close`.

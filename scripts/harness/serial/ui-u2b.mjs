@@ -166,7 +166,7 @@ export async function u2bLoggers(browser, base, bundle) {
       !!waitRow && /Waiting for/.test(edState ?? '') && !!pico2 && !!started, `"${waitRow}"; editor "${edState}"; opened ${!!pico2}; ${started ? `${started.records} rows in ${started.file}` : 'not started'}`);
 
     // --- R19: two captures on the lab board example ------------------------------------------------------------------------
-    await page.click('[data-testid=serial-start-button]');
+    await page.click('[data-testid=serial-term-close]');
     await page.click('[data-device=lab-board]');
     await waitFor(page, async () => (await stateOf(page, LAB)) === 'open' && (await storeLines(page, LAB)).filter((l) => T1.test(l)).length >= 3, 15000);
     await page.click(`[data-testid=serial-tab][data-id=${LAB}]`).catch(() => undefined);

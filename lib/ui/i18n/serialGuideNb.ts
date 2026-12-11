@@ -8,15 +8,15 @@ export const nb: Record<keyof typeof en, string> = {
 
   'serialGuide.first.h': 'Det første minuttet',
   'serialGuide.first.p1': 'Siden har en kolonne med porter, fangster og loggere til venstre, terminalen i midten med fliser over og sendefeltet under, og inspektøren til høyre for det du velger.',
-  'serialGuide.first.s1': 'Velg {{serial-start-button|Start}} i tittellinjen, og så **Laboratoriekort med temperaturføler** under **Prøv et eksempel**. Det skriver en hjelpetekst, og deretter en statuslinje hvert sekund som slutter med `T1 31.25 C`.',
+  'serialGuide.first.s1': 'På startsiden, under **Prøv et eksempel**, velger du **Laboratoriekort med temperaturføler**. Det skriver en hjelpetekst, og deretter en statuslinje hvert sekund som slutter med `T1 31.25 C`.',
   'serialGuide.first.s2': 'Eksempelet kommer med en fangst `temp` som leser verdien fra føleren, en logger `temperature` som allerede skriver den, en flis **T1** som følger den mens føleren varmes opp, og en fargeregel for `not ready`.',
   'serialGuide.first.s3': 'Skriv `help` i {{serial-send-field|sendefeltet}} nederst og trykk Enter: kortet svarer.',
-  'serialGuide.first.s4': 'Åpne en annen enhet fra **Start** når du vil. Hver port er en rad i **Porter** og en fane over terminalen.',
+  'serialGuide.first.s4': 'For å åpne en annen enhet lukker du terminalen med {{serial-term-close|×}} ytterst til høyre i fanelinjen: startsiden vises, og portene og loggerne fortsetter å kjøre. **Tilbake til terminalen**, Escape, en ports rad eller {{serial-ws-monitor|Monitor}}-fanen henter terminalen tilbake. Hver port er en rad i **Porter** og en fane over terminalen.',
   'serialGuide.first.p2': 'Fanene i tittellinjen bytter mellom {{serial-ws-monitor|Monitor}}, {{serial-ws-captures|Fangster}}, de lagrede {{serial-ws-logs|Loggfiler}} og denne veiledningen. Monitoren fortsetter å lese og logge mens du er et annet sted.',
 
   'serialGuide.fig.shellAlt': 'En skisse av siden: tittellinjen og verktøylinjen øverst, Porter, Fangster og Loggere til venstre, flisene, terminalen og sendefeltet i midten, inspektøren til høyre.',
   'serialGuide.fig.shellCaption': 'Hvor ting er på en datamaskin. På en telefon fyller terminalen skjermen, og sidekolonnene åpnes som ark fra linjen nederst.',
-  'serialGuide.fig.title': 'Tittellinje: Monitor · Fangster · Loggfiler · Veiledning, Start',
+  'serialGuide.fig.title': 'Tittellinje: Monitor · Fangster · Loggfiler · Veiledning',
   'serialGuide.fig.toolbar': 'Verktøylinje: Port, Ta opp, Tid, Bryt, Finn, Filter, Farger, Lagre, Inspektør',
   'serialGuide.fig.left': 'Porter, Fangster og Loggere',
   'serialGuide.fig.strip': 'Fliser',
