@@ -150,3 +150,20 @@ Decisions D670–D677; notes in [notes-W3.md](notes-W3.md).
 - lib `page/logPick.ts` (`shownFiles`, `pickRange`, `pickToggle`, `groupFiles`, `groupState`, `pickGroup`, `pickPlan`,
   `PickPlan`, `pickKeep`, `afterRemoveAll`, `KEPT_ONLY`; test `logPick.test.ts`).
 - Harness `ui-w3.mjs` (`w3Logs` in area logs, `w3Phone` in area phone; joined to the areas after `AREAS` in ui.mjs).
+
+## Own names (W5)
+
+Decisions D690–D697; notes in [notes-W5.md](notes-W5.md).
+
+- `components/Serial/LoggerRow.tsx`: `NamesInFile` (`serial-le-names`, label `#serial-le-names-label`, rows of
+  `HeaderInput` `serial-le-col-header[data-column]`, `serial-le-col-header-bad`); the chip's `serial-le-col-head`
+  (`→ header`); `TextRow` takes `headers` for `unknownNames`. Styles `.names`, `.nameLabel`, `.nameInput`, `.nameBad`
+  in `SerialLoggers.module.css`.
+- `lib/serial/page/capturePlan.ts` `plannedSpec`, `loggerRow.ts` `unknownNames(template, names, headers)`,
+  `loggerValues.ts` `checkLoggerValues`: a template may name a value by the logger's own header (D692).
+- `components/Serial/TileInspector.tsx` `NameField` (`serial-ti-name`, `serial-ti-label`), first in the body;
+  `SerialValues.module.css` `.nameField`. `components/Serial/ValuesStrip.tsx`: double-click and F2 on a tile.
+- `lib/serial/page/tileRename.ts` (W5): `askRename(id)`, `takeRename(id)`, `TILE_RENAME_EVENT`.
+- `components/Serial/CaptureBuilder.tsx`: `serial-cb-noport` in the Value section and the intro.
+- Tests `lib/serial/page/ownNames.test.ts`; harness `scripts/harness/serial/ui-w5.mjs` (`w5Loggers`, `w5Values`,
+  `w5Phone`, hooked into areas loggers, values, phone); `ui-v4.mjs` fills the header by its new selector.
