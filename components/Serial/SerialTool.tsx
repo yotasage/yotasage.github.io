@@ -41,6 +41,7 @@ import ValuesStrip, { AwakeChip, TilePin } from './ValuesStrip';
 import { RecoverBar, SaveMenu } from './SessionUi';
 import { useSession } from './useSession';
 import { useLogFile } from './useLogFile';
+import { simPortName } from '../../lib/serial/simPorts';
 
 type SpawnModule = typeof import('../../lib/serial/worker/spawn');
 type DevicesModule = typeof import('../../lib/serial/devices');
@@ -210,7 +211,8 @@ export default function SerialTool() {
       setActive(id);
       return;
     }
-    const name = t(`serial.dev.${d}`);
+    // W2 (R37, D660): a simulated device's port is named like a real one (SCOM1); its own name shows beside it
+    const name = simPortName(d);
     begin({ id, name, kind: 'device', device: d, settings: '115200 8N1' });
     const w = waits.begin({ kind: 'open', name });
     try {
@@ -222,7 +224,7 @@ export default function SerialTool() {
       const entry = (await devs).DEVICES.find((x) => x.id === d);
       if (entry) setSources((list) => list.map((s) => (s.id === id ? { ...s, settings: settingsText(entry.settings) } : s)));
       if (entry) rdRef.current?.seedExample(id, entry, await md);
-      await c.openSource(id, { kind: 'device', device: d }, sourceOptions(viewSet.current, entry?.deviceTime));
+      await c.openSource(id, { kind: 'device', device: d }, { ...sourceOptions(viewSet.current, entry?.deviceTime), name });
     } catch (e) {
       failed(id, name, e);
     } finally {
@@ -352,7 +354,7 @@ export default function SerialTool() {
   const startShown = sources.length === 0 || showStart;
   const toggleFreeze = useCallback(() => setFrozen((f) => !f), []);
   const restart = useCallback(() => void clientRef.current?.restart(), []);
-  const names = useMemo(() => sources.map((s) => (s.kind === 'device' && s.device ? { ...s, name: t(`serial.dev.${s.device}`) } : s)), [sources, t]);
+  const names = useMemo(() => sources.map((s) => (s.kind === 'device' && s.device ? { ...s, name: simPortName(s.device) } : s)), [sources]);
   const named = names.find((s) => s.id === active) ?? null;
   const rd = useReading({ t, hub, settings, theme, clientRef, viewRef, entry, mirror, active, say });
   rdRef.current = rd;

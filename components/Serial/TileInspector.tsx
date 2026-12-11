@@ -21,6 +21,7 @@ import type { Loggers } from './useLoggers';
 import { captureText } from './captureText';
 import PortSelect from './PortSelect';
 import { DEVICE_IDS } from './SerialToolbar';
+import { shownPort, simPortName } from '../../lib/serial/simPorts';
 import '../../lib/ui/i18nRegister/serialLoggerEd';
 
 type ValueTileSpec = PortTileSpec;
@@ -83,7 +84,7 @@ export default function TileInspector({ t, v, lo, sources, open, openCapture }: 
           {tile.kind === 'value' ? (
             <TileFrom t={t} v={v} lo={lo} tile={tile} sources={sources} openCapture={openCapture} />
           ) : (
-            <p className={ins.hint} data-testid="serial-ti-from">{t('serialValues.ins.port', { name: tile.source.startsWith('device:') ? t(`serial.dev.${tile.source.slice(7)}`) : sources.find((x) => x.id === tile.source || portKey(x) === tile.source)?.name ?? tile.source })}</p>
+            <p className={ins.hint} data-testid="serial-ti-from">{t('serialValues.ins.port', { name: tile.source.startsWith('device:') ? simPortName(tile.source.slice(7)) : sources.find((x) => x.id === tile.source || portKey(x) === tile.source)?.name ?? tile.source })}</p>
           )}
         </Section>
         <div className={lg.actions}>
@@ -118,13 +119,13 @@ export default function TileInspector({ t, v, lo, sources, open, openCapture }: 
  * capture's own editor), and is not shown when none does.
  */
 function TileFrom({ t, v, lo, tile, sources, openCapture }: { t: TFunc; v: Values; lo: Loggers; tile: PortTileSpec; sources: readonly SourceEntry[]; openCapture?: (id: string | null) => void }) {
-  const choices = portChoices(lo.sources, lo.profiles, DEVICE_IDS, (id) => t(`serial.dev.${id}`), { key: tile.port, name: tile.portName });
+  const choices = portChoices(lo.sources, lo.profiles, DEVICE_IDS, simPortName, { key: tile.port, name: tile.portName });
   const values = valuesOf(v.captures);
   const value = values.find((x) => x.name === tile.value);
   const capture = value ? v.captures.find((c) => c.id === value.captureId) : undefined;
   const open = sources.some((x) => portKey(x) === tile.port);
   const port = choices.find((c) => c.key === tile.port);
-  const portName = port ? (port.key.startsWith('device:') ? t(`serial.dev.${port.key.slice(7)}`) : port.name) : tile.portName || tile.port;
+  const portName = port ? (port.key.startsWith('device:') ? simPortName(port.key.slice(7)) : port.name) : shownPort(tile.port, tile.portName);
   return (
     <>
       <p className={ins.hint} data-testid="serial-ti-from" data-port={tile.port} data-value={tile.value} data-capture={capture?.id ?? ''}>

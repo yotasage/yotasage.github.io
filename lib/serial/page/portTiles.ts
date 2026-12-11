@@ -8,6 +8,7 @@ import { nameProblem } from '../logger/steps';
 import type { ValueInfo } from './captureList';
 import type { PortRef } from './loggers';
 import { checkTile, MAX_TILES, newTileId, type PortTileSpec, type StripTileSpec, type TileSpec } from './tiles';
+import { shownPort } from '../simPorts';
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 
@@ -57,4 +58,4 @@ export function moveTile(list: readonly StripTileSpec[], id: string, port: PortR
 }
 
 /** The port tiles' wait (D500): the port a tile waits for (its name, else its key), or null when it is open. */
-export const tileWaitsFor = (t: PortTileSpec, sourceOf: (port: string) => string | null): string | null => (sourceOf(t.port) ? null : t.portName || t.port);
+export const tileWaitsFor = (t: PortTileSpec, sourceOf: (port: string) => string | null): string | null => (sourceOf(t.port) ? null : shownPort(t.port, t.portName));

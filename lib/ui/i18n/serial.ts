@@ -56,6 +56,7 @@ export const en = {
   'serial.start.close': 'Back to the terminal',
 
   'serial.dev.lab-board': 'Lab board with a temperature sensor',
+  'serial.dev.lab-board.short': 'Lab board',
   'serial.dev.lab-board.blurb': 'A help text on connect, then a status line every second with a warming sensor; answers commands.',
   'serial.dev.weather-station': 'Weather station',
   'serial.dev.weather-station.blurb': 'Temperature, humidity and pressure every 2 s, changing slowly.',

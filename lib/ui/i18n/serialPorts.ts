@@ -28,6 +28,8 @@ export const en = {
 
   'serial.port.kindPort': 'port',
   'serial.port.kindSim': 'simulated device',
+  'serial.port.kindSimOf': 'simulated: {device}',
+  'serial.port.simTitle': '{name}, simulated: {device}',
   'serial.port.sec.connection': 'Connection',
   'serial.port.sec.signals': 'Signals',
   'serial.port.sec.traffic': 'Traffic and line errors',

@@ -128,6 +128,12 @@
   -webkit-line-clamp: 2;
 }
 
+/* W2 (D662): the simulated device's own name after its port name (SCOM1 · Lab board). */
+.devName {
+  color: var(--pl-ink-3);
+  font-weight: 400;
+}
+
 .tag {
   flex: 0 0 auto;
   padding: 0 5px;

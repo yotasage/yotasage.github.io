@@ -50,7 +50,7 @@ test('loggers without a port: made for a closed port it waits; it starts with a 
   const spec = cleanSpec(checkLoggerSpec({ name: 'both', format: 'csv', captures: [TEMP, HUM], columns: ['temp', 'hum'] }).value!);
   let list = [newEntry([], WX, spec, '#0072b2')];
   assert.equal(list[0].port, WX.key);
-  assert.equal(waitingFor(list[0], p.sourceOf), 'Weather station');
+  assert.equal(waitingFor(list[0], p.sourceOf), 'SCOM2', 'a simulated port waits by its port name (W2, R37)');
   assert.deepEqual(p.reconcile(list), [], 'nothing is placed while its port is closed');
   assert.equal(p.rig.sink.files.length, 0);
   // another logger of the same name made for the lab board (closed too) gets a unique name
@@ -105,7 +105,7 @@ test('moving a logger (R15): one change of the list; a running logger\'s file cl
   const away = moveLogger(list, 'l1', WX)!;
   const waits = p.reconcile(away);
   assert.deepEqual(waits.map((o) => [o.op, o.op === 'remove' ? o.reason : '']), [['remove', 'move'], ['remove', undefined]]);
-  assert.equal(waitingFor(away[0], p.sourceOf), 'Weather station');
+  assert.equal(waitingFor(away[0], p.sourceOf), 'SCOM2');
 });
 
 test('moving drops Record\'s "include the lines already shown"', () => {

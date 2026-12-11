@@ -14,6 +14,7 @@ import type { UndoHistory } from '../../lib/serial/page/undo';
 import { activeLoggers, moved } from '../../lib/serial/page/values';
 import type { Settings, SettingsHub, TilesSettings } from '../../lib/serial/settings';
 import type { TFunc } from '../../lib/ui/i18n';
+import { shownPort } from '../../lib/serial/simPorts';
 import { TileBoard } from './tileBoard';
 import type { SourceEntry } from './types';
 import type { Loggers } from './useLoggers';
@@ -101,7 +102,7 @@ export function useValues(d: ValuesDeps) {
     board.resolve = (tile) => loRef.current.tileFeed(tile.id)?.key ?? null;
     board.noteOf = (tile: PortTileSpec) => {
       const s = sourceOf(tile.port);
-      if (!s) return tRef.current('serialValues.waits', { port: tile.portName || tile.port });
+      if (!s) return tRef.current('serialValues.waits', { port: shownPort(tile.port, tile.portName) });
       const m = model();
       return !loRef.current.tileFeed(tile.id) && m && !m.valueMap(hub.get().captures.list).has(tile.value)
         ? tRef.current('serialValues.noValue', { name: tile.value }) : tRef.current('serialValues.none');
@@ -158,7 +159,7 @@ export function useValues(d: ValuesDeps) {
   /** V2a (D564): a tile moved to another port (open or not: it waits for it), one undo entry. */
   const setPort = useCallback((id: string, port: PortRef) => {
     const next = model()?.moveTile(tilesRef.current.list, id, port);
-    if (next) commit({ list: next }, tRef.current('serialValues.undo.port', { name: nameOf(next.find((x) => x.id === id)), port: port.name }));
+    if (next) commit({ list: next }, tRef.current('serialValues.undo.port', { name: nameOf(next.find((x) => x.id === id)), port: shownPort(port.key, port.name) }));
   }, [commit]);
 
   /** V2a (D564): a tile set to another value of the list, one undo entry. */

@@ -190,7 +190,7 @@ export default function PortInspector({ t, open, entry, state, mirror, ports, on
       <div className={ins.head}>
         <span className={`${s.stateDot} ${pp.pausedDot}`} data-state={held && isOpen ? 'paused' : state} aria-hidden="true" />
         <span className={ins.title}>
-          {entry.name} <span className={ins.titleKind}>· {t(isPort ? 'serial.port.kindPort' : 'serial.port.kindSim')}</span>
+          {entry.name} <span className={ins.titleKind}>· {isPort || !entry.device ? t(isPort ? 'serial.port.kindPort' : 'serial.port.kindSim') : t('serial.port.kindSimOf', { device: t(`serial.dev.${entry.device}`) })}</span>
         </span>
       </div>
       <div className={ins.body}>

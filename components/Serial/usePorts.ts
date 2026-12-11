@@ -150,6 +150,8 @@ export function usePorts(d: PortsDeps) {
   const again = useRef(new Set<string>());
   /** D117: profiles whose ports were not there at the reload keep their open count until the visitor changes it. */
   const missing = useRef(new Map<string, number>());
+  /** W2 (D660): the name each opened port's {port} writes, as last sent to the worker. */
+  const sent = useRef(new Map<string, string>());
   const [synced, setSynced] = useState(false);
 
   const entry = (id: string) => deps.current.sourcesRef.current.find((s) => s.id === id) ?? null;
@@ -186,7 +188,10 @@ export function usePorts(d: PortsDeps) {
       D.setMirrors((m) => (m[id] ? m : { ...m, [id]: c.mirror(id) }));
       markOpened(id, { settings: spec.settings as LineSettings, rest: restKey(p), touch: touchNow });
       D.setSources((l) => l.map((s) => (s.id === id ? { ...s, settings: settingsLabel(spec.settings as LineSettings) } : s)));
-      await c.openSource(id, spec, D.options());
+      // W2 (R37, D660): the worker writes the port's name for a logger's {port}, as the page shows it now
+      const shown = entry(id)?.name ?? name;
+      sent.current.set(id, shown);
+      await c.openSource(id, spec, { ...D.options(), name: shown });
       setNeedsGrant((g) => (g[id] ? { ...g, [id]: false } : g));
       return true;
     } catch (e) {
@@ -398,6 +403,17 @@ export function usePorts(d: PortsDeps) {
     if (sources.every((s) => s.kind !== 'port' || n.get(s.id) === s.name)) return;
     deps.current.setSources((l) => l.map((s) => (s.kind === 'port' && n.has(s.id) && n.get(s.id) !== s.name ? { ...s, name: n.get(s.id)! } : s)));
   }, [list, sources]);
+  // W2 (D660): a port renamed after it opened (its profile's name, " · 2") writes the new name in {port} from then on
+  useEffect(() => {
+    const c = deps.current.clientRef.current;
+    for (const id of [...sent.current.keys()]) {
+      const s = sources.find((x) => x.id === id);
+      if (s && c && s.name !== sent.current.get(id)) {
+        sent.current.set(id, s.name);
+        c.setOptions(id, { name: s.name });
+      }
+    }
+  }, [sources]);
 
   // D27/D57: each profile keeps how many of its ports are open (plus those missing at the reload), without an undo entry.
   useEffect(() => {
@@ -459,7 +475,8 @@ export function usePorts(d: PortsDeps) {
           D.begin({ id, name, kind: 'port', usb: { vendorId: p.ids.usbVendorId, productId: p.ids.usbProductId }, settings: settingsLabel(spec.settings as LineSettings) });
           D.setMirrors((m) => ({ ...m, [id]: c.mirror(id) }));
           markOpened(id, { settings: spec.settings as LineSettings, rest: restKey(p), touch: false });
-          return { id, spec, sameAs: sameAsKey(p), options: D.options() };
+          sent.current.set(id, name);
+          return { id, spec, sameAs: sameAsKey(p), options: { ...D.options(), name } };
         });
         const w = waits.begin({ kind: 'open', name: items.length === 1 ? mod.portLabel(entries[0].ids, entries[0].name) : D.t('serial.port.reopening', { n: items.length }) });
         let kinds: string[];

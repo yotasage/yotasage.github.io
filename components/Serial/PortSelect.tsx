@@ -2,6 +2,7 @@
 // and Inspector › Tile, so a logger or a tile chooses its port the same way, before or after it opens.
 import type { PortChoice, PortGroup } from '../../lib/serial/page/portChoices';
 import type { TFunc } from '../../lib/ui/i18n';
+import { deviceShort, simPortName } from '../../lib/serial/simPorts';
 
 const GROUPS: readonly PortGroup[] = ['other', 'open', 'kept', 'example'];
 
@@ -24,7 +25,7 @@ export default function PortSelect({ t, choices, value, onChange, autoFocus, tes
         const list = choices.filter((c) => c.group === g);
         return list.length === 0 ? null : (
           <optgroup key={g} label={g === 'other' && otherLabel ? otherLabel : t(`serialLoggers.ed.portGroup.${g}`)}>
-            {list.map((c) => <option key={c.key} value={c.key}>{c.key.startsWith('device:') ? t(`serial.dev.${c.key.slice(7)}`) : c.name}</option>)}
+            {list.map((c) => <option key={c.key} value={c.key}>{c.key.startsWith('device:') ? `${simPortName(c.key.slice(7))} · ${deviceShort(t, c.key.slice(7))}` : c.name}</option>)}
           </optgroup>
         );
       })}

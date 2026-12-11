@@ -6,6 +6,7 @@ import { useLayoutEffect, type CSSProperties } from 'react';
 import type { LoggerEntry } from '../../lib/serial/page/loggers';
 import type { StripTileSpec as TileSpec } from '../../lib/serial/page/tiles';
 import type { TFunc } from '../../lib/ui/i18n';
+import { shownPort } from '../../lib/serial/simPorts';
 import css from '../../styles/SerialValues.module.css';
 import type { Values } from './useValues';
 
@@ -22,7 +23,7 @@ function Tile({ t, v, tile, colour, folded, shown }: { t: TFunc; v: Values; tile
       className={css.tile}
       style={style}
       aria-pressed={v.selected === tile.id}
-      title={tile.kind === 'value' ? t('serialValues.tileOf', { name, port: tile.portName || tile.port, value: tile.value }) : t('serialValues.tileTitle', { name })}
+      title={tile.kind === 'value' ? t('serialValues.tileOf', { name, port: shownPort(tile.port, tile.portName), value: tile.value }) : t('serialValues.tileTitle', { name })}
       onClick={() => v.select(v.selected === tile.id && shown ? null : tile.id)}
       data-testid="serial-tile"
       data-id={tile.id}

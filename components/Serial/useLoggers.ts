@@ -18,6 +18,7 @@ import type { UndoHistory } from '../../lib/serial/page/undo';
 import type { Settings, SettingsHub } from '../../lib/serial/settings';
 import type { LoggerInfo } from '../../lib/serial/worker/protocol';
 import type { TFunc } from '../../lib/ui/i18n';
+import { shownPort } from '../../lib/serial/simPorts';
 import { CURATED_SWATCHES } from '../../lib/ui/swatches';
 import type { WaitHandle } from '../../lib/waits/registry';
 import type { SourceEntry, ValuePick } from './types';
@@ -495,7 +496,7 @@ export function useLoggers(d: LoggersDeps) {
       const at = base.find((x) => x.id === e.id);
       const { history: _h, ...rest } = e;
       const saved: LoggerEntry = { ...(moved ? rest : e), on: at?.on ?? e.on };
-      done(saved, base.map((x) => (x.id === e.id ? saved : x)), tRef.current(moved ? 'serialLoggers.undo.move' : 'serialLoggers.undo.edit', { name, port: e.portName }));
+      done(saved, base.map((x) => (x.id === e.id ? saved : x)), tRef.current(moved ? 'serialLoggers.undo.move' : 'serialLoggers.undo.edit', { name, port: shownPort(e.port, e.portName) }));
     }
     return true;
   }, [canSave, draft, history, hub]);
@@ -550,7 +551,7 @@ export function useLoggers(d: LoggersDeps) {
       return null;
     }
     const e = recordEntry(all, port, nextColour(all, PALETTE), withShown);
-    commit([...all, e], tRef.current(withShown ? 'serialLoggers.undo.recordShown' : 'serialLoggers.undo.record', { name: e.spec.name, port: port.name }));
+    commit([...all, e], tRef.current(withShown ? 'serialLoggers.undo.recordShown' : 'serialLoggers.undo.record', { name: e.spec.name, port: shownPort(port.key, port.name) }));
     openDraft(e, false);
     return e.id;
   }, [active, commit, isFile, openDraft, portOf]);

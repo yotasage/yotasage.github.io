@@ -3,7 +3,7 @@ import type { DeviceId } from '../../lib/serial/devices';
 
 export interface SourceEntry {
   id: string;
-  /** The name shown (a simulated device's name in the page's language, or the port's label). */
+  /** The name shown (a simulated device's port name, SCOMn, W2; or the port's label). */
   name: string;
   kind: 'device' | 'port' | 'file';
   device?: DeviceId;

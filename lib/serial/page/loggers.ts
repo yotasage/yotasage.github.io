@@ -10,6 +10,7 @@ import type { RegexCaptureSpec } from '../logger/capture';
 import type { LegacyLoggerSpec, LoggerSpec } from '../logger/logger';
 import type { RuleSuggestion } from '../logger/suggest';
 import { checkLoggerSpec, MAX_LOGGER_NAME, MAX_LOGGERS } from './loggerCheck';
+import { shownPort } from '../simPorts';
 
 export const LOGGERS_KEY = 'serial.loggers';
 
@@ -189,7 +190,7 @@ export function moveLogger(list: readonly LoggerEntry[], id: string, port: PortR
 
 /** The port an "on" logger waits for (its name, else its key), or null when its port is open or it is off (D153). */
 export function waitingFor(e: LoggerEntry, sourceOf: (port: string) => string | null): string | null {
-  return e.on && !sourceOf(e.port) ? e.portName || e.port : null;
+  return e.on && !sourceOf(e.port) ? shownPort(e.port, e.portName) : null;
 }
 
 /** The spec the worker gets: the entry's, listening to `source` only. */

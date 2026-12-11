@@ -15,6 +15,7 @@ import type { LoggerEntry } from '../../lib/serial/page/loggers';
 import { defaultChoice, portChoices } from '../../lib/serial/page/portChoices';
 import PortSelect from './PortSelect';
 import type { TFunc } from '../../lib/ui/i18n';
+import { simPortName } from '../../lib/serial/simPorts';
 import ColorSwatchPicker from '../UI/ColorSwatchPicker';
 import '../../lib/ui/i18nRegister/serialLoggerEd';
 import ins from '../../styles/PlotterInspector.module.css';
@@ -125,7 +126,7 @@ export default function LoggerEditor({ t, lo, open, pin, captures, openCapture }
   const close = lo.closeEditor;
   // U2b (R14, R15, D395): the Port field's ports; a logger made with no port shown takes the first (D397)
   const de = draft?.entry;
-  const choices = de ? portChoices(lo.sources, lo.profiles, DEVICE_IDS, (id) => t(`serial.dev.${id}`), de.port ? { key: de.port, name: de.portName } : undefined) : [];
+  const choices = de ? portChoices(lo.sources, lo.profiles, DEVICE_IDS, simPortName, de.port ? { key: de.port, name: de.portName } : undefined) : [];
   const first = de && de.port === '' ? defaultChoice(choices) : null;
   useEffect(() => {
     if (first) lo.setDraft((x) => (x.port === '' ? { ...x, port: first.key, portName: first.name } : x));

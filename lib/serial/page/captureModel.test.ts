@@ -289,6 +289,6 @@ test('port tiles: checked in either form, made, moved, waiting', () => {
   const moved = moveTile([made], 't4', LAB_PORT);
   assert.equal(moved?.[0].kind === 'value' && moved[0].port, LAB_PORT.key);
   assert.equal(moveTile([made], 't4', W_PORT), null);
-  assert.equal(tileWaitsFor(made, () => null), W_PORT.name);
+  assert.equal(tileWaitsFor(made, () => null), 'SCOM2', 'a simulated port by its port name (W2)');
   assert.equal(tileWaitsFor(made, () => 'dev-weather'), null);
 });

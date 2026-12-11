@@ -45,6 +45,7 @@ import { v3aPerf, v3aPhone, v3aValues } from './ui-v3a.mjs';
 import { v3bPhone, v3bValues } from './ui-v3b.mjs';
 import { v6aGuide, v6aPhone } from './ui-v6a.mjs';
 import { w1Phone, w1Select, w1Values } from './ui-w1.mjs';
+import { w2Connect, w2Loggers } from './ui-w2.mjs';
 
 /** S6c2: an area's own run, then the review fixes' rows that belong to it (ui-shellfix.mjs; U1a's in ui-u1a.mjs, U1b's in ui-u1b.mjs). */
 const also = (run, ...more) => async (...a) => {
@@ -70,6 +71,9 @@ const only = process.env.UI_ONLY ? process.env.UI_ONLY.split(',') : Object.keys(
 /** W3 (R43): several logs selected and deleted at once, rows in areas logs and phone (ui-w3.mjs). */
 AREAS.logs = also(AREAS.logs, w3Logs);
 AREAS.phone = also(AREAS.phone, w3Phone);
+/** W2 (R37): simulated ports named like real ones (SCOM1) and {port} in a logger's template (ui-w2.mjs). */
+AREAS.connect = also(AREAS.connect, w2Connect);
+AREAS.loggers = also(AREAS.loggers, w2Loggers);
 
 /** Raw colours (hex, rgb(), hsl(), named-free) outside the token file. */
 function tokenProblems() {

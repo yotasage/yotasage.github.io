@@ -62,10 +62,10 @@ export async function v2aValues(browser, base, bundle) {
       await page.selectOption('[data-testid=serial-ti-port]', LAB_KEY);
       await page.selectOption('[data-testid=serial-ti-pick]', 'temp');
       const t = (await hubParts(page)).tiles.find((x) => x.id === id);
-      const waits = await waitFor(page, async () => /Waits for Lab board/.test((await note(page, id)) ?? ''), 4000);
+      const waits = await waitFor(page, async () => /Waits for SCOM1/.test((await note(page, id)) ?? ''), 4000);
       const insWaits = await page.textContent('[data-testid=serial-ti-waits]').catch(() => null);
-      record(G, 'V2a: "+ Tile" makes a tile without a logger; set to the lab board (not open) and temp it says "Waits for Lab board" in the tile and the Inspector',
-        made.length === 1 && !!t && t.port === LAB_KEY && t.value === 'temp' && !!waits && /Waits for Lab board/.test(insWaits ?? '') && (await hubParts(page)).loggers.length === 0,
+      record(G, 'V2a: "+ Tile" makes a tile without a logger; set to the lab board (not open) and temp it says "Waits for SCOM1" in the tile and the Inspector',
+        made.length === 1 && !!t && t.port === LAB_KEY && t.value === 'temp' && !!waits && /Waits for SCOM1/.test(insWaits ?? '') && (await hubParts(page)).loggers.length === 0,
         `tiles ${JSON.stringify((await hubParts(page)).tiles.map((x) => `${x.port}|${x.value}`))}; note "${await note(page, id)}"; Inspector "${insWaits}"; before "${h0}"`);
 
       // moving is one undo entry: undo puts the tile back on the weather station, redo moves it again
@@ -85,7 +85,7 @@ export async function v2aValues(browser, base, bundle) {
       await page.evaluate(() => window.__serialReading.history.undo());
       const back = (await hubParts(page)).tiles.find((x) => x.id === id);
       record(G, 'V2a: moving a tile to another port is one undo entry ("Moved the tile … to …"), and so is its value',
-        /^Moved the tile temp to Lab board/.test(moveLabel ?? '') && undone.r === `${W_KEY}|temp` && undone.again === `${LAB_KEY}|temp` && /^The tile rate shows rate$/.test(valueLabel ?? '') && back?.value === 'temp' && back?.label === 'temp',
+        /^Moved the tile temp to SCOM1/.test(moveLabel ?? '') && undone.r === `${W_KEY}|temp` && undone.again === `${LAB_KEY}|temp` && /^The tile rate shows rate$/.test(valueLabel ?? '') && back?.value === 'temp' && back?.label === 'temp',
         `"${moveLabel}"; undo → ${undone.r}, redo → ${undone.again}; "${valueLabel}", undone → ${back?.value} (${back?.label})`);
 
       await openDevice(page, 'lab-board');

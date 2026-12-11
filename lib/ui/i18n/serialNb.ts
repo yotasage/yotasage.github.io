@@ -56,6 +56,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serial.start.close': 'Tilbake til terminalen',
 
   'serial.dev.lab-board': 'Laboratoriekort med temperaturføler',
+  'serial.dev.lab-board.short': 'Laboratoriekort',
   'serial.dev.lab-board.blurb': 'En hjelpetekst ved tilkobling, så en statuslinje hvert sekund med en føler som varmes opp; svarer på kommandoer.',
   'serial.dev.weather-station': 'Værstasjon',
   'serial.dev.weather-station.blurb': 'Temperatur, fuktighet og trykk hvert 2. sekund, med langsomme endringer.',
