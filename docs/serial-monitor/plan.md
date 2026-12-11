@@ -5,7 +5,7 @@
 | Page | `/serial-monitor/main` (`pages/serial-monitor/main.tsx`), with its card on the main page (S5d2) |
 | Branch | `serial-monitor`, from `main` at `b2d0858` (2026-12-09), checked out in its own folder `E:\repos\yotasage-serial` (a git worktree), so it runs beside the INL & DNL analyser's work in `E:\repos\yotasage.github.io`. One commit per step, explicit paths, no push |
 | Written | 2026-12-09 by the coordinator (Claude Code, Opus 5.5) after a planning session with the owner (questions Q1–Q12, all answered the same day), a read of the owner's Pico 2 firmware and a 6 s read-only capture of the Pico 2 on COM11 ([test-files.md](test-files.md)). Modelled on `docs/inl-dnl/` and `docs/plotter/` |
-| Status | Phase 1 done 2026-12-10 (S0–S6; "State at the end of phase 1" below). The owner’s first feedback (R13–R22) is built in steps U1a–U4b, done 2026-12-10 ([feedback-1.md](feedback-1.md)). Next: phase 2. Every step is in "Phases and status"; details in [milestones.md](milestones.md) |
+| Status | Phase 1 done 2026-12-10 (S0–S6; "State at the end of phase 1" below). The owner’s first feedback (R13–R22) is built in steps U1a–U4b, done 2026-12-10 ([feedback-1.md](feedback-1.md)). The owner’s second feedback (R23–R32: the capture builder, captures shared by tiles and loggers, the logged row) is built in steps V0–V6 ([feedback-2.md](feedback-2.md)) before phase 2. Every step is in "Phases and status"; details in [milestones.md](milestones.md) |
 
 **How to read this set.** What the owner asked for is a requirement (R1–R12). A decision is **Approved** (the owner
 said so), **Chosen** (the coordinator chose the recommended option so the work does not stop; the owner may overrule
@@ -20,7 +20,8 @@ it) or **Proposed** (waits for a step's research; none left after S0); all are i
 | [decisions-build-2.md](decisions-build-2.md) | Decisions made while building (D100–D164) |
 | [decisions-build-3.md](decisions-build-3.md) | Decisions made while building (D165–D309) |
 | [decisions-build-4.md](decisions-build-4.md) | Decisions made while building (D310–D345) |
-| [decisions-build-5.md](decisions-build-5.md) | Decisions made while building (D346 on: the steps U1a–U4b) |
+| [decisions-build-5.md](decisions-build-5.md) | Decisions made while building (D346–D490: the steps U1a–U4b) |
+| [decisions-build-6.md](decisions-build-6.md) | Decisions made while building (D500 on: the steps V0–V6) |
 | [architecture.md](architecture.md) | Sources, the worker pipeline, the line store, loggers and storage, the device contract |
 | [ux.md](ux.md) | The flow, the first minute, interaction rules, words |
 | [design.md](design.md) | The studio shell applied to this tool |
@@ -33,6 +34,7 @@ it) or **Proposed** (waits for a step's research; none left after S0); all are i
 | [modules.md](modules.md) | The module map: engine, worker, harness; the page in [modules-page.md](modules-page.md) |
 | [howto.md](howto.md) | For visitors: the first minute, ports, logging, values, sessions |
 | [feedback-1.md](feedback-1.md) | The owner’s first feedback after trying phase 1 (R13–R22) and the steps U1–U4 that build it |
+| [feedback-2.md](feedback-2.md) | The owner’s second feedback (R23–R29): the sidebar toggle, a capture builder without regex, values shared by tiles and loggers, the logged row; steps V0–V6 with their status |
 
 ## Goal
 
@@ -205,3 +207,4 @@ Phase 1 is the smallest version the owner can use every day; the owner tries it 
 | T4 | Send to plotter (with a receiver added to the plotter); Send to INL & DNL (code log and auxiliary log), after `inl-dnl` is merged | — |
 | T5 | Python devices (Pyodide from the Python playground, JSPI or the async device API) and replay of a saved log as a device | — |
 | **Later** (bonus, R12) | Hex and mixed view, hex send, binary framing (COBS, SLIP, length-prefixed), decoders (NMEA fields, Modbus); software flow control (XON/XOFF); Bluetooth serial ports; Android (WebUSB polyfill, or Web Serial on Android 17) | — |
+| V | The owner’s second feedback: the right sidebar toggle in the toolbar (V0), captures as steps (V1a), captures shared by tiles and loggers (V1b, V2), the builder in Inspector › Capture and the Captures view (V3), the logged row (V4), examples (V5), the Guide’s figures and the whole harness (V6) ([feedback-2.md](feedback-2.md)) | In progress from 2026-12-11 |
