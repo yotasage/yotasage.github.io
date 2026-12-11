@@ -36,4 +36,5 @@ plan.md ("State after the second feedback"), feedback-2.md, decisions-build-6.md
 docs/agent-workflow.md. Branch `serial-monitor` in the worktree `E:\repos\yotasage-serial` (equal to `main` at
 04024c50 plus this file), harness `next start` on 3050, dev 3051. The owner's standing orders from 2026-12-11: do not
 stop for small questions (decide, record, list for the owner), commit after each step, merge to `main` and push when
-done in agreement with the other coordinators (FFT, INL & DNL) working on `main` the same day.
+done. The FFT and INL & DNL sessions were closed on 2026-12-11 and no longer work on `main` (owner), so no merge
+order needs agreeing.
