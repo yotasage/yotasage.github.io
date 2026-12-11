@@ -38,3 +38,23 @@ docs/agent-workflow.md. Branch `serial-monitor` in the worktree `E:\repos\yotasa
 stop for small questions (decide, record, list for the owner), commit after each step, merge to `main` and push when
 done. The FFT and INL & DNL sessions were closed on 2026-12-11 and no longer work on `main` (owner), so no merge
 order needs agreeing.
+
+## Steps (planned by the new coordinator, 2026-12-11)
+
+Decisions from D650 in a new [decisions-build-8.md](decisions-build-8.md) (decisions-build-7.md keeps D580–D641);
+each step has its own range. Backlog from BL635. Notes in `notes-W<n>.md`.
+
+| Step | What | Done when | Decisions | Status |
+|---|---|---|---|---|
+| W1 | R33 selection and find colours, R34 tiles grow to fit, R35 the compact Captures section, R36 units in square brackets everywhere (CSV headers too) | Selection contrast measured ≥ 3:1 against the terminal's background in Light and Dark; a `25000000` tile fits at 1440 and 390 px; the Monitor's section lists names only, the Captures view unchanged; no `name (unit)` left (grep), new CSV headers `temp [°C]` | D650–D659 | — |
+| W2 | R37 simulated ports named like real ones (`SCOM7`), in the Ports list, status line, Logs and `{port}` | A logger template with `{port}` on the lab board writes its SCOM name; old sessions and links open as before | D660–D669 | — |
+| W3 | R43 several logs selected and deleted at once | Shift/Ctrl-click and checkboxes select; one question names the count; logs being written are left out as today; one action | D670–D679 | — |
+| W4r | Research for R41: the FFT and INL & DNL meter look (module maps, the parts to import), a design for tiles as meters | notes-W4r.md under ~10k tokens | — | — |
+| W5 | R38 a logger's own header per value, R39 a tile's own name that follows a rename when empty, R40 "a capture belongs to no port" said where the owner looks | Both found from the place the owner looks first (screens checked); CSV, JSON and template use the header | D690–D699 | — |
+| W6 | R42 the Start button gone; the terminal view closes (×) to the start page; how it comes back; phone; keys | Closing keeps ports and loggers running; the terminal returns from the start page and the Monitor tab; 390 px | D700–D709 | — |
+| W4 | R41 the meter view for tiles, from W4r | A per-strip choice with undo, kept in the session; Light, Dark, HC, 390 px | D680–D689 | — |
+| W7 | The Guide, howto.md, the status note for W1–W6; the whole harness (verify, check, ui, perf, Node 22); "State after the third feedback"; merge to main and push | All pass as after V6b | D710–D719 | — |
+
+Order: W1, W2 and W3 side by side (different files; W1 owns the shared docs while they run, W2 and W3 leave their
+decision rows and module-map lines under "For the coordinator to merge" in their notes); then W5 and W6 side by side
+with W4r reading; then W4; then W7.
