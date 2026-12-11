@@ -9,6 +9,8 @@ import { LineStore, GAP, NOTE, SENT } from '../store';
 import { LineSplitter } from '../lines';
 import { LoggerSet, type Logger } from '../logger/logger';
 import { DeviceTimeRule } from '../logger/capture';
+// V1a (D532): the captures' modifiers run here, in the worker (registered with capture.ts when this loads).
+import '../logger/mods';
 import type { LogSink } from '../logger/sink';
 import { Journal, type Dest, type JournalEntry } from '../logger/journal';
 import { DiskCopy } from '../logger/copy';

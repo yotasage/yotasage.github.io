@@ -4,9 +4,28 @@
 // lines of comma, space or tab separated numbers and the Arduino plotter's `name:value` pairs (also `name=value`)
 // without a regex (D26). Each `exec` fills reused arrays: the text of each column as it was on the line (so a CSV
 // keeps `31.20` as sent) and its number (NaN when it is not one). A logger holds a list of captures (U2a, R19, D360):
-// one is used as it is; several are joined by CaptureList, whose row is made by a line any of them matches.
+// one is used as it is; several are joined by CaptureList, whose row is made by a line any of them matches. V1a
+// (D521, D522, D532): a column may have a `read` (hex, binary, h:mm:ss) and modifiers, run after the match by
+// mods.ts when it is loaded (`registerMods`); a capture with none is the same as before.
 
 export type ColumnType = 'auto' | 'number' | 'text';
+
+/** V1a (R25, D521): a modifier on a captured value, run in order after the match by mods.ts (`modValue`). */
+export type ValueMod =
+  | { kind: 'lower' }
+  | { kind: 'upper' }
+  | { kind: 'trim' }
+  /** Every occurrence of `find` (plain text, case as typed) becomes `with`. */
+  | { kind: 'replace'; find: string; with: string }
+  /** number × factor ÷ div + offset. */
+  | { kind: 'scale'; factor: number; div?: number; offset?: number }
+  /** A text equal to one of the words (case and spaces around ignored) becomes its number: `ON` → 1. */
+  | { kind: 'words'; words: readonly { text: string; value: number }[] }
+  /** The number rounded to `places` decimals, written with exactly that many. */
+  | { kind: 'decimals'; places: number };
+
+/** V1a (D522): how a column's number is read from its text: hex (`0x` optional), binary (`0b` optional), h:mm:ss in seconds. */
+export type NumberRead = 'hex' | 'binary' | 'hms';
 
 export interface ColumnSpec {
   name: string;
@@ -15,6 +34,10 @@ export interface ColumnSpec {
   /** `auto` (default): a number when the text is one; `text`: never read as a number. */
   type?: ColumnType;
   unit?: string;
+  /** V1a: how the number is read (default: a decimal or `0x` hex number, `toNumber`). */
+  read?: NumberRead;
+  /** V1a: modifiers run on the value after the match, in order. */
+  mods?: readonly ValueMod[];
 }
 
 export type DeviceTimeFormat = 'seconds' | 'ms' | 'hms';
@@ -32,6 +55,8 @@ export interface ValuesCaptureSpec {
   kind: 'values';
   /** Column names: labels, or `v1`, `v2`… for unlabelled values by position; default: those of the first line. */
   names?: readonly string[];
+  /** V1a: modifiers of the values named. */
+  mods?: readonly { name: string; mods: readonly ValueMod[] }[];
 }
 
 export type CaptureSpec = RegexCaptureSpec | ValuesCaptureSpec;
@@ -292,7 +317,19 @@ class ValuesCapture implements Capture {
 
 /** One capture; `keep` (the logger's "Keep the last value", D362): a column the line gives no value keeps its last. */
 export function createCapture(spec: CaptureSpec, keep = false): Capture {
-  return spec.kind === 'regex' ? new RegexCapture(spec, keep) : new ValuesCapture(spec, keep);
+  const c = spec.kind === 'regex' ? new RegexCapture(spec, keep) : new ValuesCapture(spec, keep);
+  return modsRunner === null ? c : modsRunner(spec, c);
+}
+
+/**
+ * V1a (D521, D532): modifiers and reads are run by mods.ts, which registers itself here when it loads (the worker's
+ * core and the capture builder import it), so the page's first load does not carry them. Where it is not loaded a
+ * capture gives its values as the line has them; a capture with none is the same object as before.
+ */
+export type ModsRunner = (spec: CaptureSpec, capture: Capture) => Capture;
+let modsRunner: ModsRunner | null = null;
+export function registerMods(run: ModsRunner): void {
+  modsRunner = run;
 }
 
 /**

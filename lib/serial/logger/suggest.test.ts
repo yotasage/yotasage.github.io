@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 import { deviceById } from '../devices/index';
 import { simulate } from '../devices/simulate';
-import { suggestRule, suggestValues, unitOf } from './suggest';
+import { suggestRule, suggestSteps, suggestValues, unitOf, type StepsSuggestion } from './suggest';
+import { compilePattern } from './stepsCompile';
 import { BASE, csvRows, Rig } from './testkit';
 
 const LAB = 'Internal, 25000000 samples/s, sine 1000.000 Hz (25000 samples), clock locked, T1 31.25 C';
@@ -95,4 +96,39 @@ test('suggest: lines of values are recognised, other lines are not', () => {
   assert.deepEqual(suggestValues(['1 2 3', '4 5 6', '', 'starting']), { names: ['v1', 'v2', 'v3'], labelled: false, lines: 2 });
   assert.equal(suggestValues([LAB, LAB, '1 2']), null);
   assert.equal(suggestValues([]), null);
+});
+
+test("suggest: steps from a clicked value on the simulated devices' lines (V1a, D527)", async () => {
+  const lab = suggestSteps(LAB, LAB.indexOf('31.25'), LAB.indexOf('31.25') + 5);
+  assert.deepEqual(lab, { steps: [{ kind: 'between', text: 'T1 ', until: ' C' }, { kind: 'read', as: 'number' }], name: 'temp', unit: '°C', value: '31.25', start: LAB.indexOf('31.25'), end: LAB.indexOf('31.25') + 5 });
+  const at = (line: string, v: string, from = 0): StepsSuggestion | null => suggestSteps(line, line.indexOf(v, from), line.indexOf(v, from) + v.length);
+  assert.deepEqual(at(LAB, '1000.000')?.steps, [{ kind: 'between', text: 'sine ', until: ' Hz' }, { kind: 'read', as: 'number' }]);
+  assert.deepEqual(at(LAB, '25000000')?.steps, [{ kind: 'number', n: 1 }]);
+  assert.deepEqual([at(LAB, 'locked')?.steps, at(LAB, 'locked')?.name], [[{ kind: 'wordAfter', text: 'clock' }], 'clock']);
+  const w = 'temp=21.4,hum=48.2,press=1013.2';
+  assert.deepEqual([at(w, '48.2')?.steps, at(w, '48.2')?.name], [[{ kind: 'wordAfter', text: 'hum=' }, { kind: 'read', as: 'number' }], 'hum']);
+  const gga = '$GPGGA,123519.00,4807.0380,N,01131.0000,E,1,08,0.9,545.4,M,18.5,M,,*47';
+  assert.deepEqual(at(gga, '4807.0380')?.steps, [{ kind: 'startsWith', text: '$GPGGA,' }, { kind: 'field', n: 3, sep: ',' }, { kind: 'read', as: 'number' }]);
+  assert.deepEqual(at(gga, '08')?.steps, [{ kind: 'startsWith', text: '$GPGGA,' }, { kind: 'field', n: 8, sep: ',' }, { kind: 'read', as: 'number' }]);
+  assert.deepEqual(at('reg 0x1F ok', '0x1F')?.steps, [{ kind: 'wordAfter', text: 'reg' }, { kind: 'read', as: 'hex' }]);
+  assert.deepEqual(at('x 1.5e-3 y', '1.5e-3')?.steps, [{ kind: 'wordAfter', text: 'x' }, { kind: 'read', as: 'number', exponent: true }]);
+  assert.equal(suggestSteps(LAB, 9, 10), null, 'only a comma and a space selected');
+  // Every value on every line the three devices print in a minute gets steps that find it, compiled the same.
+  for (const id of ['lab-board', 'weather-station', 'gps-receiver']) {
+    const dev = deviceById(id) as NonNullable<ReturnType<typeof deviceById>>;
+    const sim = await simulate(dev.program, { seconds: 60, seed: dev.seed, lineEnd: dev.lineEnd });
+    const lines = [...new Set(sim.text.split(/\r?\n/).filter((l) => l !== ''))].slice(0, 80);
+    let n = 0;
+    for (const line of lines) {
+      for (const m of line.matchAll(/[^\s,;|*()]+/g)) {
+        const s = suggestSteps(line, m.index, m.index + 1);
+        if (s === null) continue;
+        n++;
+        const c = { steps: s.steps, name: s.name };
+        const r = new RegExp(compilePattern(c), 'd').exec(line) as (RegExpExecArray & { indices: { groups: Record<string, [number, number]> } }) | null;
+        assert.deepEqual(r?.indices.groups[s.name], [s.start, s.end], `${id}: ${JSON.stringify(s.steps)} on ${line}`);
+      }
+    }
+    assert.ok(n > 40, `${id}: ${n} values`);
+  }
 });
