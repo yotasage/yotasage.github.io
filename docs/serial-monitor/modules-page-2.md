@@ -128,3 +128,25 @@ Decisions D600–D609 in [decisions-build-7.md](decisions-build-7.md); notes in 
 - Harness: `ui-w6.mjs` (areas start and phone); `ui-u1a.mjs`'s Start rows now use the ×; every other press of
   `serial-start-button` (ui-start, ui-offline, ui-u2b, ui-v2a, ui-v2b, ui-v3a, ui-v3b, ui-v4, ui-w1, ui-w2) presses
   `serial-term-close`.
+
+## Port names of simulated devices (W2)
+
+Decisions D660–D664; notes in [notes-W2.md](notes-W2.md). The lib lines are here because modules.md is near its 36 kB line.
+
+- [simPorts.ts](../../lib/serial/simPorts.ts) (1 kB, W2): `SIM_PORT_NUMBERS`, `simPortName(device)` (`SCOM1`),
+  `shownPort(key, kept)`, `deviceShort(t, device)`; tests `simPorts.test.ts` (names, kept forms, `{port}`) and `page/simPortsOld.test.ts` (old forms).
+- logger.ts: `LoggerSet.sourceName(source, name)` (W2, D660); protocol.ts: `SourceOptions.name`; core.ts applies it.
+- `usePorts.ts` opens real ports with their name and sends renames (`sent`, D660);
+  `PortsPanel.tsx` row `serial-port-name` with `.devName` (D663); `PortSelect.tsx` lists examples as `SCOMn · short device name`.
+
+## Several logs at once (W3)
+
+Decisions D670–D677; notes in [notes-W3.md](notes-W3.md).
+
+- W3 (R43, D670–D677): `LogsView.tsx` gains the selection of several (`kept.sel`, `kept.anchor`; TreeRow's `check`
+  and `onCheck`; the checkbox `serial-log-check` / `serial-logtree-check` with `data-state`; the section's
+  `data-multi`; the question's `data-n` and `serial-logdel-writing`); `LogSelection.tsx` (the panel or the phone's bar
+  `serial-logsel` with `serial-logsel-count`, `-size`, `-writing`, `-busy`, `-delete`, `-download`, `-save`, `-clear`).
+- lib `page/logPick.ts` (`shownFiles`, `pickRange`, `pickToggle`, `groupFiles`, `groupState`, `pickGroup`, `pickPlan`,
+  `PickPlan`, `pickKeep`, `afterRemoveAll`, `KEPT_ONLY`; test `logPick.test.ts`).
+- Harness `ui-w3.mjs` (`w3Logs` in area logs, `w3Phone` in area phone; joined to the areas after `AREAS` in ui.mjs).
