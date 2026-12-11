@@ -259,4 +259,11 @@ export const en = {
   'serialCapture.b.undo.add': 'Added the capture {name}',
   'serialCapture.b.undo.change': 'Changed the capture {name}',
   'serialCapture.b.undo.edit': 'Made the capture {name} a regular expression',
+  'serialCapture.v.intro': 'A capture reads a value from the lines of a port, such as a temperature, for tiles and loggers. Choose one in the list, press + for a new one, or start from an example.',
+  'serialCapture.v.lines': 'The port\'s last lines and what each gives',
+  'serialCapture.v.lineTitle': 'Use this line as the sample',
+  'serialCapture.v.noValue': 'no value',
+  'serialCapture.v.back': 'Captures',
+  'serialCapture.v.backTitle': 'Back to the list of captures',
+  'serialCapture.v.none': 'No capture open',
 };

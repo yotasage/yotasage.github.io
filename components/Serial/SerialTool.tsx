@@ -12,7 +12,7 @@ import SendBar from './SendBar';
 import { useReading, type Reading } from './useReading';
 import { waits } from './waits';
 import { useI18n } from '../../lib/ui/i18n';
-import { FilterBar, FindBar, KeyMap, LogsView, MacroRow, LoggerEditor, MacroEditor, PortInspector, CaptureBuilder, RulesInspector, SerialViewPanel, SessionReview, TileInspector } from './lazy';
+import { CapturesView, FilterBar, FindBar, KeyMap, LogsView, MacroRow, LoggerEditor, MacroEditor, PortInspector, CaptureBuilder, RulesInspector, SerialViewPanel, SessionReview, TileInspector } from './lazy';
 import { useKeyMap } from './useKeyMap';
 import PortsPanel from './PortsPanel';
 import { usePorts } from './usePorts';
@@ -134,7 +134,8 @@ export default function SerialTool() {
   // Values open a capture (null: a new one) in Inspector › Capture. V3a (D584): the builder's state is useCaptureEdit's,
   // every opening selects the Capture tab; a value pick is "Capture this value" (D581). The harness reads the last ask.
   const openCaptureTab = useCallback(() => {
-    layoutRef.current.setOpen('right', true);
+    // V3b (D590): in the Captures view the builder is there; the Monitor's Inspector only keeps the tab chosen
+    if (layoutRef.current.view !== 'captures') layoutRef.current.setOpen('right', true);
     layoutRef.current.setRightTab('capture');
   }, []);
   const cap = useCaptureEdit(openCaptureTab);
@@ -391,12 +392,14 @@ export default function SerialTool() {
     if (!has && (shown || hadTab.current)) layoutRef.current.setRightTab(shown ?? 'port');
     hadTab.current = has;
   }, [tabs, shown, L.rightTab]);
+  // V3b (D503, D590): one builder over one draft, in Inspector › Capture or wide in the Captures view (mounted in one place at a time)
+  const capB = (wide?: boolean) => <CaptureBuilder t={t} ed={cap} hub={hub} settings={settings} history={rd.history} mirror={mirror} viewRef={viewRef} open={wide || L.rightOpen}
+    layout={wide ? 'wide' : 'side'} frame={!wide} onTile={values.select} onLogger={lo.edit} onGuide={() => L.setView('guide')} />;
   const rightPart = shown === 'colours' ? <RulesInspector rd={rd} open={L.rightOpen} />
     : shown === 'macro' && editingMacro ? <MacroEditor key={editingMacro.id} rd={rd} m={editingMacro} open={L.rightOpen} />
     : shown === 'tile' ? <TileInspector t={t} v={values} lo={lo} sources={names} open={L.rightOpen} openCapture={openCapture} />
     : shown === 'logger' ? <LoggerEditor t={t} lo={lo} open={L.rightOpen} captures={settings.captures.list} pin={(col) => <TilePin t={t} v={values} column={col} isNew={!!lo.draft?.isNew} />} openCapture={openCapture} />
-    : shown === 'capture' ? <CaptureBuilder t={t} ed={cap} hub={hub} settings={settings} history={rd.history} mirror={mirror} viewRef={viewRef} open={L.rightOpen}
-      onTile={values.select} onLogger={lo.edit} onGuide={() => L.setView('guide')} />
+    : shown === 'capture' ? (L.view === 'captures' ? null : capB())
     : shown === 'port' && named ? <PortInspector t={t} open={L.rightOpen} entry={named} state={states[named.id] ?? 'closed'} mirror={mirror} ports={ports} onClose={(id) => void closeSource(id)} />
     : null;
   // S6d2 (D320, D321): the key map on `?` (outside text fields and Type in terminal) and the title bar's Keys
@@ -429,7 +432,7 @@ export default function SerialTool() {
     <SerialShell
       t={t}
       layout={L}
-      view={L.view === 'logs' ? <LogsView t={t} lo={lo} onView={setWs} rd={rd} wrap={wrap} /> : L.view === 'guide' ? <SerialViewPanel t={t} view="guide" onKeys={keys.show} /> : null}
+      view={L.view === 'captures' ? <CapturesView t={t} ed={cap} count={settings.captures.list.length} rows={capRows} builder={capB(true)} onView={setWs} /> : L.view === 'logs' ? <LogsView t={t} lo={lo} onView={setWs} rd={rd} wrap={wrap} /> : L.view === 'guide' ? <SerialViewPanel t={t} view="guide" onKeys={keys.show} /> : null}
       titleBar={<><SerialTitleBar name={named?.name} start={{ shown: L.view === 'monitor' && startShown, onStart }} view={L.view} onView={setWs} keys={{ open: keys.open, onOpen: keys.show }} /><SerialNote />{keys.open && <KeyMap t={t} onClose={keys.close} />}</>}
       toolbar={
         <SerialToolbar

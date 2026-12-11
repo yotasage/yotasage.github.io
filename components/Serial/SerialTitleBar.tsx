@@ -20,7 +20,7 @@ const tabTestId = (id: SerialView) => ({ 'data-testid': `serial-ws-${id}` });
 /**
  * The studio's slim title bar (design.md "The shell", after PlotterTitleBar): skip link, home link, "Serial monitor"
  * and the session's name (the port in view), and the site's theme, language, command palette and settings controls in
- * the studio's style, and Keys (S6d2, D320: the key map, also on `?`). U1a: the tabs Monitor · Logs · Guide (R17, D346;
+ * the studio's style, and Keys (S6d2, D320: the key map, also on `?`). U1a: the tabs Monitor · Logs · Guide (R17, D346; V3b, R31: Captures after the Monitor;
  * the site's PillTabs, as the INL & DNL analyser's "Analyser · Theory"; `serial-ws-<id>`) and Start (R13, D354: the
  * start screen with Connect, the examples and Open a saved log; always there, pressed while the start screen shows).
  */
@@ -55,6 +55,7 @@ export default function SerialTitleBar({ name, start, view, onView, keys }: {
   const langLabel = locale === 'en' ? t('header.switchToNb') : t('header.switchToEn');
   const tabs: PillTabItem<SerialView>[] = [
     { id: 'monitor', label: t('serial.ws.monitor') },
+    { id: 'captures', label: t('serial.ws.captures') },
     { id: 'logs', label: t('serial.ws.logs') },
     { id: 'guide', label: t('serial.ws.guide') },
   ];

@@ -151,8 +151,9 @@ export async function u1aKeys(browser, base, bundle) {
       await page.keyboard.press(k);
       seq.push(`${k}:${(await selectedTab(page))?.slice(10)}/${await viewOf(page)}/${await page.evaluate(() => document.activeElement?.dataset.testid?.slice(10))}`);
     }
-    const want = ['ArrowRight:logs/logs/logs', 'End:guide/guide/guide', 'Home:monitor/monitor/monitor', 'ArrowLeft:guide/guide/guide', 'ArrowRight:monitor/monitor/monitor'];
-    record(G, 'the tabs: arrows, Home and End move the choice and the focus within Monitor · Logs · Guide', seq.join(' ') === want.join(' '), seq.join(' '));
+    // V3b (R31): Captures after the Monitor
+    const want = ['ArrowRight:captures/captures/captures', 'End:guide/guide/guide', 'Home:monitor/monitor/monitor', 'ArrowLeft:guide/guide/guide', 'ArrowRight:monitor/monitor/monitor'];
+    record(G, 'the tabs: arrows, Home and End move the choice and the focus within Monitor · Captures · Logs · Guide', seq.join(' ') === want.join(' '), seq.join(' '));
 
     // the Monitor kept across a switch: the same terminal node, its scroll, the port still reading
     await page.evaluate(() => {

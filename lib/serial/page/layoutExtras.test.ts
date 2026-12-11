@@ -20,6 +20,8 @@ test('the tab and the folds are kept and read back with the plotter fields uncha
   const g = withExtras(raw, { view: 'guide', folded: { ports: false, captures: true, loggers: true }, rightTab: 'colours' });
   assert.deepEqual(parseExtras(g), { view: 'guide', folded: { ports: false, captures: true, loggers: true }, rightTab: 'colours' });
   assert.equal(serializeLayout(parseLayout(g)), base);
+  // V3b (R31): the Captures view is a kept tab too
+  assert.equal(parseExtras(withExtras(g, { ...parseExtras(g), view: 'captures' })).view, 'captures');
 });
 
 // U1b (R16, D380–D383): the right sidebar's chosen tab is kept; the shown one falls back to the next with content.

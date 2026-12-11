@@ -74,7 +74,7 @@ function usersOf(c: ListCapture, tiles: readonly StripTileSpec[], loggers: reado
   };
 }
 
-export default function CaptureRows({ t, v, lo, hub, history, client, port, openCapture }: {
+export default function CaptureRows({ t, v, lo, hub, history, client, port, openCapture, selected, toMonitor, bodyId = 'serial-captures-body' }: {
   t: TFunc;
   v: Values;
   lo: Loggers;
@@ -84,6 +84,12 @@ export default function CaptureRows({ t, v, lo, hub, history, client, port, open
   /** The port shown (not a saved log), or null. */
   port: PortRef | null;
   openCapture: (id: string | null) => void;
+  /** V3b (D590): the capture open in the builder, marked (the Captures view adds it). */
+  selected?: string | null;
+  /** V3b: called before a "Used by" link selects its tile or opens its logger (the Captures view goes to the Monitor). */
+  toMonitor?: () => void;
+  /** The list's id (the Captures view has its own). */
+  bodyId?: string;
 }) {
   const captures = v.captures;
   const tiles = v.tiles.list;
@@ -159,14 +165,14 @@ export default function CaptureRows({ t, v, lo, hub, history, client, port, open
 
   return (
     <>
-      <ul className={`${lg.list} ${cl.list}`} id="serial-captures-body">
+      <ul className={`${lg.list} ${cl.list}`} id={bodyId}>
         {captures.map((c) => {
           const users = usersOf(c, tiles, lo.list);
           const name = nameOf(c);
           return (
-            <li key={c.id} className={cl.row} data-id={c.id} data-kind={c.kind} data-testid="serial-capture-row">
+            <li key={c.id} className={cl.row} data-id={c.id} data-kind={c.kind} data-selected={selected === c.id ? '' : undefined} data-testid="serial-capture-row">
               <div className={cl.head}>
-                <button type="button" className={`${lg.main} ${cl.main}`} onClick={() => openCapture(c.id)} title={t('serialCaps.openTitle', { name })} data-testid="serial-capture-open">
+                <button type="button" className={`${lg.main} ${cl.main}`} onClick={() => openCapture(c.id)} aria-current={selected === c.id ? 'true' : undefined} title={t('serialCaps.openTitle', { name })} data-testid="serial-capture-open">
                   <span className={cl.text} data-testid="serial-capture-text">{shortText(c, t)}</span>
                 </button>
                 <button type="button" className={`${s.railBtn} ${lg.x}`} onClick={() => ask(c)} aria-label={t('serialCaps.delete', { name })} title={t('serialCaps.delete', { name })} data-testid="serial-capture-delete">
@@ -209,7 +215,7 @@ export default function CaptureRows({ t, v, lo, hub, history, client, port, open
                     {users.tiles.map((x, i) => (
                       <Fragment key={x.id}>
                         {i > 0 ? ', ' : ''}
-                        <button type="button" className={lg.link} onClick={() => v.select(x.id)} title={t('serialCaps.tileTitle', { name: x.label || x.id })} data-testid="serial-capture-use" data-kind="tile" data-id={x.id}>
+                        <button type="button" className={lg.link} onClick={() => { toMonitor?.(); v.select(x.id); }} title={t('serialCaps.tileTitle', { name: x.label || x.id })} data-testid="serial-capture-use" data-kind="tile" data-id={x.id}>
                           {tileName(x)}
                         </button>
                       </Fragment>
@@ -217,7 +223,7 @@ export default function CaptureRows({ t, v, lo, hub, history, client, port, open
                     {users.loggers.map((e, i) => (
                       <Fragment key={e.id}>
                         {i > 0 || users.tiles.length > 0 ? ', ' : ''}
-                        <button type="button" className={lg.link} onClick={() => lo.edit(e.id)} title={t('serialCaps.loggerTitle', { name: e.spec.name })} data-testid="serial-capture-use" data-kind="logger" data-id={e.id}>
+                        <button type="button" className={lg.link} onClick={() => { toMonitor?.(); lo.edit(e.id); }} title={t('serialCaps.loggerTitle', { name: e.spec.name })} data-testid="serial-capture-use" data-kind="logger" data-id={e.id}>
                           {t('serialCaps.logger', { name: e.spec.name })}
                         </button>
                       </Fragment>

@@ -1,12 +1,13 @@
 // U1a (D346, D350): what the serial monitor keeps under `serial.layout` besides the plotter's panel sizes and open
-// states (lib/plotter/shellLayout.ts, whose reader keeps only its own fields): the title bar's chosen tab (Monitor, Logs
-// or Guide) and which left-column sections are folded (Ports, Captures since V2b, Loggers); U1b (R16, D383): the right sidebar's chosen tab.
+// states (lib/plotter/shellLayout.ts, whose reader keeps only its own fields): the title bar's chosen tab (Monitor,
+// Captures since V3b, Logs or Guide) and which left-column sections are folded (Ports, Captures since V2b, Loggers); U1b (R16, D383): the right sidebar's chosen tab.
 // All are layout, not undo entries. A missing or bad value is the default (Monitor, nothing folded, Port), so a layout
 // kept before reads as it did. Framework-free (Node tests in layoutExtras.test.ts).
 
-/** The title bar's tabs (R17): the Monitor (the terminal and its panels), the saved logs (U3) and the guide (U4). */
-export type SerialView = 'monitor' | 'logs' | 'guide';
-export const SERIAL_VIEWS: readonly SerialView[] = ['monitor', 'logs', 'guide'];
+/** The title bar's tabs (R17): the Monitor (the terminal and its panels), the captures with the builder wide (V3b, R31),
+ * the saved logs (U3) and the guide (U4). */
+export type SerialView = 'monitor' | 'captures' | 'logs' | 'guide';
+export const SERIAL_VIEWS: readonly SerialView[] = ['monitor', 'captures', 'logs', 'guide'];
 
 /** The right sidebar's tabs (R16, D380), in their order; each is shown only while it has something to show. V3a
  * (D584): Capture, the capture builder, after Tile. */

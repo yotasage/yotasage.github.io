@@ -29,6 +29,7 @@ import type RulesInspectorComponent from './RulesInspector';
 import type SessionReviewComponent from './SessionReview';
 import type SerialViewComponent from './SerialViews';
 import type LogsViewComponent from './LogsView';
+import type CapturesViewComponent from './CapturesView';
 import type TermMenuComponent from './TermMenu';
 import type TileInspectorComponent from './TileInspector';
 import type CaptureRowsComponent from './CaptureRows';
@@ -93,6 +94,9 @@ const loadView = () =>
 const loadLogs = () =>
   // @ts-expect-error TS2835, see above.
   import('./LogsView') as Promise<{ default: typeof LogsViewComponent }>;
+const loadCapView = () =>
+  // @ts-expect-error TS2835, see above.
+  import('./CapturesView') as Promise<{ default: typeof CapturesViewComponent }>;
 const loadMacroRow = () =>
   // @ts-expect-error TS2835, see above.
   import('./MacroRow') as Promise<{ default: typeof MacroRowComponent }>;
@@ -127,6 +131,8 @@ export const KeyMap = dynamic(loadKeys, { ssr: false, loading: () => <Loading pa
 export const SerialViewPanel = dynamic(loadView, { ssr: false, loading: () => <Loading part="view" /> }) as typeof SerialViewComponent;
 /** U3a (BL606): the Logs tab's view (the saved logs' browser and the selected log), with its wait over the Monitor. */
 export const LogsView = dynamic(loadLogs, { ssr: false, loading: () => <Loading part="view" /> }) as typeof LogsViewComponent;
+/** V3b (R31): the Captures tab's view (the capture list and the builder wide), with its wait over the Monitor. */
+export const CapturesView = dynamic(loadCapView, { ssr: false, loading: () => <Loading part="view" /> }) as typeof CapturesViewComponent;
 export const MarksPop = dynamic(() => loadPops().then((m) => m.MarksPop), { ssr: false }) as typeof ReadingPopsModule.MarksPop;
 /** U1b (D388): the find bar and the filter bar, mounted only while shown (the find bar takes the focus on mount). */
 export const FindBar = dynamic(() => loadFind().then((m) => m.FindBar), { ssr: false }) as typeof FindBarModule.FindBar;
@@ -140,7 +146,7 @@ export const FilterBar = dynamic(() => loadFind().then((m) => m.FilterBar), { ss
 export function usePreloadParts(): void {
   useEffect(() => {
     const go = () => {
-      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadCapture, loadReview, loadKeys, loadView, loadLogs, loadFind, loadMacroRow, loadCapRows]) void load().catch(() => undefined);
+      for (const load of [loadPort, loadMenu, loadPops, loadMacro, loadRules, loadEditor, loadTile, loadCapture, loadReview, loadKeys, loadView, loadLogs, loadCapView, loadFind, loadMacroRow, loadCapRows]) void load().catch(() => undefined);
     };
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     if (w.requestIdleCallback) {

@@ -20,6 +20,7 @@ export const en = {
   'serial.shell.startTitle': 'Show the start screen: connect a port, try an example or open a saved log',
   'serial.ws.nav': 'Views',
   'serial.ws.monitor': 'Monitor',
+  'serial.ws.captures': 'Captures',
   'serial.ws.logs': 'Logs',
   'serial.ws.guide': 'Guide',
   'serial.rt.nav': 'What the Inspector shows',

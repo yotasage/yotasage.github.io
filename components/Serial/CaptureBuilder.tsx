@@ -9,7 +9,10 @@
 // pairs; the values with their units and modifiers, what they give on the sample and what uses them
 // (CaptureValue.tsx); "As a regular expression" with Explain and Edit, and the examples (CaptureRegex.tsx). While it is
 // shown, the terminal marks the value in every drawn line it matches (D582). Loaded on first use (lazy.tsx).
-import { useEffect, useMemo, useState, type MutableRefObject, type ReactNode } from 'react';
+// V3b (R31, D590–D593): wide, in the Captures view, it lists several of the port's lines with what each gives
+// (CaptureLines.tsx), always shows the examples (Use on a capture of the list starts a new one from the example), and
+// with no capture open shows a line on what a capture is and the examples.
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import {
   applyCapture, checkSteps, compilePattern, emptyCapture, exampleCapture, lineRunner, markerOf, problemStep, regexWithColumns,
   runSteps, suggestedCapture, toRegex, type LineValues,
@@ -25,6 +28,7 @@ import '../../lib/ui/i18nRegister/serialCapture';
 import ins from '../../styles/PlotterInspector.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import c from '../../styles/SerialCapture.module.css';
+import { CaptureLines, marked, shownLines, type Line } from './CaptureLines';
 import { Examples, RegexField, RegexSection } from './CaptureRegex';
 import { StepCards } from './CaptureSteps';
 import { ValueFields, type UsedLinks } from './CaptureValue';
@@ -41,11 +45,6 @@ const LINES = 200;
 const POLL_MS = 1000;
 /** The Guide's section the steps' `?` opens (V6 writes the chapter on captures and retargets it). */
 const GUIDE_ID = 'serial-guide-logging-h';
-
-interface Line {
-  n: number;
-  text: string;
-}
 
 function linesOf(m: SourceMirror | null): Line[] {
   if (!m) return [];
@@ -80,17 +79,7 @@ function Sec({ title, children, testId, closed = false }: { title: string; child
 
 /** The sample with each value's span marked. */
 function SampleLine({ text, values }: { text: string; values: LineValues | null }) {
-  const spans = [...(values?.spans ?? [])].sort((a, b) => a.start - b.start);
-  const out: ReactNode[] = [];
-  let at = 0;
-  for (const s of spans) {
-    if (s.start < at) continue;
-    if (s.start > at) out.push(text.slice(at, s.start));
-    out.push(<mark key={s.start} className={c.val} title={s.name} data-value={s.name} data-testid="serial-cb-mark">{text.slice(s.start, s.end)}</mark>);
-    at = s.end;
-  }
-  out.push(text.slice(at));
-  return <p className={`${c.sample} ${c.mono}`} data-testid="serial-cb-sample">{out}</p>;
+  return <p className={`${c.sample} ${c.mono}`} data-testid="serial-cb-sample">{marked(text, values)}</p>;
 }
 
 type Trial = { key: string; kind: 'ok' | 'trying' | 'error' | 'runaway'; text?: string };
@@ -124,6 +113,19 @@ export default function CaptureBuilder({ t, ed, hub, settings, history, mirror, 
   const [chosen, setChosen] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [trial, setTrial] = useState<Trial | null>(null);
+  const wide = layout === 'wide';
+  /** An example's Use that starts a new capture (D591): made into the draft when the opening it asked for arrives. */
+  const pending = useRef<CaptureExample | null>(null);
+  const fromExample = (n: number, ex: CaptureExample): CaptureDraft => {
+    const x = norm(exampleCapture(list, ex, emptyCapture(list).id));
+    const r = lineRunner(x);
+    const has = !!mirror && !!r && linesOf(mirror).some((l) => r.run(l.text).ok);
+    return draftOf(n, x, true, has ? null : { text: ex.sample });
+  };
+  const startFrom = (ex: CaptureExample) => {
+    pending.current = ex;
+    ed.openCapture(null);
+  };
 
   // an opening (D584) becomes the draft: a capture of the list, a new empty one, or one suggested from a value (D581)
   const ask = ed.ask;
@@ -136,6 +138,12 @@ export default function CaptureBuilder({ t, ed, hub, settings, history, mirror, 
       const s = suggestedCapture(list, p.text, p.start, p.end);
       const sample = { text: p.text, line: p.line, source: p.source };
       setDraft(() => draftOf(ask.n, s ? s.capture : emptyCapture(list), s ? s.isNew : true, sample));
+      return;
+    }
+    const ex = pending.current;
+    pending.current = null;
+    if (!ask.id && ex) {
+      setDraft(() => fromExample(ask.n, ex));
       return;
     }
     const found = ask.id ? list.find((x) => x.id === ask.id) : undefined;
@@ -229,7 +237,18 @@ export default function CaptureBuilder({ t, ed, hub, settings, history, mirror, 
     return () => v.setMarker(null);
   }, [open, capKey, ready, viewRef]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!d || !cap) return null;
+  if (!d || !cap) {
+    if (frame) return null;
+    // the Captures view with no capture open (D591): what a capture is, and the examples
+    return (
+      <div className={c.builder} data-wide="" data-testid="serial-cb-intro">
+        <p className={`${ins.hint} ${c.intro}`}>{t('serialCapture.v.intro')}</p>
+        <Sec title={t('serialCapture.b.secExamples')} testId="serial-cb-examples-sec">
+          <Examples t={t} onUse={startFrom} />
+        </Sec>
+      </div>
+    );
+  }
 
   // --- the sample ---
   const byLine = chosen !== null ? lines.find((l) => l.n === chosen) : undefined;
@@ -294,6 +313,10 @@ export default function CaptureBuilder({ t, ed, hub, settings, history, mirror, 
     if (await apply(toRegex(cap), t('serialCapture.b.undo.edit', { name: cap.name }))) setDraft((y) => (y ? { ...y, prior } : y));
   };
   const use = (ex: CaptureExample) => {
+    if (wide && !d.isNew) {
+      startFrom(ex);
+      return;
+    }
     const x = norm(exampleCapture(list, ex, cap.id));
     const r = lineRunner(x);
     const has = !!mirror && !!r && lines.some((l) => r.run(l.text).ok);
@@ -323,7 +346,10 @@ export default function CaptureBuilder({ t, ed, hub, settings, history, mirror, 
     };
     requestAnimationFrame(go);
   } : undefined;
-  const showExamples = d.isNew || (cap.kind === 'steps' && cap.steps.length === 0);
+  const showExamples = wide || d.isNew || (cap.kind === 'steps' && cap.steps.length === 0);
+  // wide (BL626): several of the port's lines, each with what it gives; the sample line itself only when not among them
+  const rows = wide && mirror ? shownLines(lines, matched) : [];
+  const listed = sample?.line !== undefined && rows.some((l) => l.n === sample.line);
 
   const left = (
     <div className={c.cols}>
@@ -342,7 +368,8 @@ export default function CaptureBuilder({ t, ed, hub, settings, history, mirror, 
               onChange={(e) => setDraft((y) => (y ? { ...y, sample: { text: e.target.value } } : y))} data-testid="serial-cb-paste" />
           </>
         )}
-        {sample && sample.text !== '' && <SampleLine text={sample.text} values={values} />}
+        {rows.length > 0 && <CaptureLines t={t} rows={rows} runner={runner} selected={sample?.line} onPick={setChosen} />}
+        {sample && sample.text !== '' && !listed && <SampleLine text={sample.text} values={values} />}
         {sample && d.sample && !mirror && <span className={c.small}>{t('serialCapture.b.ownSample')}</span>}
       </Sec>
       {cap.kind === 'steps' && (
@@ -379,7 +406,7 @@ export default function CaptureBuilder({ t, ed, hub, settings, history, mirror, 
     </div>
   );
   const body = (
-    <div className={c.builder} data-wide={layout === 'wide' ? '' : undefined} data-capture={cap.id} data-capture-kind={cap.kind} data-new={d.isNew ? '' : undefined} data-testid="serial-cb">
+    <div className={c.builder} data-wide={wide ? '' : undefined} data-capture={cap.id} data-capture-kind={cap.kind} data-new={d.isNew ? '' : undefined} data-testid="serial-cb">
       <div className={lg.actions}>
         {d.isNew ? (
           <>

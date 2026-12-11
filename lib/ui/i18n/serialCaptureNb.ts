@@ -257,4 +257,11 @@ export const nb: Record<keyof typeof en, string> = {
   'serialCapture.b.undo.add': 'La til fangsten {name}',
   'serialCapture.b.undo.change': 'Endret fangsten {name}',
   'serialCapture.b.undo.edit': 'Gjorde fangsten {name} til et regulært uttrykk',
+  'serialCapture.v.intro': 'En fangst leser en verdi fra linjene til en port, for eksempel en temperatur, til fliser og loggere. Velg en i listen, trykk + for en ny, eller start fra et eksempel.',
+  'serialCapture.v.lines': 'Portens siste linjer og hva hver gir',
+  'serialCapture.v.lineTitle': 'Bruk denne linjen som eksempellinje',
+  'serialCapture.v.noValue': 'ingen verdi',
+  'serialCapture.v.back': 'Fangster',
+  'serialCapture.v.backTitle': 'Tilbake til listen over fangster',
+  'serialCapture.v.none': 'Ingen fangst åpen',
 };

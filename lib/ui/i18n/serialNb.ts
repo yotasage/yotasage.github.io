@@ -20,6 +20,7 @@ export const nb: Record<keyof typeof en, string> = {
   'serial.shell.startTitle': 'Vis startsiden: koble til en port, prøv et eksempel eller åpne en lagret logg',
   'serial.ws.nav': 'Visninger',
   'serial.ws.monitor': 'Monitor',
+  'serial.ws.captures': 'Fangster',
   'serial.ws.logs': 'Loggfiler',
   'serial.ws.guide': 'Veiledning',
   'serial.rt.nav': 'Det inspektøren viser',
