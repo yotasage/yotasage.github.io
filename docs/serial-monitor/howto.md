@@ -21,7 +21,8 @@ without hardware.
 3. Type `help` in the send bar at the bottom and press **Enter**: the board answers.
 4. Close the terminal with the **×** at the right end of its tabs to come back to the start page and open another
    device; the ports and loggers keep running meanwhile, and **Back to the terminal**, Escape, a port's row or the
-   **Monitor** tab brings the terminal back. Each device is a tab above the terminal.
+   **Monitor** tab brings the terminal back. Each device is a tab above the terminal. The examples have port names
+   of their own, as real ports have: **SCOM1** is the lab board, SCOM2 the weather station, up to SCOM7.
 
 The **Captures** tab holds the capture builder beside the list of captures; the **Logs** tab lists the saved logs; the **Guide** tab explains the page section by section, in English and Norwegian. The **Ports**, **Captures** and **Loggers** headers fold their sections; folded, they still show when data comes in and when a
 logger writes.
@@ -71,6 +72,10 @@ logger writes.
   **Ctrl+Shift+F** filters, **Ctrl+A** and **Ctrl+C** copy; **Details** shows where it is saved and its times, with
   **Download**, **Save to folder** and **Delete** (which asks). A log still being written shows its lines up to when
   it was opened; **Reload** brings the rest. On the Monitor, the Loggers section ends with a link to the tab.
+- **Several logs at once:** Ctrl-click (⌘ on a Mac) adds or takes away a log, Shift-click selects every log between,
+  **Ctrl+A** every log shown; each line has a checkbox, and a day's or logger's box selects all its logs (on a phone,
+  tap a checkbox, then each tap adds or takes away a log). **Delete N logs** asks once for them all and leaves out
+  logs still being written; **Download** and **Save to folder** take each one. Escape ends the selection.
 - While a logger runs, the screen is kept awake (the status line has a chip to let it sleep) and the page asks before
   you leave it.
 - If a tab is closed or crashes while logging, the next visit offers the logs it left once: a folder logger's file is
@@ -84,7 +89,9 @@ list of captures says where it comes from. The Guide's chapter of the same name 
 
 - **Captures** are one list for the whole page, in the **Captures** section on the left, one line per capture with its
   name (click it to open the capture). The **Captures** view lists them in full: each row says in words what it does,
-  each value's latest reading, a pin for a tile, and **Used by** (its tiles and loggers, each a link).
+  each value's latest reading, a pin for a tile, and **Used by** (its tiles and loggers, each a link). A capture
+  belongs to no port: tiles and loggers each choose their port and pick its value by name, so one capture serves
+  every port that prints such lines.
 - **A capture is a few steps**, read from the top, each keeping a part of the line: which lines (contain, start with,
   do not contain), narrow it down (text after, before or between; field N split by `,` `;` tab, space or `|`; the
   word after; the Nth number or word), and read it as (a number, a whole number, N digits, hex, binary, text, a time
@@ -103,10 +110,14 @@ list of captures says where it comes from. The Guide's chapter of the same name 
   Inspector › Tile chooses its **Port** and **Value**; a tile made before its port opens says "Waits for …" and shows
   the value once the port opens. **Comes from** names its value, port and capture, with **Edit the capture**. A tile
   needs no logger. **+ Lines/s** adds a counter; when lines hold several values (`temp: 21.5, hum: 40`) the strip
-  offers **Show them as tiles** (a capture and a tile each, no logger).
+  offers **Show them as tiles** (a capture and a tile each, no logger). A tile shows its value's name unless you
+  give it one: double-click it (or press F2) and type in **Name on the tile**.
+- **Meter view:** press **▣** at the strip's end to see the values as big meters, for a bench across the room; the
+  ports and loggers run on underneath, and Escape, ▣ or **Back to terminal** brings the terminal back.
 - **What a logger writes:** its **Values and row** ticks values from the list (**New capture…** opens the builder),
-  then the row: CSV and JSON columns as chips in order, each with its header; for text, the time and the whole line or
-  a template such as `{time}  T1 = {temp} °C`; raw is the bytes as they came. **When a row is written:** for each line
+  then the row: CSV and JSON columns as chips in order, each with its header (units in square brackets, `temp [°C]`);
+  **Name in the file** gives a value another name in this logger's file only (`temperature` for `temp`); for text, the time and the whole line or
+  a template such as `{time}  T1 = {temp} °C` (`{port}` writes the port's name, such as SCOM1); raw is the bytes as they came. **When a row is written:** for each line
   that gives any of its values, the same with the others at their latest, only when a line gives all of them, or at
   most every few seconds with the latest values (for a device that prints its values on different lines).
 - **Rename** a value in the logger editor and it changes everywhere. **×** on a capture deletes it; if tiles or
