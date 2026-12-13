@@ -11,8 +11,8 @@ Smart App Control).
 **Edge and the owner's account.** A new Edge profile signs in to the Windows user's Microsoft account by itself and
 starts syncing (seen 2026-12-14, [notes-M10.md](notes-M10.md)). Every kit now starts Edge with `--disable-sync
 --disable-features=msImplicitSignin`. The headed Edge runs of M1–M6 were made **before** that guard: their profiles
-may have been signed in, so "Edge at its defaults" there may have carried synced settings, and M2's Edge result is
-rerun with the guard before anything is built on it (plan O18).
+may have been signed in, so "Edge at its defaults" there may have carried synced settings. M2's Edge run was
+repeated signed out on 2026-12-14 (see M2).
 
 Rewritten 2026-12-13 (plan D77) after the three review rounds. Numbers are never reused. Dropped: **M7** (SharedWorker:
 `BroadcastChannel` only, D38), **M9** (the `webrtc` directive) and **M13**, **M14** (peer mode, cut by D62). The reach
@@ -34,7 +34,9 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
   minute or worse in Edge and Chrome (gaps to 13 min), worker timers and message receipt did not stop. **Edge at its
   defaults froze the hubs without lock and without notification permission at 507 s and discarded background-tab
   hubs after 7 to 8 min, lock or not**; hubs with the permission, and lock holders in a window of their own, lived.
-  Chrome and Firefox froze and discarded nothing. Left: latencies on a quiet PC (the CPU was at 98–100 %), which Edge
+  Chrome and Firefox froze and discarded nothing. **Rerun 2026-12-14 with Edge signed out** (notes-M2.md, last
+  section): the same picture, with the freeze at Edge's default 900 s and the lock-holding background tab discarded
+  after 58 s; in three runs of three such a tab was discarded. Left: latencies on a quiet PC (the CPU was at 98–100 %), which Edge
   feature discards, pinned tabs and the "keep these sites active" list, the lock taken in the worker.
 - **M3** Edge sleeping at 900 s, lock released: messages to the frozen hub queued or dropped? Same in Chrome Memory Saver.
   **Measured 2026-12-13** ([notes-M2.md](notes-M2.md)): frozen by Edge's sleeping tabs (set to 30 s) and by

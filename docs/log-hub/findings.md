@@ -3,7 +3,7 @@
 Part of the [Log hub plan](plan.md). One line per consequence, by the decision it touches, with the notes that hold the
 numbers; the list of measurements and what is left is in [measurements.md](measurements.md). Written 2026-12-14 by the
 coordinator from the notes; a step that builds the part reads the notes named. "Edge" results of M1–M6 are from
-profiles that may have been signed in (measurements.md): M2's are rerun before O18 is decided.
+profiles that may have been signed in (measurements.md); M2's Edge run was repeated signed out, with the same picture.
 
 ## Tab to tab (D3, D10, D38, D46)
 
@@ -25,9 +25,11 @@ profiles that may have been signed in (measurements.md): M2's are rerun before O
 
 ## Staying loaded (R6, D22, D58; open question O18)
 
-- The lock or the notification permission each stopped Edge's sleeping-tab freeze. The lock did **not** stop Edge from
-  discarding a background-tab hub after 7 to 8 minutes; the permission did, and so did a window of its own (minimised
-  or covered). Chrome and Firefox discarded nothing in 20 minutes (notes-M2.md; to be rerun, see above).
+- The lock or the notification permission each stopped Edge's sleeping-tab freeze (at 900 s by default). The lock
+  did **not** stop Edge from discarding a background-tab hub: in three runs of three a lock-holding background tab
+  without the permission was discarded, after 58 s to 8 minutes, signed in or out. The permission kept every hub
+  loaded, and so did a window of its own (minimised or covered) for a lock holder. Chrome and Firefox discarded
+  nothing in 20 minutes (notes-M2.md; a busy PC each time; why Edge discards the lock holder is not known).
 - With the permission a proactive discard is refused in Edge and Chrome; the lock alone does not refuse it.
 
 ## Visible while on (D22)

@@ -225,9 +225,9 @@ Scratchpad and settings starting empty, the Pyodide files, T5's frame) is in [re
   notifications when its first feed starts; what the guide tells the visitor (a window of its own, never a
   background tab); what a source shows when the hub's heartbeat stops, and how long its buffer must be (D10) so a
   reloaded hub catches up. And since M10 (2026-12-14): Edge shows no notification prompt at all, even in a click,
-  so in Edge the visitor must allow notifications from the address bar. First a rerun on a quiet PC with Edge
-  started signed out (the first runs' profiles may have signed in to the owner's account and synced settings,
-  [measurements.md](measurements.md)), with pinned tabs and Edge's "never put these sites to sleep" list.
+  so in Edge the visitor must allow notifications from the address bar. A rerun with Edge started signed out (2026-12-14) showed the same: the lock-holding background tab
+  discarded after 58 s, hubs without lock and permission frozen at 900 s, everything else alive. Still to measure:
+  a quiet PC, pinned tabs and Edge's "never put these sites to sleep" list.
 
 ## Notes
 
