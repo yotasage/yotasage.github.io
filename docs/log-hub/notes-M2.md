@@ -126,3 +126,20 @@ the permission did** (one run). D38: the lock shows liveness and stops freezing;
 D46: unchanged. D58 and the guide, as far as two Edge runs carry: the hub in a window of its own
 (minimised or covered), not a background tab, and notifications allowed; pinning and the "keep active" lists are
 unmeasured. D10: the buffer must cover a reloaded hub (`wasDiscarded`; Firefox: a gap in the numbers).
+
+## Rerun with Edge signed out (coordinator, 2026-12-14)
+
+The runs above were made before the kit kept Edge from signing in to the Windows user's account (notes-M10.md), so
+their profiles may have carried synced settings. One more 20-minute Edge run with the guard
+(`node run.mjs long --browser edge --minutes 20`; record `results/long3-edge-signedout.trimmed.json`; the PC still
+busy), all **M**:
+
+- Notifications granted: all 6 hubs alive, 120,102 of 120,102 messages, no `freeze`.
+- No permission, lock held: the minimised and the covered hub alive with all 120,196; the **background tab was
+  discarded 58 s into the run** (its POSTs stop there; shown again at the end it was a new load, `wasDiscarded` true).
+- No permission, no lock: all three hubs got `freeze` at 897–898 s (sleeping tabs' 900 s) and resumed when shown,
+  332–347 s later; page and worker then had all 120,196, none doubled or out of order.
+
+So signed out, the freeze comes at the default 900 s, not at 507 s as in the first run, and in three runs of three a
+lock-holding background tab without the permission was discarded (502 s, 408 s, 58 s) while its neighbour without the
+lock was frozen or discarded later. Why Edge discards the lock holder, and so early, was not looked into.
