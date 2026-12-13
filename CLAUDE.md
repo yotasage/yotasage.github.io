@@ -251,7 +251,8 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   the step-1 measurements M1–M21 (owner's go 2026-12-13; scripts in `scripts/harness/log-hub/measure/`, each leaving
   `docs/log-hub/notes-M<n>.md`), one agent at a time. Kits in `scripts/harness/log-hub/`: `reach/` (the test the owner
   runs from a lab PC, `GUIDE.md`), `protocol/`, `csp/`. Playwright keeps a page "visible": anything about hidden tabs is
-  measured in a plain browser window over raw CDP. The Python playground moves to its own origin before the Log hub
+  measured in a plain browser window over raw CDP, and Edge is started with `--disable-sync --disable-features=msImplicitSignin`
+  (a new Edge profile otherwise signs in to the owner's Microsoft account and syncs; docs/agent-workflow.md, BL506). The Python playground moves to its own origin before the Log hub
   ships (D52, D82: a subdomain of the owner's `yotasage.com`, repository `yotasage/python-playground`); this site stays
   at `yotasage.github.io`.
 - FFT & Spectrum Analyzer (`/fft/main`; plan written and answered 2026-12-07; phases 0–5 (S, A, P, U, X, E),
@@ -387,7 +388,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `scripts/harness/bench/probe/` (with a local Web Serial/WebUSB test page in `browser/`).
 - [docs/log-hub/](docs/log-hub/plan.md): Log hub plan (owner's direction 2026-12-11; reviewed 2026-12-13): `plan.md`
   (index, decisions, open questions, steps), `proposals.md`, `protocol.md`, `reviews.md`, `engine-steps.md`, `remote-link.md`,
-  `measurements.md` (step 1, M1–M21, with the `notes-M<n>.md` each leaves), `research-browser.md`, `research-network.md`,
+  `measurements.md` (step 1, M1–M21, with the `notes-M<n>.md` each leaves), `findings.md` (what they mean for the design), `research-browser.md`, `research-network.md`,
   `research-engine.md`; with it
   [docs/connections/policy.md](docs/connections/policy.md) (C1–C11, E1–E4).
 - [docs/agent-workflow.md](docs/agent-workflow.md): how to run large work with Claude agents cheaply and safely, with

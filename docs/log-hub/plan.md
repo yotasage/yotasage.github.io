@@ -11,14 +11,12 @@ logging on shared lab computers that allow no installs and no own sign-in.
 | --- | --- |
 | [plan.md](plan.md) | This index: goal, decisions, open questions, steps |
 | [proposals.md](proposals.md) | The proposals R1–R18 that came out of the research of 2026-12-11 (security, tab to tab, the engine move, the helper and the link), all accepted; answered by D32–D50 |
-| [notes-M21.md](notes-M21.md) | Step 1, M21 (on the branch `log-hub`): the export's inline scripts and their hashes, how Turbopack emits workers, site workers started from `blob:` under the planned policy |
-| [notes-M17.md](notes-M17.md) | Step 1, M17 and the rest of M8 (on the branch `log-hub`): meta policies across `next/link` and full page loads, the hub's check that its strict policy is in force, workers and document order, an `https:` origin |
-| [notes-M1.md](notes-M1.md) | Step 1, M1, M4 and the quick cases of M5 (on the branch `log-hub`): `BroadcastChannel` loss, order and time, a hub busy for 30 s, the lock when the hub goes away; the kit the long hidden-window runs use |
-| [notes-M2.md](notes-M2.md) | Step 1, M2, M3, M6 and the freeze case of M5 (on the branch `log-hub`): twelve hubs per browser hidden for 20 minutes, freezing, discards, what the lock and the notification permission change |
+| `notes-M<n>.md` | The notes each measurement step left (on the branch `log-hub`): [M1](notes-M1.md) (M1, M4, M5), [M2](notes-M2.md) (M2, M3, M5, M6), [M10](notes-M10.md) (M10, M15, M18), [M17](notes-M17.md) (M8, M17), [M21](notes-M21.md); what each measured is in measurements.md |
 | [protocol.md](protocol.md) | The link protocol, version 1 (D75, D81): token, handshake, messages, flows, the receiver's state, shared test vectors. Checked by both reviewers and corrected; frozen in step 0 |
 | [reviews.md](reviews.md) | The four review rounds (Gemini 4 Neon, Fable 5.2): what they found and what came of it |
 | [remote-link.md](remote-link.md) | First draft of the remote link: push, pull and peer modes, protocol, reaching the receiver (written before the Log hub was chosen; where it differs, the decisions here win) |
 | [../connections/policy.md](../connections/policy.md) | The site's rules for any connection beyond the site (C1–C11) and their enforcement (E1–E4) |
+| [findings.md](findings.md) | What the step-1 measurements mean for the design, by decision (tab to tab, staying loaded, visible while on, storage, the token field, the security policy) |
 | [measurements.md](measurements.md) | Step 1: the measurements M1–M21, what each asks, what is measured (with its notes file) and what is left |
 | [research-browser.md](research-browser.md) | Research 2026-12-11: tab to tab (BroadcastChannel, SharedWorker), background tabs and discards, CSP and workers, notifications, Local Network Access, WebRTC without STUN, storage on a shared PC, Web Crypto |
 | [research-network.md](research-network.md) | Research 2026-12-11: Cloudflare Tunnel, Tailscale Funnel, own domain, the Python and Rust receivers, signing and trust, protocol details, comparable local helpers; checks for later |
@@ -119,7 +117,7 @@ The proposals R1–R18 these answer are in [proposals.md](proposals.md).
 | D35 | **What is shared remotely (O4): the files the hub writes itself** from what it received. Sharing other tools' closed files is backlog BL502, not planned. |
 | D36 | **Storage (O5): one folder per tool** (`serial/` as today, `bench/`, `log-hub/`), each with its own size and "Clear logs" in the storage manager. |
 | D37 | *(Amended by D55.)* **The first Log hub's editor matches the serial monitor's (O6)**, captures (regex and steps) and the raw format included. So the steps builder and suggestions move into shared code too (research-engine §7 kept them in the serial monitor: L2 changes, and the first steps grow). |
-| D38 | **`BroadcastChannel` only, no `SharedWorker` (R5)**, with sequence numbers, a heartbeat and the hub's `loghub-alive` Web Lock. *(M1, M4 and M5, 2026-12-13: stands; nothing lost or reordered within a source, also behind a hub busy for 30 s, and the lock is released within milliseconds when the hub closes, is killed or is discarded. To design in step 3: a stalled hub's queue grows in the browser's memory, 2 to 6.5 kB a message, and nothing tells the source, so a source sends its lines in batches, one message a tick, and pauses when the hub's heartbeat is overdue. M2, M3 and M6: the lock shows that the hub is alive and stops Edge's sleeping-tab freeze, but it does not keep the hub loaded: O18.)* |
+| D38 | **`BroadcastChannel` only, no `SharedWorker` (R5)**, with sequence numbers, a heartbeat and the hub's `loghub-alive` Web Lock. *(Measured 2026-12-13, stands; the lock does not keep the hub loaded: [findings.md](findings.md), O18.)* |
 | D39 | **One quiet `persist()` request** at the first log write, the answer shown on the page (R7). |
 | D40 | *(Amended by D57.)* **Python encryption (R12):** `cryptography` when installed, a slower pure-Python fallback otherwise. |
 | D41 | **Windows (R13):** unsigned; the guide leads with the Python script on Windows and explains Smart App Control. |
@@ -226,8 +224,10 @@ Scratchpad and settings starting empty, the Pyodide files, T5's frame) is in [re
   that starts a link, so a hub that only logs locally has the lock alone. To decide: whether the hub also asks for
   notifications when its first feed starts; what the guide tells the visitor (a window of its own, never a
   background tab); what a source shows when the hub's heartbeat stops, and how long its buffer must be (D10) so a
-  reloaded hub catches up. First a rerun on a quiet PC, with pinned tabs and Edge's "never put these sites to
-  sleep" list.
+  reloaded hub catches up. And since M10 (2026-12-14): Edge shows no notification prompt at all, even in a click,
+  so in Edge the visitor must allow notifications from the address bar. First a rerun on a quiet PC with Edge
+  started signed out (the first runs' profiles may have signed in to the owner's account and synced settings,
+  [measurements.md](measurements.md)), with pinned tabs and Edge's "never put these sites to sleep" list.
 
 ## Notes
 
@@ -237,7 +237,7 @@ Scratchpad and settings starting empty, the Pyodide files, T5's frame) is in [re
 ## Steps (a sketch; none starts before the owner says so; step 2 is L0–L10 in [engine-steps.md](engine-steps.md))
 
 0. Before any code: the reach test from the lab (D60), which settles O11; the link protocol ([protocol.md](protocol.md), D75) checked by both reviewers and frozen, with shared test vectors; BL504 and BL505 (D67). Before the Log hub ships: the Python playground on its own origin (D52).
-1. Measurements: D10 and the rest of M1–M21 in Chrome, Edge and Firefox (the list as rewritten by D77; on the branch `log-hub`; the list and its state are in [measurements.md](measurements.md): M1–M6, M8, M17 and M21 measured 2026-12-13, M16 partly; the engine map is done: research-engine.md).
+1. Measurements: D10 and the rest of M1–M21 in Chrome, Edge and Firefox (the list as rewritten by D77; on the branch `log-hub`; the list and its state are in [measurements.md](measurements.md): M1–M6, M8, M17 and M21 measured 2026-12-13, M10, M15 and M18 on 2026-12-14, M16 partly; what they mean for the design is in [findings.md](findings.md); the engine map is done: research-engine.md).
 2. Move the logging engine into shared code; the serial monitor's checks pass unchanged (BL635). The journal's needs for resume (D70) are step L8.
 3. The Log hub on the shared engine, with sources from the serial monitor and simulated sources.
 4. Enforcement of the connection policy (BL500), before any remote code; D66's helper and D76's worker entry files are part of it (D78).

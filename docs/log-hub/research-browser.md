@@ -158,7 +158,8 @@ code and anything it injects"; workers are covered by E1 and by keeping the sock
   sites (**Web**, https://blog.chromium.org/2020/01/introducing-quieter-permission-ui-for.html, old).
 - **Windows.** Chrome and Edge use the system notification centre, which Focus Assist or Do Not Disturb can hold back;
   Firefox does not use native toasts (**Web**, https://www.ghacks.net/2018/08/09/control-native-notifications-in-chrome-for-windows-10/,
-  old; Windows 11: **Unsure**, M10).
+  old; Windows 11: the `show` event fires in all three from a hidden tab, a visible toast was not confirmed: **Measured**, M10).
+- **Asking, as measured** (M10, [notes-M10.md](notes-M10.md)): Edge 159 gives a quiet request even in a click (no prompt, `default`; the visitor allows from the address bar); Firefox answers `default` without a gesture; Chrome prompts with or without one.
 - **Title and icon hidden.** Timers still run, throttled (Q3); `requestAnimationFrame` does not (**Web**,
   https://developer.chrome.com/blog/background_tabs). A change made at a state change needs no timer.
 
@@ -225,9 +226,9 @@ visitor starts. A peer link is outside `connect-src`, so E1 and the single link 
   skipped.
 - **`persist()`.** Chrome and Edge grant silently by engagement, bookmark or install, and notification permission; a refusal
   can be retried later. Firefox asks with a pop-up. Safari decides silently (**Web**, https://web.dev/articles/persistent-storage;
-  MDN page). A lab visitor has no history, so expect a refusal unless notifications were granted (**Unsure**, M15).
-- **Profile wiped at logout.** OPFS goes with it; the site cannot prevent it. Guest and private windows may have small or
-  temporary quotas: **Unsure** (M15).
+  MDN page). A lab visitor has no history, so expect a refusal unless notifications were granted (**Measured**, M15: `false` in a fresh Edge or Chrome profile, `true` once notifications are allowed; Firefox prompts).
+- **Profile wiped at logout.** OPFS goes with it; the site cannot prevent it. Guest and private windows: `estimate()` reports usage + 10 GiB in Chromium
+  as everywhere, the files are gone at close, and Firefox private windows have no OPFS (**Measured**, M15).
 
 **For the Log hub.** OPFS is a working area, not the record; the status note says files stay only until the profile is
 cleared, so save or send before leaving. Call `persist()` once at the first journal write and show the answer; show

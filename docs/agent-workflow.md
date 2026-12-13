@@ -111,6 +111,12 @@ Keep the harness for a tool in the repo, for example `scripts/harness/<tool>/` w
 the site's) and `node_modules` ignored, so it survives the session and works on other machines. The PCB viewer's
 harness was in a session's scratch folder; its contents are described in the plan's "Verification" section.
 
+**Edge started directly signs in to the owner's Microsoft account** (seen 2026-12-14, Log hub M10): a new profile
+made with `--user-data-dir` signed itself in with the Windows user's account and began syncing, so a setting written
+into a throwaway profile can reach the owner's real Edge. Every harness that starts `msedge.exe` itself passes
+`--disable-sync --disable-features=msImplicitSignin` (merged into its own `--disable-features` list); the Log hub's
+kits do (`scripts/harness/log-hub/measure/m1/browsers.mjs`), the other harnesses are BL506.
+
 ## Limits, pauses and lost connections
 
 - **Watchdog:** a session that runs background agents sets one up when it starts, without being asked. It is a

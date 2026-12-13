@@ -32,7 +32,7 @@ the decision says which. No question is open.
   instead. Measure loss and order (M1–M6) rather than comparing with a SharedWorker.
 - **R6. Staying alive** *(measured 2026-12-13, M2 and M3, [notes-M2.md](notes-M2.md): the lock and the permission each stopped Edge's sleeping-tab freeze; the lock did not stop Edge from discarding a background tab within minutes, the permission did, in one run; for Chrome only read on its discards page)*: a held Web Lock keeps a Chromium tab from freezing; the notification permission of D22 also
   blocks freezing and proactive discards. Nothing stops an urgent discard under memory pressure.
-- **R7. Storage on a shared PC** (D2, D12): the browser's storage is a working area that a lab profile may wipe at logout;
+- **R7. Storage on a shared PC** *(measured 2026-12-14, M15: [findings.md](findings.md) "Storage")* (D2, D12): the browser's storage is a working area that a lab profile may wipe at logout;
   one quiet `persist()` request and a free-space check; the status note says so.
 - **R8. Timestamps** (D10, D11): sources stamp with the machine's clock (`timeOrigin + now`); step 1 measures how closely
   two tabs agree.
