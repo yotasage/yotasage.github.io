@@ -4,14 +4,16 @@
 that may send logs to a computer outside the visitor's own. Owner's direction 2026-12-11, from a discussion about
 logging on shared lab computers that allow no installs and no own sign-in.
 
-**Status: planning only.** Decisions D1–D29 answered by the owner on 2026-12-11. **No work beyond docs starts until
-the owner says so** (D29); code will be on the branch `log-hub`.
+**Status: planning only.** Decisions D1–D50 answered by the owner on 2026-12-11, D51–D80 after three review rounds on
+2026-12-13. **No work beyond docs starts until the owner says so** (D29); code will be on the branch `log-hub`.
 
 | File | What it holds |
 | --- | --- |
 | [plan.md](plan.md) | This index: goal, decisions, open questions, steps |
+| [protocol.md](protocol.md) | The link protocol, version 1 (D75): token, handshake, messages, flows, the receiver's state, shared test vectors. A draft until both reviewers have checked it |
+| [reviews.md](reviews.md) | The three review rounds (Gemini 4 Neon, Fable 5.2): what they found and what came of it |
 | [remote-link.md](remote-link.md) | First draft of the remote link: push, pull and peer modes, protocol, reaching the receiver (written before the Log hub was chosen; where it differs, the decisions here win) |
-| [../connections/policy.md](../connections/policy.md) | The site's rules for any connection beyond the site (C1–C10) and their enforcement (E1–E4) |
+| [../connections/policy.md](../connections/policy.md) | The site's rules for any connection beyond the site (C1–C11) and their enforcement (E1–E4) |
 | [research-browser.md](research-browser.md) | Research 2026-12-11: tab to tab (BroadcastChannel, SharedWorker), background tabs and discards, CSP and workers, notifications, Local Network Access, WebRTC without STUN, storage on a shared PC, Web Crypto; measurements M1–M16 for step 1 |
 | [research-network.md](research-network.md) | Research 2026-12-11: Cloudflare Tunnel, Tailscale Funnel, own domain, the Python and Rust receivers, signing and trust, protocol details, comparable local helpers; checks for later |
 | [research-engine.md](research-engine.md) | Research 2026-12-11: the serial monitor's logging engine mapped, the seam, steps L0–L7 for the move, storage compatibility, the tests that guard it |
@@ -47,9 +49,9 @@ of this plan (questions 1–23); the chosen one is stated here.
 
 | # | Decision |
 | --- | --- |
-| D14 | **Push and pull** over one `wss:` protocol that resumes from the receiver's byte counts. **Rule:** no message from the receiver changes anything on the lab side except which byte to send next; anything unknown or too large ends the link. (Pull adds one kind of message to check; it reads only what is in scope, which push would send anyway.) |
+| D14 | *(Amended by D54: push only.)* **Push and pull** over one `wss:` protocol that resumes from the receiver's byte counts. **Rule:** no message from the receiver changes anything on the lab side except which byte to send next; anything unknown or too large ends the link. (Pull adds one kind of message to check; it reads only what is in scope, which push would send anyway.) |
 | D15 | **Only the receiver program receives.** No upload to a plain WebDAV or HTTPS endpoint now (BL501 records its risks for later). |
-| D16 | **End-to-end encryption on top of TLS:** every chunk is encrypted with a key derived from the session token (Web Crypto, AES-GCM), so a tunnel that ends TLS at its own servers (Cloudflare Tunnel) cannot read the data. |
+| D16 | *(How: amended by D32 and D59.)* **End-to-end encryption on top of TLS:** every chunk is encrypted with a key derived from the session token (Web Crypto, AES-GCM), so a tunnel that ends TLS at its own servers (Cloudflare Tunnel) cannot read the data. |
 | D17 | **Reaching the receiver:** the visitor guide describes Cloudflare Tunnel, Tailscale Funnel and an own domain with a Let's Encrypt certificate and a forwarded port, and says plainly that being listed is not a recommendation. |
 
 ### Consent and visibility (the policy's rules, approved)
@@ -58,7 +60,7 @@ of this plan (questions 1–23); the chosen one is stated here.
 | --- | --- |
 | D18 | **Fresh consent every page load.** A link never resumes by itself after a reload or crash; logging goes on locally and catches up after the next click. |
 | D19 | **A link has an end** the visitor picks in the dialog; by default, when the shared loggers stop. |
-| D20 | **A new token per link session**, made by the receiver program and typed or pasted at the lab machine; never stored, never in a URL. |
+| D20 | *(Refined by D63.)* **A new token per link session**, made by the receiver program and typed or pasted at the lab machine; never stored, never in a URL. |
 | D21 | **The receiver's address** is remembered on the lab browser only if the visitor ticks a box. |
 | D22 | **Visible while on:** a banner that cannot be hidden, a marker at the start of the tab title, a changed tab icon, and system notifications when the link starts and ends. Permission is asked only on the click that starts a link. Without it (refused, blocked or unsupported) the link works the same with banner, title and icon, and the banner says in one line that notifications are off and where to turn them on. |
 | D23 | **Enforcement E1 and E2 both** ([policy](../connections/policy.md)): one link module and a build check banning connections elsewhere; a Content Security Policy on every page, the Log hub's allowing `wss:`. The Python playground (`/python/`) keeps its own policy from its service worker and is left out of E2, so its network modes work as today; E4 audits it against C1–C10 and brings any change to the owner. |
@@ -79,9 +81,9 @@ of this plan (questions 1–23); the chosen one is stated here.
 
 | # | Decision |
 | --- | --- |
-| D8 | **Peer mode with codes swapped by hand**, for any visitor who wants it; low priority. Every dropped connection needs a new swap. |
-| D30 | **No STUN server** for now: peer mode works only when both machines are on one network that lets them see each other. |
-| D31 | **The codes:** a text code to copy, plus save to a file and open from a file (for a USB stick). |
+| D8 | *(Cut by D62.)* **Peer mode with codes swapped by hand**, for any visitor who wants it; low priority. Every dropped connection needs a new swap. |
+| D30 | *(Cut by D62.)* **No STUN server** for now: peer mode works only when both machines are on one network that lets them see each other. |
+| D31 | *(Cut by D62.)* **The codes:** a text code to copy, plus save to a file and open from a file (for a USB stick). |
 
 ### Work
 
@@ -170,37 +172,93 @@ the decision says which. No question is open.
 
 | # | Decision |
 | --- | --- |
-| D32 | **Handshake (O2): the token plus a fresh key exchange per connection** (X25519 or P-256, authenticated by the token), so a token that leaks later cannot open recorded data. The token is never sent (R1); the key schedule of R2. Python uses `cryptography` when installed, else a short pure-Python key exchange. |
-| D33 | **Workers and the security policy (R3): the Log hub's connection lives on the page, never in a worker**; E1's build check also scans the built worker files; E2 covers the page. No site-wide service worker for policies. |
+| D32 | *(Amended by D59: X25519 only, the Noise pattern replaces R2's key schedule; Python by D57; the token by D69 and D71.)* **Handshake (O2): the token plus a fresh key exchange per connection** (X25519 or P-256, authenticated by the token), so a token that leaks later cannot open recorded data. The token is never sent (R1); the key schedule of R2. Python uses `cryptography` when installed, else a short pure-Python key exchange. |
+| D33 | **Workers and the security policy (R3): the Log hub's connection lives on the page, never in a worker**; E1's build check also scans the built worker files; E2 covers the page. No site-wide service worker for policies. *(Reason restated after the reviews: the hub's worker listens on the tab-to-tab bus, so the socket is kept apart from it, and the consent, banner and socket live in one context; timed actions on the page are driven by worker ticks.)* |
 | D34 | **What the serial monitor feeds the hub (O3): text lines and captured values, chosen per feed**, built lines first. |
 | D35 | **What is shared remotely (O4): the files the hub writes itself** from what it received. Sharing other tools' closed files is backlog BL502, not planned. |
 | D36 | **Storage (O5): one folder per tool** (`serial/` as today, `bench/`, `log-hub/`), each with its own size and "Clear logs" in the storage manager. |
-| D37 | **The first Log hub's editor matches the serial monitor's (O6)**, captures (regex and steps) and the raw format included. So the steps builder and suggestions move into shared code too (research-engine §7 kept them in the serial monitor: L2 changes, and the first steps grow). |
+| D37 | *(Amended by D55.)* **The first Log hub's editor matches the serial monitor's (O6)**, captures (regex and steps) and the raw format included. So the steps builder and suggestions move into shared code too (research-engine §7 kept them in the serial monitor: L2 changes, and the first steps grow). |
 | D38 | **`BroadcastChannel` only, no `SharedWorker` (R5)**, with sequence numbers, a heartbeat and the hub's `loghub-alive` Web Lock. |
 | D39 | **One quiet `persist()` request** at the first log write, the answer shown on the page (R7). |
-| D40 | **Python encryption (R12):** `cryptography` when installed, a slower pure-Python fallback otherwise. |
+| D40 | *(Amended by D57.)* **Python encryption (R12):** `cryptography` when installed, a slower pure-Python fallback otherwise. |
 | D41 | **Windows (R13):** unsigned; the guide leads with the Python script on Windows and explains Smart App Control. |
 | D42 | **Own domain (R14):** kept in the guide with Caddy in front, so the receiver stays on `127.0.0.1`, once Caddy's licence is checked. |
-| D43 | **Bench helper (bench plan Q2):** the receiver stays standard-library-only in Python; the bench helper's Python part may use packages such as `pyvisa-py`. |
-| D44 | **Peer mode (R18):** kept, low priority, with a path test that says clearly why a connection failed. |
+| D43 | *(Receiver half amended by D57.)* **Bench helper (bench plan Q2):** the receiver stays standard-library-only in Python; the bench helper's Python part may use packages such as `pyvisa-py`. |
+| D44 | *(Cut by D62.)* **Peer mode (R18):** kept, low priority, with a path test that says clearly why a connection failed. |
 | D46 | **The hub logs any connection a tool has open, whether or not that tool logs it.** A port open in the serial monitor, or an instrument connected in the bench, can be logged in the hub with no logger set up in the tool. The hub never opens a connection to a device itself, and never sends anything to a device. How a connection is offered and asked for: D47–D49. A source's Web Lock is held while its own loggers run **or** while it feeds the hub (R6). |
-| D47 | **Offering (O7): a tool offers its open connections automatically while a Log hub tab is open.** Each connection the hub logs shows a visible "Logged in Log hub" marker in the tool, with a switch to stop offering it. |
-| D48 | **Requests (O8): the hub may send a closed list of read-only requests** (list connections, start and stop a feed, catch up from sequence number N). A source never takes a request that changes anything; anything else is ignored. |
+| D47 | *(Reversed by D53.)* **Offering (O7): a tool offers its open connections automatically while a Log hub tab is open.** Each connection the hub logs shows a visible "Logged in Log hub" marker in the tool, with a switch to stop offering it. |
+| D48 | *(Narrowed by D53.)* **Requests (O8): the hub may send a closed list of read-only requests** (list connections, start and stop a feed, catch up from sequence number N). A source never takes a request that changes anything; anything else is ignored. |
 | D49 | **The bench (O9): the hub logs only what the bench already reads.** If the bench is not reading an instrument, the hub says so and the visitor starts it in the bench; the hub never causes a query to an instrument. |
-| D50 | **Token form (O1): a random token of about 128 bits** (26 characters, shown in groups like a product key, from an alphabet without look-alike characters, with a check character so a typo is caught), pasted or typed. No short code and no PAKE; one could be added later without breaking anything. |
+| D50 | *(Amended by D72: 120 random bits and a kind letter.)* **Token form (O1): a random token of about 128 bits** (26 characters, shown in groups like a product key, from an alphabet without look-alike characters, with a check character so a typo is caught), pasted or typed. No short code and no PAKE; one could be added later without breaking anything. |
 | D45 | **Reviews:** the docs go to other LLMs for review before work starts; the docs are committed to `main` once the owner's questions are settled (D29). |
+
+## Decisions after the reviews (owner, 2026-12-13)
+
+Two reviews (Gemini 4 Neon, with a follow-up; Fable 5.2): what they found and what came of it is in [reviews.md](reviews.md).
+
+| # | Decision |
+| --- | --- |
+| D51 | **The Log hub stays a tab of its own** (D1, D3 confirmed); the tab-to-tab traffic is locked down by D52 and D53. |
+| D52 | **The Python playground moves to an origin of its own** before the Log hub ships, so a visitor's Python code cannot reach the site's storage, `BroadcastChannel` or Web Locks. How (a GitHub organisation's own `*.github.io`, or a custom domain): O10. Until it moves, its warning says what its code can reach. The serial monitor's planned Python devices (T5) need the same isolation. |
+| D53 | **A feed starts only by a click in the source tool** ("Send to Log hub" on that connection; reverses D47). The hub may only ask a source to catch up or to stop a feed (narrows D48). |
+| D54 | **Push only** in the first version; pull goes to the backlog (BL503; amends D14). |
+| D55 | **The hub's editor keeps the captures builder, without the raw format** (amends D37): the serial monitor already logs raw bytes where those bytes exist. |
+| D56 | **The Python receiver first, Rust after the protocol is frozen** (keeps D6, D24): both must pass the same Noise test vectors (also the browser's), one black-box conformance suite run against both, and fuzzing of the receivers' own parsers. |
+| D57 | **Python receiver libraries** (amends D40, D43's receiver half): `websockets` always (it runs without its compiled speed-up); `cryptography` when it loads, otherwise a pure-Python fallback tested as primary code against the same vectors (Smart App Control may block the unsigned `.pyd` inside `cryptography`; it has no Intel macOS wheel). |
+| D58 | *(Form: D74.)* **Alerts:** the receiver alerts at home after N minutes of silence; the hub reports each source's health; the guide leads with pinning both tabs. |
+| D59 | **The reviews' agreed points are accepted** as listed in [reviews.md](reviews.md) "Accepted as a block": the handshake `Noise_NNpsk0_25519_AESGCM_SHA256` (X25519 only, empty first message, every later message sealed; replaces R2's key schedule), keep-alive by the receiver's protocol Pings and no main-thread timers, the resume rules, two guard profiles, tab-to-tab rules, the minimal security policy with narrowing at consent, the build check's additions, shared-PC hygiene and the smaller fixes. |
+| D60 | **Reachability is tested from the lab before any code** with the kit in `scripts/harness/log-hub/reach/` (its `GUIDE.md`): quick tunnel and, if wanted, a named tunnel; WebSocket and POST; a hidden-tab long test. |
+| D62 | **Peer mode is cut** (O13; reverses D8, D30, D31, D44): no WebRTC anywhere on the site, and the build check bans `RTCPeerConnection` everywhere. |
+| D63 | *(Reconnects amended by D69: with the resume secret, not the token.)* **The token's lifetime is chosen on the receiver** (O12; refines D20): one consent by default (a network drop or tunnel restart reconnects without a new consent; a reload or discard of the lab tab needs a new consent and a new token); or, if the visitor chooses at home, one run of up to N days, or until changed. The lab tab cannot loosen it, and its dialog shows which kind the token is. No choice lets a link resume after a reload without a click at the machine (C1). |
+| D64 | **Script policy in two parts** (O14): `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'` on every page (blocks scripts from other sites, needs no hashes; every tool's browser checks must pass with it, a library that needs `eval` gets its exception named), and the strict policy with build-time hashes on the Log hub page from the start (hashes cannot be mixed with free inline scripts on one page, but the policy is per page; other tools may follow when they are next worked on). |
+| D65 | *(Numbers: D73.)* **Limits for the longer-lived token kinds** (second review round): an absolute expiry and an idle expiry, a byte and file quota per token, the last use shown at home, a fresh consent ends the previous session and alerts at home, and "until changed" capped at 30 days; the guide says plainly that a leaked long token plus a party on the path can read every later session. |
+| D66 | *(Vendor code: amended by D76.)* **`fetch` and `XMLHttpRequest` go through one site helper** that checks at run time that the address is the site's own, `blob:` or `data:`; E1 bans them everywhere else (Fable's design; every tool's loaders move to it). |
+| D67 | **The two live Python playground fixes are made now** (BL504, BL505), on branch `python-fixes` in its own worktree, before the playground moves (D52). |
+| D68 | **A third review round** with both reviewers; Gemini gets only the new or changed files. |
+| D69 | *(Completed by D71: two-step commit, the secret's life.)* **After the first handshake: a resume secret, nothing else** (second review round, Fable's design): in the first sealed message the receiver gives the lab tab a random 256-bit resume secret, kept in the tab's memory only; the typed token is then spent for this consent, and reconnects after a network drop run the same Noise pattern with the resume secret as the pre-shared key. A reload loses the secret, so a fresh consent is needed (with a new token, unless the receiver operator chose a longer-lived kind, D63). Gemini's `consent_id` binding is not built, and the receiver operator gets no choice between the two: they behave the same for the operator and the person at the lab, and the resume secret ends a one-consent token's exposure at the first handshake (a longer-lived token stays usable for a fresh consent, D63). |
+| D61 | **Follow-up questions** go to both reviewers with the files they asked for (T5's design, `lib/python/workerClient.ts`, `scripts/check-repo.mjs`, the journal and recovery code). |
+
+## Decisions after the third review round (2026-12-13)
+
+Both reviewers answered `ROUND-3.md`; what they checked and found is in [reviews.md](reviews.md) "Third round". D71–D75
+are the owner's answers to Claude's five recommendations, D77–D80 the answers to the questions after the round; D70
+and D76 record points both sides agreed on and stand unless the owner objects.
+
+| # | Decision |
+| --- | --- |
+| D70 | **The second round's agreed points are accepted** as listed in [reviews.md](reviews.md) "Agreed by both, or checked" (as D59 did for round one): timed actions on worker ticks; full page loads into and out of a page with its own policy, and no dialog without the hub's strict policy in the document; where the meta policies are placed and when the hashes are computed; the libraries under D64's script rule; what the journal needs for resume (a flushed watermark, a file id, an "awaiting link" flag, keeping sessions without a manifest: added to step 2); the restored items; the token's canonical form and kind; the playground's move and T5's frame; E1's implementation. |
+| D71 | **The token is committed in two steps, and the resume secret's life is defined** (completes D69; Fable's third-round list): the receiver issues the resume secret S in `WELCOME`, the tab answers `CONFIRM`, the receiver saves the commit and answers `COMMITTED`, and only then does the tab wipe the typed token from its memory; until then the receiver accepts the token or the pending S, so a drop in between strands nobody. The receiver saves the session state to disk before it sends S, so a reboot at home does not end a run. A new connection takes over from an old one only after its first sealed message decrypts. A 16-byte cleartext header (`"LHL1"`, version, key type, kind, 0, session id) doubles as the Noise prologue. S lasts until the earliest of: the link's end, Stop, the kind's expiry, a newer commit, or revocation at home; it is never rotated. After about 10 minutes of rejected resumes the tab stops retrying, shows "new consent needed" and keeps logging. |
+| D72 | **The token has 26 characters** (amends D50): one kind letter (`A` one consent, `B` one run, `C` until changed, 30 days at most), 24 random Crockford base32 characters (120 bits) and one Luhn mod 32 check character over the first 25. Canonical bytes: the first 25 characters as ASCII. The length, grouping and check are the reach kit's. |
+| D73 | **Default limits for the token kinds** (D65's numbers; changed only at home): a run lasts 7 days; a token expires after 48 h without any connection; each token may write 10 GiB and 10,000 files; "until changed" ends after 30 days at most. |
+| D74 | **The home alert** (the form of D58's and D65's alerts): a desktop notification and a line in the receiver's window, plus an optional hook the operator sets at home ("run this command"). |
+| D75 | **The link protocol is written down in [protocol.md](protocol.md):** both reviewers' third-round specifications merged, Fable's as the base, with D71–D73; then one last check by both reviewers (Gemini again gets only the new and changed files) before it is frozen in step 0. |
+| D76 | **Vendor code in tiers** (amends D66; Fable's design, measured in Edge 159, Chrome 158 and Firefox 162): on the page, vendor code is confined by `connect-src`, so vendor folders are exempt from D66's ban by path, each with its reason; vendor workers start from a `blob:` URL where they can, since such a worker inherits the page's policy (not occt-import-js or the pdf.js worker, which need `Function`, which a `blob:` worker loses); the workers that stay URL workers get an entry file of the site's own whose first lines wrap or remove the network APIs; the post-build ratchet and the harness check that no request leaves the site stay. |
+| D77 | **The step-1 measurement list is rewritten** (answers O16) in [research-browser.md](research-browser.md): M7, M9, M13 and M14 dropped (SharedWorker, `webrtc`, peer mode); M8 cut to what is not yet measured; M16 on X25519 and protocol.md's vectors; M17–M21 added (client-side navigation keeping the policy, Edge's spell-check upload, clocks after sleep, Smart App Control with `cryptography`, what the build emits). |
+| D78 | **D66's move stays in step 4, after the engine move** (answers O17). Its size, counted 2026-12-13: five `fetch` calls in the site's own code (the PCB and 3D viewers' examples, the plotter's fonts, two in the Python playground's package index), a few places where the name appears without a network call (a local function named `fetch` in the serial monitor's copy code, comments, example and translation strings: renamed, or exempted by path), and 24 worker starts in 21 files. The helper is small; D76's entry files for the URL workers are the larger part and wait for O15. |
+| D79 | **Fable's two scripts are kept in the repo, unchanged:** `scripts/harness/log-hub/protocol/ref.mjs` (the handshake against the published vector) and `scripts/harness/log-hub/csp/run.mjs` (the meta-policy measurement). protocol.md's vectors are generated from an updated copy of the first at the freeze. |
+| D80 | **The build stays on Turbopack** (answers O15), which Next.js 16 uses by default for the dev server, the local build and CI, and on which every tool's budgets and harness runs are measured. Its one inline chunk-list script per page is hashed by the post-build step on the pages with the strict policy (D64, D70). Webpack is looked at again only if M21 shows that a worker started from a `blob:` URL cannot load Turbopack's chunks (D76). |
+
+
+## Open questions (2026-12-13)
+
+- **O10 How the Python playground gets its own origin (D52).** The owner is looking at a GitHub organisation first (2026-12-13), with `python.yotasage.dev` as the fallback; the reviewers advise publishing at the root of the new origin and building it from this public repository, with no push key stored here. A repository served at `yotasage.github.io/<repo>` is
+  *not* enough (same host, same origin). Either works: a separate repository with its own custom domain (for example
+  `python.<domain>`, a CNAME to `yotasage.github.io`; the old path then redirects to it; the main site must keep no
+  custom domain of its own), or a free GitHub organisation (`https://<org>.github.io`). Details in
+  [reviews.md](reviews.md).
+- **O11 WebSocket or one HTTPS `POST` per chunk** (reviews.md has the trade-offs; the reach test measures both).
 
 ## Notes
 
 - Catch-up for a feed with no logger behind it comes from the source's memory (its short buffer, and for the serial
   monitor its line store), so a hub tab closed longer than that loses data; the hub says so when it happens.
 
-## Steps (a sketch; none starts before the owner says so; step 2 is L0–L7, with D37's additions)
+## Steps (a sketch; none starts before the owner says so; step 2 is L0–L7, with D55's additions)
 
-1. Research: D10 measured in Chrome, Edge and Firefox; the serial monitor's logging engine mapped for the move.
-2. Move the logging engine into shared code; the serial monitor's checks pass unchanged (BL635).
+0. Before any code: the reach test from the lab (D60); the link protocol ([protocol.md](protocol.md), D75) checked by both reviewers and frozen, with shared test vectors; BL504 and BL505 (D67). Before the Log hub ships: the Python playground on its own origin (D52).
+1. Measurements: D10 and the rest of M1–M16 in Chrome, Edge and Firefox (the list as rewritten by D77; the engine map is done: research-engine.md).
+2. Move the logging engine into shared code; the serial monitor's checks pass unchanged (BL635). The L-steps also carry the journal's needs for resume (D70).
 3. The Log hub on the shared engine, with sources from the serial monitor and simulated sources.
-4. Enforcement of the connection policy (BL500), before any remote code.
-5. The remote link (push, pull, end-to-end encryption) and the receiver in Python and Rust (`helper/`).
+4. Enforcement of the connection policy (BL500), before any remote code; D66's helper and D76's worker entry files are part of it (D78).
+5. The remote link (push, Noise, resume) and the receiver in Python, then Rust (`helper/`, D56).
 6. The bench as a source, once it logs (bench plan).
-7. Peer mode (D8, D30, D31).

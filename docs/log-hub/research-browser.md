@@ -298,31 +298,46 @@ TLS it sees the token and derives the key. The token should only be *proven*:
 
 ## Measurements for step 1
 
+Rewritten 2026-12-13 (plan D77) after the three review rounds. Numbers are never reused. Dropped: **M7** (SharedWorker:
+`BroadcastChannel` only, D38), **M9** (the `webrtc` directive) and **M13**, **M14** (peer mode, cut by D62). The reach
+test at the lab (D60) answers part of M2 for the lab's own browser.
+
 Edge started directly (research-platform.md's harness note), Chrome, Firefox; scratch pages only; record versions.
 
 - **M1** One source posts 10 000 numbered messages (1 kB, 100 kB, 1 MB) to a hub in a worker and one on the page; then
   two sources: order breaks, losses, time.
 - **M2** Hub hidden, minimised, covered for 20 min, with and without the Web Lock and notification permission, sources at
-  100 messages/s: loss, latency, `freeze`/`resume` events; main-thread against worker receipt.
+  100 messages/s: loss, latency, `freeze`/`resume` events; main-thread against worker receipt; the worker's own timers
+  in a hidden tab (Chromium's dedicated-worker throttling is an experiment).
 - **M3** Edge sleeping at 900 s, lock released: messages to the frozen hub queued or dropped? Same in Chrome Memory Saver.
-- **M4** Hub busy 30 s while a source posts: how many messages and bytes queue before loss?
+- **M4** Hub busy 30 s while a source posts: how many messages and bytes queue before loss, and how the memory grows?
 - **M5** Pending exclusive `loghub-alive` request in a source: granted on close, renderer kill, discard, freeze? Does it keep
   the source unfrozen?
 - **M6** Force a discard (`chrome://discards`, `edge://discards`) with the lock held; `document.wasDiscarded`.
-- **M7** SharedWorker: `createSyncAccessHandle()` (expect failure); a dedicated worker started there using the handle.
-- **M8** Meta `connect-src 'self'` first in `<head>` against a local `ws://127.0.0.1` echo: main thread, dedicated worker
-  from URL, `blob:`, `data:`, shared worker, `worker-src 'self'`, a script before the meta, `form-action`/`base-uri` in a
-  meta, `img-src` against an image beacon, `'self'` matching `ws:`.
-- **M9** `webrtc 'block'` by header and by meta: does a same-page loopback data channel connect?
+- **M8** Meta policy and workers. **Measured 2026-12-13** in headless Edge 159, Chrome 158 and Firefox 162 over
+  `http://127.0.0.1` (reviews.md "Third round"; `scripts/harness/log-hub/csp/run.mjs`): the page and `blob:` workers are
+  blocked, a worker from a URL is not; a meta policy added later narrows, and `blob:` workers started after it inherit
+  it. Left: an `https:` origin, a `blob:` worker started before the narrowing, a `data:` worker, a script before the
+  meta, `form-action`/`base-uri` in a meta, `img-src` against an image beacon, `'self'` matching `wss:`.
 - **M10** Fresh-profile notification prompt, denied then re-asked, hidden-tab title and icon updates (repaint, delay),
   Windows 11 Focus Assist on and off.
 - **M11** `wss://` from the live site to `127.0.0.1`, `localhost`, a LAN IP, a name at a LAN IP, a tunnel name, a Tailscale
   name, in Chrome 147+ and Firefox 149+: prompt or failure; does the bench's fetch to the helper prompt?
 - **M12** `ws://127.0.0.1` and `ws://localhost` from https in Chrome, Edge, Firefox, Safari (untested if no Apple device).
-- **M13** Two machines on the home LAN and, if possible, the university network: host candidates only, connects or not,
-  with and without UDP 5353; code sizes raw, deflated, base64.
-- **M14** Answer delay before ICE fails; ICE restart cost; `maxMessageSize` per browser pair.
 - **M15** `persist()` and `estimate()` in a fresh Edge and Chrome profile with and without notification permission, and in
   guest and private windows.
-- **M16** HKDF + AES-GCM + P-256 and X25519 in all three browsers against Python (`cryptography`) and Rust with shared test
-  vectors; worker encryption throughput at 64 kB chunks.
+- **M16** The handshake of [protocol.md](protocol.md) (X25519, AES-256-GCM, SHA-256; P-256 is out, D59) in all three
+  browsers against the shared vectors, the Python receiver on `cryptography` and on its pure fallback, later Rust;
+  encryption throughput at 32 KiB messages on the page and in a worker, and the pure fallback's.
+- **M17** Client-side navigation: a `next/link` from a page with one meta policy to a page with another: which policies
+  are in force afterwards (expected: the first page's stay and only add up); a full page load in and out; the hub's
+  check that its own strict policy is in the document.
+- **M18** Edge's spell check: with `spellcheck="false"` and `autocomplete="off"` on the token field and Microsoft Editor
+  switched on, does typed text leave the machine? Read the browser's own network log.
+- **M19** Clocks after sleep: two tabs' `timeOrigin + now()` against the wall clock before and after the PC sleeps and
+  wakes; how far a source and the hub drift apart, and whether the hub's per-source offset recovers.
+- **M20** Smart App Control with `cryptography`: on a PC that has it on, if one is at hand, does the Python receiver's
+  `cryptography` load its unsigned `.pyd`, and how fast is the fallback there?
+- **M21** The build (plan D76, D80): which inline scripts each exported page has under Turbopack, with
+  `_document.tsx`'s theme script moved to a file; how it emits workers, and whether a worker started from a `blob:`
+  URL can load its chunks. Webpack is measured only if that fails.

@@ -2,15 +2,16 @@
 
 > **Superseded in part (2026-12-11).** This draft was written before the owner chose the Log hub ([plan.md](plan.md)).
 > Where they differ, the plan's decisions win: the remote link lives only in the Log hub (D1); the serial monitor and
-> the bench feed it tab to tab and never connect out (D3, D5); push and pull both (D14); no WebDAV or plain HTTPS
+> the bench feed it tab to tab and never connect out (D3, D5); push only, pull in the backlog (D54); no WebDAV or plain HTTPS
 > upload now (D15, BL501); end-to-end encryption (D16); the guide lists the tunnels without recommending one (D17);
-> the receiver in Rust and Python, under MIT OR Apache-2.0 (D6, D24–D28); peer mode with hand-swapped codes and no
-> STUN (D8, D30, D31). The sections "Serial monitor" and "Lab bench" below are kept for the record.
+> the receiver in Rust and Python, under MIT OR Apache-2.0 (D6, D24–D28); peer mode was cut
+> (D62). The link's messages, token and handshake are now in [protocol.md](protocol.md) (D75), which replaces this
+> draft's protocol section. The sections "Serial monitor" and "Lab bench" below are kept for the record.
 
 The owner's case (2026-12-11): tests and logging run in a lab on shared computers where nothing can be installed and
 nobody signs in to their own account (anyone can use the lab). The tool runs there in a browser tab; the logs should
 reach a computer of the owner's own while the test runs. The owner wants the same for the lab bench tool. Every
-connection follows [policy.md](policy.md) (C1–C10): this file only says how the link works.
+connection follows [policy.md](../connections/policy.md) (C1–C11): this file only says how the link works.
 
 | | |
 |---|---|
@@ -121,7 +122,7 @@ lab network.
 
 ## Steps (when scheduled)
 
-1. Enforcement E1 and E3 of [policy.md](policy.md) with a test receiver, before any link exists.
+1. Enforcement E1 and E3 of [policy.md](../connections/policy.md) with a test receiver, before any link exists.
 2. The link module: dialog, banner, protocol, push and pull, reconnect and resume; the receiver program.
 3. The serial monitor's link panel, words, `howto.md`, status note.
 4. E2 (the Content Security Policy on every page) and E4 (audit of the Python playground and the bench helper).

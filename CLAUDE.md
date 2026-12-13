@@ -25,7 +25,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   person at the machine, clearly visible while on, and impossible to start any other way. Remote sending only from a
   planned Log hub tool ([docs/log-hub/plan.md](docs/log-hub/plan.md); planning only, no work before the owner says so)
   that the serial monitor and the bench feed tab to tab; the bench talks only to its instruments and local helper. The
-  rules (C1–C10, approved 2026-12-11) and their enforcement: [docs/connections/policy.md](docs/connections/policy.md).
+  rules (C1–C11, approved 2026-12-11, extended 2026-12-13) and their enforcement: [docs/connections/policy.md](docs/connections/policy.md).
 - **Check the licence of a new dependency.** MIT/BSD/Apache-2.0/ISC are fine, and so are (approved 2026-11-25)
   PSF-2.0, HPND/MIT-CMU, the matplotlib licence, CC0/public domain, SIL OFL-1.1 fonts (the full OFL text shown on
   `/licenses`, also when a package leaves it out), and MPL-2.0 for files served unmodified with a link to their source
