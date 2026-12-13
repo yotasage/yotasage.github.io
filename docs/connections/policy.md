@@ -133,8 +133,12 @@ The rules are only as good as the guarantee that no other code path opens a conn
   or their pages name `'unsafe-eval'` as their exception (D64). The Log hub
   page has the strict policy with build-time hashes for its inline scripts from the start (Log hub plan D64); the
   theme script keeps one fixed hash and stays inline (M21). The Log hub's `connect-src` adds `wss:` only, and at consent a second meta policy
-  naming the one approved host is added (a later meta policy narrows, and a `blob:` worker started after it inherits
-  the narrowed policy: measured 2026-12-13 in Edge 159, Chrome 158 and Firefox 162 over `http://127.0.0.1`); the bench's adds `ws://127.0.0.1:*`. The Python playground (`/python/`) is left out: its service worker
+  naming the one approved host is added (a later meta policy narrows the page and every `blob:` worker started
+  after it, but not one already running: measured 2026-12-13 in Edge 159, Chrome 158 and Firefox 162 over
+  `http://127.0.0.1` and `https://127.0.0.1`, M8 and M17). From a meta, `form-action`, `base-uri` and `img-src` (CSS
+  backgrounds too) are enforced, `'self'` covers a WebSocket to the page's own host and port, and `worker-src 'self'
+  blob:` refuses a `data:` worker (M17). The meta is written by the post-build step, never through `next/head`, and is
+  never edited: Chromium takes a changed `content` as one more policy, Firefox ignores it; the bench's adds `ws://127.0.0.1:*`. The Python playground (`/python/`) is left out: its service worker
   already sets its own policy per network mode, and the browser applies every policy at once, so a site-wide
   `'self'` would break its Package index, Selected hosts and Everything modes. No browser enforces the `webrtc` directive. This needs a check of every tool that fetches its own assets, workers and wasm (pdf.js, OCR, Ghostscript,
   h5wasm, zxing-wasm, the 3D readers), so it is a step of its own with a full `npm run ui` run of every harness.
@@ -160,9 +164,13 @@ stop a worker from connecting; E1's checks (including a scan of the built worker
 Log hub keeps its connection on the page, never in a worker (Log hub plan R3, D33). No browser enforces the CSP
 `webrtc` directive, so E1 is also the only guard against `RTCPeerConnection`. A worker made from a `blob:` URL
 inherits the page's policy (measured 2026-12-13 in Edge 159, Chrome 158 and Firefox 162: the page and `blob:` workers
-are blocked, a URL worker is not; not measured: Safari, an `https:` origin, a `blob:` worker started before a
-narrowing policy was added). A meta policy cannot stop navigation
+are blocked, a URL worker is not; the same over `https://127.0.0.1`; not measured: Safari). A meta policy cannot stop navigation
 (`location.href`) or `dns-prefetch`.
+
+A `blob:` worker already running keeps the policy it was started under, so the narrowing added at consent does not
+bind it. A script that runs before the policy meta is read is not bound until then. After a client-side navigation
+the document keeps the policies of the page it was loaded as and never gets the new page's own: whether a strict
+policy is in force is asked with a probe (Log hub plan D70), not by looking for a meta (M17).
 
 Until the Python playground moves to an origin of its own (Log hub plan D52), a visitor's Python code shares this
 site's storage, `BroadcastChannel` and Web Locks: it can read the serial monitor's logs and post messages that look
