@@ -7,6 +7,7 @@
 //   --no-build              Skip running `npm run build:export` when out/python/harness.html exists
 //   PYTHON_BROWSERS=edge,firefox,webkit  Restrict browser list (default: all 3)
 //   PYTHON_PARTS=corpus,security,fs,plots,examples,packages,display  Restrict Part B parts (default: all)
+//   PYTHON_PORT=3091        Primary port (default 3023); the second origin uses the next port
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -113,7 +114,8 @@ if (!noBuild || !existsSync(join(outDir, 'python', 'harness.html'))) {
   console.log('\n=== Reusing existing static export in out/ (--no-build) ===');
 }
 
-const servers = await startHarnessServers(outDir, { primaryPort: 3023, secondaryPort: 3024 });
+const primaryPort = Number(process.env.PYTHON_PORT) || 3023;
+const servers = await startHarnessServers(outDir, { primaryPort, secondaryPort: primaryPort + 1 });
 const browserMetrics = {};
 const displayMetrics = {};
 

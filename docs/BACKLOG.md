@@ -24,9 +24,9 @@ done the row is removed and recorded there too.
 | [backlog/other.md](backlog/other.md) | Site, Resistor lookup, QR code reader/generator, serial monitor, other tools | 64 |
 | [backlog/inl-dnl.md](backlog/inl-dnl.md) | INL & DNL analyser | 102 |
 | [backlog/inl-dnl-2.md](backlog/inl-dnl-2.md) | INL & DNL analyser (BL457 on) | 33 |
-| [backlog/python.md](backlog/python.md) | Python playground | 4 |
+| [backlog/python.md](backlog/python.md) | Python playground | 2 |
 | [backlog/plotter.md](backlog/plotter.md) | Plotter & waveform viewer (BL210–BL222 scheduled into its plan; BL223, BL231–BL238, BL300, BL600; BL224 and BL227 done; BL225, BL228–BL230 moved to the FFT plan) | 10 |
 | [backlog/fft.md](backlog/fft.md) | FFT & Spectrum Analyzer (BL225, BL228–BL230 scheduled into its plan; BL300–BL399, next BL348; done rows in [backlog/done.md](backlog/done.md)) | 29 |
 | [backlog/done.md](backlog/done.md) | Done, merged, and removed history | — |
 
-Total open items: **400** (the sum of the table; 2026-12-13, after merging fft, inl-dnl-3 and serial-monitor, the serial monitor's third feedback W1–W7 (BL640–BL665 added, BL646 done), and adding BL500–BL505 and BL635).
+Total open items: **398** (the sum of the table; 2026-12-13, after merging fft, inl-dnl-3 and serial-monitor, the serial monitor's third feedback W1–W7 (BL640–BL665 added, BL646 done), adding BL500–BL503 and BL635, and BL504–BL505 added and done).

@@ -275,11 +275,15 @@ export class PythonWorkerClient {
     return this._activeStdin;
   }
 
+  /**
+   * W7 fail-closed gate: in Off mode, Python may run only after the worker confirmed the block.
+   * A missing status counts as unconfirmed. The worker posts it before 'ready' and it is accepted
+   * only before 'ready', so once start() has resolved no status can still arrive.
+   */
   get isFailClosedBlocked(): boolean {
     return (
       this.networkMode === 'off' &&
-      this._securityStatus !== null &&
-      !this._securityStatus.cspConfirmed
+      (this._securityStatus === null || !this._securityStatus.cspConfirmed)
     );
   }
 
