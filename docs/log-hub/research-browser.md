@@ -317,8 +317,11 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
 - **M8** Meta policy and workers. **Measured 2026-12-13** in headless Edge 159, Chrome 158 and Firefox 162 over
   `http://127.0.0.1` (reviews.md "Third round"; `scripts/harness/log-hub/csp/run.mjs`): the page and `blob:` workers are
   blocked, a worker from a URL is not; a meta policy added later narrows, and `blob:` workers started after it inherit
-  it. Left: an `https:` origin, a `blob:` worker started before the narrowing, a `data:` worker, a script before the
-  meta, `form-action`/`base-uri` in a meta, `img-src` against an image beacon, `'self'` matching `wss:`.
+  it. **The rest measured 2026-12-13**, see [notes-M17.md](notes-M17.md) (also over `https://127.0.0.1`): a `blob:`
+  worker started before the narrowing is not reached; a `data:` worker is refused by `worker-src 'self' blob:` and
+  inherits the page's policy where it may start; a script before the meta runs unbound until the meta is read;
+  `form-action`, `base-uri` and `img-src` are enforced; `'self'` matches `ws:`/`wss:` to the own host and port.
+  Left: Safari.
 - **M10** Fresh-profile notification prompt, denied then re-asked, hidden-tab title and icon updates (repaint, delay),
   Windows 11 Focus Assist on and off.
 - **M11** `wss://` from the live site to `127.0.0.1`, `localhost`, a LAN IP, a name at a LAN IP, a tunnel name, a Tailscale
@@ -337,6 +340,9 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
 - **M17** Client-side navigation: a `next/link` from a page with one meta policy to a page with another: which policies
   are in force afterwards (expected: the first page's stay and only add up); a full page load in and out; the hub's
   check that its own strict policy is in the document.
+  **Measured 2026-12-13**, see [notes-M17.md](notes-M17.md): as expected in the three browsers; `next/head` replaces
+  its meta element while the policy stays, and leaves other metas alone; the hub's check is an inline-script probe
+  with the event's `originalPolicy`. Left: Safari, back/forward cache.
 - **M18** Edge's spell check: with `spellcheck="false"` and `autocomplete="off"` on the token field and Microsoft Editor
   switched on, does typed text leave the machine? Read the browser's own network log.
 - **M19** Clocks after sleep: two tabs' `timeOrigin + now()` against the wall clock before and after the PC sleeps and
