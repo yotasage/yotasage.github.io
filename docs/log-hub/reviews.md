@@ -178,6 +178,10 @@ Claude checked the site's own files where a claim depended on them.
   (Claude checked `public/pdf-wasm/gs/`); occt-import-js builds its bindings with `Function` but runs in a URL worker;
   Tesseract.js starts a `blob:` worker, which inherits the page policy, and already loads from `/ocr/`; h5wasm
   (0.10.3, past its fix), zxing-wasm, three.js and KaTeX need none.
+  *Corrected by M21 (2026-12-13, [notes-M21.md](notes-M21.md)):* occt-import-js is started from a `blob:` today
+  (`lib/viewer3d/occt.ts`), and that start fails under the policy (measured), so it moves to a URL worker;
+  pdf.js 6.5.438's worker shows no `Function` (read, not run); the EM simulation's FDTD worker uses `new Function`
+  (read, not run); the theme script keeps one hash over every page and build and need not move to a file.
 - **Resume, from the journal code:** the journal only appends and recovery never rewrites bytes, but the Log hub needs:
   a flushed watermark (`readable()` counts unflushed bytes, and a failed flush clears the dirty flag); never
   `entry.bytes` (up to a second old); one record-boundary rule shared with recovery's `keptLength`; an "awaiting link"

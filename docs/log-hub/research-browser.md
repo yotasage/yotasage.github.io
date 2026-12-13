@@ -346,3 +346,8 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
 - **M21** The build (plan D76, D80): which inline scripts each exported page has under Turbopack, with
   `_document.tsx`'s theme script moved to a file; how it emits workers, and whether a worker started from a `blob:`
   URL can load its chunks. Webpack is measured only if that fails.
+  **Measured 2026-12-13**, see [notes-M21.md](notes-M21.md) (headless Edge 159, Chrome 158, Firefox 162 over
+  `http://127.0.0.1`): one chunk-list script per page (70 distinct hashes), the theme script one constant hash, one
+  shared classic entry file with the chunk list in the address's fragment; a `blob:` start works with a five-line
+  wrapper in the three browsers. Left: Safari, an `https:` origin, the other 11 Turbopack workers, vendor workers
+  beyond occt's start, the strict hash policy on a real page.

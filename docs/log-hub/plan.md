@@ -10,6 +10,8 @@ logging on shared lab computers that allow no installs and no own sign-in.
 | File | What it holds |
 | --- | --- |
 | [plan.md](plan.md) | This index: goal, decisions, open questions, steps |
+| [proposals.md](proposals.md) | The proposals R1–R18 that came out of the research of 2026-12-11 (security, tab to tab, the engine move, the helper and the link), all accepted; answered by D32–D50 |
+| [notes-M21.md](notes-M21.md) | Step 1, M21 (on the branch `log-hub`): the export's inline scripts and their hashes, how Turbopack emits workers, site workers started from `blob:` under the planned policy |
 | [protocol.md](protocol.md) | The link protocol, version 1 (D75, D81): token, handshake, messages, flows, the receiver's state, shared test vectors. Checked by both reviewers and corrected; frozen in step 0 |
 | [reviews.md](reviews.md) | The four review rounds (Gemini 4 Neon, Fable 5.2): what they found and what came of it |
 | [remote-link.md](remote-link.md) | First draft of the remote link: push, pull and peer modes, protocol, reaching the receiver (written before the Log hub was chosen; where it differs, the decisions here win) |
@@ -101,75 +103,9 @@ copyleft program. Moving the other way, from a copyleft licence to a permissive 
 consent. Starting permissive keeps the most room. A dependency added later must fit the helper's licence (the
 licence check in CLAUDE.md applies to the helper too).
 
-## After the research (2026-12-11): proposals R1–R18
-
-Desk research only (no measurement, no code); details and sources in the three research files. **The owner accepted
-every proposal on 2026-12-11** (R1–R18, with the choices recorded in D32–D50 below); where a proposal offered options,
-the decision says which. No question is open.
-
-### Security (the draft had faults)
-
-- **R1. The token is never sent** (D16, D20, C7, C8). The draft's "first message carries the token" is unsafe: a tunnel
-  that ends TLS (Cloudflare Tunnel) would see the token and could derive the end-to-end key. The token only proves
-  itself in a handshake (research-network §7, research-browser Q9). Choice O1, O2.
-- **R2. A key schedule** (D16): a fresh key per connection from a salt the lab side chooses, one key per direction,
-  counter nonces (never derived from file and offset, which a resend can cut differently), additional data with
-  version, file id, offset and counter; the receiver's messages sealed too; known-answer tests shared by Python, Rust
-  and the browser (D24).
-- **R3. E2 does not reach workers** (D23, E2). A page's meta CSP does not apply to a worker started from a URL, and
-  GitHub Pages sends no headers; no browser enforces the CSP `webrtc` directive. The real guards: E1 (also scanning
-  the built worker files), the Log hub's socket on the main thread, and E2 for the page itself (adding `img-src`,
-  `form-action`, `object-src`, `base-uri`). The policy's "Limits of the guarantee" says so.
-- **R4. The "sources switched on" filter is not a security boundary** (D3): any page of the site can post to a
-  `BroadcastChannel`; the filter stops mistakes, not attacks. What the hub sends out is still only what the visitor put
-  in scope.
-
-### Tab to tab and keeping tabs alive
-
-- **R5. `BroadcastChannel` only, no `SharedWorker`** (D10): a `MessagePort` cannot be sent over a `BroadcastChannel`, so
-  the "private channel" idea is out; sequence numbers, a heartbeat and a Web Lock (`loghub-alive`) held by the hub
-  instead. Measure loss and order (M1–M6) rather than comparing with a SharedWorker.
-- **R6. Staying alive:** a held Web Lock keeps a Chromium tab from freezing; the notification permission of D22 also
-  blocks freezing and proactive discards. Nothing stops an urgent discard under memory pressure.
-- **R7. Storage on a shared PC** (D2, D12): the browser's storage is a working area that a lab profile may wipe at logout;
-  one quiet `persist()` request and a free-space check; the status note says so.
-- **R8. Timestamps** (D10, D11): sources stamp with the machine's clock (`timeOrigin + now`); step 1 measures how closely
-  two tabs agree.
-
-### The engine move (D2, D13)
-
-- **R9. The seam:** the generic engine goes to `lib/logging/` (journal, disk copy, recovery, formats, rotation, throttle,
-  gate, rule, capture); the serial monitor keeps ports, store, devices, steps and suggestions; the dependency runs one
-  way, checked by E1's build check. One logger editor behind a host interface (`LoggerEditorHost`).
-- **R10. A record shape:** a source feeds text lines or value frames (names, units, numbers, stamps); the engine logs
-  both with the same formats, rotation, throttle and gate.
-- **R11. Plan step 2 becomes L0–L7** (research-engine §7; now L0–L10 in [engine-steps.md](engine-steps.md)). The serial monitor's test assertions stay unchanged; its
-  harness changes module paths in the same steps. Risk: the 40 kB budget (`core.ts` 33 kB, `useLoggers.ts` 31 kB,
-  `logger.ts` 29 kB, `LoggerEditor.tsx` 24 kB).
-
-### The helper and the link
-
-- **R12. Python:** one standard-library-only file per part, Python 3.11 or later, using `cryptography` for AES-GCM when
-  it is installed and a slower pure-Python fallback otherwise (about 180 kB/s, a third party's measurement), with a
-  PEP 723 block so `uv run` can fetch dependencies. **Rust:** one crate with features, blocking `tungstenite` and
-  RustCrypto; every licence fits D28.
-- **R13. Windows:** an unsigned `.exe` can be blocked outright by Smart App Control (no "Run anyway"), so the guide leads
-  with the Python script on Windows; `SHA256SUMS` on the release and the site. Azure Artifact Signing is open to
-  organisations in Norway, to individuals only in the US and Canada (from $9.99/month).
-- **R14. Own domain:** the receiver stays on `127.0.0.1` with Caddy in front (its licence to confirm); CGNAT may rule
-  the route out. Cloudflare Access is out (it is a sign-in on the lab PC). Tailscale Funnel ends TLS on the visitor's
-  PC but is beta with unpublished bandwidth limits.
-- **R15. Link details** (D14, C4, C9): the receiver pings every 20–25 s and closes after 60–75 s of silence (Cloudflare's
-  idle timeout is unclear); chunks of 16–64 kB; a window of unacknowledged chunks; the tab pauses on a high
-  `bufferedAmount`; a maximum message size on both sides; the receiver names files itself, appends only, accepts a
-  chunk only at `offset == held`, and keeps a quota per link.
-- **R16. One local-server guard** (Host, Origin, token checks) shared by the receiver and the bench helper, with one test.
-- **R17. Dialogs:** a browser Local Network Access prompt may follow the Log hub's own dialog (receiver on the lab's
-  network) and is separate; the bench's `ws://127.0.0.1` gets Chrome's loopback prompt.
-- **R18. Peer mode** (D8, D31): rarely works across campus VLANs or Wi-Fi without STUN; a path test with a named failure;
-  16 KiB chunks.
-
 ## Decisions after the research (owner, 2026-12-11)
+
+The proposals R1–R18 these answer are in [proposals.md](proposals.md).
 
 | # | Decision |
 | --- | --- |
@@ -233,11 +169,11 @@ and D76 record points both sides agreed on and stand unless the owner objects.
 | D73 | *(Idle limit amended by D83: 96 h.)* **Default limits for the token kinds** (D65's numbers; changed only at home): a run lasts 7 days from when its token was made; a token expires after 48 h without use, counted only while none of its connections is open; each token may write 10 GiB and 10,000 files; "until changed" ends after 30 days at most. |
 | D74 | **The home alert** (the form of D58's and D65's alerts): a desktop notification and a line in the receiver's window, plus an optional hook the operator sets at home ("run this command"). |
 | D75 | **The link protocol is written down in [protocol.md](protocol.md):** both reviewers' third-round specifications merged, Fable's as the base, with D71–D73; then one last check by both reviewers (Gemini again gets only the new and changed files) before it is frozen in step 0. |
-| D76 | **Vendor code in tiers** (amends D66; Fable's design, measured in Edge 159, Chrome 158 and Firefox 162): on the page, vendor code is confined by `connect-src`, so vendor folders are exempt from D66's ban by path, each with its reason; vendor workers start from a `blob:` URL where they can, since such a worker inherits the page's policy (not occt-import-js or the pdf.js worker, which need `Function`, which a `blob:` worker loses); the workers that stay URL workers get an entry file of the site's own whose first lines wrap or remove the network APIs; the post-build ratchet and the harness check that no request leaves the site stay. |
+| D76 | **Vendor code in tiers** (amends D66; Fable's design, measured in Edge 159, Chrome 158 and Firefox 162): on the page, vendor code is confined by `connect-src`, so vendor folders are exempt from D66's ban by path, each with its reason; vendor workers start from a `blob:` URL where they can, since such a worker inherits the page's policy (not occt-import-js or the EM simulation's FDTD worker, which make code with `Function`; occt's worker is a `blob:` worker today and moves to a URL worker with the site's entry file; pdf.js 6.5's worker shows no `Function` and is checked in E2's step); the workers that stay URL workers get an entry file of the site's own whose first lines wrap or remove the network APIs; the post-build ratchet and the harness check that no request leaves the site stay. The site's own workers can start from `blob:` too (M21, [notes-M21.md](notes-M21.md)): one start helper takes the address Turbopack's loader hands to `Worker` and starts a `Blob` that wraps root-relative addresses and imports Turbopack's entry file. |
 | D77 | **The step-1 measurement list is rewritten** (answers O16) in [research-browser.md](research-browser.md): M7, M9, M13 and M14 dropped (SharedWorker, `webrtc`, peer mode); M8 cut to what is not yet measured; M16 on X25519 and protocol.md's vectors; M17–M21 added (client-side navigation keeping the policy, Edge's spell-check upload, clocks after sleep, Smart App Control with `cryptography`, what the build emits). |
 | D78 | **D66's move stays in step 4, after the engine move** (answers O17). Its size, counted 2026-12-13: five `fetch` calls in the site's own code (the PCB and 3D viewers' examples, the plotter's fonts, two in the Python playground's package index), a few places where the name appears without a network call (a local function named `fetch` in the serial monitor's copy code, comments, example and translation strings: renamed, or exempted by path), and 24 worker starts in 21 files. The helper is small; D76's entry files for the URL workers are the larger part and wait for O15. |
 | D79 | **Fable's two scripts are kept in the repo, unchanged:** `scripts/harness/log-hub/protocol/ref.mjs` (the handshake against the published vector) and `scripts/harness/log-hub/csp/run.mjs` (the meta-policy measurement). protocol.md's vectors are generated from an updated copy of the first at the freeze. |
-| D80 | **The build stays on Turbopack** (answers O15), which Next.js 16 uses by default for the dev server, the local build and CI, and on which every tool's budgets and harness runs are measured. Its one inline chunk-list script per page is hashed by the post-build step on the pages with the strict policy (D64, D70). Webpack is looked at again only if M21 shows that a worker started from a `blob:` URL cannot load Turbopack's chunks (D76). |
+| D80 | **The build stays on Turbopack** (answers O15), which Next.js 16 uses by default for the dev server, the local build and CI, and on which every tool's budgets and harness runs are measured. Its one inline chunk-list script per page is hashed by the post-build step on the pages with the strict policy (D64, D70). M21 (2026-12-13) showed that a worker started from a `blob:` URL loads Turbopack's chunks with a five-line wrapper, so Webpack is not looked at; the hashes were the same over three builds, and the theme script keeps one fixed hash, so it stays inline. |
 | D81 | **The last check's corrections are taken into [protocol.md](protocol.md)** (fourth round, both reviewers; listed in its section 11 and in [reviews.md](reviews.md) "Fourth round"): `CONFIRM` only as the second sealed message; a pending session expires after 15 minutes and its connection is closed when replaced; a rejected pending resume falls back to the token; dead tokens are tried so that "spent" can be told from "unknown"; a run id in `WELCOME`; durations on the wire instead of wall-clock times; `expires_in` may be `null` for kind `A`; `BYE expired`; the liveness rule on `ACK` progress; `name` limited in bytes; the `format` list (`text`, `csv`, `json`) and the `health` states (`ok`, `silent`, `gap`, `ended`) closed; at most 4 connections that have not finished the handshake; durable counts in an append-only log; an alert at home at every commit; strict header checks and exact message lengths. The specification is frozen in step 0, after the reach test has settled O11, with the vectors generated then. |
 
 ## Decisions after the fourth round (owner, 2026-12-13)
@@ -283,7 +219,7 @@ Scratchpad and settings starting empty, the Pyodide files, T5's frame) is in [re
 ## Steps (a sketch; none starts before the owner says so; step 2 is L0–L10 in [engine-steps.md](engine-steps.md))
 
 0. Before any code: the reach test from the lab (D60), which settles O11; the link protocol ([protocol.md](protocol.md), D75) checked by both reviewers and frozen, with shared test vectors; BL504 and BL505 (D67). Before the Log hub ships: the Python playground on its own origin (D52).
-1. Measurements: D10 and the rest of M1–M21 in Chrome, Edge and Firefox (the list as rewritten by D77; started 2026-12-13 with M21 on the branch `log-hub`; the engine map is done: research-engine.md).
+1. Measurements: D10 and the rest of M1–M21 in Chrome, Edge and Firefox (the list as rewritten by D77; on the branch `log-hub`; M21 done 2026-12-13, M16 and M8 partly; the engine map is done: research-engine.md).
 2. Move the logging engine into shared code; the serial monitor's checks pass unchanged (BL635). The journal's needs for resume (D70) are step L8.
 3. The Log hub on the shared engine, with sources from the serial monitor and simulated sources.
 4. Enforcement of the connection policy (BL500), before any remote code; D66's helper and D76's worker entry files are part of it (D78).

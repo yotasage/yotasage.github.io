@@ -112,21 +112,27 @@ The rules are only as good as the guarantee that no other code path opens a conn
   names wherever they appear (identifier, property or string). Vendor code is handled in tiers (D76): on the page it is
   confined by E2's `connect-src`, so vendor folders are exempt from the ban by path, each with its reason; a vendor
   worker is started from a `blob:` URL where it can be, since such a worker inherits the page's policy (not
-  occt-import-js or the pdf.js worker, which need `Function`); a worker that stays a URL worker gets an entry file of
+  occt-import-js or the EM simulation's FDTD worker, which make code with `Function`: occt's worker is a `blob:`
+  worker today and moves to a URL worker with the site's entry file; pdf.js 6.5's worker shows no `Function` and is
+  checked in E2's step; measured in M21, Log hub notes-M21.md); a worker that stays a URL worker gets an entry file of
   the site's own whose first lines wrap or remove `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`,
   `importScripts` and `Worker`, on the prototype too (a wrapper on `self` alone is bypassed through
   `WorkerGlobalScope.prototype`). Libraries that fetch inside their
   own code are configured with root-relative paths (`locateFile`, `workerSrc`, `workerPath`, `corePath`, `langPath`, ...)
   so none falls back to a CDN, and a post-build scan of `out/` and `public/` (workers included) for these names and for
   absolute `http(s)://` and `ws(s)://` addresses works as a ratchet with a committed allow-list per vendor folder, so a
-  library update that adds an address fails the build. It opens a connection only with a consent object that its own dialog creates inside a trusted
+  library update that adds an address fails the build (the scan also meets the workers' TypeScript sources, which the
+  export publishes as `.ts` files under `_next/static/media`). It opens a connection only with a consent object that its own dialog creates inside a trusted
   event handler. `scripts/check-repo.mjs` fails the build on any of those calls elsewhere (the Python playground's
   worker and the bench helper's transport are registered exceptions with their own gates, listed by path).
 - **E2. A Content Security Policy on every page.** A `<meta http-equiv="Content-Security-Policy">` on every page with
   `connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' data:;
   frame-src 'none'; object-src 'none'; form-action 'self'; base-uri 'self'; worker-src 'self' blob:` plus `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'`
-  (blocks scripts from other sites; styles untouched, so Next.js, KaTeX and WebAssembly work as today). The Log hub
-  page has the strict policy with build-time hashes for its inline scripts from the start (Log hub plan D64). The Log hub's `connect-src` adds `wss:` only, and at consent a second meta policy
+  (blocks scripts from other sites; styles untouched, so Next.js, KaTeX and WebAssembly work as today). The 3D viewer's reader
+  and the EM simulation's FDTD worker make code with `Function`; they run in URL workers (the reader is moved there)
+  or their pages name `'unsafe-eval'` as their exception (D64). The Log hub
+  page has the strict policy with build-time hashes for its inline scripts from the start (Log hub plan D64); the
+  theme script keeps one fixed hash and stays inline (M21). The Log hub's `connect-src` adds `wss:` only, and at consent a second meta policy
   naming the one approved host is added (a later meta policy narrows, and a `blob:` worker started after it inherits
   the narrowed policy: measured 2026-12-13 in Edge 159, Chrome 158 and Firefox 162 over `http://127.0.0.1`); the bench's adds `ws://127.0.0.1:*`. The Python playground (`/python/`) is left out: its service worker
   already sets its own policy per network mode, and the browser applies every policy at once, so a site-wide
@@ -145,6 +151,9 @@ The rules are only as good as the guarantee that no other code path opens a conn
 
 E1, the `isTrusted` check and the consent object stop the site's own mistakes; they do not stop code that has
 already been injected into the page.
+
+A `blob:` worker cannot resolve addresses from `/`; the start helper's wrapper does it for `fetch`, `importScripts`
+and `XMLHttpRequest`, not for a native `import()` (M21).
 
 A page's meta CSP does not apply to workers started from a URL, and GitHub Pages sends no headers, so E2 does not
 stop a worker from connecting; E1's checks (including a scan of the built worker files) are the guard there, and the

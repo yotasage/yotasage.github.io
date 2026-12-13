@@ -386,7 +386,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   the two HMC8012s), `interfaces.md` (LAN, VXI-11, USB VCP and USB TMC compared), `hmc8012.md` (the meter's command set as measured, including the undocumented `DATA:STREAM`), `firmware.md`, `research-*.md`; probe scripts in
   `scripts/harness/bench/probe/` (with a local Web Serial/WebUSB test page in `browser/`).
 - [docs/log-hub/](docs/log-hub/plan.md): Log hub plan (owner's direction 2026-12-11; reviewed 2026-12-13): `plan.md`
-  (index, decisions, open questions, steps), `protocol.md`, `reviews.md`, `engine-steps.md`, `remote-link.md`,
+  (index, decisions, open questions, steps), `proposals.md`, `protocol.md`, `reviews.md`, `engine-steps.md`, `remote-link.md`,
   `research-browser.md` (with the step-1 measurement list), `research-network.md`, `research-engine.md`; with it
   [docs/connections/policy.md](docs/connections/policy.md) (C1–C11, E1–E4).
 - [docs/agent-workflow.md](docs/agent-workflow.md): how to run large work with Claude agents cheaply and safely, with
