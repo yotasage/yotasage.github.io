@@ -73,6 +73,68 @@ export function sampler(procs, period = 1000, n = 900) {
   };
 }
 
+// The kit's own windows in the desktop's z-order, by Win32 through PowerShell (no install: Add-Type compiles the few declarations).
+const WINZ = String.raw`
+Add-Type -TypeDefinition @"
+using System; using System.Text; using System.Text.RegularExpressions; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class M1Win {
+  delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+  class W { public IntPtr h; public uint pid; public bool icon; public RECT r; public string title; public int z; }
+  static List<W> Enum(HashSet<uint> pids) {
+    var res = new List<W>(); int z = 0;
+    EnumWindows(delegate(IntPtr h, IntPtr l) {
+      z++; uint pid; GetWindowThreadProcessId(h, out pid);
+      if (!pids.Contains(pid) || !IsWindowVisible(h)) return true;
+      var sb = new StringBuilder(400); GetWindowText(h, sb, 400);
+      if (sb.Length == 0) return true;
+      var w = new W(); w.h = h; w.pid = pid; w.icon = IsIconic(h); GetWindowRect(h, out w.r); w.title = sb.ToString(); w.z = z; res.Add(w); return true;
+    }, IntPtr.Zero);
+    return res;
+  }
+  static W Find(List<W> l, string prefix) { foreach (var w in l) if (w.title.StartsWith(prefix)) return w; return null; }
+  public static string Run(uint[] pids, string ops) {
+    var set = new HashSet<uint>(pids); var sb = new StringBuilder();
+    foreach (var op in ops.Split(new char[] { ';' }, StringSplitOptions.RemoveEmptyEntries)) {
+      var a = op.Split(':'); var l = Enum(set); var w = Find(l, a[1]);
+      if (w == null) { sb.AppendLine("op|" + op + "|no window"); continue; }
+      if (a[0] == "raise") { bool ok = SetWindowPos(w.h, new IntPtr(-1), 0, 0, 0, 0, 0x13); SetWindowPos(w.h, new IntPtr(-2), 0, 0, 0, 0, 0x13); sb.AppendLine("op|" + op + "|" + (ok ? "ok" : "failed")); }
+      else if (a[0] == "min") { ShowWindow(w.h, 7); sb.AppendLine("op|" + op + "|" + (IsIconic(w.h) ? "ok" : "failed")); }
+      else if (a[0] == "under") { var c = Find(l, a[2]); if (c == null) { sb.AppendLine("op|" + op + "|no cover"); continue; } sb.AppendLine("op|" + op + "|" + (SetWindowPos(w.h, c.h, 0, 0, 0, 0, 0x13) ? "ok" : "failed")); }
+    }
+    foreach (var w in Enum(set)) sb.AppendLine("w|" + w.z + "|" + w.h + "|" + w.pid + "|" + (w.icon ? 1 : 0) + "|" + w.r.L + "," + w.r.T + "," + w.r.R + "," + w.r.B + "|" + Regex.Replace(w.title, "[^\\x20-\\x7b\\x7d\\x7e]", "?"));
+    return sb.ToString();
+  }
+}
+"@
+[M1Win]::Run([uint32[]]@(PIDS), 'OPS')
+`;
+/**
+ * The visible top-level windows of the processes `pids`, topmost first: [{ z, hwnd, pid, iconic, rect: [l, t, r, b], title }], after the
+ * operations `ops` on windows named by the start of their title (a page's document.title): ['raise', title] lifts a window above the
+ * others without giving it the focus, ['under', title, coverTitle] puts a window directly below another, ['min', title] minimises one. `res.ops` says how each went.
+ */
+export function winz(pids, ops = []) {
+  const script = WINZ.replace('PIDS', pids.join(',')).replace('OPS', ops.map((o) => o.join(':')).join(';').replace(/'/g, ''));
+  const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 60000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+  const res = [];
+  res.ops = [];
+  for (const line of out.split(/\r?\n/)) {
+    const a = line.split('|');
+    if (a[0] === 'op') res.ops.push(a.slice(1).join(' '));
+    else if (a[0] === 'w') res.push({ z: +a[1], hwnd: a[2], pid: +a[3], iconic: a[4] === '1', rect: a[5].split(',').map(Number), title: a.slice(6).join('|') });
+  }
+  return res;
+}
+
 async function socket(url, onEvent) {
   const ws = new WebSocket(url);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error(`socket ${url} failed`)); });
@@ -158,6 +220,30 @@ class Chromium extends Base {
     return r.result.value === undefined ? undefined : JSON.parse(r.result.value);
   }
   async activate(t) { await this.send('Target.activateTarget', { targetId: t }); }
+  /** Shows a page: its tab activated, brought to the front, its window restored. A frozen page is resumed by this (it cannot answer before). */
+  async front(t, bounds) {
+    const e = [];
+    await this.send('Target.activateTarget', { targetId: t }, undefined, 5000).catch((x) => e.push(x.message));
+    await this.session(t).then((s) => this.send('Page.bringToFront', {}, s, 5000)).catch((x) => e.push(x.message));
+    await this.winState(t, 'normal', bounds).catch((x) => e.push(x.message));
+    return e;
+  }
+  /**
+   * A page whose target is gone: Edge keeps only the 'tab' target of a sleeping or discarded tab (Chrome keeps the page target). The tab is
+   * activated, which loads the page again; gives the new page target, or null. `how` collects what was tried.
+   */
+  async revive(url, how = []) {
+    const all = async () => (await this.send('Target.getTargets', { filter: [{}] })).targetInfos;
+    const page = async () => (await all()).find((t) => t.type === 'page' && t.url === url)?.targetId ?? null;
+    let p = await page();
+    if (p) { how.push('a page target was there'); return p; }
+    const tab = (await all()).find((t) => t.type === 'tab' && t.url === url);
+    if (!tab) { how.push('no tab target either'); return null; }
+    how.push(`tab target activated: ${await this.send('Target.activateTarget', { targetId: tab.targetId }).then(() => 'accepted', (e) => e.message)}`);
+    for (let i = 0; i < 32 && !p; i++) { await sleep(250); p = await page(); }
+    how.push(p ? 'a new page target appeared' : 'no page target after 8 s');
+    return p;
+  }
   async winState(t, state, bounds) {
     const { windowId } = await this.send('Browser.getWindowForTarget', { targetId: t });
     await this.send('Browser.setWindowBounds', { windowId, bounds: { windowState: state } }).catch((e) => { if (state !== 'normal') throw e; });
@@ -204,6 +290,12 @@ class Firefox extends Base {
     return r.result.type === 'undefined' ? undefined : JSON.parse(r.result.value);
   }
   async activate(ctx) { await this.send('browsingContext.activate', { context: ctx }); }
+  async front(ctx, bounds) {
+    const e = [];
+    await this.winState(ctx, 'normal', bounds).catch((x) => e.push(x.message));
+    await this.activate(ctx).catch((x) => e.push(x.message));
+    return e;
+  }
   async winState(ctx, state, bounds) {
     const win = (await this.send('browsingContext.getTree', { root: ctx })).contexts[0].clientWindow;
     if (state !== 'normal') await this.send('browser.setClientWindowState', { clientWindow: win, state });
@@ -223,7 +315,7 @@ class Firefox extends Base {
 }
 
 /** Starts one browser with a throwaway profile. `notif`: Firefox grants notifications to every site of this profile by a preference. */
-export async function launch(key, { port, notif = false, pos = [20, 20], size = [520, 340], localState = null }) {
+export async function launch(key, { port, notif = false, pos = [20, 20], size = [520, 340], localState = null, prefs = null, flags = [], ffPrefs = null, startUrl = 'about:blank', env = null }) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), `m1-${key}-`));
   let br;
   if (key === 'firefox') {
@@ -231,15 +323,17 @@ export async function launch(key, { port, notif = false, pos = [20, 20], size = 
       'startup.homepage_welcome_url': '', 'startup.homepage_welcome_url.additional': '', 'datareporting.policy.dataSubmissionEnabled': false,
       'toolkit.telemetry.reportingpolicy.firstRun': false, 'browser.sessionstore.resume_from_crash': false, 'app.update.auto': false,
       'browser.tabs.warnOnClose': false, 'browser.warnOnQuit': false, 'browser.preonboarding.enabled': false, 'remote.prefs.recommended': false,
-      ...(notif ? { 'permissions.default.desktop-notification': 1 } : {}) };
+      ...(notif ? { 'permissions.default.desktop-notification': 1 } : {}), ...(ffPrefs ?? {}) };
     fs.writeFileSync(path.join(profile, 'user.js'), Object.entries(prefs).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('\n') + '\n');
-    const proc = spawn(EXE.firefox, ['-profile', profile, '-no-remote', '-new-instance', '--wait-for-browser', '--remote-debugging-port', String(port), '-width', String(size[0]), '-height', String(size[1]), 'about:blank'], { stdio: 'ignore' });
+    const proc = spawn(EXE.firefox, ['-profile', profile, '-no-remote', '-new-instance', '--wait-for-browser', '--remote-debugging-port', String(port), '-width', String(size[0]), '-height', String(size[1]), startUrl], { stdio: 'ignore', env: { ...process.env, ...(env ?? {}) } });
     br = new Firefox(key, proc, profile);
   } else {
     // `localState`: the profile's `Local State` file before the first start (Chrome's discards page needs internal_only_uis_enabled).
     if (localState) fs.writeFileSync(path.join(profile, 'Local State'), JSON.stringify(localState));
+    // `prefs`: the profile's own Preferences before the first start (Edge's sleeping tabs, Chrome's Memory Saver exceptions); `flags`: more switches.
+    if (prefs) { fs.mkdirSync(path.join(profile, 'Default'), { recursive: true }); fs.writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify(prefs)); }
     const proc = spawn(EXE[key], [`--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, '--no-first-run', '--no-default-browser-check', '--disable-search-engine-choice-screen',
-      `--window-size=${size[0]},${size[1]}`, `--window-position=${pos[0]},${pos[1]}`, ...(key === 'edge' ? ['--disable-features=msEdgeWelcomePage,msUndersideButton'] : []), 'about:blank'], { stdio: 'ignore' });
+      `--window-size=${size[0]},${size[1]}`, `--window-position=${pos[0]},${pos[1]}`, ...(key === 'edge' && !flags.some((x) => x.startsWith('--disable-features')) ? ['--disable-features=msEdgeWelcomePage,msUndersideButton'] : []), ...flags, 'about:blank'], { stdio: 'ignore' });
     br = new Chromium(key, proc, profile);
   }
   try { await br.init(port); } catch (e) { await br.quit(); throw e; }

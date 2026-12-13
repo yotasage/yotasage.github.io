@@ -35,9 +35,13 @@
   const snap = () => ({ id: cfg.id, gen, where: 'page', t: Date.now(), cfg, vis: document.visibilityState,
     notif: typeof Notification === 'function' ? Notification.permission : 'none', wasDiscarded: !!document.wasDiscarded, events: ev.slice(-300), lock,
     recv: R ? R.snapshot() : null, timer: T.snapshot(), heap: performance.memory ? performance.memory.usedJSHeapSize : null, busy, posts, postErr });
+  const post = (keepalive) => fetch(`/report?id=${encodeURIComponent(cfg.id)}&from=page&gen=${gen}`, { method: 'POST', body: JSON.stringify(snap()), keepalive }).catch(() => { postErr++; });
+  // At freeze and at resume too: a frozen page that never answers again has then told the server that it froze.
+  document.addEventListener('freeze', () => post(true));
+  document.addEventListener('resume', () => post(false));
   setInterval(() => {
     posts++;
-    fetch(`/report?id=${encodeURIComponent(cfg.id)}&from=page&gen=${gen}`, { method: 'POST', body: JSON.stringify(snap()) }).catch(() => { postErr++; });
+    post(false);
     document.getElementById('o').textContent = `${cfg.id} ${document.visibilityState} page ${JSON.stringify(R ? R.counts() : null)}`;
   }, cfg.post);
   window.__hub = {

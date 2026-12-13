@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { startServer } from './server.mjs';
-import { launch, sleep, procStats, sampler } from './browsers.mjs';
+import { launch, sleep, procStats, sampler, winz } from './browsers.mjs';
 
 const PORT = 8800, ORIGIN = `http://127.0.0.1:${PORT}`, DEBUG_PORT = 8802;
 const args = process.argv.slice(2), cmd = args[0];
@@ -211,12 +211,17 @@ async function m5() {
 async function long() {
   const minutes = +opt('minutes', 20), rate = +opt('rate', 100), size = +opt('size', 200), recv = opt('recv', 'both'), lockAt = opt('lock-in', 'page');
   const states = opt('states', 'hidden,minimized,covered').split(','), locks = opt('locks', '1,0').split(','), notifs = opt('notif', '1,0').split(',');
+  // The throwaway profile's own settings: Edge's sleeping tabs after --sleep seconds, Chrome's Memory Saver (--memory-saver 1), more switches (--flags "a b").
+  const sleepS = opt('sleep', ''), saver = opt('memory-saver', ''), flags = opt('flags', '').split(' ').filter(Boolean), waiters = opt('waiters', '0') === '1';
+  const prefs = sleepS && key === 'edge' ? { edge: { sleeping_tabs: { enabled: true, threshold: +sleepS } } } : null;
+  const localState = saver && key === 'chrome' ? { internal_only_uis_enabled: true, performance_tuning: { high_efficiency_mode: { state: +saver, aggressiveness: 2, time_before_discard_in_minutes: 1 } } } : null;
+  out.profile = { prefs, localState, flags };
   const groups = [];
   for (const [gi, nf] of notifs.entries()) {
-    const br = await start(gi, { notif: nf === '1' });
+    const br = await start(gi, { notif: nf === '1', prefs, localState, flags });
     if (nf === '1') await br.grantNotifications(ORIGIN);
     const X = POS[0] + gi * 600, Y = POS[1], inner = { x: X + 30, y: Y + 30, w: 500, h: 320 }, cover = { x: X, y: Y, w: 560, h: 400 };
-    const g = { br, notif: nf, hubs: [], inner, cover };
+    const g = { br, notif: nf, hubs: [], waiters: [], inner, cover };
     const url = (state, lk) => { const id = `${state}-lock${lk}-notif${nf}`; return { id, state, lock: lk, notif: nf, url: hubUrl(id, { chan: 'long', recv, lock: lk === '1' ? lockAt : '0', lockName: `loghub-alive-${id}` }) }; };
     // Minimised and covered hubs first, each a window of its own; the cover window (the source) last, so it lies on top; hidden hubs are its other tabs.
     for (const st of ['minimized', 'covered']) if (states.includes(st)) for (const lk of locks) { const h = url(st, lk); h.ctx = await br.open(h.url, { bounds: inner }); g.hubs.push(h); }
@@ -224,14 +229,32 @@ async function long() {
     await br.closeStartup();
     must(await waitFor(br, g.src, 'window.__src && __src.ready'), 'source page');
     if (states.includes('hidden')) for (const lk of locks) { const h = url('hidden', lk); h.ctx = await br.openTab(g.src, h.url); g.hubs.push(h); }
-    await br.activate(g.src);
     for (const h of g.hubs) must(await waitFor(br, h.ctx, 'window.__hub && __hub.ready'), `hub ${h.id}`);
+    // M5's freeze case: a hidden tab that waits for the lock of the hidden hub that holds one.
+    if (waiters && states.includes('hidden') && locks.includes('1')) { const id = `waiter-notif${nf}`; g.waiters.push({ id, ctx: await br.openTab(g.src, `${ORIGIN}/waiter.html?${new URLSearchParams({ id, lockName: `loghub-alive-hidden-lock1-notif${nf}`, post: '5000' })}`) }); }
+    await br.activate(g.src);
     // Minimised, and asked back: one window of a first run stayed on the screen after a single request.
     for (const h of g.hubs) if (h.state === 'minimized') for (let i = 0; i < 3; i++) {
       await br.winState(h.ctx, 'minimized').then(() => { h.stateError = undefined; }, (e) => { h.stateError = e.message; });
       await sleep(400);
       if (/^minimized/.test(await br.winInfo(h.ctx).catch(() => ''))) break;
     }
+    // The cover: the source's window is lifted (without the focus), and each covered hub's window is put directly below it, so the hub is
+    // covered by a window of the kit and not by whatever lay on the screen. Checked in the desktop's own z-order and rectangles.
+    g.pids = br.tree().map((p) => p.pid);
+    const srcId = `src-notif${nf}`, cov = g.hubs.filter((h) => h.state === 'covered');
+    try {
+      // A minimise request the browser ignored three times is made by the desktop itself.
+      const stuck = [];
+      for (const h of g.hubs) if (h.state === 'minimized' && !/^minimized/.test(await br.winInfo(h.ctx).catch(() => ''))) stuck.push(h);
+      if (stuck.length) log(`minimised by Win32: ${stuck.map((h) => h.id).join(', ')}: ${winz(g.pids, stuck.map((h) => ['min', h.id])).ops.join('; ')}`);
+      const wl = winz(g.pids, [['raise', srcId], ...cov.map((h) => ['under', h.id, srcId])]), c = wl.find((w) => w.title.startsWith(srcId));
+      for (const h of cov) {
+        const w = wl.find((x) => x.title.startsWith(h.id));
+        h.cover = !w || !c ? 'window not found' : c.z < w.z && c.rect[0] <= w.rect[0] && c.rect[1] <= w.rect[1] && c.rect[2] >= w.rect[2] && c.rect[3] >= w.rect[3] ? 'own window above, around it' : `NOT covered by the kit (z ${c.z}/${w.z}, ${c.rect} / ${w.rect})`;
+      }
+      if (wl.ops.some((o) => !/ok$/.test(o))) log(`window order: ${wl.ops.join('; ')}`);
+    } catch (e) { for (const h of cov) h.cover = `not checked (${e.message.slice(0, 80)})`; }
     groups.push(g);
   }
   for (const g of groups) for (const h of g.hubs) {
@@ -239,9 +262,10 @@ async function long() {
     h.notifSeen = await g.br.ev(h.ctx, '__hub.snap().notif').catch(() => '?');
     h.window = await g.br.winInfo(h.ctx).catch((e) => e.message);
     await g.br.detach(h.ctx);
-    log(`${h.id}: hidden ${h.reached}, window ${h.window}, notifications ${h.notifSeen}${h.stateError ? `, ${h.stateError}` : ''}`);
+    log(`${h.id}: hidden ${h.reached}, window ${h.window}, notifications ${h.notifSeen}${h.cover ? `, cover: ${h.cover}` : ''}${h.stateError ? `, ${h.stateError}` : ''}`);
   }
   const t0 = Date.now();
+  for (const g of groups) for (const w of g.waiters) { w.before = await g.br.ev(w.ctx, '__w.state()').catch((e) => ({ error: e.message })); await g.br.detach(w.ctx); }
   for (const g of groups) await g.br.ev(g.src, `__src.start(${JSON.stringify({ label: `src-notif${g.notif}`, rate, size })})`);
   log(`sources at ${rate} messages/s of ${size} B for ${minutes} min; hubs are left alone until then`);
   const said = (id, from) => { let best = null; for (const r of server.reports.values()) if (r.id === id && r.from === from && (!best || r.last > best.last)) best = r; return best; };
@@ -251,25 +275,41 @@ async function long() {
     log(`${((Date.now() - t0) / 60000).toFixed(1)} min; seconds since each hub's last POST (page, worker): ${line.join('; ')}`);
   }
   // The end: sources stop first, so whatever a hub still receives was waiting for it; then every hub is shown again and asked.
-  for (const g of groups) { g.srcStats = await g.br.ev(g.src, '__src.stop()').catch((e) => ({ error: e.message })); }
+  // The source's window is lifted first: under other windows its process has background priority, and on a busy PC a Firefox source then
+  // took over 30 s to answer (its record was lost and it posted on while the hubs were read).
+  for (const g of groups) {
+    try { winz(g.pids, [['raise', `src-notif${g.notif}`]]); } catch {}
+    g.srcStats = await g.br.ev(g.src, '__src.stop()', false, 120000).catch((e) => ({ error: e.message }));
+  }
   const stopped = Date.now();
   for (const g of groups) {
     const { br } = g;
-    const collect = async (h, show) => {
-      await show().catch((e) => { h.showError = e.message; });
-      const seen = () => waitFor(br, h.ctx, `document.visibilityState === 'visible'`, 5000);
+    // Shown again for certain: tab activated, page brought to the front, window restored, then lifted above the other windows of the desktop
+    // (without the focus). A frozen page answers only after this has resumed it.
+    const lift = (id) => { try { return winz(g.pids, [['raise', id]]).ops.join('; '); } catch (e) { return e.message.slice(0, 80); } };
+    const collect = async (h, bounds) => {
+      h.shownAt = Date.now();
+      h.showNotes = [...(await br.front(h.ctx, bounds)), lift(h.id)].filter((x) => !/ok$/.test(x));
+      // The page target is gone (Edge: the tab sleeps or was discarded): its tab is activated, which loads the page anew, and that page is asked.
+      if (br.revive && h.showNotes.some((x) => /No target/.test(x))) {
+        const how = [], ctx = await br.revive(h.url, how).catch((e) => { how.push(e.message); return null; });
+        h.revived = how.join('; ');
+        if (ctx) { h.ctx = ctx; h.showNotes = [...(await br.front(h.ctx, bounds)), lift(h.id)].filter((x) => !/ok$/.test(x)); }
+      }
+      const seen = () => waitFor(br, h.ctx, `document.visibilityState === 'visible'`, 6000);
       let vis = await seen();
-      // Not shown (the window did not come to the front): minimised and restored, which raises it.
-      if (!vis) { await br.winState(h.ctx, 'minimized').catch(() => {}); await sleep(500); await br.winState(h.ctx, 'normal').catch(() => {}); await br.activate(h.ctx).catch(() => {}); vis = await seen(); }
-      h.visAtEnd = vis ? 'visible' : 'not visible';
+      // Not shown yet: minimised and restored, which raises the window, and lifted once more.
+      if (!vis) { await br.winState(h.ctx, 'minimized').catch(() => {}); await sleep(500); await br.front(h.ctx, bounds); lift(h.id); vis = await seen(); h.secondTry = true; }
+      h.visAtEnd = vis ? 'visible' : 'NOT visible';
       await sleep(2500);
       h.final = await br.ev(h.ctx, '__hub.full()', false, 10000).catch((e) => { h.finalError = e.message; return null; });
     };
-    for (const h of g.hubs) if (h.state === 'hidden') await collect(h, () => br.activate(h.ctx));
+    for (const h of g.hubs) if (h.state === 'hidden') await collect(h);
+    for (const w of g.waiters) w.after = await br.ev(w.ctx, '__w.state()', false, 8000).catch((e) => ({ error: e.message }));
     await br.activate(g.src).catch(() => {});
     await br.winState(g.src, 'minimized').catch(() => {});
-    for (const h of g.hubs) if (h.state === 'covered') await collect(h, () => br.activate(h.ctx));
-    for (const h of g.hubs) if (h.state === 'minimized') await collect(h, () => br.winState(h.ctx, 'normal', g.inner));
+    for (const h of g.hubs) if (h.state === 'covered') await collect(h, g.inner);
+    for (const h of g.hubs) if (h.state === 'minimized') await collect(h, g.inner);
     for (const h of g.hubs) {
       const label = `src-notif${g.notif}`, sent = g.srcStats?.sent, reps = [...server.reports.values()].filter((r) => r.id === h.id);
       const part = (from) => {
@@ -278,11 +318,19 @@ async function long() {
       };
       const pg = h.final?.page ?? said(h.id, 'page')?.body, wk = h.final?.worker ?? said(h.id, 'worker')?.body, evs = pg?.events ?? [];
       const sil = (from) => Math.round(Math.max(0, ...reps.filter((r) => r.from === from).map((r) => Math.max(r.maxSilence, stopped - r.last))) / 1000);
+      // Frozen and resumed: by being shown at the end (a resume after the show command), earlier on its own, or not at all.
+      const fz = evs.filter((e) => e.e === 'freeze'), rs = evs.filter((e) => e.e === 'resume'), silent = sil('page') > 20 || sil('worker') > 20;
+      const resumed = !fz.length ? (h.final ? (silent ? 'no freeze event, but silent' : 'never frozen') : 'no answer') : !rs.length || rs.at(-1).t < fz.at(-1).t ? 'NOT resumed' : rs.at(-1).t >= h.shownAt - 300 ? 'by being shown' : 'on its own, before the end';
       out.rows.push({ hub: h.id, hidden: h.reached, notif: h.notifSeen, 'page got/sent, lat p50/p99/max ms': part('page'), 'worker got/sent, lat p50/p99/max ms': part('worker'),
         'timer max s (page, worker)': `${ms((pg?.timer?.max ?? 0) / 1000)}, ${ms((wk?.timer?.max ?? 0) / 1000)}`, freeze: evs.filter((e) => e.e === 'freeze').length, resume: evs.filter((e) => e.e === 'resume').length,
-        'POST silence s (page, worker)': `${sil('page')}, ${sil('worker')}`, loads: new Set(reps.map((r) => r.gen)).size, discarded: pg?.wasDiscarded ? 'YES' : 'no', end: h.final ? h.visAtEnd : `no answer (${h.finalError}); last POST used` });
-      (out.detail ??= []).push({ hub: h.id, window: h.window, state: h.state, lock: h.lock, notif: h.notif, reached: h.reached, visAtEnd: h.visAtEnd, final: h.final, finalError: h.finalError, showError: h.showError, stateError: h.stateError,
+        'POST silence s (page, worker)': `${sil('page')}, ${sil('worker')}`, resumed, loads: new Set(reps.map((r) => r.gen)).size, discarded: pg?.wasDiscarded ? 'YES' : 'no', end: h.final ? `shown: ${h.visAtEnd}${h.revived ? ' (page target was gone; a new load)' : ''}` : `shown, no answer (${h.finalError}); last POST used` });
+      (out.detail ??= []).push({ hub: h.id, window: h.window, state: h.state, lock: h.lock, notif: h.notif, reached: h.reached, cover: h.cover, shownAt: h.shownAt, stopped, t0, showNotes: h.showNotes, revived: h.revived, secondTry: h.secondTry, visAtEnd: h.visAtEnd, final: h.final, finalError: h.finalError, showError: h.showError, stateError: h.stateError,
         posts: reps.map((r) => ({ from: r.from, gen: r.gen, first: r.first, last: r.last, count: r.count, maxSilence: r.maxSilence, silences: r.silences, body: h.final ? undefined : r.body })) });
+    }
+    for (const w of g.waiters) {
+      const reps = [...server.reports.values()].filter((r) => r.id === w.id), last = reps.sort((x, y) => y.last - x.last)[0], evs = (w.after?.events ?? last?.body?.events ?? []);
+      (out.waiters ??= []).push({ waiter: w.id, probe: w.before?.probe, 'granted s after start': w.after?.grantedAt ? Math.round((w.after.grantedAt - t0) / 1000) : (w.after?.error ? `no answer (${w.after.error})` : 'never'),
+        freeze: evs.filter((e) => e.e === 'freeze').length, resume: evs.filter((e) => e.e === 'resume').length, 'POST silence s': Math.round(Math.max(0, ...reps.map((r) => Math.max(r.maxSilence, stopped - r.last))) / 1000), events: evs.filter((e) => /freeze|resume/.test(e.e)).map((e) => `${e.e}@${Math.round((e.t - t0) / 1000)}s`).join(' ') });
     }
     (out.sources ??= []).push(g.srcStats);
     log(`source notif${g.notif}: sent ${g.srcStats?.sent}, longest timer gap ${g.srcStats?.gapMax} ms, page ${g.srcStats?.page?.vis}`);
@@ -310,6 +358,7 @@ const file = opt('out', path.join(os.tmpdir(), `m1-${cmd}-${key}-${Date.now()}.j
 fs.writeFileSync(file, JSON.stringify(out, null, 1));
 console.log(`\n${cmd}, ${out.versions.join(', ')}`);
 table(out.rows);
+if (out.waiters) { console.log(''); table(out.waiters); }
 if (out.notes) console.log(out.notes.join('\n'));
 console.log(`\nfull record: ${file}`);
 process.exit(failed ? 1 : 0);

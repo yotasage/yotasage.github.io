@@ -1,0 +1,18 @@
+22:27:37 Edg/159.0.4402.55; before: hubs [{"id":"hub-f1","vis":"hidden","lock":true,"got":803},{"id":"hub-f0","vis":"hidden","lock":false,"got":803}]; waiter {"id":"waiter-f","name":"loghub-alive-f","probe":"held","requestedAt":1797200838924,"grantedAt":null,"events":[],"q":{"held":1,"pending":1}}
+22:27:40 discards page: {"title":"Discards","headers":[],"res":[{"row":"1 4.5 hub-f1 http://127.0.0.1:8800/hub.html?id=hub-f1&chan=fz&recv=both&lock=1&lockName=loghub-alive-f hidden loaded hidden ✘️ [View Reason] Tab is recently visible ✘️ [View Reason] recently visible,holding Web Lock,within threshold,most recently used 0 ✔ [Toggle] just now [Load] [Urgent Discard] [Proactive Discard] [Freeze]","links":["[Toggle]","[Load]","[Urgent Discard]","[Proactive Discard]","[Freeze]"],"clicked":1},{"row":"2 4.5 hub-f0 http://127.0.0.1:8800/hub.html?id=hub-f0&chan=fz&recv=both&lock=0&lockName=loghub-alive-f hidden loaded hidden ✘️ [View Reason] Tab is recently visible ✘️ [View Reason] recently visible,within threshold,most recently used 0 ✔ [Toggle] just now [Load] [Urgent Discard] [Proactive Discard] [Freeze]","links":["[Toggle]","[Load]","[Urgent Discard]","[Proactive Discard]","[Freeze]"],"clicked":1},{"row":"hub-f0 hidden - - - 0.02% - - - - - -","links":[],"clicked":0},{"row":"hub-f1 hidden 57.3 MiB - - 0.00% 0 ms / 1 second (0.00%) - - 0 ms / 1 second (0.00%) - -","links":[],"clicked":0}]}
+22:27:42 freeze by discards: hub-f1 link clicked, hub-f0 link clicked
+22:28:12 35 s: waiter waiting (held 1, pending 1); seconds since last POST: hub-f1 page 20 worker 20, hub-f0 page 17 worker 20
+22:28:42 65 s: waiter waiting (held 1, pending 1); seconds since last POST: hub-f1 page 50 worker 50, hub-f0 page 47 worker 50
+22:29:12 95 s: waiter waiting (held 1, pending 1); seconds since last POST: hub-f1 page 80 worker 80, hub-f0 page 77 worker 80
+22:29:42 125 s: waiter waiting (held 1, pending 1); seconds since last POST: hub-f1 page 110 worker 110, hub-f0 page 107 worker 110
+22:29:42 source stopped: sent 14116, longest timer gap 61.6 ms; frozen time 125 s = about 12523 messages
+22:29:51 hub-f1 (lock 1): answered, resumed by being shown; shown at 126.8 s; events: freeze@11.6s resume@126.8s; in its last POST before it was shown: 1907; wasDiscarded false; counts stood still 4 s after the first answer; loads 1
+22:29:51    page 14116/14116 missing 0 dup 0 late 0 longest latency 13144 ms, longest pause 5387 ms
+22:29:51    worker 14116/14116 missing 0 dup 0 late 0 longest latency 112643 ms, longest pause 111300 ms
+22:29:51    1 s timer, longest period: page 115200 ms, worker 111582 ms
+22:29:58 hub-f0 (lock 0): answered, resumed by being shown; shown at 134.3 s; events: freeze@17.0s resume@134.3s; in its last POST before it was shown: 1907; wasDiscarded false; counts stood still 4 s after the first answer; loads 1
+22:29:58    page 14116/14116 missing 0 dup 0 late 0 longest latency 15076 ms, longest pause 4802 ms
+22:29:58    worker 14116/14116 missing 0 dup 0 late 0 longest latency 118692 ms, longest pause 116935 ms
+22:29:58    1 s timer, longest period: page 119635 ms, worker 116935 ms
+22:29:58 waiter at the end: never granted
+22:30:00 Edg/159.0.4402.55 closed, profile folder removed: yes
