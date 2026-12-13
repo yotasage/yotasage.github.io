@@ -8,6 +8,13 @@
 | Read | [plan.md](plan.md); `docs/serial-monitor/modules.md` (logger, port layer, worker, harness parts), `architecture.md` §3, §6; `lib/serial/logger/*` (all modules, `logger.ts`, `journal.ts`, `sink.ts`, `files.ts`, `rule.ts` in full or nearly); `worker/core.ts`, `protocol.ts`, `sources.ts`; `client.ts` (grep); heads of the `lib/serial/page/` logger, log and storage modules; `components/Serial/` imports and `lo.*` use; harness `lib.mjs`, `check.mjs`, `check-bjs.mjs`; `scripts/run-unit-tests.mjs` |
 | Not read | Decision logs, step notes, most bodies of `copy.ts`, `recover.ts`, `capture.ts`, `steps*.ts`, `suggest.ts`, `useLoggers.ts`, the components, i18n files and tests. Nothing measured |
 
+**Revised 2026-12-13.** Three review rounds and the decisions D55 and D70, with [protocol.md](protocol.md), changed
+what the move must deliver (the captures builder moves too; the journal must serve the link's resume), and the serial
+monitor's code moved on (its third feedback, W1–W7, `1e2d669b`). So: the step list and risks of section 7 were
+rewritten and moved to [engine-steps.md](engine-steps.md) (steps L0–L10; this file would have passed its size
+limit); sizes, counts and line numbers in sections 1–6 were checked against that code and corrected where stale
+(marked "2026-12-13" where more than a number changed); sections 8 and 9 say what the plan made of them.
+
 Labels: **Code** (file:line), **Docs** (document, section), **Unsure**. Sizes in kB.
 
 ## 1. Summary
@@ -18,8 +25,10 @@ Labels: **Code** (file:line), **Docs** (document, section), **Unsure**. Sizes in
 - The storage half (journal, disk copy, recovery, download, rotation, formats) is generic as it stands. Its only
   serial words are the OPFS root name `serial`, the Web Lock prefix `serial-journal:`, the IndexedDB name of the
   picked folder and the picker id. **Code**: `files.ts:43`, `journal.ts:62`, `page/folder.ts:7-12`.
-- To split: `logger.ts` (28.7 kB) and the logging half of `worker/core.ts` (33.1 kB; about 8 kB is logging, **Unsure**).
-- The editor is tied to the serial monitor by one hook, `useLoggers` (31.4 kB), through about 30 `lo.*` members (section 4).
+- To split: `logger.ts` (29.0 kB) and the logging half of `worker/core.ts` (33.2 kB; about 8 kB is logging, **Unsure**).
+- The editor is tied to the serial monitor by one hook, `useLoggers` (31.5 kB), through about 30 `lo.*` members (section 4).
+- 2026-12-13: the editor's values and the capture builder are also tied to the tool's captures list, which tiles
+  share (`lib/serial/page/captureList.ts`, sections 2c and 4).
 
 ## 2. Inventory (answers question 1)
 
@@ -39,6 +48,10 @@ Labels: **Code** (file:line), **Docs** (document, section), **Unsure**. Sizes in
 | `download.ts` | 3.0 | Cuts a journal file at its last whole record, offers a download | `format`, `files`, `journal` |
 | `template.ts` | 3.4 | A text row from `{name}` parts | none. `TEMPLATE_FIELDS` names `port` (`template.ts:13`) |
 | `fakefs.ts`, `testkit.ts` | 7.8, 3.8 | Test rigs; `fakefs` imports `../devices/fireHose` (`:7`), `testkit`'s `Rig` uses `LineSplitter`, `LineStore`, `SimResult` (`:5-10`) | serial (tests only) |
+
+2026-12-13: `fakefs.ts` also imports `./testkit` (`:11`). Of the 13 engine tests, 9 use the `Rig`, a simulated
+device, `../lines` or `../store` (`captures`, `format`, `gate`, `history`, `journal`, `logger`, `rule`, `suggest`,
+`template`): they stay in `lib/serial/logger/`; `copy`, `recover`, `mods` and `steps` can move.
 
 ### 2b. Serial-specific (stays in `lib/serial/`)
 
@@ -62,16 +75,19 @@ them only if it logs serial lines with captures (question 4).
 | `suggest.ts` | 13.3 | "Log this value": rule and capture suggestions from a line | `../find`, `capture`, `steps`, `stepsRun` |
 
 Proposal: `rule`, `capture`, `mods`, `modsCheck` move with the engine (the `Logger` constructor needs them,
-`logger.ts:10,16`). `steps*` and `suggest` stay in `lib/serial/logger/` until a second tool's builder needs them.
+`logger.ts:10,16`). **Changed 2026-12-13 (D37, D55):** `steps*` and `suggest` move too (step L2), because the hub's
+editor has the captures builder (without the raw format). The builder's page logic is tied to the captures list
+(`lib/serial/page/captureList.ts`, key `serial.captures`), whose line 13 imports `./tiles`: steps L9 and L10 of
+[engine-steps.md](engine-steps.md) cut that tie.
 
 ### 2d. Mixed (needs splitting)
 
 | Module | kB | Seam |
 | --- | --- | --- |
-| `logger.ts` | 28.7 | `Logger` has two jobs in one class. (1) **Lifecycle**: state machine, gate, rotation, file open/close, flush, pause, counters (`logger.ts:242-404`) and `LoggerSet`'s timing checks (`run`, `share`, `tick`, `nextDue`; `:699-768`). (2) **Line to row**: `process`, `take`, `row`, `fill`, `chunk` (`:410-594`). The row writer already takes everything from a `Capture`-shaped object (`texts`, `nums`, `columns`) and the line `text` (`:509-555`), so a value source only needs a second way to fill those. Input: `LineBatch` (`:94-102`) and, for raw loggers, bytes (`:581`, `:747`) |
-| `worker/core.ts` | 33.1 | Logging is about 11 fields (`set`, `loggers`, `dests`, `journal`, `copy`, `logTimer`, …; `core.ts:91-118`), the journal start in `init` (`:171-181`), `armLoggers`, `loggerOp`, `loggerDest`, `entryOp`, `storageEvent`, `folder`, part of `dispose` (`:594-712`) and `loggerInfos`/`values` (`:854-874`). Source handling (open, close, send, break, repeats, queries, pause, rows) does not touch them except through `this.set.bytes`, `this.set.lines`, `this.set.deviceTime` and `armLoggers()` (`:530`, `:558-560`) |
-| `worker/protocol.ts` | 14.7 | The logger part: commands `logger`, `loggerDest`, `folder`, `folderResume`, `dest`, `entry`, `init.journal/dest` (`protocol.ts:235-290`); events `loggers`, `values`, `storage` in `Batch` (`:171-199`, `:223-225`), `ready.session/storage` (`:299`). Types `LoggerInfo`, `ValueInfo`, `StorageEvent` |
-| `client.ts` | 25.6 | Logger calls (`addLogger`, `loggerDest`, `entryDone`, `logger()`), the folder handle, and the replay of loggers, dests and folder after a restart (`client.ts:121-129`, `:363-393`, `:548-576`) |
+| `logger.ts` | 29.0 | `Logger` has two jobs in one class. (1) **Lifecycle**: state machine, gate, rotation, file open/close, flush, pause, counters (`logger.ts:242-408`) and `LoggerSet`'s timing checks (`run`, `share`, `tick`, `nextDue`; `:706-770`). (2) **Line to row**: `process`, `take`, `row`, `fill`, `chunk` (`:410-595`). The row writer already takes everything from a `Capture`-shaped object (`texts`, `nums`, `columns`) and the line `text` (`:509-557`), so a value source only needs a second way to fill those. Input: `LineBatch` (`:94-102`) and, for raw loggers, bytes (`:581`, `:754`) |
+| `worker/core.ts` | 33.2 | Logging is about 11 fields (`set`, `loggers`, `dests`, `journal`, `copy`, `logTimer`, …; `core.ts:91-118`), the journal start in `init` (`:171-181`), `armLoggers`, `loggerOp`, `loggerDest`, `entryOp`, `storageEvent`, `folder`, part of `dispose` (`:595-711`) and `loggerInfos`/`values` (`:855-875`). Source handling (open, close, send, break, repeats, queries, pause, rows) does not touch them except through `this.set.bytes`, `this.set.lines`, `this.set.deviceTime` and `armLoggers()` (`:449`, `:466`, `:531`, `:558-561`) |
+| `worker/protocol.ts` | 14.8 | The logger part: commands `logger`, `loggerDest`, `folder`, `folderResume`, `dest`, `entry`, `init.journal/dest` (`protocol.ts:237-291`); events `loggers`, `values`, `storage` in `Batch` (`:171-199`, `:225-227`), `ready.session/storage` (`:301`). Types `LoggerInfo`, `ValueInfo`, `StorageEvent` |
+| `client.ts` | 25.6 | Logger calls (`addLogger`, `loggerDest`, `entryDone`, `forgetEntry`, `logger()`), the folder handle, and the replay of loggers, dests and folder after a restart (`client.ts:124-125`, `:364-407`, `:551-582`) |
 | `page/loggers.ts` etc. | 14.6 + | `LoggerEntry` carries a serial `port` key (D130) and `portName` (`loggers.ts:28-40`); the rest (spec checks, plan, undo) is generic |
 
 ## 3. Data model at the seam (answers question 2)
@@ -79,10 +95,10 @@ Proposal: `rule`, `capture`, `mods`, `modsCheck` move with the engine (the `Logg
 ### What a logger consumes today
 
 - **Lines**: a `LineBatch` over the `LineStore`: the decoded text of each line, its time (the line clock, ms), its
-  flags (`SENT`, `NOTE`, `CLEAR`) and, on the store, a device time. **Code**: `logger.ts:94-102`, `:654-693`. The
+  flags (`SENT`, `NOTE`, `CLEAR`) and, on the store, a device time. **Code**: `logger.ts:94-102`, `:661-704`. The
   `LineStore` members used are `first`, `end`, `text`, `textRange`, `time`, `flags`, `setDeviceTime`, `deviceTime`
-  (`logger.ts:476,577,655-689,719`). Three flag constants come from `store.ts` (`logger.ts:9`).
-- **Raw bytes** (raw format only), as the port gave them, with the same stamp. **Code**: `logger.ts:581-594`, `:747`.
+  (`logger.ts:476,577,662-696,726`). Three flag constants come from `store.ts` (`logger.ts:9`).
+- **Raw bytes** (raw format only), as the port gave them, with the same stamp. **Code**: `logger.ts:581-595`, `:754`.
 - **Captured values** are made inside the logger from the line text (`cap.exec(text)` fills `texts`/`nums`;
   `logger.ts:472-486`). They are not an input; the logger does not receive timestamped numbers.
 - **Time**: the line clock `stamp` is `performance.timeOrigin + performance.now()` (`logger.ts:611`, and `stamp()` in
@@ -91,14 +107,14 @@ Proposal: `rule`, `capture`, `mods`, `modsCheck` move with the engine (the `Logg
 
 ### The logger spec
 
-- `LoggerSpec` (`logger.ts:21-72`): `name`, `format` (`raw|text|csv|json`), `rule`, `captures`, `keepLast`, `columns`,
+- `LoggerSpec` (`logger.ts:21-73`): `name`, `format` (`raw|text|csv|json`), `rule`, `captures`, `keepLast`, `columns`,
   `template`, `when`, `throttle`, `start`, `stop`, `rotate`, `time`, `sent`, `clockLine`, `delimiter`, `guard`, `save`,
   `history`. Plain JSON, no functions. Serial-only fields: `raw` format, `sent`, `history` (the store's old lines),
   `rule.sources` (a serial source id). The rest serves any source.
-- The page keeps it as `LoggerEntry` in `localStorage` key `serial.loggers` (`loggers.ts:14`, `writeLoggers` at
-  `:100`): `{ v: 1, list: [{ id, port, portName, spec, on, colour, dest }] }`, plus `values`/`headers` from the
+- The page keeps it as `LoggerEntry` in `localStorage` key `serial.loggers` (`loggers.ts:15`, `writeLoggers` at
+  `:101`): `{ v: 1, list: [{ id, port, portName, spec, on, colour, dest }] }`, plus `values`/`headers` from the
   V1b list (`serial.captures`, `captureList.ts:15`). `port` is D130's source key (`device:lab-board`,
-  `usb:2e8a-000a`); `planLoggers` adds the current source id to `rule.sources` (`loggers.ts:1-7`, `:81`).
+  `usb:2e8a-000a`); `planLoggers` adds the current source id to `rule.sources` (`loggers.ts:1-7`, `:82`, `:199`).
   Session files (`.serial.json`) and links (`#cfg=`) carry the same entries (**Code**: `session.ts:1-6`, `link.ts:1-8`).
 
 ### OPFS layout, as it is written now
@@ -150,17 +166,26 @@ by the adapter; patterns run on that rendering.
 | --- | --- | --- | --- |
 | `LoggerEditor.tsx` (24.3) | `t`, `lo: Loggers`, `open`, `pin`, `captures`, `openCapture`; reads 16 `lo.*` members (**Code**: grep) | Port choice (`portChoices`, `PortSelect`, `DEVICE_IDS` from `SerialToolbar`, `LoggerEditor.tsx:10-19`); Values section and "New capture…" (captures list); raw format | Name, format, time, rule steps, start/stop, rotation, columns, row, colour, "Saves to", preview |
 | `LoggerCaptures.tsx` (17.3) | pure props (`spec`, `set`, `preview`, `e`, `captures`) | `CapturesSection`, `ValuesSection` (regex, steps, the list) | `Section`, `Field`, `MarkedRow`, `whereText` (editor chrome) |
-| `LoggerRow.tsx` (13.7) | pure props (`e`, `names`, `setEntry`) | none beyond the name `port` in columns | the whole "Values and row" (columns as chips, template, "when a row is written") |
+| `LoggerRow.tsx` (15.7) | pure props (`e`, `names`, `setEntry`) | none beyond the name `port` in columns | the whole "Values and row" (columns as chips, template, "when a row is written") |
 | `LogsFolder.tsx` (7.0) | `lo` (9 members) | none | folder choice, reconnect, remove question |
 | `LoggersPanel.tsx` (12.3) | `lo` (about 15 members) | `RecordTools`, `isFile`, `portLabel` | the list, state text, counts |
-| `LogsView.tsx` (14.1), `LogDetails.tsx` (5.7) | `lo`, `rd` | The reader tabs (`LogTabs`, `logViewer`, `Terminal`: a saved log opened as a serial source) | The tree by day, logger, file; sizes; file actions |
-| `useLoggers.ts` (31.4) | `LoggersDeps`: hub, settings, undo, `SerialClient`, sources, mirrors | All of it (draft, plan, preview in the trial worker over a `SourceMirror`) | The idea: a host gives the editor its state |
+| `LogsView.tsx` (23.4), `LogDetails.tsx` (5.7), `LogSelection.tsx` (4.7, W3) | `lo`, `rd` | The reader tabs (`LogTabs`, `logViewer`, `Terminal`: a saved log opened as a serial source) | The tree by day, logger, file; sizes; file actions |
+| `useLoggers.ts` (31.5) | `LoggersDeps`: hub, settings, undo, `SerialClient`, sources, mirrors | All of it (draft, plan, preview in the trial worker over a `SourceMirror`) | The idea: a host gives the editor its state |
 
-Other facts. **Code**: the harness reaches the hook through `window.__serialLoggers` (`useLoggers.ts:577-592`), used
-by 17 scripts (grep). The editor's data-testids start `serial-le-`, `serial-lp-`, `serial-folder-`; about 128 are in
-these files, and the harness scripts mention the `serial-le-`, `serial-lp-` and `serial-folder` ones on 157 lines (grep counts).
+Other facts. **Code**: the harness reaches the hook through `window.__serialLoggers` (`useLoggers.ts:605`), used
+by 20 scripts (grep 2026-12-13). The editor's data-testids start `serial-le-`, `serial-lp-`, `serial-folder-`; about
+128 were in these files, and the harness scripts mentioned them on 157 lines (counts of 2026-12-11, not recounted).
 
-**Words** (**Code**): keys `serialLoggers.*` (166 uses), `serialLogs.*` (25), reader `serialLogView.*` (40); files `serialLoggerEd.ts` 10.5 kB, `serialLoggers.ts` 3.9, `serialLogs.ts` 4.4 (EN), each with a `*Nb.ts`, registered through `lib/ui/i18nRegister/`. About 52 of the 160 editor keys mention "port" or "line" (loose grep). **CSS**: `SerialLoggers.module.css` (13.0 kB), `SerialLogs` (2.1), `SerialPorts` (10.3, shared bits such as `.bad`), `SerialCapture` (9.0); `PlotterInspector` (the shared studio look) is already generic.
+**2026-12-13, the capture builder (D55).** The editor's Values section (`LoggerCaptures.tsx`) and `LoggerRow.tsx` read
+the tool's captures list (`lib/serial/page/captureList.ts`, `capturePlan.ts`, `loggerRow.ts`, `loggerValues.ts`). The
+builder is `CaptureBuilder.tsx` (23.4) with `CaptureSteps.tsx` (10.3), `CaptureValue.tsx` (11.7), `CaptureRegex.tsx`
+(6.5) and `CaptureLines.tsx` (3.7), loaded lazily (`components/Serial/lazy.tsx:73`); its logic is
+`lib/serial/page/captureBuild.ts` (14.7), `captureCheck.ts` (13.7), `captureExamples.ts` (5.0), `explain.ts` (7.0).
+Serial ties: sample lines from a `SourceMirror` and the terminal view, a worker started through
+`lib/serial/worker/spawn` (`CaptureBuilder.tsx:214`), the tiles in `captureList.ts` and `capturePlan.ts`. The list UI
+with its tiles (`CaptureRows.tsx`, `CapturesPanel.tsx`, `CapturesView.tsx`) is serial's own.
+
+**Words** (**Code**): keys `serialLoggers.*` (166 uses), `serialLogs.*` (25), reader `serialLogView.*` (40) (counts of 2026-12-11); files `serialLoggerEd.ts` 11.0 kB, `serialLoggers.ts` 3.9, `serialLogs.ts` 4.4, `serialCapture.ts` 16.8 (EN), each with a `*Nb.ts`, registered through `lib/ui/i18nRegister/`. About 52 of the 160 editor keys mention "port" or "line" (loose grep). **CSS**: `SerialLoggers.module.css` (14.7 kB), `SerialLogs` (2.1), `SerialPorts` (10.4, shared bits such as `.bad`), `SerialCapture` (9.0); `PlotterInspector` (the shared studio look) is already generic.
 
 Proposed host interface, `LoggerEditorHost` (names as today, so `Loggers` satisfies it structurally): `list`, `live`
 (`get`, `subscribe`, `infos`, `files`), `draft`, `preview`, `canSave`, `blocked`, `refusals`, `sources`, `sourceFor`,
@@ -175,20 +200,22 @@ the few words that say "line" or "port".
 **Unit tests** (`npm test`, `scripts/run-unit-tests.mjs` collects every `lib/**/*.test.ts` wherever it lives,
 **Code**: `run-unit-tests.mjs:11-23`, so moved tests are found). Engine: 13 files, about 97 kB (`lib/serial/logger/*.test.ts`). Worker: `core`, `dest`, `move`, `pause` guard the logging part of the core.
 Page logic: the loggers, logs, capture, session and link tests in `lib/serial/page/*.test.ts`, and `lib/serial/logfile.test.ts`. They must pass with **no change to an
-assertion**; only import paths may change.
+assertion**; only import paths may change. 2026-12-13: `npm run verify` ran 2,046 unit tests at W7; nine engine tests
+stay in `lib/serial/logger/` (section 2a).
 
 **Harness** (`scripts/harness/serial/`, **Docs**: modules.md "checks"):
 - `check.mjs` rows `logger: rule, capture, steps, mods, throttle, gate, format, rotate, suggest, logger, journal, copy,
   recover, download` and `--storage`. Rows are keyed by the test names' prefix (`check.mjs:28-47`), not by path, so
   they survive a move **if the compiled test list still finds the files**.
-- **Plumbing that breaks on a move** (**Code**): `lib.mjs:61-101` compiles `lib/serial` (and `devices`, `logger`,
-  `page/capturePlan.ts`) with `rootDir: lib/serial`; a file outside it fails the compile. `loggerTests` is read from
+- **Plumbing that breaks on a move** (**Code**): `lib.mjs:62-101` compiles `lib/serial` (and `devices`, `logger`,
+  `page/capturePlan.ts`) with `rootDir: lib/serial` (`:83`; also `:39`, `check-worker.mjs:32`, `check-s4c.mjs:27`); a
+  file outside it fails the compile. `loggerTests` is read from
   `<out>/logger` (`lib.mjs:98`). `bundleSerial` names modules by path under that root, and the storage pages load
   `L('logger/journal')`, `L('logger/files')`, `L('logger/recover')`, `L('logger/copy')`, `L('logger/logger')`,
   `L('logger/rotate')`, `L('logger/format')` (`page/storage-page.js:8-9`, `storage-worker.js:6-11`). These need
   `rootDir: lib`, a new id prefix and `loggerTests` read from both folders. Assertions stay as they are.
-- `check-worker.mjs`, `check-s4c.mjs`, `storage.mjs` (journal rate, recovery after killing the renderers, B-COPY), `bench-loggers.mjs`, `perf`, `soak`, `background`, and 11 `ui-*.mjs` areas (loggers, logs, folder, recover, files, link, session, v2a, v4, u2b, u4b, u1b). They use `data-testid`s and `window.__serialLoggers`: keep both.
-- `check-bjs.mjs` (B-JS ≤ 120 kB, last measured 116.2 kB, **Docs**: performance.md) counts the page's chunks the
+- `check-worker.mjs`, `check-s4c.mjs`, `storage.mjs` (journal rate, recovery after killing the renderers, B-COPY), `bench-loggers.mjs`, `perf`, `soak`, `background`, and 11 `ui-*.mjs` areas (loggers, logs, folder, recover, files, link, session, v2a, v4, u2b, u4b, u1b). They use `data-testid`s and `window.__serialLoggers`: keep both. 2026-12-13: there are 42 `ui-*.mjs` scripts now; 18 name the editor's, the folder's or the builder's test ids (v3a, v3b, v6a, w1, w2, w5 among the new ones). `node check.mjs --storage`, `--worker` and `--s4c` run one part each.
+- `check-bjs.mjs` (B-JS ≤ 120 kB; **119.4 kB at W7**, **Docs**: the serial monitor's notes-W7.md, was 116.2) counts the page's chunks the
   small text-case page does not load. Moving files does not change what is in a chunk; changing a lazy boundary does.
 
 ## 6. Storage keys and compatibility (answers question 5)
@@ -210,20 +237,25 @@ A new OPFS root for another tool (`bench/`, `log-hub/`) shares no files with `se
 
 ### Target layout
 
+Revised 2026-12-13 (D36, D37, D55, D70); the step that makes each part is in [engine-steps.md](engine-steps.md).
+
 ```
 lib/logging/                    the engine; imports nothing from lib/serial (a check in scripts/check-repo.mjs)
   lineFlags.ts  text.ts         tiny: CLEAR/NOTE/SENT; escapeRegExp, NUMBER, JSON_NUMBER (so the hub does not pull store.ts or find.ts)
-  source.ts                     LineSource (the LineStore's 8 members used) and ValueFrame
+  source.ts                     LineSource (the LineStore's 8 members used) and ValueFrame (L4)
   sink.ts format.ts rotate.ts throttle.ts gate.ts rule.ts capture.ts mods.ts modsCheck.ts template.ts
-  logger.ts                     Logger, LoggerSet (+ values(frame), step L4)
-  root.ts                       LogRoot { opfs: 'serial', lockPrefix, idbName, pickerId } with the serial values as the default
-  files.ts journal.ts copy.ts recover.ts download.ts fakefs.ts testkit.ts (generic part), *.test.ts
+  steps.ts stepsCompile.ts stepsRun.ts suggest.ts    the captures built of steps and the suggestions (D37, D55)
+  logger.ts  row.ts             Logger, LoggerSet; the row writer split off before values(frame) (L4)
+  root.ts                       LogRoot per tool (D36): { opfs, lockPrefix, idbName, pickerId } and L8's options; serial's values the default
+  files.ts journal.ts copy.ts recover.ts download.ts fakefs.ts; records.ts (the one record-boundary rule, L8)
   worker/protocol.ts            LogCommand, LogEvent, LoggerInfo, ValueInfo, StorageEvent
   worker/host.ts                LogHost: set, journal, copy, loggerOp, loggerDest, entryOp, folder, armLoggers, infos, values, dispose
-  worker/client.ts              LogClient: addLogger, loggerDest, entryDone, forget, restart replay
-  page/                         generic page logic: loggerCheck, logs, logTree, keptLogs, keptStore factory, folder (moved last)
-components/Logging/             shared editor, panel, folder, list (host interface, section 4)
-lib/serial/logger/              steps*, suggest, preset.ts; the Rig of testkit
+  worker/client.ts openRead.ts  LogClient: addLogger, loggerDest, entryDone, forget, restart replay; reading a file being written
+  page/                         loggers, loggerCheck, loggerRow, loggerValues, loggerPreview; captureList, captureCheck, capturePlan,
+                                captureBuild, captureEdit, captureExamples, explain (L9); logs, logTree, keptLogs, keptStore factory, folder (L6)
+components/Logging/             the shared editor, panel and folder (L5) and the capture builder (L10), each behind a host
+lib/serial/logger/              preset.ts, testkit.ts (the Rig) and the nine tests that run the engine through the serial line pipeline
+lib/serial/page/                tiles, captureMigrate, oldFormsFixture, the tile and watch halves of captureList and capturePlan
 lib/serial/worker/core.ts       SerialCore keeps sources, queries, repeats, pause; owns a LogHost
 ```
 
@@ -231,51 +263,34 @@ Dependency rule: `lib/serial` may import `lib/logging`; never the other way. The
 `lib/serial/*` (it gets lines from the channel). `LogHost` takes a `LineSource` per source, so the hub fills a plain
 buffer, not a `LineStore`.
 
-### Order of moves (each fits one agent; line counts are estimates, **Unsure**)
+### Order of moves and risks: moved 2026-12-13
 
-| Step | What | Lines touched | Checks that must pass |
-| --- | --- | --- | --- |
-| L0 | Seams in place, no move: `lineFlags.ts`, `text.ts` (`escapeRegExp`, `NUMBER`), `LineSource` interface used by `logger.ts` instead of `LineStore`, `LogRoot` options with serial defaults (`files.ts`, `journal.ts`, `recover.ts`, `folder.ts`, `keptStore.ts`) | 150–300 | `npm test`, `check`, `verify` |
-| L1 | Move the storage half (`sink`, `files`, `format`, `rotate`, `journal`, `copy`, `recover`, `download`, `throttle`, `fakefs`, generic `testkit`) and its tests to `lib/logging/`; a script rewrites the imports of 43 non-test importers outside the logger folder (components, page logic, worker, client, `logfile.ts`, one i18n file, two harness scripts); `lib.mjs` and the four storage/worker page scripts get the new roots and ids | mostly renames, 100–200 changed lines | all, plus `check --storage` |
-| L2 | Move `logger`, `gate`, `rule`, `capture`, `mods`, `modsCheck`, `template` and tests; `preset.ts`, `steps*`, `suggest` stay and import from `lib/logging` | renames, about 80 changed lines | all |
-| L3 | Extract `LogHost` and the logging protocol and client parts; `SerialCore.handle` takes the same commands and delegates; `core.ts` loses about 8 kB (**Unsure**) | 600–900 | `core`, `dest`, `move`, `pause` unit tests; `check-worker`, `storage`, `ui-loggers`, `ui-logs`, `ui-folder`, `ui-recover` |
-| L4 | Value input: `ValueFrame`, `LoggerSet.values`, `Logger.processValues`, tests (a fake bench source through every format, rotation, throttle, time gate), a rate row | 400–700, new tests | all existing unchanged, new rows |
-| L5 | Shared editor: `LoggerEditorHost`; editor, `LoggerCaptures` chrome, `LoggerRow`, `LogsFolder`, `LoggersPanel` to `components/Logging/`; serial's `Loggers` implements the host; word keys, test ids and `__serialLoggers` stay | 1,500–2,500 | all `ui-*` areas that use loggers, B-JS ≤ 120 kB |
-| L6 | Generic page logic (`logs`, `logTree`, `keptLogs`, `keptStore` factory) and the per-root storage manager entries | 500–900 | `keptLogs`, `logs`, `logTree` tests, `ui-logs`, storage manager row |
-| L7 | The Log hub's feed (this is Log hub plan step 3, not part of the move): `BroadcastChannel` receiver in the hub's worker calling `LogHost.feedLines(source, …)` and `feedValues(source, frame)` | new code | the hub's own checks |
+The step list is in [engine-steps.md](engine-steps.md): L0–L7 keep their ids and meaning, with what changed marked
+(L2 takes `steps*` and `suggest`, D37 and D55; L5 is the components only), and L8 (the journal for the link's resume,
+D70), L9 (the page logic of loggers and captures) and L10 (the capture builder's components) are new. That file also
+holds each step's files and "done when", the journal claims checked against the code, the 40 kB and B-JS budgets, the
+order, what to agree with the serial monitor's coordinator, the risks and the open questions.
 
-L0–L2 are one agent each (L1 and L2 together if the import script is reliable). L3 and L5 are the large ones.
-
-### Risks
-
-1. **The 40 kB file budget (biggest).** **Code**: `core.ts` 33.1 kB, `useLoggers.ts` 31.4, `logger.ts` 28.7,
-   `LoggerEditor.tsx` 24.3; `check-repo.mjs` fails a file at 40,960 B (`check-repo.mjs:15-21,330-348`). L3 lowers `core.ts`.
-   L4 and the host interface add to `logger.ts` and the editor: split `Logger`'s lifecycle from its row writing at L4
-   if `logger.ts` passes about 34 kB.
-2. **Harness plumbing** (section 5): `rootDir` and module ids in `lib.mjs` and four page scripts; a wrong id fails every storage row. Change them in L1 and run `check --storage`.
-3. **Importer churn**: 43 non-test files import `serial/logger/*`. Use a script, not re-export stubs (stubs hide the dependency direction and double the harness bundle's ids).
-4. **Bundle size** (B-JS 116.2 kB of 120): keep `LoggerEditor` lazy and the `await import`s of `mods` and the steps
-   compiler; `components/Logging` must not import the serial hook. **Unsure**: whether the bundler drops the unused
-   `LineStore` class when only the flags are imported; L0 removes the question.
-5. **Hub pulls serial code**: guard with a `check-repo` rule banning `lib/logging` and the hub's page from importing
-   `lib/serial` (same style as the existing bans).
-6. **Compatibility** (section 6): new spec fields optional; serial's lock and root names unchanged (old and new tabs share `serial/` after a deploy).
-7. **Words**: the editor says "port" and "line". Keep the key names and pass `vocab` for the 50 or so that differ.
-8. **Reading open files**: only the owning worker can read a journal file being written (`openRead.ts`). This limits
-   D12 (question 2).
+Two risks of the first list that still stand and are not repeated there: new spec and manifest fields stay optional,
+and the serial monitor's lock and root names stay, because old and new tabs share `serial/` after a deploy (section
+6); only the owning worker can read a journal file being written (`lib/serial/worker/openRead.ts`), so the page
+reads through the worker (the link's sender too, D33).
 
 ### Where the Log hub's own sources plug in
 
 Not `worker/sources.ts`: that file is `DeviceSource` and `PortSource`, the serial worker's idea of a source (open,
 send, break, signals; **Code**: `sources.ts:20-37`). The hub needs a source that only delivers. Plug in at the
 `LogHost` seam instead (where `SerialCore` calls today): `set.lines(store, from, to, id)` and `set.bytes(...)`
-(`core.ts:530,558`). The channel source in the hub's worker (BroadcastChannel is available in dedicated workers,
+(`core.ts:531,559`; the hub never calls `bytes`: no raw format, D55). The channel source in the hub's worker (BroadcastChannel is available in dedicated workers,
 **Unsure**: to be measured in D10's step) turns each message into either a line batch over a small `LineSource`
 buffer, or a `ValueFrame`, and gives it to the host. The per-source ring buffer and "ask for what was missed" (D10) sit in
 the channel source and the feeding tab, not in the engine; a gap becomes a `NOTE` line or a marker row (as `markGap`
 does for port losses, **Docs**: modules.md `LineSplitter.markGap`).
 
 ## 8. Proposed changes to the plan
+
+2026-12-13: taken into [plan.md](plan.md) as R8–R11 and D34–D37. Item 7 is reversed: the hub's editor has the
+captures builder, without the raw format (D37, D55). Item 6's steps are now L0–L10.
 
 1. **D2** names the engine's seams: "generic engine in `lib/logging/` (journal, copy, recovery, formats, rotation,
    throttle, gate, rule, capture); the serial monitor keeps its port, store, devices, steps and suggestions; the
@@ -295,6 +310,10 @@ does for port losses, **Docs**: modules.md `LineSplitter.markGap`).
    importing `lib/serial`, in the same check-repo section.
 
 ## 9. Questions for the owner
+
+Answered 2026-12-11: 1 by D34 (both, per feed, lines first); 2 by D35 (the files the hub writes itself; other tools'
+closed files are BL502); 3 by D36 (one folder per tool); 4 by D37 as amended by D55 (no: the builder is in the first
+hub, the raw format is not). The questions open now are in [engine-steps.md](engine-steps.md) section 9.
 
 1. **What does the serial monitor feed the Log hub?**
    (a) Its text lines, logged with the hub's own rule and format. (b) Its captured values (the named values its

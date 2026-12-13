@@ -329,6 +329,11 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
 - **M16** The handshake of [protocol.md](protocol.md) (X25519, AES-256-GCM, SHA-256; P-256 is out, D59) in all three
   browsers against the shared vectors, the Python receiver on `cryptography` and on its pure fallback, later Rust;
   encryption throughput at 32 KiB messages on the page and in a worker, and the pure fallback's.
+  **Partly measured 2026-12-13** (Fable 5.2, `scripts/harness/log-hub/protocol/wc.mjs`, over `http://127.0.0.1`): the
+  handshake in Web Crypto reproduces the published Noise vector and the first token row in headless Edge 159, Chrome
+  158 and Firefox 162; sealing 32 KiB messages ran at about 700 MB/s in Edge and Chrome and 85 MB/s in Firefox. A
+  low-order point makes X25519 throw (`OperationError` in Chromium, `DataError` in Firefox). Left: the Python
+  receiver's two paths, Rust, and a worker.
 - **M17** Client-side navigation: a `next/link` from a page with one meta policy to a page with another: which policies
   are in force afterwards (expected: the first page's stay and only add up); a full page load in and out; the hub's
   check that its own strict policy is in the document.

@@ -103,17 +103,19 @@ The rules are only as good as the guarantee that no other code path opens a conn
 
 - **E1. One module opens every connection.** `lib/link/` (name to confirm) is the only place in the code allowed to
   call `new WebSocket`, `WebSocketStream`, `WebTransport`, `EventSource`, `navigator.sendBeacon` or `fetchLater`;
-  `RTCPeerConnection` is banned everywhere (peer mode was cut, Log hub plan D62). `BroadcastChannel`, `SharedWorker`
-  and `navigator.locks` are allowed in one tab-to-tab bus module only, and `importScripts` and
-  `serviceWorker.register` only where listed by path. The site's own code (`pages/`, `components/`, `lib/`) calls `fetch` and
+  `RTCPeerConnection` is banned everywhere (peer mode was cut, Log hub plan D62). `SharedWorker` is banned everywhere too (D38). `BroadcastChannel` is
+  allowed in one tab-to-tab bus module only, `navigator.locks` there and in the shared logging engine (`lib/logging/`,
+  whose journals hold a lock per session), and `importScripts` and `serviceWorker.register` only where listed by path. The site's own code (`pages/`, `components/`, `lib/`) calls `fetch` and
   `XMLHttpRequest` only through one helper that checks at run time that the address is the site's own, `blob:` or
-  `data:` (Log hub plan D66), `lib/link/` included; the check parses the code with the TypeScript compiler and bans the
+  `data:` (Log hub plan D66), `lib/link/` included (a `POST` transport for the link, should O11 ever choose one, would be
+  the one named exception, under C8's rule on redirects); the check parses the code with the TypeScript compiler and bans the
   names wherever they appear (identifier, property or string). Vendor code is handled in tiers (D76): on the page it is
   confined by E2's `connect-src`, so vendor folders are exempt from the ban by path, each with its reason; a vendor
   worker is started from a `blob:` URL where it can be, since such a worker inherits the page's policy (not
   occt-import-js or the pdf.js worker, which need `Function`); a worker that stays a URL worker gets an entry file of
   the site's own whose first lines wrap or remove `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`,
-  `importScripts` and `Worker`. Libraries that fetch inside their
+  `importScripts` and `Worker`, on the prototype too (a wrapper on `self` alone is bypassed through
+  `WorkerGlobalScope.prototype`). Libraries that fetch inside their
   own code are configured with root-relative paths (`locateFile`, `workerSrc`, `workerPath`, `corePath`, `langPath`, ...)
   so none falls back to a CDN, and a post-build scan of `out/` and `public/` (workers included) for these names and for
   absolute `http(s)://` and `ws(s)://` addresses works as a ratchet with a committed allow-list per vendor folder, so a
