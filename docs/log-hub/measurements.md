@@ -1,0 +1,95 @@
+# Log hub: the measurements of step 1 (M1–M21)
+
+Part of the [Log hub plan](plan.md); the list was in [research-browser.md](research-browser.md) until 2026-12-13,
+whose sections Q1–Q9 say what was expected and why. Each measured item names its notes file; the kits are in
+`scripts/harness/log-hub/measure/` on the branch `log-hub`.
+
+**State 2026-12-13:** measured M1, M4, M8, M17, M21; measured on a busy PC, with points left, M2, M3, M5, M6; partly
+M16; not started M10, M11, M12, M15, M18, M19, M20.
+
+Rewritten 2026-12-13 (plan D77) after the three review rounds. Numbers are never reused. Dropped: **M7** (SharedWorker:
+`BroadcastChannel` only, D38), **M9** (the `webrtc` directive) and **M13**, **M14** (peer mode, cut by D62). The reach
+test at the lab (D60) answers part of M2 for the lab's own browser.
+
+Edge started directly (research-platform.md's harness note), Chrome, Firefox; scratch pages only; record versions.
+
+- **M1** One source posts 10 000 numbered messages (1 kB, 100 kB, 1 MB) to a hub in a worker and one on the page; then
+  two sources: order breaks, losses, time.
+  **Measured 2026-12-13** ([notes-M1.md](notes-M1.md); Edge 159, Chrome 158, Firefox 162, headed): 10,000 × 1 kB,
+  2,000 × 100 kB, 200 × 1 MB from one source, and two sources at once: nothing lost, doubled or out of order within a
+  source, in a worker and on the page alike; 10,000 × 1 kB arrive within 0.2 to 0.4 s. Between sources the order holds
+  to a few milliseconds, the clocks' own uncertainty.
+- **M2** Hub hidden, minimised, covered for 20 min, with and without the Web Lock and notification permission, sources at
+  100 messages/s: loss, latency, `freeze`/`resume` events; main-thread against worker receipt; the worker's own timers
+  in a hidden tab (Chromium's dedicated-worker throttling is an experiment).
+  **Measured 2026-12-13 on a busy PC** ([notes-M2.md](notes-M2.md); twelve hubs per browser, 20 min): no loss,
+  doubling or reordering in any hub that stayed loaded, in the three browsers; a hidden page's timers ran once a
+  minute or worse in Edge and Chrome (gaps to 13 min), worker timers and message receipt did not stop. **Edge at its
+  defaults froze the hubs without lock and without notification permission at 507 s and discarded background-tab
+  hubs after 7 to 8 min, lock or not**; hubs with the permission, and lock holders in a window of their own, lived.
+  Chrome and Firefox froze and discarded nothing. Left: latencies on a quiet PC (the CPU was at 98–100 %), which Edge
+  feature discards, pinned tabs and the "keep these sites active" list, the lock taken in the worker.
+- **M3** Edge sleeping at 900 s, lock released: messages to the frozen hub queued or dropped? Same in Chrome Memory Saver.
+  **Measured 2026-12-13** ([notes-M2.md](notes-M2.md)): frozen by Edge's sleeping tabs (set to 30 s) and by
+  `[Freeze]` on the discards pages of Edge and Chrome, the messages queue and reach the hub's worker at the resume,
+  none lost; the frozen tab's page receives them meanwhile. The lock or the permission alone stopped the sleeping-tab
+  freeze. Left: Chrome's Memory Saver acting by itself (its setting was not confirmed).
+- **M4** Hub busy 30 s while a source posts: how many messages and bytes queue before loss, and how the memory grows?
+  **Measured 2026-12-13** ([notes-M1.md](notes-M1.md)): a receiving thread busy for 30 s loses nothing and keeps the
+  order, with 3,000 messages queued (100/s) and with 1,050,000 (no limit at a million). The cost is memory: about 2 kB
+  per queued small message in Chromium, 6.5 kB in Firefox, partly in the browser's main process; the source notices
+  nothing. The worker keeps receiving while the page is busy.
+- **M5** Pending exclusive `loghub-alive` request in a source: granted on close, renderer kill, discard, freeze? Does it keep
+  the source unfrozen?
+  **Measured 2026-12-13** ([notes-M1.md](notes-M1.md)) for close, renderer kill and navigation in the three browsers,
+  and an urgent discard in Edge and Chrome: the pending request is granted within 2 to 25 ms. `ifAvailable` returned
+  `null` while the hub lived. The freeze case ([notes-M2.md](notes-M2.md)): a frozen holder keeps the lock, the
+  waiting request is not granted; a tab with a pending request was not frozen (Edge, one run).
+- **M6** Force a discard (`chrome://discards`, `edge://discards`) with the lock held; `document.wasDiscarded`.
+  **Measured 2026-12-13** ([notes-M1.md](notes-M1.md), [notes-M2.md](notes-M2.md)): urgent and proactive discards
+  release the lock; the reload has `wasDiscarded` true in Edge and Chrome, and Firefox 162 has no such property. With
+  the notification permission a proactive discard was refused in both; the lock did not refuse it. Left: Firefox
+  (`about:unloads` unloaded nothing), an urgent discard with the permission.
+- **M8** Meta policy and workers. **Measured 2026-12-13** in headless Edge 159, Chrome 158 and Firefox 162 over
+  `http://127.0.0.1` (reviews.md "Third round"; `scripts/harness/log-hub/csp/run.mjs`): the page and `blob:` workers are
+  blocked, a worker from a URL is not; a meta policy added later narrows, and `blob:` workers started after it inherit
+  it. **The rest measured 2026-12-13**, see [notes-M17.md](notes-M17.md) (also over `https://127.0.0.1`): a `blob:`
+  worker started before the narrowing is not reached; a `data:` worker is refused by `worker-src 'self' blob:` and
+  inherits the page's policy where it may start; a script before the meta runs unbound until the meta is read;
+  `form-action`, `base-uri` and `img-src` are enforced; `'self'` matches `ws:`/`wss:` to the own host and port.
+  Left: Safari.
+- **M10** Fresh-profile notification prompt, denied then re-asked, hidden-tab title and icon updates (repaint, delay),
+  Windows 11 Focus Assist on and off.
+- **M11** `wss://` from the live site to `127.0.0.1`, `localhost`, a LAN IP, a name at a LAN IP, a tunnel name, a Tailscale
+  name, in Chrome 147+ and Firefox 149+: prompt or failure; does the bench's fetch to the helper prompt?
+- **M12** `ws://127.0.0.1` and `ws://localhost` from https in Chrome, Edge, Firefox, Safari (untested if no Apple device).
+- **M15** `persist()` and `estimate()` in a fresh Edge and Chrome profile with and without notification permission, and in
+  guest and private windows.
+- **M16** The handshake of [protocol.md](protocol.md) (X25519, AES-256-GCM, SHA-256; P-256 is out, D59) in all three
+  browsers against the shared vectors, the Python receiver on `cryptography` and on its pure fallback, later Rust;
+  encryption throughput at 32 KiB messages on the page and in a worker, and the pure fallback's.
+  **Partly measured 2026-12-13** (Fable 5.2, `scripts/harness/log-hub/protocol/wc.mjs`, over `http://127.0.0.1`): the
+  handshake in Web Crypto reproduces the published Noise vector and the first token row in headless Edge 159, Chrome
+  158 and Firefox 162; sealing 32 KiB messages ran at about 700 MB/s in Edge and Chrome and 85 MB/s in Firefox. A
+  low-order point makes X25519 throw (`OperationError` in Chromium, `DataError` in Firefox). Left: the Python
+  receiver's two paths, Rust, and a worker.
+- **M17** Client-side navigation: a `next/link` from a page with one meta policy to a page with another: which policies
+  are in force afterwards (expected: the first page's stay and only add up); a full page load in and out; the hub's
+  check that its own strict policy is in the document.
+  **Measured 2026-12-13**, see [notes-M17.md](notes-M17.md): as expected in the three browsers; `next/head` replaces
+  its meta element while the policy stays, and leaves other metas alone; the hub's check is an inline-script probe
+  with the event's `originalPolicy`. Left: Safari, back/forward cache.
+- **M18** Edge's spell check: with `spellcheck="false"` and `autocomplete="off"` on the token field and Microsoft Editor
+  switched on, does typed text leave the machine? Read the browser's own network log.
+- **M19** Clocks after sleep: two tabs' `timeOrigin + now()` against the wall clock before and after the PC sleeps and
+  wakes; how far a source and the hub drift apart, and whether the hub's per-source offset recovers.
+- **M20** Smart App Control with `cryptography`: on a PC that has it on, if one is at hand, does the Python receiver's
+  `cryptography` load its unsigned `.pyd`, and how fast is the fallback there?
+- **M21** The build (plan D76, D80): which inline scripts each exported page has under Turbopack, with
+  `_document.tsx`'s theme script moved to a file; how it emits workers, and whether a worker started from a `blob:`
+  URL can load its chunks. Webpack is measured only if that fails.
+  **Measured 2026-12-13**, see [notes-M21.md](notes-M21.md) (headless Edge 159, Chrome 158, Firefox 162 over
+  `http://127.0.0.1`): one chunk-list script per page (70 distinct hashes), the theme script one constant hash, one
+  shared classic entry file with the chunk list in the address's fragment; a `blob:` start works with a five-line
+  wrapper in the three browsers. Left: Safari, an `https:` origin, the other 11 Turbopack workers, vendor workers
+  beyond occt's start, the strict hash policy on a real page.
