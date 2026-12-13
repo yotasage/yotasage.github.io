@@ -18,6 +18,7 @@ import type { LineEnd } from '../../lib/serial/profiles';
 import type { Settings, SettingsHub } from '../../lib/serial/settings';
 import { BOOKMARK } from '../../lib/serial/store';
 import type { TFunc } from '../../lib/ui/i18n';
+import { simPortName } from '../../lib/serial/simPorts';
 import { CURATED_SWATCHES } from '../../lib/ui/swatches';
 import type { ResolvedTheme } from '../../lib/ui/theme';
 import type { WaitHandle } from '../../lib/waits/registry';
@@ -219,7 +220,7 @@ export function useReading(d: ReadingDeps) {
     seededHere.current.add(dev.id);
     if (first) {
       // V2a (D506, D560): the example's loggers and tiles in the model: its captures join the list, its tiles are port tiles
-      const r = md.exampleParts(dev, { key, name }, s, PALETTE);
+      const r = md.exampleParts(dev, { key, name: simPortName(dev.id) }, s, PALETTE);
       if (r) {
         after.loggers = r.loggers;
         after.tiles = r.tiles;

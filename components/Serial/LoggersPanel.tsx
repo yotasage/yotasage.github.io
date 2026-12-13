@@ -15,6 +15,7 @@ import type { Loggers } from './useLoggers';
 import { FolderAsk, folderWanted, ReconnectBar, RemoveQuestion } from './LogsFolder';
 import { FoldHead, LoggersLight } from './SectionFold';
 import { activeLoggers } from '../../lib/serial/page/values';
+import { shownPort } from '../../lib/serial/simPorts';
 
 const HISTORY_KEY = 'serial.recordShown';
 
@@ -26,8 +27,9 @@ export const countText = (t: TFunc, n: number, bytes: number): string =>
  * A logger's port as shown (S6c1, D287): an example by its device id in the page's language (the name kept with the
  * entry is in the language it was made in), any other port by the name kept.
  */
-export function portLabel(t: TFunc, e: Pick<LoggerEntry, 'port' | 'portName'>): string {
-  return e.port.startsWith('device:') ? t(`serial.dev.${e.port.slice(7)}`) : e.portName;
+/** The port a logger names (W2, D661: a simulated one by its port name, SCOMn). */
+export function portLabel(_t: TFunc, e: Pick<LoggerEntry, 'port' | 'portName'>): string {
+  return shownPort(e.port, e.portName);
 }
 
 /** The state words of a logger (D153): what it does and, when held, why. */

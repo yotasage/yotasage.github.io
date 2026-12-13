@@ -87,6 +87,8 @@ export interface SourceOptions {
   limits?: Partial<StoreLimits>;
   /** A rule whose groups (`devtime`, or `h`, `m`, `s`) give the device's own time (D8); null removes it. */
   deviceTime?: string | null;
+  /** W2 (R37, D660): the port's name as the page shows it (a simulated device's `SCOMn`), written by `{port}`. */
+  name?: string;
 }
 
 export type SourceState =

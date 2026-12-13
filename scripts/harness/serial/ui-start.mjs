@@ -39,12 +39,12 @@ export async function runStart(browser, base, bundle) {
       const focus = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
       record(G, 'focus moves to the terminal', focus === 'serial-scroller', String(focus));
 
-      // 3. The start screen again from the title bar's Start (Examples until U1a), and back.
-      await page.click('[data-testid=serial-start-button]');
+      // 3. The start screen again from the terminal's × (W6, D700; the title bar's Start until then), and back.
+      await page.click('[data-testid=serial-term-close]');
       const again = await page.locator('[data-testid=serial-start]').isVisible();
       await page.keyboard.press('Escape');
       const gone = await waitFor(page, async () => !(await page.locator('[data-testid=serial-start]').count()), 2000);
-      record(G, 'Start shows the start screen, Escape goes back', again && !!gone, `${again} / ${!!gone}`);
+      record(G, 'the terminal’s × shows the start screen, Escape goes back', again && !!gone, `${again} / ${!!gone}`);
 
       // 4. Connect a port: the fake's GPS receiver (slot 2) through requestPort, opened in the worker.
       await page.evaluate(() => window.__fakeSerial.choose(2));

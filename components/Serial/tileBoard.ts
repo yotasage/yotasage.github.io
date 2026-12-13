@@ -26,6 +26,8 @@ interface Rt {
   /** Last written texts and attributes, so a paint writes only what changed. */
   shown: Record<string, string>;
   dirty: boolean;
+  /** W1 (R34, D651): the most characters the value and unit parts showed, kept as their least width (`ch`). */
+  wide: Partial<Record<Part, number>>;
 }
 
 /** The line clock (D8): the times in a ValueTrack are `performance.timeOrigin + performance.now()` of the worker. */
@@ -75,7 +77,7 @@ export class TileBoard {
       }
       this.rt.set(spec.id, {
         spec, key: null, stats: spec.kind === 'value' ? new TileStats(spec.value) : null, rate: spec.kind === 'counter' ? new RateMeter(2000) : null,
-        el: old?.el ?? null, parts: old?.parts ?? {}, shown: {}, dirty: true,
+        el: old?.el ?? null, parts: old?.parts ?? {}, shown: {}, dirty: true, wide: {},
       });
     }
     for (const id of [...this.rt.keys()]) if (!seen.has(id)) this.rt.delete(id);
@@ -181,6 +183,26 @@ export class TileBoard {
     r.shown[part] = text;
     const el = r.parts[part];
     if (el) el.textContent = text;
+    if ((part === 'value' || part === 'unit') && el) {
+      // the part grows to the widest text it showed and never shrinks while the tile stays (no jitter as a value
+      // flickers between lengths); a new frame (bind) gets the width again as `shown` starts empty
+      const w = Math.max(text.length, r.wide[part] ?? 0);
+      r.wide[part] = w;
+      const css = `${Math.min(w, 20)}ch`;
+      const k = `@w${part}`;
+      if (r.shown[k] !== css) {
+        r.shown[k] = css;
+        (el as HTMLElement).style.minWidth = css;
+      }
+      if (part === 'value') {
+        const tip = text.length > 20 ? text : '';
+        if (r.shown['@tip'] !== tip) {
+          r.shown['@tip'] = tip;
+          if (tip) el.setAttribute('title', tip);
+          else el.removeAttribute('title');
+        }
+      }
+    }
   }
 
   private attr(r: Rt, name: string, value: string | null): void {

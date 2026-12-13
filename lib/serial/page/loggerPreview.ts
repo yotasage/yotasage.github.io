@@ -190,7 +190,7 @@ export function previewLogger(spec: LoggerSpec, lines: readonly PreviewLine[], o
     out.rows = rows.slice(1, max + 1);
     const names = twin.capture ? twin.capture.columns.map((c) => c.name) : [];
     for (const name of names) {
-      const k = out.columns.findIndex((c) => c === name || c.startsWith(`${name} (`));
+      const k = out.columns.findIndex((c) => c === name || c.startsWith(`${name} [`));
       if (k < 0) continue;
       let lo = '', hi = '', a = Infinity, b = -Infinity;
       for (const r of rows.slice(1)) {

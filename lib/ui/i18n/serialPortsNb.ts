@@ -29,6 +29,8 @@ export const nb: Record<keyof typeof en, string> = {
 
   'serial.port.kindPort': 'port',
   'serial.port.kindSim': 'simulert enhet',
+  'serial.port.kindSimOf': 'simulert: {device}',
+  'serial.port.simTitle': '{name}, simulert: {device}',
   'serial.port.sec.connection': 'Tilkobling',
   'serial.port.sec.signals': 'Signaler',
   'serial.port.sec.traffic': 'Trafikk og linjefeil',

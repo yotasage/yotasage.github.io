@@ -42,7 +42,7 @@ export function RowSection({ t, e, names, setEntry, problem }: { t: TFunc; e: Lo
   const set = (fn: (s: LoggerSpec) => LoggerSpec) => setEntry((x) => ({ ...x, spec: fn(x.spec) }));
   return (
     <div className={lg.rowSec} data-testid="serial-le-row">
-      {spec.format === 'text' ? <TextRow t={t} spec={spec} names={names} set={set} /> : <Columns t={t} e={e} names={names} setEntry={setEntry} />}
+      {spec.format === 'text' ? <TextRow t={t} spec={spec} names={names} headers={e.values ? e.headers : undefined} set={set} /> : <Columns t={t} e={e} names={names} setEntry={setEntry} />}
       {problem && <p className={`${ins.hint} ${pp.bad}`} role="alert" data-testid="serial-le-row-problem">{problem}</p>}
       <WhenRow t={t} spec={spec} hasValues={names.length > 0} set={set} />
     </div>
@@ -104,9 +104,7 @@ function Columns({ t, e, names, setEntry }: { t: TFunc; e: LoggerEntry; names: r
               data-header={header}
             >
               <span className={lg.chipName}>{word}</span>
-              {isValue && e.values
-                ? <HeaderInput t={t} name={c} header={header} onHeader={(h) => setEntry((x) => withHeader(x, c, h))} />
-                : header !== word && <code className={lg.chipHead}>{header}</code>}
+              {header !== word && <code className={lg.chipHead} data-testid="serial-le-col-head">{isValue ? `→ ${header}` : header}</code>}
               <button type="button" className={lg.chipBtn} disabled={i === 0} tabIndex={-1} aria-label={t('serialLoggers.row.left', { name: word })} title={t('serialLoggers.row.left', { name: word })} onClick={() => move(i, -1)} data-testid="serial-le-col-left">◂</button>
               <button type="button" className={lg.chipBtn} disabled={i === cols.length - 1} tabIndex={-1} aria-label={t('serialLoggers.row.right', { name: word })} title={t('serialLoggers.row.right', { name: word })} onClick={() => move(i, 1)} data-testid="serial-le-col-right">▸</button>
               <button type="button" className={lg.chipBtn} disabled={cols.length <= 1} tabIndex={-1} aria-label={t('serialLoggers.row.remove', { name: word })} title={t('serialLoggers.row.remove', { name: word })} onClick={() => remove(i)} data-testid="serial-le-col-remove">×</button>
@@ -121,42 +119,79 @@ function Columns({ t, e, names, setEntry }: { t: TFunc; e: LoggerEntry; names: r
         </select>
       )}
       {shared.length > 0 && <p className={ins.hint} role="note" data-testid="serial-le-col-shared">{t('serialLoggers.row.shared', { list: shared.join(', ') })}</p>}
+      {e.values && <NamesInFile t={t} e={e} cols={cols.filter((c) => !Object.hasOwn(FIELD_HEADER, c))} setEntry={setEntry} />}
     </>
   );
 }
 
-/** A value's header, kept in the draft only while it is one (D547's rules); a bad one is named and not kept. */
-function HeaderInput({ t, name, header, onHeader }: { t: TFunc; name: string; header: string; onHeader: (h: string) => void }) {
-  const [text, setText] = useState(header);
-  // a header typed with a space at its end is kept as typed while it trims to the header the draft holds
-  useEffect(() => setText((x) => (x.trim() === header ? x : header)), [header]);
-  const bad = text.trim() !== header && headerProblem(text.trim());
+/**
+ * W5 (R38, D690): each value's name in this logger's file (the CSV header or the JSON key), a labelled field per
+ * value of the row with the capture's name as its placeholder: empty writes the capture's name. The capture keeps its
+ * own name everywhere else; a rename of it keeps the name given here (captureCheck.ts `renameValue`).
+ */
+function NamesInFile({ t, e, cols, setEntry }: { t: TFunc; e: LoggerEntry; cols: readonly string[]; setEntry: SetEntry }) {
+  if (cols.length === 0) return null;
+  const json = e.spec.format === 'json';
   return (
+    <div className={lg.names} data-testid="serial-le-names">
+      <span className={ins.label} id="serial-le-names-label">{t(json ? 'serialLoggers.row.namesJson' : 'serialLoggers.row.names')}</span>
+      <ul className={lg.namesList} aria-labelledby="serial-le-names-label">
+        {cols.map((c) => (
+          <li key={c} className={lg.nameRow}>
+            <label className={lg.nameLabel}>
+              <code className={lg.nameOf}>{c}</code>
+              <HeaderInput t={t} name={c} header={columnHeader(e, c)} onHeader={(h) => setEntry((x) => withHeader(x, c, h))} />
+            </label>
+          </li>
+        ))}
+      </ul>
+      <p className={ins.hint}>{t('serialLoggers.row.namesHint')}</p>
+    </div>
+  );
+}
+
+/**
+ * A value's header, kept in the draft only while it is one (D547's rules); a bad one is named and not kept. Empty (W5,
+ * D690) is the value's own name, shown as the placeholder.
+ */
+function HeaderInput({ t, name, header, onHeader }: { t: TFunc; name: string; header: string; onHeader: (h: string) => void }) {
+  const shown = header === name ? '' : header;
+  const [text, setText] = useState(shown);
+  // a header typed with a space at its end is kept as typed while it trims to the header the draft holds
+  useEffect(() => setText((x) => (x.trim() === shown ? x : shown)), [shown]);
+  const typed = text.trim();
+  const bad = typed !== '' && typed !== header && headerProblem(typed);
+  return (
+    <>
     <input
       type="text"
-      className={lg.chipHead}
+      className={lg.nameInput}
       value={text}
-      size={Math.max(4, Math.min(16, text.length + 1))}
+      placeholder={name}
       maxLength={64}
       spellCheck={false}
       aria-label={t('serialLoggers.row.header', { name })}
       aria-invalid={bad || undefined}
-      title={bad ? t('serialLoggers.row.badHeader', { h: text.trim() }) : t('serialLoggers.row.header', { name })}
+      title={t('serialLoggers.row.header', { name })}
       onChange={(ev) => {
         setText(ev.target.value);
         const h = ev.target.value.trim();
-        if (!headerProblem(h)) onHeader(h);
+        if (h === '') onHeader(name);
+        else if (!headerProblem(h)) onHeader(h);
       }}
-      onBlur={() => setText(header)}
+      onBlur={() => setText(shown)}
       data-testid="serial-le-col-header"
+      data-column={name}
       data-bad={bad ? '' : undefined}
     />
+    {bad && <span className={`${lg.nameBad} ${pp.bad}`} role="alert" data-testid="serial-le-col-header-bad">{t('serialLoggers.row.badHeader', { h: typed })}</span>}
+    </>
   );
 }
 
 // --- text: the whole line or a template -------------------------------------------------------------------------------
 
-function TextRow({ t, spec, names, set }: { t: TFunc; spec: LoggerSpec; names: readonly string[]; set: (fn: (s: LoggerSpec) => LoggerSpec) => void }) {
+function TextRow({ t, spec, names, headers, set }: { t: TFunc; spec: LoggerSpec; names: readonly string[]; headers?: Readonly<Record<string, string>>; set: (fn: (s: LoggerSpec) => LoggerSpec) => void }) {
   const tpl = spec.template;
   const [kept, setKept] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -183,7 +218,7 @@ function TextRow({ t, spec, names, set }: { t: TFunc; spec: LoggerSpec; names: r
     setCaretTo(r.caret);
   };
   const parsed = tpl !== undefined ? parseTemplate(tpl) : null;
-  const unknown = tpl !== undefined ? unknownNames(tpl, names) : [];
+  const unknown = tpl !== undefined ? unknownNames(tpl, names, headers) : [];
   return (
     <>
       <Field label={t('serialLoggers.row.textKind')}>

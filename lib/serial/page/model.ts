@@ -45,7 +45,7 @@ export const CODECS: PartCodecs = {
 export function keptParts(read: (key: string) => string | null): Parts {
   const t = readAnyTiles(read(TILES_KEY));
   const m = migrate({ captures: readCaptures(read(CAPTURES_KEY), compilePattern).list, loggers: readLoggerEntries(read(LOGGERS_KEY)), tiles: t.list });
-  return { captures: { list: m.captures }, loggers: { list: m.loggers }, tiles: { list: m.tiles, collapsed: t.collapsed } };
+  return { captures: { list: m.captures }, loggers: { list: m.loggers }, tiles: { list: m.tiles, collapsed: t.collapsed, ...(t.meter ? { meter: true as const } : {}) } };
 }
 
 /** Parts from outside (a session, a link, an example) in the model (D506). */

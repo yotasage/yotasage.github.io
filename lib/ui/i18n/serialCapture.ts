@@ -239,6 +239,7 @@ export const en = {
   'serialCapture.b.places': 'Decimals',
   'serialCapture.b.noValue': 'No value in the sample line',
   'serialCapture.b.usedBy': 'Used by',
+  'serialCapture.b.noPort': 'A capture belongs to no port: tiles and loggers each choose their port and pick it by name.',
   'serialCapture.b.usedNone': 'no tile or logger yet',
   'serialCapture.b.usedTile': 'tile {name}',
   'serialCapture.b.usedLogger': 'logger {name}',

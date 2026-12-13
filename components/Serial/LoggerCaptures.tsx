@@ -204,7 +204,7 @@ export function CapturesSection({ t, spec, set, preview, colour, pin }: {
           <ul className={lg.cols} data-testid="serial-le-columns">
             {merged.map((m) => (
               <li key={m.name} className={lg.col} data-column={m.name} data-from={m.from.join(',')}>
-                <span className={lg.colName}>{m.unit ? `${m.name} (${m.unit})` : m.name}</span>
+                <span className={lg.colName}>{m.unit ? `${m.name} [${m.unit}]` : m.name}</span>
                 {caps.length > 1 && <span className={lg.colFrom}>{t(m.from.length > 1 ? 'serialLoggers.ed.colShared' : 'serialLoggers.ed.colFrom', { list: m.from.join(', ') })}</span>}
                 {pin?.(m.name) /* S5c3: the column's pin to the values strip */}
               </li>
@@ -255,7 +255,7 @@ export function ValuesSection({ t, e, captures, add, setEntry, pin, rename, open
               <li key={v.name} className={lg.col} data-value={v.name} data-on={on ? '' : undefined}>
                 <label className={lg.check}>
                   <input type="checkbox" checked={on} onChange={(ev) => toggle(v.name, ev.target.checked)} data-testid="serial-le-value" data-value={v.name} />
-                  <span className={lg.colName}>{v.unit ? `${v.name} (${v.unit})` : v.name}</span>
+                  <span className={lg.colName}>{v.unit ? `${v.name} [${v.unit}]` : v.name}</span>
                 </label>
                 {openCapture && !pending.includes(c)
                   ? <button type="button" className={`${lg.link} ${lg.colFrom}`} onClick={() => openCapture(c.id)} data-testid="serial-le-capture" data-capture={c.id}>{captureText(c, t)}</button>

@@ -304,7 +304,11 @@ export class RowPainter {
     const any = sel.length + fnd.length + cur.length + cap.length > 0;
     if (!any && !this.hlWas) return;
     this.hlWas = any;
-    CSS.highlights.set(SEL, new Highlight(...sel));
+    // W1 (R33, D650): the selection paints over find, the current match and the capture marks (equal priorities paint
+    // in the registry's order, where the selection came first)
+    const hs = new Highlight(...sel);
+    hs.priority = 1;
+    CSS.highlights.set(SEL, hs);
     CSS.highlights.set(FIND, new Highlight(...fnd));
     CSS.highlights.set(CUR, new Highlight(...cur));
     // the capture marks' highlight only while there are marks or were (no new registry entry a frame otherwise)

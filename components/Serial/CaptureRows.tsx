@@ -6,7 +6,7 @@
 // a tile of the port shown and that value; then "Used by" with a link to each tile (Inspector › Tile) and logger (its
 // editor). × deletes the capture: when tiles or loggers use its values a question names them first; the delete is one
 // undo entry that also removes those tiles and unpicks those values (model.ts `deleteCapture`, BL622).
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { SerialClient } from '../../lib/serial/client';
 import { captureValues, type ListCapture } from '../../lib/serial/page/captureList';
 import type { LoggerEntry, PortRef } from '../../lib/serial/page/loggers';
@@ -74,7 +74,7 @@ function usersOf(c: ListCapture, tiles: readonly StripTileSpec[], loggers: reado
   };
 }
 
-export default function CaptureRows({ t, v, lo, hub, history, client, port, openCapture, selected, toMonitor, bodyId = 'serial-captures-body' }: {
+export default function CaptureRows({ t, v, lo, hub, history, client, port, openCapture, selected, toMonitor, bodyId = 'serial-captures-body', compact = false }: {
   t: TFunc;
   v: Values;
   lo: Loggers;
@@ -90,6 +90,9 @@ export default function CaptureRows({ t, v, lo, hub, history, client, port, open
   toMonitor?: () => void;
   /** The list's id (the Captures view has its own). */
   bodyId?: string;
+  /** W1 (R35, D652): the Monitor's section: one line per capture, its name and ×; the words, values, readings, pins
+   * and "Used by" are the Captures view's (the capture's words are the name's tooltip). */
+  compact?: boolean;
 }) {
   const captures = v.captures;
   const tiles = v.tiles.list;
@@ -97,8 +100,8 @@ export default function CaptureRows({ t, v, lo, hub, history, client, port, open
 
   // the readings: written into their cells on a timer, never through React
   const cells = useRef(new Map<string, HTMLElement>());
-  const live = useRef({ lo, tiles, port, client });
-  live.current = { lo, tiles, port, client };
+  const live = useRef({ lo, tiles, port, client, compact });
+  live.current = { lo, tiles, port, client, compact };
   useEffect(() => {
     const read = () => {
       if (document.hidden) return;
@@ -114,6 +117,7 @@ export default function CaptureRows({ t, v, lo, hub, history, client, port, open
         }
       }
     };
+    if (live.current.compact) return;
     read();
     const id = window.setInterval(read, READ_MS);
     return () => window.clearInterval(id);
@@ -162,6 +166,29 @@ export default function CaptureRows({ t, v, lo, hub, history, client, port, open
   };
 
   const tileName = (x: StripTileSpec) => t('serialCaps.tile', { name: x.label || (x.kind === 'value' ? x.value : x.counts), port: x.kind === 'value' ? portName(x) : '' });
+
+  if (compact) {
+    return (
+      <>
+        <ul className={`${lg.list} ${cl.list}`} id={bodyId}>
+          {captures.map((c) => {
+            const name = nameOf(c);
+            return (
+              <li key={c.id} className={cl.line} data-id={c.id} data-kind={c.kind} data-testid="serial-capture-row">
+                <button type="button" className={`${lg.main} ${cl.main}`} onClick={() => openCapture(c.id)} title={`${t('serialCaps.openTitle', { name })}\n${shortText(c, t)}`} data-testid="serial-capture-open">
+                  <span className={cl.name} data-testid="serial-capture-name">{name}</span>
+                </button>
+                <button type="button" className={`${s.railBtn} ${lg.x}`} onClick={() => ask(c)} aria-label={t('serialCaps.delete', { name })} title={t('serialCaps.delete', { name })} data-testid="serial-capture-delete">
+                  ×
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <DeleteQuestion t={t} asking={asking} tileName={tileName} onCancel={() => setAsking(null)} onGo={(id) => void remove(id)} />
+      </>
+    );
+  }
 
   return (
     <>
@@ -255,6 +282,8 @@ function DeleteQuestion({ t, asking: a, tileName, onCancel, onGo }: {
   onGo: (id: string) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // W1: the Monitor's section and the Captures view each hold a question, so the title's id is the instance's own
+  const titleId = `${useId()}-capture-remove-title`;
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -264,8 +293,8 @@ function DeleteQuestion({ t, asking: a, tileName, onCancel, onGo }: {
   const names = a ? [...a.users.tiles.map(tileName), ...a.users.loggers.map((e) => t('serialCaps.logger', { name: e.spec.name }))] : [];
   const users = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')}${t('serialCaps.and')}${names[names.length - 1]}`;
   return (
-    <dialog ref={ref} className={pp.dialog} aria-labelledby="serial-capture-remove-title" data-testid="serial-capture-remove-dialog" onCancel={(ev) => { ev.preventDefault(); onCancel(); }}>
-      <h2 id="serial-capture-remove-title" className={pp.dialogTitle}>{t('serialCaps.ask.title', { name: a?.name ?? '' })}</h2>
+    <dialog ref={ref} className={pp.dialog} aria-labelledby={titleId} data-testid="serial-capture-remove-dialog" onCancel={(ev) => { ev.preventDefault(); onCancel(); }}>
+      <h2 id={titleId} className={pp.dialogTitle}>{t('serialCaps.ask.title', { name: a?.name ?? '' })}</h2>
       <p className={pp.dialogText} data-testid="serial-capture-remove-text">
         {a ? `${t('serialCaps.ask.users', { users: users.charAt(0).toUpperCase() + users.slice(1) })} ${a.users.tiles.length > 0 ? `${t('serialCaps.ask.tiles')} ` : ''}${a.users.loggers.length > 0 ? `${t('serialCaps.ask.loggers')} ` : ''}${t('serialCaps.ask.undo')}` : ''}
       </p>

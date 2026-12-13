@@ -11,9 +11,11 @@ import type { PortRef } from '../../lib/serial/page/loggers';
 import { portKey } from '../../lib/serial/page/readingSettings';
 import type { PortTileSpec, StripTileSpec } from '../../lib/serial/page/tiles';
 import type { UndoHistory } from '../../lib/serial/page/undo';
+import { meterPatch, meterShown, tilesPatch } from '../../lib/serial/page/tileMeter';
 import { activeLoggers, moved } from '../../lib/serial/page/values';
 import type { Settings, SettingsHub, TilesSettings } from '../../lib/serial/settings';
 import type { TFunc } from '../../lib/ui/i18n';
+import { shownPort } from '../../lib/serial/simPorts';
 import { TileBoard } from './tileBoard';
 import type { SourceEntry } from './types';
 import type { Loggers } from './useLoggers';
@@ -101,7 +103,7 @@ export function useValues(d: ValuesDeps) {
     board.resolve = (tile) => loRef.current.tileFeed(tile.id)?.key ?? null;
     board.noteOf = (tile: PortTileSpec) => {
       const s = sourceOf(tile.port);
-      if (!s) return tRef.current('serialValues.waits', { port: tile.portName || tile.port });
+      if (!s) return tRef.current('serialValues.waits', { port: shownPort(tile.port, tile.portName) });
       const m = model();
       return !loRef.current.tileFeed(tile.id) && m && !m.valueMap(hub.get().captures.list).has(tile.value)
         ? tRef.current('serialValues.noValue', { name: tile.value }) : tRef.current('serialValues.none');
@@ -126,7 +128,7 @@ export function useValues(d: ValuesDeps) {
 
   // --- changes (one undo entry each, D165) ----------------------------------------------------------------------------
   const commit = useCallback((patch: Partial<TilesSettings>, label: string, seal = true) => {
-    if (hub.set('tiles', patch, label) && seal) history.seal();
+    if (hub.set('tiles', tilesPatch(patch), label) && seal) history.seal();
   }, [history, hub]);
   const nameOf = (tile: StripTileSpec | undefined) => (tile ? tile.label || (tile.kind === 'value' ? tile.value : tile.counts) : '');
   const portRef = (sourceId: string | null): PortRef | null => {
@@ -158,7 +160,7 @@ export function useValues(d: ValuesDeps) {
   /** V2a (D564): a tile moved to another port (open or not: it waits for it), one undo entry. */
   const setPort = useCallback((id: string, port: PortRef) => {
     const next = model()?.moveTile(tilesRef.current.list, id, port);
-    if (next) commit({ list: next }, tRef.current('serialValues.undo.port', { name: nameOf(next.find((x) => x.id === id)), port: port.name }));
+    if (next) commit({ list: next }, tRef.current('serialValues.undo.port', { name: nameOf(next.find((x) => x.id === id)), port: shownPort(port.key, port.name) }));
   }, [commit]);
 
   /** V2a (D564): a tile set to another value of the list, one undo entry. */
@@ -172,6 +174,9 @@ export function useValues(d: ValuesDeps) {
   }, [commit, hub]);
 
   const setCollapsed = useCallback((on: boolean) => commit({ collapsed: on }, tRef.current(on ? 'serialValues.undo.collapse' : 'serialValues.undo.expand')), [commit]);
+  /** W4 (R41, D681): the tiles as meters over the stage, one undo entry each way. */
+  const setMeter = useCallback((on: boolean) => commit(meterPatch(on), tRef.current(on ? 'serialValues.undo.meterOn' : 'serialValues.undo.meterOff')), [commit]);
+  const meter = meterShown(tiles, sources.length === 0);
 
   /** The editor's pin beside a value the logger picks (D166): a tile of the logger's port and the value. A new logger
    * keeps the pin in its draft until it is saved. */
@@ -405,9 +410,9 @@ export function useValues(d: ValuesDeps) {
 
   const captures = settings.captures.list;
   const api = useMemo(() => ({
-    tiles, captures, board, selected, select, offer, take, dismiss, valuesIn, remove, update, move, setPort, setValue, setCollapsed, addRate, addTile, togglePin, pinned, editCapture,
+    tiles, captures, board, selected, select, offer, take, dismiss, valuesIn, remove, update, move, setPort, setValue, setCollapsed, setMeter, meter, addRate, addTile, togglePin, pinned, editCapture,
     running, awake, awakeOn: settings.awake.on, setAwakeOn, seal: history.seal.bind(history),
-  }), [tiles, captures, board, selected, select, offer, take, dismiss, valuesIn, remove, update, move, setPort, setValue, setCollapsed, addRate, addTile, togglePin, pinned, editCapture, running, awake, settings.awake.on, setAwakeOn, history]);
+  }), [tiles, captures, board, selected, select, offer, take, dismiss, valuesIn, remove, update, move, setPort, setValue, setCollapsed, setMeter, meter, addRate, addTile, togglePin, pinned, editCapture, running, awake, settings.awake.on, setAwakeOn, history]);
 
   // The harness's handle.
   const apiRef = useRef(api);

@@ -131,14 +131,14 @@ test('preview (D155): matches, value ranges, the file\'s first rows and the CSV 
   assert.equal(p.records, 198);
   assert.equal(p.unmatched, 1);
   assert.deepEqual(p.ranges, [{ name: 'temp', min: '25.00', max: '26.99' }]);
-  assert.deepEqual(p.columns, ['time', 'temp (°C)'], 'the unit "Log this value" read from the line (S6c1, D281)');
+  assert.deepEqual(p.columns, ['time', 'temp [°C]'], 'the unit "Log this value" read from the line (S6c1, D281)');
   assert.equal(p.rows.length, 8);
   for (const [k, [time, temp]] of p.rows.entries()) {
     assert.equal(temp, (25 + k / 100).toFixed(2));
     assert.ok(Math.abs(Date.parse(time) - lines[k].time) <= 1, `${time} against ${lines[k].time}`);
   }
   assert.match(p.head[0], /^# clock pair: unix_ms=/);
-  assert.equal(p.head[1], 'time,temp (°C)');
+  assert.equal(p.head[1], 'time,temp [°C]');
   // S6c1 (D282): the last lines with the match and the group marked
   assert.equal(p.marked.length, 6);
   const last = p.marked[5];

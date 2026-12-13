@@ -72,7 +72,8 @@ export function checkLoggerValues(x: unknown, spec: LoggerSpec, names?: Readonly
     if (typeof sx.template !== 'string' || sx.template.length > MAX_TEMPLATE) return no(`The template is longer than ${MAX_TEMPLATE} characters.`, 'limit');
     const t = parseTemplate(sx.template);
     if (!t.parts) return no(t.error);
-    const allowed = out.values ?? inlineColumns(spec);
+    // W5 (D692): a picked value by its name or by the logger's own header
+    const allowed = [...(out.values ?? inlineColumns(spec)), ...Object.values(out.headers ?? {})];
     const bad = templateNames(t.parts).find((n) => !allowed.includes(n) && !TEMPLATE_FIELDS.includes(n));
     if (bad !== undefined) return no(`The template names “${bad.slice(0, 40)}”, which is neither a picked value nor the time, port, line or device time.`, 'unknown');
     out.template = sx.template;

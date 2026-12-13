@@ -20,7 +20,7 @@ async function shut(context) {
 }
 
 async function openDevice(page, id) {
-  if (!(await page.isVisible('[data-testid=serial-start]'))) await page.click('[data-testid=serial-start-button]');
+  if (!(await page.isVisible('[data-testid=serial-start]'))) await page.click('[data-testid=serial-term-close]');
   await page.waitForSelector('[data-testid=serial-start]', { timeout: 15000 });
   await page.click(`[data-device=${id}]`);
   await waitFor(page, async () => (await mirrorOf(page, `dev-${id}`))?.state === 'open', 8000);
@@ -62,10 +62,10 @@ export async function v2aValues(browser, base, bundle) {
       await page.selectOption('[data-testid=serial-ti-port]', LAB_KEY);
       await page.selectOption('[data-testid=serial-ti-pick]', 'temp');
       const t = (await hubParts(page)).tiles.find((x) => x.id === id);
-      const waits = await waitFor(page, async () => /Waits for Lab board/.test((await note(page, id)) ?? ''), 4000);
+      const waits = await waitFor(page, async () => /Waits for SCOM1/.test((await note(page, id)) ?? ''), 4000);
       const insWaits = await page.textContent('[data-testid=serial-ti-waits]').catch(() => null);
-      record(G, 'V2a: "+ Tile" makes a tile without a logger; set to the lab board (not open) and temp it says "Waits for Lab board" in the tile and the Inspector',
-        made.length === 1 && !!t && t.port === LAB_KEY && t.value === 'temp' && !!waits && /Waits for Lab board/.test(insWaits ?? '') && (await hubParts(page)).loggers.length === 0,
+      record(G, 'V2a: "+ Tile" makes a tile without a logger; set to the lab board (not open) and temp it says "Waits for SCOM1" in the tile and the Inspector',
+        made.length === 1 && !!t && t.port === LAB_KEY && t.value === 'temp' && !!waits && /Waits for SCOM1/.test(insWaits ?? '') && (await hubParts(page)).loggers.length === 0,
         `tiles ${JSON.stringify((await hubParts(page)).tiles.map((x) => `${x.port}|${x.value}`))}; note "${await note(page, id)}"; Inspector "${insWaits}"; before "${h0}"`);
 
       // moving is one undo entry: undo puts the tile back on the weather station, redo moves it again
@@ -85,7 +85,7 @@ export async function v2aValues(browser, base, bundle) {
       await page.evaluate(() => window.__serialReading.history.undo());
       const back = (await hubParts(page)).tiles.find((x) => x.id === id);
       record(G, 'V2a: moving a tile to another port is one undo entry ("Moved the tile … to …"), and so is its value',
-        /^Moved the tile temp to Lab board/.test(moveLabel ?? '') && undone.r === `${W_KEY}|temp` && undone.again === `${LAB_KEY}|temp` && /^The tile rate shows rate$/.test(valueLabel ?? '') && back?.value === 'temp' && back?.label === 'temp',
+        /^Moved the tile temp to SCOM1/.test(moveLabel ?? '') && undone.r === `${W_KEY}|temp` && undone.again === `${LAB_KEY}|temp` && /^The tile rate shows rate$/.test(valueLabel ?? '') && back?.value === 'temp' && back?.label === 'temp',
         `"${moveLabel}"; undo → ${undone.r}, redo → ${undone.again}; "${valueLabel}", undone → ${back?.value} (${back?.label})`);
 
       await openDevice(page, 'lab-board');
@@ -196,7 +196,7 @@ export async function v2aSession(browser, base, bundle) {
       }, 8000);
       const rows = await page.evaluate(() => Object.values(window.__serialLoggers.infos()).filter((i) => i.name === 'temperature').map((i) => i.columns));
       record(G, 'V2a: an old kept setup (a logger with its own capture, a tile of its column) opens with the same logger, tile and file names, written back in the new form',
-        !!read && !!files && /^temperature/.test(files[0].name) && !!tile && JSON.stringify(rows[0]) === JSON.stringify(['time', 'temp (°C)']) && !!kept.c && JSON.parse(kept.t).list[0].port === LAB_KEY,
+        !!read && !!files && /^temperature/.test(files[0].name) && !!tile && JSON.stringify(rows[0]) === JSON.stringify(['time', 'temp [°C]']) && !!kept.c && JSON.parse(kept.t).list[0].port === LAB_KEY,
         `${read ? brief(read) : 'not read'}; file ${files?.[0]?.name}; columns ${JSON.stringify(rows[0])}; T1 ${tile?.value?.text}`);
     } finally {
       await shut(context);

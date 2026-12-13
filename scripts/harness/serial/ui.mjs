@@ -29,6 +29,8 @@ import { runKeys } from './ui-keys.mjs';
 import { runPerf } from './ui-perf.mjs';
 import { shellConnect, shellPhone, shellSend, shellStart } from './ui-shellfix.mjs';
 import { checkBjs } from './check-bjs.mjs';
+import { w3Logs, w3Phone } from './ui-w3.mjs';
+import { w5Loggers, w5Phone, w5Values } from './ui-w5.mjs';
 import { u1aConnect, u1aKeys, u1aLoggers, u1aPhone, u1aStart } from './ui-u1a.mjs';
 import { u1bKeys, u1bLoggers, u1bPhone } from './ui-u1b.mjs';
 import { u2bLoggers } from './ui-u2b.mjs';
@@ -43,6 +45,10 @@ import { v2bPhone, v2bValues } from './ui-v2b.mjs';
 import { v3aPerf, v3aPhone, v3aValues } from './ui-v3a.mjs';
 import { v3bPhone, v3bValues } from './ui-v3b.mjs';
 import { v6aGuide, v6aPhone } from './ui-v6a.mjs';
+import { w1Phone, w1Select, w1Values } from './ui-w1.mjs';
+import { w2Connect, w2Loggers } from './ui-w2.mjs';
+import { w6Phone, w6Start } from './ui-w6.mjs';
+import { w4Keys, w4Phone, w4Values } from './ui-w4.mjs';
 
 /** S6c2: an area's own run, then the review fixes' rows that belong to it (ui-shellfix.mjs; U1a's in ui-u1a.mjs, U1b's in ui-u1b.mjs). */
 const also = (run, ...more) => async (...a) => {
@@ -57,7 +63,7 @@ const also = (run, ...more) => async (...a) => {
   }
   if (first) throw first;
 };
-const AREAS = { start: also(runStart, shellStart, u1aStart), connect: also(runConnect, shellConnect, u1aConnect, u4aConnect), terminal: runTerminal, send: also(runSend, shellSend), find: runFind, rules: runRules, select: runSelect, loggers: also(runLoggers, u1aLoggers, u1bLoggers, u2bLoggers, u4aLoggers, u4bLoggers, v0Loggers, v4Loggers), values: also(runValues, u4bValues, v2aValues, v2bValues, v3aValues, v3bValues), logs: also(runLogs, u3aLogs, u3bLogs), folder: runFolder, recover: runRecover, session: also(runSession, v2aSession, v4Session), phone: also(runPhone, shellPhone, u1aPhone, u1bPhone, u3aPhone, u3bPhone, u4aPhone, v0Phone, v2bPhone, v3aPhone, v3bPhone, v6aPhone), offline: runOffline, link: runLink, files: runFiles, keys: also(runKeys, u1aKeys, u1bKeys, u4aKeys), wrap: runWrap, guide: also(u4bGuide, v6aGuide), bjs: runBjs, perf: also(runPerf, v3aPerf) };
+const AREAS = { start: also(runStart, shellStart, u1aStart), connect: also(runConnect, shellConnect, u1aConnect, u4aConnect), terminal: runTerminal, send: also(runSend, shellSend), find: runFind, rules: runRules, select: also(runSelect, w1Select), loggers: also(runLoggers, u1aLoggers, u1bLoggers, u2bLoggers, u4aLoggers, u4bLoggers, v0Loggers, v4Loggers), values: also(runValues, u4bValues, v2aValues, v2bValues, v3aValues, v3bValues, w1Values), logs: also(runLogs, u3aLogs, u3bLogs), folder: runFolder, recover: runRecover, session: also(runSession, v2aSession, v4Session), phone: also(runPhone, shellPhone, u1aPhone, u1bPhone, u3aPhone, u3bPhone, u4aPhone, v0Phone, v2bPhone, v3aPhone, v3bPhone, v6aPhone, w1Phone), offline: runOffline, link: runLink, files: runFiles, keys: also(runKeys, u1aKeys, u1bKeys, u4aKeys), wrap: runWrap, guide: also(u4bGuide, v6aGuide), bjs: runBjs, perf: also(runPerf, v3aPerf) };
 /** S6b (D336): area perf (ui-perf.mjs, about 5 minutes) is `npm run perf`'s; `npm run ui` runs it only when named. */
 const BY_NAME_ONLY = new Set(['perf']);
 /** Area bjs (S5d1): B-JS of the build just made (or the newest build), by check-bjs.mjs. */
@@ -65,6 +71,23 @@ async function runBjs() {
   checkBjs(ROOT, (ok, row, detail) => record('bjs', row, ok, detail));
 }
 const only = process.env.UI_ONLY ? process.env.UI_ONLY.split(',') : Object.keys(AREAS).filter((a) => !BY_NAME_ONLY.has(a));
+/** W3 (R43): several logs selected and deleted at once, rows in areas logs and phone (ui-w3.mjs). */
+AREAS.logs = also(AREAS.logs, w3Logs);
+AREAS.phone = also(AREAS.phone, w3Phone);
+/** W2 (R37): simulated ports named like real ones (SCOM1) and {port} in a logger's template (ui-w2.mjs). */
+AREAS.connect = also(AREAS.connect, w2Connect);
+AREAS.loggers = also(AREAS.loggers, w2Loggers);
+/** W6 (R42): no Start; the terminal's × shows the start page while the ports run on, and the ways back (ui-w6.mjs). */
+AREAS.start = also(AREAS.start, w6Start);
+AREAS.phone = also(AREAS.phone, w6Phone);
+/** W5 (R38–R40): a logger's own names in the file, a tile's own name from the tile, captures tied to no port (ui-w5.mjs). */
+AREAS.loggers = also(AREAS.loggers, w5Loggers);
+AREAS.values = also(AREAS.values, w5Values);
+AREAS.phone = also(AREAS.phone, w5Phone);
+/** W4 (R41): the values strip's meter view (ui-w4.mjs). */
+AREAS.values = also(AREAS.values, w4Values);
+AREAS.phone = also(AREAS.phone, w4Phone);
+AREAS.keys = also(AREAS.keys, w4Keys);
 
 /** Raw colours (hex, rgb(), hsl(), named-free) outside the token file. */
 function tokenProblems() {

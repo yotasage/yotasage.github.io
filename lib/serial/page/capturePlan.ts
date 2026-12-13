@@ -86,6 +86,8 @@ export function plannedSpec(e: LoggerEntry, list: readonly ListCapture[], compil
   if (captures.length > 0) spec.captures = captures;
   const picked = new Set(values);
   const col = (n: string, fields: readonly string[]): string | null => (picked.has(n) ? headerOf(e, n) : fields.includes(n) ? n : null);
+  // W5 (D692): a template may name a value by the logger's own header as well (it is the engine's column name then)
+  const headed = new Set(values.filter((v) => e.headers?.[v] !== undefined).map((v) => headerOf(e, v)));
   if (spec.columns) {
     spec.columns = spec.columns.map((n) => {
       const c = col(n, ROW_FIELDS);
@@ -99,7 +101,7 @@ export function plannedSpec(e: LoggerEntry, list: readonly ListCapture[], compil
     else {
       spec.template = writeTemplate(t.parts.map((p) => {
         if (typeof p === 'string') return p;
-        const c = col(p.name, TEMPLATE_FIELDS);
+        const c = col(p.name, TEMPLATE_FIELDS) ?? (headed.has(p.name) ? p.name : null);
         if (c === null) missing.push(p.name);
         return { name: c ?? p.name };
       }));

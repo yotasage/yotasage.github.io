@@ -166,7 +166,7 @@ export async function u2bLoggers(browser, base, bundle) {
       !!waitRow && /Waiting for/.test(edState ?? '') && !!pico2 && !!started, `"${waitRow}"; editor "${edState}"; opened ${!!pico2}; ${started ? `${started.records} rows in ${started.file}` : 'not started'}`);
 
     // --- R19: two captures on the lab board example ------------------------------------------------------------------------
-    await page.click('[data-testid=serial-start-button]');
+    await page.click('[data-testid=serial-term-close]');
     await page.click('[data-device=lab-board]');
     await waitFor(page, async () => (await stateOf(page, LAB)) === 'open' && (await storeLines(page, LAB)).filter((l) => T1.test(l)).length >= 3, 15000);
     await page.click(`[data-testid=serial-tab][data-id=${LAB}]`).catch(() => undefined);
@@ -292,7 +292,7 @@ async function oldAndNarrow(browser, base, bundle) {
     const apply = await page.isEnabled('[data-testid=serial-le-apply]');
     const revert = await page.isEnabled('[data-testid=serial-le-revert]');
     record(G, 'U2b, V2a: a kept setup written before U2a (one capture) opens in the editor picking its value from the list (temp in °C, its port; nothing to apply)',
-      pat === 'temp' && /temp \(°C\)/.test(unit ?? '') && port === 'device:lab-board' && caps === 1 && !apply && !revert, `picked "${pat}", "${(unit ?? '').slice(0, 60)}", port ${port}, ${caps} capture in the list; Apply ${apply}, Revert ${revert}`);
+      pat === 'temp' && /temp \[°C\]/.test(unit ?? '') && port === 'device:lab-board' && caps === 1 && !apply && !revert, `picked "${pat}", "${(unit ?? '').slice(0, 60)}", port ${port}, ${caps} capture in the list; Apply ${apply}, Revert ${revert}`);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);

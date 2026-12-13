@@ -269,7 +269,7 @@ export class Logger {
       const k = capNames.indexOf(n);
       if (k < 0) return HEADER[n];
       const unit = (this.capture as Capture).columns[k].unit;
-      return unit && this.format === 'csv' ? `${n} (${unit})` : n;
+      return unit && this.format === 'csv' ? `${n} [${unit}]` : n;
     });
   }
 
@@ -616,6 +616,7 @@ export class LoggerSet {
   private readonly shareLimit: number;
   private nextId = 0;
   private readonly devRules = new Map<string, DeviceTimeRule>();
+  private readonly names = new Map<string, string>();
   private times = new Float64Array(1024);
   private flags = new Uint16Array(1024);
 
@@ -642,6 +643,12 @@ export class LoggerSet {
     lg.stopNow(reason);
     const i = this.loggers.indexOf(lg);
     if (i >= 0) this.loggers.splice(i, 1);
+  }
+
+  /** W2 (R37, D660): the port name a source's rows write (`{port}`, the `source` column); null writes its id. */
+  sourceName(source: string, name: string | null): void {
+    if (name) this.names.set(source, name);
+    else this.names.delete(source);
   }
 
   /** A source's device-time rule (D8; the device's `deviceTime`); null removes it. */
@@ -689,7 +696,7 @@ export class LoggerSet {
         if (v === v) store.setDeviceTime(from + i, v);
       }
     }
-    return { store, source, from, count, texts, times, flags };
+    return { store, source: this.names.get(source) ?? source, from, count, texts, times, flags };
   }
 
   /**

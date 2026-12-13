@@ -226,7 +226,7 @@ export async function u4bValues(browser, base, bundle) {
     await openLab(page);
     await page.waitForSelector(TILE, { timeout: 10000 });
     const title = (await page.getAttribute(TILE, 'title')) ?? '';
-    record(G, 'U4b, V2a: a tile\'s title (on hover) names its value and port', /^T1: temp on Lab board/.test(title), `"${title}"`);
+    record(G, 'U4b, V2a: a tile\'s title (on hover) names its value and port', /^T1: temp on SCOM1/.test(title), `"${title}"`);
 
     await page.click(TILE);
     const a = await until(page, (x) => x.selected === 'tile' && x.part === 'serial-tile-inspector');
@@ -237,7 +237,7 @@ export async function u4bValues(browser, base, bundle) {
       return { first: first?.dataset.testid ?? null, text: from?.textContent ?? '', port: from?.dataset.port, value: from?.dataset.value, edit: el?.querySelector('[data-testid=serial-ti-logger]')?.textContent ?? null };
     });
     record(G, 'U4b, V2a: Inspector › Tile names the port, the value and its capture first (Comes from), with "Edit the capture"',
-      !!a && ins.first === 'serial-ti-source' && /^temp on Lab board/.test(ins.text) && /capture/.test(ins.text) && ins.port === 'device:lab-board' && ins.value === 'temp' && ins.edit === 'Edit the capture',
+      !!a && ins.first === 'serial-ti-source' && /^temp on SCOM1/.test(ins.text) && /capture/.test(ins.text) && ins.port === 'device:lab-board' && ins.value === 'temp' && ins.edit === 'Edit the capture',
       `${brief(a)}; first section ${ins.first}; "${ins.text}"; button "${ins.edit}"`);
 
     await page.click('[data-testid=serial-ti-logger]');

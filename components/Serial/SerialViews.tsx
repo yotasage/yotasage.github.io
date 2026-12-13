@@ -29,17 +29,17 @@ type Sec = readonly [id: string, blocks: readonly string[]];
  */
 const GUIDE: readonly Sec[] = [
   ['first', ['p1', 'fig:shell', 'ol:s1,s2,s3,s4', 'p2']],
-  ['ports', ['connect', 'settings', 'reconnect', 'profiles', 'bootsel']],
+  ['ports', ['connect', 'settings', 'reconnect', 'sim', 'profiles', 'bootsel']],
   // V6a (R28, D630): the chapter that replaced "Tiles and their loggers" and the logging section's captures paragraph
   ['captures', [
     'p1', 'fig:flow',
-    'h:list', 'list', 'h:steps', 'steps', 'fig:steps', 'ul:lines,narrow,read,mods', 'case', 'many',
+    'h:list', 'list', 'noport', 'h:steps', 'steps', 'fig:steps', 'ul:lines,narrow,read,mods', 'case', 'many',
     'h:build', 'ul:fromValue,fromNothing,fromExample,fromStrip', 'where', 'sample', 'regex', 'fig:regex',
-    'h:tiles', 'tile', 'ul:hover,own,rate',
-    'h:logs', 'logger', 'ul:csv,text,raw', 'fig:uses', 'when', 'fig:latest',
+    'h:tiles', 'tile', 'ul:hover,name,own,rate', 'meter',
+    'h:logs', 'logger', 'ul:csv,names,text,raw', 'fig:uses', 'when', 'fig:latest',
     'h:used', 'used', 'rename', 'delete',
   ]],
-  ['logging', ['p1', 'ul:value,record,new', 'editor', 'port', 'files', 'logs', 'awake']],
+  ['logging', ['p1', 'ul:value,record,new', 'editor', 'port', 'files', 'logs', 'select', 'awake']],
   ['reading', ['p1', 'ul:find,filter,colours,marks,wrap,time,freeze,select,macros']],
   ['sessions', ['save', 'link', 'terminal']],
   ['keys', ['p1', 'keys']],

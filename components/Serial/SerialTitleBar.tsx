@@ -12,21 +12,20 @@ import HomeIcon from '../icons/home';
 import PillTabs from '../UI/PillTabs';
 import type { PillTabItem } from '../UI/PillTabs';
 import type { SerialView } from '../../lib/serial/page/layoutExtras';
-import sv from '../../styles/Serial.module.css';
 import { IconGear, IconKeys, IconMoon, IconSearch, IconSun } from './icons';
 
-const tabTestId = (id: SerialView) => ({ 'data-testid': `serial-ws-${id}` });
 
 /**
  * The studio's slim title bar (design.md "The shell", after PlotterTitleBar): skip link, home link, "Serial monitor"
  * and the session's name (the port in view), and the site's theme, language, command palette and settings controls in
  * the studio's style, and Keys (S6d2, D320: the key map, also on `?`). U1a: the tabs Monitor · Logs · Guide (R17, D346; V3b, R31: Captures after the Monitor;
- * the site's PillTabs, as the INL & DNL analyser's "Analyser · Theory"; `serial-ws-<id>`) and Start (R13, D354: the
- * start screen with Connect, the examples and Open a saved log; always there, pressed while the start screen shows).
+ * the site's PillTabs, as the INL & DNL analyser's "Analyser · Theory"; `serial-ws-<id>`). W6 (R42, D700, D703): no
+ * Start button; the Monitor tab, also pressed while it is the chosen tab, shows the terminal (`onMonitor`) when the
+ * terminal's × has closed it to the start page.
  */
-export default function SerialTitleBar({ name, start, view, onView, keys }: {
+export default function SerialTitleBar({ name, onMonitor, view, onView, keys }: {
   name?: string;
-  start: { shown: boolean; onStart: () => void };
+  onMonitor: () => void;
   view: SerialView;
   onView: (v: SerialView) => void;
   keys?: { open: boolean; onOpen: () => void };
@@ -52,6 +51,7 @@ export default function SerialTitleBar({ name, start, view, onView, keys }: {
     { id: 'dark', label: t('theme.dark'), icon: <IconMoon /> },
     { id: 'hc', label: t('theme.hc'), icon: <span className={`${shell.hcLabel} ${shell.glyphText}`} data-text="HC" /> },
   ];
+  const tabProps = (id: SerialView) => (id === 'monitor' ? { 'data-testid': 'serial-ws-monitor', onClickCapture: onMonitor } : { 'data-testid': `serial-ws-${id}` });
   const langLabel = locale === 'en' ? t('header.switchToNb') : t('header.switchToEn');
   const tabs: PillTabItem<SerialView>[] = [
     { id: 'monitor', label: t('serial.ws.monitor') },
@@ -69,11 +69,8 @@ export default function SerialTitleBar({ name, start, view, onView, keys }: {
       <h1 className={shell.appTitle}>{t('serial.title')}</h1>
       {name ? <span className={shell.workspaceName} title={name}>{name}</span> : null}
       <div className={shell.titleTabs} data-testid="serial-ws-tabs">
-        <PillTabs items={tabs} value={view} onChange={onView} ariaLabel={t('serial.ws.nav')} size="sm" idPrefix="serial-ws" tabProps={tabTestId} />
+        <PillTabs items={tabs} value={view} onChange={onView} ariaLabel={t('serial.ws.nav')} size="sm" idPrefix="serial-ws" tabProps={tabProps} />
       </div>
-      <button type="button" className={`${shell.titleBtn} ${sv.startBtn}`} onClick={start.onStart} title={t('serial.shell.startTitle')} aria-pressed={start.shown} data-testid="serial-start-button">
-        {t('serial.shell.start')}
-      </button>
       <div className={shell.titleRight}>
         <div className={shell.segmented} role="group" aria-label={t('header.themeSelector')}>
           {themes.map((th) => (

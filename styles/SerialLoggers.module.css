@@ -615,16 +615,71 @@
   font: 400 var(--pl-text-s) / 1 var(--pl-mono);
 }
 
-input.chipHead {
-  height: 20px;
-  box-sizing: border-box;
-  border-color: var(--pl-line);
-  background: var(--pl-panel, transparent);
-  color: var(--pl-ink);
+code.chipHead {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-input.chipHead[data-bad] {
+/* W5 (R38, D690): "Name in the file", a labelled field per value of the row */
+.names {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: var(--pl-space-2);
+}
+
+.namesList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nameRow {
+  min-width: 0;
+}
+
+.nameLabel {
+  display: grid;
+  grid-template-columns: minmax(4em, max-content) minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 8px;
+}
+
+.nameOf {
+  overflow: hidden;
+  color: var(--pl-ink-2);
+  font: 400 var(--pl-text-s) / 1 var(--pl-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nameInput {
+  min-width: 0;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: 400 var(--pl-text-s) / 1 var(--pl-mono);
+}
+
+.nameInput::placeholder {
+  color: var(--pl-ink-3, var(--pl-ink-2));
+}
+
+.nameInput[data-bad] {
   border-color: var(--pl-bad);
+}
+
+.nameBad {
+  grid-column: 2;
+  font-size: var(--pl-text-s);
 }
 
 .chipBtn {

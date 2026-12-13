@@ -30,6 +30,15 @@
   font: 400 14px / 21px var(--pl-font);
 }
 
+/* W6 (R42, D702): over open ports, the way back to the terminal comes first */
+.startBack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-2) var(--pl-space-3);
+  margin: 0 0 var(--pl-space-4);
+}
+
 .startConnect {
   display: flex;
   flex-wrap: wrap;
@@ -493,12 +502,6 @@ button.tbOn.tbOn:hover:not(:disabled) {
   margin: 0;
   color: var(--pl-ink-2);
   font: 400 var(--pl-text-m) / var(--pl-text-m-line) var(--pl-font);
-}
-
-.startBtn[aria-pressed='true'] {
-  border-color: var(--pl-line);
-  background: var(--pl-panel-raised);
-  color: var(--pl-accent);
 }
 
 /* U1a (R21, D350, D351): the Ports and Loggers headers fold their sections; folded, a section is its header with

@@ -449,6 +449,7 @@ export class SerialCore {
       this.set.deviceTime(s.id, o.deviceTime ? new DeviceTimeRule(o.deviceTime) : null);
       s.devRule = !!o.deviceTime;
     }
+    if (o.name !== undefined) this.set.sourceName(s.id, o.name || null);
     this.touch(s);
   }
 

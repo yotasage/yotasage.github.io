@@ -46,7 +46,7 @@ export async function addCaptures(page, caps) {
 }
 
 async function openDevice(page, id) {
-  if (!(await page.isVisible('[data-testid=serial-start]'))) await page.click('[data-testid=serial-start-button]');
+  if (!(await page.isVisible('[data-testid=serial-start]'))) await page.click('[data-testid=serial-term-close]');
   await page.waitForSelector('[data-testid=serial-start]', { timeout: 15000 });
   await page.click(`[data-device=${id}]`);
   await waitFor(page, async () => (await mirrorOf(page, `dev-${id}`))?.state === 'open', 8000);
@@ -155,7 +155,7 @@ export async function v4Loggers(browser, base, bundle) {
     await page.click(`${ED} [data-testid=serial-le-col][data-column=temp] [data-testid=serial-le-col-right]`);
     const back = await waitFor(page, async () => ((await chips(page)).join() === 'time:time,temp:temp' ? true : null), 3000);
     await page.click(`${ED} [data-testid=serial-le-col][data-column=temp] [data-testid=serial-le-col-left]`);
-    await page.fill(`${ED} [data-testid=serial-le-col][data-column=temp] [data-testid=serial-le-col-header]`, 'T1');
+    await page.fill(`${ED} [data-testid=serial-le-col-header][data-column=temp]`, 'T1');
     const renamed = await waitFor(page, async () => (/\nT1,time\n/.test((await head(page)) ?? '') ? head(page) : null), 6000);
     record(G, 'V4: a chip moved with Alt+← (focus kept) and with ◂ ▸, and a header typed, change the row and the preview\'s header (T1,time)',
       !!moved && focusKept === 'temp' && !!back && !!renamed, `moved ${moved ? moved.c.join(' ') : (await chips(page)).join(' ')}; focus on ${focusKept}; ▸ back ${!!back}; preview ${renamed ? 'T1,time' : (await head(page))?.split('\n').slice(0, 3).join(' | ')}`);
@@ -278,7 +278,7 @@ export async function v4Session(browser, base, bundle) {
     const lab = await storeLines(page, 'dev-lab-board');
     const temps = new Set(lab.map((l) => T1.exec(l)?.[1]).filter(Boolean));
     record(G, 'V4: an old logger (a session file from before, its own capture, at most every 3 s) shows its row (time, temp) and the older "with that line\'s values" choice with nothing to apply, and writes the rows its old spec wrote',
-      c.join() === 'time:time,temp:temp' && when === 'every' && every === '3' && !apply && f[0] === 'time,temp (°C)' && rows.length >= 3 && gaps.every((x) => x >= 2940) && rows.every((r) => temps.has(r[1])),
+      c.join() === 'time:time,temp:temp' && when === 'every' && every === '3' && !apply && f[0] === 'time,temp [°C]' && rows.length >= 3 && gaps.every((x) => x >= 2940) && rows.every((r) => temps.has(r[1])),
       `chips ${c.join(' ')}; when ${when} ${every} s; Apply ${apply}; header "${f[0]}"; ${rows.length} rows, gaps ${gaps.join(', ')} ms`);
   } finally {
     await shut(context);
