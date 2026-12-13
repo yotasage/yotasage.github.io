@@ -267,6 +267,8 @@ export default function PythonPlayground() {
         setReadyInfo(info);
         setDetectedTier(info.tier);
         setCrashReason(null);
+        // No security status at all: the block is unconfirmed, so W7 opens as for a failed probe.
+        if (policy.mode === 'off' && client.securityStatus === null) setW7Open(true);
       })
       .catch((err) => {
         const msg = err instanceof Error ? err.message : String(err);
@@ -524,10 +526,10 @@ export default function PythonPlayground() {
   const isLockedByOtherTab = workspace.lockStatus === 'blocked';
   const activeTier = readyInfo?.tier ?? detectedTier;
   const isRunning = clientState === 'running' || clientState === 'stopping';
+  // The client reports 'blocked' also when the worker sent no security status at all (fail closed).
   const isBlockedGate =
     policy.mode === 'off' &&
-    securityStatus !== null &&
-    !securityStatus.cspConfirmed &&
+    (clientState === 'blocked' || (securityStatus !== null && !securityStatus.cspConfirmed)) &&
     !allowUnconfirmed;
 
   const canRun =
