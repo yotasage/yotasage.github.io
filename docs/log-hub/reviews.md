@@ -1,9 +1,9 @@
 # Log hub: the reviews and what came of them
 
-Two other LLMs reviewed the plan on 2026-12-11/12 and answered two follow-up rounds on 2026-12-13, given the folder `docs/log-hub/`, `docs/connections/policy.md`,
+Two other LLMs reviewed the plan on 2026-12-11/12 and answered three follow-up rounds on 2026-12-13, given the folder `docs/log-hub/`, `docs/connections/policy.md`,
 the site's hard rules and background docs of the serial monitor, the bench and the Python playground. Their answers
 are kept by the owner (`Downloads\Reviewers\`), not in the repo; this file records what they found and what the owner
-decided (plan D51–D80, open O10 and O11).
+decided (plan D51–D81, open O10 and O11).
 
 | Reviewer | Checked primary sources | Main point |
 | --- | --- | --- |
@@ -178,6 +178,10 @@ Claude checked the site's own files where a claim depended on them.
   (Claude checked `public/pdf-wasm/gs/`); occt-import-js builds its bindings with `Function` but runs in a URL worker;
   Tesseract.js starts a `blob:` worker, which inherits the page policy, and already loads from `/ocr/`; h5wasm
   (0.10.3, past its fix), zxing-wasm, three.js and KaTeX need none.
+  *Corrected by M21 (2026-12-13, [notes-M21.md](notes-M21.md)):* occt-import-js is started from a `blob:` today
+  (`lib/viewer3d/occt.ts`), and that start fails under the policy (measured), so it moves to a URL worker;
+  pdf.js 6.5.438's worker shows no `Function` (read, not run); the EM simulation's FDTD worker uses `new Function`
+  (read, not run); the theme script keeps one hash over every page and build and need not move to a file.
 - **Resume, from the journal code:** the journal only appends and recovery never rewrites bytes, but the Log hub needs:
   a flushed watermark (`readable()` counts unflushed bytes, and a failed flush clears the dirty flag); never
   `entry.bytes` (up to a second old); one record-boundary rule shared with recovery's `keptLength`; an "awaiting link"
@@ -323,3 +327,54 @@ A 48–72 h soak gates the words "unattended runs are supported", not step 1.
 
 Fable's two scripts (the handshake reference and the policy measurement) are kept unchanged in
 `scripts/harness/log-hub/protocol/` and `scripts/harness/log-hub/csp/` (D79).
+
+## Fourth round: the last check (2026-12-13)
+
+Both reviewers answered `ROUND-4.md` on [protocol.md](protocol.md) as merged, the two-step commit, the token vectors
+and whether their third-round answers were recorded rightly.
+
+### Checked live
+
+- **Fable** recomputed all token vectors in Python (the same values) and ran the handshake in Web Crypto in headless
+  Edge 159, Chrome 158 and Firefox 162: all three reproduce the published Noise vector and the first token row
+  (`scripts/harness/log-hub/protocol/wc.mjs`, kept unchanged). It ran the reach kit's `test.mjs`: 27 of 27.
+- **Gemini** checked the check characters by hand (three rows); it could run no code, so it did not verify the SHA-256
+  values.
+
+### What they found, and what came of it: D81
+
+Both: the handshake and the message set are right; the gaps were in states and limits. Both walked the two-step
+commit (a drop and a receiver crash at each step, a `B` or `C` token with a pending session beside a committed one,
+someone else holding the token) and found no stranded end and no wrongly accepted key once the corrections below were
+in. One loss is accepted: a reload between the receiver's commit and `COMMITTED` spends a one-consent token the visitor
+never saw working.
+
+Taken into protocol.md (its section 11 says which came from whom): `CONFIRM` only as the second sealed message; a
+pending session's expiry and its connection closed when replaced; the fallback to the token; dead tokens tried, since
+as written "spent" (4403) could never be sent; a run id in `WELCOME`, because "held below an acknowledged count" would
+misfire when a new run starts at home; durations on the wire, since a lab PC's clock may be far off; `null` for a
+one-consent token's expiry; `BYE expired`; the liveness rule on `ACK` progress (as written, a slow uplink would have
+reconnected forever); `name` in bytes; the `format` and `health` lists closed; a limit on unfinished handshakes;
+per-connection order; strict header checks; exact lengths; durable counts in an append-only log; an alert at every
+commit; more vector rows. The documentation agent that revised the engine steps added: a record longer than one `DATA`
+is sent in several, and only the end of what has been sent must be a record's end.
+
+Where they differed: the pending session's life (10 or 15 minutes: 15, longer than the tab's ten minutes of retries);
+the connection cap (drop the oldest unfinished handshake, or a separate limit: both); `format` (`jsonl` or `json`: the
+engine's own name, `json`); the receiver's state (Fable: counts out of the state file; Gemini: write order and the
+rename on Windows: both).
+
+Fixed in the other files: plan step 1 names M1–M21, D73 counts a run from when its token was made, D23 is marked as
+amended; policy E1 lets `navigator.locks` be used by the logging engine too, bans `SharedWorker` everywhere, wraps
+the worker's network APIs on the prototype too, and names the one case in which the link module could `fetch`.
+
+### Still the owner's
+
+- **The idle limit** (answered by D83: 96 h). D73's 48 h without use would end a one-run token over a weekend with the link down (Friday
+  evening to Monday morning is 64 h), the very case that kind exists for. Fable would use 96 h. Both agree it must
+  count only while no connection is open (taken in).
+
+### For later (not blocking)
+
+A rate limit on `health` events so a flapping source cannot flood the notifications at home; Safari and an `https:`
+origin are still unmeasured.

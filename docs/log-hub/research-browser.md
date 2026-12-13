@@ -329,6 +329,11 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
 - **M16** The handshake of [protocol.md](protocol.md) (X25519, AES-256-GCM, SHA-256; P-256 is out, D59) in all three
   browsers against the shared vectors, the Python receiver on `cryptography` and on its pure fallback, later Rust;
   encryption throughput at 32 KiB messages on the page and in a worker, and the pure fallback's.
+  **Partly measured 2026-12-13** (Fable 5.2, `scripts/harness/log-hub/protocol/wc.mjs`, over `http://127.0.0.1`): the
+  handshake in Web Crypto reproduces the published Noise vector and the first token row in headless Edge 159, Chrome
+  158 and Firefox 162; sealing 32 KiB messages ran at about 700 MB/s in Edge and Chrome and 85 MB/s in Firefox. A
+  low-order point makes X25519 throw (`OperationError` in Chromium, `DataError` in Firefox). Left: the Python
+  receiver's two paths, Rust, and a worker.
 - **M17** Client-side navigation: a `next/link` from a page with one meta policy to a page with another: which policies
   are in force afterwards (expected: the first page's stay and only add up); a full page load in and out; the hub's
   check that its own strict policy is in the document.
@@ -341,3 +346,8 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
 - **M21** The build (plan D76, D80): which inline scripts each exported page has under Turbopack, with
   `_document.tsx`'s theme script moved to a file; how it emits workers, and whether a worker started from a `blob:`
   URL can load its chunks. Webpack is measured only if that fails.
+  **Measured 2026-12-13**, see [notes-M21.md](notes-M21.md) (headless Edge 159, Chrome 158, Firefox 162 over
+  `http://127.0.0.1`): one chunk-list script per page (70 distinct hashes), the theme script one constant hash, one
+  shared classic entry file with the chunk list in the address's fragment; a `blob:` start works with a five-line
+  wrapper in the three browsers. Left: Safari, an `https:` origin, the other 11 Turbopack workers, vendor workers
+  beyond occt's start, the strict hash policy on a real page.
