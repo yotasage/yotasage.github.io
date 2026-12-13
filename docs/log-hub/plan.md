@@ -244,7 +244,7 @@ and D76 record points both sides agreed on and stand unless the owner objects.
 
 | # | Decision |
 | --- | --- |
-| D82 | **The Python playground gets a custom domain** (answers O10): the owner bought `yotasage.com` on 2026-12-13, and the playground is served from a subdomain of it (working name `python.yotasage.com`; the owner picks the name when the DNS record is made) by the repository `yotasage/python-playground`, at the root of that origin. How it is set up and what to keep in mind: "The playground's own domain" below. |
+| D82 | **The Python playground gets a custom domain** (answers O10): the owner bought `yotasage.com` on 2026-12-13, and the playground is served at `python.yotasage.com` by the repository `yotasage/python-playground`, at the root of that origin. This site stays at `yotasage.github.io`. How it is set up and what to keep in mind: "The playground's own domain" below. |
 | D83 | **A token expires after 96 h without use** (amends D73's 48 h; Fable's suggestion): a one-run token then survives a weekend with the link down (Friday evening to Monday morning is 64 h). As before it counts only while none of the token's connections is open, and it is changed only at home. |
 | D84 | **The engine move's five questions are answered as recommended** ([engine-steps.md](engine-steps.md) section 9): the hub gets one captures list of its own with the same builder; the serial monitor's own logs get L8's two safety fixes (sessions without a manifest kept and listed, a failed flush retried), as a change its coordinator agrees to; "Clear logs" while files wait for the link deletes them and leaves a list of abandoned ids for the hub to report; value frames (L4) come after the first hub; the move runs on a branch of its own in the serial monitor's worktree, with the freeze of that file's section 7. |
 
@@ -252,7 +252,9 @@ and D76 record points both sides agreed on and stand unless the owner objects.
 
 A repository under the same account is served at `yotasage.github.io/<repo>`, the same origin as this site (an
 origin is scheme, host and port), so `yotasage/python-playground` separates nothing until it has a domain of its own.
-Not done yet; the steps, from GitHub's Pages documentation (to be checked again when it is done):
+Started 2026-12-13 by the owner with another session, at Cloudflare, where the domain was bought (the `CNAME` record
+as DNS only, not proxied, so GitHub issues the certificate and nothing stands between the visitor and the files).
+The steps, from GitHub's Pages documentation (to be checked again as they are done):
 
 1. Verify `yotasage.com` for the GitHub account (account settings, Pages, "Add a domain": a TXT record), so nobody
    else can claim a subdomain of it on GitHub Pages. No wildcard record (`*.yotasage.com`) pointing at GitHub.
@@ -262,11 +264,11 @@ Not done yet; the steps, from GitHub's Pages documentation (to be checked again 
 4. The playground's export is built from this public repository by a workflow in `yotasage/python-playground`, with
    no push key stored here (the reviewers' advice); the old path `/python/` then links or redirects to the new address.
 
-To keep in mind: **this site stays at `yotasage.github.io`** unless the owner decides otherwise. Two subdomains of
+Why **this site stays at `yotasage.github.io`** (owner, 2026-12-13): two subdomains of
 `yotasage.com` are two origins (storage, `BroadcastChannel` and Web Locks are kept apart, which is what D52 asks
 for) but one *site*: browsers isolate processes by site, and a page can set a cookie for the whole domain. With
 this site on `github.io` (on the Public Suffix List) the two are separate sites too. Moving this site under
-`yotasage.com` is a question of its own, not decided here. What moves with the playground (its card's link, the
+`yotasage.com` would give that up. What moves with the playground (its card's link, the
 Scratchpad and settings starting empty, the Pyodide files, T5's frame) is in [reviews.md](reviews.md) under "O10".
 
 ## Open questions (2026-12-13)
