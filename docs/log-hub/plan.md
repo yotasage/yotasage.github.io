@@ -13,6 +13,7 @@ logging on shared lab computers that allow no installs and no own sign-in.
 | [proposals.md](proposals.md) | The proposals R1–R18 that came out of the research of 2026-12-11 (security, tab to tab, the engine move, the helper and the link), all accepted; answered by D32–D50 |
 | [notes-M21.md](notes-M21.md) | Step 1, M21 (on the branch `log-hub`): the export's inline scripts and their hashes, how Turbopack emits workers, site workers started from `blob:` under the planned policy |
 | [notes-M17.md](notes-M17.md) | Step 1, M17 and the rest of M8 (on the branch `log-hub`): meta policies across `next/link` and full page loads, the hub's check that its strict policy is in force, workers and document order, an `https:` origin |
+| [notes-M1.md](notes-M1.md) | Step 1, M1, M4 and the quick cases of M5 (on the branch `log-hub`): `BroadcastChannel` loss, order and time, a hub busy for 30 s, the lock when the hub goes away; the kit the long hidden-window runs use |
 | [protocol.md](protocol.md) | The link protocol, version 1 (D75, D81): token, handshake, messages, flows, the receiver's state, shared test vectors. Checked by both reviewers and corrected; frozen in step 0 |
 | [reviews.md](reviews.md) | The four review rounds (Gemini 4 Neon, Fable 5.2): what they found and what came of it |
 | [remote-link.md](remote-link.md) | First draft of the remote link: push, pull and peer modes, protocol, reaching the receiver (written before the Log hub was chosen; where it differs, the decisions here win) |
@@ -116,7 +117,7 @@ The proposals R1–R18 these answer are in [proposals.md](proposals.md).
 | D35 | **What is shared remotely (O4): the files the hub writes itself** from what it received. Sharing other tools' closed files is backlog BL502, not planned. |
 | D36 | **Storage (O5): one folder per tool** (`serial/` as today, `bench/`, `log-hub/`), each with its own size and "Clear logs" in the storage manager. |
 | D37 | *(Amended by D55.)* **The first Log hub's editor matches the serial monitor's (O6)**, captures (regex and steps) and the raw format included. So the steps builder and suggestions move into shared code too (research-engine §7 kept them in the serial monitor: L2 changes, and the first steps grow). |
-| D38 | **`BroadcastChannel` only, no `SharedWorker` (R5)**, with sequence numbers, a heartbeat and the hub's `loghub-alive` Web Lock. |
+| D38 | **`BroadcastChannel` only, no `SharedWorker` (R5)**, with sequence numbers, a heartbeat and the hub's `loghub-alive` Web Lock. *(M1, M4 and M5, 2026-12-13: stands; nothing lost or reordered within a source, also behind a hub busy for 30 s, and the lock is released within milliseconds when the hub closes, is killed or is discarded. To design in step 3: a stalled hub's queue grows in the browser's memory, 2 to 6.5 kB a message, and nothing tells the source, so a source sends its lines in batches, one message a tick, and pauses when the hub's heartbeat is overdue.)* |
 | D39 | **One quiet `persist()` request** at the first log write, the answer shown on the page (R7). |
 | D40 | *(Amended by D57.)* **Python encryption (R12):** `cryptography` when installed, a slower pure-Python fallback otherwise. |
 | D41 | **Windows (R13):** unsigned; the guide leads with the Python script on Windows and explains Smart App Control. |
@@ -220,7 +221,7 @@ Scratchpad and settings starting empty, the Pyodide files, T5's frame) is in [re
 ## Steps (a sketch; none starts before the owner says so; step 2 is L0–L10 in [engine-steps.md](engine-steps.md))
 
 0. Before any code: the reach test from the lab (D60), which settles O11; the link protocol ([protocol.md](protocol.md), D75) checked by both reviewers and frozen, with shared test vectors; BL504 and BL505 (D67). Before the Log hub ships: the Python playground on its own origin (D52).
-1. Measurements: D10 and the rest of M1–M21 in Chrome, Edge and Firefox (the list as rewritten by D77; on the branch `log-hub`; M8, M17 and M21 done 2026-12-13, M16 partly; the engine map is done: research-engine.md).
+1. Measurements: D10 and the rest of M1–M21 in Chrome, Edge and Firefox (the list as rewritten by D77; on the branch `log-hub`; M1, M4, M8, M17 and M21 done 2026-12-13, M5 and M16 partly; the engine map is done: research-engine.md).
 2. Move the logging engine into shared code; the serial monitor's checks pass unchanged (BL635). The journal's needs for resume (D70) are step L8.
 3. The Log hub on the shared engine, with sources from the serial monitor and simulated sources.
 4. Enforcement of the connection policy (BL500), before any remote code; D66's helper and D76's worker entry files are part of it (D78).

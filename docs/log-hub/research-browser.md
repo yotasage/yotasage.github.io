@@ -32,7 +32,7 @@ discard (Q3).
   them on a message; Firefox evicts or drops (**Web**, https://bugzilla.mozilla.org/show_bug.cgi?id=2008615, citing
   https://github.com/whatwg/html/issues/7253). bfcache is about navigation, not background tabs (**Web**, https://web.dev/articles/bfcache). Whether a message to a *frozen* Chrome tab is queued or dropped: **Unsure** (M3).
 - **Size and rate.** Cloned once on post and once per receiver; no limit in the spec. That bug quotes "Chrome seems to have
-  a limit of 1 million messages", doubted by its assignee: **Unsure** (M4).
+  a limit of 1 million messages", doubted by its assignee: not found, 1,050,000 queued messages all arrived (**Measured**, M4, [notes-M1.md](notes-M1.md)).
 - **No port handover.** `postMessage(message)` has no transfer list and a `MessagePort` cannot be cloned (**Spec**, same
   algorithm), so the "port through BroadcastChannel" pattern throws `DataCloneError`.
 - **Patterns that work** (suggestions): per-source `(sourceId, epoch, seq)` and a ring buffer in the source; the hub keeps
@@ -42,7 +42,7 @@ discard (Q3).
 - **Web Lock as liveness.** The hub holds an exclusive lock (say `loghub-alive`) while open. A source requests it with
   `{ifAvailable: true}`: `null` means the hub is alive (**Web**, https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API).
   A second, waiting request is granted when the hub goes away; the lock is released when the document unloads (**Spec**,
-  https://w3c.github.io/web-locks/). Release on crash is not specified: **Unsure** (M5). Locks never span origins (**Spec**).
+  https://w3c.github.io/web-locks/). Release on crash is not specified: released within milliseconds when the renderer is killed (**Measured**, M5, [notes-M1.md](notes-M1.md)). Locks never span origins (**Spec**).
 
 **For the Log hub.** D10 is confirmed (the engine worker can listen on the channel itself, so it does not depend on the
 page's main thread). D3's source filter is a convenience, not a boundary: any same-origin code can post. C2 holds if the hub
@@ -306,13 +306,24 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
 
 - **M1** One source posts 10 000 numbered messages (1 kB, 100 kB, 1 MB) to a hub in a worker and one on the page; then
   two sources: order breaks, losses, time.
+  **Measured 2026-12-13** ([notes-M1.md](notes-M1.md); Edge 159, Chrome 158, Firefox 162, headed): 10,000 × 1 kB,
+  2,000 × 100 kB, 200 × 1 MB from one source, and two sources at once: nothing lost, doubled or out of order within a
+  source, in a worker and on the page alike; 10,000 × 1 kB arrive within 0.2 to 0.4 s. Between sources the order holds
+  to a few milliseconds, the clocks' own uncertainty.
 - **M2** Hub hidden, minimised, covered for 20 min, with and without the Web Lock and notification permission, sources at
   100 messages/s: loss, latency, `freeze`/`resume` events; main-thread against worker receipt; the worker's own timers
   in a hidden tab (Chromium's dedicated-worker throttling is an experiment).
 - **M3** Edge sleeping at 900 s, lock released: messages to the frozen hub queued or dropped? Same in Chrome Memory Saver.
 - **M4** Hub busy 30 s while a source posts: how many messages and bytes queue before loss, and how the memory grows?
+  **Measured 2026-12-13** ([notes-M1.md](notes-M1.md)): a receiving thread busy for 30 s loses nothing and keeps the
+  order, with 3,000 messages queued (100/s) and with 1,050,000 (no limit at a million). The cost is memory: about 2 kB
+  per queued small message in Chromium, 6.5 kB in Firefox, partly in the browser's main process; the source notices
+  nothing. The worker keeps receiving while the page is busy.
 - **M5** Pending exclusive `loghub-alive` request in a source: granted on close, renderer kill, discard, freeze? Does it keep
   the source unfrozen?
+  **Measured 2026-12-13** ([notes-M1.md](notes-M1.md)) for close, renderer kill and navigation in the three browsers,
+  and an urgent discard in Edge and Chrome: the pending request is granted within 2 to 25 ms. `ifAvailable` returned
+  `null` while the hub lived. Freeze: part B (notes-M2.md).
 - **M6** Force a discard (`chrome://discards`, `edge://discards`) with the lock held; `document.wasDiscarded`.
 - **M8** Meta policy and workers. **Measured 2026-12-13** in headless Edge 159, Chrome 158 and Firefox 162 over
   `http://127.0.0.1` (reviews.md "Third round"; `scripts/harness/log-hub/csp/run.mjs`): the page and `blob:` workers are
