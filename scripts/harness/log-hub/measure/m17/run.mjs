@@ -64,7 +64,7 @@ async function runBrowser(b, url, done, limit, tls) {
     argv = ['--headless', '--no-remote', '--wait-for-browser', '--profile', profile, url];
   } else {
     argv = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update',
-      '--disable-sync', '--no-pings', ...(tls ? ['--ignore-certificate-errors'] : []), `--user-data-dir=${profile}`, url];
+      '--disable-sync', '--disable-features=msImplicitSignin', '--no-pings', ...(tls ? ['--ignore-certificate-errors'] : []), `--user-data-dir=${profile}`, url];
   }
   const child = spawn(b.exe, argv, { stdio: 'ignore' });
   child.on('error', () => {});

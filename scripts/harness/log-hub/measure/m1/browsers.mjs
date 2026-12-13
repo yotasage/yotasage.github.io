@@ -13,6 +13,15 @@ export const EXE = {
   firefox: 'C:/Program Files/Mozilla Firefox/firefox.exe',
 };
 const IMAGE = { edge: 'msedge.exe', chrome: 'chrome.exe', firefox: 'firefox.exe' };
+// A new Edge profile signs in to the Windows user's Microsoft account by itself and starts syncing (seen 2026-12-14,
+// notes-M10.md), so a throwaway profile's settings could reach the owner's real one. Edge is therefore always started
+// with sync off and the implicit sign-in feature disabled, merged into the caller's own --disable-features.
+const EDGE_OFF = ['msImplicitSignin', 'msEdgeWelcomePage', 'msUndersideButton'];
+function edgeGuard(key, flags) {
+  if (key !== 'edge') return flags;
+  const own = flags.filter((x) => x.startsWith('--disable-features=')).flatMap((x) => x.slice(19).split(','));
+  return ['--disable-sync', `--disable-features=${[...new Set([...EDGE_OFF, ...own])].join(',')}`, ...flags.filter((x) => !x.startsWith('--disable-features='))];
+}
 const ps = (script, timeout = 60000) => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', timeout, windowsHide: true, maxBuffer: 64 << 20 });
 
 /** The processes below `rootPid` (itself included) with the browser's own image name: [{ pid, parent, type }]. */
@@ -333,7 +342,7 @@ export async function launch(key, { port, notif = false, pos = [20, 20], size = 
     // `prefs`: the profile's own Preferences before the first start (Edge's sleeping tabs, Chrome's Memory Saver exceptions); `flags`: more switches.
     if (prefs) { fs.mkdirSync(path.join(profile, 'Default'), { recursive: true }); fs.writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify(prefs)); }
     const proc = spawn(EXE[key], [`--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, '--no-first-run', '--no-default-browser-check', '--disable-search-engine-choice-screen',
-      `--window-size=${size[0]},${size[1]}`, `--window-position=${pos[0]},${pos[1]}`, ...(key === 'edge' && !flags.some((x) => x.startsWith('--disable-features')) ? ['--disable-features=msEdgeWelcomePage,msUndersideButton'] : []), ...flags, 'about:blank'], { stdio: 'ignore' });
+      `--window-size=${size[0]},${size[1]}`, `--window-position=${pos[0]},${pos[1]}`, ...edgeGuard(key, flags), 'about:blank'], { stdio: 'ignore' });
     br = new Chromium(key, proc, profile);
   }
   try { await br.init(port); } catch (e) { await br.quit(); throw e; }

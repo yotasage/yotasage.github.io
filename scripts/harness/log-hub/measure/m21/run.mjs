@@ -51,7 +51,7 @@ async function runBrowser(b, url, nextReport) {
     argv = ['--headless', '--no-remote', '--wait-for-browser', '--profile', profile, url];
   } else {
     argv = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update',
-      '--disable-sync', '--no-pings', '--enable-logging=stderr', '--v=0', `--user-data-dir=${profile}`, url];
+      '--disable-sync', '--disable-features=msImplicitSignin', '--no-pings', '--enable-logging=stderr', '--v=0', `--user-data-dir=${profile}`, url];
   }
   const consoleLines = [];
   const child = spawn(b.exe, argv, { stdio: ['ignore', 'ignore', 'pipe'] });
