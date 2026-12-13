@@ -4,8 +4,15 @@ Part of the [Log hub plan](plan.md); the list was in [research-browser.md](resea
 whose sections Q1–Q9 say what was expected and why. Each measured item names its notes file; the kits are in
 `scripts/harness/log-hub/measure/` on the branch `log-hub`.
 
-**State 2026-12-13:** measured M1, M4, M8, M17, M21; measured on a busy PC, with points left, M2, M3, M5, M6; partly
-M16; not started M10, M11, M12, M15, M18, M19, M20.
+**State 2026-12-14:** measured M1, M4, M8, M10, M15, M17, M18, M21; measured on a busy PC, with points left, M2, M3,
+M5, M6; partly M16; not started M11, M12 (need the live site or a tunnel), M19 (the PC must sleep), M20 (a PC with
+Smart App Control).
+
+**Edge and the owner's account.** A new Edge profile signs in to the Windows user's Microsoft account by itself and
+starts syncing (seen 2026-12-14, [notes-M10.md](notes-M10.md)). Every kit now starts Edge with `--disable-sync
+--disable-features=msImplicitSignin`. The headed Edge runs of M1–M6 were made **before** that guard: their profiles
+may have been signed in, so "Edge at its defaults" there may have carried synced settings, and M2's Edge result is
+rerun with the guard before anything is built on it (plan O18).
 
 Rewritten 2026-12-13 (plan D77) after the three review rounds. Numbers are never reused. Dropped: **M7** (SharedWorker:
 `BroadcastChannel` only, D38), **M9** (the `webrtc` directive) and **M13**, **M14** (peer mode, cut by D62). The reach
@@ -60,11 +67,20 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
   Left: Safari.
 - **M10** Fresh-profile notification prompt, denied then re-asked, hidden-tab title and icon updates (repaint, delay),
   Windows 11 Focus Assist on and off.
+  **Measured 2026-12-14**, see [notes-M10.md](notes-M10.md): Chrome and Firefox prompt in a click (Chrome also without
+  one); Edge never prompts (a quiet request that answers `default`); after a denial all three answer `denied` without
+  a prompt; a hidden page's title reaches the tab strip in under 20 ms and the taskbar in about 0.2 s, its icon is
+  fetched within 0.1 s (Chrome irregular on a busy PC); `show` fires from a hidden tab without a service worker.
+  Left: a visible toast, Focus Assist on, Safari.
 - **M11** `wss://` from the live site to `127.0.0.1`, `localhost`, a LAN IP, a name at a LAN IP, a tunnel name, a Tailscale
   name, in Chrome 147+ and Firefox 149+: prompt or failure; does the bench's fetch to the helper prompt?
 - **M12** `ws://127.0.0.1` and `ws://localhost` from https in Chrome, Edge, Firefox, Safari (untested if no Apple device).
 - **M15** `persist()` and `estimate()` in a fresh Edge and Chrome profile with and without notification permission, and in
   guest and private windows.
+  **Measured 2026-12-14** ([notes-M10.md](notes-M10.md)): Chromium's `persist()` is `false` in a fresh profile and
+  `true` once notifications are allowed; Firefox prompts; `estimate()` shows usage + 10 GiB in Chromium whatever the
+  disk; OPFS takes 50 MB everywhere but Firefox private windows (`SecurityError`); guest and private files are gone at
+  close.
 - **M16** The handshake of [protocol.md](protocol.md) (X25519, AES-256-GCM, SHA-256; P-256 is out, D59) in all three
   browsers against the shared vectors, the Python receiver on `cryptography` and on its pure fallback, later Rust;
   encryption throughput at 32 KiB messages on the page and in a worker, and the pure fallback's.
@@ -81,6 +97,9 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
   with the event's `originalPolicy`. Left: Safari, back/forward cache.
 - **M18** Edge's spell check: with `spellcheck="false"` and `autocomplete="off"` on the token field and Microsoft Editor
   switched on, does typed text leave the machine? Read the browser's own network log.
+  **Measured 2026-12-14** ([notes-M10.md](notes-M10.md)): at Edge's defaults nothing typed is sent; with Microsoft
+  Editor (Edge) or enhanced spell check (Chrome) on, a plain input and a textarea are sent while typed, a field with
+  `spellcheck="false"` is not.
 - **M19** Clocks after sleep: two tabs' `timeOrigin + now()` against the wall clock before and after the PC sleeps and
   wakes; how far a source and the hub drift apart, and whether the hub's per-source offset recovers.
 - **M20** Smart App Control with `cryptography`: on a PC that has it on, if one is at hand, does the Python receiver's

@@ -1,0 +1,64 @@
+# Log hub: what the step-1 measurements mean for the design
+
+Part of the [Log hub plan](plan.md). One line per consequence, by the decision it touches, with the notes that hold the
+numbers; the list of measurements and what is left is in [measurements.md](measurements.md). Written 2026-12-14 by the
+coordinator from the notes; a step that builds the part reads the notes named. "Edge" results of M1–M6 are from
+profiles that may have been signed in (measurements.md): M2's are rerun before O18 is decided.
+
+## Tab to tab (D3, D10, D38, D46)
+
+- `BroadcastChannel` loses, doubles and reorders nothing within a source, on the page and in a worker, also behind a
+  hub busy for 30 s and with over a million messages queued. Between sources the order is good to a few milliseconds
+  only: the hub orders by the sources' stamps, never by arrival ([notes-M1.md](notes-M1.md)).
+- A stalled hub's queue grows in the browser's memory (2 kB a small message in Chromium, 6.5 kB in Firefox) and
+  nothing tells the source: a source sends its lines in batches, one message a tick, and pauses when the hub's
+  heartbeat is overdue (notes-M1.md).
+- The lock `loghub-alive` is released within milliseconds when the hub closes, is killed, navigates away or is
+  discarded, so a source's pending request is a good "the hub is gone" signal. A **frozen** hub keeps the lock: only
+  the heartbeat shows that ([notes-M2.md](notes-M2.md)).
+- A frozen tab's page still receives messages, its worker does not until the resume, then all of them in order: with
+  the engine in the worker, a frozen hub logs late, not wrongly (notes-M2.md).
+- A hidden page's timers run once a minute or worse; worker timers and message receipt go on: timed actions on worker
+  ticks (D59, D70) is confirmed (notes-M2.md).
+- The hub can come back as a new load (`document.wasDiscarded` in Edge and Chrome; Firefox has no such property and
+  shows a gap in the numbers): the source's buffer and the catch-up request must cover a reloaded hub (D10, D48).
+
+## Staying loaded (R6, D22, D58; open question O18)
+
+- The lock or the notification permission each stopped Edge's sleeping-tab freeze. The lock did **not** stop Edge from
+  discarding a background-tab hub after 7 to 8 minutes; the permission did, and so did a window of its own (minimised
+  or covered). Chrome and Firefox discarded nothing in 20 minutes (notes-M2.md; to be rerun, see above).
+- With the permission a proactive discard is refused in Edge and Chrome; the lock alone does not refuse it.
+
+## Visible while on (D22)
+
+- Banner, title marker and icon work while hidden in the three browsers: the title reaches the tab strip in under
+  20 ms and the taskbar in about 0.2 s ([notes-M10.md](notes-M10.md)).
+- Notifications are an extra: **Edge shows no prompt, even in a click** (a quiet request that answers `default`; the
+  visitor allows them from the address bar), Firefox prompts only in a click, Chrome always. After a denial all
+  answer `denied` at once. Never await `requestPermission()` without a time limit: a second request in Edge stayed
+  pending.
+
+## Storage (D39, R7)
+
+- `persist()` is quiet only in Chromium (`false` in a fresh profile, `true` once notifications are allowed). Firefox
+  shows a prompt: call it in the start click with a line saying why, and never wait for its answer before the
+  journal starts (notes-M10.md).
+- Show `usage`, never a share of the quota: `estimate()` reports usage + 10 GiB in Chromium whatever the disk. The
+  limit is found by a failed write (`QuotaExceededError`).
+- Guest and private windows lose everything at close: warn at the start. Firefox private windows have no OPFS: say so
+  and keep the journal in memory.
+
+## The token field (D50, D72, C7)
+
+- `spellcheck="false"` is required, with `autocomplete="off"`: without it Edge's Microsoft Editor and Chrome's
+  enhanced spell check, when a visitor has them on, send what is typed to Microsoft or Google; with it nothing was
+  sent (notes-M10.md).
+
+## The security policy (D64, D70, D76, D80; policy E1, E2)
+
+- Already taken into the plan's rows and [../connections/policy.md](../connections/policy.md): the hub's probe for
+  its strict policy, the post-build meta that is never edited, `blob:` workers of the hub started only after the
+  consent's narrowing, full page loads into and out of the hub ([notes-M17.md](notes-M17.md)); the start helper for
+  `blob:` workers under Turbopack, occt and the FDTD worker as URL workers, the theme script inline
+  ([notes-M21.md](notes-M21.md)).
