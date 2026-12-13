@@ -23,7 +23,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - **Files the user gives a tool never leave the device.** No uploads, no analytics, no third-party requests.
   Owner's direction (2026-12-11): exceptions only for tools the owner names, only with explicit approval from the
   person at the machine, clearly visible while on, and impossible to start any other way. Remote sending only from a
-  planned Log hub tool ([docs/log-hub/plan.md](docs/log-hub/plan.md); planning only, no work before the owner says so)
+  planned Log hub tool ([docs/log-hub/plan.md](docs/log-hub/plan.md); planning and measurements only, no site code before the owner says so)
   that the serial monitor and the bench feed tab to tab; the bench talks only to its instruments and local helper. The
   rules (C1–C11, approved 2026-12-11, extended 2026-12-13) and their enforcement: [docs/connections/policy.md](docs/connections/policy.md).
 - **Check the licence of a new dependency.** MIT/BSD/Apache-2.0/ISC are fine, and so are (approved 2026-11-25)
@@ -243,6 +243,17 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   (BL616: rethink captures and their tiles). The second feedback (captures as steps, one list that tiles and loggers
   pick from) was built in V0–V6 on 2026-12-11: [feedback-2.md](docs/serial-monitor/feedback-2.md).
   The third feedback (W1–W7, [feedback-3.md](docs/serial-monitor/feedback-3.md)) was built on 2026-12-11.
+- Log hub (`/log-hub/main`, planned; no site code yet): [docs/log-hub/plan.md](docs/log-hub/plan.md) (decisions D1–D84,
+  open question O11, steps 0–6), `protocol.md` (the link protocol, version 1, checked in four review rounds by two other
+  LLMs, frozen in step 0 after the reach test), `reviews.md`, `engine-steps.md` (moving the serial monitor's logging
+  engine into `lib/logging/`, L0–L10), `research-*.md`; the rules for any connection beyond the site in
+  [docs/connections/policy.md](docs/connections/policy.md). Branch `log-hub` in the worktree `E:\repos\yotasage-log-hub`:
+  the step-1 measurements M1–M21 (owner's go 2026-12-13; scripts in `scripts/harness/log-hub/measure/`, each leaving
+  `docs/log-hub/notes-M<n>.md`), one agent at a time. Kits in `scripts/harness/log-hub/`: `reach/` (the test the owner
+  runs from a lab PC, `GUIDE.md`), `protocol/`, `csp/`. Playwright keeps a page "visible": anything about hidden tabs is
+  measured in a plain browser window over raw CDP. The Python playground moves to its own origin before the Log hub
+  ships (D52, D82: a subdomain of the owner's `yotasage.com`, repository `yotasage/python-playground`); this site stays
+  at `yotasage.github.io`.
 - FFT & Spectrum Analyzer (`/fft/main`; plan written and answered 2026-12-07; phases 0–5 (S, A, P, U, X, E),
   Checkpoint 3 and its fixes F1–F4 built on branch `fft` in the worktree `E:\repos\yotasage-fft` (the owner's dev
   server 3032, harness `next start` on 3029), merged into `main` 2026-12-11): [docs/fft/plan.md](docs/fft/plan.md)
@@ -374,6 +385,10 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   `plan.md` (index, decisions, open questions), `lab-setup.md` (the owner's instruments and network, measurements on
   the two HMC8012s), `interfaces.md` (LAN, VXI-11, USB VCP and USB TMC compared), `hmc8012.md` (the meter's command set as measured, including the undocumented `DATA:STREAM`), `firmware.md`, `research-*.md`; probe scripts in
   `scripts/harness/bench/probe/` (with a local Web Serial/WebUSB test page in `browser/`).
+- [docs/log-hub/](docs/log-hub/plan.md): Log hub plan (owner's direction 2026-12-11; reviewed 2026-12-13): `plan.md`
+  (index, decisions, open questions, steps), `protocol.md`, `reviews.md`, `engine-steps.md`, `remote-link.md`,
+  `research-browser.md` (with the step-1 measurement list), `research-network.md`, `research-engine.md`; with it
+  [docs/connections/policy.md](docs/connections/policy.md) (C1–C11, E1–E4).
 - [docs/agent-workflow.md](docs/agent-workflow.md): how to run large work with Claude agents cheaply and safely, with
   the measured cost of the PCB viewer build.
 - [docs/ui-redesign/plan.md](docs/ui-redesign/plan.md): Modern High-Polish SaaS Design System v2 spec (`styles/design-system.css`, `lib/ui/{theme,mode,i18n,translations}.*`, `components/UI/{ToolHeader,PillTabs,TeachingCallout}.tsx`, self-hosted Inter & JetBrains Mono fonts) rolled out across every route on the site (`/`, `/licenses`, `/simsetup/main`, `/resistor/main`, `/smith-chart/main`, `/em-sim/main`, `/qrcode/main`, `/qr-reader/main`, `/base64-image/main`, `/text-case/main`, `/pdf/*`, `/3d-viewer/main`, `/pcb-viewer/main`).

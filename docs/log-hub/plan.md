@@ -5,7 +5,7 @@ that may send logs to a computer outside the visitor's own. Owner's direction 20
 logging on shared lab computers that allow no installs and no own sign-in.
 
 **Status: planning only.** Decisions D1–D50 answered by the owner on 2026-12-11, D51–D81 after four review rounds on
-2026-12-13. **No work beyond docs starts until the owner says so** (D29); code will be on the branch `log-hub`.
+2026-12-13, D82–D84 the same evening. The step-1 measurements run on the branch `log-hub` (owner, 2026-12-13). **No work beyond docs starts until the owner says so** (D29); code will be on the branch `log-hub`.
 
 | File | What it holds |
 | --- | --- |
@@ -200,7 +200,7 @@ Two reviews (Gemini 4 Neon, with a follow-up; Fable 5.2): what they found and wh
 | # | Decision |
 | --- | --- |
 | D51 | **The Log hub stays a tab of its own** (D1, D3 confirmed); the tab-to-tab traffic is locked down by D52 and D53. |
-| D52 | **The Python playground moves to an origin of its own** before the Log hub ships, so a visitor's Python code cannot reach the site's storage, `BroadcastChannel` or Web Locks. How (a GitHub organisation's own `*.github.io`, or a custom domain): O10. Until it moves, its warning says what its code can reach. The serial monitor's planned Python devices (T5) need the same isolation. |
+| D52 | **The Python playground moves to an origin of its own** before the Log hub ships, so a visitor's Python code cannot reach the site's storage, `BroadcastChannel` or Web Locks. How: D82 (a custom domain). Until it moves, its warning says what its code can reach. The serial monitor's planned Python devices (T5) need the same isolation. |
 | D53 | **A feed starts only by a click in the source tool** ("Send to Log hub" on that connection; reverses D47). The hub may only ask a source to catch up or to stop a feed (narrows D48). |
 | D54 | **Push only** in the first version; pull goes to the backlog (BL503; amends D14). |
 | D55 | **The hub's editor keeps the captures builder, without the raw format** (amends D37): the serial monitor already logs raw bytes where those bytes exist. |
@@ -230,7 +230,7 @@ and D76 record points both sides agreed on and stand unless the owner objects.
 | D70 | **The second round's agreed points are accepted** as listed in [reviews.md](reviews.md) "Agreed by both, or checked" (as D59 did for round one): timed actions on worker ticks; full page loads into and out of a page with its own policy, and no dialog without the hub's strict policy in the document; where the meta policies are placed and when the hashes are computed; the libraries under D64's script rule; what the journal needs for resume (a flushed watermark, a file id, an "awaiting link" flag, keeping sessions without a manifest: added to step 2); the restored items; the token's canonical form and kind; the playground's move and T5's frame; E1's implementation. |
 | D71 | **The token is committed in two steps, and the resume secret's life is defined** (completes D69; Fable's third-round list): the receiver issues the resume secret S in `WELCOME`, the tab answers `CONFIRM`, the receiver saves the commit and answers `COMMITTED`, and only then does the tab wipe the typed token from its memory; until then the receiver accepts the token or the pending S, so a drop in between strands nobody. The receiver saves the session state to disk before it sends S, so a reboot at home does not end a run. A new connection takes over from an old one only after its first sealed message decrypts. A 16-byte cleartext header (`"LHL1"`, version, key type, kind, 0, session id) doubles as the Noise prologue. S lasts until the earliest of: the link's end, Stop, the kind's expiry, a newer commit, or revocation at home; it is never rotated. After about 10 minutes of rejected resumes the tab stops retrying, shows "new consent needed" and keeps logging. |
 | D72 | **The token has 26 characters** (amends D50): one kind letter (`A` one consent, `B` one run, `C` until changed, 30 days at most), 24 random Crockford base32 characters (120 bits) and one Luhn mod 32 check character over the first 25. Canonical bytes: the first 25 characters as ASCII. The length, grouping and check are the reach kit's. |
-| D73 | **Default limits for the token kinds** (D65's numbers; changed only at home): a run lasts 7 days from when its token was made; a token expires after 48 h without use, counted only while none of its connections is open; each token may write 10 GiB and 10,000 files; "until changed" ends after 30 days at most. |
+| D73 | *(Idle limit amended by D83: 96 h.)* **Default limits for the token kinds** (D65's numbers; changed only at home): a run lasts 7 days from when its token was made; a token expires after 48 h without use, counted only while none of its connections is open; each token may write 10 GiB and 10,000 files; "until changed" ends after 30 days at most. |
 | D74 | **The home alert** (the form of D58's and D65's alerts): a desktop notification and a line in the receiver's window, plus an optional hook the operator sets at home ("run this command"). |
 | D75 | **The link protocol is written down in [protocol.md](protocol.md):** both reviewers' third-round specifications merged, Fable's as the base, with D71–D73; then one last check by both reviewers (Gemini again gets only the new and changed files) before it is frozen in step 0. |
 | D76 | **Vendor code in tiers** (amends D66; Fable's design, measured in Edge 159, Chrome 158 and Firefox 162): on the page, vendor code is confined by `connect-src`, so vendor folders are exempt from D66's ban by path, each with its reason; vendor workers start from a `blob:` URL where they can, since such a worker inherits the page's policy (not occt-import-js or the pdf.js worker, which need `Function`, which a `blob:` worker loses); the workers that stay URL workers get an entry file of the site's own whose first lines wrap or remove the network APIs; the post-build ratchet and the harness check that no request leaves the site stay. |
@@ -240,19 +240,37 @@ and D76 record points both sides agreed on and stand unless the owner objects.
 | D80 | **The build stays on Turbopack** (answers O15), which Next.js 16 uses by default for the dev server, the local build and CI, and on which every tool's budgets and harness runs are measured. Its one inline chunk-list script per page is hashed by the post-build step on the pages with the strict policy (D64, D70). Webpack is looked at again only if M21 shows that a worker started from a `blob:` URL cannot load Turbopack's chunks (D76). |
 | D81 | **The last check's corrections are taken into [protocol.md](protocol.md)** (fourth round, both reviewers; listed in its section 11 and in [reviews.md](reviews.md) "Fourth round"): `CONFIRM` only as the second sealed message; a pending session expires after 15 minutes and its connection is closed when replaced; a rejected pending resume falls back to the token; dead tokens are tried so that "spent" can be told from "unknown"; a run id in `WELCOME`; durations on the wire instead of wall-clock times; `expires_in` may be `null` for kind `A`; `BYE expired`; the liveness rule on `ACK` progress; `name` limited in bytes; the `format` list (`text`, `csv`, `json`) and the `health` states (`ok`, `silent`, `gap`, `ended`) closed; at most 4 connections that have not finished the handshake; durable counts in an append-only log; an alert at home at every commit; strict header checks and exact message lengths. The specification is frozen in step 0, after the reach test has settled O11, with the vectors generated then. |
 
+## Decisions after the fourth round (owner, 2026-12-13)
+
+| # | Decision |
+| --- | --- |
+| D82 | **The Python playground gets a custom domain** (answers O10): the owner bought `yotasage.com` on 2026-12-13, and the playground is served from a subdomain of it (working name `python.yotasage.com`; the owner picks the name when the DNS record is made) by the repository `yotasage/python-playground`, at the root of that origin. How it is set up and what to keep in mind: "The playground's own domain" below. |
+| D83 | **A token expires after 96 h without use** (amends D73's 48 h; Fable's suggestion): a one-run token then survives a weekend with the link down (Friday evening to Monday morning is 64 h). As before it counts only while none of the token's connections is open, and it is changed only at home. |
+| D84 | **The engine move's five questions are answered as recommended** ([engine-steps.md](engine-steps.md) section 9): the hub gets one captures list of its own with the same builder; the serial monitor's own logs get L8's two safety fixes (sessions without a manifest kept and listed, a failed flush retried), as a change its coordinator agrees to; "Clear logs" while files wait for the link deletes them and leaves a list of abandoned ids for the hub to report; value frames (L4) come after the first hub; the move runs on a branch of its own in the serial monitor's worktree, with the freeze of that file's section 7. |
+
+## The playground's own domain (D52, D82)
+
+A repository under the same account is served at `yotasage.github.io/<repo>`, the same origin as this site (an
+origin is scheme, host and port), so `yotasage/python-playground` separates nothing until it has a domain of its own.
+Not done yet; the steps, from GitHub's Pages documentation (to be checked again when it is done):
+
+1. Verify `yotasage.com` for the GitHub account (account settings, Pages, "Add a domain": a TXT record), so nobody
+   else can claim a subdomain of it on GitHub Pages. No wildcard record (`*.yotasage.com`) pointing at GitHub.
+2. A `CNAME` record for the subdomain to `yotasage.github.io`.
+3. The subdomain as the custom domain in the repository's Pages settings, then "Enforce HTTPS" once the
+   certificate is issued.
+4. The playground's export is built from this public repository by a workflow in `yotasage/python-playground`, with
+   no push key stored here (the reviewers' advice); the old path `/python/` then links or redirects to the new address.
+
+To keep in mind: **this site stays at `yotasage.github.io`** unless the owner decides otherwise. Two subdomains of
+`yotasage.com` are two origins (storage, `BroadcastChannel` and Web Locks are kept apart, which is what D52 asks
+for) but one *site*: browsers isolate processes by site, and a page can set a cookie for the whole domain. With
+this site on `github.io` (on the Public Suffix List) the two are separate sites too. Moving this site under
+`yotasage.com` is a question of its own, not decided here. What moves with the playground (its card's link, the
+Scratchpad and settings starting empty, the Pyodide files, T5's frame) is in [reviews.md](reviews.md) under "O10".
 
 ## Open questions (2026-12-13)
 
-- **O10 How the Python playground gets its own origin (D52).** The owner is looking at a GitHub organisation first (2026-12-13), with `python.yotasage.dev` as the fallback; the reviewers advise publishing at the root of the new origin and building it from this public repository, with no push key stored here. A repository served at `yotasage.github.io/<repo>` is
-  *not* enough (same host, same origin). Either works: a separate repository with its own custom domain (for example
-  `python.<domain>`, a CNAME to `yotasage.github.io`; the old path then redirects to it; the main site must keep no
-  custom domain of its own), or a free GitHub organisation (`https://<org>.github.io`). Details in
-  [reviews.md](reviews.md).
-  On 2026-12-13 the owner made the repository `yotasage/python-playground` (public, empty, under the same user
-  account, no Pages site yet). As a project site it would be served at `yotasage.github.io/python-playground`, the
-  same origin as this site, so it separates nothing by itself: it needs a custom domain of its own (for example
-  `python.yotasage.dev`), or the repository must live in an organisation and be that organisation's
-  `<org>.github.io` site.
 - **O11 WebSocket or one HTTPS `POST` per chunk** (reviews.md has the trade-offs; the reach test measures both).
 
 ## Notes
@@ -262,7 +280,7 @@ and D76 record points both sides agreed on and stand unless the owner objects.
 
 ## Steps (a sketch; none starts before the owner says so; step 2 is L0–L10 in [engine-steps.md](engine-steps.md))
 
-0. Before any code: the reach test from the lab (D60); the link protocol ([protocol.md](protocol.md), D75) checked by both reviewers and frozen, with shared test vectors; BL504 and BL505 (D67). Before the Log hub ships: the Python playground on its own origin (D52).
+0. Before any code: the reach test from the lab (D60), which settles O11; the link protocol ([protocol.md](protocol.md), D75) checked by both reviewers and frozen, with shared test vectors; BL504 and BL505 (D67). Before the Log hub ships: the Python playground on its own origin (D52).
 1. Measurements: D10 and the rest of M1–M21 in Chrome, Edge and Firefox (the list as rewritten by D77; started 2026-12-13 with M21 on the branch `log-hub`; the engine map is done: research-engine.md).
 2. Move the logging engine into shared code; the serial monitor's checks pass unchanged (BL635). The journal's needs for resume (D70) are step L8.
 3. The Log hub on the shared engine, with sources from the serial monitor and simulated sources.

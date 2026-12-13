@@ -366,7 +366,7 @@ the worker's network APIs on the prototype too, and names the one case in which 
 
 ### Still the owner's
 
-- **The idle limit.** D73's 48 h without use would end a one-run token over a weekend with the link down (Friday
+- **The idle limit** (answered by D83: 96 h). D73's 48 h without use would end a one-run token over a weekend with the link down (Friday
   evening to Monday morning is 64 h), the very case that kind exists for. Fable would use 96 h. Both agree it must
   count only while no connection is open (taken in).
 

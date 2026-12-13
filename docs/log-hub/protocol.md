@@ -207,7 +207,7 @@ expiry, a newer commit for the same token, or revocation at home. It is never ro
   end a run (D71).
 - **At start-up** the receiver trims an unsaved tail back to the saved count and fails loudly if a file is shorter.
 - **Limits (D73, changed only at home):** kind `B` ends 7 days after the token was made; kind `C` after 30 days at
-  most; a token expires after 48 h without use, counted only while none of its connections is open ("use" is a
+  most; a token expires after 96 h without use (D83), counted only while none of its connections is open ("use" is a
   `HELLO` that decrypted); a token may write 10 GiB and 10,000 files (`BYE quota`). Kind `A` has no time limit of its
   own: it ends with its one session (`expires_in` is `null` unless the tab's `end_in` or the idle rule sets one). A
   kind that runs out during a session ends it with `BYE expired`.

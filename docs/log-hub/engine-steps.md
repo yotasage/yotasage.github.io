@@ -270,7 +270,7 @@ L0 → L1 → L2 → L3 ──────────→ L5a → L5b → L10
   unless the owner chooses so (question 2). L0's `oldData.test.ts` and `oldFormsFixture.ts` are the proof that logs and
   setups kept today still open.
 - **B-JS:** who wins back room before L5, or a new number.
-- **Decision numbers:** the L-steps take theirs from the Log hub's series (D81 on), recorded in their notes.
+- **Decision numbers:** the L-steps take theirs from the Log hub's series (the next free number in plan.md), recorded in their notes.
 
 ## 8. Risks
 
@@ -282,7 +282,9 @@ L0 → L1 → L2 → L3 ──────────→ L5a → L5b → L10
    reported once, and `journal.test.ts` must stay as it is.
 6. **Words:** the editor and builder say "port" and "line"; keys stay, a `vocab` picks the few that differ.
 
-## 9. Open questions for the owner
+## 9. Questions for the owner (answered 2026-12-13)
+
+**The owner chose the recommended answer to all five (plan D84).**
 
 1. **The hub's captures.** One captures list per tool (the hub gets its own, with the same builder), or captures kept
    inside each logger in the hub? **Recommended: one list per tool**, so the editor is the same code (D13).
