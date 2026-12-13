@@ -190,9 +190,13 @@ and D76 record points both sides agreed on and stand unless the owner objects.
 
 A repository under the same account is served at `yotasage.github.io/<repo>`, the same origin as this site (an
 origin is scheme, host and port), so `yotasage/python-playground` separates nothing until it has a domain of its own.
-Started 2026-12-13 by the owner with another session, at Cloudflare, where the domain was bought (the `CNAME` record
-as DNS only, not proxied, so GitHub issues the certificate and nothing stands between the visitor and the files).
-The steps, from GitHub's Pages documentation (to be checked again as they are done):
+**State 2026-12-13 (evening), checked from this PC:** the domain is verified for the GitHub account (a TXT record at
+Cloudflare, where the domain was bought); `python` is a `CNAME` to `yotasage.github.io`, DNS only (not proxied, so
+GitHub issues the certificate and nothing stands between the visitor and the files), with no wildcard, apex or `www`
+record; `yotasage/python-playground` has a placeholder page, `python.yotasage.com` as its custom domain, an approved
+certificate and "Enforce HTTPS" on. It does not serve yet (GitHub's 404): the first Pages deploys failed on GitHub's
+side. DNSSEC waits for its DS record at `.com`. The move itself (step 4) was started the same evening on the branch
+`python-move` (worktree `E:\repos\yotasage-python-move`), planned in `docs/python/move.md` there. The steps:
 
 1. Verify `yotasage.com` for the GitHub account (account settings, Pages, "Add a domain": a TXT record), so nobody
    else can claim a subdomain of it on GitHub Pages. No wildcard record (`*.yotasage.com`) pointing at GitHub.
