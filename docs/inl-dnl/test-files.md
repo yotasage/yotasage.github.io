@@ -259,6 +259,30 @@ within-run uncertainty: the drift between runs is the top bit's weight.
 The scratch script (plain arrays, a median of 5 per sample, not optimised) read and analysed one log in about
 0.23–0.25 s in Node 26 on the workstation, so B-OWNER (1.5 s for both logs in the browser) has room.
 
+## A3 and B3: a fast sawtooth (owner, 2026-12-14)
+
+`A3.CSV` and `B3.CSV` in the same folder (on this laptop `C:\Users\jonathse\OneDrive - NTNU\MEAS`; read by exact name). `A1`, `A2`, `B1`, `B2` are there too
+(2026-12-11, not looked at). Measured 2026-12-14 with scratch scripts and the engine:
+
+| | A3.CSV | B3.CSV |
+|---|---|---|
+| Size, readings | 29 975 828 B, 1 299 900 | 29 931 288 B, 1 299 754 |
+| First and last reading | 2026-12-11 16:50:50.187 → 2026-12-14 17:03:49.987 | 16:51:20.022 → 2026-12-14 17:03:50.622 |
+| Interval | 200 ms exactly, no gap (header: `Logging Interval[s];0.000`) | same |
+| Header | `Stop Time` 17:03:50 is on the stop day, not the header date; the reader takes times from the rows | same |
+| Flags | none | none |
+| Range | −0.2971 … 5.7696 V | −0.1025 … 5.9656 V |
+| Shape | falling 64-code sawtooth, 1 s per code (5 readings), about 4 070 runs | rising, the same |
+
+- About 3 edges in 4 have one reading taken while the DAC steps, anywhere between the two levels (slightly U-shaped
+  over the step); the rest fall between two readings. So a code has 4 settled readings, 5 at a clean edge.
+- The DAC's 1 s is about 0.9977 s on the meters' clocks; the edges wander against a strict schedule.
+- The meters' clocks were set together at 15:19 the same day (../bench/lab-setup.md). On them, B's edges come 0 to
+  0.15 s before A's at the start and about 0.45 s before at the end (−2 ppm), and at those instants A's code + B's
+  code = 62; the engine's clock fit pairs them with B 63.08 s behind instead, where k ↔ 63 − k (BL479).
+- Steps stage: window 2, trims 1/0, see notes-A3-steps.md. Levels, linearity, pair and timing: notes-A3-pairs.md
+  (A: LSB 96.2386 mV, max |DNL| −0.179 LSB at 31→32; differential DNL −0.177; about 90 s for the pair, BL475).
+
 ## Generated fixtures
 
 See [performance.md](performance.md) "Fixtures": made by `lib/inl/synth.ts` with a known INL and DNL, written by the

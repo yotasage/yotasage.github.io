@@ -199,6 +199,8 @@ readings), BL464 (a shared studio kit), BL465 (the plotter's keys without a fram
 the Inspector), BL471 (the Traces tab's notes); W6's BL473 (the chosen tab and the field boundaries under 3:1) and
 BL474 (`PlSelect`'s cut value without a title) were fixed by W7 in the plotter's shared look.
 
+**A3/B3** (2026-12-14, branch `inl-dnl-3`, two sessions): the owner's 5-readings-per-code sawtooth logs now analyse on default settings ([notes-A3-steps.md](notes-A3-steps.md), [notes-A3-pairs.md](notes-A3-pairs.md)); A0/B0 references may move in their last digits once the harness runs (trail trim 1 → 0). Waiting for the owner: `npm ci` before `npm run verify` and the INL harness; BL475 (per-run 95 % factors) and BL479 (the clock).
+
 **State at the end of phase 7** (2026-12-09, P7), **of phase 6** (2026-12-09, H3) and **of phase 5** (2026-12-09, V6b): moved to [plan-done.md](plan-done.md).
 
 ## How a step is run

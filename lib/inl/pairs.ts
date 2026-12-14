@@ -97,6 +97,35 @@ function matchEdges(a: EdgeList, b: EdgeList, d: number, tol: number): Matches {
   return { ia, ib, m };
 }
 
+/** The vote's counts by key (bin × 2 + sign relation), in a typed array when the keys span at most 2²³ values, and the
+ *  keys in the order first seen (the order a Map iterates in, so ties break as they did). */
+function voteDiffs(a: EdgeList, b: EdgeList, stride: number, iv: number): { keys: number[]; count: (key: number) => number } {
+  const na = a.t.length;
+  const nb = b.t.length;
+  const lo = Math.floor((b.t[0] - a.t[na - 1]) / iv) * 2;
+  const size = Math.floor((b.t[nb - 1] - a.t[0]) / iv) * 2 + 2 - lo;
+  const keys: number[] = [];
+  const arr = size > 0 && size <= 1 << 23 ? new Uint32Array(size) : null;
+  const map = arr ? null : new Map<number, number>();
+  for (let q = 0; q < na; q += stride) {
+    const i = Math.floor(q);
+    const ta = a.t[i];
+    const sa = a.s[i] > 0;
+    for (let j = 0; j < nb; j++) {
+      const key = Math.floor((b.t[j] - ta) / iv) * 2 + ((b.s[j] > 0) === sa ? 0 : 1);
+      if (arr) {
+        if (arr[key - lo]++ === 0) keys.push(key);
+      } else {
+        const c = map!.get(key);
+        if (c === undefined) keys.push(key);
+        map!.set(key, (c ?? 0) + 1);
+      }
+    }
+  }
+  const count = arr ? (key: number) => (key >= lo && key < lo + size ? arr[key - lo] : 0) : (key: number) => map!.get(key) ?? 0;
+  return { keys, count };
+}
+
 function medianDiff(a: EdgeList, b: EdgeList, mt: Matches): number {
   const y = new Float64Array(mt.m);
   for (let q = 0; q < mt.m; q++) y[q] = b.t[mt.ib[q]] - a.t[mt.ia[q]];
@@ -153,24 +182,15 @@ export function fitClock(ref: { view: LogView; steps: StepsResult }, other: { vi
   if (minEdges < 3) return header(`too few edges to match (${a.t.length} and ${b.t.length})`);
 
   // 1. Vote on every difference (a sample of the reference's edges against all of the other's), by sign relation.
-  const votes = new Map<number, number>();
-  const stride = Math.max(1, a.t.length / cs.maxVoteEdges);
-  for (let q = 0; q < a.t.length; q += stride) {
-    const i = Math.floor(q);
-    const ta = a.t[i];
-    const sa = a.s[i] > 0;
-    for (let j = 0; j < b.t.length; j++) {
-      const key = Math.floor((b.t[j] - ta) / iv) * 2 + ((b.s[j] > 0) === sa ? 0 : 1);
-      votes.set(key, (votes.get(key) ?? 0) + 1);
-    }
-  }
+  const votes = voteDiffs(a, b, Math.max(1, a.t.length / cs.maxVoteEdges), iv);
   // A bin with its better neighbour (a true offset straddles two bins); the best few, distinct, kept in order.
   const K = cs.candidates * 3;
   const top: Array<{ merged: number; bin: number; rel: number }> = [];
-  for (const [key, v] of votes) {
+  for (const key of votes.keys) {
+    const v = votes.count(key);
     const rel = ((key % 2) + 2) % 2;
     const bin = (key - rel) / 2;
-    const merged = v + Math.max(votes.get((bin - 1) * 2 + rel) ?? 0, votes.get((bin + 1) * 2 + rel) ?? 0);
+    const merged = v + Math.max(votes.count((bin - 1) * 2 + rel), votes.count((bin + 1) * 2 + rel));
     if (top.length === K && merged <= top[K - 1].merged) continue;
     let at = top.length;
     while (at > 0 && top[at - 1].merged < merged) at--;

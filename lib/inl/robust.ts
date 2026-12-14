@@ -38,6 +38,25 @@ export function select(a: Float64Array, n: number, k: number): number {
   return a[k];
 }
 
+/** Math.min/Math.max over a list of any length (a spread of a few hundred thousand values overflows the stack); NaN if
+ *  any value is NaN, ±Infinity for an empty list, as Math.min/max. */
+export function minOf(a: ArrayLike<number>): number {
+  let m = Infinity;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== a[i]) return NaN;
+    if (a[i] < m) m = a[i];
+  }
+  return m;
+}
+export function maxOf(a: ArrayLike<number>): number {
+  let m = -Infinity;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== a[i]) return NaN;
+    if (a[i] > m) m = a[i];
+  }
+  return m;
+}
+
 /** Median of `a[0 … n)` (mean of the two middle values for even n); reorders `a`. NaN for n = 0. */
 export function median(a: Float64Array, n: number): number {
   if (n <= 0) return NaN;
@@ -98,10 +117,16 @@ export function lnGamma(x: number): number {
 
 /** Regularised incomplete beta I_x(a, b) by its continued fraction (modified Lentz). */
 export function betaInc(a: number, b: number, x: number): number {
+  return betaIncL(a, b, x, lnGamma(a + b) - lnGamma(a) - lnGamma(b), lnGamma(b + a) - lnGamma(b) - lnGamma(a));
+}
+
+/** betaInc with ln Γ(a+b) − ln Γ(a) − ln Γ(b) given in both orders (`lab`, then `lba` for the swapped call), so a
+ *  root search on x with a and b fixed computes them once, with the same bits as betaInc. */
+function betaIncL(a: number, b: number, x: number, lab: number, lba: number): number {
   if (x <= 0) return 0;
   if (x >= 1) return 1;
-  const front = Math.exp(lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * Math.log(x) + b * Math.log1p(-x));
-  if (x > (a + 1) / (a + b + 2)) return 1 - betaInc(b, a, 1 - x);
+  const front = Math.exp(lab + a * Math.log(x) + b * Math.log1p(-x));
+  if (x > (a + 1) / (a + b + 2)) return 1 - betaIncL(b, a, 1 - x, lba, lab);
   const tiny = 1e-300;
   let f = 1;
   let c = 1;
@@ -131,8 +156,19 @@ const T975_NORMAL = 1.959963984540054;
 
 /** The 97.5 % point of Student's t (the 95 % two-sided coverage factor) for df ≥ 1 (non-integer allowed); the normal
  *  value above 1e9 degrees of freedom. Cornish–Fisher from 1000 on, below that safeguarded Newton from it; about
- *  1e-13 relative. */
+ *  1e-13 relative. Remembered per df (an exact key, so the same bits): the tables of a few thousand runs ask for the
+ *  same few df values again and again. */
 export function studentT975(df: number): number {
+  let t = t975Seen.get(df);
+  if (t === undefined) {
+    if (t975Seen.size >= 4096) t975Seen.clear();
+    t975Seen.set(df, (t = t975(df)));
+  }
+  return t;
+}
+const t975Seen = new Map<number, number>();
+
+function t975(df: number): number {
   if (!(df < 1e9)) return T975_NORMAL;
   const nu = Math.max(1, df);
   if (nu === 1) return 12.706204736174705;
@@ -149,9 +185,16 @@ export function studentT975(df: number): number {
   let lo = z;
   let hi = 12.706204736174705;
   if (!(t > lo && t < hi)) t = (lo + hi) / 2;
-  const lnc = lnGamma((nu + 1) / 2) - lnGamma(nu / 2) - 0.5 * Math.log(nu * Math.PI);
+  // studentTwoSided(t, nu) = betaInc(nu / 2, 0.5, …), its ln Γ terms once (the same bits).
+  const ha = nu / 2;
+  const gh = lnGamma(ha);
+  const g5 = lnGamma(ha + 0.5);
+  const gq = lnGamma(0.5);
+  const lnc = lnGamma((nu + 1) / 2) - gh - 0.5 * Math.log(nu * Math.PI);
+  const lab = g5 - gh - gq;
+  const lba = g5 - gq - gh;
   for (let it = 0; it < 100; it++) {
-    const g = studentTwoSided(t, nu) - 0.05;
+    const g = betaIncL(ha, 0.5, nu / (nu + t * t), lab, lba) - 0.05;
     if (g > 0) lo = t;
     else hi = t;
     const pdf = Math.exp(lnc - ((nu + 1) / 2) * Math.log1p((t * t) / nu));

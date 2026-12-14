@@ -11,7 +11,7 @@ import type {
 import { resolveDiffIdeal, resolveIdeal, typedIdeal, type IdealFrom, type ResolvedIdeal } from './fullscale';
 import type { LevelsResult } from './levelTypes';
 import type { PairResult } from './pairTypes';
-import { studentT975 } from './robust';
+import { maxOf, minOf, studentT975 } from './robust';
 import type { StepsResult } from './types';
 
 export const DEFAULT_LINEARITY_SETTINGS: Readonly<LinearitySettings> = Object.freeze({
@@ -543,7 +543,7 @@ function stepTerms(codes: number[], runLevels: ReadonlyArray<Map<number, { z: nu
   for (const o of new Set(all.map((x) => x.order))) {
     const items = all.filter((x) => x.order === o);
     const c = pooledComponent(items);
-    const df = c.df > 0 ? Math.max(...items.map((x) => x.v - 1)) : 0;
+    const df = c.df > 0 ? maxOf(items.map((x) => x.v - 1)) : 0;
     byOrder.set(o, { tau2: c.tau2, df });
     groupDf += df;
   }
@@ -594,8 +594,10 @@ export function linearityOfRecords(
   if (left > 0) notes.push(`${left} code${left === 1 ? ' is' : 's are'} visited only by runs left out of the result.`);
 
   // Per run: every run on its own codes (raw means, its own visits only), and its fit onto the pooled levels.
+  const byRun = new Map<number, LinearityRecord[]>();
+  for (const r of records) byRun.get(r.run)?.push(r) ?? byRun.set(r.run, [r]);
   const runResults: RunLinearity[] = runs.map((meta, run) => {
-    const own = grouped(records, (r) => r === run);
+    const own = grouped(byRun.get(run) ?? [], () => true);
     const table = tableOf(own, own, set, codeStep);
     let fit = { a: 0, b: 1, codes: 0, fitted: false };
     const xs: number[] = [];
@@ -676,7 +678,7 @@ export function linearityOfRecords(
   const spread: CodeSpread[] = [...perRun.entries()].sort((a, b) => a[0] - b[0]).map(([code, xs]) => {
     const m = xs.reduce((s, x) => s + x, 0) / xs.length;
     const sd = xs.length >= 2 ? Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0) / (xs.length - 1)) : NaN;
-    return { code, runs: xs.length, sd, range: Math.max(...xs) - Math.min(...xs) };
+    return { code, runs: xs.length, sd, range: maxOf(xs) - minOf(xs) };
   });
   let maxSpreadV = 0;
   for (const s of spread) if (s.runs >= 2) maxSpreadV = Math.max(maxSpreadV, s.range);

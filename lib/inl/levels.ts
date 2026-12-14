@@ -8,7 +8,7 @@ import { DEFAULT_LEVEL_SETTINGS } from './levelTypes';
 import type {
   Level, LevelClustering, LevelSettings, LevelsResult, MissingCodes, NonMonotonic, Run, RunCause, RunClass, VisitAssignment,
 } from './levelTypes';
-import { median } from './robust';
+import { maxOf, median, minOf } from './robust';
 import { VISIT_CUT, VISIT_EXCLUDED, VISIT_FEW, VISIT_NOISY, type StepsResult, type Visit } from './types';
 
 export { DEFAULT_LEVEL_SETTINGS };
@@ -251,7 +251,7 @@ export function runClasses(dwells: number[], readings: number[], dwellFactor: nu
     if (!group.length) return;
     const ds = group.map((i) => dwells[i]);
     for (const i of group) of[i] = classes.length;
-    classes.push({ minDwell: Math.min(...ds), maxDwell: Math.max(...ds), medianDwell: med(ds), runs: group.length, readings: group.reduce((s, i) => s + readings[i], 0), dominant: false });
+    classes.push({ minDwell: minOf(ds), maxDwell: maxOf(ds), medianDwell: med(ds), runs: group.length, readings: group.reduce((s, i) => s + readings[i], 0), dominant: false });
     group = [];
   };
   for (const i of order) {
@@ -421,7 +421,8 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
   const raw: Raw[] = atU.map((list) => {
     const vs = [...new Set(list.map((q) => q.visit))];
     const runs = [...new Set(list.map((q) => q.run).filter((r) => r >= 0))];
-    let use = vs.filter((i) => list.some((q) => q.visit === i && included(q.run)));
+    const inc = new Set(list.filter((q) => included(q.run)).map((q) => q.visit));
+    let use = vs.filter((i) => inc.has(i));
     if (!use.length) use = vs;
     let sw = 0;
     let s = 0;
@@ -582,8 +583,8 @@ function alignByPosition(r: Placed, axis: Map<number, { sum: number; cnt: number
     amax = Math.max(amax, u);
   }
   const dp = r.p.map((p) => r.dir * p);
-  const lo = Math.min(...dp);
-  const hi = Math.max(...dp);
+  const lo = minOf(dp);
+  const hi = maxOf(dp);
   const need = Math.min(3, r.members.length);
   const cands: Array<{ o: number; cost: number; inside: boolean; start: boolean }> = [];
   for (let o = amin - hi; o <= amax - lo; o++) {
