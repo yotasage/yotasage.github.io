@@ -2,8 +2,9 @@
 
 A tool on the site that connects to the owner's bench instruments to control them, log their readings, and show
 their readings and a live view of their screens. Name **Instrument control**, route `/instruments/main` (owner,
-2026-12-14, D6); the working name in these docs is "the bench" (Q20). Owner's request 2026-12-11; answers to the plan's
-questions 2026-12-14 (D6–D27). **Status: planning; no tool code yet. Work waits for the owner's go (Q17, Q19–Q21 open).**
+2026-12-14, D6); the working name in these docs is "the bench" (D30). Owner's request 2026-12-11; answers to the plan's
+questions 2026-12-14 (D6–D31). **Status: planning done; no tool code yet. B1 waits for the review of the plan
+(requested 2026-12-14 from another Claude session) and the owner's go.**
 
 ## Documents
 
@@ -48,7 +49,7 @@ Probe scripts: [scripts/harness/bench/probe/](../../scripts/harness/bench/probe/
 | D6 | **Name "Instrument control", route `/instruments/main`.** | Q1 |
 | D7 | **A page of instrument panels**, not a studio tool. Charts come later as **a Plotter tab with the real plotter in a live mode** added to the plotter itself (appending data as it arrives), so nothing of the plotter is copied; the serial monitor may use the same live mode. Plotting comes after logging. | Q3 (option C) |
 | D8 | **First use: the INL & DNL measurement**: both HMC8012s logging the DAC's P and N outputs, with both HMC8042s logged at the same time. **Read-only to begin with**: no control of any instrument in the first version. | Q9 (option a) |
-| D9 | **Logging is on the shared logging engine** (the serial monitor's, moved into shared code; Log hub D2, D4, D13), not a logger of the bench's own. Which steps of the engine move the bench work does is Q21. | Q10 (option c) |
+| D9 | **Logging is on the shared logging engine** (the serial monitor's, moved into shared code; Log hub D2, D4, D13), not a logger of the bench's own. The bench work does steps L0 and L1 of the engine move (D31). | Q10 (option c) |
 | D10 | **Front panel:** an instrument stays in remote while connected; each panel has a button that gives the front panel back (`SYST:LOC`), which is also sent on disconnect. Whether a running `DATA:STREAM` survives `SYST:LOC` is measured before the meter driver relies on it. | Q11 |
 | D11 | **Turning an output on:** one click each for a channel's arming and for master, as on the front panel, and a tool setting that asks for confirmation first. | Q12 (option a, b as a setting) |
 | D12 | **Limits per instrument**, set once and remembered; an empty field means the instrument's own limits rule. | Q13 (option b) |
@@ -73,6 +74,15 @@ long runs):
 | D25 | **Start and stop** for everything and per instrument; "stop after" a duration or at a time comes later. | L7 |
 | D26 | **An instrument lost mid-log:** a gap is marked, the others keep logging, and it continues in the same file when it comes back (matched by the serial number in `*IDN?`). | L8 |
 | D27 | **Long runs:** the screen is kept awake while logging and the page warns when it is a background tab (Edge discarded background tabs after 7–8 minutes in the Log hub's measurements; a window of its own lived); an hour hidden with the real instruments is measured before relying on it. | L9 |
+
+**Last answers** (owner, 2026-12-14, each as recommended):
+
+| # | Decision | From |
+| --- | --- | --- |
+| D28 | **The full check bar from the first version:** unit tests against the simulated instruments, the browser harness with the serial monitor's fake Web Serial, then a run on the owner's four instruments, before B1 goes live. | Q17 |
+| D29 | **HMC8012 readings: chosen per meter**, by default polling `FETC?` (9 digits) at SLOW and MED and the stream (5 digits, every reading) at FAST; checked once against the meter's own log running at the same time. | Q19 |
+| D30 | **Internal names stay `bench`** (docs, `lib/bench/`, `components/Bench/`, `styles/Bench*`, the branch, the storage folder of Log hub D36); only the page is `pages/instruments/main.tsx`. | Q20 |
+| D31 | **The bench work does the Log hub's engine-move steps L0 and L1** (seams; the storage half moved to `lib/logging/`) and writes its rows through the moved storage; the shared logger (L2–L4) replaces that row writer when the Log hub's work reaches it. The serial monitor's checks pass unchanged at each step, under the freeze of [../log-hub/engine-steps.md](../log-hub/engine-steps.md) §7. | Q21 |
 
 ## Ground rules
 
@@ -99,7 +109,7 @@ long runs):
 - **Live readings by streaming, digits by polling.** The HMC8012 sends every reading with the undocumented
   `DATA:STREAM 1` (200/s at FAST, any link), but with **5 significant digits only** (0.1 mV at 1–10 V); `FETC?` gives 9
   and the meter's own log 6 decimals (1 µV). Polling sees at most about 10 new readings/s, which is every reading at
-  SLOW (5/s, the rate of the owner's INL logs A0–A3, B0–B3) and about every one at MED. Which a log uses is Q19.
+  SLOW (5/s, the rate of the owner's INL logs A0–A3, B0–B3) and about every one at MED. Which a log uses: D29.
 - **Gentle polling.** Poll at the instrument's own update rate, not faster (the HMC8012 at SLOW makes 5 readings/s);
   while an instrument logs on its own, poll even less and say so, since SCPI load can leave gaps in its log
   (lab-setup.md).
@@ -154,9 +164,9 @@ listed in those files.
 4. **Drivers** (`lib/bench/drivers/`): one per model or family, matched by `*IDN?` (Hameg instruments answer
    `HAMEG,<model>,<serial>,<firmware>`), declaring capabilities.
 5. **Logging and data** (`lib/bench/log/`): timestamped readings from many instruments on the shared logging engine
-   (D9, Q21; today `lib/serial/logger/`, moving to `lib/logging/`); reading the instruments' own log files back
+   (D9, D31; today `lib/serial/logger/`, moving to `lib/logging/`); reading the instruments' own log files back
    (`DATA:LIST?`, `DATA:DATA?`); exports and hand-offs.
-6. **Page** (`components/Bench/`, `pages/instruments/main.tsx`, `styles/Bench*.module.css`; folder names by Q20):
+6. **Page** (`components/Bench/`, `pages/instruments/main.tsx`, `styles/Bench*.module.css`; D30):
    built from each driver's declared capabilities.
 7. **Helper** (`helper/`, Log hub D27): Python first (D15).
 
@@ -166,11 +176,11 @@ Smallest useful version first (docs/agent-workflow.md). The owner wants to use B
 "tomorrow or the next day").
 
 1. **B1 — Read-only logging of both HMC8012s and both HMC8042s over USB** (D8, D16). The part of the engine move the
-   bench needs (Q21); transport interface, session queue, Web Serial transport over `lib/serial/port.ts`; simulated
-   HMC8012 and HMC8042 built from `probe/results/`; read-only drivers (meter readings by Q19 at the meter's own
+   bench needs (D31); transport interface, session queue, Web Serial transport over `lib/serial/port.ts`; simulated
+   HMC8012 and HMC8042 built from `probe/results/`; read-only drivers (meter readings by D29 at the meter's own
    settings; supply readback, master, arming, set values, CV/CC, trips); logging by D19–D27; the page at
    `/instruments/main` with a panel per instrument (live numbers and state, nickname by serial number), "Connect all"
-   (D14), the front-panel button (D10), the raw console, an honest note at the top; home card and icon. Checks by Q17,
+   (D14), the front-panel button (D10), the raw console, an honest note at the top; home card and icon. Checks by D28,
    then a run on the owner's four instruments, then live.
 2. **B2 — Logging, rest:** "stop after" (D25), the combined file (D20), the instruments' own stick logs read back
    (D19), "Set clocks", the size and rate settings that B1 left out.
@@ -184,25 +194,9 @@ Smallest useful version first (docs/agent-workflow.md). The owner wants to use B
 
 ## Open questions for the owner
 
-Answered 2026-12-14: Q1 (D6), Q2 (D15), Q3 (D7), Q7 in part (D16), Q9 (D8), Q10 (D9), Q11–Q15 (D10–D14), Q18 (D17),
+Answered 2026-12-14: Q1 (D6), Q2 (D15), Q3 (D7), Q7 in part (D16), Q9 (D8), Q10 (D9), Q11–Q15 (D10–D14), Q17 (D28), Q18 (D17), Q19–Q21 (D29–D31),
 L1–L9 (D19–D27). Open:
 
-- **Q17 Checks before first use.** Recommended: the full bar from the first version (unit tests against the
-  simulated instruments, the browser harness with the serial monitor's fake Web Serial, then a run on the owner's
-  instruments). An earlier estimate of 3–4 days for that was too high: the serial monitor's phase 1 with its browser
-  harness took about a day and a half.
-- **Q19 Digits or every reading (HMC8012).** The stream has every reading with 5 digits; polling `FETC?` has 9 digits
-  and sees every reading at SLOW and about every one at MED; the meter's own log has 6 decimals but its own clock.
-  Recommended: chosen per meter, by default polling at SLOW and MED and the stream at FAST, checked once against the
-  meter's own log running at the same time.
-- **Q20 Internal names.** Keep `bench` for the docs, code folders (`lib/bench/`, `components/Bench/`), branch and
-  storage folder (Log hub D36) with the page at `/instruments/main`, or rename them all to `instruments`.
-  Recommended: keep `bench` (the Log hub plan and the history use it).
-- **Q21 How much of the engine move the bench does.** The bench needs the storage half (Log hub engine-steps L0, L1:
-  `lib/logging/`), and for the shared logger itself L2–L4 (logger, host, value frames). Recommended: the bench work does
-  L0 and L1 first, writes its rows through the moved storage, and the shared logger (L2–L4) replaces that row writer
-  when the Log hub's work reaches it; the serial monitor's checks pass unchanged at each step, and its coordinator
-  agrees the freeze of engine-steps.md §7.
 - **Q7 (rest) Which instruments after the HMC8012 and HMC8042**, and which options they have: the HMF2525's interface
   module, and rear-panel photos of the EX752M and EL302RT to confirm they have no remote interface.
 - **Q4 PicoVNA 108 and RSA306B.** Worth it? Both need vendor software running on the PC (PicoVNA 5, SignalVu-PC or
@@ -228,7 +222,7 @@ L1–L9 (D19–D27). Open:
 | HMC8012 resistance on 560 Ω, the HMC8042 on 560 Ω (current readback, CC/CV, fuse, OPP) | done 2026-12-14 (hmc8012.md "Resistance on a known resistor", hmc8042.md) |
 | HMC8042 through an HMC8012 on 560 Ω: current readback against the meter, step timing, EasyRamp, EasyArb, log timestamps | done 2026-12-14 (hmc8042.md "Through an HMC8012 on 560 Ω", "Logging and files") |
 | Four instruments on one USB hub: latency, streaming, screenshots at once, clocks | done 2026-12-14 (lab-setup.md, "Four instruments on one USB hub"): the hub costs nothing |
-| Plan confirmed by the owner | mostly, 2026-12-14 (D6–D27); open: Q17, Q19–Q21, and Q4–Q8 for later phases |
+| Plan confirmed by the owner | done 2026-12-14 (D6–D31); open only for later phases: Q4–Q8 |
 
 ## Where things stand (2026-12-14) and how to go on
 
@@ -242,7 +236,7 @@ For a new session, on any computer: everything learnt is in this folder; nothing
 - **Not done:** USB TMC (the owner's managed laptop cannot bind a driver; interfaces.md); the HMC8042 above 20 mA
   load and over LAN; any other instrument; any tool code. The branch `bench` (worktree `C:\repos\yotasage-bench`) holds
   only docs so far.
-- **Next:** the owner answers Q17 and Q19–Q21 and says go; then B1 is planned in steps by
+- **Next:** the review of the plan, then the owner's go; then B1 is planned in steps by
   [docs/agent-workflow.md](../agent-workflow.md) (the engine move's part first, then transport, session queue with the
   rules of hmc8012.md and hmc8042.md, Web Serial transport, the simulated instruments, the read-only drivers, logging;
   then the page).
