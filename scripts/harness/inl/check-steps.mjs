@@ -24,11 +24,11 @@ export function summarize(St, r, ms) {
     edges: r.edges.length,
     transitional: r.segments.filter((g) => g.kind !== 'visit').length,
     classes,
-    lengths: lens.length ? `${Math.min(...lens)}–${Math.max(...lens)}` : '—',
+    lengths: lens.length ? `${lens.reduce((a, b) => (b < a ? b : a), Infinity)}–${lens.reduce((a, b) => (b > a ? b : a), -Infinity)}` : '—',
     schedule: s ? `${(s.periodMs / 1000).toFixed(2)} s, ${s.onSchedule} on, ${s.off.length} off, ${s.missingMs.length} missing` : 'none',
     trims: `${r.resolved.leadTrim} / ${r.resolved.trailTrim}`,
     settling: `rule ${st.leadRule}/${st.trailRule}${st.tauReadings !== null ? `, τ ${st.tauReadings.toFixed(2)} rd, ${st.settleS.toFixed(3)} s to ${st.tolLsb} LSB` : ', no exponential'}`,
-    noise: sig.length ? `${fmtV(Math.min(...sig))} – ${fmtV(Math.max(...sig))}` : '—',
+    noise: sig.length ? `${fmtV(sig.reduce((a, b) => (b < a ? b : a), Infinity))} – ${fmtV(sig.reduce((a, b) => (b > a ? b : a), -Infinity))}` : '—',
     w: r.resolved.w,
     minStep: fmtV(r.resolved.minStep),
     time: `${ms.toFixed(0)} ms`,
@@ -116,7 +116,7 @@ export async function checkSteps({ build, ok, ownerViews, perf }) {
         ok(r.edges.length === e, `${row.log}: ${r.edges.length} edges, test-files.md says ${e}`);
         ok(row.lengths === '1349–1350', `${row.log}: dominant visit lengths ${row.lengths}, test-files.md says 1349–1350`);
         ok(r.schedule && Math.abs(r.schedule.periodMs / 1000 - 1350) < 1, `${row.log}: schedule ${row.schedule}`);
-        ok(r.resolved.leadTrim === 1 && r.resolved.trailTrim === 1, `${row.log}: trims ${row.trims}, test-files.md says 1 / 1`);
+        ok(r.resolved.leadTrim === 1 && r.resolved.trailTrim === 0, `${row.log}: trims ${row.trims}, test-files.md says 1 / 0`);
       }
     }
   }

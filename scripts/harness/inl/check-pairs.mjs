@@ -31,8 +31,8 @@ function describe(r) {
   const cms = dom.map((q) => q.cm);
   const skews = r.pairs.map((q) => q.skewMs);
   nums.cmMedian = med(cms);
-  nums.cmMin = Math.min(...cms);
-  nums.cmMax = Math.max(...cms);
+  nums.cmMin = cms.reduce((a, b) => (b < a ? b : a), Infinity);
+  nums.cmMax = cms.reduce((a, b) => (b > a ? b : a), -Infinity);
   nums.rMedian = med(dom.map((q) => q.r));
   nums.sigmaRatio = med(dom.map((q) => q.diffSigma / Math.hypot(q.pSigma, q.nSigma)));
   lines.push(`paired visits ${r.pairs.length} (${dom.length} long, in the dominant run class), ${r.pairedReadings} readings paired, skew median ${med(skews).toFixed(0)} ms (max ${Math.max(...skews).toFixed(0)}); unpaired visits P ${r.unpairedP}, N ${r.unpairedN}`);
