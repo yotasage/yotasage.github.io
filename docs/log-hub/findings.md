@@ -89,6 +89,18 @@ and on a quiet PC (2026-12-14), where Edge discarded nothing.
   Chrome and Edge; plain `ws://127.0.0.1` and `http://127.0.0.1` from https are allowed after that prompt in all three
   (no certificate needed). Loopback and local network are separate permissions, so a page that uses both asks twice.
 
+## The receiver's crypto (D56, D59; M16)
+
+- Every path gives the same bytes on the shared vectors: Python with `cryptography`, pure Python, Rust and Web Crypto
+  on the page and in a worker ([notes-M16.md](notes-M16.md)). With `cryptography`, in Rust and in a worker the crypto
+  is never the limit (1–10 GB/s at 32 KiB).
+- The pure-Python fallback carries about 1.1 MB/s of `DATA` on a fast PC (a slow laptop maybe a third), costs 5.8 ms
+  per handshake and about 2 ms per key tried in the §4 search, and is not constant-time: enough for live logs, slow for
+  catching up megabytes after an outage. The receiver should say when it runs on the fallback and suggest
+  `pip install cryptography`.
+- `cryptography`'s X25519 raises `ValueError` on a low-order point rather than returning zeros; the receiver maps any
+  X25519 error to "rejected", as the tab does.
+
 ## The security policy (D64, D70, D76, D80; policy E1, E2)
 
 - Already taken into the plan's rows and [../connections/policy.md](../connections/policy.md): the hub's probe for

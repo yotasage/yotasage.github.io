@@ -6,8 +6,8 @@ whose sections Q1–Q9 say what was expected and why. Each measured item names i
 
 **State 2026-12-14:** measured M1, M4, M8, M10, M11, M12 (Safari left), M15, M17, M18, M21; M2, M3, M5, M6 measured, their points left
 answered in [notes-M3.md](notes-M3.md) except what needs memory pressure (the cause of Edge's busy-PC discards, likely
-an urgent discard; discards by Memory Saver after hours); partly M16; not started M19 (the PC must sleep), M20 (a PC with
-Smart App Control).
+an urgent discard; discards by Memory Saver after hours); M16 (Safari and a slow machine left); skipped M19 (owner,
+2026-12-14); M20 not measurable here (Smart App Control is off on the owner's PC).
 
 **Edge and the owner's account.** A new Edge profile signs in to the Windows user's Microsoft account by itself and
 starts syncing (seen 2026-12-14, [notes-M10.md](notes-M10.md)). Every kit now starts Edge with `--disable-sync
@@ -124,8 +124,18 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
   **Partly measured 2026-12-13** (Fable 5.2, `scripts/harness/log-hub/protocol/wc.mjs`, over `http://127.0.0.1`): the
   handshake in Web Crypto reproduces the published Noise vector and the first token row in headless Edge 159, Chrome
   158 and Firefox 162; sealing 32 KiB messages ran at about 700 MB/s in Edge and Chrome and 85 MB/s in Firefox. A
-  low-order point makes X25519 throw (`OperationError` in Chromium, `DataError` in Firefox). Left: the Python
-  receiver's two paths, Rust, and a worker.
+  low-order point makes X25519 throw (`OperationError` in Chromium, `DataError` in Firefox).
+  **Rest measured 2026-12-14** (Opus 5.5, [notes-M16.md](notes-M16.md)): one `vectors.json` made from `ref.mjs`
+  (all §10.1 token rows and rejects, the published vector, two own transcripts with 3 sealed messages each way,
+  handshake negatives, 14 low-order points, RFC 7748/4231 and GCM-spec primitives) passes byte for byte in Python 3.14
+  with `cryptography` 51.0.1 and in pure Python (123/123 each), in Rust with x25519-dalek 3 and aes-gcm 0.11
+  (123/123), and in Web Crypto in Edge, Chrome and Firefox (53/53). Low-order points are refused on every path
+  (`cryptography` raises, pure Python and Rust see an all-zero result). 32 KiB seal/open: `cryptography` about 9.9
+  GB/s, Rust 3.0 GB/s, a dedicated worker 1.4–1.5 GB/s in Edge and Chrome and 1.0 GB/s in Firefox, pure Python
+  1.1 MB/s. Firefox on the page also runs at about 0.9 GB/s now (85 MB/s on 2026-12-13; cause unknown). Left: Safari,
+  the pure path on a slow machine and on Python 3.11, the frozen §10 vector file. The Rust harness's build pulls in
+  `unicode-ident` (Unicode-3.0, build time only, not in the binary): a licence for the owner to decide before the Rust
+  receiver (D56).
 - **M17** Client-side navigation: a `next/link` from a page with one meta policy to a page with another: which policies
   are in force afterwards (expected: the first page's stay and only add up); a full page load in and out; the hub's
   check that its own strict policy is in the document.
@@ -139,8 +149,11 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
   `spellcheck="false"` is not.
 - **M19** Clocks after sleep: two tabs' `timeOrigin + now()` against the wall clock before and after the PC sleeps and
   wakes; how far a source and the hub drift apart, and whether the hub's per-source offset recovers.
+  **Skipped 2026-12-14** (owner's choice): left for later.
 - **M20** Smart App Control with `cryptography`: on a PC that has it on, if one is at hand, does the Python receiver's
   `cryptography` load its unsigned `.pyd`, and how fast is the fallback there?
+  **Not measurable on the owner's PC** (2026-12-14): Smart App Control is off there (`VerifiedAndReputablePolicyState`
+  0). The fallback's speed on a fast PC is in M16.
 - **M21** The build (plan D76, D80): which inline scripts each exported page has under Turbopack, with
   `_document.tsx`'s theme script moved to a file; how it emits workers, and whether a worker started from a `blob:`
   URL can load its chunks. Webpack is measured only if that fails.
