@@ -1,0 +1,34 @@
+﻿HMC8042 load test over vcp (COM10), Rohde&Schwarz,HMC8042,029979945,HW42000000,SW01.303, started 2026-12-14T20:06:17.4886281+01:00
+  set 0 V: 647 readings; U mean 0, sd 0, 1 distinct: 0.000E+00 x647; I mean 0, sd 0, 1 distinct: 0.0000E+00 x647; P 0.00E+00; ISUM1:COND 1
+  set 0,5 V: 648 readings; U mean 0,5, sd 0, 1 distinct: 5.000E-01 x648; I mean 0, sd 0, 1 distinct: 0.0000E+00 x648; P 0.00E+00; ISUM1:COND 1
+  set 1 V: 678 readings; U mean 1, sd 0, 1 distinct: 1.000E+00 x678; I mean 0, sd 0, 1 distinct: 0.0000E+00 x678; P 0.00E+00; ISUM1:COND 1
+  set 2 V: 653 readings; U mean 2, sd 0, 1 distinct: 2.000E+00 x653; I mean 0, sd 0, 1 distinct: 0.0000E+00 x653; P 0.00E+00; ISUM1:COND 1
+  set 5 V: 649 readings; U mean 5, sd 0, 1 distinct: 5.000E+00 x649; I mean 0, sd 0, 1 distinct: 0.0000E+00 x649; P 0.00E+00; ISUM1:COND 1
+  set 8 V: 644 readings; U mean 8,00005, sd 0,000214, 2 distinct: 8.000E+00 x613, 8.001E+00 x31; I mean 0, sd 0, 1 distinct: 0.0000E+00 x644; P 0.00E+00; ISUM1:COND 1
+  energy at 8 V: 0.000E+00 then 0.000E+00 Ws after 5 s
+  1 ms log, 2000 rows: U1 mean 8, sd 0, 1 distinct: 8.000 x2000; I1 mean 0, sd 0, 1 distinct: 0.0000 x2000
+  restored: every setting matches the backup
+﻿HMC8042 load test over vcp (COM11), Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303, started 2026-12-14T20:07:06.4533431+01:00
+  set 0 V: 587 readings; U mean 0, sd 0, 1 distinct: 0.000E+00 x587; I mean 0, sd 0, 1 distinct: 0.0000E+00 x587; P 0.00E+00; ISUM1:COND 1
+  set 0,5 V: 571 readings; U mean 0,5, sd 0, 1 distinct: 5.000E-01 x571; I mean 0,0009, sd 8,68E-18, 1 distinct: 9.0000E-04 x571; P 0.00E+00; ISUM1:COND 1
+  set 1 V: 518 readings; U mean 1, sd 0, 1 distinct: 1.000E+00 x518; I mean 0,0018, sd 1,67E-17, 1 distinct: 1.8000E-03 x518; P 0.00E+00; ISUM1:COND 1
+  set 2 V: 500 readings; U mean 2, sd 0, 1 distinct: 2.000E+00 x500; I mean 0,0035732, sd 4,43E-05, 2 distinct: 3.6000E-03 x366, 3.5000E-03 x134; P 1.00E-02; ISUM1:COND 1
+  set 5 V: 508 readings; U mean 5, sd 0, 1 distinct: 5.000E+00 x508; I mean 0,0089, sd 3,47E-18, 1 distinct: 8.9000E-03 x508; P 4.00E-02; ISUM1:COND 1
+  set 8 V: 541 readings; U mean 8, sd 0, 1 distinct: 8.000E+00 x541; I mean 0,0142098, sd 2,98E-05, 2 distinct: 1.4200E-02 x488, 1.4300E-02 x53; P 1.10E-01; ISUM1:COND 1
+
+  CH1 draws 0,0143 A at 8 V: constant current, fuse and OPP
+    CV at the top voltage: U;I;P;ISUM1:COND;QUES:COND;CHAN;FUSE:TRIP;OPP:TRIP = 8.000E+00;1.4300E-02;1.10E-01;1;2;1;0;0
+    limit 5 mA: U;I;P;ISUM1:COND;QUES:COND;CHAN;FUSE:TRIP;OPP:TRIP = 2.815E+00;5.0000E-03;1.00E-02;2;2;1;0;0
+    limit back to 0,02 A, changes (ms:U;I;COND): 35:2.815E+00;5.0000E-03;2  126:7.977E+00;1.4200E-02;2  492:7.999E+00;1.4200E-02;2  855:7.999E+00;1.4200E-02;1  989:8.000E+00;1.4200E-02;1  1992:8.000E+00;1.4300E-02;1
+    CV again: U;I;P;ISUM1:COND;QUES:COND;CHAN;FUSE:TRIP;OPP:TRIP = 8.000E+00;1.4300E-02;1.10E-01;1;1;1;0;0
+    fuse on (delay 10 ms), limit 5 mA: changes (ms:TRIP;CHAN;U;I): 115:0;1;8.000E+00;1.4300E-02  355:1;0;0.000E+00;0.0000E+00
+    after the fuse: U;I;P;ISUM1:COND;QUES:COND;CHAN;FUSE:TRIP;OPP:TRIP = 0.000E+00;0.0000E+00;0.00E+00;1025;1025;0;1;0
+    fuse off, armed again: U;I;P;ISUM1:COND;QUES:COND;CHAN;FUSE:TRIP;OPP:TRIP = 8.000E+00;1.4300E-02;1.10E-01;1;1;1;0;0
+    OPP 50 mW, below the load: U;I;P;ISUM1:COND;QUES:COND;CHAN;FUSE:TRIP;OPP:TRIP = 0.000E+00;0.0000E+00;0.00E+00;9;9;0;0;1
+    OPP level 0 W: changes (ms:TRIP;CHAN;P): 5:1;0;0.00E+00
+    after OPP: U;I;P;ISUM1:COND;QUES:COND;CHAN;FUSE:TRIP;OPP:TRIP = 0.000E+00;0.0000E+00;0.00E+00;9;9;0;0;1
+    current readback after 8 -> 4 V (ms:I): 119:1.4300E-02  200:7.2000E-03  1034:7.1000E-03  1723:7.2000E-03  2450:7.1000E-03
+
+  energy at 8 V: 0.000E+00 then 0.000E+00 Ws after 5 s
+  1 ms log, 2000 rows: U1 mean 8, sd 0, 1 distinct: 8.000 x2000; I1 mean 0,011714, sd 0,000958, 2 distinct: 0.0110 x1286, 0.0130 x714
+  restored: every setting matches the backup

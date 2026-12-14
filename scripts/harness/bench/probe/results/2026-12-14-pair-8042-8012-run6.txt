@@ -1,0 +1,35 @@
+﻿HMC8042 on COM11 CH1 through a resistor into the HMC8012 on COM12 (current input), started 2026-12-14T20:32:25.3048401+01:00
+  supply Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303; meter HAMEG,HMC8012,029970603,01.207
+  supply live at 5 V, meter still in DC V: supply U;I 5.000E+00;8.9000E-03
+  check: supply at 5 V reads U;I 5.000E+00;8.7000E-03; meter on range 'auto' reads 0,00873711333 A (CONF? "CURR,2.0000000E-02")
+
+== Current: supply readback against the meter (SLOW, 3 s per step after 1.5 s)
+  set    0 V: supply U 0,0000 V, supply I 0,0000 mA (sd 0,0000); meter I 0,00499 mA (sd 0,089 uA); supply - meter -0,0050 mA; U/I(meter) 0,00 Ohm; meter range 2.00000000E-02
+  set  0,5 V: supply U 0,5000 V, supply I 0,9000 mA (sd 0,0000); meter I 0,87911 mA (sd 0,109 uA); supply - meter +0,0209 mA; U/I(meter) 568,76 Ohm; meter range 2.00000000E-02
+  set    1 V: supply U 1,0000 V, supply I 1,7862 mA (sd 0,0346); meter I 1,75219 mA (sd 0,0704 uA); supply - meter +0,0340 mA; U/I(meter) 570,71 Ohm; meter range 2.00000000E-02
+  set    2 V: supply U 2,0000 V, supply I 3,5000 mA (sd 0,0000); meter I 3,49836 mA (sd 0,191 uA); supply - meter +0,0016 mA; U/I(meter) 571,70 Ohm; meter range 2.00000000E-02
+  set    3 V: supply U 3,0000 V, supply I 5,2061 mA (sd 0,0240); meter I 5,24510 mA (sd 0,381 uA); supply - meter -0,0390 mA; U/I(meter) 571,96 Ohm; meter range 2.00000000E-02
+  set    5 V: supply U 5,0000 V, supply I 8,7000 mA (sd 0,0000); meter I 8,73702 mA (sd 0,0869 uA); supply - meter -0,0370 mA; U/I(meter) 572,28 Ohm; meter range 2.00000000E-02
+  set    8 V: supply U 8,0000 V, supply I 13,9000 mA (sd 0,0000); meter I 13,97615 mA (sd 0,174 uA); supply - meter -0,0762 mA; U/I(meter) 572,40 Ohm; meter range 2.00000000E-02
+
+== Meter at FAST, streaming: rate, then output steps timed
+  meter current = 0,00499 mA + 1,74640 mA/V x U (from the steps above)
+  meter range set with CURR:DC:RANG MIN: 2.00000000E-02 A, auto 0
+  902 values in 4.5 s = 200,4/s (stream rate 202,2/s); before 3,4982 mA, after the step 13,9764 mA
+  step 2 -> 8 V: sent at 1011,6 ms; current crossed the middle 50 ms later; 10 % to 90 % in 5,2 ms
+  step 8 -> 2 V: sent at 2510,3 ms; current crossed the middle 91,6 ms later; 10 % to 90 % in 58,5 ms
+  stream noise at 2 V: mean 3,4983 mA, sd 1,83 uA, 49 distinct
+
+== EasyRamp 1 s at master on, seen by the meter
+  master on sent at 506 ms: 10 % after 43 ms, 50 % after 546 ms, 90 % after 943 ms (10-90 % 900 ms, a 1 s linear ramp gives 800)
+
+== EasyArb staircase 1-2-3-4-5 V, 0.1 s each, seen by the meter; the supply logs at 10 ms
+  meter (PC ms from capture start): 1->2 V at 740/1240/1754; 2->3 V at 841/1345/1863; 3->4 V at 941/1438/1941; 4->5 V at 1046/1538/2041
+  dwell between steps from the meter: mean 99,0 ms, min 77,9, max 109,5 (set 100 ms)
+  supply clock: -9020 ms against the PC
+  supply log, 400 rows, on the PC's clock by the offset: 1->2 V at -120547/-120047/-119557; 2->3 V at -120447/-119947/-119457; 3->4 V at -120347/-119857/-119347; 4->5 V at -120247/-119757/-119247
+  supply log minus meter, per step: mean -121294,2 ms, sd 10,6, min -121320,1, max -121286,9 (12 steps)
+
+== Restore
+  supply restored: every setting matches the backup
+  meter restored: all 25 settings match

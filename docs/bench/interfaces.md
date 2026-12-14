@@ -54,6 +54,15 @@ mass storage, audio, …) that bind on their own, but **none for USBTMC (class 0
   the kernel `usbtmc` driver unbound or used directly through `/dev/usbtmc0`; Android Chrome reaches it through
   WebUSB with no driver.
 
+### The HMC8042 and several instruments on one hub (2026-12-14)
+
+- The **HMC8042** in VCP mode is the same kind of device: CDC ACM, Windows' inbox `usbser`, vendor 0x0AAD,
+  **product 0x0135**, serial `VCP<serial>`. Queries take a median 1.8–2.3 ms (375–480/s), screenshots 0.8–1.25 s
+  (PNG) and 1.7–1.9 s (BMP), as the HMC8012 ([hmc8042.md](hmc8042.md)). LAN and TMC were not tried on it.
+- **Four instruments on one USB 2.0 hub** (two HMC8012, two HMC8042, owner's PC NTNU09667) ran exactly as fast
+  polled together as alone, also with both meters streaming every reading at 200/s and with four BMP screenshots
+  (1 MB) at once (lab-setup.md, "Four instruments on one USB hub"). A hub is fine for a bench of these instruments.
+
 ## Which to use
 
 - **For the tool without anything installed: USB VCP.** It works with Windows' own driver and the browser's Web
@@ -92,8 +101,10 @@ mass storage, audio, …) that bind on their own, but **none for USBTMC (class 0
 - **LAN:** with no DHCP server the meter takes a link-local address (169.254.x.x) that may change after a restart;
   both meters announce the same mDNS name, so tell them apart by `*IDN?` serial. A meter that is off or restarting
   looks like one whose session another program holds (connect waits). Keep the session open only while needed.
-- **USB VCP:** the COM port number can change between USB sockets; the serial number (`VCP029645241`) in the USB
-  descriptor identifies the meter. The baud rate setting is ignored by the CDC port. Unplugging ends the session at
+- **USB VCP:** the COM port number can change between USB sockets and computers; the serial number (`VCP029645241`)
+  in the USB descriptor identifies the meter to Windows, but Web Serial shows only vendor and product, so two
+  identical instruments look alike in the page until it asks `*IDN?`. A COM port opens in one program at a time
+  (a second open is refused), so the tool and another program cannot share an instrument. The baud rate setting is ignored by the CDC port. Unplugging ends the session at
   once; the serial monitor's reconnect logic (`lib/serial/port.ts`) handles that.
 - **USB TMC:** needs a driver. WinUSB (WebUSB) and VISA cannot share the instrument: the driver swap must be undone
   to use VISA tools again. Switching the meter between VCP and TMC gives a different USB device to Windows (other

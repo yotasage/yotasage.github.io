@@ -1,0 +1,109 @@
+﻿HMC8012 resistance test over vcp (COM12), HAMEG,HMC8012,029970603,01.207, started 2026-12-14T20:16:25.6349123+01:00
+  saved: CONF? "VOLT,4.0000000E+01"; ADCR? SLOW; TRIG:MODE? AUTO; TRIG:COUN? 1; TRIG:INT? 0.0E+00; TRIG:LEV? 0.0E+00; TRIG:LEV:MODE? CONT; CALC:FUNC? NULL; CALC:STAT? 0; VOLT:DC:RANG? 4.00000000E+01; VOLT:DC:RANG:AUTO? 0; VOLT:DC:NULL? 1; VOLT:DC:NULL:VAL? 3.930E-04; VOLT:DC:ZERO:AUTO? 0; SYST:BEEP:STAT? 1; HCOP:FORM? BMP; DATA:LOG:FNAM? "/USB_FRONT/A0005.CSV"; DATA:LOG:FORM? CSV; DATA:LOG:MODE? UNL; DATA:LOG:COUN? 1; DATA:LOG:TIME? 1.0E+00; DATA:LOG:INT? 0.0E+00; DATA:LOG:STAT? 0; *ESE? 0; *SRE? 0
+
+== CONF:RES (auto range) from DC V
+  CONF:RES                       +*OPC? 225 ms
+  CONF:RES: command 231 ms; first good reading at 475 ms; 1332 polls; readings after it: n 13, mean 558,814805, sd 0,00151 (2,69 ppm), min 558,812988, max 558,817749, 5 distinct
+    first changes: 262:4.52273525E-04  475:5.58814148E+02  669:5.58812988E+02  860:5.58814148E+02  1051:5.58812988E+02  1260:5.58815369E+02
+  CONF?                          <- "RES,4.0000000E+03" (3 ms)
+  RES:RANG?                      <- 4.00000000E+03 (2 ms)
+  RES:RANG:AUTO?                 <- 0 (2 ms)
+
+== Each range (manual), SLOW
+  -- RES:RANG 400
+  RES:RANG 400: command 6 ms; first good reading at 428 ms; 1094 polls; readings after it: n 1, mean 497,646637, sd 0 (0 ppm), min 497,646637, max 497,646637, 1 distinct
+    first changes: 31:5.58814148E+02  428:4.97646637E+02
+  RES:RANG?                      <- 4.00000000E+02 (2 ms)
+  -- RES:RANG 4000
+  RES:RANG 4000: command 0 ms; first good reading at 422 ms; 976 polls; readings after it: n 10, mean 558,813452, sd 0,00128 (2,3 ppm), min 558,811768, max 558,815369, 4 distinct
+    first changes: 33:4.97646637E+02  422:5.58812988E+02  812:5.58814148E+02  1024:5.58815369E+02  1191:5.58812988E+02  1380:5.58815369E+02
+  RES:RANG?                      <- 4.00000000E+03 (2 ms)
+  -- RES:RANG 40000
+  RES:RANG 40000: command 0 ms; first good reading at 59 ms; 961 polls; readings after it: n 12, mean 559,001612, sd 0,0601 (108 ppm), min 558,812988, max 559,036011, 5 distinct
+    first changes: 59:5.58812988E+02  438:5.59012268E+02  611:5.59024170E+02  799:5.59036011E+02  984:5.59024170E+02  1180:5.59012268E+02
+  RES:RANG?                      <- 4.00000000E+04 (2 ms)
+  -- RES:RANG 400000
+  RES:RANG 400000: command 0 ms; first good reading at 440 ms; 978 polls; readings after it: n 7, mean 561,104335, sd 0,16 (285 ppm), min 560,88385, max 561,358765, 5 distinct
+    first changes: 42:5.59024170E+02  440:5.61358765E+02  610:5.61002563E+02  1774:5.61121277E+02  2125:5.60883850E+02  2416:5.61121277E+02
+  RES:RANG?                      <- 4.00000000E+05 (2 ms)
+  -- RES:RANG 4000000
+  RES:RANG 4000000: command 0 ms; first good reading at 2601 ms; 925 polls; readings after it: n 1, mean 586,488037, sd 0 (0 ppm), min 586,488037, max 586,488037, 1 distinct
+    first changes: 41:5.61002563E+02  315:5.87675293E+02  607:5.90049744E+02  796:5.91236938E+02  985:5.88862488E+02  1557:5.90049744E+02
+  RES:RANG?                      <- 4.00000000E+06 (23 ms)
+  -- RES:RANG 40000000
+  RES:RANG 40000000: command 0 ms; first good reading at 2510 ms; 1019 polls; readings after it: n 3, mean 873,571187, sd 6,88 (7,87E+03 ppm), min 869,600403, max 881,512756, 2 distinct
+    first changes: 17:5.86488037E+02  345:8.45775696E+02  703:8.33863403E+02  888:8.45775696E+02  1081:8.33863403E+02  1269:8.57688049E+02
+  RES:RANG?                      <- 4.00000000E+07 (2 ms)
+  -- RES:RANG 250000000
+  RES:RANG 250000000: command 0 ms; first good reading at 340 ms; 1117 polls; readings after it: n 1, mean 0, sd 0 (0 ppm), min 0, max 0, 1 distinct
+    first changes: 43:8.69600403E+02  340:0.00000000E+00
+  RES:RANG?                      <- 2.50000000E+08 (2 ms)
+  -- RES:RANG 4E3
+  RES:RANG 4E3: command 0 ms; first good reading at 4 ms; 1136 polls; readings after it: n 1, mean 0, sd 0 (0 ppm), min 0, max 0, 1 distinct
+    first changes: 4:0.00000000E+00
+  RES:RANG?                      <- 2.50000000E+08 (2 ms)
+  errors: -108,"Parameter not allowed"
+  -- RES:RANG 4k
+  RES:RANG 4k: command 0 ms; first good reading at 4 ms; 1153 polls; readings after it: n 1, mean 0, sd 0 (0 ppm), min 0, max 0, 1 distinct
+    first changes: 4:0.00000000E+00
+  RES:RANG?                      <- 2.50000000E+08 (2 ms)
+  errors: -108,"Parameter not allowed"
+  -- RES:RANG MIN
+  RES:RANG MIN: command 0 ms; first good reading at 434 ms; 1096 polls; readings after it: n 1, mean 497,646637, sd 0 (0 ppm), min 497,646637, max 497,646637, 1 distinct
+    first changes: 48:0.00000000E+00  434:4.97646637E+02
+  RES:RANG?                      <- 4.00000000E+02 (2 ms)
+  -- RES:RANG MAX
+  RES:RANG MAX: command 0 ms; first good reading at 515 ms; 1123 polls; readings after it: n 1, mean 0, sd 0 (0 ppm), min 0, max 0, 1 distinct
+    first changes: 45:4.97646637E+02  515:0.00000000E+00
+  RES:RANG?                      <- 2.50000000E+08 (2 ms)
+
+== Back to auto range from the 250 MOhm range
+  RES:RANG MAX                   +*OPC? 49 ms
+  RES:RANG:AUTO ON: command 4 ms; first good reading at 1831 ms; 1327 polls; readings after it: n 10, mean 558,83504, sd 0,0706 (126 ppm), min 558,810608, max 559,036011, 6 distinct
+    first changes: 57:0.00000000E+00  646:8.21951050E+02  1036:5.85300842E+02  1437:5.61002563E+02  1831:5.59036011E+02  2240:5.58814148E+02
+  RES:RANG?                      <- 4.00000000E+03 (9 ms)
+
+== ADC rates on the 4 kOhm range
+  RES:RANG 4000                  +*OPC? 24 ms
+  ADCR SLOW (polled FETC?, 6 s): command 2 ms; first good reading at 11 ms; 2034 polls; readings after it: n 20, mean 558,812323, sd 0,00141 (2,52 ppm), min 558,809448, max 558,814148, 5 distinct
+    first changes: 11:5.58811768E+02  320:5.58810608E+02  503:5.58812988E+02  698:5.58810608E+02  1559:5.58811768E+02  1748:5.58810608E+02
+  DATA:STREAM at SLOW, 4 s: 21 values (about 5,2/s); n 21, mean 558,812857, sd 0,00463 (8,28 ppm), min 558,81, max 558,82, 3 distinct
+  ADCR MED (polled FETC?, 6 s): command 0 ms; first good reading at 54 ms; 1683 polls; readings after it: n 38, mean 558,814537, sd 0,00118 (2,11 ppm), min 558,811768, max 558,816528, 5 distinct
+    first changes: 54:5.58814148E+02  230:5.58815369E+02  327:5.58816528E+02  634:5.58814148E+02  906:5.58815369E+02  985:5.58814148E+02
+  DATA:STREAM at MED, 4 s: 41 values (about 10,2/s); n 41, mean 558,816341, sd 0,00488 (8,73 ppm), min 558,81, max 558,82, 3 distinct
+  ADCR FAST (polled FETC?, 6 s): command 0 ms; first good reading at 49 ms; 1515 polls; readings after it: n 46, mean 558,814216, sd 0,00166 (2,97 ppm), min 558,810608, max 558,818909, 8 distinct
+    first changes: 49:5.58814148E+02  361:5.58815369E+02  468:5.58816528E+02  662:5.58815369E+02  838:5.58812988E+02  957:5.58814148E+02
+  DATA:STREAM at FAST, 4 s: 197 values (about 49,2/s); n 197, mean 558,812995, sd 0,00459 (8,22 ppm), min 558,81, max 558,82, 3 distinct
+  ADCR SLOW                      +*OPC? 54 ms
+
+== MEAS:RES? (configure and read in one)
+  CONF:VOLT:DC 40                +*OPC? 284 ms
+  MEAS:RES?                      <- 5.58814100E+02 (1152 ms)
+  MEAS:RES?                      <- 5.58814100E+02 (5 ms)
+  CONF?                          <- "RES,4.0000000E+03" (2 ms)
+
+== 4-wire with the sense inputs open
+  CONF:FRES                      +*OPC? 217 ms
+  CONF:FRES: command 219 ms; first good reading at 1046 ms; 1150 polls; readings after it: n 1, mean 0, sd 0 (0 ppm), min 0, max 0, 1 distinct
+    first changes: 221:5.58814148E+02  663:4.41944385E+03  1046:0.00000000E+00
+  FRES:RANG?                     <- 4.00000000E+03 (2 ms)
+
+== Continuity and diode
+  CONF:CONT                      +*OPC? 239 ms
+  CONF:CONT: command 244 ms; first good reading at 305 ms; 718 polls; readings after it: n 24, mean 558,821737, sd 0,0301 (53,8 ppm), min 558,757202, max 558,877075, 21 distinct
+    first changes: 246:0.00000000E+00  305:5.58821289E+02  397:5.58867554E+02  492:5.58814148E+02  587:5.58775024E+02  684:5.58849792E+02
+  CONT:THR?                      <- 2.00000000E+02 (6 ms)
+  CONF:DIOD                      +*OPC? 338 ms
+  CONF:DIOD: command 342 ms; first good reading at 511 ms; 800 polls; readings after it: n 13, mean 0,560780594, sd 1,23E-06 (2,19 ppm), min 0,560779035, max 0,560782611, 4 distinct
+    first changes: 344:5.58801086E+02  511:5.60780227E-01  867:5.60782611E-01  1056:5.60781419E-01  1344:5.60780227E-01  1438:5.60781419E-01
+
+== Restore
+  CONF:VOLT:DC 40                +*OPC? 289 ms
+  VOLT:DC:RANG 40                +*OPC? 12 ms
+  ADCR SLOW                      +*OPC? 8 ms
+  CALC:FUNC NULL                 +*OPC? 3 ms
+  CALC:STAT 0                    +*OPC? 3 ms
+  VOLT:DC:NULL 1                 +*OPC? 42 ms
+  VOLT:DC:NULL:VAL 3.930E-04     +*OPC? 11 ms
+  restored: all 25 settings match
+  reading now: 5.60386062E-01
