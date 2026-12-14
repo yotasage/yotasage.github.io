@@ -158,7 +158,11 @@
     X.now = state(); X.now.at = iso(); X.timing = timing(); X.auto.why = why;
     var body;
     try { body = JSON.stringify(P.snapshot()); } catch (e) { autoBusy = false; X.auto.failed++; X.auto.lastError = errText(e); return; }
-    fetch('/results', { method: 'POST', headers: { 'content-type': 'application/json', 'x-reach-token': tk, 'x-reach-auto': '1' }, body: body, cache: 'no-store', keepalive: body.length < 60000 }).then(function (r) {
+    fetch('/results', { method: 'POST', headers: { 'content-type': 'application/json', 'x-reach-token': tk, 'x-reach-auto': '1' }, body: body, cache: 'no-store', keepalive: (why === 'hidden' || why === 'stopped') && body.length < 30000 }).then(function (r) {
+      // keepalive only where the page may be going away, and the answer is read to its end: Chromium counts the bodies
+      // of keepalive requests whose answer was not read against one 64 KiB allowance and then refuses the next one
+      // (seen 2026-12-14: the third send of two tabs never left the browser)
+      r.text().then(null, function () {});
       autoBusy = false;
       if (r.ok) { X.auto.sent++; X.auto.lastAt = iso(); X.auto.lastBytes = body.length; X.auto.lastError = null; } else { X.auto.failed++; X.auto.lastError = 'the server answered ' + r.status; }
       line();
