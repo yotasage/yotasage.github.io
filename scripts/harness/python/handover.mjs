@@ -6,7 +6,9 @@
 //   - /python/main is the hand-over page (moved, files and settings start empty, a link to the new address), noindex;
 //   - with the old playground's service worker (/python/coi-sw.js, scope /python/) registered and controlling the
 //     page, /python/main unregisters it and forwards to the new address with the query and hash kept;
-//   - without JavaScript the page still shows the link, and the link leads to the new address.
+//   - without JavaScript the page still shows the link, and the link leads to the new address;
+//   - /python/harness is the same hand-over page: it requests no Python (/pyodide/, /python/*.js) and leaves no
+//     service worker registered (PM5; the engine harness is built only for the standalone site).
 // The new address is answered by a stub page: nothing is fetched from python.yotasage.com.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -147,7 +149,35 @@ async function runBrowser(browserName, browser, baseUrl) {
     await context.close();
   }
 
-  // 4. On a phone the page has no sideways scroll.
+  // 4. /python/harness on this site is the hand-over page too: no engine, no Python, no service worker (PM5).
+  {
+    const context = await browser.newContext();
+    await stubNewOrigin(context);
+    const page = await context.newPage();
+    const pythonRequests = [];
+    page.on('request', (req) => {
+      const u = new URL(req.url());
+      if (u.origin !== baseUrl) return;
+      if (u.pathname.startsWith('/pyodide/') || /^\/python\/.+\.js$/.test(u.pathname)) pythonRequests.push(u.pathname);
+    });
+    await check(browserName, '/python/harness: hand-over page, no Python loaded, no service worker left', async () => {
+      const html = await (await page.request.get(`${baseUrl}/python/harness`)).text();
+      if (!html.includes('The Python Playground has moved') || !html.includes('name="robots" content="noindex')) {
+        return 'the HTML is not the noindex hand-over page';
+      }
+      if (html.includes('harness-status') || html.includes('Python Engine Harness')) return 'the engine harness is rendered';
+      await page.goto(`${baseUrl}/python/harness`, { waitUntil: 'domcontentloaded' });
+      await page.waitForURL((u) => u.origin === 'https://python.yotasage.com', { timeout: 15000 });
+      if (page.url() !== NEW_URL) return `forwarded to ${page.url()}`;
+      await page.goto(`${baseUrl}/licenses`, { waitUntil: 'domcontentloaded' });
+      const regs = await pythonRegistrations(page);
+      if (regs.length > 0) return `service workers registered: ${JSON.stringify(regs)}`;
+      return pythonRequests.length === 0 || `Python files requested: ${pythonRequests.join(', ')}`;
+    });
+    await context.close();
+  }
+
+  // 5. On a phone the page has no sideways scroll.
   {
     const context = await browser.newContext({ viewport: { width: 375, height: 812 }, javaScriptEnabled: false });
     const page = await context.newPage();

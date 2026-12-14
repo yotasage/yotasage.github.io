@@ -34,6 +34,7 @@ Branch `python-move`, worktree `E:\repos\yotasage-python-move`.
 | PM2 | The workflow in `yotasage/python-playground` (the owner approves the push), Pages source switched to GitHub Actions. | `https://python.yotasage.com/python/main` serves the playground over HTTPS, `http://` redirects to `https://`. **Done 2026-12-14:** with the owner's OK, `main` took in `python-move` (`1dd5ac5d`) and was pushed, the Pages source became GitHub Actions and the workflow went to `python-playground` (`502edda`, the placeholder and `CNAME` removed); the first run passed check, build, deploy and record. `node ui.mjs --standalone https://python.yotasage.com` (Edge) then passed 106 of 107: the request blocks of the examples and packages checks now let the host under test through (they had aborted every request to it); the one failure was the first check timing out on the very first load from the network, which passed in the three runs before. One run also saw a Monaco page error (`[createInstance] ... depends on UNKNOWN service ICodeLensCache`) in the plots checks, not seen in the three other runs nor locally; watch for it. |
 | PM3 | The owner uses the new address. | The owner says so. **Done 2026-12-14:** the owner tested the playground at python.yotasage.com; everything works. |
 | PM4 | M5: the stub, the home card, `CLAUDE.md`, `docs/python/` and the Log hub plan's D52 marked done. | `npm run verify` passes; the old address leads to the new one (no export: owner, 2026-12-14). **Done 2026-12-14 on `python-move-2`** (the Log hub plan's D52 is left to that session): see "PM4: the old address" below. |
+| PM5 | `/python/harness` off this site's origin: the engine harness only in the standalone build, its checks moved there (owner's OK, 2026-12-14). | `npm run verify` passes; `npm run check` passes against the standalone build; `npm run handover` proves this site's `/python/harness` loads no Python and registers no service worker; `ui.mjs` passes in Edge. **Done 2026-12-14 on `python-move-3`:** see "PM5: the engine harness" below. |
 
 ## PM2: the workflow (prepared 2026-12-14, not pushed)
 
@@ -112,6 +113,35 @@ The files for `yotasage/python-playground` are kept here, in [python-playground-
   - `npm run ui`, which now always builds and tests the standalone site: 107 of 107 in Edge.
   - `npm run standalone`: 10 of 10.
   - `npm run verify` passes.
+
+## PM5: the engine harness (2026-12-14)
+
+- **Why.** After PM4, `https://yotasage.github.io/python/harness` still ran the engine on this site's origin and
+  registered a `/python/` service worker for anyone who opened it.
+- **This site.** `pages/python/harness.tsx` renders the engine harness only under the switch. In the main build the
+  route is the same `PythonMoved` hand-over page as `/python/main`, with a `noIndex` head. It loads no Python, starts
+  no worker and unregisters `/python/` workers.
+- **Why a hand-over page and not leaving the route out.** Next builds every file under `pages/`. The deploy's
+  `next.config` is written by CI, so pages cannot be excluded there, and `build-export.mjs` requires an HTML file for
+  every page.
+- **python.yotasage.com.** The prune script leaves `python/harness.html` out of the deployed site, and keeps it only
+  with `--with-harness`, as the engine checks use it. It is a test page, not something visitors use. It registers the
+  service worker and puts a test API on `window`, including `clearAllPythonData`, on the origin that holds the
+  visitors' files. It runs no visitor code and nothing outside the origin can call it, but there is no reason to
+  serve it.
+- **The checks.** `check.mjs` builds the standalone site, prunes it with `--with-harness` into `out-python/` and serves
+  that alone. On the same machine, with other sessions' agents running:
+  - before the change (the main build): 415 passed, 14 failed of 429 (Edge warm restart 3.7 s against the 3 s budget,
+    and a WebKit packages cascade after a 20 s timeout);
+  - after the change (the standalone build): 412 passed, 17 failed of 429, all timing or load. The parts with
+    failures were rerun on the same build: Edge examples 48 of 48, corpus and display in all three browsers 193 of
+    193. Every check has passed on the standalone build.
+  - `npm run handover` adds a sixth check (the route's HTML, no `/pyodide/` or `/python/*.js` request, no service
+    worker left): 18 of 18 in Edge, Firefox and WebKit.
+  - `ui.mjs`: 107 of 107 in Edge.
+  - `standalone-check`: 10 of 10; the deployed site has 1,148 files, without the harness page.
+- **Left.** The heavy files (BL507). `/python/coi-sw.js` is still served here, but nothing on this site registers it
+  any more.
 
 ## Open
 
