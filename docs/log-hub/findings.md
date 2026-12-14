@@ -74,6 +74,21 @@ and on a quiet PC (2026-12-14), where Edge discarded nothing.
   enhanced spell check, when a visitor has them on, send what is typed to Microsoft or Google; with it nothing was
   sent (notes-M10.md).
 
+## Reaching the receiver, and the bench's helper (D17, C3; bench D2, D5)
+
+- A receiver at a **public address** gets no browser prompt: a Cloudflare quick tunnel connected from https in Chrome,
+  Edge and Firefox with no prompt, even with local network access denied. D17's routes stand (Funnel and an own
+  domain with a public address are expected the same, not measured) ([notes-M11.md](notes-M11.md)).
+- A receiver on the **LAN or the tailnet always prompts** ("Access other devices on your local network"), in all
+  three, by IP, by a name that resolves to it (the check is on the connected address) and through `tailscale serve`
+  (100.64.0.0/10 is local network). Where the guide mentions them it says a browser prompt follows, separate from the
+  hub's own consent (C3), and that a denial makes the connection fail at once with no further prompt.
+- Only **`wss://`** for a receiver: `ws://` to a name is mixed content everywhere, and Firefox refuses `ws://` to a LAN
+  address even with the permission.
+- Bench helper on `127.0.0.1`: **Firefox prompts too** ("Access other apps and services on this device"), not only
+  Chrome and Edge; plain `ws://127.0.0.1` and `http://127.0.0.1` from https are allowed after that prompt in all three
+  (no certificate needed). Loopback and local network are separate permissions, so a page that uses both asks twice.
+
 ## The security policy (D64, D70, D76, D80; policy E1, E2)
 
 - Already taken into the plan's rows and [../connections/policy.md](../connections/policy.md): the hub's probe for

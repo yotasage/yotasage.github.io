@@ -4,9 +4,9 @@ Part of the [Log hub plan](plan.md); the list was in [research-browser.md](resea
 whose sections Q1–Q9 say what was expected and why. Each measured item names its notes file; the kits are in
 `scripts/harness/log-hub/measure/` on the branch `log-hub`.
 
-**State 2026-12-14:** measured M1, M4, M8, M10, M15, M17, M18, M21; M2, M3, M5, M6 measured, their points left
+**State 2026-12-14:** measured M1, M4, M8, M10, M11, M12 (Safari left), M15, M17, M18, M21; M2, M3, M5, M6 measured, their points left
 answered in [notes-M3.md](notes-M3.md) except what needs memory pressure (the cause of Edge's busy-PC discards, likely
-an urgent discard; discards by Memory Saver after hours); partly M16; not started M11, M12 (need the live site or a tunnel), M19 (the PC must sleep), M20 (a PC with
+an urgent discard; discards by Memory Saver after hours); partly M16; not started M19 (the PC must sleep), M20 (a PC with
 Smart App Control).
 
 **Edge and the owner's account.** A new Edge profile signs in to the Windows user's Microsoft account by itself and
@@ -101,7 +101,17 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
   Left: a visible toast, Focus Assist on, Safari.
 - **M11** `wss://` from the live site to `127.0.0.1`, `localhost`, a LAN IP, a name at a LAN IP, a tunnel name, a Tailscale
   name, in Chrome 147+ and Firefox 149+: prompt or failure; does the bench's fetch to the helper prompt?
+  **Measured 2026-12-14**, see [notes-M11.md](notes-M11.md) (headed Chrome 158, Edge 159, Firefox 162; pages on
+  example.com and the live site, same results, no policy bypassed): all three prompt at their defaults for `wss://`
+  to loopback and to every local address, **also for names that resolve to one** (nip.io to the LAN address, the
+  Tailscale MagicDNS name, `tailscale serve`: 100.64.0.0/10 counts as local network); a Cloudflare quick tunnel
+  connects with no prompt, also with the permission denied. Loopback and local network are separate permissions. The
+  bench's `fetch()` to `127.0.0.1` (http or https) prompts in all three. The TCP connection is made before the answer,
+  nothing more. Left: Safari, Funnel and named tunnels (expected as the quick tunnel), how long an answer lasts.
 - **M12** `ws://127.0.0.1` and `ws://localhost` from https in Chrome, Edge, Firefox, Safari (untested if no Apple device).
+  **Measured 2026-12-14** (notes-M11.md): not mixed content in any of the three, but the loopback prompt as for
+  `wss://`; connects once allowed. `ws://` to a name is refused as mixed content in all three; to a LAN or Tailscale IP
+  literal Chrome and Edge prompt, Firefox refuses it even with the permission granted. Left: Safari (no Apple device).
 - **M15** `persist()` and `estimate()` in a fresh Edge and Chrome profile with and without notification permission, and in
   guest and private windows.
   **Measured 2026-12-14** ([notes-M10.md](notes-M10.md)): Chromium's `persist()` is `false` in a fresh profile and
