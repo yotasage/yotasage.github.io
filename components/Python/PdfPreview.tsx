@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { loadPdfjs, openPdf, renderPage } from '../../lib/pdf/pdfjs';
 import { useI18n } from '../../lib/ui/i18n';
+import { mainSiteHref } from '../../lib/ui/standalone';
 import plotStyles from '../../styles/PythonPlots.module.css';
 
 const PYTHON_PDF_WORKER_SRC = '/python/pdf-worker.js';
@@ -167,7 +168,7 @@ export default function PdfPreview({ bytes, path, onDownload }: PdfPreviewProps)
           )}
           {/* Plain hard <a> link exits COOP/COEP cleanly into /pdf/main */}
           <a
-            href="/pdf/main"
+            href={mainSiteHref('/pdf/main')}
             className={plotStyles.toolBtn}
             data-testid="python-pdf-tools-link"
           >

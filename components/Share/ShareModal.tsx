@@ -23,6 +23,7 @@ import {
 } from '../../lib/share';
 import { useI18n } from '../../lib/ui/i18n';
 import { useShareModal } from '../../lib/ui/shareModal';
+import { mainSiteHref } from '../../lib/ui/standalone';
 import styles from '../../styles/ShareModal.module.css';
 import PillTabs, { type PillTabItem } from '../UI/PillTabs';
 
@@ -566,7 +567,7 @@ export default function ShareModal() {
   const showStateToggle = !target.isHome && target.hasPageState;
   const showContextBar = showScopeToggle || target.hasDifferentHost || showStateToggle;
 
-  const qrGenHref = `/qrcode/main?url=${encodeURIComponent(target.url)}`;
+  const qrGenHref = mainSiteHref(`/qrcode/main?url=${encodeURIComponent(target.url)}`);
   const hardExit = pathname.startsWith('/python');
 
   return (
