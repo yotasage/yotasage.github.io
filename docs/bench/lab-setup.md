@@ -8,8 +8,8 @@ measured unless marked otherwise; vendor documentation is in [research-rs.md](re
 
 | Instrument | Kind | Connected | Notes |
 | --- | --- | --- | --- |
-| R&S HMC8012 ×2 | 5¾-digit DMM | LAN, Netgear GS108T switch | Measured 2026-12-11, see below |
-| R&S HMC8042 | 2-channel power supply | not yet | Same family as the HMC8012 |
+| R&S HMC8012 ×2 | 5¾-digit DMM | LAN, Netgear GS108T switch (2026-12-11); USB VCP through a 4-port hub (2026-12-14) | Measured 2026-12-11 and 2026-12-14, see below |
+| R&S HMC8042 ×2 | 2-channel power supply, 32 V / 5 A / 50 W per channel | USB VCP through the same hub (2026-12-14) | Measured 2026-12-14: [hmc8042.md](hmc8042.md) |
 | R&S ZNB8 | VNA | not yet | |
 | R&S SMB100A | RF signal generator | not yet | |
 | R&S HMF2525 | function/arbitrary generator | not yet | The rear interface module decides LAN/USB/GPIB |
@@ -192,6 +192,62 @@ delete (BT8.CSV) made the stick stuck on both meters. A front-panel power cycle,
 access work again (A0 141 046, A2 126 866, B0 140 074, B2 125 846 rows; BT6–BT8 gone, BT5 left from before). The
 morning's settings were set again afterwards and verified (25 of 25 on both meters).
 
+## Four instruments on one USB hub (2026-12-14)
+
+On the owner's PC **NTNU09667** (Windows 11 Education, Intel USB 3.10 xHCI), all four instruments were on one
+"Generic USB hub" (vendor 0x2148, product 0x7022, a USB 2.0 hub on root port HS03), each in USB VCP mode with
+Windows' inbox `usbser` driver:
+
+| COM | Hub port | Instrument | Serial | USB product | Firmware |
+| --- | --- | --- | --- | --- | --- |
+| COM9 | 4 | HMC8012 | 029645241 (stick B on 2026-12-11) | 0x00FF | 01.207 |
+| COM12 | 2 | HMC8012 | 029970603 (stick A) | 0x00FF | 01.207 |
+| COM10 | 1 | HMC8042 | 029979945 | 0x0135 | 01.303 |
+| COM11 | 3 | HMC8042 | 029979958 | 0x0135 | 01.303 |
+
+COM numbers are per computer and per USB socket: on the laptop of 2026-12-11 029645241 was COM9 too, and COM11 is
+the owner's Pico 2 in the serial monitor's docs (docs/serial-monitor/test-files.md) on another machine. The tool
+identifies an instrument by `*IDN?`, never by its COM name. Measured by `probe/hub.ps1` (results
+`2026-12-14-hub.txt`):
+
+- **The hub costs nothing.** Polling each instrument alone and all four at once gave the same: HMC8012 `FETC?`
+  346–356/s (median 2.1 ms, p99 24–26 ms, max 36–39 ms), HMC8042 `MEAS:VOLT?` 418–430/s (median 2.0–2.1 ms, p99
+  9–11 ms, max 85–102 ms), no missed reply.
+- **Both meters streaming every reading** (`DATA:STREAM 1` at FAST): 1 000–1 040 values in 5 s each (200–208/s),
+  also while both supplies were polled at full rate, which kept their 413–418/s. The only malformed value was the
+  one cut off by `DATA:STREAM 0` (its rest came after, in the drained tail).
+- **Screenshots at once:** four PNGs at once took 0.89–1.0 s each, four BMPs (4 × 269 kB) 1.68–1.82 s each, the
+  same as one alone. The instruments' time to draw the picture, not the bus, sets it.
+- **One program per port:** a second open of an open COM port is refused by Windows ("access denied"). The bench
+  tool, the serial monitor or a vendor program cannot share an instrument; whichever opens it first holds it.
+- **Web Serial cannot tell two identical instruments apart:** `getInfo()` gives only the vendor and product
+  (docs/serial-monitor/research-platform.md), so the two HMC8012s (0x0AAD/0x00FF) and the two HMC8042s
+  (0x0AAD/0x0135) look alike. The tool asks `*IDN?` after opening a port and keys everything on the serial. Their
+  USB serial numbers (`VCP<serial>`) mean the browser keeps the grants across reloads (same document).
+
+**Clocks on 2026-12-14 20:00** (tick-over of `SYST:TIME?`, ±4 ms): 029645241 **+15.716 s**, 029970603 **−6.116 s**,
+HMC8042 029979945 −7.642 s, 029979958 −8.995 s, all against the PC's Windows-synced clock. The two meters had been
+set to within 0.02 s of the laptop on 2026-12-11 15:19; if nobody set them since, that is +57 and −22 ppm over 3.2
+days (the owner may know whether they were set or power-cycled since). Re-measure before comparing two instruments'
+timestamps. The HMC8042s' `SYST:TIME?`/`SYST:DATE?` work although their manual does not list them.
+
+**Clocks set on 2026-12-14 20:43:47** (owner's request, `probe/set-clocks.ps1`: none was logging; `SYST:DATE`, then
+`SYST:TIME` sent to all four 2 ms before a whole PC second): after, 029645241 +0.000 s, 029979945 −0.003 s,
+029979958 +0.003 s, 029970603 +0.004 s. **Drift rates** from the offsets at 20:00 and 20:43 (±4 ms each, so about
+±2 ppm): 029645241 **+76 ppm** (+6.6 s a day; it had gained 15.7 s since 2026-12-11, about +57 ppm, so it was
+probably not set in between), 029970603 **−25 ppm**, HMC8042 029979945 −33 ppm, 029979958 −14 ppm (−44 ppm over
+8 minutes between the pair runs, ±17 ppm). The two meters drift apart by about 100 ppm, 9 s a day: timestamps of two
+instruments drift seconds apart within a day of setting the clocks. The INL & DNL clock fit gave −2.04 ppm between
+the owner's A3/B3 logs; why that differs so much from these rates is open (temperature, or how those logs were made).
+
+**What was changed and put back:** each HMC8042's whole state was read first (`results/2026-12-14-backup/`, and a
+backup in each test's own record), every test ended with master off and every setting written back, and the state
+read again: every setting matched the backup after each test (the first dry run hit a restore bug, found by that
+check and put right at once with `probe/hmc8042-restore.ps1`). The master outputs were off before and after. The
+meters only had their ADC rate set to FAST and back to SLOW for the stream test; their 25 settings matched before
+and after. Left behind: the test logs on the HMC8042s' sticks (hmc8042.md, "Logging and files"), the logging menu
+open on 029979958's screen (MENU OFF closes it) and the supplies' front-panel statistics.
+
 ## The owner's settings (to put back after any test)
 
 Both meters, as the owner uses them (snapshot 2026-12-11 15:27, set again and verified after every test since):
@@ -201,6 +257,22 @@ DC V, **40 V manual range**, **null on** with the meter's own offset (**02997060
 logging off with the next log set to the stick, CSV, unlimited, count 1, time 1, interval 0, log file
 **`A0006.CSV`** (029970603) / **`B0005.CSV`** (029645241), `*ESE`/`*SRE` 0. Set and check all 25 with
 `scripts/harness/bench/probe/owner-settings.ps1` (no `CONF`, no file commands).
+
+## State at the end of 2026-12-14
+
+- **Late 2026-12-14:** the clocks of all four set from the PC at 20:43:47 (above). The streaming checks froze
+  029979958's USB interface (no stick, hmc8042.md rule 12); the owner power-cycled both supplies, 029979958 came
+  back with an older saved state (rule 13) and was put back from its backup and checked; 029979945 matched its backup.
+  Both supplies: master off, the owner's set values and armed channels. A stick log of 029979945 with its outputs
+  off recorded about 12.5 V on both channels' terminals (rule 14): asked the owner whether the DUT feeds them.
+
+- All four instruments on USB VCP through the hub on NTNU09667 (table above), not logging, local control, master
+  outputs off, every setting as found. A stick in each HMC8042: 029979958's holds the files of
+  HMC8012 029645241's stick B (B0–B3, BT5, …), so it is stick B or a copy; whether the meters have sticks was not
+  checked. The 560 Ω tests (supply 029979958 CH1, meter 029970603) ended at about 20:38; the owner then
+  connected the DUT again, and from then on the instruments are not to be changed (owner, 2026-12-14). The meters still have the owner's settings (null 4.410E-04 V on
+  029645241, 3.930E-04 V on 029970603, 40 V range, SLOW), with the next log files `B0008.CSV` (029645241) and
+  `A0005.CSV` (029970603).
 
 ## State at the end of 2026-12-11
 

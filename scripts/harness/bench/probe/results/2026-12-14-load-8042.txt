@@ -1,0 +1,22 @@
+HMC8042 load test over vcp (COM10), Rohde&Schwarz,HMC8042,029979945,HW42000000,SW01.303, started 2026-12-14T20:01:02.4912381+01:00
+  set 0 V: 615 readings; U mean 6,17886E-05, sd 0,000241, 2 distinct: 0.000E+00 x577, 1.000E-03 x38; I mean 0, sd 0, 1 distinct: 0.0000E+00 x615; P 0.00E+00; ISUM1:COND 1
+  set 1 V: 660 readings; U mean 1, sd 0, 1 distinct: 1.000E+00 x660; I mean 0, sd 0, 1 distinct: 0.0000E+00 x660; P 0.00E+00; ISUM1:COND 1
+  set 2 V: 676 readings; U mean 2, sd 0, 1 distinct: 2.000E+00 x676; I mean 0, sd 0, 1 distinct: 0.0000E+00 x676; P 0.00E+00; ISUM1:COND 1
+  set 5 V: 663 readings; U mean 5, sd 0, 1 distinct: 5.000E+00 x663; I mean 0, sd 0, 1 distinct: 0.0000E+00 x663; P 0.00E+00; ISUM1:COND 1
+  set 10 V: 648 readings; U mean 10, sd 0, 1 distinct: 1.0000E+01 x648; I mean 0, sd 0, 1 distinct: 0.0000E+00 x648; P 0.00E+00; ISUM1:COND 1
+  set 20 V: 646 readings; U mean 20, sd 0, 1 distinct: 2.0000E+01 x646; I mean 0, sd 0, 1 distinct: 0.0000E+00 x646; P 0.00E+00; ISUM1:COND 1
+  set 32 V: 642 readings; U mean 32, sd 0, 1 distinct: 3.2000E+01 x642; I mean 0, sd 0, 1 distinct: 0.0000E+00 x642; P 0.00E+00; ISUM1:COND 1
+  energy at 32 V: 0.000E+00 then 0.000E+00 Ws after 5 s
+  1 ms log, 2000 rows: U1 mean 31,9989, sd 0,0025, 2 distinct: 31.998 x1781, 32.006 x219; I1 mean 0, sd 0, 1 distinct: 0.0000 x2000
+  restored: every setting matches the backup
+﻿HMC8042 load test over vcp (COM11), Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303, started 2026-12-14T20:01:56.2092509+01:00
+  set 0 V: 502 readings; U mean 0, sd 0, 1 distinct: 0.000E+00 x502; I mean 0, sd 0, 1 distinct: 0.0000E+00 x502; P 0.00E+00; ISUM1:COND 1
+  set 1 V: 484 readings; U mean 1, sd 0, 1 distinct: 1.000E+00 x484; I mean 0, sd 0, 1 distinct: 0.0000E+00 x484; P 0.00E+00; ISUM1:COND 1
+  set 2 V: 475 readings; U mean 2,00007, sd 0,000255, 2 distinct: 2.000E+00 x442, 2.001E+00 x33; I mean 0, sd 0, 1 distinct: 0.0000E+00 x475; P 0.00E+00; ISUM1:COND 1
+  set 5 V: 522 readings; U mean 5, sd 0, 1 distinct: 5.000E+00 x522; I mean 0, sd 0, 1 distinct: 0.0000E+00 x522; P 0.00E+00; ISUM1:COND 1
+  set 10 V: 507 readings; U mean 10, sd 0, 1 distinct: 1.0000E+01 x507; I mean 0, sd 0, 1 distinct: 0.0000E+00 x507; P 0.00E+00; ISUM1:COND 1
+  set 20 V: 483 readings; U mean 20, sd 0, 1 distinct: 2.0000E+01 x483; I mean 0, sd 0, 1 distinct: 0.0000E+00 x483; P 0.00E+00; ISUM1:COND 1
+  set 32 V: 471 readings; U mean 32, sd 0, 1 distinct: 3.2000E+01 x471; I mean 0, sd 0, 1 distinct: 0.0000E+00 x471; P 0.00E+00; ISUM1:COND 1
+  energy at 32 V: 0.000E+00 then 0.000E+00 Ws after 5 s
+  1 ms log, 2000 rows: U1 mean 31,9989, sd 0,00248, 2 distinct: 31.998 x1785, 32.006 x215; I1 mean 0, sd 0, 1 distinct: 0.0000 x2000
+  restored: every setting matches the backup

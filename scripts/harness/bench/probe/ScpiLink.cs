@@ -30,7 +30,7 @@ public class ScpiLink : IDisposable
     {
         var l = new ScpiLink { Kind = "vcp" };
         l.sp = new SerialPort(name, 115200, Parity.None, 8, StopBits.One);
-        l.sp.DtrEnable = true; l.sp.RtsEnable = true; l.sp.ReadBufferSize = 1 << 20;
+        l.sp.DtrEnable = true; l.sp.RtsEnable = true; l.sp.ReadBufferSize = 1 << 20; l.sp.WriteTimeout = 5000; // an instrument that stops taking data must not hang the caller
         l.sp.Open(); l.sp.DiscardInBuffer();
         return l;
     }

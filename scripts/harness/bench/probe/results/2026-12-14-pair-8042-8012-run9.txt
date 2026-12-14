@@ -1,0 +1,38 @@
+﻿HMC8042 on COM11 CH1 through a resistor into the HMC8012 on COM12 (current input), started 2026-12-14T20:37:07.4834419+01:00
+  supply Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303; meter HAMEG,HMC8012,029970603,01.207
+  supply live at 5 V, meter still in DC V: supply U;I 5.000E+00;8.9000E-03
+  check: supply at 5 V reads U;I 5.000E+00;8.7000E-03; meter on range 'auto' reads 0,00873765536 A (CONF? "CURR,2.0000000E-02")
+
+== Current: supply readback against the meter (SLOW, 3 s per step after 1.5 s)
+  set    0 V: supply U 0,0000 V, supply I 0,0000 mA (sd 0,0000); meter I 0,00563 mA (sd 0,0653 uA); supply - meter -0,0056 mA; U/I(meter) 0,00 Ohm; meter range 2.00000000E-02
+  set  0,5 V: supply U 0,5000 V, supply I 0,9000 mA (sd 0,0000); meter I 0,87907 mA (sd 0,378 uA); supply - meter +0,0209 mA; U/I(meter) 568,79 Ohm; meter range 2.00000000E-02
+  set    1 V: supply U 1,0000 V, supply I 1,7430 mA (sd 0,0496); meter I 1,75287 mA (sd 0,105 uA); supply - meter -0,0099 mA; U/I(meter) 570,49 Ohm; meter range 2.00000000E-02
+  set    2 V: supply U 2,0000 V, supply I 3,5000 mA (sd 0,0000); meter I 3,49899 mA (sd 0,0768 uA); supply - meter +0,0010 mA; U/I(meter) 571,59 Ohm; meter range 2.00000000E-02
+  set    3 V: supply U 3,0000 V, supply I 5,2000 mA (sd 0,0000); meter I 5,24550 mA (sd 0,408 uA); supply - meter -0,0455 mA; U/I(meter) 571,92 Ohm; meter range 2.00000000E-02
+  set    5 V: supply U 5,0000 V, supply I 8,7000 mA (sd 0,0000); meter I 8,73768 mA (sd 0,159 uA); supply - meter -0,0377 mA; U/I(meter) 572,23 Ohm; meter range 2.00000000E-02
+  set    8 V: supply U 8,0000 V, supply I 13,9000 mA (sd 0,0000); meter I 13,97676 mA (sd 0,163 uA); supply - meter -0,0768 mA; U/I(meter) 572,38 Ohm; meter range 2.00000000E-02
+
+== Meter at FAST, streaming: rate, then output steps timed
+  meter current = 0,00563 mA + 1,74641 mA/V x U (from the steps above)
+  meter range set with CURR:DC:RANG MIN: 2.00000000E-02 A, auto 0
+  902 values in 4.5 s = 200,4/s (stream rate 201,4/s); before 3,4989 mA, after the step 13,9774 mA
+  step 2 -> 8 V: sent at 1020,9 ms; current crossed the middle 33 ms later; 10 % to 90 % in 9,9 ms
+  step 8 -> 2 V: sent at 2511,6 ms; current crossed the middle 75,7 ms later; 10 % to 90 % in 26,8 ms
+  stream noise at 2 V: mean 3,4988 mA, sd 1,85 uA, 51 distinct
+
+== EasyRamp 1 s at master on, seen by the meter
+  master on sent at 524 ms: 10 % after 39 ms, 50 % after 540 ms, 90 % after 952 ms (10-90 % 914 ms, a 1 s linear ramp gives 800)
+
+== EasyArb staircase 1-2-3-4-5 V, 0.1 s each, seen by the meter; the supply logs at 10 ms
+  stick before: "B0.CSV","BT5.CSV","B1.CSV","B0005.CSV","B3.CSV","B0003.CSV","B0006.CSV","B2.CSV","B0007.CSV","PT1.CSV","PT2.CSV","PT3.TXT","T2.CSV","T3.CSV","PT4.CSV","PT7.CSV","PT9.CSV","PT10.CSV","P203500.CSV","P203637.CSV"
+  log file: "P203757", EXT
+  meter (PC ms from capture start): 1->2 V at 749/1275/1756; 2->3 V at 846/1352/1846; 3->4 V at 947/1462/1946; 4->5 V at 1066/1552/2063
+  dwell between steps from the meter: mean 100,0 ms, min 76,9, max 119,1 (set 100 ms)
+  supply clock: -9034 ms against the PC
+  stick after: "B0.CSV","BT5.CSV","B1.CSV","B0005.CSV","B3.CSV","B0003.CSV","B0006.CSV","B2.CSV","B0007.CSV","PT1.CSV","PT2.CSV","PT3.TXT","T2.CSV","T3.CSV","PT4.CSV","PT7.CSV","PT9.CSV","PT10.CSV","P203500.CSV","P203637.CSV","P203757.CSV"
+  supply log, 400 rows, on the PC's clock by the offset: 1->2 V at 325/825/1315; 2->3 V at 425/925/1415; 3->4 V at 525/1025/1525; 4->5 V at 625/1125/1625
+  supply log minus meter, per step: mean -432,2 ms, sd 9,6, min -450,8, max -421,6 (12 steps)
+
+== Restore
+  supply restored: every setting matches the backup
+  meter restored: all 25 settings match

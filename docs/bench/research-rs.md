@@ -428,7 +428,8 @@ Strip the `#6<len>` header; the BMP then starts with `BM` [S7 s.2.9]. Via LAN th
 
 HMC8012: latest firmware and changes (login needed [S14]), `DATA:DATA?` framing. (`HCOPy:FORMat PNG` on 01.207: works, measured
 2026-12-11, lab-setup.md.) HMC8042: screenshot
-header, readback speed, `*RST` voltage/current. ZNB8: raw socket 5025, `*IDN?` string. SMB100A: `*IDN?`, HCOP block header.
+header and readback speed measured 2026-12-14 (hmc8042.md: a definite block of a 320×280 picture; readback updates
+every 0.2–1.7 s over SCPI, 3–4 ms in the logger); `*RST` voltage/current still unknown (not sent). ZNB8: raw socket 5025, `*IDN?` string. SMB100A: `*IDN?`, HCOP block header.
 HMF2525: which interface module is fitted, arbitrary value range and byte order.
 
 

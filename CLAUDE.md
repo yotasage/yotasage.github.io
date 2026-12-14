@@ -392,7 +392,7 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
 - [docs/bench/](docs/bench/plan.md): Lab bench plan (owner's request 2026-12-11; research and planning, no code yet):
   control, log and live screen views of bench instruments over a local helper (LAN), WebUSB and Web Serial.
   `plan.md` (index, decisions, open questions), `lab-setup.md` (the owner's instruments and network, measurements on
-  the two HMC8012s), `interfaces.md` (LAN, VXI-11, USB VCP and USB TMC compared), `hmc8012.md` (the meter's command set as measured, including the undocumented `DATA:STREAM`), `firmware.md`, `research-*.md`; probe scripts in
+  the two HMC8012s), `interfaces.md` (LAN, VXI-11, USB VCP and USB TMC compared), `hmc8012.md` (the meter's command set as measured, including the undocumented `DATA:STREAM`), `hmc8042.md` (the power supply's command set as measured over USB, 2026-12-14), `firmware.md`, `research-*.md`; probe scripts in
   `scripts/harness/bench/probe/` (with a local Web Serial/WebUSB test page in `browser/`).
 - [docs/log-hub/](docs/log-hub/plan.md): Log hub plan (owner's direction 2026-12-11; reviewed 2026-12-13): `plan.md`
   (index, decisions, open questions, steps), `proposals.md`, `protocol.md`, `reviews.md`, `engine-steps.md`, `remote-link.md`,

@@ -11,6 +11,7 @@ Q1). Owner's request 2026-12-11. **Status: research and planning; no tool code y
 | [plan.md](plan.md) | This index: goal, decisions, ground rules, how each instrument is reached, layers, phases, open questions, status |
 | [lab-setup.md](lab-setup.md) | The owner's instruments and network, and what was measured on the two HMC8012s (LAN and USB) |
 | [hmc8012.md](hmc8012.md) | The HMC8012's command set as measured over LAN and VCP: rules for a driver, timing, readings per second, every command, logging and files, `*RST` state, error codes |
+| [hmc8042.md](hmc8042.md) | The HMC8042's command set as measured over VCP: rules for a driver (state first, selected channel, `;:` compounds, stale readback, EasyRamp), timing, readback resolution and rate, limits, outputs and protections, logging to the stick |
 | [firmware.md](firmware.md) | HMC8012 firmware versions after 01.207 (change lists are behind an R&S login), what an update could change, what to re-test |
 | [interfaces.md](interfaces.md) | The HMC8012's interface modes (LAN raw socket, VXI-11, USB VCP, USB TMC) compared: setup, drivers, browser route, speed, pitfalls |
 | [research-browser.md](research-browser.md) | Every way an HTTPS page can reach an instrument: Web Serial, WebUSB, local helper, extension, Direct Sockets |
@@ -56,6 +57,11 @@ Probe scripts: [scripts/harness/bench/probe/](../../scripts/harness/bench/probe/
   reads and shows the RF state first.
 - **Read before write.** On connect, a driver reads the instrument's state and its error queue and shows them; it
   changes nothing until the visitor does. Hameg instruments get `SYST:LOC` when the session ends.
+- **Power supplies: state first, never a surprise output.** The owner leaves HMC8042 channels armed with master off;
+  the driver shows master, arming and set values on connect, changes EasyRamp only with master off, and treats the
+  first ~0.3 s of readback after master on as stale (hmc8042.md rules 1, 7, 8).
+- **Identify by `*IDN?`, not by port.** Identical instruments look alike to Web Serial (vendor and product only)
+  and COM numbers differ per computer; the serial in `*IDN?` names an instrument (lab-setup.md, the hub section).
 - **Live readings by streaming.** The HMC8012 sends every reading with the undocumented `DATA:STREAM 1` (200/s at
   FAST, any link); polling sees at most about 10/s. The multimeter driver streams for live views and logs.
 - **Gentle polling.** Poll at the instrument's own update rate, not faster (the HMC8012 at SLOW makes 5 readings/s);
@@ -85,7 +91,7 @@ listed in those files.
 | Instrument | Without a helper | Through the helper | Live screen |
 | --- | --- | --- | --- |
 | HMC8012 (×2) | USB VCP (Web Serial) or USB-TMC (WebUSB, needs a WinUSB driver swap) | LAN: raw socket 5025, VXI-11 (measured) | `HCOP:DATA?`, PNG ~8 kB, ~1 s per frame (measured) |
-| HMC8042 | USB VCP or USB-TMC, as the HMC8012 | LAN: raw socket 5025, VXI-11 | `HCOP:DATA?` |
+| HMC8042 (×2) | USB VCP (Web Serial; measured, inbox driver, product 0x0135) or USB-TMC | LAN: raw socket 5025, VXI-11 (expected) | `HCOP:DATA?`, PNG 5–8 kB, ~0.9 s (measured) |
 | ZNB8 | USB-TMC (WebUSB, driver swap) | LAN: VXI-11, HiSLIP 4880 (raw 5025 not documented) | screenshot to a file, read back with `MMEM:DATA?`; Remote Desktop |
 | SMB100A | USB-TMC (WebUSB, driver swap); RS-232 via USB adapter (Web Serial) | LAN: VXI-11, raw socket | screenshot to a file, read back; its own HTML5 "Web Control" (VNC) in a new tab |
 | HMF2525 | USB VCP or RS-232 (HO720), Web Serial | LAN with the HO732 module: raw socket, VXI-11 | `HCOP:DATA?` |
@@ -162,6 +168,10 @@ Smallest useful version first (docs/agent-workflow.md). B1 needs no helper, whic
 | HMC8012 over USB | VCP measured 2026-12-11: inbox driver, ~2 ms per query natively and through Web Serial in Edge. USB TMC/WebUSB not testable on the managed laptop (no driver without full admin rights) (interfaces.md) |
 | HMC8012 command campaign over LAN and VCP | done 2026-12-11 (hmc8012.md; results in `scripts/harness/bench/probe/results/`) |
 | `DATA:STREAM`, `FETC2?`, firmware research | done 2026-12-11 (hmc8012.md, firmware.md) |
+| Two HMC8042s over USB VCP: every command, outputs and protections with nothing connected, logging, screenshots | done 2026-12-14 (hmc8042.md) |
+| HMC8012 resistance on 560 Ω, the HMC8042 on 560 Ω (current readback, CC/CV, fuse, OPP) | done 2026-12-14 (hmc8012.md "Resistance on a known resistor", hmc8042.md) |
+| HMC8042 through an HMC8012 on 560 Ω: current readback against the meter, step timing, EasyRamp, EasyArb, log timestamps | done 2026-12-14 (hmc8042.md "Through an HMC8012 on 560 Ω", "Logging and files") |
+| Four instruments on one USB hub: latency, streaming, screenshots at once, clocks | done 2026-12-14 (lab-setup.md, "Four instruments on one USB hub"): the hub costs nothing |
 | Plan confirmed by the owner | waiting (Q1–Q8) |
 
 ## Where things stand (end of 2026-12-11) and how to go on
@@ -171,8 +181,10 @@ For a new session, on any computer: everything learnt is in this folder; nothing
 - **Done:** research (research-*.md, firmware.md); the two HMC8012s measured over LAN, USB VCP (natively and through
   Web Serial in Edge) and VXI-11, with every documented command and the undocumented `DATA:STREAM` (hmc8012.md,
   interfaces.md, lab-setup.md); probe scripts and their raw results in `scripts/harness/bench/probe/`.
-- **Not done:** USB TMC (the owner's managed laptop cannot bind a driver; interfaces.md); any other instrument; any
-  tool code. No branch exists for the tool yet.
+- **2026-12-14:** both HMC8042s measured over USB VCP ([hmc8042.md](hmc8042.md)), and all four instruments on one
+  USB hub (lab-setup.md); probe scripts `hmc8042-*.ps1`, `hmc8012-state.ps1`, `hub.ps1`.
+- **Not done:** USB TMC (the owner's managed laptop cannot bind a driver; interfaces.md); the HMC8042 above 20 mA
+  load and over LAN; any other instrument; any tool code. No branch exists for the tool yet.
 - **Next:** the owner answers Q1–Q8 above; then B1 is planned in steps by [docs/agent-workflow.md](../agent-workflow.md)
   (engine first: transport interface, session queue with the rules of hmc8012.md, Web Serial transport over
   `lib/serial/port.ts`, the simulated HMC8012 built from the replies in `probe/results/`, the multimeter driver with
