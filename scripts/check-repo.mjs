@@ -425,7 +425,9 @@ function checkRoutesAndMeta() {
     const hasMain = [...PAGE_EXTENSIONS].some((ext) => existsExactCase(join(toolDir, `main${ext}`), true));
     if (!hasMain) continue;
     const expectedHref = `/${entry.name}/main`;
-    if (!combinedCatalog.includes(`'${expectedHref}'`) && !combinedCatalog.includes(`"${expectedHref}"`)) {
+    // The Python playground's card links to its own origin (docs/python/move.md M5); /python/main here forwards there.
+    const linked = [expectedHref, `https://python.yotasage.com${expectedHref}`];
+    if (!linked.some((href) => combinedCatalog.includes(`'${href}'`) || combinedCatalog.includes(`"${href}"`))) {
       errors.push(`pages/${entry.name}/main.tsx is not linked ('${expectedHref}') from pages/index.tsx or lib/ui/toolCatalog.ts`);
     }
   }
