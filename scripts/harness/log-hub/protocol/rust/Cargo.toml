@@ -1,0 +1,16 @@
+[package]
+name = "loghub-m16"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+x25519-dalek = { version = "3", features = ["static_secrets"] }
+aes-gcm = "0.11"
+sha2 = "0.11"
+hmac = "0.13"
+serde_json = "1"
+hex = "0.4"
+
+[profile.release]
+opt-level = 3

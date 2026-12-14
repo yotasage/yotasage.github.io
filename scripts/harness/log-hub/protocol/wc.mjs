@@ -1,5 +1,7 @@
 // Runs the protocol.md handshake in Web Crypto inside real browsers against the published Noise vector.
 // Usage: node wc.mjs "<browser exe>" <chromium|firefox>
+// M16 (2026-12-14) added the throughput in a dedicated worker, Edge's --disable-sync --disable-features=msImplicitSignin
+// (harmless in Chrome) and removal of the temporary profile.
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -81,6 +83,35 @@ const pageJs = String.raw`
     const S32 = new Uint8Array(32).map((_, i) => i);
     ck('protocol.md resume key', hex(await sha(enc.encode('loghub-link/1 psk resume'), new Uint8Array([0]), S32)), 'cefe0ff661ca6192ad1b4603a46bff9ea0a4e35ec2bad747d2acc175db333ae5');
   } catch (err) { R.checks['token'] = 'ERROR ' + err.name + ': ' + err.message; }
+  // M16: every token row and both own transcripts of vectors.json (from gen-vectors.mjs), byte for byte
+  try {
+    const VJ = await (await fetch('/vectors.json')).json();
+    const enc = new TextEncoder();
+    let pass = 0, total = 0; const fails = [];
+    const eq = (name, got, want) => { total++; if (got === want) pass++; else fails.push(name); };
+    for (const t of VJ.tokens) eq('token ' + t.typed, hex(await sha(enc.encode('loghub-link/1 psk token'), new Uint8Array([0]), enc.encode(t.canonical))), t.key);
+    const pubOf = async (priv) => { const k = await S.importKey('pkcs8', cat(PKCS8, priv), { name: 'X25519' }, true, ['deriveBits']); const j = await S.exportKey('jwk', k); return new Uint8Array(await S.exportKey('raw', await S.importKey('jwk', { kty: 'OKP', crv: 'X25519', x: j.x }, { name: 'X25519' }, true, []))); };
+    for (const t of VJ.transcripts) {
+      const hdr = hx(t.header), psk = hx(t.psk), ie = hx(t.tab_e), re = hx(t.receiver_e);
+      const a = await Sym.make(hdr); await a.mixKeyAndHash(psk); const E = await pubOf(ie); await a.mixHash(E); await a.mixKey(E);
+      const m1 = cat(hdr, E, await a.enc(new Uint8Array(0)));
+      eq(t.name + ' msg1', hex(m1), t.msg1);
+      const b = await Sym.make(m1.slice(0, 16)); await b.mixKeyAndHash(psk); await b.mixHash(m1.slice(16, 48)); await b.mixKey(m1.slice(16, 48)); await b.dec(m1.slice(48));
+      const R = await pubOf(re); await b.mixHash(R); await b.mixKey(R); await b.mixKey(await dh(re, m1.slice(16, 48)));
+      const m2 = cat(R, await b.enc(new Uint8Array(0)));
+      eq(t.name + ' msg2', hex(m2), t.msg2);
+      await a.mixHash(R); await a.mixKey(R); await a.mixKey(await dh(ie, R)); await a.dec(m2.slice(32));
+      eq(t.name + ' hash', hex(a.h), t.handshake_hash);
+      const [k1, k2] = await hkdf(a.ck, new Uint8Array(0), 2);
+      eq(t.name + ' keys', hex(k1) + hex(k2), t.key_tab_to_receiver + t.key_receiver_to_tab);
+      for (const [k, msgs] of [[k1, t.tab_to_receiver], [k2, t.receiver_to_tab]]) for (const m of msgs) {
+        eq(t.name + ' seal ' + m.n, hex(await seal(k, m.n, new Uint8Array(0), hx(m.pt))), m.ct);
+        eq(t.name + ' open ' + m.n, hex(await open(k, m.n, new Uint8Array(0), hx(m.ct))), m.pt);
+      }
+    }
+    for (const u of VJ.x25519_low_order) { total++; try { await dh(hx(VJ.transcripts[0].receiver_e), hx(u)); fails.push('low-order accepted ' + u.slice(0, 8)); } catch { pass++; } }
+    R.checks['vectors.json (tokens, transcripts, 14 low-order points)'] = pass + '/' + total + (fails.length ? ' FAIL ' + fails.join('; ') : ' PASS');
+  } catch (err) { R.checks['vectors.json'] = 'ERROR ' + err.name + ': ' + err.message; }
   // low-order points: what does deriveBits do?
   const low = { 'u = 0': '00'.repeat(32), 'u = 1': '01' + '00'.repeat(31), 'order 8 (e0eb7a...)': 'e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800' };
   for (const [name, u] of Object.entries(low)) {
@@ -99,7 +130,39 @@ const pageJs = String.raw`
     while (performance.now() - t0 < 500) { await S.encrypt({ name: 'AES-GCM', iv: nonce(n++) }, key, buf); }
     R.checks['AES-GCM 32 KiB messages (key imported once)'] = Math.round(n * 32768 / ((performance.now() - t0) / 1000) / 1e6) + ' MB/s';
   } catch (err) { R.checks['throughput'] = 'ERROR ' + err.name; }
+  // throughput in a dedicated worker (M16): 5 runs of 2 s each, sealing and opening 32 KiB messages
+  try {
+    const w = new Worker('/w.js');
+    R.worker = await new Promise((res, rej) => { w.onmessage = (e) => res(e.data); w.onerror = (e) => rej(new Error(e.message)); setTimeout(() => rej(new Error('worker timeout')), 60000); });
+    w.terminate();
+  } catch (err) { R.worker = 'ERROR ' + err.name + ': ' + err.message; }
   await fetch('/report', { method: 'POST', body: JSON.stringify(R) });
+})();
+`;
+
+const workerJs = String.raw`
+(async function () {
+  const S = crypto.subtle, SIZE = 32768, RUNS = 5, SECONDS = 2;
+  const nonce = (n) => { const b = new Uint8Array(12); new DataView(b.buffer).setBigUint64(4, BigInt(n)); return b; };
+  const key = await S.importKey('raw', new Uint8Array(32).map((_, i) => i), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  const pt = new Uint8Array(SIZE); crypto.getRandomValues(pt);
+  const ct0 = new Uint8Array(await S.encrypt({ name: 'AES-GCM', iv: nonce(0) }, key, pt));
+  const out = { inWorker: typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope, message: SIZE, seconds: SECONDS };
+  for (const op of ['seal', 'open']) {
+    const rs = [];
+    for (let r = 0; r < RUNS; r++) {
+      let n = 0; const t0 = performance.now(); let dt = 0;
+      do {
+        if (op === 'seal') await S.encrypt({ name: 'AES-GCM', iv: nonce(n) }, key, pt);
+        else await S.decrypt({ name: 'AES-GCM', iv: nonce(0) }, key, ct0);
+        n++; dt = performance.now() - t0;
+      } while (dt < SECONDS * 1000);
+      rs.push(Math.round(n * SIZE / (dt / 1000) / 1e5) / 10);
+    }
+    const sorted = rs.slice().sort((a, b) => a - b);
+    out[op] = { mb_s: rs, median_mb_s: sorted[RUNS >> 1] };
+  }
+  postMessage(out);
 })();
 `;
 
@@ -107,6 +170,8 @@ let report = null;
 const srv = http.createServer((req, res) => {
   const u = req.url.split('?')[0];
   if (u === '/') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end('<!doctype html><meta charset="utf-8"><title>t</title><script src="/p.js"></script>'); }
+  if (u === '/vectors.json') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(fs.readFileSync(path.join(HERE, 'vectors.json'))); }
+  if (u === '/w.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(workerJs); }
   if (u === '/p.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(pageJs); }
   if (u === '/report') { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => { report = JSON.parse(b); res.writeHead(200); res.end('ok'); }); return; }
   res.writeHead(404); res.end();
@@ -116,13 +181,15 @@ const prof = path.join(HERE, 'prof-' + kind + '-' + Date.now());
 fs.mkdirSync(prof, { recursive: true });
 const url = `http://127.0.0.1:${PORT}/`;
 const args = kind === 'firefox' ? ['--headless', '--no-remote', '--profile', prof, url]
-  : ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${prof}`, url];
+  : ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-sync', '--disable-features=msImplicitSignin', `--user-data-dir=${prof}`, url];
 const child = spawn(exe, args, { stdio: 'ignore' });
 const t0 = Date.now();
-while (!report && Date.now() - t0 < 45000) await new Promise((r) => setTimeout(r, 200));
+while (!report && Date.now() - t0 < 120000) await new Promise((r) => setTimeout(r, 200));
 try { child.kill(); } catch {}
 await new Promise((r) => setTimeout(r, 1200));
 try { spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
-console.log(JSON.stringify(report || { error: 'no report within 45 s' }, null, 1));
+await new Promise((r) => setTimeout(r, 1500));
+try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch {}
+console.log(JSON.stringify(report || { error: 'no report within 120 s' }, null, 1));
 srv.close();
 setTimeout(() => process.exit(0), 500);
