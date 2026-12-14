@@ -4,20 +4,20 @@
 # No key or token for this repository is stored anywhere else: this workflow only reads the public site repository.
 #
 # When it runs:
-# - every hour: a check of a few seconds that builds only when the site's main branch has moved since the last deploy
-#   and the site's own Pages workflow has passed for that commit (so a broken main is not built every hour);
+# - once a day (03:23 UTC): a check of a few seconds that builds only when the site's main has moved since the last deploy
+#   and the site's own Pages workflow has passed for that commit (so a broken main is not built);
 # - on a push to this repository's main branch (a change to this workflow);
 # - with the "Run workflow" button (Actions tab), optionally from another branch or full commit SHA of the site.
 #
 # After each deploy, built-from.txt in this repository records the site commit it was built from. That commit is also
-# repository activity, which keeps GitHub from disabling the hourly schedule (public repositories lose their schedules
+# repository activity, which keeps GitHub from disabling the daily schedule (public repositories lose their schedules
 # after 60 days without activity; re-enable with Actions → this workflow → "Enable workflow").
 
 name: Build and deploy the playground
 
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "23 3 * * *"
   push:
     branches: ["main"]
     paths-ignore: ["built-from.txt", "README.md"]
@@ -92,7 +92,7 @@ jobs:
               "completed success") ;;
               "completed "*) build=false; why="the site's Pages workflow did not pass for this commit ($state)" ;;
               "unknown "*) echo "::warning::Could not read the site's workflow runs; building anyway" ;;
-              *) build=false; why="the site's Pages workflow has not finished for this commit (${state:-no run yet}); next hour" ;;
+              *) build=false; why="the site's Pages workflow has not finished for this commit (${state:-no run yet}); tried again tomorrow" ;;
             esac
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"

@@ -48,10 +48,10 @@ The files for `yotasage/python-playground` are kept here, in [python-playground-
   retention of 1 day. `deploy` uses `deploy-pages`; it is the only job with `pages: write` and `id-token: write`.
   `record` commits `built-from.txt` with the `GITHUB_TOKEN`, and pushes made with that token start no new runs. The
   action versions are the same as in `nextjs.yml`.
-- **When it builds.** Every hour at :23, a check of a few seconds. It builds only when the site's `main` has moved
+- **When it builds.** Once a day at 03:23 UTC (owner, 2026-12-14: daily, not hourly), a check of a few seconds. It builds only when the site's `main` has moved
   since `built-from.txt` and the site's own Pages workflow (`nextjs.yml`) has finished with success for that commit.
-  A broken `main` is therefore not built, and does not fail again every hour; a run that has not finished is tried
-  again the next hour. If the API cannot be read, the check warns and builds anyway. It also builds on a push to
+  A broken `main` is therefore not built; a run that has not finished is tried
+  again the next day. If the API cannot be read, the check warns and builds anyway. It also builds on a push to
   `python-playground`'s `main` (not for `built-from.txt` or the README), and with `workflow_dispatch` (`ref`: a
   branch or a full SHA; `force`).
 - **Fixed in the draft.**

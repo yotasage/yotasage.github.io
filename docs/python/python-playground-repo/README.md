@@ -20,19 +20,19 @@ the static export with `NEXT_PUBLIC_PYTHON_STANDALONE=1`, keeps only the playgro
 
 It runs:
 
-- **every hour** (at :23): it builds only if the site's `main` has a new commit and the site's own deploy of that
+- **once a day** (03:23 UTC): it builds only if the site's `main` has a new commit and the site's own deploy of that
   commit has passed. Otherwise the run ends after a few seconds;
 - **when this repository's `main` changes** (other than `built-from.txt` and this README);
 - **when you start it yourself**: Actions → "Build and deploy the playground" → Run workflow.
 
-Each deploy commits `built-from.txt`. These commits count as activity, which keeps the hourly run switched on.
+Each deploy commits `built-from.txt`. These commits count as activity, which keeps the daily run switched on.
 
 ## Building now, or from another branch
 
 Actions → "Build and deploy the playground" → **Run workflow**. Leave `ref` at `main`, or give another branch or a
 full commit SHA of the site repository. Tick **force** to build a commit that is already live again.
 
-## If the hourly run has stopped
+## If the daily run has stopped
 
 GitHub switches off scheduled workflows in public repositories after 60 days without activity. To switch it back
 on, go to Actions → "Build and deploy the playground" and click **Enable workflow**, then run it once.
