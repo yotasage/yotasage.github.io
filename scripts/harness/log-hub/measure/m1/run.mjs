@@ -353,6 +353,8 @@ async function long() {
       const t = await br.open(`${key}://local-state`, { bounds: g.inner }); await sleep(1500);
       const ls = JSON.parse(await br.ev(t, 'document.body.innerText')); await br.close(t).catch(() => {});
       g.tabStats = Object.fromEntries(Object.entries(ls.tab_stats ?? {}).filter(([k]) => /^discards_/.test(k)).map(([k, v]) => [k.slice(9), v?.value ?? v]));
+      // Edge also counts its discards of sleeping (frozen) tabs: edge.tab_stabs.discard_without_unfreeze_* (notes-M3.md, M2 b).
+      for (const [k, v] of Object.entries(ls.edge?.tab_stabs ?? {})) g.tabStats[`edge_${k}`] = v?.value ?? v;
       (out.tabStats ??= []).push({ notif: g.notif, ...g.tabStats });
       log(`notif${g.notif}: discards by reason (Local State tab_stats): ${JSON.stringify(g.tabStats)}`);
     } catch (e) { log(`notif${g.notif}: tab_stats not read (${e.message.slice(0, 80)})`); }

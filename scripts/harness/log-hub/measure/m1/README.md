@@ -4,7 +4,7 @@ Nothing here is Log hub code. Scratch pages and a driver for the plan's step-1 m
 hub in a dedicated worker, and the Web Lock `loghub-alive` (docs/log-hub/research-browser.md, "Measurements for step
 1"). Results: [docs/log-hub/notes-M1.md](../../../../../docs/log-hub/notes-M1.md) (M1, M4, M5's quick cases) and
 [notes-M2.md](../../../../../docs/log-hub/notes-M2.md) (the 20-minute runs M2, freezing M3, M5's freeze case, discards
-M6); the records of those runs are in `results/`.
+M6) and [notes-M3.md](../../../../../docs/log-hub/notes-M3.md) (the points those left); the records of those runs are in `results/`.
 
 Node built-ins only (Node 22 or later: the global `WebSocket`). Nothing to install, no site build. The kit's server
 listens on `127.0.0.1:8800`, the browsers' control ports are `127.0.0.1:8802` and `8803`.
@@ -28,7 +28,8 @@ node run.mjs long --browser ... [--minutes 20] [--rate 100] [--size 200] [--stat
 node summary.mjs <record of long> [trimmed.json]
 node freeze.mjs  edge|chrome [cdp|discards|look] [seconds]
 node discard.mjs edge|chrome [urgent|proactive] [notif] [nolock]
-node unload.mjs
+node unload.mjs [button|lru|discard|force] [nolock] [notif] [wait10]
+node settings.mjs edge|chrome [--local-state '{json}'] [--prefs '{json}'] [--flags "--a --b"] [--grep "re"]
 node burn.mjs <minutes> [threads]
 ```
 
@@ -76,7 +77,8 @@ Common options: `--out file.json` (the full record; default a file in the system
   and the driver prints the pinned tabs as the extension sees them). Chromium profiles get `internal_only_uis_enabled`
   in Local State, and at the end each Chromium browser's discard counters by reason are read from
   `edge://local-state` / `chrome://local-state` (`tab_stats.discards_urgent`, `_proactive`, `_external`, `_frozen`,
-  `_suggested`, `_expired`) into the record's `tabStats`, so a discard says which mechanism made it. `--waiters 1` adds, per browser, a hidden tab with
+  `_suggested`, `_expired`) into the record's `tabStats`, so a discard says which mechanism made it; Edge's own counts of
+  discarded or closed sleeping tabs (`edge.tab_stabs.*_without_unfreeze_*`) are added as `edge_*`. `--waiters 1` adds, per browser, a hidden tab with
   a pending request for the lock of the hidden hub that holds one (M5's freeze case); its row says whether it was
   granted the lock or frozen.
 - **summary.mjs** prints a `long` record per hub and minute (latency p50, p99, max; messages; the longest period of the
@@ -84,9 +86,18 @@ Common options: `--out file.json` (the full record; default a file in the system
 - **freeze.mjs**: two hidden hub tabs (with and without the lock), a source at 100 messages/s and a page waiting for
   the lock; the hubs are frozen by CDP `Page.setWebLifecycleState` (`cdp`: an emulation) or by a `[Freeze]` link of
   the discards page where it has one (`discards`; `look` prints what the rows offer), shown again and counted.
-- **unload.mjs**: Firefox's `about:unloads` button on a hidden hub tab that holds its lock. Firefox is started on
-  that page with `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` (BiDi may not navigate to it nor script it otherwise). It did
-  not unload the tab in three tries ("no unloadable tabs"): kept as the record of what was tried.
+- **unload.mjs**: M6 in Firefox, a hidden hub tab (holding its lock unless `nolock`; `notif` grants the permission by the
+  profile) unloaded while a second page waits for the lock. Firefox is started on `about:unloads` with
+  `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` (BiDi may not navigate to it nor script it otherwise), and TabUnloader's own list of
+  tabs with their weights is printed before and after. `button`: the page's button, which unloads nothing here (the page
+  lists the tabs it saw when it opened, before the hub). `lru`: `TabUnloader.unloadLeastRecentlyUsedTab(null)` called
+  in that page, the function behind the button and Firefox's low-memory path: it unloads the hub (notes-M3.md).
+  `discard` / `force`: `gBrowser.discardBrowser(tab[, true])` in the browser window's chrome scope. A tab unloaded so
+  loses its BiDi context; it is shown again by selecting it in the chrome scope.
+- **settings.mjs**: reads back what a throwaway Chromium profile took of the kit's settings: matching keys of
+  `local-state` and `prefs-internals`, the toggles and radio buttons of the performance settings page (Chrome:
+  `chrome://settings/performance`; Edge's settings page does not open over CDP), and matching `chrome://flags` entries.
+  With `--memory-saver 2`'s values it shows Memory Saver on at "Maximum" (notes-M3.md).
 
 `long` prints, per hub, whether the page reported `hidden` and what the browser says about its window
 (`minimized ...`), and repeats a minimise request that did not take. A 20-minute run needs about 25 minutes with
@@ -108,7 +119,10 @@ short runs: `long2-edge-nonotif-10min` (Edge at its defaults again, no notificat
 --waiters 1`), `m3-chrome-memory-saver` (`--memory-saver 2 --waiters 1`); the output of `freeze.mjs ... discards` for
 Edge and Chrome as text. Of the quiet-PC rerun (notes-M2.md, 2026-12-14): `long4-<browser>-quiet.trimmed.json` (20
 minutes at the defaults, CPU at 0-7 %), `long5-edge-*.trimmed.json` (the short Edge runs: lock in the worker, the keep
-list, pinned tabs, the CPU kept at 100 %).
+list, pinned tabs, the CPU kept at 100 %). Of notes-M3.md: `m3b-chrome-saver-max-20min` (Memory Saver at Maximum,
+20 minutes), `m5b-freeze-edge-chrome-x3.txt` (`freeze.mjs ... discards 90`, three runs each),
+`m5b-edge-sleep30-waiter-<n>` (the waiter under sleeping tabs at 30 s), `m2b-edge-sleep30-10min-<n>` (sleeping tabs
+at 30 s for 10 minutes, watching for their auto discard).
 
 ## Pages (`pages/`)
 
@@ -139,5 +153,7 @@ list, pinned tabs, the CPU kept at 100 %).
 - The first latencies of notes-M2.md were taken on a PC whose cores were busy; the quiet-PC rerun of 2026-12-14 has
   the latencies of an idle PC, and one Edge run with every core kept busy on purpose (`node burn.mjs <minutes>
   [threads]`, worker threads at normal priority, started beside `run.mjs`; the PC is slow meanwhile).
-- `--memory-saver` writes Chrome's Memory Saver state and a 1-minute timer to `Local State`; whether Chrome takes
-  them was not checked (nothing was discarded in 5 minutes). `--sleep` is checked: Edge froze hubs at 27 s.
+- `--memory-saver 2` writes Chrome's Memory Saver state and a 1-minute timer to `Local State`: Chrome takes the state
+  (on, "Maximum", read back by `settings.mjs`) but has no timer setting any more; nothing was frozen or discarded in
+  20 minutes. `--sleep` is checked: Edge froze hubs at 27 s.
+- `freeze.mjs` prints the row of the waiting page too (its reasons: a pending lock request shows as "holding Web Lock").

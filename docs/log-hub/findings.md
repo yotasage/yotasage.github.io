@@ -40,7 +40,14 @@ and on a quiet PC (2026-12-14), where Edge discarded nothing.
 - Hidden hubs on a quiet PC receive as fast as visible ones (0.1–0.4 ms p50, 55 ms at most). On a starved CPU the
   latency of a background hub grows to minutes while nothing is lost: show the hub's lag (newest stamp against the
   clock) rather than assume it is small.
-- With the permission a proactive discard is refused in Edge and Chrome; the lock alone does not refuse it.
+- With the permission a proactive discard is refused in Edge and Chrome; the lock alone does not refuse it. **An
+  urgent (memory-pressure) discard is refused by Edge with the permission but carried out by Chrome**, and Firefox's
+  tab unloader weighs neither lock nor permission (3 runs each, [notes-M3.md](notes-M3.md)): no setting the site can
+  ask for keeps a hub loaded everywhere, so a reloaded hub stays a case the buffer must cover (D10). Chrome's Memory
+  Saver, confirmed at "Maximum", left hubs alone for 20 minutes.
+- A source's pending request for `loghub-alive` counts as "holding Web Lock" on the discards pages of Edge and Chrome,
+  and Edge's sleeping tabs did not freeze such a tab (3 runs; notes-M3.md): waiting for the hub's lock also keeps a
+  hidden source from sleeping in Edge.
 
 ## Visible while on (D22)
 

@@ -4,8 +4,9 @@ Part of the [Log hub plan](plan.md); the list was in [research-browser.md](resea
 whose sections Q1–Q9 say what was expected and why. Each measured item names its notes file; the kits are in
 `scripts/harness/log-hub/measure/` on the branch `log-hub`.
 
-**State 2026-12-14:** measured M1, M4, M8, M10, M15, M17, M18, M21; M2 measured on a busy and a quiet PC, with the
-cause of Edge's discards left; measured on a busy PC, with points left, M3, M5, M6; partly M16; not started M11, M12 (need the live site or a tunnel), M19 (the PC must sleep), M20 (a PC with
+**State 2026-12-14:** measured M1, M4, M8, M10, M15, M17, M18, M21; M2, M3, M5, M6 measured, their points left
+answered in [notes-M3.md](notes-M3.md) except what needs memory pressure (the cause of Edge's busy-PC discards, likely
+an urgent discard; discards by Memory Saver after hours); partly M16; not started M11, M12 (need the live site or a tunnel), M19 (the PC must sleep), M20 (a PC with
 Smart App Control).
 
 **Edge and the owner's account.** A new Edge profile signs in to the Windows user's Microsoft account by itself and
@@ -43,14 +44,20 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
   900 s. At 100 % CPU made on purpose (Edge, 10 min) latency grew to 6 minutes with nothing lost and no discard: the
   busy-PC latencies were CPU starvation. With sleeping tabs at 30 s: a lock taken in the **worker** did not stop the
   freeze (3 runs of 3; on the page it does), pinning did not (4 of 4), Edge's "Always keep these sites active" list did
-  (2 of 2; it is the `sleeping_tabs` content setting). Left: which Edge mechanism discarded on the busy PC (not
-  repeated by CPU load; memory pressure untried; the kit now records discard reasons), and whether pinning or the list
-  stop a discard.
+  (2 of 2; it is the `sleeping_tabs` content setting). **Point (b), 2026-12-14** ([notes-M3.md](notes-M3.md)): Edge's
+  sleeping tabs at 30 s with their auto discard on (the default) let hubs sleep 9.6 minutes without a discard (3 runs,
+  every discard counter 0, Edge's own sleeping-tab discard counters too), and the busy-PC discards hit lock holders,
+  which never sleep: neither CPU load nor the auto discard explains them, which leaves Chromium's urgent discard under
+  memory pressure as the likely cause. Left: proving that on a PC short of memory (the owner's RAM was not filled), and
+  whether pinning or the keep-active list stop a discard.
 - **M3** Edge sleeping at 900 s, lock released: messages to the frozen hub queued or dropped? Same in Chrome Memory Saver.
   **Measured 2026-12-13** ([notes-M2.md](notes-M2.md)): frozen by Edge's sleeping tabs (set to 30 s) and by
   `[Freeze]` on the discards pages of Edge and Chrome, the messages queue and reach the hub's worker at the resume,
   none lost; the frozen tab's page receives them meanwhile. The lock or the permission alone stopped the sleeping-tab
-  freeze. Left: Chrome's Memory Saver acting by itself (its setting was not confirmed).
+  freeze. **2026-12-14** ([notes-M3.md](notes-M3.md)): Chrome's Memory Saver confirmed on at "Maximum" (read back from
+  Local State and `chrome://settings/performance`); in 20 minutes it froze and discarded nothing (six hubs, discard
+  counters 0, every message delivered). Chrome 158 has no timer setting or flag to make it act sooner; its discard is a
+  reload (M6). Left: a Memory Saver discard after hours or under memory pressure (not provoked).
 - **M4** Hub busy 30 s while a source posts: how many messages and bytes queue before loss, and how the memory grows?
   **Measured 2026-12-13** ([notes-M1.md](notes-M1.md)): a receiving thread busy for 30 s loses nothing and keeps the
   order, with 3,000 messages queued (100/s) and with 1,050,000 (no limit at a million). The cost is memory: about 2 kB
@@ -61,12 +68,22 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
   **Measured 2026-12-13** ([notes-M1.md](notes-M1.md)) for close, renderer kill and navigation in the three browsers,
   and an urgent discard in Edge and Chrome: the pending request is granted within 2 to 25 ms. `ifAvailable` returned
   `null` while the hub lived. The freeze case ([notes-M2.md](notes-M2.md)): a frozen holder keeps the lock, the
-  waiting request is not granted; a tab with a pending request was not frozen (Edge, one run).
+  waiting request is not granted; a tab with a pending request was not frozen (Edge, one run). **Repeated 2026-12-14**
+  ([notes-M3.md](notes-M3.md)): `[Freeze]` three times each in Edge and Chrome: the frozen holder kept the lock, the
+  waiter was never granted, every message reached the hubs (the worker's at the resume); Edge's sleeping tabs at 30 s
+  never froze the waiting tab (3 of 3) while its lock-free neighbour froze at 28 s; both browsers' discards pages list
+  a page with only a pending request as "holding Web Lock". Chrome freezes nothing by itself, so its answer rests on
+  that list.
 - **M6** Force a discard (`chrome://discards`, `edge://discards`) with the lock held; `document.wasDiscarded`.
   **Measured 2026-12-13** ([notes-M1.md](notes-M1.md), [notes-M2.md](notes-M2.md)): urgent and proactive discards
   release the lock; the reload has `wasDiscarded` true in Edge and Chrome, and Firefox 162 has no such property. With
-  the notification permission a proactive discard was refused in both; the lock did not refuse it. Left: Firefox
-  (`about:unloads` unloaded nothing), an urgent discard with the permission.
+  the notification permission a proactive discard was refused in both; the lock did not refuse it. **2026-12-14**
+  ([notes-M3.md](notes-M3.md)): Firefox's own tab unloader (`TabUnloader.unloadLeastRecentlyUsedTab`, called from the
+  privileged `about:unloads` over BiDi; the page's button unloaded nothing) unloaded a background hub holding the lock,
+  with and without the permission (3 runs each): neither counts in its weights, the waiter got the lock in 6–7 ms, the
+  reload is only a new load. Urgent discard with the permission: **Edge refused** it (3 of 3, "Origin is in user
+  blocklist"), **Chrome discarded** (3 of 3, lock released in 7–8 ms, `wasDiscarded` true). Left: discards by memory
+  pressure itself (not provoked).
 - **M8** Meta policy and workers. **Measured 2026-12-13** in headless Edge 159, Chrome 158 and Firefox 162 over
   `http://127.0.0.1` (reviews.md "Third round"; `scripts/harness/log-hub/csp/run.mjs`): the page and `blob:` workers are
   blocked, a worker from a URL is not; a meta policy added later narrows, and `blob:` workers started after it inherit
