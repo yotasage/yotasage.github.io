@@ -22,8 +22,8 @@ Branch `python-move`, worktree `E:\repos\yotasage-python-move`.
 | M2 | **Same paths as today at the root of the new origin**: `/python/main`, `/python/*`, `/pyodide/`, `/monaco/`, `/_next/` and the rest of the service worker's `ALLOWED_PREFIXES`. Every path in `lib/python/origin.ts` and `public/python/coi-sw.js` is absolute, so nothing in the runtime changes. `/` is a small page that sends the visitor on to `/python/main`. |
 | M3 | **One build switch, `NEXT_PUBLIC_PYTHON_STANDALONE=1`**, read in one module. Links from the playground to the rest of the site become absolute links to `https://yotasage.github.io`. The site already hard-navigates out of `/python/` (the `hardExit` branches, so the page leaves its COOP/COEP context), so the switch only puts the main site's origin in front of those hrefs, through one helper: the header's home pill (`components/UI/ToolHeader.tsx`), the footer (`components/SiteFooter.tsx`: References and Licenses; GitHub and Report an issue are absolute already), the command palette's `navigateTo` (`components/UI/CommandPalette.tsx`, every tool of `lib/ui/toolCatalog.ts`), "Open PDF tools" (`components/Python/PdfPreview.tsx`) and the 404 page's suggestions (`pages/404.tsx`). The Cite dialog's URL comes from `lib/citation.ts` and `SITE_ORIGIN`. The canonical URL and Open Graph URL (`SITE_ORIGIN` in `components/PageHead.tsx`) become `https://python.yotasage.com`. Without the switch, the site builds exactly as before. |
 | M4 | **The prune script** copies from `out/` only: `python/` (the page and its workers), `pyodide/`, `monaco/`, `fonts/`, `flags/`, `_next/`, `og/python.png`, `pdfjs/`, `favicon.ico`, `licenses.html` (the playground serves vendored files, so their licences are shown on its origin too), `404.html`, and a `robots.txt`; it writes `index.html` (M2). It fails the build if a file that `python/main.html`, `coi-sw.js` or `origin.ts` names is missing. |
-| M5 | **The old address is changed last**, after the owner has used the new one: `/python/main` on this site becomes a stub that unregisters the old service worker, offers the Scratchpad export and links on; the home card (`lib/ui/toolCatalog.ts`) links to `https://python.yotasage.com/python/main`. Data moves by export and import, never through a live bridge between the origins. |
-| M6 | **Settings and the Scratchpad start empty on the new origin** (theme, language, layout, files): the stub says so and how to carry files over. |
+| M5 | **The old address is changed last**, after the owner has used the new one: `/python/main` on this site becomes a hand-over page that unregisters the old service worker, says that the playground has moved and forwards to `https://python.yotasage.com/python/main` (keeping `?net=` and the hash), with a visible link for when it does not; the home card (`lib/ui/toolCatalog.ts`) links there. No export (owner, 2026-12-14), and never a live bridge between the origins. |
+| M6 | **Settings and files start empty on the new origin** (theme, language, layout, files, kept packages): the hand-over page says so. No export (owner, 2026-12-14). |
 
 ## Steps
 
@@ -32,8 +32,8 @@ Branch `python-move`, worktree `E:\repos\yotasage-python-move`.
 | PM0 | This plan; a local trial: the full export, pruned by hand to M4's list (106 MB of the 179 MB export), served alone by the harness (`node ui.mjs --no-build`, Edge). | The playground's UI checks pass there, apart from those that open other routes of the site. **Done 2026-12-13:** 105 of 107 passed in Edge; the two failures are the checks that leave by the home link (the trial's `/` sends the visitor back to the playground), which M3 changes. |
 | PM1 | The standalone switch (M3) and the prune script (M4) in this repository, with a check in `scripts/harness/python/`. | `npm run verify` passes; the harness's UI checks pass against the pruned output served alone; without the switch `out/` is byte-identical to before. **Done 2026-12-14:** `lib/ui/standalone.ts` (`mainSiteHref`, `SITE_ORIGIN`; citations and share links through `lib/citation.ts`), `scripts/python-standalone.mjs` (102.6 MB, 1,150 files; it also keeps `og/home.png` for `/licenses` and `/404`, and refuses an export built without the switch), `scripts/harness/python/standalone-check.mjs` (10 of 10) and `node ui.mjs --standalone` (Edge: 107 of 107, the home link answered by a stub page). The References link goes to the main site rather than copying `references.html`. Without the switch the export has the same 1,261 files and every page is the same apart from the build ID, the hashed asset names and the footer's content hash of the five routes whose sources changed: Next does not inline an unset `NEXT_PUBLIC_` variable, so the helper is in the bundle and reads `undefined` (false) at run time, and 139 of 707 chunks get new names; byte-identical is not reachable with the helper in the code. |
 | PM2 | The workflow in `yotasage/python-playground` (the owner approves the push), Pages source switched to GitHub Actions. | `https://python.yotasage.com/python/main` serves the playground over HTTPS, `http://` redirects to `https://`. **Done 2026-12-14:** with the owner's OK, `main` took in `python-move` (`1dd5ac5d`) and was pushed, the Pages source became GitHub Actions and the workflow went to `python-playground` (`502edda`, the placeholder and `CNAME` removed); the first run passed check, build, deploy and record. `node ui.mjs --standalone https://python.yotasage.com` (Edge) then passed 106 of 107: the request blocks of the examples and packages checks now let the host under test through (they had aborted every request to it); the one failure was the first check timing out on the very first load from the network, which passed in the three runs before. One run also saw a Monaco page error (`[createInstance] ... depends on UNKNOWN service ICodeLensCache`) in the plots checks, not seen in the three other runs nor locally; watch for it. |
-| PM3 | The owner uses the new address. | The owner says so. |
-| PM4 | M5: the stub, the home card, `CLAUDE.md`, `docs/python/` and the Log hub plan's D52 marked done. | `npm run verify` passes; the old address leads to the new one with the export offered. |
+| PM3 | The owner uses the new address. | The owner says so. **Done 2026-12-14:** the owner tested the playground at python.yotasage.com; everything works. |
+| PM4 | M5: the stub, the home card, `CLAUDE.md`, `docs/python/` and the Log hub plan's D52 marked done. | `npm run verify` passes; the old address leads to the new one (no export: owner, 2026-12-14). **Done 2026-12-14 on `python-move-2`** (the Log hub plan's D52 is left to that session): see "PM4: the old address" below. |
 
 ## PM2: the workflow (prepared 2026-12-14, not pushed)
 
@@ -80,6 +80,38 @@ The files for `yotasage/python-playground` are kept here, in [python-playground-
   2. Pushing the workflow and README to `python-playground`; the placeholder `index.html` and the `CNAME` file can go,
      since an Actions deploy does not use them.
   3. Switching that repository's Pages source to GitHub Actions. The custom domain and Enforce HTTPS stay.
+
+## PM4: the old address (2026-12-14)
+
+- **The page.** In the main site's build, `pages/python/main.tsx` renders `components/Python/PythonMoved.tsx`, with a
+  `noIndex` head, so the sitemap leaves it out. Under the switch it still renders the playground.
+- **What the page does.** It unregisters every service worker whose scope is `/python/` (the old `coi-sw.js`, which
+  may still be serving the page). Then it forwards with `location.replace` to
+  `https://python.yotasage.com/python/main`, keeping the query (`?net=`; the new origin asks again before any network
+  use) and the hash. It forwards at most 3 s after the page starts, even if unregistering hangs.
+- **What it says.** The playground has moved, and files and settings start empty there. A button leads to the same
+  address, also without JavaScript. Texts in EN and NB are in `lib/ui/i18n/python-move.ts`. No export (owner,
+  2026-12-14).
+- **Links to the new address.** The home card, the command palette and the 404 suggestions use
+  `https://python.yotasage.com/python/main` (`lib/ui/toolCatalog.ts`; `toolPath` strips the origin for
+  `findToolByPath`, the 404 slugs and search). `check-repo` accepts that link for `pages/python/main.tsx`.
+- **The standalone build's links are as in PM1.** `mainSiteHref` leaves `/python/*` local, so nothing on the new
+  origin leads back to the hand-over page, and the hand-over page links only to the new origin.
+- **What stays on the main site.**
+  - `/scratchpad/main` has its own storage (`yotasage-notepad-db`) and uses `/monaco/`.
+  - `pages/python/harness.tsx` stays for now: the engine checks (`check.mjs`) run on the main build's
+    `/python/harness`.
+  - The heavy files (`public/pyodide/` 48 MB, `public/python/`) and the playground's page chunk are still in the main
+    export. Removing them is not a one-line change (the site's workflow runs `next build` itself, and the engine
+    checks must move first), so it is BL507.
+  - W1's warning still names Scratchpad, which the new origin does not have: BL508.
+- **Checks.**
+  - `npm run handover` (new): 15 of 15 in Edge, Firefox and WebKit, 5 checks each. It checks the home card's link, the
+    page's text and noindex, the old service worker registered, then unregistered by the page, the forward with
+    `?net=off#keep` kept, the button without JavaScript, and no sideways scroll at 375 px.
+  - `npm run ui`, which now always builds and tests the standalone site: 107 of 107 in Edge.
+  - `npm run standalone`: 10 of 10.
+  - `npm run verify` passes.
 
 ## Open
 

@@ -236,6 +236,7 @@ import { en as pythonDisplayEn, nb as pythonDisplayNb } from './i18n/python-disp
 import { en as pythonExamplesEn, nb as pythonExamplesNb } from './i18n/python-examples';
 import { en as pythonFilesEn, nb as pythonFilesNb } from './i18n/python-files';
 import { en as pythonLayoutEn, nb as pythonLayoutNb } from './i18n/python-layout';
+import { en as pythonMoveEn, nb as pythonMoveNb } from './i18n/python-move';
 import { en as pythonPackagesEn, nb as pythonPackagesNb } from './i18n/python-packages';
 import { en as qrGenEn, nb as qrGenNb } from './i18n/qrGen';
 import { en as qrReadEn, nb as qrReadNb } from './i18n/qrRead';
@@ -455,6 +456,7 @@ export const en = {
   ...pythonDisplayEn,
   ...pythonFilesEn,
   ...pythonLayoutEn,
+  ...pythonMoveEn,
   ...pythonPackagesEn,
   ...viewersEn,
   ...toolExamples1En,
@@ -647,6 +649,7 @@ export const nb: Record<TranslationKey, string> = {
   ...pythonDisplayNb,
   ...pythonFilesNb,
   ...pythonLayoutNb,
+  ...pythonMoveNb,
   ...pythonPackagesNb,
   ...viewersNb,
   ...toolExamples1Nb,
