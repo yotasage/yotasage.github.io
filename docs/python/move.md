@@ -35,6 +35,52 @@ Branch `python-move`, worktree `E:\repos\yotasage-python-move`.
 | PM3 | The owner uses the new address. | The owner says so. |
 | PM4 | M5: the stub, the home card, `CLAUDE.md`, `docs/python/` and the Log hub plan's D52 marked done. | `npm run verify` passes; the old address leads to the new one with the export offered. |
 
+## PM2: the workflow (prepared 2026-12-14, not pushed)
+
+The files for `yotasage/python-playground` are kept here, in [python-playground-repo/](python-playground-repo/):
+[.github/workflows/deploy.yml](python-playground-repo/.github/workflows/deploy.yml) and
+[README.md](python-playground-repo/README.md). Copy them to that repository's root when the owner approves.
+
+- **Jobs.** `check` resolves the site commit with `git ls-remote`, which needs no token because the repository is
+  public. `build` checks out the site at that commit with `fetch-depth: 0`, runs Node 22 and `npm ci`, the same checks
+  as `nextjs.yml` (typecheck, tests, `check:repo`), then `NEXT_PUBLIC_PYTHON_STANDALONE=1 node
+  scripts/build-export.mjs` and `node scripts/python-standalone.mjs out out-python`, and uploads the artifact with a
+  retention of 1 day. `deploy` uses `deploy-pages`; it is the only job with `pages: write` and `id-token: write`.
+  `record` commits `built-from.txt` with the `GITHUB_TOKEN`, and pushes made with that token start no new runs. The
+  action versions are the same as in `nextjs.yml`.
+- **When it builds.** Every hour at :23, a check of a few seconds. It builds only when the site's `main` has moved
+  since `built-from.txt` and the site's own Pages workflow (`nextjs.yml`) has finished with success for that commit.
+  A broken `main` is therefore not built, and does not fail again every hour; a run that has not finished is tried
+  again the next hour. If the API cannot be read, the check warns and builds anyway. It also builds on a push to
+  `python-playground`'s `main` (not for `built-from.txt` or the README), and with `workflow_dispatch` (`ref`: a
+  branch or a full SHA; `force`).
+- **Fixed in the draft.**
+  - A shallow checkout would have given wrong footer dates, commits and citations, because
+    `generate-page-meta.mjs` reads `git log` for each route; the checkout now has `fetch-depth: 0`.
+  - The checks did not run before the build; they now do, as in `nextjs.yml`.
+  - The output folder was `dist/`, which `next build`'s `tsc` would read if the folder were left behind; it is now
+    `out-python/`, which tsconfig excludes.
+  - The scheduled build now waits for the site's own deploy to pass.
+  - Tags are not resolved (an annotated tag's `ls-remote` SHA is not a commit).
+  - `NEXT_TELEMETRY_DISABLED=1`.
+- **Checked locally.**
+  - The YAML parses with the jobs, needs and permissions above.
+  - The check step's script was run with `schedule` (new commit: builds after the gate; same commit: skips), `push`
+    (rebuilds), and `workflow_dispatch` with an unknown branch (fails with an error).
+  - The build steps ran on Node 22 in the worktree, except `npm ci`, which would replace the worktree's
+    `node_modules`; the site's own CI runs `npm ci` on Node 22 with the same lockfile.
+- **Facts behind it** (from GitHub's docs, 2026-12-14):
+  - Standard runners are free in public repositories.
+  - Pages' limit of 10 builds an hour does not apply to Actions workflows.
+  - Schedules in public repositories are switched off after 60 days without activity; the commits to
+    `built-from.txt` count as activity.
+  - Free-plan artifact storage is 500 MB, hence the 1-day retention.
+- **Going live needs the owner's OK for each of these:**
+  1. PM1 on the site's `main`, pushed; or push `python-move` and dispatch with `ref=python-move`.
+  2. Pushing the workflow and README to `python-playground`; the placeholder `index.html` and the `CNAME` file can go,
+     since an Actions deploy does not use them.
+  3. Switching that repository's Pages source to GitHub Actions. The custom domain and Enforce HTTPS stay.
+
 ## Open
 
 - T5 (the serial monitor's Python devices in a frame from the new origin) follows the reviewers' list in reviews.md;

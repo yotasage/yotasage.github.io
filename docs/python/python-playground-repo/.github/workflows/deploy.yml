@@ -1,0 +1,173 @@
+# Builds the Python playground from the public repository yotasage/yotasage.github.io and publishes it at
+# https://python.yotasage.com (plan: docs/python/move.md in that repository, decisions M1–M4; this file's source copy
+# is docs/python/python-playground-repo/.github/workflows/deploy.yml there).
+# No key or token for this repository is stored anywhere else: this workflow only reads the public site repository.
+#
+# When it runs:
+# - every hour: a check of a few seconds that builds only when the site's main branch has moved since the last deploy
+#   and the site's own Pages workflow has passed for that commit (so a broken main is not built every hour);
+# - on a push to this repository's main branch (a change to this workflow);
+# - with the "Run workflow" button (Actions tab), optionally from another branch or full commit SHA of the site.
+#
+# After each deploy, built-from.txt in this repository records the site commit it was built from. That commit is also
+# repository activity, which keeps GitHub from disabling the hourly schedule (public repositories lose their schedules
+# after 60 days without activity; re-enable with Actions → this workflow → "Enable workflow").
+
+name: Build and deploy the playground
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  push:
+    branches: ["main"]
+    paths-ignore: ["built-from.txt", "README.md"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch of yotasage/yotasage.github.io to build, or a full 40-character commit SHA"
+        required: false
+        default: "main"
+      force:
+        description: "Build even if that commit is already deployed"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer run waits rather than cancelling one in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  SITE_REPO: yotasage/yotasage.github.io
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+      build: ${{ steps.resolve.outputs.build }}
+    steps:
+      - name: Read built-from.txt
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: built-from.txt
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Resolve the site commit and compare
+        id: resolve
+        env:
+          REF: ${{ inputs.ref || 'main' }}
+          FORCE: ${{ inputs.force || 'false' }}
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$REF" =~ ^[0-9a-f]{40}$ ]]; then
+            sha="$REF"
+          else
+            sha=$(git ls-remote "https://github.com/${SITE_REPO}.git" "refs/heads/$REF" | head -n1 | cut -f1)
+          fi
+          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Could not resolve the branch '$REF' in ${SITE_REPO}"
+            exit 1
+          fi
+          deployed=$(head -n1 built-from.txt 2>/dev/null | tr -d '[:space:]' || true)
+          build=true
+          if [[ "$sha" == "$deployed" ]]; then why="rebuild of the deployed commit ($EVENT)"; else why="not deployed yet"; fi
+          if [[ "$sha" == "$deployed" && ( "$EVENT" == "schedule" || ( "$EVENT" == "workflow_dispatch" && "$FORCE" != "true" ) ) ]]; then
+            build=false
+            why="already deployed"
+          elif [[ "$EVENT" == "schedule" ]]; then
+            # Build main only after the site's own Pages workflow passed for it (typecheck, tests, repo checks, build).
+            state=$(gh api "repos/${SITE_REPO}/actions/runs?head_sha=${sha}&event=push&per_page=20" \
+              --jq '[.workflow_runs[] | select(.path == ".github/workflows/nextjs.yml")][0] | "\(.status) \(.conclusion // "")"' \
+              2>/dev/null || echo "unknown ")
+            case "$state" in
+              "completed success") ;;
+              "completed "*) build=false; why="the site's Pages workflow did not pass for this commit ($state)" ;;
+              "unknown "*) echo "::warning::Could not read the site's workflow runs; building anyway" ;;
+              *) build=false; why="the site's Pages workflow has not finished for this commit (${state:-no run yet}); next hour" ;;
+            esac
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Site commit $sha, deployed ${deployed:-none}, build=$build ($why)" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the site repository
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.SITE_REPO }}
+          ref: ${{ needs.check.outputs.sha }}
+          # The whole history: the footer's dates and commits and the citations come from git log per route
+          # (scripts/generate-page-meta.mjs, run by npm ci and again by build-export.mjs).
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify types, unit tests, and repo guardrails
+        run: npm run typecheck && npm test && npm run check:repo
+      - name: Build the standalone export
+        env:
+          NEXT_PUBLIC_PYTHON_STANDALONE: "1"
+        run: node scripts/build-export.mjs
+      - name: Keep only the playground's files
+        # out-python/ is excluded from the site's tsconfig and .gitignore.
+        run: node scripts/python-standalone.mjs out out-python
+      - name: Upload the Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./out-python
+          retention-days: 1
+
+  deploy:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+  record:
+    needs: [check, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Record the deployed site commit
+        env:
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          echo "$SHA" > built-from.txt
+          git add built-from.txt
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "UPDATED: python.yotasage.com is built from yotasage/yotasage.github.io at ${SHA}."
+          git push
