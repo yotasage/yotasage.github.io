@@ -1,0 +1,69 @@
+﻿HMC8042 streaming checks over vcp (COM11), Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303, started 2026-12-14T20:47:16.0514673+01:00
+
+== DATA:STREAM 1 as a setting (2 s)
+  bytes received in 2 s: 0
+  after DATA:STREAM 0: 0 bytes
+  errors: -113,"Undefined header" | -113,"Undefined header"
+  DATA:STREAM ON: 0 bytes in 1 s
+  errors: -113,"Undefined header"
+  DATA:STRE 1: 0 bytes in 1 s
+  errors: -113,"Undefined header"
+  MEAS:STREAM 1: 0 bytes in 1 s
+  errors: -113,"Undefined header"
+  *OPC?                                    <- 1 (8 ms)
+
+== Rate and averaging headers of the HMC8012 and SCPI (queries only)
+  ADCR?                                    <- TIMEOUT 1513 ms
+  errors: -113,"Undefined header"
+  SENS:ADCR?                               <- TIMEOUT 1501 ms
+  errors: -113,"Undefined header"
+  SENS:AVER?                               <- TIMEOUT 1502 ms
+  errors: -113,"Undefined header"
+  SENS:AVER:COUN?                          <- TIMEOUT 1511 ms
+  errors: -113,"Undefined header"
+  SENS:NPLC?                               <- TIMEOUT 1505 ms
+  errors: -113,"Undefined header"
+  MEAS:AVER?                               <- TIMEOUT 1507 ms
+  errors: -113,"Undefined header"
+  SENS:SWE:TIME?                           <- TIMEOUT 1508 ms
+  errors: -113,"Undefined header"
+  MEAS:VOLT:DC:NPLC?                       <- TIMEOUT 1510 ms
+  errors: -113,"Undefined header"
+  SYST:DISP:UPD?                           <- TIMEOUT 1507 ms
+  errors: -113,"Undefined header"
+
+== Reading a stick log while it runs (unlimited, 10 ms, CH1 and CH2, outputs off)
+  LOG:CHAN ON                              +*OPC? <- 1 (8 ms)
+  LOG:CHAN ON                              +*OPC? <- 1 (14 ms)
+  LOG:FNAM "L204739.CSV",EXT               +*OPC? <- 1 (190 ms)
+  LOG:FNAM?                                <- "SET0001", INT (2 ms)
+  LOG:FORM CSV                             +*OPC? <- 1 (9 ms)
+  LOG:MODE UNL                             +*OPC? <- 1 (2 ms)
+  LOG:INT 0.01                             +*OPC? <- 1 (9 ms)
+  errors: -251,"Missing mass storage"
+  LOG ON                                   +*OPC? <- 1 (277 ms)
+  DATA:POIN? "L204739.CSV",EXT             <- TIMEOUT 3014 ms
+  LOG?                                     <- 1 (301 ms)
+    at 4102 ms (log running: 1)
+  DATA:POIN? "L204739.CSV",EXT             <- TIMEOUT 3001 ms
+  LOG?                                     <- 1 (299 ms)
+    at 8229 ms (log running: 1)
+  DATA:POIN? "L204739.CSV",EXT             <- TIMEOUT 3011 ms
+  LOG?                                     <- 1 (335 ms)
+    at 12379 ms (log running: 1)
+  DATA:POIN? "L204739.CSV",EXT             <- TIMEOUT 3002 ms
+  LOG?                                     <- 1 (873 ms)
+    at 16546 ms (log running: 1)
+  DATA:POIN? "L204739.CSV",EXT             <- TIMEOUT 3015 ms
+  LOG?                                     <- 1 (445 ms)
+    at 21263 ms (log running: 1)
+  DATA:POIN? "L204739.CSV",EXT             <- TIMEOUT 3013 ms
+  LOG?                                     <- 1 (382 ms)
+    at 25546 ms (log running: 1)
+  DATA:LIST? EXT                           <- TIMEOUT 5004 ms
+  errors: -251,"Missing mass storage" | -410,"Query INTERRUPTED" | -251,"Missing mass storage" | -410,"Query INTERRUPTED" | -251,"Missing mass storage" | -410,"Query INTERRUPTED" | -251,"Missing mass storage" | -410,"Query INTERRUPTED" | -251,"Missing mass storage" | -410,"Query INTERRUPTED" | -251,"Missing mass storage" | -410,"Query INTERRUPTED" | -251,"Missing mass storage" | -410,"Query INTERRUPTED"
+  DATA:DATA? while running, at 31602 ms:
+    0 bytes in 5029 ms, 0 data rows, starts ; last row -
+  errors: none
+  LOG?                                     <- TIMEOUT 2507 ms
+  stopping at 42982 ms

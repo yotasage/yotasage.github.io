@@ -1,0 +1,146 @@
+HMC8042 follow-up 2 over vcp (COM11), Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303, started 2026-12-14T19:55:02.5226718+01:00
+  HCOP:FORM PNG
+  screenshot start (7359 B)
+  HCOP:FORM BMP
+  OUTP:MAST OFF                                +*OPC? <- 1 (11,5 ms)
+  SEQ OFF                                      +*OPC? <- 1 (2,2 ms)
+  INST:NSEL 1
+  OUTP:CHAN OFF                                +*OPC? <- 1 (30,5 ms)
+  VOLT:RAMP OFF                                +*OPC? <- 1 (10,1 ms)
+  SEQ:CHAN OFF                                 +*OPC? <- 1 (7,3 ms)
+  ARB OFF                                      +*OPC? <- 1 (10 ms)
+  LOG:CHAN OFF                                 +*OPC? <- 1 (2,4 ms)
+  APPL 1,0.1                                   +*OPC? <- 1 (15,4 ms)
+  INST:NSEL 2
+  OUTP:CHAN OFF                                +*OPC? <- 1 (40,1 ms)
+  VOLT:RAMP OFF                                +*OPC? <- 1 (13,3 ms)
+  SEQ:CHAN OFF                                 +*OPC? <- 1 (2,3 ms)
+  ARB OFF                                      +*OPC? <- 1 (14,6 ms)
+  LOG:CHAN OFF                                 +*OPC? <- 1 (2,3 ms)
+  APPL 1,0.1                                   +*OPC? <- 1 (68,1 ms)
+
+== 1 ms log of CH1 during an EasyArb ramp 0 -> 10 V in 4 s
+  INST:NSEL 1
+  ARB:DATA 0,0.1,4,1,10,0.1,1,0                +*OPC? <- 1 (16,3 ms)
+  ARB:REP 1                                    +*OPC? <- 1 (69,1 ms)
+  ARB:BEH:END HOLD                             +*OPC? <- 1 (101,5 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (20,6 ms)
+  LOG:CHAN ON                                  +*OPC? <- 1 (180 ms)
+  ARB ON                                       +*OPC? <- 1 (101,9 ms)
+  LOG:FNAM "PT4.CSV",EXT                       +*OPC? <- 1 (2857,2 ms)
+  LOG:FORM CSV                                 +*OPC? <- 1 (2,4 ms)
+  LOG:MODE COUN                                +*OPC? <- 1 (11,3 ms)
+  LOG:COUN 5000                                +*OPC? <- 1 (84,4 ms)
+  LOG:INT 0.001                                +*OPC? <- 1 (8,5 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (107,2 ms)
+  LOG ON                                       +*OPC? <- 1 (230,7 ms)
+  log ended after 5548 ms
+  ARB OFF                                      +*OPC? <- 1 (637,3 ms)
+  OUTP:MAST OFF                                +*OPC? <- 1 (129 ms)
+  LOG:CHAN OFF                                 +*OPC? <- 1 (93,7 ms)
+  ARB:CLE                                      +*OPC? <- 1 (147,7 ms)
+  DATA:POIN? "PT4.CSV",EXT                     <- 5000 (43,9 ms)
+  DATA:DATA? PT4.CSV: 130522 B in 1956 ms, starts #6130513#Devic
+  5000 rows, U1 changes 1135 times; rows per value: median 2, min 1, max 9; first 0.894;0.0000;19:54:59:001, last 9.997;0.0000;19:55:04:000
+  timestamp steps: 1 ms x4999
+    | 3.400;0.0000;19:55:00:001
+    | 3.400;0.0000;19:55:00:002
+    | 3.416;0.0000;19:55:00:003
+    | 3.416;0.0000;19:55:00:004
+    | 3.424;0.0000;19:55:00:005
+    | 3.424;0.0000;19:55:00:006
+    | 3.424;0.0000;19:55:00:007
+    | 3.424;0.0000;19:55:00:008
+    | 3.424;0.0000;19:55:00:009
+    | 3.424;0.0000;19:55:00:010
+    | 3.424;0.0000;19:55:00:011
+    | 3.432;0.0000;19:55:00:012
+
+== EasyRamp switched on while the output is on
+  INST:NSEL 1
+  APPL 3,0.1                                   +*OPC? <- 1 (107,2 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (19 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (99,6 ms)
+  MEAS:VOLT?                                   <- 3.000E+00 (9,9 ms)
+  VOLT:RAMP:DUR 1                              +*OPC? <- 1 (19,9 ms)
+  VOLT:RAMP ON                                 +*OPC? <- 1 (67,5 ms)
+  VOLT:RAMP?                                   <- 1 (1,8 ms)
+  OUTP:CHAN?                                   <- 1 (1,9 ms)
+  OUTP:MAST?                                   <- 1 (11,2 ms)
+  MEAS:VOLT?                                   <- 0.000E+00 (2,1 ms)
+  HCOP:FORM PNG
+  screenshot ramp-on-while-on (8295 B)
+  HCOP:FORM BMP
+  OUTP:CHAN ON                                 +*OPC? <- 1 (55,2 ms)
+  OUTP:CHAN?                                   <- 1 (1,9 ms)
+  MEAS:VOLT?                                   <- 3.000E+00 (2 ms)
+  OUTP:MAST OFF                                +*OPC? <- 1 (19,1 ms)
+  VOLT:RAMP OFF                                +*OPC? <- 1 (119,4 ms)
+
+== Sequencing: SEQ ON first, then the channels armed
+  SEQ ON                                       +*OPC? <- 1 (2,3 ms)
+  INST:NSEL 1
+  APPL 2,0.1                                   +*OPC? <- 1 (95,3 ms)
+  SEQ:CHAN ON                                  +*OPC? <- 1 (102,1 ms)
+  SEQ:DEL 0.5                                  +*OPC? <- 1 (15,1 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (10,6 ms)
+  OUTP:CHAN?                                   <- 1 (1,8 ms)
+  INST:NSEL 2
+  APPL 4,0.1                                   +*OPC? <- 1 (54,8 ms)
+  SEQ:CHAN ON                                  +*OPC? <- 1 (13,9 ms)
+  SEQ:DEL 1.5                                  +*OPC? <- 1 (15,3 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (70,3 ms)
+  OUTP:CHAN?                                   <- 1 (1,8 ms)
+  SEQ?                                         <- 0 (7,9 ms)
+  HCOP:FORM PNG
+  screenshot seq-armed (7281 B)
+  HCOP:FORM BMP
+  OUTP:MAST ON                                 +*OPC? <- 1 (18,7 ms)
+    93 ms: 3.000E+00;1;2.500E+00;1
+    325 ms: 2.001E+00;1;4.008E+00;1
+    528 ms: 2.000E+00;1;4.000E+00;1
+  HCOP:FORM PNG
+  screenshot seq-running (7309 B)
+  HCOP:FORM BMP
+  OUTP:MAST OFF                                +*OPC? <- 1 (138,7 ms)
+  SEQ OFF                                      +*OPC? <- 1 (2,2 ms)
+  INST:NSEL 1
+  SEQ:CHAN OFF                                 +*OPC? <- 1 (96 ms)
+  INST:NSEL 2
+  SEQ:CHAN OFF                                 +*OPC? <- 1 (139,1 ms)
+  errors: -221,"Settings conflict"
+
+== TXT log read back
+  DATA:LIST? EXT                               <- "B0.CSV","BT5.CSV","B1.CSV","B0005.CSV","B3.CSV","B0003.CSV","B0006.CSV","B2.CSV","B0007.CSV","PT1.CSV","PT2.CSV","PT3.TXT","T2.CSV","T3.CSV","PT4.CSV" (31,3 ms)
+  DATA:DATA? PT3.TXT: 896 B in 808 ms, starts #3890#Device;H
+    | #3890#Device;HMC8042
+    | #Device Name;NO NAME
+    | #Format;LOG
+    | #Date;2026-12-14
+    | #Version;01.303-02.420-03.720
+    | #Serial No.;029979958
+    | 
+    | #Mode;Count
+
+== Internal memory
+  LOG:FNAM "PT5.CSV",INT                       +*OPC? <- 1 (2670,3 ms)
+  LOG:FNAM?                                    <- "PT5", INT (2 ms)
+  INST:NSEL 1
+  LOG:CHAN ON                                  +*OPC? <- 1 (8 ms)
+  LOG:MODE COUN                                +*OPC? <- 1 (2,2 ms)
+  LOG:COUN 5                                   +*OPC? <- 1 (184,5 ms)
+  LOG:INT 0.1                                  +*OPC? <- 1 (99 ms)
+  LOG ON                                       +*OPC? <- 1 (350,3 ms)
+  LOG?                                         <- 0 (4,1 ms)
+  DATA:LIST? INT                               <- No Files found (2,4 ms)
+  DATA:LIST? DEF                               <- No Files found (2,3 ms)
+  DATA:POIN? "PT5.CSV",INT                     <- TIMEOUT 4004,4 ms
+  DATA:POIN? "PT5.CSV"                         <- TIMEOUT 4014,5 ms
+  errors: -256,"File name not found" | -410,"Query INTERRUPTED" | -256,"File name not found" | -410,"Query INTERRUPTED"
+  LOG:CHAN OFF                                 +*OPC? <- 1 (86 ms)
+
+== Restore
+  restored: every setting matches the backup
+  HCOP:FORM PNG
+  screenshot end (7356 B)
+  HCOP:FORM BMP

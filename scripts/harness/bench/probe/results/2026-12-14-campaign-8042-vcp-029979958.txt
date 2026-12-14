@@ -1,0 +1,643 @@
+HMC8042 campaign over vcp (COM11), Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303, started 2026-12-14T19:48:32.1988105+01:00
+backup read; errors before: ; no reply: 
+
+== IEEE 488.2 and system
+  *IDN?                                        <- Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303 (3,5 ms)
+  *ESR?                                        <- 52 (2,1 ms)
+  *STB?                                        <- 0 (1,5 ms)
+  *ESE?                                        <- 61 (1,5 ms)
+  *SRE?                                        <- 0 (1,7 ms)
+  *OPC?                                        <- 1 (1,5 ms)
+  SYST:VERS?                                   <- 01.303-02.420-03.720 (1,8 ms)
+  SYST:ERR?                                    <- 0,"No error" (2 ms)
+  SYST:ERR:NEXT?                               <- 0,"No error" (2,1 ms)
+  *CLS
+  *WAI
+  *OPC?                                        <- 1 (10,1 ms)
+  *OPC
+  *ESR?                                        <- 1 (11,5 ms)
+  *OPT?                                        <- TIMEOUT 1506,7 ms
+  errors: -113,"Undefined header"
+  SYST:ERR:ALL?                                <- 0,"No error" (2,1 ms)
+  SYST:ERR:COUN?                               <- TIMEOUT 1510,2 ms
+  errors: -113,"Undefined header"
+  SYST:DATE?                                   <- 2026,12,14 (3,7 ms)
+  SYST:TIME?                                   <- 19,48,28 (3,6 ms)
+  SYST:BEEP?                                   <- TIMEOUT 1513 ms
+  errors: -510,"Such a query not allowed" | -410,"Query INTERRUPTED"
+  SYST:COMM:LAN:IPAD?                          <- TIMEOUT 1515,4 ms
+  errors: -113,"Undefined header"
+  DISP?                                        <- 1 (1,7 ms)
+  DISP:TEXT?                                   <- TIMEOUT 1513,8 ms
+  errors: -510,"Such a query not allowed" | -410,"Query INTERRUPTED"
+  SYST:BEEP:IMM
+
+== Command syntax: long forms, lower case, compound, two queries in a row, unknown query
+  SOURce:VOLTage:LEVel:IMMediate:AMPLitude?    <- 6.000E+00 (3,5 ms)
+  MEASure:SCALar:VOLTage:DC?                   <- 0.000E+00 (2,7 ms)
+  meas:curr?                                   <- 0.0000E+00 (2,3 ms)
+  INSTrument:SELect?                           <- 1 (2,1 ms)
+  INST?                                        <- 1 (1,7 ms)
+  MEAS:VOLT?;MEAS:CURR?                        <- 0.000E+00 (3 ms)
+  errors: -113,"Undefined header"
+  MEAS:VOLT?;:MEAS:CURR?                       <- 0.000E+00;0.0000E+00 (4,2 ms)
+  VOLT?;CURR?;OUTP:CHAN?                       <- 6.000E+00;5.0000E-01;1 (5,4 ms)
+  INST:NSEL 2;:MEAS:VOLT?                      <- 0.000E+00 (2,8 ms)
+  INST:NSEL?                                   <- 2 (2,2 ms)
+  INST:NSEL 1;:VOLT?;:INST:NSEL 2;:VOLT?       <- 6.000E+00;7.000E-01 (5,2 ms)
+  two *IDN? in a row: [Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303] [] (1818 ms)
+  errors: -410,"Query INTERRUPTED"
+  FOO?                                         <- TIMEOUT 3005,6 ms
+  errors: -113,"Undefined header"
+  VOLT:FOO?                                    <- TIMEOUT 3008,1 ms
+  errors: -113,"Undefined header"
+  INST:NSEL 1
+  FUSE:LINK? 1                                 <- TIMEOUT 2001,8 ms
+  errors: -224,"Illegal parameter value" | -410,"Query INTERRUPTED"
+  FUSE:LINK? 3                                 <- TIMEOUT 2009,5 ms
+  errors: -224,"Illegal parameter value" | -410,"Query INTERRUPTED"
+  INST:NSEL 3
+  errors: -224,"Illegal parameter value"
+  INST OUT3
+  errors: -224,"Illegal parameter value"
+  INST:NSEL?                                   <- 1 (1,8 ms)
+  INST:NSEL 1
+
+== Query timing (outputs as found)
+  INST:NSEL 1
+  poll *IDN?: 748 in 2 s = 373,7/s, median 2,28 ms, p95 2,58 ms, max 96,77 ms, 0 changes/s, 1 distinct, last Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303 Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303 Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303
+  poll MEAS:VOLT?: 843 in 2 s = 421,4/s, median 2,07 ms, p95 2,29 ms, max 95,16 ms, 0 changes/s, 1 distinct, last 0.000E+00 0.000E+00 0.000E+00
+  poll MEAS:CURR?: 862 in 2 s = 430,9/s, median 2,06 ms, p95 2,31 ms, max 66,31 ms, 0 changes/s, 1 distinct, last 0.0000E+00 0.0000E+00 0.0000E+00
+  poll MEAS:POW?: 883 in 2 s = 441,2/s, median 1,98 ms, p95 2,23 ms, max 91,69 ms, 0 changes/s, 1 distinct, last 0.00E+00 0.00E+00 0.00E+00
+  poll VOLT?: 960 in 2 s = 479,9/s, median 1,8 ms, p95 2,06 ms, max 85,89 ms, 0 changes/s, 1 distinct, last 6.000E+00 6.000E+00 6.000E+00
+  poll OUTP:MAST?: 912 in 2 s = 455,8/s, median 1,92 ms, p95 2,16 ms, max 84,58 ms, 0 changes/s, 1 distinct, last 0 0 0
+  poll STAT:QUES:INST:ISUM1:COND?: 660 in 2 s = 330/s, median 2,74 ms, p95 3,02 ms, max 63,7 ms, 0 changes/s, 1 distinct, last 0 0 0
+  poll MEAS:VOLT?;:MEAS:CURR?: 473 in 2 s = 236,3/s, median 3,79 ms, p95 4,11 ms, max 75,46 ms, 0 changes/s, 1 distinct, last 0.000E+00;0.0000E+00 0.000E+00;0.0000E+00 0.000E+00;0.0000E+00
+  poll INST:NSEL 1;:MEAS:VOLT?;:MEAS:CURR?;:INST:NSEL 2;:MEAS:VOLT?;:MEAS:CURR?: 198 in 2,01 s = 98,7/s, median 8,65 ms, p95 15,25 ms, max 68,67 ms, 0 changes/s, 1 distinct, last 0.000E+00;0.0000E+00;0.000E+00;0.0000E+00 0.000E+00;0.0000E+00;0.000E+00;0.0000E+00 0.000E+00;0.0000E+00;0.000E+00;0.0000E+00
+  ARB:DATA?                                    <- 0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.â€¦ (9728 chars) (434,5 ms)
+  ARB:DATA? took 439 ms
+
+== Screenshots
+  HCOP:FORM?                                   <- BMP (1,6 ms)
+  HCOP:SIZE:X?                                 <- 320 (2 ms)
+  HCOP:SIZE:Y?                                 <- 240 (2 ms)
+  HCOP:FORM PNG
+  screenshot png1 : 5705 B, PNG 320x280, in 928 ms
+  HCOP:FORM BMP
+  HCOP:FORM PNG
+  screenshot png2 : 5699 B, PNG 320x280, in 972 ms
+  HCOP:FORM BMP
+  HCOP:FORM BMP
+  screenshot bmp1 : 268854 B, BMP 320x280 24 bit, in 1673 ms
+  HCOP:FORM BMP
+  DISP:TEXT "Bench probe: testing"
+  HCOP:FORM PNG
+  screenshot disptext : 6601 B, PNG 320x280, in 1087 ms
+  HCOP:FORM BMP
+  DISP:TEXT:CLE
+  SYST:REM
+  HCOP:FORM PNG
+  screenshot remote : 6386 B, PNG 320x280, in 941 ms
+  HCOP:FORM BMP
+  SYST:RWL
+  HCOP:FORM PNG
+  screenshot rwlock : 7342 B, PNG 320x280, in 1168 ms
+  HCOP:FORM BMP
+  SYST:LOC
+  HCOP:FORM PNG
+  screenshot local : 5706 B, PNG 320x280, in 889 ms
+  HCOP:FORM BMP
+
+== Set values, limits and resolution (CH2, output off or master off)
+  INST:NSEL 2
+  VOLT 1.2345
+  VOLT?                                        <- 1.235E+00 (95 ms)
+  VOLT 1.23456
+  VOLT?                                        <- 1.235E+00 (1,9 ms)
+  VOLT 0.0004
+  VOLT?                                        <- 0.000E+00 (83,5 ms)
+  VOLT 32.05
+  VOLT?                                        <- 3.2050E+01 (90,5 ms)
+  VOLT 32.051
+  VOLT?                                        <- 3.2050E+01 (4,1 ms)
+  errors: -222,"Data out of range"
+  VOLT 33
+  VOLT?                                        <- 3.2050E+01 (1,8 ms)
+  errors: -222,"Data out of range"
+  VOLT -1
+  VOLT?                                        <- 0.000E+00 (60,6 ms)
+  errors: -222,"Data out of range"
+  VOLT MAX
+  VOLT?                                        <- 3.2050E+01 (89,3 ms)
+  VOLT MIN
+  VOLT?                                        <- 0.000E+00 (94,2 ms)
+  VOLT 1V
+  VOLT?                                        <- 1.000E+00 (88,9 ms)
+  VOLT 1500mV
+  VOLT?                                        <- 1.500E+00 (91,8 ms)
+  VOLT 1.5E+00
+  VOLT?                                        <- 1.500E+00 (3,3 ms)
+  VOLT DEF
+  VOLT?                                        <- 1.500E+00 (1,7 ms)
+  errors: -101,"Invalid character"
+  VOLT? MAX                                    <- 3.2050E+01 (5,2 ms)
+  VOLT? MIN                                    <- 0.000E+00 (1,8 ms)
+  CURR 0.12345
+  CURR?                                        <- 1.2350E-01 (61 ms)
+  CURR 0.00012
+  CURR?                                        <- 5.0000E-04 (89,9 ms)
+  errors: -222,"Data out of range"
+  CURR 0.0004
+  CURR?                                        <- 5.0000E-04 (5,6 ms)
+  errors: -222,"Data out of range"
+  CURR 0.0005
+  CURR?                                        <- 5.0000E-04 (94,9 ms)
+  CURR 1.2345
+  CURR?                                        <- 1.234E+00 (13,3 ms)
+  CURR 5
+  CURR?                                        <- 5.000E+00 (97,2 ms)
+  CURR 5.001
+  CURR?                                        <- 5.001E+00 (90,4 ms)
+  CURR 5.1
+  CURR?                                        <- 5.010E+00 (95,3 ms)
+  errors: -222,"Data out of range"
+  CURR MAX
+  CURR?                                        <- 5.010E+00 (1,8 ms)
+  CURR MIN
+  CURR?                                        <- 5.0000E-04 (79,1 ms)
+  CURR DEF
+  CURR?                                        <- 5.0000E-04 (1,8 ms)
+  errors: -101,"Invalid character"
+  CURR 100mA
+  CURR?                                        <- 1.0000E-01 (16,9 ms)
+  CURR? MAX                                    <- 5.0100E+00 (2,1 ms)
+  CURR? MIN                                    <- 5.0000E-04 (5,5 ms)
+  VOLT 1
+  VOLT:STEP 0.5
+  VOLT UP
+  VOLT?                                        <- 1.500E+00 (181,2 ms)
+  VOLT DOWN
+  VOLT DOWN
+  VOLT?                                        <- 5.000E-01 (101,9 ms)
+  VOLT:STEP DEF
+  VOLT:STEP?                                   <- 1.000E+00 (14,1 ms)
+  VOLT:STEP? DEF                               <- 1.000E+00 (2,2 ms)
+  CURR 0.1
+  CURR:STEP 0.05
+  CURR UP
+  CURR?                                        <- 1.5000E-01 (62,4 ms)
+  CURR:STEP DEF
+  CURR:STEP?                                   <- 1.0000E-01 (6,4 ms)
+  VOLT 2                                       +*OPC? <- 1 (14,9 ms)
+  CURR 0.2                                     +*OPC? <- 1 (162,3 ms)
+  APPL 3,0.3                                   +*OPC? <- 1 (96 ms)
+  APPL?                                        <- 3.000E+00, 3.0000E-01 (3,2 ms)
+  APPL 1.5,0.15,OUT1                           +*OPC? <- 1 (92,7 ms)
+  INST:NSEL?                                   <- 2 (1,9 ms)
+  INST:NSEL 1
+  APPL?                                        <- 1.500E+00, 1.5000E-01 (8,7 ms)
+  INST:NSEL 2
+  APPL DEF,DEF                                 +*OPC? <- 1 (76,8 ms)
+  APPL?                                        <- 1.000E+00, 1.000E+00 (6,1 ms)
+  VOLT 2.5 then VOLT? at once: 2.500E+00 in 89 ms
+  VOLT:PROT:LEV 5
+  VOLT:PROT:LEV?                               <- 5.000E+00 (11,7 ms)
+  VOLT:PROT:LEV 0
+  VOLT:PROT:LEV?                               <- 0.000E+00 (8,8 ms)
+  VOLT:PROT:LEV 32.05
+  VOLT:PROT:LEV?                               <- 3.2050E+01 (7,6 ms)
+  VOLT:PROT:LEV 33
+  VOLT:PROT:LEV?                               <- 3.2050E+01 (9,1 ms)
+  errors: -222,"Data out of range"
+  VOLT:PROT:LEV MAX
+  VOLT:PROT:LEV?                               <- 3.2050E+01 (10,6 ms)
+  VOLT:PROT:LEV MIN
+  VOLT:PROT:LEV?                               <- 0.000E+00 (7,6 ms)
+  VOLT:PROT:LEV DEF
+  VOLT:PROT:LEV?                               <- 3.2050E+01 (7,5 ms)
+  VOLT:PROT:LEV? MAX                           <- 3.2050E+01 (2,3 ms)
+  VOLT:PROT:LEV? DEF                           <- 3.2050E+01 (2,2 ms)
+  POW:PROT:LEV 10
+  POW:PROT:LEV?                                <- 1.000E+01 (69,1 ms)
+  POW:PROT:LEV 33
+  POW:PROT:LEV?                                <- 3.300E+01 (9,3 ms)
+  POW:PROT:LEV 50
+  POW:PROT:LEV?                                <- 5.000E+01 (13,8 ms)
+  POW:PROT:LEV 50.01
+  POW:PROT:LEV?                                <- 5.000E+01 (10,8 ms)
+  errors: -222,"Data out of range"
+  POW:PROT:LEV 60
+  POW:PROT:LEV?                                <- 5.000E+01 (10,1 ms)
+  errors: -222,"Data out of range"
+  POW:PROT:LEV MAX
+  POW:PROT:LEV?                                <- 5.000E+01 (7,9 ms)
+  POW:PROT:LEV MIN
+  POW:PROT:LEV?                                <- 0.00E+00 (8,8 ms)
+  POW:PROT:LEV DEF
+  POW:PROT:LEV?                                <- 5.000E+01 (9,9 ms)
+  POW:PROT:LEV? MAX                            <- 5.000E+01 (2,5 ms)
+  FUSE:DEL 0.1
+  FUSE:DEL?                                    <- 1.000E-01 (5,8 ms)
+  FUSE:DEL 0.005
+  FUSE:DEL?                                    <- 5.000E-03 (7,9 ms)
+  FUSE:DEL 0
+  FUSE:DEL?                                    <- 0.000E+00 (9 ms)
+  FUSE:DEL 10
+  FUSE:DEL?                                    <- 1.0000E+01 (10,1 ms)
+  FUSE:DEL 11
+  FUSE:DEL?                                    <- 1.0000E+01 (9,2 ms)
+  errors: -222,"Data out of range"
+  FUSE:DEL MAX
+  FUSE:DEL?                                    <- 1.0000E+01 (10,5 ms)
+  FUSE:DEL MIN
+  FUSE:DEL?                                    <- 0.000E+00 (9,3 ms)
+  FUSE:LINK 1
+  FUSE:LINK? 1                                 <- 1 (57,5 ms)
+  INST:NSEL 1
+  FUSE:LINK? 2                                 <- 0 (2 ms)
+  INST:NSEL 2
+  FUSE:UNL 1
+  FUSE:LINK? 1                                 <- 0 (10,7 ms)
+  VOLT:RAMP:DUR 0.5
+  VOLT:RAMP:DUR?                               <- 5.00E-01 (69,9 ms)
+  VOLT:RAMP:DUR 0.001
+  VOLT:RAMP:DUR?                               <- 1.00E-02 (12,9 ms)
+  errors: -222,"Data out of range"
+  VOLT:RAMP:DUR 11
+  VOLT:RAMP:DUR?                               <- 1.000E+01 (67,1 ms)
+  errors: -222,"Data out of range"
+  VOLT:RAMP:DUR MAX
+  VOLT:RAMP:DUR?                               <- 1.000E+01 (11,6 ms)
+  VOLT:RAMP:DUR MIN
+  VOLT:RAMP:DUR?                               <- 1.00E-02 (11,2 ms)
+  VOLT:RAMP:DUR DEF
+  VOLT:RAMP:DUR?                               <- 1.00E-02 (9 ms)
+  SEQ:DEL 0.5
+  SEQ:DEL?                                     <- 5.000E-01 (8,9 ms)
+  SEQ:DEL 0.0005
+  SEQ:DEL?                                     <- 1.000E-03 (6,9 ms)
+  errors: -222,"Data out of range"
+  SEQ:DEL 61
+  SEQ:DEL?                                     <- 6.0000E+01 (5,7 ms)
+  errors: -222,"Data out of range"
+  SEQ:DEL MAX
+  SEQ:DEL?                                     <- 6.0000E+01 (2,1 ms)
+  SEQ:DEL MIN
+  SEQ:DEL?                                     <- 1.000E-03 (7,7 ms)
+  VOLT:AINP:THR 2.5
+  VOLT:AINP:THR?                               <- 2.0000E-02 (7,3 ms)
+  errors: -222,"Data out of range"
+  VOLT:AINP:THR 10.5
+  VOLT:AINP:THR?                               <- 2.0000E-02 (2,3 ms)
+  errors: -222,"Data out of range"
+  VOLT:AINP:THR MAX
+  VOLT:AINP:THR?                               <- 2.0000E-02 (2,4 ms)
+  VOLT:AINP:THR MIN
+  VOLT:AINP:THR?                               <- 4.0000E-03 (8,9 ms)
+  VOLT:AINP:THR DEF
+  VOLT:AINP:THR?                               <- 1.0000E-02 (7,6 ms)
+  MEAS:ENER:STAT ON
+  MEAS:ENER:STAT?                              <- 1 (7,3 ms)
+  MEAS:ENER?                                   <- 0.000E+00 (72,9 ms)
+  MEAS:ENER:RES
+  MEAS:ENER?                                   <- 0.000E+00 (5,7 ms)
+  MEAS:ENER:STAT OFF
+  STAT:QUES:ENAB 3
+  STAT:QUES:ENAB?                              <- 3 (2,2 ms)
+  STAT:QUES:ENAB 0
+  STAT:OPER:ENAB?                              <- 0 (2,1 ms)
+  STAT:PRES
+  STAT:QUES:INST:ISUM1?                        <- 0 (2,5 ms)
+  STAT:QUES:INST:ISUM1:ENAB?                   <- 13851 (2,7 ms)
+  DATA:STREAM?                                 <- TIMEOUT 1509,2 ms
+  errors: -113,"Undefined header"
+
+== Outputs: arming, master, OUTP ON and OFF (nothing connected)
+  OUTP:MAST OFF                                +*OPC? <- 1 (13,1 ms)
+  INST:NSEL 1
+  OUTP:CHAN OFF                                +*OPC? <- 1 (111,9 ms)
+  VOLT:PROT OFF                                +*OPC? <- 1 (15,4 ms)
+  POW:PROT OFF                                 +*OPC? <- 1 (15,1 ms)
+  FUSE OFF                                     +*OPC? <- 1 (14,2 ms)
+  VOLT:RAMP OFF                                +*OPC? <- 1 (15,7 ms)
+  SEQ:CHAN OFF                                 +*OPC? <- 1 (14,3 ms)
+  VOLT:AINP OFF                                +*OPC? <- 1 (15,3 ms)
+  INST:NSEL 2
+  OUTP:CHAN OFF                                +*OPC? <- 1 (11,5 ms)
+  VOLT:PROT OFF                                +*OPC? <- 1 (14,1 ms)
+  POW:PROT OFF                                 +*OPC? <- 1 (14,2 ms)
+  FUSE OFF                                     +*OPC? <- 1 (15,2 ms)
+  VOLT:RAMP OFF                                +*OPC? <- 1 (12,5 ms)
+  SEQ:CHAN OFF                                 +*OPC? <- 1 (14 ms)
+  VOLT:AINP OFF                                +*OPC? <- 1 (14,9 ms)
+  SEQ OFF                                      +*OPC? <- 1 (13,3 ms)
+  INST:NSEL 1
+  APPL 1,0.1                                   +*OPC? <- 1 (60,7 ms)
+  INST:NSEL 2
+  APPL 2,0.1                                   +*OPC? <- 1 (96 ms)
+  INST:NSEL 1
+  OUTP:CHAN ON                                 +*OPC? <- 1 (103,5 ms)
+  OUTP:CHAN?                                   <- 1 (8,8 ms)
+  OUTP?                                        <- 1 (1,6 ms)
+  OUTP:MAST?                                   <- 0 (1,8 ms)
+  MEAS:VOLT?                                   <- 0.000E+00 (1,9 ms)
+  INST:NSEL 1
+  OUTP:MAST ON                                 +*OPC? <- 1 (61,1 ms)
+  series master on, CH1 1 V (MEAS:VOLT?): action took 68,5 ms, 480 polls, 3 changes (ms:value):
+    72,1:6.000E+00 364,6:1.000E+00 808,1:1.001E+00
+  STAT:QUES:COND?                              <- 1 (2,2 ms)
+  STAT:QUES:INST:ISUM1:COND?                   <- 0 (2,6 ms)
+  STAT:QUES:INST:ISUM2:COND?                   <- 1 (2,6 ms)
+  STAT:QUES?                                   <- 1 (2 ms)
+  MEAS:CURR?                                   <- 0.0000E+00 (2 ms)
+  MEAS:POW?                                    <- 0.00E+00 (1,8 ms)
+  HCOP:FORM PNG
+  screenshot ch1-on : 5640 B, PNG 320x280, in 942 ms
+  HCOP:FORM BMP
+  INST:NSEL 2
+  OUTP:CHAN ON                                 +*OPC? <- 1 (82,5 ms)
+  series arm CH2 while master on (MEAS:VOLT?): action took 88 ms, 510 polls, 2 changes (ms:value):
+    89:0.000E+00 366,1:2.000E+00
+  OUTP:MAST OFF                                +*OPC? <- 1 (102,2 ms)
+  series master off (MEAS:VOLT?): action took 106,5 ms, 1203 polls, 1 changes (ms:value):
+    107,5:0.000E+00
+  OUTP:CHAN?                                   <- 1 (1,9 ms)
+  INST:NSEL 1
+  OUTP:CHAN?                                   <- 1 (1,8 ms)
+  INST:NSEL 2
+  OUTP:CHAN OFF                                +*OPC? <- 1 (87,7 ms)
+  INST:NSEL 1
+  OUTP:CHAN OFF                                +*OPC? <- 1 (91,5 ms)
+  INST:NSEL 1
+  OUTP ON                                      +*OPC? <- 1 (103,3 ms)
+  OUTP:MAST?                                   <- 1 (8 ms)
+  OUTP:CHAN?                                   <- 1 (1,8 ms)
+  OUTP OFF                                     +*OPC? <- 1 (85 ms)
+  OUTP:MAST?                                   <- 1 (3,9 ms)
+  OUTP:CHAN?                                   <- 0 (1,9 ms)
+  OUTP:MAST OFF                                +*OPC? <- 1 (115,5 ms)
+
+== Readback: rate, noise, steps, settling (CH1 on, nothing connected)
+  INST:NSEL 1
+  APPL 2,0.1                                   +*OPC? <- 1 (79,8 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (92,7 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (103,6 ms)
+  poll MEAS:VOLT?: 1516 in 4 s = 378,8/s, median 2,08 ms, p95 2,37 ms, max 96,99 ms, 0 changes/s, 1 distinct, last 2.000E+00 2.000E+00 2.000E+00
+  poll MEAS:CURR?: 1203 in 3 s = 400,7/s, median 2,06 ms, p95 2,35 ms, max 91,63 ms, 0 changes/s, 1 distinct, last 0.0000E+00 0.0000E+00 0.0000E+00
+  poll MEAS:POW?: 818 in 2 s = 408,7/s, median 2,02 ms, p95 2,27 ms, max 80,86 ms, 0 changes/s, 1 distinct, last 0.00E+00 0.00E+00 0.00E+00
+  poll MEAS:VOLT?;:MEAS:CURR?: 655 in 3 s = 218,3/s, median 3,83 ms, p95 4,26 ms, max 105,45 ms, 0 changes/s, 1 distinct, last 2.000E+00;0.0000E+00 2.000E+00;0.0000E+00 2.000E+00;0.0000E+00
+  VOLT 5                                       +*OPC? <- 1 (18,1 ms)
+  series step 2 -> 5 V (MEAS:VOLT?): action took 22,8 ms, 741 polls, 2 changes (ms:value):
+    23,8:2.000E+00 266,9:5.000E+00
+  VOLT 1                                       +*OPC? <- 1 (85,4 ms)
+  series step 5 -> 1 V (no load) (MEAS:VOLT?): action took 91,1 ms, 1395 polls, 2 changes (ms:value):
+    92,1:5.000E+00 249,8:1.000E+00
+  VOLT 1.001                                   +*OPC? <- 1 (91,2 ms)
+  series step 1.000 -> 1.001 V (MEAS:VOLT?): action took 96 ms, 682 polls, 2 changes (ms:value):
+    97:1.000E+00 332:1.001E+00
+  INST:NSEL 2
+  APPL 3,0.1                                   +*OPC? <- 1 (115,6 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (97,7 ms)
+  INST:NSEL 1
+  poll INST:NSEL 1;:MEAS:VOLT?;:MEAS:CURR?;:INST:NSEL 2;:MEAS:VOLT?;:MEAS:CURR?: 261 in 3,13 s = 83,4/s, median 8,75 ms, p95 18,59 ms, max 203,03 ms, 0,3 changes/s, 2 distinct, last 1.001E+00;0.0000E+00;3.000E+00;0.0000E+00 1.001E+00;0.0000E+00;3.000E+00;0.0000E+00 1.001E+00;0.0000E+00;3.000E+00;0.0000E+00
+  HCOP:FORM PNG
+  screenshot both-on : 5669 B, PNG 320x280, in 1032 ms
+  HCOP:FORM BMP
+  VOLT:RAMP:DUR 1                              +*OPC? <- 1 (51,7 ms)
+  VOLT:RAMP ON                                 +*OPC? <- 1 (112,4 ms)
+  VOLT 4                                       +*OPC? <- 1 (16,5 ms)
+  series EasyRamp 1 s, CH1 1 -> 4 V while on (MEAS:VOLT?): action took 22,6 ms, 774 polls, 1 changes (ms:value):
+    60,8:0.000E+00
+  OUTP:MAST OFF                                +*OPC? <- 1 (226 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (99,2 ms)
+  series EasyRamp 1 s, master on (MEAS:VOLT?): action took 104,7 ms, 719 polls, 1 changes (ms:value):
+    105,8:0.000E+00
+  VOLT:RAMP OFF                                +*OPC? <- 1 (82,2 ms)
+  MEAS:ENER:STAT ON
+  MEAS:ENER:RES
+  MEAS:ENER?                                   <- 0.000E+00 (1,9 ms)
+  MEAS:ENER:STAT OFF
+  OUTP:MAST OFF                                +*OPC? <- 1 (203,9 ms)
+
+== OVP in MEAS and PROT mode (CH1, nothing connected)
+  INST:NSEL 2
+  OUTP:CHAN OFF                                +*OPC? <- 1 (85,8 ms)
+  INST:NSEL 1
+  APPL 2,0.1                                   +*OPC? <- 1 (97,7 ms)
+  VOLT:PROT:LEV 3                              +*OPC? <- 1 (103,6 ms)
+  VOLT:PROT:MODE MEAS                          +*OPC? <- 1 (16,8 ms)
+  VOLT:PROT ON                                 +*OPC? <- 1 (16,6 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (56,2 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (107,9 ms)
+  VOLT 4                                       +*OPC? <- 1 (15,8 ms)
+  series MEAS mode: set 4 V over OVP 3 V (VOLT:PROT:TRIP?;:MEAS:VOLT?;:OUTP:CHAN?;:OUTP:MAST?): action took 21,9 ms, 220 polls, 2 changes (ms:value):
+    63,1:0;1.001E+00;1;1 296,7:1;0.000E+00;0;1
+  STAT:QUES?                                   <- 512 (2 ms)
+  STAT:QUES:COND?                              <- 513 (2,2 ms)
+  STAT:QUES:INST:ISUM1:COND?                   <- 512 (2,6 ms)
+  *STB?                                        <- 32 (4 ms)
+  *ESR?                                        <- 52 (1,7 ms)
+  HCOP:FORM PNG
+  screenshot ovp-tripped : 5717 B, PNG 320x280, in 956 ms
+  HCOP:FORM BMP
+  VOLT:PROT:CLE                                +*OPC? <- 1 (15 ms)
+  VOLT:PROT:TRIP?                              <- 0 (2,2 ms)
+  OUTP:CHAN?                                   <- 0 (2 ms)
+  OUTP:MAST?                                   <- 1 (1,8 ms)
+  VOLT 2                                       +*OPC? <- 1 (83,8 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (102,6 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (109,1 ms)
+  MEAS:VOLT?                                   <- 2.000E+00 (1,9 ms)
+  OUTP:MAST OFF                                +*OPC? <- 1 (102,1 ms)
+  VOLT:PROT:MODE PROT                          +*OPC? <- 1 (102,5 ms)
+  VOLT 4                                       +*OPC? <- 1 (92,4 ms)
+  VOLT?                                        <- 4.000E+00 (1,8 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (104 ms)
+  series PROT mode: master on with 4 V over OVP 3 V (VOLT:PROT:TRIP?;:MEAS:VOLT?;:OUTP:CHAN?;:OUTP:MAST?): action took 110,2 ms, 234 polls, 1 changes (ms:value):
+    117,4:1;0.000E+00;0;1
+  OUTP:MAST OFF                                +*OPC? <- 1 (18,3 ms)
+  VOLT:PROT:CLE                                +*OPC? <- 1 (182,5 ms)
+  VOLT 2                                       +*OPC? <- 1 (102,3 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (14,9 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (189,5 ms)
+  VOLT 4                                       +*OPC? <- 1 (211,4 ms)
+  series PROT mode: raise to 4 V while on (VOLT:PROT:TRIP?;:MEAS:VOLT?;:OUTP:CHAN?;:OUTP:MAST?): action took 217,4 ms, 226 polls, 1 changes (ms:value):
+    224,3:1;0.000E+00;0;1
+  VOLT?                                        <- 4.000E+00 (1,8 ms)
+  OUTP:MAST OFF                                +*OPC? <- 1 (115,4 ms)
+  VOLT:PROT:CLE                                +*OPC? <- 1 (18,5 ms)
+  VOLT:PROT OFF                                +*OPC? <- 1 (169,7 ms)
+  VOLT:PROT:MODE MEAS                          +*OPC? <- 1 (10,4 ms)
+  POW:PROT:LEV 0                               +*OPC? <- 1 (12,2 ms)
+  POW:PROT ON                                  +*OPC? <- 1 (15,5 ms)
+  VOLT 2                                       +*OPC? <- 1 (64,2 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (197,6 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (103,9 ms)
+  series OPP at 0 W, no load (POW:PROT:TRIP?;:MEAS:VOLT?;:OUTP:CHAN?): action took 109,4 ms, 214 polls, 1 changes (ms:value):
+    116:0;2.000E+00;1
+  OUTP:MAST OFF                                +*OPC? <- 1 (118,1 ms)
+  POW:PROT:CLE                                 +*OPC? <- 1 (13,3 ms)
+  POW:PROT OFF                                 +*OPC? <- 1 (83,7 ms)
+  FUSE:DEL 0.01                                +*OPC? <- 1 (98,2 ms)
+  FUSE ON                                      +*OPC? <- 1 (100,2 ms)
+  CURR 0.0005                                  +*OPC? <- 1 (96,1 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (114,4 ms)
+  series fuse on, 0.5 mA limit, no load (FUSE:TRIP?;:MEAS:VOLT?;:MEAS:CURR?;:OUTP:CHAN?): action took 120,2 ms, 165 polls, 1 changes (ms:value):
+    127,1:0;2.000E+00;0.0000E+00;1
+  OUTP:MAST OFF                                +*OPC? <- 1 (24,1 ms)
+  FUSE OFF                                     +*OPC? <- 1 (191,4 ms)
+  CURR 0.1                                     +*OPC? <- 1 (200,2 ms)
+
+== Sequencing (CH1 then CH2 after 0.5 s)
+  INST:NSEL 1
+  APPL 1,0.1                                   +*OPC? <- 1 (88,7 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (92,3 ms)
+  SEQ:CHAN ON                                  +*OPC? <- 1 (18,7 ms)
+  INST:NSEL 2
+  APPL 2,0.1                                   +*OPC? <- 1 (16,5 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (59,8 ms)
+  SEQ:CHAN ON                                  +*OPC? <- 1 (17 ms)
+  INST:NSEL 1
+  SEQ:DEL 0.001                                +*OPC? <- 1 (10 ms)
+  INST:NSEL 2
+  SEQ:DEL 0.5                                  +*OPC? <- 1 (9,6 ms)
+  SEQ ON                                       +*OPC? <- 1 (62,3 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (102,5 ms)
+  series sequence on master on (INST:NSEL 1;:MEAS:VOLT?;:INST:NSEL 2;:MEAS:VOLT?): action took 108,7 ms, 303 polls, 1 changes (ms:value):
+    118,8:0.000E+00;0.000E+00
+  OUTP:MAST OFF                                +*OPC? <- 1 (101,8 ms)
+  SEQ OFF                                      +*OPC? <- 1 (103,4 ms)
+  INST:NSEL 1
+  SEQ:CHAN OFF                                 +*OPC? <- 1 (23,8 ms)
+  INST:NSEL 2
+  SEQ:CHAN OFF                                 +*OPC? <- 1 (16,2 ms)
+
+== EasyArb (CH1, nothing connected)
+  INST:NSEL 1
+  OUTP:MAST OFF                                +*OPC? <- 1 (8,1 ms)
+  ARB:DATA 1,0.1,0.2,0,3,0.1,0.2,0,2,0.1,0.2,1,4,0.1,0.2,0 +*OPC? <- 1 (13,7 ms)
+  ARB:DATA?                                    <- 1.000,0.100,0.20,0,3.000,0.100,0.20,0,2.000,0.100,0.20,1,4.000,0.100,0.20,0, (4 ms)
+  ARB:ENDP?                                    <- 4 (1,8 ms)
+  ARB:REP 2                                    +*OPC? <- 1 (10,7 ms)
+  ARB:BEH:END HOLD                             +*OPC? <- 1 (7,8 ms)
+  ARB:ENDP 4                                   +*OPC? <- 1 (14,4 ms)
+  ARB:ENDP?                                    <- 4 (1,7 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (53,6 ms)
+  ARB ON                                       +*OPC? <- 1 (95,6 ms)
+  ARB?                                         <- 1 (4,7 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (106,1 ms)
+  series ARB 4 points x 0.2 s, 2 runs (MEAS:VOLT?;:ARB?): action took 112,4 ms, 621 polls, 5 changes (ms:value):
+    156,1:2.000E+00;1 388,3:3.001E+00;1 1354,3:3.040E+00;1 2053,8:4.001E+00;1 2820,3:4.002E+00;1
+  HCOP:FORM PNG
+  screenshot arb : 5756 B, PNG 320x280, in 1033 ms
+  HCOP:FORM BMP
+  ARB OFF                                      +*OPC? <- 1 (82,4 ms)
+  OUTP:MAST OFF                                +*OPC? <- 1 (103,1 ms)
+  ARB:DATA 1,0.1,0.005,0
+  ARB:DATA 1,0.1,601,0
+  ARB:DATA 40,0.1,1,0
+  ARB:DATA 1,0.1,1
+  errors: -109,"Missing parameter"
+  ARB:DATA 1,0.1,0.01,0,1,0.1,0.01,0,1,0.1,0.01,0,1,0.1,0.01,0,1,0.1,0.01,0,1,0.1,0.01,0,1,0.1,0.01,0,1,0.1,0.01,0,1,0.1,0.01,0,1,0.1,0.01,0,1,0.1,0.01,0,1,0.1,0.01,0,1,0.1,0.01,0,1,0.1,0.01,0,1,0.1,0 … [line shortened, 6679 chars]
+  ARB:ENDP?                                    <- TIMEOUT 2501,5 ms
+  ARB:CLEar
+  ARB:DATA?                                    <- 0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.â€¦ (9728 chars) (561,8 ms)
+  errors: -148,"Character data not allowed"
+
+== Logging into internal memory
+  DATA:LIST? INT                               <- No Files found (2,3 ms)
+  DATA:LIST? EXT                               <- TIMEOUT 6015,6 ms
+  errors: -251,"Missing mass storage" | -410,"Query INTERRUPTED"
+  DATA:LIST?                                   <- No Files found (2,2 ms)
+  LOG:INT 0.001
+  LOG:INT?                                     <- 1.000E-03 (9,2 ms)
+  LOG:INT 0.0005
+  LOG:INT?                                     <- 1.000E-03 (2 ms)
+  errors: -222,"Data out of range"
+  LOG:INT 0.01
+  LOG:INT?                                     <- 1.000E-02 (6,2 ms)
+  LOG:INT 0.1
+  LOG:INT?                                     <- 1.000E-01 (9 ms)
+  LOG:INT 0.5
+  LOG:INT?                                     <- 1.000E+00 (7,3 ms)
+  LOG:INT 1.5
+  LOG:INT?                                     <- 2.000E+00 (13,9 ms)
+  LOG:INT 3600
+  LOG:INT?                                     <- 3.6000E+03 (46,5 ms)
+  LOG:INT 3601
+  LOG:INT?                                     <- 3.6000E+03 (2 ms)
+  errors: -222,"Data out of range"
+  LOG:INT MIN
+  LOG:INT?                                     <- 1.000E-03 (10,8 ms)
+  LOG:INT MAX
+  LOG:INT?                                     <- 3.6000E+03 (9,6 ms)
+  INST:NSEL 1
+  LOG:CHAN ON                                  +*OPC? <- 1 (9,3 ms)
+  INST:NSEL 2
+  LOG:CHAN ON                                  +*OPC? <- 1 (41,8 ms)
+  INST:NSEL 1
+  APPL 1.5,0.1                                 +*OPC? <- 1 (99,3 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (83,7 ms)
+  INST:NSEL 2
+  APPL 2.5,0.1                                 +*OPC? <- 1 (21,1 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (88,4 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (195,7 ms)
+  LOG:FNAM "PT1.CSV",INT                       +*OPC? <- 1 (1354,1 ms)
+  LOG:FNAM?                                    <- "PT1", INT (1,9 ms)
+  LOG:FORM CSV                                 +*OPC? <- 1 (31,7 ms)
+  LOG:MODE COUN                                +*OPC? <- 1 (95,3 ms)
+  LOG:COUN 200                                 +*OPC? <- 1 (13 ms)
+  LOG:INT 0.001                                +*OPC? <- 1 (16,5 ms)
+  LOG:COUN?                                    <- 200 (2 ms)
+  LOG:INT?                                     <- 1.000E-03 (1,9 ms)
+  LOG ON                                       +*OPC? <- 1 (326,2 ms)
+  LOG?                                         <- 1 (18,8 ms)
+  LOG?                                         <- 1 (5 ms)
+  LOG?                                         <- 0 (200,4 ms)
+  log PT1.CSV: LOG? fell to 0 after 778 ms
+  DATA:POIN? "PT1.CSV",INT                     <- TIMEOUT 5013,4 ms
+  DATA:DATA? PT1.CSV: 0 B, 1 lines in 5010 ms; first lines:
+    | 
+    | â€¦
+    | 
+  errors: -256,"File name not found" | -410,"Query INTERRUPTED" | -256,"File name not found" | -410,"Query INTERRUPTED"
+  LOG:FNAM "PT2.CSV",INT                       +*OPC? <- 1 (1539 ms)
+  LOG:FNAM?                                    <- "PT2", INT (2 ms)
+  LOG:FORM CSV                                 +*OPC? <- 1 (17,8 ms)
+  LOG:MODE COUN                                +*OPC? <- 1 (76,1 ms)
+  LOG:COUN 20                                  +*OPC? <- 1 (101,9 ms)
+  LOG:INT 0.1                                  +*OPC? <- 1 (92,8 ms)
+  LOG:COUN?                                    <- 20 (1,8 ms)
+  LOG:INT?                                     <- 1.000E-01 (3,3 ms)
+  LOG ON                                       +*OPC? <- 1 (345,8 ms)
+  LOG?                                         <- 1 (15,2 ms)
+  LOG?                                         <- 1 (1,6 ms)
+  LOG?                                         <- 1 (67,5 ms)
+  LOG?                                         <- 1 (92,2 ms)
+  LOG?                                         <- 1 (121,7 ms)
+  LOG?                                         <- 1 (2,3 ms)
+  LOG?                                         <- 1 (1,6 ms)
+  LOG?                                         <- 1 (1,6 ms)
+  LOG?                                         <- 1 (1,9 ms)
+  LOG?                                         <- 1 (38,9 ms)
+  LOG?                                         <- 1 (1,8 ms)
+  LOG?                                         <- 1 (1,7 ms)
+  LOG?                                         <- 1 (58,9 ms)
+  LOG?                                         <- 1 (1,6 ms)
+  LOG?                                         <- 1 (88,7 ms)
+  LOG?                                         <- 1 (3 ms)
+  LOG?                                         <- 0 (1100,4 ms)
+  log PT2.CSV: LOG? fell to 0 after 3745 ms
+  DATA:POIN? "PT2.CSV",INT                     <- TIMEOUT 5003,4 ms
+  DATA:DATA? PT2.CSV: 0 B, 1 lines in 5012 ms; first lines:
+    | 
+    | â€¦
+    | 
+  errors: -256,"File name not found" | -410,"Query INTERRUPTED" | -256,"File name not found" | -410,"Query INTERRUPTED"
+  DATA:LIST? INT                               <- No Files found (2,2 ms)
+  OUTP:MAST OFF                                +*OPC? <- 1 (61,5 ms)
+
+== Restore
+  *OPC?                                        <- 1 (9,8 ms)
+  restored: every setting matches the backup
+  errors after: 

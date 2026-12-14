@@ -1,8 +1,9 @@
-# Lab bench: plan (index)
+# Instrument control: plan (index)
 
 A tool on the site that connects to the owner's bench instruments to control them, log their readings, and show
-their readings and a live view of their screens. Working name **Lab bench**, route `/bench/main` (open question
-Q1). Owner's request 2026-12-11. **Status: research and planning; no tool code yet.**
+their readings and a live view of their screens. Name **Instrument control**, route `/instruments/main` (owner,
+2026-12-14, D6); the working name in these docs is "the bench" (Q20). Owner's request 2026-12-11; answers to the plan's
+questions 2026-12-14 (D6–D27). **Status: planning; no tool code yet. Work waits for the owner's go (Q17, Q19–Q21 open).**
 
 ## Documents
 
@@ -11,6 +12,7 @@ Q1). Owner's request 2026-12-11. **Status: research and planning; no tool code y
 | [plan.md](plan.md) | This index: goal, decisions, ground rules, how each instrument is reached, layers, phases, open questions, status |
 | [lab-setup.md](lab-setup.md) | The owner's instruments and network, and what was measured on the two HMC8012s (LAN and USB) |
 | [hmc8012.md](hmc8012.md) | The HMC8012's command set as measured over LAN and VCP: rules for a driver, timing, readings per second, every command, logging and files, `*RST` state, error codes |
+| [hmc8042.md](hmc8042.md) | The HMC8042's command set as measured over VCP: rules for a driver (state first, selected channel, `;:` compounds, stale readback, EasyRamp), timing, readback resolution and rate, limits, outputs and protections, logging to the stick |
 | [firmware.md](firmware.md) | HMC8012 firmware versions after 01.207 (change lists are behind an R&S login), what an update could change, what to re-test |
 | [interfaces.md](interfaces.md) | The HMC8012's interface modes (LAN raw socket, VXI-11, USB VCP, USB TMC) compared: setup, drivers, browser route, speed, pitfalls |
 | [research-browser.md](research-browser.md) | Every way an HTTPS page can reach an instrument: Web Serial, WebUSB, local helper, extension, Direct Sockets |
@@ -39,6 +41,39 @@ Probe scripts: [scripts/harness/bench/probe/](../../scripts/harness/bench/probe/
 | D4 | **One session per instrument, owned by one queue.** The HMC8012 allows one remote session at a time, across raw socket and VXI-11 (measured), so polling, screenshots, logging and the visitor's commands share one command queue per instrument. The session is released when the tool does not need it, so other programs can connect. | Proposed, from measurement |
 | D5 | **Page ↔ helper:** a WebSocket on `127.0.0.1`. The helper accepts only the `Origin` `https://yotasage.github.io` (and the dev server's), checks `Host` against DNS rebinding, and asks for a pairing token pasted once. Chrome and Edge show one Local Network Access prompt the first time; Safari cannot reach it (research-browser.md §4). | Proposed |
 
+### The owner's answers (2026-12-14)
+
+| # | Decision | From |
+| --- | --- | --- |
+| D6 | **Name "Instrument control", route `/instruments/main`.** | Q1 |
+| D7 | **A page of instrument panels**, not a studio tool. Charts come later as **a Plotter tab with the real plotter in a live mode** added to the plotter itself (appending data as it arrives), so nothing of the plotter is copied; the serial monitor may use the same live mode. Plotting comes after logging. | Q3 (option C) |
+| D8 | **First use: the INL & DNL measurement**: both HMC8012s logging the DAC's P and N outputs, with both HMC8042s logged at the same time. **Read-only to begin with**: no control of any instrument in the first version. | Q9 (option a) |
+| D9 | **Logging is on the shared logging engine** (the serial monitor's, moved into shared code; Log hub D2, D4, D13), not a logger of the bench's own. Which steps of the engine move the bench work does is Q21. | Q10 (option c) |
+| D10 | **Front panel:** an instrument stays in remote while connected; each panel has a button that gives the front panel back (`SYST:LOC`), which is also sent on disconnect. Whether a running `DATA:STREAM` survives `SYST:LOC` is measured before the meter driver relies on it. | Q11 |
+| D11 | **Turning an output on:** one click each for a channel's arming and for master, as on the front panel, and a tool setting that asks for confirmation first. | Q12 (option a, b as a setting) |
+| D12 | **Limits per instrument**, set once and remembered; an empty field means the instrument's own limits rule. | Q13 (option b) |
+| D13 | **Closing the page or losing the connection leaves outputs as they are**, as the front panel does (and never turns one on). | Q14 (option a) |
+| D14 | **Connecting:** the tool remembers the instruments and offers "Connect all" as one click; a tool setting may connect them when the page opens. | Q15 (option b, a as a setting) |
+| D15 | **The helper in Python first** (Rust later, Log hub D24); the bench part may use packages such as `pyvisa-py` (Log hub D43). | Q2 |
+| D16 | **HMC8012 and HMC8042 first, and complete:** everything works with them before any other instrument is added. LAN and the helper come last; the owner may not use LAN. | Q7 |
+| D17 | **Where it runs:** the owner's NTNU laptop and the lab PC, from the live site, so each usable step is merged to `main`. No admin rights are needed: Web Serial uses Windows' own USB serial driver (measured, interfaces.md); only USB-TMC over WebUSB needs a driver change (Q8). Web Serial needs Edge or Chrome (Firefox 151+ through a site-permission add-on, as in the serial monitor). | Q18 |
+| D18 | **Work:** branch `bench` in the worktree `C:\repos\yotasage-bench`, dev server on port 3060, merged to `main` at each usable step. | Defaults, accepted |
+
+**Logging** (owner, 2026-12-14, every recommendation accepted; the laptop's lid stays open and it is plugged in for
+long runs):
+
+| # | Decision | From |
+| --- | --- | --- |
+| D19 | **Where logs are kept:** the serial monitor's storage (kept in the browser, copied live to a folder the visitor picks, recovered after a crash, rotated); the instruments' own logs on their USB sticks are read back later. | L1 |
+| D20 | **One file per instrument at its own rate**; a combined file with a column per reading at a common rate comes later. With every file stamped by the PC's clock, two meters pair without a clock fit. | L2 |
+| D21 | **Format chosen per log**, defaulting to the instruments' own log formats (HMC8012 for meters, HMC804x for supplies) with a date and the PC's time, which the INL & DNL analyser and the plotter read unchanged (`lib/waveforms/hmcLog.ts`); plain CSV as the other choice. | L3 |
+| D22 | **Rate per instrument:** every reading (default) or an average per interval with min, max and count; the size per hour is shown before starting. | L4 |
+| D23 | **Supplies log** measured V and I per channel, plus set values, output and master state, CV/CC and protection trips, logged when they change. | L5 |
+| D24 | **Events and notes** (settings changed, outputs switched, trips, disconnects, the visitor's notes) go to a separate events file per session, so data files stay clean. | L6 |
+| D25 | **Start and stop** for everything and per instrument; "stop after" a duration or at a time comes later. | L7 |
+| D26 | **An instrument lost mid-log:** a gap is marked, the others keep logging, and it continues in the same file when it comes back (matched by the serial number in `*IDN?`). | L8 |
+| D27 | **Long runs:** the screen is kept awake while logging and the page warns when it is a background tab (Edge discarded background tabs after 7–8 minutes in the Log hub's measurements; a window of its own lived); an hour hidden with the real instruments is measured before relying on it. | L9 |
+
 ## Ground rules
 
 - **The bench connects only to its instruments and its local helper** (owner, 2026-12-11), never to a remote end.
@@ -56,8 +91,15 @@ Probe scripts: [scripts/harness/bench/probe/](../../scripts/harness/bench/probe/
   reads and shows the RF state first.
 - **Read before write.** On connect, a driver reads the instrument's state and its error queue and shows them; it
   changes nothing until the visitor does. Hameg instruments get `SYST:LOC` when the session ends.
-- **Live readings by streaming.** The HMC8012 sends every reading with the undocumented `DATA:STREAM 1` (200/s at
-  FAST, any link); polling sees at most about 10/s. The multimeter driver streams for live views and logs.
+- **Power supplies: state first, never a surprise output.** The owner leaves HMC8042 channels armed with master off;
+  the driver shows master, arming and set values on connect, changes EasyRamp only with master off, and treats the
+  first ~0.3 s of readback after master on as stale (hmc8042.md rules 1, 7, 8).
+- **Identify by `*IDN?`, not by port.** Identical instruments look alike to Web Serial (vendor and product only)
+  and COM numbers differ per computer; the serial in `*IDN?` names an instrument (lab-setup.md, the hub section).
+- **Live readings by streaming, digits by polling.** The HMC8012 sends every reading with the undocumented
+  `DATA:STREAM 1` (200/s at FAST, any link), but with **5 significant digits only** (0.1 mV at 1–10 V); `FETC?` gives 9
+  and the meter's own log 6 decimals (1 µV). Polling sees at most about 10 new readings/s, which is every reading at
+  SLOW (5/s, the rate of the owner's INL logs A0–A3, B0–B3) and about every one at MED. Which a log uses is Q19.
 - **Gentle polling.** Poll at the instrument's own update rate, not faster (the HMC8012 at SLOW makes 5 readings/s);
   while an instrument logs on its own, poll even less and say so, since SCPI load can leave gaps in its log
   (lab-setup.md).
@@ -68,8 +110,8 @@ Probe scripts: [scripts/harness/bench/probe/](../../scripts/harness/bench/probe/
   and retried, never a hang.
 - **No forced modes** (CLAUDE.md): poll rate, units, which readings to log, screenshot format are defaults the visitor
   can change and undo.
-- **The studio look.** Charts and logs reuse the plotter's parts and look (CLAUDE.md, "The studio tools look and work
-  as one"); whether the bench is a studio tool itself is Q3.
+- **Panels, not a studio** (D7): the bench is a page of instrument panels; its charts will be the real plotter in a
+  tab (a live mode added to the plotter), never a chart of the bench's own.
 - A **simulated instrument** for every driver, so the tool can be developed, checked and tried without hardware (the
   serial monitor's simulated devices in `lib/serial/devices/` are the model).
 - **Clocks:** the tool shows each instrument's clock offset against the computer and offers "Set clocks from this
@@ -85,7 +127,7 @@ listed in those files.
 | Instrument | Without a helper | Through the helper | Live screen |
 | --- | --- | --- | --- |
 | HMC8012 (×2) | USB VCP (Web Serial) or USB-TMC (WebUSB, needs a WinUSB driver swap) | LAN: raw socket 5025, VXI-11 (measured) | `HCOP:DATA?`, PNG ~8 kB, ~1 s per frame (measured) |
-| HMC8042 | USB VCP or USB-TMC, as the HMC8012 | LAN: raw socket 5025, VXI-11 | `HCOP:DATA?` |
+| HMC8042 (×2) | USB VCP (Web Serial; measured, inbox driver, product 0x0135) or USB-TMC | LAN: raw socket 5025, VXI-11 (expected) | `HCOP:DATA?`, PNG 5–8 kB, ~0.9 s (measured) |
 | ZNB8 | USB-TMC (WebUSB, driver swap) | LAN: VXI-11, HiSLIP 4880 (raw 5025 not documented) | screenshot to a file, read back with `MMEM:DATA?`; Remote Desktop |
 | SMB100A | USB-TMC (WebUSB, driver swap); RS-232 via USB adapter (Web Serial) | LAN: VXI-11, raw socket | screenshot to a file, read back; its own HTML5 "Web Control" (VNC) in a new tab |
 | HMF2525 | USB VCP or RS-232 (HO720), Web Serial | LAN with the HO732 module: raw socket, VXI-11 | `HCOP:DATA?` |
@@ -111,44 +153,64 @@ listed in those files.
    (x, y real or complex, units) for analysers and VNAs.
 4. **Drivers** (`lib/bench/drivers/`): one per model or family, matched by `*IDN?` (Hameg instruments answer
    `HAMEG,<model>,<serial>,<firmware>`), declaring capabilities.
-5. **Logging and data** (`lib/bench/log/`): timestamped readings from many instruments into long-running storage (the
-   serial monitor's logger and storage in `lib/serial/logger/` are the model); reading the HMC8012's own log files
-   back (`DATA:LIST?`, `DATA:DATA?`); exports and hand-offs.
-6. **Page** (`components/Bench/`, `pages/bench/main.tsx`, `styles/Bench*.module.css`): built from each driver's
-   declared capabilities.
-7. **Helper** (a top-level folder of its own, never under `pages/`): language and packaging are Q2.
+5. **Logging and data** (`lib/bench/log/`): timestamped readings from many instruments on the shared logging engine
+   (D9, Q21; today `lib/serial/logger/`, moving to `lib/logging/`); reading the instruments' own log files back
+   (`DATA:LIST?`, `DATA:DATA?`); exports and hand-offs.
+6. **Page** (`components/Bench/`, `pages/instruments/main.tsx`, `styles/Bench*.module.css`; folder names by Q20):
+   built from each driver's declared capabilities.
+7. **Helper** (`helper/`, Log hub D27): Python first (D15).
 
-## Phases (proposed, to be confirmed by the owner)
+## Phases (rewritten 2026-12-14 from the owner's answers)
 
-Smallest useful version first (docs/agent-workflow.md). B1 needs no helper, which makes it the cheapest proof of D1.
+Smallest useful version first (docs/agent-workflow.md). The owner wants to use B1 as soon as possible (2026-12-14:
+"tomorrow or the next day").
 
-1. **B1 — Core and the HMC8012 over USB.** Transport interface, session queue, Web Serial transport, the simulated
-   HMC8012, the multimeter class and HMC8012 driver: live reading, settings read back, screen view, a log with
-   export to the INL & DNL analyser and the plotter, the raw console. Read-only by default. Checked on the real meter.
-2. **B2 — The helper and LAN.** The helper's first version (discovery, raw socket, VXI-11), the `helper` transport,
-   both HMC8012s over LAN at once. WebUSB (USB-TMC) here or later, after the owner decides on the driver swap (Q8).
-3. **B3 — Traces.** The N9322C and/or ZNB8: sweep control and trace readout, the `Trace` type, Touchstone.
-4. **B4 — Outputs and safety.** HMC8042 and SMB100A: limits, "All outputs off", the safety rules above.
-5. **B5 — HMF2525**, arbitrary waveforms (depends on its interface module).
-6. **B6 — PicoVNA 108 and RSA306B** through their vendor software, if the owner wants them (Q4).
+1. **B1 — Read-only logging of both HMC8012s and both HMC8042s over USB** (D8, D16). The part of the engine move the
+   bench needs (Q21); transport interface, session queue, Web Serial transport over `lib/serial/port.ts`; simulated
+   HMC8012 and HMC8042 built from `probe/results/`; read-only drivers (meter readings by Q19 at the meter's own
+   settings; supply readback, master, arming, set values, CV/CC, trips); logging by D19–D27; the page at
+   `/instruments/main` with a panel per instrument (live numbers and state, nickname by serial number), "Connect all"
+   (D14), the front-panel button (D10), the raw console, an honest note at the top; home card and icon. Checks by Q17,
+   then a run on the owner's four instruments, then live.
+2. **B2 — Logging, rest:** "stop after" (D25), the combined file (D20), the instruments' own stick logs read back
+   (D19), "Set clocks", the size and rate settings that B1 left out.
+3. **B3 — Control of the HMC8012 and HMC8042:** meter function, range and rate; supply set values, arming, master,
+   "All outputs off", limits (D11–D13), EasyRamp, and the safety rules above.
+4. **B4 — Plotter tab:** a live mode in the plotter (appending data), shown as a tab (D7).
+5. **B5 — Screens:** the live screen view of each instrument (`HCOP:DATA?`, about 1 s per frame).
+6. **B6 — Other instruments over USB**, in the order the owner chooses (Q7): traces (N9322C, ZNB8: `Trace`,
+   Touchstone), SMB100A outputs, HMF2525.
+7. **B7 — The Python helper and LAN** (D15, D16), WebUSB if Q8 keeps it; PicoVNA 108 and RSA306B if wanted (Q4).
 
 ## Open questions for the owner
 
-- **Q1 Name and route.** "Lab bench" at `/bench/main`, or another name ("Instruments", "Bench")?
-- **Q2 The helper's language and form.** Research recommends one Python script on pyvisa-py and `websockets` (MIT
-  and BSD; VXI-11, HiSLIP and raw sockets in pure Python, VISA if installed). Alternatives: a Node script (`ws`, MIT;
-  same language as the site) or one downloadable program (Go/Rust; no runtime, but a binary to build and SmartScreen
-  warnings). Installing Python packages needs the owner's yes (CLAUDE.md).
-- **Q3 Studio or not.** Is the bench a fourth studio tool (Data and Traces on the left, Inspector on the right, tables
-  in the bottom dock), or a page of instrument panels that hands data to the plotter?
+Answered 2026-12-14: Q1 (D6), Q2 (D15), Q3 (D7), Q7 in part (D16), Q9 (D8), Q10 (D9), Q11–Q15 (D10–D14), Q18 (D17),
+L1–L9 (D19–D27). Open:
+
+- **Q17 Checks before first use.** Recommended: the full bar from the first version (unit tests against the
+  simulated instruments, the browser harness with the serial monitor's fake Web Serial, then a run on the owner's
+  instruments). An earlier estimate of 3–4 days for that was too high: the serial monitor's phase 1 with its browser
+  harness took about a day and a half.
+- **Q19 Digits or every reading (HMC8012).** The stream has every reading with 5 digits; polling `FETC?` has 9 digits
+  and sees every reading at SLOW and about every one at MED; the meter's own log has 6 decimals but its own clock.
+  Recommended: chosen per meter, by default polling at SLOW and MED and the stream at FAST, checked once against the
+  meter's own log running at the same time.
+- **Q20 Internal names.** Keep `bench` for the docs, code folders (`lib/bench/`, `components/Bench/`), branch and
+  storage folder (Log hub D36) with the page at `/instruments/main`, or rename them all to `instruments`.
+  Recommended: keep `bench` (the Log hub plan and the history use it).
+- **Q21 How much of the engine move the bench does.** The bench needs the storage half (Log hub engine-steps L0, L1:
+  `lib/logging/`), and for the shared logger itself L2–L4 (logger, host, value frames). Recommended: the bench work does
+  L0 and L1 first, writes its rows through the moved storage, and the shared logger (L2–L4) replaces that row writer
+  when the Log hub's work reaches it; the serial monitor's checks pass unchanged at each step, and its coordinator
+  agrees the freeze of engine-steps.md §7.
+- **Q7 (rest) Which instruments after the HMC8012 and HMC8042**, and which options they have: the HMF2525's interface
+  module, and rear-panel photos of the EX752M and EL302RT to confirm they have no remote interface.
 - **Q4 PicoVNA 108 and RSA306B.** Worth it? Both need vendor software running on the PC (PicoVNA 5, SignalVu-PC or
   the RSA API); the PicoVNA 5 support for the 108 is unconfirmed.
 - **Q5 Phones.** A phone could use the tool over Web Serial/WebUSB with an OTG cable (Android Chrome), or through a
   helper on the laptop listening on the LAN (bends "127.0.0.1 only", needs the token, never on iPhone). Wanted?
 - **Q6 Fixed addresses.** Keep the instruments on link-local addresses (found by discovery each time), or give them
   fixed addresses on the switch network?
-- **Q7 Which instruments next** after the HMC8012, and which options they have: the HMF2525's interface module, and
-  rear-panel photos of the EX752M and EL302RT to confirm they have no remote interface.
 - **Q8 WebUSB on Windows** needs each instrument's USB driver swapped to WinUSB (Zadig or Device Manager), which hides
   it from VISA tools until undone, and the owner's managed work laptop does not allow it at all (2026-12-11). Keep
   WebUSB for later (other PCs, Android phones), or drop it and rely on Web Serial and the helper?
@@ -162,21 +224,28 @@ Smallest useful version first (docs/agent-workflow.md). B1 needs no helper, whic
 | HMC8012 over USB | VCP measured 2026-12-11: inbox driver, ~2 ms per query natively and through Web Serial in Edge. USB TMC/WebUSB not testable on the managed laptop (no driver without full admin rights) (interfaces.md) |
 | HMC8012 command campaign over LAN and VCP | done 2026-12-11 (hmc8012.md; results in `scripts/harness/bench/probe/results/`) |
 | `DATA:STREAM`, `FETC2?`, firmware research | done 2026-12-11 (hmc8012.md, firmware.md) |
-| Plan confirmed by the owner | waiting (Q1–Q8) |
+| Two HMC8042s over USB VCP: every command, outputs and protections with nothing connected, logging, screenshots | done 2026-12-14 (hmc8042.md) |
+| HMC8012 resistance on 560 Ω, the HMC8042 on 560 Ω (current readback, CC/CV, fuse, OPP) | done 2026-12-14 (hmc8012.md "Resistance on a known resistor", hmc8042.md) |
+| HMC8042 through an HMC8012 on 560 Ω: current readback against the meter, step timing, EasyRamp, EasyArb, log timestamps | done 2026-12-14 (hmc8042.md "Through an HMC8012 on 560 Ω", "Logging and files") |
+| Four instruments on one USB hub: latency, streaming, screenshots at once, clocks | done 2026-12-14 (lab-setup.md, "Four instruments on one USB hub"): the hub costs nothing |
+| Plan confirmed by the owner | mostly, 2026-12-14 (D6–D27); open: Q17, Q19–Q21, and Q4–Q8 for later phases |
 
-## Where things stand (end of 2026-12-11) and how to go on
+## Where things stand (2026-12-14) and how to go on
 
 For a new session, on any computer: everything learnt is in this folder; nothing depends on a local memory.
 
 - **Done:** research (research-*.md, firmware.md); the two HMC8012s measured over LAN, USB VCP (natively and through
   Web Serial in Edge) and VXI-11, with every documented command and the undocumented `DATA:STREAM` (hmc8012.md,
   interfaces.md, lab-setup.md); probe scripts and their raw results in `scripts/harness/bench/probe/`.
-- **Not done:** USB TMC (the owner's managed laptop cannot bind a driver; interfaces.md); any other instrument; any
-  tool code. No branch exists for the tool yet.
-- **Next:** the owner answers Q1–Q8 above; then B1 is planned in steps by [docs/agent-workflow.md](../agent-workflow.md)
-  (engine first: transport interface, session queue with the rules of hmc8012.md, Web Serial transport over
-  `lib/serial/port.ts`, the simulated HMC8012 built from the replies in `probe/results/`, the multimeter driver with
-  `DATA:STREAM`; then the page).
+- **2026-12-14:** both HMC8042s measured over USB VCP ([hmc8042.md](hmc8042.md)), and all four instruments on one
+  USB hub (lab-setup.md); probe scripts `hmc8042-*.ps1`, `hmc8012-state.ps1`, `hub.ps1`.
+- **Not done:** USB TMC (the owner's managed laptop cannot bind a driver; interfaces.md); the HMC8042 above 20 mA
+  load and over LAN; any other instrument; any tool code. The branch `bench` (worktree `C:\repos\yotasage-bench`) holds
+  only docs so far.
+- **Next:** the owner answers Q17 and Q19–Q21 and says go; then B1 is planned in steps by
+  [docs/agent-workflow.md](../agent-workflow.md) (the engine move's part first, then transport, session queue with the
+  rules of hmc8012.md and hmc8042.md, Web Serial transport, the simulated instruments, the read-only drivers, logging;
+  then the page).
 - **Before touching the owner's meters:** read lab-setup.md ("The owner's settings", "State at the end of
   2026-12-11") and hmc8012.md's rules. Ask the owner whether the meters are free (they may be logging), never send
   `DATA:DEL` or `*RST` unasked, and put the owner's settings back with `probe/owner-settings.ps1` afterwards.

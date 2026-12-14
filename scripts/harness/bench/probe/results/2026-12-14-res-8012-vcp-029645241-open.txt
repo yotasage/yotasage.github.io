@@ -1,0 +1,109 @@
+﻿HMC8012 resistance test over vcp (COM9), HAMEG,HMC8012,029645241,01.207, started 2026-12-14T20:13:37.8541501+01:00
+  saved: CONF? "VOLT,4.0000000E+01"; ADCR? SLOW; TRIG:MODE? AUTO; TRIG:COUN? 1; TRIG:INT? 0.0E+00; TRIG:LEV? 0.0E+00; TRIG:LEV:MODE? CONT; CALC:FUNC? NULL; CALC:STAT? 0; VOLT:DC:RANG? 4.00000000E+01; VOLT:DC:RANG:AUTO? 0; VOLT:DC:NULL? 1; VOLT:DC:NULL:VAL? 4.410E-04; VOLT:DC:ZERO:AUTO? 0; SYST:BEEP:STAT? 1; HCOP:FORM? BMP; DATA:LOG:FNAM? "/USB_FRONT/B0008.CSV"; DATA:LOG:FORM? CSV; DATA:LOG:MODE? UNL; DATA:LOG:COUN? 1; DATA:LOG:TIME? 1.0E+00; DATA:LOG:INT? 0.0E+00; DATA:LOG:STAT? 0; *ESE? 0; *SRE? 0
+
+== CONF:RES (auto range) from DC V
+  CONF:RES                       +*OPC? 222 ms
+  CONF:RES: command 228 ms; first good reading at 2253 ms; 1383 polls; readings after it: no values
+    first changes: 234:0.00000000E+00  576:4.97852891E+04  1055:4.97996906E+05  1444:4.97989900E+06  1845:4.99887480E+07  2253:1.00000000E+09
+  CONF?                          <- "RES,2.5000000E+08" (3 ms)
+  RES:RANG?                      <- 2.50000000E+08 (2 ms)
+  RES:RANG:AUTO?                 <- 1 (2 ms)
+
+== Each range (manual), SLOW
+  -- RES:RANG 400
+  RES:RANG 400: command 3 ms; first good reading at 330 ms; 1081 polls; readings after it: no values
+    first changes: 57:1.00000000E+09  330:4.97809204E+02
+  RES:RANG?                      <- 4.00000000E+02 (2 ms)
+  -- RES:RANG 4000
+  RES:RANG 4000: command 0 ms; first good reading at 322 ms; 1129 polls; readings after it: no values
+    first changes: 38:4.97809204E+02  322:4.97882568E+03
+  RES:RANG?                      <- 4.00000000E+03 (2 ms)
+  -- RES:RANG 40000
+  RES:RANG 40000: command 0 ms; first good reading at 322 ms; 1098 polls; readings after it: no values
+    first changes: 47:4.97882568E+03  322:4.97852891E+04
+  RES:RANG?                      <- 4.00000000E+04 (2 ms)
+  -- RES:RANG 400000
+  RES:RANG 400000: command 0 ms; first good reading at 316 ms; 1103 polls; readings after it: no values
+    first changes: 43:4.97852891E+04  316:4.97996906E+05
+  RES:RANG?                      <- 4.00000000E+05 (2 ms)
+  -- RES:RANG 4000000
+  RES:RANG 4000000: command 0 ms; first good reading at 314 ms; 1118 polls; readings after it: no values
+    first changes: 42:4.97996906E+05  314:4.97989900E+06
+  RES:RANG?                      <- 4.00000000E+06 (2 ms)
+  -- RES:RANG 40000000
+  RES:RANG 40000000: command 0 ms; first good reading at 313 ms; 1094 polls; readings after it: no values
+    first changes: 45:4.97989900E+06  313:4.99887480E+07
+  RES:RANG?                      <- 4.00000000E+07 (2 ms)
+  -- RES:RANG 250000000
+  RES:RANG 250000000: command 0 ms; first good reading at 317 ms; 1104 polls; readings after it: no values
+    first changes: 40:4.99887480E+07  317:1.00000000E+09
+  RES:RANG?                      <- 2.50000000E+08 (2 ms)
+  -- RES:RANG 4E3
+  RES:RANG 4E3: command 0 ms; first good reading at 4 ms; 1089 polls; readings after it: no values
+    first changes: 4:1.00000000E+09
+  RES:RANG?                      <- 2.50000000E+08 (2 ms)
+  errors: -108,"Parameter not allowed"
+  -- RES:RANG 4k
+  RES:RANG 4k: command 0 ms; first good reading at 3 ms; 1102 polls; readings after it: no values
+    first changes: 3:1.00000000E+09
+  RES:RANG?                      <- 2.50000000E+08 (2 ms)
+  errors: -108,"Parameter not allowed"
+  -- RES:RANG MIN
+  RES:RANG MIN: command 0 ms; first good reading at 440 ms; 1110 polls; readings after it: no values
+    first changes: 30:1.00000000E+09  440:4.97809204E+02
+  RES:RANG?                      <- 4.00000000E+02 (3 ms)
+  -- RES:RANG MAX
+  RES:RANG MAX: command 0 ms; first good reading at 517 ms; 1105 polls; readings after it: no values
+    first changes: 45:4.97809204E+02  517:1.00000000E+09
+  RES:RANG?                      <- 2.50000000E+08 (2 ms)
+
+== Back to auto range from the 250 MOhm range
+  RES:RANG MAX                   +*OPC? 34 ms
+  RES:RANG:AUTO ON: command 2 ms; first good reading at 53 ms; 1455 polls; readings after it: no values
+    first changes: 53:1.00000000E+09
+  RES:RANG?                      <- 2.50000000E+08 (2 ms)
+
+== ADC rates on the 4 kOhm range
+  RES:RANG 4000                  +*OPC? 56 ms
+  ADCR SLOW: command 4 ms; first good reading at 333 ms; 1464 polls; readings after it: no values
+    first changes: 16:1.00000000E+09  333:4.97882568E+03
+  ADCR MED: command 0 ms; first good reading at 49 ms; 1239 polls; readings after it: no values
+    first changes: 49:4.97882568E+03
+  ADCR FAST: command 0 ms; first good reading at 50 ms; 1146 polls; readings after it: no values
+    first changes: 50:4.97882568E+03
+
+== DATA:STREAM 1 at FAST, 4 kOhm range, 3 s
+  0 values (about 0/s); no values; sample 
+  ADCR SLOW                      +*OPC? 53 ms
+
+== MEAS:RES? (configure and read in one)
+  CONF:VOLT:DC 40                +*OPC? 267 ms
+  MEAS:RES?                      <- 9.90000000E+37 (1249 ms)
+  MEAS:RES?                      <- 9.90000000E+37 (5 ms)
+  CONF?                          <- "RES,4.0000000E+03" (2 ms)
+
+== 4-wire with the sense inputs open
+  CONF:FRES                      +*OPC? 221 ms
+  CONF:FRES: command 225 ms; first good reading at 667 ms; 1148 polls; readings after it: no values
+    first changes: 243:4.97882568E+03  667:0.00000000E+00
+  FRES:RANG?                     <- 4.00000000E+03 (2 ms)
+
+== Continuity and diode
+  CONF:CONT                      +*OPC? 230 ms
+  CONF:CONT: command 234 ms; first good reading at 2499 ms; 842 polls; readings after it: no values
+    first changes: 245:0.00000000E+00  321:4.97989900E+06  420:1.00000000E+09  504:1.68073680E+08  598:1.40020400E+08  693:1.00000000E+09
+  CONT:THR?                      <- 2.00000000E+02 (2 ms)
+  CONF:DIOD                      +*OPC? 334 ms
+  CONF:DIOD: command 338 ms; first good reading at 490 ms; 915 polls; readings after it: no values
+    first changes: 341:3.46320416E+08  490:4.99703026E+00
+
+== Restore
+  CONF:VOLT:DC 40                +*OPC? 218 ms
+  VOLT:DC:RANG 40                +*OPC? 22 ms
+  ADCR SLOW                      +*OPC? 9 ms
+  CALC:FUNC NULL                 +*OPC? 3 ms
+  CALC:STAT 0                    +*OPC? 3 ms
+  VOLT:DC:NULL 1                 +*OPC? 11 ms
+  VOLT:DC:NULL:VAL 4.410E-04     +*OPC? 49 ms
+  restored: all 25 settings match
+  reading now: 4.99658918E+00

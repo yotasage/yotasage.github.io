@@ -1,0 +1,18 @@
+which-meter.ps1 -Supply COM11 -Meters COM12,COM9, 2026-12-14 about 20:28 (HMC8042 029979958 CH1 live at 5 V, 20 mA limit,
+into 560 ohm and an HMC8012's current input; the meter values are FETC? in mA. The labels "mA input" and "10 A input"
+are the script's guesses: the HMC8012 has one current input, and the 10 A range reads with its own zero offset):
+  both meters as found (DC V): 15 ms: supply 8.9000E-03 A, meter - mA
+  -- meter COM12 (029970603)
+  CONF:CURR:DC (auto, mA input): 253 ms: supply 8.9000E-03 A, meter 11.772 mA | 638 ms: supply 8.9000E-03 A, meter 8.983 mA | 793 ms: supply 8.7000E-03 A, meter 8.983 mA | 1094 ms: supply 8.7000E-03 A, meter 8.738 mA
+  CURR:DC:RANG 0.2: 4 ms: supply 8.7000E-03 A, meter 8.738 mA      (-108 "Parameter not allowed": 0.2 is refused)
+  CONF:CURR:DC 10 (10 A input): 1711 ms: supply 8.9000E-03 A, meter 11.815 mA | 2009 ms: supply 8.9000E-03 A, meter 11.796 mA | 2201 ms: supply 8.9000E-03 A, meter 11.800 mA | 2409 ms: supply 8.9000E-03 A, meter 11.815 mA
+  back to DC V: 1017 ms: supply 8.9000E-03 A, meter 0.536 mA | 1397 ms: supply 8.9000E-03 A, meter 0.500 mA | 1701 ms: supply 8.9000E-03 A, meter 0.524 mA | 1872 ms: supply 8.9000E-03 A, meter 0.381 mA
+  COM12 restore: all 25 settings match
+  -- meter COM9 (029645241)
+  CONF:CURR:DC (auto, mA input): 45 ms: supply 8.9000E-03 A, meter -0.008 mA | 342 ms: supply 8.9000E-03 A, meter -4.426 mA | 852 ms: supply 8.9000E-03 A, meter -0.085 mA | 1208 ms: supply 8.9000E-03 A, meter -0.008 mA
+  CURR:DC:RANG 0.2: 30 ms: supply 8.9000E-03 A, meter -0.008 mA
+  CONF:CURR:DC 10 (10 A input): 1871 ms: supply 8.9000E-03 A, meter -4.454 mA | 2135 ms: supply 8.9000E-03 A, meter -4.431 mA | 2255 ms: supply 8.9000E-03 A, meter -4.445 mA | 2444 ms: supply 8.9000E-03 A, meter -4.454 mA
+  back to DC V: 1107 ms: supply 8.9000E-03 A, meter 0.512 mA | 1325 ms: supply 8.9000E-03 A, meter 0.524 mA | 1491 ms: supply 8.9000E-03 A, meter 0.548 mA | 1870 ms: supply 8.9000E-03 A, meter 0.536 mA
+  COM9 restore: all 25 settings match
+  COM11 restore: every setting matches; master 0
+("back to DC V" values are in V x 1000: the input is open on DC V, so they are noise of ~0.5 mV.)

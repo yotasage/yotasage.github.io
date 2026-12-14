@@ -1,0 +1,51 @@
+Hub test, meters COM9,COM12, supplies COM10,COM11, started 2026-12-14T19:59:21.9087486+01:00
+
+== Polling each instrument alone (3 s)
+  perSecond=352.9, err=0,"No error", n=1062, p95=4.9, miss=0, median=2.13, p99=24.06, port=COM9, max=39.1
+  perSecond=346.1, err=0,"No error", n=1043, p95=7.01, miss=0, median=2.14, p99=25.1, port=COM12, max=33.5
+  perSecond=417.9, err=0,"No error", n=1256, p95=2.24, miss=0, median=2.01, p99=8.62, port=COM10, max=94.6
+  perSecond=430.3, err=0,"No error", n=1294, p95=2.25, miss=0, median=1.99, p99=11.24, port=COM11, max=84.7
+
+== Polling all at once (5 s)
+  perSecond=356.3, err=0,"No error", n=1787, p95=4.87, miss=0, median=2.12, p99=23.95, port=COM9, max=35.8
+  perSecond=342.3, err=0,"No error", n=1715, p95=7.07, miss=0, median=2.13, p99=26.36, port=COM12, max=36
+  perSecond=418.2, err=0,"No error", n=2096, p95=2.3, miss=0, median=2.08, p99=8.64, port=COM10, max=85.3
+  perSecond=418.2, err=0,"No error", n=2096, p95=2.31, miss=0, median=2.07, p99=11.24, port=COM11, max=87.1
+
+== Meters streaming at FAST (DATA:STREAM 1) while the supplies are polled (5 s)
+  ADC rates before: COM9 SLOW, COM12 SLOW
+  perSecond=215 210 213 164 206, malformedSample=-6.8768E-, malformed=1, tailBytes=37, port=COM9, values=1008, err=0,"No error"
+  perSecond=229 168 204 204 208, malformedSample=9, malformed=1, tailBytes=22, port=COM12, values=1013, err=0,"No error"
+  perSecond=206 201 219 212 203, malformedSample=, malformed=0, tailBytes=23, port=COM9, values=1040, err=0,"No error"
+  perSecond=201 209 217 211 163, malformedSample=, malformed=0, tailBytes=11, port=COM12, values=1000, err=0,"No error"
+  perSecond=418.2, err=0,"No error", n=2098, p95=2.33, miss=0, median=2.1, p99=8.72, port=COM10, max=102
+  perSecond=412.6, err=0,"No error", n=2070, p95=2.34, miss=0, median=2.1, p99=11.3, port=COM11, max=77.7
+  COM9 ADC rate set back: SLOW
+  COM12 ADC rate set back: SLOW
+
+== Screenshots: each alone, then all at once
+  port=COM9, ms=887, bytes=6356, err=0,"No error"
+  port=COM12, ms=985, bytes=6399, err=0,"No error"
+  port=COM10, ms=948, bytes=5362, err=0,"No error"
+  port=COM11, ms=895, bytes=7336, err=0,"No error"
+  port=COM9, ms=1001, bytes=6345, err=0,"No error"
+  port=COM12, ms=985, bytes=6376, err=0,"No error"
+  port=COM10, ms=893, bytes=5350, err=0,"No error"
+  port=COM11, ms=957, bytes=7332, err=0,"No error"
+  port=COM9, ms=1756, bytes=268854, err=0,"No error"
+  port=COM12, ms=1779, bytes=268854, err=0,"No error"
+  port=COM10, ms=1715, bytes=268854, err=0,"No error"
+  port=COM11, ms=1880, bytes=268854, err=0,"No error"
+  port=COM9, ms=1754, bytes=268854, err=0,"No error"
+  port=COM12, ms=1675, bytes=268854, err=0,"No error"
+  port=COM10, ms=1760, bytes=268854, err=0,"No error"
+  port=COM11, ms=1824, bytes=268854, err=0,"No error"
+
+== Two programs on one port
+  second open of COM9 refused: Ingen tilgang til porten COM9.
+
+== Clocks against this PC (tick-over of SYST:TIME?)
+  COM9 HMC8012 029645241: instrument 20:00:50 ticked at PC 20:00:34.283 (+-2 ms): instrument is +15,716 s against the PC
+  COM12 HMC8012 029970603: instrument 20:00:29 ticked at PC 20:00:35.115 (+-3 ms): instrument is -6,116 s against the PC
+  COM10 HMC8042 029979945: instrument 20:00:28 ticked at PC 20:00:35.642 (+-2 ms): instrument is -7,642 s against the PC
+  COM11 HMC8042 029979958: instrument 20:00:27 ticked at PC 20:00:35.994 (+-4 ms): instrument is -8,995 s against the PC
