@@ -7,6 +7,7 @@ import type * as CitationModule from '../lib/citation';
 import { useI18n } from '../lib/ui/i18n';
 import { getPageHeadMeta, SITE_REPOSITORY } from '../lib/ui/pageHeadMeta';
 import { useShareModal } from '../lib/ui/shareModal';
+import { mainSiteHref } from '../lib/ui/standalone';
 import styles from '../styles/SiteFooter.module.css';
 import type CiteModalComponent from './UI/CiteModal';
 
@@ -112,9 +113,9 @@ export default function SiteFooter({ fixed = false }: { fixed?: boolean }) {
             </button>
             <span className={styles.dot} aria-hidden="true">·</span>
             {hardExit ? (
-              <a href="/references">{t('footer.references')}</a>
+              <a href={mainSiteHref('/references')}>{t('footer.references')}</a>
             ) : (
-              <Link href="/references">{t('footer.references')}</Link>
+              <Link href={mainSiteHref('/references')}>{t('footer.references')}</Link>
             )}
             <span className={styles.dot} aria-hidden="true">·</span>
             {hardExit ? (

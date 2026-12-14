@@ -18,7 +18,7 @@ own origin.
 
 | Tool | Connects to | Why | Plan |
 | --- | --- | --- | --- |
-| Python playground | Hosts the visitor allows for one page load (network modes Package index, Selected hosts, Everything; off by default) | Installing packages, code that fetches data | [../python/security.md](../python/security.md), D13 |
+| Python playground (at its own origin `https://python.yotasage.com` since 2026-12-14, built from this repository) | Hosts the visitor allows for one page load (network modes Package index, Selected hosts, Everything; off by default) | Installing packages, code that fetches data | [../python/security.md](../python/security.md), D13 |
 | Lab bench (planned) | A helper program on the same computer, `127.0.0.1` only | Instruments a browser cannot reach | [../bench/plan.md](../bench/plan.md) D2, D5 |
 | Log hub (planned) | A receiver the visitor runs on a computer of their own, at an `https:`/`wss:` address they type. Sends only (peer mode by WebRTC was cut, Log hub plan D62) | Collecting logs from a machine the visitor cannot install on or sign in to | [../log-hub/plan.md](../log-hub/plan.md), [../log-hub/remote-link.md](../log-hub/remote-link.md) |
 
@@ -138,9 +138,11 @@ The rules are only as good as the guarantee that no other code path opens a conn
   `http://127.0.0.1` and `https://127.0.0.1`, M8 and M17). From a meta, `form-action`, `base-uri` and `img-src` (CSS
   backgrounds too) are enforced, `'self'` covers a WebSocket to the page's own host and port, and `worker-src 'self'
   blob:` refuses a `data:` worker (M17). The meta is written by the post-build step, never through `next/head`, and is
-  never edited: Chromium takes a changed `content` as one more policy, Firefox ignores it; the bench's adds `ws://127.0.0.1:*`. The Python playground (`/python/`) is left out: its service worker
-  already sets its own policy per network mode, and the browser applies every policy at once, so a site-wide
-  `'self'` would break its Package index, Selected hosts and Everything modes. No browser enforces the `webrtc` directive. This needs a check of every tool that fetches its own assets, workers and wasm (pdf.js, OCR, Ghostscript,
+  never edited: Chromium takes a changed `content` as one more policy, Firefox ignores it; the bench's adds `ws://127.0.0.1:*`. The Python playground runs at its own origin
+  since 2026-12-14 (Log hub plan D52) and its standalone build gets no such meta: its service worker already sets a
+  policy per network mode, and the browser applies every policy at once, so a `'self'` would break its Package index,
+  Selected hosts and Everything modes. On this site `/python/main` is a hand-over page and gets the meta like any
+  page; `/python/harness` is the same hand-over page since step PM5, so nothing here registers that service worker. No browser enforces the `webrtc` directive. This needs a check of every tool that fetches its own assets, workers and wasm (pdf.js, OCR, Ghostscript,
   h5wasm, zxing-wasm, the 3D readers), so it is a step of its own with a full `npm run ui` run of every harness.
 - **E3. Harness checks, both ways.** Every harness keeps its L1 check (every request stays on the site). A shared
   check for a tool with a link starts a local test receiver and verifies that a link opens only after the real click
@@ -172,9 +174,12 @@ bind it. A script that runs before the policy meta is read is not bound until th
 the document keeps the policies of the page it was loaded as and never gets the new page's own: whether a strict
 policy is in force is asked with a probe (Log hub plan D70), not by looking for a meta (M17).
 
-Until the Python playground moves to an origin of its own (Log hub plan D52), a visitor's Python code shares this
-site's storage, `BroadcastChannel` and Web Locks: it can read the serial monitor's logs and post messages that look
-like a source tool's. The Log hub does not ship before that move.
+The Python playground runs at `https://python.yotasage.com` since 2026-12-14 (Log hub plan D52 and D82,
+[../python/move.md](../python/move.md)): another origin and, with this site on `github.io`, another site, so a
+visitor's Python code there shares none of this site's storage, `BroadcastChannel` or Web Locks. Left on this
+site's origin: `/python/main`, a hand-over page that unregisters the old `/python/` service worker and forwards to
+the new address, `/python/harness`, the same hand-over page since step PM5 (2026-12-14), and, until BL507 removes them for size,
+the playground's files (`/python/`, `/pyodide/`), which no page here loads or registers.
 
 Browser extensions on a shared computer can read and change the page, the token field included; nothing on the page
 can stop them, so C10's words say so.

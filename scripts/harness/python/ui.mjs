@@ -1,13 +1,18 @@
 // Python Playground 3-Browser UI Harness (`npm run ui [base URL]` in scripts/harness/python/).
-// Verifies /python/main against the real static export (out/ served with ZERO custom security headers)
+// Verifies /python/main against the real standalone static export (out-python/ served alone with ZERO custom security
+// headers; since PM4 the playground is built only there, and /python/main on the main site is the hand-over page
+// that handover.mjs checks)
 // across Edge (msedge), Firefox, and WebKit: desktop (1280x800) & phone (375x812),
 // Light & Dark themes, EN & NB languages, interactive Monaco/xterm/Run/input()/Traceback/Stop/REPL,
 // and all W1-W9 security UI flows.
 //
 // Usage:
-//   node ui.mjs                         # builds out/, serves on http://localhost:3023, tests all 3 browsers
-//   node ui.mjs --no-build              # reuses existing out/
-//   node ui.mjs http://localhost:3023   # runs against an already-running server
+//   node ui.mjs                         # builds the export with NEXT_PUBLIC_PYTHON_STANDALONE=1, prunes it into
+//                                       # out-python/ (docs/python/move.md M3/M4), serves that alone on
+//                                       # http://localhost:3023 and tests all 3 browsers
+//   node ui.mjs --no-build              # reuses existing out-python/
+//   node ui.mjs https://python.yotasage.com   # runs against an already-running server or the live site
+//   (--standalone is accepted and changes nothing: the playground is only built standalone since PM4)
 //   PYTHON_BROWSERS=edge,firefox,webkit # optional browser filter
 
 import { spawnSync } from 'node:child_process';
@@ -30,10 +35,13 @@ import { runSelectionUiSuite } from './ui-selection-checks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../../..');
-const outDir = join(repoRoot, 'out');
-
 const rawArgs = process.argv.slice(2);
 const noBuild = rawArgs.includes('--no-build');
+// The playground's standalone site: / sends the visitor on to /python/main, and links to the rest of the site are
+// absolute links to the main site, which the checks answer with a stub page and never fetch.
+const standalone = true;
+const MAIN_SITE = 'https://yotasage.github.io';
+const outDir = join(repoRoot, standalone ? 'out-python' : 'out');
 const externalBaseUrl = rawArgs.find((a) => !a.startsWith('-')) || '';
 const BROWSERS = (process.env.PYTHON_BROWSERS || 'edge,firefox,webkit')
   .split(',')
@@ -281,44 +289,33 @@ async function runBrowserSuite(browserName, browser, baseUrl) {
 
     try {
       // 1. Home entry & clean hard-navigation exit & /licenses
-      await record(browserName, 'Home card -> /python/main (COI) -> Home (non-COI) & /licenses', async () => {
-        await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded' });
-        const cardLink = page.locator('a[href="/python/main"]').first();
-        await cardLink.waitFor({ state: 'visible', timeout: 10000 });
-
-        // Verify it is a plain <a href="/python/main"> (hard navigation, not Next SPA Link)
-        const cardInfo = await cardLink.evaluate((el) => {
-          const rect = el.getBoundingClientRect();
-          return {
-            tag: el.tagName,
-            href: el.getAttribute('href'),
-            visible: rect.width > 0 && rect.height > 0,
-            text: el.textContent || '',
-          };
+      if (standalone) {
+        await record(browserName, 'Standalone: / -> /python/main (COI, query and hash kept), links to the main site', async () => {
+          await page.goto(`${baseUrl}/?from=root#top`, { waitUntil: 'domcontentloaded' });
+          await page.waitForURL((u) => u.pathname === '/python/main', { timeout: 15000 });
+          const arrived = new URL(page.url());
+          if (arrived.search !== '?from=root' || arrived.hash !== '#top') {
+            return `/ did not keep the query and hash: ${page.url()}`;
+          }
+          await page.goto(`${baseUrl}/python/main`, { waitUntil: 'domcontentloaded' });
+          await waitIsolatedMain(page, 20000);
+          const links = await page.evaluate(() => ({
+            canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',
+            ogUrl: document.querySelector('meta[property="og:url"]')?.getAttribute('content') || '',
+            home: [...document.querySelectorAll('header a')].map((a) => a.getAttribute('href')),
+            footer: [...document.querySelectorAll('footer a')].map((a) => a.getAttribute('href')),
+          }));
+          const want = 'https://python.yotasage.com/python/main';
+          if (links.canonical !== want || links.ogUrl !== want) return `canonical/og:url not ${want}: ${JSON.stringify(links)}`;
+          if (!links.home.includes(`${MAIN_SITE}/`)) return `header has no home link to ${MAIN_SITE}/: ${JSON.stringify(links.home)}`;
+          if (!links.footer.includes(`${MAIN_SITE}/references`) || !links.footer.includes('/licenses')) {
+            return `footer links unexpected: ${JSON.stringify(links.footer)}`;
+          }
+          const errs = errTracker.getErrors();
+          if (errs.length > 0) return `console/page errors on /python/main entry: ${errs.join(' | ')}`;
+          return true;
         });
-        if (cardInfo.tag !== 'A' || cardInfo.href !== '/python/main' || !cardInfo.visible) {
-          return `invalid home card link: ${JSON.stringify(cardInfo)}`;
-        }
-
-        // Click Home card -> arrives at /python/main and becomes crossOriginIsolated
-        await Promise.all([
-          page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => null),
-          cardLink.click(),
-        ]);
-        await waitIsolatedMain(page, 20000);
-
-        const errsOnMain = errTracker.getErrors();
-        if (errsOnMain.length > 0) {
-          return `console/page errors on /python/main entry: ${errsOnMain.join(' | ')}`;
-        }
-
-        // Verify Home link in ToolHeader performs clean hard navigation exiting isolation
-        // (Dismiss W1 not needed to inspect header, or navigate directly via header home link after checking it)
-        // Since W1 modal is blocking pointer events, verify home link href first, ack or use dedicated exit check after W1?
-        // Actually check Home exit right after W1? Wait: let's click Home link cleanly after closing or via separate check!
-        // Let's verify W1 is visible BEFORE clicking Home, OR verify Home exit right after W1 ack so we test clicking the actual UI button!
-        return true;
-      });
+      }
 
       // 2. W1 First-visit dialog & W2 honest status note
       await record(browserName, 'W1 first-visit dialog (Scratchpad + W9 + localStorage) & W2 note', async () => {
@@ -373,18 +370,25 @@ async function runBrowserSuite(browserName, browser, baseUrl) {
           return `W2 collapsible state unexpected: before=${openBefore} expand=${openAfterExpand} collapse=${openAfterCollapse}`;
         }
 
-        // Now test clicking ToolHeader Home link -> exits isolation cleanly, then /licenses, then back to /python/main
-        const homeLink = page.locator('header a[href="/"]').first();
+        // Now test clicking ToolHeader Home link -> exits isolation cleanly, then /licenses, then back to /python/main.
+        // Standalone: the link goes to the main site, answered here by a stub page so nothing leaves the machine.
+        const homeHref = standalone ? `${MAIN_SITE}/` : '/';
+        const stubMainSite = (route) =>
+          route.fulfill({ status: 200, contentType: 'text/html', body: '<!DOCTYPE html><title>main site stub</title>' });
+        if (standalone) await page.route(`${MAIN_SITE}/**`, stubMainSite);
+        const homeLink = page.locator(`header a[href="${homeHref}"]`).first();
         await homeLink.waitFor({ state: 'visible', timeout: 5000 });
         await Promise.all([
           page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 15000 }),
           homeLink.click(),
         ]);
         const homeState = await page.evaluate(() => ({
+          href: window.location.href,
           path: window.location.pathname,
           coi: window.crossOriginIsolated,
         }));
-        if (homeState.path !== '/' || homeState.coi !== false) {
+        if (standalone) await page.unroute(`${MAIN_SITE}/**`, stubMainSite);
+        if ((standalone ? homeState.href !== homeHref : homeState.path !== '/') || homeState.coi !== false) {
           return `Home link did not cleanly exit isolation: ${JSON.stringify(homeState)}`;
         }
 
@@ -1104,17 +1108,28 @@ let baseUrl = externalBaseUrl.replace(/\/+$/, '');
 
 if (!baseUrl) {
   if (!noBuild || !existsSync(join(outDir, 'python', 'main.html'))) {
-    console.log('=== Building Static Export (npm run build:export) ===');
+    console.log(`=== Building Static Export (npm run build:export${standalone ? ', standalone' : ''}) ===`);
     const build = spawnSync(process.execPath, [join(repoRoot, 'scripts', 'build-export.mjs')], {
       cwd: repoRoot,
       stdio: 'inherit',
+      env: standalone ? { ...process.env, NEXT_PUBLIC_PYTHON_STANDALONE: '1' } : process.env,
     });
     if (build.status !== 0) {
       console.error('FAILED: build-export.mjs');
       process.exit(1);
     }
+    if (standalone) {
+      const prune = spawnSync(process.execPath, [join(repoRoot, 'scripts', 'python-standalone.mjs'), join(repoRoot, 'out'), outDir], {
+        cwd: repoRoot,
+        stdio: 'inherit',
+      });
+      if (prune.status !== 0) {
+        console.error('FAILED: python-standalone.mjs');
+        process.exit(1);
+      }
+    }
   } else {
-    console.log('=== Reusing existing static export in out/ (--no-build) ===');
+    console.log(`=== Reusing existing static export in ${standalone ? 'out-python' : 'out'}/ (--no-build) ===`);
   }
   servers = await startHarnessServers(outDir, { primaryPort: 3023, secondaryPort: 3024 });
   baseUrl = servers.primaryOrigin;

@@ -90,6 +90,7 @@ test('toolCatalog: findToolByPath resolves tool and PDF sub-tool routes', () => 
   assert.equal(findToolByPath('/calculator/main?expr=1+1')?.id, 'calculator');
   assert.equal(findToolByPath('/pdf/merge')?.id, 'pdf');
   assert.equal(findToolByPath('/em-sim/main/')?.id, 'emsim');
+  assert.equal(findToolByPath('/python/main')?.id, 'python');
   assert.equal(findToolByPath('/unknown/route'), null);
 });
 
@@ -128,6 +129,12 @@ test('toolCatalog: suggestRouteMatches recovers missing /main, aliases, and PDF 
 
   const none = suggestRouteMatches('/totally-unknown-zzzz', tEn);
   assert.equal(none.length, 0);
+
+  // The Python playground lives at its own origin (docs/python/move.md PM4).
+  const py = suggestRouteMatches('/python', tEn);
+  assert.equal(py[0]?.href, 'https://python.yotasage.com/python/main');
+  assert.equal(py[0]?.reason, 'missing-main');
+  assert.equal(searchCatalog('python', tEn)[0]?.href, 'https://python.yotasage.com/python/main');
 });
 
 test('toolPrefs: parseToolIdList, togglePinnedToolId, and pushRecentToolId behave safely', () => {

@@ -2,9 +2,11 @@
 // Runs:
 //   Part A: Pure-Node unit checks for lib/python/{network,protocol,tiers}.ts + coi-sw.js parity.
 //   Part B: 3-browser static-export verification (Edge msedge, Firefox, WebKit) against
-//           http://localhost:3023 (zero custom headers) + http://127.0.0.1:3024 (second origin).
+//           http://localhost:3023 (zero custom headers) + http://127.0.0.1:3024 (second origin), serving the
+//           standalone site (out-python/, built with NEXT_PUBLIC_PYTHON_STANDALONE=1 and pruned with --with-harness
+//           so that it keeps /python/harness; since PM5 the main site's /python/harness is the hand-over page).
 // Flags:
-//   --no-build              Skip running `npm run build:export` when out/python/harness.html exists
+//   --no-build              Skip the build when out-python/python/harness.html exists
 //   PYTHON_BROWSERS=edge,firefox,webkit  Restrict browser list (default: all 3)
 //   PYTHON_PARTS=corpus,security,fs,plots,examples,packages,display  Restrict Part B parts (default: all)
 //   PYTHON_PORT=3091        Primary port (default 3023); the second origin uses the next port
@@ -27,7 +29,7 @@ import { runUnitChecks } from './unit-checks.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../../..');
-const outDir = join(repoRoot, 'out');
+const outDir = join(repoRoot, 'out-python');
 const argv = process.argv.slice(2);
 const noBuild = argv.includes('--no-build');
 const BROWSERS = (process.env.PYTHON_BROWSERS || 'edge,firefox,webkit')
@@ -101,17 +103,27 @@ totalFailed += unit.failed;
 allFailures.push(...unit.failures);
 
 if (!noBuild || !existsSync(join(outDir, 'python', 'harness.html'))) {
-  console.log('\n=== Building Static Export (npm run build:export) ===');
+  console.log('\n=== Building the standalone export (npm run build:export with the switch, pruned --with-harness) ===');
   const build = spawnSync(process.execPath, [join(repoRoot, 'scripts', 'build-export.mjs')], {
     cwd: repoRoot,
     stdio: 'inherit',
+    env: { ...process.env, NEXT_PUBLIC_PYTHON_STANDALONE: '1' },
   });
   if (build.status !== 0) {
     console.error('FAILED: build-export.mjs');
     process.exit(1);
   }
+  const prune = spawnSync(
+    process.execPath,
+    [join(repoRoot, 'scripts', 'python-standalone.mjs'), join(repoRoot, 'out'), outDir, '--with-harness'],
+    { cwd: repoRoot, stdio: 'inherit' },
+  );
+  if (prune.status !== 0) {
+    console.error('FAILED: python-standalone.mjs');
+    process.exit(1);
+  }
 } else {
-  console.log('\n=== Reusing existing static export in out/ (--no-build) ===');
+  console.log('\n=== Reusing existing standalone export in out-python/ (--no-build) ===');
 }
 
 const primaryPort = Number(process.env.PYTHON_PORT) || 3023;

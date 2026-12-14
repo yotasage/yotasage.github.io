@@ -8,6 +8,7 @@ import { useMathSettings } from '../../lib/ui/mathSettings';
 import { ExperienceMode, useExperienceMode } from '../../lib/ui/mode';
 import { useSettingsModal } from '../../lib/ui/settingsModal';
 import { useShareModal } from '../../lib/ui/shareModal';
+import { mainSiteHref } from '../../lib/ui/standalone';
 import { ResolvedTheme, useTheme } from '../../lib/ui/theme';
 import styles from '../../styles/DesignSystem.module.css';
 import HomeIcon from '../icons/home';
@@ -251,12 +252,12 @@ export default function ToolHeader<T extends string = string>({
           ) : (
             <>
               {hardHomeLink ? (
-                <a href="/" className={styles.homePill} aria-label={t('header.homeAria')}>
+                <a href={mainSiteHref('/')} className={styles.homePill} aria-label={t('header.homeAria')}>
                   <HomeIcon width={14} height={15} color="currentColor" />
                   <span className={styles.homeLabel}>{t('common.tools')}</span>
                 </a>
               ) : (
-                <Link href="/" className={styles.homePill} aria-label={t('header.homeAria')}>
+                <Link href={mainSiteHref('/')} className={styles.homePill} aria-label={t('header.homeAria')}>
                   <HomeIcon width={14} height={15} color="currentColor" />
                   <span className={styles.homeLabel}>{t('common.tools')}</span>
                 </Link>

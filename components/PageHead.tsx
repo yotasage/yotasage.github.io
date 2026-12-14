@@ -1,8 +1,9 @@
 import Head from 'next/head';
 
 import { getPageHeadMeta, SITE_AUTHOR } from '../lib/ui/pageHeadMeta';
+import { SITE_ORIGIN } from '../lib/ui/standalone';
 
-export const SITE_ORIGIN = 'https://yotasage.github.io';
+export { SITE_ORIGIN };
 
 export interface PageHeadProps {
   title: string;
@@ -37,7 +38,7 @@ export default function PageHead({
       <meta key="description" name="description" content={description} />
       <link key="canonical" rel="canonical" href={canonicalUrl} />
       <link key="icon" rel="icon" href="/favicon.ico" />
-      <meta key="og:site_name" property="og:site_name" content="yotasage.github.io" />
+      <meta key="og:site_name" property="og:site_name" content={SITE_ORIGIN.slice('https://'.length)} />
       <meta key="og:type" property="og:type" content="website" />
       <meta key="og:title" property="og:title" content={fullTitle} />
       <meta key="og:description" property="og:description" content={description} />

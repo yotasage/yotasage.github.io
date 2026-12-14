@@ -2,6 +2,7 @@
 // Consumes build-time metadata generated into lib/generated/page-meta.json.
 import rawMeta from './generated/page-meta.json';
 import { humanizePath, normalizePathname } from './ui/pageHeadMeta';
+import { PYTHON_STANDALONE, SITE_ORIGIN } from './ui/standalone';
 
 export type PageKind = 'project' | 'tool' | 'page';
 
@@ -89,7 +90,17 @@ export interface CitationDownloadMeta {
   mimeType: string;
 }
 
-const manifest = rawMeta as PageMetaManifest;
+// In the playground's standalone build (lib/ui/standalone.ts) citations and share links name its own origin.
+const manifest = PYTHON_STANDALONE ? onOrigin(rawMeta as PageMetaManifest, SITE_ORIGIN) : (rawMeta as PageMetaManifest);
+
+function onOrigin(m: PageMetaManifest, origin: string): PageMetaManifest {
+  const from = m.project.origin;
+  const routes: Record<string, PageCitationMeta> = {};
+  for (const [route, page] of Object.entries(m.routes)) {
+    routes[route] = page.url.startsWith(from) ? { ...page, url: origin + page.url.slice(from.length) } : page;
+  }
+  return { ...m, project: { ...m.project, origin }, routes };
+}
 
 const BIBTEX_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] as const;
 const FULL_MONTHS = [

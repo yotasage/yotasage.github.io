@@ -138,7 +138,7 @@ Two reviews (Gemini 4 Neon, with a follow-up; Fable 5.2): what they found and wh
 | # | Decision |
 | --- | --- |
 | D51 | **The Log hub stays a tab of its own** (D1, D3 confirmed); the tab-to-tab traffic is locked down by D52 and D53. |
-| D52 | **The Python playground moves to an origin of its own** before the Log hub ships, so a visitor's Python code cannot reach the site's storage, `BroadcastChannel` or Web Locks. How: D82 (a custom domain). Until it moves, its warning says what its code can reach. The serial monitor's planned Python devices (T5) need the same isolation. |
+| D52 | **The Python playground moves to an origin of its own** before the Log hub ships, so a visitor's Python code cannot reach the site's storage, `BroadcastChannel` or Web Locks. How: D82 (a custom domain). Until it moves, its warning says what its code can reach. The serial monitor's planned Python devices (T5) need the same isolation. *(Met 2026-12-14: the playground runs at `python.yotasage.com`, and since step PM5 (`366f7107`) no page on this site starts Python or registers its service worker: `/python/main` and `/python/harness` here are hand-over pages. BL507 is left, only for size: the unused playground files this site still serves.)* |
 | D53 | **A feed starts only by a click in the source tool** ("Send to Log hub" on that connection; reverses D47). The hub may only ask a source to catch up or to stop a feed (narrows D48). |
 | D54 | **Push only** in the first version; pull goes to the backlog (BL503; amends D14). |
 | D55 | **The hub's editor keeps the captures builder, without the raw format** (amends D37): the serial monitor already logs raw bytes where those bytes exist. |
@@ -194,13 +194,18 @@ origin is scheme, host and port), so `yotasage/python-playground` separates noth
 Cloudflare, where the domain was bought); `python` is a `CNAME` to `yotasage.github.io`, DNS only (not proxied, so
 GitHub issues the certificate and nothing stands between the visitor and the files), with no wildcard, apex or `www`
 record; `yotasage/python-playground` has a placeholder page, `python.yotasage.com` as its custom domain, an approved
-certificate and "Enforce HTTPS" on. The first Pages deploys that evening failed on GitHub's side ("Deployment failed,
-try again later", during a GitHub Webhooks incident), so the address answered GitHub's 404. **Since 2026-12-14 it
-serves** the placeholder over HTTPS: a new Pages build of the same commit (`POST /repos/yotasage/python-playground/pages/builds`)
-deployed in under a minute. Two of the failed runs stay listed as "queued" with every job finished; GitHub refuses to
-cancel them (409, also for force-cancel), they block nothing, and only deleting them removes them. DNSSEC waits for
-its DS record at `.com`. The move itself (step 4) was started the same evening on the branch
-`python-move` (worktree `E:\repos\yotasage-python-move`), planned in `docs/python/move.md` there. The steps:
+certificate and "Enforce HTTPS" on. The first Pages deploys that evening failed on GitHub's side (a GitHub Webhooks
+incident; two of the runs stay listed as "queued", which GitHub refuses to cancel and which block nothing).
+**Since 2026-12-14 `https://python.yotasage.com/python/main` serves the playground** (`/` forwards there): a
+workflow in `yotasage/python-playground` builds the standalone export from this repository once a day (03:23 UTC,
+only when `main` has moved and its Pages build passed), on a push there and on demand, and writes the site commit
+it built from to `built-from.txt`; no token for it is stored here. **The playground left this site's origin the same day** (step PM4 of
+[../python/move.md](../python/move.md), decisions M1–M6): `/python/main` here is a hand-over page that unregisters
+the `/python/` service worker and forwards to the new address, where files and settings start empty; the home card,
+the command palette and the 404 suggestions link there. Since step PM5 (`366f7107`, the same day) `/python/harness` here is the same hand-over page,
+so no page on this site starts Python or registers its service worker; the engine checks run on the standalone
+build, and `python.yotasage.com` does not serve that test page. Still served from this site until BL507, only
+for size: the playground's files, which nothing here loads. DNSSEC waits for its DS record at `.com`. The steps:
 
 1. Verify `yotasage.com` for the GitHub account (account settings, Pages, "Add a domain": a TXT record), so nobody
    else can claim a subdomain of it on GitHub Pages. No wildcard record (`*.yotasage.com`) pointing at GitHub.
@@ -240,7 +245,7 @@ Scratchpad and settings starting empty, the Pyodide files, T5's frame) is in [re
 
 ## Steps (a sketch; none starts before the owner says so; step 2 is L0–L10 in [engine-steps.md](engine-steps.md))
 
-0. Before any code: the reach test from the lab (D60), which settles O11; the link protocol ([protocol.md](protocol.md), D75) checked by both reviewers and frozen, with shared test vectors; BL504 and BL505 (D67). Before the Log hub ships: the Python playground on its own origin (D52).
+0. Before any code: the reach test from the lab (D60), which settles O11; the link protocol ([protocol.md](protocol.md), D75) checked by both reviewers and frozen, with shared test vectors; BL504 and BL505 (D67). Before the Log hub ships: the Python playground on its own origin (D52; met 2026-12-14, BL507 left for size only).
 1. Measurements: D10 and the rest of M1–M21 in Chrome, Edge and Firefox (the list as rewritten by D77; on the branch `log-hub`; the list and its state are in [measurements.md](measurements.md): M1–M6, M8, M17 and M21 measured 2026-12-13, M10, M15 and M18 on 2026-12-14, M16 partly; what they mean for the design is in [findings.md](findings.md); the engine map is done: research-engine.md).
 2. Move the logging engine into shared code; the serial monitor's checks pass unchanged (BL635). The journal's needs for resume (D70) are step L8.
 3. The Log hub on the shared engine, with sources from the serial monitor and simulated sources.
