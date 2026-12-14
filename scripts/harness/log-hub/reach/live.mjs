@@ -1,7 +1,7 @@
 // One command for a reach test session: starts server.mjs and every route to it, checks each route from this PC,
 // and lists the addresses to open at the lab. Zero dependencies.
 //
-//   node scripts/harness/log-hub/reach/live.mjs [port] [--named <https address>]... [--funnel] [--no-quick]
+//   node scripts/harness/log-hub/reach/live.mjs [port] [--named <https address>]... [--funnel] [--no-quick] [--show-token]
 //   node scripts/harness/log-hub/reach/live.mjs status     what the running (or last) server has seen so far
 //   node scripts/harness/log-hub/reach/live.mjs stop       stops a session started in another terminal
 //
@@ -86,7 +86,7 @@ function status() {
     last = e.t;
     if (e.ev === 'start') console.log(`Log ${name}: server started ${e.t}, port ${e.port}, routes: ${(e.routes || []).join(', ') || 'none named'}`);
     else if (e.ev === 'connect') {
-      socks.set(e.id, { id: e.id, host: e.host, cross: e.cross, openAt: at, lastPong: at, maxGap: 0, pongs: 0, closed: null });
+      socks.set(e.id, { id: e.id, ip: e.ip ?? e.cfIp, country: e.country, host: e.host, cross: e.cross, openAt: at, lastPong: at, maxGap: 0, pongs: 0, closed: null });
       const d = door(e.host);
       d.ws++;
       d.via = e.via || d.via;
@@ -133,7 +133,7 @@ function status() {
     for (const s of mine) {
       const end = s.closedAt ?? now;
       const gap = Math.max(s.maxGap, end - s.lastPong);
-      console.log(`    ${s.role} ws#${s.id} via ${s.host}${s.cross ? ' cross-origin' : ''}: ${s.closed || 'open'}, ${sec(end - s.openAt)} s, ${s.pongs} pongs, largest Pong gap ${sec(gap)} s`);
+      console.log(`    ${s.role} ws#${s.id} via ${s.host}${s.cross ? ' cross-origin' : ''}: ${s.closed || 'open'}, ${sec(end - s.openAt)} s, ${s.pongs} pongs, largest Pong gap ${sec(gap)} s${s.pongs ? `, last Pong ${new Date(s.lastPong).toISOString().slice(11, 19)} UTC` : ''}${!s.closed && now - s.lastPong > 45000 ? ' ** SILENT NOW **' : ''}${s.ip ? `, from ${s.ip}${s.country ? ' ' + s.country : ''}` : ''}`);
     }
   }
   if (!any) console.log('  none yet');
@@ -170,10 +170,12 @@ async function session(args) {
   let port = 8787;
   let quick = true;
   let funnel = false;
+  let showToken = false;
   const named = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--no-quick') quick = false;
+    else if (a === '--show-token') showToken = true;
     else if (a === '--funnel') funnel = true;
     else if (a === '--named' && args[i + 1]) {
       const v = args[++i];
@@ -271,7 +273,7 @@ async function session(args) {
 
   // 4. The server, told its routes.
   server = spawn(process.execPath, [path.join(HERE, 'server.mjs'), String(port)], {
-    env: { ...process.env, REACH_ROUTES: routes.map((r) => r.origin).join(','), REACH_STDIN_STOP: '1', REACH_LIVE: '1' },
+    env: { ...process.env, REACH_ROUTES: routes.map((r) => r.origin).join(','), REACH_STDIN_STOP: '1', REACH_LIVE: '1', ...(showToken ? { REACH_SHOW_TOKEN: '1' } : {}) },
     stdio: ['pipe', 'pipe', 'inherit'],
   });
   let banner = '';

@@ -72,9 +72,41 @@ worker (server Ping every 20 s) and sends a POST from the worker every minute.
 - **The Web Lock on the hub's page (`loghub-alive`, D38) is required**, not optional: without it Edge stops the link after 15 minutes
   hidden, worker included.
 
+## Later the same day: more devices and longer runs
+
+Second and third sessions (2026-12-14, 17:55 to after 20:30 UTC), the page at the Funnel address and the named
+Cloudflare tunnel as the receiver, the Web Lock held in every run. From the third session on the page collects more
+(`extra.js`: environment, events, probes after a lost socket, a replacement page socket, automatic sending).
+
+- **Cloudflare as the receiver, lab PC, 45 minutes hidden**: Edge 159, Chrome 158 and Firefox 162 held both sockets
+  with every Ping answered and 45 POSTs each, none failed. Browsers reach both routes over HTTP/2.
+- **Cloudflare closes WebSockets itself.** In a run of 1 h 46 min the lab PC got five closes with code 1001 and the
+  reason "CloudFlare WebSocket proxy restarting" (Edge three, Firefox two; the sockets had lived 21 to 98 minutes), and
+  Chrome lost two with code 1006 and no close frame, which the receiver noticed only 30 s later through its unanswered
+  Pings. After each loss the receiver answered a ping in 33 to 81 ms and a new socket opened in 64 to 125 ms, at 0, 5,
+  30 and 120 s. The worker’s POSTs (104 or 105 per tab) never failed.
+- **A laptop on the university Wi-Fi (Chrome 159)** lost the page’s socket silently (code 1006, page not frozen, lock
+  held, on mains power or not made no difference) while the worker’s socket and all 31 POSTs went on. The receiver
+  saw nothing for 17 minutes, until a write failed. In a later run it lost both sockets after 70 minutes.
+- **Android (Chrome 158, Galaxy S23 Ultra), university Wi-Fi and 5G**: both routes connect. The sockets close 5 to
+  12 s after the page leaves the screen (app switch, screen off, or the screen timeout after 600 s), with the Web Lock
+  held, and Chrome freezes the page 60 s after it is hidden. With a Screen Wake Lock the screen stayed on untouched
+  and the link held for 36 minutes, until a touch took the page off the screen.
+
+What it adds to the above:
+
+- **O11**: a WebSocket through Cloudflare breaks a few times an hour and has to be reopened; a POST per chunk never
+  saw those breaks. The hub needs reconnecting with resume either way, and this weighs
+  against the rate advantage of the WebSocket. The choice still waits for the owner.
+- **The receiver judges liveness by its own clock** (Pings with a deadline): a lost socket is often not announced.
+- **A phone cannot feed the receiver from the background.** Only a page on the screen keeps its link; a Screen Wake
+  Lock is the one way to hold it.
+- **A page that sends with `keepalive`** must read every answer to its end and keep those bodies small: Chromium
+  refuses a keepalive request once the unread ones add up to 64 KiB (it stopped the kit’s automatic sending).
+- **A receiver’s refusals and rate limit need CORS headers**, and a rate limit should be counted per sender: three tabs
+  loading at once tripped the kit’s single count.
+
 ## Not tested
 
-- Safari, phones, and any network but the lab's wired one.
-- A long test through the named Cloudflare tunnel as the receiver (the long tests used Funnel as the receiver and
-  Cloudflare for the page); Cloudflare's idle timeout for a WebSocket was not reached in the quick tests.
-- Longer than 32 minutes, and a discard under memory pressure (M2, M3).
+- Safari and an iPhone (planned for late December 2026).
+- Longer than two hours (a run of days on the lab PC started 2026-12-14), and a discard under memory pressure (M2, M3).
