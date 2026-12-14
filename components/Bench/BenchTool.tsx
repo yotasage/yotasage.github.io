@@ -1,0 +1,280 @@
+import { useRouter } from 'next/router';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { REQUEST_FILTERS } from '../../lib/bench/transport/webserial';
+import { type BenchClient, type BenchSupport, benchSupport } from '../../lib/bench/worker/client';
+import { errorText, type Snapshot } from '../../lib/bench/worker/protocol';
+import { openBenchClient } from '../../lib/bench/worker/spawn';
+import { useI18n } from '../../lib/ui/i18n';
+import styles from '../../styles/Bench.module.css';
+import BenchNote from './BenchNote';
+import Busy from './Busy';
+import FilesList from './FilesList';
+import InstrumentPanel from './InstrumentPanel';
+import { LiveBus } from './live';
+import SessionBar from './SessionBar';
+
+/** The page's own locks (D38): one for the tool's life (a second tab waits: two workers must not share the ports),
+ * one while any log runs (Edge freezes a hidden tab after 900 s unless the *page* holds a lock). Neither starts with
+ * `serial-journal:`, the prefix the store reads to find live sessions. */
+const TAB_LOCK = 'bench-page';
+const LOG_LOCK = 'bench-page-logging';
+const STARTABLE = new Set(['starting', 'connected', 'paused', 'lost', 'notAnswering']);
+const PORT_SHOWN = new Set(['opening', 'identifying', 'streaming', 'silent', 'unknown', 'duplicate', 'failed', 'frozen']);
+
+interface SerialLike {
+  requestPort(options: { filters: readonly { usbVendorId: number }[] }): Promise<unknown>;
+}
+
+/**
+ * Instrument control (B1a, P1): the page of instrument panels. All it knows of the instruments is the worker's
+ * snapshot (docs/bench/modules-worker.md); the worker is made after mount only (a static export has no Worker on the
+ * server). A snapshot renders the page; the numbers between snapshots go round React through `LiveBus`.
+ */
+export default function BenchTool() {
+  const { t } = useI18n();
+  const router = useRouter();
+  const bus = useMemo(() => new LiveBus(), []);
+  const [support, setSupport] = useState<BenchSupport | null>(null);
+  const [client, setClient] = useState<BenchClient | null>(null);
+  const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [fatal, setFatal] = useState<string | null>(null);
+  const [bootError, setBootError] = useState<string | null>(null);
+  const [otherTab, setOtherTab] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [hiddenMs, setHiddenMs] = useState(0);
+
+  useEffect(() => {
+    const sup = benchSupport();
+    setSupport(sup);
+    if (sup.message !== null) return undefined;
+    let dead = false;
+    let made: BenchClient | null = null;
+    let unsubscribe = (): void => {};
+    let release = (): void => {};
+    const begin = (): void => {
+      setOtherTab(false);
+      let c: BenchClient;
+      try {
+        c = openBenchClient();
+      } catch (e) {
+        setBootError(errorText(e));
+        return;
+      }
+      made = c;
+      let lastState: Snapshot | null = null;
+      let lastError: string | null = null;
+      unsubscribe = c.subscribe((view) => {
+        if (view.state !== lastState) setSnap((lastState = view.state));
+        if (view.error !== lastError) setFatal((lastError = view.error));
+        bus.push(view.live);
+      });
+      setClient(c);
+      c.start()
+        .then(() => (!dead && window.location.hash === '#sim' ? c.simulate(true) : undefined))
+        .catch((e) => {
+          if (!dead) setBootError(errorText(e));
+        });
+    };
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    if (locks !== undefined) {
+      let granted = false;
+      const late = setTimeout(() => {
+        if (!granted && !dead) setOtherTab(true);
+      }, 400);
+      void locks.request(TAB_LOCK, () => {
+        granted = true;
+        clearTimeout(late);
+        if (dead) return undefined;
+        begin();
+        return new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      });
+    } else begin();
+    const tick = setInterval(() => bus.emit(), 1000);
+    const leave = (): void => {
+      if (made !== null) void made.shutdown().catch(() => {});
+    };
+    window.addEventListener('pagehide', leave);
+    return () => {
+      dead = true;
+      clearInterval(tick);
+      window.removeEventListener('pagehide', leave);
+      unsubscribe();
+      if (made !== null) void made.shutdown().catch(() => {}).then(() => release());
+      else release();
+    };
+  }, [bus]);
+
+  const logging = snap !== null && snap.logging;
+  const leaveText = useRef('');
+  leaveText.current = t('bench.session.leave');
+
+  // While any log runs (D38, D51): the page's Web Lock, the screen wake lock (taken again when the page shows
+  // again: the browser drops it when the page hides), a question before leaving, and a count of the hidden time.
+  useEffect(() => {
+    if (!logging) return undefined;
+    let dead = false;
+    let release = (): void => {};
+    let sentinel: WakeLockSentinel | null = null;
+    let hiddenAt = document.visibilityState === 'hidden' ? Date.now() : 0;
+    if (navigator.locks !== undefined) {
+      void navigator.locks.request(LOG_LOCK, { mode: 'shared' }, () =>
+        dead ? undefined : new Promise<void>((resolve) => {
+          release = resolve;
+        }));
+    }
+    const wake = (): void => {
+      if (dead || document.visibilityState !== 'visible' || navigator.wakeLock === undefined) return;
+      navigator.wakeLock.request('screen').then(
+        (s) => {
+          if (dead) void s.release().catch(() => {});
+          else sentinel = s;
+        },
+        () => {},
+      );
+    };
+    const visibility = (): void => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (hiddenAt !== 0) {
+        const was = Date.now() - hiddenAt;
+        hiddenAt = 0;
+        setHiddenMs((ms) => ms + was);
+      }
+      wake();
+    };
+    const before = (e: BeforeUnloadEvent): void => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    const route = (): void => {
+      if (window.confirm(leaveText.current)) return;
+      router.events.emit('routeChangeError');
+      // The Pages Router has no other way to stop a navigation than an error thrown from this event.
+      throw 'Instrument control: navigation cancelled while logging';
+    };
+    wake();
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('beforeunload', before);
+    router.events.on('routeChangeStart', route);
+    return () => {
+      dead = true;
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('beforeunload', before);
+      router.events.off('routeChangeStart', route);
+      if (sentinel !== null) void (sentinel as WakeLockSentinel).release().catch(() => {});
+      release();
+    };
+  }, [logging, router.events]);
+
+  const run = useCallback((action: () => Promise<unknown>): void => {
+    setActionError(null);
+    action().catch((e) => setActionError(errorText(e)));
+  }, []);
+
+  const addInstrument = (): void => {
+    if (client === null) return;
+    const serial = (navigator as unknown as { serial: SerialLike }).serial;
+    run(() =>
+      serial.requestPort({ filters: REQUEST_FILTERS }).then(
+        () => client.connect(),
+        (e: unknown) => {
+          // Closing the browser's port list without a choice is not an error.
+          if ((e as { name?: string } | null)?.name === 'NotFoundError') return undefined;
+          throw e;
+        },
+      ),
+    );
+  };
+
+  const ready = client !== null && snap !== null && snap.boot === 'ready';
+  // Meters before supplies, each by serial: the order stays the same whatever connects first.
+  const instruments = useMemo(
+    () => (snap !== null ? [...snap.instruments].sort((a, b) => (a.model < b.model ? -1 : a.model > b.model ? 1 : a.serial < b.serial ? -1 : a.serial > b.serial ? 1 : 0)) : []),
+    [snap],
+  );
+  const ports = snap !== null ? snap.ports.filter((p) => PORT_SHOWN.has(p.status) && (p.key === null || p.status !== 'frozen')) : [];
+  const pageBusy = snap !== null ? snap.busy.filter((b) => b.key === null || b.what === 'deleting') : [];
+  const canStart = instruments.some((i) => !i.logging && STARTABLE.has(i.status));
+  const anyLinked = instruments.some((i) => STARTABLE.has(i.status));
+  let since = 0;
+  let eventsBytes = 0;
+  if (snap !== null) {
+    for (const f of snap.files) {
+      if (!f.current) continue;
+      if (f.kind === 'events') eventsBytes += f.size;
+      else if (f.state === 'writing' && (since === 0 || f.started < since)) since = f.started;
+    }
+  }
+
+  return (
+    <main className={styles.main}>
+      <BenchNote />
+
+      {support !== null && support.message !== null && <p className={styles.alert} role="alert">{t('bench.support.none', { why: support.message })}</p>}
+      {support !== null && support.message === null && !support.serial && <p className={styles.warn}>{t('bench.support.noSerial')}</p>}
+      {otherTab && <p className={styles.warn} role="status">{t('bench.boot.otherTab')}</p>}
+      {bootError !== null && <p className={styles.alert} role="alert">{t('bench.boot.failed', { why: bootError })}</p>}
+      {fatal !== null && <p className={styles.alert} role="alert">{t('bench.fatal', { why: fatal })}</p>}
+      {snap !== null && snap.boot === 'ended' && <p className={styles.warn}>{t('bench.boot.ended')}</p>}
+      {actionError !== null && (
+        <p className={styles.alert} role="alert">
+          {t('bench.actionError', { why: actionError })}{' '}
+          <button type="button" className={styles.linkBtn} onClick={() => setActionError(null)}>{t('bench.dismiss')}</button>
+        </p>
+      )}
+      {snap !== null && snap.problems.length > 0 && (
+        <div className={styles.alert}>
+          <strong>{t('bench.problems')}</strong>
+          <ul>{snap.problems.slice(-5).map((p, i) => <li key={i}>{p}</li>)}</ul>
+        </div>
+      )}
+      {pageBusy.map((b) => <Busy key={b.id} busy={b} />)}
+
+      <section className={styles.connect} aria-label={t('bench.connect.title')} data-testid="bench-connect">
+        <h2 className={styles.h2}>{t('bench.connect.title')}</h2>
+        <div className={styles.actions}>
+          <button type="button" className={styles.btnPrimary} disabled={!ready || support === null || !support.serial} onClick={addInstrument} title={t('bench.connect.addHelp')}>
+            {t('bench.connect.add')}
+          </button>
+          <button type="button" className={styles.btn} disabled={!ready || support === null || !support.serial} onClick={() => client !== null && run(() => client.connect())}>
+            {t('bench.connect.all')}
+          </button>
+          <button type="button" className={styles.btn} disabled={!ready || !anyLinked} onClick={() => client !== null && run(() => client.disconnect())}>
+            {t('bench.connect.disconnectAll')}
+          </button>
+          <button type="button" className={styles.btn} disabled={!ready} onClick={() => client !== null && snap !== null && run(() => client.simulate(!snap.simulated))} data-testid="bench-sim">
+            {t(snap !== null && snap.simulated ? 'bench.connect.simOff' : 'bench.connect.sim')}
+          </button>
+        </div>
+        {snap !== null && snap.simulated && <p className={styles.simNote}><span className={styles.simBadge}>{t('bench.sim.badge')}</span> {t('bench.connect.simNote')}</p>}
+        {ready && instruments.length === 0 && <p className={styles.hint}>{t('bench.connect.empty')}</p>}
+        {ports.length > 0 && (
+          <ul className={styles.ports} aria-label={t('bench.connect.ports')}>
+            {ports.map((p) => (
+              <li key={p.id} data-status={p.status}>
+                <b>{p.label}</b>: {t(`bench.port.${p.status}`)}
+                {p.message !== '' && <span className={styles.dim}> ({p.message})</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {client !== null && ready && (
+        <SessionBar logging={logging} since={since} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} bus={bus} client={client} run={run} />
+      )}
+
+      {client !== null && instruments.length > 0 && (
+        <div className={styles.panels}>
+          {instruments.map((inst) => <InstrumentPanel key={inst.key} inst={inst} busy={snap !== null ? snap.busy : []} bus={bus} client={client} run={run} />)}
+        </div>
+      )}
+
+      {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} bus={bus} client={client} run={run} />}
+    </main>
+  );
+}

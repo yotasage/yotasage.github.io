@@ -6,6 +6,8 @@ clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`.
 `lib/serial/`; `lib/bench/log/` imports `lib/serial/logger/` as it is (D32).
 **The worker, the page↔worker protocol, the state the page renders and the page's client are in
 [modules-worker.md](modules-worker.md)** (step E3: `lib/bench/worker/`, `transport/webserial.ts`, `sim/bench.ts`).
+**The page** (step P1: `pages/instruments/main.tsx`, `components/Bench/`, `styles/Bench.module.css`, the words in
+`lib/ui/i18n/bench.ts`) is in [modules-page.md](modules-page.md); for visitors: [howto.md](howto.md).
 Step notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (logging), [notes-E3.md](notes-E3.md)
 (worker). Facts about the instruments:
 [notes-B1a-R0.md](notes-B1a-R0.md).
