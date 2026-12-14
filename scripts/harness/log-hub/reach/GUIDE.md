@@ -26,7 +26,7 @@ through and block another, so the answer for each is a finding.
 | Route | What it tells | Set up | Afterwards |
 | --- | --- | --- | --- |
 | **Cloudflare quick tunnel** (`https://...trycloudflare.com`) | The easiest route: no account, a new address each time | Nothing: the session starts it | Stops with the session |
-| **Your own hostname** on a named Cloudflare tunnel (`https://reachtest.yotasage.com`) | Whether a name of your own gets through where `trycloudflare.com` might be blocked, and the fixed address the Log hub would use | "Your own Cloudflare hostname" below, once, in the dashboard | Remove the hostname |
+| **Your own hostname** on a named Cloudflare tunnel (`https://reachtest.yotasage.com`) | Whether a name of your own gets through where `trycloudflare.com` might be blocked, and the fixed address the Log hub would use | "Your own Cloudflare hostname" below, once, in the dashboard | Delete the route |
 | **Tailscale Funnel** (`https://<this PC>.<tailnet>.ts.net`) | A second company's route, for a lab that blocks Cloudflare tunnels | Say yes when Claude asks; the first time, Tailscale shows a link to allow Funnel for your tailnet | The session switches it off |
 | **Cross-origin** (the page from one address, the receiver at another) | The real case: the Log hub's page comes from `yotasage.github.io` and connects to the receiver elsewhere, which adds a permission request (CORS preflight) before each kind of POST | Nothing: the page does it with any two routes above | Nothing |
 
@@ -69,7 +69,7 @@ Not tested today:
 
 1. Stop the session: Ctrl+C in its terminal, or `node scripts/harness/log-hub/reach/live.mjs stop`. It prints the
    summary, stops the quick tunnel and switches Funnel off.
-2. Remove the public hostname in the Cloudflare dashboard.
+2. Delete the route in the Cloudflare dashboard.
 3. Stop AnyDesk again if you do not want it running.
 
 ## Before you leave home
@@ -94,15 +94,17 @@ It only needs to stay awake and online on any network, because the tunnel connec
 ## Optional: your own Cloudflare hostname
 
 Only if you have a domain on Cloudflare. A named tunnel gives a fixed address.
-This part was written from Cloudflare's documentation and its menu names may differ.
+The menu names are those of Cloudflare's documentation in late 2026 ("Create a tunnel (dashboard)", "Published
+applications"); older pages call the same thing Zero Trust, Networks, Tunnels, Public hostname.
 
-1. In the Cloudflare dashboard open Zero Trust, Networks, Tunnels.
-2. Pick your tunnel (or create one and install its connector on this PC).
-   A `cloudflared` service is already running on this PC, so your existing tunnel's connector is probably here
-   already; check that the tunnel shows as healthy in the dashboard.
-3. Open Public hostname and add one: subdomain `reachtest`, domain `yotasage.com`, service `http://localhost:8787`.
-4. The tunnel's connector must be running on this PC for the address to work.
-5. Afterwards, **remove the hostname** again.
+1. In the Cloudflare dashboard open Networking, Tunnels.
+2. Pick your tunnel. A `cloudflared` service is already running on this PC, so the tunnel's connector is here
+   already; check that the tunnel shows as healthy.
+3. Open the Routes tab, press Add route and choose Published application.
+4. Fill in: Subdomain `reachtest`, Domain `yotasage.com`, no path, Service URL `http://localhost:8787` (the
+   protocol is part of the URL). Save with Add route.
+5. Put no Cloudflare Access policy in front of it: the test page must load without a login.
+6. Afterwards, **delete the route** again, and look in DNS, Records whether the `reachtest` record is gone too.
 
 ## At the lab
 
