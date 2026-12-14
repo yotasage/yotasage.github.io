@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "check": "tsx check.mjs",
-    "ui": "node ui.mjs"
+    "ui": "node ui.mjs",
+    "standalone": "node standalone-check.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.65.1",
