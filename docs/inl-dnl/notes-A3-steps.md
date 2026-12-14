@@ -73,6 +73,17 @@ visits losing a good reading to the clip).
   `check-core`, the numpy references, [test-files.md](test-files.md)) can move in their last digits. Run through the
   whole engine on the final tree, every value test-files.md prints for A0/B0 still agrees to its printed digits (LSB
   96.1762 mV, max |DNL| −0.207 LSB, within `check-core`'s 5e-4).
+- **The chart goldens (`lib/inl/plot/golden-charts.json`, asserted by `plot/golden.test.ts` and `plot/looks.test.ts`
+  in `npm test`):** the 15 cases drawn from the synthetic owner pair were re-recorded with
+  `scripts/harness/inl/golden-charts.mjs --write-hashes`: transfer-owner, inl-owner-all, dnl-owner-carries,
+  hist-owner-all, bits-error, bits-change, allan-mid, compare-runs-overlay, compare-runs-diff, compare-updown-both,
+  compare-logs-three, compare-pair-over, compare-pair-side, compare-pair-narrow, compare-noise-two. The other 14 are
+  unchanged. Compared item by item with a dump from `main`'s code: 11 cases keep every item and move coordinates by
+  0.04 to 3 px (the levels shift by a reading's worth); hist-owner-all and compare-noise-two keep their items with
+  other bar and axis positions (their histogram and noise ranges changed); compare-runs-overlay and compare-runs-diff
+  have one tick and its label fewer on the run-difference axis (its range went from −0.0079 to +0.0073 at one end).
+  Recorded on Node 26 with `TZ=Europe/Oslo`. **Not checked on Node 22** (CI's): this workstation has only Node 26.
+  If CI's golden test fails on these cases only, compare its printed lists with a Node 22 dump before anything else.
 - **`minStep` on A0:** 0.019361 → 0.018866 (change 2 touches the blocks of its 10-reading run).
 - **`lib/inl/bitweights.test.ts`, the offset bar 0.10 → 0.11 mV.** The fixture leaves the offset about 0.10 mV short
   of the bit's 0.85 mV, and which readings the trims keep moves it by ±0.008 mV: 0.7557 (old code, trims 1/1), 0.7459
