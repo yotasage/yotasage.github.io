@@ -1,0 +1,100 @@
+# Notes: the steps stage on logs with a few readings per code (A3/B3, 2026-12-14)
+
+The owner's logs `A3.CSV` and `B3.CSV` (see [test-files.md](test-files.md)) hold 1.3 M readings each at 200 ms, a
+64-code sawtooth at 1 s per code: 5 readings per code, and at about three edges in four one of them is taken while
+the DAC steps. The steps stage was built on logs with 10 to 1350 readings per code and failed on these. This note says
+what was wrong, what changed in `lib/inl/steps.ts` and `lib/inl/settling.ts`, what moved in older results and why, and
+what has not been checked. The pairing and speed work of the same day is in `notes-A3-pairs.md`.
+
+## What was wrong
+
+| Symptom on A3 (automatic settings) | Cause |
+|---|---|
+| Window `w` resolved to 6; 9 432 edges instead of about 260 500 | At `w = 5` the score (median of 5 minus the median of the 5 before) is a constant one step down a 5-reading staircase, so only the retrace is an edge. The auto loop then sees long "visits" and can only widen `w`. |
+| With `w = 2` typed in: `RangeError: Maximum call stack size exceeded` | `Math.min(...ks)` in `fitSchedule` over 260 k values. |
+| Trims of 2/2, one reading left per visit | The settling rule needs three good offsets in a row within J = ⌊dwell/2⌋ = 2, which cannot be; and it fits a line and a σ to three readings. |
+| The noise σ_d three times too high (0.31 mV against 0.08–0.11 mV inside visits) | With steps in 20–40 % of the first differences the MAD is no longer the noise. |
+| 104 k visits "drifting", 19 k "noisy", 31 k "few readings" | The slope test, the 3× neighbour test and the 5σ clip all ran on σ estimates from 3–5 readings. |
+| A schedule with 1 281 "missing" edges | Every one has a real edge within 3 readings. The edges wander 283 ms rms against a strict 1 s period over 72 h; 1 894 edges shared a slot. With `placeOnSchedule` on it would have added 1 281 false edges. |
+
+## What changed
+
+1. **Start window** (`jumpSpacing`, `stepsJob`). Before the first pass, the median spacing of the jumps in the first
+   differences (|Δ| > k·√2·σ_d; neighbouring jumps are one; flagged and excluded readings are skipped). Only when it is
+   under 15 readings does `w` start at clamp(⌊spacing/3⌋, 2, 32) instead of 5. Logs with a longer dwell start at 5 as
+   before.
+2. **Noise** (`noiseBlocks`). When over 5 % of a block's differences lie beyond 5σ, σ is taken again from the rest (at
+   most three rounds). Blocks with 5 % or fewer beyond 5σ give the same bits as before.
+3. **The reading an edge fell inside** (`placeEdge`, sharp edges). It used to go to whichever level was nearer, so
+   about half ended an old visit and half started a new one, and both trims had to be 1. It now always starts the new
+   visit, when it stands 6 σ_d off the mean of the two to four readings of the old level before it and those agree
+   within 6 σ_d. The lead trim then removes exactly it, and the old visit ends settled.
+   - Why 6 σ_d against a mean: at 3 σ_d against one reading, plain noise passed at 1.7 % of clean edges, and with a
+     lead trim of 0 that puts an old-level reading into the new visit (three `levels.test.ts` tests caught it).
+   - Why the old readings must agree: in a burst of junk readings the rule moved an edge and merged two junk visits.
+4. **Settling of short visits** (`settlingJob`, median dwell under 16 readings). Level without a slope; a visit's σ
+   is at least the visits' median σ; the rule looks at the offsets there are (j … min(j + 2, J)); and it counts the
+   share of visits beyond 3σ toward the other level less the share beyond 3σ away from it, against a bar of 5 %.
+   - Why signed: offset 0 is outside the readings the level is taken from and offsets 1–2 are inside, and the logs'
+     noise is not steady (visit σ at the 95th percentile is four times its median), so 1.4–2.2 % of last readings lie
+     beyond 3σ in both directions. An unsigned share reads that as unsettled and trims a good reading.
+   - Why 5 %: leaving an offset out costs every visit a sixteenth of its readings or more, and the readings change 3
+     leaves at the trail are within 6 σ_d (about 1 % of a step on A3) in about 1 % of visits.
+5. **Statistics of a handful of readings** (`visitStats`, `visitsOf`). Under 8 readings the clip's scale is at least
+   σ_d; the standard error is σ/√n until there are four batches (two batch means gave |b1 − b2|/2, as low as a fifth
+   of σ/√n); "drifting" needs 8 readings (and is judged as before from there on); "noisy" under 8 readings uses
+   3 × √(χ²₀.₉₉₉(n − 1)/(n − 1)) and neighbours floored at σ_d.
+6. **Schedule** (`fitSchedule`). No schedule when the edges wander more than an eighth of the period rms. The
+   first/last slot are found by a loop.
+7. **Spread calls** on lists that grow with the log or the code count: `fitSchedule` (crashed), `reference.ts`
+   (visits per code), `arch.ts` `carrySteps` and `polyInl` (one per code, from about 17 bits). The ones in
+   `levels.ts` and `linearity.ts` are in `notes-A3-pairs.md`.
+
+Each of 1–5 is needed: with any one switched off A3 falls back (window 5; trims 1/1; trims 2/2; trims 1/1; 25 k
+visits losing a good reading to the clip).
+
+## Results (steps stage, automatic settings)
+
+| Log | Window | Trims lead/trail | Edges | Settled readings per visit | Visits with no flag |
+|---|---|---|---|---|---|
+| A3 before | 6 | 57/57 | 9 432 | – | – |
+| A3 | 2 | 1/0 | 260 592 | 4: 242 779, 5: 3 828, 3: 13 849, 2: 137 | 253 158 of 260 593 |
+| B3 | 2 | 1/0 | 260 563 | 4: 240 031, 5: 3 928, 3: 16 368, 2: 237 | 250 456 of 260 564 |
+
+4 070 ramps of 64 codes are 260 480 edges. The stage takes 1.7 s per log (0.6 s before, when it found nothing).
+
+## What moved in older results, on purpose
+
+- **A0/B0 and every log with readings taken on an edge:** the trail trim goes from 1 to 0 and the lead trim stays 1
+  (change 3). Edges and visits are the same in number (149 and 151 on A0, 147 and 148 on B0); each long visit has one
+  more settled reading (1 348 → 1 349), and the 10-reading class is 9, 10 or 11 long because the reading on the edge
+  now always leads. B0's schedule share is 0.99 instead of 1. The unchanged long-dwell settling rule accepts trail 0,
+  which is the check that no such reading is left at the trail. Reference numbers recorded from A0/B0 (the harness's
+  `check-core`, the numpy references, [test-files.md](test-files.md)) can move in their last digits. Run through the
+  whole engine on the final tree, every value test-files.md prints for A0/B0 still agrees to its printed digits (LSB
+  96.1762 mV, max |DNL| −0.207 LSB, within `check-core`'s 5e-4).
+- **`minStep` on A0:** 0.019361 → 0.018866 (change 2 touches the blocks of its 10-reading run).
+- **`lib/inl/bitweights.test.ts`, the offset bar 0.10 → 0.11 mV.** The fixture leaves the offset about 0.10 mV short
+  of the bit's 0.85 mV, and which readings the trims keep moves it by ±0.008 mV: 0.7557 (old code, trims 1/1), 0.7459
+  (old, 2/2), 0.7403 (old, 2/0), 0.7473 (new, 1/0), 0.7502 (new, 2/2). The old bar of 0.75 sat inside that scatter.
+
+## Checked, and not
+
+- `lib/inl/*.test.ts`, compiled outside the repo from `main`'s tree with the changed files laid over: the 65 tests
+  that can load pass (64 as on `main`, plus the new one in `steps.test.ts`: a 5-reading sawtooth with 75 % of first
+  readings on the edge; it fails on `main`'s `steps.ts` with trims 2/2).
+- Strict `tsc` on the changed files: clean.
+- **Not run:** `logs`, `pairSweep`, `railRows`, `removed` and `synth` test files, `npm run verify` and the INL harness
+  (`check-core`, numpy references, chart goldens, the browser areas). On 2026-12-14 the workstation's `node_modules`
+  lacked `fflate`, `hyparquet` and `hyparquet-compressors`, and installing waits for the owner. Run them before a
+  merge into `main`, and re-record what the first bullet above moves.
+
+## For later
+
+- `lib/inl/steps.ts` is 40 150 B of the 40 960 B budget. `jumpSpacing` and `noiseBlocks` are the parts to move out
+  (a `stepsNoise.ts`) before anything is added.
+- `visitMeasurer` (hand splits and merges) has no σ_d, so a hand-edited visit under 8 readings is clipped without the
+  floor of change 5.
+- A log that mixes a short and a long dwell starts at the window of the more numerous.
+- Readings on an edge within 6 σ_d of the old level stay in the old visit: at most about 1 % of a step on one reading
+  in about 1 % of visits on A3, the same for every code.

@@ -161,3 +161,29 @@ test('dwell classes: lengths more than 1.5× apart are another class; the most r
   assert.deepEqual([cl[1].minLen, cl[1].maxLen, cl[1].visits, cl[1].dominant], [100, 100, 7, true]);
   assert.equal(visits[visits.length - 1].dwellClass, 1, 'a cut visit joins its neighbour');
 });
+
+test('a dwell of 5 readings with most edges inside a reading: w 2, the reading on the edge trimmed, four settled ones kept', () => {
+  // As the owner's A3/B3 logs: 64 codes of 96 mV, 1 s per code read every 200 ms, sawtooth runs.
+  const spec = staircase(0, {
+    intervalMs: 200, settleTauS: 0.001, transitional: 0.75, noise: { whiteV: 1e-4, ppm: 0, flickerV: 0 },
+    dac: { codes: 64, zeroV: 0, lsbV: 0.096, randomLsb: 0.05, seed: 6 }, steps: Array.from({ length: 40 }, () => ({ kind: 'run' as const, dir: -1 as const, dwell: 5 })),
+  });
+  const s = synthLog(spec);
+  const view = synthView(s.truth);
+  const r = detectSteps(view, selectionMask(view, defaultSelection()));
+  assert.deepEqual([r.resolved.w, r.resolved.passes, r.resolved.leadTrim, r.resolved.trailTrim], [2, 1, 1, 0]);
+  const rep = stepsAgainstTruth(r, s.truth, view);
+  assert.ok(rep.truthEdges > 2500, `${rep.truthEdges} truth edges`);
+  assert.deepEqual(rep.missed, [], 'every truth edge within one reading');
+  assert.deepEqual(rep.falseEdges, [], 'no false edge');
+  const whole = r.visits.filter((v) => !(v.quality & VISIT_CUT));
+  const four = whole.filter((v) => v.n === 4).length;
+  assert.ok(four > 0.97 * whole.length && whole.every((v) => v.n >= 3), `${four} of ${whole.length} visits with 4 settled readings`);
+  // No settled reading is one taken on an edge, and the flags of a handful of readings do not fire on plain noise.
+  let onEdge = 0;
+  for (const v of whole) for (let i = v.settledStart; i < v.settledEnd; i++) if (s.truth.code[i + s.truth.loggedFrom] < 0) onEdge++;
+  assert.ok(onEdge <= 0.02 * whole.length, `${onEdge} readings on an edge among the settled ones`);
+  const flagged = whole.filter((v) => v.quality !== 0).length;
+  assert.ok(flagged < 0.01 * whole.length, `${flagged} of ${whole.length} visits flagged`);
+  assert.equal(r.schedule?.lengthReadings, 5);
+});

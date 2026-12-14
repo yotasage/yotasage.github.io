@@ -5,7 +5,8 @@
  * (L5) can run it in slices with progress, and `detectSteps` runs it to the end.
  *
  * Detector, in one linear pass per window size:
- *   1. noise σ_d = 1.4826 · MAD(Δx)/√2 per block of 1024 readings, raised to the median of its neighbours;
+ *   1. noise σ_d = 1.4826 · MAD(Δx)/√2 per block of 1024 readings (taken again without the differences beyond 5σ
+ *      when they are over 5 % of the block: a dwell of a few readings), raised to the median of its neighbours;
  *   2. running median M[i] of x[i … i+w) on a sorted window, score s[i] = M[i] − M[i−w];
  *   3. candidates where |s| > k · 1.25 · √(2/w) · σ_d: one peak per run of scores of one sign, a new one only after
  *      the score dipped below half the peak and rose to twice the dip (prominence), then non-maximum suppression
@@ -13,7 +14,8 @@
  *   4. minimum step Δ_min = 0.2 × the median candidate step; edges keep |s| ≥ Δ_min;
  *   5. edge position: the most likely single change of mean (two-segment least squares over up to 4w readings on
  *      each side) within ±w of the peak; for a sharp edge (one first difference carries
- *      half the step) the reading after the largest difference within ±1 of it (the first reading of the new level), for
+ *      half the step) the reading after the largest difference within ±1 of it (the first reading of the new level; the
+ *      one before it when that already left the old level by 6 σ_d, a reading the edge fell inside), for
  *      a gradual one the first reading that left the old level by max(3 σ_d, 2 % of the step); readings are clamped
  *      to the two levels' range first, so spikes do not move the edge;
  *   6. confirmation: neighbouring segments whose medians differ by no more than max(Δ_min, 6·√2·min(SE₁, SE₂)) merge
@@ -22,7 +24,8 @@
  *   8. flagged readings are hints only (D11): within ±w of an edge they are trimmed with it;
  *   9. part boundaries, time gaps over gapFactor × the median interval, exclusions and flagged stretches longer than
  *      3w end a domain (detection never crosses them).
- * With `w: 'auto'` it starts at 5 and reruns with clamp(⌊d_min/3⌋, 2, 32) until w is stable (three passes at most).
+ * With `w: 'auto'` it starts at 5 (at clamp(⌊d/3⌋, 2, 32) when the jumps of the first differences are a median of
+ * d < 15 readings apart: at w = 5 such a staircase is a ramp, one constant score) and reruns with clamp(⌊d_min/3⌋, 2, 32) until w is stable (three passes at most).
  */
 import { median, medianSigma, quantile } from './robust';
 import { maskBits } from './selection';
@@ -40,6 +43,8 @@ export const NOISE_BLOCK = 1024;
 /** Work between two yields of the job. */
 const SLICE = 1 << 16;
 const MAX_W = 32;
+/** √(χ²₀.₉₉₉(n − 1)/(n − 1)) for n = 2…7 readings. */
+const FEW_SIGMA = [1, 1, 3.291, 2.628, 2.329, 2.149, 2.026, 1.935];
 
 interface Domain {
   start: number;
@@ -92,7 +97,18 @@ function* noiseBlocks(x: Float64Array, progress: StepsProgress): Generator<Steps
       const ax = x[i] < 0 ? -x[i] : x[i];
       if (ax > maxAbs) maxAbs = ax;
     }
-    sigma[b] = m ? medianSigma(scratch, m).sigma / Math.SQRT2 : NaN;
+    let sg = m ? medianSigma(scratch, m).sigma : NaN;
+    // A dwell of a few readings: the steps widen the MAD. Over 5 % beyond 5σ: again from the rest (|Δ − median|).
+    for (let round = 0; round < 3 && sg > 0; round++) {
+      let k = 0;
+      for (let i = 0; i < m; i++) if (scratch[i] <= 5 * sg) scratch[k++] = scratch[i];
+      if (m - k <= 0.05 * m || k < 8) break;
+      const s2 = 1.4826 * median(scratch, k);
+      m = k;
+      if (!(s2 > 0)) break;
+      sg = s2;
+    }
+    sigma[b] = sg / Math.SQRT2;
     if (q < qMin) qMin = q;
     if (q < Infinity && sigma[b] < q / 2) sigma[b] = q / 2;
     if ((b & 63) === 63) {
@@ -193,6 +209,40 @@ const grow = (ctx: Ctx, len: number): Float64Array => {
  * Adds the peak of a run of above-threshold scores; a peak of the same sign within w of the previous one is the same
  * edge (non-maximum suppression within ±w), so the larger of the two is kept.
  */
+/**
+ * The dwell in readings as the first differences show it: the median spacing of the jumps (differences beyond
+ * k·√2·σ_d; neighbouring ones are one jump, an edge that fell inside a reading). 0 when there are too few to tell.
+ */
+function jumpSpacing(ctx: Ctx, domains: Domain[]): number {
+  const { x, eff, kept } = ctx;
+  const kq = ctx.st.k * Math.SQRT2;
+  const hist = new Int32Array(66);
+  let count = 0;
+  for (const d of domains) {
+    let prev = -1;
+    let last = -2;
+    for (let i = d.start + 1; i < d.end; i++) {
+      const df = x[i] - x[i - 1];
+      if ((df < 0 ? -df : df) <= kq * eff[i >> 10] || !kept[i] || !kept[i - 1]) continue;
+      if (i - last > 1) {
+        if (prev >= 0) {
+          hist[Math.min(65, i - prev)]++;
+          count++;
+        }
+        prev = i;
+      }
+      last = i;
+    }
+  }
+  if (count < 8) return 0;
+  let acc = 0;
+  for (let g = 0; g < 66; g++) {
+    acc += hist[g];
+    if (2 * acc >= count) return g;
+  }
+  return 0;
+}
+
 function emit(out: { at: number[]; s: number[]; thr: number[] }, at: number, s: number, thr: number, w: number): void {
   const k = out.at.length - 1;
   if (k >= 0 && at - out.at[k] <= w && (out.s[k] > 0) === (s > 0)) {
@@ -342,7 +392,26 @@ function placeEdge(ctx: Ctx, p: number, s: number, lo: number, hi: number, w: nu
       at = i;
     }
   }
-  if (bd >= 0.5 * Math.abs(s)) return at;
+  if (bd >= 0.5 * Math.abs(s)) {
+    // A reading the edge fell inside starts the new level whichever level is nearer, so the lead trim removes it:
+    // one 6 σ_d off the mean of 2–4 old-level readings (not `lo`, perhaps such a reading) that agree within 6 σ_d.
+    const from = Math.max(lo + 1, at - 5);
+    const m = at - 1 - from;
+    if (m >= 2) {
+      const lim = 6 * ctx.eff[at >> 10];
+      let sum = 0;
+      let mn = Infinity;
+      let mx = -Infinity;
+      for (let i = from; i < at - 1; i++) {
+        const v = x[i];
+        sum += v;
+        if (v < mn) mn = v;
+        if (v > mx) mx = v;
+      }
+      if (mx - mn <= lim && sg * (x[at - 1] - sum / m) >= lim) return at - 1;
+    }
+    return at;
+  }
   // Old level: the readings well before the edge.
   const ob = Math.max(lo + 1, c0 - w);
   const oa = Math.max(lo, Math.min(ob - 1, c0 - 3 * w));
@@ -558,9 +627,13 @@ function visitStats(ctx: Ctx, seg: Segment, lead: number, trail: number, w: numb
   const clip = ctx.st.clipSigma;
   for (let i = 0; i < m; i++) work[i] = vals[i];
   const r1 = medianSigma(work, m);
+  // The MAD of under 8 readings is no scale: the clip goes by the noise there at least.
+  const least = m < 8 ? ctx.eff[ss >> 10] || 0 : 0;
+  if (r1.sigma < least) r1.sigma = least;
   let k = 0;
   for (let i = 0; i < m; i++) if (Math.abs(vals[i] - r1.median) <= clip * r1.sigma) work[k++] = vals[i];
   const r2 = k ? medianSigma(work, k) : r1;
+  if (r2.sigma < least) r2.sigma = least;
   const lim = clip * r2.sigma;
   let n = 0;
   for (let i = 0; i < m; i++) {
@@ -600,10 +673,11 @@ function visitStats(ctx: Ctx, seg: Segment, lead: number, trail: number, w: numb
     res[i] = r;
     srr += r * r;
   }
-  // Batch means with b = ⌈√n⌉.
+  // Batch means with b = ⌈√n⌉, from four batches up (the scatter of two or three means is no standard error).
   const b = Math.ceil(Math.sqrt(n));
   const nb = Math.floor(n / b);
   let seMean = n > 1 ? sigma / Math.sqrt(n) : 0;
+  let seDrift = seMean;
   if (nb >= 2) {
     let s1 = 0;
     let s2 = 0;
@@ -616,7 +690,8 @@ function visitStats(ctx: Ctx, seg: Segment, lead: number, trail: number, w: numb
     }
     const bmean = s1 / nb;
     const bvar = Math.max(0, (s2 - nb * bmean * bmean) / (nb - 1));
-    seMean = Math.sqrt(bvar / nb);
+    seDrift = Math.sqrt(bvar / nb);
+    if (nb >= 4) seMean = seDrift;
   }
   // Autocorrelation of the residuals about the line: lag 1 and the integrated time (Sokal's window, c = 5).
   let rho1 = 0;
@@ -646,7 +721,7 @@ function visitStats(ctx: Ctx, seg: Segment, lead: number, trail: number, w: numb
   v.sigmaSlope = n > 2 ? Math.sqrt(srr / (n - 2)) : 0;
   const dur = n > 1 ? tv[n - 1] - tv[0] : 0;
   if (n < 3) v.quality |= VISIT_FEW;
-  if (Math.abs(slope) * dur > 3 * seMean && n >= 3) v.quality |= VISIT_DRIFTING;
+  if (Math.abs(slope) * dur > 3 * seDrift && n >= 8) v.quality |= VISIT_DRIFTING;
   if (v.clipped > 0.01 * m) v.quality |= VISIT_OUTLIERS;
   return v;
 }
@@ -764,8 +839,15 @@ export function fitSchedule(visits: Visit[], classes: DwellClass[], edges: Edge[
   }
   const res = starts.map((t, i) => t - phase - ks[i] * P);
   const tol = Math.max(1.5 * intervalMs, 4 * Math.sqrt(res.reduce((a, r, i) => a + (use[i] ? r * r : 0), 0) / Math.max(1, use.filter(Boolean).length)));
-  const firstK = Math.min(...ks.filter((_, i) => use[i]));
-  const lastK = Math.max(...ks.filter((_, i) => use[i]));
+  // Edges that wander by an eighth of the period (rms) keep no schedule: slots would be shared and skipped.
+  if (2 * tol > P && tol > 1.5 * intervalMs) return null;
+  let firstK = Infinity;
+  let lastK = -Infinity;
+  for (let i = 0; i < ks.length; i++) {
+    if (!use[i]) continue;
+    if (ks[i] < firstK) firstK = ks[i];
+    if (ks[i] > lastK) lastK = ks[i];
+  }
   const lo = phase + firstK * P - tol;
   const hi = phase + lastK * P + tol;
   const seen = new Set<number>();
@@ -836,7 +918,17 @@ function* visitsOf(ctx: Ctx, segments: Segment[], edges: Edge[], lead: number, t
   for (let i = 0; i < visits.length; i++) {
     let m = 0;
     for (const j of [i - 2, i - 1, i + 1, i + 2]) if (j >= 0 && j < visits.length && visits[j].sigma > 0) sig[m++] = visits[j].sigma;
-    if (m >= 2 && visits[i].sigma > 3 * median(sig, m)) visits[i].quality |= VISIT_NOISY;
+    if (m < 2) continue;
+    const v = visits[i];
+    let ref = median(sig, m);
+    let lim = 3;
+    if (v.n < 8) {
+      // σ of a few readings scatters (99.9 % point), the neighbours' too: they count as the noise there at least.
+      lim *= FEW_SIGMA[v.n];
+      const least = ctx.eff[v.settledStart >> 10] || 0;
+      if (ref < least) ref = least;
+    }
+    if (v.sigma > lim * ref) v.quality |= VISIT_NOISY;
   }
   return visits;
 }
@@ -858,6 +950,10 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
   lap('noise');
   const ctx: Ctx = { view, x, kept, eff: nz.eff, floor: nz.floor, st, progress, scratch: new Float64Array(4096) };
   let w = st.w === 'auto' ? 5 : clampW(st.w);
+  if (st.w === 'auto') {
+    const sp = jumpSpacing(ctx, buildDomains(view, mask, 3 * w, st.gapFactor));
+    if (sp > 0 && sp < 15) w = clampW(sp / 3);
+  }
   let passes = 0;
   let domains: Domain[] = [];
   let res: PassResult = { edges: [], minStep: 0 };

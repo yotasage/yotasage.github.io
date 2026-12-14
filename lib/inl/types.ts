@@ -158,7 +158,7 @@ export type SettlingSetting = { mode: 'auto'; tolLsb: number } | { mode: 'fixed'
 
 /** The steps stage's settings (part of its cache key). */
 export interface StepSettings {
-  /** Median window in readings, 2…32; `auto`: 5, then clamp(⌊d_min/3⌋, 2, 32) with d_min the 5th percentile of the visit lengths. */
+  /** Median window in readings, 2…32; `auto`: 5 (less when the jumps are under 15 readings apart), then clamp(⌊d_min/3⌋, 2, 32) with d_min the 5th percentile of the visit lengths. */
   w: number | 'auto';
   /** Threshold in standard deviations of the score (8). */
   k: number;
