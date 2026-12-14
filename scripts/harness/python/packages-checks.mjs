@@ -23,10 +23,11 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 export const PYPI_HOSTS = new Set(['pypi.org', 'files.pythonhosted.org']);
 const CALL_MS = 20000;
 
-export function isExternal(url) {
+// siteHost: the host under test also counts as local, so the UI checks run against the live site too.
+export function isExternal(url, siteHost) {
   try {
     const u = new URL(url);
-    return /^(https?|wss?):$/.test(u.protocol) && !LOCAL_HOSTS.has(u.hostname);
+    return /^(https?|wss?):$/.test(u.protocol) && !LOCAL_HOSTS.has(u.hostname) && u.hostname !== siteHost;
   } catch {
     return false;
   }

@@ -188,7 +188,7 @@ export async function runPackagesUiSuite(
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
     const routed = [];
-    await ctx.route((url) => isExternal(url.href), async (route) => {
+    await ctx.route((url) => isExternal(url.href, new URL(baseUrl).hostname), async (route) => {
       routed.push(route.request().url());
       await route.abort();
     });
@@ -473,7 +473,7 @@ export async function runPackagesUiSuite(
     if (setMockPypi) setMockPypi(mockPypi(baseUrl));
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const routed = [];
-    await ctx.route((url) => isExternal(url.href), async (route) => {
+    await ctx.route((url) => isExternal(url.href, new URL(baseUrl).hostname), async (route) => {
       const url = route.request().url();
       routed.push(url);
       const canned = fulfillPypi(url);
