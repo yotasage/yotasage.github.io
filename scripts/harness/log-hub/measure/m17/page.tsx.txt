@@ -1,0 +1,37 @@
+// TEMPORARY page of the Log hub plan's measurement M17 (scripts/harness/log-hub/measure/m17). Never commit it:
+// "node scripts/harness/log-hub/measure/m17/setup.mjs remove" deletes it.
+import Head from 'next/head';
+import Link from 'next/link';
+import React, { useEffect } from 'react';
+
+const PAGES = ['a', 'b', 's', 'n', 'd', 'h'];
+
+export default function M17Page() {
+  useEffect(() => {
+    // One driver per document: a client-side navigation finds it there and only reports the arrival.
+    const w = window as unknown as { __m17?: { arrived: () => void } };
+    if (w.__m17) {
+      w.__m17.arrived();
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = '/__m17/driver.js';
+    document.head.appendChild(s);
+  }, []);
+  return (
+    <main id="m17" data-page="__NAME__">
+      __HEAD__
+      <h1>M17 page __NAME__</h1>
+      {PAGES.map((p) => (
+        <p key={p}>
+          <Link id={`link-${p}`} href={`/m17-${p}`}>
+            link {p}
+          </Link>{' '}
+          <a id={`href-${p}`} href={`/m17-${p}`}>
+            href {p}
+          </a>
+        </p>
+      ))}
+    </main>
+  );
+}

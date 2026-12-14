@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>m15</title>
+<style>html,body{margin:0;height:100%;background:#2b2b2b;color:#ddd;font:14px sans-serif}button{position:fixed;left:0;top:0;width:240px;height:140px}</style></head>
+<body><button id="ask">persist (measurement M15)</button>
+<script>
+// Scratch page of measurement M15: persist(), persisted(), estimate() and a file in the origin private file system.
+const NAME = 'lh-m15.bin';
+const byte = (o) => ((o >>> 20) * 31 + (o & 255) + ((o >>> 8) & 255) * 7) & 255;
+const M = window.__m = { st: 'none', res: null, ms: null, asked: 0,
+  persist() {
+    const t0 = performance.now(), k = ++M.asked;
+    M.st = 'pending'; M.res = null; M.ms = null;
+    const done = (st, r) => { if (k !== M.asked) return; M.st = st; M.res = r; M.ms = Math.round(performance.now() - t0); };
+    try { navigator.storage.persist().then((r) => done('resolved', r), (e) => done('rejected', String(e))); } catch (e) { done('threw', String(e)); }
+  },
+  state() { return { st: M.st, res: M.res, ms: M.ms, asked: M.asked }; },
+  async info() {
+    const e = await navigator.storage.estimate();
+    return { persisted: await navigator.storage.persisted(), quotaGiB: +(e.quota / 2 ** 30).toFixed(2), usageMB: +(e.usage / 2 ** 20).toFixed(1), notif: Notification.permission };
+  },
+  async write(mb) {
+    const t0 = performance.now();
+    try {
+      const fh = await (await navigator.storage.getDirectory()).getFileHandle(NAME, { create: true }), w = await fh.createWritable(), chunk = new Uint8Array(1 << 20);
+      for (let i = 0; i < mb; i++) { const base = i * chunk.length; for (let j = 0; j < chunk.length; j++) chunk[j] = byte(base + j); await w.write(chunk); }
+      await w.close();
+      return { ok: true, ms: Math.round(performance.now() - t0) };
+    } catch (e) { return { ok: false, error: `${e.name}: ${e.message}` }; }
+  },
+  async read() {
+    const t0 = performance.now();
+    try {
+      let fh;
+      try { fh = await (await navigator.storage.getDirectory()).getFileHandle(NAME); } catch (e) { return { exists: false, error: e.name }; }
+      const f = await fh.getFile(), rd = f.stream().getReader();
+      let o = 0, bad = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; for (let j = 0; j < value.length; j++, o++) if (value[j] !== byte(o)) bad++; }
+      return { exists: true, sizeMB: f.size / 2 ** 20, wrongBytes: bad, ms: Math.round(performance.now() - t0) };
+    } catch (e) { return { exists: null, error: `${e.name}: ${e.message}` }; }
+  },
+  async remove() { try { await (await navigator.storage.getDirectory()).removeEntry(NAME); return true; } catch (e) { return e.name; } },
+};
+document.getElementById('ask').addEventListener('click', () => M.persist());
+</script></body></html>
