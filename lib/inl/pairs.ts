@@ -2,7 +2,8 @@
 // research-steps.md §9): the clock of one log against another from their edges (a vote on the edge time differences,
 // the best peaks refined by matching each edge to the nearest edge of the other log, the offset as the median of the
 // matched differences, a rate only when it is significant and moves the alignment by more than half a reading; the
-// header clocks with a typed offset when the edges cannot be matched), the P/N pair suggestion (coinciding edges and
+// header clocks with a typed offset when the edges cannot be matched; on a staircase that repeats, where pairings whole
+// runs apart match alike, the one nearest the header clocks), the P/N pair suggestion (coinciding edges and
 // levels that mirror or follow each other), P and N visits paired by time on the corrected clock, and per paired visit
 // the differential (P − N) and common mode ((P + N)/2) from readings paired in time over the overlap of the two visits,
 // with the per-code inputs of both D18 results (matched in time and pooled separately). The pair uses P's code numbering.
@@ -32,6 +33,12 @@ const RELATION_SHARE = 0.9;
 const SUGGEST_COINCIDE = 0.8;
 /** … and this share of the paired visits' levels follow one relation. */
 const SUGGEST_RELATION = 0.9;
+
+/** A step of at least this many median steps is a large one (the reset of a sawtooth). */
+const LARGE_STEP = 3;
+/** Share of the best offset's matched edges (and coinciding large steps) the pairing nearest the header clocks may lack.
+ *  Its limit: on a log of over 1/share = 10 000 runs, a header clock off by whole runs loses less than this and wins. */
+const NEAR_SLACK = 1e-4;
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -156,6 +163,57 @@ function refine(a: EdgeList, b: EdgeList, d0: number, votes: number, tol: number
   return { cand: { aheadMs: d, votes, matched: mt.m, agree, relation, rmsReadings: mt.m ? Math.sqrt(ss / mt.m) : NaN }, mt };
 }
 
+/** The large steps of a list. */
+function largeEdges(e: EdgeList): EdgeList {
+  let n = 0;
+  for (let i = 0; i < e.s.length; i++) if (Math.abs(e.s[i]) >= LARGE_STEP) n++;
+  const t = new Float64Array(n);
+  const s = new Float64Array(n);
+  n = 0;
+  for (let i = 0; i < e.s.length; i++) {
+    if (Math.abs(e.s[i]) >= LARGE_STEP) {
+      t[n] = e.t[i];
+      s[n++] = e.s[i];
+    }
+  }
+  return { t, s };
+}
+
+/** Matched pairs in which both steps are large. */
+function largeMatched(a: EdgeList, b: EdgeList, mt: Matches): number {
+  let n = 0;
+  for (let q = 0; q < mt.m; q++) if (Math.abs(a.s[mt.ia[q]]) >= LARGE_STEP && Math.abs(b.s[mt.ib[q]]) >= LARGE_STEP) n++;
+  return n;
+}
+
+/**
+ * The pairing nearest the header clocks (`dh`: other − ref), or null when it is not as good as `best`. A staircase that
+ * repeats matches alike at offsets whole runs apart: the ordinary steps coincide at every one, and how well their sizes
+ * agree follows the phase of the meters' readings against the steps, not the pairing (the owner's A3/B3: 60 to 100 %
+ * of a 4 h stretch at any offset). Only the ends of the logs tell such offsets apart, so the large steps of the two
+ * logs are matched around the header clocks, and that pairing is taken when it matches as many edges and as many
+ * large steps as the best one (less `NEAR_SLACK`).
+ */
+function nearHeader(a: EdgeList, b: EdgeList, best: { cand: ClockCandidate; mt: Matches }, dh: number, tol: number, iv: number): { cand: ClockCandidate; mt: Matches } | null {
+  const la = largeEdges(a);
+  const lb = largeEdges(b);
+  const nl = Math.min(la.t.length, lb.t.length);
+  if (nl < 3) return null;
+  const gaps = new Float64Array(la.t.length - 1);
+  for (let i = 0; i < gaps.length; i++) gaps[i] = la.t[i + 1] - la.t[i];
+  const period = median(gaps, gaps.length);
+  if (!(Math.abs(best.cand.aheadMs - dh) > period / 2)) return null;
+  const lm = matchEdges(la, lb, dh, period / 2);
+  if (lm.m * 2 < nl) return null;
+  const r = refine(a, b, medianDiff(la, lb, lm), 0, tol, iv);
+  const c = r.cand;
+  if (c.relation !== best.cand.relation || !(Math.abs(c.aheadMs - dh) < Math.abs(best.cand.aheadMs - dh) - period / 2)) return null;
+  const lBest = largeMatched(a, b, best.mt);
+  if (c.matched < best.cand.matched - Math.ceil(NEAR_SLACK * best.cand.matched)) return null;
+  if (largeMatched(a, b, r.mt) < lBest - Math.ceil(NEAR_SLACK * lBest)) return null;
+  return r;
+}
+
 /**
  * D19: the clock of `other` onto the clock of `ref` from their edges (research-steps.md §9, steps 1–2), or the header
  * clocks with `fallbackOffsetMs` when too few edges match.
@@ -219,9 +277,22 @@ export function fitClock(ref: { view: LogView; steps: StepsResult }, other: { vi
   if (!best || best.cand.matched < cs.minMatchShare * minEdges) {
     return header(`only ${best?.cand.matched ?? 0} of ${minEdges} edges match at the best offset`);
   }
-  const second = fit.candidates.find((c) => c !== best.cand);
+  const voted = best.cand;
+  const second = fit.candidates.find((c) => c !== voted);
   if (second && score(second) >= 0.9 * score(best.cand)) {
     fit.notes.push(`ambiguous: an offset ${((second.aheadMs - best.cand.aheadMs) / 1000).toFixed(1)} s away matches ${second.matched} edges against ${best.cand.matched}`);
+  }
+
+  // 2b. A staircase that repeats: the pairing nearest the header clocks when it is as good.
+  const near = nearHeader(a, b, best, -cs.fallbackOffsetMs, tol, iv);
+  if (near) {
+    const c = near.cand;
+    const rel = c.relation === 'same' ? 0 : 1;
+    const bin = Math.floor(c.aheadMs / iv);
+    c.votes = votes.count(bin * 2 + rel) + Math.max(votes.count((bin - 1) * 2 + rel), votes.count((bin + 1) * 2 + rel));
+    fit.notes.push(`the staircase repeats: of the offsets whole runs apart that match alike, the one nearest the header clocks is used, ${((c.aheadMs - best.cand.aheadMs) / 1000).toFixed(1)} s from the one whose step sizes agree most (${c.matched} edges match against ${best.cand.matched})`);
+    fit.candidates = [c, ...fit.candidates.filter((x) => Math.abs(x.aheadMs - c.aheadMs) >= iv / 2)];
+    best = near;
   }
 
   // 3. Offset (median) and rate (least squares of t_other − t_ref against t_ref, centred).

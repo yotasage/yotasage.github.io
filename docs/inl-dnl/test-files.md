@@ -277,11 +277,21 @@ The scratch script (plain arrays, a median of 5 per sample, not optimised) read 
 - About 3 edges in 4 have one reading taken while the DAC steps, anywhere between the two levels (slightly U-shaped
   over the step); the rest fall between two readings. So a code has 4 settled readings, 5 at a clean edge.
 - The DAC's 1 s is about 0.9977 s on the meters' clocks; the edges wander against a strict schedule.
-- The meters' clocks were set together at 15:19 the same day (../bench/lab-setup.md). On them, B's edges come 0 to
-  0.15 s before A's at the start and about 0.45 s before at the end (−2 ppm), and at those instants A's code + B's
-  code = 62; the engine's clock fit pairs them with B 63.08 s behind instead, where k ↔ 63 − k (BL479).
+- The owner (2026-12-14): the DAC's P and N outputs step at exactly the same time, so A's code + B's code = 63 at
+  every instant. The meters' clocks were set together at 15:19 the same day (../bench/lab-setup.md), yet that holds
+  with B's row timestamps about 0.9 s after A's at the start and 0.4 s at the end (−2 ppm): the two meters' log
+  timestamps differ by about 0.9 s. At the header clocks' own offset A + B = 62.
+- The clock fit gives B 0.763 s ahead at the centre, −2.04 ppm (it gave 63.08 s behind, one run off, until the fix in
+  notes-A3-pairs.md, "The clock of A3/B3").
 - Steps stage: window 2, trims 1/0, see notes-A3-steps.md. Levels, linearity, pair and timing: notes-A3-pairs.md
   (A: LSB 96.2386 mV, max |DNL| −0.179 LSB at 31→32; differential DNL −0.177; about 90 s for the pair, BL475).
+
+## The harness joins a folder's files
+
+`scripts/harness/inl/check.mjs` joins every `A*` and every `B*` file in its `--dir` into one log each. The owner's
+folder now holds A1–A3 and B1–B3 beside A0 and B0, so the A0/B0 expectations hold only when `--dir` is a folder with
+A0.CSV and B0.CSV alone (a scratch folder outside the repo with hard links to the two files; the default `E:\` path
+does not exist on the laptop). BL480.
 
 ## Generated fixtures
 

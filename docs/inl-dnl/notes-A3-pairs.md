@@ -29,21 +29,19 @@ it (levels, linearity, the pair's clock) and the speed. Each session reviewed th
 - `lib/inl/pairs.ts`: the clock vote (`voteDiffs`) counts in a typed array when the keys span at most 2²³ values (A3/B3:
   5.2 M, 21 MB) and keeps the keys in the order first seen, so the peaks and their ties are those of the `Map` before.
 
-Tried and taken out again: moving the clock offset by whole periods of the large edges towards the header clocks. On
-A3/B3 the shifted offset pairs other codes: the step sizes agree for 186 k matched edges against 226 k at the fitted
-offset, and a scan of ±140 s finds the high-agreement offsets at 0, −63.8 s and +95.8 s but not +63.8 s. One reset
-spacing is not a period of the pairing, so the shift was wrong in principle (the other session's review asked for a
-check that caught it).
+Tried first and taken out: moving the clock offset by whole periods of the large edges towards the header clocks,
+checked by how many matched steps agree in size (186 k at the shifted offset against 226 k at the fitted one). The
+shift was right and the check was wrong; see "The clock of A3/B3" below.
 
 ## Results (automatic settings, both sessions' changes)
 
 | | A3 | B3 | A − B matched |
 |---|---|---|---|
 | Edges, levels, runs | 260 592, 64, 4 072 (3 999 full) | 260 563, 64, 4 072 | |
-| LSB terminal | 96.2386 mV | 96.2600 mV | 192.4991 mV |
+| LSB terminal | 96.2386 mV | 96.2600 mV | 192.4994 mV (192.4991 at −63.08 s) |
 | Max \|DNL\| | −0.1791 LSB at 31→32 | −0.1758 at 31→32 | −0.1774 at 31→32 |
 | Max \|INL\| terminal | −0.0907 at 32 | −0.0894 at 32 | +0.0890 at 31 |
-| Pair | | | suggested: 259 766 of 260 563 edges coincide; mirror k ↔ 63 − k in 100 % of 234 898 paired visits |
+| Pair | | | suggested: 260 385 of 260 563 edges coincide; mirror k ↔ 63 − k in 100 % of 228 387 paired visits (with the clock of the section below; 259 766 edges and 234 898 visits at the earlier −63.08 s) |
 
 A0/B0 on the same tree: A's LSB 96.1762 mV, max |DNL| −0.207 ± 0.0052, max |INL| −0.106 ± 0.0027; B's 96.1895 mV and
 −0.204; differential 192.3657 mV, −0.206, +0.104; B 28 973.002 s ahead; 0.67 s to the result. These agree with
@@ -65,15 +63,66 @@ helps (BL475). Nothing on the page shows per-run bars (the compare charts pass `
 per-run tables would remove most of it, but that changes what the tables carry: the owner decides. The clock vote is
 still one slice (BL476). Timings vary by ±20 % on this machine with other sessions running.
 
-## The clock of A3/B3 (open)
+## The clock of A3/B3 (fixed 2026-12-14)
 
-The fit gives B 63.08 s behind A at the centre and −1.98 ppm. The meters' clocks were set to within 0.008 s of each
-other at 15:19 on 2026-12-11 ([../bench/lab-setup.md](../bench/lab-setup.md), "Clocks"), 1.5 h before these logs
-started. Measured on the meters' own clocks, B's edges come 0 to 0.15 s before A's at the start and about 0.45 s before
-at the end (the −2 ppm), and at those instants A's code + B's code = 62, not 63; A's reset to the top comes a second
-after B's reset to the bottom. So either the two outputs step one code apart, or the fit's −63 s is a pairing one run
-and one code away that matches the step sizes best. The levels and the INL do not depend on it (the mirror is 100 % at
-both); the differential pairs of A's code k with B's code 63 − k do. Asked of the owner; BL479.
+**The owner's answer (2026-12-14):** the DAC's P and N outputs change at exactly the same time. So the right pairing
+has the edges coinciding and A's code + B's code = 63 at every instant, resets included.
+
+**What the files say.** That holds with B's timestamps about 0.9 s after A's at the start of the logs and about 0.4 s
+at the end (−2 ppm): there A + B = 63 in 100 % of 358 k settled reading pairs, against 0 % at the header clocks' own
+−0.07 s, where A + B = 62. The meters' clocks were set to within 0.008 s of each other at 15:19 on 2026-12-11
+([../bench/lab-setup.md](../bench/lab-setup.md), "Clocks"), 1.5 h before the logs started, so the timestamps of the
+two meters' log rows differ by about 0.9 s although their clocks agree. (Not explained; a question for the lab bench
+work, where the same meters are read live.)
+
+**What the fit did.** It gave B 63.08 s behind A at the centre: one sawtooth run (64 codes, 63.85 s) from the truth.
+It still paired code k with 63 − k, so the INL and DNL were right, but each ramp of A went with B's neighbouring ramp.
+
+**Why.** A sawtooth that repeats matches at every offset a whole run apart. `fitClock` chose among them by `agree`, the
+count of matched steps whose sizes are within 15 % of each other. On these logs that count says nothing about the
+pairing:
+
+- A step's size comes from two readings before and after the edge, and 3 edges in 4 have a reading taken while the
+  DAC steps, so the sizes spread from 0.7 to 1.1 of the median step, depending on where the meter's reading falls
+  against the step.
+- Two matched steps agree when both meters' readings fall alike. That relation drifts with the −2 ppm between the
+  meters (2.6 reading intervals over the log), so over 4 h stretches the agreeing share swings between 60 % and
+  100 % at any offset: at the truth 0.60 … 1.00, at −63.08 s 0.62 … 0.98, at +64.5 s 0.61 … 0.97, at −126.9 s
+  0.64 … 1.00. The total over the log (186 k at the truth, 226 k at −63.08 s) is where each offset's swings happen to
+  fall in the 72 h, nothing more. An offset one *code* off (−62.38 s) scores 214 k, more than the truth.
+- The vote's eight candidates were whole runs apart, from −5 746 s to +1 214 s; the truth was not among them.
+
+What does tell the pairings apart: at the truth every one of B's 260 563 edges has a partner in A and all 4 071
+resets coincide; at −63.08 s it is 260 499 (one run of 64 fewer, lost at the end of the logs) and 4 070; one code off,
+at most 511 of the resets coincide. (Counted as the nearest edge within 1 s; the engine's one-to-one matching counts
+260 385 against 259 766.) Only the ends of the logs separate offsets whole runs apart, and when one log reaches
+well past the other at both ends, nothing in the edges does. Then the header clocks are the only information left.
+
+**The change** (`nearHeader` in lib/inl/pairs.ts, step 2b of `fitClock`). After the best candidate is chosen as before:
+
+1. the large steps (at least 3 median steps: a sawtooth's resets) of the two logs are matched around the header
+   clocks' offset (the typed offset included), within half their median spacing;
+2. the median of their differences is refined on all edges like any candidate;
+3. that pairing replaces the best one when it has the same sign relation, is nearer the header clocks by more than
+   half a run, and matches at least as many edges and as many large steps as the best one, less 0.01 %.
+
+A note in `fit.notes` says so, and the candidate is first in `fit.candidates`. Nothing changes for a staircase
+without large steps, with under three of them, or whose best offset is within half a run of the header clocks.
+A0/B0 (clocks 8 h apart, 3 runs) keeps its offset: no pairing near the header clocks matches as many edges.
+
+**Result on A3/B3, defaults:** B 0.763 s ahead of A at the centre (about 1.03 s at the start, 0.50 s at the end),
+rate −2.04 ppm ± 0.003 (−1.98 at the earlier pairing: other matched edges), 260 385 of 260 563 edges matched, pair
+suggested, mirror k ↔ 63 − k in 100 % of 228 387 paired visits. A max |DNL| −0.1791 at 31→32, B −0.1758, pair
+−0.1774, pair INL +0.0890 at 31: as before to the printed digits; the pair's LSB 192.4994 mV (192.4991). The 0.1 s
+between this and the raw files' 0.9 s → 0.4 s is the edge's place within a reading interval. The paired visits are
+6 511 fewer than at −63.08 s (234 898); not looked into.
+
+**Checks.** Two unit tests in lib/inl/pairs.test.ts: a 400-run sawtooth whose step sizes agree best three runs from
+the truth (the old code answers 8.9 s, the new 0.9 s), and a clock five runs off between logs of the same span, which
+stays where every edge matches. A0/B0: B 28 973.002 s ahead, A's LSB 96.1762 mV, max |DNL| −0.207, as before.
+
+**Left** (BL479, narrowed): a triangle staircase has no large steps and gets no such check; the "ambiguous: an offset
+… s away" note still lists another whole-run offset of the same pattern.
 
 ## Not checked
 

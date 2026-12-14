@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findLevels } from './levels';
 import type { PairResult, PairSide } from './pairTypes';
-import { analysePair } from './pairs';
+import { analysePair, fitClock } from './pairs';
 import { defaultSelection, selectionMask } from './selection';
 import { detectSteps } from './steps';
 import { ownerPairSpec, synthLog, synthPair, synthView, type SynthLogSpec, type SynthLogTruth, type SynthPairSpec } from './synth';
 import type { LevelSettings } from './levelTypes';
-import type { LogClock } from './types';
+import type { LogClock, LogView, StepsResult } from './types';
 
 const START = Date.UTC(2026, 11, 1, 8);
 
@@ -144,4 +144,38 @@ test('without edges to match: the header clocks with the typed offset, and visit
   assert.ok(r.fit.notes.some((t) => /header clocks/.test(t)));
   assert.equal(r.suggestion.suggested, false);
   assert.ok(r.pairs.length > 0 && r.pairs.every((q) => q.lag === 0 && q.skewMs <= 1), 'readings pair by the typed offset');
+});
+
+/** A sawtooth's edges alone (8 codes, a step a second, read every 200 ms) for `fitClock`: `size(k)` scales step k. */
+function sawEdges(runs: number, shiftMs: number, sign: number, size: (k: number) => number): { view: LogView; steps: StepsResult } {
+  const edges = [];
+  for (let k = 0; k < runs * 8; k++) {
+    const reset = k % 8 === 7;
+    edges.push({ at: k * 5, tMs: START + k * 1000 + shiftMs, stepV: sign * (reset ? -0.7 : 0.1 * size(k)), strength: 10, flagged: false, placed: false, schedule: 'none' });
+  }
+  const n = runs * 40;
+  const tMs = new Float64Array(n);
+  for (let i = 0; i < n; i++) tMs[i] = START - 600 + i * 200 + shiftMs;
+  return { view: { n, tMs, intervalMs: 200 } as unknown as LogView, steps: { edges } as unknown as StepsResult };
+}
+
+test('a sawtooth that repeats: of the pairings whole runs apart, the one nearest the header clocks, whatever the step sizes say', () => {
+  // The sizes follow the phase of each meter's readings against the steps (as on the owner's A3/B3), and agree best
+  // three runs from the truth; the other meter's clock is 0.9 s ahead.
+  const wobble = (k: number) => 0.9 + 0.2 * Math.sin(k * 0.61);
+  const a = sawEdges(400, 0, 1, wobble);
+  const b = sawEdges(400, 900, -1, (k) => wobble(k + 24));
+  const r = fitClock(a, b);
+  assert.equal(r.method, 'edges');
+  assert.ok(Math.abs(r.aheadMs - 900) < 100, `ahead ${r.aheadMs}`);
+  assert.equal(r.relation, 'opposite');
+  assert.equal(r.edges.matched, 3200);
+});
+
+test('a sawtooth that repeats, a clock five runs off: the fit stays where every edge matches', () => {
+  const a = sawEdges(60, 0, 1, () => 1);
+  const b = sawEdges(60, 40_900, -1, () => 1);
+  const r = fitClock(a, b);
+  assert.ok(Math.abs(r.aheadMs - 40_900) < 100, `ahead ${r.aheadMs}`);
+  assert.equal(r.edges.matched, 480);
 });
