@@ -103,7 +103,7 @@ After `npm ci` on 2026-12-14 (the owner's go-ahead), on the laptop, Node 26:
   95 % coverage factor (`dnlK`, `inlK`, `k95`; the bar is 1e-9). That is the laptop's scipy 1.11.3, not the engine:
   against a Newton-refined root of scipy's own distribution function the engine's `studentT975` is within 9e-14 at
   nine degrees of freedom from 3.7 to 999.5, and scipy's `t.ppf` up to 7e-10 off (4e-9 over a wider scan). On the
-  workstation (`C:/Python314`) they should pass; check there.
+  workstation (`C:/Python314`) they should pass; with scipy 1.17.1 on the laptop they do (below).
 - Two expectations of the harness moved with the trail trim and were updated: A0/B0 trims 1/0 (`check-steps.mjs`), and
   B's noise slope 77.1 ppm of |V| instead of 77.0 (`check-arch.mjs`; it reads 77.115, the bar is ±0.1).
 - The harness itself spread per-visit lists into `Math.min`/`Math.max` (`check-steps.mjs`, `check-pairs.mjs`) and
@@ -111,8 +111,24 @@ After `npm ci` on 2026-12-14 (the owner's go-ahead), on the laptop, Node 26:
 - The owner's folder now holds A1–A3 and B1 beside A0 and B0, and the harness joins every `A*` and `B*` into one log,
   so its A0/B0 numbers only apply to a folder with those two alone: run it with `--dir` on a folder of hard links to
   `A0.CSV` and `B0.CSV` (no copies).
-- **Not run:** `npm run ui` of the INL harness (the browser areas). It needs `playwright-core` in
-  `scripts/harness/plotter`, which is not installed on the laptop and waits for the owner. And nothing on Node 22.
+Later on 2026-12-14, on the laptop, at 6738942b plus the A3/B3 harness (3d9c84f4):
+
+- `npm run a3` in `scripts/harness/inl` (new, `check-a3.mjs`: A3/B3 as a pair through the core) with `--a3-dir` on
+  the owner's folder: every check passes in 44 s (analyse 43.4 s, linearity 36.3 s of it).
+- `npm run check` there on A0/B0 alone with scipy 1.17.1: every check passes, the 10 numpy comparisons among them, and
+  B-SETTING reads 59 ms. The harness takes `python` from `PATH` (after `C:/Python314`, which the laptop lacks; it reads
+  no environment variable), so the newer Python's folder was put first on `PATH`.
+- Node 22.24.0: `npm run typecheck`, `npm run check:repo` (9 checks) and `npm run build:export` (70 routes) pass.
+  `npm test`: 1 378 of 1 385 pass and 4 fail, all timing budgets in the full parallel run: the two plotter 10 M
+  budgets as on Node 26, `plotter/ticks` F52 (a constructor at 4.5 ms) and `inl/levels` "code counts from 4 to 16
+  bits" (the 16-bit case 2 233 ms against 2 000 ms). The last two pass when their file runs alone on Node 22 (the
+  levels test's four cases take 1.9 to 2.2 s together). The chart goldens pass on Node 22.
+- `npm run ui` of the INL harness with `--dir` on the folder of A0 and B0: all 1 629 checks pass.
+- Without `--dir` on a machine that lacks `E:\OneDrive - NTNU\MEAS`, the areas that fall back to the built-in example
+  fail 6 checks: at 390×844 the chip "pair A − B" is cut, and five in area memory (the recent entry lists four files of
+  0 B, and Continue times out at 90 s). The same six fail with `lib/inl` of the base commit ddf700bb (areas studio and
+  memory), so they are not from this branch; they are faults of the example fallback and wait for a backlog item.
+- **Not run:** the INL harness's `npm run bench`, and nothing on the workstation since the clock fix.
 
 ## For later
 
