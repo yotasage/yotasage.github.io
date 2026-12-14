@@ -142,7 +142,7 @@ The rules are only as good as the guarantee that no other code path opens a conn
   since 2026-12-14 (Log hub plan D52) and its standalone build gets no such meta: its service worker already sets a
   policy per network mode, and the browser applies every policy at once, so a `'self'` would break its Package index,
   Selected hosts and Everything modes. On this site `/python/main` is a hand-over page and gets the meta like any
-  page; `/python/harness`, the harness's engine page, registers that service worker here and is removed first (BL507). No browser enforces the `webrtc` directive. This needs a check of every tool that fetches its own assets, workers and wasm (pdf.js, OCR, Ghostscript,
+  page; `/python/harness` is the same hand-over page since step PM5, so nothing here registers that service worker. No browser enforces the `webrtc` directive. This needs a check of every tool that fetches its own assets, workers and wasm (pdf.js, OCR, Ghostscript,
   h5wasm, zxing-wasm, the 3D readers), so it is a step of its own with a full `npm run ui` run of every harness.
 - **E3. Harness checks, both ways.** Every harness keeps its L1 check (every request stays on the site). A shared
   check for a tool with a link starts a local test receiver and verifies that a link opens only after the real click
@@ -178,10 +178,8 @@ The Python playground runs at `https://python.yotasage.com` since 2026-12-14 (Lo
 [../python/move.md](../python/move.md)): another origin and, with this site on `github.io`, another site, so a
 visitor's Python code there shares none of this site's storage, `BroadcastChannel` or Web Locks. Left on this
 site's origin: `/python/main`, a hand-over page that unregisters the old `/python/` service worker and forwards to
-the new address, and, until BL507 removes them, the playground's files (`/python/`, `/pyodide/`) and
-`/python/harness`, the harness's engine page. That page has no editor (Python starts there only from a script in
-the page's own console) and is not linked or indexed, but it does run the engine with this site's storage in
-reach, so it goes before the Log hub ships.
+the new address, `/python/harness`, the same hand-over page since step PM5 (2026-12-14), and, until BL507 removes them for size,
+the playground's files (`/python/`, `/pyodide/`), which no page here loads or registers.
 
 Browser extensions on a shared computer can read and change the page, the token field included; nothing on the page
 can stop them, so C10's words say so.
