@@ -6,7 +6,7 @@ import fs from 'node:fs';
 const rec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const r0 = (x) => (x == null ? '-' : x >= 100 ? String(Math.round(x)) : x >= 10 ? x.toFixed(0) : x.toFixed(1));
 const series = (mins, f) => (mins ?? []).map((b) => r0(f(b))).join(' ');
-const trimmed = { cmd: rec.cmd, browser: rec.browser, started: rec.started, ended: rec.ended, versions: rec.versions, profile: rec.profile, rows: rec.rows, waiters: rec.waiters,
+const trimmed = { cmd: rec.cmd, browser: rec.browser, started: rec.started, ended: rec.ended, versions: rec.versions, profile: rec.profile, rows: rec.rows, waiters: rec.waiters, tabStats: rec.tabStats, pinned: rec.pinned,
   sources: (rec.sources ?? []).map((s) => ({ label: s?.label, sent: s?.sent, gapMax: s?.gapMax, over50: s?.over50, over1000: s?.over1000, vis: s?.page?.vis, events: s?.page?.events, minGap: (s?.mins ?? []).map((m) => m.gap) })), hubs: [] };
 console.log(`${rec.cmd} ${rec.versions?.join(', ')}  ${rec.started} to ${rec.ended}  profile ${JSON.stringify(rec.profile ?? null)}`);
 for (const s of trimmed.sources) console.log(`source ${s.label}: sent ${s.sent}, timer gap max ${s.gapMax} ms (over 50 ms: ${s.over50}, over 1 s: ${s.over1000}), page ${s.vis}; gap max per minute: ${s.minGap.map(r0).join(' ')}`);

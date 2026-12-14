@@ -24,11 +24,12 @@ node run.mjs m1   --browser edge|chrome|firefox [--n1 10000 --n2 2000 --n3 200]
 node run.mjs m4   --browser ... [--recv page,worker] [--modes paced,full1k,full100] [--busy 30000] [--full1k 100000] [--full100 300000]
 node run.mjs m5   --browser ... [--cases close,kill,navigate]
 node run.mjs long --browser ... [--minutes 20] [--rate 100] [--size 200] [--states hidden,minimized,covered] [--locks 1,0] [--notif 1,0] [--recv both] [--lock-in page|worker]
-                  [--sleep 30] [--memory-saver 2] [--flags "--a --b"] [--waiters 1]
+                  [--sleep 30] [--memory-saver 2] [--flags "--a --b"] [--waiters 1] [--prefs '{json}'] [--local-state '{json}'] [--pin 1]
 node summary.mjs <record of long> [trimmed.json]
 node freeze.mjs  edge|chrome [cdp|discards|look] [seconds]
 node discard.mjs edge|chrome [urgent|proactive] [notif] [nolock]
 node unload.mjs
+node burn.mjs <minutes> [threads]
 ```
 
 One run at a time: every script uses the same server port and control ports, and a second browser window changes
@@ -66,7 +67,16 @@ Common options: `--out file.json` (the full record; default a file in the system
   (`loghub-alive-<hub id>`), since one origin has only one `loghub-alive`. `--lock-in worker` takes the lock in the
   hub's worker instead of its page. Settings of the throwaway profile: `--sleep 30` (Edge: sleeping tabs after 30 s,
   `edge.sleeping_tabs.threshold` in the profile's Preferences), `--memory-saver 2` (Chrome: Memory Saver in the
-  profile's Local State), `--flags` (more command-line switches). `--waiters 1` adds, per browser, a hidden tab with
+  profile's Local State), `--flags` (more command-line switches), `--prefs '{json}'` and `--local-state '{json}'` (merged
+  into the profile's Preferences and Local State before the first start: Edge's feature switches such as
+  `{"edge":{"sleeping_tabs":{"enabled":false}}}`, or its "Always keep these sites active" list, which is the content
+  setting `{"profile":{"content_settings":{"exceptions":{"sleeping_tabs":{"http://127.0.0.1:8800,*":{"setting":2}}}}}}`;
+  `edge://settings/system/managePerformance` lists the site from it), `--pin 1` (the hidden hubs' tabs are pinned by
+  the kit's own unpacked extension `pinext/`, loaded with `--load-extension`; it pins every tab whose URL has `pin=1`,
+  and the driver prints the pinned tabs as the extension sees them). Chromium profiles get `internal_only_uis_enabled`
+  in Local State, and at the end each Chromium browser's discard counters by reason are read from
+  `edge://local-state` / `chrome://local-state` (`tab_stats.discards_urgent`, `_proactive`, `_external`, `_frozen`,
+  `_suggested`, `_expired`) into the record's `tabStats`, so a discard says which mechanism made it. `--waiters 1` adds, per browser, a hidden tab with
   a pending request for the lock of the hidden hub that holds one (M5's freeze case); its row says whether it was
   granted the lock or frozen.
 - **summary.mjs** prints a `long` record per hub and minute (latency p50, p99, max; messages; the longest period of the
@@ -96,7 +106,9 @@ Of notes-M2.md: `long-edge.json`, `long-chrome.json`, `long-firefox.json` (the 2
 indentation; `node summary.mjs results/long-edge.json` prints one per hub and minute), and trimmed records of the
 short runs: `long2-edge-nonotif-10min` (Edge at its defaults again, no notifications), `m3-edge-sleep30` (`--sleep 30
 --waiters 1`), `m3-chrome-memory-saver` (`--memory-saver 2 --waiters 1`); the output of `freeze.mjs ... discards` for
-Edge and Chrome as text.
+Edge and Chrome as text. Of the quiet-PC rerun (notes-M2.md, 2026-12-14): `long4-<browser>-quiet.trimmed.json` (20
+minutes at the defaults, CPU at 0-7 %), `long5-edge-*.trimmed.json` (the short Edge runs: lock in the worker, the keep
+list, pinned tabs, the CPU kept at 100 %).
 
 ## Pages (`pages/`)
 
@@ -124,7 +136,8 @@ Edge and Chrome as text.
 - The covered state relies on the source's window lying over the covered hubs: do not move those windows during a
   run. The source's window itself may end up under other windows (its page then says `hidden`; its worker's timer
   keeps posting, and its own timer gaps are in the record).
-- The latencies of notes-M2.md were taken on a PC whose cores were busy; what a hidden hub's latency is on a quiet
-  PC has not been measured.
+- The first latencies of notes-M2.md were taken on a PC whose cores were busy; the quiet-PC rerun of 2026-12-14 has
+  the latencies of an idle PC, and one Edge run with every core kept busy on purpose (`node burn.mjs <minutes>
+  [threads]`, worker threads at normal priority, started beside `run.mjs`; the PC is slow meanwhile).
 - `--memory-saver` writes Chrome's Memory Saver state and a 1-minute timer to `Local State`; whether Chrome takes
   them was not checked (nothing was discarded in 5 minutes). `--sleep` is checked: Edge froze hubs at 27 s.

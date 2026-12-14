@@ -4,8 +4,8 @@ Part of the [Log hub plan](plan.md); the list was in [research-browser.md](resea
 whose sections Q1–Q9 say what was expected and why. Each measured item names its notes file; the kits are in
 `scripts/harness/log-hub/measure/` on the branch `log-hub`.
 
-**State 2026-12-14:** measured M1, M4, M8, M10, M15, M17, M18, M21; measured on a busy PC, with points left, M2, M3,
-M5, M6; partly M16; not started M11, M12 (need the live site or a tunnel), M19 (the PC must sleep), M20 (a PC with
+**State 2026-12-14:** measured M1, M4, M8, M10, M15, M17, M18, M21; M2 measured on a busy and a quiet PC, with the
+cause of Edge's discards left; measured on a busy PC, with points left, M3, M5, M6; partly M16; not started M11, M12 (need the live site or a tunnel), M19 (the PC must sleep), M20 (a PC with
 Smart App Control).
 
 **Edge and the owner's account.** A new Edge profile signs in to the Windows user's Microsoft account by itself and
@@ -36,8 +36,16 @@ Edge started directly (research-platform.md's harness note), Chrome, Firefox; sc
   hubs after 7 to 8 min, lock or not**; hubs with the permission, and lock holders in a window of their own, lived.
   Chrome and Firefox froze and discarded nothing. **Rerun 2026-12-14 with Edge signed out** (notes-M2.md, last
   section): the same picture, with the freeze at Edge's default 900 s and the lock-holding background tab discarded
-  after 58 s; in three runs of three such a tab was discarded. Left: latencies on a quiet PC (the CPU was at 98–100 %), which Edge
-  feature discards, pinned tabs and the "keep these sites active" list, the lock taken in the worker.
+  after 58 s; in three runs of three such a tab was discarded. **Quiet-PC rerun 2026-12-14** (notes-M2.md, "Quiet-PC
+  rerun"; CPU 0–7 %): nothing lost in 36 hubs; a hidden hub's latency 0.1–0.4 ms p50 in Edge and Chrome, under 2 ms in
+  Firefox, 55 ms at most; hidden page timers once a minute after 5 min (Edge, Chrome), worker timers 1 s; **Edge
+  discarded nothing**, the lock-holding background tab lived 20 min, the hubs without lock and permission froze at
+  900 s. At 100 % CPU made on purpose (Edge, 10 min) latency grew to 6 minutes with nothing lost and no discard: the
+  busy-PC latencies were CPU starvation. With sleeping tabs at 30 s: a lock taken in the **worker** did not stop the
+  freeze (3 runs of 3; on the page it does), pinning did not (4 of 4), Edge's "Always keep these sites active" list did
+  (2 of 2; it is the `sleeping_tabs` content setting). Left: which Edge mechanism discarded on the busy PC (not
+  repeated by CPU load; memory pressure untried; the kit now records discard reasons), and whether pinning or the list
+  stop a discard.
 - **M3** Edge sleeping at 900 s, lock released: messages to the frozen hub queued or dropped? Same in Chrome Memory Saver.
   **Measured 2026-12-13** ([notes-M2.md](notes-M2.md)): frozen by Edge's sleeping tabs (set to 30 s) and by
   `[Freeze]` on the discards pages of Edge and Chrome, the messages queue and reach the hub's worker at the resume,

@@ -3,7 +3,8 @@
 Part of the [Log hub plan](plan.md). One line per consequence, by the decision it touches, with the notes that hold the
 numbers; the list of measurements and what is left is in [measurements.md](measurements.md). Written 2026-12-14 by the
 coordinator from the notes; a step that builds the part reads the notes named. "Edge" results of M1–M6 are from
-profiles that may have been signed in (measurements.md); M2's Edge run was repeated signed out, with the same picture.
+profiles that may have been signed in (measurements.md); M2's Edge run was repeated signed out, with the same picture,
+and on a quiet PC (2026-12-14), where Edge discarded nothing.
 
 ## Tab to tab (D3, D10, D38, D46)
 
@@ -25,11 +26,20 @@ profiles that may have been signed in (measurements.md); M2's Edge run was repea
 
 ## Staying loaded (R6, D22, D58; open question O18)
 
-- The lock or the notification permission each stopped Edge's sleeping-tab freeze (at 900 s by default). The lock
-  did **not** stop Edge from discarding a background-tab hub: in three runs of three a lock-holding background tab
-  without the permission was discarded, after 58 s to 8 minutes, signed in or out. The permission kept every hub
-  loaded, and so did a window of its own (minimised or covered) for a lock holder. Chrome and Firefox discarded
-  nothing in 20 minutes (notes-M2.md; a busy PC each time; why Edge discards the lock holder is not known).
+- The lock or the notification permission each stopped Edge's sleeping-tab freeze (at 900 s by default), **but only
+  a lock held by the page**: taken in the hub's worker it was granted and the hub froze all the same (three runs of
+  three). The hub takes `loghub-alive` on its page.
+- On a busy PC the lock did **not** stop Edge from discarding a background-tab hub (three runs of three, after 58 s
+  to 8 minutes, signed in or out); on a quiet PC the same tab lived 20 minutes, and CPU load alone (100 %, 10 minutes)
+  discarded nothing, so the trigger is likely memory pressure, not proven. The permission kept every hub loaded, and
+  so did a window of its own (minimised or covered) for a lock holder. Chrome and Firefox discarded nothing in 20
+  minutes, busy or quiet (notes-M2.md).
+- Edge's "Always keep these sites active" list (Settings, System and performance) stopped the sleeping-tab freeze for
+  hubs with neither lock nor permission; pinning the tab did not. A line for the guide (D58); whether either stops a
+  discard is not known.
+- Hidden hubs on a quiet PC receive as fast as visible ones (0.1–0.4 ms p50, 55 ms at most). On a starved CPU the
+  latency of a background hub grows to minutes while nothing is lost: show the hub's lag (newest stamp against the
+  clock) rather than assume it is small.
 - With the permission a proactive discard is refused in Edge and Chrome; the lock alone does not refuse it.
 
 ## Visible while on (D22)
