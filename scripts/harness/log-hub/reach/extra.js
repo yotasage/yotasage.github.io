@@ -229,6 +229,12 @@
   document.addEventListener('visibilitychange', function () { log('visibility', state()); wake(); if (document.visibilityState === 'hidden') autoSend('hidden'); });
   document.addEventListener('freeze', function () { log('freeze', state()); });
   document.addEventListener('resume', function () { log('resume', state()); });
+  // A touch, click or key: it restarts the device's screen timeout, so a run that was meant to be left alone shows it.
+  // Only the time and what kind, at most one a second; never which key or where.
+  var lastInput = 0;
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (ev) {
+    window.addEventListener(ev, function () { var t = Date.now(); if (t - lastInput < 1000) return; lastInput = t; X.inputs = (X.inputs || 0) + 1; log('input', ev); }, { capture: true, passive: true });
+  });
   window.addEventListener('error', function (e) { log('script-error', String(e.message).slice(0, 200)); });
   window.addEventListener('unhandledrejection', function (e) { log('unhandled-rejection', errText(e.reason).slice(0, 200)); });
 
