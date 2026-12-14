@@ -114,6 +114,15 @@ function writeOut(dir, files) {
   return files.map((f) => ({ name: f.name, bytes: new Uint8Array(readFileSync(join(dir, f.name))) }));
 }
 
+// The owner's A3/B3 alone (npm run a3: 1.5 min and 2.5 GB of heap); the files by exact name from --a3-dir, else --dir.
+if (process.argv.includes('--only') && process.argv[process.argv.indexOf('--only') + 1] === 'a3') {
+  const { checkA3 } = await import('./check-a3.mjs');
+  const at = process.argv.indexOf('--a3-dir');
+  await checkA3({ build, ok, dir: at > 0 ? process.argv[at + 1] : ownerDir });
+  console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
+  process.exit(failures ? 1 : 0);
+}
+
 if (process.argv.includes('--only') && process.argv[process.argv.indexOf('--only') + 1] === 'core') {
   const { checkCore } = await import('./check-core.mjs');
   await checkCore({ build, ok, ownerDir });
