@@ -13,20 +13,22 @@ const STATIC = {
   '/': ['reach.html', 'text/html; charset=utf-8'],
   '/target.js': ['target.js', 'text/javascript; charset=utf-8'],
   '/reach.js': ['reach.js', 'text/javascript; charset=utf-8'],
+  '/extra.js': ['extra.js', 'text/javascript; charset=utf-8'],
 };
 
 const DEFAULT_PORT = 8787;
 const MAX_BODY = 1024 * 1024; // /upload and /results
 const MAX_FRAME = 1024 * 1024; // one WebSocket frame
 const MAX_SOCKETS = 16; // two tabs of the long test use four, and a second browser four more
-const MAX_REQ_PER_SEC = 20;
+const MAX_REQ_PER_SEC = 60; // one count for the whole server: three browsers loading the page at once need about 30
+const MAX_RESULTS = 16 * 1024 * 1024; // a long test of a week sends a few MB
 const AUTH_TIMEOUT_MS = 10000;
 const PING_MS = Number(process.env.REACH_PING_MS) > 0 ? Number(process.env.REACH_PING_MS) : 20000;
 const PONG_GAP_LIMIT_MS = 3 * PING_MS; // 60 s with the default ping: three pings in a row unanswered
 const MAX_TABS = 64;
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const CORS_MAX_AGE = Number(process.env.REACH_CORS_MAX_AGE) >= 0 ? Number(process.env.REACH_CORS_MAX_AGE) : 600;
-const CORS_HEADERS = 'content-type, x-reach-token, x-reach-tab, x-reach-seq, x-reach-hidden';
+const CORS_HEADERS = 'content-type, x-reach-auto, x-reach-token, x-reach-tab, x-reach-seq, x-reach-hidden';
 
 // The other addresses this one server answers at (live.mjs sets them): the page can test each of them as a receiver.
 const ROUTES = String(process.env.REACH_ROUTES || '')
@@ -94,6 +96,11 @@ function groupToken(t) {
 
 const TOKEN = makeToken();
 const TOKEN_BUF = Buffer.from(TOKEN);
+// Shown on the page for the first two hours only: long enough to start every test, and a run of days does not leave
+// the server open to whoever finds an address.
+const SHOW_TOKEN = process.env.REACH_SHOW_TOKEN === '1';
+const SHOW_MS = (Number(process.env.REACH_SHOW_TOKEN_MIN) > 0 ? Number(process.env.REACH_SHOW_TOKEN_MIN) : 120) * 60000;
+const STARTED = Date.now();
 
 function tokenValid(supplied) {
   if (typeof supplied !== 'string' || supplied.length > 200) return false;
@@ -192,6 +199,30 @@ function doorOf(req) {
   return d;
 }
 
+// Who asked, as the route's proxy names them: the visitor's public address tells one network from another (the lab,
+// a phone on mobile data). Kept in the log on this PC and given back to the page that asked; never sent elsewhere.
+const seen = new Set();
+const short = (v, n = 60) => (typeof v === 'string' && v ? v.replace(/[^\x20-\x7e]/g, '?').slice(0, n) : undefined);
+function who(req) {
+  const h = req.headers;
+  const fwd = short(Array.isArray(h['x-forwarded-for']) ? h['x-forwarded-for'][0] : h['x-forwarded-for']);
+  return {
+    ip: short(h['cf-connecting-ip']) ?? (fwd ? fwd.split(',')[0].trim() : undefined),
+    country: short(h['cf-ipcountry'], 8),
+    ray: short(h['cf-ray'], 40),
+    proto: short(h['x-forwarded-proto'], 8),
+    http: req.httpVersion,
+  };
+}
+function sawClient(req, door) {
+  const w = who(req);
+  const ua = short(req.headers['user-agent'], 200);
+  const key = door.host + '|' + w.ip + '|' + ua;
+  if (seen.has(key) || seen.size >= 200) return;
+  seen.add(key);
+  log({ ev: 'client', host: door.host, via: door.via, ...w, ua, lang: short(req.headers['accept-language']), chUa: short(req.headers['sec-ch-ua'], 120), chPlatform: short(req.headers['sec-ch-ua-platform'], 30), chMobile: short(req.headers['sec-ch-ua-mobile'], 4) }, `CLIENT  ${w.ip ?? '?'}${w.country ? ' (' + w.country + ')' : ''} via ${door.host}: ${String(ua).slice(0, 70)}`);
+}
+
 // A request from a page at another address: true when its Origin is not the address it came in through.
 function isCross(req) {
   const o = req.headers.origin;
@@ -280,6 +311,8 @@ const server = http.createServer(async (req, res) => {
     const cross = isCross(req);
     door.http++;
     if (cross) door.cross++;
+    sawClient(req, door);
+    res.setHeader('timing-allow-origin', '*'); // lets a page at another address read its Resource Timing for the receiver
     // CORS: a page at another address (as the Log hub's page will be) may read every answer. No cookies are used and
     // everything but the page and /ping needs the token, so any origin is let in.
     if (typeof origin === 'string' && origin.length <= 200) {
@@ -322,8 +355,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (pathname === '/ping') {
       if (method !== 'GET') return sendJson(res, 405, { error: 'method' }, { allow: 'GET' });
-      return sendJson(res, 200, { ok: true, t: new Date().toISOString(), tMs: Date.now(), door: { host: door.host, via: door.via, cross } });
+      return sendJson(res, 200, { ok: true, t: new Date().toISOString(), tMs: Date.now(), door: { host: door.host, via: door.via, cross, ...who(req) } });
     }
+    // Only when started with REACH_SHOW_TOKEN=1 (live.mjs --show-token): the page fills the token in and lists a link
+    // for every case. Anyone who finds an address of this server can then use it, so it is for a session only.
+    if (pathname === '/hint') return sendJson(res, 200, SHOW_TOKEN && Date.now() - STARTED < SHOW_MS ? { token: groupToken(TOKEN), routes: ROUTES, forMin: Math.round((SHOW_MS - (Date.now() - STARTED)) / 60000) } : {});
     if (pathname === '/routes') {
       if (method !== 'GET') return sendJson(res, 405, { error: 'method' }, { allow: 'GET' });
       if (!authHttp(req, res, '/routes')) return;
@@ -363,7 +399,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/results') {
       if (method !== 'POST') return sendJson(res, 405, { error: 'method' }, { allow: 'POST' });
       if (!authHttp(req, res, '/results')) return;
-      const body = await readBody(req, MAX_BODY);
+      const body = await readBody(req, MAX_RESULTS);
       let parsed;
       const bodyText = body.toString('utf8');
       try {
@@ -372,10 +408,12 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'not JSON' });
       }
       if (hasToken(bodyText)) return sendJson(res, 400, { error: 'the results contain the token: not saved' });
-      let name = `page-${stamp()}.json`;
+      // What a page sends on its own during a long test replaces that tab's last one: a week makes hundreds.
+      const auto = header(req, 'x-reach-auto') === '1' && cleanTab(parsed && parsed.tab);
+      let name = auto ? `auto-${auto}.json` : `page-${stamp()}.json`;
       let n = 1;
       let file = path.join(RESULTS, name);
-      while (fs.existsSync(file)) {
+      while (!auto && fs.existsSync(file)) {
         n++;
         name = `page-${stamp()}-${n}.json`;
         file = path.join(RESULTS, name);
@@ -383,8 +421,9 @@ const server = http.createServer(async (req, res) => {
       fs.writeFileSync(file, JSON.stringify(parsed, null, 2));
       const tab = cleanTab(parsed && parsed.tab);
       const t = tab ? tabRec(tab) : null;
-      if (t) t.results++;
-      log({ ev: 'results', file: name, bytes: body.length, tab }, `results saved: ${name} (${body.length} bytes)${tab ? ' tab=' + tab : ''}`);
+      if (t && !auto) t.results++;
+      if (auto) log({ ev: 'results-auto', file: name, bytes: body.length, tab });
+      else log({ ev: 'results', file: name, bytes: body.length, tab }, `results saved: ${name} (${body.length} bytes)${tab ? ' tab=' + tab : ''}`);
       return sendJson(res, 200, { ok: true, file: name, bytes: body.length, sockets: tab ? socketsOf(tab) : [] });
     }
     if (pathname === '/ws') {
@@ -456,7 +495,8 @@ class Conn {
         via: this.door.via,
         cross: this.cross,
         cfRay: h['cf-ray'],
-        cfIp: h['cf-connecting-ip'],
+        ...who(req),
+        ext: short(h['sec-websocket-extensions'], 80),
         open: open.size,
       },
       `ws#${this.id} connected via ${this.door.host}${this.cross ? ' (cross-origin)' : ''} (${open.size} open) ua=${String(h['user-agent'] || '').slice(0, 60)}`,
@@ -492,6 +532,13 @@ class Conn {
     const p = Buffer.alloc(8);
     p.writeBigUInt64BE(BigInt(Date.now()), 0);
     this.pings++;
+    // Said once when a socket stops answering and once when it answers again: a connection the visitor's side has
+    // lost can look open here for many minutes (seen through Cloudflare, 2026-12-14).
+    const quiet = Date.now() - this.lastPongAt;
+    if (!this.silent && quiet > 2 * PING_MS + 2000) {
+      this.silent = true;
+      log({ ev: 'silent', id: this.id, role: this.role, tab: this.tab, lastPong: new Date(this.lastPongAt).toISOString(), quietMs: quiet }, `SILENT  ws#${this.id} (${this.role ?? '?'}) no Pong for ${sec(quiet)} s, still open here`);
+    }
     this.frame(9, p);
   }
 
@@ -637,6 +684,10 @@ class Conn {
       this.pongs++;
       const at = Date.now();
       if (at - this.lastPongAt > this.maxGap) this.maxGap = at - this.lastPongAt;
+      if (this.silent) {
+        this.silent = false;
+        log({ ev: 'answering', id: this.id, role: this.role, tab: this.tab, quietMs: at - this.lastPongAt }, `ANSWERS AGAIN  ws#${this.id} (${this.role ?? '?'}) after ${sec(at - this.lastPongAt)} s`);
+      }
       this.lastPongAt = at;
       let delay = null;
       if (payload.length === 8) delay = Date.now() - Number(payload.readBigUInt64BE(0));
@@ -748,6 +799,7 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log('==============================================================');
   console.log(` Local address : http://127.0.0.1:${PORT}/`);
   console.log(` Test token    : ${groupToken(TOKEN)}`);
+  if (SHOW_TOKEN) console.log(`                 ** SHOWN ON THE PAGE for ${SHOW_MS / 60000} minutes (--show-token): anyone with an address can use this server until then **`);
   console.log('                 (type it at the lab with or without the dashes;');
   console.log('                  copy it to your phone now)');
   console.log('');

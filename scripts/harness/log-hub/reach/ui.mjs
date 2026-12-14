@@ -236,6 +236,12 @@ async function main() {
     check('real tabs record no hidden time and no freeze', ja.long.hiddenMs === 0 && jb.long.hiddenMs === 0 && ja.long.freezes === 0 && ja.long.life.length === 0);
   }
   const jd = await send(d);
+  {
+    const x = jd && jd.extra;
+    check('results carry the extra data: the browser, its state, the request timing and the event log', !!x && /Edg\//.test(x.env.userAgent) && x.env.door && x.env.door.host === `127.0.0.1:${port}` && x.now && x.now.onLine === true && x.timing && Object.keys(x.timing.byReceiver).length > 0 && x.log.some((e) => e.type === 'long-start') && x.wake && x.wake.asked === false && Array.isArray(x.probes), x ? `${x.log.length} events, timing for ${Object.keys(x.timing ? x.timing.byReceiver : {}).join('; ')}` : 'no extra');
+    const cross = x && Object.entries(x.timing.byReceiver).find(([k]) => k.startsWith(`http://localhost:${port} `));
+    check('the timing of cross-origin requests is readable (Timing-Allow-Origin)', !!cross && cross[1].detailsReadable > 0, cross ? JSON.stringify(cross[1]) : 'no cross-origin entry');
+  }
   check('results (cross-origin tab): the receiver, and every POST succeeded', !!jd && jd.long.target.cross === true && jd.long.target.origin === `http://localhost:${port}` && jd.long.posts.length >= 10 && jd.long.posts.every((p) => p.ok) && jd.long.verdicts.items[1].verdict === 'PASS', jd ? JSON.stringify(jd.long.target) : 'no results');
   check('no console errors on any page', errors.length === 0, errors.slice(0, 3).join(' | '));
 

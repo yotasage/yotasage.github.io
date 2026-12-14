@@ -164,6 +164,14 @@ async function main() {
   check('GET /ping answers', (await (await fetch(base + '/ping')).json()).ok === true);
   check('GET /server.mjs is not served', (await fetch(base + '/server.mjs')).status === 404);
   check('POST /upload without the token is refused', (await fetch(base + '/upload', { method: 'POST', body: 'x' })).status === 401);
+  check('GET /extra.js serves the extra data script', (await (await fetch(base + '/extra.js')).text()).includes('R.extra'));
+  {
+    const r = await fetch(base + '/ping');
+    const j = await r.json();
+    check('answers let another origin read their timing, and /ping says how it was asked', r.headers.get('timing-allow-origin') === '*' && j.door.ip === undefined && j.door.http === '1.1', JSON.stringify(j.door));
+    const h = await (await fetch(base + '/hint')).json();
+    check('GET /hint gives no token unless the server was started to show it', Object.keys(h).length === 0, JSON.stringify(h).slice(0, 40));
+  }
   check('GET /target.js serves the receiver script', (await (await fetch(base + '/target.js')).text()).includes('reachTarget'));
 
   // A page at another address: the preflight, and answers the page may read (also the refusals).
