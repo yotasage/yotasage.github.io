@@ -217,7 +217,7 @@ async function session(args) {
     if (funnelOn) console.log((await run(TAILSCALE, ['funnel', '--https=443', 'off'])).ok ? 'Tailscale Funnel switched off.' : 'Could not switch Tailscale Funnel off: run "tailscale funnel --https=443 off".');
     fs.rmSync(STATE, { force: true });
     fs.rmSync(STOP, { force: true });
-    if (named.length) console.log(`Remember to remove the public hostname again in the Cloudflare dashboard: ${named.join(', ')}`);
+    if (named.length) console.log(`Remember to remove the published application route (Networking, Tunnels, your tunnel, Routes) and its DNS record again in the Cloudflare dashboard: ${named.join(', ')}`);
     process.exit(code);
   }
   process.on('SIGINT', () => stop());

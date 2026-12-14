@@ -69,7 +69,8 @@ Not tested today:
 
 1. Stop the session: Ctrl+C in its terminal, or `node scripts/harness/log-hub/reach/live.mjs stop`. It prints the
    summary, stops the quick tunnel and switches Funnel off.
-2. Remove the public hostname in the Cloudflare dashboard.
+2. Remove the published application route and its DNS record in the Cloudflare dashboard (step 8 of "Your own
+   Cloudflare hostname" below).
 3. Stop AnyDesk again if you do not want it running.
 
 ## Before you leave home
@@ -94,15 +95,26 @@ It only needs to stay awake and online on any network, because the tunnel connec
 ## Optional: your own Cloudflare hostname
 
 Only if you have a domain on Cloudflare. A named tunnel gives a fixed address.
-This part was written from Cloudflare's documentation and its menu names may differ.
+The menu names were checked against Cloudflare's documentation on 2026-12-14 ("Create a tunnel (dashboard)" and
+"Published applications"). Older dashboards called the same things "Zero Trust, Networks, Tunnels" and "Public
+hostname".
 
-1. In the Cloudflare dashboard open Zero Trust, Networks, Tunnels.
+1. In the Cloudflare dashboard (dash.cloudflare.com, your account) open **Networking**, **Tunnels**.
 2. Pick your tunnel (or create one and install its connector on this PC).
    A `cloudflared` service is already running on this PC, so your existing tunnel's connector is probably here
    already; check that the tunnel shows as healthy in the dashboard.
-3. Open Public hostname and add one: subdomain `reachtest`, domain `yotasage.com`, service `http://localhost:8787`.
-4. The tunnel's connector must be running on this PC for the address to work.
-5. Afterwards, **remove the hostname** again.
+3. On the **Routes** tab press **Add route**, then **Published application**. Fill in: subdomain `reachtest`, domain
+   `yotasage.com` from the list, path empty, **Service URL** `http://localhost:8787` (with `http://`; if your dashboard
+   still has a separate service type, choose HTTP and type `localhost:8787`). Press **Add route**.
+4. Check under yotasage.com, **DNS**, **Records** that there is a CNAME `reachtest` pointing at
+   `<tunnel id>.cfargotunnel.com`, proxied (orange cloud). The dashboard normally makes it for you.
+5. Nothing must ask for a login: Cloudflare adds no Access policy by itself, but an existing Access application for
+   that name or a wildcard of yotasage.com would apply. Look under **Zero Trust**, **Access**, **Applications**.
+6. WebSockets must be allowed: yotasage.com, **Network**, **WebSockets** on (it is on by default).
+7. The tunnel's connector must be running on this PC for the address to work. Open `https://reachtest.yotasage.com`
+   once to check that the reach page loads.
+8. Afterwards, **remove the route** (Networking, Tunnels, your tunnel, Routes) and then check DNS, Records: delete
+   the `reachtest` CNAME too if it is still there (the documentation does not say whether removing the route does).
 
 ## At the lab
 
@@ -166,7 +178,7 @@ A FAIL in the tab without the lock next to a PASS in the tab with the lock is a 
 
 1. Press Ctrl+C in both terminals. The server then prints a summary: one line per connection and one per tab,
    each with PASS or FAIL for the 60 s rule. The same lines are in its log file.
-2. If you added a Cloudflare hostname, remove it.
+2. If you added a Cloudflare hostname, remove its route and DNS record (step 8 of "Your own Cloudflare hostname").
 3. Tell Claude: "the reach test results are in scripts/harness/log-hub/reach/results".
 
 ## Safety
