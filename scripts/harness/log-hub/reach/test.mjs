@@ -51,7 +51,7 @@ function startOn(port) {
   return new Promise((resolve) => {
     out = '';
     const c = spawn(process.execPath, [path.join(HERE, 'server.mjs'), String(port)], {
-      env: { ...process.env, REACH_PING_MS: String(PING_MS), REACH_STDIN_STOP: '1' },
+      env: { ...process.env, REACH_PING_MS: String(PING_MS), REACH_STDIN_STOP: '1', REACH_ROUTES: 'https://one.example/x, not a url, ftp://no.example, http://localhost:1234' },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let done = false;
@@ -164,6 +164,22 @@ async function main() {
   check('GET /ping answers', (await (await fetch(base + '/ping')).json()).ok === true);
   check('GET /server.mjs is not served', (await fetch(base + '/server.mjs')).status === 404);
   check('POST /upload without the token is refused', (await fetch(base + '/upload', { method: 'POST', body: 'x' })).status === 401);
+  check('GET /target.js serves the receiver script', (await (await fetch(base + '/target.js')).text()).includes('reachTarget'));
+
+  // A page at another address: the preflight, and answers the page may read (also the refusals).
+  const other = 'https://page.example';
+  const pre = await fetch(base + '/upload', { method: 'OPTIONS', headers: { origin: other, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type,x-reach-token,x-reach-tab,x-reach-seq,x-reach-hidden' } });
+  const allowed = String(pre.headers.get('access-control-allow-headers')).split(/,\s*/);
+  check('the preflight of a cross-origin POST is answered', pre.status === 204 && pre.headers.get('access-control-allow-origin') === other && ['content-type', 'x-reach-token', 'x-reach-tab', 'x-reach-seq', 'x-reach-hidden'].every((h) => allowed.includes(h)) && String(pre.headers.get('access-control-allow-methods')).includes('POST') && pre.headers.get('access-control-max-age') === '600' && pre.headers.get('access-control-allow-credentials') === null, [...pre.headers].map((h) => h.join('=')).join(' '));
+  const refused = await fetch(base + '/upload', { method: 'POST', headers: { origin: other }, body: 'x' });
+  check('a cross-origin refusal can be read by the page', refused.status === 401 && refused.headers.get('access-control-allow-origin') === other);
+  const crossUp = await fetch(base + '/upload', { method: 'POST', headers: { origin: other, 'x-reach-token': token }, body: 'abc' });
+  check('a cross-origin POST with the token is taken', crossUp.status === 200 && crossUp.headers.get('access-control-allow-origin') === other && (await crossUp.json()).bytes === 3);
+  const ping = await (await fetch(base + '/ping', { headers: { origin: other } })).json();
+  check('GET /ping says how the request came in', ping.door.host === `127.0.0.1:${port}` && ping.door.via === 'direct' && ping.door.cross === true && (await (await fetch(base + '/ping')).json()).door.cross === false, JSON.stringify(ping.door));
+  check('GET /routes needs the token', (await fetch(base + '/routes')).status === 401);
+  const routes = await (await fetch(base + '/routes', { headers: { 'x-reach-token': token } })).json();
+  check('GET /routes names the routes the server was told', JSON.stringify(routes.routes) === '["https://one.example","http://localhost:1234"]', JSON.stringify(routes.routes));
 
   // Tab A: its "main" socket answers Pings, its "worker" socket stays silent. Tab B: one socket that answers.
   const a1 = await wsOpen(port, { token, role: 'main', tab: 'tabA01', lock: true }, true);
@@ -200,15 +216,15 @@ async function main() {
 
   b1.close();
   await sleep(300);
-  check('a socket the client closes gets its summary at once', /SUMMARY ws#3 tab=tabB02 role=main lock=no open [\d.]+ s, \d+ pongs, largest Pong gap [\d.]+ s \(limit 0\.9 s\): PASS \[TEST MODE \/60\]/.test(out));
+  check('a socket the client closes gets its summary at once', /SUMMARY ws#3 tab=tabB02 role=main lock=no via=127\.0\.0\.1:\d+ open [\d.]+ s, \d+ pongs, largest Pong gap [\d.]+ s \(limit 0\.9 s\): PASS \[TEST MODE \/60\]/.test(out));
 
   const exited = new Promise((r) => child.on('exit', r));
   child.stdin.write('stop\n');
   const code = await Promise.race([exited, sleep(5000).then(() => 'timeout')]);
   check('the server stops on "stop" with exit code 0', code === 0, 'exit ' + code);
 
-  check('summary of the answering socket: PASS', /SUMMARY ws#1 tab=tabA01 role=main lock=yes open [\d.]+ s, \d+ pongs, largest Pong gap [\d.]+ s \(limit 0\.9 s\): PASS/.test(out));
-  check('summary of the silent socket: FAIL', /SUMMARY ws#2 tab=tabA01 role=worker lock=yes open [\d.]+ s, 0 pongs, largest Pong gap [\d.]+ s \(limit 0\.9 s\): FAIL/.test(out));
+  check('summary of the answering socket: PASS', /SUMMARY ws#1 tab=tabA01 role=main lock=yes via=127\.0\.0\.1:\d+ open [\d.]+ s, \d+ pongs, largest Pong gap [\d.]+ s \(limit 0\.9 s\): PASS/.test(out));
+  check('summary of the silent socket: FAIL', /SUMMARY ws#2 tab=tabA01 role=worker lock=yes via=127\.0\.0\.1:\d+ open [\d.]+ s, 0 pongs, largest Pong gap [\d.]+ s \(limit 0\.9 s\): FAIL/.test(out));
   check('one line for tab A: FAIL, 2 POSTs, 1 hidden, 1 result', /TAB tabA01 lock=yes: main PASS \(.*\), worker FAIL \(.*\); 2 worker POSTs \(1 while hidden\); results received 1 time\(s\); Pong gaps of the long test: FAIL/.test(out));
   check('one line for tab B: PASS', /TAB tabB02 lock=no: main PASS \(.*\); 0 worker POSTs .* Pong gaps of the long test: PASS \[TEST MODE \/60\]/.test(out));
 
@@ -217,8 +233,10 @@ async function main() {
   const sums = log.filter((e) => e.ev === 'summary');
   check('the log has three socket summaries (2 PASS, 1 FAIL) with tab, role and lock', sums.length === 3 && sums.filter((s) => s.pass).length === 2 && sums.every((s) => s.tab && s.role && typeof s.lock === 'boolean'), sums.map((s) => `${s.tab}/${s.role}/${s.pass}`).join(' '));
   check('the log has two tab summaries', log.filter((e) => e.ev === 'tab-summary').length === 2);
-  const ups = log.filter((e) => e.ev === 'upload');
-  check('the log has both POSTs with tab, number and hidden', ups.length === 2 && ups[0].tab === 'tabA01' && ups[0].seq === 1 && ups[0].hidden === false && ups[1].hidden === true);
+  check('one DOOR line: the requests, the preflight, the uploads and the sockets', /DOOR 127\.0\.0\.1:\d+ \(direct\): \d+ HTTP requests \(1 preflights, 3 uploads\), 3 WebSockets; 4 of all from a page at another address/.test(out), (out.match(/DOOR .*/) || [''])[0]);
+  check('the log has the preflight and the cross-origin upload', log.some((e) => e.ev === 'preflight' && e.origin === 'https://page.example' && e.path === '/upload') && log.some((e) => e.ev === 'upload' && e.cross === true && !e.tab));
+  const ups = log.filter((e) => e.ev === 'upload' && e.tab);
+  check('the log has both POSTs with tab, number and hidden', ups.length === 2 && ups.every((u) => u.cross === false && /^127/.test(u.host)) && ups[0].tab === 'tabA01' && ups[0].seq === 1 && ups[0].hidden === false && ups[1].hidden === true);
   check('the log has the Pongs', log.filter((e) => e.ev === 'pong').length >= 8);
   const holds = (t) => t.toUpperCase().replace(/-/g, '').includes(token);
   check('the token is in no file of this run', made.every((f) => !holds(fs.readFileSync(path.join(RESULTS, f), 'utf8'))), made.join(', '));

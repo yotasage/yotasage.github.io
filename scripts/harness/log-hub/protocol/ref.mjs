@@ -178,3 +178,6 @@ console.log('header (resume)       ' + headerResume.toString('hex'));
   console.log('sealed CONFIRM (n=0)  ' + first.toString('hex'));
 }
 console.log('\n' + (ok ? 'ALL PUBLISHED-VECTOR CHECKS PASS' : 'SOME CHECKS FAILED'));
+
+// Primitives for gen-vectors.mjs (which writes vectors.json for the Python and Rust checks).
+export { Sym, seal, open, dh, pub, hkdf, sha256, hmac, checkChar, normalize };

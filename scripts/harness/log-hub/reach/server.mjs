@@ -11,6 +11,7 @@ const RESULTS = path.join(HERE, 'results');
 // Everything the server hands out: the page and its script. Nothing else is served.
 const STATIC = {
   '/': ['reach.html', 'text/html; charset=utf-8'],
+  '/target.js': ['target.js', 'text/javascript; charset=utf-8'],
   '/reach.js': ['reach.js', 'text/javascript; charset=utf-8'],
 };
 
@@ -24,6 +25,21 @@ const PING_MS = Number(process.env.REACH_PING_MS) > 0 ? Number(process.env.REACH
 const PONG_GAP_LIMIT_MS = 3 * PING_MS; // 60 s with the default ping: three pings in a row unanswered
 const MAX_TABS = 64;
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const CORS_MAX_AGE = Number(process.env.REACH_CORS_MAX_AGE) >= 0 ? Number(process.env.REACH_CORS_MAX_AGE) : 600;
+const CORS_HEADERS = 'content-type, x-reach-token, x-reach-tab, x-reach-seq, x-reach-hidden';
+
+// The other addresses this one server answers at (live.mjs sets them): the page can test each of them as a receiver.
+const ROUTES = String(process.env.REACH_ROUTES || '')
+  .split(',')
+  .map((v) => {
+    try {
+      const u = new URL(v.trim());
+      return /^https?:$/.test(u.protocol) ? u.origin : null;
+    } catch {
+      return null;
+    }
+  })
+  .filter(Boolean);
 
 // ---------------------------------------------------------------- token
 
@@ -155,6 +171,38 @@ function socketsOf(id) {
   return t.socks.filter((c) => c.role === 'main' || c.role === 'worker').map((c) => c.info(now));
 }
 
+// ---------------------------------------------------------------- doors (the address each request came in through)
+
+const doors = new Map(); // Host header -> counts and how it arrived
+const cleanHost = (v) => (typeof v === 'string' && /^[A-Za-z0-9.:[\]-]{1,100}$/.test(v) ? v.toLowerCase() : '?');
+
+function doorOf(req) {
+  const h = req.headers;
+  const host = cleanHost(Array.isArray(h.host) ? h.host[0] : h.host);
+  let d = doors.get(host);
+  if (!d) {
+    if (doors.size >= 32) return { host, via: 'direct', http: 0, preflights: 0, uploads: 0, sockets: 0, cross: 0 };
+    d = { host, via: 'direct', http: 0, preflights: 0, uploads: 0, sockets: 0, cross: 0 };
+    doors.set(host, d);
+  }
+  if (h['cf-ray']) d.via = 'cloudflare';
+  else if (h['tailscale-funnel-request']) d.via = 'tailscale funnel';
+  else if (h['tailscale-user-login']) d.via = 'tailscale serve';
+  else if (h['x-forwarded-for']) d.via = 'proxy';
+  return d;
+}
+
+// A request from a page at another address: true when its Origin is not the address it came in through.
+function isCross(req) {
+  const o = req.headers.origin;
+  if (typeof o !== 'string' || !o) return false;
+  try {
+    return new URL(o).host.toLowerCase() !== String(req.headers.host || '').toLowerCase();
+  } catch {
+    return true;
+  }
+}
+
 const sec = (ms) => (ms / 1000).toFixed(1);
 const lockWord = (v) => (v === true ? 'yes' : v === false ? 'no' : '?');
 const header = (req, name) => {
@@ -227,6 +275,33 @@ const server = http.createServer(async (req, res) => {
     }
     const pathname = raw.split('?')[0];
     const method = req.method;
+    const door = doorOf(req);
+    const origin = header(req, 'origin');
+    const cross = isCross(req);
+    door.http++;
+    if (cross) door.cross++;
+    // CORS: a page at another address (as the Log hub's page will be) may read every answer. No cookies are used and
+    // everything but the page and /ping needs the token, so any origin is let in.
+    if (typeof origin === 'string' && origin.length <= 200) {
+      res.setHeader('access-control-allow-origin', origin);
+      res.setHeader('vary', 'Origin');
+    }
+    if (method === 'OPTIONS') {
+      door.preflights++;
+      const pna = header(req, 'access-control-request-private-network') === 'true';
+      log(
+        { ev: 'preflight', path: pathname.slice(0, 80), host: door.host, origin, wants: header(req, 'access-control-request-headers'), privateNetwork: pna },
+        `preflight ${pathname.slice(0, 40)} via ${door.host} from ${String(origin).slice(0, 60)}`,
+      );
+      res.writeHead(204, {
+        'access-control-allow-methods': 'GET, POST',
+        'access-control-allow-headers': CORS_HEADERS,
+        'access-control-max-age': String(CORS_MAX_AGE),
+        ...(pna ? { 'access-control-allow-private-network': 'true' } : {}),
+        'content-length': 0,
+      });
+      return res.end();
+    }
 
     if (Object.hasOwn(STATIC, pathname)) {
       if (method !== 'GET') return sendJson(res, 405, { error: 'method' }, { allow: 'GET' });
@@ -247,7 +322,12 @@ const server = http.createServer(async (req, res) => {
     }
     if (pathname === '/ping') {
       if (method !== 'GET') return sendJson(res, 405, { error: 'method' }, { allow: 'GET' });
-      return sendJson(res, 200, { ok: true, t: new Date().toISOString(), tMs: Date.now() });
+      return sendJson(res, 200, { ok: true, t: new Date().toISOString(), tMs: Date.now(), door: { host: door.host, via: door.via, cross } });
+    }
+    if (pathname === '/routes') {
+      if (method !== 'GET') return sendJson(res, 405, { error: 'method' }, { allow: 'GET' });
+      if (!authHttp(req, res, '/routes')) return;
+      return sendJson(res, 200, { ok: true, routes: ROUTES });
     }
     if (pathname === '/upload') {
       if (method !== 'POST') return sendJson(res, 405, { error: 'method' }, { allow: 'POST' });
@@ -256,7 +336,8 @@ const server = http.createServer(async (req, res) => {
       if (len > MAX_BODY) return sendJson(res, 413, { error: 'too large' }, { connection: 'close' });
       const t0 = Date.now();
       const body = await readBody(req, MAX_BODY);
-      const rec = { ev: 'upload', bytes: body.length, ms: Date.now() - t0 };
+      const rec = { ev: 'upload', bytes: body.length, ms: Date.now() - t0, host: door.host, cross };
+      door.uploads++;
       const answer = { ok: true, bytes: body.length, t: new Date().toISOString(), tMs: Date.now() };
       // The long test's worker says which tab it is, the number of the POST and whether the page was hidden.
       const tab = cleanTab(header(req, 'x-reach-tab'));
@@ -276,7 +357,7 @@ const server = http.createServer(async (req, res) => {
         answer.sockets = socketsOf(tab);
         extra = ` tab=${tab} #${rec.seq} page ${rec.hidden === true ? 'hidden' : rec.hidden === false ? 'visible' : '?'}`;
       }
-      log(rec, `upload ${body.length} bytes${extra}`);
+      log(rec, `upload ${body.length} bytes${extra} via ${door.host}${cross ? ' (cross-origin)' : ''}`);
       return sendJson(res, 200, answer);
     }
     if (pathname === '/results') {
@@ -345,6 +426,10 @@ class Conn {
     this.maxGap = 0; // largest time between two Pongs so far
     this.closedAt = null;
     this.summarised = false;
+    this.door = doorOf(req);
+    this.cross = isCross(req);
+    this.door.sockets++;
+    if (this.cross) this.door.cross++;
     open.add(this);
     socket.setNoDelay(true);
     socket.on('data', (d) => this.onData(d));
@@ -367,12 +452,14 @@ class Conn {
         remote: socket.remoteAddress,
         origin: h.origin,
         ua: h['user-agent'],
-        host: h.host,
+        host: this.door.host,
+        via: this.door.via,
+        cross: this.cross,
         cfRay: h['cf-ray'],
         cfIp: h['cf-connecting-ip'],
         open: open.size,
       },
-      `ws#${this.id} connected (${open.size} open) ua=${String(h['user-agent'] || '').slice(0, 60)}`,
+      `ws#${this.id} connected via ${this.door.host}${this.cross ? ' (cross-origin)' : ''} (${open.size} open) ua=${String(h['user-agent'] || '').slice(0, 60)}`,
     );
     const header = h['x-reach-token'];
     if (header !== undefined) this.checkAuth(Array.isArray(header) ? header[0] : header, null, 'header');
@@ -497,8 +584,8 @@ class Conn {
     this.summarised = true;
     const s = this.info();
     log(
-      { ev: 'summary', why, tab: this.tab, test: this.scale, ...s },
-      `SUMMARY ws#${this.id} tab=${this.tab ?? '?'} role=${this.role ?? '?'} lock=${lockWord(this.lock)} ${this.describe(s)} (limit ${sec(PONG_GAP_LIMIT_MS)} s): ${s.pass ? 'PASS' : 'FAIL'}${this.scale ? ` [TEST MODE /${this.scale}]` : ''}`,
+      { ev: 'summary', why, tab: this.tab, test: this.scale, host: this.door.host, cross: this.cross, ...s },
+      `SUMMARY ws#${this.id} tab=${this.tab ?? '?'} role=${this.role ?? '?'} lock=${lockWord(this.lock)} via=${this.door.host}${this.cross ? ' cross-origin' : ''} ${this.describe(s)} (limit ${sec(PONG_GAP_LIMIT_MS)} s): ${s.pass ? 'PASS' : 'FAIL'}${this.scale ? ` [TEST MODE /${this.scale}]` : ''}`,
     );
   }
 
@@ -664,16 +751,21 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log('                 (type it at the lab with or without the dashes;');
   console.log('                  copy it to your phone now)');
   console.log('');
-  console.log(' Next, in a SECOND terminal, start the tunnel:');
-  console.log(`   "C:\\Program Files (x86)\\cloudflared\\cloudflared.exe" tunnel --url http://localhost:${PORT}`);
-  console.log(' and copy the https://....trycloudflare.com address it prints.');
+  if (process.env.REACH_LIVE === '1') {
+    console.log(' Started by live.mjs, which runs the tunnels and lists the addresses.');
+  } else {
+    console.log(' Next, in a SECOND terminal, start the tunnel:');
+    console.log(`   "C:\\Program Files (x86)\\cloudflared\\cloudflared.exe" tunnel --url http://localhost:${PORT}`);
+    console.log(' and copy the https://....trycloudflare.com address it prints.');
+    console.log(' (Or let live.mjs start the server and every route in one go: see GUIDE.md.)');
+  }
   console.log('');
   console.log(` Results go to : ${rel}`);
   console.log(` Log file      : ${path.basename(LOG_FILE)}`);
   console.log(' Stop with Ctrl+C.');
   console.log('==============================================================');
   console.log('');
-  log({ ev: 'start', port: PORT, pingMs: PING_MS, pongGapLimitMs: PONG_GAP_LIMIT_MS, node: process.version }, `server started on 127.0.0.1:${PORT}`);
+  log({ ev: 'start', port: PORT, routes: ROUTES, corsMaxAge: CORS_MAX_AGE, pingMs: PING_MS, pongGapLimitMs: PONG_GAP_LIMIT_MS, node: process.version }, `server started on 127.0.0.1:${PORT}`);
 });
 
 let stopping = false;
@@ -685,7 +777,7 @@ function stop() {
   // One line per tab: what the server saw of it.
   const now = Date.now();
   for (const [id, t] of tabs) {
-    const socks = t.socks.map((c) => ({ ...c.info(now), role: c.role }));
+    const socks = t.socks.map((c) => ({ ...c.info(now), role: c.role, host: c.door.host, cross: c.cross }));
     const long = socks.filter((s) => s.role === 'main' || s.role === 'worker');
     const pass = long.length > 0 && long.every((s) => s.pass);
     const parts = socks.map((s) => `${s.role ?? '?'} ${s.pass ? 'PASS' : 'FAIL'} (${t.socks[0].describe(s)})`);
@@ -693,6 +785,10 @@ function stop() {
       { ev: 'tab-summary', tab: id, lock: t.lock, test: t.scale, sockets: socks, posts: t.posts, postsHidden: t.postsHidden, postsVisible: t.postsVisible, results: t.results, pongGapsPass: long.length ? pass : null },
       `TAB ${id} lock=${lockWord(t.lock)}: ${parts.join(', ') || 'no sockets'}; ${t.posts} worker POSTs (${t.postsHidden} while hidden); results received ${t.results} time(s); Pong gaps of the long test: ${long.length ? (pass ? 'PASS' : 'FAIL') : 'no long test seen'}${t.scale ? ` [TEST MODE /${t.scale}]` : ''}`,
     );
+  }
+  // One line per address the server was reached through.
+  for (const d of doors.values()) {
+    log({ ev: 'door-summary', ...d }, `DOOR ${d.host} (${d.via}): ${d.http} HTTP requests (${d.preflights} preflights, ${d.uploads} uploads), ${d.sockets} WebSockets; ${d.cross} of all from a page at another address`);
   }
   for (const c of open) c.sendClose(1001, 'server shutting down');
   log({ ev: 'stop' }, 'server stopped');
@@ -710,6 +806,7 @@ if (process.env.REACH_STDIN_STOP === '1') {
   process.stdin.on('data', (d) => {
     if (String(d).includes('stop')) stop();
   });
+  process.stdin.on('end', stop); // the program that started the server is gone
 }
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);

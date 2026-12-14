@@ -4,7 +4,8 @@
 //   node freeze.mjs edge|chrome [cdp|discards|look] [seconds]
 // cdp: Page.setWebLifecycleState 'frozen' (an EMULATION by DevTools, not the browser's own decision).
 // discards: the link "[Freeze]" in the hub's row of edge://discards / chrome://discards, where the page has one.
-// look: only prints what the discards page offers in the hubs' rows (the texts of its links and cells).
+// look: only prints what the discards page offers in the hubs' rows (the texts of its links and cells). The waiter's row is printed too (its reasons
+// against freezing: does a pending lock request count as holding one?), never clicked.
 import { launch, sleep, winz } from './browsers.mjs';
 import { startServer } from './server.mjs';
 
@@ -34,8 +35,8 @@ try {
     await sleep(3000);
     // The hubs' rows on the Discards tab (inside shadow roots): what they offer, and a click on "[Freeze]".
     const act = `(() => { const res = []; const walk = (root) => { for (const el of root.querySelectorAll('*')) { if (el.shadowRoot) walk(el.shadowRoot);
-      if (el.tagName === 'TR' && /hub-f[01]/.test(el.textContent)) { const links = [...el.querySelectorAll('*')].filter((x) => x.children.length === 0 && /^\\[.*\\]$/.test(x.textContent.trim()));
-        let clicked = 0; if (${by === 'discards'}) for (const x of links) if (/^\\[?freeze\\]?$/i.test(x.textContent.trim())) { x.click(); clicked++; }
+      if (el.tagName === 'TR' && /hub-f[01]|waiter-f/.test(el.textContent)) { const isHub = /hub-f[01]/.test(el.textContent); const links = [...el.querySelectorAll('*')].filter((x) => x.children.length === 0 && /^\\[.*\\]$/.test(x.textContent.trim()));
+        let clicked = 0; if (${by === 'discards'} && isHub) for (const x of links) if (/^\\[?freeze\\]?$/i.test(x.textContent.trim())) { x.click(); clicked++; }
         res.push({ row: el.textContent.replace(/\\s+/g, ' ').trim().slice(0, 400), links: links.map((x) => x.textContent.trim()), clicked }); } } };
       walk(document); return { title: document.title, headers: [...new Set(res.length ? [] : [document.body.innerText.slice(0, 200)])], res }; })()`;
     const r = await br.ev(d, act);

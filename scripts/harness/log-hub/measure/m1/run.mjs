@@ -213,8 +213,14 @@ async function long() {
   const states = opt('states', 'hidden,minimized,covered').split(','), locks = opt('locks', '1,0').split(','), notifs = opt('notif', '1,0').split(',');
   // The throwaway profile's own settings: Edge's sleeping tabs after --sleep seconds, Chrome's Memory Saver (--memory-saver 1), more switches (--flags "a b").
   const sleepS = opt('sleep', ''), saver = opt('memory-saver', ''), flags = opt('flags', '').split(' ').filter(Boolean), waiters = opt('waiters', '0') === '1';
-  const prefs = sleepS && key === 'edge' ? { edge: { sleeping_tabs: { enabled: true, threshold: +sleepS } } } : null;
-  const localState = saver && key === 'chrome' ? { internal_only_uis_enabled: true, performance_tuning: { high_efficiency_mode: { state: +saver, aggressiveness: 2, time_before_discard_in_minutes: 1 } } } : null;
+  // --prefs '{json}' and --local-state '{json}' are merged into those files (Edge's feature switches, the keep-awake lists; notes-M2.md, quiet-PC
+  // rerun); --pin 1 pins the hidden hubs' tabs through the kit's own unpacked extension (pinext/), loaded by --load-extension.
+  const merge = (a, b) => { if (!b) return a; const o = { ...(a ?? {}) }; for (const [k, v] of Object.entries(b)) o[k] = v && typeof v === 'object' && !Array.isArray(v) ? merge(o[k], v) : v; return o; };
+  const pin = opt('pin', '0') === '1';
+  if (pin) flags.push(`--load-extension=${path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1')), 'pinext')}`);
+  const prefs = merge(sleepS && key === 'edge' ? { edge: { sleeping_tabs: { enabled: true, threshold: +sleepS } } } : null, JSON.parse(opt('prefs', 'null')));
+  const localState = merge(merge(saver && key === 'chrome' ? { performance_tuning: { high_efficiency_mode: { state: +saver, aggressiveness: 2, time_before_discard_in_minutes: 1 } } } : null,
+    JSON.parse(opt('local-state', 'null'))), key === 'firefox' ? null : { internal_only_uis_enabled: true });
   out.profile = { prefs, localState, flags };
   const groups = [];
   for (const [gi, nf] of notifs.entries()) {
@@ -222,7 +228,7 @@ async function long() {
     if (nf === '1') await br.grantNotifications(ORIGIN);
     const X = POS[0] + gi * 600, Y = POS[1], inner = { x: X + 30, y: Y + 30, w: 500, h: 320 }, cover = { x: X, y: Y, w: 560, h: 400 };
     const g = { br, notif: nf, hubs: [], waiters: [], inner, cover };
-    const url = (state, lk) => { const id = `${state}-lock${lk}-notif${nf}`; return { id, state, lock: lk, notif: nf, url: hubUrl(id, { chan: 'long', recv, lock: lk === '1' ? lockAt : '0', lockName: `loghub-alive-${id}` }) }; };
+    const url = (state, lk) => { const id = `${state}-lock${lk}-notif${nf}`; return { id, state, lock: lk, notif: nf, url: hubUrl(id, { chan: 'long', recv, lock: lk === '1' ? lockAt : '0', lockName: `loghub-alive-${id}` }) + (pin && state === 'hidden' ? '&pin=1' : '') }; };
     // Minimised and covered hubs first, each a window of its own; the cover window (the source) last, so it lies on top; hidden hubs are its other tabs.
     for (const st of ['minimized', 'covered']) if (states.includes(st)) for (const lk of locks) { const h = url(st, lk); h.ctx = await br.open(h.url, { bounds: inner }); g.hubs.push(h); }
     g.src = await br.open(srcUrl(`src-notif${nf}`, 'long'), { bounds: cover });
@@ -230,6 +236,16 @@ async function long() {
     must(await waitFor(br, g.src, 'window.__src && __src.ready'), 'source page');
     if (states.includes('hidden')) for (const lk of locks) { const h = url('hidden', lk); h.ctx = await br.openTab(g.src, h.url); g.hubs.push(h); }
     for (const h of g.hubs) must(await waitFor(br, h.ctx, 'window.__hub && __hub.ready'), `hub ${h.id}`);
+    // --pin 1: the extension's own view of which tabs are pinned, read in its service worker.
+    if (pin) {
+      let sw = null;
+      for (let i = 0; i < 40 && !sw; i++) { sw = (await br.send('Target.getTargets')).targetInfos.find((t) => t.type === 'service_worker' && /^chrome-extension:\/\/\w+\/bg\.js$/.test(t.url))?.targetId; if (!sw) await sleep(250); }
+      let seen = 'extension not found';
+      for (let i = 0; sw && i < 20; i++) { seen = await br.ev(sw, `chrome.tabs.query({ pinned: true }).then((ts) => ts.map((t) => (/[?&]id=([^&]+)/.exec(t.url || t.pendingUrl || '') ?? [, t.url || t.pendingUrl || '?'])[1]))`).catch((e) => e.message); if (Array.isArray(seen) && seen.length >= g.hubs.filter((h) => h.state === 'hidden').length) break; await sleep(250); }
+      if (sw) await br.detach(sw);
+      g.pinned = seen; log(`notif${nf}: pinned tabs (the extension's view): ${JSON.stringify(seen)}`);
+      out.pinned = [...(out.pinned ?? []), { notif: nf, pinned: seen }];
+    }
     // M5's freeze case: a hidden tab that waits for the lock of the hidden hub that holds one.
     if (waiters && states.includes('hidden') && locks.includes('1')) { const id = `waiter-notif${nf}`; g.waiters.push({ id, ctx: await br.openTab(g.src, `${ORIGIN}/waiter.html?${new URLSearchParams({ id, lockName: `loghub-alive-hidden-lock1-notif${nf}`, post: '5000' })}`) }); }
     await br.activate(g.src);
@@ -332,6 +348,16 @@ async function long() {
       (out.waiters ??= []).push({ waiter: w.id, probe: w.before?.probe, 'granted s after start': w.after?.grantedAt ? Math.round((w.after.grantedAt - t0) / 1000) : (w.after?.error ? `no answer (${w.after.error})` : 'never'),
         freeze: evs.filter((e) => e.e === 'freeze').length, resume: evs.filter((e) => e.e === 'resume').length, 'POST silence s': Math.round(Math.max(0, ...reps.map((r) => Math.max(r.maxSilence, stopped - r.last))) / 1000), events: evs.filter((e) => /freeze|resume/.test(e.e)).map((e) => `${e.e}@${Math.round((e.t - t0) / 1000)}s`).join(' ') });
     }
+    // Why the browser discarded: Chromium counts its discards by reason in Local State (tab_stats.discards_urgent, _proactive, _external, ...).
+    if (key !== 'firefox') try {
+      const t = await br.open(`${key}://local-state`, { bounds: g.inner }); await sleep(1500);
+      const ls = JSON.parse(await br.ev(t, 'document.body.innerText')); await br.close(t).catch(() => {});
+      g.tabStats = Object.fromEntries(Object.entries(ls.tab_stats ?? {}).filter(([k]) => /^discards_/.test(k)).map(([k, v]) => [k.slice(9), v?.value ?? v]));
+      // Edge also counts its discards of sleeping (frozen) tabs: edge.tab_stabs.discard_without_unfreeze_* (notes-M3.md, M2 b).
+      for (const [k, v] of Object.entries(ls.edge?.tab_stabs ?? {})) g.tabStats[`edge_${k}`] = v?.value ?? v;
+      (out.tabStats ??= []).push({ notif: g.notif, ...g.tabStats });
+      log(`notif${g.notif}: discards by reason (Local State tab_stats): ${JSON.stringify(g.tabStats)}`);
+    } catch (e) { log(`notif${g.notif}: tab_stats not read (${e.message.slice(0, 80)})`); }
     (out.sources ??= []).push(g.srcStats);
     log(`source notif${g.notif}: sent ${g.srcStats?.sent}, longest timer gap ${g.srcStats?.gapMax} ms, page ${g.srcStats?.page?.vis}`);
   }

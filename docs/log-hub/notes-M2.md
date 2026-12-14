@@ -143,3 +143,80 @@ busy), all **M**:
 So signed out, the freeze comes at the default 900 s, not at 507 s as in the first run, and in three runs of three a
 lock-holding background tab without the permission was discarded (502 s, 408 s, 58 s) while its neighbour without the
 lock was frozen or discarded later. Why Edge discards the lock holder, and so early, was not looked into.
+
+## Quiet-PC rerun (2026-12-14)
+
+The points the runs above left: latency on a quiet PC, which Edge feature discards, pinned tabs, Edge's keep-active
+list, the lock taken in the worker. Same PC and versions (Edge 159.0.4402.55, Chrome 158.0.8127.109, Firefox 162.0),
+Edge signed out (the kit's guard). The CPU load (`Win32_Processor.LoadPercentage`) was 0–7 % before every run except
+the one kept busy on purpose. All **M**; records `results/long4-*` and `results/long5-edge-*` (trimmed). The kit gained
+`--prefs`, `--local-state`, `--pin 1`, the discard counters by reason and `burn.mjs` (README).
+
+### Latency and timers, 20 minutes at the defaults, twelve hubs per browser
+
+Wrong (lost, doubled, out of order) was 0 in all 36 hubs, page and worker (Edge 120,040 + 120,074, Chrome 120,042 +
+120,076, Firefox 120,041 + 120,078). The sources' longest timer gap was 14–23 ms (busy PC: to 4.9 s).
+
+| Browser | p50 ms, every minute | Longest latency | Page 1 s timer | Worker timer | Fate |
+| --- | --- | --- | --- | --- | --- |
+| Edge | 0.1–0.3 | 47–55 ms | once a minute from minute 5, exactly 60 s | 1.0 s | three hubs `freeze` at 898 s, the rest alive |
+| Chrome | 0.1–0.4 | 13–19 ms | once a minute from minute 5, exactly 60 s | 1.0 s | all alive, nothing frozen |
+| Firefox | 0–2 (1 ms steps) | 2–6 ms | 1.0–2.0 s, never throttled | 1.0 s | all alive, nothing frozen |
+
+- Busy PC for comparison: Edge's worst minute 42–49 ms p50 and 2.5–7.2 s longest; Chrome seconds (to 13 s p50, 30 s
+  longest); Firefox minutes. **On a quiet PC a hidden hub's latency is that of a visible one**; Edge's 47–55 ms peaks
+  came in the same minutes in every hub at once, worker too (the browser, not the hiding).
+- The page timer's gaps of 3 to 13 minutes were the busy PC's; quiet, Edge and Chrome throttle a hidden page to
+  exactly one tick a minute after 5 minutes (intensive throttling), in every state, lock and permission or not.
+- **Edge, quiet: no discard.** The three hubs with neither lock nor permission (minimised, covered, background tab)
+  got `freeze` at 898 s (sleeping tabs, 900 s) and resumed when shown 323–335 s later with all messages; the
+  **lock-holding background tab without the permission lived 20 minutes** (on the busy PC it was discarded in three
+  runs of three).
+
+### The busy PC made on purpose (Edge, 10 minutes)
+
+`node burn.mjs 11` (32 threads, normal priority, load 100 %), then `long --notif 0 --states hidden` (two background
+tabs, lock and none, no permission). Nothing lost, doubled or out of order (60,397 of 60,397, page and worker); no
+`freeze`, **no discard** (one load each, `wasDiscarded` false). Latency grew all the time: page p50 per minute 3.2 s
+in the first minute, 36–101 s in the fourth, 240–371 s in the tenth, longest 392 s; worker p50 1.2 s to 340 s; the
+worker's 1 s timer to 46 s. The source (a visible window) kept its 100/s (longest gap 21 ms). So **the busy-PC
+latencies are background renderers starved of CPU**, and the messages wait in the browser until they are read; the
+discards of the first runs are **not** caused by CPU load alone (the discard counters were not read in this run: the
+page `edge://local-state` did not answer under the load; no hub reloaded).
+
+### Which Edge feature discards (not found)
+
+Nothing discarded on the quiet PC nor at 100 % CPU, so there was nothing to switch off in turn. A throwaway
+profile's defaults (read on `edge://prefs-internals` and `edge://local-state`): sleeping tabs on, 900 s,
+`edge.sleeping_tabs.auto_discard_enabled` true, `edge.perf_center.performance_detector` true, efficiency mode and
+energy saver off, memory saver (`performance_tuning.high_efficiency_mode.enabled`) false, tab freezing on. Left as
+suspects: Chromium's urgent discard under memory pressure (the busy PC's memory was not recorded; filling the owner's
+RAM was not tried) and the sleeping tabs' auto discard. The kit now reads `tab_stats.discards_<reason>` from
+Local State at the end of every Chromium run (`tabStats` in the record: urgent, proactive, external, frozen,
+suggested, expired), so the next discard names its mechanism; all were 0 in the runs below.
+
+### Pinned tabs, the keep-active list, the lock in the worker (Edge, sleeping tabs at 30 s)
+
+`--sleep 30`, 2–3 minutes, no permission. The control: a hub with neither lock nor protection gets `freeze` at 28–29 s.
+
+| Case | Runs | Result |
+| --- | --- | --- |
+| Lock taken in the worker (`--lock-in worker`; minimised, covered, background tab) | 3 | lock granted (50–220 ms after the request in run 1), and **all three froze at 28 s** with their lock-free neighbours, in each run; resumed when shown, every message delivered. M3's lock on the page stopped the freeze: **only a lock held by the page counts** |
+| Pinned background tab (`--pin 1`), no lock | 4 | **frozen at 29 s** each time (pinned as the extension saw it in runs 3–4; in runs 1–2 its check failed, a probe showed it pins) |
+| Pinned background tab with the lock (page) | 1 | not frozen; as unpinned |
+| "Always keep these sites active" with `http://127.0.0.1:8800` (minimised, covered, background tab), no lock | 2 | **never frozen** (5 hubs; all 12,036–12,040 messages, longest latency 8 ms) |
+| Chromium's memory-saver list (`performance_tuning.tab_discarding.exceptions`) only | 1 | both hubs frozen at 29 s |
+
+Edge's settings page (System and performance, Performance) has one list, "Always keep these sites active: Sites on
+this list are excluded from settings under discarded tabs, energy saver, and any other performance optimizations".
+It is the content setting `sleeping_tabs` (`profile.content_settings.exceptions.sleeping_tabs`, setting 2): the page
+lists a site written there and does not list one written to the memory-saver list. Whether the list or pinning also
+stops a discard could not be seen, since nothing discarded.
+
+### For the coordinator to merge
+
+**research-browser.md**, M2: "Quiet PC: hidden hubs' latency under 0.5 ms p50 and 55 ms at most in the three
+browsers; hidden page timers once a minute after 5 minutes (Edge, Chrome), worker timers 1 s; the busy-PC seconds to
+minutes were CPU starvation (repeated at 100 % CPU, nothing lost)." **plan.md**, R6/D38/D58: the `loghub-alive` lock
+must be held by the page, not the worker; Edge's "Always keep these sites active" list stops sleeping tabs for the
+site (a step for the guide, D58); pinning does not.

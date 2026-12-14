@@ -3,7 +3,8 @@
 Part of the [Log hub plan](plan.md). One line per consequence, by the decision it touches, with the notes that hold the
 numbers; the list of measurements and what is left is in [measurements.md](measurements.md). Written 2026-12-14 by the
 coordinator from the notes; a step that builds the part reads the notes named. "Edge" results of M1–M6 are from
-profiles that may have been signed in (measurements.md); M2's Edge run was repeated signed out, with the same picture.
+profiles that may have been signed in (measurements.md); M2's Edge run was repeated signed out, with the same picture,
+and on a quiet PC (2026-12-14), where Edge discarded nothing.
 
 ## Tab to tab (D3, D10, D38, D46)
 
@@ -25,12 +26,28 @@ profiles that may have been signed in (measurements.md); M2's Edge run was repea
 
 ## Staying loaded (R6, D22, D58; open question O18)
 
-- The lock or the notification permission each stopped Edge's sleeping-tab freeze (at 900 s by default). The lock
-  did **not** stop Edge from discarding a background-tab hub: in three runs of three a lock-holding background tab
-  without the permission was discarded, after 58 s to 8 minutes, signed in or out. The permission kept every hub
-  loaded, and so did a window of its own (minimised or covered) for a lock holder. Chrome and Firefox discarded
-  nothing in 20 minutes (notes-M2.md; a busy PC each time; why Edge discards the lock holder is not known).
-- With the permission a proactive discard is refused in Edge and Chrome; the lock alone does not refuse it.
+- The lock or the notification permission each stopped Edge's sleeping-tab freeze (at 900 s by default), **but only
+  a lock held by the page**: taken in the hub's worker it was granted and the hub froze all the same (three runs of
+  three). The hub takes `loghub-alive` on its page.
+- On a busy PC the lock did **not** stop Edge from discarding a background-tab hub (three runs of three, after 58 s
+  to 8 minutes, signed in or out); on a quiet PC the same tab lived 20 minutes, and CPU load alone (100 %, 10 minutes)
+  discarded nothing, so the trigger is likely memory pressure, not proven. The permission kept every hub loaded, and
+  so did a window of its own (minimised or covered) for a lock holder. Chrome and Firefox discarded nothing in 20
+  minutes, busy or quiet (notes-M2.md).
+- Edge's "Always keep these sites active" list (Settings, System and performance) stopped the sleeping-tab freeze for
+  hubs with neither lock nor permission; pinning the tab did not. A line for the guide (D58); whether either stops a
+  discard is not known.
+- Hidden hubs on a quiet PC receive as fast as visible ones (0.1–0.4 ms p50, 55 ms at most). On a starved CPU the
+  latency of a background hub grows to minutes while nothing is lost: show the hub's lag (newest stamp against the
+  clock) rather than assume it is small.
+- With the permission a proactive discard is refused in Edge and Chrome; the lock alone does not refuse it. **An
+  urgent (memory-pressure) discard is refused by Edge with the permission but carried out by Chrome**, and Firefox's
+  tab unloader weighs neither lock nor permission (3 runs each, [notes-M3.md](notes-M3.md)): no setting the site can
+  ask for keeps a hub loaded everywhere, so a reloaded hub stays a case the buffer must cover (D10). Chrome's Memory
+  Saver, confirmed at "Maximum", left hubs alone for 20 minutes.
+- A source's pending request for `loghub-alive` counts as "holding Web Lock" on the discards pages of Edge and Chrome,
+  and Edge's sleeping tabs did not freeze such a tab (3 runs; notes-M3.md): waiting for the hub's lock also keeps a
+  hidden source from sleeping in Edge.
 
 ## Visible while on (D22)
 
@@ -56,6 +73,33 @@ profiles that may have been signed in (measurements.md); M2's Edge run was repea
 - `spellcheck="false"` is required, with `autocomplete="off"`: without it Edge's Microsoft Editor and Chrome's
   enhanced spell check, when a visitor has them on, send what is typed to Microsoft or Google; with it nothing was
   sent (notes-M10.md).
+
+## Reaching the receiver, and the bench's helper (D17, C3; bench D2, D5)
+
+- A receiver at a **public address** gets no browser prompt: a Cloudflare quick tunnel connected from https in Chrome,
+  Edge and Firefox with no prompt, even with local network access denied. D17's routes stand (Funnel and an own
+  domain with a public address are expected the same, not measured) ([notes-M11.md](notes-M11.md)).
+- A receiver on the **LAN or the tailnet always prompts** ("Access other devices on your local network"), in all
+  three, by IP, by a name that resolves to it (the check is on the connected address) and through `tailscale serve`
+  (100.64.0.0/10 is local network). Where the guide mentions them it says a browser prompt follows, separate from the
+  hub's own consent (C3), and that a denial makes the connection fail at once with no further prompt.
+- Only **`wss://`** for a receiver: `ws://` to a name is mixed content everywhere, and Firefox refuses `ws://` to a LAN
+  address even with the permission.
+- Bench helper on `127.0.0.1`: **Firefox prompts too** ("Access other apps and services on this device"), not only
+  Chrome and Edge; plain `ws://127.0.0.1` and `http://127.0.0.1` from https are allowed after that prompt in all three
+  (no certificate needed). Loopback and local network are separate permissions, so a page that uses both asks twice.
+
+## The receiver's crypto (D56, D59; M16)
+
+- Every path gives the same bytes on the shared vectors: Python with `cryptography`, pure Python, Rust and Web Crypto
+  on the page and in a worker ([notes-M16.md](notes-M16.md)). With `cryptography`, in Rust and in a worker the crypto
+  is never the limit (1–10 GB/s at 32 KiB).
+- The pure-Python fallback carries about 1.1 MB/s of `DATA` on a fast PC (a slow laptop maybe a third), costs 5.8 ms
+  per handshake and about 2 ms per key tried in the §4 search, and is not constant-time: enough for live logs, slow for
+  catching up megabytes after an outage. The receiver should say when it runs on the fallback and suggest
+  `pip install cryptography`.
+- `cryptography`'s X25519 raises `ValueError` on a low-order point rather than returning zeros; the receiver maps any
+  X25519 error to "rejected", as the tab does.
 
 ## The security policy (D64, D70, D76, D80; policy E1, E2)
 

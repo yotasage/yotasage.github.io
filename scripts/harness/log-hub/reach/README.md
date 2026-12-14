@@ -10,8 +10,11 @@ Zero dependencies: Node built-ins only. Owner's steps: [GUIDE.md](GUIDE.md). Con
 - `server.mjs`: HTTP and hand-written RFC 6455 WebSocket server on 127.0.0.1.
 - `reach.html`: the test page, served at `/`: markup, styles and the worker's source in
   `<script type="text/js-worker" id="workerSrc">`, which the page starts from a Blob.
+- `target.js`: the receiver's address, served at `/target.js` and loaded before `reach.js`: the field "Receiver
+  address", `?to=<address>`, "Run quick tests on every route" and the table "Routes compared".
+- `live.mjs`: one command for a session: the server, the routes to it, a check of each route, `status`, `stop`.
 - `reach.js`: the page script, served at `/reach.js`. It was moved out of `reach.html` to keep both files under the
-  repo's 40 kB budget (`reach.js` is at about 38 kB: split it before adding more).
+  repo's 40 kB budget (`reach.js` is at about 39 kB of the 40 KiB: new page code goes into `target.js`).
 - `test.mjs`, `ui.mjs`: the checks (below). `results/`: logs and posted results, git-ignored (`results/.gitignore`).
 
 ## Run
@@ -19,10 +22,35 @@ Zero dependencies: Node built-ins only. Owner's steps: [GUIDE.md](GUIDE.md). Con
 `node scripts/harness/log-hub/reach/server.mjs [port]` (default 8787). It prints the address, a fresh token and the
 `cloudflared tunnel --url` command. Exits if the port is busy. Ctrl+C stops it and prints the summary.
 
+## A session with every route
+
+`node scripts/harness/log-hub/reach/live.mjs [port] [--named <address>]... [--funnel] [--no-quick]` starts a Cloudflare
+quick tunnel, switches Tailscale Funnel on for the port (`--funnel`; off again at the stop), takes hostnames that
+already point at the port (`--named`: a named Cloudflare tunnel, a port forward), starts the server with those
+addresses in `REACH_ROUTES`, and asks each for `/ping` from this PC. It waits for the quick tunnel to register and
+looks names up at 1.1.1.1 over HTTPS: the PC's own resolver, asked a moment too early, keeps "no such name" for
+minutes. `live.mjs status` reads the newest log (addresses used, each tab's sockets, Pong gaps and POSTs);
+`live.mjs stop` stops a session in another terminal through `results/live.stop`, and stops what a closed session
+left running by the process ids in `results/live.json`. `REACH_CLOUDFLARED` and `REACH_TAILSCALE` name the programs.
+
+## Another address as the receiver (cross-origin)
+
+The Log hub's page will come from `yotasage.github.io` and connect to a receiver elsewhere. The page tests that with
+two addresses of the one server: loaded from one, it talks to the other (`?to=`, the field, or every address of
+`GET /routes` in turn). The server answers any `Origin` with `Access-Control-Allow-Origin` (no credentials; the
+token is still needed), preflights with the `x-reach-*` headers allowed and `Access-Control-Max-Age` 600
+(`REACH_CORS_MAX_AGE`), and `Access-Control-Allow-Private-Network` when asked. It notes the address each request
+came in through (the `Host` header) and whether the page was from another one: `via=<host>` and `cross-origin` in
+the `SUMMARY` lines, `host` and `cross` in the log, and at the stop one
+`DOOR <host> (<direct|cloudflare|tailscale funnel|...>): ...` line per address. The results carry `target`
+(quick tests), `long.target` and `quickRuns` (the rows of "Routes compared"); the results file is always sent to the
+page's own address.
+
 ## Routes
 
-- Public: `GET /` (page), `GET /reach.js` (its script), `GET /ping` (server time). Nothing else is served.
-- Token (header `x-reach-token`, or the first WebSocket message): `POST /upload` (up to 1 MiB, answers bytes and
+- Public: `GET /` (page), `GET /target.js` and `GET /reach.js` (its scripts), `GET /ping` (server time and `door`: the
+  address the request came in through, how, and whether from a page at another address). Nothing else is served.
+- Token (header `x-reach-token`, or the first WebSocket message): `GET /routes` (the addresses of `REACH_ROUTES`), `POST /upload` (up to 1 MiB, answers bytes and
   time), `POST /results` (JSON up to 1 MiB, saved as `page-<time>.json`), `GET /ws`.
 - The first WebSocket message is the token alone or `{"token":..,"role":..,"tab":..,"lock":true|false,"scale":n}`:
   `role` is `main` (the page's socket), `worker` or `test` (quick test); `tab` the page's random id (6 characters);
@@ -80,7 +108,7 @@ how often results arrived, and PASS or FAIL for the Pong gaps of its long test.
 (with `tab`, `lock`, `test`), `pong`, `acks`, `text` (the worker's 60 s status), `close-frame`, `close` (code, reason,
 who closed, open time, pongs), `summary` (one per socket), `tab-summary` (one per tab, at the stop), `error`, `upload`
 (with `tab`, `seq`, `hidden` for the worker's POSTs), `results`, `rate-limit`, `bad-path`, `not-found`,
-`upgrade-refused`, `protocol-error`, `stop`). A short line per event goes to the console too.
+`upgrade-refused`, `protocol-error`, `preflight`, `door-summary`, `stop`). A short line per event goes to the console too.
 
 ## Limits
 
@@ -94,18 +122,22 @@ paces itself at about 10 per second), 1 MiB bodies and frames, paths containing 
   the results carry `testMode`, and the server's lines end in `[TEST MODE /60]`. The 5 s worker limit is not scaled.
 - `REACH_PING_MS=1000`: the server's ping interval (default 20000). The Pong gap limit follows it (three intervals).
 - `REACH_STDIN_STOP=1`: the server also stops when `stop` arrives on stdin (a child process on Windows cannot be
-  sent Ctrl+C).
+  sent Ctrl+C) or stdin ends (the program that started it is gone). `live.mjs` uses it too.
 - `window.reachPure` (`hiddenMsOf`, `judge`): the page's two pure functions, for `ui.mjs`.
 
 ## Checks
 
 - `node scripts/harness/log-hub/reach/test.mjs` (about 5 s, zero dependencies): starts the server on a free port of
   8790-8799, opens sockets with a minimal client (one answers Pings, one stays silent), posts `/upload` and
-  `/results`, stops the server and checks its summary lines, the log and that the token is in no file.
+  `/results`, a preflight and cross-origin requests, `/routes`, stops the server and checks its summary lines, the
+  log and that the token is in no file.
 - `node scripts/harness/log-hub/reach/ui.mjs` (about 1 minute): the page in headless Edge. It needs `playwright-core`
-  from the Smith chart harness (`scripts/harness/smith/node_modules`, after `npm install` there); nothing is installed
-  here. Quick tests, the long test in test mode with the lock on and off, the results files, the server's summary.
-- Both delete the files they made in `results/`.
+  from the Smith chart harness (`scripts/harness/smith/node_modules`, after `npm install` there; in a worktree
+  without it, `REACH_PLAYWRIGHT=<path to playwright-core/index.mjs>`); nothing is installed here. Quick tests, every
+  route with `localhost` as the second address (a real preflight and cross-origin sockets), the long test in test
+  mode with the lock on and off and one tab with a cross-origin receiver, the results files, the server's summary.
+- Both delete the files they made in `results/`. `live.mjs` has no check of its own: it was tried by hand with a quick
+  tunnel (start, the route's check, `status`, `stop`); `--funnel` and `--named` are first used in the lab session.
 - **Not checked by a browser:** headless Edge never reports a page as hidden and never freezes one (tried: another tab
   in front, a minimised window, `Page.setWebLifecycleState`). So `ui.mjs` runs two real tabs, whose timed criteria
   stay "not yet", and two with an emulated visibility (`document.visibilityState` overridden, `visibilitychange` and
