@@ -243,6 +243,13 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   (BL616: rethink captures and their tiles). The second feedback (captures as steps, one list that tiles and loggers
   pick from) was built in V0–V6 on 2026-12-11: [feedback-2.md](docs/serial-monitor/feedback-2.md).
   The third feedback (W1–W7, [feedback-3.md](docs/serial-monitor/feedback-3.md)) was built on 2026-12-11.
+- Python playground: lives at **https://python.yotasage.com/python/main** (since 2026-12-14, [docs/python/move.md](docs/python/move.md)),
+  built by the repository `yotasage/python-playground` from this one (its workflow's source copy is in
+  `docs/python/python-playground-repo/`): `NEXT_PUBLIC_PYTHON_STANDALONE=1` (read only in `lib/ui/standalone.ts`;
+  links to other pages become `https://yotasage.github.io` links), then `scripts/python-standalone.mjs out out-python`.
+  On this site `/python/main` is a hand-over page that unregisters the old service worker and forwards there; the home
+  card links there. Plan, module map and checks in `docs/python/` (`npm run ui`: the standalone site; `npm run handover`:
+  the old address; `npm run standalone`: the pruned files). Heavy files still shipped by the main site: BL507.
 - Log hub (`/log-hub/main`, planned; no site code yet): [docs/log-hub/plan.md](docs/log-hub/plan.md) (decisions D1–D84,
   open question O11, steps 0–6), `protocol.md` (the link protocol, version 1, checked in four review rounds by two other
   LLMs, frozen in step 0 after the reach test), `reviews.md`, `engine-steps.md` (moving the serial monitor's logging
