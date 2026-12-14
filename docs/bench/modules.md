@@ -2,8 +2,10 @@
 
 Where the code is and what it exports. Read this instead of the code; read a file only for what is not here.
 Everything under `lib/bench/` is framework-free (no React, no DOM, no Web Serial types) and runs on an injected
-clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`. Nothing imports `lib/serial/`.
-Step notes: [notes-E1.md](notes-E1.md) (engine). Facts about the instruments: [notes-B1a-R0.md](notes-B1a-R0.md).
+clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`. The engine imports nothing of
+`lib/serial/`; `lib/bench/log/` imports `lib/serial/logger/` as it is (D32).
+Step notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (logging). Facts about the instruments:
+[notes-B1a-R0.md](notes-B1a-R0.md).
 
 ## Engine (`lib/bench/`, step E1)
 
@@ -148,3 +150,88 @@ Step notes: [notes-E1.md](notes-E1.md) (engine). Facts about the instruments: [n
 - `class SimHmc8042 implements SimDevice`: `new SimHmc8042(clock, { serial?, staleMs? })`; `selected`, `master`,
   `remote`, `channels: [{ setV, setI, armed, load, ovp, opp, fuse }, …]`, `errors`, `log`, `channelReads`;
   `setMaster(on)`, `trip(channel, 'ovp' | 'opp' | 'fuse')`, `powerCycle()`.
+
+## Logging (`lib/bench/log/`, step E2)
+
+| File | What it does |
+| --- | --- |
+| `hmcFormat.ts` | The text of the data files: headers, rows, stamp to local time. Pure. |
+| `names.ts` | D50 file names and the counter of `<n>`. |
+| `store.ts` | The journal under the root `bench`: files, `released`, listing, recovery. |
+| `events.ts` | The events file of a session and its line format. |
+| `instrumentLog.ts` | `MeterLog` and `SupplyLog`: readings and events in, files out; when a new file starts. |
+| `testrig.ts` | The tests' rig (a session on `FakeClock` and fakefs, simulated instruments feeding a log). |
+| `*.test.ts` | 23 unit tests: `hmcFormat`, `log` (both readers, midnight, D52, new files), `store` (events, D49, recovery). |
+
+How the worker (E3) wires it, once per worker life:
+
+```ts
+const pair = { stamp: stamp(), wall: Date.now() };              // lib/serial/port.ts
+const time = logTime(pair, LOCAL_ZONE);                         // lib/serial/logger/format.ts
+const store = await BenchStore.open(await benchRoot(), { clock: realClock(), time });
+const events = new EventLog(store, { clock, pair: () => ({ stamp: stamp(), wall: Date.now() }) });
+events.start();
+// per instrument key, kept across reconnects:
+const log = new MeterLog(store, events, { model, serial, firmware });    // or SupplyLog
+new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => log.event(e) });
+// at the end: log.stop(t) for each, events.stop(), await store.shutdown()
+```
+
+### `hmcFormat.ts`
+
+- `interface LogTime { offsetMs: number; zone: TimeZone }` (Unix ms = stamp + `offsetMs`), `logTime(pair: ClockPair, zone): LogTime`.
+- `class LocalTime`: `new LocalTime(time)`; `at(t): number` (local ms after midnight; sets `wall` (Unix ms, whole),
+  `day`, `tod`, `zoneMin`), `date()` (`yyyy-mm-dd`), `clock()` (`hh:mm:ss`), `offset()` (`+01:00`). No allocation in `at`.
+- `meterColumn(func): { name; unit }`, `interface MeterHeader { serial; firmware; func; range; autoRange; rate; nullOn; nullValue; trigMode; intervalS }`,
+  `meterHeader(h, local): string`, `interface SupplyHeader { model; serial; firmware; intervalS }`,
+  `supplyHeader(h, local): string`, `SUPPLY_COLUMNS`, `EOL` (CR LF).
+- `class RowWriter`: `bytes: Uint8Array`, `meter(value, flag, tod): number`, `supply(text: (string | null)[4], tod): number`
+  (the row is `bytes.subarray(0, n)`); `nanRow(text): { value; flag }` (`Overrange`, `Invalid`).
+- `METER_ROW_BYTES` (31), `SUPPLY_ROW_BYTES` (40), `bytesPerHour(rowBytes, rowsPerSecond)`: the size shown before a start (D22).
+
+### `names.ts`
+
+- `instrumentStem(model, serial)` (`HMC8012_029970603`), `dataName(model, serial, n)` (`…_<n>.CSV`),
+  `parseDataName(name): { stem; model; serial; n } | null`, `eventsName(local: Date)` (`InstrumentControl_events_2026-12-15_093000.txt`), `isEventsName(name)`.
+- `class NameCounter`: `seen(name)`, `load(json)`, `peek(model, serial): number`, `next(model, serial): string`, `toJSON()`, `onChange`.
+
+### `store.ts`
+
+- `BENCH_ROOT` (`'bench'`), `NAMES_FILE`, `benchRoot(): Promise<DirLike>` (OPFS).
+- `class BenchStore`: `static open(root: DirLike, { clock, time, flushMs? (1000), lock? }): Promise<BenchStore>`;
+  `session`, `journal`, `root`, `time`, `names: NameCounter`, `errors: string[]`;
+  `create(name, logger, format: LogFormat, t): LogFile`, `write(file, data: Uint8Array)` (raise `file.records` first),
+  `close(file)`, `entry(file): JournalEntry`, `flush()`;
+  `list(): StoredFile[]`, `find(id): JournalEntry | undefined`, `released(entry): Promise<void>`,
+  `isReleased(entry): boolean`, `onReleased(fn: (file: StoredFile) => void): () => void` (D49),
+  `blob(entry): Promise<Blob>` (throws until released), `remove(entry): Promise<boolean>` (delete; false while held),
+  `namesSaved(): Promise<void>`, `shutdown(): Promise<void>`.
+- `interface StoredFile { session; id; name; kind: 'data' | 'events'; model; serial; n; size; rows; state: 'writing' | 'closing' | 'ready' | 'interrupted'; started; ended; error }`
+  (`session` + `id` is the key; Download only for `ready` and `interrupted`).
+- Recovery (page or worker): `recoverFiles(root, alive: (session) => boolean): Promise<RecoveredFile[]>`
+  (`RecoveredFile` = `StoredFile` + `found: FoundLog`), `recoveredBlob(file): Promise<Blob>` (to the last whole
+  line), `removeRecovered(file, wall?)`, `tidy(root, alive, wall?)`. `alive`: the own session, or one in
+  `heldSessions()` of `lib/serial/logger/recover.ts`.
+
+### `events.ts`
+
+- `KINDS` (every kind of line), `type EventKind`, `SESSION` (`'session'`), `meterStateText(state)`, `supplyStateText(state)`.
+- `class EventLog`: `new EventLog(store, { clock, pair: () => ClockPair, everyMs? (3 600 000) })`; `file`, `lines`;
+  `start()`, `stop()`, `line(t, source, kind: EventKind, details)`, `note(text, t?)`, `clockPair()`,
+  `connect(t, instrument: Instrument, label)`, `disconnect(t, source, info: CloseInfo, frozen?)`,
+  `meter(source, e: MeterEvent)`, `supply(source, e: SupplyEvent)` (the logs call these two).
+
+### `instrumentLog.ts`
+
+- `interface LogIdentity { model; serial; firmware }`, `type LogRate = { kind: 'every' }` (D22: an averaged member
+  comes later), `type NewFileReason = 'start' | 'settings' | 'power cycle' | 'gap' | 'utc offset'`,
+  `interface LogStats { rows; bytes; files; fileRows; fileBytes; skipped; backSteps; lastT }`.
+- `class MeterLog`: `new MeterLog(store, events, identity, { rate?, maxGapMs? (3 600 000) })`;
+  `reading(r: MeterReading)`, `event(e: MeterEvent)`, `setState(state: MeterState)`, `state`.
+- `class SupplyLog`: `new SupplyLog(store, events, identity, { rate?, maxGapMs?, intervalS? (1) })`;
+  `reading(r: SupplyReading)`, `event(e: SupplyEvent)`, `live: boolean | null`, `intervalS`.
+- Both: `source` (`<model>:<serial>`), `identity`, `rate`, `file: LogFile | null`, `entry: JournalEntry | null`,
+  `stats`, `bytesPerHour(): number` (from the rate so far), `powerCycled(t)`, `stop(t)`.
+- A file is opened by its first row. A new file starts at the next row after `stop`, `powerCycled`, a new
+  `settingsKey`, more than `maxGapMs` since the row before, or a changed UTC offset; a new object (a reload)
+  starts one too, with the next `<n>`.
