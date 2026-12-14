@@ -29,6 +29,7 @@
   #testmode { border-color: #ff8a80; background: #4a2222; font-size: 1.1rem; font-weight: 600; }
   #overall { font-size: 1.05rem; font-weight: 600; }
   table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  #cmp td { white-space: pre-line; }
   th, td { text-align: left; padding: .3rem .5rem; border-bottom: 1px solid #444; vertical-align: top; overflow-wrap: anywhere; }
   th { color: #bbb; font-weight: 600; }
   td.st { white-space: nowrap; font-weight: 600; }
@@ -46,7 +47,7 @@
 <body>
 <main>
   <h1>Log hub reach test</h1>
-  <p class="muted">Checks whether this browser and network can reach the test server on the owner's PC through a tunnel. Nothing on this computer is shared except what these tests send.</p>
+  <p class="muted">Checks whether this browser and network can reach the test server on the owner's PC through a tunnel or another route. Nothing on this computer is shared except what these tests send.</p>
   <div id="testmode" class="box" hidden></div>
 
   <div class="box">
@@ -56,8 +57,16 @@
     <p class="muted">The token is kept only in this page's memory and the field is cleared when you press a button. Reloading the page forgets it.</p>
   </div>
 
+  <div class="box">
+    <label for="to">Receiver address (optional)</label>
+    <input id="to" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="empty = the address this page came from" aria-describedby="toline">
+    <div id="toline" class="muted"></div>
+    <p class="muted">Every test talks to this address. Another address of the same server makes the tests cross-origin, which is how the Log hub will work. <strong>Run quick tests on every route</strong> asks the server for its addresses and tries them one after the other.</p>
+  </div>
+
   <div class="buttons">
     <button id="bQuick" type="button">Run quick tests</button>
+    <button id="bAll" type="button">Run quick tests on every route</button>
     <button id="bLong" type="button">Start long test</button>
     <label class="chk" for="cLock"><input id="cLock" type="checkbox" checked> Hold a Web Lock (as the Log hub will)</label>
     <button id="bStop" type="button" class="secondary" disabled>Stop long test</button>
@@ -96,6 +105,12 @@
     <thead><tr><th>Test</th><th>Result</th><th>Numbers</th></tr></thead>
     <tbody id="rows"></tbody>
   </table>
+
+  <div id="cmpwrap" hidden>
+    <h2>Routes compared</h2>
+    <p class="muted">One row per finished run of the quick tests, newest last. Sent and downloaded with the results.</p>
+    <div class="scroll"><table><thead><tr><th>Receiver</th><th>From this page</th><th>Result</th><th>HTTP: 10 pings</th><th>POST: 20 x 64 KiB</th><th>WebSocket: 50 x 64 KiB</th></tr></thead><tbody id="cmp"></tbody></table></div>
+  </div>
 
   <h2>Long test</h2>
   <div id="longbox" class="muted">Not started.</div>
@@ -200,6 +215,7 @@ setInterval(function () {
 }, 1000);
 </script>
 
+<script src="/target.js"></script>
 <script src="/reach.js"></script>
 </body>
 </html>

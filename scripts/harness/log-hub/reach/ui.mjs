@@ -14,7 +14,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RESULTS = path.join(HERE, 'results');
-const PLAYWRIGHT = path.resolve(HERE, '../../smith/node_modules/playwright-core/index.mjs');
+// REACH_PLAYWRIGHT: another playwright-core/index.mjs, for a worktree whose Smith chart harness is not installed.
+const PLAYWRIGHT = process.env.REACH_PLAYWRIGHT || path.resolve(HERE, '../../smith/node_modules/playwright-core/index.mjs');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const IDS = ['sockets', 'pong', 'workerTimer', 'pageTimer', 'posts', 'freeze'];
 
@@ -53,7 +54,7 @@ function startOn(port) {
   return new Promise((resolve) => {
     out = '';
     const c = spawn(process.execPath, [path.join(HERE, 'server.mjs'), String(port)], {
-      env: { ...process.env, REACH_PING_MS: '1000', REACH_STDIN_STOP: '1' },
+      env: { ...process.env, REACH_PING_MS: '1000', REACH_STDIN_STOP: '1', REACH_ROUTES: `http://localhost:${port}` },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let done = false;
@@ -105,7 +106,7 @@ async function main() {
   const plain = token.replace(/-/g, '');
   made.push(/Log file\s+: (\S+)/.exec(out)[1]);
 
-  browser = await chromium.launch({ channel: 'msedge', headless: true });
+  browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--disable-sync', '--disable-features=msImplicitSignin'] });
   const ctx = await browser.newContext();
   const errors = [];
   async function open(url) {
@@ -139,6 +140,20 @@ async function main() {
   const bad = rows.filter((r) => r[1] !== 'OK' && r[1] !== 'note');
   check('quick tests: every row OK or note', !!finished && rows.length >= 15 && !bad.length, `${rows.filter((r) => r[1] === 'OK').length} OK, ${rows.filter((r) => r[1] === 'note').length} note of ${rows.length}` + (bad.length ? '; not OK: ' + JSON.stringify(bad) : ''));
 
+  // ---- the same server at a second address (localhost, where the page is from 127.0.0.1): a cross-origin receiver
+  const cmp = () => e.$$eval('#cmp tr', (trs) => trs.map((tr) => [...tr.cells].map((td) => td.textContent)));
+  const one = await cmp();
+  check('the quick run is a row of "Routes compared": same origin, OK', one.length === 1 && one[0][1] === 'same origin' && one[0][2] === 'OK' && one[0][0].includes('direct') && (await text(e, '#toline')).includes('(same origin)'), JSON.stringify(one));
+  await e.fill('#tok', token);
+  await e.click('#bAll');
+  const three = await until(async () => ((await cmp()).length === 3 && !(await e.isDisabled('#bAll')) ? cmp() : null), 90000);
+  check('"every route" tests this address and then the other one, cross-origin, all OK', !!three && three[1][1] === 'same origin' && three[2][1] === 'cross-origin' && three[2][0].startsWith('localhost:') && three.every((r) => r[2] === 'OK' && /^20\/20, median/.test(r[4]) && /^50\/50, median/.test(r[5])), JSON.stringify(three));
+  check('the browser sent a preflight and the server saw the cross-origin socket and uploads', /preflight \/upload via localhost:\d+ from http:\/\/127\.0\.0\.1:\d+/.test(out) && /connected via localhost:\d+ \(cross-origin\)/.test(out) && /upload 65536 bytes via localhost:\d+ \(cross-origin\)/.test(out));
+  check('afterwards the receiver is this address again, and the browser rows are still there', (await e.inputValue('#to')) === '' && (await e.locator('#rows tr').count()) === rows.length);
+  await e.fill('#to', 'ftp://x.example');
+  await e.dispatchEvent('#to', 'change');
+  check('a receiver that is no web address is refused', (await text(e, '#toline')).startsWith('Not an address'));
+
   const pure = await e.evaluate(() => {
     const h = window.reachPure.hiddenMsOf;
     const v = (ms, detail) => ({ ms, type: 'visibility', detail });
@@ -160,7 +175,9 @@ async function main() {
   await e.close();
 
   // ---- the long test: A and B are real runs (lock on, lock off); C and D get an emulated visibility
-  const [a, b, c, d] = [await open(base + '?test=60'), await open(base + '?test=60'), await open(base + '?test=60'), await open(base + '?test=60')];
+  // D's receiver is the second address, so its whole long test (both sockets, the worker's POSTs) is cross-origin.
+  const [a, b, c, d] = [await open(base + '?test=60'), await open(base + '?test=60'), await open(base + '?test=60'), await open(base + `?test=60&to=http://localhost:${port}`)];
+  check('"?to=" sets the receiver', (await d.inputValue('#to')) === `http://localhost:${port}` && (await text(d, '#toline')).includes('cross-origin'));
   check('test address: TEST MODE banner and title', (await a.isVisible('#testmode')) && (await text(a, '#testmode')).startsWith('TEST MODE') && (await a.title()).startsWith('TEST MODE'));
   for (const p of [b, d]) await p.uncheck('#cLock');
   for (const p of [a, b, c, d]) {
@@ -183,7 +200,8 @@ async function main() {
   const passed = await until(async () => (await text(c, '#overall')).includes('Overall: PASS'), 30000);
   const [vc, vd] = [await verdicts(c), await verdicts(d)];
   check('emulated hidden, lock: every criterion goes from "not yet" to PASS', !!passed && IDS.every((id) => vc[id] === (id === 'pageTimer' ? 'info' : 'PASS')), JSON.stringify(vc) + ' ' + (await text(c, '#longbox')));
-  check('emulated hidden, no lock: PASS with the freeze row as info', vd.freeze === 'info' && IDS.every((id) => ['pageTimer', 'freeze'].includes(id) || vd[id] === 'PASS') && (await text(d, '#overall')).includes('Overall: PASS'), JSON.stringify(vd));
+  check('the receiver cannot be changed while the long test runs', (await d.isDisabled('#to')) && (await d.isDisabled('#bAll')));
+  check('emulated hidden, no lock, cross-origin receiver: PASS with the freeze row as info', vd.freeze === 'info' && IDS.every((id) => ['pageTimer', 'freeze'].includes(id) || vd[id] === 'PASS') && (await text(d, '#overall')).includes('Overall: PASS'), JSON.stringify(vd));
   for (const p of [c, d]) await p.evaluate(() => document.dispatchEvent(new Event('freeze')));
   await sleep(1300);
   const freezeC = await c.$eval('#v-freeze', (tr) => tr.cells[1].textContent + ': ' + tr.cells[2].textContent);
@@ -199,7 +217,7 @@ async function main() {
   const [ja, jb, jc] = [await send(a), await send(b), await send(c)];
   check('three results files were saved', !!ja && !!jb && !!jc, made.slice(1).join(', '));
   if (ja && jb && jc) {
-    check('results: tab ids, test mode, version', ja.version === 2 && ja.testMode.scale === 60 && new Set([ja.tab, jb.tab, jc.tab]).size === 3, [ja.tab, jb.tab, jc.tab].join(' '));
+    check('results: tab ids, test mode, version', ja.version === 3 && ja.long.target.cross === false && ja.testMode.scale === 60 && new Set([ja.tab, jb.tab, jc.tab]).size === 3, [ja.tab, jb.tab, jc.tab].join(' '));
     const la = ja.long.lock;
     const lb = jb.long.lock;
     check('results: the lock record', la.asked && la.supported && la.granted && la.held && !!la.grantedAt && la.grantedAfterMs >= 0 && !la.error && !lb.asked && !lb.granted && !lb.held, JSON.stringify(la));
@@ -217,6 +235,8 @@ async function main() {
     check('results (emulated tab): the worker stamped POSTs as hidden', hp.length >= 10 && hp.every(okPost) && jc.long.postSummary.sentHidden === hp.length && jc.long.posts.some((p) => !p.hidden), `${hp.length} of ${jc.long.posts.length}`);
     check('real tabs record no hidden time and no freeze', ja.long.hiddenMs === 0 && jb.long.hiddenMs === 0 && ja.long.freezes === 0 && ja.long.life.length === 0);
   }
+  const jd = await send(d);
+  check('results (cross-origin tab): the receiver, and every POST succeeded', !!jd && jd.long.target.cross === true && jd.long.target.origin === `http://localhost:${port}` && jd.long.posts.length >= 10 && jd.long.posts.every((p) => p.ok) && jd.long.verdicts.items[1].verdict === 'PASS', jd ? JSON.stringify(jd.long.target) : 'no results');
   check('no console errors on any page', errors.length === 0, errors.slice(0, 3).join(' | '));
 
   // ---- a real failure: the server goes away under the running test
@@ -229,6 +249,7 @@ async function main() {
   const [ta, tb, tc] = [ja && line(ja.tab, 'yes'), jb && line(jb.tab, 'no'), jc && line(jc.tab, 'yes')];
   check('the server\'s stop summary has one line per tab, lock yes and no', !!ta && !!tb && !!tc && ta[1] === '0' && Number(tc[1]) >= 10, (out.match(/TAB .*/g) || []).length + ' tab lines');
   check('the server summarised eight sockets, all PASS', (out.match(/SUMMARY ws#\d+ tab=\w{6} role=(main|worker) lock=(yes|no) .*: PASS \[TEST MODE \/60\]/g) || []).length === 8 && !/SUMMARY.*FAIL/.test(out));
+  check('two of the sockets were cross-origin, through the second address', (out.match(/SUMMARY ws#\d+ tab=\w{6} role=(main|worker) lock=no via=localhost:\d+ cross-origin .*: PASS/g) || []).length === 2 && /DOOR localhost:\d+ \(direct\)/.test(out));
   const holds = (t) => t.toUpperCase().replace(/-/g, '').includes(plain);
   check('the token is in no file of this run', made.every((f) => !holds(fs.readFileSync(path.join(RESULTS, f), 'utf8'))), made.length + ' files');
 }

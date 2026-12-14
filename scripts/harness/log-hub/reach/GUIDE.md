@@ -10,6 +10,68 @@ The Log hub plans to hold a "Web Lock" so the browser does not freeze its tab. T
 without, show whether that lock matters.
 Nothing is installed on the lab PC.
 
+There are two ways to run it:
+
+- **Live session** (the next section): you are at the lab and see this PC over AnyDesk, with Claude at this PC
+  starting, watching and stopping things. Every route is tested at once.
+- **On your own** ("Before you leave home" and on): one quick tunnel, started before you leave.
+
+## Live session: you at the lab, Claude at this PC
+
+### The routes we want to test
+
+Each route is another way from the lab's browser to the same test server on this PC. A lab network may let one
+through and block another, so the answer for each is a finding.
+
+| Route | What it tells | Set up | Afterwards |
+| --- | --- | --- | --- |
+| **Cloudflare quick tunnel** (`https://...trycloudflare.com`) | The easiest route: no account, a new address each time | Nothing: the session starts it | Stops with the session |
+| **Your own hostname** on a named Cloudflare tunnel (`https://reachtest.yotasage.com`) | Whether a name of your own gets through where `trycloudflare.com` might be blocked, and the fixed address the Log hub would use | "Your own Cloudflare hostname" below, once, in the dashboard | Remove the hostname |
+| **Tailscale Funnel** (`https://<this PC>.<tailnet>.ts.net`) | A second company's route, for a lab that blocks Cloudflare tunnels | Say yes when Claude asks; the first time, Tailscale shows a link to allow Funnel for your tailnet | The session switches it off |
+| **Cross-origin** (the page from one address, the receiver at another) | The real case: the Log hub's page comes from `yotasage.github.io` and connects to the receiver elsewhere, which adds a permission request (CORS preflight) before each kind of POST | Nothing: the page does it with any two routes above | Nothing |
+
+On every route the page tests both ways of sending: a **WebSocket** and one **HTTPS POST** per chunk. Which of them
+works, and how fast, decides how the Log hub will send (open question O11).
+
+Not tested today:
+
+- **Tailscale on the lab PC**, and a receiver on the **same network**: both need something installed or plugged in
+  at the lab. Earlier measurements show that the browser then always asks for a permission first.
+- **A port opened in your router** with your own domain: needs router changes. `--named` tests it later.
+
+### Getting ready
+
+1. **AnyDesk on this PC.** Its service is set to start with Windows but was stopped on 2026-12-14. Open AnyDesk, or
+   start the service in an administrator PowerShell: `Start-Service AnyDesk`. Write down this PC's AnyDesk address
+   and make sure unattended access has a password. AnyDesk only lets you see this PC and talk to Claude; the test
+   itself runs in the lab PC's own browser.
+2. **Keep this PC awake**: Settings, System, Power, Screen and sleep: sleep **Never** on mains power.
+3. **Your own hostname**, if you want that route: do "Your own Cloudflare hostname" below.
+4. Ask Claude to start the reach session, or start it yourself in `E:\repos\yotasage.github.io`:
+   `node scripts/harness/log-hub/reach/live.mjs --named reachtest.yotasage.com --funnel`
+   Leave out `--named ...` or `--funnel` for a route you do not want. It starts the server and the routes, checks
+   each route from this PC, and prints the **token** and the addresses.
+
+### At the lab
+
+1. Connect to this PC with AnyDesk and read the token and the addresses in the terminal (or ask Claude).
+2. In the lab PC's **own** Edge, open the first address. If it does not load, try the next one and write down which
+   failed and the error text.
+3. Type the token and press **Run quick tests on every route**. It takes a minute or two. The table **Routes
+   compared** gets a row per address: the first from the page's own address, the others cross-origin.
+4. Do the same in Chrome and Firefox if they are installed.
+5. For the long test, open the cross-origin address the session printed (it ends in `?to=https://...`) in two tabs
+   and follow steps 7 to 13 of "At the lab" below.
+6. Tell Claude what you see as you go. Claude reads the server's side with
+   `node scripts/harness/log-hub/reach/live.mjs status` and can restart a route while you wait.
+
+### Afterwards
+
+1. Stop the session: Ctrl+C in its terminal, or `node scripts/harness/log-hub/reach/live.mjs stop`. It prints the
+   summary, stops the quick tunnel and switches Funnel off.
+2. Remove the public hostname in the Cloudflare dashboard.
+3. Stop AnyDesk again if you do not want it running.
+
 ## Before you leave home
 
 1. Open a terminal in `E:\repos\yotasage.github.io`.
@@ -38,7 +100,7 @@ This part was written from Cloudflare's documentation and its menu names may dif
 2. Pick your tunnel (or create one and install its connector on this PC).
    A `cloudflared` service is already running on this PC, so your existing tunnel's connector is probably here
    already; check that the tunnel shows as healthy in the dashboard.
-3. Open Public hostname and add one: subdomain `reachtest`, your domain, service `http://localhost:8787`.
+3. Open Public hostname and add one: subdomain `reachtest`, domain `yotasage.com`, service `http://localhost:8787`.
 4. The tunnel's connector must be running on this PC for the address to work.
 5. Afterwards, **remove the hostname** again.
 
@@ -112,5 +174,7 @@ A FAIL in the tab without the lock next to a PASS in the tab with the lock is a 
 - The server listens on this PC only (`127.0.0.1`).
 - The tunnel makes it reachable from the internet while it runs.
 - The token keeps strangers out of everything except the test page and a time check.
+- A page at any address may call the server (that is what the cross-origin test needs), but without the token it
+  gets nothing more than a stranger does.
 - Nothing on the PC is shared except what the page sends.
 - Stop it when you are done.

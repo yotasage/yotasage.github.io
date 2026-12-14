@@ -1,6 +1,7 @@
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
+var T = window.reachTarget; // target.js: the receiver's address, this page's own or another one
 var ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 // Test hook (README.md): "?test=N" divides the long test's times by N, so the checks need no 20 real minutes.
 var Q = /[?&]test=(\d+)/.exec(location.search);
@@ -13,7 +14,7 @@ var TAB = (function () {
   return s;
 })();
 var R = {
-  kit: 'log-hub-reach', version: 2, tab: TAB, startedAt: new Date().toISOString(),
+  kit: 'log-hub-reach', version: 3, tab: TAB, startedAt: new Date().toISOString(),
   testMode: SCALE > 1 ? { scale: SCALE, testMs: T_TEST, hiddenMs: T_HID, postMs: POST_MS } : null,
   page: { href: location.href, protocol: location.protocol, host: location.host },
   browser: null, tests: {}, features: {}, long: null, events: []
@@ -110,15 +111,15 @@ function setRow(id, label, state, detail) {
   r.tr.className = state;
   r.c.textContent = detail || '';
 }
-function initRows() {
-  setRow('browser', 'Browser', 'wait');
+function initRows(keepBrowser) {
+  if (!keepBrowser) setRow('browser', 'Browser', 'wait');
   setRow('http', 'HTTP: 10 pings', 'wait');
   setRow('post', 'POST: 20 x 64 KiB', 'wait');
   setRow('ws', 'WebSocket: 50 x 64 KiB', 'wait');
 }
 
 // ---------- browser tests
-function wsUrl() { return (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws'; }
+function wsUrl() { return T.wsUrl(); }
 
 async function feature(id, label, fn) {
   setRow('f-' + id, label, 'run');
@@ -226,7 +227,7 @@ async function httpTest() {
   for (var i = 0; i < 10; i++) {
     var t0 = performance.now();
     try {
-      var r = await fetch('/ping?i=' + i, { cache: 'no-store' });
+      var r = await fetch(T.url('/ping?i=' + i), { cache: 'no-store' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       last = await r.json();
       lat.push(performance.now() - t0);
@@ -234,7 +235,7 @@ async function httpTest() {
     await sleep(100);
   }
   var s = stats(lat);
-  R.tests.http = { ok: lat.length === 10, stats: s, errors: errors, latenciesMs: lat, lastServerTime: last && last.t };
+  R.tests.http = { ok: lat.length === 10, stats: s, errors: errors, latenciesMs: lat, lastServerTime: last && last.t, door: last && last.door };
   setRow('http', 'HTTP: 10 pings', errors.length ? (lat.length ? 'warn' : 'fail') : 'ok', fmtStats(s, 'ms') + (errors.length ? '\n' + errors.length + ' errors: ' + errors.slice(0, 3).join('; ') : ''));
 }
 
@@ -246,7 +247,7 @@ async function postTest(token) {
     crypto.getRandomValues(body);
     var t0 = performance.now();
     try {
-      var r = await fetch('/upload', { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-reach-token': token }, body: body, cache: 'no-store' });
+      var r = await fetch(T.url('/upload'), { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-reach-token': token }, body: body, cache: 'no-store' });
       statuses[r.status] = (statuses[r.status] || 0) + 1;
       if (r.status === 401) { errors.push('401: server refused the token'); break; }
       if (r.status === 429) { errors.push('429 (rate limit), waiting'); await sleep(1100); continue; }
@@ -409,8 +410,9 @@ function startLong(token) {
     main: { openedMs: null, openedAt: null, closes: [], messages: [], errorEvents: 0, state: 'connecting' },
     worker: { openedMs: null, openedAt: null, closes: [], messages: [], errorEvents: 0, state: 'connecting', beats: 0, lastBeatMs: null, lastWsState: -1 },
     gapMain: {}, gapWorker: {}, status: [], mainMaxSinceStart: 0, workerMaxSinceStart: 0,
-    life: [], freezes: 0, freezesHeld: 0, posts: [], pong: null, final: null
+    life: [], freezes: 0, freezesHeld: 0, posts: [], pong: null, final: null, target: T.info()
   };
+  T.lock();
   $('instr').hidden = false;
   $('bLong').disabled = true; $('bStop').disabled = false; $('cLock').disabled = true;
   note('long-start', { visibility: document.visibilityState, lockAsked: ask, tab: TAB });
@@ -429,7 +431,7 @@ function startLong(token) {
   if (worker) {
     worker.onerror = function (ev) { note('worker-error', ev.message || 'error'); L.worker.state = 'worker error: ' + (ev.message || ''); };
     worker.onmessage = function (ev) { onWorkerMessage(ev.data); };
-    worker.postMessage({ type: 'start', token: token, url: wsUrl(), postUrl: location.origin + '/upload', tab: TAB, lock: ask, scale: SCALE, postMs: POST_MS, statusMs: POST_MS, hidden: L.startedHidden });
+    worker.postMessage({ type: 'start', token: token, url: wsUrl(), postUrl: T.url('/upload'), tab: TAB, lock: ask, scale: SCALE, postMs: POST_MS, statusMs: POST_MS, hidden: L.startedHidden });
   }
 
   // main socket
@@ -636,24 +638,28 @@ function downloadResults() {
 }
 
 // ---------- buttons
-async function runQuick() {
+// again: a further route in "every route", where the browser's own rows are kept from the first run.
+async function quick(tk, again) {
   if (busy) return;
-  var tk = takeToken(); if (!tk) return;
   busy = true; $('bQuick').disabled = true;
-  rowEls = {}; $('rows').textContent = ''; initRows();
-  say('Quick tests started.');
+  if (!again) { rowEls = {}; $('rows').textContent = ''; }
+  initRows(again);
+  R.target = T.info();
+  say('Quick tests started against ' + R.target.origin + (R.target.cross ? ' (cross-origin).' : ' (same origin).'));
   try {
-    await browserTests();
+    if (!again) await browserTests();
     await httpTest();
     await postTest(tk);
     await wsTest(tk);
   } catch (e) { say('Unexpected error: ' + errText(e)); R.tests.unexpected = errText(e); }
+  T.addRun(R);
   say('Quick tests finished.');
   busy = false; $('bQuick').disabled = false;
 }
 
-$('bQuick').addEventListener('click', runQuick);
-$('bLong').addEventListener('click', function () { var tk = takeToken(); if (tk) { startLong(tk); say('Long test started' + (L.lock.asked ? ' with a Web Lock.' : ' without a Web Lock.')); } });
+$('bQuick').addEventListener('click', function () { var tk = takeToken(); if (tk) quick(tk); });
+$('bAll').addEventListener('click', function () { var tk = takeToken(); if (tk) T.all(tk, quick); });
+$('bLong').addEventListener('click', function () { var tk = takeToken(); if (tk) { startLong(tk); say('Long test started against ' + L.target.origin + (L.lock.asked ? ' with a Web Lock.' : ' without a Web Lock.')); } });
 $('bStop').addEventListener('click', function () { stopLong(); say('Long test stopped.'); });
 $('bSend').addEventListener('click', sendResults);
 $('bDown').addEventListener('click', downloadResults);
