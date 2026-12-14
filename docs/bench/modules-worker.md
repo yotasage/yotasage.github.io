@@ -1,0 +1,133 @@
+# Instrument control (`bench`): the worker, its protocol and the page's client (step E3)
+
+Part of the module map ([modules.md](modules.md)). The page (P1) reads this instead of the code. Decisions and what
+is still open: [notes-E3.md](notes-E3.md).
+
+| File | What it does |
+| --- | --- |
+| `worker/protocol.ts` | The messages both ways and the state's shapes. Types and `PROTOCOL` (1). |
+| `worker/client.ts` | Page side: `BenchClient` (commands as promises, `subscribe`), `benchSupport()`. Runs in Node. |
+| `worker/spawn.ts` | `spawnBenchWorker()`, `openBenchClient()`: the only file with `import.meta`. |
+| `worker/bench.worker.ts` | The worker's shell: real clock, `navigator.serial`, OPFS, uncaught errors to the page. Marker `__BENCH_WORKER__`. |
+| `worker/core.ts` | `BenchCore`: ports, identity, drivers, logs, files, throttled state. Framework-free. |
+| `worker/state.ts` | The core's records, the power-cycle rules, records → views. |
+| `worker/ports.ts` | `PortHandle`, `PortSource` (what the core opens), `Metered` (latency), `withTimeout`. |
+| `transport/webserial.ts` | Web Serial ports as `PortSource`, over `lib/serial/port.ts` `SerialLink` unchanged. |
+| `sim/bench.ts` | `SimBench`: two simulated meters and two supplies as a `PortSource`. |
+| `worker/core.test.ts`, `transport/webserial.test.ts` | 15 unit tests. |
+
+## What the page does
+
+```ts
+import { openBenchClient } from '../../lib/bench/worker/spawn';
+const client = openBenchClient();          // throws in plain words without workers or private storage
+const stop = client.subscribe((view) => setView(view));   // called now and after every message
+await client.start();                      // storage + recovery; sends nothing to any instrument
+// on a click: await navigator.serial.requestPort({ filters: REQUEST_FILTERS })   (transport/webserial.ts)
+await client.connect();                    // "Connect all": every granted instrument port
+await client.startLog();                   // all; or startLog([key])
+const { blob, name } = await client.download(file.session, file.id);   // then offerDownload(blob, name)
+await client.shutdown();                   // on leaving: stops, restores, closes files, terminates
+```
+
+The worker reaches ports through its own `navigator.serial.getPorts()`: the page only asks for the permission
+(`requestPort` needs the click) and then calls `connect()`. Nothing is posted about the port.
+
+### `BenchClient` (`worker/client.ts`)
+
+- `new BenchClient(worker: WorkerLike)`; `WorkerLike { postMessage(command); onmessage; onerror; terminate() }`.
+- `view: BenchView`, `subscribe(fn: (view: BenchView) => void): () => void`, `logging: boolean`.
+- `interface BenchView { state: Snapshot | null; live: ReadonlyMap<string, LiveView>; logging: boolean; error: string | null }`:
+  a new object per message (usable as React state). `live` holds the newest numbers per instrument key, from the
+  last snapshot or a later `live` message. `logging`: hold the page's Web Lock and wake lock while true (D38, D51).
+  `error`: an error nobody caught in the worker, or the worker died (then every command rejects).
+- Commands, each a promise that resolves when done (the view already shows the result) and rejects with the
+  worker's reason: `start()`, `connect()`, `simulate(on)`, `disconnect(key?)`, `startLog(keys?)`, `stopLog(keys?)`,
+  `panel(key, pause)`, `note(text)`, `download(session, id): Promise<{ blob; name }>`, `remove(session, id)`,
+  `forget(key)`, `stopAll()`, `shutdown()`.
+- `benchSupport(env = globalThis): { worker; storage; serial; message: string | null }`: `message` says why the tool
+  cannot run at all; `serial: false` means only the simulated instruments work. Sync access handles can only be
+  tested in the worker: without them `start()` rejects and `state.boot` is `failed`.
+
+## Commands (`Command`, page → worker)
+
+Every command has `req: number` and is answered by one `{ type: 'done'; req; ok: true; blob?; name? }` or
+`{ type: 'done'; req; ok: false; error }`, sent after the snapshot the command led to.
+
+| `type` | Fields | What the worker does |
+| --- | --- | --- |
+| `hello` | `version` | Opens the storage, lists files of earlier sessions, loads the remembered instruments. Sends nothing to a port. Another `version` is refused. |
+| `connect` | | Arms every source, opens every granted port that is not bound or frozen, identifies, binds by serial. From then on lost instruments are looked for again. The entry point for connect-on-load (B1b). |
+| `simulate` | `on` | Adds the simulated bench and connects it, or disconnects and removes it. Touches no real port. |
+| `disconnect` | `key?` | Selection back and `SYST:LOC`, closes the link, closes its file. Without `key`: all, and nothing is looked for again. |
+| `log` | `on`, `keys?` | Starts or stops logging for those instruments, or all (D25). A stop closes the file; a start after it opens the next `<n>`. |
+| `panel` | `key`, `pause` | D41: pause polling and send `SYST:LOC`, or read the state again and go on. Logging stays wanted. |
+| `note` | `text` | A `note` line in the events file. |
+| `download` | `session`, `id` | The file as a Blob (file-backed, not copied): waits for `released` (D49); refused while the file is open. |
+| `remove` | `session`, `id` | Deletes a released file of this session or a recovered one. |
+| `forget` | `key` | Drops a remembered instrument that is not connected. |
+| `stopAll` | | Disarms, stops every log, gives every panel back, closes every link. The worker stays usable. |
+| `shutdown` | | `stopAll`, then the events file and the storage are closed; `boot` becomes `ended`. |
+
+## Messages (`WorkerMessage`, worker → page)
+
+- `{ type: 'state'; state: Snapshot }`: when the structure changed. `{ type: 'live'; t; live: LiveView[] }`: when
+  only numbers moved. Together at most one per 100 ms (`liveMs`), whatever the meters do.
+- `{ type: 'done'; … }` as above. `{ type: 'fatal'; message }`: an error nobody caught (also in `Snapshot.problems`).
+
+### `Snapshot`
+
+`version`, `seq` (counts up), `t` (Unix ms), `boot: 'starting' | 'ready' | 'failed' | 'ended'`,
+`session: string | null`, `serial` (Web Serial exists in the worker), `simulated` (the simulated bench is on),
+`armed` ("Connect all" holds), `logging` (any instrument logging), `busy: BusyView[]`, `ports: PortView[]`,
+`instruments: InstrumentView[]`, `files: FileView[]`, `live: LiveView[]`, `problems: string[]` (storage errors and
+uncaught errors, newest last).
+
+- `BusyView { id; what; key: string | null; done; total; since }`: a wait to show. `what`: `storage`, `recovering`
+  (boot), `connecting` (`done`/`total` ports), `reading-state` (`key`), `panel` (`key`), `stopping` (`done`/`total`
+  instruments), `download`, `deleting` (`key` = file id), `shutdown`. `total` 0: not countable. `since` Unix ms.
+  Waits shorter than a message interval may never appear.
+- `PortView { id; label; usb; simulated; status; message; key; since }`. `label`: `USB 0aad:00ff (1)` or
+  `simulated HMC8012 (1)`. `status`: `free`, `opening`, `identifying`, `bound`, `streaming` (a meter left
+  streaming: nothing was sent, the port closed again), `silent`, `unknown`, `duplicate`, `failed` (in use
+  elsewhere), `frozen` (D48: never opened again), `released` (closed by Disconnect).
+- `InstrumentView { key; model; serial; firmware; driver; simulated; status; message; port; usb; logging; file; since; lastSeen; losses; meter: MeterState | null; supply: SupplyState | null; estimateBytesPerHour }`.
+  `key` is `<model>:<serial>`. `status`: `absent` (remembered, not seen this visit), `starting` (state being
+  read), `connected`, `paused` (front panel), `lost` (looked for again), `notAnswering` (link closed, tried again
+  up to 5 times), `frozen`, `stopping`, `disconnected`. `message`: the last fault or close message. `file`: the
+  data file being written. `meter` / `supply`: the drivers' own state shapes ([modules.md](modules.md)).
+  `estimateBytesPerHour`: the size shown before a start (D22).
+- `FileView` = `StoredFile` ([modules.md](modules.md) `store.ts`) + `current: boolean` (this session's; false:
+  found on load). `session` + `id` is the key for `download` and `remove`. Download is offered for `ready` and
+  `interrupted` only. Sizes of files being written are as of the snapshot; `LiveView.fileBytes` moves.
+
+### `LiveView`
+
+`key`, `t` (Unix ms of the last reading, 0 before the first), `ageMs` (when the message was made; the page counts
+on from `t`), `text` and `value` (meter: the reply as sent and its number, NaN for over range), `channels` (supply:
+U1, I1, U2, I2 as sent, null for a channel that is off; null for a meter), `anyLive` (supply), `readings` (since the
+worker started), `perSecond` (over the last 1 to 2 s), `rows`, `bytes` (this session), `fileRows`, `fileBytes` (the
+current file), `bytesPerHour` (at the rate so far), `latencyMs`, `latencyMaxMs` (send to first reply byte, of the
+present link), `polls`, `held` (meter readings kept while the value did not change), `timeouts` (queries without a
+reply), `faults`, `relocks`, `skipped`.
+
+## `worker/core.ts`
+
+- `class BenchCore`: `new BenchCore(config: CoreConfig)`, `handle(command)`, `fail(message)`, `snapshot()`, `logging`.
+- `interface CoreConfig { clock; post(message); root(): Promise<DirLike>; pair(): ClockPair; zone; held?(): Promise<Set<string>>; lock?; ports: PortSource | null; sim(clock): PortSource; flushMs?; liveMs? (100) }`.
+- `REMEMBERED_FILE` (`instruments.json` in the bench root), `RETRY_MS` (300, 1000, 2000, 5000), `RETRY_MAX` (60),
+  `PORT_TRIES` (5), `OPEN_TIMEOUT_MS` (5000), `STOP_TIMEOUT_MS` (1500).
+- `meterPowerCycled(before, now)`, `supplyPowerCycled(before, now)` (from `state.ts`).
+
+## `worker/ports.ts`, `transport/webserial.ts`, `sim/bench.ts`
+
+- `interface PortHandle { id; label; usb; simulated; frozen; open(): Promise<Transport> }` (each `open` is a new
+  life), `interface PortSource { list(): Promise<PortHandle[]>; watch(fn): () => void; dispose?() }`.
+- `class Metered implements Transport, TransportSink` (`last`, `max` ms), `withTimeout(clock, promise, ms, message)`.
+- `class SerialPorts implements PortSource`: `new SerialPorts(serial: SerialApi, { clock?, signalPollMs?, closeRaceMs?, vendors? })`;
+  lists granted, plugged-in ports of vendor `INSTRUMENT_VENDOR` (0x0AAD) only. `class SerialPortHandle` (`port`,
+  `opens`, `gone()`). `REQUEST_FILTERS` (for the page's `requestPort`), `SIGNAL_POLL_MS` (5000), `CLOSE_RACE_MS` (2000).
+- `class SimBench implements PortSource`: `new SimBench(clock, { serials?, simulated?, rate?, periodMs? })`;
+  `meters`, `supplies`, `ports: SimPort[]`, `changed()`, `commands()`, `dispose()`; `simBench(clock, options?)`.
+  `class SimPort implements PortHandle` (`device`, `transport`, `present`, `opens`, `frozen`). Default serials
+  `SIM0001` to `SIM0004`; the first supply has its master on, the second off.
