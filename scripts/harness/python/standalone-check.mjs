@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../../..');
 const dest = resolve(process.argv[2] || join(repoRoot, 'out-python'));
-const { checkStandalone, servedFile, INDEX_HTML, ROBOTS_TXT, KEEP_DIRS, KEEP_FILES } = await import(
+const { checkStandalone, servedFile, INDEX_HTML, ROBOTS_TXT, KEEP_DIRS, KEEP_FILES, HARNESS_PAGE } = await import(
   pathToFileURL(join(repoRoot, 'scripts', 'python-standalone.mjs')).href
 );
 
@@ -53,7 +53,7 @@ check('only the kept folders and files are at the top level', () => {
   return extra.length === 0 || `unexpected: ${extra.join(', ')}`;
 });
 
-check('HTML pages are only the playground, /licenses, /404 and the forwarding /', () => {
+check('HTML pages are only the playground, /licenses, /404 and the forwarding / (no engine harness when deployed)', () => {
   const pages = [];
   const walk = (dir) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -64,8 +64,10 @@ check('HTML pages are only the playground, /licenses, /404 and the forwarding /'
     }
   };
   walk(dest);
-  const want = ['404.html', 'index.html', 'licenses.html', 'python/harness.html', 'python/main.html'];
-  const got = pages.sort();
+  // python/harness.html only in a site pruned with --with-harness for the engine checks (PM5).
+  const want = ['404.html', 'index.html', 'licenses.html', 'python/main.html'];
+  const got = pages.filter((p) => p !== HARNESS_PAGE).sort();
+  if (pages.includes(HARNESS_PAGE)) console.log('       (with the engine harness page, as pruned for check.mjs)');
   return JSON.stringify(got) === JSON.stringify(want) || `pages: ${got.join(', ')}`;
 });
 

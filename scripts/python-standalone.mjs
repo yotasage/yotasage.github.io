@@ -5,7 +5,10 @@
 // missing.
 //
 //   NEXT_PUBLIC_PYTHON_STANDALONE=1 npm run build:export
-//   node scripts/python-standalone.mjs [out] [out-python]
+//   node scripts/python-standalone.mjs [out] [out-python] [--with-harness]
+//
+// The engine harness page python/harness.html is a test page and is left out of the deployed site; --with-harness keeps
+// it for the engine checks (scripts/harness/python/check.mjs), which serve out-python/ locally (docs/python/move.md PM5).
 //
 // Fails (exit 1) when the export was built without the switch, when a file or folder the playground needs is not in
 // it, or when a copied page links to a root-relative path the standalone site does not have.
@@ -145,8 +148,11 @@ export function checkStandalone(dest, { originSource = join(root, 'lib', 'python
   return problems;
 }
 
+/** The test page the deployed site leaves out (kept with --with-harness for the engine checks). */
+export const HARNESS_PAGE = 'python/harness.html';
+
 /** Copies the standalone site from the export in `src` to `dest` (replaced) and checks it. */
-export function buildStandalone(src, dest) {
+export function buildStandalone(src, dest, { withHarness = false } = {}) {
   const s = resolve(src);
   const d = resolve(dest);
   if (!existsSync(join(s, 'python', 'main.html'))) fail(`${s} is not a static export with python/main.html`);
@@ -158,6 +164,7 @@ export function buildStandalone(src, dest) {
   rmSync(d, { recursive: true, force: true });
   mkdirSync(d, { recursive: true });
   for (const dir of KEEP_DIRS) cpSync(join(s, dir), join(d, dir), { recursive: true });
+  if (!withHarness) rmSync(join(d, HARNESS_PAGE), { force: true });
   for (const file of KEEP_FILES) {
     mkdirSync(dirname(join(d, file)), { recursive: true });
     cpSync(join(s, file), join(d, file));
@@ -168,8 +175,10 @@ export function buildStandalone(src, dest) {
 }
 
 if (resolve(process.argv[1] || '').toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()) {
-  const [src = join(root, 'out'), dest = join(root, 'out-python')] = process.argv.slice(2);
-  const problems = buildStandalone(src, dest);
+  const args = process.argv.slice(2);
+  const withHarness = args.includes('--with-harness');
+  const [src = join(root, 'out'), dest = join(root, 'out-python')] = args.filter((a) => !a.startsWith('--'));
+  const problems = buildStandalone(src, dest, { withHarness });
   if (problems.length > 0) {
     for (const p of problems) console.error(`  - ${p}`);
     fail(`${problems.length} problem(s) in ${resolve(dest)}`);
@@ -187,5 +196,7 @@ if (resolve(process.argv[1] || '').toLowerCase() === fileURLToPath(import.meta.u
     }
   };
   walk(resolve(dest));
-  console.log(`python-standalone: ${resolve(dest)} is complete (${files} files, ${(bytes / 1048576).toFixed(1)} MB).`);
+  console.log(
+    `python-standalone: ${resolve(dest)} is complete (${files} files, ${(bytes / 1048576).toFixed(1)} MB${withHarness ? ', with the engine harness page' : ''}).`,
+  );
 }
