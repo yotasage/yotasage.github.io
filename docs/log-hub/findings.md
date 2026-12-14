@@ -79,6 +79,18 @@ and on a quiet PC (2026-12-14), where Edge discarded nothing.
 - A receiver at a **public address** gets no browser prompt: a Cloudflare quick tunnel connected from https in Chrome,
   Edge and Firefox with no prompt, even with local network access denied. D17's routes stand (Funnel and an own
   domain with a public address are expected the same, not measured) ([notes-M11.md](notes-M11.md)).
+- **Measured from the lab on 2026-12-14 (D60, [notes-D60.md](notes-D60.md))**: a named Cloudflare tunnel on the
+  owner's domain, Tailscale Funnel and a quick tunnel all connected from Edge, Chrome and Firefox with no prompt, from
+  a page at another origin too, with WebSocket and with POST. Through Cloudflare a WebSocket round trip took 27 ms at
+  about 19 Mbit/s, cross-origin or not; a cross-origin POST took 63–78 ms at 6–8 Mbit/s (the preflight) against
+  35–42 ms same origin. Funnel was three to five times slower (70–170 ms, 3–7 Mbit/s), still enough for live logs.
+- **Hidden for 32 minutes over a real route**, both sockets stayed open and no POST failed in Chrome and Firefox,
+  with or without the lock, and in Edge with the page's lock. **Edge without the lock froze the tab 900 s after it
+  was hidden, its worker included**, and both sockets were dead at the resume; the server noticed nothing until then.
+  Chrome and Edge slow a hidden page's timer to once a minute, never the worker's.
+- For the receiver: a refusal (rate limit, bad token) must carry the CORS headers, or a cross-origin page sees only
+  "Failed to fetch"; and a limit per remote address means nothing behind a tunnel, where every request comes from
+  `127.0.0.1`.
 - A receiver on the **LAN or the tailnet always prompts** ("Access other devices on your local network"), in all
   three, by IP, by a name that resolves to it (the check is on the connected address) and through `tailscale serve`
   (100.64.0.0/10 is local network). Where the guide mentions them it says a browser prompt follows, separate from the
