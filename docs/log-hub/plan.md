@@ -194,13 +194,15 @@ origin is scheme, host and port), so `yotasage/python-playground` separates noth
 Cloudflare, where the domain was bought); `python` is a `CNAME` to `yotasage.github.io`, DNS only (not proxied, so
 GitHub issues the certificate and nothing stands between the visitor and the files), with no wildcard, apex or `www`
 record; `yotasage/python-playground` has a placeholder page, `python.yotasage.com` as its custom domain, an approved
-certificate and "Enforce HTTPS" on. The first Pages deploys that evening failed on GitHub's side ("Deployment failed,
-try again later", during a GitHub Webhooks incident), so the address answered GitHub's 404. **Since 2026-12-14 it
-serves** the placeholder over HTTPS: a new Pages build of the same commit (`POST /repos/yotasage/python-playground/pages/builds`)
-deployed in under a minute. Two of the failed runs stay listed as "queued" with every job finished; GitHub refuses to
-cancel them (409, also for force-cancel), they block nothing, and only deleting them removes them. DNSSEC waits for
-its DS record at `.com`. The move itself (step 4) was started the same evening on the branch
-`python-move` (worktree `E:\repos\yotasage-python-move`), planned in `docs/python/move.md` there. The steps:
+certificate and "Enforce HTTPS" on. The first Pages deploys that evening failed on GitHub's side (a GitHub Webhooks
+incident; two of the runs stay listed as "queued", which GitHub refuses to cancel and which block nothing).
+**Since 2026-12-14 `https://python.yotasage.com/python/main` serves the playground** (`/` forwards there): a
+workflow in `yotasage/python-playground` builds the standalone export from this repository once a day (03:23 UTC,
+only when `main` has moved and its Pages build passed), on a push there and on demand, and writes the site commit
+it built from to `built-from.txt`; no token for it is stored here. **D52 is not met yet:** `yotasage.github.io/python/main`
+still runs the playground on this site's origin until step PM4 of [../python/move.md](../python/move.md) (decisions
+M1–M6) makes it a stub that unregisters its service worker and links on; the policy's wording on `/python/` changes
+then. DNSSEC waits for its DS record at `.com`. The steps:
 
 1. Verify `yotasage.com` for the GitHub account (account settings, Pages, "Add a domain": a TXT record), so nobody
    else can claim a subdomain of it on GitHub Pages. No wildcard record (`*.yotasage.com`) pointing at GitHub.
