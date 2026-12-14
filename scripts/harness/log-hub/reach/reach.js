@@ -382,6 +382,8 @@ function judge(S) {
   return { judgedAt: new Date().toISOString(), enough: enough, upMs: S.upMs, hiddenMs: S.hiddenMs, items: items, overall: o };
 }
 window.reachPure = { hiddenMsOf: hiddenMsOf, judge: judge }; // for the checks in ui.mjs
+// for extra.js: the results, the long test and its sockets, and the token of a session that shows it
+window.reachPage = { R: R, tab: TAB, iso: iso, errText: errText, long: function () { return L; }, snapshot: snapshot, tok: function () { return tokenMem; }, main: function () { return wsMain; }, worker: function () { return worker; }, token: function (n) { n = normTok(n); if (!tokOk(n)) return false; tokenMem = n; tokState('The token is filled in by this session: nothing to type.', 'good'); return true; } };
 
 // ---------- long test
 function wsStateName(n) { return ['connecting', 'open', 'closing', 'closed'][n] || '?'; }

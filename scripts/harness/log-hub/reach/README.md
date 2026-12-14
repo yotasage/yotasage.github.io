@@ -102,6 +102,52 @@ how often results arrived, and PASS or FAIL for the Pong gaps of its long test.
   sockets are closed) and are in the results as `long.verdicts`. Criterion 2 uses the server's numbers from the last
   POST's answer; the server's summary is the final word.
 
+## Extra data, automatic sending and a session that shows its token
+
+`extra.js` (loaded after `reach.js`, which hands it the results through `window.reachPage`) adds an `extra` part to
+every result file and one line on the page under the list of criteria:
+
+- `env`: the browser and device (user agent and its client hints with the phone's model, languages, time zone, screen,
+  cores, memory), what the browser has (Web Locks, Screen Wake Lock, `navigator.connection`, battery, service worker,
+  WebTransport and more), the notification and storage permissions, the storage estimate, and `door`: how the page's
+  own address saw this browser, with the public address the route's proxy names (`cf-connecting-ip` or
+  `x-forwarded-for`), the country and the HTTP version. The public address tells Wi-Fi from mobile data.
+- `log`: every change with the time and the state around it: network (`navigator.connection`, where the browser has
+  it: Chrome on Android names `wifi` or `cellular`), online and offline, battery (charging, level), focus,
+  visibility, freeze, resume, page hide and show, script errors.
+- `clock`: every tick of a 10 s timer that came more than 2 s late, and every jump between the wall clock and the
+  page's own clock (a suspended device).
+- `timing`: the browser's Resource Timing of each request to a receiver, per address and path: the protocol (`h2`,
+  `h3`), how many needed a new connection, and the medians for DNS, connect, TLS, wait and total. The server sends
+  `Timing-Allow-Origin: *` so a page at another address can read them.
+- `probes`: when a socket of the long test is lost, right away and 5 s, 30 s and 120 s later: could the receiver be
+  pinged, could the page's own address, and could a new socket be opened, each with its time and the network state.
+- `relinks`: after the page's socket is lost a new one is opened in its place (5 s later, then with a doubling wait up
+  to 5 minutes after failures) and kept; each has its open and close time and close code. The first socket's verdict
+  is not changed by it; the server lists them as further `main` sockets of the tab. The worker's socket is not
+  replaced.
+- `wake`: the "Keep the screen on" box takes a Screen Wake Lock for the long test (asked again when the page is shown
+  again); grants, releases and a refusal are counted.
+
+**Automatic sending.** During a long test the page sends its results on its own: every 5 minutes in the first hour,
+then every 30 minutes, when the page is hidden, when a socket is lost and at the stop. Such a send carries
+`x-reach-auto: 1` and is saved as `results/auto-<tab>.json`, replacing that tab's last one, so a run of days leaves one
+file per tab (`results-auto` in the log). "Send results to my PC" still makes a `page-*.json` of its own. Results may
+be 16 MiB.
+
+**`live.mjs --show-token`** (`REACH_SHOW_TOKEN=1`) makes the server give its token and routes at `GET /hint` for the
+first 120 minutes (`REACH_SHOW_TOKEN_MIN`): the page fills the token in and shows a box of ready links, one per route
+for the quick tests and one per pair of page and receiver for the long test. Anyone who finds an address can use the
+server while it is shown, so it is off by default and ends on its own; the tests that were started go on.
+
+The server also says `SILENT` once when a socket has not answered two Pings and `ANSWERS AGAIN` when it does, logs each
+new visitor once (`client`: public address, country, browser), and `live.mjs status` shows each socket's last Pong.
+The rate limit is 60 requests a second for the whole server.
+
+Checked by `test.mjs` (the script, the timing header, `/hint` off by default) and `ui.mjs` (the extra part in the
+results, cross-origin timing). **Not covered by a check**: the probes and the replacement socket (they need a lost
+connection), the wake lock, and `/hint` when on (tried by hand).
+
 ## Log
 
 `results/reach-<YYYYMMDD-HHMMSS>.jsonl`: one JSON object per line with an ISO time and `ev` (`start`, `connect`, `auth`
