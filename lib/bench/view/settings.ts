@@ -7,7 +7,7 @@
 // *scope* (`m:<model>`, `i:<model>:<serial>`), and an instrument's chain of scopes is made in one place
 // (`chainOf`), so another level (an instrument class, `c:meter`) is one more entry in that chain.
 //
-// TO ADD A VIEW SETTING (the next step's "card look"): a field in `ViewSettings`, its default in `VIEW_DEFAULTS`
+// TO ADD A VIEW SETTING (as step U3's card look was): a field in `ViewSettings`, its default in `VIEW_DEFAULTS`
 // and its reader in `READ`. `resolve`, `inherited`, `setView`, the storage and the page's level pickers take it
 // from there.
 
@@ -19,17 +19,23 @@ export const SETTINGS_VERSION = 1;
 /** The models that always have a line in the settings panel (others get one when such an instrument is there). */
 export const KNOWN_MODELS: readonly string[] = ['HMC8012', 'HMC8042'];
 
+/** How the front of a card is drawn: the tool's own, the instrument's display, or that display in a drawing of
+ * the instrument's front (step U3). */
+export type Look = 'standard' | 'screen' | 'panel';
+export const LOOKS: readonly Look[] = ['standard', 'screen', 'panel'];
+
 export interface ViewSettings {
   /** Readings with SI prefixes (479.997 mV) or in base units (0.479997 V, as in the log files). */
   units: Units;
   /** Ids of the items of a card's back that are shown on its front too, in the order they were pinned. */
   pins: readonly string[];
+  look: Look;
 }
 
 export type ViewName = keyof ViewSettings;
 export type ViewLevel = { readonly [K in ViewName]?: ViewSettings[K] };
 
-export const VIEW_DEFAULTS: ViewSettings = { units: 'si', pins: [] };
+export const VIEW_DEFAULTS: ViewSettings = { units: 'si', pins: [], look: 'standard' };
 
 const MAX_PINS = 40;
 
@@ -42,6 +48,7 @@ const READ: { readonly [K in ViewName]: (v: unknown) => ViewSettings[K] | undefi
     for (const x of v) if (typeof x === 'string' && x.length > 0 && x.length < 40 && out.length < MAX_PINS && !out.includes(x)) out.push(x);
     return out;
   },
+  look: (v) => (v === 'standard' || v === 'screen' || v === 'panel' ? v : undefined),
 };
 
 const VIEW_NAMES = Object.keys(VIEW_DEFAULTS) as ViewName[];
@@ -120,6 +127,20 @@ export function setView<K extends ViewName>(s: BenchSettings, scope: string, nam
   if (any) levels[scope] = level;
   else delete levels[scope];
   return { ...s, levels };
+}
+
+/** How many levels under the tool's say something of their own about a setting. */
+export function countSet(s: BenchSettings, name: ViewName): number {
+  let n = 0;
+  for (const scope in s.levels) if (s.levels[scope][name] !== undefined) n++;
+  return n;
+}
+
+/** A setting taken out of every level under the tool's: every instrument takes the tool's again. */
+export function clearView(s: BenchSettings, name: ViewName): BenchSettings {
+  let out = s;
+  for (const scope of Object.keys(s.levels)) if (s.levels[scope][name] !== undefined) out = setView(out, scope, name, undefined);
+  return out;
 }
 
 /** A list of pins with one id put in at the end, or taken out. */

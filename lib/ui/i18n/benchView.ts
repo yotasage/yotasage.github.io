@@ -1,4 +1,4 @@
-// Instrument control: the words of step U2 (a card's two faces, pins, units, the settings panel). English and
+// Instrument control: the words of steps U2 and U3 (a card's two faces, pins, units, the settings panel, the looks). English and
 // Bokmål in one file; the rest of the page's words are in bench.ts.
 
 export const en = {
@@ -50,6 +50,26 @@ export const en = {
   'bench.item.armed': 'Channel {n} output',
   'bench.item.mode': 'Channel {n} mode',
   'bench.item.selected': 'Channel selected at the supply',
+  'bench.look.label': 'Look',
+  'bench.look.standard': 'Standard',
+  'bench.look.screen': 'Screen',
+  'bench.look.panel': 'Front panel',
+  'bench.look.tool': 'Look of the cards',
+  'bench.look.model': 'Look of every {model}',
+  'bench.look.here': 'Look of this card',
+  'bench.look.clear': 'Use it on all cards ({n} set their own)',
+  'bench.look.note': 'Screen lays a card out like the instrument’s own display. Front panel sets that screen in a drawing of the instrument’s front, with lights for what is on. Nothing in either is a control: this tool reads the instruments and changes nothing on them.',
+  'bench.look.remote': 'Remote',
+  'bench.look.local': 'Local',
+  'bench.look.noLink': 'No link',
+  'bench.look.log': 'Log',
+  'bench.look.trig': 'Trig: {mode}',
+  'bench.look.auto': 'Auto',
+  'bench.look.outOn': 'Output on',
+  'bench.look.outOff': 'Output off',
+  'bench.look.set': 'Set',
+  'bench.look.master': 'Master',
+  'bench.look.output': 'Output',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -101,4 +121,24 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.item.armed': 'Kanal {n} utgang',
   'bench.item.mode': 'Kanal {n} modus',
   'bench.item.selected': 'Kanal valgt på forsyningen',
+  'bench.look.label': 'Utseende',
+  'bench.look.standard': 'Standard',
+  'bench.look.screen': 'Skjerm',
+  'bench.look.panel': 'Frontpanel',
+  'bench.look.tool': 'Kortenes utseende',
+  'bench.look.model': 'Utseende på alle {model}',
+  'bench.look.here': 'Utseende på dette kortet',
+  'bench.look.clear': 'Bruk det på alle kort ({n} har sitt eget)',
+  'bench.look.note': 'Skjerm stiller opp et kort slik instrumentets egen skjerm gjør. Frontpanel setter den skjermen inn i en tegning av instrumentets front, med lamper for det som er på. Ingenting i dem er en betjening: verktøyet leser instrumentene og endrer ingenting på dem.',
+  'bench.look.remote': 'Fjernstyrt',
+  'bench.look.local': 'Lokal',
+  'bench.look.noLink': 'Ingen forbindelse',
+  'bench.look.log': 'Logg',
+  'bench.look.trig': 'Trig: {mode}',
+  'bench.look.auto': 'Auto',
+  'bench.look.outOn': 'Utgang på',
+  'bench.look.outOff': 'Utgang av',
+  'bench.look.set': 'Satt',
+  'bench.look.master': 'Hoved',
+  'bench.look.output': 'Utgang',
 };

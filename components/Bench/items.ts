@@ -145,6 +145,12 @@ export function itemLabel(id: string, t: TFunc): string {
   return id === 'rate' ? t('bench.log.readRate') : item.label({ t, inst: NO_INST, l: undefined, units: 'si', read: false });
 }
 
+/** One item's text by id, for a card face that places it itself (the Screen look's null and set values). */
+export function itemText(id: string, c: ItemCtx): string {
+  const item = BY_ID.get(id);
+  return item === undefined ? NONE : item.text(c);
+}
+
 /** Counts that say something went wrong; more than zero shows a mark on the front. */
 export function troubleCount(inst: InstrumentView, l: LiveView | undefined): number {
   return inst.losses + (l !== undefined ? l.timeouts + l.faults : 0);

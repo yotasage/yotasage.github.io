@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Units } from '../../lib/bench/view/format';
-import { type BenchSettings, isSet, KNOWN_MODELS, modelScope, resolve, setStop, setView, STOP_MINUTES_MAX, TOOL } from '../../lib/bench/view/settings';
+import { type BenchSettings, isSet, KNOWN_MODELS, LOOKS, modelScope, resolve, setStop, setView, STOP_MINUTES_MAX, TOOL } from '../../lib/bench/view/settings';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import { itemLabel } from './items';
+import { LookSelect, lookWord } from './LookPicker';
 
 interface Props {
   settings: BenchSettings;
@@ -66,6 +67,22 @@ export default function SettingsPanel({ settings, update, models, onClose }: Pro
         })}
       </div>
       <p className={styles.backNote}>{t('bench.view.unitsNote')}</p>
+
+      <div className={styles.settingsRows}>
+        <label className={styles.setRow} data-set="look-tool">
+          <span>{t('bench.look.tool')}</span>
+          <select className={styles.select} value={settings.tool.look} onChange={(e) => { const v = e.target.value; update((s) => setView(s, TOOL, 'look', v === 'screen' || v === 'panel' ? v : 'standard')); }}>
+            {LOOKS.map((look) => <option key={look} value={look}>{lookWord(look, t)}</option>)}
+          </select>
+        </label>
+        {all.map((model) => (
+          <label key={model} className={styles.setRow} data-set={`look-${model}`}>
+            <span>{t('bench.look.model', { model })}</span>
+            <LookSelect settings={settings} update={update} scope={modelScope(model)} chain={[modelScope(model)]} className={styles.select} levelName={() => t('bench.view.level.tool')} t={t} />
+          </label>
+        ))}
+      </div>
+      <p className={styles.backNote}>{t('bench.look.note')}</p>
 
       <div className={styles.settingsRows}>
         {all.map((model) => {

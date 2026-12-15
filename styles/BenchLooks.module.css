@@ -1,0 +1,417 @@
+/* Instrument control: the Screen and Front panel looks of a card (step U3), and the controls that choose a look.
+   The screen is a picture of a display: its colours are fixed and the same in every site theme (dark surface,
+   amber readings, white and grey labels). The drawing around it is flat, on the site's tokens. Sizes follow the
+   card's own width (the panel is the size container: cqw). */
+
+.screen {
+  --scr-bg: #0d1117;
+  --scr-line: #2b3440;
+  --scr-read: #ffd43b;
+  --scr-label: #dde3ea;
+  --scr-dim: #909aa7;
+  --scr-stale: #7f8894;
+  --scr-good: #4ade80;
+  --scr-warn: #fbbf24;
+  --scr-bad: #ff9a8f;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--scr-line);
+  border-radius: 6px;
+  background: var(--scr-bg);
+  color: var(--scr-label);
+  font-size: 0.78rem;
+  line-height: 1.3;
+  contain: content;
+  forced-color-adjust: none;
+}
+
+.screen p {
+  margin: 0;
+}
+
+/* The status line: annunciators side by side as the display has them; one that is off is dim (and not read out). */
+.ann {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 0;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--scr-line);
+  list-style: none;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--scr-dim);
+}
+
+.ann li {
+  white-space: nowrap;
+  color: #5d6773;
+}
+
+.ann li[data-lit] {
+  color: var(--scr-label);
+}
+
+.ann li[data-lit][data-tone='read'] {
+  color: var(--scr-read);
+}
+
+.ann li[data-lit][data-tone='good'] {
+  color: var(--scr-good);
+}
+
+.ann li[data-lit][data-tone='warn'] {
+  color: var(--scr-warn);
+}
+
+.ann li[data-lit][data-tone='bad'] {
+  color: var(--scr-bad);
+}
+
+.ann .annEnd {
+  margin-left: auto;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px 7px;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  min-height: 1.3em;
+  color: var(--scr-dim);
+}
+
+.line[data-end] {
+  justify-content: flex-end;
+  padding: 3px 10px 5px;
+}
+
+.line b,
+.func {
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--scr-label);
+}
+
+.reading {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.25em;
+  min-width: 0;
+  font-size: clamp(1.8rem, 9vw, 3.3rem);
+  font-size: clamp(1.8rem, 10.5cqw, 3.3rem);
+}
+
+.value {
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.12;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--scr-read);
+}
+
+.unit {
+  font-family: var(--ds-font-mono);
+  font-size: 0.62em;
+  font-weight: 600;
+  color: var(--scr-read);
+}
+
+/* A supply: a row per channel, volts left and amperes right of a thin line, set values and power under them. */
+.ch {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 10px 6px;
+  border-bottom: 1px solid var(--scr-line);
+}
+
+.chHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 1.45em;
+  font-size: 0.74rem;
+  font-weight: 650;
+  color: var(--scr-label);
+}
+
+.badge {
+  padding: 0 5px;
+  border: 1px solid var(--scr-good);
+  border-radius: 3px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--scr-good);
+}
+
+.badge[data-mode='CC'] {
+  border-color: var(--scr-warn);
+  color: var(--scr-warn);
+}
+
+.badge[data-trip] {
+  border-color: #b42318;
+  background: #b42318;
+  color: #fff;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  font-size: clamp(1.2rem, 6vw, 2.1rem);
+  font-size: clamp(1.2rem, 6.6cqw, 2.1rem);
+}
+
+.pair .value {
+  min-height: 1.12em;
+  padding-right: 0.5em;
+}
+
+.pair .value + .value {
+  border-left: 1px solid var(--scr-line);
+}
+
+/* A channel that is off says so in words, quietly: never a number. */
+.ch:not([data-on]) .value {
+  color: var(--scr-dim);
+  font-weight: 500;
+}
+
+.ch:not([data-on]) .value + .value {
+  border-left-color: transparent;
+}
+
+.power {
+  min-width: 4.5em;
+  text-align: right;
+}
+
+/* The age: quiet while the reading is fresh, a plate of its own once it is old or the instrument is not read. */
+.screen .age {
+  font-family: var(--ds-font-mono);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--scr-dim);
+}
+
+[data-stale] .screen .age {
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--scr-warn);
+  color: #1a1205;
+  font-weight: 700;
+}
+
+[data-stale] .screen .value,
+[data-stale] .screen .unit,
+[data-stale] .screen .power,
+.screen:not([data-link='remote']) .value,
+.screen:not([data-link='remote']) .unit,
+.screen:not([data-link='remote']) .power {
+  color: var(--scr-stale);
+  font-weight: 500;
+}
+
+.screen:not([data-link='remote']) {
+  border-style: dashed;
+  border-color: var(--scr-warn);
+}
+
+.screen[data-link='none'] {
+  border-color: var(--scr-bad);
+}
+
+/* The Front panel look: the screen in a flat drawing of the instrument's front. The lights are drawn, not
+   controls: no pointer, no focus, no press. */
+.bezel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px 10px;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: 10px;
+  background: var(--ds-well);
+}
+
+.bezelTop,
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: var(--ds-ink-3);
+  cursor: default;
+  user-select: none;
+}
+
+.bezelTop {
+  justify-content: space-between;
+}
+
+.bezelName {
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  color: var(--ds-ink-2);
+}
+
+/* A light with its name: hollow while off, filled while on. */
+.led {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.led::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--ds-ink-3);
+  border-radius: 50%;
+}
+
+.led[data-lit] {
+  color: var(--ds-ink);
+}
+
+.led[data-lit]::before {
+  border-color: var(--ds-warn);
+  background: var(--ds-warn);
+}
+
+.led[data-lit][data-live-out]::before,
+.bezelTop .led[data-lit]::before {
+  border-color: var(--ds-good);
+  background: var(--ds-good);
+}
+
+/* A name that is lit: the function in use, CV or CC. */
+.key {
+  padding: 1px 5px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+
+.key[data-lit] {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
+  color: var(--ds-ink);
+}
+
+.keys {
+  gap: 3px 4px;
+}
+
+.keyGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px 6px;
+  margin-right: 12px;
+}
+
+.keyName {
+  color: var(--ds-ink-2);
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The quick switch of the Instruments bar: three buttons as one control, the pressed one filled. */
+.switchWrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.86rem;
+}
+
+.switchLabel {
+  margin-right: 8px;
+  color: var(--ds-ink-2);
+  font-weight: 600;
+}
+
+.switch button,
+.switchReset {
+  min-height: 36px;
+  padding: 4px 11px;
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.switch button + button {
+  margin-left: -1px;
+}
+
+.switch button:first-of-type {
+  border-radius: var(--ds-radius-ctrl) 0 0 var(--ds-radius-ctrl);
+}
+
+.switch button:last-of-type {
+  border-radius: 0 var(--ds-radius-ctrl) var(--ds-radius-ctrl) 0;
+}
+
+.switch button:hover,
+.switchReset:hover {
+  background: var(--ds-well);
+}
+
+.switch button[aria-pressed='true'] {
+  position: relative;
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
+}
+
+.switch button:focus-visible,
+.switchReset:focus-visible {
+  position: relative;
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+.switchReset {
+  border-radius: var(--ds-radius-ctrl);
+  font-size: 0.84rem;
+}
+
+@media (max-width: 759px) {
+  .switch button,
+  .switchReset {
+    min-height: 42px;
+  }
+}

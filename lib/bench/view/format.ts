@@ -25,7 +25,7 @@ const AT = [1e-12, 1e-9, 1e-6, 1e-3, 1, 1e3, 1e6, 1e9];
 /** The smallest and largest prefix a unit takes (exponents): no kV or kA (a 1000 V range reads in volts, as on the
  * instrument), no prefix on a temperature or on a number without a unit. */
 const SPAN: Readonly<Record<string, readonly [number, number]>> = {
-  V: [-9, 0], A: [-12, 0], 'Ω': [-3, 9], Hz: [-3, 9], F: [-12, 0],
+  V: [-9, 0], A: [-12, 0], 'Ω': [-3, 9], Hz: [-3, 9], F: [-12, 0], W: [-3, 0],
 };
 const NO_SPAN: readonly [number, number] = [0, 0];
 

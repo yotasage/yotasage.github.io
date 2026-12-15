@@ -12,6 +12,7 @@ import Busy from './Busy';
 import Confirm from './Confirm';
 import FilesList from './FilesList';
 import InstrumentPanel from './InstrumentPanel';
+import { LookSwitch } from './LookPicker';
 import { fmtDuration, LiveBus } from './live';
 import SessionBar from './SessionBar';
 import SettingsPanel from './SettingsPanel';
@@ -303,6 +304,7 @@ export default function BenchTool() {
               onYes={() => client !== null && snap !== null && run(() => client.simulate(!snap.simulated))}
             />
             <span className={styles.actionsEnd}>
+              <LookSwitch settings={settings} update={update} t={t} />
               <button type="button" className={styles.btn} data-act="all-faces" disabled={instruments.length === 0} onClick={() => update((s) => setBacks(s, instruments.map((i) => i.key), !allBack))}>
                 {t(allBack ? 'bench.view.allFront' : 'bench.view.allDetails')}
               </button>

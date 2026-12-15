@@ -51,6 +51,20 @@ that instrument so you can use its keys; **Take it back** goes on. The log has a
   **Use these on every HMC8012** makes one card's pins the choice for that model; **As HMC8012** takes the model's
   choice again.
 
+## Looks
+
+A card's front has three looks. **Standard** is the tool's own. **Screen** lays the card out like the instrument's
+own display: a dark screen with a status line (rate, trigger, Remote or Local, Log while the page logs it, USB VCP;
+on a supply Output on or off), the range and null lines, the reading in large, and on a supply a row per channel
+with volts, amperes, the set values and the power (volts times amperes). **Front panel** sets that screen in a
+drawing of the instrument's front, with lights for what is on: the function in use and Remote on a meter; Master,
+each channel's output, CV and CC on a supply. Nothing in a look is a control: the page only reads.
+
+**Look** in the Instruments bar changes every card at once. **Settings** has the look for the whole tool and for
+each model; the back of a card has it for that one instrument, with a button back to what it inherits. When some
+cards have a look of their own, the bar offers **Use it on all cards**. A channel that is off says "off", never
+0 V; a reading that is not live turns grey and says "not updating" in every look.
+
 ## Units
 
 Readings are shown with SI prefixes (10.7 mA, 400 mV). A meter with a known range uses the range's prefix, as the

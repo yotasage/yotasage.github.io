@@ -7,7 +7,7 @@ instrument.
 
 ## Run
 
-Serve the site first, then run the check (about 170 s):
+Serve the site first, then run the check (about 5 minutes):
 
 ```
 npx next dev -p 3061 -H 127.0.0.1          # in the repo root; 3060 is the owner's dev port
@@ -25,13 +25,16 @@ Edge is started from `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.e
 download folder under `.local/bench-ui/` (git-ignored), `--remote-debugging-port=0` (the port is read from the
 profile's `DevToolsActivePort`), `--disable-sync --disable-features=msImplicitSignin` (docs/agent-workflow.md, "Test
 harness"). The script ends that Edge by pid and removes both folders, also when a check throws; every wait has a time
-limit and the whole run stops after 6 minutes.
+limit and the whole run stops after 9 minutes.
 
 ## Files
 
 | File | What it does |
 | --- | --- |
-| `check.mjs` | The run: the checks below, in the order they happen. |
+| `check.mjs` | The run: the checks below, in the order they happen; the parts below are called from it. |
+| `dom.mjs` | What the checks read from the page, as expressions for `Page.eval` (`PANELS`, `READ_PANELS`, `READ_FILES`, `OVERFLOW`, `OPFS`, `button`, `SESSION`, `LANGUAGE`, `THEME_GROUP`, `fileRow`) and `count`, `rowsOf`, `numberOf`. |
+| `check-late.mjs` | `themeAndWords` (j6, j7, k1) and `againChecks` (n1–n5, s1): the checks on the tab left by the reload and crash checks. Moved out of `check.mjs` unchanged in step U3 (no file over 40 kB). |
+| `check-looks.mjs` | The checks of step U3 (l1–l8): the card looks. |
 | `check-view.mjs` | The checks of step U2 (v1–v10, u4), called by `check.mjs`: a card's faces, the trouble mark, pins, units, the stop question's setting; `choose` and `fill` change a select and an input as a visitor would. |
 | `cdp.mjs` | Edge and the DevTools protocol: `launch(workDir)` gives `newPage`, `closePage`, `downloads`, `close`; a `Page` has `eval`, `click` (a real mouse click, so downloads have a user gesture), `type`, `size`, `screenshot`, and collects console errors, failed requests and uncaught exceptions of the tab and its workers. |
 | `files.mjs` | What a downloaded log must look like, by patterns of its own (nothing imported from the site): `checkMeterFile`, `checkSupplyFile`, `largestGap`. |
@@ -90,6 +93,14 @@ limit and the whole run stops after 6 minutes.
 | n3 | Meter 1 stopped by hand, disconnected and connected again stays stopped, its Start offered; the run's time counts on from the run's start. |
 | n4 | The run's events file has one `auto-start` line, naming meter 2. |
 | n5 | The front panel of supply 1 given back and taken again between two runs opens no events file; the next run's events file has the clock pair on line 3, the kept `panel-pause` and `panel-resume` before its `start` line, then four `present` and four `state` lines; no two events files have the same name. |
+| l1 | With four instruments logging, each look (Standard, Screen, Front panel; chosen with the bar's switch) shows the four cards with the same value texts as Standard (the same decimals and units, in SI prefixes and in base units): a screen in 0 / 4 / 4 cards, a drawn front in 0 / 0 / 4; supply 1's power is V·I in mW (W in base units) and Standard has none. |
+| l2 | A channel that is off says "off" in every look, with no current and no power, and no "0 V", "0 A" or "0 W" is on those cards' faces. |
+| l3 | A meter whose front panel was given back looks stale in every look beside one that is read: "not updating", a dimmer value colour, and on the screens "Local" (`data-link` local) against "Remote". |
+| l4 | In each look `scrollWidth` is no wider than the window at 1280 px and 390 px, no screen is wider than its box, and the meters' reading boxes keep their widths over 2 s. |
+| l5 | In the Screen and Front panel looks, in the dark and the light theme: the screen surface is dark (luminance under 0.05), and every text on it (annunciators that are off left out) has a contrast of at least 4.5, the readings too. |
+| l6 | The drawn front: eight strips, all `aria-hidden`, with no focusable element and no pointer cursor, none in the screens either; the function, Remote, Master, Output and CV are lit; each card has a sentence for a screen reader. |
+| l7 | The look at three levels through the page's own controls: the bar's switch (tool), "Look of every HMC8042" in the settings, "Look of this card" on meter 2's back (it offers "As the tool: Screen"); one key, version 1; the same after a reload; the card's "As …" button and the bar's "Use it on all cards (2 set their own)" go back. |
+| l8 | 10 s per look while four instruments log (`Performance.getMetrics`): script, layout and style time under 3 % of a core; layouts and style recalculations a second are printed. |
 | s1 | The words for a meter left streaming say that nothing was sent, that the tool does not stop a stream, and what to do at the meter, in English and Norwegian (read from `lib/ui/i18n/bench.ts`: the simulated bench has no streaming meter). |
 | k1 | In Norwegian none of 48 English labels is left in the instruments section with its settings, the session bar, the cards (fronts, then backs) and the files list, and 16 Norwegian ones are there. |
 

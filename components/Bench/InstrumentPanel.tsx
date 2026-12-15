@@ -9,6 +9,8 @@ import Busy from './Busy';
 import Confirm from './Confirm';
 import { ageOf, type Item, type ItemCtx, itemsFor, pinnedItems, troubleCount } from './items';
 import { fmtCount, type LiveBus, LiveWriter } from './live';
+import { LookSelect } from './LookPicker';
+import ScreenFront from './ScreenFront';
 
 interface Props {
   inst: InstrumentView;
@@ -27,9 +29,9 @@ const LIVE_STATES = new Set(['starting', 'connected', 'paused', 'lost', 'notAnsw
 const PIN_PATH = 'M10.2 1.6 14.4 5.8 13 6.4 10.6 8.8 10.9 12 9.8 13.1 6.4 9.7 2.6 13.9 2 14 2.1 13.4 6.3 9.6 2.9 6.2 4 5.1 7.2 5.4 9.6 3z';
 const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
-/** The front of a card, by the card's look. The next step's alternative faces (cards that resemble the
- * instruments' own screens) are components with these props, chosen per card through the view settings; today
- * there is the one below. Whatever a face renders as `data-live` elements named in `paint` is kept up to date. */
+/** The front of a card, by the card's look (the view setting `look`): `StandardFront` below, or `ScreenFront`
+ * for the Screen and Front panel looks. The file line and the pins under a face are the card's own (`FrontFoot`).
+ * Whatever a face renders as `data-live` elements named in `paint` is kept up to date. */
 export interface FrontFaceProps {
   inst: InstrumentView;
   units: Units;
@@ -40,7 +42,7 @@ export interface FrontFaceProps {
   onUnpin: (id: string) => void;
 }
 
-function StandardFront({ inst, units, reading, pins, ctx, onUnpin }: FrontFaceProps) {
+function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
   const t = ctx.t;
   const meter = inst.meter;
   const supply = inst.supply;
@@ -96,6 +98,15 @@ function StandardFront({ inst, units, reading, pins, ctx, onUnpin }: FrontFacePr
           {ageLine}
         </>
       )}
+    </>
+  );
+}
+
+/** Under every look's face: the file with its rows, and the pinned items. */
+function FrontFoot({ inst, pins, ctx, onUnpin }: FrontFaceProps) {
+  const t = ctx.t;
+  return (
+    <>
       <p className={styles.fileLine} data-testid="bench-file-line">
         {inst.file !== null ? (
           <>
@@ -150,6 +161,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   const scope = instrumentScope(key);
   const units = resolve(settings, 'units', chain).value;
   const pinIds = resolve(settings, 'pins', chain);
+  const look = resolve(settings, 'look', chain).value;
   const back = showsBack(settings, key);
   const items = itemsFor(inst);
   const pins = useMemo(() => pinnedItems(pinIds.value, inst), [pinIds.value, inst]);
@@ -158,6 +170,9 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   const range = meter !== null && meter.func !== 'FREQ' ? meter.range : null;
   const reading = useMemo(() => (meter !== null ? new ReadingFormat(unit, range, units) : null), [meter !== null, unit, range, units]);
   const fixed = useMemo(() => [new FixedFormat('V', 3, units), new FixedFormat('A', 4, units), new FixedFormat('V', 3, units), new FixedFormat('A', 4, units)], [units]);
+  // A channel's power, V·I of the same answer, for the looks that show it (the instrument's own display does).
+  const power = useMemo(() => [new FixedFormat('W', 4, units), new FixedFormat('W', 4, units)], [units]);
+  const watts = look !== 'standard';
   const ctx = useRef<ItemCtx>({ inst, l: undefined, t, units, read });
   const c = ctx.current;
   c.inst = inst;
@@ -192,6 +207,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
         const i = ch === null ? null : ch[n * 2 + 1];
         w.set(n === 0 ? 'u1' : 'u2', u === null ? (supply.channels[n].armed && supply.master ? t('bench.supply.settling') : t('bench.panel.off')) : fixed[n * 2].format(u));
         w.set(n === 0 ? 'i1' : 'i2', i === null ? '' : fixed[n * 2 + 1].format(i));
+        if (watts) w.set(n === 0 ? 'w1' : 'w2', u === null || i === null ? '' : power[n].format((Number(u) * Number(i)).toFixed(4)));
       }
     }
     w.set('age', ageOf(c, stale.current));
@@ -239,6 +255,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
       data-logging={inst.logging ? '' : undefined}
       data-face={back ? 'back' : 'front'}
       data-units={units}
+      data-look={look}
       ref={root}
       aria-label={`${inst.model} ${inst.serial}`}
       data-testid="bench-panel"
@@ -276,7 +293,12 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
 
       <div className={styles.faces}>
         <div className={styles.face} data-face="front" inert={back}>
-          <StandardFront inst={inst} units={units} reading={reading} pins={pins} ctx={c} onUnpin={pinToggle} />
+          {look === 'standard' ? (
+            <StandardFront inst={inst} units={units} reading={reading} pins={pins} ctx={c} onUnpin={pinToggle} />
+          ) : (
+            <ScreenFront inst={inst} units={units} reading={reading} pins={pins} ctx={c} onUnpin={pinToggle} bezel={look === 'panel'} />
+          )}
+          <FrontFoot inst={inst} units={units} reading={reading} pins={pins} ctx={c} onUnpin={pinToggle} />
         </div>
         <div className={styles.face} data-face="back" id={backId} inert={!back}>
           <dl className={styles.items}>
@@ -333,6 +355,17 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
             {unitsOwn && (
               <button type="button" className={styles.btnSmall} data-act="units-inherit" onClick={() => update((s) => setView(s, scope, 'units', undefined))}>
                 {t('bench.view.inherit', { level: levelName(unitsAbove.from) })}
+              </button>
+            )}
+          </div>
+          <div className={styles.own} data-own="look">
+            <label>
+              <span>{t('bench.look.here')}</span>{' '}
+              <LookSelect settings={settings} update={update} scope={scope} chain={chain} className={styles.select} levelName={levelName} t={t} />
+            </label>
+            {isSet(settings, 'look', scope) && (
+              <button type="button" className={styles.btnSmall} data-act="look-inherit" onClick={() => update((s) => setView(s, scope, 'look', undefined))}>
+                {t('bench.view.inherit', { level: levelName(inherited(settings, 'look', chain, scope).from) })}
               </button>
             )}
           </div>
