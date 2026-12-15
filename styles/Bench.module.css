@@ -1,5 +1,7 @@
 /* Instrument control (/instruments/main): a page of instrument panels in the site's design system (--ds-* tokens,
-   light, dark and high contrast). Phone first: one column, panels side by side from 760 px. */
+   light, dark and high contrast). Phone first: one column, panels side by side from 760 px, four from 1500 px.
+   Read from across a bench: the reading is the largest thing in a panel and sized by the panel's own width; states
+   are said in words with a mark of their own shape, never by colour alone. */
 
 .page {
   min-height: 100vh;
@@ -44,7 +46,7 @@
 }
 
 .dim {
-  color: var(--ds-ink-3);
+  color: var(--ds-ink-2);
   white-space: nowrap;
 }
 
@@ -73,6 +75,14 @@
   line-height: 1.5;
 }
 
+.note[data-hidden] {
+  padding: 6px 14px;
+}
+
+.noteSep {
+  color: var(--ds-ink-2);
+}
+
 .note p + p,
 .note div p {
   margin-top: 6px;
@@ -95,6 +105,8 @@
 .btn:focus-visible,
 .btnPrimary:focus-visible,
 .btnDanger:focus-visible,
+.btnStop:focus-visible,
+.btnQuiet:focus-visible,
 .input:focus-visible {
   outline: 2px solid var(--ds-accent);
   outline-offset: 2px;
@@ -117,6 +129,15 @@
 .warn {
   border: 1px solid var(--ds-warn);
   background: var(--ds-warn-soft);
+}
+
+/* Advice that stays on screen: calm, with the accent's bar and no box. */
+.tip {
+  padding-left: 10px;
+  border-left: 3px solid var(--ds-accent);
+  color: var(--ds-ink-2);
+  font-size: 0.86rem;
+  line-height: 1.45;
 }
 
 .alert ul {
@@ -166,12 +187,37 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+
+/* What ends a link stands at the row's end, apart from what starts and stops a log. */
+.actionsEnd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* A question asked in a button's place (Confirm.tsx, the files' Delete). */
+.ask {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--ds-warn);
+  border-radius: var(--ds-radius-ctrl);
+  background: var(--ds-warn-soft);
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
 .btn,
 .btnPrimary,
-.btnDanger {
+.btnDanger,
+.btnStop,
+.btnQuiet {
   min-height: 36px;
   padding: 6px 13px;
   border: 1px solid var(--ds-border-strong);
@@ -187,7 +233,35 @@
 .btnPrimary {
   border-color: var(--ds-accent);
   background: var(--ds-accent);
-  color: var(--ds-on-accent, #fff);
+  color: var(--ds-accent-ink);
+}
+
+/* Stop all: plain and heavy, with a square, at the far end of its row. */
+.btnStop {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 2px solid var(--ds-ink);
+  font-weight: 700;
+}
+
+.stopMark {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  background: currentColor;
+}
+
+.btnQuiet {
+  border-color: transparent;
+  background: none;
+  color: var(--ds-ink-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.btnQuiet:hover:not(:disabled) {
+  color: var(--ds-ink);
 }
 
 .btnDanger {
@@ -195,14 +269,17 @@
   color: var(--ds-bad);
 }
 
-.btn:hover:not(:disabled) {
+.btn:hover:not(:disabled),
+.btnStop:hover:not(:disabled) {
   background: var(--ds-well);
 }
 
 .btn:disabled,
 .btnPrimary:disabled,
-.btnDanger:disabled {
-  opacity: 0.5;
+.btnDanger:disabled,
+.btnStop:disabled,
+.btnQuiet:disabled {
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -235,6 +312,61 @@
   background: var(--ds-surface);
   box-shadow: var(--ds-shadow-card);
   box-sizing: border-box;
+}
+
+.connectRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+/* A state in words with a mark: a filled circle (on), a hollow one (off), two bars (held up). */
+.mark {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  border: 2px solid var(--ds-ink-3);
+  border-radius: 50%;
+}
+
+[data-state='on'] > .mark {
+  border-color: var(--ds-good);
+  background: var(--ds-good);
+}
+
+[data-state='hold'] > .mark {
+  width: 9px;
+  border-width: 0 3px;
+  border-color: var(--ds-warn);
+  border-radius: 0;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 2px 10px;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-pill);
+  color: var(--ds-ink-2);
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pill[data-state='on'] {
+  border-color: var(--ds-good);
+  background: var(--ds-good-soft);
+  color: var(--ds-ink);
+}
+
+.pill[data-state='hold'] {
+  border-color: var(--ds-warn);
+  background: var(--ds-warn-soft);
+  color: var(--ds-ink);
 }
 
 .simBadge {
@@ -286,6 +418,11 @@
   }
 }
 
+/* Sizes inside a panel follow the panel's own width (cqw), and a number that changes lays out its panel only. */
+.panel {
+  container-type: inline-size;
+}
+
 .panel[data-logging] {
   border-color: var(--ds-good);
 }
@@ -303,7 +440,7 @@
 .panelHead {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 4px 10px;
 }
 
@@ -321,9 +458,8 @@
 
 .status {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  gap: 7px;
   font-size: 0.9rem;
   font-weight: 600;
 }
@@ -358,37 +494,105 @@
   background: var(--ds-bad);
 }
 
+/* Not read, lost, not answering, frozen: a band, and a triangle for the dot. */
+.panel[data-status='paused'] .status,
+.panel[data-status='lost'] .status,
+.panel[data-status='notAnswering'] .status,
+.panel[data-status='frozen'] .status {
+  padding: 6px 10px;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-warn-soft);
+}
+
+.panel[data-status='frozen'] .status {
+  background: var(--ds-bad-soft);
+}
+
+.panel[data-status='paused'] .dot,
+.panel[data-status='lost'] .dot,
+.panel[data-status='notAnswering'] .dot,
+.panel[data-status='frozen'] .dot {
+  width: 11px;
+  height: 10px;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
 .reading {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 8px;
-  padding: 10px 12px;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 8px 12px;
   border-radius: var(--ds-radius-ctrl);
   background: var(--ds-well);
+}
+
+.readingMain {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25em;
+  min-width: 0;
+  font-size: clamp(1.9rem, 9vw, 3.4rem);
+  font-size: clamp(1.9rem, 10.5cqw, 3.4rem);
 }
 
 .value {
   font-family: var(--ds-font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: clamp(1.5rem, 6.4vw, 2.1rem);
+  font-size: 1em;
   font-weight: 650;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
+  line-height: 1.1;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .value2 {
   font-family: var(--ds-font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 1.15rem;
+  font-size: clamp(1.05rem, 5vw, 1.5rem);
+  font-size: clamp(1.05rem, 5cqw, 1.5rem);
   font-weight: 600;
   min-height: 1.4em;
 }
 
 .unit {
   font-family: var(--ds-font-mono);
-  font-size: 1.2rem;
+  font-size: 0.6em;
+  font-weight: 600;
   color: var(--ds-ink-2);
+}
+
+/* The reading's age: one quiet line, loud once the reading is old or the instrument is not read. */
+.age {
+  color: var(--ds-ink-2);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.age b {
+  font-family: var(--ds-font-mono);
+  font-weight: 500;
+}
+
+.panel[data-stale] .age b {
+  color: var(--ds-ink);
+  font-weight: 700;
+}
+
+.panel[data-stale] .value,
+.panel[data-stale] .value2,
+.panel[data-stale] .unit {
+  color: var(--ds-ink-3);
+}
+
+.underChannels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
 }
 
 .channels {
@@ -408,7 +612,9 @@
 }
 
 .channel .value {
-  font-size: clamp(1.15rem, 5vw, 1.6rem);
+  font-size: clamp(1.3rem, 6vw, 2.3rem);
+  font-size: clamp(1.3rem, 7cqw, 2.3rem);
+  text-align: left;
 }
 
 .channel:not([data-on]) .value {
@@ -443,9 +649,43 @@
   font-weight: 650;
 }
 
+/* Settings and the link's health: label and value side by side, as many to a line as fit. */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 0;
+}
+
+.strip > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.strip dt {
+  font-size: 0.78rem;
+  color: var(--ds-ink-2);
+}
+
+.strip dd {
+  margin: 0;
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.strip[data-kind='health'] > div[title] dt {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   gap: 6px 12px;
   margin: 0;
 }
@@ -459,10 +699,10 @@
 }
 
 .facts dt {
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: var(--ds-ink-3);
+  color: var(--ds-ink-2);
 }
 
 .facts dd {
@@ -472,10 +712,6 @@
   font-variant-numeric: tabular-nums;
   font-size: 0.88rem;
   overflow-wrap: anywhere;
-}
-
-.logOn {
-  color: var(--ds-good);
 }
 
 .errors {
@@ -502,7 +738,27 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 8px 18px;
+}
+
+.runState {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.runState > .mark {
+  width: 13px;
+  height: 13px;
+}
+
+.elapsed {
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.5rem;
+  line-height: 1;
 }
 
 .sessionFacts {
@@ -514,6 +770,16 @@
   color: var(--ds-ink);
 }
 
+/* Start all, then a clear gap, then Stop all at the row's very end. */
+.sessionButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 28px;
+  margin-left: auto;
+}
+
 .noteForm {
   display: flex;
   flex-wrap: wrap;
@@ -523,13 +789,37 @@
 
 .noteLabel {
   display: flex;
-  flex: 1 1 240px;
+  flex: 1 1 180px;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--ds-ink-2);
+}
+
+/* The two lines of advice: side by side where there is room. */
+.sessionHints {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px 24px;
+}
+
+@media (min-width: 900px) {
+  .sessionHints {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.noteHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.noteDone {
+  color: var(--ds-ink);
 }
 
 /* Files */
@@ -579,7 +869,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 6px 14px;
   font-size: 0.86rem;
 }
 
@@ -600,7 +890,36 @@
 
   .btn,
   .btnPrimary,
-  .btnDanger {
-    min-height: 40px;
+  .btnDanger,
+  .btnStop,
+  .btnQuiet,
+  .input {
+    min-height: 42px;
+  }
+
+  .note .linkBtn {
+    display: inline-block;
+    padding: 9px 0;
+    margin: -9px 0;
+  }
+
+  .connectRow .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .connectRow .ask,
+  .connectRow [data-act='sim'] {
+    grid-column: 1 / -1;
+  }
+
+  .sessionButtons {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .pill {
+    margin-left: 0;
   }
 }

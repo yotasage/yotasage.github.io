@@ -8,9 +8,10 @@ import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import BenchNote from './BenchNote';
 import Busy from './Busy';
+import Confirm from './Confirm';
 import FilesList from './FilesList';
 import InstrumentPanel from './InstrumentPanel';
-import { LiveBus } from './live';
+import { fmtDuration, LiveBus } from './live';
 import SessionBar from './SessionBar';
 
 /** The page's own locks (D38): one for the tool's life (a second tab waits: two workers must not share the ports),
@@ -18,8 +19,12 @@ import SessionBar from './SessionBar';
  * `serial-journal:`, the prefix the store reads to find live sessions. */
 const TAB_LOCK = 'bench-page';
 const LOG_LOCK = 'bench-page-logging';
+/** From this long on, what would end a run asks first (Confirm.tsx): a stray click must not put a gap in a run of hours. */
+const LONG_RUN_MS = 10 * 60 * 1000;
 const STARTABLE = new Set(['starting', 'connected', 'paused', 'lost', 'notAnswering']);
 const PORT_SHOWN = new Set(['opening', 'identifying', 'streaming', 'silent', 'unknown', 'duplicate', 'failed', 'frozen']);
+
+const never = (): null => null;
 
 interface SerialLike {
   requestPort(options: { filters: readonly { usbVendorId: number }[] }): Promise<unknown>;
@@ -170,6 +175,13 @@ export default function BenchTool() {
     };
   }, [logging, router.events]);
 
+  const sinceRef = useRef(0);
+  const guard = useCallback((): string | null => {
+    if (sinceRef.current <= 0) return null;
+    const ms = Date.now() - sinceRef.current;
+    return ms >= LONG_RUN_MS ? fmtDuration(ms) : null;
+  }, []);
+
   const run = useCallback((action: () => Promise<unknown>): void => {
     setActionError(null);
     action().catch((e) => setActionError(errorText(e)));
@@ -190,6 +202,7 @@ export default function BenchTool() {
     );
   };
 
+  const noSerial = support !== null && !support.serial;
   const ready = client !== null && snap !== null && snap.boot === 'ready';
   // Meters before supplies, each by serial: the order stays the same whatever connects first.
   const instruments = useMemo(
@@ -201,6 +214,7 @@ export default function BenchTool() {
   const canStart = instruments.some((i) => !i.logging && i.loggable);
   const anyLinked = instruments.some((i) => STARTABLE.has(i.status));
   const since = snap !== null && snap.logSince !== null ? snap.logSince : 0;
+  sinceRef.current = logging ? since : 0;
   let eventsBytes = 0;
   if (snap !== null) for (const f of snap.files) if (f.current && f.kind === 'events') eventsBytes += f.size;
 
@@ -229,20 +243,39 @@ export default function BenchTool() {
       {pageBusy.map((b) => <Busy key={b.id} busy={b} />)}
 
       <section className={styles.connect} aria-label={t('bench.connect.title')} data-testid="bench-connect">
-        <h2 className={styles.h2}>{t('bench.connect.title')}</h2>
-        <div className={styles.actions}>
-          <button type="button" className={styles.btnPrimary} disabled={!ready || support === null || !support.serial} onClick={addInstrument} title={t('bench.connect.addHelp')}>
-            {t('bench.connect.add')}
-          </button>
-          <button type="button" className={styles.btn} disabled={!ready || support === null || !support.serial} onClick={() => client !== null && run(() => client.connect())}>
-            {t('bench.connect.all')}
-          </button>
-          <button type="button" className={styles.btn} disabled={!ready || !anyLinked} onClick={() => client !== null && run(() => client.disconnect())}>
-            {t('bench.connect.disconnectAll')}
-          </button>
-          <button type="button" className={styles.btn} disabled={!ready} onClick={() => client !== null && snap !== null && run(() => client.simulate(!snap.simulated))} data-testid="bench-sim">
-            {t(snap !== null && snap.simulated ? 'bench.connect.simOff' : 'bench.connect.sim')}
-          </button>
+        <div className={styles.connectRow}>
+          <h2 className={styles.h2}>{t('bench.connect.title')}</h2>
+          <div className={styles.actions}>
+            <button type="button" className={noSerial ? styles.btn : styles.btnPrimary} disabled={!ready || support === null || noSerial} onClick={addInstrument} title={t('bench.connect.addHelp')}>
+              {t('bench.connect.add')}
+            </button>
+            <button type="button" className={styles.btn} disabled={!ready || support === null || noSerial} onClick={() => client !== null && run(() => client.connect())}>
+              {t('bench.connect.all')}
+            </button>
+            <Confirm
+              label={t('bench.connect.disconnectAll')}
+              className={styles.btn}
+              disabled={!ready || !anyLinked}
+              act="disconnect-all"
+              guard={guard}
+              question={(time) => t('bench.guard.ends', { time })}
+              yes={t('bench.guard.yes')}
+              no={t('bench.guard.no')}
+              onYes={() => client !== null && run(() => client.disconnect())}
+            />
+            <Confirm
+              label={t(snap !== null && snap.simulated ? 'bench.connect.simOff' : 'bench.connect.sim')}
+              className={noSerial && !(snap !== null && snap.simulated) ? styles.btnPrimary : styles.btn}
+              disabled={!ready}
+              testId="bench-sim"
+              act="sim"
+              guard={snap !== null && snap.simulated ? guard : never}
+              question={(time) => t('bench.guard.ends', { time })}
+              yes={t('bench.guard.yes')}
+              no={t('bench.guard.no')}
+              onYes={() => client !== null && snap !== null && run(() => client.simulate(!snap.simulated))}
+            />
+          </div>
         </div>
         {snap !== null && snap.simulated && <p className={styles.simNote}><span className={styles.simBadge}>{t('bench.sim.badge')}</span> {t('bench.connect.simNote')}</p>}
         {ready && instruments.length === 0 && <p className={styles.hint}>{t('bench.connect.empty')}</p>}
@@ -259,12 +292,12 @@ export default function BenchTool() {
       </section>
 
       {client !== null && ready && (
-        <SessionBar logging={logging} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} bus={bus} client={client} run={run} />
+        <SessionBar logging={logging} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} />
       )}
 
       {client !== null && instruments.length > 0 && (
         <div className={styles.panels}>
-          {instruments.map((inst) => <InstrumentPanel key={inst.key} inst={inst} busy={snap !== null ? snap.busy : []} bus={bus} client={client} run={run} />)}
+          {instruments.map((inst) => <InstrumentPanel key={inst.key} inst={inst} busy={snap !== null ? snap.busy : []} guard={guard} bus={bus} client={client} run={run} />)}
         </div>
       )}
 

@@ -68,19 +68,19 @@ function FilesList({ files, bus, client, run }: Props) {
           <span className={styles.fileState}>{t(`bench.files.${f.state}`)}</span>
           {f.error !== null && <span className={styles.trip}> {f.error}</span>}
         </span>
-        <span className={styles.fileActions}>
+        <span className={styles.fileActions} onKeyDown={(e) => { if (e.key === 'Escape' && confirm === k) setConfirm(null); }}>
           {confirm === k ? (
             <>
               <span>{t('bench.files.confirm')}</span>
               <button type="button" className={styles.btnDanger} onClick={() => { setConfirm(null); run(() => client.remove(f.session, f.id)); }}>{t('bench.files.yes')}</button>
-              <button type="button" className={styles.btn} onClick={() => setConfirm(null)}>{t('bench.files.no')}</button>
+              <button type="button" className={styles.btn} autoFocus onClick={() => setConfirm(null)}>{t('bench.files.no')}</button>
             </>
           ) : (
             <>
-              <button type="button" className={styles.btn} disabled={!free || pending.has(k)} onClick={() => download(f)}>
+              <button type="button" className={styles.btn} disabled={!free || pending.has(k)} title={free ? undefined : t('bench.files.notYet')} onClick={() => download(f)}>
                 {pending.has(k) ? t('bench.files.preparing') : t('bench.files.download')}
               </button>
-              <button type="button" className={styles.btn} disabled={!free || pending.has(k)} onClick={() => setConfirm(k)}>{t('bench.files.delete')}</button>
+              <button type="button" className={styles.btnQuiet} disabled={!free || pending.has(k)} title={free ? undefined : t('bench.files.notYet')} onClick={() => setConfirm(k)}>{t('bench.files.delete')}</button>
             </>
           )}
         </span>

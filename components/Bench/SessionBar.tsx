@@ -1,7 +1,8 @@
-import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
+import Confirm from './Confirm';
 import { fmtBytes, fmtDuration, type LiveBus, LiveWriter } from './live';
 
 interface Props {
@@ -16,6 +17,8 @@ interface Props {
   canStart: boolean;
   /** How long the page was hidden while logging, ms (D51). */
   hiddenMs: number;
+  /** The time a long run has logged for, else null: Stop all then asks first (Confirm.tsx). */
+  guard: () => string | null;
   bus: LiveBus;
   client: BenchClient;
   run: (action: () => Promise<unknown>) => void;
@@ -23,8 +26,12 @@ interface Props {
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-/** Start all and Stop all (D25), a note for the events file, the time and size so far, and the long-run warning (D51). */
-function SessionBar({ logging, since, runAll, eventsBytes, canStart, hiddenMs, bus, client, run }: Props) {
+/**
+ * The run's state in large (in words and with a mark, not by colour alone), the time and size so far, Start all and,
+ * apart from it at the row's end, Stop all (D25; it asks first once a run is long), a note for the events file, and
+ * the advice for long runs (D51), shown before a run too so that nothing moves when one starts.
+ */
+function SessionBar({ logging, since, runAll, eventsBytes, canStart, hiddenMs, guard, bus, client, run }: Props) {
   const { t } = useI18n();
   const root = useRef<HTMLElement | null>(null);
   const writer = useRef<LiveWriter | null>(null);
@@ -32,6 +39,7 @@ function SessionBar({ logging, since, runAll, eventsBytes, canStart, hiddenMs, b
   const paint = useRef<() => void>(() => {});
   const [note, setNote] = useState('');
   const [noted, setNoted] = useState(false);
+  const noteId = useId();
 
   paint.current = () => {
     const w = writer.current as LiveWriter;
@@ -57,23 +65,44 @@ function SessionBar({ logging, since, runAll, eventsBytes, canStart, hiddenMs, b
   return (
     <section className={styles.session} data-logging={logging ? '' : undefined} ref={root} aria-label={t('bench.session.title')} data-testid="bench-session">
       <div className={styles.sessionRow}>
-        <button type="button" className={styles.btnPrimary} disabled={!canStart} onClick={() => run(() => client.startLog())}>{t('bench.session.startAll')}</button>
-        <button type="button" className={styles.btn} disabled={!logging} onClick={() => run(() => client.stopLog())}>{t('bench.session.stopAll')}</button>
+        <p className={styles.runState} data-state={logging ? 'on' : 'off'}>
+          <span className={styles.mark} aria-hidden="true" />
+          {logging && since > 0 ? <>{t('bench.session.elapsed')} <b className={styles.elapsed} data-live="elapsed" /></> : logging ? t('bench.log.on') : t('bench.session.idle')}
+        </p>
         <span className={styles.sessionFacts}>
-          {logging && since > 0 ? <>{t('bench.session.elapsed')} <b className={styles.mono} data-live="elapsed" /> · </> : !logging && <>{t('bench.session.idle')} </>}
           {t('bench.session.total')} <b className={styles.mono} data-live="total" />
+        </span>
+        <span className={styles.sessionButtons}>
+          <button type="button" className={styles.btnPrimary} disabled={!canStart} onClick={() => run(() => client.startLog())}>{t('bench.session.startAll')}</button>
+          <Confirm
+            label={t('bench.session.stopAll')}
+            className={styles.btnStop}
+            disabled={!logging}
+            act="stop-all"
+            guard={guard}
+            question={(time) => t('bench.guard.stop', { time })}
+            yes={t('bench.guard.yesStop')}
+            no={t('bench.guard.no')}
+            onYes={() => run(() => client.stopLog())}
+          >
+            <span className={styles.stopMark} aria-hidden="true" />
+          </Confirm>
         </span>
       </div>
       <form className={styles.noteForm} onSubmit={addNote}>
-        <label className={styles.noteLabel}>
-          <span>{t('bench.session.note')}</span>
-          <input className={styles.input} type="text" value={note} maxLength={500} placeholder={t('bench.session.notePlaceholder')} onChange={(e) => { setNote(e.target.value); setNoted(false); }} />
-        </label>
+        <div className={styles.noteLabel}>
+          <span className={styles.noteHead}>
+            <label htmlFor={noteId}>{t('bench.session.note')}</label>
+            <span className={styles.noteDone} role="status">{noted ? `✓ ${t('bench.session.noteDone')}` : ''}</span>
+          </span>
+          <input id={noteId} className={styles.input} type="text" value={note} maxLength={500} enterKeyHint="done" placeholder={t('bench.session.notePlaceholder')} onChange={(e) => { setNote(e.target.value); setNoted(false); }} />
+        </div>
         <button type="submit" className={styles.btn} disabled={note.trim() === ''}>{t('bench.session.noteAdd')}</button>
-        {noted && <span className={styles.dim} role="status">{t('bench.session.noteDone')}</span>}
       </form>
-      {logging && runAll && <p className={styles.hint} data-testid="bench-joins">{t('bench.session.joins')}</p>}
-      {logging && <p className={styles.warn}>{t('bench.session.longRun')}</p>}
+      <div className={styles.sessionHints}>
+        {logging && runAll ? <p className={styles.tip} data-testid="bench-joins">{t('bench.session.joins')}</p> : <p className={styles.tip}>{t('bench.session.joinsIdle')}</p>}
+        <p className={styles.tip}>{t('bench.session.longRun')}</p>
+      </div>
       {hiddenMs > 0 && <p className={styles.warn} role="status" data-testid="bench-was-hidden">{t('bench.session.wasHidden', { time: fmtDuration(hiddenMs) })}</p>}
     </section>
   );

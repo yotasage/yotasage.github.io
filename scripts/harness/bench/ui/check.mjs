@@ -43,6 +43,9 @@ const READ_PANELS = `${PANELS}.map((p) => ({
   serial: p.querySelector('header b') ? p.querySelector('header b').textContent : '',
   status: p.dataset.status,
   logging: p.dataset.logging !== undefined,
+  pill: p.querySelector('header [data-state]') ? p.querySelector('header [data-state]').dataset.state + ': ' + p.querySelector('header [data-state]').textContent.trim() : '',
+  stale: p.hasAttribute('data-stale'),
+  age: p.querySelector('[data-live="age"]') ? p.querySelector('[data-live="age"]').textContent : '',
   statusText: p.querySelector('[role="status"]').textContent,
   live: Object.fromEntries([...p.querySelectorAll('[data-live]')].map((e) => [e.dataset.live, e.textContent])),
   rateKind: p.querySelector('[data-rate]').dataset.rate,
@@ -176,6 +179,8 @@ async function main() {
   const e0 = await page.eval(READ_PANELS);
   await sleep(2500);
   const e1 = await page.eval(READ_PANELS);
+  check('u2 a reading that is not live says so', e1[0].stale && /not updating/.test(e1[0].age) && e1[0].pill === 'hold: Logging paused' && !e1[1].stale && e1[1].pill === 'on: Logging' && e1[1].age === 'just now',
+    `meter 1 (front panel given back): reading dimmed ${e1[0].stale}, "${e1[0].age}", pill "${e1[0].pill}"; meter 2: dimmed ${e1[1].stale}, "${e1[1].age}", pill "${e1[1].pill}"`);
   const stood = count(e1[0].live.rows) - count(e0[0].live.rows);
   const went = count(e1[1].live.rows) - count(e0[1].live.rows);
   check('e1 front panel given back', stood === 0 && went >= 8 && /front panel is yours/.test(e1[0].statusText) && e1[0].logging,
@@ -209,6 +214,21 @@ async function main() {
   check('m3 the run\'s time', Math.abs(elapsedS - ranS) <= 2.5 && (await page.eval(`document.querySelector('[data-testid="bench-joins"]') !== null`)),
     `"Logging for ${elapsed}" ${ranS.toFixed(1)} s after Start all (from the worker's start time of the run), and the line that says instruments which connect now join it`);
   await sleep(300);
+
+  // ---- u. step U1: the reading stands still; a long run asks before it is stopped ------------------------------------
+  const steadyValues = await page.eval(`new Promise((res) => { const els = [...document.querySelectorAll('[data-testid="bench-panel"] [data-live="value"]')]; const mm = els.map(() => [1e9, 0, new Set()]); let n = 0; const id = setInterval(() => { els.forEach((e, i) => { const r = e.getBoundingClientRect(); mm[i][0] = Math.min(mm[i][0], r.width); mm[i][1] = Math.max(mm[i][1], r.width); mm[i][2].add(e.textContent); }); if (++n === 30) { clearInterval(id); res(els.map((e, i) => ({ min: mm[i][0], max: mm[i][1], texts: mm[i][2].size, px: parseFloat(getComputedStyle(e).fontSize) }))); } }, 100); })`);
+  check('u1 the reading is large and does not move', steadyValues.length === 2 && steadyValues.every((v) => v.max - v.min < 0.5 && v.texts >= 3 && v.px >= 44),
+    `two meter readings over 3 s at 1280 px: ${steadyValues.map((v) => `${v.texts} different values, width ${v.min.toFixed(1)} to ${v.max.toFixed(1)} px, ${v.px.toFixed(0)} px digits`).join('; ')} (44 px wanted)`);
+  await page.eval(`window.__now = Date.now; Date.now = () => window.__now() + 11 * 60000; 1`);
+  await page.click(`${SESSION}.querySelector('[data-act="stop-all"]')`);
+  await sleep(300);
+  const guardAsk = await page.eval(`({ q: (${SESSION}.querySelector('[role="group"]') || { innerText: '' }).innerText.replace(/\\n/g, ' / '), focus: document.activeElement.textContent })`);
+  await page.key('Escape', 'Escape', 27);
+  await sleep(300);
+  const guardKept = await page.eval(`({ q: ${SESSION}.querySelector('[role="group"]') !== null, focus: document.activeElement.textContent, logging: ${PANELS}.filter((p) => p.dataset.logging !== undefined).length })`);
+  await page.eval(`Date.now = window.__now; 1`);
+  check('u3 a long run asks before Stop all', /^Logging for 0:1\d:\d\d\. Stop it\? \/ Yes, stop \/ Keep logging$/.test(guardAsk.q) && guardAsk.focus === 'Keep logging' && !guardKept.q && guardKept.focus === 'Stop all' && guardKept.logging === 4,
+    `with the page's clock 11 minutes on, Stop all asks "${guardAsk.q}" with "${guardAsk.focus}" focused; after Escape ${guardKept.logging} instruments still log and the focus is on "${guardKept.focus}" (a run under 10 minutes stops at once: c1)`);
 
   // ---- c. Stop all, the files ------------------------------------------------------------------------------------
   await page.click(button(SESSION, 'Stop all'));

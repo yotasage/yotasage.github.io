@@ -51,6 +51,9 @@ limit and the whole run stops after 4 minutes.
 | b3 | Supply 2 (master off) has 0 rows, shows "off" and the "No live output yet" line. |
 | b4 | Supply values are plain numbers with units (`6.000 V`, `0.0107 A`) and the set values hold no exponent. |
 | b5 | Four files are listed as being written (three data files and the events file; supply 2 has none), Download and Delete off. |
+| u1 | At 1280 px both meter readings are at least 44 px tall and their boxes keep one width over 3 s of changing values (step U1). |
+| u2 | A meter whose front panel was given back shows its reading dimmed with "not updating" and the pill "Logging paused"; the other meter says "just now" and "Logging". |
+| u3 | With the page's clock set 11 minutes on, Stop all asks "Logging for 0:1x:xx. Stop it?" with "Keep logging" focused; Escape keeps all four logging and puts the focus back on Stop all. |
 | c1 | Within 3 s of Stop all every file, the events file too, is "finished" with Download and Delete enabled. |
 | c2 | Each downloaded data file: header with `#` lines and the column line, every row in the instrument's shape with an `hh:mm:ss:mmm` time, times strictly rising, lines ending CR LF, and as many rows as the panel and the list showed. Supply 2 has no file. |
 | c3 | The events file has a `start` line and a `stop` line. |

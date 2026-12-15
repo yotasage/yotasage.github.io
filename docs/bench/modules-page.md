@@ -1,19 +1,21 @@
 # Instrument control (`bench`): the page (step P1)
 
 Part of the module map ([modules.md](modules.md)). The page calls only what [modules-worker.md](modules-worker.md)
-describes. Decisions and what is open: [notes-P1.md](notes-P1.md). For visitors: [howto.md](howto.md).
+describes. Decisions and what is open: [notes-P1.md](notes-P1.md); the review of its look and use, with the reasons
+for what it changed: [notes-U1.md](notes-U1.md). For visitors: [howto.md](howto.md).
 
 | File | What it does |
 | --- | --- |
 | `pages/instruments/main.tsx` | The route: PageHead (default OG image, D54), ToolHeader, `BenchTool`. Accent `#0f766e` / `#2dd4bf`. |
-| `components/Bench/BenchTool.tsx` | State and effects: support check, the tab lock `bench-page`, the client (after mount), `#sim`, the logging lock `bench-page-logging`, wake lock, hidden-time count, `beforeunload` and route-change question, Add instrument / Connect all / Disconnect all / simulated, alerts, port list, layout. |
-| `components/Bench/InstrumentPanel.tsx` | One instrument (memo): identity, status in words, meter or supply reading and state, logging numbers ("Rows a second" from `rowsPerSecond` while it logs, else "Readings a second" from `perSecond`; `data-rate` says which), Start/Stop (enabled by `loggable`), front panel, Disconnect, Connect for one disconnected by hand (`connect(key)`), Forget, error queue. |
-| `components/Bench/SessionBar.tsx` | Start all / Stop all, elapsed time (from `Snapshot.logSince`) and bytes, the line that instruments which connect join a "Start all" run (`bench-joins`), the note field, the long-run and was-hidden warnings. |
-| `components/Bench/FilesList.tsx` | This session's and recovered files: size, state, Download (when released), Delete with a question in the row, links to the INL & DNL analyser and the plotter. |
+| `components/Bench/BenchTool.tsx` | State and effects: support check, the tab lock `bench-page`, the client (after mount), `#sim`, the logging lock `bench-page-logging`, wake lock, hidden-time count, `beforeunload` and route-change question, Add instrument / Connect all / Disconnect all / simulated, alerts, port list, layout, and `guard` (the time a run has logged for once it is longer than `LONG_RUN_MS`, 10 minutes), handed to everything that would end a log. |
+| `components/Bench/InstrumentPanel.tsx` | One instrument (memo): identity, the logging pill (`data-state` on, hold, off: a mark and words), status in words, the reading in large (`fmtReading`, a box as wide as the range needs) with its age (`data-stale` on the panel once the instrument is not read or the reading is older than 5 s), meter or supply state as a line of labels and values, logging numbers ("Rows a second" from `rowsPerSecond` while it logs, else "Readings a second" from `perSecond`; `data-rate` says which), Start/Stop (enabled by `loggable`), front panel, Disconnect, Connect for one disconnected by hand (`connect(key)`), Forget, error queue. |
+| `components/Bench/SessionBar.tsx` | The run's state in large, Start all and at the row's end Stop all (`data-act="stop-all"`, a `Confirm`), elapsed time (from `Snapshot.logSince`) and bytes, the line that instruments which connect join a "Start all" run (`bench-joins`), the note field ("✓ Note written." on its label's line), the long-run advice (always shown, so nothing moves when a run starts) and the was-hidden warning. |
+| `components/Bench/FilesList.tsx` | This session's and recovered files: size, state, Download (when released), Delete (quiet, apart from Download) with a question in the row, links to the INL & DNL analyser and the plotter. |
+| `components/Bench/Confirm.tsx` | A button that would end a log: acts at once on a short run; when `guard()` gives a time it asks in its own place (`<act>-yes`, `<act>-no`, the keeping answer focused, Escape keeps). Used by Stop all, a panel's Stop logging and Disconnect, Disconnect all and Remove the simulated instruments. |
 | `components/Bench/Busy.tsx` | One `BusyView` as a line: what, done of total, seconds so far, about how long is left. |
-| `components/Bench/BenchNote.tsx` | The honest note; `bench.note.real` is the sentence about the real run. |
-| `components/Bench/live.ts` | `LiveBus` (the client's live map to listeners, plus a 1 s tick), `LiveWriter` (text into `data-live` elements, only when changed), `unitOf`, `fmtValue`, `fmtShort`, `fmtBytes`, `fmtDuration`, `fmtCount`. |
-| `styles/Bench.module.css` | Everything, on `--ds-*` tokens; one column on a phone, two from 760 px, four from 1500 px. |
+| `components/Bench/BenchNote.tsx` | The honest note; `bench.note.real` is the sentence about the real run. "Got it, hide this" folds it to one line (`localStorage` `bench.note.hidden`). |
+| `components/Bench/live.ts` | `LiveBus` (the client's live map to listeners, plus a 1 s tick), `LiveWriter` (text into `data-live` elements and `flag`, an attribute on the root, each only when changed), `unitOf`, `fmtValue`, `fmtReading` / `readingWidth` / `rangeDecimals` (the live reading: decimals fixed by the range, a place for the sign), `fmtShort`, `fmtBytes`, `fmtDuration`, `fmtCount`. |
+| `styles/Bench.module.css` | Everything, on `--ds-*` tokens; one column on a phone, two from 760 px, four from 1500 px. A panel is a size container: the reading's size is in `cqw`. |
 | `lib/ui/i18n/bench.ts`, `lib/ui/i18nRegister/bench.ts` | The words (`bench.*`), English and Bokmål in one file. The card's words are `home.tool.bench.*` in `home.ts`. |
 
 ## How the numbers reach the screen
