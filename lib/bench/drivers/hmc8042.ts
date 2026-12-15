@@ -48,6 +48,8 @@ export interface SupplyChannel {
   /** `STAT:QUES:INST:ISUM<n>:COND?`: 1 CV, 2 CC, 8 OPP, 512 OVP, 1024 fuse. */
   cond: number;
   mode: SupplyMode;
+  /** `mode` was told from the readback, as `cond` said neither CV nor CC on a live output (029979945, R1). */
+  modeInferred: boolean;
   ovp: boolean;
   opp: boolean;
   fuse: boolean;
@@ -84,7 +86,8 @@ export type SupplyEvent =
   /** Every output went off (`anyLive` false) or the first one came on. */
   | { kind: 'live'; t: number; anyLive: boolean }
   | { kind: 'armed'; t: number; channel: number; from: boolean; to: boolean }
-  | { kind: 'mode'; t: number; channel: number; from: SupplyMode; to: SupplyMode }
+  /** The mode changed, or how it is known (`inferred`: from the readback, see `modeOf`). */
+  | { kind: 'mode'; t: number; channel: number; from: SupplyMode; to: SupplyMode; inferred: boolean }
   | { kind: 'trip'; t: number; channel: number; what: 'OVP' | 'OPP' | 'fuse'; on: boolean }
   /** The visitor chose another channel on the panel; that one is put back from now on. */
   | { kind: 'selection'; t: number; from: number; to: number }
@@ -117,7 +120,12 @@ export interface SupplyOptions {
 const FAULT_LIMIT = 3;
 
 function channel(): SupplyChannel {
-  return { setV: null, setI: null, armed: false, cond: 0, mode: 'off', ovp: false, opp: false, fuse: false };
+  return { setV: null, setI: null, armed: false, cond: 0, mode: 'off', modeInferred: false, ovp: false, opp: false, fuse: false };
+}
+
+/** A readback for telling the mode: NaN when blank or no number. */
+function measured(text: string | undefined): number {
+  return text === undefined || text.trim() === '' ? NaN : Number(text);
 }
 
 function num(text: string, command: string): number {
@@ -182,6 +190,7 @@ export class Hmc8042 {
     const selected = num(await s.query('INST:NSEL?', o), 'INST:NSEL?');
     this.found = selected === 2 ? 2 : 1;
     const state: SupplyState = { selected: this.found, master: false, channels: [channel(), channel()], errors, anyLive: false, t: 0 };
+    const readback = [NaN, NaN, NaN, NaN];
     try {
       for (let n = 1; n <= 2; n++) {
         const c = state.channels[n - 1];
@@ -190,6 +199,11 @@ export class Hmc8042 {
         c.setI = num(await s.query('CURR?', o), 'CURR?');
         c.armed = (await s.query('OUTP:CHAN?', o)) === '1';
         c.cond = num(await s.query(`STAT:QUES:INST:ISUM${n}:COND?`, o), 'COND?');
+        if ((c.cond & 3) === 0 && c.armed) {
+          // The register cannot tell CV from CC here: the readback will (modeOf).
+          readback[2 * n - 2] = measured(await s.query('MEAS:VOLT?', o));
+          readback[2 * n - 1] = measured(await s.query('MEAS:CURR?', o));
+        }
         c.ovp = (await s.query('VOLT:PROT:TRIP?', o)) === '1';
         c.opp = (await s.query('POW:PROT:TRIP?', o)) === '1';
         c.fuse = (await s.query('FUSE:TRIP?', o)) === '1';
@@ -204,7 +218,7 @@ export class Hmc8042 {
       const c = state.channels[n];
       const live = c.armed && state.master;
       if (live) state.anyLive = true;
-      c.mode = modeOf(c.cond, live);
+      modeOf(c, live, readback[2 * n], readback[2 * n + 1]);
       // Seen live for the first time now: how long it has been on is not known, so the stale time counts from here.
       this.liveSince[n] = live ? (this.liveSince[n] ?? now) : null;
     }
@@ -390,7 +404,7 @@ export class Hmc8042 {
         const c = next.channels[n];
         const live = c.armed && next.master;
         if (live) next.anyLive = true;
-        c.mode = modeOf(c.cond, live);
+        modeOf(c, live, measured(a.replies[1 + 2 * n]), measured(a.replies[2 + 2 * n]));
         const since = this.liveSince[n];
         if (!live) this.liveSince[n] = null;
         else if (since === null) this.liveSince[n] = b.t;
@@ -433,7 +447,7 @@ export class Hmc8042 {
       if (x.setV !== y.setV) this.emit({ kind: 'set', t, channel: ch, what: 'V', from: x.setV, to: y.setV });
       if (x.setI !== y.setI) this.emit({ kind: 'set', t, channel: ch, what: 'I', from: x.setI, to: y.setI });
       if (x.armed !== y.armed) this.emit({ kind: 'armed', t, channel: ch, from: x.armed, to: y.armed });
-      if (x.mode !== y.mode) this.emit({ kind: 'mode', t, channel: ch, from: x.mode, to: y.mode });
+      if (x.mode !== y.mode || x.modeInferred !== y.modeInferred) this.emit({ kind: 'mode', t, channel: ch, from: x.mode, to: y.mode, inferred: y.modeInferred });
       if (x.ovp !== y.ovp) this.emit({ kind: 'trip', t, channel: ch, what: 'OVP', on: y.ovp });
       if (x.opp !== y.opp) this.emit({ kind: 'trip', t, channel: ch, what: 'OPP', on: y.opp });
       if (x.fuse !== y.fuse) this.emit({ kind: 'trip', t, channel: ch, what: 'fuse', on: y.fuse });
@@ -465,8 +479,25 @@ export class Hmc8042 {
   }
 }
 
-function modeOf(cond: number, live: boolean): SupplyMode {
-  if (!live) return 'off';
-  return (cond & 2) !== 0 ? 'CC' : (cond & 1) !== 0 ? 'CV' : '?';
+/** A current this close to the limit is current limiting: two counts of the 0.1 mA readback, or 1 % of the limit. */
+const CC_MARGIN_A = 2e-4;
+const CC_MARGIN_SHARE = 0.01;
+
+/** Sets a channel's `mode` and `modeInferred`. The condition register says CV (bit 0) or CC (bit 1), the other way
+ * round from the manual (hmc8042.md). When it says neither on a live output (029979945 answered 0 on both channels in
+ * R1, at 53.8 and 16.8 mA against limits of 60 and 50 mA, the other supply 1), the mode is told from the readback
+ * and marked as inferred: CC when the current is at the limit, CV otherwise. `?` only when neither can tell. */
+export function modeOf(c: SupplyChannel, live: boolean, volts: number, amps: number): void {
+  c.modeInferred = false;
+  if (!live) c.mode = 'off';
+  else if ((c.cond & 2) !== 0) c.mode = 'CC';
+  else if ((c.cond & 1) !== 0) c.mode = 'CV';
+  else if (amps === amps && c.setI !== null) {
+    c.modeInferred = true;
+    c.mode = amps >= c.setI - Math.max(CC_MARGIN_A, CC_MARGIN_SHARE * c.setI) ? 'CC' : 'CV';
+  } else if (volts === volts && amps === amps) {
+    c.modeInferred = true;
+    c.mode = 'CV';
+  } else c.mode = '?';
 }
 

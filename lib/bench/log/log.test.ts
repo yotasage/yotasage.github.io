@@ -5,6 +5,7 @@ import { groupParts, joinLog, readPart } from '../../inl/logs';
 import type { Part } from '../../inl/types';
 import type { LogFile } from '../../serial/logger/sink';
 import { parseHmcLog } from '../../waveforms/hmcLog';
+import { DISPLAY_MS } from '../drivers/hmc8012';
 import { MeterLog } from './instrumentLog';
 import { bench, dataRows, dsTimes, ENC, eventLines, feed, hash, kindsOf, meterRig, names, reading, STATE, supplyRig, TEXTS } from './testrig';
 
@@ -29,7 +30,8 @@ test('D40 meter: three minutes through the E1 driver read back by both readers: 
   const want = r.readings.map((x) => b.wall(x.t));
   for (let i = 0; i < n; i++) {
     const late = want[i] - (truthT[i] + b.time.offsetMs);
-    assert.ok(late > -1 && late < 80, `row ${i} is stamped ${late} ms after its conversion`);
+    // A change is seen up to a display tick after its conversion (X1), then within a poll gap and the reply time.
+    assert.ok(late > -1 && late < DISPLAY_MS + 25 + 45, `row ${i} is stamped ${late} ms after its conversion`);
   }
   // The file itself: the text as sent.
   const rows = dataRows(text);

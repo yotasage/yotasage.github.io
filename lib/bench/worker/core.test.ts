@@ -110,7 +110,8 @@ test('D47: two alike meters drop mid-log and come back on swapped ports: each fi
   p1.transport?.drop();
   p2.transport?.drop();
   [p1.device, p2.device] = [p2.device, p1.device];
-  await r.clock.advance(50);
+  // Past the page's 100 ms between messages, whatever its phase.
+  await r.clock.advance(150);
   assert.deepEqual([r.inst(M1).status, r.inst(M2).status, r.inst(S1).status], ['lost', 'lost', 'connected']);
   assert.deepEqual(r.state().ports.slice(0, 2).map((p) => p.status), ['free', 'free']);
   await r.clock.advance(3000);

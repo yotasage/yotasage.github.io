@@ -31,6 +31,8 @@ const volts = (v: number): string => {
 const amps = (a: number): string => sci(Math.round(a * 10000) / 10000, 4);
 
 export class SimHmc8042 implements SimDevice {
+  /** The condition register gives CV (1) or CC (2) on a live output; false: it gives neither, as 029979945 did in R1. */
+  reportsMode = true;
   emit: ((text: string) => void) | null = null;
   readonly log: string[] = [];
   readonly errors: string[] = [];
@@ -162,7 +164,7 @@ export class SimHmc8042 implements SimDevice {
       case 'STAT:QUES:INST:ISUM2:COND?': {
         const ch = this.channels[p.charCodeAt(19) - 49];
         let cond = (ch.opp ? 8 : 0) | (ch.ovp ? 512 : 0) | (ch.fuse ? 1024 : 0);
-        if (ch.armed && this.master) cond |= ch.setV / ch.load <= ch.setI ? 1 : 2;
+        if (ch.armed && this.master && this.reportsMode) cond |= ch.setV / ch.load <= ch.setI ? 1 : 2;
         return String(cond);
       }
       case 'VOLT:PROT:TRIP?':

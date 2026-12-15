@@ -10,7 +10,8 @@ clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`.
 `lib/ui/i18n/bench.ts`) is in [modules-page.md](modules-page.md); for visitors: [howto.md](howto.md).
 **The page's view settings and number formats** (step U2: `lib/bench/view/`) are at the end of this file.
 Step notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (logging), [notes-E3.md](notes-E3.md)
-(worker), [notes-G1.md](notes-G1.md) (gaps before the real run). The real run: [real-run.md](real-run.md), compared
+(worker), [notes-G1.md](notes-G1.md) (gaps before the real run), [notes-X1.md](notes-X1.md) (the hold rule after R1, the meter's
+own logging, HOLD, the supply's inferred CV/CC). The real run: [real-run.md](real-run.md), compared
 with `scripts/harness/bench/compare/` (its README). Facts about the instruments:
 [notes-B1a-R0.md](notes-B1a-R0.md).
 
@@ -24,11 +25,11 @@ with `scripts/harness/bench/compare/` (its README). Facts about the instruments:
 | `scpi/policy.ts` | What may be sent (read only). |
 | `scpi/session.ts` | One queue per instrument. |
 | `drivers/identify.ts` | Who is on a link. |
-| `drivers/hmc8012.ts` | The meter, read only, with the D34 poller. |
+| `drivers/hmc8012.ts` | The meter, read only, with the D34/D45 poller (the display lag of X1), HOLD and its own logging. |
 | `drivers/hmc8042.ts` | The supply, read only. |
 | `links.ts` | Which bytes go where: binding by serial number. |
 | `sim/hmc8012.ts`, `sim/hmc8042.ts` | Simulated instruments. |
-| `**/*.test.ts` | 56 unit tests (`node scripts/run-unit-tests.mjs lib/bench/<file>.test.ts`). |
+| `**/*.test.ts` | Unit tests, 129 in `lib/bench` after X1 (`node scripts/run-unit-tests.mjs lib/bench/<file>.test.ts`). |
 
 ### `clock.ts`
 
@@ -106,31 +107,51 @@ with `scripts/harness/bench/compare/` (its README). Facts about the instruments:
 
 ### `drivers/hmc8012.ts`
 
-- `HMC8012_POLICY`, `adcPeriodMs(rate): number` (200, 100, 97), `meterPollHz(rate, wanted?): number` (40, 50, 50
-  by default; clamped to 4 to 10 times the ADC rate within 20 to 50).
-- `interface MeterState { func; conf; range: number | null; autoRange: boolean | null; rate; nullOn: boolean | null; nullValue: number | null; trigMode; logging: boolean | null; errors: string[]; settingsKey; t }`
-  (`settingsKey` = `func|range|rate`; `autoRange`, `nullOn`, `nullValue` are known for DC V only).
+- `HMC8012_POLICY`, `adcPeriodMs(rate): number` (nominal 200, 100, 97; the period itself is learnt, R1's meters 200.47
+  at SLOW), `meterPollHz(rate, wanted?): number` (40, 50, 50 by default; clamped to 4 to 10 times the ADC rate within
+  20 to 50).
+- X1: `DISPLAY_MS` (95.24: `FETC?` shows the latest conversion as of the display's last tick), `SHOW_LAG_MS` (105, the
+  longest time from a conversion to `FETC?` showing it at SLOW and MED), `showLagMs(rate)` (FAST 10), `LOG_STATE_MS`
+  (2000), `BUSY_WINDOW_MS` (5000), `FROZEN_MS` (3000), `FROZEN_READINGS` (15), `QUIET_WINDOW` (50), `QUIET_SHARE`
+  (0.25); their reasons are in the code and notes-X1.md.
+- `interface MeterState { func; conf; range: number | null; autoRange: boolean | null; rate; nullOn: boolean | null; nullValue: number | null; trigMode; logging: boolean | null; held: boolean; errors: string[]; settingsKey; t }`
+  (`settingsKey` = `func|range|rate`; `autoRange`, `nullOn`, `nullValue` are known for DC V only; `logging` is the
+  meter's own log, read again every `LOG_STATE_MS` while polling (D58); `held`: the reading froze as HOLD leaves it).
 - `interface MeterReading { t; value; text; kept: 'changed' | 'timeout'; conv }`: `value` is `NaN` for over range
   (≥ 9.9E+37 or ≥ 1.24 × range) and for a reply that is no number; `text` is the reply as sent.
-- `type MeterEvent = { kind: 'state'; t; state; previous: MeterState | null; changed: string[] } | { kind: 'gap'; t; open: boolean; reason: 'panel' | 'fault' | 'stop' } | { kind: 'errors'; t; errors } | { kind: 'fault'; t; code; message; fatal: boolean }`
+- `type MeterEvent = { kind: 'state'; t; state; previous: MeterState | null; changed: string[] } | { kind: 'gap'; t; open: boolean; reason: 'panel' | 'fault' | 'stop' | 'hold' } | { kind: 'busy'; t; command; cause; message } | { kind: 'errors'; t; errors } | { kind: 'fault'; t; code; message; fatal: boolean }`
+  (`changed` may hold `logging` and `held`; `busy`: a query not answered in time within `BUSY_WINDOW_MS` of the meter's
+  own logging starting or stopping, which is not a fault).
 - `class Hmc8012`: `new Hmc8012(session, { clock, onReading(reading), onEvent?(event), pollHz?, refreshMs? (10000), timeoutMs? (300) })`;
   `readState(): Promise<MeterState>`, `start(): Promise<MeterState>` (state, then polling),
   `pause(): Promise<void>` (D41: stop polling, `SYST:LOC`, gap), `resume(): Promise<MeterState>`,
   `stop(): Promise<void>` (stop polling, `SYST:LOC`), `setPollHz(hz | undefined)`, `state`, `polling`,
-  `stats { polls, kept, changed, timeouts, relocks, faults, periodMs, pollHz }`.
+  `stats { polls, kept, changed, timeouts, relocks, faults, busy, frozen, periodMs, pollHz }` (`timeouts`: held rows;
+  `busy`: explained timeouts; `frozen`: readings not kept while held; `periodMs`: the learnt period).
+- The tracker (X1): a change bounds its conversion between the previous poll's send less the lag and the reply's
+  arrival; a held value counts once a poll was sent the lag after the latest time the next conversion can have come;
+  the bounds widen by the period's uncertainty (0.5 % at SLOW and MED, 1.5 % at FAST) until the period is learnt from
+  the bounds over at least 100 conversions (the count of kept readings since the anchor). On a moving input the held
+  rows of a run wait until it ends; the same reply for `FROZEN_MS` is HOLD (no rows, gap `hold`, `held`). A `FETC?`
+  timeout is followed by `DATA:LOG:STAT?`; within `BUSY_WINDOW_MS` of a change of the meter's own logging it is `busy`,
+  not a fault.
 - After a fatal fault (three timeouts in a row, or the link gone) polling has stopped; the owner makes a new
   connection and a new driver. A state event with a new `settingsKey` means a new file (D40).
 
 ### `drivers/hmc8042.ts`
 
 - `HMC8042_POLICY`, `HMC8042_PROBE_POLICY` (with the probe's forms), `CHANNEL_READ_PROBES: readonly string[]`.
-- `interface SupplyChannel { setV; setI; armed: boolean; cond: number; mode: 'off' | 'CV' | 'CC' | '?'; ovp; opp; fuse }`
+- `interface SupplyChannel { setV; setI; armed: boolean; cond: number; mode: 'off' | 'CV' | 'CC' | '?'; modeInferred: boolean; ovp; opp; fuse }`
+- `modeOf(channel, live, volts, amps): void` (X1, F5): sets `mode` and `modeInferred`; CV or CC from `cond`, else (a
+  live output whose register says neither, 029979945 in R1) CC when the current is within 0.2 mA or 1 % of the limit,
+  CV otherwise, marked inferred; `?` only with no readback. The state read asks `MEAS:VOLT?` and `MEAS:CURR?` of an
+  armed channel whose `cond` says neither.
 - `interface SupplyState { selected: number; master: boolean; channels: [SupplyChannel, SupplyChannel]; errors: string[]; anyLive: boolean; t }`
 - `interface SupplyReading { t; v: [number | null, number | null]; i: [number | null, number | null]; text: [U1, I1, U2, I2 as sent or null]; anyLive: boolean }`
   `anyLive` false: every output is off (no data row is due). A channel's values are `null` while it is off and
   until it has been seen live for `staleMs`.
 - `type SupplyEvent`: `state`, `set { channel, what: 'V' | 'I', from, to }`, `master { from, to }`,
-  `live { anyLive }`, `armed { channel, from, to }`, `mode { channel, from, to }`,
+  `live { anyLive }`, `armed { channel, from, to }`, `mode { channel, from, to, inferred }`,
   `trip { channel, what: 'OVP' | 'OPP' | 'fuse', on }`, `selection { from, to }`, `gap { open, reason }`,
   `errors`, `compound { on }`, `probe { command, reply: string | null, errors }`, `fault { code, message, fatal }`; all with `t`.
 - `class Hmc8042`: `new Hmc8042(session, { clock, onReading, onEvent?, pollHz? (1; 1 to 2), slowEvery? (5), staleMs? (700), compound? (true), timeoutMs? (500), probeChannelRead? (false) })`;
@@ -149,13 +170,15 @@ with `scripts/harness/bench/compare/` (its README). Facts about the instruments:
 
 ### `sim/hmc8012.ts`, `sim/hmc8042.ts`
 
-- `class SimHmc8012 implements SimDevice`: `new SimHmc8012(clock, { serial?, rate?, input?: (tMs) => volts, periodMs?: { SLOW?, MED?, FAST? }, phaseMs? })`;
-  fields `func, range, auto, rate, nullOn, nullValue, trig, logging, remote, streaming, errors, input`;
-  `set({...})` (a change at the panel), `powerCycle()`, `startStream()`, `stopStream()`, `advance(t)`, `latest()`;
+- `class SimHmc8012 implements SimDevice`: `new SimHmc8012(clock, { serial?, rate?, input?: (tMs) => volts, periodMs?: { SLOW?, MED?, FAST? }, phaseMs?, displayMs? (SIM_DISPLAY_MS 95.24; 0: at once), displayJitterMs?, displayPhaseMs?, logBusyMs? })`;
+  fields `func, range, auto, rate, nullOn, nullValue, trig, logging, hold, remote, streaming, errors, input`;
+  `set({...})` (a change at the panel; logging and hold do not restart the conversions; a change of logging makes it
+  answer nothing for `logBusyMs`), `shown(t)` (what `FETC?` answers: the latest conversion as of the display's last
+  tick at SLOW and MED, the held reading under HOLD), `powerCycle()`, `startStream()`, `stopStream()`, `advance(t)`, `latest()`;
   `convT: number[]`, `convText: string[]` (every reading `FETC?` could show, the truth for tests), `log: string[]`
   (every line received). `sci(v, digits)` formats as the instruments do.
 - `class SimHmc8042 implements SimDevice`: `new SimHmc8042(clock, { serial?, staleMs? })`; `selected`, `master`,
-  `remote`, `channels: [{ setV, setI, armed, load, ovp, opp, fuse }, …]`, `errors`, `log`, `channelReads`;
+  `remote`, `reportsMode` (false: `COND?` gives neither CV nor CC, as 029979945 in R1), `channels: [{ setV, setI, armed, load, ovp, opp, fuse }, …]`, `errors`, `log`, `channelReads`;
   `setMaster(on)`, `trip(channel, 'ovp' | 'opp' | 'fuse')`, `powerCycle()`.
 
 ## Logging (`lib/bench/log/`, step E2)
@@ -227,13 +250,15 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 
 ### `events.ts`
 
-- `KINDS` (every kind of line; `present` and `auto-start` since G1), `type EventKind`, `SESSION` (`'session'`),
+- `KINDS` (every kind of line; `present` and `auto-start` since G1, `busy` since X1), `type EventKind`, `SESSION` (`'session'`),
   `meterStateText(state)`, `supplyStateText(state)`, `PENDING_MAX` (20 000).
 - `class EventLog`: `new EventLog(store, { clock, pair: () => ClockPair, everyMs? (3 600 000), head?: (t) => void })`;
   `file`, `lines`, `pending`; `start()`, `stop(flush?)`, `line(t, source, kind: EventKind, details)`, `note(text, t?)`,
   `clockPair()`, `connect(t, instrument: Instrument, label)`, `present(t, instrument, label, status, logging)`,
   `disconnect(t, source, info: CloseInfo, frozen?)`,
-  `meter(source, e: MeterEvent)`, `supply(source, e: SupplyEvent)` (the logs call these two).
+  `meter(source, e: MeterEvent)`, `supply(source, e: SupplyEvent)` (the logs call these two; a meter state event that
+  changes only `held` writes no line, its `gap`/`resume reason=hold` lines say it; `busy` lines; `modeInferred=yes` in a
+  supply's state and `inferred=yes` in its mode line when told from the readback).
 
 ### `instrumentLog.ts`
 

@@ -1,7 +1,12 @@
 // A simulated HMC8012 (firmware 01.207) built from the replies measured on the owner's meters
 // (docs/bench/notes-B1a-R0.md §1). Its ADC runs free: `FETC?` repeats the same reading between conversions. Every
-// conversion visible to `FETC?` is kept in `convT`/`convText` (the truth a driver test compares with), and every
-// line received in `log` (so a test can show that nothing forbidden was sent).
+// conversion is kept in `convT`/`convText` (the truth a driver test compares with), and every line received in
+// `log` (so a test can show that nothing forbidden was sent).
+//
+// As on the real meters (notes-X1.md), `FETC?` does not show a conversion at once at SLOW and MED: the remote value
+// follows the display, which takes the latest conversion every 95.24 ms, so a reading is seen 0 to 95 ms after it
+// was made and the changes come 2 or 3 display ticks apart at SLOW. At FAST the period given is the display's own.
+// HOLD at the panel (`hold`) freezes the display and `FETC?` alike; the conversions go on.
 
 import type { Clock } from '../clock';
 import type { SimDevice } from '../transport/sim';
@@ -15,7 +20,20 @@ export interface SimMeterOptions {
   periodMs?: { SLOW?: number; MED?: number; FAST?: number };
   /** The first conversion comes this long after the meter is made. Default 0. */
   phaseMs?: number;
+  /** At SLOW and MED, `FETC?` shows the latest conversion as of the display's last tick, one every this many ms.
+   * Default `SIM_DISPLAY_MS` (95.24, measured); 0 shows every conversion at once. */
+  displayMs?: number;
+  /** Each display tick comes up to this many ms early or late (the same for a tick every time it is asked). Default 0. */
+  displayJitterMs?: number;
+  /** The first display tick comes this long after the meter is made. Default 37. */
+  displayPhaseMs?: number;
+  /** After the meter's own logging starts or stops, it answers nothing for this long (the real meters missed a
+   * `FETC?` then, R1). Default 0. */
+  logBusyMs?: number;
 }
+
+/** The display's tick on the owner's meters: change times of `FETC?` fit a lattice of 95.19–95.28 ms (notes-X1.md). */
+export const SIM_DISPLAY_MS = 95.24;
 
 /** `d.dddE±dd` with `digits` after the point, as the Hameg instruments print numbers. */
 export function sci(v: number, digits: number): string {
@@ -26,6 +44,14 @@ export function sci(v: number, digits: number): string {
 }
 
 const NO_RANGE = new Set(['CONT', 'DIOD', 'SENS']);
+
+/** A number in [0, 1) for each integer, the same on every engine. */
+function unit(n: number): number {
+  let z = (n | 0) + 0x7f4a7c15;
+  z = Math.imul(z ^ (z >>> 16), 0x85ebca6b);
+  z = Math.imul(z ^ (z >>> 13), 0xc2b2ae35);
+  return ((z ^ (z >>> 16)) >>> 0) / 4294967296;
+}
 const CONF_NAME: Record<string, string> = { FREQ: 'FREQ:VOLT', SENS: 'TEMP' };
 
 export class SimHmc8012 implements SimDevice {
@@ -43,6 +69,8 @@ export class SimHmc8012 implements SimDevice {
   nullValue = 0;
   trig = 'AUTO';
   logging = false;
+  /** HOLD pressed at the panel: the display and `FETC?` keep the reading on show. */
+  hold = false;
   fileName = '"/USB_FRONT/B0008.CSV"';
   /** The front panel is locked ("Remote"). */
   remote = false;
@@ -50,8 +78,14 @@ export class SimHmc8012 implements SimDevice {
   input: (t: number) => number;
 
   private readonly periods: { SLOW: number; MED: number; FAST: number };
+  private readonly displayMs: number;
+  private readonly jitterMs: number;
+  private readonly displayAt: number;
+  private readonly logBusyMs: number;
   private nextConv: number;
   private cancelStream: (() => void) | null = null;
+  private heldText = '';
+  private busyUntil = -Infinity;
 
   constructor(
     private readonly clock: Clock,
@@ -62,17 +96,59 @@ export class SimHmc8012 implements SimDevice {
     this.input = options.input ?? (() => 0);
     this.periods = { SLOW: 200, MED: 100, FAST: 97, ...options.periodMs };
     this.nextConv = clock.now() + (options.phaseMs ?? 0);
+    this.displayMs = options.displayMs ?? SIM_DISPLAY_MS;
+    this.jitterMs = options.displayJitterMs ?? 0;
+    this.displayAt = clock.now() + (options.displayPhaseMs ?? 37);
+    this.logBusyMs = options.logBusyMs ?? 0;
   }
 
   get periodMs(): number {
     return this.rate === 'SLOW' ? this.periods.SLOW : this.rate === 'MED' ? this.periods.MED : this.periods.FAST;
   }
 
-  /** A change at the front panel. The conversions start again from now. */
-  set(change: { func?: string; range?: number; auto?: boolean; rate?: string; nullOn?: boolean; nullValue?: number; trig?: string; logging?: boolean }): void {
-    this.advance(this.clock.now());
+  /** A change at the front panel. A change of the measurement starts the conversions again from now; the meter's own
+   * logging and HOLD do not. */
+  set(change: { func?: string; range?: number; auto?: boolean; rate?: string; nullOn?: boolean; nullValue?: number; trig?: string; logging?: boolean; hold?: boolean }): void {
+    const now = this.clock.now();
+    this.advance(now);
+    if (change.hold === true && !this.hold) this.heldText = this.shown(now);
+    if (change.logging !== undefined && change.logging !== this.logging && this.logBusyMs > 0) this.busyUntil = now + this.logBusyMs;
     Object.assign(this, change);
-    this.nextConv = this.clock.now() + this.periodMs;
+    for (const key of Object.keys(change)) {
+      if (key !== 'logging' && key !== 'hold') {
+        this.nextConv = now + this.periodMs;
+        break;
+      }
+    }
+  }
+
+  /** What `FETC?` answers at `t`: the latest conversion as of the display's last tick (at once at FAST or with no
+   * display), or the held reading. */
+  shown(t: number): string {
+    this.advance(t);
+    if (this.hold) return this.heldText;
+    const n = this.convT.length;
+    if (n === 0) return '0.00000000E+00';
+    const D = this.displayMs;
+    if (D <= 0 || this.rate === 'FAST') return this.latest();
+    // The last tick at or before t (a tick moved by its jitter stays between its neighbours: jitter < D / 2).
+    let j = Math.floor((t - this.displayAt) / D) + 1;
+    while (this.tick(j) > t) j--;
+    const tick = this.tick(j);
+    let lo = 0;
+    let hi = n;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (this.convT[mid] <= tick) lo = mid + 1;
+      else hi = mid;
+    }
+    // Before its first tick the display shows the first conversion (the meter was on before the simulation began).
+    return this.convText[lo === 0 ? 0 : lo - 1];
+  }
+
+  private tick(j: number): number {
+    const J = this.jitterMs;
+    return this.displayAt + j * this.displayMs + (J > 0 ? J * (2 * unit(j) - 1) : 0);
   }
 
   /** Off and on again: DC V, auto range on, null off and 0, SLOW, AUTO, local, the error queue empty, no stream. */
@@ -87,6 +163,7 @@ export class SimHmc8012 implements SimDevice {
     this.trig = 'AUTO';
     this.remote = false;
     this.logging = false;
+    this.hold = false;
     this.errors.length = 0;
     this.nextConv = this.clock.now() + this.periodMs;
   }
@@ -134,6 +211,11 @@ export class SimHmc8012 implements SimDevice {
 
   command(line: string, t: number): string | null {
     this.log.push(line);
+    if (t < this.busyUntil) {
+      // Busy with its own log: the query is lost, and the next one finds it interrupted.
+      if (this.errors[this.errors.length - 1] !== '-410,"Query INTERRUPTED"') this.errors.push('-410,"Query INTERRUPTED"');
+      return null;
+    }
     this.remote = true;
     const out: string[] = [];
     for (const raw of line.split(';')) {
@@ -165,8 +247,7 @@ export class SimHmc8012 implements SimDevice {
       case '*STB?':
         return this.errors.length > 0 ? '4' : '0';
       case 'FETC?':
-        this.advance(t);
-        return this.latest();
+        return this.shown(t);
       case 'FUNC?':
         return `"${this.func}"`;
       case 'CONF?':
@@ -218,8 +299,7 @@ export class SimHmc8012 implements SimDevice {
         this.stopStream();
         return null;
       case 'READ?':
-        this.advance(t);
-        return this.latest();
+        return this.shown(t);
       default:
         return this.fail('-113,"Undefined header"');
     }

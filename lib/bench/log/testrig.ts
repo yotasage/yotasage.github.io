@@ -140,7 +140,7 @@ export const kindsOf = (text: string, source?: string): string[] => eventLines(t
 
 export const STATE: MeterState = {
   func: 'VOLT', conf: 'VOLT,4.0000000E+01', range: 40, autoRange: false, rate: 'SLOW', nullOn: true, nullValue: 3.93e-4, trigMode: 'AUTO',
-  logging: false, errors: [], settingsKey: 'VOLT|40|SLOW', t: 0,
+  logging: false, held: false, errors: [], settingsKey: 'VOLT|40|SLOW', t: 0,
 };
 export const reading = (t: number, text: string): MeterReading => ({ t, value: Number(text) >= 9.9e37 ? Number.NaN : Number(text), text, kept: 'changed', conv: t });
 export const TEXTS = ['-5.77011919E+00', '-5.76960134E+00', '-5.76999999E+00', '-5.77000001E+00', '4.00000000E-06', '-3.06651900E+00', '1.23456789E+01'];

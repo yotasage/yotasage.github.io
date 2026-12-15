@@ -33,6 +33,11 @@ test('the events file: every kind of line, a clock pair at the start and every h
   meter.event({ kind: 'gap', t: now(), open: true, reason: 'panel' });
   meter.event({ kind: 'gap', t: now(), open: false, reason: 'panel' });
   meter.event({ kind: 'errors', t: now(), errors: ['-410,"Query INTERRUPTED"', '-420,"Query UNTERMINATED"'] });
+  meter.event({ kind: 'busy', t: now(), command: 'FETC?', cause: 'logging started', message: 'The instrument did not answer "FETC?" within 300 ms.' });
+  // HOLD at the panel: its gap and resume lines say it; the state event that carries `held` writes no line of its own.
+  meter.event({ kind: 'gap', t: now(), open: true, reason: 'hold' });
+  meter.event({ kind: 'state', t: now(), state: { ...STATE, rate: 'MED', settingsKey: 'VOLT|40|MED', held: true }, previous: { ...STATE, rate: 'MED', settingsKey: 'VOLT|40|MED' }, changed: ['held'] });
+  meter.event({ kind: 'gap', t: now(), open: false, reason: 'hold' });
   meter.event({ kind: 'fault', t: now(), code: 'timeout', message: 'FETC? was not\tanswered\nin 300 ms', fatal: true });
   meter.event({ kind: 'gap', t: now(), open: true, reason: 'fault' });
   ev.disconnect(now(), M, { lost: true, message: 'The device has been lost.' }, false);
@@ -40,8 +45,10 @@ test('the events file: every kind of line, a clock pair at the start and every h
   meter.powerCycled(now());
   feed(meter, now(), 5, 100);
   await b.idle();
-  const ch = { setV: 6, setI: 0.5, armed: true, cond: 1, mode: 'CV' as const, ovp: false, opp: false, fuse: false };
+  const ch = { setV: 6, setI: 0.5, armed: true, cond: 1, mode: 'CV' as const, modeInferred: false, ovp: false, opp: false, fuse: false };
   const sState: SupplyState = { selected: 1, master: true, channels: [ch, { ...ch, setV: 0.7, armed: false, cond: 0, mode: 'off' }], errors: [], anyLive: true, t: now() };
+  // F5: a live channel whose register says neither CV nor CC, its mode told from the readback.
+  const inferred: SupplyState = { ...sState, channels: [{ ...ch, cond: 0, modeInferred: true }, sState.channels[1]] };
   supply.event({ kind: 'state', t: now(), state: sState });
   supply.reading({ t: now(), v: [null, null], i: [null, null], text: [null, null, null, null], anyLive: false });
   await b.clock.advance(1000);
@@ -52,7 +59,9 @@ test('the events file: every kind of line, a clock pair at the start and every h
   supply.event({ kind: 'master', t: now(), from: true, to: false });
   supply.event({ kind: 'live', t: now(), anyLive: false });
   supply.event({ kind: 'armed', t: now(), channel: 2, from: false, to: true });
-  supply.event({ kind: 'mode', t: now(), channel: 1, from: 'CV', to: 'CC' });
+  supply.event({ kind: 'mode', t: now(), channel: 1, from: 'CV', to: 'CC', inferred: false });
+  supply.event({ kind: 'mode', t: now(), channel: 1, from: '?', to: 'CV', inferred: true });
+  supply.event({ kind: 'state', t: now(), state: inferred });
   supply.event({ kind: 'trip', t: now(), channel: 1, what: 'OVP', on: true });
   supply.event({ kind: 'selection', t: now(), from: 1, to: 2 });
   supply.event({ kind: 'compound', t: now(), on: false });
@@ -100,6 +109,10 @@ test('the events file: every kind of line, a clock pair at the start and every h
   has(`\t${M}\tpanel-pause\treadings paused for the front panel`);
   has(`\t${M}\tpanel-resume\treadings go on`);
   has(`\t${M}\terror\t-420,"Query UNTERMINATED"`);
+  has(`\t${M}\tbusy\tcommand=FETC?; cause=logging started; message=The instrument did not answer "FETC?" within 300 ms.`);
+  has(`\t${M}\tgap\treason=hold`);
+  has(`\t${M}\tresume\treason=hold`);
+  assert.ok(!text.includes('changed=held'), 'no settings line for HOLD alone');
   has(`\t${M}\tfault\tcode=timeout; fatal=yes; message=FETC? was not answered in 300 ms`);
   has(`\t${M}\tgap\treason=fault`);
   has(`\t${M}\tdisconnect\tlost=yes; frozen=no; message=The device has been lost.`);
@@ -112,6 +125,8 @@ test('the events file: every kind of line, a clock pair at the start and every h
   has(`\t${S}\tmaster\tfrom=on; to=off`);
   has(`\t${S}\tarmed\tchannel=2; from=off; to=on`);
   has(`\t${S}\tmode\tchannel=1; from=CV; to=CC`);
+  has(`\t${S}\tmode\tchannel=1; from=?; to=CV; inferred=yes`);
+  assert.ok(text.includes(`\t${S}\tstate\tselected=1; master=on; anyLive=on; ch1.setV=6; ch1.setI=0.5; ch1.armed=on; ch1.mode=CV; ch1.modeInferred=yes; ch1.cond=0; ch1.ovp=off;`), 'an inferred mode says so');
   has(`\t${S}\ttrip\tchannel=1; what=OVP; tripped=yes`);
   has(`\t${S}\tselection\tfrom=1; to=2`);
   has(`\t${S}\tcompound\tcombined=off`);
