@@ -676,6 +676,9 @@ export class BenchCore {
         i.file = null;
       }
     }
+    // The last log stopped: the events file is closed too, so it can be downloaded with the data files without a
+    // reload. The next thing worth a line (a start, a note, Connect all) opens a new one.
+    if (!on && !this.logging) (this.events as EventLog).stop();
     this.touch();
   }
 

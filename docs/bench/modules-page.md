@@ -25,3 +25,8 @@ writes and no render. After every render `LiveWriter.collect` finds the elements
 
 Test ids: `bench-note`, `bench-connect`, `bench-sim`, `bench-panel` (`data-status`, `data-logging`), `bench-session`,
 `bench-was-hidden`, `bench-files`, `bench-busy`.
+
+## Browser check (step V1)
+
+`scripts/harness/bench/ui/` (`check.mjs`, `cdp.mjs`, `files.mjs`, README): the page on the simulated bench in the
+installed Edge over the DevTools protocol, nothing installed; results in [notes-V1.md](notes-V1.md).

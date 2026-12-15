@@ -60,7 +60,7 @@ Every command has `req: number` and is answered by one `{ type: 'done'; req; ok:
 | `connect` | | Arms every source, opens every granted port that is not bound or frozen, identifies, binds by serial. From then on lost instruments are looked for again. The entry point for connect-on-load (B1b). |
 | `simulate` | `on` | Adds the simulated bench and connects it, or disconnects and removes it. Touches no real port. |
 | `disconnect` | `key?` | Selection back and `SYST:LOC`, closes the link, closes its file. Without `key`: all, and nothing is looked for again. |
-| `log` | `on`, `keys?` | Starts or stops logging for those instruments, or all (D25). A stop closes the file; a start after it opens the next `<n>`. |
+| `log` | `on`, `keys?` | Starts or stops logging for those instruments, or all (D25). A stop closes the file; a start after it opens the next `<n>`. When the last log stops the events file is closed too (downloadable at once); the next line-worthy command opens a new one. |
 | `panel` | `key`, `pause` | D41: pause polling and send `SYST:LOC`, or read the state again and go on. Logging stays wanted. |
 | `note` | `text` | A `note` line in the events file. |
 | `download` | `session`, `id` | The file as a Blob (file-backed, not copied): waits for `released` (D49); refused while the file is open. |

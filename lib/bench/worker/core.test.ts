@@ -165,12 +165,17 @@ test('connect all: four instruments by serial, logging into four files and an ev
   assert.deepEqual(count(ev.map((f) => f[2]), 'connect'), 4);
   assert.deepEqual(count(ev.map((f) => f[2]), 'file'), 4);
   assert.deepEqual(count(ev.map((f) => f[2]), 'file-closed'), 4);
+  // The last log stopped: the events file is closed with it and downloads at once; a note opens the next one.
+  assert.deepEqual(r.files('events').map((f) => f.state), ['ready']);
+  const evGot = await r.run(r.client.download(r.files('events')[0].session, r.files('events')[0].id));
+  assert.match(await evGot.blob.text(), /\tstop\tlines=\d+\n$/);
   await r.run(r.client.note('ramp 2 from here'));
-  assert.deepEqual(r.events().filter((f) => f[2] === 'note').map((f) => f[3]), ['ramp 2 from here']);
+  assert.deepEqual(r.files('events').map((f) => f.state), ['ready', 'writing']);
+  assert.deepEqual(eventLines(r.text(r.files('events')[1])).filter((f) => f[2] === 'note').map((f) => f[3]), ['ramp 2 from here']);
   // A file can be deleted once released, and only then.
   await r.run(r.client.remove(data[3].session, data[3].id));
   assert.equal(r.files('data').length, 3);
-  await assert.rejects(r.run(r.client.remove(r.files('events')[0].session, r.files('events')[0].id)), /still being written/);
+  await assert.rejects(r.run(r.client.remove(r.files('events')[1].session, r.files('events')[1].id)), /still being written/);
   // Logging again after a stop: a new file with the next number (D40).
   await r.run(r.client.startLog([M1]));
   await r.clock.advance(2000);

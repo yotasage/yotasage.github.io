@@ -74,10 +74,10 @@ export function fmtValue(v: number): string {
   return v.toFixed(digits < 0 ? 0 : digits > 9 ? 9 : digits);
 }
 
-/** A range or set value: as short as it can be said. */
+/** A range or set value: as short as it can be said (0.0005, not 5.000e-4; below a millionth JavaScript's own 5e-9). */
 export function fmtShort(v: number): string {
   const a = Math.abs(v);
-  if (a !== 0 && (a < 1e-3 || a >= 1e9)) return v.toExponential(3);
+  if (a >= 1e9) return v.toExponential(3);
   return String(Number(v.toPrecision(7)));
 }
 
