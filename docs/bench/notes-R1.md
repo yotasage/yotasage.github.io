@@ -39,6 +39,10 @@ run's minute-by-minute log `run-log.md`. They are not in the repo.
 
 ## The comparison (compare.mjs): FAIL, and why
 
+*Corrected by [notes-X3.md](notes-X3.md):* the meters' own logs hold the same conversions as `FETC?`, offset by a
+constant (B 0.083 mV, A 39.177 mV); their row stamps run 2 360 ppm slow against the PC, which the constant alignment
+below missed, hence the 94 equal rows. The bar is D56's all the same.
+
 `compare.mjs` failed for both meters with "not aligned", also with `--window 900`. Looked at by hand:
 
 - **The tool's own files are right.** Per second, tool A + tool B = −6.064 V at every step (P + N constant), and three

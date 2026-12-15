@@ -72,11 +72,19 @@ node scripts/harness/bench/compare/compare.mjs "<folder>\HMC8012_<serial>_<n>.CS
 node scripts/harness/bench/compare/compare.mjs --pair "<folder>\HMC8012_<serial A>_<n>.CSV" "<folder>\HMC8012_<serial B>_<n>.CSV"
 ```
 
-D34's bar: `PASS` (same number of rows and the same values to 6 decimals over at least 10 minutes). Paste the whole
-output into the run's notes. A bench file that was split (a pulled cable goes on in the same file; a power cycle or a
-changed setting starts `_<n+1>`) is compared file by file. The pulled cable and the front-panel pause are expected as
-"missed" rows at their times; a FAIL from those alone is said as such, and the 10 quiet minutes are judged by a run
-of the comparison on a copy of the logs cut to that span, or by the missed rows' times all lying in the last minutes.
+D56's bar (the DAC running a staircase, as in R1): over at least 10 minutes outside the bench file's gaps, the same
+rows a second as the meter's own log (counts within 2 + 2 per gap, the share of rows equal to the one before at most
+1.5 points above the meter's) and every step's level within 0.1 mV of the meter's log's once a constant offset is
+taken out; `--pair`, A + B within 2 mV at every step, a code's sum repeating within 1 mV and drifting at most 0.3 mV.
+Verdicts: `PASS`; `PASS-OFFSET` when the meter's own log is offset from the bench's by more than 0.1 mV at every step
+(R1's meter A: 39.177 mV; the display decides which file is right); `FAIL`; `NO-STEPS` when no staircase is found.
+The clocks are aligned from the steps' edges (the meter's own log stamps its rows 2 360 ppm slow), so no window needs
+setting. Paste the output with `--list 0` into the run's notes (it then lists none of the owner's rows). A bench file
+that was split (a pulled cable goes on in the same file; a power cycle or a changed setting starts `_<n+1>`) is
+compared file by file. The pulled cable and the front-panel pause are gaps in the bench file: their rows are left out
+of the count and listed with their times. R1's results under this bar are in [notes-X3.md](notes-X3.md): rows FAIL
+on both meters (5.52 rows a second against 4.99, the doubling X1 fixes), levels PASS for B and PASS-OFFSET for A,
+A + B PASS.
 
 ## To write down
 
@@ -93,8 +101,8 @@ of the comparison on a copy of the logs cut to that span, or by the missed rows'
 | Did `SYST:LOC` give the keys back (each instrument) | |
 | Each supply's selected channel before and after | |
 | Supply master switched at the panel: the events file's `master` line and time | |
-| compare.mjs per meter: verdict, rows, missed, extra, last digit, offset, drift, jitter p95 and max | |
-| compare.mjs `--pair`: median, p95, max | |
+| compare.mjs per meter: verdict, rows (bench, meter, equal share), level offset and max, clock offset and drift | |
+| compare.mjs `--pair`: verdict, A + B, repeat max, drift; row times median, p95, max | |
 | The events file: clock pair lines, connect, state, the note, the pause, the loss | |
 | Anything the page said that was wrong or unclear | |
 
