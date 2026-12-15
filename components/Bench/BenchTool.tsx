@@ -1,6 +1,7 @@
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { REQUEST_FILTERS } from '../../lib/bench/transport/webserial';
+import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, SETTINGS_KEY, showsBack, stopAfterMs } from '../../lib/bench/view/settings';
 import { type BenchClient, type BenchSupport, benchSupport } from '../../lib/bench/worker/client';
 import { errorText, type Snapshot } from '../../lib/bench/worker/protocol';
 import { openBenchClient } from '../../lib/bench/worker/spawn';
@@ -13,14 +14,13 @@ import FilesList from './FilesList';
 import InstrumentPanel from './InstrumentPanel';
 import { fmtDuration, LiveBus } from './live';
 import SessionBar from './SessionBar';
+import SettingsPanel from './SettingsPanel';
 
 /** The page's own locks (D38): one for the tool's life (a second tab waits: two workers must not share the ports),
  * one while any log runs (Edge freezes a hidden tab after 900 s unless the *page* holds a lock). Neither starts with
  * `serial-journal:`, the prefix the store reads to find live sessions. */
 const TAB_LOCK = 'bench-page';
 const LOG_LOCK = 'bench-page-logging';
-/** From this long on, what would end a run asks first (Confirm.tsx): a stray click must not put a gap in a run of hours. */
-const LONG_RUN_MS = 10 * 60 * 1000;
 const STARTABLE = new Set(['starting', 'connected', 'paused', 'lost', 'notAnswering']);
 const PORT_SHOWN = new Set(['opening', 'identifying', 'streaming', 'silent', 'unknown', 'duplicate', 'failed', 'frozen']);
 
@@ -47,6 +47,28 @@ export default function BenchTool() {
   const [otherTab, setOtherTab] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [hiddenMs, setHiddenMs] = useState(0);
+  // The view settings (lib/bench/view/settings.ts): read after mount (the export's HTML has the defaults), kept in
+  // one versioned localStorage key, applied at once.
+  const [settings, setSettings] = useState<BenchSettings>(DEFAULT_SETTINGS);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  useEffect(() => {
+    try {
+      setSettings(parseSettings(window.localStorage.getItem(SETTINGS_KEY)));
+    } catch {
+      // No storage (private mode): the defaults hold for this visit.
+    }
+  }, []);
+  const update = useCallback((change: (s: BenchSettings) => BenchSettings): void => {
+    setSettings((s) => {
+      const next = change(s);
+      try {
+        window.localStorage.setItem(SETTINGS_KEY, serializeSettings(next));
+      } catch {
+        // Kept for this visit only.
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     const sup = benchSupport();
@@ -176,10 +198,14 @@ export default function BenchTool() {
   }, [logging, router.events]);
 
   const sinceRef = useRef(0);
+  // From this long on, what would end a run asks first (Confirm.tsx): a stray click must not put a gap in a run
+  // of hours. The visitor's setting: on or off, and the minutes (10 unless changed).
+  const stopMs = useRef(0);
+  stopMs.current = stopAfterMs(settings);
   const guard = useCallback((): string | null => {
     if (sinceRef.current <= 0) return null;
     const ms = Date.now() - sinceRef.current;
-    return ms >= LONG_RUN_MS ? fmtDuration(ms) : null;
+    return ms >= stopMs.current ? fmtDuration(ms) : null;
   }, []);
 
   const run = useCallback((action: () => Promise<unknown>): void => {
@@ -215,6 +241,7 @@ export default function BenchTool() {
   const anyLinked = instruments.some((i) => STARTABLE.has(i.status));
   const since = snap !== null && snap.logSince !== null ? snap.logSince : 0;
   sinceRef.current = logging ? since : 0;
+  const allBack = instruments.length > 0 && instruments.every((i) => showsBack(settings, i.key));
   let eventsBytes = 0;
   if (snap !== null) for (const f of snap.files) if (f.current && f.kind === 'events') eventsBytes += f.size;
 
@@ -275,8 +302,17 @@ export default function BenchTool() {
               no={t('bench.guard.no')}
               onYes={() => client !== null && snap !== null && run(() => client.simulate(!snap.simulated))}
             />
+            <span className={styles.actionsEnd}>
+              <button type="button" className={styles.btn} data-act="all-faces" disabled={instruments.length === 0} onClick={() => update((s) => setBacks(s, instruments.map((i) => i.key), !allBack))}>
+                {t(allBack ? 'bench.view.allFront' : 'bench.view.allDetails')}
+              </button>
+              <button type="button" className={styles.btn} data-act="settings" aria-expanded={settingsOpen} aria-controls="bench-settings" onClick={() => setSettingsOpen((o) => !o)}>
+                {t('bench.view.settings')}
+              </button>
+            </span>
           </div>
         </div>
+        {settingsOpen && <SettingsPanel settings={settings} update={update} models={instruments.map((i) => i.model)} onClose={() => setSettingsOpen(false)} />}
         {snap !== null && snap.simulated && <p className={styles.simNote}><span className={styles.simBadge}>{t('bench.sim.badge')}</span> {t('bench.connect.simNote')}</p>}
         {ready && instruments.length === 0 && <p className={styles.hint}>{t('bench.connect.empty')}</p>}
         {ports.length > 0 && (
@@ -297,7 +333,7 @@ export default function BenchTool() {
 
       {client !== null && instruments.length > 0 && (
         <div className={styles.panels}>
-          {instruments.map((inst) => <InstrumentPanel key={inst.key} inst={inst} busy={snap !== null ? snap.busy : []} guard={guard} bus={bus} client={client} run={run} />)}
+          {instruments.map((inst) => <InstrumentPanel key={inst.key} inst={inst} busy={snap !== null ? snap.busy : []} guard={guard} bus={bus} client={client} run={run} settings={settings} update={update} />)}
         </div>
       )}
 

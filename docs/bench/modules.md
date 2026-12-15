@@ -8,6 +8,7 @@ clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`.
 [modules-worker.md](modules-worker.md)** (step E3: `lib/bench/worker/`, `transport/webserial.ts`, `sim/bench.ts`).
 **The page** (step P1: `pages/instruments/main.tsx`, `components/Bench/`, `styles/Bench.module.css`, the words in
 `lib/ui/i18n/bench.ts`) is in [modules-page.md](modules-page.md); for visitors: [howto.md](howto.md).
+**The page's view settings and number formats** (step U2: `lib/bench/view/`) are at the end of this file.
 Step notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (logging), [notes-E3.md](notes-E3.md)
 (worker), [notes-G1.md](notes-G1.md) (gaps before the real run). The real run: [real-run.md](real-run.md), compared
 with `scripts/harness/bench/compare/` (its README). Facts about the instruments:
@@ -248,3 +249,51 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 - A file is opened by its first row. A new file starts at the next row after `stop`, `powerCycled`, a new
   `settingsKey`, more than `maxGapMs` since the row before, or a changed UTC offset; a new object (a reload)
   starts one too, with the next `<n>`.
+
+## View (`lib/bench/view/`, step U2)
+
+Framework-free, for the page only: nothing here reaches the worker, an instrument or a log file. Unit tests beside
+each file (`format.test.ts`: tables of expectations written by hand; `settings.test.ts`).
+
+### `format.ts`
+
+How a number is written on the page. `Units = 'si' | 'base'`.
+
+- `unitOf(func)`: the unit of a meter function (`VOLT` V, `CURR` A, `RES`/`FRES`/`CONT` Ω, `DIOD` V, `FREQ` Hz,
+  `CAP` F, `SENS`/`TEMP` °C; '' unknown).
+- `prefixFor(a, unit)`: the prefix exponent (a multiple of 3) for a magnitude, inside the unit's span (V down to n and
+  never k, A down to p and never k, Ω and Hz m to G, F down to p; °C and no unit: none). Thresholds are literals
+  (no `Math.pow`, which differs in the last bit on CI's V8). `prefixOf(e)`, `magnitude(x)` (floor of log10, right at
+  powers of ten), `shiftPoint(text, e)` (an unsigned decimal text with the point moved: same digits).
+- `ReadingFormat(unit, range, units)`: a meter's large reading; made once per (unit, range, setting), then
+  `format(v)` is a `toFixed` and slices. `.unit` (with prefix; changes only without a range), `.width` (characters,
+  for the box's `min-width`). With prefixes and a range: the prefix is the range's (400 mV range → mV, 40 V → V,
+  4 kΩ → kΩ) and the text is the base-unit text (`toFixed(7 − magnitude(range))`) with the point moved. Without a
+  range (CONT, DIOD, temperature; the page also passes none for FREQ, whose range is its voltage input's): the prefix
+  follows the value and is kept while the value said in it is within 0.95 to 1050; seven significant digits. In base
+  units it is `fmtReading` / `readingWidth` as before U2. Sign: `-` or a no-break space.
+- `FixedFormat(unit, decimals, units)`: a value sent with fixed decimals (a supply's `6.000E+00`), with its unit:
+  `6.000 V`, `10.7 mA`. Prefix by value with the same hysteresis, never one that needs more decimals than were sent;
+  remembers its last input (a supply repeats itself); a text that is no number passes through.
+- `fmtQuantity(v, unit, units)`: a setting said short (`400 mV` / `0.4 V`).
+- `fmtValue`, `fmtReading`, `readingWidth`, `rangeDecimals`, `fmtShort`: moved here from `components/Bench/live.ts`
+  (which re-exports them), unchanged.
+
+### `settings.ts`
+
+The visitor's view settings: one `localStorage` key `bench.settings` (`SETTINGS_KEY`), `{ v: 1, tool, levels, backs,
+stopAsk, stopMinutes }`.
+
+- A *view setting* (`ViewSettings`: `units`, `pins`) goes through levels: `tool` (every field set), then `levels`
+  by scope: `m:<model>` (`modelScope`), `i:<model>:<serial>` (`instrumentScope`); a level without the field takes
+  the one above's. `chainOf(model, key)` is the one place an instrument's scopes are listed (an instrument class
+  would be one more entry there).
+- **Adding a view setting** (the next step's card look): a field in `ViewSettings`, its default in `VIEW_DEFAULTS`,
+  its reader in `READ`. Nothing else in this file changes.
+- `resolve(s, name, chain)` → `{ value, from }` (`from`: the scope that said it, or `TOOL`); `inherited(s, name,
+  chain, scope)` (what that scope would take from above); `isSet`; `setView(s, scope | TOOL, name, value |
+  undefined)` (undefined: back to inherit; an empty level is removed); `togglePin(list, id)`.
+- Not levelled: `backs` (keys of the instruments whose card shows its back; `showsBack`, `setBacks`), and the stop
+  question (`stopAsk`, `stopMinutes`; `setStop`, `stopAfterMs` → ms or `Infinity`).
+- `parseSettings(text)`: never throws; no text, bad JSON or another `v` gives `DEFAULT_SETTINGS`, a field of the
+  wrong kind its default. `serializeSettings`. `KNOWN_MODELS` (the models that always have a line in the panel).

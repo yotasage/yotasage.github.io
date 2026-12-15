@@ -587,13 +587,6 @@
   color: var(--ds-ink-3);
 }
 
-.underChannels {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 12px;
-}
 
 .channels {
   display: grid;
@@ -637,11 +630,6 @@
   color: var(--ds-ink);
 }
 
-.channelSet {
-  font-size: 0.78rem;
-  color: var(--ds-ink-2);
-  overflow-wrap: anywhere;
-}
 
 .trip {
   color: var(--ds-bad);
@@ -677,42 +665,11 @@
   overflow-wrap: anywhere;
 }
 
-.strip[data-kind='health'] > div[title] dt {
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-  cursor: help;
-}
 
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  gap: 6px 12px;
-  margin: 0;
-}
 
-.facts > div {
-  min-width: 0;
-}
 
-.wideFact {
-  grid-column: 1 / -1;
-}
 
-.facts dt {
-  font-size: 0.74rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--ds-ink-2);
-}
 
-.facts dd {
-  margin: 0;
-  min-height: 1.3em;
-  font-family: var(--ds-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.88rem;
-  overflow-wrap: anywhere;
-}
 
 .errors {
   padding: 8px 10px;
@@ -922,4 +879,357 @@
   .pill {
     margin-left: 0;
   }
+}
+
+/* Step U2: a card's two faces, pins, the settings panel */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.headEnd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.flip,
+.btnSmall,
+.trouble {
+  min-height: 30px;
+  padding: 3px 11px;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-ctrl);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.flip[aria-expanded='true'] {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
+}
+
+.flip:hover,
+.btnSmall:hover,
+.trouble:hover {
+  background: var(--ds-well);
+}
+
+.flip:focus-visible,
+.btnSmall:focus-visible,
+.trouble:focus-visible,
+.pin:focus-visible,
+.unpin:focus-visible,
+.select:focus-visible,
+.minutes:focus-visible,
+.check input:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+/* Missed answers, faults, lost connections: a quiet count on the front that leads to the back. */
+.trouble {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  border-color: var(--ds-warn);
+  background: var(--ds-warn-soft);
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.panel[data-trouble][data-face='front'] .trouble {
+  display: inline-flex;
+}
+
+.troubleMark {
+  width: 11px;
+  height: 10px;
+  background: var(--ds-warn);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+/* Both faces in one place: the back is no shorter than the front it covers, so the card does not shrink when it
+   turns; the hidden back takes no room and no work. */
+.faces {
+  display: grid;
+  min-width: 0;
+}
+
+.face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  animation: benchFace 140ms ease-out;
+}
+
+.panel[data-face='front'] .face[data-face='back'] {
+  display: none;
+}
+
+.panel[data-face='back'] .face[data-face='front'] {
+  visibility: hidden;
+  animation: none;
+}
+
+@keyframes benchFace {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face {
+    animation: none;
+  }
+}
+
+.fileLine {
+  color: var(--ds-ink-2);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.fileLine .fileName,
+.fileLine [data-live] {
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pinned items: one quiet row under the settings. */
+.pins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pins li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 1px 2px 1px 8px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-sm);
+  font-size: 0.78rem;
+  color: var(--ds-ink-2);
+}
+
+.pins b {
+  min-width: 2ch;
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--ds-ink);
+  overflow-wrap: anywhere;
+}
+
+.unpin,
+.pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ds-radius-sm);
+  background: none;
+  color: var(--ds-ink-3);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.unpin {
+  align-self: center;
+}
+
+.unpin:hover,
+.pin:hover {
+  background: var(--ds-well);
+  color: var(--ds-ink);
+}
+
+.pin svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+.pin[aria-pressed='true'] {
+  color: var(--ds-accent);
+}
+
+.pin[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+/* The back: every item on a line of its own (pin, label, value), in as many columns as fit. */
+.items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0 18px;
+  margin: 0;
+}
+
+.items > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 26px;
+  border-bottom: 1px solid var(--ds-border);
+}
+
+.items > div[data-wide] {
+  grid-column: 1 / -1;
+}
+
+.items dt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.78rem;
+  color: var(--ds-ink-2);
+}
+
+.items > div[title] dt > span {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.items dd {
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86rem;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.backNote {
+  color: var(--ds-ink-2);
+  font-size: 0.8rem;
+}
+
+.own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 0.84rem;
+}
+
+.own b {
+  font-weight: 600;
+}
+
+.select,
+.minutes {
+  min-height: 30px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-ctrl);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  font: inherit;
+  font-size: 0.86rem;
+}
+
+.minutes {
+  width: 6.5em;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-ctrl);
+  background: var(--ds-well);
+}
+
+.settingsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.settingsHead h3:focus {
+  outline: none;
+}
+
+.settingsRows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+
+.setRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  font-size: 0.86rem;
+}
+
+.setRow b {
+  font-weight: 600;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.check input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ds-accent);
+}
+
+@media (max-width: 759px) {
+  .flip,
+  .btnSmall,
+  .trouble,
+  .select,
+  .minutes {
+    min-height: 42px;
+  }
+
+  .pin,
+  .unpin {
+    width: 34px;
+    height: 34px;
+  }
+
 }

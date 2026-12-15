@@ -67,55 +67,7 @@ export class LiveWriter {
   }
 }
 
-const UNITS: Readonly<Record<string, string>> = {
-  VOLT: 'V', 'VOLT:AC': 'V', CURR: 'A', 'CURR:AC': 'A', RES: 'Ω', FRES: 'Ω', CONT: 'Ω', DIOD: 'V', FREQ: 'Hz',
-  CAP: 'F', TEMP: '°C',
-};
-
-/** The unit of a meter function (`FUNC?` without quotes); '' where it is not known. */
-export function unitOf(func: string): string {
-  return UNITS[func.toUpperCase()] ?? '';
-}
-
-/** A reading with seven significant digits, plain where that reads well. */
-export function fmtValue(v: number): string {
-  if (v === 0) return '0.000000';
-  const a = Math.abs(v);
-  if (a < 1e-3 || a >= 1e9) return v.toExponential(6);
-  const digits = 6 - Math.floor(Math.log10(a));
-  return v.toFixed(digits < 0 ? 0 : digits > 9 ? 9 : digits);
-}
-
-/** Decimals that show a meter's range to eight digits (40 V: 6), so the decimal point stands still within a range. */
-export function rangeDecimals(range: number): number {
-  const d = 7 - Math.floor(Math.log10(range));
-  return d < 0 ? 0 : d > 9 ? 9 : d;
-}
-
-/**
- * The live reading: a fixed number of decimals where the range is known (else seven significant digits), and a
- * place for the sign that a positive value fills with a no-break space, so the digits do not move when it changes.
- */
-export function fmtReading(v: number, range: number | null): string {
-  const a = Math.abs(v);
-  const body = range !== null && range > 0 && Number.isFinite(range) && a < range * 100 ? a.toFixed(rangeDecimals(range)) : fmtValue(a);
-  return (v < 0 ? '-' : '\u00a0') + body;
-}
-
-/** How many characters `fmtReading` needs in a range: sign, whole digits, point, decimals. */
-export function readingWidth(range: number | null): number {
-  if (range === null || !(range > 0) || !Number.isFinite(range)) return 10;
-  const whole = Math.max(1, Math.floor(Math.log10(range)) + 1);
-  const d = rangeDecimals(range);
-  return 1 + whole + (d > 0 ? 1 + d : 0);
-}
-
-/** A range or set value: as short as it can be said (0.0005, not 5.000e-4; below a millionth JavaScript's own 5e-9). */
-export function fmtShort(v: number): string {
-  const a = Math.abs(v);
-  if (a >= 1e9) return v.toExponential(3);
-  return String(Number(v.toPrecision(7)));
-}
+export { fmtQuantity, fmtReading, fmtShort, fmtValue, rangeDecimals, readingWidth, unitOf } from '../../lib/bench/view/format';
 
 export function fmtBytes(n: number): string {
   if (!(n >= 0)) return '–';

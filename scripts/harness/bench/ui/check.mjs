@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, sleep, until } from './cdp.mjs';
 import { checkMeterFile, checkSupplyFile, largestGap } from './files.mjs';
+import { stopSettingChecks, viewChecks } from './check-view.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -47,9 +48,10 @@ const READ_PANELS = `${PANELS}.map((p) => ({
   stale: p.hasAttribute('data-stale'),
   age: p.querySelector('[data-live="age"]') ? p.querySelector('[data-live="age"]').textContent : '',
   statusText: p.querySelector('[role="status"]').textContent,
-  live: Object.fromEntries([...p.querySelectorAll('[data-live]')].map((e) => [e.dataset.live, e.textContent])),
+  face: p.dataset.face,
+  live: [...p.querySelectorAll('[data-live]')].reduce((o, e) => { const n = e.dataset.live; const k = n.replace(/^[pb]:/, ''); if (!(k in o) || n.startsWith('b:') === (p.dataset.face === 'back')) o[k] = e.textContent; return o; }, {}),
   rateKind: p.querySelector('[data-rate]').dataset.rate,
-  rateLabel: p.querySelector('[data-rate] dt').textContent,
+  rateLabel: p.querySelector('[data-rate] dt').textContent.trim(),
   buttons: [...p.querySelectorAll('button')].map((b) => b.textContent + (b.disabled ? ' (off)' : '')),
   text: p.innerText,
 }))`;
@@ -99,7 +101,7 @@ async function boot(page) {
   const t0 = Date.now();
   await until('four panels with a live value', 10000, async () => {
     const p = await page.eval(READ_PANELS);
-    return p.length === 4 && p.every((x) => x.status === 'connected') && p.slice(0, 2).every((x) => /\d/.test(x.live.value ?? '')) && /\d/.test(p[2].live.u1 ?? '');
+    return p.length === 4 && p.every((x) => x.status === 'connected') && p.slice(0, 3).every((x, i) => /\d/.test((x.face === 'back' ? x.live.latency : i < 2 ? x.live.value : x.live.u1) ?? ''));
   });
   return Date.now() - t0;
 }
@@ -135,6 +137,9 @@ async function main() {
   const sorted = [...order].sort();
   check('a2 identity and order', panels.every((p) => /^HMC80(12|42)$/.test(p.model) && p.serial !== '') && order.join() === sorted.join() && panels[0].model === 'HMC8012' && panels[3].model === 'HMC8042',
     `panels: ${order.join(', ')} (meters first, each kind by serial)`);
+  // ---- v. step U2: faces, pins, units (leaves rows and rate pinned on every front: the checks below read them) ------
+  await viewChecks(page, check, boot);
+  panels = await page.eval(READ_PANELS);
   const v0 = panels.slice(0, 2).map((p) => p.live.value);
   await sleep(1500);
   panels = await page.eval(READ_PANELS);
@@ -156,10 +161,10 @@ async function main() {
   check('b2 supply rate', rate[2] >= 0.9 && rate[2] <= 2, `supply 1 ${rate[2].toFixed(2)} rows/s (panel says ${panels[2].live.rate}); expected 0.9 to 2`);
   check('b3 supply with master off', count(panels[3].live.rows) === 0 && /No live output yet/.test(panels[3].text) && panels[3].live.u1 === 'off',
     `supply 2: ${panels[3].live.rows} rows, "No live output yet" ${/No live output yet/.test(panels[3].text) ? 'shown' : 'missing'}, channel 1 shows "${panels[3].live.u1}"`);
-  const plain = /^-?\d+\.\d{3,4} [VA]$/;
+  const plain = /^-?\d+(\.\d{1,4})? m?[VA]$/;
   const sv = [panels[2].live.u1, panels[2].live.i1, panels[2].live.u2, panels[2].live.i2].filter((x) => x !== '' && x !== 'off');
-  const sets = panels[2].text.split('\n').filter((l) => /^Set /.test(l));
-  check('b4 supply values plain', sv.length >= 2 && sv.every((x) => plain.test(x)) && sets.length === 2 && !sets.some((l) => /\de[-+]?\d/i.test(l)), `supply 1 shows ${sv.join(', ')}; set values "${sets.join('", "')}"`);
+  const sets = await page.eval(`[1, 2].map((n) => ${PANELS}[2].querySelector('[data-item="set' + n + '"] dd').textContent)`);
+  check('b4 supply values plain', sv.length >= 2 && sv.every((x) => plain.test(x)) && sv.includes('6.000 V') && sv.includes('10.7 mA') && sets.length === 2 && sets[0] === '6 V · 500 mA' && !sets.some((l) => /\de[-+]?\d/i.test(l)), `supply 1 shows ${sv.join(', ')}; set values on its back "${sets.join('", "')}"`);
   let files = await page.eval(READ_FILES);
   check('b5 files being written', files.length === 4 && files.every((f) => f.state === 'writing' && f.buttons.every((b) => b.endsWith('(off)'))),
     `${files.length} files (three with data and the events file; the supply without a live output has none), states ${[...new Set(files.map((f) => f.state))].join('/')}, Download and Delete off while written`);
@@ -226,13 +231,17 @@ async function main() {
   await page.key('Escape', 'Escape', 27);
   await sleep(300);
   const guardKept = await page.eval(`({ q: ${SESSION}.querySelector('[role="group"]') !== null, focus: document.activeElement.textContent, logging: ${PANELS}.filter((p) => p.dataset.logging !== undefined).length })`);
-  await page.eval(`Date.now = window.__now; 1`);
-  check('u3 a long run asks before Stop all', /^Logging for 0:1\d:\d\d\. Stop it\? \/ Yes, stop \/ Keep logging$/.test(guardAsk.q) && guardAsk.focus === 'Keep logging' && !guardKept.q && guardKept.focus === 'Stop all' && guardKept.logging === 4,
-    `with the page's clock 11 minutes on, Stop all asks "${guardAsk.q}" with "${guardAsk.focus}" focused; after Escape ${guardKept.logging} instruments still log and the focus is on "${guardKept.focus}" (a run under 10 minutes stops at once: c1)`);
+  await stopSettingChecks(page, check);
+  check('u3 a long run asks before Stop all', /^Logging has run for 0:1\d:\d\d\. Stop logging on every instrument\? The files so far are kept\. \/ Stop logging \/ Keep logging$/.test(guardAsk.q) && guardAsk.focus === 'Keep logging' && !guardKept.q && guardKept.focus === 'Stop all' && guardKept.logging === 4,
+    `with the page's clock 11 minutes on, Stop all asks "${guardAsk.q}" with "${guardAsk.focus}" focused; after Escape ${guardKept.logging} instruments still log and the focus is on "${guardKept.focus}" (the setting's 10 minutes; u4 and u5 change it)`);
 
   // ---- c. Stop all, the files ------------------------------------------------------------------------------------
   await page.click(button(SESSION, 'Stop all'));
   const tStop = Date.now();
+  await sleep(50);
+  const noAsk = await page.eval(`${SESSION}.querySelector('[role="group"]') === null`);
+  await page.eval(`Date.now = window.__now; 1`);
+  check('u5 under the setting\'s minutes Stop all stops at once', noAsk, `with the setting at 30 minutes and the page's clock 11 minutes on, Stop all ${noAsk ? 'asks nothing' : 'asks'} (c1 sees the files finished)`);
   await until('every file finished', 3000, async () => (await page.eval(READ_FILES)).every((f) => f.state === 'ready'), 50).catch(() => {});
   const stopMs = Date.now() - tStop;
   files = await page.eval(READ_FILES);
@@ -468,12 +477,19 @@ async function main() {
   await page2.click(LANGUAGE);
   await until('Norwegian words', 5000, () => page2.eval(`${SESSION}.innerText.includes('Start alle')`)).catch(() => {});
   await sleep(300);
-  const nb = await page2.eval(`[${SESSION}, ...${PANELS}, document.querySelector('[data-testid="bench-files"]'), document.querySelector('[data-testid="bench-connect"]')].map((e) => e.innerText).join('\\n')`);
+  const nbRead = `[${SESSION}, ...${PANELS}, document.querySelector('[data-testid="bench-files"]'), document.querySelector('[data-testid="bench-connect"]')].map((e) => e.innerText).join('\\n')`;
+  let nb = await page2.eval(nbRead);
+  await page2.click(`document.querySelector('[data-act="all-faces"]')`);
+  await page2.click(`document.querySelector('[data-act="settings"]')`);
+  await sleep(400);
+  nb += '\n' + (await page2.eval(nbRead));
+  await page2.click(`document.querySelector('[data-act="settings"]')`);
+  await page2.click(`document.querySelector('[data-act="all-faces"]')`);
   const english = ['Start all', 'Stop all', 'Not logging', 'Rows a second', 'Readings a second', 'Last reading', 'Connected', 'Give the front panel back', 'Disconnect', 'Master output',
     'Note for the events file', 'Add note', 'Written this session', 'Nothing is being logged', 'Function', 'Range', 'Serial', 'Simulated', 'Channel', 'not armed', 'Connection lost', 'Size', 'Held',
-    'Missed', 'Faults', 'Rows', 'rows', 'Download', 'Delete', 'recovered', 'finished', 'Files', 'Instruments', 'Add instrument', 'Connect all', 'off', 'ago', 'DC voltage', 'auto range'];
+    'Missed', 'Faults', 'Rows', 'rows', 'Download', 'Delete', 'recovered', 'finished', 'Files', 'Instruments', 'Add instrument', 'Connect all', 'off', 'ago', 'DC voltage', 'auto range', 'Details', 'Back to reading', 'Settings', 'Units', 'Pinned', 'Firmware', 'Null value', 'minutes', 'Close'];
   const left = english.filter((w) => new RegExp(`(^|[^A-Za-zÆØÅæøå])${w}($|[^A-Za-zÆØÅæøå])`).test(nb));
-  const norwegian = ['Start alle', 'Stopp alle', 'Tilkoblet', 'Avlesninger i sekundet', 'Logger ikke', 'Hovedutgang', 'Notat til hendelsesfilen', 'Last ned', 'Simulert', 'Koble til alle'];
+  const norwegian = ['Start alle', 'Stopp alle', 'Tilkoblet', 'Avlesninger i sekundet', 'Logger ikke', 'Hovedutgang', 'Notat til hendelsesfilen', 'Last ned', 'Simulert', 'Koble til alle', 'Detaljer', 'Tilbake til målingen', 'Innstillinger', 'SI-prefikser', 'Festet på forsiden', 'Spør før en logg stoppes'];
   const missing = norwegian.filter((w) => !nb.includes(w));
   check('k1 Norwegian', left.length === 0 && missing.length === 0, `of ${english.length} English labels ${left.length} are left${left.length ? ` (${left.join(', ')})` : ''}; of ${norwegian.length} Norwegian ones ${missing.length} are missing${missing.length ? ` (${missing.join(', ')})` : ''}`);
   await page2.click(LANGUAGE);
@@ -557,9 +573,9 @@ async function main() {
 }
 
 const limit = setTimeout(() => {
-  console.log('FAIL  the whole run took more than 4 minutes');
+  console.log('FAIL  the whole run took more than 6 minutes');
   void finish(1);
-}, 240000);
+}, 360000);
 
 async function finish(code) {
   clearTimeout(limit);

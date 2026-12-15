@@ -1,11 +1,14 @@
-import React, { memo, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { memo, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
+import { FixedFormat, fmtQuantity, ReadingFormat, type Units, unitOf } from '../../lib/bench/view/format';
+import { type BenchSettings, chainOf, inherited, instrumentScope, isSet, modelScope, resolve, setBacks, setView, showsBack, togglePin, TOOL } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { BusyView, InstrumentView } from '../../lib/bench/worker/protocol';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import Busy from './Busy';
 import Confirm from './Confirm';
-import { fmtBytes, fmtCount, fmtDuration, fmtReading, fmtShort, type LiveBus, LiveWriter, readingWidth, unitOf } from './live';
+import { ageOf, type Item, type ItemCtx, itemsFor, pinnedItems, troubleCount } from './items';
+import { fmtCount, type LiveBus, LiveWriter } from './live';
 
 interface Props {
   inst: InstrumentView;
@@ -15,157 +18,59 @@ interface Props {
   bus: LiveBus;
   client: BenchClient;
   run: (action: () => Promise<unknown>) => void;
+  settings: BenchSettings;
+  update: (change: (s: BenchSettings) => BenchSettings) => void;
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-/** A supply's value as sent (`6.000E+00`), said plainly; the text itself where it is no number. */
-const asSent = (text: string, digits: number): string => {
-  const v = Number(text);
-  return Number.isFinite(v) ? v.toFixed(digits) : text;
-};
 const LIVE_STATES = new Set(['starting', 'connected', 'paused', 'lost', 'notAnswering']);
-/** A reading older than this is shown as not updating (a supply is asked once or twice a second). */
-const STALE_MS = 5000;
+const PIN_PATH = 'M10.2 1.6 14.4 5.8 13 6.4 10.6 8.8 10.9 12 9.8 13.1 6.4 9.7 2.6 13.9 2 14 2.1 13.4 6.3 9.6 2.9 6.2 4 5.1 7.2 5.4 9.6 3z';
+const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
-/**
- * One instrument (D7): identity, whether it logs (a pill with a mark and words), lifecycle in plain words, the live
- * reading in large with a steady decimal point and its age (dimmed and "not updating" once it is old or the
- * instrument is not read), its settings as read (never set: D8), logging numbers and its own buttons. Rendered again only when a snapshot arrives (the structure changed); the
- * numbers that move are written through `LiveWriter` into the empty `data-live` elements.
- */
-function InstrumentPanel({ inst, busy, guard, bus, client, run }: Props) {
-  const { t } = useI18n();
-  const root = useRef<HTMLElement | null>(null);
-  const writer = useRef<LiveWriter | null>(null);
-  if (writer.current === null) writer.current = new LiveWriter();
-  const paint = useRef<() => void>(() => {});
+/** The front of a card, by the card's look. The next step's alternative faces (cards that resemble the
+ * instruments' own screens) are components with these props, chosen per card through the view settings; today
+ * there is the one below. Whatever a face renders as `data-live` elements named in `paint` is kept up to date. */
+export interface FrontFaceProps {
+  inst: InstrumentView;
+  units: Units;
+  /** The meter's reading format (unit and width); null for a supply. */
+  reading: ReadingFormat | null;
+  pins: readonly Item[];
+  ctx: ItemCtx;
+  onUnpin: (id: string) => void;
+}
 
+function StandardFront({ inst, units, reading, pins, ctx, onUnpin }: FrontFaceProps) {
+  const t = ctx.t;
   const meter = inst.meter;
   const supply = inst.supply;
-  const key = inst.key;
-  const live = LIVE_STATES.has(inst.status);
-  const read = inst.status === 'connected' || inst.status === 'starting';
-
-  paint.current = () => {
-    const w = writer.current as LiveWriter;
-    const l = bus.live.get(key);
-    if (l === undefined) {
-      w.set('value', '–');
-      w.set('age', t('bench.panel.noReading'));
-      w.flag('data-stale', false);
-      return;
-    }
-    if (meter !== null) {
-      w.set('value', l.t === 0 ? '–' : l.value !== null && Number.isFinite(l.value) ? fmtReading(l.value as number, meter.range) : t('bench.panel.overRange'));
-    } else if (supply !== null) {
-      const c = l.channels;
-      for (let n = 0; n < 2; n++) {
-        const ch = supply.channels[n];
-        const on = ch.armed && supply.master;
-        const u = c === null ? null : c[n * 2];
-        const i = c === null ? null : c[n * 2 + 1];
-        w.set(n === 0 ? 'u1' : 'u2', u === null ? (on ? t('bench.supply.settling') : t('bench.panel.off')) : `${asSent(u, 3)} V`);
-        w.set(n === 0 ? 'i1' : 'i2', i === null ? '' : `${asSent(i, 4)} A`);
-      }
-    }
-    if (l.t === 0) {
-      w.set('age', t('bench.panel.noReading'));
-      w.flag('data-stale', false);
-    } else {
-      // Whole seconds only: the line changes when there is something to see, not ten times a second.
-      const ms = Math.max(0, Date.now() - l.t);
-      const ago = ms < 2000 ? t('bench.panel.fresh') : ms < 100000 ? t('bench.panel.ago', { s: Math.floor(ms / 1000) }) : t('bench.panel.agoTime', { time: fmtDuration(ms) });
-      const stale = !read || ms > STALE_MS;
-      w.set('age', stale ? `${ago} · ${t('bench.panel.notLive')}` : ago);
-      w.flag('data-stale', stale);
-    }
-    w.set('rows', fmtCount(l.rows));
-    w.set('rate', (inst.logging ? l.rowsPerSecond : l.perSecond).toFixed(1));
-    w.set('size', fmtBytes(l.bytes));
-    w.set('perHour', fmtBytes(inst.logging && l.bytesPerHour > 0 ? l.bytesPerHour : inst.estimateBytesPerHour));
-    w.set('held', fmtCount(l.held));
-    w.set('missed', fmtCount(l.timeouts));
-    w.set('faults', fmtCount(l.faults));
-    w.set('latency', `${l.latencyMs.toFixed(1)} ms`);
-    w.set('latencyMax', t('bench.log.latencyMax', { ms: l.latencyMaxMs.toFixed(1) }));
-  };
-
-  useIsoLayoutEffect(() => {
-    (writer.current as LiveWriter).collect(root.current);
-    paint.current();
-  });
-  useEffect(() => bus.listen(() => paint.current()), [bus]);
-
-  const mine = busy.filter((b) => b.key === key);
-  const errors = meter !== null ? meter.errors : supply !== null ? supply.errors : [];
-  const funcKey = meter !== null ? `bench.func.${meter.func.toUpperCase()}` : '';
-  const funcName = meter !== null ? t(funcKey) : '';
-  const unit = meter !== null ? unitOf(meter.func) : '';
-  const canLog = !inst.logging && inst.loggable;
-  const pill = !inst.logging ? 'off' : !read || (supply !== null && !supply.anyLive) ? 'hold' : 'on';
-  const pillText = !inst.logging ? 'bench.log.off' : !read ? 'bench.log.onPaused' : supply !== null && !supply.anyLive ? 'bench.log.onIdle' : 'bench.log.on';
-  const guardMine = (): string | null => (inst.logging ? guard() : null);
   const ageLine = (
     <p className={styles.age}>
       <span>{t('bench.log.last')}</span> <b data-live="age" />
     </p>
   );
-
+  const funcKey = meter !== null ? `bench.func.${meter.func.toUpperCase()}` : '';
+  const funcName = meter !== null ? t(funcKey) : '';
+  const unit = meter !== null ? unitOf(meter.func) : '';
   return (
-    <article className={styles.panel} data-status={inst.status} data-logging={inst.logging ? '' : undefined} ref={root} aria-label={`${inst.model} ${inst.serial}`} data-testid="bench-panel">
-      <header className={styles.panelHead}>
-        <h3 className={styles.panelTitle}>{inst.model}</h3>
-        <span className={styles.ident}>
-          {t('bench.panel.serial')} <b>{inst.serial}</b>
-          {inst.firmware !== '' && <> · {t('bench.panel.firmware')} {inst.firmware}</>}
-        </span>
-        {inst.simulated && <span className={styles.simBadge}>{t('bench.sim.badge')}</span>}
-        <span className={styles.pill} data-state={pill}>
-          <span className={styles.mark} aria-hidden="true" />
-          {t(pillText)}
-        </span>
-      </header>
-
-      <p className={styles.status} role="status">
-        <span className={styles.dot} aria-hidden="true" />
-        <span>
-          {t(`bench.status.${inst.status}`)}
-          {inst.message !== '' && <span className={styles.statusMessage}> ({inst.message})</span>}
-        </span>
-      </p>
-      {mine.map((b) => <Busy key={b.id} busy={b} />)}
-
-      {meter !== null && (
+    <>
+      {meter !== null && reading !== null && (
         <>
           <div className={styles.reading}>
             <p className={styles.readingMain}>
-              <span data-live="value" className={styles.value} style={{ minWidth: `${readingWidth(meter.range)}ch` }} />
-              <span className={styles.unit}>{unit}</span>
+              <span data-live="value" className={styles.value} style={{ minWidth: `${reading.width}ch` }} />
+              <span className={styles.unit} data-live="unit" />
             </p>
             {ageLine}
           </div>
-          <dl className={styles.strip}>
+          <dl className={styles.strip} data-kind="settings">
             <div><dt>{t('bench.panel.function')}</dt><dd>{funcName === funcKey ? meter.func : funcName}</dd></div>
-            <div>
-              <dt>{t('bench.panel.range')}</dt>
-              <dd>
-                {meter.range !== null ? `${fmtShort(meter.range)} ${unit}` : '–'}
-                {meter.autoRange !== null && `, ${t(meter.autoRange ? 'bench.panel.auto' : 'bench.panel.fixed')}`}
-              </dd>
-            </div>
+            <div><dt>{t('bench.panel.range')}</dt><dd>{meter.range !== null ? fmtQuantity(meter.range, unit, units) : '–'}</dd></div>
             <div><dt>{t('bench.panel.rate')}</dt><dd>{meter.rate}</dd></div>
-            <div>
-              <dt>{t('bench.panel.null')}</dt>
-              <dd>
-                {meter.nullOn === null ? '–' : t(meter.nullOn ? 'bench.panel.on' : 'bench.panel.off')}
-                {meter.nullOn === true && meter.nullValue !== null && `, ${fmtShort(meter.nullValue)} ${unit}`}
-              </dd>
-            </div>
+            <div><dt>{t('bench.panel.null')}</dt><dd>{meter.nullOn === null ? '–' : t(meter.nullOn ? 'bench.panel.on' : 'bench.panel.off')}</dd></div>
           </dl>
-          {meter.logging === true && <p className={styles.hint}>{t('bench.panel.ownLog')}</p>}
         </>
       )}
-
       {supply !== null && (
         <>
           <div className={styles.channels}>
@@ -179,10 +84,6 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run }: Props) {
                   </span>
                   <span className={styles.value} data-live={n === 0 ? 'u1' : 'u2'} />
                   <span className={styles.value2} data-live={n === 0 ? 'i1' : 'i2'} />
-                  <span className={styles.channelSet}>
-                    {t('bench.supply.set')} {ch.setV !== null ? `${fmtShort(ch.setV)} V` : '–'} · {ch.setI !== null ? `${fmtShort(ch.setI)} A` : '–'}
-                    {' · '}{t(ch.armed ? 'bench.supply.armed' : 'bench.supply.notArmed')}
-                  </span>
                   {(ch.ovp || ch.opp || ch.fuse) && (
                     <span className={styles.trip}>
                       {[ch.ovp && t('bench.supply.ovp'), ch.opp && t('bench.supply.opp'), ch.fuse && t('bench.supply.fuse')].filter(Boolean).join(', ')}
@@ -192,33 +93,254 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run }: Props) {
               );
             })}
           </div>
-          <div className={styles.underChannels}>
-            <dl className={styles.strip}>
-              <div><dt>{t('bench.supply.master')}</dt><dd>{t(supply.master ? 'bench.panel.on' : 'bench.panel.off')}</dd></div>
-            </dl>
-            {ageLine}
-          </div>
-          {!supply.anyLive && <p className={styles.hint}>{t('bench.supply.noLive')}</p>}
+          {ageLine}
         </>
       )}
+      <p className={styles.fileLine} data-testid="bench-file-line">
+        {inst.file !== null ? (
+          <>
+            <span className={styles.fileName}>{inst.file}</span> · <span data-live="frows" />
+          </>
+        ) : t('bench.view.noFile')}
+      </p>
+      {pins.length > 0 && (
+        <ul className={styles.pins} aria-label={t('bench.view.pinned')} data-testid="bench-pins">
+          {pins.map((item) => {
+            const name = item.label(ctx);
+            return (
+              <li key={item.id} data-pin={item.id} title={item.help !== undefined ? t(item.help) : undefined}>
+                <span>{name}</span>
+                {item.live ? <b data-live={`p:${item.id}`} /> : <b>{item.text(ctx)}</b>}
+                <button type="button" className={styles.unpin} aria-label={t('bench.view.unpin', { name })} title={t('bench.view.unpin', { name })} onClick={() => onUnpin(item.id)}>
+                  <span aria-hidden="true">×</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+}
 
-      <dl className={styles.facts} aria-label={t('bench.log.title')}>
-        <div className={styles.wideFact}>
-          <dt>{t('bench.log.file')}</dt>
-          <dd className={styles.fileName}>{inst.file !== null ? inst.file : '–'}</dd>
+/**
+ * One instrument (D7) as a card with two faces (step U2). Always there: who it is, whether it logs (a pill with a
+ * mark and words), its state in plain words, what needs attention, and its buttons. The front has the reading in
+ * large with its age, the settings that say what the number means, the file with its rows, and the pinned items;
+ * the back has every item of `items.ts` with a pin each, and this instrument's own view settings. "Details" in the
+ * head turns the card. Rendered again only when a snapshot or a setting arrives; the numbers that move are written
+ * through `LiveWriter` into the empty `data-live` elements, and only those of the face that shows.
+ */
+function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update }: Props) {
+  const { t } = useI18n();
+  const root = useRef<HTMLElement | null>(null);
+  const flip = useRef<HTMLButtonElement | null>(null);
+  const writer = useRef<LiveWriter | null>(null);
+  if (writer.current === null) writer.current = new LiveWriter();
+  const paint = useRef<() => void>(() => {});
+  const backId = useId();
+
+  const meter = inst.meter;
+  const supply = inst.supply;
+  const key = inst.key;
+  const live = LIVE_STATES.has(inst.status);
+  const read = inst.status === 'connected' || inst.status === 'starting';
+
+  const chain = useMemo(() => chainOf(inst.model, key), [inst.model, key]);
+  const scope = instrumentScope(key);
+  const units = resolve(settings, 'units', chain).value;
+  const pinIds = resolve(settings, 'pins', chain);
+  const back = showsBack(settings, key);
+  const items = itemsFor(inst);
+  const pins = useMemo(() => pinnedItems(pinIds.value, inst), [pinIds.value, inst]);
+  const unit = meter !== null ? unitOf(meter.func) : '';
+  // A frequency's range is that of its voltage input, not of the number shown.
+  const range = meter !== null && meter.func !== 'FREQ' ? meter.range : null;
+  const reading = useMemo(() => (meter !== null ? new ReadingFormat(unit, range, units) : null), [meter !== null, unit, range, units]);
+  const fixed = useMemo(() => [new FixedFormat('V', 3, units), new FixedFormat('A', 4, units), new FixedFormat('V', 3, units), new FixedFormat('A', 4, units)], [units]);
+  const ctx = useRef<ItemCtx>({ inst, l: undefined, t, units, read });
+  const c = ctx.current;
+  c.inst = inst;
+  c.t = t;
+  c.units = units;
+  c.read = read;
+  c.l = bus.live.get(key);
+  const stale = useRef({ stale: false });
+  const rowsText = useRef<{ n: number; t: unknown; text: string }>({ n: -2, t: null, text: '' });
+
+  paint.current = () => {
+    const w = writer.current as LiveWriter;
+    const l = bus.live.get(key);
+    c.l = l;
+    const trouble = troubleCount(inst, l);
+    w.flag('data-trouble', trouble > 0);
+    if (trouble > 0) w.set('trouble', fmtCount(trouble));
+    if (back) {
+      for (let i = 0; i < items.length; i++) if (items[i].live) w.set(`b:${items[i].id}`, items[i].text(c));
+      return;
+    }
+    if (l === undefined) {
+      w.set('value', '–');
+      w.set('unit', reading !== null ? reading.unit : '');
+    } else if (reading !== null) {
+      w.set('value', l.t === 0 ? '–' : l.value !== null && Number.isFinite(l.value) ? reading.format(l.value as number) : t('bench.panel.overRange'));
+      w.set('unit', reading.unit);
+    } else if (supply !== null) {
+      const ch = l.channels;
+      for (let n = 0; n < 2; n++) {
+        const u = ch === null ? null : ch[n * 2];
+        const i = ch === null ? null : ch[n * 2 + 1];
+        w.set(n === 0 ? 'u1' : 'u2', u === null ? (supply.channels[n].armed && supply.master ? t('bench.supply.settling') : t('bench.panel.off')) : fixed[n * 2].format(u));
+        w.set(n === 0 ? 'i1' : 'i2', i === null ? '' : fixed[n * 2 + 1].format(i));
+      }
+    }
+    w.set('age', ageOf(c, stale.current));
+    w.flag('data-stale', stale.current.stale);
+    if (inst.file !== null) {
+      // The words only when the count (or the language) changed: this runs at the live rate.
+      const n = l === undefined ? -1 : l.fileRows;
+      const r = rowsText.current;
+      if (r.n !== n || r.t !== t) {
+        r.n = n;
+        r.t = t;
+        r.text = t('bench.view.rows', { n: n < 0 ? '–' : fmtCount(n) });
+      }
+      w.set('frows', r.text);
+    }
+    for (let i = 0; i < pins.length; i++) if (pins[i].live) w.set(`p:${pins[i].id}`, pins[i].text(c));
+  };
+
+  useIsoLayoutEffect(() => {
+    (writer.current as LiveWriter).collect(root.current);
+    paint.current();
+  });
+  useEffect(() => bus.listen(() => paint.current()), [bus]);
+
+  const mine = busy.filter((b) => b.key === key);
+  const errors = meter !== null ? meter.errors : supply !== null ? supply.errors : [];
+  const canLog = !inst.logging && inst.loggable;
+  const pill = !inst.logging ? 'off' : !read || (supply !== null && !supply.anyLive) ? 'hold' : 'on';
+  const pillText = !inst.logging ? 'bench.log.off' : !read ? 'bench.log.onPaused' : supply !== null && !supply.anyLive ? 'bench.log.onIdle' : 'bench.log.on';
+  const guardMine = (): string | null => (inst.logging ? guard() : null);
+  const turn = (toBack: boolean): void => update((s) => setBacks(s, [key], toBack));
+  const pinToggle = (id: string): void => update((s) => setView(s, scope, 'pins', togglePin(resolve(s, 'pins', chain).value, id)));
+
+  const unitsOwn = isSet(settings, 'units', scope);
+  const unitsAbove = inherited(settings, 'units', chain, scope);
+  const pinsOwn = pinIds.from === scope;
+  const pinsAbove = inherited(settings, 'pins', chain, scope);
+  const levelName = (from: string): string => (from === TOOL ? t('bench.view.level.tool') : from.slice(2));
+  const unitsWord = (u: Units): string => t(u === 'si' ? 'bench.view.units.siShort' : 'bench.view.units.baseShort');
+
+  return (
+    <article
+      className={styles.panel}
+      data-status={inst.status}
+      data-logging={inst.logging ? '' : undefined}
+      data-face={back ? 'back' : 'front'}
+      data-units={units}
+      ref={root}
+      aria-label={`${inst.model} ${inst.serial}`}
+      data-testid="bench-panel"
+    >
+      <header className={styles.panelHead}>
+        <h3 className={styles.panelTitle}>{inst.model}</h3>
+        <span className={styles.ident}>
+          {t('bench.panel.serial')} <b>{inst.serial}</b>
+        </span>
+        {inst.simulated && <span className={styles.simBadge}>{t('bench.sim.badge')}</span>}
+        <span className={styles.pill} data-state={pill}>
+          <span className={styles.mark} aria-hidden="true" />
+          {t(pillText)}
+        </span>
+        <span className={styles.headEnd}>
+          <button type="button" className={styles.trouble} data-act="trouble" title={t('bench.view.trouble')} onClick={() => { turn(true); if (flip.current !== null) flip.current.focus(); }}>
+            <span className={styles.troubleMark} aria-hidden="true" />
+            <span data-live="trouble" />
+            <span className={styles.srOnly}> {t('bench.view.trouble')}</span>
+          </button>
+          <button type="button" ref={flip} className={styles.flip} data-act="flip" aria-expanded={back} aria-controls={backId} onClick={() => turn(!back)}>
+            {t(back ? 'bench.view.back' : 'bench.view.details')}
+          </button>
+        </span>
+      </header>
+
+      <p className={styles.status} role="status">
+        <span className={styles.dot} aria-hidden="true" />
+        <span>
+          {t(`bench.status.${inst.status}`)}
+          {inst.message !== '' && <span className={styles.statusMessage}> ({inst.message})</span>}
+        </span>
+      </p>
+      {mine.map((b) => <Busy key={b.id} busy={b} />)}
+
+      <div className={styles.faces}>
+        <div className={styles.face} data-face="front" inert={back}>
+          <StandardFront inst={inst} units={units} reading={reading} pins={pins} ctx={c} onUnpin={pinToggle} />
         </div>
-        <div><dt>{t('bench.log.rows')}</dt><dd data-live="rows" /></div>
-        <div data-rate={inst.logging ? 'rows' : 'readings'}><dt>{t(inst.logging ? 'bench.log.rate' : 'bench.log.readRate')}</dt><dd data-live="rate" /></div>
-        <div><dt>{t('bench.log.size')}</dt><dd data-live="size" /></div>
-        <div><dt>{t('bench.log.perHour')}</dt><dd data-live="perHour" /></div>
-      </dl>
-      <dl className={styles.strip} data-kind="health">
-        <div title={t('bench.log.heldHelp')}><dt>{t('bench.log.held')}</dt><dd data-live="held" /></div>
-        <div title={t('bench.log.missedHelp')}><dt>{t('bench.log.missed')}</dt><dd data-live="missed" /></div>
-        <div title={t('bench.log.faultsHelp')}><dt>{t('bench.log.faults')}</dt><dd data-live="faults" /></div>
-        <div title={t('bench.log.lossesHelp')}><dt>{t('bench.log.losses')}</dt><dd>{inst.losses}</dd></div>
-        <div title={t('bench.log.latencyHelp')}><dt>{t('bench.log.latency')}</dt><dd><span data-live="latency" /> <span className={styles.dim} data-live="latencyMax" /></dd></div>
-      </dl>
+        <div className={styles.face} data-face="back" id={backId} inert={!back}>
+          <dl className={styles.items}>
+            {items.map((item) => {
+              const name = item.label(c);
+              const pinned = pinIds.value.includes(item.id);
+              const word = t(pinned ? 'bench.view.unpin' : 'bench.view.pin', { name });
+              return (
+                <div key={item.id} data-item={item.id} data-wide={item.id === 'file' || item.id === 'port' ? '' : undefined} data-rate={item.id === 'rate' ? (inst.logging ? 'rows' : 'readings') : undefined} title={item.help !== undefined ? t(item.help) : undefined}>
+                  <dt>
+                    <button type="button" className={styles.pin} aria-pressed={pinned} aria-label={word} title={word} data-pin={item.id} onClick={() => pinToggle(item.id)}>
+                      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d={PIN_PATH} /></svg>
+                    </button>
+                    <span>{name}</span>
+                  </dt>
+                  {item.live ? <dd data-live={`b:${item.id}`} /> : <dd>{item.text(c)}</dd>}
+                </div>
+              );
+            })}
+          </dl>
+          <p className={styles.backNote}>{t('bench.view.pinHint')}</p>
+          <div className={styles.own} data-own="pins">
+            <span>
+              {t('bench.view.pinsHere')}: <b>{pins.length > 0 ? pins.map((p) => p.label(c)).join(', ') : t('bench.view.pinsNone')}</b>{' '}
+              <span className={styles.dim}>({pinsOwn ? t('bench.view.pinsOwn') : t('bench.view.inherit', { level: levelName(pinIds.from) })})</span>
+            </span>
+            {pinsOwn && (
+              <button type="button" className={styles.btnSmall} data-act="pins-inherit" onClick={() => update((s) => setView(s, scope, 'pins', undefined))}>
+                {t('bench.view.inherit', { level: levelName(pinsAbove.from) })}
+              </button>
+            )}
+            {pinsOwn && !sameList(pinIds.value, resolve(settings, 'pins', [modelScope(inst.model)]).value) && (
+              <button type="button" className={styles.btnSmall} data-act="pins-model" onClick={() => update((s) => setView(setView(s, modelScope(inst.model), 'pins', pinIds.value), scope, 'pins', undefined))}>
+                {t('bench.view.pinsToModel', { model: inst.model })}
+              </button>
+            )}
+          </div>
+          <div className={styles.own} data-own="units">
+            <label>
+              <span>{t('bench.view.unitsHere')}</span>{' '}
+              <select
+                className={styles.select}
+                value={unitsOwn ? units : ''}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  update((s) => setView(s, scope, 'units', v === 'si' || v === 'base' ? v : undefined));
+                }}
+              >
+                <option value="">{t('bench.view.as', { level: levelName(unitsAbove.from), value: unitsWord(unitsAbove.value) })}</option>
+                <option value="si">{t('bench.view.units.si')}</option>
+                <option value="base">{t('bench.view.units.base')}</option>
+              </select>
+            </label>
+            {unitsOwn && (
+              <button type="button" className={styles.btnSmall} data-act="units-inherit" onClick={() => update((s) => setView(s, scope, 'units', undefined))}>
+                {t('bench.view.inherit', { level: levelName(unitsAbove.from) })}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {meter !== null && meter.logging === true && <p className={styles.hint}>{t('bench.panel.ownLog')}</p>}
+      {supply !== null && !supply.anyLive && <p className={styles.hint}>{t('bench.supply.noLive')}</p>}
 
       <div className={styles.actions}>
         {inst.logging ? (
@@ -227,7 +349,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run }: Props) {
             className={styles.btn}
             act="stop"
             guard={guardMine}
-            question={(time) => t('bench.guard.stop', { time })}
+            question={(time) => t('bench.guard.stopOne', { time })}
             yes={t('bench.guard.yesStop')}
             no={t('bench.guard.no')}
             onYes={() => run(() => client.stopLog([key]))}

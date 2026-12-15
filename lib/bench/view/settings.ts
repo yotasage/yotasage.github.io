@@ -1,0 +1,204 @@
+// Instrument control: the page's view settings (step U2). Framework-free. One versioned `localStorage` key holds
+// everything the visitor chose about how the page looks: nothing here reaches the worker, the instruments or the
+// log files.
+//
+// A *view setting* goes through levels: the tool's default, a default per instrument model, and one instrument's
+// own. A level that says nothing about a setting takes the level above's. The levels under the tool's are kept by
+// *scope* (`m:<model>`, `i:<model>:<serial>`), and an instrument's chain of scopes is made in one place
+// (`chainOf`), so another level (an instrument class, `c:meter`) is one more entry in that chain.
+//
+// TO ADD A VIEW SETTING (the next step's "card look"): a field in `ViewSettings`, its default in `VIEW_DEFAULTS`
+// and its reader in `READ`. `resolve`, `inherited`, `setView`, the storage and the page's level pickers take it
+// from there.
+
+import type { Units } from './format';
+
+export const SETTINGS_KEY = 'bench.settings';
+export const SETTINGS_VERSION = 1;
+
+/** The models that always have a line in the settings panel (others get one when such an instrument is there). */
+export const KNOWN_MODELS: readonly string[] = ['HMC8012', 'HMC8042'];
+
+export interface ViewSettings {
+  /** Readings with SI prefixes (479.997 mV) or in base units (0.479997 V, as in the log files). */
+  units: Units;
+  /** Ids of the items of a card's back that are shown on its front too, in the order they were pinned. */
+  pins: readonly string[];
+}
+
+export type ViewName = keyof ViewSettings;
+export type ViewLevel = { readonly [K in ViewName]?: ViewSettings[K] };
+
+export const VIEW_DEFAULTS: ViewSettings = { units: 'si', pins: [] };
+
+const MAX_PINS = 40;
+
+/** What a stored value is read as; `undefined` when it is not a value of that setting. */
+const READ: { readonly [K in ViewName]: (v: unknown) => ViewSettings[K] | undefined } = {
+  units: (v) => (v === 'si' || v === 'base' ? v : undefined),
+  pins: (v) => {
+    if (!Array.isArray(v)) return undefined;
+    const out: string[] = [];
+    for (const x of v) if (typeof x === 'string' && x.length > 0 && x.length < 40 && out.length < MAX_PINS && !out.includes(x)) out.push(x);
+    return out;
+  },
+};
+
+const VIEW_NAMES = Object.keys(VIEW_DEFAULTS) as ViewName[];
+
+export interface BenchSettings {
+  v: typeof SETTINGS_VERSION;
+  tool: ViewSettings;
+  /** By scope. */
+  levels: Readonly<Record<string, ViewLevel>>;
+  /** Instruments (by key, `<model>:<serial>`) whose card shows its back. */
+  backs: readonly string[];
+  /** Ask before stopping a log that has run for `stopMinutes`. Tool level only. */
+  stopAsk: boolean;
+  stopMinutes: number;
+}
+
+export const TOOL = 'tool';
+export const STOP_MINUTES_DEFAULT = 10;
+export const STOP_MINUTES_MAX = 100000;
+
+export const DEFAULT_SETTINGS: BenchSettings = {
+  v: SETTINGS_VERSION,
+  tool: VIEW_DEFAULTS,
+  levels: {},
+  backs: [],
+  stopAsk: true,
+  stopMinutes: STOP_MINUTES_DEFAULT,
+};
+
+export const modelScope = (model: string): string => `m:${model}`;
+export const instrumentScope = (key: string): string => `i:${key}`;
+
+/** An instrument's scopes, its own first. A level between (an instrument class) goes in here. */
+export function chainOf(model: string, key: string): string[] {
+  return [instrumentScope(key), modelScope(model)];
+}
+
+export interface Resolved<K extends ViewName> {
+  value: ViewSettings[K];
+  /** The scope that said it, or `TOOL`. */
+  from: string;
+}
+
+/** A setting as it holds for a chain of scopes (nearest first). */
+export function resolve<K extends ViewName>(s: BenchSettings, name: K, chain: readonly string[]): Resolved<K> {
+  for (let i = 0; i < chain.length; i++) {
+    const level = s.levels[chain[i]];
+    if (level !== undefined) {
+      const v = level[name];
+      if (v !== undefined) return { value: v as ViewSettings[K], from: chain[i] };
+    }
+  }
+  return { value: s.tool[name], from: TOOL };
+}
+
+/** What a scope of the chain would take if it said nothing: the setting from the levels above it. */
+export function inherited<K extends ViewName>(s: BenchSettings, name: K, chain: readonly string[], scope: string): Resolved<K> {
+  return resolve(s, name, chain.slice(chain.indexOf(scope) + 1));
+}
+
+/** Whether a scope says something of its own about a setting. */
+export function isSet(s: BenchSettings, name: ViewName, scope: string): boolean {
+  const level = s.levels[scope];
+  return level !== undefined && level[name] !== undefined;
+}
+
+/** A setting at one level; `undefined` makes that level take the one above's again (the tool's goes to its default). */
+export function setView<K extends ViewName>(s: BenchSettings, scope: string, name: K, value: ViewSettings[K] | undefined): BenchSettings {
+  if (scope === TOOL) return { ...s, tool: { ...s.tool, [name]: value === undefined ? VIEW_DEFAULTS[name] : value } };
+  const levels: Record<string, ViewLevel> = { ...s.levels };
+  const level: { -readonly [N in ViewName]?: ViewSettings[N] } = { ...levels[scope] };
+  if (value === undefined) delete level[name];
+  else level[name] = value;
+  let any = false;
+  for (const n of VIEW_NAMES) if (level[n] !== undefined) any = true;
+  if (any) levels[scope] = level;
+  else delete levels[scope];
+  return { ...s, levels };
+}
+
+/** A list of pins with one id put in at the end, or taken out. */
+export function togglePin(pins: readonly string[], id: string): string[] {
+  return pins.includes(id) ? pins.filter((p) => p !== id) : [...pins, id];
+}
+
+export function showsBack(s: BenchSettings, key: string): boolean {
+  return s.backs.includes(key);
+}
+
+/** Which face the cards of these instruments show; the others' stay as they are. */
+export function setBacks(s: BenchSettings, keys: readonly string[], back: boolean): BenchSettings {
+  const rest = s.backs.filter((k) => !keys.includes(k));
+  return { ...s, backs: back ? [...rest, ...keys].slice(-200) : rest };
+}
+
+export function setStop(s: BenchSettings, ask: boolean, minutes: number): BenchSettings {
+  return { ...s, stopAsk: ask, stopMinutes: readMinutes(minutes) ?? s.stopMinutes };
+}
+
+function readMinutes(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= STOP_MINUTES_MAX ? v : undefined;
+}
+
+/** The time (ms) a log must have run for before stopping it asks; `Infinity` when it never asks. */
+export function stopAfterMs(s: BenchSettings): number {
+  return s.stopAsk ? s.stopMinutes * 60000 : Infinity;
+}
+
+function readLevel(raw: unknown): ViewLevel | undefined {
+  if (raw === null || typeof raw !== 'object') return undefined;
+  const level: { -readonly [N in ViewName]?: ViewSettings[N] } = {};
+  let any = false;
+  for (const n of VIEW_NAMES) {
+    const v = READ[n]((raw as Record<string, unknown>)[n]);
+    if (v !== undefined) {
+      (level as Record<string, unknown>)[n] = v;
+      any = true;
+    }
+  }
+  return any ? level : undefined;
+}
+
+/**
+ * The stored text as settings. Anything that is not this version's shape (no text, bad JSON, another version, a
+ * field of the wrong kind) falls back to the default, field by field, and never throws.
+ */
+export function parseSettings(text: string | null | undefined): BenchSettings {
+  if (text === null || text === undefined || text === '') return DEFAULT_SETTINGS;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+  if (raw === null || typeof raw !== 'object' || (raw as { v?: unknown }).v !== SETTINGS_VERSION) return DEFAULT_SETTINGS;
+  const o = raw as Record<string, unknown>;
+  const tool: ViewSettings = { ...VIEW_DEFAULTS, ...readLevel(o.tool) };
+  const levels: Record<string, ViewLevel> = {};
+  if (o.levels !== null && typeof o.levels === 'object' && !Array.isArray(o.levels)) {
+    let n = 0;
+    for (const scope of Object.keys(o.levels as object)) {
+      const level = readLevel((o.levels as Record<string, unknown>)[scope]);
+      if (level !== undefined && n++ < 500) levels[scope] = level;
+    }
+  }
+  const backs: string[] = [];
+  if (Array.isArray(o.backs)) for (const k of o.backs) if (typeof k === 'string' && backs.length < 200 && !backs.includes(k)) backs.push(k);
+  return {
+    v: SETTINGS_VERSION,
+    tool,
+    levels,
+    backs,
+    stopAsk: typeof o.stopAsk === 'boolean' ? o.stopAsk : true,
+    stopMinutes: readMinutes(o.stopMinutes) ?? STOP_MINUTES_DEFAULT,
+  };
+}
+
+export function serializeSettings(s: BenchSettings): string {
+  return JSON.stringify(s);
+}
