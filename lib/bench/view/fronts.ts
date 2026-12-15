@@ -159,11 +159,11 @@ const s = (id: string, label: string, kind: KeyKind): SoftKey => ({ id, label, k
 /**
  * The five labels beside the display, top to bottom (null: an empty place). The main menu has two pages (PAGE
  * flips them, as on the instruments); a meter's MEAS key opens its own, left with the back key under the five.
- * `remote` is whether the instrument is read now: the link key then gives the front panel back ("Unlock Keys",
- * the meter's own soft key in remote), else it takes it again.
+ * `remote` is whether the instrument is read now (it stays in Local all the same, D57): the link key then pauses the
+ * tool's reading ("Pause Read"), else it resumes it ("Resume Read").
  */
 export function softKeys(kind: FrontKind, menu: SoftMenu, page: number, remote: boolean, statsOn: boolean): readonly (SoftKey | null)[] {
-  const link = s('link', remote ? 'Unlock Keys' : 'Take remote', 'link');
+  const link = s('link', remote ? 'Pause Read' : 'Resume Read', 'link');
   const flip = s('page', `PAGE ${page + 1}|${SOFT_PAGES}`, 'view');
   if (kind === 'meter') {
     if (menu === 'meas') return [s('stats', statsOn ? 'Stats on' : 'Stats off', 'view'), statsOn ? s('stats.reset', 'Reset', 'view') : null, s('limit', 'Limit', 'control'), s('logging', 'Logging', 'control'), s('power', 'Power', 'control')];

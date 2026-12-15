@@ -1641,3 +1641,39 @@
     animation: none;
   }
 }
+
+/* Step X4 (W5): new warnings on a front, beside its model's name; they lead to its details. */
+.slim .frontTrouble {
+  display: inline-flex;
+  min-height: 28px;
+  padding: 2px 8px;
+}
+
+.unit[data-held] .stateMark {
+  border-radius: 1px;
+  background: var(--ds-warn);
+}
+
+.unit[data-held] .state {
+  padding: 5px 10px;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-warn-soft);
+  color: var(--ds-ink);
+  font-weight: 600;
+}
+
+.details:focus {
+  outline: none;
+}
+
+.details:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 759px) {
+  .slim .frontTrouble {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

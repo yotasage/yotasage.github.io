@@ -72,7 +72,7 @@ function channelItems(n: 0 | 1): Item[] {
       id: `mode${n + 1}`, on: 'supply', live: false, label: (c) => c.t('bench.item.mode', vars),
       text: (c) => {
         const ch = c.inst.supply?.channels[n];
-        return ch === undefined ? NONE : ch.mode === 'off' ? c.t('bench.panel.off') : ch.mode;
+        return ch === undefined ? NONE : ch.mode === 'off' ? c.t('bench.panel.off') : ch.modeInferred ? c.t('bench.mode.inferred', { mode: ch.mode }) : ch.mode;
       },
     },
   ];
@@ -116,6 +116,8 @@ export const ITEMS: readonly Item[] = [
   { id: 'selected', on: 'supply', live: false, label: key('bench.item.selected'), text: (c) => (c.inst.supply === null ? NONE : String(c.inst.supply.selected)) },
   { id: 'firmware', on: 'any', live: false, label: key('bench.item.firmware'), text: (c) => (c.inst.firmware !== '' ? c.inst.firmware : NONE) },
   { id: 'port', on: 'any', live: false, label: key('bench.item.port'), text: (c) => (c.inst.port !== null ? c.inst.port : NONE) },
+  // X2/X4: the browser's or the instrument's own text behind the status, here only and never as the main line.
+  { id: 'raw', on: 'any', live: false, label: key('bench.item.raw'), help: 'bench.item.rawHelp', text: (c) => (c.inst.raw !== '' ? c.inst.raw : NONE) },
 ];
 
 const BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
@@ -151,9 +153,10 @@ export function itemText(id: string, c: ItemCtx): string {
   return item === undefined ? NONE : item.text(c);
 }
 
-/** Counts that say something went wrong; more than zero shows a mark on the front. */
-export function troubleCount(inst: InstrumentView, l: LiveView | undefined): number {
-  return inst.losses + (l !== undefined ? l.timeouts + l.faults : 0);
+/** Warnings since the visitor last acknowledged them (X2's diagnostic history, W4): more than zero shows a mark on
+ * the card and on the front. Busy, HOLD and the panel pause are not warnings. */
+export function troubleCount(inst: InstrumentView): number {
+  return inst.diag !== undefined ? inst.diag.unseen : 0;
 }
 
 const NO_INST = { logging: false } as InstrumentView;

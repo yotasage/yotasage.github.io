@@ -5,6 +5,8 @@
 
 import { sleep, until } from './cdp.mjs';
 import { idleChecks, reviewChecks } from './check-u5.mjs';
+import { x4Checks } from './check-x4.mjs';
+import { MESSAGE_HOOK } from './hook.mjs';
 import { button, OVERFLOW, PANELS, READ_FILES, rowsOf, SESSION, THEME_GROUP } from './dom.mjs';
 
 export const DECK = `document.querySelector('[data-testid="bench-deck"]')`;
@@ -95,6 +97,7 @@ export async function deckChecks(page, { check, boot, shots }) {
 
   await page.size(1280, 900);
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: RECORD });
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: MESSAGE_HOOK });
   await page.eval(`localStorage.removeItem('bench.settings')`);
   await page.send('Page.reload', {});
   await boot(page);
@@ -199,7 +202,7 @@ export async function deckChecks(page, { check, boot, shots }) {
   const num = (t) => parseFloat(String(t).replace(/\s/g, ''));
   const statsOk = Number(st1['s:n']) >= 4 && Number(st2['s:n']) > Number(st1['s:n']) && num(st2['s:min']) <= num(st2['s:mean']) && num(st2['s:mean']) <= num(st2['s:max']) && / V$/.test(st2['s:max']) && Number(st3['s:n']) <= 2
     && Math.abs(num(st2['s:pk']) - (num(st2['s:max']) - num(st2['s:min']))) < 2e-6 && /Stats · of the readings shown here/.test(statsF.statsNote);
-  check('d4 view keys change what the page shows, and only that', softA.join('|') === 'Auto Range off|Range Up|Range Down|2nd Function|PAGE 1|2' && pageF.soft.join('|') === 'ADC Rate Slow|Auto Zero|Input Imp.|Unlock Keys|PAGE 2|2' && /^View key ?PAGE 1\|2: soft keys, page 2 of 2\./.test(pageF.said)
+  check('d4 view keys change what the page shows, and only that', softA.join('|') === 'Auto Range off|Range Up|Range Down|2nd Function|PAGE 1|2' && pageF.soft.join('|') === 'ADC Rate Slow|Auto Zero|Input Imp.|Pause Read|PAGE 2|2' && /^View key ?PAGE 1\|2: soft keys, page 2 of 2\./.test(pageF.said)
     && measF.soft[0] === 'Stats off' && /meas:on/.test(measF.lit) && statsF.soft.slice(0, 2).join('|') === 'Stats on|Reset' && /^View key ?Stats: on\. .*not the instrument’s own statistics/.test(statsF.said) && statsOk && statsGone && backF.soft[0] === 'Auto Range off'
     && /help:on/.test(helpOn.lit) && /^HELP ?Control key ?DC V: measures DC voltage\. Control key: would change the instrument/.test(helpKey.said) && /^HELP ?Help is on: press any key/.test(helpOn.said) && !/help:on/.test(helpOff.lit)
     && /^CH2 /.test(ch2.soft[0].replace('Voltage ', '')) && /refer to channel 2\. On the instrument itself CH1 is still selected/.test(ch2.said) && (await posted()) === sentV0,
@@ -220,9 +223,9 @@ export async function deckChecks(page, { check, boot, shots }) {
   await press(1, 'page');
   const sentL = (await posted()).split(',').slice(sentL0).join();
   const took = (await fronts())[1];
-  check('d5 "Unlock Keys" gives the front panel back and the front says it is not read', gave.status === 'paused' && gave.off && gave.plate === '' && gave.link === 'Local' && other.link === 'Remote' && gave.stale && /not updating/.test(gave.live.age) && gave.soft[3] === 'Take remote'
+  check('d5 "Pause Read" pauses the tool\'s reading and the front says it is not read', gave.status === 'paused' && gave.off && gave.plate === '' && gave.link === 'Local' && other.link === 'Local' && gave.stale && /not updating/.test(gave.live.age) && gave.soft[3] === 'Resume Read'
     && !other.off && other.plate === '' && tone[0] === 'none' && /saturate/.test(tone[1]) && sentL === 'panel:true,panel:false' && took.status === 'connected' && !took.off && took.plate === '',
-    `meter 2 after its soft key "Unlock Keys": status ${gave.status}, the front greyed (${tone[1]}), its display saying "${gave.link}" and "${gave.live.age}" (no plate), its soft key now "${gave.soft[3]}"; meter 1 beside it unchanged; "Take remote" reads it again; posted to the worker in between: ${sentL}`);
+    `meter 2 after its soft key "Pause Read": status ${gave.status}, the front greyed (${tone[1]}), its display saying "${gave.link}" and "${gave.live.age}" (no plate), its soft key now "${gave.soft[3]}"; meter 1 beside it unchanged (its display also "${other.link}": queries leave it in Local, D57); "Resume Read" reads it again; posted to the worker in between: ${sentL}`);
 
   await reviewChecks(page, { check, shots, fronts, press, setDensity, posted });
 
@@ -328,6 +331,9 @@ export async function deckChecks(page, { check, boot, shots }) {
   const cOk = ['dark', 'light'].every((t) => ['keys', 'said', 'screen', 'bar'].every((g) => con[t][g].min >= 4.5) && con[t].keys.n >= 80 && con[t].display < 0.05) && con.dark.page < 0.1 && con.light.page > 0.5;
   check('d10 key legends, soft-key labels, messages and tabs have contrast in both themes', cOk,
     ['dark', 'light'].map((t) => `${t}: ${['keys', 'screen', 'said', 'bar'].map((g) => `${g} ${con[t][g].min.toFixed(1)} of ${con[t][g].n} texts ("${con[t][g].worst}")`).join(', ')}, display luminance ${con[t].display.toFixed(3)}`).join('; ') + ' (4.5 wanted; local keys included; a control key, an output key, a given-back front and "All outputs off" pressed)');
+
+  // ---- x1-x10: step X4, after the first real run (two per row, four logging) ------------------------------------------
+  await x4Checks(page, { check, shots });
 
   // ---- d8: remembered ------------------------------------------------------------------------------------------------
   await page.click(button(SESSION, 'Stop all'));

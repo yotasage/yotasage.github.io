@@ -165,6 +165,11 @@
   color: var(--scr-warn);
 }
 
+/* A mode told from the readback (the register said neither CV nor CC): a dashed edge and a ≈ after it. */
+.badge[data-inferred] {
+  border-style: dashed;
+}
+
 .badge[data-trip] {
   border-color: #b42318;
   background: #b42318;
@@ -202,6 +207,43 @@
   text-align: right;
 }
 
+/* A supply's total power on its last line, as its own status line has it; nothing while no output is live. */
+.total {
+  margin-right: auto;
+  white-space: nowrap;
+}
+
+.total:has(> b:empty) {
+  visibility: hidden;
+}
+
+/* HOLD at a meter's panel: the reading stays, marked by a tag that takes no room, and Hold lit in the status line. */
+.reading {
+  position: relative;
+}
+
+.heldTag {
+  position: absolute;
+  top: 0.1em;
+  left: 0;
+  padding: 0 0.4em;
+  border-radius: 3px;
+  background: var(--scr-warn);
+  color: #1a1205;
+  font-size: max(10.5px, 0.26em);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.screen[data-held] .ann li[data-ann='hold'] {
+  padding: 0 0.45em;
+  border-radius: 0.25em;
+  background: var(--scr-warn);
+  color: #1a1205;
+}
+
 /* The age: quiet while the reading is fresh, a plate of its own once it is old or the instrument is not read. */
 .screen .age {
   font-family: var(--ds-font-mono);
@@ -221,14 +263,14 @@
 [data-stale] .screen .value,
 [data-stale] .screen .unit,
 [data-stale] .screen .power,
-.screen:not([data-link='remote']) .value,
-.screen:not([data-link='remote']) .unit,
-.screen:not([data-link='remote']) .power {
+.screen:not([data-link='local']) .value,
+.screen:not([data-link='local']) .unit,
+.screen:not([data-link='local']) .power {
   color: var(--scr-stale);
   font-weight: 500;
 }
 
-.screen:not([data-link='remote']) {
+.screen:not([data-link='local']) {
   border-style: dashed;
   border-color: var(--scr-warn);
 }

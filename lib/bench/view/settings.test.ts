@@ -330,8 +330,8 @@ test('toggles ask for the other state, soft keys act on the page\'s channel, and
 test('the lit function key, and the soft keys by menu, page and link', () => {
   assert.deepEqual(['VOLT', 'volt:ac', 'CURR', 'CURR:AC', 'RES', 'FRES', 'CAP', 'TEMP', 'DIOD', 'CONT', 'FREQ'].map(functionKey), ['dcv', 'acv', 'dci', 'aci', 'ohm', 'ohm', 'cap', 'sensor', 'diode', 'diode', '']);
   assert.deepEqual(softKeys('meter', 'main', 0, true, false).map((x) => x?.label), ['Auto Range', 'Range Up', 'Range Down', '2nd Function', 'PAGE 1|2']);
-  assert.deepEqual(softKeys('meter', 'main', 1, true, false).map((x) => x?.label), ['ADC Rate', 'Auto Zero', 'Input Imp.', 'Unlock Keys', 'PAGE 2|2']);
-  assert.equal(softKeys('meter', 'main', 1, false, false)[3]?.label, 'Take remote');
+  assert.deepEqual(softKeys('meter', 'main', 1, true, false).map((x) => x?.label), ['ADC Rate', 'Auto Zero', 'Input Imp.', 'Pause Read', 'PAGE 2|2']);
+  assert.equal(softKeys('meter', 'main', 1, false, false)[3]?.label, 'Resume Read');
   assert.deepEqual(softKeys('meter', 'meas', 0, true, false).map((x) => x?.id), ['stats', undefined, 'limit', 'logging', 'power']);
   assert.deepEqual(softKeys('meter', 'meas', 0, true, true).map((x) => x?.id), ['stats', 'stats.reset', 'limit', 'logging', 'power']);
   assert.deepEqual(softKeys('supply', 'main', 0, true, false).map((x) => x?.label), ['Voltage', 'Current', 'Arb', 'Fuse', 'PAGE 1|2']);

@@ -12,6 +12,7 @@ import { paintValues } from './frontPaint';
 import { fmtCount, type LiveBus, LiveWriter } from './live';
 import { LookSelect } from './LookPicker';
 import ScreenFront from './ScreenFront';
+import Warnings, { warnLabel } from './Warnings';
 
 interface Props {
   inst: InstrumentView;
@@ -43,8 +44,20 @@ export interface FrontFaceProps {
   onUnpin: (id: string) => void;
 }
 
+/** A mode told from the readback: a small mark whose reason shows on hover and on focus (F5, X1's modeInferred). */
+export function InferredMark({ mode, t }: { mode: string; t: FrontFaceProps['ctx']['t'] }) {
+  const id = useId();
+  return (
+    <span className={styles.inferred}>
+      <button type="button" className={styles.inferredMark} aria-label={t('bench.mode.inferredName', { mode })} aria-describedby={id} title={t('bench.mode.inferredHelp')}>≈</button>
+      <span role="tooltip" id={id} className={styles.inferredTip}>{t('bench.mode.inferredHelp')}</span>
+    </span>
+  );
+}
+
 function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
   const t = ctx.t;
+  const held = inst.meter !== null && inst.meter.held && ctx.read;
   const meter = inst.meter;
   const supply = inst.supply;
   const ageLine = (
@@ -61,6 +74,7 @@ function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
         <>
           <div className={styles.reading}>
             <p className={styles.readingMain}>
+              {held && <b className={styles.heldTag} data-testid="bench-held">{t('bench.hold.mark')}</b>}
               <span data-live="value" className={styles.value} style={{ minWidth: `${reading.width}ch` }} />
               <span className={styles.unit} data-live="unit" />
             </p>
@@ -83,7 +97,8 @@ function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
                 <div key={n} className={styles.channel} data-on={on ? '' : undefined}>
                   <span className={styles.channelName}>
                     {t('bench.supply.channel', { n: n + 1 })}
-                    {on && ch.mode !== 'off' && ch.mode !== '?' && <b className={styles.mode}>{ch.mode}</b>}
+                    {on && ch.mode !== 'off' && ch.mode !== '?' && <b className={styles.mode} data-inferred={ch.modeInferred ? '' : undefined}>{ch.mode}</b>}
+                    {on && ch.modeInferred && (ch.mode === 'CV' || ch.mode === 'CC') && <InferredMark mode={ch.mode} t={t} />}
                   </span>
                   <span className={styles.value} data-live={n === 0 ? 'u1' : 'u2'} />
                   <span className={styles.value2} data-live={n === 0 ? 'i1' : 'i2'} />
@@ -100,6 +115,32 @@ function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
         </>
       )}
     </>
+  );
+}
+
+/**
+ * The status in words, the same on a card and on a front: the status word once; for a link that ended, the reason in
+ * the site's words (X2's `reason`; the browser's own text is only in the details, item `raw`); while a meter is
+ * held at its panel, "Held on the instrument" and that no rows are written meanwhile.
+ */
+export function StatusWords({ inst, held, t, className, withReason = true }: { inst: InstrumentView; held: boolean; t: FrontFaceProps['ctx']['t']; className: string; withReason?: boolean }) {
+  if (held) {
+    return (
+      <span data-held="">
+        {t('bench.hold.status')}
+        <span className={className}> {t('bench.hold.rows')}</span>
+      </span>
+    );
+  }
+  return (
+    <span>
+      {t(`bench.status.${inst.status}`)}
+      {inst.reason !== null && inst.reason !== undefined ? (withReason &&
+        <span className={className} data-reason={inst.reason}> {t(`bench.reason.${inst.reason}`)}</span>
+      ) : inst.message !== '' ? (
+        <span className={className}> ({inst.message})</span>
+      ) : null}
+    </span>
   );
 }
 
@@ -172,7 +213,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   const reading = useMemo(() => (meter !== null ? new ReadingFormat(unit, range, units) : null), [meter !== null, unit, range, units]);
   const fixed = useMemo(() => [new FixedFormat('V', 3, units), new FixedFormat('A', 4, units), new FixedFormat('V', 3, units), new FixedFormat('A', 4, units)], [units]);
   // A channel's power, V·I of the same answer, for the looks that show it (the instrument's own display does).
-  const power = useMemo(() => [new FixedFormat('W', 4, units), new FixedFormat('W', 4, units)], [units]);
+  const power = useMemo(() => [new FixedFormat('W', 4, units), new FixedFormat('W', 4, units), new FixedFormat('W', 4, units)], [units]);
   const watts = look !== 'standard';
   const ctx = useRef<ItemCtx>({ inst, l: undefined, t, units, read });
   const c = ctx.current;
@@ -188,7 +229,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
     const w = writer.current as LiveWriter;
     const l = bus.live.get(key);
     c.l = l;
-    const trouble = troubleCount(inst, l);
+    const trouble = troubleCount(inst);
     w.flag('data-trouble', trouble > 0);
     if (trouble > 0) w.set('trouble', fmtCount(trouble));
     if (back) {
@@ -221,8 +262,11 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   const mine = busy.filter((b) => b.key === key);
   const errors = meter !== null ? meter.errors : supply !== null ? supply.errors : [];
   const canLog = !inst.logging && inst.loggable;
-  const pill = !inst.logging ? 'off' : !read || (supply !== null && !supply.anyLive) ? 'hold' : 'on';
-  const pillText = !inst.logging ? 'bench.log.off' : !read ? 'bench.log.onPaused' : supply !== null && !supply.anyLive ? 'bench.log.onIdle' : 'bench.log.on';
+  // HOLD at a meter's panel (F6): no rows are kept while it lasts, so a logging pill says paused.
+  const held = meter !== null && meter.held && read;
+  const pill = !inst.logging ? 'off' : !read || held || (supply !== null && !supply.anyLive) ? 'hold' : 'on';
+  const pillText = !inst.logging ? 'bench.log.off' : !read || held ? 'bench.log.onPaused' : supply !== null && !supply.anyLive ? 'bench.log.onIdle' : 'bench.log.on';
+  const unseen = troubleCount(inst);
   const guardMine = (): string | null => (inst.logging ? guard() : null);
   const turn = (toBack: boolean): void => update((s) => setBacks(s, [key], toBack));
   const pinToggle = (id: string): void => update((s) => setView(s, scope, 'pins', togglePin(resolve(s, 'pins', chain).value, id)));
@@ -240,6 +284,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
       data-status={inst.status}
       data-logging={inst.logging ? '' : undefined}
       data-face={back ? 'back' : 'front'}
+      data-held={held ? '' : undefined}
       data-units={units}
       data-look={look}
       ref={root}
@@ -257,10 +302,10 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
           {t(pillText)}
         </span>
         <span className={styles.headEnd}>
-          <button type="button" className={styles.trouble} data-act="trouble" title={t('bench.view.trouble')} onClick={() => { turn(true); if (flip.current !== null) flip.current.focus(); }}>
+          <button type="button" className={styles.trouble} data-act="trouble" title={warnLabel(unseen, t)} onClick={() => { turn(true); if (flip.current !== null) flip.current.focus(); }}>
             <span className={styles.troubleMark} aria-hidden="true" />
             <span data-live="trouble" />
-            <span className={styles.srOnly}> {t('bench.view.trouble')}</span>
+            <span className={styles.srOnly}> {t(unseen === 1 ? 'bench.view.troubleOne' : 'bench.view.trouble')}</span>
           </button>
           <button type="button" ref={flip} className={styles.flip} data-act="flip" aria-expanded={back} aria-controls={backId} onClick={() => turn(!back)}>
             {t(back ? 'bench.view.back' : 'bench.view.details')}
@@ -270,10 +315,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
 
       <p className={styles.status} role="status">
         <span className={styles.dot} aria-hidden="true" />
-        <span>
-          {t(`bench.status.${inst.status}`)}
-          {inst.message !== '' && <span className={styles.statusMessage}> ({inst.message})</span>}
-        </span>
+        <StatusWords inst={inst} held={held} t={t} className={styles.statusMessage} />
       </p>
       {mine.map((b) => <Busy key={b.id} busy={b} />)}
 
@@ -287,6 +329,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
           <FrontFoot inst={inst} units={units} reading={reading} pins={pins} ctx={c} onUnpin={pinToggle} />
         </div>
         <div className={styles.face} data-face="back" id={backId} inert={!back}>
+          {back && <Warnings inst={inst} client={client} t={t} onAcked={() => { if (flip.current !== null) flip.current.focus(); }} />}
           <dl className={styles.items}>
             {items.map((item) => {
               const name = item.label(c);

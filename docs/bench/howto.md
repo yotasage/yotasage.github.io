@@ -20,8 +20,31 @@ only reads: it never changes a setting or an output. Nothing leaves your compute
 3. Each instrument gets a card with its model, serial number, state and live reading. Connecting sends only
    questions. **Disconnect** on a panel closes that instrument; **Connect** on the same panel brings it back.
 
-While the page reads an instrument, its keys are locked (remote). **Give the front panel back** stops the reading of
-that instrument so you can use its keys; **Take it back** goes on. The log has a gap in between.
+The page only asks questions, and questions leave an instrument in Local: its keys work while the page reads it, and
+the page never says Remote. **Pause reading** stops the page's questions to that instrument (for example while you
+change a setting at it); **Resume reading** goes on. The log has a gap in between.
+
+What the page shows of an instrument's own state:
+
+- **Log** on a display (Screen look and the Bench view) is the meter's own log, the one it writes to its USB stick,
+  read again every 2 s. The page's own logging has its own signs: the green outline, "Logging" and the file.
+- **HOLD** pressed at a meter: the page sees the reading stand still, lights HOLD on the meter's front, marks the
+  reading "Held" and says "Held on the instrument"; no rows are written until the reading changes again.
+- A supply's **CV or CC with ≈** was told from the readback (the supply's status register said neither): CC when
+  the current is at its limit, CV otherwise. Hover or focus the ≈ for the reason.
+- A supply's display shows its **total power** (the channels' volts times amperes summed), as its own status line does.
+- A link that ended says so once ("Lost: waiting for it to come back") with why in plain words (unplugged, the link
+  broke, it stopped answering, its port is stuck). The browser's own words are under **Details** ("Last text from
+  the link").
+
+## Warnings
+
+Missed answers, faults, error-queue entries, trips, lost links and a stuck port are warnings. A card (left of
+**Details**) and a front in the Bench view (beside the model's name) show how many are **new since you last
+acknowledged** them; the mark opens the details, where **Warnings** says how many are new and how many in all since
+the instrument connected, by kind, and **Acknowledge** takes the mark away until something new happens. Nothing is
+deleted. The meter missing a question while it starts or stops its own log (busy) and HOLD are listed apart: they
+are not warnings.
 
 ## Logging
 
@@ -89,11 +112,12 @@ the terminals. **Cards** goes back; the page remembers the choice.
 - **Keyboard:** a front's keys are one tab stop; the arrow keys move among them by where they are drawn, Home and
   End go to the first and the last. **Skip the instruments** (it shows when Tab reaches it, before the first
   front) goes to the files.
-- **What works from a front today:** the soft key **Unlock Keys** on the second soft-key page gives the front
-  panel back (the same as the button above the front) and **Take remote** takes it again; Start and Stop logging,
-  Give the front panel back and Connect or Disconnect are in the line above each front.
-- **While an instrument is not read** its front is grey and its lights are dark. Given back, the line above it
-  says so and its display says "Local", as the instrument's does; lost or disconnected, the display says why.
+- **What works from a front today:** the soft key **Pause Read** on the second soft-key page pauses the page's
+  reading (the same as the button above the front) and **Resume Read** goes on; Start and Stop logging, Pause
+  reading, Connect or Disconnect and **Details** are in the line above each front. **Details** shows that instrument
+  one at a time with its details beside or under it; **Fit the window** or the density buttons go back.
+- **While an instrument is not read** its front is grey and its lights are dark. Paused, the line above it says so
+  and its display still says "Local"; lost, the display says "No link" and why across it.
 - **What is drawn on an instrument is in English** in both languages of the site (the display's words, the
   soft-key labels, the legends), as the instrument prints it; everything round it is translated.
 - **All outputs off (not yet)** in the bench's bar is where the one-press stop for every supply will be. It is
@@ -104,9 +128,9 @@ the terminals. **Cards** goes back; the page remembers the choice.
 ## Looks
 
 A card's front has two looks. **Standard** is the tool's own. **Screen** lays the card out like the instrument's
-own display: a dark screen with a status line (rate, trigger, Remote or Local, Log while the page logs it, USB VCP;
-on a supply Output on or off), the range and null lines, the reading in large, and on a supply a row per channel
-with volts, amperes, the set values and the power (volts times amperes). Nothing on a card is a control; the whole
+own display: a dark screen with a status line (rate, trigger, Local or No link, Log while the meter writes its own
+log, Hold, USB VCP; on a supply Output on or off), the range and null lines, the reading in large, and on a supply a
+row per channel with volts, amperes, the set values and the power (volts times amperes), and the total power. Nothing on a card is a control; the whole
 front of an instrument, with its keys, is in the Bench view. (An earlier third look, Front panel, is gone: where it
 was chosen, the cards now show Screen.)
 
@@ -136,6 +160,6 @@ may pause or drop it. The page keeps the screen awake while it logs and asks bef
 - A meter set to FAST gives at most about 10 readings a second.
 - Two meters are paired by the PC clock: their readings of one instant can be up to about 100 ms plus the poll
   interval apart.
-- If the tab crashes, an instrument stays in remote: press "Unlock Keys" (local) on it.
+- If the tab crashes, nothing is left to undo at an instrument: the page only asks questions, which leave it in Local.
 - A supply whose USB has frozen must be power-cycled; then reload the page.
 - One tab at a time: a second tab of the page waits until the first is closed.

@@ -163,15 +163,15 @@ export async function lookChecks(page, { check, boot }) {
 
   // ---- l3: a meter that is not read looks so in every look ---------------------------------------------------------
   await setLook(page, 'standard');
-  await page.click(button(`${PANELS}[0]`, 'Give the front panel back'));
+  await page.click(button(`${PANELS}[0]`, 'Pause reading'));
   await until('meter 1 paused and stale', 6000, () => page.eval(`${PANELS}[0].dataset.status === 'paused' && ${PANELS}[0].hasAttribute('data-stale')`));
   const stale = {};
   for (const look of LOOKS) { await setLook(page, look); await sleep(900); stale[look] = await read(); }
   const staleOk = LOOKS.every((l) => { const [a, b] = stale[l]; const dim = l === 'standard' ? lum(a.colour) !== lum(b.colour) : lum(a.colour) < lum(b.colour) * 0.6;
-    return a.stale && !b.stale && /not updating/.test(a.age) && !/not updating/.test(b.age) && a.colour !== b.colour && dim && (l === 'standard' || (a.link === 'local' && b.link === 'remote' && /Local/.test(a.text) && /Remote/.test(b.text))); });
+    return a.stale && !b.stale && /not updating/.test(a.age) && !/not updating/.test(b.age) && a.colour !== b.colour && dim && (l === 'standard' || (a.link === 'paused' && b.link === 'local' && /Local/.test(a.text) && /Local/.test(b.text) && !/Remote/.test(a.text + b.text))); });
   check('l3 a meter that is not read looks stale in every look', staleOk,
-    `meter 1 with its front panel given back, beside meter 2: ${LOOKS.map((l) => `${NAME[l]}: "${stale[l][0].age}", value colour ${stale[l][0].colour} against ${stale[l][1].colour}${l === 'standard' ? '' : `, the screen says ${stale[l][0].link} against ${stale[l][1].link}`}`).join('; ')}`);
-  await page.click(button(`${PANELS}[0]`, 'Take it back'));
+    `meter 1 with its reading paused, beside meter 2 (both Local, never Remote): ${LOOKS.map((l) => `${NAME[l]}: "${stale[l][0].age}", value colour ${stale[l][0].colour} against ${stale[l][1].colour}${l === 'standard' ? '' : `, the screen says ${stale[l][0].link} against ${stale[l][1].link}`}`).join('; ')}`);
+  await page.click(button(`${PANELS}[0]`, 'Resume reading'));
   await until('meter 1 read again', 6000, () => page.eval(`${PANELS}[0].dataset.status === 'connected'`));
   await page.click(button(SESSION, 'Stop all'));
   await until('nothing logging', 8000, () => page.eval(`${PANELS}.every((p) => p.dataset.logging === undefined)`));

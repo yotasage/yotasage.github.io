@@ -23,18 +23,26 @@ type Props = FrontFaceProps;
  * The Screen look of a card (step U3), and the display of the bench view's fronts (FrontPanel.tsx): the reading
  * laid out as the instrument's own display has it, on a dark surface in both site themes. Nothing here is a
  * control. The live elements have the names of the Standard look's, so the panel's `paint` fills them with the
- * same texts; `w1` and `w2` (a channel's power) are this face's own. Every word comes from `ctx.t`.
+ * same texts; `w1` and `w2` (a channel's power) and `wt` (the supply's total) are this face's own. Every word comes
+ * from `ctx.t`. The status line says Local while the tool reads (D57), Log for the instrument's own log (D58), Hold
+ * while a meter is held at its panel; a supply's mode told from its readback is marked ≈ (with its reason on hover).
  */
 export default function ScreenFront({ inst, units, reading, ctx }: Props) {
   const t = ctx.t;
   const meter = inst.meter;
   const supply = inst.supply;
-  const link = ctx.read ? 'remote' : inst.status === 'paused' ? 'local' : 'none';
-  const linkWord = t(link === 'remote' ? 'bench.look.remote' : link === 'local' ? 'bench.look.local' : 'bench.look.noLink');
+  // D57: queries leave an instrument in Local, so the display never says Remote. `local`: read; `paused`: the
+  // tool's reading is paused (still Local); `none`: no link ("No link", kept as the owner wants it).
+  const link = ctx.read ? 'local' : inst.status === 'paused' ? 'paused' : 'none';
+  const linkWord = t(link === 'none' ? 'bench.look.noLink' : 'bench.look.local');
+  // D58: Log is the instrument's own logging (a meter's DATA:LOG:STAT?, re-read every 2 s); a supply's is not read.
+  const ownLog = meter !== null && meter.logging === true;
   const log = (
-    <li data-lit={inst.logging ? '' : undefined} data-tone="read" aria-hidden={inst.logging ? undefined : true}>{t('bench.look.log')}</li>
+    <li data-lit={ownLog ? '' : undefined} data-tone="read" data-ann="log" aria-hidden={ownLog ? undefined : true} title={meter !== null && meter.logging !== null ? t(ownLog ? 'bench.look.ownLog' : 'bench.look.noOwnLog') : undefined}>{t('bench.look.log')}</li>
   );
-  const linkItem = <li data-lit="" data-tone={link === 'remote' ? 'good' : link === 'local' ? 'warn' : 'bad'} data-ann="link">{linkWord}</li>;
+  const linkItem = <li data-lit="" data-tone={link === 'local' ? 'good' : link === 'paused' ? 'warn' : 'bad'} data-ann="link">{linkWord}</li>;
+  // F6: HOLD at the meter's panel, as the driver recognises it (MeterState.held); only while it is read.
+  const held = meter !== null && meter.held && ctx.read;
   const age = <b data-live="age" className={styles.age} />;
 
   if (meter !== null && reading !== null) {
@@ -45,12 +53,13 @@ export default function ScreenFront({ inst, units, reading, ctx }: Props) {
     const full = funcName === funcKey ? meter.func : funcName;
     const range = meter.range !== null ? `${meter.autoRange === true ? `${t('bench.look.auto')} ` : ''}${fmtQuantity(meter.range, unit, units)}` : '–';
     return (
-      <div className={styles.screen} data-screen="meter" data-link={link} data-testid="bench-screen">
+      <div className={styles.screen} data-screen="meter" data-link={link} data-held={held ? '' : undefined} data-testid="bench-screen">
         <ul className={styles.ann}>
           <li data-lit="">{asShown(meter.rate)}</li>
           {meter.trigMode !== '' && <li data-lit="">{t('bench.look.trig', { mode: asShown(meter.trigMode) })}</li>}
           {linkItem}
           {log}
+          <li data-lit={held ? '' : undefined} data-tone="warn" data-ann="hold" aria-hidden={held ? undefined : true}>{t('bench.look.hold')}</li>
           <li data-lit="" className={styles.annEnd}>{INTERFACE}</li>
         </ul>
         <div className={styles.main}>
@@ -61,6 +70,7 @@ export default function ScreenFront({ inst, units, reading, ctx }: Props) {
             </span>
           </p>
           <p className={styles.reading}>
+            {held && <span className={styles.heldTag} data-held-tag="" aria-hidden="true">{t('bench.look.hold')}</span>}
             <span data-live="value" className={styles.value} style={{ minWidth: `${reading.width}ch` }} />
             <span data-live="unit" className={styles.unit} />
           </p>
@@ -87,7 +97,11 @@ export default function ScreenFront({ inst, units, reading, ctx }: Props) {
             <div key={n} className={styles.ch} data-on={on ? '' : undefined} data-ch={n + 1}>
               <p className={styles.chHead}>
                 <span>CH{n + 1}</span>
-                {on && (ch.mode === 'CV' || ch.mode === 'CC') && <b className={styles.badge} data-mode={ch.mode}>{ch.mode}</b>}
+                {on && (ch.mode === 'CV' || ch.mode === 'CC') && (
+                  <b className={styles.badge} data-mode={ch.mode} data-inferred={ch.modeInferred ? '' : undefined} title={ch.modeInferred ? t('bench.mode.inferredHelp') : undefined}>
+                    {ch.modeInferred ? <><span aria-hidden="true">{ch.mode}≈</span><span className={styles.sr}>{t('bench.mode.inferredName', { mode: ch.mode })}</span></> : ch.mode}
+                  </b>
+                )}
                 {ch.ovp && <b className={styles.badge} data-trip="" title={t('bench.supply.ovp')}>OVP<span className={styles.sr}> {t('bench.supply.ovp')}</span></b>}
                 {ch.opp && <b className={styles.badge} data-trip="" title={t('bench.supply.opp')}>OPP<span className={styles.sr}> {t('bench.supply.opp')}</span></b>}
                 {ch.fuse && <b className={styles.badge} data-trip="" title={t('bench.supply.fuse')}>FUSE<span className={styles.sr}> {t('bench.supply.fuse')}</span></b>}
@@ -103,7 +117,10 @@ export default function ScreenFront({ inst, units, reading, ctx }: Props) {
             </div>
           );
         })}
-        <p className={styles.line} data-end="">{age}</p>
+        <p className={styles.line} data-end="">
+          <span className={styles.total} data-ann="total">{t('bench.look.total')} <b data-live="wt" /></span>
+          {age}
+        </p>
       </div>
     );
   }

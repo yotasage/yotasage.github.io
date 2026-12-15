@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { requestControl } from '../../lib/bench/view/control';
 import { FixedFormat, ReadingFormat, unitOf } from '../../lib/bench/view/format';
 import { type BenchSettings, chainOf, DENSITIES, type Density, densityFor, detailsFor, instrumentScope, resolve, setDensity, setDetails, setShown, setView, shownOf, togglePin } from '../../lib/bench/view/settings';
@@ -11,6 +11,7 @@ import PillTabs, { type PillTabItem } from '../UI/PillTabs';
 import FrontPanel, { type DeckMemory } from './FrontPanel';
 import { type Item, type ItemCtx, itemsFor, troubleCount } from './items';
 import { type LiveBus, LiveWriter } from './live';
+import Warnings from './Warnings';
 
 interface Props {
   instruments: readonly InstrumentView[];
@@ -40,7 +41,7 @@ function tabState(inst: InstrumentView): 'on' | 'hold' | 'off' | 'bad' {
 }
 
 /** Everything a card's back says, for the instrument single mode shows: what is pinned first. */
-function DeckDetails({ inst, bus, settings, update }: { inst: InstrumentView; bus: LiveBus; settings: BenchSettings; update: Props['update'] }) {
+function DeckDetails({ inst, bus, client, settings, update }: { inst: InstrumentView; bus: LiveBus; client: BenchClient; settings: BenchSettings; update: Props['update'] }) {
   const { t } = useI18n();
   const root = useRef<HTMLElement | null>(null);
   const writer = useRef<LiveWriter | null>(null);
@@ -87,7 +88,8 @@ function DeckDetails({ inst, bus, settings, update }: { inst: InstrumentView; bu
     );
   };
   return (
-    <aside className={styles.details} id="bench-deck-details" ref={root} aria-label={t('bench.deck.detailsOf', { name: `${inst.model} ${inst.serial}` })} data-testid="bench-deck-details">
+    <aside className={styles.details} id="bench-deck-details" ref={root} tabIndex={-1} aria-label={t('bench.deck.detailsOf', { name: `${inst.model} ${inst.serial}` })} data-testid="bench-deck-details">
+      <Warnings inst={inst} client={client} t={t} onAcked={() => { if (root.current !== null) root.current.focus(); }} />
       <dl className={`${bench.items} ${styles.detailItems}`}>{items.map(row)}</dl>
     </aside>
   );
@@ -161,7 +163,7 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
       const inst = instruments[i];
       const l = bus.live.get(inst.key);
       w.set(`tab:${inst.key}`, tabText(inst, l));
-      w.set(`tabn:${inst.key}`, troubleCount(inst, l) > 0 ? '!' : '');
+      w.set(`tabn:${inst.key}`, troubleCount(inst) > 0 ? '!' : '');
     }
   };
   useIsoLayoutEffect(() => {
@@ -193,8 +195,26 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
   };
   const byKey = useMemo(() => new Map(instruments.map((i) => [i.key, i])), [instruments]);
   const current = byKey.get(shown);
+  // W6: a front's way to its details. Two or one per row have no room for them: the bench shows that instrument one
+  // at a time with its details open (the density buttons and "Fit the window" go back); one at a time opens them.
+  // The focus goes to the details once they are drawn. A stable function, so the fronts (memo) are not drawn again.
+  const toFocus = useRef(false);
+  const densityNow = useRef(density);
+  densityNow.current = density;
+  const onDetails = useCallback((key: string): void => {
+    toFocus.current = true;
+    update((s) => setDetails(setShown(densityNow.current === 'single' ? s : setDensity(s, 'single'), key), true));
+  }, [update]);
+  useEffect(() => {
+    if (!toFocus.current) return;
+    const d = document.getElementById('bench-deck-details');
+    if (d === null) return;
+    toFocus.current = false;
+    d.focus({ preventScroll: true });
+    d.scrollIntoView({ block: 'nearest' });
+  });
   const panel = (inst: InstrumentView): React.ReactNode => (
-    <FrontPanel key={inst.key} inst={inst} busy={busy} guard={guard} bus={bus} client={client} run={run} settings={settings} memory={mem} />
+    <FrontPanel key={inst.key} inst={inst} busy={busy} guard={guard} bus={bus} client={client} run={run} settings={settings} memory={mem} onDetails={onDetails} detailsOpen={single ? detailsOpen : null} />
   );
   const pressAllOff = (): void => {
     // Read-only today: the seam refuses, and the bar says so.
@@ -286,7 +306,7 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
               <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 8 6l-4 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
               {t('bench.deck.details')}
             </button>
-            {detailsOpen && <DeckDetails inst={current} bus={bus} settings={settings} update={update} />}
+            {detailsOpen && <DeckDetails inst={current} bus={bus} client={client} settings={settings} update={update} />}
           </div>
         </div>
       )}

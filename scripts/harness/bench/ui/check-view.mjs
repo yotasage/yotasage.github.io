@@ -3,6 +3,7 @@
 // run by `viewChecks` after v9). Called by check.mjs, on its page; see README.md for what each check asserts.
 
 import { sleep, until } from './cdp.mjs';
+import { MESSAGE_HOOK } from './hook.mjs';
 
 const PANELS = `[...document.querySelectorAll('[data-testid="bench-panel"]')]`;
 const SETTINGS = `document.querySelector('[data-testid="bench-settings"]')`;
@@ -37,22 +38,12 @@ export async function closeSettings(page) {
   await sleep(150);
 }
 
-/** Before the page's scripts: answers of the worker pass through a filter that, while `window.__trouble` names an
- * instrument, says it missed that many answers. The simulated bench has no way to miss one. */
-const TROUBLE_HOOK = `(() => {
-  const d = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
-  const bump = (o, depth) => {
-    if (o === null || typeof o !== 'object' || depth > 4) return;
-    if (Array.isArray(o)) { for (const x of o) bump(x, depth + 1); return; }
-    if (typeof o.timeouts === 'number' && o.key === window.__trouble.key) o.timeouts = window.__trouble.n;
-    for (const k of Object.keys(o)) if (typeof o[k] === 'object') bump(o[k], depth + 1);
-  };
-  Object.defineProperty(Worker.prototype, 'onmessage', {
-    configurable: true,
-    get() { return d.get.call(this); },
-    set(fn) { d.set.call(this, typeof fn !== 'function' ? fn : (e) => { if (window.__trouble) bump(e.data, 0); return fn.call(this, e); }); },
-  });
-})()`;
+/** Before the page's scripts: the worker's messages pass through a filter (hook.mjs) that v6 sets to say that an
+ * instrument missed answers and has new warnings. The simulated bench has no way to miss one. */
+const troublePatch = (key, n) => `window.__patch = (m) => { const walk = (o, depth) => { if (o === null || typeof o !== 'object' || depth > 4) return;
+  if (Array.isArray(o)) { for (const x of o) walk(x, depth + 1); return; }
+  if (o.key === ${JSON.stringify(key)}) { if (typeof o.timeouts === 'number') o.timeouts = ${n}; if (o.diag) o.diag = { ...o.diag, warnings: o.diag.warnings + ${n}, unseen: ${n} }; }
+  for (const k of Object.keys(o)) if (typeof o[k] === 'object') walk(o[k], depth + 1); }; walk(m, 0); }; window.__replay(); 1`;
 
 /**
  * Runs on a page that has just booted with nothing stored, nothing logging. Leaves every card on its front, with
@@ -96,7 +87,7 @@ export async function viewChecks(page, check, boot) {
   await sleep(300);
 
   // ---- v4: remembered over a reload; all cards at once --------------------------------------------------------------
-  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: TROUBLE_HOOK });
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: MESSAGE_HOOK });
   await page.send('Page.reload', {});
   await sleep(500);
   await boot(page);
@@ -116,19 +107,19 @@ export async function viewChecks(page, check, boot) {
 
   // ---- v6: a counter that signals trouble shows on the front -------------------------------------------------------
   const key2 = await page.eval(`${PANELS}[1].getAttribute('aria-label').replace(' ', ':')`);
-  await page.eval(`window.__trouble = { key: ${JSON.stringify(key2)}, n: 3 }; 1`);
+  await page.eval(troublePatch(key2, 3));
   await until('the trouble mark', 4000, () => page.eval(`getComputedStyle(${act(1, 'trouble')}).display !== 'none'`)).catch(() => {});
   const tr = await page.eval(`${PANELS}.map((p) => { const m = p.querySelector('[data-act="trouble"]'); return getComputedStyle(m).display === 'none' ? '' : m.textContent.replace(/\\s+/g, ' ').trim(); })`);
   await page.click(act(1, 'trouble'));
   await sleep(500);
   const led = await page.eval(`({ face: ${FACES}[1], missed: ${item(1, 'missed')}, mark: getComputedStyle(${act(1, 'trouble')}).display, focus: document.activeElement.textContent.trim() })`);
-  await page.eval(`window.__trouble = null; 1`);
+  await page.eval(`window.__patch = null; window.__replay(); 1`);
   await page.click(act(1, 'flip'));
   await until('the mark gone', 4000, () => page.eval(`getComputedStyle(${act(1, 'trouble')}).display === 'none'`)).catch(() => {});
   const gone = await page.eval(`getComputedStyle(${act(1, 'trouble')}).display`);
   check('v6 trouble is not hidden on the back',
-    tr[0] === '' && tr[2] === '' && tr[3] === '' && /^3 missed answers, faults or lost connections\. Show the details\.$/.test(tr[1]) && led.face === 'back' && led.missed === '3' && led.focus === 'Back to reading' && gone === 'none',
-    `meter 2 made to miss 3 answers (the worker's message changed on its way in): its front shows a mark "${tr[1]}", the others none; the mark leads to the back (${led.face}, Missed ${led.missed}, focus on "${led.focus}"); with the count back at 0 the mark is ${gone === 'none' ? 'gone' : 'still there'}`);
+    tr[0] === '' && tr[2] === '' && tr[3] === '' && /^3 new warnings since you last acknowledged\. Show the details\.$/.test(tr[1]) && led.face === 'back' && led.missed === '3' && led.focus === 'Back to reading' && gone === 'none',
+    `meter 2 made to miss 3 answers with 3 new warnings (the worker's messages changed on their way in): its front shows a mark "${tr[1]}", the others none; the mark leads to the back (${led.face}, Missed ${led.missed}, focus on "${led.focus}"); with the warnings back as the worker has them the mark is ${gone === 'none' ? 'gone' : 'still there'}`);
 
   // ---- v7, v8: pins ---------------------------------------------------------------------------------------------
   const box = `(() => { const o = ${PANELS}[0].getBoundingClientRect(); const r = ${PANELS}[0].querySelector('[data-live="value"]').getBoundingClientRect(); return [r.left - o.left, r.top - o.top, r.width, r.height].map((x) => x.toFixed(1)).join(); })()`;

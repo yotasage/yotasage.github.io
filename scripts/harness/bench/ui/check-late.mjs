@@ -46,7 +46,7 @@ export async function themeAndWords(page2, { check, shots }) {
   nb += '\n' + (await page2.eval(nbRead));
   await page2.click(`document.querySelector('[data-act="settings"]')`);
   await page2.click(`document.querySelector('[data-act="all-faces"]')`);
-  const english = ['Start all', 'Stop all', 'Not logging', 'Rows a second', 'Readings a second', 'Last reading', 'Connected', 'Give the front panel back', 'Disconnect', 'Master output',
+  const english = ['Start all', 'Stop all', 'Not logging', 'Rows a second', 'Readings a second', 'Last reading', 'Connected', 'Pause reading', 'Disconnect', 'Master output',
     'Note for the events file', 'Add note', 'Written this session', 'Nothing is being logged', 'Function', 'Range', 'Serial', 'Simulated', 'Channel', 'not armed', 'Connection lost', 'Size', 'Held',
     'Missed', 'Faults', 'Rows', 'rows', 'Download', 'Delete', 'recovered', 'finished', 'Files', 'Instruments', 'Add instrument', 'Connect all', 'off', 'ago', 'DC voltage', 'auto range', 'Details', 'Back to reading', 'Settings', 'Units', 'Pinned', 'Firmware', 'Null value', 'minutes', 'Close'];
   const left = english.filter((w) => new RegExp(`(^|[^A-Za-zÆØÅæøå])${w}($|[^A-Za-zÆØÅæøå])`).test(nb));
@@ -101,11 +101,11 @@ export async function againChecks(page2, { check, download, root }) {
     const run1 = await download(p2, evs.at(-1).name);
     const auto = run1.split('\n').filter((l) => /\tauto-start\t/.test(l));
     // Between two runs: the front panel of supply 1 given back and taken again, with no events file open.
-    await p2.click(button(panel(2), 'Give the front panel back'));
+    await p2.click(button(panel(2), 'Pause reading'));
     await until('supply 1 paused', 5000, async () => (await read())[2].status === 'paused');
     await sleep(1200);
     const between = (await eventFiles()).length;
-    await p2.click(button(panel(2), 'Take it back'));
+    await p2.click(button(panel(2), 'Resume reading'));
     await until('supply 1 polled again', 5000, async () => (await read())[2].status === 'connected');
     await p2.click(button(SESSION, 'Start all'));
     await until('logging', 5000, async () => (await read()).every((p) => p.logging));

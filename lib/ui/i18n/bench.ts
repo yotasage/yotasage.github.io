@@ -20,7 +20,7 @@ export const en = {
   'bench.note.real': 'It has not yet been run on the real instruments.',
   'bench.note.harness': 'The page itself is checked in Edge, also on simulated instruments, so expect rough edges with real ones.',
   'bench.note.limits':
-    'A meter set to FAST gives at most about 10 readings a second here. Two meters are paired by the PC clock, so their readings of one instant can be up to about 100 ms plus the poll interval apart. If the tab crashes, an instrument stays in remote: press “Unlock Keys” (local) on it.',
+    'A meter set to FAST gives at most about 10 readings a second here. Two meters are paired by the PC clock, so their readings of one instant can be up to about 100 ms plus the poll interval apart. The tool only asks questions, which leave an instrument in Local with its keys working, so a crashed tab leaves nothing to undo at the instrument.',
 
   // Support and boot
   'bench.support.none': 'This browser cannot run Instrument control: {why}',
@@ -39,7 +39,7 @@ export const en = {
   'bench.busy.recovering': 'Looking for files of earlier sessions',
   'bench.busy.connecting': 'Connecting',
   'bench.busy.reading-state': 'Reading the instrument’s state',
-  'bench.busy.panel': 'Handing over the front panel',
+  'bench.busy.panel': 'Pausing or resuming the reading',
   'bench.busy.stopping': 'Stopping',
   'bench.busy.download': 'Preparing a download',
   'bench.busy.deleting': 'Deleting a file',
@@ -77,7 +77,7 @@ export const en = {
   'bench.status.absent': 'Remembered, not connected in this visit. Press Connect all.',
   'bench.status.starting': 'Reading its state…',
   'bench.status.connected': 'Connected',
-  'bench.status.paused': 'The front panel is yours: not read until you take it back',
+  'bench.status.paused': 'Reading paused: the tool asks it nothing until you resume',
   'bench.status.lost': 'Lost: waiting for it to come back',
   'bench.status.notAnswering': 'Not answering: the link was closed and is tried again',
   'bench.status.frozen': 'USB stuck: its port does not close. Switch the instrument off and on, then reload the page',
@@ -153,10 +153,10 @@ export const en = {
   'bench.log.last': 'Last reading',
   'bench.log.start': 'Start logging',
   'bench.log.stop': 'Stop logging',
-  'bench.panel.give': 'Give the front panel back',
-  'bench.panel.take': 'Take it back',
+  'bench.panel.give': 'Pause reading',
+  'bench.panel.take': 'Resume reading',
   'bench.panel.giveHelp':
-    'While the front panel is yours the instrument is not read, so the log has a gap until you take it back.',
+    'The instrument stays in Local while the tool reads it, so its keys work either way. While reading is paused the tool asks it nothing, and the log has a gap until you resume.',
   'bench.panel.disconnect': 'Disconnect',
   'bench.panel.connect': 'Connect',
   'bench.panel.forget': 'Forget',
@@ -228,7 +228,7 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.note.real': 'Det er ennå ikke kjørt mot de virkelige instrumentene.',
   'bench.note.harness': 'Selve siden er sjekket i Edge, også den med simulerte instrumenter, så vent deg noen ujevnheter med virkelige.',
   'bench.note.limits':
-    'Et multimeter satt til FAST gir her høyst omtrent 10 avlesninger i sekundet. To multimetre pares med PC-klokken, så avlesningene deres av samme øyeblikk kan ligge opptil omtrent 100 ms pluss avspørringsintervallet fra hverandre. Krasjer fanen, blir instrumentet stående i fjernstyring: trykk «Unlock Keys» (lokal) på det.',
+    'Et multimeter satt til FAST gir her høyst omtrent 10 avlesninger i sekundet. To multimetre pares med PC-klokken, så avlesningene deres av samme øyeblikk kan ligge opptil omtrent 100 ms pluss avspørringsintervallet fra hverandre. Verktøyet stiller bare spørsmål, som lar instrumentet stå i Lokal med tastene i bruk, så en fane som krasjer, etterlater ingenting å rette på instrumentet.',
 
   'bench.support.none': 'Denne nettleseren kan ikke kjøre Instrumentstyring: {why}',
   'bench.support.noSerial':
@@ -245,7 +245,7 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.busy.recovering': 'Leter etter filer fra tidligere økter',
   'bench.busy.connecting': 'Kobler til',
   'bench.busy.reading-state': 'Leser instrumentets tilstand',
-  'bench.busy.panel': 'Gir fra seg frontpanelet',
+  'bench.busy.panel': 'Setter lesingen på pause eller fortsetter den',
   'bench.busy.stopping': 'Stopper',
   'bench.busy.download': 'Gjør klar en nedlasting',
   'bench.busy.deleting': 'Sletter en fil',
@@ -281,7 +281,7 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.status.absent': 'Husket, ikke tilkoblet i dette besøket. Trykk Koble til alle.',
   'bench.status.starting': 'Leser tilstanden …',
   'bench.status.connected': 'Tilkoblet',
-  'bench.status.paused': 'Frontpanelet er ditt: leses ikke før du tar det tilbake',
+  'bench.status.paused': 'Lesingen er satt på pause: verktøyet spør det ikke om noe før du fortsetter',
   'bench.status.lost': 'Mistet: venter på at det kommer tilbake',
   'bench.status.notAnswering': 'Svarer ikke: forbindelsen ble lukket og prøves igjen',
   'bench.status.frozen': 'USB henger: porten lukkes ikke. Slå instrumentet av og på, og last så siden på nytt',
@@ -357,10 +357,10 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.log.last': 'Siste avlesning',
   'bench.log.start': 'Start logging',
   'bench.log.stop': 'Stopp logging',
-  'bench.panel.give': 'Gi frontpanelet tilbake',
-  'bench.panel.take': 'Ta det tilbake',
+  'bench.panel.give': 'Sett lesingen på pause',
+  'bench.panel.take': 'Fortsett lesingen',
   'bench.panel.giveHelp':
-    'Mens frontpanelet er ditt, leses ikke instrumentet, så loggen har et hull til du tar det tilbake.',
+    'Instrumentet står i Lokal mens verktøyet leser det, så tastene virker uansett. Mens lesingen er på pause, spør verktøyet det ikke om noe, og loggen har et hull til du fortsetter.',
   'bench.panel.disconnect': 'Koble fra',
   'bench.panel.connect': 'Koble til',
   'bench.panel.forget': 'Glem',

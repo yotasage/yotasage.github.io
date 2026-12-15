@@ -135,7 +135,7 @@ async function main() {
   // ---- e. the front panel of meter 1 -----------------------------------------------------------------------------
   const P0 = `${PANELS}[0]`;
   const fileBefore = (await page.eval(READ_FILES)).find((f) => f.name.includes(panels[0].serial) && f.state === 'writing').name;
-  await page.click(button(P0, 'Give the front panel back'));
+  await page.click(button(P0, 'Pause reading'));
   await until('meter 1 paused', 3000, async () => (await page.eval(READ_PANELS))[0].status === 'paused');
   await sleep(700);
   const e0 = await page.eval(READ_PANELS);
@@ -145,9 +145,9 @@ async function main() {
     `meter 1 (front panel given back): reading dimmed ${e1[0].stale}, "${e1[0].age}", pill "${e1[0].pill}"; meter 2: dimmed ${e1[1].stale}, "${e1[1].age}", pill "${e1[1].pill}"`);
   const stood = count(e1[0].live.rows) - count(e0[0].live.rows);
   const went = count(e1[1].live.rows) - count(e0[1].live.rows);
-  check('e1 front panel given back', stood === 0 && went >= 8 && /front panel is yours/.test(e1[0].statusText) && e1[0].logging,
+  check('e1 front panel given back', stood === 0 && went >= 8 && /Reading paused/.test(e1[0].statusText) && e1[0].logging,
     `in 2.5 s meter 1 gained ${stood} rows and meter 2 ${went}; meter 1 says "${e1[0].statusText.trim()}"`);
-  await page.click(button(P0, 'Take it back'));
+  await page.click(button(P0, 'Resume reading'));
   await until('meter 1 connected again', 3000, async () => (await page.eval(READ_PANELS))[0].status === 'connected');
   await sleep(2500);
   const e2 = await page.eval(READ_PANELS);
