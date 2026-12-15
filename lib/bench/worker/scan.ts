@@ -1,0 +1,360 @@
+// The bench core's ports (D38, D39, D47, D48, F4), moved out of core.ts in step X7: the port sources ("Connect
+// all" arms them), a record per port, the scan that opens free ports and has links.ts bind them by serial, the
+// retries after a loss, and how a link's end is settled (closed by the visitor, lost, not answering, unplugged or
+// frozen). The core hands it its clock, its instruments and the few ways it has of telling the page (`ScanHost`);
+// the drivers, logs and files stay in core.ts.
+
+import type { Clock } from '../clock';
+import type { LinkRouter } from '../links';
+import { SESSION, type EventLog } from '../log/events';
+import type { CloseInfo } from '../transport/transport';
+import type { DiagNote } from './diagnostics';
+import { Metered, withTimeout, type PortHandle, type PortSource } from './ports';
+import { errorText, type BusyView, type InstrumentStatus, type PortStatus, type PortView } from './protocol';
+import { linkEnd, portView, type Inst, type PortRec, type Src } from './state';
+
+/** Waits between looks for a lost instrument, ms; the last one repeats. */
+export const RETRY_MS: readonly number[] = [300, 1000, 2000, 5000];
+/** Looks without a port event before the worker waits for one (or for "Connect all"). */
+export const RETRY_MAX = 60;
+/** Tries of a port that does not open or answer before "Connect all" is needed. */
+export const PORT_TRIES = 5;
+export const OPEN_TIMEOUT_MS = 5000;
+/** How long the port list is given to say whether the port of a link that ended is still there. */
+export const GONE_LIST_MS = 1000;
+export const STUCK = 'Its USB port is stuck: switch the instrument off and on, then reload the page.';
+const NOT_CLOSED = 'The port did not close: power-cycle the instrument, then reload the page.';
+
+/** What the ports need of the core. */
+export interface ScanHost {
+  readonly clock: Clock;
+  /** Every instrument since the worker started, by key (the core's own map). */
+  readonly insts: ReadonlyMap<string, Inst>;
+  ready(): boolean;
+  router(): LinkRouter;
+  events(): EventLog;
+  note(key: string, n: DiagNote): void;
+  setStatus(i: Inst, status: InstrumentStatus): void;
+  problem(text: string): void;
+  touch(): void;
+  wall(t: number): number;
+  begin(what: BusyView['what'], key: string | null, total: number): BusyView;
+  end(b: BusyView): void;
+}
+
+/** What a link's end is judged by, taken when it ended (review 3, finding 10). */
+interface Ending {
+  leaving: boolean;
+  faulted: boolean;
+  raw: string;
+  /** `i.gen` then: a later bind moves it on (`startDriver`), and the instrument is then another life's. */
+  gen: number;
+}
+
+export class PortScan {
+  readonly srcs: Src[] = [];
+  readonly ports = new Map<PortHandle, PortRec>();
+  readonly byId = new Map<string, PortRec>();
+  /** The scans run one after the other; this resolves when the last one queued has run. */
+  scans: Promise<void> = Promise.resolve();
+  /** Looks since the last port event or "Connect all" (`RETRY_MS`, `RETRY_MAX`). */
+  retryN = 0;
+  private autoQueued = false;
+  private cancelRetry: (() => void) | null = null;
+  /** Port objects that did not close (D48): never opened again, also when one leaves the list and comes back. */
+  private readonly stuck = new WeakSet<PortHandle>();
+
+  constructor(private readonly host: ScanHost) {}
+
+  /** Whether "Connect all" holds for any source. */
+  get armed(): boolean {
+    for (const s of this.srcs) if (s.armed) return true;
+    return false;
+  }
+
+  add(source: PortSource, sim: boolean): Src {
+    const src: Src = { source, armed: false, sim, unwatch: () => {} };
+    src.unwatch = source.watch(() => {
+      if (src.armed) {
+        this.retryN = 0;
+        this.autoScan();
+      }
+    });
+    this.srcs.push(src);
+    return src;
+  }
+
+  /** A source taken away (the simulated bench switched off): its watch, the source and its ports' records go. */
+  remove(src: Src): void {
+    src.unwatch();
+    src.source.dispose?.();
+    this.srcs.splice(this.srcs.indexOf(src), 1);
+    for (const [h, rec] of this.ports) {
+      if (rec.src !== src) continue;
+      this.ports.delete(h);
+      this.byId.delete(h.id);
+    }
+  }
+
+  /** Stops looking: every source disarmed, the next look called off; resolves when the scan under way is done. */
+  halt(): Promise<void> {
+    for (const s of this.srcs) s.armed = false;
+    if (this.cancelRetry !== null) this.cancelRetry();
+    this.cancelRetry = null;
+    return this.scans;
+  }
+
+  /** On shutdown, after `halt`: every source's watch and the sources go. */
+  dispose(): void {
+    for (const s of this.srcs) {
+      s.unwatch();
+      s.source.dispose?.();
+    }
+    this.srcs.length = 0;
+  }
+
+  views(): PortView[] {
+    const out: PortView[] = [];
+    for (const rec of this.ports.values()) out.push(portView(rec));
+    return out;
+  }
+
+  scan(auto: boolean, only: Src | null, key: string | null = null): Promise<void> {
+    const run = this.scans.then(() => this.scanOnce(auto, only, key));
+    this.scans = run.catch((e) => this.host.problem(`Looking for instruments failed: ${errorText(e)}`));
+    return run;
+  }
+
+  autoScan(): void {
+    if (this.autoQueued || !this.host.ready()) return;
+    this.autoQueued = true;
+    void this.scan(true, null).catch(() => {});
+  }
+
+  private async scanOnce(auto: boolean, only: Src | null, key: string | null): Promise<void> {
+    if (auto) this.autoQueued = false;
+    const host = this.host;
+    if (!host.ready()) return;
+    const todo: PortRec[] = [];
+    for (const src of this.srcs) {
+      if (!src.armed || (only !== null && src !== only)) continue;
+      let handles: PortHandle[];
+      try {
+        handles = await src.source.list();
+      } catch (e) {
+        host.problem(`The ports could not be listed: ${errorText(e)}`);
+        continue;
+      }
+      for (const [h, rec] of this.ports) {
+        if (rec.src !== src || rec.busy || rec.status === 'bound' || handles.includes(h)) continue;
+        const i = rec.key === null ? undefined : host.insts.get(rec.key);
+        if (i !== undefined && i.rec === rec) {
+          if (i.status === 'frozen') {
+            // Review 3, finding 9: found stuck while the list hung or failed (taken as still there), its port has
+            // left since: unplugged after all, so plugging it in again brings it back. The stuck port object
+            // itself is never opened again (D48, `stuck`).
+            i.reason = 'unplugged';
+            i.suspect = true;
+            i.losses++;
+            host.note(i.key, { t: host.clock.now(), kind: 'portGone', message: 'Its USB port went away (a cable, the hub or its power): waiting for it to come back.' });
+            host.setStatus(i, 'lost');
+          } else if (i.status === 'notAnswering' || (i.status === 'lost' && i.reason !== 'unplugged')) {
+            // Its link ended (or it stopped answering, R1's supplies) and then its port went away: unplugged (F4).
+            i.reason = 'unplugged';
+            host.note(i.key, { t: host.clock.now(), kind: 'portGone', message: 'Its USB port went away (a cable, the hub or its power): waiting for it to come back.' });
+            host.setStatus(i, 'lost');
+          }
+        }
+        this.ports.delete(h);
+        this.byId.delete(h.id);
+        host.touch();
+      }
+      for (const h of handles) {
+        let rec = this.ports.get(h);
+        if (rec === undefined) {
+          rec = { handle: h, src, status: 'free', message: '', key: null, since: host.wall(host.clock.now()), tries: 0, busy: false, metered: null };
+          this.ports.set(h, rec);
+          this.byId.set(h.id, rec);
+          host.touch();
+        }
+        if (key !== null && rec.key !== key && rec.key !== null) continue;
+        if (!auto) rec.tries = 0;
+        if (this.eligible(rec, auto)) todo.push(rec);
+      }
+    }
+    if (todo.length > 0) {
+      const b = host.begin('connecting', null, todo.length);
+      await Promise.all(
+        todo.map(async (rec) => {
+          try {
+            await this.tryPort(rec);
+          } catch (e) {
+            this.set(rec, 'failed', errorText(e));
+          }
+          rec.busy = false;
+          b.done++;
+          host.touch();
+        }),
+      );
+      host.end(b);
+    }
+    this.planRetry();
+  }
+
+  private eligible(rec: PortRec, auto: boolean): boolean {
+    if (rec.busy) return false;
+    // A stuck port object back in the list (a new record) is marked again; one still marked keeps its message.
+    if (rec.handle.frozen || (rec.status !== 'frozen' && this.stuck.has(rec.handle))) {
+      this.set(rec, 'frozen', NOT_CLOSED);
+      return false;
+    }
+    switch (rec.status) {
+      case 'free':
+        return !auto || rec.tries < PORT_TRIES;
+      case 'silent':
+      case 'failed':
+        return !auto || rec.tries < PORT_TRIES;
+      case 'bound':
+      case 'frozen':
+      case 'opening':
+      case 'identifying':
+        return false;
+      default:
+        return !auto;
+    }
+  }
+
+  set(rec: PortRec, status: PortStatus, message: string): void {
+    if (status === 'frozen') this.stuck.add(rec.handle);
+    if (rec.status === status && rec.message === message) return;
+    const said = rec.status !== status;
+    rec.status = status;
+    rec.message = message;
+    const host = this.host;
+    rec.since = host.wall(host.clock.now());
+    if (said && (status === 'streaming' || status === 'silent' || status === 'unknown' || status === 'failed' || status === 'frozen' || status === 'duplicate')) {
+      host.events().line(host.clock.now(), SESSION, 'error', `port=${rec.handle.label}; status=${status}; ${message}`);
+    }
+    host.touch();
+  }
+
+  /** One life of a port: open, identify (its bytes go nowhere else, D47), bind by serial. */
+  private async tryPort(rec: PortRec): Promise<void> {
+    const h = rec.handle;
+    const clock = this.host.clock;
+    rec.busy = true;
+    rec.tries++;
+    this.set(rec, 'opening', '');
+    const opening = h.open();
+    let metered: Metered;
+    try {
+      metered = new Metered(await withTimeout(clock, opening, OPEN_TIMEOUT_MS, 'The port did not open in time.'), clock);
+    } catch (e) {
+      // A port that opens after all is closed again.
+      opening.then((t) => t.close('opened too late').catch(() => {}), () => {});
+      this.set(rec, h.frozen ? 'frozen' : 'failed', errorText(e));
+      return;
+    }
+    rec.metered = metered;
+    this.set(rec, 'identifying', '');
+    const adopted = await this.host.router().adopt(metered, h.id).catch((e: unknown) => {
+      void metered.close('not identified').catch(() => {});
+      throw e;
+    });
+    if (adopted.kind === 'bound') return; // the core's onBound did the rest
+    if (adopted.kind === 'duplicate') {
+      rec.key = adopted.identity.key;
+      this.set(rec, 'duplicate', `${adopted.identity.key} already has a link.`);
+      return;
+    }
+    const id = adopted.identity;
+    // Nothing is sent to it (a streaming meter is left as it is); the port is closed, the close raced by the session.
+    await adopted.session.close('not an instrument this tool knows');
+    if (adopted.session.frozen) this.set(rec, 'frozen', NOT_CLOSED);
+    else if (id.kind === 'streaming') this.set(rec, 'streaming', `A meter left streaming its readings (${id.sample.trim()}): switch it off and on, then connect again.`);
+    else if (id.kind === 'silent') this.set(rec, 'silent', id.message);
+    else this.set(rec, 'unknown', id.reply.slice(0, 80));
+  }
+
+  planRetry(): void {
+    if (this.cancelRetry !== null || !this.host.ready() || this.retryN >= RETRY_MAX) return;
+    let need = false;
+    for (const i of this.host.insts.values()) if ((i.status === 'lost' || i.status === 'notAnswering') && i.rec !== null && i.rec.src.armed) need = true;
+    if (!need) {
+      for (const rec of this.ports.values()) {
+        if (rec.src.armed && !rec.busy && (rec.status === 'free' || rec.status === 'silent' || rec.status === 'failed') && rec.tries < PORT_TRIES && rec.tries > 0) need = true;
+      }
+    }
+    if (!need) return;
+    const wait = RETRY_MS[this.retryN < RETRY_MS.length ? this.retryN : RETRY_MS.length - 1];
+    this.retryN++;
+    this.cancelRetry = this.host.clock.timer(wait, () => {
+      this.cancelRetry = null;
+      this.autoScan();
+    });
+  }
+
+  private retrySoon(): void {
+    this.retryN = 0;
+    if (this.cancelRetry !== null) this.cancelRetry();
+    this.cancelRetry = null;
+    this.planRetry();
+  }
+
+  /** An instrument's link ended at `t` (the core has let go of its session and driver and moved `i.gen` on). F4:
+   * whether the port is still there decides (`linkEnd`); the port stays `bound` while that is looked up. Finding
+   * 10: what the end is judged by is taken now, as the instrument may be bound again before the list answers. */
+  unbound(i: Inst, rec: PortRec | undefined, info: CloseInfo, frozen: boolean, t: number): void {
+    const e: Ending = { leaving: i.leaving, faulted: i.faulted, raw: i.faulted && i.raw !== '' ? i.raw : info.message, gen: i.gen };
+    if (!frozen && (e.leaving || (!e.faulted && !info.lost))) this.settle(i, rec, info, e, false, false, t);
+    else void this.gone(rec).then((gone) => this.settle(i, rec, info, e, frozen, gone, t));
+  }
+
+  /** The browser said the port left, or it is not listed (a list that hangs or fails: still there, until a scan
+   * finds it gone, finding 9). */
+  private async gone(rec: PortRec | undefined): Promise<boolean> {
+    if (rec === undefined || rec.handle.left === true) return true;
+    try {
+      return !(await withTimeout(this.host.clock, rec.src.source.list(), GONE_LIST_MS, 'list')).includes(rec.handle);
+    } catch {
+      return false;
+    }
+  }
+
+  private settle(i: Inst, rec: PortRec | undefined, info: CloseInfo, e: Ending, frozen: boolean, gone: boolean, t: number): void {
+    const host = this.host;
+    const end = linkEnd(e.leaving, e.faulted, info.lost, frozen, gone);
+    // Bound again (on another port object) while the list was asked: that life's status, reason and text stand.
+    const same = i.gen === e.gen;
+    host.events().disconnect(t, i.key, info, end.status === 'frozen', gone);
+    if (same) {
+      i.raw = e.raw;
+      i.message = '';
+      i.reason = end.reason;
+    }
+    host.note(i.key, { t, kind: end.kind, message: end.message, raw: e.raw });
+    if (end.status === 'frozen') {
+      if (rec !== undefined) this.set(rec, 'frozen', STUCK);
+      if (same) {
+        host.setStatus(i, 'frozen');
+        // A list that hung or failed may have kept a port that has left: the next look turns it to unplugged.
+        this.autoScan();
+      }
+      return;
+    }
+    if (end.status === 'disconnected') {
+      if (rec !== undefined && rec.status === 'bound') this.set(rec, 'released', '');
+      if (same) host.setStatus(i, 'disconnected');
+      return;
+    }
+    // The old link was lost all the same: it counts, whichever life the instrument is on now.
+    i.losses++;
+    if (same) i.suspect = info.lost || gone;
+    if (rec !== undefined && rec.status === 'bound') {
+      if (info.lost || gone) rec.tries = 0;
+      this.set(rec, 'free', '');
+    }
+    if (same) host.setStatus(i, end.status);
+    this.retrySoon();
+  }
+}

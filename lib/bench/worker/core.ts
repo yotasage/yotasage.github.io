@@ -25,26 +25,20 @@ import { BenchStore, recoverFiles, tidy, type RecoveredFile } from '../log/store
 import type { CloseInfo } from '../transport/transport';
 import { debugReport, instrumentExtra, type InstrumentExtra } from './debug';
 import { Diagnostics, meterNotes, supplyNotes, type DiagNote } from './diagnostics';
-import { Metered, withTimeout, type PortHandle, type PortSource } from './ports';
+import { withTimeout, type PortSource } from './ports';
 import {
-  errorText, PROTOCOL, type BusyView, type Command, type DebugReport, type DiagnosticsReply, type InstrumentStatus, type InstrumentView, type LiveView, type PortStatus,
-  type PortView, type Snapshot, type WorkerMessage,
+  errorText, PROTOCOL, type BusyView, type Command, type DebugReport, type DiagnosticsReply, type InstrumentStatus, type InstrumentView, type LiveView, type Snapshot,
+  type WorkerMessage,
 } from './protocol';
+import { PortScan, STUCK } from './scan';
 import {
-  absentView, fileBlob, fileViews, instrumentView, linkEnd, liveView, loggable, meterPowerCycled, newInst, portView, readRemembered, removeFile, supplyPowerCycled, writeRemembered, type Inst, type PortRec,
-  type Remembered, type Src,
+  absentView, fileBlob, fileViews, instrumentView, liveView, loggable, meterPowerCycled, newInst, readRemembered, removeFile, supplyPowerCycled, writeRemembered, type Inst, type Remembered, type Src,
 } from './state';
 
 export { meterPowerCycled, supplyPowerCycled } from './state';
+export { GONE_LIST_MS, OPEN_TIMEOUT_MS, PORT_TRIES, RETRY_MAX, RETRY_MS } from './scan';
 
 export const REMEMBERED_FILE = 'instruments.json';
-/** Waits between looks for a lost instrument, ms; the last one repeats. */
-export const RETRY_MS: readonly number[] = [300, 1000, 2000, 5000];
-/** Looks without a port event before the worker waits for one (or for "Connect all"). */
-export const RETRY_MAX = 60;
-/** Tries of a port that does not open or answer before "Connect all" is needed. */
-export const PORT_TRIES = 5;
-export const OPEN_TIMEOUT_MS = 5000;
 /** A driver's stop (selection back, `SYST:LOC`) is given this long; the close after it has the session's 2 s. */
 export const STOP_TIMEOUT_MS = 1500;
 
@@ -71,7 +65,6 @@ export interface CoreConfig {
 
 const EMPTY: Record<string, never> = {};
 type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport };
-const STUCK = 'Its USB port is stuck: switch the instrument off and on, then reload the page.';
 
 export class BenchCore {
   private readonly clock: Clock;
@@ -83,11 +76,10 @@ export class BenchCore {
   private root: DirLike | null = null;
   private offset: number;
   private recovered: RecoveredFile[] = [];
-  private readonly srcs: Src[] = [];
   private simSrc: Src | null = null;
-  private readonly ports = new Map<PortHandle, PortRec>();
-  private readonly portById = new Map<string, PortRec>();
   private readonly insts = new Map<string, Inst>();
+  /** The port sources, the ports, the scan and the retries, and how a link's end is settled (scan.ts, X7). */
+  private readonly scan: PortScan;
   private readonly remembered = new Map<string, Remembered>();
   private saving: Promise<void> = Promise.resolve();
   private saveDue = false;
@@ -100,10 +92,6 @@ export class BenchCore {
   private lastPost = -Infinity;
   private cancelPost: (() => void) | null = null;
   private readonly liveMs: number;
-  private scans: Promise<void> = Promise.resolve();
-  private autoQueued = false;
-  private cancelRetry: (() => void) | null = null;
-  private retryN = 0;
   /** A run started with "Start all" is going: an instrument that connects joins it (unless stopped by hand). */
   private runAll = false;
   /** Unix ms since when any instrument has been logging without a break; null while none is. */
@@ -116,7 +104,21 @@ export class BenchCore {
     this.liveMs = cfg.liveMs ?? 100;
     const pair = cfg.pair();
     this.offset = pair.wall - pair.stamp;
-    if (cfg.ports !== null) this.addSource(cfg.ports, false);
+    this.scan = new PortScan({
+      clock: this.clock,
+      insts: this.insts,
+      ready: () => this.boot === 'ready',
+      router: () => this.router as LinkRouter,
+      events: () => this.events as EventLog,
+      note: (key, n) => this.note(key, n),
+      setStatus: (i, status) => this.setStatus(i, status),
+      problem: (text) => this.problem(text),
+      touch: () => this.touch(),
+      wall: (t) => this.wall(t),
+      begin: (what, key, total) => this.begin(what, key, total),
+      end: (b) => this.end(b),
+    });
+    if (cfg.ports !== null) this.scan.add(cfg.ports, false);
   }
 
   /** Whether any instrument is logging. */
@@ -169,18 +171,18 @@ export class BenchCore {
           await this.connectOne(this.inst(cmd.key));
           return EMPTY;
         }
-        if (this.srcs.length === 0) throw new Error('Web Serial is not available here: only the simulated instruments work.');
-        for (const s of this.srcs) s.armed = true;
+        if (this.scan.srcs.length === 0) throw new Error('Web Serial is not available here: only the simulated instruments work.');
+        for (const s of this.scan.srcs) s.armed = true;
         this.ensureEvents();
-        this.retryN = 0;
-        await this.scan(false, null);
+        this.scan.retryN = 0;
+        await this.scan.scan(false, null);
         return EMPTY;
       case 'simulate':
         await this.simulate(cmd.on);
         return EMPTY;
       case 'disconnect': {
         if (cmd.key === undefined) {
-          for (const s of this.srcs) s.armed = false;
+          for (const s of this.scan.srcs) s.armed = false;
           await this.release(Array.from(this.insts.values()));
         } else await this.release([this.inst(cmd.key)]);
         this.runChanged();
@@ -282,12 +284,12 @@ export class BenchCore {
   private async connectOne(i: Inst): Promise<void> {
     if (i.session !== null) return;
     if (i.status === 'frozen') throw new Error(STUCK);
-    const src = this.srcs.find((s) => s.sim === i.simulated);
+    const src = this.scan.srcs.find((s) => s.sim === i.simulated);
     if (src === undefined) throw new Error(i.simulated ? 'The simulated instruments are switched off.' : 'Web Serial is not available here: only the simulated instruments work.');
     src.armed = true;
     this.ensureEvents();
-    this.retryN = 0;
-    await this.scan(false, src, i.key);
+    this.scan.retryN = 0;
+    await this.scan.scan(false, src, i.key);
     if (i.session === null) throw new Error(`${i.key} did not answer on a free port: is it plugged in and switched on? "Connect all" looks on every port.`);
   }
 
@@ -308,29 +310,17 @@ export class BenchCore {
     });
   }
 
-  // --- ports -----------------------------------------------------------------------------------------------------
-
-  private addSource(source: PortSource, sim: boolean): Src {
-    const src: Src = { source, armed: false, sim, unwatch: () => {} };
-    src.unwatch = source.watch(() => {
-      if (src.armed) {
-        this.retryN = 0;
-        this.autoScan();
-      }
-    });
-    this.srcs.push(src);
-    return src;
-  }
+  // --- ports (the rest is in scan.ts) --------------------------------------------------------------------------
 
   private async simulate(on: boolean): Promise<void> {
     if (on) {
       if (this.simSrc === null) {
-        this.simSrc = this.addSource(this.cfg.sim(this.clock), true);
+        this.simSrc = this.scan.add(this.cfg.sim(this.clock), true);
         this.ensureEvents();
         (this.events as EventLog).line(this.clock.now(), SESSION, 'note', 'simulated instruments added: their readings are made up by this tool (serial numbers starting with SIM)');
       }
       this.simSrc.armed = true;
-      await this.scan(false, this.simSrc);
+      await this.scan.scan(false, this.simSrc);
       return;
     }
     const src = this.simSrc;
@@ -340,16 +330,9 @@ export class BenchCore {
     for (const i of this.insts.values()) if (i.rec !== null && i.rec.src === src) list.push(i);
     await this.release(list);
     this.runChanged();
-    await this.scans;
-    src.unwatch();
-    src.source.dispose?.();
-    this.srcs.splice(this.srcs.indexOf(src), 1);
+    await this.scan.scans;
+    this.scan.remove(src);
     this.simSrc = null;
-    for (const [h, rec] of this.ports) {
-      if (rec.src !== src) continue;
-      this.ports.delete(h);
-      this.portById.delete(h.id);
-    }
     for (const i of list) {
       if (i.session === null) {
         i.rec = null;
@@ -360,176 +343,10 @@ export class BenchCore {
     this.touch();
   }
 
-  private scan(auto: boolean, only: Src | null, key: string | null = null): Promise<void> {
-    const run = this.scans.then(() => this.scanOnce(auto, only, key));
-    this.scans = run.catch((e) => this.problem(`Looking for instruments failed: ${errorText(e)}`));
-    return run;
-  }
-
-  private autoScan(): void {
-    if (this.autoQueued || this.boot !== 'ready') return;
-    this.autoQueued = true;
-    void this.scan(true, null).catch(() => {});
-  }
-
-  private async scanOnce(auto: boolean, only: Src | null, key: string | null): Promise<void> {
-    if (auto) this.autoQueued = false;
-    if (this.boot !== 'ready') return;
-    const todo: PortRec[] = [];
-    for (const src of this.srcs) {
-      if (!src.armed || (only !== null && src !== only)) continue;
-      let handles: PortHandle[];
-      try {
-        handles = await src.source.list();
-      } catch (e) {
-        this.problem(`The ports could not be listed: ${errorText(e)}`);
-        continue;
-      }
-      for (const [h, rec] of this.ports) {
-        if (rec.src !== src || rec.busy || rec.status === 'bound' || rec.status === 'frozen' || handles.includes(h)) continue;
-        const i = rec.key === null ? undefined : this.insts.get(rec.key);
-        // Its link ended (or it stopped answering, R1's supplies) and then its port went away: unplugged (F4).
-        if (i !== undefined && i.rec === rec && (i.status === 'notAnswering' || (i.status === 'lost' && i.reason !== 'unplugged'))) {
-          i.reason = 'unplugged';
-          this.note(i.key, { t: this.clock.now(), kind: 'portGone', message: 'Its USB port went away (a cable, the hub or its power): waiting for it to come back.' });
-          this.setStatus(i, 'lost');
-        }
-        this.ports.delete(h);
-        this.portById.delete(h.id);
-        this.touch();
-      }
-      for (const h of handles) {
-        let rec = this.ports.get(h);
-        if (rec === undefined) {
-          rec = { handle: h, src, status: 'free', message: '', key: null, since: this.wall(this.clock.now()), tries: 0, busy: false, metered: null };
-          this.ports.set(h, rec);
-          this.portById.set(h.id, rec);
-          this.touch();
-        }
-        if (key !== null && rec.key !== key && rec.key !== null) continue;
-        if (!auto) rec.tries = 0;
-        if (this.eligible(rec, auto)) todo.push(rec);
-      }
-    }
-    if (todo.length > 0) {
-      const b = this.begin('connecting', null, todo.length);
-      await Promise.all(
-        todo.map(async (rec) => {
-          try {
-            await this.tryPort(rec);
-          } catch (e) {
-            this.setPort(rec, 'failed', errorText(e));
-          }
-          rec.busy = false;
-          b.done++;
-          this.touch();
-        }),
-      );
-      this.end(b);
-    }
-    this.planRetry();
-  }
-
-  private eligible(rec: PortRec, auto: boolean): boolean {
-    if (rec.busy) return false;
-    if (rec.handle.frozen) {
-      this.setPort(rec, 'frozen', 'The port did not close: power-cycle the instrument, then reload the page.');
-      return false;
-    }
-    switch (rec.status) {
-      case 'free':
-        return !auto || rec.tries < PORT_TRIES;
-      case 'silent':
-      case 'failed':
-        return !auto || rec.tries < PORT_TRIES;
-      case 'bound':
-      case 'frozen':
-      case 'opening':
-      case 'identifying':
-        return false;
-      default:
-        return !auto;
-    }
-  }
-
-  private setPort(rec: PortRec, status: PortStatus, message: string): void {
-    if (rec.status === status && rec.message === message) return;
-    const said = rec.status !== status;
-    rec.status = status;
-    rec.message = message;
-    rec.since = this.wall(this.clock.now());
-    if (said && (status === 'streaming' || status === 'silent' || status === 'unknown' || status === 'failed' || status === 'frozen' || status === 'duplicate')) {
-      (this.events as EventLog).line(this.clock.now(), SESSION, 'error', `port=${rec.handle.label}; status=${status}; ${message}`);
-    }
-    this.touch();
-  }
-
-  /** One life of a port: open, identify (its bytes go nowhere else, D47), bind by serial. */
-  private async tryPort(rec: PortRec): Promise<void> {
-    const h = rec.handle;
-    rec.busy = true;
-    rec.tries++;
-    this.setPort(rec, 'opening', '');
-    const opening = h.open();
-    let metered: Metered;
-    try {
-      metered = new Metered(await withTimeout(this.clock, opening, OPEN_TIMEOUT_MS, 'The port did not open in time.'), this.clock);
-    } catch (e) {
-      // A port that opens after all is closed again.
-      opening.then((t) => t.close('opened too late').catch(() => {}), () => {});
-      this.setPort(rec, h.frozen ? 'frozen' : 'failed', errorText(e));
-      return;
-    }
-    rec.metered = metered;
-    this.setPort(rec, 'identifying', '');
-    const adopted = await (this.router as LinkRouter).adopt(metered, h.id).catch((e: unknown) => {
-      void metered.close('not identified').catch(() => {});
-      throw e;
-    });
-    if (adopted.kind === 'bound') return; // onBound did the rest
-    if (adopted.kind === 'duplicate') {
-      rec.key = adopted.identity.key;
-      this.setPort(rec, 'duplicate', `${adopted.identity.key} already has a link.`);
-      return;
-    }
-    const id = adopted.identity;
-    // Nothing is sent to it (a streaming meter is left as it is); the port is closed, the close raced by the session.
-    await adopted.session.close('not an instrument this tool knows');
-    if (adopted.session.frozen) this.setPort(rec, 'frozen', 'The port did not close: power-cycle the instrument, then reload the page.');
-    else if (id.kind === 'streaming') this.setPort(rec, 'streaming', `A meter left streaming its readings (${id.sample.trim()}): switch it off and on, then connect again.`);
-    else if (id.kind === 'silent') this.setPort(rec, 'silent', id.message);
-    else this.setPort(rec, 'unknown', id.reply.slice(0, 80));
-  }
-
-  private planRetry(): void {
-    if (this.cancelRetry !== null || this.boot !== 'ready' || this.retryN >= RETRY_MAX) return;
-    let need = false;
-    for (const i of this.insts.values()) if ((i.status === 'lost' || i.status === 'notAnswering') && i.rec !== null && i.rec.src.armed) need = true;
-    if (!need) {
-      for (const rec of this.ports.values()) {
-        if (rec.src.armed && !rec.busy && (rec.status === 'free' || rec.status === 'silent' || rec.status === 'failed') && rec.tries < PORT_TRIES && rec.tries > 0) need = true;
-      }
-    }
-    if (!need) return;
-    const wait = RETRY_MS[this.retryN < RETRY_MS.length ? this.retryN : RETRY_MS.length - 1];
-    this.retryN++;
-    this.cancelRetry = this.clock.timer(wait, () => {
-      this.cancelRetry = null;
-      this.autoScan();
-    });
-  }
-
-  private retrySoon(): void {
-    this.retryN = 0;
-    if (this.cancelRetry !== null) this.cancelRetry();
-    this.cancelRetry = null;
-    this.planRetry();
-  }
-
   // --- instruments -----------------------------------------------------------------------------------------------
 
   private onBound(bound: Bound): void {
-    const rec = this.portById.get(bound.label);
+    const rec = this.scan.byId.get(bound.label);
     if (rec === undefined) throw new Error(`No port ${bound.label}.`);
     const now = this.clock.now();
     const id = bound.identity;
@@ -556,7 +373,7 @@ export class BenchCore {
     i.aT = i.bT = now;
     i.aN = i.bN = i.n;
     rec.key = bound.key;
-    this.setPort(rec, 'bound', '');
+    this.scan.set(rec, 'bound', '');
     const events = this.events as EventLog;
     const store = this.store as BenchStore;
     events.connect(now, id, rec.handle.label);
@@ -666,10 +483,10 @@ export class BenchCore {
     void s.close('The instrument stopped answering.');
   }
 
-  /** F4: whether the port is still there decides (`linkEnd`); the port stays `bound` while that is looked up. */
+  /** The link ended: the drivers are let go of here, the end is settled by scan.ts (F4, findings 9 and 10). */
   private onUnbound(bound: Bound, info: CloseInfo, frozen: boolean): void {
     const i = this.insts.get(bound.key);
-    const rec = this.portById.get(bound.label);
+    const rec = this.scan.byId.get(bound.label);
     const now = this.clock.now();
     if (i === undefined) {
       (this.events as EventLog).disconnect(now, bound.key, info, frozen);
@@ -683,46 +500,7 @@ export class BenchCore {
     i.metered = null;
     i.gen++;
     if (rec !== undefined) rec.metered = null;
-    if (!frozen && (i.leaving || (!i.faulted && !info.lost))) this.settle(i, rec, info, false, false, now);
-    else void this.gone(rec).then((gone) => this.settle(i, rec, info, frozen, gone, now));
-  }
-
-  /** The browser said the port left, or it is not listed (a list that hangs: still there). */
-  private async gone(rec: PortRec | undefined): Promise<boolean> {
-    if (rec === undefined || rec.handle.left === true) return true;
-    try {
-      return !(await withTimeout(this.clock, rec.src.source.list(), 1000, 'list')).includes(rec.handle);
-    } catch {
-      return false;
-    }
-  }
-
-  private settle(i: Inst, rec: PortRec | undefined, info: CloseInfo, frozen: boolean, gone: boolean, t: number): void {
-    const end = linkEnd(i.leaving, i.faulted, info.lost, frozen, gone);
-    (this.events as EventLog).disconnect(t, i.key, info, end.status === 'frozen', gone);
-    i.raw = i.faulted && i.raw !== '' ? i.raw : info.message;
-    i.message = '';
-    i.reason = end.reason;
-    this.note(i.key, { t, kind: end.kind, message: end.message, raw: i.raw });
-    if (end.status === 'frozen') {
-      if (rec !== undefined) this.setPort(rec, 'frozen', STUCK);
-      this.setStatus(i, 'frozen');
-      return;
-    }
-    if (end.status === 'disconnected') {
-      if (rec !== undefined && rec.status === 'bound') this.setPort(rec, 'released', '');
-      if (i.session === null) this.setStatus(i, 'disconnected');
-      return;
-    }
-    i.losses++;
-    i.suspect = info.lost || gone;
-    if (rec !== undefined && rec.status === 'bound') {
-      if (info.lost || gone) rec.tries = 0;
-      this.setPort(rec, 'free', '');
-    }
-    // Back already on another life while this was settled: that one's status stands.
-    if (i.session === null) this.setStatus(i, end.status);
-    this.retrySoon();
+    this.scan.unbound(i, rec, info, frozen, now);
   }
 
   private note(key: string, n: DiagNote): void {
@@ -847,15 +625,12 @@ export class BenchCore {
     if (i.log !== null) i.log.stop(this.clock.now());
     i.file = null;
     const rec = i.rec;
-    if (rec !== null && rec.status === 'free' && rec.key === i.key) this.setPort(rec, 'released', '');
+    if (rec !== null && rec.status === 'free' && rec.key === i.key) this.scan.set(rec, 'released', '');
     if (i.status !== 'frozen' && i.session === null) this.setStatus(i, 'disconnected');
   }
 
   private async stopAll(): Promise<void> {
-    for (const s of this.srcs) s.armed = false;
-    if (this.cancelRetry !== null) this.cancelRetry();
-    this.cancelRetry = null;
-    await this.scans;
+    await this.scan.halt();
     await this.release(Array.from(this.insts.values()));
     this.runChanged();
   }
@@ -864,11 +639,7 @@ export class BenchCore {
     const b = this.begin('shutdown', null, 0);
     try {
       await this.stopAll();
-      for (const s of this.srcs) {
-        s.unwatch();
-        s.source.dispose?.();
-      }
-      this.srcs.length = 0;
+      this.scan.dispose();
       this.simSrc = null;
       (this.events as EventLog).stop(true);
       await this.saving;
@@ -984,8 +755,7 @@ export class BenchCore {
   snapshot(): Snapshot {
     const now = this.clock.now();
     const store = this.store;
-    const ports: PortView[] = [];
-    for (const rec of this.ports.values()) ports.push(portView(rec));
+    const ports = this.scan.views();
     const instruments: InstrumentView[] = [];
     let logging = false;
     for (const i of this.insts.values()) {
@@ -997,7 +767,7 @@ export class BenchCore {
     const problems = store === null ? this.problems.slice() : store.errors.slice(-10).concat(this.problems);
     return {
       version: PROTOCOL, seq: ++this.seq, t: this.wall(now), boot: this.boot, session: store === null ? null : store.session, serial: this.cfg.ports !== null,
-      simulated: this.simSrc !== null, armed: this.srcs.some((s) => s.armed), logging, logSince: this.logSince, runAll: this.runAll, busy: this.busy.map((b) => ({ ...b })), ports, instruments, files,
+      simulated: this.simSrc !== null, armed: this.scan.armed, logging, logSince: this.logSince, runAll: this.runAll, busy: this.busy.map((b) => ({ ...b })), ports, instruments, files,
       live: this.liveViews(), problems,
     };
   }

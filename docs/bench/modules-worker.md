@@ -9,14 +9,15 @@ is still open: [notes-E3.md](notes-E3.md).
 | `worker/client.ts` | Page side: `BenchClient` (commands as promises, `subscribe`), `benchSupport()`. Runs in Node. |
 | `worker/spawn.ts` | `spawnBenchWorker()`, `openBenchClient()`: the only file with `import.meta`. |
 | `worker/bench.worker.ts` | The worker's shell: real clock, `navigator.serial`, OPFS, uncaught errors to the page. Marker `__BENCH_WORKER__`. |
-| `worker/core.ts` | `BenchCore`: ports, identity, drivers, logs, files, throttled state. Framework-free. |
+| `worker/core.ts` | `BenchCore`: commands, boot, identity, drivers, logs, files, throttled state. Framework-free. |
+| `worker/scan.ts` | X7: `PortScan`, the core's ports: sources, port records, the scan, retries, how a link's end is settled (F4, D48). |
 | `worker/state.ts` | The core's records, the power-cycle rules, how a link ended (`linkEnd`, X2), records → views, the remembered list and file lookups. |
 | `worker/diagnostics.ts` | X2: `Diagnostics` (each instrument's ring of diagnostic entries since connect, counts, acknowledge marks), `meterNotes`, `supplyNotes` (driver events → entries), `DIAG_MAX` (2000), `DIAG_KINDS`, `isWarning`. |
 | `worker/debug.ts` | X2: `debugReport(input)` ("Copy debug", a pure function of the core's state), `instrumentExtra(inst)`, `DEBUG_ENTRIES` (200). |
 | `worker/ports.ts` | `PortHandle`, `PortSource` (what the core opens), `Metered` (latency), `withTimeout`. |
 | `transport/webserial.ts` | Web Serial ports as `PortSource`, over `lib/serial/port.ts` `SerialLink` unchanged. |
 | `sim/bench.ts` | `SimBench`: two simulated meters and two supplies as a `PortSource`. |
-| `worker/core.test.ts`, `worker/gaps.test.ts` (steps G1 and X2), `transport/webserial.test.ts` | 25 unit tests. |
+| `worker/core.test.ts`, `worker/gaps.test.ts` (steps G1 and X2), `transport/webserial.test.ts` | Unit tests (core.test.ts has X7's three for findings 9 and 10). |
 | `worker/testrig.ts` | The core tests' rig: `makeRig`, `connected`, `Rig`, `M1`, `M2`, `S1`, `S2`, `SERIALS`, `BENCHES`, `kinds`, `count`, `values`. |
 
 ## What the page does
@@ -149,9 +150,36 @@ reply), `faults`, `relocks`, `skipped`.
 
 - `class BenchCore`: `new BenchCore(config: CoreConfig)`, `handle(command)`, `fail(message)`, `snapshot()`, `logging`.
 - `interface CoreConfig { clock; post(message); root(): Promise<DirLike>; pair(): ClockPair; zone; held?(): Promise<Set<string>>; lock?; ports: PortSource | null; sim(clock): PortSource; flushMs?; liveMs? (100) }`.
-- `REMEMBERED_FILE` (`instruments.json` in the bench root), `RETRY_MS` (300, 1000, 2000, 5000), `RETRY_MAX` (60),
-  `PORT_TRIES` (5), `OPEN_TIMEOUT_MS` (5000), `STOP_TIMEOUT_MS` (1500).
+- `REMEMBERED_FILE` (`instruments.json` in the bench root), `STOP_TIMEOUT_MS` (1500); re-exported from `scan.ts`:
+  `RETRY_MS`, `RETRY_MAX`, `PORT_TRIES`, `OPEN_TIMEOUT_MS`, `GONE_LIST_MS`.
 - `meterPowerCycled(before, now)`, `supplyPowerCycled(before, now)` (from `state.ts`).
+- What stays in the core: commands, boot and recovery, the remembered list, `onBound` (an instrument's driver and
+  log wired to a bound link), `startDriver`, `dropLink`, `onUnbound` (lets go of the session and drivers, moves
+  `i.gen` on, then `PortScan.unbound`), logging, pause, release, stop, files, the throttled messages and `snapshot`.
+
+## `worker/scan.ts` (X7: moved out of `core.ts`)
+
+- `class PortScan`: `new PortScan(host: ScanHost)`; `srcs`, `ports` (handle → `PortRec`), `byId` (port id → `PortRec`),
+  `scans` (the queue of scans), `retryN`, `armed`; `add(source, sim): Src`, `remove(src)`, `halt()` (disarm all, call
+  off the next look, resolve after the scan under way), `dispose()`, `views(): PortView[]`, `scan(auto, only, key?)`,
+  `autoScan()`, `set(rec, status, message)` (a port's status; the error line in the events file), `planRetry()`,
+  `unbound(i, rec, info, frozen, t)`.
+- `interface ScanHost { clock; insts; ready(); router(); events(); note(key, n); setStatus(i, s); problem(text); touch(); wall(t); begin(...); end(b) }`:
+  what the ports need of the core (the core passes closures over its private methods).
+- `RETRY_MS` (300, 1000, 2000, 5000), `RETRY_MAX` (60), `PORT_TRIES` (5), `OPEN_TIMEOUT_MS` (5000), `GONE_LIST_MS`
+  (1000: how long the list is given to say whether an ended link's port is still there), `STUCK` (the frozen text).
+- The scan: lists each armed source, drops the records of ports no longer listed (an instrument whose link had ended,
+  that was not answering or, since X7, was frozen there becomes `lost`/`unplugged` with a `portGone` entry; a frozen
+  one also gets `suspect` and a loss), adds new ports and opens the eligible ones (`tryPort`: open, identify through
+  `LinkRouter.adopt`, bound or marked duplicate/streaming/silent/unknown/frozen).
+- A link's end (`unbound`): the visitor's close, the fault flag and the raw text are taken at once (review 3, finding
+  10); a close by the visitor or a plain end settles now, else after `gone` (the browser's `left`, or the list within
+  `GONE_LIST_MS`; a list that hangs or fails counts as still there). `settle` uses `linkEnd` and writes the
+  instrument's status, reason, raw text and `suspect` only while `i.gen` is unchanged (no new life bound since); the
+  events line, the diagnostic entry and the loss count are written either way. A frozen end asks for another look
+  (`autoScan`), so a port that has left after all turns it to unplugged (finding 9).
+- D48: a port object once marked frozen is kept in a `WeakSet` and never opened again, also when its record was
+  dropped and the object is listed again.
 
 ## `worker/ports.ts`, `transport/webserial.ts`, `sim/bench.ts`
 
