@@ -198,9 +198,16 @@ export class EventLog {
     this.line(t, instrument.key, 'present', `status=${status}; logging=${logging ? 'yes' : 'no'}; serial=${instrument.serial}; model=${instrument.model}; firmware=${instrument.firmware}; port=${label}; idn=${instrument.idn}`);
   }
 
-  /** Its link ended: lost, closed, or frozen (the close did not return). */
-  disconnect(t: number, source: string, info: CloseInfo, frozen = false): void {
-    this.line(t, source, 'disconnect', `lost=${info.lost ? 'yes' : 'no'}; frozen=${frozen ? 'yes' : 'no'}; message=${info.message}`);
+  /** Its link ended: lost, closed, or frozen (the close did not return while its port is still there). `gone`
+   * (X2): its port went away (unplugged), said as `port=gone`. */
+  disconnect(t: number, source: string, info: CloseInfo, frozen = false, gone = false): void {
+    this.line(t, source, 'disconnect', `lost=${info.lost ? 'yes' : 'no'}; frozen=${frozen ? 'yes' : 'no'}${gone ? '; port=gone' : ''}; message=${info.message}`);
+  }
+
+  /** A driver's fault, with the line that was asked when one was (X2). */
+  private fault(source: string, e: { t: number; code: string; fatal: boolean; message: string; command?: string }): void {
+    const asked = e.command !== undefined && e.command !== '' ? `; command=${e.command}` : '';
+    this.line(e.t, source, 'fault', `code=${e.code}; fatal=${e.fatal ? 'yes' : 'no'}${asked}; message=${e.message}`);
   }
 
   private gap(t: number, source: string, open: boolean, reason: string): void {
@@ -232,7 +239,7 @@ export class EventLog {
         this.errors(e.t, source, e.errors);
         break;
       case 'fault':
-        this.line(e.t, source, 'fault', `code=${e.code}; fatal=${e.fatal ? 'yes' : 'no'}; message=${e.message}`);
+        this.fault(source, e);
         break;
     }
   }
@@ -275,7 +282,7 @@ export class EventLog {
         this.line(e.t, source, 'probe', `command=${e.command}; reply=${e.reply === null ? 'none' : e.reply}; errors=${e.errors.join(' | ')}`);
         break;
       case 'fault':
-        this.line(e.t, source, 'fault', `code=${e.code}; fatal=${e.fatal ? 'yes' : 'no'}; message=${e.message}`);
+        this.fault(source, e);
         break;
       case 'live':
         break;

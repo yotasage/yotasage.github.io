@@ -186,7 +186,10 @@ test('D48: a frozen supply is marked within the race time, the others keep loggi
   while (r.inst(S1).status !== 'frozen' && r.clock.now() - t0 < 10_000) await r.clock.advance(100);
   assert.ok(r.clock.now() - t0 <= 4000, `frozen after ${r.clock.now() - t0} ms`);
   assert.deepEqual([r.inst(S1).status, r.state().ports[2].status], ['frozen', 'frozen']);
-  assert.match(r.inst(S1).message, /power-cycle/);
+  // X2 (F4): the status word says it all; why and the raw text are fields of their own, and its port is still listed.
+  assert.deepEqual([r.inst(S1).message, r.inst(S1).reason], ['', 'stuck']);
+  assert.match(r.state().ports[2].message, /switch the instrument off and on/);
+  assert.equal(r.sim.ports[2].present, true);
   const before = [M1, M2, S2].map((k) => r.client.view.live.get(k)?.rows ?? 0);
   await r.clock.advance(10_000);
   const after = [M1, M2, S2].map((k) => r.client.view.live.get(k)?.rows ?? 0);
@@ -195,7 +198,9 @@ test('D48: a frozen supply is marked within the race time, the others keep loggi
   await r.clock.advance(8000);
   assert.equal(port.opens, 1, 'the frozen port is never opened again');
   assert.equal(r.inst(S1).status, 'frozen');
-  assert.ok(r.events().some((f) => f[1] === S1 && f[2] === 'disconnect' && /frozen=yes/.test(f[3])));
+  assert.ok(r.events().some((f) => f[1] === S1 && f[2] === 'disconnect' && /frozen=yes/.test(f[3]) && !/port=gone/.test(f[3])));
+  const d = (await r.run(r.client.diagnostics({ key: S1 }))).instruments[0];
+  assert.deepEqual([d.counts.frozen, d.counts.lost, d.entries.at(-1)?.kind, d.entries.at(-1)?.warning], [1, 0, 'frozen', true]);
   // The second supply freezes at the very moment everything is stopped: its restore and its close get their time
   // and no more; the meters are given back all the same.
   r.sim.ports[3].transport?.hang();

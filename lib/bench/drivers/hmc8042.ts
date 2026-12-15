@@ -96,7 +96,8 @@ export type SupplyEvent =
   /** A combined line got no answer: from now on every query is sent on its own. */
   | { kind: 'compound'; t: number; on: boolean }
   | { kind: 'probe'; t: number; command: string; reply: string | null; errors: string[] }
-  | { kind: 'fault'; t: number; code: string; message: string; fatal: boolean };
+  /** `command`: the line that was asked, when one was (X2). */
+  | { kind: 'fault'; t: number; code: string; message: string; fatal: boolean; command?: string };
 
 export interface SupplyOptions {
   clock: Clock;
@@ -428,7 +429,7 @@ export class Hmc8042 {
       const fatal = gone || e.code === 'notAnswering' || e.code === 'refused' || e.code === 'writeTimeout' || ++this.faults >= FAULT_LIMIT;
       // Half a poll leaves the other channel selected: put the visitor's back before anything else.
       if (!gone) await this.restore();
-      if (this.running || fatal) this.emit({ kind: 'fault', t: this.clock.now(), code: e.code ?? 'reply', message: (error as Error).message, fatal });
+      if (this.running || fatal) this.emit({ kind: 'fault', t: this.clock.now(), code: e.code ?? 'reply', message: (error as Error).message, fatal, command: e.command });
       if (fatal && this.running) {
         this.running = false;
         this.emit({ kind: 'gap', t: this.clock.now(), open: true, reason: 'fault' });

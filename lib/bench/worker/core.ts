@@ -21,15 +21,18 @@ import { LinkRouter, type Bound } from '../links';
 import { EventLog, meterStateText, SESSION, supplyStateText } from '../log/events';
 import { logTime } from '../log/hmcFormat';
 import { MeterLog, SupplyLog } from '../log/instrumentLog';
-import { BenchStore, recoveredBlob, recoverFiles, removeRecovered, tidy, type RecoveredFile } from '../log/store';
+import { BenchStore, recoverFiles, tidy, type RecoveredFile } from '../log/store';
 import type { CloseInfo } from '../transport/transport';
+import { debugReport, instrumentExtra, type InstrumentExtra } from './debug';
+import { Diagnostics, meterNotes, supplyNotes, type DiagNote } from './diagnostics';
 import { Metered, withTimeout, type PortHandle, type PortSource } from './ports';
 import {
-  errorText, PROTOCOL, type BusyView, type Command, type InstrumentStatus, type InstrumentView, type LiveView, type PortStatus, type PortView, type Snapshot,
-  type WorkerMessage,
+  errorText, PROTOCOL, type BusyView, type Command, type DebugReport, type DiagnosticsReply, type InstrumentStatus, type InstrumentView, type LiveView, type PortStatus,
+  type PortView, type Snapshot, type WorkerMessage,
 } from './protocol';
 import {
-  absentView, fileViews, instrumentView, liveView, loggable, meterPowerCycled, newInst, portView, supplyPowerCycled, type Inst, type PortRec, type Remembered, type Src,
+  absentView, fileBlob, fileViews, instrumentView, linkEnd, liveView, loggable, meterPowerCycled, newInst, portView, readRemembered, removeFile, supplyPowerCycled, writeRemembered, type Inst, type PortRec,
+  type Remembered, type Src,
 } from './state';
 
 export { meterPowerCycled, supplyPowerCycled } from './state';
@@ -67,7 +70,8 @@ export interface CoreConfig {
 }
 
 const EMPTY: Record<string, never> = {};
-type Extra = { blob?: Blob; name?: string };
+type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport };
+const STUCK = 'Its USB port is stuck: switch the instrument off and on, then reload the page.';
 
 export class BenchCore {
   private readonly clock: Clock;
@@ -104,6 +108,8 @@ export class BenchCore {
   private runAll = false;
   /** Unix ms since when any instrument has been logging without a break; null while none is. */
   private logSince: number | null = null;
+  /** Every instrument's diagnostic history since its first connect (X2). */
+  private readonly diag = new Diagnostics();
 
   constructor(private readonly cfg: CoreConfig) {
     this.clock = cfg.clock;
@@ -148,6 +154,14 @@ export class BenchCore {
       await this.booting;
       return EMPTY;
     }
+    // X2: these work in any state, also when the storage failed (then they matter most).
+    if (cmd.type === 'diagnostics') return { diagnostics: this.diag.reply(cmd, this.wall(this.clock.now())) };
+    if (cmd.type === 'ackDiagnostics') {
+      this.diag.ack(cmd.key, cmd.upTo);
+      this.touch();
+      return EMPTY;
+    }
+    if (cmd.type === 'debug') return { debug: this.debug(cmd.entries) };
     if (this.boot !== 'ready') throw new Error(this.boot === 'ended' ? 'The worker has shut down.' : this.boot === 'failed' ? 'The storage could not be opened.' : 'The worker has not started.');
     switch (cmd.type) {
       case 'connect':
@@ -267,7 +281,7 @@ export class BenchCore {
    * number, as always) and ports nobody is known on; other instruments disconnected by hand stay closed. */
   private async connectOne(i: Inst): Promise<void> {
     if (i.session !== null) return;
-    if (i.status === 'frozen') throw new Error(i.message);
+    if (i.status === 'frozen') throw new Error(STUCK);
     const src = this.srcs.find((s) => s.sim === i.simulated);
     if (src === undefined) throw new Error(i.simulated ? 'The simulated instruments are switched off.' : 'Web Serial is not available here: only the simulated instruments work.');
     src.armed = true;
@@ -278,18 +292,7 @@ export class BenchCore {
   }
 
   private async loadRemembered(): Promise<void> {
-    let list: unknown = null;
-    try {
-      list = JSON.parse(await (await (await (this.root as DirLike).getFileHandle(REMEMBERED_FILE)).getFile()).text());
-    } catch {
-      return; // none yet
-    }
-    if (!Array.isArray(list)) return;
-    for (const r of list as Remembered[]) {
-      if (r && typeof r.key === 'string' && typeof r.model === 'string' && typeof r.serial === 'string') {
-        this.remembered.set(r.key, { key: r.key, model: r.model, serial: r.serial, firmware: String(r.firmware ?? ''), driver: r.driver ?? 'generic', usb: String(r.usb ?? ''), lastSeen: Number(r.lastSeen) || 0 });
-      }
-    }
+    for (const r of await readRemembered(this.root as DirLike, REMEMBERED_FILE)) this.remembered.set(r.key, r);
   }
 
   private saveRemembered(): void {
@@ -298,9 +301,7 @@ export class BenchCore {
     this.saving = this.saving.then(async () => {
       this.saveDue = false;
       try {
-        const w = await (await (this.root as DirLike).getFileHandle(REMEMBERED_FILE, { create: true })).createWritable();
-        await w.write(new TextEncoder().encode(JSON.stringify(Array.from(this.remembered.values()))));
-        await w.close();
+        await writeRemembered(this.root as DirLike, REMEMBERED_FILE, Array.from(this.remembered.values()));
       } catch (e) {
         this.problem(`${REMEMBERED_FILE}: ${errorText(e)}`);
       }
@@ -386,6 +387,13 @@ export class BenchCore {
       }
       for (const [h, rec] of this.ports) {
         if (rec.src !== src || rec.busy || rec.status === 'bound' || rec.status === 'frozen' || handles.includes(h)) continue;
+        const i = rec.key === null ? undefined : this.insts.get(rec.key);
+        // Its link ended (or it stopped answering, R1's supplies) and then its port went away: unplugged (F4).
+        if (i !== undefined && i.rec === rec && (i.status === 'notAnswering' || (i.status === 'lost' && i.reason !== 'unplugged'))) {
+          i.reason = 'unplugged';
+          this.note(i.key, { t: this.clock.now(), kind: 'portGone', message: 'Its USB port went away (a cable, the hub or its power): waiting for it to come back.' });
+          this.setStatus(i, 'lost');
+        }
         this.ports.delete(h);
         this.portById.delete(h.id);
         this.touch();
@@ -541,6 +549,9 @@ export class BenchCore {
     i.leaving = false;
     i.faulted = false;
     i.message = '';
+    i.reason = null;
+    i.raw = '';
+    this.note(i.key, { t: now, kind: this.diag.has(i.key) ? 'back' : 'connect', message: `Identified on ${rec.handle.label}.`, raw: id.idn });
     i.lastSeen = this.wall(now);
     i.aT = i.bT = now;
     i.aN = i.bN = i.n;
@@ -581,6 +592,7 @@ export class BenchCore {
             i.meter = e.state;
           }
           log.event(e);
+          this.notes(i.key, meterNotes(e));
           if (e.kind === 'fault' && e.fatal && i.session === bound.session) this.dropLink(i, e.message);
           this.touch();
         },
@@ -610,6 +622,7 @@ export class BenchCore {
             i.supply = e.state;
           }
           log.event(e);
+          this.notes(i.key, supplyNotes(e));
           if (e.kind === 'fault' && e.fatal && i.session === bound.session) this.dropLink(i, e.message);
           this.touch();
         },
@@ -646,19 +659,22 @@ export class BenchCore {
 
   /** The instrument stopped answering: its link is closed (the close raced by the session) and tried again. */
   private dropLink(i: Inst, message: string): void {
-    i.message = message;
+    i.raw = message;
     const s = i.session;
     if (s === null || !s.open) return;
     i.faulted = true;
     void s.close('The instrument stopped answering.');
   }
 
+  /** F4: whether the port is still there decides (`linkEnd`); the port stays `bound` while that is looked up. */
   private onUnbound(bound: Bound, info: CloseInfo, frozen: boolean): void {
     const i = this.insts.get(bound.key);
     const rec = this.portById.get(bound.label);
     const now = this.clock.now();
-    (this.events as EventLog).disconnect(now, bound.key, info, frozen);
-    if (i === undefined) return;
+    if (i === undefined) {
+      (this.events as EventLog).disconnect(now, bound.key, info, frozen);
+      return;
+    }
     if (i.meterDrv !== null) i.meter = i.meterDrv.state ?? i.meter;
     if (i.supplyDrv !== null) i.supply = i.supplyDrv.state ?? i.supply;
     i.session = null;
@@ -667,26 +683,61 @@ export class BenchCore {
     i.metered = null;
     i.gen++;
     if (rec !== undefined) rec.metered = null;
-    if (frozen) {
-      i.message = 'USB frozen: power-cycle the instrument, then reload the page.';
-      if (rec !== undefined) this.setPort(rec, 'frozen', i.message);
+    if (!frozen && (i.leaving || (!i.faulted && !info.lost))) this.settle(i, rec, info, false, false, now);
+    else void this.gone(rec).then((gone) => this.settle(i, rec, info, frozen, gone, now));
+  }
+
+  /** The browser said the port left, or it is not listed (a list that hangs: still there). */
+  private async gone(rec: PortRec | undefined): Promise<boolean> {
+    if (rec === undefined || rec.handle.left === true) return true;
+    try {
+      return !(await withTimeout(this.clock, rec.src.source.list(), 1000, 'list')).includes(rec.handle);
+    } catch {
+      return false;
+    }
+  }
+
+  private settle(i: Inst, rec: PortRec | undefined, info: CloseInfo, frozen: boolean, gone: boolean, t: number): void {
+    const end = linkEnd(i.leaving, i.faulted, info.lost, frozen, gone);
+    (this.events as EventLog).disconnect(t, i.key, info, end.status === 'frozen', gone);
+    i.raw = i.faulted && i.raw !== '' ? i.raw : info.message;
+    i.message = '';
+    i.reason = end.reason;
+    this.note(i.key, { t, kind: end.kind, message: end.message, raw: i.raw });
+    if (end.status === 'frozen') {
+      if (rec !== undefined) this.setPort(rec, 'frozen', STUCK);
       this.setStatus(i, 'frozen');
       return;
     }
-    if (i.leaving) {
-      if (rec !== undefined) this.setPort(rec, 'released', '');
-      this.setStatus(i, 'disconnected');
+    if (end.status === 'disconnected') {
+      if (rec !== undefined && rec.status === 'bound') this.setPort(rec, 'released', '');
+      if (i.session === null) this.setStatus(i, 'disconnected');
       return;
     }
     i.losses++;
-    i.suspect = info.lost;
-    if (i.message === '') i.message = info.message;
-    if (rec !== undefined) {
-      if (info.lost) rec.tries = 0;
+    i.suspect = info.lost || gone;
+    if (rec !== undefined && rec.status === 'bound') {
+      if (info.lost || gone) rec.tries = 0;
       this.setPort(rec, 'free', '');
     }
-    this.setStatus(i, i.faulted && !info.lost ? 'notAnswering' : 'lost');
+    // Back already on another life while this was settled: that one's status stands.
+    if (i.session === null) this.setStatus(i, end.status);
     this.retrySoon();
+  }
+
+  private note(key: string, n: DiagNote): void {
+    this.diag.add(key, this.wall(n.t), n);
+    this.touch();
+  }
+
+  private notes(key: string, list: DiagNote[]): void {
+    for (const n of list) this.note(key, n);
+  }
+
+  private debug(entries?: number): DebugReport {
+    const extras = new Map<string, InstrumentExtra>();
+    for (const i of this.insts.values()) extras.set(i.key, instrumentExtra(i));
+    return debugReport({ snapshot: this.snapshot(), pair: this.cfg.pair(), offsetMs: this.offset, protocol: PROTOCOL, extras, diag: this.diag, entries });
   }
 
   private setStatus(i: Inst, status: InstrumentStatus): void {
@@ -837,16 +888,7 @@ export class BenchCore {
     const store = this.store as BenchStore;
     const b = this.begin('download', id, 0);
     try {
-      if (session === store.session) {
-        const entry = store.find(id);
-        if (entry === undefined) throw new Error('No such file.');
-        if (entry.state === 'open') throw new Error(`${entry.name} is still being written: stop its log first.`);
-        await store.released(entry); // D49
-        return { blob: await store.blob(entry), name: entry.name };
-      }
-      const f = this.recovered.find((r) => r.session === session && r.id === id);
-      if (f === undefined) throw new Error('No such file.');
-      return { blob: await recoveredBlob(f), name: f.name };
+      return await fileBlob(store, this.recovered, session, id);
     } finally {
       this.end(b);
     }
@@ -856,16 +898,7 @@ export class BenchCore {
     const store = this.store as BenchStore;
     const b = this.begin('deleting', id, 0);
     try {
-      if (session === store.session) {
-        const entry = store.find(id);
-        if (entry === undefined) throw new Error('No such file.');
-        if (!(await store.remove(entry))) throw new Error(`${entry.name} is still being written.`);
-        return;
-      }
-      const at = this.recovered.findIndex((r) => r.session === session && r.id === id);
-      if (at < 0) throw new Error('No such file.');
-      await removeRecovered(this.recovered[at], this.wall(this.clock.now()));
-      this.recovered.splice(at, 1);
+      await removeFile(store, this.recovered, session, id, this.wall(this.clock.now()));
     } finally {
       this.end(b);
     }
@@ -957,7 +990,7 @@ export class BenchCore {
     let logging = false;
     for (const i of this.insts.values()) {
       if (i.logging) logging = true;
-      instruments.push(instrumentView(i, this.wall(now)));
+      instruments.push(instrumentView(i, this.wall(now), this.diag.summary(i.key)));
     }
     for (const r of this.remembered.values()) if (!this.insts.has(r.key)) instruments.push(absentView(r));
     const files = fileViews(store !== null && this.boot !== 'ended' ? store.list() : [], this.recovered);

@@ -1,16 +1,17 @@
 // What the bench core keeps per port and per instrument, the rules that tell a power cycle from a pulled cable,
 // and how its records become the views the page gets (protocol.ts). No behaviour of its own: core.ts drives it.
 
+import type { DirLike } from '../../serial/logger/files';
 import type { LogFile } from '../../serial/logger/sink';
 import { adcPeriodMs, type Hmc8012, type MeterState } from '../drivers/hmc8012';
 import type { Hmc8042, SupplyState } from '../drivers/hmc8042';
 import type { Instrument } from '../drivers/identify';
 import { bytesPerHour, METER_ROW_BYTES, SUPPLY_ROW_BYTES } from '../log/hmcFormat';
 import type { MeterLog, SupplyLog } from '../log/instrumentLog';
-import type { RecoveredFile, StoredFile } from '../log/store';
+import { recoveredBlob, removeRecovered, type BenchStore, type RecoveredFile, type StoredFile } from '../log/store';
 import type { ScpiSession } from '../scpi/session';
 import type { Metered, PortHandle, PortSource } from './ports';
-import type { FileView, InstrumentStatus, InstrumentView, LiveView, PortStatus, PortView } from './protocol';
+import type { DiagKind, DiagSummary, FileView, InstrumentStatus, InstrumentView, LinkReason, LiveView, PortStatus, PortView } from './protocol';
 
 export interface Src {
   source: PortSource;
@@ -50,6 +51,9 @@ export interface Inst {
   simulated: boolean;
   status: InstrumentStatus;
   message: string;
+  /** Why its last link ended, and the raw text behind its status (X2). */
+  reason: LinkReason | null;
+  raw: string;
   rec: PortRec | null;
   port: string | null;
   usb: string;
@@ -92,6 +96,43 @@ export interface Inst {
   bR: number;
 }
 
+/** How an instrument's link ended (F4, X2): its status, the reason and its diagnostic entry. `leaving`: the
+ * visitor closed it; `faulted`: the tool closed it after it stopped answering; `lost`: the transport said the link
+ * broke; `frozen`: its close did not return within 2 s; `gone`: its port went away (unplugged: the browser's
+ * `disconnect`, or no longer listed). A pulled hub takes the port away and its close may hang too: only a port
+ * that is still there is frozen. */
+export function linkEnd(leaving: boolean, faulted: boolean, lost: boolean, frozen: boolean, gone: boolean): { status: InstrumentStatus; reason: LinkReason | null; kind: DiagKind; message: string } {
+  if (frozen && !gone) return { status: 'frozen', reason: 'stuck', kind: 'frozen', message: 'Its port is still there but did not close within 2 s: its USB interface is stuck.' };
+  if (leaving) return { status: 'disconnected', reason: null, kind: 'disconnect', message: 'Closed by the visitor.' };
+  if (gone) return { status: 'lost', reason: 'unplugged', kind: 'lost', message: 'Its USB port went away (a cable, the hub or its power): waiting for it to come back.' };
+  if (faulted && !lost) return { status: 'notAnswering', reason: 'noAnswer', kind: 'notAnswering', message: 'It stopped answering: the link was closed and is tried again.' };
+  return { status: 'lost', reason: 'linkLost', kind: 'lost', message: 'The link ended: waiting for it to come back.' };
+}
+
+/** The remembered instruments in `file` of the bench root; none when there is no such file yet. */
+export async function readRemembered(root: DirLike, file: string): Promise<Remembered[]> {
+  let list: unknown = null;
+  try {
+    list = JSON.parse(await (await (await root.getFileHandle(file)).getFile()).text());
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(list)) return [];
+  const out: Remembered[] = [];
+  for (const r of list as Remembered[]) {
+    if (r && typeof r.key === 'string' && typeof r.model === 'string' && typeof r.serial === 'string') {
+      out.push({ key: r.key, model: r.model, serial: r.serial, firmware: String(r.firmware ?? ''), driver: r.driver ?? 'generic', usb: String(r.usb ?? ''), lastSeen: Number(r.lastSeen) || 0 });
+    }
+  }
+  return out;
+}
+
+export async function writeRemembered(root: DirLike, file: string, list: Remembered[]): Promise<void> {
+  const w = await (await root.getFileHandle(file, { create: true })).createWritable();
+  await w.write(new TextEncoder().encode(JSON.stringify(list)));
+  await w.close();
+}
+
 /** Whether a log of it can be started now (the page's Start button; "Start all" takes exactly these). */
 export function loggable(i: Inst): boolean {
   const s = i.status;
@@ -100,7 +141,7 @@ export function loggable(i: Inst): boolean {
 
 export function newInst(key: string, identity: Instrument, rec: PortRec, now: number): Inst {
   return {
-    key, identity, simulated: rec.handle.simulated, status: 'absent', message: '', rec, port: null, usb: '', session: null, meterDrv: null, supplyDrv: null,
+    key, identity, simulated: rec.handle.simulated, status: 'absent', message: '', reason: null, raw: '', rec, port: null, usb: '', session: null, meterDrv: null, supplyDrv: null,
     metered: null, log: null, file: null, logging: false, optOut: false, paused: false, leaving: false, faulted: false, suspect: false, gen: 0, since: 0, lastSeen: 0, losses: 0,
     meter: null, supply: null, n: 0, lastT: 0, text: '', value: Number.NaN, channels: null, anyLive: null, aT: now, aN: 0, bT: now, bN: 0, aR: 0, bR: 0,
   };
@@ -131,14 +172,15 @@ function estimate(i: Inst): number {
   return 0;
 }
 
-/** `wallNow`: Unix ms now. Takes the drivers' newest state into the record on the way. */
-export function instrumentView(i: Inst, wallNow: number): InstrumentView {
+/** `wallNow`: Unix ms now; `diag` its diagnostic summary. Takes the drivers' newest state into the record on the way. */
+export function instrumentView(i: Inst, wallNow: number, diag: DiagSummary): InstrumentView {
   if (i.meterDrv !== null && i.meterDrv.state !== null) i.meter = i.meterDrv.state;
   if (i.supplyDrv !== null && i.supplyDrv.state !== null) i.supply = i.supplyDrv.state;
   if (i.session !== null && i.session.open) i.lastSeen = wallNow;
   const id = i.identity;
   return {
     key: i.key, model: id.model, serial: id.serial, firmware: id.firmware, driver: id.driver, simulated: i.simulated, status: i.status, message: i.message,
+    reason: i.reason, raw: i.raw, diag,
     port: i.port, usb: i.usb, logging: i.logging, loggable: loggable(i), file: i.file === null ? null : i.file.name, since: i.since, lastSeen: i.lastSeen, losses: i.losses,
     meter: i.meter, supply: i.supply, estimateBytesPerHour: estimate(i),
   };
@@ -146,7 +188,8 @@ export function instrumentView(i: Inst, wallNow: number): InstrumentView {
 
 export function absentView(r: Remembered): InstrumentView {
   return {
-    key: r.key, model: r.model, serial: r.serial, firmware: r.firmware, driver: r.driver, simulated: false, status: 'absent', message: '', port: null, usb: r.usb,
+    key: r.key, model: r.model, serial: r.serial, firmware: r.firmware, driver: r.driver, simulated: false, status: 'absent', message: '', reason: null, raw: '',
+    diag: { total: 0, warnings: 0, unseen: 0, last: 0, acked: 0 }, port: null, usb: r.usb,
     logging: false, loggable: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, meter: null, supply: null, estimateBytesPerHour: 0,
   };
 }
@@ -205,4 +248,32 @@ export function fileViews(current: StoredFile[], recovered: RecoveredFile[]): Fi
     });
   }
   return files;
+}
+
+/** A file of this session (once the journal has released it, D49) or of an earlier one, as a Blob. */
+export async function fileBlob(store: BenchStore, recovered: RecoveredFile[], session: string, id: string): Promise<{ blob: Blob; name: string }> {
+  if (session === store.session) {
+    const entry = store.find(id);
+    if (entry === undefined) throw new Error('No such file.');
+    if (entry.state === 'open') throw new Error(`${entry.name} is still being written: stop its log first.`);
+    await store.released(entry);
+    return { blob: await store.blob(entry), name: entry.name };
+  }
+  const f = recovered.find((r) => r.session === session && r.id === id);
+  if (f === undefined) throw new Error('No such file.');
+  return { blob: await recoveredBlob(f), name: f.name };
+}
+
+/** Deletes a released file of this session or a recovered one (taken out of `recovered`). */
+export async function removeFile(store: BenchStore, recovered: RecoveredFile[], session: string, id: string, wallNow: number): Promise<void> {
+  if (session === store.session) {
+    const entry = store.find(id);
+    if (entry === undefined) throw new Error('No such file.');
+    if (!(await store.remove(entry))) throw new Error(`${entry.name} is still being written.`);
+    return;
+  }
+  const at = recovered.findIndex((r) => r.session === session && r.id === id);
+  if (at < 0) throw new Error('No such file.');
+  await removeRecovered(recovered[at], wallNow);
+  recovered.splice(at, 1);
 }

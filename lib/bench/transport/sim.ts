@@ -51,6 +51,7 @@ export class SimTransport implements Transport {
   private rx = '';
   private frozen = false;
   private hung = false;
+  private muted = false;
   private pending: (() => void)[] = [];
   private nextSplit: number[] | null = null;
   private closedTold = false;
@@ -99,6 +100,18 @@ export class SimTransport implements Transport {
     this.end({ lost: true, message });
   }
 
+  /** The USB cable or hub pulled as Chrome shows it (R1, F4): the read fails with the browser's text and the
+   * close never returns, as on a frozen port; the port's `present` is the test's to clear. */
+  pull(message = 'An unknown system error has occurred.'): void {
+    this.hung = true;
+    this.end({ lost: true, message });
+  }
+
+  /** The instrument takes every line and answers none (until `mute(false)`). */
+  mute(on = true): void {
+    this.muted = on;
+  }
+
   /** From now on a write never finishes (the HMC8042's frozen USB interface, hmc8042.md rule 12). */
   freezeWrites(on = true): void {
     this.frozen = on;
@@ -128,7 +141,7 @@ export class SimTransport implements Transport {
       if (this.device.interrupted) this.device.interrupted();
     }
     const reply = this.device.command(line, this.clock.now());
-    if (reply === null) return;
+    if (reply === null || this.muted) return;
     const text = reply + '\n';
     let cuts = this.nextSplit;
     this.nextSplit = null;

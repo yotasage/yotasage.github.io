@@ -39,6 +39,8 @@ export interface SerialPortsOptions {
 export class SerialPortHandle implements PortHandle {
   readonly simulated = false;
   frozen = false;
+  /** The browser said it went away (X2): a close that does not return then is no frozen port (F4: a pulled hub). */
+  left = false;
   /** Times it was opened. */
   opens = 0;
   private link: SerialLink | null = null;
@@ -90,6 +92,8 @@ export class SerialPortHandle implements PortHandle {
 
   /** The port left (the `disconnect` event): the link is told at once and not only by its failing read. */
   gone(): void {
+    this.left = true;
+    this.frozen = false;
     if (this.link !== null) this.link.disconnected(this.port);
   }
 
@@ -101,7 +105,8 @@ export class SerialPortHandle implements PortHandle {
     this.closes.set(link, done);
     const raced = new Promise<void>((resolve) => {
       const cancel = this.clock.timer(this.closeRaceMs, () => {
-        this.frozen = true;
+        // A port that went away may never finish its close either; it is not frozen (F4).
+        if (!this.left && this.port.connected !== false) this.frozen = true;
         resolve();
       });
       const end = (): void => {
@@ -143,6 +148,7 @@ export class SerialPorts implements PortSource {
       const vendor = ids.usbVendorId;
       if (vendor === undefined || !this.vendors.includes(vendor)) continue;
       let h = this.handles.get(port);
+      if (h !== undefined) h.left = false;
       if (h === undefined) {
         const usb = `${hex4(vendor)}:${hex4(ids.usbProductId ?? 0)}`;
         const n = ++this.n;

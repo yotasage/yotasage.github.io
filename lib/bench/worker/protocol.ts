@@ -4,11 +4,12 @@
 
 import type { MeterState } from '../drivers/hmc8012';
 import type { SupplyState } from '../drivers/hmc8042';
+import type { SessionStatus } from '../scpi/session';
 import type { DriverId } from '../drivers/identify';
 import type { StoredFile } from '../log/store';
 
 /** Raised when a message's shape changes; `hello` with another number is refused. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 
 // --- page → worker -------------------------------------------------------------------------------------------------
 
@@ -37,7 +38,15 @@ export type Command =
   /** Stops every log, gives every front panel back and closes every link. The worker stays usable. */
   | { type: 'stopAll'; req: number }
   /** `stopAll`, then the events file and the storage are closed; the worker takes no command after it. */
-  | { type: 'shutdown'; req: number };
+  | { type: 'shutdown'; req: number }
+  /** X2: the diagnostic entries kept since connect, of one instrument or all; `since` a `seq` (only newer ones),
+   * `limit` the newest so many per instrument. Answered in `done.diagnostics`; works before `hello` too. */
+  | { type: 'diagnostics'; req: number; key?: string; since?: number; limit?: number }
+  /** X2 (W4): the visitor has seen the warnings of `key` (all without it) up to `seq` `upTo`. */
+  | { type: 'ackDiagnostics'; req: number; key?: string; upTo: number }
+  /** X2 (W2): everything the worker knows now, as one JSON-able object in `done.debug`; `entries` diagnostic
+   * entries per instrument (default 200). */
+  | { type: 'debug'; req: number; entries?: number };
 
 export type CommandType = Command['type'];
 
@@ -46,7 +55,7 @@ export type CommandType = Command['type'];
 export type WorkerMessage =
   | { type: 'state'; state: Snapshot }
   | { type: 'live'; t: number; live: LiveView[] }
-  | { type: 'done'; req: number; ok: true; blob?: Blob; name?: string }
+  | { type: 'done'; req: number; ok: true; blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport }
   | { type: 'done'; req: number; ok: false; error: string }
   /** An error nobody caught. The worker goes on where it can; the page shows it. Also in `Snapshot.problems`. */
   | { type: 'fatal'; message: string };
@@ -118,8 +127,15 @@ export interface InstrumentView {
   driver: DriverId;
   simulated: boolean;
   status: InstrumentStatus;
-  /** The last fault or close message, '' when none. */
+  /** What the status word does not say, in the site's words; '' when it says it all (X2: never the browser's or
+   * the instrument's raw text, which is in `raw` and the diagnostics). */
   message: string;
+  /** Why the link ended, for `lost`, `notAnswering` and `frozen` (X2); null otherwise. */
+  reason: LinkReason | null;
+  /** The raw text behind the status: the browser's error, the instrument's or the driver's message; '' when none. */
+  raw: string;
+  /** Its diagnostic entries since connect (X2): the page's warning mark is `unseen` > 0. */
+  diag: DiagSummary;
   /** Label of the port it is on, or was last on. */
   port: string | null;
   usb: string;
@@ -227,6 +243,145 @@ export interface Snapshot {
   live: LiveView[];
   /** Errors of the storage and errors nobody caught, newest last (at most 20). */
   problems: string[];
+}
+
+/** Why a link ended (X2, F4). `unplugged`: its port went away (cable, hub, power), so it is lost, never frozen;
+ * `linkLost`: the link broke while its port is still there; `noAnswer`: the tool closed it after it stopped
+ * answering; `stuck`: its port is still there and did not close within 2 s (D48: frozen). */
+export type LinkReason = 'unplugged' | 'linkLost' | 'noAnswer' | 'stuck';
+
+/** What a diagnostic entry is about (X2). Warnings (counted in `unseen`): `missed`, `fault`, `errorQueue`, `trip`,
+ * `lost`, `notAnswering`, `frozen`. */
+export type DiagKind =
+  /** Identified and bound for the first time in this worker's life, or again after its link ended. */
+  | 'connect'
+  | 'back'
+  /** The state read whole (at connect, after a pause). */
+  | 'state'
+  /** A setting changed (also the meter's own logging, a supply's set values, master, armed, selection, mode). */
+  | 'settings'
+  /** A question not answered in time (a timeout; polling went on). */
+  | 'missed'
+  /** A command failed (fatal or not; `notAnswering`, a write that hung, a reply that could not be read). */
+  | 'fault'
+  /** No answer while the meter started or stopped its own log: not a fault. */
+  | 'busy'
+  /** HOLD at the meter's panel recognised, and released. */
+  | 'hold'
+  | 'holdEnd'
+  /** One entry of the instrument's error queue (`raw`). */
+  | 'errorQueue'
+  /** A supply's OVP, OPP or fuse tripped or cleared. */
+  | 'trip'
+  /** Front-panel pause (D41) and back. */
+  | 'panel'
+  | 'panelEnd'
+  /** The link ended by itself, the tool closed it after it stopped answering, or its port is stuck. */
+  | 'lost'
+  | 'notAnswering'
+  | 'frozen'
+  /** Its port went away after its link had ended (lost or not answering): it was unplugged. Not a warning: the
+   * `lost` or `notAnswering` before it is. */
+  | 'portGone'
+  /** Closed by the visitor (Disconnect, Stop all, leaving). */
+  | 'disconnect';
+
+export interface DiagEntry {
+  /** Counts up over all instruments in the worker's life: `since` and `upTo` take it. */
+  seq: number;
+  /** Unix ms (the PC's clock). */
+  t: number;
+  key: string;
+  kind: DiagKind;
+  warning: boolean;
+  /** Short, in the site's words. */
+  message: string;
+  /** The browser's, the instrument's or the driver's own text; '' when none. */
+  raw: string;
+  /** The SCPI line that was asked, when one was. */
+  command: string | null;
+}
+
+/** Per instrument, in `InstrumentView.diag`. */
+export interface DiagSummary {
+  /** Entries since connect (also those no longer kept), and warnings among them. Never reset by Start all. */
+  total: number;
+  warnings: number;
+  /** Warnings after `acked`: the page's "new since you last looked". */
+  unseen: number;
+  /** `seq` of the newest entry and of the last acknowledged one (0: none). */
+  last: number;
+  acked: number;
+}
+
+export interface DiagInstrument extends DiagSummary {
+  key: string;
+  /** Unix ms of its first entry (its first connect in this worker's life). */
+  since: number;
+  counts: Record<DiagKind, number>;
+  /** Entries no longer kept (the ring holds the newest `DIAG_MAX`). */
+  dropped: number;
+  /** Oldest first. */
+  entries: DiagEntry[];
+}
+
+export interface DiagnosticsReply {
+  /** Unix ms, and the newest `seq` of any instrument. */
+  t: number;
+  seq: number;
+  instruments: DiagInstrument[];
+}
+
+/** One instrument in `DebugReport`. */
+export interface DebugInstrument {
+  key: string;
+  model: string;
+  serial: string;
+  firmware: string;
+  driver: DriverId;
+  simulated: boolean;
+  port: string | null;
+  usb: string;
+  status: InstrumentStatus;
+  reason: LinkReason | null;
+  message: string;
+  raw: string;
+  /** Unix ms. */
+  since: number;
+  lastSeen: number;
+  losses: number;
+  paused: boolean;
+  /** The state as last read (its `t` is when, on the stamp clock), or null. */
+  state: MeterState | SupplyState | null;
+  /** The last reading: Unix ms, its age at `DebugReport.t`, the reply, the meter's number (null for over range) or
+   * the supply's channels; null before the first. */
+  reading: { t: number; ageMs: number; text: string; value: number | null; channels: (string | null)[] | null; anyLive: boolean | null } | null;
+  counters: { readings: number; perSecond: number; polls: number; held: number; missed: number; faults: number; relocks: number; skipped: number };
+  latency: { lastMs: number; maxMs: number };
+  /** The driver's own counters and rates (a meter's `pollHz` and learnt `periodMs`, `busy`, `frozen`), or null. */
+  driverStats: Record<string, number> | null;
+  /** The present link's session, or null. */
+  link: { status: SessionStatus; sent: number; replies: number; timeouts: number; refused: number; strayBytes: number } | null;
+  logging: { on: boolean; file: string | null; rows: number; bytes: number; fileRows: number; fileBytes: number; rowsPerSecond: number; bytesPerHour: number };
+  diagnostics: Omit<DiagInstrument, 'key'>;
+}
+
+/** "Copy debug" (W2): plain data only (no Map, no Blob, no file contents); NaN and Infinity are null. */
+export interface DebugReport {
+  kind: 'bench-debug';
+  format: 1;
+  protocol: number;
+  /** Unix ms and the same as ISO 8601 (UTC). */
+  t: number;
+  iso: string;
+  /** The worker's clock pair: the PC's clock and the stamp clock read together, and Unix ms − stamp. */
+  clock: { wall: number; stamp: number; offsetMs: number };
+  session: {
+    id: string | null; boot: Snapshot['boot']; serial: boolean; simulated: boolean; armed: boolean; logging: boolean; logSince: number | null; runAll: boolean;
+    busy: BusyView[]; problems: string[]; files: FileView[];
+  };
+  ports: PortView[];
+  instruments: DebugInstrument[];
 }
 
 export function errorText(e: unknown): string {

@@ -12,8 +12,10 @@ export interface PortHandle {
   /** `0aad:00ff`, or '' when it has no USB ids. */
   readonly usb: string;
   readonly simulated: boolean;
-  /** Its close did not return (D48): never opened again. */
+  /** Its close did not return while it was still there (D48): never opened again. */
   readonly frozen: boolean;
+  /** It went away (unplugged: the browser's `disconnect`, or gone from the list); X2 tells lost from frozen by it. */
+  readonly left?: boolean;
   /** Opens the port for a new life. Rejects when it cannot be opened (in use, gone, frozen). */
   open(): Promise<Transport>;
 }

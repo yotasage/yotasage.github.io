@@ -53,7 +53,9 @@ with `scripts/harness/bench/compare/` (its README). Facts about the instruments:
 - `interface SimDevice { emit: ((text: string) => void) | null; command(line: string, t: number): string | null; interrupted?(): void }`
 - `class SimTransport implements Transport`: `new SimTransport(clock, device, { latency?: number | ((rand) => number), seed?, split?: number, splitGapMs? })`;
   `drop(message?)` (link lost), `freezeWrites(on?)` (writes never finish), `hang()` (writes never finish and
-  `close()` never returns), `emit(text)` (bytes unasked), `splitNext(offsets: number[])`, `lines`.
+  `close()` never returns), `pull(message?)` (X2: the cable or hub pulled as Chrome shows it: lost with the browser's
+  text and a close that never returns), `mute(on?)` (X2: every line taken, none answered), `emit(text)` (bytes
+  unasked), `splitNext(offsets: number[])`, `lines`.
   A command sent before the last reply was delivered cancels that reply and calls `device.interrupted()`.
 - `measuredLatency(rand)`: the round trips measured on the instruments (median 2 to 3 ms, 1 % up to 41 ms).
 
@@ -119,7 +121,7 @@ with `scripts/harness/bench/compare/` (its README). Facts about the instruments:
   meter's own log, read again every `LOG_STATE_MS` while polling (D58); `held`: the reading froze as HOLD leaves it).
 - `interface MeterReading { t; value; text; kept: 'changed' | 'timeout'; conv }`: `value` is `NaN` for over range
   (≥ 9.9E+37 or ≥ 1.24 × range) and for a reply that is no number; `text` is the reply as sent.
-- `type MeterEvent = { kind: 'state'; t; state; previous: MeterState | null; changed: string[] } | { kind: 'gap'; t; open: boolean; reason: 'panel' | 'fault' | 'stop' | 'hold' } | { kind: 'busy'; t; command; cause; message } | { kind: 'errors'; t; errors } | { kind: 'fault'; t; code; message; fatal: boolean }`
+- `type MeterEvent = { kind: 'state'; t; state; previous: MeterState | null; changed: string[] } | { kind: 'gap'; t; open: boolean; reason: 'panel' | 'fault' | 'stop' | 'hold' } | { kind: 'busy'; t; command; cause; message } | { kind: 'errors'; t; errors } | { kind: 'fault'; t; code; message; fatal: boolean; command? }` (`command`: the line asked, X2)
   (`changed` may hold `logging` and `held`; `busy`: a query not answered in time within `BUSY_WINDOW_MS` of the meter's
   own logging starting or stopping, which is not a fault).
 - `class Hmc8012`: `new Hmc8012(session, { clock, onReading(reading), onEvent?(event), pollHz?, refreshMs? (10000), timeoutMs? (300) })`;
@@ -153,7 +155,7 @@ with `scripts/harness/bench/compare/` (its README). Facts about the instruments:
 - `type SupplyEvent`: `state`, `set { channel, what: 'V' | 'I', from, to }`, `master { from, to }`,
   `live { anyLive }`, `armed { channel, from, to }`, `mode { channel, from, to, inferred }`,
   `trip { channel, what: 'OVP' | 'OPP' | 'fuse', on }`, `selection { from, to }`, `gap { open, reason }`,
-  `errors`, `compound { on }`, `probe { command, reply: string | null, errors }`, `fault { code, message, fatal }`; all with `t`.
+  `errors`, `compound { on }`, `probe { command, reply: string | null, errors }`, `fault { code, message, fatal, command? }`; all with `t`.
 - `class Hmc8042`: `new Hmc8042(session, { clock, onReading, onEvent?, pollHz? (1; 1 to 2), slowEvery? (5), staleMs? (700), compound? (true), timeoutMs? (500), probeChannelRead? (false) })`;
   `readState()`, `start()`, `pause()`, `resume()`, `stop()` as the meter's; `setPollHz`, `state`, `polling`,
   `usesCompound`, `stats { polls, faults, restores }`.
@@ -255,7 +257,8 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 - `class EventLog`: `new EventLog(store, { clock, pair: () => ClockPair, everyMs? (3 600 000), head?: (t) => void })`;
   `file`, `lines`, `pending`; `start()`, `stop(flush?)`, `line(t, source, kind: EventKind, details)`, `note(text, t?)`,
   `clockPair()`, `connect(t, instrument: Instrument, label)`, `present(t, instrument, label, status, logging)`,
-  `disconnect(t, source, info: CloseInfo, frozen?)`,
+  `disconnect(t, source, info: CloseInfo, frozen?, gone?)` (`port=gone` when its port went away, X2), a `fault` line
+  has `command=` when the driver gave one (X2),
   `meter(source, e: MeterEvent)`, `supply(source, e: SupplyEvent)` (the logs call these two; a meter state event that
   changes only `held` writes no line, its `gap`/`resume reason=hold` lines say it; `busy` lines; `modeInferred=yes` in a
   supply's state and `inferred=yes` in its mode line when told from the readback).

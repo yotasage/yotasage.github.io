@@ -1,7 +1,9 @@
 // The page's end of the bench worker: commands as promises, the state as one object to subscribe to. Runs in Node
 // too (the tests put it straight on a core); spawn.ts makes the real worker.
 
-import { PROTOCOL, type Command, type LiveView, type Snapshot, type WorkerMessage } from './protocol';
+import { PROTOCOL, type Command, type DebugReport, type DiagnosticsReply, type LiveView, type Snapshot, type WorkerMessage } from './protocol';
+
+type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport };
 
 /** What the client needs of a Worker. */
 export interface WorkerLike {
@@ -49,7 +51,7 @@ export function benchSupport(env: { Worker?: unknown; navigator?: { serial?: unk
 }
 
 interface Waiting {
-  resolve(m: { blob?: Blob; name?: string }): void;
+  resolve(m: Extra): void;
   reject(e: Error): void;
 }
 
@@ -127,6 +129,23 @@ export class BenchClient {
     if (!m.blob) throw new Error('The worker sent no file.');
     return { blob: m.blob, name: m.name ?? id };
   }
+  /** X2 (W1): the diagnostic entries since connect, of one instrument or all; `since` a `seq` for only newer
+   * ones, `limit` the newest so many per instrument. Works in any state of the worker. */
+  async diagnostics(o: { key?: string; since?: number; limit?: number } = {}): Promise<DiagnosticsReply> {
+    const m = await this.ask({ type: 'diagnostics', req: 0, ...o });
+    if (!m.diagnostics) throw new Error('The worker sent no diagnostics.');
+    return m.diagnostics;
+  }
+  /** X2 (W4): the visitor has seen the warnings of `key` (of all without it) up to `upTo` (an entry's `seq`). */
+  ackDiagnostics(upTo: number, key?: string): Promise<void> {
+    return this.send({ type: 'ackDiagnostics', req: 0, key, upTo });
+  }
+  /** X2 (W2): "Copy debug", everything the worker knows now as one JSON-able object. */
+  async debug(entries?: number): Promise<DebugReport> {
+    const m = await this.ask({ type: 'debug', req: 0, entries });
+    if (!m.debug) throw new Error('The worker sent no debug report.');
+    return m.debug;
+  }
   /** Stops everything, closes the files and ends the worker. */
   async shutdown(): Promise<void> {
     try {
@@ -141,7 +160,7 @@ export class BenchClient {
     await this.ask(cmd);
   }
 
-  private ask(cmd: Command): Promise<{ blob?: Blob; name?: string }> {
+  private ask(cmd: Command): Promise<Extra> {
     if (this.dead) return Promise.reject(new Error(this.view.error ?? 'The worker has ended.'));
     cmd.req = ++this.req;
     return new Promise((resolve, reject) => {

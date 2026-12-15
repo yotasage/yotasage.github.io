@@ -87,7 +87,8 @@ export type MeterEvent =
   | { kind: 'busy'; t: number; command: string; cause: string; message: string }
   | { kind: 'errors'; t: number; errors: string[] }
   /** A command failed. `fatal`: polling stopped; the owner reconnects. */
-  | { kind: 'fault'; t: number; code: string; message: string; fatal: boolean };
+  /** `command`: the line that was asked, when one was (X2). */
+  | { kind: 'fault'; t: number; code: string; message: string; fatal: boolean; command?: string };
 
 export interface MeterOptions {
   clock: Clock;
@@ -377,7 +378,7 @@ export class Hmc8012 {
   private fault(t: number, error: ScpiError): void {
     this.stats.faults++;
     const fatal = error.code !== 'timeout' || ++this.faults >= FAULT_LIMIT;
-    this.emit({ kind: 'fault', t, code: error.code, message: error.message, fatal });
+    this.emit({ kind: 'fault', t, code: error.code, message: error.message, fatal, command: error.command });
     if (fatal) {
       this.halt();
       this.settle(t);
@@ -682,7 +683,7 @@ export class Hmc8012 {
         if (e.code === 'timeout' && now - this.loggingChangedAt <= BUSY_WINDOW_MS) {
           this.stats.busy++;
           this.emit({ kind: 'busy', t: now, command: e.command ?? '', cause: this.state!.logging ? 'logging started' : 'logging stopped', message: (error as Error).message });
-        } else this.emit({ kind: 'fault', t: now, code: e.code ?? 'reply', message: (error as Error).message, fatal: false });
+        } else this.emit({ kind: 'fault', t: now, code: e.code ?? 'reply', message: (error as Error).message, fatal: false, command: e.command });
       }
     }
     const every = this.options.refreshMs ?? 10000;

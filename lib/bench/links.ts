@@ -101,7 +101,7 @@ export interface RouterOptions extends Omit<ConnectOptions, 'onEnded'> {
   /** The link holds this instrument: make its driver on `bound.session` and feed the instrument's own panel and
    * files, found by `bound.key`. */
   onBound(bound: Bound): void;
-  /** The instrument's link ended. `frozen`: its port did not close (power-cycle the supply, reload the page);
+  /** The instrument's link ended. `frozen`: its port did not close (power-cycle the instrument, reload the page);
    * the same transport is never adopted again. */
   onUnbound(bound: Bound, info: CloseInfo, frozen: boolean): void;
 }

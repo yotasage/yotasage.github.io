@@ -208,3 +208,32 @@ test('Web Serial D48: a close that does not return marks the port frozen within 
   await assert.rejects(handle.open(), /did not close/);
   assert.equal(port.opens, 1, 'the port object is never opened again');
 });
+
+test('Web Serial X2 (F4): a port that went away is not frozen though its close never returns, and opens again when it is back', async () => {
+  const clock = realClock();
+  const port = new FakePort(METER, new SimHmc8012(clock, {}));
+  const serial = new FakeSerial([port]);
+  const source = new SerialPorts(serial, { clock, closeRaceMs: 60 });
+  const stop = source.watch(() => {});
+  const [handle] = await source.list();
+  const transport = await handle.open();
+  const { session } = await connect(transport, { clock, identify: IDENTIFY, closeTimeoutMs: 80 });
+  // The hub is pulled: the read fails, the browser says the port left, and its close hangs as on a frozen one.
+  port.hangClose = true;
+  port.connected = false;
+  port.fail();
+  serial.fire('disconnect', port);
+  await session.close();
+  await sleep(100);
+  assert.deepEqual([handle.left, handle.frozen], [true, false]);
+  assert.deepEqual(await source.list(), [], 'not listed while away');
+  // Back (the same port object, as a test can have it): listed, no longer "left", and it opens.
+  port.hangClose = false;
+  port.connected = true;
+  port.isOpen = false; // the close that hung went with the device
+  assert.deepEqual(await source.list(), [handle]);
+  assert.equal(handle.left, false);
+  const again = await handle.open();
+  await again.close();
+  stop();
+});

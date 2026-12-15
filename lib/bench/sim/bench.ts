@@ -14,10 +14,22 @@ import { SimHmc8042 } from './hmc8042';
 export class SimPort implements PortHandle {
   readonly usb = '';
   frozen = false;
-  /** Plugged in. */
-  present = true;
+  private there = true;
+  /** It was away since its last open: a transport that never closed (a hung one) went with the device. */
+  private away = false;
   /** Times it was opened. */
   opens = 0;
+  /** Plugged in. */
+  get present(): boolean {
+    return this.there;
+  }
+  set present(on: boolean) {
+    if (!on) this.away = true;
+    this.there = on;
+  }
+  get left(): boolean {
+    return !this.there;
+  }
   /** The transport of its present (or last) life. */
   transport: SimTransport | null = null;
 
@@ -34,7 +46,8 @@ export class SimPort implements PortHandle {
   open(): Promise<Transport> {
     if (!this.present) return Promise.reject(new Error('The port is gone.'));
     if (this.frozen) return Promise.reject(new Error('The port is frozen.'));
-    if (this.transport !== null && this.transport.open) return Promise.reject(new Error('The port is already open.'));
+    if (this.transport !== null && this.transport.open && !this.away) return Promise.reject(new Error('The port is already open.'));
+    this.away = false;
     this.opens++;
     this.transport = new SimTransport(this.clock, this.device, { latency: measuredLatency, seed: this.seed + this.opens, split: 0.03 });
     return Promise.resolve(this.transport);
