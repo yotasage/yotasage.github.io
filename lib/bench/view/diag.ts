@@ -8,7 +8,7 @@ import type { DebugInstrument, DebugReport, DiagEntry, DiagKind } from '../worke
 /** Every kind, in the order the diagnostics view lists them. */
 export const DIAG_KINDS: readonly DiagKind[] = [
   'missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen',
-  'busy', 'hold', 'holdEnd', 'panel', 'panelEnd', 'portGone', 'connect', 'back', 'state', 'settings', 'disconnect',
+  'hold', 'holdEnd', 'panel', 'panelEnd', 'portGone', 'connect', 'back', 'state', 'settings', 'disconnect',
 ];
 
 /** The kinds the worker counts as warnings (X2). */

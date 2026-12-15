@@ -30,6 +30,11 @@ Severity: **must** = before going live; **should** = fix or decide before the me
 | 10 | **`settle` runs after an await and reads the instrument as it is then.** `i.leaving` and `i.faulted` are read, and `i.reason`, `i.raw`, `i.losses` written, up to 1 s after the unbind; only the status is guarded by `i.session === null`. | later | `core.ts:686–687`, `:700–725` | The same instrument bound again on a new port object within that second: it shows Connected with reason `unplugged`, the old raw text and one loss, and its end is classified with the new life's flags. Capture the flags before the await and guard the writes as the status is. |
 | 11 | **Small ones.** (a) A trip that clears counts as a new warning (`diagnostics.ts:22, 113`). (b) `modeOf` infers CC for any current when the limit is 0.2 mA or less, as the margin reaches zero (`lib/bench/drivers/hmc8042.ts:498`); its last `else if` cannot be reached with a known limit. (c) The worker's `connect`/`back` choice uses `diag.has`, so an instrument's first entry after a worker restart is `connect` though it is remembered: fine, but the page's "since connect" is "since this page load". | later | as named | (b): a channel set to 0.1 mA with no load reads "CC≈". |
 
+**After the review (step X6, [notes-X6.md](notes-X6.md)):** 1, 2, 3 and 6 fixed by D60 (HOLD is never guessed: the
+detector is gone, every reading is written); 4 fixed (a missed answer keeps the count); 7 fixed (`--events`: only a
+pause, a lost link or a stop leaves a gap out); 8 fixed (the note); 11a fixed, 11b fixed by D61 (no mode is
+inferred), 11c left as is; 5, 9 and 10 left for later.
+
 ## Found sound
 
 - **Nothing new is sent.** `lib/bench/scpi/` is unchanged in the range, and so are both drivers' allow-lists and the

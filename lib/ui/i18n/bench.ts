@@ -18,10 +18,10 @@ export const en = {
   'bench.note.checked': 'Checked by unit tests against simulated instruments.',
   // The first run on the real instruments (docs/bench/notes-R1.md) and the fixes after it (notes-X1.md).
   'bench.note.real':
-    'On 15 December 2026 it read two HMC8012 meters and two HMC8042 supplies over USB in Chrome, and its readings matched the meters’ displays to the last digit. At SLOW it writes one row per reading (fixed after that run); at MED about 1.5 % of rows can repeat the reading before. HOLD pressed on a meter is recognised after about 3 s. It does not control any instrument yet.',
+    'On 15 December 2026 it read two HMC8012 meters and two HMC8042 supplies over USB in Chrome, and its readings matched the meters’ displays to the last digit. That run also wrote about 10 % too many rows at SLOW (readings written twice). The fix is checked on simulated meters and on that run’s timing; the next run on the instruments is the real check. At MED about 1.5 % of rows can repeat the reading before. No question is known yet that tells whether HOLD is pressed on a meter, so the tool does not know HOLD: a held meter’s reading is written as it is shown, one row per reading. It does not control any instrument yet.',
   'bench.note.harness': 'The page itself is checked in Edge on simulated instruments, so expect a rough edge now and then.',
   'bench.note.limits':
-    'A meter set to FAST gives at most about 10 readings a second here. Two meters are paired by the PC clock, so their readings of one instant can be up to about 100 ms plus the poll interval apart. The tool only asks questions, which leave an instrument in Local with its keys working, so a crashed tab leaves nothing to undo at the instrument.',
+    'A meter set to FAST gives at most about 10 readings a second here. Two meters are paired by the PC clock, so their readings of one instant can be up to about 100 ms plus the poll interval apart. The tool only asks questions, so a crashed tab leaves nothing to undo at the instrument.',
 
   // Support and boot
   'bench.support.none': 'This browser cannot run Instrument control: {why}',
@@ -157,7 +157,7 @@ export const en = {
   'bench.panel.give': 'Pause reading',
   'bench.panel.take': 'Resume reading',
   'bench.panel.giveHelp':
-    'The instrument stays in Local while the tool reads it, so its keys work either way. While reading is paused the tool asks it nothing, and the log has a gap until you resume.',
+    'While reading is paused the tool asks the instrument nothing, and the log has a gap until you resume.',
   'bench.panel.disconnect': 'Disconnect',
   'bench.panel.connect': 'Connect',
   'bench.panel.forget': 'Forget',
@@ -227,10 +227,10 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.note.hide': 'Greit, skjul dette',
   'bench.note.checked': 'Sjekket med enhetstester mot simulerte instrumenter.',
   'bench.note.real':
-    'Den 15. desember 2026 leste det to HMC8012-multimetre og to HMC8042-strømforsyninger over USB i Chrome, og målingene var like multimetrenes skjermer til siste siffer. På SLOW skriver det én rad per måling (rettet etter den kjøringen); på MED kan omtrent 1,5 % av radene gjenta målingen før. HOLD trykket på et multimeter gjenkjennes etter omtrent 3 s. Det styrer ennå ikke noe instrument.',
+    'Den 15. desember 2026 leste det to HMC8012-multimetre og to HMC8042-strømforsyninger over USB i Chrome, og målingene var like multimetrenes skjermer til siste siffer. Den kjøringen skrev også omtrent 10 % for mange rader på SLOW (målinger skrevet to ganger). Rettelsen er sjekket med simulerte multimetre og med tidene fra den kjøringen; neste kjøring på instrumentene er den egentlige sjekken. På MED kan omtrent 1,5 % av radene gjenta målingen før. Ingen kjent spørring forteller ennå om HOLD er trykket på et multimeter, så verktøyet vet ikke om HOLD: målingen til et multimeter som holdes, skrives slik den vises, én rad per måling. Det styrer ennå ikke noe instrument.',
   'bench.note.harness': 'Selve siden er sjekket i Edge med simulerte instrumenter, så vent deg en ujevnhet nå og da.',
   'bench.note.limits':
-    'Et multimeter satt til FAST gir her høyst omtrent 10 avlesninger i sekundet. To multimetre pares med PC-klokken, så avlesningene deres av samme øyeblikk kan ligge opptil omtrent 100 ms pluss avspørringsintervallet fra hverandre. Verktøyet stiller bare spørsmål, som lar instrumentet stå i Lokal med tastene i bruk, så en fane som krasjer, etterlater ingenting å rette på instrumentet.',
+    'Et multimeter satt til FAST gir her høyst omtrent 10 avlesninger i sekundet. To multimetre pares med PC-klokken, så avlesningene deres av samme øyeblikk kan ligge opptil omtrent 100 ms pluss avspørringsintervallet fra hverandre. Verktøyet stiller bare spørsmål, så en fane som krasjer, etterlater ingenting å rette på instrumentet.',
 
   'bench.support.none': 'Denne nettleseren kan ikke kjøre Instrumentstyring: {why}',
   'bench.support.noSerial':
@@ -362,7 +362,7 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.panel.give': 'Sett lesingen på pause',
   'bench.panel.take': 'Fortsett lesingen',
   'bench.panel.giveHelp':
-    'Instrumentet står i Lokal mens verktøyet leser det, så tastene virker uansett. Mens lesingen er på pause, spør verktøyet det ikke om noe, og loggen har et hull til du fortsetter.',
+    'Mens lesingen er på pause, spør verktøyet ikke instrumentet om noe, og loggen har et hull til du fortsetter.',
   'bench.panel.disconnect': 'Koble fra',
   'bench.panel.connect': 'Koble til',
   'bench.panel.forget': 'Glem',

@@ -44,17 +44,6 @@ export interface FrontFaceProps {
   onUnpin: (id: string) => void;
 }
 
-/** A mode told from the readback: a small mark whose reason shows on hover and on focus (F5, X1's modeInferred). */
-export function InferredMark({ mode, t }: { mode: string; t: FrontFaceProps['ctx']['t'] }) {
-  const id = useId();
-  return (
-    <span className={styles.inferred}>
-      <button type="button" className={styles.inferredMark} aria-label={t('bench.mode.inferredName', { mode })} aria-describedby={id} title={t('bench.mode.inferredHelp')}>≈</button>
-      <span role="tooltip" id={id} className={styles.inferredTip}>{t('bench.mode.inferredHelp')}</span>
-    </span>
-  );
-}
-
 function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
   const t = ctx.t;
   const held = inst.meter !== null && inst.meter.held && ctx.read;
@@ -97,8 +86,7 @@ function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
                 <div key={n} className={styles.channel} data-on={on ? '' : undefined}>
                   <span className={styles.channelName}>
                     {t('bench.supply.channel', { n: n + 1 })}
-                    {on && ch.mode !== 'off' && ch.mode !== '?' && <b className={styles.mode} data-inferred={ch.modeInferred ? '' : undefined}>{ch.mode}</b>}
-                    {on && ch.modeInferred && (ch.mode === 'CV' || ch.mode === 'CC') && <InferredMark mode={ch.mode} t={t} />}
+                    {on && ch.mode !== 'off' && ch.mode !== '?' && <b className={styles.mode}>{ch.mode}</b>}
                   </span>
                   <span className={styles.value} data-live={n === 0 ? 'u1' : 'u2'} />
                   <span className={styles.value2} data-live={n === 0 ? 'i1' : 'i2'} />

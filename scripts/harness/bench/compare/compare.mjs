@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { BAR, barText, checkBar, checkSum, sumText } from './bar.mjs';
+import { BAR, barText, checkBar, checkSum, parseEvents, sumText } from './bar.mjs';
 
 const DAY = 86_400_000;
 
@@ -446,7 +446,7 @@ export function pairText(r) {
 
 const read = (file) => parseLog(readFileSync(file, 'utf8'), file);
 
-const USAGE = `usage: node compare.mjs <bench file> <meter's own log file> [options]
+const USAGE = `usage: node compare.mjs <bench file> <meter's own log file> --events <the run's events file> [--key <model:serial>] [options]
        node compare.mjs --pair <bench file of meter A> <bench file of meter B> [options]
 options (defaults in brackets): --min-minutes [10] --level-mv [0.1] --equal-pp [1.5] --gap <s> [1] --step-mv [auto]
   --window <s> [30] --max-ppm [10000] --pair-mv [2] --repeat-mv [1] --drift-mv [0.3] --list [20]`;
@@ -465,6 +465,8 @@ export function main(argv) {
   for (let n = 0; n < argv.length; n++) {
     const x = argv[n];
     if (x === '--pair') pair = true;
+    else if (x === '--events' && n + 1 < argv.length) o.events = parseEvents(readFileSync(argv[++n], 'utf8'));
+    else if (x === '--key' && n + 1 < argv.length) o.key = argv[++n];
     else if (x.startsWith('--') && x.slice(2) in OPTIONS) {
       const [key, unit] = OPTIONS[x.slice(2)];
       const v = Number(argv[++n]);

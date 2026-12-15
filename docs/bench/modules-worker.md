@@ -120,7 +120,9 @@ uncaught errors, newest last).
 
 - `DiagEntry { seq; t (Unix ms); key; kind: DiagKind; warning; message (site's words, English); raw; command: string | null }`.
   `seq` counts over all instruments. Kinds: `connect`, `back`, `state`, `settings`, `missed` (a timeout, `command`
-  set), `fault`, `busy`, `hold`, `holdEnd`, `errorQueue` (`raw` the entry), `trip`, `panel`, `panelEnd`, `lost`,
+  set; a note such as "It came 1.2 s after the meter's own logging started." in its message, D61), `fault`, `hold`,
+  `holdEnd` (HOLD as the meter reports it: none does yet, D60), `errorQueue` (`raw` the entry), `trip` (a trip;
+  its clearing is `settings`, review 3 11a), `panel`, `panelEnd`, `lost`,
   `notAnswering`, `frozen`, `portGone` (its port went away after the link had ended), `disconnect`. Warnings:
   `missed`, `fault`, `errorQueue`, `trip`, `lost`, `notAnswering`, `frozen`.
 - `DiagnosticsReply { t; seq; instruments: DiagInstrument[] }`, `DiagInstrument = DiagSummary & { key; since (Unix ms of the

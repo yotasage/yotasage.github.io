@@ -245,8 +245,10 @@ test('X2 the diagnostic ring, the drivers\' events in its words, and how a link 
   assert.deepEqual(meterNotes({ kind: 'gap', t: 1, open: false, reason: 'panel' }).map((n) => n.kind), ['panelEnd']);
   assert.deepEqual(meterNotes({ kind: 'gap', t: 1, open: true, reason: 'fault' }), [], 'a fault\'s gap: the fault says it');
   assert.deepEqual(meterNotes({ kind: 'errors', t: 1, errors: ['-410,"Query INTERRUPTED"', '-113,"Undefined header"'] }).map((n) => [n.kind, n.raw]), [['errorQueue', '-410,"Query INTERRUPTED"'], ['errorQueue', '-113,"Undefined header"']]);
-  assert.equal(meterNotes({ kind: 'busy', t: 1, command: 'FETC?', cause: 'logging started', message: 'm' })[0].kind, 'busy');
+  // D61: a timeout soon after the meter's own logging started is a missed answer like any other, the fact noted.
+  assert.deepEqual(meterNotes({ kind: 'fault', t: 1, code: 'timeout', message: 'm', fatal: false, command: 'FETC?', note: 'came 1.2 s after the meter\'s own logging started' }).map((n) => [n.kind, n.message]), [['missed', 'No answer in time. It came 1.2 s after the meter\'s own logging started.']]);
   assert.deepEqual(supplyNotes({ kind: 'trip', t: 1, channel: 2, what: 'OVP', on: true }).map((n) => [n.kind, n.message]), [['trip', 'CH2 OVP tripped.']]);
+  assert.deepEqual(supplyNotes({ kind: 'trip', t: 2, channel: 2, what: 'OVP', on: false }).map((n) => [n.kind, n.message]), [['settings', 'CH2 OVP cleared.']], 'a trip that clears is no new warning (review 3, 11a)');
   assert.deepEqual(supplyNotes({ kind: 'live', t: 1, anyLive: true }), []);
 
   // How a link ended (F4): only a port that is still there is frozen.

@@ -44,8 +44,8 @@ test('the state is read first and nothing is changed: set values, arming, master
   assert.equal(state.master, false);
   assert.equal(state.anyLive, false);
   assert.deepEqual(state.errors, ['-113,"Undefined header"']);
-  assert.deepEqual(state.channels[0], { setV: 6, setI: 0.5, armed: true, cond: 0, mode: 'off', modeInferred: false, ovp: false, opp: false, fuse: false });
-  assert.deepEqual(state.channels[1], { setV: 0.7, setI: 0.0005, armed: false, cond: 0, mode: 'off', modeInferred: false, ovp: false, opp: false, fuse: false });
+  assert.deepEqual(state.channels[0], { setV: 6, setI: 0.5, armed: true, cond: 0, mode: 'off', ovp: false, opp: false, fuse: false });
+  assert.deepEqual(state.channels[1], { setV: 0.7, setI: 0.0005, armed: false, cond: 0, mode: 'off', ovp: false, opp: false, fuse: false });
   assert.equal(r.sim.selected, 2, 'the selection is back');
   assert.equal(r.sim.master, false);
   assert.deepEqual(r.sim.channels.map((c) => [c.setV, c.setI, c.armed]), [[6, 0.5, true], [0.7, 0.0005, false]]);
@@ -178,51 +178,39 @@ test('changes of state come as events: set values, arming, CV and CC, a trip, th
   allowed(r.sim.log);
 });
 
-test('F5: CV or CC from the register; where it says neither on a live output, from the readback and marked inferred', () => {
-  const ch = (cond: number, setI: number | null = 0.06): SupplyChannel => ({ setV: 15, setI, armed: true, cond, mode: '?', modeInferred: true, ovp: false, opp: false, fuse: false });
-  const mode = (c: SupplyChannel, live: boolean, v: number, i: number): [string, boolean] => {
-    modeOf(c, live, v, i);
-    return [c.mode, c.modeInferred];
+test('D61 (X6): CV or CC only as the register reports it; where it says neither on a live output, no mode (`?`), nothing told from the current', () => {
+  const ch = (cond: number): SupplyChannel => ({ setV: 15, setI: 0.06, armed: true, cond, mode: 'off', ovp: false, opp: false, fuse: false });
+  const mode = (c: SupplyChannel, live: boolean): string => {
+    modeOf(c, live);
+    return c.mode;
   };
-  assert.deepEqual(mode(ch(1), true, 15, 0.0538), ['CV', false]);
-  assert.deepEqual(mode(ch(2), true, 9, 0.06), ['CC', false]);
-  assert.deepEqual(mode(ch(9), true, 0, 0), ['CV', false], 'bit 0 with OPP tripped');
-  assert.deepEqual(mode(ch(1), false, 15, 0.0538), ['off', false]);
-  // R1: 029979945 answered 0 at 15 V, 53.8 mA against 60 mA and 16.8 mA against 50 mA.
-  assert.deepEqual(mode(ch(0), true, 15, 0.0538), ['CV', true]);
-  assert.deepEqual(mode(ch(0, 0.05), true, 15, 0.0168), ['CV', true]);
-  // At the limit, to two counts of the readback or 1 % of the limit: current limiting.
-  assert.deepEqual(mode(ch(0), true, 12.3, 0.0595), ['CC', true]);
-  assert.deepEqual(mode(ch(0), true, 15, 0.0593), ['CV', true]);
-  assert.deepEqual(mode(ch(0, 0.0005), true, 0.4, 0.0004), ['CC', true], '0.5 mA limit: two counts');
-  assert.deepEqual(mode(ch(0, null), true, 15, 0.0538), ['CV', true], 'limit not read yet');
-  // Nothing to tell it by: the only `?`.
-  assert.deepEqual(mode(ch(0), true, Number.NaN, Number.NaN), ['?', false]);
+  assert.equal(mode(ch(1), true), 'CV');
+  assert.equal(mode(ch(2), true), 'CC');
+  assert.equal(mode(ch(9), true), 'CV', 'bit 0 with OPP tripped');
+  assert.equal(mode(ch(1), false), 'off');
+  // R1: 029979945 answered 0 at 15 V, 53.8 mA against 60 mA: no mode is claimed.
+  assert.equal(mode(ch(0), true), '?');
 });
 
-test('F5: a supply whose register gives neither CV nor CC (029979945 in R1) shows CV and CC told from the readback', async () => {
+test('D61 (X6): a supply whose register gives neither CV nor CC (029979945 in R1) shows no mode and asks no readback for one', async () => {
   const r = rig({ slowEvery: 2 });
   r.sim.reportsMode = false;
   r.sim.setMaster(true);
-  // Live at connect: the state read asks the readback of that channel only.
   const state = await r.start();
-  assert.deepEqual([state.channels[0].mode, state.channels[0].modeInferred, state.channels[0].cond], ['CV', true, 0]);
-  assert.deepEqual([state.channels[1].mode, state.channels[1].modeInferred], ['off', false]);
-  assert.ok(r.sim.log.includes('MEAS:CURR?'));
+  assert.deepEqual([state.channels[0].mode, state.channels[0].cond, state.channels[1].mode], ['?', 0, 'off']);
+  assert.ok(!r.sim.log.slice(0, r.sim.log.indexOf('OUTP:MAST?')).includes('MEAS:CURR?'), 'the state read asks no readback');
   await r.clock.advance(3000);
-  assert.deepEqual([r.supply.state?.channels[0].mode, r.supply.state?.channels[0].modeInferred], ['CV', true]);
-  // The limit below the load's current: CC, from the current at the limit.
+  assert.equal(r.supply.state?.channels[0].mode, '?');
+  // The limit below the load's current: still no mode while the register says nothing.
   const e = r.events.length;
   r.sim.channels[0].setI = 0.005;
   await r.clock.advance(3000);
-  const mode = r.events.slice(e).find((x) => x.kind === 'mode');
-  assert.ok(mode?.kind === 'mode' && mode.from === 'CV' && mode.to === 'CC' && mode.inferred, JSON.stringify(mode));
-  // The register reports again (as the other supply's does): the same mode, no longer inferred.
+  assert.ok(!r.events.slice(e).some((x) => x.kind === 'mode'));
+  // The register reports again: its mode, as a change from `?`.
   r.sim.reportsMode = true;
   await r.clock.advance(3000);
   const back = r.events.filter((x) => x.kind === 'mode').pop();
-  assert.ok(back?.kind === 'mode' && back.from === 'CC' && back.to === 'CC' && !back.inferred, JSON.stringify(back));
-  assert.ok(r.events.every((x) => x.kind !== 'mode' || x.to !== '?'), 'never a bare ? on a live channel');
+  assert.ok(back?.kind === 'mode' && back.from === '?' && back.to === 'CC', JSON.stringify(back));
   const p = r.supply.stop();
   await r.clock.advance(100);
   await p;

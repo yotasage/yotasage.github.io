@@ -7,7 +7,7 @@ import { ScpiSession } from '../scpi/session';
 import { SimHmc8012 } from '../sim/hmc8012';
 import { measuredLatency, SimTransport } from '../transport/sim';
 import type { MeterEvent, MeterReading } from './hmc8012';
-import { adcPeriodMs, BUSY_WINDOW_MS, DISPLAY_MS, FROZEN_MS, FROZEN_READINGS, Hmc8012, HMC8012_POLICY, LOG_STATE_MS, meterPollHz, QUIET_WINDOW } from './hmc8012';
+import { adcPeriodMs, BUSY_WINDOW_MS, DISPLAY_MS, Hmc8012, HMC8012_POLICY, LOG_STATE_MS, meterPollHz } from './hmc8012';
 
 interface RigOptions {
   rate?: string;
@@ -237,7 +237,7 @@ test('D45 (X1): R1\'s timing (a display tick of 95.24 ms, 200.47 ms conversions,
     assert.ok(d.missed + d.swapped <= 0.005 * r.truth.length, `missed ${d.missed}, swapped ${d.swapped}`);
     assert.ok(Math.abs(r.meter.stats.periodMs - R1.SLOW) < 0.05, `period ${r.meter.stats.periodMs}`);
     assert.ok(Math.abs(held - equal) <= 0.005 * r.truth.length, `held ${held}, equal ${equal}`);
-    assert.equal(r.meter.state?.held, false, 'the plateaus are not taken for HOLD');
+    assert.equal(r.meter.state?.held, false, 'HOLD is never guessed (D60)');
   }
 });
 
@@ -426,66 +426,109 @@ test('the front-panel button: polling pauses, SYST:LOC, a gap; resume reads the 
   assert.equal(r.clock.live, 0, 'no timer left');
 });
 
-const gaps = (events: MeterEvent[], reason: string): [boolean, number][] =>
-  events.flatMap((e) => (e.kind === 'gap' && e.reason === reason ? [[e.open, e.t] as [boolean, number]] : []));
 
-test('F6: HOLD at the panel (the same reply for FROZEN_MS on a moving input): no rows, a gap with reason hold, state.held; rows again at the first new reading', async (t) => {
-  const r = rig({ input: noisy, periodMs: { SLOW: R1.SLOW }, latency: r1Latency, split: 0 });
+/** Review 3's probe: the rows against the conversions made from the first one shown, over a run of `ms`. */
+async function probe(o: RigOptions, ms: number, during?: (r: ReturnType<typeof rig>) => Promise<void>) {
+  const r = rig(o);
   await r.clock.run(r.meter.start());
-  await r.clock.advance(20_000);
-  const before = r.readings.length;
-  assert.ok(before > QUIET_WINDOW);
-  const pressed = r.clock.now();
-  r.sim.set({ hold: true });
-  await r.clock.advance(FROZEN_MS - 500);
-  assert.equal(r.meter.state?.held, false, 'not yet: a still reading is held back, not written');
-  await r.clock.advance(1000);
-  assert.equal(r.meter.state?.held, true);
-  const open = gaps(r.events, 'hold');
-  assert.equal(open.length, 1);
-  assert.ok(open[0][0] && open[0][1] > pressed && open[0][1] < pressed + 2 * R1.SLOW, `gap at +${open[0][1] - pressed} ms`);
-  const heldState = r.events.find((e) => e.kind === 'state' && e.changed.includes('held'));
-  assert.ok(heldState?.kind === 'state' && heldState.changed.length === 1);
-  // The frozen reading was the last kept before the press; nothing after it.
-  assert.ok(r.readings.slice(before).every((x) => x.t <= open[0][1]), 'no row of the frozen value after the gap opened');
-  await r.clock.advance(10_000);
-  const atRelease = r.readings.length;
-  assert.equal(atRelease, r.readings.filter((x) => x.t <= open[0][1]).length, 'no rows while held');
-  r.sim.set({ hold: false });
-  const released = r.clock.now();
-  await r.clock.advance(10_000);
+  if (during !== undefined) await during(r);
+  const left = 1_000_000.25 + ms - r.clock.now();
+  if (left > 0) await r.clock.advance(left);
   await r.clock.run(r.meter.stop());
-  const all = gaps(r.events, 'hold');
-  assert.equal(all.length, 2);
-  assert.ok(!all[1][0] && all[1][1] > released && all[1][1] < released + R1.SLOW + DISPLAY_MS + 50, `resumed at +${all[1][1] - released} ms`);
-  assert.equal(r.meter.state?.held, false);
-  // Before the press and after the release, the rows are the readings.
-  const after = r.readings.slice(atRelease).map((x) => x.text);
-  const i = r.sim.convText.indexOf(after[0]);
-  assert.deepEqual(after, r.sim.convText.slice(i, i + after.length));
-  assert.deepEqual(r.readings.slice(0, before).map((x) => x.text), r.sim.convText.slice(r.first(), r.first() + before));
-  const frozen = (released - pressed) / R1.SLOW;
-  t.diagnostic(`HOLD for ${((released - pressed) / 1000).toFixed(1)} s: ${r.meter.stats.frozen} readings not kept (${frozen.toFixed(1)} conversions), gap ${((all[1][1] - all[0][1]) / 1000).toFixed(2)} s`);
-  assert.ok(Math.abs(r.meter.stats.frozen - frozen) <= 2, `frozen ${r.meter.stats.frozen}`);
+  const made = r.sim.convT.filter((x) => x <= r.clock.now()).length - r.first();
+  return { ...r, made, rows: r.readings.length };
+}
+
+/** The longest time between two rows stamped at or after `from`. */
+const longestGap = (readings: MeterReading[], from: number): number => {
+  let worst = 0;
+  for (let i = 1; i < readings.length; i++) if (readings[i - 1].t >= from) worst = Math.max(worst, readings[i].t - readings[i - 1].t);
+  return worst;
+};
+
+test('D60 (X6): HOLD at the panel is never guessed: the frozen reading is written once per conversion, as it is shown, with no gap and held false', async (t) => {
+  const p = await probe({ input: noisy, periodMs: { SLOW: R1.SLOW }, latency: r1Latency, split: 0 }, 50_000, async (r) => {
+    await r.clock.advance(20_000);
+    r.sim.set({ hold: true });
+    const pressed = r.clock.now();
+    await r.clock.advance(2500);
+    // Finding 6 of review 3: nothing is held back, so a Stop or a Start of the logging in the middle of a run of
+    // equal readings finds its rows on the right side of it.
+    const since = r.readings.filter((x) => x.t > pressed).length;
+    assert.ok(Math.abs(since - 2500 / R1.SLOW) <= 2, `${since} rows in the 2.5 s after the press`);
+    await r.clock.advance(15_000);
+    r.sim.set({ hold: false });
+  });
+  t.diagnostic(`HOLD for 17.5 s: ${p.rows} rows for ${p.made} conversions, longest time between rows ${longestGap(p.readings, 0).toFixed(1)} ms`);
+  assert.ok(Math.abs(p.rows - p.made) <= 2, `${p.rows} rows, ${p.made} conversions`);
+  assert.ok(longestGap(p.readings, 0) < 2 * R1.SLOW);
+  assert.equal(p.meter.state?.held, false);
+  assert.deepEqual(p.events.filter((e) => e.kind === 'gap').map((e) => (e.kind === 'gap' ? e.reason : '')), ['stop'], 'no gap but the stop');
+  assert.ok(!p.events.some((e) => e.kind === 'state' && e.changed.includes('held')));
 });
 
-test('F6: no HOLD is claimed on a still input (it cannot be told from one), nor for runs as long as R1\'s natural ones', async (t) => {
-  // Still from the start: nothing to compare with.
-  const still = await run({ rate: 'SLOW', input: () => 1.25, latency: 2, split: 0 }, 30_000);
-  assert.ok(!still.events.some((e) => e.kind === 'gap' && e.reason === 'hold'));
-  assert.ok(Math.abs(still.kept.length - still.truth.length) <= 1);
-  // Moving, with runs of up to 14 equal readings (twice R1's longest): every run kept, no HOLD.
+test('D60 (X6), review 3 findings 1 and 2: a reading unchanged for minutes after moving is written every conversion; so is one that changes every 4, 10 or 20 s, before or after a new range (the probe: rows equal conversions within 0.5 %)', async (t) => {
+  const T0 = 1_020_000;
+  // Noise for 20 s, then still for five minutes.
+  const still = await probe({ input: (x) => (x < T0 ? noisy(x) : -5.5), latency: 2, split: 0, periodMs: { SLOW: R1.SLOW } }, 320_000);
+  t.diagnostic(`still for 300 s after moving: ${still.rows} rows for ${still.made} conversions, longest time between rows ${longestGap(still.readings, T0).toFixed(1)} ms`);
+  assert.ok(Math.abs(still.rows - still.made) <= 2, `${still.rows} rows, ${still.made} conversions`);
+  assert.ok(longestGap(still.readings, T0) < 2 * R1.SLOW, 'a row every conversion');
+  // (1) Noise for 20 s, then a reading that changes every 4 s (10 s, 2 s) for 300 s.
+  for (const every of [4000, 10_000, 2000]) {
+    const p = await probe({ input: (x) => (x < T0 ? noisy(x) : 1.25 + 1e-6 * Math.floor((x - T0) / every)), latency: 2, split: 0, periodMs: { SLOW: R1.SLOW } }, 320_000);
+    t.diagnostic(`(1) every ${every / 1000} s: ${p.rows} rows for ${p.made} conversions`);
+    assert.ok(Math.abs(p.rows - p.made) <= 0.005 * p.made, `${p.rows} rows, ${p.made} conversions`);
+    assert.ok(longestGap(p.readings, T0) < 2 * R1.SLOW);
+  }
+  // (2) Noise on 40 V for 20 s, then the range changed and a reading that changes every 20 s.
+  const p = await probe({ input: (x) => (x < T0 ? noisy(x) : 1.25 + 1e-6 * Math.floor((x - T0) / 20_000)), latency: 2, split: 0, periodMs: { SLOW: R1.SLOW } }, 320_000, async (r) => {
+    await r.clock.advance(T0 - r.clock.now());
+    r.sim.set({ range: 400 });
+  });
+  const settings = p.events.filter((e) => e.kind === 'state' && e.changed.includes('range'));
+  t.diagnostic(`(2) range changed, every 20 s: ${p.rows} rows for ${p.made} conversions, the new range read after ${settings.map((e) => Math.round(e.t - T0)).join(', ')} ms`);
+  assert.equal(settings.length, 1);
+  assert.ok(Math.abs(p.rows - p.made) <= 0.005 * p.made, `${p.rows} rows, ${p.made} conversions`);
+});
+
+test('runs of equal readings as long as R1\'s natural ones on a moving input: every run kept as it was made', async (t) => {
   const runs = (x: number): number => -2 + 1e-7 * Math.floor(20 * hash(Math.floor(x / 200.47 / (1 + Math.floor(14 * hash(Math.floor(x / 2806)))))));
   const r = await run({ rate: 'SLOW', input: runs, periodMs: { SLOW: R1.SLOW }, latency: r1Latency, split: 0, seed: 5 }, 120_000);
   const longest = r.truth.reduce((m, x, i, a) => { let n = 1; while (i - n >= 0 && a[i - n] === x) n++; return Math.max(m, n); }, 0);
   const d = diff(r.kept, r.truth);
   t.diagnostic(`runs up to ${longest} readings: ${r.truth.length} conversions, ${r.kept.length} rows, missed ${d.missed}, extra ${d.extra}, swapped ${d.swapped}`);
-  assert.ok(longest >= 10 && longest < FROZEN_READINGS, `longest ${longest}`);
-  assert.ok(!r.events.some((e) => e.kind === 'gap' && e.reason === 'hold'));
+  assert.ok(longest >= 10, `longest ${longest}`);
   assert.equal(d.missed + d.extra + d.swapped, 0);
-  // A moving input that goes still for longer than FROZEN_MS reads as HOLD: no query tells them apart (notes-X1.md).
-  const stops = await run({ rate: 'SLOW', input: (x) => (x < 1_020_000 ? noisy(x) : -5.5), latency: 2, split: 0 }, 30_000);
-  assert.deepEqual(gaps(stops.events, 'hold').map((g) => g[0]), [true, false], 'held, and ended at the stop');
+});
+
+test('X6, review 3 finding 4: missed answers keep the count (the conversions they hid are written with the value before), also while the meter is busy with its own log', async (t) => {
+  // Two FETC? lost in a minute, every reading new.
+  const lost = await probe({ input: noisy, latency: 2, split: 0, periodMs: { SLOW: R1.SLOW } }, 60_000, async (r) => {
+    // Each a FETC? and then the DATA:LOG:STAT? that asks why: about 2 s, ten conversions, not seen.
+    const real = r.sim.command.bind(r.sim);
+    let lose: string[] = [];
+    r.sim.command = (line, time) => (lose.length > 0 && line === lose[0] ? (lose.shift(), null) : real(line, time));
+    for (const at of [20_000, 40_000]) {
+      await r.clock.advance(1_000_000.25 + at - r.clock.now());
+      lose = ['FETC?', 'DATA:LOG:STAT?'];
+    }
+  });
+  const faults = lost.events.filter((e) => e.kind === 'fault');
+  t.diagnostic(`two missed answers: ${lost.rows} rows for ${lost.made} conversions, ${lost.meter.stats.carried} carried, faults ${faults.length}`);
+  assert.equal(faults.length, 2);
+  assert.ok(Math.abs(lost.rows - lost.made) <= 1, `${lost.rows} rows, ${lost.made} conversions`);
+  assert.ok(lost.meter.stats.carried >= 12, `carried ${lost.meter.stats.carried}`);
+  // The meter busy for 350 ms while its own log starts and stops (as in the F3 test below).
+  const busy = await probe({ input: noisy, latency: 2, split: 0, periodMs: { SLOW: R1.SLOW }, logBusyMs: 350 }, 60_000, async (r) => {
+    await r.clock.advance(20_500);
+    r.sim.set({ logging: true });
+    await r.clock.advance(20_000);
+    r.sim.set({ logging: false });
+  });
+  t.diagnostic(`busy twice for 350 ms: ${busy.rows} rows for ${busy.made} conversions, ${busy.meter.stats.carried} carried, faults ${busy.meter.stats.faults}`);
+  assert.ok(busy.meter.stats.faults >= 1 && busy.events.filter((e) => e.kind === 'fault' && e.fatal).length === 0);
+  assert.ok(Math.abs(busy.rows - busy.made) <= 1, `${busy.rows} rows, ${busy.made} conversions`);
 });
 
 test('F3 (D58): the meter\'s own logging is read every LOG_STATE_MS while polling; a change is a state event', async () => {
@@ -511,19 +554,18 @@ test('F3 (D58): the meter\'s own logging is read every LOG_STATE_MS while pollin
   await r.clock.run(r.meter.stop());
 });
 
-test('F3: a FETC? not answered while the meter starts or stops its own log is that pause, not a fault; other timeouts stay faults', async (t) => {
+test('F3, D61 (X6): a FETC? not answered while the meter starts or stops its own log is a missed answer like any other, the fact noted; other timeouts have no note', async (t) => {
   const r = rig({ input: noisy, latency: 2, split: 0, logBusyMs: 350 });
   await r.clock.run(r.meter.start());
   // Away from the periodic check, so that a poll is what the busy meter loses.
   await r.clock.advance(4 * LOG_STATE_MS + 500 - (r.clock.now() - 1_000_000.25));
   r.sim.set({ logging: true });
   await r.clock.advance(3000);
-  const busy = r.events.filter((e) => e.kind === 'busy');
-  t.diagnostic(JSON.stringify(busy));
-  assert.equal(busy.length, 1);
-  assert.ok(busy[0].kind === 'busy' && busy[0].command === 'FETC?' && busy[0].cause === 'logging started');
-  assert.ok(!r.events.some((e) => e.kind === 'fault'));
-  assert.deepEqual([r.meter.stats.faults, r.meter.stats.busy, r.meter.state?.logging], [0, 1, true]);
+  const missed = r.events.filter((e) => e.kind === 'fault');
+  t.diagnostic(JSON.stringify(missed));
+  assert.equal(missed.length, 1);
+  assert.ok(missed[0].kind === 'fault' && missed[0].code === 'timeout' && !missed[0].fatal && missed[0].command === 'FETC?' && /^came (as|\d+\.\d s after) the meter's own logging started/.test(missed[0].note ?? ''), JSON.stringify(missed[0]));
+  assert.deepEqual([r.meter.stats.faults, r.meter.state?.logging], [1, true]);
   assert.ok(r.session.counters.timeouts >= 1);
   const kept = r.readings.length;
   await r.clock.advance(2000);
@@ -531,14 +573,14 @@ test('F3: a FETC? not answered while the meter starts or stops its own log is th
   // Stopping it, again.
   r.sim.set({ logging: false });
   await r.clock.advance(3000);
-  assert.deepEqual(r.events.filter((e) => e.kind === 'busy').map((e) => (e.kind === 'busy' ? e.cause : '')), ['logging started', 'logging stopped']);
+  assert.deepEqual(r.events.filter((e) => e.kind === 'fault').map((e) => (e.kind === 'fault' ? /own logging (\w+)/.exec(e.note ?? '')?.[1] : '')), ['started', 'stopped']);
   // Long after the change, a lost reply is a fault as before.
   await r.clock.advance(BUSY_WINDOW_MS + 1000);
   const real = r.sim.command.bind(r.sim);
   let lose = 1;
   r.sim.command = (line, time) => (line === 'FETC?' && lose-- > 0 ? null : real(line, time));
   await r.clock.advance(3000);
-  assert.deepEqual(r.events.filter((e) => e.kind === 'fault').map((e) => (e.kind === 'fault' ? [e.code, e.fatal] : [])), [['timeout', false]]);
+  assert.deepEqual(r.events.filter((e) => e.kind === 'fault').slice(2).map((e) => (e.kind === 'fault' ? [e.code, e.fatal, e.note] : [])), [['timeout', false, undefined]]);
   assert.equal(r.meter.polling, true);
   await r.clock.run(r.meter.stop());
 });

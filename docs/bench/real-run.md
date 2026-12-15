@@ -68,7 +68,7 @@ Put the downloads and a copy of the meters' two logs in one folder **outside the
 goes into the notes, the files do not go into git). Then, for each meter:
 
 ```
-node scripts/harness/bench/compare/compare.mjs "<folder>\HMC8012_<serial>_<n>.CSV" "<folder>\<meter's own log>.CSV"
+node scripts/harness/bench/compare/compare.mjs "<folder>\HMC8012_<serial>_<n>.CSV" "<folder>\<meter's own log>.CSV" --events "<folder>\<the run's events file>" --key HMC8012:<serial>
 node scripts/harness/bench/compare/compare.mjs --pair "<folder>\HMC8012_<serial A>_<n>.CSV" "<folder>\HMC8012_<serial B>_<n>.CSV"
 ```
 

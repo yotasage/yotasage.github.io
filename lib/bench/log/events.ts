@@ -34,7 +34,7 @@ import type { BenchStore } from './store';
 export const KINDS = [
   'start', 'stop', 'connect', 'disconnect', 'state', 'settings', 'set', 'master', 'armed', 'mode', 'trip', 'selection',
   'outputs-off', 'output-live', 'gap', 'resume', 'panel-pause', 'panel-resume', 'power-cycle', 'file', 'file-closed',
-  'error', 'fault', 'compound', 'probe', 'note', 'present', 'auto-start', 'busy',
+  'error', 'fault', 'compound', 'probe', 'note', 'present', 'auto-start',
 ] as const;
 export type EventKind = (typeof KINDS)[number];
 
@@ -58,7 +58,7 @@ export function supplyStateText(s: SupplyState): string {
   for (let k = 0; k < s.channels.length; k++) {
     const c = s.channels[k];
     const p = `ch${k + 1}.`;
-    out += `; ${p}setV=${num(c.setV)}; ${p}setI=${num(c.setI)}; ${p}armed=${yes(c.armed)}; ${p}mode=${c.mode}${c.modeInferred ? `; ${p}modeInferred=yes` : ''}; ${p}cond=${c.cond}; ${p}ovp=${yes(c.ovp)}; ${p}opp=${yes(c.opp)}; ${p}fuse=${yes(c.fuse)}`;
+    out += `; ${p}setV=${num(c.setV)}; ${p}setI=${num(c.setI)}; ${p}armed=${yes(c.armed)}; ${p}mode=${c.mode}; ${p}cond=${c.cond}; ${p}ovp=${yes(c.ovp)}; ${p}opp=${yes(c.opp)}; ${p}fuse=${yes(c.fuse)}`;
   }
   return `${out}; errors=${s.errors.length}`;
 }
@@ -204,10 +204,11 @@ export class EventLog {
     this.line(t, source, 'disconnect', `lost=${info.lost ? 'yes' : 'no'}; frozen=${frozen ? 'yes' : 'no'}${gone ? '; port=gone' : ''}; message=${info.message}`);
   }
 
-  /** A driver's fault, with the line that was asked when one was (X2). */
-  private fault(source: string, e: { t: number; code: string; fatal: boolean; message: string; command?: string }): void {
+  /** A driver's fault, with the line that was asked when one was (X2) and what is known around it (D61). */
+  private fault(source: string, e: { t: number; code: string; fatal: boolean; message: string; command?: string; note?: string }): void {
     const asked = e.command !== undefined && e.command !== '' ? `; command=${e.command}` : '';
-    this.line(e.t, source, 'fault', `code=${e.code}; fatal=${e.fatal ? 'yes' : 'no'}${asked}; message=${e.message}`);
+    const note = e.note !== undefined && e.note !== '' ? `; note=${e.note}` : '';
+    this.line(e.t, source, 'fault', `code=${e.code}; fatal=${e.fatal ? 'yes' : 'no'}${asked}${note}; message=${e.message}`);
   }
 
   private gap(t: number, source: string, open: boolean, reason: string): void {
@@ -228,9 +229,6 @@ export class EventLog {
         if (e.previous === null) this.line(e.t, source, 'state', meterStateText(e.state));
         else this.line(e.t, source, 'settings', `changed=${e.changed.join(',')}; ${meterStateText(e.state)}`);
         this.errors(e.t, source, e.state.errors);
-        break;
-      case 'busy':
-        this.line(e.t, source, 'busy', `command=${e.command}; cause=${e.cause}; message=${e.message}`);
         break;
       case 'gap':
         this.gap(e.t, source, e.open, e.reason);
@@ -261,7 +259,7 @@ export class EventLog {
         this.line(e.t, source, 'armed', `channel=${e.channel}; from=${yes(e.from)}; to=${yes(e.to)}`);
         break;
       case 'mode':
-        this.line(e.t, source, 'mode', `channel=${e.channel}; from=${e.from}; to=${e.to}${e.inferred ? '; inferred=yes' : ''}`);
+        this.line(e.t, source, 'mode', `channel=${e.channel}; from=${e.from}; to=${e.to}`);
         break;
       case 'trip':
         this.line(e.t, source, 'trip', `channel=${e.channel}; what=${e.what}; tripped=${e.on ? 'yes' : 'no'}`);

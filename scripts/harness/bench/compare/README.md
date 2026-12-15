@@ -8,7 +8,7 @@ copied into the repo. The run itself: [docs/bench/real-run.md](../../../../docs/
 is and what R1 gave: [docs/bench/notes-X3.md](../../../../docs/bench/notes-X3.md).
 
 ```
-node scripts/harness/bench/compare/compare.mjs <bench file> <meter's own log file>   [options]
+node scripts/harness/bench/compare/compare.mjs <bench file> <meter's own log file> --events <the run's events file> [--key HMC8012:<serial>]   [options]
 node scripts/harness/bench/compare/compare.mjs --pair <bench file of meter A> <bench file of meter B>   [options]
 node scripts/harness/bench/compare/selftest.mjs
 ```
@@ -43,7 +43,11 @@ range) is a row without a value.
    too, and the place where the most steps differ by one amount (within 1 mV) wins. Reported: the offset at the meter
    log's start and end, the drift in ppm, the edges' times against the line, and the next best place's count.
 3. **Rows** over the span both files cover, outside the bench file's gaps (the meter's rows more than half a period
-   inside a gap are left out): the counts, rows a second on the PC's clock, and the share of rows equal to the one
+   inside a gap are left out): only a gap the events file gives a reason for is left out, a pause at the panel
+   (`panel-pause`/`panel-resume`), a lost link (`disconnect`, `connect`, `gap`/`resume reason=fault`) or a stop
+   (`reason=stop`, the session's `start`/`stop`), from this meter (`--key`) or the session, within 2 s of the gap
+   (review 3, finding 7); any other gap, and every gap when `--events` is not given, FAILs the rows and is listed as
+   "GAP WITH NO REASON", and the share of the run left out is printed. Then the counts, rows a second on the PC's clock, and the share of rows equal to the one
    before (the bench's rounded to the meter's decimals). `PASS` when the compared time is at least `--min-minutes`,
    the counts differ by at most 2 + 2 per gap (a row at each end of the span and of each gap can fall either way),
    and the bench's equal share is at most `--equal-pp` points above the meter's (R1: 4.0 and 5.3 % in the meters'
@@ -85,7 +89,8 @@ stamps 200 ms a row (2 350 ppm) and holds the same conversions as the bench's fi
 late on a PC clock 2.7 s ahead: a clean pair (PASS, clock and drift found), every 25th row doubled (rows FAIL by count
 and equal share, levels PASS), every 25th row missing (rows FAIL), one step 0.5 mV off (levels FAIL naming that step),
 the meter's log 39 mV high (PASS-OFFSET), the PC 5 s behind across midnight (PASS), a 4 minute gap in the bench file
-(left out, PASS), a run under 10 minutes, an input that never steps (NO-STEPS); A + B of two meters with each code's N
+(left out for a pause, a lost link or a stop: PASS; with a HOLD gap, a missed answer or busy, another meter's pause, a
+note, a 1.6 s hole or no events file: FAIL), a run under 10 minutes, an input that never steps (NO-STEPS); A + B of two meters with each code's N
 up to 1 mV off P's mirror (PASS) and with the sum drifting 1 mV (FAIL); the rows paired one by one finding 3 missed
 and 2 doubled rows; the rounding pieces; and the command line's exit codes and `--pair`. It passes on Node 22.24.0
 and Node 26.

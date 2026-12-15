@@ -16,7 +16,7 @@ import type { DiagEntry, DiagInstrument, DiagKind, DiagnosticsReply, DiagSummary
 export const DIAG_MAX = 2000;
 
 export const DIAG_KINDS: readonly DiagKind[] = [
-  'connect', 'back', 'state', 'settings', 'missed', 'fault', 'busy', 'hold', 'holdEnd', 'errorQueue', 'trip', 'panel', 'panelEnd', 'lost', 'notAnswering', 'frozen', 'portGone', 'disconnect',
+  'connect', 'back', 'state', 'settings', 'missed', 'fault', 'hold', 'holdEnd', 'errorQueue', 'trip', 'panel', 'panelEnd', 'lost', 'notAnswering', 'frozen', 'portGone', 'disconnect',
 ];
 
 const WARNINGS: ReadonlySet<DiagKind> = new Set<DiagKind>(['missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen']);
@@ -54,11 +54,14 @@ function faultText(code: string, fatal: boolean): string {
   }
 }
 
-function common(t: number, kind: 'errors' | 'fault' | 'gap', e: { errors?: readonly string[]; code?: string; message?: string; fatal?: boolean; command?: string; open?: boolean; reason?: string }): DiagNote[] {
+function common(t: number, kind: 'errors' | 'fault' | 'gap', e: { errors?: readonly string[]; code?: string; message?: string; fatal?: boolean; command?: string; note?: string; open?: boolean; reason?: string }): DiagNote[] {
   if (kind === 'errors') return (e.errors ?? []).map((raw) => ({ t, kind: 'errorQueue', message: "An entry in the instrument's error queue.", raw }));
   if (kind === 'fault') {
     const code = e.code ?? 'reply';
-    return [{ t, kind: code === 'timeout' && !e.fatal ? 'missed' : 'fault', message: faultText(code, e.fatal === true), raw: e.message ?? '', command: e.command ?? null }];
+    // D61: a timeout soon after the meter's own logging started or stopped is a missed answer like any other, the fact
+    // noted ("It came 1.2 s after the meter's own logging started.").
+    const note = e.note !== undefined && e.note !== '' ? ` It ${e.note}.` : '';
+    return [{ t, kind: code === 'timeout' && !e.fatal ? 'missed' : 'fault', message: faultText(code, e.fatal === true) + note, raw: e.message ?? '', command: e.command ?? null }];
   }
   switch (e.reason) {
     case 'panel':
@@ -80,8 +83,6 @@ export function meterNotes(e: MeterEvent): DiagNote[] {
       if (changed.length === 0) return errors; // HOLD alone: its gap says it
       return [{ t: e.t, kind: 'settings', message: `Changed: ${changed.join(', ')}.`, raw: e.state.settingsKey }, ...errors];
     }
-    case 'busy':
-      return [{ t: e.t, kind: 'busy', message: `No answer in time while the meter's own log ${e.cause === 'logging started' ? 'started' : 'stopped'}: it does that, not a fault.`, raw: e.message, command: e.command }];
     case 'gap':
       return common(e.t, 'gap', e);
     case 'errors':
@@ -104,13 +105,14 @@ export function supplyNotes(e: SupplyEvent): DiagNote[] {
     case 'armed':
       return [{ t, kind: 'settings', message: `CH${e.channel} ${e.to ? 'armed' : 'no longer armed'}.` }];
     case 'mode':
-      return [{ t, kind: 'settings', message: `CH${e.channel} mode ${e.from} → ${e.to}${e.inferred ? ' (told from the readback)' : ''}.` }];
+      return [{ t, kind: 'settings', message: `CH${e.channel} mode ${e.from} → ${e.to}.` }];
     case 'selection':
       return [{ t, kind: 'settings', message: `Channel ${e.to} chosen at the panel (was ${e.from}).` }];
     case 'compound':
       return e.on ? [] : [{ t, kind: 'settings', message: 'Combined questions got no answer: each is asked on its own from now on.' }];
     case 'trip':
-      return [{ t, kind: 'trip', message: `CH${e.channel} ${e.what} ${e.on ? 'tripped' : 'cleared'}.` }];
+      // A trip is a warning; its clearing is not (review 3, 11a).
+      return [{ t, kind: e.on ? 'trip' : 'settings', message: `CH${e.channel} ${e.what} ${e.on ? 'tripped' : 'cleared'}.` }];
     case 'gap':
       return common(t, 'gap', e);
     case 'errors':

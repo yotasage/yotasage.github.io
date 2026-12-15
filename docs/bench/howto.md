@@ -20,18 +20,21 @@ only reads: it never changes a setting or an output. Nothing leaves your compute
 3. Each instrument gets a card with its model, serial number, state and live reading. Connecting sends only
    questions. **Disconnect** on a panel closes that instrument; **Connect** on the same panel brings it back.
 
-The page only asks questions, and questions leave an instrument in Local: its keys work while the page reads it, and
-the page never says Remote. **Pause reading** stops the page's questions to that instrument (for example while you
+The page only asks questions. It cannot read whether an instrument is in Local or Remote, so it says neither: a
+display shows the link, "Reading", "Paused" or "No link". **Pause reading** stops the page's questions to that instrument (for example while you
 change a setting at it); **Resume reading** goes on. The log has a gap in between.
 
 What the page shows of an instrument's own state:
 
 - **Log** on a display (Screen look and the Bench view) is the meter's own log, the one it writes to its USB stick,
   read again every 2 s. The page's own logging has its own signs: the green outline, "Logging" and the file.
-- **HOLD** pressed at a meter: the page sees the reading stand still, lights HOLD on the meter's front, marks the
-  reading "Held" and says "Held on the instrument"; no rows are written until the reading changes again.
-- A supply's **CV or CC with ≈** was told from the readback (the supply's status register said neither): CC when
-  the current is at its limit, CV otherwise. Hover or focus the ≈ for the reason.
+- **HOLD** pressed at a meter: no question is known yet that tells the tool, so it does not know HOLD and never
+  guesses it from a reading that stands still. The held reading is written as the meter shows it, one row per
+  reading, until HOLD is released. (The tests of the second run look for a question that tells HOLD.)
+- A supply's **CV or CC** is shown only as its status register reports it. When the register reports neither (one
+  of the owner's supplies does), no mode is shown: the page does not guess it from the current.
+- A supply's own **Log** is not read: its display shows "Log?" (not dark as if off), and hovering or focusing it says
+  so.
 - A supply's display shows its **total power** (the channels' volts times amperes summed), as its own status line does.
 - A link that ended says so once ("Lost: waiting for it to come back") with why in plain words (unplugged, the link
   broke, it stopped answering, its port is stuck). The browser's own words are under **Details** ("Last text from
@@ -43,8 +46,9 @@ Missed answers, faults, error-queue entries, trips, lost links and a stuck port 
 **Details**) and a front in the Bench view (beside the model's name) show how many are **new since you last
 acknowledged** them; the mark opens the details, where **Warnings** says how many are new and how many in all since
 the instrument connected, by kind, and **Acknowledge** takes the mark away until something new happens. Nothing is
-deleted. The meter missing a question while it starts or stops its own log (busy) and HOLD are listed apart: they
-are not warnings.
+deleted. A missed answer is a warning, also when the meter misses a question while it starts or stops its own log (it does);
+the entry then says so ("It came 1.2 s after the meter's own logging started."). After a missed answer the readings the meter made meanwhile still get their rows, with the value it showed
+before (their own values are not known).
 
 ## Diagnostics and Copy debug
 
@@ -137,7 +141,7 @@ the terminals. **Cards** goes back; the page remembers the choice.
   reading, Connect or Disconnect and **Details** are in the line above each front. **Details** shows that instrument
   one at a time with its details beside or under it; **Fit the window** or the density buttons go back.
 - **While an instrument is not read** its front is grey and its lights are dark. Paused, the line above it says so
-  and its display still says "Local"; lost, the display says "No link" and why across it.
+  and its display says "Paused"; lost, the display says "No link" and why across it.
 - **What is drawn on an instrument is in English** in both languages of the site (the display's words, the
   soft-key labels, the legends), as the instrument prints it; everything round it is translated.
 - **All outputs off (not yet)** in the bench's bar is where the one-press stop for every supply will be. It is
@@ -148,7 +152,7 @@ the terminals. **Cards** goes back; the page remembers the choice.
 ## Looks
 
 A card's front has two looks. **Standard** is the tool's own. **Screen** lays the card out like the instrument's
-own display: a dark screen with a status line (rate, trigger, Local or No link, Log while the meter writes its own
+own display: a dark screen with a status line (rate, trigger, Reading, Paused or No link, Log while the meter writes its own
 log, Hold, USB VCP; on a supply Output on or off), the range and null lines, the reading in large, and on a supply a
 row per channel with volts, amperes, the set values and the power (volts times amperes), and the total power. Nothing on a card is a control; the whole
 front of an instrument, with its keys, is in the Bench view. (An earlier third look, Front panel, is gone: where it
@@ -180,6 +184,6 @@ may pause or drop it. The page keeps the screen awake while it logs and asks bef
 - A meter set to FAST gives at most about 10 readings a second.
 - Two meters are paired by the PC clock: their readings of one instant can be up to about 100 ms plus the poll
   interval apart.
-- If the tab crashes, nothing is left to undo at an instrument: the page only asks questions, which leave it in Local.
+- If the tab crashes, nothing is left to undo at an instrument: the page only asks questions.
 - A supply whose USB has frozen must be power-cycled; then reload the page.
 - One tab at a time: a second tab of the page waits until the first is closed.

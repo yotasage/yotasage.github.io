@@ -7,8 +7,8 @@ import { DiagOpenContext } from './diagOpen';
 
 /** The kinds the worker counts as warnings (X2), in the order they are listed. */
 const WARNINGS: readonly DiagKind[] = ['missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen'];
-/** Kinds worth a line that are not warnings: the meter busy with its own log, HOLD at its panel. */
-const INFO: readonly DiagKind[] = ['busy', 'hold'];
+/** Kinds worth a line that are not warnings: HOLD as the meter reports it (none does yet, D60). */
+const INFO: readonly DiagKind[] = ['hold'];
 
 interface Props {
   inst: InstrumentView;
@@ -27,8 +27,9 @@ export function warnLabel(n: number, t: TFunc): string {
  * The warnings of one instrument (W4), at the top of its card's back and of the Bench view's details: how many are
  * new since the visitor last acknowledged them (X2's `diag.unseen`, which the mark on the card and the front
  * shows), how many in all since it connected, "Acknowledge" (`ackDiagnostics` up to the newest entry, so the mark
- * goes until something new happens), and the counts per kind, asked of the worker whenever a new entry came. Busy
- * (the meter starting or stopping its own log) and HOLD are listed apart: they are not warnings.
+ * goes until something new happens), and the counts per kind, asked of the worker whenever a new entry came. HOLD (as
+ * the meter reports it, D60) is listed apart: it is not a warning. A missed answer near a start or stop of the
+ * meter's own log is a missed answer like any other (D61).
  *
  * Step X5: "Show the history" (`data-act="diag-open"`) opens the diagnostics view on this instrument (every entry,
  * filters), through `DiagOpenContext`.
@@ -77,7 +78,7 @@ export default function Warnings({ inst, client, t, onAcked }: Props) {
             <li data-info="">
               <span className={styles.dim}>{t('bench.warn.info')}:</span>{' '}
               {info.map((x, i) => (
-                <span key={x.kind} data-kind={x.kind} title={x.kind === 'busy' ? t('bench.warn.busyHelp') : undefined}>
+                <span key={x.kind} data-kind={x.kind}>
                   {i > 0 && ' · '}{t(`bench.warn.kind.${x.kind}`)} <b>{x.n}</b>
                 </span>
               ))}

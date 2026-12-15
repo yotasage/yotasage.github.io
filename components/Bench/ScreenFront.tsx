@@ -24,24 +24,29 @@ type Props = FrontFaceProps;
  * laid out as the instrument's own display has it, on a dark surface in both site themes. Nothing here is a
  * control. The live elements have the names of the Standard look's, so the panel's `paint` fills them with the
  * same texts; `w1` and `w2` (a channel's power) and `wt` (the supply's total) are this face's own. Every word comes
- * from `ctx.t`. The status line says Local while the tool reads (D57), Log for the instrument's own log (D58), Hold
- * while a meter is held at its panel; a supply's mode told from its readback is marked ≈ (with its reason on hover).
+ * from `ctx.t`. The status line says the link (Reading, Paused, No link) and never Local or Remote (D61), Log for a
+ * meter's own log (D58; a supply's is not read and says so), Hold while a meter reports HOLD (none does yet, D60); a
+ * supply's CV or CC only as its register reports it (D61).
  */
 export default function ScreenFront({ inst, units, reading, ctx }: Props) {
   const t = ctx.t;
   const meter = inst.meter;
   const supply = inst.supply;
-  // D57: queries leave an instrument in Local, so the display never says Remote. `local`: read; `paused`: the
-  // tool's reading is paused (still Local); `none`: no link ("No link", kept as the owner wants it).
-  const link = ctx.read ? 'local' : inst.status === 'paused' ? 'paused' : 'none';
-  const linkWord = t(link === 'none' ? 'bench.look.noLink' : 'bench.look.local');
+  // D61: the link, never the instrument's remote state (the tool cannot read it): `read`: reading; `paused`: the
+  // tool's reading is paused; `none`: no link ("No link", kept as the owner wants it).
+  const link = ctx.read ? 'read' : inst.status === 'paused' ? 'paused' : 'none';
+  const linkWord = t(link === 'none' ? 'bench.look.noLink' : link === 'paused' ? 'bench.look.paused' : 'bench.look.reading');
   // D58: Log is the instrument's own logging (a meter's DATA:LOG:STAT?, re-read every 2 s); a supply's is not read.
   const ownLog = meter !== null && meter.logging === true;
-  const log = (
+  // D61: a supply's own log is not read: its sign says so (not dark as if off), with why on hover and read out with
+  // it (not a tab stop of its own: a front has one, check-deck d2).
+  const log = supply !== null ? (
+    <li data-ann="log" data-unread="" title={t('bench.look.logUnread')}>{t('bench.look.log')}?<span className={styles.sr}> {t('bench.look.logUnread')}</span></li>
+  ) : (
     <li data-lit={ownLog ? '' : undefined} data-tone="read" data-ann="log" aria-hidden={ownLog ? undefined : true} title={meter !== null && meter.logging !== null ? t(ownLog ? 'bench.look.ownLog' : 'bench.look.noOwnLog') : undefined}>{t('bench.look.log')}</li>
   );
-  const linkItem = <li data-lit="" data-tone={link === 'local' ? 'good' : link === 'paused' ? 'warn' : 'bad'} data-ann="link">{linkWord}</li>;
-  // F6: HOLD at the meter's panel, as the driver recognises it (MeterState.held); only while it is read.
+  const linkItem = <li data-lit="" data-tone={link === 'read' ? 'good' : link === 'paused' ? 'warn' : 'bad'} data-ann="link">{linkWord}</li>;
+  // HOLD as the meter reports it (MeterState.held: no query is known yet, so never, D60); only while it is read.
   const held = meter !== null && meter.held && ctx.read;
   const age = <b data-live="age" className={styles.age} />;
 
@@ -98,9 +103,7 @@ export default function ScreenFront({ inst, units, reading, ctx }: Props) {
               <p className={styles.chHead}>
                 <span>CH{n + 1}</span>
                 {on && (ch.mode === 'CV' || ch.mode === 'CC') && (
-                  <b className={styles.badge} data-mode={ch.mode} data-inferred={ch.modeInferred ? '' : undefined} title={ch.modeInferred ? t('bench.mode.inferredHelp') : undefined}>
-                    {ch.modeInferred ? <><span aria-hidden="true">{ch.mode}≈</span><span className={styles.sr}>{t('bench.mode.inferredName', { mode: ch.mode })}</span></> : ch.mode}
-                  </b>
+                  <b className={styles.badge} data-mode={ch.mode}>{ch.mode}</b>
                 )}
                 {ch.ovp && <b className={styles.badge} data-trip="" title={t('bench.supply.ovp')}>OVP<span className={styles.sr}> {t('bench.supply.ovp')}</span></b>}
                 {ch.opp && <b className={styles.badge} data-trip="" title={t('bench.supply.opp')}>OPP<span className={styles.sr}> {t('bench.supply.opp')}</span></b>}

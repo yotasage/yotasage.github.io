@@ -29,7 +29,7 @@ const SETUP = `(() => {
       for (const i of m.state.instruments) {
         if (i.meter && i.key === s.held) i.meter.held = true;
         if (i.meter && i.key === s.ownLog) i.meter.logging = true;
-        if (i.supply && i.key === s.inferred) { i.supply.channels[0].mode = 'CV'; i.supply.channels[0].modeInferred = true; }
+        if (i.supply && i.key === s.inferred) { i.supply.channels[0].mode = '?'; i.supply.channels[0].cond = 0; }
         if (i.key === s.lost) { i.status = 'lost'; i.reason = 'unplugged'; i.message = ''; i.raw = 'An unknown system error has occurred.'; }
         const d = s.diag[i.key];
         if (d) {
@@ -75,30 +75,32 @@ export async function x4Checks(page, { check, shots }) {
 
   // ---- x1: never Remote (D57) -------------------------------------------------------------------------------------
   const words = ['bench.ts', 'benchDeck.ts', 'benchView.ts', 'benchWarn.ts'].map((f) => readFileSync(path.join(root, 'lib/ui/i18n', f), 'utf8')).join('\n');
-  const claims = words.match(/[^'\n]*(\bremote\b|Unlock Keys|keys lock|tastene låses|låses|fjernstyr)[^'\n]*/gi) || [];
+  const claims = [...(words.match(/[^'\n]*(\bremote\b|Unlock Keys|keys lock|tastene låses|låses|fjernstyr)[^'\n]*/gi) || []), ...(words.match(/[^'\n]*\b(Local|Lokal)\b[^'\n]*/g) || [])];
   const linkOf = `${FR}.map((f) => { const s = f.querySelector('[data-testid="bench-screen"]'); return s.dataset.link + ':' + s.querySelector('[data-ann="link"]').textContent; })`;
-  const a = await page.eval(`({ links: ${linkOf}, remote: /\\bRemote\\b/.test(document.body.innerText), give: (${FR}[0].querySelector('[data-act="give"]') || { textContent: '' }).textContent, help: (${FR}[0].querySelector('[data-act="give"]') || { title: '' }).title })`);
+  const a = await page.eval(`({ links: ${linkOf}, remote: /\\b(Remote|Local)\\b/.test(document.body.innerText), give: (${FR}[0].querySelector('[data-act="give"]') || { textContent: '' }).textContent, help: (${FR}[0].querySelector('[data-act="give"]') || { title: '' }).title })`);
   await page.click(`${FR}[0].querySelector('[data-act="give"]')`);
   await until('meter 1 paused', 6000, () => page.eval(`${FR}[0].dataset.status === 'paused'`));
   await sleep(300);
   const b = await page.eval(`({ links: ${linkOf}, state: ${text(`${FR}[0].querySelector('[role="status"]')`)}, take: (${FR}[0].querySelector('[data-act="take"]') || { textContent: '' }).textContent })`);
   await page.click(`${FR}[0].querySelector('[data-act="take"]')`);
   await until('meter 1 read again', 6000, () => page.eval(`${FR}[0].dataset.status === 'connected'`));
-  check('x1 the page never claims Remote: Local while read, the button pauses the reading', a.links.every((l) => l === 'local:Local') && !a.remote && a.give === 'Pause reading' && /stays in Local/.test(a.help)
-    && b.links[0] === 'paused:Local' && b.links[1] === 'local:Local' && /^Reading paused/.test(b.state) && b.take === 'Resume reading' && claims.length === 0,
-    `four fronts read: ${a.links.join(', ')}; no "Remote" on the page; the button "${a.give}" ("${a.help.slice(0, 60)}…"); after it meter 1's display says ${b.links[0]}, its state "${b.state.slice(0, 60)}", the button "${b.take}"; the words of lib/ui/i18n/bench*.ts claim remote or locked keys ${claims.length} time(s)${claims.length > 0 ? `: ${claims.slice(0, 2).join(' | ')}` : ''}`);
+  check('x1 the page never claims Remote or Local (D61): the display says Reading or Paused, the button pauses the reading', a.links.every((l) => l === 'read:Reading') && !a.remote && a.give === 'Pause reading' && !/Local/.test(a.help)
+    && b.links[0] === 'paused:Paused' && b.links[1] === 'read:Reading' && /^Reading paused/.test(b.state) && b.take === 'Resume reading' && claims.length === 0,
+    `four fronts read: ${a.links.join(', ')}; no "Remote" or "Local" on the page; the button "${a.give}" ("${a.help.slice(0, 60)}…"); after it meter 1's display says ${b.links[0]}, its state "${b.state.slice(0, 60)}", the button "${b.take}"; the words of lib/ui/i18n/bench*.ts claim remote or locked keys ${claims.length} time(s)${claims.length > 0 ? `: ${claims.slice(0, 2).join(' | ')}` : ''}`);
 
   // ---- x2: Log is the meter's own (D58) ---------------------------------------------------------------------------
-  const logOf = `${FR}.map((f) => { const l = f.querySelector('[data-testid="bench-screen"] [data-ann="log"]'); return (l.hasAttribute('data-lit') ? 'lit' : 'off') + (l.getAttribute('aria-hidden') === 'true' ? '/hidden' : ''); })`;
+  const logOf = `${FR}.map((f) => { const l = f.querySelector('[data-testid="bench-screen"] [data-ann="log"]'); return l.hasAttribute('data-unread') ? 'unread' : (l.hasAttribute('data-lit') ? 'lit' : 'off') + (l.getAttribute('aria-hidden') === 'true' ? '/hidden' : ''); })`;
+  const unread = `${FR}[2].querySelector('[data-testid="bench-screen"] [data-ann="log"]').title`;
   const toolSigns = `${FR}.slice(0, 3).map((f) => f.hasAttribute('data-logging') && /^Logging$/.test(f.querySelector('header [data-state]').textContent.trim()) && f.querySelector('header [class*="file"]') !== null)`;
   const log0 = await page.eval(logOf);
   await fake({ ownLog: m1 });
   const log1 = await page.eval(`({ log: ${logOf}, title: ${FR}[0].querySelector('[data-ann="log"]').title, tool: ${toolSigns}, hint: ${text(`${FR}[0]`)} })`);
   await fake({ ownLog: null });
   const log2 = await page.eval(logOf);
-  check('x2 "Log" on a display is the meter\'s own log; the tool\'s logging keeps its own signs', log0.every((l) => l === 'off/hidden') && log1.log.join() === 'lit,off/hidden,off/hidden,off/hidden' && /writing a log of its own/.test(log1.title)
-    && log1.tool.every(Boolean) && /The meter is also writing a log of its own/.test(log1.hint) && log2.every((l) => l === 'off/hidden'),
-    `four instruments logged by the tool, no meter logging on its own: Log ${log0.join(', ')}; meter 1 made to log on its own: ${log1.log.join(', ')} ("${log1.title}"), and back: ${log2.join(', ')}; the tool's own signs (outline, "Logging", the file) on the three with a file: ${log1.tool.join()}`);
+  const why = await page.eval(unread);
+  check('x2 "Log" on a display is the meter\'s own log, a supply\'s is shown as not read (D61); the tool\'s logging keeps its own signs', log0.join() === 'off/hidden,off/hidden,unread,unread' && log1.log.join() === 'lit,off/hidden,unread,unread' && /writing a log of its own/.test(log1.title)
+    && /supply’s own log is not read/.test(why) && log1.tool.every(Boolean) && /The meter is also writing a log of its own/.test(log1.hint) && log2.join() === 'off/hidden,off/hidden,unread,unread',
+    `four instruments logged by the tool, no meter logging on its own: Log ${log0.join(', ')}; meter 1 made to log on its own: ${log1.log.join(', ')} ("${log1.title}"), and back: ${log2.join(', ')}; a supply's sign says "${why}"; the tool's own signs (outline, "Logging", the file) on the three with a file: ${log1.tool.join()}`);
 
   // ---- x3: HOLD at a meter's panel (F6) ---------------------------------------------------------------------------
   const v0 = await page.eval(`${FR}[0].querySelector('[data-live="value"]').textContent`);
@@ -113,13 +115,13 @@ export async function x4Checks(page, { check, shots }) {
 
   // ---- x4 (display part), x7: a mode told from the readback, the supply's total power -------------------------------
   await fake({ inferred: s1 });
-  const inf = await page.eval(`(() => { const b = ${FR}[2].querySelector('[data-ch="1"] [data-mode]'); return b === null ? null : { mode: b.dataset.mode, inferred: b.hasAttribute('data-inferred'), title: b.title, said: b.querySelector('span:not([aria-hidden])') ? b.querySelector('span:not([aria-hidden])').textContent : '', shown: b.querySelector('[aria-hidden]') ? b.querySelector('[aria-hidden]').textContent : '' }; })()`);
+  const inf = await page.eval(`(() => { const s = ${FR}[2].querySelector('[data-testid="bench-screen"]'); const b = s.querySelector('[data-ch="1"] [data-mode]'); return { badge: b === null ? '' : b.textContent, ch: s.querySelector('[data-ch="1"]').innerText.replace(/\\s+/g, ' ').trim(), approx: /≈/.test(${FR}[2].innerText) }; })()`);
   const pw = await page.eval(`[2, 3].map((n) => { const s = ${FR}[n].querySelector('[data-testid="bench-screen"]'); const g = (k) => (s.querySelector('[data-live="' + k + '"]') || { textContent: '' }).textContent; const t = s.querySelector('[data-ann="total"]');
     return { w1: g('w1'), w2: g('w2'), wt: g('wt'), label: t.innerText.trim(), shown: getComputedStyle(t).visibility }; })`);
   const watts = (s) => { const v = parseFloat(s); return Number.isFinite(v) ? v * (/mW/.test(s) ? 1e-3 : /µW|uW/.test(s) ? 1e-6 : 1) : 0; };
   const sum = watts(pw[0].w1) + watts(pw[0].w2);
-  check('x4 a mode told from the readback is marked, with its reason', inf !== null && inf.mode === 'CV' && inf.inferred && inf.shown === 'CV≈' && inf.said === 'CV (told from the readback)' && /neither CV nor CC/.test(inf.title),
-    inf === null ? 'supply 1 channel 1 shows no mode' : `supply 1 channel 1 made inferred: the display's badge "${inf.shown}" (dashed edge ${inf.inferred}), read out "${inf.said}", on hover "${inf.title.slice(0, 70)}…"`);
+  check('x4 a supply whose register reports neither CV nor CC shows no mode (D61), nothing told from the current', inf.badge === '' && !inf.approx && !/\b(CV|CC)\b/.test(inf.ch),
+    `supply 1 channel 1 made to report neither: badge "${inf.badge}", the channel "${inf.ch.slice(0, 60)}", a ≈ anywhere on its front: ${inf.approx}`);
   check('x7 a supply\'s total power on its display, as its own status line has it', /^Total \d+(\.\d+)? m?W$/.test(pw[0].label) && pw[0].shown === 'visible' && Math.abs(watts(pw[0].wt) - sum) <= 1.5e-4 && pw[1].wt === '' && pw[1].shown === 'hidden',
     `supply 1: "${pw[0].label}" against ${pw[0].w1} + ${pw[0].w2 || '0'} = ${(sum * 1000).toFixed(2)} mW; supply 2 (master off): "${pw[1].wt}", the line ${pw[1].shown}`);
 
@@ -140,7 +142,7 @@ export async function x4Checks(page, { check, shots }) {
 
   // ---- x5 (Bench view, W5): new warnings marked on the front and its tab; acknowledged in the details ----------------
   await setDensity('two');
-  await fake({ diag: { [m2]: { seqs: [SEQ + 1, SEQ + 2, SEQ + 3], counts: { missed: 2, fault: 1, busy: 1, hold: 1 } } } });
+  await fake({ diag: { [m2]: { seqs: [SEQ + 1, SEQ + 2, SEQ + 3], counts: { missed: 2, fault: 1, hold: 1 } } } });
   const marks = await page.eval(`${FR}.map((f) => { const m = f.querySelector('header [data-act="trouble"]'); return m === null ? '' : m.textContent.replace(/\\s+/g, ' ').trim(); })`);
   await page.click(`${FR}[1].querySelector('header [data-act="trouble"]')`);
   await until('the details of meter 2', 4000, () => page.eval(`${DECKQ}.dataset.density === 'single' && document.querySelector('[data-testid="bench-deck-details"] [data-testid="bench-warnings"]') !== null`));
@@ -151,10 +153,10 @@ export async function x4Checks(page, { check, shots }) {
   await until('acknowledged', 4000, () => page.eval(`${FR}[0].querySelector('header [data-act="trouble"]') === null && ${W}.dataset.unseen === '0'`)).catch(() => {});
   await sleep(300);
   const w1 = await page.eval(`({ text: ${text(W)}, acks: JSON.stringify(window.__acks), mark: ${FR}[0].querySelector('header [data-act="trouble"]') !== null, tab: ${TABS}.map((t) => t.querySelector('[data-live^="tabn:"]').textContent).join('|') })`);
-  await fake({ diag: { [m2]: { seqs: [SEQ + 1, SEQ + 2, SEQ + 3, SEQ + 4], counts: { missed: 3, fault: 1, busy: 1, hold: 1 } } } });
+  await fake({ diag: { [m2]: { seqs: [SEQ + 1, SEQ + 2, SEQ + 3, SEQ + 4], counts: { missed: 3, fault: 1, hold: 1 } } } });
   const w2 = await page.eval(`({ mark: (${FR}[0].querySelector('header [data-act="trouble"]') || { textContent: '' }).textContent.replace(/\\s+/g, ' ').trim(), tab: ${TABS}.map((t) => t.querySelector('[data-live^="tabn:"]').textContent).join('|') })`);
   check('x5 new warnings are marked on a front and its tab, and go when acknowledged until a new one comes', marks[0] === '' && marks[2] === '' && marks[3] === '' && /^3 new warnings since you last acknowledged\. Show the details\.$/.test(marks[1])
-    && /3 new since you last acknowledged · 3 in all since it connected/.test(w0.text) && /Missed answers 2/.test(w0.text) && /Faults 1/.test(w0.text) && /Not warnings: Busy while its own log started or stopped 1/.test(w0.text) && /HOLD at its panel 1/.test(w0.text) && w0.focus && w0.tab === '|!||'
+    && /3 new since you last acknowledged · 3 in all since it connected/.test(w0.text) && /Missed answers 2/.test(w0.text) && /Faults 1/.test(w0.text) && /Not warnings: HOLD at its panel 1/.test(w0.text) && !/Busy/.test(w0.text) && w0.focus && w0.tab === '|!||'
     && /Nothing new since you last acknowledged\. · 3 in all/.test(w1.text) && w1.acks === JSON.stringify([{ key: m2, upTo: SEQ + 3 }]) && !w1.mark && w1.tab === '|||' && /^1 new warning since you last acknowledged/.test(w2.mark) && w2.tab === '|!||',
     `marks beside the model names: ${marks.map((m) => `"${m.slice(0, 40)}"`).join(', ')}; meter 2's mark opens its details (focus in them) saying "${w0.text.slice(0, 160)}"; the tabs' marks "${w0.tab}"; "Acknowledge" posted ${w1.acks} and the details then say "${w1.text.slice(0, 80)}", no mark, tabs "${w1.tab}"; one new warning brings "${w2.mark.slice(0, 40)}" and the tab's mark back`);
 
@@ -177,18 +179,15 @@ export async function x4Checks(page, { check, shots }) {
   await sleep(400);
   const cMark = await page.eval(`getComputedStyle(${P(1)}.querySelector('[data-act="trouble"]')).display`);
   const held = await page.eval(`({ state: ${text(`${P(0)}.querySelector('[role="status"]')`)}, tag: (${P(0)}.querySelector('[data-testid="bench-held"]') || { textContent: '' }).textContent, value: ${P(0)}.querySelector('[data-live="value"]').textContent, pill: ${P(0)}.querySelector('header [data-state]').textContent.trim() })`);
-  await page.eval(`${P(2)}.querySelector('[data-act="flip"]').focus()`);
-  await page.key('Tab', 'Tab', 9);
-  await sleep(250);
-  const focusInf = await page.eval(`(() => { const a = document.activeElement; const tip = a && a.nextElementSibling; return { name: a ? a.getAttribute('aria-label') : '', tip: tip ? getComputedStyle(tip).display : '', tipText: tip ? tip.textContent : '', badge: ${P(2)}.querySelector('b[data-inferred]') !== null, item: ${P(2)}.querySelector('[data-item="mode1"] dd').textContent }; })()`);
-  check('x9 a card\'s mark shows its new warnings, the back acknowledges them; HOLD and an inferred mode on a card', c0[0] === '' && c0[2] === '' && /^1 new warning since you last acknowledged/.test(c0[1]) && cw0.face === 'back' && /1 new since you last acknowledged · 4 in all since it connected/.test(cw0.text) && /Missed answers 3/.test(cw0.text)
+  const focusInf = await page.eval(`(() => { const m = ${P(2)}.querySelector('[data-ch="1"], [class*="channel"]'); return { approx: /≈/.test(${P(2)}.innerText), mode: m === null ? '' : (m.querySelector('b[class*="mode"]') || { textContent: '' }).textContent }; })()`);
+  check('x9 a card\'s mark shows its new warnings, the back acknowledges them; HOLD on a card; no mode where the register reports none', c0[0] === '' && c0[2] === '' && /^1 new warning since you last acknowledged/.test(c0[1]) && cw0.face === 'back' && /1 new since you last acknowledged · 4 in all since it connected/.test(cw0.text) && /Missed answers 3/.test(cw0.text)
     && /Nothing new since you last acknowledged/.test(cw1.text) && cw1.focus === 'Back to reading' && cw1.acks === 2 && cMark === 'none'
     && /^Held on the instrument/.test(held.state) && held.tag === 'Held' && /\d/.test(held.value) && held.pill === 'Logging paused'
-    && focusInf.name === 'CV (told from the readback)' && focusInf.tip === 'block' && /neither CV nor CC/.test(focusInf.tipText) && focusInf.badge && focusInf.item === 'CV, told from the readback',
-    `cards' marks ${c0.map((m) => `"${m.slice(0, 30)}"`).join(', ')}; meter 2's leads to its back: "${cw0.text.slice(0, 110)}"; Acknowledge: "${cw1.text.slice(0, 60)}", focus on "${cw1.focus}", the mark ${cMark === 'none' ? 'gone' : 'still there'} on its front; meter 1 held: "${held.state.slice(0, 60)}", tag "${held.tag}", reading "${held.value.trim()}", pill "${held.pill}"; supply 1's ≈ reached by Tab: "${focusInf.name}", its reason shown (${focusInf.tip}): "${focusInf.tipText.slice(0, 50)}…"; the back's mode "${focusInf.item}"`);
+    && !focusInf.approx && focusInf.mode === '',
+    `cards' marks ${c0.map((m) => `"${m.slice(0, 30)}"`).join(', ')}; meter 2's leads to its back: "${cw0.text.slice(0, 110)}"; Acknowledge: "${cw1.text.slice(0, 60)}", focus on "${cw1.focus}", the mark ${cMark === 'none' ? 'gone' : 'still there'} on its front; meter 1 held: "${held.state.slice(0, 60)}", tag "${held.tag}", reading "${held.value.trim()}", pill "${held.pill}"; supply 1's channel 1 mode "${focusInf.mode}", a ≈ on its card: ${focusInf.approx}`);
 
   // Norwegian words for HOLD and the warnings.
-  await fake({ diag: { [m2]: { seqs: [SEQ + 1, SEQ + 2, SEQ + 3, SEQ + 4, SEQ + 5], counts: { missed: 4, fault: 1, busy: 1, hold: 1 } } } });
+  await fake({ diag: { [m2]: { seqs: [SEQ + 1, SEQ + 2, SEQ + 3, SEQ + 4, SEQ + 5], counts: { missed: 4, fault: 1, hold: 1 } } } });
   await page.click(LANGUAGE);
   await sleep(700);
   const nb = await page.eval(`({ held: ${text(`${P(0)}.querySelector('[role="status"]')`)}, mark: ${P(1)}.querySelector('[data-act="trouble"]').textContent.replace(/\\s+/g, ' ').trim() })`);

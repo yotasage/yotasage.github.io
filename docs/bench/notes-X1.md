@@ -129,6 +129,10 @@ meter's own log or `DATA:STREAM` (hmc8012.md) is the way.
 
 ## F6: HOLD at the meter's panel
 
+> **Superseded by D60 (owner, after review 3; notes-X6.md):** HOLD is never guessed. The frozen-reading detector
+> described below (`watchHold`, `FROZEN_MS`, the `hold` gap) was removed in X6; every reading is written, and
+> `MeterState.held` stays false until a query for HOLD is found (run 2 tries the candidates listed here).
+
 - **No query is known to tell HOLD.** hmc8012.md has none; R1's HOLD presses came after its events file was closed, so
   even whether `TRIG:MODE?` changes under HOLD is not known. **For the next run (queries only, with the probe scripts,
   HOLD on and off, each compared):** `CONF?`, `TRIG:MODE?`, `CALC:FUNC?`, `CALC:STAT?`, `*STB?`, `*ESR?`,

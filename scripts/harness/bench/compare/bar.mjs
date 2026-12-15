@@ -6,6 +6,11 @@
 // for two meters on a DAC's P and N outputs, A + B constant per step. The steps align the clocks: the meter's own log
 // stamps its rows on an exact 200 ms grid that runs about 2 360 ppm slow against the PC's clock (R1, notes-X3.md).
 // Takes logs as `parseLog` of compare.mjs gives them. See README.md for what is reported and why.
+//
+// A gap in the bench file is left out of the rows only when the run's events file gives it a reason the visitor or
+// the link made (review 3, finding 7): a pause (`panel-pause`/`panel-resume`), a lost link (`disconnect`, `connect`,
+// a fault's `gap`/`resume`) or a stop (`gap`/`resume reason=stop`, the session's `start`/`stop`). Any other gap, and
+// every gap when no events file is given, counts: its rows are missing rows, and the rows FAIL.
 
 const sortedOf = (list) => Float64Array.from(list).sort();
 const quantile = (s, q) => (s.length === 0 ? Number.NaN : s[Math.min(s.length - 1, Math.max(0, Math.ceil(q * s.length) - 1))]);
@@ -35,6 +40,57 @@ export const BAR = {
   tolMs: 400, // an edge of one file within this of the other's (after the clock fit) is the same edge
   agreeV: 1e-3, // a candidate alignment is scored by the steps whose difference is within this of the median
 };
+
+// ---- the events file: why a gap is there ---------------------------------------------------------------------------
+
+/** The lines of an events file (lib/bench/log/events.ts) as { t, source, kind, details }; `t` on the logs' scale
+ * (the local date and time of day as if UTC, as `parseLog` stamps rows). */
+export function parseEvents(source) {
+  const out = [];
+  for (const raw of source.replace(/^\uFEFF/, '').split('\n')) {
+    const line = raw.replace(/\r$/, '');
+    if (line === '' || line[0] === '#') continue;
+    const f = line.split('\t');
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?/.exec(f[0]);
+    if (m === null || f.length < 3) continue;
+    const t = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]), m[7] === undefined ? 0 : Number(m[7].padEnd(3, '0')));
+    out.push({ t, source: f[1], kind: f[2], details: f[3] ?? '' });
+  }
+  return out;
+}
+
+/** What a line says about readings stopping: `pause`, `lost link` or `stop`; null for anything else (a fault that
+ * was not fatal, busy, a settings change, …: none of them stops the rows). */
+export function excuseOf(e) {
+  const reason = /(?:^|; )reason=([^;]*)/.exec(e.details)?.[1] ?? '';
+  switch (e.kind) {
+    case 'panel-pause':
+    case 'panel-resume':
+      return 'pause';
+    case 'disconnect':
+    case 'connect':
+      return 'lost link';
+    case 'gap':
+    case 'resume':
+      return reason === 'stop' ? 'stop' : reason === 'fault' ? 'lost link' : reason === 'panel' ? 'pause' : null;
+    case 'start':
+    case 'stop':
+      return e.source === 'session' ? 'stop' : null;
+    default:
+      return null;
+  }
+}
+
+/** The reason of a hole (bench clock): the first line within `slackMs` of it from this instrument or the session. */
+function reasonOf(hole, events, key, slackMs = 2000) {
+  for (const e of events) {
+    if (e.t < hole.from - slackMs || e.t > hole.to + slackMs) continue;
+    if (key !== undefined && e.source !== key && e.source !== 'session') continue;
+    const why = excuseOf(e);
+    if (why !== null) return why;
+  }
+  return null;
+}
 
 // ---- one file: values, gaps, edges, steps ---------------------------------------------------------------------------
 
@@ -276,7 +332,11 @@ export function checkBar(bench, meter, options = {}) {
   const from = Math.max(M.f.t[0], toMeter(B.f.t[0]));
   const to = Math.min(M.f.t[M.f.t.length - 1], toMeter(B.f.t[B.f.t.length - 1]));
   const P = M.f.periodMs;
-  const holes = B.gaps.map((g) => ({ from: toMeter(g.from) + P / 2, to: toMeter(g.to) - P / 2, ms: g.to - g.from, at: g.from })).filter((g) => g.to > from && g.from < to);
+  // Only a gap with a reason in the events file is left out (finding 7 of review 3); the others count.
+  const events = o.events ?? [];
+  const all = B.gaps.map((g) => ({ from: toMeter(g.from) + P / 2, to: toMeter(g.to) - P / 2, ms: g.to - g.from, at: g.from, reason: reasonOf(g, events, o.key) })).filter((g) => g.to > from && g.from < to);
+  const holes = all.filter((g) => g.reason !== null);
+  const unexplained = all.filter((g) => g.reason === null);
   const inHole = (t) => holes.some((g) => t > g.from && t < g.to);
   const rowsIn = (f, map, skipHoles) => {
     let n = 0;
@@ -312,9 +372,10 @@ export function checkBar(bench, meter, options = {}) {
   const holeMs = holes.reduce((s, g) => s + g.ms, 0);
   const coveredS = (to - from) * (1 + line.b) / 1000 - holeMs / 1000; // on the bench's (PC) clock
   const allowed = 2 + 2 * holes.length;
-  out.rows = { from, to, spanMs: to - from, holes, coveredS, bench: rb.n, meter: rm.n, allowed, rateB: rb.n / coveredS, rateM: rm.n / coveredS, equalB: rb.equalShare, equalM: rm.equalShare, decimals };
+  out.rows = { from, to, spanMs: to - from, holes, unexplained, events: o.events !== undefined, leftOutShare: holeMs / ((to - from) * (1 + line.b)), coveredS, bench: rb.n, meter: rm.n, allowed, rateB: rb.n / coveredS, rateM: rm.n / coveredS, equalB: rb.equalShare, equalM: rm.equalShare, decimals };
   const rowsWhy = [];
   if (coveredS < o.minMinutes * 60) rowsWhy.push(`the files overlap for ${span(coveredS * 1000)} outside the gaps: D56 asks for at least ${o.minMinutes} minutes`);
+  for (const g of unexplained) rowsWhy.push(`a gap of ${(g.ms / 1000).toFixed(1)} s at ${clock(g.at)} (bench clock) with no pause, lost link or stop in ${o.events === undefined ? 'an events file (none given: --events)' : 'the events file'}`);
   if (Math.abs(rb.n - rm.n) > allowed) rowsWhy.push(`${rb.n} rows against the meter's ${rm.n} over the same span (${rb.n > rm.n ? '+' : ''}${rb.n - rm.n}, ${(((rb.n - rm.n) / rm.n) * 100).toFixed(2)} %; at most ±${allowed} allowed)`);
   if (rb.equalShare - rm.equalShare > o.equalPp) rowsWhy.push(`${rb.equalShare.toFixed(1)} % of the bench's rows equal the one before against the meter's ${rm.equalShare.toFixed(1)} % (doubled rows)`);
   out.rows.verdict = rowsWhy.length === 0 ? 'PASS' : 'FAIL';
@@ -356,8 +417,10 @@ export function barText(r, list = 10) {
   const c = r.clock;
   L.push(`clocks aligned by ${r.matchedEdges} edges and ${r.steps} steps${r.others.length > 0 ? ` (next best alignment ${r.others[0]} agreeing steps)` : ''}: bench (PC) − meter ${(c.start / 1000).toFixed(3)} s at the meter log's start, ${(c.end / 1000).toFixed(3)} s at its end, ${c.ppm.toFixed(0)} ppm; edge times against the line median ${c.median.toFixed(0)} ms, p95 ${c.p95.toFixed(0)}, max ${c.max.toFixed(0)}`);
   const w = r.rows;
-  L.push(`overlap ${clock(w.from)} to ${clock(w.to)} on the meter's clock (${span(w.spanMs)}), ${w.holes.length} gap(s) in the bench file left out (${(w.holes.reduce((s, g) => s + g.ms, 0) / 1000).toFixed(1)} s), ${span(w.coveredS * 1000)} of the PC's clock compared`);
-  for (const g of w.holes.slice(0, list)) L.push(`  gap at ${clock(g.at)} (bench clock), ${(g.ms / 1000).toFixed(1)} s`);
+  L.push(`overlap ${clock(w.from)} to ${clock(w.to)} on the meter's clock (${span(w.spanMs)}), ${w.holes.length} gap(s) in the bench file left out (${(w.holes.reduce((s, g) => s + g.ms, 0) / 1000).toFixed(1)} s, ${(100 * w.leftOutShare).toFixed(2)} % of the run), ${span(w.coveredS * 1000)} of the PC's clock compared`);
+  if (!w.events) L.push('NO EVENTS FILE GIVEN (--events): no gap can be left out, each counts as missing rows');
+  for (const g of w.holes.slice(0, list)) L.push(`  gap at ${clock(g.at)} (bench clock), ${(g.ms / 1000).toFixed(1)} s: ${g.reason}`);
+  for (const g of w.unexplained.slice(0, list)) L.push(`  GAP WITH NO REASON at ${clock(g.at)} (bench clock), ${(g.ms / 1000).toFixed(1)} s: its rows count as missing`);
   L.push(`rows: bench ${w.bench}, meter ${w.meter} (${w.bench - w.meter >= 0 ? '+' : ''}${w.bench - w.meter}; ±${w.allowed} allowed); ${w.rateB.toFixed(3)} against ${w.rateM.toFixed(3)} rows a second; equal to the row before (to ${w.decimals} decimals) ${w.equalB.toFixed(1)} % against ${w.equalM.toFixed(1)} %`);
   L.push(`rows ${w.verdict}${w.why.length > 0 ? `: ${w.why.join('; ')}` : ''}`);
   const v = r.levels;

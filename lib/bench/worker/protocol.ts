@@ -264,8 +264,6 @@ export type DiagKind =
   | 'missed'
   /** A command failed (fatal or not; `notAnswering`, a write that hung, a reply that could not be read). */
   | 'fault'
-  /** No answer while the meter started or stopped its own log: not a fault. */
-  | 'busy'
   /** HOLD at the meter's panel recognised, and released. */
   | 'hold'
   | 'holdEnd'
@@ -358,7 +356,7 @@ export interface DebugInstrument {
   reading: { t: number; ageMs: number; text: string; value: number | null; channels: (string | null)[] | null; anyLive: boolean | null } | null;
   counters: { readings: number; perSecond: number; polls: number; held: number; missed: number; faults: number; relocks: number; skipped: number };
   latency: { lastMs: number; maxMs: number };
-  /** The driver's own counters and rates (a meter's `pollHz` and learnt `periodMs`, `busy`, `frozen`), or null. */
+  /** The driver's own counters and rates (a meter's `pollHz` and learnt `periodMs`, `busy`, `carried`), or null. */
   driverStats: Record<string, number> | null;
   /** The present link's session, or null. */
   link: { status: SessionStatus; sent: number; replies: number; timeouts: number; refused: number; strayBytes: number } | null;

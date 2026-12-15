@@ -54,6 +54,13 @@
   color: var(--scr-label);
 }
 
+.ann li[data-unread] {
+  color: var(--scr-label);
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: help;
+}
+
 .ann li[data-lit][data-tone='read'] {
   color: var(--scr-read);
 }
@@ -165,11 +172,6 @@
   color: var(--scr-warn);
 }
 
-/* A mode told from the readback (the register said neither CV nor CC): a dashed edge and a ≈ after it. */
-.badge[data-inferred] {
-  border-style: dashed;
-}
-
 .badge[data-trip] {
   border-color: #b42318;
   background: #b42318;
@@ -263,14 +265,14 @@
 [data-stale] .screen .value,
 [data-stale] .screen .unit,
 [data-stale] .screen .power,
-.screen:not([data-link='local']) .value,
-.screen:not([data-link='local']) .unit,
-.screen:not([data-link='local']) .power {
+.screen:not([data-link='read']) .value,
+.screen:not([data-link='read']) .unit,
+.screen:not([data-link='read']) .power {
   color: var(--scr-stale);
   font-weight: 500;
 }
 
-.screen:not([data-link='local']) {
+.screen:not([data-link='read']) {
   border-style: dashed;
   border-color: var(--scr-warn);
 }
@@ -298,7 +300,7 @@
   letter-spacing: 0;
 }
 
-/* Given back, the display says "Local" as the instrument's does, and that is all it says. */
+/* Paused, the display says "Paused" (the link, never the instrument's remote state, D61), and that is all it says. */
 [data-deck][data-local] .ann li[data-ann='link'] {
   padding: 0 0.45em;
   border-radius: 0.25em;

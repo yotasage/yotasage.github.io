@@ -127,7 +127,7 @@ export async function reviewChecks(page, { check, shots, fronts, press, setDensi
     `the legend stands once, in the bench's bar ("${legend.text.slice(0, 90)}…"), and in no front; before a press the four strips are empty and have no background; DC I answers "${short}"`);
   check('r5 a front is as high after a key, Stats, "more" and given back as before', new Set(h).size === 1 && long.more && long.lines === 2 && open.expanded === 'true' && open.lines > 2 && open.strip > long.strip && open.pos === 'absolute',
     `two per row, heights of the four fronts ${h[0]} px: the same before, after a control key, a view key, Stats on (its answer held to ${long.lines} lines with "more"), "more" opened (${open.lines} lines in a strip of ${Math.round(open.strip)} px laid over what is under it), given back, and taken again (${new Set(h).size} different set(s) of heights in ${h.length} readings)`);
-  check('r6 reading paused: said once round the front, and "Local" on its display', count(gave.text, /Reading paused/gi) === 1 && gave.link === 'Local' && gave.plate === '' && !/log has a gap/.test(gave.text),
+  check('r6 reading paused: said once round the front, and "Paused" on its display (D61: the link, never Local)', count(gave.text, /Reading paused/gi) === 1 && gave.link === 'Paused' && gave.plate === '' && !/log has a gap/.test(gave.text),
     `the banner says "Reading paused…" ${count(gave.text, /Reading paused/gi)} time(s) in the front's text, the display says "${gave.link}" with no plate, and no paragraph stands under the front`);
 
   // ---- r7, r8: one tab stop, the arrow keys, the skip button; HELP and the local keys ----------------------------------
@@ -215,8 +215,8 @@ export async function reviewChecks(page, { check, shots, fronts, press, setDensi
   await page.click(`${STRIP(0)}.querySelector('[data-act="msg-clear"]')`);
   await page.click(LANGUAGE);
   await sleep(600);
-  check('r12 Norwegian: the display, the soft keys and the legends are the instrument\'s own English; what stands round them is Norwegian', /Slow/.test(nb.screen) && /Trig: Auto/.test(nb.screen) && /Local/.test(nb.screen) && !/Remote/.test(nb.screen) && /Log\b/.test(nb.screen) && /Range:/.test(nb.screen) && /Null: off/.test(nb.screen) && /just now/.test(nb.screen)
-    && !/Lokal|Fjernstyrt|Logg|Område|akkurat|av\b/.test(nb.screen) && /Output on/.test(nb.supply) && /Set /.test(nb.supply) && !/Utgang|Satt/.test(nb.supply) && nb.soft === 'Auto Range off|Range Up|Range Down|2nd Function|PAGE 1|2' && /Digital multimeter/i.test(nb.title)
+  check('r12 Norwegian: the display, the soft keys and the legends are the instrument\'s own English; what stands round them is Norwegian', /Slow/.test(nb.screen) && /Trig: Auto/.test(nb.screen) && /Reading/.test(nb.screen) && !/Remote|Local/.test(nb.screen) && /Log\b/.test(nb.screen) && /Range:/.test(nb.screen) && /Null: off/.test(nb.screen) && /just now/.test(nb.screen)
+    && !/Lokal|Leser|Fjernstyrt|Logg|Område|akkurat|av\b/.test(nb.screen) && /Output on/.test(nb.supply) && /Set /.test(nb.supply) && !/Utgang|Satt/.test(nb.supply) && nb.soft === 'Auto Range off|Range Up|Range Down|2nd Function|PAGE 1|2' && /Digital multimeter/i.test(nb.title)
     && /^Styretast ?DC I: måler likestrøm\. Ikke sendt \(bare lesing\)\. ?Fjern$/.test(nb.said) && /Paneler/.test(nb.bar) && /Alle utganger av \(kommer\)/.test(nb.bar) && nb.state !== '' && !/^Connected/.test(nb.state) && nb.label === 'Dreieknapp',
     `in Bokmål the meter's display reads "${nb.screen.slice(0, 90)}", its soft keys "${nb.soft}", the plate "${nb.title}", the supply's display "${nb.supply.slice(0, 40)}…"; round them: the bar "${nb.bar.slice(0, 70)}…", the state "${nb.state}", the strip "${nb.said}", the knob's name "${nb.label}"`);
 

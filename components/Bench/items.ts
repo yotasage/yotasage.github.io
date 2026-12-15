@@ -72,7 +72,7 @@ function channelItems(n: 0 | 1): Item[] {
       id: `mode${n + 1}`, on: 'supply', live: false, label: (c) => c.t('bench.item.mode', vars),
       text: (c) => {
         const ch = c.inst.supply?.channels[n];
-        return ch === undefined ? NONE : ch.mode === 'off' ? c.t('bench.panel.off') : ch.modeInferred ? c.t('bench.mode.inferred', { mode: ch.mode }) : ch.mode;
+        return ch === undefined ? NONE : ch.mode === 'off' ? c.t('bench.panel.off') : ch.mode === '?' ? NONE : ch.mode;
       },
     },
   ];
@@ -154,7 +154,7 @@ export function itemText(id: string, c: ItemCtx): string {
 }
 
 /** Warnings since the visitor last acknowledged them (X2's diagnostic history, W4): more than zero shows a mark on
- * the card and on the front. Busy, HOLD and the panel pause are not warnings. */
+ * the card and on the front. HOLD and the panel pause are not warnings. */
 export function troubleCount(inst: InstrumentView): number {
   return inst.diag !== undefined ? inst.diag.unseen : 0;
 }

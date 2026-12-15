@@ -168,9 +168,9 @@ export async function lookChecks(page, { check, boot }) {
   const stale = {};
   for (const look of LOOKS) { await setLook(page, look); await sleep(900); stale[look] = await read(); }
   const staleOk = LOOKS.every((l) => { const [a, b] = stale[l]; const dim = l === 'standard' ? lum(a.colour) !== lum(b.colour) : lum(a.colour) < lum(b.colour) * 0.6;
-    return a.stale && !b.stale && /not updating/.test(a.age) && !/not updating/.test(b.age) && a.colour !== b.colour && dim && (l === 'standard' || (a.link === 'paused' && b.link === 'local' && /Local/.test(a.text) && /Local/.test(b.text) && !/Remote/.test(a.text + b.text))); });
+    return a.stale && !b.stale && /not updating/.test(a.age) && !/not updating/.test(b.age) && a.colour !== b.colour && dim && (l === 'standard' || (a.link === 'paused' && b.link === 'read' && /Paused/.test(a.text) && /Reading/.test(b.text) && !/Remote|Local/.test(a.text + b.text))); });
   check('l3 a meter that is not read looks stale in every look', staleOk,
-    `meter 1 with its reading paused, beside meter 2 (both Local, never Remote): ${LOOKS.map((l) => `${NAME[l]}: "${stale[l][0].age}", value colour ${stale[l][0].colour} against ${stale[l][1].colour}${l === 'standard' ? '' : `, the screen says ${stale[l][0].link} against ${stale[l][1].link}`}`).join('; ')}`);
+    `meter 1 with its reading paused, beside meter 2 (Paused and Reading, never Local or Remote, D61): ${LOOKS.map((l) => `${NAME[l]}: "${stale[l][0].age}", value colour ${stale[l][0].colour} against ${stale[l][1].colour}${l === 'standard' ? '' : `, the screen says ${stale[l][0].link} against ${stale[l][1].link}`}`).join('; ')}`);
   await page.click(button(`${PANELS}[0]`, 'Resume reading'));
   await until('meter 1 read again', 6000, () => page.eval(`${PANELS}[0].dataset.status === 'connected'`));
   await page.click(button(SESSION, 'Stop all'));

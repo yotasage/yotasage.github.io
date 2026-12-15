@@ -217,10 +217,10 @@ test('mergeEntries: appends, puts late or repeated entries in order once, keeps 
 
 test('filterEntries: one instrument or all, a kind or the warnings, text in any field or the kind\'s words, newest first', () => {
   const by = new Map<string, readonly DiagEntry[]>([
-    ['HMC8012:A', [entry(1, 'HMC8012:A', 'connect'), entry(4, 'HMC8012:A', 'missed', { command: 'FETC?' }), entry(6, 'HMC8012:A', 'busy')]],
+    ['HMC8012:A', [entry(1, 'HMC8012:A', 'connect'), entry(4, 'HMC8012:A', 'missed', { command: 'FETC?' }), entry(6, 'HMC8012:A', 'panel')]],
     ['HMC8042:B', [entry(2, 'HMC8042:B', 'connect'), entry(5, 'HMC8042:B', 'fault', { raw: 'An unknown system error has occurred.' })]],
   ]);
-  const words = (k: DiagKind): string => (k === 'busy' ? 'Opptatt' : k);
+  const words = (k: DiagKind): string => (k === 'panel' ? 'Pause' : k);
   const seqs = (l: DiagEntry[]): number[] => l.map((e) => e.seq);
   assert.deepEqual(seqs(filterEntries(by, null, 'all', '', words)), [6, 5, 4, 2, 1]);
   assert.deepEqual(seqs(filterEntries(by, ['HMC8012:A'], 'all', '', words)), [6, 4, 1]);
@@ -228,7 +228,7 @@ test('filterEntries: one instrument or all, a kind or the warnings, text in any 
   assert.deepEqual(seqs(filterEntries(by, null, 'connect', '', words)), [2, 1]);
   assert.deepEqual(seqs(filterEntries(by, null, 'all', 'fetc', words)), [4]);
   assert.deepEqual(seqs(filterEntries(by, null, 'all', 'UNKNOWN system', words)), [5]);
-  assert.deepEqual(seqs(filterEntries(by, null, 'all', 'opptatt', words)), [6]);
+  assert.deepEqual(seqs(filterEntries(by, null, 'all', 'pause', words)), [6]);
   assert.deepEqual(seqs(filterEntries(by, null, 'all', 'hmc8042 b', words)), [5, 2]);
   assert.deepEqual(seqs(filterEntries(by, ['HMC8042:B'], 'missed', '', words)), []);
 });

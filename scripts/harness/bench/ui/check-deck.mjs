@@ -224,9 +224,9 @@ export async function deckChecks(page, { check, boot, shots, downloads }) {
   await press(1, 'page');
   const sentL = (await posted()).split(',').slice(sentL0).join();
   const took = (await fronts())[1];
-  check('d5 "Pause Read" pauses the tool\'s reading and the front says it is not read', gave.status === 'paused' && gave.off && gave.plate === '' && gave.link === 'Local' && other.link === 'Local' && gave.stale && /not updating/.test(gave.live.age) && gave.soft[3] === 'Resume Read'
+  check('d5 "Pause Read" pauses the tool\'s reading and the front says it is not read', gave.status === 'paused' && gave.off && gave.plate === '' && gave.link === 'Paused' && other.link === 'Reading' && gave.stale && /not updating/.test(gave.live.age) && gave.soft[3] === 'Resume Read'
     && !other.off && other.plate === '' && tone[0] === 'none' && /saturate/.test(tone[1]) && sentL === 'panel:true,panel:false' && took.status === 'connected' && !took.off && took.plate === '',
-    `meter 2 after its soft key "Pause Read": status ${gave.status}, the front greyed (${tone[1]}), its display saying "${gave.link}" and "${gave.live.age}" (no plate), its soft key now "${gave.soft[3]}"; meter 1 beside it unchanged (its display also "${other.link}": queries leave it in Local, D57); "Resume Read" reads it again; posted to the worker in between: ${sentL}`);
+    `meter 2 after its soft key "Pause Read": status ${gave.status}, the front greyed (${tone[1]}), its display saying "${gave.link}" and "${gave.live.age}" (no plate), its soft key now "${gave.soft[3]}"; meter 1 beside it unchanged (its display also "${other.link}": the link, never the instrument's remote state, D61; was D57); "Resume Read" reads it again; posted to the worker in between: ${sentL}`);
 
   await reviewChecks(page, { check, shots, fronts, press, setDensity, posted });
 

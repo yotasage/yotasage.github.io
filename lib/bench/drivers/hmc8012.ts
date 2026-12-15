@@ -11,9 +11,10 @@
 // conversion must be on show. The period is learnt from the bounds over a growing span. Nothing is counted by
 // 1.5 T: a flat input gives one row per T.
 //
-// HOLD at the meter's panel freezes `FETC?`; no query is known to tell it (notes-X1.md). The same reply for
-// FROZEN_MS on an input that was moving is taken as HOLD: the rows stop, a gap opens with reason `hold` and
-// `MeterState.held` says so, until the reading changes. The meter's own logging is read again every LOG_STATE_MS.
+// HOLD at the meter's panel freezes `FETC?`; no query is known to tell it (notes-X1.md). HOLD is never guessed
+// (D60): the driver knows HOLD only when the meter reports it, which no known query does yet, so `MeterState.held`
+// stays false and every reading is passed on, however long it stands still. A missed answer keeps the count: the conversions it hid are kept with the value before (D45), so the rows stay one per
+// conversion. The meter's own logging is read again every LOG_STATE_MS.
 
 import type { Clock } from '../clock';
 import type { Policy } from '../scpi/policy';
@@ -50,8 +51,8 @@ export interface MeterState {
   trigMode: string;
   /** The meter writes a log of its own (`DATA:LOG:STAT?`, read again every LOG_STATE_MS while polling, D58). */
   logging: boolean | null;
-  /** The reading has stood still as HOLD at the panel leaves it (no query tells HOLD: see FROZEN_MS); no rows are
-   * kept meanwhile. */
+  /** HOLD as the meter reports it. No query for it is known yet (run 2 tries candidates), so always false: HOLD is
+   * never guessed from a reading that stands still (D60). */
   held: boolean;
   /** What was in the error queue when the state was read. */
   errors: string[];
@@ -79,16 +80,13 @@ export interface MeterReading {
 
 export type MeterEvent =
   | { kind: 'state'; t: number; state: MeterState; previous: MeterState | null; changed: string[] }
-  /** Readings stop (`open`) or go on again. Reasons: `panel` (the front-panel button), `fault`, `stop`, `hold`
-   * (the reading froze as HOLD leaves it: `open` at the first row not kept, closed at the first changed reading). */
+  /** Readings stop (`open`) or go on again. Reasons: `panel` (the front-panel button), `fault`, `stop`. */
   | { kind: 'gap'; t: number; open: boolean; reason: string }
-  /** A query was not answered in time while the meter started or stopped its own log, which it is known to do then:
-   * not a fault (it counts in `stats.busy`, not `stats.faults`). */
-  | { kind: 'busy'; t: number; command: string; cause: string; message: string }
   | { kind: 'errors'; t: number; errors: string[] }
   /** A command failed. `fatal`: polling stopped; the owner reconnects. */
-  /** `command`: the line that was asked, when one was (X2). */
-  | { kind: 'fault'; t: number; code: string; message: string; fatal: boolean; command?: string };
+  /** `command`: the line that was asked, when one was (X2). `note`: what is known around it, as that it came soon
+   * after the meter's own logging started or stopped (D61: a missed answer like any other, with the fact noted). */
+  | { kind: 'fault'; t: number; code: string; message: string; fatal: boolean; command?: string; note?: string };
 
 export interface MeterOptions {
   clock: Clock;
@@ -152,27 +150,18 @@ const FAULT_LIMIT = 3;
 export const LOG_STATE_MS = 2000;
 /** That query's timeout: `DATA:LOG:STAT?` took 0.8 s right after a log was stopped (hmc8012.md). */
 const LOG_QUERY_MS = 1500;
-/** A `FETC?` not answered in time this soon after the meter's own logging started or stopped is that pause, not a
- * fault (R1: two such timeouts at 300 ms, one with -410 "Query INTERRUPTED"). */
+/** A missed answer this soon after the meter's own logging started or stopped has that noted in its entry (D61; the
+ * meter misses questions then, R1: two such timeouts at 300 ms, one with -410 "Query INTERRUPTED"). */
 export const BUSY_WINDOW_MS = 5000;
 
-/** HOLD is taken to be pressed when the same reply has come for this long, over at least FROZEN_READINGS
- * conversions, on an input that was moving. The longest natural run of equal readings in R1 was 5 to 7 readings
- * (1.0 to 1.4 s at SLOW) in 26 000 rows of the meters' own logs and 23 000 of the tool's; 3 s is twice that. */
-export const FROZEN_MS = 3000;
-export const FROZEN_READINGS = 15;
-/** An input is moving when at most QUIET_SHARE of the QUIET_WINDOW conversions before a run were equal to the one
- * before them (R1: 4 to 6 %). On a quieter input (or before QUIET_WINDOW conversions were seen) a still reading
- * cannot be told from HOLD, and none is claimed. */
-export const QUIET_WINDOW = 50;
-export const QUIET_SHARE = 0.25;
 
 const unquote = (s: string): string => (s.length >= 2 && s.charCodeAt(0) === 34 && s.charCodeAt(s.length - 1) === 34 ? s.slice(1, -1) : s);
 const NO_ERROR = /^[+-]?0+\s*,/;
 
 export class Hmc8012 {
   state: MeterState | null = null;
-  readonly stats = { polls: 0, kept: 0, changed: 0, timeouts: 0, relocks: 0, faults: 0, busy: 0, frozen: 0, periodMs: 0, pollHz: 0 };
+  /** `carried`: conversions a missed answer hid, kept with the value before. */
+  readonly stats = { polls: 0, kept: 0, changed: 0, timeouts: 0, relocks: 0, faults: 0, carried: 0, periodMs: 0, pollHz: 0 };
 
   private readonly clock: Clock;
   private readonly options: MeterOptions;
@@ -200,7 +189,7 @@ export class Hmc8012 {
   private anchorMid = NaN;
   private anchorWidth = 0;
   private anchorCount = 0;
-  /** Readings kept (rows passed on, held back or dropped): one per conversion the bounds moved on by. */
+  /** Readings kept: one per conversion the bounds moved on by. */
   private count = 0;
   private prevSent = 0;
   private delay = 0;
@@ -208,14 +197,8 @@ export class Hmc8012 {
   private range: number | null = null;
   // Runs of one reading and HOLD
   private lastRow: string | null = null;
-  private runT = 0;
-  private watch = false;
-  private readonly buffer: MeterReading[] = [];
-  private readonly equal = new Uint8Array(QUIET_WINDOW);
-  private equalAt = 0;
-  private equalSeen = 0;
-  private equalCount = 0;
-  private held = false;
+  /** A poll went unanswered since the last reply: the next reply's conversions before it are `carried`. */
+  private missed = false;
 
   constructor(
     private readonly session: ScpiSession,
@@ -258,7 +241,7 @@ export class Hmc8012 {
     }
     const logging = (await s.query('DATA:LOG:STAT?', o)) === '1';
     if (this.state !== null && this.state.logging !== logging) this.loggingChangedAt = this.clock.now();
-    return this.take({ func, conf, range, autoRange, rate, nullOn, nullValue, trigMode, logging, held: this.held, errors, settingsKey: '', t: this.clock.now() });
+    return this.take({ func, conf, range, autoRange, rate, nullOn, nullValue, trigMode, logging, held: false, errors, settingsKey: '', t: this.clock.now() });
   }
 
   /** Reads the state and starts polling. */
@@ -273,9 +256,7 @@ export class Hmc8012 {
   async pause(): Promise<void> {
     if (this.paused) return;
     this.paused = true;
-    const was = this.running;
     this.halt();
-    if (was) this.settle(this.clock.now());
     this.emit({ kind: 'gap', t: this.clock.now(), open: true, reason: 'panel' });
     await this.session.write('SYST:LOC', { timeoutMs: this.timeoutMs, priority: true });
   }
@@ -296,9 +277,7 @@ export class Hmc8012 {
     const was = this.running;
     this.halt();
     if (was) {
-      const now = this.clock.now();
-      this.settle(now);
-      this.emit({ kind: 'gap', t: now, open: true, reason: 'stop' });
+      this.emit({ kind: 'gap', t: this.clock.now(), open: true, reason: 'stop' });
     }
     if (this.session.open) await this.session.write('SYST:LOC', { timeoutMs: this.timeoutMs, priority: true });
   }
@@ -311,7 +290,7 @@ export class Hmc8012 {
     this.faults = 0;
     this.lastText = null;
     this.lastRow = null;
-    this.watch = false;
+    this.missed = false;
     const now = this.clock.now();
     this.nextDue = now;
     const every = this.options.refreshMs ?? 10000;
@@ -328,12 +307,6 @@ export class Hmc8012 {
     }
   }
 
-  /** When polling stops: the rows held back are kept, and a HOLD ends (the stop's own gap follows). */
-  private settle(t: number): void {
-    this.flush();
-    this.endHold(t);
-  }
-
   private readonly poll = (): void => {
     this.cancelTimer = null;
     if (!this.running) return;
@@ -346,7 +319,13 @@ export class Hmc8012 {
       if (!this.running) return;
       this.faults = 0;
       this.stats.polls++;
+      const before = this.stats.timeouts;
       this.track(text, t, tSent);
+      if (this.missed) {
+        // The conversions the missed answer hid, kept with the value before.
+        this.missed = false;
+        this.stats.carried += this.stats.timeouts - before;
+      }
       this.next(t);
     },
     fail: (error) => this.failed(error),
@@ -366,8 +345,10 @@ export class Hmc8012 {
   private failed(error: ScpiError): void {
     if (!this.running) return;
     const now = this.clock.now();
-    // The tracker starts again from the next reply; a reply equal to the last row is not a row of its own.
-    this.lastText = null;
+    // The tracker goes on (finding 4 of review 3): the meter kept converting while its answer was missed, so the
+    // next reply counts the conversions since the last one by their bounds, those it hid with the value before
+    // (D45: the count stays, the values are lost). A restart from the next reply would lose them without a trace.
+    this.missed = true;
     if (error.code === 'timeout' && this.faults + 1 < FAULT_LIMIT) {
       void this.explain(now, error);
       return;
@@ -375,13 +356,12 @@ export class Hmc8012 {
     this.fault(now, error);
   }
 
-  private fault(t: number, error: ScpiError): void {
+  private fault(t: number, error: ScpiError, note?: string): void {
     this.stats.faults++;
     const fatal = error.code !== 'timeout' || ++this.faults >= FAULT_LIMIT;
-    this.emit({ kind: 'fault', t, code: error.code, message: error.message, fatal, command: error.command });
+    this.emit({ kind: 'fault', t, code: error.code, message: error.message, fatal, command: error.command, note });
     if (fatal) {
       this.halt();
-      this.settle(t);
       this.emit({ kind: 'gap', t, open: true, reason: 'fault' });
       return;
     }
@@ -390,26 +370,28 @@ export class Hmc8012 {
     this.next(now);
   }
 
-  /** A timeout: did the meter just start or stop its own log? Then it was that pause (not a fault); polling waits
-   * for the answer. */
+  /** A timeout: did the meter just start or stop its own log? It misses questions then (notes-X1, F3). The timeout is
+   * a missed answer like any other, with that fact noted (D61); polling waits for the answer. */
   private async explain(t: number, error: ScpiError): Promise<void> {
     let on: boolean | null = null;
     try {
       on = (await this.session.query('DATA:LOG:STAT?', { timeoutMs: LOG_QUERY_MS, priority: true })) === '1';
     } catch {
-      // No answer either: the timeout stands as a fault.
+      // No answer either: nothing to note.
     }
     if (!this.running) return;
-    const now = this.clock.now();
-    if (on !== null) this.noteLogging(on, now);
-    if (on === null || now - this.loggingChangedAt > BUSY_WINDOW_MS) {
-      this.fault(t, error);
-      return;
-    }
-    this.stats.busy++;
-    this.emit({ kind: 'busy', t, command: error.command, cause: on ? 'logging started' : 'logging stopped', message: error.message });
-    this.nextDue = now;
-    this.next(now);
+    if (on !== null) this.noteLogging(on, this.clock.now());
+    this.fault(t, error, this.loggingNote(t));
+  }
+
+  /** "1.2 s after the meter's own logging started", when it started or stopped within BUSY_WINDOW_MS of `t` (as far
+   * as the polls have seen: the change is stamped when a check first saw it). */
+  private loggingNote(t: number): string | undefined {
+    const ago = t - this.loggingChangedAt;
+    if (!(Math.abs(ago) <= BUSY_WINDOW_MS) || this.state === null) return undefined;
+    const what = `the meter's own logging ${this.state.logging ? 'started' : 'stopped'}`;
+    // Seen only by the question that asked why: the change came while this answer was missed.
+    return ago >= 0 ? `came ${(ago / 1000).toFixed(1)} s after ${what}` : `came as ${what}`;
   }
 
   /** One conversion per kept reading. `lo`..`hi` bound the time of the conversion that gave the value on show. */
@@ -451,7 +433,6 @@ export class Hmc8012 {
         lo += down;
         hi += up;
       }
-      this.watchHold(t);
     } else {
       // A new value: converted before this reply came, and at most L before the previous poll was sent (it showed the
       // old value) and before this one was sent less a period (the conversion after it would be on show).
@@ -519,7 +500,7 @@ export class Hmc8012 {
   }
 
   /** The period from the bounds' movement over a growing span of conversions. The bounds move by one conversion per
-   * kept reading (held, frozen and caught-up ones too) until they are locked again, so the count of periods between
+   * kept reading (held and caught-up ones too) until they are locked again, so the count of periods between
    * the anchor and now is the count of readings kept since: exact, however uncertain the period still is. */
   private learn(): void {
     const width = this.hi - this.lo;
@@ -568,41 +549,7 @@ export class Hmc8012 {
       t = expected > t ? t : expected < this.keptT ? this.keptT : expected;
     }
     this.keptT = t;
-    const reading: MeterReading = { t, value, text, kept, conv };
-    if (kept === 'changed') {
-      // A new run of one reading: the input is moving if few of the conversions before were equal.
-      if (this.held) this.endHold(t);
-      this.flush();
-      this.runT = t;
-      this.watch = value === value && this.equalSeen >= QUIET_WINDOW && this.equalCount <= QUIET_SHARE * QUIET_WINDOW;
-      this.pass(reading);
-    } else if (this.held) this.stats.frozen++;
-    else if (this.watch) this.buffer.push(reading);
-    else this.pass(reading);
-  }
-
-  /** On a moving input the held rows of a run wait until the run ends; one that lasts FROZEN_MS is HOLD. */
-  private watchHold(t: number): void {
-    if (!this.watch || this.held || t - this.runT < FROZEN_MS || this.buffer.length + 1 < FROZEN_READINGS) return;
-    const from = this.buffer.length > 0 ? this.buffer[0].t : t;
-    this.stats.frozen += this.buffer.length;
-    this.buffer.length = 0;
-    this.held = true;
-    this.emit({ kind: 'gap', t: from, open: true, reason: 'hold' });
-    if (this.state !== null) this.take({ ...this.state, held: true, t });
-  }
-
-  private endHold(t: number): void {
-    if (!this.held) return;
-    this.held = false;
-    this.emit({ kind: 'gap', t, open: false, reason: 'hold' });
-    if (this.state !== null) this.take({ ...this.state, held: false, t });
-  }
-
-  private flush(): void {
-    const rows = this.buffer;
-    for (let i = 0; i < rows.length; i++) this.pass(rows[i]);
-    rows.length = 0;
+    this.pass({ t, value, text, kept, conv });
   }
 
   private pass(reading: MeterReading): void {
@@ -611,11 +558,6 @@ export class Hmc8012 {
     const same = reading.kept === 'timeout' ? 1 : 0;
     if (same === 0) stats.changed++;
     else stats.timeouts++;
-    const at = this.equalAt;
-    this.equalCount += same - this.equal[at];
-    this.equal[at] = same;
-    this.equalAt = at + 1 === QUIET_WINDOW ? 0 : at + 1;
-    if (this.equalSeen < QUIET_WINDOW) this.equalSeen++;
     this.lastRow = reading.text;
     this.options.onReading(reading);
   }
@@ -675,15 +617,13 @@ export class Hmc8012 {
       const cur = this.state!;
       if (this.running) this.take({ func, conf, range, autoRange, rate: f[1], nullOn, nullValue, trigMode: f[2], logging: cur.logging, held: cur.held, errors: cur.errors, settingsKey: '', t: now });
     } catch (error) {
-      // A failed poll reports the fault; a refresh that fails on its own says so and is tried again later, unless
-      // the meter is busy with its own log.
+      // A failed poll reports the fault; a refresh that fails on its own says so (with a change of the meter's own
+      // logging noted, D61) and is tried again later.
       const e = error as Partial<ScpiError>;
       const now = this.clock.now();
       if (this.running && e.code !== 'closed' && e.code !== 'lost' && e.code !== 'cancelled' && e.code !== 'notAnswering') {
-        if (e.code === 'timeout' && now - this.loggingChangedAt <= BUSY_WINDOW_MS) {
-          this.stats.busy++;
-          this.emit({ kind: 'busy', t: now, command: e.command ?? '', cause: this.state!.logging ? 'logging started' : 'logging stopped', message: (error as Error).message });
-        } else this.emit({ kind: 'fault', t: now, code: e.code ?? 'reply', message: (error as Error).message, fatal: false, command: e.command });
+        const note = e.code === 'timeout' ? this.loggingNote(now) : undefined;
+        this.emit({ kind: 'fault', t: now, code: e.code ?? 'reply', message: (error as Error).message, fatal: false, command: e.command, note });
       }
     }
     const every = this.options.refreshMs ?? 10000;
@@ -706,15 +646,15 @@ export class Hmc8012 {
       if (previous.logging !== state.logging) changed.push('logging');
       if (previous.held !== state.held) changed.push('held');
     }
+    const fresh = previous === null || previous.settingsKey !== state.settingsKey;
     this.state = state;
     this.range = state.range !== null && state.range === state.range && state.range > 0 ? state.range : null;
-    if (previous === null || previous.settingsKey !== state.settingsKey) {
-      // New settings: the conversions start again, and the rows of the old ones are kept first.
+    if (fresh) {
+      // New settings: the conversions start again.
       this.applyRate(state.rate);
-      this.flush();
       this.lastText = null;
       this.lastRow = null;
-      this.watch = false;
+      this.missed = false;
     }
     if (previous === null || changed.length > 0) this.emit({ kind: 'state', t: state.t, state, previous, changed });
     return state;

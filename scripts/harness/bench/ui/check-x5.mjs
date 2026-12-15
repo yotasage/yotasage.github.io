@@ -22,7 +22,7 @@ const DBG = `document.querySelector('[data-testid="bench-debug"]')`;
 const IN_DIAG = (sel) => `${DIAG}.querySelector('${sel}')`;
 const IN_DBG = (sel) => `${DBG}.querySelector('${sel}')`;
 const BAR = (act) => `document.querySelector('[data-testid="bench-connect"] [data-act="${act}"]')`;
-const KINDS = ['missed', 'fault', 'errorQueue', 'lost', 'busy', 'settings', 'state'];
+const KINDS = ['missed', 'fault', 'errorQueue', 'lost', 'panel', 'settings', 'state'];
 
 /** The made-up entries: `window.__x5.fake[key]`, oldest first. The patch adds them to the state's summary and to
  * every `diagnostics` reply that asks for entries (a reply with limit 0 gets only the counts). */

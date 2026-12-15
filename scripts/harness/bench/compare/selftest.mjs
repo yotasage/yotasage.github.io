@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkBar, checkSum } from './bar.mjs';
+import { checkBar, checkSum, parseEvents } from './bar.mjs';
 import { compare, main, pairTimes, parseLog, reportText, scaled, timeOfDay } from './compare.mjs';
 
 let seed = 12345;
@@ -32,6 +32,12 @@ const fetc = (x) => {
   return `${m}E${e[0]}${e.slice(1).padStart(2, '0')}`;
 };
 const ok = (name) => console.log(`ok  ${name}`);
+/** An events file line (lib/bench/log/events.ts) at PC ms `ms`. */
+const evLine = (ms, source, kind, details) => {
+  const t = ((Math.round(ms) % 86_400_000) + 86_400_000) % 86_400_000;
+  return `${dateOf(ms)}T${tod(t).slice(0, 8)}.${String(t % 1000).padStart(3, '0')}+01:00\t${source}\t${kind}\t${details}`;
+};
+const KEY = 'HMC8012:029970603';
 
 // ---- D56: a staircase on two clocks ---------------------------------------------------------------------------------
 
@@ -44,7 +50,8 @@ const ok = (name) => console.log(`ok  ${name}`);
  * meter's own log `meterOffsetV` higher. The bench stamps each 20 to 120 ms after the conversion ends. Faults: every
  * `doubleEvery`-th row written twice (the second 90 ms later), every `dropEvery`-th not written, rows in `gap`
  * ([first, last) conversion numbers) not written, `offV` added to the bench's rows while the DAC sits on step number
- * `offStep`.
+ * `offStep`. The run's events file has `gapLines` ([kind, details] at the gap's start and end; default a pause at the
+ * panel) around the gap.
  */
 function stair(o) {
   const n = o.n ?? 3900;
@@ -83,10 +90,17 @@ function stair(o) {
     bench.push(`${fetc(r.x)};;${tod(r.pc)}`);
     if (o.doubleEvery && r.k % o.doubleEvery === 0) bench.push(`${fetc(r.x)};;${tod(r.pc + 90)}`);
   }
-  return { meter: `${meter.join('\r\n')}\r\n`, bench: `${[...benchHead(rows[skip].pc), ...bench].join('\r\n')}\r\n`, steps: lastStep, level };
+  const events = ['# Instrument control events, format 1', '# columns: time\tsource\tkind\tdetails'];
+  if (o.gap) {
+    const lines = o.gapLines ?? [['panel-pause', 'readings paused for the front panel'], ['panel-resume', 'readings go on']];
+    const at = (k) => rows[Math.min(k, n - 1)].pc;
+    events.push(evLine(at(o.gap[0] - 1) + 50, o.gapSource ?? KEY, ...lines[0]));
+    if (lines[1]) events.push(evLine(at(o.gap[1]) - 50, o.gapSource ?? KEY, ...lines[1]));
+  }
+  return { events: `${events.join('\n')}\n`, meter: `${meter.join('\r\n')}\r\n`, bench: `${[...benchHead(rows[skip].pc), ...bench].join('\r\n')}\r\n`, steps: lastStep, level };
 }
 
-const bar = (f, opt) => checkBar(parseLog(f.bench, 'bench'), parseLog(f.meter, 'meter'), opt);
+const bar = (f, opt) => checkBar(parseLog(f.bench, 'bench'), parseLog(f.meter, 'meter'), { events: parseEvents(f.events), key: KEY, ...opt });
 const mvOf = (v) => v * 1000;
 
 {
@@ -143,7 +157,37 @@ const mvOf = (v) => v * 1000;
   assert.equal(r.verdict, 'PASS', JSON.stringify(r.why));
   assert.equal(r.rows.holes.length, 1);
   assert.ok(Math.abs(r.rows.holes[0].ms - 1200 * 200.47) < 300);
-  ok(`a 4 min gap in the bench file is left out of the rows (${(r.rows.holes[0].ms / 1000).toFixed(1)} s) and passes`);
+  assert.equal(r.rows.holes[0].reason, 'pause');
+  ok(`a 4 min gap in the bench file paused at the panel is left out of the rows (${(r.rows.holes[0].ms / 1000).toFixed(1)} s) and passes`);
+  // Finding 7 of review 3: only a pause, a lost link or a stop leaves a gap out.
+  for (const [lines, source, why] of [
+    [[['disconnect', 'lost=yes; frozen=no; message=The device has been lost.'], ['connect', 'serial=029970603']], KEY, 'lost link'],
+    [[['gap', 'reason=fault'], ['resume', 'reason=fault']], KEY, 'lost link'],
+    [[['gap', 'reason=stop'], ['resume', 'reason=stop']], KEY, 'stop'],
+    [[['stop', 'lines=40'], ['start', 'session=s-2']], 'session', 'stop'],
+  ]) {
+    r = bar(stair({ ...clean, n: 5200, gap: [2000, 3200], gapLines: lines, gapSource: source }));
+    assert.equal(r.verdict, 'PASS', `${lines[0][0]}: ${JSON.stringify(r.why)}`);
+    assert.equal(r.rows.holes[0].reason, why);
+  }
+  for (const [lines, source, name] of [
+    [[['gap', 'reason=hold'], ['resume', 'reason=hold']], KEY, 'a HOLD gap (no longer written, D60)'],
+    [[['fault', 'code=timeout; fatal=no; command=FETC?; message=no answer'], ['busy', 'command=FETC?; cause=logging started']], KEY, 'a missed answer and busy'],
+    [[['panel-pause', 'readings paused for the front panel'], ['panel-resume', 'readings go on']], 'HMC8012:029645241', 'the other meter\'s pause'],
+    [[['note', 'nothing'], null], 'session', 'a note'],
+  ]) {
+    r = bar(stair({ ...clean, n: 5200, gap: [2000, 3200], gapLines: lines, gapSource: source }));
+    assert.equal(r.rows.verdict, 'FAIL', name);
+    assert.equal(r.rows.unexplained.length, 1, name);
+    assert.ok(r.why.some((w) => /no pause, lost link or stop in the events file/.test(w)), `${name}: ${JSON.stringify(r.why)}`);
+  }
+  r = bar(stair({ ...clean, n: 5200, gap: [2000, 3200] }), { events: undefined });
+  assert.equal(r.rows.verdict, 'FAIL');
+  assert.ok(r.why.some((w) => /none given: --events/.test(w)));
+  // A short hole of 1.5 s (a lost reply's worth of rows not written) with no reason: FAIL, though ±2 rows would hide it.
+  r = bar(stair({ ...clean, n: 3300, gap: [2000, 2008], gapLines: [['fault', 'code=timeout; fatal=no'], null] }));
+  assert.equal(r.rows.verdict, 'FAIL');
+  ok('a gap is left out only for a pause, a lost link or a stop of this meter or the session: a HOLD gap, a missed answer, busy, another meter\'s pause, a note, no events file and a 1.6 s hole with no reason FAIL');
 
   f = stair({ ...clean, n: 2900 });
   r = bar(f);
@@ -245,6 +289,13 @@ ok('times of day and rounding half away from zero');
     got = main([file('HMC8012_029970603_3.CSV', f.bench), file('A9.CSV', f.meter), '--list', '5']);
     assert.equal(got.code, 1);
     assert.equal(main([file('HMC8012_029970603_3.CSV', f.bench), file('A9.CSV', f.meter), '--equal-pp', '50', '--min-minutes', '0']).code, 1);
+    // --events and --key: a gap paused at the panel passes; without the events file it fails.
+    f = stair({ n: 5200, gap: [2000, 3200] });
+    const ev = file('bench-events-x.txt', f.events);
+    got = main([file('HMC8012_029970603_6.CSV', f.bench), file('A11.CSV', f.meter), '--events', ev, '--key', KEY]);
+    assert.ok(got.code === 0 && /gap at .*: pause/.test(got.text), got.text);
+    got = main([file('HMC8012_029970603_6.CSV', f.bench), file('A11.CSV', f.meter)]);
+    assert.ok(got.code === 1 && /NO EVENTS FILE GIVEN/.test(got.text) && /GAP WITH NO REASON/.test(got.text), got.text);
     f = stair({ n: 3300, codes: 1 });
     got = main([file('HMC8012_029970603_4.CSV', f.bench), file('A10.CSV', f.meter)]);
     assert.equal(got.code, 3, got.text);
