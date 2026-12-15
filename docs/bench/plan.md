@@ -262,7 +262,7 @@ L1–L9 (D19–D27). Open:
 | HMC8042 through an HMC8012 on 560 Ω: current readback against the meter, step timing, EasyRamp, EasyArb, log timestamps | done 2026-12-14 (hmc8042.md "Through an HMC8012 on 560 Ω", "Logging and files") |
 | Four instruments on one USB hub: latency, streaming, screenshots at once, clocks | done 2026-12-14 (lab-setup.md, "Four instruments on one USB hub"): the hub costs nothing |
 | Plan confirmed by the owner | done 2026-12-14 (D6–D44, review in review-1.md); open only for later phases: Q4–Q8 |
-| B1a | started 2026-12-14 |
+| B1a | code done 2026-12-15 on `bench` (not merged): research notes (notes-B1a-R0.md), engine E1 (notes-E1.md), logging E2 (notes-E2.md), worker E3 (notes-E3.md), page P1 (notes-P1.md), browser check V1 on the simulated bench, 35 of 35 (notes-V1.md, `scripts/harness/bench/ui/`); `npm run verify` passes. Module map: modules.md, modules-worker.md, modules-page.md. **Left: the real run (D37), then live (D33).** Known gaps for B1b: events between a stop and the next start are not written, and the events file of a later run in the same visit has no connect and state lines; the protocol has no session start time and no "can be logged" flag; an instrument disconnected by hand returns only through "Connect all"; a streaming meter is only reported |
 
 ## Where things stand (2026-12-14) and how to go on
 
