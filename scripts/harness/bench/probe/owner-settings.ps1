@@ -4,6 +4,9 @@
   It does not use CONF (which would clear the null offset) and never touches files.
     powershell -File owner-settings.ps1 -Lan 169.254.16.32 -NullVal 3.930E-04 -LogName A0006.CSV
     powershell -File owner-settings.ps1 -Com COM9 -NullVal 4.410E-04 -LogName B0005.CSV
+  WARNING (notes-R2.md): the meter's own log keeps the null taken at VOLT:DC:NULL ON (the reading at that moment),
+  not the value VOLT:DC:NULL:VAL sets, so after this script the stick log is off by that reading. Null at the panel
+  with the input shorted instead.
   -NullVal is the meter's null offset as VOLT:DC:NULL:VAL? gave it before; -LogName the log file on the stick.
   Prints each setting with "ok" or "DIFFERS" and a last line saying whether all match.
 #>

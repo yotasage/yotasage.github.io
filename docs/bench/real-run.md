@@ -1,6 +1,6 @@
 # Instrument control: the real run (run sheet)
 
-> **Run 1 was on 2026-12-15:** results in [notes-R1.md](notes-R1.md). Its check bar is now D56 (rows and levels), not
+> **Run 1 and run 2 were on 2026-12-15:** results in [notes-R1.md](notes-R1.md) and [notes-R2.md](notes-R2.md). Its check bar is now D56 (rows and levels), not
 > equal values: the meter's own log holds other readings than `FETC?` returns.
 
 For the owner and the coordinator. The run D37 allows: the four instruments (two HMC8012, two HMC8042) with the device
