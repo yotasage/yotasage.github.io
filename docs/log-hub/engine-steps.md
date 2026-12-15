@@ -253,7 +253,8 @@ L0 → L1 → L2 → L3 ──────────→ L5a → L5b → L10
 - All lanes share one harness lock (`docs/agent-workflow.md`, rules for parallel agents), so `npm test`, builds and
   `ui` runs queue up. Three lanes fit only while all three are engine steps; page steps (L5, L10) go one at a time.
 - For the hub's first version (lines, D34): L0–L3, L8's file id, L9, L5, L10, L6. The rest of L8 before the remote
-  link (hub step 5); L4 before the bench or a values feed.
+  link (hub step 5); L4 before the bench or a values feed moves onto the shared logger (the bench's first version
+  writes its own rows through the storage in place and changes no serial file: bench plan D32, 2026-12-14).
 
 ## 7. To agree with the serial monitor's coordinator
 
