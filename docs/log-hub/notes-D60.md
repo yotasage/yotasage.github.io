@@ -143,6 +143,21 @@ What it adds:
 - **O11**: over 15.5 hours and about 2,800 POSTs none failed, while each tab lost 4 to 6 WebSockets. Reopening took
   well under a second each time the path was up.
 
+## Second day, reading at 16:02 (2026-12-15, local time)
+
+20 h 16 min into the run, the lab PC’s three tabs: Edge 1,207 POSTs, Firefox 1,216, Chrome 1,206, none failed and no gap
+over 90 s since the last reading. Page sockets open for 2 h 19 min, every Ping answered.
+
+- **13:43:3x: all three lab tabs lost their page sockets at the same moment** (code 1006) and had new ones open at
+  13:43:38. The receiver noticed 23 to 35 s later, when its writes failed. Chrome also lost one at 13:30. Both ends
+  of this PC’s network were up (the wired card has worked since 10:44), so the cause is between them; not found.
+- **Strangers found the Funnel address**: a scanner posing as an Android phone (13:40), "CMS-Checker" (13:41) and
+  ClaudeBot (15:07) each fetched it once, as a public HTTPS name is listed in certificate transparency logs. The token
+  was no longer shown on the page; none of them tried one. A receiver on a public name gets visitors like these from
+  the first day.
+- The phone’s old tab (Chrome on Android) woke at 13:05 and 13:17 when its screen was opened, sent its results and
+  stopped again.
+
 ## Not tested
 
 - Safari and an iPhone (planned for late December 2026).
