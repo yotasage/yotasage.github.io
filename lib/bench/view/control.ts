@@ -36,7 +36,9 @@ export type ControlAction =
   | { kind: 'supply.menu'; menu: 'arb' | 'advanced' | 'measure' }
   | { kind: 'panel.menu'; menu: 'save' }
   | { kind: 'panel.arrow'; dir: 'up' | 'down' | 'left' | 'right' }
-  | { kind: 'panel.knob' };
+  | { kind: 'panel.knob' }
+  /** The knob turned by so many detents (24 a turn; positive is clockwise). */
+  | { kind: 'knob.step'; steps: number };
 
 export type ControlKind = ControlAction['kind'];
 

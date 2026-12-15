@@ -59,42 +59,63 @@ its right edge), the soft keys beside it, the keys with their own legends, the k
 the terminals. **Cards** goes back; the page remembers the choice.
 
 - **Panels: Two per row / One per row / One at a time.** Until you choose, the window's width chooses (one at a
-  time on a phone, one per row on a narrow window, two on a wide one); **Fit the window** hands the choice back.
-  On a phone two per row stand one over the other, and a front flows: the display over the keys.
+  time on a phone, one per row up to 1500 px, two on a wider window); **Fit the window** hands the choice back.
+  No legend or screen text on a front is smaller than 10.5 px: a front that is too narrow to keep the instrument's
+  proportions at that size (under 680 px of its own width, as two per row on a laptop or any front on a phone)
+  flows instead, the display over the keys.
 - **One at a time** has a tab per instrument, each with a mark (a dot: logging; two bars: logging held up; a ring:
   not logging; a triangle: lost), the model, the end of the serial number and the live reading, so the others can
   be watched. Arrow keys, Home and End move between the tabs. The instruments that are not shown keep logging.
-  On a wide window the details of the instrument (what a card's back has, pinned items first) are beside its front.
-- **The keys are of three kinds.** A key in the accent colour is a *view key*: it changes this page only. On a
-  meter, **PAGE** flips the soft keys, **MEAS** opens Stats, Limit, Logging and Power on them (the arrow key under
-  the soft keys goes back), **Stats** shows minimum, maximum, mean, standard deviation, peak to peak and count *of
-  the readings that reach the page* (at most about ten a second, so not the instrument's own statistics) and
-  **Reset** starts them again. On a supply **CH1** and **CH2** choose which channel the soft keys show. **HELP**,
-  then any key, says what that key does. Every other key is a *control key*: it would change the instrument, and
-  the tool does not do that yet, so a press says what the key does on the instrument and that nothing was sent. A
-  supply's **CH1 ON/OFF**, **CH2 ON/OFF** and **MASTER ON/OFF** are drawn rounder with a second edge: the output
-  keys. Keys with a broken edge (POWER, SETUP, SHIFT, a meter's up and down arrows) work at the instrument only.
+  The front is the largest of the three; **Details** under it opens what a card's back has (pinned items first),
+  beside the front from 1700 px. Open or closed is remembered.
+- **Colour says a key's state, shape its kind** (the legend is in the bench's bar). A key that is filled, with a
+  long light at its top, is on or active: a meter's function and NULL, the MEAS menu, HELP, a supply's selected
+  channel, an armed channel (amber; green once the master is on) and MASTER. A key with a mark in its corner is a
+  *view key*: it changes this page only. On a meter, **PAGE** flips the soft keys, **MEAS** opens Stats, Limit,
+  Logging and Power on them (the arrow key under the soft keys goes back), **Stats** shows minimum, maximum, mean,
+  standard deviation, peak to peak and count *of the readings that reach the page* (at most about ten a second, so
+  not the instrument's own statistics) and **Reset** starts them again. On a supply **CH1** and **CH2** choose
+  which channel the soft keys show. A plain key is a *control key*: it would change the instrument, which the tool
+  does not do yet, so a press answers shortly under the front, for example "DC I: measures DC current. Not sent
+  (read-only)." A supply's **CH1 ON/OFF**, **CH2 ON/OFF** and **MASTER ON/OFF** are rounder: the output keys. Keys
+  with a broken edge (POWER, SETUP, SHIFT, a meter's up and down arrows) work at the instrument only; a press says
+  what they do there.
+- **The answer under a front** has room for two lines, kept whether it says something or not, so nothing moves
+  when a key is pressed; **more** opens a longer answer over what is under it, **Clear** removes it.
+- **HELP** is a switch: while it is on (the key is filled and the strip says so), every key only says what it does.
+- **The knob turns**, on the page only: drag it round, hold Ctrl and turn the mouse wheel over it, or with the
+  keyboard press Enter on it and use the arrow keys (Escape ends that). It moves in steps of 15°, and the strip
+  says once per turn that nothing was sent. A wheel without Ctrl scrolls the page as always.
+- **Keyboard:** a front's keys are one tab stop; the arrow keys move among them by where they are drawn, Home and
+  End go to the first and the last. **Skip the instruments** (it shows when Tab reaches it, before the first
+  front) goes to the files.
 - **What works from a front today:** the soft key **Unlock Keys** on the second soft-key page gives the front
   panel back (the same as the button above the front) and **Take remote** takes it again; Start and Stop logging,
   Give the front panel back and Connect or Disconnect are in the line above each front.
-- **Lights.** A meter's function key and NULL, a supply's selected channel, armed channels (amber, green once the
-  master is on) and MASTER are lit from what was read. While an instrument is not read (given back, lost,
-  disconnected) its front is grey, its lights are dark and its display says why.
-- **All outputs off** in the bench's bar is where the one-press stop for every supply will be. It does nothing yet
-  and says so.
+- **While an instrument is not read** its front is grey and its lights are dark. Given back, the line above it
+  says so and its display says "Local", as the instrument's does; lost or disconnected, the display says why.
+- **What is drawn on an instrument is in English** in both languages of the site (the display's words, the
+  soft-key labels, the legends), as the instrument prints it; everything round it is translated.
+- **All outputs off (not yet)** in the bench's bar is where the one-press stop for every supply will be. It is
+  drawn muted because it does nothing yet; a press says so.
+- **On a phone** the Instruments bar's buttons are on **Manage**, the session bar's note field and advice on
+  **Note and advice**, and while a log runs a thin strip at the bottom of the window has the time and Stop all.
 
 ## Looks
 
-A card's front has three looks. **Standard** is the tool's own. **Screen** lays the card out like the instrument's
+A card's front has two looks. **Standard** is the tool's own. **Screen** lays the card out like the instrument's
 own display: a dark screen with a status line (rate, trigger, Remote or Local, Log while the page logs it, USB VCP;
 on a supply Output on or off), the range and null lines, the reading in large, and on a supply a row per channel
-with volts, amperes, the set values and the power (volts times amperes). **Front panel** sets that screen in a
-drawing of the instrument's front, with lights for what is on: the function in use and Remote on a meter; Master,
-each channel's output, CV and CC on a supply. Nothing in a look is a control: the page only reads.
+with volts, amperes, the set values and the power (volts times amperes). Nothing on a card is a control; the whole
+front of an instrument, with its keys, is in the Bench view. (An earlier third look, Front panel, is gone: where it
+was chosen, the cards now show Screen.)
 
 **Look** in the Instruments bar changes every card at once. **Settings** has the look for the whole tool and for
 each model; the back of a card has it for that one instrument, with a button back to what it inherits. When some
-cards have a look of their own, the bar offers **Use it on all cards**. A channel that is off says "off", never
+cards have a look of their own, the bar offers **Use it on all cards**. **Settings** also lists, under
+**Instruments that differ**, every instrument that has units, a look or pins of its own, also one that is not
+connected now: the button on a line (**As HMC8012**, **As the tool**) makes that instrument follow its model or the
+tool again, and **Reset all** does so for every line after asking, as it cannot be undone. A channel that is off says "off", never
 0 V; a reading that is not live turns grey and says "not updating" in every look.
 
 ## Units

@@ -6,7 +6,11 @@ import { allKeyIds, arrowKind, frontOf, type FrontState, functionKey, keyAction,
 import { RunStats } from './stats';
 import {
   chainOf,
+  clearOverride,
+  clearOverrides,
   clearView,
+  LOOKS,
+  overrides,
   countSet,
   DEFAULT_SETTINGS,
   inherited,
@@ -24,6 +28,9 @@ import {
   togglePin,
   TOOL,
   densityFor,
+  detailsFor,
+  detailsOf,
+  setDetails,
   densityOf,
   setDensity,
   setPageView,
@@ -142,6 +149,7 @@ test('storage: a round trip, and anything else falls back without an error', () 
     view: 'cards',
     density: null,
     shown: '',
+    details: null,
   });
   assert.deepEqual(parseSettings('{"v":1}'), DEFAULT_SETTINGS);
   assert.deepEqual(parseSettings('{"v":1,"levels":[],"tool":7}'), DEFAULT_SETTINGS);
@@ -152,28 +160,28 @@ test('the card look through the three levels, back to inherit at each, and clear
   let s = setView(DEFAULT_SETTINGS, TOOL, 'look', 'screen');
   assert.deepEqual(resolve(s, 'look', M1), { value: 'screen', from: TOOL });
   assert.deepEqual(resolve(s, 'look', P1), { value: 'screen', from: TOOL });
-  s = setView(s, modelScope('HMC8012'), 'look', 'panel');
-  assert.deepEqual(resolve(s, 'look', M1), { value: 'panel', from: 'm:HMC8012' });
-  assert.deepEqual(resolve(s, 'look', M2), { value: 'panel', from: 'm:HMC8012' });
+  s = setView(s, modelScope('HMC8012'), 'look', 'standard');
+  assert.deepEqual(resolve(s, 'look', M1), { value: 'standard', from: 'm:HMC8012' });
+  assert.deepEqual(resolve(s, 'look', M2), { value: 'standard', from: 'm:HMC8012' });
   assert.deepEqual(resolve(s, 'look', P1), { value: 'screen', from: TOOL });
-  s = setView(s, instrumentScope('HMC8012:A2'), 'look', 'standard');
-  assert.deepEqual(resolve(s, 'look', M2), { value: 'standard', from: 'i:HMC8012:A2' });
-  assert.deepEqual(resolve(s, 'look', M1), { value: 'panel', from: 'm:HMC8012' });
-  assert.deepEqual(inherited(s, 'look', M2, 'i:HMC8012:A2'), { value: 'panel', from: 'm:HMC8012' });
+  s = setView(s, instrumentScope('HMC8012:A2'), 'look', 'screen');
+  assert.deepEqual(resolve(s, 'look', M2), { value: 'screen', from: 'i:HMC8012:A2' });
+  assert.deepEqual(resolve(s, 'look', M1), { value: 'standard', from: 'm:HMC8012' });
+  assert.deepEqual(inherited(s, 'look', M2, 'i:HMC8012:A2'), { value: 'standard', from: 'm:HMC8012' });
   assert.deepEqual(inherited(s, 'look', M2, 'm:HMC8012'), { value: 'screen', from: TOOL });
   assert.equal(isSet(s, 'look', 'i:HMC8012:A2'), true);
   assert.equal(isSet(s, 'look', 'i:HMC8012:A1'), false);
   assert.equal(countSet(s, 'look'), 2);
   // The look says nothing about the other settings of the same levels, and they nothing about it.
   s = setView(s, instrumentScope('HMC8012:A2'), 'units', 'base');
-  assert.equal(resolve(s, 'look', M2).value, 'standard');
+  assert.equal(resolve(s, 'look', M2).value, 'screen');
   assert.equal(countSet(s, 'units'), 1);
   // A round trip through the stored text keeps every level.
   const back = parseSettings(serializeSettings(s));
   assert.deepEqual(back, s);
   // One click back at each level.
   let u = setView(s, instrumentScope('HMC8012:A2'), 'look', undefined);
-  assert.deepEqual(resolve(u, 'look', M2), { value: 'panel', from: 'm:HMC8012' });
+  assert.deepEqual(resolve(u, 'look', M2), { value: 'standard', from: 'm:HMC8012' });
   assert.equal(resolve(u, 'units', M2).value, 'base');
   u = setView(u, modelScope('HMC8012'), 'look', undefined);
   assert.deepEqual(resolve(u, 'look', M2), { value: 'screen', from: TOOL });
@@ -188,17 +196,84 @@ test('the card look through the three levels, back to inherit at each, and clear
   assert.equal(clearView(c, 'look'), c);
 });
 
-test('a stored look that is none of the three is not taken, and settings stored before the look read as Standard', () => {
+test('a stored look that is neither of the two is not taken, and settings stored before the look read as Standard', () => {
   const old = '{"v":1,"tool":{"units":"base","pins":["rows"]},"levels":{"m:HMC8042":{"units":"si"}},"backs":[],"stopAsk":true,"stopMinutes":10}';
   const s = parseSettings(old);
   assert.equal(s.tool.look, 'standard');
   assert.equal(s.tool.units, 'base');
   assert.deepEqual(resolve(s, 'look', P1), { value: 'standard', from: TOOL });
-  const bad = parseSettings('{"v":1,"tool":{"look":"lcd"},"levels":{"m:HMC8012":{"look":7},"i:HMC8012:A1":{"look":"panel"}}}');
+  const bad = parseSettings('{"v":1,"tool":{"look":"lcd"},"levels":{"m:HMC8012":{"look":7},"i:HMC8012:A1":{"look":"screen"}}}');
   assert.equal(bad.tool.look, 'standard');
   assert.equal('m:HMC8012' in bad.levels, false);
-  assert.deepEqual(resolve(bad, 'look', M1), { value: 'panel', from: 'i:HMC8012:A1' });
+  assert.deepEqual(resolve(bad, 'look', M1), { value: 'screen', from: 'i:HMC8012:A1' });
   assert.equal(resolve(bad, 'look', M2).value, 'standard');
+});
+
+test('the Front panel look of step U3 is gone: stored at the tool, a model or an instrument, it reads as Screen', () => {
+  assert.deepEqual(LOOKS, ['standard', 'screen']);
+  // At the tool only: every card is a Screen.
+  const tool = parseSettings('{"v":1,"tool":{"look":"panel","units":"base"}}');
+  assert.equal(tool.tool.look, 'screen');
+  assert.equal(tool.tool.units, 'base');
+  assert.deepEqual(resolve(tool, 'look', M1), { value: 'screen', from: TOOL });
+  // At a model, under a Standard tool: that model's cards are Screens, the others stay.
+  const model = parseSettings('{"v":1,"tool":{"look":"standard"},"levels":{"m:HMC8012":{"look":"panel","pins":["rate"]}}}');
+  assert.deepEqual(resolve(model, 'look', M1), { value: 'screen', from: 'm:HMC8012' });
+  assert.deepEqual(resolve(model, 'pins', M1), { value: ['rate'], from: 'm:HMC8012' });
+  assert.deepEqual(resolve(model, 'look', P1), { value: 'standard', from: TOOL });
+  // At one instrument: it stays that instrument's own look (it does not fall back to its model's).
+  const one = parseSettings('{"v":1,"levels":{"m:HMC8012":{"look":"standard"},"i:HMC8012:A2":{"look":"panel"}}}');
+  assert.deepEqual(resolve(one, 'look', M2), { value: 'screen', from: 'i:HMC8012:A2' });
+  assert.deepEqual(resolve(one, 'look', M1), { value: 'standard', from: 'm:HMC8012' });
+  // All three at once, and what is written back no longer says it.
+  const all = parseSettings('{"v":1,"tool":{"look":"panel"},"levels":{"m:HMC8042":{"look":"panel"},"i:HMC8042:B1":{"look":"panel"}}}');
+  assert.equal(all.tool.look, 'screen');
+  assert.deepEqual(all.levels, { 'm:HMC8042': { look: 'screen' }, 'i:HMC8042:B1': { look: 'screen' } });
+  assert.equal(serializeSettings(all).includes('panel'), false);
+  assert.deepEqual(parseSettings(serializeSettings(all)), all);
+});
+
+test('the instruments that differ: every setting an instrument has of its own, cleared one at a time or all at once', () => {
+  assert.deepEqual(overrides(DEFAULT_SETTINGS), []);
+  assert.equal(clearOverrides(DEFAULT_SETTINGS), DEFAULT_SETTINGS);
+  // The tool's and a model's settings are not an instrument's; nor is the face its card shows.
+  let s = setView(DEFAULT_SETTINGS, TOOL, 'units', 'base');
+  s = setView(s, modelScope('HMC8012'), 'look', 'screen');
+  s = setBacks(s, ['HMC8012:A1'], true);
+  assert.deepEqual(overrides(s), []);
+  assert.equal(clearOverrides(s), s);
+  s = setView(s, instrumentScope('HMC8042:B1'), 'pins', ['rate', 'latency']);
+  s = setView(s, instrumentScope('HMC8012:A2'), 'look', 'standard');
+  s = setView(s, instrumentScope('HMC8012:A2'), 'units', 'si');
+  s = setView(s, instrumentScope('HMC8012:A1'), 'pins', []);
+  // By instrument, and within one in the settings' order; `above` is where the setting comes from once cleared.
+  assert.deepEqual(overrides(s), [
+    { key: 'HMC8012:A1', model: 'HMC8012', serial: 'A1', name: 'pins', value: [], above: TOOL },
+    { key: 'HMC8012:A2', model: 'HMC8012', serial: 'A2', name: 'units', value: 'si', above: TOOL },
+    { key: 'HMC8012:A2', model: 'HMC8012', serial: 'A2', name: 'look', value: 'standard', above: 'm:HMC8012' },
+    { key: 'HMC8042:B1', model: 'HMC8042', serial: 'B1', name: 'pins', value: ['rate', 'latency'], above: TOOL },
+  ]);
+  for (const o of overrides(s)) assert.equal(o.above, inherited(s, o.name, chainOf(o.model, o.key), instrumentScope(o.key)).from);
+  // The list is the same after the stored text.
+  assert.deepEqual(overrides(parseSettings(serializeSettings(s))), overrides(s));
+  // One cleared: the instrument's other setting stays, and it takes its model's look.
+  const one = clearOverride(s, 'HMC8012:A2', 'look');
+  assert.deepEqual(overrides(one).map((o) => `${o.key} ${o.name}`), ['HMC8012:A1 pins', 'HMC8012:A2 units', 'HMC8042:B1 pins']);
+  assert.deepEqual(resolve(one, 'look', M2), { value: 'screen', from: 'm:HMC8012' });
+  assert.equal(clearOverride(one, 'HMC8012:A2', 'look'), one);
+  assert.equal(clearOverride(one, 'HMC8012:nobody', 'units'), one);
+  // The last of an instrument: its level is gone.
+  assert.equal('i:HMC8012:A1' in clearOverride(one, 'HMC8012:A1', 'pins').levels, false);
+  // All cleared: the models', the tool's and the faces stay.
+  const none = clearOverrides(s);
+  assert.deepEqual(overrides(none), []);
+  assert.deepEqual(none.levels, { 'm:HMC8012': { look: 'screen' } });
+  assert.equal(none.tool.units, 'base');
+  assert.deepEqual(none.backs, ['HMC8012:A1']);
+  assert.deepEqual(resolve(none, 'pins', P1), { value: [], from: TOOL });
+  // A key without a serial, and a serial with a colon in it.
+  const odd = setView(setView(DEFAULT_SETTINGS, instrumentScope('LONE'), 'units', 'base'), instrumentScope('X:1:2'), 'units', 'base');
+  assert.deepEqual(overrides(odd).map((o) => [o.model, o.serial]), [['LONE', ''], ['X', '1:2']]);
 });
 
 // ---- Step U4: the bench view's keys, the control seam and the running statistics (control.ts, fronts.ts,
@@ -248,6 +323,8 @@ test('toggles ask for the other state, soft keys act on the page\'s channel, and
   for (const a of outputs) assert.equal(isOutputAction(a), true);
   assert.equal(isOutputAction({ kind: 'meter.hold' }), false);
   assert.deepEqual(requestControl('', { kind: 'supply.allOff' }), { ok: false, reason: 'read-only' });
+  // The knob's detents (step U5): a typed action each way, refused like every other.
+  for (const steps of [1, -3]) assert.deepEqual(requestControl('HMC8012:1', { kind: 'knob.step', steps }), { ok: false, reason: 'read-only' });
 });
 
 test('the lit function key, and the soft keys by menu, page and link', () => {
@@ -264,10 +341,13 @@ test('the lit function key, and the soft keys by menu, page and link', () => {
 test('the bench view\'s settings: cards by default, the density by width until chosen, the shown instrument', () => {
   assert.equal(DEFAULT_SETTINGS.view, 'cards');
   assert.equal(DEFAULT_SETTINGS.density, null);
-  assert.deepEqual([320, 390, 759, 760, 1024, 1179, 1180, 1280, 1920].map(densityFor), ['single', 'single', 'single', 'one', 'one', 'one', 'two', 'two', 'two']);
+  assert.deepEqual([320, 390, 759, 760, 1024, 1179, 1180, 1280, 1920].map(densityFor), ['single', 'single', 'single', 'one', 'one', 'one', 'one', 'one', 'two']);
+  assert.deepEqual([1499, 1500, 1699, 1700].map((w) => `${densityFor(w)} ${detailsFor(w)}`), ['one false', 'two false', 'two false', 'two true']);
+  assert.deepEqual([detailsOf(DEFAULT_SETTINGS, 1280), detailsOf(setDetails(DEFAULT_SETTINGS, true), 1280), detailsOf(setDetails(DEFAULT_SETTINGS, false), 1920), parseSettings('{"v":1,"details":true}').details, parseSettings('{"v":1,"details":"x"}').details], [false, true, false, true, null]);
   let s = setPageView(DEFAULT_SETTINGS, 'bench');
   assert.equal(densityOf(s, 390), 'single');
-  assert.equal(densityOf(s, 1280), 'two');
+  assert.equal(densityOf(s, 1280), 'one');
+  assert.equal(densityOf(s, 1600), 'two');
   s = setDensity(s, 'one');
   assert.equal(densityOf(s, 390), 'one');
   assert.equal(densityOf(s, 1920), 'one');
@@ -276,7 +356,7 @@ test('the bench view\'s settings: cards by default, the density by width until c
   assert.equal(shownOf(s, ['HMC8012:1']), 'HMC8012:1');
   assert.equal(shownOf(s, []), '');
   assert.deepEqual(parseSettings(serializeSettings(s)), s);
-  assert.equal(densityOf(setDensity(s, null), 1280), 'two');
+  assert.equal(densityOf(setDensity(s, null), 1600), 'two');
   assert.equal(setPageView(s, 'bench'), s);
   // Stored before the bench view, or with values that are none of its own: the cards, the width's density.
   const old = parseSettings('{"v":1,"tool":{"units":"base"}}');

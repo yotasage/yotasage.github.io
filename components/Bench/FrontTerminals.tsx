@@ -72,7 +72,8 @@ export function SupplyTerminals({ hot1, hot2 }: { hot1: boolean; hot2: boolean }
             <text className={styles.termName} x={x + 155} y="20">+</text>
             <Socket x={x + 47} tone="dark" hot={n === 0 ? hot1 : hot2} />
             <Socket x={x + 155} tone="red" hot={n === 0 ? hot1 : hot2} />
-            <text className={styles.termFine} data-fine="" x={x + 101} y="56">max. 250 V⎓</text>
+            <text className={styles.termFine} data-fine="" x={x + 101} y="49">max.</text>
+            <text className={styles.termFine} data-fine="" x={x + 101} y="63">250 V⎓</text>
             <text className={styles.termFine} data-fine="" x={x + 101} y="93">0–32 V / 0–5 A / 50 W max.</text>
           </g>
         );

@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { requestControl } from '../../lib/bench/view/control';
 import { FixedFormat, ReadingFormat, unitOf } from '../../lib/bench/view/format';
-import { type BenchSettings, chainOf, DENSITIES, type Density, densityFor, instrumentScope, resolve, setDensity, setShown, setView, shownOf, togglePin } from '../../lib/bench/view/settings';
+import { type BenchSettings, chainOf, DENSITIES, type Density, densityFor, detailsFor, instrumentScope, resolve, setDensity, setDetails, setShown, setView, shownOf, togglePin } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { BusyView, InstrumentView, LiveView } from '../../lib/bench/worker/protocol';
 import { useI18n } from '../../lib/ui/i18n';
@@ -87,8 +87,7 @@ function DeckDetails({ inst, bus, settings, update }: { inst: InstrumentView; bu
     );
   };
   return (
-    <aside className={styles.details} ref={root} aria-label={t('bench.deck.detailsOf', { name: `${inst.model} ${inst.serial}` })} data-testid="bench-deck-details">
-      <h3 className={styles.detailsTitle}>{t('bench.deck.details')}</h3>
+    <aside className={styles.details} id="bench-deck-details" ref={root} aria-label={t('bench.deck.detailsOf', { name: `${inst.model} ${inst.serial}` })} data-testid="bench-deck-details">
       <dl className={`${bench.items} ${styles.detailItems}`}>{items.map(row)}</dl>
     </aside>
   );
@@ -98,8 +97,8 @@ function DeckDetails({ inst, bus, settings, update }: { inst: InstrumentView; bu
  * The bench view (step U4): the instruments as their whole front panels in place of the cards, two or one in a
  * row, or one at a time chosen with tabs (each tab with its instrument's state and reading, so those not shown
  * can still be watched; they keep logging, and cost a line of text an update). The density follows the window's
- * width until the visitor chooses one. "All outputs off" is part of the bar; like every control it is read-only
- * today and says so.
+ * width until the visitor chooses one. The bar has the one legend of the key kinds, and "All outputs off", which
+ * does nothing yet: drawn muted, labelled "not yet", with its reason on press or focus (step U5).
  */
 export default function BenchDeck({ instruments, busy, guard, bus, client, run, settings, update, onAdd, onSim }: Props) {
   const { t } = useI18n();
@@ -110,12 +109,16 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
   const writer = useRef<LiveWriter | null>(null);
   if (writer.current === null) writer.current = new LiveWriter();
   const paint = useRef<() => void>(() => {});
-  const [allOff, setAllOff] = useState(0);
+  const [allOff, setAllOff] = useState(false);
 
   // The window's own density: read after mount, and again only when the width crosses one of its two steps.
-  const [fit, setFit] = useState<Density>('two');
+  const [fit, setFit] = useState<Density>('one');
+  const [roomy, setRoomy] = useState(false);
   useEffect(() => {
-    const read = (): void => setFit(densityFor(window.innerWidth));
+    const read = (): void => {
+      setFit(densityFor(window.innerWidth));
+      setRoomy(detailsFor(window.innerWidth));
+    };
     read();
     window.addEventListener('resize', read);
     return () => window.removeEventListener('resize', read);
@@ -124,6 +127,7 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
   const keys = useMemo(() => instruments.map((i) => i.key), [instruments]);
   const shown = shownOf(settings, keys);
   const single = density === 'single';
+  const detailsOpen = settings.details !== null ? settings.details : roomy;
 
   const formats = useMemo(() => {
     const m = new Map<string, ReadingFormat | FixedFormat>();
@@ -194,8 +198,15 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
   );
   const pressAllOff = (): void => {
     // Read-only today: the seam refuses, and the bar says so.
-    if (!requestControl('', { kind: 'supply.allOff' }).ok) setAllOff((n) => n + 1);
+    if (!requestControl('', { kind: 'supply.allOff' }).ok) setAllOff((on) => !on);
   };
+  const skip = (): void => {
+    const files = document.getElementById('bench-files');
+    if (files === null) return;
+    files.focus({ preventScroll: true });
+    files.scrollIntoView({ block: 'start' });
+  };
+  const hasSupply = instruments.some((i) => i.supply !== null || i.driver === 'hmc8042');
 
   return (
     <section className={styles.deck} data-density={density} aria-label={t('bench.deck.view.bench')} data-testid="bench-deck">
@@ -218,21 +229,23 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
             {t('bench.deck.density.auto')}
           </button>
         )}
-        <button type="button" className={styles.allOff} data-act="all-off" aria-disabled="true" aria-describedby="bench-alloff-why" onClick={pressAllOff}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8v6M4.4 4.2a5.2 5.2 0 1 0 7.2 0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
-          {t('bench.deck.allOff')}
-        </button>
+        <span className={styles.allOffBox} onKeyDown={(e) => { if (e.key === 'Escape') setAllOff(false); }}>
+          <button type="button" className={styles.allOff} data-act="all-off" aria-disabled="true" aria-describedby="bench-alloff-why" aria-expanded={allOff} onClick={pressAllOff} onBlur={() => setAllOff(false)}>
+            {t('bench.deck.allOff')} <small>{t('bench.deck.notYet')}</small>
+          </button>
+          <span className={styles.allOffWhy} id="bench-alloff-why" role="status" data-shown={allOff ? '' : undefined} data-testid="bench-alloff-msg">{t('bench.deck.allOffWhy')}</span>
+        </span>
       </div>
-      <p className={styles.barSaid} id="bench-alloff-why" role="status" data-shown={allOff > 0 ? '' : undefined} data-testid="bench-alloff-msg">
-        {allOff > 0 ? (
-          <>
-            <span key={allOff} className={styles.barSaidText}>{t('bench.deck.allOffWhy')}</span>{' '}
-            <button type="button" className={bench.linkBtn} onClick={() => setAllOff(0)}>{t('bench.deck.msg.clear')}</button>
-          </>
-        ) : (
-          <span className={bench.srOnly}>{t('bench.deck.say.control')}</span>
-        )}
-      </p>
+      {instruments.length > 0 && (
+        <p className={styles.legendLine} data-testid="bench-deck-legend">
+          <span><i className={styles.swatch} data-chip="view" aria-hidden="true" /><b>{t('bench.deck.kind.view')}</b> {t('bench.deck.legend.view')}</span>
+          <span><i className={styles.swatch} data-chip="control" aria-hidden="true" /><b>{t('bench.deck.kind.control')}</b> {t('bench.deck.legend.control')}</span>
+          {hasSupply && <span><i className={styles.swatch} data-chip="output" aria-hidden="true" /><b>{t('bench.deck.kind.output')}</b> {t('bench.deck.legend.output')}</span>}
+          <span><i className={styles.swatch} data-chip="local" aria-hidden="true" /><b>{t('bench.deck.kind.local')}</b> {t('bench.deck.legend.local')}</span>
+          <span><i className={styles.swatch} data-chip="lit" aria-hidden="true" /><b>{t('bench.deck.kind.lit')}</b> {t('bench.deck.legend.lit')}</span>
+        </p>
+      )}
+      {instruments.length > 0 && <button type="button" className={styles.skip} data-act="skip-fronts" onClick={skip}>{t('bench.deck.skip')}</button>}
 
       {instruments.length === 0 && (
         <div className={styles.empty} data-testid="bench-deck-empty">
@@ -266,9 +279,15 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
       )}
 
       {single && current !== undefined && (
-        <div className={styles.single} role="tabpanel" id={`bench-deck-panel-${current.key}`} aria-labelledby={`bench-deck-tab-${current.key}`}>
+        <div className={styles.single} data-details={detailsOpen ? '' : undefined} role="tabpanel" id={`bench-deck-panel-${current.key}`} aria-labelledby={`bench-deck-tab-${current.key}`}>
           {panel(current)}
-          <DeckDetails inst={current} bus={bus} settings={settings} update={update} />
+          <div className={styles.detailsBox} data-open={detailsOpen ? '' : undefined}>
+            <button type="button" className={styles.detailsToggle} data-act="deck-details" aria-expanded={detailsOpen} aria-controls="bench-deck-details" onClick={() => update((s) => setDetails(s, !detailsOpen))}>
+              <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 8 6l-4 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              {t('bench.deck.details')}
+            </button>
+            {detailsOpen && <DeckDetails inst={current} bus={bus} settings={settings} update={update} />}
+          </div>
         </div>
       )}
       {!single && instruments.length > 0 && <div className={styles.grid} data-count={instruments.length}>{instruments.map(panel)}</div>}

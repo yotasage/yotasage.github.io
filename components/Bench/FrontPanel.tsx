@@ -6,7 +6,7 @@ import { type BenchSettings, chainOf, resolve } from '../../lib/bench/view/setti
 import { RunStats } from '../../lib/bench/view/stats';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { BusyView, InstrumentView } from '../../lib/bench/worker/protocol';
-import { useI18n } from '../../lib/ui/i18n';
+import { type TFunc, translate, useI18n } from '../../lib/ui/i18n';
 import bench from '../../styles/Bench.module.css';
 import styles from '../../styles/BenchDeck.module.css';
 import Busy from './Busy';
@@ -53,6 +53,21 @@ interface Said {
   text: string;
 }
 
+/** What is drawn on the instrument (the display's words, the plate's title) is as the instrument prints it:
+ * English in every language of the site (step U5). What stands round it is translated. */
+const te: TFunc = (k, v) => translate('en', k, v);
+
+/** A key's sentence without its own name at the start: the strip writes the name before it. */
+function lead(who: string, text: string): string {
+  if (text.startsWith(`${who} `)) return text.slice(who.length + 1);
+  const slashed = who.replace(' ', '/');
+  return text.startsWith(`${slashed} `) ? text.slice(slashed.length + 1) : text;
+}
+
+/** The knob's detent: 24 a turn. */
+const KNOB_STEP = 15;
+const NAV_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
+
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const LIVE_STATES = new Set(['starting', 'connected', 'paused', 'lost', 'notAnswering']);
 const NEW_VIEW: PanelView = { menu: 'main', page: 0, help: false, ch: 1 };
@@ -67,7 +82,8 @@ const asShown = (word: string): string => (word === '' ? '' : word.charAt(0).toU
  * soft-key labels, the soft keys, the key block, the menu keys, the knob with its arrows, the power key and the
  * terminals, as the manuals' figures have them, in the site's own flat style. Every key is a button of one of
  * three kinds (lib/bench/view/fronts.ts): a view key changes this page only, a control key asks `requestControl`
- * and says in the strip under the front that the tool is read-only, a local key is drawn and cannot be pressed.
+ * and says in the strip under the front that nothing was sent, a local key only says that it works at the
+ * instrument. The keys are one tab stop: the arrow keys move among them by where they are drawn (step U5).
  * The numbers go round React as on the cards (`LiveWriter`); a press renders this one panel.
  */
 function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: Props) {
@@ -90,6 +106,18 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
   const [view, setViewState] = useState<PanelView>(() => memory.views.get(key) ?? NEW_VIEW);
   const [statsOn, setStatsOn] = useState(() => memory.stats.has(key));
   const [said, setSaid] = useState<Said | null>(null);
+  // The strip holds two lines; a longer answer opens over what is under it ("more"), so nothing moves.
+  const [more, setMore] = useState(false);
+  const [long, setLong] = useState(false);
+  const line = useRef<HTMLParagraphElement | null>(null);
+  // The one key of the front that Tab reaches (a roving tabindex, kept in the DOM: a move renders nothing).
+  // The knob turns on the page only: its angle in detents (not remembered), and the gesture that turns it.
+  const knob = useRef<HTMLButtonElement | null>(null);
+  const turn = useRef({ steps: 0, said: false, pointer: -1, last: 0, rest: 0, moved: false, timer: 0 });
+  const stepKnob = useRef<(n: number) => void>(() => {});
+  const [turning, setTurning] = useState(false);
+  const rove = useRef('');
+  const stop = useRef<HTMLElement | null>(null);
   const setView = (change: Partial<PanelView>): void => {
     const next = { ...view, ...change };
     memory.views.set(key, next);
@@ -104,10 +132,9 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
   const statFormat = useMemo(() => (meter !== null ? new ReadingFormat(unit, range, units) : null), [meter !== null, unit, range, units]);
   const fixed = useMemo(() => [new FixedFormat('V', 3, units), new FixedFormat('A', 4, units), new FixedFormat('V', 3, units), new FixedFormat('A', 4, units)], [units]);
   const power = useMemo(() => [new FixedFormat('W', 4, units), new FixedFormat('W', 4, units)], [units]);
-  const ctx = useRef<ItemCtx>({ inst, l: undefined, t, units, read });
+  const ctx = useRef<ItemCtx>({ inst, l: undefined, t: te, units, read });
   const c = ctx.current;
   c.inst = inst;
-  c.t = t;
   c.units = units;
   c.read = read;
   c.l = bus.live.get(key);
@@ -118,7 +145,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
     const w = writer.current as LiveWriter;
     const l = bus.live.get(key);
     c.l = l;
-    paintValues(w, l, reading, supply, fixed, power, t);
+    paintValues(w, l, reading, supply, fixed, power, te);
     w.set('age', ageOf(c, stale.current));
     w.flag('data-stale', stale.current.stale);
     const st = memory.stats.get(key);
@@ -141,8 +168,43 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
     (writer.current as LiveWriter).collect(root.current);
     statCount.current = -1;
     paint.current();
+    const el = root.current;
+    if (el !== null) {
+      let b = rove.current !== '' ? el.querySelector<HTMLElement>(`button[data-rk="${rove.current}"]:not(:disabled)`) : null;
+      if (b === null) b = el.querySelector<HTMLElement>('button[data-rk]:not(:disabled)');
+      if (b !== stop.current) {
+        if (stop.current !== null) stop.current.tabIndex = -1;
+        stop.current = b;
+      }
+      if (b !== null && b.tabIndex !== 0) b.tabIndex = 0;
+    }
+    const p = line.current;
+    if (p !== null && !more) {
+      const over = p.scrollHeight > p.clientHeight + 1;
+      if (over !== long) setLong(over);
+    }
   });
   useEffect(() => bus.listen(() => paint.current()), [bus]);
+  // The wheel turns the knob only with Ctrl held or while the knob has the focus: passing over a knob never
+  // takes the page's scroll. (A listener of its own: React's wheel listeners are passive.)
+  useEffect(() => {
+    const b = knob.current;
+    if (b === null) return undefined;
+    const onWheel = (e: WheelEvent): void => {
+      if ((!e.ctrlKey && document.activeElement !== b) || e.deltaY === 0) return;
+      e.preventDefault();
+      const k = turn.current;
+      if (k.timer === 0) k.said = false;
+      else window.clearTimeout(k.timer);
+      k.timer = window.setTimeout(() => { k.timer = 0; }, 700);
+      stepKnob.current(e.deltaY < 0 ? 1 : -1);
+    };
+    b.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      b.removeEventListener('wheel', onWheel);
+      window.clearTimeout(turn.current.timer);
+    };
+  }, []);
 
   const state: FrontState = {
     nullOn: meter !== null && meter.nullOn === true,
@@ -179,14 +241,69 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
     return null;
   };
 
-  const say = (who: string, chip: Said['chip'], text: string): void => setSaid((s) => ({ n: s === null ? 1 : s.n + 1, name: who, chip, text }));
+  const say = (who: string, chip: Said['chip'], text: string): void => {
+    setMore(false);
+    setSaid((s) => ({ n: s === null ? 1 : s.n + 1, name: who, chip, text: lead(who, text) }));
+  };
+
+  /** Tab reaches one key; from it the arrow keys go to the nearest key in that direction, Home and End to the
+   * first and the last. */
+  const makeStop = (b: HTMLElement): void => {
+    if (stop.current !== null && stop.current !== b) stop.current.tabIndex = -1;
+    b.tabIndex = 0;
+    stop.current = b;
+    rove.current = b.dataset.rk as string;
+  };
+  const onKeyFocus = (e: React.FocusEvent<HTMLDivElement>): void => {
+    const b = e.target as HTMLElement;
+    if (b.dataset.rk !== undefined) makeStop(b);
+  };
+  const onKeyNav = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    const cur = e.target as HTMLElement;
+    if (!NAV_KEYS.has(e.key) || cur.dataset.rk === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const all = e.currentTarget.querySelectorAll<HTMLElement>('button[data-rk]:not(:disabled)');
+    let next: HTMLElement | null = null;
+    if (e.key === 'Home') next = all[0];
+    else if (e.key === 'End') next = all[all.length - 1];
+    else {
+      const r = cur.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const across = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+      const sign = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1;
+      let best = Infinity;
+      for (let i = 0; i < all.length; i++) {
+        const q = all[i].getBoundingClientRect();
+        const dx = q.left + q.width / 2 - x;
+        const dy = q.top + q.height / 2 - y;
+        const along = (across ? dx : dy) * sign;
+        if (along < 2) continue;
+        const cost = along + 3 * Math.abs(across ? dy : dx);
+        if (cost < best) {
+          best = cost;
+          next = all[i];
+        }
+      }
+    }
+    if (next !== null && next !== cur) next.focus();
+  };
 
   /** A press. With HELP on, every key only says what it does. */
   const press = (id: string, keyKind: KeyKind, who: string, helpKey: string, output: boolean): void => {
     const what = t(helpKey);
+    if (keyKind === 'local') {
+      say(who, 'local', `${what} ${t('bench.deck.say.local')}`);
+      return;
+    }
     if (id === 'help') {
       setView({ help: !view.help });
-      say(who, 'view', t(view.help ? 'bench.deck.help.off' : 'bench.deck.help.on'));
+      // On: the strip says so for as long as it is (below). Off: said once.
+      if (view.help) say(who, 'view', t('bench.deck.help.off'));
+      else {
+        setMore(false);
+        setSaid(null);
+      }
       return;
     }
     if (view.help) {
@@ -247,6 +364,82 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
 
   const describe = (keyKind: KeyKind): string => `${sayId}-${keyKind}`;
 
+  /** The knob by one or more detents: its mark moves, the seam is asked (and refuses today), and the strip
+   * answers once a gesture (a drag, a run of the wheel, a stay in the keys' turning mode), not once a detent. */
+  stepKnob.current = (n: number): void => {
+    const k = turn.current;
+    k.steps += n;
+    const mark = knob.current !== null ? (knob.current.firstElementChild as HTMLElement | null) : null;
+    if (mark !== null) mark.style.setProperty('--turn', `${k.steps * KNOB_STEP}deg`);
+    if (!requestControl(key, { kind: 'knob.step', steps: n }).ok && !k.said) {
+      k.said = true;
+      say(t('bench.deck.name.knob'), 'control', `${t('bench.deck.knob.turn')} ${t('bench.deck.readOnly')}`);
+    }
+  };
+  const knobAngle = (e: React.PointerEvent<HTMLButtonElement>): number => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return (Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180) / Math.PI;
+  };
+  const knobDown = (e: React.PointerEvent<HTMLButtonElement>): void => {
+    if (e.button !== 0) return;
+    const k = turn.current;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    k.pointer = e.pointerId;
+    k.last = knobAngle(e);
+    k.rest = 0;
+    k.moved = false;
+    k.said = false;
+  };
+  const knobMove = (e: React.PointerEvent<HTMLButtonElement>): void => {
+    const k = turn.current;
+    if (k.pointer !== e.pointerId) return;
+    const a = knobAngle(e);
+    let d = a - k.last;
+    if (d > 180) d -= 360;
+    else if (d < -180) d += 360;
+    k.last = a;
+    k.rest += d;
+    const n = Math.trunc(k.rest / KNOB_STEP);
+    if (n !== 0) {
+      k.rest -= n * KNOB_STEP;
+      k.moved = true;
+      stepKnob.current(n);
+    }
+  };
+  const knobUp = (e: React.PointerEvent<HTMLButtonElement>): void => {
+    if (turn.current.pointer === e.pointerId) turn.current.pointer = -1;
+  };
+  /** A click with the mouse is the knob's push. From the keyboard (Enter or Space) it starts and ends turning:
+   * the arrow keys then turn the knob and do not move among the keys; Escape, or leaving the knob, ends it. */
+  const knobClick = (e: React.MouseEvent<HTMLButtonElement>): void => {
+    const k = turn.current;
+    if (k.moved) {
+      k.moved = false;
+      return;
+    }
+    if (e.detail !== 0) {
+      press('knob', 'control', t('bench.deck.name.knob'), `bench.deck.k.${kind}.knob`, false);
+      return;
+    }
+    k.said = true;
+    say(t('bench.deck.name.knob'), 'control', t(turning ? 'bench.deck.knob.keysOff' : 'bench.deck.knob.keys'));
+    k.said = false;
+    setTurning(!turning);
+  };
+  const knobKey = (e: React.KeyboardEvent<HTMLButtonElement>): void => {
+    if (!turning) return;
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      setTurning(false);
+      return;
+    }
+    const n = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
+    if (n === 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    stepKnob.current(n);
+  };
+
   const renderKey = (k: FrontKey, group: 'block' | 'side'): React.ReactNode => {
     const who = k.id === 'diode' ? t('bench.deck.name.diode') : k.id === 'ohm' ? t('bench.deck.name.ohm') : k.legend2 !== undefined ? `${k.legend} ${k.legend2}` : k.legend;
     const lit = litOf(k.id);
@@ -261,11 +454,14 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
         data-kind={k.kind}
         data-output={k.output ? '' : undefined}
         data-lit={lit === null || lit === '' ? undefined : lit}
-        disabled={local}
-        aria-label={local ? `${who}. ${t(helpKey)} ${t('bench.deck.say.local')}` : lit !== null && lit !== '' ? `${who}, ${t(`bench.deck.lit.${lit}`)}` : who}
+        data-rk={k.id}
+        tabIndex={-1}
+        aria-disabled={local ? true : undefined}
+        aria-pressed={k.id === 'help' ? view.help : undefined}
+        aria-label={local ? `${who}. ${t(helpKey)} ${t('bench.deck.say.local')}` : lit !== null && lit !== '' && k.id !== 'help' ? `${who}, ${t(`bench.deck.lit.${lit}`)}` : who}
         aria-describedby={local ? undefined : describe(k.kind)}
         title={t(helpKey)}
-        onClick={local ? undefined : () => press(k.id, k.kind, who, helpKey, k.output === true)}
+        onClick={() => press(k.id, k.kind, who, helpKey, k.output === true)}
       >
         {group === 'block' && k.shift !== undefined && <i className={styles.shift} aria-hidden="true">{k.shift}</i>}
         {lit !== null && <i className={styles.lamp} aria-hidden="true" />}
@@ -286,7 +482,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
   const softSub = (id: string): string => {
     if (meter !== null) {
       if (id === 'rate') return asShown(meter.rate);
-      if (id === 'range.auto') return meter.autoRange === null ? '' : t(meter.autoRange ? 'bench.panel.on' : 'bench.panel.off');
+      if (id === 'range.auto') return meter.autoRange === null ? '' : meter.autoRange ? 'on' : 'off';
       return '';
     }
     if (supply !== null) {
@@ -327,16 +523,16 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
           <span className={bench.mark} aria-hidden="true" />
           {t(pillText)}
         </span>
-        {inst.file !== null && <span className={styles.file}>{inst.file}</span>}
+        {inst.file !== null && <span className={styles.file} title={inst.file}>{inst.file}</span>}
       </header>
       <div className={styles.row2}>
-      <p className={styles.state} role="status">
-        <span className={styles.stateMark} aria-hidden="true" />
-        <span>
-          {t(`bench.status.${inst.status}`)}
-          {inst.message !== '' && <span className={bench.dim}> ({inst.message})</span>}
-        </span>
-      </p>
+        <p className={styles.state} role="status" title={t(`bench.status.${inst.status}`)}>
+          <span className={styles.stateMark} aria-hidden="true" />
+          <span>
+            {t(`bench.status.${inst.status}`)}
+            {inst.message !== '' && <span className={bench.dim}> ({inst.message})</span>}
+          </span>
+        </p>
         <span className={styles.slimEnd}>
           {inst.logging ? (
             <Confirm label={t('bench.log.stop')} className={bench.btnSmall} act="stop" guard={guardMine} question={(time) => t('bench.guard.stopOne', { time })} yes={t('bench.guard.yesStop')} no={t('bench.guard.no')} onYes={() => run(() => client.stopLog([key]))} />
@@ -352,18 +548,18 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
       </div>
       {mine.map((b) => <Busy key={b.id} busy={b} />)}
 
-      <div className={styles.front} data-deck="" data-off={off ? '' : undefined} role="group" aria-label={t('bench.deck.front', { name })}>
+      <div className={styles.front} data-deck="" data-off={off ? '' : undefined} data-local={inst.status === 'paused' ? '' : undefined} role="group" aria-label={t('bench.deck.front', { name })} onKeyDown={onKeyNav} onFocus={onKeyFocus}>
         <div className={styles.body}>
           <div className={styles.display} data-stats={statsOn && meter !== null ? '' : undefined}>
             <div className={styles.scr}>
-              <ScreenFront inst={inst} units={units} reading={reading} pins={[]} ctx={c} onUnpin={() => {}} bezel={false} />
+              <ScreenFront inst={inst} units={units} reading={reading} pins={[]} ctx={c} onUnpin={() => {}} />
               {statsOn && meter !== null && (
                 <div className={styles.stats} data-testid="bench-front-stats">
-                  <p><b>{t('bench.deck.stats.title')}</b> · {t('bench.deck.stats.note')}</p>
+                  <p><b>Stats</b> · {te('bench.deck.stats.note')}</p>
                   <dl>{STAT_NAMES.map((n, i) => <div key={n}><dt>{STAT_LABELS[i]}:</dt><dd data-live={`s:${n}`} /></div>)}</dl>
                 </div>
               )}
-              {off && <p className={styles.plate}><span aria-hidden="true">!</span> {t(`bench.status.${inst.status}`)}</p>}
+              {off && inst.status !== 'paused' && <p className={styles.plate}><span aria-hidden="true">!</span> {t(`bench.status.${inst.status}`)}</p>}
             </div>
             <ol className={styles.softLabels} aria-hidden="true">
               {soft.map((sk, i) => (
@@ -377,7 +573,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
 
           <div className={styles.softCol} role="group" aria-label={t('bench.deck.softkeys')}>
             {soft.map((sk, i) => sk === null ? (
-              <button key={i} type="button" className={styles.softKey} data-soft={i + 1} disabled aria-label={t('bench.deck.softEmpty', { n: i + 1 })} />
+              <button key={i} type="button" className={styles.softKey} data-soft={i + 1} tabIndex={-1} disabled aria-label={t('bench.deck.softEmpty', { n: i + 1 })} />
             ) : (
               <button
                 key={i}
@@ -386,6 +582,8 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
                 data-soft={i + 1}
                 data-key={sk.id}
                 data-kind={sk.kind}
+                data-rk={`s${i + 1}`}
+                tabIndex={-1}
                 aria-label={t('bench.deck.soft', { n: i + 1, label: softSub(sk.id) !== '' ? `${sk.label}, ${softSub(sk.id)}` : sk.label })}
                 aria-describedby={describe(sk.kind)}
                 title={t(softHelp(sk.id))}
@@ -397,18 +595,18 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
           </div>
 
           <div className={styles.under}>
-            <button type="button" className={styles.power} data-key="standby" data-kind="local" disabled aria-label={`${t('bench.deck.name.standby')}. ${t('bench.deck.k.standby')} ${t('bench.deck.say.local')}`}>
+            <button type="button" className={styles.power} data-key="standby" data-kind="local" data-rk="standby" tabIndex={-1} aria-disabled="true" aria-label={`${t('bench.deck.name.standby')}. ${t('bench.deck.k.standby')} ${t('bench.deck.say.local')}`} title={t('bench.deck.k.standby')} onClick={() => press('standby', 'local', 'POWER', 'bench.deck.k.standby', false)}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2v5.2M4.6 4.4a5 5 0 1 0 6.8 0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
             </button>
             <span className={styles.underLabel} aria-hidden="true">POWER</span>
             <span className={styles.usb} aria-hidden="true" title={t('bench.deck.name.usb')}><i /></span>
           </div>
-          <button type="button" className={styles.backKey} data-key="back" data-kind="view" aria-label={t('bench.deck.name.back')} aria-describedby={describe('view')} title={t('bench.deck.k.back')} onClick={() => press('back', 'view', t('bench.deck.name.back'), 'bench.deck.k.back', false)}>
+          <button type="button" className={styles.backKey} data-key="back" data-kind="view" data-rk="back" tabIndex={-1} aria-label={t('bench.deck.name.back')} aria-describedby={describe('view')} title={t('bench.deck.k.back')} onClick={() => press('back', 'view', t('bench.deck.name.back'), 'bench.deck.k.back', false)}>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 4 3 7.5 6.5 11M3.4 7.5h6.1a3.5 3.5 0 0 1 0 7H7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" transform="translate(0 -1.5)" /></svg>
           </button>
 
           <div className={styles.right}>
-            <p className={styles.title} aria-hidden="true"><b>{inst.model}</b><span>{t(`bench.deck.title.${kind}`)}</span></p>
+            <p className={styles.title} aria-hidden="true"><b>{inst.model}</b><span>{te(`bench.deck.title.${kind}`)}</span></p>
             <div className={styles.keys}>
               <div className={styles.block} role="group" aria-label={t('bench.deck.group.block')}>{spec.block.map((k) => renderKey(k, 'block'))}</div>
               <div className={styles.side} role="group" aria-label={t('bench.deck.group.side')}>{SIDE_KEYS.map((k) => renderKey(k, 'side'))}</div>
@@ -418,12 +616,12 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
                   const who = t(`bench.deck.name.${id}`);
                   const helpKey = id === 'left' || id === 'right' ? `bench.deck.k.${id}` : `bench.deck.k.${kind}.${id}`;
                   return (
-                    <button key={id} type="button" className={styles.arrow} data-key={id} data-kind={ak} disabled={ak === 'local'} aria-label={ak === 'local' ? `${who}. ${t(helpKey)}` : who} aria-describedby={ak === 'local' ? undefined : describe(ak)} title={t(helpKey)} onClick={ak === 'local' ? undefined : () => press(id, ak, who, helpKey, false)}>
+                    <button key={id} type="button" className={styles.arrow} data-key={id} data-kind={ak} data-rk={id} tabIndex={-1} aria-disabled={ak === 'local' ? true : undefined} aria-label={ak === 'local' ? `${who}. ${t(helpKey)} ${t('bench.deck.say.local')}` : who} aria-describedby={ak === 'local' ? undefined : describe(ak)} title={t(helpKey)} onClick={() => press(id, ak, who, helpKey, false)}>
                       <svg viewBox="0 0 16 16" aria-hidden="true"><path d={d} /></svg>
                     </button>
                   );
                 })}
-                <button type="button" className={styles.knob} data-key="knob" data-kind="control" aria-label={t('bench.deck.name.knob')} aria-describedby={describe('control')} title={t(`bench.deck.k.${kind}.knob`)} onClick={() => press('knob', 'control', t('bench.deck.name.knob'), `bench.deck.k.${kind}.knob`, false)}>
+                <button ref={knob} type="button" className={styles.knob} data-key="knob" data-kind="control" data-rk="knob" data-turning={turning ? '' : undefined} tabIndex={-1} aria-label={t('bench.deck.name.knob')} aria-pressed={turning} aria-describedby={`${describe('control')} ${sayId}-knob`} title={t(`bench.deck.k.${kind}.knob`)} onClick={knobClick} onKeyDown={knobKey} onBlur={() => setTurning(false)} onPointerDown={knobDown} onPointerMove={knobMove} onPointerUp={knobUp} onPointerCancel={knobUp}>
                   <i aria-hidden="true" />
                 </button>
               </div>
@@ -436,30 +634,37 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory }: P
         </div>
       </div>
 
-      <div className={styles.strip} data-testid="bench-front-msg" data-said={said !== null ? said.chip : undefined}>
-        <div role="status" aria-label={t('bench.deck.msg.label')} className={styles.stripText}>
-          {said !== null ? (
-            <p key={said.n} className={styles.saidLine}>
-              <span className={styles.chip} data-chip={said.chip}>{t(`bench.deck.kind.${said.chip}`)}</span>
-              <b>{said.name}</b> <span>{said.text}</span>
-            </p>
-          ) : (
-            <p className={styles.legendLine}>
-              <span><i className={styles.swatch} data-chip="view" aria-hidden="true" /><b>{t('bench.deck.kind.view')}</b> {t('bench.deck.legend.view')}</span>
-              <span><i className={styles.swatch} data-chip="control" aria-hidden="true" /><b>{t('bench.deck.kind.control')}</b> {t('bench.deck.legend.control')}</span>
-              {kind === 'supply' && <span><i className={styles.swatch} data-chip="output" aria-hidden="true" /><b>{t('bench.deck.kind.output')}</b> {t('bench.deck.legend.output')}</span>}
-            </p>
+      <div className={styles.stripSlot}>
+        <div className={styles.strip} data-testid="bench-front-msg" data-said={said !== null ? said.chip : view.help ? 'view' : undefined} data-open={more ? '' : undefined}>
+          <div role="status" aria-label={t('bench.deck.msg.label')} className={styles.stripText}>
+            {said !== null ? (
+              <p key={said.n} ref={line} className={styles.saidLine}>
+                {view.help && <span className={styles.chip} data-chip="help">HELP</span>}
+                <span className={styles.chip} data-chip={said.chip}>{t(`bench.deck.kind.${said.chip}`)}</span>
+                <b>{said.name}</b>: <span>{said.text}</span>
+              </p>
+            ) : view.help ? (
+              <p key="help" ref={line} className={styles.saidLine}>
+                <span className={styles.chip} data-chip="help">HELP</span>
+                <span>{t('bench.deck.help.on')}</span>
+              </p>
+            ) : null}
+          </div>
+          {(said !== null || view.help) && (
+            <span className={styles.stripEnd}>
+              {(long || more) && <button type="button" className={styles.clear} data-act="msg-more" aria-expanded={more} onClick={() => setMore(!more)}>{t(more ? 'bench.deck.msg.less' : 'bench.deck.msg.more')}</button>}
+              {said !== null && <button type="button" className={styles.clear} data-act="msg-clear" onClick={() => { setMore(false); setSaid(null); }}>{t('bench.deck.msg.clear')}</button>}
+            </span>
           )}
         </div>
-        {said !== null && <button type="button" className={styles.clear} data-act="msg-clear" onClick={() => setSaid(null)}>{t('bench.deck.msg.clear')}</button>}
       </div>
       <p hidden id={describe('view')}>{t('bench.deck.say.view')}</p>
       <p hidden id={describe('control')}>{t('bench.deck.say.control')}</p>
       <p hidden id={describe('link')}>{t('bench.deck.say.link')}</p>
+      <p hidden id={`${sayId}-knob`}>{t('bench.deck.knob.about')}</p>
 
       {meter !== null && meter.logging === true && <p className={bench.hint}>{t('bench.panel.ownLog')}</p>}
       {supply !== null && !supply.anyLive && <p className={bench.hint}>{t('bench.supply.noLive')}</p>}
-      {inst.status === 'paused' && <p className={bench.hint}>{t('bench.panel.giveHelp')}</p>}
       {errors.length > 0 && (
         <div className={bench.errors}>
           <strong>{t('bench.panel.errors')}</strong>

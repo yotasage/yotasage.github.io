@@ -19,10 +19,11 @@ export const SETTINGS_VERSION = 1;
 /** The models that always have a line in the settings panel (others get one when such an instrument is there). */
 export const KNOWN_MODELS: readonly string[] = ['HMC8012', 'HMC8042'];
 
-/** How the front of a card is drawn: the tool's own, the instrument's display, or that display in a drawing of
- * the instrument's front (step U3). */
-export type Look = 'standard' | 'screen' | 'panel';
-export const LOOKS: readonly Look[] = ['standard', 'screen', 'panel'];
+/** How the front of a card is drawn: the tool's own, or the instrument's display (step U3). A third look, the
+ * display in a drawing of the instrument's front (`panel`), was taken out in step U5, when the bench view had
+ * the whole front: settings that still say it are read as `screen`. */
+export type Look = 'standard' | 'screen';
+export const LOOKS: readonly Look[] = ['standard', 'screen'];
 
 export interface ViewSettings {
   /** Readings with SI prefixes (479.997 mV) or in base units (0.479997 V, as in the log files). */
@@ -55,7 +56,7 @@ const READ: { readonly [K in ViewName]: (v: unknown) => ViewSettings[K] | undefi
     for (const x of v) if (typeof x === 'string' && x.length > 0 && x.length < 40 && out.length < MAX_PINS && !out.includes(x)) out.push(x);
     return out;
   },
-  look: (v) => (v === 'standard' || v === 'screen' || v === 'panel' ? v : undefined),
+  look: (v) => (v === 'standard' || v === 'screen' ? v : v === 'panel' ? 'screen' : undefined),
 };
 
 const VIEW_NAMES = Object.keys(VIEW_DEFAULTS) as ViewName[];
@@ -76,12 +77,29 @@ export interface BenchSettings {
   density: Density | null;
   /** The instrument (by key) the bench view's single mode shows; '' or one that is gone: the first. */
   shown: string;
+  /** Single mode's details: open or closed by the visitor; null takes the window's width (`detailsFor`). */
+  details: boolean | null;
 }
 
 /** The density a window of this width gets until the visitor chooses one: one instrument at a time on a phone,
- * one per row on a narrow laptop, two on a wide screen. */
+ * one per row on a laptop, two on a wide screen (from 1500 px a front of two is wide enough to keep its
+ * proportions with every legend at 10.5 px or more; step U5). */
 export function densityFor(width: number): Density {
-  return width < 760 ? 'single' : width < 1180 ? 'one' : 'two';
+  return width < 760 ? 'single' : width < 1500 ? 'one' : 'two';
+}
+
+/** Single mode's details are open beside the front on a very wide window, else closed (the front is then the
+ * largest of the three densities), until the visitor opens or closes them. */
+export function detailsFor(width: number): boolean {
+  return width >= 1700;
+}
+
+export function detailsOf(s: BenchSettings, width: number): boolean {
+  return s.details !== null ? s.details : detailsFor(width);
+}
+
+export function setDetails(s: BenchSettings, details: boolean | null): BenchSettings {
+  return s.details === details ? s : { ...s, details };
 }
 
 /** The density in use, and whether it is the visitor's own choice. */
@@ -121,6 +139,7 @@ export const DEFAULT_SETTINGS: BenchSettings = {
   view: 'cards',
   density: null,
   shown: '',
+  details: null,
 };
 
 export const modelScope = (model: string): string => `m:${model}`;
@@ -186,6 +205,60 @@ export function clearView(s: BenchSettings, name: ViewName): BenchSettings {
   let out = s;
   for (const scope of Object.keys(s.levels)) if (s.levels[scope][name] !== undefined) out = setView(out, scope, name, undefined);
   return out;
+}
+
+/** One setting that one instrument has of its own. */
+export interface Override {
+  /** The instrument's key, `<model>:<serial>`. */
+  key: string;
+  model: string;
+  serial: string;
+  name: ViewName;
+  value: ViewSettings[ViewName];
+  /** The level the instrument takes the setting from once this is cleared: its model's scope, or `TOOL`. */
+  above: string;
+}
+
+const INSTRUMENT = 'i:';
+
+/**
+ * Every setting that an instrument has of its own, from the settings alone (so also for instruments that are not
+ * connected now): by instrument key, and within one instrument in the order of `VIEW_DEFAULTS`. The face a card
+ * shows (`backs`) is where the visitor left the page, not a setting, and is not here.
+ */
+export function overrides(s: BenchSettings): Override[] {
+  const out: Override[] = [];
+  const scopes: string[] = [];
+  for (const scope in s.levels) if (scope.startsWith(INSTRUMENT)) scopes.push(scope);
+  scopes.sort();
+  for (const scope of scopes) {
+    const level = s.levels[scope];
+    const key = scope.slice(INSTRUMENT.length);
+    const cut = key.indexOf(':');
+    const model = cut < 0 ? key : key.slice(0, cut);
+    const above = s.levels[modelScope(model)];
+    for (const name of VIEW_NAMES) {
+      const value = level[name];
+      if (value !== undefined) out.push({ key, model, serial: cut < 0 ? '' : key.slice(cut + 1), name, value, above: above !== undefined && above[name] !== undefined ? modelScope(model) : TOOL });
+    }
+  }
+  return out;
+}
+
+/** One instrument takes one setting from its model or the tool again. */
+export function clearOverride(s: BenchSettings, key: string, name: ViewName): BenchSettings {
+  return isSet(s, name, instrumentScope(key)) ? setView(s, instrumentScope(key), name, undefined) : s;
+}
+
+/** Every instrument takes every setting from its model or the tool again; the models' own settings stay. */
+export function clearOverrides(s: BenchSettings): BenchSettings {
+  let levels: Record<string, ViewLevel> | null = null;
+  for (const scope in s.levels) {
+    if (!scope.startsWith(INSTRUMENT)) continue;
+    if (levels === null) levels = { ...s.levels };
+    delete levels[scope];
+  }
+  return levels === null ? s : { ...s, levels };
 }
 
 /** A list of pins with one id put in at the end, or taken out. */
@@ -265,6 +338,7 @@ export function parseSettings(text: string | null | undefined): BenchSettings {
     view: o.view === 'bench' ? 'bench' : 'cards',
     density: o.density === 'two' || o.density === 'one' || o.density === 'single' ? o.density : null,
     shown: typeof o.shown === 'string' && o.shown.length < 120 ? o.shown : '',
+    details: typeof o.details === 'boolean' ? o.details : null,
   };
 }
 

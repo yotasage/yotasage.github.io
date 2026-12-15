@@ -6,10 +6,10 @@ import styles from '../../styles/BenchLooks.module.css';
 type Update = (change: (s: BenchSettings) => BenchSettings) => void;
 
 export const lookWord = (look: Look, t: TFunc): string => t(`bench.look.${look}`);
-const asLook = (v: string): Look | undefined => (v === 'standard' || v === 'screen' || v === 'panel' ? v : undefined);
+const asLook = (v: string): Look | undefined => (v === 'standard' || v === 'screen' ? v : undefined);
 
 /**
- * The tool's look as three buttons side by side (the quick switch of the Instruments bar): one press and every
+ * The tool's look as two buttons side by side (the quick switch of the Instruments bar): one press and every
  * card that has no look of its own changes. Cards that do have one (their own, or their model's) are counted, with
  * one button that makes them take the tool's again.
  */
@@ -34,7 +34,7 @@ export function LookSwitch({ settings, update, t }: { settings: BenchSettings; u
   );
 }
 
-/** The look at one level under the tool's (a model, an instrument): one of the three, or as the level above. */
+/** The look at one level under the tool's (a model, an instrument): one of the two, or as the level above. */
 export function LookSelect({ settings, update, scope, chain, className, levelName, t }: {
   settings: BenchSettings;
   update: Update;

@@ -1205,6 +1205,81 @@
   font-weight: 600;
 }
 
+/* The settings panel's "Instruments that differ": one line per setting an instrument has of its own. */
+.differ {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ds-border);
+}
+
+.differHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  min-height: 30px;
+}
+
+.differTitle {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.differTitle:focus {
+  outline: none;
+}
+
+.differList {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+}
+
+.differList li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-width: 0;
+}
+
+.differList li + li {
+  padding-top: 4px;
+  border-top: 1px solid var(--ds-border);
+}
+
+.differWho,
+.differWhat {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.differList b {
+  font-weight: 600;
+}
+
+.differList button {
+  justify-self: end;
+}
+
+@media (max-width: 559px) {
+  .differList {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .differWho {
+    grid-column: 1 / -1;
+  }
+}
+
 .check {
   display: inline-flex;
   align-items: center;
@@ -1232,4 +1307,130 @@
     height: 34px;
   }
 
+}
+
+/* Step U5: a phone gets to the first reading sooner. The Instruments bar's buttons open on "Manage", the session
+   bar's two lines of advice on "About long runs", and a thin strip at the window's bottom holds the time and
+   Stop all while a log runs. Wider windows show everything as before. */
+.manage,
+.tipsToggle,
+.logStrip {
+  display: none;
+}
+
+.sessionMore {
+  display: contents;
+}
+
+.fileNote {
+  color: var(--ds-ink-2);
+}
+
+.files:focus {
+  outline: none;
+}
+
+.files:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 759px) {
+  .manage,
+  .tipsToggle {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 6px;
+    min-height: 44px;
+    padding: 4px 14px;
+    border: 1px solid var(--ds-border-strong);
+    border-radius: var(--ds-radius-ctrl);
+    background: var(--ds-surface);
+    color: var(--ds-ink);
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .manage {
+    margin-left: auto;
+  }
+
+  .manage::after,
+  .tipsToggle::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1.6px 1.6px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .manage[aria-expanded='true']::after,
+  .tipsToggle[aria-expanded='true']::after {
+    transform: translateY(1px) rotate(-135deg);
+  }
+
+  .manage:focus-visible,
+  .tipsToggle:focus-visible {
+    outline: 2px solid var(--ds-accent);
+    outline-offset: 2px;
+  }
+
+  .connectRow .actions[data-closed] > :not([data-keep]),
+  .simNote[data-closed],
+  .sessionMore[data-closed] {
+    display: none;
+  }
+
+  /* The session's size is with the note and the advice on a phone: the files list has each file's. */
+  .session:has(.sessionMore[data-closed]) .sessionFacts {
+    display: none;
+  }
+
+  .sessionMore {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .connectRow .actions[data-closed]:not(:has([data-keep])) {
+    display: none;
+  }
+
+  .logStrip {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    margin: 0 -10px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--ds-good);
+    background: var(--ds-surface-solid);
+    box-shadow: 0 -6px 16px color-mix(in srgb, #000 14%, transparent);
+  }
+
+  .logStripState {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    font-weight: 650;
+  }
+
+  .logStripState .mark {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--ds-good);
+  }
+
+  .logStrip .btnStop {
+    min-height: 44px;
+  }
 }

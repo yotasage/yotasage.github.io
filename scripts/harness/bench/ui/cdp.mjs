@@ -68,7 +68,7 @@ export class Page {
   /** Evaluates an expression (awaits a promise) and returns its JSON value. */
   async eval(expression) {
     const r = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw new Error(`eval: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
+    if (r.exceptionDetails) throw new Error(`eval: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}\n    in: ${expression.slice(0, 200)}`);
     return r.result.value;
   }
 

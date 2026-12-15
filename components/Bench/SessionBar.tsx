@@ -7,6 +7,8 @@ import { fmtBytes, fmtDuration, type LiveBus, LiveWriter } from './live';
 
 interface Props {
   logging: boolean;
+  /** A data file of this session exists: only then is "Written this session" a statement about logs. */
+  hasRun: boolean;
   /** Unix ms since when logging has gone on (`Snapshot.logSince`); 0 when nothing is logged. */
   since: number;
   /** The run was started with "Start all": instruments that connect join it. */
@@ -31,7 +33,7 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
  * apart from it at the row's end, Stop all (D25; it asks first once a run is long), a note for the events file, and
  * the advice for long runs (D51), shown before a run too so that nothing moves when one starts.
  */
-function SessionBar({ logging, since, runAll, eventsBytes, canStart, hiddenMs, guard, bus, client, run }: Props) {
+function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hiddenMs, guard, bus, client, run }: Props) {
   const { t } = useI18n();
   const root = useRef<HTMLElement | null>(null);
   const writer = useRef<LiveWriter | null>(null);
@@ -40,6 +42,7 @@ function SessionBar({ logging, since, runAll, eventsBytes, canStart, hiddenMs, g
   const [note, setNote] = useState('');
   const [noted, setNoted] = useState(false);
   const noteId = useId();
+  const [tips, setTips] = useState(false);
 
   paint.current = () => {
     const w = writer.current as LiveWriter;
@@ -69,9 +72,11 @@ function SessionBar({ logging, since, runAll, eventsBytes, canStart, hiddenMs, g
           <span className={styles.mark} aria-hidden="true" />
           {logging && since > 0 ? <>{t('bench.session.elapsed')} <b className={styles.elapsed} data-live="elapsed" /></> : logging ? t('bench.log.on') : t('bench.session.idle')}
         </p>
-        <span className={styles.sessionFacts}>
-          {t('bench.session.total')} <b className={styles.mono} data-live="total" />
-        </span>
+        {(logging || hasRun) && (
+          <span className={styles.sessionFacts}>
+            {t('bench.session.total')} <b className={styles.mono} data-live="total" />
+          </span>
+        )}
         <span className={styles.sessionButtons}>
           <button type="button" className={styles.btnPrimary} disabled={!canStart} onClick={() => run(() => client.startLog())}>{t('bench.session.startAll')}</button>
           <Confirm
@@ -89,6 +94,8 @@ function SessionBar({ logging, since, runAll, eventsBytes, canStart, hiddenMs, g
           </Confirm>
         </span>
       </div>
+      <button type="button" className={styles.tipsToggle} data-act="session-tips" aria-expanded={tips} aria-controls="bench-session-more" onClick={() => setTips(!tips)}>{t('bench.session.tips')}</button>
+      <div className={styles.sessionMore} id="bench-session-more" data-closed={tips ? undefined : ''}>
       <form className={styles.noteForm} onSubmit={addNote}>
         <div className={styles.noteLabel}>
           <span className={styles.noteHead}>
@@ -103,8 +110,50 @@ function SessionBar({ logging, since, runAll, eventsBytes, canStart, hiddenMs, g
         {logging && runAll ? <p className={styles.tip} data-testid="bench-joins">{t('bench.session.joins')}</p> : <p className={styles.tip}>{t('bench.session.joinsIdle')}</p>}
         <p className={styles.tip}>{t('bench.session.longRun')}</p>
       </div>
+      </div>
       {hiddenMs > 0 && <p className={styles.warn} role="status" data-testid="bench-was-hidden">{t('bench.session.wasHidden', { time: fmtDuration(hiddenMs) })}</p>}
     </section>
+  );
+}
+
+/**
+ * A phone's thin strip at the bottom of the window while a log runs (step U5): the time and Stop all, which asks
+ * first once the run is long, as everywhere. Wider windows do not show it (the session bar is in reach there).
+ * While it is there, what is scrolled to or focused stops above it.
+ */
+export function LogStrip({ since, guard, bus, client, run }: Pick<Props, 'since' | 'guard' | 'bus' | 'client' | 'run'>) {
+  const { t } = useI18n();
+  const time = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    let last = '';
+    const paint = (): void => {
+      const text = fmtDuration(Date.now() - since);
+      if (text !== last && time.current !== null) time.current.textContent = last = text;
+    };
+    paint();
+    return bus.listen(paint);
+  }, [bus, since]);
+  useEffect(() => {
+    const narrow = window.matchMedia('(max-width: 759px)');
+    const root = document.documentElement;
+    const set = (): void => { root.style.scrollPaddingBottom = narrow.matches ? '72px' : ''; };
+    set();
+    narrow.addEventListener('change', set);
+    return () => {
+      narrow.removeEventListener('change', set);
+      root.style.scrollPaddingBottom = '';
+    };
+  }, []);
+  return (
+    <div className={styles.logStrip} role="group" aria-label={t('bench.session.title')} data-testid="bench-log-strip">
+      <span className={styles.logStripState}>
+        <span className={styles.mark} aria-hidden="true" />
+        {t('bench.session.strip')} <b className={styles.mono} ref={time} />
+      </span>
+      <Confirm label={t('bench.session.stopAll')} className={styles.btnStop} act="strip-stop" guard={guard} question={(d) => t('bench.guard.stop', { time: d })} yes={t('bench.guard.yesStop')} no={t('bench.guard.no')} onYes={() => run(() => client.stopLog())}>
+        <span className={styles.stopMark} aria-hidden="true" />
+      </Confirm>
+    </div>
   );
 }
 

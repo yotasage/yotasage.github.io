@@ -15,7 +15,7 @@ import FilesList from './FilesList';
 import InstrumentPanel from './InstrumentPanel';
 import { LookSwitch, ViewSwitch } from './LookPicker';
 import { fmtDuration, LiveBus } from './live';
-import SessionBar from './SessionBar';
+import SessionBar, { LogStrip } from './SessionBar';
 import SettingsPanel from './SettingsPanel';
 
 /** The page's own locks (D38): one for the tool's life (a second tab waits: two workers must not share the ports),
@@ -231,6 +231,7 @@ export default function BenchTool() {
     );
   };
 
+  const [manageOpen, setManageOpen] = useState(false);
   const noSerial = support !== null && !support.serial;
   const ready = client !== null && snap !== null && snap.boot === 'ready';
   // Meters before supplies, each by serial: the order stays the same whatever connects first.
@@ -276,8 +277,11 @@ export default function BenchTool() {
       <section className={styles.connect} aria-label={t('bench.connect.title')} data-testid="bench-connect">
         <div className={styles.connectRow}>
           <h2 className={styles.h2}>{t('bench.connect.title')}</h2>
-          <div className={styles.actions}>
-            <button type="button" className={noSerial ? styles.btn : styles.btnPrimary} disabled={!ready || support === null || noSerial} onClick={addInstrument} title={t('bench.connect.addHelp')}>
+          {/* A phone shows the bar's buttons on "Manage" (step U5), so the first reading is near the top; with
+              nothing connected, Add instrument stays in sight. */}
+          <button type="button" className={styles.manage} data-act="manage" aria-expanded={manageOpen} aria-controls="bench-manage" onClick={() => setManageOpen((o) => !o)}>{t('bench.connect.manage')}</button>
+          <div className={styles.actions} id="bench-manage" data-closed={manageOpen ? undefined : ''}>
+            <button type="button" data-keep={instruments.length === 0 ? '' : undefined} className={noSerial ? styles.btn : styles.btnPrimary} disabled={!ready || support === null || noSerial} onClick={addInstrument} title={t('bench.connect.addHelp')}>
               {t('bench.connect.add')}
             </button>
             <button type="button" className={styles.btn} disabled={!ready || support === null || noSerial} onClick={() => client !== null && run(() => client.connect())}>
@@ -320,8 +324,8 @@ export default function BenchTool() {
             </span>
           </div>
         </div>
-        {settingsOpen && <SettingsPanel settings={settings} update={update} models={instruments.map((i) => i.model)} onClose={() => setSettingsOpen(false)} />}
-        {snap !== null && snap.simulated && <p className={styles.simNote}><span className={styles.simBadge}>{t('bench.sim.badge')}</span> {t('bench.connect.simNote')}</p>}
+        {settingsOpen && <SettingsPanel settings={settings} update={update} models={instruments.map((i) => i.model)} connected={instruments.filter((i) => STARTABLE.has(i.status)).map((i) => i.key)} onClose={() => setSettingsOpen(false)} />}
+        {snap !== null && snap.simulated && <p className={styles.simNote} data-closed={manageOpen ? undefined : ''}><span className={styles.simBadge}>{t('bench.sim.badge')}</span> {t('bench.connect.simNote')}</p>}
         {ready && instruments.length === 0 && !deck && <p className={styles.hint}>{t('bench.connect.empty')}</p>}
         {ports.length > 0 && (
           <ul className={styles.ports} aria-label={t('bench.connect.ports')}>
@@ -336,7 +340,7 @@ export default function BenchTool() {
       </section>
 
       {client !== null && ready && (
-        <SessionBar logging={logging} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} />
+        <SessionBar logging={logging} hasRun={snap !== null && snap.files.some((f) => f.current && f.kind === 'data')} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} />
       )}
 
       {client !== null && ready && deck && (
@@ -360,7 +364,8 @@ export default function BenchTool() {
         </div>
       )}
 
-      {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} bus={bus} client={client} run={run} />}
+      {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} />}
+      {client !== null && ready && logging && since > 0 && <LogStrip since={since} guard={guard} bus={bus} client={client} run={run} />}
     </main>
   );
 }

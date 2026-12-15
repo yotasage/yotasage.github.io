@@ -8,6 +8,8 @@ import { fmtBytes, fmtCount, type LiveBus, LiveWriter } from './live';
 
 interface Props {
   files: readonly FileView[];
+  /** Something is being logged now: the session's events file is then "being written", else "open". */
+  logging: boolean;
   bus: LiveBus;
   client: BenchClient;
   run: (action: () => Promise<unknown>) => void;
@@ -20,7 +22,7 @@ const fileKey = (f: FileView): string => `${f.session}/${f.id}`;
  * This session's files and those found on load. Download only once the journal released the file (D49: `ready`, or
  * `interrupted` for what a dead session left); until then "finishing the file…". Delete asks first, in the row.
  */
-function FilesList({ files, bus, client, run }: Props) {
+function FilesList({ files, logging, bus, client, run }: Props) {
   const { t } = useI18n();
   const root = useRef<HTMLElement | null>(null);
   const writer = useRef<LiveWriter | null>(null);
@@ -57,6 +59,8 @@ function FilesList({ files, bus, client, run }: Props) {
     const k = fileKey(f);
     const moving = f.state === 'writing' && f.kind === 'data' && f.current;
     const free = f.state === 'ready' || f.state === 'interrupted';
+    // An events file is open from the page's start; while nothing logs it is not "being written".
+    const idle = f.kind === 'events' && f.state === 'writing' && f.current && !logging;
     return (
       <li key={k} className={styles.file} data-state={f.state}>
         <span className={styles.fileName}>{f.name}</span>
@@ -65,7 +69,8 @@ function FilesList({ files, bus, client, run }: Props) {
           {' · '}
           {moving ? <span data-live={k} /> : `${fmtBytes(f.size)} · ${t('bench.files.rows', { n: fmtCount(f.rows) })}`}
           {' · '}
-          <span className={styles.fileState}>{t(`bench.files.${f.state}`)}</span>
+          <span className={styles.fileState}>{t(idle ? 'bench.files.open' : `bench.files.${f.state}`)}</span>
+          {idle && <span className={styles.fileNote}> · {t('bench.files.openHelp')}</span>}
           {f.error !== null && <span className={styles.trip}> {f.error}</span>}
         </span>
         <span className={styles.fileActions} onKeyDown={(e) => { if (e.key === 'Escape' && confirm === k) setConfirm(null); }}>
@@ -91,7 +96,7 @@ function FilesList({ files, bus, client, run }: Props) {
   const current = files.filter((f) => f.current);
   const found = files.filter((f) => !f.current);
   return (
-    <section className={styles.files} ref={root} aria-label={t('bench.files.title')} data-testid="bench-files">
+    <section className={styles.files} id="bench-files" tabIndex={-1} ref={root} aria-label={t('bench.files.title')} data-testid="bench-files">
       <h2 className={styles.h2}>{t('bench.files.title')}</h2>
       <p className={styles.hint}>
         {t('bench.files.hint')} <a href="/inl-dnl/main" target="_blank" rel="noopener">{t('bench.files.inl')}</a> {t('bench.files.hintAnd')}{' '}

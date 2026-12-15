@@ -31,7 +31,7 @@ const PIN_PATH = 'M10.2 1.6 14.4 5.8 13 6.4 10.6 8.8 10.9 12 9.8 13.1 6.4 9.7 2.
 const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** The front of a card, by the card's look (the view setting `look`): `StandardFront` below, or `ScreenFront`
- * for the Screen and Front panel looks. The file line and the pins under a face are the card's own (`FrontFoot`).
+ * for the Screen look. The file line and the pins under a face are the card's own (`FrontFoot`).
  * Whatever a face renders as `data-live` elements named in `paint` is kept up to date. */
 export interface FrontFaceProps {
   inst: InstrumentView;
@@ -282,7 +282,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
           {look === 'standard' ? (
             <StandardFront inst={inst} units={units} reading={reading} pins={pins} ctx={c} onUnpin={pinToggle} />
           ) : (
-            <ScreenFront inst={inst} units={units} reading={reading} pins={pins} ctx={c} onUnpin={pinToggle} bezel={look === 'panel'} />
+            <ScreenFront inst={inst} units={units} reading={reading} pins={pins} ctx={c} onUnpin={pinToggle} />
           )}
           <FrontFoot inst={inst} units={units} reading={reading} pins={pins} ctx={c} onUnpin={pinToggle} />
         </div>

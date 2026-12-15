@@ -1,5 +1,6 @@
 // Instrument control: the browser checks of step U2 (a card's two faces, the trouble mark, pins, units, the stop
-// question's setting). Called by check.mjs, on its page; see README.md for what each check asserts.
+// question's setting) and of step U5's "Instruments that differ" in the settings panel (o1-o3, `differChecks`,
+// run by `viewChecks` after v9). Called by check.mjs, on its page; see README.md for what each check asserts.
 
 import { sleep, until } from './cdp.mjs';
 
@@ -239,6 +240,8 @@ export async function viewChecks(page, check, boot) {
     `supply 1 by default: ${say(u0)}; tool in base units: ${say(u1)}; HMC8042 with prefixes: ${say(u2)}; this supply in base units: ${say(u3)} (its choice offered "${inherits.split(' | ')[0]}"); "As HMC8042": ${say(u4)}; the model as the tool: ${say(u5)}; the tool with prefixes again: ${say(u6)}. `
       + `A meter on its 40 V range reads volts either way (${u0.m}), as the meter itself, and went on reading with the settings open; the panel says the log files stay in base units; stored under one key, version 1`);
 
+  await differChecks(page, check, boot);
+
   // ---- v10: storage that cannot be read ------------------------------------------------------------------------------
   const good = stored;
   await page.eval(`localStorage.setItem('bench.settings', '{"v":99,"tool":{"units":"base"}} not json'); 1`);
@@ -261,6 +264,117 @@ export async function viewChecks(page, check, boot) {
   const again = await page.eval(`({ faces: ${FACES}.join(), pins: [${pinsOf(0)}, ${pinsOf(1)}, ${pinsOf(2)}, ${pinsOf(3)}].join(' / '), files: document.querySelectorAll('[data-testid="bench-files"] li').length })`);
   check('v10 unreadable settings fall back to the defaults', bad.faces === 'front,front,front,front' && bad.pins === '' && bad.i1 === '10.7 mA' && again.pins === 'rows,rate / rows,rate / rows,rate / rows,rate',
     `with text that is no JSON under the key the page opens as new (${bad.faces}, nothing pinned, ${bad.i1}) and reports no error (a4); with the stored settings put back: ${again.pins} (the files the reloads left were removed for the checks that follow; ${again.files} listed now)`);
+}
+
+const DIFFER = `${SETTINGS}.querySelector('[data-set="differ"]')`;
+/** The lines of "Instruments that differ", and what is around them. */
+const READ_DIFFER = `(() => {
+  const d = ${DIFFER};
+  const text = (e) => e.innerText.replace(/\\s+/g, ' ').trim();
+  const a = document.activeElement;
+  return { count: Number(d.dataset.count), none: d.querySelector('[data-differ="none"]') !== null, reset: d.querySelector('[data-act="differ-reset"]') !== null,
+    lines: [...d.querySelectorAll('li')].map((li) => ({ key: li.dataset.key, name: li.dataset.differ, away: li.hasAttribute('data-away'), text: text(li), button: li.querySelector('button').textContent.trim(),
+      label: li.querySelector('button').getAttribute('aria-label'), h: Math.round(li.querySelector('button').getBoundingClientRect().height) })),
+    ask: d.querySelector('[role="group"]') !== null ? text(d.querySelector('[role="group"]')) : '', focus: a === null ? '' : (a.dataset.act || a.id || a.tagName) + ':' + a.textContent.trim(),
+    wide: document.documentElement.scrollWidth - window.innerWidth, over: d.scrollWidth - d.clientWidth };
+})()`;
+
+/**
+ * Step U5, "Instruments that differ" (o1-o3). On a page with four connected instruments in English, the settings
+ * panel open or not, no instrument with a setting of its own; leaves it so, with the panel open.
+ */
+export async function differChecks(page, check, boot) {
+  const read = () => page.eval(READ_DIFFER);
+  const card = (i) => page.eval(`(() => { const p = ${PANELS}[${i}]; return p.dataset.units + ' ' + p.dataset.look + ' ' + ${pinsOf(i)}; })()`);
+  const keys = await page.eval(`${PANELS}.map((p) => p.getAttribute('aria-label').replace(' ', ':'))`);
+  const [w, h] = await page.eval(`[window.innerWidth, window.innerHeight]`);
+  await openSettings(page);
+  const d0 = await read();
+  const before = [await card(1), await card(2)];
+  // Meter 2: base units and the Screen look of its own; supply 1: one more pin; each from the back of its card.
+  await page.click(act(1, 'flip'));
+  await sleep(250);
+  await choose(page, `${back(1)}.querySelector('[data-own="units"] select')`, 'base');
+  await choose(page, `${back(1)}.querySelector('[data-own="look"] select')`, 'screen');
+  await page.click(act(1, 'flip'));
+  await page.click(act(2, 'flip'));
+  await sleep(250);
+  await page.click(pin(2, 'latency'));
+  await sleep(250);
+  await page.click(act(2, 'flip'));
+  await sleep(300);
+  const d1 = await read();
+  const set = [await card(1), await card(2)];
+  // An instrument that is not here, known from the settings alone; then a reload.
+  await page.eval(`(() => { const s = JSON.parse(localStorage.getItem('bench.settings')); s.levels['i:HMC8012:AWAY01'] = { units: 'base' }; localStorage.setItem('bench.settings', JSON.stringify(s)); })()`);
+  await page.send('Page.reload', {});
+  await sleep(500);
+  await boot(page);
+  await openSettings(page);
+  const d2 = await read();
+  await page.size(390, 844, true);
+  await sleep(400);
+  const narrow = await read();
+  await page.size(w, h);
+  await sleep(300);
+  const line = (d, key, name) => d.lines.find((l) => l.key === key && l.name === name) || { text: 'no line', button: '', away: null, h: 0, label: '' };
+  const m2 = keys[1].replace(':', ' ');
+  const s1 = keys[2].replace(':', ' ');
+  const own = d1.lines.map((l) => `${l.key} ${l.name}`).join();
+  const gone = line(d2, 'HMC8012:AWAY01', 'units');
+  const here = d2.lines.filter((l) => l.key !== 'HMC8012:AWAY01');
+  check('o1 the settings list every instrument\'s own settings, also after a reload and for one that is away',
+    d0.count === 0 && d0.none && !d0.reset && d0.lines.length === 0 && d1.count === 3 && own === `${keys[1]} units,${keys[1]} look,${keys[2]} pins` && !d1.none && d1.reset
+      && line(d1, keys[1], 'units').text === `${m2} Units: base units As the tool` && line(d1, keys[1], 'look').text === `${m2} Look: Screen As the tool`
+      && line(d1, keys[2], 'pins').text === `${s1} Pins: Rows, Readings a second, Last poll As HMC8042` && line(d1, keys[2], 'pins').label === `As HMC8042: Pins on ${s1}`
+      && d1.lines.every((l) => !l.away) && d2.count === 4 && gone.away === true && gone.text === 'HMC8012 AWAY01 (not connected) Units: base units As the tool'
+      && here.map((l) => `${l.key} ${l.name}`).join() === own && here.every((l) => !l.away) && set[0] !== before[0] && /^base screen /.test(set[0]) && / rows,rate,latency$/.test(set[1])
+      && narrow.wide <= 0 && narrow.over <= 0 && narrow.lines.length === 4 && narrow.lines.every((l) => l.h >= 40),
+    `none at first ("${d0.none ? 'a line says so' : 'no line'}", no Reset all); after meter 2's units and look and supply 1's pin on their cards' backs: ${d1.lines.map((l) => `"${l.text}"`).join(', ')}; the cards: ${set.join(' / ')}; `
+      + `with one more instrument in the stored settings and a reload: ${d2.count} lines, among them "${gone.text}", the connected ones without that note; at 390 px no sideways scroll (${narrow.wide} px), buttons ${narrow.lines.map((l) => l.h).join(', ')} px high`);
+
+  // ---- o2: one line's button clears that setting, the card follows, the focus stays in the list -------------------
+  await page.click(`[...${DIFFER}.querySelectorAll('li')].find((li) => li.dataset.key === ${JSON.stringify(keys[2])}).querySelector('button')`);
+  await sleep(300);
+  const d3 = await read();
+  const cleared = await card(2);
+  const levels3 = await page.eval(`Object.keys(JSON.parse(localStorage.getItem('bench.settings')).levels).sort().join()`);
+  // By keyboard: Enter on the button of meter 2's look.
+  await page.eval(`[...${DIFFER}.querySelectorAll('li')].find((li) => li.dataset.key === ${JSON.stringify(keys[1])} && li.dataset.differ === 'look').querySelector('button').focus()`);
+  await page.key('Enter', 'Enter', 13);
+  await sleep(300);
+  const d4 = await read();
+  const cleared2 = await card(1);
+  check('o2 "As …" on a line clears that one setting and the card follows at once',
+    d3.count === 3 && d3.lines.every((l) => l.key !== keys[2]) && cleared === before[1] && !levels3.includes(`i:${keys[2]}`) && /^differ-clear:/.test(d3.focus)
+      && d4.count === 2 && d4.lines.map((l) => l.name).join() === 'units,units' && /^base standard /.test(cleared2) && /^differ-clear:/.test(d4.focus),
+    `"As HMC8042" on supply 1's pins: ${d3.count} lines left, its card ${cleared} (as before: ${before[1]}), its level gone from the stored settings (${levels3}), the focus on a line that is left (${d3.focus}); `
+      + `Enter there (meter 2's look): ${d4.count} lines (${d4.lines.map((l) => `${l.key} ${l.name}`).join(', ')}), its card ${cleared2}`);
+
+  // ---- o3: Reset all asks, names the count, Escape keeps, yes clears ---------------------------------------------
+  const reset = `${DIFFER}.querySelector('[data-act="differ-reset"]')`;
+  await page.click(reset);
+  await sleep(250);
+  const a1 = await read();
+  await page.key('Escape', 'Escape', 27);
+  await sleep(250);
+  const a2 = await read();
+  const open2 = await page.eval(`${SETTINGS} !== null`);
+  await page.click(reset);
+  await sleep(250);
+  const yes = await page.eval(`${DIFFER}.querySelector('[data-act="differ-reset-yes"]').textContent.trim()`);
+  await page.click(`${DIFFER}.querySelector('[data-act="differ-reset-yes"]')`);
+  await sleep(300);
+  const a3 = await read();
+  const after = [await card(1), await card(2)];
+  const end = await page.eval(`JSON.parse(localStorage.getItem('bench.settings'))`);
+  const scopes = Object.keys(end.levels).sort().join();
+  check('o3 Reset all asks first, names how many, and clears every instrument\'s own settings',
+    /^Clear all 2 own settings of the instruments listed\? This cannot be undone\. Clear 2 Keep them$/.test(a1.ask) && a1.focus === 'differ-reset-no:Keep them' && a1.count === 2
+      && open2 && a2.ask === '' && a2.count === 2 && a2.focus === 'differ-reset:Reset all' && yes === 'Clear 2'
+      && a3.count === 0 && a3.none && !a3.reset && a3.focus.startsWith('bench-differ-title') && after[0] === before[0] && after[1] === before[1] && scopes === 'm:HMC8012,m:HMC8042',
+    `the question: "${a1.ask}", focus on "${a1.focus.split(':')[1]}"; Escape keeps both and the panel open, focus back on "${a2.focus.split(':')[1]}"; "${yes}": ${a3.count} left ("${a3.none ? 'a line says none differs' : 'no line'}"), `
+      + `the cards as before (${after.join(' / ')}), the models' settings kept (${scopes})`);
 }
 
 /**

@@ -1,7 +1,7 @@
-/* Instrument control: the Screen and Front panel looks of a card (step U3), and the controls that choose a look.
+/* Instrument control: the Screen look of a card (step U3), and the controls that choose a look.
    The screen is a picture of a display: its colours are fixed and the same in every site theme (dark surface,
-   amber readings, white and grey labels). The drawing around it is flat, on the site's tokens. Sizes follow the
-   card's own width (the panel is the size container: cqw). */
+   amber readings, white and grey labels). Sizes follow the card's own width (the panel is the size container:
+   cqw). */
 
 .screen {
   --scr-bg: #0d1117;
@@ -245,49 +245,62 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  font-size: calc(var(--u) * 1.5);
+  font-size: max(11px, calc(var(--u) * 1.5));
   line-height: 1.25;
 }
 
 [data-deck] .ann {
   gap: 0 0.6em;
-  padding: 0.45em 0.8em;
-  font-size: 0.86em;
+  padding: 0.45em 0.7em;
+  font-size: max(10.5px, 0.86em);
   letter-spacing: 0;
 }
 
+/* Given back, the display says "Local" as the instrument's does, and that is all it says. */
+[data-deck][data-local] .ann li[data-ann='link'] {
+  padding: 0 0.45em;
+  border-radius: 0.25em;
+  background: var(--scr-warn);
+  color: #1a1205;
+}
+
+/* The reading is the display: as large as its width holds (a sign, seven digits and a two-letter unit). */
 [data-deck] .main {
   flex: 1 1 auto;
-  justify-content: center;
-  gap: 0.15em;
-  padding: 0.35em 0.8em 0.45em;
+  justify-content: space-evenly;
+  gap: 0;
+  padding: 0.2em 0.7em 0.3em;
+}
+
+[data-deck] .main .line {
+  font-size: 1.12em;
 }
 
 [data-deck] .reading {
-  font-size: calc(var(--u) * 4);
+  font-size: calc(var(--u) * 4.25);
 }
 
 [data-deck] .ch {
   flex: 1 1 auto;
   justify-content: center;
   gap: 0;
-  padding: 0.3em 0.8em 0.35em;
+  padding: 0.3em 0.7em 0.35em;
 }
 
 [data-deck] .chHead {
   gap: 0.6em;
   min-height: 0;
-  font-size: 0.94em;
+  font-size: max(10.5px, 0.94em);
 }
 
 [data-deck] .badge {
   padding: 0 0.4em;
-  font-size: 0.88em;
+  font-size: max(10.5px, 0.88em);
   line-height: 1.3;
 }
 
 [data-deck] .pair {
-  font-size: calc(var(--u) * 2.8);
+  font-size: calc(var(--u) * 2.9);
 }
 
 [data-deck] .pair .value {
@@ -295,109 +308,34 @@
   text-align: center;
 }
 
-/* A front that is not read says why across its display (a plate): the age's own plate would say it twice. */
-[data-deck][data-off] .screen .age {
+/* A front that is lost or disconnected says why across its display (a plate): the age's own plate would say it
+   twice. */
+[data-deck][data-off]:not([data-local]) .screen .age {
   visibility: hidden;
 }
 
 [data-deck] .line[data-end] {
-  padding: 0.2em 0.8em 0.3em;
+  padding: 0.2em 0.7em 0.3em;
 }
 
-/* The Front panel look: the screen in a flat drawing of the instrument's front. The lights are drawn, not
-   controls: no pointer, no focus, no press. */
-.bezel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding: 9px 10px 10px;
-  border: 1px solid var(--ds-border-strong);
-  border-radius: 10px;
-  background: var(--ds-well);
+/* A flowing front (under 680 px of its own width): the display is as wide as the front less its soft keys. */
+@container (max-width: 679px) {
+  [data-deck] .reading {
+    font-size: calc(11.3cqw - 11px);
+  }
+
+  [data-deck] .pair {
+    font-size: calc(8.3cqw - 9px);
+  }
 }
 
-.bezelTop,
-.keys {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0.02em;
-  color: var(--ds-ink-3);
-  cursor: default;
-  user-select: none;
-}
-
-.bezelTop {
-  justify-content: space-between;
-}
-
-.bezelName {
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
-  color: var(--ds-ink-2);
-}
-
-/* A light with its name: hollow while off, filled while on. */
-.led {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.led::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  box-sizing: border-box;
-  border: 1.5px solid var(--ds-ink-3);
-  border-radius: 50%;
-}
-
-.led[data-lit] {
-  color: var(--ds-ink);
-}
-
-.led[data-lit]::before {
-  border-color: var(--ds-warn);
-  background: var(--ds-warn);
-}
-
-.led[data-lit][data-live-out]::before,
-.bezelTop .led[data-lit]::before {
-  border-color: var(--ds-good);
-  background: var(--ds-good);
-}
-
-/* A name that is lit: the function in use, CV or CC. */
-.key {
-  padding: 1px 5px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-}
-
-.key[data-lit] {
-  border-color: var(--ds-accent);
-  background: var(--ds-accent-soft);
-  color: var(--ds-ink);
-}
-
-.keys {
-  gap: 3px 4px;
-}
-
-.keyGroup {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px 6px;
-  margin-right: 12px;
-}
-
-.keyName {
-  color: var(--ds-ink-2);
+/* A phone: the reading stands high in the display, so it is early on the page. */
+@container (max-width: 539px) {
+  [data-deck] .main {
+    justify-content: flex-start;
+    gap: 0.3em;
+    padding-top: 0.35em;
+  }
 }
 
 .sr {
@@ -409,7 +347,7 @@
   white-space: nowrap;
 }
 
-/* The quick switch of the Instruments bar: three buttons as one control, the pressed one filled. */
+/* The quick switch of the Instruments bar: two buttons as one control, the pressed one filled. */
 .switchWrap {
   display: inline-flex;
   flex-wrap: wrap;
