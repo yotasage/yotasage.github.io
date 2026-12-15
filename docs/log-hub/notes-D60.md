@@ -158,6 +158,18 @@ over 90 s since the last reading. Page sockets open for 2 h 19 min, every Ping a
 - The phone’s old tab (Chrome on Android) woke at 13:05 and 13:17 when its screen was opened, sent its results and
   stopped again.
 
+## Second day, reading at 20:06 (2026-12-15, local time)
+
+24 h 20 min into the run: Edge 1,449 POSTs, Firefox 1,460, Chrome 1,449, none failed and no gap over 90 s. Page
+sockets open for 3.4 to 3.9 hours. Four single losses since 16:02 (Edge 16:10 and 16:30, Firefox 16:14, Chrome
+16:45), each with no close frame and a new socket within seconds. Automatic sends every 30 minutes from every tab.
+
+- **A secrets scanner tried the Funnel address** at 17:04 to 17:53: 272 requests for `/.git/config`, `/.env` in
+  about forty spellings and folders, and the like, all answered 404 (the kit serves a fixed list of files). Three other
+  unknown visitors loaded the page once each (one through the Cloudflare name, from the United States). The kit logs
+  a 404 without the sender’s address; the Log hub’s receiver should log it, and should serve nothing but its own
+  fixed paths, as the kit does.
+
 ## Not tested
 
 - Safari and an iPhone (planned for late December 2026).
