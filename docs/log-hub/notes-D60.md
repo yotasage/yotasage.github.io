@@ -170,6 +170,12 @@ sockets open for 3.4 to 3.9 hours. Four single losses since 16:02 (Edge 16:10 an
   a 404 without the sender’s address; the Log hub’s receiver should log it, and should serve nothing but its own
   fixed paths, as the kit does.
 
+## Second day, reading at 00:11 (2026-12-16, local time)
+
+28 h 25 min into the run: Edge 1,692 POSTs, Firefox 1,705, Chrome 1,692, none failed and no gap over 90 s. The quietest
+four hours yet: one lost socket (Chrome at 00:03, after 7 h 19 min open, no close frame, replaced at once); Edge’s
+and Firefox’s page sockets have been open for 7.7 and 8.0 hours. No unknown visitors.
+
 ## Not tested
 
 - Safari and an iPhone (planned for late December 2026).
