@@ -1574,8 +1574,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Step X5: the way to the diagnostics view from an instrument's warnings. */
+.warnFoot {
+  display: flex;
+  justify-content: flex-end;
+}
+
 @media (max-width: 759px) {
-  .warnHead .btnSmall {
+  .warnHead .btnSmall,
+  .warnFoot .btnSmall {
     min-height: 44px;
   }
 }

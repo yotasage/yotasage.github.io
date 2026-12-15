@@ -6,6 +6,7 @@
 import { sleep, until } from './cdp.mjs';
 import { idleChecks, reviewChecks } from './check-u5.mjs';
 import { x4Checks } from './check-x4.mjs';
+import { x5Checks } from './check-x5.mjs';
 import { MESSAGE_HOOK } from './hook.mjs';
 import { button, OVERFLOW, PANELS, READ_FILES, rowsOf, SESSION, THEME_GROUP } from './dom.mjs';
 
@@ -88,7 +89,7 @@ async function metrics(page) {
   return o;
 }
 
-export async function deckChecks(page, { check, boot, shots }) {
+export async function deckChecks(page, { check, boot, shots, downloads }) {
   const fronts = () => page.eval(READ_FRONTS);
   const posted = () => page.eval(POSTED);
   const press = async (n, id) => { await page.click(KEY(n, id)); await sleep(120); };
@@ -334,6 +335,7 @@ export async function deckChecks(page, { check, boot, shots }) {
 
   // ---- x1-x10: step X4, after the first real run (two per row, four logging) ------------------------------------------
   await x4Checks(page, { check, shots });
+  await x5Checks(page, { check, shots, downloads });
 
   // ---- d8: remembered ------------------------------------------------------------------------------------------------
   await page.click(button(SESSION, 'Stop all'));

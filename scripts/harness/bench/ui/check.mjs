@@ -90,7 +90,7 @@ async function main() {
   check('a2 identity and order', panels.every((p) => /^HMC80(12|42)$/.test(p.model) && p.serial !== '') && order.join() === sorted.join() && panels[0].model === 'HMC8012' && panels[3].model === 'HMC8042',
     `panels: ${order.join(', ')} (meters first, each kind by serial)`);
   if (deckOnly) {
-    await deckChecks(page, { check, boot, shots });
+    await deckChecks(page, { check, boot, shots, downloads: browser.downloads });
     check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
     return;
   }
@@ -412,7 +412,7 @@ async function main() {
   await lookChecks(page2, { check, boot });
 
   // ---- d. step U4: the bench view (the whole front panels) ------------------------------------------------------------
-  await deckChecks(page2, { check, boot, shots });
+  await deckChecks(page2, { check, boot, shots, downloads: browser.downloads });
 
   // ---- a. nothing was logged as an error ---------------------------------------------------------------------------
   check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);

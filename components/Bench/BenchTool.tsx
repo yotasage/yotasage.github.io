@@ -7,10 +7,14 @@ import { type BusyView, errorText, type Snapshot } from '../../lib/bench/worker/
 import { openBenchClient } from '../../lib/bench/worker/spawn';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
+import diagStyles from '../../styles/BenchDiag.module.css';
 import BenchDeck from './BenchDeck';
 import BenchNote from './BenchNote';
 import Busy from './Busy';
 import Confirm from './Confirm';
+import DebugDialog from './DebugDialog';
+import DiagnosticsDialog from './DiagnosticsDialog';
+import { type DiagOpen, DiagOpenContext } from './diagOpen';
 import FilesList from './FilesList';
 import InstrumentPanel from './InstrumentPanel';
 import { LookSwitch, ViewSwitch } from './LookPicker';
@@ -232,6 +236,13 @@ export default function BenchTool() {
   };
 
   const [manageOpen, setManageOpen] = useState(false);
+  // Step X5: the diagnostics view (on one instrument, or all with null) and "Copy debug", opened from the bar, an
+  // instrument's Warnings block (DiagOpenContext) and from inside the diagnostics view.
+  const [diagOpen, setDiagOpen] = useState<{ key: string | null } | null>(null);
+  const [debugOpen, setDebugOpen] = useState(false);
+  const opener = useMemo<DiagOpen>(() => ({ diagnostics: (key) => setDiagOpen({ key }), debug: () => setDebugOpen(true) }), []);
+  const closeDiag = useCallback(() => setDiagOpen(null), []);
+  const closeDebug = useCallback(() => setDebugOpen(false), []);
   const noSerial = support !== null && !support.serial;
   const ready = client !== null && snap !== null && snap.boot === 'ready';
   // Meters before supplies, each by serial: the order stays the same whatever connects first.
@@ -247,10 +258,12 @@ export default function BenchTool() {
   sinceRef.current = logging ? since : 0;
   const deck = settings.view === 'bench';
   const allBack = instruments.length > 0 && instruments.every((i) => showsBack(settings, i.key));
+  const unseen = instruments.reduce((n, i) => n + (i.diag !== undefined ? i.diag.unseen : 0), 0);
   let eventsBytes = 0;
   if (snap !== null) for (const f of snap.files) if (f.current && f.kind === 'events') eventsBytes += f.size;
 
   return (
+    <DiagOpenContext.Provider value={opener}>
     <main className={styles.main}>
       <BenchNote />
 
@@ -318,6 +331,14 @@ export default function BenchTool() {
                   {t(allBack ? 'bench.view.allFront' : 'bench.view.allDetails')}
                 </button>
               )}
+              <button type="button" className={styles.btn} data-act="diagnostics" disabled={client === null} title={t('bench.diag.openHelp')} data-unseen={unseen > 0 ? unseen : undefined}
+                aria-label={unseen === 0 ? undefined : unseen === 1 ? t('bench.diag.openNewOne') : t('bench.diag.openNewMany', { n: unseen })} onClick={() => setDiagOpen({ key: null })}>
+                {t('bench.diag.open')}
+                {unseen > 0 && <span className={diagStyles.barCount} aria-hidden="true"><span className={styles.troubleMark} /> {unseen}</span>}
+              </button>
+              <button type="button" className={styles.btn} data-act="debug" disabled={client === null} title={t('bench.debug.openHelp')} onClick={() => setDebugOpen(true)}>
+                {t('bench.debug.open')}
+              </button>
               <button type="button" className={styles.btn} data-act="settings" aria-expanded={settingsOpen} aria-controls="bench-settings" onClick={() => setSettingsOpen((o) => !o)}>
                 {t('bench.view.settings')}
               </button>
@@ -366,6 +387,9 @@ export default function BenchTool() {
 
       {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} />}
       {client !== null && ready && logging && since > 0 && <LogStrip since={since} guard={guard} bus={bus} client={client} run={run} />}
+      {client !== null && diagOpen !== null && <DiagnosticsDialog client={client} instruments={instruments} start={diagOpen.key} onClose={closeDiag} onDebug={opener.debug} />}
+      {client !== null && debugOpen && <DebugDialog client={client} settings={settings} view={{ view: settings.view, diagnosticsOpen: diagOpen !== null, simulated: snap !== null && snap.simulated, boot: snap !== null ? snap.boot : null }} onClose={closeDebug} />}
     </main>
+    </DiagOpenContext.Provider>
   );
 }

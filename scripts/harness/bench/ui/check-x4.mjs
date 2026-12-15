@@ -44,7 +44,7 @@ const SETUP = `(() => {
 })()`;
 
 /** Contrast of every text under the elements `sel` matches, against what is drawn behind it. */
-const CONTRAST = (sel) => `(() => {
+export const CONTRAST = (sel) => `(() => {
   const parse = (c) => { const m = c.match(/-?[\\d.]+(e-?\\d+)?/g).map(Number); const k = /^color\\(/.test(c) ? 255 : 1; return [m[0] * k, m[1] * k, m[2] * k, m.length > 3 ? m[3] : 1]; };
   const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
   const bgOf = (e) => { const chain = []; for (; e; e = e.parentElement) chain.push(parse(getComputedStyle(e).backgroundColor)); let c = [255, 255, 255, 1]; for (let i = chain.length - 1; i >= 0; i--) c = over(chain[i], c); return c; };

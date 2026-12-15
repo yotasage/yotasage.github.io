@@ -46,6 +46,26 @@ the instrument connected, by kind, and **Acknowledge** takes the mark away until
 deleted. The meter missing a question while it starts or stops its own log (busy) and HOLD are listed apart: they
 are not warnings.
 
+## Diagnostics and Copy debug
+
+**Diagnostics** in the Instruments bar (with the count of new warnings on it), or **Show the history** under an
+instrument's warnings, opens everything each instrument reported since it connected in this visit, newest first: the
+time to the millisecond, the instrument, the kind, the message, the question that was asked and the raw text the
+browser or the instrument gave. The connected (and recently connected) instruments are listed at the top with their
+state and new warnings; one click shows one of them, or all. Filter by kind (each with its count) or by text, and
+press a row's time to see the entry in full. **Acknowledge** (this instrument) and **Acknowledge all** take the marks
+away; a new warning brings them back, also while the view is open. Each instrument keeps its newest 2 000 entries.
+The Missed counter in an instrument's details can be higher than its missed answers here: it also counts the tool's
+own follow-up questions after a timeout.
+
+**Copy debug** (in the Instruments bar and inside Diagnostics) takes the state of everything at that moment: the
+instruments' state and readings, counters and latency, the diagnostic entries (the newest 200 of each, or as many as
+you choose), the session and its files (names and sizes, never their contents), and the page's settings and
+environment (browser, the page's commit, screen size). Untick what you do not want; the size is shown. **Copy to
+clipboard** copies it as JSON, to paste to someone helping you or to an AI; **Download JSON** and **Download CSV**
+save it (the CSV has the state as key,value rows, then the entries as rows). If the browser does not allow the
+clipboard, the text is shown selected to copy by hand.
+
 ## Logging
 
 - **Start logging** on a panel, or **Start all**. **Stop logging** or **Stop all** closes the files. After

@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { DiagKind, InstrumentView } from '../../lib/bench/worker/protocol';
 import type { TFunc } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
+import { DiagOpenContext } from './diagOpen';
 
 /** The kinds the worker counts as warnings (X2), in the order they are listed. */
 const WARNINGS: readonly DiagKind[] = ['missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen'];
@@ -29,11 +30,12 @@ export function warnLabel(n: number, t: TFunc): string {
  * goes until something new happens), and the counts per kind, asked of the worker whenever a new entry came. Busy
  * (the meter starting or stopping its own log) and HOLD are listed apart: they are not warnings.
  *
- * Step X5 hangs the diagnostics view (every entry, filters) and "Copy debug" on this block: `data-hook="diagnostics"`
- * marks where its button goes.
+ * Step X5: "Show the history" (`data-act="diag-open"`) opens the diagnostics view on this instrument (every entry,
+ * filters), through `DiagOpenContext`.
  */
 export default function Warnings({ inst, client, t, onAcked }: Props) {
   const d = inst.diag;
+  const open = useContext(DiagOpenContext);
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const key = inst.key;
   const last = d !== undefined ? d.last : 0;
@@ -83,7 +85,11 @@ export default function Warnings({ inst, client, t, onAcked }: Props) {
           )}
         </ul>
       )}
-      <span data-hook="diagnostics" hidden />
+      {open !== null && (
+        <div className={styles.warnFoot}>
+          <button type="button" className={styles.btnSmall} data-act="diag-open" title={t('bench.diag.openOneHelp')} onClick={() => open.diagnostics(key)}>{t('bench.diag.openOne')}</button>
+        </div>
+      )}
     </section>
   );
 }
