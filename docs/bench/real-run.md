@@ -1,5 +1,8 @@
 # Instrument control: the real run (run sheet)
 
+> **Run 1 was on 2026-12-15:** results in [notes-R1.md](notes-R1.md). Its check bar is now D56 (rows and levels), not
+> equal values: the meter's own log holds other readings than `FETC?` returns.
+
 For the owner and the coordinator. The run D37 allows: the four instruments (two HMC8012, two HMC8042) with the device
 under test connected, read only. What comes out: the bench's files, the meters' own logs of the same minutes, the
 comparison ([scripts/harness/bench/compare/](../../scripts/harness/bench/compare/README.md)) and the table at the end.
@@ -18,7 +21,7 @@ Unknowns this run settles are in [notes-E3.md](notes-E3.md) ("watch on the real 
 ## Before
 
 1. Are the meters free (no other program on their ports, no log of the owner's running that must not be touched)?
-   Ask the owner; the run starts only when he says so.
+   Ask the owner; the run starts only when the owner says so.
 2. Device under test connected as it is meant to be measured. Write down each meter's function, range, ADC rate, null
    and trigger mode, and each supply's set values, armed channels, master state and **selected channel**.
 3. A USB stick in each meter with room on it (the meters' own logs go there, `/USB_FRONT/<name>.CSV`; the owner's
