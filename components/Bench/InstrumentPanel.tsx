@@ -8,6 +8,7 @@ import styles from '../../styles/Bench.module.css';
 import Busy from './Busy';
 import Confirm from './Confirm';
 import { ageOf, type Item, type ItemCtx, itemsFor, pinnedItems, troubleCount } from './items';
+import { paintValues } from './frontPaint';
 import { fmtCount, type LiveBus, LiveWriter } from './live';
 import { LookSelect } from './LookPicker';
 import ScreenFront from './ScreenFront';
@@ -194,22 +195,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
       for (let i = 0; i < items.length; i++) if (items[i].live) w.set(`b:${items[i].id}`, items[i].text(c));
       return;
     }
-    if (l === undefined) {
-      w.set('value', '–');
-      w.set('unit', reading !== null ? reading.unit : '');
-    } else if (reading !== null) {
-      w.set('value', l.t === 0 ? '–' : l.value !== null && Number.isFinite(l.value) ? reading.format(l.value as number) : t('bench.panel.overRange'));
-      w.set('unit', reading.unit);
-    } else if (supply !== null) {
-      const ch = l.channels;
-      for (let n = 0; n < 2; n++) {
-        const u = ch === null ? null : ch[n * 2];
-        const i = ch === null ? null : ch[n * 2 + 1];
-        w.set(n === 0 ? 'u1' : 'u2', u === null ? (supply.channels[n].armed && supply.master ? t('bench.supply.settling') : t('bench.panel.off')) : fixed[n * 2].format(u));
-        w.set(n === 0 ? 'i1' : 'i2', i === null ? '' : fixed[n * 2 + 1].format(i));
-        if (watts) w.set(n === 0 ? 'w1' : 'w2', u === null || i === null ? '' : power[n].format((Number(u) * Number(i)).toFixed(4)));
-      }
-    }
+    paintValues(w, l, reading, supply, fixed, watts ? power : null, t);
     w.set('age', ageOf(c, stale.current));
     w.flag('data-stale', stale.current.stale);
     if (inst.file !== null) {

@@ -1,9 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { type ControlAction, isOutputAction, requestControl } from './control';
+import { allKeyIds, arrowKind, frontOf, type FrontState, functionKey, keyAction, METER_FRONT, SIDE_KEYS, softKeys, SUPPLY_FRONT } from './fronts';
+import { RunStats } from './stats';
 import {
-  chainOf, clearView, countSet, DEFAULT_SETTINGS, inherited, instrumentScope, isSet, modelScope, parseSettings, resolve, serializeSettings, setBacks, setStop, setView,
-  showsBack, stopAfterMs, togglePin, TOOL,
+  chainOf,
+  clearView,
+  countSet,
+  DEFAULT_SETTINGS,
+  inherited,
+  instrumentScope,
+  isSet,
+  modelScope,
+  parseSettings,
+  resolve,
+  serializeSettings,
+  setBacks,
+  setStop,
+  setView,
+  showsBack,
+  stopAfterMs,
+  togglePin,
+  TOOL,
+  densityFor,
+  densityOf,
+  setDensity,
+  setPageView,
+  setShown,
+  shownOf,
 } from './settings';
 
 const M1 = chainOf('HMC8012', 'HMC8012:A1');
@@ -114,6 +139,9 @@ test('storage: a round trip, and anything else falls back without an error', () 
     backs: ['HMC8012:A1'],
     stopAsk: true,
     stopMinutes: 10,
+    view: 'cards',
+    density: null,
+    shown: '',
   });
   assert.deepEqual(parseSettings('{"v":1}'), DEFAULT_SETTINGS);
   assert.deepEqual(parseSettings('{"v":1,"levels":[],"tool":7}'), DEFAULT_SETTINGS);
@@ -171,4 +199,110 @@ test('a stored look that is none of the three is not taken, and settings stored 
   assert.equal('m:HMC8012' in bad.levels, false);
   assert.deepEqual(resolve(bad, 'look', M1), { value: 'panel', from: 'i:HMC8012:A1' });
   assert.equal(resolve(bad, 'look', M2).value, 'standard');
+});
+
+// ---- Step U4: the bench view's keys, the control seam and the running statistics (control.ts, fronts.ts,
+// stats.ts). They are in this file and not one of their own because `scripts/run-unit-tests.mjs` hands every test
+// file to node on one command line, and with one more file that line passes Windows' limit of 32 767 characters
+// on this workstation (docs/bench/notes-U4.md, "Open"). Move them out once the runner passes a pattern.
+
+const STATE: FrontState = { nullOn: false, armed: [true, false], master: false, channel: 2 };
+
+test('the fronts: twelve block keys each with the manuals\' legends, and the side column', () => {
+  assert.deepEqual(METER_FRONT.block.map((k) => k.legend), ['DC V', 'AC V', 'Ω', 'DC I', 'AC I', 'CAP', 'SENSOR', '', 'MEAS', 'HOLD', 'NULL', 'TRIG']);
+  assert.deepEqual(SUPPLY_FRONT.block.map((k) => k.legend + (k.legend2 !== undefined ? ` ${k.legend2}` : '')), ['CH1', 'CH2', 'USER 1', 'CH1 ON/OFF', 'CH2 ON/OFF', 'USER 2', 'ARB', 'ADV', 'MEAS', 'MASTER ON/OFF', 'TRACK', 'TRIG']);
+  assert.deepEqual(METER_FRONT.block.map((k) => k.shift).join(''), '7894561230.−');
+  assert.deepEqual(SIDE_KEYS.map((k) => k.id), ['setup', 'save', 'help', 'shift']);
+  assert.deepEqual(SUPPLY_FRONT.block.filter((k) => k.output).map((k) => k.id), ['out1', 'out2', 'master']);
+  assert.equal(METER_FRONT.block.some((k) => k.output), false);
+});
+
+test('every control key has an action, no view, local or link key has one, and every action is refused', () => {
+  for (const kind of ['meter', 'supply'] as const) {
+    const kinds = new Map<string, string>();
+    for (const key of [...frontOf(kind).block, ...SIDE_KEYS]) kinds.set(key.id, key.kind);
+    for (const id of ['up', 'down', 'left', 'right', 'knob']) kinds.set(id, arrowKind(kind, id));
+    for (const page of [0, 1]) for (const key of softKeys(kind, 'main', page, true, false)) if (key !== null) kinds.set(key.id, key.kind);
+    if (kind === 'meter') for (const on of [false, true]) for (const key of softKeys(kind, 'meas', 0, true, on)) if (key !== null) kinds.set(key.id, key.kind);
+    kinds.set('back', 'view');
+    kinds.set('standby', 'local');
+    assert.deepEqual([...kinds.keys()].sort(), allKeyIds(kind).sort());
+    for (const [id, what] of kinds) {
+      const action = keyAction(kind, id, STATE);
+      assert.equal(action !== null, what === 'control', `${kind} ${id}`);
+      if (action !== null) assert.deepEqual(requestControl('HMC:1', action), { ok: false, reason: 'read-only' });
+    }
+  }
+});
+
+test('toggles ask for the other state, soft keys act on the page\'s channel, and the output actions are marked', () => {
+  assert.deepEqual(keyAction('supply', 'out1', STATE), { kind: 'supply.output', channel: 1, on: false });
+  assert.deepEqual(keyAction('supply', 'out2', STATE), { kind: 'supply.output', channel: 2, on: true });
+  assert.deepEqual(keyAction('supply', 'master', STATE), { kind: 'supply.master', on: true });
+  assert.deepEqual(keyAction('supply', 'volt', STATE), { kind: 'supply.voltage', channel: 2 });
+  assert.deepEqual(keyAction('meter', 'null', STATE), { kind: 'meter.null', on: true });
+  assert.deepEqual(keyAction('meter', 'acv', STATE), { kind: 'meter.function', value: 'VOLT:AC' });
+  assert.equal(keyAction('meter', 'up', STATE), null);
+  assert.deepEqual(keyAction('supply', 'up', STATE), { kind: 'panel.arrow', dir: 'up' });
+  const outputs: ControlAction[] = [{ kind: 'supply.output', channel: 1, on: true }, { kind: 'supply.master', on: false }, { kind: 'supply.allOff' }];
+  for (const a of outputs) assert.equal(isOutputAction(a), true);
+  assert.equal(isOutputAction({ kind: 'meter.hold' }), false);
+  assert.deepEqual(requestControl('', { kind: 'supply.allOff' }), { ok: false, reason: 'read-only' });
+});
+
+test('the lit function key, and the soft keys by menu, page and link', () => {
+  assert.deepEqual(['VOLT', 'volt:ac', 'CURR', 'CURR:AC', 'RES', 'FRES', 'CAP', 'TEMP', 'DIOD', 'CONT', 'FREQ'].map(functionKey), ['dcv', 'acv', 'dci', 'aci', 'ohm', 'ohm', 'cap', 'sensor', 'diode', 'diode', '']);
+  assert.deepEqual(softKeys('meter', 'main', 0, true, false).map((x) => x?.label), ['Auto Range', 'Range Up', 'Range Down', '2nd Function', 'PAGE 1|2']);
+  assert.deepEqual(softKeys('meter', 'main', 1, true, false).map((x) => x?.label), ['ADC Rate', 'Auto Zero', 'Input Imp.', 'Unlock Keys', 'PAGE 2|2']);
+  assert.equal(softKeys('meter', 'main', 1, false, false)[3]?.label, 'Take remote');
+  assert.deepEqual(softKeys('meter', 'meas', 0, true, false).map((x) => x?.id), ['stats', undefined, 'limit', 'logging', 'power']);
+  assert.deepEqual(softKeys('meter', 'meas', 0, true, true).map((x) => x?.id), ['stats', 'stats.reset', 'limit', 'logging', 'power']);
+  assert.deepEqual(softKeys('supply', 'main', 0, true, false).map((x) => x?.label), ['Voltage', 'Current', 'Arb', 'Fuse', 'PAGE 1|2']);
+  assert.deepEqual(softKeys('supply', 'main', 1, true, false).map((x) => x?.id), [undefined, undefined, undefined, 'link', 'page']);
+});
+
+test('the bench view\'s settings: cards by default, the density by width until chosen, the shown instrument', () => {
+  assert.equal(DEFAULT_SETTINGS.view, 'cards');
+  assert.equal(DEFAULT_SETTINGS.density, null);
+  assert.deepEqual([320, 390, 759, 760, 1024, 1179, 1180, 1280, 1920].map(densityFor), ['single', 'single', 'single', 'one', 'one', 'one', 'two', 'two', 'two']);
+  let s = setPageView(DEFAULT_SETTINGS, 'bench');
+  assert.equal(densityOf(s, 390), 'single');
+  assert.equal(densityOf(s, 1280), 'two');
+  s = setDensity(s, 'one');
+  assert.equal(densityOf(s, 390), 'one');
+  assert.equal(densityOf(s, 1920), 'one');
+  s = setShown(s, 'HMC8042:2');
+  assert.equal(shownOf(s, ['HMC8012:1', 'HMC8042:2']), 'HMC8042:2');
+  assert.equal(shownOf(s, ['HMC8012:1']), 'HMC8012:1');
+  assert.equal(shownOf(s, []), '');
+  assert.deepEqual(parseSettings(serializeSettings(s)), s);
+  assert.equal(densityOf(setDensity(s, null), 1280), 'two');
+  assert.equal(setPageView(s, 'bench'), s);
+  // Stored before the bench view, or with values that are none of its own: the cards, the width's density.
+  const old = parseSettings('{"v":1,"tool":{"units":"base"}}');
+  assert.deepEqual([old.view, old.density, old.shown], ['cards', null, '']);
+  const bad = parseSettings('{"v":1,"view":"rack","density":"three","shown":7}');
+  assert.deepEqual([bad.view, bad.density, bad.shown], ['cards', null, '']);
+});
+
+test('running statistics: against sums written out, a repeated time stamp counted once, reset', () => {
+  const st = new RunStats();
+  assert.equal(st.count, 0);
+  assert.ok(Number.isNaN(st.sd) && Number.isNaN(st.peak));
+  const xs = [1.5, -2, 4, 4, 0.25];
+  xs.forEach((x, i) => st.add(100 + i, x));
+  st.add(104, 99);
+  st.add(200, NaN);
+  st.add(0, 5);
+  assert.equal(st.count, 5);
+  assert.equal(st.min, -2);
+  assert.equal(st.max, 4);
+  assert.equal(st.peak, 6);
+  assert.ok(Math.abs(st.mean - 7.75 / 5) < 1e-12);
+  // Σ(x − 1.55)² = 0.0025 + 12.6025 + 6.0025 + 6.0025 + 1.69 = 26.3; / 4 = 6.575.
+  assert.ok(Math.abs(st.sd - Math.sqrt(6.575)) < 1e-12);
+  st.reset();
+  st.add(300, 3);
+  assert.deepEqual([st.count, st.min, st.max, st.mean], [1, 3, 3, 3]);
+  assert.ok(Number.isNaN(st.sd));
 });

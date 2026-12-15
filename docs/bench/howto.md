@@ -51,6 +51,38 @@ that instrument so you can use its keys; **Take it back** goes on. The log has a
   **Use these on every HMC8012** makes one card's pins the choice for that model; **As HMC8012** takes the model's
   choice again.
 
+## The bench view
+
+**View: Cards / Bench** in the Instruments bar. **Bench** replaces the cards with each instrument's whole front
+panel, drawn in the site's own style: the display where it is on the instrument (live, with the soft-key labels at
+its right edge), the soft keys beside it, the keys with their own legends, the knob and arrows, the power key and
+the terminals. **Cards** goes back; the page remembers the choice.
+
+- **Panels: Two per row / One per row / One at a time.** Until you choose, the window's width chooses (one at a
+  time on a phone, one per row on a narrow window, two on a wide one); **Fit the window** hands the choice back.
+  On a phone two per row stand one over the other, and a front flows: the display over the keys.
+- **One at a time** has a tab per instrument, each with a mark (a dot: logging; two bars: logging held up; a ring:
+  not logging; a triangle: lost), the model, the end of the serial number and the live reading, so the others can
+  be watched. Arrow keys, Home and End move between the tabs. The instruments that are not shown keep logging.
+  On a wide window the details of the instrument (what a card's back has, pinned items first) are beside its front.
+- **The keys are of three kinds.** A key in the accent colour is a *view key*: it changes this page only. On a
+  meter, **PAGE** flips the soft keys, **MEAS** opens Stats, Limit, Logging and Power on them (the arrow key under
+  the soft keys goes back), **Stats** shows minimum, maximum, mean, standard deviation, peak to peak and count *of
+  the readings that reach the page* (at most about ten a second, so not the instrument's own statistics) and
+  **Reset** starts them again. On a supply **CH1** and **CH2** choose which channel the soft keys show. **HELP**,
+  then any key, says what that key does. Every other key is a *control key*: it would change the instrument, and
+  the tool does not do that yet, so a press says what the key does on the instrument and that nothing was sent. A
+  supply's **CH1 ON/OFF**, **CH2 ON/OFF** and **MASTER ON/OFF** are drawn rounder with a second edge: the output
+  keys. Keys with a broken edge (POWER, SETUP, SHIFT, a meter's up and down arrows) work at the instrument only.
+- **What works from a front today:** the soft key **Unlock Keys** on the second soft-key page gives the front
+  panel back (the same as the button above the front) and **Take remote** takes it again; Start and Stop logging,
+  Give the front panel back and Connect or Disconnect are in the line above each front.
+- **Lights.** A meter's function key and NULL, a supply's selected channel, armed channels (amber, green once the
+  master is on) and MASTER are lit from what was read. While an instrument is not read (given back, lost,
+  disconnected) its front is grey, its lights are dark and its display says why.
+- **All outputs off** in the bench's bar is where the one-press stop for every supply will be. It does nothing yet
+  and says so.
+
 ## Looks
 
 A card's front has three looks. **Standard** is the tool's own. **Screen** lays the card out like the instrument's

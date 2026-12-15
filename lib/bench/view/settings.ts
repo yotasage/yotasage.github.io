@@ -32,6 +32,13 @@ export interface ViewSettings {
   look: Look;
 }
 
+/** How the instruments are laid out on the page (step U4): the grid of cards, or the bench of whole front
+ * panels. A page-level choice, not one of the three-level view settings. */
+export type PageView = 'cards' | 'bench';
+/** The bench view's panels: two or one in a row, or one instrument at a time chosen with tabs. */
+export type Density = 'two' | 'one' | 'single';
+export const DENSITIES: readonly Density[] = ['two', 'one', 'single'];
+
 export type ViewName = keyof ViewSettings;
 export type ViewLevel = { readonly [K in ViewName]?: ViewSettings[K] };
 
@@ -63,6 +70,41 @@ export interface BenchSettings {
   /** Ask before stopping a log that has run for `stopMinutes`. Tool level only. */
   stopAsk: boolean;
   stopMinutes: number;
+  /** Cards (the default) or the bench of front panels. */
+  view: PageView;
+  /** The bench view's density; null takes the one that suits the window's width (`densityFor`). */
+  density: Density | null;
+  /** The instrument (by key) the bench view's single mode shows; '' or one that is gone: the first. */
+  shown: string;
+}
+
+/** The density a window of this width gets until the visitor chooses one: one instrument at a time on a phone,
+ * one per row on a narrow laptop, two on a wide screen. */
+export function densityFor(width: number): Density {
+  return width < 760 ? 'single' : width < 1180 ? 'one' : 'two';
+}
+
+/** The density in use, and whether it is the visitor's own choice. */
+export function densityOf(s: BenchSettings, width: number): Density {
+  return s.density !== null ? s.density : densityFor(width);
+}
+
+/** The instrument single mode shows: the remembered one while it is there, else the first. */
+export function shownOf(s: BenchSettings, keys: readonly string[]): string {
+  return keys.includes(s.shown) ? s.shown : keys.length > 0 ? keys[0] : '';
+}
+
+export function setPageView(s: BenchSettings, view: PageView): BenchSettings {
+  return s.view === view ? s : { ...s, view };
+}
+
+/** `null` goes back to the density that follows the window's width. */
+export function setDensity(s: BenchSettings, density: Density | null): BenchSettings {
+  return s.density === density ? s : { ...s, density };
+}
+
+export function setShown(s: BenchSettings, key: string): BenchSettings {
+  return s.shown === key ? s : { ...s, shown: key };
 }
 
 export const TOOL = 'tool';
@@ -76,6 +118,9 @@ export const DEFAULT_SETTINGS: BenchSettings = {
   backs: [],
   stopAsk: true,
   stopMinutes: STOP_MINUTES_DEFAULT,
+  view: 'cards',
+  density: null,
+  shown: '',
 };
 
 export const modelScope = (model: string): string => `m:${model}`;
@@ -217,6 +262,9 @@ export function parseSettings(text: string | null | undefined): BenchSettings {
     backs,
     stopAsk: typeof o.stopAsk === 'boolean' ? o.stopAsk : true,
     stopMinutes: readMinutes(o.stopMinutes) ?? STOP_MINUTES_DEFAULT,
+    view: o.view === 'bench' ? 'bench' : 'cards',
+    density: o.density === 'two' || o.density === 'one' || o.density === 'single' ? o.density : null,
+    shown: typeof o.shown === 'string' && o.shown.length < 120 ? o.shown : '',
   };
 }
 

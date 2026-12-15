@@ -1,5 +1,5 @@
 import React from 'react';
-import { type BenchSettings, clearView, countSet, inherited, isSet, type Look, LOOKS, resolve, setView, TOOL } from '../../lib/bench/view/settings';
+import { type BenchSettings, clearView, countSet, inherited, isSet, type Look, LOOKS, type PageView, resolve, setView, TOOL } from '../../lib/bench/view/settings';
 import type { TFunc } from '../../lib/ui/i18n';
 import styles from '../../styles/BenchLooks.module.css';
 
@@ -52,5 +52,22 @@ export function LookSelect({ settings, update, scope, chain, className, levelNam
       <option value="">{t('bench.view.as', { level: levelName(above.from), value: lookWord(above.value, t) })}</option>
       {LOOKS.map((look) => <option key={look} value={look}>{lookWord(look, t)}</option>)}
     </select>
+  );
+}
+
+const PAGE_VIEWS: readonly PageView[] = ['cards', 'bench'];
+
+/** The page's view (step U4): the grid of cards, or the bench of whole front panels. Two buttons side by side, so
+ * the way back to the cards is always where the way in was. */
+export function ViewSwitch({ view, onChange, t }: { view: PageView; onChange: (view: PageView) => void; t: TFunc }) {
+  return (
+    <span className={styles.switch} role="group" aria-label={t('bench.deck.view.label')} data-act="page-view">
+      <span className={styles.switchLabel} aria-hidden="true">{t('bench.deck.view.label')}</span>
+      {PAGE_VIEWS.map((v) => (
+        <button key={v} type="button" data-view={v} aria-pressed={view === v} onClick={() => onChange(v)}>
+          {t(`bench.deck.view.${v}`)}
+        </button>
+      ))}
+    </span>
   );
 }

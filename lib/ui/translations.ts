@@ -187,6 +187,7 @@ import { nb as serialCaptureNb } from './i18n/serialCaptureNb';
 import { nb as serialNoteNb } from './i18n/serialNoteNb';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as benchEn, nb as benchNb } from './i18n/bench';
+import { en as benchDeckEn, nb as benchDeckNb } from './i18n/benchDeck';
 import { en as benchViewEn, nb as benchViewNb } from './i18n/benchView';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
@@ -427,6 +428,7 @@ export const en = {
   ...numformatEn,
   ...hashEn,
   ...benchEn,
+  ...benchDeckEn,
   ...benchViewEn,
   ...crcEn,
   ...chmodEn,
@@ -622,6 +624,7 @@ export const nb: Record<TranslationKey, string> = {
   ...numformatNb,
   ...hashNb,
   ...benchNb,
+  ...benchDeckNb,
   ...benchViewNb,
   ...crcNb,
   ...chmodNb,

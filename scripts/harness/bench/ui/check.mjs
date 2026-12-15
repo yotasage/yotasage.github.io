@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { launch, sleep, until } from './cdp.mjs';
 import { checkMeterFile, checkSupplyFile, largestGap } from './files.mjs';
 import { againChecks, themeAndWords } from './check-late.mjs';
+import { deckChecks } from './check-deck.mjs';
 import { lookChecks } from './check-looks.mjs';
 import { stopSettingChecks, viewChecks } from './check-view.mjs';
 import { button, count, fileRow, numberOf, OPFS, OVERFLOW, PANELS, READ_FILES, READ_PANELS, rowsOf, SESSION } from './dom.mjs';
@@ -21,6 +22,8 @@ const flag = (name) => {
   return v;
 };
 const shots = flag('--shots');
+const deckOnly = args.includes('--deck');
+if (deckOnly) args.splice(args.indexOf('--deck'), 1);
 const dump = args.includes('--dump');
 if (dump) args.splice(args.indexOf('--dump'), 1);
 const base = (args[0] ?? 'http://127.0.0.1:3061').replace(/\/$/, '');
@@ -86,6 +89,11 @@ async function main() {
   const sorted = [...order].sort();
   check('a2 identity and order', panels.every((p) => /^HMC80(12|42)$/.test(p.model) && p.serial !== '') && order.join() === sorted.join() && panels[0].model === 'HMC8012' && panels[3].model === 'HMC8042',
     `panels: ${order.join(', ')} (meters first, each kind by serial)`);
+  if (deckOnly) {
+    await deckChecks(page, { check, boot, shots });
+    check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
+    return;
+  }
   // ---- v. step U2: faces, pins, units (leaves rows and rate pinned on every front: the checks below read them) ------
   await viewChecks(page, check, boot);
   panels = await page.eval(READ_PANELS);
@@ -403,14 +411,17 @@ async function main() {
   // ---- l. step U3: the card looks (Standard, Screen, Front panel) ---------------------------------------------------
   await lookChecks(page2, { check, boot });
 
+  // ---- d. step U4: the bench view (the whole front panels) ------------------------------------------------------------
+  await deckChecks(page2, { check, boot, shots });
+
   // ---- a. nothing was logged as an error ---------------------------------------------------------------------------
   check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
 }
 
 const limit = setTimeout(() => {
-  console.log('FAIL  the whole run took more than 9 minutes');
+  console.log('FAIL  the whole run took more than 13 minutes');
   void finish(1);
-}, 540000);
+}, 780000);
 
 async function finish(code) {
   clearTimeout(limit);

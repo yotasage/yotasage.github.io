@@ -7,11 +7,11 @@ instrument.
 
 ## Run
 
-Serve the site first, then run the check (about 5 minutes):
+Serve the site first, then run the check (about 8 minutes; `--deck` runs a1, a2 and the bench view's d1–d13 alone, about 2 minutes):
 
 ```
 npx next dev -p 3061 -H 127.0.0.1          # in the repo root; 3060 is the owner's dev port
-node scripts/harness/bench/ui/check.mjs    # [base URL] [--shots <folder>] [--dump]
+node scripts/harness/bench/ui/check.mjs    # [base URL] [--shots <folder>] [--dump] [--deck]
 ```
 
 - The base URL defaults to `http://127.0.0.1:3061`; a static export served from `out/` works too, and is the way
@@ -25,7 +25,7 @@ Edge is started from `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.e
 download folder under `.local/bench-ui/` (git-ignored), `--remote-debugging-port=0` (the port is read from the
 profile's `DevToolsActivePort`), `--disable-sync --disable-features=msImplicitSignin` (docs/agent-workflow.md, "Test
 harness"). The script ends that Edge by pid and removes both folders, also when a check throws; every wait has a time
-limit and the whole run stops after 9 minutes.
+limit and the whole run stops after 13 minutes.
 
 ## Files
 
@@ -35,6 +35,7 @@ limit and the whole run stops after 9 minutes.
 | `dom.mjs` | What the checks read from the page, as expressions for `Page.eval` (`PANELS`, `READ_PANELS`, `READ_FILES`, `OVERFLOW`, `OPFS`, `button`, `SESSION`, `LANGUAGE`, `THEME_GROUP`, `fileRow`) and `count`, `rowsOf`, `numberOf`. |
 | `check-late.mjs` | `themeAndWords` (j6, j7, k1) and `againChecks` (n1–n5, s1): the checks on the tab left by the reload and crash checks. Moved out of `check.mjs` unchanged in step U3 (no file over 40 kB). |
 | `check-looks.mjs` | The checks of step U3 (l1–l8): the card looks. |
+| `check-deck.mjs` | The checks of step U4 (d1–d13): the bench view. It records every message the page posts to a worker (`Worker.prototype.postMessage` wrapped before the page's scripts run). |
 | `check-view.mjs` | The checks of step U2 (v1–v10, u4), called by `check.mjs`: a card's faces, the trouble mark, pins, units, the stop question's setting; `choose` and `fill` change a select and an input as a visitor would. |
 | `cdp.mjs` | Edge and the DevTools protocol: `launch(workDir)` gives `newPage`, `closePage`, `downloads`, `close`; a `Page` has `eval`, `click` (a real mouse click, so downloads have a user gesture), `type`, `size`, `screenshot`, and collects console errors, failed requests and uncaught exceptions of the tab and its workers. |
 | `files.mjs` | What a downloaded log must look like, by patterns of its own (nothing imported from the site): `checkMeterFile`, `checkSupplyFile`, `largestGap`. |
@@ -101,8 +102,22 @@ limit and the whole run stops after 9 minutes.
 | l6 | The drawn front: eight strips, all `aria-hidden`, with no focusable element and no pointer cursor, none in the screens either; the function, Remote, Master, Output and CV are lit; each card has a sentence for a screen reader. |
 | l7 | The look at three levels through the page's own controls: the bar's switch (tool), "Look of every HMC8042" in the settings, "Look of this card" on meter 2's back (it offers "As the tool: Screen"); one key, version 1; the same after a reload; the card's "As …" button and the bar's "Use it on all cards (2 set their own)" go back. |
 | l8 | 10 s per look while four instruments log (`Performance.getMetrics`): script, layout and style time under 3 % of a core; layouts and style recalculations a second are printed. |
+| d1 | Cards are the default. With four instruments logging, View: Bench shows four fronts and no card, with the cards' value texts (the same decimals and units), the session bar and the files list still there; at 1280 px the density is two per row. |
+| d1b | Each front is 222 : 88 wide to high (within 0.03). |
+| d2 | Per front 28 keys, every one a `<button>` with a name; every control and view key is described as its kind (`aria-describedby`); the local keys (POWER, SETUP, SHIFT, a meter's up and down arrows) are disabled and say they are the instrument's own; the supply's three output keys are marked; nothing else in a front can take focus and no drawing is read out. |
+| d3 | Every control key of the four fronts pressed (182 presses: block, menu, arrows, knob, the soft keys of both pages and of a meter's MEAS menu), MASTER and "All outputs off": each answers in place that the tool is read-only and nothing was sent, and the list of messages posted to the worker is the same before and after. |
+| d4 | View keys: PAGE flips the soft-key labels; MEAS shows its menu and lights; Stats shows count, min ≤ mean ≤ max and PktoPk = max − min, labelled "of the readings shown here", counting on, Reset starts again; back leaves the menu; with HELP lit a control key only explains itself; a supply's CH2 moves the soft keys to channel 2 and says the instrument's own channel is unchanged. Nothing is posted to the worker. |
+| d5 | The soft key "Unlock Keys" gives a meter's front panel back (`panel` posted once each way): its front is grey with the reason across its display and "not updating", the soft key becomes "Take remote", the meter beside it is unchanged; "Take remote" reads it again. |
+| d6 | Two per row (two columns), one per row (one column, wider fronts), one at a time (one front, four tabs, the details beside it); "Fit the window" gives two at 1280 px, one at 1000 px, single at 390 px. |
+| d7 | Single mode: four tabs named with model, serial and state; Arrow right, End and Home move selection and focus and change the front; one front in the page; the tabs of the instruments not shown go on reading; both meters' files gain 4 to 6 rows a second meanwhile; the details beside the front and the files list say the same row count (within one update). |
+| d8 | View, density and the instrument shown are in `bench.settings` (version 1) and hold after a reload. |
+| d9 | No sideways scroll at 1280 px and 390 px in any density, and no front wider than its box. |
+| d10 | Dark and light theme, with a control key and an output key pressed, a front given back and "All outputs off" pressed: key legends (local keys too), the display's texts and soft-key labels, the strips' messages and the bars have a contrast of at least 4.5; the display is dark in both. |
+| d11 | At 390 px every button of the bench that can be pressed is at least 44 px in both directions (the pins of the details and the "Clear" links left out), in each density. |
+| d12 | 10 s per density while four instruments log: script, layout and style time under 3 % of a core. |
+| d13 | Opened without `#sim` the bench is empty and says so, with Add instrument and Try with simulated instruments; the latter brings four fronts; View: Cards shows the cards and the Look switch again. |
 | s1 | The words for a meter left streaming say that nothing was sent, that the tool does not stop a stream, and what to do at the meter, in English and Norwegian (read from `lib/ui/i18n/bench.ts`: the simulated bench has no streaming meter). |
 | k1 | In Norwegian none of 48 English labels is left in the instruments section with its settings, the session bar, the cards (fronts, then backs) and the files list, and 16 Norwegian ones are there. |
 
-Not covered: real Web Serial and real instruments, the high-contrast theme, a route change inside the site while
+Not covered: real Web Serial and real instruments, a browser without Web Serial, the drawn terminals' texts (SVG), hover and pressed looks, the high-contrast theme, a route change inside the site while
 logging, a wait of hours, Firefox and Safari.

@@ -1,18 +1,19 @@
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { REQUEST_FILTERS } from '../../lib/bench/transport/webserial';
-import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, SETTINGS_KEY, showsBack, stopAfterMs } from '../../lib/bench/view/settings';
+import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, setPageView, SETTINGS_KEY, showsBack, stopAfterMs } from '../../lib/bench/view/settings';
 import { type BenchClient, type BenchSupport, benchSupport } from '../../lib/bench/worker/client';
-import { errorText, type Snapshot } from '../../lib/bench/worker/protocol';
+import { type BusyView, errorText, type Snapshot } from '../../lib/bench/worker/protocol';
 import { openBenchClient } from '../../lib/bench/worker/spawn';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
+import BenchDeck from './BenchDeck';
 import BenchNote from './BenchNote';
 import Busy from './Busy';
 import Confirm from './Confirm';
 import FilesList from './FilesList';
 import InstrumentPanel from './InstrumentPanel';
-import { LookSwitch } from './LookPicker';
+import { LookSwitch, ViewSwitch } from './LookPicker';
 import { fmtDuration, LiveBus } from './live';
 import SessionBar from './SessionBar';
 import SettingsPanel from './SettingsPanel';
@@ -26,6 +27,7 @@ const STARTABLE = new Set(['starting', 'connected', 'paused', 'lost', 'notAnswer
 const PORT_SHOWN = new Set(['opening', 'identifying', 'streaming', 'silent', 'unknown', 'duplicate', 'failed', 'frozen']);
 
 const never = (): null => null;
+const NO_BUSY: readonly BusyView[] = [];
 
 interface SerialLike {
   requestPort(options: { filters: readonly { usbVendorId: number }[] }): Promise<unknown>;
@@ -242,6 +244,7 @@ export default function BenchTool() {
   const anyLinked = instruments.some((i) => STARTABLE.has(i.status));
   const since = snap !== null && snap.logSince !== null ? snap.logSince : 0;
   sinceRef.current = logging ? since : 0;
+  const deck = settings.view === 'bench';
   const allBack = instruments.length > 0 && instruments.every((i) => showsBack(settings, i.key));
   let eventsBytes = 0;
   if (snap !== null) for (const f of snap.files) if (f.current && f.kind === 'events') eventsBytes += f.size;
@@ -304,10 +307,13 @@ export default function BenchTool() {
               onYes={() => client !== null && snap !== null && run(() => client.simulate(!snap.simulated))}
             />
             <span className={styles.actionsEnd}>
-              <LookSwitch settings={settings} update={update} t={t} />
-              <button type="button" className={styles.btn} data-act="all-faces" disabled={instruments.length === 0} onClick={() => update((s) => setBacks(s, instruments.map((i) => i.key), !allBack))}>
-                {t(allBack ? 'bench.view.allFront' : 'bench.view.allDetails')}
-              </button>
+              <ViewSwitch view={settings.view} onChange={(v) => update((s) => setPageView(s, v))} t={t} />
+              {!deck && <LookSwitch settings={settings} update={update} t={t} />}
+              {!deck && (
+                <button type="button" className={styles.btn} data-act="all-faces" disabled={instruments.length === 0} onClick={() => update((s) => setBacks(s, instruments.map((i) => i.key), !allBack))}>
+                  {t(allBack ? 'bench.view.allFront' : 'bench.view.allDetails')}
+                </button>
+              )}
               <button type="button" className={styles.btn} data-act="settings" aria-expanded={settingsOpen} aria-controls="bench-settings" onClick={() => setSettingsOpen((o) => !o)}>
                 {t('bench.view.settings')}
               </button>
@@ -316,7 +322,7 @@ export default function BenchTool() {
         </div>
         {settingsOpen && <SettingsPanel settings={settings} update={update} models={instruments.map((i) => i.model)} onClose={() => setSettingsOpen(false)} />}
         {snap !== null && snap.simulated && <p className={styles.simNote}><span className={styles.simBadge}>{t('bench.sim.badge')}</span> {t('bench.connect.simNote')}</p>}
-        {ready && instruments.length === 0 && <p className={styles.hint}>{t('bench.connect.empty')}</p>}
+        {ready && instruments.length === 0 && !deck && <p className={styles.hint}>{t('bench.connect.empty')}</p>}
         {ports.length > 0 && (
           <ul className={styles.ports} aria-label={t('bench.connect.ports')}>
             {ports.map((p) => (
@@ -333,7 +339,22 @@ export default function BenchTool() {
         <SessionBar logging={logging} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} />
       )}
 
-      {client !== null && instruments.length > 0 && (
+      {client !== null && ready && deck && (
+        <BenchDeck
+          instruments={instruments}
+          busy={snap !== null ? snap.busy : NO_BUSY}
+          guard={guard}
+          bus={bus}
+          client={client}
+          run={run}
+          settings={settings}
+          update={update}
+          onAdd={support !== null && !noSerial ? addInstrument : null}
+          onSim={snap !== null && !snap.simulated ? () => run(() => client.simulate(true)) : null}
+        />
+      )}
+
+      {client !== null && !deck && instruments.length > 0 && (
         <div className={styles.panels}>
           {instruments.map((inst) => <InstrumentPanel key={inst.key} inst={inst} busy={snap !== null ? snap.busy : []} guard={guard} bus={bus} client={client} run={run} settings={settings} update={update} />)}
         </div>
