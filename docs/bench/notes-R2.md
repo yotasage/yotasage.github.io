@@ -61,5 +61,5 @@ Per level, the meter's own log minus the tool: **A −39.03 to −39.65 mV, B �
 - ~~The full browser check (y10, the debug CSV, failed once in X6), Node 22 on the final code, `npm run verify`.~~
   Done 2026-12-16, all pass (notes-X6.md, "The full checks on the final code").
 - Review 3's findings 5, 9, 10 (notes-X6.md); the held-value rule (#2 of the owner's list of guesses, D61) to
-  reconsider; compare.mjs on a few long levels; owner-settings.ps1's null.
+  reconsider; compare.mjs on a few long levels; ~~owner-settings.ps1's null~~ (2026-12-16: it never sets the null now, only reports it; finding 5 is BL511, the level dependence BL512).
 - The owner's overnight run from the lab PC with the live tool (2026-12-15 to 16).

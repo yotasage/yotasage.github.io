@@ -256,7 +256,7 @@ DC V, **40 V manual range**, **null on** with the meter's own offset (**02997060
 (count 1, interval 0, level 0, CONT), `CALC:FUNC NULL`, statistics off, auto zero off, beeper on, screenshot BMP,
 logging off with the next log set to the stick, CSV, unlimited, count 1, time 1, interval 0, log file
 **`A0006.CSV`** (029970603) / **`B0005.CSV`** (029645241), `*ESE`/`*SRE` 0. Set and check all 25 with
-`scripts/harness/bench/probe/owner-settings.ps1` (no `CONF`, no file commands).
+`scripts/harness/bench/probe/owner-settings.ps1` (no `CONF`, no file commands; since 2026-12-16 it sends only what differs and never sets the null, which is taken at the panel with the input shorted: hmc8012.md rule 6).
 
 ## State at the end of 2026-12-14
 
