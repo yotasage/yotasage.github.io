@@ -62,7 +62,7 @@ function common(t: number, kind: 'errors' | 'fault' | 'gap', e: { errors?: reado
   }
   switch (e.reason) {
     case 'panel':
-      return [e.open ? { t, kind: 'panel', message: 'Front panel given back: not read until it is taken back.' } : { t, kind: 'panelEnd', message: 'Front panel taken back: reading again.' }];
+      return [e.open ? { t, kind: 'panel', message: 'Reading paused (Pause reading): nothing is read until it is resumed.' } : { t, kind: 'panelEnd', message: 'Reading resumed.' }];
     case 'hold':
       return [e.open ? { t, kind: 'hold', message: 'HOLD on the instrument: its reading stands still, no rows are kept.' } : { t, kind: 'holdEnd', message: 'HOLD released: readings go on.' }];
     default:

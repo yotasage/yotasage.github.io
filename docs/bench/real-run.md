@@ -108,3 +108,28 @@ A + B PASS.
 
 Then: results into a `notes-<step>.md`, `bench.note.real` in `lib/ui/i18n/bench.ts` (EN and NB) replaced by what was
 measured, and the open points of [notes-G1.md](notes-G1.md).
+
+## Run 2: five fixed levels (owner, 2026-12-15)
+
+After the fixes X1–X5, in Chrome, read only as run 1. It settles meter A's 39 mV (notes-R1, notes-X3) and checks X1's
+rows a second, and it asks the instruments the open queries of notes-X1.
+
+1. **Queries first, with the probe scripts** (`scripts/harness/bench/probe/`, `ScpiLink`), the tool not connected,
+   queries only, `SYST:LOC` after each instrument:
+   - both supplies, each channel selected as the poll does (and the selection put back): `STAT:QUES:INST:ISUM<n>:COND?`,
+     `:ENAB?`, `:PTR?`, `:NTR?`, `:EVEN?`, `STAT:QUES:COND?`, `STAT:QUES:INST:COND?` (F5: is 029979945 still 0?
+     `STAT:PRES` would be a status-system command: the owner decides);
+   - one meter, HOLD off and then on at its panel: `CONF?`, `TRIG:MODE?`, `CALC:FUNC?`, `CALC:STAT?`, `*STB?`,
+     `*ESR?`, `STAT:OPER:COND?`, `STAT:QUES:COND?`, and the guesses `DISP:HOLD?`, `CALC:HOLD?`, `SENS:HOLD?`, `HOLD?`
+     (an unknown one leaves an error-queue entry, read with `SYST:ERR?` until empty).
+2. **The tool:** Add instrument (or Connect all) for the four; the panels say Local; Start all. Both meters' own
+   logging started at their panels (interval 0, unlimited).
+3. **Five fixed DAC levels**, about 60 s each, spread over the range (near 0 V, ¼, ½, ¾, full scale). At each level,
+   HOLD on both meters for a moment: read both displays against the tool (the panel must say "Held on the instrument"
+   after about 3 s and the file must stop growing), then release HOLD.
+4. Stop all, stop the meters' own logging ("Logging saved to"), copy the two logs next to the tool's downloads; Copy
+   debug once into the notes.
+5. `compare.mjs` per meter and `--pair` (D56: rows a second equal within 0.5 %, levels within 0.1 mV of the meter's
+   log after the constant offset, which is reported). Per level and meter: the meter's log, the tool's file and the
+   display. A constant 39 mV on A at all five levels means A's own log is offset; one that changes with the level is
+   a gain or range matter; none means run 1's came from something else.
