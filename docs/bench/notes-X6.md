@@ -60,3 +60,16 @@ change narrows the bounds), findings 9 and 10 (after a move out of `core.ts`).
   fixes: **55 of 55**. x1, x2, x4, x5, x9 (check-x4.mjs), d5 (check-deck.mjs), l3 (check-looks.mjs), r6 and
   r12 (check-u5.mjs) and check-x5's made-up kinds follow D61's words and signs.
 - For tomorrow: the full browser check (y10 first), Node 22 on the final code, findings 5, 9 and 10.
+
+## The full checks on the final code (2026-12-16, 243e9200, the code live on the site)
+
+- Bench unit tests on Node 22.24.0: **141 of 141**.
+- `npm run verify` on Node 26.8.1: typecheck passes; `npm test` 2 187 of 2 191 (3 skipped), the one failure the
+  plotter's 10M-sample slicing budget (`lib/plotter/worker/sliced.test.ts`: slice 17.6 ms against 10 ms, while the Node
+  22 tests ran at the same time), which passes when run alone; `check:repo` 9 of 9 and the static export (71 routes)
+  pass when run after it.
+- Browser check on that export on 3061 (a plain static server), headless Edge: the full check **122 of 122**, then
+  `--deck` three times, **55 of 55** each. **y10 passed all four times** (JSON and CSV of the same report time, 927
+  key,value rows and 18 entries of 8 fields, as many as the JSON). The code gives both files from the one report taken
+  when the dialog opens, so their names and entries cannot differ; X6's one failure was not reproduced and its cause
+  is not known (that run's output was not kept). If it comes back, keep the run's output.
