@@ -8,7 +8,7 @@ import type { DriverId } from '../drivers/identify';
 import type { StoredFile } from '../log/store';
 
 /** Raised when a message's shape changes; `hello` with another number is refused. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 // --- page → worker -------------------------------------------------------------------------------------------------
 
@@ -17,7 +17,8 @@ export type Command =
   /** First message: the worker opens its storage and looks for files of earlier sessions. Sends nothing to a port. */
   | { type: 'hello'; req: number; version: number }
   /** "Connect all": opens every granted instrument port, asks `*IDN?`, binds by serial; lost ones come back by themselves from then on. */
-  | { type: 'connect'; req: number }
+  /** With `key`: only that instrument, disconnected by hand before (its own port and ports nobody is known on). */
+  | { type: 'connect'; req: number; key?: string }
   /** "Try with simulated instruments": adds (and connects) or removes two simulated meters and two supplies. */
   | { type: 'simulate'; req: number; on: boolean }
   /** Gives the front panel back and closes one instrument's link, or all (no `key`); its file is closed. */
@@ -124,6 +125,8 @@ export interface InstrumentView {
   usb: string;
   /** Logging is wanted (rows are written while readings come). */
   logging: boolean;
+  /** A log of it can be started now (it has a driver and is connected, or lost and looked for). */
+  loggable: boolean;
   /** The data file being written, if any. */
   file: string | null;
   /** Unix ms: of the status, and when it last answered. */
@@ -154,6 +157,8 @@ export interface LiveView {
   /** Readings since the worker started, and per second over the last 1 to 2 s. */
   readings: number;
   perSecond: number;
+  /** Rows written to its files per second, over the same 1 to 2 s (0 while nothing is logged or written). */
+  rowsPerSecond: number;
   /** Rows and bytes written in this session, in the current file, and bytes an hour at the rate so far. */
   rows: number;
   bytes: number;
@@ -209,6 +214,11 @@ export interface Snapshot {
   armed: boolean;
   /** Any instrument is logging: the page keys its Web Lock, wake lock and warning on this (D38, D51). */
   logging: boolean;
+  /** Unix ms since when logging has gone on without a break (the first start after none was logging); null while
+   * none is. The elapsed time of the run. */
+  logSince: number | null;
+  /** The run was started with "Start all" and is going: an instrument that connects starts logging by itself. */
+  runAll: boolean;
   busy: BusyView[];
   ports: PortView[];
   instruments: InstrumentView[];

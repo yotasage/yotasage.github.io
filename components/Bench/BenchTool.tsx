@@ -198,17 +198,11 @@ export default function BenchTool() {
   );
   const ports = snap !== null ? snap.ports.filter((p) => PORT_SHOWN.has(p.status) && (p.key === null || p.status !== 'frozen')) : [];
   const pageBusy = snap !== null ? snap.busy.filter((b) => b.key === null || b.what === 'deleting') : [];
-  const canStart = instruments.some((i) => !i.logging && STARTABLE.has(i.status));
+  const canStart = instruments.some((i) => !i.logging && i.loggable);
   const anyLinked = instruments.some((i) => STARTABLE.has(i.status));
-  let since = 0;
+  const since = snap !== null && snap.logSince !== null ? snap.logSince : 0;
   let eventsBytes = 0;
-  if (snap !== null) {
-    for (const f of snap.files) {
-      if (!f.current) continue;
-      if (f.kind === 'events') eventsBytes += f.size;
-      else if (f.state === 'writing' && (since === 0 || f.started < since)) since = f.started;
-    }
-  }
+  if (snap !== null) for (const f of snap.files) if (f.current && f.kind === 'events') eventsBytes += f.size;
 
   return (
     <main className={styles.main}>
@@ -257,7 +251,7 @@ export default function BenchTool() {
             {ports.map((p) => (
               <li key={p.id} data-status={p.status}>
                 <b>{p.label}</b>: {t(`bench.port.${p.status}`)}
-                {p.message !== '' && <span className={styles.dim}> ({p.message})</span>}
+                {p.message !== '' && p.status !== 'streaming' && <span className={styles.dim}> ({p.message})</span>}
               </li>
             ))}
           </ul>
@@ -265,7 +259,7 @@ export default function BenchTool() {
       </section>
 
       {client !== null && ready && (
-        <SessionBar logging={logging} since={since} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} bus={bus} client={client} run={run} />
+        <SessionBar logging={logging} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} bus={bus} client={client} run={run} />
       )}
 
       {client !== null && instruments.length > 0 && (

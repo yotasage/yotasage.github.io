@@ -18,17 +18,20 @@ only reads: it never changes a setting or an output. Nothing leaves your compute
 2. **Connect all**: opens every remembered instrument that is plugged in. An instrument that is unplugged and
    plugged in again is found by itself.
 3. Each instrument gets a panel with its model, serial number, state and live reading. Connecting sends only
-   questions.
+   questions. **Disconnect** on a panel closes that instrument; **Connect** on the same panel brings it back.
 
 While the page reads an instrument, its keys are locked (remote). **Give the front panel back** stops the reading of
 that instrument so you can use its keys; **Take it back** goes on. The log has a gap in between.
 
 ## Logging
 
-- **Start logging** on a panel, or **Start all**. **Stop logging** or **Stop all** closes the files.
+- **Start logging** on a panel, or **Start all**. **Stop logging** or **Stop all** closes the files. After
+  **Start all**, an instrument that connects later starts logging by itself; one you stopped yourself stays stopped.
+- A panel shows "Rows a second" (what is written to its file) while it logs and "Readings a second" when it does not.
 - A meter's file has one row per reading in the meter's own log format; the INL & DNL analyser and the plotter open
   it. A supply's file has a row per poll while any output is on; with every output off nothing is written.
-- The events file says what happened and when: connects, state changes, gaps, your notes (the note field).
+- The events file says what happened and when: connects, state changes, gaps, your notes (the note field). Each
+  run gets its own; it starts with what happened since the last one and with every instrument's state.
 - Files are kept in the browser's private storage until you **Download** or **Delete** them. A file can be downloaded
   once it is finished. Files left by a tab that closed or crashed are listed as recovered when the page loads.
 

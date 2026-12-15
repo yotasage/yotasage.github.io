@@ -62,7 +62,7 @@ export const en = {
   'bench.port.opening': 'opening',
   'bench.port.identifying': 'asking what it is',
   'bench.port.streaming':
-    'a meter that is still streaming readings from an earlier session. Nothing was sent to it; stop the stream at the meter, then press Connect all',
+    'a meter that is streaming its readings by itself, started by another program or an earlier session. Nothing was sent to it, and this tool does not stop a stream. Switch the meter off and on with its power button, or stop the stream from the program that started it; then press Connect all',
   'bench.port.silent': 'does not answer',
   'bench.port.unknown': 'not an instrument this tool knows',
   'bench.port.duplicate': 'a second link to an instrument that is already connected',
@@ -81,7 +81,7 @@ export const en = {
   'bench.status.notAnswering': 'Not answering: the link was closed and is tried again',
   'bench.status.frozen': 'USB frozen: power-cycle the supply, then reload the page',
   'bench.status.stopping': 'Stopping…',
-  'bench.status.disconnected': 'Disconnected. Connect all brings it back.',
+  'bench.status.disconnected': 'Disconnected. Connect brings it back.',
   'bench.panel.noReading': 'no reading yet',
   'bench.panel.overRange': 'over range',
   'bench.panel.ago': '{s} s ago',
@@ -121,6 +121,7 @@ export const en = {
   'bench.log.file': 'File',
   'bench.log.rows': 'Rows',
   'bench.log.rate': 'Rows a second',
+  'bench.log.readRate': 'Readings a second',
   'bench.log.size': 'Size',
   'bench.log.perHour': 'An hour is about',
   'bench.log.held': 'Held',
@@ -137,6 +138,7 @@ export const en = {
   'bench.panel.giveHelp':
     'While the front panel is yours the instrument is not read, so the log has a gap until you take it back.',
   'bench.panel.disconnect': 'Disconnect',
+  'bench.panel.connect': 'Connect',
   'bench.panel.forget': 'Forget',
   'bench.panel.errors': 'The instrument’s error queue',
 
@@ -147,6 +149,7 @@ export const en = {
   'bench.session.elapsed': 'Logging for',
   'bench.session.total': 'Written this session',
   'bench.session.idle': 'Nothing is being logged.',
+  'bench.session.joins': 'Started with Start all: an instrument that connects now starts logging by itself. Its own Stop still stops it.',
   'bench.session.note': 'Note for the events file',
   'bench.session.notePlaceholder': 'e.g. DAC board 3, run 2',
   'bench.session.noteAdd': 'Add note',
@@ -237,7 +240,7 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.port.opening': 'åpner',
   'bench.port.identifying': 'spør hva det er',
   'bench.port.streaming':
-    'et multimeter som fortsatt strømmer avlesninger fra en tidligere økt. Ingenting ble sendt til det; stopp strømmen på multimeteret, og trykk så Koble til alle',
+    'et multimeter som strømmer avlesningene sine av seg selv, startet av et annet program eller en tidligere økt. Ingenting ble sendt til det, og dette verktøyet stopper ikke en strøm. Slå multimeteret av og på med strømknappen, eller stopp strømmen fra programmet som startet den; trykk så Koble til alle',
   'bench.port.silent': 'svarer ikke',
   'bench.port.unknown': 'ikke et instrument dette verktøyet kjenner',
   'bench.port.duplicate': 'en ekstra forbindelse til et instrument som alt er tilkoblet',
@@ -255,7 +258,7 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.status.notAnswering': 'Svarer ikke: forbindelsen ble lukket og prøves igjen',
   'bench.status.frozen': 'USB har frosset: slå forsyningen av og på, og last så siden på nytt',
   'bench.status.stopping': 'Stopper …',
-  'bench.status.disconnected': 'Frakoblet. Koble til alle henter det tilbake.',
+  'bench.status.disconnected': 'Frakoblet. Koble til henter det tilbake.',
   'bench.panel.noReading': 'ingen avlesning ennå',
   'bench.panel.overRange': 'over området',
   'bench.panel.ago': 'for {s} s siden',
@@ -295,6 +298,7 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.log.file': 'Fil',
   'bench.log.rows': 'Rader',
   'bench.log.rate': 'Rader i sekundet',
+  'bench.log.readRate': 'Avlesninger i sekundet',
   'bench.log.size': 'Størrelse',
   'bench.log.perHour': 'En time er omtrent',
   'bench.log.held': 'Holdt',
@@ -311,6 +315,7 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.panel.giveHelp':
     'Mens frontpanelet er ditt, leses ikke instrumentet, så loggen har et hull til du tar det tilbake.',
   'bench.panel.disconnect': 'Koble fra',
+  'bench.panel.connect': 'Koble til',
   'bench.panel.forget': 'Glem',
   'bench.panel.errors': 'Instrumentets feilkø',
 
@@ -320,6 +325,7 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.session.elapsed': 'Har logget i',
   'bench.session.total': 'Skrevet i denne økten',
   'bench.session.idle': 'Ingenting logges.',
+  'bench.session.joins': 'Startet med Start alle: et instrument som kobles til nå, begynner å logge av seg selv. Dets egen Stopp stopper det fortsatt.',
   'bench.session.note': 'Notat til hendelsesfilen',
   'bench.session.notePlaceholder': 'f.eks. DAC-kort 3, kjøring 2',
   'bench.session.noteAdd': 'Legg til notat',

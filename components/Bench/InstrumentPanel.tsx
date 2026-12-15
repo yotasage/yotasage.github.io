@@ -62,7 +62,7 @@ function InstrumentPanel({ inst, busy, bus, client, run }: Props) {
     }
     w.set('age', l.t === 0 ? t('bench.panel.noReading') : t('bench.panel.ago', { s: Math.max(0, (Date.now() - l.t) / 1000).toFixed(1) }));
     w.set('rows', fmtCount(l.rows));
-    w.set('rate', l.perSecond.toFixed(1));
+    w.set('rate', (inst.logging ? l.rowsPerSecond : l.perSecond).toFixed(1));
     w.set('size', fmtBytes(l.bytes));
     w.set('perHour', fmtBytes(inst.logging && l.bytesPerHour > 0 ? l.bytesPerHour : inst.estimateBytesPerHour));
     w.set('held', fmtCount(l.held));
@@ -83,7 +83,7 @@ function InstrumentPanel({ inst, busy, bus, client, run }: Props) {
   const funcKey = meter !== null ? `bench.func.${meter.func.toUpperCase()}` : '';
   const funcName = meter !== null ? t(funcKey) : '';
   const unit = meter !== null ? unitOf(meter.func) : '';
-  const canLog = !inst.logging && (inst.status === 'lost' || inst.status === 'notAnswering' || ((meter !== null || supply !== null) && live));
+  const canLog = !inst.logging && inst.loggable;
 
   return (
     <article className={styles.panel} data-status={inst.status} data-logging={inst.logging ? '' : undefined} ref={root} data-testid="bench-panel">
@@ -173,7 +173,7 @@ function InstrumentPanel({ inst, busy, bus, client, run }: Props) {
           </dd>
         </div>
         <div><dt>{t('bench.log.rows')}</dt><dd data-live="rows" /></div>
-        <div><dt>{t('bench.log.rate')}</dt><dd data-live="rate" /></div>
+        <div data-rate={inst.logging ? 'rows' : 'readings'}><dt>{t(inst.logging ? 'bench.log.rate' : 'bench.log.readRate')}</dt><dd data-live="rate" /></div>
         <div><dt>{t('bench.log.size')}</dt><dd data-live="size" /></div>
         <div><dt>{t('bench.log.perHour')}</dt><dd data-live="perHour" /></div>
         <div><dt>{t('bench.log.held')}</dt><dd data-live="held" /></div>
@@ -198,6 +198,9 @@ function InstrumentPanel({ inst, busy, bus, client, run }: Props) {
         )}
         {live && (
           <button type="button" className={styles.btn} onClick={() => run(() => client.disconnect(key))}>{t('bench.panel.disconnect')}</button>
+        )}
+        {inst.status === 'disconnected' && (
+          <button type="button" className={styles.btnPrimary} data-act="connect" onClick={() => run(() => client.connect(key))}>{t('bench.panel.connect')}</button>
         )}
         {(inst.status === 'absent' || inst.status === 'disconnected') && !inst.simulated && (
           <button type="button" className={styles.btn} onClick={() => run(() => client.forget(key))}>{t('bench.panel.forget')}</button>

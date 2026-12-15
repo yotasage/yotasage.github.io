@@ -18,7 +18,7 @@ import type { Clock } from '../clock';
 import { Hmc8012, type MeterEvent, type MeterReading } from '../drivers/hmc8012';
 import { Hmc8042, type SupplyEvent, type SupplyReading } from '../drivers/hmc8042';
 import { LinkRouter, type Bound } from '../links';
-import { EventLog, SESSION } from '../log/events';
+import { EventLog, meterStateText, SESSION, supplyStateText } from '../log/events';
 import { logTime } from '../log/hmcFormat';
 import { MeterLog, SupplyLog } from '../log/instrumentLog';
 import { BenchStore, recoveredBlob, recoverFiles, removeRecovered, tidy, type RecoveredFile } from '../log/store';
@@ -29,7 +29,7 @@ import {
   type WorkerMessage,
 } from './protocol';
 import {
-  absentView, fileViews, instrumentView, liveView, meterPowerCycled, newInst, portView, supplyPowerCycled, type Inst, type PortRec, type Remembered, type Src,
+  absentView, fileViews, instrumentView, liveView, loggable, meterPowerCycled, newInst, portView, supplyPowerCycled, type Inst, type PortRec, type Remembered, type Src,
 } from './state';
 
 export { meterPowerCycled, supplyPowerCycled } from './state';
@@ -100,6 +100,10 @@ export class BenchCore {
   private autoQueued = false;
   private cancelRetry: (() => void) | null = null;
   private retryN = 0;
+  /** A run started with "Start all" is going: an instrument that connects joins it (unless stopped by hand). */
+  private runAll = false;
+  /** Unix ms since when any instrument has been logging without a break; null while none is. */
+  private logSince: number | null = null;
 
   constructor(private readonly cfg: CoreConfig) {
     this.clock = cfg.clock;
@@ -147,6 +151,10 @@ export class BenchCore {
     if (this.boot !== 'ready') throw new Error(this.boot === 'ended' ? 'The worker has shut down.' : this.boot === 'failed' ? 'The storage could not be opened.' : 'The worker has not started.');
     switch (cmd.type) {
       case 'connect':
+        if (cmd.key !== undefined) {
+          await this.connectOne(this.inst(cmd.key));
+          return EMPTY;
+        }
         if (this.srcs.length === 0) throw new Error('Web Serial is not available here: only the simulated instruments work.');
         for (const s of this.srcs) s.armed = true;
         this.ensureEvents();
@@ -161,6 +169,7 @@ export class BenchCore {
           for (const s of this.srcs) s.armed = false;
           await this.release(Array.from(this.insts.values()));
         } else await this.release([this.inst(cmd.key)]);
+        this.runChanged();
         return EMPTY;
       }
       case 'log':
@@ -227,7 +236,7 @@ export class BenchCore {
       this.problem(`Files of earlier sessions could not be read: ${errorText(e)}`);
     }
     this.end(b);
-    this.events = new EventLog(store, { clock, pair: this.cfg.pair });
+    this.events = new EventLog(store, { clock, pair: this.cfg.pair, head: (t) => this.head(t) });
     this.router = new LinkRouter({ clock, onBound: (bound) => this.onBound(bound), onUnbound: (bound, info, frozen) => this.onUnbound(bound, info, frozen) });
     this.boot = 'ready';
     this.touch();
@@ -237,6 +246,35 @@ export class BenchCore {
   private ensureEvents(): void {
     (this.events as EventLog).start();
     this.touch();
+  }
+
+  /** The head of every events file: who is there and in what state, so a file is read without the one before. */
+  private head(t: number): void {
+    const events = this.events as EventLog;
+    // By key, so the head does not depend on which port answered first.
+    for (const i of Array.from(this.insts.values()).sort((a, b) => (a.key < b.key ? -1 : 1))) {
+      if (i.status === 'absent' || i.status === 'disconnected') continue;
+      events.present(t, i.identity, i.port ?? '', i.status, i.logging);
+      // Only a state read on the present link; one still being read makes its own `state` line.
+      const m = i.meterDrv === null ? null : i.meterDrv.state;
+      const s = i.supplyDrv === null ? null : i.supplyDrv.state;
+      if (m !== null) events.line(t, i.key, 'state', meterStateText(m));
+      else if (s !== null) events.line(t, i.key, 'state', supplyStateText(s));
+    }
+  }
+
+  /** One instrument the visitor disconnected, connected again from its own panel: its port (found by serial
+   * number, as always) and ports nobody is known on; other instruments disconnected by hand stay closed. */
+  private async connectOne(i: Inst): Promise<void> {
+    if (i.session !== null) return;
+    if (i.status === 'frozen') throw new Error(i.message);
+    const src = this.srcs.find((s) => s.sim === i.simulated);
+    if (src === undefined) throw new Error(i.simulated ? 'The simulated instruments are switched off.' : 'Web Serial is not available here: only the simulated instruments work.');
+    src.armed = true;
+    this.ensureEvents();
+    this.retryN = 0;
+    await this.scan(false, src, i.key);
+    if (i.session === null) throw new Error(`${i.key} did not answer on a free port: is it plugged in and switched on? "Connect all" looks on every port.`);
   }
 
   private async loadRemembered(): Promise<void> {
@@ -300,6 +338,7 @@ export class BenchCore {
     const list: Inst[] = [];
     for (const i of this.insts.values()) if (i.rec !== null && i.rec.src === src) list.push(i);
     await this.release(list);
+    this.runChanged();
     await this.scans;
     src.unwatch();
     src.source.dispose?.();
@@ -320,8 +359,8 @@ export class BenchCore {
     this.touch();
   }
 
-  private scan(auto: boolean, only: Src | null): Promise<void> {
-    const run = this.scans.then(() => this.scanOnce(auto, only));
+  private scan(auto: boolean, only: Src | null, key: string | null = null): Promise<void> {
+    const run = this.scans.then(() => this.scanOnce(auto, only, key));
     this.scans = run.catch((e) => this.problem(`Looking for instruments failed: ${errorText(e)}`));
     return run;
   }
@@ -332,7 +371,7 @@ export class BenchCore {
     void this.scan(true, null).catch(() => {});
   }
 
-  private async scanOnce(auto: boolean, only: Src | null): Promise<void> {
+  private async scanOnce(auto: boolean, only: Src | null, key: string | null): Promise<void> {
     if (auto) this.autoQueued = false;
     if (this.boot !== 'ready') return;
     const todo: PortRec[] = [];
@@ -359,6 +398,7 @@ export class BenchCore {
           this.portById.set(h.id, rec);
           this.touch();
         }
+        if (key !== null && rec.key !== key && rec.key !== null) continue;
         if (!auto) rec.tries = 0;
         if (this.eligible(rec, auto)) todo.push(rec);
       }
@@ -514,6 +554,8 @@ export class BenchCore {
       this.saveRemembered();
     }
     const identity = { model: id.model, serial: id.serial, firmware: id.firmware };
+    // A driver notices its closed link only at its next poll, perhaps after the instrument is bound again: a fault
+    // of an earlier life (`i.session` is another) is written down and closes nothing.
     if (id.driver === 'hmc8012') {
       if (i.log === null) i.log = new MeterLog(store, events, identity);
       const log = i.log as MeterLog;
@@ -539,7 +581,7 @@ export class BenchCore {
             i.meter = e.state;
           }
           log.event(e);
-          if (e.kind === 'fault' && e.fatal) this.dropLink(i, e.message);
+          if (e.kind === 'fault' && e.fatal && i.session === bound.session) this.dropLink(i, e.message);
           this.touch();
         },
       });
@@ -568,10 +610,14 @@ export class BenchCore {
             i.supply = e.state;
           }
           log.event(e);
-          if (e.kind === 'fault' && e.fatal) this.dropLink(i, e.message);
+          if (e.kind === 'fault' && e.fatal && i.session === bound.session) this.dropLink(i, e.message);
           this.touch();
         },
       });
+    }
+    if (this.runAll && !i.logging && !i.optOut && i.log !== null) {
+      i.logging = true;
+      events.line(now, i.key, 'auto-start', 'connected while a run started with "Start all" was going: its logging started by itself');
     }
     this.setStatus(i, 'starting');
     void this.startDriver(i);
@@ -661,24 +707,43 @@ export class BenchCore {
   private setLogging(on: boolean, keys: string[] | undefined): void {
     const now = this.clock.now();
     const list = keys === undefined ? Array.from(this.insts.values()) : keys.map((k) => this.inst(k));
-    if (on) this.ensureEvents();
     for (const i of list) {
       if (i.log === null) {
         if (keys !== undefined) throw new Error(`${i.key} has no driver: it cannot be logged.`);
         continue;
       }
       if (on) {
-        if (keys === undefined && (i.status === 'disconnected' || i.status === 'frozen')) continue;
+        if (!loggable(i)) {
+          if (keys !== undefined) throw new Error(`${i.key} is not connected: connect it first.`);
+          continue;
+        }
         i.logging = true;
+        i.optOut = false;
       } else {
+        // Stopped by hand in a "Start all" run: it stays stopped when it reconnects.
+        i.optOut = keys !== undefined && this.runAll;
         i.logging = false;
         i.log.stop(now);
         i.file = null;
       }
     }
-    // The last log stopped: the events file is closed too, so it can be downloaded with the data files without a
-    // reload. The next thing worth a line (a start, a note, Connect all) opens a new one.
-    if (!on && !this.logging) (this.events as EventLog).stop();
+    if (keys === undefined) this.runAll = on && this.logging;
+    if (on) this.ensureEvents(); // after the flags, so that a new file's head says who is logging
+    this.runChanged();
+  }
+
+  /** After anything that may have started the first log or stopped the last one. When the last log stops the
+   * events file is closed too, so it can be downloaded with the data files without a reload; events from then on
+   * are kept and written at the head of the next one (events.ts). */
+  private runChanged(): void {
+    const logging = this.logging;
+    if (logging && this.logSince === null) this.logSince = this.wall(this.clock.now());
+    else if (!logging && this.logSince !== null) {
+      this.logSince = null;
+      this.runAll = false;
+      for (const i of this.insts.values()) i.optOut = false;
+      (this.events as EventLog).stop();
+    }
     this.touch();
   }
 
@@ -741,6 +806,7 @@ export class BenchCore {
     this.cancelRetry = null;
     await this.scans;
     await this.release(Array.from(this.insts.values()));
+    this.runChanged();
   }
 
   private async shutdown(): Promise<void> {
@@ -753,7 +819,7 @@ export class BenchCore {
       }
       this.srcs.length = 0;
       this.simSrc = null;
-      (this.events as EventLog).stop();
+      (this.events as EventLog).stop(true);
       await this.saving;
       await (this.store as BenchStore).shutdown();
     } finally {
@@ -811,6 +877,7 @@ export class BenchCore {
       if (i.session !== null) throw new Error(`${key} is connected: disconnect it first.`);
       if (i.log !== null) i.log.stop(this.clock.now());
       this.insts.delete(key);
+      this.runChanged();
     }
     if (this.remembered.delete(key)) this.saveRemembered();
     this.touch();
@@ -897,7 +964,7 @@ export class BenchCore {
     const problems = store === null ? this.problems.slice() : store.errors.slice(-10).concat(this.problems);
     return {
       version: PROTOCOL, seq: ++this.seq, t: this.wall(now), boot: this.boot, session: store === null ? null : store.session, serial: this.cfg.ports !== null,
-      simulated: this.simSrc !== null, armed: this.srcs.some((s) => s.armed), logging, busy: this.busy.map((b) => ({ ...b })), ports, instruments, files,
+      simulated: this.simSrc !== null, armed: this.srcs.some((s) => s.armed), logging, logSince: this.logSince, runAll: this.runAll, busy: this.busy.map((b) => ({ ...b })), ports, instruments, files,
       live: this.liveViews(), problems,
     };
   }

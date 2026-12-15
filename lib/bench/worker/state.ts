@@ -61,6 +61,8 @@ export interface Inst {
   log: MeterLog | SupplyLog | null;
   file: LogFile | null;
   logging: boolean;
+  /** Stopped by hand in a "Start all" run: it does not join the run again by itself. */
+  optOut: boolean;
   paused: boolean;
   /** The visitor closed it: it is not looked for again. */
   leaving: boolean;
@@ -85,13 +87,22 @@ export interface Inst {
   aN: number;
   bT: number;
   bN: number;
+  /** Rows written at those two samples, for rows a second. */
+  aR: number;
+  bR: number;
+}
+
+/** Whether a log of it can be started now (the page's Start button; "Start all" takes exactly these). */
+export function loggable(i: Inst): boolean {
+  const s = i.status;
+  return i.log !== null && (s === 'connected' || s === 'starting' || s === 'paused' || s === 'lost' || s === 'notAnswering');
 }
 
 export function newInst(key: string, identity: Instrument, rec: PortRec, now: number): Inst {
   return {
     key, identity, simulated: rec.handle.simulated, status: 'absent', message: '', rec, port: null, usb: '', session: null, meterDrv: null, supplyDrv: null,
-    metered: null, log: null, file: null, logging: false, paused: false, leaving: false, faulted: false, suspect: false, gen: 0, since: 0, lastSeen: 0, losses: 0,
-    meter: null, supply: null, n: 0, lastT: 0, text: '', value: Number.NaN, channels: null, anyLive: null, aT: now, aN: 0, bT: now, bN: 0,
+    metered: null, log: null, file: null, logging: false, optOut: false, paused: false, leaving: false, faulted: false, suspect: false, gen: 0, since: 0, lastSeen: 0, losses: 0,
+    meter: null, supply: null, n: 0, lastT: 0, text: '', value: Number.NaN, channels: null, anyLive: null, aT: now, aN: 0, bT: now, bN: 0, aR: 0, bR: 0,
   };
 }
 
@@ -128,7 +139,7 @@ export function instrumentView(i: Inst, wallNow: number): InstrumentView {
   const id = i.identity;
   return {
     key: i.key, model: id.model, serial: id.serial, firmware: id.firmware, driver: id.driver, simulated: i.simulated, status: i.status, message: i.message,
-    port: i.port, usb: i.usb, logging: i.logging, file: i.file === null ? null : i.file.name, since: i.since, lastSeen: i.lastSeen, losses: i.losses,
+    port: i.port, usb: i.usb, logging: i.logging, loggable: loggable(i), file: i.file === null ? null : i.file.name, since: i.since, lastSeen: i.lastSeen, losses: i.losses,
     meter: i.meter, supply: i.supply, estimateBytesPerHour: estimate(i),
   };
 }
@@ -136,20 +147,23 @@ export function instrumentView(i: Inst, wallNow: number): InstrumentView {
 export function absentView(r: Remembered): InstrumentView {
   return {
     key: r.key, model: r.model, serial: r.serial, firmware: r.firmware, driver: r.driver, simulated: false, status: 'absent', message: '', port: null, usb: r.usb,
-    logging: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, meter: null, supply: null, estimateBytesPerHour: 0,
+    logging: false, loggable: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, meter: null, supply: null, estimateBytesPerHour: 0,
   };
 }
 
 /** The numbers that move. `now` on the stamp clock, `offset` = Unix ms − stamp. */
 export function liveView(i: Inst, now: number, offset: number): LiveView {
+  const st = i.log === null ? null : i.log.stats;
+  const rows = st === null ? 0 : st.rows;
   if (now - i.bT >= 1000) {
     i.aT = i.bT;
     i.aN = i.bN;
+    i.aR = i.bR;
     i.bT = now;
     i.bN = i.n;
+    i.bR = rows;
   }
   const dt = now - i.aT;
-  const st = i.log === null ? null : i.log.stats;
   const m = i.metered;
   const md = i.meterDrv;
   const sd = i.supplyDrv;
@@ -163,7 +177,8 @@ export function liveView(i: Inst, now: number, offset: number): LiveView {
     anyLive: i.anyLive,
     readings: i.n,
     perSecond: dt > 0 ? ((i.n - i.aN) * 1000) / dt : 0,
-    rows: st === null ? 0 : st.rows,
+    rowsPerSecond: dt > 0 ? ((rows - i.aR) * 1000) / dt : 0,
+    rows,
     bytes: st === null ? 0 : st.bytes,
     fileRows: st === null || i.file === null ? 0 : st.fileRows,
     fileBytes: st === null || i.file === null ? 0 : st.fileBytes,

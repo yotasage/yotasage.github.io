@@ -24,6 +24,8 @@ test('the events file: every kind of line, a clock pair at the start and every h
   const M = meter.source;
   const S = supply.source;
   ev.connect(now(), { kind: 'instrument', idn: 'HAMEG,HMC8012,029970603,01.207', maker: 'HAMEG', model: 'HMC8012', serial: '029970603', firmware: '01.207', driver: 'hmc8012', key: M }, 'COM7');
+  ev.present(now(), { kind: 'instrument', idn: 'HAMEG,HMC8012,029970603,01.207', maker: 'HAMEG', model: 'HMC8012', serial: '029970603', firmware: '01.207', driver: 'hmc8012', key: M }, 'COM7', 'connected', false);
+  ev.line(now(), M, 'auto-start', 'joined the run');
   meter.event({ kind: 'state', t: now(), state: { ...STATE, errors: ['-113,"Undefined header"'] }, previous: null, changed: [] });
   feed(meter, now(), 5, 200);
   await b.clock.advance(1000);

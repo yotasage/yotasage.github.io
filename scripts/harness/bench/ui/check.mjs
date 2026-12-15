@@ -45,6 +45,9 @@ const READ_PANELS = `${PANELS}.map((p) => ({
   logging: p.dataset.logging !== undefined,
   statusText: p.querySelector('[role="status"]').textContent,
   live: Object.fromEntries([...p.querySelectorAll('[data-live]')].map((e) => [e.dataset.live, e.textContent])),
+  rateKind: p.querySelector('[data-rate]').dataset.rate,
+  rateLabel: p.querySelector('[data-rate] dt').textContent,
+  buttons: [...p.querySelectorAll('button')].map((b) => b.textContent + (b.disabled ? ' (off)' : '')),
   text: p.innerText,
 }))`;
 const READ_FILES = `(() => {
@@ -133,6 +136,8 @@ async function main() {
   await sleep(1500);
   panels = await page.eval(READ_PANELS);
   const v1 = panels.slice(0, 2).map((p) => p.live.value);
+  check('m1 readings a second when nothing is logged', panels.every((p) => p.rateKind === 'readings' && p.rateLabel === 'Readings a second' && !/Rows a second/.test(p.text)) && panels.slice(0, 2).every((p) => Number(p.live.rate) >= 4 && Number(p.live.rate) <= 6),
+    `before a start every panel says "${panels[0].rateLabel}" (${panels.map((p) => p.live.rate).join(', ')}) and none "Rows a second"`);
   check('a3 meters move', v0[0] !== v1[0] && v0[1] !== v1[1], `meter values ${v0.join(' / ')} then ${v1.join(' / ')} after 1.5 s`);
 
   // ---- b. Start all ----------------------------------------------------------------------------------------------
@@ -196,6 +201,13 @@ async function main() {
     await page.screenshot(path.join(shots, 'phone.png'));
   }
   await page.size(1280, 900);
+  const elapsed = await page.eval(`${SESSION}.querySelector('[data-live="elapsed"]')?.textContent ?? ''`);
+  const elapsedS = elapsed.split(':').reduce((a, x) => a * 60 + Number(x), 0);
+  check('m2 rows a second while logging', panels.every((p) => p.rateKind === 'rows' && p.rateLabel === 'Rows a second') && panels.slice(0, 2).every((p) => Number(p.live.rate) >= 4 && Number(p.live.rate) <= 6) && Number(panels[3].live.rate) === 0,
+    `while logging every panel says "${panels[0].rateLabel}": ${panels.map((p) => p.live.rate).join(', ')} (the supply with its master off writes none and shows 0.0)`);
+  const ranS = (Date.now() - tStart) / 1000;
+  check('m3 the run\'s time', Math.abs(elapsedS - ranS) <= 2.5 && (await page.eval(`document.querySelector('[data-testid="bench-joins"]') !== null`)),
+    `"Logging for ${elapsed}" ${ranS.toFixed(1)} s after Start all (from the worker's start time of the run), and the line that says instruments which connect now join it`);
   await sleep(300);
 
   // ---- c. Stop all, the files ------------------------------------------------------------------------------------
@@ -437,15 +449,88 @@ async function main() {
   await until('Norwegian words', 5000, () => page2.eval(`${SESSION}.innerText.includes('Start alle')`)).catch(() => {});
   await sleep(300);
   const nb = await page2.eval(`[${SESSION}, ...${PANELS}, document.querySelector('[data-testid="bench-files"]'), document.querySelector('[data-testid="bench-connect"]')].map((e) => e.innerText).join('\\n')`);
-  const english = ['Start all', 'Stop all', 'Not logging', 'Rows a second', 'Last reading', 'Connected', 'Give the front panel back', 'Disconnect', 'Master output',
+  const english = ['Start all', 'Stop all', 'Not logging', 'Rows a second', 'Readings a second', 'Last reading', 'Connected', 'Give the front panel back', 'Disconnect', 'Master output',
     'Note for the events file', 'Add note', 'Written this session', 'Nothing is being logged', 'Function', 'Range', 'Serial', 'Simulated', 'Channel', 'not armed', 'Connection lost', 'Size', 'Held',
     'Missed', 'Faults', 'Rows', 'rows', 'Download', 'Delete', 'recovered', 'finished', 'Files', 'Instruments', 'Add instrument', 'Connect all', 'off', 'ago', 'DC voltage', 'auto range'];
   const left = english.filter((w) => new RegExp(`(^|[^A-Za-zÆØÅæøå])${w}($|[^A-Za-zÆØÅæøå])`).test(nb));
-  const norwegian = ['Start alle', 'Stopp alle', 'Tilkoblet', 'Rader i sekundet', 'Logger ikke', 'Hovedutgang', 'Notat til hendelsesfilen', 'Last ned', 'Simulert', 'Koble til alle'];
+  const norwegian = ['Start alle', 'Stopp alle', 'Tilkoblet', 'Avlesninger i sekundet', 'Logger ikke', 'Hovedutgang', 'Notat til hendelsesfilen', 'Last ned', 'Simulert', 'Koble til alle'];
   const missing = norwegian.filter((w) => !nb.includes(w));
   check('k1 Norwegian', left.length === 0 && missing.length === 0, `of ${english.length} English labels ${left.length} are left${left.length ? ` (${left.join(', ')})` : ''}; of ${norwegian.length} Norwegian ones ${missing.length} are missing${missing.length ? ` (${missing.join(', ')})` : ''}`);
   await page2.click(LANGUAGE);
   await sleep(300);
+
+  // ---- n. step G1: one instrument connected again, joining a run, events between runs ---------------------------------
+  {
+    const p2 = page2;
+    const panel = (n) => `${PANELS}[${n}]`;
+    const read = () => p2.eval(READ_PANELS);
+    const eventFiles = async () => (await p2.eval(READ_FILES)).filter((f) => /events/i.test(f.name) && !f.recovered);
+    if ((await read()).some((p) => p.logging)) await p2.click(button(SESSION, 'Stop all'));
+    await until('nothing logging, four connected', 8000, async () => (await read()).every((p) => !p.logging && p.status === 'connected'));
+    await p2.click(button(panel(1), 'Disconnect'));
+    await until('meter 2 disconnected', 5000, async () => (await read())[1].status === 'disconnected');
+    let ps = await read();
+    const offered = ps[1].buttons.includes('Connect') && ps[1].buttons.includes('Start logging (off)') && /Connect brings it back/.test(ps[1].statusText);
+    await p2.click(button(SESSION, 'Start all'));
+    await until('three panels logging', 5000, async () => (await read()).filter((p) => p.logging).length === 3);
+    const tRun = Date.now();
+    await sleep(1200);
+    const opensBefore = (await read()).map((p) => p.status).join();
+    await p2.click(button(panel(1), 'Connect'));
+    await until('meter 2 back and logging by itself', 8000, async () => { const q = (await read())[1]; return q.status === 'connected' && q.logging && count(q.live.rows) > 0; }).catch(() => {});
+    ps = await read();
+    check('n1 one instrument connected again from its own panel', offered && ps[1].status === 'connected' && opensBefore === 'connected,disconnected,connected,connected',
+      `meter 2 disconnected by hand showed "Connect" and a disabled "Start logging"; its Connect brought it back (${ps[1].status}) while the others stayed ${opensBefore.replace(',disconnected', '')}`);
+    check('n2 it joined the Start all run by itself', ps[1].logging && count(ps[1].live.rows) > 0, `meter 2 logging: ${ps[1].logging}, ${ps[1].live.rows} rows, without a click on Start`);
+    // Stopped by hand, it stays stopped when it comes back.
+    await p2.click(button(panel(0), 'Stop logging'));
+    await until('meter 1 stopped', 5000, async () => !(await read())[0].logging);
+    await p2.click(button(panel(0), 'Disconnect'));
+    await until('meter 1 disconnected', 5000, async () => (await read())[0].status === 'disconnected');
+    await p2.click(button(panel(0), 'Connect'));
+    await until('meter 1 back', 8000, async () => (await read())[0].status === 'connected');
+    await sleep(1500);
+    ps = await read();
+    const el = await p2.eval(`${SESSION}.querySelector('[data-live="elapsed"]')?.textContent ?? ''`);
+    const elS = el.split(':').reduce((a, x) => a * 60 + Number(x), 0);
+    const ran = (Date.now() - tRun) / 1000;
+    check('n3 stopped by hand stays stopped', ps[0].status === 'connected' && !ps[0].logging && ps[1].logging && ps[0].buttons.includes('Start logging') && Math.abs(elS - ran) <= 2.5,
+      `meter 1 after Stop logging, Disconnect and Connect: ${ps[0].status}, logging ${ps[0].logging}, its Start offered; the run's time ${el} after ${ran.toFixed(1)} s, although its oldest file is closed`);
+    await p2.click(button(SESSION, 'Stop all'));
+    await until('events file finished', 5000, async () => { const e = await eventFiles(); return e.length > 0 && e.every((f) => f.state === 'ready'); });
+    let evs = await eventFiles();
+    const run1 = await download(p2, evs.at(-1).name);
+    const auto = run1.split('\n').filter((l) => /\tauto-start\t/.test(l));
+    // Between two runs: the front panel of supply 1 given back and taken again, with no events file open.
+    await p2.click(button(panel(2), 'Give the front panel back'));
+    await until('supply 1 paused', 5000, async () => (await read())[2].status === 'paused');
+    await sleep(1200);
+    const between = (await eventFiles()).length;
+    await p2.click(button(panel(2), 'Take it back'));
+    await until('supply 1 polled again', 5000, async () => (await read())[2].status === 'connected');
+    await p2.click(button(SESSION, 'Start all'));
+    await until('logging', 5000, async () => (await read()).every((p) => p.logging));
+    await sleep(1500);
+    await p2.click(button(SESSION, 'Stop all'));
+    await until('second events file finished', 5000, async () => { const e = await eventFiles(); return e.length === between + 1 && e.every((f) => f.state === 'ready'); });
+    evs = await eventFiles();
+    const run2 = (await download(p2, evs.at(-1).name)).split('\n');
+    const startAt = run2.findIndex((l) => /\tsession\tstart\t/.test(l));
+    const keptLines = run2.slice(0, startAt).filter((l) => l !== '' && l[0] !== '#');
+    const present = run2.slice(startAt + 1).filter((l) => /\tpresent\t/.test(l));
+    const states = run2.slice(startAt + 1, startAt + 9).filter((l) => /\tstate\t/.test(l));
+    check('n4 auto-start in the events file', auto.length === 1 && auto[0].includes(ps[1].serial), `${evs.length >= 2 ? evs.at(-2).name : '?'}: ${auto.length} auto-start line, naming meter ${ps[1].serial}`);
+    check('n5 events between two runs are kept, and each events file is self-contained',
+      between === evs.length - 1 && /^# clock pair: /.test(run2[2]) && /^# \d+ events? from before this file was opened/.test(run2[3]) && keptLines.some((l) => /\tpanel-pause\t/.test(l)) && keptLines.some((l) => /\tpanel-resume\t/.test(l))
+        && present.length === 4 && states.length === 4 && new Set(evs.map((f) => f.name)).size === evs.length,
+      `${evs.at(-1).name}: clock pair on line 3, ${keptLines.length} kept events before "start" (panel-pause and panel-resume of supply 1 among them: no file was opened for them), then ${present.length} "present" and ${states.length} "state" lines; ${evs.length} events files, all names different`);
+  }
+  const words = readFileSync(path.join(root, 'lib', 'ui', 'i18n', 'bench.ts'), 'utf8').split('\n');
+  const streaming = words.map((l, n) => (/'bench\.port\.streaming':/.test(l) ? `${l} ${words[n + 1]}` : '')).filter((l) => l !== '');
+  check('s1 a streaming meter: what to do at the meter, in both languages',
+    streaming.length === 2 && /Switch the meter off and on/.test(streaming[0]) && /from the program that started it/.test(streaming[0]) && /does not stop a stream/.test(streaming[0])
+      && /Slå multimeteret av og på/.test(streaming[1]) && /fra programmet som startet den/.test(streaming[1]) && /stopper ikke en strøm/.test(streaming[1]),
+    'the port line of a meter left streaming says: nothing was sent, this tool does not stop a stream, switch the meter off and on or stop it from the program that started it (EN and NB; the simulated bench has no streaming meter, so the words are read from lib/ui/i18n/bench.ts)');
 
   // ---- a. nothing was logged as an error ---------------------------------------------------------------------------
   check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);

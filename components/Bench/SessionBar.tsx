@@ -6,8 +6,10 @@ import { fmtBytes, fmtDuration, type LiveBus, LiveWriter } from './live';
 
 interface Props {
   logging: boolean;
-  /** Unix ms of the oldest data file still being written; 0 when none. */
+  /** Unix ms since when logging has gone on (`Snapshot.logSince`); 0 when nothing is logged. */
   since: number;
+  /** The run was started with "Start all": instruments that connect join it. */
+  runAll: boolean;
   /** Bytes of this session's events file as of the snapshot. */
   eventsBytes: number;
   /** Some instrument could be started. */
@@ -22,7 +24,7 @@ interface Props {
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /** Start all and Stop all (D25), a note for the events file, the time and size so far, and the long-run warning (D51). */
-function SessionBar({ logging, since, eventsBytes, canStart, hiddenMs, bus, client, run }: Props) {
+function SessionBar({ logging, since, runAll, eventsBytes, canStart, hiddenMs, bus, client, run }: Props) {
   const { t } = useI18n();
   const root = useRef<HTMLElement | null>(null);
   const writer = useRef<LiveWriter | null>(null);
@@ -70,6 +72,7 @@ function SessionBar({ logging, since, eventsBytes, canStart, hiddenMs, bus, clie
         <button type="submit" className={styles.btn} disabled={note.trim() === ''}>{t('bench.session.noteAdd')}</button>
         {noted && <span className={styles.dim} role="status">{t('bench.session.noteDone')}</span>}
       </form>
+      {logging && runAll && <p className={styles.hint} data-testid="bench-joins">{t('bench.session.joins')}</p>}
       {logging && <p className={styles.warn}>{t('bench.session.longRun')}</p>}
       {hiddenMs > 0 && <p className={styles.warn} role="status" data-testid="bench-was-hidden">{t('bench.session.wasHidden', { time: fmtDuration(hiddenMs) })}</p>}
     </section>

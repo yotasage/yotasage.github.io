@@ -5,7 +5,7 @@ is still open: [notes-E3.md](notes-E3.md).
 
 | File | What it does |
 | --- | --- |
-| `worker/protocol.ts` | The messages both ways and the state's shapes. Types and `PROTOCOL` (1). |
+| `worker/protocol.ts` | The messages both ways and the state's shapes. Types and `PROTOCOL` (2 since step G1). |
 | `worker/client.ts` | Page side: `BenchClient` (commands as promises, `subscribe`), `benchSupport()`. Runs in Node. |
 | `worker/spawn.ts` | `spawnBenchWorker()`, `openBenchClient()`: the only file with `import.meta`. |
 | `worker/bench.worker.ts` | The worker's shell: real clock, `navigator.serial`, OPFS, uncaught errors to the page. Marker `__BENCH_WORKER__`. |
@@ -14,7 +14,8 @@ is still open: [notes-E3.md](notes-E3.md).
 | `worker/ports.ts` | `PortHandle`, `PortSource` (what the core opens), `Metered` (latency), `withTimeout`. |
 | `transport/webserial.ts` | Web Serial ports as `PortSource`, over `lib/serial/port.ts` `SerialLink` unchanged. |
 | `sim/bench.ts` | `SimBench`: two simulated meters and two supplies as a `PortSource`. |
-| `worker/core.test.ts`, `transport/webserial.test.ts` | 15 unit tests. |
+| `worker/core.test.ts`, `worker/gaps.test.ts` (step G1), `transport/webserial.test.ts` | 20 unit tests. |
+| `worker/testrig.ts` | The core tests' rig: `makeRig`, `connected`, `Rig`, `M1`, `M2`, `S1`, `S2`, `SERIALS`, `BENCHES`, `kinds`, `count`, `values`. |
 
 ## What the page does
 
@@ -42,7 +43,7 @@ The worker reaches ports through its own `navigator.serial.getPorts()`: the page
   last snapshot or a later `live` message. `logging`: hold the page's Web Lock and wake lock while true (D38, D51).
   `error`: an error nobody caught in the worker, or the worker died (then every command rejects).
 - Commands, each a promise that resolves when done (the view already shows the result) and rejects with the
-  worker's reason: `start()`, `connect()`, `simulate(on)`, `disconnect(key?)`, `startLog(keys?)`, `stopLog(keys?)`,
+  worker's reason: `start()`, `connect(key?)`, `simulate(on)`, `disconnect(key?)`, `startLog(keys?)`, `stopLog(keys?)`,
   `panel(key, pause)`, `note(text)`, `download(session, id): Promise<{ blob; name }>`, `remove(session, id)`,
   `forget(key)`, `stopAll()`, `shutdown()`.
 - `benchSupport(env = globalThis): { worker; storage; serial; message: string | null }`: `message` says why the tool
@@ -57,17 +58,17 @@ Every command has `req: number` and is answered by one `{ type: 'done'; req; ok:
 | `type` | Fields | What the worker does |
 | --- | --- | --- |
 | `hello` | `version` | Opens the storage, lists files of earlier sessions, loads the remembered instruments. Sends nothing to a port. Another `version` is refused. |
-| `connect` | | Arms every source, opens every granted port that is not bound or frozen, identifies, binds by serial. From then on lost instruments are looked for again. The entry point for connect-on-load (B1b). |
+| `connect` | `key?` | Arms every source, opens every granted port that is not bound or frozen, identifies, binds by serial. From then on lost instruments are looked for again. The entry point for connect-on-load (B1b). With `key` (G1): only that instrument, disconnected by hand before: its own port and ports nobody is known on are opened, other hand-disconnected instruments stay closed; rejects when it does not answer. |
 | `simulate` | `on` | Adds the simulated bench and connects it, or disconnects and removes it. Touches no real port. |
 | `disconnect` | `key?` | Selection back and `SYST:LOC`, closes the link, closes its file. Without `key`: all, and nothing is looked for again. |
-| `log` | `on`, `keys?` | Starts or stops logging for those instruments, or all (D25). A stop closes the file; a start after it opens the next `<n>`. When the last log stops the events file is closed too (downloadable at once); the next line-worthy command opens a new one. |
+| `log` | `on`, `keys?` | Starts or stops logging for those instruments, or all (D25). A stop closes the file; a start after it opens the next `<n>`. With `keys`, an instrument that is not `loggable` is refused; without, such ones are skipped. Without `keys` a start begins a "Start all" run (`runAll`): an instrument that connects while it goes starts logging by itself (an `auto-start` event), except one stopped with `keys` in that run. The run ends when the last log stops. Then the events file is closed too (downloadable at once); events after that are kept in memory and written at the head of the next events file, which a start, a note or a connect opens (G1; [notes-G1.md](notes-G1.md)). |
 | `panel` | `key`, `pause` | D41: pause polling and send `SYST:LOC`, or read the state again and go on. Logging stays wanted. |
 | `note` | `text` | A `note` line in the events file. |
 | `download` | `session`, `id` | The file as a Blob (file-backed, not copied): waits for `released` (D49); refused while the file is open. |
 | `remove` | `session`, `id` | Deletes a released file of this session or a recovered one. |
 | `forget` | `key` | Drops a remembered instrument that is not connected. |
 | `stopAll` | | Disarms, stops every log, gives every panel back, closes every link. The worker stays usable. |
-| `shutdown` | | `stopAll`, then the events file and the storage are closed; `boot` becomes `ended`. |
+| `shutdown` | | `stopAll`, then the events file (kept events get a file of their own first) and the storage are closed; `boot` becomes `ended`. |
 
 ## Messages (`WorkerMessage`, worker → page)
 
@@ -79,7 +80,9 @@ Every command has `req: number` and is answered by one `{ type: 'done'; req; ok:
 
 `version`, `seq` (counts up), `t` (Unix ms), `boot: 'starting' | 'ready' | 'failed' | 'ended'`,
 `session: string | null`, `serial` (Web Serial exists in the worker), `simulated` (the simulated bench is on),
-`armed` ("Connect all" holds), `logging` (any instrument logging), `busy: BusyView[]`, `ports: PortView[]`,
+`armed` ("Connect all" holds), `logging` (any instrument logging), `logSince: number | null` (Unix ms since when
+logging has gone on without a break: the run's elapsed time; G1), `runAll` (the run was started with "Start all" and
+is going; G1), `busy: BusyView[]`, `ports: PortView[]`,
 `instruments: InstrumentView[]`, `files: FileView[]`, `live: LiveView[]`, `problems: string[]` (storage errors and
 uncaught errors, newest last).
 
@@ -91,12 +94,13 @@ uncaught errors, newest last).
   `simulated HMC8012 (1)`. `status`: `free`, `opening`, `identifying`, `bound`, `streaming` (a meter left
   streaming: nothing was sent, the port closed again), `silent`, `unknown`, `duplicate`, `failed` (in use
   elsewhere), `frozen` (D48: never opened again), `released` (closed by Disconnect).
-- `InstrumentView { key; model; serial; firmware; driver; simulated; status; message; port; usb; logging; file; since; lastSeen; losses; meter: MeterState | null; supply: SupplyState | null; estimateBytesPerHour }`.
+- `InstrumentView { key; model; serial; firmware; driver; simulated; status; message; port; usb; logging; loggable; file; since; lastSeen; losses; meter: MeterState | null; supply: SupplyState | null; estimateBytesPerHour }`.
   `key` is `<model>:<serial>`. `status`: `absent` (remembered, not seen this visit), `starting` (state being
   read), `connected`, `paused` (front panel), `lost` (looked for again), `notAnswering` (link closed, tried again
   up to 5 times), `frozen`, `stopping`, `disconnected`. `message`: the last fault or close message. `file`: the
   data file being written. `meter` / `supply`: the drivers' own state shapes ([modules.md](modules.md)).
-  `estimateBytesPerHour`: the size shown before a start (D22).
+  `estimateBytesPerHour`: the size shown before a start (D22). `loggable` (G1): a log of it can be started now (it
+  has a driver and is `starting`, `connected`, `paused`, `lost` or `notAnswering`): the page's Start buttons use it.
 - `FileView` = `StoredFile` ([modules.md](modules.md) `store.ts`) + `current: boolean` (this session's; false:
   found on load). `session` + `id` is the key for `download` and `remove`. Download is offered for `ready` and
   `interrupted` only. Sizes of files being written are as of the snapshot; `LiveView.fileBytes` moves.
@@ -106,7 +110,8 @@ uncaught errors, newest last).
 `key`, `t` (Unix ms of the last reading, 0 before the first), `ageMs` (when the message was made; the page counts
 on from `t`), `text` and `value` (meter: the reply as sent and its number, NaN for over range), `channels` (supply:
 U1, I1, U2, I2 as sent, null for a channel that is off; null for a meter), `anyLive` (supply), `readings` (since the
-worker started), `perSecond` (over the last 1 to 2 s), `rows`, `bytes` (this session), `fileRows`, `fileBytes` (the
+worker started), `perSecond` (readings, over the last 1 to 2 s), `rowsPerSecond` (rows written to its files over the
+same time, 0 when nothing is logged or written; G1), `rows`, `bytes` (this session), `fileRows`, `fileBytes` (the
 current file), `bytesPerHour` (at the rate so far), `latencyMs`, `latencyMaxMs` (send to first reply byte, of the
 present link), `polls`, `held` (meter readings kept while the value did not change), `timeouts` (queries without a
 reply), `faults`, `relocks`, `skipped`.

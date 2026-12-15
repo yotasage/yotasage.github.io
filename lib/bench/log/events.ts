@@ -12,6 +12,13 @@
 // the source (`session`, or the instrument's key `<model>:<serial>`), the kind (one word from KINDS) and the
 // details: `key=value` pairs joined by `; `, or free text for `note`, `error` and `fault`. A tab, CR or LF inside a
 // field is written as a space, so a line is always one event.
+//
+// One file per run, and no event is lost between two (step G1): a file is closed when the last log stops, so it
+// can be downloaded with its data files; the store's journal does not open a closed file again, so the next run
+// gets a new one. Events that happen while no file is open are kept with their own times (at most PENDING_MAX)
+// and written at the head of the next file, before its `start` line; after `start` the owner's `head` writes who
+// is connected and in what state, so every file can be read without the one before it. `stop(true)` (leaving)
+// writes kept events into a file of their own.
 
 import type { Clock } from '../clock';
 import type { MeterEvent, MeterState } from '../drivers/hmc8012';
@@ -27,12 +34,14 @@ import type { BenchStore } from './store';
 export const KINDS = [
   'start', 'stop', 'connect', 'disconnect', 'state', 'settings', 'set', 'master', 'armed', 'mode', 'trip', 'selection',
   'outputs-off', 'output-live', 'gap', 'resume', 'panel-pause', 'panel-resume', 'power-cycle', 'file', 'file-closed',
-  'error', 'fault', 'compound', 'probe', 'note',
+  'error', 'fault', 'compound', 'probe', 'note', 'present', 'auto-start',
 ] as const;
 export type EventKind = (typeof KINDS)[number];
 
 export const SESSION = 'session';
 const HOUR_MS = 3_600_000;
+/** Events kept while no file is open; past it the oldest go, and the next file says how many. */
+export const PENDING_MAX = 20_000;
 const ENC = new TextEncoder();
 const field = (s: string): string => s.replace(/[\t\r\n]+/g, ' ');
 const yes = (b: boolean | null): string => (b === null ? '?' : b ? 'on' : 'off');
@@ -60,6 +69,8 @@ export interface EventLogOptions {
   pair: () => ClockPair;
   /** A clock pair line this often; default every hour. */
   everyMs?: number;
+  /** Called by `start()` after the `start` line with the stamp of it: writes who is connected and their state. */
+  head?: (t: number) => void;
 }
 
 export class EventLog {
@@ -67,6 +78,13 @@ export class EventLog {
   /** Event lines written (comments not counted). */
   lines = 0;
   private readonly everyMs: number;
+  /** Events kept while no file is open. */
+  pending = 0;
+  private kept: string[] = [];
+  private keptAt = 0;
+  private dropped = 0;
+  private lastName = '';
+  private sameName = 1;
   private cancel: (() => void) | null = null;
 
   constructor(
@@ -82,15 +100,39 @@ export class EventLog {
     const t = this.options.clock.now();
     const time = this.store.time;
     const wall = t + time.offsetMs;
-    this.file = this.store.create(eventsName(localFields(wall, time.zone)), 'events', 'text', t);
+    // Two files started in the same second are told apart: `…_093000.txt`, `…_093000-2.txt`.
+    let name = eventsName(localFields(wall, time.zone));
+    if (name === this.lastName) name = `${name.slice(0, -4)}-${++this.sameName}.txt`;
+    else {
+      this.lastName = name;
+      this.sameName = 1;
+    }
+    const file = (this.file = this.store.create(name, 'events', 'text', t));
     this.raw('# Instrument control events, format 1\n# columns: time\tsource\tkind\tdetails\n');
     this.clockPair();
+    const n = this.pending;
+    if (n > 0 || this.dropped > 0) {
+      this.raw(`# ${n} event${n === 1 ? '' : 's'} from before this file was opened (no log was running), with their own times:\n`);
+      if (this.dropped > 0) this.line(t, SESSION, 'error', `${this.dropped} earlier events were not kept: more than ${PENDING_MAX} happened while no events file was open`);
+      const kept = this.kept;
+      // In pieces, so that a long list is not one string.
+      file.records += n;
+      this.lines += n;
+      for (let at = this.keptAt; at < kept.length; at += 500) this.store.write(file, ENC.encode(kept.slice(at, Math.min(at + 500, kept.length)).join('')));
+      this.kept = [];
+      this.keptAt = 0;
+      this.pending = 0;
+      this.dropped = 0;
+    }
     this.line(t, SESSION, 'start', `session=${this.store.session}`);
+    this.options.head?.(t);
     this.arm();
   }
 
-  /** Writes the last line, stops the hourly clock pair and closes the file. */
-  stop(): void {
+  /** Writes the last line, stops the hourly clock pair and closes the file. `flush`: events kept while no file
+   * was open get a file of their own first (on leaving), so they are in storage and not only in memory. */
+  stop(flush = false): void {
+    if (this.file === null && flush && (this.pending > 0 || this.dropped > 0)) this.start();
     if (this.file === null) return;
     this.cancel?.();
     this.cancel = null;
@@ -118,14 +160,26 @@ export class EventLog {
     this.raw(clockLine('text', this.options.pair(), this.store.time.zone));
   }
 
-  /** One event at stamp `t`. Nothing is written before `start()` or after `stop()`. */
+  /** One event at stamp `t`. While no file is open it is kept and written at the head of the next one. */
   line(t: number, source: string, kind: EventKind, details: string): void {
     const file = this.file;
-    if (file === null) return;
     const time = this.store.time;
+    const text = `${isoLocal(t + time.offsetMs, time.zone)}\t${field(source)}\t${kind}\t${field(details)}\n`;
+    if (file === null) {
+      this.kept.push(text);
+      if (this.pending === PENDING_MAX) {
+        this.dropped++;
+        // The oldest goes: the array is cut only now and then, so this stays cheap.
+        if (++this.keptAt >= PENDING_MAX) {
+          this.kept = this.kept.slice(this.keptAt);
+          this.keptAt = 0;
+        }
+      } else this.pending++;
+      return;
+    }
     file.records++;
     this.lines++;
-    this.store.write(file, ENC.encode(`${isoLocal(t + time.offsetMs, time.zone)}\t${field(source)}\t${kind}\t${field(details)}\n`));
+    this.store.write(file, ENC.encode(text));
   }
 
   /** The visitor's note. */
@@ -136,6 +190,12 @@ export class EventLog {
   /** An instrument answered `*IDN?` on a port (`label`: the port as the page names it). */
   connect(t: number, instrument: Instrument, label: string): void {
     this.line(t, instrument.key, 'connect', `serial=${instrument.serial}; model=${instrument.model}; firmware=${instrument.firmware}; port=${label}; idn=${instrument.idn}`);
+  }
+
+  /** At the head of a file: an instrument that is connected already (`status` as the page shows it). Its `state`
+   * line follows from the owner. */
+  present(t: number, instrument: Instrument, label: string, status: string, logging: boolean): void {
+    this.line(t, instrument.key, 'present', `status=${status}; logging=${logging ? 'yes' : 'no'}; serial=${instrument.serial}; model=${instrument.model}; firmware=${instrument.firmware}; port=${label}; idn=${instrument.idn}`);
   }
 
   /** Its link ended: lost, closed, or frozen (the close did not return). */

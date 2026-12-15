@@ -7,14 +7,16 @@ instrument.
 
 ## Run
 
-Serve the site first, then run the check (about 75 s):
+Serve the site first, then run the check (about 100 s):
 
 ```
 npx next dev -p 3061 -H 127.0.0.1          # in the repo root; 3060 is the owner's dev port
 node scripts/harness/bench/ui/check.mjs    # [base URL] [--shots <folder>] [--dump]
 ```
 
-- The base URL defaults to `http://127.0.0.1:3061`; a static export served from `out/` works too.
+- The base URL defaults to `http://127.0.0.1:3061`; a static export served from `out/` works too, and is the way
+  when a `next dev` already runs in this folder (Next refuses a second one): `npm run build:export`, then any static
+  server on 3061 that also answers `/instruments/main` with `main.html`.
 - `--shots <folder>` saves `phone.png`, `desktop-light.png` and `desktop-dark.png` to look at.
 - `--dump` prints the first lines of every file downloaded after the first stop.
 - Exit code 0 when every check passed. One line per check: `PASS`/`FAIL`/`SKIP`, its id, the measured values.
@@ -40,6 +42,9 @@ limit and the whole run stops after 4 minutes.
 | a1 | Four connected panels with a live value within 10 s of opening the page. |
 | a2 | Each panel has a model and a serial; meters first, then supplies, each kind by serial. |
 | a3 | Both meters' values change within 1.5 s. |
+| m1 | Before a start every panel says "Readings a second" (meters 4 to 6) and none "Rows a second". |
+| m2 | While logging every panel says "Rows a second": meters 4 to 6, the supply with its master off 0.0. |
+| m3 | "Logging for" shows the time since Start all within 2.5 s (the worker's `logSince`), and the line that instruments which connect join the run is there. |
 | a4 | No console error, failed request or uncaught exception in any tab or worker during the whole run. |
 | b1 | 20 s after Start all, each meter has 4 to 6 rows a second (the simulated SLOW rate is 5). |
 | b2 | Supply 1 has 0.9 to 2 rows a second. |
@@ -64,7 +69,13 @@ limit and the whole run stops after 4 minutes.
 | j1–j5 | `scrollWidth` is no wider than the window at 1280 px and 390 px: while logging, with the files list filled, and with recovered files. |
 | j6 | Dark theme: dark page background; the files-hint link, a meter value and a panel title have a contrast of at least 4.5. |
 | j7 | Light theme: the files-hint link has a contrast of at least 4.5. |
-| k1 | In Norwegian none of 38 English labels is left in the instruments section, the session bar, the panels and the files list, and 10 Norwegian ones are there. |
+| n1 | Meter 2 disconnected by hand offers "Connect" and a disabled "Start logging"; its Connect brings it back and the other three stay connected. |
+| n2 | Connected during a Start all run, meter 2 logs by itself. |
+| n3 | Meter 1 stopped by hand, disconnected and connected again stays stopped, its Start offered; the run's time counts on from the run's start. |
+| n4 | The run's events file has one `auto-start` line, naming meter 2. |
+| n5 | The front panel of supply 1 given back and taken again between two runs opens no events file; the next run's events file has the clock pair on line 3, the kept `panel-pause` and `panel-resume` before its `start` line, then four `present` and four `state` lines; no two events files have the same name. |
+| s1 | The words for a meter left streaming say that nothing was sent, that the tool does not stop a stream, and what to do at the meter, in English and Norwegian (read from `lib/ui/i18n/bench.ts`: the simulated bench has no streaming meter). |
+| k1 | In Norwegian none of 39 English labels is left in the instruments section, the session bar, the panels and the files list, and 10 Norwegian ones are there. |
 
 Not covered: real Web Serial and real instruments, the high-contrast theme, a route change inside the site while
 logging, a wait of hours, Firefox and Safari.

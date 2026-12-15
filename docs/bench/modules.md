@@ -9,7 +9,8 @@ clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`.
 **The page** (step P1: `pages/instruments/main.tsx`, `components/Bench/`, `styles/Bench.module.css`, the words in
 `lib/ui/i18n/bench.ts`) is in [modules-page.md](modules-page.md); for visitors: [howto.md](howto.md).
 Step notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (logging), [notes-E3.md](notes-E3.md)
-(worker). Facts about the instruments:
+(worker), [notes-G1.md](notes-G1.md) (gaps before the real run). The real run: [real-run.md](real-run.md), compared
+with `scripts/harness/bench/compare/` (its README). Facts about the instruments:
 [notes-B1a-R0.md](notes-B1a-R0.md).
 
 ## Engine (`lib/bench/`, step E1)
@@ -158,6 +159,11 @@ Step notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (log
 
 ## Logging (`lib/bench/log/`, step E2)
 
+One events file per run (G1): `line` while no file is open keeps the event (its own time, at most `PENDING_MAX`; past
+it the oldest go and the next file says how many); `start()` writes the head, the clock pair, the kept events under a
+`#` comment, the `start` line and then calls `head` (the worker writes a `present` line per instrument and its `state`
+line); a second file in the same second gets `-2` before `.txt`; `stop(true)` gives kept events a file of their own.
+
 | File | What it does |
 | --- | --- |
 | `hmcFormat.ts` | The text of the data files: headers, rows, stamp to local time. Pure. |
@@ -220,10 +226,12 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 
 ### `events.ts`
 
-- `KINDS` (every kind of line), `type EventKind`, `SESSION` (`'session'`), `meterStateText(state)`, `supplyStateText(state)`.
-- `class EventLog`: `new EventLog(store, { clock, pair: () => ClockPair, everyMs? (3 600 000) })`; `file`, `lines`;
-  `start()`, `stop()`, `line(t, source, kind: EventKind, details)`, `note(text, t?)`, `clockPair()`,
-  `connect(t, instrument: Instrument, label)`, `disconnect(t, source, info: CloseInfo, frozen?)`,
+- `KINDS` (every kind of line; `present` and `auto-start` since G1), `type EventKind`, `SESSION` (`'session'`),
+  `meterStateText(state)`, `supplyStateText(state)`, `PENDING_MAX` (20 000).
+- `class EventLog`: `new EventLog(store, { clock, pair: () => ClockPair, everyMs? (3 600 000), head?: (t) => void })`;
+  `file`, `lines`, `pending`; `start()`, `stop(flush?)`, `line(t, source, kind: EventKind, details)`, `note(text, t?)`,
+  `clockPair()`, `connect(t, instrument: Instrument, label)`, `present(t, instrument, label, status, logging)`,
+  `disconnect(t, source, info: CloseInfo, frozen?)`,
   `meter(source, e: MeterEvent)`, `supply(source, e: SupplyEvent)` (the logs call these two).
 
 ### `instrumentLog.ts`
