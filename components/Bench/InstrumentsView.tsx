@@ -36,6 +36,8 @@ interface Props {
   /** D66: the instruments were connected by the setting; `onLoadSetting` leads to it. */
   loadConnected: boolean;
   onLoadSetting: () => void;
+  /** The bench view's "Skip the instruments": on to the files. */
+  onSkip: () => void;
 }
 
 const PORT_SHOWN = new Set(['opening', 'identifying', 'streaming', 'silent', 'unknown', 'duplicate', 'failed', 'frozen']);
@@ -77,7 +79,7 @@ function useColumns(count: number): [React.RefObject<HTMLDivElement | null>, num
  * in rows of equal length, or the bench view, with one instrument's inspector at its right. With no instrument it is
  * the first visit's panel: what the tool is, and the two ways to begin.
  */
-export default function InstrumentsView({ client, snap, ready, serial, instruments, anyLinked, settings, update, guard, bus, run, onAdd, loadConnected, onLoadSetting }: Props) {
+export default function InstrumentsView({ client, snap, ready, serial, instruments, anyLinked, settings, update, guard, bus, run, onAdd, loadConnected, onLoadSetting, onSkip }: Props) {
   const { t } = useI18n();
   const deck = settings.view === 'bench';
   const noSerial = serial === false;
@@ -210,6 +212,7 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
             onSim={!simulated ? () => run(() => client.simulate(true)) : null}
             slot={slot}
             onInspect={onInspect}
+            onSkip={onSkip}
           />
         )}
 

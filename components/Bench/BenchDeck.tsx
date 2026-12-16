@@ -34,6 +34,8 @@ interface Props {
   slot: HTMLElement | null;
   /** Opens one instrument's inspector (closing the one that was open), or closes it. */
   onInspect: (key: string, open: boolean) => void;
+  /** "Skip the instruments": on to the Files view. */
+  onSkip: () => void;
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -58,7 +60,7 @@ function tabState(inst: InstrumentView): 'on' | 'hold' | 'off' | 'bad' {
  * drawn in the Instruments view's bar (`slot`), and an instrument's details are the inspector the cards use, at the
  * right of the stage: **Details** on a front opens it at any density.
  */
-export default function BenchDeck({ instruments, busy, guard, bus, client, run, settings, update, onAdd, onSim, slot, onInspect }: Props) {
+export default function BenchDeck({ instruments, busy, guard, bus, client, run, settings, update, onAdd, onSim, slot, onInspect, onSkip }: Props) {
   const { t } = useI18n();
   const memory = useRef<DeckMemory | null>(null);
   if (memory.current === null) memory.current = { views: new Map(), stats: new Map() };
@@ -174,12 +176,6 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
     // Read-only today: the seam refuses, and the bar says so.
     if (!requestControl('', { kind: 'supply.allOff' }).ok) setAllOff((on) => !on);
   };
-  const skip = (): void => {
-    const files = document.getElementById('bench-files');
-    if (files === null) return;
-    files.focus({ preventScroll: true });
-    files.scrollIntoView({ block: 'start' });
-  };
   const hasSupply = instruments.some((i) => i.supply !== null || i.driver === 'hmc8042');
 
   const bar = (
@@ -223,7 +219,7 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
   return (
     <section className={`${card.cards} ${styles.deck}`} data-density={density} aria-label={t('bench.deck.view.bench')} data-testid="bench-deck">
       {slot !== null && createPortal(bar, slot)}
-      {instruments.length > 0 && <button type="button" className={styles.skip} data-act="skip-fronts" onClick={skip}>{t('bench.deck.skip')}</button>}
+      {instruments.length > 0 && <button type="button" className={styles.skip} data-act="skip-fronts" onClick={onSkip}>{t('bench.deck.skip')}</button>}
 
       {instruments.length === 0 && (
         <div className={card.empty} data-testid="bench-deck-empty">

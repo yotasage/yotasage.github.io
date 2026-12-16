@@ -177,7 +177,7 @@ export default function SettingsPanel({ settings, update, models, connected, onD
             <h3 className={styles.setTitle} id="bench-set-connection"><Icon name="link" />{t('bench.set.connection')}</h3>
             <div className={styles.settingsRows} style={{ position: 'relative' }}>
               <HelpNote about={t('bench.col.check')}>{t('bench.col.note')}</HelpNote>
-              <div className={styles.setRow} data-set="connect-on-load" id="bench-set-connect-on-load" style={{ borderTop: 0, paddingRight: 28 }}>
+              <div className={styles.setRow} data-set="connect-on-load" id="bench-set-connect-on-load">
                 <label className={styles.check}>
                   <input type="checkbox" checked={settings.connectOnLoad} onChange={(e) => { const on = e.target.checked; update((s) => setConnectOnLoad(s, on)); }} />
                   <span>{t('bench.col.check')}</span>

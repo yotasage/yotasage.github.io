@@ -752,13 +752,6 @@
   max-width: min(760px, 62vw);
 }
 
-.runSize {
-  color: var(--bn-ink-3);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 /* ---- messages under the run bar, and the waits' tray -------------------------------------------------------------- */
 .notices {
   display: flex;
@@ -1119,9 +1112,6 @@
     display: none;
   }
 
-  .runSize {
-    display: none;
-  }
 
   .runChips {
     order: 3;
@@ -1146,12 +1136,32 @@
 
   .seg button {
     min-width: 44px;
-    height: 40px;
+    height: 44px;
   }
 
+  /* A tag keeps its size; what is pressed is 44 px high round it. */
   .tagBtn {
-    height: 32px;
+    position: relative;
+    height: 24px;
     padding: 0 10px;
+  }
+
+  .tagBtn::before {
+    content: '';
+    position: absolute;
+    inset: -10px -4px;
+  }
+
+  .help > summary {
+    top: -12px;
+    right: -10px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .panelBody > .help > summary {
+    top: 0;
+    right: 2px;
   }
 
   .views {

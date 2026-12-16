@@ -12,12 +12,6 @@
   color: var(--bn-ink-3);
 }
 
-.h2 {
-  margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 650;
-}
-
 .h3 {
   margin: 0;
   color: var(--bn-ink-3);
@@ -71,11 +65,6 @@
   overflow-wrap: anywhere;
 }
 
-.tip {
-  color: var(--bn-ink-2);
-  line-height: 1.5;
-}
-
 /* ---- waits ---------------------------------------------------------------------------------------------------------- */
 .busy {
   display: flex;
@@ -116,13 +105,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-.actionsEnd {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-left: auto;
 }
 
 .btn,
@@ -446,11 +428,6 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* A label that goes when its button has no room for it (the button keeps its icon, its tooltip and its name). */
-.lbl {
   white-space: nowrap;
 }
 
@@ -792,10 +769,6 @@
   align-items: start;
 }
 
-.settingsHead {
-  display: none;
-}
-
 .setCard {
   display: flex;
   flex-direction: column;
@@ -828,6 +801,17 @@
 .settingsRows {
   display: flex;
   flex-direction: column;
+}
+
+/* A group that starts with its "i" (no label line of its own): the "i" stands in the first row. */
+.settingsRows > details:first-child > summary {
+  top: 7px;
+  right: 0;
+}
+
+.settingsRows > details:first-child + .setRow {
+  border-top: 0;
+  padding-right: 32px;
 }
 
 .setRow {

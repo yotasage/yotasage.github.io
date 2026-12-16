@@ -478,6 +478,6 @@
 @media (max-width: 759px) {
   .switch button,
   .switchReset {
-    min-height: 40px;
+    min-height: 44px;
   }
 }

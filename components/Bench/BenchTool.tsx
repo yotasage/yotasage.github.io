@@ -334,6 +334,14 @@ export default function BenchTool() {
       if (part !== null) part.scrollIntoView({ block: 'start' });
     }, 120);
   }, [setTab, update]);
+  // The bench view's "Skip the instruments": the Files view, with the focus on its list.
+  const toFiles = useCallback((): void => {
+    setTab('files');
+    setTimeout(() => {
+      const files = document.getElementById('bench-files');
+      if (files !== null) files.focus({ preventScroll: true });
+    }, 80);
+  }, [setTab]);
   const toWarnings = useCallback(() => { setDiagKey((d) => ({ key: null, n: d.n + 1 })); setTab('diagnostics'); }, [setTab]);
   const ready = client !== null && snap !== null && snap.boot === 'ready';
   // Meters before supplies, each by serial: the order stays the same whatever connects first.
@@ -390,7 +398,7 @@ export default function BenchTool() {
 
         <main className={frame.views} id="main-content">
           <section {...view('instruments')}>
-            <InstrumentsView client={client} snap={snap} ready={ready} serial={support !== null ? support.serial : null} instruments={instruments} anyLinked={anyLinked} settings={settings} update={update} guard={guard} bus={bus} run={run} onAdd={addInstrument} loadConnected={loadConnected} onLoadSetting={openLoadSetting} />
+            <InstrumentsView client={client} snap={snap} ready={ready} serial={support !== null ? support.serial : null} instruments={instruments} anyLinked={anyLinked} settings={settings} update={update} guard={guard} bus={bus} run={run} onAdd={addInstrument} loadConnected={loadConnected} onLoadSetting={openLoadSetting} onSkip={toFiles} />
           </section>
           <section {...view('files')}>
             {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} folder={snap !== null ? snap.folder : null} busy={snap !== null ? snap.busy : NO_BUSY} instruments={instruments} onMeterFiles={toMeterFiles} />}

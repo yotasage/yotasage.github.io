@@ -153,13 +153,6 @@
   justify-self: start;
 }
 
-/* Under the Instruments list: the line that the instruments were connected by the setting. */
-.loaded {
-  margin: 0;
-  color: var(--bn-ink-3);
-  font-size: 0.75rem;
-}
-
 /* Step K4: the copy to a folder, at the top of the Files section. */
 .folder {
   position: relative;
@@ -282,7 +275,6 @@
   overflow-wrap: anywhere;
 }
 
-.clockList,
 .setList {
   display: grid;
   gap: 8px;
@@ -292,7 +284,6 @@
   list-style: none;
 }
 
-.clockList > li,
 .setList > li {
   display: flex;
   flex-wrap: wrap;
