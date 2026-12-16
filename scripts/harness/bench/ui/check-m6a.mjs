@@ -135,7 +135,7 @@ export async function m6aChecks(page, { check, boot, shots, download }) {
 
   // ---- z1: offsets shown after connect, the wait in its section, the line on a card's back, Check clocks ---------------
   const c1 = await page.eval(CLOCKS);
-  const wordsOk = c1.items.every((x, i) => new RegExp(`^${i < 2 ? 'HMC8012' : 'HMC8042'} SIM000${i + 1} \\d+\\.\\d{3} s ${SIM[i] > 0 ? 'ahead of' : 'behind'} this computer, ± \\d+ ms · measured just now$`).test(x.text));
+  const wordsOk = c1.items.every((x, i) => new RegExp(`^${i < 2 ? 'HMC8012' : 'HMC8042'} SIM000${i + 1} (.+ )?\\d+\\.\\d{3} s ${SIM[i] > 0 ? 'ahead of' : 'behind'} this computer, ± \\d+ ms · measured just now( .+)?$`).test(x.text));
   await page.click(`document.querySelector('[data-testid="bench-panel"] [data-act="flip"]')`);
   await until('the clock line on meter 1\'s back', 3000, () => page.eval(`document.querySelector('[data-testid="bench-panel"] [data-testid="bench-clock"]') !== null`));
   const back = await page.eval(`(() => { const b = document.querySelector('[data-testid="bench-panel"] [data-testid="bench-clock"]'); const c = b.querySelector('[data-clock]'); return { text: b.innerText.replace(/\\s+/g, ' '), offset: Number(c.dataset.offset), check: b.querySelector('[data-act="clock-check"]').getAttribute('aria-label') }; })()`);

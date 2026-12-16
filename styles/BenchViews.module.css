@@ -245,16 +245,16 @@ span.fileActions {
   background: var(--bn-ink-3);
 }
 
-.meter[data-status='connected'] .mark {
+:is(.meter, .clockRow)[data-status='connected'] .mark {
   background: var(--bn-go-solid);
 }
 
-.meter:is([data-status='starting'], [data-status='stopping'], [data-status='paused'], [data-status='lost'], [data-status='notAnswering']) .mark {
+:is(.meter, .clockRow):is([data-status='starting'], [data-status='stopping'], [data-status='paused'], [data-status='lost'], [data-status='notAnswering']) .mark {
   border-radius: 1px;
   background: var(--bn-warn-solid);
 }
 
-.meter[data-status='frozen'] .mark {
+:is(.meter, .clockRow)[data-status='frozen'] .mark {
   border-radius: 1px;
   background: var(--bn-bad);
 }
@@ -285,7 +285,8 @@ span.fileActions {
   flex: 0 0 auto;
 }
 
-/* ---- Clocks: each instrument's offset as words and as a mark on one axis, this computer in the middle ------------ */
+/* ---- Clocks (C4, Opus's arrangement): a row per instrument, its offset in large figures and on a scale round this
+   computer's time; the wait under the view's bar; what the offsets mean in a panel under the rows ----------------- */
 .clocks {
   display: flex;
   flex: 1 1 auto;
@@ -293,113 +294,206 @@ span.fileActions {
   min-height: 0;
 }
 
-.clockRows {
-  display: grid;
-  grid-template-columns: minmax(120px, max-content) minmax(0, 1.1fr) minmax(160px, 1fr);
+.clocks > [data-testid='bench-busy'],
+.clocks > [role='alert'] {
+  flex: 0 0 auto;
+  margin: 0 16px 10px;
+}
+
+.clockPage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.clockList {
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-card);
+  background: var(--bn-surface);
+  box-shadow: var(--bn-shadow-1);
   list-style: none;
 }
 
-.clockRows > li {
+.clockRow {
   display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
+  grid-template-columns: minmax(150px, 1fr) minmax(240px, 1.5fr) minmax(220px, 1.4fr) auto;
   align-items: center;
-  gap: 4px 20px;
-  min-height: 48px;
-  padding: 6px 14px;
+  gap: 8px 24px;
+  padding: 14px 18px;
+}
+
+.clockRow + .clockRow {
   border-top: var(--bn-bw) solid var(--bn-line);
+}
+
+.clockRow[aria-busy='true'] .scaleMark {
+  opacity: 0.45;
+}
+
+.clockRow > p {
+  grid-column: 1 / -1;
+}
+
+.clockWho {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.clockName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.clockName > b {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.clockName > span {
+  color: var(--bn-ink-3);
+  font-family: var(--bn-mono);
+  font-size: 0.75rem;
+}
+
+/* The state, as the rail's roster says it: a green dot connected (ringed while it logs), amber, red. */
+.clockState {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: 999px;
+  background: var(--bn-well);
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
   box-sizing: border-box;
 }
 
-.clockRows > li:first-child {
-  border-top: 0;
-  min-height: 34px;
-  color: var(--bn-ink-3);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.clockRow[data-logging] .mark {
+  box-shadow: 0 0 0 2px var(--bn-go-soft), 0 0 0 3px var(--bn-go-line);
 }
 
-.clockRows > li > [data-said] {
-  grid-column: 1 / -1;
-}
-
-.axisHead {
+.clockOffset {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.clockBig {
   font-family: var(--bn-mono);
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
-/* The axis: a hairline, a tick where this computer's clock is, and the instrument's mark. */
-.axis {
+.clockOffset > span {
+  flex: none;
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+}
+
+/* The scale: a track, a tick where this computer's clock is, a bar from it to the instrument's mark. */
+.scale {
   position: relative;
-  height: 20px;
+  height: 40px;
+  min-width: 0;
 }
 
-.axis::before {
-  content: '';
+.scaleTrack {
   position: absolute;
-  top: 50%;
+  top: 11px;
   right: 0;
   left: 0;
-  height: var(--bn-bw);
-  background: var(--bn-line-strong);
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bn-well-2);
+  box-shadow: inset 0 0 0 var(--bn-bw) var(--bn-line);
 }
 
-.axis::after {
-  content: '';
+.scaleBar {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 50%;
-  width: 2px;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: var(--bn-ink-3);
-}
-
-.axisMark {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 1;
-  width: 12px;
-  height: 12px;
-  margin: -6px 0 0 -6px;
-  border: 2px solid var(--bn-surface);
-  border-radius: 50%;
-  background: var(--bn-ink);
-  box-sizing: border-box;
-  transition: transform 300ms var(--bn-ease);
-}
-
-.axisBar {
-  position: absolute;
-  top: 50%;
-  height: 4px;
-  margin-top: -2px;
-  border-radius: 2px;
+  top: 11px;
+  height: 6px;
   background: var(--bn-ink);
   opacity: 0.22;
 }
 
-.clockFoot {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 14px 12px;
-  border-top: var(--bn-bw) solid var(--bn-line);
+.scaleZero {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 2px;
+  height: 18px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--bn-ink-2);
 }
 
-.clockFoot:empty {
-  display: none;
+.scaleMark {
+  position: absolute;
+  top: 6px;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border: 3px solid var(--bn-surface);
+  border-radius: 50%;
+  background: var(--bn-ink);
+  box-shadow: 0 0 0 var(--bn-bw) var(--bn-ink), var(--bn-shadow-1);
+  box-sizing: border-box;
+  transition: left 300ms var(--bn-ease), opacity 150ms var(--bn-ease);
+}
+
+.scaleEnd {
+  position: absolute;
+  top: 26px;
+  color: var(--bn-ink-3);
+  font-family: var(--bn-mono);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.scaleEnd[data-end='lo'] {
+  left: 0;
+}
+
+.scaleEnd[data-end='mid'] {
+  left: 50%;
+  color: var(--bn-ink-2);
+  font-family: var(--bn-font);
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+
+.scaleEnd[data-end='hi'] {
+  right: 0;
+}
+
+.clockAbout {
+  max-width: 96ch;
+  margin: 0;
+  color: var(--bn-ink-2);
+  line-height: 1.55;
 }
 
 /* ---- Settings: the tool's part of "About" ------------------------------------------------------------------------- */
@@ -413,12 +507,21 @@ span.fileActions {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .axisMark {
+  .scaleMark {
     transition: none;
   }
 }
 
 @media (max-width: 1099px) {
+  .clockRow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  }
+
+  .scale {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
   .files {
     position: relative;
     grid-template-columns: minmax(0, 1fr);
@@ -448,11 +551,46 @@ span.fileActions {
     min-height: 44px;
   }
 
-  .clockRows {
-    grid-template-columns: minmax(0, 1fr);
+  .clockRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 12px 14px;
   }
 
-  .clockRows > li:first-child {
-    display: none;
+  .clockOffset,
+  .scale {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+
+  .clockState {
+    height: 24px;
+  }
+
+  .clockWho {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+
+  .clockRow > button {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+  }
+
+  /* The view's bar wraps (other views' bars scroll sideways): its two buttons share a line under the title. */
+  .clockBar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .clockBar > .clockActions {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  .clockBar > .clockActions > button {
+    flex: 1 1 auto;
   }
 }

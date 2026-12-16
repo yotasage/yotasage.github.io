@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ageWords, clockWords, hasClock, type Said } from '../../lib/bench/view/clocks';
+import { ageWords, clockWords, hasClock, offsetSize, type Said } from '../../lib/bench/view/clocks';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import { type BusyView, type ClockView, errorText, type InstrumentView } from '../../lib/bench/worker/protocol';
 import { type TFunc, useI18n } from '../../lib/ui/i18n';
@@ -9,7 +9,6 @@ import tools from '../../styles/BenchTools.module.css';
 import views from '../../styles/BenchViews.module.css';
 import Busy from './Busy';
 import Icon from './frame/icons';
-import Popover from './frame/Popover';
 import { instName, whyText } from './Nickname';
 import SetClocks from './SetClocks';
 
@@ -77,7 +76,7 @@ interface Props {
   client: BenchClient;
 }
 
-/** The axis's half width for these offsets, s: the first round figure that holds the largest of them. */
+/** The scale's half width for these offsets, s: the first round figure that holds the largest of them. */
 const SCALES = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1800, 3600, 7200, 21600, 86400];
 function axisScale(list: readonly InstrumentView[]): number {
   let most = 0;
@@ -87,12 +86,78 @@ function axisScale(list: readonly InstrumentView[]): number {
 }
 const scaleWord = (s: number): string => (s < 1 ? `${Math.round(s * 1000)} ms` : s < 120 ? `${s} s` : s < 7200 ? `${s / 60} min` : `${s / 3600} h`);
 
+/** The offset in large figures: "+15.716 s" ahead, "−6.116 s" behind, "±0 ms" on this computer's time. */
+function bigOffset(s: number): string {
+  const sign = s > 0.0005 ? '+' : s < -0.0005 ? '−' : '±';
+  return `${sign}${offsetSize(s)}`;
+}
+
+/** The state an instrument is in, as the rail's roster says it. */
+const stateWord = (i: InstrumentView, t: TFunc): string => (i.status === 'connected' ? t(i.logging ? 'bench.log.on' : 'bench.log.off') : t(`bench.status.${i.status}`));
+
 /**
- * Step M6a (D74, D75): the Clocks view. Each HMC8012's and HMC8042's offset against this computer as last
- * measured (only what was measured), in words and as a mark on one axis with this computer's clock in its middle
- * (behind to the left, ahead to the right), so the instruments are compared at a glance; **Check clocks** (every
- * connected one, queries only), **Set clocks from this computer…** (the dialog in SetClocks.tsx), and the `clocks`
- * wait after 150 ms: the one after every connect shows here.
+ * Step C4 (Opus's arrangement): one instrument's clock. Who it is with its state; the offset in large figures with
+ * ahead or behind in words, its uncertainty and when it was measured (`ClockText`); its mark on the scale round this
+ * computer's time; and its own Check clock, whose refusal or failure is said in the row.
+ */
+function ClockRow({ inst, scale, now, failed, client }: { inst: InstrumentView; scale: number; now: number; failed: string | undefined; client: BenchClient }) {
+  const { t } = useI18n();
+  const [asking, setAsking] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  const c = inst.clock;
+  const check = (): void => {
+    setAsking(true);
+    setSaid(null);
+    client.measureClocks([inst.key]).then(
+      (r) => {
+        const x = r.results[0];
+        if (x !== undefined && x.result !== 'measured') setSaid(failText(x.reason, t));
+      },
+      (e: unknown) => setSaid(whyText(errorText(e), t)),
+    ).finally(() => setAsking(false));
+  };
+  const at = c === null ? null : Math.max(-1, Math.min(1, c.offsetS / scale)) * 50;
+  const side = c === null ? undefined : c.offsetS > 0.0005 ? 'ahead' : c.offsetS < -0.0005 ? 'behind' : 'level';
+  const refusal = said ?? (failed !== undefined ? failText(failed, t) : null);
+  const size = scaleWord(scale);
+  return (
+    <li className={views.clockRow} data-key={inst.key} data-status={inst.status} data-logging={inst.logging ? '' : undefined} aria-busy={asking || undefined}>
+      <div className={views.clockWho}>
+        <span className={views.clockName}>
+          <b>{inst.nickname !== '' ? inst.nickname : inst.model}</b>
+          <span>{inst.nickname !== '' ? `${inst.model} ${inst.serial}` : inst.serial}</span>
+        </span>
+        <span className={views.clockState}><i className={views.mark} aria-hidden="true" />{stateWord(inst, t)}</span>
+      </div>
+      <div className={views.clockOffset} data-side={side}>
+        <b className={views.clockBig} aria-hidden="true">{c === null ? '–' : bigOffset(c.offsetS)}</b>
+        <ClockText clock={c} now={now} />
+      </div>
+      <div className={views.scale} aria-hidden="true">
+        <span className={views.scaleTrack} />
+        {at !== null && <i className={views.scaleBar} style={{ left: `${50 + Math.min(0, at)}%`, width: `${Math.abs(at)}%` }} />}
+        <span className={views.scaleZero} />
+        {at !== null && <i className={views.scaleMark} data-side={side} style={{ left: `${50 + at}%` }} />}
+        <span className={views.scaleEnd} data-end="lo">{t('bench.clock.axisBehind', { size })}</span>
+        <span className={views.scaleEnd} data-end="mid">{t('bench.clock.here')}</span>
+        <span className={views.scaleEnd} data-end="hi">{t('bench.clock.axisAhead', { size })}</span>
+      </div>
+      <button type="button" className={bench.btnSmall} data-act="clock-check" disabled={asking || inst.status !== 'connected'} aria-label={t('bench.clock.checkOneAria', { name: instName(inst) })} onClick={check}>
+        <Icon name="clock" size={13} />
+        {t('bench.clock.checkOne')}
+      </button>
+      {refusal !== null && <p className={tools.refused} role="alert" data-said="failed">{refusal}</p>}
+    </li>
+  );
+}
+
+/**
+ * Step M6a (D74, D75), arranged as Opus's in step C4: the Clocks view. Each HMC8012's and HMC8042's offset against
+ * this computer as last measured (only what was measured), a row each: in large figures, in words and as a mark on a
+ * scale with this computer's clock in its middle (behind to the left, ahead to the right; one scale for all rows, so
+ * they compare at a glance), with a row's own Check clock; **Check clocks** (every connected one, queries only) and
+ * **Set clocks from this computer…** (the dialog in SetClocks.tsx) in the view's bar; the `clocks` wait after 150 ms
+ * right under the bar (the one after every connect shows here); what the offsets mean in a card under the rows.
  */
 export default function ClocksSection({ instruments, busy, client }: Props) {
   const { t } = useI18n();
@@ -120,13 +185,10 @@ export default function ClocksSection({ instruments, busy, client }: Props) {
   };
   return (
     <div className={views.clocks} role="region" aria-labelledby="bench-clocks-title" data-testid="bench-clocks">
-      <div className={frame.toolbar}>
+      <div className={`${frame.toolbar} ${views.clockBar}`}>
         <h2 className={frame.viewTitle} id="bench-clocks-title">{t('bench.clock.title')}</h2>
         <p className={frame.viewNote}>{t('bench.clock.short')}</p>
-        <Popover kind="icon" icon="info" label="" aria={t('bench.help.about', { what: t('bench.clock.title') })} title={t('bench.help.about', { what: t('bench.clock.title') })} width={420}>
-          <p className={frame.popText}>{t('bench.clock.intro')}</p>
-        </Popover>
-        <span className={frame.toolbarEnd}>
+        <span className={`${frame.toolbarEnd} ${views.clockActions}`}>
           <button type="button" className={bench.btn} data-act="clocks-check" disabled={!connected || checking || setting} title={t('bench.clock.checkHelp')} onClick={check}>
             <Icon name="clock" size={14} />
             {t('bench.clock.check')}
@@ -136,38 +198,24 @@ export default function ClocksSection({ instruments, busy, client }: Props) {
           </button>
         </span>
       </div>
+      {waits.map((b) => <Busy key={b.id} busy={b} after={150} label={setting ? 'bench.busy.setting' : undefined} />)}
+      {error !== null && <p className={tools.refused} role="alert">{error}</p>}
       <div className={frame.scroll}>
-        {list.length === 0 ? (
-          <p className={views.none}>{t('bench.clock.empty')}</p>
-        ) : (
-          <section className={frame.panel}>
-            <ul className={views.clockRows}>
-              <li aria-hidden="true">
-                <span>{t('bench.diag.col.instrument')}</span>
-                <span>{t('bench.clock.col')}</span>
-                <span className={views.axisHead}><span>{t('bench.clock.axisBehind', { size: scaleWord(scale) })}</span><span>0</span><span>{t('bench.clock.axisAhead', { size: scaleWord(scale) })}</span></span>
-              </li>
-              {list.map((i) => {
-                const at = i.clock !== null ? Math.max(-1, Math.min(1, i.clock.offsetS / scale)) * 50 : null;
-                return (
-                  <li key={i.key} data-key={i.key} data-status={i.status}>
-                    <span className={tools.clockName}>{instName(i)}</span>
-                    <ClockText clock={i.clock} now={now} />
-                    <span className={views.axis} aria-hidden="true">
-                      {at !== null && <i className={views.axisBar} style={{ left: `${50 + Math.min(0, at)}%`, width: `${Math.abs(at)}%` }} />}
-                      {at !== null && <i className={views.axisMark} style={{ left: `${50 + at}%` }} />}
-                    </span>
-                    {failed[i.key] !== undefined && <span className={tools.refused} data-said="failed">{failText(failed[i.key], t)}</span>}
-                  </li>
-                );
-              })}
+        <div className={views.clockPage}>
+          {list.length === 0 ? (
+            <p className={views.none}>{t('bench.clock.empty')}</p>
+          ) : (
+            <ul className={views.clockList}>
+              {list.map((i) => <ClockRow key={i.key} inst={i} scale={scale} now={now} failed={failed[i.key]} client={client} />)}
             </ul>
-            <div className={views.clockFoot}>
-              {waits.map((b) => <Busy key={b.id} busy={b} after={150} label={setting ? 'bench.busy.setting' : undefined} />)}
-              {error !== null && <p className={tools.refused} role="alert">{error}</p>}
+          )}
+          <section className={frame.panel} aria-labelledby="bench-clocks-about">
+            <header className={frame.panelHead}><h3 className={`${frame.panelTitle} ${views.title}`} id="bench-clocks-about"><Icon name="info" size={15} />{t('bench.clock.aboutTitle')}</h3></header>
+            <div className={frame.panelBody}>
+              <p className={views.clockAbout}>{t('bench.clock.intro')}</p>
             </div>
           </section>
-        )}
+        </div>
       </div>
       {open && <SetClocks instruments={instruments} waits={waits} client={client} onRunning={setSetting} onClose={() => setOpen(false)} />}
     </div>
