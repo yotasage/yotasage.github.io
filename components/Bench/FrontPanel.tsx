@@ -19,6 +19,7 @@ import { type LiveBus, LiveWriter } from './live';
 import ScreenFront from './ScreenFront';
 import { warnLabel } from './Warnings';
 import { Ident, instName } from './Nickname';
+import { StartButton } from './LogPlan';
 
 /** What a panel shows that is the page's own (never the instrument's): kept by the bench while a panel is not
  * drawn (single mode), gone with the visit. */
@@ -556,7 +557,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
           {inst.logging ? (
             <Confirm label={t('bench.log.stop')} className={bench.btnSmall} act="stop" guard={guardMine} question={(time) => t('bench.guard.stopOne', { time })} yes={t('bench.guard.yesStop')} no={t('bench.guard.no')} onYes={() => run(() => client.stopLog([key]))} />
           ) : (
-            <button type="button" className={bench.btnSmall} data-act="start" data-primary="" disabled={!canLog} onClick={() => run(() => client.startLog([key]))}>{t('bench.log.start')}</button>
+            <StartButton inst={inst} settings={settings} client={client} run={run} className={bench.btnSmall} act="start" primary disabled={!canLog} label={t('bench.log.start')} />
           )}
           {inst.status === 'connected' && <button type="button" className={bench.btnSmall} data-act="give" title={t('bench.panel.giveHelp')} onClick={() => run(() => client.panel(key, true))}>{t('bench.panel.give')}</button>}
           {inst.status === 'paused' && <button type="button" className={bench.btnSmall} data-act="take" data-primary="" onClick={() => run(() => client.panel(key, false))}>{t('bench.panel.take')}</button>}

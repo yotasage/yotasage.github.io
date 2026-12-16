@@ -7,11 +7,11 @@ instrument.
 
 ## Run
 
-Serve the site first, then run the check (about 10 minutes; `--deck` runs a1, a2 and the bench view's d1–d13, r1–r13, step X4's x1–x10 and step X5's y1–y14 alone, about 4 minutes; `--k3` runs a1, a2 and step K3's q1–q6 alone, about 1 minute; `--k4` runs a1, a2 and step K4's p1–p8 alone, about 2 minutes):
+Serve the site first, then run the check (about 13 minutes; `--deck` runs a1, a2 and the bench view's d1–d13, r1–r13, step X4's x1–x10 and step X5's y1–y14 alone, about 4 minutes; `--k3` runs a1, a2 and step K3's q1–q6 alone, about 1 minute; `--k4` runs a1, a2 and step K4's p1–p8 alone, about 2 minutes; `--m2` runs a1, a2 and step M2's t1–t8 alone, about 2.5 minutes):
 
 ```
 npx next dev -p 3061 -H 127.0.0.1          # in the repo root; 3060 is the owner's dev port
-node scripts/harness/bench/ui/check.mjs    # [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4]
+node scripts/harness/bench/ui/check.mjs    # [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4] [--m2]
 node scripts/harness/bench/ui/check.mjs --serial [--minutes <n>]   # step K5: over the fake Web Serial, about 2 minutes
 node scripts/harness/bench/ui/check.mjs --og                       # writes public/og/instruments.png
 ```
@@ -41,7 +41,7 @@ Edge is started from `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.e
 download folder under `.local/bench-ui/` (git-ignored), `--remote-debugging-port=0` (the port is read from the
 profile's `DevToolsActivePort`), `--disable-sync --disable-features=msImplicitSignin` (docs/agent-workflow.md, "Test
 harness"). The script ends that Edge by pid and removes both folders, also when a check throws; every wait has a time
-limit and the whole run stops after 15 minutes.
+limit and the whole run stops after 20 minutes.
 
 ## Files
 
@@ -57,6 +57,7 @@ limit and the whole run stops after 15 minutes.
 | `check-x5.mjs` | The checks of step X5 (y1–y14), called by `check-deck.mjs` right after x4: the diagnostics view and Copy debug. Its own message filter (`window.__x5`, on `hook.mjs`) adds made-up entries, numbered from 2 000 000, to the state's `diag` and to every `diagnostics` reply that asks for entries (it records each request's `since` and `limit`); it grants the clipboard (`Browser.grantPermissions`) and reads it back. `check-x4.mjs` exports `CONTRAST` for it. |
 | `check-k3.mjs` | The checks of step K3 (q1–q6), called by `check.mjs` after the bench view's (and alone with `--k3`): the console, nicknames, Stop the stream and Connect on load. Its own recorder (`window.__k3`, `Worker.prototype.postMessage` wrapped before the page's scripts) keeps the `console`, `nickname`, `streamStop`, `connect` and `simulate` commands posted, so "never posted" is read. It uses the page's two test forms of the simulated bench: `#sim-stream` (the second meter left streaming, as a dead tab's `DATA:STREAM 1` leaves it) and `#sim-idle` (added, not connected). With `--shots`, `k3-stream-phone.png` and `k3-console-phone.png`. |
 | `check-k4.mjs` | The checks of step K4 (p1–p8), called by `check.mjs` after K3's (and alone with `--k4`): the copy to a folder. The folder is the OPFS directory `k4-folder`, handed over by a hook installed before the page's scripts that replaces `showDirectoryPicker` and records its options (D63); sessionStorage `k4.perm` = `prompt` stands for a browser restart (queryPermission says `prompt` until requestPermission, in a click, grants it) and `k4.nopicker` takes the picker away. A refused folder is made in the worker over its own DevTools session (`cdp.mjs` keeps a page's workers in `page.workers`): its directory handles reject with NotAllowedError for `k4-folder` and its `.parts` folders. The copied files are read back from OPFS and compared with the Downloads. With `--shots`, `k4-folder-phone.png`. |
+| `check-m2.mjs` | The checks of step M2 (t1–t8), called by `check.mjs` after K4's (and alone with `--m2`): a log's rate and format, the size an hour beside Start, Stop after / Stop at. One run of a minute: meter 1 at a 10 s mean as plain CSV, a run stop time of 0:01 chosen before Start all; then the mean file's rows, the events file's `scheduled-stop` line and the every-reading files' growth against the size shown. Fields and selects are set through the native value setter and an `input`/`change` event (as typing or picking). |
 | `hook.mjs` | `MESSAGE_HOOK`, installed before the page's scripts: `window.__patch` changes the worker's messages on their way in (what the simulated bench, inside the worker, cannot be made to do from the page), `window.__replay()` delivers the last state again through it, `window.__acks` records the page's `ackDiagnostics`. Used by v6 and x1–x10. |
 | `check-view.mjs` | The checks of step U2 (v1–v10, u4), called by `check.mjs`: a card's faces, the trouble mark, pins, units, the stop question's setting; `choose` and `fill` change a select and an input as a visitor would. |
 | `cdp.mjs` | Edge and the DevTools protocol: `launch(workDir)` gives `newPage`, `closePage`, `downloads`, `close`; a `Page` has `eval`, `click` (a real mouse click, so downloads have a user gesture), `type`, `size`, `screenshot`, and collects console errors, failed requests and uncaught exceptions of the tab and its workers. |
@@ -197,6 +198,14 @@ limit and the whole run stops after 15 minutes.
 | p6 | After a reload standing for a browser restart the kept folder asks (Reconnect folder, nothing posted until the click); the run's files are listed as recovered "in the folder as …"; "Save to the folder" on the recovered events file writes it byte-equal to its Download (one `folderSave` posted). |
 | p7 | A copy wait (added to the state through `hook.mjs`) shows "Copying to the folder… 1.00 MB of 4.00 MB · N s so far · about N s left" with a progress bar; a new one is not shown at 60 ms and is at 560 ms. |
 | p8 | Stop copying posts no folder and forgets the kept one, with Undo bringing it back; at 390 px the files section fits with 42 px targets; in dark the bar's text has contrast ≥ 4.5; in Bokmål it says "Kopierer nye loggfiler til mappen". |
+| t1 | Step M2: meter 1's back says every reading in the HMC format by default; beside every Start the size an hour (three; none for the supply with every output off) and beside Start all their sum; choosing "Mean over 10 s, plain CSV" on its back makes its size over 10 times smaller, the back's size equal to the Start's, and Start all smaller by the same. |
+| t2 | Settings: the tool's plan is every reading, HMC; the HMC8042's is "as the tool"; "Instruments that differ" lists meter 1's "Log: Mean over 10 s, plain CSV". |
+| t3 | Before a start "Stop after 1:00" reads "Stops 1:00 after Start all." with Cancel, which takes it back; "1:5" is refused in place ("Write the time as h:mm…"); "Stop at 23:59" reads "Stops at 23:59:00 once started.", then Cancel. |
+| t4 | "Stop after 0:01" chosen before Start all: once started the session bar says "Stops in 0:00:59, at …" (55–60 s left), and every log stops by itself 58–63 s after the click, with no question asked; the field is then empty. |
+| t5 | During that run: a plan changed on meter 1's back says "Applies at the next start: this log goes on as Mean over 10 s, plain CSV." and goes when changed back; at 390 px the session bar, plan and stop fields fit with no sideways scroll; the stop field in dark has contrast ≥ 4.5; in Bokmål "Stopper om …, kl. …". |
+| t6 | Meter 1's `HMC8012_<serial>_<n>_avg10s.csv`: `#` lines, then `Time,DCV mean [V],DCV min [V],DCV max [V],count`, 5–7 rows on whole 10 s, 10 s apart, each mean within min..max with a whole count > 0; the events file has `scheduled-stop` with `at=` and `stopped=` naming the meters. |
+| t7 | The size an hour shown before the start against the growth of the rows written (their bytes over their own time span, header left out) for meter 2 and supply 1 (every reading, HMC): within 10 %. |
+| t8 | During a run "Stop after 0:30" is set at once (1 790–1 800 s left) and Cancel takes it from the worker with the run going on; meter 2's own stop on its back likewise; set again, kept in sessionStorage, and after a reload the session bar says "The page was reloaded before the stop time you set (…)", gone after OK with nothing kept. |
 | w1 | Step K5 (`--serial`): in the tab `navigator.serial` is the fake (`FakeSerial`, from the init script) and in the bench worker too, its chunk prefixed once by the interception and no interception failed. |
 | w2 | **Add instrument** asks `requestPort` with the instruments' vendor only: with the other vendor's board chosen the browser's list has nothing to offer (no panel, no alert, nothing granted); with meter 1's port chosen it is granted, opened and bound by its `*IDN?`: one HMC8012 WS0001, connected, no port listed with a problem. |
 | w3 | Three more ports granted, supply 2's held open by the tab itself (the fake's hub: in use elsewhere): **Connect all** binds meter 2 and supply 1, and supply 2's port says "could not be opened (in use by another program or tab?)"; let go and Connect all again, four panels in order (HMC8012 WS0001, WS0002, HMC8042 WS0003, WS0004). |

@@ -6,6 +6,8 @@ import styles from '../../styles/Bench.module.css';
 import Confirm from './Confirm';
 import { itemLabel } from './items';
 import { LookSelect, lookWord } from './LookPicker';
+import { PlanSelect, planWord } from './LogPlan';
+import type { LogPlan } from '../../lib/bench/log/plan';
 
 interface Props {
   settings: BenchSettings;
@@ -56,7 +58,9 @@ export default function SettingsPanel({ settings, update, models, connected, onC
       ? word(o.value as Units)
       : o.name === 'look'
         ? lookWord(o.value as Look, t)
-        : (o.value as readonly string[]).length > 0
+        : o.name === 'plan'
+          ? planWord(o.value as LogPlan, t)
+          : (o.value as readonly string[]).length > 0
           ? (o.value as readonly string[]).map((id) => itemLabel(id, t)).join(', ')
           : t('bench.view.pinsNone');
 
@@ -128,6 +132,20 @@ export default function SettingsPanel({ settings, update, models, connected, onC
         })}
       </div>
       <p className={styles.backNote}>{t('bench.view.pinHint')}</p>
+
+      <div className={styles.settingsRows}>
+        <label className={styles.setRow} data-set="plan-tool">
+          <span>{t('bench.plan.tool')}</span>
+          <PlanSelect settings={settings} update={update} scope={TOOL} chain={[]} levelName={() => t('bench.view.level.tool')} className={styles.select} />
+        </label>
+        {all.map((model) => (
+          <label key={model} className={styles.setRow} data-set={`plan-${model}`}>
+            <span>{t('bench.plan.model', { model })}</span>
+            <PlanSelect settings={settings} update={update} scope={modelScope(model)} chain={[modelScope(model)]} levelName={() => t('bench.view.level.tool')} className={styles.select} />
+          </label>
+        ))}
+      </div>
+      <p className={styles.backNote}>{t('bench.plan.note')}</p>
 
       <section className={styles.differ} ref={differ} aria-labelledby="bench-differ-title" data-set="differ" data-count={own.length}>
         <div className={styles.differHead}>

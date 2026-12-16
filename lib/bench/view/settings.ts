@@ -1,6 +1,7 @@
 // Instrument control: the page's view settings (step U2). Framework-free. One versioned `localStorage` key holds
-// everything the visitor chose about how the page looks: nothing here reaches the worker, the instruments or the
-// log files.
+// everything the visitor chose about how the page looks and, since step M2, how each instrument logs (`plan`: rate
+// and format, D70, D71), which the page sends with each Start; nothing else here reaches the worker, the
+// instruments or the log files.
 //
 // A *view setting* goes through levels: the tool's default, a default per instrument model, and one instrument's
 // own. A level that says nothing about a setting takes the level above's. The levels under the tool's are kept by
@@ -11,6 +12,7 @@
 // and its reader in `READ`. `resolve`, `inherited`, `setView`, the storage and the page's level pickers take it
 // from there.
 
+import { DEFAULT_PLAN, type LogPlan, planOf, planRefusal } from '../log/plan';
 import type { Units } from './format';
 
 export const SETTINGS_KEY = 'bench.settings';
@@ -31,6 +33,8 @@ export interface ViewSettings {
   /** Ids of the items of a card's back that are shown on its front too, in the order they were pinned. */
   pins: readonly string[];
   look: Look;
+  /** M2 (D70, D71): the rate and format a log of it is started with; every reading in the HMC format by default. */
+  plan: LogPlan;
 }
 
 /** How the instruments are laid out on the page (step U4): the grid of cards, or the bench of whole front
@@ -43,7 +47,7 @@ export const DENSITIES: readonly Density[] = ['two', 'one', 'single'];
 export type ViewName = keyof ViewSettings;
 export type ViewLevel = { readonly [K in ViewName]?: ViewSettings[K] };
 
-export const VIEW_DEFAULTS: ViewSettings = { units: 'si', pins: [], look: 'standard' };
+export const VIEW_DEFAULTS: ViewSettings = { units: 'si', pins: [], look: 'standard', plan: DEFAULT_PLAN };
 
 const MAX_PINS = 40;
 
@@ -57,6 +61,7 @@ const READ: { readonly [K in ViewName]: (v: unknown) => ViewSettings[K] | undefi
     return out;
   },
   look: (v) => (v === 'standard' || v === 'screen' ? v : v === 'panel' ? 'screen' : undefined),
+  plan: (v) => (planRefusal(v) === '' ? planOf(v as LogPlan) : undefined),
 };
 
 const VIEW_NAMES = Object.keys(VIEW_DEFAULTS) as ViewName[];

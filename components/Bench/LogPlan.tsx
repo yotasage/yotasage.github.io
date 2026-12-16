@@ -1,0 +1,145 @@
+import React, { useMemo } from 'react';
+import { type LogPlan, samePlan } from '../../lib/bench/log/plan';
+import { PLAN_VALUES, type PlanValue, planFromValue, planValue, sizeOf } from '../../lib/bench/view/logPlan';
+import { type BenchSettings, chainOf, inherited, instrumentScope, isSet, resolve, setView, TOOL } from '../../lib/bench/view/settings';
+import type { BenchClient } from '../../lib/bench/worker/client';
+import type { InstrumentView } from '../../lib/bench/worker/protocol';
+import { type TFunc, useI18n } from '../../lib/ui/i18n';
+import styles from '../../styles/Bench.module.css';
+import tools from '../../styles/BenchTools.module.css';
+import { fmtBytes } from './live';
+import { applyPending, StopField, stopWhy } from './StopAfter';
+
+// Step M2 (D70, D71): a log's rate and format as one choice (`plan` of the view settings, through the tool, model
+// and instrument levels), the size an hour beside every Start, and the Start that sends the plan.
+
+type Update = (change: (s: BenchSettings) => BenchSettings) => void;
+
+/** A plan in words: "Mean over 10 s, plain CSV". */
+export function planWord(p: LogPlan, t: TFunc): string {
+  const v = planValue(p);
+  return v.startsWith('mean-') ? t('bench.plan.v.mean', { s: v.slice(5) }) : t(`bench.plan.v.${v}`);
+}
+
+export const planOfInst = (s: BenchSettings, inst: Pick<InstrumentView, 'model' | 'key'>): LogPlan => resolve(s, 'plan', chainOf(inst.model, inst.key)).value;
+
+/** Every instrument's plan, sent with Start all (the defaults too: the page's choice is the one that holds). */
+export function plansOf(s: BenchSettings, insts: readonly InstrumentView[]): Record<string, LogPlan> {
+  const out: Record<string, LogPlan> = {};
+  for (const i of insts) out[i.key] = planOfInst(s, i);
+  return out;
+}
+
+/** The size an hour of a Start all: every instrument that would start, with its plan; 0 when none is known. */
+export function sizeAll(s: BenchSettings, insts: readonly InstrumentView[]): number {
+  let n = 0;
+  for (const i of insts) if (i.loggable && !i.logging) n += sizeOf(i, planOfInst(s, i));
+  return n;
+}
+
+/** "≈ 1.62 MB an hour", beside a Start; nothing while the size is not known. */
+export function SizeTag({ bytes, all }: { bytes: number; all?: boolean }) {
+  const { t } = useI18n();
+  if (!(bytes > 0)) return null;
+  return (
+    <span className={tools.size} data-testid={all ? 'bench-size-all' : 'bench-size'} data-bytes={Math.round(bytes)} title={t(all ? 'bench.plan.sizeAllHelp' : 'bench.plan.sizeHelp')}>
+      {t(all ? 'bench.plan.sizeAll' : 'bench.plan.size', { size: fmtBytes(bytes) })}
+    </span>
+  );
+}
+
+/** Start one instrument with its plan, then the stop time chosen for it before; its size an hour beside it. */
+export function StartButton({ inst, settings, client, run, className, disabled, act, primary, label }: {
+  inst: InstrumentView;
+  settings: BenchSettings;
+  client: BenchClient;
+  run: (action: () => Promise<unknown>) => void;
+  className: string;
+  disabled: boolean;
+  act?: string;
+  primary?: boolean;
+  label: string;
+}) {
+  const { t } = useI18n();
+  const plan = planOfInst(settings, inst);
+  const key = inst.key;
+  const start = (): void =>
+    run(async () => {
+      await client.startLog([key], { [key]: plan });
+      try {
+        await applyPending(client, [key]);
+      } catch (e) {
+        throw new Error(t('bench.stop.notSet', { why: stopWhy(e, t) }));
+      }
+    });
+  return (
+    <>
+      <button type="button" className={className} data-act={act} data-primary={primary ? '' : undefined} disabled={disabled} onClick={start}>{label}</button>
+      {!disabled && <SizeTag bytes={sizeOf(inst, plan)} />}
+    </>
+  );
+}
+
+/** The choice of a plan at one level: "As <level>: <plan>" (not at the tool's) and the eight plans. */
+export function PlanSelect({ settings, update, scope, chain, levelName, className }: {
+  settings: BenchSettings;
+  update: Update;
+  scope: string;
+  chain: readonly string[];
+  levelName: (from: string) => string;
+  className: string;
+}) {
+  const { t } = useI18n();
+  const top = scope === TOOL;
+  const own = top || isSet(settings, 'plan', scope);
+  const above = top ? null : inherited(settings, 'plan', chain, scope);
+  const value = top ? planValue(settings.tool.plan) : own ? planValue(resolve(settings, 'plan', [scope]).value) : '';
+  return (
+    <select
+      className={className}
+      value={value}
+      onChange={(e) => {
+        const p = planFromValue(e.target.value);
+        update((s) => setView(s, scope, 'plan', p));
+      }}
+    >
+      {above !== null && <option value="">{t('bench.view.as', { level: levelName(above.from), value: planWord(above.value, t) })}</option>}
+      {PLAN_VALUES.map((v: PlanValue) => <option key={v} value={v}>{planWord(planFromValue(v) as LogPlan, t)}</option>)}
+    </select>
+  );
+}
+
+/**
+ * One instrument's log on its card's back and in the bench view's details: its plan (with the way back to the one
+ * above), the size an hour, "applies at the next start" while a log with another plan runs, and its own stop time.
+ */
+export function PlanField({ inst, settings, update, client }: { inst: InstrumentView; settings: BenchSettings; update: Update; client: BenchClient }) {
+  const { t } = useI18n();
+  const chain = useMemo(() => chainOf(inst.model, inst.key), [inst.model, inst.key]);
+  const scope = instrumentScope(inst.key);
+  const levelName = (from: string): string => (from === TOOL ? t('bench.view.level.tool') : from.slice(2));
+  const plan = resolve(settings, 'plan', chain).value;
+  const next = inst.logging && inst.logPlan !== null && !samePlan(plan, inst.logPlan);
+  const size = sizeOf(inst, plan);
+  return (
+    <>
+      <div className={tools.block} data-testid="bench-plan" data-plan={planValue(plan)}>
+        <div className={styles.own} data-own="plan">
+          <label>
+            <span>{t('bench.plan.here')}</span>{' '}
+            <PlanSelect settings={settings} update={update} scope={scope} chain={chain} levelName={levelName} className={styles.select} />
+          </label>
+          {isSet(settings, 'plan', scope) && (
+            <button type="button" className={styles.btnSmall} data-act="plan-inherit" onClick={() => update((s) => setView(s, scope, 'plan', undefined))}>
+              {t('bench.view.inherit', { level: levelName(inherited(settings, 'plan', chain, scope).from) })}
+            </button>
+          )}
+        </div>
+        {size > 0 && <p className={tools.note} data-testid="bench-plan-size" data-bytes={Math.round(size)}>{t('bench.plan.size', { size: fmtBytes(size) })}</p>}
+        {next && <p className={tools.next} role="status" data-said="next">{t('bench.plan.next', { plan: planWord(inst.logPlan as LogPlan, t) })}</p>}
+        <p className={tools.note}>{t('bench.plan.note')}</p>
+      </div>
+      <StopField inst={inst.key} active={inst.stopAt} logging={inst.logging} client={client} />
+    </>
+  );
+}

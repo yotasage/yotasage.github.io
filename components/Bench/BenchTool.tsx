@@ -432,7 +432,7 @@ export default function BenchTool() {
       </section>
 
       {client !== null && ready && (
-        <SessionBar logging={logging} hasRun={snap !== null && snap.files.some((f) => f.current && f.kind === 'data')} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} />
+        <SessionBar logging={logging} hasRun={snap !== null && snap.files.some((f) => f.current && f.kind === 'data')} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} settings={settings} instruments={instruments} stopAt={snap !== null ? snap.stopAt : null} />
       )}
 
       {client !== null && ready && deck && (

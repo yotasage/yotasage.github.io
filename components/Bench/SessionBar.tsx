@@ -1,9 +1,14 @@
 import React, { memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { BenchSettings } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
+import type { InstrumentView } from '../../lib/bench/worker/protocol';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
+import tools from '../../styles/BenchTools.module.css';
 import Confirm from './Confirm';
 import { fmtBytes, fmtDuration, type LiveBus, LiveWriter } from './live';
+import { plansOf, SizeTag, sizeAll } from './LogPlan';
+import { applyPending, clockText, StopField, stopWhy, useKeptStops, useRunPending } from './StopAfter';
 
 interface Props {
   logging: boolean;
@@ -24,6 +29,10 @@ interface Props {
   bus: LiveBus;
   client: BenchClient;
   run: (action: () => Promise<unknown>) => void;
+  /** M2: each instrument's plan (D70, D71) is sent with Start all; the run's stop time (D69), Unix ms or null. */
+  settings: BenchSettings;
+  instruments: readonly InstrumentView[];
+  stopAt: number | null;
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -33,8 +42,21 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
  * apart from it at the row's end, Stop all (D25; it asks first once a run is long), a note for the events file, and
  * the advice for long runs (D51), shown before a run too so that nothing moves when one starts.
  */
-function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hiddenMs, guard, bus, client, run }: Props) {
-  const { t } = useI18n();
+function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hiddenMs, guard, bus, client, run, settings, instruments, stopAt }: Props) {
+  const { t, locale } = useI18n();
+  const kept = useKeptStops(stopAt, instruments);
+  // A stop time set or chosen stays in sight; the field to set one folds with the note on a phone.
+  const runChosen = useRunPending();
+  const stopOut = stopAt !== null || runChosen !== undefined;
+  const startAll = (): void =>
+    run(async () => {
+      await client.startLog(undefined, plansOf(settings, instruments));
+      try {
+        await applyPending(client, undefined);
+      } catch (e) {
+        throw new Error(t('bench.stop.notSet', { why: stopWhy(e, t) }));
+      }
+    });
   const root = useRef<HTMLElement | null>(null);
   const writer = useRef<LiveWriter | null>(null);
   if (writer.current === null) writer.current = new LiveWriter();
@@ -78,7 +100,10 @@ function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hid
           </span>
         )}
         <span className={styles.sessionButtons}>
-          <button type="button" className={styles.btnPrimary} disabled={!canStart} onClick={() => run(() => client.startLog())}>{t('bench.session.startAll')}</button>
+          <span className={tools.start}>
+            <button type="button" className={styles.btnPrimary} disabled={!canStart} onClick={startAll}>{t('bench.session.startAll')}</button>
+            {canStart && <SizeTag bytes={sizeAll(settings, instruments)} all />}
+          </span>
           <Confirm
             label={t('bench.session.stopAll')}
             className={styles.btnStop}
@@ -94,8 +119,16 @@ function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hid
           </Confirm>
         </span>
       </div>
+      {stopOut && <StopField active={stopAt} logging={logging} client={client} />}
+      {kept.dropped.length > 0 && (
+        <p className={tools.dropped} role="status" data-testid="bench-stop-dropped">
+          <span>{t('bench.stop.dropped', { list: kept.dropped.map((at) => clockText(at, locale)).join(', ') })}</span>
+          <button type="button" className={styles.btnSmall} data-act="stop-dropped-ok" onClick={kept.ok}>{t('bench.stop.droppedOk')}</button>
+        </p>
+      )}
       <button type="button" className={styles.tipsToggle} data-act="session-tips" aria-expanded={tips} aria-controls="bench-session-more" onClick={() => setTips(!tips)}>{t('bench.session.tips')}</button>
       <div className={styles.sessionMore} id="bench-session-more" data-closed={tips ? undefined : ''}>
+      {!stopOut && <StopField active={stopAt} logging={logging} client={client} />}
       <form className={styles.noteForm} onSubmit={addNote}>
         <div className={styles.noteLabel}>
           <span className={styles.noteHead}>

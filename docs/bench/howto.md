@@ -118,6 +118,34 @@ clipboard, the text is shown selected to copy by hand.
   the browser takes the permission away (after it restarts, or as you allow it) the page says so and offers
   **Reconnect folder**: one click, and what is missing is copied. Nothing is lost meanwhile.
 
+### Rate, format and size
+
+- **Log it as** (on a card's back or in the bench view's details) and **Logs of every instrument** / **Logs of every
+  HMC8012** (Settings) choose how a log is written; an instrument takes its model's choice, the model the tool's,
+  and **As …** goes back to the level above. **Instruments that differ** in Settings lists the ones with their own.
+  - **Every reading, HMC format** (the default): one row per reading in the instrument's own log format. The INL &
+    DNL analyser needs these files.
+  - **Every reading, plain CSV**: the same rows as comma-separated text with a line of names and units and the local
+    time of each row (`HMC8012_<serial>_<n>.csv`).
+  - **Mean over 1, 2, 5, 10, 30 or 60 s, plain CSV**: one row for each interval of this computer's clock that had a
+    reading, stamped at its start, with the mean, min, max and the count of readings in it (a supply: the mean,
+    min and max of each channel's voltage and current, a channel that is off left blank). An interval without a
+    reading writes no row. Named `HMC8012_<serial>_<n>_avg10s.csv`; the plotter opens it, the INL & DNL analyser
+    does not.
+- Beside **Start logging** and **Start all**, "≈ 1.6 MB an hour" says how fast the files will grow with the choice
+  made (a supply with every output off writes nothing, so none is shown for it).
+- A change while a log runs applies at its next start; its card says so.
+
+### Stop by itself
+
+- Under the session's buttons (on a phone behind **Stop time, note and advice**): **Stop after** h:mm (such as 1:30) or **Stop at** a time of day (the next time the
+  clock shows it, with the date when it is not today), then **Set**. The same is on each card's back for that
+  instrument alone. Chosen before a start it is used at the start ("Stops 1:30 after Start all."); during a run it
+  is set at once and the time left is shown, ticking. **Cancel** takes it back.
+- At its time the logs stop exactly as Stop does, without the question, and the events file has a `scheduled-stop`
+  line. The time is kept by the page's worker, so a hidden window does not delay it. At most 7 days ahead.
+- Reloading or closing the page ends the logs and drops the stop time; after a reload the page says so.
+
 ## Cards, details and pins
 
 - A card's front has the reading, what it means (function, range, rate, null), the file with its rows, and the

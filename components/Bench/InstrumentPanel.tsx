@@ -12,6 +12,7 @@ import { ageOf, type Item, type ItemCtx, itemsFor, pinnedItems, troubleCount } f
 import { paintValues } from './frontPaint';
 import { fmtCount, type LiveBus, LiveWriter } from './live';
 import { LookSelect } from './LookPicker';
+import { PlanField, StartButton } from './LogPlan';
 import { Ident, instName, NicknameField } from './Nickname';
 import ScreenFront from './ScreenFront';
 import Warnings, { warnLabel } from './Warnings';
@@ -385,6 +386,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
               </button>
             )}
           </div>
+          {back && <PlanField inst={inst} settings={settings} update={update} client={client} />}
           {back && <NicknameField inst={inst} client={client} />}
           {back && <Console inst={inst} client={client} />}
         </div>
@@ -406,7 +408,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
             onYes={() => run(() => client.stopLog([key]))}
           />
         ) : (
-          <button type="button" className={styles.btnPrimary} disabled={!canLog} onClick={() => run(() => client.startLog([key]))}>{t('bench.log.start')}</button>
+          <StartButton inst={inst} settings={settings} client={client} run={run} className={styles.btnPrimary} disabled={!canLog} label={t('bench.log.start')} />
         )}
         {inst.status === 'connected' && (
           <button type="button" className={styles.btn} title={t('bench.panel.giveHelp')} onClick={() => run(() => client.panel(key, true))}>{t('bench.panel.give')}</button>

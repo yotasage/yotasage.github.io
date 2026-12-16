@@ -142,7 +142,7 @@ test('storage: a round trip, and anything else falls back without an error', () 
   }));
   assert.deepEqual(odd, {
     v: 1,
-    tool: { units: 'si', pins: [], look: 'standard' },
+    tool: { units: 'si', pins: [], look: 'standard', plan: { rate: { kind: 'every' }, format: 'hmc' } },
     levels: { 'm:HMC8012': { units: 'base', pins: ['rate'] } },
     backs: ['HMC8012:A1'],
     stopAsk: true,

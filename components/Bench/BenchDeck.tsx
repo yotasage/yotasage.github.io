@@ -12,6 +12,7 @@ import FrontPanel, { type DeckMemory } from './FrontPanel';
 import { type Item, type ItemCtx, itemsFor, troubleCount } from './items';
 import Console from './Console';
 import { type LiveBus, LiveWriter } from './live';
+import { PlanField } from './LogPlan';
 import { instName, NicknameField } from './Nickname';
 import Warnings from './Warnings';
 
@@ -93,6 +94,7 @@ function DeckDetails({ inst, bus, client, settings, update }: { inst: Instrument
     <aside className={styles.details} id="bench-deck-details" ref={root} tabIndex={-1} aria-label={t('bench.deck.detailsOf', { name: instName(inst) })} data-testid="bench-deck-details">
       <Warnings inst={inst} client={client} t={t} onAcked={() => { if (root.current !== null) root.current.focus(); }} />
       <dl className={`${bench.items} ${styles.detailItems}`}>{items.map(row)}</dl>
+      <PlanField inst={inst} settings={settings} update={update} client={client} />
       <NicknameField inst={inst} client={client} />
       <Console inst={inst} client={client} />
     </aside>
