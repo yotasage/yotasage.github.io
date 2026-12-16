@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { REQUEST_FILTERS } from '../../lib/bench/transport/webserial';
 import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, SETTINGS_KEY, showsBack, stopAfterMs } from '../../lib/bench/view/settings';
 import { type BenchClient, type BenchSupport, benchSupport } from '../../lib/bench/worker/client';
-import { type BusyView, errorText, type SimTest, type Snapshot } from '../../lib/bench/worker/protocol';
+import { type BusyView, errorText, type HiddenView, type SimTest, type Snapshot } from '../../lib/bench/worker/protocol';
 import { openBenchClient } from '../../lib/bench/worker/spawn';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
@@ -14,6 +14,7 @@ import ClocksSection from './Clocks';
 import DebugDialog from './DebugDialog';
 import DiagnosticsDialog from './DiagnosticsDialog';
 import { type DiagOpen, DiagOpenContext } from './diagOpen';
+import { RemoveHost } from './Remove';
 import FilesList from './FilesList';
 import AppBar, { BENCH_TABS, type BenchTab, tabId, viewId } from './frame/AppBar';
 import Rail from './frame/Rail';
@@ -46,6 +47,7 @@ function connectOnLoad(): boolean {
   }
 }
 const NO_BUSY: readonly BusyView[] = [];
+const NO_HIDDEN: readonly HiddenView[] = [];
 
 interface SerialLike {
   requestPort(options: { filters: readonly { usbVendorId: number }[] }): Promise<unknown>;
@@ -378,6 +380,7 @@ export default function BenchTool() {
 
   return (
     <DiagOpenContext.Provider value={opener}>
+      <RemoveHost client={client} instruments={instruments} guard={guard}>
       <div className={frame.shell} ref={shell} data-bench-tab={tab}>
         <AppBar tab={tab} note={<BenchNote />} />
         <div className={frame.body}>
@@ -426,7 +429,7 @@ export default function BenchTool() {
                 {client !== null && tab === 'diagnostics' && <DiagnosticsDialog key={diagKey.n} client={client} instruments={instruments} start={diagKey.key} onDebug={opener.debug} />}
               </section>
               <section {...view('settings')}>
-                {tab === 'settings' && <SettingsPanel settings={settings} update={update} models={instruments.map((i) => i.model)} connected={instruments.filter((i) => STARTABLE.has(i.status)).map((i) => i.key)} onDebug={client !== null ? opener.debug : null} />}
+                {tab === 'settings' && <SettingsPanel settings={settings} update={update} models={instruments.map((i) => i.model)} connected={instruments.filter((i) => STARTABLE.has(i.status)).map((i) => i.key)} onDebug={client !== null ? opener.debug : null} hidden={snap !== null ? snap.hidden : NO_HIDDEN} client={client} />}
               </section>
               {pageBusy.length > 0 && <div className={frame.tray}>{pageBusy.map((b) => <Busy key={b.id} busy={b} />)}</div>}
             </main>
@@ -436,6 +439,7 @@ export default function BenchTool() {
         {client !== null && ready && logging && since > 0 && <LogStrip since={since} guard={guard} bus={bus} client={client} run={run} />}
         {client !== null && debugOpen && <DebugDialog client={client} settings={settings} view={{ view: settings.view, diagnosticsOpen: tab === 'diagnostics', simulated: snap !== null && snap.simulated, boot: snap !== null ? snap.boot : null }} onClose={closeDebug} />}
       </div>
+      </RemoveHost>
     </DiagOpenContext.Provider>
   );
 }

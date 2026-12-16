@@ -12,6 +12,7 @@ import { build, SERIALS, SLOTS } from './fake/devices.mjs';
 import { fakeTab, interceptWorker } from './fake/inject.mjs';
 import { checkMeterFile, checkSupplyFile, largestGap } from './files.mjs';
 import { fakeSerialScript } from '../../serial/lib.mjs';
+import { c6SerialChecks } from './check-c6.mjs';
 
 const CONNECT = `document.querySelector('[data-testid="bench-connect"]')`;
 // The redesign: the ports that need a word are a list under the Instruments bar, not inside it.
@@ -359,6 +360,9 @@ export async function serialChecks(browser, base, { check, minutes = 0.5, errors
     check('w12 every line any fake device received is on its driver\'s or console\'s allow-list; DATA:STREAM 0 once, on the streaming meter after the Send (none while locked, D81); the other vendor\'s board nothing', bad.length === 0 && all.filter((l) => l.line === 'DATA:STREAM 0').length === (streamOn ? 1 : 0) && all.length > 500,
       `${all.length} lines over both tabs, ${kinds.length} different: ${kinds.join(' | ')}; outside the lists: ${bad.length === 0 ? 'none' : bad.slice(0, 5).map((l) => `${l.port} "${l.line}"`).join(', ')}`);
     await browser.closePage(page2);
+
+    // ---- rm7–rm8 (step C6b): Remove over Web Serial, in a third tab -----------------------------------------------------
+    await c6SerialChecks(browser, base, { check, errors, make, setScript: (s) => { script = s; }, benchWorker, SERIALS });
   } finally {
     await fetchHook.stop();
   }

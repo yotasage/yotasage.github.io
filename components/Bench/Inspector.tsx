@@ -17,6 +17,7 @@ import { PlanField } from './LogPlan';
 import { LookSelect } from './LookPicker';
 import MeterFiles from './MeterFiles';
 import { NicknameField } from './Nickname';
+import { RemoveButton } from './Remove';
 import Warnings from './Warnings';
 
 interface Props {
@@ -217,6 +218,12 @@ export default function Inspector({ inst, busy, bus, client, settings, update, i
               </button>
             )}
           </div>
+          {open && (
+            <div className={styles.own} data-own="remove">
+              <span className={styles.backNote}>{t('bench.rm.menuNote')}</span>
+              <RemoveButton inst={inst} className={styles.btnSmall} />
+            </div>
+          )}
         </section>
         {clock && (
           <section className={card.sect} id={`${id}-clock`} hidden={!open}>

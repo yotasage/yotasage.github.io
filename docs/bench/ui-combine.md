@@ -59,7 +59,7 @@ language, so the page reads as one design. Keep Fable's harness ids and `data-*`
 | C4 | Clocks view (Opus's) | Done ([notes-C4.md](notes-C4.md)) |
 | C5 | HMC8042 Standard look as rows; harness u1 at 42 px; OG image; harness README tables | Done but the README's tables, left to C8 ([notes-C5.md](notes-C5.md)) |
 | C6a | Remove's engine: hide, show, forget completely, the port's `forget()`, `Snapshot.hidden` (lib/bench only) | Done ([notes-C6a.md](notes-C6a.md)) |
-| C6b | Remove on the page (card menu, inspector, roster; the dialog's forget-the-port option) and the hidden list in Settings | |
+| C6b | Remove on the page (card menu, inspector, roster; the dialog's forget-the-port option) and the hidden list in Settings | Done ([notes-C6b.md](notes-C6b.md)) |
 | C7 | Experiments for the cards (live trend lines, compact and detailed views), toggled side by side | |
 | C8 | Docs: module map, howto, plan status | |
 

@@ -4,7 +4,9 @@ import { useI18n } from '../../../lib/ui/i18n';
 import { type ResolvedTheme, useTheme } from '../../../lib/ui/theme';
 import frame from '../../../styles/BenchFrame.module.css';
 import styles from '../../../styles/BenchRail.module.css';
+import rm from '../../../styles/BenchRemove.module.css';
 import { instName } from '../Nickname';
+import { RosterMenu } from '../Remove';
 import { BENCH_TABS, type BenchTab, tabId, viewId } from './AppBar';
 import Icon, { type IconName } from './icons';
 
@@ -47,6 +49,14 @@ export default function Rail({ tab, onTab, unseen, writing, instruments, inspect
   const list = useRef<HTMLDivElement | null>(null);
   const [choice, setChoice] = useState<RailChoice>('auto');
   const [narrow, setNarrow] = useState(false);
+  // C6b: the roster's menu (Details, Remove…), for one instrument at a time, beside its item.
+  const [menu, setMenu] = useState<{ key: string; anchor: HTMLElement } | null>(null);
+  const menuInst = menu !== null ? instruments.find((i) => i.key === menu.key) : undefined;
+  const openMenu = (key: string, from: HTMLElement): void => {
+    const li = from.closest('li');
+    const item = li !== null ? li.querySelector<HTMLElement>('[data-roster]') : null;
+    setMenu({ key, anchor: item ?? from });
+  };
   useEffect(() => {
     try {
       const kept = window.localStorage.getItem(RAIL_KEY);
@@ -129,7 +139,7 @@ export default function Rail({ tab, onTab, unseen, writing, instruments, inspect
               const word = state(inst);
               const shown = tab === 'instruments' && inspected === inst.key;
               return (
-                <li key={inst.key}>
+                <li key={inst.key} className={rm.rosterRow}>
                   <button
                     type="button"
                     className={styles.item}
@@ -138,8 +148,15 @@ export default function Rail({ tab, onTab, unseen, writing, instruments, inspect
                     data-logging={inst.logging ? '' : undefined}
                     aria-current={shown ? 'true' : undefined}
                     aria-label={t('bench.rail.details', { name: instName(inst), state: word })}
-                    title={`${instName(inst)} · ${word}`}
+                    title={`${instName(inst)} · ${word}\n${t('bench.rm.rosterHint')}`}
+                    aria-keyshortcuts="Shift+F10"
                     onClick={() => onInstrument(inst.key)}
+                    onContextMenu={(e) => { e.preventDefault(); openMenu(inst.key, e.currentTarget); }}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return;
+                      e.preventDefault();
+                      openMenu(inst.key, e.currentTarget);
+                    }}
                   >
                     <span className={styles.mark} aria-hidden="true" />
                     <span className={styles.itemText} aria-hidden="true">
@@ -147,12 +164,36 @@ export default function Rail({ tab, onTab, unseen, writing, instruments, inspect
                       <span className={styles.itemSub}>{inst.serial}<i> · </i><b>{word}</b></span>
                     </span>
                   </button>
+                  <button
+                    type="button"
+                    className={rm.rosterMore}
+                    data-act="roster-more"
+                    aria-label={t('bench.rm.more', { name: instName(inst) })}
+                    title={t('bench.rm.more', { name: instName(inst) })}
+                    aria-expanded={menu !== null && menu.key === inst.key}
+                    onClick={(e) => (menu !== null && menu.key === inst.key ? setMenu(null) : openMenu(inst.key, e.currentTarget))}
+                  >
+                    <Icon name="more" size={14} />
+                  </button>
                 </li>
               );
             })}
           </ul>
         )}
       </div>
+
+      {menu !== null && menuInst !== undefined && (
+        <RosterMenu
+          key={menu.key}
+          inst={menuInst}
+          anchor={menu.anchor}
+          onDetails={() => onInstrument(menu.key)}
+          onClose={(back) => {
+            setMenu(null);
+            if (back && menu.anchor.isConnected) menu.anchor.focus();
+          }}
+        />
+      )}
 
       <div className={styles.foot}>
         <div className={`${frame.seg} ${styles.themes}`} role="group" aria-label={t('header.themeSelector')} data-icons="">

@@ -11,6 +11,8 @@ interface Props {
   icon?: IconName;
   /** How the button is drawn: a chip of the run bar, a plain icon button, or a quiet text button. */
   kind?: 'chip' | 'icon' | 'text' | 'tag';
+  /** The button's class instead of the kind's (a card's head draws its buttons its own way). */
+  buttonClass?: string;
   /** The chip says something is set, needs a look or is wrong. */
   tone?: 'set' | 'warn' | 'bad' | 'sim';
   /** Which edge of the button the panel lines up with. */
@@ -34,7 +36,7 @@ interface Props {
  * outside or the button again closes it and gives the focus back; the first field inside takes the focus when it
  * opens. Under 760 px the panel is a sheet at the bottom of the window.
  */
-export default function Popover({ label, aria, title, icon, kind = 'chip', tone, align = 'start', act, testId, open: openProp, onOpenChange, keep = false, width, heading, children }: Props) {
+export default function Popover({ label, aria, title, icon, kind = 'chip', buttonClass, tone, align = 'start', act, testId, open: openProp, onOpenChange, keep = false, width, heading, children }: Props) {
   const [openOwn, setOpenOwn] = useState(false);
   const open = openProp ?? openOwn;
   const root = useRef<HTMLSpanElement | null>(null);
@@ -72,7 +74,7 @@ export default function Popover({ label, aria, title, icon, kind = 'chip', tone,
       <button
         type="button"
         ref={button}
-        className={kind === 'chip' ? styles.chip : kind === 'icon' ? styles.iconBtn : kind === 'tag' ? styles.tagBtn : styles.textBtn}
+        className={buttonClass !== undefined ? buttonClass : kind === 'chip' ? styles.chip : kind === 'icon' ? styles.iconBtn : kind === 'tag' ? styles.tagBtn : styles.textBtn}
         data-tone={tone}
         data-act={act}
         data-testid={testId}

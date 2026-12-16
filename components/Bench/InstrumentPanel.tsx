@@ -12,6 +12,7 @@ import Confirm from './Confirm';
 import Icon from './frame/icons';
 import { paintValues } from './frontPaint';
 import Inspector from './Inspector';
+import { CardMore, RemoveButton } from './Remove';
 import { ageOf, type Item, type ItemCtx, itemText, pinnedItems, troubleCount } from './items';
 import { fmtCount, type LiveBus, LiveWriter } from './live';
 import { StartButton } from './LogPlan';
@@ -300,6 +301,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
               <Icon name="panel" size={14} />
               <span data-lbl="">{t('bench.view.details')}</span>
             </button>
+            <CardMore inst={inst} />
           </span>
         </header>
 
@@ -379,9 +381,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
                 <Icon name="unlink" size={14} />
               </Confirm>
             )}
-            {(inst.status === 'absent' || inst.status === 'disconnected') && !inst.simulated && (
-              <button type="button" className={styles.btnQuiet} onClick={() => run(() => client.forget(key))}>{t('bench.panel.forget')}</button>
-            )}
+            {(inst.status === 'absent' || inst.status === 'disconnected') && <RemoveButton inst={inst} className={styles.btnQuiet} fold />}
           </span>
         </div>
       </div>

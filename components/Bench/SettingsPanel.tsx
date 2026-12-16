@@ -9,11 +9,14 @@ import views from '../../styles/BenchViews.module.css';
 import { NoteText } from './BenchNote';
 import Confirm from './Confirm';
 import HelpNote from './frame/HelpNote';
+import HiddenList from './HiddenList';
 import Icon from './frame/icons';
 import { itemLabel } from './items';
 import { LookSelect, lookWord } from './LookPicker';
 import { PlanSelect, planWord } from './LogPlan';
 import type { LogPlan } from '../../lib/bench/log/plan';
+import type { BenchClient } from '../../lib/bench/worker/client';
+import type { HiddenView } from '../../lib/bench/worker/protocol';
 
 interface Props {
   settings: BenchSettings;
@@ -25,6 +28,9 @@ interface Props {
   connected?: readonly string[];
   /** Opens Copy debug (the worker is there), else null. */
   onDebug: (() => void) | null;
+  /** C6b: the instruments Remove hid, for the "Hidden instruments" card. */
+  hidden: readonly HiddenView[];
+  client: BenchClient | null;
 }
 
 /**
@@ -35,7 +41,7 @@ interface Props {
  * are listed (also for instruments that are away) and taken back. Everything applies at once and is kept in this
  * browser.
  */
-export default function SettingsPanel({ settings, update, models, connected, onDebug }: Props) {
+export default function SettingsPanel({ settings, update, models, connected, onDebug, hidden, client }: Props) {
   const { t } = useI18n();
   const all = [...KNOWN_MODELS];
   for (const m of models) if (!all.includes(m)) all.push(m);
@@ -253,6 +259,8 @@ export default function SettingsPanel({ settings, update, models, connected, onD
               </>
             )}
           </section>
+
+          <HiddenList hidden={hidden} client={client} />
 
           <section className={styles.setCard} data-wide="" aria-labelledby="bench-set-about">
             <h3 className={styles.setTitle} id="bench-set-about"><Icon name="info" />{t('bench.note.aria')}</h3>
