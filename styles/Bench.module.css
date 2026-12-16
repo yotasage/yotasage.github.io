@@ -475,6 +475,12 @@
   background: var(--bn-warn-soft);
 }
 
+/* On an amber band the quieter ink is too light in the dark theme (4.47 : 1): the secondary ink is used there. */
+.warn .dim,
+.ask .dim {
+  color: var(--bn-ink-2);
+}
+
 .warnHead {
   display: flex;
   flex-wrap: wrap;

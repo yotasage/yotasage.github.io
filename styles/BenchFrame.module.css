@@ -1164,9 +1164,10 @@
     inset: -10px -4px;
   }
 
+  /* 44 px to press, inside its part (a part's title keeps 48 px free at its right for it). */
   .help > summary {
-    top: -12px;
-    right: -10px;
+    top: -10px;
+    right: 0;
     width: 44px;
     height: 44px;
   }

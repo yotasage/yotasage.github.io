@@ -700,6 +700,10 @@
   list-style: none;
 }
 
+.ports li > span + span {
+  color: var(--bn-ink-2);
+}
+
 .ports li {
   display: flex;
   flex-wrap: wrap;
