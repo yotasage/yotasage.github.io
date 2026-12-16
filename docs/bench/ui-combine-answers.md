@@ -41,3 +41,11 @@ two columns with V over mA).
   `ToolHeader` controls), not at the rail's foot (C1 had moved them there).
 - The settings button is a gear, the site's own (`GearIcon` in `components/UI/ToolHeader.tsx`, as in the time and date
   tool); the page's own `gear` icon read as a sun. Step C7d, after C7c.
+
+## Arranging the instruments (2026-12-16)
+
+- The cards and the bench view's fronts can be moved by dragging them to where they should stand. Step C7e, after C7d.
+- The coordinator's defaults, open to the owner: one order for the cards, the bench view and the rail's roster
+  (the same instruments); kept per instrument key in the page's settings; new instruments go last; a keyboard and
+  menu way too ("Move earlier" / "Move later" in the ⋯ menu, and Alt+arrow keys on a focused card); on a phone a
+  long press starts the drag.
