@@ -34,12 +34,9 @@ if (testFiles.length === 0) {
   process.exit(1);
 }
 
-const tscBin = join(
-  root,
-  'node_modules',
-  '.bin',
-  process.platform === 'win32' ? 'tsc.cmd' : 'tsc',
-);
+// TypeScript's own entry script, run with this Node and no shell: `.bin/tsc.cmd` through a shell split a repo path
+// with a space in it ("C:\...\Opus 5.5\repo") and the run failed before compiling (2026-12-16).
+const tscBin = join(root, 'node_modules', 'typescript', 'bin', 'tsc');
 
 if (!existsSync(tscBin)) {
   console.error('TypeScript compiler not found at node_modules/.bin/tsc. Run npm install first.');
@@ -79,10 +76,9 @@ try {
   };
   writeFileSync(tsconfigPath, JSON.stringify(tsconfig, null, 2), 'utf8');
 
-  const compile = spawnSync(tscBin, ['-p', tsconfigPath], {
+  const compile = spawnSync(process.execPath, [tscBin, '-p', tsconfigPath], {
     cwd: root,
     stdio: 'inherit',
-    shell: process.platform === 'win32',
   });
 
   if (compile.status !== 0) {
