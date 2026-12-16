@@ -110,9 +110,14 @@
   }
 }
 
-/* The tabs of single mode: each with its instrument's state mark, name and reading. */
+/* The tabs of single mode: each with its instrument's state mark, name and reading. The row scrolls sideways in
+   itself; it is positioned so that nothing placed out of flow in a tab escapes that. */
 .tabs {
   min-width: 0;
+}
+
+.tabs > * {
+  position: relative;
 }
 
 .tabs [role='tab'] {

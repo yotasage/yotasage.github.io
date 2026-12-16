@@ -3,6 +3,24 @@
 The page is at `/instruments/main`. It reads bench instruments over USB and writes what it reads to log files. It
 only reads: it never changes a setting or an output. Nothing leaves your computer.
 
+## Finding your way
+
+The page is as high as the window and does not scroll; each view scrolls inside itself when it must.
+
+- **The top bar** has the way home, the tool's name with **Read-only** beside it (press it for what the tool does,
+  how it is checked and what is not done yet), and five views as tabs: **Instruments** (the cards or the bench view,
+  and everything about connecting), **Files** (the log files, the copy to a folder, Combine files), **Clocks**,
+  **Diagnostics** (with the count of new warnings on its tab) and **Settings**. The arrow keys move between the tabs.
+- **The run bar** under it is there in every view: whether it logs, for how long and how much, **Start all** and
+  **Stop all**, and three small buttons that open a panel each: **Stop time**, **Note** (a line for the events file)
+  and **i** (about a run). New warnings show there too, and lead to Diagnostics.
+- **Details** on a card (or on a front in the bench view) opens that instrument's **inspector** at the right of the
+  view: its warnings, every counter with a pin, how it logs, its name, units and look, its clock, the console and a
+  meter's own files. The cards stay in sight beside it. One inspector is open at a time; its ×, Escape or **Details**
+  again closes it.
+- An **i** at the end of a title opens the explanation of that part.
+- On a phone the views are a bar at the bottom of the window, and the page scrolls.
+
 ## What you need
 
 - Edge or Chrome on a computer (the page uses Web Serial, which phones and Firefox do not have).
@@ -53,7 +71,7 @@ What the page shows of an instrument's own state:
 
 ## Names and the console
 
-On a card's back (**Details**), and in the Bench view's details, every instrument has two more parts:
+In an instrument's inspector (**Details** on its card, or on its front in the Bench view), every instrument has two more parts:
 
 - **Your name for it**: up to 24 characters, such as "Left meter", shown beside the model and serial number on the
   card, the front, the tab, the diagnostics and Copy debug, and written in the events file. It is never put in a data
@@ -79,8 +97,8 @@ before (their own values are not known).
 
 ## Diagnostics and Copy debug
 
-**Diagnostics** in the Instruments bar (with the count of new warnings on it), or **Show the history** under an
-instrument's warnings, opens everything each instrument reported since it connected in this visit, newest first: the
+The **Diagnostics** view (its tab carries the count of new warnings; the run bar's warnings and **Show the history**
+under an instrument's warnings lead there too) has everything each instrument reported since it connected in this visit, newest first: the
 time to the millisecond, the instrument, the kind, the message, the question that was asked and the raw text the
 browser or the instrument gave. The connected (and recently connected) instruments are listed at the top with their
 state and new warnings; one click shows one of them, or all. Filter by kind (each with its count) or by text, and
@@ -89,7 +107,7 @@ away; a new warning brings them back, also while the view is open. Each instrume
 The Missed counter in an instrument's details can be higher than its missed answers here: it also counts the tool's
 own follow-up questions after a timeout.
 
-**Copy debug** (in the Instruments bar and inside Diagnostics) takes the state of everything at that moment: the
+**Copy debug** (in the Diagnostics view, and under Settings → About this tool) takes the state of everything at that moment: the
 instruments' state and readings, counters and latency, the diagnostic entries (the newest 200 of each, or as many as
 you choose), the session and its files (names and sizes, never their contents), and the page's settings and
 environment (browser, the page's commit, screen size). Untick what you do not want; the size is shown. **Copy to
@@ -112,7 +130,7 @@ clipboard, the text is shown selected to copy by hand.
   run gets its own; it starts with what happened since the last one and with every instrument's state.
 - Files are kept in the browser's private storage until you **Download** or **Delete** them. A file can be downloaded
   once it is finished. Files left by a tab that closed or crashed are listed as recovered when the page loads.
-- **Save logs to a folder** (top of Files; Edge or Chrome on a computer, not Firefox or a phone) copies every log file
+- **Save logs to a folder** (top of the Files view; Edge or Chrome on a computer, not Firefox or a phone) copies every log file
   started from then on to a folder you pick, a part every 10 s while it is written, joined into one file under the
   same name when its log stops (`-2` if the name is taken there). The files stay in the browser too, until you
   delete them. Files started before the folder was chosen stay in the browser; **Save to the folder** on a finished
@@ -122,7 +140,7 @@ clipboard, the text is shown selected to copy by hand.
 
 ### Rate, format and size
 
-- **Log it as** (on a card's back or in the bench view's details) and **Logs of every instrument** / **Logs of every
+- **Log it as** (in an instrument's inspector) and **Logs of every instrument** / **Logs of every
   HMC8012** (Settings) choose how a log is written; an instrument takes its model's choice, the model the tool's,
   and **As …** goes back to the level above. **Instruments that differ** in Settings lists the ones with their own.
   - **Every reading, HMC format** (the default): one row per reading in the instrument's own log format. The INL &
@@ -140,9 +158,9 @@ clipboard, the text is shown selected to copy by hand.
 
 ### Stop by itself
 
-- Under the session's buttons (on a phone behind **Stop time, note and advice**): **Stop after** h:mm (such as 1:30) or **Stop at** a time of day (the next time the
-  clock shows it, with the date when it is not today), then **Set**. The same is on each card's back for that
-  instrument alone. Chosen before a start it is used at the start ("Stops 1:30 after Start all."); during a run it
+- **Stop time** in the run bar: **Stop after** h:mm (such as 1:30) or **Stop at** a time of day (the next time the
+  clock shows it, with the date when it is not today), then **Set**; the button then says "Stops in 1:29:10". The
+  same is in each instrument's inspector for that instrument alone. Chosen before a start it is used at the start ("Stops 1:30 after Start all."); during a run it
   is set at once and the time left is shown, ticking. **Cancel** takes it back.
 - At its time the logs stop exactly as Stop does, without the question, and the events file has a `scheduled-stop`
   line. The time is kept by the page's worker, so a hidden window does not delay it. At most 7 days ahead.
@@ -150,7 +168,7 @@ clipboard, the text is shown selected to copy by hand.
 
 ### Combine files
 
-- After Files, **Combine files** lists every data file with a tick box; this session's finished files of
+- In the Files view, beside the log files, **Combine files** lists every data file with a tick box; this session's finished files of
   every reading are ticked, earlier sessions' are not. A file still being written, a file of means or one of another
   instrument is shown with the reason and cannot be ticked.
 - Choose **A row every** 0.2, 0.5, 1 (the default), 2, 5, 10 or 60 s and press **Make a combined file**. The result,
@@ -169,8 +187,9 @@ clipboard, the text is shown selected to copy by hand.
 
 ## Clocks
 
-- The **Clocks** section lists each HMC8012's and HMC8042's clock against this computer's: "6.116 s behind this
-  computer, ± 4 ms · measured 2 min ago". It is measured with queries only (`SYST:TIME?`, `SYST:DATE?`) once after
+- The **Clocks** view lists each HMC8012's and HMC8042's clock against this computer's: "6.116 s behind this
+  computer, ± 4 ms · measured 2 min ago", and draws each as a mark on one axis with this computer's clock in the
+  middle (behind to the left, ahead to the right). It is measured with queries only (`SYST:TIME?`, `SYST:DATE?`) once after
   the instrument connects (a wait of 1–2.5 s, shown in the section) and when you press **Check clocks**; a card's
   back and the bench view's details have the same line with **Check clock** for that one instrument. Only what was
   measured is shown; nothing is guessed between measurements.
@@ -194,7 +213,7 @@ clipboard, the text is shown selected to copy by hand.
 
 ## Files on the meter
 
-- An HMC8012's card back (and its details in the bench view) has **Files on the meter**: **List its USB stick**
+- An HMC8012's inspector (**Details** on its card or its front; the Files view has a button to it for each meter) has **Files on the meter**: **List its USB stick**
   shows the log files the meter wrote there itself, each with its rows as the meter says and the size and read time
   estimated from them; **List its internal memory** does the same for its own memory (the meter can take a few
   seconds to answer). Nothing on the meter is changed or deleted.
@@ -219,19 +238,23 @@ clipboard, the text is shown selected to copy by hand.
 
 ## Cards, details and pins
 
-- A card's front has the reading, what it means (function, range, rate, null), the file with its rows, and the
-  buttons. **Details** in the card's head turns it to its back: rows, size, counters, answer times, firmware and
-  the rest of what was read from the instrument. **Back to reading** turns it again. The page remembers which
-  side each instrument shows; **Show details on all cards** / **Hide details on all cards** turns them all.
-- If an instrument missed an answer, gave one that could not be read, or lost its connection, the front shows a
-  small mark with the count; press it for the details.
-- On the back, the pin beside an item puts it on the front too. Unpin it with its × on the front, or with the pin.
+- A card has, from the top: the state's mark (a green dot: connected; a breathing green dot: logging; two amber
+  bars: held up or paused; a triangle: lost or stuck), your name for it or its model, the serial number and SIM for
+  a simulated one; the display; one line that says whether it logs, with the rows and the file; the pinned items;
+  and the buttons: **Start logging** or **Stop logging**, **Pause reading** and **Disconnect** (as icons with their
+  names on hover where the card is narrow). The card's top edge is green while it logs and amber when it needs a
+  look. Every card in a row has the same height.
+- **Details** in the card's head opens the instrument's inspector at the right: rows, size, counters, answer times,
+  firmware and the rest of what was read from the instrument. The page remembers which instrument's inspector is open.
+- If an instrument missed an answer, gave one that could not be read, or lost its connection, the card's head shows
+  a small mark with the count; press it for the details.
+- In the inspector, the pin beside an item puts it on the card too. Unpin it with its × on the card, or with the pin.
   **Use these on every HMC8012** makes one card's pins the choice for that model; **As HMC8012** takes the model's
   choice again.
 
 ## The bench view
 
-**View: Cards / Bench** in the Instruments bar. **Bench** replaces the cards with each instrument's whole front
+**View: Cards / Bench** at the right of the Instruments view's bar. **Bench** replaces the cards with each instrument's whole front
 panel, drawn in the site's own style: the display where it is on the instrument (live, with the soft-key labels at
 its right edge), the soft keys beside it, the keys with their own legends, the knob and arrows, the power key and
 the terminals. **Cards** goes back; the page remembers the choice.
@@ -244,9 +267,8 @@ the terminals. **Cards** goes back; the page remembers the choice.
 - **One at a time** has a tab per instrument, each with a mark (a dot: logging; two bars: logging held up; a ring:
   not logging; a triangle: lost), the model, the end of the serial number and the live reading, so the others can
   be watched. Arrow keys, Home and End move between the tabs. The instruments that are not shown keep logging.
-  The front is the largest of the three; **Details** under it opens what a card's back has (pinned items first),
-  beside the front from 1700 px. Open or closed is remembered.
-- **Colour says a key's state, shape its kind** (the legend is in the bench's bar). A key that is filled, with a
+  The front is the largest of the three.
+- **Colour says a key's state, shape its kind** (the legend is behind **The keys** in the view's bar). A key that is filled, with a
   long light at its top, is on or active: a meter's function and NULL, the MEAS menu, HELP, a supply's selected
   channel, an armed channel (amber; green once the master is on) and MASTER. A key with a mark in its corner is a
   *view key*: it changes this page only. On a meter, **PAGE** flips the soft keys, **MEAS** opens Stats, Limit,
@@ -269,28 +291,31 @@ the terminals. **Cards** goes back; the page remembers the choice.
   front) goes to the files.
 - **What works from a front today:** the soft key **Pause Read** on the second soft-key page pauses the page's
   reading (the same as the button above the front) and **Resume Read** goes on; Start and Stop logging, Pause
-  reading, Connect or Disconnect and **Details** are in the line above each front. **Details** shows that instrument
-  one at a time with its details beside or under it; **Fit the window** or the density buttons go back.
+  reading, Connect or Disconnect and **Details** are in the line above each front. **Details** opens that instrument's
+  inspector at the right, at any density (pinned items first); pressed again, it closes it.
 - **While an instrument is not read** its front is grey and its lights are dark. Paused, the line above it says so
   and its display says "Paused"; lost, the display says "No link" and why across it.
 - **What is drawn on an instrument is in English** in both languages of the site (the display's words, the
   soft-key labels, the legends), as the instrument prints it; everything round it is translated.
-- **All outputs off (not yet)** in the bench's bar is where the one-press stop for every supply will be. It is
+- **All outputs off (not yet)** in the view's bar is where the one-press stop for every supply will be. It is
   drawn muted because it does nothing yet; a press says so.
-- **On a phone** the Instruments bar's buttons are on **Manage**, the session bar's note field and advice on
-  **Note and advice**, and while a log runs a thin strip at the bottom of the window has the time and Stop all.
+- **On a phone** a view's bar is one row that is pushed sideways, and while a log runs a thin strip above the views'
+  bar has the time and Stop all.
 
 ## Looks
 
-A card's front has two looks. **Standard** is the tool's own. **Screen** lays the card out like the instrument's
+A card has two looks. **Screen** (the default) lays the card out like the instrument's
 own display: a dark screen with a status line (rate, trigger, Reading, Paused or No link, Log while the meter writes its own
 log, Hold, USB VCP; on a supply Output on or off), the range and null lines, the reading in large, and on a supply a
-row per channel with volts, amperes, the set values and the power (volts times amperes), and the total power. Nothing on a card is a control; the whole
+row per channel with volts, amperes, the set values and the power (volts times amperes), and the total power.
+**Standard** is the tool's own readout on the page's own paper: the reading in large with function, range, rate and
+null as a labelled row under it, a supply as two channel columns with their set values. Both looks have one shape,
+so they can stand in one row. Nothing on a card is a control; the whole
 front of an instrument, with its keys, is in the Bench view. (An earlier third look, Front panel, is gone: where it
 was chosen, the cards now show Screen.)
 
-**Look** in the Instruments bar changes every card at once. **Settings** has the look for the whole tool and for
-each model; the back of a card has it for that one instrument, with a button back to what it inherits. When some
+**Look** in the Instruments view's bar changes every card at once. **Settings** has the look for the whole tool and for
+each model; an instrument's inspector has it for that one instrument, with a button back to what it inherits. When some
 cards have a look of their own, the bar offers **Use it on all cards**. **Settings** also lists, under
 **Instruments that differ**, every instrument that has units, a look or pins of its own, also one that is not
 connected now: the button on a line (**As HMC8012**, **As the tool**) makes that instrument follow its model or the
@@ -301,7 +326,7 @@ tool again, and **Reset all** does so for every line after asking, as it cannot 
 
 Readings are shown with SI prefixes (10.7 mA, 400 mV). A meter with a known range uses the range's prefix, as the
 meter itself does: on its 40 V range it reads volts, on 400 mV millivolts. **Settings** has the choice between SI
-prefixes and base units (0.0107 A) for the whole tool and for each model; the back of a card has it for that one
+prefixes and base units (0.0107 A) for the whole tool and for each model; an instrument's inspector has it for that one
 instrument, with a button back to what it inherits. Only the page changes: the log files stay in base units, as
 the instruments write them. The settings are kept in this browser.
 

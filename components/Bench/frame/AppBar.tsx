@@ -70,6 +70,7 @@ export default function AppBar({ tab, onTab, unseen, writing, note }: Props) {
           <span className={styles.wide}>{t('common.tools')}</span>
         </Link>
         <span className={styles.rule} aria-hidden="true" />
+        <span className={styles.brand} aria-hidden="true"><Icon name="instruments" size={14} /></span>
         <h1 className={styles.title}>{t('bench.title')}</h1>
         {note}
       </div>
@@ -100,7 +101,7 @@ export default function AppBar({ tab, onTab, unseen, writing, note }: Props) {
       </div>
 
       <div className={`${styles.barGroup} ${styles.barEnd}`}>
-        <div className={`${styles.seg} ${styles.desk}`} role="group" aria-label={t('header.themeSelector')} data-icons="">
+        <div className={`${styles.seg} ${styles.themes}`} role="group" aria-label={t('header.themeSelector')} data-icons="">
           {THEMES.map((x) => (
             <button key={x.id} type="button" aria-label={t(`theme.${x.id}`)} title={t(`theme.${x.id}`)} aria-pressed={mounted && theme === x.id} onClick={() => setTheme(x.id)}>
               <Icon name={x.icon} size={15} />
@@ -117,7 +118,7 @@ export default function AppBar({ tab, onTab, unseen, writing, note }: Props) {
           <Icon name="search" />
           <kbd className={styles.kbd} aria-hidden="true">Ctrl K</kbd>
         </button>
-        <button type="button" ref={share} className={`${styles.iconBtn} ${styles.desk}`} onClick={() => openShareModal(share.current)} aria-label={t('header.shareAria')} title={t('header.share')} aria-haspopup="dialog" aria-expanded={shareOpen} data-share-trigger="">
+        <button type="button" ref={share} className={`${styles.iconBtn} ${styles.roomyBtn}`} onClick={() => openShareModal(share.current)} aria-label={t('header.shareAria')} title={t('header.share')} aria-haspopup="dialog" aria-expanded={shareOpen} data-share-trigger="">
           <Icon name="share" />
         </button>
         <button type="button" ref={gear} className={styles.iconBtn} onClick={() => openSettingsModal(gear.current, 'general')} aria-label={t('header.settingsAria')} title={t('bench.frame.siteSettings')} aria-haspopup="dialog" aria-expanded={settingsOpen} data-settings-trigger="">

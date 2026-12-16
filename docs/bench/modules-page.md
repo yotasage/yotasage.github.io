@@ -5,6 +5,8 @@ describes. Decisions and what is open: [notes-P1.md](notes-P1.md); the review of
 for what it changed: [notes-U1.md](notes-U1.md); the owner's first feedback (a card's two faces, pins, units, the
 settings panel): [notes-U2.md](notes-U2.md); the card looks (Standard and Screen; Front panel was taken out in step U5): [notes-U3.md](notes-U3.md); the bench view (the whole front panels): [notes-U4.md](notes-U4.md); the fixes from its review, the knob that turns, the dropped Front panel look and "Instruments that differ": [notes-U5.md](notes-U5.md); after the first real run (never Remote, the meter's own Log, HOLD, an inferred mode, warnings that can be acknowledged, a front's way to its details, the total power, a lost link in the site's words): [notes-X4.md](notes-X4.md); the diagnostics view and Copy debug (R1's W1, W2): [notes-X5.md](notes-X5.md). For visitors: [howto.md](howto.md).
 
+**The UI redesign (branch `ui-fable`, 2026-12-16)** changed the page's frame and where things stand (tabs, a run bar, an inspector for a card's back, Diagnostics and Settings as views): [modules-redesign.md](modules-redesign.md) says what changed; the hooks named below are kept unless it says otherwise.
+
 | File | What it does |
 | --- | --- |
 | `pages/instruments/main.tsx` | The route: PageHead (default OG image, D54), ToolHeader, `BenchTool`. Accent `#0f766e` / `#2dd4bf`. |

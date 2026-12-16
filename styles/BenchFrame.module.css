@@ -226,6 +226,20 @@
   flex: 0 0 auto;
 }
 
+/* The tool's own mark: a display with a trace, ink on paper turned round. */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  border-radius: 6px;
+  background: var(--bn-ink);
+  color: var(--bn-on-ink);
+}
+
 .title {
   margin: 0;
   font-size: 0.875rem;
@@ -351,11 +365,15 @@
 
 /* ---- the views' tabs -------------------------------------------------------------------------------------------- */
 .tabs {
+  position: relative;
   display: flex;
+  flex: 0 1 auto;
   align-items: stretch;
   gap: 2px;
   margin-left: 14px;
   min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .tab {
@@ -379,7 +397,7 @@
   position: absolute;
   left: 8px;
   right: 8px;
-  bottom: -1px;
+  bottom: 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
   background: var(--bn-ink);
@@ -723,6 +741,17 @@
   flex: 0 0 auto;
 }
 
+/* The question before a long run is stopped (Confirm.tsx) takes the bar: the chips and Start all wait behind it. */
+.run:has(.runEnd span[role='group']) .runChips,
+.run:has(.runEnd span[role='group']) .runFacts,
+.run:has(.runEnd span[role='group']) .runEnd > span:not([role='group']) {
+  display: none;
+}
+
+.runEnd span[role='group'] {
+  max-width: min(760px, 62vw);
+}
+
 .runSize {
   color: var(--bn-ink-3);
   font-size: 0.75rem;
@@ -815,6 +844,7 @@
 /* A view's own bar: what it is about at the left, how it is shown at the right. */
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
@@ -826,7 +856,9 @@
 
 .toolbarEnd {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
   margin-left: auto;
   min-width: 0;
@@ -981,11 +1013,19 @@
 }
 
 @media (max-width: 1099px) {
-  .tab svg {
+  .tab svg,
+  .roomyBtn {
     display: none;
   }
 
   .runFacts .roomy {
+    display: none;
+  }
+}
+
+/* A narrow window: the theme switch goes (it is in the site's settings, as on every page of the site). */
+@media (max-width: 919px) {
+  .themes {
     display: none;
   }
 }
@@ -1124,6 +1164,8 @@
 
   /* A view's bar is one row that is pushed sideways. */
   .toolbar {
+    position: relative;
+    flex-wrap: nowrap;
     padding: 8px 12px;
     overflow-x: auto;
     scrollbar-width: none;
@@ -1135,7 +1177,12 @@
   }
 
   .toolbarEnd {
+    flex-wrap: nowrap;
     margin-left: 0;
+  }
+
+  .tabs {
+    overflow: visible;
   }
 
   .viewNote {

@@ -35,7 +35,7 @@
   grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
   gap: 12px;
   align-items: stretch;
-  max-width: calc(var(--cols, 4) * 612px - 12px);
+  max-width: calc(var(--cols, 4) * 732px - 12px);
   margin: 0 auto;
 }
 
@@ -563,7 +563,7 @@
 }
 
 .channel .value {
-  font-size: 8.4cqw;
+  font-size: 9.4cqw;
   line-height: 1.1;
   text-align: left;
 }
@@ -577,6 +577,20 @@
   font-weight: 550;
   line-height: 1.2;
   white-space: nowrap;
+}
+
+.chSet {
+  overflow: hidden;
+  color: var(--bn-ink-3);
+  font-size: 0.86em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chSet b {
+  color: var(--bn-ink-2);
+  font-family: var(--bn-mono);
+  font-weight: 500;
 }
 
 .channel:not([data-on]) .value {

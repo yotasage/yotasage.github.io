@@ -12,7 +12,7 @@ import Confirm from './Confirm';
 import Icon from './frame/icons';
 import { paintValues } from './frontPaint';
 import Inspector from './Inspector';
-import { ageOf, type Item, type ItemCtx, pinnedItems, troubleCount } from './items';
+import { ageOf, type Item, type ItemCtx, itemText, pinnedItems, troubleCount } from './items';
 import { fmtCount, type LiveBus, LiveWriter } from './live';
 import { StartButton } from './LogPlan';
 import { instName } from './Nickname';
@@ -94,6 +94,7 @@ function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
                   </span>
                   <span className={card.value} data-live={n === 0 ? 'u1' : 'u2'} />
                   <span className={card.value2} data-live={n === 0 ? 'i1' : 'i2'} />
+                  <span className={card.chSet}>{t('bench.look.set')} <b>{itemText(n === 0 ? 'set1' : 'set2', ctx)}</b></span>
                   {(ch.ovp || ch.opp || ch.fuse) && (
                     <span className={card.stdTrip}>
                       {[ch.ovp && t('bench.supply.ovp'), ch.opp && t('bench.supply.opp'), ch.fuse && t('bench.supply.fuse')].filter(Boolean).join(', ')}
