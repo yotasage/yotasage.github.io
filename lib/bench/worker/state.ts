@@ -246,10 +246,8 @@ export function fileViews(current: StoredFile[], recovered: RecoveredFile[]): Fi
   const files: FileView[] = [];
   for (const f of current) files.push({ ...f, current: true });
   for (const r of recovered) {
-    files.push({
-      session: r.session, id: r.id, name: r.name, kind: r.kind, model: r.model, serial: r.serial, n: r.n, size: r.size, rows: r.rows, state: r.state, started: r.started,
-      ended: r.ended, error: r.error, current: false,
-    });
+    const { found: _found, ...f } = r;
+    files.push({ ...f, current: false });
   }
   return files;
 }

@@ -1,7 +1,10 @@
 // The bench's storage (D43, D49): a thin layer over the serial monitor's journal (lib/serial/logger/journal.ts,
 // used as it is) with the root folder `bench` in the origin's private storage. One session folder per worker life;
 // every data file and the events file is one journal entry, written through a sync access handle (dedicated worker
-// only). B1a has the journal, recovery on load and Download: no copy to a folder, no rotation.
+// only). B1a has the journal, recovery on load and Download; K2 (D68) the live copy to a folder (worker/folder.ts,
+// the serial monitor's copy.ts unchanged): a file created while a folder is set goes to it (`toFolder`). No rotation.
+// OPFS stays the source for Download and recovery (D49): a file copied or saved to the folder stays here until the
+// visitor deletes it (`tidy` never prunes saved files, unlike the serial monitor's day).
 //
 // Durability: every row is handed to the file at once (one `write` on the sync handle per row, no buffer of our
 // own), so a closed tab or a crashed worker loses no row that was written. The journal flushes the files to the disk
@@ -54,6 +57,15 @@ export interface StoredFile {
   started: number;
   ended: number;
   error: string | null;
+  /** K2 (D68): the file goes to the folder (it was created while one was set); false: kept in the browser only. */
+  toFolder: boolean;
+  /** Its name in the folder (`pickTarget` adds `-2`… on a clash): '' before its first part, and for a file that
+   * was never copied or saved. */
+  target: string;
+  /** Bytes already in the folder (in parts while it is written; all of it once `saved`). */
+  copied: number;
+  /** Whole in the folder under `target`: joined at its close, or saved there by the visitor. */
+  saved: boolean;
 }
 
 /** A file of an earlier session, found on load. */
@@ -66,7 +78,13 @@ function stored(session: string, e: JournalEntry, state: StoredFile['state'], si
   return {
     session, id: e.id, name: e.name, kind: p ? 'data' : 'events', model: p ? p.model : '', serial: p ? p.serial : '', n: p ? p.n : 0,
     size, rows: e.records, state, started: e.wall, ended: e.ended, error: e.error,
+    toFolder: e.dest === 'folder', target: e.target, copied: e.done ? size : e.copied, saved: e.done,
   };
+}
+
+/** A file of an earlier session as the page lists it (again after `settle` changed its entry). */
+export function recoveredFile(found: FoundLog): RecoveredFile {
+  return { ...stored(found.session, found.entry, found.entry.state === 'open' ? 'interrupted' : 'ready', found.keep), found };
 }
 
 export interface StoreOptions {
@@ -144,6 +162,16 @@ export class BenchStore {
 
   get session(): string {
     return this.journal.session;
+  }
+
+  /** K2 (D68): whether files created from now on go to the folder (set while one is). Files already open keep
+   * where they go. */
+  get toFolder(): boolean {
+    return this.journal.dest === 'folder';
+  }
+
+  set toFolder(on: boolean) {
+    this.journal.dest = on ? 'folder' : 'browser';
   }
 
   // --- files -----------------------------------------------------------------------------------------------------
@@ -272,9 +300,7 @@ export class BenchStore {
  * own session or one whose lock is held (`heldSessions()` of lib/serial/logger/recover.ts). */
 export async function recoverFiles(root: DirLike, alive: (session: string) => boolean): Promise<RecoveredFile[]> {
   const out: RecoveredFile[] = [];
-  for (const found of await scanLogs(root, alive)) {
-    out.push({ ...stored(found.session, found.entry, found.status === 'interrupted' ? 'interrupted' : 'ready', found.keep), found });
-  }
+  for (const found of await scanLogs(root, alive)) out.push(recoveredFile(found));
   return out;
 }
 
@@ -288,10 +314,11 @@ export async function removeRecovered(file: RecoveredFile, wall = Date.now()): P
   await settle(file.found, 'discard', wall);
 }
 
-/** Removes what dead sessions left behind that no manifest lists (spare journal files) and sessions without files. */
+/** Removes what dead sessions left behind that no manifest lists (spare journal files) and sessions without files.
+ * Files saved to a folder are kept (no `keepMs`): only the visitor deletes a file (D49). */
 export async function tidy(root: DirLike, alive: (session: string) => boolean, wall = Date.now()): Promise<{ files: number; sessions: number }> {
   try {
-    return await prune(root, alive, wall);
+    return await prune(root, alive, wall, Infinity);
   } catch (e) {
     if (errName(e) === 'NoModificationAllowedError') return { files: 0, sessions: 0 };
     throw e;

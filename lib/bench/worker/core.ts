@@ -122,7 +122,7 @@ export class BenchCore {
       end: (b) => this.end(b),
     };
     this.scan = new PortScan(host);
-    this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered() });
+    this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered });
     if (cfg.ports !== null) this.scan.add(cfg.ports, false);
   }
 
@@ -652,6 +652,7 @@ export class BenchCore {
       this.simSrc = null;
       (this.events as EventLog).stop(true);
       await this.saving;
+      await this.tools.end();
       await (this.store as BenchStore).shutdown();
     } finally {
       this.boot = 'ended';
@@ -778,7 +779,7 @@ export class BenchCore {
     return {
       version: PROTOCOL, seq: ++this.seq, t: this.wall(now), boot: this.boot, session: store === null ? null : store.session, serial: this.cfg.ports !== null,
       simulated: this.simSrc !== null, armed: this.scan.armed, logging, logSince: this.logSince, runAll: this.runAll, busy: this.busy.map((b) => ({ ...b })), ports, instruments, files,
-      live: this.liveViews(), problems,
+      live: this.liveViews(), folder: this.tools.folder.view(), problems,
     };
   }
 }

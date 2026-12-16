@@ -54,7 +54,14 @@ export type Command =
   | { type: 'nickname'; req: number; key: string; name: string }
   /** K1 (D67): "Stop the stream" on a port whose status is `streaming`: `DATA:STREAM 0` as the only line, the line
    * drained, then identified as usual. Never sent unasked. */
-  | { type: 'streamStop'; req: number; port: string };
+  | { type: 'streamStop'; req: number; port: string }
+  /** K2 (D68): the folder for the live copy (`showDirectoryPicker`, with permission granted), or null for none.
+   * Files created from then on go to it; posting the same folder again (after its permission came back) is
+   * "Reconnect folder": the copy catches up. Another folder: files not yet whole in the old one start again there. */
+  | { type: 'folder'; req: number; handle: FileSystemDirectoryHandle | null }
+  /** K2 (D68): saves a finished file (this session's, released, or one found on load) to the folder, whole; a
+   * recovered file that was being copied is joined from its parts. Its name in the folder is `FileView.target`. */
+  | { type: 'folderSave'; req: number; session: string; id: string };
 
 export type CommandType = Command['type'];
 
@@ -208,13 +215,34 @@ export interface LiveView {
 /** A wait the page shows (every wait is shown). `total` 0: not countable. */
 export interface BusyView {
   id: number;
-  what: 'storage' | 'recovering' | 'connecting' | 'reading-state' | 'panel' | 'stopping' | 'download' | 'deleting' | 'shutdown' | 'console' | 'stream-stop';
+  what: 'storage' | 'recovering' | 'connecting' | 'reading-state' | 'panel' | 'stopping' | 'download' | 'deleting' | 'shutdown' | 'console' | 'stream-stop'
+    /** K2 (D78): bytes copied to the folder (`key` the file's `id`): a catch-up, a join at close, a save. */
+    | 'copy';
   /** The instrument or file it is about, if one. */
   key: string | null;
   done: number;
   total: number;
   /** Unix ms. */
   since: number;
+}
+
+/** K2 (D68): the folder of the live copy. */
+export interface FolderView {
+  /** The folder's own name, as the picker showed it. */
+  name: string;
+  /** `copying`: parts every 10 s, joined at each file's close. `refused`: the browser took the permission away
+   * (NotAllowedError): offer "Reconnect folder" (post the same handle again). `failed`: another error (`error`);
+   * tried again every 10 s and on reconnect. Files stay whole in the browser all the while. */
+  state: 'copying' | 'refused' | 'failed';
+  /** The last error, in English; null while copying. */
+  error: string | null;
+  /** Unix ms the folder was set, and of the last part, join or save written (null: none yet). */
+  since: number;
+  last: number | null;
+  /** Files that go to the folder and are not yet whole there, and their bytes written in the browser that are not
+   * yet in the folder. */
+  files: number;
+  behind: number;
 }
 
 /** K1 (D64): the answer to a console query. */
@@ -266,6 +294,8 @@ export interface Snapshot {
   /** This session's files, then those found on load, oldest first. Sizes of files being written are as of `t`. */
   files: FileView[];
   live: LiveView[];
+  /** K2 (D68): the live copy's folder; null: none (the default), files are kept in the browser only. */
+  folder: FolderView | null;
   /** Errors of the storage and errors nobody caught, newest last (at most 20). */
   problems: string[];
 }

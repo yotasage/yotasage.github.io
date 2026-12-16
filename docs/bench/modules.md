@@ -254,13 +254,19 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
   `list(): StoredFile[]`, `find(id): JournalEntry | undefined`, `released(entry): Promise<void>`,
   `isReleased(entry): boolean`, `onReleased(fn: (file: StoredFile) => void): () => void` (D49),
   `blob(entry): Promise<Blob>` (throws until released), `remove(entry): Promise<boolean>` (delete; false while held),
-  `namesSaved(): Promise<void>`, `shutdown(): Promise<void>`.
-- `interface StoredFile { session; id; name; kind: 'data' | 'events'; model; serial; n; size; rows; state: 'writing' | 'closing' | 'ready' | 'interrupted'; started; ended; error }`
-  (`session` + `id` is the key; Download only for `ready` and `interrupted`).
+  `namesSaved(): Promise<void>`, `shutdown(): Promise<void>`; K2: `toFolder` (get/set: files created from now on go
+  to the folder, the journal's `dest`; set by `worker/folder.ts` while a folder is set).
+- `interface StoredFile { session; id; name; kind: 'data' | 'events'; model; serial; n; size; rows; state: 'writing' | 'closing' | 'ready' | 'interrupted'; started; ended; error; toFolder; target; copied; saved }`
+  (`session` + `id` is the key; Download only for `ready` and `interrupted`). K2 (D68): `toFolder` the file goes to
+  the folder (created while one was set); `target` its name there ('' before its first part or when never copied;
+  `-2`… on a clash); `copied` bytes in the folder (in parts while written, all once saved); `saved` whole there
+  (joined at its close or saved by the visitor).
 - Recovery (page or worker): `recoverFiles(root, alive: (session) => boolean): Promise<RecoveredFile[]>`
   (`RecoveredFile` = `StoredFile` + `found: FoundLog`), `recoveredBlob(file): Promise<Blob>` (to the last whole
-  line), `removeRecovered(file, wall?)`, `tidy(root, alive, wall?)`. `alive`: the own session, or one in
-  `heldSessions()` of `lib/serial/logger/recover.ts`.
+  line), `removeRecovered(file, wall?)`, `tidy(root, alive, wall?)`, K2: `recoveredFile(found)` (the view of a
+  found file, again after its manifest entry changed). `alive`: the own session, or one in `heldSessions()` of
+  `lib/serial/logger/recover.ts`. K2: `tidy` never prunes saved files (the serial monitor drops them after a day):
+  a file reaching the folder stays in OPFS until the visitor deletes it (D49).
 
 ### `events.ts`
 

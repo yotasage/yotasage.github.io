@@ -161,6 +161,14 @@ export class BenchClient {
   streamStop(port: string): Promise<void> {
     return this.send({ type: 'streamStop', req: 0, port });
   }
+  /** K2 (D68): the folder for the live copy, or null for none; the same folder again is "Reconnect folder". */
+  folder(handle: FileSystemDirectoryHandle | null): Promise<void> {
+    return this.send({ type: 'folder', req: 0, handle });
+  }
+  /** K2 (D68): saves a finished or recovered file to the folder, whole. */
+  folderSave(session: string, id: string): Promise<void> {
+    return this.send({ type: 'folderSave', req: 0, session, id });
+  }
   /** Stops everything, closes the files and ends the worker. */
   async shutdown(): Promise<void> {
     try {
