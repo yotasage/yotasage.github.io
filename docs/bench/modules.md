@@ -14,6 +14,12 @@ Step notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (log
 own logging, HOLD, the supply's CV/CC; X6 took the HOLD guess and the inferred CV/CC out, D60, D61). The real run: [real-run.md](real-run.md), compared
 with `scripts/harness/bench/compare/` (its README; D56's bar in `bar.mjs`, step X3: [notes-X3.md](notes-X3.md); a few long levels in `levels.mjs`, step X8: [notes-X8.md](notes-X8.md)). Facts about the instruments:
 [notes-B1a-R0.md](notes-B1a-R0.md).
+**The browser harness** is `scripts/harness/bench/ui/` (its README lists every file and check): `check.mjs` on the
+simulated bench (`#sim`), and since step K5 ([notes-K5.md](notes-K5.md)) `check.mjs --serial` on the real Web Serial
+path: `check-serial.mjs` (w1–w12), `fake/devices.mjs` (the bench's simulators, `lib/bench/sim/hmc8012.ts` and
+`hmc8042.ts` compiled unchanged, as the devices of the serial monitor's `fakeSerial.js`, and the compiled allow-lists
+for Node) and `fake/inject.mjs` (the fake in the tab by an init script and in the worker by `Fetch` on the chunk
+holding `__BENCH_WORKER__`); `check.mjs --og` writes `public/og/instruments.png`.
 
 ## Engine (`lib/bench/`, step E1)
 

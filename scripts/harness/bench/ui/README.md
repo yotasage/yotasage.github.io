@@ -12,7 +12,23 @@ Serve the site first, then run the check (about 10 minutes; `--deck` runs a1, a2
 ```
 npx next dev -p 3061 -H 127.0.0.1          # in the repo root; 3060 is the owner's dev port
 node scripts/harness/bench/ui/check.mjs    # [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4]
+node scripts/harness/bench/ui/check.mjs --serial [--minutes <n>]   # step K5: over the fake Web Serial, about 2 minutes
+node scripts/harness/bench/ui/check.mjs --og                       # writes public/og/instruments.png
 ```
+
+`--serial` (step K5, D28, D62) runs w1–w12 and a4 alone: the page **without `#sim`**, over the same Web Serial
+transport a real instrument uses, with the serial monitor's fake Web Serial (`scripts/harness/serial/fakeSerial.js`
+and `lib.mjs`'s `fakeSerialScript`, both unchanged) in the tab and in the bench worker. Its five ports are cables: four
+of the instruments' vendor (0x0AAD; product 0x00FF for the two HMC8012, 0x0135 for the two HMC8042) driven by the
+bench's simulators, compiled unchanged, and one board of another vendor (0x1209) granted to the site, which must never
+get a byte. The meters log for `--minutes` (default 0.5; 10 is D45's ten-minute run, about 13 minutes in all).
+Nothing is installed (no Playwright): the fake reaches the tab by `Page.addScriptToEvaluateOnNewDocument` and the
+worker by the browser's `Fetch` interception of the chunk holding `__BENCH_WORKER__`, prefixed with the same script.
+The fake replaces `navigator.serial` before any of the page's or the worker's code runs (w1), so no real port is
+listed or opened.
+
+`--og` draws `#sim` at 2400 × 1260 at half scale in the bench view, two per row, the note folded, and saves the
+1200 × 630 picture `public/og/instruments.png` that PageHead names (D54); look at it before committing.
 
 - The base URL defaults to `http://127.0.0.1:3061`; a static export served from `out/` works too, and is the way
   when a `next dev` already runs in this folder (Next refuses a second one): `npm run build:export`, then any static
@@ -44,6 +60,9 @@ limit and the whole run stops after 15 minutes.
 | `hook.mjs` | `MESSAGE_HOOK`, installed before the page's scripts: `window.__patch` changes the worker's messages on their way in (what the simulated bench, inside the worker, cannot be made to do from the page), `window.__replay()` delivers the last state again through it, `window.__acks` records the page's `ackDiagnostics`. Used by v6 and x1–x10. |
 | `check-view.mjs` | The checks of step U2 (v1–v10, u4), called by `check.mjs`: a card's faces, the trouble mark, pins, units, the stop question's setting; `choose` and `fill` change a select and an input as a visitor would. |
 | `cdp.mjs` | Edge and the DevTools protocol: `launch(workDir)` gives `newPage`, `closePage`, `downloads`, `close`; a `Page` has `eval`, `click` (a real mouse click, so downloads have a user gesture), `type`, `size`, `screenshot`, and collects console errors, failed requests and uncaught exceptions of the tab and its workers. |
+| `check-serial.mjs` | The checks of step K5 (w1–w12), run by `check.mjs --serial`: two tabs over the fake Web Serial. It pulls every line the fake devices received from the worker (`self.__benchFake.since`) and judges them by the site's own allow-lists, compiled. |
+| `fake/devices.mjs` | Compiles `lib/serial/devices/run.ts`, `clock.ts` (the fake's `run` and `realClock`), `lib/bench/sim/hmc8012.ts`, `hmc8042.ts`, `lib/bench/scpi/policy.ts` and the two drivers' lists with the worktree's TypeScript into one classic script: `globalThis.__serialDevices` with the five ports' programs (each line received goes to the simulator, its reply 2–3 ms later; a new line first cancels it and the meter queues -410, as `transport/sim.ts`), and `globalThis.__benchFake` (`lines`, `since`, `conversions(name)`, `wire(map)`: which simulator is on which cable, read at each open). `globalThis.__benchFakeOptions.streaming` starts meter 2 streaming. The policy goes to Node. |
+| `fake/inject.mjs` | `interceptWorker(conn, getScript)`: `Fetch.enable` on the browser's own session for `_next/static` scripts at the response stage, the chunk with `__BENCH_WORKER__` prefixed, every other one handed on; `fakeTab(browser, url, script)`: a tab with the script added before navigating and the cache off. |
 | `files.mjs` | What a downloaded log must look like, by patterns of its own (nothing imported from the site): `checkMeterFile`, `checkSupplyFile`, `largestGap`. |
 
 ## The checks
@@ -178,6 +197,19 @@ limit and the whole run stops after 15 minutes.
 | p6 | After a reload standing for a browser restart the kept folder asks (Reconnect folder, nothing posted until the click); the run's files are listed as recovered "in the folder as …"; "Save to the folder" on the recovered events file writes it byte-equal to its Download (one `folderSave` posted). |
 | p7 | A copy wait (added to the state through `hook.mjs`) shows "Copying to the folder… 1.00 MB of 4.00 MB · N s so far · about N s left" with a progress bar; a new one is not shown at 60 ms and is at 560 ms. |
 | p8 | Stop copying posts no folder and forgets the kept one, with Undo bringing it back; at 390 px the files section fits with 42 px targets; in dark the bar's text has contrast ≥ 4.5; in Bokmål it says "Kopierer nye loggfiler til mappen". |
+| w1 | Step K5 (`--serial`): in the tab `navigator.serial` is the fake (`FakeSerial`, from the init script) and in the bench worker too, its chunk prefixed once by the interception and no interception failed. |
+| w2 | **Add instrument** asks `requestPort` with the instruments' vendor only: with the other vendor's board chosen the browser's list has nothing to offer (no panel, no alert, nothing granted); with meter 1's port chosen it is granted, opened and bound by its `*IDN?`: one HMC8012 WS0001, connected, no port listed with a problem. |
+| w3 | Three more ports granted, supply 2's held open by the tab itself (the fake's hub: in use elsewhere): **Connect all** binds meter 2 and supply 1, and supply 2's port says "could not be opened (in use by another program or tab?)"; let go and Connect all again, four panels in order (HMC8012 WS0001, WS0002, HMC8042 WS0003, WS0004). |
+| w4 | The first line each instrument port received is `*IDN?`; the other vendor's board received nothing. |
+| w5 | Start all over Web Serial: over `--minutes` (at least 20 s) the meters' files grow by 4 to 6 rows a second, supply 1's by 0.9 to 2, supply 2 (master off) has no file; all four panels logging. |
+| w6 | Meter 1's cable pulled (`unplug`): its panel says lost within 5 s while the other three log on (meter 2 gains at least 12 rows in 4 s); plugged in again it is connected and logging, in `HMC8012_WS0001_1.CSV` still (no second file). |
+| w7 | Both meters' cables pulled, the simulators swapped between the two cables (`wire`), plugged in again in swapped order: the received lines show each cable now holds the other meter, both panels are back by serial and logging, and the meter files are still `HMC8012_WS0001_1.CSV` and `HMC8012_WS0002_1.CSV`, writing (D47). |
+| w8 | After Stop all (and its question if asked) the files are downloaded: each meter file passes the row checks and every row's value is a conversion its own meter's simulator made (`convText`), none the other's (D45, D47), its largest gap 3 to 20 s; supply 1's file passes; supply 2 has none; the events file has two `gap` lines of meter 1, each followed by its `connect`, and one `file` line (D26). |
+| w9 | Second tab, four ports granted (as on a later visit), meter 2 left streaming, Connect on load ticked in tab 1's settings: without a click three are bound (WS0001, WS0003, WS0004), "Connected on load (setting)." is shown, meter 2's port says it is streaming by itself, and it received no line. |
+| w10 | **Stop the stream** asks first, the focus on **Leave it streaming**, which sends nothing; **Send DATA:STREAM 0** sends `DATA:STREAM 0` as the port's first line, then `*IDN?`, and the meter is bound (four connected); one line with STREAM in all; the fake's own `received` byte count on that port equals the lines kept. |
+| w11 | The console on meter 1's back asks `*IDN?` over Web Serial and shows `HAMEG,HMC8012,WS0001,01.207`. |
+| w12 | Over both tabs (more than 500 lines) every line any fake device received has every part on its driver's allow-list or its console list (`HMC8012_POLICY`, `HMC8042_PROBE_POLICY`, compiled from the site); `DATA:STREAM 0` once, only to the streaming meter after the Send; nothing to the other vendor's board. |
+| og | `--og`: `public/og/instruments.png` is 1200 × 630. |
 
-Not covered: real Web Serial and real instruments, a browser without Web Serial, the drawn terminals' texts (SVG), hover and pressed looks, the high-contrast theme, a route change inside the site while
+Not covered: real instruments (`--serial` covers the page's Web Serial path over a fake), a browser without Web Serial, the drawn terminals' texts (SVG), hover and pressed looks, the high-contrast theme, a route change inside the site while
 logging, a wait of hours, Firefox and Safari.

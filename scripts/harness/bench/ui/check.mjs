@@ -1,5 +1,6 @@
 // Instrument control: the page on the simulated bench, in the installed Edge over the DevTools protocol.
-//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump]
+//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4]
+//     [--serial [--minutes <n>]] [--og]
 // The site must already be served (default http://127.0.0.1:3061). See README.md for what each check asserts.
 
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { againChecks, themeAndWords } from './check-late.mjs';
 import { deckChecks } from './check-deck.mjs';
 import { k3Checks } from './check-k3.mjs';
 import { k4Checks } from './check-k4.mjs';
+import { serialChecks } from './check-serial.mjs';
 import { lookChecks } from './check-looks.mjs';
 import { stopSettingChecks, viewChecks } from './check-view.mjs';
 import { button, count, fileRow, numberOf, OPFS, OVERFLOW, PANELS, READ_FILES, READ_PANELS, rowsOf, SESSION } from './dom.mjs';
@@ -30,6 +32,11 @@ const k3Only = args.includes('--k3');
 if (k3Only) args.splice(args.indexOf('--k3'), 1);
 const k4Only = args.includes('--k4');
 if (k4Only) args.splice(args.indexOf('--k4'), 1);
+const minutes = Number(flag('--minutes') ?? '0.5');
+const serialOnly = args.includes('--serial');
+if (serialOnly) args.splice(args.indexOf('--serial'), 1);
+const ogOnly = args.includes('--og');
+if (ogOnly) args.splice(args.indexOf('--og'), 1);
 const dump = args.includes('--dump');
 if (dump) args.splice(args.indexOf('--dump'), 1);
 const base = (args[0] ?? 'http://127.0.0.1:3061').replace(/\/$/, '');
@@ -84,6 +91,16 @@ async function main() {
   }
   if (shots !== null) mkdirSync(shots, { recursive: true });
   browser = await launch(workDir);
+  if (serialOnly) {
+    // Step K5: the page over the fake Web Serial (check-serial.mjs), w1–w12, then no errors.
+    await serialChecks(browser, base, { check, minutes, errors });
+    check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
+    return;
+  }
+  if (ogOnly) {
+    await writeOg();
+    return;
+  }
   const page = await browser.newPage(URL_SIM, errors);
   await page.size(1280, 900);
 
@@ -430,6 +447,29 @@ async function main() {
 
   // ---- a. nothing was logged as an error ---------------------------------------------------------------------------
   check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
+}
+
+/** D54: public/og/instruments.png (1200 × 630), the simulated bench in the bench view with the note folded. */
+async function writeOg() {
+  const page = await browser.newPage(URL_SIM, errors);
+  // Drawn at 2400 × 1260 and taken at half scale: 1200 × 630 pixels with the four fronts in sight.
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 2400, height: 1260, deviceScaleFactor: 0.5, mobile: false });
+  await boot(page);
+  await page.click(`document.querySelector('[data-act="page-view"] [data-view="bench"]')`);
+  await until('the fronts', 5000, () => page.eval(`document.querySelectorAll('[data-testid="bench-front"]').length === 4`));
+  await page.click(button(`document.querySelector('[data-testid="bench-note"]')`, 'Got it, hide this'));
+  // Two per row, the four fronts under the site's bar; no scroll bar, nothing focused.
+  await page.click(button('document', 'Two per row'));
+  await page.send('Emulation.setScrollbarsHidden', { hidden: true });
+  await sleep(800);
+  await page.eval(`(() => { document.activeElement && document.activeElement.blur(); const f = document.querySelector('[data-testid="bench-front"]');
+    window.scrollTo(0, f.getBoundingClientRect().top + window.scrollY - 128); return 1; })()`);
+  await sleep(2500);
+  const file = path.join(root, 'public', 'og', 'instruments.png');
+  await page.screenshot(file);
+  const png = readFileSync(file);
+  const size = { w: png.readUInt32BE(16), h: png.readUInt32BE(20) };
+  check('og the Open Graph image', size.w === 1200 && size.h === 630, `wrote public/og/instruments.png, ${size.w} × ${size.h}, ${png.length} bytes`);
 }
 
 const limit = setTimeout(() => {

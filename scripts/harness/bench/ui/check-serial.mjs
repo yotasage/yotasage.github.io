@@ -1,0 +1,284 @@
+// Step K5 (D28, D62): the page over Web Serial, through the same transport a real instrument uses, with the serial
+// monitor's fake Web Serial (scripts/harness/serial/fakeSerial.js and lib.mjs's fakeSerialScript, unchanged) in the
+// tab and in the bench worker, its ports driven by the bench's simulators (fake/devices.mjs). Run by
+// `check.mjs --serial`; the checks are w1–w13 in README.md. Nothing is sent to a real instrument: the fake replaces
+// `navigator.serial` before any script of the page or the worker runs (w1), and no real port is ever granted.
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { sleep, until } from './cdp.mjs';
+import { button, count, fileRow, PANELS, READ_FILES, READ_PANELS, rowsOf, SESSION } from './dom.mjs';
+import { build, SERIALS, SLOTS } from './fake/devices.mjs';
+import { fakeTab, interceptWorker } from './fake/inject.mjs';
+import { checkMeterFile, checkSupplyFile, largestGap } from './files.mjs';
+import { fakeSerialScript } from '../../serial/lib.mjs';
+
+const CONNECT = `document.querySelector('[data-testid="bench-connect"]')`;
+const PORTS = `[...document.querySelectorAll('[data-testid="bench-connect"] li[data-port]')].map((li) => ({ id: li.dataset.port, status: li.dataset.status, text: li.textContent }))`;
+const FAKE = (expr) => `(async () => { const f = window.__fakeSerial; return ${expr}; })()`;
+const CARD = (n) => `${PANELS}[${n}]`;
+const IN = (n, sel) => `${CARD(n)}.querySelector('${sel}')`;
+
+/** The bench worker of a tab (the newest that holds the fake and the marker). */
+async function benchWorker(page) {
+  for (const w of [...(page.workers ?? [])].reverse()) {
+    try {
+      const ok = await Promise.race([w.eval(`typeof self.__benchFake === 'object' && self.__benchWorker === '__BENCH_WORKER__'`), sleep(2000).then(() => false)]);
+      if (ok) return w;
+    } catch { /* a worker of an earlier load */ }
+  }
+  return null;
+}
+
+/** Every line the devices of the tab's worker received since the last pull, appended to `into`. */
+async function pull(page, into, cursor) {
+  const w = await benchWorker(page);
+  if (w === null) return;
+  const from = cursor.get(w) ?? 0;
+  // As JSON text: a long run's thousands of objects are too many for returnByValue.
+  const got = JSON.parse(await w.eval(`JSON.stringify(self.__benchFake.since(${from}))`));
+  cursor.set(w, from + got.length);
+  into.push(...got);
+}
+
+const statusOf = (panels) => panels.map((p) => `${p.model} ${p.serial} ${p.status}${p.logging ? ' logging' : ''}`).join(', ');
+
+export async function serialChecks(browser, base, { check, minutes = 0.5, errors }) {
+  const { script: bundle, policy } = build(fileURLToPath(new URL('../../../..', import.meta.url)));
+  let script = '';
+  const make = (options, ports) => `globalThis.__benchFakeOptions = ${JSON.stringify(options)};\n${fakeSerialScript(bundle, { ports })}`;
+  const fetchHook = await interceptWorker(browser.conn, () => script);
+  const lines = []; // every line a fake device received, both tabs: { at, port, inst, line, tab }
+  const cursor = new Map();
+  try {
+    // ---- tab 1: nothing granted but another vendor's board; Add instrument, Connect all, logging, unplug, swap ------
+    script = make({}, [{ device: 'bench-port-1' }, { device: 'bench-port-2' }, { device: 'bench-port-3' }, { device: 'bench-port-4' }, { device: 'bench-other', granted: true }]);
+    const page = await fakeTab(browser, `${base}/instruments/main`, script, errors);
+    await page.size(1280, 900);
+    const ADD = button(CONNECT, 'Add instrument');
+    await until('Add instrument enabled', 15000, () => page.eval(`(() => { if (${CONNECT} === null) return false; const b = ${ADD}; return b !== undefined && !b.disabled; })()`).catch(() => false));
+    const worker = await until('the bench worker with the fake', 10000, () => benchWorker(page));
+    const inWin = await page.eval(`({ fake: typeof window.__fakeSerial, ctor: navigator.serial.constructor.name, own: Object.getOwnPropertyDescriptor(Navigator.prototype, 'serial').get.toString().includes('serial') })`);
+    const inWorker = await worker.eval(`({ fake: typeof self.__fakeSerial, ctor: navigator.serial.constructor.name, realm: self.__fakeSerial.realm, ports: self.__fakeSerial ? 1 : 0 })`);
+    check('w1 the fake Web Serial is in place before the page\'s and the worker\'s scripts', inWin.fake === 'object' && inWin.ctor === 'FakeSerial' && inWorker.fake === 'object' && inWorker.ctor === 'FakeSerial' && /^worker-/.test(inWorker.realm) && fetchHook.state.prefixed >= 1 && fetchHook.state.failed.length === 0,
+      `tab: navigator.serial is ${inWin.ctor} (init script); worker: ${inWorker.ctor}, realm ${inWorker.realm}; the worker chunk prefixed ${fetchHook.state.prefixed}× (${fetchHook.state.passed} other chunks handed on, ${fetchHook.state.failed.length} failed)`);
+
+    // ---- w2: Add instrument goes through requestPort with the instruments' vendor only ------------------------------
+    await page.eval(FAKE(`(f.choose(${SLOTS.other}), 1)`));
+    await page.click(ADD);
+    await sleep(1500);
+    const afterOther = { panels: (await page.eval(READ_PANELS)).length, alert: await page.eval(`document.querySelector('[role="alert"]') ? document.querySelector('[role="alert"]').textContent : ''`), granted: await page.eval(FAKE(`(await f.state()).filter((s) => s.granted).map((s) => s.slot).join()`)) };
+    await page.eval(FAKE(`(f.choose(${SLOTS.meter1}), 1)`));
+    await page.click(ADD);
+    await until('meter 1 connected', 15000, async () => (await page.eval(READ_PANELS)).some((p) => p.serial === SERIALS[0] && p.status === 'connected'));
+    let panels = await page.eval(READ_PANELS);
+    let ports = await page.eval(PORTS);
+    check('w2 Add instrument asks the browser for a port of the instruments\' USB vendor and binds the one picked by its *IDN?', afterOther.panels === 0 && afterOther.alert === '' && afterOther.granted === String(SLOTS.other) && panels.length === 1 && panels[0].model === 'HMC8012' && panels[0].serial === SERIALS[0]
+      && ports.every((p) => p.status === 'bound'),
+      `the other vendor's board (0x1209) is not offered: ${afterOther.panels} panels, no alert, granted slots ${afterOther.granted}; picked slot 0: ${statusOf(panels)}; ports listed with a problem: ${ports.filter((p) => p.status !== 'bound').length}`);
+
+    // ---- w3: three more granted, one of them held by another tab: Connect all binds the rest, the held one fails ----
+    for (const s of [SLOTS.meter2, SLOTS.supply1, SLOTS.supply2]) await page.eval(FAKE(`(f.grant(${s}), 1)`));
+    await page.eval(`(async () => { const p = await navigator.serial.getPorts(); window.__held = p.find((x) => x.getInfo().usbProductId === 0x135 && p.indexOf(x) === ${SLOTS.supply2}); await window.__held.open({ baudRate: 9600 }); return 1; })()`);
+    const CONNECT_ALL = button(CONNECT, 'Connect all');
+    await page.click(CONNECT_ALL);
+    await until('three connected and one port failed', 15000, async () => (await page.eval(READ_PANELS)).filter((p) => p.status === 'connected').length === 3 && (await page.eval(PORTS)).some((p) => p.status === 'failed'));
+    const held = { panels: await page.eval(READ_PANELS), ports: await page.eval(PORTS) };
+    await page.eval(`window.__held.close().then(() => 1)`);
+    await page.click(CONNECT_ALL);
+    await until('four connected', 15000, async () => { const p = await page.eval(READ_PANELS); return p.length === 4 && p.every((x) => x.status === 'connected'); });
+    panels = await page.eval(READ_PANELS);
+    const failedPort = held.ports.find((p) => p.status === 'failed');
+    check('w3 Connect all binds every granted instrument port by serial; a port held by another tab is "failed" until it is let go', held.panels.filter((p) => p.status === 'connected').map((p) => p.serial).join() === SERIALS.slice(0, 3).join() && failedPort !== undefined && /could not be opened/.test(failedPort.text)
+      && panels.map((p) => `${p.model} ${p.serial}`).join() === `HMC8012 ${SERIALS[0]},HMC8012 ${SERIALS[1]},HMC8042 ${SERIALS[2]},HMC8042 ${SERIALS[3]}`,
+      `held by the tab: ${statusOf(held.panels)}; "${failedPort?.text ?? 'no failed port'}"; let go and Connect all: ${statusOf(panels)}`);
+
+    // ---- w4: what the ports received before binding: *IDN? first, the other vendor's board nothing ------------------
+    await pull(page, lines, cursor);
+    const firsts = ['bench-port-1', 'bench-port-2', 'bench-port-3', 'bench-port-4'].map((p) => (lines.find((l) => l.port === p) ?? { line: '(none)' }).line);
+    check('w4 each instrument port gets *IDN? first; the board of another vendor gets no byte', firsts.every((l) => l === '*IDN?') && lines.every((l) => l.port !== 'bench-other'),
+      `first lines: ${firsts.join(', ')}; ${lines.filter((l) => l.port === 'bench-other').length} lines to the other vendor's board`);
+
+    // ---- w5: Start all over Web Serial -------------------------------------------------------------------------------
+    await page.click(button(SESSION, 'Start all'));
+    await until('every panel logging', 8000, async () => (await page.eval(READ_PANELS)).every((p) => p.logging));
+    const tStart = Date.now();
+    // The lines received are taken from the worker every 30 s on a long run.
+    for (let left = Math.max(20, minutes * 60) * 1000; left > 0; left -= 30000) {
+      await sleep(Math.min(left, 30000));
+      await pull(page, lines, cursor);
+    }
+    const rowsNow = async () => { const f = await page.eval(READ_FILES); return SERIALS.map((s) => { const r = f.find((x) => x.name.includes(s) && x.state === 'writing'); return r === undefined ? 0 : rowsOf(r.meta); }); };
+    const secs = (Date.now() - tStart) / 1000;
+    const rate = (await rowsNow()).map((n) => n / secs);
+    panels = await page.eval(READ_PANELS);
+    check('w5 logging over Web Serial: meters 4 to 6 rows a second, supply 1 0.9 to 2, supply 2 (master off) no file', rate[0] >= 4 && rate[0] <= 6 && rate[1] >= 4 && rate[1] <= 6 && rate[2] >= 0.9 && rate[2] <= 2 && rate[3] === 0 && panels.every((p) => p.logging),
+      `over ${secs.toFixed(0)} s: ${rate.map((r) => r.toFixed(2)).join(', ')} rows/s`);
+    await pull(page, lines, cursor);
+
+    // ---- w6: meter 1 unplugged and plugged in again: lost, then on in the same file ------------------------------------
+    const rows2 = (await rowsNow())[1];
+    await page.eval(FAKE(`(f.unplug(${SLOTS.meter1}), 1)`));
+    const tLost = Date.now();
+    await until('meter 1 lost', 5000, async () => (await page.eval(READ_PANELS))[0].status === 'lost');
+    const lostMs = Date.now() - tLost;
+    const lostPanels = await page.eval(READ_PANELS);
+    await sleep(4000);
+    const during = (await rowsNow())[1] - rows2;
+    await page.eval(FAKE(`(f.replug(${SLOTS.meter1}), 1)`));
+    const tBack = Date.now();
+    await until('meter 1 back and logging', 15000, async () => { const p = (await page.eval(READ_PANELS))[0]; return p.status === 'connected' && p.logging; });
+    const backMs = Date.now() - tBack;
+    await sleep(3000);
+    let files = await page.eval(READ_FILES);
+    const m1Files = files.filter((f) => f.name.includes(SERIALS[0]));
+    check('w6 meter 1 unplugged is "lost" while the others log on; plugged in again it logs on in the same file', lostPanels[0].status === 'lost' && lostPanels.slice(1).every((p) => p.status === 'connected' && p.logging) && during >= 12
+      && m1Files.length === 1 && m1Files[0].name === `HMC8012_${SERIALS[0]}_1.CSV` && m1Files[0].state === 'writing',
+      `lost ${lostMs} ms after the unplug (${statusOf(lostPanels)}); meter 2 gained ${during} rows meanwhile; back ${backMs} ms after the replug; meter 1's files: ${m1Files.map((f) => `${f.name} (${f.state})`).join(', ')}`);
+
+    // ---- w7: both meters unplugged and plugged back crossed: each file keeps its meter (D47) -------------------------------
+    await pull(page, lines, cursor);
+    await page.eval(FAKE(`(f.unplug(${SLOTS.meter1}), f.unplug(${SLOTS.meter2}), 1)`));
+    await until('both meters lost', 5000, async () => (await page.eval(READ_PANELS)).slice(0, 2).every((p) => p.status === 'lost'));
+    await pull(page, lines, cursor);
+    const wired = await worker.eval(`self.__benchFake.wire({ 'bench-port-1': 'm2', 'bench-port-2': 'm1' })`);
+    await sleep(1500);
+    await page.eval(FAKE(`(f.replug(${SLOTS.meter2}), 1)`));
+    await sleep(1000);
+    await page.eval(FAKE(`(f.replug(${SLOTS.meter1}), 1)`));
+    await until('both meters back and logging', 15000, async () => (await page.eval(READ_PANELS)).slice(0, 2).every((p) => p.status === 'connected' && p.logging));
+    await sleep(8000);
+    panels = await page.eval(READ_PANELS);
+    ports = await page.eval(PORTS);
+    files = await page.eval(READ_FILES);
+    await pull(page, lines, cursor);
+    const after = lines.filter((l) => l.at >= Date.now() - 12000);
+    const crossed = after.some((l) => l.port === 'bench-port-1' && l.inst === 'm2') && after.some((l) => l.port === 'bench-port-2' && l.inst === 'm1');
+    const meterFiles = files.filter((f) => f.name.startsWith('HMC8012'));
+    check('w7 both meters plugged back on each other\'s port: each is bound by its serial and its file goes on', crossed && wired['bench-port-1'] === 'm2' && panels.slice(0, 2).map((p) => p.serial).join() === SERIALS.slice(0, 2).join()
+      && meterFiles.map((f) => f.name).sort().join() === `HMC8012_${SERIALS[0]}_1.CSV,HMC8012_${SERIALS[1]}_1.CSV` && meterFiles.every((f) => f.state === 'writing'),
+      `wiring ${JSON.stringify(wired)}, replugged in swapped order; panels ${statusOf(panels.slice(0, 2))}; ports ${ports.map((p) => `${p.id} ${p.status}`).join(', ')}; meter files ${meterFiles.map((f) => `${f.name} (${f.state})`).join(', ')}`);
+
+    // ---- w8: the files: every row of a meter's file is a conversion of that meter (D45, D47); gaps marked (D26) -------
+    await page.click(button(SESSION, 'Stop all'));
+    await sleep(300);
+    // After 10 minutes Stop all asks first (the default setting): answer it.
+    const asked = await page.eval(`${button('document', 'Stop logging')} !== undefined`);
+    if (asked) await page.click(button('document', 'Stop logging'));
+    await until('every file finished', 8000, async () => (await page.eval(READ_FILES)).every((f) => f.state === 'ready' && !f.buttons.some((b) => b.endsWith('(off)'))));
+    files = await page.eval(READ_FILES);
+    const conv = { m1: JSON.parse(await worker.eval(`JSON.stringify(self.__benchFake.conversions('m1'))`)), m2: JSON.parse(await worker.eval(`JSON.stringify(self.__benchFake.conversions('m2'))`)) };
+    const got = {};
+    for (const f of files.filter((x) => !x.recovered)) {
+      await page.click(button(fileRow(f.name), 'Download'));
+      const path = await until(`download of ${f.name}`, 10000, () => browser.downloads.get(f.name));
+      browser.downloads.delete(f.name);
+      got[f.name] = readFileSync(path, 'utf8');
+    }
+    const parts = [];
+    let ok8 = true;
+    for (const [i, name] of [[0, 'm1'], [1, 'm2']]) {
+      const fname = `HMC8012_${SERIALS[i]}_1.CSV`;
+      const text = got[fname];
+      const r = text === undefined ? { ok: false, why: 'not downloaded' } : checkMeterFile(text);
+      if (!r.ok) { ok8 = false; parts.push(`${fname}: ${r.why}`); continue; }
+      const own = new Set(conv[name].text);
+      const other = new Set(conv[name === 'm1' ? 'm2' : 'm1'].text);
+      const values = text.split('\r\n').filter((l) => /^[-+]?\d.*;.*;\d\d:/.test(l)).map((l) => l.split(';')[0]);
+      const mine = values.filter((v) => own.has(v)).length;
+      const theirs = values.filter((v) => !own.has(v) && other.has(v)).length;
+      const gap = largestGap(r.times) / 1000;
+      const rowsOk = mine === values.length && theirs === 0 && values.length >= r.rows && gap >= 3 && gap <= 20;
+      if (!rowsOk) ok8 = false;
+      parts.push(`${fname}: ${values.length} rows, ${mine} of them conversions of its own meter (of ${conv[name].text.length} made), ${theirs} of the other's, largest gap ${gap.toFixed(1)} s`);
+    }
+    const s1 = got[`HMC8042_${SERIALS[2]}_1.CSV`];
+    const s1r = s1 === undefined ? { ok: false, why: 'not downloaded' } : checkSupplyFile(s1);
+    const events = Object.entries(got).find(([n]) => !n.startsWith('HMC80'));
+    const evLines = events === undefined ? [] : events[1].split(/\r?\n/).map((l) => l.split('\t'));
+    const m1Kinds = evLines.filter((c) => c[1] === `HMC8012:${SERIALS[0]}`).map((c) => c[2]);
+    const gaps = m1Kinds.filter((k) => k === 'gap').length;
+    // A lost instrument's gap is `disconnect`, `fault` and `gap` (in either order); its return a `connect`, with no
+    // new `file`: among the gap and connect lines, each gap is followed by a connect.
+    const gc = m1Kinds.filter((k) => k === 'gap' || k === 'connect');
+    const backAfterGap = gc.filter((k, i) => k === 'gap' && gc[i + 1] === 'connect').length;
+    const newFiles = m1Kinds.filter((k) => k === 'file').length;
+    check('w8 every row of each meter\'s file is a conversion of that meter\'s simulator; the gaps are in its file and in the events file, with no new file', ok8 && s1r.ok && gaps >= 2 && backAfterGap === gaps && newFiles === 1 && got[`HMC8042_${SERIALS[3]}_1.CSV`] === undefined,
+      `${parts.join('; ')}; supply 1 ${s1r.ok ? `${s1r.rows} rows` : s1r.why}; events file ${events?.[0] ?? 'missing'}: ${gaps} gaps of ${SERIALS[0]}, each followed by its connect, ${newFiles} file line (its kinds in order: ${m1Kinds.join(', ')})`);
+
+    // Connect on load, ticked here through the settings for the next tab.
+    await page.click(`document.querySelector('[data-act="settings"]')`);
+    await until('the settings', 3000, () => page.eval(`document.querySelector('#bench-set-connect-on-load input') !== null`));
+    await page.click(`document.querySelector('#bench-set-connect-on-load input')`);
+    await until('Connect on load stored', 3000, () => page.eval(`/"connectOnLoad":true/.test(localStorage.getItem('bench.settings') || '')`));
+    await pull(page, lines, cursor);
+    for (const l of lines) l.tab = 1;
+    await browser.closePage(page);
+    await sleep(1500);
+
+    // ---- tab 2: four granted, meter 2 left streaming, Connect on load on ---------------------------------------------
+    script = make({ streaming: true }, [{ device: 'bench-port-1', granted: true }, { device: 'bench-port-2', granted: true }, { device: 'bench-port-3', granted: true }, { device: 'bench-port-4', granted: true }, { device: 'bench-other', granted: true }]);
+    const page2 = await fakeTab(browser, `${base}/instruments/main`, script, errors);
+    await page2.size(1280, 900);
+    const STREAMING = `document.querySelector('li[data-status="streaming"]')`;
+    const t2 = Date.now();
+    await until('three connected on load and one port streaming', 20000, async () => (await page2.eval(READ_PANELS)).filter((p) => p.status === 'connected').length === 3 && (await page2.eval(`${STREAMING} !== null`)));
+    const loadMs = Date.now() - t2;
+    const worker2 = await until('the second tab\'s worker', 5000, () => benchWorker(page2));
+    const lines2 = [];
+    const cursor2 = new Map();
+    await pull(page2, lines2, cursor2);
+    const onLoad = { panels: await page2.eval(READ_PANELS), done: await page2.eval(`(document.querySelector('[data-testid="bench-col-done"]') || {}).textContent || ''`), stream: await page2.eval(`${STREAMING}.textContent`) };
+    const toStreamer = lines2.filter((l) => l.port === 'bench-port-2').length;
+    check('w9 Connect on load with granted ports: three bound without a click, the meter left streaming found and sent nothing', onLoad.panels.filter((p) => p.status === 'connected').map((p) => p.serial).join() === [SERIALS[0], SERIALS[2], SERIALS[3]].join() && /Connected on load/.test(onLoad.done)
+      && /streaming its readings by itself/.test(onLoad.stream) && toStreamer === 0,
+      `${loadMs} ms after opening: ${statusOf(onLoad.panels)}; "${onLoad.done.trim()}"; the streaming port: "${onLoad.stream.slice(0, 90)}…"; ${toStreamer} lines sent to it`);
+
+    // ---- w10: "Stop the stream", behind its question, sends exactly DATA:STREAM 0 ----------------------------------------
+    await page2.click(`document.querySelector('[data-act="stream-stop"]')`);
+    await until('the question', 3000, () => page2.eval(`document.querySelector('[data-act="stream-stop-no"]') !== null`));
+    const focus = await page2.eval(`document.activeElement.dataset.act`);
+    await page2.click(`document.querySelector('[data-act="stream-stop-no"]')`);
+    await sleep(1500);
+    await pull(page2, lines2, cursor2);
+    const kept = lines2.filter((l) => l.port === 'bench-port-2').length;
+    await page2.click(`document.querySelector('[data-act="stream-stop"]')`);
+    await until('the question again', 3000, () => page2.eval(`document.querySelector('[data-act="stream-stop-yes"]') !== null`));
+    await page2.click(`document.querySelector('[data-act="stream-stop-yes"]')`);
+    await until('four connected', 15000, async () => { const p = await page2.eval(READ_PANELS); return p.length === 4 && p.every((x) => x.status === 'connected'); });
+    await sleep(1000);
+    await pull(page2, lines2, cursor2);
+    const toMeter2 = lines2.filter((l) => l.port === 'bench-port-2').map((l) => l.line);
+    const rx = await worker2.eval(`self.__fakeSerial.received(${SLOTS.meter2}).filter((x, i) => i % 2 === 1).reduce((a, b) => a + b, 0)`);
+    const rxLines = toMeter2.reduce((a, l) => a + l.length + 1, 0);
+    check('w10 "Stop the stream" asks first; "Leave it streaming" sends nothing; the Send sends exactly DATA:STREAM 0, then the meter is identified and bound', focus === 'stream-stop-no' && kept === 0 && toMeter2[0] === 'DATA:STREAM 0' && toMeter2[1] === '*IDN?' && toMeter2.filter((l) => /STREAM/i.test(l)).length === 1 && rx === rxLines,
+      `focus on "${focus}"; after "Leave it streaming" ${kept} lines; after the Send: ${toMeter2.slice(0, 3).join(', ')}, … (${toMeter2.length} lines, ${toMeter2.filter((l) => /STREAM/i.test(l)).length} with STREAM); the fake's received ${rx} bytes on that port = ${rxLines} in the lines kept`);
+
+    // ---- w11: the console over Web Serial ---------------------------------------------------------------------------------
+    await page2.click(IN(0, '[data-act="flip"]'));
+    await until('meter 1\'s console', 3000, () => page2.eval(`${IN(0, '[data-testid="bench-console"]')} !== null`));
+    await page2.click(IN(0, '[data-act="console-line"]'));
+    await page2.type('*IDN?');
+    await page2.click(IN(0, '[data-act="console-send"]'));
+    await until('the answer', 5000, () => page2.eval(`(() => { const l = ${IN(0, '[data-testid="bench-console-log"]')}; return l !== null && l.children.length > 0; })()`));
+    const answer = await page2.eval(`(() => { const li = ${IN(0, '[data-testid="bench-console-log"]')}.lastElementChild; const r = li.querySelector('[data-reply]'); return { kind: li.dataset.kind, text: r ? r.textContent : li.textContent }; })()`);
+    check('w11 the console asks meter 1 over Web Serial', answer.kind === 'reply' && answer.text === `HAMEG,HMC8012,${SERIALS[0]},01.207`, `*IDN? answered "${answer.text}" (${answer.kind})`);
+
+    // ---- w12: nothing outside the allow-lists reached any fake device during the whole run -----------------------------
+    await pull(page2, lines2, cursor2);
+    for (const l of lines2) l.tab = 2;
+    const all = lines.concat(lines2);
+    const bad = all.filter((l) => {
+      if (l.port === 'bench-other') return true;
+      if (l.line === 'DATA:STREAM 0') return !(l.tab === 2 && l.port === 'bench-port-2');
+      const allow = l.inst.startsWith('m') ? policy.meter : policy.supply;
+      return !policy.parts(l.line).every((p) => allow.has(p));
+    });
+    const kinds = [...new Set(all.map((l) => l.line))].sort();
+    check('w12 every line any fake device received is on its driver\'s or console\'s allow-list; DATA:STREAM 0 once, on the streaming meter after the Send; the other vendor\'s board nothing', bad.length === 0 && all.filter((l) => l.line === 'DATA:STREAM 0').length === 1 && all.length > 500,
+      `${all.length} lines over both tabs, ${kinds.length} different: ${kinds.join(' | ')}; outside the lists: ${bad.length === 0 ? 'none' : bad.slice(0, 5).map((l) => `${l.port} "${l.line}"`).join(', ')}`);
+    await browser.closePage(page2);
+  } finally {
+    await fetchHook.stop();
+  }
+}
