@@ -61,7 +61,7 @@ language, so the page reads as one design. Keep Fable's harness ids and `data-*`
 | C6a | Remove's engine: hide, show, forget completely, the port's `forget()`, `Snapshot.hidden` (lib/bench only) | Done ([notes-C6a.md](notes-C6a.md)) |
 | C6b | Remove on the page (card menu, inspector, roster; the dialog's forget-the-port option) and the hidden list in Settings | Done ([notes-C6b.md](notes-C6b.md)) |
 | C7a | Card experiments, part 1: the trend core, the switcher, options Fold and Flip (see "C7: the card experiments") | Done ([notes-C7a.md](notes-C7a.md)) |
-| C7b | Card experiments, part 2: option Sizes (compact, standard, detailed), harness checks and the cost of each option | |
+| C7b | Card experiments, part 2: option Sizes (compact, standard, detailed), Fold and Flip as one option Trends (the owner's answer), a supply's volts in a lane of their own, harness checks and the cost of each option | Done ([notes-C7b.md](notes-C7b.md)) |
 | C8 | Docs: module map, howto, plan status | |
 
 ## C7: the card experiments (the owner's ideas, 2026-12-16)
@@ -87,6 +87,13 @@ floating switcher did), for the owner to judge in Chrome. Not a fixed requiremen
   figures: min, max, mean, rate).
 - **The switcher:** `?cards=fold|flip|sizes` (none: the page as it is) and a small floating switcher in the corner that
   says it is an experiment; the choice kept in `sessionStorage`. The harness runs on the page without it.
+- **Owner, 2026-12-16: both Fold and Flip.** They are not two options to choose between: every card gets the strip
+  that folds away and the flip button at once. The switcher is As now, Trends (`?cards=trends`: Fold and Flip together;
+  `?cards=fold` and `?cards=flip` are its old links) and Sizes (`?cards=sizes`: Trends and the size switch; Standard and
+  Detailed keep Fold and Flip, Detailed with its strip always open, Compact its small line).
+- **Owner, 2026-12-16: a supply's voltage must be plotted.** A low-resistance load can pull a CV output's voltage down,
+  and that drop must show: volts and amperes each have a lane of their own, with a least span for the scale, in the
+  strip and on the turned side (C7b; notes-C7b.md).
 
 ## Rules for every step
 

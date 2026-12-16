@@ -9,7 +9,8 @@ import card from '../../styles/BenchCard.module.css';
 import frame from '../../styles/BenchFrame.module.css';
 import BenchDeck from './BenchDeck';
 import { NoteText } from './BenchNote';
-import CardsSwitch from './CardsSwitch';
+import CardsSwitch, { SizeSwitch } from './CardsSwitch';
+import { useCardLayout } from './cardsMode';
 import Confirm from './Confirm';
 import Icon from './frame/icons';
 import Popover from './frame/Popover';
@@ -48,12 +49,14 @@ const never = (): null => null;
 const always = (): string => '';
 /** A card is never narrower than this; the row then breaks into rows of equal length. */
 const CARD_MIN = 300;
+/** Option Sizes' Compact cards (C7b): more in a row. */
+const COMPACT_MIN = 200;
 const CARD_GAP = 12;
 
 /** How many cards go in a row: as many as fit at `CARD_MIN`, then evened out over the rows (four cards that do not
  * fit in one row are two and two, not three and one). Follows the stage's width; a phone's one column is the
  * stylesheet's. */
-function useColumns(count: number, shown: boolean): [React.RefObject<HTMLDivElement | null>, number] {
+function useColumns(count: number, shown: boolean, least = CARD_MIN): [React.RefObject<HTMLDivElement | null>, number] {
   const el = useRef<HTMLDivElement | null>(null);
   const [cols, setCols] = useState(Math.max(1, Math.min(count, 4)));
   useEffect(() => {
@@ -62,7 +65,7 @@ function useColumns(count: number, shown: boolean): [React.RefObject<HTMLDivElem
     const fit = (): void => {
       const style = getComputedStyle(e);
       const room = e.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const most = Math.max(1, Math.floor((room + CARD_GAP) / (CARD_MIN + CARD_GAP)));
+      const most = Math.max(1, Math.floor((room + CARD_GAP) / (least + CARD_GAP)));
       const rows = Math.ceil(count / most);
       setCols(Math.max(1, Math.ceil(count / rows)));
     };
@@ -70,7 +73,7 @@ function useColumns(count: number, shown: boolean): [React.RefObject<HTMLDivElem
     const watch = new ResizeObserver(fit);
     watch.observe(e);
     return () => watch.disconnect();
-  }, [count, shown]);
+  }, [count, shown, least]);
   return [el, cols];
 }
 
@@ -87,7 +90,8 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
   const noSerial = serial === false;
   const simulated = snap !== null && snap.simulated;
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
-  const [gridEl, cols] = useColumns(instruments.length, !deck);
+  const size = useCardLayout();
+  const [gridEl, cols] = useColumns(instruments.length, !deck, size === 'compact' ? COMPACT_MIN : CARD_MIN);
   // C7a: the trend core keeps every instrument's last minute from here on, whether or not a card shows it.
   useEffect(() => {
     trendCore(bus);
@@ -172,6 +176,7 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
         <span className={frame.toolbarEnd}>
           <span ref={setSlot} className={frame.toolbarSlot} />
           {!deck && <LookSwitch settings={settings} update={update} t={t} />}
+          {!deck && <SizeSwitch t={t} />}
           <ViewSwitch view={settings.view} onChange={(v) => update((s) => setPageView(s, v))} t={t} />
         </span>
       </div>
@@ -227,7 +232,7 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
 
         {client !== null && !deck && instruments.length > 0 && (
           <div className={card.cards} ref={gridEl}>
-            <div className={card.grid} style={{ '--cols': cols } as React.CSSProperties} data-count={instruments.length}>
+            <div className={card.grid} style={{ '--cols': cols } as React.CSSProperties} data-count={instruments.length} data-size={size !== 'standard' ? size : undefined}>
               {instruments.map((inst) => <InstrumentPanel key={inst.key} inst={inst} busy={busy} guard={guard} bus={bus} client={client} run={run} settings={settings} update={update} onInspect={onInspect} />)}
             </div>
           </div>

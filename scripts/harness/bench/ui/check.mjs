@@ -1,5 +1,5 @@
 // Instrument control: the page on the simulated bench, in the installed Edge over the DevTools protocol.
-//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4] [--m2] [--m6a] [--m6b]
+//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4] [--m2] [--m6a] [--m6b] [--c6] [--c7 [--cost]]
 //     [--serial [--minutes <n>]] [--og]
 // The site must already be served (default http://127.0.0.1:3061). See README.md for what each check asserts.
 
@@ -16,6 +16,7 @@ import { m2Checks } from './check-m2.mjs';
 import { m6aChecks } from './check-m6a.mjs';
 import { m6bChecks } from './check-m6b.mjs';
 import { c6Checks } from './check-c6.mjs';
+import { c7Checks, c7Cost } from './check-c7.mjs';
 import { serialChecks } from './check-serial.mjs';
 import { lookChecks } from './check-looks.mjs';
 import { stopSettingChecks, viewChecks } from './check-view.mjs';
@@ -44,6 +45,10 @@ const m6bOnly = args.includes('--m6b');
 if (m6bOnly) args.splice(args.indexOf('--m6b'), 1);
 const c6Only = args.includes('--c6');
 if (c6Only) args.splice(args.indexOf('--c6'), 1);
+const c7Only = args.includes('--c7');
+if (c7Only) args.splice(args.indexOf('--c7'), 1);
+const c7CostOnly = args.includes('--cost');
+if (c7CostOnly) args.splice(args.indexOf('--cost'), 1);
 const minutes = Number(flag('--minutes') ?? '0.5');
 const serialOnly = args.includes('--serial');
 if (serialOnly) args.splice(args.indexOf('--serial'), 1);
@@ -124,7 +129,13 @@ async function main() {
   const sorted = [...order].sort();
   check('a2 identity and order', panels.every((p) => /^HMC80(12|42)$/.test(p.model) && p.serial !== '') && order.join() === sorted.join() && panels[0].model === 'HMC8012' && panels[3].model === 'HMC8042',
     `panels: ${order.join(', ')} (meters first, each kind by serial)`);
-  if (deckOnly || k3Only || k4Only || m2Only || m6aOnly || m6bOnly || c6Only) {
+  if (c7CostOnly) {
+    // Step C7b: what each card option costs, four instruments logging (no checks; the table in notes-C7b.md).
+    const cost = await c7Cost(page, { boot, log: (s) => console.log(s) });
+    for (const [name, r] of Object.entries(cost)) console.log(`${name}: task ${r.map((x) => x.task.toFixed(1)).join(' and ')} %, script ${r.map((x) => x.script.toFixed(1)).join(' and ')} %, layouts/s ${r.map((x) => x.layouts.toFixed(1)).join(' and ')}`);
+    return;
+  }
+  if (deckOnly || k3Only || k4Only || m2Only || m6aOnly || m6bOnly || c6Only || c7Only) {
     if (deckOnly) await deckChecks(page, { check, boot, shots, downloads: browser.downloads });
     if (k3Only) await k3Checks(page, { check, boot, shots });
     if (k4Only) await k4Checks(page, { check, boot, shots, download });
@@ -132,6 +143,7 @@ async function main() {
     if (m6aOnly) await m6aChecks(page, { check, boot, shots, download });
     if (m6bOnly) await m6bChecks(page, { check, boot, shots, downloads: browser.downloads });
     if (c6Only) await c6Checks(page, { check, boot, shots });
+    if (c7Only) await c7Checks(page, { check, boot, shots });
     check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
     return;
   }
@@ -477,6 +489,9 @@ async function main() {
 
   // ---- rm. step C6b: Remove an instrument, the hidden instruments in Settings ----------------------------------------------
   await c6Checks(page2, { check, boot, shots });
+
+  // ---- cx. step C7b: the card experiments (Trends, Sizes, the switcher; no React commit per reading) ------------------------
+  await c7Checks(page2, { check, boot, shots });
 
   // ---- a. nothing was logged as an error ---------------------------------------------------------------------------
   check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);

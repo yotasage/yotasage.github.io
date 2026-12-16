@@ -83,6 +83,40 @@ export class TrendRing {
     return true;
   }
 
+  /**
+   * The figures of the readings made at or after `start` (step C7b, the Detailed card) into `out`: [0] the readings
+   * (NaN ones too: a reading over range is still a reading), [1] the finite ones, [2] min, [3] max, [4] mean of the
+   * finite ones (NaN when none), [5] the rate in readings a second over the time they span (NaN under two readings).
+   */
+  stats(start: number, out: Float64Array | number[]): void {
+    let n = 0;
+    let f = 0;
+    let lo = Infinity;
+    let hi = -Infinity;
+    let sum = 0;
+    let first = 0;
+    for (let k = 0; k < this.n; k++) {
+      const i = this.at(k);
+      const t = this.ts[i];
+      if (t < start) break;
+      n++;
+      first = t;
+      const v = this.vs[i];
+      if (v === v) {
+        f++;
+        sum += v;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+    }
+    out[0] = n;
+    out[1] = f;
+    out[2] = f > 0 ? lo : NaN;
+    out[3] = f > 0 ? hi : NaN;
+    out[4] = f > 0 ? sum / f : NaN;
+    out[5] = n > 1 && this.last > first ? ((n - 1) * 1000) / (this.last - first) : NaN;
+  }
+
   clear(): void {
     this.head = 0;
     this.n = 0;

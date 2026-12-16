@@ -224,6 +224,244 @@
   color: var(--bn-on-ink);
 }
 
+/* ---- C7b: a supply's two lanes (volts above, amperes below; the middle labels between them) ---------------------------- */
+.panel[data-kind='supply'] .loA,
+.panel[data-kind='supply'] .hiB {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+
+.panel[data-kind='supply']:not([data-side]):not([data-variant='mini']) .plot {
+  height: 84px;
+}
+
+/* ---- C7b: on the Screen look the panels are dark in the display's own colours (BenchLooks' .screen) ---------------- */
+.panel[data-look='screen'] {
+  --tr-a: #ffd43b;
+  --tr-b: #dde3ea;
+  --tr-s: #7f8894;
+  color: #909aa7;
+  forced-color-adjust: none;
+}
+
+.panel[data-look='screen'][data-variant='strip'],
+.panel[data-look='screen'][data-variant='detail'] {
+  padding: 6px 8px;
+  border: 1px solid #2b3440;
+  border-radius: 6px;
+  background: #0d1117;
+}
+
+.back > .panel[data-look='screen'] {
+  border-color: #2b3440;
+  background: #0d1117;
+}
+
+/* ---- C7b, option Sizes: Compact's reading and small line ---------------------------------------------------------------- */
+.panel[data-variant='mini'] .plot {
+  height: 30px;
+}
+
+.panel[data-variant='mini'] .canvas {
+  inset: 0;
+  height: 100%;
+}
+
+.compact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.compact[data-look='screen'] {
+  padding: 6px 8px;
+  border: 1px solid #2b3440;
+  border-radius: 6px;
+  background: #0d1117;
+  color: #dde3ea;
+  forced-color-adjust: none;
+}
+
+.cRead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3em;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--bn-mono);
+  font-size: min(12cqw, 34px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.cValue {
+  color: var(--bn-ink);
+  font-weight: 600;
+}
+
+.cUnit {
+  color: var(--bn-ink-2);
+  font-size: 0.55em;
+}
+
+.cChannels {
+  display: grid;
+  gap: 2px;
+}
+
+.cCh {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.6em;
+  align-items: baseline;
+  margin: 0;
+  font-family: var(--bn-mono);
+  font-size: min(6.2cqw, 15px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cName {
+  display: inline-flex;
+  gap: 4px;
+  color: var(--bn-ink-2);
+  font-family: var(--bn-font);
+  font-size: 0.78em;
+  font-weight: 650;
+}
+
+.cName b {
+  font-weight: 700;
+}
+
+.cCh .cValue,
+.cValue2 {
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+
+.cValue2 {
+  color: var(--bn-ink-2);
+}
+
+.cCh:not([data-on]) .cValue,
+.cCh:not([data-on]) .cValue2,
+[data-stale] .cValue,
+[data-stale] .cUnit,
+[data-stale] .cValue2 {
+  color: var(--bn-ink-3);
+  font-weight: 400;
+}
+
+.compact[data-look='screen'] .cValue,
+.compact[data-look='screen'] .cUnit,
+.compact[data-look='screen'] .cValue2 {
+  color: #ffd43b;
+}
+
+.compact[data-look='screen'] .cName {
+  color: #dde3ea;
+}
+
+.compact[data-look='screen'] .cCh:not([data-on]) .cValue,
+.compact[data-look='screen'] .cCh:not([data-on]) .cValue2,
+[data-stale] .compact[data-look='screen'] .cValue,
+[data-stale] .compact[data-look='screen'] .cUnit,
+[data-stale] .compact[data-look='screen'] .cValue2 {
+  color: #7f8894;
+}
+
+/* A Compact card's actions, in its ⋯ menu above Remove. */
+.menuActs {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: var(--bn-bw) solid var(--bn-line);
+}
+
+.menuActs > *,
+.menuActs button {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+/* ---- C7b, option Sizes: Detailed's strip and the minute's figures ---------------------------------------------------- */
+.detail {
+  min-width: 0;
+}
+
+.figs {
+  position: relative;
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 11px;
+}
+
+.figs table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.figs th,
+.figs td {
+  padding: 2px 3px;
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.figs th[scope='row'] {
+  padding-left: 0;
+  font-weight: 600;
+  text-align: left;
+}
+
+.figs thead th {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.figs td {
+  color: var(--tr-a);
+  font-family: var(--bn-mono);
+}
+
+.figs tr[data-b] td {
+  color: var(--tr-b);
+}
+
+.panel[data-stale] .figs td {
+  color: var(--tr-s);
+}
+
+.rate {
+  margin: 4px 0 0;
+}
+
+.rate b {
+  color: var(--tr-a);
+  font-family: var(--bn-mono);
+  font-weight: 600;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 /* ---- the experiments' switcher ---------------------------------------------------------------------------------------- */
 .switch {
   position: absolute;
@@ -306,6 +544,7 @@
 
 /* A phone: the switcher in the flow above the cards. */
 @media (max-width: 759px) {
+
   .switch {
     position: static;
     order: -1;

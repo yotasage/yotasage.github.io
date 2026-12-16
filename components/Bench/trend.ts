@@ -3,7 +3,9 @@
 // the live values on the `LiveBus`, per instrument and not per canvas, so a card drawn later starts from what is held.
 // `TrendView` draws one card's trend panel (`TrendPanel.tsx`) on canvases with no React render per reading: the card
 // asks for a frame on its live path, and every view asked for is drawn in one animation frame, only while it is in
-// sight. Stale, paused and lost are drawn as Opus's: the line dashed and grey, without its dot.
+// sight. Stale, paused and lost are drawn as Opus's: the line dashed and grey, without its dot. C7b: a supply's volts
+// and amperes each have a lane of their own (volts above, amperes below), so a flat line never hides the other, and
+// a panel with figures (Detailed) gets the minute's min, max, mean and rate written on the same draw.
 
 import { FixedFormat, type ReadingFormat, type Units } from '../../lib/bench/view/format';
 import { TREND_GAP_MS, TREND_SPAN_MS, TrendRing } from '../../lib/trend/ring';
@@ -77,6 +79,7 @@ interface Plot {
 }
 
 const range = new Float64Array(2);
+const figs = new Float64Array(6);
 const LABELS = ['hiA', 'loA', 'hiB', 'loB', 'msg'];
 /** Between two draws without a new reading the line moves on with the time: four times a second is smooth enough. */
 const REDRAW_MS = 250;
@@ -102,12 +105,22 @@ export class TrendView {
   private drawnStale = false;
   private colors = ['', '', ''];
   private colorsAt = 0;
+  private look = '';
+  /** Detailed's figures (`data-tf` cells: min0, max0, mean0, … per series, and rate) with the text last written. */
+  private figs: { el: HTMLElement; last: string }[] = [];
+  private figByName = new Map<string, number>();
 
   constructor(private readonly core: TrendCore, private readonly key: string) {}
 
   /** After every render of the card: what it shows and whether its panel is the side in front (Flip) or open (Fold). */
-  configure(kind: 'meter' | 'supply', reading: ReadingFormat | null, units: Units, t: TFunc, active: boolean): void {
+  configure(kind: 'meter' | 'supply', reading: ReadingFormat | null, units: Units, t: TFunc, active: boolean, look = ''): void {
     this.kind = kind;
+    if (look !== this.look) {
+      // The Screen look's panel has the display's colours: read them again at the next draw.
+      this.look = look;
+      this.colorsAt = 0;
+      this.dirty = true;
+    }
     if (reading !== this.reading || t !== this.t) this.dirty = true;
     this.reading = reading;
     if (units !== this.units) {
@@ -116,7 +129,10 @@ export class TrendView {
       this.amps = new FixedFormat('A', 4, units);
       this.dirty = true;
     }
-    if (t !== this.t) for (const p of this.plots) p.last.fill('\u0000');
+    if (t !== this.t) {
+      for (const p of this.plots) p.last.fill('\u0000');
+      for (const f of this.figs) f.last = '\u0000';
+    }
     this.t = t;
     if (active !== this.active) {
       this.active = active;
@@ -133,6 +149,8 @@ export class TrendView {
     this.ro = null;
     this.el = el;
     this.plots = [];
+    this.figs = [];
+    this.figByName.clear();
     if (el === null) {
       pending.delete(this);
       return;
@@ -147,6 +165,11 @@ export class TrendView {
         labels: LABELS.map((n) => box.querySelector<HTMLElement>(`[data-tl="${n}"]`)),
         last: LABELS.map(() => '\u0000'),
       });
+    }
+    const cells = el.querySelectorAll<HTMLElement>('[data-tf]');
+    for (let i = 0; i < cells.length; i++) {
+      this.figByName.set(cells[i].dataset.tf as string, this.figs.length);
+      this.figs.push({ el: cells[i], last: '\u0000' });
     }
     this.colorsAt = 0;
     this.drawnAt = 0;
@@ -207,13 +230,22 @@ export class TrendView {
       if (ctx === null) continue;
       let any = false;
       const n = this.kind === 'meter' ? 1 : 2;
+      // A supply's lanes: volts above, amperes below, with room between them for the middle labels when there are.
+      const mid = p.h / 2;
+      const gap = p.labels[1] !== null ? 7 : 2;
       for (let s = 0; s < n; s++) {
         const ring = rings === undefined ? undefined : rings[this.kind === 'meter' ? 0 : i * 2 + s];
         let hi = '';
         let lo = '';
         if (ring !== undefined && ring.range(start, range)) {
           any = true;
-          line(ctx, ring, start, p.w, p.h, range[0], range[1], this.stale ? this.colors[2] : this.colors[s], this.stale);
+          const y0 = n === 1 ? 2 : s === 0 ? 1 : mid + gap;
+          const y1 = n === 1 ? p.h - 2 : s === 0 ? mid - gap : p.h - 1;
+          // A supply's lane spans at least five counts of its display (1 mV, 0.1 mA) or 0.5 % of the value, so a
+          // flat output is a flat line in the middle of its lane and a real drop (a load pulling a CV output down)
+          // shows as a step; a meter's line keeps its own lowest to highest.
+          const least = n === 1 ? 0 : Math.max(s === 0 ? 0.005 : 0.0005, Math.abs(range[1]) * 0.005);
+          line(ctx, ring, start, p.w, y0, y1, range[0], range[1], least, this.stale ? this.colors[2] : this.colors[s], this.stale);
           hi = this.label(s, range[1]);
           lo = this.label(s, range[0]);
         }
@@ -222,6 +254,34 @@ export class TrendView {
       }
       text(p, 4, any ? '' : t('bench.trend.none'));
     }
+    if (this.figs.length > 0) this.figures(rings, start);
+  }
+
+  /** Detailed's figures from the same buffer: per series min, max and mean of the minute, and the first series' rate. */
+  private figures(rings: readonly TrendRing[] | undefined, start: number): void {
+    const n = this.kind === 'meter' ? 1 : rings === undefined ? 4 : rings.length;
+    for (let s = 0; s < n; s++) {
+      const ring = rings === undefined ? undefined : rings[s];
+      if (ring !== undefined) ring.stats(start, figs);
+      const ok = ring !== undefined && figs[1] > 0;
+      const series = this.kind === 'meter' ? 0 : s % 2;
+      this.fig(`min${s}`, ok ? this.label(series, figs[2]) : '–');
+      this.fig(`max${s}`, ok ? this.label(series, figs[3]) : '–');
+      this.fig(`mean${s}`, ok ? this.label(series, figs[4]) : '–');
+      if (s === 0) {
+        const rate = ring !== undefined ? figs[5] : NaN;
+        this.fig('rate', rate === rate ? `${rate.toFixed(rate < 10 ? 2 : 1)} /s` : '–');
+      }
+    }
+  }
+
+  private fig(name: string, s: string): void {
+    const i = this.figByName.get(name);
+    if (i === undefined) return;
+    const f = this.figs[i];
+    if (f.last === s) return;
+    f.last = s;
+    f.el.textContent = s;
   }
 
   private label(series: number, v: number): string {
@@ -257,14 +317,19 @@ function sized(p: Plot): CanvasRenderingContext2D | null {
   return ctx;
 }
 
-/** One series of the newest minute, oldest to newest, scaled to its own [lo, hi]; a pause of more than 3 s or a NaN
- * breaks the line; the newest reading gets a dot while it is live. */
-function line(ctx: CanvasRenderingContext2D, ring: TrendRing, start: number, w: number, h: number, lo: number, hi: number, color: string, stale: boolean): void {
+/** One series of the newest minute, oldest to newest, scaled to its own [lo, hi] (widened to `least` about its middle) in the lane from `y0` (top) to `y1`
+ * (bottom); a pause of more than 3 s or a NaN breaks the line; the newest reading gets a dot while it is live. */
+function line(ctx: CanvasRenderingContext2D, ring: TrendRing, start: number, w: number, y0: number, y1: number, lo: number, hi: number, least: number, color: string, stale: boolean): void {
+  if (hi - lo < least) {
+    const c = (hi + lo) / 2;
+    lo = c - least / 2;
+    hi = c + least / 2;
+  }
   const pad = (hi - lo) * 0.12 || Math.max(Math.abs(hi) * 1e-6, 1e-12);
   const a = lo - pad;
   const b = hi + pad;
   const sx = (w - 6) / TREND_SPAN_MS;
-  const sy = (h - 4) / (b - a);
+  const sy = (y1 - y0) / (b - a);
   ctx.lineWidth = 1.6;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
@@ -282,7 +347,7 @@ function line(ctx: CanvasRenderingContext2D, ring: TrendRing, start: number, w: 
     if (v !== v || (pen && t - prevT > TREND_GAP_MS)) pen = false;
     if (v === v) {
       lastX = (t - start) * sx + 1;
-      lastY = h - 2 - (v - a) * sy;
+      lastY = y1 - (v - a) * sy;
       if (pen) ctx.lineTo(lastX, lastY);
       else ctx.moveTo(lastX, lastY);
       pen = true;

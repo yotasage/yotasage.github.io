@@ -50,3 +50,22 @@ test('C7a the range is of the finite values in the window, and none is NaN', () 
   assert.equal(r.size, 0);
   assert.equal(r.push(t0, 1), true, 'a cleared ring takes any time again');
 });
+
+test('C7b the figures of a window: readings, finite ones, min, max, mean and the rate', () => {
+  const r = new TrendRing();
+  const out = new Float64Array(6);
+  r.stats(0, out);
+  assert.deepEqual([...out].map((v) => (Number.isNaN(v) ? 'NaN' : v)), [0, 0, 'NaN', 'NaN', 'NaN', 'NaN']);
+  // Ten readings a second for 2 s: 1, 2, 3, ... with one over range (NaN); the window from 1 s on.
+  for (let i = 0; i <= 20; i++) r.push(1000 + i * 100, i === 15 ? NaN : i);
+  r.stats(2000, out);
+  assert.equal(out[0], 11, 'readings at 2.0 … 3.0 s');
+  assert.equal(out[1], 10, 'the one over range is not a finite value');
+  assert.equal(out[2], 10);
+  assert.equal(out[3], 20);
+  assert.equal(out[4], (10 + 11 + 12 + 13 + 14 + 16 + 17 + 18 + 19 + 20) / 10);
+  assert.ok(Math.abs(out[5] - 10) < 1e-9, `rate ${out[5]}`);
+  r.stats(3000, out);
+  assert.equal(out[0], 1);
+  assert.ok(Number.isNaN(out[5]), 'one reading has no rate');
+});
