@@ -185,6 +185,12 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
     const tr = tRef.current;
     if (r) {
       restore.current = null;
+      // S6 (BL512): kept files that give no log (an entry kept as 0 B before S6) are useless: said and forgotten.
+      if (!payload.parts.length) {
+        sesRef.current.setMsg({ kind: 'error', text: tr('inl.mem.gone') });
+        void recentStore().then(({ st }) => st.forget(r.id)).catch(() => {}).then(() => refresh());
+        return;
+      }
       const bad = r.files.filter((f) => f.sha256 && !payload.parts.some((p) => p.fileName === f.name && p.bytes === f.size && p.sha256 === f.sha256));
       if (bad.length) {
         sesRef.current.setMsg({ kind: 'error', text: tr('inl.mem.hashBad', { files: bad.map((f) => f.name).join(', ') }) });
@@ -206,6 +212,7 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
       });
       return;
     }
+    if (!payload.parts.length) return;
     const failed = new Set(payload.failed.map((f) => f.name));
     const list: RecentFileInput[] = [];
     for (const f of files) {
@@ -223,7 +230,7 @@ export function useInlMemory(x: InlSession, ses: ReturnType<typeof useSessionFil
       else if (res === 'tooLarge') sesRef.current.setMsg({ kind: 'info', text: tr('inl.mem.tooLarge', { cap: Math.round(m.RECENT_LIMITS.bytes / 2 ** 20) }) });
       setTick((n) => n + 1);
     })();
-  }, [full]);
+  }, [full, refresh]);
 
   const continueWith = useCallback((id: string) => {
     if (restoring) return;

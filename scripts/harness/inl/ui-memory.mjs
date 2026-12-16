@@ -100,7 +100,8 @@ export async function areaMemory(browser, base, flags, h) {
   const want = await groupTiles(page);
   const saved = await until(page, stored, (l) => l?.length === 1 && /"line": "best"/.test(l[0].session ?? '') && /"pairs": \[\s*\{/.test(l[0].session ?? ''));
   const e0 = saved.v?.[0];
-  ok(saved.ok && e0.blobs === 2 && e0.files.every((f) => /^[0-9a-f]{64}$/.test(f.sha256 ?? '')), 'the recent entry holds both files, their SHA-256 and the session with the line and the pair', e0 && `${e0.files.map((f) => `${f.name} ${f.size} B ${String(f.sha256).slice(0, 12)}…`).join(', ')}; session ${e0.session?.length} chars`);
+  // S6 (BL512): every file with its bytes (the example's four as well as the owner's two; the example's were kept as 0 B).
+  ok(saved.ok && e0.files.length === (owner ? 2 : 4) && e0.blobs === e0.files.length && e0.files.every((f) => f.size > 0 && /^[0-9a-f]{64}$/.test(f.sha256 ?? '')), 'the recent entry holds every file with its bytes, their SHA-256 and the session with the line and the pair', e0 && `${e0.files.map((f) => `${f.name} ${f.size} B ${String(f.sha256).slice(0, 12)}…`).join(', ')}; session ${e0.session?.length} chars`);
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('inl.settings.v1') ?? 'null'));
   ok(kept?.stages?.linearity?.line === 'best' && kept?.stages?.limits?.dnl === 0.15 && !('pairs' in (kept ?? {})), 'the settings are kept in localStorage inl.settings.v1, without per-file edits', JSON.stringify(kept?.stages?.limits));
 
@@ -110,7 +111,7 @@ export async function areaMemory(browser, base, flags, h) {
   const cont = await page.locator('[data-testid=inl-data-mem-continue]').waitFor({ timeout: 15000 }).then(() => true, () => false);
   const names = cont ? norm(await page.locator('[data-testid=inl-data-mem-item]').first().textContent()) : '';
   const startCopy = await page.locator('[data-testid=inl-mem-continue]').count();
-  ok(cont && startCopy === 0 && names.includes(owner ? 'A0.CSV' : '.csv'), 'after a reload the Data tab offers "Continue where you left off", the start area not (one copy)', `${names} start ${startCopy}`);
+  ok(cont && startCopy === 0 && (owner ? names.includes('A0.CSV') : /\.csv/i.test(names)), 'after a reload the Data tab offers "Continue where you left off", the start area not (one copy)', `${names} start ${startCopy}`);
   await open(page);
   const fresh = await untilTiles(page, logName, (t) => t.limits && t.dnl?.value);
   const line = await page.evaluate(() => document.querySelector('[data-testid=inl-chart]')?.dataset.line ?? null);

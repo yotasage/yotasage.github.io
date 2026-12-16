@@ -864,6 +864,20 @@
   padding: 0 var(--pl-space-1);
 }
 
+/* S6 (BL512): on a phone the status chips take a line of their own above the waits, warnings and the rest, as the
+   toolbar takes a second line: beside the warnings they had about 160 px, so a short chip ("pair A − B") was cut at the
+   box's end; on their own line every short chip is whole down to 320 px and only a long one ends in an ellipsis. */
+.shell[data-mode='phone'] .status {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding-block: 2px;
+}
+
+.shell[data-mode='phone'] .chips {
+  order: -1;
+  flex: 1 0 100%;
+}
+
 .shell[data-mode='phone'] .sessionName,
 .shell[data-mode='phone'] .hideOnPhone {
   display: none;

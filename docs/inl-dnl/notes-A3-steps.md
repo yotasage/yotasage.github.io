@@ -127,7 +127,7 @@ Later on 2026-12-14, on the laptop, at 6738942b plus the A3/B3 harness (3d9c84f4
 - Without `--dir` on a machine that lacks `E:\OneDrive - NTNU\MEAS`, the areas that fall back to the built-in example
   fail 6 checks: at 390×844 the chip "pair A − B" is cut, and five in area memory (the recent entry lists four files of
   0 B, and Continue times out at 90 s). The same six fail with `lib/inl` of the base commit ddf700bb (areas studio and
-  memory), so they are not from this branch; they are faults of the example fallback (BL512).
+  memory), so they are not from this branch; they are faults of the example fallback (BL512; fixed in step S6, below).
 - **Not run:** the INL harness's `npm run bench`, and nothing on the workstation since the clock fix.
 
 ## Step S2: a fast t quantile (BL513, 2026-12-16)
@@ -254,3 +254,31 @@ missed that cache.
   The INL harness on A0/B0: LSB 96.1762 mV, max |DNL| −0.207, B 28 973.002 s ahead, every numpy comparison passes;
   check-py fails only its two known legend cases. `npm run typecheck` and `check:repo` (9 checks) pass; `npm test`
   passes but for the known plotter budgets (F52 and the two 10 M ones). No chart golden or recorded hash changed.
+
+## Step S6: the example's recent entry and the phone's status chips (BL512, 2026-12-16)
+
+The six checks that failed without `--dir` were faults of the page on the built-in example, which a visitor without
+files of their own meets.
+
+- **Recent entry of 0 B.** The client hands a byte buffer to the core by transfer (`client.open`), so the page's copy
+  of the example's bytes (and of pasted text) was empty by the time `useInlMemory`'s `onOpened` made the entry's Blobs:
+  four files of 0 B without a hash, and Continue opened four empty files, which gave no log, so the listener (told only
+  when a log was read) never cleared the restore and the page waited. `openFiles` in useInlSession.ts now hands bytes
+  over as a Blob copied once (the core reads Blobs as it reads dropped files; a few MB for the example), the listener is
+  told after every successful open, and a Continue whose files give no log (an entry kept before this step) says
+  `inl.mem.gone` and forgets the entry. The plotter keeps no entry for its presets, which are built workspaces; INL's
+  example is read as files (D15), so it is kept with its bytes as any file, and Continue restores it with its edits
+  (4 files, 2.48 MB; Continue 0.5–0.7 s).
+- **Harness.** Two checks of ui-memory.mjs assumed the owner's two files: the entry's `blobs === 2` (now every file, the
+  example's four, with a size over 0) and a lower-case `.csv` in the entry's names (the example's are `A0.CSV`…`B1.CSV`).
+- **Chip cut at 390 px.** On a phone the status line held the chips and the warnings side by side: the chips had about
+  165 px for "64 levels", the clock chip, "pair A − B" and the line, so the short pair chip (no ellipsis) was cut at the
+  box's end. On a phone `.status` now wraps and `.chips` (order −1, basis 100 %) take a line of their own above the
+  waits and warnings, as the toolbar takes a second line there; every short chip is whole down to 320 px, the long ones
+  (clock, line) end in their ellipsis with the text in the title (V6b). The status line is 37 px instead of 24, the
+  chart 492 px tall instead of 513.
+- **Checks** (Node 22.24.0). `npm run ui -- --area studio,memory` without `--dir` (the example): all 91 checks pass.
+  With `--dir` on A0/B0: all 91 pass on a second run; the first stopped in area studio at W4d's keyboard choice of
+  Line (the Undo button still disabled after Down, Down, Enter, so `page.click` timed out), which passed on the example
+  run and on the rerun, and is untouched by this step. `npm run typecheck` and `check:repo` (9 checks) pass; `npm test`
+  passes but for the known plotter budgets (the two 10 M ones and the spectrogram's steps).

@@ -135,7 +135,7 @@ export interface InlSession {
   setBaseHead(head: HeadDoc): void;
 }
 
-/** L10: told after each successful open with the files given and what the core made of them. */
+/** L10: told after each successful open (S6: also one that read no log) with the files given and what the core made of them. */
 export type OpenedListener = (files: ReadonlyArray<File | FileInput>, payload: LogsPayload) => void;
 
 export const pairKeyOf = (p: string, n: string) => `${p}|${n}`;
@@ -296,8 +296,11 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
     void analyse(editRef.current, p.logs, p.removed);
   }, [analyse]);
 
-  const openFiles = useCallback((files: ReadonlyArray<File | FileInput>) => {
-    if (files.length === 0) return;
+  const openFiles = useCallback((input: ReadonlyArray<File | FileInput>) => {
+    if (input.length === 0) return;
+    // S6 (BL512): bytes (the example, pasted text) go to the core as a Blob, copied once here, not transferred: a
+    // transferred buffer is empty afterwards, and the recent logs kept such files as 0 B, so Continue had nothing to open.
+    const files = input.map((f) => (f instanceof Blob || f.data instanceof Blob ? f : { ...f, data: new Blob([f.data as BlobPart]) }));
     setPhase((ph) => (ph === 'ready' ? ph : 'opening'));
     setError(null);
     void (async () => {
@@ -305,7 +308,7 @@ export function useInlSession(onOpened?: OpenedListener): InlSession {
         const c = await client();
         const p = await c.open(files).result;
         took(p);
-        if (p.parts.length) openedRef.current?.(files, p);
+        openedRef.current?.(files, p);
       } catch (e) {
         setError(text(e));
         setPhase(logsRef.current?.logs.length ? 'ready' : 'empty');
