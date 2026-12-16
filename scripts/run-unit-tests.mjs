@@ -132,9 +132,13 @@ register('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
   const existingNodePath = process.env.NODE_PATH
     ? `${process.env.NODE_PATH}${process.platform === 'win32' ? ';' : ':'}`
     : '';
+  // A full run passes one glob for the compiled tests: their paths, one argument each, passed Windows' 32 767-character
+  // command line at about 360 test files, and the spawn then failed without a word (2026-12-16). Named files are
+  // passed as they are.
+  const testArgs = args.length > 0 ? compiledTests : [`${outDir.replace(/\\/g, '/')}/**/*.test.js`];
   const run = spawnSync(
     process.execPath,
-    ['--no-warnings', '--import', pathToFileURL(resolveHookPath).href, '--test', ...compiledTests],
+    ['--no-warnings', '--import', pathToFileURL(resolveHookPath).href, '--test', ...testArgs],
     {
       cwd: root,
       stdio: 'inherit',
@@ -148,6 +152,7 @@ register('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
     },
   );
 
+  if (run.error) console.error(`Could not start the test run: ${run.error.message}`);
   process.exit(run.status ?? 1);
 } finally {
   try {
