@@ -1,10 +1,10 @@
 // The page's end of the bench worker: commands as promises, the state as one object to subscribe to. Runs in Node
 // too (the tests put it straight on a core); spawn.ts makes the real worker.
 
-import { PROTOCOL, type ClocksReply, type CombineReply, type Command, type ConsoleReply, type DebugReport, type DiagnosticsReply, type FileRef, type LiveView, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
+import { PROTOCOL, type ClocksReply, type CombineReply, type StickReply, type Command, type ConsoleReply, type DebugReport, type DiagnosticsReply, type FileRef, type LiveView, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
 import type { LogPlan } from '../log/plan';
 
-type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply; clocks?: ClocksReply };
+type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply; clocks?: ClocksReply; stick?: StickReply };
 
 /** What the client needs of a Worker. */
 export interface WorkerLike {
@@ -199,6 +199,24 @@ export class BenchClient {
     const m = await this.ask({ type: 'clocks', req: 0, action: 'set', keys, supplies });
     if (!m.clocks) throw new Error('The worker sent no clocks.');
     return m.clocks;
+  }
+  /** M5 (D76): the files on a meter's USB stick (`EXT`) or in its internal memory (`INT`), with rows and estimates; rejects
+   * with the reason when they may not be touched now (a supply, logged by the tool, its own log running…). Busy `stick-list`. */
+  async stickList(key: string, where: 'EXT' | 'INT' = 'EXT'): Promise<StickReply> {
+    const m = await this.ask({ type: 'stick', req: 0, key, action: 'list', where });
+    if (!m.stick) throw new Error('The worker sent no list.');
+    return m.stick;
+  }
+  /** M5 (D76): reads a file the meter listed to this computer (a `stick` file); resolves with `read.result` saved,
+   * cancelled or failed, rejects when refused. Busy `stick` with bytes. */
+  async stickRead(key: string, where: 'EXT' | 'INT', name: string): Promise<StickReply> {
+    const m = await this.ask({ type: 'stick', req: 0, key, action: 'read', where, name });
+    if (!m.stick) throw new Error('The worker sent no file.');
+    return m.stick;
+  }
+  /** M5: stops keeping the bytes of the read running on the meter; its `stickRead` resolves `cancelled` once the line is quiet. */
+  async stickCancel(key: string): Promise<void> {
+    await this.ask({ type: 'stick', req: 0, key, action: 'cancel' });
   }
   /** Stops everything, closes the files and ends the worker. */
   async shutdown(): Promise<void> {

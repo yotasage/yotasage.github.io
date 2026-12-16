@@ -5,7 +5,7 @@
 // one line each in core.ts.
 
 import type { TimeZone } from '../../serial/logger/format';
-import type { ClocksReply, CombineReply, Command, ConsoleReply } from './protocol';
+import type { ClocksReply, CombineReply, Command, ConsoleReply, StickReply } from './protocol';
 import { Clocks } from './clocks';
 import { Combiner } from './combine';
 import { consoleQuery } from './console';
@@ -16,6 +16,7 @@ import type { InstrumentView } from './protocol';
 import type { PortScan, ScanHost } from './scan';
 import type { Remembered } from './state';
 import type { BenchStore, RecoveredFile } from '../log/store';
+import { StickFiles } from './stick';
 import { StopTimes } from './stopAfter';
 import { streamStop } from './stream';
 
@@ -40,6 +41,7 @@ export interface ToolExtra {
   console?: ConsoleReply;
   combined?: CombineReply;
   clocks?: ClocksReply;
+  stick?: StickReply;
 }
 
 const NONE: ToolExtra = {};
@@ -56,12 +58,16 @@ export class BenchTools {
   readonly combiner: Combiner;
   /** M4 (D74, D75): the instruments' clocks. */
   readonly clocks: Clocks;
+  /** M5 (D76): the files on the meters. */
+  readonly stick: StickFiles;
 
   constructor(private readonly host: ToolHost) {
     this.folder = new FolderCopy(host);
     this.plans = new LogPlans(host);
     this.stops = new StopTimes(host);
     this.clocks = new Clocks(host);
+    this.stick = new StickFiles(host, this.clocks);
+    this.clocks.blocked = (key) => (this.stick.busy(key) ? 'Its files are being listed or read: wait for that, or cancel it.' : '');
     this.combiner = new Combiner({
       clock: host.clock, store: () => host.store(), recovered: () => host.recovered(), nickname: (key) => this.names.get(key),
       wall: (t) => host.wall(t), begin: (what, key, total) => host.begin(what, key, total), end: (b) => host.end(b), touch: () => host.touch(),
@@ -73,6 +79,7 @@ export class BenchTools {
   async end(): Promise<void> {
     this.stops.end();
     this.clocks.end();
+    this.stick.end();
     await this.combiner.end();
     return this.folder.end();
   }
@@ -104,6 +111,8 @@ export class BenchTools {
   async run(cmd: Command): Promise<ToolExtra> {
     switch (cmd.type) {
       case 'console':
+        // M5: a query would wait behind a file reply minutes long (rule 1: nothing is sent into it).
+        if (this.stick.busy(cmd.key)) throw new Error('Its files are being listed or read: the console waits until that is done.');
         return { console: await consoleQuery(this.host, cmd.key, String(cmd.line ?? '')) };
       case 'nickname':
         this.nickname(cmd.key, String(cmd.name ?? ''));
@@ -121,6 +130,8 @@ export class BenchTools {
         return { combined: await this.combiner.run(cmd.files, cmd.rateMs) };
       case 'clocks':
         return { clocks: cmd.action === 'set' ? await this.clocks.set(cmd.keys, cmd.supplies) : await this.clocks.measure(cmd.keys) };
+      case 'stick':
+        return { stick: await this.stick.run(cmd.key, cmd.action, cmd.where, cmd.name) };
       case 'stopAfter':
         this.stops.set(cmd.keys, cmd.at === undefined ? null : cmd.at);
         return NONE;

@@ -9,9 +9,9 @@ clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`.
 **The page** (step P1: `pages/instruments/main.tsx`, `components/Bench/`, `styles/Bench.module.css`, the words in
 `lib/ui/i18n/bench.ts`) is in [modules-page.md](modules-page.md); for visitors: [howto.md](howto.md).
 **The page's view settings and number formats** (step U2: `lib/bench/view/`) are at the end of this file.
-Step notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (logging), [notes-E3.md](notes-E3.md)
+Notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (logging), [notes-E3.md](notes-E3.md)
 (worker), [notes-G1.md](notes-G1.md) (gaps before the real run), [notes-K1.md](notes-K1.md) (console, nicknames, Stop the stream, the action gate), [notes-X1.md](notes-X1.md) (the hold rule, the meter's own
-logging, HOLD, CV/CC; X6: D60, D61), [notes-M4.md](notes-M4.md) (clocks). The real run: [real-run.md](real-run.md), compared
+logging, HOLD, CV/CC; X6: D60, D61), [notes-M4.md](notes-M4.md) (clocks), [notes-M5.md](notes-M5.md) (meter files). The real run: [real-run.md](real-run.md), compared
 with `scripts/harness/bench/compare/` (its README; D56's bar in `bar.mjs`, [notes-X3.md](notes-X3.md); long levels in `levels.mjs`, [notes-X8.md](notes-X8.md)). Facts about the instruments:
 [notes-B1a-R0.md](notes-B1a-R0.md).
 **The browser harness** is `scripts/harness/bench/ui/` (its README lists every file and check): `check.mjs` on the
@@ -32,18 +32,17 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
 | `drivers/identify.ts` | Who is on a link. |
 | `drivers/hmc8012.ts` | The meter, read only, with the D34/D45 poller (the display lag of X1), HOLD and its own logging. |
 | `drivers/hmc8042.ts` | The supply, read only. |
-| `drivers/clock.ts` | M4: clocks measured and set (modules-clocks.md). |
+| `drivers/clock.ts`, `hmc8012files.ts` | M4: clocks (modules-clocks.md); M5: a meter's files (modules-files.md). |
 | `links.ts` | Which bytes go where: binding by serial number. |
-| `sim/hmc8012.ts`, `sim/hmc8042.ts` | Simulated instruments. |
-| `**/*.test.ts` | Unit tests, 206 in `lib/bench` after M4 (`node scripts/run-unit-tests.mjs lib/bench/<file>.test.ts`). |
+| `sim/hmc8012.ts`, `sim/hmc8042.ts`, `sim/files.ts` | Simulated instruments (M5: the meter's files). |
+| `**/*.test.ts` | Unit tests, 216 in `lib/bench` after M5 (`node scripts/run-unit-tests.mjs lib/bench/<file>.test.ts`). |
 
 ### `clock.ts`
 
 - `interface Clock { now(): number; timer(delayMs: number, fn: () => void): () => void }` (`timer` returns a cancel).
 - `realClock(): Clock`: `performance.timeOrigin + performance.now()` and `setTimeout`. The worker passes this.
 - `class FakeClock implements Clock`: `new FakeClock(start = 0)`, `advance(ms): Promise<void>`, `advanceTo(t)`,
-  `run<T>(promise, stepMs = 10, maxMs = 60000): Promise<T>` (advances until the promise settles: needed for any
-  awaited call that sends commands), `live` (timers not fired or cancelled; tests assert 0 at the end).
+  `run<T>(promise, stepMs = 10, maxMs = 60000): Promise<T>` (advances until the promise settles), `live` (timers not fired or cancelled; tests assert 0 at the end).
 - `settle(): Promise<void>` (one turn of the event loop), `prng(seed): () => number` (mulberry32).
 
 ### `transport/transport.ts`
@@ -70,16 +69,15 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
 - `interface Policy { readonly allow: ReadonlySet<string>; readonly console: ReadonlySet<string> }`
 - `refusal(line, policy): string | null`: the drivers' gate; every `;` part of the line (upper case, leading colon
   off) must be in `allow`. `parts(line): string[]`.
-- `consoleRefusal(line, policy): string | null`: the console's gate (B1b builds the console): one query per line,
+- `consoleRefusal(line, policy): string | null`: the console's gate: one query per line,
   no `;`, no CR or LF (judged before trimming), no argument, never a `MEAS`, `READ`, `DATA`, `HCOP` or `LOG`
   mnemonic, and only a query in `policy.console`.
 - `IDENTIFY_POLICY`: `*IDN?` and `SYST:ERR?` only; also the generic driver's list.
 - K1 (D80), the action gate: `Policy.actions?: ReadonlySet<ActionName>` (the named actions a link may send; none when
-  left out; M4: `clock-set` on both drivers'); `type ActionName = 'stream-stop' | 'clock-set' | 'stick-list' | 'stick-read'`;
+  left out; M4: `clock-set` on both drivers', M5: `stick-*` on the meter's); `type ActionName = 'stream-stop' | 'clock-set' | 'stick-list' | 'stick-read'`;
   `ACTIONS: Record<ActionName, RegExp[]>`, every line each may send as anchored patterns (`stream-stop`: `DATA:STREAM 0`;
-  `clock-set`: `SYST:DATE 20yy,m,d`, `SYST:TIME h,m,s`, `*OPC?`, `SYST:ERR?`, `SYST:LOC`; `stick-list`: `DATA:LIST? EXT|INT`,
-  `DATA:POIN? "<NAME>.CSV|TXT",EXT|INT`, `DATA:LOG:STAT?`; `stick-read`: `DATA:DATA? "<NAME>…",EXT|INT`, `DATA:LOG:STAT?`;
-  a name is 1–12 of `A–Z 0–9 _`; never `DATA:LIST?` alone, never `DATA:DEL`); `actionRefusal(name, line, policy)`
+  `clock-set`: `SYST:DATE`, `SYST:TIME`, `*OPC?`, `SYST:ERR?`, `SYST:LOC`; the stick ones: modules-files.md; never
+  `DATA:LIST?` alone, never `DATA:DEL`); `actionRefusal(name, line, policy)`
   (judged as sent: no trimming, no case change); `STREAM_STOP_POLICY` (the identify list plus `stream-stop`, set on a
   streaming port's session for that one line). M4: `ON_REQUEST` ones (`clock-set`, `stick-*`) also
   need `ScpiSession.grant` (`actionRefusal(…, granted?)`).
@@ -101,7 +99,7 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
 - Action path (K1, D80): `action(name, line, { timeoutMs?, priority?, expectReply? }): Promise<Reply>`: `actionRefusal`
   against the session's policy (refused: `ScpiError('refused')`, nothing sent), then in the queue as any command; a
   write resolves with `text: ''` once sent. The only way an action line is sent. M4: `grant(name): () => void` opens an
-  `ON_REQUEST` action for the one command that sends it (closed in its `finally`).
+  `ON_REQUEST` action for the one command that sends it (closed in its `finally`). M5: `readUntilQuiet` (modules-files.md).
 - `setPolicy(policy)`, `cancelQueued(message?)`, `close(message?): Promise<void>` (never hangs: resolves after
   `closeTimeoutMs` at the latest, then `frozen`).
 - `class ScpiError extends Error { code: 'timeout' | 'refused' | 'closed' | 'lost' | 'cancelled' | 'notAnswering' | 'writeTimeout'; command; errors: readonly string[] }`.
@@ -201,7 +199,7 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
   (every line received). `sci(v, digits)` formats as the instruments do.
 - `class SimHmc8042 implements SimDevice`: `new SimHmc8042(clock, { serial?, staleMs? })`; `selected`, `master`,
   `remote`, `reportsMode` (false: `COND?` gives neither CV nor CC, as 029979945 in R1), `channels: [{ setV, setI, armed, load, ovp, opp, fuse }, …]`, `errors`, `log`, `channelReads`;
-  `setMaster(on)`, `trip(channel, 'ovp' | 'opp' | 'fuse')`, `powerCycle()`. M4: both have `rtc: SimRtc` (`sim/rtc.ts`).
+  `setMaster(on)`, `trip(channel, 'ovp' | 'opp' | 'fuse')`, `powerCycle()`. M4: both have `rtc: SimRtc` (`sim/rtc.ts`); M5: the meter `files` (modules-files.md).
 
 ## Logging (`lib/bench/log/`, step E2)
 

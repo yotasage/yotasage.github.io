@@ -10,6 +10,7 @@
 
 import type { Clock } from '../clock';
 import type { SimDevice } from '../transport/sim';
+import { SimMeterFiles, type SimFilesOptions, type SimFileSpec } from './files';
 import { SimRtc, type SimRtcOptions } from './rtc';
 
 export interface SimMeterOptions {
@@ -33,6 +34,9 @@ export interface SimMeterOptions {
   logBusyMs?: number;
   /** M4: its real-time clock (`SYST:DATE?`, `SYST:TIME?` and the lines that set them). Default: the PC's time. */
   rtc?: SimRtcOptions;
+  /** M5: the files on its stick and in its internal memory (sim/files.ts), and how fast it sends them. */
+  files?: SimFileSpec[];
+  fileTiming?: SimFilesOptions;
 }
 
 /** The display's tick on the owner's meters: change times of `FETC?` fit a lattice of 95.19–95.28 ms (notes-X1.md). */
@@ -84,6 +88,8 @@ export class SimHmc8012 implements SimDevice {
   /** M4: a hook for a test: refuse `SYST:DATE`/`SYST:TIME` while its own log runs (`-221`). Whether the real meter
    * does is not measured; the tool never sends them then (D58, D75). Default true. */
   refuseClockWhileLogging = true;
+  /** M5: its stick and internal memory. */
+  readonly files: SimMeterFiles;
 
   private readonly periods: { SLOW: number; MED: number; FAST: number };
   private readonly displayMs: number;
@@ -109,6 +115,7 @@ export class SimHmc8012 implements SimDevice {
     this.displayAt = clock.now() + (options.displayPhaseMs ?? 37);
     this.logBusyMs = options.logBusyMs ?? 0;
     this.rtc = new SimRtc(clock, options.rtc);
+    this.files = new SimMeterFiles(clock, this, options.files, options.fileTiming);
   }
 
   get periodMs(): number {
@@ -164,6 +171,7 @@ export class SimHmc8012 implements SimDevice {
   powerCycle(): void {
     this.advance(this.clock.now());
     this.stopStream();
+    this.files.powerCycle();
     this.func = 'VOLT';
     this.auto = true;
     this.nullOn = false;
@@ -220,6 +228,7 @@ export class SimHmc8012 implements SimDevice {
 
   command(line: string, t: number): string | null {
     this.log.push(line);
+    if (this.files.busy) this.files.interrupt();
     if (t < this.busyUntil) {
       // Busy with its own log: the query is lost, and the next one finds it interrupted.
       if (this.errors[this.errors.length - 1] !== '-410,"Query INTERRUPTED"') this.errors.push('-410,"Query INTERRUPTED"');
@@ -314,6 +323,10 @@ export class SimHmc8012 implements SimDevice {
       case 'READ?':
         return this.shown(t);
       default: {
+        if (p.startsWith('DATA:')) {
+          const r = this.files.command(p);
+          if (r !== undefined) return r;
+        }
         if (p.startsWith('SYST:DATE ') || p.startsWith('SYST:TIME ')) {
           const e = this.rtc.set(p, t, this.logging && this.refuseClockWhileLogging);
           return e === null ? null : this.fail(e);

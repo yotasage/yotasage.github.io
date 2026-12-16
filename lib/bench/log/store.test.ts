@@ -37,6 +37,8 @@ test('the events file: every kind of line, a clock pair at the start and every h
   // M4's kinds (the worker's own lines are checked in worker/clocks.test.ts).
   ev.line(now(), M, 'clock', 'offset_s=-6.116; unc_ms=2.4; why=connect');
   ev.line(now(), M, 'clock-set', 'result=set; before_s=-6.116; after_s=0.002; unc_ms=2.4');
+  // M5's kind (the worker's own lines are checked in worker/stick.test.ts).
+  ev.line(now(), M, 'stick', 'action=read; where=EXT; name=A2.CSV; result=saved; bytes=10024');
   meter.event({ kind: 'state', t: now(), state: { ...STATE, errors: ['-113,"Undefined header"'] }, previous: null, changed: [] });
   feed(meter, now(), 5, 200);
   await b.clock.advance(1000);

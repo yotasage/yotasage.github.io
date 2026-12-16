@@ -34,7 +34,21 @@ export class Clocks {
   private auto: BusyView | null = null;
   private autoLeft = 0;
 
+  /** M5: why an instrument's clock is not read now for another reason ('' none): its files are being read. */
+  blocked: (key: string) => string = () => '';
+
   constructor(private readonly host: ToolHost) {}
+
+  /** M5: a set runs (nothing else is sent to the instruments' files then). */
+  get busy(): boolean {
+    return this.setting;
+  }
+
+  /** M5: resolves when no measurement runs on the instrument. */
+  idle(key: string): Promise<void> {
+    const r = this.running.get(key);
+    return r === undefined ? Promise.resolve() : r.then(() => undefined, () => undefined);
+  }
 
   /** The clock as last measured, for the instrument's view. */
   of(key: string): ClockView | null {
@@ -172,7 +186,7 @@ export class Clocks {
     if (i.identity.driver !== 'hmc8012' && i.identity.driver !== 'hmc8042') return 'This version reads the clock of an HMC8012 or HMC8042 only.';
     if (i.status === 'paused' || i.paused) return 'It is paused for its front panel: let the tool read it again first.';
     if (i.status !== 'connected' || i.session === null || !i.session.open) return 'It is not connected.';
-    return '';
+    return this.blocked(i.key);
   }
 
   private async measureOne(key: string, why: ClockView['why']): Promise<ClockResult> {

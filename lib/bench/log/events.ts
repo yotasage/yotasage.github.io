@@ -41,6 +41,8 @@ export const KINDS = [
   // M4: a clock measured (`offset_s=…; unc_ms=…; why=connect|request`, or `failed=…`), and a set (`result=set|refused|
   // failed; before_s=…; after_s=…; unc_ms=…; date=…; time=…; late_ms=…; tries=…; errors=…; reason=…`).
   'clock', 'clock-set',
+  // M5: the files on a meter, listed or read (`action=list|read; where=EXT|INT; …; result=…`).
+  'stick',
 ] as const;
 export type EventKind = (typeof KINDS)[number];
 

@@ -22,7 +22,7 @@ A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-
   every instrument that reaches `connected` is measured once; one `clocks` busy for all connecting together),
   `measure(keys?)` (default every connected HMC8012/HMC8042; refused while a set runs), `set(keys, supplies)`,
   `of(key): ClockView | null`, `end()` (shutdown). A key not connected, paused for its panel, unknown or of another
-  model: `refused`, nothing sent. A supply not in `supplies`: `refused`, no SCPI line and no events line. Each key
+  model: `refused`, nothing sent; M5: also a meter whose files are being listed or read (`blocked(key)`, set by tools.ts; `busy` and `idle(key)` for stick.ts). A supply not in `supplies`: `refused`, no SCPI line and no events line. Each key
   is measured just before a set (one that cannot be read is not set) and 300 ms after. Measurements of one
   instrument are joined, never run twice at once; two sets never overlap. Events: `clock` per measurement
   (`offset_s=-6.116; unc_ms=2.4; why=connect|request|set; queries=37`, or `failed=yes; why=…; reason=…`),

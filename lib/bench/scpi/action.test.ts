@@ -50,12 +50,13 @@ test('each action takes exactly its own lines, judged as sent: no trimming, no l
   for (const [name, line] of refused) assert.match(actionRefusal(name, line, ALL, open) ?? 'accepted', /is not a line the action/, `${name}: ${JSON.stringify(line)}`);
   assert.match(actionRefusal('format-stick' as ActionName, 'DATA:STREAM 0', ALL) ?? '', /not an action this version knows/);
   // No action line is on a driver's allow-list or the console's list, and no action is allowed by a driver's policy
-  // but (M4) `clock-set`, which is still refused while the clocks command has not opened it.
+  // but (M4) `clock-set` and (M5) the meter's `stick-list`/`stick-read`, still refused while their command has not opened them.
   for (const policy of [HMC8012_POLICY, HMC8042_POLICY, IDENTIFY_POLICY]) {
     for (const [name, line] of ok) {
       if (line === 'SYST:ERR?' || line === '*OPC?' || line === 'SYST:LOC' || line === 'DATA:LOG:STAT?') continue;
       assert.ok(!policy.allow.has(line) && !policy.console.has(line), line);
-      const both = name === 'clock-set' && policy !== IDENTIFY_POLICY;
+      // M5: the meter's policy allows its file actions too (never a supply's, D77).
+      const both = (name === 'clock-set' && policy !== IDENTIFY_POLICY) || (name.startsWith('stick') && policy === HMC8012_POLICY);
       assert.match(actionRefusal(name, line, policy) ?? '', both ? /only on the visitor's own request/ : /not allowed on this link/);
       if (both) assert.equal(actionRefusal(name, line, policy, open), null);
     }

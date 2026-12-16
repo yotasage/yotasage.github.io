@@ -32,8 +32,8 @@ export const HMC8012_POLICY: Policy = {
     '*IDN?', 'SYST:ERR?', 'SYST:VERS?', '*OPC?', '*ESR?', '*STB?', 'FETC?', 'CONF?', 'FUNC?', 'ADCR?', 'TRIG:MODE?',
     'VOLT:DC:RANG?', 'VOLT:DC:RANG:AUTO?', 'VOLT:DC:NULL?', 'VOLT:DC:NULL:VAL?', 'CALC:FUNC?', 'CALC:STAT?', 'SYST:DATE?', 'SYST:TIME?',
   ]),
-  // M4 (D75): Set clocks, sent only while the clocks command has opened it on the session (`ON_REQUEST`).
-  actions: new Set<ActionName>(['clock-set']),
+  // M4 (D75): Set clocks; M5 (D76): the files on the meter. Sent only while their command has opened them (`ON_REQUEST`).
+  actions: new Set<ActionName>(['clock-set', 'stick-list', 'stick-read']),
 };
 
 export type AdcRate = 'SLOW' | 'MED' | 'FAST';
@@ -255,20 +255,24 @@ export class Hmc8012 {
   }
 
   /** The front-panel button (D41): polling stops, the keys are given back with `SYST:LOC`, a gap opens. */
-  async pause(): Promise<void> {
+  /** M5: `reason` 'stick' (the files on the meter) pauses the same way, without `SYST:LOC`. */
+  async pause(reason = 'panel'): Promise<void> {
     if (this.paused) return;
     this.paused = true;
+    this.pausedFor = reason;
     this.halt();
-    this.emit({ kind: 'gap', t: this.clock.now(), open: true, reason: 'panel' });
-    await this.session.write('SYST:LOC', { timeoutMs: this.timeoutMs, priority: true });
+    this.emit({ kind: 'gap', t: this.clock.now(), open: true, reason });
+    if (reason === 'panel') await this.session.write('SYST:LOC', { timeoutMs: this.timeoutMs, priority: true });
   }
+
+  private pausedFor = 'panel';
 
   /** After `pause`: the state is read again (the visitor may have changed it at the panel), polling goes on. */
   async resume(): Promise<MeterState> {
     const state = await this.readState();
     if (this.paused) {
       this.paused = false;
-      this.emit({ kind: 'gap', t: this.clock.now(), open: false, reason: 'panel' });
+      this.emit({ kind: 'gap', t: this.clock.now(), open: false, reason: this.pausedFor });
     }
     this.begin();
     return state;

@@ -42,8 +42,9 @@ export interface StoredFile {
   /** The journal file in the session folder (`j000001`): with `session`, the file's key. */
   id: string;
   name: string;
-  /** M3: `combined` for a combined file (D73, `Combined_<date>_<time>.csv`). */
-  kind: 'data' | 'events' | 'combined';
+  /** M3: `combined` for a combined file (D73, `Combined_<date>_<time>.csv`). M5: `stick` for a file read from a meter
+   * (D76), under the meter's own name; its logger is `stick:<model>:<serial>` (`STICK_LOGGER`), which gives `model`, `serial`. */
+  kind: 'data' | 'events' | 'combined' | 'stick';
   /** `HMC8012`, the serial number and `<n>` of a data file; '' and 0 for the events file. */
   model: string;
   serial: string;
@@ -74,7 +75,14 @@ export interface RecoveredFile extends StoredFile {
   found: FoundLog;
 }
 
+/** M5: the logger of a file read from a meter: `stick:HMC8012:029645241`. */
+export const STICK_LOGGER = 'stick:';
+
 function stored(session: string, e: JournalEntry, state: StoredFile['state'], size: number): StoredFile {
+  if (e.logger.startsWith(STICK_LOGGER)) {
+    const [, model = '', serial = ''] = e.logger.split(':');
+    return { ...stored(session, { ...e, logger: '', name: '' }, state, size), name: e.name, kind: 'stick', model, serial };
+  }
   const p = parseDataName(e.name);
   return {
     session, id: e.id, name: e.name, kind: p ? 'data' : isCombinedName(e.name) ? 'combined' : 'events', model: p ? p.model : '', serial: p ? p.serial : '', n: p ? p.n : 0,

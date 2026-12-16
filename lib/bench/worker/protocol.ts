@@ -79,7 +79,10 @@ export type Command =
   /** M4 (D74, D75): `measure` the clocks of `keys` (default every connected HMC8012 and HMC8042), or `set` the clocks
    * of `keys` from this computer's clock; a supply is set only when `supplies` names it too (its own log is not read,
    * D36). Answered in `done.clocks`, one result per key. */
-  | { type: 'clocks'; req: number; action: 'measure' | 'set'; keys?: string[]; supplies?: string[] };
+  | { type: 'clocks'; req: number; action: 'measure' | 'set'; keys?: string[]; supplies?: string[] }
+  /** M5 (D76): the files on a meter (`key` an HMC8012): `list` its stick (`EXT`) or internal memory (`INT`), `read` a
+   * file it listed to this computer (a `stick` file), `cancel` the read running on it. Answered in `done.stick`. */
+  | { type: 'stick'; req: number; key: string; action: 'list' | 'read' | 'cancel'; where?: 'EXT' | 'INT'; name?: string };
 
 /** A stored file: this session's or one found on load. */
 export interface FileRef {
@@ -94,7 +97,7 @@ export type CommandType = Command['type'];
 export type WorkerMessage =
   | { type: 'state'; state: Snapshot }
   | { type: 'live'; t: number; live: LiveView[] }
-  | { type: 'done'; req: number; ok: true; blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply; clocks?: ClocksReply }
+  | { type: 'done'; req: number; ok: true; blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply; clocks?: ClocksReply; stick?: StickReply }
   | { type: 'done'; req: number; ok: false; error: string }
   /** An error nobody caught. The worker goes on where it can; the page shows it. Also in `Snapshot.problems`. */
   | { type: 'fatal'; message: string };
@@ -254,7 +257,11 @@ export interface BusyView {
     /** M3 (D73, D78): the combined file being made: `done`/`total` input rows read. */
     | 'combine'
     /** M4 (D74, D75, D78): clocks measured or set: `done`/`total` instruments (`key` null). */
-    | 'clocks';
+    | 'clocks'
+    /** M5 (D76, D78): `stick-list` a meter's files listed (`done`/`total` files counted, 0 while it lists); `stick`
+     * one read (`done` bytes, `total` the estimate, refined from the rows as they come; `key` the meter). */
+    | 'stick-list'
+    | 'stick';
   /** The instrument or file it is about, if one. */
   key: string | null;
   done: number;
@@ -352,6 +359,39 @@ export interface ClockResult {
 
 export interface ClocksReply {
   results: ClockResult[];
+}
+
+/** M5 (D76): a file the meter listed. `rows` from `DATA:POIN?` (null: no number); `bytes` and `seconds` are estimates
+ * (24 bytes a row, 30 kB/s from the stick, 15 kB/s internal, and the quiet wait at the end); null without rows. */
+export interface StickFile {
+  name: string;
+  rows: number | null;
+  bytes: number | null;
+  seconds: number | null;
+}
+
+/** M5: a file read to this computer. `result` `saved`: whole, stored as a `stick` file (`file`); `cancelled`: the
+ * visitor's Cancel (nothing kept); `failed` (`reason`): no answer, a lost link, or still sending at the time limit
+ * (nothing kept). `ms` from the send to the last byte, `rate` bytes a second from the first byte to the last. */
+export interface StickRead {
+  name: string;
+  result: 'saved' | 'cancelled' | 'failed';
+  reason: string;
+  file: (FileRef & { name: string }) | null;
+  bytes: number;
+  rows: number;
+  ms: number;
+  rate: number;
+}
+
+export interface StickReply {
+  key: string;
+  where: 'EXT' | 'INT';
+  /** `list`: the files in the meter's order (t: Unix ms of the list). */
+  files?: StickFile[];
+  t?: number;
+  /** `read`. */
+  read?: StickRead;
 }
 
 /** A file as the page lists it: `StoredFile` (modules.md) and where it is from. `session` + `id` is its key. */

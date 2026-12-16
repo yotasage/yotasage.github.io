@@ -8,6 +8,7 @@ import type { SimDevice } from '../transport/sim';
 import { measuredLatency, SimTransport } from '../transport/sim';
 import type { Transport } from '../transport/transport';
 import type { PortHandle, PortSource } from '../worker/ports';
+import { SIM_FILES, type SimFilesOptions, type SimFileSpec } from './files';
 import { SimHmc8012 } from './hmc8012';
 import { SimHmc8042 } from './hmc8042';
 import type { SimZone } from './rtc';
@@ -74,6 +75,9 @@ export interface SimBenchOptions {
   /** M4: each instrument's clock: offset from the PC in ms and drift in ppm, meter 1, meter 2, supply 1, supply 2.
    * Default `SIM_CLOCKS`. */
   clocks?: [SimClock, SimClock, SimClock, SimClock];
+  /** M5: the files on each meter (default `SIM_FILES`) and how fast they come. */
+  files?: [SimFileSpec[], SimFileSpec[]];
+  fileTiming?: SimFilesOptions;
 }
 
 export interface SimClock {
@@ -109,10 +113,11 @@ export class SimBench implements PortSource {
     const sim = options.simulated ?? true;
     const rate = options.rate ?? 'SLOW';
     const c = options.clocks ?? SIM_CLOCKS;
+    const f = options.files ?? SIM_FILES;
     const rtc = (k: number) => ({ wall: options.wall, zone: options.zone, offsetMs: c[k].offsetMs, ppm: c[k].ppm });
     this.meters = [
-      new SimHmc8012(clock, { serial: s[0], rate, input: staircase(1), periodMs: options.periodMs, rtc: rtc(0) }),
-      new SimHmc8012(clock, { serial: s[1], rate, input: staircase(-1), phaseMs: 63, periodMs: options.periodMs, rtc: rtc(1) }),
+      new SimHmc8012(clock, { serial: s[0], rate, input: staircase(1), periodMs: options.periodMs, rtc: rtc(0), files: f[0], fileTiming: options.fileTiming }),
+      new SimHmc8012(clock, { serial: s[1], rate, input: staircase(-1), phaseMs: 63, periodMs: options.periodMs, rtc: rtc(1), files: f[1], fileTiming: options.fileTiming }),
     ];
     this.supplies = [new SimHmc8042(clock, { serial: s[2], rtc: rtc(2) }), new SimHmc8042(clock, { serial: s[3], rtc: rtc(3) })];
     // The first supply feeds something; the second is as the owner leaves his: CH1 armed, master off.
