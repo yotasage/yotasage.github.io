@@ -208,6 +208,8 @@ export interface InstrumentView {
   stopAt: number | null;
   /** M4 (D74): its clock as last measured (kept after its link ends, with the time it was measured); null: never. */
   clock: ClockView | null;
+  /** M6b (BL527): its files are being listed or read: Start, Pause reading and Disconnect are refused until done. */
+  files?: boolean;
 }
 
 /** The numbers that move, per instrument with a link or a log. At most about ten messages a second carry them. */
@@ -268,6 +270,8 @@ export interface BusyView {
   total: number;
   /** Unix ms. */
   since: number;
+  /** M6b: a `stick` read the visitor cancelled: its bytes go on until the meter has finished sending. */
+  cancelling?: boolean;
 }
 
 /** K2 (D68): the folder of the live copy. */

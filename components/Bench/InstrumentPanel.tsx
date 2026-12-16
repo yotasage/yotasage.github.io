@@ -8,6 +8,7 @@ import styles from '../../styles/Bench.module.css';
 import Busy from './Busy';
 import Confirm from './Confirm';
 import { ClockLine } from './Clocks';
+import MeterFiles from './MeterFiles';
 import Console from './Console';
 import { ageOf, type Item, type ItemCtx, itemsFor, pinnedItems, troubleCount } from './items';
 import { paintValues } from './frontPaint';
@@ -251,7 +252,9 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   });
   useEffect(() => bus.listen(() => paint.current()), [bus]);
 
-  const mine = busy.filter((b) => b.key === key);
+  // M6b: a card's back draws its meter's file waits in "Files on the meter" itself.
+  const mine = busy.filter((b) => b.key === key && !(back && (b.what === 'stick' || b.what === 'stick-list')));
+  const files = inst.files === true; // BL527: Pause reading and Disconnect wait until its files are read
   const errors = meter !== null ? meter.errors : supply !== null ? supply.errors : [];
   const canLog = !inst.logging && inst.loggable;
   // HOLD at a meter's panel (F6): no rows are kept while it lasts, so a logging pill says paused.
@@ -391,6 +394,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
           {back && <NicknameField inst={inst} client={client} />}
           {back && <ClockLine inst={inst} client={client} />}
           {back && <Console inst={inst} client={client} />}
+          {back && <MeterFiles inst={inst} client={client} busy={busy} />}
         </div>
       </div>
 
@@ -413,7 +417,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
           <StartButton inst={inst} settings={settings} client={client} run={run} className={styles.btnPrimary} disabled={!canLog} label={t('bench.log.start')} />
         )}
         {inst.status === 'connected' && (
-          <button type="button" className={styles.btn} title={t('bench.panel.giveHelp')} onClick={() => run(() => client.panel(key, true))}>{t('bench.panel.give')}</button>
+          <button type="button" className={styles.btn} disabled={files} title={t(files ? 'bench.stick.heldShort' : 'bench.panel.giveHelp')} onClick={() => run(() => client.panel(key, true))}>{t('bench.panel.give')}</button>
         )}
         {inst.status === 'paused' && (
           <button type="button" className={styles.btnPrimary} onClick={() => run(() => client.panel(key, false))}>{t('bench.panel.take')}</button>
@@ -424,6 +428,8 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
               label={t('bench.panel.disconnect')}
               className={styles.btn}
               act="disconnect"
+              disabled={files}
+              title={files ? t('bench.stick.heldShort') : undefined}
               guard={guardMine}
               question={(time) => t('bench.guard.ends', { time })}
               yes={t('bench.guard.yes')}

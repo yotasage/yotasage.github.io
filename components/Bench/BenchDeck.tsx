@@ -11,6 +11,7 @@ import PillTabs, { type PillTabItem } from '../UI/PillTabs';
 import FrontPanel, { type DeckMemory } from './FrontPanel';
 import { type Item, type ItemCtx, itemsFor, troubleCount } from './items';
 import { ClockLine } from './Clocks';
+import MeterFiles from './MeterFiles';
 import Console from './Console';
 import { type LiveBus, LiveWriter } from './live';
 import { PlanField } from './LogPlan';
@@ -99,6 +100,7 @@ function DeckDetails({ inst, bus, client, settings, update }: { inst: Instrument
       <NicknameField inst={inst} client={client} />
       <ClockLine inst={inst} client={client} />
       <Console inst={inst} client={client} />
+      <MeterFiles inst={inst} client={client} />
     </aside>
   );
 }

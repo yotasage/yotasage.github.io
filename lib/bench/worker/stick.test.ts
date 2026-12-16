@@ -204,6 +204,64 @@ test('M5 Cancel mid-read: nothing sent until the line is quiet, nothing kept, no
   await r.end();
 });
 
+test('M6b (BL527) while a file is read, Start, Pause reading, Resume, Disconnect, Start all and Disconnect all are refused with nothing sent; all work after it', async () => {
+  const r = await connected();
+  const m = r.sim.meters[0];
+  const at = stamps(m);
+  await r.run(r.client.stickList(M1, 'EXT'));
+  const reading = r.client.stickRead(M1, 'EXT', 'A2.CSV');
+  await r.clock.advance(150);
+  assert.equal(r.inst(M1).files, true);
+  assert.equal(r.inst(M1).loggable, false);
+  assert.equal(r.inst(M2).files, undefined);
+  const BUSY = /^The files of HMC8012:\S+ are being listed or read: wait for that, or cancel the read/;
+  const asks = [() => r.client.startLog([M1]), () => r.client.startLog([M2, M1]), () => r.client.startLog(), () => r.client.panel(M1, true), () => r.client.panel(M1, false), () => r.client.disconnect(M1), () => r.client.disconnect()];
+  for (const ask of asks) {
+    assert.match(await why(r.run(ask())), BUSY);
+  }
+  // Another meter is not held up, and Stop is never refused.
+  await r.run(r.client.stopLog([M1]));
+  assert.equal(r.inst(M2).status, 'connected');
+  assert.equal(r.inst(M1).status, 'connected');
+  assert.equal(r.inst(M1).logging, false);
+  const rep = await r.clock.run(reading, 50, 30_000);
+  assert.equal(rep.read!.result, 'saved', rep.read!.reason);
+  // Nothing reached the meter between the file's query and the end of its reply but the quiet wait.
+  const k = m.log.indexOf('DATA:DATA? "A2.CSV",EXT');
+  assert.ok(k >= 0);
+  assert.ok(at[k + 1] - at[k] >= rep.read!.ms + 3000 - 1, `the next line ${at[k + 1] - at[k]} ms after the read, which took ${rep.read!.ms} ms`);
+  assert.equal(r.inst(M1).files, undefined);
+  assert.equal(r.inst(M1).loggable, true);
+  // All work again.
+  await r.run(r.client.startLog([M1]));
+  assert.equal(r.inst(M1).logging, true);
+  await r.run(r.client.stopLog([M1]));
+  await r.run(r.client.panel(M1, true));
+  assert.equal(r.inst(M1).status, 'paused');
+  await r.run(r.client.panel(M1, false));
+  await r.clock.advance(1500);
+  assert.equal(r.inst(M1).status, 'connected');
+  await r.run(r.client.disconnect(M1));
+  assert.equal(r.inst(M1).status, 'disconnected');
+  await r.end();
+});
+
+test('M6b a cancelled read says so in its wait until the meter has finished sending', async () => {
+  const r = await connected();
+  await r.run(r.client.stickList(M1, 'EXT'));
+  const reading = r.client.stickRead(M1, 'EXT', 'A1.CSV');
+  await r.clock.advance(2000);
+  const before = r.state().busy.find((b) => b.what === 'stick' && b.key === M1)!;
+  assert.equal(before.cancelling, undefined);
+  await r.run(r.client.stickCancel(M1));
+  const after = r.state().busy.find((b) => b.what === 'stick' && b.key === M1)!;
+  assert.equal(after.cancelling, true);
+  const rep = await r.clock.run(reading, 50, 60_000);
+  assert.equal(rep.read!.result, 'cancelled');
+  assert.equal(r.state().busy.some((b) => b.what === 'stick'), false);
+  await r.end();
+});
+
 test('M5 no DATA line reached a simulated instrument in this file but those the gate allows, none a supply, never DATA:DEL', () => {
   const stick = [...ACTIONS['stick-list'], ...ACTIONS['stick-read']];
   let fileLines = 0;

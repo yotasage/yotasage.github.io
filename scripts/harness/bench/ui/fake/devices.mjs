@@ -106,7 +106,8 @@ function sim(name) {
   let s = sims.get(name);
   if (s !== undefined) return s;
   if (name === 'm1') s = new SimHmc8012(clock, { serial: SERIALS[0], input: staircase(1) });
-  else if (name === 'm2') s = new SimHmc8012(clock, { serial: SERIALS[1], input: staircase(-1), phaseMs: 63 });
+  // M6b: meter 2's stick holds one file of 4 200 rows (about 100 kB), read in check mf9.
+  else if (name === 'm2') s = new SimHmc8012(clock, { serial: SERIALS[1], input: staircase(-1), phaseMs: 63, files: [{ name: 'B0.CSV', where: 'EXT', rows: 4200, date: '2026-12-11', start: '09:12:41' }] });
   else if (name === 's1') {
     s = new SimHmc8042(clock, { serial: SERIALS[2] });
     s.setMaster(true);
@@ -177,12 +178,14 @@ globalThis.__benchFake = {
     return { t: s.convT.slice(), text: s.convText.slice() };
   },
   wire(map) { Object.assign(wiring, map); return { ...wiring }; },
+  /** M6b: the whole text of a file on a simulated meter's memory (the truth a read is compared with). */
+  fileText(name, where, file) { const s = sims.get(name); return s === undefined || !('files' in s) ? null : s.files.text(where, file); },
 };
 globalThis.__serialDevices = { DEVICES, deviceById: (id) => DEVICES.find((x) => x.id === id), run: run.run, realClock: serialClock.realClock };
 `;
 
 /** One classic script defining `globalThis.__serialDevices` and `globalThis.__benchFake`, and the compiled policy
- * for Node: `{ script, policy: { meter: Set, supply: Set, identify: Set, streamStop: RegExp[] } }`. */
+ * for Node: `{ script, policy: { meter: Set, supply: Set, identify: Set, streamStop: RegExp[], stick: RegExp[] } }`. */
 export function build(root) {
   const compiled = compile(root);
   try {
@@ -215,6 +218,7 @@ export function build(root) {
       meter: new Set([...m.HMC8012_POLICY.allow, ...m.HMC8012_POLICY.console]),
       supply: new Set([...s.HMC8042_PROBE_POLICY.allow, ...s.HMC8042_PROBE_POLICY.console]),
       streamStop: pol.ACTIONS['stream-stop'],
+      stick: [...pol.ACTIONS['stick-list'], ...pol.ACTIONS['stick-read']],
       parts: pol.parts,
     };
     return { script: parts.join('\n'), policy };

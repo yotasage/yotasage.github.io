@@ -21,8 +21,7 @@ import { warnLabel } from './Warnings';
 import { Ident, instName } from './Nickname';
 import { StartButton } from './LogPlan';
 
-/** What a panel shows that is the page's own (never the instrument's): kept by the bench while a panel is not
- * drawn (single mode), gone with the visit. */
+/** What a panel shows that is the page's own: kept by the bench while it is not drawn, gone with the visit. */
 export interface PanelView {
   menu: SoftMenu;
   page: number;
@@ -31,8 +30,7 @@ export interface PanelView {
   ch: 1 | 2;
 }
 
-/** The bench's memory of its panels: their view states, and the running statistics of the meters that show them
- * (a meter has an entry while its Stats are on). */
+/** The bench's memory of its panels: their views, and the running statistics of meters whose Stats are on. */
 export interface DeckMemory {
   views: Map<string, PanelView>;
   stats: Map<string, RunStats>;
@@ -115,7 +113,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
   const [view, setViewState] = useState<PanelView>(() => memory.views.get(key) ?? NEW_VIEW);
   const [statsOn, setStatsOn] = useState(() => memory.stats.has(key));
   const [said, setSaid] = useState<Said | null>(null);
-  // The strip holds two lines; a longer answer opens over what is under it ("more"), so nothing moves.
+  // The strip holds two lines; a longer answer opens over what is under it ("more"): nothing moves.
   const [more, setMore] = useState(false);
   const [long, setLong] = useState(false);
   const line = useRef<HTMLParagraphElement | null>(null);
@@ -194,8 +192,8 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
     }
   });
   useEffect(() => bus.listen(() => paint.current()), [bus]);
-  // The wheel turns the knob only with Ctrl held or while the knob has the focus: passing over a knob never
-  // takes the page's scroll. (A listener of its own: React's wheel listeners are passive.)
+  // The wheel turns the knob only with Ctrl held or while it has the focus: passing over a knob never takes the
+  // page's scroll (a listener of its own: React's are passive).
   useEffect(() => {
     const b = knob.current;
     if (b === null) return undefined;
@@ -329,7 +327,8 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
       return;
     }
     if (keyKind === 'link') {
-      if (inst.status === 'connected') {
+      if (inst.files) say(who, 'link', t('bench.stick.heldShort')); // M6b (BL527)
+      else if (inst.status === 'connected') {
         run(() => client.panel(key, true));
         say(who, 'link', t('bench.deck.link.gave'));
       } else if (inst.status === 'paused') {
@@ -513,8 +512,8 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
   const pill = !inst.logging ? 'off' : !read || held || (supply !== null && !supply.anyLive) ? 'hold' : 'on';
   const pillText = !inst.logging ? 'bench.log.off' : !read || held ? 'bench.log.onPaused' : supply !== null && !supply.anyLive ? 'bench.log.onIdle' : 'bench.log.on';
   const unseen = troubleCount(inst);
-  // A link that ended: the display says why across it (the reason, in the site's words), the state above it says the
-  // status word; each once (X2). The browser's own text is in the details only.
+  // A link that ended: the display says why across it (in the site's words), the state above it the status word;
+  // each once (X2). The browser's own text is in the details only.
   const plate = !read && inst.status !== 'paused' && inst.reason !== null && inst.reason !== undefined;
   const guardMine = (): string | null => (inst.logging ? guard() : null);
   const off = !read;
@@ -559,9 +558,9 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
           ) : (
             <StartButton inst={inst} settings={settings} client={client} run={run} className={bench.btnSmall} act="start" primary disabled={!canLog} label={t('bench.log.start')} />
           )}
-          {inst.status === 'connected' && <button type="button" className={bench.btnSmall} data-act="give" title={t('bench.panel.giveHelp')} onClick={() => run(() => client.panel(key, true))}>{t('bench.panel.give')}</button>}
+          {inst.status === 'connected' && <button type="button" className={bench.btnSmall} data-act="give" disabled={inst.files} title={t('bench.panel.giveHelp')} onClick={() => run(() => client.panel(key, true))}>{t('bench.panel.give')}</button>}
           {inst.status === 'paused' && <button type="button" className={bench.btnSmall} data-act="take" data-primary="" onClick={() => run(() => client.panel(key, false))}>{t('bench.panel.take')}</button>}
-          {live && <Confirm label={t('bench.panel.disconnect')} className={bench.btnSmall} act="disconnect" guard={guardMine} question={(time) => t('bench.guard.ends', { time })} yes={t('bench.guard.yes')} no={t('bench.guard.no')} onYes={() => run(() => client.disconnect(key))} />}
+          {live && <Confirm label={t('bench.panel.disconnect')} className={bench.btnSmall} act="disconnect" disabled={inst.files} guard={guardMine} question={(time) => t('bench.guard.ends', { time })} yes={t('bench.guard.yes')} no={t('bench.guard.no')} onYes={() => run(() => client.disconnect(key))} />}
           {inst.status === 'disconnected' && <button type="button" className={bench.btnSmall} data-act="connect" data-primary="" onClick={() => run(() => client.connect(key))}>{t('bench.panel.connect')}</button>}
           {(inst.status === 'absent' || inst.status === 'disconnected') && !inst.simulated && <button type="button" className={bench.btnSmall} onClick={() => run(() => client.forget(key))}>{t('bench.panel.forget')}</button>}
           {detailsOpen === null && <button type="button" className={bench.btnSmall} data-act="front-details" title={t('bench.deck.toDetailsHelp')} onClick={() => onDetails(key)}>{t('bench.deck.toDetails')}</button>}

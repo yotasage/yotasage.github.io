@@ -60,6 +60,22 @@ const RULES: readonly [RegExp, string, readonly string[]][] = [
   [/^(.+) is of another kind of instrument than the files of /, 'comb.why.kind', ['name']],
   [/^(\S+) (is not a data file of Instrument control|has no column line|has columns a combined file does not know|has a column line a combined file does not know|does not say its)/, 'comb.why.notData', ['name']],
   [/^No such file\.$/, 'comb.why.gone', []],
+  // M6b: the files on a meter (worker/stick.ts, drivers/hmc8012files.ts) and what waits for them (tools.ts, BL527).
+  [/^A supply’s files are not read by this version/, 'stick.why.supply', []],
+  [/^This version reads the files of an HMC8012 only\.$/, 'stick.why.model', []],
+  [/^The tool is logging this meter: stop its log first/, 'stick.why.logging', []],
+  [/^Its files are being listed or read already/, 'stick.why.already', []],
+  [/^Its files are being listed or read: the console waits/, 'stick.why.console', []],
+  [/^Its files are being listed or read: wait for that, or cancel it\.$/, 'stick.why.clock', []],
+  [/^The files of (\S+) are being listed or read: /, 'stick.why.busyCmd', ['inst']],
+  [/^The meter did not list "(.*)" in its USB stick/, 'stick.why.notListedExt', ['name']],
+  [/^The meter did not list "(.*)" in its internal memory/, 'stick.why.notListedInt', ['name']],
+  [/^The storage is not open yet\.$/, 'stick.why.storage', []],
+  [/^The meter’s own log is running: stop it at the meter first/, 'stick.why.ownLog', []],
+  [/^The meter did not say whether its own log runs/, 'stick.why.ownLogUnknown', []],
+  [/^"(.*)" is not a name this version asks the meter for\.$/, 'stick.why.name', ['name']],
+  [/^No file of it is being read\.$/, 'stick.why.noRead', []],
+  [/^The meter was still sending after (\d+) s: the file was not kept\.$/, 'stick.why.stillSending', ['s']],
 ];
 
 /** The reason `text` (the worker's or the gate's English) in the page's words: a key under `bench.` and values. */

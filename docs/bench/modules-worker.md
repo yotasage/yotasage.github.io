@@ -128,7 +128,7 @@ folder, the default), `stopAt: number | null` (M1, D69: Unix ms when the whole r
 
 - `BusyView { id; what; key: string | null; done; total; since }`: a wait to show. `what`: `storage`, `recovering`
   (boot), `connecting` (`done`/`total` ports), `reading-state` (`key`), `panel` (`key`), `stopping` (`done`/`total`
-  instruments), `download`, `deleting` (`key` = file id), `shutdown`; K1: `console` (`key`), `stream-stop` (`key` = port id); M3: `combine` (`key` null, `done`/`total` input rows read); M5: `stick-list`, `stick` (`key` the meter; modules-files.md); K2: `copy`
+  instruments), `download`, `deleting` (`key` = file id), `shutdown`; K1: `console` (`key`), `stream-stop` (`key` = port id); M3: `combine` (`key` null, `done`/`total` input rows read); M5: `stick-list`, `stick` (`key` the meter; modules-files.md; M6b: `cancelling` once Cancel was pressed); K2: `copy`
   (`key` = file id, `done`/`total` bytes: a catch-up in parts, a join of several parts or 8 MiB chunks, a save; a
   routine part every 10 s is no wait). `total` 0: not countable. `since` Unix ms.
   Waits shorter than a message interval may never appear.
@@ -152,7 +152,7 @@ folder, the default), `stopAt: number | null` (M1, D69: Unix ms when the whole r
   rate and format the next start uses, `logPlan: LogPlan | null` the ones its log is written with now (null while it
   does not log; different from `plan` after a change during a log: "applies at the next start"), `stopAt: number |
   null` its own stop time (D69). `loggable` (G1): a log of it can be started now (it
-  has a driver and is `starting`, `connected`, `paused`, `lost` or `notAnswering`): the page's Start buttons use it.
+  has a driver and is `starting`, `connected`, `paused`, `lost` or `notAnswering`): the page's Start buttons use it. M6b (BL527): `files` true while its files are listed or read (`loggable` then false; `tools.guard` refuses Start, Pause reading and Disconnect).
 - `FileView` = `StoredFile` ([modules.md](modules.md) `store.ts`) + `current: boolean` (this session's; false:
   found on load). `session` + `id` is the key for `download`, `remove` and `folderSave`. Download is offered for
   `ready` and `interrupted` only, whatever the folder copy did (D49). K2: `toFolder`, `target`, `copied`, `saved`

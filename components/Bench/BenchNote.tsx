@@ -47,7 +47,7 @@ export default function BenchNote() {
         )}
       </p>
       <div id={id} hidden={!open || hidden}>
-        <p>{t('bench.note.checked')} {t('bench.note.real')} {t('bench.note.harness')} {t('bench.note.b1b')} {t('bench.note.b2')} {t('bench.note.m6a')}</p>
+        <p>{t('bench.note.checked')} {t('bench.note.real')} {t('bench.note.harness')} {t('bench.note.b1b')} {t('bench.note.b2')} {t('bench.note.m6a')} {t('bench.note.m6b')}</p>
         <p>{t('bench.note.limits')}</p>
       </div>
     </aside>

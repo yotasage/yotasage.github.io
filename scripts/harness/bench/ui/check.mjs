@@ -1,5 +1,5 @@
 // Instrument control: the page on the simulated bench, in the installed Edge over the DevTools protocol.
-//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4] [--m2] [--m6a]
+//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4] [--m2] [--m6a] [--m6b]
 //     [--serial [--minutes <n>]] [--og]
 // The site must already be served (default http://127.0.0.1:3061). See README.md for what each check asserts.
 
@@ -14,6 +14,7 @@ import { k3Checks } from './check-k3.mjs';
 import { k4Checks } from './check-k4.mjs';
 import { m2Checks } from './check-m2.mjs';
 import { m6aChecks } from './check-m6a.mjs';
+import { m6bChecks } from './check-m6b.mjs';
 import { serialChecks } from './check-serial.mjs';
 import { lookChecks } from './check-looks.mjs';
 import { stopSettingChecks, viewChecks } from './check-view.mjs';
@@ -38,6 +39,8 @@ const m2Only = args.includes('--m2');
 if (m2Only) args.splice(args.indexOf('--m2'), 1);
 const m6aOnly = args.includes('--m6a');
 if (m6aOnly) args.splice(args.indexOf('--m6a'), 1);
+const m6bOnly = args.includes('--m6b');
+if (m6bOnly) args.splice(args.indexOf('--m6b'), 1);
 const minutes = Number(flag('--minutes') ?? '0.5');
 const serialOnly = args.includes('--serial');
 if (serialOnly) args.splice(args.indexOf('--serial'), 1);
@@ -118,12 +121,13 @@ async function main() {
   const sorted = [...order].sort();
   check('a2 identity and order', panels.every((p) => /^HMC80(12|42)$/.test(p.model) && p.serial !== '') && order.join() === sorted.join() && panels[0].model === 'HMC8012' && panels[3].model === 'HMC8042',
     `panels: ${order.join(', ')} (meters first, each kind by serial)`);
-  if (deckOnly || k3Only || k4Only || m2Only || m6aOnly) {
+  if (deckOnly || k3Only || k4Only || m2Only || m6aOnly || m6bOnly) {
     if (deckOnly) await deckChecks(page, { check, boot, shots, downloads: browser.downloads });
     if (k3Only) await k3Checks(page, { check, boot, shots });
     if (k4Only) await k4Checks(page, { check, boot, shots, download });
     if (m2Only) await m2Checks(page, { check, boot, shots, download });
     if (m6aOnly) await m6aChecks(page, { check, boot, shots, download });
+    if (m6bOnly) await m6bChecks(page, { check, boot, shots, downloads: browser.downloads });
     check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
     return;
   }
@@ -458,6 +462,9 @@ async function main() {
 
   // ---- z. step M6a: the clocks, measured and set, and the combined file ------------------------------------------------
   await m6aChecks(page2, { check, boot, shots, download });
+
+  // ---- mf. step M6b: the files on a meter, and what waits for a read -----------------------------------------------
+  await m6bChecks(page2, { check, boot, shots, downloads: browser.downloads });
 
   // ---- a. nothing was logged as an error ---------------------------------------------------------------------------
   check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);

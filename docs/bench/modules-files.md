@@ -1,4 +1,4 @@
-# Instrument control (`bench`): the files on a meter (step M5: `drivers/hmc8012files.ts`, `worker/stick.ts`, `sim/files.ts`)
+# Instrument control (`bench`): the files on a meter (step M5: `drivers/hmc8012files.ts`, `worker/stick.ts`, `sim/files.ts`; step M6b: the page)
 
 A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-worker.md)); the step's notes:
 [notes-M5.md](notes-M5.md). Built and checked on the simulators only: no file query has been sent to a real meter.
@@ -62,3 +62,41 @@ A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-
   the 3 MB file byte for byte at 30 kB/s, parsed by `parseHmcLog`, progress and time left; the simulator's `-410`
   cut; the time limit drained; refusals; the gate) and `worker/stick.test.ts` (4: through the client; refusals with no
   file line; Cancel; every DATA line of every simulator in the file).
+
+## What waits for a read (step M6b, BL527)
+
+- `worker/tools.ts` `guard(cmd)`, called by one line of `core.ts` before its own commands: while `stick.busy(key)`
+  (a list or a read, `StickFiles.first()` for "any"), `log { on: true }` naming that meter or none (Start all),
+  `panel` (Pause reading and Resume) and `disconnect` of it or of all are refused with "The files of <key> are being
+  listed or read: wait for that, or cancel the read (it ends once the meter has finished sending)."; nothing is
+  sent. Stop (`log { on: false }`) is never refused. `tools.views` sets `InstrumentView.files` (true while a list or
+  read runs) and `loggable` false then. `stickCancel` marks the read's wait `BusyView.cancelling`.
+- Tests: `worker/stick.test.ts` "M6b (BL527)" (each refused, the next line to the meter only after the read's quiet
+  end, all working again after it) and "a cancelled read says so in its wait".
+
+## The page (step M6b)
+
+- `lib/bench/view/stick.ts` (tests in `stick.test.ts`): `MeterFilesMemory` (each meter's last list, `where`, `t`,
+  the list or read this page asked for, `cancelled`, the last `outcome`: a refusal's English reason or the
+  `StickRead`; with listeners for `useSyncExternalStore`), `NO_FILES`, `readsFiles` (HMC8012), `isSupply`, `stickWait`,
+  `timeWords`, `fileWords` (rows only as the meter said them, then the estimates: D61), `waitRate`.
+- `components/Bench/MeterFiles.tsx`: "Files on the meter" (`bench-meterfiles`, `data-kind` meter or supply,
+  `data-working`) on a card's back (after the console; the card's head then leaves out its `stick` waits, drawn in the
+  section) and in the bench view's details (no wait there: the front beside it draws it). **List its USB stick** /
+  **List its internal memory** (`stick-list`, `data-where`), the list (`data-said="listed"`, `li[data-file]` with
+  `data-rows`, `data-bytes`) with **Read to this computer** (`stick-read`); while reading "Reading A1.CSV." with
+  **Cancel** (`stick-cancel`; then `data-said="cancelling"`), `data-said="held"` (what waits); the outcome:
+  `saved` (`data-name`, `data-bytes`, with **Download**, `stick-download`), `cancelled`, `failed`, `refused` (the
+  worker's reason through `whyOf`). A supply: the sentence of D77 and no buttons.
+- `Busy.tsx`: a `stick` wait in kB "of about" the estimate with its rate; both stick waits after 150 ms wherever they
+  are drawn; "Cancelled: waiting for the meter to finish sending" while `cancelling`. The elapsed time counts from the
+  moment drawn (not only the 1 s tick), so the rate is not high between ticks.
+- `InstrumentPanel.tsx` and `FrontPanel.tsx`: Pause reading and Disconnect off while `inst.files` (Start is off by
+  `loggable`); the front's link key says the same instead of asking. `BenchTool.tsx`: the page's action error is put
+  into words through `whyText` (`data-testid="bench-action-error"`). `FilesList.tsx`: a stick file's line says "Stick
+  file of HMC8012 <serial>" (`li[data-kind]`).
+- Words: `bench.stick.*`, `bench.stick.why.*`, `bench.busy.stickCancelling`, `bench.busy.countAbout`,
+  `bench.busy.rate`, `bench.files.stick`, `bench.note.m6b` in `lib/ui/i18n/benchB2.ts`; `whyOf` rules in
+  `view/console.ts` for every reason of `worker/stick.ts`, `drivers/hmc8012files.ts` and the guard.
+- Browser checks mf1–mf8 (`scripts/harness/bench/ui/check-m6b.mjs`, `--m6b`) and mf9 over the fake Web Serial
+  (`check-serial.mjs`, meter 2 given `B0.CSV` of 4 200 rows in `fake/devices.mjs`, `__benchFake.fileText`).

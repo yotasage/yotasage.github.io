@@ -189,6 +189,28 @@ clipboard, the text is shown selected to copy by hand.
   instruments' own logs stopped. Setting clocks has so far been checked on simulated instruments only and has not
   been tried on the real ones yet.
 
+## Files on the meter
+
+- An HMC8012's card back (and its details in the bench view) has **Files on the meter**: **List its USB stick**
+  shows the log files the meter wrote there itself, each with its rows as the meter says and the size and read time
+  estimated from them; **List its internal memory** does the same for its own memory (the meter can take a few
+  seconds to answer). Nothing on the meter is changed or deleted.
+- **Read to this computer** reads one file over the USB cable at about 30 kB a second: a day's log of 3 MB takes
+  about 100 s. The wait shows the bytes so far, the rate and about how long is left. The file is saved byte for byte
+  under the meter's own name (`A0-2.CSV` when that name is taken) and listed in **Files** as a stick file, with
+  Download and the folder like any other file; the INL & DNL analyser reads it as it reads the meter's stick on a PC.
+- While a file is listed or read, the meter's readings pause (the log has a gap there, as with Pause reading), and its
+  **Start logging**, **Pause reading** and **Disconnect** wait until it is done; so do **Start all** and
+  **Disconnect all**.
+- **Cancel** keeps nothing, but the meter goes on sending to the end of the file (up to about 100 s for 3 MB): the
+  tool sends it nothing until it has finished, as a line sent into its answer would cut it short.
+- It is refused, with the reason, while the tool logs that meter (its rows would stop for minutes: stop its log
+  first), while the meter's own log runs (stop it at the meter; the tool asks again right before), while it is left
+  to its front panel, and for a file the meter did not list on this connection (list again after a reconnect).
+- A supply's files are not read: read its stick on a computer, or put it in a meter.
+- Reading a meter's files has so far been checked on simulated meters only. Until it is tried on the real meters,
+  read a file a while after its log stopped (the meter may still be writing the end of it to the stick).
+
 ## Cards, details and pins
 
 - A card's front has the reading, what it means (function, range, rate, null), the file with its rows, and the

@@ -327,8 +327,8 @@ export default function BenchTool() {
       {fatal !== null && <p className={styles.alert} role="alert">{t('bench.fatal', { why: fatal })}</p>}
       {snap !== null && snap.boot === 'ended' && <p className={styles.warn}>{t('bench.boot.ended')}</p>}
       {actionError !== null && (
-        <p className={styles.alert} role="alert">
-          {t('bench.actionError', { why: actionError })}{' '}
+        <p className={styles.alert} role="alert" data-testid="bench-action-error">
+          {t('bench.actionError', { why: whyText(actionError, t) })}{' '}
           <button type="button" className={styles.linkBtn} onClick={() => setActionError(null)}>{t('bench.dismiss')}</button>
         </p>
       )}

@@ -87,10 +87,10 @@ function FilesList({ files, logging, bus, client, run, folder, busy }: Props) {
     // An events file is open from the page's start; while nothing logs it is not "being written".
     const idle = f.kind === 'events' && f.state === 'writing' && f.current && !logging;
     return (
-      <li key={k} className={styles.file} data-state={f.state}>
+      <li key={k} className={styles.file} data-state={f.state} data-kind={f.kind}>
         <span className={styles.fileName}>{f.name}</span>
         <span className={styles.fileMeta}>
-          {f.kind === 'events' ? t('bench.files.events') : f.kind === 'combined' ? t('bench.files.combined') : `${f.model} ${f.serial}`}
+          {f.kind === 'events' ? t('bench.files.events') : f.kind === 'combined' ? t('bench.files.combined') : f.kind === 'stick' ? t('bench.files.stick', { model: f.model, serial: f.serial }) : `${f.model} ${f.serial}`}
           {' · '}
           {moving ? <span data-live={k} /> : `${fmtBytes(f.size)} · ${t('bench.files.rows', { n: fmtCount(f.rows) })}`}
           {' · '}

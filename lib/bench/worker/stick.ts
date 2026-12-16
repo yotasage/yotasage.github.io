@@ -16,7 +16,7 @@ import { STICK_LOGGER } from '../log/store';
 import type { ScpiSession } from '../scpi/session';
 import type { LogFile } from '../../serial/logger/sink';
 import type { Clocks } from './clocks';
-import type { StickFile, StickRead, StickReply } from './protocol';
+import type { BusyView, StickFile, StickRead, StickReply } from './protocol';
 import type { Inst } from './state';
 import type { ToolHost } from './tools';
 
@@ -26,6 +26,8 @@ const RESUME_TRIES = 3;
 interface Job {
   keep: boolean;
   cancelled: boolean;
+  /** A read's wait: Cancel marks it `cancelling` (the page then says it waits for the meter to finish sending). */
+  wait?: BusyView;
 }
 
 const text = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -53,6 +55,12 @@ export class StickFiles {
     return this.jobs.has(key);
   }
 
+  /** M6b (BL527): an instrument whose files are listed or read, or null. */
+  first(): string | null {
+    for (const k of this.jobs.keys()) return k;
+    return null;
+  }
+
   /** At shutdown: nothing more is kept or resumed. */
   end(): void {
     this.stopped = true;
@@ -69,6 +77,10 @@ export class StickFiles {
       if (j === undefined) throw new Error('No file of it is being read.');
       j.keep = false;
       j.cancelled = true;
+      if (j.wait !== undefined) {
+        j.wait.cancelling = true;
+        this.host.touch();
+      }
       return { key, where: where === 'INT' ? 'INT' : 'EXT' };
     }
     if (action !== 'list' && action !== 'read') throw new Error('Say list, read or cancel.');
@@ -164,6 +176,7 @@ export class StickFiles {
     const job: Job = { keep: true, cancelled: false };
     const guess = new SizeGuess(f.rows, where);
     const busy = host.begin('stick', i.key, guess.total);
+    job.wait = busy;
     const taken = new Set([...store.list(), ...host.recovered()].map((x) => x.name.toUpperCase()));
     let n = 1;
     while (taken.has(clashName(f.name, n).toUpperCase())) n++;
