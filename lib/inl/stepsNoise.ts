@@ -4,7 +4,7 @@
  * differences that sets the window when `w` is 'auto'. Framework-free; steps.ts re-exports NOISE_BLOCK.
  */
 import { median, medianSigma } from './robust';
-import type { Edge, StepsProgress } from './types';
+import type { Edge, StepsProgress, Visit } from './types';
 
 /** Readings per noise block (σ_d); the block of reading i is i >> 10. */
 export const NOISE_BLOCK = 1024;
@@ -46,6 +46,27 @@ export function typicalStep(edges: readonly Edge[]): number {
 export function isJunk(sigma: number, n: number, step: number, noise: number): boolean {
   if (!(noise > 0) || !(step > 0)) return false;
   return sigma > JUNK_STEP * step && sigma > JUNK_NOISE * (n < 8 ? FEW_SIGMA[Math.max(0, n)] : 1) * noise;
+}
+
+/**
+ * The noisy mark of visit i, as the steps stage and hand edits (visitEdits.ts) give it: junk (`isJunk`), or σ over 3×
+ * the median σ of the two visits before and after it; under 8 readings that bar is times the χ² factor (`FEW_SIGMA`)
+ * and the neighbours count as `noise` (the log's σ_d there) at least. `sig` is scratch of 4.
+ */
+export function noisyAmong(visits: readonly Visit[], i: number, step: number, noise: number, sig: Float64Array): boolean {
+  const v = visits[i];
+  if (isJunk(v.sigma, v.n, step, noise)) return true;
+  let m = 0;
+  for (const j of [i - 2, i - 1, i + 1, i + 2]) if (j >= 0 && j < visits.length && visits[j].sigma > 0) sig[m++] = visits[j].sigma;
+  if (m < 2) return false;
+  let ref = median(sig, m);
+  let lim = 3;
+  if (v.n < 8) {
+    // σ of a few readings scatters (99.9 % point), the neighbours' too: they count as the noise there at least.
+    lim *= FEW_SIGMA[v.n];
+    if (ref < (noise || 0)) ref = noise || 0;
+  }
+  return v.sigma > lim * ref;
 }
 
 /** What `jumpSpacing` reads of the stage's context. */
@@ -139,6 +160,63 @@ export function jumpSpacing(ctx: JumpCtx, domains: ReadonlyArray<{ start: number
   for (let g = 0; g < 66; g++) {
     acc += hist[g];
     if (2 * acc >= count) return g;
+  }
+  return 0;
+}
+
+/** A segment as `swallowedWindow` reads it. */
+interface Span {
+  start: number;
+  end: number;
+  kind: string;
+}
+
+/**
+ * S4: the window for a staircase that the window of the rest of the log swallowed (a log that mixes a short and a long
+ * dwell starts at the window of the more numerous; at a window as long as the dwell a staircase is one constant score,
+ * so its codes become one long visit). Jumps of the first differences (as `jumpSpacing` counts them) inside a found
+ * visit, away from its edges, are a staircase when there are three or more and four in five go one way (junk readings
+ * jump both ways). With eight such jumps in all, a median spacing d under 15 and clamp(⌊d/3⌋, 2, 32) under `w`, that
+ * window; 0 otherwise.
+ */
+export function swallowedWindow(ctx: JumpCtx, segments: readonly Span[], w: number): number {
+  const { x, eff, kept } = ctx;
+  const kq = ctx.st.k * Math.SQRT2;
+  const hist = new Int32Array(66);
+  let count = 0;
+  const gaps: number[] = [];
+  for (const s of segments) {
+    if (s.kind !== 'visit' || s.end - s.start < 12) continue;
+    gaps.length = 0;
+    let prev = -1;
+    let last = -2;
+    let up = 0;
+    let down = 0;
+    let dir = 0;
+    for (let i = s.start + 2; i < s.end - 1; i++) {
+      const df = x[i] - x[i - 1];
+      if ((df < 0 ? -df : df) <= kq * eff[i >> 10] || !kept[i] || !kept[i - 1]) continue;
+      if (i - last > 1) {
+        if (dir > 0) up++;
+        else if (dir < 0) down++;
+        dir = 0;
+        if (prev >= 0) gaps.push(i - prev);
+        prev = i;
+      }
+      dir += df;
+      last = i;
+    }
+    if (dir > 0) up++;
+    else if (dir < 0) down++;
+    if (up + down < 3 || 5 * Math.max(up, down) < 4 * (up + down)) continue;
+    for (const g of gaps) hist[Math.min(65, g)]++;
+    count += gaps.length;
+  }
+  if (count < 8) return 0;
+  let acc = 0;
+  for (let g = 0; g < 66; g++) {
+    acc += hist[g];
+    if (2 * acc >= count) return g < 15 && Math.max(2, Math.floor(g / 3)) < w ? Math.max(2, Math.floor(g / 3)) : 0;
   }
   return 0;
 }

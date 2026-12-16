@@ -4,7 +4,7 @@ import test from 'node:test';
 import { median, medianSigma, quantile, select } from './robust';
 import { defaultSelection, selectionMask } from './selection';
 import { DEFAULT_STEP_SETTINGS, detectSteps, dwellClasses, stepsJob } from './steps';
-import { ownerPairSpec, rng, synthLog, synthPair, synthView, type SynthLogSpec } from './synth';
+import { ownerPairSpec, rng, synthLog, synthPair, synthView, type SynthLogSpec, type SynthStep } from './synth';
 import { stepsAgainstTruth } from './synthCheck';
 import { VISIT_CUT, VISIT_FLAGGED, type LogView, type StepsProgress, type StepsResult, type Visit } from './types';
 
@@ -186,4 +186,26 @@ test('a dwell of 5 readings with most edges inside a reading: w 2, the reading o
   const flagged = whole.filter((v) => v.quality !== 0).length;
   assert.ok(flagged < 0.01 * whole.length, `${flagged} of ${whole.length} visits flagged`);
   assert.equal(r.schedule?.lengthReadings, 5);
+});
+
+/** A3-like: 64 codes of 96 mV read every 200 ms, `runs` sawtooth runs of `dwell` readings a code (step S4). */
+const shortSaw = (runs: number, whiteV: number, transitional: number, extra: SynthStep[] = []): SynthLogSpec => staircase(0, {
+  intervalMs: 200, settleTauS: 0.001, transitional, noise: { whiteV, ppm: 0, flickerV: 0 }, dac: { codes: 64, zeroV: 0, lsbV: 0.096, randomLsb: 0.05, seed: 6 },
+  steps: [...Array.from({ length: runs }, () => ({ kind: 'run' as const, dir: -1 as const, dwell: 5 })), ...extra],
+});
+
+test('a log of 5 readings a code for two runs, then 120 for ten: every edge of both parts, none extra (S4)', () => {
+  const long = Array.from({ length: 10 }, (_, k): SynthStep => ({ kind: 'run', dir: k % 2 ? -1 : 1, dwell: 120 }));
+  const s = synthLog(shortSaw(2, 1e-4, 0.75, long));
+  const view = synthView(s.truth);
+  const r = detectSteps(view, selectionMask(view, defaultSelection()));
+  const rep = stepsAgainstTruth(r, s.truth, view);
+  const border = 2 * 64 * 5;
+  assert.ok(rep.truthEdges > 750, `${rep.truthEdges} truth edges`);
+  assert.deepEqual(rep.missed.filter((i) => i < border), [], 'every edge of the short part');
+  assert.deepEqual(rep.missed.filter((i) => i >= border), [], 'every edge of the long part');
+  assert.deepEqual(rep.falseEdges, [], 'no false edge');
+  assert.equal(r.resolved.w, 2);
+  const short = r.visits.filter((v) => v.end <= border && !(v.quality & VISIT_CUT));
+  assert.ok(short.length >= 125 && short.every((v) => v.end - v.start <= 6), `${short.length} short visits`);
 });

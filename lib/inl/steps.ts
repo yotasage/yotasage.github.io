@@ -26,12 +26,13 @@
  *   9. part boundaries, time gaps over gapFactor × the median interval, exclusions and flagged stretches longer than
  *      3w end a domain (detection never crosses them).
  * With `w: 'auto'` it starts at 5 (at clamp(⌊d/3⌋, 2, 32) when the jumps of the first differences are a median of
- * d < 15 readings apart: at w = 5 such a staircase is a ramp, one constant score) and reruns with clamp(⌊d_min/3⌋, 2, 32) until w is stable (three passes at most).
+ * d < 15 readings apart: at w = 5 such a staircase is a ramp, one constant score) and reruns with clamp(⌊d_min/3⌋, 2, 32) until w is stable (three passes at most),
+ * then once more at the window of a shorter staircase that w swallowed (`swallowedWindow`, a log of two dwells).
  */
 import { median, medianSigma, quantile } from './robust';
 import { maskBits } from './selection';
 import { settlingJob, type SettlingSpan } from './settling';
-import { FEW_SIGMA, isJunk, jumpSpacing, NOISE_BLOCK, noiseBlocks, typicalStep } from './stepsNoise';
+import { effAt, jumpSpacing, NOISE_BLOCK, noiseBlocks, noisyAmong, swallowedWindow, typicalStep } from './stepsNoise';
 import {
   DEFAULT_STEP_SETTINGS, VISIT_CUT, VISIT_DRIFTING, VISIT_FEW, VISIT_FLAGGED, VISIT_NOISY, VISIT_OFF_SCHEDULE, VISIT_OUTLIERS,
   type BoundaryKind, type DwellClass, type Edge, type LogView, type SampleMask, type Segment, type SettlingProfile, type StepSchedule, type StepSettings, type StepsProgress,
@@ -821,23 +822,7 @@ function* visitsOf(ctx: Ctx, segments: Segment[], edges: Edge[], lead: number, t
   }
   const sig = new Float64Array(4);
   const step = typicalStep(edges);
-  for (let i = 0; i < visits.length; i++) {
-    const v = visits[i];
-    // Junk among junk: the neighbours cannot tell, the step and the log's noise can (BL516).
-    if (isJunk(v.sigma, v.n, step, ctx.eff[v.settledStart >> 10])) v.quality |= VISIT_NOISY;
-    let m = 0;
-    for (const j of [i - 2, i - 1, i + 1, i + 2]) if (j >= 0 && j < visits.length && visits[j].sigma > 0) sig[m++] = visits[j].sigma;
-    if (m < 2) continue;
-    let ref = median(sig, m);
-    let lim = 3;
-    if (v.n < 8) {
-      // σ of a few readings scatters (99.9 % point), the neighbours' too: they count as the noise there at least.
-      lim *= FEW_SIGMA[v.n];
-      const least = ctx.eff[v.settledStart >> 10] || 0;
-      if (ref < least) ref = least;
-    }
-    if (v.sigma > lim * ref) v.quality |= VISIT_NOISY;
-  }
+  for (let i = 0; i < visits.length; i++) if (noisyAmong(visits, i, step, ctx.eff[visits[i].settledStart >> 10], sig)) visits[i].quality |= VISIT_NOISY;
   return visits;
 }
 
@@ -881,6 +866,16 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
     const w2 = clampW(Math.floor(quantile(arr, arr.length, 0.05) / 3));
     if (w2 === w) break;
     w = w2;
+  }
+  // S4: a staircase of a shorter dwell than the rest of the log is one long visit at this window: once more at its own.
+  const ws = st.w === 'auto' ? swallowedWindow(ctx, segments, w) : 0;
+  if (ws) {
+    w = ws;
+    progress.pass = ++passes;
+    domains = buildDomains(view, mask, 3 * w, st.gapFactor);
+    res = yield* pass(ctx, domains, w);
+    segments = segmentsOf(domains, res.edges, w);
+    lap('detect');
   }
   // Settling from the edge-aligned visits.
   progress.stage = 'settling';
@@ -955,10 +950,15 @@ export function* stepsJob(view: LogView, mask: SampleMask, settings: Partial<Ste
   };
 }
 
-/** L7b: measures a segment as the stage does (visitEdits.ts, after a hand split or merge); `w` and the trims as resolved. */
-export function visitMeasurer(view: LogView, mask: SampleMask, settings: Partial<StepSettings> = {}): (seg: Segment, lead: number, trail: number, w: number, startEdge: boolean, endEdge: boolean, stepIn: number) => Visit {
+/**
+ * L7b: measures a segment as the stage does (visitEdits.ts, after a hand split or merge); `w` and the trims as resolved,
+ * `noise` the stage's σ_d per block (`StepsResult.noise.sigma`), which floors the clip of a visit under 8 readings.
+ */
+export function visitMeasurer(view: LogView, mask: SampleMask, settings: Partial<StepSettings> = {}, noise: ArrayLike<number> = []): (seg: Segment, lead: number, trail: number, w: number, startEdge: boolean, endEdge: boolean, stepIn: number) => Visit {
   const st: StepSettings = { ...DEFAULT_STEP_SETTINGS, ...settings };
-  const ctx: Ctx = { view, x: filled(view.values), kept: maskBits(mask), eff: new Float64Array(0), floor: 0, st, progress: { stage: 'visits', pass: 0, done: 0, total: 0 }, scratch: new Float64Array(4096) };
+  const eff = new Float64Array(noise.length);
+  for (let b = 0; b < eff.length; b++) eff[b] = effAt(noise, b);
+  const ctx: Ctx = { view, x: filled(view.values), kept: maskBits(mask), eff, floor: 0, st, progress: { stage: 'visits', pass: 0, done: 0, total: 0 }, scratch: new Float64Array(4096) };
   return (seg, lead, trail, w, startEdge, endEdge, stepIn) => visitStats(ctx, seg, lead, trail, w, startEdge, endEdge, stepIn);
 }
 

@@ -6,9 +6,8 @@
  * Split and merged visits are measured as the steps stage measures them (`visitMeasurer`), with its resolved window and
  * trims; dwell classes, the schedule (D21) and its off-schedule marks are worked out again for the edited visits.
  */
-import { median } from './robust';
 import { dwellClasses, fitSchedule, visitMeasurer } from './steps';
-import { effAt, isJunk, typicalStep } from './stepsNoise';
+import { effAt, noisyAmong, typicalStep } from './stepsNoise';
 import {
   VISIT_EXCLUDED, VISIT_NOISY, VISIT_OFF_SCHEDULE,
   type Edge, type LogView, type SampleMask, type Segment, type StepSettings, type StepsResult, type Visit, type VisitEdit,
@@ -29,7 +28,7 @@ function readingAt(t: Float64Array, ms: number): number {
 /** The steps result with `edits` applied (the same object when there are none). */
 export function applyVisitEdits(view: LogView, mask: SampleMask, base: StepsResult, settings: Partial<StepSettings>, edits: readonly VisitEdit[]): StepsResult {
   if (!edits.length) return base;
-  const measure = visitMeasurer(view, mask, settings);
+  const measure = visitMeasurer(view, mask, settings, base.noise.sigma);
   const { w, leadTrim: lead, trailTrim: trail } = base.resolved;
   const t = view.tMs;
   const segs: Segment[] = base.segments.map((s) => ({ ...s }));
@@ -126,16 +125,12 @@ export function applyVisitEdits(view: LogView, mask: SampleMask, base: StepsResu
     segs[k].visit = v ? visits.length : -1;
     if (v) visits.push(v);
   }
-  // The noisy mark of a new visit from its neighbours, as the steps stage gives it.
+  // The noisy mark of a new visit from its neighbours, the step and the noise, as the steps stage gives it.
   const sig = new Float64Array(4);
   const step = typicalStep(edges);
   for (let i = 0; i < visits.length; i++) {
     const v = visits[i];
-    if (!fresh.has(v)) continue;
-    if (isJunk(v.sigma, v.n, step, effAt(base.noise.sigma, v.settledStart >> 10))) v.quality |= VISIT_NOISY;
-    let m = 0;
-    for (const j of [i - 2, i - 1, i + 1, i + 2]) if (j >= 0 && j < visits.length && visits[j].sigma > 0) sig[m++] = visits[j].sigma;
-    if (m >= 2 && v.sigma > 3 * median(sig, m)) v.quality |= VISIT_NOISY;
+    if (fresh.has(v) && noisyAmong(visits, i, step, effAt(base.noise.sigma, v.settledStart >> 10), sig)) v.quality |= VISIT_NOISY;
   }
   const classes = dwellClasses(visits);
   for (const e of edges) if (!e.placed) e.schedule = 'none';

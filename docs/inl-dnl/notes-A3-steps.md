@@ -200,8 +200,57 @@ missed that cache.
 
 - `lib/inl/steps.ts` is 40 150 B of the 40 960 B budget. `jumpSpacing` and `noiseBlocks` are the parts to move out
   (a `stepsNoise.ts`) before anything is added. Done in step S1 (2026-12-16): they are in `lib/inl/stepsNoise.ts`.
-- `visitMeasurer` (hand splits and merges) has no σ_d, so a hand-edited visit under 8 readings is clipped without the
-  floor of change 5.
-- A log that mixes a short and a long dwell starts at the window of the more numerous.
-- Readings on an edge within 6 σ_d of the old level stay in the old visit: at most about 1 % of a step on one reading
-  in about 1 % of visits on A3, the same for every code.
+- `visitMeasurer` without σ_d, a log that mixes a short and a long dwell, and readings on an edge within 6 σ_d of the
+  old level: done or answered in step S4 (below); what is left is BL518–BL520.
+
+## Step S4: hand edits, two dwells, readings on an edge (2026-12-16)
+
+- **Hand edits of short visits.** `visitMeasurer` had no σ_d, so a hand split or merge clipped a visit under 8
+  readings without change 5's floor, and visitEdits.ts marked it noisy at 3 × its neighbours without the χ² factor.
+  It now takes the steps result's `noise.sigma` (as `eff`), and the noisy mark of both is one function, `noisyAmong` in
+  stepsNoise.ts. Test `visitEdits.test.ts`: on an A3-like log (5 readings a code, readings on 75 % of the edges) 1 684
+  visits merged with their neighbour and split again at the stage's edge, and every other whole visit split and merged
+  again, equal the stage's in range, n, clipped, mean, σ, SE, slope and quality. Before: 186 of the 1 684 differed.
+- **Two dwells.** Measured on synthetic A3-like logs (200 ms, 64 codes; 0.1 mV noise; 5 a code, then sawtooth or
+  up/down runs of 30 or 120): with the short part the more numerous (20 runs against 2, or 6 against 4) every edge was
+  found (w 2 suits the long visits too). With the long part the more numerous it was lost: 126 of 128 short edges
+  missed with 2 short runs and 10 long (w 32), 189 of 256 with 4 and 6 (w 5), 124 of 128 with dwell 30 (w 10); in
+  either order; no edge missed or extra in the long part. Change: `swallowedWindow` (stepsNoise.ts) looks, after the
+  w loop, for jumps of the first differences inside found visits (as `jumpSpacing` counts them, away from the visits'
+  edges); three or more in one visit with four in five one way are a staircase (junk jumps both ways); with eight in
+  all and a median spacing d under 15 whose clamp(⌊d/3⌋, 2, 32) is under w, one more pass at that window. Every case
+  above then finds every edge with none extra (w 2, 2 or 3 passes); the owner pairs and the nonmono, flags and 1M
+  fixtures keep their w, passes and edges. Test in `steps.test.ts` (2 short runs, then 10 long): fails before with the
+  short part's edges missed. Not done: the trims stay one per log (BL518; with 4 and 6 runs they are 1/1, so short
+  visits keep 3 readings of 4), and the long rule's 7/7 trims at dwell 30 are a fault of their own (BL519).
+- **A reading on an edge near the old level: not changed.** Tried and measured, then left out.
+  - By time: the synthetic logs take a reading on an edge at random, untied to time, and on A3 the edges wander
+    283 ms rms (no schedule), while the readings in question are those whose step fell in the last 0.6 % of the
+    aperture (about 1 ms). A rule by time cannot be tested here and A3 does not know an edge's instant to 1 ms.
+  - By value: with the step even in time (r × step off the old level, r even on (0, 1)) a reading `dev` toward the new
+    level is on the edge with the density share/|step| and clean with (1 − share)·φ(dev/σ')/σ'
+    (σ' = σ_d·√(1 + 1/m)); a bar where the two are equal (3–6 σ_d, the old readings' agreement kept at 6 σ_d, the
+    bar held at 6 σ_d where share × 3 σ_d/|step| neared the settling rule's 5 % and applied only where half the sharp
+    edges or more have such a reading) did what the model says on synthetic sawtooths of 5 readings a code:
+    | Readings on 75 % of the edges, noise / step | Visits keeping a reading on the edge | Good settled readings | Bias of the means |
+    |---|---|---|---|
+    | 0.1 % (A3-like), 400 runs, before → with the bar | 144 → 89 | 102 248 → 102 303 | −0.34 → −0.16 µV |
+    | 0.7 %, 200 runs | 545 → 265 | 50 647 → 50 927 | −21.5 → −6.5 µV |
+  - On A3 it does harm. It moved 9 332 of A's 260 592 edges one reading earlier (3.6 %; an even step gives about
+    0.2 %), and the reading after such an edge is still on its way: on A3 a step that starts late in a reading
+    spans two. The lead trim then took the slightly-off reading and left the unsettled one in the new visit: noisy
+    visits 544 → 628 (B 740 → 835), visits outside the runs 137 → 178 (most with a reading fewer), full runs 4 015 → 4 002
+    (B 3 969 → 3 957), paired visits 228 387 → 226 408, the levels' mirror relation 99.998 → 99.958 %; LSB and
+    DNL the same to the a3 check's digits, INL ±0.0001 LSB. The 6 σ_d rule leaves the slightly-off reading as the
+    old visit's last and trims the unsettled one: the better trade where the step is slower than a reading. It also
+    moved one clean reading of the session fixture's synthetic B, 3.4 σ_d off the one before it (1/f noise is a
+    thicker tail than the Gaussian of the bar).
+  - What is left (BL520): on A3 the old visit keeps a reading at most 6 σ_d off (≈ 0.6 % of a step, the same for
+    every code of a sawtooth but the one after the retrace: −0.34 µV on the A3-like synthetic, 0.14 SE of a code over
+    400 runs); with noise at 1–1.5 % of a step it reaches 1.8–2.7 SE (−44 and −102 µV).
+- **Real logs and checks** (Node 22.24.0, the final tree: the hand-edit and two-dwell changes). A3/B3 (`npm run a3`):
+  every check passes with the numbers of before to the last digit (A LSB 96.2386 mV, DNL −0.1791, INL −0.0907;
+  4 015 and 3 969 full runs; 228 387 paired visits; B 762.6 ms ahead); `swallowedWindow` finds nothing there (w 2).
+  The INL harness on A0/B0: LSB 96.1762 mV, max |DNL| −0.207, B 28 973.002 s ahead, every numpy comparison passes;
+  check-py fails only its two known legend cases. `npm run typecheck` and `check:repo` (9 checks) pass; `npm test`
+  passes but for the known plotter budgets (F52 and the two 10 M ones). No chart golden or recorded hash changed.
