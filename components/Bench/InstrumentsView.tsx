@@ -51,12 +51,12 @@ const CARD_GAP = 12;
 /** How many cards go in a row: as many as fit at `CARD_MIN`, then evened out over the rows (four cards that do not
  * fit in one row are two and two, not three and one). Follows the stage's width; a phone's one column is the
  * stylesheet's. */
-function useColumns(count: number): [React.RefObject<HTMLDivElement | null>, number] {
+function useColumns(count: number, shown: boolean): [React.RefObject<HTMLDivElement | null>, number] {
   const el = useRef<HTMLDivElement | null>(null);
   const [cols, setCols] = useState(Math.max(1, Math.min(count, 4)));
   useEffect(() => {
     const e = el.current;
-    if (e === null || count === 0) return undefined;
+    if (e === null || count === 0 || !shown) return undefined;
     const fit = (): void => {
       const style = getComputedStyle(e);
       const room = e.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
@@ -68,7 +68,7 @@ function useColumns(count: number): [React.RefObject<HTMLDivElement | null>, num
     const watch = new ResizeObserver(fit);
     watch.observe(e);
     return () => watch.disconnect();
-  }, [count]);
+  }, [count, shown]);
   return [el, cols];
 }
 
@@ -85,7 +85,7 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
   const noSerial = serial === false;
   const simulated = snap !== null && snap.simulated;
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
-  const [gridEl, cols] = useColumns(instruments.length);
+  const [gridEl, cols] = useColumns(instruments.length, !deck);
   // The inspector is fixed to the window (see BenchCard.module.css): the stage says where its own edges are.
   const stage = useRef<HTMLDivElement | null>(null);
   useEffect(() => {

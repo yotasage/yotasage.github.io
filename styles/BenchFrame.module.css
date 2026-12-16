@@ -830,6 +830,17 @@
   display: none;
 }
 
+/* A view that comes in sight arrives, briefly. */
+.view:not([hidden]) {
+  animation: bnView 140ms var(--bn-ease);
+}
+
+@keyframes bnView {
+  from {
+    opacity: 0;
+  }
+}
+
 .view:focus {
   outline: none;
 }
@@ -979,6 +990,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .popPanel,
+  .view:not([hidden]),
   [data-state='on'] > .runMark::after {
     animation: none;
   }

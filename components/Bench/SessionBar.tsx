@@ -93,6 +93,7 @@ function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hid
   };
 
   const on = instruments.reduce((n, i) => n + (i.logging ? 1 : 0), 0);
+  const linked = instruments.reduce((n, i) => n + (i.status === 'connected' || i.status === 'starting' ? 1 : 0), 0);
   const stopLabel: React.ReactNode = stopAt !== null
     ? <span data-live="stopleft" />
     : runChosen !== undefined
@@ -106,10 +107,11 @@ function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hid
         {logging ? t('bench.log.on') : t('bench.log.off')}
         {logging && since > 0 && <b className={frame.elapsed} data-live="elapsed" aria-label={t('bench.session.elapsed')} />}
       </p>
-      {(logging || hasRun) && (
+      {(logging || hasRun || instruments.length > 0) && (
         <span className={frame.runFacts}>
-          <span title={t('bench.session.total')}><b data-live="total" /> {t('bench.run.written')}</span>
+          {(logging || hasRun) && <span title={t('bench.session.total')}><b data-live="total" /> {t('bench.run.written')}</span>}
           {logging && instruments.length > 1 && <span className={frame.roomy}>· {t('bench.run.of', { n: on, m: instruments.length })}</span>}
+          {!logging && <span className={frame.roomy}>{hasRun && '· '}{t('bench.run.linked', { n: linked, m: instruments.length })}</span>}
         </span>
       )}
 
