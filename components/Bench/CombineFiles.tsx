@@ -77,11 +77,11 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
 
   return (
     <section className={frame.panel} aria-labelledby={`${id}-title`} data-testid="bench-combine" data-running={running ? '' : undefined}>
-      <header className={frame.panelHead} style={{ position: 'relative' }}>
+      <header className={frame.panelHead}>
         <h3 className={frame.panelTitle} id={`${id}-title`}>{t('bench.comb.title')}</h3>
-        <HelpNote about={t('bench.comb.title')}>{t('bench.comb.help')}</HelpNote>
       </header>
       <div className={frame.panelBody}>
+        <HelpNote about={t('bench.comb.title')}>{t('bench.comb.help')}</HelpNote>
       <fieldset className={tools.combFiles} disabled={running}>
         <legend className={tools.label}>{t('bench.comb.files')}</legend>
         <ul className={tools.setList}>

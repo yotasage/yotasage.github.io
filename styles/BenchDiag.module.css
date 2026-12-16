@@ -34,6 +34,7 @@
 
 /* The instruments: all in sight at once, one press to switch. */
 .insts {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;

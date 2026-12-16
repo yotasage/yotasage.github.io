@@ -28,6 +28,12 @@ export default function InstrumentControlPage() {
           margin: 0;
           background: var(--ds-bg);
         }
+        /* A phone: the views' bar is fixed at the window's bottom, so the site's footer ends above it. */
+        @media (max-width: 759px) {
+          body {
+            padding-bottom: calc(56px + env(safe-area-inset-bottom));
+          }
+        }
       `}</style>
       <BenchTool />
     </div>

@@ -280,9 +280,9 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
           <span className={card.name}>
             {inst.nickname !== '' && <span className={card.nick} data-testid="bench-nick" title={inst.nickname}>{inst.nickname}</span>}
             <h3 className={card.model}>{inst.model}</h3>
+            <span className={card.serial} title={`${t('bench.panel.serial')} ${inst.serial}`}><span className={styles.srOnly}>{t('bench.panel.serial')} </span><b>{inst.serial}</b></span>
+            {inst.simulated && <span className={frame.tag} data-sim="" title={t('bench.sim.badge')}>{t('bench.sim.short')}<span className={styles.srOnly}> {t('bench.sim.badge')}</span></span>}
           </span>
-          <span className={card.serial} title={`${t('bench.panel.serial')} ${inst.serial}`}><span className={styles.srOnly}>{t('bench.panel.serial')} </span><b>{inst.serial}</b></span>
-          {inst.simulated && <span className={frame.tag} data-sim="" title={t('bench.sim.badge')}>{t('bench.sim.short')}<span className={styles.srOnly}> {t('bench.sim.badge')}</span></span>}
           <span className={card.headEnd}>
             <button type="button" className={`${styles.trouble} ${card.trouble}`} data-act="trouble" title={warnLabel(unseen, t)} onClick={() => { turn(true); if (flip.current !== null) flip.current.focus(); }}>
               <span className={styles.troubleMark} aria-hidden="true" />

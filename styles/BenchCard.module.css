@@ -12,7 +12,10 @@
   min-width: 0;
 }
 
+/* The scroller is positioned, so what is placed out of flow inside it (a screen reader's words) scrolls and is
+   clipped with it; the inspector is fixed to the window for that reason, at the stage's measured edges. */
 .cards {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
@@ -87,12 +90,17 @@
   padding: 10px 12px 12px;
 }
 
+/* Two lines: the name (your name for it, else the model), and under it the model, the serial number and SIM. */
 .head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
-  min-height: 26px;
+  min-height: 36px;
   min-width: 0;
+}
+
+.head > .mark {
+  margin-top: 5px;
 }
 
 /* The state's mark: a dot (reads fine), two bars (held up), a ring (not logging), a triangle (lost, stuck). */
@@ -159,22 +167,21 @@
 }
 
 .name {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 6px;
   min-width: 0;
+  line-height: 1.25;
 }
 
-.model {
-  margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 650;
-  letter-spacing: -0.005em;
-  white-space: nowrap;
-}
-
+.model,
 .nick {
+  grid-column: 1 / -1;
+  grid-row: 1;
   min-width: 0;
+  margin: 0;
   overflow: hidden;
   font-size: 0.9375rem;
   font-weight: 650;
@@ -183,22 +190,42 @@
   white-space: nowrap;
 }
 
-.card[data-named] .model {
-  color: var(--bn-ink-2);
-  font-size: 0.75rem;
-  font-weight: 550;
-  letter-spacing: 0;
-}
-
 .serial {
-  flex: 0 1 auto;
+  grid-column: 1;
+  grid-row: 2;
   min-width: 0;
   overflow: hidden;
   color: var(--bn-ink-3);
   font-family: var(--bn-mono);
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.name > [data-sim] {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: start;
+  height: 15px;
+  padding: 0 5px;
+  font-size: 0.5625rem;
+}
+
+.card[data-named] .model {
+  grid-column: 1;
+  grid-row: 2;
+  color: var(--bn-ink-2);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.card[data-named] .serial {
+  grid-column: 2;
+}
+
+.card[data-named] .name > [data-sim] {
+  grid-column: 3;
 }
 
 .serial b {
@@ -211,6 +238,7 @@
   gap: 6px;
   flex: 0 0 auto;
   margin-left: auto;
+  padding-top: 1px;
 }
 
 .trouble {
@@ -669,10 +697,10 @@
 
 /* ---- the inspector: one instrument's details, at the stage's right -------------------------------------------------- */
 .inspector {
-  position: absolute;
-  top: 4px;
+  position: fixed;
+  top: calc(var(--bn-stage-top, 148px) + 4px);
   right: 16px;
-  bottom: 16px;
+  bottom: calc(var(--bn-stage-bottom, 48px) + 16px);
   z-index: 6;
   display: flex;
   flex-direction: column;
@@ -762,6 +790,7 @@
 }
 
 .inspBody {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;

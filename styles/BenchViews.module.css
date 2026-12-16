@@ -16,6 +16,7 @@
 }
 
 .fileScroll {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -31,11 +32,14 @@
 }
 
 .side {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-height: 0;
-  overflow: auto;
+  margin: -2px;
+  padding: 2px;
+  overflow: hidden auto;
   overscroll-behavior: contain;
 }
 

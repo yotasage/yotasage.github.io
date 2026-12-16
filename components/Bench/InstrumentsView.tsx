@@ -84,6 +84,25 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
   const simulated = snap !== null && snap.simulated;
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
   const [gridEl, cols] = useColumns(instruments.length);
+  // The inspector is fixed to the window (see BenchCard.module.css): the stage says where its own edges are.
+  const stage = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = stage.current;
+    if (el === null || typeof ResizeObserver === 'undefined') return undefined;
+    const place = (): void => {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--bn-stage-top', `${Math.round(r.top)}px`);
+      el.style.setProperty('--bn-stage-bottom', `${Math.max(0, Math.round(window.innerHeight - r.bottom))}px`);
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    watch.observe(el);
+    window.addEventListener('resize', place);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener('resize', place);
+    };
+  }, []);
   const inspected = instruments.find((i) => showsBack(settings, i.key));
   // One inspector at a time: opening an instrument's closes the one that was open.
   const onInspect = useCallback((key: string, open: boolean): void => {
@@ -176,7 +195,7 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
         </ul>
       )}
 
-      <div className={card.stage} data-inspecting={inspected !== undefined ? '' : undefined} data-view={settings.view}>
+      <div className={card.stage} ref={stage} data-inspecting={inspected !== undefined ? '' : undefined} data-view={settings.view}>
         {client !== null && ready && deck && (
           <BenchDeck
             instruments={instruments}

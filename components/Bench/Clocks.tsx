@@ -145,7 +145,7 @@ export default function ClocksSection({ instruments, busy, client }: Props) {
               <li aria-hidden="true">
                 <span>{t('bench.diag.col.instrument')}</span>
                 <span>{t('bench.clock.col')}</span>
-                <span className={views.axisHead}><span>−{scaleWord(scale)}</span><span>0</span><span>+{scaleWord(scale)}</span></span>
+                <span className={views.axisHead}><span>{t('bench.clock.axisBehind', { size: scaleWord(scale) })}</span><span>0</span><span>{t('bench.clock.axisAhead', { size: scaleWord(scale) })}</span></span>
               </li>
               {list.map((i) => {
                 const at = i.clock !== null ? Math.max(-1, Math.min(1, i.clock.offsetS / scale)) * 50 : null;

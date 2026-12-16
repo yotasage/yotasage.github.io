@@ -107,7 +107,7 @@ export default function AppBar({ tab, onTab, unseen, writing, note }: Props) {
             </button>
           ))}
         </div>
-        <button type="button" className={`${styles.iconBtn} ${styles.lang}`} onClick={toggleLocale} aria-label={locale === 'en' ? t('header.switchToNb') : t('header.switchToEn')} title={locale === 'en' ? t('header.switchToNb') : t('header.switchToEn')}>
+        <button type="button" className={`${styles.iconBtn} ${styles.lang} ${styles.desk}`} onClick={toggleLocale} aria-label={locale === 'en' ? t('header.switchToNb') : t('header.switchToEn')} title={locale === 'en' ? t('header.switchToNb') : t('header.switchToEn')}>
           <img src="/flags/gb.svg" alt="" width={16} height={12} aria-hidden="true" />
           {locale === 'en' ? <b>EN</b> : <i>EN</i>}
           <i aria-hidden="true">/</i>

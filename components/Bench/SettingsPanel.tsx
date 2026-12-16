@@ -71,7 +71,7 @@ export default function SettingsPanel({ settings, update, models, connected, onD
   return (
     <div className={views.clocks} id="bench-settings" role="group" aria-labelledby="bench-settings-title" data-testid="bench-settings">
       <div className={frame.toolbar}>
-        <h2 className={frame.viewTitle} id="bench-settings-title">{t('bench.view.settingsTitle')}</h2>
+        <h2 className={frame.viewTitle} id="bench-settings-title">{t('bench.tab.settings')}</h2>
         <p className={frame.viewNote}>{t('bench.set.kept')}</p>
       </div>
       <div className={frame.scroll}>

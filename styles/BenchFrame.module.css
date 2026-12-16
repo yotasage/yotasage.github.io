@@ -148,11 +148,17 @@
   color-scheme: dark;
 }
 
-.page p {
+/* Without weight of their own (`:where`), so a part's own rule always wins. */
+:where(.page) p {
   margin: 0;
 }
 
-.page :focus-visible {
+:where(.page) * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--bn-line-strong) transparent;
+}
+
+:where(.page) :focus-visible {
   outline: 2px solid var(--bn-focus);
   outline-offset: 2px;
 }
@@ -849,6 +855,7 @@
 
 /* A view that is a page of panels (Files, Clocks, Settings): it scrolls inside itself. */
 .scroll {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -857,6 +864,7 @@
 }
 
 .panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -922,6 +930,12 @@
   color: var(--bn-ink);
 }
 
+/* In a panel: the `i` stands at the end of the panel's title line, the text opens at the top of its body. */
+.panelBody > .help > summary {
+  top: 9px;
+  right: 9px;
+}
+
 .helpText {
   color: var(--bn-ink-2);
   font-size: 0.75rem;
@@ -982,8 +996,12 @@
     display: flex;
     flex-direction: column;
     height: auto;
-    min-height: calc(100dvh - var(--bn-footer, 0px));
-    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+    min-height: calc(100dvh - var(--bn-footer, 0px) - 56px);
+  }
+
+  .title {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .bar {
@@ -1055,6 +1073,16 @@
     gap: 8px 10px;
   }
 
+  /* Of Start all and Stop all, the one that can be pressed. */
+  .runEnd > button:disabled,
+  .runEnd > span:has(> button:disabled) {
+    display: none;
+  }
+
+  .runSize {
+    display: none;
+  }
+
   .runChips {
     order: 3;
     flex: 1 1 100%;
@@ -1094,9 +1122,24 @@
     position: static;
   }
 
+  /* A view's bar is one row that is pushed sideways. */
   .toolbar {
-    flex-wrap: wrap;
     padding: 8px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .toolbar > *,
+  .toolbarEnd > * {
+    flex: 0 0 auto;
+  }
+
+  .toolbarEnd {
+    margin-left: 0;
+  }
+
+  .viewNote {
+    display: none;
   }
 
   .scroll {
