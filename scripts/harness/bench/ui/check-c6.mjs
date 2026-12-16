@@ -231,7 +231,7 @@ export async function c6SerialChecks(browser, base, { check, errors, make, setSc
     await page.eval(`Date.now = window.__now; 1`);
     check('rm7 over Web Serial, Remove on the logging meter 2 asks the long-run question first, then its dialog offers to forget the port\'s permission (off by default) with the serial monitor\'s words; three cards stay',
       ask !== null && !ask.dialog && /^Logging has run for 0:1\d:\d\d, and this would stop it\./.test(ask.text) && ask.focus === 'remove-no' && dlg.forget === false
-        && /Also forget this port’s permission in the browser/.test(dlg.text) && /serial monitor on this site loses the port too/.test(dlg.text) && /Add instrument and the browser’s list/.test(dlg.text) && /disconnected first/.test(dlg.text),
+        && /Forget it completely, with this port’s permission in the browser/.test(dlg.text) && /not kept under Hidden instruments/.test(dlg.text) && /serial monitor on this site loses the port too/.test(dlg.text) && /Add instrument and the browser’s list/.test(dlg.text) && /disconnected first/.test(dlg.text),
       `question "${ask === null ? 'none' : ask.text}" (focus ${ask === null ? '' : ask.focus}); dialog "${dlg.title}", option ${dlg.forget === null ? 'missing' : dlg.forget ? 'ticked' : 'off'}: "${dlg.text.slice(0, 160)}…"`);
 
     // A reload: Connect on load and Connect all; meter 2's port is asked *IDN? once, then SYST:LOC, and nothing else.

@@ -20,6 +20,10 @@ export interface Src {
   armed: boolean;
   sim: boolean;
   unwatch: () => void;
+  /** C6 (the owner after R4): the handles any listing of this source has given in this visit, and whether one has
+   * run: a handle that comes after Add instrument and was never listed before is a port the visitor just granted. */
+  seen: WeakSet<PortHandle>;
+  noted: boolean;
 }
 
 export interface PortRec {
@@ -36,6 +40,9 @@ export interface PortRec {
   /** C6: a hidden instrument is on it (`key`): never opened again in this visit while it stays hidden, and not in
    * the page's port list. */
   hidden: boolean;
+  /** C6 (the owner after R4): granted by the visitor through Add instrument just now: a hidden or forgotten instrument
+   * found on it comes back as if connected for the first time. */
+  granted?: boolean;
 }
 
 /** An instrument of an earlier visit (D14), as `instruments.json` in the bench root has it. */

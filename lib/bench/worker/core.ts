@@ -130,7 +130,10 @@ export class BenchCore {
     };
     this.scan = new PortScan(host);
     this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered, stop: (keys) => this.setLogging(false, keys), wallOffset: this.offset, zone: cfg.zone, realAllowed: cfg.realAllowed ?? REAL_ACTIONS_ALLOWED });
-    if (cfg.ports !== null) this.scan.add(cfg.ports, false);
+    if (cfg.ports !== null) {
+      this.scan.add(cfg.ports, false);
+      void this.scan.note();
+    }
   }
 
   /** Whether any instrument is logging. */
@@ -188,7 +191,7 @@ export class BenchCore {
         for (const s of this.scan.srcs) s.armed = true;
         this.ensureEvents();
         this.scan.retryN = 0;
-        await this.scan.scan(false, null);
+        await this.scan.scan(false, null, null, cmd.added === true);
         return EMPTY;
       case 'simulate':
         await this.simulate(cmd.on, cmd.test);
@@ -721,7 +724,9 @@ export class BenchCore {
   // --- removed (hidden) instruments, C6 (hidden.ts) ---------------------------------------------------------------
 
   /** Remove: hidden first (an identify under way is refused from now on), then its link released and its log
-   * stopped; it leaves the list. `forgetPort`: the port's permission now when the port is there, else when next seen. */
+   * stopped; it leaves the list. `forgetPort` (the owner after R4): forgotten completely as well, as "Forget
+   * completely" does: not listed under Hidden instruments, the port's permission given up now when the port is there,
+   * else when next seen; it comes back only through Add instrument. */
   private async hide(key: string, forgetPort: boolean): Promise<void> {
     const i = this.insts.get(key);
     const was = this.remembered.get(key);
@@ -745,9 +750,8 @@ export class BenchCore {
       this.runChanged();
     }
     if (forgetPort && !simulated) {
-      const rec = this.scan.recOf(key);
-      if (rec === undefined) r.forgetPort = true;
-      else await dropPermission(this.scan, rec, (t) => this.problem(t));
+      await this.forgetHidden(key);
+      return;
     }
     this.saveRemembered();
     this.touch();
@@ -790,6 +794,19 @@ export class BenchCore {
   private async seenHidden(rec: PortRec, id: Instrument): Promise<void> {
     const r = this.remembered.get(id.key);
     if (r === undefined) return;
+    if (rec.granted === true) {
+      // The owner after R4: the visitor picked this port in the browser's list just now (Add instrument). A hidden or
+      // forgotten instrument on it comes back as if connected for the first time: its record and name go, nothing is
+      // given up, and the port is opened again at once.
+      rec.granted = false;
+      this.remembered.delete(id.key);
+      this.tools.names.delete(id.key);
+      this.saveRemembered();
+      this.scan.shown(id.key);
+      this.touch();
+      void this.scan.scan(false, null, id.key);
+      return;
+    }
     r.lastSeen = this.wall(this.clock.now());
     r.firmware = id.firmware;
     r.usb = rec.handle.usb;

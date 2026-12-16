@@ -81,7 +81,7 @@ export class PortScan {
   }
 
   add(source: PortSource, sim: boolean): Src {
-    const src: Src = { source, armed: false, sim, unwatch: () => {} };
+    const src: Src = { source, armed: false, sim, unwatch: () => {}, seen: new WeakSet(), noted: false };
     src.unwatch = source.watch(() => {
       if (src.armed) {
         this.retryN = 0;
@@ -180,8 +180,23 @@ export class PortScan {
     this.host.touch();
   }
 
-  scan(auto: boolean, only: Src | null, key: string | null = null): Promise<void> {
-    const run = this.scans.then(() => this.scanOnce(auto, only, key));
+  /** C6 (the owner after R4): lists every source's granted ports without opening any (at the worker's start), so a
+   * port granted later through Add instrument is known as new. */
+  async note(): Promise<void> {
+    for (const src of this.srcs) {
+      if (src.sim) continue;
+      try {
+        for (const h of await src.source.list()) src.seen.add(h);
+        src.noted = true;
+      } catch {
+        // Not listed now: no port is taken as granted just now.
+      }
+    }
+  }
+
+  /** `added`: right after the visitor granted a port through Add instrument (the browser's list). */
+  scan(auto: boolean, only: Src | null, key: string | null = null, added = false): Promise<void> {
+    const run = this.scans.then(() => this.scanOnce(auto, only, key, added));
     this.scans = run.catch((e) => this.host.problem(`Looking for instruments failed: ${errorText(e)}`));
     return run;
   }
@@ -192,7 +207,7 @@ export class PortScan {
     void this.scan(true, null).catch(() => {});
   }
 
-  private async scanOnce(auto: boolean, only: Src | null, key: string | null): Promise<void> {
+  private async scanOnce(auto: boolean, only: Src | null, key: string | null, added = false): Promise<void> {
     if (auto) this.autoQueued = false;
     const host = this.host;
     if (!host.ready()) return;
@@ -230,7 +245,12 @@ export class PortScan {
         this.byId.delete(h.id);
         host.touch();
       }
+      const noted = src.noted;
+      src.noted = true;
       for (const h of handles) {
+        // Never listed in this visit before, right after Add instrument: the visitor granted it just now.
+        const granted = added && noted && !src.seen.has(h);
+        src.seen.add(h);
         let rec = this.ports.get(h);
         if (rec === undefined) {
           rec = { handle: h, src, status: 'free', message: '', key: null, since: host.wall(host.clock.now()), tries: 0, busy: false, metered: null, hidden: false };
@@ -238,6 +258,7 @@ export class PortScan {
           this.byId.set(h.id, rec);
           host.touch();
         }
+        if (granted) rec.granted = true;
         if (this.isHidden(rec)) continue;
         if (key !== null && rec.key !== key && rec.key !== null) continue;
         if (!auto) rec.tries = 0;

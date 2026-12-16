@@ -289,7 +289,8 @@ export default function BenchTool() {
     const serial = (navigator as unknown as { serial: SerialLike }).serial;
     run(() =>
       serial.requestPort({ filters: REQUEST_FILTERS }).then(
-        () => client.connect(),
+        // `added`: a hidden or forgotten instrument on the port just granted comes back as new (C6, the owner after R4).
+        () => client.connect(undefined, { added: true }),
         (e: unknown) => {
           // Closing the browser's port list without a choice is not an error.
           if ((e as { name?: string } | null)?.name === 'NotFoundError') return undefined;
