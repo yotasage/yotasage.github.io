@@ -111,7 +111,7 @@ export async function runSelect(browser, base, bundle) {
     const at = row.text.lastIndexOf(value);
     const p = await locate(page, STATUS, at + 1);
     await page.mouse.dblclick(p.x, p.y);
-    const shown = await waitFor(page, () => page.$eval('[data-testid=serial-log-value]', (b) => !b.hidden), 2000);
+    const shown = await waitFor(page, () => page.$eval('[data-testid=serial-log-value]', (b) => !b.closest('[hidden]')), 2000);
     const bb = await page.$eval('[data-testid=serial-log-value]', (b) => {
       const r = b.getBoundingClientRect();
       return { x: r.left, y: r.top, w: r.width, h: r.height };
@@ -152,7 +152,7 @@ export async function runSelect(browser, base, bundle) {
         sc.appendChild(probe);
         const sel = getComputedStyle(probe).backgroundColor;
         probe.remove();
-        return { bg: cs.backgroundColor, sel, n: CSS.highlights?.get('serial-sel')?.size ?? 0 };
+        return { bg: cs.backgroundColor, sel, n: CSS.highlights?.get([...CSS.highlights.keys()].find((k) => k.endsWith('serial-sel')) ?? 'serial-sel')?.size ?? 0 };
       }));
       await shot(page, `select-1440-${th}`);
     }

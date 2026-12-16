@@ -20,7 +20,7 @@ const arr = (v: unknown, name: string): ArrayLike<number> => {
   throw new Error(`field ${name} unknown`);
 };
 const fig = (kind: string, width: number, height: number, frame: PyFigure['frame'], panels: PyPanel[], extra: PyExtras, unit = 'LSB'): PyFigure => ({
-  kind, width, height, tickSize: TICK_PX, labelSize: LABEL, frame, panels, notes: notesOf(extra.notes, panels, extra.unit ?? unit), legend: legendOf(panels, extra.legend, extra.noLegend),
+  kind, width, height, tickSize: TICK_PX, labelSize: LABEL, frame, panels, notes: notesOf(extra.notes, panels, extra.unit ?? unit, extra), legend: legendOf(panels, extra.legend, extra.noLegend),
 });
 
 // ---- Noise ----

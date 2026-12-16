@@ -302,6 +302,10 @@ export async function runDisplayUiSuite(
           const d = document.querySelector(sel).getContext('2d').getImageData(240, 160, 1, 1).data;
           return d[0] === 32 && d[1] === 32 && d[2] === 32;
         }, CANVAS, { timeout: 10000 });
+        // The Screenshot check's "Added to Plots" note stays in the hint for 2.5 s: wait until it has gone.
+        await page
+          .waitForFunction(() => !/Added to Plots/.test(document.querySelector('[data-testid="python-display-hint"]')?.textContent || ''), null, { timeout: 5000 })
+          .catch(() => {});
         const hint0 = (await page.getByTestId('python-display-hint').textContent()) || '';
         const b = await canvasBox(page);
         const at = (dx, dy) => [b.x + (dx * b.w) / b.dw, b.y + (dy * b.h) / b.dh];

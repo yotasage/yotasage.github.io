@@ -73,7 +73,8 @@
   border-radius: var(--ds-radius-pill, 999px);
   border: var(--ds-border-w, 1px) solid var(--ds-accent-border, rgba(37, 99, 235, 0.32));
   background: var(--ds-accent-soft, rgba(37, 99, 235, 0.12));
-  color: var(--ds-accent, #60a5fa);
+  /* The accent moved towards the ink, so the label keeps 4.5:1 on its tint (Light #0284c7 on #e1f0f8 was 3.5:1). */
+  color: color-mix(in srgb, var(--ds-accent, #60a5fa) 75%, var(--ds-ink, #0f172a));
   font-family: inherit;
   font-size: 0.79rem;
   font-weight: 600;

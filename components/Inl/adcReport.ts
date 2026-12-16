@@ -8,7 +8,8 @@
 import type { ReportSource } from '../../lib/inl/export/report';
 import type { TFunc } from '../../lib/ui/i18n';
 import { adcTiles, adcWords, modeShort, type AdcShown } from './adcView';
-import { adcChartWords, adcFigureBuild } from './adcFigure';
+import { adcFigureBuild } from './adcFigure';
+import { adcChartWords } from './export/inputs/adc';
 import { kindTraces, traceNames } from './plotLooks';
 import type { KindLook, PlotWords } from '../../lib/inl/plot/plotState';
 

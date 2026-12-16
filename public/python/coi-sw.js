@@ -6,6 +6,7 @@
 // - Serves only paths matching ALLOWED_PREFIXES; other paths pass through untouched.
 // - Enforces identical URL/hostname/CSP rules as lib/python/network.ts.
 // - Downgrades nested/non-window workers unconditionally to Off (connect-src 'self').
+// - Honours ?net= only for a top-level window: nested frames always get Off.
 
 const SW_VERSION = '1';
 const PKG_HOSTS = 'https://pypi.org https://files.pythonhosted.org';
@@ -122,8 +123,8 @@ async function resolveWorkerPolicy(event) {
   if (!event.clientId) return { mode: 'off', hosts: [] };
   try {
     const client = await self.clients.get(event.clientId);
-    if (!client || client.type !== 'window') {
-      // Missing client or nested worker request -> ALWAYS Off.
+    if (!client || client.type !== 'window' || client.frameType !== 'top-level') {
+      // Missing client, nested worker request or nested frame (iframe, frame) -> ALWAYS Off.
       return { mode: 'off', hosts: [] };
     }
     const clientUrl = new URL(client.url);
@@ -182,7 +183,9 @@ async function handleSameOriginFetch(event, req, url) {
     req.destination === 'worker' || req.destination === 'sharedworker';
 
   if (isNav && url.pathname.startsWith('/python/')) {
-    const policy = parseNetworkMode(req.url);
+    // Only a top-level document navigation may carry a network mode; an iframe always gets Off.
+    const policy =
+      req.destination === 'document' ? parseNetworkMode(req.url) : { mode: 'off', hosts: [] };
     headers.set('Cross-Origin-Opener-Policy', 'same-origin');
     headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
     headers.set('Content-Security-Policy', buildPageCsp(policy));

@@ -7,7 +7,7 @@
  * the verdict row's fails), and the Δ to a reference source's rows. Loaded with the strip (D46); its words are
  * lib/ui/i18n/inlHeadView.ts, registered by lib/ui/i18nRegister/inlHeadView.ts.
  */
-import type { Limits } from '../noise';
+import type { Limits } from '../limits';
 import { adcRows, dacRows, type RailTile } from '../../../components/Inl/railRows';
 import { signed } from '../../../components/Inl/format';
 import { FIGS, limitText, unitsOf, type FigId, type HeadDoc, type HeadTile, type HeadUnit, type HeadWords, type SourceKind } from './config';

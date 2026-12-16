@@ -6,9 +6,10 @@
  */
 import { mapValueToPx } from '../layoutMap';
 import { deviceWidth, snapLine } from '../render/ctx';
-import type { SceneAxis, SceneFigure, SceneSubplot } from './figure';
+import { type SceneAxis, type SceneFigure, type SceneSubplot, fontCss } from './figure';
 import { hoveredItems, legendItems, subplotContent } from './displayPlot';
 import { spectrogramBarItems } from './displaySpec';
+import { captionItems, captionWidth } from './caption';
 import { overlayItems } from './displayOverlay';
 import { type DLStroke, type DisplayItem, type DisplayList, PointList, textItem } from './list';
 
@@ -152,8 +153,101 @@ function yAxisItems(fig: SceneFigure, s: SceneSubplot, ax: SceneAxis, edge: numb
   if (ax.showLabel && ax.label) {
     // N5: lanes side by side (the eye's) have their label left of their own box.
     const cx = right ? fig.width - 16 : s.x - fig.layout.marginLeft + 18;
-    out.push(textItem(ax.label, cx, s.y + s.height / 2, fig.fonts.label, ax.color ?? fig.theme.fg, 'center', 'middle', { rotate: right ? Math.PI / 2 : -Math.PI / 2 }));
+    const f = fig.fonts.label;
+    const cy = s.y + s.height / 2;
+    // E50 (FFT E1c-2): the room a label has, centred on its lane: to halfway into the gap to the next lane above and
+    // below with a label on this side (2 units short of the page's edge past the last), so every label that was
+    // drawn whole stays one line.
+    // A label within that by `labelBound` fits unmeasured, as it always did (no measure: the canvas records none).
+    let top = 2;
+    let bottom = fig.height - 2;
+    for (const p of fig.subplots) {
+      if (p === s || p.x >= s.x + s.width || p.x + p.width <= s.x) continue;
+      if (!(right ? p.yRight?.showLabel && p.yRight.label : p.kind === 'fft' || (p.kind === 'analog' && p.yLeft?.showLabel && p.yLeft.label))) continue;
+      if (p.y + p.height <= s.y) top = Math.max(top, (p.y + p.height + s.y) / 2);
+      else if (p.y >= s.y + s.height) bottom = Math.min(bottom, (s.y + s.height + p.y) / 2);
+    }
+    const room = 2 * Math.min(cy - top, bottom - cy);
+    const lines = labelBound(ax.label, Math.max(f.size, fig.textFloor ?? 0)) <= room ? [ax.label] : yLabelLines(ax.label, s.height, (t) => fig.measure(t, fontCss(f)), room);
+    const rotate = right ? Math.PI / 2 : -Math.PI / 2;
+    const color = ax.color ?? fig.theme.fg;
+    if (lines.length === 1) out.push(textItem(ax.label, cx, cy, f, color, 'center', 'middle', { rotate }));
+    else {
+      // E50: a label longer than its room is two rotated lines at the same font, side by side: the first
+      // where the one line is drawn (its glyphs' tops face out), the second a line pitch inwards, both moved out as
+      // far as the page allows when the second would meet the widest tick label.
+      const size = Math.max(f.size, fig.textFloor ?? 0);
+      const pitch = Math.round(size * 1.2);
+      const half = size * 0.6;
+      const tickW = ax.showTicks ? Math.max(0, ...d.ticks.map((tk) => fig.measure(tk.label, fontCss(fig.fonts.tick)))) : 0;
+      const inner = ax.showTicks ? 8 + tickW + 2 : 4;
+      const avail = right ? fig.width - 16 - (s.x + s.width + inner) : s.x - inner - cx;
+      const outward = right ? 16 : cx - (s.x - fig.layout.marginLeft);
+      const o = Math.max(Math.min(0, avail - pitch - half), -(outward - half - 1));
+      const sgn = right ? -1 : 1;
+      const maxWidth = Math.max(s.height, room);
+      lines.forEach((text, i) => out.push(textItem(text, cx + sgn * (o + i * pitch), cy, f, color, 'center', 'middle', { rotate, maxWidth })));
+    }
   }
+}
+
+/**
+ * E50 (FFT E1c-2): `text`'s width at `size` as no face of the figures sets it wider: caption.ts's widths (at or above
+ * DejaVu Sans, which are above Inter, Helvetica, STIX Two and Times at the labels' weight) but at least the monospace
+ * 0.6 em, and 1 em for CJK and wider scripts.
+ */
+function labelBound(text: string, size: number): number {
+  let em = 0;
+  for (const ch of text) em += ch >= '⺀' ? 1 : Math.max(0.6, captionWidth(ch, 1));
+  return em * size;
+}
+
+/**
+ * E50 (FFT E1c-2): an axis label's lines in a lane `room` long with `most` units around its middle: the label whole
+ * when it fits `most`, else two lines broken at the space (outside braces) that makes the longer of them shortest
+ * with both fitting the lane, else both fitting `most`, else the longest first line that fits `most` and the rest,
+ * ending in "…" only when it is still too long.
+ */
+export function yLabelLines(label: string, room: number, measure: (t: string) => number, most = room): string[] {
+  if (measure(label) <= Math.max(room, most)) return [label];
+  const cuts: number[] = [];
+  let depth = 0;
+  for (let i = 0; i < label.length; i++) {
+    const c = label[i];
+    if (c === '{') depth++;
+    else if (c === '}') depth = Math.max(0, depth - 1);
+    else if (c === ' ' && depth === 0) cuts.push(i);
+  }
+  if (cuts.length === 0) return [label];
+  const pairs: { a: string; b: string; wa: number; wb: number; i: number }[] = [];
+  for (const i of cuts) {
+    const a = label.slice(0, i).trimEnd();
+    const b = label.slice(i + 1).trimStart();
+    if (a && b) pairs.push({ a, b, wa: measure(a), wb: measure(b), i });
+  }
+  const top = Math.max(room, most);
+  for (const r of room < top ? [room, top] : [room]) {
+    let best: string[] | null = null;
+    let bestW = Infinity;
+    for (const p of pairs) {
+      const w = Math.max(p.wa, p.wb);
+      if (w <= r && w < bestW) {
+        bestW = w;
+        best = [p.a, p.b];
+      }
+    }
+    if (best) return best;
+  }
+  let at = cuts[0];
+  for (const p of pairs) if (p.wa <= top) at = p.i;
+  const a = label.slice(0, at).trimEnd();
+  const rest = [...label.slice(at + 1).trimStart()];
+  let b = rest.join('');
+  while (rest.length > 1 && measure(b) > top) {
+    rest.pop();
+    b = `${rest.join('').trimEnd()}…`;
+  }
+  return [a, b];
 }
 
 function xAxisItems(fig: SceneFigure, s: SceneSubplot, last: boolean, sy1: number, sn: Snaps, out: DisplayItem[]): void {
@@ -180,7 +274,7 @@ function xAxisItems(fig: SceneFigure, s: SceneSubplot, last: boolean, sy1: numbe
     for (const l of labels) out.push(l);
   }
   if (ax.showLabel && ax.label) {
-    const labelY = last || (s.xOwn && s.y + s.height + fig.layout.marginBottom >= fig.height - 1) ? fig.height - 8 : s.y + s.height + 32;
+    const labelY = last || (s.xOwn && s.y + s.height + fig.layout.marginBottom >= fig.height - 1) ? fig.height - 8 - (fig.layout.caption?.room ?? 0) : s.y + s.height + 32;
     const f = fig.fonts.label;
     const item = textItem(ax.label, s.x + s.width / 2, labelY, f, fig.theme.fg, 'center', 'bottom');
     // Rich runs are placed by their middle (the canvas renderer's rule since the engine).
@@ -243,6 +337,7 @@ export function toDisplayList(fig: SceneFigure, opts: DisplayListOptions = {}): 
   legendItems(fig, out);
   hoveredItems(fig, out);
   if (opts.overlay) overlayItems(fig, out);
+  captionItems(fig, out);
   if (fig.textFloor !== undefined) raiseText(out, fig.textFloor);
   return { width, height, items: out };
 }

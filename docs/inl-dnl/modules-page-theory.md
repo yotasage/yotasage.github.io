@@ -20,3 +20,74 @@ the route, the theory and the Theory tab (P3, D49; the Theory panel of D33 befor
 
 - [TheoryTab.tsx](../../components/Inl/TheoryTab.tsx) (P3, D49): the Theory tab's frame, in the main chunk: rendered only while the tab shows, a `div` (`inl-theory-view`, `id=inl-ws-panel-theory`, `role=tabpanel` labelled by the Theory tab, `data-theory-body`, `data-topic`) over the analyser's place, holding the page's `main` (labelled by the title) while it shows; the head ("← Back to the analyser" `inl-theory-back`, a button calling `back()`; the title `h2#inl-theory-title`, `tabIndex=-1`) and Theory.tsx as the part `theory` (`part('theory', …, false)`: not fetched on idle, so KaTeX loads only when the tab opens), `PartLoading` until it is there. Opened at the top from a link, a hash or a session, the view goes to its top and the title takes the focus; at a topic the title holds it until Theory.tsx moves it to the topic.
 - [useTheoryTab.ts](../../components/Inl/useTheoryTab.ts) (P3, D49; from useTheoryPanel.ts): `useTheoryTab()` → `{ ws, at {topic, seq, focus}, select, show, restore, back }`; module flags `theoryShown()` (read by InlTool's keys, paste and view keys, plotNotes.ts' keys, HeadlineStrip.tsx's meter Escape) and `sessionWorkspace()` (exportRun.ts' session file); `theoryHash` (`#theory`, `#inl-theory` → the top, `#inl-theory-<topic>` → the topic, else undefined), `sessionTopic`. The tabs (`select`) replace the hash (`#theory` or none) and keep the focus on the tab; a click on any `a[href^="#inl-theory"]` or `#theory` opens at its topic with one `pushState` entry (`history.state.inlTheory`) and remembers the link; inside the view a contents link replaces the hash. Returns: Escape (window keydown, not in a field or a dialog), `back()` and the Analyser tab go through `history.back()` when the pushed entry is current, so the browser's Back, which `popstate`/`hashchange` turn into a return, is one path; the focus then goes to the link (else the Analyser tab; after the tabs alone it stays on the tab) once the analyser's `inert` is gone. Next.js' router is told through `window.next.router.beforePopState` to leave these pops alone (else it routes to the page again and later replaces the entry); `next/router` is not imported (B-JS). The hash on load and on `hashchange`/`popstate` opens the tab (a reload keeps it); an entry pushed before a reload is not gone back through.
+  E5a (D80): three workspaces (`analyser`, `theory`, `export`): `ex` `{ seq, focus }` and `showExport()` (a session), `exportShown()` and `analyserOff()` (InlTool.tsx' keys, paste and view keys, plotNotes.ts, HeadlineStrip.tsx now read it), `sessionWorkspace()` gives `{ workspace: 'export' }` on the tab (session.ts `workspace: 'export'`, useInlMemory.ts' `onExport`); `#export` opens the tab on load, `hashchange` and `popstate` (replaced, never pushed); Ctrl+E opens it from anywhere but a dialog (the title focused); the Export tab has no Escape or Back (the Analyser tab returns, the focus left on the tab); from the theory the link's pushed entry is left with its hash replaced.
+
+## The theory's figures (phase 9, T2 on; D66–D72)
+
+- Theory.tsx (T2, D70): `BLOCKS` takes `{ fig: id }` blocks (topic 1: `anatomy` and `lines` after p3's equations, `sum`
+  after p4's, `offsetGain` after p5; T3: `visits` after pooling.p1, `carry` after bits.p2's equation, `allan` after
+  allan.p2's, `ramp` after adc.p2's two; T4: `nonMono` after lines.p6, `runTerm` after pooling.p4, `topBit` after
+  runs.p4, `weights` after bits.p1's equation, `sine` after adc.p3's, `stepped` after adc.p6), each drawn through
+  `LazyFig` (T4; Kit's `TimedFig` until T3); `FIG_NO` numbers the placed figures (those in `figViews.ts` `FIG_DRAWN`) in reading order by
+  lib/inl/theory/figures.ts `figNumbers`; `withFigs` turns `{fig:<id>}` in a paragraph's words into a link "Figure n" /
+  "Figur n" (`a[data-fig-ref]`, `.figRef`, `href=#inl-fig-<id>`); the in-page link handler opens a folded topic
+  (`details.open`, its toggle keeps `closed` in step), then scrolls the view to the figure and focuses it. T4: a link to
+  a figure calls `requestFig` first (its chunk loads at once), and `holdPlace(el, body)` keeps the target where it landed
+  for 1.5 s while the column changes size (a ResizeObserver on `inl-theory-column`; stopped by wheel, touch, key or
+  pointer).
+- [theoryFig/Kit.tsx](../../components/Inl/theoryFig/Kit.tsx) (T2, D67, D68): draws a `FigData` as inline SVG. `Fig`
+  (T4: a fragment of the panels' wrapping row, `controls` and `Caption`; the `<figure>` is LazyFig's), `Caption`
+  (`<figcaption>` "Figure n. " + the `cap` words, also the placeholder's), `Panel` (title from `panel.key` above an SVG
+  `viewBox 0 0 340 220`, `role=img`, `aria-label` the `alt`/`altA`/`altB` words; `altKey`), `Panels`, `StaticFig`,
+  `Axes` (frame, horizontal grid unless the plot has a zero line, X tick marks, tick labels by `tickText` 10 units
+  mono, rotated Y and centred X axis words, the zero line), `Mark` (path or circle, class by role, `data-role`, colour
+  `--k` from `c` → `var(--fig-c<c>)` or a tone → accent, bad, ink-3, ink), `Label` (`<text data-label=<key>
+  data-v="name=value …">`, always ink or ink-2 so it reads 4.5:1), `ItemView`, `Stairs`, `Bars`, `Brace`, `Arrow`,
+  `useFigWords(fig)` → `{ loc, t, w(key, vals), v(key, vals) }`, `usePaletteVars()` (`DEFAULT_PALETTES[theme]` in the
+  analyser's log order, slots 4, 5, 2, 6, 0, 1, 3, 7, by `useDsTheme`). T3: `FigStart` and `FigEnd` around a view (T4:
+  rendered by LazyFig); the first time, `FigEnd` writes the User Timing measure `inl-fig:<id>` (the render of the view's
+  subtree with its data, React rendering depth first), which area `theoryfig` checks (D72: under 30 ms).
+- [theoryFig/LazyFig.tsx](../../components/Inl/theoryFig/LazyFig.tsx) (T4, D72): `LazyFig({ id, no })` renders the
+  `<figure id="inl-fig-<id>" data-no tabIndex=-1>` (the palette as `--fig-c0…7`; `data-fig` once drawn, `data-fig-wait`
+  and `aria-busy` before), the same element for the placeholder and the figure. An IntersectionObserver on
+  `[data-theory-body]` with `rootMargin: 100% 0px` (a screen ahead, above and below; a folded topic's figures have no
+  box until it opens) calls `requestFig(id)`: the figure is wanted and its group's chunk (`FIG_GROUPS[mod]`) loads
+  once, marked `inl-fig-load:<mod>` (User Timing, how area `theoryfig` tells the part `theory` from the figures'
+  chunks); a figure is drawn when wanted and its view is there, so a group's other figures wait for their own turn. A
+  module store (`views`, `wanted`, `groups` loading/failed, `useSyncExternalStore`). `Placeholder`: per panel the title
+  and an empty SVG of the view box, a slider's controls as first drawn (`inert`, `aria-hidden`, disabled range), the
+  caption, all from lib/inl/theory/figHeads.ts; "Drawing figure …" (`.ghostWait`, after 150 ms) or the failure
+  (`.ghostFailed`, `role=alert`; the next request tries again) over the panels.
+- [theoryFig/FigLines.tsx](../../components/Inl/theoryFig/FigLines.tsx) (T2; T4: `FigNonMono`; T5: `FigDacAdc`): `FigAnatomy`, `FigLinesPair`, `FigSum`
+  (D71: its own `useState` of the slider step, `sumFig(i / 20)`; a labelled `<input type=range>` `inl-fig-sum-slider`
+  with `aria-valuetext` "{delta} LSB"; `<output aria-live=polite>` `inl-fig-sum-readout` with the readout and
+  "Monotonic" / "Not monotonic at code n" in --pl-bad); `FigOffsetGain` (T3, static).
+- [theoryFig/FigPool.tsx](../../components/Inl/theoryFig/FigPool.tsx) (T3): `FigVisits` (static, `visitsFig`); T4:
+  `FigRunTerm`, `FigTopBit`; T5: `FigBlocks`, `FigNormalise`. [FigBits.tsx](../../components/Inl/theoryFig/FigBits.tsx) (T3): `FigCarry`; T4: `FigWeights`.
+  [FigNoise.tsx](../../components/Inl/theoryFig/FigNoise.tsx) (T3): `FigAllan` (both panels with `xGrid`, log X); T5:
+  `FigResolution` (static).
+- [theoryFig/FigFullScale.tsx](../../components/Inl/theoryFig/FigFullScale.tsx) (T5): `FigBit0`, `FigLsbDef` (static), the
+  lazy group `fullscaleFig` of their own (topic 7).
+- [theoryFig/FigAdc.tsx](../../components/Inl/theoryFig/FigAdc.tsx) (T3, D71): `FigRamp`, the samples slider
+  (`inl-fig-ramp-slider`, 0…6 over `RAMP_SAMPLES`, `aria-valuetext` "{n} samples") and `<output aria-live=polite
+  aria-busy>` `inl-fig-ramp-readout` (measured max |DNL| at its code, the true one, the largest DNL error, β₉₉). State
+  `want` (the slider) and `shown` (the figure): a position cached in adcFig.ts (`rampReady`) is shown at once, another
+  counted in slices (T6: one frame, then `rampCount(want, 12 ms)` per task, the share shown at most every 100 ms through a MessageChannel until done, so
+  frames paint between them), while `[data-label=busy]` "Counting {n} samples … {pct}%" (and ", about {left} s left"
+  past a second, from the rate so far; words `busy`, `busyLeft`) fades in after 150 ms over the stale readout (CSS
+  `.wait`, `.stale`; opacity only). T4: `FigSine`, `FigStepped`.
+- [theoryFig/figViews.ts](../../components/Inl/theoryFig/figViews.ts) (T2; T4 lazy): `FIG_DRAWN` (the ids with a view)
+  and `FIG_GROUPS`, per `FigModule` an `import()` of its Fig*.tsx (with `@ts-expect-error` TS2835) giving its views by
+  id: linesFig → FigLines, poolFig → FigPool, bitsFig → FigBits, noiseFig → FigNoise, adcFig → FigAdc, fullscaleFig → FigFullScale (T5). T5: all twenty figures drawn. Each group is its own chunk with its data module and the engine it reaches.
+- [styles/InlTheoryFig.module.css](../../styles/InlTheoryFig.module.css) (T2): `.fig`, `.panels` (wrap, centred,
+  12 px gap), `.panel` (flex 1 1 300 px, at most 400 px), `.panelTitle`, `.svg` (--pl-canvas, --pl-line border),
+  `.cap`, `.no`, the axes' `.frame .grid .tickMark .tick .axisLabel`, one class per role, `.muted`, and the controls
+  (`.controls .control .value .readout .good .bad`, T3 `.wait .stale` with `figWaitIn`/`figWaitOut`), T4 the
+  placeholder's `.ghostPanels .ghostWait .ghostFailed`; `--pl-*` only.
+- Words: [lib/ui/i18n/inlTheoryFig.ts](../../lib/ui/i18n/inlTheoryFig.ts) (EN and NB: `inl.th.fig.no`, `.ref`, and per
+  figure `cap`, `alt`/`altA`/`altB` and the data's keys; sum adds `value`, ramp `value`, `busy`, `wide2`; 21 kB after
+  T3), registered with the theory's words by
+  lib/ui/i18nRegister/inlTheory.ts and listed in lib/ui/translations.ts. T4: part 2,
+  [inlTheoryFig2.ts](../../lib/ui/i18n/inlTheoryFig2.ts) (`inl.th.fig.drawing`, `.failed`, and nonMono, runTerm, topBit,
+  weights, sine, stepped; T5: dacAdc, blocks, normalise, resolution, bit0, lsbDef; 29 kB after T5), registered and listed the same way. `lib/inl/theory/words.test.ts`: placeholders name registered figures, the same in EN and NB, and every word a
+  drawn figure uses is there with the same `{name}`s.

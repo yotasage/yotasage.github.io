@@ -7,7 +7,7 @@
  * `no-data`.
  */
 
-import { overviewLane } from '../overview';
+import { overviewLane } from '../overviewLane';
 import type { PairResult } from '../pairTypes';
 import { pairSweepViews, parsePairLaneId, type PairLaneKind } from '../pairSweep';
 import type { Log, LogClock, LogView } from '../types';

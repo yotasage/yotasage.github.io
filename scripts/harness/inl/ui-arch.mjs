@@ -8,7 +8,7 @@
 // Averaging export SVG. 390×844 has no sideways overflow. Called by ui.mjs with its helpers.
 import { sourceId, tab, waitBox } from './ui-compare.mjs';
 import { chartShow, offered } from './ui-strip.mjs';
-import { figureOk, grab, tiles } from './ui-exports.mjs';
+import { figureOk, grabFigure, tiles } from './ui-exports.mjs';
 
 /** V1c (D32): what stands out is in the Results rail, under the shown source's rows; "All (n)" unfolds the rest. */
 async function railHints(page) {
@@ -27,7 +27,7 @@ const hint = (page, name, key) =>
   }, { name, key });
 
 async function svgOf(h, page, label, kind) {
-  const d = await grab(page, '[data-testid=inl-chart-export-svg]', '[data-testid=inl-chart-export]');
+  const d = await grabFigure(page, 'inl-chart-export', 'svg');
   const r = await figureOk(page, 'svg', d);
   h.ok(r.ok, `${label}: the ${kind} chart exports SVG`, `${d.name}: ${r.what}`);
 }

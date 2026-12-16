@@ -2,10 +2,11 @@
 // plotNotes.ts). On the example's INL and DNL and on the Sweep: the tools Text (T), Arrow (A) and Marker (M) place each
 // kind (the marker is off on the Sweep, with its reason in the title), the inline editor writes and edits the text, a
 // drag moves a note, Delete deletes it, the popover sets colour and size, and each action is one undo entry. The notes
-// are found in the SVG and PDF exports (text in the SVG, pdf.js text in the PDF), in the report's HTML and in a saved
+// are carried by the Export tab's figure each chart button opens (E6: `data-sel-notes`; the tab draws them from E5b, its SVG checked in E6m), drawn in the report's HTML and kept in a saved
 // session file that brings them back in a fresh browser; a marker follows its code when the line kind changes the INL.
 // The box carries `data-notes` (boxes, notes, orphans, selection as JSON). Saves v5b-inl-notes.png and v5b-sweep-notes.png.
-import { grab, text } from './ui-exports.mjs';
+import { writeFileSync } from 'node:fs';
+import { chartToTab, grab, grabData, saveSelected, text, toAnalyser } from './ui-exports.mjs';
 import { chartTab } from './ui-strip.mjs';
 import { openSection, pickChoice } from './ui-insp.mjs';
 
@@ -81,14 +82,13 @@ async function example(h, page) {
   await idle(page);
 }
 
-async function pdfText(bytes) {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), disableFontFace: true, useSystemFonts: false, verbosity: 0, isEvalSupported: false });
-  const doc = await task.promise;
-  let out = '';
-  for (let i = 1; i <= doc.numPages; i++) out += ' ' + (await (await doc.getPage(i)).getTextContent()).items.map((it) => it.str).join('');
-  await task.destroy();
-  return out;
+/** E6: the chart's button opens the Export tab on its figure (Replace pressed when one is there); with `svg`, the
+ *  figure saved as SVG (E6m: its text); back to the Analyser. */
+async function tabFigure(page, button, svg = false) {
+  const f = await chartToTab(page, button);
+  const file = svg ? text(await saveSelected(page, 'svg')) : '';
+  await toAnalyser(page);
+  return { ...f, svg: file };
 }
 
 /**
@@ -268,10 +268,11 @@ export async function areaAnnotate(browser, base, flags, h) {
   // INL: each kind, then the exports.
   await chartTab(page, 'inl');
   const inl = await placeEach(h, page, CHART, 'INL', true);
-  const svg = text(await grab(page, '[data-testid=inl-chart-export-svg]', '[data-testid=inl-chart-export]'));
-  ok(svg.includes('INL edited') && svg.includes('INL arrow') && /code \d+:/.test(svg) && /#ff00ff/i.test(svg), 'INL: the SVG export draws the text box (its colour), the arrow\'s label and the marker\'s label');
-  const pdf = await pdfText((await grab(page, '[data-testid=inl-chart-export-pdf]', '[data-testid=inl-chart-export]')).bytes);
-  ok(pdf.includes('INL edited') && pdf.includes('INL arrow') && /code \d+:/.test(pdf), 'INL: the PDF export has the notes as text (pdf.js)', pdf.slice(0, 120));
+  // E6: the Export tab's figures carry the notes; E6m: its SVG draws them (as the preview, E5b), the report too (below).
+  const fi = await tabFigure(page, 'inl-chart-export', true);
+  ok(fi.kind === 'inl' && fi.notes >= 3, 'INL: the chart button opens the Export tab on an INL figure carrying its three notes (text box, arrow, marker)', `${fi.kind}, ${fi.notes} notes`);
+  ok(fi.svg.includes('INL edited') && fi.svg.includes('INL arrow') && /code \d+:/.test(fi.svg) && /#ff00ff/i.test(fi.svg), "INL: the Export tab's SVG of that figure draws the text box (its colour), the arrow's label and the marker's label", `${fi.svg.length} chars; edited ${fi.svg.includes('INL edited')}, arrow ${fi.svg.includes('INL arrow')}, marker ${/code \d+:/.test(fi.svg)}, colour ${/#ff00ff/i.test(fi.svg)}`);
+  writeFileSync(join(OUT, 'annotate-xt-inl.svg'), fi.svg);
 
   // The marker follows its code when the line kind changes the INL.
   const m0 = inl && ofKind(inl.N, 'marker')[0];
@@ -301,24 +302,23 @@ export async function areaAnnotate(browser, base, flags, h) {
   // DNL.
   await chartTab(page, 'dnl');
   await placeEach(h, page, CHART, 'DNL', true);
-  const dsvg = text(await grab(page, '[data-testid=inl-chart-export-svg]', '[data-testid=inl-chart-export]'));
-  ok(dsvg.includes('DNL edited') && dsvg.includes('DNL arrow') && /code \d+:/.test(dsvg), 'DNL: the SVG export draws the notes');
+  const fd = await tabFigure(page, 'inl-chart-export');
+  ok(fd.kind === 'dnl' && fd.notes >= 3, 'DNL: the chart button opens the Export tab on a DNL figure carrying its notes', `${fd.kind}, ${fd.notes} notes`);
 
   // The report: the INL and DNL charts carry their notes.
-  const html = text(await grab(page, '[data-testid=inl-exp-report-html]'));
+  const html = text(await grabData(page, 'report-html'));
   ok(html.includes('INL edited') && html.includes('DNL edited') && html.includes('INL arrow'), 'report HTML: the INL and DNL charts show their notes');
 
   // Sweep: text and arrow, the marker off.
   await chartTab(page, 'sweep');
   await page.waitForTimeout(600);
   await placeEach(h, page, SWEEP, 'Sweep', false);
-  const ssvg = text(await grab(page, '[data-testid=inl-exp-fig-overview-svg]'));
-  const spdf = await pdfText((await grab(page, '[data-testid=inl-exp-fig-overview-pdf]')).bytes);
-  ok(ssvg.includes('Sweep edited') && ssvg.includes('Sweep arrow') && spdf.includes('Sweep edited'), 'Sweep: the SVG and PDF exports draw its notes');
+  const fs = await tabFigure(page, 'inl-sweep-export');
+  ok(fs.kind === 'sweep' && fs.notes >= 2, 'Sweep: its button opens the Export tab on the Sweep figure carrying its notes (text, arrow)', `${fs.kind}, ${fs.notes} notes`);
   await page.screenshot({ path: join(OUT, 'v5b-sweep-notes.png') });
 
   // The session file holds the notes per chart key, and brings them back in a fresh browser.
-  const ses = await grab(page, '[data-testid=inl-exp-session-save]');
+  const ses = await grab(page, '[data-testid=inl-menu-session-save]');
   const json = JSON.parse(text(ses));
   const nk = json.plots?.notes ?? {};
   const kinds = (pre) => Object.entries(nk).filter(([k]) => k.startsWith(pre)).flatMap(([, l]) => l.map((n) => n.kind)).sort().join(',');

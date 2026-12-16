@@ -141,6 +141,15 @@ export async function waitFor(page, cond, ms = 5000, every = 50) {
   }
 }
 
+/** V0 (R23): shows the right sidebar with the toolbar's toggle when it is hidden and has a tab to show (the Inspector
+ * head's hide button and the closed rail's show button are gone). Returns whether the sidebar shows. */
+export async function showRight(page) {
+  const sel = '[data-testid=serial-toggle-right]';
+  if (!(await page.locator(sel).count())) return false;
+  if ((await page.getAttribute(sel, 'aria-pressed')) !== 'true' && (await page.isEnabled(sel))) await page.click(sel);
+  return (await page.getAttribute(sel, 'aria-pressed')) === 'true';
+}
+
 /** The mirror's counts of a source (null before it exists). */
 export function mirrorOf(page, id) {
   return page.evaluate((i) => {

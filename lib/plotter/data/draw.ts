@@ -7,7 +7,9 @@
  *
  * The drawing series (F8) is written into a reusable `SeriesBuffer` of Float64Arrays: the samples themselves when the
  * window holds at most two per column, otherwise per pixel column its min and max at the column's centre (about two
- * points per column), ordered so the line travels least, plus the neighbour sample outside each edge.
+ * points per column), ordered so the line travels least, plus the neighbour sample outside each edge. On a log X
+ * axis (`DrawWindow.logX`, U2a-1 of the FFT plan) the columns are equal in log10 X instead, so every decade gets its
+ * share of the pixels; a column there with at most two samples keeps them at their own X.
  */
 import { mapMinMax, minPositive, rangeMinMax, type MinMax, type Pyramid } from './pyramid';
 import { axisLength, axisRange, axisSorted, lowerBound, timeAt, upperBound, type TimeAxis, type Values } from './timeAxis';
@@ -178,14 +180,44 @@ export function columnEdge(xMin: number, xMax: number, columns: number, c: numbe
   return xMin + c * ((xMax - xMin) / columns);
 }
 
+/** The ratio of one log column to the next over [xMin, xMax] (0 < xMin < xMax): `(xMax / xMin)^(1 / columns)`. */
+export function logColumnRatio(xMin: number, xMax: number, columns: number): number {
+  return Math.pow(xMax / xMin, 1 / columns);
+}
+
+/** Left edge of column `c` of `columns` equal in log10 X over [xMin, xMax] (0 < xMin < xMax): `xMin · ratio^c`. */
+export function columnEdgeLog(xMin: number, xMax: number, columns: number, c: number): number {
+  return c <= 0 ? xMin : c >= columns ? xMax : xMin * Math.pow(xMax / xMin, c / columns);
+}
+
+/** Whether a window draws log columns: asked for, and a positive, finite, non-empty X range. */
+export function usesLogColumns(xMin: number, xMax: number, logX: boolean | undefined): boolean {
+  return !!logX && xMin > 0 && xMax > xMin && xMax < Infinity;
+}
+
 /**
  * Sample index ranges of the columns into `starts` (length ≥ columns + 1): column c holds the samples with
  * `edge(c) ≤ x' < edge(c + 1)`, the last one `edge(columns − 1) ≤ x' ≤ xMax`; column c is `[starts[c], starts[c+1])`.
- * Sorted axes only.
+ * Sorted axes only. With `logX` (and 0 < xMin < xMax) the edges are `columnEdgeLog`'s.
  */
-export function columnStarts(axis: TimeAxis, xOffset: number, xMin: number, xMax: number, columns: number, starts: Int32Array): void {
+export function columnStarts(
+  axis: TimeAxis,
+  xOffset: number,
+  xMin: number,
+  xMax: number,
+  columns: number,
+  starts: Int32Array,
+  logX = false
+): void {
   const end = shiftedBound(axis, xMax, xOffset, true);
   starts[columns] = end;
+  if (usesLogColumns(xMin, xMax, logX)) {
+    for (let c = 0; c < columns; c++) {
+      const s = shiftedBound(axis, columnEdgeLog(xMin, xMax, columns, c), xOffset, false);
+      starts[c] = s < end ? s : end;
+    }
+    return;
+  }
   for (let c = 0; c < columns; c++) {
     const s = shiftedBound(axis, columnEdge(xMin, xMax, columns, c), xOffset, false);
     starts[c] = s < end ? s : end;
@@ -234,7 +266,8 @@ export class SeriesBuffer {
  * without finite values; with `positiveOnly` the min is the smallest positive value and the column is NaN when its
  * max is not positive). Sorted axes; `buf.starts` holds the columns' sample ranges afterwards. `positiveOnly` is cheap
  * for gain > 0 with offset 0 (the stored smallest positive values); otherwise a column whose values cross 0 after the
- * map is opened down to its samples (about 1.4 ns per sample in Node).
+ * map is opened down to its samples (about 1.4 ns per sample in Node). `logX`: columns equal in log10 X
+ * (`columnStarts`).
  */
 export function columnMinMax(
   p: Pyramid,
@@ -245,11 +278,12 @@ export function columnMinMax(
   xMax: number,
   columns: number,
   buf: SeriesBuffer,
-  positiveOnly = false
+  positiveOnly = false,
+  logX = false
 ): void {
   buf.ensureColumns(columns);
   const { starts, colMin, colMax } = buf;
-  columnStarts(axis, t.xOffset, xMin, xMax, columns, starts);
+  columnStarts(axis, t.xOffset, xMin, xMax, columns, starts, logX);
   const { gain, offset } = t;
   const levels = p.levels;
   const built = Math.min(p.built, values.length);
@@ -325,6 +359,12 @@ export interface DrawWindow {
   xMax: number;
   /** Pixel columns (device pixels) across [xMin, xMax]. */
   columns: number;
+  /**
+   * A log X axis: the columns are equal in log10 X (each column's index range by binary search, its min and max from
+   * the pyramid, at the column's geometric centre), and a column with at most two samples keeps them at their own X.
+   * Ignored unless 0 < xMin < xMax.
+   */
+  logX?: boolean;
 }
 
 /**
@@ -334,6 +374,7 @@ export interface DrawWindow {
  * centre, ordered to continue from the column's first sample to its last, then the neighbour after). The points are
  * those of a materialised copy, non-positive ones included: on a log axis the renderer clamps them as it does today
  * (a column's smallest positive value can cost a scan when an offset moves the data across 0, so drawing never asks).
+ * With `w.logX` the columns are equal in log10 X (`DrawWindow.logX`); peaks are kept either way.
  */
 export function drawSeries(p: Pyramid, values: Values, axis: TimeAxis, t: Transform, w: DrawWindow, buf: SeriesBuffer): 'raw' | 'columns' {
   buf.length = 0;
@@ -354,7 +395,8 @@ export function drawSeries(p: Pyramid, values: Values, axis: TimeAxis, t: Transf
     for (let i = from; i < to; i++) pushRaw(buf, values, axis, t, i);
     return 'raw';
   }
-  columnMinMax(p, values, axis, t, w.xMin, w.xMax, columns, buf);
+  const logX = usesLogColumns(w.xMin, w.xMax, w.logX);
+  columnMinMax(p, values, axis, t, w.xMin, w.xMax, columns, buf, false, logX);
   buf.ensure(2 * columns + 2);
   const { starts, colMin, colMax, xs, ys } = buf;
   let k = 0;
@@ -365,8 +407,9 @@ export function drawSeries(p: Pyramid, values: Values, axis: TimeAxis, t: Transf
       ys[k++] = r * gain + offset;
     }
   }
+  if (logX) k = logColumns(values, axis, t, w.xMin, w.xMax, columns, buf, k);
   const width = (w.xMax - w.xMin) / columns;
-  for (let c = 0; c < columns; c++) {
+  for (let c = 0; c < columns && !logX; c++) {
     const lo = colMin[c];
     const hi = colMax[c];
     if (!(lo === lo)) continue;
@@ -394,6 +437,44 @@ export function drawSeries(p: Pyramid, values: Values, axis: TimeAxis, t: Transf
   }
   buf.length = k;
   return 'columns';
+}
+
+/** `drawSeries`'s columns on a log X axis from point `k` on; returns the next free point. */
+function logColumns(values: Values, axis: TimeAxis, t: Transform, xMin: number, xMax: number, columns: number, buf: SeriesBuffer, k: number): number {
+  const { starts, colMin, colMax, xs, ys } = buf;
+  const { gain, offset, xOffset } = t;
+  const ratio = logColumnRatio(xMin, xMax, columns);
+  let xc = xMin * Math.sqrt(ratio);
+  for (let c = 0; c < columns; c++, xc *= ratio) {
+    const lo = colMin[c];
+    const hi = colMax[c];
+    if (!(lo === lo)) continue;
+    const a = starts[c];
+    const b = starts[c + 1];
+    if (b - a <= 2) {
+      // Few samples (the low decades of a spectrum): each at its own X, as the raw series draws them.
+      for (let i = a; i < b; i++) {
+        const r = values[i];
+        if (r - r !== 0) continue;
+        xs[k] = timeAt(axis, i) + xOffset;
+        ys[k++] = r * gain + offset;
+      }
+      continue;
+    }
+    if (lo === hi) {
+      xs[k] = xc;
+      ys[k++] = lo;
+      continue;
+    }
+    const f = values[a] * gain + offset;
+    const l = values[b - 1] * gain + offset;
+    const minFirst = !(Math.abs(f - hi) + Math.abs(lo - l) < Math.abs(f - lo) + Math.abs(hi - l));
+    xs[k] = xc;
+    ys[k++] = minFirst ? lo : hi;
+    xs[k] = xc;
+    ys[k++] = minFirst ? hi : lo;
+  }
+  return k;
 }
 
 function pushRaw(buf: SeriesBuffer, values: Values, axis: TimeAxis, t: Transform, i: number): void {

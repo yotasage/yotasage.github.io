@@ -8,16 +8,19 @@
 // shots in a grid, each labelled (theme, width, language and the measures), rendered by the same browser and saved as
 // out/v6b-sheet-<n>.png at most 1600 px wide. H3 adds a last sheet: the headline compared with a log and two limits,
 // and its meter view, in Light, Dark and High Contrast at 1440×900 (the meter view also on a phone in Dark). P7 adds
-// sheets 11–19: the Theory tab, the trace inspector (opened on the INL trace from the Traces tab) and the dialog "Figure for
-// publication…" (from Export ▾), each in Light, Dark and High Contrast at 1440×900, 1024×768 and 390×844 in English
+// sheets 11–19: the Theory tab, the trace inspector (opened on the INL trace from the Traces tab) and the Export tab
+// (E6: opened by the chart's export button; the dialog "Figure for publication…" is gone), each in Light, Dark and High Contrast at 1440×900, 1024×768 and 390×844 in English
 // and Norwegian (one context per theme, size and language, the three views in turn: 54 shots). W6 adds sheets 20 on
 // (ui-shots-w6.mjs): phase 8's layout, the left panel's Data and Traces tabs, the right panel's Results and Inspector.
+// E7 adds sheets 33 on (ui-shots-e7.mjs): the Export tab, its settings tabs, the Python view, a save, a gone source.
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { stripReach } from './ui-studio-narrow.mjs';
 import { closeTheory, openTheory } from './ui-theory.mjs';
 import { closePops, openCz, setLimit, until } from './ui-headedit.mjs';
 import { look, meterOn } from './ui-headmeter.mjs';
 import { w6Shots } from './ui-shots-w6.mjs';
+import { e7Shots } from './ui-shots-e7.mjs';
+import { chartToTab, toAnalyser } from './ui-exports.mjs';
 
 const THEMES = ['light', 'dark', 'hc'];
 const LANGS = ['en', 'nb'];
@@ -82,7 +85,7 @@ const measure = (page) =>
     const onScreen = !!chart && chart.x >= -0.5 && chart.y >= -0.5 && chart.x + chart.w <= vw + 0.5 && chart.y + chart.h <= vh + 0.5;
     // Cut text: a visible element with text of its own whose content is wider than its box and does not scroll.
     const cut = [];
-    for (const el of document.querySelectorAll('[data-testid=inl-shell] *, [data-testid=inl-fig] *')) {
+    for (const el of document.querySelectorAll('[data-testid=inl-shell] *, [data-testid=inl-export-view] *')) {
       if (cut.length >= 12) break;
       // The strip's note is an ellipsis by design (V6a) with its full text in its title.
       if (el.dataset.testid === 'inl-chart-note') continue;
@@ -177,6 +180,8 @@ export async function areaShots(browser, base, flags, h) {
   const src = owner ? 'owner A0/B0' : 'example';
   // W6: only phase 8's sheets (20 on) with --w6.
   if (process.argv.includes('--w6')) return w6Shots(browser, base, h, files, src);
+  // E7: only the Export tab's sheets (33 on) with --e7.
+  if (process.argv.includes('--e7')) return e7Shots(browser, base, h, files, src);
 
   let n = 0;
   const all = [];
@@ -331,19 +336,16 @@ async function openInspector(page, phone) {
   return true;
 }
 
-/** P7: the dialog from Export ▾'s chart item (on a phone the chart's export button, as area exports), its preview drawn. */
-async function openDialog(page, phone) {
-  await page.click(`[data-testid=${phone ? 'inl-chart-export' : 'inl-export-menu'}]`);
-  const ok = await page.locator(`[data-testid=${phone ? 'inl-chart-export-pub' : 'inl-exp-fig-chart-pub'}]`).click({ timeout: 15000 }).then(() => true, () => false);
-  if (!ok) return false;
-  await page.waitForFunction(() => !!document.querySelector('[data-testid=inl-fig-preview]')?.dataset.w, null, { timeout: 30000 }).catch(() => {});
-  return page.locator('[data-testid=inl-fig]').count().then((c) => c > 0);
+/** P7 (E6: the dialog is gone): the Export tab opened by the chart's export button, its preview drawn. */
+async function openDialog(page) {
+  const f = await chartToTab(page, 'inl-chart-export').catch(() => null);
+  return !!f && f.state === 'drawn';
 }
 
 async function p7Shots(browser, base, h, files, src, n0) {
   const { ok } = h;
   const sizes = [SIZES[0], SIZES[2], SIZES[3]];
-  const views = [['theory', 'Theory tab'], ['trace', 'Trace inspector'], ['fig', 'Figure for publication…']];
+  const views = [['theory', 'Theory tab'], ['trace', 'Trace inspector'], ['fig', 'Export tab']];
   const got = Object.fromEntries(views.flatMap(([v]) => sizes.map((s) => [`${v}${s.w}`, []])));
   for (const size of sizes) {
     const phone = size.w < 600;
@@ -358,19 +360,18 @@ async function p7Shots(browser, base, h, files, src, n0) {
         got[`theory${size.w}`].push(await shoot(h, p, `${label} Theory`, { strip: false }));
         await closeTheory(p);
         await settle(p);
-        const dg = await openDialog(p, phone);
-        ok(dg, `${label}: the figure dialog opens from ${phone ? "the chart's export button" : 'Export ▾'} with its preview`);
+        const dg = await openDialog(p);
+        ok(dg, `${label}: the chart's export button opens the Export tab with its preview drawn`);
         await settle(p, 400);
-        got[`fig${size.w}`].push(await shoot(h, p, `${label} figure dialog`, { strip: false }));
-        await p.keyboard.press('Escape');
-        await p.waitForFunction(() => !document.querySelector('[data-testid=inl-fig]'), null, { timeout: 5000 }).catch(() => {});
+        got[`fig${size.w}`].push(await shoot(h, p, `${label} Export tab`, { strip: false }));
+        await toAnalyser(p);
         await settle(p);
         // Last, as on a phone it leaves the Setup sheet open.
         const tr = await openInspector(p, phone);
         ok(tr, `${label}: the trace inspector opens on the INL trace from the Traces tab, in sight`);
         await settle(p, 400);
         got[`trace${size.w}`].push(await shoot(h, p, `${label} trace inspector`, { strip: false }));
-        ok(o.errors.length === 0, `${label} theory, trace inspector and figure dialog: no page errors`, o.errors.join(' | '));
+        ok(o.errors.length === 0, `${label} theory, trace inspector and Export tab: no page errors`, o.errors.join(' | '));
         await o.context.close();
       }
     }
@@ -378,4 +379,5 @@ async function p7Shots(browser, base, h, files, src, n0) {
   let n = n0;
   for (const [v, what] of views) for (const s of sizes) await sheet(browser, h, ++n, `P7 ${what}, ${src}, ${s.w}×${s.h}`, got[`${v}${s.w}`], s.w < 600 ? 3 : 2);
   await w6Shots(browser, base, h, files, src);
+  await e7Shots(browser, base, h, files, src);
 }

@@ -7,6 +7,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import { useWideView } from '../../lib/ui/layout';
 import { useSettingsModal } from '../../lib/ui/settingsModal';
 import { useShareModal } from '../../lib/ui/shareModal';
+import { mainSiteHref } from '../../lib/ui/standalone';
 import { useTheme } from '../../lib/ui/theme';
 import { CatalogSearchHit, searchCatalog } from '../../lib/ui/toolCatalog';
 import styles from '../../styles/CommandPalette.module.css';
@@ -90,9 +91,11 @@ export default function CommandPalette() {
     (href: string, hardNav?: boolean) => {
       closePalette();
       const hardExit = router.pathname.startsWith('/python');
-      if (hardNav || hardExit) {
+      // In the playground's standalone build a page it does not serve is on the main site (lib/ui/standalone.ts).
+      const target = mainSiteHref(href);
+      if (hardNav || hardExit || target !== href) {
         if (typeof window !== 'undefined') {
-          window.location.assign(href);
+          window.location.assign(target);
         }
         return;
       }

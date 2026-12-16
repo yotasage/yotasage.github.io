@@ -14,7 +14,7 @@ import { reasonText, tableAssumed } from './assumedWords';
 import { countText, signed, voltText } from './format';
 import type { ResultSource } from './resultSources';
 import { dfOfK } from './stageEdit';
-import { checkLimits, type Limits } from '../../lib/inl/noise';
+import { checkLimits, type Limits } from '../../lib/inl/limits';
 import { voltForm, withVolt, type VoltForm } from '../../lib/inl/headline/volt';
 
 type Tile = { k: string; label: string; value: string; sub?: string; title?: string; data?: Record<string, string> };

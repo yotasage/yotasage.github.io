@@ -21,6 +21,7 @@ import { pickModeTraces } from './modeTraces';
 import { sharedHistograms, type HistTrace } from './histMulti';
 import { eyeLanesLayout, type EyeLane } from './eyeLanes';
 import { laneGroups } from './laneGroups';
+import { captionLayout, type CaptionLayout } from './scene/caption';
 
 export { formatTickValue, type TickMark } from './ticks';
 // O4c: the pixel mapping and the mode's trace live in layoutMap.ts, so the page (which needs only these) does not load
@@ -104,6 +105,8 @@ export interface PlotLayout<T extends TraceInfo = ResolvedTrace> {
   cachedSpectrogram?: SpecMade | null;
   specStale?: boolean;
   specNeeds?: SpecWant | null;
+  /** FFT E1b: the caption's lines and place (scene/caption.ts); absent without `FigureConfig.caption`. */
+  caption?: CaptionLayout;
 }
 
 /** O2e: what a frame's eye waits for (layout.ts and scene/figure.ts fill it; core.ts makes it in steps). */
@@ -403,7 +406,9 @@ export function computePlotLayout(
   // N7a: Spectrogram mode keeps room for its colour bar (scene/displaySpec.ts).
   const marginRight = hasRightAxis ? (showYLabel ? 26 : 6) + (showYTicks ? 48 : 10) : isSpec ? 64 : 24;
   const marginTop = figure.title ? 46 : figure.legendPos === 'outside-top' && figure.showLegend ? 38 : 20;
-  const marginBottom = (showXLabel ? 24 : 6) + (showXTicks ? 28 : 10);
+  // FFT E1b: a caption's lines under the X label (scene/caption.ts); the plot gives up their height.
+  const caption = captionLayout(figure.caption, figure.fontSize, width, height);
+  const marginBottom = (showXLabel ? 24 : 6) + (showXTicks ? 28 : 10) + (caption ? caption.room : 0);
 
   // Compute global X range (using cached array bounds & caching histogram/eye once per layout)
   let dataXMin = Infinity;
@@ -442,6 +447,7 @@ export function computePlotLayout(
       isXY,
       xLabel: lanes.xLabel,
       ...(lanes.xLabelRaw !== undefined ? { xLabelRaw: lanes.xLabelRaw } : {}),
+      ...(caption ? { caption } : {}),
       cachedHistogram: null,
       cachedEye: lanes.cachedEye,
       cachedMiniFft: null,
@@ -830,5 +836,6 @@ export function computePlotLayout(
     cachedMiniFft,
     ...(eyeNeeds ? { eyeNeeds } : {}),
     ...(isSpec ? { isSpectrogram: true, cachedSpectrogram, ...(specStale ? { specStale } : {}), ...(specNeeds ? { specNeeds } : {}) } : {}),
+    ...(caption ? { caption } : {}),
   };
 }

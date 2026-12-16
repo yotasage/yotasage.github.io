@@ -66,6 +66,6 @@ await runAlignChecks();
 await runSpectrogramChecks();
 await runSweepChecks();
 section('Tokens');
-expect('plotter CSS: no raw colours or --ds-* outside PlotterTokens.module.css (U1a)', plotterCssTokenProblems());
+expect('studio CSS: no raw colours or --ds-* outside StudioTokens.module.css (U1a, FFT U1c-1)', plotterCssTokenProblems());
 
 process.exit(printSummary(t0) ? 1 : 0);

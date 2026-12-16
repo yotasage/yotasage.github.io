@@ -1,6 +1,7 @@
 # Serial monitor: module map, the page
 
 The page’s files (`pages/serial-monitor/main.tsx`, `components/Serial/`, `styles/Serial*.module.css`, the words). The engine, worker and harness are in [modules.md](modules.md).
+From V3a (the capture builder) on: [modules-page-2.md](modules-page-2.md).
 
 ## The page — shell, start screen, terminal (S5a1)
 
@@ -207,3 +208,70 @@ Key map and the Inspector’s reading sections (S6d2):
 - `SerialViews.tsx` (lazy part `SerialViewPanel`: the Guide, `GUIDE` sections, `rich` markup, `ShellSketch`, `TileSketch`, `SignalsTable`, `KeyTable`; prop `onKeys`; test ids `serial-guide-toc`, `-toc-btn`, `-toc-link`, `-section`, `-signals`, `-keys`, `-keymap`, `-fig-shell`, `-fig-tile`; D480–D490). Words `serialGuide.ts` + `serialGuideNb.ts` (`lib/ui/i18nRegister/serialGuide.ts`; serialViews words removed). Styles `SerialGuide.module.css`.
 - `ValuesStrip.tsx`: a value tile's title `serialValues.tileOf`, prop `tileShown` (D487). `TileInspector.tsx`: Comes from first (`serial-ti-from`), `serialValues.ins.loggerGone`. `useValues.ts`: `select` and `editLogger` leave the other tab open (BL607, D486).
 - Harness `ui-u4b.mjs` (`u4bGuide` in area guide, `u4bValues` in values, `u4bLoggers` in loggers).
+
+## The right sidebar's toggle (V0)
+
+- Under "The right sidebar's tabs (U1b)" or a new section "The right sidebar's toggle (V0)": `SerialToolbar.tsx`
+  takes `save` (Save ▾, SessionUi's `SaveMenu`) and `right` (`{ shown, has, onToggle }`, left out on a phone) and
+  draws `PanelToggle` (`side` Left: `serial-toggle-left`; Right: `serial-toggle-right`, after Save ▾ in the sticky end
+  part `serial-tb-end`); `icons.tsx` has `IconPanelSide` (no `IconPanel`); PortInspector, LoggerEditor, TileInspector and InspectorFrame
+  render nothing while hidden and take no `onOpen` (InspectorFrame no `t`); `SerialShell.tsx` gives a hidden sidebar
+  no column or splitter (`rightGone`, `rightHidden`). Styles: Serial.module.css `.tbEnd` (was `.saveGroup`);
+  SerialPorts.module.css `.railRight` gone. Words `serial.shell.showRight`/`hideRight`. Harness: `ui-v0.mjs` (areas
+  loggers and phone), `ui-lib.mjs` `showRight`.
+- `SerialToolbar.tsx`'s `TbBtn` draws Wrap, Freeze, Copy and Clear; the words `serial.ports.close`/`remove` (unused) are gone.
+- In "Review fixes (S6c1, S6c2)": SerialPhone.module.css no longer hides the Inspector's hide icon (there is none);
+  `.saveGroup` is now `.tbEnd`.
+
+## The page on the captures model (V2a)
+
+- `modelLoad.ts` (`loadModel`, `model`, `modelHub`, `Model`: lib/serial/page/model.ts loaded once the page is up, the
+  hub's `adopt` done before the promise resolves; wait kind `model`, D560). `SerialTool.tsx` makes the hub without the
+  tiles codec, binds it (`modelHub`), loads the model on mount and hands `seedExample` the model; `LoggerEditor` takes
+  `captures`, `TileInspector` takes `lo`, `ValuesStrip` takes `canAdd`.
+- `useLoggers.ts`: `reconcile` plans through the model (`planned`, `feeds`, `blocked`); `commit` puts loggers with
+  captures of their own in the model (D562); `Draft.add`; the preview runs `draftSpec`; `saveDraft` commits
+  `savedParts` (captures, logger, pinned tiles: one undo entry); `logValue` through `logValueDraft` (D563);
+  `renameValue`; API `tileFeed(tileId)`, `blocked`, `renameValue`; `__serialLoggers.planned()`/`feeds()`.
+- `useValues.ts`: tiles of a port and a value (`StripTileSpec`); the board reads `lo.tileFeed` and `noteOf` (waits for
+  its port, no such value, no match yet); `setPort`, `setValue`, `addTile`, `editCapture`, `togglePin`/`pinned` by value
+  and the logger's port, `take` (the offer: `offerParts`, D569), `captures` on the API. `tileBoard.ts` keeps a tile's
+  statistics while its port and value stay; `noteOf` replaces `hasLogger`.
+- `ValuesStrip.tsx`: "+ Tile" (`serial-values-tile`, D565), the title names value and port, colour from a logger of the
+  port picking the value. `TileInspector.tsx`: `TileFrom` (Comes from `serial-ti-from[data-port][data-value][data-capture]`,
+  `serial-ti-waits`, Port `serial-ti-port`, Value `serial-ti-pick`, "Edit the capture" `serial-ti-logger`).
+  `PortSelect.tsx` (the Port field's grouped list, shared with LoggerEditor's PortField). `captureText.ts` (a capture in a
+  few words; registers serialCapture's words). `LoggerCaptures.tsx`: `ValuesSection` (`serial-le-values`,
+  `serial-le-value[data-value]`, `serial-le-rename`, `serial-le-rename-input`, `serial-le-everyline`) and
+  `CapturesSection`'s `adding`/`offset`; `LoggersPanel.tsx` `stateText(…, missing)` (state `blocked`, D567).
+- `useReading.ts`: `seedExample(id, dev, model)` (captures, loggers, tiles and rules one undo entry);
+  `useSession.ts`: the part `captures`, Open awaits the model.
+- Words: `serialValues.waits`, `noValue`, `addTile`, `addTileTitle`, `undo.tile`, `undo.port`, `undo.value` (first
+  load); `serialValues.ins.from`, `noValue`, `portField`, `portOther`, `value`, `editCapture` (serialTile);
+  `serialLoggers.state.blocked`, `undo.rename`; `serialLoggers.ed.secValues`, `noValues`, `noPicks`, `addCapture`,
+  `addCaptureHint`, `rename`, `renameTitle` (serialLoggerEd).
+- Harness: `ui-v2a.mjs` (`v2aValues` in area values, `v2aSession` in area session); rows in ui-loggers.mjs,
+  ui-values.mjs and ui-u4b.mjs read tiles by port and value; `lib.mjs`'s `compileDevices` compiles with lib/serial
+  as its root; bench-loggers.mjs row "V2a: ten tiles on one port, a watch per capture".
+
+## The Captures section and "Used by" (V2b)
+
+- `CapturesPanel.tsx` (first load: the section `serial-captures[data-folded]` between Ports and Loggers, its fold
+  `serial-captures-fold` with the count `serial-captures-count`, "+" `serial-capture-new` calling `openCapture(null)`,
+  the empty line; D570). `CaptureRows.tsx` (lazy, `CaptureRows` in lazy.tsx, preloaded at idle): rows
+  `serial-capture-row[data-id][data-kind]` with `serial-capture-open` (`openCapture(id)`), `serial-capture-text`,
+  `serial-capture-delete`; values `serial-capture-value[data-value]` with `serial-capture-reading` (`latestReading`:
+  tile watches, then loggers of the port shown, every 250 ms into the DOM, D576), the unit and `serial-capture-pin`;
+  `serial-capture-usedby` with links `serial-capture-use[data-kind=tile|logger][data-id]` (`v.select`, `lo.edit`); the
+  question `serial-capture-remove-dialog` (`-text`, `-cancel`, `-go`; D575). Styles `styles/SerialCapList.module.css`,
+  `.capsPanel` in SerialLoggers.module.css, the Ports sheet hides it in SerialPhone.module.css (D576).
+- `SerialTool.tsx`: `openCapture(id | null)` (V3a: opens Inspector › Capture, modules-page-2.md; it also sets
+  `window.__serialCaptureOpened`, D571), passed to the rows, `TileInspector` (`FromText`: "Comes from" with
+  `serial-ti-capture`) and `LoggerEditor` → `ValuesSection` (`serial-le-capture[data-capture]`). `layoutExtras.ts`:
+  `FoldPart` `captures`.
+- Model (lib/serial/page): `exampleSeed.ts` `exampleModel` (the presets' step captures, D572) used by model.ts
+  `exampleParts`; model.ts `deleteCapture` (D574). Tests: exampleModel.test.ts (bytes against the rules on each
+  device's own output, the GPS without a fix, shared and renamed values, the delete).
+- Words: `serial.caps.*`, `serial.fold.captures`, `serial.fold.captures1` (first load, serial.ts); `serialCaps.*` in
+  `lib/ui/i18n/serialCapsList.ts` / `serialCapsListNb.ts`, registered by `lib/ui/i18nRegister/serialCapsList.ts`.
+- Harness: `ui-v2b.mjs` (`v2bValues` in area values, `v2bPhone` in area phone).

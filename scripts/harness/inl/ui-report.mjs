@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { grab, text, tiles, untilTiles } from './ui-exports.mjs';
+import { grabData, text, tiles, untilTiles } from './ui-exports.mjs';
 
 const PYTHON = process.env.INL_PYTHON ?? 'C:/Python314/python.exe';
 const norm = (s) => s.replace(/\s+/g, ' ');
@@ -73,7 +73,7 @@ export async function areaReport(browser, base, flags, h) {
   }
 
   // The PDF.
-  const pdf = await grab(o.page, '[data-testid=inl-exp-report-pdf]');
+  const pdf = await grabData(o.page, 'report-pdf');
   writeFileSync(join(dir, pdf.name), pdf.bytes);
   const pr = await readPdf(pdf.bytes);
   const pt = norm(pr.text);
@@ -84,7 +84,7 @@ export async function areaReport(browser, base, flags, h) {
   ok(lostPdf.length === 0, 'owner: the PDF text has the file names, their SHA-256 and every max |DNL| and |INL| tile', lostPdf.length ? `missing: ${lostPdf.slice(0, 3).join(' | ')}` : `${all.length} tile values, 2 hashes, ${pt.length} characters`);
 
   // The HTML, opened as a page of its own: same text, inline SVG charts, no request.
-  const html = await grab(o.page, '[data-testid=inl-exp-report-html]');
+  const html = await grabData(o.page, 'report-html');
   writeFileSync(join(dir, html.name), html.bytes);
   const hp = await o.context.newPage();
   const asked = [];
@@ -99,8 +99,8 @@ export async function areaReport(browser, base, flags, h) {
     `${html.bytes.length} bytes, ${hv.svgs} SVGs, ${asked.length} requests${lostHtml.length ? `; missing: ${lostHtml.slice(0, 3).join(' | ')}` : ''}`);
 
   // The script on the visits CSV.
-  const visits = await grab(o.page, '[data-testid=inl-exp-visits]');
-  const script = await grab(o.page, '[data-testid=inl-exp-script]');
+  const visits = await grabData(o.page, 'visits-csv');
+  const script = await grabData(o.page, 'numpy-script');
   const vPath = join(dir, visits.name);
   const sPath = join(dir, script.name);
   writeFileSync(vPath, visits.bytes);

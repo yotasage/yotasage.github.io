@@ -113,11 +113,14 @@ test('PythonWorkerClient error message rejects pendingRepl and resets activity/s
     _state: string;
     _activity: string | null;
     _readyInfo: Record<string, unknown>;
+    _securityStatus: { cspConfirmed: boolean; mode: string; violationDirective: string | null } | null;
     pendingRepl: { id: number; resolve: (v: unknown) => void; reject: (e: Error) => void } | null;
     pendingRun: { id: number; resolve: (v: unknown) => void; reject: (e: Error) => void } | null;
     handleMessage: (msg: unknown) => void;
   };
   internal._readyInfo = { pyodideVersion: '0', pythonVersion: '3.12', tier: 1, crossOriginIsolated: true, canRunSync: false, abiVersion: '', platform: '' };
+  // A confirmed block (Off mode), so the client returns to 'ready', not the W7 'blocked' state.
+  internal._securityStatus = { cspConfirmed: true, mode: 'off', violationDirective: 'connect-src' };
   internal._state = 'running';
   internal._activity = 'repl';
 
@@ -156,4 +159,22 @@ test('PythonWorkerClient error message rejects pendingRepl and resets activity/s
   assert.equal((runErr as Error | null)?.message, 'Run failed');
   assert.equal(client.state, 'ready');
   assert.equal(client.activity, null);
+});
+
+test('PythonWorkerClient W7 gate fails closed in Off mode when no security status arrived (BL504)', async () => {
+  const client = new PythonWorkerClient({ networkMode: 'off' });
+  const internal = client as unknown as {
+    _readyInfo: Record<string, unknown>;
+    _securityStatus: { cspConfirmed: boolean; mode: string; violationDirective: string | null } | null;
+  };
+  internal._readyInfo = { pyodideVersion: '0', pythonVersion: '3.12', tier: 2, crossOriginIsolated: false, canRunSync: true, abiVersion: '', platform: '' };
+  internal._securityStatus = null;
+  assert.equal(client.isFailClosedBlocked, true);
+  await assert.rejects(client.run('print(1)'), /fail-closed/);
+  await assert.rejects(client.replPush('1'), /fail-closed/);
+  internal._securityStatus = { cspConfirmed: false, mode: 'off', violationDirective: null };
+  assert.equal(client.isFailClosedBlocked, true);
+  internal._securityStatus = { cspConfirmed: true, mode: 'off', violationDirective: 'connect-src' };
+  assert.equal(client.isFailClosedBlocked, false);
+  assert.equal(new PythonWorkerClient({ networkMode: 'all' }).isFailClosedBlocked, false);
 });

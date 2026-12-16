@@ -6,6 +6,7 @@ import PageHead from '../components/PageHead';
 import PdfToolIcon from '../components/PdfTools/ToolIcon';
 import ToolHeader from '../components/UI/ToolHeader';
 import { useI18n } from '../lib/ui/i18n';
+import { mainSiteHref } from '../lib/ui/standalone';
 import { useDesignSystemPage } from '../lib/ui/theme';
 import { searchCatalog, suggestRouteMatches } from '../lib/ui/toolCatalog';
 import styles from '../styles/NotFound.module.css';
@@ -98,11 +99,11 @@ export default function Custom404() {
                 </span>
               </div>
               {primarySuggestion.hardNavigation ? (
-                <a href={primarySuggestion.href} className={styles.primaryCta}>
+                <a href={mainSiteHref(primarySuggestion.href)} className={styles.primaryCta}>
                   {t('notFound.openSuggested', { tool: primarySuggestion.title })} &rarr;
                 </a>
               ) : (
-                <Link href={primarySuggestion.href} className={styles.primaryCta}>
+                <Link href={mainSiteHref(primarySuggestion.href)} className={styles.primaryCta}>
                   {t('notFound.openSuggested', { tool: primarySuggestion.title })} &rarr;
                 </Link>
               )}
@@ -116,12 +117,12 @@ export default function Custom404() {
                 {secondarySuggestions.map((item) => (
                   <li key={item.href}>
                     {item.hardNavigation ? (
-                      <a href={item.href} className={styles.matchLink}>
+                      <a href={mainSiteHref(item.href)} className={styles.matchLink}>
                         <span className={styles.matchTitle}>{item.title}</span>
                         <code className={styles.matchHref}>{item.href}</code>
                       </a>
                     ) : (
-                      <Link href={item.href} className={styles.matchLink}>
+                      <Link href={mainSiteHref(item.href)} className={styles.matchLink}>
                         <span className={styles.matchTitle}>{item.title}</span>
                         <code className={styles.matchHref}>{item.href}</code>
                       </Link>
@@ -172,11 +173,11 @@ export default function Custom404() {
                     return (
                       <li key={hit.id}>
                         {hit.hardNavigation ? (
-                          <a href={hit.href} className={styles.hitLink}>
+                          <a href={mainSiteHref(hit.href)} className={styles.hitLink}>
                             {inner}
                           </a>
                         ) : (
-                          <Link href={hit.href} className={styles.hitLink}>
+                          <Link href={mainSiteHref(hit.href)} className={styles.hitLink}>
                             {inner}
                           </Link>
                         )}
@@ -191,7 +192,7 @@ export default function Custom404() {
           </div>
 
           <div className={styles.footerRow}>
-            <Link href="/" className={styles.homeBtn}>
+            <Link href={mainSiteHref('/')} className={styles.homeBtn}>
               &larr; {t('notFound.backHome')}
             </Link>
           </div>

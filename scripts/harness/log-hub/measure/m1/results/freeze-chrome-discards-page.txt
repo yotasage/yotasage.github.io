@@ -1,0 +1,18 @@
+22:30:32 Chrome/158.0.8127.109; before: hubs [{"id":"hub-f1","vis":"hidden","lock":true,"got":802},{"id":"hub-f0","vis":"hidden","lock":false,"got":802}]; waiter {"id":"waiter-f","name":"loghub-alive-f","probe":"held","requestedAt":1797201007753,"grantedAt":null,"events":[],"q":{"held":1,"pending":1}}
+22:30:35 discards page: {"title":"Discards","headers":[],"res":[{"row":"1 4.5 hub-f1 http://127.0.0.1:8800/hub.html?id=hub-f1&chan=fz&recv=both&lock=1&lockName=loghub-alive-f hidden loaded hidden ✘️ [View Reason] Tab is recently visible ✘️ [View Reason] recently visible,holding Web Lock,most recently used 0 ✔ [Toggle] just now [Load] [Urgent Discard] [Proactive Discard] [Freeze]","links":["[Toggle]","[Load]","[Urgent Discard]","[Proactive Discard]","[Freeze]"],"clicked":1},{"row":"2 4.5 hub-f0 http://127.0.0.1:8800/hub.html?id=hub-f0&chan=fz&recv=both&lock=0&lockName=loghub-alive-f hidden loaded hidden ✘️ [View Reason] Tab is recently visible ✘️ [View Reason] recently visible,most recently used 0 ✔ [Toggle] just now [Load] [Urgent Discard] [Proactive Discard] [Freeze]","links":["[Toggle]","[Load]","[Urgent Discard]","[Proactive Discard]","[Freeze]"],"clicked":1},{"row":"63072 ▶ hub-f0; Dedicated Worker: http://127.0.0.1:8800 38.5 MB","links":[],"clicked":0},{"row":"50624 ▶ hub-f1; Dedicated Worker: http://127.0.0.1:8800 33.4 MB","links":[],"clicked":0}]}
+22:30:37 freeze by discards: hub-f1 link clicked, hub-f0 link clicked
+22:31:07 35 s: waiter waiting (held 1, pending 1); seconds since last POST: hub-f1 page 32 worker 36, hub-f0 page 32 worker 35
+22:31:37 65 s: waiter waiting (held 1, pending 1); seconds since last POST: hub-f1 page 62 worker 66, hub-f0 page 62 worker 65
+22:32:07 95 s: waiter waiting (held 1, pending 1); seconds since last POST: hub-f1 page 92 worker 96, hub-f0 page 92 worker 95
+22:32:37 125 s: waiter waiting (held 1, pending 1); seconds since last POST: hub-f1 page 122 worker 126, hub-f0 page 122 worker 125
+22:32:40 source stopped: sent 14759, longest timer gap 17.2 ms; frozen time 125 s = about 12525 messages
+22:32:51 hub-f1 (lock 1): answered, resumed by being shown; shown at 129.1 s; events: freeze@3.3s resume@129.1s; in its last POST before it was shown: 2552; wasDiscarded false; counts stood still 4 s after the first answer; loads 1
+22:32:51    page 14759/14759 missing 0 dup 0 late 0 longest latency 7669 ms, longest pause 3611 ms
+22:32:51    worker 14759/14759 missing 0 dup 0 late 0 longest latency 125822 ms, longest pause 125831 ms
+22:32:51    1 s timer, longest period: page 126701 ms, worker 126788 ms
+22:32:59 hub-f0 (lock 0): answered, resumed by being shown; shown at 138.7 s; events: freeze@3.2s resume@138.7s; in its last POST before it was shown: 2552; wasDiscarded false; counts stood still 4 s after the first answer; loads 1
+22:32:59    page 14759/14759 missing 0 dup 0 late 0 longest latency 14544 ms, longest pause 5147 ms
+22:32:59    worker 14759/14759 missing 0 dup 0 late 0 longest latency 135485 ms, longest pause 135495 ms
+22:32:59    1 s timer, longest period: page 136415 ms, worker 135695 ms
+22:32:59 waiter at the end: never granted
+22:33:02 Chrome/158.0.8127.109 closed, profile folder removed: yes

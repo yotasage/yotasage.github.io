@@ -188,3 +188,33 @@ test('hostile text stays inside Python string literals and escaped TeX', () => {
   for (const m of tex.matchAll(/\{HTML\}\{([^}]*)\}/g)) assert.match(m[1], /^[0-9a-f]{6}$/);
   assert.ok(!/(^|[^\\])\bnan\b/i.test(py.replace(/np\.nan/g, '')), 'no bare nan literal in the script');
 });
+
+test('reference-line labels at one height are stacked in both code exports (U7f, BL322); a lone one is written as before', () => {
+  const f = fx('line');
+  const ref = (id: string, label: string, value: number, orientation: 'h' | 'v' = 'h') =>
+    ({ id, orientation, value, label, color: '', subplot: 0, yAxis: 'left' }) as FigureConfig['refLines'][number];
+  const tr = f.traces.find((t) => t.config.visible) ?? f.traces[0];
+  const yMid = (Math.min(...tr.y) + Math.max(...tr.y)) / 2;
+  const xMid = (tr.x[0] + tr.x[tr.x.length - 1]) / 2;
+  const of = (refLines: FigureConfig['refLines']) => code(f, { ...f.figure, refLines });
+  const yshifts = (tex: string, label: string) => [...tex.matchAll(new RegExp(`yshift=(-?[0-9.]+)pt\] \{${label}\}`, 'g'))].map((m) => Number(m[1]));
+  const lone = of([ref('a', 'gain', yMid)]);
+  const two = of([ref('a', 'gain', yMid), ref('b', 'rms', yMid)]);
+  // The first label is the lone one's, byte for byte; the second is one label height (15 units + 2) lower.
+  assert.deepEqual(yshifts(two.tex, 'gain'), yshifts(lone.tex, 'gain'));
+  assert.deepEqual(yshifts(lone.tex, 'gain'), [1.5], 'a lone label keeps yshift=L(2)');
+  const [rms] = yshifts(two.tex, 'rms');
+  assert.equal(Math.abs(rms - 1.5), 17 * 0.75, 'apart by 17 units (away from the nearer edge)');
+  const pyLine = (py: string, label: string) => py.split('\n').find((l) => l.includes(`"${label}", `) && !l.includes('axhline') && !l.includes('axvline')) ?? '';
+  assert.equal(pyLine(two.py, 'gain'), pyLine(lone.py, 'gain'));
+  assert.match(pyLine(lone.py, 'gain'), /^ax\w*\.text\(/, 'a lone label is the plain text call');
+  has(pyLine(two.py, 'rms'), '.annotate("rms", (', `xytext=(0, ${rms > 1.5 ? '12.24' : '-12.24'}), textcoords="offset points"`, 'ha="right", va="bottom"');
+  // Labels that do not overlap stay where they were.
+  const apart = of([ref('a', 'gain', Math.max(...tr.y)), ref('b', 'rms', Math.min(...tr.y))]);
+  assert.ok(!apart.py.includes('.annotate('), 'no offset when nothing overlaps');
+  assert.deepEqual(yshifts(apart.tex, 'rms'), [1.5]);
+  // Vertical lines' labels stack downwards from the top.
+  const v = of([ref('a', 'T1', xMid, 'v'), ref('b', 'T2', xMid, 'v')]);
+  assert.deepEqual([yshifts(v.tex, 'T1'), yshifts(v.tex, 'T2')], [[-7.5], [-7.5 - 18 * 0.75]]);
+  has(pyLine(v.py, 'T2'), "xytext=(0, -12.96)", 'ha="left", va="top"');
+});

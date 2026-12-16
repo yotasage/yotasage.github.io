@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
+import '../../lib/ui/i18nRegister/python';
 import PageHead from '../../components/PageHead';
+import PythonMoved from '../../components/Python/PythonMoved';
 import { clearAllPythonData } from '../../components/Python/clearData';
 import { DISPLAY_EXAMPLES, PYTHON_EXAMPLES } from '../../lib/python/examples';
 import {
@@ -37,6 +39,8 @@ import type {
 } from '../../lib/python/workerClient';
 import { acquireWorkspaceLock } from '../../lib/python/workspaceLock';
 import { exportWorkspaceZip, importZipBytes } from '../../lib/python/zip';
+import { useI18n } from '../../lib/ui/i18n';
+import { PYTHON_STANDALONE } from '../../lib/ui/standalone';
 
 export interface PythonHarnessApi {
   readonly policy: NetworkPolicy;
@@ -87,7 +91,29 @@ declare global {
   }
 }
 
+// The engine harness is built only for the playground's own origin (NEXT_PUBLIC_PYTHON_STANDALONE=1); on this site the
+// route is the hand-over page, which registers no service worker, loads no Python and unregisters /python/ workers
+// (docs/python/move.md PM5). scripts/python-standalone.mjs leaves harness.html out of the deployed site unless it is
+// run with --with-harness, as the engine checks (scripts/harness/python/check.mjs) do.
 export default function PythonHarnessPage() {
+  const { t } = useI18n();
+  if (!PYTHON_STANDALONE) {
+    return (
+      <>
+        <PageHead
+          title={t('python.moved.pageTitle')}
+          description={t('python.moved.metaDescription')}
+          path="/python/harness"
+          noIndex
+        />
+        <PythonMoved />
+      </>
+    );
+  }
+  return <EngineHarness />;
+}
+
+function EngineHarness() {
   const [status, setStatus] = useState<string>('initializing');
   const [policyMode, setPolicyMode] = useState<string>('off');
   const [tierLabel, setTierLabel] = useState<string>('unknown');

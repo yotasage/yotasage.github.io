@@ -10,24 +10,9 @@
 import { useEffect, useState } from 'react';
 import { useI18n, type TFunc } from '../../lib/ui/i18n';
 import rs from '../../styles/InlResults.module.css';
+import type { CodeChoice } from './export/inputs/choice';
 
-/** Why a chart shows its code: picked, or the chart's own suggestion (the largest spread, mid-scale, the first code). */
-export type CodeWhy = 'picked' | 'spread' | 'mid' | 'first';
-
-export interface CodeChoice {
-  /** The code shown. */
-  code: number;
-  /** The codes with data for this chart, ascending. */
-  codes: readonly number[];
-  /** The chart's own suggestion and its reason. */
-  suggestion: number;
-  sugWhy: Exclude<CodeWhy, 'picked'>;
-  why: CodeWhy;
-}
-
-export function codeChoice(code: number, codes: readonly number[], pick: number | null, suggestion: number, sugWhy: CodeChoice['sugWhy']): CodeChoice {
-  return { code, codes, suggestion, sugWhy, why: code === suggestion ? sugWhy : code === pick ? 'picked' : 'first' };
-}
+export type { CodeChoice, CodeWhy } from './export/inputs/choice';
 
 /** "Code 37 · the largest run-to-run spread" (the screen), or "Code 37" with `plain` (a figure export). */
 export function codeTitle(t: TFunc, c: CodeChoice, plain = false): string {

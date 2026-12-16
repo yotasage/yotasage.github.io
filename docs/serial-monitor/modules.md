@@ -107,6 +107,24 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
   `createCapture` → `Capture` (`exec`, `columns`, `texts`, `nums`, `devTime`), `captureError`, `regexGroups`,
   `DeviceTimeRule` (a source's `devtime` or `h`/`m`/`s` rule), `parseDeviceTime`, `readValues` (D26), `toNumber`,
   `NUMBER`, `JSON_NUMBER`. U2a: `createCaptures` (one capture as it is, several as `CaptureList`: columns in order, a shared name one column, `keep`), `capturesOf` (the old `capture` as a list of one), `capturesError`.
+  V1a: the types `ValueMod`, `ColumnSpec.mods`/`read` (`NumberRead`), `ValuesCaptureSpec.mods`, and the hook
+  `registerMods` (D521, D522, D532).
+- [mods.ts](../../lib/serial/logger/mods.ts) (V1a, 5 kB): `modValue`, `readNumber`, `hasMods`, `withMods`
+  (`ModCapture`); registers itself with capture.ts when loaded (worker/core.ts imports it, D532).
+  [modsCheck.ts](../../lib/serial/logger/modsCheck.ts) (2.5 kB): `cleanMod`, `cleanMods`, `MAX_MODS`, `MAX_WORDS`,
+  `MAX_PLACES`. Test `mods.test.ts`.
+- V1a, captures built of steps (D520–D531; semantics and API in [notes-V1a.md](notes-V1a.md)):
+  [steps.ts](../../lib/serial/logger/steps.ts) (17 kB): the model (`Step`, `StepCapture`, `ReadStep`, `Separator`),
+  shared helpers (`variants`, `litAt`, `findLit`, `readPattern`, `partsOf`, `firstFinds`, `NUMBER_TOKEN`),
+  `checkSteps`, `checkMods` (with a word key for why), `nameProblem`, the limits, words (`stepWords`, `stepText`, `stepsWords`, `modWords`);
+  [stepsCompile.ts](../../lib/serial/logger/stepsCompile.ts) (14 kB): `compilePattern`, `compileSteps` → a
+  `RegexCaptureSpec`; [stepsRun.ts](../../lib/serial/logger/stepsRun.ts) (6 kB): `runSteps` → `StepRun` (value, span,
+  each step's part); test `steps.test.ts` (known lines, compiled regex = runSteps on 4000 generated lines per step
+  kind, checks, words).
+- V1b ([notes-V1b.md](notes-V1b.md), D540–D557): [template.ts](../../lib/serial/logger/template.ts) (3 kB):
+  `parseTemplate`, `writeTemplate`, `templateNames`, `escapeTemplate`, `renameInTemplate`, `TEMPLATE_FIELDS`; logger.ts
+  gains `LoggerSpec.template` (a text row from a template, D542) and `when: 'all'` (D543); capture.ts the types
+  `ValuesCaptureSpec.as`/`units`, applied by mods.ts (D545). Test `template.test.ts`.
 - [throttle.ts](../../lib/serial/logger/throttle.ts) (3.5 kB): `ThrottleSpec` (every, onChange, nth), `Throttle`
   (`pass`, `reset`, `held`), `throttleActive` (D41).
 - [gate.ts](../../lib/serial/logger/gate.ts) (3.9 kB): `StartSpec`, `StopSpec`, `Gate` (`arm`, `startLine`, `begin`,
@@ -117,8 +135,9 @@ Framework-free; S4 runs a `LoggerSet` per worker beside the line pipeline. API a
 - [rotate.ts](../../lib/serial/logger/rotate.ts) (3.3 kB): `RotateSpec`, `Rotation` (`plan`, `full`, `dueStamp`),
   `fileName`, `safeName`, `nextLocalMidnight` (D10, D43).
 - [sink.ts](../../lib/serial/logger/sink.ts) (2.7 kB): `LogFile`, `LogSink`, `CloseReason`, `MemorySink` (D44). `CloseReason` adds `move` (U2a).
-- [suggest.ts](../../lib/serial/logger/suggest.ts) (7.7 kB): `suggestRule(line, start, end)` → `RuleSuggestion`,
-  `suggestValues(lines)` → `ValuesSuggestion` (D26, D46).
+- [suggest.ts](../../lib/serial/logger/suggest.ts) (13 kB): `suggestRule(line, start, end)` → `RuleSuggestion`,
+  `suggestValues(lines)` → `ValuesSuggestion` (D26, D46). V1a: `suggestSteps(line, start, end)` → `StepsSuggestion`
+  (D527).
 - [logger.ts](../../lib/serial/logger/logger.ts) (23 kB): `LoggerSpec`, `LoggerSet` (`add`, `remove`, `lines`, `bytes`, S5c2: `LoggerSpec.history`, `HISTORY_SLICE`, `Logger.backlog` (D152); test `history.test.ts`. S6a: `HISTORY_SHARE` (D265: a slice ends early at half the batch limit, without a pause); `Logger.process` returns the lines it went through. `fromPreset` lives in [preset.ts](../../lib/serial/logger/preset.ts) since S6e (D330), re-exported.
   `tick`, `nextDue`, `deviceTime`, `stopAll`), `Logger` (`arm`, `startNow`, `stopNow`, `resume`, `hold`, `state`,
   `pause`, counters, `valueTexts`/`valueNums`/`valueTime`, `columnNames`), `LineBatch`, `PauseReason`, `fromPreset`
@@ -210,7 +229,34 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
 - `lib/serial/page/macros.ts`: macros, F-keys, commands on connect, repeat schedule, kept form `serial.macros` (D103).
 - `lib/serial/page/colorRules.ts`: colour rules, suggestions, themes, applied to a row's spans, kept form `serial.colours` (D104).
 - `lib/serial/page/tiles.ts`: values-strip tiles, exact decimal and SI formatting, window and running statistics, sparkline, rate (D105). U2a: `tilesForCapture` takes the captures list.
-- `lib/serial/page/loggerCheck.ts`: a logger spec from outside, checked and rebuilt (D106). U2a: `captures` (`MAX_CAPTURES` 16) or the old `capture`, `keepLast`.
+- `lib/serial/page/loggerCheck.ts`: a logger spec from outside, checked and rebuilt (D106). U2a: `captures` (`MAX_CAPTURES` 16) or the old `capture`, `keepLast`. V1a: unchanged; a spec's `read` and `mods` are dropped (D532).
+- `lib/serial/page/explain.ts` (V1a, D528): `explainRegex(source)` → `ExplainPiece[]` (on lib/regex/parser.ts), `pieceText`; loaded on first use with its words (`lib/ui/i18n/serialCapture.ts` + Nb, registered by `lib/ui/i18nRegister/serialCapture.ts`); test `explain.test.ts` (F5's pieces, both languages, step words).
+- V1b, the captures list and its model (D540–D557, API in [notes-V1b.md](notes-V1b.md); not on the first load):
+  `lib/serial/page/captureList.ts` (types `ListCapture`, `ModelParts`, `valuesOf`, `regexColumns`, `watchName`,
+  `tileSourceOf`, `usedBy`); `captureCheck.ts` (`checkListCapture`, `checkCaptureList`, `readCaptures`/`writeCaptures`,
+  `uniqueValueName`, `renameValue`); `capturePlan.ts` (`planCaptures` → loggers' inline captures and a hidden watch
+  per port, `plannedSpec`, `pickCaptures`); `captureMigrate.ts` (`migrate`: old loggers and tiles to the list, values
+  and port tiles, D506); `loggerValues.ts` (`checkLoggerValues`, `readLoggerEntries`/`writeLoggerEntries`);
+  `portTiles.ts` (`checkPortTile`, `checkAnyTiles`, `portTile`, `moveTile`, `tileWaitsFor`). Types: tiles.ts
+  `PortTileSpec`, `StripTileSpec`, `TileLook`; loggers.ts `LoggerEntry.values`/`headers`. Tests
+  `captureModel.test.ts`, `captureMigrate.test.ts` (old forms write the same bytes).
+- V2a, the page on the model (D560–D569, notes-V2a.md): `lib/serial/page/model.ts` (the model part, loaded on first
+  use by components/Serial/modelLoad.ts: `CODECS` and `keptParts` for the hub's `adopt`, `imported` (migrate),
+  `plan` (the watches per port and capture, `feeds`), `commitParts` (one undo entry over several parts),
+  `exampleParts`, `newTile`, `withValue`, `offers`/`offerParts`, `logValueDraft`, `joinDraft`/`draftSpec`/`savedParts`,
+  `togglePin`, `loggerOfTile`, and re-exports of loggers.ts' helpers); `examplesSeen.ts` (`serial.examplesSeen`, on
+  the first load, apart from exampleSeed.ts); `tilesCodec.ts` reads either form (`readAnyTiles`) and keeps port tiles;
+  `values.ts` keeps only `activeLoggers` (watches left out) and `moved`; capturePlan.ts `planCaptures` makes a watch per
+  port and capture (`watchId(port, capture)`, `watchName(port, capture)`, `CapturePlan.feeds`); captureList.ts
+  `tileSourceOf(tile, list)`; tiles.ts `tileColumn`, `WATCH_PREFIX`, `isWatchName`; settings.ts the part `captures`
+  and `SettingsHub.adopt`/`read` (loggers and tiles no longer read at construction); session.ts `Session.captures`,
+  `SessionLogger.values`/`headers`; link.ts `LinkSetup.captures`/`picks` (key `k`); sessionApply.ts `planOpen`
+  migrates. Tests `values.test.ts` (rewritten for the model), `captureModel.test.ts` (the watches),
+  `captureMigrate.test.ts` (sessions and links through planOpen).
+- V2b, the Captures section (D570–D576, notes-V2b.md): exampleSeed.ts `exampleModel` (the examples' values as the
+  presets' step captures, D572; model.ts `exampleParts` uses it), model.ts `deleteCapture` (D574), layoutExtras.ts
+  `FoldPart` `captures`. Test `exampleModel.test.ts` (each example's files byte for byte as through its rules, the GPS
+  without a fix, shared and renamed values, the delete). The page's parts are in modules-page.md.
 - `lib/serial/page/session.ts`: the session file `.serial.json`, its checked reader (D107).
 - `lib/serial/page/link.ts`: settings in a link `#cfg=…` (D108).
 - `lib/serial/page/undo.ts`: the undo history and the settings hub's plug (D109).
@@ -263,3 +309,40 @@ In [modules-page.md](modules-page.md): the route, the shell, every component and
   [win/folder-dialog.ps1](../../scripts/harness/serial/win/folder-dialog.ps1): Win32 `WM_SETTEXT`/`BM_CLICK`, UI
   Automation for "Allow"; an OPFS stand-in when the dialog cannot be driven). `node check.mjs --storage` runs only these.
 - S6b: perf.mjs (D337), ui-perf.mjs (D336, area perf), soak.mjs (D338, D345), background.mjs (D339), pico.mjs (D344); lib.mjs `saveResults`/`RESULTS_DIR` and `installFakeSerial`'s `sentLog`; fakeSerial.js `sentLog` with `control.sent(slot)` (D340) and the slot option `clockScale`; ui-lib.mjs `openArea`'s `fake` option; package.json scripts perf, soak, background, pico.
+
+## The capture builder's logic (V3a)
+
+- `lib/serial/page/captureBuild.ts` (loaded with the builder; imports mods.ts so previews run modifiers): the step kinds
+  that fit at a place (`orderOk`, `kindsAt`, `addable`, D520's order), `newStep`, `moveStep`, `problemStep`;
+  `suggestedCapture` (Capture this value, D581), `exampleCapture` (an example with free names, D588), `toRegex`
+  (Edit, D583), `regexWithColumns`; `engineSpec` (through capturePlan's `pickCaptures`) and `lineRunner` (values as the
+  worker gives them), `spanRegex` / `spansOn` / `markerOf` (value spans, the terminal's marker, D582); `applyCapture`
+  (D580, D587: checked, names free, renames carried by `renameValue`). Tests: `captureBuild.test.ts`.
+- `lib/serial/page/layoutExtras.ts`: `RightTab` `capture` after `tile` (D584).
+
+## The logger's row (V4)
+
+- `lib/serial/page/loggerRow.ts` (loaded with the logger editor; `pickValues` also through model.ts): `pickValues`
+  (a tick with its row, headers and "on change"), `rowValues` (the values in the engine's capture order), `rowColumns`
+  (the logger's columns or the engine's default), `withColumns`, `moveColumn`, `columnChoices`, `FIELD_HEADER`,
+  `columnHeader`, `withHeader`, `sharedHeaders`; `templateChip`, `insertAtCaret`, `seedTemplate`, `templateChoices`,
+  `unknownNames`, `withTemplate`; `WhenKind`, `WhenChoice`, `WHEN_TIMED`, `WHEN_SECONDS`, `whenOf`, `whenChoices`,
+  `withWhen`, `whenKind` (D600–D606). Test: `loggerRow.test.ts` (also the preview against a separate engine run).
+- `lib/serial/page/loggerPreview.ts` (V4, D605): loads mods.ts; `LoggerPreview.head` is the file's lines before its
+  first row and its newest rows, `skipped` the rows left out between.
+
+## The capture examples (V5a)
+
+- `lib/serial/page/captureExamples.ts`: the builder's eleven examples (R26, D620–D622): `CAPTURE_EXAMPLES`
+  (`{ id, sample, capture, values }`), `ExampleId`, `ExampleCapture`, `ExampleValue`, `CaptureExample`,
+  `exampleTitleKey(id)`, `exampleIdeaKey(id)`; types only imported; loaded with the builder. Test:
+  `captureExamples.test.ts`.
+- `lib/serial/devices/index.ts`: `LoggerPreset.captures` (V5a, D623): the rule's values as step captures without ids.
+  Test: `lib/serial/devices/stepCaptures.test.ts` (same values as the rule on the devices' own lines, D624).
+- `lib/ui/i18n/serialCapture.ts` / `serialCaptureNb.ts`: `serialCapture.ex.<id>` and `serialCapture.ex.<id>.idea`.
+
+## The Guide's figures (V6a)
+
+- `lib/serial/page/guideFigures.ts` (V6a): what the Guide's F2–F5 show, run by the engine (`figureSteps`,
+  `figureUses`, `figureLatest`, `figureRegex`, `LAB_LINE`, `LAB_CAPTURE`); `guideFigures.test.ts`. Loaded with the
+  Guide's part only.

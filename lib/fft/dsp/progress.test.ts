@@ -1,9 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { countStages, realFftShape, realFftStages, setAnalysisSink, type AnalysisCount } from './progress';
-import { fftReal } from './fft';
-import { computeWelchSpectrum, welchLayout } from './spectrum';
-import { DEFAULT_WINDOW_PARAMS } from './windows';
+import { countStages, setAnalysisSink, type AnalysisCount } from './progress';
+import { fftReal, realFftShape } from '../../dsp/fft';
+import { welchLayout } from '../../dsp/welch';
+import { DEFAULT_WINDOW_PARAMS } from '../../dsp/windows';
+import { computeWelchSpectrum } from './spectrum';
 import { analyzeDataset, createDefaultSetup } from '../metrics/analyze';
 import { analysisPlan } from '../metrics/analysisPlan';
 import type { ParsedDataset, SignalDef } from '../types';
@@ -52,9 +53,11 @@ function counted<T>(fn: () => T): { value: T; reports: { at: number; done: numbe
   }
 }
 
+const realFftStages = (n: number): number => realFftShape(n).stages;
+
 describe('O3c: FFT analysis progress', () => {
-  it('counts every radix-2 stage of a real FFT (power of two, even, odd)', () => {
-    for (const n of [4, 1024, 65536, 1000, 4097, 2]) {
+  it('counts every pass of a real FFT (power of two, even, odd, prime, smooth and split lengths)', () => {
+    for (const n of [4, 1024, 65536, 1000, 4097, 2, 3, 8191, 75 * 13981, 2 * 4097]) {
       const r = counted(() => {
         countStages(realFftStages(n), realFftShape(n).points);
         return fftReal(record(n));
@@ -89,7 +92,8 @@ describe('O3c: FFT analysis progress', () => {
         at = ph.to;
       }
       assert.ok(Math.abs(at - 1) < 1e-9, estimator);
-      assert.equal(plan.has('probe'), estimator === 'dft');
+      // Auto's first pass (Kaiser β 30) runs for every estimator (notes-A2a §4).
+      assert.equal(plan.has('probe'), true);
       assert.equal(plan.has('czt'), estimator === 'czt');
       assert.equal(plan.get('spectrum')!.stages > 0, estimator !== 'welch');
     }
@@ -127,8 +131,9 @@ describe('O3c: FFT analysis progress', () => {
     const ds = dataset(n);
     const r = counted(() => analyzeDataset(ds, SIG, createDefaultSetup({ fs: 1e8, n, estimator: 'dft' })));
     const stages = r.reports.filter((x) => x.count?.unit === 'stages');
-    // The Auto window's Hann probe and the spectrum: 17 stages each.
-    assert.equal(stages.length, 2 * realFftStages(n));
+    // Auto's first pass (Kaiser β 30) and the spectrum, a real FFT each; one when Auto keeps the first pass (β 30).
+    const ffts = r.value.conditions.kaiserBeta === 30 ? 1 : 2;
+    assert.equal(stages.length, ffts * realFftStages(n));
     assert.ok(r.reports.at(-1)!.done >= 0.95);
   });
 });

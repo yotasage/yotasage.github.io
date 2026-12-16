@@ -7,10 +7,13 @@
  * more codes than pixels the bars and the band become one min–max column per pixel.
  */
 import { textItem, type DisplayItem, type DisplayList } from '../../plotter/scene/list';
-import type { AdcHistogram, AdcResult } from '../adc/types';
+import type { AdcResult } from '../adc/types';
 import { linearPanel, TraceSink, viewDomain, type ChartPanel, type ChartView, type FrameInput, type FrameOutput } from '../plot/frame';
 import { axes, hline, padded, pieces, vline, xOfValue, type CodeAxis } from './results';
 import { font, type ChartTheme } from './theme';
+import { idealCounts } from '../adc/density';
+
+export { idealCounts } from '../adc/density';
 
 export type AdcChartKind = 'hist' | 'trans';
 
@@ -28,24 +31,6 @@ export interface AdcChartData {
   inlBar: Float64Array;
   /** Missing codes (codes, not indices). */
   missing: readonly number[];
-}
-
-/** The ideal count of each code for the histogram's input (IEEE 1241 eq. 20 and 27 read the other way). */
-export function idealCounts(h: AdcHistogram, m: number): Float64Array {
-  const out = new Float64Array(m).fill(NaN);
-  if (h.input === 'ramp' || !h.sine) {
-    for (let k = 1; k < m - 1; k++) out[k] = h.hIdeal;
-    return out;
-  }
-  const { amplitudeLsb: a, centreLsb: c } = h.sine;
-  // Code k spans [k − 0.5, k + 0.5] on the code scale (T[1] = 0.5); the arcsine CDF of a sine of amplitude a about c.
-  const cdf = (x: number) => (x <= c - a ? 0 : x >= c + a ? 1 : 0.5 + Math.asin((x - c) / a) / Math.PI);
-  for (let k = 0; k < m; k++) {
-    const lo = k === 0 ? 0 : cdf(k - 0.5);
-    const hi = k === m - 1 ? 1 : cdf(k + 0.5);
-    out[k] = h.total * (hi - lo);
-  }
-  return out;
 }
 
 /** The chart data of a result on `line` with bars `k`·u (k = 1 for u). */
@@ -268,7 +253,7 @@ export function adcList(input: AdcChartInput, L: AdcLayout = adcLayout(input.kin
     }
     pickHover(inner, L.plotY, L.plotH);
     items.push({ k: 'clip', x: L.plotX, y: L.plotY, w: L.plotW, h: L.plotH, items: inner });
-    T.put(items, 'ideal', textItem(`╌ ${w.ideal}`, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW / 2 }));
+    if (input.ownLegend !== false) T.put(items, 'ideal', textItem(`╌ ${w.ideal}`, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW / 2 }));
   } else {
     T.add('dnl', w.dnl, 'bars', c, 'dnl');
     T.add('bars', `${w.dnl} ±`, 'guide', th.ink, 'dnl');
@@ -321,6 +306,6 @@ export function adcList(input: AdcChartInput, L: AdcLayout = adcLayout(input.kin
     items.push({ k: 'clip', x: L.plotX, y: L.lowY, w: L.plotW, h: L.lowH, items: low });
     items.push(textItem(w.line, L.plotX + L.plotW - 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.ink2, 'right', 'top', { maxWidth: L.plotW / 2 }));
   }
-  if (d.missing.length) T.put(items, 'missing', textItem(`▲ ${w.missing}`, L.plotX + 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.excluded, 'left', 'top', { maxWidth: L.plotW / 2 }));
+  if (d.missing.length && input.ownLegend !== false) T.put(items, 'missing', textItem(`▲ ${w.missing}`, L.plotX + 6, L.plotY + 4, font(th.sans, 10.5, '600'), th.excluded, 'left', 'top', { maxWidth: L.plotW / 2 }));
   return { list: { width: input.width, height: input.height, items }, layout: L, bars, missing: d.missing.length, ideal, inlPoints, traces: T.traces, panels: adcPanels(L) };
 }

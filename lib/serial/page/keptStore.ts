@@ -16,8 +16,8 @@ import { clearKept, keptHook, keptSize } from './keptLogs';
 /** The `serial.` keys whose meaning the Data tab names (others are listed without one). */
 export const SERIAL_KEYS = [
   'serial.view', 'serial.layout', 'serial.ports', 'serial.send', 'serial.history', 'serial.macros', 'serial.colours',
-  'serial.loggers', 'serial.tiles', 'serial.awake', 'serial.recordShown', 'serial.logsOpen', 'serial.recoverSeen',
-  'serial.saveTimes', 'serial.examplesSeen',
+  'serial.captures', 'serial.loggers', 'serial.tiles', 'serial.awake', 'serial.recordShown', 'serial.logsOpen',
+  'serial.recoverSeen', 'serial.saveTimes', 'serial.examplesSeen',
 ] as const;
 
 /** OPFS `serial/` if it is there (never made here). */

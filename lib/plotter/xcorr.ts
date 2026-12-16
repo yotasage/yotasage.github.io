@@ -4,7 +4,7 @@
  * The figure is the normalized cross-correlation ρ(τ): for each lag τ the Pearson correlation of the pairs
  * (a(t), b(t + τ)) over the samples where both exist, so a peak at τ > 0 means b lags a by τ, and moving b by −τ (its X
  * offset plus `shift = −τ`) puts it on a. The raw sums Σ a·b come from one zero-padded FFT of the packed pair a + i·b
- * and one inverse FFT (fftSliced.ts), sized so no lag in the range wraps; the per-lag means and energies come from
+ * and one inverse FFT (lib/dsp/fft.ts `fftSmoothSl`, in steps), sized so no lag in the range wraps; the per-lag means and energies come from
  * prefix sums, so every lag is an exact Pearson coefficient, 1 for a signal with itself at τ = 0. The peak's lag is
  * refined to a fraction of a sample by the parabola through the peak and its two neighbours.
  *
@@ -21,7 +21,7 @@
  */
 
 import { decimateSteps, MACS_PER_SLICE, smoothAtLeast, stageFilter } from '../waveforms/decimate';
-import { fftSl, fftSteps, pow2AtLeast } from './fftSliced';
+import { fftSmoothSl, fftSmoothSlSteps, nextPow2 } from '../dsp/fft';
 import type { Samples, Times } from './measurements';
 import { reportProgress, sliceStep, type Sl } from './worker/sliced';
 
@@ -285,16 +285,21 @@ export interface NccInput {
   minOverlap: number;
 }
 
+/** Points of FFT work per step (butterfly points and copies; a cos and sin made count two): about 1–3 ms at 2^21 points. */
+function fftWork(): number {
+  return 4 * sliceStep();
+}
+
 /** The FFT size `nccSl` uses: no lag of the range wraps. */
 export function nccSize(na: number, nb: number, kMin: number, kMax: number): number {
-  return pow2AtLeast(Math.max(2, na + Math.max(0, kMax), nb + Math.max(0, -kMin)));
+  return nextPow2(Math.max(2, na + Math.max(0, kMax), nb + Math.max(0, -kMin)));
 }
 
 /** Estimated steps of `nccSl` (for progress). */
 export function nccSteps(na: number, nb: number, kMin: number, kMax: number): number {
   const st = sliceStep();
   const m = nccSize(na, nb, kMin, kMax);
-  return 4 + Math.ceil((2 * m - na - nb) / st) + Math.ceil(Math.max(na, nb) / st) + Math.ceil(na / st) + Math.ceil(nb / st) + fftSteps(m) + Math.ceil(m / 2 / st) + fftSteps(m, true) + Math.ceil((kMax - kMin + 1) / st);
+  return 4 + Math.ceil((2 * m - na - nb) / st) + Math.ceil(Math.max(na, nb) / st) + Math.ceil(na / st) + Math.ceil(nb / st) + fftSmoothSlSteps(m, fftWork()) + Math.ceil(m / 2 / st) + fftSmoothSlSteps(m, fftWork(), true) + Math.ceil((kMax - kMin + 1) / st);
 }
 
 /** ρ(k) for k = kMin … kMax (index k − kMin), as the file's comment defines it. */
@@ -367,7 +372,7 @@ export function* nccSl(inp: NccInput, tick: () => void): Sl<Float64Array> {
     tick();
     yield;
   }
-  yield* fftSl(re, im, false, tick);
+  yield* fftSmoothSl(re, im, false, fftWork(), tick);
   // Z = A + iB with A, B the spectra of the real a and b: A_q = (Z_q + conj Z_−q)/2, B_q = (Z_q − conj Z_−q)/(2i);
   // R_q = conj(A_q)·B_q and R_−q = conj(R_q), written over Z for the inverse.
   const half = m >>> 1;
@@ -396,7 +401,7 @@ export function* nccSl(inp: NccInput, tick: () => void): Sl<Float64Array> {
       yield;
     }
   }
-  yield* fftSl(re, im, true, tick);
+  yield* fftSmoothSl(re, im, true, fftWork(), tick);
   const out = new Float64Array(Math.max(0, kMax - kMin + 1));
   const min = Math.max(2, inp.minOverlap);
   for (let s = 0; s < out.length; s += st) {

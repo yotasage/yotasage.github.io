@@ -76,4 +76,5 @@ both edges; `drawCanvasTitle` in `engine.ts` now centres it on the canvas, shrin
 The "Window at f₀" curve covers ±16 bins, so on a full-span linear spectrum of a long record it lies on the tone's
 line (±16 of 32 768 bins at N = 65 536); its skirt is plain to see on short records (a few thousand samples), and the
 spectrum plot has no zoom yet. Checked by
-`scripts/harness/plotter/ui-fftwindow.mjs` (all checks pass).
+`scripts/harness/plotter/ui-fftwindow.mjs` (all checks pass; since FFT step S1b `scripts/harness/fft/ui-window.mjs`,
+area `window` of the FFT harness's `npm run ui`).

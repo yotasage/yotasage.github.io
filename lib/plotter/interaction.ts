@@ -342,6 +342,45 @@ export interface LegendBoxRect {
   /** The lines between lanes, measured from `y`; empty with one lane. */
   separators: number[];
   outsideTop: boolean;
+  /**
+   * FFT E1c-2 (E51): the lines of each entry too long for the widest box (the subplot's width less 20), wrapped at
+   * spaces; `undefined` for an entry on one line. Absent when no entry wraps (every legend that fitted before).
+   */
+  lines?: (string[] | undefined)[];
+  /** The distance between a wrapped entry's lines (with `lines`). */
+  lineH?: number;
+}
+
+/** E51: the longest line one word may make before it is broken by characters (the text item squeezes it ≤ 10 %). */
+const LEGEND_SQUEEZE = 1.1;
+
+/**
+ * E51: `text` broken at spaces into lines at most `room` wide by `measure`; a word over `room × 1.1` is broken where
+ * it must be, a shorter one keeps its line (the text item's `maxWidth` condenses it by at most 10 %).
+ */
+export function wrapLegendText(text: string, room: number, measure: (s: string) => number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = '';
+  for (let word of words) {
+    const joined = line ? `${line} ${word}` : word;
+    if (measure(joined) <= room) {
+      line = joined;
+      continue;
+    }
+    if (line) lines.push(line);
+    line = '';
+    while (measure(word) > room * LEGEND_SQUEEZE) {
+      const chars = [...word];
+      let n = 1;
+      while (n < chars.length && measure(chars.slice(0, n + 1).join('')) <= room) n++;
+      lines.push(chars.slice(0, n).join(''));
+      word = chars.slice(n).join('');
+    }
+    line = word;
+  }
+  if (line) lines.push(line);
+  return lines.length > 0 ? lines : [text];
 }
 
 /**
@@ -407,21 +446,47 @@ export function computeLegendBox(
   const padX = 10;
   const padY = 7;
   const sepH = Math.round(rowH * 0.5);
+  const widths = items.map((it) => measure(it.config.label));
+  const maxTextW = Math.max(...widths, 32);
+  let boxW = Math.min(sub.width * 0.54, maxTextW + 44);
+  // E51 (FFT E1c-2): a box too narrow for its widest entry grows up to the subplot's width less 20; an entry still
+  // too wide wraps at spaces onto more rows. A legend that fitted keeps its box and rows exactly.
+  let lines: (string[] | undefined)[] | undefined;
+  const lineH = Math.round(fontSize * 1.2);
+  if (maxTextW + 44 > boxW) {
+    const most = Math.max(boxW, sub.width - 20);
+    boxW = Math.min(most, maxTextW + 44);
+    const room = boxW - 44;
+    if (maxTextW > room) {
+      let widest = 32;
+      lines = items.map((it, i) => {
+        if (widths[i] <= room) {
+          widest = Math.max(widest, widths[i]);
+          return undefined;
+        }
+        const ls = wrapLegendText(it.config.label, room, measure);
+        for (const l of ls) widest = Math.max(widest, measure(l));
+        return ls;
+      });
+      boxW = Math.min(most, widest + 44);
+    }
+  }
   const itemY: number[] = [];
   const separators: number[] = [];
   let cy = padY;
+  let k = 0;
   groups.forEach((g, gi) => {
     if (gi > 0) {
       separators.push(cy + sepH * 0.5);
       cy += sepH;
     }
     for (let i = 0; i < g.items.length; i++) {
-      itemY.push(cy + rowH * 0.5);
-      cy += rowH;
+      const n = lines?.[k++]?.length ?? 1;
+      const h = rowH + (n - 1) * lineH;
+      itemY.push(cy + h * 0.5);
+      cy += h;
     }
   });
-  const maxTextW = Math.max(...items.map((it) => measure(it.config.label)), 32);
-  const boxW = Math.min(sub.width * 0.54, maxTextW + 44);
   const boxH = cy + padY;
   const top = sub.y;
   const bottom = last.y + last.height;
@@ -450,6 +515,7 @@ export function computeLegendBox(
     itemY,
     separators,
     outsideTop: false,
+    ...(lines ? { lines, lineH } : {}),
   };
 }
 

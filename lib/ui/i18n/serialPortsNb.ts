@@ -27,10 +27,10 @@ export const nb: Record<keyof typeof en, string> = {
   'serial.port.undo': '{name}: {what}',
   'serial.port.chipTitle': 'Vis portens innstillinger i inspektøren',
 
-  'serial.port.showInspector': 'Vis inspektøren',
-  'serial.port.hideInspector': 'Skjul inspektøren',
   'serial.port.kindPort': 'port',
   'serial.port.kindSim': 'simulert enhet',
+  'serial.port.kindSimOf': 'simulert: {device}',
+  'serial.port.simTitle': '{name}, simulert: {device}',
   'serial.port.sec.connection': 'Tilkobling',
   'serial.port.sec.signals': 'Signaler',
   'serial.port.sec.traffic': 'Trafikk og linjefeil',

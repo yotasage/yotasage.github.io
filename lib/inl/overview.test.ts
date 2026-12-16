@@ -1,7 +1,8 @@
 // Step L6b of docs/inl-dnl/milestones.md: the overview's min/max per column, readings, gaps, parts and flags.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { lowerBound, overviewLane, ownTime, refTime } from './overview';
+import { lowerBound, ownTime, refTime } from './overview';
+import { overviewLane } from './overviewLane';
 import { rng } from './synth';
 import type { LogClock, LogView } from './types';
 

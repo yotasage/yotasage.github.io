@@ -88,7 +88,7 @@ test('a logger made before its port opens waits, starts when it opens, and moves
   };
   const list = [newEntry([], LAB, spec, '#0072b2')];
   assert.deepEqual(await reconcile(list), []);
-  assert.equal(waitingFor(list[0], sourceOf), 'Lab board');
+  assert.equal(waitingFor(list[0], sourceOf), 'SCOM1');
   await sleep(300);
   assert.equal(files('open').length, 0, 'no file while it waits');
 
@@ -119,4 +119,31 @@ test('a logger made before its port opens waits, starts when it opens, and moves
   assert.ok(rows2.length >= 1 && rows2.every((row) => row[0] === '' && /^\d+\.\d+$/.test(row[1])), JSON.stringify(rows2));
   await r.call({ type: 'close', req: r.next(), id: 'lab' });
   await r.call({ type: 'close', req: r.next(), id: 'wx' });
+});
+
+// W2 (R37, D660): the page gives each source its port name in the source options (a simulated device's SCOMn, a real
+// port's label) and again when it is renamed; a text logger's {port} writes it. Options for a source not yet open are
+// dropped without harm (the open carries the name).
+test('{port} in the worker: the name from the open options, then a rename', { timeout: 30_000 }, async () => {
+  const r = rig();
+  r.core.handle({ type: 'init', journal: true });
+  await until('ready', r.isReady);
+  r.core.handle({ type: 'options', id: 'dev-lab-board', options: { name: 'early' } });
+  await r.call({ type: 'open', req: r.next(), id: 'dev-lab-board', spec: { kind: 'device', device: 'lab-board' }, options: { name: 'SCOM1' } });
+  await r.call({ type: 'logger', req: r.next(), op: 'add', key: 1, spec: { name: 'tpl', format: 'text', template: '{port}: {line}', rule: { sources: ['dev-lab-board'] } }, dest: 'browser' });
+  const logger = () => (r.core as unknown as { loggers: Map<number, { records: number }> }).loggers.get(1)!;
+  await until('a row', () => logger().records > 0, 8000);
+  r.core.handle({ type: 'options', id: 'dev-lab-board', options: { name: 'Renamed' } });
+  const n = logger().records;
+  await until('a row after the rename', () => logger().records > n + 1, 8000);
+  await r.call({ type: 'logger', req: r.next(), op: 'stop', key: 1 });
+  const closed = () => r.events.filter((e): e is { type: 'close'; entry: JournalEntry } => e.type === 'close' && e.entry.logger === 'tpl');
+  await until('the file closes', () => closed().length === 1);
+  const session = [...r.root.items.values()].find((x) => x instanceof MemDir) as MemDir;
+  const text = new TextDecoder().decode((session.items.get(closed()[0].entry.id) as unknown as { bytes(): Uint8Array }).bytes());
+  const rows = text.split('\n').filter((l) => l && !l.startsWith('#'));
+  assert.ok(rows.length >= 2, text);
+  assert.ok(rows.every((l) => /^(SCOM1|Renamed): /.test(l)), text);
+  assert.ok(rows[0].startsWith('SCOM1: ') && rows[rows.length - 1].startsWith('Renamed: '), text);
+  await r.call({ type: 'close', req: r.next(), id: 'dev-lab-board' });
 });

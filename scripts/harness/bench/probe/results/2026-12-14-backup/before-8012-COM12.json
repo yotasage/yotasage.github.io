@@ -1,0 +1,44 @@
+﻿{
+    "time":  "2026-12-14T19:42:41.1756213+01:00",
+    "errorsBefore":  [
+
+                     ],
+    "q":  {
+              "*IDN?":  "HAMEG,HMC8012,029970603,01.207",
+              "SYST:VERS?":  "01.207-02.430-03.730",
+              "SYST:DATE?":  "2026,12,14",
+              "SYST:TIME?":  "19,42,35",
+              "CONF?":  "\"VOLT,4.0000000E+01\"",
+              "ADCR?":  "SLOW",
+              "TRIG:MODE?":  "AUTO",
+              "TRIG:COUN?":  "1",
+              "TRIG:INT?":  "0.0E+00",
+              "TRIG:LEV?":  "0.0E+00",
+              "TRIG:LEV:MODE?":  "CONT",
+              "CALC:FUNC?":  "NULL",
+              "CALC:STAT?":  "0",
+              "VOLT:DC:RANG?":  "4.00000000E+01",
+              "VOLT:DC:RANG:AUTO?":  "0",
+              "VOLT:DC:NULL?":  "1",
+              "VOLT:DC:NULL:VAL?":  "3.930E-04",
+              "VOLT:DC:ZERO:AUTO?":  "0",
+              "SYST:BEEP:STAT?":  "1",
+              "HCOP:FORM?":  "BMP",
+              "DATA:LOG:FNAM?":  "\"/USB_FRONT/A0005.CSV\"",
+              "DATA:LOG:FORM?":  "CSV",
+              "DATA:LOG:MODE?":  "UNL",
+              "DATA:LOG:COUN?":  "1",
+              "DATA:LOG:TIME?":  "1.0E+00",
+              "DATA:LOG:INT?":  "0.0E+00",
+              "DATA:LOG:STAT?":  "0",
+              "*ESE?":  "0",
+              "*SRE?":  "0",
+              "FETC?":  "-5.95650054E-04"
+          },
+    "timeouts":  [
+
+                 ],
+    "errorsAfter":  [
+
+                    ]
+}

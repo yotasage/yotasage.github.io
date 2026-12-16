@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>waiter</title>
+<body style="font:12px monospace;background:#2b2b2b;color:#ddd">
+<p>Log hub measurement M5: a source that waits for the hub's lock. Closed by the kit when the run ends.</p>
+<pre id="o"></pre>
+<script>
+// Query: id, lockName, post (ms between POSTs of its state; 0 = only when granted). First asks with ifAvailable (null = the hub holds it), then leaves an exclusive request pending.
+(() => {
+  const q = new URLSearchParams(location.search);
+  const id = q.get('id') || 'waiter', name = q.get('lockName') || 'loghub-alive';
+  document.title = id;
+  const st = { id, name, probe: null, requestedAt: null, grantedAt: null, events: [] };
+  for (const n of ['visibilitychange', 'freeze', 'resume']) document.addEventListener(n, () => { st.events.push({ t: Date.now(), e: n, vis: document.visibilityState }); if (n !== 'visibilitychange') send(n === 'freeze'); });
+  const send = (keepalive) => fetch(`/report?id=${encodeURIComponent(id)}&from=waiter&gen=0`, { method: 'POST', body: JSON.stringify(st), keepalive }).catch(() => {});
+  if (+q.get('post')) setInterval(() => send(false), +q.get('post'));
+  const query = async () => { const s = await navigator.locks.query(); const f = (a) => a.filter((l) => l.name === name).length; return { held: f(s.held), pending: f(s.pending) }; };
+  (async () => {
+    st.probe = await navigator.locks.request(name, { ifAvailable: true }, async (l) => (l ? 'free' : 'held'));
+    st.requestedAt = Date.now();
+    navigator.locks.request(name, () => {
+      st.grantedAt = Date.now();
+      document.getElementById('o').textContent = 'granted';
+      send(false);
+      return new Promise(() => {});
+    });
+  })();
+  window.__w = { state: async () => ({ ...st, q: await query() }) };
+})();
+</script>

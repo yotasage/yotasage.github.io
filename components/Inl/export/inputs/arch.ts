@@ -1,0 +1,96 @@
+/**
+ * E2b (D83): the Bits and Averaging charts' inputs from a source (ArchBox.tsx before): `archView` (the data and the
+ * note for the code chosen by the caller) and `archInput` (the chart at any theme and size, without hover; Averaging
+ * names its code above the plot unless drawn for the screen, where the code selector is the title).
+ */
+import { allanData, bitsData, type AllanData, type AllanInput, type AllanWords, type ArchKind, type BitCat, type BitsData, type BitsInput, type BitsWords } from '../../../../lib/inl/chart/arch';
+import type { ChartTheme } from '../../../../lib/inl/chart/theme';
+import { secondsText, weightName } from '../../../../lib/inl/hintWords';
+import type { ChartStyle, ChartView } from '../../../../lib/inl/plot/frame';
+import type { TFunc } from '../../../../lib/ui/i18n';
+import { signed, voltText } from '../../format';
+import type { ResultSource } from '../../resultSources';
+import { codeChoice, type CodeChoice } from './choice';
+
+export interface ArchView {
+  kind: ArchKind;
+  bits: BitsData | null;
+  allan: AllanData | null;
+  note: string;
+  /** V6c: Averaging's code, the codes with series and mid-scale, for the code selector and the title. */
+  choice: CodeChoice | null;
+}
+
+export const catShort = (t: TFunc) => (c: BitCat) => (c.kind === 'segment' ? t('inl.arch.segShort', { j: c.index }) : t('inl.arch.bitShort', { k: c.index }));
+export const runName = (t: TFunc, r: number) => t('inl.cmp.run', { n: r + 1 });
+
+export function allanWords(t: TFunc, d: AllanData): AllanWords {
+  const c = d.curves[0];
+  const at = d.timed ? secondsText(c.min.tauS) : String(c.min.m);
+  return {
+    x: t(d.timed ? 'inl.arch.tau' : 'inl.arch.readings'), y: t('inl.arch.adevY'), adev: t('inl.arch.adev'), bm: t('inl.arch.bm'), white: t('inl.arch.white'),
+    min: c.min.atEdge ? t('inl.arch.falling', { t: at, v: voltText(c.min.adev, 3) }) : t('inl.arch.min', { v: voltText(c.min.adev, 3), t: at }),
+  };
+}
+
+export function bitsWords(t: TFunc, d: BitsData): BitsWords {
+  return { y: t(d.view === 'error' ? 'inl.arch.yError' : 'inl.arch.yChange'), cat: catShort(t), residual: t('inl.arch.residual'), code: t('inl.res.code') };
+}
+
+export function archView(kind: ArchKind | null, source: ResultSource | null, interval: '95' | 'u', pick: number | null, change: boolean, t: TFunc): ArchView | null {
+    if (!kind || !source) return null;
+    const bars = t(interval === '95' ? 'inl.res.bars95' : 'inl.res.barsU');
+    if (kind === 'bits') {
+      const names = { combined: t('inl.arch.combined'), run: (r: number) => runName(t, r), change: (r: number, a: number) => t('inl.arch.runDiff', { a: runName(t, r), b: runName(t, a) }) };
+      const d = bitsData(source.bw, change ? 'change' : 'error', interval, names);
+      let note = t('inl.arch.noBits');
+      if (d && d.view === 'error') {
+        const line = source.bw?.combined ? t(`inl.line.${source.table.chosen?.kind ?? 'terminal'}`) : '';
+        note = t('inl.arch.noteError', { line, bars, rms: d.residual ? d.residual.rms.toFixed(4) : '–', pct: d.residual ? (d.residual.explained * 100).toFixed(1) : '–' });
+      } else if (d && d.largest) {
+        const c = d.cats[d.largest.cat];
+        const lsb = source.bw?.combined?.lsbV ?? NaN;
+        note = t('inl.arch.noteChange', { bars, cat: weightName(t, c.kind, c.index), v: voltText(d.largest.value, 3), lsb: signed(d.largest.value / lsb, 4, true) });
+      } else if (d) note = t('inl.arch.noChange');
+      return { kind, bits: d, allan: null, note, choice: null };
+    }
+    const a = allanData(source.arch, pick);
+    if (!a) return { kind, bits: null, allan: null, note: t('inl.arch.noAllan'), choice: null };
+    const c = a.curves[0];
+    const w = allanWords(t, a);
+    const head = pick !== null && pick !== a.code ? t('inl.arch.notePick', { pick, c: a.code }) : '';
+    const more = a.curves.length > 1 ? t('inl.arch.noteMore', { k: a.curves.length - 1 }) : '';
+    const al = source.arch?.allan;
+    const codes = (al?.codes ?? []).filter((q) => q.curves.some((v) => v.m.length)).map((q) => q.code).sort((x, y) => x - y);
+    const mid = al && al.midCode !== null && codes.includes(al.midCode) ? al.midCode : null;
+    const choice = codeChoice(a.code, codes, pick, mid ?? codes[0] ?? a.code, mid !== null ? 'mid' : 'first');
+    return { kind, bits: null, allan: a, note: head + t('inl.arch.noteAllan', { c: a.code, n: c.n, run: c.run + 1, more, state: w.min }), choice };
+}
+
+
+export interface ArchOptions {
+  view?: ChartView;
+  style?: ChartStyle;
+  names?: Record<string, string>;
+}
+
+export type ArchBuild = { bits: (theme: ChartTheme, width: number, height: number) => BitsInput } | { allan: (theme: ChartTheme, width: number, height: number, screen?: boolean) => AllanInput };
+
+/** The chart's input at a theme and size, without hover (ArchBox spreads its own over it); null with no data. */
+export function archInput(v: ArchView, colour: string, o: ArchOptions, t: TFunc): ArchBuild | null {
+  const { view } = o;
+  const style = o.style ?? { traces: {} };
+  const names = o.names ?? {};
+  if (v.bits) {
+    const data = v.bits;
+    const words = bitsWords(t, data);
+    return { bits: (theme, width, height) => ({ width, height, data, theme, colour, words, hover: null, view, style, names, ownLegend: false }) };
+  }
+  if (v.allan) {
+    const data = v.allan;
+    const words = allanWords(t, data);
+    const plainWords = { ...words, title: t('inl.pick.code', { c: data.code }) };
+    return { allan: (theme, width, height, screen = false) => ({ width, height, data, theme, colour, words: screen ? words : plainWords, hover: null, view, style, names, ownLegend: false }) };
+  }
+  return null;
+}

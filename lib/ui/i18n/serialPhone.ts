@@ -17,6 +17,7 @@ export const en = {
   'serialPhone.loading': 'Loading…',
   'serialPhone.loading.editor': 'Loading the logger editor…',
   'serialPhone.loading.tile': 'Loading the tile settings…',
+  'serialPhone.loading.capture': 'Loading the capture builder…',
   'serialPhone.loading.port': 'Loading the port settings…',
   'serialPhone.loading.rules': 'Loading the colour rules…',
   'serialPhone.loading.macro': 'Loading the macro editor…',

@@ -15,7 +15,7 @@ export async function checkSweep({ build, ok, ownerViews, perf }) {
   const Lv = require(join(build, 'lib', 'inl', 'levels.js'));
   const Pr = require(join(build, 'lib', 'inl', 'pairs.js'));
   const Sw = require(join(build, 'lib', 'inl', 'pairSweep.js'));
-  const Ov = require(join(build, 'lib', 'inl', 'overview.js'));
+  const Ov = require(join(build, 'lib', 'inl', 'overviewLane.js'));
   const side = (view) => {
     const mask = Sel.selectionMask(view, Sel.defaultSelection());
     const steps = St.detectSteps(view, mask);

@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import * as importedStream from '../../../lib/waveforms/stream/index.ts';
 import * as importedLimits from '../../../lib/waveforms/limits.ts';
-import * as importedFft from '../../../lib/fft/data/parsers.ts';
+import * as importedFft from '../../../lib/fft/data/open.ts';
 import { findPython } from './check-mat5.mjs';
 import { publicFiles } from './fixtures/public.mjs';
 import { expect, HERE, REAL, rng, section, skip } from './lib.mjs';
@@ -244,9 +244,9 @@ export async function runParquetChecks() {
   {
     const p = [];
     try {
-      const ds = await fft.parseUploadedFile(new File([readFileSync(join(TMP, 'codec-zstd.parquet'))], 'scope.parquet'), 'fft1');
+      const ds = await fft.openFile(new File([readFileSync(join(TMP, 'codec-zstd.parquet'))], 'scope.parquet'), 'fft1');
       const names = ds.columns.map((c) => c.name).join(', ');
-      if (ds.format !== 'scope' || ds.rows !== 1000 || !/^Time.*, v, n$/.test(names)) p.push(`FFT: ${ds.format}, ${ds.rows} rows, columns ${names}`);
+      if (ds.format === 'csv' || ds.rows !== 1000 || !/^Time.*, v, n$/.test(names)) p.push(`FFT: ${ds.format}, ${ds.rows} rows, columns ${names}`);
       const ref = JSON.parse(readFileSync(join(TMP, 'ref.json'), 'utf8'))['codec-zstd.parquet'];
       if (ref && ds.data[1][500] !== f64(ref.channels.v.v)[500]) p.push(`v[500] = ${ds.data[1][500]}`);
     } catch (e) { p.push(e.message); }

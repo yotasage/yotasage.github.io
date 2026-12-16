@@ -33,8 +33,59 @@ import { en as emWavesEn, nb as emWavesNb } from './i18n/emWaves';
 import { en as emWhys1En, nb as emWhys1Nb } from './i18n/emWhys1';
 import { en as emWhys2En, nb as emWhys2Nb } from './i18n/emWhys2';
 import { en as emWhys3En, nb as emWhys3Nb } from './i18n/emWhys3';
-import { en as fftEn, nb as fftNb } from './i18n/fft';
-import { en as fftWaitsEn, nb as fftWaitsNb } from './i18n/fftWaits';
+import { en as fftEn } from './i18n/fft';
+import { nb as fftNb } from './i18n/fftNb';
+import { en as fftWaitsEn } from './i18n/fftWaits';
+import { nb as fftWaitsNb } from './i18n/fftWaitsNb';
+import { en as fftFigureEn } from './i18n/fftFigure';
+import { nb as fftFigureNb } from './i18n/fftFigureNb';
+import { en as fftDataEn } from './i18n/fftData';
+import { nb as fftDataNb } from './i18n/fftDataNb';
+import { en as fftUndoEn } from './i18n/fftUndo';
+import { nb as fftUndoNb } from './i18n/fftUndoNb';
+import { en as fftShellEn } from './i18n/fftShell';
+import { nb as fftShellNb } from './i18n/fftShellNb';
+import { en as fftSetupEn } from './i18n/fftSetup';
+import { nb as fftSetupNb } from './i18n/fftSetupNb';
+import { en as fftCursorsEn } from './i18n/fftCursors';
+import { nb as fftCursorsNb } from './i18n/fftCursorsNb';
+import { en as fftMarkersEn } from './i18n/fftMarkers';
+import { nb as fftMarkersNb } from './i18n/fftMarkersNb';
+import { en as fftResultsEn } from './i18n/fftResults';
+import { nb as fftResultsNb } from './i18n/fftResultsNb';
+import { en as fftChecksEn } from './i18n/fftChecks';
+import { nb as fftChecksNb } from './i18n/fftChecksNb';
+import { en as fftCheckTextEn } from './i18n/fftCheckText';
+import { nb as fftCheckTextNb } from './i18n/fftCheckTextNb';
+import { en as fftStripEn } from './i18n/fftStrip';
+import { nb as fftStripNb } from './i18n/fftStripNb';
+import { en as fftStripViewEn } from './i18n/fftStripView';
+import { nb as fftStripViewNb } from './i18n/fftStripViewNb';
+import { en as fftStartEn } from './i18n/fftStart';
+import { en as fftNoteEn } from './i18n/fftNote';
+import { en as fftNoteMoreEn } from './i18n/fftNoteMore';
+import { nb as fftStartNb } from './i18n/fftStartNb';
+import { nb as fftNoteNb } from './i18n/fftNoteNb';
+import { nb as fftNoteMoreNb } from './i18n/fftNoteMoreNb';
+import { en as fftKeysEn } from './i18n/fftKeys';
+import { nb as fftKeysNb } from './i18n/fftKeysNb';
+import { en as fftAutoEn } from './i18n/fftAuto';
+import { nb as fftAutoNb } from './i18n/fftAutoNb';
+import { en as fftCohEn } from './i18n/fftCoh';
+import { nb as fftCohNb } from './i18n/fftCohNb';
+import { en as fftWinEn } from './i18n/fftWin';
+import { nb as fftWinNb } from './i18n/fftWinNb';
+import { en as fftPlotEn } from './i18n/fftPlot';
+import { nb as fftPlotNb } from './i18n/fftPlotNb';
+import { en as fftCompareEn } from './i18n/fftCompare';
+import { nb as fftCompareNb } from './i18n/fftCompareNb';
+import { en as fftExportEn, nb as fftExportNb } from './i18n/fftExport';
+import { en as fftReportEn } from './i18n/fftReport';
+import { nb as fftReportNb } from './i18n/fftReportNb';
+import { en as fftTheoryEn } from './i18n/fftTheory';
+import { nb as fftTheoryNb } from './i18n/fftTheoryNb';
+import { en as fftTheoryMetricsEn } from './i18n/fftTheoryMetrics';
+import { nb as fftTheoryMetricsNb } from './i18n/fftTheoryMetricsNb';
 import { en as inlEn } from './i18n/inl';
 import { nb as inlNb } from './i18n/inlNb';
 import { en as inlPageEn } from './i18n/inlPage';
@@ -49,10 +100,12 @@ import { en as inlNoiseEn } from './i18n/inlNoise';
 import { nb as inlNoiseNb } from './i18n/inlNoiseNb';
 import { en as inlExportEn } from './i18n/inlExport';
 import { nb as inlExportNb } from './i18n/inlExportNb';
-import { en as inlExportMenuEn } from './i18n/inlExportMenu';
-import { nb as inlExportMenuNb } from './i18n/inlExportMenuNb';
-import { en as inlFigEn } from './i18n/inlFig';
-import { nb as inlFigNb } from './i18n/inlFigNb';
+import { en as inlExportTabEn } from './i18n/inlExportTab';
+import { nb as inlExportTabNb } from './i18n/inlExportTabNb';
+import { en as inlExportTab2En } from './i18n/inlExportTab2';
+import { nb as inlExportTab2Nb } from './i18n/inlExportTab2Nb';
+import { en as inlExportTab3En } from './i18n/inlExportTab3';
+import { nb as inlExportTab3Nb } from './i18n/inlExportTab3Nb';
 import { en as inlMemoryEn } from './i18n/inlMemory';
 import { nb as inlMemoryNb } from './i18n/inlMemoryNb';
 import { en as inlArchEn } from './i18n/inlArch';
@@ -63,6 +116,8 @@ import { en as inlAdcEn } from './i18n/inlAdc';
 import { nb as inlAdcNb } from './i18n/inlAdcNb';
 import { en as inlTheoryEn, nb as inlTheoryNb } from './i18n/inlTheory';
 import { en as inlTheory2En, nb as inlTheory2Nb } from './i18n/inlTheory2';
+import { en as inlTheoryFigEn, nb as inlTheoryFigNb } from './i18n/inlTheoryFig';
+import { en as inlTheoryFig2En, nb as inlTheoryFig2Nb } from './i18n/inlTheoryFig2';
 import { en as inlKeysEn } from './i18n/inlKeys';
 import { nb as inlKeysNb } from './i18n/inlKeysNb';
 import { en as inlRailEn } from './i18n/inlRail';
@@ -113,6 +168,12 @@ import { en as serialMacroEn } from './i18n/serialMacro';
 import { nb as serialMacroNb } from './i18n/serialMacroNb';
 import { en as serialTileEn } from './i18n/serialTile';
 import { nb as serialTileNb } from './i18n/serialTileNb';
+import { en as serialMeterEn } from './i18n/serialMeter';
+import { nb as serialMeterNb } from './i18n/serialMeterNb';
+import { en as serialReadPartsEn } from './i18n/serialReadParts';
+import { nb as serialReadPartsNb } from './i18n/serialReadPartsNb';
+import { en as serialCapsListEn } from './i18n/serialCapsList';
+import { nb as serialCapsListNb } from './i18n/serialCapsListNb';
 import { en as serialReviewEn } from './i18n/serialReview';
 import { nb as serialReviewNb } from './i18n/serialReviewNb';
 import { en as serialLoggerEdEn } from './i18n/serialLoggerEd';
@@ -121,6 +182,8 @@ import { en as serialGuideEn } from './i18n/serialGuide';
 import { nb as serialGuideNb } from './i18n/serialGuideNb';
 import { en as serialLogViewEn } from './i18n/serialLogView';
 import { nb as serialLogViewNb } from './i18n/serialLogViewNb';
+import { en as serialCaptureEn } from './i18n/serialCapture';
+import { nb as serialCaptureNb } from './i18n/serialCaptureNb';
 import { nb as serialNoteNb } from './i18n/serialNoteNb';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
 import { en as homeEn, nb as homeNb } from './i18n/home';
@@ -173,6 +236,7 @@ import { en as pythonDisplayEn, nb as pythonDisplayNb } from './i18n/python-disp
 import { en as pythonExamplesEn, nb as pythonExamplesNb } from './i18n/python-examples';
 import { en as pythonFilesEn, nb as pythonFilesNb } from './i18n/python-files';
 import { en as pythonLayoutEn, nb as pythonLayoutNb } from './i18n/python-layout';
+import { en as pythonMoveEn, nb as pythonMoveNb } from './i18n/python-move';
 import { en as pythonPackagesEn, nb as pythonPackagesNb } from './i18n/python-packages';
 import { en as qrGenEn, nb as qrGenNb } from './i18n/qrGen';
 import { en as qrReadEn, nb as qrReadNb } from './i18n/qrRead';
@@ -227,6 +291,31 @@ export const en = {
   ...calculusIdentitiesEn,
   ...fftEn,
   ...fftWaitsEn,
+  ...fftFigureEn,
+  ...fftDataEn,
+  ...fftUndoEn,
+  ...fftShellEn,
+  ...fftCursorsEn,
+  ...fftMarkersEn,
+  ...fftResultsEn,
+  ...fftChecksEn,
+  ...fftCheckTextEn,
+  ...fftStripEn,
+  ...fftStripViewEn,
+  ...fftStartEn,
+  ...fftNoteEn,
+  ...fftNoteMoreEn,
+  ...fftKeysEn,
+  ...fftAutoEn,
+  ...fftSetupEn,
+  ...fftCohEn,
+  ...fftWinEn,
+  ...fftPlotEn,
+  ...fftCompareEn,
+  ...fftExportEn,
+  ...fftReportEn,
+  ...fftTheoryEn,
+  ...fftTheoryMetricsEn,
   ...inlEn,
   ...inlPageEn,
   ...inlSettingsEn,
@@ -234,14 +323,17 @@ export const en = {
   ...inlCompareEn,
   ...inlNoiseEn,
   ...inlExportEn,
-  ...inlExportMenuEn,
-  ...inlFigEn,
+  ...inlExportTabEn,
+  ...inlExportTab2En,
+  ...inlExportTab3En,
   ...inlMemoryEn,
   ...inlArchEn,
   ...inlDriftEn,
   ...inlAdcEn,
   ...inlTheoryEn,
   ...inlTheory2En,
+  ...inlTheoryFigEn,
+  ...inlTheoryFig2En,
   ...inlKeysEn,
   ...inlRailEn,
   ...inlViewEn,
@@ -268,10 +360,14 @@ export const en = {
   ...serialRulesEn,
   ...serialMacroEn,
   ...serialTileEn,
+  ...serialMeterEn,
+  ...serialReadPartsEn,
+  ...serialCapsListEn,
   ...serialReviewEn,
   ...serialLoggerEdEn,
   ...serialGuideEn,
   ...serialLogViewEn,
+  ...serialCaptureEn,
   ...plotterEn,
   ...plotterRtbEn,
   ...plotterFitEn,
@@ -360,6 +456,7 @@ export const en = {
   ...pythonDisplayEn,
   ...pythonFilesEn,
   ...pythonLayoutEn,
+  ...pythonMoveEn,
   ...pythonPackagesEn,
   ...viewersEn,
   ...toolExamples1En,
@@ -387,6 +484,31 @@ export const nb: Record<TranslationKey, string> = {
   ...calculusIdentitiesNb,
   ...fftNb,
   ...fftWaitsNb,
+  ...fftFigureNb,
+  ...fftDataNb,
+  ...fftUndoNb,
+  ...fftShellNb,
+  ...fftCursorsNb,
+  ...fftMarkersNb,
+  ...fftResultsNb,
+  ...fftChecksNb,
+  ...fftCheckTextNb,
+  ...fftStripNb,
+  ...fftStripViewNb,
+  ...fftStartNb,
+  ...fftNoteNb,
+  ...fftNoteMoreNb,
+  ...fftKeysNb,
+  ...fftAutoNb,
+  ...fftSetupNb,
+  ...fftCohNb,
+  ...fftWinNb,
+  ...fftPlotNb,
+  ...fftCompareNb,
+  ...fftExportNb,
+  ...fftReportNb,
+  ...fftTheoryNb,
+  ...fftTheoryMetricsNb,
   ...inlNb,
   ...inlPageNb,
   ...inlSettingsNb,
@@ -394,14 +516,17 @@ export const nb: Record<TranslationKey, string> = {
   ...inlCompareNb,
   ...inlNoiseNb,
   ...inlExportNb,
-  ...inlExportMenuNb,
-  ...inlFigNb,
+  ...inlExportTabNb,
+  ...inlExportTab2Nb,
+  ...inlExportTab3Nb,
   ...inlMemoryNb,
   ...inlArchNb,
   ...inlDriftNb,
   ...inlAdcNb,
   ...inlTheoryNb,
   ...inlTheory2Nb,
+  ...inlTheoryFigNb,
+  ...inlTheoryFig2Nb,
   ...inlKeysNb,
   ...inlRailNb,
   ...inlViewNb,
@@ -428,10 +553,14 @@ export const nb: Record<TranslationKey, string> = {
   ...serialRulesNb,
   ...serialMacroNb,
   ...serialTileNb,
+  ...serialMeterNb,
+  ...serialReadPartsNb,
+  ...serialCapsListNb,
   ...serialReviewNb,
   ...serialLoggerEdNb,
   ...serialGuideNb,
   ...serialLogViewNb,
+  ...serialCaptureNb,
   ...plotterNb,
   ...plotterRtbNb,
   ...plotterFitNb,
@@ -520,6 +649,7 @@ export const nb: Record<TranslationKey, string> = {
   ...pythonDisplayNb,
   ...pythonFilesNb,
   ...pythonLayoutNb,
+  ...pythonMoveNb,
   ...pythonPackagesNb,
   ...viewersNb,
   ...toolExamples1Nb,

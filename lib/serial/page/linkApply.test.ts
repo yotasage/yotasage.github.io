@@ -10,6 +10,7 @@ import { decodeLink, encodeLink, withLink } from './link';
 import { linkOf, sessionOfLink, type LinkShown } from './linkApply';
 import { checkLoggerSpec } from './loggerCheck';
 import { cleanSpec, type LoggerEntry } from './loggers';
+import { migrate } from './captureMigrate';
 import { checkMacros, macroFromPreset, type Macro } from './macros';
 import { newFilterId, type FilterSpec } from './readingSettings';
 import { exampleSourceId, planOpen, sessionPatterns, withoutRunaways, type SessionParts } from './sessionApply';
@@ -20,7 +21,7 @@ const PALETTE = ['#0072b2', '#d55e00', '#009e73', '#cc79a7'];
 function empty(): SessionParts {
   return {
     ports: { list: [] }, macros: { sets: {} }, rules: { list: [] }, tiles: { list: [], collapsed: false },
-    loggers: { list: [] }, filters: { by: {} }, view: { ...DEFAULT_VIEW },
+    loggers: { list: [] }, filters: { by: {} }, view: { ...DEFAULT_VIEW }, captures: { list: [] },
   };
 }
 
@@ -45,8 +46,8 @@ function setup(): { parts: SessionParts; lab: LinkShown; pico: LinkShown } {
     ports: { list: [pico] },
     macros: { sets: { [`device:${d.id}`]: checkMacros(ms), [pico.id]: checkMacros([macroFromPreset({ label: 'pm', text: 'status' } as never, [])]) } },
     rules: { list: checkRules(rules) },
-    tiles: { list: checkTiles(tiles), collapsed: false },
-    loggers: { list: loggers },
+    // V2a: the page holds the model (D506): captures, loggers picking values, tiles of a port and a value
+    ...((m) => ({ tiles: { list: m.tiles, collapsed: false }, loggers: { list: m.loggers }, captures: { list: m.captures } }))(migrate({ loggers, tiles: checkTiles(tiles) })),
     filters: { by: { [sid]: fl, 'port-1': [{ id: 'f1', text: 'debug', regex: false, caseSensitive: false, mode: 'hide', on: false }] } },
   };
   return {

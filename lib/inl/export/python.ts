@@ -21,8 +21,9 @@ import { csvCell, mplText, pyColour, pyNum, pyStr } from '../../plotter/escape';
 import { setupLayout, type ExportSetup } from '../../plotter/exportPresets';
 import type { MarkerShape } from '../../plotter/types';
 import { NOTE_LOOK } from '../plot/annotate';
+import { cornerText } from '../plot/fitText';
 import { CHECK, LEGEND_HELPER, MESH_HELPER, TIME_HELPER } from './pyparts';
-import type { PyFigure, PyLook, PyNote, PyPanel, PySeries } from './pyspec/types';
+import type { PyFigure, PyFigureLook, PyLook, PyNote, PyPanel, PySeries } from './pyspec/types';
 
 /** The Default's tick text is its width over this (P6b-1). */
 const DEFAULT_TEXT_SHARE = 40;
@@ -62,7 +63,7 @@ const KEYWORDS = new Set(
   'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield'.split(' ')
 );
 /** Names the script itself uses. */
-const RESERVED = new Set(['np', 'plt', 'ticker', 'os', 'fig', 'axs', 'gs', 'matplotlib', 'HERE', 'DPI', 'W_IN', 'H_IN', 'D', 'split', 'si', 'tag', 'read_data', 'handles', 'labels', 'eb', 'a', 'b', 'v', 'h', 'l', 'mesh', 'clock', 'seconds', 'points_of', 'drawn_points', 'covers', 'place_legend']);
+const RESERVED = new Set(['np', 'plt', 'ticker', 'os', 'fig', 'axs', 'gs', 'matplotlib', 'HERE', 'DPI', 'W_IN', 'H_IN', 'D', 'split', 'si', 'tag', 'read_data', 'handles', 'labels', 'eb', 'a', 'b', 'v', 'h', 'l', 'mesh', 'clock', 'seconds', 'points_of', 'drawn_points', 'text_boxes', 'covers', 'place_legend', 'FIT', 'CORNER', 'fit_corner', 'fit_note', 'fit_labels', 't', 'alts']);
 
 /** A Python identifier from an id (`stepCode` → `step_code`, `poly:2` → `poly_2`). */
 export function pyName(id: string): string {
@@ -73,8 +74,55 @@ export function pyName(id: string): string {
   return s;
 }
 
+/**
+ * E4b: matplotlib's `cmr10` (the thesis preset's Computer Modern) is in TeX's encoding: `"`, `<`, `>`, `\`, `_`, `{`,
+ * `|`, `}` and U+00A0–U+00C4 (`±`, `°`, `µ`, …) and U+2219 map to other glyphs (`±` prints "ffi"), and it has no
+ * other character outside ASCII (`−`, `→`, `æ` print as boxes). With it, every character but the letters, digits and
+ * the safe ASCII marks goes through mathtext (`cm` set): TeX's symbol where there is one (`\pm`, `\rightarrow`, `-` for
+ * the minus), else upright from STIX (matplotlib's fallback for `cm`), through `\mathbb` for the code points cmr10 maps
+ * wrongly. Spaces of every width stay plain spaces (fit_labels breaks a label at one).
+ */
+const CM_SAFE = /^[A-Za-z0-9 !#%&'()*+,\-./:;=?@[\]^`~\n\r\t]$/;
+const CM_MATH: Readonly<Record<string, string>> = {
+  '\u2212': '-', '\u00b1': '\\pm', '\u2213': '\\mp', '\u2192': '\\rightarrow', '\u2190': '\\leftarrow', '\u2194': '\\leftrightarrow', '\u21d2': '\\Rightarrow',
+  '\u00d7': '\\times', '\u00b7': '\\cdot', '\u2219': '\\cdot', '\u00f7': '\\div', '\u2248': '\\approx', '\u2264': '\\leq', '\u2265': '\\geq', '\u2260': '\\neq',
+  '\u221e': '\\infty', '\u00b5': '\\mu', '\u03bc': '\\mu', '\u00b0': '^{\\circ}', '<': '<', '>': '>', '|': '|', '\\': '\\backslash', _: '\\_',
+  '{': '\\{', '}': '\\}', '"': '\\mathrm{\u201d}', '\u0394': '\\Delta', '\u03a9': '\\Omega', '\u03a3': '\\Sigma', '\u03a6': '\\Phi', '\u0393': '\\Gamma',
+  '\u0398': '\\Theta', '\u039b': '\\Lambda', '\u03a0': '\\Pi', '\u03a8': '\\Psi', '\u039e': '\\Xi', '\u00a7': '\\S', '\u00b6': '\\P', '\u00ac': '\\neg',
+  '\u00b2': '^{2}', '\u00b3': '^{3}', '\u00b9': '^{1}', '\u2026': '\\ldots',
+};
+const SPACES = /^[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]$/;
+const cmMath = (ch: string): string => {
+  const m = CM_MATH[ch];
+  if (m !== undefined) return m;
+  const c = ch.codePointAt(0) ?? 0;
+  return (c >= 0xa0 && c <= 0xc4) || c === 0x2219 ? `\\mathbb{${ch}}` : `\\mathrm{${ch}}`;
+};
+
+/** Text for matplotlib in `cmr10`: the safe characters as they are, `$` a dollar, every other one as mathtext. */
+export function cmuText(t: string): string {
+  let out = '';
+  let math = '';
+  for (const ch of t) {
+    const space = SPACES.test(ch);
+    if (space || ch === '$' || CM_SAFE.test(ch)) {
+      if (math) {
+        out += `$${math}$`;
+        math = '';
+      }
+      out += ch === '$' ? '\\$' : space ? ' ' : ch;
+    } else math += cmMath(ch);
+  }
+  return math ? `${out}$${math}$` : out;
+}
+
+/** Text as the script writes it in the setup's font (`cmu`: `cmuText`, else `$` kept a dollar). */
+export const mplFontText = (t: string, cmu: boolean): string => (cmu ? cmuText(t) : mplText(t));
+
+/** The font of the script being written (pythonScript sets it; the writer is synchronous). */
+let CMU = false;
 /** A label for matplotlib: `$` kept a dollar; a leading `_` (which hides a legend entry) after a space. */
-const mplLabel = (t: string): string => mplText(t.startsWith('_') ? ` ${t}` : t);
+const mplLabel = (t: string): string => mplFontText(t.startsWith('_') ? ` ${t}` : t, CMU);
 const pyText = (t: string): string => pyStr(mplLabel(t));
 const r4 = (v: number): string => pyNum(Math.round(v * 1e4) / 1e4);
 
@@ -254,7 +302,10 @@ function seriesLines(D: DataSet, s: PySeries, ax: string, S: Scale): string[] {
     case 'text': {
       const coords = s.frame === 'axes' ? ['xycoords="axes fraction"'] : s.frame === 'xdata' ? [`xycoords=${ax}.get_xaxis_transform()`] : [];
       const off = s.dx || s.dy ? [`xytext=(${r4((s.dx ?? 0) * S.k)}, ${r4((s.dy ?? 0) * S.k)})`, 'textcoords="offset points"'] : [];
-      L.push(call(`${ax}.annotate`, [pyText(s.text), `(${pyNum(s.x)}, ${pyNum(s.y)})`, ...coords, ...off, `ha=${pyStr(s.ha)}`, `va=${pyStr(s.va)}`, `fontsize=${r4(s.size * S.k)}`, ...(s.bold ? ['fontweight="bold"'] : []), ...kw(s.look, S), gidKw(s)]));
+      const note = call(`${ax}.annotate`, [pyText(s.text), `(${pyNum(s.x)}, ${pyNum(s.y)})`, ...coords, ...off, `ha=${pyStr(s.ha)}`, `va=${pyStr(s.va)}`, `fontsize=${r4(s.size * S.k)}`, ...(s.bold ? ['fontweight="bold"'] : []), ...kw(s.look, S), gidKw(s)]);
+      // E4c: fit_note puts it on the other side of its point, or a shorter form, when it runs out of its panel.
+      // E4d: a text in a corner of its panel moves to a corner free of data (fit_corner).
+      L.push(s.alt?.length ? `FIT.append((${note}, [${s.alt.map(pyText).join(', ')}]))` : cornerText(s) ? `CORNER.append(${note})` : note);
       break;
     }
   }
@@ -316,12 +367,41 @@ function axesLines(p: PyPanel, ax: string): string[] {
   return L;
 }
 
+/** E3 (D86): the look's grid, spines and tick direction on a panel (a categorical y keeps no grid, as the chart). */
+function lookLines(p: PyPanel, ax: string, L: PyFigureLook, S: Scale): string[] {
+  const out: string[] = [];
+  if (L.grid && !p.yCategories) {
+    if (L.grid === 'none') out.push(`${ax}.grid(False, which="both")`);
+    else
+      out.push(
+        `${ax}.grid(True, which="major")`,
+        L.grid === 'minor' ? `${ax}.grid(True, which="minor", color=${pyColour(L.gridMinor, '#eef0f4')}, linewidth=${r4(0.6 * S.lf)})` : `${ax}.grid(False, which="minor")`
+      );
+  }
+  if (L.frame === 'axes') out.push(`${ax}.spines[["top", "right"]].set_visible(False)`);
+  else if (L.frame === 'none') out.push(`${ax}.spines[:].set_visible(False)`);
+  if (L.ticks) {
+    const m = L.ticks === 'in' && L.frame === 'box' ? 'True' : 'False';
+    out.push(`${ax}.tick_params(which="both", direction="${L.ticks}", top=${m}, right=${m})`);
+  }
+  return out;
+}
 
 /** The setup's font: STIX, or matplotlib's Computer Modern for the CMU preset. */
 const fontOf = (setup: ExportSetup) => (setup.pubFont === 'cmu' ? { serif: 'cmr10', math: 'cm', name: 'Computer Modern (cmr10)' } : { serif: 'STIXGeneral', math: 'stix', name: 'STIX' });
 
 /** The matplotlib script of `fig` at `setup`, with its data file when the data do not fit in it. */
 export function pythonScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions = {}): PythonFile {
+  const was = CMU;
+  CMU = setup.pubFont === 'cmu';
+  try {
+    return writeScript(fig, setup, o);
+  } finally {
+    CMU = was;
+  }
+}
+
+function writeScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions): PythonFile {
   const stem = (o.stem ?? 'inl_figure').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/, '') || 'inl_figure';
   const lay = setupLayout(setup, fig.width / fig.height);
   // A text size: the tick text at it. The Default (none): a fortieth of the width, 9–18 pt (18 pt on its 10 in), so
@@ -365,27 +445,40 @@ export function pythonScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions
   body.push(`PANELS = [${axes.join(', ')}]`);
   const title = fig.panels[0]?.title;
   if (title) body.push(`${axes[0]}.set_title(${pyText(title)}, loc="left", fontsize=${r4(11 * k)}, fontweight="bold")`);
+  const look = fig.look;
+  // E3: the figure's title over everything, a legend above the panels under it (constrained layout).
+  if (look?.title) body.push(`fig.suptitle(${pyText(look.title)}, fontsize=${r4(12 * (look.titleScale ?? 1) * k)})`);
+  const fits = fig.panels.some((p) => p.series.some((s) => s.kind === 'text' && !!s.alt?.length));
+  const corners = fig.panels.some((p) => p.series.some((s) => s.kind === 'text' && !s.alt?.length && cornerText(s)));
+  if (fits) body.push('FIT = []');
+  if (corners) body.push('CORNER = []');
   for (const p of fig.panels) {
     const ax = axName.get(p.id) as string;
     body.push('', `# Panel ${p.id.replace(/[^A-Za-z0-9_:-]/g, '')}`);
     for (const s of p.series) body.push(...seriesLines(D, s, ax, S));
     body.push(...axesLines(p, ax));
+    if (look) body.push(...lookLines(p, ax, look, S));
   }
   fig.notes.forEach((nt, i) => {
     const ax = axName.get(nt.panel);
     if (ax) body.push(...noteLines(nt, i, ax, S, th.plot));
   });
   const legendAx = fig.legend ? fig.panels.findIndex((p) => p.id === fig.legend!.panel) : -1;
-  body.push('', 'fit_labels()', 'LEGEND = None');
+  body.push('', `fit_labels(${r4(fig.tickSize * k)})`, ...(fits ? ['for t, alts in FIT:', '    fit_note(t, alts)'] : []), ...(corners ? ['for t in CORNER:', '    fit_corner(t)'] : []), 'LEGEND = None');
   if (fig.legend && legendAx >= 0) {
+    const lg = fig.legend;
+    const outside = lg.loc === 'outside right' || lg.loc === 'below';
+    const more = lg.ncols !== undefined || lg.frameon !== undefined || lg.keep ? `, ${lg.ncols ?? 1}, ${lg.frameon === false ? 'False' : 'True'}${lg.keep ? ', True' : ''}` : '';
     body.push(
-      '# The legend over every panel, where it covers no data (else above the top panel).',
+      outside ? `# The legend ${lg.loc === 'below' ? 'below' : 'right of'} the panels.` : '# The legend over every panel, where it covers no data (else above the top panel).',
       'handles, labels = [], []',
       'for a in PANELS:',
       '    h, l = a.get_legend_handles_labels()',
       '    handles += h',
       '    labels += l',
-      `LEGEND = place_legend(${axes[legendAx]}, handles, labels, ${pyStr(fig.legend.loc)})`
+      ...(outside
+        ? [`LEGEND = fig.legend(handles, labels, loc=${pyStr(lg.loc === 'below' ? 'outside lower center' : 'outside right upper')}, ncols=${lg.ncols ?? 1}, frameon=${lg.frameon === false ? 'False' : 'True'})`, 'LEGEND.outside = True']
+        : [`LEGEND = place_legend(${axes[legendAx]}, handles, labels, ${pyStr(lg.loc)}${more})`])
     );
   }
 
@@ -413,7 +506,7 @@ export function pythonScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions
     `    "font.serif": [${pyStr(font.serif)}, "DejaVu Serif"],`,
     `    "mathtext.fontset": ${pyStr(font.math)},`,
     `    "font.size": ${r4(fig.tickSize * k)},`,
-    `    "axes.labelsize": ${r4(fig.labelSize * k)},`,
+    `    "axes.labelsize": ${r4(fig.labelSize * (fig.look?.labelScale ?? 1) * k)},`,
     `    "xtick.labelsize": ${r4(fig.tickSize * k)},`,
     `    "ytick.labelsize": ${r4(fig.tickSize * k)},`,
     `    "legend.fontsize": ${r4(fig.tickSize * k)},`,
@@ -431,11 +524,11 @@ export function pythonScript(fig: PyFigure, setup: ExportSetup, o: PythonOptions
     `    "figure.facecolor": ${pyColour(th.bg, '#ffffff')},`,
     `    "savefig.facecolor": ${pyColour(th.bg, '#ffffff')},`,
     `    "axes.facecolor": ${pyColour(th.plot, '#ffffff')},`,
-    `    "axes.edgecolor": ${pyColour(th.axis, '#8a93a3')},`,
+    `    "axes.edgecolor": ${pyColour(fig.look?.frame ? th.ink : th.axis, '#8a93a3')},`,
     `    "axes.labelcolor": ${pyColour(th.ink2, '#526075')},`,
     `    "text.color": ${pyColour(th.ink, '#1b2330')},`,
-    `    "xtick.color": ${pyColour(th.axis, '#8a93a3')},`,
-    `    "ytick.color": ${pyColour(th.axis, '#8a93a3')},`,
+    `    "xtick.color": ${pyColour(fig.look?.frame ? th.ink : th.axis, '#8a93a3')},`,
+    `    "ytick.color": ${pyColour(fig.look?.frame ? th.ink : th.axis, '#8a93a3')},`,
     `    "xtick.labelcolor": ${pyColour(th.ink2, '#526075')},`,
     `    "ytick.labelcolor": ${pyColour(th.ink2, '#526075')},`,
     '    "axes.grid": True,',

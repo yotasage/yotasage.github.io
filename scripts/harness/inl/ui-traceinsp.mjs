@@ -17,7 +17,7 @@
 // - the coordinator's shots in Dark: out/p5b-inspector-1440.png and out/p5b-inspector-390.png, downscaled to ≤ 1000 px;
 //   W5b: out/w5b-traces-<sweep|inl>-<1440|390>.png, the Traces tab on the Sweep and on the INL chart.
 // `traceA11y` (area a11y) and `traceContrast` (area contrast) check the section in each theme.
-import { grab, text } from './ui-exports.mjs';
+import { grab, grabData, grabFigure, text } from './ui-exports.mjs';
 import { legendOf } from './ui-plotlooks.mjs';
 import { chartTab } from './ui-strip.mjs';
 import { openTraces, pickChoice, showInspector } from './ui-insp.mjs';
@@ -263,15 +263,15 @@ async function changes(h, page) {
 /** All the looks in the SVG, PNG and PDF exports and the report. */
 async function exports(h, page) {
   const { ok } = h;
-  const svg = svgLooks(text(await grab(page, '[data-testid=inl-chart-export-svg]', '[data-testid=inl-chart-export]')));
+  const svg = svgLooks(text(await grabFigure(page, 'inl-chart-export', 'svg')));
   ok(svg.strokes > 0 && svg.widths.some((w) => +w >= 3) && svg.dashed > 0 && svg.fills > 0 && svg.opacities.some((v) => v && +v > 0 && +v <= 0.45) && svg.named,
     'INL SVG export: the magenta line at its width, dashed, with its square markers, at 40 % and named "My INL"', JSON.stringify(svg));
-  const png = await pngMagenta(page, (await grab(page, '[data-testid=inl-chart-export-png]', '[data-testid=inl-chart-export]')).bytes);
+  const png = await pngMagenta(page, (await grabFigure(page, 'inl-chart-export', 'png')).bytes);
   ok(png > 100, 'INL PNG export: the line in its colour at its opacity', `${png} px`);
-  const pdf = await pdfLooks((await grab(page, '[data-testid=inl-chart-export-pdf]', '[data-testid=inl-chart-export]')).bytes);
+  const pdf = await pdfLooks((await grabFigure(page, 'inl-chart-export', 'pdf')).bytes);
   ok(pdf.magenta > 0 && [...pdf.widths].some((w) => w >= 3) && pdf.dashes > 0 && [...pdf.alphas].some((a) => a > 0 && a <= 0.45) && pdf.text.includes('My INL'),
     'INL PDF export: the magenta line at its width, dashed, at 40 % and named "My INL" (pdf.js operators and text)', JSON.stringify({ ...pdf, text: pdf.text.slice(0, 40), widths: [...pdf.widths].slice(0, 8), alphas: [...pdf.alphas] }));
-  const rep = svgLooks(text(await grab(page, '[data-testid=inl-exp-report-html]')));
+  const rep = svgLooks(text(await grabData(page, 'report-html')));
   ok(rep.strokes > 0 && rep.widths.some((w) => +w >= 2) && rep.dashed > 0 && rep.opacities.some((v) => v && +v > 0 && +v <= 0.45) && rep.named, 'report (HTML): its INL charts draw the line in its looks and name it "My INL"', JSON.stringify(rep));
 }
 
@@ -363,7 +363,7 @@ export async function areaPlotLooks(browser, base, flags, h) {
   await untilSection(page, (s) => s.trace === 'inl');
   await changes(h, page);
   await exports(h, page);
-  const ses = await grab(page, '[data-testid=inl-exp-session-save]');
+  const ses = await grab(page, '[data-testid=inl-menu-session-save]');
   const sj = JSON.parse(text(ses));
   const lk = sj.plots?.looks?.inl?.traces?.inl;
   ok(lk?.colour?.toLowerCase() === MAGENTA && lk.width === 4 && lk.dash === 'dashed' && lk.marker === 'square' && lk.markerSize === 6 && lk.opacity === 0.4 && lk.label === 'My INL', 'session file: plots.looks.inl holds every look of the INL trace', JSON.stringify(lk));
@@ -418,7 +418,7 @@ export async function areaPlotLooks(browser, base, flags, h) {
     seen[k] = gl && ink.out > 20 ? 'ok' : `legend ${gl ? 'ok' : rowOf((await legendOf(lp, sel))?.L, lid)?.colour}, ink ${ink.out}`;
   }
   ok(/line width of/.test(lu ?? '') && kinds.every((k) => seen[k] === 'ok'), 'a log\'s look from Logs (every chart) shows on the Sweep, the Logs comparison and Noise', JSON.stringify(seen));
-  const ls = JSON.parse(text(await grab(lp, '[data-testid=inl-exp-session-save]')));
+  const ls = JSON.parse(text(await grab(lp, '[data-testid=inl-menu-session-save]')));
   ok(ls.edit?.colours?.[logId] === MAGENTA && ls.plots?.looks?.['*']?.traces?.[lid]?.width === 3, 'session file: the log\'s colour in edit.colours and its width under the looks\' kind *', JSON.stringify({ c: ls.edit?.colours, all: ls.plots?.looks?.['*'] }));
   // Only in this chart: the Sweep green, the comparison and Noise still magenta.
   await lp.click('[data-testid=inl-chart-tab-sweep]');

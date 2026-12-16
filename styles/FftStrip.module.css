@@ -1,0 +1,575 @@
+/* U4d-1 (D38): the headline strip above the plot (components/Fft/HeadlineStrip.tsx): tiles of a label, the value in
+   large type and one sub-line in words, each a pointer to its home; Customize… at the end. One row always (the strip
+   never takes a second row from the plot): the tiles share it, a value is never cut, a long label or sub-line ends in
+   an ellipsis with its whole text in the tile's tooltip, and when even the values do not fit the row scrolls sideways
+   (on a phone it is swiped, the only sideways scroll of the phone layout). From seven tiles the values are smaller. */
+
+.strip {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: var(--pl-space-1);
+  padding: var(--pl-space-1);
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+/* The strip's place while its chunk arrives (components/Fft/lazy.tsx), the strip's own height. */
+.hold {
+  height: 76px;
+}
+
+[data-mode='phone'] .hold {
+  height: 73px;
+}
+
+/* U4d-2a: the place of a collapsed strip (components/Fft/FftTool.tsx marks its slot). */
+.slot {
+  display: contents;
+}
+
+.slot[data-collapsed] .hold {
+  height: 7px;
+}
+
+[data-mode='phone'] .slot[data-collapsed] .hold {
+  height: 45px;
+}
+
+.row {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--pl-space-1);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  list-style: none;
+  /* Its layout and style stay inside it: a frame of the plot's pan or hover never reaches the tiles. */
+  contain: layout style;
+}
+
+/* More tiles than fit: a fade at the side that has more (HeadlineStrip sets data-more). */
+.row[data-more='end'] {
+  mask-image: linear-gradient(to right, var(--pl-ink) calc(100% - 40px), transparent);
+}
+
+.row[data-more='start'] {
+  mask-image: linear-gradient(to left, var(--pl-ink) calc(100% - 40px), transparent);
+}
+
+.row[data-more='start end'] {
+  mask-image: linear-gradient(to right, transparent, var(--pl-ink) 40px, var(--pl-ink) calc(100% - 40px), transparent);
+}
+
+.tile {
+  flex: 1 1 auto;
+  min-width: min-content;
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+}
+
+.main {
+  flex: 1 1 auto;
+  /* One column as wide as the widest line, never narrower than the value: a label or sub-line (overflow hidden)
+     has no automatic minimum, the value has its whole width. */
+  display: grid;
+  grid-template-columns: minmax(auto, max-content);
+  align-content: center;
+  row-gap: 1px;
+  padding: 3px 2px 4px var(--pl-space-2);
+  border: 0;
+  border-radius: var(--pl-radius-s) 0 0 var(--pl-radius-s);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.main {
+  cursor: pointer;
+}
+
+button.main:hover {
+  background: var(--pl-well-hover);
+}
+
+button.main:focus-visible,
+.menuBtn:focus-visible,
+.customize:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+.label,
+.sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.label {
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  font-weight: 600;
+  color: var(--pl-ink-2);
+  white-space: nowrap;
+}
+
+.value {
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.3rem;
+  line-height: 1.15;
+  font-weight: 700;
+  color: var(--pl-ink);
+  white-space: nowrap;
+}
+
+.row[data-many] .value {
+  font-size: 1.1rem;
+  line-height: 1.25;
+}
+
+/* U7b (BL312): on a desk a row that would scroll is tight (HeadlineStrip sets data-tight): the values a step smaller
+   at the same line height and each tile's ⋮ in its top right corner over the label's line, so six tiles fit the plot
+   column at 1024 px with both panels open. A phone's row is swiped as before. */
+@media (min-width: 768px) {
+  .row[data-tight] .tile {
+    position: relative;
+  }
+
+  .row[data-tight] .main {
+    padding-left: 6px;
+  }
+
+  .row[data-tight] .label {
+    padding-right: 22px;
+  }
+
+  .row[data-tight] .value {
+    font-size: 1.1rem;
+    line-height: 1.36;
+  }
+
+  .row[data-tight] .menuBtn {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 24px;
+    height: 24px;
+    border-left: 0;
+    border-radius: 0 var(--pl-radius-s) 0 var(--pl-radius-s);
+  }
+}
+
+.unit {
+  margin-left: 0.3em;
+  font-size: var(--pl-text-m);
+  font-weight: 500;
+  color: var(--pl-ink-2);
+}
+
+.sub {
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  color: var(--pl-ink-3);
+  white-space: nowrap;
+}
+
+.none .value {
+  color: var(--pl-ink-3);
+}
+
+/* The reason a figure shows "—" is read whole. */
+.none .sub {
+  overflow: visible;
+}
+
+.menuBtn {
+  flex: none;
+  align-self: stretch;
+  width: 22px;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid transparent;
+  border-radius: 0 var(--pl-radius-s) var(--pl-radius-s) 0;
+  background: none;
+  color: var(--pl-ink-3);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.menuBtn:hover,
+.menuBtn[aria-expanded='true'] {
+  border-left-color: var(--pl-line);
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.customize {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 0 var(--pl-space-2);
+  border: 1px dashed var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.customize:hover,
+.customize[aria-expanded='true'] {
+  border-color: var(--pl-accent);
+  color: var(--pl-accent);
+}
+
+.presetName {
+  color: var(--pl-ink-3);
+}
+
+.empty {
+  flex: 1 1 auto;
+  align-self: center;
+  margin: 0;
+  padding: var(--pl-space-2);
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-3);
+}
+
+/* U4d-2a: a tile with a limit. Pass or fail in the status colours (a stripe down its left and a tint) and always with
+   a word and a symbol at the start of its sub-line (never colour alone); the word stays in the ink, so it reads in
+   Light, Dark and High Contrast. A limit in a unit the tile no longer has ("na") is only words. */
+.tile[data-verdict='pass'] {
+  border-color: var(--pl-good);
+  box-shadow: inset 3px 0 0 var(--pl-good);
+  background: linear-gradient(var(--pl-good-soft), var(--pl-good-soft)), var(--pl-panel-raised);
+}
+
+.tile[data-verdict='fail'] {
+  border-color: var(--pl-bad);
+  box-shadow: inset 3px 0 0 var(--pl-bad);
+  background: linear-gradient(var(--pl-bad-soft), var(--pl-bad-soft)), var(--pl-panel-raised);
+}
+
+.mark {
+  font-weight: 700;
+  color: var(--pl-ink);
+}
+
+.sym {
+  margin-right: 0.25em;
+  font-weight: 700;
+}
+
+.tile[data-verdict='pass'] .sym,
+.expand[data-verdict='pass'] .sym {
+  color: var(--pl-good);
+}
+
+.tile[data-verdict='fail'] .sym,
+.expand[data-verdict='fail'] .sym {
+  color: var(--pl-bad);
+}
+
+/* ▴ at the strip's end collapses it (one undo entry). */
+.collapse {
+  flex: none;
+  width: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink-3);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.collapse:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+/* Collapsed: a thin bar across the stage (D39: the plot keeps ≥ 60 % of 1440×900 with both panels open), with a tab
+   hanging from its left end over the corner of the plot's title band that brings the strip back. */
+.strip.collapsed {
+  height: 6px;
+  padding: 0;
+  border-bottom: 1px solid var(--pl-line-strong);
+  background: var(--pl-well);
+}
+
+.expand {
+  position: absolute;
+  top: 100%;
+  left: var(--pl-space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  height: 22px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line-strong);
+  border-top: 0;
+  border-radius: 0 0 var(--pl-radius-s) var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-tab);
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.expand:hover {
+  color: var(--pl-ink);
+  background: var(--pl-well-hover);
+}
+
+.collapse:focus-visible,
+.expand:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+.summary {
+  padding-left: var(--pl-space-1);
+  border-left: 1px solid var(--pl-line);
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
+/* A phone: one row of tiles swiped sideways (the only sideways scroll of the phone layout), Customize… beside it. */
+[data-mode='phone'] .row {
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+[data-mode='phone'] .row::-webkit-scrollbar {
+  display: none;
+}
+
+[data-mode='phone'] .tile {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+}
+
+[data-mode='phone'] .value,
+[data-mode='phone'] .row[data-many] .value {
+  font-size: 1.15rem;
+  line-height: 1.15;
+}
+
+[data-mode='phone'] .customize {
+  padding: 0 6px;
+}
+
+/* U4d-2a: on a phone the collapsed strip is a bar of its own with the tab in it (the plot's title is as wide as the
+   screen, so the tab does not hang over it); the plot keeps far more than 60 % of 390×844. */
+[data-mode='phone'] .strip.collapsed {
+  height: auto;
+  padding: 2px var(--pl-space-2);
+}
+
+[data-mode='phone'] .expand {
+  position: static;
+  border-top: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  box-shadow: none;
+}
+
+/* U4d-2b: a tile's difference to the reference dataset, on its label's line (the strip keeps its height); the
+   reference is named once, under Customize…'s preset (its name ends in an ellipsis, whole in the tooltips), and in the
+   meter view after each difference. */
+.top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pl-space-2);
+  min-width: 0;
+}
+
+.top .label {
+  flex: none;
+}
+
+.delta {
+  flex: none;
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--pl-ink);
+  white-space: nowrap;
+}
+
+.vs {
+  margin-left: 0.4em;
+  font-weight: 400;
+  color: var(--pl-ink-3);
+}
+
+.customize .presetName {
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ▣ at the strip's end: the meter view (pressed while it is shown). */
+.meterBtn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink-3);
+  cursor: pointer;
+}
+
+.meterBtn:hover,
+.meterBtn[aria-pressed='true'] {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.meterBtn:focus-visible,
+.back:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+/* U4d-2b: the meter view. The strip covers the whole stage (the plot stays underneath, inert, with its view as it was):
+   a line naming the dataset with Customize…, ▣ and "Back to plot", then the tiles in a grid whose columns and value size
+   components/Fft/HeadlineStrip.tsx sets (--cols, --mf) from lib/fft/stripView.ts meterLayout, the largest type that
+   fits every tile; the label, sub-line and difference scale with it, never under 13 px. */
+.strip.meter {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  padding: var(--pl-space-2);
+  border-bottom: 0;
+  overflow: hidden;
+}
+
+.meterHead {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: var(--pl-space-1);
+  min-height: 34px;
+}
+
+.meterName {
+  flex: 1 1 auto;
+  align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pl-text-m);
+  font-weight: 600;
+  color: var(--pl-ink-2);
+}
+
+.back {
+  flex: none;
+  padding: 0 var(--pl-space-3, 12px);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.back:hover {
+  background: var(--pl-well-hover);
+}
+
+.grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strip.meter .tile {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.strip.meter .main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 10px 16px;
+  overflow: hidden;
+}
+
+.strip.meter .top,
+.strip.meter .label {
+  display: block;
+  font-size: max(13px, calc(var(--mf, 48px) * 0.3));
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.strip.meter .value {
+  font-size: var(--mf, 48px);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.strip.meter .unit {
+  margin-left: 0.3em;
+  font-size: 0.42em;
+}
+
+.strip.meter .sub,
+.strip.meter .delta {
+  display: block;
+  font-size: max(13px, calc(var(--mf, 48px) * 0.26));
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+
+.strip.meter .unit[data-below] {
+  display: block;
+  margin-left: 0;
+  line-height: 1.15;
+}

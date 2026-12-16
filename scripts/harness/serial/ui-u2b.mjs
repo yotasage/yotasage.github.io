@@ -14,6 +14,7 @@
 
 import { record } from './lib.mjs';
 import { openArea, shot, waitFor } from './ui-lib.mjs';
+import { addCaptures } from './ui-v4.mjs';
 
 const G = 'loggers';
 const LAB = 'dev-lab-board';
@@ -108,6 +109,8 @@ export async function u2bLoggers(browser, base, bundle) {
   const { context, page } = await openArea(browser, base, G, { bundle, lang: 'en', fake: { ports: [{ device: 'lab-board', usb: PICO }] } });
   try {
     await page.waitForSelector('[data-testid=serial-start]', { timeout: 15000 });
+    // V4 (D601): the captures are the list's (the editor's typed rows are gone): the status line's temp, the answer's code
+    await addCaptures(page, [{ id: 'c1', kind: 'regex', pattern: TEMP }, { id: 'c2', kind: 'regex', pattern: OK }]);
     // A kept profile: the USB lab board connected once and closed.
     const pico1 = await connectPico(page);
     const closed = pico1 ? await closePort(page, pico1) : false;
@@ -124,7 +127,7 @@ export async function u2bLoggers(browser, base, bundle) {
       `profile kept ${!!closed}; port ${dflt}; groups ${groups.map((g) => `${g.label}: ${g.keys.length}`).join(', ')}; ask ${ask}; "${waitsNote}"`);
     await page.fill('[data-testid=serial-le-name]', 'early');
     await page.selectOption('[data-testid=serial-le-format]', 'csv');
-    await page.fill('[data-testid=serial-le-pattern][data-index="0"]', TEMP);
+    await page.check('[data-testid=serial-le-value][data-value=temp]');
     await waitFor(page, () => page.isEnabled('[data-testid=serial-le-start]'), 5000);
     await page.click('[data-testid=serial-le-start]');
     const early = await waitFor(page, () => byName(page, 'early'), 3000);
@@ -163,7 +166,7 @@ export async function u2bLoggers(browser, base, bundle) {
       !!waitRow && /Waiting for/.test(edState ?? '') && !!pico2 && !!started, `"${waitRow}"; editor "${edState}"; opened ${!!pico2}; ${started ? `${started.records} rows in ${started.file}` : 'not started'}`);
 
     // --- R19: two captures on the lab board example ------------------------------------------------------------------------
-    await page.click('[data-testid=serial-start-button]');
+    await page.click('[data-testid=serial-term-close]');
     await page.click('[data-device=lab-board]');
     await waitFor(page, async () => (await stateOf(page, LAB)) === 'open' && (await storeLines(page, LAB)).filter((l) => T1.test(l)).length >= 3, 15000);
     await page.click(`[data-testid=serial-tab][data-id=${LAB}]`).catch(() => undefined);
@@ -174,26 +177,24 @@ export async function u2bLoggers(browser, base, bundle) {
     const port2 = await page.inputValue('[data-testid=serial-le-port]');
     await page.fill('[data-testid=serial-le-name]', 'two');
     await page.selectOption('[data-testid=serial-le-format]', 'csv');
-    await page.fill('[data-testid=serial-le-pattern][data-index="0"]', TEMP);
-    await page.click('[data-testid=serial-le-cap-add]');
-    await page.fill('[data-testid=serial-le-pattern][data-index="1"]', OK);
+    await page.check('[data-testid=serial-le-value][data-value=temp]');
+    await page.check('[data-testid=serial-le-value][data-value=code]');
+    // V4: the row's chips are the columns as the engine makes them, and so is the preview's CSV sample
     const per = await waitFor(page, () => page.evaluate(() => {
-      const caps = [...document.querySelectorAll('[data-testid=serial-le-cap]')];
-      const n = caps.map((c) => Number(c.querySelector('[data-testid=serial-le-cap-count]')?.dataset.n ?? -1));
-      if (n.length !== 2 || n[0] < 1 || n[1] < 1) return null;
-      const groups = caps.map((c) => [...new Set([...c.querySelectorAll('[data-group]')].map((g) => g.dataset.group))]);
-      const cols = [...document.querySelectorAll('[data-testid=serial-le-columns] > li')].map((x) => `${x.dataset.column}<${x.dataset.from}`);
-      return { n, groups, cols };
+      const cols = [...document.querySelectorAll('[data-testid=serial-le-col]')].map((x) => x.dataset.column);
+      const th = [...document.querySelectorAll('[data-testid=serial-le-csv] thead th')].map((x) => x.textContent);
+      return th.length === 3 ? { cols, th } : null;
     }), 6000);
-    record(G, 'U2b: two captures, each with its own count and marked lines, and the columns as the engine makes them',
-      port2 === 'device:lab-board' && !!per && per.groups[0].join() === 'temp' && per.groups[1].join() === 'code' && per.cols.join() === 'temp<1,code<2',
-      per ? `port ${port2}; matches ${per.n.join(' / ')}; groups ${per.groups.map((g) => g.join('+')).join(' / ')}; columns ${per.cols.join(', ')}` : `port ${port2}; no counts`);
+    record(G, 'U2b, V4: two values from captures matching different lines, the row\'s columns as the engine makes them (time, temp, code)',
+      port2 === 'device:lab-board' && !!per && per.cols.join() === 'time,temp,code' && per.th.join() === 'time,temp,code',
+      per ? `port ${port2}; chips ${per.cols.join(', ')}; CSV ${per.th.join(',')}` : `port ${port2}; no preview`);
     const csvRows = () => page.evaluate(() => [...document.querySelectorAll('[data-testid=serial-le-csv] tbody tr')].map((r) => [...r.querySelectorAll('td')].map((d) => d.textContent)));
     const off = await waitFor(page, async () => {
       const r = (await csvRows()).filter((x) => x[2] === '5');
       return r.length > 0 ? r : null;
     }, 4000);
-    await page.check('[data-testid=serial-le-keep]');
+    // V4 (D602): "Keep the last value" is When a row is written's "the others with their latest values"
+    await page.selectOption('[data-testid=serial-le-when]', 'keep');
     const on = await waitFor(page, async () => {
       const r = await csvRows();
       const i = r.findIndex((x) => x[2] === '5');
@@ -282,31 +283,33 @@ async function oldAndNarrow(browser, base, bundle) {
   try {
     await page.waitForSelector('[data-testid=serial-logger-row][data-id=l1]', { timeout: 10000 });
     await page.click('[data-testid=serial-logger-row][data-id=l1] [data-testid=serial-logger-edit]');
-    await page.waitForSelector('[data-testid=serial-le-pattern]', { timeout: 8000 });
-    const pat = await page.inputValue('[data-testid=serial-le-pattern]');
-    const unit = await page.inputValue('[data-testid=serial-le-unit][data-column=temp]').catch(() => '');
+    // V2a (D506, D562): the kept logger is read into the model: its capture joins the list and it picks its value
+    await page.waitForSelector('[data-testid=serial-le-value][data-value=temp]', { timeout: 8000 });
+    const pat = await page.isChecked('[data-testid=serial-le-value][data-value=temp]') ? 'temp' : '';
+    const unit = await page.textContent('[data-testid=serial-le-values] li[data-value=temp]').catch(() => '');
     const port = await page.inputValue('[data-testid=serial-le-port]');
-    const caps = await page.locator('[data-testid=serial-le-cap]').count();
+    const caps = await page.evaluate(() => window.__serial.hub.get().captures.list.filter((c) => c.kind === 'regex').length);
     const apply = await page.isEnabled('[data-testid=serial-le-apply]');
     const revert = await page.isEnabled('[data-testid=serial-le-revert]');
-    record(G, 'U2b: a kept setup written before U2a (one capture) opens unchanged in the editor (pattern, unit, port; nothing to apply)',
-      pat === TEMP && unit === '°C' && port === 'device:lab-board' && caps === 1 && !apply && !revert, `"${pat.slice(0, 20)}…", unit "${unit}", port ${port}, ${caps} capture; Apply ${apply}, Revert ${revert}`);
+    record(G, 'U2b, V2a: a kept setup written before U2a (one capture) opens in the editor picking its value from the list (temp in °C, its port; nothing to apply)',
+      pat === 'temp' && /temp \[°C\]/.test(unit ?? '') && port === 'device:lab-board' && caps === 1 && !apply && !revert, `picked "${pat}", "${(unit ?? '').slice(0, 60)}", port ${port}, ${caps} capture in the list; Apply ${apply}, Revert ${revert}`);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
     // on a phone the editor is in the right sheet: opening the logger again shows it (as the Loggers sheet's row does)
     await page.evaluate(() => window.__serialLoggers.api.edit('l1'));
-    await page.waitForSelector('[data-testid=serial-le-cap-add]', { state: 'visible', timeout: 4000 }).catch(() => undefined);
-    const shown = await page.isVisible('[data-testid=serial-le-cap-add]');
+    // V4: the Values and row section with a longer row (the device time and the whole line added as chips)
+    await page.waitForSelector('[data-testid=serial-le-col-add]', { state: 'visible', timeout: 4000 }).catch(() => undefined);
+    const shown = await page.isVisible('[data-testid=serial-le-col-add]');
     if (shown) {
-      await page.click('[data-testid=serial-le-cap-add]');
-      await page.fill('[data-testid=serial-le-pattern][data-index="1"]', OK);
+      await page.selectOption('[data-testid=serial-le-col-add]', 'deviceTime');
+      await page.selectOption('[data-testid=serial-le-col-add]', 'line');
     }
     await page.waitForTimeout(300);
     const fit = await page.evaluate(() => {
       const ed = document.querySelector('[data-testid=serial-logger-editor]');
       if (!ed) return null;
-      const over = [...ed.querySelectorAll('[data-testid=serial-le-cap], [data-testid=serial-le-columns]')].filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1).length;
+      const over = [...ed.querySelectorAll('[data-testid=serial-le-col], [data-testid=serial-le-values] > li, [data-testid=serial-le-when]')].filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1).length;
       return { sw: document.documentElement.scrollWidth, w: window.innerWidth, over };
     });
     await shot(page, 'u2b-390-light');
@@ -316,7 +319,7 @@ async function oldAndNarrow(browser, base, bundle) {
       await shot(page, `u2b-390-${th}`);
     }
     await page.click('[data-testid=serial-theme-light]').catch(() => undefined);
-    record(G, 'U2b: at 390 px the editor\'s two capture rows and columns fit the width (no sideways scroll); shots in Light, Dark and High Contrast',
+    record(G, 'U2b, V4: at 390 px the editor\'s values and its row of four chips fit the width (no sideways scroll); shots in Light, Dark and High Contrast',
       shown && !!fit && fit.sw <= fit.w + 1 && fit.over === 0, fit ? `editor shown ${shown}; page ${fit.sw} of ${fit.w} px; ${fit.over} parts past the edge` : `editor shown ${shown}`);
   } finally {
     await shut(context);

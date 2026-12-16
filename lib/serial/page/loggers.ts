@@ -10,6 +10,7 @@ import type { RegexCaptureSpec } from '../logger/capture';
 import type { LegacyLoggerSpec, LoggerSpec } from '../logger/logger';
 import type { RuleSuggestion } from '../logger/suggest';
 import { checkLoggerSpec, MAX_LOGGER_NAME, MAX_LOGGERS } from './loggerCheck';
+import { shownPort } from '../simPorts';
 
 export const LOGGERS_KEY = 'serial.loggers';
 
@@ -40,6 +41,14 @@ export interface LoggerEntry {
   dest: LoggerDest;
   /** Record's "include the lines already shown" (D28): the first start logs the store's lines first. Not kept. */
   history?: boolean;
+  /**
+   * V1b (D500, D541): the values of serial.captures it picks, in order; the plan (capturePlan.ts) makes them the spec's
+   * captures, and `spec.columns`, `spec.template` and `spec.throttle.onChange` name them. Absent: the spec's own
+   * captures, as before V1b (a logger whose old captures could not join the list keeps them, D551).
+   */
+  values?: string[];
+  /** V1b (D547): a column's header when it is not the value's name (an old logger's column whose value was renamed). */
+  headers?: Record<string, string>;
 }
 
 export interface LoggersSettings {
@@ -181,7 +190,7 @@ export function moveLogger(list: readonly LoggerEntry[], id: string, port: PortR
 
 /** The port an "on" logger waits for (its name, else its key), or null when its port is open or it is off (D153). */
 export function waitingFor(e: LoggerEntry, sourceOf: (port: string) => string | null): string | null {
-  return e.on && !sourceOf(e.port) ? e.portName || e.port : null;
+  return e.on && !sourceOf(e.port) ? shownPort(e.port, e.portName) : null;
 }
 
 /** The spec the worker gets: the entry's, listening to `source` only. */

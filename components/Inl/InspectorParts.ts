@@ -4,7 +4,7 @@
 // only with a log opened.
 import '../../lib/ui/i18nRegister/inlLater';
 
-export { default as StepsSection, SettlingFigure } from './InspectorSteps';
+export { default as StepsSection } from './InspectorSteps';
 export { AdvancedSection, CodesSection, LinearitySection, PairSection } from './InspectorStages';
 export { DriftSection, LinksSection } from './InspectorDrift';
 export { default as TestSection } from './InspectorAdc';

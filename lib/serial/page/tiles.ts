@@ -19,13 +19,11 @@ export const WINDOW_MS = 60_000;
 /** Values the window takes when fewer came in its time. */
 export const WINDOW_COUNT = 100;
 
-export interface ValueTileSpec {
+/** What a value tile shows and how (both forms of a value tile). */
+export interface TileLook {
   kind: 'value';
   /** Unique in the strip: [A-Za-z0-9_-], 1–32 characters. */
   id: string;
-  /** The logger's name and the capture column. */
-  logger: string;
-  column: string;
   label: string;
   unit: string;
   /** Fixed decimals, or null for the captured text's own (or 4 significant digits after an SI prefix). */
@@ -40,15 +38,35 @@ export interface ValueTileSpec {
   hide?: TileStat[];
 }
 
+/** A tile of a logger's capture column (before V1b; read through captureMigrate.ts's `migrate` from V2 on). */
+export interface ValueTileSpec extends TileLook {
+  /** The logger's name and the capture column. */
+  logger: string;
+  column: string;
+}
+
+/**
+ * V1b (D500, D546): a tile of a port and a value of serial.captures. `port` is D130's key, as a logger's (an open port,
+ * a kept profile or an example); while it is not open the tile waits for it. Fed by the port's hidden watch
+ * (capturePlan.ts); checked by portTiles.ts.
+ */
+export interface PortTileSpec extends TileLook {
+  port: string;
+  /** The port's name when the tile was made, shown while it is not open. */
+  portName: string;
+  /** The value's name in serial.captures. */
+  value: string;
+}
+
 /** What a value tile can show besides its value (D168). */
 export type TileStat = 'min' | 'max' | 'mean' | 'spark';
 export const TILE_STATS: readonly TileStat[] = ['min', 'max', 'mean', 'spark'];
 /** The windows the Inspector offers, ms (D168). */
 export const WINDOWS: readonly number[] = [10_000, 60_000, 600_000, 3_600_000];
 /** A tile's window, ms. */
-export const windowOf = (t: ValueTileSpec): number => t.windowMs ?? WINDOW_MS;
+export const windowOf = (t: TileLook): number => t.windowMs ?? WINDOW_MS;
 /** The values a tile's window takes when fewer came in its time: the default's last 100, else only its time. */
-export const countOf = (t: ValueTileSpec): number => (t.windowMs === undefined ? WINDOW_COUNT : 1);
+export const countOf = (t: TileLook): number => (t.windowMs === undefined ? WINDOW_COUNT : 1);
 
 export interface CounterTileSpec {
   kind: 'counter';
@@ -60,6 +78,14 @@ export interface CounterTileSpec {
 }
 
 export type TileSpec = ValueTileSpec | CounterTileSpec;
+/** V1b: the strip's tiles in the model of feedback-2.md (port + value, or a counter). */
+export type StripTileSpec = PortTileSpec | CounterTileSpec;
+/** The column a value tile shows: a port tile's value, an old tile's capture column. */
+export const tileColumn = (t: ValueTileSpec | PortTileSpec): string => ('port' in t ? t.value : t.column);
+/** V2a (D550, D561): the hidden watches that feed port tiles start their names with a control character no typed name
+ * has; the page's lists, counts and warnings leave them out. */
+export const WATCH_PREFIX = '\u0001watch ';
+export const isWatchName = (name: string): boolean => name.startsWith(WATCH_PREFIX);
 
 const ID = /^[A-Za-z0-9_-]{1,32}$/;
 
@@ -423,9 +449,10 @@ export interface TileView {
 
 /** A value tile as drawn at `now` (the line clock the track's times are in). `track` undefined: the logger is gone or
  * has not run. */
-export function tileView(spec: ValueTileSpec, track: ValueTrack | undefined, stats: TileStats | null, now: number, comma = false): TileView {
-  const c = track ? track.columns.indexOf(spec.column) : -1;
-  const base = { label: spec.label || spec.column, unit: spec.unit, window: EMPTY, total: stats?.stats ?? EMPTY, minText: '', maxText: '', meanText: '' };
+export function tileView(spec: ValueTileSpec | PortTileSpec, track: ValueTrack | undefined, stats: TileStats | null, now: number, comma = false): TileView {
+  const col = tileColumn(spec);
+  const c = track ? track.columns.indexOf(col) : -1;
+  const base = { label: spec.label || col, unit: spec.unit, window: EMPTY, total: stats?.stats ?? EMPTY, minText: '', maxText: '', meanText: '' };
   if (!track || c < 0 || track.count === 0 || track.time !== track.time) {
     return { ...base, state: 'none', value: null, raw: '', age: NaN, stale: false };
   }

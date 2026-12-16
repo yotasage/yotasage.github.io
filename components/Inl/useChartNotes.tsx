@@ -6,20 +6,18 @@
  * notes (the wait on the status line after 150 ms), and while a note tool waits for it a press on the chart does
  * nothing, so it picks no code; the tool stays chosen and the first press once the part is there places the note.
  * Once loaded, `ChartNotesHost` (rendered as `overlay`) runs the notes' hook and hands its functions here through a ref;
- * `draw` changes with theirs, so a chart that redraws on `draw` shows its notes as they change. `figure` uses the host's,
- * or, for an export built before the host has rendered (the exports load the part first), the part's `figureNotes`.
+ * `draw` changes with theirs, so a chart that redraws on `draw` shows its notes as they change. The Export tab draws a
+ * figure's notes from its own input (E7a: the hook has no `figure` now).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
-import { useI18n } from '../../lib/ui/i18n';
-import type { DisplayItem, DisplayList } from '../../lib/plotter/scene/list';
+import type { DisplayItem } from '../../lib/plotter/scene/list';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import type { ResultsKind, ResultsSeries } from '../../lib/inl/chart/results';
 import type { ChartPanel, ChartStyle, ChartTrace } from '../../lib/inl/plot/frame';
 import type { MarkerSource } from '../../lib/inl/plot/annotate';
-import type { PlotWords } from '../../lib/inl/plot/plotState';
 import { usePart } from './lazyPart';
 import { NOTES } from './notesPart';
-import { dropNoteCaps, notesFor, setNoteCaps, setOrphans, useNotes } from './plotNotes';
+import { dropNoteCaps, setNoteCaps, setOrphans, useNotes } from './plotNotes';
 import { getTool, noteTool, subscribeViews } from './plotViews';
 
 /** A results chart's data for its marker source, made in the part (noteSources.ts' `resultsSource`). */
@@ -56,15 +54,12 @@ export interface ChartNotesOptions {
 /** What the part's host hands over after each render. */
 export interface NotesImpl {
   draw(d: NoteDraw): DisplayItem[];
-  figure(list: DisplayList, d: NoteDraw): DisplayList;
   skip(px: number, py: number): boolean;
 }
 
 export interface ChartNotes extends NotesImpl {
   /** The notes' items over a chart just built (after its list, before its legend), with the selection's handles. */
   draw(d: NoteDraw): DisplayItem[];
-  /** An export's list with the notes as on screen (no selection). */
-  figure(list: DisplayList, d: NoteDraw): DisplayList;
   /** Whether a point on the box is on a note (the view hook leaves such a press alone). */
   skip(px: number, py: number): boolean;
   /** The part's host: the editor, the popover and the orphans' line, rendered beside the chart box. */
@@ -82,12 +77,9 @@ const NO_ITEMS: DisplayItem[] = [];
 export const onControl = (t: EventTarget | null) => t instanceof Element && !!t.closest('button,input,select,textarea,a,[role=button]');
 
 export function useChartNotes(opts: ChartNotesOptions): ChartNotes {
-  const { t } = useI18n();
   const { key, markers } = opts;
   const o = useRef(opts);
   o.current = opts;
-  const tr = useRef(t);
-  tr.current = t;
   const has = useNotes(key).length > 0;
   const toolOn = useSyncExternalStore(subscribeViews, () => noteTool(getTool()), () => false);
   const { mod } = usePart(NOTES, has || toolOn);
@@ -128,13 +120,8 @@ export function useChartNotes(opts: ChartNotesOptions): ChartNotes {
     void ver;
     return (d: NoteDraw): DisplayItem[] => sink.current?.draw(d) ?? NO_ITEMS;
   }, [ver]);
-  const figure = useCallback((list: DisplayList, d: NoteDraw): DisplayList => {
-    if (sink.current) return sink.current.figure(list, d);
-    const m = NOTES.mod;
-    return m ? m.figureNotes(list, notesFor(o.current.key), d, tr.current as PlotWords) : list;
-  }, []);
   const skip = useCallback((px: number, py: number): boolean => sink.current?.skip(px, py) ?? false, []);
   const Host = mod?.ChartNotesHost;
   const overlay = Host ? <Host opts={opts} sink={sink} changed={changed} /> : null;
-  return { draw, figure, skip, overlay };
+  return { draw, skip, overlay };
 }

@@ -15,6 +15,7 @@ import type { Loggers } from './useLoggers';
 import { FolderAsk, folderWanted, ReconnectBar, RemoveQuestion } from './LogsFolder';
 import { FoldHead, LoggersLight } from './SectionFold';
 import { activeLoggers } from '../../lib/serial/page/values';
+import { shownPort } from '../../lib/serial/simPorts';
 
 const HISTORY_KEY = 'serial.recordShown';
 
@@ -26,12 +27,15 @@ export const countText = (t: TFunc, n: number, bytes: number): string =>
  * A logger's port as shown (S6c1, D287): an example by its device id in the page's language (the name kept with the
  * entry is in the language it was made in), any other port by the name kept.
  */
-export function portLabel(t: TFunc, e: Pick<LoggerEntry, 'port' | 'portName'>): string {
-  return e.port.startsWith('device:') ? t(`serial.dev.${e.port.slice(7)}`) : e.portName;
+/** The port a logger names (W2, D661: a simulated one by its port name, SCOMn). */
+export function portLabel(_t: TFunc, e: Pick<LoggerEntry, 'port' | 'portName'>): string {
+  return shownPort(e.port, e.portName);
 }
 
 /** The state words of a logger (D153): what it does and, when held, why. */
-export function stateText(t: TFunc, e: LoggerEntry, info: LoggerInfo | undefined, port: { state: string } | null): { kind: string; text: string } {
+export function stateText(t: TFunc, e: LoggerEntry, info: LoggerInfo | undefined, port: { state: string } | null, missing?: readonly string[]): { kind: string; text: string } {
+  // V2a (D556, D567): a logger picking a value the list no longer has is not started; it says which
+  if (e.on && missing?.length) return { kind: 'blocked', text: t('serialLoggers.state.blocked', { names: missing.join(', ') }) };
   if (!port) return { kind: 'waiting', text: t('serialLoggers.state.noPort', { port: portLabel(t, e) }) };
   if (!e.on) return { kind: 'stopped', text: t('serialLoggers.state.stopped') };
   if (!info) return { kind: 'waiting', text: t('serialLoggers.state.starting') };
@@ -78,7 +82,7 @@ export function LoggersPanel({ t, lo, active, folded, onFold, onLogs }: { t: TFu
           {lo.list.map((e) => {
             const info = lo.live.infos.get(e.id);
             const port = lo.sourceFor(e);
-            const st = stateText(t, e, info, port);
+            const st = stateText(t, e, info, port, lo.blocked[e.id]);
             const running = e.on && info && info.state !== 'stopped';
             const files = lo.live.files.get(e.spec.name);
             const file = info?.file ?? files?.[files.length - 1]?.name ?? null;

@@ -4,10 +4,13 @@
 // gives `T1 (?<temp>-?\d+(?:\.\d+)?) C`. If the rule would find an earlier place on the line first, more of the
 // line before the value is taken in until it finds the selected one. The name comes from a label (`hum:`, `temp=`),
 // else a known unit (C → temp, Hz → freq), else the word before, else the word after, else the value's position.
-// suggestValues recognises lines of numbers and `name:value` pairs (D26) and proposes a values capture.
+// suggestValues recognises lines of numbers and `name:value` pairs (D26) and proposes a values capture. V1a (D527):
+// suggestSteps proposes the same value as steps (steps.ts) instead of a regex.
 
 import { escapeRegExp } from '../find';
 import { readValues } from './capture';
+import type { Separator, Step } from './steps';
+import { runSteps } from './stepsRun';
 
 export interface RuleSuggestion {
   /** Regex source with one named group. */
@@ -128,8 +131,9 @@ function nameFor(prefix: string, suffix: string, position: number): string {
   return `v${position}`;
 }
 
-/** A rule for the value selected at [start, end) of `line`; null when nothing usable is selected. */
-export function suggestRule(line: string, start: number, end: number): RuleSuggestion | null {
+/** The value selected at [start, end) of `line`, grown to its number or word, with its field and the name and unit
+ * the line suggests; null when nothing usable is selected. */
+function selected(line: string, start: number, end: number): { tok: Token; value: string; segStart: number; segEnd: number; name: string; unit: string } | null {
   const caret = start >= end;
   while (start < end && /\s/.test(line[start])) start++;
   while (end > start && /\s/.test(line[end - 1])) end--;
@@ -155,8 +159,19 @@ export function suggestRule(line: string, start: number, end: number): RuleSugge
   while (segEnd > tok.end && /\s/.test(line[segEnd - 1])) segEnd--;
   const suffix = line.slice(tok.end, segEnd);
   const name = nameFor(line.slice(segStart, tok.start), suffix, position);
-  const unitWord = tok.kind === 'word' ? null : /^\s?([^\s\d(),;:=|]+)(?=$|[\s,;|)])/.exec(suffix);
-  const unit = unitWord ? unitOf(unitWord[1]) : '';
+  const unitWord = tok.kind === 'word' ? null : UNIT_AFTER.exec(suffix);
+  return { tok, value, segStart, segEnd, name, unit: unitWord ? unitOf(unitWord[1]) : '' };
+}
+
+const UNIT_AFTER = /^\s?([^\s\d(),;:=|]+)(?=$|[\s,;|)])/;
+
+/** A rule for the value selected at [start, end) of `line`; null when nothing usable is selected. */
+export function suggestRule(line: string, start: number, end: number): RuleSuggestion | null {
+  const sel = selected(line, start, end);
+  if (sel === null) return null;
+  const { tok, value, name, unit, segEnd } = sel;
+  let { segStart } = sel;
+  const suffix = line.slice(tok.end, segEnd);
   const group = `(?<${name}>${tok.kind === 'word' ? (/^\w+$/.test(value) ? '\\w+' : '[^\\s,;|]+') : tok.kind === 'hex' ? HEX : tok.kind === 'exp' ? DEC_EXP : DEC})`;
   const tail = generalise(suffix);
   for (;;) {
@@ -176,6 +191,86 @@ export function suggestRule(line: string, start: number, end: number): RuleSugge
     segStart--;
     while (segStart > 0 && !DELIM.test(line[segStart - 1])) segStart--;
   }
+}
+
+/** V1a (D527): steps proposed from a value clicked on a line, with the name and unit the line suggests. */
+export interface StepsSuggestion {
+  steps: Step[];
+  name: string;
+  unit: string;
+  /** The value as on the line and its span. */
+  value: string;
+  start: number;
+  end: number;
+}
+
+const WORD_SEP = /[\s,;|]/;
+
+/**
+ * Steps for the value selected at [start, end) of `line` (V1a, D527): the same value, name and unit as suggestRule,
+ * as steps a person reads. In order of preference, the first whose steps find the selected value on its line:
+ * the text before it in its field and a unit after it (`T1 31.25 C` → between `T1 ` and ` C`), the label before a
+ * whole word (`temp=21.4,` → the word after `temp=`), the text before it and the character after it; its field
+ * (`$GPGGA,…,4807.038,N` → lines that start with `$GPGGA,`, field 3 split by `,`); its place among the numbers on
+ * the line. Each number is read as a number (with an exponent when it has one) or a hex number; a word as text.
+ * Null when nothing usable is selected or no steps find it.
+ */
+export function suggestSteps(line: string, start: number, end: number): StepsSuggestion | null {
+  const sel = selected(line, start, end);
+  if (sel === null) return null;
+  const { tok, value, segStart, segEnd, name, unit } = sel;
+  const read: Step[] = tok.kind === 'word' ? [] : [tok.kind === 'hex' ? { kind: 'read', as: 'hex' } : tok.kind === 'exp' ? { kind: 'read', as: 'number', exponent: true } : { kind: 'read', as: 'number' }];
+  const out = (steps: Step[]): StepsSuggestion | null => {
+    const r = runSteps(steps, line);
+    return r.start === tok.start && r.end === tok.end ? { steps, name, unit, value, start: tok.start, end: tok.end } : null;
+  };
+  const tries: Step[][] = [];
+  // The text before it: from the last word before it in its field, then from earlier words on the line (words as
+  // the word step counts them: separated by white space and , ; |).
+  const suffix = line.slice(tok.end, segEnd);
+  const unitWord = tok.kind === 'word' ? null : UNIT_AFTER.exec(suffix);
+  const whole = tok.end === line.length || WORD_SEP.test(line[tok.end]);
+  const froms: number[] = [];
+  for (let i = tok.start; i > 0 && froms.length < 4; ) {
+    while (i > 0 && WORD_SEP.test(line[i - 1])) i--;
+    while (i > 0 && !WORD_SEP.test(line[i - 1])) i--;
+    if (i < segStart && froms.length === 0) break;
+    froms.push(i);
+  }
+  for (const from of froms) {
+    const label = line.slice(from, tok.start);
+    if (label.trim() === '') continue;
+    if (unitWord && unit !== '') tries.push([{ kind: 'between', text: label, until: suffix.slice(0, unitWord[0].length) }, ...read]);
+    else if (whole) tries.push([{ kind: 'wordAfter', text: label.trimEnd() }, ...read]);
+    else tries.push([{ kind: 'between', text: label, until: line[tok.end] }, ...read]);
+  }
+  // Its field.
+  let fs = tok.start;
+  while (fs > 0 && !DELIM.test(line[fs - 1])) fs--;
+  let fe = tok.end;
+  while (fe < line.length && !DELIM.test(line[fe])) fe++;
+  if (line.slice(fs, fe) === value && (fs > 0 || fe < line.length)) {
+    const sep = (fs > 0 ? line[fs - 1] : line[fe]) as Separator;
+    let n = 1;
+    for (let i = line.indexOf(sep); i >= 0 && i < fs; i = line.indexOf(sep, i + 1)) n++;
+    const head = line.slice(0, line.indexOf(sep));
+    const lines: Step[] = n > 1 && head !== '' && !/^[-+.\d\s]*$/.test(head) ? [{ kind: 'startsWith', text: head + sep }] : [];
+    if (n <= 64) tries.push([...lines, { kind: 'field', n, sep }, ...read]);
+  }
+  for (const steps of tries) {
+    const s = out(steps);
+    if (s) return s;
+  }
+  // Its place among the numbers on the line.
+  if (tok.kind !== 'word') {
+    for (let n = 1; n <= 64; n++) {
+      const r = runSteps([{ kind: 'number', n }], line);
+      if (r.value === null || r.start > tok.start) break;
+      const s = out([{ kind: 'number', n }]);
+      if (s) return s;
+    }
+  }
+  return null;
 }
 
 /** A values capture (D26) when at least half of the non-empty lines are lines of values; null otherwise. */

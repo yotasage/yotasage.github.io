@@ -2,7 +2,7 @@
 // fitted by fitToneFrequency at the setup's fs. Shared by the FFT worker and the page's fallback (worker/client.ts).
 
 import type { ParsedDataset, Setup, SignalDef } from '../types';
-import { buildSignalSamples } from '../data/parsers';
+import { buildSignalSamples } from '../data/signal';
 import { fitToneFrequency, type ToneFit, type ToneFitFailure } from './coherent';
 
 export type RecordToneFit = (ToneFit | ToneFitFailure) & {

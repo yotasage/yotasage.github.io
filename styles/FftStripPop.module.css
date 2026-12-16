@@ -1,0 +1,354 @@
+/* U4d-1 (D38): the headline strip's Customize… panel and a tile's menu (components/Fft/StripPopover.tsx), fixed under
+   the button that opened them (--pop-x, --pop-y, --pop-r from its box; `data-end` aligns the right edges). */
+
+.pop {
+  position: fixed;
+  z-index: 70;
+  top: var(--pop-y);
+  left: var(--pop-x);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: calc(100dvh - var(--pop-y) - 16px);
+  overflow-y: auto;
+  padding: var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-pop);
+  background: var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-pop);
+  color: var(--pl-ink);
+  font-size: var(--pl-text-m);
+}
+
+.pop[data-end] {
+  left: auto;
+  right: var(--pop-r);
+}
+
+.pop[hidden] {
+  display: none;
+}
+
+[data-mode='phone'] .pop {
+  left: var(--pl-space-2);
+  right: var(--pl-space-2);
+  max-width: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  min-height: var(--pl-ctrl-h);
+  padding: 0 var(--pl-space-2);
+  border: 0;
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.item:hover:not(:disabled),
+.item:focus-visible,
+.unitBtn:focus-visible,
+.handle:focus-visible,
+.done:focus-visible {
+  background: var(--pl-well-hover);
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -2px;
+}
+
+.item:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.item[aria-pressed='true']::before {
+  content: '✓';
+  width: 1.2em;
+  color: var(--pl-accent);
+}
+
+.item[aria-pressed='false']::before {
+  content: '';
+  width: 1.2em;
+}
+
+.title {
+  margin: 0 0 var(--pl-space-1);
+  font-size: var(--pl-text-head);
+  font-weight: 600;
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--pl-space-2);
+  margin: 0 0 var(--pl-space-1);
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  width: 100%;
+  padding: 0;
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  color: var(--pl-ink-2);
+}
+
+.preset,
+.tick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+}
+
+.hint {
+  margin: var(--pl-space-1) 0 2px;
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-3);
+}
+
+.figs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.figRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1);
+  min-height: 24px;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+}
+
+.figRow[data-drop='before'] {
+  border-top-color: var(--pl-accent);
+}
+
+.figRow[data-drop='after'] {
+  border-bottom-color: var(--pl-accent);
+}
+
+.figRow[data-dragging] {
+  opacity: 0.6;
+}
+
+.handle,
+.handleGap {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.handle {
+  padding: 0;
+  border: 0;
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink-3);
+  font: inherit;
+  cursor: grab;
+  touch-action: none;
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.tick {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.note {
+  color: var(--pl-ink-3);
+}
+
+.units {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+
+.unitBtn {
+  min-width: 34px;
+  height: 22px;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+}
+
+.unitBtn[aria-pressed='true'] {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent-soft);
+  color: var(--pl-accent);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--pl-space-2);
+}
+
+.done {
+  min-height: var(--pl-ctrl-h);
+  padding: 0 var(--pl-space-3);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel);
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+}
+
+/* U4d-2a: a tile's limit (StripPopover LimitEditor): ≥ or ≤, the value in the tile's unit, Set, Remove the limit. In
+   Customize… it opens under its figure's row from "Limit…" (which shows the limit once set). */
+.limit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  padding: var(--pl-space-1) 0 var(--pl-space-2);
+  border-bottom: 1px solid var(--pl-line);
+}
+
+.figRow .limit {
+  flex: 1 0 100%;
+  padding-left: 26px;
+  border-bottom: 0;
+}
+
+.limitRow {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+}
+
+.limitInput {
+  flex: 1 1 auto;
+  width: 7em;
+  min-width: 0;
+  height: 24px;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font-family: var(--pl-mono);
+  font-size: var(--pl-text-s);
+}
+
+.limitInput[aria-invalid='true'] {
+  border-color: var(--pl-bad);
+}
+
+.limitInput:focus-visible,
+.limitBtn:focus-visible,
+.limitToggle:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: -1px;
+}
+
+.limitLabel {
+  flex: none;
+  margin-right: var(--pl-space-1);
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+  color: var(--pl-ink-2);
+}
+
+.limitUnit {
+  flex: none;
+  color: var(--pl-ink-2);
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+}
+
+.limitBtn,
+.limitToggle {
+  flex: none;
+  height: 24px;
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: none;
+  color: var(--pl-ink);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.limit > .limitBtn {
+  align-self: flex-start;
+}
+
+.limitBtn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.limitBtn:hover:not(:disabled),
+.limitToggle:hover {
+  background: var(--pl-well-hover);
+}
+
+.limitToggle {
+  max-width: 11em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pl-ink-2);
+}
+
+.limitToggle[data-set] {
+  border-color: var(--pl-accent);
+  color: var(--pl-accent);
+}
+
+.limitNote {
+  margin: 0;
+  font-size: var(--pl-text-s);
+  color: var(--pl-ink-3);
+}
+
+/* U4d-2b: "Differences to" (the reference dataset) under the presets. */
+.refRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--pl-space-2);
+  margin: var(--pl-space-1) 0;
+}
+
+.refRow .legend {
+  width: auto;
+}
+
+.refSelect {
+  flex: 1 1 10em;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  font-size: var(--pl-text-s);
+}
+
+.refRow .hint {
+  flex-basis: 100%;
+  margin: 0;
+}

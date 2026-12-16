@@ -14,6 +14,8 @@ export const LAYOUT_LIMITS = {
 
 export type ShellPane = keyof typeof LAYOUT_LIMITS;
 
+export type ShellLimits = Readonly<Record<ShellPane, { readonly min: number; readonly max: number }>>;
+
 export interface ShellLayout {
   left: number;
   right: number;
@@ -33,6 +35,24 @@ export const DEFAULT_LAYOUT: Readonly<ShellLayout> = Object.freeze({
   dockOpen: false,
 });
 
+/**
+ * One studio's layout (shared since FFT U1c-1): its storage key, limits, first-visit layout and the ids of its panes.
+ * Every function here takes it last and defaults to the plotter's, so the plotter's behaviour is unchanged.
+ */
+export interface ShellSpec {
+  key: string;
+  limits: ShellLimits;
+  defaults: Readonly<ShellLayout>;
+  ids: Readonly<Record<ShellPane, string>>;
+}
+
+export const PLOTTER_SHELL: ShellSpec = Object.freeze({
+  key: LAYOUT_KEY,
+  limits: LAYOUT_LIMITS,
+  defaults: DEFAULT_LAYOUT,
+  ids: Object.freeze({ left: 'plotter-left-pane', right: 'plotter-right-pane', dock: 'plotter-dock' }),
+});
+
 /** The breakpoints of design.md §3: which panels sit beside the canvas and which overlay it. */
 export type ShellMode = 'phone' | 'narrow' | 'medium' | 'wide';
 
@@ -43,34 +63,34 @@ export function shellModeFor(width: number): ShellMode {
   return 'phone';
 }
 
-export function clampPane(pane: ShellPane, value: number): number {
-  const { min, max } = LAYOUT_LIMITS[pane];
+export function clampPane(pane: ShellPane, value: number, limits: ShellLimits = LAYOUT_LIMITS): number {
+  const { min, max } = limits[pane];
   return Math.min(max, Math.max(min, value));
 }
 
-function sizeOr(pane: ShellPane, v: unknown): number {
-  const { min, max } = LAYOUT_LIMITS[pane];
-  return typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : DEFAULT_LAYOUT[pane];
+function sizeOr(pane: ShellPane, v: unknown, spec: ShellSpec): number {
+  const { min, max } = spec.limits[pane];
+  return typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : spec.defaults[pane];
 }
 
-function flagOr(key: 'leftOpen' | 'rightOpen' | 'dockOpen', v: unknown): boolean {
-  return typeof v === 'boolean' ? v : DEFAULT_LAYOUT[key];
+function flagOr(key: 'leftOpen' | 'rightOpen' | 'dockOpen', v: unknown, spec: ShellSpec): boolean {
+  return typeof v === 'boolean' ? v : spec.defaults[key];
 }
 
 /** The stored layout, each field validated on its own; anything unreadable gives the default. */
-export function parseLayout(raw: string | null | undefined): ShellLayout {
+export function parseLayout(raw: string | null | undefined, spec: ShellSpec = PLOTTER_SHELL): ShellLayout {
   let o: unknown = null;
   if (typeof raw === 'string' && raw.length > 0 && raw.length < 4096) {
     try { o = JSON.parse(raw); } catch { o = null; }
   }
   const r = (o && typeof o === 'object' && !Array.isArray(o) ? o : {}) as Record<string, unknown>;
   return {
-    left: sizeOr('left', r.left),
-    right: sizeOr('right', r.right),
-    dock: sizeOr('dock', r.dock),
-    leftOpen: flagOr('leftOpen', r.leftOpen),
-    rightOpen: flagOr('rightOpen', r.rightOpen),
-    dockOpen: flagOr('dockOpen', r.dockOpen),
+    left: sizeOr('left', r.left, spec),
+    right: sizeOr('right', r.right, spec),
+    dock: sizeOr('dock', r.dock, spec),
+    leftOpen: flagOr('leftOpen', r.leftOpen, spec),
+    rightOpen: flagOr('rightOpen', r.rightOpen, spec),
+    dockOpen: flagOr('dockOpen', r.dockOpen, spec),
   };
 }
 
@@ -90,14 +110,14 @@ export function serializeLayout(l: ShellLayout): string {
  * (8 %); Home and End go to the limits. `grow` is the arrow that makes the pane larger (Right for the left panel,
  * Left for the Inspector, Up for the dock). `null` for a key the splitter does not handle.
  */
-export function sizeAfterKey(pane: ShellPane, value: number, key: string, shift: boolean, grow: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp'): number | null {
-  const { min, max } = LAYOUT_LIMITS[pane];
+export function sizeAfterKey(pane: ShellPane, value: number, key: string, shift: boolean, grow: 'ArrowRight' | 'ArrowLeft' | 'ArrowUp', limits: ShellLimits = LAYOUT_LIMITS): number | null {
+  const { min, max } = limits[pane];
   if (key === 'Home') return min;
   if (key === 'End') return max;
   const shrink = grow === 'ArrowRight' ? 'ArrowLeft' : grow === 'ArrowLeft' ? 'ArrowRight' : 'ArrowDown';
   if (key !== grow && key !== shrink) return null;
   const step = pane === 'dock' ? (shift ? 0.08 : 0.02) : shift ? 64 : 16;
-  return clampPane(pane, value + (key === grow ? step : -step));
+  return clampPane(pane, value + (key === grow ? step : -step), limits);
 }
 
 /** A phone sheet's height (U5a, design.md §9): half the window or nearly all of it. */

@@ -2,8 +2,9 @@
 // columns, or a values capture reading `label=value` pairs), added, removed and moved; each row with its columns'
 // units and its own preview (how many of the port's last lines it matched and the last of them with its groups
 // marked, D396); then the logger's columns as the engine makes them (a name two captures share is one column, D363)
-// with their pins to the values strip, and "Keep the last value" (D362, off by default). Also the editor's shared
-// pieces: Section, Field, MarkedRow and the words for where a regex failed. Loaded with LoggerEditor.tsx only.
+// with their pins to the values strip ("Keep the last value", D362, is a choice of When a row is written from V4 on,
+// LoggerRow.tsx). Also the editor's Values (V2a, V4) and shared pieces: Section, Field, MarkedRow and the words for
+// where a regex failed. Loaded with LoggerEditor.tsx only.
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { capturesError, capturesOf, type CaptureSpec } from '../../lib/serial/logger/capture';
 import { captureAt, colsOf, withCaptures, withPattern, withUnit } from '../../lib/serial/page/captureEdit';
@@ -15,6 +16,10 @@ import ins from '../../styles/PlotterInspector.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import type { PreviewState } from './useLoggers';
+import { valuesOf, type ListCapture } from '../../lib/serial/page/captureList';
+import type { LoggerEntry } from '../../lib/serial/page/loggers';
+import { captureText } from './captureText';
+import { pickValues } from '../../lib/serial/page/loggerRow';
 
 export function Section({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
   const [closed, setClosed] = useState(false);
@@ -199,7 +204,7 @@ export function CapturesSection({ t, spec, set, preview, colour, pin }: {
           <ul className={lg.cols} data-testid="serial-le-columns">
             {merged.map((m) => (
               <li key={m.name} className={lg.col} data-column={m.name} data-from={m.from.join(',')}>
-                <span className={lg.colName}>{m.unit ? `${m.name} (${m.unit})` : m.name}</span>
+                <span className={lg.colName}>{m.unit ? `${m.name} [${m.unit}]` : m.name}</span>
                 {caps.length > 1 && <span className={lg.colFrom}>{t(m.from.length > 1 ? 'serialLoggers.ed.colShared' : 'serialLoggers.ed.colFrom', { list: m.from.join(', ') })}</span>}
                 {pin?.(m.name) /* S5c3: the column's pin to the values strip */}
               </li>
@@ -208,18 +213,97 @@ export function CapturesSection({ t, spec, set, preview, colour, pin }: {
         </>
       )}
       {listError && <p className={`${ins.hint} ${pp.bad}`} role="alert" data-testid="serial-le-caps-error">{listError}</p>}
-      {!none && (
-        <>
-          <label className={lg.check}>
-            <input type="checkbox" checked={spec.keepLast === true} onChange={(ev) => set((x) => {
-              const { keepLast: _k, ...y } = x;
-              return ev.target.checked ? { ...y, keepLast: true } : y;
-            })} data-testid="serial-le-keep" />
-            {t('serialLoggers.ed.keepLast')}
-          </label>
-          <p className={ins.hint}>{t('serialLoggers.ed.keepLastHint')}</p>
-        </>
-      )}
     </>
+  );
+}
+
+/**
+ * V2a (D562): a logger's Values: the list's values it picks, each with its capture in a few words, a pin that makes a
+ * tile of the logger's port and the value, and Rename (renameValue: the list, every logger and tile, one undo entry).
+ * V4 (D601): "New capture…" opens the builder (Inspector › Capture) and the capture it adds is picked here; the typed
+ * capture rows are gone. With nothing picked the whole line is logged.
+ */
+export function ValuesSection({ t, e, captures, add, setEntry, pin, rename, openCapture, newCapture, waiting }: {
+  t: TFunc;
+  /** V2b (D571): a value's capture names itself as a link that opens it (Inspector › Capture). */
+  openCapture?: (id: string | null) => void;
+  /** V4 (D601): "New capture…": the builder opened for a new capture, whose values this logger picks once added. */
+  newCapture?: () => void;
+  /** The draft waits for that capture. */
+  waiting?: boolean;
+  e: LoggerEntry;
+  captures: readonly ListCapture[];
+  /** Captures made for this draft, joined when it is saved. */
+  add?: readonly ListCapture[];
+  setEntry: (fn: (e: LoggerEntry) => LoggerEntry) => void;
+  pin?: (value: string) => ReactNode;
+  rename: (from: string, to: string) => void;
+}) {
+  const picks = e.values ?? [];
+  const pending = (add ?? []).filter((c) => !captures.some((x) => x.id === c.id));
+  const all = [...captures, ...pending];
+  const values = valuesOf(all);
+  const toggle = (name: string, on: boolean) => setEntry((x) => pickValues(x, [name], on));
+  return (
+    <>
+      {values.length === 0 ? <p className={ins.hint}>{t('serialLoggers.ed.noValues')}</p> : (
+        <ul className={lg.cols} data-testid="serial-le-values">
+          {values.map((v) => {
+            const c = all.find((x) => x.id === v.captureId) as ListCapture;
+            const on = picks.includes(v.name);
+            return (
+              <li key={v.name} className={lg.col} data-value={v.name} data-on={on ? '' : undefined}>
+                <label className={lg.check}>
+                  <input type="checkbox" checked={on} onChange={(ev) => toggle(v.name, ev.target.checked)} data-testid="serial-le-value" data-value={v.name} />
+                  <span className={lg.colName}>{v.unit ? `${v.name} [${v.unit}]` : v.name}</span>
+                </label>
+                {openCapture && !pending.includes(c)
+                  ? <button type="button" className={`${lg.link} ${lg.colFrom}`} onClick={() => openCapture(c.id)} data-testid="serial-le-capture" data-capture={c.id}>{captureText(c, t)}</button>
+                  : <span className={lg.colFrom}>{captureText(c, t)}</span>}
+                {on && pin?.(v.name)}
+                {!pending.includes(c) && <Rename t={t} name={v.name} onRename={(to) => rename(v.name, to)} />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {picks.length === 0 && <p className={ins.hint} data-testid="serial-le-everyline">{t('serialLoggers.ed.noPicks')}</p>}
+      {newCapture && (
+        <div className={lg.row2}>
+          <button type="button" className={lg.link} title={t('serialLoggers.ed.newCaptureTitle')} onClick={newCapture} data-testid="serial-le-new-capture">{t('serialLoggers.ed.newCapture')}</button>
+        </div>
+      )}
+      {waiting && <p className={ins.hint} role="status" data-testid="serial-le-new-waits">{t('serialLoggers.ed.newCaptureWaits')}</p>}
+    </>
+  );
+}
+
+function Rename({ t, name, onRename }: { t: TFunc; name: string; onRename: (to: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  if (!editing) {
+    return <button type="button" className={lg.link} onClick={() => setEditing(true)} title={t('serialLoggers.ed.renameTitle', { name })} data-testid="serial-le-rename">{t('serialLoggers.ed.rename')}</button>;
+  }
+  const done = (to: string) => {
+    setEditing(false);
+    if (to.trim() && to.trim() !== name) onRename(to.trim());
+  };
+  return (
+    <input
+      type="text"
+      defaultValue={name}
+      maxLength={32}
+      autoFocus
+      spellCheck={false}
+      aria-label={t('serialLoggers.ed.renameTitle', { name })}
+      onBlur={(ev) => done(ev.target.value)}
+      onKeyDown={(ev) => {
+        if (ev.key === 'Enter') done(ev.currentTarget.value);
+        else if (ev.key === 'Escape') {
+          ev.preventDefault();
+          setEditing(false);
+        }
+      }}
+      data-testid="serial-le-rename-input"
+    />
   );
 }

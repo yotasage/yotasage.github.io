@@ -1,15 +1,16 @@
 // Area `a11y` of npm run ui, part 2 (step L14b): keys and phone. The key map opens from its toolbar button and from
 // `?`, lists the page's keys by group, keeps the focus inside and gives it back on Escape; `?` typed in a field does not
-// open it. Tab from the top of the page with the example open reaches the toolbar, the Export menu, the key map button,
+// open it. Tab from the top of the page with the example open reaches the toolbar, the Export button, the key map button,
 // the Logs, the Inspector, the chart tabs and the chart, the dock's table and the Theory panel (opened), ends in the site footer (no
 // trap), and every stop shows a focus ring (outline or box-shadow) of at least 3:1 against what is behind it, in Light,
 // Dark and High Contrast. At 390×844: the shell, the Logs, Inspector and dock sheets, every dock and chart tab, the
-// Export menu, the key map, the theory and the ADC box without sideways overflow. Called by ui-a11y.mjs.
+// File menu, the Export tab (E6), the key map, the theory and the ADC box without sideways overflow. Called by ui-a11y.mjs.
 
 import { showSweep } from './ui-overview.mjs';
 import { chartTab, stripKinds } from './ui-strip.mjs';
 import { closeTheory, openTheory } from './ui-theory.mjs';
 import { openAllInPage, openAllSections } from './ui-insp.mjs';
+import { toAnalyser, toExport } from './ui-exports.mjs';
 
 /** Every focus stop from the top of the page, pressing Tab until the footer's last link or `max` presses. */
 async function tabWalk(page, max = 600) {
@@ -139,7 +140,7 @@ export async function areaA11yKeys(browser, base, flags, h) {
     const tids = new Set(stops.map((s) => s.tid));
     const want = ['title', 'toolbar', 'inspector', 'charts', 'dock', 'footer'];
     const end = stops.at(-1)?.last === true;
-    ok(end && want.every((w) => reached.has(w)) && tids.has('inl-ws-analyser') && tids.has('inl-export-menu') && tids.has('inl-keys-open') && [...tids].some((t) => t.startsWith('inl-chart-tab-')) && tids.has('inl-chart'), `${theme}: Tab reaches the workspace tabs, the toolbar, the Export menu, the key map button, the Inspector, the chart tabs and the chart and the table and ends in the footer (no trap)`, `${stops.length} stops; reached ${[...reached].join(', ')}`);
+    ok(end && want.every((w) => reached.has(w)) && tids.has('inl-ws-analyser') && tids.has('inl-export-open') && tids.has('inl-keys-open') && [...tids].some((t) => t.startsWith('inl-chart-tab-')) && tids.has('inl-chart'), `${theme}: Tab reaches the workspace tabs, the toolbar, the Export button, the key map button, the Inspector, the chart tabs and the chart and the table and ends in the footer (no trap)`, `${stops.length} stops; reached ${[...reached].join(', ')}`);
     // W4b-1 (D61): the right panel's tabs are a WAI-ARIA tab list: the walk stops on the shown tab only, the arrows,
     // Home and End move the choice and the focus.
     ok(tids.has('inl-right-tab-inspector') && !tids.has('inl-right-tab-results'), `${theme}: Tab stops on the right panel's shown tab (Inspector) only`, [...tids].filter((t) => t.startsWith('inl-right-tab')).join(', '));
@@ -200,9 +201,13 @@ export async function areaA11yKeys(browser, base, flags, h) {
     await chartTab(pp, tab);
     await check(tab);
   }
-  await pp.click('[data-testid=inl-export-menu]');
-  await check('Export menu');
+  // E6: File ▾ (now with the session items) and the Export tab the toolbar's Export opens.
+  await pp.click('[data-testid=inl-file-menu]');
+  await check('File menu');
   await pp.keyboard.press('Escape');
+  await toExport(pp);
+  await check('Export tab');
+  await toAnalyser(pp);
   if (await pp.locator('[data-testid=inl-keys-open]').count()) {
     await pp.click('[data-testid=inl-keys-open]');
     await check('key map');
@@ -219,5 +224,5 @@ export async function areaA11yKeys(browser, base, flags, h) {
   const aw = await noOverflow(ad.page);
   if (aw.sw > aw.w || aw.bw > aw.w) wide.push(`ADC box ${aw.sw}/${aw.bw} > ${aw.w}`);
   await ad.context.close();
-  ok(wide.length === 0, 'phone 390×844: the shell, the three sheets, every dock and chart tab, the Export menu, the key map, the theory and the ADC box without sideways overflow', wide.join('; ') || `${tabs.length} chart tabs`);
+  ok(wide.length === 0, 'phone 390×844: the shell, the three sheets, every dock and chart tab, File ▾, the Export tab, the key map, the theory and the ADC box without sideways overflow', wide.join('; ') || `${tabs.length} chart tabs`);
 }

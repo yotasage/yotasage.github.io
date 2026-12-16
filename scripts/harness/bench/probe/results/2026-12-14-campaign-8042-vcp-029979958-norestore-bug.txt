@@ -1,0 +1,327 @@
+HMC8042 campaign over vcp (COM11), Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303, started 2026-12-14T19:46:33.2978944+01:00
+backup read; errors before: ; no reply: CH1 FUSE:LINK? 1, CH2 FUSE:LINK? 2
+
+== IEEE 488.2 and system
+  *IDN?                                        <- Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303 (3,4 ms)
+  *ESR?                                        <- 148 (1,9 ms)
+  *STB?                                        <- 0 (1,5 ms)
+  *ESE?                                        <- 61 (1,5 ms)
+  *SRE?                                        <- 0 (1,5 ms)
+  *OPC?                                        <- 1 (1,5 ms)
+  SYST:VERS?                                   <- 01.303-02.420-03.720 (1,8 ms)
+  SYST:ERR?                                    <- 0,"No error" (9,7 ms)
+  SYST:ERR:NEXT?                               <- 0,"No error" (2,1 ms)
+  *CLS
+  *WAI
+  *OPC?                                        <- 1 (1,5 ms)
+  *OPC
+  *ESR?                                        <- 1 (11,9 ms)
+  *OPT?                                        <- TIMEOUT 1513,5 ms
+  errors: -113,"Undefined header"
+  SYST:ERR:ALL?                                <- 0,"No error" (2,2 ms)
+  SYST:ERR:COUN?                               <- TIMEOUT 1515,5 ms
+  errors: -113,"Undefined header"
+  SYST:DATE?                                   <- 2026,12,14 (4,3 ms)
+  SYST:TIME?                                   <- 19,46,33 (3,5 ms)
+  SYST:BEEP?                                   <- TIMEOUT 1507,2 ms
+  errors: -510,"Such a query not allowed" | -410,"Query INTERRUPTED"
+  SYST:COMM:LAN:IPAD?                          <- TIMEOUT 1504,2 ms
+  errors: -113,"Undefined header"
+  DISP?                                        <- 1 (1,5 ms)
+  DISP:TEXT?                                   <- TIMEOUT 1509,3 ms
+  errors: -510,"Such a query not allowed" | -410,"Query INTERRUPTED"
+  SYST:BEEP:IMM
+
+== Command syntax: long forms, lower case, compound, two queries in a row, unknown query
+  SOURce:VOLTage:LEVel:IMMediate:AMPLitude?    <- 6.000E+00 (3,3 ms)
+  MEASure:SCALar:VOLTage:DC?                   <- 0.000E+00 (2,8 ms)
+  meas:curr?                                   <- 0.0000E+00 (2,2 ms)
+  INSTrument:SELect?                           <- 1 (2,1 ms)
+  INST?                                        <- 1 (1,7 ms)
+  MEAS:VOLT?;MEAS:CURR?                        <- 0.000E+00 (3,1 ms)
+  errors: -113,"Undefined header"
+  MEAS:VOLT?;:MEAS:CURR?                       <- 0.000E+00;0.0000E+00 (4 ms)
+  VOLT?;CURR?;OUTP:CHAN?                       <- 6.000E+00;5.0000E-01;1 (5,7 ms)
+  INST:NSEL 2;:MEAS:VOLT?                      <- 0.000E+00 (2,9 ms)
+  INST:NSEL?                                   <- 2 (2,3 ms)
+  INST:NSEL 1;:VOLT?;:INST:NSEL 2;:VOLT?       <- 6.000E+00;7.000E-01 (5,3 ms)
+  two *IDN? in a row: [Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303] [] (1816 ms)
+  errors: -410,"Query INTERRUPTED"
+  FOO?                                         <- TIMEOUT 3013,5 ms
+  errors: -113,"Undefined header"
+  VOLT:FOO?                                    <- TIMEOUT 3008,3 ms
+  errors: -113,"Undefined header"
+  INST:NSEL 1
+  FUSE:LINK? 1                                 <- TIMEOUT 2012,8 ms
+  errors: -224,"Illegal parameter value" | -410,"Query INTERRUPTED"
+  FUSE:LINK? 3                                 <- TIMEOUT 2002 ms
+  errors: -224,"Illegal parameter value" | -410,"Query INTERRUPTED"
+  INST:NSEL 3
+  errors: -224,"Illegal parameter value"
+  INST OUT3
+  errors: -224,"Illegal parameter value"
+  INST:NSEL?                                   <- 1 (1,8 ms)
+  INST:NSEL 1
+
+== Query timing (outputs as found)
+  INST:NSEL 1
+  poll *IDN?: 746 in 2 s = 373/s, median 2,28 ms, p95 2,59 ms, max 98,47 ms, 0 changes/s, 1 distinct, last Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303 Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303 Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303
+  poll MEAS:VOLT?: 834 in 2 s = 416,9/s, median 2,07 ms, p95 2,33 ms, max 95,94 ms, 0 changes/s, 1 distinct, last 0.000E+00 0.000E+00 0.000E+00
+  poll MEAS:CURR?: 842 in 2 s = 420,7/s, median 2,07 ms, p95 2,28 ms, max 95,14 ms, 0 changes/s, 1 distinct, last 0.0000E+00 0.0000E+00 0.0000E+00
+  poll MEAS:POW?: 887 in 2 s = 443,3/s, median 2,01 ms, p95 2,26 ms, max 65,71 ms, 0 changes/s, 1 distinct, last 0.00E+00 0.00E+00 0.00E+00
+  poll VOLT?: 952 in 2 s = 475,8/s, median 1,83 ms, p95 2,06 ms, max 91,25 ms, 0 changes/s, 1 distinct, last 6.000E+00 6.000E+00 6.000E+00
+  poll OUTP:MAST?: 894 in 2 s = 446,8/s, median 1,96 ms, p95 2,18 ms, max 85,71 ms, 0 changes/s, 1 distinct, last 0 0 0
+  poll STAT:QUES:INST:ISUM1:COND?: 638 in 2 s = 318,7/s, median 2,74 ms, p95 2,99 ms, max 85,7 ms, 0 changes/s, 1 distinct, last 0 0 0
+  poll MEAS:VOLT?;:MEAS:CURR?: 478 in 2 s = 238,7/s, median 3,79 ms, p95 4,07 ms, max 64,47 ms, 0 changes/s, 1 distinct, last 0.000E+00;0.0000E+00 0.000E+00;0.0000E+00 0.000E+00;0.0000E+00
+  poll INST:NSEL 1;:MEAS:VOLT?;:MEAS:CURR?;:INST:NSEL 2;:MEAS:VOLT?;:MEAS:CURR?: 201 in 2,01 s = 100,1/s, median 8,65 ms, p95 9,12 ms, max 71,19 ms, 0 changes/s, 1 distinct, last 0.000E+00;0.0000E+00;0.000E+00;0.0000E+00 0.000E+00;0.0000E+00;0.000E+00;0.0000E+00 0.000E+00;0.0000E+00;0.000E+00;0.0000E+00
+  ARB:DATA?                                    <- 0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.000,0.01,1,0.000,1.â€¦ (9728 chars) (430,4 ms)
+  ARB:DATA? took 437 ms
+
+== Screenshots
+  HCOP:FORM?                                   <- BMP (1,9 ms)
+  HCOP:SIZE:X?                                 <- 320 (2,1 ms)
+  HCOP:SIZE:Y?                                 <- 240 (2 ms)
+  HCOP:FORM PNG
+  screenshot png1 : 5697 B, PNG 320x280, in 915 ms
+  HCOP:FORM BMP
+  HCOP:FORM PNG
+  screenshot png2 : 5705 B, PNG 320x280, in 970 ms
+  HCOP:FORM BMP
+  HCOP:FORM BMP
+  screenshot bmp1 : 268854 B, BMP 320x280 24 bit, in 1701 ms
+  HCOP:FORM BMP
+  DISP:TEXT "Bench probe: testing"
+  HCOP:FORM PNG
+  screenshot disptext : 5572 B, PNG 320x280, in 1129 ms
+  HCOP:FORM BMP
+  DISP:TEXT:CLE
+  SYST:REM
+  HCOP:FORM PNG
+  screenshot remote : 5693 B, PNG 320x280, in 824 ms
+  HCOP:FORM BMP
+  SYST:RWL
+  HCOP:FORM PNG
+  screenshot rwlock : 7348 B, PNG 320x280, in 1245 ms
+  HCOP:FORM BMP
+  SYST:LOC
+  HCOP:FORM PNG
+  screenshot local : 5698 B, PNG 320x280, in 843 ms
+  HCOP:FORM BMP
+
+== Set values, limits and resolution (CH2, output off or master off)
+  INST:NSEL 2
+  VOLT 1.2345
+  VOLT?                                        <- 1.235E+00 (88,5 ms)
+  VOLT 1.23456
+  VOLT?                                        <- 1.235E+00 (1,9 ms)
+  VOLT 0.0004
+  VOLT?                                        <- 0.000E+00 (11,9 ms)
+  VOLT 32.05
+  VOLT?                                        <- 3.2050E+01 (17 ms)
+  VOLT 32.051
+  VOLT?                                        <- 3.2050E+01 (1,7 ms)
+  errors: -222,"Data out of range"
+  VOLT 33
+  VOLT?                                        <- 3.2050E+01 (2,4 ms)
+  errors: -222,"Data out of range"
+  VOLT -1
+  VOLT?                                        <- 0.000E+00 (77,7 ms)
+  errors: -222,"Data out of range"
+  VOLT MAX
+  VOLT?                                        <- 3.2050E+01 (86,8 ms)
+  VOLT MIN
+  VOLT?                                        <- 0.000E+00 (17,3 ms)
+  VOLT 1V
+  VOLT?                                        <- 1.000E+00 (89,7 ms)
+  VOLT 1500mV
+  VOLT?                                        <- 1.500E+00 (95,1 ms)
+  VOLT 1.5E+00
+  VOLT?                                        <- 1.500E+00 (2 ms)
+  VOLT DEF
+  VOLT?                                        <- 1.500E+00 (1,8 ms)
+  errors: -101,"Invalid character"
+  VOLT? MAX                                    <- 3.2050E+01 (1,9 ms)
+  VOLT? MIN                                    <- 0.000E+00 (1,7 ms)
+  CURR 0.12345
+  CURR?                                        <- 1.2350E-01 (57,9 ms)
+  CURR 0.00012
+  CURR?                                        <- 5.0000E-04 (92,6 ms)
+  errors: -222,"Data out of range"
+  CURR 0.0004
+  CURR?                                        <- 5.0000E-04 (4,9 ms)
+  errors: -222,"Data out of range"
+  CURR 0.0005
+  CURR?                                        <- 5.0000E-04 (75,5 ms)
+  CURR 1.2345
+  CURR?                                        <- 1.234E+00 (89,2 ms)
+  CURR 5
+  CURR?                                        <- 5.000E+00 (92,3 ms)
+  CURR 5.001
+  CURR?                                        <- 5.001E+00 (90,5 ms)
+  CURR 5.1
+  CURR?                                        <- 5.010E+00 (94,1 ms)
+  errors: -222,"Data out of range"
+  CURR MAX
+  CURR?                                        <- 5.010E+00 (8 ms)
+  CURR MIN
+  CURR?                                        <- 5.0000E-04 (82,7 ms)
+  CURR DEF
+  CURR?                                        <- 5.0000E-04 (8,8 ms)
+  errors: -101,"Invalid character"
+  CURR 100mA
+  CURR?                                        <- 1.0000E-01 (67 ms)
+  CURR? MAX                                    <- 5.0100E+00 (1,9 ms)
+  CURR? MIN                                    <- 5.0000E-04 (1,9 ms)
+  VOLT 1
+  VOLT:STEP 0.5
+  VOLT UP
+  VOLT?                                        <- 1.500E+00 (178,2 ms)
+  VOLT DOWN
+  VOLT DOWN
+  VOLT?                                        <- 5.000E-01 (110,1 ms)
+  VOLT:STEP DEF
+  VOLT:STEP?                                   <- 1.000E+00 (81,9 ms)
+  VOLT:STEP? DEF                               <- 1.000E+00 (2 ms)
+  CURR 0.1
+  CURR:STEP 0.05
+  CURR UP
+  CURR?                                        <- 1.5000E-01 (79,2 ms)
+  CURR:STEP DEF
+  CURR:STEP?                                   <- 1.0000E-01 (10,9 ms)
+  VOLT 2                                       +*OPC? <- 1 (82,5 ms)
+  CURR 0.2                                     +*OPC? <- 1 (95,6 ms)
+  APPL 3,0.3                                   +*OPC? <- 1 (17 ms)
+  APPL?                                        <- 3.000E+00, 3.0000E-01 (2,9 ms)
+  APPL 1.5,0.15,OUT1                           +*OPC? <- 1 (176,5 ms)
+  INST:NSEL?                                   <- 2 (1,9 ms)
+  INST:NSEL 1
+  APPL?                                        <- 1.500E+00, 1.5000E-01 (5,9 ms)
+  INST:NSEL 2
+  APPL DEF,DEF                                 +*OPC? <- 1 (79,3 ms)
+  APPL?                                        <- 1.000E+00, 1.000E+00 (4,9 ms)
+  VOLT 2.5 then VOLT? at once: 2.500E+00 in 91 ms
+  VOLT:PROT:LEV 5
+  VOLT:PROT:LEV?                               <- 5.000E+00 (8,1 ms)
+  VOLT:PROT:LEV 0
+  VOLT:PROT:LEV?                               <- 0.000E+00 (6,4 ms)
+  VOLT:PROT:LEV 32.05
+  VOLT:PROT:LEV?                               <- 3.2050E+01 (8 ms)
+  VOLT:PROT:LEV 33
+  VOLT:PROT:LEV?                               <- 3.2050E+01 (9,6 ms)
+  errors: -222,"Data out of range"
+  VOLT:PROT:LEV MAX
+  VOLT:PROT:LEV?                               <- 3.2050E+01 (8,1 ms)
+  VOLT:PROT:LEV MIN
+  VOLT:PROT:LEV?                               <- 0.000E+00 (6,2 ms)
+  VOLT:PROT:LEV DEF
+  VOLT:PROT:LEV?                               <- 3.2050E+01 (7,6 ms)
+  VOLT:PROT:LEV? MAX                           <- 3.2050E+01 (2,4 ms)
+  VOLT:PROT:LEV? DEF                           <- 3.2050E+01 (2,4 ms)
+  POW:PROT:LEV 10
+  POW:PROT:LEV?                                <- 1.000E+01 (70,1 ms)
+  POW:PROT:LEV 33
+  POW:PROT:LEV?                                <- 3.300E+01 (16,5 ms)
+  POW:PROT:LEV 50
+  POW:PROT:LEV?                                <- 5.000E+01 (4,9 ms)
+  POW:PROT:LEV 50.01
+  POW:PROT:LEV?                                <- 5.000E+01 (9,4 ms)
+  errors: -222,"Data out of range"
+  POW:PROT:LEV 60
+  POW:PROT:LEV?                                <- 5.000E+01 (9,2 ms)
+  errors: -222,"Data out of range"
+  POW:PROT:LEV MAX
+  POW:PROT:LEV?                                <- 5.000E+01 (7,8 ms)
+  POW:PROT:LEV MIN
+  POW:PROT:LEV?                                <- 0.00E+00 (7,3 ms)
+  POW:PROT:LEV DEF
+  POW:PROT:LEV?                                <- 5.000E+01 (7,7 ms)
+  POW:PROT:LEV? MAX                            <- 5.000E+01 (2,4 ms)
+  FUSE:DEL 0.1
+  FUSE:DEL?                                    <- 1.000E-01 (6,9 ms)
+  FUSE:DEL 0.005
+  FUSE:DEL?                                    <- 5.000E-03 (8,9 ms)
+  FUSE:DEL 0
+  FUSE:DEL?                                    <- 0.000E+00 (8,7 ms)
+  FUSE:DEL 10
+  FUSE:DEL?                                    <- 1.0000E+01 (9,2 ms)
+  FUSE:DEL 11
+  FUSE:DEL?                                    <- 1.0000E+01 (6,9 ms)
+  errors: -222,"Data out of range"
+  FUSE:DEL MAX
+  FUSE:DEL?                                    <- 1.0000E+01 (9 ms)
+  FUSE:DEL MIN
+  FUSE:DEL?                                    <- 0.000E+00 (7,7 ms)
+  FUSE:LINK 1
+  FUSE:LINK? 1                                 <- 1 (7,3 ms)
+  INST:NSEL 1
+  FUSE:LINK? 2                                 <- 0 (2 ms)
+  INST:NSEL 2
+  FUSE:UNL 1
+  FUSE:LINK? 1                                 <- 0 (35,4 ms)
+  VOLT:RAMP:DUR 0.5
+  VOLT:RAMP:DUR?                               <- 5.00E-01 (9,2 ms)
+  VOLT:RAMP:DUR 0.001
+  VOLT:RAMP:DUR?                               <- 1.00E-02 (14,8 ms)
+  errors: -222,"Data out of range"
+  VOLT:RAMP:DUR 11
+  VOLT:RAMP:DUR?                               <- 1.000E+01 (11,1 ms)
+  errors: -222,"Data out of range"
+  VOLT:RAMP:DUR MAX
+  VOLT:RAMP:DUR?                               <- 1.000E+01 (49,7 ms)
+  VOLT:RAMP:DUR MIN
+  VOLT:RAMP:DUR?                               <- 1.00E-02 (16,4 ms)
+  VOLT:RAMP:DUR DEF
+  VOLT:RAMP:DUR?                               <- 1.00E-02 (7,1 ms)
+  SEQ:DEL 0.5
+  SEQ:DEL?                                     <- 5.000E-01 (8 ms)
+  SEQ:DEL 0.0005
+  SEQ:DEL?                                     <- 1.000E-03 (9,3 ms)
+  errors: -222,"Data out of range"
+  SEQ:DEL 61
+  SEQ:DEL?                                     <- 6.0000E+01 (9,7 ms)
+  errors: -222,"Data out of range"
+  SEQ:DEL MAX
+  SEQ:DEL?                                     <- 6.0000E+01 (1,9 ms)
+  SEQ:DEL MIN
+  SEQ:DEL?                                     <- 1.000E-03 (6,1 ms)
+  VOLT:AINP:THR 2.5
+  VOLT:AINP:THR?                               <- 2.0000E-02 (10,1 ms)
+  errors: -222,"Data out of range"
+  VOLT:AINP:THR 10.5
+  VOLT:AINP:THR?                               <- 2.0000E-02 (2,3 ms)
+  errors: -222,"Data out of range"
+  VOLT:AINP:THR MAX
+  VOLT:AINP:THR?                               <- 2.0000E-02 (2,4 ms)
+  VOLT:AINP:THR MIN
+  VOLT:AINP:THR?                               <- 4.0000E-03 (9,7 ms)
+  VOLT:AINP:THR DEF
+  VOLT:AINP:THR?                               <- 1.0000E-02 (8 ms)
+  MEAS:ENER:STAT ON
+  MEAS:ENER:STAT?                              <- 1 (8,8 ms)
+  MEAS:ENER?                                   <- 0.000E+00 (1,8 ms)
+  MEAS:ENER:RES
+  MEAS:ENER?                                   <- 0.000E+00 (81,2 ms)
+  MEAS:ENER:STAT OFF
+  STAT:QUES:ENAB 3
+  STAT:QUES:ENAB?                              <- 3 (2,2 ms)
+  STAT:QUES:ENAB 0
+  STAT:OPER:ENAB?                              <- 0 (80,3 ms)
+  STAT:PRES
+  STAT:QUES:INST:ISUM1?                        <- 0 (2,5 ms)
+  STAT:QUES:INST:ISUM1:ENAB?                   <- 13851 (2,8 ms)
+  DATA:STREAM?                                 <- TIMEOUT 1510,2 ms
+  errors: -113,"Undefined header"
+
+== Restore
+  *OPC?                                        <- 1 (8,4 ms)
+  DIFFERENCES after restore:
+    CH1 VOLT? : 6.000E+00 -> 1.500E+00
+    CH1 CURR? : 5.0000E-01 -> 1.5000E-01
+    CH1 APPL? : 6.000E+00, 5.0000E-01 -> 1.500E+00, 1.5000E-01
+    CH1 VOLT:AINP:THR? : 4.0000E-03 -> 1.0000E-02
+    CH2 VOLT? : 7.000E-01 -> 2.500E+00
+    CH2 CURR? : 5.0000E-04 -> 1.000E+00
+    CH2 APPL? : 7.000E-01, 5.0000E-04 -> 2.500E+00, 1.000E+00
+    CH2 VOLT:AINP:THR? : 4.0000E-03 -> 1.0000E-02
+    CH2 SEQ:DEL? : 2.000E+00 -> 1.000E-03
+  errors after: -224,"Illegal parameter value" | -410,"Query INTERRUPTED" | -224,"Illegal parameter value" | -410,"Query INTERRUPTED"

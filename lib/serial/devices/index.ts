@@ -7,6 +7,7 @@
 
 import { bootingGadget } from './bootingGadget';
 import { commandConsole } from './commandConsole';
+import type { StepsListCapture } from '../page/captureList';
 import type { DeviceProgram } from './contract';
 import { fireHose } from './fireHose';
 import { flakySensor } from './flakySensor';
@@ -37,6 +38,13 @@ export interface LoggerPreset {
   rule?: string;
   /** For CSV: `time` (the PC's receive time), `deviceTime`, or a named group of `rule`. */
   columns?: readonly string[];
+  /**
+   * V5a (D623): the values of `rule` as captures made of steps (feedback-2.md R26), one per named group in `columns`'
+   * order, with the unit the device's tiles give it: what V5b seeds the captures list with in place of `rule`
+   * (`{ id: newCaptureId(list), ...capture }`). devices.test.ts checks that they give the same values as `rule` on the
+   * device's own lines.
+   */
+  captures?: readonly Omit<StepsListCapture, 'id'>[];
   /** `open`: logging starts with the port; `manual`: set up but off until started. */
   starts: 'open' | 'manual';
 }
@@ -86,7 +94,27 @@ const weatherTiles: readonly TilePreset[] = [
   { kind: 'value', label: 'hum', logger: 'weather', capture: 'hum', unit: '%' },
   { kind: 'value', label: 'press', logger: 'weather', capture: 'press', unit: 'hPa' },
 ];
-const weatherLogger: LoggerPreset = { name: 'weather', format: 'csv', rule: weatherRule, columns: ['time', 'temp', 'hum', 'press'], starts: 'open' };
+/** The word after `label=`, read as a number (V5a, D623). */
+const wordNumber = (label: string, name: string, unit?: string): Omit<StepsListCapture, 'id'> => ({
+  kind: 'steps',
+  steps: [{ kind: 'wordAfter', text: `${label}=` }, { kind: 'read', as: 'number' }],
+  name,
+  ...(unit ? { unit } : {}),
+});
+/** Field `n` of a `$GPGGA` sentence (V5a, D623). */
+const ggaField = (n: number, name: string, as: 'number' | 'text' | 'integer' | 'digits'): Omit<StepsListCapture, 'id'> => ({
+  kind: 'steps',
+  steps: [{ kind: 'startsWith', text: '$GPGGA,' }, { kind: 'field', n, sep: ',' }, as === 'digits' ? { kind: 'read', as, digits: 1 } : { kind: 'read', as }],
+  name,
+});
+const weatherLogger: LoggerPreset = {
+  name: 'weather',
+  format: 'csv',
+  rule: weatherRule,
+  columns: ['time', 'temp', 'hum', 'press'],
+  captures: [wordNumber('temp', 'temp', '°C'), wordNumber('hum', 'hum', '%'), wordNumber('press', 'press', 'hPa')],
+  starts: 'open',
+};
 
 export const DEVICES: readonly DeviceEntry[] = [
   {
@@ -98,7 +126,17 @@ export const DEVICES: readonly DeviceEntry[] = [
     seed: 1,
     usb: { vendorId: VENDOR, productId: 0x5e01 },
     settings: s8n1(115200),
-    loggers: [{ name: 'temperature', format: 'csv', rule: `T1 (?<temp>${NUM}) C`, columns: ['time', 'temp'], starts: 'open' }],
+    loggers: [
+      {
+        name: 'temperature',
+        format: 'csv',
+        rule: `T1 (?<temp>${NUM}) C`,
+        columns: ['time', 'temp'],
+        // compiles to `rule` itself (steps.test.ts)
+        captures: [{ kind: 'steps', steps: [{ kind: 'between', text: 'T1 ', until: ' C' }, { kind: 'read', as: 'number' }], name: 'temp', unit: '°C' }],
+        starts: 'open',
+      },
+    ],
     tiles: [{ kind: 'value', label: 'T1', logger: 'temperature', capture: 'temp', unit: '°C' }],
     colourRules: [{ pattern: 'not ready', style: 'warn' }],
     macros: [],
@@ -136,6 +174,7 @@ export const DEVICES: readonly DeviceEntry[] = [
         include: '^\\$GPGGA',
         rule: '^\\$GPGGA,[^,]*,(?<lat>[^,]*),(?<ns>[NS]?),(?<lon>[^,]*),(?<ew>[EW]?),(?<fix>\\d),(?<sats>\\d+)',
         columns: ['time', 'lat', 'ns', 'lon', 'ew', 'fix', 'sats'],
+        captures: [ggaField(3, 'lat', 'number'), ggaField(4, 'ns', 'text'), ggaField(5, 'lon', 'number'), ggaField(6, 'ew', 'text'), ggaField(7, 'fix', 'digits'), ggaField(8, 'sats', 'integer')],
         starts: 'open',
       },
       { name: 'all', format: 'text', starts: 'open' },

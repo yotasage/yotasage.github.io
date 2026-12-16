@@ -199,7 +199,7 @@ export async function u4aLoggers(browser, base, bundle) {
     await page.click(`${row(LAB)} [data-testid=serial-row-pause]`);
     const waits = await waitFor(page, async () => {
       const t = await page.evaluate((sel) => [...document.querySelectorAll(sel)].map((r) => r.querySelector('[data-testid=serial-logger-state]')?.textContent ?? ''), tempRow);
-      return t.length && t.every((x) => /^File open, waiting for Lab board/.test(x)) ? t : null;
+      return t.length && t.every((x) => /^File open, waiting for SCOM1/.test(x)) ? t : null;
     }, 3000, 30);
     const fileKept = await page.evaluate((k) => window.__serial.client.loggers.find((l) => l.key === k)?.state, running);
     await page.click(`${row(LAB)} [data-testid=serial-row-pause]`);

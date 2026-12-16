@@ -1,0 +1,1039 @@
+/* The FFT studio shell (U1c-1, docs/fft/design.md §3), after the plotter's PlotterShell.module.css: title bar, one
+   toolbar row, Data & Setup | plot | Results with splitters, the dock, the status line. Only --pl-* tokens
+   (check-tokens.mjs). --sh-left, --sh-right and --sh-dock come from the plotter's useShellLayout. */
+
+.shell {
+  --sh-split: 6px;
+  /* U5a: the phone's bottom bar (none above 768 px); the floating wait keeps above it. */
+  --sh-nav-h: 0px;
+  /* R1a: the status note's own row below 1360 px (FftNote.module.css): one 16 px line, 4 px padding, its border; on a
+     phone its toggle's 40 px target and the border. `.noteRow` keeps that height free under the title bar. */
+  --fft-note-row: 25px;
+  /* U7 (D40): a grid of one column and the rows title bar, notes, toolbar, body, status line, phone bar, so the Theory
+     view can lie over the rows under the title bar (under the top bar on a phone) while the analyzer keeps its size. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--pl-bg);
+  color: var(--pl-ink);
+  font-family: var(--pl-font);
+}
+
+/* U6b-2a (design.md §2): text at 4.5:1 in Light. The page's accent and the state colours are lighter than that on the
+   studio's panels and tints (accent #0284c7 on white 4.1:1 and on its tint 3.6:1, good #059669 3.8:1, warn #d97706
+   3.2:1, bad #dc2626 on its tint 3.8:1), so inside the shell each moves towards the ink, hue kept (as withContrast in
+   lib/plotter/contrast.ts), the smallest step that keeps 4.5:1 on the well's hover (#e4eaf4) and on its own tint:
+   accent #056ba3, good #07785a, warn #9a5911, bad #bf2427. The shell keeps the site's values as --fft-*; its children
+   read the moved ones (a custom property cannot name itself). The focus ring keeps the site's accent (3:1 is its bar).
+   Dark and High Contrast keep the site's colours. */
+:global(html[data-ds-theme='light']) .shell {
+  --fft-accent: var(--pl-accent);
+  --fft-good: var(--pl-good);
+  --fft-warn: var(--pl-warn);
+  --fft-bad: var(--pl-bad);
+}
+
+:global(html[data-ds-theme='light']) .shell > * {
+  --pl-accent: color-mix(in srgb, var(--fft-accent) 77%, var(--pl-ink));
+  --pl-good: color-mix(in srgb, var(--fft-good) 76%, var(--pl-ink));
+  --pl-warn: color-mix(in srgb, var(--fft-warn) 69%, var(--pl-ink));
+  --pl-bad: color-mix(in srgb, var(--fft-bad) 86%, var(--pl-ink));
+}
+
+/* ---- Title bar ---- */
+.titleBar {
+  grid-row: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  flex: 0 0 auto;
+  min-height: var(--pl-titlebar-h);
+  padding: env(safe-area-inset-top) var(--pl-space-3) 0;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  font-size: var(--pl-text-m);
+  line-height: var(--pl-text-m-line);
+}
+
+.skipLink {
+  position: absolute;
+  left: var(--pl-space-2);
+  top: -40px;
+  padding: var(--pl-space-1) var(--pl-space-2);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel-raised);
+  color: var(--pl-ink);
+  z-index: 120;
+}
+
+.skipLink:focus {
+  top: var(--pl-space-1);
+}
+
+.homeLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--pl-radius-ctrl);
+  color: var(--pl-ink-2);
+}
+
+.homeLink:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.appTitle {
+  margin: 0;
+  font-size: var(--pl-text-head);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.datasetName {
+  min-width: 0;
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pl-ink-3);
+}
+
+.datasetName::before {
+  content: '·';
+  margin-right: var(--pl-space-2);
+}
+
+/* U7: the left and right groups share the room beside the tabs equally, so the tabs are centred while both fit. */
+.titleLeft {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-2);
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.titleRight {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pl-space-1);
+  flex: 1 1 0;
+  margin-left: auto;
+}
+
+/* The Analyzer · Theory tabs (the site's PillTabs, size sm: 34 px in the 36 px bar). */
+.wsTabs {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+/* U7b: the chosen tab has an accent border, so it is told from the other at 3:1 or more (PillTabs' own fill is 1.1 to 1
+   against its well in Light and Dark; High Contrast's accent fill already is). */
+.wsTabs [role='tab'][aria-selected='true'] {
+  border-color: var(--pl-accent);
+}
+
+/* No box of its own: its children are the shell's grid rows (the Analyzer's tab panel, the phone's top bar tools). */
+.contents {
+  display: contents;
+}
+
+/* U7: every row in the one column (the Theory view spans rows 2 to the end over them; without this, a row whose cells
+   it takes would be placed in a second column). */
+.titleBar,
+.noteRow,
+.toolbarRow,
+.body,
+.status,
+.phoneNav {
+  grid-column: 1;
+}
+
+/* U7: while Theory shows, the analyzer's parts under it keep their place and size but are not drawn (and inert). */
+.shell [data-away] {
+  visibility: hidden;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+}
+
+.segBtn,
+.titleBtn,
+.toolBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pl-space-1);
+  height: 24px;
+  min-width: 24px;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-s);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: inherit;
+  font-size: var(--pl-text-s);
+  cursor: pointer;
+  transition: background var(--pl-dur-fast) var(--pl-ease), color var(--pl-dur-fast) var(--pl-ease);
+}
+
+.titleBtn,
+.toolBtn {
+  height: 28px;
+  padding: 0 var(--pl-space-2);
+}
+
+.segBtn:hover,
+.titleBtn:hover,
+.toolBtn:hover {
+  background: var(--pl-well-hover);
+  color: var(--pl-ink);
+}
+
+.segBtn[aria-pressed='true'] {
+  background: var(--pl-panel-raised);
+  border-color: var(--pl-line);
+  color: var(--pl-accent);
+}
+
+.toolBtn[aria-expanded='true'] {
+  color: var(--pl-accent);
+}
+
+.segBtn:focus-visible,
+.titleBtn:focus-visible,
+.toolBtn:focus-visible,
+.homeLink:focus-visible,
+.splitter:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.glyphText::before {
+  /* Visible text that is not part of the accessible name (the button's aria-label is): HC, EN / NB. */
+  content: attr(data-text);
+}
+
+.langActive {
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
+/* ---- Toolbar row: the panel toggles, the plot's tabs and choices, the figure exports, undo and redo; one row from
+   1280 px (U1c-2b), above the stage so its menus open over the plot ---- */
+.toolbarRow {
+  grid-row: 3;
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+  min-height: var(--pl-toolbar-h);
+  padding: var(--pl-space-1) var(--pl-space-2);
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.toolbarPlot {
+  display: contents;
+}
+
+/* The plot's own toolbar (PlotStage, through a portal) sits in the row without its old margin; it takes what the row
+   leaves (basis 0), so below 1280 px it wraps inside itself and the toggles, exports and undo stay on the first row. */
+.toolbarPlot > div {
+  flex: 1 1 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.toolbarExports {
+  display: flex;
+  align-items: center;
+}
+
+.toolbarExports:empty {
+  display: none;
+}
+
+/* X2b-2: Undo, Redo and Keyboard shortcuts at the row's end close together (gap 1px, the plotter's end group), so the
+   row keeps one line at 1280 px with the shortcuts button; that button narrower than the panel toggles. */
+.endGroup {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.helpBtn {
+  padding: 0 var(--pl-space-1);
+}
+
+/* ---- R1a: the notes (session, link, worker lost) under the title bar; below 1360 px the row's top is kept free for the
+   title bar's status note, which lies there (FftNote.module.css; --fft-note-row, set on .shell, is its height) ---- */
+.noteRow {
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+@media (max-width: 1359px) {
+  .noteRow {
+    padding-top: var(--fft-note-row);
+  }
+}
+
+@media (max-width: 767px) {
+  .shell {
+    --fft-note-row: 41px;
+  }
+}
+
+.notes {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--pl-space-1);
+  padding: var(--pl-space-1) var(--pl-space-2) 0;
+}
+
+.notes:empty {
+  display: none;
+}
+
+.notes > * {
+  margin: 0;
+}
+
+/* ---- Body: panels and plot, then the dock ---- */
+.body {
+  grid-row: 4;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  outline: none;
+}
+
+.mainRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--sh-lw, var(--sh-left)) var(--sh-split) minmax(0, 1fr) var(--sh-split) var(--sh-rw, var(--sh-right));
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.shell:not([data-left-open]) .mainRow {
+  --sh-lw: 0px;
+}
+
+.shell:not([data-right-open]) .mainRow {
+  --sh-rw: 0px;
+}
+
+.left,
+.right {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pl-bg);
+}
+
+.shell:not([data-left-open]) .left,
+.shell:not([data-right-open]) .right {
+  visibility: hidden;
+}
+
+.paneBody {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--pl-space-2);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-3);
+}
+
+.left { grid-column: 1; grid-row: 1; }
+.mainRow > [data-pane='left'] { grid-column: 2; grid-row: 1; }
+.stage { grid-column: 3; grid-row: 1; }
+.mainRow > [data-pane='right'] { grid-column: 4; grid-row: 1; }
+.right { grid-column: 5; grid-row: 1; }
+
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--pl-panel);
+}
+
+/* 6 px hit area, 1 px line; the line takes the accent while dragged or focused. */
+.splitter {
+  position: relative;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.splitter::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--pl-line);
+  transition: background var(--pl-dur-fast) var(--pl-ease);
+}
+
+.splitter[aria-orientation='horizontal'] {
+  display: none;
+  flex: 0 0 var(--sh-split);
+  cursor: row-resize;
+}
+
+.shell[data-dock-open] .splitter[aria-orientation='horizontal'] {
+  display: block;
+}
+
+.splitter[aria-orientation='horizontal']::before {
+  top: 50%;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 1px;
+}
+
+.splitter:hover::before,
+.splitter:focus-visible::before,
+.shell[data-dragging] .splitter[data-pane]:active::before {
+  background: var(--pl-accent);
+}
+
+.shell[data-dragging] {
+  user-select: none;
+}
+
+.shell[data-dragging='left'],
+.shell[data-dragging='right'] {
+  cursor: col-resize;
+}
+
+.shell[data-dragging='dock'] {
+  cursor: row-resize;
+}
+
+/* ---- Dock: closed it takes no row (its toggle is on the status line); open it takes --sh-dock of the body ---- */
+.dock {
+  position: relative;
+  display: none;
+  flex-direction: column;
+  flex: 0 0 var(--sh-dock);
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: var(--pl-panel);
+}
+
+/* The chosen tab's content (U1c-2b), scrolling under the tab strip. */
+.dockPanel {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--pl-space-2);
+  box-sizing: border-box;
+}
+
+.shell[data-dock-open] .dock {
+  display: flex;
+  animation: shellSlide var(--pl-dur-slow) var(--pl-ease);
+}
+
+/* ---- Status line ---- */
+.status {
+  grid-row: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-3);
+  flex: 0 0 var(--pl-status-h);
+  min-height: var(--pl-status-h);
+  padding: 0 var(--pl-space-1) 0 var(--pl-space-3);
+  overflow: hidden;
+  border-top: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+  color: var(--pl-ink-3);
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+  white-space: nowrap;
+}
+
+.statusHint {
+  flex: 1 1 0;
+  min-width: 4rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* U3b: the hover's readout and the cursors' line side by side. */
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-3);
+}
+
+/* The readout (PlotStage's, through a portal) and the cursors' line (CursorReadout's) in the status line's type. */
+.statusHint > div {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: inherit;
+}
+
+.statusItem {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.statusReceived {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pl-ink-2);
+}
+
+.statusSummary {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pl-ink-2);
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.status .toolBtn {
+  height: 22px;
+  min-width: 22px;
+  padding: 0 var(--pl-space-1);
+}
+
+/* ---- 1024–1279: Results overlays the plot when opened ---- */
+.shell[data-mode='medium'] .mainRow,
+.shell[data-mode='narrow'] .mainRow {
+  --sh-rw: 0px;
+}
+
+.shell[data-mode='medium'] .splitter[data-pane='right'],
+.shell[data-mode='narrow'] .splitter[data-pane='right'],
+.shell[data-mode='narrow'] .splitter[data-pane='left'] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.shell[data-mode='medium'][data-right-open] .right,
+.shell[data-mode='narrow'][data-right-open] .right {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: var(--sh-right);
+  z-index: 30;
+  box-shadow: var(--pl-shadow-pop);
+  animation: shellSlide var(--pl-dur-slow) var(--pl-ease);
+}
+
+/* ---- 768–1023: both panels overlay ---- */
+.shell[data-mode='narrow'] .mainRow {
+  --sh-lw: 0px;
+}
+
+.shell[data-mode='narrow'][data-left-open] .left {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--sh-left);
+  z-index: 30;
+  box-shadow: var(--pl-shadow-pop);
+  animation: shellSlide var(--pl-dur-slow) var(--pl-ease);
+}
+
+@keyframes shellSlide {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ---- Theory (U7, D40): the Theory tab's full-width view over the rows under the title bar (on a phone under the top
+   bar, whose tabs stay); the analyzer stays laid out beneath it ---- */
+.theory {
+  grid-row: 2 / -1;
+  grid-column: 1;
+  z-index: 35;
+  display: flex;
+  min-height: 0;
+  background: var(--pl-panel);
+  animation: shellSlide var(--pl-dur-slow) var(--pl-ease);
+}
+
+/* U6b-1 (axe link-in-text-block): the Theory's citations and links inside its prose are underlined, so they do not
+   stand out by colour alone. */
+.theory a[href] {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.theorySection {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.theoryHead {
+  flex: 0 0 auto;
+  min-height: var(--pl-panel-head-h);
+  padding: 0 var(--pl-space-4);
+  border-bottom: 1px solid var(--pl-line);
+}
+
+/* "Back to the analyzer": a link (underlined as the Theory's others), its arrow drawn and not read. */
+.theory .theoryBack {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  min-height: var(--pl-panel-head-h);
+  color: var(--pl-accent);
+  font-weight: 600;
+}
+
+.theory .theoryBack::before {
+  content: '←' / '';
+}
+
+.theoryTitle {
+  margin: 0 0 var(--pl-space-2);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--pl-ink);
+}
+
+.theoryBody {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--pl-space-3) var(--pl-space-4) var(--pl-space-4);
+}
+
+/* Lines kept to a readable length. */
+.theoryMeasure {
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+/* ---- Below 768 (U5a, design.md §5, FftPhone.tsx): the plot first ----
+   A two-row title bar, the top bar (the view menu, Undo, Redo, More), the plot filling what is left, the status line
+   and the bottom bar that opens Data & Setup, Results and the dock as bottom sheets over the plot (half or nearly full
+   height, one at a time, above the status line so its readout stays in sight). */
+.shell[data-mode='phone'] {
+  --sh-nav-h: 48px;
+}
+
+/* U5b-2 (P36, design.md §9): every control in the shell, its sheets, menus, lists, popovers and Theory is a touch
+   target of at least 40 × 40 px, after the plotter's F26 rule; a check box or radio is reached through its label.
+   `min-width`/`min-height` win over a component's fixed `height`. Wider layouts are unchanged. */
+.shell[data-mode='phone'] :is(button, select, summary, a[href], [role='tab'], [role='button'], [role='option'], [role='switch'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [tabindex='0']) {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.shell[data-mode='phone'] :is(input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file']), textarea) {
+  min-height: 40px;
+}
+
+.shell[data-mode='phone'] label:has(> input:is([type='checkbox'], [type='radio'])) {
+  display: flex;
+  align-items: center;
+  min-width: 40px;
+  min-height: 40px;
+}
+
+/* A link in running text (Theory's citations and DOIs, the Window figures' source): padding gives it a 40 px hit
+   area and the negative margin takes the padding back out of the line, so the text sets as before. */
+/* (The page's own links are the skip link, the home link and Simulation setup's; every other one is in text.) */
+.shell[data-mode='phone'] a[href]:not(.skipLink, .homeLink, [data-testid]) {
+  padding: 13px;
+  margin: 0 -13px;
+}
+
+/* The theme switch without its well's padding, so the title bar's second row stays one 40 px target high. */
+.shell[data-mode='phone'] .segmented {
+  padding: 0;
+}
+
+.shell[data-mode='phone'] .titleBar {
+  flex-wrap: wrap;
+  column-gap: var(--pl-space-2);
+  row-gap: 0;
+  padding-bottom: 2px;
+}
+
+.shell[data-mode='phone'] .datasetName {
+  flex: 1 1 0;
+  max-width: none;
+}
+
+.shell[data-mode='phone'] .titleRight {
+  flex: 1 0 100%;
+  justify-content: flex-end;
+}
+
+.toolbarRow[data-phone] {
+  flex-wrap: nowrap;
+  gap: var(--pl-space-1);
+  min-height: 44px;
+  padding: 2px var(--pl-space-2);
+}
+
+.toolbarRow[data-phone] > button,
+.phoneViews button,
+.phoneMore {
+  min-height: 40px;
+}
+
+/* The view menu: the button names the view shown; its panel lists the views as a column. */
+.phoneViews {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.phoneViews > div,
+.phoneViews > div > button {
+  max-width: 100%;
+}
+
+.phoneViews [data-testid='fft-view-menu-panel'] {
+  min-width: 180px;
+}
+
+.phoneMoreWrap {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.phoneMore {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-panel);
+  color: var(--pl-ink);
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.phoneMore[aria-expanded='true'] {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent-soft);
+}
+
+.phoneMore:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+/* More's panel: the whole width under the top bar, scrolling down only; its Show and Export menus open in place. */
+.phoneMorePanel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  max-height: calc(100dvh - 180px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--pl-space-2) var(--pl-space-3) var(--pl-space-3);
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--pl-line-strong);
+  background: var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-pop);
+  animation: shellSlide var(--pl-dur-slow) var(--pl-ease);
+}
+
+.phoneMorePanel[hidden] {
+  display: none;
+}
+
+.phoneMorePanel > .toolbarPlot > div {
+  flex: 0 0 auto;
+}
+
+.phoneMorePanel > .helpBtn {
+  align-self: flex-start;
+}
+
+.phoneMorePanel > .toolbarExports {
+  flex-wrap: wrap;
+  gap: var(--pl-space-1) var(--pl-space-2);
+}
+
+/* U8d-2a: with the notes' Text and Arrow the view bar's two groups are wider than a phone: the zoom group wraps under
+   the tools. */
+.phoneMorePanel [data-testid='fft-view-bar'] {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.phoneMorePanel div:has(> [data-testid$='-menu-panel']) {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.phoneMorePanel [data-testid$='-menu-panel'] {
+  position: static;
+  margin-top: var(--pl-space-1);
+  box-shadow: none;
+}
+
+/* The plot fills what the bars leave; the panes and the dock are hidden until opened as sheets. */
+.shell[data-mode='phone'] .mainRow {
+  display: flex;
+  flex-direction: column;
+}
+
+.shell[data-mode='phone'] .stage {
+  flex: 1 1 0;
+}
+
+.shell[data-mode='phone'] .left,
+.shell[data-mode='phone'] .right,
+.shell[data-mode='phone'] .splitter,
+.shell[data-mode='phone'] .dock {
+  display: none;
+}
+
+.shell[data-mode='phone'][data-sheet='left'] .left,
+.shell[data-mode='phone'][data-sheet='right'] .right,
+.shell[data-mode='phone'][data-sheet='dock'] .dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--sh-nav-h) + var(--pl-status-h) + env(safe-area-inset-bottom));
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  height: 55dvh;
+  max-height: calc(100dvh - var(--sh-nav-h) - var(--pl-status-h) - 8px);
+  box-sizing: border-box;
+  visibility: visible;
+  overflow: hidden;
+  border-top: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-pop) var(--pl-radius-pop) 0 0;
+  background: var(--pl-panel);
+  box-shadow: var(--pl-shadow-pop);
+  /* Only while the handle is dragged: unset, the declaration is invalid and the sheet has no transform (a transform
+     would hold the fixed lists of PlSelect inside it). */
+  transform: translateY(var(--sheet-dy));
+  animation: sheetIn var(--pl-dur-slow) var(--pl-ease);
+}
+
+.shell[data-mode='phone'][data-sheet-size='full'] .left,
+.shell[data-mode='phone'][data-sheet-size='full'] .right,
+.shell[data-mode='phone'][data-sheet-size='full'] .dock {
+  height: calc(100dvh - var(--sh-nav-h) - var(--pl-status-h) - env(safe-area-inset-top) - 8px);
+}
+
+.shell[data-mode='phone'] .paneBody {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
+@keyframes sheetIn {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.sheetHead {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--pl-space-1);
+  min-height: 52px;
+  padding: 8px var(--pl-space-2) 2px var(--pl-space-3);
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--pl-line);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.sheetGrip {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  border-radius: 2px;
+  background: var(--pl-line-strong);
+}
+
+.sheetTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pl-text-head);
+  font-weight: 600;
+  outline: none;
+}
+
+.sheetTitle:focus-visible,
+.sheetBtn:focus-visible,
+.phoneNavBtn:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 1px;
+}
+
+.sheetBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-ctrl);
+  background: var(--pl-well);
+  color: var(--pl-ink-2);
+  cursor: pointer;
+}
+
+.shell[data-mode='phone'] .status {
+  padding: 0 var(--pl-space-2);
+}
+
+.shell[data-mode='phone'] .statusSummary,
+.shell[data-mode='phone'] .statusReceived {
+  display: none;
+}
+
+.phoneNav {
+  grid-row: 6;
+  display: flex;
+  flex: 0 0 var(--sh-nav-h);
+  gap: var(--pl-space-1);
+  height: var(--sh-nav-h);
+  /* 3 px above (under the 1 px border) leaves the buttons their 40 px. */
+  padding: 3px var(--pl-space-2) 4px;
+  box-sizing: border-box;
+  border-top: 1px solid var(--pl-line);
+  background: var(--pl-panel);
+}
+
+.phoneNavBtn {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 var(--pl-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--pl-radius-ctrl);
+  background: transparent;
+  color: var(--pl-ink-2);
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.phoneNavBtn > svg {
+  flex: 0 0 auto;
+}
+
+.phoneNavBtn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phoneNavBtn[aria-expanded='true'] {
+  border-color: var(--pl-accent);
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink);
+}
+
+/* U7: the Analyzer · Theory tabs first in the top bar; their well without its padding, so the row stays one 40 px
+   target high (48 px). */
+.shell[data-mode='phone'] .wsTabs [role='tablist'] {
+  padding: 0;
+}
+
+/* Theory under the top bar, whose tabs stay; the notes above it stay too. */
+.shell[data-mode='phone'] .theory {
+  grid-row: 4 / -1;
+}
+
+.shell[data-mode='phone'] .theoryHead,
+.shell[data-mode='phone'] .theoryBody {
+  padding-left: var(--pl-space-3);
+  padding-right: var(--pl-space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell[data-dock-open] .dock,
+  .theory,
+  .shell[data-mode='medium'][data-right-open] .right,
+  .shell[data-mode='narrow'][data-right-open] .right,
+  .shell[data-mode='narrow'][data-left-open] .left,
+  .phoneMorePanel,
+  .shell[data-mode='phone'][data-sheet] :is(.left, .right, .dock) {
+    animation: none;
+  }
+}
+
+/* U7: an open phone sheet under Theory is hidden too (after its own `visibility: visible` above). */
+.shell[data-theory][data-mode='phone'] :is(.left, .right, .dock) {
+  visibility: hidden;
+}

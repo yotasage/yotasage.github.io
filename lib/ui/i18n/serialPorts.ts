@@ -26,10 +26,10 @@ export const en = {
   'serial.port.undo': '{name}: {what}',
   'serial.port.chipTitle': 'Show the port’s settings in the Inspector',
 
-  'serial.port.showInspector': 'Show the Inspector',
-  'serial.port.hideInspector': 'Hide the Inspector',
   'serial.port.kindPort': 'port',
   'serial.port.kindSim': 'simulated device',
+  'serial.port.kindSimOf': 'simulated: {device}',
+  'serial.port.simTitle': '{name}, simulated: {device}',
   'serial.port.sec.connection': 'Connection',
   'serial.port.sec.signals': 'Signals',
   'serial.port.sec.traffic': 'Traffic and line errors',

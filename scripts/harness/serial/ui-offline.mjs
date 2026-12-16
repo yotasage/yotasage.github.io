@@ -59,8 +59,8 @@ export async function runOffline(browser, base, bundle) {
       const ok = await waitFor(page, async () => (await drawnRows(page)).some((r) => /^temp=/.test(r.text)), 8000);
       record(G, '390 px: the note within the width, no sideways scroll, an example streams', !!box && box.x >= 0 && box.x + box.width <= 390 && sw <= 390 && !!ok,
         `note ${box ? `${Math.round(box.x)}–${Math.round(box.x + box.width)}` : '?'}; page ${sw}; streams ${!!ok}`);
-      // the title bar's Start (U1a, D354; Examples until then, hidden below 768 px) brings the start screen back
-      await page.click('[data-testid=serial-start-button]');
+      // the terminal's × (W6, D700; the title bar's Start until then) brings the start screen back
+      await page.click('[data-testid=serial-term-close]');
       await page.waitForSelector('[data-testid=serial-no-serial]', { timeout: 5000 });
       await page.click('[data-testid=serial-lang]');
       const nb = await waitFor(page, async () => /nettleseren har ikke Web Serial/.test((await page.textContent('[data-testid=serial-no-serial]').catch(() => '')) ?? ''), 4000);

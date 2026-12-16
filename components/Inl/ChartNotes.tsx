@@ -1,8 +1,8 @@
 /**
  * V5b (D36, D37, notes-V0 §6 "Annotations"), the part `notes` since P2 (D56, BL440; loaded on first use by
  * notesPart.ts): the notes of a chart on the page, laid out by lib/inl/plot/annotate.ts on the panels the chart just drew
- * and drawn between its list and its legend (`draw`; exports through `figure`). useChartNotes.tsx, in the first load,
- * renders `ChartNotesHost` once the part is there; the host runs `useNotesImpl` and hands its `draw`, `figure` and
+ * and drawn between its list and its legend (`draw`). useChartNotes.tsx, in the first load,
+ * renders `ChartNotesHost` once the part is there; the host runs `useNotesImpl` and hands its `draw` and
  * `skip` to the chart through the first-load hook, which redraws the chart when they change. On the chart box, in the
  * capture phase after the legend's listener and before the chart's own pick, hover and range drag:
  * - the Text tool (T) places a box where clicked and opens the inline editor; the Arrow tool (A) draws from where the
@@ -18,11 +18,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/inlNotes';
-import type { DisplayItem, DisplayList } from '../../lib/plotter/scene/list';
+import type { DisplayItem } from '../../lib/plotter/scene/list';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import type { ChartPanel } from '../../lib/inl/plot/frame';
 import {
-  dragNote, markerAt, newNote, nextNoteId, noteHit, noteLayout, noteNumber, onNote, withNotes,
+  dragNote, markerAt, newNote, nextNoteId, noteHit, noteLayout, noteNumber, onNote,
   type InlNote, type MarkerSource, type NoteBox, type NoteHandle, type NoteLayout, type NoteOptions,
 } from '../../lib/inl/plot/annotate';
 import { PLOTS_LIMITS, type PlotWords } from '../../lib/inl/plot/plotState';
@@ -57,12 +57,6 @@ function noteOptions(d: Drawn, t: PlotWords): NoteOptions {
   };
 }
 
-/** An export's list with a chart's stored notes, for a figure built before the chart's host has rendered. */
-export function figureNotes(list: DisplayList, notes: readonly InlNote[], d: NoteDraw, t: PlotWords): DisplayList {
-  if (!notes.length) return list;
-  const r = resolve(d);
-  return withNotes(list, noteLayout(notes, r.panels, r.th, noteOptions(r, t)));
-}
 
 interface Laid {
   NL: NoteLayout;
@@ -156,12 +150,6 @@ function useNotesImpl(opts: ChartNotesOptions): ChartNotesImpl {
     }
     return [...NL.items, ...selection(NL, selected, d.th)];
   }, [shown, options, key, selected]);
-
-  const figure = useCallback((list: DisplayList, frame: NoteDraw): DisplayList => {
-    const d = resolve(frame);
-    const ids = new Set(storedRef.current.map((n) => n.id));
-    return withNotes(list, noteLayout(shownRef.current.filter((n) => ids.has(n.id)), d.panels, d.th, options(d)));
-  }, [options]);
 
   const skip = useCallback((px: number, py: number) => onNote(laid.current?.NL, px, py), []);
 
@@ -456,5 +444,5 @@ function useNotesImpl(opts: ChartNotesOptions): ChartNotesImpl {
       <NoteOrphans chartKey={key} />
     </>
   );
-  return { draw, figure, skip, overlay };
+  return { draw, skip, overlay };
 }

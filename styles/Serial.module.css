@@ -30,6 +30,15 @@
   font: 400 14px / 21px var(--pl-font);
 }
 
+/* W6 (R42, D702): over open ports, the way back to the terminal comes first */
+.startBack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-2) var(--pl-space-3);
+  margin: 0 0 var(--pl-space-4);
+}
+
 .startConnect {
   display: flex;
   flex-wrap: wrap;
@@ -381,15 +390,24 @@ button.tbOn.tbOn:hover:not(:disabled) {
   }
 }
 
-/* Save ▾ stays at the row's right end while the rest scrolls under it (D297), with a fade where the row goes on. */
-.saveGroup {
+/* Save ▾ and the right sidebar's toggle (the part's own button) stay at the row's right end while the rest scrolls under them (D297, V0), with
+   a fade where the row goes on. The part grows into the row's free room, so the toggle sits at the very end (as the
+   plotter's and the INL & DNL analyser's) while Save ▾ stays beside the reading tools. */
+.tbEnd {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
   position: sticky;
   right: 0;
   z-index: 1;
   background: var(--pl-panel);
 }
 
-.saveGroup::before {
+.tbEnd > button {
+  margin-left: auto;
+}
+
+.tbEnd::before {
   content: '';
   position: absolute;
   top: 0;
@@ -484,12 +502,6 @@ button.tbOn.tbOn:hover:not(:disabled) {
   margin: 0;
   color: var(--pl-ink-2);
   font: 400 var(--pl-text-m) / var(--pl-text-m-line) var(--pl-font);
-}
-
-.startBtn[aria-pressed='true'] {
-  border-color: var(--pl-line);
-  background: var(--pl-panel-raised);
-  color: var(--pl-accent);
 }
 
 /* U1a (R21, D350, D351): the Ports and Loggers headers fold their sections; folded, a section is its header with

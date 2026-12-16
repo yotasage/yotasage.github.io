@@ -17,6 +17,7 @@ decisions.md.
 | B-PAN | Pan or zoom the overview at 10 M samples | p95 frame ≤ 16 ms |
 | B-SWEEP | First build of a pair's differential sweep (`pair:diff`, V2a, D34) at 10 M readings per side | ≤ 300 ms (V2a: 142 ms; 152 ms making the common mode too; 112 ms for its first overview's pyramid; the owner's pair 4.7 ms) |
 | B-JS | The page's first-load JavaScript (gzip, page chunk and its imports beyond the site's shared chunks) | ≤ 120 kB; the worker, exports, theory, More ▾ charts, ADC charts, dock, stage settings, key map, colour picker and Norwegian words load on first use (V6d: 114.6 kB) |
+| B-THEORY | The part `theory` (T6, D72): the gzip of the chunks the Theory tab's first opening fetches, the twenty figures' kit, words and placeholders included | ≤ 138.8 kB (T2's 103.8 kB baseline + 35 kB); T5 and T6 **110.6 kB**. The figures' data and drawing load as six lazy chunks of their groups as they near the view (T6: 25.6 kB in all: 4.4, 3.8, 6.3, 5.9, 2.0, 3.1 kB), outside this budget; each figure's first render ≤ 30 ms (allan and sine about 10 ms) |
 
 ## Fixtures
 
@@ -41,12 +42,14 @@ The owner's `A0.CSV` and `B0.CSV` (test-files.md) are the real fixtures, read wh
   check-bjs.mjs [--out]` on the last `next build` or static export): the gzip (level 9) of the `<script src>` chunks
   the built `/inl-dnl/main` loads that `/text-case/main` does not, each listed; it fails over 120 kB. V6b measured
   200.7 kB, V6d's start 202.6 kB, its end 114.6 kB (notes-V6d.md, with the chunks before and after); H1 116.4,
-  H1b 116.8, H2a 117.9 kB (the strip's slot, toggle and volt forms in the first load; the strip a chunk of its own).
+  H1b 116.8, H2a 117.9 kB (the strip's slot, toggle and volt forms in the first load; the strip a chunk of its own). Phase 10's E6m read 119.1 kB; E7a **115.4 kB** (the worker's overview lane with the plotter's pyramid, the noise fit and the export-only text fitting split out of first-load modules, the charts' unread figure builders removed: notes-E7a.md).
 - B-SETTING is one reading in `npm run check` (check-core.mjs: the owner's A0/B0, line → best), so another session's
   load moves it (242 ms at V6b). V6d's interleaved A/B (agent-workflow.md; the core of R1 `0ddd8dfb` and of V6c
   `74e741fb` compiled side by side, one fresh Node process per reading, 16 readings each in two batches of opposite
   order): median 80.2 ms at R1 and 82.6 ms at V6c, least 76.3 and 76.4 ms; the first batch read 78.6 against 85.2, the
   second 86.0 against 78.8, so the gap is the machine's drift, not the code. B-OWNER in the same runs (engine): 389.7
   and 388.2 ms. The budget stands; a reading over 100 ms with another session running is rerun on a quiet machine.
+- B-THEORY (T2–T6): area `theoryfig` of `npm run ui` sums the gzip of the chunks the Theory tab's first opening fetches
+  and the figures' chunks (at least six), and times each figure's first render (User Timing `inl-fig:<id>`).
 - A budget that fails in a step is either fixed in that step or recorded with its number in the step's notes and a
   backlog row.

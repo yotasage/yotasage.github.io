@@ -294,3 +294,8 @@
   color: var(--pl-accent);
   font-size: var(--pl-text-s);
 }
+
+/* T2 (D70): a "Figure n" link in a paragraph, kept on one line. */
+.figRef {
+  white-space: nowrap;
+}

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { adcFromLink, linkHash, logKey, missingFiles, parseLinkHash, parseSession, parseStoredSettings, remapEdit, sessionText, SESSION_MAX_BYTES, typedAdc, type Parsed, type SessionV1 } from './session';
 import { settingsText } from '../memory/prefs';
+import { emptyDoc } from '../exportTab/doc';
+import { exportJson, readExport } from '../exportTab/forms';
 import { applyEdits } from '../logs';
 const why = (r: Parsed<unknown>): string => ('why' in r ? r.why : '');
 import type { InlEditState } from '../../../components/Inl/useInlSession';
@@ -200,6 +202,11 @@ test('P3 (D49): the workspace is written only on the Theory tab, read leniently,
   assert.ok(top.ok);
   assert.equal(top.value.workspace, 'theory');
   assert.equal('theoryTopic' in top.value, false);
+  // E5a (D80): the Export tab, without a topic (one given is dropped).
+  const ex = parseSession(sessionText({ ...session(), workspace: 'export', theoryTopic: 'bits' }));
+  assert.ok(ex.ok, why(ex));
+  assert.equal(ex.value.workspace, 'export');
+  assert.equal('theoryTopic' in ex.value, false);
   for (const bad of [{ workspace: 'analyser' }, { workspace: 3 }, { workspace: 'theory', theoryTopic: '<b>' }, { theoryTopic: 'bits' }]) {
     const o = { ...JSON.parse(older), ...bad };
     const r = parseSession(JSON.stringify(o));
@@ -207,4 +214,20 @@ test('P3 (D49): the workspace is written only on the Theory tab, read leniently,
     assert.equal(r.value.workspace === 'theory', bad.workspace === 'theory');
     assert.equal('theoryTopic' in r.value, false);
   }
+});
+
+test('E5b (D82): the Export tab doc is written as given, read back as a plain object and left out when absent', () => {
+  const doc = emptyDoc();
+  const ex = { ...exportJson(doc) } as unknown as Record<string, unknown>;
+  const text = sessionText({ ...session(), export: ex });
+  const r = parseSession(text);
+  assert.ok(r.ok);
+  assert.deepEqual(r.value.export, JSON.parse(JSON.stringify(ex)), 'the field reads back as written');
+  assert.ok(readExport(r.value.export)?.doc, 'and forms.ts reads it');
+  assert.equal(sessionText(session()).includes('"export"'), false, 'no field without a doc');
+  const bad = JSON.parse(text);
+  bad.export = [1, 2];
+  const rb = parseSession(JSON.stringify(bad));
+  assert.ok(rb.ok);
+  assert.equal(rb.value.export, undefined, 'a field that is not an object is left out, the session still opens');
 });

@@ -1,8 +1,9 @@
 // The Inspector's Logger (S5c2, design.md "One home per control", ux.md "Logger editor"): name and file, the rule's
-// include and exclude steps, the captures (a regex whose named groups are the CSV columns, with units), the format and
-// its time, throttling, start and stop, rotation, where it saves (this browser, or a folder: LogsFolder.tsx), its colour,
-// and the live preview over the port's last 200 lines: the trial's verdict (a runaway regex named, D156), how many lines
-// matched and each value's range, the file's first rows and a CSV sample. A new logger starts with one click (D150).
+// include and exclude steps, the format and its time, Values and row (V4: the values it picks, "New capture…", what
+// one row holds and when it is written, LoggerRow.tsx), start and stop, rotation, where it saves (this browser, or a
+// folder: LogsFolder.tsx), its colour, and the live preview over the port's last 200 lines: the trial's verdict (a
+// runaway regex named, D156), how many lines matched and each value's range, the file's header and newest rows as the
+// engine writes them (D605) and a CSV sample. A new logger starts with one click (D150).
 import { useEffect, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { DEVICE_IDS } from './SerialToolbar';
 import { fileName, type RotateSpec } from '../../lib/serial/logger/rotate';
@@ -11,19 +12,40 @@ import type { StartSpec, StopSpec } from '../../lib/serial/logger/gate';
 import type { LoggerSpec } from '../../lib/serial/logger/logger';
 import type { RuleStep } from '../../lib/serial/logger/rule';
 import type { LoggerEntry } from '../../lib/serial/page/loggers';
-import { defaultChoice, portChoices, type PortGroup } from '../../lib/serial/page/portChoices';
+import { defaultChoice, portChoices } from '../../lib/serial/page/portChoices';
+import PortSelect from './PortSelect';
 import type { TFunc } from '../../lib/ui/i18n';
+import { simPortName } from '../../lib/serial/simPorts';
 import ColorSwatchPicker from '../UI/ColorSwatchPicker';
 import '../../lib/ui/i18nRegister/serialLoggerEd';
 import ins from '../../styles/PlotterInspector.module.css';
 import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
-import { IconPanel } from './icons';
 import { countText, portLabel, stateText } from './LoggersPanel';
 import { DestSection } from './LogsFolder';
-import { CapturesSection, Field, MarkedRow, Section, whereText } from './LoggerCaptures';
+import { CapturesSection, Field, MarkedRow, Section, ValuesSection, whereText } from './LoggerCaptures';
+import { capturesOf } from '../../lib/serial/logger/capture';
+import { parseTemplate } from '../../lib/serial/logger/template';
+import { valuesOf, type ListCapture } from '../../lib/serial/page/captureList';
+import { colsOf } from '../../lib/serial/page/captureEdit';
+import { checkLoggerValues } from '../../lib/serial/page/loggerValues';
+import { rowValues, unknownNames } from '../../lib/serial/page/loggerRow';
+import { RowSection } from './LoggerRow';
 import type { Loggers, PreviewState } from './useLoggers';
+
+/**
+ * V4: the names a logger's row can write (its values in the engine's order, or an inline logger's capture columns)
+ * and what V1b's check says of its values, headers, columns and template (null when the template's own notes say it).
+ */
+function rowOf(e: LoggerEntry, list: readonly ListCapture[]): { names: string[]; problem: string | null } {
+  const inline = e.values ? [] : [...new Set(capturesOf(e.spec).flatMap((c) => colsOf(c).map((x) => x.name)))];
+  const names = rowValues(e.values, list, inline);
+  const tpl = e.spec.format === 'text' ? e.spec.template : undefined;
+  if (tpl !== undefined && (!parseTemplate(tpl).parts || unknownNames(tpl, names).length > 0)) return { names, problem: null };
+  const c = checkLoggerValues({ ...e, spec: { ...e.spec, template: tpl } }, { ...e.spec, template: tpl }, new Set(valuesOf(list).map((v) => v.name)));
+  return { names, problem: c.problem ? c.problem.detail : null };
+}
 
 const num = (v: string): number | undefined => {
   const n = Number(v.replace(',', '.'));
@@ -70,7 +92,8 @@ function PreviewView({ t, p, spec, colour }: { t: TFunc; p: PreviewState; spec: 
       {format !== 'raw' && r.head.length > 0 && (
         <>
           <span className={ins.label}>{t('serialLoggers.ed.fileRows', { file: r.file })}</span>
-          <pre className={lg.rows} data-testid="serial-le-head">{r.head.join('\n')}</pre>
+          <pre className={lg.rows} data-testid="serial-le-head" data-skipped={r.skipped}>{r.head.join('\n')}</pre>
+          {r.skipped > 0 && <p className={ins.hint} data-testid="serial-le-skipped">{t('serialLoggers.ed.skipped', { n: r.skipped })}</p>}
         </>
       )}
       {r.columns.length > 0 && (
@@ -94,7 +117,7 @@ function PreviewView({ t, p, spec, colour }: { t: TFunc; p: PreviewState; spec: 
   );
 }
 
-export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; lo: Loggers; open: boolean; onOpen: (open: boolean) => void; pin?: (column: string) => ReactNode }) {
+export default function LoggerEditor({ t, lo, open, pin, captures, openCapture }: { t: TFunc; lo: Loggers; open: boolean; pin?: (column: string) => ReactNode; captures: readonly ListCapture[]; openCapture?: (id: string | null) => void }) {
   useSyncExternalStore(lo.live.subscribe, lo.live.get, () => 0);
   const draft = lo.draft;
   // S6c1 (D289): Escape closes the editor from anywhere on the page, as × does, once nothing else took the key (the
@@ -103,7 +126,7 @@ export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; l
   const close = lo.closeEditor;
   // U2b (R14, R15, D395): the Port field's ports; a logger made with no port shown takes the first (D397)
   const de = draft?.entry;
-  const choices = de ? portChoices(lo.sources, lo.profiles, DEVICE_IDS, (id) => t(`serial.dev.${id}`), de.port ? { key: de.port, name: de.portName } : undefined) : [];
+  const choices = de ? portChoices(lo.sources, lo.profiles, DEVICE_IDS, simPortName, de.port ? { key: de.port, name: de.portName } : undefined) : [];
   const first = de && de.port === '' ? defaultChoice(choices) : null;
   useEffect(() => {
     if (first) lo.setDraft((x) => (x.port === '' ? { ...x, port: first.key, portName: first.name } : x));
@@ -122,15 +145,7 @@ export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; l
     return () => document.removeEventListener('keydown', onKey);
   }, [editing, close]);
   if (!draft) return null;
-  if (!open) {
-    return (
-      <div className={`${s.rail} ${pp.railRight}`}>
-        <button type="button" className={s.railBtn} onClick={() => onOpen(true)} aria-label={t('serial.port.showInspector')} title={t('serial.port.showInspector')} aria-controls="serial-right-pane" aria-expanded={false} data-testid="serial-insp-show">
-          <IconPanel />
-        </button>
-      </div>
-    );
-  }
+  if (!open) return null;
   const e: LoggerEntry = draft.entry;
   const spec = e.spec;
   const set = (fn: (s: LoggerSpec) => LoggerSpec) => lo.setDraft((x) => ({ ...x, spec: fn(x.spec) }));
@@ -139,7 +154,7 @@ export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; l
   const changed = draft.isNew || JSON.stringify(e) !== draft.base;
   const info = lo.live.infos.get(e.id);
   const port = lo.sourceFor(e);
-  const st = draft.isNew ? null : stateText(t, lo.list.find((x) => x.id === e.id) ?? e, info, port);
+  const st = draft.isNew ? null : stateText(t, lo.list.find((x) => x.id === e.id) ?? e, info, port, lo.blocked[e.id]);
   const start: StartSpec = spec.start ?? { kind: 'now' };
   const stop: StopSpec = spec.stop ?? { kind: 'manual' };
   const rot: RotateSpec = spec.rotate ?? {};
@@ -149,6 +164,9 @@ export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; l
   const headName = draft.isNew ? t('serialLoggers.ed.new') : spec.name;
   const kindWord = t('serialLoggers.ed.kind');
   const headSays = headName.toLocaleLowerCase().includes(kindWord.toLocaleLowerCase());
+  const pending = (draft.add ?? []).filter((c) => !captures.some((x) => x.id === c.id));
+  const row = spec.format === 'raw' ? null : rowOf(e, pending.length > 0 ? [...captures, ...pending] : captures);
+  const valuesMode = !!e.values || capturesOf(spec).length === 0;
   return (
     <aside className={ins.inspector} data-testid="serial-logger-editor" aria-label={t('serialLoggers.ed.title')}>
       <div className={ins.head}>
@@ -227,12 +245,6 @@ export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; l
           </div>
         </Section>
 
-        {spec.format !== 'raw' && (
-          <Section title={t('serialLoggers.ed.secCapture')} testId="serial-le-capture">
-            <CapturesSection t={t} spec={spec} set={set} preview={lo.preview} colour={e.colour} pin={pin} />
-          </Section>
-        )}
-
         <Section title={t('serialLoggers.ed.secFormat')} testId="serial-le-format-sec">
           <Field label={t('serialLoggers.ed.format')}>
             <select value={spec.format} onChange={(ev) => set((x) => ({ ...x, format: ev.target.value as LogFormat }))} data-testid="serial-le-format">
@@ -247,14 +259,21 @@ export default function LoggerEditor({ t, lo, open, onOpen, pin }: { t: TFunc; l
             </Field>
           )}
           {spec.format === 'raw' && <p className={ins.hint}>{t('serialLoggers.ed.rawNote')}</p>}
-          <Field label={t('serialLoggers.ed.every')}>
-            <input type="text" inputMode="decimal" value={spec.throttle?.every ?? ''} placeholder={t('serialLoggers.ed.everyPh')} onChange={(ev) => set((x) => ({ ...x, throttle: { ...x.throttle, every: num(ev.target.value) } }))} data-testid="serial-le-every" />
-          </Field>
-          <label className={lg.check}>
-            <input type="checkbox" checked={!!spec.throttle?.onChange} onChange={(ev) => set((x) => ({ ...x, throttle: { ...x.throttle, onChange: ev.target.checked || undefined } }))} />
-            {t('serialLoggers.ed.onChange')}
-          </label>
         </Section>
+
+        {row && (
+          <Section title={t(valuesMode ? 'serialLoggers.ed.secValues' : 'serialLoggers.ed.secCapture')} testId="serial-le-capture">
+            {/* V2a (D562): a logger picks values of the list; one from before with its own captures keeps them (D551) */}
+            {valuesMode
+              ? <ValuesSection t={t} e={e} captures={captures} add={draft.add} setEntry={lo.setDraft} pin={pin} rename={(from, to) => void lo.renameValue(from, to)} openCapture={openCapture} newCapture={openCapture ? () => {
+                lo.awaitCapture();
+                openCapture(null);
+              } : undefined} waiting={!!draft.waitFor} />
+              : <CapturesSection t={t} spec={spec} set={set} preview={lo.preview} colour={e.colour} />}
+            {/* V4 (R29, R32): what one row holds and when it is written */}
+            <RowSection t={t} e={e} names={row.names} setEntry={lo.setDraft} problem={row.problem} />
+          </Section>
+        )}
 
         <Section title={t('serialLoggers.ed.secStart')} testId="serial-le-gate">
           <Field label={t('serialLoggers.ed.start')}>
@@ -343,8 +362,6 @@ function GateValue({ t, g, onChange }: { t: TFunc; g: StartSpec | StopSpec; onCh
   return null;
 }
 
-const GROUPS: readonly PortGroup[] = ['other', 'open', 'kept', 'example'];
-
 /**
  * U2b (R14, R15, D395, D398, D399): the logger's port. A new logger is made for the port chosen here (open or not: it
  * waits for it); for a saved one the choice is applied with Apply as one undo entry that moves it, and while it runs
@@ -359,19 +376,7 @@ function PortField({ t, lo, e, choices, ask, isNew }: { t: TFunc; lo: Loggers; e
   return (
     <>
       <Field label={t('serialLoggers.ed.port')}>
-        <select value={e.port} autoFocus={!!ask} onChange={(ev) => {
-          const c = choices.find((x) => x.key === ev.target.value);
-          if (c) lo.setDraft((x) => ({ ...x, port: c.key, portName: c.name }));
-        }} data-testid="serial-le-port">
-          {GROUPS.map((g) => {
-            const list = choices.filter((c) => c.group === g);
-            return list.length === 0 ? null : (
-              <optgroup key={g} label={t(`serialLoggers.ed.portGroup.${g}`)}>
-                {list.map((c) => <option key={c.key} value={c.key}>{c.key.startsWith('device:') ? t(`serial.dev.${c.key.slice(7)}`) : c.name}</option>)}
-              </optgroup>
-            );
-          })}
-        </select>
+        <PortSelect t={t} choices={choices} value={e.port} autoFocus={!!ask} onChange={(c) => lo.setDraft((x) => ({ ...x, port: c.key, portName: c.name }))} testId="serial-le-port" />
       </Field>
       {ask && <p className={ins.hint} role="note" data-testid="serial-le-ask">{t(ask === 'record' ? 'serialLoggers.ed.askRecord' : 'serialLoggers.ed.askNew')}</p>}
       {isNew && e.port && !open && <p className={ins.hint} data-testid="serial-le-waits">{t('serialLoggers.ed.waits', { port: label })}</p>}

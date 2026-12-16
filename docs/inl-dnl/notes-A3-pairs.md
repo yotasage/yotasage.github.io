@@ -18,7 +18,7 @@ it (levels, linearity, the pair's clock) and the speed. Each session reviewed th
 
 - `lib/inl/linearity.ts`: `linearityOfRecords` groups the records by run once (`byRun`); the per-run `grouped` sees only
   its run's records, in the same order, so the tables are the same. The step-terms df and the per-code range use
-  `maxOf` / `minOf`. The file is 40 871 B of the 40 960 B budget (BL477).
+  `maxOf` / `minOf`. The file is 40 871 B of the 40 960 B budget (BL515).
 - `lib/inl/robust.ts`: `minOf` / `maxOf` (any length; NaN in gives NaN, an empty list ±Infinity, as `Math.min/max`).
   `studentT975` remembers its answer per exact df (at most 4 096, then cleared). `betaInc` is `betaIncL` with
   ln Γ(a+b) − ln Γ(a) − ln Γ(b) passed in both operand orders, so `t975`'s Newton loop computes the ln Γ terms once per
@@ -59,9 +59,9 @@ references may move in their last digits.
 | total | 294 s | 89 s |
 
 What is left: 4.1 M Student-t solves per log in the per-run tables, with 1.58 M distinct non-integer df, so no cache
-helps (BL475). Nothing on the page shows per-run bars (the compare charts pass `bars: null`), so leaving them out of
+helps (BL513). Nothing on the page shows per-run bars (the compare charts pass `bars: null`), so leaving them out of
 per-run tables would remove most of it, but that changes what the tables carry: the owner decides. The clock vote is
-still one slice (BL476). Timings vary by ±20 % on this machine with other sessions running.
+still one slice (BL514). Timings vary by ±20 % on this machine with other sessions running.
 
 ## The clock of A3/B3 (fixed 2026-12-14)
 
@@ -121,7 +121,7 @@ between this and the raw files' 0.9 s → 0.4 s is the edge's place within a rea
 the truth (the old code answers 8.9 s, the new 0.9 s), and a clock five runs off between logs of the same span, which
 stays where every edge matches. A0/B0: B 28 973.002 s ahead, A's LSB 96.1762 mV, max |DNL| −0.207, as before.
 
-**Left** (BL479, narrowed): a triangle staircase has no large steps and gets no such check; the "ambiguous: an offset
+**Left** (BL517, narrowed): a triangle staircase has no large steps and gets no such check; the "ambiguous: an offset
 … s away" note still lists another whole-run offset of the same pattern.
 
 ## Not checked

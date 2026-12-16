@@ -3,7 +3,8 @@
 // the tone lands exactly on a bin (no leakage) and every sample hits a distinct phase.
 // Framework-free; no UI strings. The page's "Coherent setup…" dialog is built on this.
 
-import { gcd, MAX_FFT_N } from '../metrics/analyze';
+import { gcd } from '../../dsp/tone';
+import { MAX_FFT_N } from '../metrics/setupDefaults';
 
 // ---------------------------------------------------------------------------------------------
 // Tone frequency from level crossings
@@ -382,8 +383,11 @@ export interface CoherentSetupOptions {
   maxN?: number;
   /** Shortest N. Default 16. */
   minN?: number;
-  /** Largest |errorCycles| that still counts as coherent. Default 1e-3 (the tool's coherenceTol). */
+  /** Largest |errorCycles| that still counts as coherent. Default 1e-3 (the tool's coherenceTol), or with `bits`
+   * the smaller of it and coherentTolForBits(bits). */
   tol?: number;
+  /** The ADC's bits: the search then keeps the rectangular leakage under coherentTargetDbc(bits) (E18). */
+  bits?: number | null;
   /** Farthest nudge from round(M·fs/f0) tried for gcd(M, N) = 1. Default 16. */
   maxNudge?: number;
 }
@@ -424,6 +428,31 @@ export function toneLeakageDbc(delta: number): number {
   return 10 * Math.log10(frac);
 }
 
+/**
+ * The Coherent setup search's leakage target for an ADC of `bits` (notes-A2a §3, E18): 20 dB under the ideal
+ * quantiser's SNR, −(6.02·bits + 1.76) − 20 dBc of total rectangular leakage, whatever N.
+ */
+export function coherentTargetDbc(bits: number): number {
+  return -(6.020599913279624 * bits + 1.7609125905568124) - 20;
+}
+
+/**
+ * The largest |errorCycles| whose leakage toneLeakageDbc stays under coherentTargetDbc(bits): (πδ)²/3 ≥ 1 − sinc²δ
+ * gives δ = √(3·10^(L/10))/π = 0.0551·10^(−SNR/20) (8 bits 1.8e-4, 16 bits 6.9e-7). NaN for bits that are not a
+ * positive finite number.
+ */
+export function coherentTolForBits(bits: number | null | undefined): number {
+  if (typeof bits !== 'number' || !(bits > 0) || !Number.isFinite(bits)) return NaN;
+  return Math.sqrt(3 * 10 ** (coherentTargetDbc(bits) / 10)) / Math.PI;
+}
+
+/** The tolerance a search uses: `tol` (default 1e-3), tightened by the ADC's bits when given. */
+function searchTol(opts: CoherentSetupOptions): number {
+  const tol = opts.tol ?? 1e-3;
+  const byBits = coherentTolForBits(opts.bits);
+  return byBits < tol ? byBits : tol;
+}
+
 /** True when m is a prime (trial division by 6k ± 1). */
 export function isPrime(m: number): boolean {
   if (!Number.isInteger(m) || m < 2) return false;
@@ -452,7 +481,7 @@ export function coherentSetupFor(
   }
   const maxN = Math.floor(opts.maxN ?? MAX_FFT_N);
   const minN = Math.max(1, Math.ceil(opts.minN ?? 16));
-  const tol = opts.tol ?? 1e-3;
+  const tol = searchTol(opts);
   const maxNudge = Math.max(0, Math.floor(opts.maxNudge ?? 16));
   const nStar = (m * fs) / f0;
   if (!Number.isFinite(nStar)) return null;
@@ -489,7 +518,7 @@ function makeCtx(o: CoherentOptions): Ctx | null {
   return {
     fs: o.fs,
     f0: o.f0,
-    setup: { maxN, minN: o.minN, tol: o.tol, maxNudge },
+    setup: { maxN, minN: o.minN, tol: searchTol(o), maxNudge },
     primeOnly: !!o.primeOnly,
     mLo,
     mHi,

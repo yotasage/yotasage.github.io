@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS, DEFAULT_VIEW } from '../settings';
 import { checkRules, ruleFromPreset, type ColorRule } from './colorRules';
 import { checkLoggerSpec } from './loggerCheck';
 import { cleanSpec, type LoggerEntry } from './loggers';
+import { migrate } from './captureMigrate';
 import type { LogRow } from './logs';
 import { checkMacros, macroFromPreset, type Macro } from './macros';
 import { newFilterId, type FilterSpec } from './readingSettings';
@@ -50,8 +51,10 @@ function pageSetup(): { parts: SessionParts; open: OpenSource[] } {
   by['port-1'] = [{ id: 'f1', text: 'debug', regex: false, caseSensitive: false, mode: 'hide', on: false }];
   const parts: SessionParts = {
     ports: { list: [pico] }, macros: { sets: Object.fromEntries(Object.entries(sets).map(([k, l]) => [k, checkMacros(l)])) },
-    rules: { list: checkRules(rules) }, tiles: { list: checkTiles(tiles), collapsed: false },
-    loggers: { list: loggers }, filters: { by }, view: { ...DEFAULT_VIEW, fontSize: 15, time: 'delta' },
+    rules: { list: checkRules(rules) },
+    // V2a: the page holds the model (D506): captures, loggers picking values, tiles of a port and a value
+    ...((m) => ({ tiles: { list: m.tiles, collapsed: false }, loggers: { list: m.loggers }, captures: { list: m.captures } }))(migrate({ loggers, tiles: checkTiles(tiles) })),
+    filters: { by }, view: { ...DEFAULT_VIEW, fontSize: 15, time: 'delta' },
   };
   return { parts, open };
 }

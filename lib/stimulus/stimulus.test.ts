@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { parseNpyDataset, parseTextDataset, parseWavDataset } from '../fft/data/parsers';
+import { openFile } from '../fft/data/open';
+
+/** A3: exported files read back through the FFT tool's opener (the plotter's readers). */
+const openAs = (bytes: Uint8Array | string, name: string) => openFile(new File([bytes as BlobPart], name), name);
 import {
   buildBitPwlCorners,
   computeRequiredBitWidth,
@@ -190,7 +193,7 @@ test('Random aperture jitter degrades multi-tone SNR according to -20*log10(2*pi
   );
 });
 
-test('Export round-trip: CSV, NumPy .npy (1D/2D, f8/f4), WAV (16/24/32-bit), and SPICE PWL', () => {
+test('Export round-trip: CSV, NumPy .npy (1D/2D, f8/f4), WAV (16/24/32-bit), and SPICE PWL', async () => {
   const cfg = createDefaultConfig();
   cfg.fs = 48000;
   cfg.nSamples = 512;
@@ -198,7 +201,7 @@ test('Export round-trip: CSV, NumPy .npy (1D/2D, f8/f4), WAV (16/24/32-bit), and
 
   // 1. CSV round-trip via /fft/main parser
   const csvText = exportCsv(gen, cfg, DEFAULT_CSV_OPTIONS);
-  const csvDs = parseTextDataset(csvText, 'stim.csv', 't-csv');
+  const csvDs = await openAs(csvText, 'stim.csv');
   assert.equal(csvDs.rows, 512);
   assert.equal(csvDs.columns.length, 2);
   assert.ok(csvDs.defaultFs !== null && Math.abs(csvDs.defaultFs - 48000) < 1e-3);
@@ -212,7 +215,7 @@ test('Export round-trip: CSV, NumPy .npy (1D/2D, f8/f4), WAV (16/24/32-bit), and
   ] as const) {
     const npyBytes = exportNpy(gen, opts);
     assert.equal(npyBytes.byteLength % 4, 0);
-    const npyDs = parseNpyDataset(npyBytes.buffer as ArrayBuffer, 'stim.npy', `t-npy-${opts.dtype}-${opts.layout}`);
+    const npyDs = await openAs(npyBytes, 'stim.npy');
     assert.equal(npyDs.rows, 512);
     assert.equal(npyDs.columns.length, opts.layout === '2d' ? 2 : 1);
     const valCol = opts.layout === '2d' ? 1 : 0;
@@ -223,11 +226,11 @@ test('Export round-trip: CSV, NumPy .npy (1D/2D, f8/f4), WAV (16/24/32-bit), and
   // 3. WAV round-trip (16-bit PCM, 24-bit PCM, 32-bit float)
   for (const bitDepth of [16, 24, 32] as const) {
     const wav = exportWav(gen, { ...DEFAULT_WAV_OPTIONS, bitDepth, scaling: 'fullscale', fullScalePeakV: 1.0 });
-    const wavDs = parseWavDataset(wav.bytes.buffer as ArrayBuffer, `stim-${bitDepth}.wav`, `t-wav-${bitDepth}`);
+    const wavDs = await openAs(wav.bytes, `stim-${bitDepth}.wav`);
     assert.equal(wavDs.rows, 512);
     assert.equal(wavDs.defaultFs, 48000);
     const tol = bitDepth === 16 ? 1e-4 : bitDepth === 24 ? 1e-6 : 1e-6;
-    assert.ok(Math.abs(wavDs.data[0][25] - gen.values[25]) < tol);
+    assert.ok(Math.abs(wavDs.data[wavDs.defaultSigACol][25] - gen.values[25]) < tol);
   }
 
   // 4. SPICE PWL strict monotonicity and inline/repeat formatting
@@ -420,7 +423,7 @@ test('Bit-stream extraction reconstructs exact integer codes across unsigned, tw
   assert.deepEqual(Array.from(reconstructCodesFromBits(extClamp)), [0, 7, 7, 0]);
 });
 
-test('Bit-split exports (SPICE PWL, CSV, NumPy .npy) and integer single-stream exports produce exact streams', () => {
+test('Bit-split exports (SPICE PWL, CSV, NumPy .npy) and integer single-stream exports produce exact streams', async () => {
   const cfg = createDefaultConfig();
   cfg.kind = 'ramp';
   cfg.fs = 1e6;
@@ -451,7 +454,7 @@ test('Bit-split exports (SPICE PWL, CSV, NumPy .npy) and integer single-stream e
   // 2. Single-stream integer NumPy .npy (i4 and u1) round-trip
   for (const dtype of ['i4', 'u1'] as const) {
     const npyInt = exportNpy(gen, { dtype, layout: '1d' });
-    const parsed = parseNpyDataset(npyInt.buffer as ArrayBuffer, `dac-${dtype}.npy`, `id-${dtype}`);
+    const parsed = await openAs(npyInt, `dac-${dtype}.npy`);
     assert.equal(parsed.rows, 64);
     assert.equal(parsed.columns.length, 1);
     assert.equal(parsed.data[0][0], 0);
@@ -513,7 +516,7 @@ test('Bit-split exports (SPICE PWL, CSV, NumPy .npy) and integer single-stream e
   const splitNpy = exportBitSplitNpy(gen, DEFAULT_NPY_OPTIONS, bitOpts);
   assert.deepEqual(splitNpy.shape, [64, 6]);
   assert.equal(splitNpy.dtypeDescr, '|u1');
-  const parsedSplitNpy = parseNpyDataset(splitNpy.bytes.buffer as ArrayBuffer, 'bits.npy', 'id-bits');
+  const parsedSplitNpy = await openAs(splitNpy.bytes, 'bits.npy');
   assert.equal(parsedSplitNpy.rows, 64);
   assert.equal(parsedSplitNpy.columns.length, 6);
   // Check sample 42 bits in parsed 2D array
@@ -524,7 +527,7 @@ test('Bit-split exports (SPICE PWL, CSV, NumPy .npy) and integer single-stream e
 
   const singleBitNpy = exportSingleBitNpy(gen, 5, DEFAULT_NPY_OPTIONS, bitOpts);
   assert.equal(singleBitNpy.name, 'b5');
-  const parsedBit5 = parseNpyDataset(singleBitNpy.bytes.buffer as ArrayBuffer, 'b5.npy', 'id-b5');
+  const parsedBit5 = await openAs(singleBitNpy.bytes, 'b5.npy');
   assert.equal(parsedBit5.rows, 64);
   assert.equal(parsedBit5.data[0][0], 0);
   assert.equal(parsedBit5.data[0][63], 1);

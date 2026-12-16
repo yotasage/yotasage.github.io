@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { compileDevices, record, ROOT } from './lib.mjs';
 import { f1, openArea, shot, waitFor } from './ui-lib.mjs';
+import { addCaptures } from './ui-v4.mjs';
 
 const G = 'loggers';
 const LAB = 'dev-lab-board';
@@ -191,18 +192,19 @@ export async function runLoggers(browser, base, bundle) {
     await page.evaluate((p) => window.__serialLoggers.logValue(p), pick);
     await page.waitForSelector('[data-testid=serial-logger-editor]', { timeout: 5000 });
     const ready = await waitFor(page, () => page.isEnabled('[data-testid=serial-le-start]'), 6000);
-    const pattern = await page.inputValue('[data-testid=serial-le-pattern]');
+    // V2a (D563): the value is a capture made of steps that the logger picks (ticked in its Values)
+    const pattern = await page.getAttribute('[data-testid=serial-le-value]:checked', 'data-value').catch(() => null);
     const count = await page.textContent('[data-testid=serial-le-preview-count]').catch(() => '');
     const shown = (await lines(page)).lines.slice(-200);
     const want = shown.filter((l) => T1.test(l.text)).length;
-    record(G, '"Log this value" opens the editor with the rule, its preview counting the matches', ready && pattern === String.raw`T1 (?<temp>-?\d+(?:\.\d+)?) C` && near(count, want, shown.length),
-      `pick ${pick?.value}; "${pattern}"; "${count}" (want ${want} of ${shown.length})`);
+    record(G, '"Log this value" opens the editor with the value picked (a capture of steps), its preview counting the matches', ready && pattern === 'temp' && near(count, want, shown.length),
+      `pick ${pick?.value}; picked "${pattern}"; "${count}" (want ${want} of ${shown.length})`);
     const csvHead = await page.locator('[data-testid=serial-le-csv] th').allTextContents();
     await page.click('[data-testid=serial-le-start]');
     const tempId = await waitFor(page, () => idOf(page, 'temp'), 3000);
     const running = await waitFor(page, async () => (await infos(page))[tempId]?.state === 'running', 5000);
     // S6c1 (D281): the capture takes the unit the line writes after the value
-    record(G, 'Start (the second click) runs the temperature logger', !!running && csvHead.join(',') === 'time,temp (°C)', `id ${tempId}; CSV sample ${csvHead.join(',')}`);
+    record(G, 'Start (the second click) runs the temperature logger', !!running && csvHead.join(',') === 'time,temp [°C]', `id ${tempId}; CSV sample ${csvHead.join(',')}`);
     await shot(page, 'loggers-1440-editor');
     await page.waitForTimeout(12000);
     await stopById(page, tempId);
@@ -226,6 +228,8 @@ export async function runLoggers(browser, base, bundle) {
     await page.click('[data-testid=serial-le-add-include]');
     await page.fill('[data-testid=serial-le-step-text]', 'clock locked');
     await page.selectOption('[data-testid=serial-le-format]', 'json');
+    // V4 (D602): "at most one line every N seconds" is a choice of When a row is written, with its seconds
+    await page.selectOption('[data-testid=serial-le-when]', 'latest');
     await page.fill('[data-testid=serial-le-every]', '3');
     await waitFor(page, () => page.isEnabled('[data-testid=serial-le-start]'), 6000);
     await page.click('[data-testid=serial-le-start]');
@@ -258,8 +262,11 @@ export async function runLoggers(browser, base, bundle) {
       `CSV ${ra?.rows} rows worst ${f1(ra?.worst)} ms; text ${tb.length} lines in order ${seqB}; JSON ${jc.length} records gaps ≥ ${Math.min(...gaps)} ms; raw ${rawLines.length} whole lines in order ${okD}`);
 
     // 3. The preview and a runaway regex (D45, D113, D156).
+    // V4 (D601): the editor's typed capture rows are gone: the captures are the list's (a regex value `t`, and a runaway
+    // regex `x` picked only for the trial), and the new logger ticks them
+    await addCaptures(page, [{ id: 'c90', kind: 'regex', pattern: String.raw`T1 (?<t>-?[\d.]+) C` }, { id: 'c91', kind: 'regex', pattern: '^(?<x>(.+)+Z)$' }]);
     await page.click('[data-testid=serial-logger-new]');
-    await page.fill('[data-testid=serial-le-pattern]', String.raw`T1 (?<t>-?[\d.]+) C`);
+    await page.check('[data-testid=serial-le-value][data-value=t]');
     await waitFor(page, () => page.isVisible('[data-testid=serial-le-preview-count]'), 6000);
     const pc = await page.textContent('[data-testid=serial-le-preview-count]');
     const last = (await lines(page)).lines.slice(-200);
@@ -276,7 +283,7 @@ export async function runLoggers(browser, base, bundle) {
       });
       obs.observe(document.body, { subtree: true, childList: true, characterData: true });
     });
-    await page.fill('[data-testid=serial-le-pattern]', '^(?<x>(.+)+Z)$');
+    await page.check('[data-testid=serial-le-value][data-value=x]');
     await waitFor(page, () => page.isVisible('[data-testid=serial-le-runaway]'), 5000);
     const ra2 = await page.evaluate(() => window.__runaway);
     const msg = await page.textContent('[data-testid=serial-le-runaway]').catch(() => '');
@@ -290,6 +297,10 @@ export async function runLoggers(browser, base, bundle) {
       `${f1(ra2.runaway - ra2.trying)} ms from the trial's start; "${msg?.slice(0, 90)}"; Start disabled ${blocked}; lines still arriving ${linesMoved}`);
     await shot(page, 'loggers-1440-runaway');
     await page.click('[data-testid=serial-le-cancel]');
+    await page.evaluate(() => {
+      const hub = window.__serial.hub;
+      hub.set('captures', { list: hub.get().captures.list.filter((c) => c.id !== 'c90' && c.id !== 'c91') }, 'harness');
+    });
 
     // 4. Record without and with "include the lines already shown" (D28).
     const before = await lines(page);
@@ -408,12 +419,12 @@ export async function runLoggers(browser, base, bundle) {
       const v = /T1 (\d+\.\d\d) C$/.exec(rowAt.text)[1];
       const p = await locate(page, STATUS, rowAt.text.lastIndexOf(v) + 1);
       await page.mouse.dblclick(p.x, p.y);
-      await waitFor(page, () => page.$eval('[data-testid=serial-log-value]', (b) => !b.hidden), 2000);
+      await waitFor(page, () => page.$eval('[data-testid=serial-log-value]', (b) => !b.closest('[hidden]')), 2000);
       await page.click('[data-testid=serial-log-value]');
       const opened = await waitFor(page, () => page.isVisible('[data-testid=serial-logger-editor]'), 3000);
-      const pat = opened ? await page.inputValue('[data-testid=serial-le-pattern]') : '';
+      const pat = opened ? await page.getAttribute('[data-testid=serial-le-value]:checked', 'data-value').catch(() => null) : '';
       const can = !!(await waitFor(page, () => page.isEnabled('[data-testid=serial-le-start]'), 6000));
-      record(G, '"Log this value" from the terminal opens the editor ready to Start', !!opened && pat === String.raw`T1 (?<temp>-?\d+(?:\.\d+)?) C` && can, `value ${v}; "${pat}"; Start enabled ${can}`);
+      record(G, '"Log this value" from the terminal opens the editor ready to Start', !!opened && pat === 'temp' && can, `value ${v}; picked "${pat}"; Start enabled ${can}`);
       await page.click('[data-testid=serial-le-cancel]').catch(() => undefined);
     }
 
@@ -487,7 +498,7 @@ export async function runLoggersS6c1(browser, base, bundle) {
     const undoTitle = await page.getAttribute('[data-testid=serial-undo]', 'title');
     await shot(page, 'loggers-1440-example');
     record(G, 'the lab board opens with its temperature logger running and its T1 tile in °C (examples.md, finding 2)',
-      !!lg && lg.spec.name === 'temperature' && lg.on && !!running && tile?.label === 'T1' && tile?.unit === '°C' && tile?.logger === 'temperature' && drawn?.unit === '°C' && seeded?.rules === 1,
+      !!lg && lg.spec.name === 'temperature' && lg.on && !!running && tile?.label === 'T1' && tile?.unit === '°C' && tile?.port === 'device:lab-board' && tile?.value === 'temp' && lg.values?.[0] === 'temp' && drawn?.unit === '°C' && seeded?.rules === 1,
       `logger ${lg?.spec.name} ${running ? 'running' : 'not running'}; tile ${tile?.label} "${drawn?.value} ${drawn?.unit}"; ${seeded?.rules} colour rule; undo "${undoTitle}"`);
 
     await page.click('[data-testid=serial-undo]');

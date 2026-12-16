@@ -12,9 +12,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { drawDisplayList } from '../../lib/plotter/scene/canvas';
-import { binAt, codeAt, limitOf, padded, range, resultsLayout, resultsList, resultsSeries, RESULTS_KINDS, type ResultsKind, type ResultsLayout } from '../../lib/inl/chart/results';
+import { binAt, codeAt, limitOf, padded, range, resultsLayout, resultsList, RESULTS_KINDS, type ResultsKind, type ResultsLayout } from '../../lib/inl/chart/results';
+import { resultsInput, resultsParts } from './export/inputs/results';
 import { ARCH_KINDS, COMPARE_KINDS, DRIFT_KINDS, type ArchKind, type CompareKind, type DriftKind } from '../../lib/inl/chart/kinds';
-import { carryMarks, polyOverlays } from '../../lib/inl/chart/archMarks';
 import { pctText, weightName } from '../../lib/inl/hintWords';
 import { onChartRequest } from './chartLink';
 import { boolPref, pickPref, setViewPref, viewPrefs } from '../../lib/inl/memory/prefs';
@@ -27,10 +27,7 @@ import { linksOf } from './links';
 import { logName } from './LogsPanel';
 import { signed, voltText } from './format';
 import { chartTheme, type LaneMeta } from './overviewLanes';
-import { CHART_SIZE, figureTitle, setFigure } from './figureRegistry';
-import { notesFor } from './plotNotes';
-import type { ChartTheme } from '../../lib/inl/chart/theme';
-import type { FigureSize } from '../../lib/inl/export/figures';
+import { setFigure } from './figureRegistry';
 import { chartKey } from '../../lib/inl/plot/view';
 import { viewDomain } from '../../lib/inl/plot/frame';
 import { usePlotView } from './usePlotView';
@@ -130,11 +127,9 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const auxId = source ? linksOf(x.edit.links, source.id).auxiliary : null;
   const auxLog = auxId ? x.logs?.logs.find((l) => l.id === auxId) : undefined;
   const auxName = auxLog ? logName(x.edit, auxLog) : t('inl.aux.value');
-  const compare = useMemo(() => {
-    if (!source?.other || !(source.driftShown || beforeAfter)) return null;
-    const cs = resultsSeries(source.other, interval);
-    return cs ? { series: cs, label: t(source.driftShown ? 'inl.drift.pooledLabel' : 'inl.drift.correctedLabel') } : null;
-  }, [source, beforeAfter, interval, t]);
+  // E2a: the words, the series, the comparison, the marks and the fits from export/inputs/ (the figures', the report's
+  // and the Export tab's too).
+  const rp = useMemo(() => (source ? resultsParts(source, { interval, poly, beforeAfter }, t) : null), [source, interval, poly, beforeAfter, t]);
   const compareKind = (COMPARE_KINDS as readonly string[]).includes(kind) ? (kind as CompareKind) : null;
   const archKind = (ARCH_KINDS as readonly string[]).includes(kind) ? (kind as ArchKind) : null;
   // V6d: the More ▾ chart shown, from its part (MoreChart.tsx), and the note and one-code choice it hands back.
@@ -142,16 +137,14 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
   const more = usePart(MORE, moreOn);
   const [moreInfo, setMoreInfo] = useState<MoreInfo | null>(null);
   const info = moreOn && moreInfo?.kind === kind ? moreInfo : null;
-  const carries = useMemo(() => carryMarks(source?.arch?.carries), [source]);
   const polyFits = source?.arch?.poly.fits ?? [];
-  const overlays = useMemo(() => (poly ? polyOverlays(source?.arch?.poly, [2, 3], (n, e) => t('inl.arch.polyLabel', { n: t(`inl.arch.order${n}`), pct: pctText(e) })) : []), [poly, source, t]);
   const [hover, setHover] = useState<{ x: number; y: number; code: number | null; bin: number } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const wrap = useRef<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const layoutRef = useRef<ResultsLayout | null>(null);
   const down = useRef<{ x: number; y: number } | null>(null);
-  const series = useMemo(() => (source ? resultsSeries(source.table, interval) : null), [source, interval]);
+  const series = rp?.series ?? null;
   const rkind = (compareKind || archKind || driftKind ? 'inl' : kind) as ResultsKind;
   const sorted = useMemo(() => (series ? Array.from(new Set(rkind === 'dnl' ? series.stepCode : series.codes)).sort((a, b) => a - b) : []), [series, rkind]);
   const pickCode = pick?.code ?? null;
@@ -188,28 +181,22 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     if (!ctx) return;
     const guides = guidesMemo;
     const L = resultsLayout(rkind, size.w, size.h, series, guides, view);
-    const cmpIn = rkind === 'inl' ? compare : null;
+    const { style, names } = lg;
+    // E2a: the chart's input as the figures and the Export tab build it (export/inputs/results.ts), with the parts kept here.
+    const ri = resultsInput(source!, rkind, { guides, view, style, names }, t, rp!);
+    const th = chartTheme(el);
+    const input = ri(th, size.w, size.h);
+    const cmpIn = input.compare;
     if (cmpIn && !viewDomain(view, 'main', 'y')) {
       // The comparison INL inside the plot too.
       const [lo, hi] = range(cmpIn.series.inl);
       if (lo < L.y0 || hi > L.y1) [L.y0, L.y1] = padded(Math.min(lo, L.y0), Math.max(hi, L.y1), 0.01);
     }
     layoutRef.current = L;
-    const words = {
-      code: t('inl.res.code'), level: t('inl.res.level'), residual: t('inl.res.residual'), inl: 'INL', dnl: 'DNL', dnlValue: 'DNL', count: t('inl.res.count'),
-      line: t('inl.res.against', { line: t(`inl.line.${series.line}`) }), majorCarry: t('inl.res.majorCarry'),
-      carry: (m: { kind: string; index: number }) => weightName(t, m.kind === 'segment' ? 'segment' : 'bit', m.index),
-    };
-    const marks = rkind === 'dnl' ? carries : undefined;
-    // Every INL series here is against the chosen line: series and the polynomial fits (polyInl) use table.chosen,
-    // the faint comparison (pooled or drift-corrected) its own table's chosen line, computed with the same settings.
-    const curves = rkind === 'inl' ? overlays : undefined;
-    const th = chartTheme(el);
-    const { style, names } = lg;
-    const c = resultsList({ width: size.w, height: size.h, kind: rkind, series, theme: th, colour: source?.colour ?? '#0072B2', guides, pick: pickCode, hover: hoverCode, words, carries: marks, poly: curves, compare: cmpIn, view, style, names }, L);
+    const c = resultsList({ ...input, pick: pickCode, hover: hoverCode }, L);
     pv.drawn(c.panels, c.list.items);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const colour = source?.colour ?? '#0072B2';
+    const colour = input.colour;
     const nd = { th, results: { kind: rkind, series, colour, style, compare: cmpIn }, traces: c.traces, style, unit: resultsUnit(rkind) };
     drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...nt.draw({ ...nd, panels: c.panels }), ...lg.draw(c, c.list.items, th)] });
     const d = el.dataset;
@@ -231,20 +218,9 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     d.polys = String(c.polys);
     d.compared = String(c.compared);
     d.driftShown = String(!!source?.driftShown);
-    // L9a: the same chart for an export, at the print size and without pick or hover.
-    // P6c-2: the same input for the Python figure, with the notes and the legend's place.
-    const ri = (pt: ChartTheme, sz: FigureSize) => ({ width: sz.width, height: sz.height, kind: rkind, series, theme: pt, colour, guides, pick: null, hover: null, words, carries: marks, poly: curves, compare: cmpIn, view, style, names });
-    setFigure('chart', {
-      name: `${source?.name ?? 'inl'} ${rkind}`,
-      title: figureTitle(source?.name, t(`inl.res.tab.${rkind}`)),
-      size: CHART_SIZE,
-      build: (pt, sz) => {
-        const f = resultsList(ri(pt, sz));
-        return lg.figure({ ...f, list: nt.figure(f.list, { ...nd, th: pt, panels: f.panels }) }, pt);
-      },
-      py: (pt, sz) => [{ family: 'results', input: ri(pt, sz) }, { notes: notesFor(chartKey(rkind, source?.id ?? '')), legend: lg.place, unit: nd.unit }],
-    });
-  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, carries, overlays, compare, dsTheme, view, lg.draw, lg.figure, lg.style, lg.names, nt.draw, nt.figure]);
+    // L9a, E7a: the chart button's slot holds this chart (the Export tab builds the figure from its own input).
+    setFigure('chart', `${source?.name ?? 'inl'} ${rkind}`);
+  }, [series, rkind, compareKind, archKind, driftKind, guidesMemo, pickCode, hoverCode, size, source, t, rp, dsTheme, view, lg.draw, lg.style, lg.names, nt.draw]);
   useEffect(() => () => setFigure('chart', null), []);
 
   // V1a: before the first result the strip holds the Sweep tab alone.
@@ -328,7 +304,7 @@ export default function ResultCharts({ sources, source, interval, pick, onPick, 
     if (si >= 0) parts.push(`DNL ${series.stepPrev[si]}→${hover.code} ${signed(series.dnl[si], 4)} ± ${series.dnlBar[si].toFixed(4)}`);
     readout = `${parts.join(' · ')} LSB`;
     // L13b: a major carry's bit and what the bit weights predict for it.
-    const cm = kind === 'dnl' ? carries.find((m) => m.code === hover.code) : undefined;
+    const cm = kind === 'dnl' ? rp?.carries?.find((m) => m.code === hover.code) : undefined;
     if (cm) readout += ` · ${t('inl.arch.carryRead', { bit: weightName(t, cm.kind === 'segment' ? 'segment' : 'bit', cm.index), p: `${signed(cm.predicted, 4)} LSB` })}`;
     readData = { 'data-code': String(hover.code), 'data-inl': li >= 0 ? String(series.inl[li]) : '', 'data-dnl': si >= 0 ? String(series.dnl[si]) : '' };
   }

@@ -82,5 +82,5 @@ export function adcSpec(input: AdcChartInput, extra: PyExtras = {}): PyFigure {
     pickLine(pi);
   }
   const legend = legendOf(panels, extra.legend, extra.noLegend);
-  return { kind: `adc-${input.kind}`, width: input.width, height: input.height, tickSize: TICK_PX, labelSize: LABEL, frame: frameOf(th), panels, notes: notesOf(extra.notes, panels, extra.unit ?? ''), legend };
+  return { kind: `adc-${input.kind}`, width: input.width, height: input.height, tickSize: TICK_PX, labelSize: LABEL, frame: frameOf(th), panels, notes: notesOf(extra.notes, panels, extra.unit ?? '', extra), legend };
 }

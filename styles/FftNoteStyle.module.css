@@ -1,0 +1,98 @@
+/* U8d-3 (D43): a note's style popover (components/Fft/notes/NoteStyle.tsx), opened under its row of the Notes list in
+   the Markers tab. Only the popover's chunk imports this module, so nothing of it is in the first load. */
+
+.pop {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-2);
+  margin-top: var(--pl-space-1);
+  padding: var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-pop);
+  background: var(--pl-panel-raised);
+  box-shadow: var(--pl-shadow-pop);
+  color: var(--pl-ink);
+  font-size: var(--pl-text-s);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pl-space-2);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--pl-text-s);
+  font-weight: 600;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 18rem);
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+}
+
+.label {
+  color: var(--pl-ink-2);
+}
+
+.colour {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-1);
+  min-width: 0;
+}
+
+.btn {
+  min-height: var(--pl-ctrl-h);
+  padding: 0 var(--pl-space-2);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+  color: var(--pl-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.btn:hover,
+.btn:focus-visible {
+  background: var(--pl-well-hover);
+}
+
+.btn[aria-pressed='true'] {
+  border-color: var(--pl-accent);
+}
+
+/* With .btn. */
+.close {
+  min-width: var(--pl-ctrl-h);
+  padding: 0;
+}
+
+.contrast {
+  margin: 0;
+  color: var(--pl-ink-2);
+  line-height: 1.45;
+}
+
+.ratio {
+  white-space: nowrap;
+}
+
+.low {
+  color: var(--pl-warn);
+  font-weight: 600;
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+[data-mode='phone'] .btn {
+  min-height: 40px;
+}

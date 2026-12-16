@@ -2,10 +2,13 @@
 // window and which statistics show, when it counts as stale, where it comes from (its logger and column, first since
 // U4b, with "Edit the logger", or a port's counter), its place in the strip and Remove. Every change is one undo entry; a typed label joins its
 // keystrokes until the field is left (D109).
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { valuesOf } from '../../lib/serial/page/captureList';
 import type { LoggerEntry } from '../../lib/serial/page/loggers';
+import { portChoices } from '../../lib/serial/page/portChoices';
 import { portKey } from '../../lib/serial/page/readingSettings';
-import { MAX_DECIMALS, siDefault, TILE_STATS, WINDOW_MS, WINDOWS, windowOf, type TileSpec, type TileStat, type ValueTileSpec } from '../../lib/serial/page/tiles';
+import { TILE_RENAME_EVENT, takeRename } from '../../lib/serial/page/tileRename';
+import { MAX_DECIMALS, siDefault, TILE_STATS, WINDOW_MS, WINDOWS, windowOf, type PortTileSpec, type StripTileSpec as TileSpec, type TileStat } from '../../lib/serial/page/tiles';
 import type { TFunc } from '../../lib/ui/i18n';
 import '../../lib/ui/i18nRegister/serialTile';
 import ins from '../../styles/PlotterInspector.module.css';
@@ -13,9 +16,16 @@ import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';
 import lg from '../../styles/SerialLoggers.module.css';
 import css from '../../styles/SerialValues.module.css';
-import { IconPanel } from './icons';
 import type { SourceEntry } from './types';
 import type { Values } from './useValues';
+import type { Loggers } from './useLoggers';
+import { captureText } from './captureText';
+import PortSelect from './PortSelect';
+import { DEVICE_IDS } from './SerialToolbar';
+import { shownPort, simPortName } from '../../lib/serial/simPorts';
+import '../../lib/ui/i18nRegister/serialLoggerEd';
+
+type ValueTileSpec = PortTileSpec;
 
 function Section({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
   const [closed, setClosed] = useState(false);
@@ -30,9 +40,9 @@ function Section({ title, children, testId }: { title: string; children: ReactNo
   );
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return (
-    <label className={ins.field}>
+    <label className={wide ? `${ins.field} ${css.fieldWide}` : ins.field}>
       <span className={ins.label}>{label}</span>
       <span className={ins.ctrl}>{children}</span>
     </label>
@@ -42,28 +52,21 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 interface Props {
   t: TFunc;
   v: Values;
-  loggers: readonly LoggerEntry[];
+  lo: Loggers;
   sources: readonly SourceEntry[];
   open: boolean;
-  onOpen: (open: boolean) => void;
+  /** V2b (D571): opens a capture of the list (Inspector › Capture). */
+  openCapture?: (id: string | null) => void;
 }
 
-export default function TileInspector({ t, v, loggers, sources, open, onOpen }: Props) {
+export default function TileInspector({ t, v, lo, sources, open, openCapture }: Props) {
+  const loggers: readonly LoggerEntry[] = lo.list;
   const tile = v.tiles.list.find((x) => x.id === v.selected);
   if (!tile) return null;
-  if (!open) {
-    return (
-      <div className={`${s.rail} ${pp.railRight}`}>
-        <button type="button" className={s.railBtn} onClick={() => onOpen(true)} aria-label={t('serial.port.showInspector')} title={t('serial.port.showInspector')} aria-controls="serial-right-pane" aria-expanded={false} data-testid="serial-insp-show">
-          <IconPanel />
-        </button>
-      </div>
-    );
-  }
+  if (!open) return null;
   const i = v.tiles.list.indexOf(tile);
-  const name = tile.label || (tile.kind === 'value' ? tile.column : tile.counts);
-  const colour = tile.kind === 'value' ? loggers.find((e) => e.spec.name === tile.logger)?.colour : undefined;
-  const hasLogger = tile.kind === 'value' && loggers.some((e) => e.spec.name === tile.logger);
+  const name = tile.label || (tile.kind === 'value' ? tile.value : tile.counts);
+  const colour = tile.kind === 'value' ? loggers.find((e) => e.port === tile.port && e.values?.includes(tile.value))?.colour : undefined;
   const set = (patch: Partial<TileSpec>, seal = true) => v.update(tile.id, patch, seal);
   return (
     <aside className={ins.inspector} data-testid="serial-tile-inspector" aria-label={t('serialValues.ins.title')}>
@@ -77,19 +80,13 @@ export default function TileInspector({ t, v, loggers, sources, open, onOpen }: 
         </button>
       </div>
       <div className={ins.body}>
-        {/* U4b (R18, D485): where the tile comes from is the first thing the Tile tab says, with "Edit the logger" */}
+        {/* W5 (R39, D693): the tile's own name comes first, then (U4b, R18, D485) where it comes from */}
+        <NameField key={tile.id} t={t} tile={tile} set={set} seal={v.seal} />
         <Section title={t('serialValues.ins.secSource')} testId="serial-ti-source">
           {tile.kind === 'value' ? (
-            <>
-              <p className={ins.hint} data-testid="serial-ti-from" data-logger={tile.logger} data-column={tile.column}>
-                {t(hasLogger ? 'serialValues.ins.logger' : 'serialValues.ins.loggerGone', { name: tile.logger, column: tile.column })}
-              </p>
-              {hasLogger && (
-                <button type="button" className={lg.act} onClick={() => v.editLogger(tile.logger)} data-testid="serial-ti-logger">{t('serialValues.ins.openLogger')}</button>
-              )}
-            </>
+            <TileFrom t={t} v={v} lo={lo} tile={tile} sources={sources} openCapture={openCapture} />
           ) : (
-            <p className={ins.hint} data-testid="serial-ti-from">{t('serialValues.ins.port', { name: tile.source.startsWith('device:') ? t(`serial.dev.${tile.source.slice(7)}`) : sources.find((x) => x.id === tile.source || portKey(x) === tile.source)?.name ?? tile.source })}</p>
+            <p className={ins.hint} data-testid="serial-ti-from">{t('serialValues.ins.port', { name: tile.source.startsWith('device:') ? simPortName(tile.source.slice(7)) : sources.find((x) => x.id === tile.source || portKey(x) === tile.source)?.name ?? tile.source })}</p>
           )}
         </Section>
         <div className={lg.actions}>
@@ -98,9 +95,6 @@ export default function TileInspector({ t, v, loggers, sources, open, onOpen }: 
           <button type="button" className={lg.act} onClick={() => v.remove(tile.id)} data-testid="serial-ti-remove">{t('serialValues.ins.remove')}</button>
         </div>
         <Section title={t('serialValues.ins.secValue')} testId="serial-ti-value">
-          <Field label={t('serialValues.ins.label')}>
-            <input type="text" value={tile.label} maxLength={64} onChange={(e) => set({ label: e.target.value }, false)} onBlur={v.seal} data-testid="serial-ti-label" />
-          </Field>
           {tile.kind === 'value' && <ValueFields t={t} tile={tile} set={set} v={v} />}
           {tile.kind === 'counter' && (
             <Field label={t('serialValues.ins.counts')}>
@@ -114,6 +108,100 @@ export default function TileInspector({ t, v, loggers, sources, open, onOpen }: 
         {tile.kind === 'value' && <StatsFields t={t} tile={tile} set={set} />}
       </div>
     </aside>
+  );
+}
+
+/**
+ * W5 (R39, D693, D694): "Name on the tile", the tile's own name, with the name it shows without one as the
+ * placeholder: a value tile's capture value (a label equal to it is no name of its own, so the field shows it empty
+ * and the tile follows a rename of the value, captureCheck.ts `renameValue`), a counter's kind. Typing joins its
+ * keystrokes into one undo entry until the field is left (D109). A double-click or F2 on the tile puts the focus here
+ * (tileRename.ts).
+ */
+function NameField({ t, tile, set, seal }: { t: TFunc; tile: TileSpec; set: (patch: Partial<TileSpec>, seal?: boolean) => void; seal: () => void }) {
+  const field = useRef<HTMLInputElement | null>(null);
+  const id = tile.id;
+  useEffect(() => {
+    const focus = () => {
+      const f = field.current;
+      if (!f) return;
+      f.focus();
+      f.select();
+      f.scrollIntoView({ block: 'nearest' });
+    };
+    if (takeRename(id)) focus();
+    const on = (ev: Event) => {
+      if ((ev as CustomEvent<string>).detail === id && takeRename(id)) focus();
+    };
+    window.addEventListener(TILE_RENAME_EVENT, on);
+    return () => window.removeEventListener(TILE_RENAME_EVENT, on);
+  }, [id]);
+  const fallback = tile.kind === 'value' ? tile.value : tile.counts;
+  const own = tile.kind === 'value' && tile.label === tile.value ? '' : tile.label;
+  // what is typed stays while it is the label (typing the value's own name does not empty the field); a change from
+  // elsewhere (a rename, undo) shows the label
+  const [text, setText] = useState(own);
+  useEffect(() => setText((x) => (x === tile.label ? x : own)), [own, tile.label]);
+  return (
+    <div className={css.nameField} data-testid="serial-ti-name">
+      <Field label={t('serialValues.ins.label')} wide>
+        <input ref={field} type="text" value={text} placeholder={fallback} maxLength={64} spellCheck={false} onChange={(e) => {
+          setText(e.target.value);
+          set({ label: e.target.value }, false);
+        }} onBlur={() => {
+          setText(own);
+          seal();
+        }} data-testid="serial-ti-label" />
+      </Field>
+      <p className={ins.hint}>{t(tile.kind === 'value' ? 'serialValues.ins.nameHint' : 'serialValues.ins.nameHintCounter')}</p>
+    </div>
+  );
+}
+
+/**
+ * V2a (D564, D566): where a port tile's value comes from: its Port (open ports, kept profiles, examples; it waits for a
+ * port that is not open) and its Value (the list's values), each change one undo entry; "Comes from" names the port,
+ * the value and its capture; "Edit the capture" opens the editor of a logger that picks the value (V3 brings the
+ * capture's own editor), and is not shown when none does.
+ */
+function TileFrom({ t, v, lo, tile, sources, openCapture }: { t: TFunc; v: Values; lo: Loggers; tile: PortTileSpec; sources: readonly SourceEntry[]; openCapture?: (id: string | null) => void }) {
+  const choices = portChoices(lo.sources, lo.profiles, DEVICE_IDS, simPortName, { key: tile.port, name: tile.portName });
+  const values = valuesOf(v.captures);
+  const value = values.find((x) => x.name === tile.value);
+  const capture = value ? v.captures.find((c) => c.id === value.captureId) : undefined;
+  const open = sources.some((x) => portKey(x) === tile.port);
+  const port = choices.find((c) => c.key === tile.port);
+  const portName = port ? (port.key.startsWith('device:') ? simPortName(port.key.slice(7)) : port.name) : shownPort(tile.port, tile.portName);
+  return (
+    <>
+      <p className={ins.hint} data-testid="serial-ti-from" data-port={tile.port} data-value={tile.value} data-capture={capture?.id ?? ''}>
+        {capture ? <FromText t={t} value={tile.value} port={portName} capture={captureText(capture, t)} onCapture={openCapture && (() => openCapture(capture.id))} /> : t('serialValues.ins.noValue', { value: tile.value, port: portName })}
+      </p>
+      {!open && <p className={ins.hint} role="note" data-testid="serial-ti-waits">{t('serialValues.waits', { port: portName })}</p>}
+      <Field label={t('serialValues.ins.portField')} wide>
+        <PortSelect t={t} choices={choices} value={tile.port} otherLabel={t('serialValues.ins.portOther')} onChange={(c) => v.setPort(tile.id, c)} testId="serial-ti-port" />
+      </Field>
+      <Field label={t('serialValues.ins.value')} wide>
+        <select value={value ? tile.value : ''} onChange={(e) => v.setValue(tile.id, e.target.value)} data-testid="serial-ti-pick">
+          {!value && <option value="">{tile.value}</option>}
+          {values.map((x) => <option key={x.name} value={x.name}>{x.unit ? `${x.name} [${x.unit}]` : x.name}</option>)}
+        </select>
+      </Field>
+      {capture && <button type="button" className={lg.act} onClick={() => v.editCapture(tile.id)} data-testid="serial-ti-logger">{t('serialValues.ins.editCapture')}</button>}
+    </>
+  );
+}
+
+/** V2b (D571): "Comes from" with its capture as a link that opens it (Inspector › Capture); the sentence stays whole. */
+function FromText({ t, value, port, capture, onCapture }: { t: TFunc; value: string; port: string; capture: string; onCapture?: () => void }) {
+  if (!onCapture) return <>{t('serialValues.ins.from', { value, port, capture })}</>;
+  const [before, after = ''] = t('serialValues.ins.from', { value, port, capture: '\u0000' }).split('\u0000');
+  return (
+    <>
+      {before}
+      <button type="button" className={lg.link} onClick={onCapture} data-testid="serial-ti-capture">{capture}</button>
+      {after}
+    </>
   );
 }
 

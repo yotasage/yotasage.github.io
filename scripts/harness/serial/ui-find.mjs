@@ -98,7 +98,7 @@ export async function runFind(browser, base, bundle) {
     await page.press('[data-testid=serial-find-field]', 'Enter');
     await waitFor(page, async () => (await page.evaluate(() => window.__serialReading.find().current)) !== b, 2000);
     const c = await page.evaluate(() => window.__serialReading.find().current);
-    const hl = await page.evaluate(() => (CSS.highlights?.get('serial-find')?.size ?? 0) + (CSS.highlights?.get('serial-cur')?.size ?? 0));
+    const hl = await page.evaluate(() => (CSS.highlights?.get([...CSS.highlights.keys()].find((k) => k.endsWith('serial-find')) ?? 'serial-find')?.size ?? 0) + (CSS.highlights?.get([...CSS.highlights.keys()].find((k) => k.endsWith('serial-cur')) ?? 'serial-cur')?.size ?? 0));
     const curRow = await page.evaluate((n) => {
       const v = window.__serial.view;
       const rows = [...document.querySelectorAll('[data-testid=serial-rows] > div')].filter((x) => !x.hidden);

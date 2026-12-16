@@ -14,10 +14,10 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useI18n } from '../../lib/ui/i18n';
-import type { DisplayItem, DisplayList } from '../../lib/plotter/scene/list';
+import type { DisplayItem } from '../../lib/plotter/scene/list';
 import type { ChartTheme } from '../../lib/inl/chart/theme';
 import type { ChartStyle, FrameOutput, TraceNames } from '../../lib/inl/plot/frame';
-import { chartLegend, draggedPlace, legendHit, legendItems, legendRoom, listWithLegend, onLegend, type Corner, type LegendLayout, type LegendPlace, type Rect } from '../../lib/inl/plot/legend';
+import { chartLegend, draggedPlace, legendHit, legendItems, legendRoom, onLegend, type Corner, type LegendLayout, type LegendPlace, type Rect } from '../../lib/inl/plot/legend';
 import { usePart } from './lazyPart';
 import { LOOK } from './lookPart';
 import { openTracesTab } from './LeftPanel';
@@ -34,8 +34,6 @@ export interface ChartLegend {
   place: LegendPlace | undefined;
   /** The legend's items over a chart just built (drawn after its list); keeps the layout for the pointer. */
   draw(c: FrameOutput, items: readonly DisplayItem[], th: ChartTheme): DisplayItem[];
-  /** A figure's list with the legend as on screen (same place, style and words). */
-  figure(c: FrameOutput & { list: DisplayList }, th: ChartTheme): DisplayList;
   /** Whether a point on the box is on the legend (the view hook leaves such a press alone). */
   skip(px: number, py: number): boolean;
   /** The colour popover, to render beside the chart box. */
@@ -108,12 +106,6 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
     }
     return L ? legendItems(L, th) : [];
   }, [key, kind, look.style, place]);
-
-  // An export puts the legend where the screen has it (the corner the screen chose, or the visitor's place).
-  const figure = useCallback((c: FrameOutput & { list: DisplayList }, th: ChartTheme): DisplayList => {
-    const auto = auto0.current;
-    return listWithLegend(c, th, look.style, place ?? (auto ? { corner: auto.corner } : null), legendMeasure(th), legendMore());
-  }, [look.style, place]);
 
   const skip = useCallback((px: number, py: number) => onLegend(laid.current?.L, px, py), []);
   const readoutEl = useRef<HTMLElement | null>(null);
@@ -261,7 +253,7 @@ export function useChartLegend(opts: { key: string; kind: string; wrap: RefObjec
   }
 
   const popover = pop ? <LegendPop key={`${pop.id}@${pop.x},${pop.y}`} pop={pop} chartKey={key} kind={kind} onClose={() => setPop(null)} /> : null;
-  return { style: look.style, names: traceNames(t), place, draw, figure, skip, popover, readout };
+  return { style: look.style, names: traceNames(t), place, draw, skip, popover, readout };
 }
 
 /** P5b (B-JS): the legend's popover, in the part `look` (LegendPopover.tsx); nothing until it is there (the wait on the status line). */

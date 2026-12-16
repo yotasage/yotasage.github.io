@@ -1,29 +1,15 @@
 // Core types for the FFT / Spectrum Analyzer engine, plot specs, and exports.
 
-export type WindowKind =
-  | 'auto'
-  | 'rectangular'
-  | 'hann'
-  | 'hamming'
-  | 'blackman'
-  | 'blackman-harris'
-  | 'nuttall'
-  | 'flattop'
-  | 'kaiser'
-  | 'chebyshev'
-  | 'gaussian'
-  | 'tukey'
-  | 'bartlett'
-  | 'welch';
+import type { WindowKind as DspWindowKind, WindowParams } from '../dsp/windows';
+import type { WindowFacts } from '../dsp/windowFacts';
+import type { WaveformFormat } from '../waveforms/types';
 
-export type ResolvedWindowKind = Exclude<WindowKind, 'auto'>;
+export type { WindowFacts, WindowParams };
 
-export interface WindowParams {
-  kaiserBeta: number;
-  chebyshevDb: number;
-  gaussianSigma: number;
-  tukeyAlpha: number;
-}
+/** The windows the engine makes (lib/dsp/windows.ts). */
+export type ResolvedWindowKind = DspWindowKind;
+/** A window choice: one of them, or Auto (the analysis picks one). */
+export type WindowKind = 'auto' | ResolvedWindowKind;
 
 export interface WindowMetrics {
   kind: ResolvedWindowKind;
@@ -37,43 +23,9 @@ export interface WindowMetrics {
   /** Time-domain window shape: sample index n (0..N-1) and the exact w[n], at most 1024 evenly spaced samples. */
   shapeX: number[];
   shapeY: number[];
-  /** Frequency response in dB over -16..+16 bins for the Window plot. */
-  freqBins: number[];
-  freqDb: number[];
 }
 
 export type EstimatorKind = 'dft' | 'welch' | 'czt';
-
-/**
- * Harris's (1978) figures for a window at the length used (N, or the Welch segment length L). Coherent gain, rms and
- * ENBW come from the real window; the frequency figures from it when the length is at most 4 096, else from a
- * 4 096-point window of the same kind and parameters (protoN). Widths in DFT bins of that length; NaN when not found.
- */
-export interface WindowFacts {
-  n: number;
-  protoN: number;
-  /** Mean of w: the share of a tone's amplitude kept (S1 / N). */
-  coherentGain: number;
-  coherentGainDb: number;
-  /** Root mean square of w, sqrt(S2 / N). */
-  rmsGain: number;
-  enbwBins: number;
-  /** Full width at -3.0 dB and -6.0 dB of the main lobe. */
-  bw3dBBins: number;
-  bw6dBBins: number;
-  /** Loss of a tone halfway between two bins, -20 log10 |W(0.5)| / |W(0)| (dB, positive). */
-  scallopLossDb: number;
-  /** 10 log10 ENBW + scalloping loss (dB). */
-  worstCaseLossDb: number;
-  highestSidelobeDb: number;
-  /** Where the highest sidelobe peaks (bins from the centre). */
-  highestSidelobeBins: number;
-  /** Main-lobe half width: distance to the first null (bins). */
-  firstNullBins: number;
-  /** Overlap correlation (Harris eq. 19) at 50 % and 75 % overlap, as fractions 0..1. */
-  overlap50: number;
-  overlap75: number;
-}
 
 /** Where the fundamental's DFT bins fall on the window's response. */
 export interface WindowToneView {
@@ -156,10 +108,19 @@ export type SignalKind = 'single' | 'diff' | 'cm';
 export type SignalUnit = 'V' | 'A' | 'code' | 'none';
 
 export type YAxisUnit = 'dBFS' | 'dBV' | 'dBm' | 'asd' | 'nsd';
+/** D6: dBFS, dBV and dBm on the amplitude scale (a tone's peak bin reads its level) or the noise scale (power per bin,
+ * ENBW corrected); ASD and NSD are always the noise scale. */
+export type SpectrumScale = 'tone' | 'noise';
 
 export type PlotTabId = 'spectrum' | 'time' | 'harmonics' | 'window' | 'intnoise';
 
-export type PlotThemeId = 'mpl-default' | 'mpl-grid' | 'mpl-dark';
+/** The matplotlib looks the plot and its exports may take (the plotter's mpl-default, mpl-grid and dark-scope themes,
+ * lib/fft/plot/figureParts.ts `plotStyle`; U2a-3b). */
+export type FigureStyleId = 'mpl-default' | 'mpl-grid' | 'mpl-dark';
+
+/** The plot style chosen on the toolbar (U2a-3a): 'auto' follows the site theme on the page and draws the exports in
+ * MPL Grid; a look draws the page and the exports in the plotter's matching theme (lib/fft/plot/figureParts.ts `plotStyle`). */
+export type PlotThemeId = 'auto' | FigureStyleId;
 
 export interface ColumnInfo {
   index: number;
@@ -175,7 +136,8 @@ export interface ColumnInfo {
 export interface ParsedDataset {
   id: string;
   name: string;
-  format: 'csv' | 'npy' | 'wav' | 'spice-raw' | 'preset' | 'scope';
+  /** The reader's format (A3: every file is read by lib/waveforms); 'preset' for the built-in signals. */
+  format: WaveformFormat;
   rows: number;
   columns: ColumnInfo[];
   data: Float64Array[];
@@ -191,6 +153,17 @@ export interface ParsedDataset {
   defaultTwoTone?: boolean;
   delimiter?: string;
   notes?: string;
+  /** A3: what the opener left out or found while reading, as word keys (`fft.data.note.<key>`) with their values. */
+  readNotes?: ReadNote[];
+  /** X2a: the file's size in bytes and its fingerprint (lib/fft/data/fingerprint.ts), set by the worker's read. */
+  bytes?: number;
+  fp?: string;
+}
+
+/** A3: one note of a read (lib/fft/data/open.ts), shown under the file list. */
+export interface ReadNote {
+  key: 'firstRun' | 'digital' | 'columns' | 'cells' | 'frequency' | 'skipped';
+  params: Record<string, string | number>;
 }
 
 export interface SignalDef {
@@ -221,6 +194,10 @@ export interface ResampleReport {
   errorBoundDbBelowSig: number;
   originalSamples: number;
   resampledSamples: number;
+  /** A3 (E26): the samples the record's span asks for; more than `resampledSamples` when the byte budget cut it (C14). */
+  wantedSamples?: number;
+  /** A3 (D14): the anti-alias low-pass applied before a grid coarser than the median sample step (C15), else null. */
+  antiAlias?: { factor: number; taps: number; passHz: number; stopHz: number; attenDb: number } | null;
 }
 
 export interface Conventions {
@@ -278,8 +255,108 @@ export interface ToneInfo {
   freqErrBins: number;
 }
 
+/** The IEEE 1057 4-parameter sine fit of the record (D10), x ≈ A·cos(2π f0 t + φ) + offset. */
+export interface SineFitInfo {
+  freqHz: number;
+  /** Cycles in the fitted samples. */
+  cycles: number;
+  amplitude: number;
+  offset: number;
+  /** Phase at the first fitted sample (rad), of A·cos(2π f0 t + φ). */
+  phaseRad: number;
+  /** SINAD from the residual's mean square (dB). */
+  sinadDb: number;
+  iterations: number;
+  converged: boolean;
+  /** Samples fitted: the analysed record, or its first 2^20 samples in Welch mode. */
+  samples: number;
+}
+
+/** Why the window is the one used: typed, or chosen by Auto (D8). */
+export interface WindowReason {
+  id: 'fixed' | 'auto-coherent' | 'auto-kaiser';
+  /** auto-coherent: the rectangular window's leakage (dBc, total) and how far it is under the noise (dB). */
+  leakageDbc?: number;
+  marginDb?: number;
+  /** auto-kaiser: the window's highest sidelobe (dB, negative), 10 dB under the noise floor. */
+  sidelobeDb?: number;
+}
+
+/** The conditions a result was measured under (shown with the numbers and written into exports). */
+export interface AnalysisConditions {
+  estimator: EstimatorKind;
+  /** Transform length: the record (DFT, CZT) or a Welch segment. */
+  transformN: number;
+  recordN: number;
+  segments: number;
+  overlap: number;
+  window: ResolvedWindowKind;
+  kaiserBeta: number | null;
+  windowReason: WindowReason;
+  enbwBins: number;
+  /** Degrees of freedom of a bin: 2 for one DFT, 2·K_eff for Welch. */
+  dof: number;
+  bandHz: [number, number];
+  /** Harmonics H2…H counted; MATLAB's thd and snr count 6 including the fundamental. */
+  harmonics: number;
+  noiseFill: boolean;
+  floor: {
+    /** Noise floor per bin (unit², median of the unclaimed bins ÷ c(ν)). */
+    perBin: number;
+    /** Fewer unclaimed bins than 64·ENBW: the floor's ±1 dB is not met. */
+    fewBins: boolean;
+    /** Spur threshold over the local floor (D11) and its false-alarm probability per record. */
+    spurFactor: number;
+    falseAlarm: number;
+  };
+  tone: {
+    estimator: 'sine-fit-4' | 'fit-tone-bin' | 'integer-bin';
+    /** D7: coherent by the rectangular window's leakage under 1 % of the noise, by the offset within 3σ, or not. */
+    coherentBy: 'leakage' | 'offset' | null;
+    /** Offset from the nearest bin (bins), its standard deviation, and the rectangular window's leakage (dBc). */
+    deltaBins: number;
+    sigmaDeltaBins: number;
+    leakageDbc: number;
+    fitConverged: boolean | null;
+    fitIterations: number;
+    fitSamples: number;
+    /** The typed f0 picked only the starting bin (E12). */
+    hintStart: boolean;
+  };
+}
+
+/** The leakage a window leaves in the noise bins and the SNR limit it sets (notes-A2a §4). */
+export interface LeakageLimit {
+  /** Leakage power in the unclaimed bins (unit²). */
+  power: number;
+  /** The SNR the window can show at most (dB): 10·log10(P_s·M_U/(L_u·M)). */
+  limitDb: number;
+  fires: boolean;
+}
+
+/** Noise accounting (D9) and SFDR details. */
+export interface NoiseAccount {
+  floorPerBin: number;
+  fillDensity: number;
+  noisePower: number;
+  bandBins: number;
+  unclaimedBins: number;
+  claimedBins: number;
+  thdIncludesNoise: boolean;
+  /** SNR over 250 dB: "> 250 dB (no noise in the record)". */
+  snrCapped: boolean;
+  /** No component above the noise: SFDR is a lower bound from the largest unclaimed bin. */
+  sfdrBound: boolean;
+  sfdrPeakBinDbc: number;
+}
+
 export interface HarmonicInfo {
   order: number;
+  /** Two tones (D45): the product m·f1 + n·f2 (f1 the lower tone; m or n negative for a difference), its name
+   * ("2f1 − f2"); dBc then to the weaker tone. Absent on one tone. */
+  m?: number;
+  n?: number;
+  label?: string;
   idealFreqHz: number;
   foldedFreqHz: number;
   nyquistZone: number;
@@ -287,7 +364,15 @@ export interface HarmonicInfo {
   power: number;
   dbc: number;
   dbfs: number | null;
+  /** "the fundamental", "DC", "H2", "tone 2", "at DC" or "at Nyquist" when it is left out of THD (E15). */
   overlappedWith: string | null;
+  /** Summed into THD and SINAD. */
+  counted: boolean;
+  /** Its region power is under the noise: shown as "≤ X dBc", still summed (THD then includes noise). */
+  underNoise: boolean;
+  leftOut: 'overlap' | 'dc' | 'nyquist' | 'band' | null;
+  /** Its bins (D8). */
+  bins: [number, number];
 }
 
 export interface SpurInfo {
@@ -299,6 +384,9 @@ export interface SpurInfo {
   isHarmonic: boolean;
   harmonicOrder: number | null;
   label: string;
+  /** Its bins (D8) and its peak bin's level (dBc against the tone's peak bin). */
+  bins: [number, number];
+  peakBinDbc: number;
 }
 
 export interface InterleaveSpur {
@@ -342,14 +430,64 @@ export interface MetricValue {
   description: string;
   referenceKey?: string;
   secondary?: string;
+  /**
+   * U6a-1 (P41): the page's words for what `label`, `formatted`, `unit` and `secondary` say in English (those stay as
+   * they are for the exports): keys `fft.m.*` of lib/ui/i18n/fftResults.ts with their numbers already formatted. A
+   * part left out reads the same in every language (symbols, units, numbers).
+   */
+  words?: MetricWords;
+}
+
+/** A words key with its parameters (U6a-1). */
+export interface MetricPhrase {
+  key: string;
+  params?: Record<string, string>;
+}
+
+/** A metric's words for the page (U6a-1); the `sub` parts are joined with " · " as `secondary`'s are. */
+export interface MetricWords {
+  label?: MetricPhrase;
+  formatted?: MetricPhrase;
+  unit?: MetricPhrase;
+  sub?: MetricPhrase[];
 }
 
 export type CheckLevel = 'info' | 'warn' | 'error';
+
+/** The setting that fixes what a check found, for the page to offer as a button. */
+export type CheckAction =
+  | 'window-auto'
+  | 'coherent-setup'
+  | 'harmonics-count'
+  | 'full-scale'
+  | 'two-tone'
+  | 'resample'
+  | 'record-clean';
 
 export interface CheckResult {
   id: string;
   level: CheckLevel;
   params: Record<string, number | string>;
+  /** A stable name (C10: 'leakage-limited'). */
+  name?: string;
+  action?: CheckAction;
+  /** The sentence's key when it is not `fft.checks.<id>` (U7g: C1 on a Welch estimate, `fft.checks.C1seg`). */
+  words?: string;
+}
+
+/** The zoom FFT's points in every Y unit (the DFT's normalisation, E8) and the range it used. */
+export interface CztView {
+  freqs: Float64Array;
+  dbfs: Float64Array;
+  dbv: Float64Array;
+  dbm: Float64Array;
+  asd: Float64Array;
+  nsdDbfsHz: Float64Array;
+  f1: number;
+  f2: number;
+  points: number;
+  /** The typed range reached past fs/2 and was cut there (check C13). */
+  cut: boolean;
 }
 
 export interface SpectrumView {
@@ -364,10 +502,22 @@ export interface SpectrumView {
   df: number;
   nyquist: number;
   pfs: number | null;
+  /** The window's ENBW (bins) and 10·log10 of it: dbfs, dbv and dbm (amplitude scale) are that much above P[k]. */
+  enbwBins: number;
+  toneDb: number;
+  /** Noise scale, per bin (unit²): the ideal quantiser and mean floors. */
   idealFloorDbfs: number | null;
   meanNoiseBinDbfs: number | null;
   meanNoiseBinDbv: number;
   logMeanBiasDb: number;
+  /**
+   * P1a (D13, E33): the bins counted as noise, the dBm reference (Ω) and the input gain squared. `power`, this mask and
+   * the scalars are what a result carries; freqs, every unit and the cumulative noise are made from them when read
+   * (lib/fft/dsp/spectrum.ts `spectrumFromWire`).
+   */
+  noiseMask: Uint8Array;
+  rRef: number;
+  gainSq: number;
 }
 
 export interface SignalStats {
@@ -418,10 +568,12 @@ export interface AnalysisResult {
   };
   /** The window in use: figures, exact response, tone-bin offsets and time overlays (FW1). */
   windowView?: WindowView;
+  /** What the numbers were measured under (D7–D11). */
+  conditions: AnalysisConditions;
+  sineFit: SineFitInfo | null;
+  leakage: LeakageLimit;
+  noise: NoiseAccount;
   /** Zoom FFT / CZT spectrum when estimator === 'czt'. */
-  cztView?: {
-    freqs: Float64Array;
-    db: Float64Array;
-  };
+  cztView?: CztView;
   computeMs: number;
 }

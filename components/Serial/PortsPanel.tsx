@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SourceMirror } from '../../lib/serial/mirror';
 import type { TFunc } from '../../lib/ui/i18n';
+import { deviceShort } from '../../lib/serial/simPorts';
 import s from '../../styles/Serial.module.css';
 import pp from '../../styles/SerialPorts.module.css';
-import { IconClose, IconPanel, IconPlug } from './icons';
+import { IconClose, IconPanelSide, IconPlug } from './icons';
 import { LIT_MS, onLightTick } from './lightTimer';
 import { FoldHead, PortsLights } from './SectionFold';
 import type { SourceEntry } from './types';
@@ -120,7 +121,7 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
     return (
       <div className={s.rail}>
         <button type="button" className={s.railBtn} onClick={onOpen} aria-label={t('serial.shell.showLeft')} title={t('serial.shell.showLeft')} aria-controls="serial-left-pane" aria-expanded={false}>
-          <IconPanel />
+          <IconPanelSide x={6} />
         </button>
       </div>
     );
@@ -168,12 +169,14 @@ export default function PortsPanel({ t, open, sources, states, active, mirrors, 
             const ctl = src.kind !== 'file' && (kind === 'open' || held);
             const c = mirrors[src.id]?.counters;
             const bits = sig[src.id] ?? (c ? (c.dtr ? 1 : 0) | (c.rts ? 2 : 0) : 3);
+            // W2 (R37, D662): a simulated port's name (SCOM1) with the device's own name beside it
+            const dev = src.kind === 'device' && src.device ? t(`serial.dev.${src.device}`) : '';
             return (
               <li key={src.id} className={pp.row} data-id={src.id} data-active={src.id === active ? '' : undefined} data-state={kind} data-paused={held ? '' : undefined}>
                 <button type="button" className={pp.main} onClick={() => onActivate(src.id)} aria-current={src.id === active ? 'true' : undefined} data-testid="serial-port-row" data-id={src.id}>
                   <span className={`${s.stateDot} ${pp.pausedDot}`} data-state={held && kind === 'open' ? 'paused' : kind} aria-hidden="true" />
-                  <span className={pp.name} title={src.name}>
-                    <span className={pp.nameText}>{src.name}</span>
+                  <span className={pp.name} title={dev ? t('serial.port.simTitle', { name: src.name, device: dev }) : src.name}>
+                    <span className={pp.nameText} data-testid="serial-port-name">{src.name}{dev && <span className={pp.devName}> · {deviceShort(t, src.device!)}</span>}</span>
                     {src.kind === 'device' && <span className={pp.tag}>{t('serial.start.simulated')}</span>}
                   </span>
                   <span className={pp.line} data-testid="serial-port-state">

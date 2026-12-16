@@ -132,6 +132,8 @@ export interface PyText extends SeriesBase {
   va: 'top' | 'center' | 'bottom';
   size: number;
   bold?: boolean;
+  /** E4c: shorter forms, in order, for when `text` fits its panel on neither side of its point (fitText.ts' fitSide). */
+  alt?: readonly string[];
 }
 
 /** P6b-1: shaded y ranges across the panel (`y0[i]`…`y1[i]`). */
@@ -220,9 +222,27 @@ export interface PyNote {
 
 /** The legend: matplotlib's `loc` (`best`: the emptiest place, as the chart's own legend picks a corner). */
 export interface PyLegend {
-  loc: 'best' | 'upper right' | 'upper left' | 'lower left' | 'lower right' | 'upper center' | 'lower center' | 'center left' | 'center right' | 'center';
+  /** E3: `outside right` (right of the panels, at their top) and `below` (under them) are the figure's legend. */
+  loc: 'best' | 'upper right' | 'upper left' | 'lower left' | 'lower right' | 'upper center' | 'lower center' | 'center left' | 'center right' | 'center' | 'outside right' | 'below';
   /** The panel it is drawn in. */
   panel: string;
+  /** E3: columns (absent: 1) and its box (absent: drawn). */
+  ncols?: number;
+  frameon?: boolean;
+  /** E3: a place the visitor chose (a corner, a dragged place): kept even where it covers data. */
+  keep?: boolean;
+}
+
+/** E3 (D86): the Export tab's look over the chart's own (frame.ts' `FrameInput` fields; absent: as before). */
+export interface PyFigureLook {
+  title?: string;
+  grid?: 'none' | 'major' | 'minor';
+  frame?: 'box' | 'axes' | 'none';
+  ticks?: 'in' | 'out';
+  labelScale?: number;
+  titleScale?: number;
+  /** The minor grid's colour (the theme's). */
+  gridMinor: string;
 }
 
 /** The frame's colours (the chart theme's). */
@@ -253,4 +273,6 @@ export interface PyFigure {
    * A row's height is the largest share of its panels; columns are equal.
    */
   grid?: { rows: number; cols: number; cells: ReadonlyArray<{ panel: string; row: number; col: number; colSpan?: number }> };
+  /** E3: the look (`withLook` in common.ts); absent: the chart's own. */
+  look?: PyFigureLook;
 }

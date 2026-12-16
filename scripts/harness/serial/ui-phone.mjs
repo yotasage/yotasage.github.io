@@ -154,7 +154,8 @@ export async function runPhone(browser, base, bundle) {
     const s2 = await sheetOf(page);
     const edFit = await page.evaluate(() => { const e = document.querySelector('[data-testid=serial-logger-editor]'); return { over: e.scrollWidth - e.clientWidth, right: Math.round(e.getBoundingClientRect().right) }; });
     const ready = await waitFor(page, () => page.isEnabled('[data-testid=serial-le-start]'), 8000);
-    const pattern = await page.inputValue('[data-testid=serial-le-pattern]').catch(() => '');
+    // V2a (D563): the value is picked (a capture of steps in the list)
+    const pattern = await page.getAttribute('[data-testid=serial-le-value]:checked', 'data-value').catch(() => '') ?? '';
     await shot(page, 'phone-390-editor-light');
     record(G, '"Log this value" by the long press\'s menu opens the logger editor in the Inspector\'s sheet, within the width',
       !!ed && s2.sheet === 'right' && edFit.over <= 1 && edFit.right <= 390 && !!ready && /temp/.test(pattern) && !!menuBox && menuBox.x >= 0 && menuBox.x + menuBox.width <= 390,
@@ -260,7 +261,11 @@ export async function runPhone(browser, base, bundle) {
     for (const th of ['light', 'dark', 'hc']) {
       await page.click(`[data-testid=serial-theme-${th}]`);
       await page.click('[data-testid=serial-type]').catch(() => undefined);
+      // V3a: the selection's bar (Log this value, Capture this value) of the theme before goes first, so it covers no value
+      await page.evaluate(() => window.__serial.view?.clearSelection?.());
+      await waitFor(page, () => page.$eval('[data-testid=serial-pick-bar]', (b) => b.hidden).catch(() => true), 1500);
       const at2 = await valueAt(page);
+      if (at2) await page.evaluate(([x, y]) => (window.__v3aHit = document.elementFromPoint(x, y)?.closest('[data-testid]')?.dataset.testid ?? null), [at2.x, at2.y]);
       if (at2) await page.mouse.dblclick(at2.x, at2.y);
       await page.evaluate(() => { const s = document.querySelector('[data-testid=serial-scroller]'); s.scrollTop = 0; s.dispatchEvent(new Event('scroll')); });
       await waitFor(page, () => page.isVisible('[data-testid=serial-pill]'), 3000);
@@ -270,14 +275,14 @@ export async function runPhone(browser, base, bundle) {
       // text in the accent's own colour on the soft accent or the panel: the pressed \n and Echo, the toolbar's pressed
       // buttons, the prompt and the start screen's way back
       const soft = await worstContrast(page, '[data-testid=serial-send] [aria-pressed=true]:not([data-testid=serial-type]), [data-testid=serial-toolbar] [aria-pressed=true]');
-      cs.push({ th, worst: wc.worst, at: wc.at, seen, soft });
+      cs.push({ th, worst: wc.worst, at: wc.at, seen, soft, hit: await page.evaluate(() => window.__v3aHit) });
       if (th === 'hc') await shot(page, 'phone-390-accent-hc');
       await page.click('[data-testid=serial-type]').catch(() => undefined);
       await page.keyboard.press('Escape');
       await page.evaluate(() => window.__serial.view?.follow?.());
     }
     record(G, 'text on the accent (Send, typing on, Log this value, the new-lines pill) ≥ 4.5 in Light, Dark and High Contrast', cs.every((c) => c.worst >= 4.5 && c.seen.length >= 3),
-      cs.map((c) => `${c.th} ${f1(c.worst)} ("${c.at}"; ${c.seen.join(',')})`).join('; '));
+      cs.map((c) => `${c.th} ${f1(c.worst)} ("${c.at}"; ${c.seen.join(',')}; at ${c.hit})`).join('; '));
     record(G, 'pressed toggles of the send bar and the toolbar (text on the soft accent) ≥ 4.5 in Light, Dark and High Contrast', cs.every((c) => c.soft.worst >= 4.5 && Number.isFinite(c.soft.worst)),
       cs.map((c) => `${c.th} ${f1(c.soft.worst)} ("${c.soft.at}")`).join('; '));
 

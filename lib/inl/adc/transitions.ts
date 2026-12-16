@@ -14,6 +14,8 @@
 import { adcGain } from './gain';
 import type { AdcExtreme, AdcLine, AdcTransitions } from './types';
 
+export { AdcError } from './error';
+
 export type LevelCov =
   | { kind: 'cumulative'; F: Float64Array; g: Float64Array; c: number }
   | { kind: 'independent'; u: Float64Array };
@@ -183,12 +185,4 @@ export function transitionsResult(t: Float64Array, cov: LevelCov, bits: number, 
   const tU = new Float64Array(m).fill(NaN);
   for (let k = 1; k < m; k++) if (t[k] === t[k]) tU[k] = Math.sqrt(Math.max(0, covEntry(cov, k, k)));
   return { bits, codeMin, m, unit, t, tU, terminal, bestFit, missing, nonMonotonic, notFound, gain: adcGain(m, codeMin, stepped, notFound, terminal, bestFit) };
-}
-
-/** An ADC test the data cannot give (no inner codes, a sine in one code, no paired readings); the core makes it a `no-data` error. */
-export class AdcError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'AdcError';
-  }
 }

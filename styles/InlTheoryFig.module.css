@@ -1,0 +1,322 @@
+/* T2 (phase 9, D67, D68): the INL & DNL analyser's theory figures (components/Inl/theoryFig/Kit.tsx). Each panel an
+   inline SVG of view box 340 × 220 at width 100%, at most 400 px, on --pl-canvas like the analyser's charts; a
+   figure's panels in a wrapping row above one caption. Structure colours are --pl-* tokens; each mark's colour comes
+   in as --k on the element (a data colour --fig-c<n> set on the figure from DEFAULT_PALETTES[theme], or a tone token).
+   Only --pl-* tokens (scripts/harness/plotter/check-tokens.mjs checks Inl*). */
+
+.fig {
+  margin: var(--pl-space-4) 0 var(--pl-space-4);
+  padding: 0;
+  scroll-margin-top: var(--pl-space-3);
+  border-radius: var(--pl-radius-s);
+}
+
+.fig:focus {
+  outline: none;
+}
+
+.fig:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 4px;
+}
+
+.panels {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--pl-space-3);
+}
+
+.panel {
+  flex: 1 1 300px;
+  min-width: 0;
+  max-width: 400px;
+  margin: 0;
+}
+
+.panelTitle {
+  margin: 0 0 var(--pl-space-1);
+  color: var(--pl-ink-2);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--pl-canvas);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius-s);
+  font-family: var(--pl-font);
+}
+
+.cap {
+  max-width: 680px;
+  margin: var(--pl-space-2) auto 0;
+  color: var(--pl-ink-2);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.no {
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
+/* ---- Axes ---- */
+
+.frame {
+  fill: none;
+  stroke: var(--pl-line-strong);
+  stroke-width: 0.75;
+}
+
+.grid {
+  fill: none;
+  stroke: var(--pl-canvas-grid);
+  stroke-width: 0.75;
+}
+
+.tickMark {
+  stroke: var(--pl-line-strong);
+  stroke-width: 0.75;
+}
+
+.tick {
+  fill: var(--pl-ink-2);
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.axisLabel {
+  fill: var(--pl-ink-2);
+}
+
+/* ---- Marks by role (lib/inl/theory/frame.ts Role) ---- */
+
+.line,
+.dash,
+.dotted,
+.ring,
+.cross,
+.errbar,
+.arrow,
+.brace {
+  fill: none;
+  stroke: var(--k);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.line {
+  stroke-width: 1.75;
+}
+
+.dash {
+  stroke-width: 1.5;
+  stroke-dasharray: 5 3;
+  stroke-linecap: butt;
+}
+
+.dotted {
+  stroke-width: 1.5;
+  stroke-dasharray: 0.5 3;
+}
+
+.ring {
+  stroke-width: 1.25;
+}
+
+.cross {
+  stroke-width: 1.5;
+}
+
+.errbar {
+  stroke-width: 1;
+}
+
+.arrow,
+.brace {
+  stroke-width: 1.25;
+}
+
+.dot {
+  fill: var(--k);
+  stroke: var(--pl-canvas);
+  stroke-width: 1;
+}
+
+.hollow {
+  fill: var(--pl-canvas);
+  stroke: var(--k);
+  stroke-width: 1.5;
+}
+
+.fill,
+.head {
+  fill: var(--k);
+  stroke: none;
+}
+
+.band {
+  fill: var(--k);
+  fill-opacity: 0.18;
+  stroke: none;
+}
+
+.guide {
+  fill: none;
+  stroke: var(--pl-ink-3);
+  stroke-width: 0.75;
+  stroke-dasharray: 4 3;
+}
+
+.zero {
+  fill: none;
+  stroke: var(--pl-ink-2);
+  stroke-width: 1;
+}
+
+.leader {
+  fill: none;
+  stroke: var(--pl-ink-3);
+  stroke-width: 0.75;
+}
+
+/* Words drawn in a figure: always ink (or ink-2 when muted), so they read ≥ 4.5:1 in every theme. */
+.text,
+.num,
+.mono {
+  fill: var(--pl-ink);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--pl-mono);
+}
+
+.muted {
+  fill: var(--pl-ink-2);
+}
+
+/* ---- Interactive figures: the slider and its readouts, under the panels ---- */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pl-space-1) var(--pl-space-3);
+  max-width: 680px;
+  margin: var(--pl-space-2) auto 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pl-space-1) var(--pl-space-2);
+}
+
+.control input[type='range'] {
+  width: 220px;
+  max-width: 100%;
+  accent-color: var(--pl-accent);
+}
+
+.control input[type='range']:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+.value {
+  min-width: 6.5em;
+  font-family: var(--pl-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.readout {
+  flex-basis: 100%;
+  color: var(--pl-ink-2);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.good {
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
+.bad {
+  color: var(--pl-bad);
+  font-weight: 600;
+}
+
+/* T3: a slider move whose figure is still being computed (`ramp`): after 150 ms (CLAUDE.md "Every wait is shown") the
+   readout gives way to "Counting … samples"; a shorter wait shows nothing. Opacity only, so it runs while the thread
+   counts. */
+.readout:has(.wait) {
+  position: relative;
+}
+
+.wait {
+  position: absolute;
+  inset: 0;
+  color: var(--pl-ink);
+  opacity: 0;
+  animation: figWaitIn 1ms linear 150ms forwards;
+}
+
+.stale {
+  animation: figWaitOut 1ms linear 150ms forwards;
+}
+
+@keyframes figWaitIn {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes figWaitOut {
+  to {
+    opacity: 0;
+  }
+}
+
+
+/* T4: a figure's placeholder (LazyFig.tsx) while its chunk loads: the same boxes, with "Drawing figure …" over them
+   only after 150 ms (CLAUDE.md "Every wait is shown"; opacity only, so nothing moves), or at once when it failed. */
+.ghostPanels {
+  position: relative;
+}
+
+.ghostWait,
+.ghostFailed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--pl-space-3);
+  color: var(--pl-ink-2);
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.ghostWait {
+  opacity: 0;
+  animation: figWaitIn 1ms linear 150ms forwards;
+}
+
+.ghostFailed {
+  color: var(--pl-ink);
+}

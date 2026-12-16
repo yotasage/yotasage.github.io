@@ -7,15 +7,38 @@ import { formatDigitalValue } from '../../waveforms/vcd';
 import { visibleTransitions } from '../data/digital';
 import { XYReducer } from '../data/xy';
 import { type AxisDomain, decimateSeries, mapValueToPx } from '../layout';
-import { traceSeries, traceValues, traceXf } from '../traceData';
+import { SeriesBuffer, drawSeries } from '../data/draw';
+import { traceAxis, tracePyramid, traceSeries, traceValues, traceXf } from '../traceData';
 import { shownColor } from '../traceStyle';
 import type { HistogramData } from '../stats';
-import type { MarkerShape } from '../types';
+import type { MarkerShape, ResolvedTrace } from '../types';
 import { MONO_FONT, crisp } from '../render/ctx';
 import { type DLStroke, type DisplayItem, PointList, dashOf } from './list';
 import { spectrogramItems } from './displaySpec';
 import { drawnAsRuns, sweepHoverPath, sweepScaleItems, sweepSeriesItems } from './displaySweep';
 import { type SceneFigure, type SceneFont, type SceneLegend, type SceneSeries, type SceneSubplot, fontCss } from './figure';
+
+const LOG_BUFFERS = new WeakMap<object, SeriesBuffer[]>();
+
+/**
+ * `traceSeries` over the X domain `d` (U2a-1 of the FFT plan): on a log X axis the columns are equal in log10 X
+ * (`DrawWindow.logX`), so every decade gets its share of the pixels and peaks are kept as on a linear axis; on a
+ * linear axis it is `traceSeries` itself. The points are views into a buffer kept per (trace, slot), overwritten by
+ * the next call with the same slot.
+ */
+export function axisSeries(
+  tr: ResolvedTrace,
+  d: AxisDomain,
+  columns: number,
+  slot = 0
+): { xs: Float64Array; ys: Float64Array; mode: 'raw' | 'columns' } {
+  if (!d.log) return traceSeries(tr, d.min, d.max, columns, slot);
+  let bufs = LOG_BUFFERS.get(tr);
+  if (!bufs) LOG_BUFFERS.set(tr, (bufs = []));
+  const buf = bufs[slot] ?? (bufs[slot] = new SeriesBuffer());
+  const mode = drawSeries(tracePyramid(tr), traceValues(tr), traceAxis(tr), traceXf(tr), { xMin: d.min, xMax: d.max, columns: Math.max(1, Math.round(columns)), logX: true }, buf);
+  return { xs: buf.xs.subarray(0, buf.length), ys: buf.ys.subarray(0, buf.length), mode };
+}
 
 /** Shared by every X-Y lane (its visited map is reused). */
 const XY_REDUCER = new XYReducer();
@@ -76,20 +99,77 @@ function spanItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void 
   }
 }
 
+/**
+ * BL317: how far down (+) or up (−) a label box [x0, x1] × [y, y + h] moves to keep clear of the boxes in `taken` (flat
+ * [x0, x1, y0, y1] each; the box is added where it ends): 0 when it overlaps none, else h + 2 at a time away from the
+ * nearer of the edges `lo` and `hi` to the first free place between them (0 when none is free). The reference-line
+ * labels of a lane, the FFT's legend band and callouts use it, so labels that do not overlap stay where they were.
+ */
+export function stackLabel(taken: number[], x0: number, x1: number, y: number, h: number, lo: number, hi: number): number {
+  const free = (t: number): boolean => {
+    for (let i = 0; i < taken.length; i += 4) if (x0 < taken[i + 1] && taken[i] < x1 && t < taken[i + 3] && taken[i + 2] < t + h) return false;
+    return true;
+  };
+  let d = 0;
+  if (!free(y)) {
+    const step = (y - lo <= hi - y - h ? 1 : -1) * (h + 2);
+    for (d = step; y + d >= lo && y + d + h <= hi && !free(y + d); d += step);
+    if (y + d < lo || y + d + h > hi) d = 0;
+  }
+  taken.push(x0, x1, y + d, y + d + h);
+  return d;
+}
+
+const REF_FONT_SIZE = 10.5;
+
+/**
+ * U7f (BL322): each reference line's label width and its `stackLabel` shift (figure units, + down) in `s`, in the
+ * order of `s.refLines` (0 for a line with no label). The display list and the TikZ and matplotlib writers all place
+ * their labels by it, so the code exports stack the labels as the picture does.
+ */
+export function refLabelPlaces(fig: SceneFigure, s: SceneSubplot): { tw: number; shift: number }[] {
+  const css = fontCss({ weight: '600', size: REF_FONT_SIZE, family: fig.theme.fontFamily });
+  const takenH: number[] = [];
+  const takenV: number[] = [];
+  const out: { tw: number; shift: number }[] = [];
+  for (const ref of s.refLines) {
+    if (!ref.label) {
+      out.push({ tw: 0, shift: 0 });
+      continue;
+    }
+    const tw = fig.measure(ref.label, css);
+    let shift: number;
+    if (ref.orientation === 'h') {
+      const dom = ref.yAxis === 'right' && s.yRight ? s.yRight.domain : s.yLeft!.domain;
+      const py = crisp(mapValueToPx(ref.value, dom, s.y, s.height, true));
+      const rx = s.x + s.width - tw - 12;
+      const ry0 = Math.max(s.y + 4, py - 18);
+      shift = stackLabel(takenH, rx, rx + tw + 8, ry0, 15, s.y + 4, s.y + s.height);
+    } else {
+      const lx = crisp(mapValueToPx(ref.value, fig.x.domain, s.x, s.width)) + 6;
+      shift = stackLabel(takenV, lx - 3, lx + tw + 5, s.y + 10, 16, s.y + 4, s.y + s.height);
+    }
+    out.push({ tw, shift });
+  }
+  return out;
+}
+
 function refLineItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void {
   const theme = fig.theme;
-  const font: SceneFont = { weight: '600', size: 10.5, family: theme.fontFamily };
-  for (const ref of s.refLines) {
+  const font: SceneFont = { weight: '600', size: REF_FONT_SIZE, family: theme.fontFamily };
+  const places = s.refLines.some((r) => r.label) ? refLabelPlaces(fig, s) : null;
+  for (let i = 0; i < s.refLines.length; i++) {
+    const ref = s.refLines[i];
     const color = shownColor(theme, ref.color || theme.muted);
     const stroke: DLStroke = { color, width: 1.25, dash: [5, 4] };
-    const tw = ref.label ? fig.measure(ref.label, fontCss(font)) : 0;
     if (ref.orientation === 'h') {
       const dom = ref.yAxis === 'right' && s.yRight ? s.yRight.domain : s.yLeft!.domain;
       const py = crisp(mapValueToPx(ref.value, dom, s.y, s.height, true));
       out.push({ k: 'path', xy: Float64Array.of(s.x, py, s.x + s.width, py), stroke });
       if (ref.label) {
+        const { tw, shift } = places![i];
         const rx = s.x + s.width - tw - 12;
-        const ry = Math.max(s.y + 4, py - 18);
+        const ry = Math.max(s.y + 4, py - 18) + shift;
         out.push({ k: 'rrect', x: rx, y: ry, w: tw + 8, h: 15, r: 3, fill: theme.legendBg });
         out.push({ k: 'text', text: ref.label, x: rx + 4, y: ry + 7.5, font, color, align: 'left', baseline: 'middle' });
       }
@@ -97,8 +177,9 @@ function refLineItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): vo
       const px = crisp(mapValueToPx(ref.value, fig.x.domain, s.x, s.width));
       out.push({ k: 'path', xy: Float64Array.of(px, s.y, px, s.y + s.height), stroke });
       if (ref.label) {
+        const { tw, shift } = places![i];
         const lx = px + 6;
-        const ly = s.y + 12;
+        const ly = s.y + 12 + shift;
         out.push({ k: 'rrect', x: lx - 3, y: ly - 2, w: tw + 8, h: 16, r: 3, fill: theme.legendBg });
         out.push({ k: 'text', text: ref.label, x: lx + 1, y: ly + 1, font, color, align: 'left', baseline: 'top' });
       }
@@ -309,8 +390,8 @@ function fillItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): void 
   const maxBuckets = Math.max(180, Math.round(s.width * 0.7));
   for (const f of s.fills) {
     const yd = yDomOf(s, f.series);
-    const a = traceSeries(f.series.trace, xd.min, xd.max, maxBuckets, 1);
-    const b = traceSeries(f.peer, xd.min, xd.max, maxBuckets, 2);
+    const a = axisSeries(f.series.trace, xd, maxBuckets, 1);
+    const b = axisSeries(f.peer, xd, maxBuckets, 2);
     if (a.xs.length < 2 || b.xs.length < 2) continue;
     const xy = new Float64Array((a.xs.length + b.xs.length) * 2);
     let o = 0;
@@ -355,7 +436,7 @@ function seriesItems(fig: SceneFigure, s: SceneSubplot, out: DisplayItem[]): voi
     const yd = yDomOf(s, se);
     // N2b: a family of runs, each run its own line (displaySweep.ts).
     if (drawnAsRuns(se) && mode !== 'bar' && mode !== 'stem') return sweepSeriesItems(fig, s, se, yd, out);
-    const { xs, ys } = traceSeries(se.trace, xd.min, xd.max, columns);
+    const { xs, ys } = axisSeries(se.trace, xd, columns);
     if (xs.length === 0) return;
     const st = se.style;
     const alpha = st.opacity;
@@ -622,7 +703,14 @@ function legendBoxItems(fig: SceneFigure, lg: SceneLegend, out: DisplayItem[]): 
     if (it.marker !== 'none' || lg.scatter) {
       out.push({ k: 'markers', shape: it.marker === 'none' ? 'circle' : it.marker, xy: Float64Array.of(x0 + 9, ry), size: 3, color: it.color });
     }
-    out.push({ k: 'text', text: it.label, x: x0 + 24, y: ry, font, color: theme.fg, align: 'left', baseline: 'middle', maxWidth: box.width - box.padX * 2 - 24 });
+    const maxWidth = box.width - box.padX * 2 - 24;
+    // E51 (FFT E1c-2): an entry wrapped by computeLegendBox draws a text item per line around its row's centre.
+    const lines = box.lines?.[idx];
+    if (!lines) out.push({ k: 'text', text: it.label, x: x0 + 24, y: ry, font, color: theme.fg, align: 'left', baseline: 'middle', maxWidth });
+    else {
+      const lh = box.lineH ?? box.rowH;
+      lines.forEach((text, k) => out.push({ k: 'text', text, x: x0 + 24, y: ry + (k - (lines.length - 1) / 2) * lh, font, color: theme.fg, align: 'left', baseline: 'middle', maxWidth }));
+    }
   });
 }
 
@@ -638,7 +726,7 @@ export function hoveredItems(fig: SceneFigure, out: DisplayItem[]): void {
       if (runs) out.push({ k: 'clip', x: s.x, y: s.y, w: s.width, h: s.height, items: [{ k: 'path', xy: runs.xy, starts: runs.starts, stroke: { color: se.style.color, width: se.style.lineWidth + 1.4 }, alpha: 0.42 }] });
       continue;
     }
-    const { xs, ys } = traceSeries(se.trace, xd.min, xd.max, s.width * fig.dpr, 3);
+    const { xs, ys } = axisSeries(se.trace, xd, s.width * fig.dpr, 3);
     if (xs.length < 2) continue;
     const xy = seriesPoints(xs, ys, xd, yDomOf(s, se), s, fig.mode === 'step');
     out.push({ k: 'clip', x: s.x, y: s.y, w: s.width, h: s.height, items: [{ k: 'path', xy, stroke: { color: se.style.color, width: se.style.lineWidth + 1.4 }, alpha: 0.42 }] });

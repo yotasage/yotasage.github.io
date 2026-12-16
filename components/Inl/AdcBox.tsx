@@ -19,8 +19,9 @@ import { adcChartData, adcCodeAt, adcLayout, adcList, type AdcChartKind } from '
 import { useI18n } from '../../lib/ui/i18n';
 import { signed } from './format';
 import { levelText, type AdcShown } from './adcView';
-import { adcChartWords, adcFigureBuild, adcFigureInput, adcFigureName } from './adcFigure';
-import { CHART_SIZE, figureTitle, setFigure } from './figureRegistry';
+import { adcFigureName } from './adcFigure';
+import { adcChartWords, adcInput } from './export/inputs/adc';
+import { setFigure } from './figureRegistry';
 import { isAdcTarget, onChartRequest } from './chartLink';
 import { chartTheme } from './overviewLanes';
 import type { InlPick } from './warnings';
@@ -76,13 +77,9 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
 
   const words = useMemo(() => adcChartWords(t, shown), [t, shown]);
 
-  // L11c: the chart shown as the figure slot `adc` (print look, no pick or hover), gone with the box.
-  useEffect(() => {
-    const look = { style: lg.style, names: lg.names, place: lg.place };
-    const build = adcFigureBuild(shown, kind, words, view, look);
-    const input = adcFigureInput(shown, kind, words, view, look);
-    setFigure('adc', build && input ? { name: adcFigureName(shown, kind), title: figureTitle(shown.name, t(`inl.adc.tab.${kind}`)), size: CHART_SIZE, build: (theme, sz) => build(theme, sz.width, sz.height), py: (theme, sz) => [{ family: 'adc', input: input(theme, sz.width, sz.height) }, { legend: lg.place }] } : null);
-  }, [shown, kind, words, view, lg.style, lg.names, lg.place, t]);
+  // L11c, E7a: the slot `adc` names the chart shown while it has one, gone with the box.
+  const has = !!adcInput(shown, kind, words, view, { style: lg.style, names: lg.names, place: lg.place }, data);
+  useEffect(() => setFigure('adc', has ? adcFigureName(shown, kind) : null), [has, shown, kind]);
   useEffect(() => () => setFigure('adc', null), []);
 
   const hv = hover?.code ?? null;
@@ -97,7 +94,10 @@ export default function AdcBox({ all, shown, pick, onPick, sweep }: {
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const th = chartTheme(el);
-    const c = adcList({ width: size.w, height: size.h, kind, data, theme: th, colour: shown.colour, words, pick: pickCode, hover: hv, view, style: lg.style, names: lg.names });
+    // E2a: the input the figure and the Export tab draw (export/inputs/adc.ts), with the pick and the hover.
+    const input = adcInput(shown, kind, words, view, { style: lg.style, names: lg.names }, data);
+    if (!input) return;
+    const c = adcList({ ...input(th, size.w, size.h), pick: pickCode, hover: hv });
     pv.drawn(c.panels, c.list.items);
     drawDisplayList(ctx, { ...c.list, items: [...c.list.items, ...lg.draw(c, c.list.items, th)] });
     const L = c.layout;

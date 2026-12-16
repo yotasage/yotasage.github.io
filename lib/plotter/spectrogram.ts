@@ -1,9 +1,9 @@
 /**
  * N7a: the spectrogram (short-time Fourier transform) of a trace over a range, as a raster the size of the view: the
  * record's samples in [lo, hi] are cut into segments of `segment` samples with `overlap`, each segment has its mean
- * removed (`detrend`), is windowed with the FFT tool's periodic windows (lib/fft/dsp/windows.ts) and transformed (a
- * power of two by an in-place radix 2 on kept tables, `fftPow2`; any other N by the FFT tool's Bluestein `fftReal`), so a
- * segment's spectrum is the FFT tool's DFT spectrum of the same samples.
+ * removed (`detrend`), is windowed with the shared periodic windows (lib/dsp/windows.ts) and transformed by the shared
+ * real FFT on a kept plan (lib/dsp/fft.ts `realFft`, any N), so a segment's spectrum is the FFT tool's DFT spectrum of
+ * the same samples.
  *
  * The raster is bounded by the view, never by the record: at most `cols` columns (one per segment when there are no more
  * segments than columns, else the segments are shared evenly among the columns and reduced per column by their largest
@@ -18,13 +18,12 @@
  * in unit²/Hz (P = 2|X|²/(fs·S2), the tone power divided by the window's ENBW in Hz). DC and Nyquist bins are not doubled.
  *
  * Everything is a resumable computation (worker/sliced.ts): a step is a scan of `sliceStep()` samples, a run of segments
- * of about `16 · sliceStep()` units of work (N·log2 N per FFT, six times that for Bluestein), or `sliceStep()` raster
+ * of about `16 · sliceStep()` units of work (N·log2 N per FFT, six times that for a length that is not 2^a 3^b 5^c), or `sliceStep()` raster
  * cells; `spectrogram` drains it in one call and gives the same numbers bit for bit.
  */
 
-import { fftReal } from '../fft/dsp/fft';
-import { DEFAULT_WINDOW_PARAMS, generateWindow } from '../fft/dsp/windows';
-import type { ResolvedWindowKind } from '../fft/types';
+import { isSmooth, realFft, realFftPlan } from '../dsp/fft';
+import { DEFAULT_WINDOW_PARAMS, generateWindow, type WindowKind as ResolvedWindowKind } from '../dsp/windows';
 import type { Samples, Times } from './measurements';
 import { SPEC_MAX_COLS, SPEC_MAX_OVERLAP, SPEC_MAX_ROWS, SPEC_MAX_SEGMENT, SPEC_MIN_SEGMENT, SPEC_PER_COLUMN, SPEC_WINDOWS } from './specConfig';
 import { drain, reportProgress, sliceStep, type Sl } from './worker/sliced';
@@ -211,73 +210,6 @@ export function rowBins(rows: number, fLo: number, fHi: number, log: boolean, df
   return { b0, b1 };
 }
 
-export interface FftPlan {
-  cos: Float64Array;
-  sin: Float64Array;
-  rev: Int32Array;
-}
-
-const plans = new Map<number, FftPlan>();
-
-/** Exact twiddles (no recurrence) and the bit-reversal permutation of a power-of-two size, kept per size. */
-export function fftPlan(n: number): FftPlan {
-  let p = plans.get(n);
-  if (p) return p;
-  const half = n >>> 1;
-  const cos = new Float64Array(half);
-  const sin = new Float64Array(half);
-  for (let k = 0; k < half; k++) {
-    cos[k] = Math.cos((2 * Math.PI * k) / n);
-    sin[k] = Math.sin((2 * Math.PI * k) / n);
-  }
-  const rev = new Int32Array(n);
-  const bits = Math.round(Math.log2(n));
-  for (let i = 0; i < n; i++) {
-    let r = 0;
-    for (let b = 0; b < bits; b++) r |= ((i >>> b) & 1) << (bits - 1 - b);
-    rev[i] = r;
-  }
-  p = { cos, sin, rev };
-  if (plans.size > 8) plans.clear();
-  plans.set(n, p);
-  return p;
-}
-
-/** Forward complex FFT in place (e^(−2πi·jk/n)), iterative radix 2. */
-export function fftPow2(re: Float64Array, im: Float64Array, p: FftPlan): void {
-  const n = re.length;
-  const { cos, sin, rev } = p;
-  for (let i = 0; i < n; i++) {
-    const j = rev[i];
-    if (i < j) {
-      const a = re[i];
-      re[i] = re[j];
-      re[j] = a;
-      const b = im[i];
-      im[i] = im[j];
-      im[j] = b;
-    }
-  }
-  for (let size = 2; size <= n; size <<= 1) {
-    const half = size >>> 1;
-    const stride = n / size;
-    for (let start = 0; start < n; start += size) {
-      for (let k = 0; k < half; k++) {
-        const wr = cos[k * stride];
-        const wi = -sin[k * stride];
-        const ev = start + k;
-        const od = ev + half;
-        const xr = wr * re[od] - wi * im[od];
-        const xi = wr * im[od] + wi * re[od];
-        re[od] = re[ev] - xr;
-        im[od] = im[ev] - xi;
-        re[ev] += xr;
-        im[ev] += xi;
-      }
-    }
-  }
-}
-
 /** Clean parameters (sizes and spans clamped). */
 export function specParams(p: Partial<SpectrogramParams>): SpectrogramParams {
   const d = SPECTROGRAM_DEFAULTS;
@@ -318,7 +250,7 @@ export function* spectrogramSl(x: Times, y: Samples, lo: number | undefined, hi:
   let sorted = true;
   const xf = isFloat(x) ? x : null;
   // Progress: the scan, the segments, the raster's two passes, by their measured costs.
-  const segUnits = (len: number): number => len * Math.log2(Math.max(2, len)) * ((len & (len - 1)) === 0 ? 1 : 6) + 3 * len;
+  const segUnits = (len: number): number => len * Math.log2(Math.max(2, len)) * (isSmooth(len) ? 1 : 6) + 3 * len;
   for (let s = i0; s <= i1; s += st) {
     const e = Math.min(i1 + 1, s + st);
     for (let i = s; i < e; i++) {
@@ -385,10 +317,9 @@ export function* spectrogramSl(x: Times, y: Samples, lo: number | undefined, hi:
   const acc = new Float64Array(cells);
   const cnt = new Uint32Array(C);
   const buf = new Float64Array(N);
-  // A power of two: an in-place transform on kept tables and buffers (no allocation per segment, so no collector pauses
-  // in a step); any other N: the FFT tool's Bluestein `fftReal`.
-  const plan = (N & (N - 1)) === 0 && N >= 2 ? fftPlan(N) : null;
-  const bim = plan ? new Float64Array(N) : null;
+  // One plan and one output kept for every segment.
+  const plan = realFftPlan(N);
+  const spec = { re: new Float64Array(nb), im: new Float64Array(nb) };
   const pw = new Float64Array(nb);
   const mean = p.reduce === 'mean';
   yield;
@@ -413,12 +344,7 @@ export function* spectrogramSl(x: Times, y: Samples, lo: number | undefined, hi:
       const v = y[base + i];
       buf[i] = Number.isFinite(v) ? (v - mu) * w[i] : 0;
     }
-    let re: Float64Array = buf;
-    let im: Float64Array = bim as Float64Array;
-    if (plan) {
-      im.fill(0);
-      fftPow2(buf, im, plan);
-    } else ({ re, im } = fftReal(buf));
+    const { re, im } = realFft(plan, buf, spec);
     for (let k = 0; k < nb; k++) pw[k] = (re[k] * re[k] + im[k] * im[k]) * (k === 0 || (even && k === nb - 1) ? half : full);
     const c = C === Su ? s : Math.min(C - 1, Math.floor(((s + 0.5) * C) / Su));
     cnt[c]++;

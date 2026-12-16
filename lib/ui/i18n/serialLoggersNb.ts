@@ -26,6 +26,8 @@ export const nb: Record<keyof typeof en, string> = {
   'serialLoggers.state.armed': 'Venter på startvilkåret',
   'serialLoggers.state.starting': 'Starter …',
   'serialLoggers.state.noPort': 'Venter på at {port} åpnes',
+  'serialLoggers.state.blocked': 'Ikke startet: ingen verdi {names} i fangstene',
+  'serialLoggers.undo.rename': 'Ga verdien {from} det nye navnet {to}',
   'serialLoggers.state.portWaits': 'Filen er åpen, venter på {port}',
   'serialLoggers.state.refused': 'Ikke startet: {message}',
   'serialLoggers.pause.batch': 'Satt på pause: regelen brukte {ms} ms på én bunt med linjer',

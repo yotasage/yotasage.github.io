@@ -58,17 +58,26 @@ export function drawMap(input: CompareInput, items: DisplayItem[], S: ComparePan
   }
   if (input.hover !== null) vline(inner, Math.round(X(input.hover)) + 0.5, S.plotY, S.plotH, th.ink2, 1, [2, 2]);
   items.push({ k: 'clip', x: S.plotX, y: S.plotY, w: S.plotW, h: S.plotH, items: inner });
-  // The legend: a bar from −m to +m with its ends and middle written.
+  // The legend: a bar from −m to +m with its ends and middle written. E4c: where the bar is short, its middle is left
+  // out and the bar made long enough for its ends (mono text, 0.6 em), else one label "±m" goes under its middle.
+  const lf = font(th.mono, TICK_PX);
+  const dec = m >= 0.1 ? 3 : m >= 0.01 ? 4 : 5;
+  const ends = [(-m).toFixed(dec).replace('-', '−'), `+${m.toFixed(dec)}`];
+  const tw = (t: string) => t.length * TICK_PX * 0.6;
+  const gap = 6;
   const ly = S.plotY + S.plotH + 8;
-  const lw = Math.min(180, S.plotW * 0.5);
+  let lw = Math.min(180, S.plotW * 0.5);
+  const both = tw(ends[0]) + tw(ends[1]) + gap;
+  const middle = Math.max(tw(ends[0]), tw(ends[1])) * 2 + tw('0') + 2 * gap <= lw;
+  if (!middle && both > lw) lw = Math.min(Math.max(lw, both), Math.max(lw, S.plotW - 56));
   const lx = S.plotX + S.plotW - lw;
   const n = 2 * MAP_BINS + 1;
   for (let b = 0; b < n; b++) items.push({ k: 'rect', x: lx + (b * lw) / n, y: ly, w: lw / n + 0.5, h: 8, fill: divergingColour((b - MAP_BINS) / MAP_BINS) });
-  const lf = font(th.mono, TICK_PX);
-  const dec = m >= 0.1 ? 3 : m >= 0.01 ? 4 : 5;
-  items.push(textItem((-m).toFixed(dec).replace('-', '−'), lx, ly + 10, lf, th.ink2, 'left', 'top'));
-  items.push(textItem('0', lx + lw / 2, ly + 10, lf, th.ink2, 'center', 'top'));
-  items.push(textItem(`+${m.toFixed(dec)}`, lx + lw, ly + 10, lf, th.ink2, 'right', 'top'));
+  if (both <= lw) {
+    items.push(textItem(ends[0], lx, ly + 10, lf, th.ink2, 'left', 'top'));
+    if (middle) items.push(textItem('0', lx + lw / 2, ly + 10, lf, th.ink2, 'center', 'top'));
+    items.push(textItem(ends[1], lx + lw, ly + 10, lf, th.ink2, 'right', 'top'));
+  } else items.push(textItem(`±${m.toFixed(dec)}`, lx + lw / 2, ly + 10, lf, th.ink2, 'center', 'top', { maxWidth: lw }));
   items.push(textItem(input.words.map, lx - 8, ly + 4, font(th.sans, 10.5), th.ink2, 'right', 'middle', { maxWidth: Math.max(40, lx - S.plotX - 8) }));
   return cells;
 }

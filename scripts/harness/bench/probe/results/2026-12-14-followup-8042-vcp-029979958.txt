@@ -1,0 +1,299 @@
+HMC8042 follow-up over vcp (COM11), Rohde&Schwarz,HMC8042,029979958,HW42000000,SW01.303, started 2026-12-14T19:52:29.2095829+01:00
+  OUTP:MAST OFF                                +*OPC? <- 1 (10,6 ms)
+  SEQ OFF                                      +*OPC? <- 1 (2,3 ms)
+  INST:NSEL 1
+  OUTP:CHAN OFF                                +*OPC? <- 1 (23,6 ms)
+  VOLT:PROT OFF                                +*OPC? <- 1 (8,4 ms)
+  POW:PROT OFF                                 +*OPC? <- 1 (2,3 ms)
+  FUSE OFF                                     +*OPC? <- 1 (2,1 ms)
+  VOLT:RAMP OFF                                +*OPC? <- 1 (14,6 ms)
+  SEQ:CHAN OFF                                 +*OPC? <- 1 (2,3 ms)
+  VOLT:AINP OFF                                +*OPC? <- 1 (2,3 ms)
+  ARB OFF                                      +*OPC? <- 1 (11,9 ms)
+  APPL 1,0.1                                   +*OPC? <- 1 (40,8 ms)
+  INST:NSEL 2
+  OUTP:CHAN OFF                                +*OPC? <- 1 (112,7 ms)
+  VOLT:PROT OFF                                +*OPC? <- 1 (2,3 ms)
+  POW:PROT OFF                                 +*OPC? <- 1 (2,2 ms)
+  FUSE OFF                                     +*OPC? <- 1 (2 ms)
+  VOLT:RAMP OFF                                +*OPC? <- 1 (17,1 ms)
+  SEQ:CHAN OFF                                 +*OPC? <- 1 (2,3 ms)
+  VOLT:AINP OFF                                +*OPC? <- 1 (2,4 ms)
+  ARB OFF                                      +*OPC? <- 1 (11,6 ms)
+  APPL 1,0.1                                   +*OPC? <- 1 (41,7 ms)
+
+== Readback update rate: EasyArb 0 -> 10 V in 10 s, interpolated, polled
+  INST:NSEL 1
+  ARB:DATA 0,0.1,10,1,10,0.1,1,0               +*OPC? <- 1 (13,6 ms)
+  ARB:REP 1                                    +*OPC? <- 1 (9,1 ms)
+  ARB:BEH:END HOLD                             +*OPC? <- 1 (8,8 ms)
+  ARB:DATA?                                    <- 0.000,0.100,10.00,1,10.000,0.100,1.00,0, (2,9 ms)
+  ARB:ENDP?                                    <- 2 (1,8 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (16,4 ms)
+  ARB ON                                       +*OPC? <- 1 (38,8 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (191 ms)
+  HCOP:FORM PNG
+  screenshot arb-ramp (7508 B)
+  HCOP:FORM BMP
+  series arb-ramp (MEAS:VOLT?): action 195 ms, 3586 polls, 15 changes (ms:value):
+    246:1.500E+00 334:2.200E-01 886:7.600E-01 1373:1.267E+00 2202:2.091E+00 2729:2.608E+00 3436:3.324E+00 4322:4.215E+00 5978:5.790E+00 6183:6.053E+00
+    6926:6.808E+00 8177:8.060E+00 9260:9.139E+00 9830:9.713E+00 10722:9.998E+00
+   gaps between changes: median 743 ms, min 205, max 1655
+  series arb-ramp-hold set value (VOLT?): action 2 ms, 397 polls, 1 changes (ms:value):
+    14:1.000E+00
+  ARB OFF                                      +*OPC? <- 1 (16,4 ms)
+  OUTP:MAST OFF                                +*OPC? <- 1 (42,1 ms)
+
+== Same ramp, polling VOLT? (set value) and MEAS:VOLT? together
+  ARB ON                                       +*OPC? <- 1 (81,1 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (118 ms)
+  series arb-ramp-both (VOLT?;:MEAS:VOLT?): action 122 ms, 2461 polls, 14 changes (ms:value):
+    129:1.000E+00;9.998E+00 159:1.000E+00;1.150E-01 1136:1.000E+00;1.091E+00 2264:1.000E+00;2.224E+00 2979:1.000E+00;2.940E+00 3716:1.000E+00;3.678E+00
+    4413:1.000E+00;4.370E+00 5010:1.000E+00;4.963E+00 5732:1.000E+00;5.691E+00 6364:1.000E+00;6.327E+00 7191:1.000E+00;7.148E+00
+    7999:1.000E+00;7.955E+00 9187:1.000E+00;9.138E+00 10211:1.000E+00;9.998E+00
+   gaps between changes: median 808 ms, min 597, max 1188
+  ARB OFF                                      +*OPC? <- 1 (35,6 ms)
+  OUTP:MAST OFF                                +*OPC? <- 1 (117,6 ms)
+  ARB:CLE                                      +*OPC? <- 1 (133,6 ms)
+
+== EasyArb point limits (each read back)
+  ARB:DATA 1,0.1,0.005,0
+  ARB:DATA?                                    <- 1.000,0.100,0.00,0, (2 ms)
+  ARB:ENDP?                                    <- 1 (1,8 ms)
+  ARB:DATA 1,0.1,601,0
+  ARB:DATA?                                    <- 1.000,0.100,600.00,0, (2 ms)
+  ARB:ENDP?                                    <- 1 (1,8 ms)
+  ARB:DATA 40,0.1,1,0
+  ARB:DATA?                                    <- 32.050,0.100,1.00,0, (1,9 ms)
+  ARB:ENDP?                                    <- 1 (1,8 ms)
+  ARB:DATA 1,6,1,0
+  ARB:DATA?                                    <- 1.000,6.000,1.00,0, (2 ms)
+  ARB:ENDP?                                    <- 1 (1,7 ms)
+  ARB:DATA 1,0.1,0.01,2
+  errors: -104,"Data type error"
+  ARB:DATA?                                    <- 1.000,6.000,1.00,0, (1,9 ms)
+  ARB:ENDP?                                    <- 1 (1,8 ms)
+  ARB:CLE                                      +*OPC? <- 1 (119,4 ms)
+
+== EasyRamp 2 s
+  INST:NSEL 1
+  APPL 1,0.1                                   +*OPC? <- 1 (2,8 ms)
+  VOLT:RAMP:DUR 2                              +*OPC? <- 1 (12,7 ms)
+  VOLT:RAMP ON                                 +*OPC? <- 1 (13,7 ms)
+  VOLT:RAMP?                                   <- 1 (53,5 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (9,4 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (108,3 ms)
+  HCOP:FORM PNG
+  screenshot ramp-master-on (7414 B)
+  HCOP:FORM BMP
+  series ramp-master-on (MEAS:VOLT?;:OUTP:CHAN?;:OUTP:MAST?): action 112 ms, 395 polls, 4 changes (ms:value):
+    156:9.998E+00;1;1 450:1.950E-01;1;1 1938:9.190E-01;1;1 2477:1.000E+00;1;1
+   gaps between changes: median 1488 ms, min 539, max 1488
+  VOLT 6                                       +*OPC? <- 1 (15,1 ms)
+  HCOP:FORM PNG
+  screenshot ramp-1-to-6V (7341 B)
+  HCOP:FORM BMP
+  series ramp-1-to-6V (MEAS:VOLT?;:VOLT?): action 19 ms, 516 polls, 2 changes (ms:value):
+    21:1.000E+00;6.000E+00 403:6.000E+00;6.000E+00
+  OUTP:MAST OFF                                +*OPC? <- 1 (116 ms)
+  VOLT:RAMP OFF                                +*OPC? <- 1 (83,6 ms)
+
+== Sequencing: CH1 0.001 s, CH2 1 s
+  INST:NSEL 1
+  APPL 2,0.1                                   +*OPC? <- 1 (194,6 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (18,1 ms)
+  SEQ:CHAN ON                                  +*OPC? <- 1 (13,8 ms)
+  INST:NSEL 2
+  APPL 4,0.1                                   +*OPC? <- 1 (62,8 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (101 ms)
+  SEQ:CHAN ON                                  +*OPC? <- 1 (365,8 ms)
+  INST:NSEL 1
+  SEQ:DEL 0.001                                +*OPC? <- 1 (9,8 ms)
+  INST:NSEL 2
+  SEQ:DEL 1                                    +*OPC? <- 1 (8,1 ms)
+  SEQ ON                                       +*OPC? <- 1 (21,5 ms)
+  SEQ?                                         <- 1 (23,7 ms)
+  SEQ:TRIG?                                    <- 0 (2,1 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (110,8 ms)
+  HCOP:FORM PNG
+  screenshot seq-master-on (7265 B)
+  HCOP:FORM BMP
+  series seq-master-on (INST:NSEL 1;:MEAS:VOLT?;:OUTP:CHAN?;:INST:NSEL 2;:MEAS:VOLT?;:OUTP:CHAN?;:OUTP:MAST?): action 115 ms, 274 polls, 1 changes (ms:value):
+    125:0.000E+00;0;0.000E+00;0;1
+  OUTP:MAST OFF                                +*OPC? <- 1 (19,5 ms)
+  SEQ OFF                                      +*OPC? <- 1 (93,7 ms)
+  INST:NSEL 1
+  SEQ:CHAN OFF                                 +*OPC? <- 1 (18,2 ms)
+  INST:NSEL 2
+  SEQ:CHAN OFF                                 +*OPC? <- 1 (19,8 ms)
+
+== Readback when master is switched on after a set-value change with master off
+  INST:NSEL 1
+  APPL 7,0.1                                   +*OPC? <- 1 (14,9 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (43,7 ms)
+  INST:NSEL 2
+  OUTP:CHAN OFF                                +*OPC? <- 1 (199,4 ms)
+  INST:NSEL 1
+  OUTP:MAST ON                                 +*OPC? <- 1 (89,2 ms)
+  series master-on-7V (MEAS:VOLT?): action 94 ms, 536 polls, 2 changes (ms:value):
+    100:6.000E+00 411:7.000E+00
+  OUTP:MAST OFF                                +*OPC? <- 1 (105,3 ms)
+  VOLT 3                                       +*OPC? <- 1 (102,2 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (110,7 ms)
+  series master-on-3V (MEAS:VOLT?): action 116 ms, 527 polls, 2 changes (ms:value):
+    123:7.000E+00 420:3.000E+00
+  OUTP:MAST OFF                                +*OPC? <- 1 (141,2 ms)
+  series master-off (MEAS:VOLT?;:MEAS:CURR?): action 145 ms, 305 polls, 1 changes (ms:value):
+    154:0.000E+00;0.0000E+00
+
+== Logging
+  DATA:LIST? EXT                               <- "B0.CSV","BT5.CSV","B1.CSV","B0005.CSV","B3.CSV","B0003.CSV","B0006.CSV","B2.CSV","B0007.CSV","T2.CSV","T3.CSV" (18,7 ms)
+  INST:NSEL 1
+  APPL 1.5,0.1                                 +*OPC? <- 1 (103,3 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (12,1 ms)
+  LOG:CHAN ON                                  +*OPC? <- 1 (13,9 ms)
+  INST:NSEL 2
+  APPL 2.5,0.1                                 +*OPC? <- 1 (79,7 ms)
+  OUTP:CHAN ON                                 +*OPC? <- 1 (104,5 ms)
+  LOG:CHAN ON                                  +*OPC? <- 1 (16,1 ms)
+  OUTP:MAST ON                                 +*OPC? <- 1 (87,4 ms)
+  LOG:FNAM "PT1.CSV",EXT                       +*OPC? <- 1 (2694,4 ms)
+  LOG:FNAM?                                    <- "PT1", EXT (1,9 ms)
+  LOG:FORM CSV                                 +*OPC? <- 1 (7,3 ms)
+  LOG:MODE COUN                                +*OPC? <- 1 (101,2 ms)
+  LOG:COUN 300                                 +*OPC? <- 1 (93,8 ms)
+  LOG:INT 0.001                                +*OPC? <- 1 (22,7 ms)
+  LOG ON                                       +*OPC? <- 1 (152,1 ms)
+  PT1: LOG? fell to 0 after 800 ms (4 polls)
+  DATA:LIST? EXT                               <- "B0.CSV","BT5.CSV","B1.CSV","B0005.CSV","B3.CSV","B0003.CSV","B0006.CSV","B2.CSV","B0007.CSV","PT1.CSV","T2.CSV","T3.CSV" (23,6 ms)
+  DATA:POIN? "PT1.CSV",EXT                     <- 300 (9,1 ms)
+  DATA:DATA? PT1.CSV: 12405 B, 339 lines in 891 ms:
+    | #512397#Device;HMC8042
+    | #Device Name;NO NAME
+    | #Format;LOG
+    | #Date;2026-12-14
+    | #Version;01.303-02.420-03.720
+    | #Serial No.;029979958
+    | 
+    | #Mode;Count
+    | #Logging Interval[s];0.001
+    | #Specified Logging Count;300
+    | #Specified Logging Time[s];-----
+    | #Sequence;Off
+    | 
+    | #CH1 Voltage Target[V];1.500
+    | #CH1 Current Target[A];0.100
+    | #CH1 Sequence Delay[s];-----
+    | #CH1 EasyArb;Off
+    | #CH1 OVP;Off
+    | #CH1 OPP;Off
+    | #CH1 Ramp;Off
+    | #CH1 Analog in;Off
+    | 
+    | #CH2 Voltage Target[V];2.500
+    | #CH2 Current Target[A];0.100
+    | #CH2 Sequence Delay[s];-----
+    | #CH2 EasyArb;Off
+    | #CH2 OVP;Off
+    | #CH2 OPP;Off
+    | #CH2 Ramp;Off
+    | #CH2 Analog in;Off
+    | 
+    | #Start Time;19:53:09
+    | #Stop Time;19:53:09
+    | 
+    | #Actual Count; 300
+    | 
+    | U1[V];I1[A];U2[V];I2[A];Timestamp
+    | 1.498;0.0000;2.497;0.0000;19:53:09:001
+    | 1.498;0.0000;2.497;0.0000;19:53:09:002
+    | 1.498;0.0000;2.497;0.0000;19:53:09:003
+    | 1.498;0.0000;2.505;0.0000;19:53:09:004
+    | 1.498;0.0000;2.497;0.0000;19:53:09:005
+    | 1.498;0.0000;2.497;0.0000;19:53:09:006
+    | 1.498;0.0000;2.497;0.0000;19:53:09:007
+    | 1.498;0.0000;2.497;0.0000;19:53:09:008
+    | â€¦
+    | 1.498;0.0000;2.497;0.0000;19:53:09:300
+    | 
+    | 
+  LOG:FNAM "PT2.CSV",EXT                       +*OPC? <- 1 (1308,1 ms)
+  LOG:FNAM?                                    <- "PT2", EXT (1,9 ms)
+  LOG:FORM CSV                                 +*OPC? <- 1 (87,5 ms)
+  LOG:MODE COUN                                +*OPC? <- 1 (2,3 ms)
+  LOG:COUN 20                                  +*OPC? <- 1 (18,5 ms)
+  LOG:INT 0.1                                  +*OPC? <- 1 (171,2 ms)
+  LOG ON                                       +*OPC? <- 1 (331,3 ms)
+  PT2: LOG? fell to 0 after 2856 ms (20 polls)
+  DATA:LIST? EXT                               <- "B0.CSV","BT5.CSV","B1.CSV","B0005.CSV","B3.CSV","B0003.CSV","B0006.CSV","B2.CSV","B0007.CSV","PT1.CSV","PT2.CSV","T2.CSV","T3.CSV" (34,6 ms)
+  DATA:POIN? "PT2.CSV",EXT                     <- 20 (4,1 ms)
+  DATA:DATA? PT2.CSV: 1483 B, 59 lines in 807 ms:
+    | #41476#Device;HMC8042
+    | #Device Name;NO NAME
+    | #Format;LOG
+    | #Date;2026-12-14
+    | #Version;01.303-02.420-03.720
+    | #Serial No.;029979958
+    | 
+    | #Mode;Count
+    | #Logging Interval[s];0.100
+    | #Specified Logging Count;20
+    | #Specified Logging Time[s];-----
+    | #Sequence;Off
+    | 
+    | #CH1 Voltage Target[V];1.500
+    | #CH1 Current Target[A];0.100
+    | #CH1 Sequence Delay[s];-----
+    | #CH1 EasyArb;Off
+    | #CH1 OVP;Off
+    | #CH1 OPP;Off
+    | #CH1 Ramp;Off
+    | #CH1 Analog in;Off
+    | 
+    | #CH2 Voltage Target[V];2.500
+    | #CH2 Current Target[A];0.100
+    | #CH2 Sequence Delay[s];-----
+    | #CH2 EasyArb;Off
+    | #CH2 OVP;Off
+    | #CH2 OPP;Off
+    | #CH2 Ramp;Off
+    | #CH2 Analog in;Off
+    | 
+    | #Start Time;19:53:13
+    | #Stop Time;19:53:15
+    | 
+    | #Actual Count; 20
+    | 
+    | U1[V];I1[A];U2[V];I2[A];Timestamp
+    | 1.500;0.0000;2.500;0.0000;19:53:13:100
+    | 1.500;0.0000;2.500;0.0000;19:53:13:200
+    | 1.500;0.0000;2.500;0.0000;19:53:13:300
+    | 1.500;0.0000;2.500;0.0000;19:53:13:400
+    | 1.500;0.0000;2.500;0.0000;19:53:13:500
+    | 1.500;0.0000;2.500;0.0000;19:53:13:600
+    | 1.500;0.0000;2.500;0.0000;19:53:13:700
+    | 1.500;0.0000;2.500;0.0000;19:53:13:800
+    | â€¦
+    | 1.500;0.0000;2.500;0.0000;19:53:15:000
+    | 
+    | 
+  LOG:FNAM "PT3.TXT",EXT                       +*OPC? <- 1 (1711,5 ms)
+  LOG:FNAM?                                    <- "PT3", EXT (13,4 ms)
+  LOG:FORM TXT                                 +*OPC? <- 1 (81,4 ms)
+  LOG:MODE COUN                                +*OPC? <- 1 (2,4 ms)
+  LOG:COUN 5                                   +*OPC? <- 1 (100,7 ms)
+  LOG:INT 1                                    +*OPC? <- 1 (17,2 ms)
+  LOG ON                                       +*OPC? <- 1 (93,1 ms)
+  PT3: LOG? fell to 0 after 5135 ms (64 polls)
+  DATA:LIST? EXT                               <- "B0.CSV","BT5.CSV","B1.CSV","B0005.CSV","B3.CSV","B0003.CSV","B0006.CSV","B2.CSV","B0007.CSV","PT1.CSV","PT2.CSV","PT3.TXT","T2.CSV","T3.CSV" (23,2 ms)
+  DATA:POIN? "PT3.TXT",EXT                     <- TIMEOUT 4005,5 ms
+  errors: -250,"Mass storage error" | -410,"Query INTERRUPTED"
+  DATA:POIN? "PT3",EXT                         <- TIMEOUT 4004,6 ms
+  errors: -256,"File name not found" | -410,"Query INTERRUPTED"
+  DATA:POIN? "PT3.CSV",EXT                     <- TIMEOUT 4002,5 ms
+  errors: -256,"File name not found" | -410,"Query INTERRUPTED"
+  OUTP:MAST OFF                                +*OPC? <- 1 (137,9 ms)
+
+== Restore
+  restored: every setting matches the backup
+  errors after: 

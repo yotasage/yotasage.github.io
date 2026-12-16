@@ -87,11 +87,8 @@
   white-space: nowrap;
 }
 
-.titleShort {
-  display: none;
-}
-
-/* Below about 420 px the title shortens; the full name stays for screen readers. */
+/* Below about 420 px the title is the home icon alone (E5a: three workspace tabs); the full name stays for screen
+   readers. */
 @media (max-width: 419.98px) {
   .titleLong {
     position: absolute;
@@ -100,10 +97,6 @@
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
-  }
-
-  .titleShort {
-    display: inline;
   }
 }
 
@@ -184,6 +177,41 @@
 
 .work[data-off] {
   visibility: hidden;
+}
+
+/* E5a (D80): the Export tab's view over the analyser's place (ExportTab.tsx; its content in InlExportTab.module.css),
+   here so the first load carries no second class map. One scroll on a phone. */
+.xtView {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  background: var(--pl-bg);
+  color: var(--pl-ink);
+}
+
+.xtMain {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+  .xtView {
+    overflow-y: auto;
+  }
 }
 
 .segmented {

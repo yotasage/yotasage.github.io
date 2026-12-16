@@ -6,6 +6,7 @@ import { BOOKMARK } from '../../lib/serial/store';
 import css from '../../styles/SerialSend.module.css';
 import Popover from './Popover';
 import type { Reading } from './useReading';
+import '../../lib/ui/i18nRegister/serialReadParts';
 
 type PopProps = { rd: Reading; anchor: RefObject<HTMLElement | null>; onClose: () => void };
 

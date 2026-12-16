@@ -377,6 +377,104 @@ export async function runSecurityChecks(
       return true;
     });
 
+    // 3b. BL505: a nested frame never gets the ?net= mode; only a top-level page does (check 4).
+    // (i) An iframe navigation to /python/harness?net=all must get the Off page CSP (Firefox fails
+    // the request on frame-ancestors 'none' before any response is visible: then it must not load).
+    // (ii) An about:blank iframe given the page's URL by document.open() and rewritten to ?net=all
+    // with history.replaceState (where the browser allows it): a worker it starts gets the Off CSP
+    // and confirms the block.
+    await record(browserName, 'Security: ?net=all in a nested frame gets network Off (BL505)', async () => {
+      const nestPage = await ctx.newPage();
+      const workerCsps = [];
+      let navCsp;
+      let navFailed = false;
+      const isNetAllNav = (u) => u.origin === primaryOrigin && u.pathname === '/python/harness' && u.search === '?net=all';
+      nestPage.on('response', (res) => {
+        const u = new URL(res.url());
+        if (u.origin === primaryOrigin && u.pathname === '/python/python-worker.js') {
+          workerCsps.push(res.headers()['content-security-policy'] ?? null);
+        } else if (isNetAllNav(u)) {
+          navCsp = res.headers()['content-security-policy'] ?? null;
+        }
+      });
+      nestPage.on('requestfailed', (req) => {
+        if (isNetAllNav(new URL(req.url()))) navFailed = true;
+      });
+      try {
+        await nestPage.goto(`${primaryOrigin}/python/harness`, { waitUntil: 'domcontentloaded' });
+        await waitHarnessReady(nestPage, { expectIsolated: true });
+        workerCsps.length = 0;
+        const res = await nestPage.evaluate(async () => {
+          const out = { rewritten: false, status: null, navLoaded: false };
+          const f = document.createElement('iframe');
+          document.body.appendChild(f);
+          const d = f.contentDocument;
+          d.open();
+          d.write('<!doctype html><title>nested</title>');
+          d.close();
+          try {
+            f.contentWindow.history.replaceState(null, '', '/python/harness?net=all');
+            out.rewritten = f.contentWindow.location.search === '?net=all';
+          } catch {
+            out.rewritten = false; // Firefox: about:blank keeps its URL, so this route does not exist there.
+          }
+          if (out.rewritten) {
+            const w = new f.contentWindow.Worker('/python/python-worker.js', { type: 'module' });
+            out.status = await new Promise((resolve) => {
+              w.addEventListener('message', (ev) => {
+                if (ev.data && ev.data.type === 'security.status') resolve(ev.data.status);
+              });
+              w.addEventListener('error', () => resolve('worker error'));
+              setTimeout(() => resolve(null), 10000);
+              w.postMessage({
+                type: 'init',
+                id: 1,
+                payload: {
+                  controlSab: null,
+                  stdinSab: null,
+                  networkMode: 'off',
+                  pyodideIndexUrl: new URL('/pyodide/', location.origin).href,
+                  pyodideLockUrl: new URL('/pyodide/pyodide-lock.json', location.origin).href,
+                  runtimeBaseUrl: new URL('/python/rt/', location.origin).href,
+                },
+              });
+            });
+            w.terminate();
+          }
+          const g = document.createElement('iframe');
+          g.src = '/python/harness?net=all';
+          document.body.appendChild(g);
+          await new Promise((r) => setTimeout(r, 2000));
+          try {
+            out.navLoaded = Boolean(g.contentDocument?.body?.innerText?.includes('Python Engine Harness'));
+          } catch {
+            out.navLoaded = false;
+          }
+          return out;
+        });
+        const offWorker = buildWorkerCsp({ mode: 'off', hosts: [] });
+        if (res.rewritten) {
+          if (workerCsps.length !== 1 || workerCsps[0] !== offWorker) {
+            return `nested frame's worker CSP is not Off: ${JSON.stringify(workerCsps)}`;
+          }
+          if (!res.status || res.status.cspConfirmed !== true) {
+            return `nested frame's worker did not confirm the block: ${JSON.stringify(res.status)}`;
+          }
+        }
+        if (res.navLoaded) return 'iframe of /python/harness?net=all loaded despite frame-ancestors none!';
+        if (navCsp !== undefined) {
+          if (navCsp !== buildPageCsp({ mode: 'off', hosts: [] })) {
+            return `iframe navigation to ?net=all got a non-Off CSP: ${JSON.stringify(navCsp)}`;
+          }
+        } else if (!navFailed) {
+          return 'iframe navigation to ?net=all neither answered nor failed';
+        }
+        return true;
+      } finally {
+        await nestPage.close().catch(() => {});
+      }
+    });
+
     // 4. URL Modes (?net=pkg, ?net=hosts&hosts=example.com, ?net=all) exact CSP headers + pkg blocks 127.0.0.1
     await record(browserName, 'Security: URL modes (?net=pkg, hosts, all) exact CSP headers', async () => {
       await page.evaluate(() => window.__secClient?.dispose());

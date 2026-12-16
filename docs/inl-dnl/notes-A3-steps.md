@@ -127,7 +127,7 @@ Later on 2026-12-14, on the laptop, at 6738942b plus the A3/B3 harness (3d9c84f4
 - Without `--dir` on a machine that lacks `E:\OneDrive - NTNU\MEAS`, the areas that fall back to the built-in example
   fail 6 checks: at 390×844 the chip "pair A − B" is cut, and five in area memory (the recent entry lists four files of
   0 B, and Continue times out at 90 s). The same six fail with `lib/inl` of the base commit ddf700bb (areas studio and
-  memory), so they are not from this branch; they are faults of the example fallback and wait for a backlog item.
+  memory), so they are not from this branch; they are faults of the example fallback (BL512).
 - **Not run:** the INL harness's `npm run bench`, and nothing on the workstation since the clock fix.
 
 ## For later

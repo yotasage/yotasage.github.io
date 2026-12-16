@@ -9,7 +9,7 @@
 // Called by ui.mjs with its helpers.
 import { chartTab, stripKinds, untilOffered } from './ui-strip.mjs';
 import { sourceId } from './ui-compare.mjs';
-import { grab, text } from './ui-exports.mjs';
+import { grabFigure, text } from './ui-exports.mjs';
 import { checkLooks, looksSession } from './ui-plotlooks.mjs';
 import { checkLongLegend, checkReadout } from './ui-legendfit.mjs';
 import { checkDrag, checkPresses, phoneTouch, sweepDrag } from './ui-dragzoom.mjs';
@@ -281,7 +281,7 @@ async function checkKeys(h, page, label) {
   await page.click('[data-testid=inl-tool-v]');
   const Zs = await until(page, sel, A.sig);
   const zs = panel(Zs, id);
-  const svg = text(await grab(page, '[data-testid=inl-chart-export-svg]', '[data-testid=inl-chart-export]'));
+  const svg = text(await grabFigure(page, 'inl-chart-export', 'svg'));
   const got = svgXDomain(svg);
   // Each x tick label sits where the screen's domain puts its value in the SVG's plot, within the tick snapping
   // (`round(x) + 0.5`, so 0.5 px, plus the SVG's 0.01 rounding).

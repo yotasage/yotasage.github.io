@@ -9,7 +9,7 @@
 // has no sideways overflow. Called by ui.mjs with its helpers.
 import { sourceId, tab as tabOf, waitBox } from './ui-compare.mjs';
 import { chartShow, offered, untilOffered } from './ui-strip.mjs';
-import { figureOk, grab, tiles, untilTiles } from './ui-exports.mjs';
+import { figureOk, grabFigure, tiles, untilTiles } from './ui-exports.mjs';
 import { openSection, pickChoice } from './ui-insp.mjs';
 
 /** The chart tab of `kind` for the source `name`, chosen first (a drift tab is offered only for a source with a model). */
@@ -177,7 +177,7 @@ async function owner(h, browser, base, flags) {
   ok(r.ok && /not a smooth drift/.test(r.c.note) && r.c.od === '4' && r.c.gd === '0' && r.c.bands === '2', 'owner A: degrees 4 and 0 with bands, and the honest line that most of the largest spread remains', r.c && `o ${r.c.od}, g ${r.c.gd}, bands ${r.c.bands}`);
   await openSection(page, 'drift');
   ok(await untilSel(page, '[data-testid=inl-drift-remains]', true), 'owner A: the Drift model section says the spread mostly remains');
-  const d = await grab(page, '[data-testid=inl-chart-export-svg]', '[data-testid=inl-chart-export]');
+  const d = await grabFigure(page, 'inl-chart-export', 'svg');
   const fo = await figureOk(page, 'svg', d);
   ok(fo.ok, 'owner A: the Drift model chart exports SVG', `${d.name}: ${fo.what}`);
   if (flags.shots) await page.locator('[data-testid=inl-charts]').screenshot({ path: join(h.OUT, 'ui-drift-model.png') });

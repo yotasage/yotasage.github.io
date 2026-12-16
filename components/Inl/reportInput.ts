@@ -6,7 +6,8 @@
  * (D23) and the method. lib/inl/export/report.ts lays it out; lib/inl/export/script.ts writes the script. L11c: the
  * ADC tests from adcReport.ts.
  */
-import { resultsList, resultsSeries, type ResultsKind } from '../../lib/inl/chart/results';
+import { resultsList, type ResultsKind } from '../../lib/inl/chart/results';
+import { resultsInput, resultsParts, type ResultsOptions, type ResultsPartsOptions } from './export/inputs/results';
 import type { ReportInput, ReportSource } from '../../lib/inl/export/report';
 import type { ScriptInput } from '../../lib/inl/export/script';
 import { clockWords, safeFileName } from '../../lib/inl/export/tables';
@@ -60,14 +61,12 @@ export function changedSettings(x: InlSession): string[] {
 
 function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['charts'] {
   const st = x.edit.stages;
-  const series = resultsSeries(src.table, st.interval);
-  if (!series) return [];
   const lim = limitsOf(st);
-  const guides = { half: false, one: false, inlLimit: lim.inl, dnlLimit: lim.dnl };
-  const words = {
-    code: t('inl.res.code'), level: t('inl.res.level'), residual: t('inl.res.residual'), inl: 'INL', dnl: 'DNL', dnlValue: 'DNL', count: t('inl.res.count'),
-    line: t('inl.res.against', { line: t(`inl.line.${series.line}`) }), majorCarry: t('inl.res.majorCarry'),
-  };
+  // E2a: the plain chart of export/inputs/results.ts (no carry marks, fits or faint comparison), as before.
+  const base: ResultsOptions & ResultsPartsOptions = { interval: st.interval, guides: { half: false, one: false, inlLimit: lim.inl, dnlLimit: lim.dnl }, poly: false, beforeAfter: false, plain: true };
+  const parts = resultsParts(src, base, t);
+  if (!parts) return [];
+  const { series } = parts;
   // V4b-2 (D37): the looks chosen (hidden traces, colours) with the legend in its automatic place, fitted.
   const looks = x.edit.plots?.looks;
   const names = traceNames(t as PlotWords);
@@ -76,7 +75,7 @@ function chartsOf(t: TFunc, x: InlSession, src: ResultSource): ReportSource['cha
     title,
     build: (theme: Parameters<typeof resultsList>[0]['theme'], width: number, height: number) => {
       const style = { traces: kindTraces(looks, kind) };
-      const c = resultsList({ width, height, kind, series, theme, colour: src.colour, guides, pick: null, hover: null, words, style, names });
+      const c = resultsList(resultsInput(src, kind, { ...base, style, names }, t, parts)(theme, width, height));
       const unit = resultsUnit(kind);
       const NL = noteLayout(notesOf(x.edit.plots ?? EMPTY_PLOTS, chartKey(kind, src.id)), c.panels, theme, {
         measure: noteMeasure(), source: resultsSource(kind, series, src.colour, style), unit, placeholder: t('inl.ann.placeholder'),
@@ -147,8 +146,9 @@ export function reportInput(x: InlSession, sources: readonly ResultSource[], log
 }
 
 /** What the script needs: each log's counted runs and the analyser's choices. */
-export function scriptInput(x: InlSession, stem: string): ScriptInput {
+export function scriptInput(x: InlSession, stem: string, only?: readonly string[]): ScriptInput {
   const logs = (x.result?.logs ?? []).flatMap((la) => {
+    if (only && !only.includes(la.log)) return [];
     const lin = la.linearity.value?.linearity;
     const log = x.logs?.logs.find((l) => l.id === la.log);
     if (!lin) return [];

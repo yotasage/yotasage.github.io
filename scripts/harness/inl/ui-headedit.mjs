@@ -288,7 +288,7 @@ export async function areaHeadEdit(browser, base, h, openPair, files, label) {
   const custom1 = await stripOf(p);
   const kept1 = await p.evaluate(() => localStorage.getItem('inl.headline.v1'));
   const { grab, text } = await import('./ui-exports.mjs');
-  const ses = await grab(p, '[data-testid=inl-exp-session-save]');
+  const ses = await grab(p, '[data-testid=inl-menu-session-save]');
   const json = JSON.parse(text(ses));
   await p.reload();
   await openPair(h, p, files);

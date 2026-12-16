@@ -12,7 +12,7 @@ import InlTable, { type TableCol } from './InlTable';
 import { signed, voltText } from './format';
 import type { ResultSource } from './resultSources';
 import type { InlPick } from './warnings';
-import type { Limits } from '../../lib/inl/noise';
+import type { Limits } from '../../lib/inl/limits';
 import { NO_LIMITS } from './stageEdit';
 import { tableAssumed } from './assumedWords';
 import s from '../../styles/InlTables.module.css';

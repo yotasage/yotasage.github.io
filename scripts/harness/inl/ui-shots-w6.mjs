@@ -25,7 +25,7 @@ const clickId = (page, id) => page.evaluate((id) => document.querySelector(`[dat
 const expanded = (page, id) => page.evaluate((id) => document.querySelector(`[data-testid=${id}]`)?.getAttribute('aria-expanded') === 'true', id);
 
 /** The left panel (a phone: the Data sheet) shown at tab `k`. */
-async function left(page, phone, k) {
+export async function left(page, phone, k) {
   if (phone) {
     if (!(await expanded(page, 'inl-sheet-left'))) await clickId(page, 'inl-sheet-left');
   } else if (!(await page.locator('[data-testid=inl-left][data-shown]').count())) await clickId(page, 'inl-toggle-left');
@@ -59,7 +59,7 @@ const section = (page) =>
   }, null, { timeout: 8000 }).then(() => true, () => false);
 
 /** Measures under `sel` (or the page): the root's box, cut text and text over text; and the crop to its content. */
-const measure = (page, sel) =>
+export const measure = (page, sel) =>
   page.evaluate((sel) => {
     const vw = innerWidth;
     const vh = innerHeight;

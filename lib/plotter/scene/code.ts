@@ -8,7 +8,7 @@ import { formatDigitalValue } from '../../waveforms/vcd';
 import { visibleTransitions } from '../data/digital';
 import { buildEyePaletteLut } from '../eyePersistence';
 import type { AxisDomain } from '../layout';
-import { traceSeries } from '../traceData';
+import { axisSeries } from './displayPlot';
 import { formatEng, type ResolvedTrace } from '../types';
 import type { ExportFigure } from './export';
 import type { SceneCursor, SceneFigure, SceneSeries, SceneSubplot } from './figure';
@@ -145,9 +145,9 @@ export function eyeStops(palette: Parameters<typeof buildEyePaletteLut>[0]): str
   return out;
 }
 
-/** A series' points reduced to `columns` across the X range (the canvas's reduction; a view copied out). */
+/** A series' points reduced to `columns` across the X range (the canvas's reduction, log columns on a log X axis; a view copied out). */
 export function seriesColumns(tr: ResolvedTrace, d: AxisDomain, columns: number): { xs: Float64Array; ys: Float64Array; raw: boolean } {
-  const r = traceSeries(tr, d.min, d.max, columns, 7);
+  const r = axisSeries(tr, d, columns, 7);
   return { xs: r.xs.slice(), ys: r.ys.slice(), raw: r.mode === 'raw' };
 }
 

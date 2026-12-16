@@ -331,7 +331,8 @@ export const SITE_TOOLS: readonly SiteTool[] = [
   // Code & Utilities (14)
   {
     id: 'python',
-    href: '/python/main',
+    // Its own origin since PM4 (docs/python/move.md); /python/main here says so and forwards there.
+    href: 'https://python.yotasage.com/python/main',
     group: 'utilities',
     titleKey: 'home.tool.python.title',
     categoryKey: 'home.tool.python.category',
@@ -603,13 +604,19 @@ export function matchesPdfSubTool(
   );
 }
 
+/** A tool's path on its origin: its href without an origin (the Python playground has its own, PM4). */
+export function toolPath(href: string): string {
+  return href.replace(/^https:\/\/[^/]+/, '');
+}
+
 /** Resolve any tool route (e.g. `/calculator/main`, `/pdf/merge`) back to its parent SiteTool. */
 export function findToolByPath(pathname: string): SiteTool | null {
   const clean = pathname.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
   if (clean === '/') return null;
   for (const tool of SITE_TOOLS) {
-    if (clean === tool.href) return tool;
-    const prefix = tool.href.replace(/\/main$/, '');
+    const path = toolPath(tool.href);
+    if (clean === path) return tool;
+    const prefix = path.replace(/\/main$/, '');
     if (prefix && (clean === prefix || clean.startsWith(`${prefix}/`))) {
       return tool;
     }
@@ -664,7 +671,7 @@ export function searchCatalog(
     }
 
     let score = 0;
-    const slug = tool.href.replace(/^\//, '').replace(/\/main$/, '').toLowerCase();
+    const slug = toolPath(tool.href).replace(/^\//, '').replace(/\/main$/, '').toLowerCase();
     if (titleLower === q || tool.id === q || slug === q) score = 100;
     else if (titleLower.startsWith(q) || slug.startsWith(q)) score = 88;
     else if (titleLower.includes(q)) score = 76;
@@ -773,7 +780,7 @@ export function suggestRouteMatches(
 
   // 1. Exact missing `/main` (e.g. `/calculator`, `/smith-chart/`, `/em-sim/anything`)
   for (const tool of SITE_TOOLS) {
-    const slug = tool.href.replace(/^\//, '').replace(/\/main$/, '').toLowerCase();
+    const slug = toolPath(tool.href).replace(/^\//, '').replace(/\/main$/, '').toLowerCase();
     if (clean === slug || first === slug) {
       addTool(tool, 'missing-main');
     }

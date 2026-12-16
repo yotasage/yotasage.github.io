@@ -14,6 +14,8 @@ code log; the meter is on auto range and `Overrange` marks readings taken while 
 meter clock runs 8 h 02 min 53 s ahead of A's (see "The pair" below): times of B below are B's own clock unless
 marked "A clock".
 
+**Later logs (2026-12-11):** `A1.CSV` (8 300 038 B) and `B1.CSV` (8 296 197 B) appeared in the same folder on 2026-12-11, read by exact name only and not yet described here. The harness reads and lists them, but every figure below and every owner-log check is for `A0.CSV` and `B0.CSV` alone (check.mjs never joins the later files to them for the checks; before this, they were joined and 30 checks failed).
+
 ### Format
 
 - 21 header lines: `"Rohde&Schwarz HMC8012 -Log-File"`, `"Date:"; 2026-12-05`, start and stop time, `#ADC Rate;Slow`,
@@ -284,14 +286,15 @@ The scratch script (plain arrays, a median of 5 per sample, not optimised) read 
 - The clock fit gives B 0.763 s ahead at the centre, −2.04 ppm (it gave 63.08 s behind, one run off, until the fix in
   notes-A3-pairs.md, "The clock of A3/B3").
 - Steps stage: window 2, trims 1/0, see notes-A3-steps.md. Levels, linearity, pair and timing: notes-A3-pairs.md
-  (A: LSB 96.2386 mV, max |DNL| −0.179 LSB at 31→32; differential DNL −0.177; about 90 s for the pair, BL475).
+  (A: LSB 96.2386 mV, max |DNL| −0.179 LSB at 31→32; differential DNL −0.177; about 90 s for the pair, BL513).
 
-## The harness joins a folder's files
+## The harness and the later files
 
-`scripts/harness/inl/check.mjs` joins every `A*` and every `B*` file in its `--dir` into one log each. The owner's
-folder now holds A1–A3 and B1–B3 beside A0 and B0, so the A0/B0 expectations hold only when `--dir` is a folder with
-A0.CSV and B0.CSV alone (a scratch folder outside the repo with hard links to the two files; the default `E:\` path
-does not exist on the laptop). BL480.
+`scripts/harness/inl/check.mjs` reads A0, B0, then A1, B1, … in its `--dir` up to the first missing number and lists
+them; its checks use A0.CSV and B0.CSV alone ("Later logs" above). On the A3/B3 branch it joined them all, so A0/B0's
+expectations held only with `--dir` on a folder of A0.CSV and B0.CSV alone (a scratch folder outside the repo with
+hard links to the two files; the default `E:\` path does not exist on the laptop); such a folder still saves reading
+A1–A3 and B1–B3 on every run. BL511.
 
 ## Generated fixtures
 

@@ -207,7 +207,7 @@ export async function areaRemove(browser, base, h) {
   // The session file after a remove.
   await page.click(`${logB} [data-testid=inl-log-remove]`);
   await settle(page, (s) => diff(s, s1).length === 0);
-  const ses = await grab(page, '[data-testid=inl-exp-session-save]');
+  const ses = await grab(page, '[data-testid=inl-menu-session-save]');
   const json = JSON.parse(ses.bytes.toString('utf8').replace(/^﻿/, ''));
   ok(json.edit?.edits?.some((e) => e.kind === 'remove'), 'W5a: the session file holds the remove edit', JSON.stringify(json.edit?.edits ?? null).slice(0, 200));
   const b = await openPage(browser, base);

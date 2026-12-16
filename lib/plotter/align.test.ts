@@ -11,7 +11,6 @@ import { isDeepStrictEqual } from 'node:util';
 import test from 'node:test';
 import { alignEdgeSl, type AlignEdgeParams } from './alignEdge';
 import { uniformAxis } from './data/timeAxis';
-import { fftSl } from './fftSliced';
 import { evaluateFormula, evaluateWaveformExpression, formulaNames } from './math';
 import { makeTrace } from './traceData';
 import { transferSl } from './transfer';
@@ -97,43 +96,6 @@ function runJob(key: Omit<AnalysisKey, 'dataRev'>, tr: ResolvedTrace, ref: Resol
 }
 
 const AUTO_RISING: AlignEdgeParams = { edge: 'rising', threshold: { kind: 'auto' } };
-
-test('N4a: the sliced FFT equals a direct DFT and gives the same numbers at any step size', () => {
-  const n = 64;
-  const r = rng(3);
-  const re0 = Float64Array.from({ length: n }, () => r() - 0.5);
-  const im0 = Float64Array.from({ length: n }, () => r() - 0.5);
-  const re = re0.slice();
-  const im = im0.slice();
-  drain(fftSl(re, im, false));
-  let err = 0;
-  for (let k = 0; k < n; k++) {
-    let sr = 0;
-    let si = 0;
-    for (let j = 0; j < n; j++) {
-      const a = (-2 * Math.PI * j * k) / n;
-      sr += re0[j] * Math.cos(a) - im0[j] * Math.sin(a);
-      si += re0[j] * Math.sin(a) + im0[j] * Math.cos(a);
-    }
-    err = Math.max(err, Math.abs(sr - re[k]), Math.abs(si - im[k]));
-  }
-  assert.ok(err < 1e-12, `DFT error ${err}`);
-  drain(fftSl(re, im, true));
-  for (let j = 0; j < n; j++) assert.ok(Math.abs(re[j] - re0[j]) < 1e-14 && Math.abs(im[j] - im0[j]) < 1e-14);
-  const was = setSliceStep(1);
-  try {
-    const a = re0.slice();
-    const b = im0.slice();
-    drain(fftSl(a, b, false));
-    const c = re0.slice();
-    const d = im0.slice();
-    setSliceStep(1 << 15);
-    drain(fftSl(c, d, false));
-    assert.ok(isDeepStrictEqual(a, c) && isDeepStrictEqual(b, d));
-  } finally {
-    setSliceStep(was);
-  }
-});
 
 test('N4a: xcorr of a signal with itself peaks at lag 0 with value 1; ρ equals the direct Pearson coefficient', () => {
   const fn = bandLimited(5, 0.1);

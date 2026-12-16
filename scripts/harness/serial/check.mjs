@@ -90,7 +90,7 @@ try {
     if (!line) record('bench', 'bench-lines.mjs', false, `exit ${bench.status}: ${(bench.stderr || bench.stdout || '').slice(-400)}`);
     else for (const r of JSON.parse(line.slice(6))) record('bench', r.row, r.ok, r.detail);
     // the S3a loggers: unit tests (one row per part) and their bench
-    testRows('logger', engine.loggerTests, ['rule', 'capture', 'throttle', 'gate', 'format', 'rotate', 'suggest', 'logger', 'journal', 'copy', 'recover', 'download']);
+    testRows('logger', engine.loggerTests, ['rule', 'capture', 'steps', 'mods', 'throttle', 'gate', 'format', 'rotate', 'suggest', 'logger', 'journal', 'copy', 'recover', 'download']);
     const lb = spawnSync(process.execPath, [join(HERE, 'bench-loggers.mjs'), engine.outDir], { cwd: HERE, encoding: 'utf8', timeout: 300_000 });
     const lline = (lb.stdout ?? '').split('\n').find((l) => l.startsWith('BENCH '));
     if (!lline) record('bench', 'bench-loggers.mjs', false, `exit ${lb.status}: ${(lb.stderr || lb.stdout || '').slice(-400)}`);

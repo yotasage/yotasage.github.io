@@ -73,6 +73,28 @@ test('presets: remembered in localStorage, the default by forgetting', () => {
   }
 });
 
+test('presets: another tool\'s key keeps its setup apart from the plotter\'s (U2a-1)', () => {
+  const store = new Map<string, string>();
+  const g = globalThis as { localStorage?: unknown };
+  g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) };
+  const FFT_KEY = 'ys.fft.exportSetup.v1';
+  try {
+    saveSetup(presetSetup('nature-double'));
+    saveSetup(presetSetup('ieee-single'), FFT_KEY);
+    assert.equal(loadSetup().preset, 'nature-double');
+    assert.equal(loadSetup(EXPORT_SETUP_STORAGE_KEY).preset, 'nature-double');
+    assert.equal(loadSetup(FFT_KEY).preset, 'ieee-single');
+    assert.deepEqual([...store.keys()].sort(), [EXPORT_SETUP_STORAGE_KEY, FFT_KEY].sort());
+    // The default is forgotten under its own key only.
+    saveSetup(defaultSetup(), FFT_KEY);
+    assert.equal(store.has(FFT_KEY), false);
+    assert.equal(loadSetup(FFT_KEY).preset, defaultSetup().preset);
+    assert.equal(loadSetup().preset, 'nature-double');
+  } finally {
+    delete g.localStorage;
+  }
+});
+
 test('presets: sizes in pt, in and mm; the layout keeps the text at the preset\'s points; the PNG stays under its side', () => {
   assert.equal(formatSize(252, 'in'), '3.5');
   assert.equal(formatSize(mmPt(90), 'mm'), '90');

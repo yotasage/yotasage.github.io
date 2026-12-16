@@ -26,6 +26,8 @@ export const en = {
   'serialLoggers.state.armed': 'Waiting for its start',
   'serialLoggers.state.starting': 'Starting…',
   'serialLoggers.state.noPort': 'Waiting for {port} to open',
+  'serialLoggers.state.blocked': 'Not started: no value {names} in the captures',
+  'serialLoggers.undo.rename': 'Renamed the value {from} to {to}',
   'serialLoggers.state.portWaits': 'File open, waiting for {port}',
   'serialLoggers.state.refused': 'Not started: {message}',
   'serialLoggers.pause.batch': 'Paused: its rule took {ms} ms on one batch',

@@ -169,6 +169,8 @@ export interface PlotMarker {
   labelDy?: number;
   /** Show/hide the marker's callout textbox and leader line (default true). */
   showLabel?: boolean;
+  /** The leader's look: dashed (true) or solid (false); absent: dashed when both offsets are set. */
+  leaderDash?: boolean;
   /** Pin symbol shape (default diamond). */
   shape?: MarkerShape;
 }
@@ -307,6 +309,12 @@ export interface ViewBookmark {
 
 export interface FigureConfig {
   title: string;
+  /**
+   * FFT E1b: a paragraph drawn under the X axis label across the figure's width, in every export format
+   * (scene/caption.ts; the layout makes room for it). Set by the FFT tool's figure export only; not stored with the
+   * export setup.
+   */
+  caption?: string;
   xLabel: string;
   yLeftLabel: string;
   yRightLabel: string;
@@ -670,8 +678,9 @@ export function formatEng(value: number, unit = '', sig = 4): string {
       [1e-12, 'p'],
       [1e-15, 'f'],
     ];
-    // Do not SI-prefix dB, %, deg, °C, bit
-    const skipPrefix = ['dB', '%', 'deg', '°', '°C', 'bit', 'FS'].includes(unit);
+    // Do not SI-prefix %, deg, °C, bit, FS or any dB-family unit (dB, dBFS, dBc, dBm, dBV, dBµV, dB/Hz, dBFS/Hz, …):
+    // −0.5 dBFS reads "-0.5 dBFS", not "-500 mdBFS".
+    const skipPrefix = unit.startsWith('dB') || ['%', 'deg', '°', '°C', 'bit', 'FS'].includes(unit);
     if (!skipPrefix) {
       for (const [scale, pfx] of prefixes) {
         if (abs >= scale * 0.9999 && abs < scale * 1000) {

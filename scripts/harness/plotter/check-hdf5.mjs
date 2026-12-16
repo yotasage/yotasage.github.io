@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import * as importedStream from '../../../lib/waveforms/stream/index.ts';
 import * as importedLimits from '../../../lib/waveforms/limits.ts';
-import * as importedFft from '../../../lib/fft/data/parsers.ts';
+import * as importedFft from '../../../lib/fft/data/open.ts';
 import * as importedRt from '../../../lib/waveforms/h5runtime.ts';
 import * as importedNode from '../../../lib/waveforms/h5node.ts';
 import { findPython } from './check-mat5.mjs';
@@ -274,9 +274,9 @@ async function fftAndSpeed() {
     f.create_dataset({ name: 'v', data: Float64Array.from({ length: 1024 }, (_, i) => Math.sin(i / 10)) }).create_attribute('unit', 'V');
   });
   try {
-    const ds = await fft.parseUploadedFile(new File([bytes], 'scope.h5'), 'fft1');
+    const ds = await fft.openFile(new File([bytes], 'scope.h5'), 'fft1');
     const names = ds.columns.map((c) => c.name).join(', ');
-    if (ds.format !== 'scope' || ds.rows !== 1024 || !/^Time.*, v$/.test(names)) p.push(`FFT: ${ds.format}, ${ds.rows} rows, columns ${names}`);
+    if (ds.format === 'csv' || ds.rows !== 1024 || !/^Time.*, v$/.test(names)) p.push(`FFT: ${ds.format}, ${ds.rows} rows, columns ${names}`);
     if (ds.data[1][100] !== Math.sin(10)) p.push(`FFT: v[100] = ${ds.data[1][100]}`);
   } catch (e) {
     p.push(`FFT tool: ${e.message}`);

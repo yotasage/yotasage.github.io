@@ -1,6 +1,6 @@
 /* The serial monitor's Guide tab (U4b, D480–D490; components/Serial/SerialViews.tsx): a readable page over the Monitor,
- * the contents list in a column beside the text (a fold at phone width, D483), two small sketches drawn with CSS and
- * the pausing table. Only the studio's --pl-* tokens, so Light, Dark and High Contrast follow the theme. */
+ * the contents list in a column beside the text (a fold at phone width, D483), a sketch of the page drawn with CSS, the
+ * chapter's figures F1–F5 (V6a) and the pausing table. Only the studio's --pl-* tokens, so Light, Dark and High Contrast follow the theme. */
 
 .page {
   display: grid;
@@ -125,6 +125,7 @@
 }
 
 .code {
+  font-variant-ligatures: none;
   padding: 0 4px;
   border-radius: var(--pl-radius-s);
   background: var(--pl-well);
@@ -227,27 +228,51 @@
   grid-area: r;
 }
 
-.tileFig {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+/* --- the chapter's figures F1–F5 (V6a, GuideFigures.tsx): boxes, lines in mono with the value marked ---------------- */
+
+.h4 {
+  margin: var(--pl-space-3) 0 var(--pl-space-2);
+  font: 600 var(--pl-text-m) / 1.4 var(--pl-font);
+  scroll-margin-top: var(--pl-space-3);
 }
 
-.lgBox,
-.tileBox {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 120px;
-  padding: 8px 10px;
-  border: 1px solid var(--pl-line-strong);
-  border-radius: var(--pl-radius-s);
-  background: var(--pl-panel);
+.h4:focus {
+  outline: none;
 }
 
-.tileBox {
-  border-left: 3px solid var(--pl-accent);
+.h4:focus-visible {
+  outline: 2px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+.mk,
+.kept {
+  border-radius: 2px;
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink);
+  box-shadow: inset 0 -2px 0 var(--pl-accent);
+}
+
+.kept {
+  font-variant-ligatures: none;
+  padding: 0 3px;
+  font: 500 12px / 1.5 var(--pl-mono);
+  white-space: pre;
+}
+
+.mono {
+  font-variant-ligatures: none;
+  font: 400 12px / 1.45 var(--pl-mono);
+  overflow-wrap: anywhere;
+}
+
+.small {
+  color: var(--pl-ink-2);
+  font: 400 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+}
+
+.dim {
+  color: var(--pl-ink-3);
 }
 
 .boxKind {
@@ -256,42 +281,8 @@
 }
 
 .boxName {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   font: 600 var(--pl-text-m) / 1.3 var(--pl-font);
-}
-
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--pl-accent);
-}
-
-.col {
-  padding: 1px 5px;
-  border-radius: 3px;
-  color: var(--pl-ink-2);
-  font: 400 12px / 1.4 var(--pl-mono);
-}
-
-.colOn {
-  background: var(--pl-accent-soft);
-  color: var(--pl-ink);
-}
-
-.pin {
-  color: var(--pl-accent);
-  font-size: 9px;
-}
-
-.arrow {
-  width: 48px;
-  height: 16px;
-  fill: none;
-  stroke: var(--pl-ink-2);
-  stroke-width: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .tileVal {
@@ -302,6 +293,194 @@
   color: var(--pl-ink-2);
   font-size: 12px;
   font-weight: 400;
+}
+
+.stage,
+.fileBox {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-panel);
+}
+
+.stageTile {
+  border-left: 3px solid var(--pl-accent);
+}
+
+/* F1: the stages in a row joined by arrows; the tile and the logger stacked at the end */
+.flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr);
+  gap: 18px;
+  align-items: center;
+}
+
+.flow > .stage::after {
+  position: absolute;
+  top: 50%;
+  right: -16px;
+  color: var(--pl-ink-2);
+  content: '→';
+  font: 400 14px / 1 var(--pl-font);
+  transform: translateY(-50%);
+}
+
+.fork {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* F2 and F5: the line or regex, then one row per step or piece */
+.steps,
+.regexFig {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--pl-line-strong);
+  border-radius: var(--pl-radius-s);
+  background: var(--pl-well);
+}
+
+.sampleRow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lineCode {
+  font-variant-ligatures: none;
+  padding: 4px 6px;
+  border: 1px solid var(--pl-line);
+  border-radius: 3px;
+  background: var(--pl-panel);
+  font: 400 12px / 1.5 var(--pl-mono);
+  overflow-wrap: anywhere;
+}
+
+.stepList,
+.pieceList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepRow {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) minmax(0, auto);
+  gap: 4px 8px;
+  align-items: center;
+  padding: 5px 8px;
+  border: 1px solid var(--pl-line);
+  border-radius: 3px;
+  background: var(--pl-panel);
+}
+
+.stepN {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--pl-well);
+  color: var(--pl-ink-2);
+  font: 600 11px / 1 var(--pl-font);
+}
+
+.stepWhat {
+  min-width: 0;
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+.stepLeft {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.arrowTxt {
+  color: var(--pl-ink-3);
+}
+
+.valueRow {
+  font: 600 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+}
+
+.piece {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  font-size: var(--pl-text-s);
+  line-height: var(--pl-text-s-line);
+}
+
+/* F3 and F4: boxes side by side, each file's lines in mono */
+.uses {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.valueChip {
+  padding: 2px 10px;
+  border: 1px solid var(--pl-accent);
+  border-radius: 999px;
+  background: var(--pl-accent-soft);
+  color: var(--pl-ink);
+  font: 400 var(--pl-text-s) / var(--pl-text-s-line) var(--pl-font);
+}
+
+.usesTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.usesTop > .stage {
+  min-width: 120px;
+}
+
+.usesRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  align-items: start;
+  gap: 8px;
+  align-self: stretch;
+}
+
+.fileLines {
+  font-variant-ligatures: none;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px;
+  border-radius: 3px;
+  background: var(--pl-well);
+  font: 400 11px / 1.5 var(--pl-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (forced-colors: active) {
+  .mk,
+  .kept {
+    background: Mark;
+    color: MarkText;
+  }
 }
 
 /* --- the pausing table --------------------------------------------------------------------------------------------- */
@@ -407,6 +586,27 @@
 /* --- phone width: the contents list folds (D483) ------------------------------------------------------------------- */
 
 @media (max-width: 700px) {
+  .flow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flow > .stage::after {
+    top: auto;
+    right: auto;
+    bottom: -17px;
+    left: 50%;
+    content: '↓';
+    transform: translateX(-50%);
+  }
+
+  .stepRow {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+
+  .stepLeft {
+    grid-column: 2;
+  }
+
   .page {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--pl-space-3);

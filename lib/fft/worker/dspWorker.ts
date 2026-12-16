@@ -1,102 +1,44 @@
-// Dedicated Web Worker for heavy FFT / Welch / Resampling computation.
-import type { AnalysisResult, ParsedDataset, Setup, SignalDef } from '../types';
-import { analyzeDataset } from '../metrics/analyze';
-import { ackTaken, checkHandoffPayload, listenFftHandoff, SCAN_SLICE, scanColumnsSteps, type CheckedHandoff, type ColumnScan } from '../../waveforms/fftChannel';
+// The FFT tool's analysis worker (P1a, D13; architecture.md §4): every message is checked (protocol.ts `checkRequest`),
+// datasets are held once in the core (core.ts), analyses and tone fits run as sliced jobs that a cancel or a newer
+// analysis of the same panel stops at the next slice (E34), results go back with their power transferred (E33), and
+// queries and band powers are answered between slices from each panel's last result.
+
+import { ackTaken, checkHandoffPayload, listenFftHandoff, SCAN_SLICE, scanColumnsSteps, type CheckedHandoff } from '../../waveforms/fftChannel';
 import { takeHandoff } from '../../waveforms/handoffStore';
 import { datasetFromHandoff } from '../data/handoff';
-import { fitRecordTone, type RecordToneFit } from '../dsp/coherentRecord';
-import { setAnalysisSink, type AnalysisCount } from '../dsp/progress';
+import { openUnit, readProblem } from '../data/open';
+import { fingerprint } from '../data/fingerprint';
+import { computeWindowFacts, FACTS_PROTO_MAX } from '../../dsp/windowFacts';
+import { DEFAULT_WINDOW_PARAMS, type WindowKind } from '../../dsp/windows';
+import type { AnalysisCount } from '../dsp/progress';
+import { FftCore, JobQueue, messageTurn, NOT_HELD, resultWire } from './core';
+import { checkRequest, refusedIds, type HandoffReply, type Reply, type Request } from './protocol';
 
-export interface WorkerAnalyzeRequest {
-  id: number;
-  /** 'fitTone' (BL227): the tone frequency fitted over the record from Start (dsp/coherentRecord.ts). */
-  kind: 'analyze' | 'fitTone';
-  /** The dataset's key; `dataset` is sent the first time only (client.ts `useKey`). */
-  key: number;
-  dataset: ParsedDataset | null;
-  signal: SignalDef;
-  setup: Setup;
-}
-
-export interface WorkerAnalyzeResponse {
-  id: number;
-  ok: true;
-  result: AnalysisResult;
-}
-
-export interface WorkerFitResponse {
-  id: number;
-  ok: true;
-  fit: RecordToneFit;
-}
-
-/**
- * O3c: an analysis's share while it runs (dsp/progress.ts; posted at most every `PROGRESS_MS` and at the end of each
- * count), heard by the page while the worker computes (client.ts `onProgress`).
- */
-export interface WorkerProgressMessage {
-  id: number;
-  progress: number;
-  count?: AnalysisCount;
-}
+/** O3c: an analysis's share is posted at most this often (and at the end of each count). */
 const PROGRESS_MS = 40;
 
-export interface WorkerErrorResponse {
-  id: number;
-  ok: false;
-  error: string;
-}
+const core = new FftCore();
+const jobs = new JobQueue(messageTurn());
 
-/** The error of a request naming a dataset the worker no longer holds (client.ts then sends it again). */
-export const NOT_HELD = 'Dataset not held by the worker';
-
-/**
- * O1e: the plotter's sends are received here, not on the page: the structured clone of a 10 M-sample message (and of
- * the IndexedDB record) is undone on the thread that takes it, which on the page was a 63–82 ms task. `listen` starts
- * the tab's half of the protocol (lib/waveforms/fftChannel.ts) once, with the URL's stored send (`take`).
- */
-export interface WorkerListenRequest {
-  kind: 'listen';
-  hello: boolean;
-  take: string | null;
-}
-
-/**
- * What the worker tells the page about a send: reading (samples, every column; O3c: the trace's name and bytes), its
- * share while it is checked and kept (O3c), received (held under `key`, with the page's own copy), or refused.
- */
-export type WorkerHandoffMessage =
-  | { kind: 'handoff'; phase: 'reading'; samples: number; name?: string; bytes?: number }
-  | { kind: 'handoff'; phase: 'progress'; done: number }
-  | { kind: 'handoff'; phase: 'done'; key: number; p: CheckedHandoff; scans: ColumnScan[] }
-  | { kind: 'handoff'; phase: 'bad' };
-
-/** The datasets held, most recent last (the client's `WORKER_DATASETS`, 3). */
-const HELD = 3;
-const held = new Map<number, ParsedDataset>();
-
-function holdDataset(key: number, ds: ParsedDataset | null): ParsedDataset | null {
-  const have = held.get(key) ?? ds;
-  held.delete(key);
-  if (!have) return null;
-  held.set(key, have);
-  while (held.size > HELD) held.delete(held.keys().next().value as number);
-  return have;
-}
-
-/** Received datasets are held under negative keys, so they never meet the page's own (client.ts). */
-let recvKey = 0;
-let listening = false;
-
-function post(m: WorkerHandoffMessage, transfer: Transferable[] = []): void {
+function post(m: Reply | HandoffReply, transfer: Transferable[] = []): void {
   (self as unknown as { postMessage(m: unknown, t: Transferable[]): void }).postMessage(m, transfer);
 }
 
-/** A checked send: every column scanned, the dataset held, and a copy (made here) moved to the page. */
+function failure(err: Error): { code: 'notHeld' | 'failed'; error: string } {
+  return { code: err.message === NOT_HELD ? 'notHeld' : 'failed', error: err.message || 'Analysis failed' };
+}
+
+/** Received datasets are held under negative keys, so they never meet the page's own. */
+let recvKey = 0;
+let listening = false;
+
+/**
+ * A checked plotter send (O1e): every column scanned, the dataset held, and only its metadata sent to the page (D13:
+ * the page keeps no copy; it names the dataset by `key`).
+ */
 function receive(p: CheckedHandoff): void {
   const bytes = p.columns.reduce((s, c) => s + c.byteLength, 0);
-  post({ kind: 'handoff', phase: 'reading', samples: p.samples.length * p.columns.length, name: p.sourceLabel, bytes });
-  // O3c: the scan's share by its slices (to 85 %), then the copy for the page.
+  post({ t: 'handoff', phase: 'reading', samples: p.samples.length * p.columns.length, name: p.sourceLabel, bytes });
   const slices = p.columns.reduce((s, c) => s + Math.ceil(c.length / SCAN_SLICE), 0) || 1;
   const g = scanColumnsSteps(p);
   let r = g.next();
@@ -107,71 +49,189 @@ function receive(p: CheckedHandoff): void {
     const now = performance.now();
     if (now - at >= PROGRESS_MS) {
       at = now;
-      post({ kind: 'handoff', phase: 'progress', done: Math.min(0.85, (0.85 * k) / slices) });
+      post({ t: 'handoff', phase: 'progress', done: Math.min(0.95, (0.95 * k) / slices) });
     }
     r = g.next();
   }
   const scans = r.value;
-  if (!scans) return post({ kind: 'handoff', phase: 'bad' });
-  post({ kind: 'handoff', phase: 'progress', done: 0.85 });
+  if (!scans) return post({ t: 'handoff', phase: 'bad' });
   const key = --recvKey;
-  holdDataset(key, datasetFromHandoff(p, scans));
-  const copies = scans.map((c) => ({ values: c.values.slice(), min: c.min, max: c.max }));
-  const values = copies.map((c) => c.values);
-  post({ kind: 'handoff', phase: 'done', key, p: { ...p, samples: values[0], columns: values }, scans: copies }, values.map((v) => v.buffer));
+  const ds = datasetFromHandoff(p, scans);
+  core.hold(key, ds);
+  const none = new Float64Array(0);
+  post({ t: 'handoff', phase: 'done', key, p: { ...p, samples: none, columns: [] }, meta: { ...ds, data: [] } });
 }
 
-self.onmessage = (ev: MessageEvent<WorkerAnalyzeRequest | WorkerListenRequest>) => {
-  const msg = ev.data;
-  if (msg && msg.kind === 'listen') {
-    if (listening) return;
-    listening = true;
-    const take = typeof msg.take === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(msg.take) ? msg.take : null;
-    if (take) {
-      void takeHandoff(take).then((raw) => {
-        const p = raw ? checkHandoffPayload(raw) : null;
-        if (!p) return;
-        // O3c: the plotter that opened this tab ends its "Opening the FFT tool…".
-        ackTaken(take);
-        receive(p);
-      });
-    }
-    listenFftHandoff(receive, { hello: !!msg.hello, seen: take });
+/**
+ * P1b: after the first result, the shape figures (sidelobe, scallop loss, bandwidths: about 20 ms each, cached by
+ * kind) of the fixed windows are worked out while the worker is idle, one window a task, so changing to one of them
+ * does not wait for its figures (B-SETTING).
+ */
+const AHEAD: WindowKind[] = ['hann', 'blackman-harris', 'flattop', 'blackman', 'nuttall', 'hamming', 'rectangular', 'bartlett'];
+let ahead = -1;
+function workAhead(): void {
+  if (ahead >= AHEAD.length) return;
+  if (jobs.size > 0 || reading.size > 0) {
+    setTimeout(workAhead, 50);
     return;
   }
-  if (!msg || (msg.kind !== 'analyze' && msg.kind !== 'fitTone')) return;
-  try {
-    const dataset = holdDataset(msg.key, msg.dataset);
-    if (!dataset) throw new Error(NOT_HELD);
-    if (msg.kind === 'fitTone') {
-      const fitResp: WorkerFitResponse = { id: msg.id, ok: true, fit: fitRecordTone(dataset, msg.signal, msg.setup) };
-      self.postMessage(fitResp);
+  computeWindowFacts(AHEAD[ahead++], DEFAULT_WINDOW_PARAMS, FACTS_PROTO_MAX);
+  setTimeout(workAhead, 0);
+}
+
+/** P1b: files being read here, by the page's request number, with their cancel flag. */
+const reading = new Map<number, { aborted: boolean }>();
+
+/** Columns under this many bytes go back to the page too (it keeps a copy and can analyse them itself, E37). */
+const KEEP_ON_PAGE_BYTES = 4 << 20;
+
+/**
+ * P1b: reads a file with lib/fft/data/open.ts here, off the page (B-LONG: the readers' and the column scan's long
+ * tasks), and holds the dataset under the page's key.
+ */
+function read(msg: Extract<Request, { t: 'read' }>): void {
+  const req = msg.req;
+  const abort = { aborted: false };
+  reading.set(req, abort);
+  let last = -Infinity;
+  void openUnit(
+    msg.companion ? { file: msg.file, companion: msg.companion } : { file: msg.file },
+    msg.id,
+    {
+      onBytes: (bytes, total) => {
+        const now = performance.now();
+        if (now - last < PROGRESS_MS) return;
+        last = now;
+        post({ t: 'read', req, phase: 'progress', bytes, total });
+      },
+      signal: abort,
+    },
+    msg.fix,
+    msg.name,
+  ).then(
+    (ds) => {
+      reading.delete(req);
+      if (abort.aborted) return post({ t: 'read', req, phase: 'failed', problem: readProblem(Object.assign(new Error('cancelled'), { code: 'cancelled' }), msg.name) });
+      // X2a: the link's match (lib/fft/state/link.ts `linkMatches`): the file's size and a fingerprint of the samples.
+      ds.bytes = msg.file.size;
+      ds.fp = fingerprint(ds.data, ds.rows);
+      const bytes = ds.data.reduce((n, c) => n + c.byteLength, 0);
+      const full = bytes < KEEP_ON_PAGE_BYTES;
+      // Posted (cloned) before the core holds it, which may keep an evenly spaced time column as t0 and dt.
+      post({ t: 'read', req, phase: 'done', ds: full ? ds : { ...ds, data: [] }, full });
+      core.hold(msg.key, ds);
+    },
+    (err: unknown) => {
+      reading.delete(req);
+      post({ t: 'read', req, phase: 'failed', problem: readProblem(abort.aborted ? Object.assign(new Error('cancelled'), { code: 'cancelled' }) : err, msg.name) });
+    },
+  );
+}
+
+function handle(msg: Request): void {
+  switch (msg.t) {
+    case 'open':
+      core.hold(msg.key, msg.ds);
+      return;
+    case 'drop':
+      core.drop(msg.key);
+      return;
+    case 'read':
+      return read(msg);
+    case 'cancelRead': {
+      const a = reading.get(msg.req);
+      if (a) a.aborted = true;
       return;
     }
-    // O3c: the share while it runs (throttled; a count's last step always goes).
-    const id = msg.id;
-    let last = -Infinity;
-    setAnalysisSink((done: number, count?: AnalysisCount) => {
-      const now = performance.now();
-      if (now - last < PROGRESS_MS && !(count && count.n === count.of)) return;
-      last = now;
-      const m: WorkerProgressMessage = { id, progress: done, ...(count ? { count } : {}) };
-      self.postMessage(m);
-    });
-    let result: AnalysisResult;
-    try {
-      result = analyzeDataset(dataset, msg.signal, msg.setup);
-    } finally {
-      setAnalysisSink(null);
+    case 'receive': {
+      if (listening) return;
+      listening = true;
+      const take = msg.take;
+      if (take) {
+        void takeHandoff(take).then((raw) => {
+          const p = raw ? checkHandoffPayload(raw) : null;
+          if (!p) return;
+          // O3c: the plotter that opened this tab ends its "Opening the FFT tool…".
+          ackTaken(take);
+          receive(p);
+        });
+      }
+      listenFftHandoff(receive, { hello: msg.hello, seen: take });
+      return;
     }
-    const resp: WorkerAnalyzeResponse = { id: msg.id, ok: true, result };
-    self.postMessage(resp);
-  } catch (err) {
-    const resp: WorkerErrorResponse = {
-      id: msg.id,
-      ok: false,
-      error: err instanceof Error ? err.message : 'Analysis failed',
-    };
-    self.postMessage(resp);
+    case 'analyse': {
+      const job = msg.job;
+      let last = -Infinity;
+      jobs.submit({
+        id: job,
+        panel: msg.panel,
+        steps: core.analyse(msg.key, msg.panel, msg.signal, msg.setup),
+        progress: (done: number, count?: AnalysisCount) => {
+          const now = performance.now();
+          if (now - last < PROGRESS_MS && !(count && count.n === count.of)) return;
+          last = now;
+          post({ t: 'progress', job, done, ...(count ? { count } : {}) });
+        },
+        done: (result) => {
+          const { wire, transfer } = resultWire(result);
+          if (ahead < 0) {
+            ahead = 0;
+            setTimeout(workAhead, 50);
+          }
+          post({ t: 'result', job, result: wire }, transfer);
+        },
+        failed: (err) => post({ t: 'error', job, ...failure(err) }),
+        cancelled: () => post({ t: 'cancelled', job }),
+      });
+      return;
+    }
+    case 'fit': {
+      const job = msg.job;
+      const { key, signal, setup } = msg;
+      jobs.submit({
+        id: job,
+        panel: '',
+        steps: (function* () {
+          yield;
+          return core.fit(key, signal, setup);
+        })(),
+        done: (fit) => post({ t: 'fitted', job, fit }),
+        failed: (err) => post({ t: 'error', job, ...failure(err) }),
+        cancelled: () => post({ t: 'cancelled', job }),
+      });
+      return;
+    }
+    case 'cancel':
+      jobs.cancel(msg.job);
+      return;
+    case 'query': {
+      const q = core.query(msg.panel, msg.f, msg.unit, msg.scale, msg.view, msg.columns);
+      if (!q) return post({ t: 'error', req: msg.req, code: 'failed', error: 'No result for this panel yet' });
+      return post({ t: 'query', req: msg.req, ...q });
+    }
+    case 'bandPower': {
+      const b = core.bandPower(msg.panel, msg.f1, msg.f2);
+      if (!b) return post({ t: 'error', req: msg.req, code: 'failed', error: 'No result for this panel yet' });
+      return post({ t: 'bandPower', req: msg.req, ...b });
+    }
+    case 'cursors': {
+      const c = core.cursors(msg.panel, msg.a, msg.b, msg.unit, msg.scale);
+      if (!c) return post({ t: 'error', req: msg.req, code: 'failed', error: 'No result for this panel yet' });
+      return post({ t: 'cursors', req: msg.req, ...c });
+    }
+    case 'peak': {
+      const pk = core.peak(msg.panel, msg.dir, msg.from, msg.first, msg.last);
+      if (!pk) return post({ t: 'error', req: msg.req, code: 'failed', error: 'No result for this panel yet' });
+      return post({ t: 'peak', req: msg.req, ...pk });
+    }
   }
+}
+
+self.onmessage = (ev: MessageEvent<unknown>) => {
+  const msg = checkRequest(ev.data);
+  if (!msg) {
+    post({ t: 'error', ...refusedIds(ev.data), code: 'bad', error: 'Refused: not a valid request' });
+    return;
+  }
+  handle(msg);
 };

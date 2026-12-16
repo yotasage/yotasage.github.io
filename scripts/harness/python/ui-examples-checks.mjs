@@ -15,11 +15,12 @@ const shotsDir = process.env.PYTHON_SHOTS_DIR || join(repoRoot, '.local', 'harne
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 const PROBE_CSP_REFUSAL = /Refused to connect to https:\/\/(pypi\.org|api\.github\.com|jsonplaceholder\.typicode\.com)\/.*Content Security Policy/;
 
-function isExternal(url) {
+// The host under test counts as local too, so the checks also run against the live site (python.yotasage.com).
+function isExternal(url, siteHost) {
   try {
     const u = new URL(url);
     return (u.protocol === 'http:' || u.protocol === 'https:' || u.protocol === 'ws:' || u.protocol === 'wss:')
-      && !LOCAL_HOSTS.has(u.hostname);
+      && !LOCAL_HOSTS.has(u.hostname) && u.hostname !== siteHost;
   } catch {
     return false;
   }
@@ -141,7 +142,8 @@ export async function runExamplesUiSuite(
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const routed = [];
-    await ctx.route((url) => isExternal(url.href), async (route) => {
+    const siteHost = new URL(baseUrl).hostname;
+    await ctx.route((url) => isExternal(url.href, siteHost), async (route) => {
       routed.push(route.request().url());
       await route.abort();
     });

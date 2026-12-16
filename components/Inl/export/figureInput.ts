@@ -1,0 +1,159 @@
+/**
+ * E5a (D83, D92): what draws a figure of the Export tab: its kind and source (E1's `ExportFigure`) resolved against the
+ * session, then E2's input builder for the family, never the Analyser's selection, zoom or looks. `figureMake` gives a
+ * `make(theme, w, h)` for the look (E3's `lookSource`) or, for the settling chart (formats `drawn`, no look yet: BL489),
+ * a plain `build`; or why it cannot: `gone` (the source is no longer in the session) or `empty` (the chart has nothing
+ * for it now). The Sweep's lanes come from the worker first (`SweepRequests`, Preview.tsx), handed in as `lanes`.
+ * Plain TypeScript, no React; the part `exportTab`.
+ */
+import '../../../lib/ui/i18nRegister/inlLater';
+import '../../../lib/ui/i18nRegister/inlNotes';
+import { noteNumber, seriesSource, type NoteOptions } from '../../../lib/inl/plot/annotate';
+import type { ResultsSeries } from '../../../lib/inl/chart/results';
+import type { DisplayList } from '../../../lib/plotter/scene/list';
+import { settlingList } from '../../../lib/inl/chart/settling';
+import type { ChartTheme } from '../../../lib/inl/chart/theme';
+import type { FigureSize } from '../../../lib/inl/export/figures';
+import type { ExportSetup } from '../../../lib/plotter/exportPresets';
+import type { FigureInput } from '../../../lib/inl/export/pyspec/index';
+import { PAIR_ID, type ExportFigure } from '../../../lib/inl/exportTab/doc';
+import type { TFunc } from '../../../lib/ui/i18n';
+import type { AdcShown } from '../adcView';
+import { linksOf } from '../links';
+import { logName } from '../logLook';
+import { laneMetas, sweepInput, type SweepLanes } from '../overviewLanes';
+import { traceNames } from '../plotLooks';
+import { PAIR_SOURCE, type ResultSource } from '../resultSources';
+import type { InlSession } from '../useInlSession';
+import { adcChartWords, adcInput } from './inputs/adc';
+import { archInput, archView } from './inputs/arch';
+import { compareData, compareInput } from './inputs/compare';
+import { driftInput, driftView } from './inputs/drift';
+import { resultsInput, resultsParts } from './inputs/results';
+import { settlingInput, stepsOf } from './inputs/settling';
+
+/** What the figures are made of: the session and its sources, and the page's words. */
+export interface FigureEnv {
+  x: InlSession;
+  sources: readonly ResultSource[];
+  adc: readonly AdcShown[];
+  t: TFunc;
+}
+
+/** A figure's own size in units (the Default preset draws it so; others keep its aspect when they give no height). */
+export const OWN_SIZE: Readonly<Record<string, FigureSize>> = Object.freeze({
+  chart: { width: 760, height: 440 },
+  stacked: { width: 315, height: 440 },
+  settling: { width: 560, height: 220 },
+});
+
+export type FigureMake =
+  | { look: true; size: FigureSize; make(theme: ChartTheme, width: number, height: number): FigureInput; notes?: NoteOptions }
+  | { look: false; size: FigureSize; build(theme: ChartTheme, width: number, height: number): DisplayList };
+
+export type FigureMiss = 'gone' | 'empty';
+
+const RESULTS = new Set(['transfer', 'inl', 'dnl', 'hist']);
+const COMPARE = new Set(['runs', 'updown', 'drift', 'noise', 'pair', 'logs']);
+
+/** The DAC source a figure names (the pair by `PAIR_ID`), or undefined. */
+export const dacOf = (fig: Pick<ExportFigure, 'source'>, sources: readonly ResultSource[]): ResultSource | undefined =>
+  sources.find((s) => (fig.source.id === PAIR_ID ? s.id === PAIR_SOURCE : s.id === fig.source.id));
+
+/** E5b: the Sweep's pair lanes a figure shows (`options.lanes`, a comma list of `diff`, `p`, `n`, `cm`; empty: A − B
+ *  alone, the lane the Sweep always keeps). */
+export const SWEEP_LANES = ['diff', 'p', 'n', 'cm'] as const;
+export type SweepLane = (typeof SWEEP_LANES)[number];
+export function sweepTraces(options: Readonly<Record<string, unknown>>): Record<SweepLane, boolean> {
+  const on = typeof options.lanes === 'string' && options.lanes ? options.lanes.split(',') : ['diff'];
+  return { diff: on.includes('diff'), p: on.includes('p'), n: on.includes('n'), cm: on.includes('cm') };
+}
+
+/** E5c: the page a figure is drawn on: the look's, or its own size as a Custom setup (the preview and the files). */
+export function ownSetup(setup: ExportSetup, fig: Pick<ExportFigure, 'size'>): ExportSetup {
+  return fig.size ? { ...setup, preset: 'custom', widthPt: fig.size.widthPt, heightPt: fig.size.heightPt } : setup;
+}
+
+/** The figure's own size: a pair stacked is narrow, the settling chart wide and low. */
+export function ownSize(fig: Pick<ExportFigure, 'kind' | 'options'>): FigureSize {
+  if (fig.kind === 'settling') return OWN_SIZE.settling;
+  return fig.options.layout === 'stacked' ? OWN_SIZE.stacked : OWN_SIZE.chart;
+}
+
+/**
+ * E6m: a results chart's markers find their code's point (as noteSources.ts `resultsSource` does for the page, kept here
+ * so the part imports no first-load module) and are labelled in the page's words, in the preview and every drawn file.
+ */
+function resultsNotes(kind: string, s: ResultsSeries, cmp: ResultsSeries | null, colour: string, looks: ExportFigure['looks'], t: TFunc): NoteOptions {
+  const col = (id: string) => looks[id]?.colour ?? colour;
+  const source =
+    kind === 'inl'
+      ? seriesSource({ inl: { codes: s.codes, y: s.inl, colour: col('inl') }, compare: cmp ? { codes: cmp.codes, y: cmp.inl, colour: looks.compare?.colour } : null })
+      : kind === 'dnl'
+        ? seriesSource({ dnl: { codes: s.stepCode, y: s.dnl, colour: col('dnl') } })
+        : kind === 'transfer'
+          ? seriesSource({ level: { codes: s.codes, y: s.levels, colour: col('level') } })
+          : null;
+  const unit = kind === 'transfer' ? 'V' : kind === 'hist' ? '' : 'LSB';
+  return { source, unit, placeholder: t('inl.ann.placeholder'), label: (code, v) => t('inl.ann.markerLabel', { code, value: `${noteNumber(v)}${unit ? ` ${unit}` : ''}` }) };
+}
+
+/** How to draw `fig` now, or why it cannot be drawn. A Sweep figure needs its `lanes` (null: not asked yet → `empty`). */
+export function figureMake(fig: ExportFigure, env: FigureEnv, lanes?: SweepLanes | null): FigureMake | FigureMiss {
+  const { x, sources, adc, t } = env;
+  const size = ownSize(fig);
+  const names = traceNames(t);
+  const interval = x.edit.stages.interval;
+  const pick = typeof fig.code === 'number' ? fig.code : null;
+  const look = (make: (theme: ChartTheme, w: number, h: number) => FigureInput): FigureMake => ({ look: true, size, make });
+  switch (fig.source.kind) {
+    case 'adc': {
+      const a = adc.find((q) => q.id === fig.source.id);
+      if (!a) return 'gone';
+      const b = adcInput(a, fig.kind === 'adc-trans' ? 'trans' : 'hist', adcChartWords(t, a));
+      return b ? look((th, w, h) => ({ family: 'adc', input: b(th, w, h) })) : 'empty';
+    }
+    case 'sweep': {
+      if (!x.logs?.logs.length) return 'gone';
+      if (!lanes) return 'empty';
+      return look((th, w, h) => ({ family: 'sweep', input: sweepInput(lanes, th, w, h, undefined, { traces: {} }, names) }));
+    }
+    case 'settling': {
+      if (!x.logs?.logs.some((l) => l.id === fig.source.id)) return 'gone';
+      const b = settlingInput(stepsOf(x, fig.source.id), t);
+      return b ? { look: false, size, build: (th, w, h) => settlingList(b(th, w, h)) } : 'empty';
+    }
+    case 'dac':
+      break;
+  }
+  const src = dacOf(fig, sources);
+  if (!src) return 'gone';
+  if (RESULTS.has(fig.kind)) {
+    const parts = resultsParts(src, { interval }, t);
+    if (!parts) return 'empty';
+    const b = resultsInput(src, fig.kind as 'inl', { guides: { half: false, one: false } }, t, parts);
+    return { look: true, size, make: (th: ChartTheme, w: number, h: number): FigureInput => ({ family: 'results', input: b(th, w, h) }), notes: resultsNotes(fig.kind, parts.series, parts.compare?.series ?? null, src.colour, fig.looks, t) };
+  }
+  if (COMPARE.has(fig.kind)) {
+    const kind = fig.kind as 'runs';
+    const data = compareData(kind, sources, src, x, laneMetas(x), interval, pick, t);
+    if (!data) return 'empty';
+    const b = compareInput(kind, data, src, { guides: { half: false, one: false }, diffView: false, side: fig.options.layout === 'side' || fig.options.layout === 'stacked', names }, t);
+    return look((th, w, h) => ({ family: 'compare', input: b(th, w, h) }));
+  }
+  if (fig.kind === 'bits' || fig.kind === 'allan') {
+    const v = archView(fig.kind, src, interval, pick, false, t);
+    const b = v && archInput(v, src.colour, { names }, t);
+    if (!b) return 'empty';
+    return 'bits' in b ? look((th, w, h) => ({ family: 'bits', input: b.bits(th, w, h) })) : look((th, w, h) => ({ family: 'allan', input: b.allan(th, w, h) }));
+  }
+  if (fig.kind === 'model' || fig.kind === 'aux') {
+    const auxId = linksOf(x.edit.links, src.id).auxiliary;
+    const auxLog = auxId ? x.logs?.logs.find((l) => l.id === auxId) : undefined;
+    const v = driftView(fig.kind, src, interval, pick, auxLog ? logName(x.edit, auxLog) : t('inl.aux.value'), t);
+    const b = v && driftInput(v, src.colour, { names }, t);
+    if (!b) return 'empty';
+    return 'model' in b ? look((th, w, h) => ({ family: 'drift-model', input: b.model(th, w, h) })) : look((th, w, h) => ({ family: 'aux', input: b.aux(th, w, h) }));
+  }
+  return 'empty';
+}

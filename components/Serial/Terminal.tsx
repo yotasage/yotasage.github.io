@@ -30,16 +30,21 @@ interface TerminalProps {
   onCopy: (mode?: CopyMode) => void;
   /** S5c1, D142: "Log this value" on a value the selection picks (S5c2's logger editor receives it). */
   onLogValue?: (pick: ValuePick) => void;
+  /** V3a (D581): "Capture this value" opens the capture builder with steps suggested for the picked value. */
+  onCaptureValue?: (pick: ValuePick) => void;
   /** S5c3, D26: "Values in these lines" over the selected lines (the newest 200 the page holds). */
   onValuesIn?: (source: string, lines: string[]) => unknown;
+  /** W6 (R42, D700): the head's × closes the terminal view to the start page; the ports and loggers run on. */
+  onCloseView?: () => void;
 }
 
 /**
- * The terminal (S5a1): tabs per port when more than one is open, the view (terminalView.ts) with its "N new lines"
+ * The terminal (S5a1): a head with a tab per port and, at its right end, the × that closes the terminal view to the start
+ * page (W6, R42, D700–D701: shown while a source is open; ports and loggers run on), the view (terminalView.ts) with its "N new lines"
  * pill, the Frozen badge and the empty note. The view itself is outside React: React only hands it the source and the
  * settings; batches call `view.schedule()` (SerialTool.tsx).
  */
-export default function Terminal({ t, sources, active, states, onActivate, onClose, mirror, view, wrap, start, frozen, onFrozen, viewRef, onCopy, onLogValue, onValuesIn }: TerminalProps) {
+export default function Terminal({ t, sources, active, states, onActivate, onClose, mirror, view, wrap, start, frozen, onFrozen, viewRef, onCopy, onLogValue, onCaptureValue, onValuesIn, onCloseView }: TerminalProps) {
   const vp = useRef<HTMLDivElement | null>(null);
   const sc = useRef<HTMLDivElement | null>(null);
   const ly = useRef<HTMLDivElement | null>(null);
@@ -48,10 +53,12 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
   const pill = useRef<HTMLButtonElement | null>(null);
   const empty = useRef<HTMLDivElement | null>(null);
   const meas = useRef<HTMLSpanElement | null>(null);
-  const logBtn = useRef<HTMLButtonElement | null>(null);
+  const logBtn = useRef<HTMLDivElement | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; pick: boolean; times: boolean; sel: boolean } | null>(null);
   const logRef = useRef(onLogValue);
   logRef.current = onLogValue;
+  const capRef = useRef(onCaptureValue);
+  capRef.current = onCaptureValue;
   const frozenRef = useRef(frozen);
   frozenRef.current = frozen;
   const copyRef = useRef(onCopy);
@@ -115,6 +122,11 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
     v.logged = p;
     logRef.current?.(p);
   }, [viewRef]);
+  /** V3a (D581): "Capture this value": the picked value to the capture builder. */
+  const captureValue = useCallback(() => {
+    const p = viewRef.current?.valuePick();
+    if (p) capRef.current?.(p);
+  }, [viewRef]);
   /** S5c3: the selected lines' texts for "Values in these lines". */
   const valuesIn = useCallback(() => {
     const c = viewRef.current?.copySpec('none');
@@ -140,7 +152,8 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
   const name = sources.find((s) => s.id === active)?.name ?? '';
   return (
     <div className={css.term} data-testid="serial-terminal">
-      {sources.length > 1 && (
+      {sources.length > 0 && (
+        <div className={css.head} data-testid="serial-term-head">
         <div className={css.tabs} role="tablist" aria-label={t('serial.term.tabs')} data-testid="serial-tabs">
           {sources.map((s) => (
             <div key={s.id} style={{ display: 'flex' }}>
@@ -163,6 +176,12 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
             </div>
           ))}
         </div>
+        {onCloseView && (
+          <button type="button" className={css.viewClose} aria-label={t('serial.term.closeView')} title={t('serial.term.closeViewTitle')} onClick={onCloseView} data-testid="serial-term-close">
+            <IconClose />
+          </button>
+        )}
+        </div>
       )}
       <div ref={vp} className={css.viewport}>
         <div
@@ -184,18 +203,32 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
           </div>
         </div>
         <div ref={empty} className={css.empty} hidden>{t('serial.term.empty')}</div>
-        <button
-          ref={logBtn}
-          type="button"
-          className={selCss.logBtn}
-          hidden
-          title={t('serialSelect.logValueTitle')}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={logValue}
-          data-testid="serial-log-value"
-        >
-          {t('serialSelect.logValue')}
-        </button>
+        {/* V3a (D581): the selection's actions, placed together by the view (pickButton.ts) */}
+        <div ref={logBtn} className={selCss.pickBar} hidden data-testid="serial-pick-bar">
+          <button
+            type="button"
+            className={selCss.logBtn}
+            title={t('serialSelect.logValueTitle')}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={logValue}
+            data-testid="serial-log-value"
+          >
+            {t('serialSelect.logValue')}
+          </button>
+          {onCaptureValue && (
+            <button
+              type="button"
+              className={selCss.logBtn}
+              data-second=""
+              title={t('serialSelect.captureValueTitle')}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={captureValue}
+              data-testid="serial-capture-value"
+            >
+              {t('serialSelect.captureValue')}
+            </button>
+          )}
+        </div>
         <button ref={pill} type="button" className={css.pill} hidden title={t('serial.term.newLinesTitle')} onClick={() => viewRef.current?.follow()} data-testid="serial-pill" />
         <button type="button" className={css.frozen} hidden={!frozen} title={t('serial.term.frozenTitle')} onClick={() => onFrozen(false)} data-testid="serial-frozen">
           <IconFreeze />
@@ -211,6 +244,7 @@ export default function Terminal({ t, sources, active, states, onActivate, onClo
         onCopy={(m) => onCopy(m)}
         onSelectAll={() => viewRef.current?.selectAll()}
         onLogValue={logValue}
+        onCaptureValue={onCaptureValue ? captureValue : undefined}
         onValuesIn={onValuesIn ? valuesIn : undefined}
         onClose={closeMenu}
       />}
