@@ -87,19 +87,21 @@ function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
             {supply.channels.map((ch, n) => {
               const on = ch.armed && supply.master;
               return (
-                <div key={n} className={card.channel} data-on={on ? '' : undefined}>
-                  <span className={card.channelName}>
+                <div key={n} className={card.channel} data-on={on ? '' : undefined} data-ch={n + 1}>
+                  <p className={card.channelName}>
                     {t('bench.supply.channel', { n: n + 1 })}
                     {on && ch.mode !== 'off' && ch.mode !== '?' && <b className={card.mode}>{ch.mode}</b>}
-                  </span>
-                  <span className={card.value} data-live={n === 0 ? 'u1' : 'u2'} />
-                  <span className={card.value2} data-live={n === 0 ? 'i1' : 'i2'} />
-                  <span className={card.chSet}>{t('bench.look.set')} <b>{itemText(n === 0 ? 'set1' : 'set2', ctx)}</b></span>
-                  {(ch.ovp || ch.opp || ch.fuse) && (
-                    <span className={card.stdTrip}>
-                      {[ch.ovp && t('bench.supply.ovp'), ch.opp && t('bench.supply.opp'), ch.fuse && t('bench.supply.fuse')].filter(Boolean).join(', ')}
-                    </span>
-                  )}
+                    {(ch.ovp || ch.opp || ch.fuse) && (
+                      <span className={card.stdTrip}>
+                        {[ch.ovp && t('bench.supply.ovp'), ch.opp && t('bench.supply.opp'), ch.fuse && t('bench.supply.fuse')].filter(Boolean).join(', ')}
+                      </span>
+                    )}
+                  </p>
+                  <p className={card.pair}>
+                    <span className={card.value} data-live={n === 0 ? 'u1' : 'u2'} />
+                    <span className={card.value2} data-live={n === 0 ? 'i1' : 'i2'} />
+                  </p>
+                  <p className={card.chSet}>{t('bench.look.set')} <b>{itemText(n === 0 ? 'set1' : 'set2', ctx)}</b></p>
                 </div>
               );
             })}

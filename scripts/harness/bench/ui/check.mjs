@@ -215,9 +215,14 @@ async function main() {
   await sleep(300);
 
   // ---- u. step U1: the reading stands still; a long run asks before it is stopped ------------------------------------
+  // C5: at 1366 × 768, where the rail is folded and four cards stand in a row (the owner's answer 2: 42 px digits).
+  await page.size(1366, 768);
+  await sleep(500);
+  const rowTops = await page.eval(`[...document.querySelectorAll('[data-testid="bench-panel"]')].map((p) => Math.round(p.getBoundingClientRect().top))`);
   const steadyValues = await page.eval(`new Promise((res) => { const els = [...document.querySelectorAll('[data-testid="bench-panel"] [data-live="value"]')]; const mm = els.map(() => [1e9, 0, new Set()]); let n = 0; const id = setInterval(() => { els.forEach((e, i) => { const r = e.getBoundingClientRect(); mm[i][0] = Math.min(mm[i][0], r.width); mm[i][1] = Math.max(mm[i][1], r.width); mm[i][2].add(e.textContent); }); if (++n === 30) { clearInterval(id); res(els.map((e, i) => ({ min: mm[i][0], max: mm[i][1], texts: mm[i][2].size, px: parseFloat(getComputedStyle(e).fontSize) }))); } }, 100); })`);
-  check('u1 the reading is large and does not move', steadyValues.length === 2 && steadyValues.every((v) => v.max - v.min < 0.5 && v.texts >= 3 && v.px >= 44),
-    `two meter readings over 3 s at 1280 px: ${steadyValues.map((v) => `${v.texts} different values, width ${v.min.toFixed(1)} to ${v.max.toFixed(1)} px, ${v.px.toFixed(0)} px digits`).join('; ')} (44 px wanted)`);
+  await page.size(1280, 900);
+  check('u1 the reading is large and does not move', rowTops.length === 4 && rowTops.every((y) => y === rowTops[0]) && steadyValues.length === 2 && steadyValues.every((v) => v.max - v.min < 0.5 && v.texts >= 3 && v.px >= 42),
+    `four cards in a row at 1366 × 768 (tops ${rowTops.join(', ')}); two meter readings over 3 s: ${steadyValues.map((v) => `${v.texts} different values, width ${v.min.toFixed(1)} to ${v.max.toFixed(1)} px, ${v.px.toFixed(1)} px digits`).join('; ')} (42 px wanted)`);
   await page.eval(`window.__now = Date.now; Date.now = () => window.__now() + 11 * 60000; 1`);
   await page.click(`${SESSION}.querySelector('[data-act="stop-all"]')`);
   await sleep(300);
@@ -470,22 +475,21 @@ async function main() {
   check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
 }
 
-/** D54: public/og/instruments.png (1200 × 630), the simulated bench in the bench view with the note folded. */
+/** D54: public/og/instruments.png (1200 × 630): the simulated bench as the page shows it (C5): the rail, the run bar
+ * while the four instruments log, the four cards in a row in the Screen look. */
 async function writeOg() {
   const page = await browser.newPage(URL_SIM, errors);
-  // Drawn at 2400 × 1260 and taken at half scale: 1200 × 630 pixels with the four fronts in sight.
-  await page.send('Emulation.setDeviceMetricsOverride', { width: 2400, height: 1260, deviceScaleFactor: 0.5, mobile: false });
+  // Drawn at 1600 × 840 and taken at three quarters: 1200 × 630 pixels, the words still legible in a preview (at
+  // 2400 × 1260 and half scale they were 7 px high and the cards filled less than half the picture).
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 840, deviceScaleFactor: 0.75, mobile: false });
   await boot(page);
-  await page.click(`document.querySelector('[data-act="page-view"] [data-view="bench"]')`);
-  await until('the fronts', 5000, () => page.eval(`document.querySelectorAll('[data-testid="bench-front"]').length === 4`));
-  await page.click(button(`document.querySelector('[data-testid="bench-note"]')`, 'Got it, hide this'));
-  // Two per row, the four fronts under the site's bar; no scroll bar, nothing focused.
-  await page.click(button('document', 'Two per row'));
+  await until('four cards in a row', 5000, () => page.eval(`(() => { const t = [...document.querySelectorAll('[data-testid="bench-panel"]')].map((p) => Math.round(p.getBoundingClientRect().top)); return t.length === 4 && t.every((y) => y === t[0]); })()`));
+  await page.click(button(SESSION, 'Start all'));
+  await until('four instruments logging', 10000, () => page.eval(`document.querySelectorAll('[data-testid="bench-panel"] [data-live="frows"]').length >= 3 && [...document.querySelectorAll('[data-testid="bench-panel"] [data-live="frows"]')].slice(0, 3).every((e) => /[1-9]/.test(e.textContent ?? ''))`));
+  // No scroll bar, nothing focused, and not the dev server's own badge.
   await page.send('Emulation.setScrollbarsHidden', { hidden: true });
-  await sleep(800);
-  await page.eval(`(() => { document.activeElement && document.activeElement.blur(); const f = document.querySelector('[data-testid="bench-front"]');
-    window.scrollTo(0, f.getBoundingClientRect().top + window.scrollY - 128); return 1; })()`);
-  await sleep(2500);
+  await page.eval(`(() => { document.activeElement && document.activeElement.blur(); const s = document.createElement('style'); s.textContent = 'nextjs-portal { display: none !important; }'; document.head.append(s); return 1; })()`);
+  await sleep(6000);
   const file = path.join(root, 'public', 'og', 'instruments.png');
   await page.screenshot(file);
   const png = readFileSync(file);

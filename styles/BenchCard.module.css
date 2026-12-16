@@ -91,7 +91,8 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  padding: 10px 12px 12px;
+  /* 8 px at the sides: at 1366 px four cards in a row keep 42 px digits (the owner's answer 2). */
+  padding: 10px 8px 12px;
 }
 
 /* Two lines: the name (your name for it, else the model), and under it the model, the serial number and SIM. */
@@ -465,7 +466,8 @@
   gap: 0.22em;
   min-width: 0;
   margin-block: auto;
-  font-size: min(16.2cqw, calc(94cqw / var(--rc, 6.65)));
+  margin-inline: -1.5cqw;
+  font-size: min(16.2cqw, calc(96cqw / var(--rc, 6.65)));
 }
 
 .stdReading > b {
@@ -532,31 +534,34 @@
   white-space: nowrap;
 }
 
+/* A supply: a row per channel, CH1 above CH2 as its Screen look has them: the channel's name (CV or CC, a trip), volts
+   and amperes side by side with a thin line between, the set values under them. */
 .channels {
-  display: grid;
+  display: flex;
   flex: 1 1 auto;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 4cqw;
+  flex-direction: column;
   min-height: 0;
 }
 
 .channel {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   justify-content: center;
-  gap: 0.2em;
-  min-width: 0;
+  gap: 0.15em;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .channel + .channel {
-  padding-left: 4cqw;
-  border-left: var(--bn-bw) solid var(--bn-line);
+  border-top: var(--bn-bw) solid var(--bn-line);
 }
 
 .channelName {
   display: flex;
   align-items: center;
   gap: 0.6em;
+  min-height: 1.4em;
   color: var(--bn-ink-3);
   font-size: max(9.5px, 0.68em);
   font-weight: 600;
@@ -565,21 +570,30 @@
   white-space: nowrap;
 }
 
-.channel .value {
-  font-size: 9.4cqw;
-  line-height: 1.1;
-  text-align: left;
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  font-size: 8.4cqw;
+}
+
+.pair .value,
+.value2 {
+  min-height: 1.12em;
+  font-family: var(--bn-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.12;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pair .value {
+  padding-right: 0.5em;
 }
 
 .value2 {
-  min-height: 1.2em;
+  border-left: var(--bn-bw) solid var(--bn-line);
   color: var(--bn-ink-2);
-  font-family: var(--bn-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 5.4cqw;
-  font-weight: 550;
-  line-height: 1.2;
-  white-space: nowrap;
 }
 
 .chSet {
@@ -601,6 +615,10 @@
   font-weight: 500;
 }
 
+.channel:not([data-on]) .value2 {
+  border-left-color: transparent;
+}
+
 .mode {
   padding: 0 0.45em;
   border-radius: 3px;
@@ -610,8 +628,12 @@
 }
 
 .stdTrip {
+  overflow: hidden;
   color: var(--bn-bad);
   font-weight: 650;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
 }
 
 /* ---- the first visit: no instruments yet ------------------------------------------------------------------------------ */

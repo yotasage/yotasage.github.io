@@ -436,6 +436,11 @@ span.fileActions {
   opacity: 0.22;
 }
 
+/* In high contrast the bar is solid ink: at 22 % it was lost in the track's white edge. */
+:global(html[data-ds-theme='hc']) .scaleBar {
+  opacity: 1;
+}
+
 .scaleZero {
   position: absolute;
   top: 5px;

@@ -29,8 +29,9 @@ worker by the browser's `Fetch` interception of the chunk holding `__BENCH_WORKE
 The fake replaces `navigator.serial` before any of the page's or the worker's code runs (w1), so no real port is
 listed or opened.
 
-`--og` draws `#sim` at 2400 × 1260 at half scale in the bench view, two per row, the note folded, and saves the
-1200 × 630 picture `public/og/instruments.png` that PageHead names (D54); look at it before committing.
+`--og` draws `#sim` at 1600 × 840 at three quarters' scale (step C5): the rail, the run bar while the four
+instruments log, the four cards in a row in the Screen look, and saves the 1200 × 630 picture `public/og/instruments.png`
+that PageHead names (D54); look at it before committing.
 
 - The base URL defaults to `http://127.0.0.1:3061`; a static export served from `out/` works too, and is the way
   when a `next dev` already runs in this folder (Next refuses a second one): `npm run build:export`, then any static

@@ -125,9 +125,10 @@
   justify-content: center;
   gap: 0.25em;
   min-width: 0;
-  margin-inline: -0.5cqw;
-  /* As large as the display's width holds the line (`--rc`, its width in em: ScreenFront.tsx), 16 % at most. */
-  font-size: min(16.2cqw, calc(94cqw / var(--rc, 6.65)));
+  margin-inline: -1.5cqw;
+  /* As large as the display's width holds the line (`--rc`, its width in em: ScreenFront.tsx), 16 % at most; the
+     line may reach into the display's side margins, so four cards at 1366 px keep 42 px digits. */
+  font-size: min(16.2cqw, calc(96cqw / var(--rc, 6.65)));
 }
 
 .value {

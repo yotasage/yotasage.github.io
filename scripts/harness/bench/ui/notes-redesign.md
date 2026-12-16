@@ -3,8 +3,8 @@
 What was changed in `scripts/harness/bench/ui/` so the checks run against the redesigned page (five views as tabs,
 the run bar with chips, one inspector at a time), and what they still find wrong. Ids and order are unchanged; no
 check was turned into a `skip`: where the old behaviour is gone by design, the check asserts its counterpart.
-`README.md`, `checks.md` and `checks-2.md` still describe the page before the redesign. `--og` (`writeOg`) was not
-run or changed: it writes `public/og/instruments.png` and still presses "Got it, hide this", which is gone.
+`README.md`, `checks.md` and `checks-2.md` still describe the page before the redesign. `--og` (`writeOg`) was
+redrawn in C5: the cards view at 1600 × 840, three quarters' scale, the four instruments logging (README.md says so).
 
 ## Checks changed
 
@@ -45,6 +45,7 @@ run or changed: it writes `public/og/instruments.png` and still presses "Got it,
 | q5 | meter 1's inspector closed before the 390 px step | a sheet on a phone |
 | t8 (C1) | the run's Stop time panel is closed by its own button before meter 2's Details is pressed | the rail moves the run bar 60 px right, and the open panel then lies over that button |
 | z1 (C4) | a clock row's text may hold more around its words: `HMC8012 SIM0001 …15.716 s ahead of this computer, ± n ms · measured just now…` (the name first, the words as before) | Opus's row adds the state, the offset in large figures, the scale's ends and the row's own Check clock |
+| u1 (C5) | measured at 1366 × 768 (the window is set to it for the check and back to 1280 × 900 after), with the four cards in a row asserted, and asks 42 px digits instead of 44 | the owner's answer 2: four cards in a row at 1366 px with 42 px digits; at 1280 px the cards are two and two since the rail (C1), so it no longer measured four in a row |
 | t2 | Settings left by the Instruments tab | `settings-close` is gone |
 | z1–z8 | clocks are `li[data-key]`; the Clocks view is shown before its words are read; sizes and contrast measured in the Files and the Clocks view in turn | header row; two views |
 | mf2 | a card's own waits are under its front | moved |
@@ -54,7 +55,6 @@ run or changed: it writes `public/og/instruments.png` and still presses "Got it,
 
 ## Suspected faults of the page (checks left as they were, failing)
 
-- **u1** the reading is 40 px at 1280 px with four cards in a row (303 px cards); 44 px wanted. Standard look: 37 px.
 - **r1** "All outputs off" has a dashed border and an icon; the check wants a solid border and none (owner's call).
 - **r5** two per row at 1280 px: a front grows from 824.7 to 860.2 px when its reading is paused (the status line wraps).
 - **r7** "Skip the instruments" is 12 px high when focused (30 wanted), and Enter leaves the focus on it: its
