@@ -1,9 +1,11 @@
 import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { BenchClient } from '../../lib/bench/worker/client';
-import type { FileView } from '../../lib/bench/worker/protocol';
+import type { BusyView, FileView, FolderView } from '../../lib/bench/worker/protocol';
 import { offerDownload } from '../../lib/serial/logger/download';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
+import tools from '../../styles/BenchTools.module.css';
+import FolderBar from './FolderBar';
 import { fmtBytes, fmtCount, type LiveBus, LiveWriter } from './live';
 
 interface Props {
@@ -13,6 +15,9 @@ interface Props {
   bus: LiveBus;
   client: BenchClient;
   run: (action: () => Promise<unknown>) => void;
+  /** K4 (D68): the folder of the live copy (null: none) and the waits, for the copy's own. */
+  folder: FolderView | null;
+  busy: readonly BusyView[];
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -21,8 +26,10 @@ const fileKey = (f: FileView): string => `${f.session}/${f.id}`;
 /**
  * This session's files and those found on load. Download only once the journal released the file (D49: `ready`, or
  * `interrupted` for what a dead session left); until then "finishing the file…". Delete asks first, in the row.
+ * K4: the copy to a folder heads the section (FolderBar); each file says where it is in the folder, and a finished
+ * one not there yet can be saved to it while the folder is being copied to.
  */
-function FilesList({ files, logging, bus, client, run }: Props) {
+function FilesList({ files, logging, bus, client, run, folder, busy }: Props) {
   const { t } = useI18n();
   const root = useRef<HTMLElement | null>(null);
   const writer = useRef<LiveWriter | null>(null);
@@ -55,6 +62,20 @@ function FilesList({ files, logging, bus, client, run }: Props) {
     );
   };
 
+  const save = (f: FileView) => {
+    const k = `s:${fileKey(f)}`;
+    setPending((p) => new Set(p).add(k));
+    run(() => client.folderSave(f.session, f.id).finally(() =>
+      setPending((p) => { const next = new Set(p); next.delete(k); return next; })));
+  };
+  const copying = folder !== null && folder.state === 'copying';
+  // Where a file is in the folder: whole (joined or saved), on its way (parts while written), or waiting for it.
+  const where = (f: FileView): React.ReactNode => {
+    if (f.saved) return <span className={tools.inFolder} data-in-folder={f.target}> · {t('bench.folder.inFolder', { name: f.target })}</span>;
+    if (!f.toFolder) return null;
+    return <span data-to-folder=""> · {f.state === 'writing' ? t('bench.folder.toFolder', { bytes: fmtBytes(f.copied) }) : t('bench.folder.waits')}</span>;
+  };
+
   const row = (f: FileView) => {
     const k = fileKey(f);
     const moving = f.state === 'writing' && f.kind === 'data' && f.current;
@@ -71,6 +92,7 @@ function FilesList({ files, logging, bus, client, run }: Props) {
           {' · '}
           <span className={styles.fileState}>{t(idle ? 'bench.files.open' : `bench.files.${f.state}`)}</span>
           {idle && <span className={styles.fileNote}> · {t('bench.files.openHelp')}</span>}
+          {where(f)}
           {f.error !== null && <span className={styles.trip}> {f.error}</span>}
         </span>
         <span className={styles.fileActions} onKeyDown={(e) => { if (e.key === 'Escape' && confirm === k) setConfirm(null); }}>
@@ -85,6 +107,11 @@ function FilesList({ files, logging, bus, client, run }: Props) {
               <button type="button" className={styles.btn} disabled={!free || pending.has(k)} title={free ? undefined : t('bench.files.notYet')} onClick={() => download(f)}>
                 {pending.has(k) ? t('bench.files.preparing') : t('bench.files.download')}
               </button>
+              {copying && free && !f.saved && (
+                <button type="button" className={styles.btn} data-act="folder-save" disabled={pending.has(`s:${k}`)} onClick={() => save(f)}>
+                  {pending.has(`s:${k}`) ? t('bench.folder.saving') : t('bench.folder.save')}
+                </button>
+              )}
               <button type="button" className={styles.btnQuiet} disabled={!free || pending.has(k)} title={free ? undefined : t('bench.files.notYet')} onClick={() => setConfirm(k)}>{t('bench.files.delete')}</button>
             </>
           )}
@@ -98,6 +125,7 @@ function FilesList({ files, logging, bus, client, run }: Props) {
   return (
     <section className={styles.files} id="bench-files" tabIndex={-1} ref={root} aria-label={t('bench.files.title')} data-testid="bench-files">
       <h2 className={styles.h2}>{t('bench.files.title')}</h2>
+      <FolderBar folder={folder} busy={busy} files={files} client={client} run={run} />
       <p className={styles.hint}>
         {t('bench.files.hint')} <a href="/inl-dnl/main" target="_blank" rel="noopener">{t('bench.files.inl')}</a> {t('bench.files.hintAnd')}{' '}
         <a href="/plotter/main" target="_blank" rel="noopener">{t('bench.files.plotter')}</a>.

@@ -205,6 +205,8 @@ export async function launch(workDir) {
       const worker = new Page(conn, m.params.targetInfo.targetId, m.params.sessionId, owner.errors);
       worker.dialogs = [];
       pages.set(m.params.sessionId, worker);
+      // Step K4: a check may evaluate in the page's workers (newest last).
+      (owner.workers ??= []).push(worker);
       void worker.send('Runtime.enable').catch(() => {});
     });
     const closePage = async (page) => {

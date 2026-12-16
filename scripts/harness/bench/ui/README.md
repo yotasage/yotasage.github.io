@@ -7,11 +7,11 @@ instrument.
 
 ## Run
 
-Serve the site first, then run the check (about 8 minutes; `--deck` runs a1, a2 and the bench view's d1–d13, r1–r13, step X4's x1–x10 and step X5's y1–y14 alone, about 4 minutes; `--k3` runs a1, a2 and step K3's q1–q6 alone, about 1 minute):
+Serve the site first, then run the check (about 10 minutes; `--deck` runs a1, a2 and the bench view's d1–d13, r1–r13, step X4's x1–x10 and step X5's y1–y14 alone, about 4 minutes; `--k3` runs a1, a2 and step K3's q1–q6 alone, about 1 minute; `--k4` runs a1, a2 and step K4's p1–p8 alone, about 2 minutes):
 
 ```
 npx next dev -p 3061 -H 127.0.0.1          # in the repo root; 3060 is the owner's dev port
-node scripts/harness/bench/ui/check.mjs    # [base URL] [--shots <folder>] [--dump] [--deck] [--k3]
+node scripts/harness/bench/ui/check.mjs    # [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4]
 ```
 
 - The base URL defaults to `http://127.0.0.1:3061`; a static export served from `out/` works too, and is the way
@@ -25,7 +25,7 @@ Edge is started from `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.e
 download folder under `.local/bench-ui/` (git-ignored), `--remote-debugging-port=0` (the port is read from the
 profile's `DevToolsActivePort`), `--disable-sync --disable-features=msImplicitSignin` (docs/agent-workflow.md, "Test
 harness"). The script ends that Edge by pid and removes both folders, also when a check throws; every wait has a time
-limit and the whole run stops after 13 minutes.
+limit and the whole run stops after 15 minutes.
 
 ## Files
 
@@ -40,6 +40,7 @@ limit and the whole run stops after 13 minutes.
 | `check-x4.mjs` | The checks of step X4 (x1–x10), called by `check-deck.mjs` between d10 and d8 (two per row, four logging): never Remote, the meter's own Log, HOLD, a mode told from the readback, warnings acknowledged on the cards and the fronts, a front's way to its details, a supply's total power, a lost link in the site's words. |
 | `check-x5.mjs` | The checks of step X5 (y1–y14), called by `check-deck.mjs` right after x4: the diagnostics view and Copy debug. Its own message filter (`window.__x5`, on `hook.mjs`) adds made-up entries, numbered from 2 000 000, to the state's `diag` and to every `diagnostics` reply that asks for entries (it records each request's `since` and `limit`); it grants the clipboard (`Browser.grantPermissions`) and reads it back. `check-x4.mjs` exports `CONTRAST` for it. |
 | `check-k3.mjs` | The checks of step K3 (q1–q6), called by `check.mjs` after the bench view's (and alone with `--k3`): the console, nicknames, Stop the stream and Connect on load. Its own recorder (`window.__k3`, `Worker.prototype.postMessage` wrapped before the page's scripts) keeps the `console`, `nickname`, `streamStop`, `connect` and `simulate` commands posted, so "never posted" is read. It uses the page's two test forms of the simulated bench: `#sim-stream` (the second meter left streaming, as a dead tab's `DATA:STREAM 1` leaves it) and `#sim-idle` (added, not connected). With `--shots`, `k3-stream-phone.png` and `k3-console-phone.png`. |
+| `check-k4.mjs` | The checks of step K4 (p1–p8), called by `check.mjs` after K3's (and alone with `--k4`): the copy to a folder. The folder is the OPFS directory `k4-folder`, handed over by a hook installed before the page's scripts that replaces `showDirectoryPicker` and records its options (D63); sessionStorage `k4.perm` = `prompt` stands for a browser restart (queryPermission says `prompt` until requestPermission, in a click, grants it) and `k4.nopicker` takes the picker away. A refused folder is made in the worker over its own DevTools session (`cdp.mjs` keeps a page's workers in `page.workers`): its directory handles reject with NotAllowedError for `k4-folder` and its `.parts` folders. The copied files are read back from OPFS and compared with the Downloads. With `--shots`, `k4-folder-phone.png`. |
 | `hook.mjs` | `MESSAGE_HOOK`, installed before the page's scripts: `window.__patch` changes the worker's messages on their way in (what the simulated bench, inside the worker, cannot be made to do from the page), `window.__replay()` delivers the last state again through it, `window.__acks` records the page's `ackDiagnostics`. Used by v6 and x1–x10. |
 | `check-view.mjs` | The checks of step U2 (v1–v10, u4), called by `check.mjs`: a card's faces, the trouble mark, pins, units, the stop question's setting; `choose` and `fill` change a select and an input as a visitor would. |
 | `cdp.mjs` | Edge and the DevTools protocol: `launch(workDir)` gives `newPage`, `closePage`, `downloads`, `close`; a `Page` has `eval`, `click` (a real mouse click, so downloads have a user gesture), `type`, `size`, `screenshot`, and collects console errors, failed requests and uncaught exceptions of the tab and its workers. |
@@ -169,6 +170,14 @@ limit and the whole run stops after 13 minutes.
 | q4 | Connect on load is off by default (box and storage); `#sim-idle` then shows no panel and posts no `connect` in 4 s; ticked, a reload of `#sim-idle` connects the four with one `connect` and no key, and says "Connected on load (setting)."; its **Change** opens the settings with the box focused; unticked again. |
 | q5 | `#sim-stream`: three connected and one port streaming, the only one offering **Stop the stream**; it asks "Send "DATA:STREAM 0" to simulated HMC8012 (2)? It is the only line sent…" with the focus on **Leave it streaming**, which posts nothing and gives the focus back; at 390 px with the question open no sideways scroll; **Send DATA:STREAM 0** posts one `streamStop` for `sim2` and the four end connected, the offer gone. |
 | q6 | At 390 px, meter 1's back with a console answer and the name field: no sideways scroll, nothing past the edge, the query field, **Ask**, the name field and **Save name** 44 px high. |
+| p1 | Without a folder picker (as Firefox) the files section has one line saying why, no button, and no `folder` command is posted. |
+| p2 | By default no folder (nothing posted, nothing kept); "Save logs to a folder" opens the picker with id `bench-logs` and mode `readwrite`, posts the folder, keeps it in IndexedDB `yotasage_bench_v1`, and the bar names it with Change folder and Stop copying. |
+| p3 | While Start all logs, every data file has parts in the folder and its line says "copying to the folder, … there"; the bar says when it last copied; the session's events file, made before the folder, is not copied. |
+| p4 | With the folder refused in the worker, the bar becomes an alert (contrast ≥ 4.5) with Reconnect folder and Stop copying; the click asks the browser once, posts the same folder, and a copy follows. |
+| p5 | After Stop all every data file is joined in the folder under its own name, byte-equal to its Download, with no `.parts` folder left and no "Save to the folder" on it. |
+| p6 | After a reload standing for a browser restart the kept folder asks (Reconnect folder, nothing posted until the click); the run's files are listed as recovered "in the folder as …"; "Save to the folder" on the recovered events file writes it byte-equal to its Download (one `folderSave` posted). |
+| p7 | A copy wait (added to the state through `hook.mjs`) shows "Copying to the folder… 1.00 MB of 4.00 MB · N s so far · about N s left" with a progress bar; a new one is not shown at 60 ms and is at 560 ms. |
+| p8 | Stop copying posts no folder and forgets the kept one, with Undo bringing it back; at 390 px the files section fits with 42 px targets; in dark the bar's text has contrast ≥ 4.5; in Bokmål it says "Kopierer nye loggfiler til mappen". |
 
 Not covered: real Web Serial and real instruments, a browser without Web Serial, the drawn terminals' texts (SVG), hover and pressed looks, the high-contrast theme, a route change inside the site while
 logging, a wait of hours, Firefox and Safari.

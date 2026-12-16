@@ -153,6 +153,44 @@
   font-size: 0.84rem;
 }
 
+/* Step K4: the copy to a folder, at the top of the Files section. */
+.folder {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--ds-border);
+}
+
+.folderText {
+  margin: 0;
+  color: var(--ds-ink);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.folderWarn,
+.folderAlert {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--ds-warn);
+  border-radius: var(--ds-radius-ctrl);
+  background: var(--ds-warn-soft);
+}
+
+.folderAlert {
+  border-color: var(--ds-bad);
+  background: var(--ds-bad-soft);
+}
+
+/* In a file's line: where it is in the folder. */
+.inFolder {
+  color: var(--ds-good);
+}
+
 @media (max-width: 759px) {
   .field {
     min-height: 44px;

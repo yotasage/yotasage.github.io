@@ -456,7 +456,7 @@ export default function BenchTool() {
         </div>
       )}
 
-      {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} />}
+      {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} folder={snap !== null ? snap.folder : null} busy={snap !== null ? snap.busy : NO_BUSY} />}
       {client !== null && ready && logging && since > 0 && <LogStrip since={since} guard={guard} bus={bus} client={client} run={run} />}
       {client !== null && diagOpen !== null && <DiagnosticsDialog client={client} instruments={instruments} start={diagOpen.key} onClose={closeDiag} onDebug={opener.debug} />}
       {client !== null && debugOpen && <DebugDialog client={client} settings={settings} view={{ view: settings.view, diagnosticsOpen: diagOpen !== null, simulated: snap !== null && snap.simulated, boot: snap !== null ? snap.boot : null }} onClose={closeDebug} />}

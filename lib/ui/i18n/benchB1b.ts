@@ -1,7 +1,8 @@
 // Instrument control: the words of phase B1b. Step K1's (the engine): the waits of the console and of "Stop the
 // stream", and the console's kind of diagnostic entry, which reach the page through the worker's state (K2's copy
 // wait too). Step K3's (the page): the console (`bench.con.*`), nicknames (`bench.nick.*`), "Stop the stream"
-// (`bench.stream.*`), Connect on load (`bench.col.*`) and the honest note's sentence on them. A reason the worker
+// (`bench.stream.*`), Connect on load (`bench.col.*`) and the honest note's sentence on them. Step K4's: the copy
+// to a folder (`bench.folder.*`). A reason the worker
 // gives in English is turned into these words by `whyOf` in lib/bench/view/console.ts. English and Bokmål in one file.
 
 export const en = {
@@ -10,7 +11,7 @@ export const en = {
   'bench.busy.copy': 'Copying to the folder',
   'bench.diag.k.console': 'Console',
 
-  'bench.note.b1b': 'The console, the names you give instruments, "Stop the stream" and Connect on load are so far checked on simulated instruments only.',
+  'bench.note.b1b': 'The console, the names you give instruments, "Stop the stream", Connect on load and the copy to a folder are so far checked on simulated instruments only, the copy to a folder with the browser’s own storage standing in for a folder on the computer.',
 
   'bench.con.title': 'Console',
   'bench.con.help': 'Ask the instrument one read-only query per line, such as *IDN? or SYST:ERR?. Nothing that changes the instrument is sent. Up and Down bring back earlier queries.',
@@ -61,6 +62,33 @@ export const en = {
   'bench.col.note': 'As "Connect all": the tool connects every instrument this browser may already reach, and only reads them. Off unless you turn it on.',
   'bench.col.done': 'Connected on load (setting).',
   'bench.col.change': 'Change',
+  'bench.folder.title': 'Copy to a folder',
+  'bench.folder.pick': 'Save logs to a folder',
+  'bench.folder.off': 'Off: the files stay in this browser until you download them. With a folder, every log file started from then on is also copied there as it is written (every 10 s) and joined into one file when its log stops. The files stay in this browser too.',
+  'bench.folder.unsupported': 'Copying logs straight to a folder needs a browser that lets a page write to a folder, such as Edge or Chrome on a computer. In this one, download the files once they are finished.',
+  'bench.folder.copying': 'Copying new log files to the folder “{name}”.',
+  'bench.folder.last': 'Last copied {ago} ago.',
+  'bench.folder.nothing': 'Nothing copied yet.',
+  'bench.folder.behind1': 'Still to copy: {bytes} in 1 file.',
+  'bench.folder.behind': 'Still to copy: {bytes} in {n} files.',
+  'bench.folder.before': 'Files started before the folder was chosen stay in this browser; “Save to the folder” copies a finished one.',
+  'bench.folder.change': 'Change folder',
+  'bench.folder.stop': 'Stop copying',
+  'bench.folder.stopped': 'Not copying to “{name}” any more: files started from now on stay in this browser. What is in the folder stays there.',
+  'bench.folder.undo': 'Undo',
+  'bench.folder.reconnect': 'Reconnect folder',
+  'bench.folder.ask': 'The browser asks again before the tool may write to “{name}” (it does after it restarts). New files stay in this browser until you reconnect; nothing is lost.',
+  'bench.folder.refused': 'The browser no longer lets the tool write to “{name}”. The files stay whole in this browser; Reconnect folder copies what is missing.',
+  'bench.folder.failed': 'Copying to “{name}” failed: {why} It is tried again every 10 s; the files stay whole in this browser.',
+  'bench.folder.notGranted': 'The browser did not allow writing to “{name}”. Reconnect and allow it, change the folder, or stop copying.',
+  'bench.folder.pickFailed': 'The folder could not be opened: {why}',
+  'bench.folder.gesture': 'The browser wants a click to open its folder list: press the button again.',
+  'bench.folder.notKept': 'This browser would not keep the folder for later visits: choose it again next time.',
+  'bench.folder.save': 'Save to the folder',
+  'bench.folder.saving': 'Saving…',
+  'bench.folder.inFolder': 'in the folder as {name}',
+  'bench.folder.toFolder': 'copying to the folder, {bytes} there',
+  'bench.folder.waits': 'waits for the folder',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -69,7 +97,7 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.busy.copy': 'Kopierer til mappen',
   'bench.diag.k.console': 'Konsoll',
 
-  'bench.note.b1b': 'Konsollen, navnene du gir instrumentene, «Stopp strømmen» og Koble til ved åpning er så langt bare sjekket med simulerte instrumenter.',
+  'bench.note.b1b': 'Konsollen, navnene du gir instrumentene, «Stopp strømmen», Koble til ved åpning og kopien til en mappe er så langt bare sjekket med simulerte instrumenter, kopien til en mappe med nettleserens eget lager i stedet for en mappe på datamaskinen.',
 
   'bench.con.title': 'Konsoll',
   'bench.con.help': 'Spør instrumentet om én lesespørring per linje, for eksempel *IDN? eller SYST:ERR?. Ingenting som endrer instrumentet blir sendt. Pil opp og ned henter tidligere spørringer.',
@@ -120,4 +148,31 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.col.note': 'Som «Koble til alle»: verktøyet kobler til alle instrumenter denne nettleseren allerede når, og leser dem bare. Av med mindre du slår det på.',
   'bench.col.done': 'Koblet til ved åpning (innstilling).',
   'bench.col.change': 'Endre',
+  'bench.folder.title': 'Kopier til en mappe',
+  'bench.folder.pick': 'Lagre loggene i en mappe',
+  'bench.folder.off': 'Av: filene blir i denne nettleseren til du laster dem ned. Med en mappe blir hver loggfil som startes fra da av også kopiert dit mens den skrives (hvert 10. sekund), og satt sammen til én fil når loggen stopper. Filene blir i nettleseren også.',
+  'bench.folder.unsupported': 'Å kopiere logger rett til en mappe krever en nettleser som lar en side skrive til en mappe, som Edge eller Chrome på en datamaskin. I denne laster du ned filene når de er ferdige.',
+  'bench.folder.copying': 'Kopierer nye loggfiler til mappen «{name}».',
+  'bench.folder.last': 'Sist kopiert for {ago} siden.',
+  'bench.folder.nothing': 'Ingenting kopiert ennå.',
+  'bench.folder.behind1': 'Igjen å kopiere: {bytes} i 1 fil.',
+  'bench.folder.behind': 'Igjen å kopiere: {bytes} i {n} filer.',
+  'bench.folder.before': 'Filer som ble startet før mappen ble valgt, blir i denne nettleseren; «Lagre i mappen» kopierer en ferdig fil.',
+  'bench.folder.change': 'Bytt mappe',
+  'bench.folder.stop': 'Slutt å kopiere',
+  'bench.folder.stopped': 'Kopierer ikke lenger til «{name}»: filer som startes fra nå, blir i denne nettleseren. Det som er i mappen, blir der.',
+  'bench.folder.undo': 'Angre',
+  'bench.folder.reconnect': 'Koble til mappen igjen',
+  'bench.folder.ask': 'Nettleseren spør igjen før verktøyet får skrive til «{name}» (det gjør den etter en omstart). Nye filer blir i denne nettleseren til du kobler til igjen; ingenting går tapt.',
+  'bench.folder.refused': 'Nettleseren lar ikke lenger verktøyet skrive til «{name}». Filene er hele i denne nettleseren; «Koble til mappen igjen» kopierer det som mangler.',
+  'bench.folder.failed': 'Kopieringen til «{name}» mislyktes: {why} Den prøves igjen hvert 10. sekund; filene er hele i denne nettleseren.',
+  'bench.folder.notGranted': 'Nettleseren tillot ikke skriving til «{name}». Koble til igjen og tillat det, bytt mappe eller slutt å kopiere.',
+  'bench.folder.pickFailed': 'Mappen kunne ikke åpnes: {why}',
+  'bench.folder.gesture': 'Nettleseren vil ha et klikk for å åpne mappelisten: trykk på knappen igjen.',
+  'bench.folder.notKept': 'Denne nettleseren ville ikke huske mappen til senere besøk: velg den igjen neste gang.',
+  'bench.folder.save': 'Lagre i mappen',
+  'bench.folder.saving': 'Lagrer …',
+  'bench.folder.inFolder': 'i mappen som {name}',
+  'bench.folder.toFolder': 'kopieres til mappen, {bytes} er der',
+  'bench.folder.waits': 'venter på mappen',
 };

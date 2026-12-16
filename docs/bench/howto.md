@@ -110,6 +110,13 @@ clipboard, the text is shown selected to copy by hand.
   run gets its own; it starts with what happened since the last one and with every instrument's state.
 - Files are kept in the browser's private storage until you **Download** or **Delete** them. A file can be downloaded
   once it is finished. Files left by a tab that closed or crashed are listed as recovered when the page loads.
+- **Save logs to a folder** (top of Files; Edge or Chrome on a computer, not Firefox or a phone) copies every log file
+  started from then on to a folder you pick, a part every 10 s while it is written, joined into one file under the
+  same name when its log stops (`-2` if the name is taken there). The files stay in the browser too, until you
+  delete them. Files started before the folder was chosen stay in the browser; **Save to the folder** on a finished
+  or recovered file copies it whole. **Change folder** picks another, **Stop copying** stops (with **Undo**). When
+  the browser takes the permission away (after it restarts, or as you allow it) the page says so and offers
+  **Reconnect folder**: one click, and what is missing is copied. Nothing is lost meanwhile.
 
 ## Cards, details and pins
 
