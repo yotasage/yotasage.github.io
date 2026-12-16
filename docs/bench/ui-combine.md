@@ -60,8 +60,33 @@ language, so the page reads as one design. Keep Fable's harness ids and `data-*`
 | C5 | HMC8042 Standard look as rows; harness u1 at 42 px; OG image; harness README tables | Done but the README's tables, left to C8 ([notes-C5.md](notes-C5.md)) |
 | C6a | Remove's engine: hide, show, forget completely, the port's `forget()`, `Snapshot.hidden` (lib/bench only) | Done ([notes-C6a.md](notes-C6a.md)) |
 | C6b | Remove on the page (card menu, inspector, roster; the dialog's forget-the-port option) and the hidden list in Settings | Done ([notes-C6b.md](notes-C6b.md)) |
-| C7 | Experiments for the cards (live trend lines, compact and detailed views), toggled side by side | |
+| C7a | Card experiments, part 1: the trend core, the switcher, options Fold and Flip (see "C7: the card experiments") | |
+| C7b | Card experiments, part 2: option Sizes (compact, standard, detailed), harness checks and the cost of each option | |
 | C8 | Docs: module map, howto, plan status | |
+
+## C7: the card experiments (the owner's ideas, 2026-12-16)
+
+The owner liked Opus's live trend line in its Standard card (Opus's repo: `components/Bench/trend.ts`, its use in
+`InstrumentPanel.tsx`, `styles/BenchCard.module.css`: the last minute's readings), **but not there all the time**.
+Their own ideas: an alternative view of the cards for meters and/or supplies that shows such plots; plots that can be
+folded away on any card; a button that flips one instrument's card to a "page / side" that shows them. They also want
+a compact card view and a view with more details and information, and worry about things growing too large: "We have
+to experiment a bit more." So build the options side by side, easy to toggle (as Gemini's `?design=a|b|c` with a
+floating switcher did), for the owner to judge in Chrome. Not a fixed requirement: nothing here is final.
+
+- **Trend core** (shared by every option): the last minute's readings per instrument (a meter's reading; a supply's
+  volts and amps per channel), drawn on a canvas from the live values on `LiveBus`/`LiveWriter`
+  (`components/Bench/live.ts`), with **no React render per reading**; themed by the `--bn-*` tokens; stale, paused and
+  lost drawn as Opus's does.
+- **Option Fold:** every card (both looks) has a trend strip under its display that folds away; folded by default,
+  per card, remembered.
+- **Option Flip:** a button on the card turns its display to a second side that shows the trends (the card keeps its
+  size), and back.
+- **Option Sizes:** a card size beside Look in the Instruments bar: Compact (the reading and a small trend line, no
+  display chrome; more cards in a row), Standard (as now), Detailed (the display, the trend and the last minute's
+  figures: min, max, mean, rate).
+- **The switcher:** `?cards=fold|flip|sizes` (none: the page as it is) and a small floating switcher in the corner that
+  says it is an experiment; the choice kept in `sessionStorage`. The harness runs on the page without it.
 
 ## Rules for every step
 
@@ -72,4 +97,4 @@ language, so the page reads as one design. Keep Fable's harness ids and `data-*`
   `npm run build:export`, the full browser harness (`scripts/harness/bench/ui/check.mjs`) and its `--serial` run
   pass, with any failure explained.
 - Each step leaves `docs/bench/notes-C<n>.md` (what changed, harness results, anything for later steps) and one
-  commit on `bench-ui` (CLAUDE.md's tagged format). No push, no merge.
+  commit on `bench-ui` (from C7 on, `bench-ui-c7` in the worktree `C:\repos\yotasage-bench-ui`, while another session tests on `bench-ui`) (CLAUDE.md's tagged format). No push, no merge.
