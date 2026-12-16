@@ -1,8 +1,8 @@
 # Instrument control: the real-run comparison
 
 `compare.mjs` checks a file the bench wrote against the log the meter wrote itself during the same run, by D56's bar
-(rows and levels, in `bar.mjs`), and two bench files of two meters against each other (D56's A + B, and D42's row
-times). Dependency-free, Node 22 or newer. It imports nothing of the site: its parser is its own, so an error in
+(rows and levels, in `bar.mjs` for a staircase and `levels.mjs` for a few long levels), and two bench files of two
+meters against each other (D56's A + B, and D42's row times). Dependency-free, Node 22 or newer. It imports nothing of the site: its parser is its own, so an error in
 `lib/bench/log/` cannot hide in both. The files are read where they are, by exact path; the owner's files are never
 copied into the repo. The run itself: [docs/bench/real-run.md](../../../../docs/bench/real-run.md); why the bar is what it
 is and what R1 gave: [docs/bench/notes-X3.md](../../../../docs/bench/notes-X3.md).
@@ -15,10 +15,11 @@ node scripts/harness/bench/compare/selftest.mjs
 
 Options (defaults): `--min-minutes 10`, `--level-mv 0.1`, `--equal-pp 1.5`, `--gap 1` (s), `--step-mv` (auto),
 `--window 30` (s), `--max-ppm 10000`, `--pair-mv 2`, `--repeat-mv 1`, `--drift-mv 0.3`, `--list 20` (rows listed of
-each kind; 0 lists none).
+each kind; 0 lists none), `--levels` (judge as a few long levels; by itself below 10 steps), `--ppm` (the meter log's
+clock rate against the PC on the levels path; by default fitted from 2 live edges up, else 2 360).
 
 Exit code 0 for `PASS` and `PASS-OFFSET`, 1 for `FAIL`, 2 for a wrong call or a file that is no HMC8012 log, 3 for
-`NO-STEPS` (no staircase both files share: the levels, and so the clocks, cannot be judged).
+`NO-STEPS` (fewer than 2 levels both files share: the levels, and so the clocks, cannot be judged).
 
 ## Reading the files
 
@@ -52,15 +53,15 @@ range) is a row without a value.
    the counts differ by at most 2 + 2 per gap (a row at each end of the span and of each gap can fall either way),
    and the bench's equal share is at most `--equal-pp` points above the meter's (R1: 4.0 and 5.3 % in the meters'
    logs, 13.3 and 14.5 % in the old bench files).
-4. **Levels** of the steps both files hold between the same two edges (at least 10, else `NO-STEPS`): bench − meter
+4. **Levels** of the steps both files hold between the same two edges (at least 10, else the few-levels path below): bench − meter
    per step, its median is the **constant offset**, and each step's difference from that offset must be within
    `--level-mv`. Reported: the offset, the steps' spread (median, p95, max), the slope of the difference with the level,
    and every step off (time, level, mV). `PASS-OFFSET` when every step is within the tolerance of the offset but the
    offset itself is above it: the meter's own log is offset, and the display decides which file is right (notes-R1:
    A's stick log read 39.2 mV above its display; the tool equalled the display).
 5. **The verdict:** `PASS` when rows and levels pass, `PASS-OFFSET` when the rows pass and the levels pass with an
-   offset, `NO-STEPS` when no staircase is found in both files (nothing aligns the clocks) or the rows pass and too few
-   steps are left to judge the levels, `FAIL` otherwise, with the reasons.
+   offset, `FAIL` otherwise, with the reasons. Fewer than 10 steps (or no staircase at all) are judged as a few long
+   levels (below), which answers `NO-STEPS` only when fewer than 2 levels are shared.
 
 **The rows paired one by one** follow, for information (D34's bar was the same rows and the same values): on the
 edges' clock line, with the levels' offset taken from the bench's values, both files are walked in time; a bench row
@@ -69,6 +70,37 @@ the other lacks, in between the six values that follow decide. Reported: matched
 pairs one last digit apart, missed and extra or doubled rows with their times (the meter's rows in the bench file's
 gaps counted apart), the offset and drift from the pairs, and the bench's stamp against the meter's row time. Without
 a staircase the offset is found from runs of 5 equal values instead (`--window`).
+
+## A few long levels (`levels.mjs`, X8)
+
+A run that holds a few levels a minute or more each (run 2: five DAC codes) has too few edges for the staircase path.
+When that path finds fewer than 10 steps both files share, or with `--levels`, compare.mjs judges the files as a few
+long levels, and says so on its first lines. Why it is built so and what it gave on run 2:
+[docs/bench/notes-X8.md](../../../../docs/bench/notes-X8.md).
+
+1. **Edges** as the staircase's (an edge broken by a doubled in-between reading joined again). **HOLD:** 10 equal rows
+   or more are a frozen reading (the bench writes the display's frozen value while HOLD is on, D60; the meter's own
+   log goes on live). An edge that ends one is late (HOLD released after the input stepped): it is matched as late and
+   never sets the clock.
+2. **The clocks** from the edges there are: every pair of like edges within `--window` is a candidate, the one that
+   matches the most live edges wins. From 2 live edges up the rate is fitted (± from the row periods); from 1 an
+   offset only, with the meter log's usual 2 360 ppm or `--ppm`; `--ppm` given, always that rate; with no live edge
+   the least late held edge bounds the offset. The report says which.
+3. **Rows** exactly as the staircase's (bar.mjs's `rowsPart`). Frozen readings count in the equal share as before; the
+   report says how many stretches and rows there were.
+4. **Levels**: every part between edges, gaps and the files' ends (the first and last too), each live part of the bench
+   file with the meter's part it overlaps most, over the time both cover (half a second after an edge and before a
+   live edge left out; a part before a late edge ends where the frozen reading starts). Rows of both files inside a
+   frozen stretch of either are left out (the level wanders by tenths of a mV over a minute: other moments must not be
+   compared). A level is the median of 5 values or more in each file, consecutive equal values once. bench − meter per
+   level, its median the constant offset, each level within `--level-mv` of it: `PASS`, `PASS-OFFSET`, `FAIL`;
+   `NO-STEPS` with fewer than 2 levels. A table lists each level: from, to (bench clock), the bench's level, bench −
+   meter and against the offset in mV, the rows of each file (values used, in frozen stretches). The slope with the
+   level is given from 3 levels.
+5. **The verdict** combines rows and levels as the staircase's.
+
+**The sign:** every report gives bench − meter (the tool's file minus the meter's own log). Run 2's meters' logs read
+above the tool: −39.177 mV (A) and −5 291.789 mV (B) here.
 
 ## `--pair`: A + B per step
 
@@ -81,6 +113,10 @@ taken out; R1: −0.008 mV). Then D42's row times: for every row of A outside ei
 nearest row of B: median, p95, max, and which meter is ahead at the median; the two ADCs run free, so up to half a row
 period is expected.
 
+On a few long levels (fewer than 10 steps both files hold, or `--levels`): the levels as above on the PC's clock both
+files share, frozen stretches of either left out, A + B per level within `--pair-mv` of the median sum. Repeats and
+drift are not judged on codes visited once.
+
 ## The selftest
 
 `selftest.mjs` makes files where what differs is known and asserts the report finds exactly that. A DAC staircase of
@@ -92,5 +128,11 @@ the meter's log 39 mV high (PASS-OFFSET), the PC 5 s behind across midnight (PAS
 (left out for a pause, a lost link or a stop: PASS; with a HOLD gap, a missed answer or busy, another meter's pause, a
 note, a 1.6 s hole or no events file: FAIL), a run under 10 minutes, an input that never steps (NO-STEPS); A + B of two meters with each code's N
 up to 1 mV off P's mirror (PASS) and with the sum drifting 1 mV (FAIL); the rows paired one by one finding 3 missed
-and 2 doubled rows; the rounding pieces; and the command line's exit codes and `--pair`. It passes on Node 22.24.0
-and Node 26.
+and 2 doubled rows; the rounding pieces; and the command line's exit codes and `--pair`. `selftest-levels.mjs` (run by `selftest.mjs`; its
+file helpers and the staircase's are in `fixtures.mjs`) does the same for a few long levels: five levels on a clock
+2.7 s ahead at 2 350 ppm (PASS, the rate fitted), the meter's log 39 mV high (PASS-OFFSET), one level 0.5 mV off
+(FAIL naming it), three levels with the PC 5 s behind and no drift, three levels with one 0.3 mV off and a frozen
+stretch, run 2's shape (HOLD across three steps and inside two levels, the level wandering 0.4 mV: one live edge, the
+rate assumed, three late edges, levels PASS-OFFSET, rows FAIL on the frozen rows), the same with `--ppm 0`, two
+levels judged and one NO-STEPS, A + B on five levels (PASS, and FAIL with one level 3 mV off), and the command line.
+25 cases; they pass on Node 22.24.0 and Node 26.

@@ -12,7 +12,7 @@ clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`.
 Step notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (logging), [notes-E3.md](notes-E3.md)
 (worker), [notes-G1.md](notes-G1.md) (gaps before the real run), [notes-X1.md](notes-X1.md) (the hold rule after R1, the meter's
 own logging, HOLD, the supply's CV/CC; X6 took the HOLD guess and the inferred CV/CC out, D60, D61). The real run: [real-run.md](real-run.md), compared
-with `scripts/harness/bench/compare/` (its README; D56's bar in `bar.mjs`, step X3: [notes-X3.md](notes-X3.md)). Facts about the instruments:
+with `scripts/harness/bench/compare/` (its README; D56's bar in `bar.mjs`, step X3: [notes-X3.md](notes-X3.md); a few long levels in `levels.mjs`, step X8: [notes-X8.md](notes-X8.md)). Facts about the instruments:
 [notes-B1a-R0.md](notes-B1a-R0.md).
 
 ## Engine (`lib/bench/`, step E1)
