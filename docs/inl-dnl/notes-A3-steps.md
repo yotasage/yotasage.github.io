@@ -130,6 +130,40 @@ Later on 2026-12-14, on the laptop, at 6738942b plus the A3/B3 harness (3d9c84f4
   memory), so they are not from this branch; they are faults of the example fallback (BL512).
 - **Not run:** the INL harness's `npm run bench`, and nothing on the workstation since the clock fix.
 
+## Step S2: a fast t quantile (BL513, 2026-12-16)
+
+The owner chose a faster exact 95 % factor over leaving the factors out of per-run tables. `studentT975` was
+Cornish–Fisher from 1000 degrees of freedom and below that a safeguarded Newton on the incomplete beta's continued
+fraction, remembered per df; on A3/B3 about 4.1 M calls with 1.58 M distinct non-integer df (Welch–Satterthwaite)
+missed that cache.
+
+- **Method.** `lib/inl/t975.ts`: u = 1/df on (0, 1] in 16 equal segments, a degree-11 polynomial in s = 2 (16/df − i) − 1
+  on each (Horner, 192 coefficients, 5.5 kB). Each is the Chebyshev interpolant at 12 points, turned into powers of s
+  exactly and rounded once; c0 and c1 are then moved by at most 1 and 2 ulp so that both neighbours give the same double
+  at every join (so t975 cannot step up there) and df 1 gives 12.706204736174705. The truncation is below 1e-18; what
+  is left is rounding. The edges are as before: below 1 as 1, NaN and from 1e9 on the normal value 1.959963984540054.
+  The Map cache is gone, and with it `lnGamma`, `betaInc` and `studentTwoSided`, which nothing else used.
+- **Reference.** `scripts/harness/inl/gen-t975.py`, Python's `decimal` at 80 digits and nothing else: P(|T| > t) by the
+  incomplete beta's continued fraction below df 30 and by the hypergeometric series from 30, ln Γ by Stirling's series
+  with exact Bernoulli numbers, Newton to 1e-55. `selftest`: df 1, 2 and 4 equal their closed forms (cot(π/40),
+  √(2/(p(2−p)) − 2), Hill's cubic) within 1e-76, the normal limit and the gap (z³ + z)/(4 df) at 1e9–1e15 hold, and
+  the two tail formulas agree within 6e-76 on eight df from 3 to 333.3. scipy 1.17.1's `t.ppf` is within 3.5e-15 of it
+  on the whole grid below (its own accuracy).
+- **Accuracy** on 21 298 df (12 001 log-spaced over [1, 1e9], every integer to 3000, the halves to 200, 7 doubles
+  around each join, 6 000 random reals; `t975-grid.mjs`, errors exact in BigInt): new max 4.5e-16 relative, 2.75 ulp
+  (at df 1.07, where rounding 1/df alone costs 1.5 ulp), mean 0.35 ulp; the old method max 2.1e-13 (1 850 ulp, at df
+  967), mean 35 ulp. New: no rise between neighbouring grid df nor within 8 doubles of any join (the old one rose 20
+  and 56 times). The unit test `lib/inl/t975.test.ts` (generated) holds 286 of the reference values to 21 digits.
+- **Speed** on Node 22.24.0, 4 M calls with distinct random df in [1, 200]: old 3 122 ns a call, new 10.8 ns (290×).
+- **A3/B3** (`npm run a3`): before analyse 96.0 s with linearity 84.4 s, and on a second run 59.1 s with 50.8 s (the
+  laptop varies); after 34.2 s with linearity 27.1 s. Every check passes, with the same LSBs, DNL, INL and clock.
+  The rest of linearity's 27 s is not the t factors.
+- **Goldens.** The 95 % factors move in their last bits, so two chart cases drawn from the synthetic owner pair moved
+  by at most 2.8e-14 px: `inl-owner-all` and `dnl-owner-carries` in `lib/inl/plot/golden-charts.json`, and their 23
+  look variants in `lib/inl/export/look-golden.json`, are re-recorded. Nothing else moved: the A0/B0 harness keeps LSB
+  96.1762 mV, DNL −0.207 and B 28 973.002 s ahead with every numpy comparison passing (but the two known check-py
+  legend cases), and the Export tab's input hashes are unchanged.
+
 ## For later
 
 - `lib/inl/steps.ts` is 40 150 B of the 40 960 B budget. `jumpSpacing` and `noiseBlocks` are the parts to move out
