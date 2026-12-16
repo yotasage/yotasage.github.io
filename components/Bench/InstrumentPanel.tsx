@@ -236,6 +236,10 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
     paint.current();
   });
   useEffect(() => bus.listen(() => paint.current()), [bus]);
+  // The card whose inspector opens stays in sight (the cards beside it may have gone to a second row).
+  useEffect(() => {
+    if (back && article.current !== null) article.current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [back]);
 
   // M6b: an open inspector draws its meter's file waits in "Files on the meter" itself.
   const mine = busy.filter((b) => b.key === key && !(back && (b.what === 'stick' || b.what === 'stick-list')));
@@ -274,7 +278,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
       aria-label={instName(inst)}
       data-testid="bench-panel"
     >
-      <div className={card.body} ref={root}>
+      <div className={card.body} ref={root} data-face="front">
         <header className={card.head}>
           <span className={card.mark} data-state={pill} data-link={link}><span className={styles.srOnly}>{t(pillText)}</span></span>
           <span className={card.name}>

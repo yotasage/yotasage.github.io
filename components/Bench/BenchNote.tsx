@@ -25,7 +25,7 @@ export function NoteText({ short = false }: { short?: boolean }) {
 export default function BenchNote() {
   const { t } = useI18n();
   return (
-    <Popover kind="tag" label={t('bench.frame.readOnly')} aria={`${t('bench.frame.readOnly')}: ${t('bench.note.aria')}`} title={t('bench.note.aria')} testId="bench-note" heading={t('bench.note.aria')} width={460}>
+    <Popover kind="tag" label={t('bench.frame.readOnly')} aria={`${t('bench.frame.readOnly')}: ${t('bench.note.aria')}`} title={t('bench.note.aria')} testId="bench-note" heading={t('bench.note.aria')} width={460} keep>
       <NoteText />
     </Popover>
   );
