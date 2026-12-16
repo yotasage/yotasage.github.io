@@ -76,7 +76,7 @@ that came once in about 5 hours. Suspects, none ruled out:
 | Step | Scope | Done when |
 | --- | --- | --- |
 | G0 | The owner's answers below | Answers recorded here |
-| G1 | `lib/debuglog/` core and generic probes, unit tests | Off records nothing and writes nothing (tests); lag, clocks and the cap checked on a fake clock |
+| G1 | `lib/debuglog/` core and generic probes, unit tests | Off records nothing and writes nothing (tests); lag, clocks and the cap checked on a fake clock. **Done 2026-12-17** ([notes-G1.md](notes-G1.md), [modules.md](modules.md)) |
 | G2 | Instrument control's probes (worker heartbeat, storage timing, links) and its file | A stalled fake flush and a held fake event loop are found to 100 ms; off costs nothing measurable in the bench's perf checks |
 | G3 | The page: the card, the chip, the file, Copy debug; harness checks. **After the UI session's current C7 step is merged with `bench-ui`, and before C8 and C7e (owner, 2026-12-16: reordering waits; tell that session before touching `components/Bench` or `styles/`)** | Off at load (also after a reload with it on), nothing in OPFS before the click, the chip while on; full harness and `--serial` pass |
 | G4 | Lab PC runs: overnight with the bench in a background tab (as R3), and overnight with it in a window of its own | Each hold-up in the log with its cause, or ruled out |
