@@ -4,10 +4,49 @@
  * differences that sets the window when `w` is 'auto'. Framework-free; steps.ts re-exports NOISE_BLOCK.
  */
 import { median, medianSigma } from './robust';
-import type { StepsProgress } from './types';
+import type { Edge, StepsProgress } from './types';
 
 /** Readings per noise block (σ_d); the block of reading i is i >> 10. */
 export const NOISE_BLOCK = 1024;
+
+/** √(χ²₀.₉₉₉(n − 1)/(n − 1)) for n = 2…7 readings. */
+export const FEW_SIGMA = [1, 1, 3.291, 2.628, 2.329, 2.149, 2.026, 1.935];
+/** BL516: a visit whose σ is over this share of the typical step… */
+export const JUNK_STEP = 0.25;
+/** …and over this many times the log's noise σ_d there (times FEW_SIGMA under 8 readings) is no level but junk. */
+export const JUNK_NOISE = 20;
+
+/** The noise the stage judges block b by: its σ_d, raised to the median of it and its two neighbours. */
+export function effAt(sigma: ArrayLike<number>, b: number): number {
+  const nb = sigma.length;
+  if (b < 0 || b >= nb) return NaN;
+  const p = sigma[Math.max(0, b - 1)];
+  const c = sigma[b];
+  const q = sigma[Math.min(nb - 1, b + 1)];
+  return Math.max(c, Math.max(Math.min(p, c), Math.min(Math.max(p, c), q)));
+}
+
+/** The typical step: the median |step| of the edges (NaN when there is none). */
+export function typicalStep(edges: readonly Edge[]): number {
+  const d = new Float64Array(edges.length);
+  let m = 0;
+  for (const e of edges) {
+    const a = Math.abs(e.stepV);
+    if (Number.isFinite(a) && a > 0) d[m++] = a;
+  }
+  return m ? median(d, m) : NaN;
+}
+
+/**
+ * BL516: a visit spread over a sizeable part of a step and far beyond the log's noise is junk (readings taken while
+ * the source did something else), even when its neighbours are junk too and the neighbour test cannot see it. Both
+ * bars: a fast run still settling has σ hundreds of times σ_d but well under a hundredth of a step (the owner's A0),
+ * and a log whose noise is near the step has σ near σ_d.
+ */
+export function isJunk(sigma: number, n: number, step: number, noise: number): boolean {
+  if (!(noise > 0) || !(step > 0)) return false;
+  return sigma > JUNK_STEP * step && sigma > JUNK_NOISE * (n < 8 ? FEW_SIGMA[Math.max(0, n)] : 1) * noise;
+}
 
 /** What `jumpSpacing` reads of the stage's context. */
 export interface JumpCtx {
@@ -65,13 +104,7 @@ export function* noiseBlocks(x: Float64Array, progress: StepsProgress): Generato
     fill = sigma[b];
   }
   const eff = new Float64Array(nb);
-  for (let b = 0; b < nb; b++) {
-    const p = sigma[Math.max(0, b - 1)];
-    const c = sigma[b];
-    const q = sigma[Math.min(nb - 1, b + 1)];
-    const med = Math.max(Math.min(p, c), Math.min(Math.max(p, c), q));
-    eff[b] = Math.max(c, med);
-  }
+  for (let b = 0; b < nb; b++) eff[b] = effAt(sigma, b);
   progress.done = nb;
   return { sigma, eff, floor };
 }

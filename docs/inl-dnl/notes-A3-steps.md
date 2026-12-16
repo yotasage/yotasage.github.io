@@ -164,6 +164,38 @@ missed that cache.
   96.1762 mV, DNL −0.207 and B 28 973.002 s ahead with every numpy comparison passing (but the two known check-py
   legend cases), and the Export tab's input hashes are unchanged.
 
+## Step S3: junk visits (BL516, 2026-12-16)
+
+- **Cause.** The steps stage marks a visit noisy only against its neighbours (σ over 3× the median σ of the two
+  before and after, change 5's χ² bar under 8 readings). In a burst of junk readings the neighbours are junk too, so
+  none is marked: on the synthetic owner pair three visits of the burst at 267–303 are unmarked with σ of 0.18–1.4 V
+  (a step is 0.40 V). With one of them at 8 readings and σ 1 V (only "drifting"), three junk visits and the first
+  visit after the flagged hold made a "staircase" of median step 0.47 V, and its regular 11 s spacing put the hold's
+  700 s at 65 codes: 75 levels, 58 of them holes. A hole has NaN value and SE by the `Level` contract (`measured`
+  false); a measured level cannot get NaN from finite input (its visits have n > 0), so the holes, not the means, were
+  the fault, and they go with the junk run.
+- **Change.** `isJunk(σ, n, step, σ_d)` in `lib/inl/stepsNoise.ts`: σ over 0.25 × the median edge step and over
+  20 × σ_d of the visit's block (as the stage's `eff`, × `FEW_SIGMA[n]` under 8 readings). Both bars, as each
+  alone is wrong: A0's fast run still settles with σ up to 545 × σ_d but under 0.6 % of a step, and a log whose noise
+  is near the step has σ near σ_d. On A0/B0/A3/B3 no clean visit is near either: the highest unmarked σ/σ_d on A3/B3
+  is 8 and 10 after the χ² factor (18.5 and 22.4 before it, at 4–5 readings), the highest step share 0.033 and 0.037
+  (A0 0.006, B0 0.010); A3 and B3 keep their 544 and 740 noisy visits, and no other. The steps stage marks such a
+  visit noisy (`visitsOf`), so do hand splits and merges (`visitEdits.ts`), and `findLevels` judges every
+  visit again from `steps.noise` and the edges, so a steps result that does not mark it (an older one, one built by
+  hand) gives it the role `noisy` and leaves it out of the clustering and the runs.
+- **Test.** `levels.test.ts`, "junk visits (BL516)": on `ownerPairSpec({ codes: 16, dwell: 120, runs: 3 })` the
+  burst's visits with σ over a step are noisy; with their marks taken off and one made n 8, σ 1 V, drifting only,
+  `findLevels` gives 16 finite levels, the junk visits `noisy`, and levels and runs equal to those with the junk
+  visits excluded. Before the change: 75 levels.
+- **What moved.** No level, LSB, DNL or INL: on the synthetic owner pair and on A0/B0 every level is the same to the
+  bit. Only junk visits change role, to `noisy` from `outside-run` (placed at a level within reach) or
+  `unmatched`: 9 on the synthetic owner A, 3 on its B, 2 on A0 (visits 3 and 4 of the warm-up, σ 81 and 67 mV),
+  none on B0, A3 or B3. Those that had a level leave the noise points (`noisePoints` draws every visit with a level), so the chart case `compare-noise-two` and the
+  Export tab's four noise comparisons of the session (`compare/A/noise`, `compare/A − B/noise`, plain and all)
+  draw fewer points. Re-recorded on Node 22 with TZ=Europe/Oslo, the coordinator's go-ahead: `compare-noise-two` in
+  `lib/inl/plot/golden-charts.json` (golden-charts.mjs --write-hashes; looks.test.ts reads the same hash) and the four
+  in `lib/inl/export/inputs-svg-e2b.json` (INL_INPUTS_WRITE=1); no other entry changed.
+
 ## For later
 
 - `lib/inl/steps.ts` is 40 150 B of the 40 960 B budget. `jumpSpacing` and `noiseBlocks` are the parts to move out

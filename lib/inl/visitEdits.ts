@@ -8,6 +8,7 @@
  */
 import { median } from './robust';
 import { dwellClasses, fitSchedule, visitMeasurer } from './steps';
+import { effAt, isJunk, typicalStep } from './stepsNoise';
 import {
   VISIT_EXCLUDED, VISIT_NOISY, VISIT_OFF_SCHEDULE,
   type Edge, type LogView, type SampleMask, type Segment, type StepSettings, type StepsResult, type Visit, type VisitEdit,
@@ -127,9 +128,11 @@ export function applyVisitEdits(view: LogView, mask: SampleMask, base: StepsResu
   }
   // The noisy mark of a new visit from its neighbours, as the steps stage gives it.
   const sig = new Float64Array(4);
+  const step = typicalStep(edges);
   for (let i = 0; i < visits.length; i++) {
     const v = visits[i];
     if (!fresh.has(v)) continue;
+    if (isJunk(v.sigma, v.n, step, effAt(base.noise.sigma, v.settledStart >> 10))) v.quality |= VISIT_NOISY;
     let m = 0;
     for (const j of [i - 2, i - 1, i + 1, i + 2]) if (j >= 0 && j < visits.length && visits[j].sigma > 0) sig[m++] = visits[j].sigma;
     if (m >= 2 && v.sigma > 3 * median(sig, m)) v.quality |= VISIT_NOISY;

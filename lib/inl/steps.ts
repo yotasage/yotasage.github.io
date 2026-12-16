@@ -31,7 +31,7 @@
 import { median, medianSigma, quantile } from './robust';
 import { maskBits } from './selection';
 import { settlingJob, type SettlingSpan } from './settling';
-import { jumpSpacing, NOISE_BLOCK, noiseBlocks } from './stepsNoise';
+import { FEW_SIGMA, isJunk, jumpSpacing, NOISE_BLOCK, noiseBlocks, typicalStep } from './stepsNoise';
 import {
   DEFAULT_STEP_SETTINGS, VISIT_CUT, VISIT_DRIFTING, VISIT_FEW, VISIT_FLAGGED, VISIT_NOISY, VISIT_OFF_SCHEDULE, VISIT_OUTLIERS,
   type BoundaryKind, type DwellClass, type Edge, type LogView, type SampleMask, type Segment, type SettlingProfile, type StepSchedule, type StepSettings, type StepsProgress,
@@ -43,8 +43,6 @@ export { DEFAULT_STEP_SETTINGS, NOISE_BLOCK };
 /** Work between two yields of the job. */
 const SLICE = 1 << 16;
 const MAX_W = 32;
-/** √(χ²₀.₉₉₉(n − 1)/(n − 1)) for n = 2…7 readings. */
-const FEW_SIGMA = [1, 1, 3.291, 2.628, 2.329, 2.149, 2.026, 1.935];
 
 interface Domain {
   start: number;
@@ -822,11 +820,14 @@ function* visitsOf(ctx: Ctx, segments: Segment[], edges: Edge[], lead: number, t
     }
   }
   const sig = new Float64Array(4);
+  const step = typicalStep(edges);
   for (let i = 0; i < visits.length; i++) {
+    const v = visits[i];
+    // Junk among junk: the neighbours cannot tell, the step and the log's noise can (BL516).
+    if (isJunk(v.sigma, v.n, step, ctx.eff[v.settledStart >> 10])) v.quality |= VISIT_NOISY;
     let m = 0;
     for (const j of [i - 2, i - 1, i + 1, i + 2]) if (j >= 0 && j < visits.length && visits[j].sigma > 0) sig[m++] = visits[j].sigma;
     if (m < 2) continue;
-    const v = visits[i];
     let ref = median(sig, m);
     let lim = 3;
     if (v.n < 8) {

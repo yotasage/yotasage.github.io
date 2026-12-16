@@ -9,6 +9,7 @@ import type {
   Level, LevelClustering, LevelSettings, LevelsResult, MissingCodes, NonMonotonic, Run, RunCause, RunClass, VisitAssignment,
 } from './levelTypes';
 import { maxOf, median, minOf } from './robust';
+import { effAt, isJunk, typicalStep } from './stepsNoise';
 import { VISIT_CUT, VISIT_EXCLUDED, VISIT_FEW, VISIT_NOISY, type StepsResult, type Visit } from './types';
 
 export { DEFAULT_LEVEL_SETTINGS };
@@ -271,14 +272,18 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
   const set: LevelSettings = { ...DEFAULT_LEVEL_SETTINGS, ...settings };
   const visits = steps.visits;
   const nv = visits.length;
-  const usable = visits.map((v) => Number.isFinite(v.mean) && v.n > 0 && !(v.quality & (VISIT_NOISY | VISIT_EXCLUDED)));
+  // A junk visit the steps result does not mark (an older stage, an edit) is noisy here too (BL516).
+  const firstStep = typicalStep(steps.edges);
+  const sigmaD = steps.noise?.sigma ?? [];
+  const noisy = visits.map((v) => !!(v.quality & VISIT_NOISY) || isJunk(v.sigma, v.n, firstStep, effAt(sigmaD, v.settledStart >> 10)));
+  const usable = visits.map((v, i) => Number.isFinite(v.mean) && v.n > 0 && !noisy[i] && !(v.quality & VISIT_EXCLUDED));
   // Runs are read from visits with at least 3 settled readings (the warm-up's 2-reading pieces are no staircase).
   const seq: number[] = [];
   for (let i = 0; i < nv; i++) if (usable[i] && !(visits[i].quality & VISIT_FEW)) seq.push(i);
   const notes: string[] = [];
 
   // Typical step: the median |step| of the edges (or of consecutive visit means).
-  let edgeStep = med(steps.edges.map((e) => Math.abs(e.stepV)).filter((x) => Number.isFinite(x) && x > 0));
+  let edgeStep = firstStep;
   if (!(edgeStep > 0)) edgeStep = med(seq.slice(1).map((i, k) => Math.abs(visits[i].mean - visits[seq[k]].mean)).filter((x) => x > 0));
   if (!(edgeStep > 0)) edgeStep = 1;
 
@@ -510,7 +515,7 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
 
   // Visits: roles and levels.
   const levelOfU = (u: number): number => kOf[u - umin];
-  const out: VisitAssignment[] = visits.map((v, i) => ({ role: v.quality & VISIT_EXCLUDED ? 'excluded' : !(Number.isFinite(v.mean) && v.n > 0) ? 'empty' : v.quality & VISIT_NOISY ? 'noisy' : 'unmatched', level: -1, run: -1, cluster: cluster[i] }));
+  const out: VisitAssignment[] = visits.map((v, i) => ({ role: v.quality & VISIT_EXCLUDED ? 'excluded' : !(Number.isFinite(v.mean) && v.n > 0) ? 'empty' : noisy[i] ? 'noisy' : 'unmatched', level: -1, run: -1, cluster: cluster[i] }));
   for (const r of placed) {
     for (let k = 0; k < r.members.length; k++) {
       const a = out[r.members[k]];
