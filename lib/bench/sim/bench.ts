@@ -10,6 +10,7 @@ import type { Transport } from '../transport/transport';
 import type { PortHandle, PortSource } from '../worker/ports';
 import { SimHmc8012 } from './hmc8012';
 import { SimHmc8042 } from './hmc8042';
+import type { SimZone } from './rtc';
 
 export class SimPort implements PortHandle {
   readonly usb = '';
@@ -66,7 +67,24 @@ export interface SimBenchOptions {
   /** K3: the second meter streams from the start, as a dead tab's `DATA:STREAM 1` leaves it (the browser check of
    * "Stop the stream"). Default false. */
   streaming?: boolean;
+  /** M4: the PC's Unix ms at a stamp (default the stamp itself, as on the computer's clock) and the instruments'
+   * zone (default the machine's). */
+  wall?: (t: number) => number;
+  zone?: SimZone;
+  /** M4: each instrument's clock: offset from the PC in ms and drift in ppm, meter 1, meter 2, supply 1, supply 2.
+   * Default `SIM_CLOCKS`. */
+  clocks?: [SimClock, SimClock, SimClock, SimClock];
 }
+
+export interface SimClock {
+  offsetMs: number;
+  ppm: number;
+}
+
+/** The owner's four clocks as measured on 2026-12-14 20:00 (lab-setup.md "Clocks"): offsets and drift rates. */
+export const SIM_CLOCKS: [SimClock, SimClock, SimClock, SimClock] = [
+  { offsetMs: 15_716, ppm: 76 }, { offsetMs: -6_116, ppm: -25 }, { offsetMs: -7_642, ppm: -33 }, { offsetMs: -8_995, ppm: -14 },
+];
 
 function hash(n: number): number {
   let z = (n | 0) + 0x9e3779b9;
@@ -90,11 +108,13 @@ export class SimBench implements PortSource {
     const s = options.serials ?? ['SIM0001', 'SIM0002', 'SIM0003', 'SIM0004'];
     const sim = options.simulated ?? true;
     const rate = options.rate ?? 'SLOW';
+    const c = options.clocks ?? SIM_CLOCKS;
+    const rtc = (k: number) => ({ wall: options.wall, zone: options.zone, offsetMs: c[k].offsetMs, ppm: c[k].ppm });
     this.meters = [
-      new SimHmc8012(clock, { serial: s[0], rate, input: staircase(1), periodMs: options.periodMs }),
-      new SimHmc8012(clock, { serial: s[1], rate, input: staircase(-1), phaseMs: 63, periodMs: options.periodMs }),
+      new SimHmc8012(clock, { serial: s[0], rate, input: staircase(1), periodMs: options.periodMs, rtc: rtc(0) }),
+      new SimHmc8012(clock, { serial: s[1], rate, input: staircase(-1), phaseMs: 63, periodMs: options.periodMs, rtc: rtc(1) }),
     ];
-    this.supplies = [new SimHmc8042(clock, { serial: s[2] }), new SimHmc8042(clock, { serial: s[3] })];
+    this.supplies = [new SimHmc8042(clock, { serial: s[2], rtc: rtc(2) }), new SimHmc8042(clock, { serial: s[3], rtc: rtc(3) })];
     // The first supply feeds something; the second is as the owner leaves his: CH1 armed, master off.
     this.supplies[0].setMaster(true);
     if (options.streaming === true) this.meters[1].startStream();

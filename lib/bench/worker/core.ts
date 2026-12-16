@@ -122,7 +122,7 @@ export class BenchCore {
       end: (b) => this.end(b),
     };
     this.scan = new PortScan(host);
-    this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered, stop: (keys) => this.setLogging(false, keys) });
+    this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered, stop: (keys) => this.setLogging(false, keys), wallOffset: this.offset, zone: cfg.zone });
     if (cfg.ports !== null) this.scan.add(cfg.ports, false);
   }
 
@@ -479,6 +479,7 @@ export class BenchCore {
         await drv.pause();
       } else await drv.start();
       if (gen === i.gen && i.status === 'starting') this.setStatus(i, i.paused ? 'paused' : 'connected');
+      if (gen === i.gen && i.status === 'connected') this.tools.connected(i.key); // M4: its clock, measured once
     } catch (e) {
       if (gen === i.gen) this.dropLink(i, errorText(e));
     }

@@ -33,7 +33,10 @@ test('each action takes exactly its own lines, judged as sent: no trimming, no l
     ['stick-list', 'DATA:LOG:STAT?'],
     ['stick-read', 'DATA:DATA? "A0.CSV",EXT'], ['stick-read', 'DATA:DATA? "ABCDEFGHIJ12.CSV",INT'], ['stick-read', 'DATA:LOG:STAT?'],
   ];
-  for (const [name, line] of ok) assert.equal(actionRefusal(name, line, ALL), null, `${name}: ${line}`);
+  const open = (): boolean => true; // M4: as while the command that sends them has opened them
+  for (const [name, line] of ok) assert.equal(actionRefusal(name, line, ALL, open), null, `${name}: ${line}`);
+  // M4: the on-request actions are refused while no command has opened them, whatever the line.
+  for (const [name, line] of ok) if (name !== 'stream-stop') assert.match(actionRefusal(name, line, ALL) ?? '', /only on the visitor's own request/, `${name}: ${line}`);
   const refused: [ActionName, string][] = [
     ['stream-stop', 'DATA:STREAM 1'], ['stream-stop', 'DATA:STREAM 0 '], ['stream-stop', ' DATA:STREAM 0'], ['stream-stop', 'data:stream 0'],
     ['stream-stop', ':DATA:STREAM 0'], ['stream-stop', 'DATA:STREAM 0;*RST'], ['stream-stop', 'DATA:STREAM 0\n'], ['stream-stop', '*IDN?'],
@@ -44,14 +47,17 @@ test('each action takes exactly its own lines, judged as sent: no trimming, no l
     ['stick-read', 'DATA:DATA? "ABCDEFGHIJ123.CSV",EXT'], ['stick-read', 'DATA:DATA? "A0.BIN",EXT'], ['stick-read', 'DATA:DATA? "../A0.CSV",EXT'],
     ['stick-read', 'DATA:DATA? "A0.CSV",USB'], ['stick-read', 'DATA:DATA? A0.CSV,EXT'], ['stick-read', 'DATA:DEL "A0.CSV",EXT'], ['stick-read', 'LOG?'],
   ];
-  for (const [name, line] of refused) assert.match(actionRefusal(name, line, ALL) ?? 'accepted', /is not a line the action/, `${name}: ${JSON.stringify(line)}`);
+  for (const [name, line] of refused) assert.match(actionRefusal(name, line, ALL, open) ?? 'accepted', /is not a line the action/, `${name}: ${JSON.stringify(line)}`);
   assert.match(actionRefusal('format-stick' as ActionName, 'DATA:STREAM 0', ALL) ?? '', /not an action this version knows/);
-  // No action line is on a driver's allow-list or the console's list, and no action is allowed by a driver's policy.
+  // No action line is on a driver's allow-list or the console's list, and no action is allowed by a driver's policy
+  // but (M4) `clock-set`, which is still refused while the clocks command has not opened it.
   for (const policy of [HMC8012_POLICY, HMC8042_POLICY, IDENTIFY_POLICY]) {
     for (const [name, line] of ok) {
       if (line === 'SYST:ERR?' || line === '*OPC?' || line === 'SYST:LOC' || line === 'DATA:LOG:STAT?') continue;
       assert.ok(!policy.allow.has(line) && !policy.console.has(line), line);
-      assert.match(actionRefusal(name, line, policy) ?? '', /not allowed on this link/);
+      const both = name === 'clock-set' && policy !== IDENTIFY_POLICY;
+      assert.match(actionRefusal(name, line, policy) ?? '', both ? /only on the visitor's own request/ : /not allowed on this link/);
+      if (both) assert.equal(actionRefusal(name, line, policy, open), null);
     }
   }
   assert.deepEqual(Object.keys(ACTIONS).sort(), ['clock-set', 'stick-list', 'stick-read', 'stream-stop']);
@@ -91,6 +97,7 @@ test('ScpiSession.action sends only an allowed action line; the console and the 
 
 test('an action query waits for its reply, in the queue with the other commands', async () => {
   const { clock, meter, session } = rig({ ...HMC8012_POLICY, actions: new Set<ActionName>(['clock-set']) });
+  const release = session.grant('clock-set'); // M4: an on-request action is opened by the command that sends it
   const order: string[] = [];
   const a = session.query('FETC?').then(() => order.push('FETC?'));
   const b = session.action('clock-set', '*OPC?', { expectReply: true }).then((r) => order.push(`*OPC?=${r.text}`));
@@ -98,5 +105,6 @@ test('an action query waits for its reply, in the queue with the other commands'
   await clock.run(Promise.all([a, b, c]));
   assert.deepEqual(order, ['FETC?', '*OPC?=1', 'SYST:LOC=']);
   assert.deepEqual(meter.log, ['FETC?', '*OPC?', 'SYST:LOC']);
+  release();
   await clock.run(session.close());
 });

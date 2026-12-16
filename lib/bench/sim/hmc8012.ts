@@ -10,6 +10,7 @@
 
 import type { Clock } from '../clock';
 import type { SimDevice } from '../transport/sim';
+import { SimRtc, type SimRtcOptions } from './rtc';
 
 export interface SimMeterOptions {
   serial?: string;
@@ -30,6 +31,8 @@ export interface SimMeterOptions {
   /** After the meter's own logging starts or stops, it answers nothing for this long (the real meters missed a
    * `FETC?` then, R1). Default 0. */
   logBusyMs?: number;
+  /** M4: its real-time clock (`SYST:DATE?`, `SYST:TIME?` and the lines that set them). Default: the PC's time. */
+  rtc?: SimRtcOptions;
 }
 
 /** The display's tick on the owner's meters: change times of `FETC?` fit a lattice of 95.19–95.28 ms (notes-X1.md). */
@@ -76,6 +79,11 @@ export class SimHmc8012 implements SimDevice {
   remote = false;
   streaming = false;
   input: (t: number) => number;
+  /** M4: its clock. */
+  readonly rtc: SimRtc;
+  /** M4: a hook for a test: refuse `SYST:DATE`/`SYST:TIME` while its own log runs (`-221`). Whether the real meter
+   * does is not measured; the tool never sends them then (D58, D75). Default true. */
+  refuseClockWhileLogging = true;
 
   private readonly periods: { SLOW: number; MED: number; FAST: number };
   private readonly displayMs: number;
@@ -100,6 +108,7 @@ export class SimHmc8012 implements SimDevice {
     this.jitterMs = options.displayJitterMs ?? 0;
     this.displayAt = clock.now() + (options.displayPhaseMs ?? 37);
     this.logBusyMs = options.logBusyMs ?? 0;
+    this.rtc = new SimRtc(clock, options.rtc);
   }
 
   get periodMs(): number {
@@ -265,9 +274,8 @@ export class SimHmc8012 implements SimDevice {
       case 'DATA:LOG:FNAM?':
         return this.fileName;
       case 'SYST:DATE?':
-        return '2026,12,14';
       case 'SYST:TIME?':
-        return '19,42,35';
+        return this.rtc.query(p, t);
       case 'VOLT:DC:RANG?':
       case 'VOLT:DC:RANG:AUTO?':
       case 'VOLT:DC:NULL?':
@@ -305,8 +313,13 @@ export class SimHmc8012 implements SimDevice {
       }
       case 'READ?':
         return this.shown(t);
-      default:
+      default: {
+        if (p.startsWith('SYST:DATE ') || p.startsWith('SYST:TIME ')) {
+          const e = this.rtc.set(p, t, this.logging && this.refuseClockWhileLogging);
+          return e === null ? null : this.fail(e);
+        }
         return this.fail('-113,"Undefined header"');
+      }
     }
   }
 }

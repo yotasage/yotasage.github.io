@@ -4,6 +4,7 @@
 
 export const en = {
   'bench.note.b2': 'Averaged rates, plain CSV files and Stop after / Stop at are so far checked on simulated instruments only.',
+  'bench.busy.clocks': 'Measuring the instruments’ clocks',
 
   'bench.plan.v.every-hmc': 'Every reading, HMC format',
   'bench.plan.v.every-csv': 'Every reading, plain CSV',
@@ -46,6 +47,7 @@ export const en = {
 
 export const nb: Record<keyof typeof en, string> = {
   'bench.note.b2': 'Gjennomsnitt, vanlige CSV-filer og Stopp etter / Stopp kl. er så langt bare sjekket med simulerte instrumenter.',
+  'bench.busy.clocks': 'Måler klokkene til instrumentene',
 
   'bench.plan.v.every-hmc': 'Hver måling, HMC-format',
   'bench.plan.v.every-csv': 'Hver måling, vanlig CSV',

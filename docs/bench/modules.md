@@ -10,16 +10,15 @@ clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`.
 `lib/ui/i18n/bench.ts`) is in [modules-page.md](modules-page.md); for visitors: [howto.md](howto.md).
 **The page's view settings and number formats** (step U2: `lib/bench/view/`) are at the end of this file.
 Step notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (logging), [notes-E3.md](notes-E3.md)
-(worker), [notes-G1.md](notes-G1.md) (gaps before the real run), [notes-K1.md](notes-K1.md) (console, nicknames, Stop the stream, the action gate), [notes-X1.md](notes-X1.md) (the hold rule after R1, the meter's
-own logging, HOLD, the supply's CV/CC; X6 took the HOLD guess and the inferred CV/CC out, D60, D61). The real run: [real-run.md](real-run.md), compared
-with `scripts/harness/bench/compare/` (its README; D56's bar in `bar.mjs`, step X3: [notes-X3.md](notes-X3.md); a few long levels in `levels.mjs`, step X8: [notes-X8.md](notes-X8.md)). Facts about the instruments:
+(worker), [notes-G1.md](notes-G1.md) (gaps before the real run), [notes-K1.md](notes-K1.md) (console, nicknames, Stop the stream, the action gate), [notes-X1.md](notes-X1.md) (the hold rule, the meter's own
+logging, HOLD, CV/CC; X6: D60, D61), [notes-M4.md](notes-M4.md) (clocks). The real run: [real-run.md](real-run.md), compared
+with `scripts/harness/bench/compare/` (its README; D56's bar in `bar.mjs`, [notes-X3.md](notes-X3.md); long levels in `levels.mjs`, [notes-X8.md](notes-X8.md)). Facts about the instruments:
 [notes-B1a-R0.md](notes-B1a-R0.md).
 **The browser harness** is `scripts/harness/bench/ui/` (its README lists every file and check): `check.mjs` on the
 simulated bench (`#sim`), and since step K5 ([notes-K5.md](notes-K5.md)) `check.mjs --serial` on the real Web Serial
-path: `check-serial.mjs` (w1–w12), `fake/devices.mjs` (the bench's simulators, `lib/bench/sim/hmc8012.ts` and
-`hmc8042.ts` compiled unchanged, as the devices of the serial monitor's `fakeSerial.js`, and the compiled allow-lists
-for Node) and `fake/inject.mjs` (the fake in the tab by an init script and in the worker by `Fetch` on the chunk
-holding `__BENCH_WORKER__`); `check.mjs --og` writes `public/og/instruments.png`.
+path: `check-serial.mjs` (w1–w12), `fake/devices.mjs` (the bench's simulators compiled unchanged as the devices of
+the serial monitor's `fakeSerial.js`, and the allow-lists for Node) and `fake/inject.mjs` (the fake in tab and
+worker); `check.mjs --og` writes `public/og/instruments.png`.
 
 ## Engine (`lib/bench/`, step E1)
 
@@ -33,9 +32,10 @@ holding `__BENCH_WORKER__`); `check.mjs --og` writes `public/og/instruments.png`
 | `drivers/identify.ts` | Who is on a link. |
 | `drivers/hmc8012.ts` | The meter, read only, with the D34/D45 poller (the display lag of X1), HOLD and its own logging. |
 | `drivers/hmc8042.ts` | The supply, read only. |
+| `drivers/clock.ts` | M4: clocks measured and set (modules-clocks.md). |
 | `links.ts` | Which bytes go where: binding by serial number. |
 | `sim/hmc8012.ts`, `sim/hmc8042.ts` | Simulated instruments. |
-| `**/*.test.ts` | Unit tests, 158 in `lib/bench` after K1 (K1's in `scpi/action.test.ts`, `worker/console.test.ts`, `names.test.ts`, `stream.test.ts`) (`node scripts/run-unit-tests.mjs lib/bench/<file>.test.ts`). |
+| `**/*.test.ts` | Unit tests, 206 in `lib/bench` after M4 (`node scripts/run-unit-tests.mjs lib/bench/<file>.test.ts`). |
 
 ### `clock.ts`
 
@@ -75,13 +75,14 @@ holding `__BENCH_WORKER__`); `check.mjs --og` writes `public/og/instruments.png`
   mnemonic, and only a query in `policy.console`.
 - `IDENTIFY_POLICY`: `*IDN?` and `SYST:ERR?` only; also the generic driver's list.
 - K1 (D80), the action gate: `Policy.actions?: ReadonlySet<ActionName>` (the named actions a link may send; none when
-  left out, which is every driver's policy today); `type ActionName = 'stream-stop' | 'clock-set' | 'stick-list' | 'stick-read'`;
+  left out; M4: `clock-set` on both drivers'); `type ActionName = 'stream-stop' | 'clock-set' | 'stick-list' | 'stick-read'`;
   `ACTIONS: Record<ActionName, RegExp[]>`, every line each may send as anchored patterns (`stream-stop`: `DATA:STREAM 0`;
   `clock-set`: `SYST:DATE 20yy,m,d`, `SYST:TIME h,m,s`, `*OPC?`, `SYST:ERR?`, `SYST:LOC`; `stick-list`: `DATA:LIST? EXT|INT`,
   `DATA:POIN? "<NAME>.CSV|TXT",EXT|INT`, `DATA:LOG:STAT?`; `stick-read`: `DATA:DATA? "<NAME>…",EXT|INT`, `DATA:LOG:STAT?`;
   a name is 1–12 of `A–Z 0–9 _`; never `DATA:LIST?` alone, never `DATA:DEL`); `actionRefusal(name, line, policy)`
   (judged as sent: no trimming, no case change); `STREAM_STOP_POLICY` (the identify list plus `stream-stop`, set on a
-  streaming port's session for that one line). M4 and M5 add `clock-set` and `stick-*` to the drivers' policies.
+  streaming port's session for that one line). M4: `ON_REQUEST` ones (`clock-set`, `stick-*`) also
+  need `ScpiSession.grant` (`actionRefusal(…, granted?)`).
 
 ### `scpi/session.ts`
 
@@ -99,7 +100,8 @@ holding `__BENCH_WORKER__`); `check.mjs --og` writes `public/og/instruments.png`
 - Console path: `queryOnly(command, { timeoutMs? }): Promise<Reply>`: `consoleRefusal`, then ahead of the queue.
 - Action path (K1, D80): `action(name, line, { timeoutMs?, priority?, expectReply? }): Promise<Reply>`: `actionRefusal`
   against the session's policy (refused: `ScpiError('refused')`, nothing sent), then in the queue as any command; a
-  write resolves with `text: ''` once sent. The only way an action line is sent.
+  write resolves with `text: ''` once sent. The only way an action line is sent. M4: `grant(name): () => void` opens an
+  `ON_REQUEST` action for the one command that sends it (closed in its `finally`).
 - `setPolicy(policy)`, `cancelQueued(message?)`, `close(message?): Promise<void>` (never hangs: resolves after
   `closeTimeoutMs` at the latest, then `frozen`).
 - `class ScpiError extends Error { code: 'timeout' | 'refused' | 'closed' | 'lost' | 'cancelled' | 'notAnswering' | 'writeTimeout'; command; errors: readonly string[] }`.
@@ -199,7 +201,7 @@ holding `__BENCH_WORKER__`); `check.mjs --og` writes `public/og/instruments.png`
   (every line received). `sci(v, digits)` formats as the instruments do.
 - `class SimHmc8042 implements SimDevice`: `new SimHmc8042(clock, { serial?, staleMs? })`; `selected`, `master`,
   `remote`, `reportsMode` (false: `COND?` gives neither CV nor CC, as 029979945 in R1), `channels: [{ setV, setI, armed, load, ovp, opp, fuse }, …]`, `errors`, `log`, `channelReads`;
-  `setMaster(on)`, `trip(channel, 'ovp' | 'opp' | 'fuse')`, `powerCycle()`.
+  `setMaster(on)`, `trip(channel, 'ovp' | 'opp' | 'fuse')`, `powerCycle()`. M4: both have `rtc: SimRtc` (`sim/rtc.ts`).
 
 ## Logging (`lib/bench/log/`, step E2)
 

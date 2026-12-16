@@ -34,6 +34,9 @@ test('the events file: every kind of line, a clock pair at the start and every h
   ev.line(now(), M, 'plan', 'rate=mean 10 s; format=csv; applies=now');
   ev.line(now(), 'session', 'stop-after', 'at=2026-12-15T11:30:00.000+01:00');
   ev.line(now(), 'session', 'scheduled-stop', 'at=2026-12-15T11:30:00.000+01:00; stopped=HMC8012:029970603');
+  // M4's kinds (the worker's own lines are checked in worker/clocks.test.ts).
+  ev.line(now(), M, 'clock', 'offset_s=-6.116; unc_ms=2.4; why=connect');
+  ev.line(now(), M, 'clock-set', 'result=set; before_s=-6.116; after_s=0.002; unc_ms=2.4');
   meter.event({ kind: 'state', t: now(), state: { ...STATE, errors: ['-113,"Undefined header"'] }, previous: null, changed: [] });
   feed(meter, now(), 5, 200);
   await b.clock.advance(1000);

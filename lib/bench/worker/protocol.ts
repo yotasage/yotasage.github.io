@@ -75,7 +75,11 @@ export type Command =
   | { type: 'stopAfter'; req: number; keys?: string[]; at: number | null }
   /** M3 (D73): the combined file of finished data files (every reading) at one row every `rateMs` of the PC clock
    * (`COMBINE_RATES_MS`, lib/bench/log/combine.ts); answered in `done.combined` once the file is stored. */
-  | { type: 'combine'; req: number; files: FileRef[]; rateMs: number };
+  | { type: 'combine'; req: number; files: FileRef[]; rateMs: number }
+  /** M4 (D74, D75): `measure` the clocks of `keys` (default every connected HMC8012 and HMC8042), or `set` the clocks
+   * of `keys` from this computer's clock; a supply is set only when `supplies` names it too (its own log is not read,
+   * D36). Answered in `done.clocks`, one result per key. */
+  | { type: 'clocks'; req: number; action: 'measure' | 'set'; keys?: string[]; supplies?: string[] };
 
 /** A stored file: this session's or one found on load. */
 export interface FileRef {
@@ -90,7 +94,7 @@ export type CommandType = Command['type'];
 export type WorkerMessage =
   | { type: 'state'; state: Snapshot }
   | { type: 'live'; t: number; live: LiveView[] }
-  | { type: 'done'; req: number; ok: true; blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply }
+  | { type: 'done'; req: number; ok: true; blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply; clocks?: ClocksReply }
   | { type: 'done'; req: number; ok: false; error: string }
   /** An error nobody caught. The worker goes on where it can; the page shows it. Also in `Snapshot.problems`. */
   | { type: 'fatal'; message: string };
@@ -199,6 +203,8 @@ export interface InstrumentView {
   logPlan: LogPlan | null;
   /** M1 (D69): Unix ms when its own log stops by itself ("Stop after" on its card); null: none. */
   stopAt: number | null;
+  /** M4 (D74): its clock as last measured (kept after its link ends, with the time it was measured); null: never. */
+  clock: ClockView | null;
 }
 
 /** The numbers that move, per instrument with a link or a log. At most about ten messages a second carry them. */
@@ -246,7 +252,9 @@ export interface BusyView {
     /** K2 (D78): bytes copied to the folder (`key` the file's `id`): a catch-up, a join at close, a save. */
     | 'copy'
     /** M3 (D73, D78): the combined file being made: `done`/`total` input rows read. */
-    | 'combine';
+    | 'combine'
+    /** M4 (D74, D75, D78): clocks measured or set: `done`/`total` instruments (`key` null). */
+    | 'clocks';
   /** The instrument or file it is about, if one. */
   key: string | null;
   done: number;
@@ -307,6 +315,43 @@ export interface CombineReply {
   /** Unix ms of its first and last row (null: no row: nothing of the files stood at any tick). */
   first: number | null;
   last: number | null;
+}
+
+/** M4 (D74): an instrument's clock against this computer's. */
+export interface ClockView {
+  /** Instrument − this computer, s, to the ms (positive: it is ahead). */
+  offsetS: number;
+  /** ± ms: half the window its seconds ticked over in. */
+  uncMs: number;
+  /** Unix ms of the measurement. */
+  t: number;
+  /** After its connect, on request, or right after setting it. */
+  why: 'connect' | 'request' | 'set';
+}
+
+/** M4: one instrument's part of a `clocks` command. */
+export interface ClockResult {
+  key: string;
+  /** `measured`; `set` (its time line went at its moment: `after` shows where it landed); `refused`: nothing was
+   * written (`reason`: its own log runs, a supply not ticked, not connected, paused for its panel…); `failed`: no
+   * answer, a lost link or a clock that did not tick (`reason`). */
+  result: 'measured' | 'set' | 'refused' | 'failed';
+  /** In English ('' none). */
+  reason: string;
+  /** For `measure`: the measurement in `after`. For `set`: before and after (null: not measured). */
+  before: ClockView | null;
+  after: ClockView | null;
+  /** For `set`: the lines that set it ('' none), when the time line was handed to the link against its whole second
+   * (ms; about −2 on time), the tries and the error queue read after. */
+  date: string;
+  time: string;
+  lateMs: number | null;
+  tries: number;
+  errors: string[];
+}
+
+export interface ClocksReply {
+  results: ClockResult[];
 }
 
 /** A file as the page lists it: `StoredFile` (modules.md) and where it is from. `session` + `id` is its key. */

@@ -187,7 +187,7 @@ export function instrumentView(i: Inst, wallNow: number, diag: DiagSummary, nick
     key: i.key, model: id.model, serial: id.serial, firmware: id.firmware, driver: id.driver, simulated: i.simulated, status: i.status, message: i.message,
     reason: i.reason, raw: i.raw, diag,
     port: i.port, usb: i.usb, logging: i.logging, loggable: loggable(i), file: i.file === null ? null : i.file.name, since: i.since, lastSeen: i.lastSeen, losses: i.losses,
-    meter: i.meter, supply: i.supply, estimateBytesPerHour: estimate(i), nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null,
+    meter: i.meter, supply: i.supply, estimateBytesPerHour: estimate(i), nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null, clock: null,
   };
 }
 
@@ -195,7 +195,7 @@ export function absentView(r: Remembered, nickname = ''): InstrumentView {
   return {
     key: r.key, model: r.model, serial: r.serial, firmware: r.firmware, driver: r.driver, simulated: false, status: 'absent', message: '', reason: null, raw: '',
     diag: { total: 0, warnings: 0, unseen: 0, last: 0, acked: 0 }, port: null, usb: r.usb,
-    logging: false, loggable: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, meter: null, supply: null, estimateBytesPerHour: 0, nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null,
+    logging: false, loggable: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, meter: null, supply: null, estimateBytesPerHour: 0, nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null, clock: null,
   };
 }
 

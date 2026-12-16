@@ -5,7 +5,7 @@
 // and `DATA` commands are never sent (they froze the USB interface); every write has a timeout (the session's).
 
 import type { Clock } from '../clock';
-import type { Policy } from '../scpi/policy';
+import type { ActionName, Policy } from '../scpi/policy';
 import type { ScpiError, ScpiSession } from '../scpi/session';
 
 /** Forms of a measured-value query that names the channel instead of selecting it. None is known to work; the
@@ -30,12 +30,15 @@ export const HMC8042_POLICY: Policy = {
   allow: new Set(ALLOW),
   // Never LOG or DATA (they froze the supply's USB interface, rule 12), HCOP or MEAS.
   console: CONSOLE,
+  // M4 (D75): Set clocks, sent only while the clocks command has opened it on the session (`ON_REQUEST`).
+  actions: new Set<ActionName>(['clock-set']),
 };
 
 /** The list with the probe's forms added: only a session whose driver was made with `probeChannelRead` gets it. */
 export const HMC8042_PROBE_POLICY: Policy = {
   allow: new Set(ALLOW.concat(CHANNEL_READ_PROBES.map((p) => p.toUpperCase()))),
   console: CONSOLE,
+  actions: HMC8042_POLICY.actions,
 };
 
 export type SupplyMode = 'off' | 'CV' | 'CC' | '?';

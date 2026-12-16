@@ -38,6 +38,9 @@ export const KINDS = [
   // M1: a log's plan set (`rate=…; format=…; applies=now|next start`), a stop time set or taken away
   // (`at=<local ISO>` or `at=none`), and a run or instrument stopped at its time (`at=…; stopped=<keys>`).
   'plan', 'stop-after', 'scheduled-stop',
+  // M4: a clock measured (`offset_s=…; unc_ms=…; why=connect|request`, or `failed=…`), and a set (`result=set|refused|
+  // failed; before_s=…; after_s=…; unc_ms=…; date=…; time=…; late_ms=…; tries=…; errors=…; reason=…`).
+  'clock', 'clock-set',
 ] as const;
 export type EventKind = (typeof KINDS)[number];
 

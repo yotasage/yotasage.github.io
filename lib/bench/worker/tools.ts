@@ -4,7 +4,9 @@
 // and the files found on load, (M1) the core's Stop. M1 also reaches `log` (`plan`), the views and new logs through
 // one line each in core.ts.
 
-import type { CombineReply, Command, ConsoleReply } from './protocol';
+import type { TimeZone } from '../../serial/logger/format';
+import type { ClocksReply, CombineReply, Command, ConsoleReply } from './protocol';
+import { Clocks } from './clocks';
 import { Combiner } from './combine';
 import { consoleQuery } from './console';
 import { FolderCopy } from './folder';
@@ -29,11 +31,15 @@ export interface ToolHost extends ScanHost {
   recovered(): RecoveredFile[];
   /** M1: Stop, as the page's (`log { on: false, keys }`): the instruments named, or all. */
   stop(keys?: string[]): void;
+  /** M4: the PC's Unix ms of a stamp is `stamp + wallOffset` (unrounded), and the local zone. */
+  readonly wallOffset: number;
+  readonly zone: TimeZone;
 }
 
 export interface ToolExtra {
   console?: ConsoleReply;
   combined?: CombineReply;
+  clocks?: ClocksReply;
 }
 
 const NONE: ToolExtra = {};
@@ -48,11 +54,14 @@ export class BenchTools {
   readonly stops: StopTimes;
   /** M3 (D73): the combined file. */
   readonly combiner: Combiner;
+  /** M4 (D74, D75): the instruments' clocks. */
+  readonly clocks: Clocks;
 
   constructor(private readonly host: ToolHost) {
     this.folder = new FolderCopy(host);
     this.plans = new LogPlans(host);
     this.stops = new StopTimes(host);
+    this.clocks = new Clocks(host);
     this.combiner = new Combiner({
       clock: host.clock, store: () => host.store(), recovered: () => host.recovered(), nickname: (key) => this.names.get(key),
       wall: (t) => host.wall(t), begin: (what, key, total) => host.begin(what, key, total), end: (b) => host.end(b), touch: () => host.touch(),
@@ -63,6 +72,7 @@ export class BenchTools {
    * dropped), then what the folder copy still has to write. */
   async end(): Promise<void> {
     this.stops.end();
+    this.clocks.end();
     await this.combiner.end();
     return this.folder.end();
   }
@@ -78,8 +88,16 @@ export class BenchTools {
   views(list: InstrumentView[]): number | null {
     this.plans.views(list);
     const at = this.stops.at();
-    for (const v of list) v.stopAt = this.stops.of(v.key);
+    for (const v of list) {
+      v.stopAt = this.stops.of(v.key);
+      v.clock = this.clocks.of(v.key);
+    }
     return at;
+  }
+
+  /** M4: an instrument's driver has read its state after a connect (its clock is measured once). */
+  connected(key: string): void {
+    this.clocks.connected(key);
   }
 
   /** A command the core does not handle itself. */
@@ -101,6 +119,8 @@ export class BenchTools {
         return NONE;
       case 'combine':
         return { combined: await this.combiner.run(cmd.files, cmd.rateMs) };
+      case 'clocks':
+        return { clocks: cmd.action === 'set' ? await this.clocks.set(cmd.keys, cmd.supplies) : await this.clocks.measure(cmd.keys) };
       case 'stopAfter':
         this.stops.set(cmd.keys, cmd.at === undefined ? null : cmd.at);
         return NONE;

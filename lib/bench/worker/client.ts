@@ -1,10 +1,10 @@
 // The page's end of the bench worker: commands as promises, the state as one object to subscribe to. Runs in Node
 // too (the tests put it straight on a core); spawn.ts makes the real worker.
 
-import { PROTOCOL, type CombineReply, type Command, type ConsoleReply, type DebugReport, type DiagnosticsReply, type FileRef, type LiveView, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
+import { PROTOCOL, type ClocksReply, type CombineReply, type Command, type ConsoleReply, type DebugReport, type DiagnosticsReply, type FileRef, type LiveView, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
 import type { LogPlan } from '../log/plan';
 
-type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply };
+type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply; clocks?: ClocksReply };
 
 /** What the client needs of a Worker. */
 export interface WorkerLike {
@@ -185,6 +185,20 @@ export class BenchClient {
     const m = await this.ask({ type: 'combine', req: 0, files, rateMs });
     if (!m.combined) throw new Error('The worker sent no combined file.');
     return m.combined;
+  }
+  /** M4 (D74): measures the clocks of the instruments named (default every connected HMC8012 and HMC8042), queries
+   * only; one result per instrument (`refused` with the reason for one not connected or paused). Busy `clocks`. */
+  async measureClocks(keys?: string[]): Promise<ClocksReply> {
+    const m = await this.ask({ type: 'clocks', req: 0, action: 'measure', keys });
+    if (!m.clocks) throw new Error('The worker sent no clocks.');
+    return m.clocks;
+  }
+  /** M4 (D75): sets the clocks of `keys` from this computer's clock; a supply only when `supplies` names it too (the
+   * visitor ticked it: its own log is not read). A meter whose own log runs is refused. Busy `clocks`. */
+  async setClocks(keys: string[], supplies: string[] = []): Promise<ClocksReply> {
+    const m = await this.ask({ type: 'clocks', req: 0, action: 'set', keys, supplies });
+    if (!m.clocks) throw new Error('The worker sent no clocks.');
+    return m.clocks;
   }
   /** Stops everything, closes the files and ends the worker. */
   async shutdown(): Promise<void> {

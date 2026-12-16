@@ -17,7 +17,7 @@
 // conversion. The meter's own logging is read again every LOG_STATE_MS.
 
 import type { Clock } from '../clock';
-import type { Policy } from '../scpi/policy';
+import type { ActionName, Policy } from '../scpi/policy';
 import type { ReplySink, ScpiError, ScpiSession } from '../scpi/session';
 
 export const HMC8012_POLICY: Policy = {
@@ -32,6 +32,8 @@ export const HMC8012_POLICY: Policy = {
     '*IDN?', 'SYST:ERR?', 'SYST:VERS?', '*OPC?', '*ESR?', '*STB?', 'FETC?', 'CONF?', 'FUNC?', 'ADCR?', 'TRIG:MODE?',
     'VOLT:DC:RANG?', 'VOLT:DC:RANG:AUTO?', 'VOLT:DC:NULL?', 'VOLT:DC:NULL:VAL?', 'CALC:FUNC?', 'CALC:STAT?', 'SYST:DATE?', 'SYST:TIME?',
   ]),
+  // M4 (D75): Set clocks, sent only while the clocks command has opened it on the session (`ON_REQUEST`).
+  actions: new Set<ActionName>(['clock-set']),
 };
 
 export type AdcRate = 'SLOW' | 'MED' | 'FAST';

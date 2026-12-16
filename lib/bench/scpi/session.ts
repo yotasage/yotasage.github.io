@@ -256,7 +256,7 @@ export class ScpiSession implements TransportSink {
    * text once it is sent. A line the action does not send, or an action the session's policy does not allow, is
    * refused without sending anything. */
   action(name: ActionName, line: string, options?: CommandOptions & { expectReply?: boolean }): Promise<Reply> {
-    const why = actionRefusal(name, line, this.policy);
+    const why = actionRefusal(name, line, this.policy, this.granted);
     if (why !== null) {
       this.counters.refused++;
       return Promise.reject(new ScpiError('refused', line, why));
@@ -268,6 +268,23 @@ export class ScpiSession implements TransportSink {
       });
     });
   }
+
+  /** M4: opens an `ON_REQUEST` action (policy.ts) on this session for the command that asked for it; the function
+   * returned closes it again (call it in a `finally`). Opened twice, it stays open until both are closed. */
+  grant(name: ActionName): () => void {
+    this.grants.set(name, (this.grants.get(name) ?? 0) + 1);
+    let open = true;
+    return () => {
+      if (!open) return;
+      open = false;
+      const n = (this.grants.get(name) ?? 1) - 1;
+      if (n > 0) this.grants.set(name, n);
+      else this.grants.delete(name);
+    };
+  }
+
+  private readonly grants = new Map<ActionName, number>();
+  private readonly granted = (name: ActionName): boolean => this.grants.has(name);
 
   /** Waits, in its turn, until nothing has arrived for `quietMs`, at most `maxMs`; what arrives is dropped. */
   drain(quietMs = this.quietMs, maxMs = this.drainMaxMs, priority = false): Promise<DrainResult> {

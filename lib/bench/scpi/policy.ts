@@ -83,12 +83,18 @@ export const ACTIONS: Readonly<Record<ActionName, readonly RegExp[]>> = {
   'stick-read': [new RegExp(`^DATA:DATA\\? ${FILE}$`), /^DATA:LOG:STAT\?$/],
 };
 
+/** M4: the actions sent only on the visitor's own request (Set clocks, the files on the meter): refused unless the
+ * command that sends them opened them on that session (`ScpiSession.grant`) for its own lines, so neither polling,
+ * nor connect, nor the console can send them, even on a link whose policy allows them. */
+export const ON_REQUEST: ReadonlySet<ActionName> = new Set<ActionName>(['clock-set', 'stick-list', 'stick-read']);
+
 /** Why an action's line is refused, or `null`. The line is judged exactly as it will be sent (no trimming, no case
- * change), and the session's policy must allow the action at all. */
-export function actionRefusal(name: ActionName, line: string, policy: Policy): string | null {
+ * change), the session's policy must allow the action at all, and (M4) an `ON_REQUEST` action must be `granted`. */
+export function actionRefusal(name: ActionName, line: string, policy: Policy, granted?: (name: ActionName) => boolean): string | null {
   const patterns = ACTIONS[name];
   if (patterns === undefined) return `"${String(name)}" is not an action this version knows.`;
   if (policy.actions === undefined || !policy.actions.has(name)) return `The action "${name}" is not allowed on this link.`;
+  if (ON_REQUEST.has(name) && (granted === undefined || !granted(name))) return `The action "${name}" is sent only on the visitor's own request.`;
   for (const p of patterns) if (p.test(line)) return null;
   return `"${line}" is not a line the action "${name}" sends.`;
 }
