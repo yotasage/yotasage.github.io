@@ -115,6 +115,7 @@ with numpy 1.26.4, scipy 1.17.1 and matplotlib 3.11.2 first on `PATH`, every run
   (66 of 66). The D42 loss is this branch's: this branch's harness against `main` built in a worktree measures
   390 × 513 = 60.8 % (82 pass, 0 fail). Step S6 wraps the phone's status chips onto a line of their own
   (`styles/InlShell.module.css`), and that takes 21 px from the chart; H2a measured 530 px (62.8 %). Not fixed here.
+  Fixed after this check (S6's follow-up): the phone's status line is one line again, so 390 × 513 = 60.8 % on both inputs.
 - **`npm run bench -- --dir`** (24 s; it compares figures and has no time budgets): the engine takes 0.661 s
   (0.648 s of it in the engine), Python + numpy 1.146 s and Excel through COM 18.9 s, and MATLAB is not installed.
   Every max |DNL|, max |INL| and its code equals L15's (A −0.2071 / −0.1063, B −0.2043 / −0.1078, A − B −0.2057 /
@@ -267,6 +268,7 @@ files of their own meets.
   waits and warnings, as the toolbar takes a second line there; every short chip is whole down to 320 px, the long ones
   (clock, line) end in their ellipsis with the text in the title (V6b). The status line is 37 px instead of 24, the
   chart 492 px tall instead of 513.
+  Follow-up (D42 wants ≥ 60 % at 390 × 844; the extra line gave 58.3 %): the line is one again, as the plotter's, the chips taking their width first (at most all but 5em) and the warnings, which scroll sideways, the rest; chips whole from 360 px up, chart 390 × 513 = 60.8 %, and areas headline, headhome, studio and memory pass 461 of 461 on the example and on the owner's folder.
 - **Checks** (Node 22.24.0). `npm run ui -- --area studio,memory` without `--dir` (the example): all 91 checks pass.
   With `--dir` on A0/B0: all 91 pass on a second run; the first stopped in area studio at W4d's keyboard choice of
   Line (the Undo button still disabled after Down, Down, Enter, so `page.click` timed out), which passed on the example
