@@ -88,6 +88,11 @@ export class FakeClock implements Clock {
     if (t > this.t) this.t = t;
   }
 
+  /** A synchronous call that takes `ms` (a held OPFS flush in a test): the time moves on at once, nothing fires. */
+  move(ms: number): void {
+    this.t += ms;
+  }
+
   /** The event loop held up for `ms` (a paused page or a busy computer, R3): the time jumps on, and the timers that
    * fell due meanwhile fire late, at its end, in their order, each seeing the time the hold-up ended. */
   async stall(ms: number): Promise<void> {

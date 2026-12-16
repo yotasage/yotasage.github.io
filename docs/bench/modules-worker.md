@@ -5,7 +5,7 @@ is still open: [notes-E3.md](notes-E3.md).
 
 | File | What it does |
 | --- | --- |
-| `worker/protocol.ts` | The messages both ways and the state's shapes. Types and `PROTOCOL` (5 since step C6a: `hide`, `show`, `forgetHidden`, `Snapshot.hidden: HiddenView[]`). |
+| `worker/protocol.ts` | The messages both ways and the state's shapes. Types and `PROTOCOL` (5 since step C6a: `hide`, `show`, `forgetHidden`, `Snapshot.hidden: HiddenView[]`; 7 since G2: `debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug: DebugLogView`, `FileView.kind` `debug`, [../debug-log/modules.md](../debug-log/modules.md)). |
 | `worker/client.ts` | Page side: `BenchClient` (commands as promises, `subscribe`; C6a: `hide(key, forgetPort)`, `show(key)`, `forgetHidden(key)`), `benchSupport()`. Runs in Node. |
 | `worker/spawn.ts` | `spawnBenchWorker()`, `openBenchClient()`: the only file with `import.meta`. |
 | `worker/bench.worker.ts` | The worker's shell: real clock, `navigator.serial`, OPFS, uncaught errors to the page. Marker `__BENCH_WORKER__`. |
@@ -23,6 +23,7 @@ is still open: [notes-E3.md](notes-E3.md).
 | `worker/stream.ts` | K1 (D67): `streamStop(host, portId)`, `STREAM_STOP_LINE`, `STREAM_QUIET_MS` (300), `STREAM_DRAIN_MAX_MS` (2000), `STREAM_WRITE_MS` (1000). X9: refused with nothing sent for a port without the HMC8012's USB id (`HMC8012_USB`) and, by D81's lock, for one that is not simulated. |
 | `worker/state.ts` | The core's records, the power-cycle rules, how a link ended (`linkEnd`, X2), records → views, the remembered list and file lookups. C6a: `Remembered.hidden`, `simulated`, `forgetPort`, `gone` (only `true` is read; a file of before C6 loads as before). |
 | `worker/diagnostics.ts` | X2: `Diagnostics` (each instrument's ring of diagnostic entries since connect, counts, acknowledge marks), `meterNotes`, `supplyNotes` (driver events → entries), `DIAG_MAX` (2000), `DIAG_KINDS`, `isWarning`. |
+| `worker/debuglog.ts`, `worker/debugprobes.ts` | G2: the opt-in debug log (`BenchDebug`, `tools.debug`; its storage, links and scpi probes on `Journal.timing` and `ScpiSession.tap`; files in the root's `debug/`): [../debug-log/modules.md](../debug-log/modules.md), "Instrument control's worker". |
 | `worker/debug.ts` | X2: `debugReport(input)` ("Copy debug", a pure function of the core's state), `instrumentExtra(inst)`, `DEBUG_ENTRIES` (200). |
 | `worker/ports.ts` | `PortHandle` (C6a: optional `known` key, `forget(): Promise<boolean>`), `PortSource` (what the core opens), `Metered` (latency), `withTimeout`. |
 | `transport/webserial.ts` | Web Serial ports as `PortSource`, over `lib/serial/port.ts` `SerialLink` unchanged. C6a: `SerialPortHandle.forget()` (false when `SerialPortLike.forget`, now optional there, is absent). |

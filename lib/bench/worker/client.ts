@@ -1,8 +1,9 @@
 // The page's end of the bench worker: commands as promises, the state as one object to subscribe to. Runs in Node
 // too (the tests put it straight on a core); spawn.ts makes the real worker.
 
-import { PROTOCOL, type ClocksReply, type CombineReply, type StickReply, type Command, type ConsoleReply, type DebugReport, type DiagnosticsReply, type FileRef, type LiveView, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
+import { PROTOCOL, type ClocksReply, type CombineReply, type StickReply, type Command, type ConsoleReply, type DebugReport, type DebugStartMeta, type DiagnosticsReply, type FileRef, type LiveView, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
 import type { LogPlan } from '../log/plan';
+import type { CategoryId, RelayBatch } from '../../debuglog';
 
 type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply; clocks?: ClocksReply; stick?: StickReply };
 
@@ -230,6 +231,20 @@ export class BenchClient {
   /** M5: stops keeping the bytes of the read running on the meter; its `stickRead` resolves `cancelled` once the line is quiet. */
   async stickCancel(key: string): Promise<void> {
     await this.ask({ type: 'stick', req: 0, key, action: 'cancel' });
+  }
+  /** G2: the debug log on with these categories (or, while on, its categories changed); `meta` for its header
+   * (`page`, `commit`, `settings`). Resolves once it records; `view.state.debug` shows it. */
+  debugStart(categories: readonly CategoryId[], meta?: DebugStartMeta): Promise<void> {
+    return this.send({ type: 'debugStart', req: 0, categories: categories.slice(), meta });
+  }
+  /** G2: the debug log off; resolves once its file is closed (then listed `ready` in `files`). */
+  debugStop(): Promise<void> {
+    return this.send({ type: 'debugStop', req: 0 });
+  }
+  /** G2: a batch of the page's `DebugRelay` (its `post`): fire and forget; a refusal (the worker ended) is dropped. */
+  debugRelay(batch: RelayBatch): void {
+    if (this.dead) return;
+    this.send({ type: 'debugRelay', req: 0, batch }).catch(() => {});
   }
   /** Stops everything, closes the files and ends the worker. */
   async shutdown(): Promise<void> {

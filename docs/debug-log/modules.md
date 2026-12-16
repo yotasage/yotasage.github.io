@@ -58,6 +58,37 @@ Sinks: `new PartsSink(dir, { capBytes? = 200 MB, partBytes? = cap / 20, prefix? 
 `parts()` (names and sizes, oldest first: join them in order to read the file), `storedBytes`, `droppedBytes`,
 `droppedParts`. `new RingSink(capBytes? = 16 MB)` with `bytes()` and `text()`.
 
+## Instrument control's worker (G2)
+
+The bench's side lives in `lib/bench/worker/`; notes and decisions in [notes-G2.md](notes-G2.md).
+
+| File | Main exports | What |
+| --- | --- | --- |
+| `debuglog.ts` | `BenchDebug`, `DebugEnv`, `DebugHost`, `DEBUG_DIR` (`debug`), `DEBUG_TOOL`, `debugFolderName` | Made with the tools (`BenchTools.debug`); nothing until `debugStart`. One `DebugLog` per start: `workerProbes({ source: 'worker' })`, an `EnvironmentProbe` for the worker, the bench probes, the page's relayed lines. The file is `PartsSink` parts (200 MB cap) in `bench/debug/<name>/<session>_part-<n>.txt`, the folder made at the first write. Lists, downloads and deletes debug files for the core (`files()`, `owns(id)`, `blob(id)`, `remove(id)`), finds those of earlier workers (`ready` when stopped, else `interrupted`), and gives the snapshot's `debug` (`view()`). Hooks the core calls: `bound(key, session)` (onBound), `event(key, e)` (the drivers' events). `clock.live` counts its timers. |
+| `debugprobes.ts` | `StorageProbe`, `LinksProbe`, `ScpiProbe`, `PortEventsProbe`, `Taps`, `KeyTap`, `faultLine`, `StorageLike` | storage: sets `Journal.timing` (lib/serial/logger/journal.ts, optional, null by default) while on: `slow-write`, `slow-flush`, `slow-manifest`, `slow-manifest-flush` lines over 20 ms (`file`, `bytes`, `ms`), tracked as `storage <op>_ms` (the summary's count is the slow ones), `storage-minute` (`writes`, `flushes`, `manifests`, `slow`, `worst_ms`, `worst_op`, `worst_file`), `storage-quota` at start and hourly (`usage_mb`, `quota_mb`, `persisted`). links: `KeyTap` on `ScpiSession.tap` (lib/bench/scpi/session.ts, optional) per instrument; `link-minute` per instrument (`sent`, `replies`, `lat_med_ms`, `lat_p95_ms`, `lat_max_ms`, `timeouts`, `bytes_in`, `bytes_out`, `max_read_gap_ms`, `open`); `port-added`/`port-removed` (`usb`) from `navigator.serial`. scpi: `send` (`cmd`), `reply` (`cmd`, `ms`, `text`), `timeout` (`cmd`, `waited_ms`), source the instrument's key. Drivers' faults: `held-up` (lag; the meter's `late`) and `fault` (links: `code`, `fatal`, `command`, `message`). |
+| `debuglog.test.ts` | | Through the client on the worker test rig (testrig.ts `makeRig({ debug })`). |
+
+Wiring in `core.ts` (one line each): `CoreConfig.debug?: DebugEnv`; the tools' host gets `pair` and `debugEnv`;
+`onBound` calls `tools.debug.bound`, both drivers' `onEvent` call `tools.debug.event`; `download` and `remove` hand a
+`debug:` id to the debug log; `snapshot` appends `tools.debug.files()` to `files` and sets `debug`. `tools.end()`
+stops the log first at shutdown.
+
+### The protocol the page calls (PROTOCOL 7)
+
+| Command | `BenchClient` | What |
+| --- | --- | --- |
+| `debugStart { categories: CategoryId[]; meta?: DebugStartMeta }` | `debugStart(categories, meta?)` | On, a new file. While on: the categories changed (a `categories` line; `meta` as a `meta` line). An unknown category is refused. `meta` (keys plain words, values string, number, boolean or null, clipped at 2000 characters, at most 20) goes in the header as `# meta:` lines; the worker adds `session` and `protocol`. Recommended keys: `page` (URL path), `commit`, `settings`. After `hello` only (the storage must be open). |
+| `debugStop {}` | `debugStop()` | Off: probes stop, the summary is written, the file closed; resolves once it is listed `ready`. Nothing when off. |
+| `debugRelay { batch: RelayBatch }` | `debugRelay(batch)` (fire and forget) | The page's `DebugRelay` lines; ignored while off. Use it as the relay's `post`. |
+
+`Snapshot.debug: DebugLogView` (always there): `on`, `categories`, `since` (Unix ms of the start), `bytes` (in the
+file now: the chip's size), `written` (all bytes written), `lines`, `dropped` (bytes the cap removed), `capBytes`,
+`file: { session, id, name } | null` (the present or last file), `summary: string[]` (the summary's lines, for Copy
+debug), `error` (the last storage error of the debug file, or null). The file is in `Snapshot.files` as a `FileView`
+with `kind: 'debug'`, id `debug:<name without .txt>`, `rows` its lines, `state` `writing` (download and delete
+refused) or `ready`, or `interrupted` for an earlier worker's that was not stopped; `client.download(session, id)` and
+`client.remove(session, id)` work as for the run's files. Debug files never go to the live-copy folder.
+
 ## Examples
 
 In the worker (G2), which owns the file:
@@ -82,9 +113,10 @@ In the page (G3):
 ```ts
 import { DebugRelay, pageProbes, realDebugClock } from '../../lib/debuglog';
 
-const relay = new DebugRelay({ clock: realDebugClock(), post: (batch) => worker.postMessage({ type: 'debug-lines', batch }) });
+const relay = new DebugRelay({ clock: realDebugClock(), post: (batch) => client.debugRelay(batch) }); // Instrument control (G2)
 relay.add(...pageProbes({ source: 'page', idle: allowedDetector, extra: { commit } }));
+await client.debugStart(categories, { page: location.pathname, commit, settings });
 relay.start(categories); // the same categories as the worker's log
 addEventListener('pagehide', () => relay.flush());
-relay.stop(); // when the visitor stops it
+relay.stop(); // when the visitor stops it, then await client.debugStop()
 ```

@@ -130,6 +130,20 @@ const MAX_ERRORS = 32;
 const MAX_PARTIAL = 4096;
 const CACHE_LIMIT = 128;
 
+/** An optional observer of a session (Instrument control's debug log, docs/debug-log/plan.md: the links and scpi
+ * categories). Set only while someone listens; null (the default) costs one check on each path. `t` and `tSent` are on
+ * the session's clock. */
+export interface SessionTap {
+  /** A line went out (a query, a write, a read's command, the `SYST:ERR?` of a recovery): its text and bytes. */
+  sent(command: string, bytes: number, t: number): void;
+  /** A reply line to `command`, sent at `tSent`, arrived at `t`. */
+  reply(command: string, text: string, tSent: number, t: number): void;
+  /** `command`, sent at `tSent`, got no reply in time (seen at `t`). */
+  timeout(command: string, tSent: number, t: number): void;
+  /** A chunk of `bytes` bytes arrived from the transport at `t`. */
+  data(bytes: number, t: number): void;
+}
+
 export function encode(line: string): Uint8Array {
   const out = new Uint8Array(line.length + 1);
   for (let i = 0; i < line.length; i++) out[i] = line.charCodeAt(i);
@@ -142,6 +156,8 @@ export class ScpiSession implements TransportSink {
   readonly counters = { sent: 0, replies: 0, timeouts: 0, refused: 0, strayBytes: 0 };
   /** The last bytes that arrived unasked (at most 256). */
   lastStray = '';
+  /** Optional observer (`SessionTap`); null: nothing is told. */
+  tap: SessionTap | null = null;
 
   private readonly clock: Clock;
   private policy: Policy;
@@ -382,6 +398,7 @@ export class ScpiSession implements TransportSink {
 
   data(bytes: Uint8Array, t: number): void {
     const n = bytes.length;
+    if (this.tap !== null) this.tap.data(n, t);
     const cur = this.current;
     if (cur !== null && cur.kind === READ) {
       if (this.readFirst < 0) {
@@ -460,6 +477,7 @@ export class ScpiSession implements TransportSink {
     }
     request.sendNo = ++this.sendsStarted;
     this.counters.sent++;
+    if (this.tap !== null) this.tap.sent(request.command, request.bytes!.length, now);
     this.arm(now + request.timeoutMs, now);
     this.transport.send(request.bytes!).then(this.sendDone, this.sendFailed);
   }
@@ -538,6 +556,7 @@ export class ScpiSession implements TransportSink {
       return;
     }
     this.counters.timeouts++;
+    if (this.tap !== null) this.tap.timeout(request.command, request.tSent, this.clock.now());
     if (request.internal) {
       request.sink!.fail(new ScpiError('timeout', request.command, 'No reply.'));
       return;
@@ -620,6 +639,7 @@ export class ScpiSession implements TransportSink {
     }
     this.current = null;
     this.counters.replies++;
+    if (this.tap !== null) this.tap.reply(cur.command, line, cur.tSent, t);
     if (this.status === 'notAnswering') this.setStatus('ok', null);
     cur.sink!.reply(line, t, cur.tSent);
     if (this.current === null) this.pump();

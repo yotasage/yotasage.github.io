@@ -8,9 +8,11 @@ import type { SessionStatus } from '../scpi/session';
 import type { DriverId } from '../drivers/identify';
 import type { LogPlan } from '../log/plan';
 import type { StoredFile } from '../log/store';
+import type { CategoryId, RelayBatch } from '../../debuglog';
 
-/** Raised when a message's shape changes; `hello` with another number is refused. */
-export const PROTOCOL = 6;
+/** Raised when a message's shape changes; `hello` with another number is refused. 7 since G2: the debug log
+ * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`). */
+export const PROTOCOL = 7;
 
 // --- page → worker -------------------------------------------------------------------------------------------------
 
@@ -92,7 +94,20 @@ export type Command =
   | { type: 'clocks'; req: number; action: 'measure' | 'set'; keys?: string[]; supplies?: string[] }
   /** M5 (D76): the files on a meter (`key` an HMC8012): `list` its stick (`EXT`) or internal memory (`INT`), `read` a
    * file it listed to this computer (a `stick` file), `cancel` the read running on it. Answered in `done.stick`. */
-  | { type: 'stick'; req: number; key: string; action: 'list' | 'read' | 'cancel'; where?: 'EXT' | 'INT'; name?: string };
+  | { type: 'stick'; req: number; key: string; action: 'list' | 'read' | 'cancel'; where?: 'EXT' | 'INT'; name?: string }
+  /** G2 (docs/debug-log/plan.md): the visitor turned the debug log on (or, while on, changed its categories; `meta`
+   * is then written as a `meta` line). `categories` from `CATEGORY_IDS` (lib/debuglog), an unknown one refused; `meta`
+   * the page's own (`page`: its URL path, `commit`, `settings`: compact text), written in the file's header. Nothing
+   * is recorded or stored before it. Starts a new file (`InstrumentControl_debug_<date>_<time>.txt`). */
+  | { type: 'debugStart'; req: number; categories: CategoryId[]; meta?: DebugStartMeta }
+  /** G2: the debug log off: its probes stop, the summary is written, the file closed (then downloadable). */
+  | { type: 'debugStop'; req: number }
+  /** G2: lines of the page's `DebugRelay` (lib/debuglog/relay.ts) for the worker's file; ignored while it is off. */
+  | { type: 'debugRelay'; req: number; batch: RelayBatch };
+
+/** G2: what the page tells the debug log about itself, written as `# meta:` lines of the header. Keys are plain
+ * words; values are clipped to 2000 characters. */
+export type DebugStartMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 /** A stored file: this session's or one found on load. */
 export interface FileRef {
@@ -301,6 +316,29 @@ export interface BusyView {
   cancelling?: boolean;
 }
 
+/** G2: the debug log as the page shows it (the chip, Settings' card, Copy debug). Always in the snapshot. */
+export interface DebugLogView {
+  /** On now. */
+  on: boolean;
+  /** The ticked categories (of the present log, or of the last one after a stop). */
+  categories: CategoryId[];
+  /** Unix ms of the start of the present (or last) log; null before any. */
+  since: number | null;
+  /** Bytes in the file now (the chip's size: kept parts, after the cap), bytes written in all, lines recorded. */
+  bytes: number;
+  written: number;
+  lines: number;
+  /** Bytes the 200 MB cap has removed (the oldest parts but the first), and the cap. */
+  dropped: number;
+  capBytes: number;
+  /** The file of the present (or last) log, as in `files` (kind `debug`); null before any. */
+  file: { session: string; id: string; name: string } | null;
+  /** The summary as text lines (what was on, lines per category, worst lags, worst values): for Copy debug. */
+  summary: string[];
+  /** The last storage error of the debug file (writing stops being counted as kept), or null. */
+  error: string | null;
+}
+
 /** K2 (D68): the folder of the live copy. */
 export interface FolderView {
   /** The folder's own name, as the picker showed it. */
@@ -468,6 +506,8 @@ export interface Snapshot {
   stopAt: number | null;
   /** Errors of the storage and errors nobody caught, newest last (at most 20). */
   problems: string[];
+  /** G2: the opt-in debug log. */
+  debug: DebugLogView;
 }
 
 /** Why a link ended (X2, F4). `unplugged`: its port went away (cable, hub, power), so it is lost, never frozen;

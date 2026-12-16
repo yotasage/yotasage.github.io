@@ -38,6 +38,7 @@ import {
   absentView, fileBlob, fileViews, instrumentView, liveView, loggable, meterPowerCycled, newInst, readRemembered, removeFile, supplyPowerCycled, writeRemembered, type Inst, type PortRec, type Remembered, type Src,
 } from './state';
 import { BenchTools, type ToolExtra } from './tools';
+import type { DebugEnv } from './debuglog';
 
 export { meterPowerCycled, supplyPowerCycled } from './state';
 export { GONE_LIST_MS, OPEN_TIMEOUT_MS, PORT_TRIES, RETRY_MAX, RETRY_MS } from './scan';
@@ -67,6 +68,8 @@ export interface CoreConfig {
   liveMs?: number;
   /** X9 (D81): the actions allowed on instruments that are not simulated; default `REAL_ACTIONS_ALLOWED`. */
   realAllowed?: readonly ActionName[];
+  /** G2: what the debug log takes instead of the worker's globals (tests). */
+  debug?: DebugEnv;
 }
 
 const EMPTY: Record<string, never> = {};
@@ -129,7 +132,7 @@ export class BenchCore {
       seenHidden: (rec, id) => this.seenHidden(rec, id),
     };
     this.scan = new PortScan(host);
-    this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered, stop: (keys) => this.setLogging(false, keys), wallOffset: this.offset, zone: cfg.zone, realAllowed: cfg.realAllowed ?? REAL_ACTIONS_ALLOWED });
+    this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered, stop: (keys) => this.setLogging(false, keys), wallOffset: this.offset, zone: cfg.zone, realAllowed: cfg.realAllowed ?? REAL_ACTIONS_ALLOWED, pair: cfg.pair, debugEnv: cfg.debug });
     if (cfg.ports !== null) {
       this.scan.add(cfg.ports, false);
       void this.scan.note();
@@ -393,6 +396,7 @@ export class BenchCore {
     i.port = rec.handle.label;
     i.usb = rec.handle.usb;
     i.session = bound.session;
+    this.tools.debug.bound(i.key, bound.session); // G2: tapped while the debug log's links or scpi is on
     i.metered = rec.metered;
     i.leaving = false;
     i.faulted = false;
@@ -440,6 +444,7 @@ export class BenchCore {
             i.meter = e.state;
           }
           log.event(e);
+          this.tools.debug.event(i.key, e);
           this.notes(i.key, meterNotes(e));
           if (e.kind === 'fault' && e.fatal && i.session === bound.session) this.dropLink(i, e.message);
           this.touch();
@@ -470,6 +475,7 @@ export class BenchCore {
             i.supply = e.state;
           }
           log.event(e);
+          this.tools.debug.event(i.key, e);
           this.notes(i.key, supplyNotes(e));
           if (e.kind === 'fault' && e.fatal && i.session === bound.session) this.dropLink(i, e.message);
           this.touch();
@@ -692,7 +698,7 @@ export class BenchCore {
     const store = this.store as BenchStore;
     const b = this.begin('download', id, 0);
     try {
-      return await fileBlob(store, this.recovered, session, id);
+      return await (this.tools.debug.owns(id) ? this.tools.debug.blob(id) : fileBlob(store, this.recovered, session, id));
     } finally {
       this.end(b);
     }
@@ -702,7 +708,7 @@ export class BenchCore {
     const store = this.store as BenchStore;
     const b = this.begin('deleting', id, 0);
     try {
-      await removeFile(store, this.recovered, session, id, this.wall(this.clock.now()));
+      await (this.tools.debug.owns(id) ? this.tools.debug.remove(id) : removeFile(store, this.recovered, session, id, this.wall(this.clock.now())));
     } finally {
       this.end(b);
     }
@@ -895,13 +901,13 @@ export class BenchCore {
       instruments.push(instrumentView(i, this.wall(now), this.diag.summary(i.key), this.tools.names.get(i.key)));
     }
     for (const r of this.remembered.values()) if (!this.insts.has(r.key) && !hiddenRecord(r) && r.simulated !== true) instruments.push(absentView(r, this.tools.names.get(r.key)));
-    const files = fileViews(store !== null && this.boot !== 'ended' ? store.list() : [], this.recovered);
+    const files = fileViews(store !== null && this.boot !== 'ended' ? store.list() : [], this.recovered).concat(this.tools.debug.files());
     const stopAt = this.tools.views(instruments);
     const problems = store === null ? this.problems.slice() : store.errors.slice(-10).concat(this.problems);
     return {
       version: PROTOCOL, seq: ++this.seq, t: this.wall(now), boot: this.boot, session: store === null ? null : store.session, serial: this.cfg.ports !== null,
       simulated: this.simSrc !== null, armed: this.scan.armed, logging, logSince: this.logSince, runAll: this.runAll, busy: this.busy.map((b) => ({ ...b })), ports, instruments,
-      hidden: hiddenViews(this.remembered, this.scan, this.tools.names), files, live: this.liveViews(), folder: this.tools.folder.view(), stopAt, problems,
+      hidden: hiddenViews(this.remembered, this.scan, this.tools.names), files, live: this.liveViews(), folder: this.tools.folder.view(), stopAt, problems, debug: this.tools.debug.view(),
     };
   }
 }

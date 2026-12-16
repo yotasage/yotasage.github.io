@@ -43,8 +43,10 @@ export interface StoredFile {
   id: string;
   name: string;
   /** M3: `combined` for a combined file (D73, `Combined_<date>_<time>.csv`). M5: `stick` for a file read from a meter
-   * (D76), under the meter's own name; its logger is `stick:<model>:<serial>` (`STICK_LOGGER`), which gives `model`, `serial`. */
-  kind: 'data' | 'events' | 'combined' | 'stick';
+   * (D76), under the meter's own name; its logger is `stick:<model>:<serial>` (`STICK_LOGGER`), which gives `model`, `serial`.
+   * G2: `debug` for the opt-in debug log (`InstrumentControl_debug_<date>_<time>.txt`), never a journal entry: parts in
+   * the root's `debug/` folder (lib/bench/worker/debuglog.ts), listed and downloaded through the same path. */
+  kind: 'data' | 'events' | 'combined' | 'stick' | 'debug';
   /** `HMC8012`, the serial number and `<n>` of a data file; '' and 0 for the events file. */
   model: string;
   serial: string;

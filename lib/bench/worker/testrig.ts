@@ -10,6 +10,7 @@ import type { ActionName } from '../scpi/policy';
 import { SimBench, type SimBenchOptions } from '../sim/bench';
 import { BenchClient, type WorkerLike } from './client';
 import { BenchCore } from './core';
+import type { DebugEnv } from './debuglog';
 import type { FileView, InstrumentView, Snapshot, WorkerMessage } from './protocol';
 
 export const SERIALS: [string, string, string, string] = ['029645241', '029970603', '029979945', '029979958'];
@@ -42,7 +43,7 @@ export interface Rig {
  * lock.test.ts gives `realAllowed` itself. */
 export const ALL_ACTIONS: readonly ActionName[] = ['stream-stop', 'clock-set', 'stick-list', 'stick-read'];
 
-export function makeRig(o: { root?: MemDir; start?: number; sim?: SimBenchOptions; iso?: string; slowMs?: number; realAllowed?: readonly ActionName[] } = {}): Rig {
+export function makeRig(o: { root?: MemDir; start?: number; sim?: SimBenchOptions; iso?: string; slowMs?: number; realAllowed?: readonly ActionName[]; debug?: DebugEnv } = {}): Rig {
   const start = o.start ?? 1_000_000.25;
   const clock = new FakeClock(start);
   const root = o.root ?? new MemDir('bench');
@@ -66,6 +67,7 @@ export function makeRig(o: { root?: MemDir; start?: number; sim?: SimBenchOption
     zone: ZONE,
     lock: false,
     realAllowed: o.realAllowed ?? ALL_ACTIONS,
+    debug: o.debug,
     ports: sim,
     sim: (c) => {
       r.trial = new SimBench(c);

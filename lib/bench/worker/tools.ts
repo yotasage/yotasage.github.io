@@ -4,12 +4,13 @@
 // and the files found on load, (M1) the core's Stop. M1 also reaches `log` (`plan`), the views and new logs through
 // one line each in core.ts.
 
-import type { TimeZone } from '../../serial/logger/format';
+import type { ClockPair, TimeZone } from '../../serial/logger/format';
 import type { ActionName } from '../scpi/policy';
 import type { ClocksReply, CombineReply, Command, ConsoleReply, StickReply } from './protocol';
 import { Clocks } from './clocks';
 import { Combiner } from './combine';
 import { consoleQuery } from './console';
+import { BenchDebug, type DebugEnv } from './debuglog';
 import { FolderCopy } from './folder';
 import { cleanNickname, nicknameRefusal, Nicknames } from './names';
 import { LogPlans } from './plans';
@@ -38,6 +39,9 @@ export interface ToolHost extends ScanHost {
   readonly zone: TimeZone;
   /** X9 (D81): the actions allowed on instruments that are not simulated (`REAL_ACTIONS_ALLOWED`; a test may list more). */
   readonly realAllowed: readonly ActionName[];
+  /** G2: the PC's clock and the stamp clock read together, and what the debug log takes instead of the globals. */
+  pair(): ClockPair;
+  readonly debugEnv?: DebugEnv;
 }
 
 export interface ToolExtra {
@@ -63,6 +67,8 @@ export class BenchTools {
   readonly clocks: Clocks;
   /** M5 (D76): the files on the meters. */
   readonly stick: StickFiles;
+  /** G2: the opt-in debug log (debuglog.ts). */
+  readonly debug: BenchDebug;
 
   constructor(private readonly host: ToolHost) {
     this.folder = new FolderCopy(host);
@@ -77,11 +83,13 @@ export class BenchTools {
       toFolder: (id) => void this.folder.whole(id),
     });
     this.stick.toFolder = (id) => void this.folder.whole(id);
+    this.debug = new BenchDebug(host);
   }
 
-  /** At shutdown, after the files are closed and before the store is: M3 a combined file being made is stopped (and
+  /** At shutdown, after the files are closed and before the store is: G2 the debug log stopped (its file closed), M3 a combined file being made is stopped (and
    * dropped), then what the folder copy still has to write. */
   async end(): Promise<void> {
+    await this.debug.end();
     this.stops.end();
     this.clocks.end();
     this.stick.end();
@@ -160,6 +168,15 @@ export class BenchTools {
         return { stick: await this.stick.run(cmd.key, cmd.action, cmd.where, cmd.name) };
       case 'stopAfter':
         this.stops.set(cmd.keys, cmd.at === undefined ? null : cmd.at);
+        return NONE;
+      case 'debugStart':
+        await this.debug.start(cmd.categories, cmd.meta);
+        return NONE;
+      case 'debugStop':
+        await this.debug.stop();
+        return NONE;
+      case 'debugRelay':
+        this.debug.relay(cmd.batch);
         return NONE;
       default:
         throw new Error(`Unknown command "${(cmd as { type: string }).type}".`);
