@@ -19,6 +19,13 @@ function asShown(word: string): string {
 
 type Props = FrontFaceProps;
 
+/** How many of its own characters a reading's line is wide (the number, the gap and the unit, which is set smaller):
+ * a card sizes the reading from it, as large as its width holds. A reading without a known range changes its unit's
+ * prefix with its value, so one more character is kept for it. */
+export function readingChars(reading: { width: number; unit: string }): number {
+  return reading.width + 0.45 + 0.65 * (reading.unit.length + (reading.width === 10 ? 1 : 0));
+}
+
 /**
  * The Screen look of a card (step U3), and the display of the bench view's fronts (FrontPanel.tsx): the reading
  * laid out as the instrument's own display has it, on a dark surface in both site themes. Nothing here is a
@@ -74,7 +81,7 @@ export default function ScreenFront({ inst, units, reading, ctx }: Props) {
               {short !== undefined ? <><span aria-hidden="true">{short}</span><span className={styles.sr}>{full}</span></> : full}
             </span>
           </p>
-          <p className={styles.reading}>
+          <p className={styles.reading} style={{ '--rc': readingChars(reading) } as React.CSSProperties}>
             {held && <span className={styles.heldTag} data-held-tag="" aria-hidden="true">{t('bench.look.hold')}</span>}
             <span data-live="value" className={styles.value} style={{ minWidth: `${reading.width}ch` }} />
             <span data-live="unit" className={styles.unit} />

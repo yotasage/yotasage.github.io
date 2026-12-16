@@ -95,6 +95,9 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
       const r = el.getBoundingClientRect();
       el.style.setProperty('--bn-stage-top', `${Math.round(r.top)}px`);
       el.style.setProperty('--bn-stage-bottom', `${Math.max(0, Math.round(window.innerHeight - r.bottom))}px`);
+      // The room the card area keeps for its scroll bar on each side (none where scroll bars lie over the page).
+      const area = el.firstElementChild instanceof HTMLElement ? el.firstElementChild : null;
+      if (area !== null && area.offsetWidth > 0) el.style.setProperty('--bn-gutter', `${Math.max(0, Math.min(16, (area.offsetWidth - area.clientWidth) / 2))}px`);
     };
     place();
     const watch = new ResizeObserver(place);
@@ -104,7 +107,7 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
       watch.disconnect();
       window.removeEventListener('resize', place);
     };
-  }, []);
+  }, [deck, instruments.length === 0]);
   const inspected = instruments.find((i) => showsBack(settings, i.key));
   // One inspector at a time: opening an instrument's closes the one that was open.
   const onInspect = useCallback((key: string, open: boolean): void => {

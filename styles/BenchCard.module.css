@@ -13,21 +13,25 @@
 }
 
 /* The scroller is positioned, so what is placed out of flow inside it (a screen reader's words) scrolls and is
-   clipped with it; the inspector is fixed to the window for that reason, at the stage's measured edges. */
+   clipped with it; the inspector is fixed to the window for that reason, at the stage's measured edges.
+   Its scroll bar's room is always kept, on both sides (`--bn-gutter` is its measured width, taken off the padding):
+   a card and a front are size containers, and where a scroll bar may come or go with their content the browser
+   works their whole style out again at every reading (10 % of a core with four fronts, measured). */
 .cards {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
-  padding: 4px 16px 16px;
+  padding: 4px calc(16px - var(--bn-gutter, 0px)) 16px;
   overflow: auto;
+  scrollbar-gutter: stable both-edges;
   overscroll-behavior: contain;
   box-sizing: border-box;
 }
 
 .stage[data-inspecting] > .cards {
   margin-right: calc(var(--bn-insp-w) + 16px);
-  padding-right: 12px;
+  padding-right: calc(12px - var(--bn-gutter, 0px));
 }
 
 .grid {
@@ -285,7 +289,7 @@
 
 .status [data-reason],
 .status span span {
-  color: var(--bn-ink-3);
+  color: var(--bn-ink-2);
 }
 
 /* While all is well the link's words are for a screen reader only: the mark and "Logging" say it. */
@@ -421,7 +425,7 @@
   flex-direction: column;
   aspect-ratio: 5 / 3;
   min-width: 0;
-  padding: 3cqw 4cqw 3.2cqw;
+  padding: 3cqw 3cqw 3.2cqw;
   border: var(--bn-bw) solid var(--bn-line);
   border-radius: 6px;
   background: var(--bn-well);
@@ -461,7 +465,7 @@
   gap: 0.22em;
   min-width: 0;
   margin-block: auto;
-  font-size: 13.5cqw;
+  font-size: min(16.2cqw, calc(94cqw / var(--rc, 10.1) / 0.58));
 }
 
 .stdReading > b {
@@ -863,7 +867,7 @@
 @media (max-width: 1099px) {
   .stage[data-inspecting] > .cards {
     margin-right: 0;
-    padding-right: 16px;
+    padding-right: calc(16px - var(--bn-gutter, 0px));
   }
 
   .inspector {

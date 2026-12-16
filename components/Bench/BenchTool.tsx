@@ -342,6 +342,11 @@ export default function BenchTool() {
       if (files !== null) files.focus({ preventScroll: true });
     }, 80);
   }, [setTab]);
+  // The Diagnostics tab itself shows every instrument (an instrument's "Show the history" shows that one).
+  const pickTab = useCallback((next: BenchTab): void => {
+    if (next === 'diagnostics') setDiagKey((d) => (d.key === null ? d : { key: null, n: d.n + 1 }));
+    setTab(next);
+  }, [setTab]);
   const toWarnings = useCallback(() => { setDiagKey((d) => ({ key: null, n: d.n + 1 })); setTab('diagnostics'); }, [setTab]);
   const ready = client !== null && snap !== null && snap.boot === 'ready';
   // Meters before supplies, each by serial: the order stays the same whatever connects first.
@@ -365,7 +370,7 @@ export default function BenchTool() {
   return (
     <DiagOpenContext.Provider value={opener}>
       <div className={frame.shell} ref={shell} data-bench-tab={tab}>
-        <AppBar tab={tab} onTab={setTab} unseen={unseen} writing={writing} note={<BenchNote />} />
+        <AppBar tab={tab} onTab={pickTab} unseen={unseen} writing={writing} note={<BenchNote />} />
 
         {client !== null && ready ? (
           <SessionBar logging={logging} hasRun={snap !== null && snap.files.some((f) => f.current && f.kind === 'data')} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} settings={settings} instruments={instruments} stopAt={snap !== null ? snap.stopAt : null} unseen={unseen} onWarnings={toWarnings} />

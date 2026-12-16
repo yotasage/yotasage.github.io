@@ -531,6 +531,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
       aria-label={name}
       data-testid="bench-front"
     >
+      <div className={styles.head}>
       <header className={styles.slim}>
         <h3 className={styles.unitName}>{inst.model}</h3>
         {unseen > 0 && (
@@ -565,6 +566,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
           {(inst.status === 'absent' || inst.status === 'disconnected') && !inst.simulated && <button type="button" className={bench.btnSmall} onClick={() => run(() => client.forget(key))}>{t('bench.panel.forget')}</button>}
           {detailsOpen === null && <button type="button" className={bench.btnSmall} data-act="front-details" title={t('bench.deck.toDetailsHelp')} onClick={() => onDetails(key)}>{t('bench.deck.toDetails')}</button>}
         </span>
+      </div>
       </div>
       {mine.map((b) => <Busy key={b.id} busy={b} />)}
 

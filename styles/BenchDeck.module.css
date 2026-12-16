@@ -11,6 +11,11 @@
   min-width: 0;
 }
 
+/* The view scrolls inside itself: its parts keep their own heights. */
+.deck > * {
+  flex-shrink: 0;
+}
+
 /* In the Instruments view's bar: a density's words go where the bar is short of room (its icon and tooltip stay). */
 @media (max-width: 1599px) {
   .segWord {
@@ -36,7 +41,7 @@
   gap: 6px;
   height: 30px;
   padding: 0 10px;
-  border: var(--bn-bw) dashed var(--bn-line-strong);
+  border: var(--bn-bw) solid var(--bn-line);
   border-radius: var(--bn-r-ctrl);
   background: transparent;
   color: var(--bn-ink-3);
@@ -239,13 +244,15 @@
   margin: 0 auto;
 }
 
-/* A front with the line that belongs to it: who it is and whether it logs at the left, the actions that exist
-   today at the right; the link's words under them only when they matter (paused, lost, stuck). */
+/* A front with the line that belongs to it (`.head`): who it is and whether it logs at the left, the actions that
+   exist today at the right, and between them the link's words when they matter (paused, lost, stuck), in the same
+   line, so a front is as high paused as read. The front itself stands in a plain column: in a grid or a wrapping
+   row its size (it is a size container) is asked for at every reading, and its whole style worked out again. */
 .unit {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 12px;
-  align-items: center;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   min-width: 0;
   padding: 10px 12px 12px;
   border: var(--bn-bw) solid var(--bn-line);
@@ -255,8 +262,11 @@
   box-sizing: border-box;
 }
 
-.unit > * {
-  grid-column: 1 / -1;
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
   min-width: 0;
 }
 
@@ -282,13 +292,10 @@
   margin: 0;
 }
 
-.unit > .slim {
-  grid-column: 1;
-  grid-row: 1;
-}
-
 .slim {
   display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
   gap: 6px 10px;
   min-height: 28px;
@@ -320,12 +327,13 @@
 
 .slimEnd {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
-  grid-column: 2;
-  grid-row: 1;
+  max-width: 100%;
+  margin-left: auto;
 }
 
 .slimEnd button[data-primary]:not(:disabled) {
@@ -342,12 +350,24 @@
 
 .state {
   display: flex;
+  flex: 1 1 0;
   align-items: center;
   gap: 8px;
-  grid-column: 1 / -1;
-  grid-row: 2;
   min-width: 0;
+  overflow: hidden;
   line-height: 1.35;
+  white-space: nowrap;
+  color: var(--bn-ink-2);
+}
+
+.state > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The reason beside the status word: readable on the amber band in every theme. */
+.state > span > span {
   color: var(--bn-ink-2);
 }
 
@@ -393,11 +413,13 @@
 .unit[data-status='notAnswering'] .state,
 .unit[data-status='frozen'] .state,
 .unit[data-held] .state {
-  padding: 5px 10px;
+  height: 26px;
+  padding: 0 10px;
   border-radius: 4px;
   background: var(--bn-warn-soft);
   color: var(--bn-ink);
   font-weight: 550;
+  box-sizing: border-box;
 }
 
 .unit[data-status='frozen'] .state {
@@ -1408,19 +1430,13 @@
   /* A phone: in a front the name, then the display, then the state and the actions; the file's name is left to
      the details. */
   .unit {
-    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     padding: 10px;
   }
 
-  .unit > .slim {
-    grid-row: auto;
-    order: -2;
+  .slim {
+    flex: 0 0 100%;
     flex-wrap: wrap;
-  }
-
-  .unit > .front {
-    order: -1;
   }
 
   .file,
@@ -1430,9 +1446,14 @@
 
   .slimEnd,
   .state {
-    grid-column: 1;
-    grid-row: auto;
+    flex: 0 0 100%;
+    margin-left: 0;
     justify-content: flex-start;
+  }
+
+  .state {
+    height: auto;
+    white-space: normal;
   }
 }
 

@@ -125,13 +125,16 @@
   justify-content: center;
   gap: 0.25em;
   min-width: 0;
-  font-size: 14.5cqw;
+  margin-inline: -0.5cqw;
+  /* As large as the display's width holds its characters (`--rc`, ScreenFront.tsx), and no larger than 16 %. */
+  font-size: min(16.2cqw, calc(94cqw / var(--rc, 10.1) / 0.58));
 }
 
 .value {
   font-family: var(--ds-font-mono);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.12;
   white-space: nowrap;
   text-align: right;
@@ -331,7 +334,12 @@
 }
 
 [data-deck] .reading {
+  margin-inline: 0;
   font-size: calc(var(--u) * 4.25);
+}
+
+[data-deck] .value {
+  letter-spacing: 0;
 }
 
 [data-deck] .ch {

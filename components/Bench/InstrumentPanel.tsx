@@ -16,7 +16,7 @@ import { ageOf, type Item, type ItemCtx, itemText, pinnedItems, troubleCount } f
 import { fmtCount, type LiveBus, LiveWriter } from './live';
 import { StartButton } from './LogPlan';
 import { instName } from './Nickname';
-import ScreenFront from './ScreenFront';
+import ScreenFront, { readingChars } from './ScreenFront';
 import { warnLabel } from './Warnings';
 
 interface Props {
@@ -67,7 +67,7 @@ function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
       {meter !== null && reading !== null && (
         <>
           {ageLine}
-          <p className={card.stdReading}>
+          <p className={card.stdReading} style={{ '--rc': readingChars(reading) } as React.CSSProperties}>
             {held && <b className={styles.heldTag} data-testid="bench-held">{t('bench.hold.mark')}</b>}
             <span data-live="value" className={card.value} style={{ minWidth: `${reading.width}ch` }} />
             <span className={card.unit} data-live="unit" />

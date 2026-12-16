@@ -208,7 +208,6 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
       )}
       <span className={styles.allOffBox} onKeyDown={(e) => { if (e.key === 'Escape') setAllOff(false); }}>
         <button type="button" className={styles.allOff} data-act="all-off" aria-disabled="true" aria-describedby="bench-alloff-why" aria-expanded={allOff} onClick={pressAllOff} onBlur={() => setAllOff(false)}>
-          <Icon name="power" size={14} />
           {t('bench.deck.allOff')} <small>{t('bench.deck.notYet')}</small>
         </button>
         <span className={styles.allOffWhy} id="bench-alloff-why" role="status" data-shown={allOff ? '' : undefined} data-testid="bench-alloff-msg">{t('bench.deck.allOffWhy')}</span>
