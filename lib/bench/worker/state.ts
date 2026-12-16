@@ -33,6 +33,9 @@ export interface PortRec {
   tries: number;
   busy: boolean;
   metered: Metered | null;
+  /** C6: a hidden instrument is on it (`key`): never opened again in this visit while it stays hidden, and not in
+   * the page's port list. */
+  hidden: boolean;
 }
 
 /** An instrument of an earlier visit (D14), as `instruments.json` in the bench root has it. */
@@ -46,6 +49,15 @@ export interface Remembered {
   lastSeen: number;
   /** K1 (D65): the visitor's name for it; left out when none. */
   name?: string;
+  /** C6: removed by the visitor (hidden): never listed or connected until shown again. */
+  hidden?: boolean;
+  /** C6: a simulated instrument (kept only while hidden; the simulated ones are otherwise not remembered). */
+  simulated?: boolean;
+  /** C6: give up the browser's permission for its port when the port is next identified. */
+  forgetPort?: boolean;
+  /** C6: forgotten completely while its port was not there: listed nowhere, kept only until its port is next
+   * identified, when the permission is given up and the record dropped. */
+  gone?: boolean;
 }
 
 export interface Inst {
@@ -126,6 +138,11 @@ export async function readRemembered(root: DirLike, file: string): Promise<Remem
     if (r && typeof r.key === 'string' && typeof r.model === 'string' && typeof r.serial === 'string') {
       const rec: Remembered = { key: r.key, model: r.model, serial: r.serial, firmware: String(r.firmware ?? ''), driver: r.driver ?? 'generic', usb: String(r.usb ?? ''), lastSeen: Number(r.lastSeen) || 0 };
       if (typeof r.name === 'string' && r.name !== '') rec.name = r.name;
+      // C6: left out by a file of before C6 (nothing hidden); only `true` counts.
+      if (r.hidden === true) rec.hidden = true;
+      if (r.simulated === true) rec.simulated = true;
+      if (r.forgetPort === true) rec.forgetPort = true;
+      if (r.gone === true) rec.gone = true;
       out.push(rec);
     }
   }

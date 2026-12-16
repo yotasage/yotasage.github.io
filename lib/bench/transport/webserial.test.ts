@@ -237,3 +237,23 @@ test('Web Serial X2 (F4): a port that went away is not frozen though its close n
   await again.close();
   stop();
 });
+
+test('Web Serial C6: forget() gives up the port\'s permission once and the port leaves the list; a browser without it keeps the permission', async () => {
+  const clock = realClock();
+  const port = new FakePort(METER, null);
+  const old = new FakePort(METER, null);
+  const serial = new FakeSerial([port, old]);
+  let forgets = 0;
+  (port as unknown as { forget(): Promise<void> }).forget = () => {
+    forgets++;
+    serial.ports = serial.ports.filter((p) => p !== port);
+    return Promise.resolve();
+  };
+  const source = new SerialPorts(serial, { clock, signalPollMs: 0 });
+  const [h, h2] = await source.list();
+  assert.equal(await h.forget(), true);
+  assert.deepEqual([forgets, h.left], [1, true]);
+  assert.deepEqual((await source.list()).map((x) => x.id), [h2.id], 'the port is listed no more');
+  assert.equal(await h2.forget(), false, 'no forget() in this browser: nothing happens');
+  assert.deepEqual([old.opens, port.opens], [0, 0], 'neither port was opened');
+});

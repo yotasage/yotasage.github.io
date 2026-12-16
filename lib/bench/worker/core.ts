@@ -15,6 +15,7 @@
 import type { DirLike } from '../../serial/logger/files';
 import type { ClockPair, TimeZone } from '../../serial/logger/format';
 import type { Clock } from '../clock';
+import type { Instrument } from '../drivers/identify';
 import { Hmc8012, type MeterEvent, type MeterReading } from '../drivers/hmc8012';
 import { Hmc8042, type SupplyEvent, type SupplyReading } from '../drivers/hmc8042';
 import { LinkRouter, type Bound } from '../links';
@@ -26,6 +27,7 @@ import { REAL_ACTIONS_ALLOWED, type ActionName } from '../scpi/policy';
 import type { CloseInfo } from '../transport/transport';
 import { debugReport, instrumentExtra, type InstrumentExtra } from './debug';
 import { Diagnostics, meterNotes, supplyNotes, type DiagNote } from './diagnostics';
+import { dropPermission, hiddenRecord, hiddenViews, listedHidden } from './hidden';
 import { withTimeout, type PortSource } from './ports';
 import {
   errorText, PROTOCOL, type BusyView, type Command, type DebugReport, type DiagnosticsReply, type InstrumentStatus, type InstrumentView, type LiveView, type SimTest, type Snapshot,
@@ -33,7 +35,7 @@ import {
 } from './protocol';
 import { PortScan, STUCK, type ScanHost } from './scan';
 import {
-  absentView, fileBlob, fileViews, instrumentView, liveView, loggable, meterPowerCycled, newInst, readRemembered, removeFile, supplyPowerCycled, writeRemembered, type Inst, type Remembered, type Src,
+  absentView, fileBlob, fileViews, instrumentView, liveView, loggable, meterPowerCycled, newInst, readRemembered, removeFile, supplyPowerCycled, writeRemembered, type Inst, type PortRec, type Remembered, type Src,
 } from './state';
 import { BenchTools, type ToolExtra } from './tools';
 
@@ -123,6 +125,8 @@ export class BenchCore {
       wall: (t) => this.wall(t),
       begin: (what, key, total) => this.begin(what, key, total),
       end: (b) => this.end(b),
+      hidden: (key) => hiddenRecord(this.remembered.get(key)),
+      seenHidden: (rec, id) => this.seenHidden(rec, id),
     };
     this.scan = new PortScan(host);
     this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered, stop: (keys) => this.setLogging(false, keys), wallOffset: this.offset, zone: cfg.zone, realAllowed: cfg.realAllowed ?? REAL_ACTIONS_ALLOWED });
@@ -216,6 +220,15 @@ export class BenchCore {
       case 'forget':
         this.forget(cmd.key);
         return EMPTY;
+      case 'hide':
+        await this.hide(cmd.key, cmd.forgetPort);
+        return EMPTY;
+      case 'show':
+        this.show(cmd.key);
+        return EMPTY;
+      case 'forgetHidden':
+        await this.forgetHidden(cmd.key);
+        return EMPTY;
       case 'stopAll':
         await this.stopAll();
         return EMPTY;
@@ -265,7 +278,7 @@ export class BenchCore {
     }
     this.end(b);
     this.events = new EventLog(store, { clock, pair: this.cfg.pair, head: (t) => this.head(t) });
-    this.router = new LinkRouter({ clock, onBound: (bound) => this.onBound(bound), onUnbound: (bound, info, frozen) => this.onUnbound(bound, info, frozen) });
+    this.router = new LinkRouter({ clock, onBound: (bound) => this.onBound(bound), onUnbound: (bound, info, frozen) => this.onUnbound(bound, info, frozen), refuse: (id) => hiddenRecord(this.remembered.get(id.key)) });
     this.boot = 'ready';
     this.touch();
   }
@@ -705,6 +718,90 @@ export class BenchCore {
     this.touch();
   }
 
+  // --- removed (hidden) instruments, C6 (hidden.ts) ---------------------------------------------------------------
+
+  /** Remove: hidden first (an identify under way is refused from now on), then its link released and its log
+   * stopped; it leaves the list. `forgetPort`: the port's permission now when the port is there, else when next seen. */
+  private async hide(key: string, forgetPort: boolean): Promise<void> {
+    const i = this.insts.get(key);
+    const was = this.remembered.get(key);
+    if (i === undefined && (was === undefined || was.gone === true)) throw new Error(`No instrument ${key}.`);
+    const simulated = i !== undefined ? i.simulated : was?.simulated === true;
+    let r: Remembered;
+    if (was !== undefined) r = was;
+    else {
+      const id = (i as Inst).identity;
+      r = { key, model: id.model, serial: id.serial, firmware: id.firmware, driver: id.driver, usb: (i as Inst).usb, lastSeen: (i as Inst).lastSeen };
+      this.remembered.set(key, r);
+    }
+    r.hidden = true;
+    if (simulated) r.simulated = true;
+    if (i !== undefined) {
+      if (i.session !== null) await this.release([i]);
+      if (i.rec !== null) this.scan.hideOn(i.rec, key);
+      if (i.log !== null) i.log.stop(this.clock.now());
+      i.logging = false;
+      this.insts.delete(key);
+      this.runChanged();
+    }
+    if (forgetPort && !simulated) {
+      const rec = this.scan.recOf(key);
+      if (rec === undefined) r.forgetPort = true;
+      else await dropPermission(this.scan, rec, (t) => this.problem(t));
+    }
+    this.saveRemembered();
+    this.touch();
+  }
+
+  /** Back in the list at the next "Connect all" or port event, as any remembered instrument. */
+  private show(key: string): void {
+    const r = this.remembered.get(key);
+    if (r === undefined || !listedHidden(r)) throw new Error(`${key} is not hidden.`);
+    if (r.simulated === true) this.remembered.delete(key); // the simulated ones are remembered only while hidden
+    else {
+      delete r.hidden;
+      delete r.forgetPort;
+    }
+    this.scan.shown(key);
+    this.saveRemembered();
+    this.touch();
+  }
+
+  /** "Forget completely": out of every list with its name; the port's permission now, or when it is next seen. */
+  private async forgetHidden(key: string): Promise<void> {
+    const r = this.remembered.get(key);
+    if (r === undefined || !listedHidden(r)) throw new Error(`${key} is not hidden.`);
+    this.tools.names.delete(key);
+    const rec = r.simulated === true ? undefined : this.scan.recOf(key);
+    if (r.simulated === true) this.remembered.delete(key);
+    else if (rec !== undefined) {
+      await dropPermission(this.scan, rec, (t) => this.problem(t));
+      this.remembered.delete(key);
+    } else {
+      r.gone = true;
+      r.forgetPort = true;
+    }
+    this.saveRemembered();
+    this.touch();
+  }
+
+  /** A hidden instrument identified on a port (and closed again by the router): nothing shown or logged; a
+   * permission waiting to be given up is given up now. */
+  private async seenHidden(rec: PortRec, id: Instrument): Promise<void> {
+    const r = this.remembered.get(id.key);
+    if (r === undefined) return;
+    r.lastSeen = this.wall(this.clock.now());
+    r.firmware = id.firmware;
+    r.usb = rec.handle.usb;
+    if (r.forgetPort === true) {
+      await dropPermission(this.scan, rec, (t) => this.problem(t));
+      delete r.forgetPort;
+      if (r.gone === true) this.remembered.delete(id.key);
+    }
+    this.saveRemembered();
+    this.touch();
+  }
+
   // --- what the page gets ----------------------------------------------------------------------------------------
 
   private wall(t: number): number {
@@ -780,14 +877,14 @@ export class BenchCore {
       if (i.logging) logging = true;
       instruments.push(instrumentView(i, this.wall(now), this.diag.summary(i.key), this.tools.names.get(i.key)));
     }
-    for (const r of this.remembered.values()) if (!this.insts.has(r.key)) instruments.push(absentView(r, this.tools.names.get(r.key)));
+    for (const r of this.remembered.values()) if (!this.insts.has(r.key) && !hiddenRecord(r) && r.simulated !== true) instruments.push(absentView(r, this.tools.names.get(r.key)));
     const files = fileViews(store !== null && this.boot !== 'ended' ? store.list() : [], this.recovered);
     const stopAt = this.tools.views(instruments);
     const problems = store === null ? this.problems.slice() : store.errors.slice(-10).concat(this.problems);
     return {
       version: PROTOCOL, seq: ++this.seq, t: this.wall(now), boot: this.boot, session: store === null ? null : store.session, serial: this.cfg.ports !== null,
-      simulated: this.simSrc !== null, armed: this.scan.armed, logging, logSince: this.logSince, runAll: this.runAll, busy: this.busy.map((b) => ({ ...b })), ports, instruments, files,
-      live: this.liveViews(), folder: this.tools.folder.view(), stopAt, problems,
+      simulated: this.simSrc !== null, armed: this.scan.armed, logging, logSince: this.logSince, runAll: this.runAll, busy: this.busy.map((b) => ({ ...b })), ports, instruments,
+      hidden: hiddenViews(this.remembered, this.scan, this.tools.names), files, live: this.liveViews(), folder: this.tools.folder.view(), stopAt, problems,
     };
   }
 }

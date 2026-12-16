@@ -32,6 +32,8 @@ export interface SerialPortLike extends EventTarget {
   getInfo(): PortIds;
   setSignals(signals: OutputSignals): Promise<void>;
   getSignals(): Promise<InputSignals>;
+  /** Gives up the site's permission for the port (Chromium 103+); absent elsewhere. Used by the bench's Remove (C6). */
+  forget?(): Promise<void>;
 }
 
 /** `open()` refused: a Raspberry Pi board at 1200 baud reboots into BOOTSEL (D17); the page must confirm first. */

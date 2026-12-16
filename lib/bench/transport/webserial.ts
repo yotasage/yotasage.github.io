@@ -90,6 +90,16 @@ export class SerialPortHandle implements PortHandle {
     return feed.next();
   }
 
+  /** C6 (Remove's option): the site's permission for the port is given up; false where the browser has no
+   * `forget()`. The port leaves `getPorts()`, so it is listed no more. */
+  async forget(): Promise<boolean> {
+    const port = this.port;
+    if (typeof port.forget !== 'function') return false;
+    await port.forget();
+    this.left = true;
+    return true;
+  }
+
   /** The port left (the `disconnect` event): the link is told at once and not only by its failing read. */
   gone(): void {
     this.left = true;

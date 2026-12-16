@@ -5,12 +5,13 @@ is still open: [notes-E3.md](notes-E3.md).
 
 | File | What it does |
 | --- | --- |
-| `worker/protocol.ts` | The messages both ways and the state's shapes. Types and `PROTOCOL` (4 since step K1). |
-| `worker/client.ts` | Page side: `BenchClient` (commands as promises, `subscribe`), `benchSupport()`. Runs in Node. |
+| `worker/protocol.ts` | The messages both ways and the state's shapes. Types and `PROTOCOL` (5 since step C6a: `hide`, `show`, `forgetHidden`, `Snapshot.hidden: HiddenView[]`). |
+| `worker/client.ts` | Page side: `BenchClient` (commands as promises, `subscribe`; C6a: `hide(key, forgetPort)`, `show(key)`, `forgetHidden(key)`), `benchSupport()`. Runs in Node. |
 | `worker/spawn.ts` | `spawnBenchWorker()`, `openBenchClient()`: the only file with `import.meta`. |
 | `worker/bench.worker.ts` | The worker's shell: real clock, `navigator.serial`, OPFS, uncaught errors to the page. Marker `__BENCH_WORKER__`. |
 | `worker/core.ts` | `BenchCore`: commands, boot, identity, drivers, logs, files, throttled state. Framework-free. |
-| `worker/scan.ts` | X7: `PortScan`, the core's ports: sources, port records, the scan, retries, how a link's end is settled (F4, D48). |
+| `worker/scan.ts` | X7: `PortScan`, the core's ports: sources, port records, the scan, retries, how a link's end is settled (F4, D48). C6a: ports a hidden instrument is on (`PortRec.hidden`, a `WeakMap` of port objects for the visit, or a simulated port's `known` key) are never opened, retried or listed in `ports`; `hideOn`, `shown`, `recOf`, `drop`; `ScanHost.hidden(key)`, `seenHidden(rec, identity)`. |
+| `worker/hidden.ts` | C6a ([notes-C6a.md](notes-C6a.md)): `hiddenRecord`, `listedHidden`, `hiddenViews` (the Settings list), `dropPermission` (the port's `forget()`, a problem when the browser has none). The commands are `BenchCore.hide`, `show`, `forgetHidden`, `seenHidden`. |
 | `worker/tools.ts` | K1: `BenchTools` (the commands of B1b and B2, reached from `BenchCore.run`'s `default:` by one line), `ToolHost` (the scan's host plus `scan`, `remembered`, `open()`, `save()`; K2: `store()`, `recovered()`; M1: `stop(keys?)`, the core's Stop; X9: `realAllowed`, from `CoreConfig.realAllowed`, default `REAL_ACTIONS_ALLOWED`; the unit tests' rig gives every action, `lock.test.ts` its own), `ToolExtra`; K2: `folder: FolderCopy`, `end()` (the core's shutdown awaits it before closing the store; M1: it cancels the stop times first). M1: `plans: LogPlans`, `stops: StopTimes`, `log(plan)` (called by the core's `log` before it starts or stops anything), `views(list): number \| null` (fills the views' plan fields and stop times, returns the run's). M3: `combiner: Combiner` and the `combine` case; M5: `stick: StickFiles`, the `stick` case, `clocks.blocked` and the console refused while it runs; `end()` stops a combined file being made first. Each later command gets a file of its own and a `case` here. |
 | `worker/plans.ts` | M1 (D70, D71): `LogPlans` (`get(key)`, `options(key)` for a new `MeterLog`/`SupplyLog`, `set(plan)` for `log { plan }`: all checked by `planRefusal` before any is taken; a `plan` events line per change; `views(list)`: `plan`, `logPlan` and `estimateBytesPerHour` of the plan from the last reading). |
 | `worker/stopAfter.ts` | M1 (D25, D69): `StopTimes` (`set(keys, at)`, `at()`, `of(key)`, `prune()`, `end()`): the run's and each instrument's stop time as a timer on the worker's clock; at its time a `scheduled-stop` line, then the host's `stop(keys)`. |
@@ -20,17 +21,18 @@ is still open: [notes-E3.md](notes-E3.md).
 | `worker/console.ts` | K1 (D64): `consoleQuery(host, key, line)`, `CONSOLE_TIMEOUT_MS` (1000). |
 | `worker/names.ts` | K1 (D65): `Nicknames` (`get`, `set`, `delete`, `load(remembered)`, `into(remembered)`), `cleanNickname`, `nicknameRefusal`, `NICKNAME_MAX` (24). |
 | `worker/stream.ts` | K1 (D67): `streamStop(host, portId)`, `STREAM_STOP_LINE`, `STREAM_QUIET_MS` (300), `STREAM_DRAIN_MAX_MS` (2000), `STREAM_WRITE_MS` (1000). X9: refused with nothing sent for a port without the HMC8012's USB id (`HMC8012_USB`) and, by D81's lock, for one that is not simulated. |
-| `worker/state.ts` | The core's records, the power-cycle rules, how a link ended (`linkEnd`, X2), records → views, the remembered list and file lookups. |
+| `worker/state.ts` | The core's records, the power-cycle rules, how a link ended (`linkEnd`, X2), records → views, the remembered list and file lookups. C6a: `Remembered.hidden`, `simulated`, `forgetPort`, `gone` (only `true` is read; a file of before C6 loads as before). |
 | `worker/diagnostics.ts` | X2: `Diagnostics` (each instrument's ring of diagnostic entries since connect, counts, acknowledge marks), `meterNotes`, `supplyNotes` (driver events → entries), `DIAG_MAX` (2000), `DIAG_KINDS`, `isWarning`. |
 | `worker/debug.ts` | X2: `debugReport(input)` ("Copy debug", a pure function of the core's state), `instrumentExtra(inst)`, `DEBUG_ENTRIES` (200). |
-| `worker/ports.ts` | `PortHandle`, `PortSource` (what the core opens), `Metered` (latency), `withTimeout`. |
-| `transport/webserial.ts` | Web Serial ports as `PortSource`, over `lib/serial/port.ts` `SerialLink` unchanged. |
-| `sim/bench.ts` | `SimBench`: two simulated meters and two supplies as a `PortSource`. K3: `streaming` starts the second meter streaming (the browser check of Stop the stream). M6a: `ownLog`, the second meter's own log runs. |
+| `worker/ports.ts` | `PortHandle` (C6a: optional `known` key, `forget(): Promise<boolean>`), `PortSource` (what the core opens), `Metered` (latency), `withTimeout`. |
+| `transport/webserial.ts` | Web Serial ports as `PortSource`, over `lib/serial/port.ts` `SerialLink` unchanged. C6a: `SerialPortHandle.forget()` (false when `SerialPortLike.forget`, now optional there, is absent). |
+| `sim/bench.ts` | `SimBench`: two simulated meters and two supplies as a `PortSource`. K3: `streaming` starts the second meter streaming (the browser check of Stop the stream). M6a: `ownLog`, the second meter's own log runs. C6a: `SimPort.known` (simulated ports only), `forget()` and `forgets`. |
 | `worker/core.test.ts`, `worker/gaps.test.ts` (steps G1 and X2), `transport/webserial.test.ts` | Unit tests (core.test.ts has X7's three for findings 9 and 10). |
 | `worker/folder.test.ts` | K2's unit tests on the in-memory file system (`fakefs` `MemDir`, a guarded folder that refuses with NotAllowedError): a 25-minute run, refusal and reconnect, files before the folder, another folder or none, recovered files. |
 | `worker/console.test.ts`, `names.test.ts`, `stream.test.ts` | K1's unit tests through the protocol (and `scpi/action.test.ts` for the gate); each ends by checking every line the simulators received. |
 | `worker/stick.test.ts` | M5's tests through the client (modules-files.md). |
 | `worker/combine.test.ts` | M3's test through the client: every refusal, the stored file and its wait, every cell against the inputs as the plotter's readers give them, files found on load. |
+| `worker/hidden.test.ts` | C6a's tests through the client: hide connected and absent, the `*IDN?` + `SYST:LOC` refusal and no reopen in the visit, show, forget the port, forget completely, simulated, an old `instruments.json`. |
 | `worker/testrig.ts` | The core tests' rig: `makeRig`, `connected`, `Rig`, `M1`, `M2`, `S1`, `S2`, `SERIALS`, `BENCHES`, `kinds`, `count`, `values`. |
 
 ## What the page does
@@ -86,6 +88,9 @@ Every command has `req: number` and is answered by one `{ type: 'done'; req; ok:
 | `download` | `session`, `id` | The file as a Blob (file-backed, not copied): waits for `released` (D49); refused while the file is open. |
 | `remove` | `session`, `id` | Deletes a released file of this session or a recovered one. |
 | `forget` | `key` | Drops a remembered instrument that is not connected. |
+| `hide` | `key`, `forgetPort` | C6a (Remove): hidden first (an identify under way is refused from then on), then released as `disconnect` (the page asks the long-run question before), its log stopped, out of `instruments`, into `instruments.json` with `hidden` (a simulated one with `simulated`). `forgetPort` (not for a simulated one): the port's `forget()` now when it is there, else when it is next identified. Refused while its files on the meter are read (as `disconnect`). |
+| `show` | `key` | C6a: a hidden one back as remembered (a simulated one forgotten); its ports are free for the next Connect all or port event. Refused when not hidden. |
+| `forgetHidden` | `key` | C6a: a hidden one out of every list with its name; the port's `forget()` now when it is there, else the record waits unlisted (`gone`) until its port is identified. Refused when not hidden. |
 | `stopAll` | | Disarms, stops every log, gives every panel back, closes every link. The worker stays usable. |
 | `shutdown` | | `stopAll`, then the events file (kept events get a file of their own first) and the storage are closed; `boot` becomes `ended`. |
 | `diagnostics` | `key?`, `since?`, `limit?` | X2 (W1): `done.diagnostics: DiagnosticsReply` (below): entries with `seq` > `since`, the newest `limit` per instrument. An unknown `key` is refused. Any boot state. |
@@ -223,7 +228,7 @@ reply), `faults`, `relocks`, `skipped`.
 - The scan: lists each armed source, drops the records of ports no longer listed (an instrument whose link had ended,
   that was not answering or, since X7, was frozen there becomes `lost`/`unplugged` with a `portGone` entry; a frozen
   one also gets `suspect` and a loss), adds new ports and opens the eligible ones (`tryPort`: open, identify through
-  `LinkRouter.adopt`, bound or marked duplicate/streaming/silent/unknown/frozen).
+  `LinkRouter.adopt`, bound or marked duplicate/streaming/silent/unknown/frozen; C6a: a hidden one (`RouterOptions.refuse`) gets `SYST:LOC` and is closed, `Adopted.kind` `hidden`).
 - A link's end (`unbound`): the visitor's close, the fault flag and the raw text are taken at once (review 3, finding
   10); a close by the visitor or a plain end settles now, else after `gone` (the browser's `left`, or the list within
   `GONE_LIST_MS`; a list that hangs or fails counts as still there). `settle` uses `linkEnd` and writes the

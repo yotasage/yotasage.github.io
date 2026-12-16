@@ -127,6 +127,7 @@ export class BenchTools {
       keys = cmd.keys;
     } else if (cmd.type === 'panel') keys = [cmd.key];
     else if (cmd.type === 'disconnect') keys = cmd.key === undefined ? undefined : [cmd.key];
+    else if (cmd.type === 'hide') keys = [cmd.key];
     else return;
     const key = keys === undefined ? this.stick.first() : keys.find((k) => this.stick.busy(k));
     if (key !== undefined && key !== null) throw new Error(`The files of ${key} are being listed or read: wait for that, or cancel the read (it ends once the meter has finished sending).`);

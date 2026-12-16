@@ -104,14 +104,22 @@ export interface RouterOptions extends Omit<ConnectOptions, 'onEnded'> {
   /** The instrument's link ended. `frozen`: its port did not close (power-cycle the instrument, reload the page);
    * the same transport is never adopted again. */
   onUnbound(bound: Bound, info: CloseInfo, frozen: boolean): void;
+  /** C6: the visitor removed (hid) this instrument: its link is not bound. The session gives the front panel back
+   * (`SYST:LOC`, as every session's end) and is closed; nothing else is sent. */
+  refuse?(identity: Instrument): boolean;
 }
+
+/** C6: how long the `SYST:LOC` of a refused (hidden) instrument is given. */
+export const REFUSE_LOC_MS = 500;
 
 export type Adopted =
   | { kind: 'bound'; bound: Bound }
   /** The same instrument already has a live link; this session was closed. */
   | { kind: 'duplicate'; identity: Instrument; label: string }
   /** Streaming, silent or unknown: the session stays open on the identify list for the owner to close. */
-  | { kind: 'other'; identity: Exclude<Identity, Instrument>; session: ScpiSession; label: string };
+  | { kind: 'other'; identity: Exclude<Identity, Instrument>; session: ScpiSession; label: string }
+  /** C6: a hidden instrument (`refuse`): given `SYST:LOC` and closed, never bound. */
+  | { kind: 'hidden'; identity: Instrument; session: ScpiSession; label: string };
 
 /** Binds links to instruments by serial number. */
 export class LinkRouter {
@@ -148,6 +156,13 @@ export class LinkRouter {
       },
     });
     if (identity.kind !== 'instrument') return { kind: 'other', identity, session, label };
+    if (this.options.refuse?.(identity) === true) {
+      // As a driver's stop ends a session (D36): the keys back; a generic instrument's list has no SYST:LOC, so it
+      // gets nothing but the `*IDN?` it was asked.
+      if (identity.driver !== 'generic' && session.open) await session.write('SYST:LOC', { timeoutMs: REFUSE_LOC_MS, priority: true }).catch(() => {});
+      await session.close('removed by the visitor');
+      return { kind: 'hidden', identity, session, label };
+    }
     if (this.byKey.has(identity.key)) {
       await session.close('The instrument already has a link.');
       return { kind: 'duplicate', identity, label };

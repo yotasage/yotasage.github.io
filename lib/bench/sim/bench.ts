@@ -25,6 +25,15 @@ export class SimPort implements PortHandle {
   private away = false;
   /** Times it was opened. */
   opens = 0;
+  /** C6: times its permission was forgotten (`forget()`); a forgotten port is no longer listed. */
+  forgets = 0;
+  /** C6: a simulated port's instrument is known without opening it (a hidden one is never started); a "test" port
+   * (`simulated: false`, as a real one) is known only by its `*IDN?`. */
+  get known(): string | undefined {
+    if (!this.simulated) return undefined;
+    const d = this.device;
+    return d instanceof SimHmc8012 ? `HMC8012:${d.serial}` : d instanceof SimHmc8042 ? `HMC8042:${d.serial}` : undefined;
+  }
   /** Plugged in. */
   get present(): boolean {
     return this.there;
@@ -57,6 +66,13 @@ export class SimPort implements PortHandle {
     this.opens++;
     this.transport = new SimTransport(this.clock, this.device, { latency: measuredLatency, seed: this.seed + this.opens, split: 0.03 });
     return Promise.resolve(this.transport);
+  }
+
+  /** C6: as Web Serial's `forget()`: the port is gone from the list (until a test puts it back). */
+  forget(): Promise<boolean> {
+    this.forgets++;
+    this.present = false;
+    return Promise.resolve(true);
   }
 }
 

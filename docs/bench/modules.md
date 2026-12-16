@@ -187,10 +187,10 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
 - `class LinkFeed`: `new LinkFeed({ send(bytes): Promise<void>; close(): Promise<void> })`; `chunk(bytes, t)` (an
   arrow property: hand it to `SerialLink` as `onChunk`), `lost(message)`, `next(): Transport` (the transport of the
   port's new life; call after open and after every resume).
-- `class LinkRouter`: `new LinkRouter({ clock, onBound(bound: Bound), onUnbound(bound, info: CloseInfo, frozen: boolean), …session and identify options })`;
+- `class LinkRouter`: `new LinkRouter({ clock, onBound(bound: Bound), onUnbound(bound, info: CloseInfo, frozen: boolean), refuse?(identity) (C6a), …session and identify options })`;
   `adopt(transport, label, before?): Promise<Adopted>` (`before` as `ConnectOptions.before`, K1), `get(key): Bound | undefined`, `keys`.
 - `interface Bound { key; identity: Instrument; session: ScpiSession; label }`
-- `type Adopted = { kind: 'bound'; bound } | { kind: 'duplicate'; identity; label } | { kind: 'other'; identity; session; label }`
+- `type Adopted = { kind: 'bound'; bound } | { kind: 'duplicate'; identity; label } | { kind: 'other'; identity; session; label } | { kind: 'hidden'; identity; session; label }` (C6a: `refuse` said yes; given `SYST:LOC` within `REFUSE_LOC_MS` (500), not for a `generic` driver, and closed)
 
 ### `sim/hmc8012.ts`, `sim/hmc8042.ts`
 

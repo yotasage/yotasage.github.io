@@ -123,6 +123,19 @@ export class BenchClient {
   forget(key: string): Promise<void> {
     return this.send({ type: 'forget', req: 0, key });
   }
+  /** C6 (Remove): disconnects it if connected (ask the long-run question first), hides it; `forgetPort` also gives
+   * up the browser's permission for its port (now, or when the port is next identified). */
+  hide(key: string, forgetPort = false): Promise<void> {
+    return this.send({ type: 'hide', req: 0, key, forgetPort });
+  }
+  /** C6: a hidden instrument back in the list at the next "Connect all" or port event. */
+  show(key: string): Promise<void> {
+    return this.send({ type: 'show', req: 0, key });
+  }
+  /** C6 ("Forget completely"): a hidden instrument out of every list; its port's permission given up. */
+  forgetHidden(key: string): Promise<void> {
+    return this.send({ type: 'forgetHidden', req: 0, key });
+  }
   stopAll(): Promise<void> {
     return this.send({ type: 'stopAll', req: 0 });
   }
@@ -246,13 +259,13 @@ export class BenchClient {
       case 'state': {
         const live = new Map<string, LiveView>();
         for (const l of m.state.live) live.set(l.key, l);
-        this.show({ state: m.state, live, logging: m.state.logging, error: this.view.error });
+        this.publish({ state: m.state, live, logging: m.state.logging, error: this.view.error });
         break;
       }
       case 'live': {
         const live = new Map(this.view.live);
         for (const l of m.live) live.set(l.key, l);
-        this.show({ ...this.view, live });
+        this.publish({ ...this.view, live });
         break;
       }
       case 'done': {
@@ -265,19 +278,19 @@ export class BenchClient {
         break;
       }
       case 'fatal':
-        this.show({ ...this.view, error: m.message });
+        this.publish({ ...this.view, error: m.message });
         break;
     }
   }
 
-  private show(view: BenchView): void {
+  private publish(view: BenchView): void {
     this.view = view;
     for (const fn of this.listeners.slice()) fn(view);
   }
 
   private die(message: string): void {
     this.dead = true;
-    this.show({ ...this.view, error: message });
+    this.publish({ ...this.view, error: message });
     for (const w of this.waiting.values()) w.reject(new Error(message));
     this.waiting.clear();
   }

@@ -5,7 +5,7 @@
 // the drivers, logs and files stay in core.ts.
 
 import type { Clock } from '../clock';
-import type { ConnectOptions } from '../drivers/identify';
+import type { ConnectOptions, Instrument } from '../drivers/identify';
 import type { LinkRouter } from '../links';
 import { SESSION, type EventLog } from '../log/events';
 import type { CloseInfo } from '../transport/transport';
@@ -41,6 +41,10 @@ export interface ScanHost {
   wall(t: number): number;
   begin(what: BusyView['what'], key: string | null, total: number): BusyView;
   end(b: BusyView): void;
+  /** C6: the visitor removed (hid) this instrument. */
+  hidden(key: string): boolean;
+  /** C6: a hidden instrument was identified on `rec` (its session already ended); nothing is shown or logged. */
+  seenHidden(rec: PortRec, identity: Instrument): Promise<void>;
 }
 
 /** What a link's end is judged by, taken when it ended (review 3, finding 10). */
@@ -64,6 +68,9 @@ export class PortScan {
   private cancelRetry: (() => void) | null = null;
   /** Port objects that did not close (D48): never opened again, also when one leaves the list and comes back. */
   private readonly stuck = new WeakSet<PortHandle>();
+  /** C6: port objects a hidden instrument was found on this visit (by its `*IDN?`, or hidden while on it), with its
+   * key: not opened again while the key stays hidden. A reload forgets them (the port is then asked once more). */
+  private readonly hiddenOn = new WeakMap<PortHandle, string>();
 
   constructor(private readonly host: ScanHost) {}
 
@@ -116,8 +123,61 @@ export class PortScan {
 
   views(): PortView[] {
     const out: PortView[] = [];
-    for (const rec of this.ports.values()) out.push(portView(rec));
+    for (const rec of this.ports.values()) if (!rec.hidden) out.push(portView(rec));
     return out;
+  }
+
+  /** C6: whether a hidden instrument is on the port (found this visit, or a simulated port's own); marks it so. */
+  private isHidden(rec: PortRec): boolean {
+    const h = rec.handle;
+    const k = this.hiddenOn.get(h) ?? h.known;
+    if (k === undefined || !this.host.hidden(k)) return false;
+    if (!rec.hidden || rec.key !== k) {
+      rec.hidden = true;
+      rec.key = k;
+      this.host.touch();
+    }
+    return true;
+  }
+
+  /** C6: the instrument on `rec` was just hidden (its link released): the port is not opened again this visit. */
+  hideOn(rec: PortRec, key: string): void {
+    this.hiddenOn.set(rec.handle, key);
+    if (this.ports.get(rec.handle) !== rec) return;
+    rec.hidden = true;
+    rec.key = key;
+    this.host.touch();
+  }
+
+  /** C6: the instrument was shown again (or forgotten): its ports are free for the next "Connect all" or port event. */
+  shown(key: string): void {
+    for (const rec of this.ports.values()) {
+      if (!rec.hidden || rec.key !== key) continue;
+      rec.hidden = false;
+      rec.tries = 0;
+      this.hiddenOn.delete(rec.handle);
+      if (rec.status !== 'frozen') this.set(rec, 'free', '');
+    }
+    this.host.touch();
+  }
+
+  /** C6: the port the instrument was last identified on in this visit and is still listed, if any. */
+  recOf(key: string): PortRec | undefined {
+    let found: PortRec | undefined;
+    for (const rec of this.ports.values()) {
+      if (rec.key !== key) continue;
+      if (rec.hidden || rec.status === 'bound') return rec;
+      found ??= rec;
+    }
+    return found;
+  }
+
+  /** C6: a port whose permission was given up: it leaves the list now (the browser's `getPorts()` drops it too). */
+  drop(rec: PortRec): void {
+    if (this.ports.get(rec.handle) !== rec) return;
+    this.ports.delete(rec.handle);
+    this.byId.delete(rec.handle.id);
+    this.host.touch();
   }
 
   scan(auto: boolean, only: Src | null, key: string | null = null): Promise<void> {
@@ -173,11 +233,12 @@ export class PortScan {
       for (const h of handles) {
         let rec = this.ports.get(h);
         if (rec === undefined) {
-          rec = { handle: h, src, status: 'free', message: '', key: null, since: host.wall(host.clock.now()), tries: 0, busy: false, metered: null };
+          rec = { handle: h, src, status: 'free', message: '', key: null, since: host.wall(host.clock.now()), tries: 0, busy: false, metered: null, hidden: false };
           this.ports.set(h, rec);
           this.byId.set(h.id, rec);
           host.touch();
         }
+        if (this.isHidden(rec)) continue;
         if (key !== null && rec.key !== key && rec.key !== null) continue;
         if (!auto) rec.tries = 0;
         if (this.eligible(rec, auto)) todo.push(rec);
@@ -203,7 +264,7 @@ export class PortScan {
   }
 
   private eligible(rec: PortRec, auto: boolean): boolean {
-    if (rec.busy) return false;
+    if (rec.busy || rec.hidden) return false;
     // A stuck port object back in the list (a new record) is marked again; one still marked keeps its message.
     if (rec.handle.frozen || (rec.status !== 'frozen' && this.stuck.has(rec.handle))) {
       this.set(rec, 'frozen', NOT_CLOSED);
@@ -263,6 +324,18 @@ export class PortScan {
       throw e;
     });
     if (adopted.kind === 'bound') return; // the core's onBound did the rest
+    if (adopted.kind === 'hidden') {
+      // C6: given `SYST:LOC` and closed by the router; this port is not opened again in this visit.
+      const key = adopted.identity.key;
+      this.hiddenOn.set(h, key);
+      rec.hidden = true;
+      rec.key = key;
+      rec.metered = null;
+      if (adopted.session.frozen) this.set(rec, 'frozen', NOT_CLOSED);
+      else this.set(rec, 'released', '');
+      await this.host.seenHidden(rec, adopted.identity);
+      return;
+    }
     if (adopted.kind === 'duplicate') {
       rec.key = adopted.identity.key;
       this.set(rec, 'duplicate', `${adopted.identity.key} already has a link.`);
@@ -281,7 +354,7 @@ export class PortScan {
    * identity (Stop the stream, D67). Rejects with the reason the port's status then shows. */
   reopen(rec: PortRec, before: NonNullable<ConnectOptions['before']>): Promise<void> {
     const run = this.scans.then(async () => {
-      if (rec.busy || this.ports.get(rec.handle) !== rec) throw new Error('The port is busy or has gone.');
+      if (rec.busy || rec.hidden || this.ports.get(rec.handle) !== rec) throw new Error('The port is busy or has gone.');
       rec.tries = 0;
       try {
         await this.tryPort(rec, before);
@@ -303,7 +376,7 @@ export class PortScan {
     for (const i of this.host.insts.values()) if ((i.status === 'lost' || i.status === 'notAnswering') && i.rec !== null && i.rec.src.armed) need = true;
     if (!need) {
       for (const rec of this.ports.values()) {
-        if (rec.src.armed && !rec.busy && (rec.status === 'free' || rec.status === 'silent' || rec.status === 'failed') && rec.tries < PORT_TRIES && rec.tries > 0) need = true;
+        if (rec.src.armed && !rec.busy && !rec.hidden && (rec.status === 'free' || rec.status === 'silent' || rec.status === 'failed') && rec.tries < PORT_TRIES && rec.tries > 0) need = true;
       }
     }
     if (!need) return;

@@ -10,7 +10,7 @@ import type { LogPlan } from '../log/plan';
 import type { StoredFile } from '../log/store';
 
 /** Raised when a message's shape changes; `hello` with another number is refused. */
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 
 // --- page → worker -------------------------------------------------------------------------------------------------
 
@@ -41,6 +41,16 @@ export type Command =
   | { type: 'remove'; req: number; session: string; id: string }
   /** Drops a remembered instrument that is not connected. */
   | { type: 'forget'; req: number; key: string }
+  /** C6 (Remove): disconnects it if connected (the page asks the long-run question first), stops its log, hides it
+   * (kept in `instruments.json`, never listed or connected until shown again); `forgetPort` also gives up the
+   * browser's permission for its port, now when the port is there, else when it is next identified (not for a
+   * simulated instrument). */
+  | { type: 'hide'; req: number; key: string; forgetPort: boolean }
+  /** C6: a hidden instrument back: it is listed and connected again at the next "Connect all" or port event. */
+  | { type: 'show'; req: number; key: string }
+  /** C6 ("Forget completely"): a hidden instrument dropped from every list, its name too; the port's permission is
+   * given up now when the port is there, else when it is next identified. */
+  | { type: 'forgetHidden'; req: number; key: string }
   /** Stops every log, gives every front panel back and closes every link. The worker stays usable. */
   | { type: 'stopAll'; req: number }
   /** `stopAll`, then the events file and the storage are closed; the worker takes no command after it. */
@@ -159,6 +169,23 @@ export type InstrumentStatus =
   | 'stopping'
   /** Closed by the visitor. */
   | 'disconnected';
+
+/** C6: an instrument the visitor removed (hidden), for the Settings tab's list; shown while it is not connected. */
+export interface HiddenView {
+  key: string;
+  model: string;
+  serial: string;
+  /** '' when it has none. */
+  nickname: string;
+  simulated: boolean;
+  /** Unix ms it was last identified (0: never, for a simulated one hidden before it was seen). */
+  lastSeen: number;
+  /** Its port is there in this visit (a real one identified on a port still plugged in, a simulated one while the
+   * simulated bench is on): the permission can be given up now. */
+  present: boolean;
+  /** The port's permission is given up when the port is next identified (Remove's option while it was away). */
+  forgetPort: boolean;
+}
 
 export interface InstrumentView {
   /** `<model>:<serial>`. */
@@ -430,6 +457,8 @@ export interface Snapshot {
   busy: BusyView[];
   ports: PortView[];
   instruments: InstrumentView[];
+  /** C6: the hidden instruments (never in `instruments`), by key. */
+  hidden: HiddenView[];
   /** This session's files, then those found on load, oldest first. Sizes of files being written are as of `t`. */
   files: FileView[];
   live: LiveView[];

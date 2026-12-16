@@ -18,6 +18,12 @@ export interface PortHandle {
   readonly left?: boolean;
   /** Opens the port for a new life. Rejects when it cannot be opened (in use, gone, frozen). */
   open(): Promise<Transport>;
+  /** C6: the key (`<model>:<serial>`) of the instrument on it when it is known without asking (a simulated port):
+   * a hidden one is never opened. Undefined for a real port, which is known only by its `*IDN?`. */
+  readonly known?: string;
+  /** C6: gives up the browser's permission for the port (Web Serial `SerialPort.forget()`), called only while it is
+   * not open. Resolves false when the browser has no such call (the permission stays). */
+  forget?(): Promise<boolean>;
 }
 
 export interface PortSource {
