@@ -35,6 +35,8 @@ export interface ViewSettings {
   look: Look;
   /** M2 (D70, D71): the rate and format a log of it is started with; every reading in the HMC format by default. */
   plan: LogPlan;
+  /** C7c: how much a card's trend holds and shows, in minutes (1 to 1 440: a minute to a day). */
+  trend: number;
 }
 
 /** How the instruments are laid out on the page (step U4): the grid of cards, or the bench of whole front
@@ -48,7 +50,22 @@ export type ViewName = keyof ViewSettings;
 export type ViewLevel = { readonly [K in ViewName]?: ViewSettings[K] };
 
 /** Screen is the look a card has until the visitor chooses (the owner's choice with the redesign; it was Standard). */
-export const VIEW_DEFAULTS: ViewSettings = { units: 'si', pins: [], look: 'screen', plan: DEFAULT_PLAN };
+export const VIEW_DEFAULTS: ViewSettings = { units: 'si', pins: [], look: 'screen', plan: DEFAULT_PLAN, trend: 1 };
+
+/** C7c: a trend's length, the choices offered and the bounds of a length of one's own (whole minutes). */
+export const TREND_CHOICES: readonly number[] = [1, 5, 15, 30, 60];
+export const TREND_MINUTES_MAX = 1440;
+export function trendMinutesOf(v: unknown): number | undefined {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+  const m = Math.round(v);
+  return m >= 1 && m <= TREND_MINUTES_MAX ? m : undefined;
+}
+
+/** The minutes one instrument's trend holds, from its key alone (`<model>:<serial>`), for the trend core. */
+export function trendMinutes(s: BenchSettings, key: string): number {
+  const cut = key.indexOf(':');
+  return resolve(s, 'trend', chainOf(cut < 0 ? key : key.slice(0, cut), key)).value;
+}
 
 const MAX_PINS = 40;
 
@@ -63,6 +80,7 @@ const READ: { readonly [K in ViewName]: (v: unknown) => ViewSettings[K] | undefi
   },
   look: (v) => (v === 'standard' || v === 'screen' ? v : v === 'panel' ? 'screen' : undefined),
   plan: (v) => (planRefusal(v) === '' ? planOf(v as LogPlan) : undefined),
+  trend: trendMinutesOf,
 };
 
 const VIEW_NAMES = Object.keys(VIEW_DEFAULTS) as ViewName[];

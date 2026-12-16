@@ -14,7 +14,6 @@
   color: var(--bn-ink-3);
   font-size: 10.5px;
   line-height: 1;
-  contain: content;
 }
 
 .head {
@@ -554,4 +553,131 @@
     border-radius: var(--bn-r-card);
     box-shadow: none;
   }
+}
+
+/* ---- C7c: the trend's length (TrendLength.tsx): the label's menu, the pickers, the time axis' left end ------------------ */
+.panel[data-variant='detail'] .head {
+  display: flex;
+}
+
+.panel[data-side] .head {
+  display: flex;
+}
+
+.head {
+  align-items: center;
+  min-width: 0;
+}
+
+.lenBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 22px;
+  padding: 0 4px;
+  margin: 0 -4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.lenBtn::after {
+  content: '';
+  width: 0;
+  height: 0;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-top: 4px solid currentColor;
+  opacity: 0.8;
+}
+
+.lenBtn:hover {
+  color: var(--bn-ink);
+}
+
+.panel[data-look='screen'] .lenBtn:hover {
+  color: #ffffff;
+}
+
+.lenBtn:focus-visible {
+  outline: 2px solid var(--bn-focus);
+  outline-offset: 1px;
+}
+
+.lenPick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lenCustom {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.lenCustom input {
+  width: 6em;
+}
+
+.lenBad {
+  flex-basis: 100%;
+  color: var(--bn-bad, #c0392b);
+  font-size: 0.75rem;
+}
+
+.lenNote {
+  margin: 0;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+}
+
+.ax {
+  position: absolute;
+  overflow: hidden;
+  max-width: 50%;
+  white-space: nowrap;
+  bottom: 0;
+  left: 0;
+  font-family: var(--bn-font);
+  opacity: 0.85;
+}
+
+/* The fold row: the label's menu at the left, the fold button takes the rest. */
+.foldRow {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+  gap: 6px;
+  padding: 0 0 0 2px;
+  border-top: var(--bn-bw) dashed var(--bn-line-strong);
+  color: var(--bn-ink-3);
+  font-size: 10.5px;
+}
+
+.foldRow > .foldBtn {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  border-top: 0;
+}
+
+.foldRow .lenBtn,
+.head .lenBtn {
+  flex: none;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.figs {
+  contain: content;
 }

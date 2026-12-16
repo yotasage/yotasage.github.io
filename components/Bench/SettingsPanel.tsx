@@ -12,7 +12,9 @@ import HelpNote from './frame/HelpNote';
 import HiddenList from './HiddenList';
 import Icon from './frame/icons';
 import { itemLabel } from './items';
+import { useCardsMode } from './cardsMode';
 import { LookSelect, lookWord } from './LookPicker';
+import { TrendLengthPicker, trendShort } from './TrendLength';
 import { PlanSelect, planWord } from './LogPlan';
 import type { LogPlan } from '../../lib/bench/log/plan';
 import type { BenchClient } from '../../lib/bench/worker/client';
@@ -51,6 +53,8 @@ export default function SettingsPanel({ settings, update, models, connected, onD
   useEffect(() => setMinutes((m) => (Number(m) === settings.stopMinutes && m !== '' ? m : String(settings.stopMinutes))), [settings.stopMinutes]);
 
   const own = useMemo(() => overrides(settings), [settings]);
+  // C7c: the trends' length is offered with the card experiments only (without them no card shows a trend).
+  const trends = useCardsMode() !== 'none';
   // A cleared line takes its button with it: the focus goes to the line that took its place, else to the title.
   const differ = useRef<HTMLElement | null>(null);
   const differTitle = useRef<HTMLHeadingElement | null>(null);
@@ -70,6 +74,8 @@ export default function SettingsPanel({ settings, update, models, connected, onD
         ? lookWord(o.value as Look, t)
         : o.name === 'plan'
           ? planWord(o.value as LogPlan, t)
+          : o.name === 'trend'
+          ? trendShort(o.value as number, t)
           : (o.value as readonly string[]).length > 0
           ? (o.value as readonly string[]).map((id) => itemLabel(id, t)).join(', ')
           : t('bench.view.pinsNone');
@@ -129,6 +135,16 @@ export default function SettingsPanel({ settings, update, models, connected, onD
                 </label>
               ))}
             </div>
+            {trends && (
+              <div className={styles.settingsRows} style={{ position: 'relative' }}>
+                <p className={styles.h3}>{t('bench.trend.len')}</p>
+                <HelpNote about={t('bench.trend.len')}>{t('bench.trend.lenNote')}</HelpNote>
+                <label className={styles.setRow} data-set="trend-tool">
+                  <span>{t('bench.trend.lenTool')}</span>
+                  <TrendLengthPicker value={settings.tool.trend} onChange={(m) => update((s) => setView(s, TOOL, 'trend', m))} t={t} act="trend-tool-pick" />
+                </label>
+              </div>
+            )}
           </section>
 
           <section className={styles.setCard} aria-labelledby="bench-set-logging">

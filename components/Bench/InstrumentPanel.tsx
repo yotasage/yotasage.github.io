@@ -1,6 +1,6 @@
 import React, { memo, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { FixedFormat, fmtQuantity, ReadingFormat, type Units, unitOf } from '../../lib/bench/view/format';
-import { type BenchSettings, chainOf, instrumentScope, resolve, setView, showsBack, togglePin } from '../../lib/bench/view/settings';
+import { type BenchSettings, chainOf, inherited, instrumentScope, isSet, resolve, setView, showsBack, togglePin, TOOL } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { BusyView, InstrumentView } from '../../lib/bench/worker/protocol';
 import { useI18n } from '../../lib/ui/i18n';
@@ -22,6 +22,7 @@ import { StartButton } from './LogPlan';
 import { instName } from './Nickname';
 import ScreenFront, { readingEm } from './ScreenFront';
 import { TrendView, trendCore } from './trend';
+import { TrendLengthMenu } from './TrendLength';
 import TrendPanel from './TrendPanel';
 import { warnLabel } from './Warnings';
 
@@ -234,6 +235,18 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   // Its own format: the labels' prefixes do not move the display's.
   const trendReading = useMemo(() => (meter !== null ? new ReadingFormat(unit, range, units) : null), [meter !== null, unit, range, units]);
   const trendId = useId();
+  // C7c: how much the trend holds (its own length, else its model's or the tool's), and the label's menu to change it.
+  const minutes = resolve(settings, 'trend', chain).value;
+  const minutesAbove = inherited(settings, 'trend', chain, scope);
+  const lengthMenu = trends ? (
+    <TrendLengthMenu
+      minutes={minutes}
+      value={isSet(settings, 'trend', scope) ? minutes : undefined}
+      above={{ level: minutesAbove.from === TOOL ? t('bench.view.level.tool') : minutesAbove.from.slice(2), minutes: minutesAbove.value }}
+      onChange={(m) => update((s) => setView(s, scope, 'trend', m))}
+      t={t}
+    />
+  ) : null;
 
   paint.current = () => {
     const w = writer.current as LiveWriter;
@@ -269,12 +282,12 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
     const r = root.current;
     const sv = stripView.current;
     if (sv !== null) {
-      sv.configure(trendKind ?? 'meter', trendReading, units, t, stripShown, look);
+      sv.configure(trendKind ?? 'meter', trendReading, units, t, stripShown, look, minutes * 60_000);
       sv.attach(stripShown && r !== null ? r.querySelector<HTMLElement>('[data-trend-panel]:not([data-side])') : null);
     }
     const bv = sideView.current;
     if (bv !== null) {
-      bv.configure(trendKind ?? 'meter', trendReading, units, t, canFlip && turned, look);
+      bv.configure(trendKind ?? 'meter', trendReading, units, t, canFlip && turned, look, minutes * 60_000);
       bv.attach(canFlip && r !== null ? r.querySelector<HTMLElement>('[data-trend-panel][data-side]') : null);
     }
     paint.current();
@@ -418,14 +431,14 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
         {compact ? (
           <div className={`${card.display} ${tr.compact}`} data-look={look}>
             <CompactFront inst={inst} reading={reading} held={held} t={t} />
-            {stripShown && trendKind !== null && <TrendPanel kind={trendKind} channels={channels} variant="mini" look={look} t={t} />}
+            {stripShown && trendKind !== null && <TrendPanel kind={trendKind} channels={channels} variant="mini" look={look} minutes={minutes} t={t} />}
           </div>
         ) : canFlip && trendKind !== null ? (
           <div className={`${card.display} ${tr.turn}`} data-turn={turned ? 'back' : 'front'}>
             <div className={tr.turner}>
               <div inert={turned}>{look === 'standard' ? <StandardFront {...face} /> : <ScreenFront {...face} />}</div>
               <div className={tr.back} inert={!turned}>
-                <TrendPanel kind={trendKind} channels={channels} variant="side" look={look} t={t} />
+                <TrendPanel kind={trendKind} channels={channels} variant="side" look={look} minutes={minutes} menu={lengthMenu} t={t} />
               </div>
             </div>
           </div>
@@ -436,19 +449,21 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
         )}
         {trends && trendKind !== null && size === 'detailed' && (
           <div className={tr.detail}>
-            <TrendPanel kind={trendKind} channels={channels} variant="detail" look={look} t={t} />
+            <TrendPanel kind={trendKind} channels={channels} variant="detail" look={look} minutes={minutes} menu={lengthMenu} t={t} />
           </div>
         )}
         {trends && trendKind !== null && size === 'standard' && (
           <div className={tr.fold}>
-            <button type="button" className={tr.foldBtn} data-act="trend-fold" aria-expanded={foldOpen} aria-controls={foldOpen ? trendId : undefined} title={t(foldOpen ? 'bench.trend.close' : 'bench.trend.open')} onClick={() => setFold(!foldOpen)}>
+            <div className={tr.foldRow}>
               <Icon name="trend" size={13} />
-              <span>{t('bench.trend.span')}</span>
-              <Icon name="chevron" size={13} />
-            </button>
+              {lengthMenu}
+              <button type="button" className={tr.foldBtn} data-act="trend-fold" aria-expanded={foldOpen} aria-controls={foldOpen ? trendId : undefined} aria-label={t(foldOpen ? 'bench.trend.close' : 'bench.trend.open')} title={t(foldOpen ? 'bench.trend.close' : 'bench.trend.open')} onClick={() => setFold(!foldOpen)}>
+                <Icon name="chevron" size={13} />
+              </button>
+            </div>
             {foldOpen && (
               <div id={trendId}>
-                <TrendPanel kind={trendKind} channels={channels} variant="strip" look={look} t={t} />
+                <TrendPanel kind={trendKind} channels={channels} variant="strip" look={look} minutes={minutes} t={t} />
               </div>
             )}
           </div>

@@ -3,12 +3,16 @@
 // owner wanted both, 2026-12-16; `?cards=fold` and `?cards=flip` are its old links), option Sizes (`?cards=sizes`:
 // Compact, Standard, Detailed), the floating switcher, and that a reading costs no React commit. `c7Checks` is called by
 // check.mjs after C6b's checks (and alone with `--c7`); `c7Cost` (`--c7 --cost`) measures what each option costs.
+// Step C7c adds cx9–cx12: how much a trend holds (the tool's length in Settings, an instrument's own in its inspector
+// and from its trend's label) and an hour drawn from a ring the harness fills through the page's trend core
+// (`window.__benchTrend`, there only on the simulated bench).
 // React's commits are counted through a stand-in for the DevTools hook (`__REACT_DEVTOOLS_GLOBAL_HOOK__`, which React
 // calls on every commit, production builds too), installed before the page's scripts; the trend's draws by a wrapper
 // of `clearRect` on the trend canvases. Nothing is sent to a real instrument.
 
 import { sleep, until } from './cdp.mjs';
-import { button, OVERFLOW, PANELS, SESSION } from './dom.mjs';
+import { button, OVERFLOW, PANELS, SESSION, TAB, THEME_GROUP } from './dom.mjs';
+import { choose, fill } from './check-view.mjs';
 
 export const COMMIT_HOOK = `(() => {
   if (window.__REACT_DEVTOOLS_GLOBAL_HOOK__ !== undefined) return;
@@ -68,6 +72,170 @@ async function counts(page, ms) {
   const b = await page.eval(`({ c: window.__commits, d: window.__draws, r: window.__reads })`);
   await page.eval(`(window.__mo && window.__mo.disconnect(), 1)`);
   return { commits: b.c - a.c, draws: b.d - a.d, reads: b.r };
+}
+
+// ---- C7c: the trend's length ---------------------------------------------------------------------------------------------
+const SETTINGS = `document.querySelector('[data-testid="bench-settings"]')`;
+/** A card's own trend label (the fold row's, or Detailed's), not the one on the side turned away. */
+const LEN = (i) => `[...${card(i)}.querySelectorAll('[data-act="trend-length"]')].find((b) => b.closest('[data-side]') === null)`;
+const LABELS = `${PANELS}.map((p, i) => { const b = [...p.querySelectorAll('[data-act="trend-length"]')].find((x) => x.closest('[data-side]') === null); return b === undefined ? null : b.textContent.trim(); })`;
+const AXIS = (i) => `(() => { const s = [...${card(i)}.querySelectorAll('[data-trend-panel] span')].find((e) => e.textContent.startsWith('−')); return s ? s.textContent : null; })()`;
+const STORED = `(() => { try { const s = JSON.parse(localStorage.getItem('bench.settings')); const own = {}; for (const [k, v] of Object.entries(s.levels || {})) if (v.trend !== undefined) own[k] = v.trend; return { tool: s.tool.trend, own }; } catch { return null; } })()`;
+/** The core's key of card `i` (its model and serial). */
+const KEY = (i) => `(() => { const p = ${card(i)}; const c = window.__benchTrend; if (!c) return null; return [...c.byKey.keys()].find((k) => p.querySelector('h3').textContent === k.split(':')[0] && p.innerText.includes(k.split(':').slice(1).join(':'))) ?? null; })()`;
+/**
+ * Fills `minutes` of every instrument's trend (or of `key`'s alone) through the page's core, as if the page had been
+ * open that long: a meter at 5 readings a second, a supply at one, each near its newest value with a slow wobble of
+ * 0.2 %; with `spikeAgo` (ms) one reading of the meters three times its size higher that long ago. Returns the readings and the spike's
+ * time.
+ */
+const FILL = (minutes, key = null, spikeAgo = 0) => `(() => { const core = window.__benchTrend; if (!core) return null; const now = Date.now(); let n = 0; let spike = 0;
+  for (const [k, rings] of core.byKey) { if (${JSON.stringify(key)} !== null && k !== ${JSON.stringify(key)}) continue; const step = rings.length === 1 ? 200 : 1000;
+    for (const r of rings) { const v0 = r.size > 0 ? r.v(0) : NaN; const base = Number.isFinite(v0) && v0 !== 0 ? v0 : 1; r.clear();
+      const t0 = now - ${minutes} * 60000 + step; const ts = ${spikeAgo} > 0 && rings.length === 1 ? t0 + Math.round((${minutes} * 60000 - ${spikeAgo}) / step) * step : -1;
+      for (let t = t0; t < now - 300; t += step) { r.push(t, t === ts ? base + 3 * Math.abs(base) : base * (1 + 0.002 * Math.sin(t / 47000))); n++; }
+      if (ts > 0) spike = ts; } }
+  return { n, spike, now }; })()`;
+/** A strip's canvas: where the line is drawn in the top quarter of its height (columns), and in its left tenth. */
+const SHAPE = (canvas) => `(() => { const c = ${canvas}; if (!c || !c.width) return null; const ctx = c.getContext('2d'); const w = c.width; const h = c.height;
+  const top = ctx.getImageData(0, 0, w, Math.max(1, Math.floor(h / 4))).data; const cols = new Set();
+  for (let i = 3; i < top.length; i += 4) if (top[i] > 40) cols.add(((i - 3) / 4) % w);
+  const left = ctx.getImageData(0, 0, Math.floor(w / 10), h).data; let l = 0; for (let i = 3; i < left.length; i += 4) if (left[i] > 40) l++;
+  return { w, cols: [...cols].sort((a, b) => a - b), left: l }; })()`;
+/** Per trend plot drawn: the time from its clear to its last stroke or fill (the whole draw of that plot, the
+ * window's min–max per column included), collected for `ms`. */
+const DRAW_TIMES = (ms) => `new Promise((done) => { const P = CanvasRenderingContext2D.prototype; const clear = P.clearRect; const stroke = P.stroke; const fillF = P.fill;
+  const t0 = new Map(); const last = new Map(); const out = [];
+  P.clearRect = function (...a) { if (this.canvas.hasAttribute('data-trend-plot')) { if (last.has(this.canvas)) out.push(last.get(this.canvas) - t0.get(this.canvas)); t0.set(this.canvas, performance.now()); last.delete(this.canvas); } return clear.apply(this, a); };
+  P.stroke = function (...a) { const r = stroke.apply(this, a); if (t0.has(this.canvas)) last.set(this.canvas, performance.now()); return r; };
+  P.fill = function (...a) { const r = fillF.apply(this, a); if (t0.has(this.canvas)) last.set(this.canvas, performance.now()); return r; };
+  setTimeout(() => { for (const [c, t] of last) out.push(t - t0.get(c)); P.clearRect = clear; P.stroke = stroke; P.fill = fillF; out.sort((a, b) => a - b);
+    done({ n: out.length, median: out.length ? out[out.length >> 1] : NaN, max: out.length ? out[out.length - 1] : NaN }); }, ${ms}); })`;
+
+/** cx9–cx12 (step C7c), on `?cards=trends` and `?cards=sizes` while the four simulated instruments log. */
+async function lengthChecks(page, { check, boot, shot, shots }) {
+  // ---- cx9: the tool's length in Settings' Display card: a choice and a custom length, kept, on every card's label ------
+  await open(page, boot, '?cards=trends');
+  await logging(page);
+  await page.click(TAB('settings'));
+  await until('the trend row', 3000, () => page.eval(`${SETTINGS}.querySelector('[data-set="trend-tool"] select') !== null`));
+  const opts = await page.eval(`[...${SETTINGS}.querySelectorAll('[data-set="trend-tool"] select option')].map((o) => o.textContent)`);
+  await choose(page, `${SETTINGS}.querySelector('[data-set="trend-tool"] select')`, '15');
+  const s15 = await page.eval(STORED);
+  await page.click(TAB('instruments'));
+  await sleep(300);
+  const l15 = await page.eval(LABELS);
+  await page.click(TAB('settings'));
+  await choose(page, `${SETTINGS}.querySelector('[data-set="trend-tool"] select')`, 'custom');
+  await fill(page, `${SETTINGS}.querySelector('[data-act="trend-custom"]')`, '2');
+  await choose(page, `${SETTINGS}.querySelector('[data-act="trend-unit"]')`, 'h');
+  const s120 = await page.eval(STORED);
+  await fill(page, `${SETTINGS}.querySelector('[data-act="trend-custom"]')`, '25');
+  const bad = await page.eval(`({ invalid: ${SETTINGS}.querySelector('[data-act="trend-custom"]').getAttribute('aria-invalid'), alert: (${SETTINGS}.querySelector('[data-set="trend-tool"] [role="alert"]') || {}).textContent ?? null })`);
+  const sBad = await page.eval(STORED);
+  await fill(page, `${SETTINGS}.querySelector('[data-act="trend-custom"]')`, '2');
+  await page.click(TAB('instruments'));
+  await page.click(`${card(0)}.querySelector('[data-act="trend-fold"]')`);
+  await until('the strip open', 3000, () => page.eval(`${STRIP(0)} !== null`));
+  const l120 = await page.eval(LABELS);
+  const ax120 = await page.eval(AXIS(0));
+  await open(page, boot, '', { keep: true });
+  const lKept = await page.eval(LABELS);
+  check('cx9 Settings\' Display card sets every trend\'s length: a choice, a custom length in hours, refused out of range, kept over a reload',
+    opts.join('|') === '1 min|5 min|15 min|30 min|60 min|Custom…' && s15.tool === 15 && l15.every((l) => l === 'Last 15 min') && s120.tool === 120 && bad.invalid === 'true' && bad.alert !== null && sBad.tool === 120
+      && l120.every((l) => l === 'Last 2 h') && ax120 === '−2 h' && lKept.every((l) => l === 'Last 2 h'),
+    `choices ${opts.join(', ')}; 15 → stored ${s15.tool}, labels ${l15.join(', ')}; custom 2 hours → stored ${s120.tool}, labels ${l120.join(', ')}, the time axis "${ax120}"; 25 hours: aria-invalid ${bad.invalid}, "${bad.alert}", stored ${sBad.tool}; after a reload ${lKept.join(', ')}`);
+
+  // ---- cx10: one instrument's own length in its inspector, "Use the tool's setting" first ------------------------------
+  await page.click(`${card(0)}.querySelector('[data-act="flip"]')`);
+  await until('the inspector\'s row', 3000, () => page.eval(`document.querySelector('[data-own="trend"] select') !== null`));
+  const first = await page.eval(`document.querySelector('[data-own="trend"] select').options[0].textContent`);
+  await choose(page, `document.querySelector('[data-own="trend"] select')`, '5');
+  const l5 = await page.eval(LABELS);
+  const s5 = await page.eval(STORED);
+  const differ = await page.eval(`(async () => { document.querySelector('[role="tab"][data-tab="settings"]').click(); await new Promise((r) => setTimeout(r, 300));
+    const li = document.querySelector('[data-differ="trend"]'); const t = li ? li.innerText : null; document.querySelector('[role="tab"][data-tab="instruments"]').click(); return t; })()`);
+  await sleep(300);
+  // The inspector closed (it stands over the cards at the right), if it is still open.
+  if (await page.eval(`${card(0)}.querySelector('[data-act="flip"]').getAttribute('aria-expanded')`) === 'true') await page.click(`${card(0)}.querySelector('[data-act="flip"]')`);
+  await sleep(300);
+  check('cx10 an instrument\'s own length in its inspector, with "Use the tool\'s setting" as the first choice, listed among the instruments that differ',
+    first === 'Use the tool’s setting (2 h)' && l5[0] === 'Last 5 min' && l5.slice(1).every((l) => l === 'Last 2 h') && Object.values(s5.own).join() === '5' && differ !== null && /5 min/.test(differ),
+    `first choice "${first}"; meter 1 at 5 min: labels ${l5.join(', ')}; stored ${JSON.stringify(s5.own)}; Settings lists "${String(differ).replace(/\s+/g, ' ')}"`);
+
+  // ---- cx11: the label's menu (a supply), on the strip and on the turned side; Escape closes it -----------------------------
+  await page.click(LEN(2));
+  await until('the menu', 3000, () => page.eval(`${LEN(2)}.parentElement.querySelector('[data-set="trend-length-menu"] select') !== null`));
+  const mFirst = await page.eval(`${LEN(2)}.parentElement.querySelector('[data-set="trend-length-menu"] select').options[0].textContent`);
+  const t0 = Date.now();
+  await choose(page, `${LEN(2)}.parentElement.querySelector('[data-set="trend-length-menu"] select')`, '30');
+  await until('the label', 3000, () => page.eval(`${LABELS}[2] === 'Last 30 min'`));
+  const ms = Date.now() - t0 - 250;
+  const still = await page.eval(`${LEN(2)}.getAttribute('aria-expanded')`);
+  await page.key('Escape', 'Escape', 27);
+  await sleep(200);
+  const closed = await page.eval(`${LEN(2)}.getAttribute('aria-expanded')`);
+  await page.click(`${card(2)}.querySelector('[data-act="trend-flip"]')`);
+  await sleep(700);
+  const side = await page.eval(`(() => { const b = ${card(2)}.querySelector('[data-trend-panel][data-side] [data-act="trend-length"]'); return b ? b.textContent.trim() : null; })()`);
+  await page.click(`${card(2)}.querySelector('[data-trend-panel][data-side] [data-act="trend-length"]')`);
+  await sleep(300);
+  const sideMenu = await page.eval(`(() => { const s = ${card(2)}.querySelector('[data-trend-panel][data-side] [data-set="trend-length-menu"] select'); if (!s) return null; const r = s.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { value: s.value, onTop: e === s || s.contains(e) }; })()`);
+  await shot('c7c-menu-side');
+  await page.key('Escape', 'Escape', 27);
+  await page.click(`${card(2)}.querySelector('[data-act="trend-flip"]')`);
+  await sleep(600);
+  const l30 = await page.eval(LABELS);
+  check('cx11 a trend\'s label opens a menu with the same choices for that instrument; the label follows at once; Escape closes it',
+    mFirst === 'Use the tool’s setting (2 h)' && l30[2] === 'Last 30 min' && l30[3] === 'Last 2 h' && ms < 1000 && still === 'true' && closed === 'false' && side === 'Last 30 min' && sideMenu !== null && sideMenu.value === '30' && sideMenu.onTop,
+    `first choice "${mFirst}"; supply 1 at 30 min in ${ms} ms: labels ${l30.join(', ')}; menu open after the choice ${still}, after Escape ${closed}; the turned side's label "${side}", its menu shows ${sideMenu === null ? 'nothing' : `${sideMenu.value}, on top ${sideMenu.onTop}`}`);
+
+  // ---- cx12: an hour drawn: a ring filled through the core, the spike of one reading shows, Detailed's figures --------------
+  await page.click(LEN(0));
+  await until('the menu', 3000, () => page.eval(`${LEN(0)}.parentElement.querySelector('[data-set="trend-length-menu"] select') !== null`));
+  await choose(page, `${LEN(0)}.parentElement.querySelector('[data-set="trend-length-menu"] select')`, '60');
+  await page.key('Escape', 'Escape', 27);
+  const key = await page.eval(KEY(0));
+  const filled = await page.eval(FILL(60, key, 25 * 60000));
+  await sleep(1500);
+  const lHour = await page.eval(`${LABELS}[0]`);
+  const axHour = await page.eval(AXIS(0));
+  const shape = await page.eval(SHAPE(STRIP(0)));
+  const ring = await page.eval(`(() => { const r = window.__benchTrend.rings(${JSON.stringify(key)})[0]; return { size: r.size, cap: r.capacity, bytes: r.bytes }; })()`);
+  const times = await page.eval(DRAW_TIMES(3000));
+  const want = (60 - 25) / 60;
+  const at = shape === null ? [] : shape.cols.map((c) => c / shape.w);
+  const spikeSeen = at.some((f) => Math.abs(f - want) < 0.02);
+  await shot('c7c-hour-light');
+  if (shots) {
+    await page.click(`${THEME_GROUP}.querySelectorAll('button')[1]`);
+    await sleep(2600);
+    await shot('c7c-hour-dark');
+    await page.click(`${THEME_GROUP}.querySelectorAll('button')[0]`);
+    await sleep(300);
+  }
+  // Detailed: the same hour's figures, from the switcher (no reload, the core keeps what it holds).
+  await page.click(`${SWITCHER}.querySelector('[data-cards="sizes"]')`);
+  await until('the size switch', 3000, () => page.eval(`${SIZES} !== null`));
+  await size(page, 'detailed');
+  await sleep(1200);
+  const figs = await page.eval(FIGS(0));
+  const hi = await page.eval(`(${card(0)}.querySelector('[data-trend-panel][data-variant="detail"] [data-tl="hiA"]') || {}).textContent ?? null`);
+  await shot('c7c-hour-detailed');
+  // Back to a minute: the ring gives its room back at once.
+  await page.click(LEN(0));
+  await until('the menu', 3000, () => page.eval(`${LEN(0)}.parentElement.querySelector('[data-set="trend-length-menu"] select') !== null`));
+  await choose(page, `${LEN(0)}.parentElement.querySelector('[data-set="trend-length-menu"] select')`, '1');
+  await page.key('Escape', 'Escape', 27);
+  await sleep(500);
+  const small = await page.eval(`(() => { const r = window.__benchTrend.rings(${JSON.stringify(key)})[0]; return { size: r.size, cap: r.capacity, bytes: r.bytes }; })()`);
+  check('cx12 an hour of a meter at 5 readings a second is drawn as min–max per pixel column (a one-reading spike 25 min ago shows), Detailed\'s figures cover it, and a minute gives the room back',
+    filled !== null && filled.n >= 17900 && lHour === 'Last hour' && axHour === '−60 min' && shape !== null && spikeSeen && shape.cols.length < shape.w * 0.1 && shape.left > 20
+      && figs !== null && figs.max0 === hi && /^(4\.9\d|5\.0\d) \/s$/.test(figs.rate) && ring.size > 17900 && small.cap <= 1024 && small.bytes < ring.bytes / 16 && times.n > 0 && times.max < 8,
+    `${filled === null ? 'no core' : `${filled.n} readings filled`}; label "${lHour}", axis "${axHour}"; the line in the top quarter at ${shape === null ? '–' : `${shape.cols.length} of ${shape.w} columns (spike expected at ${(want * 100).toFixed(1)} %, seen ${spikeSeen})`}, ${shape?.left ?? 0} pixels in the left tenth; ring ${ring.size} readings in ${ring.cap} (${(ring.bytes / 1024).toFixed(0)} KiB); a plot's draw ${times.median.toFixed(2)} ms median, ${times.max.toFixed(2)} ms at most over ${times.n} draws; Detailed: max ${figs?.max0} (the strip's ${hi}), mean ${figs?.mean0}, rate ${figs?.rate}; at a minute again ${small.size} readings in ${small.cap} (${(small.bytes / 1024).toFixed(1)} KiB)`);
+
+  // Back to the tool's minute for what follows.
+  await page.eval(`(() => { const s = JSON.parse(localStorage.getItem('bench.settings')); s.tool.trend = 1; for (const v of Object.values(s.levels || {})) delete v.trend; localStorage.setItem('bench.settings', JSON.stringify(s)); return 1; })()`);
 }
 
 export async function c7Checks(page, { check, boot, shots }) {
@@ -203,12 +371,19 @@ export async function c7Checks(page, { check, boot, shots }) {
   check('cx7 a reading costs no React commit: over 3 s of logging Detailed commits no more than As now, and far fewer than its readings', det.draws > 0 && det.reads >= 6 && det.commits <= asNow.commits + 3 && det.commits * 2 <= det.reads,
     `Detailed: ${det.commits} commits, ${det.draws} trend draws, ${det.reads} readings of meter 1; As now: ${asNow.commits} commits, ${asNow.reads} readings`);
 
+  await lengthChecks(page, { check, boot, shot, shots });
+
   // ---- cx8: without ?cards the page is as it was -------------------------------------------------------------------------------
   await open(page, boot, '');
   const plain = await page.eval(STATE);
+  await page.click(TAB('settings'));
+  await sleep(300);
+  const noLength = await page.eval(`document.querySelector('[data-set="trend-tool"]') === null && document.querySelector('[data-own="trend"]') === null`);
+  await page.click(TAB('instruments'));
+  await sleep(300);
   const look = await page.eval(`${PANELS}.map((p) => p.querySelector('[data-act="card-more"]') !== null && p.querySelector('[data-act="flip"]') !== null).every(Boolean)`);
-  check('cx8 without ?cards the page is as it was', !plain.switcher && plain.fold === 0 && plain.flip === 0 && plain.panels === 0 && plain.sized === 0 && !plain.sizes && look,
-    `no switcher, ${plain.fold} fold rows, ${plain.flip} flip buttons, ${plain.panels} trend panels, ${plain.sized} sized cards, no size switch; every card has Details and ⋯`);
+  check('cx8 without ?cards the page is as it was', !plain.switcher && plain.fold === 0 && plain.flip === 0 && plain.panels === 0 && plain.sized === 0 && !plain.sizes && look && noLength,
+    `no switcher, ${plain.fold} fold rows, ${plain.flip} flip buttons, ${plain.panels} trend panels, ${plain.sized} sized cards, no size switch; every card has Details and ⋯; no trend length in Settings (C7c): ${noLength}`);
   if (await page.eval(`${PANELS}.some((p) => p.dataset.logging !== undefined)`)) await page.click(button(SESSION, 'Stop all'));
 }
 
@@ -217,12 +392,30 @@ export async function c7Cost(page, { boot, log }) {
   await page.size(1366, 768);
   await page.send('Performance.enable', {});
   const metrics = async () => { const m = await page.send('Performance.getMetrics', {}); const o = {}; for (const x of m.metrics) o[x.name] = x.value; return o; };
+  // C7c: the tool's trend length, written to the stored settings before the page is opened again.
+  const tool = (m) => page.eval(`(() => { let s = null; try { s = JSON.parse(localStorage.getItem('bench.settings')); } catch {} if (s === null || typeof s !== 'object') return 0;
+    s.tool.trend = ${m}; localStorage.setItem('bench.settings', JSON.stringify(s)); return 1; })()`);
   const setups = {
-    none: async () => { await open(page, boot, ''); },
-    'fold open': async () => { await open(page, boot, '?cards=trends'); for (let i = 0; i < 4; i++) await page.click(`${card(i)}.querySelector('[data-act="trend-fold"]')`); },
-    flip: async () => { await open(page, boot, '?cards=trends'); for (let i = 0; i < 4; i++) await page.click(`${card(i)}.querySelector('[data-act="trend-flip"]')`); },
-    compact: async () => { await open(page, boot, '?cards=sizes'); await size(page, 'compact'); },
-    detailed: async () => { await open(page, boot, '?cards=sizes'); await size(page, 'detailed'); },
+    none: async () => { await tool(1); await open(page, boot, ''); },
+    'fold open': async () => { await tool(1); await open(page, boot, '?cards=trends'); for (let i = 0; i < 4; i++) await page.click(`${card(i)}.querySelector('[data-act="trend-fold"]')`); },
+    flip: async () => { await tool(1); await open(page, boot, '?cards=trends'); for (let i = 0; i < 4; i++) await page.click(`${card(i)}.querySelector('[data-act="trend-flip"]')`); },
+    compact: async () => { await tool(1); await open(page, boot, '?cards=sizes'); await size(page, 'compact'); },
+    detailed: async () => { await tool(1); await open(page, boot, '?cards=sizes'); await size(page, 'detailed'); },
+    // C7c: every strip open at 60 minutes, each instrument's hour filled through the core (meters 18 000 readings, a
+    // supply's four series 3 600 each), so every plot draws a full hour as min–max per column.
+    'fold open 60 min': async () => {
+      await page.eval(`(() => { localStorage.setItem('bench.settings', localStorage.getItem('bench.settings') || JSON.stringify({ v: 1 })); return 1; })()`);
+      await open(page, boot, '?cards=trends');
+      await page.click(TAB('settings'));
+      await until('the trend row', 3000, () => page.eval(`document.querySelector('[data-set="trend-tool"] select') !== null`));
+      await choose(page, `document.querySelector('[data-set="trend-tool"] select')`, '60');
+      await page.click(TAB('instruments'));
+      for (let i = 0; i < 4; i++) await page.click(`${card(i)}.querySelector('[data-act="trend-fold"]')`);
+      await logging(page);
+      await sleep(1500);
+      const f = await page.eval(FILL(60));
+      log(`filled ${f === null ? 'nothing (no core)' : f.n} readings; the core holds ${await page.eval(`(window.__benchTrend.bytes / 1048576).toFixed(2)`)} MiB`);
+    },
   };
   const out = {};
   for (let round = 1; round <= 2; round++) {
@@ -240,6 +433,7 @@ export async function c7Cost(page, { boot, log }) {
       log(`round ${round} ${name}: task ${r.task.toFixed(2)} %, script ${r.script.toFixed(2)} %, ${r.layouts.toFixed(1)} layouts/s`);
     }
   }
+  await tool(1);
   await open(page, boot, '');
   return out;
 }

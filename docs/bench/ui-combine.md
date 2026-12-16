@@ -62,6 +62,7 @@ language, so the page reads as one design. Keep Fable's harness ids and `data-*`
 | C6b | Remove on the page (card menu, inspector, roster; the dialog's forget-the-port option) and the hidden list in Settings | Done ([notes-C6b.md](notes-C6b.md)) |
 | C7a | Card experiments, part 1: the trend core, the switcher, options Fold and Flip (see "C7: the card experiments") | Done ([notes-C7a.md](notes-C7a.md)) |
 | C7b | Card experiments, part 2: option Sizes (compact, standard, detailed), Fold and Flip as one option Trends (the owner's answer), a supply's volts in a lane of their own, harness checks and the cost of each option | Done ([notes-C7b.md](notes-C7b.md)) |
+| C7c | How much a trend holds (the owner's request): 1, 5, 15, 30 or 60 minutes or a custom length up to 24 hours, the tool's in Settings and per instrument (inspector and the label's menu); compact growing rings, min–max per pixel column for long spans, Detailed's figures over the length | Done ([notes-C7c.md](notes-C7c.md)) |
 | C8 | Docs: module map, howto, plan status | |
 
 ## C7: the card experiments (the owner's ideas, 2026-12-16)
@@ -94,6 +95,9 @@ floating switcher did), for the owner to judge in Chrome. Not a fixed requiremen
 - **Owner, 2026-12-16: a supply's voltage must be plotted.** A low-resistance load can pull a CV output's voltage down,
   and that drop must show: volts and amperes each have a lane of their own, with a least span for the scale, in the
   strip and on the turned side (C7b; notes-C7b.md).
+- **Owner, 2026-12-16: how much a trend holds.** 1, 5, 15, 30 or 60 minutes or a custom length (1 minute to 24
+  hours), as a tool-wide setting (Settings' Display card) and per instrument (its inspector, and a menu on the trend's
+  label); the label says which ("Last 15 min"). Built in C7c (notes-C7c.md).
 
 ## Rules for every step
 

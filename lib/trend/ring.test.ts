@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TREND_SPAN_MS, TrendRing } from './ring';
+import { TREND_BLOCK, TREND_CAP_MIN, TREND_SPAN_MS, TrendRing } from './ring';
 
 test('C7a a ring keeps readings newest first and skips a repeated or older one', () => {
   const r = new TrendRing(8);
@@ -17,11 +17,11 @@ test('C7a a ring keeps readings newest first and skips a repeated or older one',
   assert.deepEqual([r.t(0), r.v(0), r.t(1), r.v(1)], [1100, 3, 1000, 1]);
 });
 
-test('C7a a full ring drops its oldest reading', () => {
-  const r = new TrendRing(4);
-  for (let i = 1; i <= 6; i++) r.push(i * 100, i);
-  assert.equal(r.size, 4);
-  assert.deepEqual([0, 1, 2, 3].map((k) => r.v(k)), [6, 5, 4, 3]);
+test('C7a a ring keeps the length it is given, dropping older readings as new ones come', () => {
+  const r = new TrendRing();
+  for (let i = 1; i <= 70; i++) r.push(i * 1000, i);
+  assert.equal(r.size, 61, 'a minute back from the newest: 10 s … 70 s');
+  assert.deepEqual([0, 1, 60].map((k) => r.v(k)), [70, 69, 10]);
 });
 
 test('C7a the range is of the finite values in the window, and none is NaN', () => {
@@ -68,4 +68,120 @@ test('C7b the figures of a window: readings, finite ones, min, max, mean and the
   r.stats(3000, out);
   assert.equal(out[0], 1);
   assert.ok(Number.isNaN(out[5]), 'one reading has no rate');
+});
+
+test('C7c a ring grows by doubling as readings come, up to its most, then drops the oldest', () => {
+  const r = new TrendRing(3_600_000, 1024);
+  assert.equal(r.capacity, TREND_CAP_MIN);
+  for (let i = 1; i <= 600; i++) r.push(i * 200, i);
+  assert.equal(r.size, 600, 'two minutes at 5 a second, all within the hour');
+  assert.equal(r.capacity, 1024);
+  assert.deepEqual([r.v(0), r.v(599), r.t(599)], [600, 1, 200], 'kept in order through the growth');
+  for (let i = 601; i <= 1500; i++) r.push(i * 200, i);
+  assert.equal(r.size, 1024, 'at its most the oldest go');
+  assert.deepEqual([r.v(0), r.v(1023)], [1500, 1500 - 1023]);
+  const out = new Float64Array(6);
+  r.stats(0, out);
+  assert.deepEqual([out[0], out[1], out[2], out[3]], [1024, 1024, 477, 1500], 'the block summaries follow the dropped readings');
+  assert.equal(out[4], (477 + 1500) / 2);
+});
+
+test('C7c a shorter length drops the older readings at once and gives the room back; a longer one keeps them', () => {
+  const r = new TrendRing(24 * 3_600_000);
+  for (let i = 1; i <= 18_000; i++) r.push(i * 200, Math.sin(i));
+  assert.equal(r.size, 18_000, 'an hour at 5 a second');
+  assert.equal(r.capacity, 32_768);
+  const big = r.bytes;
+  assert.ok(big > 500_000 && big < 600_000, `an hour of one series: ${big} bytes`);
+  r.setSpan(60_000);
+  assert.equal(r.size, 301, 'the last minute (its first reading at the minute\'s edge)');
+  assert.equal(r.capacity, 1024);
+  assert.equal(r.t(300), 18_000 * 200 - 60_000);
+  assert.equal(r.v(0), Math.sin(18_000));
+  r.setSpan(15 * 60_000);
+  assert.equal(r.size, 301, 'a longer length keeps what is held, and fills from now on');
+  for (let i = 18_001; i <= 18_100; i++) r.push(i * 200, 0);
+  assert.equal(r.size, 401);
+  r.setSpan(30); // under a minute is a minute
+  assert.equal(r.span, 60_000);
+  r.clear();
+  assert.equal(r.capacity, TREND_CAP_MIN);
+});
+
+/** The per-column figures by a plain pass over every reading, to compare with the blocks' answer. */
+function naiveColumns(ts: number[], vs: number[], start: number, end: number, cols: number) {
+  const w = (end - start) / cols;
+  const out: { lo: number; hi: number; first: number; last: number; brk: number }[] = [];
+  for (let c = 0; c < cols; c++) out.push({ lo: NaN, hi: NaN, first: NaN, last: NaN, brk: 0 });
+  for (let i = 0; i < ts.length; i++) {
+    if (ts[i] < start) continue;
+    let c = Math.floor((ts[i] - start) / w);
+    if (c >= cols) c = cols - 1;
+    // Boundaries as the ring's binary search draws them: a reading at a column's start belongs to that column.
+    while (c > 0 && ts[i] < start + c * w) c--;
+    while (c < cols - 1 && ts[i] >= start + (c + 1) * w) c++;
+    const o = out[c];
+    const v = vs[i];
+    const prevBreak = i > 0 && (ts[i] - ts[i - 1] > 3000 || Number.isNaN(vs[i - 1]));
+    if (Number.isNaN(v) || prevBreak) o.brk = 1;
+    if (!Number.isNaN(v)) {
+      if (Number.isNaN(o.first)) o.first = v;
+      o.last = v;
+      o.lo = Number.isNaN(o.lo) ? v : Math.min(o.lo, v);
+      o.hi = Number.isNaN(o.hi) ? v : Math.max(o.hi, v);
+    }
+  }
+  return out;
+}
+
+test('C7c the per-column min–max of a long span matches a plain pass, and a short spike shows', () => {
+  const r = new TrendRing(3_600_000);
+  const ts: number[] = [];
+  const vs: number[] = [];
+  let t = 1_700_000_000_000;
+  for (let i = 0; i < 18_000; i++) {
+    t += i === 9_000 ? 5_000 : 200; // one pause that breaks the line
+    const v = i === 4_321 ? 9 : i % 997 === 0 ? NaN : Math.sin(i / 50); // one short spike, a NaN now and then
+    ts.push(t);
+    vs.push(v);
+    r.push(t, v);
+  }
+  const cols = 300;
+  const lo = new Float64Array(cols);
+  const hi = new Float64Array(cols);
+  const first = new Float64Array(cols);
+  const last = new Float64Array(cols);
+  const brk = new Uint8Array(cols);
+  for (const [start, end] of [[t - 3_600_000, t], [t - 1_800_000, t], [t - 600_000 + 37, t + 5_000]]) {
+    const n = r.columns(start, end, cols, lo, hi, first, last, brk);
+    assert.equal(n, ts.filter((x) => x >= start).length);
+    const want = naiveColumns(ts, vs, start, end, cols);
+    for (let c = 0; c < cols; c++) {
+      const g = { lo: lo[c], hi: hi[c], first: first[c], last: last[c], brk: brk[c] };
+      assert.deepEqual(g, want[c], `column ${c} of ${start}…${end}`);
+    }
+  }
+  r.columns(t - 3_600_000, t, cols, lo, hi, first, last, brk);
+  assert.ok([...hi].some((v) => v === 9), 'the one-reading spike is a column\'s max');
+  assert.ok(brk.some((b) => b === 1));
+  assert.ok(TREND_BLOCK > 1);
+});
+
+test('C7c the figures of a long window come from the blocks and match a plain pass', () => {
+  const r = new TrendRing(3_600_000);
+  let sum = 0;
+  let n = 0;
+  for (let i = 1; i <= 18_000; i++) {
+    const v = i % 500 === 0 ? NaN : (i * 7919) % 1000;
+    r.push(i * 200, v);
+    if (i * 200 >= 1_000_013 && !Number.isNaN(v)) {
+      sum += v;
+      n++;
+    }
+  }
+  const out = new Float64Array(6);
+  r.stats(1_000_013, out);
+  assert.equal(out[1], n);
+  assert.ok(Math.abs(out[4] - sum / n) < 1e-9);
+  assert.ok(Math.abs(out[5] - 5) < 1e-9, `rate ${out[5]}`);
 });

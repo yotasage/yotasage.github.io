@@ -5,7 +5,10 @@
 // asks for a frame on its live path, and every view asked for is drawn in one animation frame, only while it is in
 // sight. Stale, paused and lost are drawn as Opus's: the line dashed and grey, without its dot. C7b: a supply's volts
 // and amperes each have a lane of their own (volts above, amperes below), so a flat line never hides the other, and
-// a panel with figures (Detailed) gets the minute's min, max, mean and rate written on the same draw.
+// a panel with figures (Detailed) gets the minute's min, max, mean and rate written on the same draw. C7c: each
+// instrument's rings hold its own length (`setSpans`, from the settings: a minute to a day), and a span with more
+// readings than the plot has pixel columns is drawn as one min–max pair per column (`TrendRing.columns`), so a short
+// drop or spike over an hour still shows.
 
 import { FixedFormat, type ReadingFormat, type Units } from '../../lib/bench/view/format';
 import { TREND_GAP_MS, TREND_SPAN_MS, TrendRing } from '../../lib/trend/ring';
@@ -15,6 +18,7 @@ import type { LiveBus } from './live';
 export class TrendCore {
   private readonly byKey = new Map<string, TrendRing[]>();
   private seen: unknown = null;
+  private spanOf: (key: string) => number = () => TREND_SPAN_MS;
 
   constructor(private readonly bus: LiveBus) {
     bus.listen(() => this.take());
@@ -33,12 +37,30 @@ export class TrendCore {
       let rings = this.byKey.get(l.key);
       if (rings === undefined || rings.length !== n) {
         rings = [];
-        for (let i = 0; i < n; i++) rings.push(new TrendRing());
+        const span = this.spanOf(l.key);
+        for (let i = 0; i < n; i++) rings.push(new TrendRing(span));
         this.byKey.set(l.key, rings);
       }
       if (ch === null) rings[0].push(l.t, typeof l.value === 'number' ? l.value : NaN);
       else for (let i = 0; i < n; i++) rings[i].push(l.t, ch[i] === null || ch[i] === '' ? NaN : Number(ch[i]));
     }
+  }
+
+  /** C7c: how long each instrument's readings are kept (ms, by key): its own length or the tool's. A shorter one
+   * drops the older readings at once and frees their memory; a longer one keeps what is held and fills on. */
+  setSpans(spanOf: (key: string) => number): void {
+    this.spanOf = spanOf;
+    for (const [key, rings] of this.byKey) {
+      const ms = spanOf(key);
+      for (const r of rings) r.setSpan(ms);
+    }
+  }
+
+  /** The memory every ring holds, in bytes (the harness and the notes' figures). */
+  get bytes(): number {
+    let b = 0;
+    for (const rings of this.byKey.values()) for (const r of rings) b += r.bytes;
+    return b;
   }
 
   /** A meter's one ring, or a supply's U1, I1, U2, I2; undefined before its first reading. */
@@ -106,6 +128,7 @@ export class TrendView {
   private colors = ['', '', ''];
   private colorsAt = 0;
   private look = '';
+  private spanMs = TREND_SPAN_MS;
   /** Detailed's figures (`data-tf` cells: min0, max0, mean0, … per series, and rate) with the text last written. */
   private figs: { el: HTMLElement; last: string }[] = [];
   private figByName = new Map<string, number>();
@@ -113,8 +136,12 @@ export class TrendView {
   constructor(private readonly core: TrendCore, private readonly key: string) {}
 
   /** After every render of the card: what it shows and whether its panel is the side in front (Flip) or open (Fold). */
-  configure(kind: 'meter' | 'supply', reading: ReadingFormat | null, units: Units, t: TFunc, active: boolean, look = ''): void {
+  configure(kind: 'meter' | 'supply', reading: ReadingFormat | null, units: Units, t: TFunc, active: boolean, look = '', spanMs = TREND_SPAN_MS): void {
     this.kind = kind;
+    if (spanMs !== this.spanMs) {
+      this.spanMs = spanMs;
+      this.dirty = true;
+    }
     if (look !== this.look) {
       // The Screen look's panel has the display's colours: read them again at the next draw.
       this.look = look;
@@ -210,7 +237,9 @@ export class TrendView {
     if (!this.active || !this.visible || this.el === null || this.t === null) return;
     const rings = this.core.rings(this.key);
     const newest = rings === undefined ? 0 : rings[0].lastT;
-    if (!this.dirty && newest === this.drawnT && this.stale === this.drawnStale && now - this.drawnAt < REDRAW_MS) return;
+    // C7c: without a new reading a long span moves less than a pixel in 250 ms: it is drawn again when it has moved one.
+    const idle = Math.max(REDRAW_MS, this.plots.length > 0 && this.plots[0].w > 6 ? this.spanMs / (this.plots[0].w - 6) : 0);
+    if (!this.dirty && newest === this.drawnT && this.stale === this.drawnStale && now - this.drawnAt < idle) return;
     this.dirty = false;
     this.drawnT = newest;
     if (this.stale !== this.drawnStale || this.drawnAt === 0) this.el.toggleAttribute('data-stale', this.stale);
@@ -222,7 +251,8 @@ export class TrendView {
       this.colorsAt = now;
     }
     const end = Math.max(now, newest);
-    const start = end - TREND_SPAN_MS;
+    const span = this.spanMs;
+    const start = end - span;
     const t = this.t;
     for (let i = 0; i < this.plots.length; i++) {
       const p = this.plots[i];
@@ -245,7 +275,7 @@ export class TrendView {
           // flat output is a flat line in the middle of its lane and a real drop (a load pulling a CV output down)
           // shows as a step; a meter's line keeps its own lowest to highest.
           const least = n === 1 ? 0 : Math.max(s === 0 ? 0.005 : 0.0005, Math.abs(range[1]) * 0.005);
-          line(ctx, ring, start, p.w, y0, y1, range[0], range[1], least, this.stale ? this.colors[2] : this.colors[s], this.stale);
+          line(ctx, ring, start, span, p.w, y0, y1, range[0], range[1], least, this.stale ? this.colors[2] : this.colors[s], this.stale);
           hi = this.label(s, range[1]);
           lo = this.label(s, range[0]);
         }
@@ -317,9 +347,30 @@ function sized(p: Plot): CanvasRenderingContext2D | null {
   return ctx;
 }
 
-/** One series of the newest minute, oldest to newest, scaled to its own [lo, hi] (widened to `least` about its middle) in the lane from `y0` (top) to `y1`
- * (bottom); a pause of more than 3 s or a NaN breaks the line; the newest reading gets a dot while it is live. */
-function line(ctx: CanvasRenderingContext2D, ring: TrendRing, start: number, w: number, y0: number, y1: number, lo: number, hi: number, least: number, color: string, stale: boolean): void {
+// Scratch for a long span's columns (one per pixel), grown as a wider plot needs.
+let colN = 0;
+let cLo = new Float64Array(0);
+let cHi = new Float64Array(0);
+let cFirst = new Float64Array(0);
+let cLast = new Float64Array(0);
+let cBrk = new Uint8Array(0);
+
+function scratch(n: number): void {
+  if (n <= colN) return;
+  colN = Math.max(n, colN * 2, 512);
+  cLo = new Float64Array(colN);
+  cHi = new Float64Array(colN);
+  cFirst = new Float64Array(colN);
+  cLast = new Float64Array(colN);
+  cBrk = new Uint8Array(colN);
+}
+
+/** One series of the window from `start` (`span` long), oldest to newest, scaled to its own [lo, hi] (widened to
+ * `least` about its middle) in the lane from `y0` (top) to `y1` (bottom); a pause of more than 3 s or a NaN breaks the
+ * line; the newest reading gets a dot while it is live. Up to two readings a pixel column it is drawn reading by
+ * reading (as C7a, C7b); with more, one min–max pair per column (C7c), joined from each column's last reading to the
+ * next one's first, so a short drop or spike over an hour still shows and the cost does not grow with the length. */
+function line(ctx: CanvasRenderingContext2D, ring: TrendRing, start: number, span: number, w: number, y0: number, y1: number, lo: number, hi: number, least: number, color: string, stale: boolean): void {
   if (hi - lo < least) {
     const c = (hi + lo) / 2;
     lo = c - least / 2;
@@ -328,7 +379,7 @@ function line(ctx: CanvasRenderingContext2D, ring: TrendRing, start: number, w: 
   const pad = (hi - lo) * 0.12 || Math.max(Math.abs(hi) * 1e-6, 1e-12);
   const a = lo - pad;
   const b = hi + pad;
-  const sx = (w - 6) / TREND_SPAN_MS;
+  const sx = (w - 6) / span;
   const sy = (y1 - y0) / (b - a);
   ctx.lineWidth = 1.6;
   ctx.lineJoin = 'round';
@@ -337,22 +388,56 @@ function line(ctx: CanvasRenderingContext2D, ring: TrendRing, start: number, w: 
   ctx.setLineDash(stale ? [3, 4] : []);
   ctx.globalAlpha = stale ? 0.55 : 1;
   ctx.beginPath();
-  let pen = false;
-  let prevT = 0;
   let lastX = NaN;
   let lastY = NaN;
-  for (let k = ring.within(start) - 1; k >= 0; k--) {
-    const t = ring.t(k);
-    const v = ring.v(k);
-    if (v !== v || (pen && t - prevT > TREND_GAP_MS)) pen = false;
-    if (v === v) {
-      lastX = (t - start) * sx + 1;
-      lastY = y1 - (v - a) * sy;
-      if (pen) ctx.lineTo(lastX, lastY);
-      else ctx.moveTo(lastX, lastY);
+  const n = ring.within(start);
+  const cols = Math.max(1, Math.round(w - 6));
+  if (n > cols * 2) {
+    scratch(cols);
+    ring.columns(start, start + span, cols, cLo, cHi, cFirst, cLast, cBrk);
+    const cw = (w - 6) / cols;
+    let pen = false;
+    for (let c = 0; c < cols; c++) {
+      const l = cLo[c];
+      if (l !== l) {
+        if (cBrk[c] !== 0) pen = false;
+        continue;
+      }
+      const x = (c + 0.5) * cw + 1;
+      const yf = y1 - (cFirst[c] - a) * sy;
+      if (pen && cBrk[c] === 0) ctx.lineTo(x, yf);
+      else ctx.moveTo(x, yf);
+      // The column's lowest and highest only where they span a pixel or more (fewer points to stroke).
+      const yl = y1 - (l - a) * sy;
+      const yh = y1 - (cHi[c] - a) * sy;
+      if (yl - yh >= 1) {
+        ctx.lineTo(x, yl);
+        ctx.lineTo(x, yh);
+      }
+      ctx.lineTo(x, y1 - (cLast[c] - a) * sy);
       pen = true;
     }
-    prevT = t;
+    const v0 = ring.v(0);
+    if (v0 === v0) {
+      lastX = (ring.t(0) - start) * sx + 1;
+      lastY = y1 - (v0 - a) * sy;
+    }
+  } else {
+    let pen = false;
+    let prevT = 0;
+    for (let k = n - 1; k >= 0; k--) {
+      const t = ring.t(k);
+      const v = ring.v(k);
+      if (v !== v || (pen && t - prevT > TREND_GAP_MS)) pen = false;
+      if (v === v) {
+        lastX = (t - start) * sx + 1;
+        lastY = y1 - (v - a) * sy;
+        if (pen) ctx.lineTo(lastX, lastY);
+        else ctx.moveTo(lastX, lastY);
+        pen = true;
+      }
+      prevT = t;
+    }
   }
   ctx.stroke();
   if (!stale && lastX === lastX) {

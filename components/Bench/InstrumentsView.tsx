@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { HMC8012_USB, realRefusal } from '../../lib/bench/scpi/policy';
-import { type BenchSettings, setBacks, setPageView, showsBack } from '../../lib/bench/view/settings';
+import { type BenchSettings, setBacks, setPageView, showsBack, trendMinutes } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import { type BusyView, errorText, type InstrumentView, type Snapshot } from '../../lib/bench/worker/protocol';
 import { useI18n } from '../../lib/ui/i18n';
@@ -96,6 +96,20 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
   useEffect(() => {
     trendCore(bus);
   }, [bus]);
+  // C7c: each instrument's rings hold its trend's length (its own, else the tool's), changed at once when chosen.
+  useEffect(() => {
+    trendCore(bus).setSpans((key) => trendMinutes(settings, key) * 60_000);
+  }, [bus, settings]);
+  // C7c: the browser harness fills an hour of a simulated instrument's trend through the core (check-c7.mjs, cx12);
+  // only on the simulated bench (`#sim…`), never with a real instrument on the page.
+  useEffect(() => {
+    if (!simulated || !window.location.hash.startsWith('#sim')) return undefined;
+    const w = window as unknown as { __benchTrend?: unknown };
+    w.__benchTrend = trendCore(bus);
+    return () => {
+      delete w.__benchTrend;
+    };
+  }, [bus, simulated]);
   // The inspector is fixed to the window (see BenchCard.module.css): the stage says where its own edges are.
   const stage = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
