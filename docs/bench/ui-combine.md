@@ -55,7 +55,7 @@ language, so the page reads as one design. Keep Fable's harness ids and `data-*`
 | --- | --- | --- |
 | C1 | The frame: rail (views, roster, theme and language, 60 px fold), top bar without views, Opus's search button | Done ([notes-C1.md](notes-C1.md)) |
 | C2 | Run bar (Gemini's, with "n of m connected") and the warnings (chip, tab badge, new rows) | Done ([notes-C2.md](notes-C2.md)) |
-| C3 | Files view (Gemini's) | |
+| C3 | Files view (Gemini's) | Done ([notes-C3.md](notes-C3.md)) |
 | C4 | Clocks view (Opus's) | |
 | C5 | HMC8042 Standard look as rows; harness u1 at 42 px; OG image; harness README tables | |
 | C6 | Remove an instrument (card menu, inspector, roster), after the owner's answer on `SerialPort.forget()` | |

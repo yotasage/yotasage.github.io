@@ -31,7 +31,7 @@ Part of the module map ([modules.md](modules.md)); it says what the UI redesign 
 
 | File | What it does |
 | --- | --- |
-| `components/Bench/FilesList.tsx` | The Files view: the log files (the folder's line at their head; this session's and the recovered ones as two groups of one list that scrolls inside its panel), `CombineFiles` as a panel beside it, and "Files on a meter" with a button per HMC8012 (`meter-files`) to its inspector. |
+| `components/Bench/FilesList.tsx` | The Files view, arranged as Gemini's (C3): under the view's bar the copy to a folder (`FolderBar`) as a card across the top; under it at the left "Log files" with their count, this session's and the recovered ones as two groups of one list (`#bench-files`, the only `h3` heads the recovered group, with its explanation as text) that scrolls inside its panel, each line led by its kind as a tag that is also the line's first words (a data file's model, then its serial); at the right `CombineFiles`, "Analyse logs" (the INL & DNL analyser and the plotter as two tiles; they left the view's bar) and "Files on a meter", a row per HMC8012 with its state's mark, name and `meter-files` (Browse files) to its inspector. |
 | `components/Bench/Clocks.tsx` | The Clocks view: a row per instrument with its offset in words and as a mark on one axis round this computer's clock (`axisScale`), Check clocks and Set clocks in the view's bar. `ClockLine` is unchanged. |
 | `components/Bench/DiagnosticsDialog.tsx` | The Diagnostics view (a `div[role="region"]`, no dialog): the instruments as a column, the windowed table filling the rest, an opened entry under it, Acknowledge and Copy debug in the view's bar. |
 | `components/Bench/SettingsPanel.tsx` | The Settings view: cards for Display, Logging, Connection and pins, Instruments that differ, About this tool (`NoteText`, Copy debug, the guide). |
@@ -44,7 +44,7 @@ Part of the module map ([modules.md](modules.md)); it says what the UI redesign 
 | `styles/BenchRail.module.css` | The rail (C1): 200 px, 60 px folded (a container query on the rail's own width, so the folded look is written once), the tabs, the roster's marks, the foot; on a phone the views' bar at the bottom. |
 | `styles/Bench.module.css` | The shared controls (buttons, fields, the in-place question, waits, marks), the warnings block, pins and items, the files list, the settings cards, a phone's log strip. |
 | `styles/BenchCard.module.css` | The stage, the cards' grid, a card, the Standard look, the first visit, the ports' lines, the inspector. |
-| `styles/BenchViews.module.css` | The Files and Clocks views. |
+| `styles/BenchViews.module.css` | The Files view (C3: the folder's card, the list's panel and group heads, the kind tags, the tool tiles, the meters' rows) and the Clocks view. |
 | `styles/BenchLooks.module.css` | The Screen look (one 5 : 3 shape on a card, every size in the card's width) and the bar's switches. |
 | `styles/BenchDeck.module.css`, `BenchDiag.module.css`, `BenchTools.module.css` | As before, on the new tokens: the bench view (a front's line in the cards' language), the Diagnostics view and the page's dialogs, the inspector's small parts. |
 
