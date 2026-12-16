@@ -40,6 +40,8 @@ function faultText(code: string, fatal: boolean): string {
   switch (code) {
     case 'timeout':
       return `No answer in time.${then}`;
+    case 'late':
+      return `The page was held up (a paused tab or a busy computer): nothing was read meanwhile, and those readings are written with the value before.${then}`;
     case 'notAnswering':
       return `It stopped answering, also to the question for its error queue.${then}`;
     case 'writeTimeout':
@@ -61,7 +63,8 @@ function common(t: number, kind: 'errors' | 'fault' | 'gap', e: { errors?: reado
     // D61: a timeout soon after the meter's own logging started or stopped is a missed answer like any other, the fact
     // noted ("It came 1.2 s after the meter's own logging started.").
     const note = e.note !== undefined && e.note !== '' ? ` It ${e.note}.` : '';
-    return [{ t, kind: code === 'timeout' && !e.fatal ? 'missed' : 'fault', message: faultText(code, e.fatal === true) + note, raw: e.message ?? '', command: e.command ?? null }];
+    // R3: a held-up page (`late`, seen by a meter's polling) is missed answers too.
+    return [{ t, kind: (code === 'timeout' || code === 'late') && !e.fatal ? 'missed' : 'fault', message: faultText(code, e.fatal === true) + note, raw: e.message ?? '', command: e.command ?? null }];
   }
   switch (e.reason) {
     case 'panel':

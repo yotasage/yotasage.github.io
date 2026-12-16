@@ -16,7 +16,9 @@ node scripts/harness/bench/compare/selftest.mjs
 Options (defaults): `--min-minutes 10`, `--level-mv 0.1`, `--equal-pp 1.5`, `--gap 1` (s), `--step-mv` (auto),
 `--window 30` (s), `--max-ppm 10000`, `--pair-mv 2`, `--repeat-mv 1`, `--drift-mv 0.3`, `--list 20` (rows listed of
 each kind; 0 lists none), `--levels` (judge as a few long levels; by itself below 10 steps), `--ppm` (the meter log's
-clock rate against the PC on the levels path; by default fitted from 2 live edges up, else 2 360).
+clock rate against the PC on the levels path; by default fitted from 2 live edges up, else 2 360), `--trim-ms 500` and
+`--min-rows 5` (a step's flat part: left out after and before its edges, and the rows it needs; R3's 1 s steps of
+5 rows: `--trim-ms 250 --min-rows 2`).
 
 Exit code 0 for `PASS` and `PASS-OFFSET`, 1 for `FAIL`, 2 for a wrong call or a file that is no HMC8012 log, 3 for
 `NO-STEPS` (fewer than 2 levels both files share: the levels, and so the clocks, cannot be judged).
@@ -34,12 +36,17 @@ range) is a row without a value.
    (at least 5 mV; `--step-mv` sets it), joined with the changes beside it above a quarter of that (a DAC step inside a
    conversion gives a reading in between); its time is when the value passed half way. A **gap** is two rows further
    apart than `--gap` and 5 row periods; no edge or step crosses one. A step's **level** is the median of its flat part
-   (half a second left out after and before its edges, at least 5 rows), consecutive equal values taken once, so a
-   doubled row (judged by the rows) does not move it.
+   (`--trim-ms`, half a second, left out after and before its edges, at least `--min-rows`, 5, rows), consecutive
+   equal values taken once, so a doubled row (judged by the rows) does not move it. Once the clocks are found (2), a
+   step's level in both files comes from the same conversions (R3): each of the meter log's rows in its flat part with
+   the bench row nearest its time on the clock line, within half a row period; on 1 s steps of 2 or 3 rows each file's
+   own flat part would take other rows at the ends and move a median by more than the bar.
 2. **The clocks, from the edges.** The meter's own log stamps its rows on an exact 200 ms grid while it converts every
    200.47 ms or so, so its stamps run about 2 360 ppm slow against the PC (R1: 5.6 s over 40 minutes). The line
    bench − meter = a + b·(t − t₀) is found by votes: every pair of edges of like sign and size within `--window` votes,
-   for each rate on a 50 ppm grid up to `--max-ppm`, for an offset in 200 ms bins. The fullest places are matched
+   for each rate on a 50 ppm grid up to `--max-ppm`, for an offset at the meter log's start in 200 ms bins (R3: the window
+   holds at the start; over 21.7 h the stamps had moved 91 s by the log's middle, and a window taken there let a pass
+   of the 64 s sawtooth win). The fullest places are matched
    (edges within 400 ms), fitted and matched again; a staircase repeats, so an offset one step off matches most edges
    too, and the place where the most steps differ by one amount (within 1 mV) wins. Reported: the offset at the meter
    log's start and end, the drift in ppm, the edges' times against the line, and the next best place's count.
@@ -122,7 +129,8 @@ drift are not judged on codes visited once.
 `selftest.mjs` makes files where what differs is known and asserts the report finds exactly that. A DAC staircase of
 16 codes of about 97 mV with their own DNL, 10 s a step, read by a meter converting every 200.47 ms whose own log
 stamps 200 ms a row (2 350 ppm) and holds the same conversions as the bench's file, the bench's stamps 20 to 120 ms
-late on a PC clock 2.7 s ahead: a clean pair (PASS, clock and drift found), every 25th row doubled (rows FAIL by count
+late on a PC clock 2.7 s ahead: a clean pair (PASS, clock and drift found), R3's shape (1 s steps through 64 codes for
+1.7 h, the log's middle out of a 5 s window: PASS, the right pass of the sawtooth found), every 25th row doubled (rows FAIL by count
 and equal share, levels PASS), every 25th row missing (rows FAIL), one step 0.5 mV off (levels FAIL naming that step),
 the meter's log 39 mV high (PASS-OFFSET), the PC 5 s behind across midnight (PASS), a 4 minute gap in the bench file
 (left out for a pause, a lost link or a stop: PASS; with a HOLD gap, a missed answer or busy, another meter's pause, a

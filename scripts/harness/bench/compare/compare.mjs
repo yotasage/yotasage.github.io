@@ -451,11 +451,12 @@ const USAGE = `usage: node compare.mjs <bench file> <meter's own log file> --eve
        node compare.mjs --pair <bench file of meter A> <bench file of meter B> [options]
 options (defaults in brackets): --min-minutes [10] --level-mv [0.1] --equal-pp [1.5] --gap <s> [1] --step-mv [auto]
   --window <s> [30] --max-ppm [10000] --pair-mv [2] --repeat-mv [1] --drift-mv [0.3] --list [20]
+  --trim-ms [500] --min-rows [5] (a step's flat part: left out after and before its edges, rows it needs; R3's 1 s steps: 250 and 2)
   --levels (judge as a few long levels; by default when fewer than 10 steps are shared)
   --ppm <meter log's clock rate against the PC> [fitted from 2 live edges up, else 2360]`;
 
 /** Each option: its name on the command line, the bar's key, and the factor from the command line's unit. */
-const OPTIONS = { 'min-minutes': ['minMinutes', 1], 'level-mv': ['levelV', 1e-3], 'equal-pp': ['equalPp', 1], gap: ['gapMs', 1000], 'step-mv': ['stepV', 1e-3], window: ['windowMs', 1000], 'max-ppm': ['maxPpm', 1], 'pair-mv': ['pairV', 1e-3], 'repeat-mv': ['repeatV', 1e-3], 'drift-mv': ['driftV', 1e-3], list: ['list', 1] };
+const OPTIONS = { 'min-minutes': ['minMinutes', 1], 'level-mv': ['levelV', 1e-3], 'equal-pp': ['equalPp', 1], gap: ['gapMs', 1000], 'step-mv': ['stepV', 1e-3], window: ['windowMs', 1000], 'max-ppm': ['maxPpm', 1], 'pair-mv': ['pairV', 1e-3], 'repeat-mv': ['repeatV', 1e-3], 'drift-mv': ['driftV', 1e-3], list: ['list', 1], 'trim-ms': ['trimMs', 1], 'min-rows': ['minRows', 1] };
 
 /** Exit codes: 0 PASS or PASS-OFFSET, 1 FAIL, 2 a wrong call or a file that is no HMC8012 log, 3 NO-STEPS. */
 export const exitCode = (verdict) => (verdict === 'PASS' || verdict === 'PASS-OFFSET' ? 0 : verdict === 'NO-STEPS' ? 3 : 1);

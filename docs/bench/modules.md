@@ -42,7 +42,7 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
 - `interface Clock { now(): number; timer(delayMs: number, fn: () => void): () => void }` (`timer` returns a cancel).
 - `realClock(): Clock`: `performance.timeOrigin + performance.now()` and `setTimeout`. The worker passes this.
 - `class FakeClock implements Clock`: `new FakeClock(start = 0)`, `advance(ms): Promise<void>`, `advanceTo(t)`,
-  `run<T>(promise, stepMs = 10, maxMs = 60000): Promise<T>` (advances until the promise settles), `live` (timers not fired or cancelled; tests assert 0 at the end).
+  `run<T>(promise, stepMs = 10, maxMs = 60000): Promise<T>` (advances until the promise settles), `stall(ms)` (R3: a held-up event loop, the timers due meanwhile fire late at its end), `live` (timers not fired or cancelled; tests assert 0 at the end).
 - `settle(): Promise<void>` (one turn of the event loop), `prng(seed): () => number` (mulberry32).
 
 ### `transport/transport.ts`
@@ -138,7 +138,7 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
 - X1: `DISPLAY_MS` (95.24: `FETC?` shows the latest conversion as of the display's last tick), `SHOW_LAG_MS` (105, the
   longest time from a conversion to `FETC?` showing it at SLOW and MED), `showLagMs(rate)` (FAST 10), `LOG_STATE_MS`
   (2000), `BUSY_WINDOW_MS` (5000: a missed answer this soon after the meter's own logging started or stopped has it
-  noted, D61); their reasons are in the code and notes-X1.md. The HOLD detector (`FROZEN_MS` and the rest) was taken
+  noted, D61), `HELD_UP_MS` (1000, R3: a reply this late after its poll, or a poll timer this late, is a held-up page, noted once as a `late` fault); their reasons are in the code and notes-X1.md. The HOLD detector (`FROZEN_MS` and the rest) was taken
   out in X6 (D60).
 - `interface MeterState { func; conf; range: number | null; autoRange: boolean | null; rate; nullOn: boolean | null; nullValue: number | null; trigMode; logging: boolean | null; held: boolean; errors: string[]; settingsKey; t }`
   (`settingsKey` = `func|range|rate`; `autoRange`, `nullOn`, `nullValue` are known for DC V only; `logging` is the
@@ -151,8 +151,8 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
   `readState(): Promise<MeterState>`, `start(): Promise<MeterState>` (state, then polling),
   `pause(): Promise<void>` (D41: stop polling, `SYST:LOC`, gap), `resume(): Promise<MeterState>`,
   `stop(): Promise<void>` (stop polling, `SYST:LOC`), `setPollHz(hz | undefined)`, `state`, `polling`,
-  `stats { polls, kept, changed, timeouts, relocks, faults, carried, periodMs, pollHz }` (`timeouts`: held rows;
-  `carried`: conversions a missed answer hid, kept with the value before (X6); `periodMs`: the learnt period).
+  `stats { polls, kept, changed, timeouts, relocks, faults, carried, heldUp, periodMs, pollHz }` (`timeouts`: held rows;
+  `carried`: conversions a missed answer or a held-up page hid, kept with the value before (X6, R3); `heldUp`: hold-ups noted (R3); `periodMs`: the learnt period).
 - The tracker (X1): a change bounds its conversion between the previous poll's send less the lag and the reply's
   arrival; a held value counts once a poll was sent the lag after the latest time the next conversion can have come;
   the bounds widen by the period's uncertainty (0.5 % at SLOW and MED, 1.5 % at FAST) until the period is learnt from
@@ -160,7 +160,9 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
   once, however long it stands still (D60, X6). A missed answer keeps the tracker: the next reply counts the
   conversions since the last by their bounds, the hidden ones with the value before (`carried`, review 3 finding 4).
   A `FETC?` timeout is followed by `DATA:LOG:STAT?`; it is a missed answer like any other, with a change of the
-  meter's own logging within `BUSY_WINDOW_MS` noted (D61).
+  meter's own logging within `BUSY_WINDOW_MS` noted (D61). A held-up page (R3) is the same, noted once as a
+  `fault` with `code: 'late'` (not fatal, not counted towards the three), and a reply later than its timeout (it
+  waited through the hold-up) is stamped at its conversion, not on arrival, and teaches nothing about the lag.
 - After a fatal fault (three timeouts in a row, or the link gone) polling has stopped; the owner makes a new
   connection and a new driver. A state event with a new `settingsKey` means a new file (D40).
 
