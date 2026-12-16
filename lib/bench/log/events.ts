@@ -35,6 +35,9 @@ export const KINDS = [
   'start', 'stop', 'connect', 'disconnect', 'state', 'settings', 'set', 'master', 'armed', 'mode', 'trip', 'selection',
   'outputs-off', 'output-live', 'gap', 'resume', 'panel-pause', 'panel-resume', 'power-cycle', 'file', 'file-closed',
   'error', 'fault', 'compound', 'probe', 'note', 'present', 'auto-start', 'console', 'nickname', 'stream-stop',
+  // M1: a log's plan set (`rate=…; format=…; applies=now|next start`), a stop time set or taken away
+  // (`at=<local ISO>` or `at=none`), and a run or instrument stopped at its time (`at=…; stopped=<keys>`).
+  'plan', 'stop-after', 'scheduled-stop',
 ] as const;
 export type EventKind = (typeof KINDS)[number];
 

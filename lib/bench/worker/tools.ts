@@ -1,15 +1,19 @@
 // The commands of B1b and B2 (K1 on), each in a file of its own, reached from `BenchCore.run` by one line
 // (`default: return this.tools.run(cmd)`), so core.ts stays inside its budget. `ToolHost` is what they need of the
 // core: the scan's host, the port scan itself, the remembered list, two of the core's own steps and (K2) the store
-// and the files found on load.
+// and the files found on load, (M1) the core's Stop. M1 also reaches `log` (`plan`), the views and new logs through
+// one line each in core.ts.
 
 import type { Command, ConsoleReply } from './protocol';
 import { consoleQuery } from './console';
 import { FolderCopy } from './folder';
 import { cleanNickname, nicknameRefusal, Nicknames } from './names';
+import { LogPlans } from './plans';
+import type { InstrumentView } from './protocol';
 import type { PortScan, ScanHost } from './scan';
 import type { Remembered } from './state';
 import type { BenchStore, RecoveredFile } from '../log/store';
+import { StopTimes } from './stopAfter';
 import { streamStop } from './stream';
 
 export interface ToolHost extends ScanHost {
@@ -22,6 +26,8 @@ export interface ToolHost extends ScanHost {
   /** K2: the session's store (null before boot) and the files of earlier sessions (the core's own list). */
   store(): BenchStore | null;
   recovered(): RecoveredFile[];
+  /** M1: Stop, as the page's (`log { on: false, keys }`): the instruments named, or all. */
+  stop(keys?: string[]): void;
 }
 
 export interface ToolExtra {
@@ -34,14 +40,36 @@ export class BenchTools {
   readonly names = new Nicknames();
   /** K2 (D68): the live copy to a folder. */
   readonly folder: FolderCopy;
+  /** M1 (D70, D71): each instrument's log plan. */
+  readonly plans: LogPlans;
+  /** M1 (D69): "Stop after" of the run and of each instrument. */
+  readonly stops: StopTimes;
 
   constructor(private readonly host: ToolHost) {
     this.folder = new FolderCopy(host);
+    this.plans = new LogPlans(host);
+    this.stops = new StopTimes(host);
   }
 
   /** At shutdown, after the files are closed and before the store is: what the folder copy still has to write. */
   end(): Promise<void> {
+    this.stops.end();
     return this.folder.end();
+  }
+
+  /** M1: before the core starts or stops logs for `log`: the plans it carries, and the stop times of logs that
+   * ended (so none carries over into a new run). */
+  log(plan: unknown): void {
+    this.plans.set(plan);
+    this.stops.prune();
+  }
+
+  /** M1: the snapshot's instrument views get their plans, sizes an hour and stop times; returns the run's. */
+  views(list: InstrumentView[]): number | null {
+    this.plans.views(list);
+    const at = this.stops.at();
+    for (const v of list) v.stopAt = this.stops.of(v.key);
+    return at;
   }
 
   /** A command the core does not handle itself. */
@@ -60,6 +88,9 @@ export class BenchTools {
         return NONE;
       case 'folderSave':
         await this.folder.save(cmd.session, cmd.id);
+        return NONE;
+      case 'stopAfter':
+        this.stops.set(cmd.keys, cmd.at === undefined ? null : cmd.at);
         return NONE;
       default:
         throw new Error(`Unknown command "${(cmd as { type: string }).type}".`);

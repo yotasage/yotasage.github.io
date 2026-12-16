@@ -122,7 +122,7 @@ export class BenchCore {
       end: (b) => this.end(b),
     };
     this.scan = new PortScan(host);
-    this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered });
+    this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered, stop: (keys) => this.setLogging(false, keys) });
     if (cfg.ports !== null) this.scan.add(cfg.ports, false);
   }
 
@@ -194,6 +194,7 @@ export class BenchCore {
         return EMPTY;
       }
       case 'log':
+        this.tools.log(cmd.plan);
         this.setLogging(cmd.on, cmd.keys);
         return EMPTY;
       case 'panel':
@@ -395,7 +396,7 @@ export class BenchCore {
     // A driver notices its closed link only at its next poll, perhaps after the instrument is bound again: a fault
     // of an earlier life (`i.session` is another) is written down and closes nothing.
     if (id.driver === 'hmc8012') {
-      if (i.log === null) i.log = new MeterLog(store, events, identity);
+      if (i.log === null) i.log = new MeterLog(store, events, identity, this.tools.plans.options(i.key));
       const log = i.log as MeterLog;
       i.meterDrv = new Hmc8012(bound.session, {
         clock: this.clock,
@@ -425,7 +426,7 @@ export class BenchCore {
         },
       });
     } else if (id.driver === 'hmc8042') {
-      if (i.log === null) i.log = new SupplyLog(store, events, identity);
+      if (i.log === null) i.log = new SupplyLog(store, events, identity, this.tools.plans.options(i.key));
       const log = i.log as SupplyLog;
       i.supplyDrv = new Hmc8042(bound.session, {
         clock: this.clock,
@@ -776,11 +777,12 @@ export class BenchCore {
     }
     for (const r of this.remembered.values()) if (!this.insts.has(r.key)) instruments.push(absentView(r, this.tools.names.get(r.key)));
     const files = fileViews(store !== null && this.boot !== 'ended' ? store.list() : [], this.recovered);
+    const stopAt = this.tools.views(instruments);
     const problems = store === null ? this.problems.slice() : store.errors.slice(-10).concat(this.problems);
     return {
       version: PROTOCOL, seq: ++this.seq, t: this.wall(now), boot: this.boot, session: store === null ? null : store.session, serial: this.cfg.ports !== null,
       simulated: this.simSrc !== null, armed: this.scan.armed, logging, logSince: this.logSince, runAll: this.runAll, busy: this.busy.map((b) => ({ ...b })), ports, instruments, files,
-      live: this.liveViews(), folder: this.tools.folder.view(), problems,
+      live: this.liveViews(), folder: this.tools.folder.view(), stopAt, problems,
     };
   }
 }

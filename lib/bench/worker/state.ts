@@ -7,6 +7,7 @@ import { adcPeriodMs, type Hmc8012, type MeterState } from '../drivers/hmc8012';
 import type { Hmc8042, SupplyState } from '../drivers/hmc8042';
 import type { Instrument } from '../drivers/identify';
 import { bytesPerHour, METER_ROW_BYTES, SUPPLY_ROW_BYTES } from '../log/hmcFormat';
+import { DEFAULT_PLAN } from '../log/plan';
 import type { MeterLog, SupplyLog } from '../log/instrumentLog';
 import { recoveredBlob, removeRecovered, type BenchStore, type RecoveredFile, type StoredFile } from '../log/store';
 import type { ScpiSession } from '../scpi/session';
@@ -186,7 +187,7 @@ export function instrumentView(i: Inst, wallNow: number, diag: DiagSummary, nick
     key: i.key, model: id.model, serial: id.serial, firmware: id.firmware, driver: id.driver, simulated: i.simulated, status: i.status, message: i.message,
     reason: i.reason, raw: i.raw, diag,
     port: i.port, usb: i.usb, logging: i.logging, loggable: loggable(i), file: i.file === null ? null : i.file.name, since: i.since, lastSeen: i.lastSeen, losses: i.losses,
-    meter: i.meter, supply: i.supply, estimateBytesPerHour: estimate(i), nickname,
+    meter: i.meter, supply: i.supply, estimateBytesPerHour: estimate(i), nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null,
   };
 }
 
@@ -194,7 +195,7 @@ export function absentView(r: Remembered, nickname = ''): InstrumentView {
   return {
     key: r.key, model: r.model, serial: r.serial, firmware: r.firmware, driver: r.driver, simulated: false, status: 'absent', message: '', reason: null, raw: '',
     diag: { total: 0, warnings: 0, unseen: 0, last: 0, acked: 0 }, port: null, usb: r.usb,
-    logging: false, loggable: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, meter: null, supply: null, estimateBytesPerHour: 0, nickname,
+    logging: false, loggable: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, meter: null, supply: null, estimateBytesPerHour: 0, nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null,
   };
 }
 

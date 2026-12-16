@@ -2,6 +2,7 @@
 // too (the tests put it straight on a core); spawn.ts makes the real worker.
 
 import { PROTOCOL, type Command, type ConsoleReply, type DebugReport, type DiagnosticsReply, type LiveView, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
+import type { LogPlan } from '../log/plan';
 
 type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply };
 
@@ -102,8 +103,10 @@ export class BenchClient {
   disconnect(key?: string): Promise<void> {
     return this.send({ type: 'disconnect', req: 0, key });
   }
-  startLog(keys?: string[]): Promise<void> {
-    return this.send({ type: 'log', req: 0, on: true, keys });
+  /** M1 (D70, D71): `plan` per instrument key, the rate and format of its log from this start (a log that runs
+   * takes it at its next start). */
+  startLog(keys?: string[], plan?: Record<string, LogPlan>): Promise<void> {
+    return this.send({ type: 'log', req: 0, on: true, keys, plan });
   }
   stopLog(keys?: string[]): Promise<void> {
     return this.send({ type: 'log', req: 0, on: false, keys });
@@ -168,6 +171,12 @@ export class BenchClient {
   /** K2 (D68): saves a finished or recovered file to the folder, whole. */
   folderSave(session: string, id: string): Promise<void> {
     return this.send({ type: 'folderSave', req: 0, session, id });
+  }
+  /** M1 (D69): the run (no `keys`) or the instruments named stop logging at `at` (Unix ms) by themselves, as Stop
+   * does; null takes the time away. Rejects with the reason for a time past or over 7 days ahead, or when none of
+   * them logs (set it right after `startLog`). */
+  stopAfter(at: number | null, keys?: string[]): Promise<void> {
+    return this.send({ type: 'stopAfter', req: 0, keys, at });
   }
   /** Stops everything, closes the files and ends the worker. */
   async shutdown(): Promise<void> {

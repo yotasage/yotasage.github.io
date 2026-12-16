@@ -6,6 +6,7 @@ import type { MeterState } from '../drivers/hmc8012';
 import type { SupplyState } from '../drivers/hmc8042';
 import type { SessionStatus } from '../scpi/session';
 import type { DriverId } from '../drivers/identify';
+import type { LogPlan } from '../log/plan';
 import type { StoredFile } from '../log/store';
 
 /** Raised when a message's shape changes; `hello` with another number is refused. */
@@ -26,8 +27,11 @@ export type Command =
   | { type: 'simulate'; req: number; on: boolean; test?: SimTest }
   /** Gives the front panel back and closes one instrument's link, or all (no `key`); its file is closed. */
   | { type: 'disconnect'; req: number; key?: string }
-  /** Start or stop logging for the instruments named, or for all. */
-  | { type: 'log'; req: number; on: boolean; keys?: string[] }
+  /** Start or stop logging for the instruments named, or for all. M1 (D70, D71): `plan`, per instrument key, the
+   * rate and format its next start uses (kept for the worker's life; an instrument not named keeps its own, every
+   * reading in the HMC format by default). A plan given while it logs applies at its next start (`plan` events
+   * line with `applies=next start`). Checked whole before anything starts or stops. */
+  | { type: 'log'; req: number; on: boolean; keys?: string[]; plan?: Record<string, LogPlan> }
   /** The front-panel button (D41): pause polling and send `SYST:LOC`, or go on. */
   | { type: 'panel'; req: number; key: string; pause: boolean }
   /** The visitor's note, into the events file. */
@@ -63,7 +67,12 @@ export type Command =
   | { type: 'folder'; req: number; handle: FileSystemDirectoryHandle | null }
   /** K2 (D68): saves a finished file (this session's, released, or one found on load) to the folder, whole; a
    * recovered file that was being copied is joined from its parts. Its name in the folder is `FileView.target`. */
-  | { type: 'folderSave'; req: number; session: string; id: string };
+  | { type: 'folderSave'; req: number; session: string; id: string }
+  /** M1 (D69): "Stop after" / "Stop at": the run (no `keys`) or the instruments named stop logging at `at` (Unix ms)
+   * as Stop does, without its question, on the worker's own clock; null takes the time away. Refused for a time
+   * past or more than 7 days ahead and while none of them logs. A time ends with the run (or the instrument's
+   * log) and with the worker (a reload). */
+  | { type: 'stopAfter'; req: number; keys?: string[]; at: number | null };
 
 export type CommandType = Command['type'];
 
@@ -174,6 +183,13 @@ export interface InstrumentView {
   estimateBytesPerHour: number;
   /** K1 (D65): the visitor's name for it, '' when none. Never in a data file's name or header. */
   nickname: string;
+  /** M1 (D70, D71): the plan its next start uses, and the one its log is written with now (null while it does not
+   * log). They differ when the plan was changed during the log: the change applies at the next start.
+   * `estimateBytesPerHour` is for `plan`, from its last reading when it has one. */
+  plan: LogPlan;
+  logPlan: LogPlan | null;
+  /** M1 (D69): Unix ms when its own log stops by itself ("Stop after" on its card); null: none. */
+  stopAt: number | null;
 }
 
 /** The numbers that move, per instrument with a link or a log. At most about ten messages a second carry them. */
@@ -301,6 +317,8 @@ export interface Snapshot {
   live: LiveView[];
   /** K2 (D68): the live copy's folder; null: none (the default), files are kept in the browser only. */
   folder: FolderView | null;
+  /** M1 (D69): Unix ms when the whole run stops by itself ("Stop after" of the session bar); null: none. */
+  stopAt: number | null;
   /** Errors of the storage and errors nobody caught, newest last (at most 20). */
   problems: string[];
 }

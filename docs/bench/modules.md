@@ -214,9 +214,12 @@ line); a second file in the same second gets `-2` before `.txt`; `stop(true)` gi
 | `names.ts` | D50 file names and the counter of `<n>`. |
 | `store.ts` | The journal under the root `bench`: files, `released`, listing, recovery. |
 | `events.ts` | The events file of a session and its line format. |
-| `instrumentLog.ts` | `MeterLog` and `SupplyLog`: readings and events in, files out; when a new file starts. |
+| `instrumentLog.ts` | `MeterLog` and `SupplyLog`: readings and events in, files out; when a new file starts. M1: the plan (rate and format), the mean per interval. |
+| `plan.ts` | M1 (D22, D25, D69–D71): `LogRate`, `DataFormat`, `LogPlan`, checks, file name tails, the size an hour, stop times. Pure; the page uses it too. |
+| `csvFormat.ts` | M1 (D71): the plain CSV files: headers, `CsvRowWriter` (rows without allocation). Pure. |
+| `average.ts` | M1 (D70): `MeanAcc` (mean, min, max and count of one value over an interval), `meanText`. Pure. |
 | `testrig.ts` | The tests' rig (a session on `FakeClock` and fakefs, simulated instruments feeding a log). |
-| `*.test.ts` | 23 unit tests: `hmcFormat`, `log` (both readers, midnight, D52, new files), `store` (events, D49, recovery). |
+| `*.test.ts` | 23 unit tests: `hmcFormat`, `log` (both readers, midnight, D52, new files), `store` (events, D49, recovery); M1: `hmcPin` (2: the HMC files byte for byte as before M1), `average` (6), `plan` (5). |
 
 How the worker (E3) wires it, once per worker life:
 
@@ -242,13 +245,47 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
   `supplyHeader(h, local): string`, `SUPPLY_COLUMNS`, `EOL` (CR LF).
 - `class RowWriter`: `bytes: Uint8Array`, `meter(value, flag, tod): number`, `supply(text: (string | null)[4], tod): number`
   (the row is `bytes.subarray(0, n)`); `nanRow(text): { value; flag }` (`Overrange`, `Invalid`).
-- `METER_ROW_BYTES` (31), `SUPPLY_ROW_BYTES` (40), `bytesPerHour(rowBytes, rowsPerSecond)`: the size shown before a start (D22).
+- `METER_ROW_BYTES` (31), `SUPPLY_ROW_BYTES` (40), `bytesPerHour(rowBytes, rowsPerSecond)`: the size shown before a start (D22)
+  (M1: `plan.ts` `estimateBytesPerHour` for every plan).
+
+### `plan.ts` (M1)
+
+- `MEAN_INTERVALS` (1, 2, 5, 10, 30, 60), `type MeanInterval`, `type LogRate = { kind: 'every' } | { kind: 'mean'; intervalS }`,
+  `type DataFormat = 'hmc' | 'csv'`, `interface LogPlan { rate; format }`, `DEFAULT_PLAN` (every reading, HMC),
+  `samePlan(a, b)`, `planRefusal(p: unknown): string` ('' when usable; a mean is CSV only), `planOf(p)` (a clean
+  copy), `planText(p)` (`rate=mean 10 s; format=csv`, the events file's words), `dataTail(p)` (`.CSV`, `.csv`,
+  `_avg10s.csv`).
+- `estimateBytesPerHour(model, rate, format, rowsPerSecond, sample?)`: bytes of rows an hour (headers left out) for
+  `HMC8012` / `HMC8042` (0 for others); `sample` the last reply (meter) or U1, I1, U2, I2 as sent (supply) gives the
+  exact row length, without it typical replies (`METER_SAMPLE`, `SUPPLY_SAMPLE`; the HMC format keeps
+  `METER_ROW_BYTES`/`SUPPLY_ROW_BYTES`). A mean writes `min(3600 / interval, readings an hour)` rows.
+  `CSV_TIME_CHARS` (29), `meanChars(text)`.
+- `STOP_AHEAD_MAX_MS` (7 days), `stopAtRefusal(at, now): string`, `nextClockTime(h, m, now)` ("Stop at hh:mm": the
+  next such time of the local clock, today or tomorrow).
+
+### `csvFormat.ts` (M1)
+
+- `csvMeterHeader(h: CsvMeterHeader, rate, local)`, `csvSupplyHeader(h: CsvSupplyHeader, rate, local)`: `#` lines
+  (instrument, serial and firmware; the meter's settings or the supply's poll interval; what a row is; who logged and
+  when it started, with the UTC offset), then the names line: `Time,DCV [V]` / `Time,U1 [V],I1 [A],U2 [V],I2 [A]` for
+  every reading, `Time,DCV mean [V],DCV min [V],DCV max [V],count` / `Time,U1 mean [V],U1 min [V],U1 max [V],I1 mean
+  [A],…,I2 max [A],count` for a mean. CR LF.
+- `class CsvRowWriter`: `bytes`, `time(local)` (`yyyy-mm-ddThh:mm:ss.mmm+hh:mm` at 0, the same text as `isoLocal`),
+  `field(text | null, at)`, `raw(text, at)`, `end(at)`, `meter(local, text | null)`, `supply(local, text[4])` (a
+  field that is no number is blank); `isNumber(text)`.
+
+### `average.ts` (M1)
+
+- `class MeanAcc`: `add(value, text)` (NaN counted in `nan`, left out), `n`, `nan`, `min`, `max`, `minText`,
+  `maxText`, `mean` (a sum shifted by the first value), `fields()` (`,mean,min,max`, `,,,` without a number),
+  `reset()`. `meanText(mean, sample)`: two more digits than `sample`, in its style (`d.dddE±dd`, fixed, integer).
 
 ### `names.ts`
 
 - `instrumentStem(model, serial)` (`HMC8012_029970603`), `dataName(model, serial, n)` (`…_<n>.CSV`),
-  `parseDataName(name): { stem; model; serial; n } | null`, `eventsName(local: Date)` (`InstrumentControl_events_2026-12-15_093000.txt`), `isEventsName(name)`.
-- `class NameCounter`: `seen(name)`, `load(json)`, `peek(model, serial): number`, `next(model, serial): string`, `toJSON()`, `onChange`.
+  `parseDataName(name): { stem; model; serial; n } | null` (M1: also `…_<n>.csv` and `…_<n>_avg10s.csv`),
+  `dataKind(name): { format: 'hmc' | 'csv'; avgS } | null` (M1), `eventsName(local: Date)` (`InstrumentControl_events_2026-12-15_093000.txt`), `isEventsName(name)`.
+- `class NameCounter`: `seen(name)`, `load(json)`, `peek(model, serial): number`, `next(model, serial, tail = '.CSV'): string` (M1: `tail` from `dataTail`, one counter for all formats), `toJSON()`, `onChange`.
 
 ### `store.ts`
 
@@ -278,7 +315,9 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 
 - `KINDS` (every kind of line; `present` and `auto-start` since G1, `busy` from X1 to X6, `suspect` never; K1:
   `console` (`query=…; ms=…; reply=…` or `query=…; timeout=yes; errors=… | …|empty`), `nickname` (`from=…; to=…`),
-  `stream-stop` (source `session`: `port=…; sent=DATA:STREAM 0|nothing; drained=<bytes>; quiet=yes|no` or `drained=none`)), `type EventKind`, `SESSION` (`'session'`),
+  `stream-stop` (source `session`: `port=…; sent=DATA:STREAM 0|nothing; drained=<bytes>; quiet=yes|no` or `drained=none`); M1:
+  `plan` (`rate=…; format=…; applies=now|next start`), `stop-after` (`at=<local ISO>` or `at=none`), `scheduled-stop`
+  (`at=<local ISO>; stopped=<keys>`), source `session` for the run or the instrument's key), `type EventKind`, `SESSION` (`'session'`),
   `meterStateText(state)`, `supplyStateText(state)`, `PENDING_MAX` (20 000).
 - `class EventLog`: `new EventLog(store, { clock, pair: () => ClockPair, everyMs? (3 600 000), head?: (t) => void })`;
   `file`, `lines`, `pending`; `start()`, `stop(flush?)`, `line(t, source, kind: EventKind, details)`, `note(text, t?)`,
@@ -291,15 +330,25 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 
 ### `instrumentLog.ts`
 
-- `interface LogIdentity { model; serial; firmware }`, `type LogRate = { kind: 'every' }` (D22: an averaged member
-  comes later), `type NewFileReason = 'start' | 'settings' | 'power cycle' | 'gap' | 'utc offset'`,
+- `interface LogIdentity { model; serial; firmware }`, `LogRate`, `DataFormat`, `LogPlan` (re-exported from
+  `plan.ts`), `InstrumentLogOptions { plan?; maxGapMs? }` (M1: `plan` replaced `rate`), `type NewFileReason = 'start' | 'settings' | 'power cycle' | 'gap' | 'utc offset'`,
   `interface LogStats { rows; bytes; files; fileRows; fileBytes; skipped; backSteps; lastT }`.
 - `class MeterLog`: `new MeterLog(store, events, identity, { rate?, maxGapMs? (3 600 000) })`;
   `reading(r: MeterReading)`, `event(e: MeterEvent)`, `setState(state: MeterState)`, `state`.
 - `class SupplyLog`: `new SupplyLog(store, events, identity, { rate?, maxGapMs?, intervalS? (1) })`;
   `reading(r: SupplyReading)`, `event(e: SupplyEvent)`, `live: boolean | null`, `intervalS`.
-- Both: `source` (`<model>:<serial>`), `identity`, `rate`, `file: LogFile | null`, `entry: JournalEntry | null`,
-  `stats`, `bytesPerHour(): number` (from the rate so far), `powerCycled(t)`, `stop(t)`.
+- Both: `source` (`<model>:<serial>`), `identity`, `rate`, `format`, `plan` (M1), `next: LogPlan | null`,
+  `setPlan(p): boolean` (M1: at once while no file is open and nothing is gathered, else at the next `stop`),
+  `flush()` (M1: writes the interval gathered), `file: LogFile | null`, `entry: JournalEntry | null`,
+  `stats`, `bytesPerHour(): number` (from the rate so far; a pause is a gap over 5 s or 1.5 intervals), `powerCycled(t)`, `stop(t)`.
+- M1, a mean (D70): readings are gathered per interval of the PC clock (`floor(row time / interval)`, the row time
+  the HMC file would give the reading); its row is written, stamped at the interval's start, when a reading of a
+  later interval comes, at `stop`, `powerCycled` and (meter) a new `settingsKey` (under the old header, first); an
+  interval without a reading writes nothing; a meter reading that is no number stays out of mean, min, max and count
+  (an interval of only such: blanks and count 0); a supply value blank in every reading of the interval is blank
+  (an off channel), one blank in some has the mean of the others, `count` the interval's readings. Every reading in
+  the HMC format takes the same path as before M1, byte for byte (`hmcPin.test.ts`); its `file` line is unchanged,
+  others add `; rate=…; format=…`.
 - A file is opened by its first row. A new file starts at the next row after `stop`, `powerCycled`, a new
   `settingsKey`, more than `maxGapMs` since the row before, or a changed UTC offset; a new object (a reload)
   starts one too, with the next `<n>`.

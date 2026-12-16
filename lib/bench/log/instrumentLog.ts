@@ -11,14 +11,27 @@
 //
 // The hot path (a row) allocates one small view: the row is built in a buffer kept by the log and handed to the
 // file at once.
+//
+// M1 (D70, D71): a log's plan is its rate (every reading, or the mean over 1 to 60 s with min, max and count) and its
+// format (HMC, the default, or plain CSV, csvFormat.ts). Every reading in the HMC format takes the same path as
+// before M1, byte for byte (hmcPin.test.ts). A mean gathers the readings of one interval of the PC's clock (aligned to
+// whole multiples of the interval, by the row time the HMC file would have given each reading) and writes its row,
+// stamped at the interval's start, when a reading of a later interval comes, at a stop, a power cycle or a change of
+// settings; an interval without a reading writes nothing. A new plan applies at once while no file is open and
+// nothing is gathered, otherwise at the next stop (the next start uses it).
 
 import type { MeterEvent, MeterReading, MeterState } from '../drivers/hmc8012';
 import type { SupplyEvent, SupplyReading } from '../drivers/hmc8042';
 import type { JournalEntry } from '../../serial/logger/journal';
 import type { LogFile } from '../../serial/logger/sink';
 import type { EventLog } from './events';
+import { MeanAcc } from './average';
+import { csvMeterHeader, CsvRowWriter, csvSupplyHeader, isNumber } from './csvFormat';
 import { LocalTime, meterHeader, nanRow, RowWriter, supplyHeader } from './hmcFormat';
+import { DEFAULT_PLAN, dataTail, planText, samePlan, type DataFormat, type LogPlan, type LogRate } from './plan';
 import type { BenchStore } from './store';
+
+export type { DataFormat, LogPlan, LogRate } from './plan';
 
 export interface LogIdentity {
   model: string;
@@ -26,14 +39,11 @@ export interface LogIdentity {
   firmware: string;
 }
 
-/** D22: which readings become rows. B1a has every reading; an average per interval (with min, max and count) is
- * to be added as another member here and in `reading`. */
-export type LogRate = { kind: 'every' };
-
 export type NewFileReason = 'start' | 'settings' | 'power cycle' | 'gap' | 'utc offset';
 
 export interface InstrumentLogOptions {
-  rate?: LogRate;
+  /** M1: the plan the first file is written with; default every reading in the HMC format. */
+  plan?: LogPlan;
   /** A new file after this long without a row; default an hour. */
   maxGapMs?: number;
 }
@@ -61,7 +71,11 @@ const ACTIVE_MAX_MS = 5000;
 abstract class InstrumentLog {
   /** The instrument's key, `<model>:<serial>`: the source of its lines in the events file. */
   readonly source: string;
-  readonly rate: LogRate;
+  /** The plan in effect (M1): what the open file holds, or the next one will. */
+  rate: LogRate;
+  format: DataFormat;
+  /** A plan given while a file was open or readings were gathered: it applies at the next stop. */
+  next: LogPlan | null = null;
   file: LogFile | null = null;
   readonly stats: LogStats = { rows: 0, bytes: 0, files: 0, fileRows: 0, fileBytes: 0, skipped: 0, backSteps: 0, lastT: Number.NaN };
   protected readonly local: LocalTime;
@@ -72,6 +86,14 @@ abstract class InstrumentLog {
   private fileZone = 0;
   private activeMs = 0;
   private rowBytes = 0;
+  private activeMax = ACTIVE_MAX_MS;
+  /** M1, a mean: the interval in ms (0: every reading), the index of the interval being gathered (NaN: none) and
+   * the stamp of its start. */
+  protected intervalMs = 0;
+  protected slot = Number.NaN;
+  private slotT = 0;
+  /** M1, plain CSV: the rows' buffer (made with the first such plan). */
+  protected csv: CsvRowWriter | null = null;
 
   constructor(
     protected readonly store: BenchStore,
@@ -80,10 +102,71 @@ abstract class InstrumentLog {
     options: InstrumentLogOptions = {},
   ) {
     this.source = `${identity.model}:${identity.serial}`;
-    this.rate = options.rate ?? { kind: 'every' };
+    const plan = options.plan ?? DEFAULT_PLAN;
+    this.rate = plan.rate;
+    this.format = plan.format;
     this.maxGapMs = options.maxGapMs ?? 3_600_000;
     this.local = new LocalTime(store.time);
+    if (plan !== DEFAULT_PLAN) this.apply(plan);
   }
+
+  /** The plan in effect. */
+  get plan(): LogPlan {
+    return { rate: this.rate, format: this.format };
+  }
+
+  /** M1: a new plan (checked by `planRefusal`). Applies at once when no file is open and nothing is gathered
+   * (returns true), else at the next stop (false). */
+  setPlan(p: LogPlan): boolean {
+    if (samePlan(p, this.plan)) {
+      this.next = null;
+      return true;
+    }
+    if (this.file === null && this.slot !== this.slot) {
+      this.next = null;
+      this.apply(p);
+      return true;
+    }
+    this.next = p;
+    return false;
+  }
+
+  private apply(p: LogPlan): void {
+    this.rate = p.rate;
+    this.format = p.format;
+    this.intervalMs = p.rate.kind === 'mean' ? p.rate.intervalS * 1000 : 0;
+    this.activeMax = Math.max(ACTIVE_MAX_MS, 1.5 * this.intervalMs);
+    this.activeMs = this.rowBytes = 0;
+    this.slot = Number.NaN;
+    if (p.format === 'csv' && this.csv === null) this.csv = new CsvRowWriter();
+    this.resetMean();
+  }
+
+  /** The interval a reading at stamp `t` falls in: the one gathered, or a later one (the gathered one is written
+   * first). A reading stamped before the gathered interval counts in it. */
+  protected slotOf(t: number): void {
+    const wall = Math.round(t + this.local.time.offsetMs);
+    const k = Math.floor(wall / this.intervalMs);
+    if (k > this.slot || this.slot !== this.slot) {
+      if (this.slot === this.slot) this.flush();
+      this.slot = k;
+      this.slotT = k * this.intervalMs - this.local.time.offsetMs;
+    }
+  }
+
+  /** Writes the interval gathered so far, if any, as one row stamped at its start. */
+  flush(): void {
+    if (this.slot !== this.slot) return;
+    this.slot = Number.NaN;
+    this.begin(this.slotT);
+    const w = this.csv as CsvRowWriter;
+    this.put(w.end(w.raw(this.meanFields(), w.time(this.local))), w.bytes);
+    this.resetMean();
+  }
+
+  /** `,mean,min,max…,count` of the interval gathered. */
+  protected abstract meanFields(): string;
+  protected abstract resetMean(): void;
 
   /** The current file's journal entry (name, bytes, records), or null when no file is open. */
   get entry(): JournalEntry | null {
@@ -97,18 +180,26 @@ abstract class InstrumentLog {
 
   /** The instrument was off and on again: the next row starts a new file (D40). */
   powerCycled(t: number): void {
+    this.flush();
     this.events.line(t, this.source, 'power-cycle', 'the instrument was switched off and on: the next reading starts a new file');
     if (this.file !== null) this.pending = 'power cycle';
   }
 
   /** Closes the current file. A reading that comes later starts a new one. */
   stop(t: number): void {
+    this.flush();
     const file = this.file;
-    if (file === null) return;
-    this.events.line(t, this.source, 'file-closed', `name=${file.name}; rows=${file.records}; bytes=${file.bytes}`);
-    this.store.close(file);
-    this.file = null;
-    this.pending = 'start';
+    if (file !== null) {
+      this.events.line(t, this.source, 'file-closed', `name=${file.name}; rows=${file.records}; bytes=${file.bytes}`);
+      this.store.close(file);
+      this.file = null;
+      this.pending = 'start';
+    }
+    const next = this.next;
+    if (next !== null) {
+      this.next = null;
+      this.apply(next);
+    }
   }
 
   protected abstract header(): string;
@@ -128,7 +219,7 @@ abstract class InstrumentLog {
       const dt = wall - this.lastWall;
       if (dt > this.maxGapMs) reason = 'gap';
       else if (local.zoneMin !== this.fileZone) reason = 'utc offset';
-      else if (dt <= ACTIVE_MAX_MS) this.activeMs += dt;
+      else if (dt <= this.activeMax) this.activeMs += dt;
     }
     if (this.file === null || reason !== null) this.open(t, reason ?? 'start');
     this.lastWall = wall;
@@ -143,7 +234,7 @@ abstract class InstrumentLog {
       this.events.line(t, this.source, 'file-closed', `name=${old.name}; rows=${old.records}; bytes=${old.bytes}`);
       this.store.close(old);
     }
-    const name = this.store.names.next(this.identity.model, this.identity.serial);
+    const name = this.store.names.next(this.identity.model, this.identity.serial, this.format === 'hmc' ? undefined : dataTail(this.plan));
     const file = this.store.create(name, this.source, 'csv', t);
     const head = ENC.encode(this.header());
     this.store.write(file, head);
@@ -154,15 +245,15 @@ abstract class InstrumentLog {
     stats.fileRows = 0;
     stats.fileBytes = head.length;
     stats.bytes += head.length;
-    this.events.line(t, this.source, 'file', `name=${name}; reason=${reason}`);
+    this.events.line(t, this.source, 'file', this.format === 'hmc' && this.intervalMs === 0 ? `name=${name}; reason=${reason}` : `name=${name}; reason=${reason}; ${planText(this.plan)}`);
   }
 
   /** Hands the first `n` bytes of the row buffer to the file. */
-  protected put(n: number): void {
+  protected put(n: number, bytes: Uint8Array = this.row.bytes): void {
     const file = this.file as LogFile;
     const stats = this.stats;
     file.records++;
-    this.store.write(file, this.row.bytes.subarray(0, n));
+    this.store.write(file, bytes.subarray(0, n));
     stats.rows++;
     stats.fileRows++;
     stats.bytes += n;
@@ -176,6 +267,8 @@ export class MeterLog extends InstrumentLog {
   /** The state the next header is written from. */
   state: MeterState | null = null;
   private fileKey = '';
+  /** M1, a mean: the readings of the interval gathered. */
+  private readonly acc = new MeanAcc();
 
   /** Takes a driver event: a state is noted (a new `settingsKey` starts a new file), all go to the events file. */
   event(e: MeterEvent): void {
@@ -185,6 +278,8 @@ export class MeterLog extends InstrumentLog {
 
   /** The meter's state, when it comes without an event (`readState()` on a new driver gives the event too). */
   setState(state: MeterState): void {
+    // A mean never mixes settings: the interval gathered so far is written first, under the old header.
+    if (this.slot === this.slot && this.state !== null && state.settingsKey !== this.state.settingsKey) this.flush();
     this.state = state;
     if (this.file === null) return;
     if (state.settingsKey !== this.fileKey) this.pending = 'settings';
@@ -194,6 +289,12 @@ export class MeterLog extends InstrumentLog {
   protected header(): string {
     const s = this.state as MeterState;
     this.fileKey = s.settingsKey;
+    if (this.format === 'csv') {
+      return csvMeterHeader({
+        serial: this.identity.serial, firmware: this.identity.firmware, func: s.func, range: s.range, autoRange: s.autoRange, rate: s.rate,
+        nullOn: s.nullOn, nullValue: s.nullValue, trigMode: s.trigMode,
+      }, this.rate, this.local);
+    }
     return meterHeader({
       serial: this.identity.serial, firmware: this.identity.firmware, func: s.func, range: s.range, autoRange: s.autoRange, rate: s.rate,
       nullOn: s.nullOn, nullValue: s.nullValue, trigMode: s.trigMode, intervalS: 0,
@@ -206,12 +307,32 @@ export class MeterLog extends InstrumentLog {
       this.stats.skipped++;
       return;
     }
+    if (this.intervalMs > 0) {
+      this.slotOf(r.t);
+      this.acc.add(r.value, r.text);
+      return;
+    }
     const tod = this.begin(r.t);
+    if (this.format === 'csv') {
+      const w = this.csv as CsvRowWriter;
+      this.put(w.meter(this.local, r.value === r.value ? r.text : null), w.bytes);
+      return;
+    }
     if (r.value === r.value) this.put(this.row.meter(r.text, '', tod));
     else {
       const x = nanRow(r.text);
       this.put(this.row.meter(x.value, x.flag, tod));
     }
+  }
+
+  /** `,mean,min,max,count`; a reading that was no number (over range) is left out of all four, and an interval of
+   * only such readings has blank values and a count of 0. */
+  protected meanFields(): string {
+    return `${this.acc.fields()},${this.acc.n}`;
+  }
+
+  protected resetMean(): void {
+    this.acc?.reset();
   }
 }
 
@@ -225,6 +346,9 @@ export class SupplyLog extends InstrumentLog {
   /** Whether the last reading had a live output; null before the first reading. */
   live: boolean | null = null;
   intervalS: number;
+  /** M1, a mean: U1, I1, U2, I2 of the interval gathered, and the readings in it. */
+  private readonly accs = [new MeanAcc(), new MeanAcc(), new MeanAcc(), new MeanAcc()];
+  private count = 0;
 
   constructor(store: BenchStore, events: EventLog, identity: LogIdentity, options: SupplyLogOptions = {}) {
     super(store, events, identity, options);
@@ -237,6 +361,7 @@ export class SupplyLog extends InstrumentLog {
   }
 
   protected header(): string {
+    if (this.format === 'csv') return csvSupplyHeader({ model: this.identity.model, serial: this.identity.serial, firmware: this.identity.firmware, intervalS: this.intervalS }, this.rate, this.local);
     return supplyHeader({ model: this.identity.model, serial: this.identity.serial, firmware: this.identity.firmware, intervalS: this.intervalS }, this.local);
   }
 
@@ -259,6 +384,35 @@ export class SupplyLog extends InstrumentLog {
       this.stats.skipped++;
       return;
     }
+    if (this.intervalMs > 0) {
+      this.slotOf(r.t);
+      const accs = this.accs;
+      for (let k = 0; k < 4; k++) {
+        const s = x[k];
+        if (s !== null && s !== undefined && isNumber(s)) accs[k].add(Number(s), s);
+      }
+      this.count++;
+      return;
+    }
+    if (this.format === 'csv') {
+      this.begin(r.t);
+      const w = this.csv as CsvRowWriter;
+      this.put(w.supply(this.local, x), w.bytes);
+      return;
+    }
     this.put(this.row.supply(x, this.begin(r.t)));
+  }
+
+  /** `,mean,min,max` for U1, I1, U2, I2 (blank for a channel off the whole interval; a channel on for part of it
+   * has the mean of the readings it had) and `,count`, the readings of the interval. */
+  protected meanFields(): string {
+    const a = this.accs;
+    return `${a[0].fields()}${a[1].fields()}${a[2].fields()}${a[3].fields()},${this.count}`;
+  }
+
+  protected resetMean(): void {
+    if (this.accs === undefined) return;
+    for (const a of this.accs) a.reset();
+    this.count = 0;
   }
 }

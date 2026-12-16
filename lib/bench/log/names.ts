@@ -4,6 +4,9 @@
 // the next one is one past the highest found in the bench root (every session's manifest) and in the root's own
 // `names.json`, which remembers the highest ever given, also for files deleted since. The events file has the
 // session's start in its name and no trailing number.
+//
+// M1 (D71): a plain CSV file of the same instrument takes the same counter, `HMC8012_<serial>_<n>.csv` for every
+// reading and `HMC8012_<serial>_<n>_avg10s.csv` for a mean over 10 s, so no two files share a number.
 
 const clean = (s: string): string => s.replace(/[^A-Za-z0-9]+/g, '');
 
@@ -25,7 +28,7 @@ export interface DataName {
   n: number;
 }
 
-const DATA_NAME = /^([A-Za-z0-9]+)_([A-Za-z0-9]+)_(\d{1,9})\.CSV$/i;
+const DATA_NAME = /^([A-Za-z0-9]+)_([A-Za-z0-9]+)_(\d{1,9})(?:_avg(\d{1,4})s)?\.CSV$/i;
 
 /** The parts of a data file's name, or null for any other name (the events file). */
 export function parseDataName(name: string): DataName | null {
@@ -33,6 +36,14 @@ export function parseDataName(name: string): DataName | null {
   if (!m) return null;
   const model = m[1].toUpperCase();
   return { stem: `${model}_${m[2]}`, model, serial: m[2], n: Number(m[3]) };
+}
+
+/** M1: what a data file of the bench holds, from its name: `hmc` (`.CSV`) or plain `csv` (`.csv`), and the seconds
+ * of its mean (0: every reading); null for any other name. */
+export function dataKind(name: string): { format: 'hmc' | 'csv'; avgS: number } | null {
+  const m = DATA_NAME.exec(name);
+  if (!m) return null;
+  return { format: name.endsWith('.CSV') && m[4] === undefined ? 'hmc' : 'csv', avgS: m[4] === undefined ? 0 : Number(m[4]) };
 }
 
 const p2 = (n: number): string => (n < 10 ? `0${n}` : `${n}`);
@@ -71,13 +82,13 @@ export class NameCounter {
     return (this.highest.get(instrumentStem(model, serial)) ?? 0) + 1;
   }
 
-  /** The next free name of this instrument. */
-  next(model: string, serial: string): string {
+  /** The next free name of this instrument; `tail` after `_<n>` (plan.ts `dataTail`), `.CSV` by default. */
+  next(model: string, serial: string, tail = '.CSV'): string {
     const stem = instrumentStem(model, serial);
     const n = (this.highest.get(stem) ?? 0) + 1;
     this.highest.set(stem, n);
     this.onChange?.();
-    return `${stem}_${n}.CSV`;
+    return `${stem}_${n}${tail}`;
   }
 
   toJSON(): Record<string, number> {
