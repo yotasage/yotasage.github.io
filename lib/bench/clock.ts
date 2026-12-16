@@ -88,6 +88,14 @@ export class FakeClock implements Clock {
     if (t > this.t) this.t = t;
   }
 
+  /** The event loop held up for `ms` (a paused page or a busy computer, R3): the time jumps on, and the timers that
+   * fell due meanwhile fire late, at its end, in their order, each seeing the time the hold-up ended. */
+  async stall(ms: number): Promise<void> {
+    await macrotask();
+    this.t += ms;
+    await this.advanceTo(this.t);
+  }
+
   /** Advances in steps of `stepMs` until `promise` settles (at most `maxMs`), and gives its outcome: for a call
    * that needs the clock to move before it returns. */
   async run<T>(promise: Promise<T>, stepMs = 10, maxMs = 60000): Promise<T> {

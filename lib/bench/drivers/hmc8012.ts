@@ -14,7 +14,9 @@
 // HOLD at the meter's panel freezes `FETC?`; no query is known to tell it (notes-X1.md). HOLD is never guessed
 // (D60): the driver knows HOLD only when the meter reports it, which no known query does yet, so `MeterState.held`
 // stays false and every reading is passed on, however long it stands still. A missed answer keeps the count: the conversions it hid are kept with the value before (D45), so the rows stay one per
-// conversion. The meter's own logging is read again every LOG_STATE_MS.
+// conversion. A held-up page (R3: a paused tab or a busy computer, no timer and no reply handled for seconds) is the
+// same: noted once as a `late` fault, the conversions it hid kept with the value before, and a reply that waited
+// through it stamped at its conversion, not when it was read. The meter's own logging is read again every LOG_STATE_MS.
 
 import type { Clock } from '../clock';
 import type { ActionName, Policy } from '../scpi/policy';
@@ -155,6 +157,9 @@ const LOG_QUERY_MS = 1500;
 /** A missed answer this soon after the meter's own logging started or stopped has that noted in its entry (D61; the
  * meter misses questions then, R1: two such timeouts at 300 ms, one with -410 "Query INTERRUPTED"). */
 export const BUSY_WINDOW_MS = 5000;
+/** A hold-up of the page this long (a reply this late after its poll, or a poll's timer this late) is noted as a
+ * `late` fault, once per hold-up (R3: 1.3 to 4.4 s, three times in 21.7 h, the four instruments at once). */
+export const HELD_UP_MS = 1000;
 
 
 const unquote = (s: string): string => (s.length >= 2 && s.charCodeAt(0) === 34 && s.charCodeAt(s.length - 1) === 34 ? s.slice(1, -1) : s);
@@ -162,8 +167,8 @@ const NO_ERROR = /^[+-]?0+\s*,/;
 
 export class Hmc8012 {
   state: MeterState | null = null;
-  /** `carried`: conversions a missed answer hid, kept with the value before. */
-  readonly stats = { polls: 0, kept: 0, changed: 0, timeouts: 0, relocks: 0, faults: 0, carried: 0, periodMs: 0, pollHz: 0 };
+  /** `carried`: conversions a missed answer or a held-up page hid, kept with the value before; `heldUp`: hold-ups. */
+  readonly stats = { polls: 0, kept: 0, changed: 0, timeouts: 0, relocks: 0, faults: 0, carried: 0, heldUp: 0, periodMs: 0, pollHz: 0 };
 
   private readonly clock: Clock;
   private readonly options: MeterOptions;
@@ -201,6 +206,8 @@ export class Hmc8012 {
   private lastRow: string | null = null;
   /** A poll went unanswered since the last reply: the next reply's conversions before it are `carried`. */
   private missed = false;
+  /** When the last hold-up was noted. */
+  private heldUpAt = -Infinity;
 
   constructor(
     private readonly session: ScpiSession,
@@ -316,6 +323,8 @@ export class Hmc8012 {
   private readonly poll = (): void => {
     this.cancelTimer = null;
     if (!this.running) return;
+    const now = this.clock.now();
+    if (now - this.nextDue >= HELD_UP_MS) this.heldUp(now, now - this.nextDue);
     this.nextDue += this.pollMs;
     this.session.submit('FETC?', true, this.timeoutMs, false, this.pollSink);
   };
@@ -325,11 +334,15 @@ export class Hmc8012 {
       if (!this.running) return;
       this.faults = 0;
       this.stats.polls++;
+      // A reply that waited through a hold-up shows the conversion from before it: the ones the hold-up hid come
+      // with the next reply.
+      const late = t - tSent >= HELD_UP_MS;
+      if (late) this.heldUp(t, t - tSent);
       const before = this.stats.timeouts;
       this.track(text, t, tSent);
       if (this.missed) {
         // The conversions the missed answer hid, kept with the value before.
-        this.missed = false;
+        this.missed = late;
         this.stats.carried += this.stats.timeouts - before;
       }
       this.next(t);
@@ -346,6 +359,19 @@ export class Hmc8012 {
       this.nextDue = now;
       this.poll();
     }
+  }
+
+  /** The page was held up (R3): nothing was read meanwhile, and the conversions it hid come with the next reply,
+   * kept with the value before (D45). Noted once per hold-up, never fatal, and not counted towards FAULT_LIMIT. */
+  private heldUp(t: number, ms: number): void {
+    this.missed = true;
+    if (t - this.heldUpAt < 2 * HELD_UP_MS) return;
+    this.heldUpAt = t;
+    this.stats.heldUp++;
+    this.emit({
+      kind: 'fault', t, code: 'late', fatal: false, command: 'FETC?',
+      message: `The page was held up for ${(ms / 1000).toFixed(1)} s (a paused tab or a busy computer): no answer was read meanwhile; the conversions it hid are written with the value before.`,
+    });
   }
 
   private failed(error: ScpiError): void {
@@ -497,9 +523,13 @@ export class Hmc8012 {
         this.tol = L > FAST_LAG_MS ? PERIOD_TOLERANCE : PERIOD_TOLERANCE_FAST;
       }
       const conv = (this.lo + this.hi) / 2;
+      // A reply later than its own timeout allows waited while the page was held up (a paused tab or a busy
+      // computer: R3 saw 1 to 4.4 s): it is stamped at its conversion, as a held reading is, so the conversions it
+      // hid that follow are not all written on the moment it came, and it teaches nothing about the lag.
+      const late = t - tSent > this.timeoutMs;
       // How long after its conversion a change is seen, on average: what a held reading's stamp gets added.
-      if (this.hi - this.lo < 0.5 * P) this.delay += (t - conv - this.delay) / 16;
-      this.keep(text, t, 'changed', conv);
+      if (!late && this.hi - this.lo < 0.5 * P) this.delay += (t - conv - this.delay) / 16;
+      this.keep(text, t, 'changed', conv, late);
       this.learn();
     }
     this.prevSent = tSent;
@@ -539,7 +569,7 @@ export class Hmc8012 {
     this.tol = u > MIN_TOLERANCE ? u : MIN_TOLERANCE;
   }
 
-  private keep(text: string, t: number, kept: 'changed' | 'timeout', conv: number): void {
+  private keep(text: string, t: number, kept: 'changed' | 'timeout', conv: number, late = false): void {
     this.lastText = text;
     this.count++;
     let value = Number(text);
@@ -549,8 +579,8 @@ export class Hmc8012 {
       const range = this.range;
       if (abs >= 9.9e37 || (range !== null && abs >= 1.24 * range)) value = NaN;
     }
-    if (kept === 'timeout') {
-      // A held reading is stamped at its conversion's expected time, not when the poll noticed it.
+    if (kept === 'timeout' || late) {
+      // A held reading (and a late reply's) is stamped at its conversion's expected time, not when the poll noticed it.
       const expected = conv + this.delay;
       t = expected > t ? t : expected < this.keptT ? this.keptT : expected;
     }
