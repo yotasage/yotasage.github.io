@@ -196,15 +196,29 @@ export async function serialChecks(browser, base, { check, minutes = 0.5, errors
     const s1r = s1 === undefined ? { ok: false, why: 'not downloaded' } : checkSupplyFile(s1);
     const events = Object.entries(got).find(([n]) => !n.startsWith('HMC80'));
     const evLines = events === undefined ? [] : events[1].split(/\r?\n/).map((l) => l.split('\t'));
-    const m1Kinds = evLines.filter((c) => c[1] === `HMC8012:${SERIALS[0]}`).map((c) => c[2]);
+    // X9: exact. Meter 1 was lost twice (w6, w7) and came back each time, so its lines, in the order of their stamps
+    // (a `disconnect` is written once the port list has said whether the port is gone, so it can follow a later
+    // line in the file), fall into three lives at its three `connect` lines: the first two each hold exactly one
+    // `disconnect` and one `gap` (reason=fault), the last neither, and nothing comes before the first connect but
+    // its `file` line is in the first life only. A missing gap, disconnect or connect fails it.
+    const m1Lines = evLines.filter((c) => c[1] === `HMC8012:${SERIALS[0]}`).map((c, k) => ({ t: c[0], kind: c[2], det: c[3] ?? '', k }))
+      .sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : a.k - b.k));
+    const m1Kinds = m1Lines.map((l) => l.kind);
+    const lives = [];
+    for (const l of m1Lines) {
+      if (l.kind === 'connect' || lives.length === 0) lives.push([]);
+      lives[lives.length - 1].push(l);
+    }
+    const nOf = (life, kind) => life.filter((l) => l.kind === kind).length;
     const gaps = m1Kinds.filter((k) => k === 'gap').length;
-    // A lost instrument's gap is `disconnect`, `fault` and `gap` (in either order); its return a `connect`, with no
-    // new `file`: among the gap and connect lines, each gap is followed by a connect.
-    const gc = m1Kinds.filter((k) => k === 'gap' || k === 'connect');
-    const backAfterGap = gc.filter((k, i) => k === 'gap' && gc[i + 1] === 'connect').length;
     const newFiles = m1Kinds.filter((k) => k === 'file').length;
-    check('w8 every row of each meter\'s file is a conversion of that meter\'s simulator; the gaps are in its file and in the events file, with no new file', ok8 && s1r.ok && gaps >= 2 && backAfterGap === gaps && newFiles === 1 && got[`HMC8042_${SERIALS[3]}_1.CSV`] === undefined,
-      `${parts.join('; ')}; supply 1 ${s1r.ok ? `${s1r.rows} rows` : s1r.why}; events file ${events?.[0] ?? 'missing'}: ${gaps} gaps of ${SERIALS[0]}, each followed by its connect, ${newFiles} file line (its kinds in order: ${m1Kinds.join(', ')})`);
+    const livesOk = lives.length === 3 && lives.every((life) => life[0].kind === 'connect')
+      && lives.slice(0, 2).every((life) => nOf(life, 'disconnect') === 1 && nOf(life, 'gap') === 1 && life.some((l) => l.kind === 'gap' && /^reason=fault$/.test(l.det)))
+      && nOf(lives[2], 'disconnect') === 0 && nOf(lives[2], 'gap') === 0 && nOf(lives[0], 'file') === 1 && newFiles === 1;
+    const moved = m1Lines.filter((l, j) => l.k !== j).map((l) => `${l.kind}@${l.k}`);
+    const said = lives.map((life) => life.map((l) => (l.kind === 'gap' ? `gap(${l.det.replace(/^reason=/, '')})` : l.kind)).join(' ')).join(' || ');
+    check('w8 every row of each meter\'s file is a conversion of that meter\'s simulator; the gaps are in its file and in the events file, with no new file', ok8 && s1r.ok && livesOk && got[`HMC8042_${SERIALS[3]}_1.CSV`] === undefined,
+      `${parts.join('; ')}; supply 1 ${s1r.ok ? `${s1r.rows} rows` : s1r.why}; events file ${events?.[0] ?? 'missing'}: ${gaps} gaps of ${SERIALS[0]}, ${newFiles} file line, ${lives.length} lives by stamp: ${said}; ${moved.length === 0 ? 'file order = stamp order' : `out of stamp order in the file: ${moved.join(', ')}`}`);
 
     // Connect on load, ticked here through the settings for the next tab.
     await page.click(`document.querySelector('[data-act="settings"]')`);
@@ -235,26 +249,38 @@ export async function serialChecks(browser, base, { check, minutes = 0.5, errors
       `${loadMs} ms after opening: ${statusOf(onLoad.panels)}; "${onLoad.done.trim()}"; the streaming port: "${onLoad.stream.slice(0, 90)}…"; ${toStreamer} lines sent to it`);
 
     // ---- w10: "Stop the stream", behind its question, sends exactly DATA:STREAM 0 ----------------------------------------
-    await page2.click(`document.querySelector('[data-act="stream-stop"]')`);
-    await until('the question', 3000, () => page2.eval(`document.querySelector('[data-act="stream-stop-no"]') !== null`));
-    const focus = await page2.eval(`document.activeElement.dataset.act`);
-    await page2.click(`document.querySelector('[data-act="stream-stop-no"]')`);
-    await sleep(1500);
-    await pull(page2, lines2, cursor2);
-    const kept = lines2.filter((l) => l.port === 'bench-port-2').length;
-    await page2.click(`document.querySelector('[data-act="stream-stop"]')`);
-    await until('the question again', 3000, () => page2.eval(`document.querySelector('[data-act="stream-stop-yes"]') !== null`));
-    await page2.click(`document.querySelector('[data-act="stream-stop-yes"]')`);
-    await until('four connected', 15000, async () => { const p = await page2.eval(READ_PANELS); return p.length === 4 && p.every((x) => x.status === 'connected'); });
-    // M6b: past the clock measurement after the connect (SYST:TIME? every 50 ms for up to 2.5 s), whose lines could
-    // otherwise come between the pull and the fake's byte count below.
-    await sleep(3000);
-    await pull(page2, lines2, cursor2);
-    const toMeter2 = lines2.filter((l) => l.port === 'bench-port-2').map((l) => l.line);
-    const rx = await worker2.eval(`self.__fakeSerial.received(${SLOTS.meter2}).filter((x, i) => i % 2 === 1).reduce((a, b) => a + b, 0)`);
-    const rxLines = toMeter2.reduce((a, l) => a + l.length + 1, 0);
-    check('w10 "Stop the stream" asks first; "Leave it streaming" sends nothing; the Send sends exactly DATA:STREAM 0, then the meter is identified and bound', focus === 'stream-stop-no' && kept === 0 && toMeter2[0] === 'DATA:STREAM 0' && toMeter2[1] === '*IDN?' && toMeter2.filter((l) => /STREAM/i.test(l)).length === 1 && rx === rxLines,
-      `focus on "${focus}"; after "Leave it streaming" ${kept} lines; after the Send: ${toMeter2.slice(0, 3).join(', ')}, … (${toMeter2.length} lines, ${toMeter2.filter((l) => /STREAM/i.test(l)).length} with STREAM); the fake's received ${rx} bytes on that port = ${rxLines} in the lines kept`);
+    // X9 (D81): while REAL_ACTIONS_ALLOWED does not list stream-stop, the fake (a real link) shows it off with the
+    // sentence why and gets nothing; listing it runs the check of the action itself.
+    const streamOn = policy.realAllowed.includes('stream-stop');
+    if (!streamOn) {
+      await sleep(1500);
+      await pull(page2, lines2, cursor2);
+      const offer = await page2.eval(`(() => { const li = ${STREAMING}; if (li === null) return null; const b = li.querySelector('[data-act="stream-stop"]'); const w = li.querySelector('[data-said="untried"]'); return { disabled: b !== null && b.disabled, said: w === null ? '' : w.textContent }; })()`);
+      const toStreamer2 = lines2.filter((l) => l.port === 'bench-port-2').length;
+      check('w10 (locked, D81) "Stop the stream" on a real meter shows off with the sentence why; nothing reaches the streaming meter', offer !== null && offer.disabled && /Not tried on real instruments yet/.test(offer.said) && toStreamer2 === 0,
+        `button ${offer === null ? 'missing' : offer.disabled ? 'off' : 'ON'}; "${offer === null ? '' : offer.said.trim()}"; ${toStreamer2} lines sent to the streaming meter`);
+    } else {
+      await page2.click(`document.querySelector('[data-act="stream-stop"]')`);
+      await until('the question', 3000, () => page2.eval(`document.querySelector('[data-act="stream-stop-no"]') !== null`));
+      const focus = await page2.eval(`document.activeElement.dataset.act`);
+      await page2.click(`document.querySelector('[data-act="stream-stop-no"]')`);
+      await sleep(1500);
+      await pull(page2, lines2, cursor2);
+      const kept = lines2.filter((l) => l.port === 'bench-port-2').length;
+      await page2.click(`document.querySelector('[data-act="stream-stop"]')`);
+      await until('the question again', 3000, () => page2.eval(`document.querySelector('[data-act="stream-stop-yes"]') !== null`));
+      await page2.click(`document.querySelector('[data-act="stream-stop-yes"]')`);
+      await until('four connected', 15000, async () => { const p = await page2.eval(READ_PANELS); return p.length === 4 && p.every((x) => x.status === 'connected'); });
+      // M6b: past the clock measurement after the connect (SYST:TIME? every 50 ms for up to 2.5 s), whose lines could
+      // otherwise come between the pull and the fake's byte count below.
+      await sleep(3000);
+      await pull(page2, lines2, cursor2);
+      const toMeter2 = lines2.filter((l) => l.port === 'bench-port-2').map((l) => l.line);
+      const rx = await worker2.eval(`self.__fakeSerial.received(${SLOTS.meter2}).filter((x, i) => i % 2 === 1).reduce((a, b) => a + b, 0)`);
+      const rxLines = toMeter2.reduce((a, l) => a + l.length + 1, 0);
+      check('w10 "Stop the stream" asks first; "Leave it streaming" sends nothing; the Send sends exactly DATA:STREAM 0, then the meter is identified and bound', focus === 'stream-stop-no' && kept === 0 && toMeter2[0] === 'DATA:STREAM 0' && toMeter2[1] === '*IDN?' && toMeter2.filter((l) => /STREAM/i.test(l)).length === 1 && rx === rxLines,
+        `focus on "${focus}"; after "Leave it streaming" ${kept} lines; after the Send: ${toMeter2.slice(0, 3).join(', ')}, … (${toMeter2.length} lines, ${toMeter2.filter((l) => /STREAM/i.test(l)).length} with STREAM); the fake's received ${rx} bytes on that port = ${rxLines} in the lines kept`);
+    }
 
     // ---- w11: the console over Web Serial ---------------------------------------------------------------------------------
     await page2.click(IN(0, '[data-act="flip"]'));
@@ -267,36 +293,54 @@ export async function serialChecks(browser, base, { check, minutes = 0.5, errors
     check('w11 the console asks meter 1 over Web Serial', answer.kind === 'reply' && answer.text === `HAMEG,HMC8012,${SERIALS[0]},01.207`, `*IDN? answered "${answer.text}" (${answer.kind})`);
 
     // ---- mf9: step M6b: meter 2's stick file read over Web Serial, byte for byte the fake's ---------------------------------
-    await pull(page2, lines2, cursor2);
-    const from9 = lines2.length;
-    await page2.click(IN(1, '[data-act="flip"]'));
-    await until('meter 2\'s files', 3000, () => page2.eval(`${IN(1, '[data-testid="bench-meterfiles"]')} !== null`));
-    await page2.click(`${IN(1, '[data-testid="bench-meterfiles"]')}.querySelector('[data-act="stick-list"][data-where="EXT"]')`);
-    await until('its stick listed', 8000, () => page2.eval(`${IN(1, '[data-act="stick-read"][data-file="B0.CSV"]')} !== null`));
-    const t9 = Date.now();
-    await page2.click(IN(1, '[data-act="stick-read"][data-file="B0.CSV"]'));
-    const saved9 = await until('B0.CSV saved', 30000, () => page2.eval(`(() => { const s = ${IN(1, '[data-testid="bench-meterfiles"]')}; const x = s.querySelector('[data-said="saved"], [data-said="failed"], [data-said="refused"]'); return x === null ? null : { said: x.dataset.said, text: x.textContent, bytes: Number(x.dataset.bytes) }; })()`), 100);
-    const took9 = Date.now() - t9;
-    let text9 = '';
-    if (saved9.said === 'saved') {
-      await sleep(500); // the wait's line goes away as the result comes: let the layout settle before the click
-      await page2.click(IN(1, '[data-act="stick-download"]'));
-      const file9 = await until('the download of B0.CSV', 10000, () => browser.downloads.get('B0.CSV'));
-      browser.downloads.delete('B0.CSV');
-      text9 = readFileSync(file9, 'latin1');
+    // X9 (D81): while REAL_ACTIONS_ALLOWED does not list stick-list and stick-read, meter 1's files on the fake (a real
+    // link) show their buttons off with the sentence why and nothing about its files is sent; listing both runs the
+    // read itself on meter 2, which w10 connects only once stream-stop is listed too (else that check fails loudly).
+    const stickOn = policy.realAllowed.includes('stick-list') && policy.realAllowed.includes('stick-read');
+    if (!stickOn) {
+      await pull(page2, lines2, cursor2);
+      const from9 = lines2.length;
+      await until('meter 1\'s files', 3000, () => page2.eval(`${IN(0, '[data-testid="bench-meterfiles"]')} !== null`));
+      const files9 = await page2.eval(`(() => { const s = ${IN(0, '[data-testid="bench-meterfiles"]')}; const b = [...s.querySelectorAll('[data-act="stick-list"]')]; const w = s.querySelector('[data-said="untried"]'); return { n: b.length, off: b.every((x) => x.disabled), said: w === null ? '' : w.textContent }; })()`);
+      await sleep(1500);
+      await pull(page2, lines2, cursor2);
+      const fileLines = lines2.slice(from9).filter((l) => /^DATA:(LIST|POIN|DATA)/.test(l.line));
+      check('mf9 (locked, D81) Files on the meter on a real meter: List off with the sentence why, and no file line sent',
+        files9.n === 2 && files9.off && /Not tried on real instruments yet/.test(files9.said) && fileLines.length === 0,
+        `${files9.n} list buttons, ${files9.off ? 'all off' : 'SOME ON'}; "${files9.said.trim()}"; ${fileLines.length} file lines sent`);
+      await page2.click(IN(0, '[data-act="flip"]'));
+    } else {
+      await pull(page2, lines2, cursor2);
+      const from9 = lines2.length;
+      await page2.click(IN(1, '[data-act="flip"]'));
+      await until('meter 2\'s files', 3000, () => page2.eval(`${IN(1, '[data-testid="bench-meterfiles"]')} !== null`));
+      await page2.click(`${IN(1, '[data-testid="bench-meterfiles"]')}.querySelector('[data-act="stick-list"][data-where="EXT"]')`);
+      await until('its stick listed', 8000, () => page2.eval(`${IN(1, '[data-act="stick-read"][data-file="B0.CSV"]')} !== null`));
+      const t9 = Date.now();
+      await page2.click(IN(1, '[data-act="stick-read"][data-file="B0.CSV"]'));
+      const saved9 = await until('B0.CSV saved', 30000, () => page2.eval(`(() => { const s = ${IN(1, '[data-testid="bench-meterfiles"]')}; const x = s.querySelector('[data-said="saved"], [data-said="failed"], [data-said="refused"]'); return x === null ? null : { said: x.dataset.said, text: x.textContent, bytes: Number(x.dataset.bytes) }; })()`), 100);
+      const took9 = Date.now() - t9;
+      let text9 = '';
+      if (saved9.said === 'saved') {
+        await sleep(500); // the wait's line goes away as the result comes: let the layout settle before the click
+        await page2.click(IN(1, '[data-act="stick-download"]'));
+        const file9 = await until('the download of B0.CSV', 10000, () => browser.downloads.get('B0.CSV'));
+        browser.downloads.delete('B0.CSV');
+        text9 = readFileSync(file9, 'latin1');
+      }
+      const truth9 = await worker2.eval(`self.__benchFake.fileText('m2', 'EXT', 'B0.CSV')`);
+      await sleep(1500);
+      await pull(page2, lines2, cursor2);
+      const to9 = lines2.slice(from9).filter((l) => l.port === 'bench-port-2').map((l) => l.line);
+      const k9 = to9.indexOf('DATA:DATA? "B0.CSV",EXT');
+      const at9 = lines2.slice(from9).filter((l) => l.port === 'bench-port-2');
+      const quiet9 = k9 >= 0 && k9 + 1 < at9.length ? at9[k9 + 1].at - at9[k9].at : NaN;
+      check('mf9 over Web Serial meter 2\'s stick is listed and B0.CSV (4 200 rows) read to this computer: the download equals the fake meter\'s file byte for byte; the meter got DATA:LOG:STAT?, DATA:LIST? EXT and DATA:POIN?, then nothing between DATA:DATA? and its quiet end',
+        saved9.said === 'saved' && typeof truth9 === 'string' && truth9.length > 90000 && text9 === truth9 && saved9.bytes === truth9.length
+          && to9.includes('DATA:LIST? EXT') && to9.includes('DATA:POIN? "B0.CSV",EXT') && to9.filter((l) => l === 'DATA:LOG:STAT?').length >= 2 && k9 >= 0 && quiet9 >= 3000 && !to9.some((l) => /DEL/i.test(l)),
+        `"${saved9.text}" after ${took9} ms; downloaded ${text9.length} bytes, the fake's file ${truth9 === null ? 'null' : truth9.length} bytes, ${text9 === truth9 ? 'equal' : 'DIFFERENT'}; lines to meter 2 with DATA: ${to9.filter((l) => /^DATA/.test(l)).join(' | ')}; the next line ${quiet9} ms after DATA:DATA?`);
+      await page2.click(IN(1, '[data-act="flip"]'));
     }
-    const truth9 = await worker2.eval(`self.__benchFake.fileText('m2', 'EXT', 'B0.CSV')`);
-    await sleep(1500);
-    await pull(page2, lines2, cursor2);
-    const to9 = lines2.slice(from9).filter((l) => l.port === 'bench-port-2').map((l) => l.line);
-    const k9 = to9.indexOf('DATA:DATA? "B0.CSV",EXT');
-    const at9 = lines2.slice(from9).filter((l) => l.port === 'bench-port-2');
-    const quiet9 = k9 >= 0 && k9 + 1 < at9.length ? at9[k9 + 1].at - at9[k9].at : NaN;
-    check('mf9 over Web Serial meter 2\'s stick is listed and B0.CSV (4 200 rows) read to this computer: the download equals the fake meter\'s file byte for byte; the meter got DATA:LOG:STAT?, DATA:LIST? EXT and DATA:POIN?, then nothing between DATA:DATA? and its quiet end',
-      saved9.said === 'saved' && typeof truth9 === 'string' && truth9.length > 90000 && text9 === truth9 && saved9.bytes === truth9.length
-        && to9.includes('DATA:LIST? EXT') && to9.includes('DATA:POIN? "B0.CSV",EXT') && to9.filter((l) => l === 'DATA:LOG:STAT?').length >= 2 && k9 >= 0 && quiet9 >= 3000 && !to9.some((l) => /DEL/i.test(l)),
-      `"${saved9.text}" after ${took9} ms; downloaded ${text9.length} bytes, the fake's file ${truth9 === null ? 'null' : truth9.length} bytes, ${text9 === truth9 ? 'equal' : 'DIFFERENT'}; lines to meter 2 with DATA: ${to9.filter((l) => /^DATA/.test(l)).join(' | ')}; the next line ${quiet9} ms after DATA:DATA?`);
-    await page2.click(IN(1, '[data-act="flip"]'));
 
     // ---- w12: nothing outside the allow-lists reached any fake device during the whole run -----------------------------
     await pull(page2, lines2, cursor2);
@@ -304,14 +348,14 @@ export async function serialChecks(browser, base, { check, minutes = 0.5, errors
     const all = lines.concat(lines2);
     const bad = all.filter((l) => {
       if (l.port === 'bench-other') return true;
-      if (l.line === 'DATA:STREAM 0') return !(l.tab === 2 && l.port === 'bench-port-2');
+      if (l.line === 'DATA:STREAM 0') return !(streamOn && l.tab === 2 && l.port === 'bench-port-2');
       const allow = l.inst.startsWith('m') ? policy.meter : policy.supply;
       if (policy.parts(l.line).every((p) => allow.has(p))) return false;
       // M6b: the file lines of mf9's list and read (the gate's own patterns), to meter 2 in the second tab only.
-      return !(policy.stick.some((p) => p.test(l.line)) && l.tab === 2 && l.inst === 'm2');
+      return !(stickOn && policy.stick.some((p) => p.test(l.line)) && l.tab === 2 && l.inst === 'm2');
     });
     const kinds = [...new Set(all.map((l) => l.line))].sort();
-    check('w12 every line any fake device received is on its driver\'s or console\'s allow-list; DATA:STREAM 0 once, on the streaming meter after the Send; the other vendor\'s board nothing', bad.length === 0 && all.filter((l) => l.line === 'DATA:STREAM 0').length === 1 && all.length > 500,
+    check('w12 every line any fake device received is on its driver\'s or console\'s allow-list; DATA:STREAM 0 once, on the streaming meter after the Send (none while locked, D81); the other vendor\'s board nothing', bad.length === 0 && all.filter((l) => l.line === 'DATA:STREAM 0').length === (streamOn ? 1 : 0) && all.length > 500,
       `${all.length} lines over both tabs, ${kinds.length} different: ${kinds.join(' | ')}; outside the lists: ${bad.length === 0 ? 'none' : bad.slice(0, 5).map((l) => `${l.port} "${l.line}"`).join(', ')}`);
     await browser.closePage(page2);
   } finally {

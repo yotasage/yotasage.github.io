@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { parseHmcLog } from '../../waveforms/hmcLog';
 import { parseDelimitedText } from '../../waveforms/loaders';
 import type { WaveformDataset } from '../../waveforms/types';
+import { MemDir, MemFile } from '../../serial/logger/fakefs';
 import { dsTimes } from '../log/testrig';
 import type { LogPlan } from '../log/plan';
 import type { BusyView, FileView } from './protocol';
@@ -120,4 +121,24 @@ test('D73 D78 combine: refusals with their reasons, then a combined file of a me
   assert.deepEqual([two.session, two.columns], [again.state().session, ['Time', 'Ref left DCV [V]']], 'the nickname is remembered with the instrument');
   assert.ok(two.rows >= 2 && two.rows <= 3 && (two.first as number) % 10_000 === 0, `${two.rows} rows at 10 s from about 30 s`);
   await again.end();
+});
+
+test('X9 (review 4 finding 2) with a folder set a combined file goes there whole, never in parts (a dropped one leaves nothing: stick.test.ts has the probe)', async () => {
+  const r = await connected();
+  const folder = new MemDir('Bench logs');
+  await r.run(r.client.folder(folder as unknown as FileSystemDirectoryHandle));
+  await r.run(r.client.startLog([M2]));
+  await r.clock.advance(30_000);
+  await r.run(r.client.stopLog());
+  await r.clock.advance(15_000);
+  const made = await r.run(r.client.combine([ref(data(r, M2))], 1000));
+  for (let k = 0; k < 200; k++) await r.clock.advance(10);
+  const there = folder.items.get(made.name);
+  assert.ok(there instanceof MemFile, folder.names().join(', '));
+  const f = r.state().files.find((x) => x.id === made.id) as FileView;
+  assert.equal(f.saved, true);
+  assert.ok(Buffer.from(there.bytes()).equals(Buffer.from(r.text(f), 'utf8')), 'the folder\'s copy is the stored file byte for byte');
+  assert.ok(!folder.names().some((n) => /^Combined_.*\.parts$/i.test(n)), folder.names().join(', '));
+  assert.equal(r.state().folder!.state, 'copying');
+  await r.end();
 });

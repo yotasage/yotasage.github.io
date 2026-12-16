@@ -1,7 +1,7 @@
 // M3 (D20, D73, D78): `combine { files, rateMs }`, the combined file. The worker finds each file named (a finished
 // file of this session, or one found on load), refuses what cannot be combined with the reason, and streams them
 // through `combineFiles` (lib/bench/log/combine.ts) into a new file of this session, `Combined_<date>_<time>.csv`
-// (kind `combined`), which goes to the folder like any other while one is set (K2). One at a time; a `combine` wait
+// (kind `combined`), which goes to the folder once whole while one is set (K2; X9: never a part of it). One at a time; a `combine` wait
 // counts the input rows read. Reached from `BenchTools.run` by one `case`.
 
 import type { Clock } from '../clock';
@@ -21,6 +21,8 @@ export interface CombineHost {
   begin(what: BusyView['what'], key: string | null, total: number): BusyView;
   end(b: BusyView): void;
   touch(): void;
+  /** X9 (review 4 finding 2): a finished combined file goes to the folder (made while one was set). */
+  toFolder?(id: string): void;
 }
 
 /** Why a file of this name cannot be combined ('' when it can, by its name). */
@@ -106,7 +108,10 @@ export class Combiner {
     let k = 1;
     while (taken.has(combinedName(local, k))) k++;
     const name = combinedName(local, k);
-    const file = store.create(name, 'combined', 'csv', t0);
+    // X9 (review 4 finding 2): written in the browser only, to the folder once whole (a stopped or failed one leaves
+    // no part there).
+    const folder = store.toFolder;
+    const file = store.create(name, 'combined', 'csv', t0, true);
     let ok = false;
     try {
       const sources: CombineSource[] = [];
@@ -140,6 +145,7 @@ export class Combiner {
       const e = store.entry(file);
       await store.released(e);
       ok = true;
+      if (folder) host.toFolder?.(e.id);
       return { session: store.session, id: e.id, name, rows: res.rows, columns: res.columns, bytes: res.bytes, inputRows: res.inputRows, skipped: res.skipped, first: res.first, last: res.last };
     } finally {
       if (!ok) {

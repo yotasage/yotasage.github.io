@@ -99,6 +99,29 @@ export function actionRefusal(name: ActionName, line: string, policy: Policy, gr
   return `"${line}" is not a line the action "${name}" sends.`;
 }
 
+// --- X9 (D81, review 4 finding 1): the lock on the real instruments ------------------------------------------------
+// Set clocks, the files on the meter and Stop the stream were built and checked on simulated instruments only. Until
+// the owner has run each once on his own instruments ("Before first real use" in notes-M4.md, notes-M5.md, and
+// D67's first use), the worker refuses them on every link that is not to the in-page simulators (`#sim`), before
+// anything is sent; the page shows them as unavailable with the same sentence. The fake Web Serial of the browser
+// harness goes through the real transport, so it counts as real. Allowing one after the owner's first real run is
+// one line: add its name here (`stick-list` and `stick-read` together for "Files on the meter").
+
+/** The actions allowed on real instruments. Empty until the owner's first real runs. */
+export const REAL_ACTIONS_ALLOWED: readonly ActionName[] = [];
+
+/** The reason a locked action gives (the page says it in its own words, `bench.untried`). */
+export const NOT_TRIED = 'Not tried on the real instruments yet: this waits for the owner’s first test.';
+
+/** Why `name` is refused on a link (`simulated`: to the in-page simulators), or `null`. */
+export function realRefusal(name: ActionName, simulated: boolean, allowed: readonly ActionName[] = REAL_ACTIONS_ALLOWED): string | null {
+  return simulated || allowed.includes(name) ? null : NOT_TRIED;
+}
+
+/** X9 (review 4 finding 3): the USB id of an HMC8012 (Rohde & Schwarz `0aad`, product `00ff`). "Stop the stream" is
+ * offered and sent only to a port with it: a stray numeric reply makes any port look "streaming". */
+export const HMC8012_USB = '0aad:00ff';
+
 /** A port found streaming is not identified yet: its session is on the identify list, which allows only the stop of
  * the stream as an action. */
 export const STREAM_STOP_POLICY: Policy = {

@@ -114,6 +114,21 @@ export class FolderCopy {
     return this.serial(() => this.saveOne(session, id));
   }
 
+  /** X9 (review 4 finding 2): a file of this session made whole in the browser (a stick or combined file, created
+   * with `whole`) goes to the folder now, as "Save to the folder" would, when one is set; nothing when none is. A
+   * failure is the folder's state and problem, as the live copy's; the file stays in the browser. */
+  whole(id: string): Promise<void> {
+    if (this.dir === null) return Promise.resolve();
+    return this.serial(async () => {
+      if (this.dir === null) return;
+      try {
+        await this.saveOne(this.store().session, id);
+      } catch (e) {
+        if (this.dir !== null) this.fail(e);
+      }
+    });
+  }
+
   /** At shutdown, after every file was closed: the joins of the files just closed are written, then the copy stops. */
   async end(): Promise<void> {
     await this.queue.catch(() => undefined);

@@ -7,11 +7,13 @@
 // - `setChoice`: the tick box of "Set clocks from this computer" for one instrument. A meter is ticked by default
 //   only when its own log is known to be off; a meter whose own log runs cannot be ticked (the worker would refuse
 //   it anyway, after asking again right before); a supply is never ticked by default (D36, D75: its own log is not
-//   read, so the tool cannot tell).
+//   read, so the tool cannot tell). X9 (D81): an instrument that is not simulated cannot be ticked until
+//   `REAL_ACTIONS_ALLOWED` lists `clock-set`.
 // - `combineWhy`: why a listed file cannot go into a combined file ('' when it can), by the worker's own rule
 //   (worker/combine.ts `combineNameRefusal`) and the file's state.
 
 import { dataKind, isCombinedName, parseDataName } from '../log/names';
+import { REAL_ACTIONS_ALLOWED, realRefusal, type ActionName } from '../scpi/policy';
 import type { ClockView, FileView, InstrumentView } from '../worker/protocol';
 
 /** A text as a word key and its values. */
@@ -58,8 +60,10 @@ export interface SetChoice {
 }
 
 /** The tick box of one connected instrument in "Set clocks from this computer" (D75). */
-export function setChoice(i: InstrumentView): SetChoice {
+export function setChoice(i: InstrumentView, allowed: readonly ActionName[] = REAL_ACTIONS_ALLOWED): SetChoice {
   const supply = i.driver === 'hmc8042';
+  // X9 (D81): not on a real instrument until the owner's first test (the worker refuses it too).
+  if (realRefusal('clock-set', i.simulated, allowed) !== null) return { key: i.key, supply, can: false, ticked: false, note: { key: 'bench.untried' } };
   if (supply) return { key: i.key, supply, can: true, ticked: false, note: { key: 'bench.clock.supplyNote' } };
   const own = i.meter !== null ? i.meter.logging : null;
   if (own === true) return { key: i.key, supply, can: false, ticked: false, note: { key: 'bench.clock.ownLog' } };

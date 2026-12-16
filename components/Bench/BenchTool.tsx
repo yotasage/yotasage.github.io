@@ -1,5 +1,6 @@
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { HMC8012_USB, realRefusal } from '../../lib/bench/scpi/policy';
 import { REQUEST_FILTERS } from '../../lib/bench/transport/webserial';
 import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, setPageView, SETTINGS_KEY, showsBack, stopAfterMs } from '../../lib/bench/view/settings';
 import { type BenchClient, type BenchSupport, benchSupport } from '../../lib/bench/worker/client';
@@ -413,7 +414,15 @@ export default function BenchTool() {
               <li key={p.id} data-status={p.status} data-port={p.id}>
                 <b>{p.label}</b>: {t(`bench.port.${p.status}`)}
                 {p.message !== '' && p.status !== 'streaming' && <span className={styles.dim}> ({p.message})</span>}
-                {p.status === 'streaming' && client !== null && (
+                {p.status === 'streaming' && client !== null && p.usb !== HMC8012_USB && <span className={styles.dim} data-said="not-meter"> {t('bench.stream.notMeter')}</span>}
+                {p.status === 'streaming' && client !== null && p.usb === HMC8012_USB && realRefusal('stream-stop', p.simulated) !== null && (
+                  <>
+                    {' '}
+                    <button type="button" className={styles.btnSmall} data-act="stream-stop" disabled>{t('bench.stream.stop')}</button>
+                    <span className={styles.dim} data-said="untried"> {t('bench.untried')}</span>
+                  </>
+                )}
+                {p.status === 'streaming' && client !== null && p.usb === HMC8012_USB && realRefusal('stream-stop', p.simulated) === null && (
                   <>
                     {' '}
                     <Confirm

@@ -81,6 +81,11 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
   (judged as sent: no trimming, no case change); `STREAM_STOP_POLICY` (the identify list plus `stream-stop`, set on a
   streaming port's session for that one line). M4: `ON_REQUEST` ones (`clock-set`, `stick-*`) also
   need `ScpiSession.grant` (`actionRefusal(…, granted?)`).
+- X9 (D81), the lock on the real instruments: `REAL_ACTIONS_ALLOWED: readonly ActionName[]` (empty until the owner's
+  first real runs; allowing one is adding its name), `NOT_TRIED` (the refusal), `realRefusal(name, simulated,
+  allowed = REAL_ACTIONS_ALLOWED)`, used by `worker/clocks.ts` (set), `worker/stick.ts`, `worker/stream.ts` and the
+  page (`view/clocks.ts` `setChoice`, `MeterFiles.tsx`, `BenchTool.tsx`); `HMC8012_USB` (`0aad:00ff`, finding 3: the
+  only USB id Stop the stream is offered and sent to; a simulated port gives its device's id, `sim/bench.ts`).
 
 ### `scpi/session.ts`
 
@@ -294,7 +299,8 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 - `BENCH_ROOT` (`'bench'`), `NAMES_FILE`, `benchRoot(): Promise<DirLike>` (OPFS).
 - `class BenchStore`: `static open(root: DirLike, { clock, time, flushMs? (1000), lock? }): Promise<BenchStore>`;
   `session`, `journal`, `root`, `time`, `names: NameCounter`, `errors: string[]`;
-  `create(name, logger, format: LogFormat, t): LogFile`, `write(file, data: Uint8Array)` (raise `file.records` first),
+  `create(name, logger, format: LogFormat, t, whole = false): LogFile` (X9: `whole` keeps it in the browser while
+  written, for stick and combined files, which `FolderCopy.whole` saves to the folder once whole), `write(file, data: Uint8Array)` (raise `file.records` first),
   `close(file)`, `entry(file): JournalEntry`, `flush()`;
   `list(): StoredFile[]`, `find(id): JournalEntry | undefined`, `released(entry): Promise<void>`,
   `isReleased(entry): boolean`, `onReleased(fn: (file: StoredFile) => void): () => void` (D49),

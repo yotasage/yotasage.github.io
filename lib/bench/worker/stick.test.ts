@@ -14,6 +14,9 @@ import { ACTIONS, refusal } from '../scpi/policy';
 import { HMC8012_POLICY } from '../drivers/hmc8012';
 import type { SimHmc8012 } from '../sim/hmc8012';
 import type { BusyView } from './protocol';
+import { MemDir, MemFile } from '../../serial/logger/fakefs';
+import type { DirLike } from '../../serial/logger/files';
+import { settle } from '../clock';
 import { BENCHES, connected, M1, M2, S1, SERIALS, type Rig } from './testrig';
 
 const FILE_LINE = /^DATA:(LIST|POIN|DATA)\?/;
@@ -259,6 +262,59 @@ test('M6b a cancelled read says so in its wait until the meter has finished send
   const rep = await r.clock.run(reading, 50, 60_000);
   assert.equal(rep.read!.result, 'cancelled');
   assert.equal(r.state().busy.some((b) => b.what === 'stick'), false);
+  await r.end();
+});
+
+/** Every name in a folder, sub-folders as `name/` with their own names after it. */
+function tree(d: MemDir, at = ''): string[] {
+  const out: string[] = [];
+  for (const n of d.names()) {
+    const x = d.items.get(n);
+    if (x instanceof MemDir) out.push(`${at}${n}/`, ...tree(x, `${at}${n}/`));
+    else out.push(`${at}${n}`);
+  }
+  return out;
+}
+
+/** Lets the folder's awaits run, the clock moving 10 ms a turn. */
+async function drained(r: Rig, ms: number): Promise<void> {
+  for (let k = 0; k < ms / 10; k++) {
+    await settle();
+    await r.clock.advance(10);
+  }
+}
+
+test('X9 (review 4 finding 2) with a folder set, a cancelled read leaves nothing in it and no problem; a saved one goes there whole', async () => {
+  const r = await connected();
+  const folder = new MemDir('Bench logs');
+  await r.run(r.client.folder(folder as DirLike as unknown as FileSystemDirectoryHandle));
+  await r.run(r.client.stickList(M1, 'EXT'));
+  // The probe of review 4: A1.CSV cancelled after 4.5 s, past the folder's first 10 s part tick of the session.
+  const reading = r.client.stickRead(M1, 'EXT', 'A1.CSV');
+  await r.clock.advance(4500);
+  await r.run(r.client.stickCancel(M1));
+  const rep = await r.clock.run(reading, 50, 60_000);
+  assert.equal(rep.read!.result, 'cancelled');
+  await drained(r, 25_000);
+  assert.deepEqual(tree(folder).filter((n) => /^A1/i.test(n)), [], 'no part and no A1.CSV in the folder');
+  const f = r.state().folder!;
+  assert.equal(f.state, 'copying', f.error ?? '');
+  assert.equal(f.error, null);
+  assert.ok(!r.state().problems.some((p) => /Copying to the folder/.test(p)), r.state().problems.join(' | '));
+  assert.equal(r.state().files.filter((x) => x.kind === 'stick').length, 0, 'nothing kept');
+
+  // A read that ends well: whole in the folder, byte for byte, never in parts.
+  const ok = await r.clock.run(r.client.stickRead(M1, 'EXT', 'A2.CSV'), 50, 60_000);
+  assert.equal(ok.read!.result, 'saved', ok.read!.reason);
+  await drained(r, 2000);
+  const truth = r.sim.meters[0].files.text('EXT', 'A2.CSV');
+  const there = folder.items.get('A2.CSV');
+  assert.ok(there instanceof MemFile, `${tree(folder).join(', ')} | ${JSON.stringify(r.state().folder)} | ${r.state().problems.join(' | ')}`);
+  assert.equal(latin1(there.bytes()), truth);
+  assert.deepEqual(tree(folder).filter((n) => /^A[12]/i.test(n)), ['A2.CSV']);
+  const view = r.state().files.find((x) => x.kind === 'stick' && x.name === 'A2.CSV');
+  assert.equal(view?.saved, true);
+  assert.equal(r.state().folder!.state, 'copying');
   await r.end();
 });
 

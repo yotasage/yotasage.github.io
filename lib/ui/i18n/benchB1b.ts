@@ -57,6 +57,10 @@ export const en = {
   'bench.stream.why.busy': 'The port is busy: try again in a moment.',
   'bench.stream.why.still': 'The meter still streams after "DATA:STREAM 0": switch it off and on, then press Connect all.',
   'bench.stream.why.unknown': 'The stream stopped, but the meter was not identified ({why}).',
+  'bench.stream.why.notMeter': 'This port is not known to be an HMC8012 multimeter, so nothing was sent: switch the instrument off and on, then press Connect all.',
+  'bench.stream.notMeter': 'It is not known to be an HMC8012 multimeter: switch it off and on, then press Connect all.',
+  // X9 (D81): Set clocks, Files on the meter and Stop the stream on an instrument that is not simulated.
+  'bench.untried': 'Not tried on real instruments yet: this waits for a first test on the bench. It works with the simulated instruments.',
 
   'bench.col.check': 'Connect all instruments when the page opens',
   'bench.col.note': 'As "Connect all": the tool connects every instrument this browser may already reach, and only reads them. Off unless you turn it on.',
@@ -143,6 +147,9 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.stream.why.busy': 'Porten er opptatt: prøv igjen om et øyeblikk.',
   'bench.stream.why.still': 'Multimeteret strømmer fortsatt etter «DATA:STREAM 0»: slå det av og på, og trykk så Koble til alle.',
   'bench.stream.why.unknown': 'Strømmen stoppet, men multimeteret ble ikke identifisert ({why}).',
+  'bench.stream.why.notMeter': 'Denne porten er ikke kjent som et HMC8012-multimeter, så ingenting ble sendt: slå instrumentet av og på, og trykk så Koble til alle.',
+  'bench.stream.notMeter': 'Den er ikke kjent som et HMC8012-multimeter: slå den av og på, og trykk så Koble til alle.',
+  'bench.untried': 'Ikke prøvd på ekte instrumenter ennå: dette venter på en første test på benken. Det virker med de simulerte instrumentene.',
 
   'bench.col.check': 'Koble til alle instrumenter når siden åpnes',
   'bench.col.note': 'Som «Koble til alle»: verktøyet kobler til alle instrumenter denne nettleseren allerede når, og leser dem bare. Av med mindre du slår det på.',

@@ -27,7 +27,9 @@ A meter left **streaming** (by another program, or an earlier tab, that sent it 
 without being asked, so the tool cannot identify it. Its port's line says so and offers **Stop the stream**, which
 first asks: "Send "DATA:STREAM 0" to …? It is the only line sent." **Send DATA:STREAM 0** sends that one line, waits
 until the meter is quiet, and then identifies and connects it as usual; **Leave it streaming** sends nothing. Nothing
-is sent to a streaming meter unless you ask. (So far checked on simulated meters only.)
+is sent to a streaming meter unless you ask. It is offered only for a port with an HMC8012's USB id; another port
+that looks streaming says to switch the instrument off and on. (So far checked on simulated meters only: on real
+meters the button is off, "Not tried on real instruments yet", until a first test on the bench.)
 
 The page only asks questions. It cannot read whether an instrument is in Local or Remote, so it says neither: a
 display shows the link, "Reading", "Paused" or "No link". **Pause reading** stops the page's questions to that instrument (for example while you
@@ -187,7 +189,8 @@ clipboard, the text is shown selected to copy by hand.
   was not set. The events file has a `clock-set` line for each.
 - When to set: before a run whose instruments' own logs you want to line up with the tool's files, with the
   instruments' own logs stopped. Setting clocks has so far been checked on simulated instruments only and has not
-  been tried on the real ones yet.
+  been tried on the real ones yet: until then a real instrument cannot be ticked ("Not tried on real instruments
+  yet"), and only the simulated ones can be set. Measuring works on all.
 
 ## Files on the meter
 
@@ -208,8 +211,11 @@ clipboard, the text is shown selected to copy by hand.
   first), while the meter's own log runs (stop it at the meter; the tool asks again right before), while it is left
   to its front panel, and for a file the meter did not list on this connection (list again after a reconnect).
 - A supply's files are not read: read its stick on a computer, or put it in a meter.
-- Reading a meter's files has so far been checked on simulated meters only. Until it is tried on the real meters,
-  read a file a while after its log stopped (the meter may still be writing the end of it to the stick).
+- Reading a meter's files has so far been checked on simulated meters only: on a real meter the List buttons are
+  off ("Not tried on real instruments yet") until a first test on the bench. Once allowed, read a file a while after
+  its log stopped (the meter may still be writing the end of it to the stick).
+- With a folder set, a file read from the meter goes to the folder once it is whole; a cancelled or failed read
+  leaves nothing there.
 
 ## Cards, details and pins
 

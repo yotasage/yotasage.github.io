@@ -34,6 +34,11 @@ merge; **later** = backlog.
 | 7 | **The page puts the worker's reasons into words by matching English sentences.** `whyOf` maps each worker text to an i18n key by regex. A reason the list misses is shown in English on the Bokmål page (`con.why.other`). Nothing ties the rules to the sentences: changing a worker sentence silently drops the translation. | later | `lib/bench/view/console.ts:28–92` | A new or reworded refusal in `stick.ts`, `clocks.ts` or `folder.ts` ("No folder is set: pick one first." already has no rule) appears in English in NB. **Fix:** have the worker reject with a code and variables (`{ code: 'stick.logging' }`) and keep the English text only for the events file. Or add a unit test that runs every `throw new Error(` sentence of `lib/bench/worker/*.ts` through `whyOf`. |
 | 8 | **A `DATA:DATA?` whose first byte comes after 5 s gets `SYST:ERR?` sent into it.** On the first-byte timeout, the session's usual recovery runs (drain, then `SYST:ERR?`). If the meter starts sending after the drain gives up, rule 1 cuts the reply. | later | `lib/bench/scpi/session.ts:322–340` (READ uses the generic timeout path) | Not seen on the stick (0.1–0.35 s), but internal memory under load is unmeasured. The read fails with a `-410` in the queue; nothing is lost but the read. **Fix:** for READ, drain until quiet for `quietMs` (not the default) before `SYST:ERR?`. |
 
+**Since (step X9, [notes-X9.md](notes-X9.md)):** findings 1–3 are fixed: 1 by the lock D81 (`REAL_ACTIONS_ALLOWED`, empty
+until the owner's first real runs), 2 by writing stick and combined files in the browser only and saving them to
+the folder once whole, 3 by sending `DATA:STREAM 0` only to a port with the HMC8012's USB id. Findings 4–8 are filed
+as BL529–BL533 in [../backlog/bench.md](../backlog/bench.md).
+
 ## Found sound
 
 - **The gate (D80).** `actionRefusal` judges the line exactly as sent (no trim, no case change). It needs the action on

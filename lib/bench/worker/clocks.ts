@@ -8,9 +8,11 @@
 // write, sent through the action gate with `clock-set` opened on each session for this command only; a meter whose
 // own log runs is refused (asked again right before, D58), a supply only when `supplies` names it (its own log is
 // not read, D36, D61 d), an instrument paused for its front panel or not connected is never touched, and two sets
-// never overlap.
+// never overlap. X9 (D81): an instrument that is not simulated is refused before anything is sent to it until
+// `REAL_ACTIONS_ALLOWED` lists `clock-set` (measuring stays).
 
 import { measureClock, setClocks, Stop, type ClockEnv, type ClockReading, type SetOutcome, type SetTarget } from '../drivers/clock';
+import { realRefusal } from '../scpi/policy';
 import type { Inst } from './state';
 import type { BusyView, ClockResult, ClocksReply, ClockView } from './protocol';
 import type { ToolHost } from './tools';
@@ -125,7 +127,12 @@ export class Clocks {
         else if (i!.identity.driver === 'hmc8042' && !ticked.has(key)) {
           // D36, D61 d: an unticked supply gets nothing at all, not even a line in the events file.
           done(result(key, 'refused', 'A supply is set only when it is ticked: the tool cannot tell whether it logs on its own (its Log is not read).'), false);
-        } else candidates.push(i!);
+        } else {
+          // X9 (D81): not on a real instrument until the owner's first test; nothing is sent to it, not even a query.
+          const locked = realRefusal('clock-set', i!.simulated, host.realAllowed);
+          if (locked !== null) done(result(key, 'refused', locked), true);
+          else candidates.push(i!);
+        }
       }
       // Measured just before (also for the midnight check); one that cannot be read is not set.
       const targets: SetTarget[] = [];

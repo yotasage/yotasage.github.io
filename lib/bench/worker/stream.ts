@@ -4,10 +4,12 @@
 // (hmc8012.md "Streaming"), so the line is drained until it has been quiet for 300 ms (2 s at most), and then the
 // port is identified as usual and the meter bound by its serial number. A `stream-stop` line in the events file
 // says what was sent and drained. Whether the real meter takes the line (and goes to Remote) is not tried yet: the
-// first use on a real meter waits for the owner (D37).
+// first use on a real meter waits for the owner (D37): X9 (D81) refuses it on every port that is not simulated
+// until `REAL_ACTIONS_ALLOWED` lists it. X9 (review 4 finding 3): only a port whose USB id is the HMC8012's
+// (`0aad:00ff`) gets the line; a stray numeric reply can make any port look "streaming".
 
 import { SESSION } from '../log/events';
-import { IDENTIFY_POLICY, STREAM_STOP_POLICY } from '../scpi/policy';
+import { HMC8012_USB, IDENTIFY_POLICY, realRefusal, STREAM_STOP_POLICY } from '../scpi/policy';
 import type { DrainResult, ScpiSession } from '../scpi/session';
 import type { ToolHost } from './tools';
 
@@ -22,6 +24,9 @@ export async function streamStop(host: ToolHost, portId: string): Promise<void> 
   if (rec === undefined) throw new Error(`No port ${portId}.`);
   const label = rec.handle.label;
   if (rec.status !== 'streaming') throw new Error(`${label} is not streaming: nothing was sent.`);
+  if (rec.handle.usb !== HMC8012_USB) throw new Error(`${label} is not known to be an HMC8012 meter, so nothing was sent: switch the instrument off and on, then connect again.`);
+  const locked = realRefusal('stream-stop', rec.handle.simulated, host.realAllowed);
+  if (locked !== null) throw new Error(locked);
   if (rec.busy) throw new Error(`${label} is busy: try again in a moment.`);
   host.open();
   const b = host.begin('stream-stop', portId, 0);

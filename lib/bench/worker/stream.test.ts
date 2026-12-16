@@ -109,6 +109,31 @@ test('K1 a stream stopped at the meter itself before the click: the line is stil
   await r.end();
 });
 
+test('X9 (review 4 finding 3) a port that only looks streaming but is not an HMC8012 by its USB id gets nothing', async () => {
+  const r = makeRig();
+  const s = r.sim.supplies[0];
+  const own = s.command.bind(s);
+  // A late numeric reply (a dead tab's MEAS:VOLT?) where the *IDN? reply should be: the port looks "streaming".
+  s.command = (line: string, t: number) => {
+    if (line !== '*IDN?') return own(line, t);
+    s.log.push(line);
+    return '5.000';
+  };
+  await r.run(r.client.start());
+  await r.run(r.client.connect());
+  await r.clock.advance(1500);
+  const port = r.state().ports.find((p) => p.status === 'streaming');
+  assert.ok(port !== undefined, JSON.stringify(r.state().ports.map((p) => [p.label, p.status])));
+  assert.equal(port.usb, '0aad:0135');
+  const mark = s.log.length;
+  await assert.rejects(r.run(r.client.streamStop(port.id)), /is not known to be an HMC8012 meter, so nothing was sent: switch the instrument off and on/);
+  await r.clock.advance(3000);
+  assert.deepEqual(s.log.slice(mark), [], 'not a line');
+  assert.ok(!s.log.some((l) => l.startsWith('DATA')));
+  assert.ok(!r.events().some((f) => f[2] === 'stream-stop'), 'no stream-stop line: nothing was sent');
+  await r.end();
+});
+
 test('K1 nothing but the allow-lists and the one action line reached a simulated instrument in this file', () => {
   let stops = 0;
   for (const b of BENCHES) {

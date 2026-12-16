@@ -185,12 +185,17 @@ export class BenchStore {
 
   // --- files -----------------------------------------------------------------------------------------------------
 
-  /** Opens a new file that starts at stamp `t`. `logger` is the instrument's key (`HMC8012:029970603`) or `events`. */
-  create(name: string, logger: string, format: LogFormat, t: number): LogFile {
+  /** Opens a new file that starts at stamp `t`. `logger` is the instrument's key (`HMC8012:029970603`) or `events`.
+   * X9 (review 4 finding 2): `whole` keeps it in the browser while it is written, also while a folder is set (no
+   * part of it goes to the folder): a stick or combined file, which is dropped when it does not end well and goes to
+   * the folder only once whole (`FolderCopy.whole`). */
+  create(name: string, logger: string, format: LogFormat, t: number, whole = false): LogFile {
     const wall = t + this.time.offsetMs;
     const file: LogFile = { logger, loggerId: 0, name, format, index: this.index++, pair: { stamp: t, wall }, stamp: t, wall, bytes: 0, records: 0 };
     this.journal.open(file);
-    this.entryOf.set(file, this.journal.entries[this.journal.entries.length - 1]);
+    const e = this.journal.entries[this.journal.entries.length - 1];
+    if (whole && e.dest !== 'browser') this.journal.setDest(e, 'browser');
+    this.entryOf.set(file, e);
     return file;
   }
 

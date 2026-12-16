@@ -43,6 +43,9 @@ const RULES: readonly [RegExp, string, readonly string[]][] = [
   [/ is busy: try again in a moment\.$/, 'stream.why.busy', []],
   [/ still streams after "DATA:STREAM 0"/, 'stream.why.still', []],
   [/ stopped streaming but was not identified \((.+)\)\.$/, 'stream.why.unknown', ['why']],
+  [/ is not known to be an HMC8012 meter, so nothing was sent/, 'stream.why.notMeter', []],
+  // X9 (D81): the lock on the real instruments (scpi/policy.ts NOT_TRIED).
+  [/^Not tried on the real instruments yet/, 'untried', []],
   // M6a: the clocks (worker/clocks.ts, drivers/clock.ts) and the combined file (worker/combine.ts, log/combine.ts).
   [/^Its own log runs: /, 'clock.why.ownLog', []],
   [/^(It did not say whether its own log runs|It answered ".*" when asked whether its own log runs)/, 'clock.why.ownLogUnknown', []],

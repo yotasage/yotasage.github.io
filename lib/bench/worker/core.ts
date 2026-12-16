@@ -22,6 +22,7 @@ import { EventLog, meterStateText, SESSION, supplyStateText } from '../log/event
 import { logTime } from '../log/hmcFormat';
 import { MeterLog, SupplyLog } from '../log/instrumentLog';
 import { BenchStore, recoverFiles, tidy, type RecoveredFile } from '../log/store';
+import { REAL_ACTIONS_ALLOWED, type ActionName } from '../scpi/policy';
 import type { CloseInfo } from '../transport/transport';
 import { debugReport, instrumentExtra, type InstrumentExtra } from './debug';
 import { Diagnostics, meterNotes, supplyNotes, type DiagNote } from './diagnostics';
@@ -62,6 +63,8 @@ export interface CoreConfig {
   flushMs?: number;
   /** At most one message to the page per this many ms; default 100. */
   liveMs?: number;
+  /** X9 (D81): the actions allowed on instruments that are not simulated; default `REAL_ACTIONS_ALLOWED`. */
+  realAllowed?: readonly ActionName[];
 }
 
 const EMPTY: Record<string, never> = {};
@@ -122,7 +125,7 @@ export class BenchCore {
       end: (b) => this.end(b),
     };
     this.scan = new PortScan(host);
-    this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered, stop: (keys) => this.setLogging(false, keys), wallOffset: this.offset, zone: cfg.zone });
+    this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered, stop: (keys) => this.setLogging(false, keys), wallOffset: this.offset, zone: cfg.zone, realAllowed: cfg.realAllowed ?? REAL_ACTIONS_ALLOWED });
     if (cfg.ports !== null) this.scan.add(cfg.ports, false);
   }
 

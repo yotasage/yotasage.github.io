@@ -1,5 +1,6 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import { offerDownload } from '../../lib/serial/logger/download';
+import { realRefusal } from '../../lib/bench/scpi/policy';
 import { fileWords, isSupply, MeterFilesMemory, NO_FILES, readsFiles, stickWait, type Said, type Where } from '../../lib/bench/view/stick';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import { type BusyView, errorText, type InstrumentView } from '../../lib/bench/worker/protocol';
@@ -56,6 +57,9 @@ export default function MeterFiles({ inst, client, busy }: Props) {
   if (!readsFiles(inst)) return null;
 
   const linked = inst.status === 'connected';
+  // X9 (D81): not on a real meter until the owner's first test (the worker refuses it too): off, with the sentence.
+  const noList = realRefusal('stick-list', inst.simulated) !== null;
+  const noRead = realRefusal('stick-read', inst.simulated) !== null;
   const wait = busy !== undefined ? stickWait(busy, key) : undefined;
   const working = inst.files === true || s.listing !== null || s.reading !== null;
   const reading = s.reading !== null || (inst.files === true && s.listing === null);
@@ -89,14 +93,15 @@ export default function MeterFiles({ inst, client, busy }: Props) {
       <p className={tools.label}>{t('bench.stick.title')}</p>
       <p className={tools.note}>{t('bench.stick.intro')}</p>
       <div className={tools.row}>
-        <button type="button" className={bench.btnSmall} data-act="stick-list" data-where="EXT" disabled={!linked || working} aria-label={t('bench.stick.listExtAria', { name: instName(inst) })} onClick={() => list('EXT')}>
+        <button type="button" className={bench.btnSmall} data-act="stick-list" data-where="EXT" disabled={!linked || working || noList} aria-label={t('bench.stick.listExtAria', { name: instName(inst) })} onClick={() => list('EXT')}>
           {t('bench.stick.listExt')}
         </button>
-        <button type="button" className={bench.btnSmall} data-act="stick-list" data-where="INT" disabled={!linked || working} title={t('bench.stick.listIntHelp')} onClick={() => list('INT')}>
+        <button type="button" className={bench.btnSmall} data-act="stick-list" data-where="INT" disabled={!linked || working || noList} title={t('bench.stick.listIntHelp')} onClick={() => list('INT')}>
           {t('bench.stick.listInt')}
         </button>
       </div>
       {!linked && <p className={tools.note} data-said="unlinked">{t('bench.stick.unlinked')}</p>}
+      {(noList || noRead) && <p className={tools.note} data-said="untried">{t('bench.untried')}</p>}
       {s.files !== null && s.where !== null && (
         <>
           <p className={tools.note} data-said="listed" data-where={s.where} data-n={s.files.length}>
@@ -108,7 +113,7 @@ export default function MeterFiles({ inst, client, busy }: Props) {
                 <li key={f.name} data-file={f.name} data-rows={f.rows ?? undefined} data-bytes={f.bytes ?? undefined}>
                   <span className={tools.stickName}>{f.name}</span>
                   <span className={tools.stickMeta}>{fileWords(f, fmtBytes, fmtCount).map((w) => say(w, t)).join(' · ')}</span>
-                  <button type="button" className={bench.btnSmall} data-act="stick-read" data-file={f.name} disabled={!linked || working} aria-label={t('bench.stick.readAria', { name: f.name })} onClick={() => read(s.where as Where, f.name)}>
+                  <button type="button" className={bench.btnSmall} data-act="stick-read" data-file={f.name} disabled={!linked || working || noRead} aria-label={t('bench.stick.readAria', { name: f.name })} onClick={() => read(s.where as Where, f.name)}>
                     {t('bench.stick.read')}
                   </button>
                 </li>

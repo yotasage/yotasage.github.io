@@ -129,7 +129,7 @@ export interface PortView {
   id: string;
   /** `USB 0aad:00ff (1)` or `simulated HMC8012 (1)`. */
   label: string;
-  /** `0aad:00ff`, '' for a simulated port. */
+  /** `0aad:00ff`; a simulated port gives the id of the instrument it emulates (X9). */
   usb: string;
   simulated: boolean;
   status: PortStatus;

@@ -8,6 +8,7 @@ import { en as b2En, nb as b2Nb } from '../../ui/i18n/benchB2';
 import type { FileView, InstrumentView } from '../worker/protocol';
 import { ageWords, clockWords, combineWhy, offsetSize, setChoice, settable } from './clocks';
 import { whyOf } from './console';
+import { NOT_TRIED } from '../scpi/policy';
 
 const clock = (offsetS: number, uncMs = 4, t = 1_000_000) => ({ offsetS, uncMs, t, why: 'connect' as const });
 
@@ -25,8 +26,18 @@ test('M6a a measured offset in words: ahead, behind, level; ms under a second; i
   assert.deepEqual(ageWords(c, c.t + 2 * 86_400_000), { key: 'bench.clock.ageD', vars: { n: '2' } });
 });
 
-const inst = (key: string, driver: 'hmc8012' | 'hmc8042' | 'generic', status: string, logging: boolean | null = false) =>
-  ({ key, driver, status, meter: driver === 'hmc8012' ? { logging } : null, supply: driver === 'hmc8042' ? {} : null }) as unknown as InstrumentView;
+const inst = (key: string, driver: 'hmc8012' | 'hmc8042' | 'generic', status: string, logging: boolean | null = false, simulated = true) =>
+  ({ key, driver, status, simulated, meter: driver === 'hmc8012' ? { logging } : null, supply: driver === 'hmc8042' ? {} : null }) as unknown as InstrumentView;
+
+test('X9 (D81) a real instrument cannot be ticked until clock-set is allowed on real ones, with the sentence why', () => {
+  const untried = { key: 'bench.untried' };
+  assert.deepEqual(setChoice(inst('m1', 'hmc8012', 'connected', false, false)), { key: 'm1', supply: false, can: false, ticked: false, note: untried });
+  assert.deepEqual(setChoice(inst('s1', 'hmc8042', 'connected', false, false)), { key: 's1', supply: true, can: false, ticked: false, note: untried });
+  assert.deepEqual(setChoice(inst('m1', 'hmc8012', 'connected', false, false), ['clock-set']), { key: 'm1', supply: false, can: true, ticked: true, note: null });
+  assert.deepEqual(whyOf(NOT_TRIED), untried);
+  assert.deepEqual(whyOf('USB 0aad:0135 (3) is not known to be an HMC8012 meter, so nothing was sent: switch the instrument off and on, then connect again.'), { key: 'bench.stream.why.notMeter' });
+  for (const words of [b1bEn, b1bNb]) assert.ok((words as Record<string, string>)['bench.untried'].length > 20);
+});
 
 test('M6a set clocks (D75): a meter ticked only when its own log is known off, a supply never by default', () => {
   assert.deepEqual(setChoice(inst('m1', 'hmc8012', 'connected', false)), { key: 'm1', supply: false, can: true, ticked: true, note: null });

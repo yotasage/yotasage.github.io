@@ -5,6 +5,7 @@
 // one line each in core.ts.
 
 import type { TimeZone } from '../../serial/logger/format';
+import type { ActionName } from '../scpi/policy';
 import type { ClocksReply, CombineReply, Command, ConsoleReply, StickReply } from './protocol';
 import { Clocks } from './clocks';
 import { Combiner } from './combine';
@@ -35,6 +36,8 @@ export interface ToolHost extends ScanHost {
   /** M4: the PC's Unix ms of a stamp is `stamp + wallOffset` (unrounded), and the local zone. */
   readonly wallOffset: number;
   readonly zone: TimeZone;
+  /** X9 (D81): the actions allowed on instruments that are not simulated (`REAL_ACTIONS_ALLOWED`; a test may list more). */
+  readonly realAllowed: readonly ActionName[];
 }
 
 export interface ToolExtra {
@@ -71,7 +74,9 @@ export class BenchTools {
     this.combiner = new Combiner({
       clock: host.clock, store: () => host.store(), recovered: () => host.recovered(), nickname: (key) => this.names.get(key),
       wall: (t) => host.wall(t), begin: (what, key, total) => host.begin(what, key, total), end: (b) => host.end(b), touch: () => host.touch(),
+      toFolder: (id) => void this.folder.whole(id),
     });
+    this.stick.toFolder = (id) => void this.folder.whole(id);
   }
 
   /** At shutdown, after the files are closed and before the store is: M3 a combined file being made is stopped (and

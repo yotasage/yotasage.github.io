@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { MemDir } from '../../serial/logger/fakefs';
 import { FakeClock } from '../clock';
 import { dataRows, DEC, eventLines, ZONE } from '../log/testrig';
+import type { ActionName } from '../scpi/policy';
 import { SimBench, type SimBenchOptions } from '../sim/bench';
 import { BenchClient, type WorkerLike } from './client';
 import { BenchCore } from './core';
@@ -36,7 +37,12 @@ export interface Rig {
   end(): Promise<void>;
 }
 
-export function makeRig(o: { root?: MemDir; start?: number; sim?: SimBenchOptions; iso?: string; slowMs?: number } = {}): Rig {
+/** X9 (D81): every action the lock knows. The rig's instruments are "test" ports (not simulated, as real ones), so
+ * the tests of Set clocks, the files on the meter and Stop the stream run as on a real link once each is allowed;
+ * lock.test.ts gives `realAllowed` itself. */
+export const ALL_ACTIONS: readonly ActionName[] = ['stream-stop', 'clock-set', 'stick-list', 'stick-read'];
+
+export function makeRig(o: { root?: MemDir; start?: number; sim?: SimBenchOptions; iso?: string; slowMs?: number; realAllowed?: readonly ActionName[] } = {}): Rig {
   const start = o.start ?? 1_000_000.25;
   const clock = new FakeClock(start);
   const root = o.root ?? new MemDir('bench');
@@ -59,6 +65,7 @@ export function makeRig(o: { root?: MemDir; start?: number; sim?: SimBenchOption
     pair: () => ({ stamp: clock.now(), wall: clock.now() - start + wall0 }),
     zone: ZONE,
     lock: false,
+    realAllowed: o.realAllowed ?? ALL_ACTIONS,
     ports: sim,
     sim: (c) => {
       r.trial = new SimBench(c);

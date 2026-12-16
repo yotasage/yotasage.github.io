@@ -220,6 +220,9 @@ export function build(root) {
       streamStop: pol.ACTIONS['stream-stop'],
       stick: [...pol.ACTIONS['stick-list'], ...pol.ACTIONS['stick-read']],
       parts: pol.parts,
+      // X9 (D81): the actions allowed on real instruments; the fake Web Serial counts as real, so w10 and mf9 check
+      // the lock while an action is not listed, and the action itself once it is.
+      realAllowed: [...pol.REAL_ACTIONS_ALLOWED],
     };
     return { script: parts.join('\n'), policy };
   } finally {

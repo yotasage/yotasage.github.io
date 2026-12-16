@@ -9,10 +9,12 @@
 // (hmc8012files.ts); a read only of a name the meter listed on this very link. A supply is refused before anything
 // is sent (and its policy allows no file action at all). Cancel stops keeping the bytes; nothing is sent until the
 // line is quiet (rule 1), then polling resumes. While a list or read runs, the console and the clocks refuse that
-// meter (tools.ts, clocks.ts `blocked`), so no line waits behind a reply minutes long.
+// meter (tools.ts, clocks.ts `blocked`), so no line waits behind a reply minutes long. X9 (D81): a meter that is not
+// simulated is refused before anything is sent until `REAL_ACTIONS_ALLOWED` lists `stick-list` and `stick-read`.
 
 import { listFiles, readFile, Refused, SizeGuess, type Memory } from '../drivers/hmc8012files';
 import { STICK_LOGGER } from '../log/store';
+import { realRefusal } from '../scpi/policy';
 import type { ScpiSession } from '../scpi/session';
 import type { LogFile } from '../../serial/logger/sink';
 import type { Clocks } from './clocks';
@@ -44,6 +46,8 @@ export class StickFiles {
   private readonly listed = new Map<string, { session: ScpiSession; files: StickFile[] }>();
   private readonly jobs = new Map<string, Job>();
   private stopped = false;
+  /** X9 (review 4 finding 2): a saved file, kept in the browser while it was read, goes to the folder (tools.ts). */
+  toFolder: (id: string) => void = () => {};
 
   constructor(
     private readonly host: ToolHost,
@@ -88,6 +92,9 @@ export class StickFiles {
     const i = this.host.insts.get(key);
     const why = this.usable(i);
     if (why !== '') throw new Error(why);
+    // X9 (D81): not on a real meter until the owner's first test; nothing is sent.
+    const locked = realRefusal(action === 'list' ? 'stick-list' : 'stick-read', i!.simulated, this.host.realAllowed);
+    if (locked !== null) throw new Error(locked);
     if (action === 'list') return this.list(i!, where);
     const listed = this.listed.get(`${key}|${where}`);
     const file = typeof name === 'string' && listed !== undefined && listed.session === i!.session ? listed.files.find((f) => f.name === name) : undefined;
@@ -183,6 +190,9 @@ export class StickFiles {
     const target = clashName(f.name, n);
     const logger = `${STICK_LOGGER}${i.identity.model}:${i.identity.serial}`;
     let file: LogFile | null = null;
+    // X9 (review 4 finding 2): the file is written in the browser only and goes to the folder once whole, so a
+    // cancelled or failed read leaves no part of it there (a live copy's join raced the file's removal).
+    const folder = store.toFolder;
     let flushed = 0;
     const out: StickRead = { name: f.name, result: 'failed', reason: '', file: null, bytes: 0, rows: 0, ms: 0, rate: 0 };
     try {
@@ -193,7 +203,7 @@ export class StickFiles {
           busy.total = guess.total;
           host.touch();
           if (!job.keep) return;
-          if (file === null) file = store.create(target, logger, /\.CSV$/i.test(target) ? 'csv' : 'text', t);
+          if (file === null) file = store.create(target, logger, /\.CSV$/i.test(target) ? 'csv' : 'text', t, true);
           let lf = 0;
           for (let k = 0; k < bytes.length; k++) if (bytes[k] === 10) lf++;
           file.records += lf;
@@ -218,6 +228,7 @@ export class StickFiles {
         await store.released(e);
         out.result = 'saved';
         out.file = { session: store.session, id: e.id, name: target };
+        if (folder) this.toFolder(e.id);
       }
     } catch (e) {
       const code = (e as { code?: string }).code;

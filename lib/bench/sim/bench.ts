@@ -14,7 +14,11 @@ import { SimHmc8042 } from './hmc8042';
 import type { SimZone } from './rtc';
 
 export class SimPort implements PortHandle {
-  readonly usb = '';
+  /** X9: the USB id of the instrument it emulates (the HMC8012's `0aad:00ff`, the HMC8042's `0aad:0135`), as a real
+   * port of it says; a test that swaps the devices moves it with them. */
+  get usb(): string {
+    return this.device instanceof SimHmc8012 ? '0aad:00ff' : this.device instanceof SimHmc8042 ? '0aad:0135' : '';
+  }
   frozen = false;
   private there = true;
   /** It was away since its last open: a transport that never closed (a hung one) went with the device. */

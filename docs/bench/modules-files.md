@@ -87,7 +87,9 @@ A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-
   `data-rows`, `data-bytes`) with **Read to this computer** (`stick-read`); while reading "Reading A1.CSV." with
   **Cancel** (`stick-cancel`; then `data-said="cancelling"`), `data-said="held"` (what waits); the outcome:
   `saved` (`data-name`, `data-bytes`, with **Download**, `stick-download`), `cancelled`, `failed`, `refused` (the
-  worker's reason through `whyOf`). A supply: the sentence of D77 and no buttons.
+  worker's reason through `whyOf`). A supply: the sentence of D77 and no buttons. X9 (D81): on a meter that is not
+  simulated, List (and Read) are off while `REAL_ACTIONS_ALLOWED` lacks `stick-list` (`stick-read`), with
+  `data-said="untried"` (`bench.untried`, `lib/ui/i18n/benchB1b.ts`).
 - `Busy.tsx`: a `stick` wait in kB "of about" the estimate with its rate; both stick waits after 150 ms wherever they
   are drawn; "Cancelled: waiting for the meter to finish sending" while `cancelling`. The elapsed time counts from the
   moment drawn (not only the 1 s tick), so the rate is not high between ticks.
