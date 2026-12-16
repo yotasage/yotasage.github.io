@@ -123,10 +123,19 @@ register('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 `;
   writeFileSync(resolveHookPath, hookCode, 'utf8');
 
-  const compiledTests = testFiles.map((absFile) => {
-    const rel = relative(root, absFile).replace(/\.tsx?$/, '.js');
-    return join(outDir, rel);
-  });
+  // Every test file by one glob when none is named: the list of all of them (348 paths in the temp folder, about
+  // 33 400 characters) passes Windows' 32 767-character command line, and the spawn then fails with no output.
+  const compiledTests =
+    args.length > 0
+      ? testFiles.map((absFile) => join(outDir, relative(root, absFile).replace(/\.tsx?$/, '.js')))
+      : [`${outDir.replace(/\\/g, '/')}/lib/**/*.test.js`];
+  // A glob that matches nothing passes with "tests 0": every test must have compiled where the glob looks, and the
+  // temp folder must hold no glob characters.
+  const missing = testFiles.filter((absFile) => !existsSync(join(outDir, relative(root, absFile).replace(/\.tsx?$/, '.js'))));
+  if (missing.length > 0 || (args.length === 0 && /[*?[\]{}!]/.test(outDir))) {
+    console.error(missing.length > 0 ? `Not compiled: ${missing.map((f) => relative(root, f)).join(', ')}` : `The temp folder ${outDir} holds glob characters.`);
+    process.exit(1);
+  }
 
   const nodeModulesPath = join(root, 'node_modules');
   const existingNodePath = process.env.NODE_PATH
@@ -148,6 +157,7 @@ register('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
     },
   );
 
+  if (run.error) console.error(`Could not start node --test: ${run.error.message}`);
   process.exit(run.status ?? 1);
 } finally {
   try {
