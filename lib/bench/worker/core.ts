@@ -721,7 +721,9 @@ export class BenchCore {
   // --- removed (hidden) instruments, C6 (hidden.ts) ---------------------------------------------------------------
 
   /** Remove: hidden first (an identify under way is refused from now on), then its link released and its log
-   * stopped; it leaves the list. `forgetPort`: the port's permission now when the port is there, else when next seen. */
+   * stopped; it leaves the list. `forgetPort` (the owner after R4): forgotten completely as well, as "Forget
+   * completely" does: not listed under Hidden instruments, the port's permission given up now when the port is there,
+   * else when next seen; it comes back only through Add instrument. */
   private async hide(key: string, forgetPort: boolean): Promise<void> {
     const i = this.insts.get(key);
     const was = this.remembered.get(key);
@@ -745,9 +747,8 @@ export class BenchCore {
       this.runChanged();
     }
     if (forgetPort && !simulated) {
-      const rec = this.scan.recOf(key);
-      if (rec === undefined) r.forgetPort = true;
-      else await dropPermission(this.scan, rec, (t) => this.problem(t));
+      await this.forgetHidden(key);
+      return;
     }
     this.saveRemembered();
     this.touch();

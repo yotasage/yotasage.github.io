@@ -125,27 +125,32 @@ test('C6a show: the instrument comes back at the next Connect all, in the same v
   await again.end();
 });
 
-test('C6a Remove with "forget the port": forget() once when the port is there, else when it is next identified; never for a simulated one', async () => {
+test('C6a, the owner after R4: Remove with "forget the port" forgets it completely: forget() once when the port is there, else when it is next identified; never listed as hidden; granted again it comes back', async () => {
   const root = new MemDir('bench');
   const r = await connected({ root });
+  await r.run(r.client.nickname(M1, 'Left meter'));
   await r.run(r.client.hide(M1, true));
   assert.equal(r.sim.ports[0].forgets, 1, 'forget() once');
   assert.equal(r.sim.ports[0].present, false, 'the port leaves the list');
-  assert.deepEqual(r.state().hidden.map((h) => [h.key, h.present, h.forgetPort]), [[M1, false, false]]);
+  assert.deepEqual([hiddenKeys(r), listed(r).includes(M1)], [[], false], 'not under Hidden instruments');
   await r.end();
+  assert.ok(!file(root).some((x) => x.key === M1), 'M1 dropped with its name');
   const again = await visit(root, 80_000_000);
   await again.run(again.client.hide(M2, true));
-  assert.deepEqual(again.state().hidden.map((h) => [h.key, h.forgetPort]), [[M1, false], [M2, true]], 'waits for its port');
+  assert.deepEqual([hiddenKeys(again), listed(again).includes(M2)], [[], false], 'its port not seen yet: listed nowhere');
+  await again.clock.advance(100);
+  assert.deepEqual(file(root).filter((x) => x.key === M2).map((x) => [x.gone, x.forgetPort]), [[true, true]], 'waits for its port');
   await connectAll(again);
   assert.equal(again.sim.ports[1].forgets, 1, 'forgotten when identified');
   assert.deepEqual(again.sim.meters[1].log, ['*IDN?', 'SYST:LOC']);
-  // The rig's new bench has M1's port plugged in again (as if granted again): identified as hidden, closed.
-  assert.deepEqual(again.state().hidden.map((h) => [h.key, h.present, h.forgetPort]), [[M1, true, false], [M2, false, false]], 'still hidden');
-  assert.deepEqual(again.sim.meters[0].log, ['*IDN?', 'SYST:LOC']);
+  // The rig's new bench has M1's port plugged in again (as if granted again through Add instrument): it is a new
+  // instrument to the tool, listed and connected, its old name gone.
+  assert.ok(listed(again).includes(M1), 'M1 back');
+  assert.deepEqual(hiddenKeys(again), []);
   await connectAll(again);
   assert.equal(again.sim.ports[1].forgets, 1, 'once');
   await again.clock.advance(100);
-  assert.deepEqual(file(root).filter((x) => x.forgetPort === true), []);
+  assert.deepEqual(file(root).filter((x) => x.forgetPort === true || x.key === M2), []);
   assert.deepEqual(again.state().problems, []);
   await again.end();
 });

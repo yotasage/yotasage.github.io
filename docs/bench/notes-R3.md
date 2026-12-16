@@ -113,3 +113,26 @@ node scripts/harness/bench/compare/compare.mjs --pair "<MEAS>\HMC8012_029970603_
 ```
 
 Each meter takes about 6 to 12 minutes on the laptop (390 000 rows a file).
+
+## Run 4 (2026-12-16, 22:35 to 22:59, the owner's laptop, Chrome 159, `bench-ui` with the fixes above)
+
+The page through `next dev` on 3060, the four instruments, the same 1 s sawtooth, the meters' own logs `A6.CSV` and
+`B6.CSV`; files in the owner's `Downloads\LOGS` (copies of the meters' in `MEAS`), the debug report
+`Downloads\DEBUG\bench-debug-20261216-225815.json`. The window 10 minutes in front, then about 2 minutes each behind
+VS Code, minimised, and as a background tab of its window.
+
+- **No hold-up:** `heldUp` 0 on both meters, no `late` line. Something that came once in about 5 hours is not caught
+  in 20 minutes; the owner's note that **R3's bench tab was a background tab, the serial monitor's in front**, and
+  the opt-in debug log for long runs at the lab PC are in [../debug-log/plan.md](../debug-log/plan.md).
+- What Diagnostics showed was one missed `FETC?` of meter B at 22:53:52 (300 ms), its conversion carried.
+- `compare.mjs` (21.6 min): B **PASS** (rows 6 481 against 6 479, every step within 0.042 mV); A the same rows
+  (6 481 against 6 480, PASS) and one step 0.137 mV off at 22:53:51, a second before B's missed answer.
+- Clocks view, the instruments against the PC: HMC8012 029645241 +10.361 s, 029970603 −3.475 s, HMC8042 029979945
+  −3.331 s, 029979958 −4.109 s.
+- Remove without forgetting worked as meant (gone from the cards and the roster, not brought back by Connect all or a
+  reload, listed under Hidden instruments, Show again brings it back). **The owner's change:** Remove with the port's
+  permission forgotten now forgets the instrument completely, as Forget completely does (not listed under Hidden
+  instruments, the permission given up now or when the port is next seen; it comes back only through Add instrument);
+  the option reads "Forget it completely, with this port's permission in the browser" (`worker/core.ts` `hide`,
+  `hidden.test.ts`, `benchFrame.ts`, `check-c6.mjs` rm7's words).
+- No instrument showed "Remote" on its display while connected: the queries alone do not lock the keys.
