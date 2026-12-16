@@ -57,6 +57,15 @@ export function eventsName(local: Date): string {
 
 export const isEventsName = (name: string): boolean => /^InstrumentControl_events_/i.test(name);
 
+/** M3 (D73): `Combined_2026-12-16_093000.csv`, the combined file made at that local time (a Date whose UTC fields
+ * are the local ones); `n` > 1 adds `-<n>` for a second one in the same second. */
+export function combinedName(local: Date, n = 1): string {
+  const date = `${local.getUTCFullYear()}-${p2(local.getUTCMonth() + 1)}-${p2(local.getUTCDate())}`;
+  return `Combined_${date}_${p2(local.getUTCHours())}${p2(local.getUTCMinutes())}${p2(local.getUTCSeconds())}${n > 1 ? `-${n}` : ''}.csv`;
+}
+
+export const isCombinedName = (name: string): boolean => /^Combined_\d{4}-\d\d-\d\d_\d{6}(?:-\d+)?\.csv$/i.test(name);
+
 /** The highest `<n>` given per instrument. */
 export class NameCounter {
   private readonly highest = new Map<string, number>();

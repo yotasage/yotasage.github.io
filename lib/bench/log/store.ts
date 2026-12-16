@@ -24,7 +24,7 @@ import { Journal, type JournalEntry } from '../../serial/logger/journal';
 import { logFile, prune, readManifest, scanLogs, sessionDirs, settle, type FoundLog } from '../../serial/logger/recover';
 import type { LogFile } from '../../serial/logger/sink';
 import type { LogTime } from './hmcFormat';
-import { NameCounter, parseDataName } from './names';
+import { isCombinedName, NameCounter, parseDataName } from './names';
 
 /** The bench's folder in the origin's private storage. */
 export const BENCH_ROOT = 'bench';
@@ -42,7 +42,8 @@ export interface StoredFile {
   /** The journal file in the session folder (`j000001`): with `session`, the file's key. */
   id: string;
   name: string;
-  kind: 'data' | 'events';
+  /** M3: `combined` for a combined file (D73, `Combined_<date>_<time>.csv`). */
+  kind: 'data' | 'events' | 'combined';
   /** `HMC8012`, the serial number and `<n>` of a data file; '' and 0 for the events file. */
   model: string;
   serial: string;
@@ -76,7 +77,7 @@ export interface RecoveredFile extends StoredFile {
 function stored(session: string, e: JournalEntry, state: StoredFile['state'], size: number): StoredFile {
   const p = parseDataName(e.name);
   return {
-    session, id: e.id, name: e.name, kind: p ? 'data' : 'events', model: p ? p.model : '', serial: p ? p.serial : '', n: p ? p.n : 0,
+    session, id: e.id, name: e.name, kind: p ? 'data' : isCombinedName(e.name) ? 'combined' : 'events', model: p ? p.model : '', serial: p ? p.serial : '', n: p ? p.n : 0,
     size, rows: e.records, state, started: e.wall, ended: e.ended, error: e.error,
     toFolder: e.dest === 'folder', target: e.target, copied: e.done ? size : e.copied, saved: e.done,
   };

@@ -4,7 +4,8 @@
 // and the files found on load, (M1) the core's Stop. M1 also reaches `log` (`plan`), the views and new logs through
 // one line each in core.ts.
 
-import type { Command, ConsoleReply } from './protocol';
+import type { CombineReply, Command, ConsoleReply } from './protocol';
+import { Combiner } from './combine';
 import { consoleQuery } from './console';
 import { FolderCopy } from './folder';
 import { cleanNickname, nicknameRefusal, Nicknames } from './names';
@@ -32,6 +33,7 @@ export interface ToolHost extends ScanHost {
 
 export interface ToolExtra {
   console?: ConsoleReply;
+  combined?: CombineReply;
 }
 
 const NONE: ToolExtra = {};
@@ -44,16 +46,24 @@ export class BenchTools {
   readonly plans: LogPlans;
   /** M1 (D69): "Stop after" of the run and of each instrument. */
   readonly stops: StopTimes;
+  /** M3 (D73): the combined file. */
+  readonly combiner: Combiner;
 
   constructor(private readonly host: ToolHost) {
     this.folder = new FolderCopy(host);
     this.plans = new LogPlans(host);
     this.stops = new StopTimes(host);
+    this.combiner = new Combiner({
+      clock: host.clock, store: () => host.store(), recovered: () => host.recovered(), nickname: (key) => this.names.get(key),
+      wall: (t) => host.wall(t), begin: (what, key, total) => host.begin(what, key, total), end: (b) => host.end(b), touch: () => host.touch(),
+    });
   }
 
-  /** At shutdown, after the files are closed and before the store is: what the folder copy still has to write. */
-  end(): Promise<void> {
+  /** At shutdown, after the files are closed and before the store is: M3 a combined file being made is stopped (and
+   * dropped), then what the folder copy still has to write. */
+  async end(): Promise<void> {
     this.stops.end();
+    await this.combiner.end();
     return this.folder.end();
   }
 
@@ -89,6 +99,8 @@ export class BenchTools {
       case 'folderSave':
         await this.folder.save(cmd.session, cmd.id);
         return NONE;
+      case 'combine':
+        return { combined: await this.combiner.run(cmd.files, cmd.rateMs) };
       case 'stopAfter':
         this.stops.set(cmd.keys, cmd.at === undefined ? null : cmd.at);
         return NONE;

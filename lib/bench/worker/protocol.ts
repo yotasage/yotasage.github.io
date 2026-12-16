@@ -72,7 +72,16 @@ export type Command =
    * as Stop does, without its question, on the worker's own clock; null takes the time away. Refused for a time
    * past or more than 7 days ahead and while none of them logs. A time ends with the run (or the instrument's
    * log) and with the worker (a reload). */
-  | { type: 'stopAfter'; req: number; keys?: string[]; at: number | null };
+  | { type: 'stopAfter'; req: number; keys?: string[]; at: number | null }
+  /** M3 (D73): the combined file of finished data files (every reading) at one row every `rateMs` of the PC clock
+   * (`COMBINE_RATES_MS`, lib/bench/log/combine.ts); answered in `done.combined` once the file is stored. */
+  | { type: 'combine'; req: number; files: FileRef[]; rateMs: number };
+
+/** A stored file: this session's or one found on load. */
+export interface FileRef {
+  session: string;
+  id: string;
+}
 
 export type CommandType = Command['type'];
 
@@ -81,7 +90,7 @@ export type CommandType = Command['type'];
 export type WorkerMessage =
   | { type: 'state'; state: Snapshot }
   | { type: 'live'; t: number; live: LiveView[] }
-  | { type: 'done'; req: number; ok: true; blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply }
+  | { type: 'done'; req: number; ok: true; blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply }
   | { type: 'done'; req: number; ok: false; error: string }
   /** An error nobody caught. The worker goes on where it can; the page shows it. Also in `Snapshot.problems`. */
   | { type: 'fatal'; message: string };
@@ -235,7 +244,9 @@ export interface BusyView {
   id: number;
   what: 'storage' | 'recovering' | 'connecting' | 'reading-state' | 'panel' | 'stopping' | 'download' | 'deleting' | 'shutdown' | 'console' | 'stream-stop'
     /** K2 (D78): bytes copied to the folder (`key` the file's `id`): a catch-up, a join at close, a save. */
-    | 'copy';
+    | 'copy'
+    /** M3 (D73, D78): the combined file being made: `done`/`total` input rows read. */
+    | 'combine';
   /** The instrument or file it is about, if one. */
   key: string | null;
   done: number;
@@ -263,10 +274,10 @@ export interface FolderView {
   behind: number;
 }
 
-/** K1 (D64): the answer to a console query. */
 /** K3: the simulated bench as a browser check wants it (`simulate`'s `test`). */
 export type SimTest = 'stream' | 'idle';
 
+/** K1 (D64): the answer to a console query. */
 export interface ConsoleReply {
   /** The line as sent (trimmed). */
   sent: string;
@@ -279,6 +290,23 @@ export interface ConsoleReply {
   /** No reply in time: `errors` holds the error queue as read after it. */
   timeout: boolean;
   errors: string[];
+}
+
+/** M3 (D73): the combined file made: a file of this session (`kind` `combined`), stored and released. */
+export interface CombineReply {
+  session: string;
+  id: string;
+  name: string;
+  /** Rows written (no header), the columns (Time first), its bytes. */
+  rows: number;
+  columns: string[];
+  bytes: number;
+  /** Input rows read, and of them skipped (a time earlier than the row before, or a line that is no row). */
+  inputRows: number;
+  skipped: number;
+  /** Unix ms of its first and last row (null: no row: nothing of the files stood at any tick). */
+  first: number | null;
+  last: number | null;
 }
 
 /** A file as the page lists it: `StoredFile` (modules.md) and where it is from. `session` + `id` is its key. */

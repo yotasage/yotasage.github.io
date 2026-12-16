@@ -1,10 +1,10 @@
 // The page's end of the bench worker: commands as promises, the state as one object to subscribe to. Runs in Node
 // too (the tests put it straight on a core); spawn.ts makes the real worker.
 
-import { PROTOCOL, type Command, type ConsoleReply, type DebugReport, type DiagnosticsReply, type LiveView, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
+import { PROTOCOL, type CombineReply, type Command, type ConsoleReply, type DebugReport, type DiagnosticsReply, type FileRef, type LiveView, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
 import type { LogPlan } from '../log/plan';
 
-type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply };
+type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply; combined?: CombineReply };
 
 /** What the client needs of a Worker. */
 export interface WorkerLike {
@@ -177,6 +177,14 @@ export class BenchClient {
    * them logs (set it right after `startLog`). */
   stopAfter(at: number | null, keys?: string[]): Promise<void> {
     return this.send({ type: 'stopAfter', req: 0, keys, at });
+  }
+  /** M3 (D73): the combined file of the data files named (this session's finished ones or ones found on load) at
+   * one row every `rateMs`; resolves once it is stored (a `combined` file of this session), rejects with the reason a
+   * file cannot be combined. Busy `combine` with input rows while it is made. */
+  async combine(files: FileRef[], rateMs: number): Promise<CombineReply> {
+    const m = await this.ask({ type: 'combine', req: 0, files, rateMs });
+    if (!m.combined) throw new Error('The worker sent no combined file.');
+    return m.combined;
   }
   /** Stops everything, closes the files and ends the worker. */
   async shutdown(): Promise<void> {

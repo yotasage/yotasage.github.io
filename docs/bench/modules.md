@@ -218,8 +218,9 @@ line); a second file in the same second gets `-2` before `.txt`; `stop(true)` gi
 | `plan.ts` | M1 (D22, D25, D69–D71): `LogRate`, `DataFormat`, `LogPlan`, checks, file name tails, the size an hour, stop times. Pure; the page uses it too. |
 | `csvFormat.ts` | M1 (D71): the plain CSV files: headers, `CsvRowWriter` (rows without allocation). Pure. |
 | `average.ts` | M1 (D70): `MeanAcc` (mean, min, max and count of one value over an interval), `meanText`. Pure. |
+| `combine.ts` | M3 (D73): the combined file. `combineFiles(sources: CombineSource[] { name, blob, rows, nickname? }, { rateMs, zone, write(bytes, rows), progress?, stopped?, now?, pause?, sliceMs?, made? }): Promise<CombineResult { rows, columns, bytes, inputRows, skipped, first, last }>` streams HMC and plain CSV files of every reading (1 MiB slices per track, output in 256 kB pieces, the event loop given back every 15 ms) into plain CSV; `dataHead(name, bytes)` reads a header; `COMBINE_RATES_MS`, `COMBINE_DEFAULT_MS`, `COMBINE_MAX_FILES`, `combineRateRefusal`. The cell rule and the choices: [notes-M3.md](notes-M3.md). Pure. |
 | `testrig.ts` | The tests' rig (a session on `FakeClock` and fakefs, simulated instruments feeding a log). |
-| `*.test.ts` | 23 unit tests: `hmcFormat`, `log` (both readers, midnight, D52, new files), `store` (events, D49, recovery); M1: `hmcPin` (2: the HMC files byte for byte as before M1), `average` (6), `plan` (5). |
+| `*.test.ts` | 23 unit tests: `hmcFormat`, `log` (both readers, midnight, D52, new files), `store` (events, D49, recovery); M1: `hmcPin` (2: the HMC files byte for byte as before M1), `average` (6), `plan` (5); M3: `combine` (3), `combinePerf` (1: a 10-hour night). |
 
 How the worker (E3) wires it, once per worker life:
 
@@ -284,7 +285,8 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 
 - `instrumentStem(model, serial)` (`HMC8012_029970603`), `dataName(model, serial, n)` (`…_<n>.CSV`),
   `parseDataName(name): { stem; model; serial; n } | null` (M1: also `…_<n>.csv` and `…_<n>_avg10s.csv`),
-  `dataKind(name): { format: 'hmc' | 'csv'; avgS } | null` (M1), `eventsName(local: Date)` (`InstrumentControl_events_2026-12-15_093000.txt`), `isEventsName(name)`.
+  `dataKind(name): { format: 'hmc' | 'csv'; avgS } | null` (M1), `eventsName(local: Date)` (`InstrumentControl_events_2026-12-15_093000.txt`), `isEventsName(name)`;
+  M3: `combinedName(local: Date, n = 1)` (`Combined_2026-12-16_093000.csv`, `-2` for a second in that second), `isCombinedName(name)`.
 - `class NameCounter`: `seen(name)`, `load(json)`, `peek(model, serial): number`, `next(model, serial, tail = '.CSV'): string` (M1: `tail` from `dataTail`, one counter for all formats), `toJSON()`, `onChange`.
 
 ### `store.ts`
@@ -299,7 +301,7 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
   `blob(entry): Promise<Blob>` (throws until released), `remove(entry): Promise<boolean>` (delete; false while held),
   `namesSaved(): Promise<void>`, `shutdown(): Promise<void>`; K2: `toFolder` (get/set: files created from now on go
   to the folder, the journal's `dest`; set by `worker/folder.ts` while a folder is set).
-- `interface StoredFile { session; id; name; kind: 'data' | 'events'; model; serial; n; size; rows; state: 'writing' | 'closing' | 'ready' | 'interrupted'; started; ended; error; toFolder; target; copied; saved }`
+- `interface StoredFile { session; id; name; kind: 'data' | 'events' | 'combined' (M3); model; serial; n; size; rows; state: 'writing' | 'closing' | 'ready' | 'interrupted'; started; ended; error; toFolder; target; copied; saved }`
   (`session` + `id` is the key; Download only for `ready` and `interrupted`). K2 (D68): `toFolder` the file goes to
   the folder (created while one was set); `target` its name there ('' before its first part or when never copied;
   `-2`… on a clash); `copied` bytes in the folder (in parts while written, all once saved); `saved` whole there
