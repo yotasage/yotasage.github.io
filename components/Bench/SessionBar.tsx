@@ -44,10 +44,12 @@ interface Props {
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /**
- * The run bar, in sight in every view: the run's state in words with a mark (not by colour alone), the time and
- * size so far, Start all and Stop all (D25; it asks first once a run is long), and as chips that open a small panel
- * each: the stop time (D69), the note for the events file, the advice for long runs (D51), new warnings, and what the
- * visitor must know once (the page was hidden while logging; a reload dropped a stop time).
+ * The run bar, in sight in every view, arranged as the Gemini redesign's (step C2): at the left the run's state in
+ * words with a mark (not by colour alone) and the time, the size so far and "n of m logging" (or, while nothing logs,
+ * "n of m connected"), then what needs a look (new warnings, the page was hidden while logging, a reload dropped a
+ * stop time); at the right the run's tools as chips that open a small panel each (the stop time, D69; the note for the
+ * events file; the advice for long runs, D51), and after a rule Start all with its size and Stop all (D25; it asks
+ * first once a run is long, and the question takes the bar).
  */
 function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hiddenMs, guard, bus, client, run, settings, instruments, stopAt, unseen, onWarnings }: Props) {
   const { t, locale } = useI18n();
@@ -100,26 +102,54 @@ function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hid
       ? (runChosen.kind === 'at' ? t('bench.run.stopAt', { at: clockText(runChosen.at, locale) }) : t('bench.run.stopAfter', { span: spanText(runChosen.ms) }))
       : t('bench.run.stop');
 
+  const chipsOn = hiddenMs > 0 || kept.dropped.length > 0 || unseen > 0;
+
   return (
     <section className={frame.run} data-logging={logging ? '' : undefined} ref={root} aria-label={t('bench.session.title')} data-testid="bench-session">
-      <p className={frame.runState} data-state={logging ? 'on' : 'off'}>
-        <span className={frame.runMark} aria-hidden="true" />
-        {logging ? t('bench.log.on') : t('bench.log.off')}
-        {logging && since > 0 && <b className={frame.elapsed} data-live="elapsed" aria-label={t('bench.session.elapsed')} />}
-      </p>
-      {(logging || hasRun || instruments.length > 0) && (
-        <span className={frame.runFacts}>
-          {(logging || hasRun) && <span title={t('bench.session.total')}><b data-live="total" /> {t('bench.run.written')}</span>}
-          {logging && instruments.length > 1 && <span className={frame.roomy}>· {t('bench.run.of', { n: on, m: instruments.length })}</span>}
-          {!logging && <span className={frame.roomy}>{hasRun && '· '}{t('bench.run.linked', { n: linked, m: instruments.length })}</span>}
-        </span>
-      )}
+      <span className={frame.runLeft}>
+        <p className={frame.runState} data-state={logging ? 'on' : 'off'}>
+          <span className={frame.runMark} aria-hidden="true" />
+          {logging && since > 0
+            ? <><span className={frame.runWord}>{t('bench.session.elapsed')}</span><b className={frame.elapsed} data-live="elapsed" aria-label={t('bench.session.elapsed')} /></>
+            : logging ? t('bench.log.on') : t('bench.log.off')}
+        </p>
+        {(logging || hasRun || instruments.length > 0) && (
+          <span className={frame.runFacts}>
+            {(logging || hasRun) && <span className={frame.runFact} title={t('bench.session.total')}><b data-live="total" /> {t('bench.run.written')}</span>}
+            {logging && instruments.length > 1 && <span className={`${frame.runFact} ${frame.roomy}`}>{t('bench.run.of', { n: on, m: instruments.length })}</span>}
+            {!logging && instruments.length > 0 && <span className={`${frame.runFact} ${frame.roomy}`}>{t('bench.run.linked', { n: linked, m: instruments.length })}</span>}
+          </span>
+        )}
+        {chipsOn && (
+          <span className={frame.runAlerts}>
+            {unseen > 0 && (
+              <button type="button" className={frame.chip} data-tone="warn" data-act="run-warnings" title={t('bench.diag.openHelp')} onClick={onWarnings}>
+                <Icon name="warn" size={15} />
+                <span className={frame.chipText}>{unseen === 1 ? t('bench.run.warnOne') : t('bench.run.warnMany', { n: unseen })}</span>
+              </button>
+            )}
+            {hiddenMs > 0 && (
+              <Popover label={t('bench.run.hidden', { time: fmtDuration(hiddenMs) })} icon="eye" tone="warn" act="run-hidden" keep>
+                <p className={frame.popText} role="status" data-testid="bench-was-hidden">{t('bench.session.wasHidden', { time: fmtDuration(hiddenMs) })}</p>
+              </Popover>
+            )}
+            {kept.dropped.length > 0 && (
+              <Popover label={t('bench.run.dropped')} icon="timer" tone="warn" act="run-dropped" keep>
+                <p className={frame.popText} role="status" data-testid="bench-stop-dropped">{t('bench.stop.dropped', { list: kept.dropped.map((at) => clockText(at, locale)).join(', ') })}</p>
+                <div className={frame.popRow}>
+                  <button type="button" className={styles.btnPrimary} data-act="stop-dropped-ok" onClick={kept.ok}>{t('bench.stop.droppedOk')}</button>
+                </div>
+              </Popover>
+            )}
+          </span>
+        )}
+      </span>
 
-      <span className={frame.runChips}>
-        <Popover label={stopLabel} aria={stopAt === null && runChosen === undefined ? undefined : t('bench.run.stop')} icon="timer" tone={stopAt !== null || runChosen !== undefined ? 'set' : undefined} act="run-stop" keep title={t('bench.stop.title')}>
+      <span className={frame.runTools}>
+        <Popover label={stopLabel} aria={stopAt === null && runChosen === undefined ? undefined : t('bench.run.stop')} icon="timer" tone={stopAt !== null || runChosen !== undefined ? 'set' : undefined} act="run-stop" keep title={t('bench.stop.title')} align="end">
           <StopField active={stopAt} logging={logging} client={client} />
         </Popover>
-        <Popover label={t('bench.run.note')} icon="note" act="run-note" keep title={t('bench.session.note')}>
+        <Popover label={t('bench.run.note')} icon="note" act="run-note" keep title={t('bench.session.note')} align="end">
           <form className={styles.noteForm} onSubmit={addNote}>
             <div className={styles.noteLabel}>
               <span className={styles.noteHead}>
@@ -132,29 +162,10 @@ function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hid
           </form>
           <p className={tools.note}>{t('bench.run.noteHelp')}</p>
         </Popover>
-        <Popover label="" aria={t('bench.run.about')} title={t('bench.run.about')} icon="info" kind="icon" act="run-about" keep heading={t('bench.run.about')} width={400}>
+        <Popover label="" aria={t('bench.run.about')} title={t('bench.run.about')} icon="info" kind="icon" act="run-about" keep heading={t('bench.run.about')} width={400} align="end">
           {logging && runAll ? <p className={frame.popText} data-testid="bench-joins">{t('bench.session.joins')}</p> : <p className={frame.popText}>{t('bench.session.joinsIdle')}</p>}
           <p className={frame.popText}>{t('bench.session.longRun')}</p>
         </Popover>
-        {hiddenMs > 0 && (
-          <Popover label={t('bench.run.hidden', { time: fmtDuration(hiddenMs) })} icon="eye" tone="warn" act="run-hidden" keep>
-            <p className={frame.popText} role="status" data-testid="bench-was-hidden">{t('bench.session.wasHidden', { time: fmtDuration(hiddenMs) })}</p>
-          </Popover>
-        )}
-        {kept.dropped.length > 0 && (
-          <Popover label={t('bench.run.dropped')} icon="timer" tone="warn" act="run-dropped" keep>
-            <p className={frame.popText} role="status" data-testid="bench-stop-dropped">{t('bench.stop.dropped', { list: kept.dropped.map((at) => clockText(at, locale)).join(', ') })}</p>
-            <div className={frame.popRow}>
-              <button type="button" className={styles.btnPrimary} data-act="stop-dropped-ok" onClick={kept.ok}>{t('bench.stop.droppedOk')}</button>
-            </div>
-          </Popover>
-        )}
-        {unseen > 0 && (
-          <button type="button" className={frame.chip} data-tone="warn" data-act="run-warnings" title={t('bench.diag.openHelp')} onClick={onWarnings}>
-            <Icon name="warn" size={15} />
-            <span className={frame.chipText}>{unseen === 1 ? t('bench.run.warnOne') : t('bench.run.warnMany', { n: unseen })}</span>
-          </button>
-        )}
       </span>
 
       <span className={frame.runEnd}>

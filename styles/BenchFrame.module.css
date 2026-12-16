@@ -40,7 +40,7 @@
   --bn-mono: var(--ds-font-mono, 'JetBrains Mono Variable', ui-monospace, monospace);
   --bn-bw: 1px;
   --bn-bar: 48px;
-  --bn-run: 56px;
+  --bn-run: 52px;
 
   /* The older parts of the page are written on the site's tokens: here they get this page's values. */
   --ds-bg: var(--bn-bg);
@@ -580,6 +580,8 @@
 }
 
 /* ---- the run bar ------------------------------------------------------------------------------------------------ */
+/* Arranged as the Gemini redesign's run bar (step C2): the state, time and facts with what needs a look at the
+   left; the run's tools pushed to the right; after a rule, Start all and Stop all. */
 .run {
   position: relative;
   z-index: 20;
@@ -592,9 +594,14 @@
   background: var(--bn-surface);
   box-sizing: border-box;
   min-width: 0;
+  transition: background-color 240ms var(--bn-ease);
 }
 
-/* Logging: a green line along the bar's lower edge, seen from across a room. */
+/* Logging: the bar's left warms green, and a green line runs along its lower edge, seen from across a room. */
+.run[data-logging] {
+  background: linear-gradient(90deg, var(--bn-go-soft) 0%, transparent 42%), var(--bn-surface);
+}
+
 .run::after {
   content: '';
   position: absolute;
@@ -611,14 +618,26 @@
   opacity: 1;
 }
 
+.runLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
 .runState {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex: 0 0 auto;
+  margin: 0;
   font-size: 0.875rem;
   font-weight: 650;
   white-space: nowrap;
+}
+
+.runWord {
+  color: var(--bn-ink);
 }
 
 .runMark {
@@ -656,20 +675,29 @@
 .elapsed {
   font-family: var(--bn-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 1.625rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
   line-height: 1;
 }
 
+/* The facts after a thin rule: the size so far, and how many log (or are connected). */
 .runFacts {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 10px;
   min-width: 0;
+  padding-left: 12px;
+  border-left: var(--bn-bw) solid var(--bn-line);
   color: var(--bn-ink-2);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   white-space: nowrap;
+}
+
+.runFact + .runFact::before {
+  content: '·';
+  margin-right: 10px;
+  color: var(--bn-ink-3);
 }
 
 .runFacts b {
@@ -679,27 +707,40 @@
   font-weight: 600;
 }
 
-.runChips {
+.runAlerts {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  margin-left: 6px;
+}
+
+.runTools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: auto;
 }
 
 .runEnd {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-left: auto;
   flex: 0 0 auto;
+  padding-left: 14px;
+  border-left: var(--bn-bw) solid var(--bn-line);
 }
 
 /* The question before a long run is stopped (Confirm.tsx) takes the bar: the chips and Start all wait behind it. */
-.run:has(.runEnd span[role='group']) .runChips,
+.run:has(.runEnd span[role='group']) .runTools,
+.run:has(.runEnd span[role='group']) .runAlerts,
 .run:has(.runEnd span[role='group']) .runFacts,
 .run:has(.runEnd span[role='group']) .runEnd > span:not([role='group']) {
   display: none;
+}
+
+.run:has(.runEnd span[role='group']) .runEnd {
+  margin-left: auto;
 }
 
 .runEnd span[role='group'] {
@@ -1020,11 +1061,45 @@
   }
 
 
-  .runChips {
+  /* A phone: the state and the button that can be pressed on the first line, the chips a line of their own that
+     scrolls sideways. */
+  .runLeft {
+    display: contents;
+  }
+
+  .runEnd {
+    margin-left: auto;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  /* The break before the chips' line (no extra gap). */
+  .run::before {
+    content: '';
+    order: 2;
+    flex: 1 0 100%;
+    margin-top: -8px;
+  }
+
+  .runAlerts,
+  .runTools {
     order: 3;
-    flex: 1 1 100%;
     margin-left: 0;
+  }
+
+  .runAlerts {
+    flex: 0 1 auto;
+  }
+
+  .runTools {
+    position: relative;
+    flex: 1 1 0;
     overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .runTools > * {
+    flex: 0 0 auto;
   }
 
   .runFacts {
@@ -1032,7 +1107,7 @@
   }
 
   .elapsed {
-    font-size: 1.375rem;
+    font-size: 1.25rem;
   }
 
   .chip,
