@@ -5,12 +5,16 @@ is still open: [notes-E3.md](notes-E3.md).
 
 | File | What it does |
 | --- | --- |
-| `worker/protocol.ts` | The messages both ways and the state's shapes. Types and `PROTOCOL` (2 since step G1). |
+| `worker/protocol.ts` | The messages both ways and the state's shapes. Types and `PROTOCOL` (4 since step K1). |
 | `worker/client.ts` | Page side: `BenchClient` (commands as promises, `subscribe`), `benchSupport()`. Runs in Node. |
 | `worker/spawn.ts` | `spawnBenchWorker()`, `openBenchClient()`: the only file with `import.meta`. |
 | `worker/bench.worker.ts` | The worker's shell: real clock, `navigator.serial`, OPFS, uncaught errors to the page. Marker `__BENCH_WORKER__`. |
 | `worker/core.ts` | `BenchCore`: commands, boot, identity, drivers, logs, files, throttled state. Framework-free. |
 | `worker/scan.ts` | X7: `PortScan`, the core's ports: sources, port records, the scan, retries, how a link's end is settled (F4, D48). |
+| `worker/tools.ts` | K1: `BenchTools` (the commands of B1b and B2, reached from `BenchCore.run`'s `default:` by one line), `ToolHost` (the scan's host plus `scan`, `remembered`, `open()`, `save()`), `ToolExtra`. Each later command gets a file of its own and a `case` here. |
+| `worker/console.ts` | K1 (D64): `consoleQuery(host, key, line)`, `CONSOLE_TIMEOUT_MS` (1000). |
+| `worker/names.ts` | K1 (D65): `Nicknames` (`get`, `set`, `delete`, `load(remembered)`, `into(remembered)`), `cleanNickname`, `nicknameRefusal`, `NICKNAME_MAX` (24). |
+| `worker/stream.ts` | K1 (D67): `streamStop(host, portId)`, `STREAM_STOP_LINE`, `STREAM_QUIET_MS` (300), `STREAM_DRAIN_MAX_MS` (2000), `STREAM_WRITE_MS` (1000). |
 | `worker/state.ts` | The core's records, the power-cycle rules, how a link ended (`linkEnd`, X2), records → views, the remembered list and file lookups. |
 | `worker/diagnostics.ts` | X2: `Diagnostics` (each instrument's ring of diagnostic entries since connect, counts, acknowledge marks), `meterNotes`, `supplyNotes` (driver events → entries), `DIAG_MAX` (2000), `DIAG_KINDS`, `isWarning`. |
 | `worker/debug.ts` | X2: `debugReport(input)` ("Copy debug", a pure function of the core's state), `instrumentExtra(inst)`, `DEBUG_ENTRIES` (200). |
@@ -18,6 +22,7 @@ is still open: [notes-E3.md](notes-E3.md).
 | `transport/webserial.ts` | Web Serial ports as `PortSource`, over `lib/serial/port.ts` `SerialLink` unchanged. |
 | `sim/bench.ts` | `SimBench`: two simulated meters and two supplies as a `PortSource`. |
 | `worker/core.test.ts`, `worker/gaps.test.ts` (steps G1 and X2), `transport/webserial.test.ts` | Unit tests (core.test.ts has X7's three for findings 9 and 10). |
+| `worker/console.test.ts`, `names.test.ts`, `stream.test.ts` | K1's unit tests through the protocol (and `scpi/action.test.ts` for the gate); each ends by checking every line the simulators received. |
 | `worker/testrig.ts` | The core tests' rig: `makeRig`, `connected`, `Rig`, `M1`, `M2`, `S1`, `S2`, `SERIALS`, `BENCHES`, `kinds`, `count`, `values`. |
 
 ## What the page does
@@ -48,7 +53,8 @@ The worker reaches ports through its own `navigator.serial.getPorts()`: the page
 - Commands, each a promise that resolves when done (the view already shows the result) and rejects with the
   worker's reason: `start()`, `connect(key?)`, `simulate(on)`, `disconnect(key?)`, `startLog(keys?)`, `stopLog(keys?)`,
   `panel(key, pause)`, `note(text)`, `download(session, id): Promise<{ blob; name }>`, `remove(session, id)`,
-  `forget(key)`, `stopAll()`, `shutdown()`; since X2 `diagnostics({ key?, since?, limit? }): Promise<DiagnosticsReply>`,
+  `forget(key)`, `stopAll()`, `shutdown()`; since K1 `console(key, line): Promise<ConsoleReply>`, `nickname(key, name)`,
+  `streamStop(port)`; since X2 `diagnostics({ key?, since?, limit? }): Promise<DiagnosticsReply>`,
   `ackDiagnostics(upTo, key?)`, `debug(entries?): Promise<DebugReport>` (these three work in any boot state).
 - `benchSupport(env = globalThis): { worker; storage; serial; message: string | null }`: `message` says why the tool
   cannot run at all; `serial: false` means only the simulated instruments work. Sync access handles can only be
@@ -76,6 +82,9 @@ Every command has `req: number` and is answered by one `{ type: 'done'; req; ok:
 | `diagnostics` | `key?`, `since?`, `limit?` | X2 (W1): `done.diagnostics: DiagnosticsReply` (below): entries with `seq` > `since`, the newest `limit` per instrument. An unknown `key` is refused. Any boot state. |
 | `ackDiagnostics` | `key?`, `upTo` | X2 (W4): the warnings of `key` (all without it) up to `seq` `upTo` are seen; `InstrumentView.diag.unseen` counts only later ones. A mark never moves back. |
 | `debug` | `entries?` | X2 (W2): `done.debug: DebugReport` (below), `entries` (200) newest diagnostic entries per instrument. Any boot state. |
+| `console` | `key`, `line` | K1 (D46, D64): one read-only query, judged as typed by `ScpiSession.queryOnly` (the driver's `console` list; no `;`, CR, LF or tab, no argument, never `MEAS`, `READ`, `DATA`, `HCOP`, `LOG`) and sent ahead of the polls with a 1 s timeout. Refused (not sent, no line written): rejects with the gate's reason; also refused while the instrument is not connected or is paused for its front panel (proposed). Answered in `done.console: ConsoleReply { sent; text; t (Unix ms); ms (send to reply, 0.1 ms) or null; timeout; errors }`: a timeout resolves with `timeout: true` and the error queue read after it. Each query sent: a `console` events line and a `console` diagnostic entry (not a warning; `command` the line, `raw` the reply or the errors). The events line is kept like any other while no events file is open (G1); the console opens none. Busy `console` (`key`) while it waits. |
+| `nickname` | `key`, `name` | K1 (D65): the visitor's name for an instrument that is known (connected, seen this visit or remembered): trimmed, NFC, at most 24 characters (code points), no control character, line break or `;`; '' takes it away. A change writes a `nickname` line (`from=…; to=…`); the same name again writes nothing. Kept in `instruments.json` (`Remembered.name`) for a real instrument, for the visit only for a simulated one; dropped by `forget`. Shown as `InstrumentView.nickname` and `DebugInstrument.nickname`; written as `name=` on `connect` and `present` lines; never in a data file's name or header. |
+| `streamStop` | `port` | K1 (D34, D67): only for a port whose status is `streaming` (else refused, nothing sent): opens it again in the queue of scans (`PortScan.reopen`), sets `STREAM_STOP_POLICY` on the new session, sends `DATA:STREAM 0` through `ScpiSession.action` as the only line, drains until 300 ms quiet (2 s at most), puts the identify list back and identifies as any connect (bound by serial, a driver, a `connect` line, and logging when a "Start all" run goes). Writes a `stream-stop` line (source `session`). Rejects when it still streams after it (the port stays `streaming`, nothing more was sent) or was not identified. Opens the events file as a connect does. Busy `stream-stop` (`key` = the port id). |
 
 ## Messages (`WorkerMessage`, worker → page)
 
@@ -95,7 +104,7 @@ uncaught errors, newest last).
 
 - `BusyView { id; what; key: string | null; done; total; since }`: a wait to show. `what`: `storage`, `recovering`
   (boot), `connecting` (`done`/`total` ports), `reading-state` (`key`), `panel` (`key`), `stopping` (`done`/`total`
-  instruments), `download`, `deleting` (`key` = file id), `shutdown`. `total` 0: not countable. `since` Unix ms.
+  instruments), `download`, `deleting` (`key` = file id), `shutdown`; K1: `console` (`key`), `stream-stop` (`key` = port id). `total` 0: not countable. `since` Unix ms.
   Waits shorter than a message interval may never appear.
 - `PortView { id; label; usb; simulated; status; message; key; since }`. `label`: `USB 0aad:00ff (1)` or
   `simulated HMC8012 (1)`. `status`: `free`, `opening`, `identifying`, `bound`, `streaming` (a meter left
@@ -109,7 +118,8 @@ uncaught errors, newest last).
   mark is `unseen` > 0). `status`: `absent` (remembered, not seen this visit), `starting` (state being
   read), `connected`, `paused` (front panel), `lost` (looked for again), `notAnswering` (link closed, tried again
   up to 5 times), `frozen` (its port is still there and did not close: never for a port that went away, F4),
-  `stopping`, `disconnected`. `message`: the last fault or close message. `file`: the
+  `stopping`, `disconnected`. `message`: the last fault or close message. `nickname` (K1, D65): the visitor's name,
+  '' when none. `file`: the
   data file being written. `meter` / `supply`: the drivers' own state shapes ([modules.md](modules.md)).
   `estimateBytesPerHour`: the size shown before a start (D22). `loggable` (G1): a log of it can be started now (it
   has a driver and is `starting`, `connected`, `paused`, `lost` or `notAnswering`): the page's Start buttons use it.
@@ -124,11 +134,12 @@ uncaught errors, newest last).
   set; a note such as "It came 1.2 s after the meter's own logging started." in its message, D61), `fault`, `hold`,
   `holdEnd` (HOLD as the meter reports it: none does yet, D60), `errorQueue` (`raw` the entry), `trip` (a trip;
   its clearing is `settings`, review 3 11a), `panel`, `panelEnd`, `lost`,
-  `notAnswering`, `frozen`, `portGone` (its port went away after the link had ended), `disconnect`. Warnings:
+  `notAnswering`, `frozen`, `portGone` (its port went away after the link had ended), `disconnect`, `console` (K1: a
+  console query, not a warning; the page's word `bench.diag.k.console` is in `lib/ui/i18n/benchB1b.ts`). Warnings:
   `missed`, `fault`, `errorQueue`, `trip`, `lost`, `notAnswering`, `frozen`.
 - `DiagnosticsReply { t; seq; instruments: DiagInstrument[] }`, `DiagInstrument = DiagSummary & { key; since (Unix ms of the
   first entry); counts: Record<DiagKind, number> (never reset); dropped; entries (oldest first) }`.
-- `DebugReport { kind: 'bench-debug'; format: 1; protocol; t; iso; clock { wall, stamp, offsetMs }; session { id, boot,
+- `DebugReport { kind: 'bench-debug'; format: 1; protocol; (`DebugInstrument` has `nickname` since K1) t; iso; clock { wall, stamp, offsetMs }; session { id, boot,
   serial, simulated, armed, logging, logSince, runAll, busy, problems, files }; ports; instruments: DebugInstrument[] }`;
   `DebugInstrument`: identity, port, status, reason, message, raw, times, `paused`, `state`, `reading { t, ageMs, text,
   value | null, channels, anyLive } | null`, `counters`, `latency`, `driverStats`, `link { status, sent, replies,
@@ -153,6 +164,8 @@ reply), `faults`, `relocks`, `skipped`.
 - `REMEMBERED_FILE` (`instruments.json` in the bench root), `STOP_TIMEOUT_MS` (1500); re-exported from `scan.ts`:
   `RETRY_MS`, `RETRY_MAX`, `PORT_TRIES`, `OPEN_TIMEOUT_MS`, `GONE_LIST_MS`.
 - `meterPowerCycled(before, now)`, `supplyPowerCycled(before, now)` (from `state.ts`).
+- K1: `run`'s `default:` hands every command the core does not handle to `BenchTools.run` (tools.ts); the core passes
+  the nicknames to `connect`/`present` lines, the views and `instruments.json` (`tools.names`).
 - What stays in the core: commands, boot and recovery, the remembered list, `onBound` (an instrument's driver and
   log wired to a bound link), `startDriver`, `dropLink`, `onUnbound` (lets go of the session and drivers, moves
   `i.gen` on, then `PortScan.unbound`), logging, pause, release, stop, files, the throttled messages and `snapshot`.
@@ -163,6 +176,8 @@ reply), `faults`, `relocks`, `skipped`.
   `scans` (the queue of scans), `retryN`, `armed`; `add(source, sim): Src`, `remove(src)`, `halt()` (disarm all, call
   off the next look, resolve after the scan under way), `dispose()`, `views(): PortView[]`, `scan(auto, only, key?)`,
   `autoScan()`, `set(rec, status, message)` (a port's status; the error line in the events file), `planRetry()`,
+  `reopen(rec, before)` (K1: one port opened again now, in the queue of scans, with `before` run on its new session
+  ahead of the identity; a throw marks the port `failed` and rejects),
   `unbound(i, rec, info, frozen, t)`.
 - `interface ScanHost { clock; insts; ready(); router(); events(); note(key, n); setStatus(i, s); problem(text); touch(); wall(t); begin(...); end(b) }`:
   what the ports need of the core (the core passes closures over its private methods).

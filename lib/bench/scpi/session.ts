@@ -9,8 +9,8 @@
 
 import type { Clock } from '../clock';
 import type { CloseInfo, Transport, TransportSink } from '../transport/transport';
-import type { Policy } from './policy';
-import { consoleRefusal, refusal } from './policy';
+import type { ActionName, Policy } from './policy';
+import { actionRefusal, consoleRefusal, refusal } from './policy';
 
 /** `frozen` comes after `closed`, when the transport's own close did not return (an HMC8042 whose USB interface
  * hangs, plan D36): the port stays taken until the instrument is power-cycled and the page reloaded, and this
@@ -243,6 +243,26 @@ export class ScpiSession implements TransportSink {
     const line = command.trim();
     return new Promise<Reply>((resolve, reject) => {
       this.enqueue(QUERY, line, encode(line), options?.timeoutMs ?? this.timeoutMs, true, {
+        reply: (text, t, tSent) => resolve({ text, t, tSent }),
+        fail: reject,
+      });
+    });
+  }
+
+  // The action gate (K1, D80): a write or file query that is on no allow-list, sent only as one of the named
+  // actions of policy.ts and only when the line matches one of that action's patterns exactly.
+
+  /** Sends `line` as part of action `name`: a query (`expectReply`) resolves with its reply, a write with an empty
+   * text once it is sent. A line the action does not send, or an action the session's policy does not allow, is
+   * refused without sending anything. */
+  action(name: ActionName, line: string, options?: CommandOptions & { expectReply?: boolean }): Promise<Reply> {
+    const why = actionRefusal(name, line, this.policy);
+    if (why !== null) {
+      this.counters.refused++;
+      return Promise.reject(new ScpiError('refused', line, why));
+    }
+    return new Promise<Reply>((resolve, reject) => {
+      this.enqueue(options?.expectReply === true ? QUERY : WRITE, line, encode(line), options?.timeoutMs ?? this.timeoutMs, options?.priority === true, {
         reply: (text, t, tSent) => resolve({ text, t, tSent }),
         fail: reject,
       });

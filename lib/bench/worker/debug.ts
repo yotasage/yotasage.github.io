@@ -46,7 +46,7 @@ function instrument(v: InstrumentView, l: LiveView | undefined, x: InstrumentExt
   const d = input.diag.instrument(v.key, 0, input.entries ?? DEBUG_ENTRIES);
   const { key: _key, ...diagnostics } = d;
   return {
-    key: v.key, model: v.model, serial: v.serial, firmware: v.firmware, driver: v.driver, simulated: v.simulated, port: v.port, usb: v.usb, status: v.status,
+    key: v.key, nickname: v.nickname, model: v.model, serial: v.serial, firmware: v.firmware, driver: v.driver, simulated: v.simulated, port: v.port, usb: v.usb, status: v.status,
     reason: v.reason, message: v.message, raw: v.raw, since: v.since, lastSeen: v.lastSeen, losses: v.losses, paused: x !== undefined && x.paused,
     state: v.meter ?? v.supply,
     reading: l === undefined || l.t === 0 ? null : { t: l.t, ageMs: Math.max(0, t - l.t), text: l.text, value: finite(l.value), channels: l.channels, anyLive: l.anyLive },

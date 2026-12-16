@@ -295,9 +295,14 @@ export class SimHmc8012 implements SimDevice {
       case 'DATA:STREAM 1':
         this.startStream();
         return null;
-      case 'DATA:STREAM 0':
+      case 'DATA:STREAM 0': {
+        // As measured (hmc8012.md "Streaming"): one more byte follows the stop.
+        const was = this.streaming;
         this.stopStream();
+        const emit = this.emit;
+        if (was && emit !== null) this.clock.timer(3, () => emit('0'));
         return null;
+      }
       case 'READ?':
         return this.shown(t);
       default:

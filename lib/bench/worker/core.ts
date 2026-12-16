@@ -30,10 +30,11 @@ import {
   errorText, PROTOCOL, type BusyView, type Command, type DebugReport, type DiagnosticsReply, type InstrumentStatus, type InstrumentView, type LiveView, type Snapshot,
   type WorkerMessage,
 } from './protocol';
-import { PortScan, STUCK } from './scan';
+import { PortScan, STUCK, type ScanHost } from './scan';
 import {
   absentView, fileBlob, fileViews, instrumentView, liveView, loggable, meterPowerCycled, newInst, readRemembered, removeFile, supplyPowerCycled, writeRemembered, type Inst, type Remembered, type Src,
 } from './state';
+import { BenchTools, type ToolExtra } from './tools';
 
 export { meterPowerCycled, supplyPowerCycled } from './state';
 export { GONE_LIST_MS, OPEN_TIMEOUT_MS, PORT_TRIES, RETRY_MAX, RETRY_MS } from './scan';
@@ -64,7 +65,7 @@ export interface CoreConfig {
 }
 
 const EMPTY: Record<string, never> = {};
-type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport };
+type Extra = ToolExtra & { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport };
 
 export class BenchCore {
   private readonly clock: Clock;
@@ -98,13 +99,15 @@ export class BenchCore {
   private logSince: number | null = null;
   /** Every instrument's diagnostic history since its first connect (X2). */
   private readonly diag = new Diagnostics();
+  /** K1 on: the commands of B1b and B2, each in its own file (tools.ts). */
+  private readonly tools: BenchTools;
 
   constructor(private readonly cfg: CoreConfig) {
     this.clock = cfg.clock;
     this.liveMs = cfg.liveMs ?? 100;
     const pair = cfg.pair();
     this.offset = pair.wall - pair.stamp;
-    this.scan = new PortScan({
+    const host: ScanHost = {
       clock: this.clock,
       insts: this.insts,
       ready: () => this.boot === 'ready',
@@ -117,7 +120,9 @@ export class BenchCore {
       wall: (t) => this.wall(t),
       begin: (what, key, total) => this.begin(what, key, total),
       end: (b) => this.end(b),
-    });
+    };
+    this.scan = new PortScan(host);
+    this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered() });
     if (cfg.ports !== null) this.scan.add(cfg.ports, false);
   }
 
@@ -212,6 +217,8 @@ export class BenchCore {
       case 'shutdown':
         await this.shutdown();
         return EMPTY;
+      default:
+        return this.tools.run(cmd);
     }
   }
 
@@ -270,7 +277,7 @@ export class BenchCore {
     // By key, so the head does not depend on which port answered first.
     for (const i of Array.from(this.insts.values()).sort((a, b) => (a.key < b.key ? -1 : 1))) {
       if (i.status === 'absent' || i.status === 'disconnected') continue;
-      events.present(t, i.identity, i.port ?? '', i.status, i.logging);
+      events.present(t, i.identity, i.port ?? '', i.status, i.logging, this.tools.names.get(i.key));
       // Only a state read on the present link; one still being read makes its own `state` line.
       const m = i.meterDrv === null ? null : i.meterDrv.state;
       const s = i.supplyDrv === null ? null : i.supplyDrv.state;
@@ -294,7 +301,9 @@ export class BenchCore {
   }
 
   private async loadRemembered(): Promise<void> {
-    for (const r of await readRemembered(this.root as DirLike, REMEMBERED_FILE)) this.remembered.set(r.key, r);
+    const list = await readRemembered(this.root as DirLike, REMEMBERED_FILE);
+    for (const r of list) this.remembered.set(r.key, r);
+    this.tools.names.load(list);
   }
 
   private saveRemembered(): void {
@@ -303,7 +312,7 @@ export class BenchCore {
     this.saving = this.saving.then(async () => {
       this.saveDue = false;
       try {
-        await writeRemembered(this.root as DirLike, REMEMBERED_FILE, Array.from(this.remembered.values()));
+        await writeRemembered(this.root as DirLike, REMEMBERED_FILE, this.tools.names.into(Array.from(this.remembered.values())));
       } catch (e) {
         this.problem(`${REMEMBERED_FILE}: ${errorText(e)}`);
       }
@@ -376,7 +385,7 @@ export class BenchCore {
     this.scan.set(rec, 'bound', '');
     const events = this.events as EventLog;
     const store = this.store as BenchStore;
-    events.connect(now, id, rec.handle.label);
+    events.connect(now, id, rec.handle.label, this.tools.names.get(i.key));
     if (!i.simulated) {
       this.remembered.set(i.key, { key: i.key, model: id.model, serial: id.serial, firmware: id.firmware, driver: id.driver, usb: i.usb, lastSeen: i.lastSeen });
       this.saveRemembered();
@@ -683,6 +692,7 @@ export class BenchCore {
       this.insts.delete(key);
       this.runChanged();
     }
+    this.tools.names.delete(key);
     if (this.remembered.delete(key)) this.saveRemembered();
     this.touch();
   }
@@ -760,9 +770,9 @@ export class BenchCore {
     let logging = false;
     for (const i of this.insts.values()) {
       if (i.logging) logging = true;
-      instruments.push(instrumentView(i, this.wall(now), this.diag.summary(i.key)));
+      instruments.push(instrumentView(i, this.wall(now), this.diag.summary(i.key), this.tools.names.get(i.key)));
     }
-    for (const r of this.remembered.values()) if (!this.insts.has(r.key)) instruments.push(absentView(r));
+    for (const r of this.remembered.values()) if (!this.insts.has(r.key)) instruments.push(absentView(r, this.tools.names.get(r.key)));
     const files = fileViews(store !== null && this.boot !== 'ended' ? store.list() : [], this.recovered);
     const problems = store === null ? this.problems.slice() : store.errors.slice(-10).concat(this.problems);
     return {

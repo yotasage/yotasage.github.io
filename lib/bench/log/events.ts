@@ -34,7 +34,7 @@ import type { BenchStore } from './store';
 export const KINDS = [
   'start', 'stop', 'connect', 'disconnect', 'state', 'settings', 'set', 'master', 'armed', 'mode', 'trip', 'selection',
   'outputs-off', 'output-live', 'gap', 'resume', 'panel-pause', 'panel-resume', 'power-cycle', 'file', 'file-closed',
-  'error', 'fault', 'compound', 'probe', 'note', 'present', 'auto-start',
+  'error', 'fault', 'compound', 'probe', 'note', 'present', 'auto-start', 'console', 'nickname', 'stream-stop',
 ] as const;
 export type EventKind = (typeof KINDS)[number];
 
@@ -45,6 +45,9 @@ export const PENDING_MAX = 20_000;
 const ENC = new TextEncoder();
 const field = (s: string): string => s.replace(/[\t\r\n]+/g, ' ');
 const yes = (b: boolean | null): string => (b === null ? '?' : b ? 'on' : 'off');
+/** K1 (D65): `; name=<nickname>` on `connect` and `present` lines, nothing when it has none (a nickname holds no
+ * `;`, tab or line break, so the pairs stay readable). */
+const named = (name: string): string => (name === '' ? '' : `; name=${name}`);
 const num = (v: number | null): string => (v === null || v !== v ? '?' : String(v));
 
 /** The meter's state as `key=value` pairs. */
@@ -188,14 +191,14 @@ export class EventLog {
   }
 
   /** An instrument answered `*IDN?` on a port (`label`: the port as the page names it). */
-  connect(t: number, instrument: Instrument, label: string): void {
-    this.line(t, instrument.key, 'connect', `serial=${instrument.serial}; model=${instrument.model}; firmware=${instrument.firmware}; port=${label}; idn=${instrument.idn}`);
+  connect(t: number, instrument: Instrument, label: string, name = ''): void {
+    this.line(t, instrument.key, 'connect', `serial=${instrument.serial}; model=${instrument.model}; firmware=${instrument.firmware}; port=${label}${named(name)}; idn=${instrument.idn}`);
   }
 
   /** At the head of a file: an instrument that is connected already (`status` as the page shows it). Its `state`
    * line follows from the owner. */
-  present(t: number, instrument: Instrument, label: string, status: string, logging: boolean): void {
-    this.line(t, instrument.key, 'present', `status=${status}; logging=${logging ? 'yes' : 'no'}; serial=${instrument.serial}; model=${instrument.model}; firmware=${instrument.firmware}; port=${label}; idn=${instrument.idn}`);
+  present(t: number, instrument: Instrument, label: string, status: string, logging: boolean, name = ''): void {
+    this.line(t, instrument.key, 'present', `status=${status}; logging=${logging ? 'yes' : 'no'}; serial=${instrument.serial}; model=${instrument.model}; firmware=${instrument.firmware}; port=${label}${named(name)}; idn=${instrument.idn}`);
   }
 
   /** Its link ended: lost, closed, or frozen (the close did not return while its port is still there). `gone`

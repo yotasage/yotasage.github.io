@@ -10,7 +10,7 @@ clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`.
 `lib/ui/i18n/bench.ts`) is in [modules-page.md](modules-page.md); for visitors: [howto.md](howto.md).
 **The page's view settings and number formats** (step U2: `lib/bench/view/`) are at the end of this file.
 Step notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (logging), [notes-E3.md](notes-E3.md)
-(worker), [notes-G1.md](notes-G1.md) (gaps before the real run), [notes-X1.md](notes-X1.md) (the hold rule after R1, the meter's
+(worker), [notes-G1.md](notes-G1.md) (gaps before the real run), [notes-K1.md](notes-K1.md) (console, nicknames, Stop the stream, the action gate), [notes-X1.md](notes-X1.md) (the hold rule after R1, the meter's
 own logging, HOLD, the supply's CV/CC; X6 took the HOLD guess and the inferred CV/CC out, D60, D61). The real run: [real-run.md](real-run.md), compared
 with `scripts/harness/bench/compare/` (its README; D56's bar in `bar.mjs`, step X3: [notes-X3.md](notes-X3.md); a few long levels in `levels.mjs`, step X8: [notes-X8.md](notes-X8.md)). Facts about the instruments:
 [notes-B1a-R0.md](notes-B1a-R0.md).
@@ -22,14 +22,14 @@ with `scripts/harness/bench/compare/` (its README; D56's bar in `bar.mjs`, step 
 | `clock.ts` | The clock everything takes. |
 | `transport/transport.ts` | The link a session needs. |
 | `transport/sim.ts` | A simulated link on a fake clock. |
-| `scpi/policy.ts` | What may be sent (read only). |
+| `scpi/policy.ts` | What may be sent: the read-only lists, and since K1 the action gate (D80). |
 | `scpi/session.ts` | One queue per instrument. |
 | `drivers/identify.ts` | Who is on a link. |
 | `drivers/hmc8012.ts` | The meter, read only, with the D34/D45 poller (the display lag of X1), HOLD and its own logging. |
 | `drivers/hmc8042.ts` | The supply, read only. |
 | `links.ts` | Which bytes go where: binding by serial number. |
 | `sim/hmc8012.ts`, `sim/hmc8042.ts` | Simulated instruments. |
-| `**/*.test.ts` | Unit tests, 129 in `lib/bench` after X1 (`node scripts/run-unit-tests.mjs lib/bench/<file>.test.ts`). |
+| `**/*.test.ts` | Unit tests, 158 in `lib/bench` after K1 (K1's in `scpi/action.test.ts`, `worker/console.test.ts`, `names.test.ts`, `stream.test.ts`) (`node scripts/run-unit-tests.mjs lib/bench/<file>.test.ts`). |
 
 ### `clock.ts`
 
@@ -68,6 +68,14 @@ with `scripts/harness/bench/compare/` (its README; D56's bar in `bar.mjs`, step 
   no `;`, no CR or LF (judged before trimming), no argument, never a `MEAS`, `READ`, `DATA`, `HCOP` or `LOG`
   mnemonic, and only a query in `policy.console`.
 - `IDENTIFY_POLICY`: `*IDN?` and `SYST:ERR?` only; also the generic driver's list.
+- K1 (D80), the action gate: `Policy.actions?: ReadonlySet<ActionName>` (the named actions a link may send; none when
+  left out, which is every driver's policy today); `type ActionName = 'stream-stop' | 'clock-set' | 'stick-list' | 'stick-read'`;
+  `ACTIONS: Record<ActionName, RegExp[]>`, every line each may send as anchored patterns (`stream-stop`: `DATA:STREAM 0`;
+  `clock-set`: `SYST:DATE 20yy,m,d`, `SYST:TIME h,m,s`, `*OPC?`, `SYST:ERR?`, `SYST:LOC`; `stick-list`: `DATA:LIST? EXT|INT`,
+  `DATA:POIN? "<NAME>.CSV|TXT",EXT|INT`, `DATA:LOG:STAT?`; `stick-read`: `DATA:DATA? "<NAME>…",EXT|INT`, `DATA:LOG:STAT?`;
+  a name is 1–12 of `A–Z 0–9 _`; never `DATA:LIST?` alone, never `DATA:DEL`); `actionRefusal(name, line, policy)`
+  (judged as sent: no trimming, no case change); `STREAM_STOP_POLICY` (the identify list plus `stream-stop`, set on a
+  streaming port's session for that one line). M4 and M5 add `clock-set` and `stick-*` to the drivers' policies.
 
 ### `scpi/session.ts`
 
@@ -83,6 +91,9 @@ with `scripts/harness/bench/compare/` (its README; D56's bar in `bar.mjs`, step 
   `readErrors(o?): Promise<string[]>` (`SYST:ERR?` until empty), `drain(quietMs?, maxMs?, priority?): Promise<DrainResult>`
   with `DrainResult { bytes; text; quiet }`.
 - Console path: `queryOnly(command, { timeoutMs? }): Promise<Reply>`: `consoleRefusal`, then ahead of the queue.
+- Action path (K1, D80): `action(name, line, { timeoutMs?, priority?, expectReply? }): Promise<Reply>`: `actionRefusal`
+  against the session's policy (refused: `ScpiError('refused')`, nothing sent), then in the queue as any command; a
+  write resolves with `text: ''` once sent. The only way an action line is sent.
 - `setPolicy(policy)`, `cancelQueued(message?)`, `close(message?): Promise<void>` (never hangs: resolves after
   `closeTimeoutMs` at the latest, then `frozen`).
 - `class ScpiError extends Error { code: 'timeout' | 'refused' | 'closed' | 'lost' | 'cancelled' | 'notAnswering' | 'writeTimeout'; command; errors: readonly string[] }`.
@@ -104,7 +115,8 @@ with `scripts/harness/bench/compare/` (its README; D56's bar in `bar.mjs`, step 
 - `identify(session, { quietMs? (300), maxMs? (1500), timeoutMs? (500) }): Promise<Identity>`: drain; bytes that do
   not stop and look like stream values → `streaming` with nothing sent; else `*IDN?`.
 - `connect(transport, options: ConnectOptions): Promise<Connection>` with `Connection { session; identity }`;
-  `ConnectOptions` = `SessionOptions` without `policy`, plus `identify?`. For an instrument the session then
+  `ConnectOptions` = `SessionOptions` without `policy`, plus `identify?` and (K1) `before?(session): Promise<void>`,
+  run on the new session before identity is asked (the stop of a stream). For an instrument the session then
   holds its driver's policy; otherwise it stays on `IDENTIFY_POLICY`.
 
 ### `drivers/hmc8012.ts`
@@ -165,7 +177,7 @@ with `scripts/harness/bench/compare/` (its README; D56's bar in `bar.mjs`, step 
   arrow property: hand it to `SerialLink` as `onChunk`), `lost(message)`, `next(): Transport` (the transport of the
   port's new life; call after open and after every resume).
 - `class LinkRouter`: `new LinkRouter({ clock, onBound(bound: Bound), onUnbound(bound, info: CloseInfo, frozen: boolean), …session and identify options })`;
-  `adopt(transport, label): Promise<Adopted>`, `get(key): Bound | undefined`, `keys`.
+  `adopt(transport, label, before?): Promise<Adopted>` (`before` as `ConnectOptions.before`, K1), `get(key): Bound | undefined`, `keys`.
 - `interface Bound { key; identity: Instrument; session: ScpiSession; label }`
 - `type Adopted = { kind: 'bound'; bound } | { kind: 'duplicate'; identity; label } | { kind: 'other'; identity; session; label }`
 
@@ -174,7 +186,8 @@ with `scripts/harness/bench/compare/` (its README; D56's bar in `bar.mjs`, step 
 - `class SimHmc8012 implements SimDevice`: `new SimHmc8012(clock, { serial?, rate?, input?: (tMs) => volts, periodMs?: { SLOW?, MED?, FAST? }, phaseMs?, displayMs? (SIM_DISPLAY_MS 95.24; 0: at once), displayJitterMs?, displayPhaseMs?, logBusyMs? })`;
   fields `func, range, auto, rate, nullOn, nullValue, trig, logging, hold, remote, streaming, errors, input`;
   `set({...})` (a change at the panel; logging and hold do not restart the conversions; a change of logging makes it
-  answer nothing for `logBusyMs`), `shown(t)` (what `FETC?` answers: the latest conversion as of the display's last
+  answer nothing for `logBusyMs`; K1: `DATA:STREAM 0` on a streaming meter sends one more byte, `0`, 3 ms later, as
+  measured), `shown(t)` (what `FETC?` answers: the latest conversion as of the display's last
   tick at SLOW and MED, the held reading under HOLD), `powerCycle()`, `startStream()`, `stopStream()`, `advance(t)`, `latest()`;
   `convT: number[]`, `convText: string[]` (every reading `FETC?` could show, the truth for tests), `log: string[]`
   (every line received). `sci(v, digits)` formats as the instruments do.
@@ -251,11 +264,14 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 
 ### `events.ts`
 
-- `KINDS` (every kind of line; `present` and `auto-start` since G1, `busy` from X1 to X6, `suspect` never), `type EventKind`, `SESSION` (`'session'`),
+- `KINDS` (every kind of line; `present` and `auto-start` since G1, `busy` from X1 to X6, `suspect` never; K1:
+  `console` (`query=…; ms=…; reply=…` or `query=…; timeout=yes; errors=… | …|empty`), `nickname` (`from=…; to=…`),
+  `stream-stop` (source `session`: `port=…; sent=DATA:STREAM 0|nothing; drained=<bytes>; quiet=yes|no` or `drained=none`)), `type EventKind`, `SESSION` (`'session'`),
   `meterStateText(state)`, `supplyStateText(state)`, `PENDING_MAX` (20 000).
 - `class EventLog`: `new EventLog(store, { clock, pair: () => ClockPair, everyMs? (3 600 000), head?: (t) => void })`;
   `file`, `lines`, `pending`; `start()`, `stop(flush?)`, `line(t, source, kind: EventKind, details)`, `note(text, t?)`,
-  `clockPair()`, `connect(t, instrument: Instrument, label)`, `present(t, instrument, label, status, logging)`,
+  `clockPair()`, `connect(t, instrument: Instrument, label, name?)`, `present(t, instrument, label, status, logging, name?)`
+  (K1: `; name=<nickname>` between `port=` and `idn=` when it has one),
   `disconnect(t, source, info: CloseInfo, frozen?, gone?)` (`port=gone` when its port went away, X2), a `fault` line
   has `command=` when the driver gave one (X2),
   `meter(source, e: MeterEvent)`, `supply(source, e: SupplyEvent)` (the logs call these two; a meter state event that

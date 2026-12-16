@@ -5,6 +5,7 @@
 // the drivers, logs and files stay in core.ts.
 
 import type { Clock } from '../clock';
+import type { ConnectOptions } from '../drivers/identify';
 import type { LinkRouter } from '../links';
 import { SESSION, type EventLog } from '../log/events';
 import type { CloseInfo } from '../transport/transport';
@@ -239,7 +240,7 @@ export class PortScan {
   }
 
   /** One life of a port: open, identify (its bytes go nowhere else, D47), bind by serial. */
-  private async tryPort(rec: PortRec): Promise<void> {
+  private async tryPort(rec: PortRec, before?: ConnectOptions['before']): Promise<void> {
     const h = rec.handle;
     const clock = this.host.clock;
     rec.busy = true;
@@ -257,7 +258,7 @@ export class PortScan {
     }
     rec.metered = metered;
     this.set(rec, 'identifying', '');
-    const adopted = await this.host.router().adopt(metered, h.id).catch((e: unknown) => {
+    const adopted = await this.host.router().adopt(metered, h.id, before).catch((e: unknown) => {
       void metered.close('not identified').catch(() => {});
       throw e;
     });
@@ -274,6 +275,26 @@ export class PortScan {
     else if (id.kind === 'streaming') this.set(rec, 'streaming', `A meter left streaming its readings (${id.sample.trim()}): switch it off and on, then connect again.`);
     else if (id.kind === 'silent') this.set(rec, 'silent', id.message);
     else this.set(rec, 'unknown', id.reply.slice(0, 80));
+  }
+
+  /** K1: one port opened again now, in the queue of scans, with `before` run on its new session ahead of the
+   * identity (Stop the stream, D67). Rejects with the reason the port's status then shows. */
+  reopen(rec: PortRec, before: NonNullable<ConnectOptions['before']>): Promise<void> {
+    const run = this.scans.then(async () => {
+      if (rec.busy || this.ports.get(rec.handle) !== rec) throw new Error('The port is busy or has gone.');
+      rec.tries = 0;
+      try {
+        await this.tryPort(rec, before);
+      } catch (e) {
+        this.set(rec, 'failed', errorText(e));
+        throw e;
+      } finally {
+        rec.busy = false;
+        this.host.touch();
+      }
+    });
+    this.scans = run.catch(() => {});
+    return run;
   }
 
   planRetry(): void {

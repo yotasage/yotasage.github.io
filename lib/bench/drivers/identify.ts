@@ -101,6 +101,9 @@ export async function identify(session: ScpiSession, options: IdentifyOptions = 
 export interface ConnectOptions extends Omit<SessionOptions, 'policy' | 'clock'> {
   clock: Clock;
   identify?: IdentifyOptions;
+  /** K1: run on the new session before identity is asked (the stop of a stream, D67); its sends go through the
+   * session's gates as any other. A rejection closes nothing: the caller closes the transport. */
+  before?(session: ScpiSession): Promise<void>;
 }
 
 export interface Connection {
@@ -114,6 +117,7 @@ export interface Connection {
  * instrument it expects on this link. */
 export async function connect(transport: Transport, options: ConnectOptions): Promise<Connection> {
   const session = new ScpiSession(transport, { ...options, policy: IDENTIFY_POLICY });
+  if (options.before) await options.before(session);
   const identity = await identify(session, options.identify);
   if (identity.kind === 'instrument') session.setPolicy(policyFor(identity.driver));
   return { session, identity };

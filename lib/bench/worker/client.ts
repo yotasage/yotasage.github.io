@@ -1,9 +1,9 @@
 // The page's end of the bench worker: commands as promises, the state as one object to subscribe to. Runs in Node
 // too (the tests put it straight on a core); spawn.ts makes the real worker.
 
-import { PROTOCOL, type Command, type DebugReport, type DiagnosticsReply, type LiveView, type Snapshot, type WorkerMessage } from './protocol';
+import { PROTOCOL, type Command, type ConsoleReply, type DebugReport, type DiagnosticsReply, type LiveView, type Snapshot, type WorkerMessage } from './protocol';
 
-type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport };
+type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply };
 
 /** What the client needs of a Worker. */
 export interface WorkerLike {
@@ -145,6 +145,21 @@ export class BenchClient {
     const m = await this.ask({ type: 'debug', req: 0, entries });
     if (!m.debug) throw new Error('The worker sent no debug report.');
     return m.debug;
+  }
+  /** K1 (D64): one read-only query from the console; rejects with the gate's reason when the line is refused (and
+   * then nothing was sent). A timeout resolves, with `timeout` and the error queue. */
+  async console(key: string, line: string): Promise<ConsoleReply> {
+    const m = await this.ask({ type: 'console', req: 0, key, line });
+    if (!m.console) throw new Error('The worker sent no reply.');
+    return m.console;
+  }
+  /** K1 (D65): the visitor's name for an instrument ('' takes it away). */
+  nickname(key: string, name: string): Promise<void> {
+    return this.send({ type: 'nickname', req: 0, key, name });
+  }
+  /** K1 (D67): "Stop the stream" on a port whose status is `streaming` (`PortView.id`). */
+  streamStop(port: string): Promise<void> {
+    return this.send({ type: 'streamStop', req: 0, port });
   }
   /** Stops everything, closes the files and ends the worker. */
   async shutdown(): Promise<void> {

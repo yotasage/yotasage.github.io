@@ -43,6 +43,8 @@ export interface Remembered {
   driver: Instrument['driver'];
   usb: string;
   lastSeen: number;
+  /** K1 (D65): the visitor's name for it; left out when none. */
+  name?: string;
 }
 
 export interface Inst {
@@ -121,7 +123,9 @@ export async function readRemembered(root: DirLike, file: string): Promise<Remem
   const out: Remembered[] = [];
   for (const r of list as Remembered[]) {
     if (r && typeof r.key === 'string' && typeof r.model === 'string' && typeof r.serial === 'string') {
-      out.push({ key: r.key, model: r.model, serial: r.serial, firmware: String(r.firmware ?? ''), driver: r.driver ?? 'generic', usb: String(r.usb ?? ''), lastSeen: Number(r.lastSeen) || 0 });
+      const rec: Remembered = { key: r.key, model: r.model, serial: r.serial, firmware: String(r.firmware ?? ''), driver: r.driver ?? 'generic', usb: String(r.usb ?? ''), lastSeen: Number(r.lastSeen) || 0 };
+      if (typeof r.name === 'string' && r.name !== '') rec.name = r.name;
+      out.push(rec);
     }
   }
   return out;
@@ -173,7 +177,7 @@ function estimate(i: Inst): number {
 }
 
 /** `wallNow`: Unix ms now; `diag` its diagnostic summary. Takes the drivers' newest state into the record on the way. */
-export function instrumentView(i: Inst, wallNow: number, diag: DiagSummary): InstrumentView {
+export function instrumentView(i: Inst, wallNow: number, diag: DiagSummary, nickname = ''): InstrumentView {
   if (i.meterDrv !== null && i.meterDrv.state !== null) i.meter = i.meterDrv.state;
   if (i.supplyDrv !== null && i.supplyDrv.state !== null) i.supply = i.supplyDrv.state;
   if (i.session !== null && i.session.open) i.lastSeen = wallNow;
@@ -182,15 +186,15 @@ export function instrumentView(i: Inst, wallNow: number, diag: DiagSummary): Ins
     key: i.key, model: id.model, serial: id.serial, firmware: id.firmware, driver: id.driver, simulated: i.simulated, status: i.status, message: i.message,
     reason: i.reason, raw: i.raw, diag,
     port: i.port, usb: i.usb, logging: i.logging, loggable: loggable(i), file: i.file === null ? null : i.file.name, since: i.since, lastSeen: i.lastSeen, losses: i.losses,
-    meter: i.meter, supply: i.supply, estimateBytesPerHour: estimate(i),
+    meter: i.meter, supply: i.supply, estimateBytesPerHour: estimate(i), nickname,
   };
 }
 
-export function absentView(r: Remembered): InstrumentView {
+export function absentView(r: Remembered, nickname = ''): InstrumentView {
   return {
     key: r.key, model: r.model, serial: r.serial, firmware: r.firmware, driver: r.driver, simulated: false, status: 'absent', message: '', reason: null, raw: '',
     diag: { total: 0, warnings: 0, unseen: 0, last: 0, acked: 0 }, port: null, usb: r.usb,
-    logging: false, loggable: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, meter: null, supply: null, estimateBytesPerHour: 0,
+    logging: false, loggable: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, meter: null, supply: null, estimateBytesPerHour: 0, nickname,
   };
 }
 

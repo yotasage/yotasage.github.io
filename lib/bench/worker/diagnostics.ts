@@ -16,7 +16,7 @@ import type { DiagEntry, DiagInstrument, DiagKind, DiagnosticsReply, DiagSummary
 export const DIAG_MAX = 2000;
 
 export const DIAG_KINDS: readonly DiagKind[] = [
-  'connect', 'back', 'state', 'settings', 'missed', 'fault', 'hold', 'holdEnd', 'errorQueue', 'trip', 'panel', 'panelEnd', 'lost', 'notAnswering', 'frozen', 'portGone', 'disconnect',
+  'connect', 'back', 'state', 'settings', 'missed', 'fault', 'hold', 'holdEnd', 'errorQueue', 'trip', 'panel', 'panelEnd', 'lost', 'notAnswering', 'frozen', 'portGone', 'disconnect', 'console',
 ];
 
 const WARNINGS: ReadonlySet<DiagKind> = new Set<DiagKind>(['missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen']);

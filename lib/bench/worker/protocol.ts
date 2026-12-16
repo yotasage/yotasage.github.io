@@ -9,7 +9,7 @@ import type { DriverId } from '../drivers/identify';
 import type { StoredFile } from '../log/store';
 
 /** Raised when a message's shape changes; `hello` with another number is refused. */
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 
 // --- page → worker -------------------------------------------------------------------------------------------------
 
@@ -46,7 +46,15 @@ export type Command =
   | { type: 'ackDiagnostics'; req: number; key?: string; upTo: number }
   /** X2 (W2): everything the worker knows now, as one JSON-able object in `done.debug`; `entries` diagnostic
    * entries per instrument (default 200). */
-  | { type: 'debug'; req: number; entries?: number };
+  | { type: 'debug'; req: number; entries?: number }
+  /** K1 (D64): one read-only query typed by the visitor, sent ahead of the polls; answered in `done.console`. A line
+   * the console's gate refuses is not sent and the command rejects with the reason. */
+  | { type: 'console'; req: number; key: string; line: string }
+  /** K1 (D65): the visitor's name for an instrument (at most 24 characters; '' takes it away). */
+  | { type: 'nickname'; req: number; key: string; name: string }
+  /** K1 (D67): "Stop the stream" on a port whose status is `streaming`: `DATA:STREAM 0` as the only line, the line
+   * drained, then identified as usual. Never sent unasked. */
+  | { type: 'streamStop'; req: number; port: string };
 
 export type CommandType = Command['type'];
 
@@ -55,7 +63,7 @@ export type CommandType = Command['type'];
 export type WorkerMessage =
   | { type: 'state'; state: Snapshot }
   | { type: 'live'; t: number; live: LiveView[] }
-  | { type: 'done'; req: number; ok: true; blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport }
+  | { type: 'done'; req: number; ok: true; blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply }
   | { type: 'done'; req: number; ok: false; error: string }
   /** An error nobody caught. The worker goes on where it can; the page shows it. Also in `Snapshot.problems`. */
   | { type: 'fatal'; message: string };
@@ -155,6 +163,8 @@ export interface InstrumentView {
   supply: SupplyState | null;
   /** Bytes an hour a log of it would take at its present settings (D22): the size shown before a start. */
   estimateBytesPerHour: number;
+  /** K1 (D65): the visitor's name for it, '' when none. Never in a data file's name or header. */
+  nickname: string;
 }
 
 /** The numbers that move, per instrument with a link or a log. At most about ten messages a second carry them. */
@@ -198,13 +208,28 @@ export interface LiveView {
 /** A wait the page shows (every wait is shown). `total` 0: not countable. */
 export interface BusyView {
   id: number;
-  what: 'storage' | 'recovering' | 'connecting' | 'reading-state' | 'panel' | 'stopping' | 'download' | 'deleting' | 'shutdown';
+  what: 'storage' | 'recovering' | 'connecting' | 'reading-state' | 'panel' | 'stopping' | 'download' | 'deleting' | 'shutdown' | 'console' | 'stream-stop';
   /** The instrument or file it is about, if one. */
   key: string | null;
   done: number;
   total: number;
   /** Unix ms. */
   since: number;
+}
+
+/** K1 (D64): the answer to a console query. */
+export interface ConsoleReply {
+  /** The line as sent (trimmed). */
+  sent: string;
+  /** The reply as the instrument sent it ('' after a timeout); at most 4 096 characters reach a reply. */
+  text: string;
+  /** Unix ms of the reply's arrival, or of the timeout. */
+  t: number;
+  /** Send to reply, ms; null after a timeout. */
+  ms: number | null;
+  /** No reply in time: `errors` holds the error queue as read after it. */
+  timeout: boolean;
+  errors: string[];
 }
 
 /** A file as the page lists it: `StoredFile` (modules.md) and where it is from. `session` + `id` is its key. */
@@ -282,7 +307,9 @@ export type DiagKind =
    * `lost` or `notAnswering` before it is. */
   | 'portGone'
   /** Closed by the visitor (Disconnect, Stop all, leaving). */
-  | 'disconnect';
+  | 'disconnect'
+  /** K1 (D64): a console query and its reply, or its timeout with the error queue. Not a warning. */
+  | 'console';
 
 export interface DiagEntry {
   /** Counts up over all instruments in the worker's life: `since` and `upTo` take it. */
@@ -333,6 +360,8 @@ export interface DiagnosticsReply {
 /** One instrument in `DebugReport`. */
 export interface DebugInstrument {
   key: string;
+  /** K1 (D65): the visitor's name for it, '' when none. */
+  nickname: string;
   model: string;
   serial: string;
   firmware: string;

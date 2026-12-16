@@ -131,12 +131,13 @@ export class LinkRouter {
 
   /** Takes a link nobody owns yet, finds out who is on it and binds it. Until this resolves the link's bytes go
    * only to the identifying session. */
-  async adopt(transport: Transport, label: string): Promise<Adopted> {
+  async adopt(transport: Transport, label: string, before?: ConnectOptions['before']): Promise<Adopted> {
     if (this.frozen.has(transport)) throw new Error('This link is frozen: power-cycle the instrument, then reload the page.');
     let bound: Bound | null = null;
     let ended: { info: CloseInfo; frozen: boolean } | null = null;
     const { session, identity } = await connect(transport, {
       ...this.options,
+      before,
       onEnded: (info, frozen) => {
         ended = { info, frozen };
         if (frozen) this.frozen.add(transport);

@@ -26,6 +26,10 @@ test('the events file: every kind of line, a clock pair at the start and every h
   ev.connect(now(), { kind: 'instrument', idn: 'HAMEG,HMC8012,029970603,01.207', maker: 'HAMEG', model: 'HMC8012', serial: '029970603', firmware: '01.207', driver: 'hmc8012', key: M }, 'COM7');
   ev.present(now(), { kind: 'instrument', idn: 'HAMEG,HMC8012,029970603,01.207', maker: 'HAMEG', model: 'HMC8012', serial: '029970603', firmware: '01.207', driver: 'hmc8012', key: M }, 'COM7', 'connected', false);
   ev.line(now(), M, 'auto-start', 'joined the run');
+  // K1's kinds, once each (the worker's own lines are checked in worker/console.test.ts and stream.test.ts).
+  ev.line(now(), M, 'console', 'query=SYST:ERR?; ms=2.4; reply=0,"No error"');
+  ev.line(now(), M, 'nickname', 'from=; to=Left meter');
+  ev.line(now(), 'session', 'stream-stop', 'port=COM9; sent=DATA:STREAM 0; drained=1; quiet=yes');
   meter.event({ kind: 'state', t: now(), state: { ...STATE, errors: ['-113,"Undefined header"'] }, previous: null, changed: [] });
   feed(meter, now(), 5, 200);
   await b.clock.advance(1000);
