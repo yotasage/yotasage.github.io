@@ -26,8 +26,9 @@ that came once in about 5 hours. Suspects, none ruled out:
 
 ## Rules (owner, 2026-12-16)
 
-- **Opt-in, never opt-out.** Off at every page load. Nothing is recorded, kept or written before the visitor turns
-  it on in that tab, and it stops when they turn it off or leave.
+- **Opt-in, never opt-out.** Off in every new tab and visit. Nothing is recorded, kept or written before the visitor
+  turns it on in that tab, and it stops when they turn it off or close the tab; a reload of that tab keeps it on
+  (owner, question 2), with the chip showing.
 - **Never sent, never collected.** The log leaves the computer only when the visitor downloads or copies it and
   attaches it themselves. The debug log's code has no network access of any kind; `check:repo`'s bans and the
   connections policy ([../connections/policy.md](../connections/policy.md)) hold as for every tool.
@@ -77,10 +78,20 @@ that came once in about 5 hours. Suspects, none ruled out:
 | G0 | The owner's answers below | Answers recorded here |
 | G1 | `lib/debuglog/` core and generic probes, unit tests | Off records nothing and writes nothing (tests); lag, clocks and the cap checked on a fake clock |
 | G2 | Instrument control's probes (worker heartbeat, storage timing, links) and its file | A stalled fake flush and a held fake event loop are found to 100 ms; off costs nothing measurable in the bench's perf checks |
-| G3 | The page: the card, the chip, the file, Copy debug; harness checks. **After the UI work's C7e (drag to reorder) or C8 on `bench-ui-c7`, and only after telling that session before touching `components/Bench` or `styles/`** (agreed 2026-12-16) | Off at load (also after a reload with it on), nothing in OPFS before the click, the chip while on; full harness and `--serial` pass |
+| G3 | The page: the card, the chip, the file, Copy debug; harness checks. **After the UI session's current C7 step is merged with `bench-ui`, and before C8 and C7e (owner, 2026-12-16: reordering waits; tell that session before touching `components/Bench` or `styles/`)** | Off at load (also after a reload with it on), nothing in OPFS before the click, the chip while on; full harness and `--serial` pass |
 | G4 | Lab PC runs: overnight with the bench in a background tab (as R3), and overnight with it in a window of its own | Each hold-up in the log with its cause, or ruled out |
 
 ## Questions for the owner
+
+Answered 2026-12-16: 1 merge `bench-ui` into `main` and push once G3 passes; 3 yes, its own tick; 4 offer it (off by
+default); 5 shared from the start; 2 **on across a reload of the same tab** (a new tab or visit starts off; the chip
+says so).
+
+**Also in G3 (owner, 2026-12-16): reconnect after a reload.** The instruments connected in a tab before it reloads
+(F5, the browser, a crash) connect again after it, the same tab only (`sessionStorage`), read only as every connect;
+a setting "Reconnect after a reload" beside "Connect on load" in Settings, on by default, to turn off if it causes
+problems. "Connect on load" (D66, every load, every granted instrument, off by default) is unchanged.
+
 
 1. **How it reaches the lab PC.** The lab PC runs the live site, which is `main`; `bench-ui` (C1–C6 and these fixes)
    is not merged. Merge `bench-ui` into `main` once G3 passes (recommended), or something else?

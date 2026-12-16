@@ -10,7 +10,7 @@ import type { LogPlan } from '../log/plan';
 import type { StoredFile } from '../log/store';
 
 /** Raised when a message's shape changes; `hello` with another number is refused. */
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 
 // --- page → worker -------------------------------------------------------------------------------------------------
 
@@ -20,7 +20,7 @@ export type Command =
   | { type: 'hello'; req: number; version: number }
   /** "Connect all": opens every granted instrument port, asks `*IDN?`, binds by serial; lost ones come back by themselves from then on. */
   /** With `key`: only that instrument, disconnected by hand before (its own port and ports nobody is known on). */
-  | { type: 'connect'; req: number; key?: string }
+  | { type: 'connect'; req: number; key?: string; added?: boolean }
   /** "Try with simulated instruments": adds (and connects) or removes two simulated meters and two supplies. */
   /** `test` (K3, the browser harness only, from the page's `#sim-stream` and `#sim-idle`): `stream`, the second
    * simulated meter is left streaming as a dead tab leaves one; `idle`, the bench is added but not connected. */

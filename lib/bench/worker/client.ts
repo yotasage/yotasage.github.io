@@ -94,8 +94,8 @@ export class BenchClient {
     return this.send({ type: 'hello', req: 0, version: PROTOCOL });
   }
   /** "Connect all" (also the entry point for connect-on-load, B1b): call after `requestPort` gave a new port, too. */
-  connect(key?: string): Promise<void> {
-    return this.send({ type: 'connect', req: 0, key });
+  connect(key?: string, options?: { added?: boolean }): Promise<void> {
+    return this.send({ type: 'connect', req: 0, key, added: options?.added === true });
   }
   simulate(on: boolean, test?: SimTest): Promise<void> {
     return this.send({ type: 'simulate', req: 0, on, test });

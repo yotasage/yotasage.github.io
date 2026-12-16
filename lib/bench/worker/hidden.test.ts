@@ -11,6 +11,7 @@ import { MemDir } from '../../serial/logger/fakefs';
 import { DEC } from '../log/testrig';
 import { REMEMBERED_FILE } from './core';
 import { readRemembered, writeRemembered, type Remembered } from './state';
+import { SimPort } from '../sim/bench';
 import { connected, M1, M2, makeRig, S1, SERIALS, type Rig } from './testrig';
 
 const file = (root: MemDir): Remembered[] => JSON.parse(DEC.decode(root.file(REMEMBERED_FILE).bytes()));
@@ -240,4 +241,49 @@ test('C6a an instruments.json of before C6 loads as before; only true flags coun
   await connectAll(r);
   assert.equal(r.inst(M1).status, 'connected');
   await r.end();
+});
+
+test('C6, the owner after R4: a hidden or forgotten instrument on a port granted again through Add instrument comes back as if connected the first time; Connect all alone keeps it hidden or forgets it', async () => {
+  const root = new MemDir('bench');
+  const r = await connected({ root });
+  await r.run(r.client.nickname(M1, 'Left meter'));
+  await r.run(r.client.hide(M1));
+  // As the browser's permission given up by hand (or by the page before R4, which kept the record hidden): the port
+  // leaves the list, the record stays hidden.
+  r.sim.ports[0].present = false;
+  r.sim.changed();
+  await r.clock.advance(1500);
+  await connectAll(r);
+  assert.deepEqual(hiddenKeys(r), [M1]);
+  // Granted again through the browser's list: a new port object for the same meter.
+  r.sim.ports[0] = new SimPort(r.clock, 'sim1b', 'test HMC8012 (1)', r.sim.meters[0], false, 11);
+  await r.run(r.client.connect(undefined, { added: true }));
+  await r.clock.advance(3000);
+  assert.deepEqual(hiddenKeys(r), [], 'not under Hidden instruments');
+  assert.equal(r.inst(M1).status, 'connected', 'connected as a new instrument');
+  assert.equal(r.inst(M1).nickname, '', 'its old name gone');
+  assert.equal(r.sim.ports[0].forgets, 0, 'nothing given up');
+  await r.end();
+  assert.ok(!file(root).some((x) => x.key === M1 && x.hidden === true));
+
+  // Forgotten completely while its port was away: Connect all gives the permission up when it is seen ...
+  const v = await visit(root, 80_000_000);
+  await v.run(v.client.hide(M2));
+  v.sim.ports[1].present = false;
+  v.sim.changed();
+  await v.run(v.client.forgetHidden(M2));
+  v.sim.ports[1].present = true;
+  v.sim.changed();
+  await connectAll(v);
+  assert.equal(v.sim.ports[1].forgets, 1, 'Connect all: forgotten as asked');
+  assert.ok(!listed(v).includes(M2));
+  // ... and granted again through Add instrument, it is a new instrument.
+  v.sim.ports[1] = new SimPort(v.clock, 'sim2b', 'test HMC8012 (2)', v.sim.meters[1], false, 23);
+  await v.run(v.client.connect(undefined, { added: true }));
+  await v.clock.advance(3000);
+  assert.equal(v.inst(M2).status, 'connected');
+  assert.deepEqual(hiddenKeys(v), []);
+  assert.equal(v.sim.ports[1].forgets, 0);
+  assert.deepEqual(v.state().problems, []);
+  await v.end();
 });
