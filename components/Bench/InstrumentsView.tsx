@@ -9,6 +9,7 @@ import card from '../../styles/BenchCard.module.css';
 import frame from '../../styles/BenchFrame.module.css';
 import BenchDeck from './BenchDeck';
 import { NoteText } from './BenchNote';
+import CardsSwitch from './CardsSwitch';
 import Confirm from './Confirm';
 import Icon from './frame/icons';
 import Popover from './frame/Popover';
@@ -16,6 +17,7 @@ import InstrumentPanel from './InstrumentPanel';
 import type { LiveBus } from './live';
 import { LookSwitch, ViewSwitch } from './LookPicker';
 import { whyText } from './Nickname';
+import { trendCore } from './trend';
 
 interface Props {
   client: BenchClient | null;
@@ -86,6 +88,10 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
   const simulated = snap !== null && snap.simulated;
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
   const [gridEl, cols] = useColumns(instruments.length, !deck);
+  // C7a: the trend core keeps every instrument's last minute from here on, whether or not a card shows it.
+  useEffect(() => {
+    trendCore(bus);
+  }, [bus]);
   // The inspector is fixed to the window (see BenchCard.module.css): the stage says where its own edges are.
   const stage = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -244,6 +250,7 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
             </div>
           </div>
         )}
+        <CardsSwitch />
       </div>
     </>
   );

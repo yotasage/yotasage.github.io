@@ -7,7 +7,9 @@ import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import card from '../../styles/BenchCard.module.css';
 import frame from '../../styles/BenchFrame.module.css';
+import tr from '../../styles/BenchTrend.module.css';
 import Busy from './Busy';
+import { useCardFlag, useCardsMode } from './cardsMode';
 import Confirm from './Confirm';
 import Icon from './frame/icons';
 import { paintValues } from './frontPaint';
@@ -18,6 +20,8 @@ import { fmtCount, type LiveBus, LiveWriter } from './live';
 import { StartButton } from './LogPlan';
 import { instName } from './Nickname';
 import ScreenFront, { readingEm } from './ScreenFront';
+import { TrendView, trendCore } from './trend';
+import TrendPanel from './TrendPanel';
 import { warnLabel } from './Warnings';
 
 interface Props {
@@ -210,6 +214,18 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   const stale = useRef({ stale: false });
   const rowsText = useRef<{ n: number; t: unknown; text: string }>({ n: -2, t: null, text: '' });
   const article = useRef<HTMLElement | null>(null);
+  // C7a, the card experiments (cardsMode.ts): Fold's strip under the display or Flip's second side, drawn by a
+  // TrendView from the page's trend core on the live path below; with neither the card is as it was.
+  const cards = useCardsMode();
+  const [foldOpen, setFold] = useCardFlag('fold', key);
+  const [turned, setTurn] = useCardFlag('flip', key);
+  const trendKind = meter !== null ? 'meter' : supply !== null ? 'supply' : null;
+  const trendOn = trendKind !== null && (cards === 'flip' || (cards === 'fold' && foldOpen));
+  const trendView = useRef<TrendView | null>(null);
+  if (trendOn && trendView.current === null) trendView.current = new TrendView(trendCore(bus), key);
+  // Its own format: the labels' prefixes do not move the display's.
+  const trendReading = useMemo(() => (meter !== null ? new ReadingFormat(unit, range, units) : null), [meter !== null, unit, range, units]);
+  const trendId = useId();
 
   paint.current = () => {
     const w = writer.current as LiveWriter;
@@ -219,6 +235,11 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
     if (trouble > 0) w.set('trouble', fmtCount(trouble));
     paintValues(w, l, reading, supply, fixed, watts ? power : null, t);
     w.set('age', ageOf(c, stale.current));
+    const tv = trendView.current;
+    if (tv !== null) {
+      tv.stale = stale.current.stale || !read;
+      tv.request();
+    }
     const a = article.current;
     if (a !== null && a.hasAttribute('data-stale') !== stale.current.stale) a.toggleAttribute('data-stale', stale.current.stale);
     if (inst.file !== null) {
@@ -237,8 +258,16 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
 
   useIsoLayoutEffect(() => {
     (writer.current as LiveWriter).collect(root.current);
+    const tv = trendView.current;
+    if (tv !== null) {
+      tv.configure(trendKind ?? 'meter', trendReading, units, t, cards === 'fold' ? foldOpen : turned);
+      tv.attach(trendOn && root.current !== null ? root.current.querySelector<HTMLElement>('[data-trend-panel]') : null);
+    }
     paint.current();
   });
+  useEffect(() => () => {
+    if (trendView.current !== null) trendView.current.attach(null);
+  }, []);
   useEffect(() => bus.listen(() => paint.current()), [bus]);
   // The card whose inspector opens stays in sight (the cards beside it may have gone to a second row).
   useEffect(() => {
@@ -297,6 +326,11 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
               <span data-live="trouble" />
               <span className={styles.srOnly}> {t(unseen === 1 ? 'bench.view.troubleOne' : 'bench.view.trouble')}</span>
             </button>
+            {cards === 'flip' && trendKind !== null && (
+              <button type="button" className={`${styles.flip} ${card.flip} ${tr.turnBtn}`} data-act="trend-flip" aria-pressed={turned} aria-label={t(turned ? 'bench.trend.flipBack' : 'bench.trend.flip')} title={t(turned ? 'bench.trend.flipBack' : 'bench.trend.flip')} onClick={() => setTurn(!turned)}>
+                <Icon name="trend" size={14} />
+              </button>
+            )}
             <button type="button" ref={flip} className={`${styles.flip} ${card.flip}`} data-act="flip" aria-expanded={back} aria-controls={backId} title={t('bench.insp.open')} onClick={() => turn(!back)}>
               <Icon name="panel" size={14} />
               <span data-lbl="">{t('bench.view.details')}</span>
@@ -305,9 +339,34 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
           </span>
         </header>
 
-        <div className={card.display}>
-          {look === 'standard' ? <StandardFront {...face} /> : <ScreenFront {...face} />}
-        </div>
+        {cards === 'flip' && trendKind !== null ? (
+          <div className={`${card.display} ${tr.turn}`} data-turn={turned ? 'back' : 'front'}>
+            <div className={tr.turner}>
+              <div inert={turned}>{look === 'standard' ? <StandardFront {...face} /> : <ScreenFront {...face} />}</div>
+              <div className={tr.back} inert={!turned}>
+                <TrendPanel kind={trendKind} channels={supply !== null ? supply.channels.length : 1} side t={t} />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className={card.display}>
+            {look === 'standard' ? <StandardFront {...face} /> : <ScreenFront {...face} />}
+          </div>
+        )}
+        {cards === 'fold' && trendKind !== null && (
+          <div className={tr.fold}>
+            <button type="button" className={tr.foldBtn} data-act="trend-fold" aria-expanded={foldOpen} aria-controls={foldOpen ? trendId : undefined} title={t(foldOpen ? 'bench.trend.close' : 'bench.trend.open')} onClick={() => setFold(!foldOpen)}>
+              <Icon name="trend" size={13} />
+              <span>{t('bench.trend.span')}</span>
+              <Icon name="chevron" size={13} />
+            </button>
+            {foldOpen && (
+              <div id={trendId}>
+                <TrendPanel kind={trendKind} channels={supply !== null ? supply.channels.length : 1} side={false} t={t} />
+              </div>
+            )}
+          </div>
+        )}
 
         <div className={card.statusRow} data-attention={attention ? '' : undefined}>
           <span className={card.logWord} data-state={pill} aria-hidden="true">{t(pillText)}</span>
