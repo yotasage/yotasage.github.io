@@ -91,45 +91,34 @@ visits losing a good reading to the clip).
 
 ## Checked, and not
 
-After `npm ci` on 2026-12-14 (the owner's go-ahead), on the laptop, Node 26:
+Step V on 2026-12-16, on the laptop, at 1decfb53 (S1–S7 with `main` c5d35978 merged in), Node 22.24.0, Python 3.11.5
+with numpy 1.26.4, scipy 1.17.1 and matplotlib 3.11.2 first on `PATH`, every run one at a time under
+`.local/harness.lock`:
 
-- `npm run typecheck`, `npm run check:repo` (9 checks) and `npm run build:export` (70 routes): pass.
-- `npm test`: 1 377 of 1 383 pass. The 3 that fail are outside `lib/inl` and outside this branch's files: two plotter
-  budgets on 10 M samples (`plotter/worker/exportRun` and `sliced`: slices of 18–24 ms against 10–12 ms; the laptop,
-  one still misses when run alone) and `serial/page/colorRules` (passes when run alone: intermittent). All 53 INL
-  test files pass, among them the new one in `steps.test.ts`: a 5-reading sawtooth with 75 % of first readings on the
-  edge, which fails on `main`'s `steps.ts` with trims 2/2.
-- `scripts/harness/inl` `npm run check` with A0 and B0: 10 checks fail, all the engine against numpy at 3–4e-9 in a
-  95 % coverage factor (`dnlK`, `inlK`, `k95`; the bar is 1e-9). That is the laptop's scipy 1.11.3, not the engine:
-  against a Newton-refined root of scipy's own distribution function the engine's `studentT975` is within 9e-14 at
-  nine degrees of freedom from 3.7 to 999.5, and scipy's `t.ppf` up to 7e-10 off (4e-9 over a wider scan). On the
-  workstation (`C:/Python314`) they should pass; with scipy 1.17.1 on the laptop they do (below).
-- Two expectations of the harness moved with the trail trim and were updated: A0/B0 trims 1/0 (`check-steps.mjs`), and
-  B's noise slope 77.1 ppm of |V| instead of 77.0 (`check-arch.mjs`; it reads 77.115, the bar is ±0.1).
-- The harness itself spread per-visit lists into `Math.min`/`Math.max` (`check-steps.mjs`, `check-pairs.mjs`) and
-  overflowed the stack on logs joined with A3; replaced.
-- The owner's folder now holds A1–A3 and B1 beside A0 and B0, and the harness then joined every `A*` and `B*` into one
-  log, so its A0/B0 numbers only applied to a folder with those two alone (a folder of hard links to `A0.CSV` and
-  `B0.CSV`). Since step S7 (BL511, below) it reads only the files it is given: run it with `--dir` on the owner's own
-  folder.
-Later on 2026-12-14, on the laptop, at 6738942b plus the A3/B3 harness (3d9c84f4):
-
-- `npm run a3` in `scripts/harness/inl` (new, `check-a3.mjs`: A3/B3 as a pair through the core) with `--a3-dir` on
-  the owner's folder: every check passes in 44 s (analyse 43.4 s, linearity 36.3 s of it).
-- `npm run check` there on A0/B0 alone with scipy 1.17.1: every check passes, the 10 numpy comparisons among them, and
-  B-SETTING reads 59 ms. The harness takes `python` from `PATH` (after `C:/Python314`, which the laptop lacks; it reads
-  no environment variable), so the newer Python's folder was put first on `PATH`.
-- Node 22.24.0: `npm run typecheck`, `npm run check:repo` (9 checks) and `npm run build:export` (70 routes) pass.
-  `npm test`: 1 378 of 1 385 pass and 4 fail, all timing budgets in the full parallel run: the two plotter 10 M
-  budgets as on Node 26, `plotter/ticks` F52 (a constructor at 4.5 ms) and `inl/levels` "code counts from 4 to 16
-  bits" (the 16-bit case 2 233 ms against 2 000 ms). The last two pass when their file runs alone on Node 22 (the
-  levels test's four cases take 1.9 to 2.2 s together). The chart goldens pass on Node 22.
-- `npm run ui` of the INL harness with `--dir` on the folder of A0 and B0: all 1 629 checks pass.
-- Without `--dir` on a machine that lacks `E:\OneDrive - NTNU\MEAS`, the areas that fall back to the built-in example
-  fail 6 checks: at 390×844 the chip "pair A − B" is cut, and five in area memory (the recent entry lists four files of
-  0 B, and Continue times out at 90 s). The same six fail with `lib/inl` of the base commit ddf700bb (areas studio and
-  memory), so they are not from this branch; they are faults of the example fallback (BL512; fixed in step S6, below).
-- **Not run:** the INL harness's `npm run bench`, and nothing on the workstation since the clock fix.
+- **`npm run verify`**: both typechecks pass. `npm test`: 2 056 of 2 061 pass, 3 skipped, and 2 fail, both plotter
+  budgets on 10 M samples (`plotter/worker/exportRun`, tikz slices p99 19.98 ms against 12; `plotter/worker/sliced`,
+  a slice of 17.23 ms against 10). Alone, `exportRun` passes and `sliced` fails twice (13.04 and 12.48 ms): the
+  laptop, as on 2026-12-14; this branch changes no file outside the INL tool's. `check:repo` (9 checks) and
+  `build:export` (70 routes) pass, and `git status` stays clean.
+- **`npm run check -- --dir` on the owner's folder** (reads A0.CSV and B0.CSV only, 538 s): LSB 96.1762 mV, max |DNL|
+  −0.207 LSB, B 28 973.002 s ahead (offsetMs −28 973 002), every golden, every tikz case and all 10 numpy comparisons
+  pass. One check fails: check-py's two known legend cases, adc-trans-sine@screen (the legend covers one text) and
+  compare-runs-diff-pub@ieee-single (the legend outside the 350 × 250 figure); this venv's matplotlib 3.11.2 places
+  them otherwise than the 3.10.9 the specs were made with (notes-P6a.md), and `main` fails them the same way.
+- **`npm run a3 -- --dir`**: every check passes in 39 s: open 1.4 s, analyse 35.2 s (steps 1.8, levels 3.6, pairs
+  2.3, linearity 27.4; longest slice 15.0 s), the clock fit's work 1 719 ms (B 762.6 ms ahead at the centre, −2.038
+  ppm, 260 385 of 260 563 edges matched). A: LSB 96.2386 mV, DNL −0.1791; B: 96.2600 mV, −0.1758; A − B 192.4994 mV.
+- **`npm run ui -- --dir`** (1 620 s): 1 691 checks pass and 3 fail, all D42 at 390 × 844: the chart keeps 390 × 492
+  = 58.3 % on arrival against ≥ 60 % (areas headline, and headhome in English and Norwegian). The headline area alone
+  fails the same (80 pass, 1 fail). **Without `--dir`** (the example, 1 472 s): 1 499 pass and 4 fail, the same three
+  D42 checks and theoryfig's "first render under 30 ms" at 390 px (allan 33.1, sine 34.1 ms), which passes alone
+  (66 of 66). The D42 loss is this branch's: this branch's harness against `main` built in a worktree measures
+  390 × 513 = 60.8 % (82 pass, 0 fail). Step S6 wraps the phone's status chips onto a line of their own
+  (`styles/InlShell.module.css`), and that takes 21 px from the chart; H2a measured 530 px (62.8 %). Not fixed here.
+- **`npm run bench -- --dir`** (24 s; it compares figures and has no time budgets): the engine takes 0.661 s
+  (0.648 s of it in the engine), Python + numpy 1.146 s and Excel through COM 18.9 s, and MATLAB is not installed.
+  Every max |DNL|, max |INL| and its code equals L15's (A −0.2071 / −0.1063, B −0.2043 / −0.1078, A − B −0.2057 /
+  +0.1043). numpy and Excel differ by at most 1.2e-3 LSB (A); on B they now differ by 4.0e-5, where L15 measured 4.6e-5.
 
 ## Step S2: a fast t quantile (BL513, 2026-12-16)
 
