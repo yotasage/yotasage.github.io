@@ -5,8 +5,8 @@
 // The values are those of 2026-12-14; the bars are loose enough for a small change of a rule and catch the state the
 // logs were first opened in (window 6 and 4 levels, INL of ±2.8 LSB, a pair that was not suggested, 294 s).
 // Called by check.mjs with --only a3 (npm run a3: 45 s to 1.5 min and 2.5 GB of heap, so not part of npm run check);
-// the files are read by exact name from --a3-dir (default: --dir).
-import { existsSync, readFileSync, statSync } from 'node:fs';
+// the files (owner-files.mjs: --a and --b, default A3.CSV and B3.CSV) are read by exact path from --a3-dir, else --dir.
+import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
@@ -16,12 +16,12 @@ const EXPECT = {
   diff: { lsbMv: 192.4994, dnl: -0.1774, inl: 0.089 },
 };
 
-export async function checkA3({ build, ok, dir }) {
+export async function checkA3({ build, ok, owner: ownerSet }) {
   const require = createRequire(import.meta.url);
   const { InlCore } = require(join(build, 'lib', 'inl', 'worker', 'core.js'));
-  console.log(`\nthe owner's A3/B3 through the core, default settings (${dir})`);
-  const owner = ['A3.CSV', 'B3.CSV'].map((name) => ({ name, path: join(dir, name) }));
-  if (!owner.every((f) => existsSync(f.path))) {
+  const owner = ownerSet.all;
+  console.log(`\nthe owner's ${owner.map((f) => f.name).join(' + ')} through the core, default settings (${ownerSet.dir})`);
+  if (ownerSet.missing.length) {
     console.log('  not found on this machine: skipped');
     return;
   }

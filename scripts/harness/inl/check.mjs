@@ -20,23 +20,31 @@
 //   7g. step E4a: the TikZ/pgfplots figures (check-tex.mjs): every golden and look case read back and compiled with pdflatex;
 //   8. step L5: the analysis core, sliced and cached, in this thread and in a worker_threads worker (check-core.mjs);
 //      `--only core` compiles and runs this part alone.
-//   2. the owner's logs, read by exact path (never by listing the folder): A0.CSV, B0.CSV, then A1.CSV, B1.CSV, … up to
-//      the first missing number; skipped with a note when absent. With A0 and B0 alone, the counts and times of
-//      docs/inl-dnl/test-files.md are checked.
-// Usage: npm run check [-- --dir <folder of the owner's logs>] [-- --perf] [-- --coverage N] [-- --only core]
+//   2. the owner's logs (owner-files.mjs, BL511): exactly the files of --a and --b in --dir (default A0.CSV and B0.CSV),
+//      read by exact path and never by listing the folder, so A1–A3 and B1–B3 beside them are not read; skipped with a
+//      note when absent. With the default two, the counts and times of docs/inl-dnl/test-files.md are checked; the
+//      figures every later owner check holds to are those of A0 and B0 alone.
+// Usage: npm run check [-- --dir <folder of the owner's logs>] [-- --a A0.CSV[,A1.CSV…]] [-- --b B0.CSV[,…]] [-- --perf]
+//        [-- --coverage N] [-- --only core]; npm run a3 [-- --dir <folder>] [-- --a3-dir <folder>] [-- --a A3.CSV] [-- --b B3.CSV]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { THEORY_FIG_FILES } from './check-theoryfig.mjs';
+import { ownerFiles, printOwnerFiles } from './owner-files.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
 const build = join(here, '.build');
 const out = join(here, 'out');
-const argDir = process.argv.indexOf('--dir');
-const ownerDir = argDir > 0 ? process.argv[argDir + 1] : 'E:\\OneDrive - NTNU\\MEAS';
+const args = process.argv.slice(2);
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
+// npm run a3 reads A3.CSV and B3.CSV, from --a3-dir when given, else --dir.
+const owner = only === 'a3'
+  ? ownerFiles(args, { a: 'A3.CSV', b: 'B3.CSV', dir: args.includes('--a3-dir') ? args[args.indexOf('--a3-dir') + 1] : null })
+  : ownerFiles(args);
+printOwnerFiles(owner, args);
 
 // ── Compile ────────────────────────────────────────────────────────────────────────────────────────────────────────
 const tsc = join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
@@ -117,18 +125,17 @@ function writeOut(dir, files) {
   return files.map((f) => ({ name: f.name, bytes: new Uint8Array(readFileSync(join(dir, f.name))) }));
 }
 
-// The owner's A3/B3 alone (npm run a3: 1.5 min and 2.5 GB of heap); the files by exact name from --a3-dir, else --dir.
-if (process.argv.includes('--only') && process.argv[process.argv.indexOf('--only') + 1] === 'a3') {
+// The owner's A3/B3 alone (npm run a3: 1.5 min and 2.5 GB of heap); the files by exact path from --a3-dir, else --dir.
+if (only === 'a3') {
   const { checkA3 } = await import('./check-a3.mjs');
-  const at = process.argv.indexOf('--a3-dir');
-  await checkA3({ build, ok, dir: at > 0 ? process.argv[at + 1] : ownerDir });
+  await checkA3({ build, ok, owner });
   console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
   process.exit(failures ? 1 : 0);
 }
 
-if (process.argv.includes('--only') && process.argv[process.argv.indexOf('--only') + 1] === 'core') {
+if (only === 'core') {
   const { checkCore } = await import('./check-core.mjs');
-  await checkCore({ build, ok, ownerDir });
+  await checkCore({ build, ok, owner });
   console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
   process.exit(failures ? 1 : 0);
 }
@@ -172,59 +179,39 @@ for (const name of ['nonmono', 'flags']) {
 }
 
 // ── 2. The owner's logs ──────────────────────────────────────────────────────────────────────────────────────────
-console.log(`\nowner's logs in ${ownerDir} (by exact name)`);
-const found = [];
+console.log(`\nowner's logs: ${owner.all.map((f) => f.name).join(', ')} in ${owner.dir} (by exact path)`);
 const ownerViews = [];
-for (const stem of ['A', 'B']) {
-  for (let k = 0; ; k++) {
-    const path = join(ownerDir, `${stem}${k}.CSV`);
-    if (!existsSync(path)) break;
-    found.push({ name: `${stem}${k}.CSV`, path });
-  }
-}
-if (!found.length) console.log('  not found on this machine: skipped (the generated fixtures above are the required set)');
+if (owner.missing.length) console.log(`  ${owner.missing.map((f) => f.name).join(', ')} not found on this machine: skipped (the generated fixtures above are the required set)`);
 else {
-  const readSet = (list) => readFiles(list.map((f) => ({ name: f.name, bytes: new Uint8Array(readFileSync(f.path)), lastModified: statSync(f.path).mtimeMs })));
   const t = performance.now();
-  const parts = await readSet(found);
+  const parts = await readFiles(owner.all.map((f) => ({ name: f.name, bytes: new Uint8Array(readFileSync(f.path)), lastModified: statSync(f.path).mtimeMs })));
   const readMs = performance.now() - t;
   const logs = L.groupParts(parts);
   const rows = summaryRows(logs, parts);
   table(rows);
-  console.log(`  read ${found.length} file(s) in ${(readMs / 1000).toFixed(2)} s`);
+  console.log(`  read ${owner.all.length} file(s) in ${(readMs / 1000).toFixed(2)} s`);
   for (const p of parts) for (const w of p.source.warnings) if (!/flagged/.test(w)) console.log(`  note ${p.fileName}: ${w}`);
-  // The figures of test-files.md, and every owner-log check below, are for A0.CSV and B0.CSV alone. Later logs the
-  // owner adds (A1.CSV, B1.CSV, …: 2026-12-11) are read and listed above, never joined to A0 and B0 for the checks.
-  const base = found.filter((f) => /^[AB]0\.CSV$/.test(f.name));
-  let bParts = parts, bLogs = logs, bRows = rows;
-  if (base.length !== found.length) {
-    bParts = await readSet(base);
-    bLogs = L.groupParts(bParts);
-    bRows = summaryRows(bLogs, bParts);
-    console.log(`  the checks below use ${base.map((f) => f.name).join(' and ')} alone; ${found.length - base.length} later file(s) only listed`);
-  }
   // L11a: the channel and unit of each log's first file, for check-adc.mjs's mode detection.
-  const first = (log) => (bParts instanceof Map ? bParts.get(log.parts[0]) : bParts.find((p) => p.id === log.parts[0]));
-  bRows.forEach((r, i) => ownerViews.push({ name: r.log, view: r.view, channel: first(bLogs[i])?.channel, unit: first(bLogs[i])?.unit }));
-  const rowsChecked = bRows;
-  if (base.length === 2) {
+  const first = (log) => (parts instanceof Map ? parts.get(log.parts[0]) : parts.find((p) => p.id === log.parts[0]));
+  rows.forEach((r, i) => ownerViews.push({ name: r.log, view: r.view, channel: first(logs[i])?.channel, unit: first(logs[i])?.unit }));
+  if (owner.defaults) {
     // docs/inl-dnl/test-files.md "Per file".
     const want = {
       A: { n: 141046, start: '2026-12-05 14:59:32', end: '2026-12-07 06:10:17', flagged: 706 },
       B: { n: 140074, start: '2026-12-05 23:18:38', end: '2026-12-07 14:13:11', flagged: 39 },
     };
-    for (const r of rowsChecked) {
+    for (const r of rows) {
       const w = want[r.log];
       if (!ok(!!w, `unexpected log ${r.log}`)) continue;
       ok(r.n === w.n && when(r.startMs) === w.start && when(r.endMs) === w.end && r.flagged === w.flagged, `${r.log}: ${r.n} readings ${when(r.startMs)} → ${when(r.endMs)}, ${r.flagged} flagged; test-files.md says ${w.n}, ${w.start} → ${w.end}, ${w.flagged}`);
     }
-    if (rowsChecked.length === 2) console.log('  counts, first and last reading and flagged readings agree with test-files.md');
-  } else console.log('  A0.CSV and B0.CSV are not both there: the numbers of test-files.md are not checked');
+    if (rows.length === 2) console.log('  counts, first and last reading and flagged readings agree with test-files.md');
+  } else console.log('  not the default A0.CSV and B0.CSV: the numbers of test-files.md are not checked here, and the later owner checks, which hold to A0 and B0\'s figures, may fail');
 }
 
 // ── 3. Steps (L2) ────────────────────────────────────────────────────────────────────────────────────────────────
 const { checkSteps } = await import('./check-steps.mjs');
-await checkSteps({ build, ok, ownerViews, perf: process.argv.includes('--perf') });
+await checkSteps({ build, ok, ownerViews, perf: args.includes('--perf') });
 
 // ── 4. Levels, runs and codes (L3a) ────────────────────────────────────────────────────────────────────────────────
 const { checkLevels } = await import('./check-levels.mjs');
@@ -236,7 +223,7 @@ await checkPairs({ build, ok, ownerViews });
 
 // ── 5b. The differential sweep (V2a) ──────────────────────────────────────────────────────────────────────────────
 const { checkSweep } = await import('./check-sweep.mjs');
-await checkSweep({ build, ok, ownerViews, perf: process.argv.includes('--perf') });
+await checkSweep({ build, ok, ownerViews, perf: args.includes('--perf') });
 
 // ── 6. Linearity (L4a) ─────────────────────────────────────────────────────────────────────────────────────────────
 const { checkLinearity } = await import('./check-linearity.mjs');
@@ -286,7 +273,7 @@ ok(tz.status === 0, 'tikz figures: a document differs from its spec or does not 
 
 // ── 8. The analysis core (L5) ─────────────────────────────────────────────────────────────────────────────────────
 const { checkCore } = await import('./check-core.mjs');
-await checkCore({ build, ok, ownerDir });
+await checkCore({ build, ok, owner });
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nall checks passed');
 process.exit(failures ? 1 : 0);

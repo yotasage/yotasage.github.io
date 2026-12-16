@@ -81,9 +81,10 @@ faster to a right answer and shows more:
   runs the plotter's unit tests too.
 - **Verify** with `npm run verify` and the tool's harness (`npm run check`, later `npm run ui`) before a step is done.
 - **Test files.** The owner's logs are read where they are, by exact path, never copied into the repo and never
-  searched for (no listing of OneDrive folders: read `A0.CSV`, `B0.CSV` and, when they exist, `A1.CSV`, `B1.CSV`, …
-  by name). Generated fixtures (`lib/inl/synth.ts`) are the required set; the owner's files are an extra that the
-  harness skips with a note where they are missing.
+  searched for (no listing of OneDrive folders: the harness reads `A0.CSV` and `B0.CSV`, or the files its `--a` and
+  `--b` name, by exact path; test-files.md, "The harness and the later files"). Generated fixtures
+  (`lib/inl/synth.ts`) are the required set; the owner's files are an extra that the harness skips with a note where
+  they are missing.
 - **Ports.** Dev `3000` (CLAUDE.md); the harness's `next start` uses `3028` (3020–3027 are taken; the FFT plan's
   harness uses 3029 and its dev server 3030).
 - **Commits.** One per step on `inl-dnl`, explicit paths, no push, one paragraph of tagged sentences (`ADDED:`,
@@ -201,7 +202,7 @@ dpi (yes), Q7 the same tab for the plotter and the FFT (later, after the owner's
 merged into `main` with the FFT tool and pushed on 2026-12-11 (`b192b164`), after both coordinators' checks and the owner's OK. Left in `docs/backlog/inl-dnl-2.md`: BL485–BL495 (E0) and BL496–BL499
 (E7: the writers' texts on data, the figure fields and file names, the settings on screen, B-JS room).
 
-**A3/B3** (2026-12-14 to 16, a second branch `inl-dnl-3` from `ddf700bb`, two sessions; `main` merged into it 2026-12-16): the owner's 5-readings-per-code sawtooth logs analyse on default settings, and their clock is fixed (the owner: P and N step together; B 0.76 s ahead, was 63.08 s behind) ([notes-A3-steps.md](notes-A3-steps.md), [notes-A3-pairs.md](notes-A3-pairs.md)). After `npm ci`, the A0/B0 harness, the A3/B3 harness (`npm run a3`), the browser harness and Node 22 pass (notes-A3-steps.md, "Checked, and not"). Done: BL513, a faster exact t quantile (owner, 2026-12-16; step S2), and BL515. Under way: BL516, BL511 and notes-A3-steps.md "For later"; BL517 keeps what is left of the clock.
+**A3/B3** (2026-12-14 to 16, a second branch `inl-dnl-3` from `ddf700bb`, two sessions; `main` merged into it 2026-12-16): the owner's 5-readings-per-code sawtooth logs analyse on default settings, and their clock is fixed (the owner: P and N step together; B 0.76 s ahead, was 63.08 s behind) ([notes-A3-steps.md](notes-A3-steps.md), [notes-A3-pairs.md](notes-A3-pairs.md)). After `npm ci`, the A0/B0 harness, the A3/B3 harness (`npm run a3`), the browser harness and Node 22 pass (notes-A3-steps.md, "Checked, and not"). Done: BL513, a faster exact t quantile (owner, 2026-12-16; step S2), and BL515. Done since: BL516, BL514, BL512 and BL511 (the harness reads only the files it is given, step S7). Under way: notes-A3-steps.md "For later"; BL517 keeps what is left of the clock.
 
 **State at the end of phase 9** (2026-12-10, T6), **of phase 8** (2026-12-10, W6), **of phase 7** (2026-12-09, P7), **of phase 6** (2026-12-09, H3) and **of phase 5** (2026-12-09, V6b): moved to [plan-done.md](plan-done.md).
 

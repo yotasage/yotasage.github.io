@@ -108,9 +108,10 @@ After `npm ci` on 2026-12-14 (the owner's go-ahead), on the laptop, Node 26:
   B's noise slope 77.1 ppm of |V| instead of 77.0 (`check-arch.mjs`; it reads 77.115, the bar is ±0.1).
 - The harness itself spread per-visit lists into `Math.min`/`Math.max` (`check-steps.mjs`, `check-pairs.mjs`) and
   overflowed the stack on logs joined with A3; replaced.
-- The owner's folder now holds A1–A3 and B1 beside A0 and B0, and the harness joins every `A*` and `B*` into one log,
-  so its A0/B0 numbers only apply to a folder with those two alone: run it with `--dir` on a folder of hard links to
-  `A0.CSV` and `B0.CSV` (no copies).
+- The owner's folder now holds A1–A3 and B1 beside A0 and B0, and the harness then joined every `A*` and `B*` into one
+  log, so its A0/B0 numbers only applied to a folder with those two alone (a folder of hard links to `A0.CSV` and
+  `B0.CSV`). Since step S7 (BL511, below) it reads only the files it is given: run it with `--dir` on the owner's own
+  folder.
 Later on 2026-12-14, on the laptop, at 6738942b plus the A3/B3 harness (3d9c84f4):
 
 - `npm run a3` in `scripts/harness/inl` (new, `check-a3.mjs`: A3/B3 as a pair through the core) with `--a3-dir` on
@@ -282,3 +283,26 @@ files of their own meets.
   Line (the Undo button still disabled after Down, Down, Enter, so `page.click` timed out), which passed on the example
   run and on the rerun, and is untouched by this step. `npm run typecheck` and `check:repo` (9 checks) pass; `npm test`
   passes but for the known plotter budgets (the two 10 M ones and the spectrogram's steps).
+
+## Step S7: the harness reads only the files it is given (BL511, 2026-12-16)
+
+check.mjs read A0, B0, then A1, B1, … of its `--dir` up to the first missing number, so on the owner's own folder
+(A1–A3 and B1–B3 beside A0 and B0) it read 60 MB more on every run, and its A0/B0 numbers held only on a folder of hard
+links to the two files.
+
+- **One rule** in `scripts/harness/inl/owner-files.mjs`, for check.mjs, check-core.mjs, check-a3.mjs, ui.mjs and
+  bench.mjs: `--dir` (default `E:\OneDrive - NTNU\MEAS`), `--a` and `--b` (default `A0.CSV` and `B0.CSV`; `npm run a3`:
+  `A3.CSV` and `B3.CSV`, from `--a3-dir` when given, else `--dir`, as before). A comma-separated list (`--a
+  A0.CSV,A1.CSV`) joins several files into a log; a name may be an absolute path. Exactly those files are read, by
+  exact path; the folder is never listed. Every run prints the files it reads (with their sizes) at its start, and
+  `--files` prints them and stops.
+- check.mjs checks the counts of test-files.md for the default two only; with other files it says that the later owner
+  checks, which hold to A0 and B0's figures, may fail. bench.mjs takes one file a log (its scripts read one file each).
+  ui.mjs reads A0.CSV and B0.CSV of `--dir` only (its areas check those files' figures and drop them by name) and
+  refuses other `--a`/`--b`.
+- **Checks** (Node 22.24.0). `npm run check -- --dir "C:\Users\jonathse\OneDrive - NTNU\MEAS"` (the owner's own folder,
+  A1–A3 and B1–B3 beside A0 and B0) prints and reads A0.CSV (3.4 MB) and B0.CSV (3.4 MB) only, and gives the hard-link
+  folder's results: the counts of test-files.md, LSB 96.1762 mV, max |DNL| −0.207 LSB, B 28 973.002 s ahead, every
+  numpy comparison within its bar; it fails only the two known check-py legend cases (adc-trans-sine@screen,
+  compare-runs-diff-pub@ieee-single). `--files` of check.mjs (also with `--only a3`), ui.mjs and bench.mjs prints the
+  files and stops; ui.mjs with `--a A0.CSV,A1.CSV` stops with its note. `npm run check:repo` (9 checks) passes.

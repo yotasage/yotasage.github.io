@@ -14,7 +14,7 @@ code log; the meter is on auto range and `Overrange` marks readings taken while 
 meter clock runs 8 h 02 min 53 s ahead of A's (see "The pair" below): times of B below are B's own clock unless
 marked "A clock".
 
-**Later logs (2026-12-11):** `A1.CSV` (8 300 038 B) and `B1.CSV` (8 296 197 B) appeared in the same folder on 2026-12-11, read by exact name only and not yet described here. The harness reads and lists them, but every figure below and every owner-log check is for `A0.CSV` and `B0.CSV` alone (check.mjs never joins the later files to them for the checks; before this, they were joined and 30 checks failed).
+**Later logs (2026-12-11):** `A1.CSV` (8 300 038 B) and `B1.CSV` (8 296 197 B) appeared in the same folder on 2026-12-11, read by exact name only and not yet described here. The harness does not read them, and every figure below and every owner-log check is for `A0.CSV` and `B0.CSV` alone (since BL511 the harness reads only the files it is given, A0.CSV and B0.CSV by default; before, they were joined and 30 checks failed).
 
 ### Format
 
@@ -290,11 +290,15 @@ The scratch script (plain arrays, a median of 5 per sample, not optimised) read 
 
 ## The harness and the later files
 
-`scripts/harness/inl/check.mjs` reads A0, B0, then A1, B1, … in its `--dir` up to the first missing number and lists
-them; its checks use A0.CSV and B0.CSV alone ("Later logs" above). On the A3/B3 branch it joined them all, so A0/B0's
-expectations held only with `--dir` on a folder of A0.CSV and B0.CSV alone (a scratch folder outside the repo with
-hard links to the two files; the default `E:\` path does not exist on the laptop); such a folder still saves reading
-A1–A3 and B1–B3 on every run. BL511.
+Since step S7 of the A3/B3 work (BL511, 2026-12-16) the harness reads exactly the files it is given, by exact path,
+and never another file of the folder (`scripts/harness/inl/owner-files.mjs`): `--dir <folder>` (default
+`E:\OneDrive - NTNU\MEAS`; the laptop has `C:\Users\jonathse\OneDrive - NTNU\MEAS`), `--a` and `--b` (default `A0.CSV`
+and `B0.CSV`; `npm run a3`: `A3.CSV` and `B3.CSV`, from `--a3-dir` when given, else `--dir`). A comma-separated list
+(`--a A0.CSV,A1.CSV`) joins several files into a log; the logs are named by the files' stems, and every figure the
+checks hold to is that of A0.CSV and B0.CSV alone. Each run prints the files it reads at its start; `--files` prints
+them and stops. `npm run ui` reads A0.CSV and B0.CSV of `--dir` only (other `--a`/`--b` are refused), `npm run bench`
+one file a log. So `--dir` points at the owner's own folder, A1–A3 and B1–B3 beside them; no folder of hard links is
+needed. Before, check.mjs read A0, B0, then A1, B1, … up to the first missing number.
 
 ## Generated fixtures
 
