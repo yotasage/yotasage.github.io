@@ -34,3 +34,10 @@ two columns with V over mA).
   that drop must show. Volts and amps each have a lane of their own, with a least span for its scale.
 - **How much a trend holds** (2026-12-16): chosen as a tool-wide setting and per instrument: 1, 5, 15, 30 or 60
   minutes, or a custom length. The trend's own label says which ("Last 5 min"). Step C7c, after C7b.
+
+## The top bar (2026-12-16)
+
+- Light, dark and high contrast, and the EN/NB toggle, stay in the top bar as in every other tool (the site's
+  `ToolHeader` controls), not at the rail's foot (C1 had moved them there).
+- The settings button is a gear, the site's own (`GearIcon` in `components/UI/ToolHeader.tsx`, as in the time and date
+  tool); the page's own `gear` icon read as a sun. Step C7d, after C7c.
