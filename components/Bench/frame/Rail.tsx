@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { InstrumentView } from '../../../lib/bench/worker/protocol';
 import { useI18n } from '../../../lib/ui/i18n';
-import { type ResolvedTheme, useTheme } from '../../../lib/ui/theme';
 import frame from '../../../styles/BenchFrame.module.css';
 import styles from '../../../styles/BenchRail.module.css';
 import rm from '../../../styles/BenchRemove.module.css';
@@ -13,7 +12,6 @@ import Icon, { type IconName } from './icons';
 const TAB_ICON: Readonly<Record<BenchTab, IconName>> = { instruments: 'instruments', files: 'files', clocks: 'clock', diagnostics: 'pulse', settings: 'sliders' };
 /** `data-act` of the tabs that took over a button of the old Instruments bar, so what pressed that still finds it. */
 const TAB_ACT: Readonly<Partial<Record<BenchTab, string>>> = { diagnostics: 'diagnostics', settings: 'settings' };
-const THEMES: readonly { id: ResolvedTheme; icon: IconName }[] = [{ id: 'light', icon: 'sun' }, { id: 'dark', icon: 'moon' }, { id: 'hc', icon: 'contrast' }];
 /** The visitor's own choice of the rail's width: `auto` folds it at 1366 px and below (the window decides). */
 type RailChoice = 'auto' | 'open' | 'folded';
 const RAIL_KEY = 'bench.rail';
@@ -38,14 +36,13 @@ interface Props {
 /**
  * The page's left rail (from the Gemini redesign's variant B, in this page's tokens): the five views as tabs (arrow
  * keys, Home and End move among them), under them the instruments with their state (a press opens that one's
- * details in the Instruments view), and the site's theme and language at its foot. It folds to 60 px of icons at
- * 1366 px and below unless the visitor chose otherwise (the button at its foot; the choice is kept, and choosing what
- * the window would choose goes back to the window deciding). On a phone only the tabs are left, as the views' bar at
+ * details in the Instruments view), and at its foot the button that folds it (theme and language are in the top bar,
+ * as in every other tool). It folds to 60 px of icons at 1366 px and below unless the visitor chose otherwise (the
+ * choice is kept, and choosing what the window would choose goes back to the window deciding). On a phone only the tabs are left, as the views' bar at
  * the bottom of the screen.
  */
 export default function Rail({ tab, onTab, unseen, writing, instruments, inspected, onInstrument }: Props) {
-  const { t, locale, toggleLocale } = useI18n();
-  const { theme, setTheme, mounted } = useTheme();
+  const { t } = useI18n();
   const list = useRef<HTMLDivElement | null>(null);
   const [choice, setChoice] = useState<RailChoice>('auto');
   const [narrow, setNarrow] = useState(false);
@@ -196,24 +193,9 @@ export default function Rail({ tab, onTab, unseen, writing, instruments, inspect
       )}
 
       <div className={styles.foot}>
-        <div className={`${frame.seg} ${styles.themes}`} role="group" aria-label={t('header.themeSelector')} data-icons="">
-          {THEMES.map((x) => (
-            <button key={x.id} type="button" aria-label={t(`theme.${x.id}`)} title={t(`theme.${x.id}`)} aria-pressed={mounted && theme === x.id} onClick={() => setTheme(x.id)}>
-              <Icon name={x.icon} size={15} />
-            </button>
-          ))}
-        </div>
-        <div className={styles.footRow}>
-          <button type="button" className={`${frame.iconBtn} ${frame.lang} ${styles.lang}`} onClick={toggleLocale} aria-label={locale === 'en' ? t('header.switchToNb') : t('header.switchToEn')} title={locale === 'en' ? t('header.switchToNb') : t('header.switchToEn')}>
-            <img src="/flags/gb.svg" alt="" width={16} height={12} aria-hidden="true" />
-            {locale === 'en' ? <b>EN</b> : <i>EN</i>}
-            <i aria-hidden="true">/</i>
-            {locale === 'nb' ? <b>NB</b> : <i>NB</i>}
-          </button>
-          <button type="button" className={`${frame.iconBtn} ${styles.fold}`} onClick={toggle} aria-expanded={!folded} aria-label={foldWord} title={foldWord} data-act="rail-fold">
-            <Icon name="rail" />
-          </button>
-        </div>
+        <button type="button" className={`${frame.iconBtn} ${styles.fold}`} onClick={toggle} aria-expanded={!folded} aria-label={foldWord} title={foldWord} data-act="rail-fold">
+          <Icon name="rail" />
+        </button>
       </div>
     </nav>
   );

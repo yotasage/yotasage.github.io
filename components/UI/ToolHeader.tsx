@@ -111,7 +111,8 @@ function WideViewIcon({ active }: { active: boolean }) {
   );
 }
 
-function GearIcon() {
+/** The site's settings gear (also the instrument control tool's, in its own top bar). */
+export function GearIcon() {
   return (
     <svg
       width="15"
@@ -173,6 +174,96 @@ function SearchJumpIcon() {
   );
 }
 
+/**
+ * The site's three-way theme switch (light, dark, high contrast), hidden on a phone where it stays in the settings.
+ * Exported for the pages with a top bar of their own (the instrument control tool's AppBar).
+ */
+export function ThemeSwitch() {
+  const { t } = useI18n();
+  const { theme, setTheme, mounted: themeMounted } = useTheme();
+  const activeTheme: ResolvedTheme = themeMounted ? theme : 'light';
+  return (
+    <div
+      className={[styles.segmented, styles.hideOnMobile].join(' ')}
+      role="group"
+      aria-label={t('header.themeSelector')}
+    >
+      <button
+        type="button"
+        aria-label={t('theme.light')}
+        aria-pressed={themeMounted && activeTheme === 'light'}
+        title={t('theme.light')}
+        className={[
+          styles.segBtn,
+          styles.segBtnIcon,
+          themeMounted && activeTheme === 'light' ? styles.segBtnActive : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        onClick={() => setTheme('light')}
+      >
+        <SunIcon />
+      </button>
+      <button
+        type="button"
+        aria-label={t('theme.dark')}
+        aria-pressed={themeMounted && activeTheme === 'dark'}
+        title={t('theme.dark')}
+        className={[
+          styles.segBtn,
+          styles.segBtnIcon,
+          themeMounted && activeTheme === 'dark' ? styles.segBtnActive : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        onClick={() => setTheme('dark')}
+      >
+        <MoonIcon />
+      </button>
+      <button
+        type="button"
+        aria-label={t('theme.hc')}
+        aria-pressed={themeMounted && activeTheme === 'hc'}
+        title={t('theme.hc')}
+        className={[
+          styles.segBtn,
+          styles.segBtnIcon,
+          themeMounted && activeTheme === 'hc' ? styles.segBtnActive : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        onClick={() => setTheme('hc')}
+      >
+        <span className={styles.hcLabel}>HC</span>
+      </button>
+    </div>
+  );
+}
+
+/** The site's EN/NB language button with its flags, hidden on a phone where it stays in the settings. */
+export function LanguageButton() {
+  const { locale, toggleLocale, t } = useI18n();
+  return (
+    <button
+      type="button"
+      className={[styles.langBtn, styles.hideOnMobile].join(' ')}
+      onClick={toggleLocale}
+      aria-label={locale === 'en' ? t('header.switchToNb') : t('header.switchToEn')}
+      title={locale === 'en' ? t('header.switchToNb') : t('header.switchToEn')}
+    >
+      <span className={[styles.langItem, locale === 'en' ? styles.langActive : ''].filter(Boolean).join(' ')}>
+        <img src="/flags/gb.svg" alt="" width={16} height={12} className={styles.langFlag} aria-hidden="true" />
+        <span>EN</span>
+      </span>
+      <span className={styles.langSep} aria-hidden="true">/</span>
+      <span className={[styles.langItem, locale === 'nb' ? styles.langActive : ''].filter(Boolean).join(' ')}>
+        <img src="/flags/no.svg" alt="" width={16} height={12} className={styles.langFlag} aria-hidden="true" />
+        <span>NB</span>
+      </span>
+    </button>
+  );
+}
+
 const EXPERIENCE_MODES: readonly ExperienceMode[] = ['quick', 'standard', 'teaching'];
 
 export default function ToolHeader<T extends string = string>({
@@ -190,9 +281,8 @@ export default function ToolHeader<T extends string = string>({
   allowWideView = false,
   className,
 }: ToolHeaderProps<T>) {
-  const { theme, setTheme, mounted: themeMounted } = useTheme();
   const { mode, setMode } = useExperienceMode();
-  const { locale, toggleLocale, t } = useI18n();
+  const { t } = useI18n();
   const { wide, mounted: wideMounted, toggleWide } = useWideView();
   const { isDefault: mathIsDefault, mounted: mathMounted } = useMathSettings();
   const { open: shareOpen, openShareModal } = useShareModal();
@@ -203,7 +293,6 @@ export default function ToolHeader<T extends string = string>({
   const cmdkBtnRef = React.useRef<HTMLButtonElement | null>(null);
 
   const workspaceItems: readonly PillTabItem<T>[] | undefined = workspaces;
-  const activeTheme: ResolvedTheme = themeMounted ? theme : 'light';
   const wideActive = allowWideView && wideMounted && wide;
   const hasCustomSettings = mathMounted && !mathIsDefault;
 
@@ -330,78 +419,8 @@ export default function ToolHeader<T extends string = string>({
             </button>
           )}
 
-          <div
-            className={[styles.segmented, styles.hideOnMobile].join(' ')}
-            role="group"
-            aria-label={t('header.themeSelector')}
-          >
-            <button
-              type="button"
-              aria-label={t('theme.light')}
-              aria-pressed={themeMounted && activeTheme === 'light'}
-              title={t('theme.light')}
-              className={[
-                styles.segBtn,
-                styles.segBtnIcon,
-                themeMounted && activeTheme === 'light' ? styles.segBtnActive : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              onClick={() => setTheme('light')}
-            >
-              <SunIcon />
-            </button>
-            <button
-              type="button"
-              aria-label={t('theme.dark')}
-              aria-pressed={themeMounted && activeTheme === 'dark'}
-              title={t('theme.dark')}
-              className={[
-                styles.segBtn,
-                styles.segBtnIcon,
-                themeMounted && activeTheme === 'dark' ? styles.segBtnActive : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              onClick={() => setTheme('dark')}
-            >
-              <MoonIcon />
-            </button>
-            <button
-              type="button"
-              aria-label={t('theme.hc')}
-              aria-pressed={themeMounted && activeTheme === 'hc'}
-              title={t('theme.hc')}
-              className={[
-                styles.segBtn,
-                styles.segBtnIcon,
-                themeMounted && activeTheme === 'hc' ? styles.segBtnActive : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              onClick={() => setTheme('hc')}
-            >
-              <span className={styles.hcLabel}>HC</span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            className={[styles.langBtn, styles.hideOnMobile].join(' ')}
-            onClick={toggleLocale}
-            aria-label={locale === 'en' ? t('header.switchToNb') : t('header.switchToEn')}
-            title={locale === 'en' ? t('header.switchToNb') : t('header.switchToEn')}
-          >
-            <span className={[styles.langItem, locale === 'en' ? styles.langActive : ''].filter(Boolean).join(' ')}>
-              <img src="/flags/gb.svg" alt="" width={16} height={12} className={styles.langFlag} aria-hidden="true" />
-              <span>EN</span>
-            </span>
-            <span className={styles.langSep} aria-hidden="true">/</span>
-            <span className={[styles.langItem, locale === 'nb' ? styles.langActive : ''].filter(Boolean).join(' ')}>
-              <img src="/flags/no.svg" alt="" width={16} height={12} className={styles.langFlag} aria-hidden="true" />
-              <span>NB</span>
-            </span>
-          </button>
+          <ThemeSwitch />
+          <LanguageButton />
 
           <button
             ref={cmdkBtnRef}

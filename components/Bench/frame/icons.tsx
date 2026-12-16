@@ -7,7 +7,7 @@ import React from 'react';
 export type IconName =
   | 'home' | 'instruments' | 'files' | 'clock' | 'pulse' | 'sliders' | 'plus' | 'link' | 'unlink' | 'play' | 'stop'
   | 'pause' | 'note' | 'timer' | 'warn' | 'info' | 'pin' | 'more' | 'download' | 'trash' | 'folder' | 'cards'
-  | 'bench' | 'close' | 'check' | 'search' | 'sun' | 'moon' | 'contrast' | 'share' | 'gear' | 'panel' | 'rail' | 'chevron'
+  | 'bench' | 'close' | 'check' | 'search' | 'share' | 'panel' | 'rail' | 'chevron'
   | 'eye' | 'copy' | 'merge' | 'usb' | 'keys' | 'power' | 'external' | 'row2' | 'row1' | 'single' | 'fit' | 'trend';
 
 const PATHS: Readonly<Record<IconName, React.ReactNode>> = {
@@ -37,11 +37,7 @@ const PATHS: Readonly<Record<IconName, React.ReactNode>> = {
   close: <path d="M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8" />,
   check: <path d="M3 8.4 6.4 11.6 13 4.6" />,
   search: <><circle cx="7.1" cy="7.1" r="4.4" /><path d="M10.4 10.4 13.6 13.6" /></>,
-  sun: <><circle cx="8" cy="8" r="2.7" /><path d="M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.5 3.5l1 1M11.5 11.5l1 1M3.5 12.5l1-1M11.5 4.5l1-1" /></>,
-  moon: <path d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8a5.6 5.6 0 1 0 6.8 6.8z" />,
-  contrast: <><circle cx="8" cy="8" r="5.9" /><path d="M8 2.1a5.9 5.9 0 0 1 0 11.8z" fill="currentColor" stroke="none" /></>,
   share: <><rect x="2.2" y="2.2" width="4.4" height="4.4" rx=".7" /><rect x="9.4" y="2.2" width="4.4" height="4.4" rx=".7" /><rect x="2.2" y="9.4" width="4.4" height="4.4" rx=".7" /><path d="M9.6 9.6h1.8v1.8H9.6zM13.6 9.6v2M9.6 13.6h1.8M13.6 13.5v.1" /></>,
-  gear: <><circle cx="8" cy="8" r="2" /><path d="M8 1.7v1.6M8 12.7v1.6M1.7 8h1.6M12.7 8h1.6M3.5 3.5l1.2 1.2M11.3 11.3l1.2 1.2M3.5 12.5l1.2-1.2M11.3 4.7l1.2-1.2" /></>,
   rail: <><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6" /><path d="M6.2 2.9v10.2M3.5 5.6h1.2M3.5 7.8h1.2" /></>,
   panel: <><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6" /><path d="M9.6 2.9v10.2M11.3 5.6h1.2M11.3 7.8h1.2" /></>,
   chevron: <path d="M4.4 6.2 8 9.8l3.6-3.6" />,

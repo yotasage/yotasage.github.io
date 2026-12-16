@@ -357,10 +357,6 @@
   transition: background-color 120ms var(--bn-ease), color 120ms var(--bn-ease);
 }
 
-.seg[data-icons] button {
-  padding: 0;
-}
-
 .seg button:hover {
   color: var(--bn-ink);
 }
@@ -378,26 +374,6 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-.lang {
-  font-family: var(--bn-mono);
-  font-size: 0.75rem;
-}
-
-.lang img {
-  display: none;
-}
-
-.lang b {
-  color: var(--bn-ink);
-  font-weight: 700;
-}
-
-.lang i {
-  color: var(--bn-ink-3);
-  font-style: normal;
-  font-weight: 500;
 }
 
 /* ---- chips, tags and their panels ------------------------------------------------------------------------------- */

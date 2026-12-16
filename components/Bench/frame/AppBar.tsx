@@ -6,6 +6,7 @@ import { useSettingsModal } from '../../../lib/ui/settingsModal';
 import { useShareModal } from '../../../lib/ui/shareModal';
 import { mainSiteHref } from '../../../lib/ui/standalone';
 import styles from '../../../styles/BenchFrame.module.css';
+import { GearIcon, LanguageButton, ThemeSwitch } from '../../UI/ToolHeader';
 import Icon from './icons';
 
 /** The tool's views, in the order of their tabs. */
@@ -23,9 +24,10 @@ interface Props {
 }
 
 /**
- * The page's own top bar (the site's ToolHeader is not used here, and not changed): the way home, the tool's name
- * with the honest note folded beside it, and the site's search (Ctrl K, outlined as in the Opus redesign), share and
- * settings, on the site's own hooks. The views, the theme and the language are in the left rail (Rail.tsx).
+ * The page's own top bar (the site's ToolHeader is not used here): the way home, the tool's name with the honest note
+ * folded beside it, then as in every other tool the site's theme switch and language button (ToolHeader's own,
+ * hidden on a phone as there), the site's search (Ctrl K, outlined as in the Opus redesign), share and settings with
+ * the site's gear, on the site's own hooks. The views are in the left rail (Rail.tsx).
  */
 export default function AppBar({ tab, note }: Props) {
   const { t } = useI18n();
@@ -51,6 +53,8 @@ export default function AppBar({ tab, note }: Props) {
       </div>
 
       <div className={`${styles.barGroup} ${styles.barEnd}`}>
+        <ThemeSwitch />
+        <LanguageButton />
         <button type="button" ref={search} className={`${styles.iconBtn} ${styles.search}`} onClick={() => openPalette(search.current)} aria-label={t('header.commandPaletteAria')} title={`${t('header.commandPalette')} (Ctrl+K)`} aria-haspopup="dialog" aria-expanded={paletteOpen} data-cmdk-trigger="">
           <Icon name="search" />
           <kbd className={styles.kbd} aria-hidden="true">Ctrl K</kbd>
@@ -59,7 +63,7 @@ export default function AppBar({ tab, note }: Props) {
           <Icon name="share" />
         </button>
         <button type="button" ref={gear} className={styles.iconBtn} onClick={() => openSettingsModal(gear.current, 'general')} aria-label={t('header.settingsAria')} title={t('bench.frame.siteSettings')} aria-haspopup="dialog" aria-expanded={settingsOpen} data-settings-trigger="">
-          <Icon name="gear" />
+          <GearIcon />
         </button>
       </div>
     </header>
