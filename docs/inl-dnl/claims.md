@@ -72,7 +72,7 @@ references page lists `/inl-dnl/main` as citing `Doernberg1984`.
 - Figure **visits** (T3; poolFig.ts, seeded synth readings, tested against the steps stage and `poolLevel`): three
   runs (up, down, up to code 2), 12 readings a visit, the first 3 settling and left out — Def (the figure's input) and T
   (D8, the steps stage leaves settling readings out); code 2's visit means with 95 % bars (Student t on the visit's
-  SE, σ/√n as the steps stage takes it for 9 readings) and the level pooled from all 27 settled readings, 2.359 ± 0.080 LSB with the between-visit spread
+  SE, σ/√n as the steps stage takes it for 9 readings, with its n − 1 = 8 degrees of freedom) and the level pooled from all 27 settled readings, 2.359 ± 0.080 LSB with the between-visit spread
   in its band — computed by `pool`, which the unit tests compare with `poolLevel` (T, D23). Topic 3 p1 links to it too.
 - Figure **runTerm** (T4; poolFig.ts `RUN_TERM_SPEC`: 5 codes, 3 runs, a run-to-run shift of σ 0.06 LSB, a visit SE of
   0.008 LSB, seed 4; tested against `poolLevel`): per code the run means, the truth and the pooled level

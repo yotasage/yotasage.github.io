@@ -243,7 +243,7 @@ export interface Visit {
   mean: number;
   median: number;
   sigma: number;
-  /** Standard error of the mean by batch means (b = ⌈√n⌉), σ/√n when there are fewer than two batches. */
+  /** Standard error of the mean by batch means (b = ⌈√n⌉), σ/√n when there are fewer than four batches. */
   se: number;
   nEff: number;
   rho1: number;

@@ -47,7 +47,7 @@ from scipy.stats import t as student_t
 def visit_df(n):
     b = math.ceil(math.sqrt(n))
     m = n // b
-    return m - 1 if m >= 2 else max(1, n - 1)
+    return m - 1 if m >= 4 else max(1, n - 1)  # batch means from four batches up, else sigma/sqrt(n)
 
 
 def k95(df):

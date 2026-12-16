@@ -5,11 +5,12 @@
 import type { PooledLevel, RunToRunFrom } from './linearityTypes';
 import { maxOf, studentT975 } from './robust';
 
-/** Degrees of freedom of a visit's batch-means SE: m − 1 for m = ⌊n/⌈√n⌉⌋ batches, n − 1 with fewer than two. */
+/** Degrees of freedom of a visit's SE as the steps stage takes it: m − 1 for m = ⌊n/⌈√n⌉⌋ batches from four batches
+ *  up (batch means), else n − 1 (σ/√n); at least 1. */
 export function visitDf(n: number): number {
   const b = Math.ceil(Math.sqrt(n));
   const m = Math.floor(n / b);
-  return m >= 2 ? m - 1 : Math.max(1, n - 1);
+  return m >= 4 ? m - 1 : Math.max(1, n - 1);
 }
 
 export interface Obs { visit: number; run: number; n: number; mean: number; se: number }
