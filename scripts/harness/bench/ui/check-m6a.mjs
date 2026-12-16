@@ -10,7 +10,7 @@
 
 import { sleep, until } from './cdp.mjs';
 import { CONTRAST } from './check-x4.mjs';
-import { button, LANGUAGE, OVERFLOW, READ_FILES, SESSION, THEME_GROUP } from './dom.mjs';
+import { button, LANGUAGE, OVERFLOW, READ_FILES, SESSION, TAB, THEME_GROUP } from './dom.mjs';
 import { MESSAGE_HOOK } from './hook.mjs';
 
 /** The simulated clocks' offsets from the PC at the start, s: meter 1, meter 2, supply 1, supply 2. */
@@ -37,7 +37,7 @@ const CLOCKS = `(() => {
   if (!s) return null;
   return {
     text: s.innerText,
-    items: [...s.querySelectorAll('li')].map((li) => { const c = li.querySelector('[data-clock]');
+    items: [...s.querySelectorAll('li[data-key]')].map((li) => { const c = li.querySelector('[data-clock]');
       return { key: li.dataset.key, text: li.innerText.replace(/\\s+/g, ' ').trim(), clock: c ? c.dataset.clock : null, offset: c && c.dataset.offset !== undefined ? Number(c.dataset.offset) : null,
         unc: c && c.dataset.unc !== undefined ? Number(c.dataset.unc) : null, t: c && c.dataset.t !== undefined ? Number(c.dataset.t) : null }; }),
     busy: [...s.querySelectorAll(':scope > [data-testid="bench-busy"]')].map((b) => b.textContent),
@@ -130,6 +130,7 @@ export async function m6aChecks(page, { check, boot, shots, download }) {
   }
   await boot(page);
   if (await page.eval(`document.querySelector('[data-testid="bench-clocks"] h2') !== null && document.querySelector('[data-testid="bench-clocks"] h2').textContent !== 'Clocks'`)) await page.click(LANGUAGE);
+  await page.click(TAB('clocks')); // the redesign: the clocks are a view of their own; its words are read while it shows
   await until('four clocks measured after connect', 10000, async () => { const c = await page.eval(CLOCKS); return c !== null && c.items.length === 4 && c.items.every((x) => x.clock === 'connect'); });
 
   // ---- z1: offsets shown after connect, the wait in its section, the line on a card's back, Check clocks ---------------
@@ -323,7 +324,14 @@ export async function m6aChecks(page, { check, boot, shots, download }) {
   await page.size(390, 844);
   await sleep(400);
   const o1 = await page.eval(OVERFLOW);
-  const sizes = await page.eval(`[...document.querySelectorAll('[data-testid="bench-clocks"] button, [data-testid="bench-combine"] button, [data-testid="bench-combine"] label:has(input), [data-testid="bench-combine"] select')].map((b) => Math.round(b.getBoundingClientRect().height))`);
+  // The redesign: the combined file's part is in the Files view and the clocks in theirs: each is measured while it shows.
+  await page.click(TAB('files'));
+  await sleep(300);
+  const sizes = await page.eval(`[...document.querySelectorAll('[data-testid="bench-combine"] button, [data-testid="bench-combine"] label:has(input), [data-testid="bench-combine"] select')].map((b) => Math.round(b.getBoundingClientRect().height))`);
+  const o1f = await page.eval(OVERFLOW);
+  await page.click(TAB('clocks'));
+  await sleep(300);
+  sizes.push(...await page.eval(`[...document.querySelectorAll('[data-testid="bench-clocks"] button')].map((b) => Math.round(b.getBoundingClientRect().height))`));
   await page.click(`document.querySelector('[data-act="clocks-set"]')`);
   await until('the set dialog', 3000, () => page.eval(`(${DIALOG}) !== null`));
   await sleep(200);
@@ -336,7 +344,11 @@ export async function m6aChecks(page, { check, boot, shots, download }) {
   const darkDlg = await page.eval(CONTRAST('[data-testid="bench-setclocks"]'));
   await page.eval(`document.querySelector('[data-testid="bench-setclocks"]').close(); 1`);
   await sleep(200);
-  const darkPage = await page.eval(CONTRAST('[data-testid="bench-clocks"], [data-testid="bench-combine"]'));
+  const darkPage = await page.eval(CONTRAST('[data-testid="bench-clocks"]'));
+  await page.click(TAB('files'));
+  await sleep(300);
+  const darkComb = await page.eval(CONTRAST('[data-testid="bench-combine"]'));
+  if (darkComb.min < darkPage.min) Object.assign(darkPage, darkComb);
   await page.click(`${THEME_GROUP}.querySelectorAll('button')[0]`);
   await page.size(1280, 900);
   await page.click(LANGUAGE);
@@ -345,7 +357,7 @@ export async function m6aChecks(page, { check, boot, shots, download }) {
   await page.click(LANGUAGE);
   await sleep(200);
   check('z8 at 390 px nothing overflows, the dialog open too, and its tick boxes and buttons are at least 44 px high; dark has contrast ≥ 4.5; Bokmål has the words',
-    o1.scroll <= o1.inner && o2.scroll <= o2.inner && d8.scroll <= d8.client + 1 && d8.width <= 390 && sizes.every((h) => h >= 42) && tick8.every((h) => h >= 42)
+    o1.scroll <= o1.inner && o1f.scroll <= o1f.inner && o2.scroll <= o2.inner && d8.scroll <= d8.client + 1 && d8.width <= 390 && sizes.every((h) => h >= 42) && tick8.every((h) => h >= 42)
       && darkDlg.min >= 4.5 && darkPage.min >= 4.5 && /Klokker/.test(nb.clocks) && /bak denne datamaskinen/.test(nb.clocks) && /Still klokkene etter denne datamaskinen/.test(nb.clocks) && /Slå sammen filer/.test(nb.combine) && /Samlet fil/.test(nb.files),
-    `scrollWidth ${o1.scroll} / ${o1.inner}, with the dialog ${o2.scroll} / ${o2.inner} (dialog ${Math.round(d8.width)} px, ${d8.scroll} / ${d8.client}); heights ${[...new Set(sizes)].join(', ')} px, in the dialog ${[...new Set(tick8)].join(', ')} px; dark: dialog ${darkDlg.min.toFixed(2)} (${darkDlg.n} texts, worst "${darkDlg.worst}"), sections ${darkPage.min.toFixed(2)} (worst "${darkPage.worst}"); Bokmål "${nb.clocks.slice(0, 50).replace(/\s+/g, ' ')}…"`);
+    `scrollWidth ${o1.scroll} / ${o1.inner} (Files view ${o1f.scroll} / ${o1f.inner}), with the dialog ${o2.scroll} / ${o2.inner} (dialog ${Math.round(d8.width)} px, ${d8.scroll} / ${d8.client}); heights ${[...new Set(sizes)].join(', ')} px, in the dialog ${[...new Set(tick8)].join(', ')} px; dark: dialog ${darkDlg.min.toFixed(2)} (${darkDlg.n} texts, worst "${darkDlg.worst}"), sections ${darkPage.min.toFixed(2)} (worst "${darkPage.worst}"); Bokmål "${nb.clocks.slice(0, 50).replace(/\s+/g, ' ')}…"`);
 }

@@ -97,7 +97,7 @@ export async function m2Checks(page, { check, boot, shots, download }) {
   const differ = await page.eval(`[...document.querySelectorAll('[data-set="differ"] li[data-differ="plan"]')].map((li) => li.dataset.key + ': ' + li.innerText.replace(/\\s+/g, ' ').trim())`);
   const toolPlan = await page.eval(`document.querySelector('[data-set="plan-tool"] select').value`);
   const modelPlan = await page.eval(`document.querySelector('[data-set="plan-HMC8042"] select').value`);
-  await page.click(`document.querySelector('[data-act="settings-close"]')`);
+  await page.click(`document.querySelector('[role="tab"][data-tab="instruments"]')`); // Settings is a view: left by its neighbour's tab
   check('t2 the plan is a setting at the tool, model and instrument levels; the one of its own is listed among those that differ',
     differ.length === 1 && differ[0].startsWith(`HMC8012:${panels[0].serial}`) && /Mean over 10 s, plain CSV/.test(differ[0]) && toolPlan === 'every-hmc' && modelPlan === '',
     `differ: ${JSON.stringify(differ)}; tool "${toolPlan}", HMC8042 "${modelPlan || 'as the tool'}"`);
@@ -151,7 +151,7 @@ export async function m2Checks(page, { check, boot, shots, download }) {
   await page.click(LANGUAGE);
   await until('stopped by itself', 70000, () => page.eval(`${SESSION}.dataset.logging === undefined`), 100);
   const stoppedMs = Date.now() - t0;
-  const asked = await page.eval(`${SESSION}.querySelector('[role="group"]') !== null || document.querySelector('[data-act="stop-all"][aria-expanded="true"]') !== null`);
+  const asked = await page.eval(`${SESSION}.querySelector('[role="group"][aria-labelledby]') !== null || document.querySelector('[data-act="stop-all"][aria-expanded="true"]') !== null`);
   const afterStop = await page.eval(STOP_STATE(RUN_STOP));
   check('t4 Stop after 0:01 set before Start all: the time left is shown, and every log stops by itself at 60 ± 2 s without a question',
     running.stop === 'set' && running.left >= 55 && running.left <= 60 && stoppedMs >= 58_000 && stoppedMs <= 63_000 && !asked && afterStop.stop === 'none',

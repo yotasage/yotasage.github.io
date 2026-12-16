@@ -14,7 +14,8 @@ import { checkMeterFile, checkSupplyFile, largestGap } from './files.mjs';
 import { fakeSerialScript } from '../../serial/lib.mjs';
 
 const CONNECT = `document.querySelector('[data-testid="bench-connect"]')`;
-const PORTS = `[...document.querySelectorAll('[data-testid="bench-connect"] li[data-port]')].map((li) => ({ id: li.dataset.port, status: li.dataset.status, text: li.textContent }))`;
+// The redesign: the ports that need a word are a list under the Instruments bar, not inside it.
+const PORTS = `[...document.querySelectorAll('li[data-port]')].map((li) => ({ id: li.dataset.port, status: li.dataset.status, text: li.textContent }))`;
 const FAKE = (expr) => `(async () => { const f = window.__fakeSerial; return ${expr}; })()`;
 const CARD = (n) => `${PANELS}[${n}]`;
 const IN = (n, sel) => `${CARD(n)}.querySelector('${sel}')`;

@@ -5,6 +5,8 @@ with its master output off) in the installed Edge, headless, over the DevTools p
 own `WebSocket`, `fetch` and `child_process` (Node 22 or newer). No real port is opened and nothing is sent to an
 instrument.
 
+**After the UI redesign (branch `ui-fable`):** the checks were brought in line with the redesigned page (five views as tabs, a run bar, one inspector at a time); [notes-redesign.md](notes-redesign.md) lists every check that changed and why. The tables below and in `checks.md` / `checks-2.md` still describe the page before it where they name a place on the page; `--og` was not brought in line.
+
 ## Run
 
 Serve the site first, then run the check (about 8 minutes on the owner's laptop; `--deck` runs a1, a2 and the bench view's d1–d13, r1–r13, step X4's x1–x10 and step X5's y1–y14 alone, about 4 minutes; `--k3` runs a1, a2 and step K3's q1–q6 alone, about 1 minute; `--k4` runs a1, a2 and step K4's p1–p8 alone, about 2 minutes; `--m2` runs a1, a2 and step M2's t1–t8 alone, about 2.5 minutes; `--m6a` runs a1, a2 and step M6a's z1–z8 alone, about 1.5 minutes; `--m6b` runs a1, a2 and step M6b's mf1–mf8 alone, about 1.5 minutes):

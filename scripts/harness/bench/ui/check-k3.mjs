@@ -53,11 +53,12 @@ export async function k3Checks(page, { check, boot, shots }) {
   await boot(page);
 
   // ---- q1: the console answers a query on a meter and on a supply --------------------------------------------------
+  // The redesign: one inspector at a time, so the meter is asked and read before the supply's details open.
   await back(page, 0);
-  await back(page, 2);
   await ask(page, 0, '*IDN?');
   await until('the meter\'s answer', 5000, () => page.eval(`${LAST(0)} !== null`));
   const m = await page.eval(LAST(0));
+  await back(page, 2);
   await ask(page, 2, ' *idn? ');
   await until('the supply\'s answer', 5000, () => page.eval(`${LAST(2)} !== null`));
   const s = await page.eval(LAST(2));
@@ -68,6 +69,7 @@ export async function k3Checks(page, { check, boot, shots }) {
 
   // ---- q2: a write, a MEAS query and a ";" line are refused in words and never posted; the list is the worker's ------
   const n0 = (await posted(page, 'console')).length;
+  await back(page, 0);
   await ask(page, 0, 'MEAS:VOLT?');
   await until('the MEAS refusal', 3000, () => page.eval(`${SAID(0)} !== ''`));
   const r1 = await page.eval(`({ said: ${SAID(0)}, field: ${IN(0, '[data-act="console-line"]')}.value })`);
@@ -109,7 +111,7 @@ export async function k3Checks(page, { check, boot, shots }) {
   await until('the name on the card', 4000, () => page.eval(`(${IN(0, 'header [data-testid="bench-nick"]')} || {}).textContent === 'Left meter'`));
   const card = await page.eval(`({ label: ${CARD(0)}.getAttribute('aria-label'), said: (${IN(0, '[data-testid="bench-nickname"] [data-said="ok"]')} || {}).textContent, others: ${PANELS}.slice(1).filter((p) => p.querySelector('[data-testid="bench-nick"]')).length })`);
   await page.click(`document.querySelector('[data-act="diagnostics"]')`);
-  await until('the diagnostics view', 4000, () => page.eval(`(document.querySelector('[data-testid="bench-diag"]') || {}).open === true`));
+  await until('the diagnostics view', 4000, () => page.eval(`document.querySelector('[data-testid="bench-diag"]') !== null`));
   await sleep(300);
   const diag = await page.eval(`document.querySelector('[data-testid="bench-diag"]').innerText.includes('Left meter (HMC8012 SIM0001)')`);
   await page.key('Escape', 'Escape', 27);
@@ -120,7 +122,7 @@ export async function k3Checks(page, { check, boot, shots }) {
   await page.click(`document.querySelector('[data-act="density"][data-density="single"]')`);
   await until('the tabs', 4000, () => page.eval(`${TABS}.length === 4`));
   const tab = await page.eval(`({ small: ${TABS}[0].querySelector('small').textContent, label: ${TABS}[0].getAttribute('aria-label') })`);
-  if (await page.eval(`document.querySelector('[data-act="deck-details"]').getAttribute('aria-expanded') !== 'true'`)) await page.click(`document.querySelector('[data-act="deck-details"]')`);
+  if (await page.eval(`document.querySelector('[data-testid="bench-deck-details"]') === null`)) await page.click(`${FRONTS}[0].querySelector('[data-act="front-details"]')`);
   await until('the details', 3000, () => page.eval(`document.querySelector('[data-testid="bench-deck-details"] [data-testid="bench-console"]') !== null`));
   const details = await page.eval(`({ field: document.querySelector('[data-testid="bench-deck-details"] [data-act="nick-field"]').value, answers: document.querySelectorAll('[data-testid="bench-deck-details"] [data-testid="bench-console-log"] li').length })`);
   await page.click(`document.querySelector('[data-act="density-auto"]')`);
@@ -177,6 +179,8 @@ export async function k3Checks(page, { check, boot, shots }) {
   await page.click(`document.querySelector('[data-act="stream-stop-no"]')`);
   await sleep(1500);
   const kept5 = await page.eval(`({ stops: ${K3}.filter((m) => m.type === 'streamStop').length, streaming: ${STREAMING} !== null, focus: document.activeElement.dataset.act })`);
+  // The redesign: on a phone an open inspector is a sheet over the view, so meter 1's (open since q3) is closed first.
+  if (await page.eval(`${CARD(0)}.dataset.face === 'back'`)) await page.click(IN(0, '[data-act="flip"]'));
   await page.size(390, 844, true);
   await sleep(400);
   await page.click(STOP);

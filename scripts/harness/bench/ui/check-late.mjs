@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { sleep, until } from './cdp.mjs';
-import { button, count, LANGUAGE, PANELS, READ_FILES, READ_PANELS, SESSION, THEME_GROUP } from './dom.mjs';
+import { button, count, LANGUAGE, PANELS, READ_FILES, READ_PANELS, SESSION, TAB, THEME_GROUP } from './dom.mjs';
 
 /** j6, j7: the dark and the light theme; k1: Norwegian. Leaves the page light and in English. */
 export async function themeAndWords(page2, { check, shots }) {
@@ -14,7 +14,7 @@ export async function themeAndWords(page2, { check, shots }) {
     const lum = (c) => { const m = c.match(/[\\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
     const bgOf = (e) => { for (; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (!/rgba\\(.*, 0\\)|transparent/.test(c)) return c; } return 'rgb(255,255,255)'; };
     const ratio = (e) => { const a = lum(getComputedStyle(e).color), b = lum(bgOf(e)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
-    const link = document.querySelector('[data-testid="bench-files"] a');
+    const link = document.querySelector('[data-bench-view="files"] a');
     const value = document.querySelector('[data-testid="bench-panel"] [data-live="value"]');
     const title = document.querySelector('[data-testid="bench-panel"] h3');
     return { page: lum(getComputedStyle(document.body).backgroundColor), link: ratio(link), value: ratio(value), title: ratio(title) };
@@ -30,7 +30,7 @@ export async function themeAndWords(page2, { check, shots }) {
   const light = await page2.eval(`(() => {
     const lum = (c) => { const m = c.match(/[\\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
     const bgOf = (e) => { for (; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (!/rgba\\(.*, 0\\)|transparent/.test(c)) return c; } return 'rgb(255,255,255)'; };
-    const e = document.querySelector('[data-testid="bench-files"] a'); const a = lum(getComputedStyle(e).color), b = lum(bgOf(e));
+    const e = document.querySelector('[data-bench-view="files"] a'); const a = lum(getComputedStyle(e).color), b = lum(bgOf(e));
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   })()`);
   check('j7 link colour, light theme', light >= 4.5, `contrast of the files-hint link on its background ${light.toFixed(1)} (4.5 wanted)`);
@@ -38,19 +38,29 @@ export async function themeAndWords(page2, { check, shots }) {
   await page2.click(LANGUAGE);
   await until('Norwegian words', 5000, () => page2.eval(`${SESSION}.innerText.includes('Start alle')`)).catch(() => {});
   await sleep(300);
-  const nbRead = `[${SESSION}, ...${PANELS}, document.querySelector('[data-testid="bench-files"]'), document.querySelector('[data-testid="bench-connect"]')].map((e) => e.innerText).join('\\n')`;
+  // The redesign: the words are in five views, a chip's panel and one inspector at a time; each is shown in turn.
+  const nbRead = `[${SESSION}, ...${PANELS}, document.querySelector('[data-testid="bench-files"]'), document.querySelector('[data-testid="bench-connect"]'), document.querySelector('[role="tablist"]'), document.querySelector('[data-testid="bench-settings"]')].map((e) => (e ? e.innerText : '')).join('\\n')`;
+  await page2.click(TAB('instruments'));
+  await page2.click(`${SESSION}.querySelector('[data-act="run-note"]')`);
+  await sleep(300);
   let nb = await page2.eval(nbRead);
-  await page2.click(`document.querySelector('[data-act="all-faces"]')`);
-  await page2.click(`document.querySelector('[data-act="settings"]')`);
-  await sleep(400);
-  nb += '\n' + (await page2.eval(nbRead));
-  await page2.click(`document.querySelector('[data-act="settings"]')`);
-  await page2.click(`document.querySelector('[data-act="all-faces"]')`);
+  for (let i = 0; i < 4; i++) {
+    await page2.click(`${PANELS}[${i}].querySelector('[data-act="flip"]')`);
+    await sleep(300);
+    nb += '\n' + (await page2.eval(nbRead));
+  }
+  await page2.click(`${PANELS}[3].querySelector('[data-act="flip"]')`);
+  for (const tab of ['files', 'settings']) {
+    await page2.click(TAB(tab));
+    await sleep(400);
+    nb += '\n' + (await page2.eval(nbRead));
+  }
+  await page2.click(TAB('instruments'));
   const english = ['Start all', 'Stop all', 'Not logging', 'Rows a second', 'Readings a second', 'Last reading', 'Connected', 'Pause reading', 'Disconnect', 'Master output',
     'Note for the events file', 'Add note', 'Written this session', 'Nothing is being logged', 'Function', 'Range', 'Serial', 'Simulated', 'Channel', 'not armed', 'Connection lost', 'Size', 'Held',
-    'Missed', 'Faults', 'Rows', 'rows', 'Download', 'Delete', 'recovered', 'finished', 'Files', 'Instruments', 'Add instrument', 'Connect all', 'off', 'ago', 'DC voltage', 'auto range', 'Details', 'Back to reading', 'Settings', 'Units', 'Pinned', 'Firmware', 'Null value', 'minutes', 'Close'];
+    'Missed', 'Faults', 'Rows', 'rows', 'Download', 'Delete', 'recovered', 'finished', 'Files', 'Instruments', 'Add instrument', 'Connect all', 'off', 'ago', 'DC voltage', 'auto range', 'Details', 'Settings', 'Units', 'Pinned', 'Firmware', 'Null value', 'minutes', 'Close'];
   const left = english.filter((w) => new RegExp(`(^|[^A-Za-zÆØÅæøå])${w}($|[^A-Za-zÆØÅæøå])`).test(nb));
-  const norwegian = ['Start alle', 'Stopp alle', 'Tilkoblet', 'Avlesninger i sekundet', 'Logger ikke', 'Hovedutgang', 'Notat til hendelsesfilen', 'Last ned', 'Simulert', 'Koble til alle', 'Detaljer', 'Tilbake til målingen', 'Innstillinger', 'SI-prefikser', 'Festet på forsiden', 'Spør før en logg stoppes'];
+  const norwegian = ['Start alle', 'Stopp alle', 'Tilkoblet', 'Avlesninger i sekundet', 'Logger ikke', 'Hovedutgang', 'Notat til hendelsesfilen', 'Last ned', 'Simulert', 'Koble til alle', 'Detaljer', 'Innstillinger', 'SI-prefikser', 'Festet på forsiden', 'Spør før en logg stoppes'];
   const missing = norwegian.filter((w) => !nb.includes(w));
   check('k1 Norwegian', left.length === 0 && missing.length === 0, `of ${english.length} English labels ${left.length} are left${left.length ? ` (${left.join(', ')})` : ''}; of ${norwegian.length} Norwegian ones ${missing.length} are missing${missing.length ? ` (${missing.join(', ')})` : ''}`);
   await page2.click(LANGUAGE);
@@ -69,7 +79,8 @@ export async function againChecks(page2, { check, download, root }) {
     await p2.click(button(panel(1), 'Disconnect'));
     await until('meter 2 disconnected', 5000, async () => (await read())[1].status === 'disconnected');
     let ps = await read();
-    const offered = ps[1].buttons.includes('Connect') && ps[1].buttons.includes('Start logging (off)') && /Connect brings it back/.test(ps[1].statusText);
+    // The redesign: a disconnected card has one main action, Connect (the disabled "Start logging" beside it is gone).
+    const offered = ps[1].buttons.includes('Connect') && !ps[1].buttons.some((b) => b.startsWith('Start logging')) && /Connect brings it back/.test(ps[1].statusText);
     await p2.click(button(SESSION, 'Start all'));
     await until('three panels logging', 5000, async () => (await read()).filter((p) => p.logging).length === 3);
     const tRun = Date.now();
@@ -79,7 +90,7 @@ export async function againChecks(page2, { check, download, root }) {
     await until('meter 2 back and logging by itself', 8000, async () => { const q = (await read())[1]; return q.status === 'connected' && q.logging && count(q.live.rows) > 0; }).catch(() => {});
     ps = await read();
     check('n1 one instrument connected again from its own panel', offered && ps[1].status === 'connected' && opensBefore === 'connected,disconnected,connected,connected',
-      `meter 2 disconnected by hand showed "Connect" and a disabled "Start logging"; its Connect brought it back (${ps[1].status}) while the others stayed ${opensBefore.replace(',disconnected', '')}`);
+      `meter 2 disconnected by hand showed "Connect" and no "Start logging"; its Connect brought it back (${ps[1].status}) while the others stayed ${opensBefore.replace(',disconnected', '')}`);
     check('n2 it joined the Start all run by itself', ps[1].logging && count(ps[1].live.rows) > 0, `meter 2 logging: ${ps[1].logging}, ${ps[1].live.rows} rows, without a click on Start`);
     // Stopped by hand, it stays stopped when it comes back.
     await p2.click(button(panel(0), 'Stop logging'));

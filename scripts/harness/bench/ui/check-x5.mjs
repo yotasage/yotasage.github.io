@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { sleep, until } from './cdp.mjs';
 import { CONTRAST } from './check-x4.mjs';
 import { fill } from './check-view.mjs';
-import { LANGUAGE, PANELS, THEME_GROUP } from './dom.mjs';
+import { LANGUAGE, PANELS, TAB, THEME_GROUP } from './dom.mjs';
 
 const SEQ = 2000000;
 const FR = `[...document.querySelectorAll('[data-testid="bench-front"]')]`;
@@ -21,7 +21,7 @@ const DIAG = `document.querySelector('[data-testid="bench-diag"]')`;
 const DBG = `document.querySelector('[data-testid="bench-debug"]')`;
 const IN_DIAG = (sel) => `${DIAG}.querySelector('${sel}')`;
 const IN_DBG = (sel) => `${DBG}.querySelector('${sel}')`;
-const BAR = (act) => `document.querySelector('[data-testid="bench-connect"] [data-act="${act}"]')`;
+const BAR = (act) => `document.querySelector('${act === 'diagnostics' ? '[role="tab"]' : '[data-testid="bench-settings"] '}[data-act="${act}"]')`;
 const KINDS = ['missed', 'fault', 'errorQueue', 'lost', 'panel', 'settings', 'state'];
 
 /** The made-up entries: `window.__x5.fake[key]`, oldest first. The patch adds them to the state's summary and to
@@ -68,7 +68,7 @@ const READ_DIAG = `(() => {
   const rows = [...t.querySelectorAll('[role="row"][data-seq]')];
   const a = document.activeElement;
   return {
-    open: d.open, modal: d.matches(':modal'), label: document.getElementById(d.getAttribute('aria-labelledby')).textContent,
+    region: d.getAttribute('role') === 'region' && !d.matches('dialog'), tab: document.querySelector('[role="tab"][data-act="diagnostics"]').getAttribute('aria-selected'), label: document.getElementById(d.getAttribute('aria-labelledby')).textContent,
     focusIn: d.contains(a), focus: a ? (a.dataset.inst !== undefined ? 'inst:' + a.dataset.inst : a.dataset.act || a.tagName) : '',
     pressed: (d.querySelector('[data-inst][aria-pressed="true"]') || { dataset: {} }).dataset.inst,
     insts: [...d.querySelectorAll('[data-inst]')].map((b) => ({ key: b.dataset.inst, status: b.dataset.status || '', text: b.innerText.replace(/\\s+/g, ' ').trim() })),
@@ -78,7 +78,7 @@ const READ_DIAG = `(() => {
     newRows: t.querySelectorAll('[role="row"][data-new]').length, kinds: [...new Set(rows.map((r) => r.dataset.kind))],
     names: [...new Set(rows.map((r) => r.children[1].textContent))],
     showing: d.querySelector('[data-testid="bench-diag-showing"]').textContent,
-    bar: document.querySelector('[data-testid="bench-connect"] [data-act="diagnostics"]').dataset.unseen || '0',
+    bar: document.querySelector('[role="tab"][data-act="diagnostics"]').dataset.unseen || '0',
   };
 })()`;
 
@@ -118,9 +118,11 @@ export async function x5Checks(page, { check, shots, downloads }) {
   };
   const openFromBar = async () => {
     await page.click(BAR('diagnostics'));
-    await until('the diagnostics view', 4000, () => page.eval(`${DIAG} !== null && ${DIAG}.open && ${IN_DIAG('[data-testid="bench-diag-table"]')}.dataset.rows !== '0'`));
+    await until('the diagnostics view', 4000, () => page.eval(`${DIAG} !== null && ${IN_DIAG('[data-testid="bench-diag-table"]')}.dataset.rows !== '0'`));
     await sleep(250);
   };
+  /** The redesign: Diagnostics is a view, left by going to another one (Escape does not close it). */
+  const closeDiag = async () => { await page.click(TAB('instruments')); await sleep(300); };
   const setDensity = async (d) => { await page.click(DENS(d)); await until(`density ${d}`, 3000, () => page.eval(`${DECKQ}.dataset.density === '${d}'`)); await sleep(300); };
   await page.eval(SETUP);
   await page.conn.send('Browser.grantPermissions', { origin: new URL(await page.eval('location.href')).origin, permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] }).catch(() => {});
@@ -131,24 +133,22 @@ export async function x5Checks(page, { check, shots, downloads }) {
   // ---- y1: from the Instruments bar; modal, labelled, the focus kept inside, Escape and the focus back -----------
   await openFromBar();
   const a = await diag();
-  let outside = 0;
-  for (let i = 0; i < 30; i++) {
-    await page.key('Tab', 'Tab', 9);
-    if (await page.eval(`document.activeElement !== null && document.activeElement !== document.body && !${DIAG}.contains(document.activeElement)`)) outside++;
-  }
+  // The redesign: a view under a tab, not a modal dialog: no focus trap, and Escape leaves it open; another tab closes it.
   await esc();
-  const aBack = await page.eval(`({ gone: ${DIAG} === null, focus: (document.activeElement || {}).dataset ? document.activeElement.dataset.act : '' })`);
+  const aKept = await page.eval(`${DIAG} !== null`);
+  await closeDiag();
+  const aBack = await page.eval(`({ gone: ${DIAG} === null, shown: document.querySelector('[role="tab"][aria-selected="true"]').dataset.tab })`);
   const connected = a.insts.filter((i) => i.status === 'connected');
-  check('y1 the Diagnostics button opens a modal view of every instrument; Escape closes it and gives the focus back', a.modal && a.label === 'Diagnostics' && a.focus === 'inst:' && a.insts.length === 5 && a.insts[0].text.startsWith('All instruments')
-    && connected.length === 4 && connected.every((i) => /Connected/.test(i.text)) && a.rows >= 8 && a.chips.some((c) => c.kind === 'connect' && c.n >= 4) && outside === 0 && aBack.gone && aBack.focus === 'diagnostics',
-    `modal ${a.modal}, labelled "${a.label}", focus on "${a.focus}" (All instruments), instruments ${a.insts.map((i) => `"${i.text}"`).join(', ')}; ${a.rows} entries (${a.showing}); counts ${a.chips.map((c) => `${c.kind} ${c.n}`).join(', ')}; 30 Tabs left the dialog ${outside} times; after Escape closed ${aBack.gone}, focus on "${aBack.focus}"`);
+  check('y1 the Diagnostics tab opens the view of every instrument; another tab closes it', a.region && a.tab === 'true' && a.label === 'Diagnostics' && a.insts.length === 5 && a.insts[0].text.startsWith('All instruments')
+    && connected.length === 4 && connected.every((i) => /Connected/.test(i.text)) && a.rows >= 8 && a.chips.some((c) => c.kind === 'connect' && c.n >= 4) && aKept && aBack.gone && aBack.shown === 'instruments',
+    `a region (no dialog) ${a.region}, its tab selected ${a.tab}, labelled "${a.label}", instruments ${a.insts.map((i) => `"${i.text}"`).join(', ')}; ${a.rows} entries (${a.showing}); counts ${a.chips.map((c) => `${c.kind} ${c.n}`).join(', ')}; Escape leaves it open (${aKept}); the Instruments tab closes it (${aBack.gone}, view "${aBack.shown}")`);
 
   // ---- y2: an entry made while it is open shows without a reload (a reading paused and resumed, real entries) --
   await openFromBar();
   const b0 = await diag();
   const nOf = (x, k) => (x.chips.find((c) => c.kind === k) || { n: 0 }).n;
   const tPause = Date.now();
-  // The page behind a modal dialog is inert to the visitor; the check presses the front's button from script.
+  // The Instruments view is not shown while the Diagnostics view is; the check presses the front's button from script.
   await page.eval(`${FR}[0].querySelector('[data-act="give"]').click()`);
   await until('one more "Reading paused" entry', 5000, async () => nOf(await diag(), 'panel') === nOf(b0, 'panel') + 1);
   const pausedMs = Date.now() - tPause;
@@ -157,7 +157,7 @@ export async function x5Checks(page, { check, shots, downloads }) {
   await until('one more "Reading resumed" entry', 5000, async () => nOf(await diag(), 'panelEnd') === nOf(b0, 'panelEnd') + 1);
   await sleep(300);
   const b1 = await diag();
-  check('y2 entries made while the view is open arrive in it (the page fetches when a snapshot says a new one came)', b1.first !== null && b1.first.kind === 'panelEnd' && b1.rows >= b0.rows + 2 && pausedMs < 2000 && b1.open,
+  check('y2 entries made while the view is open arrive in it (the page fetches when a snapshot says a new one came)', b1.first !== null && b1.first.kind === 'panelEnd' && b1.rows >= b0.rows + 2 && pausedMs < 2000 && b1.tab === 'true',
     `meter 1's reading paused and resumed: ${b0.rows} → ${b1.rows} entries (Reading paused ${nOf(b0, 'panel')} → ${nOf(b1, 'panel')}, resumed ${nOf(b0, 'panelEnd')} → ${nOf(b1, 'panelEnd')}), the newest "${b1.first && b1.first.kind}", the new entry shown ${pausedMs} ms after the press`);
 
   // ---- y3: filters by kind and by text, counts by kind --------------------------------------------------------
@@ -224,7 +224,7 @@ export async function x5Checks(page, { check, shots, downloads }) {
   check('y5b a row opens in full: the date with milliseconds, the question asked and the raw text', /\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}/.test(shown) && /The device has been lost\./.test(shown) && /Link lost \(Warning\)/.test(shown),
     `"${shown.replace(/\s+/g, ' ').slice(0, 160)}"`);
   await shot('x5-diag');
-  await esc();
+  await closeDiag();
 
   // ---- y6, y7: 2 000 entries of each of four instruments: fast to open, scroll and filter; costs little when open
   const many = {};
@@ -257,7 +257,7 @@ export async function x5Checks(page, { check, shots, downloads }) {
   const cpu = (100 * (p1.ScriptDuration - p0.ScriptDuration + p1.LayoutDuration - p0.LayoutDuration + p1.RecalcStyleDuration - p0.RecalcStyleDuration)) / s;
   check('y7 the open view costs little while four instruments log', cpu < 3 && (await page.eval(`${DIAG} !== null`)),
     `10 s with 8 000 entries in the view: ${cpu.toFixed(2)} % of a core (script, layout and style), ${((p1.LayoutCount - p0.LayoutCount) / s).toFixed(1)} layouts/s, ${((p1.RecalcStyleCount - p0.RecalcStyleCount) / s).toFixed(1)} style recalcs/s (under 3 % wanted, as d12 and l8)`);
-  await esc();
+  await closeDiag();
   await fake({});
 
   // ---- y8: Copy debug from the bar: the chosen parts only ------------------------------------------------------
@@ -272,6 +272,8 @@ export async function x5Checks(page, { check, shots, downloads }) {
     if ((await page.eval(`${IN_DBG(`[data-part="${part}"]`)}.checked`)) !== on) await page.click(IN_DBG(`[data-part="${part}"]`));
     await sleep(150);
   };
+  await page.click(TAB('settings'));
+  await until('the settings view', 3000, () => page.eval(`${BAR('debug')} !== null`));
   await page.click(BAR('debug'));
   await until('the debug report', 5000, () => page.eval(`${DBG} !== null && ${IN_DBG('[data-testid="bench-debug-size"]')}.dataset.bytes !== undefined`));
   await sleep(200);
@@ -341,9 +343,10 @@ export async function x5Checks(page, { check, shots, downloads }) {
   await esc();
   const i1 = await page.eval(`({ debug: ${DBG} !== null, diag: ${DIAG} !== null, focus: document.activeElement.dataset.act })`);
   await esc();
-  const i2 = await page.eval(`({ diag: ${DIAG} !== null, focus: document.activeElement.dataset.act })`);
-  check('y11 Copy debug opens from the bar and from inside the view; Escape closes the top one and the focus goes back each time', h0.gone && h0.focus === 'debug' && i0.both && i0.inDebug && !i1.debug && i1.diag && i1.focus === 'diag-debug' && !i2.diag && i2.focus === 'diagnostics',
-    `from the bar, closed with the focus on "${h0.focus}"; from the view: both open, focus in the top one (${i0.inDebug}); Escape: debug ${i1.debug ? 'open' : 'closed'}, view ${i1.diag ? 'open' : 'closed'}, focus on "${i1.focus}"; Escape again: focus on "${i2.focus}"`);
+  const i2 = await page.eval(`({ diag: ${DIAG} !== null })`);
+  await closeDiag();
+  check('y11 Copy debug opens from Settings and from inside the view; Escape closes it and the focus goes back each time; the view stays', h0.gone && h0.focus === 'debug' && i0.both && i0.inDebug && !i1.debug && i1.diag && i1.focus === 'diag-debug' && i2.diag,
+    `from Settings (About), closed with the focus on "${h0.focus}"; from the view: both there, focus in the dialog (${i0.inDebug}); Escape: debug ${i1.debug ? 'open' : 'closed'}, view ${i1.diag ? 'open' : 'closed'}, focus on "${i1.focus}"; Escape again leaves the view ${i2.diag ? 'open' : 'closed'} (a tab closes it)`);
 
   // ---- y12: from an instrument's Warnings block, on its card and in the Bench view's details ----------------------
   await page.click(`${FR}[1].querySelector('[data-act="front-details"]')`);
@@ -352,8 +355,8 @@ export async function x5Checks(page, { check, shots, downloads }) {
   await until('the view on meter 2', 4000, () => page.eval(`${DIAG} !== null`));
   await sleep(400);
   const k1 = await diag();
-  await esc();
-  const k1b = await page.eval(`document.activeElement.dataset.act`);
+  await closeDiag();
+  const k1b = await page.eval(`document.querySelector('[data-testid="bench-deck-details"]') !== null`);
   await setDensity('two');
   await page.click(VIEW('cards'));
   await until('the cards', 4000, () => page.eval(`${PANELS}.length === 4`));
@@ -363,21 +366,17 @@ export async function x5Checks(page, { check, shots, downloads }) {
   await until('the view on meter 1', 4000, () => page.eval(`${DIAG} !== null`));
   await sleep(400);
   const k2 = await diag();
-  await page.click(IN_DIAG('[data-act="diag-close"]'));
-  await sleep(300);
-  const k2b = await page.eval(`({ gone: ${DIAG} === null, focus: document.activeElement.dataset.act, inCard: ${PANELS}[0].contains(document.activeElement) })`);
-  check('y12 "Show the history" in an instrument\'s warnings opens the view on that instrument, in the Bench view\'s details and on a card', k1.pressed === m2 && k1.names.join() === m2.replace(':', ' ') && k1b === 'diag-open'
-    && k2.pressed === m1 && k2.names.join() === m1.replace(':', ' ') && k2b.gone && k2b.focus === 'diag-open' && k2b.inCard,
-    `Bench view, meter 2's details: the view on ${k1.pressed} (${k1.rows} entries of ${k1.names.join()}), focus back on "${k1b}"; card, meter 1's back: on ${k2.pressed} (${k2.rows} of ${k2.names.join()}), Close gave the focus back to "${k2b.focus}" on the card (${k2b.inCard})`);
+  await closeDiag();
+  const k2b = await page.eval(`({ gone: ${DIAG} === null, face: ${PANELS}[0].dataset.face })`);
+  check('y12 "Show the history" in an instrument\'s warnings opens the view on that instrument, in the Bench view\'s details and on a card', k1.pressed === m2 && k1.names.join() === m2.replace(':', ' ') && k1b
+    && k2.pressed === m1 && k2.names.join() === m1.replace(':', ' ') && k2b.gone && k2b.face === 'back',
+    `Bench view, meter 2's details: the view on ${k1.pressed} (${k1.rows} entries of ${k1.names.join()}), back in the Instruments view its details still open (${k1b}); card, meter 1's inspector: on ${k2.pressed} (${k2.rows} of ${k2.names.join()}), back in the Instruments view the view is gone (${k2b.gone}) and the card's details open (${k2b.face})`);
 
+  if (await page.eval(`${PANELS}[0].dataset.face === 'back'`)) await page.click(`${PANELS}[0].querySelector('[data-act="flip"]')`); // on a phone the inspector is a sheet over the view
   // ---- y13: at 390 px: the whole screen, a strip of instruments, cards for rows, 44 px targets, no sideways scroll
   await page.size(390, 844, true);
   await sleep(600);
-  const openPhone = async () => {
-    if (await page.eval(`document.getElementById('bench-manage').dataset.closed !== undefined`)) await page.click(`document.querySelector('[data-act="manage"]')`);
-    await sleep(300);
-    await openFromBar();
-  };
+  const openPhone = openFromBar; // the redesign: no Manage button; the tabs are a bar at the bottom
   const SMALL = (root, sel) => `[...${root}.querySelectorAll('${sel}')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && Math.min(r.width, r.height) < 43.5; }).map((b) => b.dataset.act || b.dataset.kind || b.dataset.inst || b.dataset.part || b.textContent.trim().slice(0, 20))`;
   // Two warnings newer than every acknowledge so far: rows marked new, and the bar's count.
   const fresh = [entry(SEQ + 11, m2, 'missed', { command: 'FETC?' }), entry(SEQ + 12, m2, 'fault', { command: 'SYST:ERR?', raw: 'An unknown system error has occurred.' })];
@@ -391,22 +390,25 @@ export async function x5Checks(page, { check, shots, downloads }) {
   await until('the debug report', 5000, () => page.eval(`${DBG} !== null && ${IN_DBG('[data-testid="bench-debug-size"]')}.dataset.bytes !== undefined`));
   const pd = await page.eval(`(() => { const d = ${DBG}; return { dsw: d.scrollWidth, dcw: d.clientWidth, w: d.getBoundingClientRect().width, small: ${SMALL('d', 'button, label')} }; })()`);
   await esc();
-  await esc();
-  await page.click(`document.querySelector('[data-act="manage"]')`);
+  await closeDiag();
   await page.size(1280, 900);
   await sleep(500);
-  check('y13 at 390 px both dialogs fill the screen without sideways scroll, the instruments are a strip, rows are cards, targets 44 px', ph.w === 390 && ph.doc <= ph.inner && ph.dsw <= ph.dcw && ph.head === 'none' && Math.abs(ph.rowH - 104) < 1 && ph.rowW <= 390 && ph.strip === 'auto' && ph.small.length === 0
+  check('y13 at 390 px the view and Copy debug fill the screen without sideways scroll, the instruments are a strip, rows are cards, targets 44 px', ph.w === 390 && ph.doc <= ph.inner && ph.dsw <= ph.dcw && ph.head === 'none' && Math.abs(ph.rowH - 104) < 1 && ph.rowW <= 390 && ph.strip === 'auto' && ph.small.length === 0
     && pd.dsw <= pd.dcw && pd.w === 390 && pd.small.length === 0,
     `view ${ph.w} px wide, document scrollWidth ${ph.doc} (window ${ph.inner}), dialog ${ph.dsw}/${ph.dcw}; column heads ${ph.head}; a row is a card ${ph.rowW}×${ph.rowH} px; the instrument strip overflow-x ${ph.strip}; under 44 px: ${ph.small.length ? ph.small.join(', ') : 'none'} (a row's time button covers its card); Copy debug ${pd.w} px, ${pd.dsw}/${pd.dcw}, under 44 px: ${pd.small.length ? pd.small.join(', ') : 'none'}`);
 
   // ---- y14: contrast in both themes; Norwegian words ----------------------------------------------------------
   const con = {};
+  // The bar's button showed every instrument (y1); the tab must too, also after "Show the history" was on one (y12).
+  const tabOn = [];
   for (const theme of ['dark', 'light']) {
     await page.click(`${THEME_GROUP}.querySelectorAll('button')[${theme === 'dark' ? 1 : 0}]`);
     await sleep(400);
     await page.click(VIEW('bench'));
     await sleep(300);
     await openFromBar();
+    tabOn.push((await diag()).pressed);
+    if (tabOn[tabOn.length - 1] !== '') { await page.click(IN_DIAG('[data-inst=""]')); await sleep(300); }
     await page.click(IN_DIAG('[role="row"][data-new] button'));
     await sleep(250);
     con[theme] = { diag: await page.eval(CONTRAST('[data-testid="bench-diag"]')) };
@@ -415,19 +417,19 @@ export async function x5Checks(page, { check, shots, downloads }) {
     await until('the debug report', 5000, () => page.eval(`${DBG} !== null && ${IN_DBG('[data-testid="bench-debug-size"]')}.dataset.bytes !== undefined`));
     con[theme].debug = await page.eval(CONTRAST('[data-testid="bench-debug"]'));
     await esc();
-    await esc();
-    con[theme].bar = await page.eval(CONTRAST('[data-testid="bench-connect"] [data-act="diagnostics"]'));
+    await closeDiag();
+    con[theme].bar = await page.eval(CONTRAST('[role="tab"][data-act="diagnostics"]'));
   }
   await page.click(LANGUAGE);
   await sleep(600);
   await openFromBar();
   const nb = await page.eval(`({ title: document.getElementById('bench-diag-title').textContent, bar: ${BAR('diagnostics')}.textContent, debug: ${IN_DIAG('[data-act="diag-debug"]')}.textContent, kind: ${IN_DIAG('[role="row"][data-seq]')}.children[2].textContent })`);
-  await esc();
+  await closeDiag();
   await page.click(LANGUAGE);
   await sleep(500);
   const cOk = ['dark', 'light'].every((t) => con[t].diag.min >= 4.5 && con[t].debug.min >= 4.5 && con[t].bar.min >= 4.5 && con[t].diag.n >= 30 && con[t].debug.n >= 10);
-  check('y14 contrast in both themes, and the words in Norwegian', cOk && nb.title === 'Diagnostikk' && /^Diagnostikk/.test(nb.bar) && nb.debug === 'Kopier feilsøking',
-    `${['dark', 'light'].map((t) => `${t}: view ${con[t].diag.min.toFixed(1)} of ${con[t].diag.n} texts ("${con[t].diag.worst}"), debug ${con[t].debug.min.toFixed(1)} of ${con[t].debug.n} ("${con[t].debug.worst}"), the bar's button ${con[t].bar.min.toFixed(1)}`).join('; ')} (4.5 wanted); Bokmål: "${nb.title}", the bar "${nb.bar}", "${nb.debug}", a kind "${nb.kind}"`);
+  check('y14 contrast in both themes, and the words in Norwegian', cOk && tabOn.every((p) => p === '') && nb.title === 'Diagnostikk' && /^Diagnostikk/.test(nb.bar) && nb.debug === 'Kopier feilsøking',
+    `${['dark', 'light'].map((t) => `${t}: view ${con[t].diag.min.toFixed(1)} of ${con[t].diag.n} texts ("${con[t].diag.worst}"), debug ${con[t].debug.min.toFixed(1)} of ${con[t].debug.n} ("${con[t].debug.worst}"), the bar's button ${con[t].bar.min.toFixed(1)}`).join('; ')} (4.5 wanted); the tab opened the view on ${tabOn.map((p) => (p === '' ? 'all instruments' : p)).join(', ')}; Bokmål: "${nb.title}", the bar "${nb.bar}", "${nb.debug}", a kind "${nb.kind}"`);
 
   // Back as d8 expects it: nothing made up, the Bench view two per row, the light theme, meter 1's card on its front.
   await page.eval(`(() => { window.__x5.fake = {}; window.__patch = null; return window.__replay(); })()`);

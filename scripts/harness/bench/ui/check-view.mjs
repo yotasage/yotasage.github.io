@@ -33,8 +33,9 @@ export async function openSettings(page) {
   await until('the settings panel', 3000, () => page.eval(`${SETTINGS} !== null`));
 }
 
+/** Settings is a view now (the redesign): it is left by going to the Instruments view. */
 export async function closeSettings(page) {
-  if (await page.eval(`${SETTINGS} !== null`)) await page.click(`${SETTINGS}.querySelector('[data-act="settings-close"]')`);
+  if (await page.eval(`${SETTINGS} !== null`)) await page.click(`document.querySelector('[role="tab"][data-tab="instruments"]')`);
   await sleep(150);
 }
 
@@ -66,17 +67,18 @@ export async function viewChecks(page, check, boot) {
   await sleep(1500);
   const b = await page.eval(`(() => { const p = ${PANELS}[0]; const f = p.querySelector('[data-act="flip"]'); const fr = ${front(0)}; const bk = ${back(0)}; return {
     face: p.dataset.face, label: f.textContent.trim(), expanded: f.getAttribute('aria-expanded'), text: p.innerText, h: p.getBoundingClientRect().height,
-    frontHidden: getComputedStyle(fr).visibility === 'hidden' && fr.inert === true, backShown: getComputedStyle(bk).display !== 'none' && bk.inert === false,
+    frontShown: getComputedStyle(fr).visibility !== 'hidden' && fr.inert !== true && fr.getBoundingClientRect().height > 0, backShown: getComputedStyle(bk).display !== 'none' && bk.inert === false,
     backButtons: bk.querySelectorAll('button').length, others: ${FACES}.slice(1).join(), age: bk.querySelector('[data-live="b:age"]').textContent, rows: bk.querySelector('[data-live="b:rows"]').textContent }; })()`);
   const frozen1 = await page.eval(live(0, 'value'));
   const other1 = await page.eval(live(1, 'value'));
   check('v2 "Details" turns one card to its back',
-    b.face === 'back' && b.label === 'Back to reading' && b.expanded === 'true' && /Missed/.test(b.text) && /Firmware/.test(b.text) && /Last poll/.test(b.text) && /Units on this instrument/.test(b.text)
+    b.face === 'back' && b.label === 'Details' && b.expanded === 'true' && /Missed/.test(b.text) && /Firmware/.test(b.text) && /Last poll/.test(b.text) && /Units on this instrument/.test(b.text)
       && b.backShown && b.backButtons >= 15 && b.others === 'front,front,front' && b.h >= d[0].h - 0.5 && b.age !== '' && b.rows !== '',
     `meter 1: ${b.face}, button "${b.label}" (aria-expanded ${b.expanded}), counters, latency, firmware and its own units in sight, ${b.backButtons} pins; the other three stay on the front; the card is ${Math.round(b.h)} px high (${Math.round(d[0].h)} before: never shorter)`);
-  check('v3 the hidden face is out of the tab order and is not written to',
-    b.frontHidden && frozen0 === frozen1 && other0 !== other1 && d[0].backGone,
-    `meter 1's front under its back: hidden and inert, its reading still "${frozen0.trim()}" after 1.5 s while meter 2's went from "${other0.trim()}" to "${other1.trim()}"; a hidden back is display: none`);
+  // The redesign: the back is an inspector beside the cards, so the front is not hidden, not inert and is written on.
+  check('v3 the front stays in sight and is written to beside its details',
+    b.frontShown && frozen0 !== frozen1 && other0 !== other1 && d[0].backGone,
+    `meter 1's front beside its inspector: ${b.frontShown ? 'shown, not inert' : 'hidden or inert'}, its reading went from "${frozen0.trim()}" to "${frozen1.trim()}" in 1.5 s (meter 2's from "${other0.trim()}" to "${other1.trim()}"); a closed inspector is display: none`);
 
   // The keyboard: Enter on the button turns it back.
   await page.eval(`${act(0, 'flip')}.focus()`);
@@ -94,16 +96,16 @@ export async function viewChecks(page, check, boot) {
   const after = await page.eval(`${FACES}.join()`);
   check('v4 the face is remembered per instrument, and the keyboard turns a card', keyed === 'front Details' && after === 'back,front,front,front',
     `Enter on the focused button: "${keyed}"; turned again and the page reloaded: ${after}`);
-  const all = `document.querySelector('[data-act="all-faces"]')`;
-  const all0 = await page.eval(`${all}.textContent.trim()`);
-  await page.click(all);
+  // The redesign: "Show details on all cards" is gone (one inspector at a time): a second card's Details closes the first.
+  const allGone = await page.eval(`document.querySelector('[data-act="all-faces"]') === null`);
+  await page.click(act(1, 'flip'));
   await sleep(300);
-  const allBack = await page.eval(`${FACES}.join() + ' / ' + ${all}.textContent.trim()`);
-  await page.click(all);
+  const second = await page.eval(`${FACES}.join()`);
+  await page.click(act(1, 'flip'));
   await sleep(300);
-  const allFront = await page.eval(`${FACES}.join() + ' / ' + ${all}.textContent.trim()`);
-  check('v5 details on all cards, and hidden on all', all0 === 'Show details on all cards' && allBack === 'back,back,back,back / Hide details on all cards' && allFront === 'front,front,front,front / Show details on all cards',
-    `"${all0}" → ${allBack} → ${allFront}`);
+  const allFront = await page.eval(`${FACES}.join()`);
+  check('v5 one card\'s details at a time: a second card\'s Details closes the first', allGone && second === 'front,back,front,front' && allFront === 'front,front,front,front',
+    `${after} → Details on meter 2: ${second} → again: ${allFront}; no "Show details on all cards"`);
 
   // ---- v6: a counter that signals trouble shows on the front -------------------------------------------------------
   const key2 = await page.eval(`${PANELS}[1].getAttribute('aria-label').replace(' ', ':')`);
@@ -118,11 +120,12 @@ export async function viewChecks(page, check, boot) {
   await until('the mark gone', 4000, () => page.eval(`getComputedStyle(${act(1, 'trouble')}).display === 'none'`)).catch(() => {});
   const gone = await page.eval(`getComputedStyle(${act(1, 'trouble')}).display`);
   check('v6 trouble is not hidden on the back',
-    tr[0] === '' && tr[2] === '' && tr[3] === '' && /^3 new warnings since you last acknowledged\. Show the details\.$/.test(tr[1]) && led.face === 'back' && led.missed === '3' && led.focus === 'Back to reading' && gone === 'none',
+    tr[0] === '' && tr[2] === '' && tr[3] === '' && /^3 new warnings since you last acknowledged\. Show the details\.$/.test(tr[1]) && led.face === 'back' && led.missed === '3' && led.focus === 'Details' && gone === 'none',
     `meter 2 made to miss 3 answers with 3 new warnings (the worker's messages changed on their way in): its front shows a mark "${tr[1]}", the others none; the mark leads to the back (${led.face}, Missed ${led.missed}, focus on "${led.focus}"); with the warnings back as the worker has them the mark is ${gone === 'none' ? 'gone' : 'still there'}`);
 
   // ---- v7, v8: pins ---------------------------------------------------------------------------------------------
   const box = `(() => { const o = ${PANELS}[0].getBoundingClientRect(); const r = ${PANELS}[0].querySelector('[data-live="value"]').getBoundingClientRect(); return [r.left - o.left, r.top - o.top, r.width, r.height].map((x) => x.toFixed(1)).join(); })()`;
+  await sleep(600); // the cards go back to one row once the inspector has closed
   const box0 = await page.eval(box);
   await page.click(act(0, 'flip'));
   await sleep(300);
@@ -192,7 +195,7 @@ export async function viewChecks(page, check, boot) {
   // ---- v9: units at the three levels ------------------------------------------------------------------------------
   const sel = (name) => `${SETTINGS}.querySelector('[data-set="units-${name}"] select')`;
   const own2 = `${back(2)}.querySelector('[data-own="units"] select')`;
-  const u = () => page.eval(`({ i1: ${live(2, 'i1')}, u1: ${live(2, 'u1')}, set: ${item(2, 'set1')}, m: ${live(0, 'value')}.trim() + ' ' + ${live(0, 'unit')}, range: ${PANELS}[0].querySelector('[data-kind="settings"] div:nth-child(2) dd').textContent })`);
+  const u = () => page.eval(`({ i1: ${live(2, 'i1')}, u1: ${live(2, 'u1')}, set: ${item(2, 'set1')}, m: ${live(0, 'value')}.trim() + ' ' + ${live(0, 'unit')}, range: (${PANELS}[0].querySelector('[data-kind="settings"] div:nth-child(2) dd') || ${PANELS}[0].querySelector('[data-testid="bench-screen"] p b')).textContent })`);
   const say = (x) => `${x.u1}, ${x.i1} (set ${x.set})`;
   const v0 = await page.eval(live(1, 'value'));
   const u0 = await u();
@@ -214,6 +217,7 @@ export async function viewChecks(page, check, boot) {
   await page.click(act(2, 'flip'));
   await sleep(1300);
   const u4 = await u();
+  await openSettings(page); // the card's Details button led back to the Instruments view
   await choose(page, sel('HMC8042'), '');
   await sleep(1100);
   const u5 = await u();
@@ -221,7 +225,7 @@ export async function viewChecks(page, check, boot) {
   await sleep(1100);
   const u6 = await u();
   const v1 = await page.eval(live(1, 'value'));
-  const note = await page.eval(`${SETTINGS}.innerText`);
+  const note = await page.eval(`${SETTINGS}.textContent`);
   const stored = await page.eval(`localStorage.getItem('bench.settings')`);
   const si = (x) => x.i1 === '10.7 mA' && x.u1 === '6.000 V' && x.set === '6 V · 500 mA';
   const base = (x) => x.i1 === '0.0107 A' && x.u1 === '6.000 V' && x.set === '6 V · 0.5 A';
@@ -232,6 +236,7 @@ export async function viewChecks(page, check, boot) {
       + `A meter on its 40 V range reads volts either way (${u0.m}), as the meter itself, and went on reading with the settings open; the panel says the log files stay in base units; stored under one key, version 1`);
 
   await differChecks(page, check, boot);
+  await closeSettings(page); // the view shown is kept over a reload: the older checks read the cards
 
   // ---- v10: storage that cannot be read ------------------------------------------------------------------------------
   const good = stored;
@@ -286,7 +291,7 @@ export async function differChecks(page, check, boot) {
   await page.click(act(1, 'flip'));
   await sleep(250);
   await choose(page, `${back(1)}.querySelector('[data-own="units"] select')`, 'base');
-  await choose(page, `${back(1)}.querySelector('[data-own="look"] select')`, 'screen');
+  await choose(page, `${back(1)}.querySelector('[data-own="look"] select')`, 'standard');
   await page.click(act(1, 'flip'));
   await page.click(act(2, 'flip'));
   await sleep(250);
@@ -294,6 +299,7 @@ export async function differChecks(page, check, boot) {
   await sleep(250);
   await page.click(act(2, 'flip'));
   await sleep(300);
+  await openSettings(page);
   const d1 = await read();
   const set = [await card(1), await card(2)];
   // An instrument that is not here, known from the settings alone; then a reload.
@@ -316,10 +322,10 @@ export async function differChecks(page, check, boot) {
   const here = d2.lines.filter((l) => l.key !== 'HMC8012:AWAY01');
   check('o1 the settings list every instrument\'s own settings, also after a reload and for one that is away',
     d0.count === 0 && d0.none && !d0.reset && d0.lines.length === 0 && d1.count === 3 && own === `${keys[1]} units,${keys[1]} look,${keys[2]} pins` && !d1.none && d1.reset
-      && line(d1, keys[1], 'units').text === `${m2} Units: base units As the tool` && line(d1, keys[1], 'look').text === `${m2} Look: Screen As the tool`
+      && line(d1, keys[1], 'units').text === `${m2} Units: base units As the tool` && line(d1, keys[1], 'look').text === `${m2} Look: Standard As the tool`
       && line(d1, keys[2], 'pins').text === `${s1} Pins: Rows, Readings a second, Last poll As HMC8042` && line(d1, keys[2], 'pins').label === `As HMC8042: Pins on ${s1}`
       && d1.lines.every((l) => !l.away) && d2.count === 4 && gone.away === true && gone.text === 'HMC8012 AWAY01 (not connected) Units: base units As the tool'
-      && here.map((l) => `${l.key} ${l.name}`).join() === own && here.every((l) => !l.away) && set[0] !== before[0] && /^base screen /.test(set[0]) && / rows,rate,latency$/.test(set[1])
+      && here.map((l) => `${l.key} ${l.name}`).join() === own && here.every((l) => !l.away) && set[0] !== before[0] && /^base standard /.test(set[0]) && / rows,rate,latency$/.test(set[1])
       && narrow.wide <= 0 && narrow.over <= 0 && narrow.lines.length === 4 && narrow.lines.every((l) => l.h >= 40),
     `none at first ("${d0.none ? 'a line says so' : 'no line'}", no Reset all); after meter 2's units and look and supply 1's pin on their cards' backs: ${d1.lines.map((l) => `"${l.text}"`).join(', ')}; the cards: ${set.join(' / ')}; `
       + `with one more instrument in the stored settings and a reload: ${d2.count} lines, among them "${gone.text}", the connected ones without that note; at 390 px no sideways scroll (${narrow.wide} px), buttons ${narrow.lines.map((l) => l.h).join(', ')} px high`);
@@ -338,7 +344,7 @@ export async function differChecks(page, check, boot) {
   const cleared2 = await card(1);
   check('o2 "As …" on a line clears that one setting and the card follows at once',
     d3.count === 3 && d3.lines.every((l) => l.key !== keys[2]) && cleared === before[1] && !levels3.includes(`i:${keys[2]}`) && /^differ-clear:/.test(d3.focus)
-      && d4.count === 2 && d4.lines.map((l) => l.name).join() === 'units,units' && /^base standard /.test(cleared2) && /^differ-clear:/.test(d4.focus),
+      && d4.count === 2 && d4.lines.map((l) => l.name).join() === 'units,units' && /^base screen /.test(cleared2) && /^differ-clear:/.test(d4.focus),
     `"As HMC8042" on supply 1's pins: ${d3.count} lines left, its card ${cleared} (as before: ${before[1]}), its level gone from the stored settings (${levels3}), the focus on a line that is left (${d3.focus}); `
       + `Enter there (meter 2's look): ${d4.count} lines (${d4.lines.map((l) => `${l.key} ${l.name}`).join(', ')}), its card ${cleared2}`);
 
@@ -380,14 +386,18 @@ export async function stopSettingChecks(page, check) {
   // One instrument's own Stop asks too, in its own words.
   await page.click(act(3, 'stop'));
   await sleep(300);
-  const one = await page.eval(`(${PANELS}[3].querySelector('[role="group"]') || { innerText: '' }).innerText.replace(/\\n/g, ' / ')`);
+  // The redesign: Settings is a view, so the card's Stop is pressed in the Instruments view and the setting read back there.
+  const one = await page.eval(`(${front(3)}.querySelector('[role="group"]') || { innerText: '' }).innerText.replace(/\\n/g, ' / ')`);
   await page.key('Escape', 'Escape', 27);
   await sleep(300);
+  await openSettings(page);
   await page.click(box);
   await sleep(300);
   await page.click(act(3, 'stop'));
   await until('supply 2 stopped', 3000, () => page.eval(`${PANELS}[3].dataset.logging === undefined`)).catch(() => {});
-  const off = await page.eval(`({ asked: ${PANELS}[3].querySelector('[role="group"]') !== null, logging: ${PANELS}.map((p) => (p.dataset.logging !== undefined ? 1 : 0)).join(''), disabled: ${minutes}.disabled })`);
+  const off = await page.eval(`({ asked: ${front(3)}.querySelector('[role="group"]') !== null, logging: ${PANELS}.map((p) => (p.dataset.logging !== undefined ? 1 : 0)).join('') })`);
+  await openSettings(page);
+  off.disabled = await page.eval(`${minutes}.disabled`);
   await page.click(box);
   await fill(page, minutes, '30');
   const s1 = await page.eval(`JSON.parse(localStorage.getItem('bench.settings'))`);

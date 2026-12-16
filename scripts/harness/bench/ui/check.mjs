@@ -153,8 +153,8 @@ async function main() {
   check('b1 meter rate', rate[0] >= 4 && rate[0] <= 6 && rate[1] >= 4 && rate[1] <= 6,
     `meters ${rate[0].toFixed(2)} and ${rate[1].toFixed(2)} rows/s over ${secs.toFixed(1)} s (panels say ${panels[0].live.rate} and ${panels[1].live.rate}); expected 4 to 6`);
   check('b2 supply rate', rate[2] >= 0.9 && rate[2] <= 2, `supply 1 ${rate[2].toFixed(2)} rows/s (panel says ${panels[2].live.rate}); expected 0.9 to 2`);
-  check('b3 supply with master off', count(panels[3].live.rows) === 0 && /No live output yet/.test(panels[3].text) && panels[3].live.u1 === 'off',
-    `supply 2: ${panels[3].live.rows} rows, "No live output yet" ${/No live output yet/.test(panels[3].text) ? 'shown' : 'missing'}, channel 1 shows "${panels[3].live.u1}"`);
+  check('b3 supply with master off', count(panels[3].live.rows) === 0 && /No output on: nothing to write/.test(panels[3].text) && panels[3].live.u1 === 'off',
+    `supply 2: ${panels[3].live.rows} rows, "No output on: nothing to write" ${/No output on: nothing to write/.test(panels[3].text) ? 'shown' : 'missing'}, channel 1 shows "${panels[3].live.u1}"`);
   const plain = /^-?\d+(\.\d{1,4})? m?[VA]$/;
   const sv = [panels[2].live.u1, panels[2].live.i1, panels[2].live.u2, panels[2].live.i2].filter((x) => x !== '' && x !== 'off');
   const sets = await page.eval(`[1, 2].map((n) => ${PANELS}[2].querySelector('[data-item="set' + n + '"] dd').textContent)`);
@@ -164,7 +164,7 @@ async function main() {
     `${files.length} files (three with data and the events file; the supply without a live output has none), states ${[...new Set(files.map((f) => f.state))].join('/')}, Download and Delete off while written`);
 
   // ---- d. a note ------------------------------------------------------------------------------------------------
-  await page.click(`${SESSION}.querySelector('#bench-session-more input[maxlength="500"]')`);
+  await page.click(`${SESSION}.querySelector('input[maxlength="500"]')`);
   await page.type(NOTE);
   await page.click(button(SESSION, 'Add note'));
   await until('"Note written."', 3000, () => page.eval(`${SESSION}.innerText.includes('Note written.')`));
@@ -211,7 +211,7 @@ async function main() {
     `while logging every panel says "${panels[0].rateLabel}": ${panels.map((p) => p.live.rate).join(', ')} (the supply with its master off writes none and shows 0.0)`);
   const ranS = (Date.now() - tStart) / 1000;
   check('m3 the run\'s time', Math.abs(elapsedS - ranS) <= 2.5 && (await page.eval(`document.querySelector('[data-testid="bench-joins"]') !== null`)),
-    `"Logging for ${elapsed}" ${ranS.toFixed(1)} s after Start all (from the worker's start time of the run), and the line that says instruments which connect now join it`);
+    `"Logging ${elapsed}" ${ranS.toFixed(1)} s after Start all (from the worker's start time of the run), and the line that says instruments which connect now join it`);
   await sleep(300);
 
   // ---- u. step U1: the reading stands still; a long run asks before it is stopped ------------------------------------
@@ -221,10 +221,10 @@ async function main() {
   await page.eval(`window.__now = Date.now; Date.now = () => window.__now() + 11 * 60000; 1`);
   await page.click(`${SESSION}.querySelector('[data-act="stop-all"]')`);
   await sleep(300);
-  const guardAsk = await page.eval(`({ q: (${SESSION}.querySelector('[role="group"]') || { innerText: '' }).innerText.replace(/\\n/g, ' / '), focus: document.activeElement.textContent })`);
+  const guardAsk = await page.eval(`({ q: (${SESSION}.querySelector('[role="group"][aria-labelledby]') || { innerText: '' }).innerText.replace(/\\n/g, ' / '), focus: document.activeElement.textContent })`);
   await page.key('Escape', 'Escape', 27);
   await sleep(300);
-  const guardKept = await page.eval(`({ q: ${SESSION}.querySelector('[role="group"]') !== null, focus: document.activeElement.textContent, logging: ${PANELS}.filter((p) => p.dataset.logging !== undefined).length })`);
+  const guardKept = await page.eval(`({ q: ${SESSION}.querySelector('[role="group"][aria-labelledby]') !== null, focus: document.activeElement.textContent, logging: ${PANELS}.filter((p) => p.dataset.logging !== undefined).length })`);
   await stopSettingChecks(page, check);
   check('u3 a long run asks before Stop all', /^Logging has run for 0:1\d:\d\d\. Stop logging on every instrument\? The files so far are kept\. \/ Stop logging \/ Keep logging$/.test(guardAsk.q) && guardAsk.focus === 'Keep logging' && !guardKept.q && guardKept.focus === 'Stop all' && guardKept.logging === 4,
     `with the page's clock 11 minutes on, Stop all asks "${guardAsk.q}" with "${guardAsk.focus}" focused; after Escape ${guardKept.logging} instruments still log and the focus is on "${guardKept.focus}" (the setting's 10 minutes; u4 and u5 change it)`);
@@ -233,7 +233,7 @@ async function main() {
   await page.click(button(SESSION, 'Stop all'));
   const tStop = Date.now();
   await sleep(50);
-  const noAsk = await page.eval(`${SESSION}.querySelector('[role="group"]') === null`);
+  const noAsk = await page.eval(`${SESSION}.querySelector('[role="group"][aria-labelledby]') === null`);
   await page.eval(`Date.now = window.__now; 1`);
   check('u5 under the setting\'s minutes Stop all stops at once', noAsk, `with the setting at 30 minutes and the page's clock 11 minutes on, Stop all ${noAsk ? 'asks nothing' : 'asks'} (c1 sees the files finished)`);
   await until('every file finished', 3000, async () => (await page.eval(READ_FILES)).every((f) => f.state === 'ready'), 50).catch(() => {});

@@ -59,3 +59,6 @@ export const numberOf = (name) => {
 
 /** The site's theme switch: its three buttons are light, dark and high contrast. */
 export const THEME_GROUP = `[...document.querySelectorAll('[role="group"]')].find((g) => g.querySelectorAll('button').length === 3 && [...g.querySelectorAll('button')].every((b) => b.hasAttribute('aria-label') && b.hasAttribute('aria-pressed')))`;
+
+/** The redesign: a view's tab (instruments, files, clocks, diagnostics, settings); `Page.click` on it shows the view. */
+export const TAB = (id) => `document.querySelector('[role="tab"][data-tab="${id}"]')`;

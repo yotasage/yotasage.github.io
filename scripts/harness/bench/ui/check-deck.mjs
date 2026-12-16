@@ -69,14 +69,14 @@ const CONTRAST = `(() => {
     scan(f.querySelector('header'), out.bar, null);
   }
   const deck = document.querySelector('[data-testid="bench-deck"]');
-  scan(deck.firstElementChild, out.bar, null);
+  scan(document.querySelector('[data-testid="bench-connect"]'), out.bar, null);
   scan(document.querySelector('[data-testid="bench-alloff-msg"]'), out.said, null);
   for (const t of deck.querySelectorAll('[role="tab"]')) scan(t, out.bar, null);
   return { ...out, page: lum(bgOf(document.body)), display: Math.max(...[...document.querySelectorAll('[data-deck] ol')].map((o) => lum(bgOf(o)))) };
 })()`;
 
 export const TARGETS = `(() => { const small = []; let n = 0;
-  for (const b of document.querySelectorAll('[data-testid="bench-deck"] button:not(:disabled)')) { const r = b.getBoundingClientRect(); if (r.width === 0) continue; n++;
+  for (const b of document.querySelectorAll('[data-testid="bench-deck"] button:not(:disabled), [data-testid="bench-connect"] [data-act="density"], [data-testid="bench-connect"] [data-act="density-auto"], [data-testid="bench-connect"] [data-act="deck-legend"], [data-testid="bench-connect"] [data-act="all-off"]')) { const r = b.getBoundingClientRect(); if (r.width === 0) continue; n++;
     if (Math.min(r.width, r.height) < 43.5 && !b.matches('[data-pin], [data-act="msg-clear"], [data-act="msg-more"], [data-act="skip-fronts"]') && b.closest('[data-testid="bench-alloff-msg"]') === null) small.push((b.dataset.key || b.dataset.act || b.textContent.trim().slice(0, 14)) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); }
   return { n, small }; })()`;
 
@@ -251,7 +251,7 @@ export async function deckChecks(page, { check, boot, shots, downloads }) {
     if (d === 'single') await shot('deck-phone');
     await page.size(1280, 900);
     await sleep(400);
-    dens[d] = { n: f.length, cols: new Set(f.map((x) => x.x)).size, w: f[0].w, o1, o2, targets, narrow, tabs: await page.eval(`${TABS}.length`), details: await page.eval(`document.querySelectorAll('[data-testid="bench-deck-details"]').length + (document.querySelector('[data-act="deck-details"][aria-expanded="false"]') !== null ? 10 : 0)`),
+    dens[d] = { n: f.length, cols: new Set(f.map((x) => x.x)).size, w: f[0].w, o1, o2, targets, narrow, tabs: await page.eval(`${TABS}.length`), details: await page.eval(`document.querySelectorAll('[data-testid="bench-deck-details"]').length * 100 + document.querySelectorAll('[data-testid="bench-front"] [data-act="front-details"]').length`),
       cpu: (100 * (m1.ScriptDuration - m0.ScriptDuration + m1.LayoutDuration - m0.LayoutDuration + m1.RecalcStyleDuration - m0.RecalcStyleDuration)) / s, layouts: (m1.LayoutCount - m0.LayoutCount) / s, styles: (m1.RecalcStyleCount - m0.RecalcStyleCount) / s };
   }
   const D = ['two', 'one', 'single'];
@@ -263,8 +263,8 @@ export async function deckChecks(page, { check, boot, shots, downloads }) {
   await page.size(1280, 900);
   await sleep(400);
   check('d6 two per row, one per row, one at a time; the window\'s width chooses until the visitor does', dens.two.n === 4 && dens.two.cols === 2 && dens.two.tabs === 0 && dens.one.n === 4 && dens.one.cols === 1 && dens.one.w > dens.two.w * 1.5
-    && dens.single.n === 1 && dens.single.tabs === 4 && dens.single.details === 10 && dens.two.details === 0 && dens.single.w > dens.one.w && autoBtn && fit[1600] === 'two' && fit[1280] === 'one' && fit[1000] === 'one' && fit[390] === 'single',
-    `two per row: ${dens.two.n} fronts in ${dens.two.cols} columns, ${dens.two.w} px each; one per row: ${dens.one.n} fronts in ${dens.one.cols} column, ${dens.one.w} px; one at a time: ${dens.single.n} front (${dens.single.w} px), ${dens.single.tabs} tabs and the details closed under it (the largest front of the three); "Fit the window" then gives ${Object.entries(fit).map(([w, d]) => `${w} px: ${d}`).join(', ')}`);
+    && dens.single.n === 1 && dens.single.tabs === 4 && dens.single.details === 1 && dens.two.details === 4 && dens.one.details === 4 && dens.single.w > dens.one.w && autoBtn && fit[1600] === 'two' && fit[1280] === 'one' && fit[1000] === 'one' && fit[390] === 'single',
+    `two per row: ${dens.two.n} fronts in ${dens.two.cols} columns, ${dens.two.w} px each; one per row: ${dens.one.n} fronts in ${dens.one.cols} column, ${dens.one.w} px; one at a time: ${dens.single.n} front (${dens.single.w} px), ${dens.single.tabs} tabs (the largest front of the three); a Details button on every front and no details open (${dens.two.details}, ${dens.one.details}, ${dens.single.details}); "Fit the window" then gives ${Object.entries(fit).map(([w, d]) => `${w} px: ${d}`).join(', ')}`);
   check('d9 no sideways scroll in any density', D.every((d) => dens[d].o1.scroll <= dens[d].o1.inner && dens[d].o2.scroll <= dens[d].o2.inner && dens[d].narrow.every((x) => x <= 0)),
     D.map((d) => `${d}: 1280 px scrollWidth ${dens[d].o1.scroll}, 390 px scrollWidth ${dens[d].o2.scroll}, fronts wider than their box ${dens[d].narrow.filter((x) => x > 0).length}`).join('; '));
   check('d11 at 390 px a front flows and every key is a touch target', D.every((d) => dens[d].targets.small.length === 0 && dens[d].targets.n >= 30),
@@ -276,7 +276,7 @@ export async function deckChecks(page, { check, boot, shots, downloads }) {
   await setDensity('single');
   const tabs = () => page.eval(`${TABS}.map((t) => ({ label: t.getAttribute('aria-label'), sel: t.getAttribute('aria-selected'), tab: t.tabIndex, text: t.innerText.replace(/\\s+/g, ' ').trim(), value: t.querySelector('[data-live^="tab:"]').textContent, focus: document.activeElement === t, mark: t.querySelector('i[data-state]').dataset.state, id: t.dataset.tab }))`);
   await page.click(`${TABS}[0]`);
-  await page.click(`document.querySelector('[data-act="deck-details"]')`);
+  await page.click(`${FRONTS}[0].querySelector('[data-act="front-details"]')`);
   await sleep(300);
   const t0 = await tabs();
   const shown0 = (await fronts()).map((f) => f.name).join();
@@ -302,6 +302,7 @@ export async function deckChecks(page, { check, boot, shots, downloads }) {
     return { label: d.getAttribute('aria-label'), rows: d.querySelector('[data-live="b:fileRows"]').textContent, file: name, list: (files.find((f) => f.name === name) || { meta: '' }).meta, items: d.querySelectorAll('[data-item]').length }; })()`);
   const r1 = await rowsNow();
   const secs = (Date.now() - at0) / 1000;
+  await page.click(`${FRONTS}[0].querySelector('[data-act="front-details"]')`); // closed again: the checks that follow had no details in sight
   const meterFiles = Object.keys(r0).filter((n) => /HMC8012/.test(n) && r1[n] > r0[n]);
   const rates = meterFiles.map((n) => (r1[n] - r0[n]) / secs);
   const frontsNow = await page.eval(`${FRONTS}.length`);
@@ -309,7 +310,7 @@ export async function deckChecks(page, { check, boot, shots, downloads }) {
     && t1[1].sel === 'true' && t1[1].focus && shown0 !== shown1 && t2[2].sel === 'true' && /HMC8042/.test(shown2) && t3[3].sel === 'true' && t4[0].sel === 'true' && t4[0].focus && frontsNow === 1
     && t4[1].value !== t1[1].value && /\d\.\d{6} V$/.test(t4[1].value) && t4[2].value === '6.000 V · off' && t4[3].value === 'off · off' && t4[0].mark === 'on' && t4[3].mark === 'hold'
     && meterFiles.length === 2 && rates.every((r) => r >= 4 && r <= 6) && rowsOf(`${detail.rows} rows`) > 0 && Math.abs(rowsOf(`${detail.rows} rows`) - rowsOf(detail.list)) <= 1 && detail.items >= 15,
-    `tabs: ${t0.map((t) => `"${t.label}"`).join(', ')}; Arrow right shows ${shown1} then ${shown2}, End the last, Home the first (focus follows); one front in the page; meter 2's tab read ${t1[1].value} and 2.6 s later ${t4[1].value} while meter 1 was shown, supply 1's "${t4[2].value}", supply 2's "${t4[3].value}" (marks ${t4.map((t) => t.mark).join(', ')}); over ${secs.toFixed(1)} s both meters' files gained ${rates.map((r) => r.toFixed(2)).join(' and ')} rows a second; the details, opened under the front (${detail.items} items) say ${detail.rows} rows in ${detail.file}, the files list "${detail.list}"`);
+    `tabs: ${t0.map((t) => `"${t.label}"`).join(', ')}; Arrow right shows ${shown1} then ${shown2}, End the last, Home the first (focus follows); one front in the page; meter 2's tab read ${t1[1].value} and 2.6 s later ${t4[1].value} while meter 1 was shown, supply 1's "${t4[2].value}", supply 2's "${t4[3].value}" (marks ${t4.map((t) => t.mark).join(', ')}); over ${secs.toFixed(1)} s both meters' files gained ${rates.map((r) => r.toFixed(2)).join(' and ')} rows a second; the details, opened beside the front (${detail.items} items) say ${detail.rows} rows in ${detail.file}, the files list "${detail.list}"`);
 
   // ---- d10: contrast in both themes ---------------------------------------------------------------------------------
   await setDensity('two');

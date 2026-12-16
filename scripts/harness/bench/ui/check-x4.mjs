@@ -129,26 +129,34 @@ export async function x4Checks(page, { check, shots }) {
   await fake({ lost: m2 });
   const lost = await page.eval(`(() => { const f = ${FR}[1]; return { state: ${text(`${FR}[1].querySelector('[role="status"]')`)}, link: f.querySelector('[data-testid="bench-screen"]').dataset.link + ':' + f.querySelector('[data-ann="link"]').textContent, all: f.innerText, plate: [...f.querySelectorAll('[data-deck] p[data-reason]')].map((e) => e.innerText.trim()).join(), details: !!f.querySelector('[data-act="front-details"]') }; })()`);
   await page.click(`${FR}[1].querySelector('[data-act="front-details"]')`);
-  await until('one at a time with details', 4000, () => page.eval(`${DECKQ}.dataset.density === 'single' && document.querySelector('[data-testid="bench-deck-details"]') !== null`));
+  await until('the details beside the fronts', 4000, () => page.eval(`document.querySelector('[data-testid="bench-deck-details"]') !== null`));
   await sleep(300);
-  const det = await page.eval(`(() => { const d = document.querySelector('[data-testid="bench-deck-details"]'); return { label: d.getAttribute('aria-label'), raw: d.querySelector('[data-item="raw"] dd').textContent, focus: d.contains(document.activeElement), shown: ${FR}.map((f) => f.getAttribute('aria-label')).join(), auto: document.querySelector('[data-act="density-auto"]') !== null, warn: !!d.querySelector('[data-testid="bench-warnings"]') }; })()`);
+  const det = await page.eval(`(() => { const d = document.querySelector('[data-testid="bench-deck-details"]'); return { label: d.getAttribute('aria-label'), raw: d.querySelector('[data-item="raw"] dd').textContent, focus: d.contains(document.activeElement), shown: ${FR}.length, density: ${DECKQ}.dataset.density, warn: !!d.querySelector('[data-testid="bench-warnings"]') }; })()`);
   await fake({ lost: null });
+  // Pressed again for the instrument shown, it closes them (the redesign: a toggle, at any density).
+  await page.click(`${FR}[1].querySelector('[data-act="front-details"]')`);
+  await sleep(300);
+  det.closed = await page.eval(`document.querySelector('[data-testid="bench-deck-details"]') === null`);
   const count = (s, re) => (s.match(re) || []).length;
   check('x8 a lost link says its state once with the reason in the site\'s words; the browser\'s text only in the details', count(lost.all, /Lost/g) === 1 && lost.state === 'Lost: waiting for it to come back' && lost.plate === '! Its USB port went away: a cable, the hub or its power.' && count(lost.all, /USB port went away/g) === 1 && !/unknown system error/.test(lost.all)
     && lost.link === 'none:No link' && det.raw === 'An unknown system error has occurred.',
     `meter 2 made lost (unplugged, with Chrome's text): its state "${lost.state}", across its display "${lost.plate}" ("Lost" ${count(lost.all, /Lost/g)} time(s) on the front, the browser's text ${/unknown system error/.test(lost.all) ? 'shown' : 'not shown'}), its display "${lost.link}"; its details: "Last text from the link" "${det.raw}"`);
-  check('x6 every front leads to its details: two per row shows it one at a time with them open', lost.details && /HMC8012 SIM0002/.test(det.label) && det.shown === 'HMC8012 SIM0002' && det.focus && det.auto && det.warn,
-    `meter 2's "Details" (in every front's line, two per row): the bench now shows ${det.shown} one at a time, its details open ("${det.label}") with the focus in them and their warnings block, and "Fit the window" offered to go back`);
+  check('x6 every front leads to its details: they open beside the fronts, and its Details again closes them', lost.details && /HMC8012 SIM0002/.test(det.label) && det.shown === 4 && det.density === 'two' && det.focus && det.warn && det.closed,
+    `meter 2's "Details" (in every front's line, two per row): the bench still shows ${det.shown} fronts (${det.density}), its details open beside them ("${det.label}") with the focus in them and their warnings block; pressed again they close (${det.closed})`);
 
   // ---- x5 (Bench view, W5): new warnings marked on the front and its tab; acknowledged in the details ----------------
   await setDensity('two');
   await fake({ diag: { [m2]: { seqs: [SEQ + 1, SEQ + 2, SEQ + 3], counts: { missed: 2, fault: 1, hold: 1 } } } });
   const marks = await page.eval(`${FR}.map((f) => { const m = f.querySelector('header [data-act="trouble"]'); return m === null ? '' : m.textContent.replace(/\\s+/g, ' ').trim(); })`);
   await page.click(`${FR}[1].querySelector('header [data-act="trouble"]')`);
-  await until('the details of meter 2', 4000, () => page.eval(`${DECKQ}.dataset.density === 'single' && document.querySelector('[data-testid="bench-deck-details"] [data-testid="bench-warnings"]') !== null`));
+  await until('the details of meter 2', 4000, () => page.eval(`document.querySelector('[data-testid="bench-deck-details"] [data-testid="bench-warnings"]') !== null`));
+  const markFocus = await page.eval(`document.querySelector('[data-testid="bench-deck-details"]').contains(document.activeElement)`);
+  // The redesign: the mark opens the details beside the fronts; one at a time (its tabs carry the marks) is chosen here.
+  await setDensity('single');
+  await page.click(`${TABS}[1]`);
   await sleep(600);
   const W = `document.querySelector('[data-testid="bench-deck-details"] [data-testid="bench-warnings"]')`;
-  const w0 = await page.eval(`({ text: ${text(W)}, tab: ${TABS}.map((t) => t.querySelector('[data-live^="tabn:"]').textContent).join('|'), focus: document.querySelector('[data-testid="bench-deck-details"]').contains(document.activeElement) })`);
+  const w0 = await page.eval(`({ text: ${text(W)}, tab: ${TABS}.map((t) => t.querySelector('[data-live^="tabn:"]').textContent).join('|'), focus: ${markFocus} })`);
   await page.click(`${W}.querySelector('[data-act="ack"]')`);
   await until('acknowledged', 4000, () => page.eval(`${FR}[0].querySelector('header [data-act="trouble"]') === null && ${W}.dataset.unseen === '0'`)).catch(() => {});
   await sleep(300);
@@ -174,15 +182,15 @@ export async function x4Checks(page, { check, shots }) {
   await page.click(`${CW}.querySelector('[data-act="ack"]')`);
   await until('the card acknowledged', 4000, () => page.eval(`${CW}.dataset.unseen === '0'`)).catch(() => {});
   await sleep(300);
-  const cw1 = await page.eval(`({ text: ${text(CW)}, focus: document.activeElement.textContent.trim(), acks: window.__acks.length })`);
+  const cw1 = await page.eval(`({ text: ${text(CW)}, focus: ${P(1)}.querySelector('[data-face="back"]').contains(document.activeElement) ? 'in the details' : document.activeElement.textContent.trim().slice(0, 40), acks: window.__acks.length })`);
   await page.click(`${P(1)}.querySelector('[data-act="flip"]')`);
   await sleep(400);
   const cMark = await page.eval(`getComputedStyle(${P(1)}.querySelector('[data-act="trouble"]')).display`);
-  const held = await page.eval(`({ state: ${text(`${P(0)}.querySelector('[role="status"]')`)}, tag: (${P(0)}.querySelector('[data-testid="bench-held"]') || { textContent: '' }).textContent, value: ${P(0)}.querySelector('[data-live="value"]').textContent, pill: ${P(0)}.querySelector('header [data-state]').textContent.trim() })`);
-  const focusInf = await page.eval(`(() => { const m = ${P(2)}.querySelector('[data-ch="1"], [class*="channel"]'); return { approx: /≈/.test(${P(2)}.innerText), mode: m === null ? '' : (m.querySelector('b[class*="mode"]') || { textContent: '' }).textContent }; })()`);
+  const held = await page.eval(`({ state: ${text(`${P(0)}.querySelector('[role="status"]')`)}, tag: (${P(0)}.querySelector('[data-testid="bench-held"], [data-held-tag]') || { textContent: '' }).textContent, value: ${P(0)}.querySelector('[data-live="value"]').textContent, pill: ${P(0)}.querySelector('header [data-state]').textContent.trim() })`);
+  const focusInf = await page.eval(`(() => { const m = ${P(2)}.querySelector('[data-ch="1"], [class*="channel"]'); return { approx: /≈/.test(${P(2)}.innerText), mode: m === null ? '' : (m.querySelector('b[class*="mode"], [data-mode]') || { textContent: '' }).textContent }; })()`);
   check('x9 a card\'s mark shows its new warnings, the back acknowledges them; HOLD on a card; no mode where the register reports none', c0[0] === '' && c0[2] === '' && /^1 new warning since you last acknowledged/.test(c0[1]) && cw0.face === 'back' && /1 new since you last acknowledged · 4 in all since it connected/.test(cw0.text) && /Missed answers 3/.test(cw0.text)
-    && /Nothing new since you last acknowledged/.test(cw1.text) && cw1.focus === 'Back to reading' && cw1.acks === 2 && cMark === 'none'
-    && /^Held on the instrument/.test(held.state) && held.tag === 'Held' && /\d/.test(held.value) && held.pill === 'Logging paused'
+    && /Nothing new since you last acknowledged/.test(cw1.text) && cw1.focus === 'in the details' && cw1.acks === 2 && cMark === 'none'
+    && /^Held on the instrument/.test(held.state) && /^(Held|Hold)$/.test(held.tag) && /\d/.test(held.value) && held.pill === 'Logging paused'
     && !focusInf.approx && focusInf.mode === '',
     `cards' marks ${c0.map((m) => `"${m.slice(0, 30)}"`).join(', ')}; meter 2's leads to its back: "${cw0.text.slice(0, 110)}"; Acknowledge: "${cw1.text.slice(0, 60)}", focus on "${cw1.focus}", the mark ${cMark === 'none' ? 'gone' : 'still there'} on its front; meter 1 held: "${held.state.slice(0, 60)}", tag "${held.tag}", reading "${held.value.trim()}", pill "${held.pill}"; supply 1's channel 1 mode "${focusInf.mode}", a ≈ on its card: ${focusInf.approx}`);
 
@@ -232,10 +240,11 @@ export async function x4Checks(page, { check, shots }) {
   const wOk = ['cards', 'two', 'single'].every((k) => widths[k].scroll <= widths[k].inner) && widths.twoSmall === 0 && widths.singleSmall === 0;
   const cOk = ['dark', 'light'].every((t) => con[t].cards.min >= 4.5 && con[t].deck.min >= 4.5 && con[t].cards.n >= 10 && con[t].deck.n >= 10);
   check('x10 Norwegian words, no sideways scroll at 390 px and contrast with the marks, HOLD and the warnings shown', /^Holdt på instrumentet/.test(nb.held) && /^1 ny advarsel siden du sist kvitterte/.test(nb.mark) && wOk && cOk,
-    `Bokmål: "${nb.held.slice(0, 50)}", the mark "${nb.mark.slice(0, 50)}"; at 390 px scrollWidth cards ${widths.cards.scroll}, two per row ${widths.two.scroll}, one at a time ${widths.single.scroll} (window ${widths.cards.inner}), marks and Details buttons under 44 px: ${widths.twoSmall + widths.singleSmall}; contrast ${['dark', 'light'].map((t) => `${t}: cards ${con[t].cards.min.toFixed(1)} of ${con[t].cards.n} texts ("${con[t].cards.worst}"), fronts ${con[t].deck.min.toFixed(1)} of ${con[t].deck.n} ("${con[t].deck.worst}")`).join('; ')} (4.5 wanted)`);
+    `Bokmål: "${nb.held.slice(0, 50)}", the mark "${nb.mark.slice(0, 50)}"; at 390 px scrollWidth cards ${widths.cards.scroll}, two per row ${widths.two.scroll}, one at a time ${widths.single.scroll} (window ${widths.cards.inner}), marks and Details buttons under 44 px: ${widths.twoSmall + widths.singleSmall}; contrast ${['dark', 'light'].map((t) => `${t}: cards ${con[t].cards.min.toFixed(2)} of ${con[t].cards.n} texts ("${con[t].cards.worst}"), fronts ${con[t].deck.min.toFixed(2)} of ${con[t].deck.n} ("${con[t].deck.worst}")`).join('; ')} (4.5 wanted)`);
 
   // Back as d8 expects it: nothing faked, the Bench view two per row, the light theme.
   await page.eval(`(() => { window.__x4 = { held: null, ownLog: null, inferred: null, lost: null, diag: {} }; return window.__replay(); })()`);
   await setDensity('two');
+  if (await page.eval(`document.querySelector('[data-testid="bench-deck-details"]') !== null`)) await page.click(`document.querySelector('[data-testid="bench-deck-details"] [data-act="inspector-close"]')`);
   await sleep(400);
 }

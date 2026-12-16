@@ -54,7 +54,7 @@ const READ_MF = (root) => `(() => {
 const ACTS = (n) => `(() => {
   const c = ${CARD(n)};
   const b = (re) => { const x = [...c.querySelectorAll('button')].find((e) => re.test(e.textContent.trim())); return x ? (x.disabled ? 'off' : 'on') + (x.title ? ' "' + x.title + '"' : '') : 'none'; };
-  return { start: b(/^Start logging$/), give: b(/^Pause reading$/), disconnect: b(/^Disconnect$/), head: [...c.querySelectorAll(':scope > [data-testid="bench-busy"]')].map((x) => x.dataset.what) };
+  return { start: b(/^Start logging$/), give: b(/^Pause reading$/), disconnect: b(/^Disconnect$/), head: [...c.querySelectorAll(':scope > [data-face="front"] > [data-testid="bench-busy"]')].map((x) => x.dataset.what) };
 })()`;
 const FRONT_ACTS = `(() => {
   const f = document.querySelector('[data-testid="bench-front"]');
@@ -92,6 +92,7 @@ export async function m6bChecks(page, { check, boot, shots, downloads }) {
   await boot(page);
   if (await page.eval(`document.documentElement.lang === 'nb'`)) await page.click(LANGUAGE);
   const flip = async (n) => {
+    if (await page.eval(`${CARD(n)}.dataset.face === 'back'`)) return; // open already (the bench view's details are the same inspector)
     await page.click(IN(n, '[data-act="flip"]'));
     await until(`card ${n}'s back`, 3000, () => page.eval(`${CARD(n)}.dataset.face === 'back'`));
   };
@@ -253,7 +254,7 @@ export async function m6bChecks(page, { check, boot, shots, downloads }) {
   await until('the fronts', 5000, () => page.eval(`document.querySelectorAll('[data-testid="bench-front"]').length === 4`));
   await page.click(`document.querySelector('[data-act="density"][data-density="single"]')`);
   await sleep(300);
-  if (await page.eval(`document.querySelector('[data-act="deck-details"]') !== null && document.querySelector('[data-act="deck-details"]').getAttribute('aria-expanded') !== 'true'`)) await page.click(`document.querySelector('[data-act="deck-details"]')`);
+  if (await page.eval(`document.querySelector('[data-testid="bench-deck-details"]') === null`)) await page.click(`document.querySelector('[data-testid="bench-front"] [data-act="front-details"]')`);
   await until('the section in the details', 3000, () => page.eval(`${DETAILS_MF} !== null`));
   const kept6 = await page.eval(READ_MF(DETAILS_MF));
   await page.click(`${DETAILS_MF}.querySelector('[data-act="stick-read"][data-file="A2.CSV"]')`);
@@ -269,13 +270,14 @@ export async function m6bChecks(page, { check, boot, shots, downloads }) {
   await until('the cards', 5000, () => page.eval(`document.querySelectorAll('[data-testid="bench-panel"]').length === 4`));
 
   // ---- mf7: the honest note and howto words --------------------------------------------------------------------------
-  const note = await page.eval(`document.querySelector('[data-testid="bench-note"]').textContent`);
+  // The redesign: the note is a small "Read-only" button; its words are in the panel it opens (in the page while closed).
+  const note = await page.eval(`document.getElementById(document.querySelector('[data-testid="bench-note"]').getAttribute('aria-controls')).textContent`);
   check('mf7 the honest note says reading a meter\'s files is checked on simulated meters only',
     /Reading the files on a meter’s USB stick or memory is so far checked on simulated meters only\./.test(note), `"${(/Reading the files[^.]*\./.exec(note) ?? [''])[0]}"`);
 
   // ---- mf8: 390 px, buttons at least 42 px, dark contrast, Bokmål ------------------------------------------------------
+  // The redesign: one inspector at a time: the meter's section is measured first, the supply's after it.
   await flip(0);
-  await flip(2);
   await page.size(390, 844);
   await sleep(500);
   const o8 = await page.eval(OVERFLOW);
@@ -289,13 +291,19 @@ export async function m6bChecks(page, { check, boot, shots, downloads }) {
   await page.size(1280, 900);
   await page.click(LANGUAGE);
   await sleep(400);
-  const nb = await page.eval(`({ meter: ${MF(0)}.innerText, supply: ${MF(2)}.innerText, files: document.querySelector('[data-testid="bench-files"]').innerText })`);
+  const nb = await page.eval(`({ meter: ${MF(0)}.innerText, files: document.querySelector('[data-testid="bench-files"]').innerText })`);
+  await flip(2);
+  nb.supply = await page.eval(`${MF(2)}.innerText`);
   await page.click(LANGUAGE);
   await sleep(200);
-  await front(0);
+  await page.size(390, 844);
+  await sleep(400);
+  wide.push(...await page.eval(`[...document.querySelectorAll('[data-testid="bench-meterfiles"]')].map((s) => s.scrollWidth - s.clientWidth)`));
+  const o8s = await page.eval(OVERFLOW);
+  await page.size(1280, 900);
   await front(2);
   check('mf8 at 390 px nothing overflows (the page and each section) and the section\'s buttons are at least 42 px high; dark has contrast ≥ 4.5; Bokmål has the words',
-    o8.scroll <= o8.inner && wide.every((w) => w <= 0) && sizes.length > 3 && sizes.every((h) => h >= 42) && dark.min >= 4.5
+    o8.scroll <= o8.inner && o8s.scroll <= o8s.inner && wide.length === 2 && wide.every((w) => w <= 0) && sizes.length > 3 && sizes.every((h) => h >= 42) && dark.min >= 4.5
       && /Filer på multimeteret/.test(nb.meter) && /Les til denne datamaskinen/.test(nb.meter) && /Vis filene på USB-pinnen/.test(nb.meter) && /Les pinnen dens på en datamaskin, eller sett den i et multimeter/.test(nb.supply) && /Fil fra pinnen til HMC8012 SIM0001/.test(nb.files),
     `scrollWidth ${o8.scroll} / ${o8.inner}, sections ${wide.join(', ')}; heights ${[...new Set(sizes)].join(', ')} px; dark ${dark.min.toFixed(2)} (${dark.n} texts, worst "${dark.worst}"); Bokmål "${nb.meter.slice(0, 60).replace(/\s+/g, ' ')}…", "${nb.supply.replace(/\s+/g, ' ').slice(0, 80)}"`);
 }
