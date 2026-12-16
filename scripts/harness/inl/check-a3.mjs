@@ -69,7 +69,7 @@ export async function checkA3({ build, ok, dir }) {
   // The clock: P and N step at the same instant, and the meters' clocks were set 8 ms apart three days before the
   // logs end; of the offsets a whole sawtooth apart, which all match the edges, the fit must find the one near zero.
   const f = pr.fit;
-  console.log(`  clock: ${f.method}, edges ${f.relation}, B ${f.aheadMs.toFixed(1)} ms ahead at the centre, rate ${f.rate.ppm.toFixed(3)} ppm, ${f.edges.matched} of ${f.edges.other} edges matched`);
+  console.log(`  clock: ${f.method}, edges ${f.relation}, B ${f.aheadMs.toFixed(1)} ms ahead at the centre, rate ${f.rate.ppm.toFixed(3)} ppm, ${f.edges.matched} of ${f.edges.other} edges matched; the fit's work took ${f.ms.toFixed(0)} ms, the pairs stage ${(st.pairs.ms / 1000).toFixed(2)} s with its longest step ${st.pairs.longestStepMs.toFixed(0)} ms`);
   ok(f.method === 'edges' && f.relation === 'opposite', `A3/B3: clock by ${f.method}, edges ${f.relation}, expected edges and opposite`);
   ok(f.aheadMs >= 400 && f.aheadMs <= 1000, `A3/B3: B ${f.aheadMs.toFixed(1)} ms ahead, expected 700 ± 300 ms`);
   ok(Math.abs(f.rate.ppm + 2.04) <= 0.2, `A3/B3: rate ${f.rate.ppm.toFixed(3)} ppm, expected −2.04 ± 0.2`);

@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findLevels } from './levels';
-import type { PairResult, PairSide } from './pairTypes';
-import { analysePair, fitClock } from './pairs';
+import type { PairProgress, PairResult, PairSide } from './pairTypes';
+import { analysePair, fitClock, fitClockJob, pairJob } from './pairs';
 import { defaultSelection, selectionMask } from './selection';
 import { detectSteps } from './steps';
 import { ownerPairSpec, synthLog, synthPair, synthView, type SynthLogSpec, type SynthLogTruth, type SynthPairSpec } from './synth';
@@ -178,4 +178,47 @@ test('a sawtooth that repeats, a clock five runs off: the fit stays where every 
   const r = fitClock(a, b);
   assert.ok(Math.abs(r.aheadMs - 40_900) < 100, `ahead ${r.aheadMs}`);
   assert.equal(r.edges.matched, 480);
+});
+
+/** Runs a sliced job to the end, keeping a copy of every progress it yields. */
+function drain<T>(job: Generator<PairProgress, T, void>): { ticks: PairProgress[]; value: T } {
+  const ticks: PairProgress[] = [];
+  for (let r = job.next(); ; r = job.next()) {
+    if (r.done) return { ticks, value: r.value as T };
+    ticks.push({ ...(r.value as PairProgress) });
+  }
+}
+
+function checkTicks(ticks: PairProgress[], label: string): void {
+  for (let i = 1; i < ticks.length; i++) {
+    assert.ok(ticks[i].frac >= ticks[i - 1].frac, `${label}: frac ${ticks[i - 1].frac} then ${ticks[i].frac}`);
+    if (ticks[i].phase === ticks[i - 1].phase) assert.ok(ticks[i].done >= ticks[i - 1].done, `${label}: done goes back`);
+    else assert.ok(ticks[i - 1].phase === 'clock' && ticks[i].phase === 'visits', `${label}: ${ticks[i - 1].phase} then ${ticks[i].phase}`);
+  }
+  const last = ticks[ticks.length - 1];
+  assert.ok(last.frac === 1 && last.done === last.of, `${label}: ends at ${JSON.stringify(last)}`);
+}
+
+test('BL514: the clock fit and the pairing run in slices with progress, and give the one-call result to the bit', () => {
+  // 200 runs of 64 codes, 10 readings a code: about 12 800 edges a log, 6.5 M comparisons in the vote.
+  const { p, n } = synthPair(ownerPairSpec({ codes: 64, dwell: 10, runs: 200, filesPerLog: 1 }));
+  const ps = side(p.truth);
+  const ns = side(n.truth);
+  const clock = drain(fitClockJob(ps, ns));
+  const once = fitClock(ps, ns);
+  assert.equal(once.method, 'edges');
+  const voted = clock.ticks.filter((t) => t.done > 0 && t.done < t.of);
+  assert.ok(clock.ticks.length >= 8 && voted.length >= 3, `${clock.ticks.length} ticks, ${voted.length} inside the vote`);
+  assert.ok(clock.ticks.every((t) => t.phase === 'clock' && t.of === clock.ticks[0].of && t.of >= 500), JSON.stringify(clock.ticks[0]));
+  checkTicks(clock.ticks, 'clock');
+  assert.deepStrictEqual({ ...clock.value, ms: 0 }, { ...once, ms: 0 });
+
+  const pair = drain(pairJob(ps, ns));
+  const one = analysePair(ps, ns);
+  const visits = pair.ticks.filter((t) => t.phase === 'visits');
+  assert.ok(visits.length >= 3 && visits[0].frac >= 0.75 && pair.ticks.some((t) => t.phase === 'clock' && t.frac > 0 && t.frac < 0.75), `${visits.length} pairing ticks`);
+  checkTicks(pair.ticks, 'pair');
+  const strip = (r: PairResult) => ({ ...r, ms: 0, fit: { ...r.fit, ms: 0 } });
+  assert.deepStrictEqual(strip(pair.value), strip(one));
+  assert.deepStrictEqual(strip(one).fit, { ...once, ms: 0 });
 });

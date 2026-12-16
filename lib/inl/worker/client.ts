@@ -4,7 +4,8 @@
  * (`workerHost`, spawned by spawn.ts) or the page's fallback (local.ts); both speak the same protocol.
  *
  * Waits: while a request runs, its current stage is a wait in the registry given (lib/inl/waits.ts `inlWaits`), with
- * `WaitWhat.kind` the stage (`read`, `group`, `select`, `steps`, `levels`, `pairs`, `linearity`; words in
+ * `WaitWhat.kind` the stage (`read`, `group`, `select`, `steps`, `levels`, `clock` for the pairs stage's clock vote
+ * (progress in `edges`), `pairs`, `linearity`; words in
  * lib/ui/i18n/inl.ts `inl.wait.<kind>`), `name` the log (for a pair `name` P and `ref` N, for a read the file), the
  * request's share done (so the time left is the request's) and what the stage counted. A stage's wait starts when the
  * request started, so the registry shows it at once once the request has run `SHOW_AFTER_MS`; cancelling it from the
@@ -84,7 +85,7 @@ interface Pending {
   cancel: () => void;
 }
 
-const COUNT_UNIT: Record<ProgressReply['unit'], WaitCount['unit']> = { bytes: 'bytes', readings: 'samples', visits: 'items', items: 'items' };
+const COUNT_UNIT: Record<ProgressReply['unit'], WaitCount['unit']> = { bytes: 'bytes', readings: 'samples', visits: 'items', items: 'items', edges: 'items' };
 
 export class InlClient {
   /** Replies that failed `checkReply` and were dropped. */
@@ -242,14 +243,14 @@ export class InlClient {
     p.onProgress?.(r);
     const waits = this.opts.waits;
     if (!waits) return;
-    const where = `${r.stage}\u0000${r.log}`;
+    const where = `${r.stage}\u0000${r.log}\u0000${r.unit}`;
     if (where !== p.where || !p.wait) {
       p.wait?.end();
       p.where = where;
       const [a, b] = (r.log ?? '').split('\u0000');
       const what = r.stage === 'read'
         ? { kind: 'read', name: a, bytes: r.of }
-        : b !== undefined ? { kind: r.stage, name: this.names.get(a) ?? a, ref: this.names.get(b) ?? b } : { kind: r.stage, name: this.names.get(a) ?? a };
+        : b !== undefined ? { kind: r.unit === 'edges' ? 'clock' : r.stage, name: this.names.get(a) ?? a, ref: this.names.get(b) ?? b } : { kind: r.stage, name: this.names.get(a) ?? a };
       p.wait = waits.begin(what, { cancel: p.cancel, startedAt: p.startedAt });
     }
     p.wait.progress(r.share, { n: r.done, of: r.of, unit: COUNT_UNIT[r.unit] });

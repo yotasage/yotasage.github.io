@@ -130,3 +130,31 @@ stays where every edge matches. A0/B0: B 28 973.002 s ahead, A's LSB 96.1762 mV,
 goldens) have not run: this laptop's `node_modules` lacks `fflate`, `hyparquet` and `hyparquet-compressors`, and
 installing waits for the owner. Strict `tsc` of `lib/inl` is clean; the results above come from the engine compiled
 into a scratch folder with those three packages stubbed (they are not used for CSV files).
+
+## Step S5 (2026-12-16): the pairs stage in slices (BL514)
+
+Pairing A3 with B3 was one step of the worker: the clock fit (edge lists, the vote of 512 × 260 563 comparisons, the
+ranking of about 2 M vote keys, nine refined peaks, the pairing nearest the header clocks, offset and rate) and then
+the pairing of 260 593 P visits, 2.7–3.3 s with the status line's share standing still.
+
+**The change.** `fitClockJob` and `pairJob` in lib/inl/pairs.ts are generators, as `stepsJob`: the vote yields after
+every 2²¹ comparisons (13–25 ms; the inner loop is split at that point, and runs as two loops, typed array or Map,
+which made the vote faster), the ranking after every 2²⁰ keys, the fit after the edge lists and each refined peak, the
+pairing after every 65 536 readings paired, and both last with `frac` 1. `PairProgress` (pairTypes.ts) says the
+phase, the vote's reference edges done of 512 (or P's visits paired) and the share, which counts the work in vote
+comparisons (rough weights from A3/B3; the clock fit is 0.7 of the stage). `fitClock` and `analysePair` run the jobs
+to the end. The worker's `pairTicks` (core.ts) reports the clock fit in the new progress unit `edges`; the client
+makes it a wait of kind `clock`, so the status line reads "Matching the clock of B to A by their edges… 312 of 512
+sampled edges tried · 41 % · about 2 s left", then "Pairing the visits of A and B… 120 000 of 260 593 · …"
+(Norwegian in inlNb.ts).
+
+**Same result.** A unit test in pairs.test.ts (200 runs of 64 codes: 12 800 edges a log) checks that both jobs yield
+several steps, monotone, ending at 1, and give `fitClock`'s and `analysePair`'s result deep-equal. A scratch run
+compared the new code with the old, compiled at 3d940173: deep-equal (but `ms`) on four synthetic pairs with three
+settings each, and on A3/B3 the worker's sliced result equals the old `analysePair` on the same sides.
+
+**Time on A3/B3** (Node 22, this laptop): the clock fit 1.2–1.6 s sliced in the worker and 1.7 s in one call, against
+1.9–2.5 s before; the pairs stage 2.0–2.2 s against 2.7–3.3 s. A step is 13–30 ms of work; a single step still takes
+0.1–0.6 s now and then (the first vote slice, the offset and rate, the end of the pairing) when the garbage collector
+runs on the heap the two 1.3 M-reading logs leave, and the end of the pairing (relation, codes) is one step of about
+80 ms.

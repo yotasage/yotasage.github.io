@@ -26,13 +26,14 @@ export function inlWaitText(t: TFunc, w: WaitWhat): string {
   const name = w.name ?? '';
   if (w.kind === 'read') return t('inl.wait.read', { name, size: bytesText(w.bytes ?? 0) });
   if (w.kind === 'linearity' && w.ref) return t('inl.wait.linearityPair', { name, ref: w.ref });
-  if (w.kind === 'pairs') return t('inl.wait.pairs', { name, ref: w.ref ?? '' });
+  if (w.kind === 'pairs' || w.kind === 'clock') return t(`inl.wait.${w.kind}`, { name, ref: w.ref ?? '' });
   if (w.kind === 'part') return t('inl.wait.part', { name: t(`inl.part.${name}`) });
   return t(`inl.wait.${w.kind}`, { name });
 }
 
-function countWords(t: TFunc, c: WaitCount | undefined): string | null {
+function countWords(t: TFunc, c: WaitCount | undefined, kind: string): string | null {
   if (!c || !(c.of > 0)) return null;
+  if (kind === 'clock') return t('inl.wait.count.edges', { n: countText(c.n), of: countText(c.of) });
   if (c.unit === 'bytes') return t('inl.wait.count.bytes', { n: bytesText(c.n), of: bytesText(c.of) });
   if (c.unit === 'samples') return t('inl.wait.count.samples', { n: countText(c.n), of: countText(c.of) });
   return t('inl.wait.count.items', { n: countText(c.n), of: countText(c.of) });
@@ -66,7 +67,7 @@ export default function InlWait() {
   const what = inlWaitText(t, w.what);
   const done = w.progress.done;
   const pct = done === null ? null : Math.floor(done * 100);
-  const counted = countWords(t, w.progress.count);
+  const counted = countWords(t, w.progress.count, w.what.kind);
   const left = leftWords(t, w.progress, now);
   const more = list.length - 1;
   const visible = shown.length > 0;
