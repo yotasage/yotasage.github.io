@@ -25,3 +25,12 @@ two columns with V over mA).
   visit a port once identified is not asked again. The meter stays in Local for a query over USB (hmc8012.md); the
   supply may show Remote for a moment, and the page sends `SYST:LOC` as it does when a session ends. Nothing else is
   ever sent to a hidden instrument.
+
+## C7: the card experiments
+
+- **Both Fold and Flip** (2026-12-16): every card has the fold-away strip and the flip button at once (`?cards=trends`;
+  Sizes builds on it).
+- **The supplies' volts must be plotted** (2026-12-16): a low-resistance load can pull a CV supply's voltage down, and
+  that drop must show. Volts and amps each have a lane of their own, with a least span for its scale.
+- **How much a trend holds** (2026-12-16): chosen as a tool-wide setting and per instrument: 1, 5, 15, 30 or 60
+  minutes, or a custom length. The trend's own label says which ("Last 5 min"). Step C7c, after C7b.
