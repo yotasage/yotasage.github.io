@@ -25,6 +25,7 @@ run or changed: it writes `public/og/instruments.png` and still presses "Got it,
 | n1 | **new behaviour**: a disconnected card offers Connect and no (disabled) Start logging | one main action on a card |
 | r10 | "Not logging", no size "written" | the run bar's words |
 | r9 | **new behaviour**: no Manage or advice toggle; the strip is fixed on the views' bar; scroll padding 128 px | the phone's bars are not folded |
+| r5 | "more" is pressed only when the Stats answer is longer than two lines; when it fits, that it fits is checked | at 1280 px two per row the answer fits a front of the redesign |
 | r12 | the bench view's bar is read from `bench-connect` (its label is upper case) | its controls moved there |
 | r13 | the scroll is the bench view's own (`bench-deck`), not the window's | the document does not scroll |
 | d6 | every front has Details at every density and none is open (was: a closed panel under the single front) | `deck-details` is gone |

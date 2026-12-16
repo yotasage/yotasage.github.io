@@ -104,9 +104,11 @@ export async function reviewChecks(page, { check, shots, fronts, press, setDensi
   await sleep(400);
   const long = await page.eval(`(() => { const s = ${STRIP(0)}; const p = s.querySelector('p'); return { more: s.querySelector('[data-act="msg-more"]') !== null, lines: Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)), strip: s.getBoundingClientRect().height }; })()`);
   h.push(await page.eval(HEIGHTS));
-  await page.click(`${STRIP(0)}.querySelector('[data-act="msg-more"]')`);
+  // After the redesign the Stats answer may fit the two lines of a front 590 px wide: "more" is then not offered,
+  // and only that it fits is checked (notes-redesign.md).
+  if (long.more) await page.click(`${STRIP(0)}.querySelector('[data-act="msg-more"]')`);
   await sleep(200);
-  const open = await page.eval(`(() => { const s = ${STRIP(0)}; const p = s.querySelector('p'); return { expanded: s.querySelector('[data-act="msg-more"]').getAttribute('aria-expanded'), lines: Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)), strip: s.getBoundingClientRect().height, pos: getComputedStyle(s).position }; })()`);
+  const open = !long.more ? { expanded: 'n/a', lines: long.lines, strip: long.strip, pos: 'n/a' } : await page.eval(`(() => { const s = ${STRIP(0)}; const p = s.querySelector('p'); return { expanded: s.querySelector('[data-act="msg-more"]').getAttribute('aria-expanded'), lines: Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)), strip: s.getBoundingClientRect().height, pos: getComputedStyle(s).position }; })()`);
   h.push(await page.eval(HEIGHTS));
   await shot('u5-more-open');
   await page.click(`${STRIP(0)}.querySelector('[data-act="msg-clear"]')`);
@@ -128,7 +130,7 @@ export async function reviewChecks(page, { check, shots, fronts, press, setDensi
   check('r4 one legend in the bar, a strip only after a press, a short answer', legend.bar === 1 && /View key/.test(legend.text) && /Control key/.test(legend.text) && /read-only/.test(legend.text) && legend.inFronts === 0 && legend.said === '' && /^(rgba\(0, 0, 0, 0\)\|?)+$/.test(legend.strips)
     && /^Control key ?DC I: measures DC current\. Not sent \(read-only\)\. ?Clear$/.test(short),
     `the legend stands once, in the bench's bar ("${legend.text.slice(0, 90)}…"), and in no front; before a press the four strips are empty and have no background; DC I answers "${short}"`);
-  check('r5 a front is as high after a key, Stats, "more" and given back as before', new Set(h).size === 1 && long.more && long.lines === 2 && open.expanded === 'true' && open.lines > 2 && open.strip > long.strip && open.pos === 'absolute',
+  check('r5 a front is as high after a key, Stats, "more" and given back as before', new Set(h).size === 1 && (long.more ? long.lines === 2 && open.expanded === 'true' && open.lines > 2 && open.strip > long.strip && open.pos === 'absolute' : long.lines <= 2),
     `two per row, heights of the four fronts ${h[0]} px: the same before, after a control key, a view key, Stats on (its answer held to ${long.lines} lines with "more"), "more" opened (${open.lines} lines in a strip of ${Math.round(open.strip)} px laid over what is under it), given back, and taken again (${new Set(h).size} different set(s) of heights in ${h.length} readings)`);
   check('r6 reading paused: said once round the front, and "Paused" on its display (D61: the link, never Local)', count(gave.text, /Reading paused/gi) === 1 && gave.link === 'Paused' && gave.plate === '' && !/log has a gap/.test(gave.text),
     `the banner says "Reading paused…" ${count(gave.text, /Reading paused/gi)} time(s) in the front's text, the display says "${gave.link}" with no plate, and no paragraph stands under the front`);
