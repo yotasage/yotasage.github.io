@@ -23,7 +23,7 @@ done; B1a started 2026-12-14 (owner's go), built by another Claude session (yota
 | [review-2.md](review-2.md) | The second review (2026-12-14): eleven findings and the decisions they led to (D45–D55) |
 | [notes-B1a-R0.md](notes-B1a-R0.md) | What the code steps of B1a read in place of the sources: instrument replies, the log file shape, the serial monitor code used, route chores |
 | [notes-B1b-B2-R0.md](notes-B1b-B2-R0.md) | The plan of B1b and B2 (2026-12-16): facts, proposed decisions D62–D80 for the owner to confirm, steps K0–K5 and M1–M8, open questions |
-| [real-run.md](real-run.md), [notes-R1.md](notes-R1.md), [notes-R2.md](notes-R2.md) | The real run's sheet, and run 1 (2026-12-15): what was seen, the comparison, findings F1–F7 and the owner's wishes W1–W7 |
+| [real-run.md](real-run.md), [notes-R1.md](notes-R1.md), [notes-R2.md](notes-R2.md), [notes-R3.md](notes-R3.md) | The real run's sheet, and run 1 (2026-12-15): what was seen, the comparison, findings F1–F7 and the owner's wishes W1–W7; run 3 overnight (21.7 h): the files equal the meters' own logs, a held-up page four times, fixed on `bench-ui` |
 | [earlier-chat.md](earlier-chat.md) | What an earlier chat (outside this repo) proposed, and what measurement and research changed |
 
 Probe scripts: [scripts/harness/bench/probe/](../../scripts/harness/bench/probe/README.md).

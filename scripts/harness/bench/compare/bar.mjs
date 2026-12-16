@@ -218,12 +218,66 @@ function matchEdges(eb, em, line, tolMs, T, same = true) {
   return pairs;
 }
 
-/** Steps bounded by two matched edges on each side: their levels in both files. */
-function matchSteps(B, M, pairs, o) {
+/** A median and the noise round it, of a step's values. */
+function levelOf(xs, from, to) {
+  const s = sortedOf(xs);
+  const h = s.length >> 1;
+  const level = s.length % 2 === 1 ? s[h] : (s[h - 1] + s[h]) / 2;
+  return { level, sigma: 1.4826 * medianOf(xs.map((x) => Math.abs(x - level))), n: xs.length, from, to };
+}
+
+/**
+ * The step between the meter's edges `j` and `j + 1` from the same conversions in both files (R3): each of the meter
+ * log's rows in its flat part with the bench row nearest its time under the clock line, within half a row period
+ * (the line, fitted on the edges, maps a meter row to the bench's stamp of the same conversion: R3 p95 56 ms).
+ * Each file's own flat part would take other rows at a step's ends, which on 1 s steps of 2 or 3 rows moves a median
+ * by more than the bar. None across a gap of either file; null below `minRows` pairs.
+ */
+function pairedFlat(B, M, j, line, o) {
+  const f = M.f;
+  const g = B.f;
+  const a = M.edges[j];
+  const b = M.edges[j + 1];
+  for (const i of M.gapRows) if (i >= a.i1 && i < b.i0) return null;
+  const half = 0.5 * f.periodMs;
+  const xs = [];
+  const ys = [];
+  let k = 0;
+  let hi = g.t.length;
+  const first = f.t[a.i1] + line.a + line.b * (f.t[a.i1] - line.x0) - half;
+  while (k < hi) {
+    const mid = (k + hi) >> 1;
+    if (g.t[mid] < first) k = mid + 1;
+    else hi = mid;
+  }
+  for (let i = a.i1; i <= b.i0; i++) {
+    if (!(f.t[i] >= a.t + o.trimMs && f.t[i] <= b.t - o.trimMs && Number.isFinite(f.v[i]))) continue;
+    const at = f.t[i] + line.a + line.b * (f.t[i] - line.x0);
+    while (k < g.t.length && g.t[k] < at - half) k++;
+    let best = -1;
+    for (let q = k; q < g.t.length && g.t[q] <= at + half; q++) if (best < 0 || Math.abs(g.t[q] - at) < Math.abs(g.t[best] - at)) best = q;
+    if (best < 0 || !Number.isFinite(g.v[best])) continue;
+    xs.push(f.v[i]);
+    ys.push(g.v[best]);
+  }
+  if (xs.length < o.minRows) return null;
+  const to = (t) => t + line.a + line.b * (t - line.x0);
+  return { b: levelOf(ys, to(a.t), to(b.t)), m: levelOf(xs, a.t, b.t) };
+}
+
+/** Steps bounded by two matched edges on each side: their levels in both files. With the clock `line` (one meter's
+ * bench file against its own log), from the same conversions in both (`pairedFlat`); without (two bench files, A + B),
+ * each file's own flat part. */
+function matchSteps(B, M, pairs, o, line) {
   const steps = [];
   for (let k = 0; k + 1 < pairs.length; k++) {
     const [i, j] = pairs[k];
     if (pairs[k + 1][0] !== i + 1 || pairs[k + 1][1] !== j + 1) continue;
+    if (line !== undefined) {
+      const s = pairedFlat(B, M, j, line, o);
+      if (s !== null) steps.push(s);
+      continue;
+    }
     const b = flatOf(B.f, B.edges, i, B.gapRows, o);
     const m = flatOf(M.f, M.edges, j, M.gapRows, o);
     if (b !== null && m !== null) steps.push({ b, m });
@@ -248,10 +302,14 @@ export function alignClocks(B, M, o) {
   const BIN = 200;
   const votes = new Map();
   const reach = o.windowMs + o.maxPpm * 1e-6 * (em[em.length - 1].t - em[0].t);
+  // The votes are for the offset at the meter log's start, where the window holds (R3: over 21.7 h the meter's
+  // 2 340 ppm slow stamps had moved 91 s by the log's middle, out of a window taken there, and a staircase pass of
+  // 64 s away won); the lines below are on `x0`.
+  const t0 = em[0].t;
   let lo = 0;
   for (let j = 0; j < em.length; j++) {
     while (lo < eb.length && eb[lo].t < em[j].t - reach) lo++;
-    const u = em[j].t - x0;
+    const u = em[j].t - t0;
     for (let i = lo; i < eb.length && eb[i].t <= em[j].t + reach; i++) {
       if (!fits(eb, em, i, j, T)) continue;
       const d = eb[i].t - em[j].t;
@@ -278,7 +336,7 @@ export function alignClocks(B, M, o) {
   let best = null;
   const tried = [];
   for (const c of chosen) {
-    let line = { a: c.bin * BIN, b: rates[c.r], x0 };
+    let line = { a: c.bin * BIN + rates[c.r] * (x0 - t0), b: rates[c.r], x0 };
     let pairs = [];
     for (let pass = 0; pass < 3; pass++) {
       pairs = matchEdges(eb, em, line, o.tolMs, T);
@@ -286,7 +344,7 @@ export function alignClocks(B, M, o) {
       const l = fit(pairs.map(([, j]) => em[j].t - x0), pairs.map(([i, j]) => eb[i].t - em[j].t));
       line = { a: l.a, b: l.b, x0 };
     }
-    const steps = matchSteps(B, M, pairs, o);
+    const steps = matchSteps(B, M, pairs, o, line);
     const d = steps.map((s) => s.b.level - s.m.level);
     const mid = medianOf(d);
     const agree = d.filter((x) => Math.abs(x - mid) <= o.agreeV).length;

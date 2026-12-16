@@ -97,6 +97,15 @@ const mvOf = (v) => v * 1000;
   assert.ok(r.steps >= 70, `steps ${r.steps}`);
   ok(`a clean staircase passes: ${r.rows.bench} rows against ${r.rows.meter}, ${r.steps} steps within ${mvOf(r.levels.max).toFixed(3)} mV, clock ${(r.clock.start / 1000).toFixed(3)} s and ${r.clock.ppm.toFixed(0)} ppm found`);
 
+  // R3: 1 s steps through 64 codes (the sawtooth comes again every 64 s), and a run long enough that the meter log's
+  // slow stamps have moved out of the window by the log's middle (R3's 21.7 h: 91 s against 30 s; here 1.7 h, 7 s
+  // against a window of 5 s); the window holds at the log's start, so the right pass of the sawtooth is found.
+  const r3 = bar(stair({ n: 30_000, stepMs: 1000, codes: 64, baseV: -6.1 }), { windowMs: 5000, trimMs: 250, minRows: 2 });
+  assert.equal(r3.verdict, 'PASS', JSON.stringify(r3.why));
+  assert.ok(Math.abs(r3.clock.start - (2700 + 200.47 + 70)) < 60 && Math.abs(r3.clock.ppm - 2350) < 30, `clock ${r3.clock.start} ms, ${r3.clock.ppm} ppm`);
+  assert.ok(r3.steps >= 5000 && mvOf(r3.levels.max) < 0.1, `steps ${r3.steps}, max ${mvOf(r3.levels.max)}`);
+  ok(`R3's 1 s steps over 64 codes, the middle of the log out of the window: PASS, clock ${(r3.clock.start / 1000).toFixed(3)} s and ${r3.clock.ppm.toFixed(0)} ppm found, ${r3.steps} steps within ${mvOf(r3.levels.max).toFixed(3)} mV`);
+
   f = stair({ ...clean, doubleEvery: 25 });
   r = bar(f);
   assert.deepEqual([r.verdict, r.rows.verdict, r.levels.verdict], ['FAIL', 'FAIL', 'PASS']);
