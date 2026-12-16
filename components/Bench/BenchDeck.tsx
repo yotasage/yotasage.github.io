@@ -10,6 +10,7 @@ import styles from '../../styles/BenchDeck.module.css';
 import PillTabs, { type PillTabItem } from '../UI/PillTabs';
 import FrontPanel, { type DeckMemory } from './FrontPanel';
 import { type Item, type ItemCtx, itemsFor, troubleCount } from './items';
+import { ClockLine } from './Clocks';
 import Console from './Console';
 import { type LiveBus, LiveWriter } from './live';
 import { PlanField } from './LogPlan';
@@ -96,6 +97,7 @@ function DeckDetails({ inst, bus, client, settings, update }: { inst: Instrument
       <dl className={`${bench.items} ${styles.detailItems}`}>{items.map(row)}</dl>
       <PlanField inst={inst} settings={settings} update={update} client={client} />
       <NicknameField inst={inst} client={client} />
+      <ClockLine inst={inst} client={client} />
       <Console inst={inst} client={client} />
     </aside>
   );

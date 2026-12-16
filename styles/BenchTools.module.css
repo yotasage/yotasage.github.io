@@ -259,3 +259,102 @@
   gap: 4px 8px;
   align-items: center;
 }
+
+/* Step M6a: the Clocks section, its line on a card's back, the "Set clocks" dialog's list and "Combine files". */
+.clockText {
+  flex: 1 1 14em;
+  min-width: 0;
+  color: var(--ds-ink);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.clockAge {
+  color: var(--ds-ink-2);
+}
+
+.clockName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.clockList,
+.setList {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clockList > li,
+.setList > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: baseline;
+  min-width: 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--ds-border);
+}
+
+.setList > li > .note,
+.setList > li > .refused {
+  flex: 1 1 100%;
+}
+
+.tick {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  min-height: 30px;
+  overflow-wrap: anywhere;
+}
+
+.tick input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ds-accent);
+}
+
+.confirm {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--ds-warn);
+  background: var(--ds-warn-soft);
+  color: var(--ds-ink);
+  font-size: 0.9rem;
+}
+
+.confirm p {
+  margin: 0;
+}
+
+.combFiles {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.combFiles > legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+@media (max-width: 759px) {
+  .tick {
+    min-height: 44px;
+  }
+
+  .tick input {
+    width: 22px;
+    height: 22px;
+  }
+}

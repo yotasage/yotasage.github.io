@@ -290,7 +290,8 @@ export interface FolderView {
 }
 
 /** K3: the simulated bench as a browser check wants it (`simulate`'s `test`). */
-export type SimTest = 'stream' | 'idle';
+/** M6a: `own-log`, the second meter's own log runs (the check of Set clocks refusing it). */
+export type SimTest = 'stream' | 'idle' | 'own-log';
 
 /** K1 (D64): the answer to a console query. */
 export interface ConsoleReply {

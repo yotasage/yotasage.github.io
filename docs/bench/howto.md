@@ -146,6 +146,49 @@ clipboard, the text is shown selected to copy by hand.
   line. The time is kept by the page's worker, so a hidden window does not delay it. At most 7 days ahead.
 - Reloading or closing the page ends the logs and drops the stop time; after a reload the page says so.
 
+### Combine files
+
+- After Files, **Combine files** lists every data file with a tick box; this session's finished files of
+  every reading are ticked, earlier sessions' are not. A file still being written, a file of means or one of another
+  instrument is shown with the reason and cannot be ticked.
+- Choose **A row every** 0.2, 0.5, 1 (the default), 2, 5, 10 or 60 s and press **Make a combined file**. The result,
+  `Combined_<date>_<time>.csv`, is plain CSV with a row at every whole multiple of that interval of this computer's
+  clock, a column for each meter and four for a supply (U1, I1, U2, I2), and `#` lines that say the rule and each
+  column's instrument, reading period and files.
+- Each cell is that instrument's latest reading at or before the row's time, as the instrument sent it, never
+  interpolated. It is blank when that reading is older than the interval or 1.5 of the instrument's reading periods,
+  after its file ends (until its next file starts), for an off channel or an over-range reading. A row where every
+  cell is blank is left out.
+- The file is listed with the others ("Combined file"), to download, save to the folder or delete; the line under
+  the button says how many rows and columns it has and from when to when (or that it has no rows, when none of the
+  files had a reading near any row's time). A night of four instruments combines in about a second; a longer wait
+  shows its progress and the time left. The files it reads cannot be deleted until it is done.
+- Checked on simulated instruments and hand-made files only so far.
+
+## Clocks
+
+- The **Clocks** section lists each HMC8012's and HMC8042's clock against this computer's: "6.116 s behind this
+  computer, ± 4 ms · measured 2 min ago". It is measured with queries only (`SYST:TIME?`, `SYST:DATE?`) once after
+  the instrument connects (a wait of 1–2.5 s, shown in the section) and when you press **Check clocks**; a card's
+  back and the bench view's details have the same line with **Check clock** for that one instrument. Only what was
+  measured is shown; nothing is guessed between measurements.
+- What it means: the tool's own files always take this computer's time, so the offset does not change them. The
+  instruments' own log files (on their USB sticks) and their screens take their own clocks. Instrument clocks
+  drift (two HMC8012s can move apart by several seconds a day), so a measurement is right when it was made and drifts
+  after.
+- **Set clocks from this computer…** opens a dialog of the connected instruments with their offsets and a tick box:
+  - a meter is ticked when its own log is known to be off; a meter whose own log runs cannot be ticked (its log's
+    times would jump; stop that log at the meter first), and the tool asks the meter again right before setting it;
+  - a supply is never ticked by default: the tool cannot tell whether a supply logs on its own (its Log is not
+    read), so tick it only if it does not.
+  **Set the ticked clocks…** says exactly what is sent and to which instruments; **Set the clocks** sends this
+  computer's date and time (`SYST:DATE`, then `SYST:TIME` timed to the start of a second), `*OPC?`, `SYST:ERR?` and
+  `SYST:LOC` (which gives the keys back), measures each again, and shows each one's offset before and after, or why it
+  was not set. The events file has a `clock-set` line for each.
+- When to set: before a run whose instruments' own logs you want to line up with the tool's files, with the
+  instruments' own logs stopped. Setting clocks has so far been checked on simulated instruments only and has not
+  been tried on the real ones yet.
+
 ## Cards, details and pins
 
 - A card's front has the reading, what it means (function, range, rate, null), the file with its rows, and the

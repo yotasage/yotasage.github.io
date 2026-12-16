@@ -14,6 +14,7 @@ import BenchNote from './BenchNote';
 import Busy from './Busy';
 import Confirm from './Confirm';
 import DebugDialog from './DebugDialog';
+import ClocksSection from './Clocks';
 import DiagnosticsDialog from './DiagnosticsDialog';
 import { type DiagOpen, DiagOpenContext } from './diagOpen';
 import FilesList from './FilesList';
@@ -35,8 +36,9 @@ const PORT_SHOWN = new Set(['opening', 'identifying', 'streaming', 'silent', 'un
 const never = (): null => null;
 const always = (): string => '';
 /** `#sim` adds the simulated bench on load; K3's two test forms are for the browser harness: `#sim-stream` leaves the
- * second simulated meter streaming, `#sim-idle` adds the bench without connecting it (Connect on load's check). */
-const SIM_HASH: Readonly<Record<string, SimTest | null>> = { '#sim': null, '#sim-stream': 'stream', '#sim-idle': 'idle' };
+ * second simulated meter streaming, `#sim-idle` adds the bench without connecting it (Connect on load's check);
+ * M6a's `#sim-ownlog` has the second meter's own log running (Set clocks refusing it). */
+const SIM_HASH: Readonly<Record<string, SimTest | null>> = { '#sim': null, '#sim-stream': 'stream', '#sim-idle': 'idle', '#sim-ownlog': 'own-log' };
 
 /** K3 (D66): whether the stored settings ask to connect on load, read when the worker has started (the settings'
  * state may not be read yet then). */
@@ -301,7 +303,8 @@ export default function BenchTool() {
     [snap],
   );
   const ports = snap !== null ? snap.ports.filter((p) => PORT_SHOWN.has(p.status) && (p.key === null || p.status !== 'frozen')) : [];
-  const pageBusy = snap !== null ? snap.busy.filter((b) => b.key === null || b.what === 'deleting' || b.what === 'stream-stop') : [];
+  // M6a: the clocks' and the combined file's waits show in their own sections (after 150 ms), not at the top.
+  const pageBusy = snap !== null ? snap.busy.filter((b) => (b.key === null && b.what !== 'clocks' && b.what !== 'combine') || b.what === 'deleting' || b.what === 'stream-stop') : [];
   const canStart = instruments.some((i) => !i.logging && i.loggable);
   const anyLinked = instruments.some((i) => STARTABLE.has(i.status));
   const since = snap !== null && snap.logSince !== null ? snap.logSince : 0;
@@ -456,6 +459,7 @@ export default function BenchTool() {
         </div>
       )}
 
+      {client !== null && ready && <ClocksSection instruments={instruments} busy={snap !== null ? snap.busy : NO_BUSY} client={client} />}
       {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} folder={snap !== null ? snap.folder : null} busy={snap !== null ? snap.busy : NO_BUSY} />}
       {client !== null && ready && logging && since > 0 && <LogStrip since={since} guard={guard} bus={bus} client={client} run={run} />}
       {client !== null && diagOpen !== null && <DiagnosticsDialog client={client} instruments={instruments} start={diagOpen.key} onClose={closeDiag} onDebug={opener.debug} />}

@@ -68,6 +68,9 @@ export interface SimBenchOptions {
   /** K3: the second meter streams from the start, as a dead tab's `DATA:STREAM 1` leaves it (the browser check of
    * "Stop the stream"). Default false. */
   streaming?: boolean;
+  /** M6a: the second meter's own log runs from the start, as when the owner starts it at the meter (the browser
+   * check of "Set clocks from this computer" refusing it). Default false. */
+  ownLog?: boolean;
   /** M4: the PC's Unix ms at a stamp (default the stamp itself, as on the computer's clock) and the instruments'
    * zone (default the machine's). */
   wall?: (t: number) => number;
@@ -123,6 +126,7 @@ export class SimBench implements PortSource {
     // The first supply feeds something; the second is as the owner leaves his: CH1 armed, master off.
     this.supplies[0].setMaster(true);
     if (options.streaming === true) this.meters[1].startStream();
+    if (options.ownLog === true) this.meters[1].logging = true;
     const word = sim ? 'simulated' : 'test';
     this.ports = [
       new SimPort(clock, 'sim1', `${word} HMC8012 (1)`, this.meters[0], sim, 11),

@@ -12,13 +12,15 @@ interface Extra {
   about?: string;
   /** Shown only once the wait has lasted this long, ms (0: at once). */
   after?: number;
+  /** M6a: a word key said instead of the wait's own (a `clocks` wait that sets rather than measures). */
+  label?: string;
 }
 
 /**
  * One wait of the worker, shown (every wait is shown): what it is doing, how far where it can be counted, the time
  * so far and, from the rate so far, about how long is left. It ticks by itself once a second while it is on screen.
  */
-export default function Busy({ busy, bytes = false, about, after = 0 }: { busy: BusyView } & Extra) {
+export default function Busy({ busy, bytes = false, about, after = 0, label }: { busy: BusyView } & Extra) {
   const { t } = useI18n();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -35,7 +37,7 @@ export default function Busy({ busy, bytes = false, about, after = 0 }: { busy: 
     <p className={styles.busy} role="status" data-testid="bench-busy" data-what={busy.what}>
       <span className={styles.spinner} aria-hidden="true" />
       <span>
-        {t(`bench.busy.${busy.what}`)}{about !== undefined && <> {about}</>}…
+        {t(label ?? `bench.busy.${busy.what}`)}{about !== undefined && <> {about}</>}…
         {counted && <> {t('bench.busy.count', { done: n(busy.done), total: n(busy.total) })}</>}
         {elapsed >= 1 && <> · {t('bench.busy.elapsed', { s: Math.floor(elapsed) })}</>}
         {counted && busy.done > 0 && busy.done < busy.total && elapsed >= 1 && (

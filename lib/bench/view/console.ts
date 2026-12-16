@@ -43,6 +43,23 @@ const RULES: readonly [RegExp, string, readonly string[]][] = [
   [/ is busy: try again in a moment\.$/, 'stream.why.busy', []],
   [/ still streams after "DATA:STREAM 0"/, 'stream.why.still', []],
   [/ stopped streaming but was not identified \((.+)\)\.$/, 'stream.why.unknown', ['why']],
+  // M6a: the clocks (worker/clocks.ts, drivers/clock.ts) and the combined file (worker/combine.ts, log/combine.ts).
+  [/^Its own log runs: /, 'clock.why.ownLog', []],
+  [/^(It did not say whether its own log runs|It answered ".*" when asked whether its own log runs)/, 'clock.why.ownLogUnknown', []],
+  [/^A supply is set only when it is ticked/, 'clock.why.supply', []],
+  [/^It is not connected\.$/, 'clock.why.notConnected', []],
+  [/^No such instrument\.$/, 'con.why.gone', []],
+  [/^This version reads the clock of an HMC8012 or HMC8042 only\.$/, 'clock.why.model', []],
+  [/^Its clock could not be read, so it was not set: (.+)$/, 'clock.why.unread', ['why']],
+  [/^Set, but not measured after: (.+)$/, 'clock.why.notAfter', ['why']],
+  [/^The clocks are being set/, 'clock.why.busy', []],
+  [/^A combined file is being made/, 'comb.why.busy', []],
+  [/^(.+) is still being written: stop its log first\.$/, 'comb.why.writing', ['name']],
+  [/^(.+) and (.+) of (.+) overlap in time: combine them one at a time\.$/, 'comb.why.overlap', ['a', 'b', 'inst']],
+  [/^(.+) does not say (the meter's ADC rate|the supply's poll interval)/, 'comb.why.period', ['name']],
+  [/^(.+) is of another kind of instrument than the files of /, 'comb.why.kind', ['name']],
+  [/^(\S+) (is not a data file of Instrument control|has no column line|has columns a combined file does not know|has a column line a combined file does not know|does not say its)/, 'comb.why.notData', ['name']],
+  [/^No such file\.$/, 'comb.why.gone', []],
 ];
 
 /** The reason `text` (the worker's or the gate's English) in the page's words: a key under `bench.` and values. */

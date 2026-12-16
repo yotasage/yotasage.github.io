@@ -58,7 +58,7 @@ export interface CoreConfig {
   /** The Web Serial ports, or null where there is no Web Serial. */
   ports: PortSource | null;
   /** Makes the simulated bench. */
-  sim(clock: Clock, options?: { streaming?: boolean }): PortSource;
+  sim(clock: Clock, options?: { streaming?: boolean; ownLog?: boolean }): PortSource;
   flushMs?: number;
   /** At most one message to the page per this many ms; default 100. */
   liveMs?: number;
@@ -325,7 +325,7 @@ export class BenchCore {
   private async simulate(on: boolean, test?: SimTest): Promise<void> {
     if (on) {
       if (this.simSrc === null) {
-        this.simSrc = this.scan.add(this.cfg.sim(this.clock, { streaming: test === 'stream' }), true);
+        this.simSrc = this.scan.add(this.cfg.sim(this.clock, { streaming: test === 'stream', ownLog: test === 'own-log' }), true);
         this.ensureEvents();
         (this.events as EventLog).line(this.clock.now(), SESSION, 'note', 'simulated instruments added: their readings are made up by this tool (serial numbers starting with SIM)');
       }

@@ -5,6 +5,7 @@ import { offerDownload } from '../../lib/serial/logger/download';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import tools from '../../styles/BenchTools.module.css';
+import CombineFiles from './CombineFiles';
 import FolderBar from './FolderBar';
 import { fmtBytes, fmtCount, type LiveBus, LiveWriter } from './live';
 
@@ -27,7 +28,8 @@ const fileKey = (f: FileView): string => `${f.session}/${f.id}`;
  * This session's files and those found on load. Download only once the journal released the file (D49: `ready`, or
  * `interrupted` for what a dead session left); until then "finishing the file…". Delete asks first, in the row.
  * K4: the copy to a folder heads the section (FolderBar); each file says where it is in the folder, and a finished
- * one not there yet can be saved to it while the folder is being copied to.
+ * one not there yet can be saved to it while the folder is being copied to. M6a: a combined file says so in its line, and
+ * "Combine files" (CombineFiles), a section of its own, follows; the files it is reading cannot be deleted meanwhile.
  */
 function FilesList({ files, logging, bus, client, run, folder, busy }: Props) {
   const { t } = useI18n();
@@ -37,6 +39,8 @@ function FilesList({ files, logging, bus, client, run, folder, busy }: Props) {
   const paint = useRef<() => void>(() => {});
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
   const [confirm, setConfirm] = useState<string | null>(null);
+  // M6a: the files a combined file is being made of: Delete is off on them until it is done.
+  const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set());
 
   // The sizes of the files being written move with the live numbers of their instruments.
   paint.current = () => {
@@ -86,7 +90,7 @@ function FilesList({ files, logging, bus, client, run, folder, busy }: Props) {
       <li key={k} className={styles.file} data-state={f.state}>
         <span className={styles.fileName}>{f.name}</span>
         <span className={styles.fileMeta}>
-          {f.kind === 'events' ? t('bench.files.events') : `${f.model} ${f.serial}`}
+          {f.kind === 'events' ? t('bench.files.events') : f.kind === 'combined' ? t('bench.files.combined') : `${f.model} ${f.serial}`}
           {' · '}
           {moving ? <span data-live={k} /> : `${fmtBytes(f.size)} · ${t('bench.files.rows', { n: fmtCount(f.rows) })}`}
           {' · '}
@@ -112,7 +116,7 @@ function FilesList({ files, logging, bus, client, run, folder, busy }: Props) {
                   {pending.has(`s:${k}`) ? t('bench.folder.saving') : t('bench.folder.save')}
                 </button>
               )}
-              <button type="button" className={styles.btnQuiet} disabled={!free || pending.has(k)} title={free ? undefined : t('bench.files.notYet')} onClick={() => setConfirm(k)}>{t('bench.files.delete')}</button>
+              <button type="button" className={styles.btnQuiet} data-act="file-delete" disabled={!free || pending.has(k) || locked.has(k)} title={free ? undefined : t('bench.files.notYet')} onClick={() => setConfirm(k)}>{t('bench.files.delete')}</button>
             </>
           )}
         </span>
@@ -123,6 +127,7 @@ function FilesList({ files, logging, bus, client, run, folder, busy }: Props) {
   const current = files.filter((f) => f.current);
   const found = files.filter((f) => !f.current);
   return (
+    <>
     <section className={styles.files} id="bench-files" tabIndex={-1} ref={root} aria-label={t('bench.files.title')} data-testid="bench-files">
       <h2 className={styles.h2}>{t('bench.files.title')}</h2>
       <FolderBar folder={folder} busy={busy} files={files} client={client} run={run} />
@@ -140,6 +145,8 @@ function FilesList({ files, logging, bus, client, run, folder, busy }: Props) {
         </>
       )}
     </section>
+    <CombineFiles files={files} busy={busy} client={client} onLock={setLocked} />
+    </>
   );
 }
 

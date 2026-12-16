@@ -7,6 +7,7 @@ import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import Busy from './Busy';
 import Confirm from './Confirm';
+import { ClockLine } from './Clocks';
 import Console from './Console';
 import { ageOf, type Item, type ItemCtx, itemsFor, pinnedItems, troubleCount } from './items';
 import { paintValues } from './frontPaint';
@@ -388,6 +389,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
           </div>
           {back && <PlanField inst={inst} settings={settings} update={update} client={client} />}
           {back && <NicknameField inst={inst} client={client} />}
+          {back && <ClockLine inst={inst} client={client} />}
           {back && <Console inst={inst} client={client} />}
         </div>
       </div>
