@@ -1,0 +1,573 @@
+/* Instrument control, step X5: the diagnostics view and "Copy debug" (components/Bench/DiagnosticsDialog.tsx,
+   DebugDialog.tsx), both native modal dialogs on the --ds-* tokens. A phone gets the whole screen, the instruments
+   as a strip that scrolls sideways on its own and the entries as stacked cards. The row heights are also in the
+   component (ROW_H, CARD_H): the list is windowed. */
+
+.dialog {
+  width: min(1180px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-card);
+  background: var(--ds-surface-solid, var(--ds-surface));
+  color: var(--ds-ink);
+  box-shadow: var(--ds-shadow-card);
+  font-family: var(--ds-font-ui);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.small {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.surface {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 18px 18px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 10px;
+}
+
+.headText {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.sub {
+  margin: 2px 0 0;
+  color: var(--ds-ink-2);
+  font-size: 0.88rem;
+}
+
+.mono {
+  font-family: var(--ds-font-mono);
+}
+
+/* The instruments: all in sight at once, one click to switch. */
+.insts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inst {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-height: 44px;
+  padding: 5px 12px;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-ctrl);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inst:hover {
+  background: var(--ds-well);
+}
+
+.inst[aria-pressed='true'] {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--ds-accent);
+}
+
+.inst:focus-visible,
+.chip:focus-visible,
+.timeBtn:focus-visible,
+.scroller:focus-visible,
+.part input:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+.instName {
+  font-size: 0.9rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.instState {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ds-ink-2);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.instState[data-unseen] {
+  color: var(--ds-ink);
+  font-weight: 650;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--ds-ink-2);
+}
+
+.inst[data-status='connected'] .dot {
+  background: var(--ds-good);
+}
+
+.inst[data-status='paused'] .dot,
+.inst[data-status='starting'] .dot,
+.inst[data-status='stopping'] .dot {
+  background: var(--ds-warn);
+}
+
+.inst[data-status='lost'] .dot,
+.inst[data-status='notAnswering'] .dot,
+.inst[data-status='frozen'] .dot {
+  background: var(--ds-bad);
+}
+
+/* Filters: kinds with their counts, and text. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 16px;
+}
+
+.chips {
+  display: flex;
+  flex: 1 1 420px;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.chip {
+  min-height: 32px;
+  padding: 3px 10px;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.chip b {
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip:hover {
+  background: var(--ds-well);
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
+  font-weight: 650;
+}
+
+.search {
+  display: flex;
+  flex: 0 1 300px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.showing {
+  flex: 1 1 260px;
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.acks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* The entries: a table of fixed-height rows, windowed. */
+.table {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-ctrl);
+  overflow: hidden;
+}
+
+.headRow,
+.row {
+  display: grid;
+  grid-template-columns: 108px 132px 170px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.3fr);
+  align-items: center;
+  column-gap: 10px;
+  padding: 0 10px;
+}
+
+.thead {
+  border-bottom: 1px solid var(--ds-border);
+  background: var(--ds-well);
+}
+
+.headRow {
+  min-height: 32px;
+  color: var(--ds-ink-2);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.scroller {
+  position: relative;
+  height: min(52vh, 540px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.spacer {
+  position: relative;
+  min-height: 100%;
+}
+
+.row {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  box-sizing: border-box;
+  height: var(--row-h);
+  border-bottom: 1px solid var(--ds-border);
+  font-size: 0.84rem;
+}
+
+.row > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row[data-new] {
+  background: var(--ds-warn-soft);
+  box-shadow: inset 3px 0 0 var(--ds-warn);
+}
+
+.row[data-chosen] {
+  background: var(--ds-accent-soft);
+  box-shadow: inset 3px 0 0 var(--ds-accent);
+}
+
+.timeBtn {
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius-sm);
+  background: none;
+  color: var(--ds-ink);
+  font-family: var(--ds-font-mono);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-decoration-color: var(--ds-border-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.timeBtn:hover {
+  background: var(--ds-well);
+}
+
+.cInst {
+  color: var(--ds-ink-2);
+}
+
+.cKind {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.row[data-warning] .cKind {
+  font-weight: 650;
+}
+
+.warnMark {
+  width: 10px;
+  height: 9px;
+  flex: 0 0 auto;
+  background: var(--ds-warn);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.newTag {
+  padding: 0 5px;
+  border: 1px solid var(--ds-warn);
+  border-radius: var(--ds-radius-pill);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.cCmd,
+.cRaw {
+  font-family: var(--ds-font-mono);
+  font-size: 0.8rem;
+}
+
+.empty {
+  margin: 0;
+  padding: 18px 12px;
+  color: var(--ds-ink-2);
+  font-size: 0.88rem;
+}
+
+/* One entry in full, selectable. */
+.entry {
+  padding: 10px 12px;
+  border: 1px solid var(--ds-accent);
+  border-radius: var(--ds-radius-ctrl);
+  background: var(--ds-accent-soft);
+}
+
+.entry dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 3px 14px;
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.entry dt {
+  font-weight: 650;
+}
+
+.entry dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.note {
+  margin: 0;
+  color: var(--ds-ink-2);
+  font-size: 0.82rem;
+}
+
+/* Copy debug */
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-ctrl);
+}
+
+.parts legend {
+  padding: 0 4px;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.part {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.part input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  flex: 0 0 auto;
+  accent-color: var(--ds-accent);
+}
+
+.entriesField {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding-left: 26px;
+  font-size: 0.88rem;
+}
+
+.num {
+  width: 110px;
+}
+
+.size {
+  min-height: 1.3em;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.debugActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.copied {
+  color: var(--ds-good);
+  font-weight: 700;
+}
+
+.refused p {
+  margin: 0 0 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.area {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 160px;
+  padding: 8px;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-ctrl);
+  background: var(--ds-well);
+  color: var(--ds-ink);
+  font-family: var(--ds-font-mono);
+  font-size: 0.78rem;
+}
+
+/* The Instruments bar's Diagnostics button: the new warnings of all instruments. */
+.barCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--ds-warn);
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-warn-soft);
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 759px) {
+  .dialog,
+  .small {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .surface {
+    padding: 12px 12px 16px;
+  }
+
+  .insts {
+    flex-wrap: nowrap;
+    margin: 0 -12px;
+    padding: 0 12px 4px;
+    overflow-x: auto;
+    scroll-padding-inline: 12px;
+    scroll-snap-type: x proximity;
+  }
+
+  .inst {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+  }
+
+  .chip {
+    min-height: 44px;
+  }
+
+  .search {
+    flex: 1 1 100%;
+  }
+
+  .search input,
+  .entriesField,
+  .entriesField input {
+    min-height: 44px;
+  }
+
+  .summary :global(button),
+  .head :global(button),
+  .debugActions :global(button) {
+    min-height: 44px;
+  }
+
+  .part {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .thead {
+    display: none;
+  }
+
+  .scroller {
+    height: 58dvh;
+  }
+
+  /* A card per entry: time and kind, the instrument, the message, the question and the raw text. The whole card
+     answers a press on its time. */
+  .row {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'time kind'
+      'inst inst'
+      'msg msg'
+      'cmd raw';
+    align-content: center;
+    row-gap: 1px;
+    padding: 6px 10px;
+  }
+
+  .cTime { grid-area: time; }
+  .cKind { grid-area: kind; justify-self: end; }
+  .cInst { grid-area: inst; }
+  .cMsg { grid-area: msg; }
+  .cCmd { grid-area: cmd; }
+  .cRaw { grid-area: raw; justify-self: end; max-width: 100%; }
+
+  .timeBtn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+}

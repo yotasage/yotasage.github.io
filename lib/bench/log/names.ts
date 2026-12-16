@@ -1,0 +1,86 @@
+// File names of the bench's logs (D50): `HMC8012_<serial>_<n>.CSV` and `HMC8042_<serial>_<n>.CSV`, with no date, so
+// the INL & DNL analyser (lib/inl/logs.ts `nameParts`: a stem and a trailing number) joins the files of one
+// instrument across midnight, settings changes and reloads. `<n>` counts up per instrument and is never used twice:
+// the next one is one past the highest found in the bench root (every session's manifest) and in the root's own
+// `names.json`, which remembers the highest ever given, also for files deleted since. The events file has the
+// session's start in its name and no trailing number.
+
+const clean = (s: string): string => s.replace(/[^A-Za-z0-9]+/g, '');
+
+/** `HMC8012_029970603`: the model in capitals and the serial number, letters and digits only. */
+export function instrumentStem(model: string, serial: string): string {
+  return `${clean(model).toUpperCase() || 'INSTRUMENT'}_${clean(serial) || 'NOSERIAL'}`;
+}
+
+/** `HMC8012_029970603_3.CSV`. */
+export function dataName(model: string, serial: string, n: number): string {
+  return `${instrumentStem(model, serial)}_${n}.CSV`;
+}
+
+export interface DataName {
+  /** `HMC8012_029970603`. */
+  stem: string;
+  model: string;
+  serial: string;
+  n: number;
+}
+
+const DATA_NAME = /^([A-Za-z0-9]+)_([A-Za-z0-9]+)_(\d{1,9})\.CSV$/i;
+
+/** The parts of a data file's name, or null for any other name (the events file). */
+export function parseDataName(name: string): DataName | null {
+  const m = DATA_NAME.exec(name);
+  if (!m) return null;
+  const model = m[1].toUpperCase();
+  return { stem: `${model}_${m[2]}`, model, serial: m[2], n: Number(m[3]) };
+}
+
+const p2 = (n: number): string => (n < 10 ? `0${n}` : `${n}`);
+
+/** `InstrumentControl_events_2026-12-15_093000.txt` from the session's start as local fields (a Date whose UTC
+ * fields are the local ones, `localFields` of lib/serial/logger/format.ts). */
+export function eventsName(local: Date): string {
+  const date = `${local.getUTCFullYear()}-${p2(local.getUTCMonth() + 1)}-${p2(local.getUTCDate())}`;
+  return `InstrumentControl_events_${date}_${p2(local.getUTCHours())}${p2(local.getUTCMinutes())}${p2(local.getUTCSeconds())}.txt`;
+}
+
+export const isEventsName = (name: string): boolean => /^InstrumentControl_events_/i.test(name);
+
+/** The highest `<n>` given per instrument. */
+export class NameCounter {
+  private readonly highest = new Map<string, number>();
+  /** Called when a new number was given (the store saves `names.json`). */
+  onChange: (() => void) | null = null;
+
+  /** Takes note of a name that exists. */
+  seen(name: string): void {
+    const p = parseDataName(name);
+    if (p !== null && p.n > (this.highest.get(p.stem) ?? 0)) this.highest.set(p.stem, p.n);
+  }
+
+  /** Takes the counts of a saved `names.json` (anything else is ignored). */
+  load(json: unknown): void {
+    if (json === null || typeof json !== 'object') return;
+    for (const [stem, n] of Object.entries(json as Record<string, unknown>)) {
+      if (typeof n === 'number' && Number.isSafeInteger(n) && n > (this.highest.get(stem) ?? 0)) this.highest.set(stem, n);
+    }
+  }
+
+  /** The number the next file of this instrument gets, without taking it. */
+  peek(model: string, serial: string): number {
+    return (this.highest.get(instrumentStem(model, serial)) ?? 0) + 1;
+  }
+
+  /** The next free name of this instrument. */
+  next(model: string, serial: string): string {
+    const stem = instrumentStem(model, serial);
+    const n = (this.highest.get(stem) ?? 0) + 1;
+    this.highest.set(stem, n);
+    this.onChange?.();
+    return `${stem}_${n}.CSV`;
+  }
+
+  toJSON(): Record<string, number> {
+    return Object.fromEntries(this.highest);
+  }
+}

@@ -1,0 +1,137 @@
+// A simulated bench: two HMC8012 and two HMC8042 behind ports the bench core opens as it opens Web Serial ports
+// ("Try with simulated instruments", and the unit tests' and later the browser harness's instruments). On the
+// computer's clock it runs in real time; on a fake clock a test moves it. The serial numbers start with SIM, so
+// the file names (`HMC8012_SIM0001_1.CSV`), the headers and the events file all say what the readings are.
+
+import type { Clock } from '../clock';
+import type { SimDevice } from '../transport/sim';
+import { measuredLatency, SimTransport } from '../transport/sim';
+import type { Transport } from '../transport/transport';
+import type { PortHandle, PortSource } from '../worker/ports';
+import { SimHmc8012 } from './hmc8012';
+import { SimHmc8042 } from './hmc8042';
+
+export class SimPort implements PortHandle {
+  readonly usb = '';
+  frozen = false;
+  private there = true;
+  /** It was away since its last open: a transport that never closed (a hung one) went with the device. */
+  private away = false;
+  /** Times it was opened. */
+  opens = 0;
+  /** Plugged in. */
+  get present(): boolean {
+    return this.there;
+  }
+  set present(on: boolean) {
+    if (!on) this.away = true;
+    this.there = on;
+  }
+  get left(): boolean {
+    return !this.there;
+  }
+  /** The transport of its present (or last) life. */
+  transport: SimTransport | null = null;
+
+  constructor(
+    private readonly clock: Clock,
+    readonly id: string,
+    readonly label: string,
+    /** The instrument on it; a test swaps two ports' devices to move the cables. */
+    public device: SimDevice,
+    readonly simulated: boolean,
+    private readonly seed: number,
+  ) {}
+
+  open(): Promise<Transport> {
+    if (!this.present) return Promise.reject(new Error('The port is gone.'));
+    if (this.frozen) return Promise.reject(new Error('The port is frozen.'));
+    if (this.transport !== null && this.transport.open && !this.away) return Promise.reject(new Error('The port is already open.'));
+    this.away = false;
+    this.opens++;
+    this.transport = new SimTransport(this.clock, this.device, { latency: measuredLatency, seed: this.seed + this.opens, split: 0.03 });
+    return Promise.resolve(this.transport);
+  }
+}
+
+export interface SimBenchOptions {
+  /** Serial numbers of meter 1, meter 2, supply 1, supply 2. Default `SIM0001` to `SIM0004`. */
+  serials?: [string, string, string, string];
+  /** Whether its ports say they are simulated (the page's label). Default true. */
+  simulated?: boolean;
+  /** ADC rate of the two meters. Default SLOW. */
+  rate?: string;
+  /** Time between the meters' readings per rate, as `SimHmc8012` takes it. */
+  periodMs?: { SLOW?: number; MED?: number; FAST?: number };
+}
+
+function hash(n: number): number {
+  let z = (n | 0) + 0x9e3779b9;
+  z = Math.imul(z ^ (z >>> 16), 0x85ebca6b);
+  z = Math.imul(z ^ (z >>> 13), 0xc2b2ae35);
+  return ((z ^ (z >>> 16)) >>> 0) / 4294967296;
+}
+
+/** A 16-step staircase, 2 s a step, with 20 µV of noise: what a DAC under test gives. */
+function staircase(sign: number): (t: number) => number {
+  return (t) => sign * (-2.4 + 0.32 * (Math.floor(t / 2000) & 15)) + 2e-5 * (hash(Math.round(t)) - 0.5);
+}
+
+export class SimBench implements PortSource {
+  readonly meters: [SimHmc8012, SimHmc8012];
+  readonly supplies: [SimHmc8042, SimHmc8042];
+  readonly ports: SimPort[];
+  private readonly watchers: (() => void)[] = [];
+
+  constructor(clock: Clock, options: SimBenchOptions = {}) {
+    const s = options.serials ?? ['SIM0001', 'SIM0002', 'SIM0003', 'SIM0004'];
+    const sim = options.simulated ?? true;
+    const rate = options.rate ?? 'SLOW';
+    this.meters = [
+      new SimHmc8012(clock, { serial: s[0], rate, input: staircase(1), periodMs: options.periodMs }),
+      new SimHmc8012(clock, { serial: s[1], rate, input: staircase(-1), phaseMs: 63, periodMs: options.periodMs }),
+    ];
+    this.supplies = [new SimHmc8042(clock, { serial: s[2] }), new SimHmc8042(clock, { serial: s[3] })];
+    // The first supply feeds something; the second is as the owner leaves his: CH1 armed, master off.
+    this.supplies[0].setMaster(true);
+    const word = sim ? 'simulated' : 'test';
+    this.ports = [
+      new SimPort(clock, 'sim1', `${word} HMC8012 (1)`, this.meters[0], sim, 11),
+      new SimPort(clock, 'sim2', `${word} HMC8012 (2)`, this.meters[1], sim, 23),
+      new SimPort(clock, 'sim3', `${word} HMC8042 (1)`, this.supplies[0], sim, 37),
+      new SimPort(clock, 'sim4', `${word} HMC8042 (2)`, this.supplies[1], sim, 41),
+    ];
+  }
+
+  list(): Promise<PortHandle[]> {
+    return Promise.resolve(this.ports.filter((p) => p.present));
+  }
+
+  watch(fn: () => void): () => void {
+    this.watchers.push(fn);
+    return () => {
+      const i = this.watchers.indexOf(fn);
+      if (i >= 0) this.watchers.splice(i, 1);
+    };
+  }
+
+  /** A port came or went (after changing `present` or swapping devices). */
+  changed(): void {
+    for (const fn of this.watchers.slice()) fn();
+  }
+
+  /** Every command line any of the four received. */
+  commands(): string[] {
+    return [...this.meters[0].log, ...this.meters[1].log, ...this.supplies[0].log, ...this.supplies[1].log];
+  }
+
+  dispose(): void {
+    for (const m of this.meters) m.stopStream();
+    for (const p of this.ports) p.transport?.drop('The simulated bench was removed.');
+    this.watchers.length = 0;
+  }
+}
+
+export function simBench(clock: Clock, options?: SimBenchOptions): SimBench {
+  return new SimBench(clock, options);
+}

@@ -40,6 +40,7 @@ const CANONICAL_TITLES = {
   '/licenses': 'Open-Source Licenses',
   '/references': 'References',
   '/simsetup/main': 'FFT & coherent sampling',
+  '/instruments/main': 'Instrument control',
   '/fft/main': 'FFT & spectrum analyzer',
   '/plotter/main': 'Plotter & waveform viewer',
   '/inl-dnl/main': 'INL & DNL analyser',

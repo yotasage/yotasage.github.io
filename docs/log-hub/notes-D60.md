@@ -106,6 +106,70 @@ What it adds to the above:
 - **A receiver’s refusals and rate limit need CORS headers**, and a rate limit should be counted per sender: three tabs
   loading at once tripped the kit’s single count.
 
+## The first night of the long run (2026-12-14 19:46 to 2026-12-15 11:18, local time)
+
+The lab PC’s three tabs (page at the Funnel address, receiver the named Cloudflare tunnel, hidden, Web Lock held)
+after 15.5 hours:
+
+| Tab | POSTs, failed | WebSocket losses | Page socket at the reading |
+|---|---|---|---|
+| Edge 159 | 925, none | 5 | open for 7 h 44 min |
+| Firefox 162 | 932, none | 6 | open for 7 h 44 min |
+| Chrome 158 | 925, none | 4 | open for 8 h 06 min |
+
+- **No gap over 90 s between a tab’s POSTs all night**, through every event below.
+- **Cloudflare’s own closes** (code 1001, "CloudFlare WebSocket proxy restarting") all came between 20:44 and 00:03,
+  six of them; after that sockets lived two to three and a half hours.
+- **The receiver PC’s wired network card was dead from 00:05:11 to 10:44:25** (an Intel I225-V that reset by itself;
+  Windows went on showing it as up with its default route, and the PC stayed online over Wi-Fi; found by another
+  session, F53 in the owner’s router investigation, outside this repository). What the reach test saw of it:
+  - every open WebSocket through Cloudflare, from the lab and from a home connection alike, dropped at 00:05:15 to
+    00:05:49 with no close frame, and new ones were open within about 20 s; the POSTs went on without a gap;
+  - **nothing arrived through Tailscale Funnel for the whole time**, about 10 h 40 min, and it worked again by itself
+    within minutes of the adapter being disabled and enabled. Suspected, not shown: Tailscale stays bound to the
+    interface Windows calls the default route. Tailscale’s own log was not read.
+  - So from 00:05 to 10:44 the receiver was reached over the PC’s Wi-Fi. The single losses in that time (Chrome
+    03:12, Edge and Firefox 03:34, the home tab 00:37, 02:51 and 06:43) say more about that Wi-Fi than about
+    Cloudflare or the university’s network; 06:43 coincides with a logged event on the owner’s router.
+- **A Chrome 159 tab on a home connection** ran from 23:05 to 06:43: 453 POSTs, none failed.
+- **The kit’s automatic sending goes only to the page’s own address**, here Funnel, so each lab tab failed 21 sends in
+  a row and caught up when Funnel was back (nothing lost: each file carries the whole run). A fallback to the
+  receiver’s address is not built.
+
+What it adds:
+
+- **The named Cloudflare tunnel recovered from a dead network path in seconds, Funnel not in over ten hours.** For a
+  receiver left unattended that is a real difference between the two routes, as far as the suspicion above holds.
+- **O11**: over 15.5 hours and about 2,800 POSTs none failed, while each tab lost 4 to 6 WebSockets. Reopening took
+  well under a second each time the path was up.
+
+## Second day, reading at 16:02 (2026-12-15, local time)
+
+20 h 16 min into the run, the lab PC’s three tabs: Edge 1,207 POSTs, Firefox 1,216, Chrome 1,206, none failed and no gap
+over 90 s since the last reading. Page sockets open for 2 h 19 min, every Ping answered.
+
+- **13:43:3x: all three lab tabs lost their page sockets at the same moment** (code 1006) and had new ones open at
+  13:43:38. The receiver noticed 23 to 35 s later, when its writes failed. Chrome also lost one at 13:30. Both ends
+  of this PC’s network were up (the wired card has worked since 10:44), so the cause is between them; not found.
+- **Strangers found the Funnel address**: a scanner posing as an Android phone (13:40), "CMS-Checker" (13:41) and
+  ClaudeBot (15:07) each fetched it once, as a public HTTPS name is listed in certificate transparency logs. The token
+  was no longer shown on the page; none of them tried one. A receiver on a public name gets visitors like these from
+  the first day.
+- The phone’s old tab (Chrome on Android) woke at 13:05 and 13:17 when its screen was opened, sent its results and
+  stopped again.
+
+## Second day, reading at 20:06 (2026-12-15, local time)
+
+24 h 20 min into the run: Edge 1,449 POSTs, Firefox 1,460, Chrome 1,449, none failed and no gap over 90 s. Page
+sockets open for 3.4 to 3.9 hours. Four single losses since 16:02 (Edge 16:10 and 16:30, Firefox 16:14, Chrome
+16:45), each with no close frame and a new socket within seconds. Automatic sends every 30 minutes from every tab.
+
+- **A secrets scanner tried the Funnel address** at 17:04 to 17:53: 272 requests for `/.git/config`, `/.env` in
+  about forty spellings and folders, and the like, all answered 404 (the kit serves a fixed list of files). Three other
+  unknown visitors loaded the page once each (one through the Cloudflare name, from the United States). The kit logs
+  a 404 without the sender’s address; the Log hub’s receiver should log it, and should serve nothing but its own
+  fixed paths, as the kit does.
+
 ## Not tested
 
 - Safari and an iPhone (planned for late December 2026).

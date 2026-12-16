@@ -1,0 +1,212 @@
+// The page's end of the bench worker: commands as promises, the state as one object to subscribe to. Runs in Node
+// too (the tests put it straight on a core); spawn.ts makes the real worker.
+
+import { PROTOCOL, type Command, type DebugReport, type DiagnosticsReply, type LiveView, type Snapshot, type WorkerMessage } from './protocol';
+
+type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport };
+
+/** What the client needs of a Worker. */
+export interface WorkerLike {
+  postMessage(message: Command): void;
+  onmessage: ((e: { data: unknown }) => void) | null;
+  onerror: ((e: unknown) => void) | null;
+  terminate(): void;
+}
+
+/** What the page renders. A new object for every message, so it can be used as React state as it is. */
+export interface BenchView {
+  /** The last snapshot (modules-worker.md); null before the first. */
+  state: Snapshot | null;
+  /** The newest numbers per instrument key (from the snapshot or a later live message). */
+  live: ReadonlyMap<string, LiveView>;
+  /** Any instrument is logging: hold the page's Web Lock and wake lock while true (D38, D51). */
+  logging: boolean;
+  /** The worker died or reported an error nobody caught; null when all is well. */
+  error: string | null;
+}
+
+export interface BenchSupport {
+  /** Dedicated module workers and the origin's private storage (needed for anything at all). */
+  worker: boolean;
+  storage: boolean;
+  /** Web Serial (needed for real instruments; the simulated ones work without). */
+  serial: boolean;
+  /** Why the tool cannot run here, in plain words; null when it can. */
+  message: string | null;
+}
+
+/** What this browser has. The storage's sync access handles can only be tested in the worker: when they are
+ * missing, `start()` rejects and the snapshot's `boot` is `failed` with the reason in `problems`. */
+export function benchSupport(env: { Worker?: unknown; navigator?: { serial?: unknown; storage?: { getDirectory?: unknown } } } = globalThis as never): BenchSupport {
+  const worker = typeof env.Worker === 'function';
+  const nav = env.navigator;
+  const storage = !!nav && !!nav.storage && typeof nav.storage.getDirectory === 'function';
+  const serial = !!nav && !!nav.serial;
+  const message = !worker
+    ? 'This browser cannot run the tool: it has no web workers.'
+    : !storage
+      ? 'This browser cannot run the tool: it has no private file storage for the logs (not available in private windows of some browsers).'
+      : null;
+  return { worker, storage, serial, message };
+}
+
+interface Waiting {
+  resolve(m: Extra): void;
+  reject(e: Error): void;
+}
+
+export class BenchClient {
+  view: BenchView = { state: null, live: new Map(), logging: false, error: null };
+  private readonly waiting = new Map<number, Waiting>();
+  private readonly listeners: ((view: BenchView) => void)[] = [];
+  private req = 0;
+  private dead = false;
+
+  constructor(private readonly worker: WorkerLike) {
+    worker.onmessage = (e) => this.take(e.data as WorkerMessage);
+    worker.onerror = (e) => {
+      const text = e && typeof e === 'object' && 'message' in e && typeof (e as { message: unknown }).message === 'string' ? (e as { message: string }).message : 'unknown error';
+      this.die(`The tool's worker stopped: ${text}`);
+    };
+  }
+
+  /** Any instrument is logging. */
+  get logging(): boolean {
+    return this.view.logging;
+  }
+
+  /** Calls `fn` with the view now and after every message; returns a function that stops it. */
+  subscribe(fn: (view: BenchView) => void): () => void {
+    this.listeners.push(fn);
+    fn(this.view);
+    return () => {
+      const i = this.listeners.indexOf(fn);
+      if (i >= 0) this.listeners.splice(i, 1);
+    };
+  }
+
+  // Commands: each resolves when the worker has done it (the view already shows the result) and rejects with the
+  // worker's reason.
+
+  /** Opens the storage and finds files of earlier sessions. Sends nothing to any instrument. */
+  start(): Promise<void> {
+    return this.send({ type: 'hello', req: 0, version: PROTOCOL });
+  }
+  /** "Connect all" (also the entry point for connect-on-load, B1b): call after `requestPort` gave a new port, too. */
+  connect(key?: string): Promise<void> {
+    return this.send({ type: 'connect', req: 0, key });
+  }
+  simulate(on: boolean): Promise<void> {
+    return this.send({ type: 'simulate', req: 0, on });
+  }
+  disconnect(key?: string): Promise<void> {
+    return this.send({ type: 'disconnect', req: 0, key });
+  }
+  startLog(keys?: string[]): Promise<void> {
+    return this.send({ type: 'log', req: 0, on: true, keys });
+  }
+  stopLog(keys?: string[]): Promise<void> {
+    return this.send({ type: 'log', req: 0, on: false, keys });
+  }
+  panel(key: string, pause: boolean): Promise<void> {
+    return this.send({ type: 'panel', req: 0, key, pause });
+  }
+  note(text: string): Promise<void> {
+    return this.send({ type: 'note', req: 0, text });
+  }
+  remove(session: string, id: string): Promise<void> {
+    return this.send({ type: 'remove', req: 0, session, id });
+  }
+  forget(key: string): Promise<void> {
+    return this.send({ type: 'forget', req: 0, key });
+  }
+  stopAll(): Promise<void> {
+    return this.send({ type: 'stopAll', req: 0 });
+  }
+  /** The file's bytes (a Blob backed by the stored file, not a copy in memory) and its name. */
+  async download(session: string, id: string): Promise<{ blob: Blob; name: string }> {
+    const m = await this.ask({ type: 'download', req: 0, session, id });
+    if (!m.blob) throw new Error('The worker sent no file.');
+    return { blob: m.blob, name: m.name ?? id };
+  }
+  /** X2 (W1): the diagnostic entries since connect, of one instrument or all; `since` a `seq` for only newer
+   * ones, `limit` the newest so many per instrument. Works in any state of the worker. */
+  async diagnostics(o: { key?: string; since?: number; limit?: number } = {}): Promise<DiagnosticsReply> {
+    const m = await this.ask({ type: 'diagnostics', req: 0, ...o });
+    if (!m.diagnostics) throw new Error('The worker sent no diagnostics.');
+    return m.diagnostics;
+  }
+  /** X2 (W4): the visitor has seen the warnings of `key` (of all without it) up to `upTo` (an entry's `seq`). */
+  ackDiagnostics(upTo: number, key?: string): Promise<void> {
+    return this.send({ type: 'ackDiagnostics', req: 0, key, upTo });
+  }
+  /** X2 (W2): "Copy debug", everything the worker knows now as one JSON-able object. */
+  async debug(entries?: number): Promise<DebugReport> {
+    const m = await this.ask({ type: 'debug', req: 0, entries });
+    if (!m.debug) throw new Error('The worker sent no debug report.');
+    return m.debug;
+  }
+  /** Stops everything, closes the files and ends the worker. */
+  async shutdown(): Promise<void> {
+    try {
+      await this.send({ type: 'shutdown', req: 0 });
+    } finally {
+      this.dead = true;
+      this.worker.terminate();
+    }
+  }
+
+  private async send(cmd: Command): Promise<void> {
+    await this.ask(cmd);
+  }
+
+  private ask(cmd: Command): Promise<Extra> {
+    if (this.dead) return Promise.reject(new Error(this.view.error ?? 'The worker has ended.'));
+    cmd.req = ++this.req;
+    return new Promise((resolve, reject) => {
+      this.waiting.set(cmd.req, { resolve, reject });
+      this.worker.postMessage(cmd);
+    });
+  }
+
+  private take(m: WorkerMessage): void {
+    switch (m.type) {
+      case 'state': {
+        const live = new Map<string, LiveView>();
+        for (const l of m.state.live) live.set(l.key, l);
+        this.show({ state: m.state, live, logging: m.state.logging, error: this.view.error });
+        break;
+      }
+      case 'live': {
+        const live = new Map(this.view.live);
+        for (const l of m.live) live.set(l.key, l);
+        this.show({ ...this.view, live });
+        break;
+      }
+      case 'done': {
+        const w = this.waiting.get(m.req);
+        if (!w) break;
+        this.waiting.delete(m.req);
+        // `in`, not `m.ok`: the repo-wide tsconfig (strict off) does not narrow on a boolean
+        if ('error' in m) w.reject(new Error(m.error));
+        else w.resolve(m);
+        break;
+      }
+      case 'fatal':
+        this.show({ ...this.view, error: m.message });
+        break;
+    }
+  }
+
+  private show(view: BenchView): void {
+    this.view = view;
+    for (const fn of this.listeners.slice()) fn(view);
+  }
+
+  private die(message: string): void {
+    this.dead = true;
+    this.show({ ...this.view, error: message });
+    for (const w of this.waiting.values()) w.reject(new Error(message));
+    this.waiting.clear();
+  }
+}

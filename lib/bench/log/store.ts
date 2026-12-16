@@ -1,0 +1,299 @@
+// The bench's storage (D43, D49): a thin layer over the serial monitor's journal (lib/serial/logger/journal.ts,
+// used as it is) with the root folder `bench` in the origin's private storage. One session folder per worker life;
+// every data file and the events file is one journal entry, written through a sync access handle (dedicated worker
+// only). B1a has the journal, recovery on load and Download: no copy to a folder, no rotation.
+//
+// Durability: every row is handed to the file at once (one `write` on the sync handle per row, no buffer of our
+// own), so a closed tab or a crashed worker loses no row that was written. The journal flushes the files to the disk
+// at most once per `flushMs`: 1000 ms here (the serial monitor uses 100), so a power cut or a crash of the whole
+// browser loses at most about a second of rows, and the worker is not held up by a flush more than once a second
+// (a flush can take 10 ms, which would delay the stamp of a meter reply). A closed file's handle is released at the
+// next flush: `released` fires then, and only then may the file be offered for download (D49).
+//
+// The journal's Web Lock is named `serial-journal:<session>` whatever the root (a fixed prefix in journal.ts):
+// harmless, as session names are random and recovery only looks at the folders of its own root.
+
+import type { Clock } from '../clock';
+import { logBlob } from '../../serial/logger/download';
+import { errName, type DirLike } from '../../serial/logger/files';
+import type { LogFormat } from '../../serial/logger/format';
+import { Journal, type JournalEntry } from '../../serial/logger/journal';
+import { logFile, prune, readManifest, scanLogs, sessionDirs, settle, type FoundLog } from '../../serial/logger/recover';
+import type { LogFile } from '../../serial/logger/sink';
+import type { LogTime } from './hmcFormat';
+import { NameCounter, parseDataName } from './names';
+
+/** The bench's folder in the origin's private storage. */
+export const BENCH_ROOT = 'bench';
+export const NAMES_FILE = 'names.json';
+
+/** The bench's root in OPFS (worker or page). */
+export async function benchRoot(): Promise<DirLike> {
+  const opfs = await navigator.storage.getDirectory();
+  return (await opfs.getDirectoryHandle(BENCH_ROOT, { create: true })) as unknown as DirLike;
+}
+
+/** A file as the page lists it. */
+export interface StoredFile {
+  session: string;
+  /** The journal file in the session folder (`j000001`): with `session`, the file's key. */
+  id: string;
+  name: string;
+  kind: 'data' | 'events';
+  /** `HMC8012`, the serial number and `<n>` of a data file; '' and 0 for the events file. */
+  model: string;
+  serial: string;
+  n: number;
+  /** Bytes and rows (events: lines) written. For a file of a session that died: the bytes up to the last whole line. */
+  size: number;
+  rows: number;
+  /** `writing`: open. `closing`: closed, its handle not yet released (no download yet, D49). `ready`: can be
+   * downloaded or deleted. `interrupted`: left open by a session that died; what was kept can be downloaded. */
+  state: 'writing' | 'closing' | 'ready' | 'interrupted';
+  /** Unix ms of the start and of the close (0 while open). */
+  started: number;
+  ended: number;
+  error: string | null;
+}
+
+/** A file of an earlier session, found on load. */
+export interface RecoveredFile extends StoredFile {
+  found: FoundLog;
+}
+
+function stored(session: string, e: JournalEntry, state: StoredFile['state'], size: number): StoredFile {
+  const p = parseDataName(e.name);
+  return {
+    session, id: e.id, name: e.name, kind: p ? 'data' : 'events', model: p ? p.model : '', serial: p ? p.serial : '', n: p ? p.n : 0,
+    size, rows: e.records, state, started: e.wall, ended: e.ended, error: e.error,
+  };
+}
+
+export interface StoreOptions {
+  clock: Clock;
+  time: LogTime;
+  /** At most one flush per this many ms; default 1000. */
+  flushMs?: number;
+  /** Hold the session's Web Lock; default: when `navigator.locks` exists. */
+  lock?: boolean;
+}
+
+export class BenchStore {
+  readonly names = new NameCounter();
+  readonly time: LogTime;
+  private readonly entryOf = new Map<LogFile, JournalEntry>();
+  private readonly free = new Set<string>();
+  private readonly watchers: ((file: StoredFile) => void)[] = [];
+  private index = 0;
+  private saving: Promise<void> = Promise.resolve();
+  private namesDirty = false;
+  private closed = false;
+  /** Errors of the journal and of saving `names.json`, newest last (the page shows them). */
+  readonly errors: string[] = [];
+
+  private constructor(
+    readonly root: DirLike,
+    readonly journal: Journal,
+    time: LogTime,
+    private readonly cancels: Set<() => void>,
+  ) {
+    this.time = time;
+    journal.listen((e) => {
+      if (e.type === 'released' && e.entry) {
+        this.free.add(e.entry.id);
+        const file = this.describe(e.entry);
+        for (const fn of this.watchers.slice()) fn(file);
+      } else if (e.type === 'error') this.errors.push(e.error);
+    });
+    this.names.onChange = () => this.saveNames();
+  }
+
+  /** Starts a session in `root`: reads which names are taken, then opens the journal. */
+  static async open(root: DirLike, o: StoreOptions): Promise<BenchStore> {
+    const clock = o.clock;
+    const cancels = new Set<() => void>();
+    const names: string[] = [];
+    for (const dir of await sessionDirs(root)) {
+      const m = await readManifest(dir);
+      if (m) for (const e of m.entries) names.push(e.name);
+    }
+    let saved: unknown = null;
+    try {
+      saved = JSON.parse(await (await (await root.getFileHandle(NAMES_FILE)).getFile()).text());
+    } catch {
+      // no names.json yet, or one that does not parse: the manifests count
+    }
+    const journal = await Journal.start(root, {
+      flushMs: o.flushMs ?? 1000,
+      lock: o.lock,
+      wall: () => clock.now() + o.time.offsetMs,
+      mono: () => clock.now(),
+      timer: (fn, ms) => {
+        const cancel = clock.timer(ms, () => {
+          cancels.delete(cancel);
+          fn();
+        });
+        cancels.add(cancel);
+      },
+    });
+    const store = new BenchStore(root, journal, o.time, cancels);
+    for (const n of names) store.names.seen(n);
+    store.names.load(saved);
+    return store;
+  }
+
+  get session(): string {
+    return this.journal.session;
+  }
+
+  // --- files -----------------------------------------------------------------------------------------------------
+
+  /** Opens a new file that starts at stamp `t`. `logger` is the instrument's key (`HMC8012:029970603`) or `events`. */
+  create(name: string, logger: string, format: LogFormat, t: number): LogFile {
+    const wall = t + this.time.offsetMs;
+    const file: LogFile = { logger, loggerId: 0, name, format, index: this.index++, pair: { stamp: t, wall }, stamp: t, wall, bytes: 0, records: 0 };
+    this.journal.open(file);
+    this.entryOf.set(file, this.journal.entries[this.journal.entries.length - 1]);
+    return file;
+  }
+
+  /** Appends bytes (whole lines) at once. The caller raises `file.records` first; `data` may be a view that is
+   * used again after the call. */
+  write(file: LogFile, data: Uint8Array): void {
+    file.bytes += data.length;
+    this.journal.write(file, data);
+  }
+
+  /** Closes a file; its handle is released at the next flush (`released`). */
+  close(file: LogFile): void {
+    this.journal.close(file, 'stop');
+  }
+
+  /** The journal entry of a file this store opened. */
+  entry(file: LogFile): JournalEntry {
+    const e = this.entryOf.get(file);
+    if (!e) throw new Error(`${file.name} is not a file of this store`);
+    return e;
+  }
+
+  /** Flushes now (the journal's timer does it by itself; call before reading a file back in a test or at the end). */
+  flush(): void {
+    this.journal.flush();
+  }
+
+  // --- for the page ----------------------------------------------------------------------------------------------
+
+  private describe(e: JournalEntry): StoredFile {
+    return stored(this.session, e, e.state === 'open' ? 'writing' : this.free.has(e.id) ? 'ready' : 'closing', e.bytes);
+  }
+
+  /** This session's files, oldest first. */
+  list(): StoredFile[] {
+    return this.journal.entries.map((e) => this.describe(e));
+  }
+
+  /** Resolves when the entry's handle is released (D49): at once when it already is. */
+  released(entry: JournalEntry): Promise<void> {
+    return this.journal.released(entry);
+  }
+
+  /** Whether the journal has released the entry: only then is Download offered. */
+  isReleased(entry: JournalEntry): boolean {
+    return this.free.has(entry.id);
+  }
+
+  /** Calls `fn` each time a file is released; returns a function that stops it. */
+  onReleased(fn: (file: StoredFile) => void): () => void {
+    this.watchers.push(fn);
+    return () => {
+      const i = this.watchers.indexOf(fn);
+      if (i >= 0) this.watchers.splice(i, 1);
+    };
+  }
+
+  /** An entry of this session by its id. */
+  find(id: string): JournalEntry | undefined {
+    return this.journal.entry(id);
+  }
+
+  /** The bytes of a released file, for a download. Throws while the file is open or not yet released. */
+  async blob(entry: JournalEntry): Promise<Blob> {
+    if (!this.free.has(entry.id) || entry.state === 'open') throw new Error(`${entry.name} is still being written`);
+    return logBlob(await this.journal.file(entry), entry.format);
+  }
+
+  /** Deletes a finished, released file of this session; false while it is open or held. */
+  async remove(entry: JournalEntry): Promise<boolean> {
+    if (!this.free.has(entry.id)) return false;
+    const done = await this.journal.forget(entry);
+    if (done) this.free.delete(entry.id);
+    return done;
+  }
+
+  // --- names.json ------------------------------------------------------------------------------------------------
+
+  private saveNames(): void {
+    if (this.namesDirty) return;
+    this.namesDirty = true;
+    this.saving = this.saving.then(async () => {
+      this.namesDirty = false;
+      try {
+        const w = await (await this.root.getFileHandle(NAMES_FILE, { create: true })).createWritable();
+        await w.write(new TextEncoder().encode(JSON.stringify(this.names)));
+        await w.close();
+      } catch (e) {
+        this.errors.push(`names.json: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    });
+  }
+
+  /** Resolves when `names.json` holds every number given so far. */
+  namesSaved(): Promise<void> {
+    return this.saving;
+  }
+
+  // --- the end ---------------------------------------------------------------------------------------------------
+
+  /** Flushes, releases every handle and the lock, and cancels the journal's timers. Files still open stay `open`
+   * in the manifest, as after a crash: close them first (InstrumentLog.stop, EventLog.stop). */
+  async shutdown(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    await this.saving;
+    this.journal.dispose();
+    for (const c of this.cancels) c();
+    this.cancels.clear();
+  }
+}
+
+// --- recovery on load (D43) ----------------------------------------------------------------------------------------
+
+/** The files of sessions that are not alive, oldest session first. `alive(session)`: in the worker, the store's
+ * own session or one whose lock is held (`heldSessions()` of lib/serial/logger/recover.ts). */
+export async function recoverFiles(root: DirLike, alive: (session: string) => boolean): Promise<RecoveredFile[]> {
+  const out: RecoveredFile[] = [];
+  for (const found of await scanLogs(root, alive)) {
+    out.push({ ...stored(found.session, found.entry, found.status === 'interrupted' ? 'interrupted' : 'ready', found.keep), found });
+  }
+  return out;
+}
+
+/** The bytes of a recovered file up to its last whole line, for a download. */
+export async function recoveredBlob(file: RecoveredFile): Promise<Blob> {
+  return logBlob(await logFile(file.found), file.found.entry.format, file.found.keep);
+}
+
+/** Deletes a recovered file. */
+export async function removeRecovered(file: RecoveredFile, wall = Date.now()): Promise<void> {
+  await settle(file.found, 'discard', wall);
+}
+
+/** Removes what dead sessions left behind that no manifest lists (spare journal files) and sessions without files. */
+export async function tidy(root: DirLike, alive: (session: string) => boolean, wall = Date.now()): Promise<{ files: number; sessions: number }> {
+  try {
+    return await prune(root, alive, wall);
+  } catch (e) {
+    if (errName(e) === 'NoModificationAllowedError') return { files: 0, sessions: 0 };
+    throw e;
+  }
+}

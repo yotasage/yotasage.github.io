@@ -1,0 +1,1679 @@
+/* Instrument control: the bench view (step U4), the instruments as their whole front panels.
+   A front is a size container and everything on it is sized in `--u`, one hundredth of its width (`cqw`), so a
+   panel scales as one drawing and stays crisp. Its proportions are the half-rack box's (222 × 88 mm). Under
+   540 px of width the front flows instead: the display over the keys, every key a 44 px touch target.
+   The body follows the site's theme (tokens); the display is the dark screen of the Screen look in both. */
+
+.deck {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* The bar: the density, and "All outputs off". */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.seg {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.86rem;
+}
+
+.segLabel {
+  margin-right: 8px;
+  color: var(--ds-ink-2);
+  font-weight: 600;
+}
+
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.seg button + button {
+  margin-left: -1px;
+}
+
+.seg button:first-of-type {
+  border-radius: var(--ds-radius-ctrl) 0 0 var(--ds-radius-ctrl);
+}
+
+.seg button:last-of-type {
+  border-radius: 0 var(--ds-radius-ctrl) var(--ds-radius-ctrl) 0;
+}
+
+.seg button:hover {
+  background: var(--ds-well);
+}
+
+.seg button[aria-pressed='true'] {
+  position: relative;
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
+}
+
+.seg svg {
+  width: 18px;
+  height: 12px;
+  fill: var(--ds-ink-3);
+}
+
+.seg button[aria-pressed='true'] svg {
+  fill: var(--ds-accent);
+}
+
+.seg button:focus-visible,
+.allOff:focus-visible,
+.detailsToggle:focus-visible,
+.clear:focus-visible {
+  position: relative;
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+/* "All outputs off" does nothing yet (the tool is read-only), so it is drawn as what it is: muted, plain, with
+   "not yet" in its label. Its reason opens under it on a press or on keyboard focus, over the page (nothing
+   moves). The control step gives it its weight. */
+.allOffBox {
+  position: relative;
+  margin-left: auto;
+}
+
+.allOff {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-ctrl);
+  background: transparent;
+  color: var(--ds-ink-2);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 550;
+  cursor: help;
+}
+
+.allOff small {
+  font-size: 0.86em;
+  font-weight: 500;
+}
+
+.allOffWhy {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 8;
+  display: none;
+  width: min(340px, 86vw);
+  padding: 9px 12px;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface-solid);
+  box-shadow: var(--ds-shadow-card);
+  color: var(--ds-ink);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.allOffWhy[data-shown],
+.allOff:focus-visible + .allOffWhy {
+  display: block;
+}
+
+/* Past the fronts to the files: in sight only while it has the keyboard's focus. */
+.skip {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  padding: 0;
+  border: 0;
+}
+
+.skip:focus {
+  position: static;
+  width: auto;
+  height: auto;
+  align-self: flex-start;
+  clip-path: none;
+  padding: 8px 14px;
+  border: 1px solid var(--ds-accent);
+  border-radius: var(--ds-radius-ctrl);
+  background: var(--ds-surface-solid);
+  color: var(--ds-ink);
+  font: inherit;
+  font-weight: 600;
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+.saidLine {
+  animation: deckSaid 0.18s ease-out;
+}
+
+@keyframes deckSaid {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+
+/* The tabs of single mode: each with its instrument's state mark, name and reading. */
+.tabs {
+  min-width: 0;
+}
+
+.tabs [role='tab'] {
+  height: 40px;
+  padding: 0 14px;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.tabName {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.tabName b {
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.tabName small {
+  font-family: var(--ds-font-mono);
+  font-size: 0.72rem;
+  color: var(--ds-ink-2);
+}
+
+.tabValue {
+  min-width: 9ch;
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.76rem;
+  font-weight: 550;
+  text-align: right;
+  color: var(--ds-ink);
+}
+
+/* Logging: a filled dot. Not logging: a ring. Held up: two bars. Lost: a triangle. */
+.tabMark {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  border: 2px solid var(--ds-ink-3);
+  border-radius: 50%;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.tabMark[data-state='on'] {
+  border-color: var(--ds-good);
+  background: var(--ds-good);
+}
+
+.tabMark[data-state='hold'] {
+  width: 9px;
+  border-width: 0 3px;
+  border-radius: 0;
+  border-color: var(--ds-warn);
+}
+
+.tabMark[data-state='bad'] {
+  width: 12px;
+  height: 11px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ds-bad);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.tabAlert {
+  min-width: 16px;
+  padding: 2px 0;
+  border-radius: 999px;
+  background: var(--ds-warn);
+  color: #1a1205;
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.tabAlert:empty:not([data-fixed]) {
+  display: none;
+}
+
+.tabAlert[data-fixed]:empty::before {
+  content: '!';
+}
+
+/* The panels. */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+/* Two in a row need the room: under 760 px of window they stand one over the other. */
+@media (min-width: 760px) {
+  .deck[data-density='two'] .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.deck[data-density='one'] .grid {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+/* One at a time: the front is the largest of the three densities. Its details open under it, or beside it on a
+   very wide window. */
+.single {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+@media (min-width: 1700px) {
+  .single[data-details] {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    max-width: none;
+  }
+}
+
+.detailsBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.detailsToggle {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 7px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-ctrl);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.detailsToggle svg {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.14s ease;
+}
+
+.detailsToggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.unit,
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-card);
+  background: var(--ds-surface);
+  box-shadow: var(--ds-shadow-card);
+  box-sizing: border-box;
+}
+
+.unit[data-logging] {
+  border-color: var(--ds-accent-border);
+}
+
+.unit p,
+.details p {
+  margin: 0;
+}
+
+/* The slim bar that belongs to a panel: who it is, whether it logs, and the actions that exist today. */
+/* One line at every width from a laptop's two per row up (the file's name gives way), so a pill that changes
+   its words ("Logging paused") never adds a row. */
+.slim {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 28px;
+  white-space: nowrap;
+}
+
+.unitName {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.ident {
+  font-size: 0.82rem;
+  color: var(--ds-ink-2);
+}
+
+.ident b {
+  font-family: var(--ds-font-mono);
+  font-weight: 550;
+  color: var(--ds-ink);
+}
+
+/* The state and the actions. The row has the height of a two-line banner at all times, so a front that is given
+   back (its state then a filled banner) is as high as before. */
+.row2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 48px;
+}
+
+.slimEnd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.slimEnd button[data-primary]:not(:disabled) {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent);
+  color: var(--ds-accent-ink);
+}
+
+.slimEnd button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.84rem;
+  line-height: 1.3;
+  color: var(--ds-ink-2);
+}
+
+.state > span:last-child {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.stateMark {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--ds-ink-3);
+  transition: background-color 0.25s ease;
+}
+
+.unit[data-status='connected'] .stateMark {
+  background: var(--ds-good);
+}
+
+.unit[data-status='starting'] .stateMark,
+.unit[data-status='stopping'] .stateMark,
+.unit[data-status='paused'] .stateMark,
+.unit[data-status='lost'] .stateMark,
+.unit[data-status='notAnswering'] .stateMark {
+  border-radius: 1px;
+  background: var(--ds-warn);
+}
+
+.unit[data-status='frozen'] .stateMark {
+  border-radius: 1px;
+  background: var(--ds-bad);
+}
+
+.unit[data-status='paused'] .state,
+.unit[data-status='lost'] .state,
+.unit[data-status='notAnswering'] .state,
+.unit[data-status='frozen'] .state {
+  padding: 5px 10px;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-warn-soft);
+  color: var(--ds-ink);
+  font-weight: 600;
+}
+
+.unit[data-status='frozen'] .state {
+  background: var(--ds-bad-soft);
+}
+
+.file {
+  margin-left: auto;
+  font-family: var(--ds-font-mono);
+  font-size: 0.76rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------------------------ The front */
+
+.front {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.body {
+  --u: 1cqw;
+  /* No legend, sub-line or screen text is drawn smaller than this (step U5). */
+  --f: 10.5px;
+  --case: color-mix(in srgb, var(--ds-ink) 12%, var(--ds-surface-solid));
+  --plate: color-mix(in srgb, var(--ds-ink) 3%, var(--ds-surface-solid));
+  --cap: var(--ds-surface-solid);
+  --edge: color-mix(in srgb, var(--ds-ink) 26%, transparent);
+  display: grid;
+  grid-template-columns: 40cqw 4.6cqw minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) 5cqw;
+  grid-template-areas: 'display soft right' 'under back right';
+  gap: 1.2cqw 1cqw;
+  aspect-ratio: 222 / 88;
+  padding: 1.7cqw;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: 1.5cqw;
+  background: var(--case);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent), inset 0 -0.5cqw 0 color-mix(in srgb, var(--ds-ink) 7%, transparent);
+  box-sizing: border-box;
+  font-family: var(--ds-font-ui);
+  transition: filter 0.3s ease;
+  user-select: none;
+}
+
+.front[data-off] .body {
+  filter: saturate(0.25);
+}
+
+/* The display: the Screen look's screen (its sizes for this place are in BenchLooks.module.css, `[data-deck]`),
+   the statistics under it, and the soft-key labels at its right edge, each beside its key. */
+.display {
+  grid-area: display;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 23%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #2b3440;
+  border-radius: calc(var(--u) * 0.8);
+  background: #0d1117;
+  box-shadow: 0 0 0 calc(var(--u) * 0.35) color-mix(in srgb, #000 78%, var(--case)), 0 0 calc(var(--u) * 2.4) rgba(255, 212, 59, 0.07), inset 0 calc(var(--u) * 0.5) calc(var(--u) * 1.4) rgba(0, 0, 0, 0.6);
+  color: #dde3ea;
+  forced-color-adjust: none;
+  transition: opacity 0.3s ease, box-shadow 0.3s ease;
+}
+
+.front[data-off] .display {
+  box-shadow: 0 0 0 calc(var(--u) * 0.35) color-mix(in srgb, #000 78%, var(--case)), inset 0 calc(var(--u) * 0.5) calc(var(--u) * 1.4) rgba(0, 0, 0, 0.6);
+}
+
+.scr {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.stats {
+  padding: calc(var(--u) * 0.5) calc(var(--u) * 1.1) calc(var(--u) * 0.7);
+  border-top: 1px solid #2b3440;
+  font-size: max(var(--f), calc(var(--u) * 1.3));
+  line-height: 1.3;
+  color: #909aa7;
+}
+
+.stats p b {
+  color: #ffd43b;
+  font-weight: 650;
+}
+
+.stats dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 calc(var(--u) * 1.2);
+  margin: 0;
+}
+
+.stats dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5em;
+  min-width: 0;
+}
+
+.stats dt {
+  color: #dde3ea;
+}
+
+.stats dd {
+  margin: 0;
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #ffd43b;
+}
+
+/* A front that is not read says why, across its display. */
+.plate {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 1.1);
+  background: #fbbf24;
+  color: #1a1205;
+  font-size: max(var(--f), calc(var(--u) * 1.4));
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.unit[data-status='frozen'] .plate,
+.unit[data-status='lost'] .plate,
+.unit[data-status='notAnswering'] .plate {
+  background: #ff9a8f;
+}
+
+.plate span {
+  display: inline-block;
+  width: 1.3em;
+  margin-right: 0.3em;
+  border-radius: 50%;
+  background: #1a1205;
+  color: #fbbf24;
+  text-align: center;
+}
+
+.softLabels {
+  display: grid;
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  gap: calc(var(--u) * 0.7);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.softLabels li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 calc(var(--u) * 0.3);
+  border: 1px solid #2b3440;
+  border-right: 0;
+  border-radius: calc(var(--u) * 0.5) 0 0 calc(var(--u) * 0.5);
+  background: #161d27;
+  font-size: max(var(--f), calc(var(--u) * 1.3));
+  font-weight: 600;
+  line-height: 1.12;
+  text-align: center;
+  color: #dde3ea;
+}
+
+.softLabels li:first-child {
+  border-top: 0;
+  border-top-left-radius: 0;
+}
+
+.softLabels li:last-child {
+  border-bottom: 0;
+  border-bottom-left-radius: 0;
+}
+
+.softLabels li[data-empty] {
+  border-color: #1a212b;
+  background: transparent;
+}
+
+/* The kind, quietly: a thin edge. */
+.softLabels li[data-kind='view'] {
+  box-shadow: inset 2px 0 0 #5eead4;
+}
+
+.softLabels li[data-kind='link'] {
+  box-shadow: inset 2px 0 0 #4ade80;
+}
+
+.softLabels small {
+  margin-top: 0.1em;
+  font-family: var(--ds-font-mono);
+  font-size: max(var(--f), 0.86em);
+  font-weight: 500;
+  color: #a7b0bc;
+}
+
+/* Keys: a cap with an edge under it that goes when pressed. */
+.softCol {
+  grid-area: soft;
+  display: grid;
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  gap: calc(var(--u) * 0.7);
+  min-height: 0;
+}
+
+.key,
+.softKey,
+.backKey,
+.arrow,
+.knob,
+.power {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: calc(var(--u) * 0.75);
+  background: var(--cap);
+  box-shadow: 0 calc(var(--u) * 0.34) 0 var(--edge), 0 calc(var(--u) * 0.5) calc(var(--u) * 0.7) color-mix(in srgb, var(--ds-ink) 9%, transparent);
+  color: var(--ds-ink);
+  font: 650 max(var(--f), calc(var(--u) * 1.5)) / 1.05 var(--ds-font-ui);
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: transform 0.07s ease, box-shadow 0.07s ease, background-color 0.14s ease, border-color 0.25s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.key:hover:not(:disabled),
+.softKey:hover:not(:disabled),
+.backKey:hover,
+.arrow:hover:not(:disabled),
+.knob:hover {
+  background: var(--ds-well-hover);
+}
+
+.key:active:not(:disabled),
+.softKey:active:not(:disabled),
+.backKey:active,
+.arrow:active:not(:disabled),
+.knob:active {
+  transform: translateY(calc(var(--u) * 0.22));
+  box-shadow: 0 calc(var(--u) * 0.06) 0 var(--edge);
+}
+
+.key:focus-visible,
+.softKey:focus-visible,
+.backKey:focus-visible,
+.arrow:focus-visible,
+.knob:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+.unit[data-help] .key:not(:disabled),
+.unit[data-help] .softKey:not(:disabled),
+.unit[data-help] .backKey,
+.unit[data-help] .arrow:not(:disabled),
+.unit[data-help] .knob {
+  cursor: help;
+}
+
+/* Colour is for a key's state, not its kind (step U5). The kind is said quietly by shape: a view key (it changes
+   this page only) has a tick in its corner, a control key is a plain cap, an output key is rounder with a thin
+   second line, a local key (it works at the instrument only) is flat with a broken edge. */
+.key[data-kind='view']::after,
+.backKey::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: max(6px, calc(var(--u) * 1));
+  height: max(6px, calc(var(--u) * 1));
+  border-top-right-radius: inherit;
+  background: var(--ds-accent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.key[data-output] {
+  border-color: color-mix(in srgb, var(--ds-warn) 55%, var(--ds-border-strong));
+  border-radius: calc(var(--u) * 1.5);
+  box-shadow: 0 calc(var(--u) * 0.34) 0 var(--edge), inset 0 0 0 max(2px, calc(var(--u) * 0.22)) var(--cap), inset 0 0 0 max(3px, calc(var(--u) * 0.32)) color-mix(in srgb, var(--ds-warn) 40%, transparent);
+}
+
+.key[aria-disabled='true'],
+.arrow[aria-disabled='true'],
+.softKey:disabled,
+.power {
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ds-ink-2);
+  cursor: help;
+}
+
+.softKey:disabled {
+  cursor: default;
+}
+
+.legend[data-big] {
+  font-size: 1.3em;
+  font-weight: 600;
+}
+
+.legend2 {
+  margin-top: 0.15em;
+  font-size: max(var(--f), 0.74em);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ds-ink-2);
+}
+
+/* A key with two lines (CH1 over ON/OFF) sets them a size smaller, clear of its light. */
+.key:has(.legend2) {
+  font-size: max(var(--f), calc(var(--u) * 1.36));
+}
+
+.glyph {
+  width: 52%;
+  max-height: 52%;
+}
+
+.shift {
+  position: absolute;
+  top: calc(var(--u) * 0.22);
+  left: calc(var(--u) * 0.36);
+  font: 500 max(10px, calc(var(--u) * 1)) / 1 var(--ds-font-mono);
+  font-style: normal;
+  color: var(--ds-ink-2);
+}
+
+/* A key's light: a slit along its top edge, short and dark while off. Lit, the slit is long and bright and the
+   whole cap is filled: a shape and a colour, so the state is not said by colour alone. */
+.lamp {
+  position: absolute;
+  top: calc(var(--u) * 0.42);
+  left: 38%;
+  width: 24%;
+  height: max(2px, calc(var(--u) * 0.34));
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ds-ink) 20%, transparent);
+  transition: background-color 0.28s ease, box-shadow 0.28s ease, left 0.28s ease, width 0.28s ease;
+}
+
+.key:has(.lamp) {
+  padding-top: calc(var(--u) * 0.5);
+}
+
+.key[data-lit] .lamp {
+  left: 18%;
+  width: 64%;
+}
+
+.key[data-lit='on'] {
+  border-color: var(--ds-accent);
+  background: color-mix(in srgb, var(--ds-accent) 34%, var(--cap));
+}
+
+.key[data-lit='on'] .lamp {
+  background: var(--ds-accent);
+  box-shadow: 0 0 calc(var(--u) * 0.7) color-mix(in srgb, var(--ds-accent) 65%, transparent);
+}
+
+.key[data-lit='armed'] {
+  border-color: var(--ds-warn);
+  background: color-mix(in srgb, var(--ds-warn) 34%, var(--cap));
+}
+
+.key[data-lit='armed'] .lamp {
+  background: var(--ds-warn);
+  box-shadow: 0 0 calc(var(--u) * 0.8) color-mix(in srgb, var(--ds-warn) 70%, transparent);
+}
+
+.key[data-lit='live'] {
+  border-color: var(--ds-good);
+  background: color-mix(in srgb, var(--ds-good) 36%, var(--cap));
+}
+
+.key[data-lit='live'] .lamp {
+  background: var(--ds-good);
+  box-shadow: 0 0 calc(var(--u) * 0.8) color-mix(in srgb, var(--ds-good) 70%, transparent);
+}
+
+.key[data-lit] .legend2 {
+  color: var(--ds-ink);
+}
+
+/* A soft key is blank, as on the instrument; a bar on it says its kind. */
+.softKey i {
+  width: 42%;
+  height: calc(var(--u) * 0.4);
+  border-radius: 99px;
+  background: var(--ds-ink-3);
+}
+
+.softKey[data-kind='view'] i {
+  background: var(--ds-accent);
+}
+
+.softKey[data-kind='link'] i {
+  background: var(--ds-good);
+}
+
+.softKey:disabled i {
+  display: none;
+}
+
+.backKey {
+  grid-area: back;
+}
+
+.backKey svg,
+.power svg {
+  width: calc(var(--u) * 2.2);
+  height: calc(var(--u) * 2.2);
+}
+
+.under {
+  grid-area: under;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1);
+  min-width: 0;
+}
+
+.power {
+  width: calc(var(--u) * 4.4);
+  height: calc(var(--u) * 4.4);
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.underLabel {
+  font-size: max(var(--f), calc(var(--u) * 1.15));
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  color: var(--ds-ink-2);
+}
+
+.usb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--u) * 4.6);
+  height: calc(var(--u) * 2.1);
+  margin-left: auto;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: calc(var(--u) * 0.35);
+  background: color-mix(in srgb, var(--ds-ink) 82%, var(--case));
+}
+
+.usb i {
+  width: 68%;
+  height: 28%;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--ds-surface-solid) 60%, transparent);
+}
+
+/* The raised half at the right: the name, the keys, the terminals. */
+.right {
+  grid-area: right;
+  display: grid;
+  grid-template-rows: max(12px, calc(var(--u) * 2.4)) minmax(0, 1fr) calc(var(--u) * 9);
+  gap: calc(var(--u) * 1);
+  min-width: 0;
+  min-height: 0;
+  margin-left: calc(var(--u) * 0.9);
+  padding: calc(var(--u) * 1) calc(var(--u) * 1.2) calc(var(--u) * 1.1);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: calc(var(--u) * 1.1);
+  background: var(--plate);
+  box-sizing: border-box;
+}
+
+.title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(var(--u) * 1);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.title b {
+  font-size: max(var(--f), calc(var(--u) * 1.7));
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  color: var(--ds-ink);
+}
+
+.title span {
+  overflow: hidden;
+  font-size: max(var(--f), calc(var(--u) * 1.2));
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  color: var(--ds-ink-2);
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 2.15fr);
+  gap: calc(var(--u) * 1.5);
+  min-height: 0;
+}
+
+.block,
+.side {
+  display: grid;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: calc(var(--u) * 0.8);
+  min-height: 0;
+}
+
+.block {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr) minmax(0, 1fr);
+  grid-template-areas: '. up .' 'left knob right' '. down .';
+  align-content: center;
+  align-items: center;
+  justify-items: center;
+  gap: calc(var(--u) * 0.45);
+  min-height: 0;
+}
+
+.arrow {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: calc(var(--u) * 0.9);
+}
+
+.arrow svg {
+  width: 58%;
+  height: 58%;
+  fill: currentColor;
+}
+
+.arrow[data-key='up'] {
+  grid-area: up;
+  width: 43.5%;
+}
+
+.arrow[data-key='down'] {
+  grid-area: down;
+  width: 43.5%;
+}
+
+.arrow[data-key='left'] {
+  grid-area: left;
+}
+
+.arrow[data-key='right'] {
+  grid-area: right;
+}
+
+.knob {
+  grid-area: knob;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 calc(var(--u) * 0.4) 0 var(--edge), 0 calc(var(--u) * 0.9) calc(var(--u) * 1.6) color-mix(in srgb, var(--ds-ink) 14%, transparent);
+}
+
+.knob i {
+  position: absolute;
+  inset: 13%;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ds-ink) 4%, var(--cap));
+}
+
+/* The knob turns in steps (the page only): its mark settles into each with a short ease. */
+.knob {
+  touch-action: none;
+}
+
+.knob i {
+  transform: rotate(var(--turn, 0deg));
+  transition: transform 0.11s cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+
+.knob[data-turning] {
+  outline: 2px dashed var(--ds-accent);
+  outline-offset: 3px;
+}
+
+.knob i::after {
+  content: '';
+  position: absolute;
+  top: 9%;
+  left: calc(50% - var(--u) * 0.22);
+  width: calc(var(--u) * 0.44);
+  height: 22%;
+  border-radius: 99px;
+  background: var(--ds-ink-2);
+}
+
+/* The terminals: a drawing. */
+.terminals {
+  position: relative;
+  min-height: 0;
+}
+
+.termSvg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.termBox {
+  fill: color-mix(in srgb, var(--ds-ink) 4%, transparent);
+  stroke: var(--ds-border-strong);
+}
+
+.termName,
+.termFine {
+  fill: var(--ds-ink-2);
+  font-family: var(--ds-font-ui);
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-anchor: middle;
+}
+
+.termFine {
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+
+.termRule {
+  fill: none;
+  stroke: var(--ds-ink-3);
+}
+
+.derate {
+  fill: none;
+  stroke: var(--ds-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.fuseSlot {
+  stroke: #9aa4b2;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+}
+
+.socketRing {
+  stroke: color-mix(in srgb, #fff 30%, transparent);
+  stroke-width: 1.5;
+}
+
+.socketRing[data-tone='dark'],
+.socket[data-tone='dark'] .socketRing {
+  fill: #2a313c;
+}
+
+.socket[data-tone='red'] .socketRing {
+  fill: #d4352b;
+}
+
+.socket[data-tone='blue'] .socketRing {
+  fill: #2f6fdb;
+}
+
+.socketHole {
+  fill: #090b0e;
+}
+
+/* A channel whose output is on has a ring round its sockets. */
+.socketHalo {
+  fill: none;
+  stroke: var(--ds-good);
+  stroke-width: 2.5;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.socket[data-hot] .socketHalo {
+  opacity: 1;
+}
+
+/* The strip under a front: what the last key did. Its place is kept at two lines whether it says something or
+   not, so a press moves nothing; a longer answer opens over what is under it ("more"). */
+.stripSlot {
+  position: relative;
+  flex: 0 0 auto;
+  height: calc(0.84rem * 3 + 18px);
+}
+
+.strip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  height: 100%;
+  padding: 9px 12px;
+  border-radius: var(--ds-radius-sm);
+  box-sizing: border-box;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--ds-ink);
+}
+
+.strip[data-said] {
+  background: linear-gradient(var(--ds-well), var(--ds-well)), var(--ds-surface-solid);
+}
+
+.strip[data-open] {
+  z-index: 6;
+  height: auto;
+  min-height: 100%;
+  outline: 1px solid var(--ds-border-strong);
+  filter: drop-shadow(0 6px 14px color-mix(in srgb, #000 22%, transparent));
+}
+
+.strip[data-said='control'],
+.strip[data-said='output'] {
+  box-shadow: inset 3px 0 0 var(--ds-warn);
+}
+
+.strip[data-said='view'] {
+  box-shadow: inset 3px 0 0 var(--ds-accent);
+}
+
+.strip[data-said='link'] {
+  box-shadow: inset 3px 0 0 var(--ds-good);
+}
+
+.strip[data-said='local'] {
+  box-shadow: inset 3px 0 0 var(--ds-ink-3);
+}
+
+.stripText {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.saidLine {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.strip[data-open] .saidLine {
+  display: block;
+  overflow: visible;
+}
+
+.saidLine b {
+  font-weight: 650;
+}
+
+.stripEnd {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 12px;
+}
+
+/* The one legend of the kinds, in the bench's bar. */
+.legendLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--ds-ink-2);
+}
+
+.legendLine b {
+  font-weight: 600;
+  color: var(--ds-ink);
+}
+
+.chip {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 8px;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: 999px;
+  background: var(--ds-surface-solid);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.65;
+  white-space: nowrap;
+}
+
+.chip[data-chip='view'],
+.chip[data-chip='help'] {
+  border-color: var(--ds-accent);
+}
+
+.chip[data-chip='help'] {
+  background: color-mix(in srgb, var(--ds-accent) 34%, var(--ds-surface-solid));
+}
+
+.chip[data-chip='output'] {
+  border-color: var(--ds-warn);
+}
+
+.chip[data-chip='local'] {
+  border-style: dashed;
+}
+
+.chip[data-chip='link'] {
+  border-color: var(--ds-good);
+}
+
+.swatch {
+  position: relative;
+  display: inline-block;
+  width: 15px;
+  height: 11px;
+  margin-right: 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: 3px;
+  background: var(--ds-surface-solid);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--ds-ink) 26%, transparent);
+  vertical-align: -1px;
+}
+
+.swatch[data-chip='view'] {
+  background: linear-gradient(225deg, var(--ds-accent) 0 30%, transparent 30%), var(--ds-surface-solid);
+}
+
+.swatch[data-chip='output'] {
+  border-color: color-mix(in srgb, var(--ds-warn) 55%, var(--ds-border-strong));
+  border-radius: 6px;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--ds-ink) 26%, transparent), inset 0 0 0 1px var(--ds-surface-solid), inset 0 0 0 2px color-mix(in srgb, var(--ds-warn) 40%, transparent);
+}
+
+.swatch[data-chip='local'] {
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+}
+
+.swatch[data-chip='lit'] {
+  border-color: var(--ds-accent);
+  background: linear-gradient(var(--ds-accent), var(--ds-accent)) 50% 2px / 9px 2px no-repeat, color-mix(in srgb, var(--ds-accent) 34%, var(--ds-surface-solid));
+}
+
+.clear {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-ink-2);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* Single mode's details: the card's back, what is pinned first; in columns under the front, one beside it. */
+.details .detailItems {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+}
+
+.detailItems > div[data-pinned] dt {
+  font-weight: 650;
+  color: var(--ds-ink);
+}
+
+@media (min-width: 1700px) {
+  .single[data-details] .details .detailItems {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The empty bench. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 30px 16px 28px;
+  border: 1px dashed var(--ds-border-strong);
+  border-radius: var(--ds-radius-card);
+  text-align: center;
+}
+
+.emptyBench {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  max-width: 620px;
+  margin-bottom: 8px;
+}
+
+.emptyBench span {
+  position: relative;
+  aspect-ratio: 222 / 88;
+  border: 1px dashed var(--ds-border-strong);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ds-ink) 3%, transparent);
+}
+
+.emptyBench i {
+  position: absolute;
+  top: 12%;
+  left: 5%;
+  width: 38%;
+  height: 62%;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ds-ink) 9%, transparent);
+}
+
+.emptyBench b {
+  position: absolute;
+  top: 26%;
+  right: 8%;
+  height: 34%;
+  aspect-ratio: 1;
+  border: 1px dashed var(--ds-border-strong);
+  border-radius: 50%;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.emptyText {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--ds-ink-2);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+/* Fine print and SHIFT marks only where they can be read (10 px or more). */
+@container (max-width: 999px) {
+  .shift,
+  .termSvg [data-fine] {
+    display: none;
+  }
+}
+
+/* Where the SHIFT digits are drawn, a key's legend stands a little lower, clear of its digit. */
+@container (min-width: 1000px) {
+  .block .key {
+    padding-top: calc(var(--u) * 0.9);
+  }
+}
+
+/* The terminals' names are a drawing's (540 units wide): larger in its units where the drawing is small, so they
+   too are 10.5 px or more on the page. */
+@container (max-width: 859px) {
+  .termName {
+    font-size: 18.5px;
+  }
+}
+
+@container (max-width: 679px) {
+  .termName {
+    font-size: 14.5px;
+  }
+}
+
+@container (max-width: 479px) {
+  .termName {
+    font-size: 19.5px;
+  }
+}
+
+/* A front under 680 px of width cannot keep its proportions with legends of 10.5 px: it flows instead, the
+   display over the keys, every key a touch target. Up to 540 px (a phone) the knob stands under the keys;
+   from there (two per row on a laptop) beside them. */
+@container (max-width: 679px) {
+  .body {
+    --u: clamp(7px, 2.15cqw, 9px);
+    grid-template-columns: minmax(0, 1fr) 46px;
+    grid-template-rows: auto;
+    grid-template-areas: 'display soft' 'under back' 'right right';
+    gap: 8px 6px;
+    aspect-ratio: auto;
+    padding: 10px;
+    border-radius: 14px;
+  }
+
+  .display {
+    min-height: 256px;
+  }
+
+  .softCol,
+  .softLabels {
+    gap: 6px;
+  }
+
+  .softLabels li {
+    font-size: calc(var(--u) * 1.5);
+  }
+
+  .backKey,
+  .power {
+    height: 44px;
+  }
+
+  .power {
+    width: 44px;
+  }
+
+  .right {
+    grid-template-rows: auto;
+    gap: 10px;
+    margin-left: 0;
+    padding: 10px;
+    border-radius: 10px;
+  }
+
+  .keys {
+    gap: 8px 14px;
+  }
+
+  .block,
+  .side {
+    grid-template-rows: repeat(4, 46px);
+    gap: 6px;
+  }
+
+  .terminals {
+    aspect-ratio: 540 / 100;
+  }
+}
+
+@container (max-width: 539px) {
+  .keys {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .nav {
+    grid-column: 1 / -1;
+    width: 72%;
+    margin: 4px auto 0;
+    gap: 5px;
+  }
+}
+
+@media (max-width: 759px) {
+  .seg button {
+    min-height: 44px;
+    padding: 4px 10px;
+  }
+
+  .seg svg,
+  .segLabel {
+    display: none;
+  }
+
+  .allOff,
+  .detailsToggle {
+    min-height: 44px;
+  }
+
+  .tabs [role='tab'] {
+    height: 44px;
+  }
+
+  .slimEnd button,
+  .bar > button {
+    min-height: 44px;
+  }
+
+  /* A phone: the reading first. The tabs and the front come before the bar and the legend; in a front the
+     display comes before the state and the actions, and the file's name is left to the details. */
+  .bar,
+  .legendLine {
+    order: 3;
+  }
+
+  .unit {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .slim {
+    order: -2;
+    flex-wrap: wrap;
+  }
+
+  .front {
+    order: -1;
+  }
+
+  .file,
+  .ident {
+    display: none;
+  }
+
+  .row2 {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .slimEnd {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .key,
+  .softKey,
+  .backKey,
+  .arrow,
+  .knob,
+  .knob i,
+  .detailsToggle svg,
+  .lamp,
+  .socketHalo,
+  .stateMark,
+  .tabMark,
+  .body,
+  .display {
+    transition: none;
+  }
+
+  .key:active:not(:disabled),
+  .softKey:active:not(:disabled),
+  .backKey:active,
+  .arrow:active:not(:disabled),
+  .knob:active {
+    transform: none;
+  }
+
+  .saidLine {
+    animation: none;
+  }
+}
+
+/* Step X4 (W5): new warnings on a front, beside its model's name; they lead to its details. */
+.slim .frontTrouble {
+  display: inline-flex;
+  min-height: 28px;
+  padding: 2px 8px;
+}
+
+.unit[data-held] .stateMark {
+  border-radius: 1px;
+  background: var(--ds-warn);
+}
+
+.unit[data-held] .state {
+  padding: 5px 10px;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-warn-soft);
+  color: var(--ds-ink);
+  font-weight: 600;
+}
+
+.details:focus {
+  outline: none;
+}
+
+.details:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 759px) {
+  .slim .frontTrouble {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
