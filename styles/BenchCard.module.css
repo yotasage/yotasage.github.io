@@ -43,6 +43,11 @@
   margin: 0 auto;
 }
 
+/* Option Sizes' Compact cards (C7b, BenchTrend.module.css): more in a row (200 px), never wider than 260 px. */
+.grid[data-size='compact'] {
+  max-width: calc(var(--cols, 4) * 272px - 12px);
+}
+
 /* ---- a card --------------------------------------------------------------------------------------------------------- */
 .card {
   display: flex;
@@ -913,6 +918,12 @@
 
   .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Compact cards two in a row where they fit. */
+  .grid[data-size='compact'] {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    max-width: none;
   }
 
   .ports {

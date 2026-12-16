@@ -60,8 +60,45 @@ language, so the page reads as one design. Keep Fable's harness ids and `data-*`
 | C5 | HMC8042 Standard look as rows; harness u1 at 42 px; OG image; harness README tables | Done but the README's tables, left to C8 ([notes-C5.md](notes-C5.md)) |
 | C6a | Remove's engine: hide, show, forget completely, the port's `forget()`, `Snapshot.hidden` (lib/bench only) | Done ([notes-C6a.md](notes-C6a.md)) |
 | C6b | Remove on the page (card menu, inspector, roster; the dialog's forget-the-port option) and the hidden list in Settings | Done ([notes-C6b.md](notes-C6b.md)) |
-| C7 | Experiments for the cards (live trend lines, compact and detailed views), toggled side by side | |
+| C7a | Card experiments, part 1: the trend core, the switcher, options Fold and Flip (see "C7: the card experiments") | Done ([notes-C7a.md](notes-C7a.md)) |
+| C7b | Card experiments, part 2: option Sizes (compact, standard, detailed), Fold and Flip as one option Trends (the owner's answer), a supply's volts in a lane of their own, harness checks and the cost of each option | Done ([notes-C7b.md](notes-C7b.md)) |
+| C7c | How much a trend holds (the owner's request): 1, 5, 15, 30 or 60 minutes or a custom length up to 24 hours, the tool's in Settings and per instrument (inspector and the label's menu); compact growing rings, min–max per pixel column for long spans, Detailed's figures over the length | Done ([notes-C7c.md](notes-C7c.md)) |
+| C7d | The top bar (the owner's answer): the site's theme switch and EN/NB button back in the top bar (ToolHeader's own, exported), the rail's foot only its fold button, the settings button the site's gear | Done ([notes-C7d.md](notes-C7d.md)) |
 | C8 | Docs: module map, howto, plan status | |
+
+## C7: the card experiments (the owner's ideas, 2026-12-16)
+
+The owner liked Opus's live trend line in its Standard card (Opus's repo: `components/Bench/trend.ts`, its use in
+`InstrumentPanel.tsx`, `styles/BenchCard.module.css`: the last minute's readings), **but not there all the time**.
+Their own ideas: an alternative view of the cards for meters and/or supplies that shows such plots; plots that can be
+folded away on any card; a button that flips one instrument's card to a "page / side" that shows them. They also want
+a compact card view and a view with more details and information, and worry about things growing too large: "We have
+to experiment a bit more." So build the options side by side, easy to toggle (as Gemini's `?design=a|b|c` with a
+floating switcher did), for the owner to judge in Chrome. Not a fixed requirement: nothing here is final.
+
+- **Trend core** (shared by every option): the last minute's readings per instrument (a meter's reading; a supply's
+  volts and amps per channel), drawn on a canvas from the live values on `LiveBus`/`LiveWriter`
+  (`components/Bench/live.ts`), with **no React render per reading**; themed by the `--bn-*` tokens; stale, paused and
+  lost drawn as Opus's does.
+- **Option Fold:** every card (both looks) has a trend strip under its display that folds away; folded by default,
+  per card, remembered.
+- **Option Flip:** a button on the card turns its display to a second side that shows the trends (the card keeps its
+  size), and back.
+- **Option Sizes:** a card size beside Look in the Instruments bar: Compact (the reading and a small trend line, no
+  display chrome; more cards in a row), Standard (as now), Detailed (the display, the trend and the last minute's
+  figures: min, max, mean, rate).
+- **The switcher:** `?cards=fold|flip|sizes` (none: the page as it is) and a small floating switcher in the corner that
+  says it is an experiment; the choice kept in `sessionStorage`. The harness runs on the page without it.
+- **Owner, 2026-12-16: both Fold and Flip.** They are not two options to choose between: every card gets the strip
+  that folds away and the flip button at once. The switcher is As now, Trends (`?cards=trends`: Fold and Flip together;
+  `?cards=fold` and `?cards=flip` are its old links) and Sizes (`?cards=sizes`: Trends and the size switch; Standard and
+  Detailed keep Fold and Flip, Detailed with its strip always open, Compact its small line).
+- **Owner, 2026-12-16: a supply's voltage must be plotted.** A low-resistance load can pull a CV output's voltage down,
+  and that drop must show: volts and amperes each have a lane of their own, with a least span for the scale, in the
+  strip and on the turned side (C7b; notes-C7b.md).
+- **Owner, 2026-12-16: how much a trend holds.** 1, 5, 15, 30 or 60 minutes or a custom length (1 minute to 24
+  hours), as a tool-wide setting (Settings' Display card) and per instrument (its inspector, and a menu on the trend's
+  label); the label says which ("Last 15 min"). Built in C7c (notes-C7c.md).
 
 ## Rules for every step
 
@@ -72,4 +109,4 @@ language, so the page reads as one design. Keep Fable's harness ids and `data-*`
   `npm run build:export`, the full browser harness (`scripts/harness/bench/ui/check.mjs`) and its `--serial` run
   pass, with any failure explained.
 - Each step leaves `docs/bench/notes-C<n>.md` (what changed, harness results, anything for later steps) and one
-  commit on `bench-ui` (CLAUDE.md's tagged format). No push, no merge.
+  commit on `bench-ui` (from C7 on, `bench-ui-c7` in the worktree `C:\repos\yotasage-bench-ui`, while another session tests on `bench-ui`) (CLAUDE.md's tagged format). No push, no merge.

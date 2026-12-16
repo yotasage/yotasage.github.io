@@ -28,6 +28,7 @@ import {
   stopAfterMs,
   togglePin,
   TOOL,
+  trendMinutes,
   densityFor,
   detailsFor,
   detailsOf,
@@ -142,7 +143,7 @@ test('storage: a round trip, and anything else falls back without an error', () 
   }));
   assert.deepEqual(odd, {
     v: 1,
-    tool: { units: 'si', pins: [], look: 'screen', plan: { rate: { kind: 'every' }, format: 'hmc' } },
+    tool: { units: 'si', pins: [], look: 'screen', plan: { rate: { kind: 'every' }, format: 'hmc' }, trend: 1 },
     levels: { 'm:HMC8012': { units: 'base', pins: ['rate'] } },
     backs: ['HMC8012:A1'],
     stopAsk: true,
@@ -399,4 +400,22 @@ test('K3 Connect on load (D66): off by default, kept through storage, off when s
   assert.equal(parseSettings(serializeSettings(on)).connectOnLoad, true);
   assert.equal(setConnectOnLoad(on, false).connectOnLoad, false);
   for (const v of ['"true"', '1', 'null', '{}']) assert.equal(parseSettings(`{"v":1,"connectOnLoad":${v}}`).connectOnLoad, false);
+});
+
+test('C7c a trend\'s length: older saved settings take one minute, the tool\'s and an instrument\'s own are kept, odd values are not', () => {
+  const old = parseSettings(JSON.stringify({ v: 1, tool: { units: 'base' }, levels: { 'i:HMC8012:A1': { look: 'standard' } } }));
+  assert.equal(old.tool.trend, 1);
+  assert.equal(trendMinutes(old, 'HMC8012:A1'), 1);
+  let s = setView(old, TOOL, 'trend', 15);
+  s = setView(s, instrumentScope('HMC8012:A2'), 'trend', 120);
+  const back = parseSettings(serializeSettings(s));
+  assert.equal(trendMinutes(back, 'HMC8012:A1'), 15, 'the tool\'s length');
+  assert.equal(trendMinutes(back, 'HMC8012:A2'), 120, 'its own');
+  assert.equal(resolve(back, 'trend', chainOf('HMC8012', 'HMC8012:A2')).from, instrumentScope('HMC8012:A2'));
+  const odd = parseSettings(JSON.stringify({ v: 1, tool: { trend: 0 }, levels: { 'i:X:1': { trend: 1441 }, 'i:X:2': { trend: '5' }, 'i:X:3': { trend: 89.6 } } }));
+  assert.equal(odd.tool.trend, 1);
+  assert.equal(odd.levels['i:X:1'], undefined);
+  assert.equal(odd.levels['i:X:2'], undefined);
+  assert.equal(trendMinutes(odd, 'X:3'), 90);
+  assert.deepEqual(overrides(back).map((o) => `${o.key} ${o.name} ${String(o.value)}`), ['HMC8012:A1 look standard', 'HMC8012:A2 trend 120']);
 });

@@ -83,7 +83,7 @@ export function RemoveButton({ inst, className, back, onAsk, fold }: ButtonProps
 }
 
 /** The card's "more" menu (⋯ in its head, beside Details): Remove…, with what it means. `data-act="card-more"`. */
-export function CardMore({ inst }: { inst: InstrumentView }) {
+export function CardMore({ inst, extra }: { inst: InstrumentView; /** A Compact card's actions (C7b), above Remove. */ extra?: React.ReactNode }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const own = useRef<HTMLSpanElement | null>(null);
@@ -105,6 +105,7 @@ export function CardMore({ inst }: { inst: InstrumentView }) {
         onOpenChange={setOpen}
       >
         <div className={rm.menu}>
+          {extra}
           <RemoveButton
             inst={inst}
             className={`${bench.btnQuiet} ${rm.menuItem}`}

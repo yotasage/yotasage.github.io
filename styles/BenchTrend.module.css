@@ -1,0 +1,683 @@
+/* Instrument control: the card experiments (step C7a). A card's last minute as Fold's strip under the display or as
+   Flip's second side of the display, and the experiments' floating switcher. Lines and labels on the page's tokens:
+   the first series (a meter's reading, a supply's volts) in ink, a supply's amperes in the focus blue, anything not
+   live in the third ink, dashed (trend.ts reads `--tr-a`, `--tr-b` and `--tr-s`). */
+
+.panel {
+  --tr-a: var(--bn-ink);
+  --tr-b: var(--bn-focus);
+  --tr-s: var(--bn-ink-3);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--bn-ink-3);
+  font-size: 10.5px;
+  line-height: 1;
+}
+
+.head {
+  display: none;
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.plots {
+  display: grid;
+  grid-template-columns: repeat(var(--plots, 1), minmax(0, 1fr));
+  gap: 8px;
+  min-height: 0;
+}
+
+.plot {
+  position: relative;
+  height: 64px;
+  min-width: 0;
+  contain: strict;
+}
+
+/* The line keeps clear of the labels' bands at the top and the bottom. */
+.canvas {
+  position: absolute;
+  inset: 13px 0;
+  width: 100%;
+  height: calc(100% - 26px);
+}
+
+.hiA,
+.loA,
+.hiB,
+.loB,
+.ch,
+.msg {
+  position: absolute;
+  overflow: hidden;
+  max-width: 50%;
+  font-family: var(--bn-mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hiA,
+.loA {
+  color: var(--tr-a);
+}
+
+.hiB,
+.loB {
+  right: 0;
+  color: var(--tr-b);
+}
+
+.hiA,
+.hiB {
+  top: 0;
+}
+
+.loA,
+.loB {
+  bottom: 0;
+}
+
+/* A meter's lowest and highest at the right, as Opus's; a supply's volts at the left, its amperes at the right. */
+.panel[data-kind='meter'] .hiA,
+.panel[data-kind='meter'] .loA {
+  right: 0;
+}
+
+.panel[data-kind='supply'] .hiA,
+.panel[data-kind='supply'] .loA {
+  left: 0;
+}
+
+.ch {
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--bn-font);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.msg {
+  top: 50%;
+  left: 0;
+  right: 0;
+  max-width: none;
+  font-family: var(--bn-font);
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+.panel[data-stale] .hiA,
+.panel[data-stale] .loA,
+.panel[data-stale] .hiB,
+.panel[data-stale] .loB {
+  color: var(--tr-s);
+}
+
+/* ---- Fold: the strip under the display ----------------------------------------------------------------------------- */
+.fold {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.foldBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 22px;
+  padding: 0 2px;
+  border: 0;
+  border-top: var(--bn-bw) dashed var(--bn-line-strong);
+  background: none;
+  color: var(--bn-ink-3);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.foldBtn:hover {
+  color: var(--bn-ink);
+}
+
+.foldBtn:focus-visible {
+  outline: 2px solid var(--bn-focus);
+  outline-offset: 1px;
+}
+
+.foldBtn > svg:last-child {
+  margin-left: auto;
+  transition: transform 160ms var(--bn-ease);
+}
+
+.foldBtn[aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
+}
+
+/* ---- Flip: the display's second side -------------------------------------------------------------------------------- */
+.turn {
+  perspective: 1400px;
+}
+
+.turner {
+  display: grid;
+  min-width: 0;
+  transform-style: preserve-3d;
+  transition: transform 420ms var(--bn-ease);
+}
+
+.turner > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.turner > .back {
+  transform: rotateY(180deg);
+}
+
+.turn[data-turn='back'] .turner {
+  transform: rotateY(180deg);
+}
+
+.back > .panel {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 3cqw;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: 6px;
+  background: var(--bn-well);
+}
+
+.panel[data-side] .head {
+  display: block;
+}
+
+.panel[data-side] .plots {
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(var(--plots, 1), minmax(0, 1fr));
+}
+
+.panel[data-side] .plot {
+  height: auto;
+}
+
+.turnBtn {
+  padding: 0 6px;
+}
+
+.turnBtn[aria-pressed='true'] {
+  border-color: var(--bn-ink);
+  background: var(--bn-ink);
+  color: var(--bn-on-ink);
+}
+
+/* ---- C7b: a supply's two lanes (volts above, amperes below; the middle labels between them) ---------------------------- */
+.panel[data-kind='supply'] .loA,
+.panel[data-kind='supply'] .hiB {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
+
+.panel[data-kind='supply']:not([data-side]):not([data-variant='mini']) .plot {
+  height: 84px;
+}
+
+/* ---- C7b: on the Screen look the panels are dark in the display's own colours (BenchLooks' .screen) ---------------- */
+.panel[data-look='screen'] {
+  --tr-a: #ffd43b;
+  --tr-b: #dde3ea;
+  --tr-s: #7f8894;
+  color: #909aa7;
+  forced-color-adjust: none;
+}
+
+.panel[data-look='screen'][data-variant='strip'],
+.panel[data-look='screen'][data-variant='detail'] {
+  padding: 6px 8px;
+  border: 1px solid #2b3440;
+  border-radius: 6px;
+  background: #0d1117;
+}
+
+.back > .panel[data-look='screen'] {
+  border-color: #2b3440;
+  background: #0d1117;
+}
+
+/* ---- C7b, option Sizes: Compact's reading and small line ---------------------------------------------------------------- */
+.panel[data-variant='mini'] .plot {
+  height: 30px;
+}
+
+.panel[data-variant='mini'] .canvas {
+  inset: 0;
+  height: 100%;
+}
+
+.compact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.compact[data-look='screen'] {
+  padding: 6px 8px;
+  border: 1px solid #2b3440;
+  border-radius: 6px;
+  background: #0d1117;
+  color: #dde3ea;
+  forced-color-adjust: none;
+}
+
+.cRead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3em;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--bn-mono);
+  font-size: min(12cqw, 34px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.cValue {
+  color: var(--bn-ink);
+  font-weight: 600;
+}
+
+.cUnit {
+  color: var(--bn-ink-2);
+  font-size: 0.55em;
+}
+
+.cChannels {
+  display: grid;
+  gap: 2px;
+}
+
+.cCh {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.6em;
+  align-items: baseline;
+  margin: 0;
+  font-family: var(--bn-mono);
+  font-size: min(6.2cqw, 15px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cName {
+  display: inline-flex;
+  gap: 4px;
+  color: var(--bn-ink-2);
+  font-family: var(--bn-font);
+  font-size: 0.78em;
+  font-weight: 650;
+}
+
+.cName b {
+  font-weight: 700;
+}
+
+.cCh .cValue,
+.cValue2 {
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+
+.cValue2 {
+  color: var(--bn-ink-2);
+}
+
+.cCh:not([data-on]) .cValue,
+.cCh:not([data-on]) .cValue2,
+[data-stale] .cValue,
+[data-stale] .cUnit,
+[data-stale] .cValue2 {
+  color: var(--bn-ink-3);
+  font-weight: 400;
+}
+
+.compact[data-look='screen'] .cValue,
+.compact[data-look='screen'] .cUnit,
+.compact[data-look='screen'] .cValue2 {
+  color: #ffd43b;
+}
+
+.compact[data-look='screen'] .cName {
+  color: #dde3ea;
+}
+
+.compact[data-look='screen'] .cCh:not([data-on]) .cValue,
+.compact[data-look='screen'] .cCh:not([data-on]) .cValue2,
+[data-stale] .compact[data-look='screen'] .cValue,
+[data-stale] .compact[data-look='screen'] .cUnit,
+[data-stale] .compact[data-look='screen'] .cValue2 {
+  color: #7f8894;
+}
+
+/* A Compact card's actions, in its ⋯ menu above Remove. */
+.menuActs {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: var(--bn-bw) solid var(--bn-line);
+}
+
+.menuActs > *,
+.menuActs button {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+/* ---- C7b, option Sizes: Detailed's strip and the minute's figures ---------------------------------------------------- */
+.detail {
+  min-width: 0;
+}
+
+.figs {
+  position: relative;
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 11px;
+}
+
+.figs table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.figs th,
+.figs td {
+  padding: 2px 3px;
+  font-weight: 500;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.figs th[scope='row'] {
+  padding-left: 0;
+  font-weight: 600;
+  text-align: left;
+}
+
+.figs thead th {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.figs td {
+  color: var(--tr-a);
+  font-family: var(--bn-mono);
+}
+
+.figs tr[data-b] td {
+  color: var(--tr-b);
+}
+
+.panel[data-stale] .figs td {
+  color: var(--tr-s);
+}
+
+.rate {
+  margin: 4px 0 0;
+}
+
+.rate b {
+  color: var(--tr-a);
+  font-family: var(--bn-mono);
+  font-weight: 600;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---- the experiments' switcher ---------------------------------------------------------------------------------------- */
+.switch {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: var(--bn-bw) dashed var(--bn-line-strong);
+  border-radius: 999px;
+  background: var(--bn-surface);
+  box-shadow: var(--bn-shadow-2);
+  font-size: 12px;
+}
+
+.switchTag {
+  padding: 0 8px 0 9px;
+  color: var(--bn-warn);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: help;
+}
+
+.switch button {
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--bn-ink-2);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.switch button:hover:not(:disabled) {
+  background: var(--bn-well);
+  color: var(--bn-ink);
+}
+
+.switch button[aria-pressed='true'] {
+  background: var(--bn-ink);
+  color: var(--bn-on-ink);
+}
+
+.switch button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.switch button:focus-visible {
+  outline: 2px solid var(--bn-focus);
+  outline-offset: 1px;
+}
+
+[data-inspecting] > .switch {
+  right: calc(var(--bn-insp-w, 400px) + 32px);
+}
+
+.switch small {
+  font-weight: 500;
+}
+
+:global(html[data-ds-theme='hc']) .switch button[aria-pressed='true'],
+:global(html[data-ds-theme='hc']) .turnBtn[aria-pressed='true'] {
+  outline: 2px solid var(--bn-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turner,
+  .foldBtn > svg:last-child {
+    transition: none;
+  }
+}
+
+/* A phone: the switcher in the flow above the cards. */
+@media (max-width: 759px) {
+
+  .switch {
+    position: static;
+    order: -1;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 0 8px 8px;
+    border-radius: var(--bn-r-card);
+    box-shadow: none;
+  }
+}
+
+/* ---- C7c: the trend's length (TrendLength.tsx): the label's menu, the pickers, the time axis' left end ------------------ */
+.panel[data-variant='detail'] .head {
+  display: flex;
+}
+
+.panel[data-side] .head {
+  display: flex;
+}
+
+.head {
+  align-items: center;
+  min-width: 0;
+}
+
+.lenBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 22px;
+  padding: 0 4px;
+  margin: 0 -4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.lenBtn::after {
+  content: '';
+  width: 0;
+  height: 0;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-top: 4px solid currentColor;
+  opacity: 0.8;
+}
+
+.lenBtn:hover {
+  color: var(--bn-ink);
+}
+
+.panel[data-look='screen'] .lenBtn:hover {
+  color: #ffffff;
+}
+
+.lenBtn:focus-visible {
+  outline: 2px solid var(--bn-focus);
+  outline-offset: 1px;
+}
+
+.lenPick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lenCustom {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.lenCustom input {
+  width: 6em;
+}
+
+.lenBad {
+  flex-basis: 100%;
+  color: var(--bn-bad, #c0392b);
+  font-size: 0.75rem;
+}
+
+.lenNote {
+  margin: 0;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+}
+
+.ax {
+  position: absolute;
+  overflow: hidden;
+  max-width: 50%;
+  white-space: nowrap;
+  bottom: 0;
+  left: 0;
+  font-family: var(--bn-font);
+  opacity: 0.85;
+}
+
+/* The fold row: the label's menu at the left, the fold button takes the rest. */
+.foldRow {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+  gap: 6px;
+  padding: 0 0 0 2px;
+  border-top: var(--bn-bw) dashed var(--bn-line-strong);
+  color: var(--bn-ink-3);
+  font-size: 10.5px;
+}
+
+.foldRow > .foldBtn {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  border-top: 0;
+}
+
+.foldRow .lenBtn,
+.head .lenBtn {
+  flex: none;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.figs {
+  contain: content;
+}

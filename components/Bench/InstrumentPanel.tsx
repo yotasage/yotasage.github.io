@@ -1,13 +1,16 @@
 import React, { memo, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { FixedFormat, fmtQuantity, ReadingFormat, type Units, unitOf } from '../../lib/bench/view/format';
-import { type BenchSettings, chainOf, instrumentScope, resolve, setView, showsBack, togglePin } from '../../lib/bench/view/settings';
+import { type BenchSettings, chainOf, inherited, instrumentScope, isSet, resolve, setView, showsBack, togglePin, TOOL } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { BusyView, InstrumentView } from '../../lib/bench/worker/protocol';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import card from '../../styles/BenchCard.module.css';
 import frame from '../../styles/BenchFrame.module.css';
+import tr from '../../styles/BenchTrend.module.css';
 import Busy from './Busy';
+import { useCardFlag, useCardLayout, useCardsMode } from './cardsMode';
+import CompactFront from './CompactFront';
 import Confirm from './Confirm';
 import Icon from './frame/icons';
 import { paintValues } from './frontPaint';
@@ -18,6 +21,9 @@ import { fmtCount, type LiveBus, LiveWriter } from './live';
 import { StartButton } from './LogPlan';
 import { instName } from './Nickname';
 import ScreenFront, { readingEm } from './ScreenFront';
+import { TrendView, trendCore } from './trend';
+import { TrendLengthMenu } from './TrendLength';
+import TrendPanel from './TrendPanel';
 import { warnLabel } from './Warnings';
 
 interface Props {
@@ -210,6 +216,37 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   const stale = useRef({ stale: false });
   const rowsText = useRef<{ n: number; t: unknown; text: string }>({ n: -2, t: null, text: '' });
   const article = useRef<HTMLElement | null>(null);
+  // C7a, C7b, the card experiments (cardsMode.ts): with option Trends or Sizes every card has Fold's strip under the
+  // display and Flip's second side (the owner wanted both, 2026-12-16); Sizes' Compact has a small line instead, and
+  // Detailed its strip always open with the minute's figures. Each panel is drawn by a TrendView of its own from the
+  // page's trend core, on the live path below; without the option the card is as it was.
+  const cards = useCardsMode();
+  const size = useCardLayout();
+  const [foldOpen, setFold] = useCardFlag('fold', key);
+  const [turned, setTurn] = useCardFlag('flip', key);
+  const trendKind = meter !== null ? 'meter' : supply !== null ? 'supply' : null;
+  const trends = trendKind !== null && cards !== 'none';
+  const canFlip = trends && size !== 'compact';
+  const stripShown = trends && (size !== 'standard' || foldOpen);
+  const stripView = useRef<TrendView | null>(null);
+  const sideView = useRef<TrendView | null>(null);
+  if (stripShown && stripView.current === null) stripView.current = new TrendView(trendCore(bus), key);
+  if (canFlip && sideView.current === null) sideView.current = new TrendView(trendCore(bus), key);
+  // Its own format: the labels' prefixes do not move the display's.
+  const trendReading = useMemo(() => (meter !== null ? new ReadingFormat(unit, range, units) : null), [meter !== null, unit, range, units]);
+  const trendId = useId();
+  // C7c: how much the trend holds (its own length, else its model's or the tool's), and the label's menu to change it.
+  const minutes = resolve(settings, 'trend', chain).value;
+  const minutesAbove = inherited(settings, 'trend', chain, scope);
+  const lengthMenu = trends ? (
+    <TrendLengthMenu
+      minutes={minutes}
+      value={isSet(settings, 'trend', scope) ? minutes : undefined}
+      above={{ level: minutesAbove.from === TOOL ? t('bench.view.level.tool') : minutesAbove.from.slice(2), minutes: minutesAbove.value }}
+      onChange={(m) => update((s) => setView(s, scope, 'trend', m))}
+      t={t}
+    />
+  ) : null;
 
   paint.current = () => {
     const w = writer.current as LiveWriter;
@@ -219,6 +256,11 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
     if (trouble > 0) w.set('trouble', fmtCount(trouble));
     paintValues(w, l, reading, supply, fixed, watts ? power : null, t);
     w.set('age', ageOf(c, stale.current));
+    for (const tv of [stripView.current, sideView.current]) {
+      if (tv === null) continue;
+      tv.stale = stale.current.stale || !read;
+      tv.request();
+    }
     const a = article.current;
     if (a !== null && a.hasAttribute('data-stale') !== stale.current.stale) a.toggleAttribute('data-stale', stale.current.stale);
     if (inst.file !== null) {
@@ -237,8 +279,23 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
 
   useIsoLayoutEffect(() => {
     (writer.current as LiveWriter).collect(root.current);
+    const r = root.current;
+    const sv = stripView.current;
+    if (sv !== null) {
+      sv.configure(trendKind ?? 'meter', trendReading, units, t, stripShown, look, minutes * 60_000);
+      sv.attach(stripShown && r !== null ? r.querySelector<HTMLElement>('[data-trend-panel]:not([data-side])') : null);
+    }
+    const bv = sideView.current;
+    if (bv !== null) {
+      bv.configure(trendKind ?? 'meter', trendReading, units, t, canFlip && turned, look, minutes * 60_000);
+      bv.attach(canFlip && r !== null ? r.querySelector<HTMLElement>('[data-trend-panel][data-side]') : null);
+    }
     paint.current();
   });
+  useEffect(() => () => {
+    if (stripView.current !== null) stripView.current.attach(null);
+    if (sideView.current !== null) sideView.current.attach(null);
+  }, []);
   useEffect(() => bus.listen(() => paint.current()), [bus]);
   // The card whose inspector opens stays in sight (the cards beside it may have gone to a second row).
   useEffect(() => {
@@ -266,73 +323,11 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   const idle = supply !== null && !supply.anyLive && read;
   const face = { inst, units, reading, pins, ctx: c, onUnpin: pinToggle };
 
-  return (
-    <article
-      className={card.card}
-      data-status={inst.status}
-      data-logging={inst.logging ? '' : undefined}
-      data-face={back ? 'back' : 'front'}
-      data-held={held ? '' : undefined}
-      data-units={units}
-      data-look={look}
-      data-tone={tone}
-      data-named={inst.nickname !== '' ? '' : undefined}
-      data-trouble={unseen > 0 ? '' : undefined}
-      ref={article}
-      aria-label={instName(inst)}
-      data-testid="bench-panel"
-    >
-      <div className={card.body} ref={root} data-face="front">
-        <header className={card.head}>
-          <span className={card.mark} data-state={pill} data-link={link}><span className={styles.srOnly}>{t(pillText)}</span></span>
-          <span className={card.name}>
-            {inst.nickname !== '' && <span className={card.nick} data-testid="bench-nick" title={inst.nickname}>{inst.nickname}</span>}
-            <h3 className={card.model}>{inst.model}</h3>
-            <span className={card.serial} title={`${t('bench.panel.serial')} ${inst.serial}`}><span className={styles.srOnly}>{t('bench.panel.serial')} </span><b>{inst.serial}</b></span>
-            {inst.simulated && <span className={frame.tag} data-sim="" title={t('bench.sim.badge')}>{t('bench.sim.short')}<span className={styles.srOnly}> {t('bench.sim.badge')}</span></span>}
-          </span>
-          <span className={card.headEnd}>
-            <button type="button" className={`${styles.trouble} ${card.trouble}`} data-act="trouble" title={warnLabel(unseen, t)} onClick={() => { turn(true); if (flip.current !== null) flip.current.focus(); }}>
-              <span className={styles.troubleMark} aria-hidden="true" />
-              <span data-live="trouble" />
-              <span className={styles.srOnly}> {t(unseen === 1 ? 'bench.view.troubleOne' : 'bench.view.trouble')}</span>
-            </button>
-            <button type="button" ref={flip} className={`${styles.flip} ${card.flip}`} data-act="flip" aria-expanded={back} aria-controls={backId} title={t('bench.insp.open')} onClick={() => turn(!back)}>
-              <Icon name="panel" size={14} />
-              <span data-lbl="">{t('bench.view.details')}</span>
-            </button>
-            <CardMore inst={inst} />
-          </span>
-        </header>
-
-        <div className={card.display}>
-          {look === 'standard' ? <StandardFront {...face} /> : <ScreenFront {...face} />}
-        </div>
-
-        <div className={card.statusRow} data-attention={attention ? '' : undefined}>
-          <span className={card.logWord} data-state={pill} aria-hidden="true">{t(pillText)}</span>
-          <p className={card.status} role="status">
-            <StatusWords inst={inst} held={held} t={t} className={card.statusMessage} />
-          </p>
-          <p className={card.fileLine} data-testid="bench-file-line" title={inst.file !== null ? inst.file : idle ? t('bench.supply.noLive') : undefined}>
-            {inst.file !== null ? (
-              <>
-                <span data-live="frows" /> · <span className={card.fileName}>{inst.file}</span>
-              </>
-            ) : idle ? t('bench.supply.noLiveShort') : t('bench.view.noFile')}
-          </p>
-        </div>
-        {mine.map((b) => <Busy key={b.id} busy={b} />)}
-        {meter !== null && meter.logging === true && <p className={card.note} title={t('bench.panel.ownLog')}>{t('bench.panel.ownLog')}</p>}
-        <Pins pins={pins} ctx={c} onUnpin={pinToggle} />
-        {errors.length > 0 && (
-          <div className={styles.errors}>
-            <strong>{t('bench.panel.errors')}</strong>
-            <ul>{errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
-          </div>
-        )}
-
-        <div className={card.actions}>
+  const compact = size === 'compact';
+  const channels = supply !== null ? supply.channels.length : 1;
+  // The actions: one row on the card, or in its ⋯ menu on a Compact card (C7b).
+  const mainActs = (
+    <>
           {inst.logging ? (
             <Confirm
               label={t('bench.log.stop')}
@@ -358,7 +353,10 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
           {inst.status === 'disconnected' && (
             <button type="button" className={styles.btnPrimary} data-act="connect" onClick={() => run(() => client.connect(key))}><Icon name="link" size={14} />{t('bench.panel.connect')}</button>
           )}
-          <span className={card.actionsEnd}>
+    </>
+  );
+  const endActs = (
+    <>
             {inst.status === 'connected' && (
               <button type="button" className={styles.btnQuiet} data-fold="" disabled={files} aria-label={t('bench.panel.give')} title={files ? t('bench.stick.heldShort') : `${t('bench.panel.give')}: ${t('bench.panel.giveHelp')}`} onClick={() => run(() => client.panel(key, true))}>
                 <Icon name="pause" size={14} /><span data-lbl="">{t('bench.panel.give')}</span>
@@ -382,8 +380,124 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
               </Confirm>
             )}
             {(inst.status === 'absent' || inst.status === 'disconnected') && <RemoveButton inst={inst} className={styles.btnQuiet} fold />}
+    </>
+  );
+
+  return (
+    <article
+      className={card.card}
+      data-status={inst.status}
+      data-logging={inst.logging ? '' : undefined}
+      data-face={back ? 'back' : 'front'}
+      data-held={held ? '' : undefined}
+      data-units={units}
+      data-look={look}
+      data-size={size !== 'standard' ? size : undefined}
+      data-tone={tone}
+      data-named={inst.nickname !== '' ? '' : undefined}
+      data-trouble={unseen > 0 ? '' : undefined}
+      ref={article}
+      aria-label={instName(inst)}
+      data-testid="bench-panel"
+    >
+      <div className={card.body} ref={root} data-face="front">
+        <header className={card.head}>
+          <span className={card.mark} data-state={pill} data-link={link}><span className={styles.srOnly}>{t(pillText)}</span></span>
+          <span className={card.name}>
+            {inst.nickname !== '' && <span className={card.nick} data-testid="bench-nick" title={inst.nickname}>{inst.nickname}</span>}
+            <h3 className={card.model}>{inst.model}</h3>
+            <span className={card.serial} title={`${t('bench.panel.serial')} ${inst.serial}`}><span className={styles.srOnly}>{t('bench.panel.serial')} </span><b>{inst.serial}</b></span>
+            {inst.simulated && <span className={frame.tag} data-sim="" title={t('bench.sim.badge')}>{t('bench.sim.short')}<span className={styles.srOnly}> {t('bench.sim.badge')}</span></span>}
           </span>
+          <span className={card.headEnd}>
+            <button type="button" className={`${styles.trouble} ${card.trouble}`} data-act="trouble" title={warnLabel(unseen, t)} onClick={() => { turn(true); if (flip.current !== null) flip.current.focus(); }}>
+              <span className={styles.troubleMark} aria-hidden="true" />
+              <span data-live="trouble" />
+              <span className={styles.srOnly}> {t(unseen === 1 ? 'bench.view.troubleOne' : 'bench.view.trouble')}</span>
+            </button>
+            {canFlip && (
+              <button type="button" className={`${styles.flip} ${card.flip} ${tr.turnBtn}`} data-act="trend-flip" aria-pressed={turned} aria-label={t(turned ? 'bench.trend.flipBack' : 'bench.trend.flip')} title={t(turned ? 'bench.trend.flipBack' : 'bench.trend.flip')} onClick={() => setTurn(!turned)}>
+                <Icon name="trend" size={14} />
+              </button>
+            )}
+            <button type="button" ref={flip} className={`${styles.flip} ${card.flip}`} data-act="flip" aria-expanded={back} aria-controls={backId} title={t('bench.insp.open')} onClick={() => turn(!back)}>
+              <Icon name="panel" size={14} />
+              <span data-lbl="">{t('bench.view.details')}</span>
+            </button>
+            <CardMore inst={inst} extra={compact ? <div className={tr.menuActs} data-testid="card-acts">{mainActs}{endActs}</div> : undefined} />
+          </span>
+        </header>
+
+        {compact ? (
+          <div className={`${card.display} ${tr.compact}`} data-look={look}>
+            <CompactFront inst={inst} reading={reading} held={held} t={t} />
+            {stripShown && trendKind !== null && <TrendPanel kind={trendKind} channels={channels} variant="mini" look={look} minutes={minutes} t={t} />}
+          </div>
+        ) : canFlip && trendKind !== null ? (
+          <div className={`${card.display} ${tr.turn}`} data-turn={turned ? 'back' : 'front'}>
+            <div className={tr.turner}>
+              <div inert={turned}>{look === 'standard' ? <StandardFront {...face} /> : <ScreenFront {...face} />}</div>
+              <div className={tr.back} inert={!turned}>
+                <TrendPanel kind={trendKind} channels={channels} variant="side" look={look} minutes={minutes} menu={lengthMenu} t={t} />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className={card.display}>
+            {look === 'standard' ? <StandardFront {...face} /> : <ScreenFront {...face} />}
+          </div>
+        )}
+        {trends && trendKind !== null && size === 'detailed' && (
+          <div className={tr.detail}>
+            <TrendPanel kind={trendKind} channels={channels} variant="detail" look={look} minutes={minutes} menu={lengthMenu} t={t} />
+          </div>
+        )}
+        {trends && trendKind !== null && size === 'standard' && (
+          <div className={tr.fold}>
+            <div className={tr.foldRow}>
+              <Icon name="trend" size={13} />
+              {lengthMenu}
+              <button type="button" className={tr.foldBtn} data-act="trend-fold" aria-expanded={foldOpen} aria-controls={foldOpen ? trendId : undefined} aria-label={t(foldOpen ? 'bench.trend.close' : 'bench.trend.open')} title={t(foldOpen ? 'bench.trend.close' : 'bench.trend.open')} onClick={() => setFold(!foldOpen)}>
+                <Icon name="chevron" size={13} />
+              </button>
+            </div>
+            {foldOpen && (
+              <div id={trendId}>
+                <TrendPanel kind={trendKind} channels={channels} variant="strip" look={look} minutes={minutes} t={t} />
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className={card.statusRow} data-attention={attention ? '' : undefined}>
+          <span className={card.logWord} data-state={pill} aria-hidden="true">{t(pillText)}</span>
+          <p className={card.status} role="status">
+            <StatusWords inst={inst} held={held} t={t} className={card.statusMessage} />
+          </p>
+          {!compact && <p className={card.fileLine} data-testid="bench-file-line" title={inst.file !== null ? inst.file : idle ? t('bench.supply.noLive') : undefined}>
+            {inst.file !== null ? (
+              <>
+                <span data-live="frows" /> · <span className={card.fileName}>{inst.file}</span>
+              </>
+            ) : idle ? t('bench.supply.noLiveShort') : t('bench.view.noFile')}
+          </p>}
         </div>
+        {mine.map((b) => <Busy key={b.id} busy={b} />)}
+        {!compact && meter !== null && meter.logging === true && <p className={card.note} title={t('bench.panel.ownLog')}>{t('bench.panel.ownLog')}</p>}
+        {!compact && <Pins pins={pins} ctx={c} onUnpin={pinToggle} />}
+        {errors.length > 0 && (
+          <div className={styles.errors}>
+            <strong>{t('bench.panel.errors')}</strong>
+            <ul>{errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
+          </div>
+        )}
+
+        {!compact && (
+          <div className={card.actions}>
+            {mainActs}
+            <span className={card.actionsEnd}>{endActs}</span>
+          </div>
+        )}
       </div>
       <Inspector inst={inst} busy={busy} bus={bus} client={client} settings={settings} update={update} id={backId} open={back} onClose={() => { turn(false); if (flip.current !== null) flip.current.focus(); }} />
     </article>

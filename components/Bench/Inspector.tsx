@@ -14,7 +14,9 @@ import Icon from './frame/icons';
 import { type ItemCtx, itemsFor, pinnedItems } from './items';
 import { type LiveBus, LiveWriter } from './live';
 import { PlanField } from './LogPlan';
+import { useCardsMode } from './cardsMode';
 import { LookSelect } from './LookPicker';
+import { TrendLengthPicker } from './TrendLength';
 import MeterFiles from './MeterFiles';
 import { NicknameField } from './Nickname';
 import { RemoveButton } from './Remove';
@@ -91,6 +93,9 @@ export default function Inspector({ inst, busy, bus, client, settings, update, i
   const levelName = (from: string): string => (from === TOOL ? t('bench.view.level.tool') : from.slice(2));
   const unitsWord = (u: Units): string => t(u === 'si' ? 'bench.view.units.siShort' : 'bench.view.units.baseShort');
   const clock = hasClock(inst);
+  // C7c: this instrument's trend length, with the card experiments only (without them no card shows a trend).
+  const trends = useCardsMode() !== 'none';
+  const trendAbove = inherited(settings, 'trend', chain, scope);
   const jump = (part: string): void => {
     const el = document.getElementById(`${id}-${part}`);
     if (el !== null) el.scrollIntoView({ block: 'start', behavior: 'auto' });
@@ -218,6 +223,20 @@ export default function Inspector({ inst, busy, bus, client, settings, update, i
               </button>
             )}
           </div>
+          {trends && (
+            <div className={styles.own} data-own="trend">
+              <label>
+                <span>{t('bench.trend.lenHere')}</span>
+                <TrendLengthPicker
+                  value={isSet(settings, 'trend', scope) ? resolve(settings, 'trend', [scope]).value : undefined}
+                  above={{ level: levelName(trendAbove.from), minutes: trendAbove.value }}
+                  onChange={(m) => update((s) => setView(s, scope, 'trend', m))}
+                  t={t}
+                  act="trend-here"
+                />
+              </label>
+            </div>
+          )}
           {open && (
             <div className={styles.own} data-own="remove">
               <span className={styles.backNote}>{t('bench.rm.menuNote')}</span>
