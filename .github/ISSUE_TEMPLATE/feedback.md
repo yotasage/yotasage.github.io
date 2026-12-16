@@ -25,6 +25,8 @@ labels: bug
 2.
 3.
 
+<!-- Instrument control: a debug log (Settings → Debug log, off until you start it, never sent anywhere) can be downloaded from Files and attached here if you are happy to share it; see docs/debug-log/howto.md. -->
+
 ---
 
 *Note: These tools are published as-is with no guarantees or support SLA, though bug reports and notes on edge cases are welcome.*

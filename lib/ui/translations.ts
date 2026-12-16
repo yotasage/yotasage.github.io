@@ -190,6 +190,7 @@ import { en as benchEn, nb as benchNb } from './i18n/bench';
 import { en as benchDeckEn, nb as benchDeckNb } from './i18n/benchDeck';
 import { en as benchViewEn, nb as benchViewNb } from './i18n/benchView';
 import { en as benchWarnEn, nb as benchWarnNb } from './i18n/benchWarn';
+import { en as benchDebugEn, nb as benchDebugNb } from './i18n/benchDebug';
 import { en as benchDiagEn, nb as benchDiagNb } from './i18n/benchDiag';
 import { en as benchB1bEn, nb as benchB1bNb } from './i18n/benchB1b';
 import { en as benchB2En, nb as benchB2Nb } from './i18n/benchB2';
@@ -436,6 +437,7 @@ export const en = {
   ...benchDeckEn,
   ...benchViewEn,
   ...benchWarnEn,
+  ...benchDebugEn,
   ...benchDiagEn,
   ...benchB1bEn,
   ...benchB2En,
@@ -637,6 +639,7 @@ export const nb: Record<TranslationKey, string> = {
   ...benchDeckNb,
   ...benchViewNb,
   ...benchWarnNb,
+  ...benchDebugNb,
   ...benchDiagNb,
   ...benchB1bNb,
   ...benchB2Nb,

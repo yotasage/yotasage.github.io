@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BenchSettings } from '../../lib/bench/view/settings';
 import { DEFAULT_PARTS, DIAG_KEEP, type DebugParts, type PageInfo, debugCsv, debugExport, debugFileName, fmtStamp } from '../../lib/bench/view/diag';
 import type { BenchClient } from '../../lib/bench/worker/client';
-import { type DebugReport, errorText } from '../../lib/bench/worker/protocol';
+import { type DebugLogView, type DebugReport, errorText } from '../../lib/bench/worker/protocol';
 import { useI18n } from '../../lib/ui/i18n';
 import { getPageHeadMeta } from '../../lib/ui/pageHeadMeta';
 import styles from '../../styles/Bench.module.css';
@@ -15,6 +15,8 @@ interface Props {
   settings: BenchSettings;
   /** What else the page shows now (the view, whether the diagnostics view is open), for the report's page part. */
   view: Record<string, unknown>;
+  /** G3: the opt-in debug log as the snapshot has it; its state and summary are one more part (never its lines). */
+  log: DebugLogView | null;
   onClose: () => void;
 }
 
@@ -23,7 +25,7 @@ const PARTS_KEY = 'bench.debug.parts';
 const QUIET_MS = 150;
 const COPIED_MS = 2000;
 type Flag = Exclude<keyof DebugParts, 'entries'>;
-const FLAGS: readonly Flag[] = ['instruments', 'counters', 'diagnostics', 'session', 'page'];
+const FLAGS: readonly Flag[] = ['instruments', 'counters', 'diagnostics', 'session', 'page', 'debugLog'];
 
 function readParts(): DebugParts {
   try {
@@ -75,7 +77,7 @@ function save(text: string, type: string, name: string, inside: HTMLElement | nu
  * and Copy to clipboard (JSON, the main button), Download JSON and Download CSV. A refused clipboard shows the text
  * selected in a field to copy by hand.
  */
-export default function DebugDialog({ client, settings, view, onClose }: Props) {
+export default function DebugDialog({ client, settings, view, log, onClose }: Props) {
   const { t } = useI18n();
   const ref = useRef<HTMLDialogElement | null>(null);
   const copyRef = useRef<HTMLButtonElement | null>(null);
@@ -122,7 +124,12 @@ export default function DebugDialog({ client, settings, view, onClose }: Props) 
     setRefused(false);
   };
 
-  const exported = useMemo(() => (report !== null && page !== null ? debugExport(report, parts, page) : null), [report, page, parts]);
+  // The debug log's part as it was when the report was taken (Again takes both anew).
+  const logRef = useRef(log);
+  logRef.current = log;
+  const [logAt, setLogAt] = useState<DebugLogView | null>(null);
+  useEffect(() => { if (report !== null) setLogAt(logRef.current); }, [report]);
+  const exported = useMemo(() => (report !== null && page !== null ? debugExport(report, parts, page, logAt) : null), [report, page, parts, logAt]);
   const json = useMemo(() => (exported !== null ? JSON.stringify(exported, null, 2) : ''), [exported]);
   const bytes = useMemo(() => new TextEncoder().encode(json).length, [json]);
   let entries = 0;
@@ -179,7 +186,7 @@ export default function DebugDialog({ client, settings, view, onClose }: Props) 
           <legend>{t('bench.debug.parts')}</legend>
           {FLAGS.map((f) => (
             <label key={f} className={d.part}>
-              <input type="checkbox" data-part={f} checked={parts[f]} onChange={(e) => change({ [f]: e.target.checked })} />
+              <input type="checkbox" data-part={f} checked={parts[f] === true} onChange={(e) => change({ [f]: e.target.checked })} />
               <span>{t(`bench.debug.p.${f}`)}</span>
             </label>
           ))}

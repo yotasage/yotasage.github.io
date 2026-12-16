@@ -191,6 +191,7 @@ export class BenchCore {
           return EMPTY;
         }
         if (this.scan.srcs.length === 0) throw new Error('Web Serial is not available here: only the simulated instruments work.');
+        this.scan.want = null;
         for (const s of this.scan.srcs) s.armed = true;
         this.ensureEvents();
         this.scan.retryN = 0;
@@ -199,6 +200,21 @@ export class BenchCore {
       case 'simulate':
         await this.simulate(cmd.on, cmd.test);
         return EMPTY;
+      case 'reconnect': {
+        // G3: the instruments of this tab before its reload, and only those.
+        const keys = cmd.keys.filter((k) => typeof k === 'string' && k !== '').slice(0, 64);
+        if (keys.length === 0 || this.scan.srcs.length === 0) return EMPTY;
+        this.scan.want = new Set(keys);
+        // A real instrument that was bound is remembered (D14), a simulated one is not: only the sources that can
+        // hold one of the keys are looked at (no real port is opened to bring back simulated ones).
+        const real = keys.some((k) => this.remembered.has(k));
+        const sim = keys.some((k) => !this.remembered.has(k));
+        for (const s of this.scan.srcs) if (s.sim ? sim : real) s.armed = true;
+        this.ensureEvents();
+        this.scan.retryN = 0;
+        await this.scan.scan(false, null);
+        return EMPTY;
+      }
       case 'disconnect': {
         if (cmd.key === undefined) {
           for (const s of this.scan.srcs) s.armed = false;
@@ -353,6 +369,7 @@ export class BenchCore {
         (this.events as EventLog).line(this.clock.now(), SESSION, 'note', 'simulated instruments added: their readings are made up by this tool (serial numbers starting with SIM)');
       }
       if (test === 'idle') return;
+      this.scan.want = null;
       this.simSrc.armed = true;
       await this.scan.scan(false, this.simSrc);
       return;

@@ -237,6 +237,10 @@ export class BenchClient {
   debugStart(categories: readonly CategoryId[], meta?: DebugStartMeta): Promise<void> {
     return this.send({ type: 'debugStart', req: 0, categories: categories.slice(), meta });
   }
+  /** G3: reconnect after a reload: these instruments only (keys kept by the page in `sessionStorage`). */
+  reconnect(keys: readonly string[]): Promise<void> {
+    return this.send({ type: 'reconnect', req: 0, keys: keys.slice() });
+  }
   /** G2: the debug log off; resolves once its file is closed (then listed `ready` in `files`). */
   debugStop(): Promise<void> {
     return this.send({ type: 'debugStop', req: 0 });

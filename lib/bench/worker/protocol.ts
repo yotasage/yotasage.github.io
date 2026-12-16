@@ -11,8 +11,8 @@ import type { StoredFile } from '../log/store';
 import type { CategoryId, RelayBatch } from '../../debuglog';
 
 /** Raised when a message's shape changes; `hello` with another number is refused. 7 since G2: the debug log
- * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`). */
-export const PROTOCOL = 7;
+ * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`); 8 since G3: `reconnect`. */
+export const PROTOCOL = 8;
 
 // --- page → worker -------------------------------------------------------------------------------------------------
 
@@ -103,7 +103,12 @@ export type Command =
   /** G2: the debug log off: its probes stop, the summary is written, the file closed (then downloadable). */
   | { type: 'debugStop'; req: number }
   /** G2: lines of the page's `DebugRelay` (lib/debuglog/relay.ts) for the worker's file; ignored while it is off. */
-  | { type: 'debugRelay'; req: number; batch: RelayBatch };
+  | { type: 'debugRelay'; req: number; batch: RelayBatch }
+  /** G3: reconnect after a reload of the tab: connects these instruments (keys) and only these, on every source;
+   * another instrument found on a port is given its keys back and the port closed (`released`, as after a
+   * Disconnect). The automatic looks after it keep to them until "Connect all", Add instrument or the simulated
+   * bench. Read-only as every connect. */
+  | { type: 'reconnect'; req: number; keys: string[] };
 
 /** G2: what the page tells the debug log about itself, written as `# meta:` lines of the header. Keys are plain
  * words; values are clipped to 2000 characters. */

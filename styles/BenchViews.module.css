@@ -145,6 +145,12 @@ span.fileMeta {
   border-style: dashed;
 }
 
+/* G3: the opt-in debug log's file. */
+.kind[data-kind='debug'] {
+  border-style: dotted;
+  color: var(--bn-ink-2);
+}
+
 span.fileActions {
   gap: 4px 8px;
 }

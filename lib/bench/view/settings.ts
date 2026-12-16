@@ -106,6 +106,10 @@ export interface BenchSettings {
   /** K3 (D66): connect every instrument the browser may reach once the worker has started, as "Connect all" does.
    * Off by default; tool level only. Connecting stays read-only. */
   connectOnLoad: boolean;
+  /** G3 (owner, 2026-12-16): after a reload of the tab, connect again the instruments that were connected in it just
+   * before (kept in `sessionStorage`, lib/bench/view/session.ts), and only those. On by default; tool level only.
+   * With Connect on load on as well, Connect on load's "Connect all" covers it (no second connect). */
+  reconnect: boolean;
 }
 
 /** The density a window of this width gets until the visitor chooses one: one instrument at a time on a phone,
@@ -168,6 +172,7 @@ export const DEFAULT_SETTINGS: BenchSettings = {
   shown: '',
   details: null,
   connectOnLoad: false,
+  reconnect: true,
 };
 
 export const modelScope = (model: string): string => `m:${model}`;
@@ -313,6 +318,11 @@ export function setConnectOnLoad(s: BenchSettings, on: boolean): BenchSettings {
   return s.connectOnLoad === on ? s : { ...s, connectOnLoad: on };
 }
 
+/** G3: "Reconnect after a reload", on or off. */
+export function setReconnect(s: BenchSettings, on: boolean): BenchSettings {
+  return s.reconnect === on ? s : { ...s, reconnect: on };
+}
+
 function readMinutes(v: unknown): number | undefined {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= STOP_MINUTES_MAX ? v : undefined;
 }
@@ -373,6 +383,8 @@ export function parseSettings(text: string | null | undefined): BenchSettings {
     shown: typeof o.shown === 'string' && o.shown.length < 120 ? o.shown : '',
     details: typeof o.details === 'boolean' ? o.details : null,
     connectOnLoad: o.connectOnLoad === true,
+    // Settings stored before G3 have no such field: on, the default.
+    reconnect: o.reconnect !== false,
   };
 }
 

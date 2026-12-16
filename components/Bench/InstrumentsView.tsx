@@ -36,8 +36,9 @@ interface Props {
   bus: LiveBus;
   run: (action: () => Promise<unknown>) => void;
   onAdd: () => void;
-  /** D66: the instruments were connected by the setting; `onLoadSetting` leads to it. */
-  loadConnected: boolean;
+  /** D66, G3: the instruments were connected by a setting (Connect on load, or Reconnect after a reload);
+   * `onLoadSetting` leads to it. */
+  loadConnected: 'load' | 'reload' | null;
   onLoadSetting: () => void;
   /** The bench view's "Skip the instruments": on to the files. */
   onSkip: () => void;
@@ -181,9 +182,9 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
             <div className={frame.popRow}>{sim}</div>
           </Popover>
         ) : sim}
-        {loadConnected && (
-          <span className={frame.viewNote} data-testid="bench-col-done">
-            {t('bench.col.done')}{' '}
+        {loadConnected !== null && (
+          <span className={frame.viewNote} data-testid="bench-col-done" data-why={loadConnected}>
+            {t(loadConnected === 'reload' ? 'bench.rec.done' : 'bench.col.done')}{' '}
             <button type="button" className={styles.linkBtn} data-act="col-change" onClick={onLoadSetting}>{t('bench.col.change')}</button>
           </span>
         )}

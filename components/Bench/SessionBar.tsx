@@ -7,6 +7,8 @@ import styles from '../../styles/Bench.module.css';
 import frame from '../../styles/BenchFrame.module.css';
 import tools from '../../styles/BenchTools.module.css';
 import Confirm from './Confirm';
+import { DebugChip } from './DebugLogCard';
+import type { DebugLogControl } from './debugLog';
 import Icon from './frame/icons';
 import Popover from './frame/Popover';
 import { fmtBytes, fmtDuration, type LiveBus, LiveWriter } from './live';
@@ -39,6 +41,9 @@ interface Props {
   /** New warnings of every instrument, and the way to them (the Diagnostics view). */
   unseen: number;
   onWarnings: () => void;
+  /** G3: the opt-in debug log; its chip shows while it is on, and leads to its card in Settings. */
+  debugLog: DebugLogControl;
+  onDebugCard: () => void;
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -51,7 +56,7 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
  * events file; the advice for long runs, D51), and after a rule Start all with its size and Stop all (D25; it asks
  * first once a run is long, and the question takes the bar).
  */
-function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hiddenMs, guard, bus, client, run, settings, instruments, stopAt, unseen, onWarnings }: Props) {
+function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hiddenMs, guard, bus, client, run, settings, instruments, stopAt, unseen, onWarnings, debugLog, onDebugCard }: Props) {
   const { t, locale } = useI18n();
   const kept = useKeptStops(stopAt, instruments);
   const runChosen = useRunPending();
@@ -102,7 +107,8 @@ function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hid
       ? (runChosen.kind === 'at' ? t('bench.run.stopAt', { at: clockText(runChosen.at, locale) }) : t('bench.run.stopAfter', { span: spanText(runChosen.ms) }))
       : t('bench.run.stop');
 
-  const chipsOn = hiddenMs > 0 || kept.dropped.length > 0 || unseen > 0;
+  const debugOn = debugLog.view !== null && debugLog.view.on;
+  const chipsOn = hiddenMs > 0 || kept.dropped.length > 0 || unseen > 0 || debugOn;
 
   return (
     <section className={frame.run} data-logging={logging ? '' : undefined} ref={root} aria-label={t('bench.session.title')} data-testid="bench-session">
@@ -122,6 +128,7 @@ function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hid
         )}
         {chipsOn && (
           <span className={frame.runAlerts}>
+            {debugOn && <DebugChip ctl={debugLog} onCard={onDebugCard} />}
             {unseen > 0 && (
               <button type="button" className={frame.chip} data-tone="warn" data-act="run-warnings" title={t('bench.diag.openHelp')} onClick={onWarnings}>
                 <Icon name="warn" size={15} />

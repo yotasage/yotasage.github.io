@@ -71,6 +71,10 @@ export class PortScan {
   /** C6: port objects a hidden instrument was found on this visit (by its `*IDN?`, or hidden while on it), with its
    * key: not opened again while the key stays hidden. A reload forgets them (the port is then asked once more). */
   private readonly hiddenOn = new WeakMap<PortHandle, string>();
+  /** G3, reconnect after a reload: only these instruments are bound by the scans without a key (this one and the
+   * automatic ones after it), until "Connect all", Add instrument or the simulated bench clears it (null: all). An
+   * instrument found that is not here is given its keys back and its port closed (`released`). */
+  want: ReadonlySet<string> | null = null;
 
   constructor(private readonly host: ScanHost) {}
 
@@ -261,6 +265,7 @@ export class PortScan {
         if (granted) rec.granted = true;
         if (this.isHidden(rec)) continue;
         if (key !== null && rec.key !== key && rec.key !== null) continue;
+        if (key === null && this.want !== null && rec.key !== null && !this.want.has(rec.key)) continue;
         if (!auto) rec.tries = 0;
         if (this.eligible(rec, auto)) todo.push(rec);
       }
@@ -270,7 +275,7 @@ export class PortScan {
       await Promise.all(
         todo.map(async (rec) => {
           try {
-            await this.tryPort(rec);
+            await this.tryPort(rec, undefined, key === null ? this.want : null);
           } catch (e) {
             this.set(rec, 'failed', errorText(e));
           }
@@ -322,7 +327,7 @@ export class PortScan {
   }
 
   /** One life of a port: open, identify (its bytes go nowhere else, D47), bind by serial. */
-  private async tryPort(rec: PortRec, before?: ConnectOptions['before']): Promise<void> {
+  private async tryPort(rec: PortRec, before?: ConnectOptions['before'], want: ReadonlySet<string> | null = null): Promise<void> {
     const h = rec.handle;
     const clock = this.host.clock;
     rec.busy = true;
@@ -340,7 +345,8 @@ export class PortScan {
     }
     rec.metered = metered;
     this.set(rec, 'identifying', '');
-    const adopted = await this.host.router().adopt(metered, h.id, before).catch((e: unknown) => {
+    const skip = want === null ? undefined : (id: { key: string }) => !want.has(id.key);
+    const adopted = await this.host.router().adopt(metered, h.id, before, skip).catch((e: unknown) => {
       void metered.close('not identified').catch(() => {});
       throw e;
     });
@@ -355,6 +361,13 @@ export class PortScan {
       if (adopted.session.frozen) this.set(rec, 'frozen', NOT_CLOSED);
       else this.set(rec, 'released', '');
       await this.host.seenHidden(rec, adopted.identity);
+      return;
+    }
+    if (adopted.kind === 'skipped') {
+      // G3: not one asked for after the reload: its port as after a Disconnect ("Connect all" opens it again).
+      rec.key = adopted.identity.key;
+      rec.metered = null;
+      this.set(rec, adopted.session.frozen ? 'frozen' : 'released', '');
       return;
     }
     if (adopted.kind === 'duplicate') {

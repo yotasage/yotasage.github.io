@@ -119,7 +119,10 @@ export type Adopted =
   /** Streaming, silent or unknown: the session stays open on the identify list for the owner to close. */
   | { kind: 'other'; identity: Exclude<Identity, Instrument>; session: ScpiSession; label: string }
   /** C6: a hidden instrument (`refuse`): given `SYST:LOC` and closed, never bound. */
-  | { kind: 'hidden'; identity: Instrument; session: ScpiSession; label: string };
+  | { kind: 'hidden'; identity: Instrument; session: ScpiSession; label: string }
+  /** G3: not one of the instruments asked for (reconnect after a reload, `skip`): given `SYST:LOC` and closed, never
+   * bound; "Connect all" opens it again. */
+  | { kind: 'skipped'; identity: Instrument; session: ScpiSession; label: string };
 
 /** Binds links to instruments by serial number. */
 export class LinkRouter {
@@ -139,7 +142,8 @@ export class LinkRouter {
 
   /** Takes a link nobody owns yet, finds out who is on it and binds it. Until this resolves the link's bytes go
    * only to the identifying session. */
-  async adopt(transport: Transport, label: string, before?: ConnectOptions['before']): Promise<Adopted> {
+  /** `skip` (G3): an instrument it returns true for is given its keys back and closed, as a hidden one is. */
+  async adopt(transport: Transport, label: string, before?: ConnectOptions['before'], skip?: (identity: Instrument) => boolean): Promise<Adopted> {
     if (this.frozen.has(transport)) throw new Error('This link is frozen: power-cycle the instrument, then reload the page.');
     let bound: Bound | null = null;
     let ended: { info: CloseInfo; frozen: boolean } | null = null;
@@ -162,6 +166,11 @@ export class LinkRouter {
       if (identity.driver !== 'generic' && session.open) await session.write('SYST:LOC', { timeoutMs: REFUSE_LOC_MS, priority: true }).catch(() => {});
       await session.close('removed by the visitor');
       return { kind: 'hidden', identity, session, label };
+    }
+    if (skip !== undefined && skip(identity)) {
+      if (identity.driver !== 'generic' && session.open) await session.write('SYST:LOC', { timeoutMs: REFUSE_LOC_MS, priority: true }).catch(() => {});
+      await session.close('not asked for: reconnect after a reload');
+      return { kind: 'skipped', identity, session, label };
     }
     if (this.byKey.has(identity.key)) {
       await session.close('The instrument already has a link.');

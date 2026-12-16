@@ -73,7 +73,7 @@ Wiring in `core.ts` (one line each): `CoreConfig.debug?: DebugEnv`; the tools' h
 `debug:` id to the debug log; `snapshot` appends `tools.debug.files()` to `files` and sets `debug`. `tools.end()`
 stops the log first at shutdown.
 
-### The protocol the page calls (PROTOCOL 7)
+### The protocol the page calls (PROTOCOL 7; 8 since G3 adds `reconnect`)
 
 | Command | `BenchClient` | What |
 | --- | --- | --- |
@@ -88,6 +88,25 @@ debug), `error` (the last storage error of the debug file, or null). The file is
 with `kind: 'debug'`, id `debug:<name without .txt>`, `rows` its lines, `state` `writing` (download and delete
 refused) or `ready`, or `interrupted` for an earlier worker's that was not stopped; `client.download(session, id)` and
 `client.remove(session, id)` work as for the run's files. Debug files never go to the live-copy folder.
+
+## The page (G3)
+
+Instrument control's page; notes in [notes-G3.md](notes-G3.md), visitors' guide in [howto.md](howto.md).
+
+| File | Main exports | What |
+| --- | --- | --- |
+| `components/Bench/debugLog.ts` | `useDebugLog(client, view, settings)` → `DebugLogControl` (`view`, `ticks`, `idle`, `carried`, `pending`, `error`, `start`, `stop`, `tick`) and `resume(client)`; `IdleState`; `reloadedHere()` | Held by BenchTool. Nothing before Start. Start: `client.debugStart(ticks, { page, commit, settings })`, then a `DebugRelay` (`post` = `client.debugRelay`) with `pageProbes({ source: 'page' })` but idle, plus an `IdleProbe` with the detector the visitor allowed; the on-state in `sessionStorage` (`bench.debugLog`). A tick while on: `debugStart` again and `relay.setCategories`. Stop: the relay stops, `debugStop`, the kept state removed. Idle's tick calls `IdleDetector.requestPermission()` at the click (refused or missing: stays off, says so). `resume` (after `client.start()`, before any connect): only after a reload of the tool's page, the kept categories again (a new file; idle only if the permission is still granted); `carried` then. `pagehide` flushes the relay; leaving the page inside the site removes the kept state. |
+| `components/Bench/DebugLogCard.tsx` | `DebugLogCard`, `DebugChip`, `DEBUG_CARD_ID` | Settings' card (the text, the ticks with the words of `lib/ui/i18n/benchDebug.ts`, Start or Stop, the file, size, lines, what the cap removed, the summary so far, Show in Files, the guide) and the run bar's chip ("Debug log on · 2.3 MB", its panel: the file, kept across a reload, Open its settings, Stop). |
+| `lib/bench/view/session.ts` | `DEBUG_SESSION_KEY`, `serializeDebugSession`, `parseDebugSession`, `CONNECTED_KEY`, `connectedKeys`, `serializeKeys`, `parseKeys`, `carriesOver` | Framework-free (`session.test.ts`): what a tab keeps for a reload of itself in `sessionStorage`, and the rule that reads it only after a reload (or a discard) of the tool's own page. |
+| `lib/bench/view/diag.ts` | `DebugParts.debugLog`, `debugExport(report, parts, page, log?)` | Copy debug's part: the log's file, state, size, lines and summary lines, never its lines. |
+| `lib/ui/i18n/benchDebug.ts` | `en`, `nb` | The words (the eleven category lines in plain words, the card, the chip, Files, Copy debug's part, Reconnect after a reload). |
+| `styles/BenchDebugLog.module.css` | | The card and the chip's panel. |
+
+Reconnect after a reload (owner, plan.md) is in the same step: `BenchSettings.reconnect` (on by default),
+`bench.connected` in `sessionStorage` (the keys of the connected instruments, written once the reload's own
+reconnect is done, while the setting is on), and the worker's `reconnect { keys }` (protocol 8): only those
+instruments are bound, others found on a port get `SYST:LOC` and a `released` port, until Connect all. With Connect on
+load on, its "Connect all" runs instead (never both).
 
 ## Examples
 

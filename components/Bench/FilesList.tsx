@@ -92,7 +92,7 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
   // The kind as a tag that is also the first words of the line (a data file: its model, then its serial).
   const kind = (f: FileView): React.ReactNode => {
     if (f.kind === 'data') return <><span className={views.kind} data-kind="data">{f.model}</span> {f.serial}</>;
-    const words = f.kind === 'events' ? t('bench.files.events') : f.kind === 'combined' ? t('bench.files.combined') : t('bench.files.stick', { model: f.model, serial: f.serial });
+    const words = f.kind === 'events' ? t('bench.files.events') : f.kind === 'combined' ? t('bench.files.combined') : f.kind === 'debug' ? t('bench.files.debug') : t('bench.files.stick', { model: f.model, serial: f.serial });
     return <span className={views.kind} data-kind={f.kind}>{words}</span>;
   };
 
@@ -102,6 +102,9 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
     const free = f.state === 'ready' || f.state === 'interrupted';
     // An events file is open from the page's start; while nothing logs it is not "being written".
     const idle = f.kind === 'events' && f.state === 'writing' && f.current && !logging;
+    // G3: the debug log's file is refused by the worker while it is written; it says why. Never copied to the folder.
+    const debug = f.kind === 'debug';
+    const why = free ? undefined : debug ? t('bench.files.debugWriting') : t('bench.files.notYet');
     return (
       <li key={k} className={`${styles.file} ${views.file}`} data-state={f.state} data-kind={f.kind}>
         <span className={styles.fileName}>{f.name}</span>
@@ -110,8 +113,9 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
           {' · '}
           {moving ? <span data-live={k} /> : `${fmtBytes(f.size)} · ${t('bench.files.rows', { n: fmtCount(f.rows) })}`}
           {' · '}
-          <span className={styles.fileState}>{t(idle ? 'bench.files.open' : `bench.files.${f.state}`)}</span>
+          <span className={styles.fileState}>{t(idle ? 'bench.files.open' : debug && f.state === 'writing' ? 'bench.files.debugOn' : `bench.files.${f.state}`)}</span>
           {idle && <span className={styles.fileNote}> · {t('bench.files.openHelp')}</span>}
+          {debug && !free && <span className={styles.fileNote} data-why="debug-writing"> · {t('bench.files.debugWriting')}</span>}
           {where(f)}
           {f.error !== null && <span className={styles.trip}> {f.error}</span>}
         </span>
@@ -124,15 +128,15 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
             </>
           ) : (
             <>
-              <button type="button" className={styles.btn} disabled={!free || pending.has(k)} title={free ? undefined : t('bench.files.notYet')} onClick={() => download(f)}>
+              <button type="button" className={styles.btn} disabled={!free || pending.has(k)} title={why} onClick={() => download(f)}>
                 {pending.has(k) ? t('bench.files.preparing') : t('bench.files.download')}
               </button>
-              {copying && free && !f.saved && (
+              {copying && free && !f.saved && !debug && (
                 <button type="button" className={styles.btn} data-act="folder-save" disabled={pending.has(`s:${k}`)} onClick={() => save(f)}>
                   {pending.has(`s:${k}`) ? t('bench.folder.saving') : t('bench.folder.save')}
                 </button>
               )}
-              <button type="button" className={styles.btnQuiet} data-act="file-delete" disabled={!free || pending.has(k) || locked.has(k)} title={free ? undefined : t('bench.files.notYet')} onClick={() => setConfirm(k)}>{t('bench.files.delete')}</button>
+              <button type="button" className={styles.btnQuiet} data-act="file-delete" disabled={!free || pending.has(k) || locked.has(k)} title={why} onClick={() => setConfirm(k)}>{t('bench.files.delete')}</button>
             </>
           )}
         </span>

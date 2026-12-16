@@ -1,6 +1,7 @@
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { REQUEST_FILTERS } from '../../lib/bench/transport/webserial';
+import { connectedKeys, CONNECTED_KEY, parseKeys, serializeKeys } from '../../lib/bench/view/session';
 import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, SETTINGS_KEY, showsBack, stopAfterMs } from '../../lib/bench/view/settings';
 import { type BenchClient, type BenchSupport, benchSupport } from '../../lib/bench/worker/client';
 import { type BusyView, errorText, type HiddenView, type SimTest, type Snapshot } from '../../lib/bench/worker/protocol';
@@ -12,6 +13,8 @@ import BenchNote from './BenchNote';
 import Busy from './Busy';
 import ClocksSection from './Clocks';
 import DebugDialog from './DebugDialog';
+import { DEBUG_CARD_ID } from './DebugLogCard';
+import { type DebugLogControl, reloadedHere, useDebugLog } from './debugLog';
 import DiagnosticsDialog from './DiagnosticsDialog';
 import { type DiagOpen, DiagOpenContext } from './diagOpen';
 import { RemoveHost } from './Remove';
@@ -37,14 +40,24 @@ const TAB_KEY = 'bench.tab';
  * M6a's `#sim-ownlog` has the second meter's own log running (Set clocks refusing it). */
 const SIM_HASH: Readonly<Record<string, SimTest | null>> = { '#sim': null, '#sim-stream': 'stream', '#sim-idle': 'idle', '#sim-ownlog': 'own-log' };
 
-/** K3 (D66): whether the stored settings ask to connect on load, read when the worker has started (the settings'
- * state may not be read yet then). */
-function connectOnLoad(): boolean {
+/** K3 (D66), G3: the stored settings, read when the worker has started (the settings' state may not be read yet then). */
+function storedSettings(): BenchSettings {
   try {
-    return parseSettings(window.localStorage.getItem(SETTINGS_KEY)).connectOnLoad;
+    return parseSettings(window.localStorage.getItem(SETTINGS_KEY));
   } catch {
-    return false;
+    return DEFAULT_SETTINGS;
   }
+}
+
+/** G3: the instruments this tab had connected before its reload ([] when it was not reloaded: a new visit). */
+function keptKeys(): string[] {
+  try {
+    if (reloadedHere()) return parseKeys(window.sessionStorage.getItem(CONNECTED_KEY));
+    window.sessionStorage.removeItem(CONNECTED_KEY);
+  } catch {
+    // No sessionStorage: nothing to reconnect.
+  }
+  return [];
 }
 const NO_BUSY: readonly BusyView[] = [];
 const NO_HIDDEN: readonly HiddenView[] = [];
@@ -77,7 +90,9 @@ export default function BenchTool() {
   const [otherTab, setOtherTab] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [hiddenMs, setHiddenMs] = useState(0);
-  const [loadConnected, setLoadConnected] = useState(false);
+  const [loadConnected, setLoadConnected] = useState<'load' | 'reload' | null>(null);
+  // G3: the keys of the connected instruments are written for a reload once the reload's own reconnect is done.
+  const [tracking, setTracking] = useState(false);
   // The view settings (lib/bench/view/settings.ts): read after mount (the export's HTML has the defaults), kept in
   // one versioned localStorage key, applied at once.
   const [settings, setSettings] = useState<BenchSettings>(DEFAULT_SETTINGS);
@@ -129,8 +144,14 @@ export default function BenchTool() {
     });
   }, []);
 
+  // G3: the opt-in debug log (off until the visitor's Start; on again after a reload of this tab that had it on).
+  const debugLog = useDebugLog(client, snap !== null ? snap.debug : null, settings);
+  const resume = useRef(debugLog.resume);
+  resume.current = debugLog.resume;
+
   useEffect(() => {
     const sup = benchSupport();
+    const kept = keptKeys();
     setSupport(sup);
     if (sup.message !== null) return undefined;
     let dead = false;
@@ -159,14 +180,36 @@ export default function BenchTool() {
       const sim = Object.prototype.hasOwnProperty.call(SIM_HASH, hash);
       c.start()
         .then(() => (!dead && sim ? c.simulate(true, SIM_HASH[hash] ?? undefined) : undefined))
+        // G3: the debug log on again first (a reload of a tab that had it on), so what follows is in it.
+        .then(() => (dead ? undefined : resume.current(c)))
         .then(
           () => {
+            if (dead) return;
+            const stored = storedSettings();
             // D66: "Connect all" once, after recovery, when the setting is on (off by default); read-only as ever.
-            if (dead || !connectOnLoad() || !(sup.serial || sim)) return;
-            setLoadConnected(true);
-            c.connect().catch((e) => {
-              if (!dead) setActionError(errorText(e));
-            });
+            // It covers G3's reconnect too: never both.
+            if (stored.connectOnLoad && (sup.serial || sim)) {
+              setLoadConnected('load');
+              setTracking(true);
+              c.connect().catch((e) => {
+                if (!dead) setActionError(errorText(e));
+              });
+              return;
+            }
+            // G3: after a reload of this tab, the instruments it had connected, and only those (on by default).
+            if (!stored.reconnect || kept.length === 0) {
+              setTracking(true);
+              return;
+            }
+            setLoadConnected('reload');
+            c.reconnect(kept).then(
+              () => { if (!dead) setTracking(true); },
+              (e) => {
+                if (dead) return;
+                setTracking(true);
+                setActionError(errorText(e));
+              },
+            );
           },
           (e) => {
             if (!dead) setBootError(errorText(e));
@@ -198,6 +241,8 @@ export default function BenchTool() {
       dead = true;
       clearInterval(tick);
       window.removeEventListener('pagehide', leave);
+      // Left inside the site: a later visit is a new one, with nothing to reconnect.
+      try { window.sessionStorage.removeItem(CONNECTED_KEY); } catch { /* none kept */ }
       unsubscribe();
       if (made !== null) void made.shutdown().catch(() => {}).then(() => release());
       else release();
@@ -313,14 +358,41 @@ export default function BenchTool() {
     }
   }, [client, snap]);
 
-  // D66: the line "Connected on load (setting)" leads to the setting itself.
+  // G3: the keys of the connected instruments, kept for a reload of this tab while the setting is on.
+  const keysText = useRef<string | null>(null);
+  useEffect(() => {
+    if (!tracking || snap === null || snap.boot !== 'ready') return;
+    const text = settings.reconnect ? serializeKeys(connectedKeys(snap.instruments)) : null;
+    if (text === keysText.current) return;
+    keysText.current = text;
+    try {
+      if (text === null) window.sessionStorage.removeItem(CONNECTED_KEY);
+      else window.sessionStorage.setItem(CONNECTED_KEY, text);
+    } catch {
+      // No sessionStorage: a reload connects nothing by itself.
+    }
+  }, [tracking, snap, settings.reconnect]);
+
+  // D66, G3: the line "Connected on load (setting)" or "Reconnected after the reload (setting)" leads to its setting.
   const openLoadSetting = (): void => {
     setTab('settings');
+    const which = loadConnected === 'reload' ? '#bench-set-reconnect input' : '#bench-set-connect-on-load input';
     setTimeout(() => {
-      const box = document.querySelector<HTMLInputElement>('#bench-set-connect-on-load input');
+      const box = document.querySelector<HTMLInputElement>(which);
       if (box !== null) box.focus();
     }, 80);
   };
+  // G3: the debug log's chip leads to its card in Settings.
+  const toDebugCard = useCallback((): void => {
+    setTab('settings');
+    setTimeout(() => {
+      const card = document.getElementById(DEBUG_CARD_ID);
+      if (card !== null) {
+        card.scrollIntoView({ block: 'start' });
+        card.focus({ preventScroll: true });
+      }
+    }, 80);
+  }, [setTab]);
   // Step X5: the diagnostics view (on one instrument, or all with null) and "Copy debug", opened from the tab, the run
   // bar's warnings, an instrument's Warnings block (DiagOpenContext) and from inside the diagnostics view.
   const [diagKey, setDiagKey] = useState<{ key: string | null; n: number }>({ key: null, n: 0 });
@@ -388,7 +460,7 @@ export default function BenchTool() {
           <Rail tab={tab} onTab={pickTab} unseen={unseen} writing={writing} instruments={instruments} inspected={inspected} onInstrument={toInstrument} />
           <div className={frame.main}>
             {client !== null && ready ? (
-              <SessionBar logging={logging} hasRun={snap !== null && snap.files.some((f) => f.current && f.kind === 'data')} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} settings={settings} instruments={instruments} stopAt={snap !== null ? snap.stopAt : null} unseen={unseen} onWarnings={toWarnings} />
+              <SessionBar logging={logging} hasRun={snap !== null && snap.files.some((f) => f.current && f.kind === 'data')} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} settings={settings} instruments={instruments} stopAt={snap !== null ? snap.stopAt : null} unseen={unseen} onWarnings={toWarnings} debugLog={debugLog} onDebugCard={toDebugCard} />
             ) : (
               <div className={frame.run} aria-hidden="true">
                 <p className={frame.runState} data-state="off"><span className={frame.runMark} />{t('bench.log.off')}</p>
@@ -430,7 +502,7 @@ export default function BenchTool() {
                 {client !== null && tab === 'diagnostics' && <DiagnosticsDialog key={diagKey.n} client={client} instruments={instruments} start={diagKey.key} onDebug={opener.debug} />}
               </section>
               <section {...view('settings')}>
-                {tab === 'settings' && <SettingsPanel settings={settings} update={update} models={instruments.map((i) => i.model)} connected={instruments.filter((i) => STARTABLE.has(i.status)).map((i) => i.key)} onDebug={client !== null ? opener.debug : null} hidden={snap !== null ? snap.hidden : NO_HIDDEN} client={client} />}
+                {tab === 'settings' && <SettingsPanel settings={settings} update={update} models={instruments.map((i) => i.model)} connected={instruments.filter((i) => STARTABLE.has(i.status)).map((i) => i.key)} onDebug={client !== null ? opener.debug : null} hidden={snap !== null ? snap.hidden : NO_HIDDEN} client={client} debugLog={ready ? (debugLog as DebugLogControl) : null} onFiles={toFiles} />}
               </section>
               {pageBusy.length > 0 && <div className={frame.tray}>{pageBusy.map((b) => <Busy key={b.id} busy={b} />)}</div>}
             </main>
@@ -438,7 +510,7 @@ export default function BenchTool() {
         </div>
 
         {client !== null && ready && logging && since > 0 && <LogStrip since={since} guard={guard} bus={bus} client={client} run={run} />}
-        {client !== null && debugOpen && <DebugDialog client={client} settings={settings} view={{ view: settings.view, diagnosticsOpen: tab === 'diagnostics', simulated: snap !== null && snap.simulated, boot: snap !== null ? snap.boot : null }} onClose={closeDebug} />}
+        {client !== null && debugOpen && <DebugDialog client={client} settings={settings} log={snap !== null ? snap.debug : null} view={{ view: settings.view, diagnosticsOpen: tab === 'diagnostics', simulated: snap !== null && snap.simulated, boot: snap !== null ? snap.boot : null }} onClose={closeDebug} />}
       </div>
       </RemoveHost>
     </DiagOpenContext.Provider>

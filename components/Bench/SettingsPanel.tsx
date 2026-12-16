@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Units } from '../../lib/bench/view/format';
-import { type BenchSettings, clearOverride, clearOverrides, isSet, KNOWN_MODELS, type Look, LOOKS, modelScope, type Override, overrides, resolve, setConnectOnLoad, setStop, setView, STOP_MINUTES_MAX, TOOL } from '../../lib/bench/view/settings';
+import { type BenchSettings, clearOverride, clearOverrides, isSet, KNOWN_MODELS, type Look, LOOKS, modelScope, type Override, overrides, resolve, setConnectOnLoad, setReconnect, setStop, setView, STOP_MINUTES_MAX, TOOL } from '../../lib/bench/view/settings';
 import { useI18n } from '../../lib/ui/i18n';
 import { SITE_REPOSITORY } from '../../lib/ui/pageHeadMeta';
 import styles from '../../styles/Bench.module.css';
@@ -8,6 +8,8 @@ import frame from '../../styles/BenchFrame.module.css';
 import views from '../../styles/BenchViews.module.css';
 import { NoteText } from './BenchNote';
 import Confirm from './Confirm';
+import DebugLogCard from './DebugLogCard';
+import type { DebugLogControl } from './debugLog';
 import HelpNote from './frame/HelpNote';
 import HiddenList from './HiddenList';
 import Icon from './frame/icons';
@@ -33,6 +35,9 @@ interface Props {
   /** C6b: the instruments Remove hid, for the "Hidden instruments" card. */
   hidden: readonly HiddenView[];
   client: BenchClient | null;
+  /** G3: the opt-in debug log's card (null until the worker is there), and the way to its file in Files. */
+  debugLog: DebugLogControl | null;
+  onFiles: () => void;
 }
 
 /**
@@ -43,7 +48,7 @@ interface Props {
  * are listed (also for instruments that are away) and taken back. Everything applies at once and is kept in this
  * browser.
  */
-export default function SettingsPanel({ settings, update, models, connected, onDebug, hidden, client }: Props) {
+export default function SettingsPanel({ settings, update, models, connected, onDebug, hidden, client, debugLog, onFiles }: Props) {
   const { t } = useI18n();
   const all = [...KNOWN_MODELS];
   for (const m of models) if (!all.includes(m)) all.push(m);
@@ -206,6 +211,15 @@ export default function SettingsPanel({ settings, update, models, connected, onD
                 </label>
               </div>
             </div>
+            <div className={styles.settingsRows} style={{ position: 'relative' }}>
+              <HelpNote about={t('bench.rec.check')}>{t('bench.rec.note')}</HelpNote>
+              <div className={styles.setRow} data-set="reconnect" id="bench-set-reconnect">
+                <label className={styles.check}>
+                  <input type="checkbox" checked={settings.reconnect} onChange={(e) => { const on = e.target.checked; update((s) => setReconnect(s, on)); }} />
+                  <span>{t('bench.rec.check')}</span>
+                </label>
+              </div>
+            </div>
             <h3 className={styles.setTitle} id="bench-set-pins" style={{ marginTop: 8 }}><Icon name="pin" />{t('bench.set.pins')}</h3>
             <div className={styles.settingsRows} style={{ position: 'relative' }}>
               <HelpNote about={t('bench.set.pins')}>{t('bench.view.pinHint')}</HelpNote>
@@ -277,6 +291,8 @@ export default function SettingsPanel({ settings, update, models, connected, onD
           </section>
 
           <HiddenList hidden={hidden} client={client} />
+
+          {debugLog !== null && <DebugLogCard ctl={debugLog} onFiles={onFiles} />}
 
           <section className={styles.setCard} data-wide="" aria-labelledby="bench-set-about">
             <h3 className={styles.setTitle} id="bench-set-about"><Icon name="info" />{t('bench.note.aria')}</h3>

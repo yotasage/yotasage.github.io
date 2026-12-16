@@ -22,6 +22,7 @@ import {
   serializeSettings,
   setBacks,
   setConnectOnLoad,
+  setReconnect,
   setStop,
   setView,
   showsBack,
@@ -153,6 +154,7 @@ test('storage: a round trip, and anything else falls back without an error', () 
     shown: '',
     details: null,
     connectOnLoad: false,
+    reconnect: true,
   });
   assert.deepEqual(parseSettings('{"v":1}'), DEFAULT_SETTINGS);
   assert.deepEqual(parseSettings('{"v":1,"levels":[],"tool":7}'), DEFAULT_SETTINGS);
@@ -418,4 +420,19 @@ test('C7c a trend\'s length: older saved settings take one minute, the tool\'s a
   assert.equal(odd.levels['i:X:2'], undefined);
   assert.equal(trendMinutes(odd, 'X:3'), 90);
   assert.deepEqual(overrides(back).map((o) => `${o.key} ${o.name} ${String(o.value)}`), ['HMC8012:A1 look standard', 'HMC8012:A2 trend 120']);
+});
+
+test('G3 Reconnect after a reload: on by default and in settings stored before it, off only when stored as false, independent of Connect on load', () => {
+  assert.equal(DEFAULT_SETTINGS.reconnect, true);
+  assert.equal(parseSettings(null).reconnect, true);
+  assert.equal(parseSettings('{"v":1,"tool":{},"stopAsk":true,"stopMinutes":10,"connectOnLoad":true}').reconnect, true);
+  const off = setReconnect(DEFAULT_SETTINGS, false);
+  assert.equal(off.reconnect, false);
+  assert.equal(off.connectOnLoad, false);
+  assert.equal(setReconnect(off, false), off, 'no change: the same object');
+  assert.equal(parseSettings(serializeSettings(off)).reconnect, false);
+  assert.equal(parseSettings(serializeSettings(setReconnect(off, true))).reconnect, true);
+  for (const v of ['"false"', '0', 'null', '{}']) assert.equal(parseSettings(`{"v":1,"reconnect":${v}}`).reconnect, true);
+  const both = setConnectOnLoad(off, true);
+  assert.deepEqual([both.connectOnLoad, both.reconnect], [true, false]);
 });
