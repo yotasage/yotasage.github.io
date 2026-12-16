@@ -45,7 +45,8 @@ two columns with V over mA).
 ## Arranging the instruments (2026-12-16)
 
 - The cards and the bench view's fronts can be moved by dragging them to where they should stand. Step C7e, after C7d.
-- The coordinator's defaults, open to the owner: one order for the cards, the bench view and the rail's roster
-  (the same instruments); kept per instrument key in the page's settings; new instruments go last; a keyboard and
+- **Two orders** (owner, 2026-12-16): one for the cards and one for the bench view's fronts; moving one does not move
+  the other. The rail's roster follows the cards' order.
+- The coordinator's defaults, open to the owner: each order kept by instrument key in the page's settings; new instruments go last; a keyboard and
   menu way too ("Move earlier" / "Move later" in the ⋯ menu, and Alt+arrow keys on a focused card); on a phone a
   long press starts the drag.
