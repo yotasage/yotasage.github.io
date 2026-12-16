@@ -3,8 +3,9 @@ import * as benchB1b from '../i18n/benchB1b';
 import * as benchB2 from '../i18n/benchB2';
 import * as benchDeck from '../i18n/benchDeck';
 import * as benchDiag from '../i18n/benchDiag';
+import * as benchFrame from '../i18n/benchFrame';
 import * as benchView from '../i18n/benchView';
 import * as benchWarn from '../i18n/benchWarn';
 import { registerI18nModules } from '../i18nCore';
 
-registerI18nModules([bench, benchB1b, benchB2, benchDeck, benchDiag, benchView, benchWarn]);
+registerI18nModules([bench, benchB1b, benchB2, benchDeck, benchDiag, benchFrame, benchView, benchWarn]);

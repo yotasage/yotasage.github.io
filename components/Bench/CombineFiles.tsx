@@ -7,6 +7,8 @@ import { offerDownload } from '../../lib/serial/logger/download';
 import { useI18n } from '../../lib/ui/i18n';
 import bench from '../../styles/Bench.module.css';
 import tools from '../../styles/BenchTools.module.css';
+import frame from '../../styles/BenchFrame.module.css';
+import HelpNote from './frame/HelpNote';
 import Busy from './Busy';
 import { fmtBytes, fmtCount } from './live';
 import { whyText } from './Nickname';
@@ -41,7 +43,14 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [getting, setGetting] = useState(false);
   const list = files.filter(combineListed);
-  if (list.length === 0) return null;
+  if (list.length === 0) {
+    return (
+      <section className={frame.panel} aria-labelledby={`${id}-title`}>
+        <header className={frame.panelHead}><h3 className={frame.panelTitle} id={`${id}-title`}>{t('bench.comb.title')}</h3></header>
+        <div className={frame.panelBody}><p className={bench.hint}>{t('bench.comb.none')}</p></div>
+      </section>
+    );
+  }
   const ticked = (f: FileView): boolean => combineWhy(f) === '' && (own[fileKey(f)] ?? f.current);
   const picked = list.filter(ticked);
   const waits = busy.filter((b) => b.what === 'combine');
@@ -67,9 +76,12 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
     : t('bench.comb.done', { name: r.name, rows: fmtCount(r.rows), cols: String(r.columns.length), first: at(r.first), last: at(r.last) }));
 
   return (
-    <section className={bench.files} aria-labelledby={`${id}-title`} data-testid="bench-combine" data-running={running ? '' : undefined}>
-      <h2 className={bench.h2} id={`${id}-title`}>{t('bench.comb.title')}</h2>
-      <p className={bench.hint}>{t('bench.comb.help')}</p>
+    <section className={frame.panel} aria-labelledby={`${id}-title`} data-testid="bench-combine" data-running={running ? '' : undefined}>
+      <header className={frame.panelHead} style={{ position: 'relative' }}>
+        <h3 className={frame.panelTitle} id={`${id}-title`}>{t('bench.comb.title')}</h3>
+        <HelpNote about={t('bench.comb.title')}>{t('bench.comb.help')}</HelpNote>
+      </header>
+      <div className={frame.panelBody}>
       <fieldset className={tools.combFiles} disabled={running}>
         <legend className={tools.label}>{t('bench.comb.files')}</legend>
         <ul className={tools.setList}>
@@ -96,7 +108,7 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
         <select id={`${id}-rate`} className={bench.select} data-act="comb-rate" value={rate} disabled={running} onChange={(e) => setRate(Number(e.target.value))}>
           {COMBINE_RATES_MS.map((ms) => <option key={ms} value={ms}>{t('bench.comb.rateOpt', { s: String(ms / 1000) })}</option>)}
         </select>
-        <button type="button" className={bench.btn} data-act="comb-make" disabled={running || picked.length === 0 || picked.length > COMBINE_MAX_FILES} onClick={make}>
+ <button type="button" className={bench.btnPrimary} data-act="comb-make" disabled={running || picked.length === 0 || picked.length > COMBINE_MAX_FILES} onClick={make}>
           {running ? t('bench.comb.making') : t('bench.comb.make')}
         </button>
       </div>
@@ -110,6 +122,7 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
         </p>
       )}
       {error !== null && <p className={tools.refused} role="alert" data-said="refused">{error}</p>}
+      </div>
     </section>
   );
 }

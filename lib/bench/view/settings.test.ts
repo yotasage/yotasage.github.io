@@ -142,7 +142,7 @@ test('storage: a round trip, and anything else falls back without an error', () 
   }));
   assert.deepEqual(odd, {
     v: 1,
-    tool: { units: 'si', pins: [], look: 'standard', plan: { rate: { kind: 'every' }, format: 'hmc' } },
+    tool: { units: 'si', pins: [], look: 'screen', plan: { rate: { kind: 'every' }, format: 'hmc' } },
     levels: { 'm:HMC8012': { units: 'base', pins: ['rate'] } },
     backs: ['HMC8012:A1'],
     stopAsk: true,
@@ -158,7 +158,7 @@ test('storage: a round trip, and anything else falls back without an error', () 
 });
 
 test('the card look through the three levels, back to inherit at each, and cleared everywhere', () => {
-  assert.deepEqual(resolve(DEFAULT_SETTINGS, 'look', M1), { value: 'standard', from: TOOL });
+  assert.deepEqual(resolve(DEFAULT_SETTINGS, 'look', M1), { value: 'screen', from: TOOL });
   let s = setView(DEFAULT_SETTINGS, TOOL, 'look', 'screen');
   assert.deepEqual(resolve(s, 'look', M1), { value: 'screen', from: TOOL });
   assert.deepEqual(resolve(s, 'look', P1), { value: 'screen', from: TOOL });
@@ -188,8 +188,8 @@ test('the card look through the three levels, back to inherit at each, and clear
   u = setView(u, modelScope('HMC8012'), 'look', undefined);
   assert.deepEqual(resolve(u, 'look', M2), { value: 'screen', from: TOOL });
   assert.equal('m:HMC8012' in u.levels, false);
-  u = setView(u, TOOL, 'look', undefined);
-  assert.equal(resolve(u, 'look', M2).value, 'standard');
+  u = setView(setView(u, TOOL, 'look', 'standard'), TOOL, 'look', undefined);
+  assert.equal(resolve(u, 'look', M2).value, 'screen'); // the default
   // Cleared at every level at once: the units of the same level stay.
   const c = clearView(s, 'look');
   assert.equal(countSet(c, 'look'), 0);
@@ -198,17 +198,17 @@ test('the card look through the three levels, back to inherit at each, and clear
   assert.equal(clearView(c, 'look'), c);
 });
 
-test('a stored look that is neither of the two is not taken, and settings stored before the look read as Standard', () => {
+test('a stored look that is neither of the two is not taken, and settings stored before the look read as Screen (the default)', () => {
   const old = '{"v":1,"tool":{"units":"base","pins":["rows"]},"levels":{"m:HMC8042":{"units":"si"}},"backs":[],"stopAsk":true,"stopMinutes":10}';
   const s = parseSettings(old);
-  assert.equal(s.tool.look, 'standard');
+  assert.equal(s.tool.look, 'screen');
   assert.equal(s.tool.units, 'base');
-  assert.deepEqual(resolve(s, 'look', P1), { value: 'standard', from: TOOL });
+  assert.deepEqual(resolve(s, 'look', P1), { value: 'screen', from: TOOL });
   const bad = parseSettings('{"v":1,"tool":{"look":"lcd"},"levels":{"m:HMC8012":{"look":7},"i:HMC8012:A1":{"look":"screen"}}}');
-  assert.equal(bad.tool.look, 'standard');
+  assert.equal(bad.tool.look, 'screen');
   assert.equal('m:HMC8012' in bad.levels, false);
   assert.deepEqual(resolve(bad, 'look', M1), { value: 'screen', from: 'i:HMC8012:A1' });
-  assert.equal(resolve(bad, 'look', M2).value, 'standard');
+  assert.equal(resolve(bad, 'look', M2).value, 'screen');
 });
 
 test('the Front panel look of step U3 is gone: stored at the tool, a model or an instrument, it reads as Screen', () => {

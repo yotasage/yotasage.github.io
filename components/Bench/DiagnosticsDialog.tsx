@@ -5,8 +5,9 @@ import type { DiagEntry, DiagKind, InstrumentStatus, InstrumentView } from '../.
 import { type TFunc, useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import d from '../../styles/BenchDiag.module.css';
+import frame from '../../styles/BenchFrame.module.css';
+import Icon from './frame/icons';
 import { fmtCount } from './live';
-import { useModal } from './diagOpen';
 
 interface Props {
   client: BenchClient;
@@ -14,7 +15,6 @@ interface Props {
   instruments: readonly InstrumentView[];
   /** The instrument it opens on; null: all. */
   start: string | null;
-  onClose: () => void;
   onDebug: () => void;
 }
 
@@ -62,13 +62,13 @@ const label = (l: { model: string; serial: string; nickname?: string }): string 
 /**
  * The diagnostics view (step X5, R1's W1): every entry each instrument reported since it connected (the worker's
  * history, worker/diagnostics.ts), newest first, one instrument or all, with filters by kind and by text, the counts
- * per kind and Acknowledge. Opened from the Instruments bar, an instrument's Warnings block (its card's back, the
- * Bench view's details). New entries are fetched as the snapshots say they came (`diag.last`), never polled; the
+ * per kind and Acknowledge. It is the Diagnostics view (a tab of the page, not a dialog): the instruments as a
+ * column at its left, the table filling the rest and scrolling inside itself. Opened by its tab, the run bar's
+ * warnings, or an instrument's Warnings block (its inspector), which opens it on that instrument. New entries are fetched as the snapshots say they came (`diag.last`), never polled; the
  * list is windowed, so 2 000 entries of each of four instruments draw as fast as twenty.
  */
-export default function DiagnosticsDialog({ client, instruments, start, onClose, onDebug }: Props) {
+export default function DiagnosticsDialog({ client, instruments, start, onDebug }: Props) {
   const { t } = useI18n();
-  const ref = useRef<HTMLDialogElement | null>(null);
   const [key, setKey] = useState<string | null>(start);
   const [byKey, setByKey] = useState<ReadonlyMap<string, readonly DiagEntry[]>>(() => new Map());
   const [meta, setMeta] = useState<ReadonlyMap<string, Meta>>(() => new Map());
@@ -78,7 +78,6 @@ export default function DiagnosticsDialog({ client, instruments, start, onClose,
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState<number | null>(null);
   const phone = usePhone();
-  useModal(ref, () => ref.current !== null ? ref.current.querySelector<HTMLElement>('[data-inst][aria-pressed="true"]') : null);
 
   // ---- The entries: all at first, then those after the newest one held, whenever a snapshot says more came ------
   const newest = useRef(0);
@@ -194,26 +193,20 @@ export default function DiagnosticsDialog({ client, instruments, start, onClose,
   ];
 
   return (
-    <dialog
-      ref={ref}
-      className={d.dialog}
-      data-testid="bench-diag"
-      aria-labelledby="bench-diag-title"
-      aria-describedby="bench-diag-sub"
-      onClose={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      onKeyDown={(e) => e.stopPropagation()}
-    >
-      <div className={d.surface}>
-        <header className={d.head}>
-          <div className={d.headText}>
-            <h2 id="bench-diag-title" className={d.title}>{t('bench.diag.title')}</h2>
-            <p id="bench-diag-sub" className={d.sub}>{t('bench.diag.sub')}</p>
-          </div>
-          <button type="button" className={styles.btn} data-act="diag-debug" title={t('bench.debug.openHelp')} onClick={onDebug}>{t('bench.debug.open')}</button>
-          <button type="button" className={styles.btn} data-act="diag-close" onClick={onClose}>{t('bench.diag.close')}</button>
-        </header>
+    <div className={d.view} data-testid="bench-diag" role="region" aria-labelledby="bench-diag-title" aria-describedby="bench-diag-sub">
+      <div className={frame.toolbar}>
+        <h2 id="bench-diag-title" className={frame.viewTitle}>{t('bench.diag.title')}</h2>
+        <p id="bench-diag-sub" className={frame.viewNote} title={t('bench.diag.sub')}>{t('bench.diag.sub')}</p>
+        <span className={frame.toolbarEnd}>
+          {one !== null && (
+            <button type="button" className={styles.btn} data-act="diag-ack" disabled={one.unseen === 0} title={t('bench.diag.ackHelp')} onClick={() => ack(one.last, one.key)}>{t('bench.diag.ackOne')}</button>
+          )}
+          <button type="button" className={styles.btn} data-act="diag-ack-all" disabled={unseenAll === 0} title={t('bench.diag.ackHelp')} onClick={() => ack(lastAll)}><Icon name="check" size={14} />{t('bench.diag.ackAll')}</button>
+          <button type="button" className={styles.btn} data-act="diag-debug" title={t('bench.debug.openHelp')} onClick={onDebug}><Icon name="copy" size={14} />{t('bench.debug.open')}</button>
+        </span>
+      </div>
 
+      <div className={d.body}>
         <nav className={d.insts} aria-label={t('bench.diag.instruments')} data-testid="bench-diag-insts">
           <button type="button" className={d.inst} data-inst="" aria-pressed={shown === null} onClick={() => setKey(null)}>
             <span className={d.instName}>{t('bench.diag.all')}</span>
@@ -233,51 +226,49 @@ export default function DiagnosticsDialog({ client, instruments, start, onClose,
           ))}
         </nav>
 
-        <div className={d.filters}>
-          <div className={d.chips} role="group" aria-label={t('bench.diag.kinds')} title={t('bench.diag.countsHelp')}>
-            {chips.map((c) => (
-              <button key={c.id} type="button" className={d.chip} data-kind={c.id} aria-pressed={kind === c.id} onClick={() => setKind(c.id)}>
-                {c.word} <b>{fmtCount(c.n)}</b>
-              </button>
-            ))}
+        <div className={d.main}>
+          <div className={d.filters}>
+            <div className={d.chips} role="group" aria-label={t('bench.diag.kinds')} title={t('bench.diag.countsHelp')}>
+              {chips.map((c) => (
+                <button key={c.id} type="button" className={d.chip} data-kind={c.id} aria-pressed={kind === c.id} onClick={() => setKind(c.id)}>
+                  {c.word} <b>{fmtCount(c.n)}</b>
+                </button>
+              ))}
+            </div>
+            <label className={d.search}>
+              <span className={styles.srOnly}>{t('bench.diag.search')}</span>
+              <Icon name="search" size={14} />
+              <input type="search" className={styles.input} data-act="diag-find" value={text} placeholder={t('bench.diag.searchHint')} onChange={(e) => setText(e.target.value)} />
+            </label>
           </div>
-          <label className={d.search}>
-            <span>{t('bench.diag.search')}</span>
-            <input type="search" className={styles.input} data-act="diag-find" value={text} placeholder={t('bench.diag.searchHint')} onChange={(e) => setText(e.target.value)} />
-          </label>
+
+          <Rows rows={rows} names={names} acked={acked} rowH={phone ? CARD_H : ROW_H} chosen={chosen} onChoose={setChosen} t={t} kindWord={kindWord}
+            empty={loaded ? t(kept === 0 ? 'bench.diag.empty' : 'bench.diag.noMatch') : ''} />
+
+          {entry !== null && (
+            <section className={d.entry} data-testid="bench-diag-entry" aria-label={t('bench.diag.entry')}>
+              <dl>
+                <dt>{t('bench.diag.date')}</dt><dd>{fmtStamp(entry.t)}</dd>
+                <dt>{t('bench.diag.col.instrument')}</dt><dd>{names.get(entry.key) ?? entry.key}</dd>
+                <dt>{t('bench.diag.col.kind')}</dt><dd>{kindWord(entry.kind)}{entry.warning ? ` (${t('bench.diag.warning')})` : ''}</dd>
+                <dt>{t('bench.diag.col.message')}</dt><dd>{entry.message}</dd>
+                <dt>{t('bench.diag.col.command')}</dt><dd className={d.mono}>{entry.command ?? t('bench.diag.none')}</dd>
+                <dt>{t('bench.diag.col.raw')}</dt><dd className={d.mono}>{entry.raw !== '' ? entry.raw : t('bench.diag.none')}</dd>
+              </dl>
+              <button type="button" className={frame.iconBtn} aria-label={t('bench.diag.entryClose')} title={t('bench.diag.entryClose')} onClick={() => setChosen(null)}><Icon name="close" /></button>
+            </section>
+          )}
+
+          <div className={d.summary}>
+            <p className={d.showing} role="status" data-testid="bench-diag-showing">
+              {!loaded ? (slow ? t('bench.diag.loading') : '') : t('bench.diag.showing', { shown: fmtCount(rows.length), kept: fmtCount(kept) })}
+              {loaded && dropped > 0 && <span className={styles.dim}> {t('bench.diag.dropped', { n: fmtCount(dropped) })}</span>}
+            </p>
+            <p className={d.note} title={t('bench.diag.missedNote')}>{t('bench.diag.missedNote')}</p>
+          </div>
         </div>
-
-        <div className={d.summary}>
-          <p className={d.showing} role="status" data-testid="bench-diag-showing">
-            {!loaded ? (slow ? t('bench.diag.loading') : '') : t('bench.diag.showing', { shown: fmtCount(rows.length), kept: fmtCount(kept) })}
-            {loaded && dropped > 0 && <span className={styles.dim}> {t('bench.diag.dropped', { n: fmtCount(dropped) })}</span>}
-          </p>
-          <span className={d.acks}>
-            {one !== null && (
-              <button type="button" className={styles.btnSmall} data-act="diag-ack" disabled={one.unseen === 0} title={t('bench.diag.ackHelp')} onClick={() => ack(one.last, one.key)}>{t('bench.diag.ackOne')}</button>
-            )}
-            <button type="button" className={styles.btnSmall} data-act="diag-ack-all" disabled={unseenAll === 0} title={t('bench.diag.ackHelp')} onClick={() => ack(lastAll)}>{t('bench.diag.ackAll')}</button>
-          </span>
-        </div>
-
-        <Rows rows={rows} names={names} acked={acked} rowH={phone ? CARD_H : ROW_H} chosen={chosen} onChoose={setChosen} t={t} kindWord={kindWord}
-          empty={loaded ? t(kept === 0 ? 'bench.diag.empty' : 'bench.diag.noMatch') : ''} />
-
-        {entry !== null && (
-          <section className={d.entry} data-testid="bench-diag-entry" aria-label={t('bench.diag.entry')}>
-            <dl>
-              <dt>{t('bench.diag.date')}</dt><dd>{fmtStamp(entry.t)}</dd>
-              <dt>{t('bench.diag.col.instrument')}</dt><dd>{names.get(entry.key) ?? entry.key}</dd>
-              <dt>{t('bench.diag.col.kind')}</dt><dd>{kindWord(entry.kind)}{entry.warning ? ` (${t('bench.diag.warning')})` : ''}</dd>
-              <dt>{t('bench.diag.col.message')}</dt><dd>{entry.message}</dd>
-              <dt>{t('bench.diag.col.command')}</dt><dd className={d.mono}>{entry.command ?? t('bench.diag.none')}</dd>
-              <dt>{t('bench.diag.col.raw')}</dt><dd className={d.mono}>{entry.raw !== '' ? entry.raw : t('bench.diag.none')}</dd>
-            </dl>
-          </section>
-        )}
-        <p className={d.note}>{t('bench.diag.missedNote')}</p>
       </div>
-    </dialog>
+    </div>
   );
 }
 

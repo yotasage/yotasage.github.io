@@ -1,36 +1,38 @@
-/* Instrument control, phase B1b's page parts (step K3): the nickname shown beside model and serial, the nickname
-   field and the console on a card's back and in the bench view's details. On the site's --ds-* tokens, so light
-   and dark follow the theme. Under 760 px every target is 44 px high. */
+/* Instrument control: the small parts of the inspector and of the Files and Clocks views (the nickname, the console,
+   the folder's line, the size an hour, the stop time, the clocks' lines, the tick lists, a meter's own files), on the
+   page's tokens (styles/BenchFrame.module.css). A block is a titled part; its long explanation is behind its `i`.
+   Under 760 px every target is 44 px high. */
 
 .nick {
   max-width: 16em;
   overflow: hidden;
-  padding: 0 8px;
-  border: 1px solid var(--ds-accent-border);
-  border-radius: var(--ds-radius-pill);
-  background: var(--ds-accent-soft);
-  color: var(--ds-accent-ink);
-  font-size: 0.8rem;
-  font-weight: 600;
+  color: var(--bn-ink);
+  font-size: 0.8125rem;
+  font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .block {
+  position: relative;
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  margin: 12px 0 0;
-  padding: 10px 0 0;
-  border-top: 1px solid var(--ds-border);
+  margin: 0;
+}
+
+.block + .block {
+  padding-top: 14px;
+  border-top: var(--bn-bw) solid var(--bn-line);
 }
 
 .title,
 .label {
   margin: 0;
-  color: var(--ds-ink);
-  font-size: 0.9rem;
-  font-weight: 700;
+  padding-right: 28px;
+  color: var(--bn-ink);
+  font-size: 0.8125rem;
+  font-weight: 650;
 }
 
 .row {
@@ -42,55 +44,60 @@
 }
 
 .field {
-  flex: 1 1 12em;
+  flex: 1 1 10em;
   min-width: 0;
-  min-height: 30px;
-  padding: 3px 8px;
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-surface);
-  color: var(--ds-ink);
+  min-height: 28px;
+  padding: 0 8px;
+  border: var(--bn-bw) solid var(--bn-line-strong);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-surface);
+  color: var(--bn-ink);
   font: inherit;
-  font-size: 0.9rem;
+  box-sizing: border-box;
 }
 
-.field:focus-visible {
-  outline: 2px solid var(--ds-accent);
-  outline-offset: 2px;
+.field:hover {
+  border-color: var(--bn-ink-3);
+}
+
+.field::placeholder {
+  color: var(--bn-ink-3);
 }
 
 .mono,
 .sent,
 .reply {
-  font-family: var(--ds-font-mono);
+  font-family: var(--bn-mono);
 }
 
 .note {
   margin: 0;
-  color: var(--ds-ink-2);
-  font-size: 0.8rem;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+  line-height: 1.45;
 }
 
 .ok {
   margin: 0;
-  color: var(--ds-good);
-  font-size: 0.84rem;
+  color: var(--bn-go);
+  font-size: 0.75rem;
+  font-weight: 550;
 }
 
 .refused,
 .timeout {
   margin: 0;
-  padding: 4px 8px;
-  border-left: 3px solid var(--ds-bad);
-  background: var(--ds-bad-soft);
-  color: var(--ds-ink);
-  font-size: 0.84rem;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: var(--bn-bad-soft);
+  color: var(--bn-ink);
+  font-size: 0.75rem;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
 .timeout {
-  border-left-color: var(--ds-warn);
-  background: var(--ds-warn-soft);
+  background: var(--bn-warn-soft);
 }
 
 .answers {
@@ -101,9 +108,9 @@
   margin: 0;
   padding: 6px;
   overflow: auto;
-  border: 1px solid var(--ds-border);
+  border: 1px solid var(--bn-line);
   border-radius: var(--ds-radius-sm);
-  background: var(--ds-well);
+  background: var(--bn-well);
   list-style: none;
   overscroll-behavior: contain;
 }
@@ -119,24 +126,24 @@
   flex-wrap: wrap;
   gap: 2px 10px;
   justify-content: space-between;
-  color: var(--ds-ink-3);
-  font-size: 0.76rem;
+  color: var(--bn-ink-3);
+  font-size: 0.6875rem;
 }
 
 .sent {
-  color: var(--ds-ink-2);
+  color: var(--bn-ink-2);
   overflow-wrap: anywhere;
 }
 
 .sent::before {
   content: '> ';
-  color: var(--ds-ink-3);
+  color: var(--bn-ink-3);
 }
 
 .reply {
   margin: 0;
-  color: var(--ds-ink);
-  font-size: 0.84rem;
+  color: var(--bn-ink);
+  font-size: 0.75rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
@@ -148,24 +155,26 @@
 
 /* Under the Instruments list: the line that the instruments were connected by the setting. */
 .loaded {
-  margin: 6px 0 0;
-  color: var(--ds-ink-2);
-  font-size: 0.84rem;
+  margin: 0;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
 }
 
 /* Step K4: the copy to a folder, at the top of the Files section. */
 .folder {
+  position: relative;
   display: grid;
   gap: 6px;
   min-width: 0;
-  padding: 0 0 10px;
-  border-bottom: 1px solid var(--ds-border);
+  padding: 10px 14px;
+  border-bottom: var(--bn-bw) solid var(--bn-line);
+  background: var(--bn-well);
+  border-radius: var(--bn-r-card) var(--bn-r-card) 0 0;
 }
 
 .folderText {
   margin: 0;
-  color: var(--ds-ink);
-  font-size: 0.9rem;
+  color: var(--bn-ink);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -175,26 +184,31 @@
   display: grid;
   gap: 6px;
   min-width: 0;
-  padding: 9px 12px;
-  border: 1px solid var(--ds-warn);
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-warn-soft);
+  padding: 8px 10px;
+  border: var(--bn-bw) solid var(--bn-warn-line);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-warn-soft);
 }
 
 .folderAlert {
-  border-color: var(--ds-bad);
-  background: var(--ds-bad-soft);
+  border-color: var(--bn-bad-line);
+  background: var(--bn-bad-soft);
 }
 
 /* In a file's line: where it is in the folder. */
 .inFolder {
-  color: var(--ds-good);
+  color: var(--bn-go);
 }
 
 @media (max-width: 759px) {
   .field {
     min-height: 44px;
     font-size: 1rem;
+  }
+
+  .title,
+  .label {
+    padding-right: 48px;
   }
 
   .row button,
@@ -206,45 +220,36 @@
 /* Step M2: the size an hour beside a Start, the note that a changed plan applies at the next start, and the stop
    time's field and its time left. */
 .size {
-  color: var(--ds-ink-2);
-  font-size: 0.8rem;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
+.size [data-short] {
+  display: none;
+}
+
 .next {
   margin: 0;
-  padding: 4px 8px;
-  border-left: 3px solid var(--ds-accent);
-  background: var(--ds-accent-soft);
-  color: var(--ds-ink);
-  font-size: 0.84rem;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: var(--bn-focus-soft);
+  color: var(--bn-ink);
+  font-size: 0.75rem;
 }
 
 .time {
   flex: 0 1 7.5em;
-  font-family: var(--ds-font-mono);
+  font-family: var(--bn-mono);
 }
 
 .stopSaid {
   flex: 1 1 12em;
   min-width: 0;
-  color: var(--ds-ink);
-  font-size: 0.9rem;
+  color: var(--bn-ink);
+  font-weight: 550;
   font-variant-numeric: tabular-nums;
-}
-
-.dropped {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  align-items: center;
-  margin: 8px 0 0;
-  padding: 6px 10px;
-  border-left: 3px solid var(--ds-warn);
-  background: var(--ds-warn-soft);
-  color: var(--ds-ink);
-  font-size: 0.88rem;
 }
 
 @media (max-width: 759px) {
@@ -255,8 +260,7 @@
 
 .start {
   display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: 10px;
   align-items: center;
 }
 
@@ -264,18 +268,17 @@
 .clockText {
   flex: 1 1 14em;
   min-width: 0;
-  color: var(--ds-ink);
-  font-size: 0.9rem;
+  color: var(--bn-ink);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
 .clockAge {
-  color: var(--ds-ink-2);
+  color: var(--bn-ink-3);
 }
 
 .clockName {
-  font-weight: 600;
+  font-weight: 650;
   overflow-wrap: anywhere;
 }
 
@@ -296,8 +299,8 @@
   gap: 2px 10px;
   align-items: baseline;
   min-width: 0;
-  padding: 6px 0 0;
-  border-top: 1px solid var(--ds-border);
+  padding: 8px 0 0;
+  border-top: var(--bn-bw) solid var(--bn-line);
 }
 
 .setList > li > .note,
@@ -319,17 +322,17 @@
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--ds-accent);
+  accent-color: var(--bn-ink);
 }
 
 .confirm {
   display: grid;
   gap: 8px;
-  padding: 8px 10px;
-  border-left: 3px solid var(--ds-warn);
-  background: var(--ds-warn-soft);
-  color: var(--ds-ink);
-  font-size: 0.9rem;
+  padding: 10px 12px;
+  border: var(--bn-bw) solid var(--bn-warn-line);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-warn-soft);
+  color: var(--bn-ink);
 }
 
 .confirm p {
@@ -375,12 +378,12 @@
   gap: 2px 10px;
   align-items: center;
   min-width: 0;
-  padding: 6px 0 0;
-  border-top: 1px solid var(--ds-border);
+  padding: 8px 0 0;
+  border-top: var(--bn-bw) solid var(--bn-line);
 }
 
 .stickName {
-  font-family: var(--ds-font-mono);
+  font-family: var(--bn-mono);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -388,8 +391,8 @@
 .stickMeta {
   flex: 1 1 12em;
   min-width: 0;
-  color: var(--ds-ink-2);
-  font-size: 0.84rem;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -397,10 +400,10 @@
   flex: 1 1 16em;
   min-width: 0;
   margin: 0;
-  padding: 4px 8px;
-  border-left: 3px solid var(--ds-good);
-  background: var(--ds-good-soft);
-  color: var(--ds-ink);
-  font-size: 0.84rem;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: var(--bn-go-soft);
+  color: var(--bn-ink);
+  font-size: 0.75rem;
   overflow-wrap: anywhere;
 }

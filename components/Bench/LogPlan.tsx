@@ -7,6 +7,7 @@ import type { InstrumentView } from '../../lib/bench/worker/protocol';
 import { type TFunc, useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import tools from '../../styles/BenchTools.module.css';
+import HelpNote from './frame/HelpNote';
 import { fmtBytes } from './live';
 import { applyPending, StopField, stopWhy } from './StopAfter';
 
@@ -43,7 +44,8 @@ export function SizeTag({ bytes, all }: { bytes: number; all?: boolean }) {
   if (!(bytes > 0)) return null;
   return (
     <span className={tools.size} data-testid={all ? 'bench-size-all' : 'bench-size'} data-bytes={Math.round(bytes)} title={t(all ? 'bench.plan.sizeAllHelp' : 'bench.plan.sizeHelp')}>
-      {t(all ? 'bench.plan.sizeAll' : 'bench.plan.size', { size: fmtBytes(bytes) })}
+      <span data-long="">{t(all ? 'bench.plan.sizeAll' : 'bench.plan.size', { size: fmtBytes(bytes) })}</span>
+      <span data-short="" aria-hidden="true">{t('bench.plan.sizeShort', { size: fmtBytes(bytes) })}</span>
     </span>
   );
 }
@@ -137,7 +139,7 @@ export function PlanField({ inst, settings, update, client }: { inst: Instrument
         </div>
         {size > 0 && <p className={tools.note} data-testid="bench-plan-size" data-bytes={Math.round(size)}>{t('bench.plan.size', { size: fmtBytes(size) })}</p>}
         {next && <p className={tools.next} role="status" data-said="next">{t('bench.plan.next', { plan: planWord(inst.logPlan as LogPlan, t) })}</p>}
-        <p className={tools.note}>{t('bench.plan.note')}</p>
+        <HelpNote about={t('bench.plan.here')}>{t('bench.plan.note')}</HelpNote>
       </div>
       <StopField inst={inst.key} active={inst.stopAt} logging={inst.logging} client={client} />
     </>

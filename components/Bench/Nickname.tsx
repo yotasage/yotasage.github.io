@@ -6,6 +6,7 @@ import { errorText, type InstrumentView } from '../../lib/bench/worker/protocol'
 import { type TFunc, useI18n } from '../../lib/ui/i18n';
 import bench from '../../styles/Bench.module.css';
 import tools from '../../styles/BenchTools.module.css';
+import HelpNote from './frame/HelpNote';
 
 type Named = Pick<InstrumentView, 'model' | 'serial' | 'nickname'>;
 
@@ -97,6 +98,10 @@ export function NicknameField({ inst, client }: { inst: InstrumentView; client: 
   return (
     <form className={tools.block} data-testid="bench-nickname" onSubmit={save}>
       <label className={tools.label} htmlFor={id}>{t('bench.nick.label')}</label>
+      <HelpNote id={`${id}-help`} about={t('bench.nick.label')}>
+        {t('bench.nick.help')}
+        {inst.simulated && ` ${t('bench.nick.visit')}`}
+      </HelpNote>
       <div className={tools.row}>
         <input
           id={id}
@@ -116,10 +121,6 @@ export function NicknameField({ inst, client }: { inst: InstrumentView; client: 
         />
         <button type="submit" className={bench.btnSmall} data-act="nick-save" disabled={!dirty}>{t('bench.nick.save')}</button>
       </div>
-      <p className={tools.note} id={`${id}-help`}>
-        {t('bench.nick.help')}
-        {inst.simulated && ` ${t('bench.nick.visit')}`}
-      </p>
       {said !== null && <p className={said.ok ? tools.ok : tools.refused} role={said.ok ? 'status' : 'alert'} data-said={said.ok ? 'ok' : 'refused'}>{said.text}</p>}
     </form>
   );

@@ -1,23 +1,23 @@
 import React, { memo, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { FixedFormat, fmtQuantity, ReadingFormat, type Units, unitOf } from '../../lib/bench/view/format';
-import { type BenchSettings, chainOf, inherited, instrumentScope, isSet, modelScope, resolve, setBacks, setView, showsBack, togglePin, TOOL } from '../../lib/bench/view/settings';
+import { type BenchSettings, chainOf, instrumentScope, resolve, setView, showsBack, togglePin } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { BusyView, InstrumentView } from '../../lib/bench/worker/protocol';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
+import card from '../../styles/BenchCard.module.css';
+import frame from '../../styles/BenchFrame.module.css';
 import Busy from './Busy';
 import Confirm from './Confirm';
-import { ClockLine } from './Clocks';
-import MeterFiles from './MeterFiles';
-import Console from './Console';
-import { ageOf, type Item, type ItemCtx, itemsFor, pinnedItems, troubleCount } from './items';
+import Icon from './frame/icons';
 import { paintValues } from './frontPaint';
+import Inspector from './Inspector';
+import { ageOf, type Item, type ItemCtx, pinnedItems, troubleCount } from './items';
 import { fmtCount, type LiveBus, LiveWriter } from './live';
-import { LookSelect } from './LookPicker';
-import { PlanField, StartButton } from './LogPlan';
-import { Ident, instName, NicknameField } from './Nickname';
+import { StartButton } from './LogPlan';
+import { instName } from './Nickname';
 import ScreenFront from './ScreenFront';
-import Warnings, { warnLabel } from './Warnings';
+import { warnLabel } from './Warnings';
 
 interface Props {
   inst: InstrumentView;
@@ -29,12 +29,12 @@ interface Props {
   run: (action: () => Promise<unknown>) => void;
   settings: BenchSettings;
   update: (change: (s: BenchSettings) => BenchSettings) => void;
+  /** Opens this instrument's inspector (and closes the one that was open), or closes it. */
+  onInspect: (key: string, open: boolean) => void;
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const LIVE_STATES = new Set(['starting', 'connected', 'paused', 'lost', 'notAnswering']);
-const PIN_PATH = 'M10.2 1.6 14.4 5.8 13 6.4 10.6 8.8 10.9 12 9.8 13.1 6.4 9.7 2.6 13.9 2 14 2.1 13.4 6.3 9.6 2.9 6.2 4 5.1 7.2 5.4 9.6 3z';
-const sameList = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** The front of a card, by the card's look (the view setting `look`): `StandardFront` below, or `ScreenFront`
  * for the Screen look. The file line and the pins under a face are the card's own (`FrontFoot`).
@@ -55,26 +55,24 @@ function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
   const meter = inst.meter;
   const supply = inst.supply;
   const ageLine = (
-    <p className={styles.age}>
-      <span>{t('bench.log.last')}</span> <b data-live="age" />
+    <p className={card.stdAge}>
+      <span className={styles.srOnly}>{t('bench.log.last')}</span> <b data-live="age" />
     </p>
   );
   const funcKey = meter !== null ? `bench.func.${meter.func.toUpperCase()}` : '';
   const funcName = meter !== null ? t(funcKey) : '';
   const unit = meter !== null ? unitOf(meter.func) : '';
   return (
-    <>
+    <div className={card.std} data-std={meter !== null ? 'meter' : 'supply'}>
       {meter !== null && reading !== null && (
         <>
-          <div className={styles.reading}>
-            <p className={styles.readingMain}>
-              {held && <b className={styles.heldTag} data-testid="bench-held">{t('bench.hold.mark')}</b>}
-              <span data-live="value" className={styles.value} style={{ minWidth: `${reading.width}ch` }} />
-              <span className={styles.unit} data-live="unit" />
-            </p>
-            {ageLine}
-          </div>
-          <dl className={styles.strip} data-kind="settings">
+          {ageLine}
+          <p className={card.stdReading}>
+            {held && <b className={styles.heldTag} data-testid="bench-held">{t('bench.hold.mark')}</b>}
+            <span data-live="value" className={card.value} style={{ minWidth: `${reading.width}ch` }} />
+            <span className={card.unit} data-live="unit" />
+          </p>
+          <dl className={card.strip} data-kind="settings">
             <div><dt>{t('bench.panel.function')}</dt><dd>{funcName === funcKey ? meter.func : funcName}</dd></div>
             <div><dt>{t('bench.panel.range')}</dt><dd>{meter.range !== null ? fmtQuantity(meter.range, unit, units) : '–'}</dd></div>
             <div><dt>{t('bench.panel.rate')}</dt><dd>{meter.rate}</dd></div>
@@ -84,19 +82,20 @@ function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
       )}
       {supply !== null && (
         <>
-          <div className={styles.channels}>
+          {ageLine}
+          <div className={card.channels}>
             {supply.channels.map((ch, n) => {
               const on = ch.armed && supply.master;
               return (
-                <div key={n} className={styles.channel} data-on={on ? '' : undefined}>
-                  <span className={styles.channelName}>
+                <div key={n} className={card.channel} data-on={on ? '' : undefined}>
+                  <span className={card.channelName}>
                     {t('bench.supply.channel', { n: n + 1 })}
-                    {on && ch.mode !== 'off' && ch.mode !== '?' && <b className={styles.mode}>{ch.mode}</b>}
+                    {on && ch.mode !== 'off' && ch.mode !== '?' && <b className={card.mode}>{ch.mode}</b>}
                   </span>
-                  <span className={styles.value} data-live={n === 0 ? 'u1' : 'u2'} />
-                  <span className={styles.value2} data-live={n === 0 ? 'i1' : 'i2'} />
+                  <span className={card.value} data-live={n === 0 ? 'u1' : 'u2'} />
+                  <span className={card.value2} data-live={n === 0 ? 'i1' : 'i2'} />
                   {(ch.ovp || ch.opp || ch.fuse) && (
-                    <span className={styles.trip}>
+                    <span className={card.stdTrip}>
                       {[ch.ovp && t('bench.supply.ovp'), ch.opp && t('bench.supply.opp'), ch.fuse && t('bench.supply.fuse')].filter(Boolean).join(', ')}
                     </span>
                   )}
@@ -104,10 +103,9 @@ function StandardFront({ inst, units, reading, ctx }: FrontFaceProps) {
               );
             })}
           </div>
-          {ageLine}
         </>
       )}
-    </>
+    </div>
   );
 }
 
@@ -137,49 +135,40 @@ export function StatusWords({ inst, held, t, className, withReason = true }: { i
   );
 }
 
-/** Under every look's face: the file with its rows, and the pinned items. */
-function FrontFoot({ inst, pins, ctx, onUnpin }: FrontFaceProps) {
+/** Under every look's display: the pinned items. */
+function Pins({ pins, ctx, onUnpin }: Pick<FrontFaceProps, 'pins' | 'ctx' | 'onUnpin'>) {
   const t = ctx.t;
+  if (pins.length === 0) return null;
   return (
-    <>
-      <p className={styles.fileLine} data-testid="bench-file-line">
-        {inst.file !== null ? (
-          <>
-            <span className={styles.fileName}>{inst.file}</span> · <span data-live="frows" />
-          </>
-        ) : t('bench.view.noFile')}
-      </p>
-      {pins.length > 0 && (
-        <ul className={styles.pins} aria-label={t('bench.view.pinned')} data-testid="bench-pins">
-          {pins.map((item) => {
-            const name = item.label(ctx);
-            return (
-              <li key={item.id} data-pin={item.id} title={item.help !== undefined ? t(item.help) : undefined}>
-                <span>{name}</span>
-                {item.live ? <b data-live={`p:${item.id}`} /> : <b>{item.text(ctx)}</b>}
-                <button type="button" className={styles.unpin} aria-label={t('bench.view.unpin', { name })} title={t('bench.view.unpin', { name })} onClick={() => onUnpin(item.id)}>
-                  <span aria-hidden="true">×</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </>
+    <ul className={styles.pins} aria-label={t('bench.view.pinned')} data-testid="bench-pins">
+      {pins.map((item) => {
+        const name = item.label(ctx);
+        return (
+          <li key={item.id} data-pin={item.id} title={item.help !== undefined ? t(item.help) : undefined}>
+            <span>{name}</span>
+            {item.live ? <b data-live={`p:${item.id}`} /> : <b>{item.text(ctx)}</b>}
+            <button type="button" className={styles.unpin} aria-label={t('bench.view.unpin', { name })} title={t('bench.view.unpin', { name })} onClick={() => onUnpin(item.id)}>
+              <span aria-hidden="true">×</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
 /**
- * One instrument (D7) as a card with two faces (step U2). Always there: who it is, whether it logs (a pill with a
- * mark and words), its state in plain words, what needs attention, and its buttons. The front has the reading in
- * large with its age, the settings that say what the number means, the file with its rows, and the pinned items;
- * the back has every item of `items.ts` with a pin each, and this instrument's own view settings. "Details" in the
- * head turns the card. Rendered again only when a snapshot or a setting arrives; the numbers that move are written
- * through `LiveWriter` into the empty `data-live` elements, and only those of the face that shows.
+ * One instrument (D7) as a card. One skeleton for every look and every instrument, so a row of cards has one height:
+ * the head (the state's mark, who it is, new warnings, Details), the display (by the card's look: `ScreenFront`, or
+ * `StandardFront`, the tool's own readout), one status line (whether it logs; the link's words when they matter; the
+ * file with its rows), the pinned items, and the actions: one main (Start or Stop logging, Connect, Resume), Pause
+ * beside it, Disconnect at the row's end. Its details are the inspector (Inspector.tsx), part of the card in the
+ * page's structure and drawn at the right of the view. Rendered again only when a snapshot or a setting arrives; the
+ * numbers that move are written through `LiveWriter` into the empty `data-live` elements.
  */
-function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update }: Props) {
+function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update, onInspect }: Props) {
   const { t } = useI18n();
-  const root = useRef<HTMLElement | null>(null);
+  const root = useRef<HTMLDivElement | null>(null);
   const flip = useRef<HTMLButtonElement | null>(null);
   const writer = useRef<LiveWriter | null>(null);
   if (writer.current === null) writer.current = new LiveWriter();
@@ -198,7 +187,6 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   const pinIds = resolve(settings, 'pins', chain);
   const look = resolve(settings, 'look', chain).value;
   const back = showsBack(settings, key);
-  const items = itemsFor(inst);
   const pins = useMemo(() => pinnedItems(pinIds.value, inst), [pinIds.value, inst]);
   const unit = meter !== null ? unitOf(meter.func) : '';
   // A frequency's range is that of its voltage input, not of the number shown.
@@ -217,21 +205,18 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   c.l = bus.live.get(key);
   const stale = useRef({ stale: false });
   const rowsText = useRef<{ n: number; t: unknown; text: string }>({ n: -2, t: null, text: '' });
+  const article = useRef<HTMLElement | null>(null);
 
   paint.current = () => {
     const w = writer.current as LiveWriter;
     const l = bus.live.get(key);
     c.l = l;
     const trouble = troubleCount(inst);
-    w.flag('data-trouble', trouble > 0);
     if (trouble > 0) w.set('trouble', fmtCount(trouble));
-    if (back) {
-      for (let i = 0; i < items.length; i++) if (items[i].live) w.set(`b:${items[i].id}`, items[i].text(c));
-      return;
-    }
     paintValues(w, l, reading, supply, fixed, watts ? power : null, t);
     w.set('age', ageOf(c, stale.current));
-    w.flag('data-stale', stale.current.stale);
+    const a = article.current;
+    if (a !== null && a.hasAttribute('data-stale') !== stale.current.stale) a.toggleAttribute('data-stale', stale.current.stale);
     if (inst.file !== null) {
       // The words only when the count (or the language) changed: this runs at the live rate.
       const n = l === undefined ? -1 : l.fileRows;
@@ -252,7 +237,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   });
   useEffect(() => bus.listen(() => paint.current()), [bus]);
 
-  // M6b: a card's back draws its meter's file waits in "Files on the meter" itself.
+  // M6b: an open inspector draws its meter's file waits in "Files on the meter" itself.
   const mine = busy.filter((b) => b.key === key && !(back && (b.what === 'stick' || b.what === 'stick-list')));
   const files = inst.files === true; // BL527: Pause reading and Disconnect wait until its files are read
   const errors = meter !== null ? meter.errors : supply !== null ? supply.errors : [];
@@ -263,196 +248,137 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   const pillText = !inst.logging ? 'bench.log.off' : !read || held ? 'bench.log.onPaused' : supply !== null && !supply.anyLive ? 'bench.log.onIdle' : 'bench.log.on';
   const unseen = troubleCount(inst);
   const guardMine = (): string | null => (inst.logging ? guard() : null);
-  const turn = (toBack: boolean): void => update((s) => setBacks(s, [key], toBack));
+  const turn = (toBack: boolean): void => onInspect(key, toBack);
   const pinToggle = (id: string): void => update((s) => setView(s, scope, 'pins', togglePin(resolve(s, 'pins', chain).value, id)));
-
-  const unitsOwn = isSet(settings, 'units', scope);
-  const unitsAbove = inherited(settings, 'units', chain, scope);
-  const pinsOwn = pinIds.from === scope;
-  const pinsAbove = inherited(settings, 'pins', chain, scope);
-  const levelName = (from: string): string => (from === TOOL ? t('bench.view.level.tool') : from.slice(2));
-  const unitsWord = (u: Units): string => t(u === 'si' ? 'bench.view.units.siShort' : 'bench.view.units.baseShort');
+  // The link, for the mark's shape: fine, paused by the visitor, in need of a look, stuck, or not there.
+  const link = read ? (held ? 'paused' : 'ok') : inst.status === 'paused' ? 'paused' : inst.status === 'frozen' ? 'bad' : inst.status === 'lost' || inst.status === 'notAnswering' ? 'attention' : 'none';
+  const attention = !read || held;
+  const tone = inst.status === 'frozen' ? 'bad' : link === 'attention' || link === 'paused' || pill === 'hold' ? 'warn' : inst.status === 'absent' || inst.status === 'disconnected' ? 'away' : pill === 'on' ? 'go' : undefined;
+  // A supply with every output off writes nothing: said where the file would be named, in a few words.
+  const idle = supply !== null && !supply.anyLive && read;
+  const face = { inst, units, reading, pins, ctx: c, onUnpin: pinToggle };
 
   return (
     <article
-      className={styles.panel}
+      className={card.card}
       data-status={inst.status}
       data-logging={inst.logging ? '' : undefined}
       data-face={back ? 'back' : 'front'}
       data-held={held ? '' : undefined}
       data-units={units}
       data-look={look}
-      ref={root}
+      data-tone={tone}
+      data-named={inst.nickname !== '' ? '' : undefined}
+      data-trouble={unseen > 0 ? '' : undefined}
+      ref={article}
       aria-label={instName(inst)}
       data-testid="bench-panel"
     >
-      <header className={styles.panelHead}>
-        <h3 className={styles.panelTitle}>{inst.model}</h3>
-        <Ident inst={inst} className={styles.ident} />
-        <span className={styles.pill} data-state={pill}>
-          <span className={styles.mark} aria-hidden="true" />
-          {t(pillText)}
-        </span>
-        <span className={styles.headEnd}>
-          <button type="button" className={styles.trouble} data-act="trouble" title={warnLabel(unseen, t)} onClick={() => { turn(true); if (flip.current !== null) flip.current.focus(); }}>
-            <span className={styles.troubleMark} aria-hidden="true" />
-            <span data-live="trouble" />
-            <span className={styles.srOnly}> {t(unseen === 1 ? 'bench.view.troubleOne' : 'bench.view.trouble')}</span>
-          </button>
-          <button type="button" ref={flip} className={styles.flip} data-act="flip" aria-expanded={back} aria-controls={backId} onClick={() => turn(!back)}>
-            {t(back ? 'bench.view.back' : 'bench.view.details')}
-          </button>
-        </span>
-      </header>
+      <div className={card.body} ref={root}>
+        <header className={card.head}>
+          <span className={card.mark} data-state={pill} data-link={link}><span className={styles.srOnly}>{t(pillText)}</span></span>
+          <span className={card.name}>
+            {inst.nickname !== '' && <span className={card.nick} data-testid="bench-nick" title={inst.nickname}>{inst.nickname}</span>}
+            <h3 className={card.model}>{inst.model}</h3>
+          </span>
+          <span className={card.serial} title={`${t('bench.panel.serial')} ${inst.serial}`}><span className={styles.srOnly}>{t('bench.panel.serial')} </span><b>{inst.serial}</b></span>
+          {inst.simulated && <span className={frame.tag} data-sim="" title={t('bench.sim.badge')}>{t('bench.sim.short')}<span className={styles.srOnly}> {t('bench.sim.badge')}</span></span>}
+          <span className={card.headEnd}>
+            <button type="button" className={`${styles.trouble} ${card.trouble}`} data-act="trouble" title={warnLabel(unseen, t)} onClick={() => { turn(true); if (flip.current !== null) flip.current.focus(); }}>
+              <span className={styles.troubleMark} aria-hidden="true" />
+              <span data-live="trouble" />
+              <span className={styles.srOnly}> {t(unseen === 1 ? 'bench.view.troubleOne' : 'bench.view.trouble')}</span>
+            </button>
+            <button type="button" ref={flip} className={`${styles.flip} ${card.flip}`} data-act="flip" aria-expanded={back} aria-controls={backId} title={t('bench.insp.open')} onClick={() => turn(!back)}>
+              <Icon name="panel" size={14} />
+              <span data-lbl="">{t('bench.view.details')}</span>
+            </button>
+          </span>
+        </header>
 
-      <p className={styles.status} role="status">
-        <span className={styles.dot} aria-hidden="true" />
-        <StatusWords inst={inst} held={held} t={t} className={styles.statusMessage} />
-      </p>
-      {mine.map((b) => <Busy key={b.id} busy={b} />)}
-
-      <div className={styles.faces}>
-        <div className={styles.face} data-face="front" inert={back}>
-          {look === 'standard' ? (
-            <StandardFront inst={inst} units={units} reading={reading} pins={pins} ctx={c} onUnpin={pinToggle} />
-          ) : (
-            <ScreenFront inst={inst} units={units} reading={reading} pins={pins} ctx={c} onUnpin={pinToggle} />
-          )}
-          <FrontFoot inst={inst} units={units} reading={reading} pins={pins} ctx={c} onUnpin={pinToggle} />
+        <div className={card.display}>
+          {look === 'standard' ? <StandardFront {...face} /> : <ScreenFront {...face} />}
         </div>
-        <div className={styles.face} data-face="back" id={backId} inert={!back}>
-          {back && <Warnings inst={inst} client={client} t={t} onAcked={() => { if (flip.current !== null) flip.current.focus(); }} />}
-          <dl className={styles.items}>
-            {items.map((item) => {
-              const name = item.label(c);
-              const pinned = pinIds.value.includes(item.id);
-              const word = t(pinned ? 'bench.view.unpin' : 'bench.view.pin', { name });
-              return (
-                <div key={item.id} data-item={item.id} data-wide={item.id === 'file' || item.id === 'port' ? '' : undefined} data-rate={item.id === 'rate' ? (inst.logging ? 'rows' : 'readings') : undefined} title={item.help !== undefined ? t(item.help) : undefined}>
-                  <dt>
-                    <button type="button" className={styles.pin} aria-pressed={pinned} aria-label={word} title={word} data-pin={item.id} onClick={() => pinToggle(item.id)}>
-                      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d={PIN_PATH} /></svg>
-                    </button>
-                    <span>{name}</span>
-                  </dt>
-                  {item.live ? <dd data-live={`b:${item.id}`} /> : <dd>{item.text(c)}</dd>}
-                </div>
-              );
-            })}
-          </dl>
-          <p className={styles.backNote}>{t('bench.view.pinHint')}</p>
-          <div className={styles.own} data-own="pins">
-            <span>
-              {t('bench.view.pinsHere')}: <b>{pins.length > 0 ? pins.map((p) => p.label(c)).join(', ') : t('bench.view.pinsNone')}</b>{' '}
-              <span className={styles.dim}>({pinsOwn ? t('bench.view.pinsOwn') : t('bench.view.inherit', { level: levelName(pinIds.from) })})</span>
-            </span>
-            {pinsOwn && (
-              <button type="button" className={styles.btnSmall} data-act="pins-inherit" onClick={() => update((s) => setView(s, scope, 'pins', undefined))}>
-                {t('bench.view.inherit', { level: levelName(pinsAbove.from) })}
-              </button>
-            )}
-            {pinsOwn && !sameList(pinIds.value, resolve(settings, 'pins', [modelScope(inst.model)]).value) && (
-              <button type="button" className={styles.btnSmall} data-act="pins-model" onClick={() => update((s) => setView(setView(s, modelScope(inst.model), 'pins', pinIds.value), scope, 'pins', undefined))}>
-                {t('bench.view.pinsToModel', { model: inst.model })}
-              </button>
-            )}
-          </div>
-          <div className={styles.own} data-own="units">
-            <label>
-              <span>{t('bench.view.unitsHere')}</span>{' '}
-              <select
-                className={styles.select}
-                value={unitsOwn ? units : ''}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  update((s) => setView(s, scope, 'units', v === 'si' || v === 'base' ? v : undefined));
-                }}
-              >
-                <option value="">{t('bench.view.as', { level: levelName(unitsAbove.from), value: unitsWord(unitsAbove.value) })}</option>
-                <option value="si">{t('bench.view.units.si')}</option>
-                <option value="base">{t('bench.view.units.base')}</option>
-              </select>
-            </label>
-            {unitsOwn && (
-              <button type="button" className={styles.btnSmall} data-act="units-inherit" onClick={() => update((s) => setView(s, scope, 'units', undefined))}>
-                {t('bench.view.inherit', { level: levelName(unitsAbove.from) })}
-              </button>
-            )}
-          </div>
-          <div className={styles.own} data-own="look">
-            <label>
-              <span>{t('bench.look.here')}</span>{' '}
-              <LookSelect settings={settings} update={update} scope={scope} chain={chain} className={styles.select} levelName={levelName} t={t} />
-            </label>
-            {isSet(settings, 'look', scope) && (
-              <button type="button" className={styles.btnSmall} data-act="look-inherit" onClick={() => update((s) => setView(s, scope, 'look', undefined))}>
-                {t('bench.view.inherit', { level: levelName(inherited(settings, 'look', chain, scope).from) })}
-              </button>
-            )}
-          </div>
-          {back && <PlanField inst={inst} settings={settings} update={update} client={client} />}
-          {back && <NicknameField inst={inst} client={client} />}
-          {back && <ClockLine inst={inst} client={client} />}
-          {back && <Console inst={inst} client={client} />}
-          {back && <MeterFiles inst={inst} client={client} busy={busy} />}
+
+        <div className={card.statusRow} data-attention={attention ? '' : undefined}>
+          <span className={card.logWord} data-state={pill} aria-hidden="true">{t(pillText)}</span>
+          <p className={card.status} role="status">
+            <StatusWords inst={inst} held={held} t={t} className={card.statusMessage} />
+          </p>
+          <p className={card.fileLine} data-testid="bench-file-line" title={inst.file !== null ? inst.file : idle ? t('bench.supply.noLive') : undefined}>
+            {inst.file !== null ? (
+              <>
+                <span data-live="frows" /> · <span className={card.fileName}>{inst.file}</span>
+              </>
+            ) : idle ? t('bench.supply.noLiveShort') : t('bench.view.noFile')}
+          </p>
         </div>
-      </div>
+        {mine.map((b) => <Busy key={b.id} busy={b} />)}
+        {meter !== null && meter.logging === true && <p className={card.note} title={t('bench.panel.ownLog')}>{t('bench.panel.ownLog')}</p>}
+        <Pins pins={pins} ctx={c} onUnpin={pinToggle} />
+        {errors.length > 0 && (
+          <div className={styles.errors}>
+            <strong>{t('bench.panel.errors')}</strong>
+            <ul>{errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
+          </div>
+        )}
 
-      {meter !== null && meter.logging === true && <p className={styles.hint}>{t('bench.panel.ownLog')}</p>}
-      {supply !== null && !supply.anyLive && <p className={styles.hint}>{t('bench.supply.noLive')}</p>}
-
-      <div className={styles.actions}>
-        {inst.logging ? (
-          <Confirm
-            label={t('bench.log.stop')}
-            className={styles.btn}
-            act="stop"
-            guard={guardMine}
-            question={(time) => t('bench.guard.stopOne', { time })}
-            yes={t('bench.guard.yesStop')}
-            no={t('bench.guard.no')}
-            onYes={() => run(() => client.stopLog([key]))}
-          />
-        ) : (
-          <StartButton inst={inst} settings={settings} client={client} run={run} className={styles.btnPrimary} disabled={!canLog} label={t('bench.log.start')} />
-        )}
-        {inst.status === 'connected' && (
-          <button type="button" className={styles.btn} disabled={files} title={t(files ? 'bench.stick.heldShort' : 'bench.panel.giveHelp')} onClick={() => run(() => client.panel(key, true))}>{t('bench.panel.give')}</button>
-        )}
-        {inst.status === 'paused' && (
-          <button type="button" className={styles.btnPrimary} onClick={() => run(() => client.panel(key, false))}>{t('bench.panel.take')}</button>
-        )}
-        <span className={styles.actionsEnd}>
-          {live && (
+        <div className={card.actions}>
+          {inst.logging ? (
             <Confirm
-              label={t('bench.panel.disconnect')}
+              label={t('bench.log.stop')}
               className={styles.btn}
-              act="disconnect"
-              disabled={files}
-              title={files ? t('bench.stick.heldShort') : undefined}
+              act="stop"
               guard={guardMine}
-              question={(time) => t('bench.guard.ends', { time })}
-              yes={t('bench.guard.yes')}
+              question={(time) => t('bench.guard.stopOne', { time })}
+              yes={t('bench.guard.yesStop')}
               no={t('bench.guard.no')}
-              onYes={() => run(() => client.disconnect(key))}
-            />
+              onYes={() => run(() => client.stopLog([key]))}
+            >
+              <span className={styles.stopMark} aria-hidden="true" />
+            </Confirm>
+          ) : inst.status === 'paused' ? null : inst.status === 'disconnected' || inst.status === 'absent' ? null : (
+            <StartButton inst={inst} settings={settings} client={client} run={run} className={styles.btnGo} disabled={!canLog} label={t('bench.log.start')} />
+          )}
+          {inst.status === 'paused' && (
+            <button type="button" className={styles.btnPrimary} onClick={() => run(() => client.panel(key, false))}><Icon name="play" size={12} />{t('bench.panel.take')}</button>
+          )}
+          {inst.status === 'paused' && !inst.logging && (
+            <StartButton inst={inst} settings={settings} client={client} run={run} className={styles.btn} disabled={!canLog} label={t('bench.log.start')} />
           )}
           {inst.status === 'disconnected' && (
-            <button type="button" className={styles.btnPrimary} data-act="connect" onClick={() => run(() => client.connect(key))}>{t('bench.panel.connect')}</button>
+            <button type="button" className={styles.btnPrimary} data-act="connect" onClick={() => run(() => client.connect(key))}><Icon name="link" size={14} />{t('bench.panel.connect')}</button>
           )}
-          {(inst.status === 'absent' || inst.status === 'disconnected') && !inst.simulated && (
-            <button type="button" className={styles.btnQuiet} onClick={() => run(() => client.forget(key))}>{t('bench.panel.forget')}</button>
-          )}
-        </span>
-      </div>
-      {inst.status === 'paused' && <p className={styles.hint}>{t('bench.panel.giveHelp')}</p>}
-
-      {errors.length > 0 && (
-        <div className={styles.errors}>
-          <strong>{t('bench.panel.errors')}</strong>
-          <ul>{errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
+          <span className={card.actionsEnd}>
+            {inst.status === 'connected' && (
+              <button type="button" className={styles.btnQuiet} data-fold="" disabled={files} aria-label={t('bench.panel.give')} title={files ? t('bench.stick.heldShort') : `${t('bench.panel.give')}: ${t('bench.panel.giveHelp')}`} onClick={() => run(() => client.panel(key, true))}>
+                <Icon name="pause" size={14} /><span data-lbl="">{t('bench.panel.give')}</span>
+              </button>
+            )}
+            {live && (
+              <Confirm
+                label={t('bench.panel.disconnect')}
+                className={styles.btnQuiet}
+                act="disconnect"
+                fold
+                disabled={files}
+                title={files ? t('bench.stick.heldShort') : t('bench.panel.disconnect')}
+                guard={guardMine}
+                question={(time) => t('bench.guard.ends', { time })}
+                yes={t('bench.guard.yes')}
+                no={t('bench.guard.no')}
+                onYes={() => run(() => client.disconnect(key))}
+              >
+                <Icon name="unlink" size={14} />
+              </Confirm>
+            )}
+            {(inst.status === 'absent' || inst.status === 'disconnected') && !inst.simulated && (
+              <button type="button" className={styles.btnQuiet} onClick={() => run(() => client.forget(key))}>{t('bench.panel.forget')}</button>
+            )}
+          </span>
         </div>
-      )}
+      </div>
+      <Inspector inst={inst} busy={busy} bus={bus} client={client} settings={settings} update={update} id={backId} open={back} onClose={() => { turn(false); if (flip.current !== null) flip.current.focus(); }} />
     </article>
   );
 }

@@ -1,0 +1,1127 @@
+/* Instrument control: the page's own visual language and its frame (docs: DESIGN.md of the redesign).
+   `.page` holds the tokens (`--bn-*`) for light, dark and high contrast, and hands them to the older parts of the
+   page through the site's `--ds-*` names, inside this page only. Colour is state: green logs, amber needs a look,
+   red is lost or wrong; everything else is ink on paper. The frame is as high as the window: a bar with the views,
+   the run bar, and one view that fills the rest and scrolls inside itself. */
+
+.page {
+  --bn-bg: #f2f3f5;
+  --bn-surface: #ffffff;
+  --bn-well: #f5f6f8;
+  --bn-well-2: #eceef2;
+  --bn-line: #e3e6eb;
+  --bn-line-strong: #c5cad3;
+  --bn-ink: #0d1117;
+  --bn-ink-2: #434c5a;
+  --bn-ink-3: #626b79;
+  --bn-on-ink: #ffffff;
+  --bn-go: #0a7a4c;
+  --bn-go-solid: #0b8452;
+  --bn-on-go: #ffffff;
+  --bn-go-soft: #e3f4eb;
+  --bn-go-line: #8fd0b0;
+  --bn-warn: #8f5200;
+  --bn-warn-solid: #f2a31b;
+  --bn-on-warn: #221500;
+  --bn-warn-soft: #fdf1d6;
+  --bn-warn-line: #e7bd66;
+  --bn-bad: #c0271d;
+  --bn-bad-soft: #fde9e7;
+  --bn-bad-line: #eba39c;
+  --bn-focus: #2456e6;
+  --bn-focus-soft: #e8eeff;
+  --bn-shadow-1: 0 1px 2px rgba(13, 17, 23, 0.06);
+  --bn-shadow-2: 0 14px 36px rgba(13, 17, 23, 0.18), 0 2px 6px rgba(13, 17, 23, 0.08);
+  --bn-r-ctrl: 6px;
+  --bn-r-card: 10px;
+  --bn-r-dialog: 14px;
+  --bn-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --bn-font: var(--ds-font-ui, 'Inter Variable', system-ui, sans-serif);
+  --bn-mono: var(--ds-font-mono, 'JetBrains Mono Variable', ui-monospace, monospace);
+  --bn-bw: 1px;
+  --bn-bar: 48px;
+  --bn-run: 56px;
+
+  /* The older parts of the page are written on the site's tokens: here they get this page's values. */
+  --ds-bg: var(--bn-bg);
+  --ds-surface: var(--bn-surface);
+  --ds-surface-solid: var(--bn-surface);
+  --ds-surface-elevated: var(--bn-surface);
+  --ds-well: var(--bn-well);
+  --ds-well-hover: var(--bn-well-2);
+  --ds-border: var(--bn-line);
+  --ds-border-strong: var(--bn-line-strong);
+  --ds-ink: var(--bn-ink);
+  --ds-ink-2: var(--bn-ink-2);
+  --ds-ink-3: var(--bn-ink-3);
+  --ds-accent: var(--bn-focus);
+  --ds-accent-ink: #ffffff;
+  --ds-accent-soft: var(--bn-focus-soft);
+  --ds-accent-border: color-mix(in srgb, var(--bn-focus) 40%, transparent);
+  --ds-good: var(--bn-go);
+  --ds-good-soft: var(--bn-go-soft);
+  --ds-warn: var(--bn-warn-solid);
+  --ds-warn-soft: var(--bn-warn-soft);
+  --ds-bad: var(--bn-bad);
+  --ds-bad-soft: var(--bn-bad-soft);
+  --ds-radius-sm: 4px;
+  --ds-radius-ctrl: var(--bn-r-ctrl);
+  --ds-radius-card: var(--bn-r-card);
+  --ds-radius-pill: 999px;
+  --ds-shadow-card: var(--bn-shadow-1);
+  --ds-shadow-elev: var(--bn-shadow-2);
+
+  min-height: 100vh;
+  min-height: calc(100dvh - var(--bn-footer, 0px));
+  background: var(--bn-bg);
+  color: var(--bn-ink);
+  color-scheme: light;
+  font-family: var(--bn-font);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:global(html[data-ds-theme='dark']) .page {
+  --bn-bg: #0b0d10;
+  --bn-surface: #14171c;
+  --bn-well: #1b1f26;
+  --bn-well-2: #232831;
+  --bn-line: #252a32;
+  --bn-line-strong: #3b424d;
+  --bn-ink: #eef1f5;
+  --bn-ink-2: #b3bbc7;
+  --bn-ink-3: #8b95a4;
+  --bn-on-ink: #0b0d10;
+  --bn-go: #3ddc97;
+  --bn-go-solid: #2fc483;
+  --bn-on-go: #04170e;
+  --bn-go-soft: rgba(61, 220, 151, 0.13);
+  --bn-go-line: rgba(61, 220, 151, 0.45);
+  --bn-warn: #f5b942;
+  --bn-warn-solid: #f5b942;
+  --bn-on-warn: #221500;
+  --bn-warn-soft: rgba(245, 185, 66, 0.14);
+  --bn-warn-line: rgba(245, 185, 66, 0.5);
+  --bn-bad: #ff7b72;
+  --bn-bad-soft: rgba(255, 123, 114, 0.14);
+  --bn-bad-line: rgba(255, 123, 114, 0.5);
+  --bn-focus: #7aa2ff;
+  --bn-focus-soft: rgba(122, 162, 255, 0.16);
+  --bn-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --bn-shadow-2: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --ds-accent-ink: #081221;
+  color-scheme: dark;
+}
+
+:global(html[data-ds-theme='hc']) .page {
+  --bn-bg: #000000;
+  --bn-surface: #000000;
+  --bn-well: #000000;
+  --bn-well-2: #1c1c1c;
+  --bn-line: #ffffff;
+  --bn-line-strong: #ffffff;
+  --bn-ink: #ffffff;
+  --bn-ink-2: #ffffff;
+  --bn-ink-3: #e6e6e6;
+  --bn-on-ink: #000000;
+  --bn-go: #5cff9d;
+  --bn-go-solid: #5cff9d;
+  --bn-on-go: #000000;
+  --bn-go-soft: #00210f;
+  --bn-go-line: #5cff9d;
+  --bn-warn: #ffd60a;
+  --bn-warn-solid: #ffd60a;
+  --bn-on-warn: #000000;
+  --bn-warn-soft: #2b2400;
+  --bn-warn-line: #ffd60a;
+  --bn-bad: #ff8a80;
+  --bn-bad-soft: #330a06;
+  --bn-bad-line: #ff8a80;
+  --bn-focus: #ffd60a;
+  --bn-focus-soft: #2b2400;
+  --bn-shadow-1: none;
+  --bn-shadow-2: 0 0 0 2px #ffffff;
+  --bn-bw: 2px;
+  --ds-accent-ink: #000000;
+  color-scheme: dark;
+}
+
+.page p {
+  margin: 0;
+}
+
+.page :focus-visible {
+  outline: 2px solid var(--bn-focus);
+  outline-offset: 2px;
+}
+
+/* The shell: as high as the window less the site's footer, which stays in sight under it. */
+.shell {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  height: calc(100dvh - var(--bn-footer, 0px));
+  min-height: 440px;
+  min-width: 0;
+}
+
+/* ---- the top bar ---------------------------------------------------------------------------------------------- */
+.bar {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: var(--bn-bar);
+  padding: 0 12px;
+  border-bottom: var(--bn-bw) solid var(--bn-line);
+  background: var(--bn-surface);
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.barGroup {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.barEnd {
+  margin-left: auto;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.skip {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 60;
+  padding: 6px 12px;
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-ink);
+  color: var(--bn-on-ink);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+.rule {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--bn-line);
+  flex: 0 0 auto;
+}
+
+.title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+
+/* A plain square button with an icon: 32 px, the bar's own. */
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--bn-r-ctrl);
+  background: none;
+  color: var(--bn-ink-2);
+  font: inherit;
+  font-weight: 550;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms var(--bn-ease), color 120ms var(--bn-ease);
+}
+
+.iconBtn:hover {
+  background: var(--bn-well-2);
+  color: var(--bn-ink);
+}
+
+.iconBtn[aria-expanded='true'],
+.iconBtn[aria-pressed='true'] {
+  background: var(--bn-well-2);
+  color: var(--bn-ink);
+}
+
+.kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--bn-line-strong);
+  border-radius: 4px;
+  color: var(--bn-ink-3);
+  font-family: var(--bn-mono);
+  font-size: 0.6875rem;
+  line-height: 1.3;
+}
+
+/* Two or three buttons as one control: the pressed one is raised paper. */
+.seg {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bn-well-2);
+}
+
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--bn-r-ctrl);
+  background: none;
+  color: var(--bn-ink-2);
+  font: inherit;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms var(--bn-ease), color 120ms var(--bn-ease);
+}
+
+.seg[data-icons] button {
+  padding: 0;
+}
+
+.seg button:hover {
+  color: var(--bn-ink);
+}
+
+.seg button[aria-pressed='true'] {
+  background: var(--bn-surface);
+  color: var(--bn-ink);
+  box-shadow: var(--bn-shadow-1), 0 0 0 var(--bn-bw) var(--bn-line);
+}
+
+.segLabel {
+  padding: 0 6px 0 8px;
+  color: var(--bn-ink-3);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lang {
+  font-family: var(--bn-mono);
+  font-size: 0.75rem;
+}
+
+.lang img {
+  display: none;
+}
+
+.lang b {
+  color: var(--bn-ink);
+  font-weight: 700;
+}
+
+.lang i {
+  color: var(--bn-ink-3);
+  font-style: normal;
+  font-weight: 500;
+}
+
+/* ---- the views' tabs -------------------------------------------------------------------------------------------- */
+.tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  margin-left: 14px;
+  min-width: 0;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 0;
+  background: none;
+  color: var(--bn-ink-2);
+  font: inherit;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 120ms var(--bn-ease);
+}
+
+.tab::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--bn-ink);
+  opacity: 0;
+  transform: scaleX(0.6);
+  transition: opacity 160ms var(--bn-ease), transform 160ms var(--bn-ease);
+}
+
+.tab:hover {
+  color: var(--bn-ink);
+}
+
+.tab[aria-selected='true'] {
+  color: var(--bn-ink);
+  font-weight: 650;
+}
+
+.tab[aria-selected='true']::after {
+  opacity: 1;
+  transform: none;
+}
+
+.tab:focus-visible {
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+
+.tabCount {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--bn-warn-solid);
+  color: var(--bn-on-warn);
+  font-family: var(--bn-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.tabDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bn-go-solid);
+}
+
+/* ---- chips, tags and their panels ------------------------------------------------------------------------------- */
+.pop {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.chip,
+.textBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: var(--bn-bw) solid var(--bn-line-strong);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-surface);
+  color: var(--bn-ink-2);
+  font: inherit;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms var(--bn-ease), color 120ms var(--bn-ease), border-color 120ms var(--bn-ease);
+}
+
+.textBtn {
+  border-color: transparent;
+  background: none;
+}
+
+.chip:hover,
+.textBtn:hover,
+.chip[aria-expanded='true'],
+.textBtn[aria-expanded='true'] {
+  background: var(--bn-well-2);
+  color: var(--bn-ink);
+}
+
+.chip[data-tone='set'] {
+  border-color: var(--bn-ink);
+  color: var(--bn-ink);
+}
+
+.chip[data-tone='warn'] {
+  border-color: var(--bn-warn-line);
+  background: var(--bn-warn-soft);
+  color: var(--bn-ink);
+}
+
+.chip[data-tone='warn'] svg {
+  color: var(--bn-warn);
+}
+
+.chip[data-tone='bad'] {
+  border-color: var(--bn-bad-line);
+  background: var(--bn-bad-soft);
+  color: var(--bn-ink);
+}
+
+.chipText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A small word in a frame: "Read-only", "Simulated". As a button it opens what it stands for. */
+.tag,
+.tagBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  height: 20px;
+  padding: 0 7px;
+  border: var(--bn-bw) solid var(--bn-line-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--bn-ink-2);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.tagBtn {
+  cursor: pointer;
+}
+
+.tagBtn:hover,
+.tagBtn[aria-expanded='true'] {
+  border-color: var(--bn-ink-2);
+  color: var(--bn-ink);
+}
+
+/* Simulated: hatched and neutral, so amber stays a warning's colour. */
+.tag[data-sim],
+.tagBtn[data-tone='sim'] {
+  border-style: dashed;
+  border-color: var(--bn-ink-3);
+  background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--bn-ink-3) 16%, transparent) 4px 5px);
+}
+
+.popPanel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 360px;
+  max-width: min(92vw, 520px);
+  max-height: min(70vh, 560px);
+  padding: 14px;
+  overflow: auto;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-card);
+  background: var(--bn-surface);
+  box-shadow: var(--bn-shadow-2);
+  color: var(--bn-ink);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: normal;
+  text-transform: none;
+  letter-spacing: 0;
+  box-sizing: border-box;
+  animation: bnPop 160ms var(--bn-ease);
+}
+
+.popPanel[hidden] {
+  display: none;
+}
+
+.popPanel[data-align='end'] {
+  left: auto;
+  right: 0;
+}
+
+.popPanel:focus {
+  outline: none;
+}
+
+.popHead {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bn-ink-3);
+}
+
+.popText {
+  color: var(--bn-ink-2);
+}
+
+.popText strong {
+  color: var(--bn-ink);
+  font-weight: 650;
+}
+
+.popRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@keyframes bnPop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* ---- the run bar ------------------------------------------------------------------------------------------------ */
+.run {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: var(--bn-run);
+  padding: 0 16px;
+  border-bottom: var(--bn-bw) solid var(--bn-line);
+  background: var(--bn-surface);
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+/* Logging: a green line along the bar's lower edge, seen from across a room. */
+.run::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--bn-go-solid);
+  opacity: 0;
+  transition: opacity 240ms var(--bn-ease);
+}
+
+.run[data-logging]::after {
+  opacity: 1;
+}
+
+.runState {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  font-size: 0.875rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.runMark {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  border: 2px solid var(--bn-ink-3);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+[data-state='on'] > .runMark {
+  border-color: var(--bn-go-solid);
+  background: var(--bn-go-solid);
+}
+
+[data-state='on'] > .runMark::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: var(--bn-go-solid);
+  opacity: 0.28;
+  animation: bnBreathe 2.4s ease-in-out infinite;
+}
+
+@keyframes bnBreathe {
+  50% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.elapsed {
+  font-family: var(--bn-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.625rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.runFacts {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.runFacts b {
+  color: var(--bn-ink);
+  font-family: var(--bn-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.runChips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: 6px;
+}
+
+.runEnd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.runSize {
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---- messages under the run bar, and the waits' tray -------------------------------------------------------------- */
+.notices {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 8px 16px;
+  border-bottom: var(--bn-bw) solid var(--bn-warn-line);
+  background: var(--bn-warn-soft);
+  color: var(--bn-ink);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.notice[data-tone='bad'] {
+  border-bottom-color: var(--bn-bad-line);
+  background: var(--bn-bad-soft);
+}
+
+.notice[data-tone='info'] {
+  border-bottom-color: var(--bn-line);
+  background: var(--bn-well);
+  color: var(--bn-ink-2);
+}
+
+.notice ul {
+  flex: 1 1 100%;
+  margin: 2px 0 0;
+  padding-left: 18px;
+}
+
+.tray {
+  position: absolute;
+  left: 16px;
+  bottom: 12px;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: min(520px, calc(100% - 32px));
+  pointer-events: none;
+}
+
+.tray > * {
+  padding: 8px 12px;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-card);
+  background: var(--bn-surface);
+  box-shadow: var(--bn-shadow-2);
+  pointer-events: auto;
+}
+
+/* ---- a view ------------------------------------------------------------------------------------------------------- */
+.views {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+}
+
+.view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.view[hidden] {
+  display: none;
+}
+
+.view:focus {
+  outline: none;
+}
+
+/* A view's own bar: what it is about at the left, how it is shown at the right. */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 6px 16px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.toolbarEnd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.toolbarSlot {
+  display: contents;
+}
+
+.viewTitle {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.viewNote {
+  min-width: 0;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A view that is a page of panels (Files, Clocks, Settings): it scrolls inside itself. */
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 16px 16px;
+  overscroll-behavior: contain;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-card);
+  background: var(--bn-surface);
+  box-shadow: var(--bn-shadow-1);
+}
+
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-bottom: var(--bn-bw) solid var(--bn-line);
+  box-sizing: border-box;
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.panelBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px 14px 14px;
+}
+
+/* An explanation behind an `i` at the end of its part's title line (frame/HelpNote.tsx). */
+.help {
+  min-width: 0;
+}
+
+.help > summary {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--bn-r-ctrl);
+  color: var(--bn-ink-3);
+  cursor: pointer;
+  list-style: none;
+}
+
+.help > summary::-webkit-details-marker {
+  display: none;
+}
+
+.help > summary:hover,
+.help[open] > summary {
+  background: var(--bn-well-2);
+  color: var(--bn-ink);
+}
+
+.helpText {
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popPanel,
+  [data-state='on'] > .runMark::after {
+    animation: none;
+  }
+
+  .tab::after,
+  .run::after {
+    transition: none;
+  }
+}
+
+/* ---- narrower windows --------------------------------------------------------------------------------------------- */
+@media (max-width: 1279px) {
+  .kbd,
+  .wide {
+    display: none;
+  }
+
+  .tabs {
+    margin-left: 6px;
+  }
+
+  .tab {
+    padding: 0 8px;
+  }
+}
+
+@media (max-width: 1099px) {
+  .tab svg {
+    display: none;
+  }
+
+  .runFacts .roomy {
+    display: none;
+  }
+}
+
+/* A phone: the document scrolls, the views are a bar at the bottom, every target is 44 px. */
+@media (max-width: 759px) {
+  .shell {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: calc(100dvh - var(--bn-footer, 0px));
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+  }
+
+  .bar {
+    padding: 0 6px;
+  }
+
+  .rule,
+  .desk {
+    display: none;
+  }
+
+  .iconBtn {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    height: calc(56px + env(safe-area-inset-bottom));
+    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: var(--bn-bw) solid var(--bn-line);
+    background: var(--bn-surface);
+    box-sizing: border-box;
+  }
+
+  .tab {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 0 2px;
+    font-size: 0.6875rem;
+    min-width: 0;
+  }
+
+  .tab svg {
+    display: block;
+  }
+
+  .tab > span:not(.tabCount):not(.tabDot) {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tab::after {
+    top: 0;
+    bottom: auto;
+    border-radius: 0 0 2px 2px;
+  }
+
+  .tabCount,
+  .tabDot {
+    position: absolute;
+    top: 6px;
+    left: calc(50% + 6px);
+  }
+
+  .run {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    gap: 8px 10px;
+  }
+
+  .runChips {
+    order: 3;
+    flex: 1 1 100%;
+    margin-left: 0;
+    overflow-x: auto;
+  }
+
+  .runFacts {
+    display: none;
+  }
+
+  .elapsed {
+    font-size: 1.375rem;
+  }
+
+  .chip,
+  .textBtn {
+    height: 44px;
+    padding: 0 12px;
+  }
+
+  .seg button {
+    min-width: 44px;
+    height: 40px;
+  }
+
+  .tagBtn {
+    height: 32px;
+    padding: 0 10px;
+  }
+
+  .views {
+    flex: 1 1 auto;
+  }
+
+  .view {
+    position: static;
+  }
+
+  .toolbar {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+  }
+
+  .scroll {
+    overflow: visible;
+    padding: 0 12px 16px;
+  }
+
+  /* A panel is a sheet at the bottom of the window. */
+  .popPanel,
+  .popPanel[data-align='end'] {
+    position: fixed;
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    width: auto !important;
+    max-width: none;
+    max-height: 70dvh;
+  }
+
+  .tray {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    max-width: none;
+  }
+}

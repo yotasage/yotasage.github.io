@@ -6,6 +6,7 @@ import type { InstrumentView } from '../../lib/bench/worker/protocol';
 import { type TFunc, useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import tools from '../../styles/BenchTools.module.css';
+import HelpNote from './frame/HelpNote';
 import { fmtDuration } from './live';
 
 // Step M2 (D25, D69): "Stop after h:mm" and "Stop at hh:mm", for the run (the session bar) and for one instrument
@@ -79,7 +80,8 @@ export function clockText(at: number, locale: string): string {
   return `${day} ${time}`;
 }
 
-const spanText = (ms: number): string => {
+/** A span as `h:mm`. */
+export const spanText = (ms: number): string => {
   const m = Math.round(ms / 60_000);
   return `${Math.floor(m / 60)}:${m % 60 < 10 ? '0' : ''}${m % 60}`;
 };
@@ -186,6 +188,7 @@ export function StopField({ inst, active, logging, client }: FieldProps) {
   return (
     <div className={tools.block} data-testid="bench-stop" data-stop={active !== null ? 'set' : chosen !== undefined ? 'chosen' : 'none'} data-inst={inst}>
       <p className={tools.label} id={`${id}-t`}>{t('bench.stop.title')}</p>
+      <HelpNote about={t('bench.stop.title')}>{t('bench.stop.help')}</HelpNote>
       {said !== '' ? (
         <div className={tools.row}>
           <span className={tools.stopSaid} role="status" data-left={active !== null ? Math.max(0, Math.round((active - Date.now()) / 1000)) : undefined}>{said}</span>
@@ -206,7 +209,6 @@ export function StopField({ inst, active, logging, client }: FieldProps) {
         </form>
       )}
       {why !== '' && <p className={tools.refused} role="alert" data-said="refused">{why}</p>}
-      <p className={tools.note}>{t('bench.stop.help')}</p>
     </div>
   );
 }

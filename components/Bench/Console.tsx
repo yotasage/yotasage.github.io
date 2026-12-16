@@ -5,6 +5,7 @@ import { errorText, type InstrumentView } from '../../lib/bench/worker/protocol'
 import { useI18n } from '../../lib/ui/i18n';
 import bench from '../../styles/Bench.module.css';
 import tools from '../../styles/BenchTools.module.css';
+import HelpNote from './frame/HelpNote';
 import { instName } from './Nickname';
 
 /** The lines sent and the answers shown, per instrument, for the visit: a card turned over or the details opened
@@ -85,7 +86,7 @@ export default function Console({ inst, client }: { inst: InstrumentView; client
   return (
     <section className={tools.block} data-testid="bench-console" aria-labelledby={`${id}-t`}>
       <h4 className={tools.title} id={`${id}-t`}>{t('bench.con.title')}</h4>
-      <p className={tools.note} id={`${id}-help`}>{t('bench.con.help')}</p>
+      <HelpNote id={`${id}-help`} about={t('bench.con.title')}>{t('bench.con.help')}</HelpNote>
       <form className={tools.row} onSubmit={send}>
         <input
           className={`${tools.field} ${tools.mono}`}

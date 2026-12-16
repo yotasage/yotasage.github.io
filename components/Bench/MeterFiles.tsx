@@ -8,6 +8,7 @@ import { type TFunc, useI18n } from '../../lib/ui/i18n';
 import bench from '../../styles/Bench.module.css';
 import tools from '../../styles/BenchTools.module.css';
 import Busy from './Busy';
+import HelpNote from './frame/HelpNote';
 import { fmtBytes, fmtCount } from './live';
 import { instName, whyText } from './Nickname';
 
@@ -91,7 +92,7 @@ export default function MeterFiles({ inst, client, busy }: Props) {
   return (
     <div className={tools.block} data-testid="bench-meterfiles" data-kind="meter" data-working={working ? '' : undefined}>
       <p className={tools.label}>{t('bench.stick.title')}</p>
-      <p className={tools.note}>{t('bench.stick.intro')}</p>
+      <HelpNote about={t('bench.stick.title')}>{t('bench.stick.intro')}</HelpNote>
       <div className={tools.row}>
         <button type="button" className={bench.btnSmall} data-act="stick-list" data-where="EXT" disabled={!linked || working || noList} aria-label={t('bench.stick.listExtAria', { name: instName(inst) })} onClick={() => list('EXT')}>
           {t('bench.stick.listExt')}

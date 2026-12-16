@@ -47,7 +47,8 @@ export const DENSITIES: readonly Density[] = ['two', 'one', 'single'];
 export type ViewName = keyof ViewSettings;
 export type ViewLevel = { readonly [K in ViewName]?: ViewSettings[K] };
 
-export const VIEW_DEFAULTS: ViewSettings = { units: 'si', pins: [], look: 'standard', plan: DEFAULT_PLAN };
+/** Screen is the look a card has until the visitor chooses (the owner's choice with the redesign; it was Standard). */
+export const VIEW_DEFAULTS: ViewSettings = { units: 'si', pins: [], look: 'screen', plan: DEFAULT_PLAN };
 
 const MAX_PINS = 40;
 

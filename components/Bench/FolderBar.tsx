@@ -6,6 +6,8 @@ import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import tools from '../../styles/BenchTools.module.css';
 import Busy from './Busy';
+import HelpNote from './frame/HelpNote';
+import Icon from './frame/icons';
 import { folderPermission, loadFolder, pickFolder, saveFolder } from './folder';
 import { fmtBytes } from './live';
 
@@ -117,15 +119,15 @@ export default function FolderBar({ folder, busy, files, client, run }: Props) {
     return same.length === 1 ? same[0].name : undefined;
   };
   const btn = (act: string, label: string, on: () => void, primary = false) => (
-    <button type="button" className={primary ? styles.btnPrimary : styles.btn} data-act={act} onClick={on}>{label}</button>
+    <button type="button" className={primary ? styles.btnPrimary : styles.btn} data-act={act} onClick={on}>{act === 'folder-pick' && <Icon name="folder" size={14} />}{label}</button>
   );
 
   return (
     <div className={tools.folder} data-testid="bench-folder" data-folder={state}>
       {state === 'none' && (
         <>
-          <div className={tools.row}>{btn('folder-pick', t('bench.folder.pick'), pick)}</div>
-          <p className={tools.note}>{t('bench.folder.off')}</p>
+          <div className={tools.row}>{btn('folder-pick', t('bench.folder.pick'), pick)}<span className={tools.note}>{t('bench.folder.offShort')}</span></div>
+          <HelpNote about={t('bench.folder.pick')}>{t('bench.folder.off')}</HelpNote>
         </>
       )}
       {state === 'ask' && (
@@ -154,7 +156,7 @@ export default function FolderBar({ folder, busy, files, client, run }: Props) {
             )}
           </p>
           <div className={tools.row}>{btn('folder-change', t('bench.folder.change'), pick)}{btn('folder-stop', t('bench.folder.stop'), stop)}</div>
-          <p className={tools.note}>{t('bench.folder.before')}</p>
+          <HelpNote about={t('bench.folder.pick')}>{t('bench.folder.before')}</HelpNote>
         </>
       )}
       {said !== null && (

@@ -1,26 +1,22 @@
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HMC8012_USB, realRefusal } from '../../lib/bench/scpi/policy';
 import { REQUEST_FILTERS } from '../../lib/bench/transport/webserial';
-import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, setPageView, SETTINGS_KEY, showsBack, stopAfterMs } from '../../lib/bench/view/settings';
+import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, SETTINGS_KEY, stopAfterMs } from '../../lib/bench/view/settings';
 import { type BenchClient, type BenchSupport, benchSupport } from '../../lib/bench/worker/client';
 import { type BusyView, errorText, type SimTest, type Snapshot } from '../../lib/bench/worker/protocol';
 import { openBenchClient } from '../../lib/bench/worker/spawn';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
-import diagStyles from '../../styles/BenchDiag.module.css';
-import tools from '../../styles/BenchTools.module.css';
-import BenchDeck from './BenchDeck';
+import frame from '../../styles/BenchFrame.module.css';
 import BenchNote from './BenchNote';
 import Busy from './Busy';
-import Confirm from './Confirm';
-import DebugDialog from './DebugDialog';
 import ClocksSection from './Clocks';
+import DebugDialog from './DebugDialog';
 import DiagnosticsDialog from './DiagnosticsDialog';
 import { type DiagOpen, DiagOpenContext } from './diagOpen';
 import FilesList from './FilesList';
-import InstrumentPanel from './InstrumentPanel';
-import { LookSwitch, ViewSwitch } from './LookPicker';
+import AppBar, { BENCH_TABS, type BenchTab, tabId, viewId } from './frame/AppBar';
+import InstrumentsView from './InstrumentsView';
 import { fmtDuration, LiveBus } from './live';
 import { simNames, whyText } from './Nickname';
 import SessionBar, { LogStrip } from './SessionBar';
@@ -32,10 +28,8 @@ import SettingsPanel from './SettingsPanel';
 const TAB_LOCK = 'bench-page';
 const LOG_LOCK = 'bench-page-logging';
 const STARTABLE = new Set(['starting', 'connected', 'paused', 'lost', 'notAnswering']);
-const PORT_SHOWN = new Set(['opening', 'identifying', 'streaming', 'silent', 'unknown', 'duplicate', 'failed', 'frozen']);
-
-const never = (): null => null;
-const always = (): string => '';
+/** The view shown is kept for the tab's life (a reload comes back to it). */
+const TAB_KEY = 'bench.tab';
 /** `#sim` adds the simulated bench on load; K3's two test forms are for the browser harness: `#sim-stream` leaves the
  * second simulated meter streaming, `#sim-idle` adds the bench without connecting it (Connect on load's check);
  * M6a's `#sim-ownlog` has the second meter's own log running (Set clocks refusing it). */
@@ -57,9 +51,15 @@ interface SerialLike {
 }
 
 /**
- * Instrument control (B1a, P1): the page of instrument panels. All it knows of the instruments is the worker's
+ * Instrument control (B1a, P1): the page's state and its frame. All it knows of the instruments is the worker's
  * snapshot (docs/bench/modules-worker.md); the worker is made after mount only (a static export has no Worker on the
  * server). A snapshot renders the page; the numbers between snapshots go round React through `LiveBus`.
+ *
+ * The frame is as high as the window (less the site's footer, which is measured and stays in sight): the top bar
+ * with the five views as tabs, the run bar, what the visitor must be told, and one view at a time: Instruments
+ * (cards or the bench view), Files, Clocks, Diagnostics, Settings. Instruments, Files and Clocks stay mounted
+ * while another view shows (a meter's statistics, a file's wait and the clocks' ages go on); Diagnostics and
+ * Settings are mounted while shown.
  */
 export default function BenchTool() {
   const { t } = useI18n();
@@ -77,13 +77,41 @@ export default function BenchTool() {
   // The view settings (lib/bench/view/settings.ts): read after mount (the export's HTML has the defaults), kept in
   // one versioned localStorage key, applied at once.
   const [settings, setSettings] = useState<BenchSettings>(DEFAULT_SETTINGS);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tab, setTabState] = useState<BenchTab>('instruments');
   useEffect(() => {
     try {
       setSettings(parseSettings(window.localStorage.getItem(SETTINGS_KEY)));
     } catch {
       // No storage (private mode): the defaults hold for this visit.
     }
+    try {
+      const kept = window.sessionStorage.getItem(TAB_KEY) as BenchTab | null;
+      if (kept !== null && BENCH_TABS.includes(kept)) setTabState(kept);
+    } catch {
+      // The Instruments view, then.
+    }
+  }, []);
+  const setTab = useCallback((next: BenchTab): void => {
+    setTabState(next);
+    try {
+      window.sessionStorage.setItem(TAB_KEY, next);
+    } catch {
+      // Kept for this page only.
+    }
+  }, []);
+  // The frame is the window less the site's footer (pages/_app.tsx puts it under every page): measured, so the
+  // footer stays in sight and the document does not scroll. A phone's document scrolls as usual.
+  const shell = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = shell.current;
+    const page = el !== null ? el.parentElement : null;
+    const footer = page !== null && page.parentElement !== null ? page.parentElement.querySelector<HTMLElement>(':scope > footer') ?? document.querySelector<HTMLElement>('footer') : null;
+    if (page === null || footer === null || typeof ResizeObserver === 'undefined') return undefined;
+    const set = (): void => page.style.setProperty('--bn-footer', `${Math.ceil(footer.getBoundingClientRect().height)}px`);
+    set();
+    const watch = new ResizeObserver(set);
+    watch.observe(footer);
+    return () => watch.disconnect();
   }, []);
   const update = useCallback((change: (s: BenchSettings) => BenchSettings): void => {
     setSettings((s) => {
@@ -280,200 +308,108 @@ export default function BenchTool() {
     }
   }, [client, snap]);
 
-  const [manageOpen, setManageOpen] = useState(false);
   // D66: the line "Connected on load (setting)" leads to the setting itself.
   const openLoadSetting = (): void => {
-    setSettingsOpen(true);
+    setTab('settings');
     setTimeout(() => {
       const box = document.querySelector<HTMLInputElement>('#bench-set-connect-on-load input');
       if (box !== null) box.focus();
-    }, 50);
+    }, 80);
   };
-  // Step X5: the diagnostics view (on one instrument, or all with null) and "Copy debug", opened from the bar, an
-  // instrument's Warnings block (DiagOpenContext) and from inside the diagnostics view.
-  const [diagOpen, setDiagOpen] = useState<{ key: string | null } | null>(null);
+  // Step X5: the diagnostics view (on one instrument, or all with null) and "Copy debug", opened from the tab, the run
+  // bar's warnings, an instrument's Warnings block (DiagOpenContext) and from inside the diagnostics view.
+  const [diagKey, setDiagKey] = useState<{ key: string | null; n: number }>({ key: null, n: 0 });
   const [debugOpen, setDebugOpen] = useState(false);
-  const opener = useMemo<DiagOpen>(() => ({ diagnostics: (key) => setDiagOpen({ key }), debug: () => setDebugOpen(true) }), []);
-  const closeDiag = useCallback(() => setDiagOpen(null), []);
+  const opener = useMemo<DiagOpen>(() => ({
+    diagnostics: (key) => { setDiagKey((d) => ({ key, n: d.n + 1 })); setTab('diagnostics'); },
+    debug: () => setDebugOpen(true),
+  }), [setTab]);
   const closeDebug = useCallback(() => setDebugOpen(false), []);
-  const noSerial = support !== null && !support.serial;
+  // From the Files view to one meter's own files: its inspector, at that part.
+  const toMeterFiles = useCallback((key: string): void => {
+    update((st) => setBacks({ ...st, backs: [] }, [key], true));
+    setTab('instruments');
+    setTimeout(() => {
+      const part = document.querySelector<HTMLElement>(`[data-inspector="${CSS.escape(key)}"] [id$="-files"]`);
+      if (part !== null) part.scrollIntoView({ block: 'start' });
+    }, 120);
+  }, [setTab, update]);
+  const toWarnings = useCallback(() => { setDiagKey((d) => ({ key: null, n: d.n + 1 })); setTab('diagnostics'); }, [setTab]);
   const ready = client !== null && snap !== null && snap.boot === 'ready';
   // Meters before supplies, each by serial: the order stays the same whatever connects first.
   const instruments = useMemo(
     () => (snap !== null ? [...snap.instruments].sort((a, b) => (a.model < b.model ? -1 : a.model > b.model ? 1 : a.serial < b.serial ? -1 : a.serial > b.serial ? 1 : 0)) : []),
     [snap],
   );
-  const ports = snap !== null ? snap.ports.filter((p) => PORT_SHOWN.has(p.status) && (p.key === null || p.status !== 'frozen')) : [];
-  // M6a: the clocks' and the combined file's waits show in their own sections (after 150 ms), not at the top.
+  // M6a: the clocks' and the combined file's waits show in their own views (after 150 ms), not in the tray.
   const pageBusy = snap !== null ? snap.busy.filter((b) => (b.key === null && b.what !== 'clocks' && b.what !== 'combine') || b.what === 'deleting' || b.what === 'stream-stop') : [];
   const canStart = instruments.some((i) => !i.logging && i.loggable);
   const anyLinked = instruments.some((i) => STARTABLE.has(i.status));
   const since = snap !== null && snap.logSince !== null ? snap.logSince : 0;
   sinceRef.current = logging ? since : 0;
-  const deck = settings.view === 'bench';
-  const allBack = instruments.length > 0 && instruments.every((i) => showsBack(settings, i.key));
   const unseen = instruments.reduce((n, i) => n + (i.diag !== undefined ? i.diag.unseen : 0), 0);
   let eventsBytes = 0;
   if (snap !== null) for (const f of snap.files) if (f.current && f.kind === 'events') eventsBytes += f.size;
+  const writing = logging && snap !== null && snap.files.some((f) => f.current && f.kind === 'data' && f.state === 'writing');
+  const view = (id: BenchTab): { role: 'tabpanel'; id: string; 'aria-labelledby': string; hidden: boolean; className: string; 'data-bench-view': BenchTab } =>
+    ({ role: 'tabpanel', id: viewId(id), 'aria-labelledby': tabId(id), hidden: tab !== id, className: frame.view, 'data-bench-view': id });
 
   return (
     <DiagOpenContext.Provider value={opener}>
-    <main className={styles.main}>
-      <BenchNote />
+      <div className={frame.shell} ref={shell} data-bench-tab={tab}>
+        <AppBar tab={tab} onTab={setTab} unseen={unseen} writing={writing} note={<BenchNote />} />
 
-      {support !== null && support.message !== null && <p className={styles.alert} role="alert">{t('bench.support.none', { why: support.message })}</p>}
-      {support !== null && support.message === null && !support.serial && <p className={styles.warn}>{t('bench.support.noSerial')}</p>}
-      {otherTab && <p className={styles.warn} role="status">{t('bench.boot.otherTab')}</p>}
-      {bootError !== null && <p className={styles.alert} role="alert">{t('bench.boot.failed', { why: bootError })}</p>}
-      {fatal !== null && <p className={styles.alert} role="alert">{t('bench.fatal', { why: fatal })}</p>}
-      {snap !== null && snap.boot === 'ended' && <p className={styles.warn}>{t('bench.boot.ended')}</p>}
-      {actionError !== null && (
-        <p className={styles.alert} role="alert" data-testid="bench-action-error">
-          {t('bench.actionError', { why: whyText(actionError, t) })}{' '}
-          <button type="button" className={styles.linkBtn} onClick={() => setActionError(null)}>{t('bench.dismiss')}</button>
-        </p>
-      )}
-      {snap !== null && snap.problems.length > 0 && (
-        <div className={styles.alert}>
-          <strong>{t('bench.problems')}</strong>
-          <ul>{snap.problems.slice(-5).map((p, i) => <li key={i}>{p}</li>)}</ul>
-        </div>
-      )}
-      {pageBusy.map((b) => <Busy key={b.id} busy={b} />)}
-
-      <section className={styles.connect} aria-label={t('bench.connect.title')} data-testid="bench-connect">
-        <div className={styles.connectRow}>
-          <h2 className={styles.h2}>{t('bench.connect.title')}</h2>
-          {/* A phone shows the bar's buttons on "Manage" (step U5), so the first reading is near the top; with
-              nothing connected, Add instrument stays in sight. */}
-          <button type="button" className={styles.manage} data-act="manage" aria-expanded={manageOpen} aria-controls="bench-manage" onClick={() => setManageOpen((o) => !o)}>{t('bench.connect.manage')}</button>
-          <div className={styles.actions} id="bench-manage" data-closed={manageOpen ? undefined : ''}>
-            <button type="button" data-keep={instruments.length === 0 ? '' : undefined} className={noSerial ? styles.btn : styles.btnPrimary} disabled={!ready || support === null || noSerial} onClick={addInstrument} title={t('bench.connect.addHelp')}>
-              {t('bench.connect.add')}
-            </button>
-            <button type="button" className={styles.btn} disabled={!ready || support === null || noSerial} onClick={() => client !== null && run(() => client.connect())}>
-              {t('bench.connect.all')}
-            </button>
-            <Confirm
-              label={t('bench.connect.disconnectAll')}
-              className={styles.btn}
-              disabled={!ready || !anyLinked}
-              act="disconnect-all"
-              guard={guard}
-              question={(time) => t('bench.guard.ends', { time })}
-              yes={t('bench.guard.yes')}
-              no={t('bench.guard.no')}
-              onYes={() => client !== null && run(() => client.disconnect())}
-            />
-            <Confirm
-              label={t(snap !== null && snap.simulated ? 'bench.connect.simOff' : 'bench.connect.sim')}
-              className={noSerial && !(snap !== null && snap.simulated) ? styles.btnPrimary : styles.btn}
-              disabled={!ready}
-              testId="bench-sim"
-              act="sim"
-              guard={snap !== null && snap.simulated ? guard : never}
-              question={(time) => t('bench.guard.ends', { time })}
-              yes={t('bench.guard.yes')}
-              no={t('bench.guard.no')}
-              onYes={() => client !== null && snap !== null && run(() => client.simulate(!snap.simulated))}
-            />
-            <span className={styles.actionsEnd}>
-              <ViewSwitch view={settings.view} onChange={(v) => update((s) => setPageView(s, v))} t={t} />
-              {!deck && <LookSwitch settings={settings} update={update} t={t} />}
-              {!deck && (
-                <button type="button" className={styles.btn} data-act="all-faces" disabled={instruments.length === 0} onClick={() => update((s) => setBacks(s, instruments.map((i) => i.key), !allBack))}>
-                  {t(allBack ? 'bench.view.allFront' : 'bench.view.allDetails')}
-                </button>
-              )}
-              <button type="button" className={styles.btn} data-act="diagnostics" disabled={client === null} title={t('bench.diag.openHelp')} data-unseen={unseen > 0 ? unseen : undefined}
-                aria-label={unseen === 0 ? undefined : unseen === 1 ? t('bench.diag.openNewOne') : t('bench.diag.openNewMany', { n: unseen })} onClick={() => setDiagOpen({ key: null })}>
-                {t('bench.diag.open')}
-                {unseen > 0 && <span className={diagStyles.barCount} aria-hidden="true"><span className={styles.troubleMark} /> {unseen}</span>}
-              </button>
-              <button type="button" className={styles.btn} data-act="debug" disabled={client === null} title={t('bench.debug.openHelp')} onClick={() => setDebugOpen(true)}>
-                {t('bench.debug.open')}
-              </button>
-              <button type="button" className={styles.btn} data-act="settings" aria-expanded={settingsOpen} aria-controls="bench-settings" onClick={() => setSettingsOpen((o) => !o)}>
-                {t('bench.view.settings')}
-              </button>
-            </span>
+        {client !== null && ready ? (
+          <SessionBar logging={logging} hasRun={snap !== null && snap.files.some((f) => f.current && f.kind === 'data')} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} settings={settings} instruments={instruments} stopAt={snap !== null ? snap.stopAt : null} unseen={unseen} onWarnings={toWarnings} />
+        ) : (
+          <div className={frame.run} aria-hidden="true">
+            <p className={frame.runState} data-state="off"><span className={frame.runMark} />{t('bench.log.off')}</p>
           </div>
-        </div>
-        {settingsOpen && <SettingsPanel settings={settings} update={update} models={instruments.map((i) => i.model)} connected={instruments.filter((i) => STARTABLE.has(i.status)).map((i) => i.key)} onClose={() => setSettingsOpen(false)} />}
-        {snap !== null && snap.simulated && <p className={styles.simNote} data-closed={manageOpen ? undefined : ''}><span className={styles.simBadge}>{t('bench.sim.badge')}</span> {t('bench.connect.simNote')}</p>}
-        {loadConnected && (
-          <p className={tools.loaded} data-testid="bench-col-done">
-            {t('bench.col.done')}{' '}
-            <button type="button" className={styles.btnSmall} data-act="col-change" onClick={openLoadSetting}>{t('bench.col.change')}</button>
-          </p>
         )}
-        {ready && instruments.length === 0 && !deck && <p className={styles.hint}>{t('bench.connect.empty')}</p>}
-        {ports.length > 0 && (
-          <ul className={styles.ports} aria-label={t('bench.connect.ports')}>
-            {ports.map((p) => (
-              <li key={p.id} data-status={p.status} data-port={p.id}>
-                <b>{p.label}</b>: {t(`bench.port.${p.status}`)}
-                {p.message !== '' && p.status !== 'streaming' && <span className={styles.dim}> ({p.message})</span>}
-                {p.status === 'streaming' && client !== null && p.usb !== HMC8012_USB && <span className={styles.dim} data-said="not-meter"> {t('bench.stream.notMeter')}</span>}
-                {p.status === 'streaming' && client !== null && p.usb === HMC8012_USB && realRefusal('stream-stop', p.simulated) !== null && (
-                  <>
-                    {' '}
-                    <button type="button" className={styles.btnSmall} data-act="stream-stop" disabled>{t('bench.stream.stop')}</button>
-                    <span className={styles.dim} data-said="untried"> {t('bench.untried')}</span>
-                  </>
-                )}
-                {p.status === 'streaming' && client !== null && p.usb === HMC8012_USB && realRefusal('stream-stop', p.simulated) === null && (
-                  <>
-                    {' '}
-                    <Confirm
-                      label={t('bench.stream.stop')}
-                      className={styles.btnSmall}
-                      act="stream-stop"
-                      guard={always}
-                      question={() => t('bench.stream.ask', { port: p.label })}
-                      yes={t('bench.stream.yes')}
-                      no={t('bench.stream.no')}
-                      onYes={() => run(() => client.streamStop(p.id).catch((e: unknown) => { throw new Error(whyText(errorText(e), t)); }))}
-                    />
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
 
-      {client !== null && ready && (
-        <SessionBar logging={logging} hasRun={snap !== null && snap.files.some((f) => f.current && f.kind === 'data')} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} settings={settings} instruments={instruments} stopAt={snap !== null ? snap.stopAt : null} />
-      )}
-
-      {client !== null && ready && deck && (
-        <BenchDeck
-          instruments={instruments}
-          busy={snap !== null ? snap.busy : NO_BUSY}
-          guard={guard}
-          bus={bus}
-          client={client}
-          run={run}
-          settings={settings}
-          update={update}
-          onAdd={support !== null && !noSerial ? addInstrument : null}
-          onSim={snap !== null && !snap.simulated ? () => run(() => client.simulate(true)) : null}
-        />
-      )}
-
-      {client !== null && !deck && instruments.length > 0 && (
-        <div className={styles.panels}>
-          {instruments.map((inst) => <InstrumentPanel key={inst.key} inst={inst} busy={snap !== null ? snap.busy : []} guard={guard} bus={bus} client={client} run={run} settings={settings} update={update} />)}
+        <div className={frame.notices}>
+          {support !== null && support.message !== null && <p className={frame.notice} data-tone="bad" role="alert">{t('bench.support.none', { why: support.message })}</p>}
+          {support !== null && support.message === null && !support.serial && <p className={frame.notice}>{t('bench.support.noSerial')}</p>}
+          {otherTab && <p className={frame.notice} role="status">{t('bench.boot.otherTab')}</p>}
+          {bootError !== null && <p className={frame.notice} data-tone="bad" role="alert">{t('bench.boot.failed', { why: bootError })}</p>}
+          {fatal !== null && <p className={frame.notice} data-tone="bad" role="alert">{t('bench.fatal', { why: fatal })}</p>}
+          {snap !== null && snap.boot === 'ended' && <p className={frame.notice}>{t('bench.boot.ended')}</p>}
+          {actionError !== null && (
+            <p className={frame.notice} data-tone="bad" role="alert" data-testid="bench-action-error">
+              <span>{t('bench.actionError', { why: whyText(actionError, t) })}</span>
+              <button type="button" className={styles.linkBtn} onClick={() => setActionError(null)}>{t('bench.dismiss')}</button>
+            </p>
+          )}
+          {snap !== null && snap.problems.length > 0 && (
+            <div className={frame.notice} data-tone="bad">
+              <strong>{t('bench.problems')}</strong>
+              <ul>{snap.problems.slice(-5).map((p, i) => <li key={i}>{p}</li>)}</ul>
+            </div>
+          )}
         </div>
-      )}
 
-      {client !== null && ready && <ClocksSection instruments={instruments} busy={snap !== null ? snap.busy : NO_BUSY} client={client} />}
-      {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} folder={snap !== null ? snap.folder : null} busy={snap !== null ? snap.busy : NO_BUSY} />}
-      {client !== null && ready && logging && since > 0 && <LogStrip since={since} guard={guard} bus={bus} client={client} run={run} />}
-      {client !== null && diagOpen !== null && <DiagnosticsDialog client={client} instruments={instruments} start={diagOpen.key} onClose={closeDiag} onDebug={opener.debug} />}
-      {client !== null && debugOpen && <DebugDialog client={client} settings={settings} view={{ view: settings.view, diagnosticsOpen: diagOpen !== null, simulated: snap !== null && snap.simulated, boot: snap !== null ? snap.boot : null }} onClose={closeDebug} />}
-    </main>
+        <main className={frame.views} id="main-content">
+          <section {...view('instruments')}>
+            <InstrumentsView client={client} snap={snap} ready={ready} serial={support !== null ? support.serial : null} instruments={instruments} anyLinked={anyLinked} settings={settings} update={update} guard={guard} bus={bus} run={run} onAdd={addInstrument} loadConnected={loadConnected} onLoadSetting={openLoadSetting} />
+          </section>
+          <section {...view('files')}>
+            {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} folder={snap !== null ? snap.folder : null} busy={snap !== null ? snap.busy : NO_BUSY} instruments={instruments} onMeterFiles={toMeterFiles} />}
+          </section>
+          <section {...view('clocks')}>
+            {client !== null && ready && <ClocksSection instruments={instruments} busy={snap !== null ? snap.busy : NO_BUSY} client={client} />}
+          </section>
+          <section {...view('diagnostics')}>
+            {client !== null && tab === 'diagnostics' && <DiagnosticsDialog key={diagKey.n} client={client} instruments={instruments} start={diagKey.key} onDebug={opener.debug} />}
+          </section>
+          <section {...view('settings')}>
+            {tab === 'settings' && <SettingsPanel settings={settings} update={update} models={instruments.map((i) => i.model)} connected={instruments.filter((i) => STARTABLE.has(i.status)).map((i) => i.key)} onDebug={client !== null ? opener.debug : null} />}
+          </section>
+          {pageBusy.length > 0 && <div className={frame.tray}>{pageBusy.map((b) => <Busy key={b.id} busy={b} />)}</div>}
+        </main>
+
+        {client !== null && ready && logging && since > 0 && <LogStrip since={since} guard={guard} bus={bus} client={client} run={run} />}
+        {client !== null && debugOpen && <DebugDialog client={client} settings={settings} view={{ view: settings.view, diagnosticsOpen: tab === 'diagnostics', simulated: snap !== null && snap.simulated, boot: snap !== null ? snap.boot : null }} onClose={closeDebug} />}
+      </div>
     </DiagOpenContext.Provider>
   );
 }

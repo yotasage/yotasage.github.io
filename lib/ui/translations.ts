@@ -193,6 +193,7 @@ import { en as benchWarnEn, nb as benchWarnNb } from './i18n/benchWarn';
 import { en as benchDiagEn, nb as benchDiagNb } from './i18n/benchDiag';
 import { en as benchB1bEn, nb as benchB1bNb } from './i18n/benchB1b';
 import { en as benchB2En, nb as benchB2Nb } from './i18n/benchB2';
+import { en as benchFrameEn, nb as benchFrameNb } from './i18n/benchFrame';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
 import { en as notepadEn, nb as notepadNb } from './i18n/notepad';
@@ -438,6 +439,7 @@ export const en = {
   ...benchDiagEn,
   ...benchB1bEn,
   ...benchB2En,
+  ...benchFrameEn,
   ...crcEn,
   ...chmodEn,
   ...colorEn,
@@ -638,6 +640,7 @@ export const nb: Record<TranslationKey, string> = {
   ...benchDiagNb,
   ...benchB1bNb,
   ...benchB2Nb,
+  ...benchFrameNb,
   ...crcNb,
   ...chmodNb,
   ...colorNb,

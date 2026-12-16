@@ -1,167 +1,100 @@
-/* Instrument control (/instruments/main): a page of instrument panels in the site's design system (--ds-* tokens,
-   light, dark and high contrast). Phone first: one column, panels side by side from 760 px, four from 1500 px.
-   Read from across a bench: the reading is the largest thing in a panel and sized by the panel's own width; states
-   are said in words with a mark of their own shape, never by colour alone. */
-
-.page {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  color: var(--ds-ink);
-  font-family: var(--ds-font-ui);
-}
-
-.main {
-  width: 100%;
-  max-width: 1380px;
-  margin: 0 auto;
-  padding: 16px 16px 64px;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  box-sizing: border-box;
-  min-width: 0;
-}
-
-.main p {
-  margin: 0;
-}
-
-.h2 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 650;
-}
-
-.h3 {
-  margin: 10px 0 0;
-  font-size: 0.95rem;
-  font-weight: 650;
-}
+/* Instrument control: the controls and small parts every view shares (buttons, fields, the in-place question, waits,
+   the warnings block, the files list, the settings), on the page's own tokens (`--bn-*`, styles/BenchFrame.module.css).
+   The frame is in BenchFrame.module.css, the cards and the inspector in BenchCard.module.css, the bench view in
+   BenchDeck.module.css. States are a word and a shape as well as a colour. */
 
 .mono {
-  font-family: var(--ds-font-mono);
+  font-family: var(--bn-mono);
   font-variant-numeric: tabular-nums;
 }
 
 .dim {
-  color: var(--ds-ink-2);
-  white-space: nowrap;
+  color: var(--bn-ink-3);
+}
+
+.h2 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.h3 {
+  margin: 0;
+  color: var(--bn-ink-3);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .hint {
-  color: var(--ds-ink-2);
-  font-size: 0.86rem;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
   line-height: 1.45;
 }
 
-.hint a,
-.note a {
-  color: var(--ds-ink);
+.hint a {
+  color: var(--bn-ink);
   font-weight: 600;
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration-color: var(--bn-line-strong);
+  text-underline-offset: 3px;
 }
 
-/* The honest note */
-.note {
-  padding: 10px 14px;
-  border: 1px solid var(--ds-border);
-  border-left: 4px solid var(--ds-accent);
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-accent-soft);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
-.note[data-hidden] {
-  padding: 6px 14px;
-}
-
-.noteSep {
-  color: var(--ds-ink-2);
-}
-
-.note p + p,
-.note div p {
-  margin-top: 6px;
-  max-width: 110ch;
+.hint a:hover {
+  text-decoration-color: currentColor;
 }
 
 .linkBtn {
   padding: 0;
   border: 0;
   background: none;
-  color: inherit;
+  color: var(--bn-ink);
   font: inherit;
   font-weight: 600;
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration-color: var(--bn-line-strong);
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 
-.linkBtn:focus-visible,
-.btn:focus-visible,
-.btnPrimary:focus-visible,
-.btnDanger:focus-visible,
-.btnStop:focus-visible,
-.btnQuiet:focus-visible,
-.input:focus-visible {
-  outline: 2px solid var(--ds-accent);
-  outline-offset: 2px;
+.linkBtn:hover {
+  text-decoration-color: currentColor;
 }
 
-.alert,
-.warn {
-  padding: 9px 12px;
-  border-radius: var(--ds-radius-ctrl);
-  font-size: 0.9rem;
+.alert {
+  padding: 8px 12px;
+  border: var(--bn-bw) solid var(--bn-bad-line);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-bad-soft);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
-.alert {
-  border: 1px solid var(--ds-bad);
-  background: var(--ds-bad-soft);
-}
-
-.warn {
-  border: 1px solid var(--ds-warn);
-  background: var(--ds-warn-soft);
-}
-
-/* Advice that stays on screen: calm, with the accent's bar and no box. */
 .tip {
-  padding-left: 10px;
-  border-left: 3px solid var(--ds-accent);
-  color: var(--ds-ink-2);
-  font-size: 0.86rem;
-  line-height: 1.45;
+  color: var(--bn-ink-2);
+  line-height: 1.5;
 }
 
-.alert ul {
-  margin: 4px 0 0;
-  padding-left: 18px;
-}
-
-/* Waits */
+/* ---- waits ---------------------------------------------------------------------------------------------------------- */
 .busy {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  color: var(--ds-ink-2);
-  font-size: 0.88rem;
+  gap: 4px 8px;
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .spinner {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   flex: 0 0 auto;
-  border: 2px solid var(--ds-border-strong);
-  border-top-color: var(--ds-accent);
+  border: 2px solid var(--bn-line-strong);
+  border-top-color: var(--bn-ink);
   border-radius: 50%;
+  box-sizing: border-box;
   animation: benchSpin 0.9s linear infinite;
 }
 
@@ -171,19 +104,13 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation: none;
-  }
-}
-
 .progress {
   width: 120px;
-  height: 6px;
-  accent-color: var(--ds-accent);
+  height: 4px;
+  accent-color: var(--bn-ink);
 }
 
-/* Buttons and fields */
+/* ---- buttons and fields --------------------------------------------------------------------------------------------- */
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -191,12 +118,188 @@
   gap: 8px;
 }
 
-/* What ends a link stands at the row's end, apart from what starts and stops a log. */
 .actionsEnd {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px;
   margin-left: auto;
+}
+
+.btn,
+.btnPrimary,
+.btnGo,
+.btnDanger,
+.btnStop,
+.btnQuiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 12px;
+  border: var(--bn-bw) solid var(--bn-line-strong);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-surface);
+  color: var(--bn-ink);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: background-color 120ms var(--bn-ease), border-color 120ms var(--bn-ease), color 120ms var(--bn-ease), opacity 120ms var(--bn-ease);
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--bn-ink-3);
+  background: var(--bn-well);
+}
+
+.btn:active:not(:disabled),
+.btnQuiet:active:not(:disabled) {
+  background: var(--bn-well-2);
+}
+
+.btnPrimary {
+  border-color: var(--bn-ink);
+  background: var(--bn-ink);
+  color: var(--bn-on-ink);
+}
+
+.btnPrimary:hover:not(:disabled) {
+  opacity: 0.86;
+}
+
+/* Start: the one green button. */
+.btnGo {
+  border-color: var(--bn-go-solid);
+  background: var(--bn-go-solid);
+  color: var(--bn-on-go);
+}
+
+.btnGo:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+/* Stop all: plain and heavy, with a square. */
+.btnStop {
+  border: 2px solid var(--bn-ink);
+  font-weight: 700;
+}
+
+.btnStop:hover:not(:disabled) {
+  background: var(--bn-ink);
+  color: var(--bn-on-ink);
+}
+
+.stopMark {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 1.5px;
+  background: currentColor;
+}
+
+.btnQuiet {
+  border-color: transparent;
+  background: none;
+  color: var(--bn-ink-2);
+}
+
+.btnQuiet:hover:not(:disabled) {
+  background: var(--bn-well-2);
+  color: var(--bn-ink);
+}
+
+.btnDanger {
+  border-color: var(--bn-bad);
+  color: var(--bn-bad);
+}
+
+.btnDanger:hover:not(:disabled) {
+  background: var(--bn-bad-soft);
+}
+
+.btn:disabled,
+.btnPrimary:disabled,
+.btnGo:disabled,
+.btnDanger:disabled,
+.btnStop:disabled,
+.btnQuiet:disabled,
+.btnSmall:disabled,
+.flip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.flip,
+.btnSmall,
+.trouble {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  min-height: 26px;
+  padding: 0 9px;
+  border: var(--bn-bw) solid var(--bn-line-strong);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-surface);
+  color: var(--bn-ink);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: background-color 120ms var(--bn-ease), border-color 120ms var(--bn-ease);
+}
+
+.flip:hover,
+.btnSmall:hover:not(:disabled),
+.trouble:hover {
+  border-color: var(--bn-ink-3);
+  background: var(--bn-well);
+}
+
+.input,
+.select,
+.minutes {
+  min-height: 32px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: var(--bn-bw) solid var(--bn-line-strong);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-surface);
+  color: var(--bn-ink);
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+}
+
+.select {
+  min-height: 28px;
+  padding: 0 6px;
+}
+
+.minutes {
+  width: 6.5em;
+  min-height: 28px;
+}
+
+.input::placeholder {
+  color: var(--bn-ink-3);
+}
+
+.input:hover,
+.select:hover,
+.minutes:hover {
+  border-color: var(--bn-ink-3);
 }
 
 /* A question asked in a button's place (Confirm.tsx, the files' Delete). */
@@ -204,142 +307,72 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 4px 4px 4px 10px;
-  border: 1px solid var(--ds-warn);
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-warn-soft);
-  font-size: 0.9rem;
-  font-weight: 600;
+  gap: 6px 8px;
+  min-width: 0;
+  padding: 5px 5px 5px 10px;
+  border: var(--bn-bw) solid var(--bn-warn-line);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-warn-soft);
+  color: var(--bn-ink);
+  font-weight: 550;
+  line-height: 1.35;
+  white-space: normal;
+  animation: benchAsk 160ms var(--bn-ease);
 }
 
-.btn,
-.btnPrimary,
-.btnDanger,
-.btnStop,
-.btnQuiet {
-  min-height: 36px;
-  padding: 6px 13px;
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-surface);
-  color: var(--ds-ink);
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
+.ask > span:first-child {
+  flex: 1 1 14em;
+  min-width: 0;
 }
 
-.btnPrimary {
-  border-color: var(--ds-accent);
-  background: var(--ds-accent);
-  color: var(--ds-accent-ink);
+.ask button {
+  min-height: 28px;
 }
 
-/* Stop all: plain and heavy, with a square, at the far end of its row. */
-.btnStop {
+@keyframes benchAsk {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- small marks ------------------------------------------------------------------------------------------------------- */
+.simBadge {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  border: 2px solid var(--ds-ink);
+  height: 18px;
+  padding: 0 6px;
+  border: var(--bn-bw) dashed var(--bn-ink-3);
+  border-radius: 999px;
+  background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--bn-ink-3) 16%, transparent) 4px 5px);
+  color: var(--bn-ink-2);
+  font-size: 0.625rem;
   font-weight: 700;
-}
-
-.stopMark {
-  width: 10px;
-  height: 10px;
-  flex: 0 0 auto;
-  background: currentColor;
-}
-
-.btnQuiet {
-  border-color: transparent;
-  background: none;
-  color: var(--ds-ink-2);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.btnQuiet:hover:not(:disabled) {
-  color: var(--ds-ink);
-}
-
-.btnDanger {
-  border-color: var(--ds-bad);
-  color: var(--ds-bad);
-}
-
-.btn:hover:not(:disabled),
-.btnStop:hover:not(:disabled) {
-  background: var(--ds-well);
-}
-
-.btn:disabled,
-.btnPrimary:disabled,
-.btnDanger:disabled,
-.btnStop:disabled,
-.btnQuiet:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.input {
-  min-height: 36px;
-  width: 100%;
-  min-width: 0;
-  padding: 6px 10px;
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-surface);
-  color: var(--ds-ink);
-  font: inherit;
-  font-size: 0.9rem;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
   box-sizing: border-box;
 }
 
-/* Connect, session, files: cards */
-.connect,
-.session,
-.files,
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-card);
-  background: var(--ds-surface);
-  box-shadow: var(--ds-shadow-card);
-  box-sizing: border-box;
-}
-
-.connectRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-
-/* A state in words with a mark: a filled circle (on), a hollow one (off), two bars (held up). */
+/* A state in words with a mark: a filled circle (on), a ring (off), two bars (held up). */
 .mark {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   flex: 0 0 auto;
   box-sizing: border-box;
-  border: 2px solid var(--ds-ink-3);
+  border: 2px solid var(--bn-ink-3);
   border-radius: 50%;
 }
 
 [data-state='on'] > .mark {
-  border-color: var(--ds-good);
-  background: var(--ds-good);
+  border-color: var(--bn-go-solid);
+  background: var(--bn-go-solid);
 }
 
 [data-state='hold'] > .mark {
-  width: 9px;
+  width: 8px;
   border-width: 0 3px;
-  border-color: var(--ds-warn);
+  border-color: var(--bn-warn-solid);
   border-radius: 0;
 }
 
@@ -347,399 +380,83 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
-  padding: 2px 10px;
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--ds-radius-pill);
-  color: var(--ds-ink-2);
-  font-size: 0.84rem;
-  font-weight: 700;
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+  font-weight: 650;
   white-space: nowrap;
 }
 
-.pill[data-state='on'] {
-  border-color: var(--ds-good);
-  background: var(--ds-good-soft);
-  color: var(--ds-ink);
-}
-
+.pill[data-state='on'],
 .pill[data-state='hold'] {
-  border-color: var(--ds-warn);
-  background: var(--ds-warn-soft);
-  color: var(--ds-ink);
+  color: var(--bn-ink);
 }
 
-.simBadge {
+.troubleMark {
   display: inline-block;
-  padding: 1px 8px;
-  border: 1px solid var(--ds-warn);
-  border-radius: var(--ds-radius-pill);
-  background: var(--ds-warn-soft);
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.simNote {
-  font-size: 0.88rem;
-  color: var(--ds-ink-2);
-}
-
-.ports {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 0.88rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-/* Panels */
-.panels {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-}
-
-@media (min-width: 760px) {
-  .panels {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1500px) {
-  .main {
-    max-width: 1800px;
-  }
-
-  .panels {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-/* Sizes inside a panel follow the panel's own width (cqw), and a number that changes lays out its panel only. */
-.panel {
-  container-type: inline-size;
-}
-
-.panel[data-logging] {
-  border-color: var(--ds-good);
-}
-
-.panel[data-status='lost'],
-.panel[data-status='notAnswering'],
-.panel[data-status='paused'] {
-  border-color: var(--ds-warn);
-}
-
-.panel[data-status='frozen'] {
-  border-color: var(--ds-bad);
-}
-
-.panelHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-}
-
-.panelTitle {
-  margin: 0;
-  font-size: 1.1rem;
-  font-weight: 700;
-}
-
-.ident {
-  color: var(--ds-ink-2);
-  font-size: 0.84rem;
-  overflow-wrap: anywhere;
-}
-
-.status {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
-.statusMessage {
-  color: var(--ds-ink-2);
-  font-weight: 400;
-  overflow-wrap: anywhere;
-}
-
-.dot {
-  width: 9px;
-  height: 9px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--ds-ink-3);
-}
-
-.panel[data-status='connected'] .dot {
-  background: var(--ds-good);
-}
-
-.panel[data-status='starting'] .dot,
-.panel[data-status='paused'] .dot,
-.panel[data-status='lost'] .dot,
-.panel[data-status='notAnswering'] .dot,
-.panel[data-status='stopping'] .dot {
-  background: var(--ds-warn);
-}
-
-.panel[data-status='frozen'] .dot {
-  background: var(--ds-bad);
-}
-
-/* Not read, lost, not answering, frozen: a band, and a triangle for the dot. */
-.panel[data-status='paused'] .status,
-.panel[data-status='lost'] .status,
-.panel[data-status='notAnswering'] .status,
-.panel[data-status='frozen'] .status {
-  padding: 6px 10px;
-  border-radius: var(--ds-radius-sm);
-  background: var(--ds-warn-soft);
-}
-
-.panel[data-status='frozen'] .status {
-  background: var(--ds-bad-soft);
-}
-
-.panel[data-status='paused'] .dot,
-.panel[data-status='lost'] .dot,
-.panel[data-status='notAnswering'] .dot,
-.panel[data-status='frozen'] .dot {
   width: 11px;
   height: 10px;
-  border-radius: 0;
+  flex: 0 0 auto;
+  background: var(--bn-warn-solid);
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
-.reading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 12px;
-  padding: 8px 12px;
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-well);
-}
-
-.readingMain {
-  display: flex;
-  align-items: baseline;
-  gap: 0.25em;
-  min-width: 0;
-  font-size: clamp(1.9rem, 9vw, 3.4rem);
-  font-size: clamp(1.9rem, 10.5cqw, 3.4rem);
-}
-
-.value {
-  font-family: var(--ds-font-mono);
+.trouble {
+  border-color: var(--bn-warn-line);
+  background: var(--bn-warn-soft);
+  font-family: var(--bn-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 1em;
-  font-weight: 650;
-  line-height: 1.1;
-  text-align: right;
-  white-space: nowrap;
 }
 
-.value2 {
-  font-family: var(--ds-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: clamp(1.05rem, 5vw, 1.5rem);
-  font-size: clamp(1.05rem, 5cqw, 1.5rem);
-  font-weight: 600;
-  min-height: 1.4em;
-}
-
-.unit {
-  font-family: var(--ds-font-mono);
-  font-size: 0.6em;
-  font-weight: 600;
-  color: var(--ds-ink-2);
-}
-
-/* The reading's age: one quiet line, loud once the reading is old or the instrument is not read. */
-.age {
-  color: var(--ds-ink-2);
-  font-size: 0.82rem;
-  white-space: nowrap;
-}
-
-.age b {
-  font-family: var(--ds-font-mono);
-  font-weight: 500;
-}
-
-.panel[data-stale] .age b {
-  color: var(--ds-ink);
+.heldTag {
+  align-self: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bn-warn-solid);
+  color: var(--bn-on-warn);
+  font-family: var(--bn-font);
+  font-size: 0.6875rem;
   font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
-
-.panel[data-stale] .value,
-.panel[data-stale] .value2,
-.panel[data-stale] .unit {
-  color: var(--ds-ink-3);
-}
-
-
-.channels {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.channel {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 10px 12px;
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-well);
-}
-
-.channel .value {
-  font-size: clamp(1.3rem, 6vw, 2.3rem);
-  font-size: clamp(1.3rem, 7cqw, 2.3rem);
-  text-align: left;
-}
-
-.channel:not([data-on]) .value {
-  color: var(--ds-ink-3);
-}
-
-.channelName {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 0.8rem;
-  font-weight: 650;
-  color: var(--ds-ink-2);
-}
-
-.mode {
-  padding: 0 6px;
-  border-radius: var(--ds-radius-sm);
-  background: var(--ds-good-soft);
-  color: var(--ds-ink);
-}
-
 
 .trip {
-  color: var(--ds-bad);
-  font-size: 0.82rem;
+  color: var(--bn-bad);
   font-weight: 650;
 }
 
-/* Settings and the link's health: label and value side by side, as many to a line as fit. */
-.strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 16px;
-  margin: 0;
-}
-
-.strip > div {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-}
-
-.strip dt {
-  font-size: 0.78rem;
-  color: var(--ds-ink-2);
-}
-
-.strip dd {
-  margin: 0;
-  font-family: var(--ds-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.86rem;
-  overflow-wrap: anywhere;
-}
-
-
-
-
-
-
-
 .errors {
-  padding: 8px 10px;
-  border: 1px solid var(--ds-warn);
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-warn-soft);
-  font-size: 0.84rem;
+  padding: 6px 10px;
+  border: var(--bn-bw) solid var(--bn-bad-line);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-bad-soft);
+  font-size: 0.75rem;
 }
 
 .errors ul {
-  margin: 4px 0 0;
-  padding-left: 18px;
-  font-family: var(--ds-font-mono);
+  margin: 2px 0 0;
+  padding-left: 16px;
+  font-family: var(--bn-mono);
   overflow-wrap: anywhere;
 }
 
-/* Session */
-.session[data-logging] {
-  border-color: var(--ds-good);
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.sessionRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 18px;
+/* A label that goes when its button has no room for it (the button keeps its icon, its tooltip and its name). */
+.lbl {
+  white-space: nowrap;
 }
 
-.runState {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 1.15rem;
-  font-weight: 700;
-}
-
-.runState > .mark {
-  width: 13px;
-  height: 13px;
-}
-
-.elapsed {
-  font-family: var(--ds-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 1.5rem;
-  line-height: 1;
-}
-
-.sessionFacts {
-  font-size: 0.9rem;
-  color: var(--ds-ink-2);
-}
-
-.sessionFacts b {
-  color: var(--ds-ink);
-}
-
-/* Start all, then a clear gap, then Stop all at the row's very end. */
-.sessionButtons {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px 28px;
-  margin-left: auto;
-}
-
+/* ---- the note's form (the run bar) ----------------------------------------------------------------------------------- */
 .noteForm {
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px;
 }
@@ -748,25 +465,11 @@
   display: flex;
   flex: 1 1 180px;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  color: var(--ds-ink-2);
-}
-
-/* The two lines of advice: side by side where there is room. */
-.sessionHints {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px 24px;
-}
-
-@media (min-width: 900px) {
-  .sessionHints {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
+  color: var(--bn-ink-2);
 }
 
 .noteHead {
@@ -776,10 +479,244 @@
 }
 
 .noteDone {
-  color: var(--ds-ink);
+  color: var(--bn-go);
 }
 
-/* Files */
+/* ---- an instrument's warnings (the inspector) -------------------------------------------------------------------------- */
+.warn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-well);
+}
+
+.warn[data-unseen]:not([data-unseen='0']) {
+  border-color: var(--bn-warn-line);
+  background: var(--bn-warn-soft);
+}
+
+.warnHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.warnTitle {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.warnNew {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+}
+
+.warnNew[data-new] {
+  color: var(--bn-ink);
+  font-weight: 650;
+}
+
+.warnHead .btnSmall {
+  margin-left: auto;
+}
+
+.warnKinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+}
+
+.warnKinds b {
+  font-family: var(--bn-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.warnFoot {
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* ---- pins and items ------------------------------------------------------------------------------------------------------ */
+.pins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pins li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 22px;
+  padding: 0 0 0 7px;
+  border-radius: 4px;
+  background: var(--bn-well-2);
+  color: var(--bn-ink-2);
+  font-size: 0.6875rem;
+  box-sizing: border-box;
+}
+
+.pins b {
+  min-width: 2ch;
+  color: var(--bn-ink);
+  font-family: var(--bn-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unpin,
+.pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--bn-ink-3);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.unpin:hover,
+.pin:hover {
+  background: var(--bn-line);
+  color: var(--bn-ink);
+}
+
+.items .pin:not([aria-pressed='true']) {
+  opacity: 0.5;
+}
+
+.items > div:hover .pin,
+.items .pin:focus-visible {
+  opacity: 1;
+}
+
+.pin svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+.pin[aria-pressed='true'] {
+  color: var(--bn-ink);
+}
+
+.pin[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+
+.items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+
+.items > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 26px;
+  border-bottom: var(--bn-bw) solid var(--bn-line);
+}
+
+.items > div:last-child {
+  border-bottom: 0;
+}
+
+.items dt {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+}
+
+.items > div[title] dt > span {
+  text-decoration: underline dotted var(--bn-line-strong);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+.items dd {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--bn-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.backNote {
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 0.8125rem;
+}
+
+.own label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.own b {
+  font-weight: 600;
+}
+
+/* ---- the files list -------------------------------------------------------------------------------------------------------- */
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.files:focus {
+  outline: none;
+}
+
 .fileList {
   display: flex;
   flex-direction: column;
@@ -791,32 +728,45 @@
 .file {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 12px;
+  gap: 1px 12px;
   align-items: center;
-  padding: 8px 0;
-  border-top: 1px solid var(--ds-border);
+  min-height: 44px;
+  padding: 6px 0;
+  border-top: var(--bn-bw) solid var(--bn-line);
+  box-sizing: border-box;
 }
 
 .fileName {
-  font-family: var(--ds-font-mono);
-  font-size: 0.86rem;
+  font-family: var(--bn-mono);
+  font-size: 0.8125rem;
+  font-weight: 550;
   overflow-wrap: anywhere;
 }
 
 .fileMeta {
   grid-column: 1;
-  color: var(--ds-ink-2);
-  font-size: 0.82rem;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
 .fileState {
+  color: var(--bn-ink-2);
   font-weight: 650;
+}
+
+.file[data-state='writing'] .fileState {
+  color: var(--bn-go);
 }
 
 .file[data-state='closing'] .fileState,
 .file[data-state='interrupted'] .fileState {
-  color: var(--ds-warn);
+  color: var(--bn-warn);
+}
+
+.fileNote {
+  color: var(--bn-ink-3);
 }
 
 .fileActions {
@@ -826,392 +776,81 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px 14px;
-  font-size: 0.86rem;
-}
-
-@media (max-width: 600px) {
-  .main {
-    padding: 12px 10px 48px;
-  }
-
-  .file {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .fileActions {
-    grid-column: 1;
-    grid-row: auto;
-    justify-content: flex-start;
-  }
-
-  .btn,
-  .btnPrimary,
-  .btnDanger,
-  .btnStop,
-  .btnQuiet,
-  .input {
-    min-height: 42px;
-  }
-
-  .note .linkBtn {
-    display: inline-block;
-    padding: 9px 0;
-    margin: -9px 0;
-  }
-
-  .connectRow .actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-  }
-
-  .connectRow .ask,
-  .connectRow [data-act='sim'] {
-    grid-column: 1 / -1;
-  }
-
-  .sessionButtons {
-    flex: 1 1 100%;
-    justify-content: space-between;
-  }
-
-  .pill {
-    margin-left: 0;
-  }
-}
-
-/* Step U2: a card's two faces, pins, the settings panel */
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.headEnd {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.flip,
-.btnSmall,
-.trouble {
-  min-height: 30px;
-  padding: 3px 11px;
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-surface);
-  color: var(--ds-ink);
-  font: inherit;
-  font-size: 0.84rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.flip[aria-expanded='true'] {
-  border-color: var(--ds-accent);
-  background: var(--ds-accent-soft);
-}
-
-.flip:hover,
-.btnSmall:hover,
-.trouble:hover {
-  background: var(--ds-well);
-}
-
-.flip:focus-visible,
-.btnSmall:focus-visible,
-.trouble:focus-visible,
-.pin:focus-visible,
-.unpin:focus-visible,
-.select:focus-visible,
-.minutes:focus-visible,
-.check input:focus-visible {
-  outline: 2px solid var(--ds-accent);
-  outline-offset: 2px;
-}
-
-/* Missed answers, faults, lost connections: a quiet count on the front that leads to the back. */
-.trouble {
-  display: none;
-  align-items: center;
-  gap: 5px;
-  border-color: var(--ds-warn);
-  background: var(--ds-warn-soft);
-  font-family: var(--ds-font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.panel[data-trouble][data-face='front'] .trouble {
-  display: inline-flex;
-}
-
-.troubleMark {
-  width: 11px;
-  height: 10px;
-  background: var(--ds-warn);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-}
-
-/* Both faces in one place: the back is no shorter than the front it covers, so the card does not shrink when it
-   turns; the hidden back takes no room and no work. */
-.faces {
-  display: grid;
-  min-width: 0;
-}
-
-.face {
-  grid-area: 1 / 1;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  animation: benchFace 140ms ease-out;
-}
-
-.panel[data-face='front'] .face[data-face='back'] {
-  display: none;
-}
-
-.panel[data-face='back'] .face[data-face='front'] {
-  visibility: hidden;
-  animation: none;
-}
-
-@keyframes benchFace {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .face {
-    animation: none;
-  }
-}
-
-.fileLine {
-  color: var(--ds-ink-2);
-  font-size: 0.82rem;
-  overflow-wrap: anywhere;
-}
-
-.fileLine .fileName,
-.fileLine [data-live] {
-  font-family: var(--ds-font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Pinned items: one quiet row under the settings. */
-.pins {
-  display: flex;
-  flex-wrap: wrap;
   gap: 4px 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
-.pins li {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  padding: 1px 2px 1px 8px;
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-sm);
-  font-size: 0.78rem;
-  color: var(--ds-ink-2);
+.fileActions button {
+  min-height: 28px;
+  padding: 0 10px;
 }
 
-.pins b {
-  min-width: 2ch;
-  font-family: var(--ds-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.86rem;
-  font-weight: 500;
-  color: var(--ds-ink);
-  overflow-wrap: anywhere;
-}
-
-.unpin,
-.pin {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--ds-radius-sm);
-  background: none;
-  color: var(--ds-ink-3);
-  font: inherit;
-  font-size: 1rem;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.unpin {
-  align-self: center;
-}
-
-.unpin:hover,
-.pin:hover {
-  background: var(--ds-well);
-  color: var(--ds-ink);
-}
-
-.pin svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.3;
-  stroke-linejoin: round;
-}
-
-.pin[aria-pressed='true'] {
-  color: var(--ds-accent);
-}
-
-.pin[aria-pressed='true'] svg {
-  fill: currentColor;
-}
-
-/* The back: every item on a line of its own (pin, label, value), in as many columns as fit. */
-.items {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 0 18px;
-  margin: 0;
-}
-
-.items > div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 26px;
-  border-bottom: 1px solid var(--ds-border);
-}
-
-.items > div[data-wide] {
-  grid-column: 1 / -1;
-}
-
-.items dt {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  font-size: 0.78rem;
-  color: var(--ds-ink-2);
-}
-
-.items > div[title] dt > span {
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-  cursor: help;
-}
-
-.items dd {
-  flex: 1 1 auto;
-  margin: 0;
-  min-width: 0;
-  font-family: var(--ds-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.86rem;
-  text-align: right;
-  overflow-wrap: anywhere;
-}
-
-.backNote {
-  color: var(--ds-ink-2);
-  font-size: 0.8rem;
-}
-
-.own {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  font-size: 0.84rem;
-}
-
-.own b {
-  font-weight: 600;
-}
-
-.select,
-.minutes {
-  min-height: 30px;
-  max-width: 100%;
-  padding: 3px 8px;
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-surface);
-  color: var(--ds-ink);
-  font: inherit;
-  font-size: 0.86rem;
-}
-
-.minutes {
-  width: 6.5em;
-}
-
+/* ---- the settings ---------------------------------------------------------------------------------------------------------- */
 .settings {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-well);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 12px;
+  align-items: start;
 }
 
 .settingsHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  display: none;
 }
 
-.settingsHead h3:focus {
-  outline: none;
+.setCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-card);
+  background: var(--bn-surface);
+  box-shadow: var(--bn-shadow-1);
+}
+
+.setCard[data-wide] {
+  grid-column: 1 / -1;
+}
+
+.setTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.setTitle svg {
+  color: var(--bn-ink-3);
 }
 
 .settingsRows {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 22px;
+  flex-direction: column;
 }
 
 .setRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  justify-content: space-between;
+  gap: 4px 12px;
   min-width: 0;
-  font-size: 0.86rem;
+  min-height: 40px;
+  padding: 4px 0;
+  border-top: var(--bn-bw) solid var(--bn-line);
+  box-sizing: border-box;
 }
 
 .setRow b {
   font-weight: 600;
 }
 
-/* The settings panel's "Instruments that differ": one line per setting an instrument has of its own. */
 .differ {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--ds-border);
+  gap: 8px;
 }
 
 .differHead {
@@ -1220,27 +859,30 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px 10px;
-  min-height: 30px;
+  min-height: 28px;
 }
 
 .differTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.9375rem;
   font-weight: 650;
 }
 
-.differTitle:focus {
+.differTitle:focus,
+.setTitle:focus {
   outline: none;
 }
 
 .differList {
   display: grid;
   grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
-  gap: 4px 14px;
+  gap: 0 14px;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.86rem;
 }
 
 .differList li {
@@ -1249,11 +891,8 @@
   grid-template-columns: subgrid;
   align-items: center;
   min-width: 0;
-}
-
-.differList li + li {
-  padding-top: 4px;
-  border-top: 1px solid var(--ds-border);
+  min-height: 40px;
+  border-top: var(--bn-bw) solid var(--bn-line);
 }
 
 .differWho,
@@ -1270,16 +909,6 @@
   justify-self: end;
 }
 
-@media (max-width: 559px) {
-  .differList {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .differWho {
-    grid-column: 1 / -1;
-  }
-}
-
 .check {
   display: inline-flex;
   align-items: center;
@@ -1287,248 +916,107 @@
 }
 
 .check input[type='checkbox'] {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--ds-accent);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--bn-ink);
+}
+
+/* ---- a phone's strip with the time and Stop all, above the views' bar ---------------------------------------------------- */
+.logStrip {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .ask {
+    animation: none;
+  }
 }
 
 @media (max-width: 759px) {
+  .btn,
+  .btnPrimary,
+  .btnGo,
+  .btnDanger,
+  .btnStop,
+  .btnQuiet,
+  .input,
   .flip,
   .btnSmall,
   .trouble,
   .select,
   .minutes {
-    min-height: 42px;
+    min-height: 44px;
+  }
+
+  .ask button,
+  .fileActions button {
+    min-height: 44px;
   }
 
   .pin,
   .unpin {
-    width: 34px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
   }
 
-}
+  .pins li {
+    height: 44px;
+  }
 
-/* Step U5: a phone gets to the first reading sooner. The Instruments bar's buttons open on "Manage", the session
-   bar's two lines of advice on "About long runs", and a thin strip at the window's bottom holds the time and
-   Stop all while a log runs. Wider windows show everything as before. */
-.manage,
-.tipsToggle,
-.logStrip {
-  display: none;
-}
-
-.sessionMore {
-  display: contents;
-}
-
-.fileNote {
-  color: var(--ds-ink-2);
-}
-
-.files:focus {
-  outline: none;
-}
-
-.files:focus-visible {
-  outline: 2px solid var(--ds-accent);
-  outline-offset: 3px;
-}
-
-@media (max-width: 759px) {
-  .manage,
-  .tipsToggle {
-    display: inline-flex;
-    align-items: center;
-    align-self: flex-start;
-    gap: 6px;
+  .check {
     min-height: 44px;
-    padding: 4px 14px;
-    border: 1px solid var(--ds-border-strong);
-    border-radius: var(--ds-radius-ctrl);
-    background: var(--ds-surface);
-    color: var(--ds-ink);
-    font: inherit;
-    font-size: 0.88rem;
-    font-weight: 600;
-    cursor: pointer;
   }
 
-  .manage {
-    margin-left: auto;
+  .check input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
   }
 
-  .manage::after,
-  .tipsToggle::after {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border: solid currentColor;
-    border-width: 0 1.6px 1.6px 0;
-    transform: translateY(-2px) rotate(45deg);
+  .file {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .manage[aria-expanded='true']::after,
-  .tipsToggle[aria-expanded='true']::after {
-    transform: translateY(1px) rotate(-135deg);
+  .fileActions {
+    grid-column: 1;
+    grid-row: auto;
+    justify-content: flex-start;
   }
 
-  .manage:focus-visible,
-  .tipsToggle:focus-visible {
-    outline: 2px solid var(--ds-accent);
-    outline-offset: 2px;
+  .differList {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .connectRow .actions[data-closed] > :not([data-keep]),
-  .simNote[data-closed],
-  .sessionMore[data-closed] {
-    display: none;
+  .differWho {
+    grid-column: 1 / -1;
   }
 
-  /* The session's size is with the note and the advice on a phone: the files list has each file's. */
-  .session:has(.sessionMore[data-closed]) .sessionFacts {
-    display: none;
-  }
-
-  .sessionMore {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .connectRow .actions[data-closed]:not(:has([data-keep])) {
-    display: none;
+  .noteForm {
+    flex-wrap: wrap;
   }
 
   .logStrip {
-    position: sticky;
-    bottom: 0;
-    z-index: 20;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(56px + env(safe-area-inset-bottom));
+    z-index: 35;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 6px 12px;
-    margin: 0 -10px;
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--ds-good);
-    background: var(--ds-surface-solid);
-    box-shadow: 0 -6px 16px color-mix(in srgb, #000 14%, transparent);
+    padding: 8px 12px;
+    border-top: 2px solid var(--bn-go-solid);
+    background: var(--bn-surface);
+    box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.14);
   }
 
   .logStripState {
     display: inline-flex;
-    align-items: baseline;
-    gap: 8px;
+    align-items: center;
+    gap: 10px;
     font-weight: 650;
-  }
-
-  .logStripState .mark {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--ds-good);
-  }
-
-  .logStrip .btnStop {
-    min-height: 44px;
-  }
-}
-
-/* Step X4: HOLD at a meter's panel, a mode told from the readback, and the warnings that can be acknowledged. */
-.panel[data-held] .status {
-  padding: 6px 10px;
-  border-radius: var(--ds-radius-sm);
-  background: var(--ds-warn-soft);
-}
-
-.panel[data-held] .dot {
-  border-radius: 1px;
-  background: var(--ds-warn);
-}
-
-.heldTag {
-  align-self: center;
-  padding: 1px 7px;
-  border-radius: var(--ds-radius-sm);
-  background: var(--ds-warn);
-  color: #1a1205;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.warn {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-ctrl);
-  background: var(--ds-well);
-}
-
-.warn[data-unseen]:not([data-unseen='0']) {
-  border-color: var(--ds-warn);
-  background: var(--ds-warn-soft);
-}
-
-.warnHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-}
-
-.warnTitle {
-  margin: 0;
-  font-size: 0.86rem;
-  font-weight: 700;
-}
-
-.warnNew {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 6px;
-  margin: 0;
-  font-size: 0.84rem;
-}
-
-.warnNew[data-new] {
-  font-weight: 650;
-}
-
-.warnHead .btnSmall {
-  margin-left: auto;
-}
-
-.warnKinds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.82rem;
-}
-
-.warnKinds b {
-  font-family: var(--ds-font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Step X5: the way to the diagnostics view from an instrument's warnings. */
-.warnFoot {
-  display: flex;
-  justify-content: flex-end;
-}
-
-@media (max-width: 759px) {
-  .warnHead .btnSmall,
-  .warnFoot .btnSmall {
-    min-height: 44px;
   }
 }

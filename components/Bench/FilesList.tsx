@@ -1,12 +1,15 @@
 import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { BenchClient } from '../../lib/bench/worker/client';
-import type { BusyView, FileView, FolderView } from '../../lib/bench/worker/protocol';
+import type { BusyView, FileView, FolderView, InstrumentView } from '../../lib/bench/worker/protocol';
 import { offerDownload } from '../../lib/serial/logger/download';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
+import frame from '../../styles/BenchFrame.module.css';
 import tools from '../../styles/BenchTools.module.css';
+import views from '../../styles/BenchViews.module.css';
 import CombineFiles from './CombineFiles';
 import FolderBar from './FolderBar';
+import Icon from './frame/icons';
 import { fmtBytes, fmtCount, type LiveBus, LiveWriter } from './live';
 
 interface Props {
@@ -19,6 +22,9 @@ interface Props {
   /** K4 (D68): the folder of the live copy (null: none) and the waits, for the copy's own. */
   folder: FolderView | null;
   busy: readonly BusyView[];
+  /** The page's instruments: each HMC8012 gets a way from here to its own files (in its inspector). */
+  instruments: readonly InstrumentView[];
+  onMeterFiles: (key: string) => void;
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -29,9 +35,12 @@ const fileKey = (f: FileView): string => `${f.session}/${f.id}`;
  * `interrupted` for what a dead session left); until then "finishing the file…". Delete asks first, in the row.
  * K4: the copy to a folder heads the section (FolderBar); each file says where it is in the folder, and a finished
  * one not there yet can be saved to it while the folder is being copied to. M6a: a combined file says so in its line, and
- * "Combine files" (CombineFiles), a section of its own, follows; the files it is reading cannot be deleted meanwhile.
+ * "Combine files" (CombineFiles) is a panel of its own beside it; the files it is reading cannot be deleted meanwhile.
+ * The Files view: the log files at the left (the folder's line at their head, this session's and the recovered
+ * ones as two groups of one list that scrolls inside the panel), Combine files and the way to a meter's own files
+ * at the right.
  */
-function FilesList({ files, logging, bus, client, run, folder, busy }: Props) {
+function FilesList({ files, logging, bus, client, run, folder, busy, instruments, onMeterFiles }: Props) {
   const { t } = useI18n();
   const root = useRef<HTMLElement | null>(null);
   const writer = useRef<LiveWriter | null>(null);
@@ -126,26 +135,57 @@ function FilesList({ files, logging, bus, client, run, folder, busy }: Props) {
 
   const current = files.filter((f) => f.current);
   const found = files.filter((f) => !f.current);
+  const meters = instruments.filter((i) => i.driver === 'hmc8012');
   return (
     <>
-    <section className={styles.files} id="bench-files" tabIndex={-1} ref={root} aria-label={t('bench.files.title')} data-testid="bench-files">
-      <h2 className={styles.h2}>{t('bench.files.title')}</h2>
-      <FolderBar folder={folder} busy={busy} files={files} client={client} run={run} />
-      <p className={styles.hint}>
-        {t('bench.files.hint')} <a href="/inl-dnl/main" target="_blank" rel="noopener">{t('bench.files.inl')}</a> {t('bench.files.hintAnd')}{' '}
-        <a href="/plotter/main" target="_blank" rel="noopener">{t('bench.files.plotter')}</a>.
-      </p>
-      {files.length === 0 && <p className={styles.hint}>{t('bench.files.empty')}</p>}
-      {current.length > 0 && <ul className={styles.fileList}>{current.map(row)}</ul>}
-      {found.length > 0 && (
-        <>
-          <h3 className={styles.h3}>{t('bench.files.recoveredTitle')}</h3>
-          <p className={styles.hint}>{t('bench.files.recoveredHelp')}</p>
-          <ul className={styles.fileList}>{found.map(row)}</ul>
-        </>
-      )}
-    </section>
-    <CombineFiles files={files} busy={busy} client={client} onLock={setLocked} />
+      <div className={frame.toolbar}>
+        <h2 className={frame.viewTitle}>{t('bench.files.title')}</h2>
+        <p className={frame.viewNote}>{t('bench.files.kept')}</p>
+        <span className={frame.toolbarEnd}>
+          <span className={styles.hint}>{t('bench.files.openIn')}</span>
+          <a className={styles.btnQuiet} href="/inl-dnl/main" target="_blank" rel="noopener">{t('bench.files.inl')}<Icon name="external" size={13} /></a>
+          <a className={styles.btnQuiet} href="/plotter/main" target="_blank" rel="noopener">{t('bench.files.plotter')}<Icon name="external" size={13} /></a>
+        </span>
+      </div>
+      <div className={views.files}>
+        <section className={`${frame.panel} ${styles.files}`} id="bench-files" tabIndex={-1} ref={root} aria-label={t('bench.files.title')} data-testid="bench-files">
+          <FolderBar folder={folder} busy={busy} files={files} client={client} run={run} />
+          <div className={views.fileScroll}>
+            {files.length === 0 && <p className={views.none}>{t('bench.files.empty')}</p>}
+            {current.length > 0 && (
+              <>
+                <p className={styles.h3}>{t('bench.files.session')}</p>
+                <ul className={styles.fileList}>{current.map(row)}</ul>
+              </>
+            )}
+            {found.length > 0 && (
+              <>
+                <h3 className={styles.h3} title={t('bench.files.recoveredHelp')}>{t('bench.files.recoveredTitle')}</h3>
+                <ul className={styles.fileList}>{found.map(row)}</ul>
+              </>
+            )}
+          </div>
+        </section>
+        <div className={views.side}>
+          <CombineFiles files={files} busy={busy} client={client} onLock={setLocked} />
+          <section className={frame.panel} aria-label={t('bench.stick.title')}>
+            <header className={frame.panelHead}><h3 className={frame.panelTitle}>{t('bench.files.onMeter')}</h3></header>
+            <div className={frame.panelBody}>
+              <p className={styles.hint}>{t('bench.files.onMeterHelp')}</p>
+              {meters.length > 0 && (
+                <div className={views.meters}>
+                  {meters.map((m) => (
+                    <button key={m.key} type="button" className={styles.btn} data-act="meter-files" data-key={m.key} onClick={() => onMeterFiles(m.key)}>
+                      <Icon name="panel" size={14} />
+                      {m.nickname !== '' ? m.nickname : `${m.model} ${m.serial}`}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
     </>
   );
 }
