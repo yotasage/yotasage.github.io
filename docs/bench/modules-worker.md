@@ -21,7 +21,7 @@ is still open: [notes-E3.md](notes-E3.md).
 | `worker/debug.ts` | X2: `debugReport(input)` ("Copy debug", a pure function of the core's state), `instrumentExtra(inst)`, `DEBUG_ENTRIES` (200). |
 | `worker/ports.ts` | `PortHandle`, `PortSource` (what the core opens), `Metered` (latency), `withTimeout`. |
 | `transport/webserial.ts` | Web Serial ports as `PortSource`, over `lib/serial/port.ts` `SerialLink` unchanged. |
-| `sim/bench.ts` | `SimBench`: two simulated meters and two supplies as a `PortSource`. |
+| `sim/bench.ts` | `SimBench`: two simulated meters and two supplies as a `PortSource`. K3: `streaming` starts the second meter streaming (the browser check of Stop the stream). |
 | `worker/core.test.ts`, `worker/gaps.test.ts` (steps G1 and X2), `transport/webserial.test.ts` | Unit tests (core.test.ts has X7's three for findings 9 and 10). |
 | `worker/folder.test.ts` | K2's unit tests on the in-memory file system (`fakefs` `MemDir`, a guarded folder that refuses with NotAllowedError): a 25-minute run, refusal and reconnect, files before the folder, another folder or none, recovered files. |
 | `worker/console.test.ts`, `names.test.ts`, `stream.test.ts` | K1's unit tests through the protocol (and `scpi/action.test.ts` for the gate); each ends by checking every line the simulators received. |
@@ -71,7 +71,7 @@ Every command has `req: number` and is answered by one `{ type: 'done'; req; ok:
 | --- | --- | --- |
 | `hello` | `version` | Opens the storage, lists files of earlier sessions, loads the remembered instruments. Sends nothing to a port. Another `version` is refused. |
 | `connect` | `key?` | Arms every source, opens every granted port that is not bound or frozen, identifies, binds by serial. From then on lost instruments are looked for again. The entry point for connect-on-load (B1b). With `key` (G1): only that instrument, disconnected by hand before: its own port and ports nobody is known on are opened, other hand-disconnected instruments stay closed; rejects when it does not answer. |
-| `simulate` | `on` | Adds the simulated bench and connects it, or disconnects and removes it. Touches no real port. |
+| `simulate` | `on`, `test?` | Adds the simulated bench and connects it, or disconnects and removes it. Touches no real port. K3: `test` (`SimTest`, from the page's `#sim-stream` / `#sim-idle`, for the browser harness) `stream` leaves the second simulated meter streaming, `idle` adds the bench without connecting it (Connect all, or Connect on load, then does). |
 | `disconnect` | `key?` | Selection back and `SYST:LOC`, closes the link, closes its file. Without `key`: all, and nothing is looked for again. |
 | `log` | `on`, `keys?` | Starts or stops logging for those instruments, or all (D25). A stop closes the file; a start after it opens the next `<n>`. With `keys`, an instrument that is not `loggable` is refused; without, such ones are skipped. Without `keys` a start begins a "Start all" run (`runAll`): an instrument that connects while it goes starts logging by itself (an `auto-start` event), except one stopped with `keys` in that run. The run ends when the last log stops. Then the events file is closed too (downloadable at once); events after that are kept in memory and written at the head of the next events file, which a start, a note or a connect opens (G1; [notes-G1.md](notes-G1.md)). |
 | `panel` | `key`, `pause` | D41: pause polling and send `SYST:LOC`, or read the state again and go on. Logging stays wanted. |

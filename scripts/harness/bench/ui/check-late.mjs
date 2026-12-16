@@ -127,7 +127,7 @@ export async function againChecks(page2, { check, download, root }) {
   const words = readFileSync(path.join(root, 'lib', 'ui', 'i18n', 'bench.ts'), 'utf8').split('\n');
   const streaming = words.map((l, n) => (/'bench\.port\.streaming':/.test(l) ? `${l} ${words[n + 1]}` : '')).filter((l) => l !== '');
   check('s1 a streaming meter: what to do at the meter, in both languages',
-    streaming.length === 2 && /Switch the meter off and on/.test(streaming[0]) && /from the program that started it/.test(streaming[0]) && /does not stop a stream/.test(streaming[0])
-      && /Slå multimeteret av og på/.test(streaming[1]) && /fra programmet som startet den/.test(streaming[1]) && /stopper ikke en strøm/.test(streaming[1]),
-    'the port line of a meter left streaming says: nothing was sent, this tool does not stop a stream, switch the meter off and on or stop it from the program that started it (EN and NB; the simulated bench has no streaming meter, so the words are read from lib/ui/i18n/bench.ts)');
+    streaming.length === 2 && /switch the meter off and on/.test(streaming[0]) && /from the program that started it/.test(streaming[0]) && /Nothing is sent to it unless you press "Stop the stream"/.test(streaming[0])
+      && /slå multimeteret av og på/.test(streaming[1]) && /fra programmet som startet den/.test(streaming[1]) && /Ingenting blir sendt til det med mindre du trykker «Stopp strømmen»/.test(streaming[1]),
+    'the port line of a meter left streaming says: nothing is sent unless you press "Stop the stream" (step K3; q5 checks the button on #sim-stream), or switch the meter off and on or stop it from the program that started it (EN and NB, read from lib/ui/i18n/bench.ts)');
 }

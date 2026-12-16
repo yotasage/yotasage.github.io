@@ -3,11 +3,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { REQUEST_FILTERS } from '../../lib/bench/transport/webserial';
 import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, setPageView, SETTINGS_KEY, showsBack, stopAfterMs } from '../../lib/bench/view/settings';
 import { type BenchClient, type BenchSupport, benchSupport } from '../../lib/bench/worker/client';
-import { type BusyView, errorText, type Snapshot } from '../../lib/bench/worker/protocol';
+import { type BusyView, errorText, type SimTest, type Snapshot } from '../../lib/bench/worker/protocol';
 import { openBenchClient } from '../../lib/bench/worker/spawn';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import diagStyles from '../../styles/BenchDiag.module.css';
+import tools from '../../styles/BenchTools.module.css';
 import BenchDeck from './BenchDeck';
 import BenchNote from './BenchNote';
 import Busy from './Busy';
@@ -19,6 +20,7 @@ import FilesList from './FilesList';
 import InstrumentPanel from './InstrumentPanel';
 import { LookSwitch, ViewSwitch } from './LookPicker';
 import { fmtDuration, LiveBus } from './live';
+import { simNames, whyText } from './Nickname';
 import SessionBar, { LogStrip } from './SessionBar';
 import SettingsPanel from './SettingsPanel';
 
@@ -31,6 +33,20 @@ const STARTABLE = new Set(['starting', 'connected', 'paused', 'lost', 'notAnswer
 const PORT_SHOWN = new Set(['opening', 'identifying', 'streaming', 'silent', 'unknown', 'duplicate', 'failed', 'frozen']);
 
 const never = (): null => null;
+const always = (): string => '';
+/** `#sim` adds the simulated bench on load; K3's two test forms are for the browser harness: `#sim-stream` leaves the
+ * second simulated meter streaming, `#sim-idle` adds the bench without connecting it (Connect on load's check). */
+const SIM_HASH: Readonly<Record<string, SimTest | null>> = { '#sim': null, '#sim-stream': 'stream', '#sim-idle': 'idle' };
+
+/** K3 (D66): whether the stored settings ask to connect on load, read when the worker has started (the settings'
+ * state may not be read yet then). */
+function connectOnLoad(): boolean {
+  try {
+    return parseSettings(window.localStorage.getItem(SETTINGS_KEY)).connectOnLoad;
+  } catch {
+    return false;
+  }
+}
 const NO_BUSY: readonly BusyView[] = [];
 
 interface SerialLike {
@@ -54,6 +70,7 @@ export default function BenchTool() {
   const [otherTab, setOtherTab] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [hiddenMs, setHiddenMs] = useState(0);
+  const [loadConnected, setLoadConnected] = useState(false);
   // The view settings (lib/bench/view/settings.ts): read after mount (the export's HTML has the defaults), kept in
   // one versioned localStorage key, applied at once.
   const [settings, setSettings] = useState<BenchSettings>(DEFAULT_SETTINGS);
@@ -103,11 +120,23 @@ export default function BenchTool() {
         bus.push(view.live);
       });
       setClient(c);
+      const hash = window.location.hash;
+      const sim = Object.prototype.hasOwnProperty.call(SIM_HASH, hash);
       c.start()
-        .then(() => (!dead && window.location.hash === '#sim' ? c.simulate(true) : undefined))
-        .catch((e) => {
-          if (!dead) setBootError(errorText(e));
-        });
+        .then(() => (!dead && sim ? c.simulate(true, SIM_HASH[hash] ?? undefined) : undefined))
+        .then(
+          () => {
+            // D66: "Connect all" once, after recovery, when the setting is on (off by default); read-only as ever.
+            if (dead || !connectOnLoad() || !(sup.serial || sim)) return;
+            setLoadConnected(true);
+            c.connect().catch((e) => {
+              if (!dead) setActionError(errorText(e));
+            });
+          },
+          (e) => {
+            if (!dead) setBootError(errorText(e));
+          },
+        );
     };
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
     if (locks !== undefined) {
@@ -235,7 +264,28 @@ export default function BenchTool() {
     );
   };
 
+  // K3: the names given to simulated instruments in this visit, given to the worker again after a reload.
+  const restored = useRef(new Set<string>());
+  useEffect(() => {
+    if (client === null || snap === null) return;
+    for (const i of snap.instruments) {
+      if (!i.simulated || i.nickname !== '' || restored.current.has(i.key)) continue;
+      const name = simNames()[i.key];
+      if (name === undefined) continue;
+      restored.current.add(i.key);
+      client.nickname(i.key, name).catch(() => restored.current.delete(i.key));
+    }
+  }, [client, snap]);
+
   const [manageOpen, setManageOpen] = useState(false);
+  // D66: the line "Connected on load (setting)" leads to the setting itself.
+  const openLoadSetting = (): void => {
+    setSettingsOpen(true);
+    setTimeout(() => {
+      const box = document.querySelector<HTMLInputElement>('#bench-set-connect-on-load input');
+      if (box !== null) box.focus();
+    }, 50);
+  };
   // Step X5: the diagnostics view (on one instrument, or all with null) and "Copy debug", opened from the bar, an
   // instrument's Warnings block (DiagOpenContext) and from inside the diagnostics view.
   const [diagOpen, setDiagOpen] = useState<{ key: string | null } | null>(null);
@@ -251,7 +301,7 @@ export default function BenchTool() {
     [snap],
   );
   const ports = snap !== null ? snap.ports.filter((p) => PORT_SHOWN.has(p.status) && (p.key === null || p.status !== 'frozen')) : [];
-  const pageBusy = snap !== null ? snap.busy.filter((b) => b.key === null || b.what === 'deleting') : [];
+  const pageBusy = snap !== null ? snap.busy.filter((b) => b.key === null || b.what === 'deleting' || b.what === 'stream-stop') : [];
   const canStart = instruments.some((i) => !i.logging && i.loggable);
   const anyLinked = instruments.some((i) => STARTABLE.has(i.status));
   const since = snap !== null && snap.logSince !== null ? snap.logSince : 0;
@@ -347,13 +397,34 @@ export default function BenchTool() {
         </div>
         {settingsOpen && <SettingsPanel settings={settings} update={update} models={instruments.map((i) => i.model)} connected={instruments.filter((i) => STARTABLE.has(i.status)).map((i) => i.key)} onClose={() => setSettingsOpen(false)} />}
         {snap !== null && snap.simulated && <p className={styles.simNote} data-closed={manageOpen ? undefined : ''}><span className={styles.simBadge}>{t('bench.sim.badge')}</span> {t('bench.connect.simNote')}</p>}
+        {loadConnected && (
+          <p className={tools.loaded} data-testid="bench-col-done">
+            {t('bench.col.done')}{' '}
+            <button type="button" className={styles.btnSmall} data-act="col-change" onClick={openLoadSetting}>{t('bench.col.change')}</button>
+          </p>
+        )}
         {ready && instruments.length === 0 && !deck && <p className={styles.hint}>{t('bench.connect.empty')}</p>}
         {ports.length > 0 && (
           <ul className={styles.ports} aria-label={t('bench.connect.ports')}>
             {ports.map((p) => (
-              <li key={p.id} data-status={p.status}>
+              <li key={p.id} data-status={p.status} data-port={p.id}>
                 <b>{p.label}</b>: {t(`bench.port.${p.status}`)}
                 {p.message !== '' && p.status !== 'streaming' && <span className={styles.dim}> ({p.message})</span>}
+                {p.status === 'streaming' && client !== null && (
+                  <>
+                    {' '}
+                    <Confirm
+                      label={t('bench.stream.stop')}
+                      className={styles.btnSmall}
+                      act="stream-stop"
+                      guard={always}
+                      question={() => t('bench.stream.ask', { port: p.label })}
+                      yes={t('bench.stream.yes')}
+                      no={t('bench.stream.no')}
+                      onYes={() => run(() => client.streamStop(p.id).catch((e: unknown) => { throw new Error(whyText(errorText(e), t)); }))}
+                    />
+                  </>
+                )}
               </li>
             ))}
           </ul>

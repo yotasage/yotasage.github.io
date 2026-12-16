@@ -1,0 +1,166 @@
+/* Instrument control, phase B1b's page parts (step K3): the nickname shown beside model and serial, the nickname
+   field and the console on a card's back and in the bench view's details. On the site's --ds-* tokens, so light
+   and dark follow the theme. Under 760 px every target is 44 px high. */
+
+.nick {
+  max-width: 16em;
+  overflow: hidden;
+  padding: 0 8px;
+  border: 1px solid var(--ds-accent-border);
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.block {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--ds-border);
+}
+
+.title,
+.label {
+  margin: 0;
+  color: var(--ds-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.field {
+  flex: 1 1 12em;
+  min-width: 0;
+  min-height: 30px;
+  padding: 3px 8px;
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-ctrl);
+  background: var(--ds-surface);
+  color: var(--ds-ink);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.field:focus-visible {
+  outline: 2px solid var(--ds-accent);
+  outline-offset: 2px;
+}
+
+.mono,
+.sent,
+.reply {
+  font-family: var(--ds-font-mono);
+}
+
+.note {
+  margin: 0;
+  color: var(--ds-ink-2);
+  font-size: 0.8rem;
+}
+
+.ok {
+  margin: 0;
+  color: var(--ds-good);
+  font-size: 0.84rem;
+}
+
+.refused,
+.timeout {
+  margin: 0;
+  padding: 4px 8px;
+  border-left: 3px solid var(--ds-bad);
+  background: var(--ds-bad-soft);
+  color: var(--ds-ink);
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+
+.timeout {
+  border-left-color: var(--ds-warn);
+  background: var(--ds-warn-soft);
+}
+
+.answers {
+  display: grid;
+  gap: 6px;
+  max-height: 18rem;
+  min-width: 0;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-well);
+  list-style: none;
+  overscroll-behavior: contain;
+}
+
+.answers > li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  justify-content: space-between;
+  color: var(--ds-ink-3);
+  font-size: 0.76rem;
+}
+
+.sent {
+  color: var(--ds-ink-2);
+  overflow-wrap: anywhere;
+}
+
+.sent::before {
+  content: '> ';
+  color: var(--ds-ink-3);
+}
+
+.reply {
+  margin: 0;
+  color: var(--ds-ink);
+  font-size: 0.84rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.block > button {
+  justify-self: start;
+}
+
+/* Under the Instruments list: the line that the instruments were connected by the setting. */
+.loaded {
+  margin: 6px 0 0;
+  color: var(--ds-ink-2);
+  font-size: 0.84rem;
+}
+
+@media (max-width: 759px) {
+  .field {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
+  .row button,
+  .block > button {
+    min-height: 44px;
+  }
+}

@@ -63,6 +63,9 @@ export interface SimBenchOptions {
   rate?: string;
   /** Time between the meters' readings per rate, as `SimHmc8012` takes it. */
   periodMs?: { SLOW?: number; MED?: number; FAST?: number };
+  /** K3: the second meter streams from the start, as a dead tab's `DATA:STREAM 1` leaves it (the browser check of
+   * "Stop the stream"). Default false. */
+  streaming?: boolean;
 }
 
 function hash(n: number): number {
@@ -94,6 +97,7 @@ export class SimBench implements PortSource {
     this.supplies = [new SimHmc8042(clock, { serial: s[2] }), new SimHmc8042(clock, { serial: s[3] })];
     // The first supply feeds something; the second is as the owner leaves his: CH1 armed, master off.
     this.supplies[0].setMaster(true);
+    if (options.streaming === true) this.meters[1].startStream();
     const word = sim ? 'simulated' : 'test';
     this.ports = [
       new SimPort(clock, 'sim1', `${word} HMC8012 (1)`, this.meters[0], sim, 11),

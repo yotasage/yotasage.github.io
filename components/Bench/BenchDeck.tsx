@@ -10,7 +10,9 @@ import styles from '../../styles/BenchDeck.module.css';
 import PillTabs, { type PillTabItem } from '../UI/PillTabs';
 import FrontPanel, { type DeckMemory } from './FrontPanel';
 import { type Item, type ItemCtx, itemsFor, troubleCount } from './items';
+import Console from './Console';
 import { type LiveBus, LiveWriter } from './live';
+import { instName, NicknameField } from './Nickname';
 import Warnings from './Warnings';
 
 interface Props {
@@ -88,9 +90,11 @@ function DeckDetails({ inst, bus, client, settings, update }: { inst: Instrument
     );
   };
   return (
-    <aside className={styles.details} id="bench-deck-details" ref={root} tabIndex={-1} aria-label={t('bench.deck.detailsOf', { name: `${inst.model} ${inst.serial}` })} data-testid="bench-deck-details">
+    <aside className={styles.details} id="bench-deck-details" ref={root} tabIndex={-1} aria-label={t('bench.deck.detailsOf', { name: instName(inst) })} data-testid="bench-deck-details">
       <Warnings inst={inst} client={client} t={t} onAcked={() => { if (root.current !== null) root.current.focus(); }} />
       <dl className={`${bench.items} ${styles.detailItems}`}>{items.map(row)}</dl>
+      <NicknameField inst={inst} client={client} />
+      <Console inst={inst} client={client} />
     </aside>
   );
 }
@@ -181,7 +185,7 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
       icon: (
         <span className={styles.tab} data-attention={attention ? '' : undefined}>
           <i className={styles.tabMark} data-state={tabState(inst)} />
-          <span className={styles.tabName}><b>{inst.model}</b><small>{inst.serial.length > 5 ? `…${inst.serial.slice(-4)}` : inst.serial}</small></span>
+          <span className={styles.tabName}><b>{inst.model}</b><small title={inst.nickname !== '' ? inst.nickname : undefined}>{inst.nickname !== '' ? inst.nickname : inst.serial.length > 5 ? `…${inst.serial.slice(-4)}` : inst.serial}</small></span>
           <span className={styles.tabValue} data-live={`tab:${inst.key}`} />
           <i className={styles.tabAlert} data-live={`tabn:${inst.key}`} data-fixed={attention ? '' : undefined} />
         </span>
@@ -292,7 +296,7 @@ export default function BenchDeck({ instruments, busy, guard, bus, client, run, 
             idPrefix="bench-deck"
             tabProps={(id) => {
               const inst = byKey.get(id);
-              return { 'aria-label': inst !== undefined ? t('bench.deck.tab', { model: inst.model, serial: inst.serial, state: stateWord(inst) }) : id, 'data-tab': id };
+              return { 'aria-label': inst !== undefined ? t('bench.deck.tab', { model: inst.nickname !== '' ? `${inst.nickname}, ${inst.model}` : inst.model, serial: inst.serial, state: stateWord(inst) }) : id, 'data-tab': id };
             }}
           />
         </div>

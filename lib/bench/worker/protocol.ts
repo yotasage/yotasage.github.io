@@ -21,7 +21,9 @@ export type Command =
   /** With `key`: only that instrument, disconnected by hand before (its own port and ports nobody is known on). */
   | { type: 'connect'; req: number; key?: string }
   /** "Try with simulated instruments": adds (and connects) or removes two simulated meters and two supplies. */
-  | { type: 'simulate'; req: number; on: boolean }
+  /** `test` (K3, the browser harness only, from the page's `#sim-stream` and `#sim-idle`): `stream`, the second
+   * simulated meter is left streaming as a dead tab leaves one; `idle`, the bench is added but not connected. */
+  | { type: 'simulate'; req: number; on: boolean; test?: SimTest }
   /** Gives the front panel back and closes one instrument's link, or all (no `key`); its file is closed. */
   | { type: 'disconnect'; req: number; key?: string }
   /** Start or stop logging for the instruments named, or for all. */
@@ -246,6 +248,9 @@ export interface FolderView {
 }
 
 /** K1 (D64): the answer to a console query. */
+/** K3: the simulated bench as a browser check wants it (`simulate`'s `test`). */
+export type SimTest = 'stream' | 'idle';
+
 export interface ConsoleReply {
   /** The line as sent (trimmed). */
   sent: string;

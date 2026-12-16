@@ -1,15 +1,123 @@
-// Instrument control: the words of B1b's engine (step K1) that reach the page through the worker's state: the
-// waits of the console and of "Stop the stream", and the console's kind of diagnostic entry. English and Bokmål in
-// one file; the page's own words for the console, nicknames and Stop the stream come with step K3.
+// Instrument control: the words of phase B1b. Step K1's (the engine): the waits of the console and of "Stop the
+// stream", and the console's kind of diagnostic entry, which reach the page through the worker's state (K2's copy
+// wait too). Step K3's (the page): the console (`bench.con.*`), nicknames (`bench.nick.*`), "Stop the stream"
+// (`bench.stream.*`), Connect on load (`bench.col.*`) and the honest note's sentence on them. A reason the worker
+// gives in English is turned into these words by `whyOf` in lib/bench/view/console.ts. English and Bokmål in one file.
 
 export const en = {
   'bench.busy.console': 'Asking',
   'bench.busy.stream-stop': 'Stopping the stream',
+  'bench.busy.copy': 'Copying to the folder',
   'bench.diag.k.console': 'Console',
+
+  'bench.note.b1b': 'The console, the names you give instruments, "Stop the stream" and Connect on load are so far checked on simulated instruments only.',
+
+  'bench.con.title': 'Console',
+  'bench.con.help': 'Ask the instrument one read-only query per line, such as *IDN? or SYST:ERR?. Nothing that changes the instrument is sent. Up and Down bring back earlier queries.',
+  'bench.con.field': 'Query to {name}',
+  'bench.con.send': 'Ask',
+  'bench.con.clear': 'Clear the answers',
+  'bench.con.notLinked': 'Connect it to ask it.',
+  'bench.con.paused': 'It is left to its front panel: the console waits until the tool reads it again.',
+  'bench.con.refused': 'Not sent. {why}',
+  'bench.con.failed': 'No answer. {why}',
+  'bench.con.answers': 'Answers, newest last',
+  'bench.con.ms': 'in {ms} ms',
+  'bench.con.timeout': 'No answer within 1 s.',
+  'bench.con.errors': 'Its error queue then: {list}',
+  'bench.con.noErrors': 'Its error queue was empty.',
+  'bench.con.emptyReply': '(an empty reply)',
+  'bench.con.why.semicolon': 'One query per line: ";" is not sent.',
+  'bench.con.why.bytes': 'The line holds a line break or a character that is not plain text.',
+  'bench.con.why.empty': 'The line is empty.',
+  'bench.con.why.notQuery': '"{line}" is not a query. Only queries, which end in "?", are sent.',
+  'bench.con.why.never': '{what} queries are never sent from the console: they can change or block the instrument.',
+  'bench.con.why.notListed': '"{line}" is not on this instrument\'s list of read-only queries.',
+  'bench.con.why.notConnected': 'It is not connected: connect it first.',
+  'bench.con.why.paused': 'It is left to its front panel: let the tool read it again first.',
+  'bench.con.why.gone': 'The tool no longer knows this instrument.',
+  'bench.con.why.other': '{why}',
+
+  'bench.nick.label': 'Your name for it',
+  'bench.nick.help': 'At most 24 characters, shown beside model and serial number. Never put in a data file. Clear the field and save to take it away.',
+  'bench.nick.placeholder': 'e.g. Left meter',
+  'bench.nick.save': 'Save name',
+  'bench.nick.saved': '✓ Saved.',
+  'bench.nick.removed': '✓ Name taken away.',
+  'bench.nick.visit': 'A simulated instrument keeps its name in this tab only, also after a reload.',
+  'bench.nick.why.bad': 'A name cannot hold a line break, a tab, a control character or ";".',
+  'bench.nick.why.long': 'A name has at most {max} characters (this one has {n}).',
+
+  'bench.stream.stop': 'Stop the stream',
+  'bench.stream.ask': 'Send "DATA:STREAM 0" to {port}? It is the only line sent. Once the meter is quiet, the tool identifies it and connects it as usual.',
+  'bench.stream.yes': 'Send DATA:STREAM 0',
+  'bench.stream.no': 'Leave it streaming',
+  'bench.stream.why.notStreaming': 'The port no longer streams: nothing was sent.',
+  'bench.stream.why.busy': 'The port is busy: try again in a moment.',
+  'bench.stream.why.still': 'The meter still streams after "DATA:STREAM 0": switch it off and on, then press Connect all.',
+  'bench.stream.why.unknown': 'The stream stopped, but the meter was not identified ({why}).',
+
+  'bench.col.check': 'Connect all instruments when the page opens',
+  'bench.col.note': 'As "Connect all": the tool connects every instrument this browser may already reach, and only reads them. Off unless you turn it on.',
+  'bench.col.done': 'Connected on load (setting).',
+  'bench.col.change': 'Change',
 };
 
 export const nb: Record<keyof typeof en, string> = {
   'bench.busy.console': 'Spør',
   'bench.busy.stream-stop': 'Stopper strømmen',
+  'bench.busy.copy': 'Kopierer til mappen',
   'bench.diag.k.console': 'Konsoll',
+
+  'bench.note.b1b': 'Konsollen, navnene du gir instrumentene, «Stopp strømmen» og Koble til ved åpning er så langt bare sjekket med simulerte instrumenter.',
+
+  'bench.con.title': 'Konsoll',
+  'bench.con.help': 'Spør instrumentet om én lesespørring per linje, for eksempel *IDN? eller SYST:ERR?. Ingenting som endrer instrumentet blir sendt. Pil opp og ned henter tidligere spørringer.',
+  'bench.con.field': 'Spørring til {name}',
+  'bench.con.send': 'Spør',
+  'bench.con.clear': 'Tøm svarene',
+  'bench.con.notLinked': 'Koble det til for å spørre det.',
+  'bench.con.paused': 'Det er overlatt til frontpanelet: konsollen venter til verktøyet leser det igjen.',
+  'bench.con.refused': 'Ikke sendt. {why}',
+  'bench.con.failed': 'Ikke noe svar. {why}',
+  'bench.con.answers': 'Svar, nyeste sist',
+  'bench.con.ms': 'på {ms} ms',
+  'bench.con.timeout': 'Ikke noe svar innen 1 s.',
+  'bench.con.errors': 'Feilkøen da: {list}',
+  'bench.con.noErrors': 'Feilkøen var tom.',
+  'bench.con.emptyReply': '(et tomt svar)',
+  'bench.con.why.semicolon': 'Én spørring per linje: «;» blir ikke sendt.',
+  'bench.con.why.bytes': 'Linjen har et linjeskift eller et tegn som ikke er vanlig tekst.',
+  'bench.con.why.empty': 'Linjen er tom.',
+  'bench.con.why.notQuery': '«{line}» er ikke en spørring. Bare spørringer, som slutter med «?», blir sendt.',
+  'bench.con.why.never': '{what}-spørringer sendes aldri fra konsollen: de kan endre eller låse instrumentet.',
+  'bench.con.why.notListed': '«{line}» står ikke på dette instrumentets liste over lesespørringer.',
+  'bench.con.why.notConnected': 'Det er ikke tilkoblet: koble det til først.',
+  'bench.con.why.paused': 'Det er overlatt til frontpanelet: la verktøyet lese det igjen først.',
+  'bench.con.why.gone': 'Verktøyet kjenner ikke lenger dette instrumentet.',
+  'bench.con.why.other': '{why}',
+
+  'bench.nick.label': 'Ditt navn på det',
+  'bench.nick.help': 'Høyst 24 tegn, vist ved siden av modell og serienummer. Kommer aldri i en datafil. Tøm feltet og lagre for å fjerne det.',
+  'bench.nick.placeholder': 'f.eks. Venstre måler',
+  'bench.nick.save': 'Lagre navnet',
+  'bench.nick.saved': '✓ Lagret.',
+  'bench.nick.removed': '✓ Navnet er fjernet.',
+  'bench.nick.visit': 'Et simulert instrument beholder navnet bare i denne fanen, også etter en ny innlasting.',
+  'bench.nick.why.bad': 'Et navn kan ikke ha linjeskift, tabulator, kontrolltegn eller «;».',
+  'bench.nick.why.long': 'Et navn har høyst {max} tegn (dette har {n}).',
+
+  'bench.stream.stop': 'Stopp strømmen',
+  'bench.stream.ask': 'Sende «DATA:STREAM 0» til {port}? Det er den eneste linjen som sendes. Når multimeteret er stille, identifiserer verktøyet det og kobler det til som vanlig.',
+  'bench.stream.yes': 'Send DATA:STREAM 0',
+  'bench.stream.no': 'La det strømme',
+  'bench.stream.why.notStreaming': 'Porten strømmer ikke lenger: ingenting ble sendt.',
+  'bench.stream.why.busy': 'Porten er opptatt: prøv igjen om et øyeblikk.',
+  'bench.stream.why.still': 'Multimeteret strømmer fortsatt etter «DATA:STREAM 0»: slå det av og på, og trykk så Koble til alle.',
+  'bench.stream.why.unknown': 'Strømmen stoppet, men multimeteret ble ikke identifisert ({why}).',
+
+  'bench.col.check': 'Koble til alle instrumenter når siden åpnes',
+  'bench.col.note': 'Som «Koble til alle»: verktøyet kobler til alle instrumenter denne nettleseren allerede når, og leser dem bare. Av med mindre du slår det på.',
+  'bench.col.done': 'Koblet til ved åpning (innstilling).',
+  'bench.col.change': 'Endre',
 };

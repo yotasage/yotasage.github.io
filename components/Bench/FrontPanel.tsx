@@ -18,6 +18,7 @@ import { ageOf, type ItemCtx, troubleCount } from './items';
 import { type LiveBus, LiveWriter } from './live';
 import ScreenFront from './ScreenFront';
 import { warnLabel } from './Warnings';
+import { Ident, instName } from './Nickname';
 
 /** What a panel shows that is the page's own (never the instrument's): kept by the bench while a panel is not
  * drawn (single mode), gone with the visit. */
@@ -108,7 +109,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
   const spec = frontOf(kind);
   const live = LIVE_STATES.has(inst.status);
   const read = inst.status === 'connected' || inst.status === 'starting';
-  const name = `${inst.model} ${inst.serial}`;
+  const name = instName(inst);
 
   const [view, setViewState] = useState<PanelView>(() => memory.views.get(key) ?? NEW_VIEW);
   const [statsOn, setStatsOn] = useState(() => memory.stats.has(key));
@@ -539,8 +540,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
             <span className={bench.srOnly}> {t(unseen === 1 ? 'bench.view.troubleOne' : 'bench.view.trouble')}</span>
           </button>
         )}
-        <span className={styles.ident}>{t('bench.panel.serial')} <b>{inst.serial}</b></span>
-        {inst.simulated && <span className={bench.simBadge}>{t('bench.sim.badge')}</span>}
+        <Ident inst={inst} className={styles.ident} />
         <span className={bench.pill} data-state={pill}>
           <span className={bench.mark} aria-hidden="true" />
           {t(pillText)}

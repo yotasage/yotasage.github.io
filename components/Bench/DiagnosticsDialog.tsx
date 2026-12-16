@@ -22,6 +22,7 @@ interface Listed {
   key: string;
   model: string;
   serial: string;
+  nickname?: string;
   status: InstrumentStatus | null;
   unseen: number;
   last: number;
@@ -56,7 +57,7 @@ function usePhone(): boolean {
   return phone;
 }
 
-const label = (l: { model: string; serial: string }): string => `${l.model} ${l.serial}`;
+const label = (l: { model: string; serial: string; nickname?: string }): string => (l.nickname !== undefined && l.nickname !== '' ? `${l.nickname} (${l.model} ${l.serial})` : `${l.model} ${l.serial}`);
 
 /**
  * The diagnostics view (step X5, R1's W1): every entry each instrument reported since it connected (the worker's
@@ -138,7 +139,7 @@ export default function DiagnosticsDialog({ client, instruments, start, onClose,
   const listed = useMemo<Listed[]>(() => {
     const out: Listed[] = instruments
       .filter((i) => i.status !== 'absent' || (i.diag !== undefined && i.diag.total > 0))
-      .map((i) => ({ key: i.key, model: i.model, serial: i.serial, status: i.status, unseen: i.diag?.unseen ?? 0, last: i.diag?.last ?? 0, acked: i.diag?.acked ?? 0 }));
+      .map((i) => ({ key: i.key, model: i.model, serial: i.serial, nickname: i.nickname, status: i.status, unseen: i.diag?.unseen ?? 0, last: i.diag?.last ?? 0, acked: i.diag?.acked ?? 0 }));
     for (const k of byKey.keys()) {
       if (out.some((o) => o.key === k)) continue;
       const at = k.indexOf(':');

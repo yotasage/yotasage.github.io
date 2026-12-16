@@ -19,6 +19,15 @@ only reads: it never changes a setting or an output. Nothing leaves your compute
    plugged in again is found by itself.
 3. Each instrument gets a card with its model, serial number, state and live reading. Connecting sends only
    questions. **Disconnect** on a panel closes that instrument; **Connect** on the same panel brings it back.
+4. **Connect on load**: in **Settings**, "Connect all instruments when the page opens" does what **Connect all** does
+   each time the page opens, without a click. It is off until you turn it on; when it has connected, the Instruments
+   card says "Connected on load (setting)" with **Change**, which opens the setting.
+
+A meter left **streaming** (by another program, or an earlier tab, that sent it `DATA:STREAM 1`) sends readings
+without being asked, so the tool cannot identify it. Its port's line says so and offers **Stop the stream**, which
+first asks: "Send "DATA:STREAM 0" to …? It is the only line sent." **Send DATA:STREAM 0** sends that one line, waits
+until the meter is quiet, and then identifies and connects it as usual; **Leave it streaming** sends nothing. Nothing
+is sent to a streaming meter unless you ask. (So far checked on simulated meters only.)
 
 The page only asks questions. It cannot read whether an instrument is in Local or Remote, so it says neither: a
 display shows the link, "Reading", "Paused" or "No link". **Pause reading** stops the page's questions to that instrument (for example while you
@@ -39,6 +48,22 @@ What the page shows of an instrument's own state:
 - A link that ended says so once ("Lost: waiting for it to come back") with why in plain words (unplugged, the link
   broke, it stopped answering, its port is stuck). The browser's own words are under **Details** ("Last text from
   the link").
+
+## Names and the console
+
+On a card's back (**Details**), and in the Bench view's details, every instrument has two more parts:
+
+- **Your name for it**: up to 24 characters, such as "Left meter", shown beside the model and serial number on the
+  card, the front, the tab, the diagnostics and Copy debug, and written in the events file. It is never put in a data
+  file's name or header. Clear the field and press **Save name** to take it away. Real instruments keep their names
+  from visit to visit; a simulated one keeps it in this tab only (also after a reload).
+- **Console**: type one read-only query, such as `*IDN?` or `SYST:ERR?`, and press **Ask** (or Enter). The answer
+  appears under it with its time and how long it took; after 1 s without an answer, the meter's error queue is shown
+  instead. Up and Down bring back the last 50 queries. A line with `;`, a line that is not a query (does not end in
+  `?`), and the `MEAS`, `READ`, `DATA`, `HCOP` and `LOG` queries are never sent: the page says why and keeps the line
+  so you can change it. A query that is not on the instrument's list of read-only queries is refused the same way. A
+  query goes ahead of the tool's own questions, so it can be asked while logging. Each query and answer is in the
+  events file and the diagnostics.
 
 ## Warnings
 

@@ -7,10 +7,12 @@ import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import Busy from './Busy';
 import Confirm from './Confirm';
+import Console from './Console';
 import { ageOf, type Item, type ItemCtx, itemsFor, pinnedItems, troubleCount } from './items';
 import { paintValues } from './frontPaint';
 import { fmtCount, type LiveBus, LiveWriter } from './live';
 import { LookSelect } from './LookPicker';
+import { Ident, instName, NicknameField } from './Nickname';
 import ScreenFront from './ScreenFront';
 import Warnings, { warnLabel } from './Warnings';
 
@@ -276,15 +278,12 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
       data-units={units}
       data-look={look}
       ref={root}
-      aria-label={`${inst.model} ${inst.serial}`}
+      aria-label={instName(inst)}
       data-testid="bench-panel"
     >
       <header className={styles.panelHead}>
         <h3 className={styles.panelTitle}>{inst.model}</h3>
-        <span className={styles.ident}>
-          {t('bench.panel.serial')} <b>{inst.serial}</b>
-        </span>
-        {inst.simulated && <span className={styles.simBadge}>{t('bench.sim.badge')}</span>}
+        <Ident inst={inst} className={styles.ident} />
         <span className={styles.pill} data-state={pill}>
           <span className={styles.mark} aria-hidden="true" />
           {t(pillText)}
@@ -386,6 +385,8 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
               </button>
             )}
           </div>
+          {back && <NicknameField inst={inst} client={client} />}
+          {back && <Console inst={inst} client={client} />}
         </div>
       </div>
 

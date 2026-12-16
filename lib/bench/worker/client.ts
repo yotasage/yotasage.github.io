@@ -1,7 +1,7 @@
 // The page's end of the bench worker: commands as promises, the state as one object to subscribe to. Runs in Node
 // too (the tests put it straight on a core); spawn.ts makes the real worker.
 
-import { PROTOCOL, type Command, type ConsoleReply, type DebugReport, type DiagnosticsReply, type LiveView, type Snapshot, type WorkerMessage } from './protocol';
+import { PROTOCOL, type Command, type ConsoleReply, type DebugReport, type DiagnosticsReply, type LiveView, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
 
 type Extra = { blob?: Blob; name?: string; diagnostics?: DiagnosticsReply; debug?: DebugReport; console?: ConsoleReply };
 
@@ -96,8 +96,8 @@ export class BenchClient {
   connect(key?: string): Promise<void> {
     return this.send({ type: 'connect', req: 0, key });
   }
-  simulate(on: boolean): Promise<void> {
-    return this.send({ type: 'simulate', req: 0, on });
+  simulate(on: boolean, test?: SimTest): Promise<void> {
+    return this.send({ type: 'simulate', req: 0, on, test });
   }
   disconnect(key?: string): Promise<void> {
     return this.send({ type: 'disconnect', req: 0, key });

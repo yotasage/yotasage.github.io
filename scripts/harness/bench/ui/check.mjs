@@ -9,6 +9,7 @@ import { launch, sleep, until } from './cdp.mjs';
 import { checkMeterFile, checkSupplyFile, largestGap } from './files.mjs';
 import { againChecks, themeAndWords } from './check-late.mjs';
 import { deckChecks } from './check-deck.mjs';
+import { k3Checks } from './check-k3.mjs';
 import { lookChecks } from './check-looks.mjs';
 import { stopSettingChecks, viewChecks } from './check-view.mjs';
 import { button, count, fileRow, numberOf, OPFS, OVERFLOW, PANELS, READ_FILES, READ_PANELS, rowsOf, SESSION } from './dom.mjs';
@@ -24,6 +25,8 @@ const flag = (name) => {
 const shots = flag('--shots');
 const deckOnly = args.includes('--deck');
 if (deckOnly) args.splice(args.indexOf('--deck'), 1);
+const k3Only = args.includes('--k3');
+if (k3Only) args.splice(args.indexOf('--k3'), 1);
 const dump = args.includes('--dump');
 if (dump) args.splice(args.indexOf('--dump'), 1);
 const base = (args[0] ?? 'http://127.0.0.1:3061').replace(/\/$/, '');
@@ -89,8 +92,9 @@ async function main() {
   const sorted = [...order].sort();
   check('a2 identity and order', panels.every((p) => /^HMC80(12|42)$/.test(p.model) && p.serial !== '') && order.join() === sorted.join() && panels[0].model === 'HMC8012' && panels[3].model === 'HMC8042',
     `panels: ${order.join(', ')} (meters first, each kind by serial)`);
-  if (deckOnly) {
-    await deckChecks(page, { check, boot, shots, downloads: browser.downloads });
+  if (deckOnly || k3Only) {
+    if (deckOnly) await deckChecks(page, { check, boot, shots, downloads: browser.downloads });
+    if (k3Only) await k3Checks(page, { check, boot, shots });
     check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
     return;
   }
@@ -413,6 +417,9 @@ async function main() {
 
   // ---- d. step U4: the bench view (the whole front panels) ------------------------------------------------------------
   await deckChecks(page2, { check, boot, shots, downloads: browser.downloads });
+
+  // ---- q. step K3: the console, nicknames, Stop the stream, Connect on load -------------------------------------------
+  await k3Checks(page2, { check, boot, shots });
 
   // ---- a. nothing was logged as an error ---------------------------------------------------------------------------
   check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);

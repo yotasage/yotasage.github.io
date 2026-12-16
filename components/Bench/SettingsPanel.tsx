@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Units } from '../../lib/bench/view/format';
-import { type BenchSettings, clearOverride, clearOverrides, isSet, KNOWN_MODELS, type Look, LOOKS, modelScope, type Override, overrides, resolve, setStop, setView, STOP_MINUTES_MAX, TOOL } from '../../lib/bench/view/settings';
+import { type BenchSettings, clearOverride, clearOverrides, isSet, KNOWN_MODELS, type Look, LOOKS, modelScope, type Override, overrides, resolve, setConnectOnLoad, setStop, setView, STOP_MINUTES_MAX, TOOL } from '../../lib/bench/view/settings';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import Confirm from './Confirm';
@@ -210,6 +210,14 @@ export default function SettingsPanel({ settings, update, models, connected, onC
         </label>
       </div>
       <p className={styles.backNote}>{t('bench.view.stopNote')}</p>
+
+      <div className={styles.setRow} data-set="connect-on-load" id="bench-set-connect-on-load">
+        <label className={styles.check}>
+          <input type="checkbox" checked={settings.connectOnLoad} onChange={(e) => { const on = e.target.checked; update((s) => setConnectOnLoad(s, on)); }} />
+          <span>{t('bench.col.check')}</span>
+        </label>
+      </div>
+      <p className={styles.backNote}>{t('bench.col.note')}</p>
     </div>
   );
 }

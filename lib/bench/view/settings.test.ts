@@ -21,6 +21,7 @@ import {
   resolve,
   serializeSettings,
   setBacks,
+  setConnectOnLoad,
   setStop,
   setView,
   showsBack,
@@ -150,6 +151,7 @@ test('storage: a round trip, and anything else falls back without an error', () 
     density: null,
     shown: '',
     details: null,
+    connectOnLoad: false,
   });
   assert.deepEqual(parseSettings('{"v":1}'), DEFAULT_SETTINGS);
   assert.deepEqual(parseSettings('{"v":1,"levels":[],"tool":7}'), DEFAULT_SETTINGS);
@@ -385,4 +387,16 @@ test('running statistics: against sums written out, a repeated time stamp counte
   st.add(300, 3);
   assert.deepEqual([st.count, st.min, st.max, st.mean], [1, 3, 3, 3]);
   assert.ok(Number.isNaN(st.sd));
+});
+
+test('K3 Connect on load (D66): off by default, kept through storage, off when stored as anything but true', () => {
+  assert.equal(DEFAULT_SETTINGS.connectOnLoad, false);
+  assert.equal(parseSettings(null).connectOnLoad, false);
+  assert.equal(parseSettings('{"v":1,"tool":{},"stopAsk":true,"stopMinutes":10}').connectOnLoad, false);
+  const on = setConnectOnLoad(DEFAULT_SETTINGS, true);
+  assert.equal(on.connectOnLoad, true);
+  assert.equal(setConnectOnLoad(on, true), on);
+  assert.equal(parseSettings(serializeSettings(on)).connectOnLoad, true);
+  assert.equal(setConnectOnLoad(on, false).connectOnLoad, false);
+  for (const v of ['"true"', '1', 'null', '{}']) assert.equal(parseSettings(`{"v":1,"connectOnLoad":${v}}`).connectOnLoad, false);
 });

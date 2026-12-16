@@ -79,6 +79,9 @@ export interface BenchSettings {
   shown: string;
   /** Single mode's details: open or closed by the visitor; null takes the window's width (`detailsFor`). */
   details: boolean | null;
+  /** K3 (D66): connect every instrument the browser may reach once the worker has started, as "Connect all" does.
+   * Off by default; tool level only. Connecting stays read-only. */
+  connectOnLoad: boolean;
 }
 
 /** The density a window of this width gets until the visitor chooses one: one instrument at a time on a phone,
@@ -140,6 +143,7 @@ export const DEFAULT_SETTINGS: BenchSettings = {
   density: null,
   shown: '',
   details: null,
+  connectOnLoad: false,
 };
 
 export const modelScope = (model: string): string => `m:${model}`;
@@ -280,6 +284,11 @@ export function setStop(s: BenchSettings, ask: boolean, minutes: number): BenchS
   return { ...s, stopAsk: ask, stopMinutes: readMinutes(minutes) ?? s.stopMinutes };
 }
 
+/** K3 (D66): "Connect all" when the page loads, on or off. */
+export function setConnectOnLoad(s: BenchSettings, on: boolean): BenchSettings {
+  return s.connectOnLoad === on ? s : { ...s, connectOnLoad: on };
+}
+
 function readMinutes(v: unknown): number | undefined {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= STOP_MINUTES_MAX ? v : undefined;
 }
@@ -339,6 +348,7 @@ export function parseSettings(text: string | null | undefined): BenchSettings {
     density: o.density === 'two' || o.density === 'one' || o.density === 'single' ? o.density : null,
     shown: typeof o.shown === 'string' && o.shown.length < 120 ? o.shown : '',
     details: typeof o.details === 'boolean' ? o.details : null,
+    connectOnLoad: o.connectOnLoad === true,
   };
 }
 

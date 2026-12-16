@@ -64,7 +64,7 @@ export const en = {
   'bench.port.opening': 'opening',
   'bench.port.identifying': 'asking what it is',
   'bench.port.streaming':
-    'a meter that is streaming its readings by itself, started by another program or an earlier session. Nothing was sent to it, and this tool does not stop a stream. Switch the meter off and on with its power button, or stop the stream from the program that started it; then press Connect all',
+    'a meter that is streaming its readings by itself, started by another program or an earlier session. Nothing is sent to it unless you press "Stop the stream". You may also switch the meter off and on with its power button, or stop the stream from the program that started it, and then press Connect all',
   'bench.port.silent': 'does not answer',
   'bench.port.unknown': 'not an instrument this tool knows',
   'bench.port.duplicate': 'a second link to an instrument that is already connected',
@@ -270,7 +270,7 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.port.opening': 'åpner',
   'bench.port.identifying': 'spør hva det er',
   'bench.port.streaming':
-    'et multimeter som strømmer avlesningene sine av seg selv, startet av et annet program eller en tidligere økt. Ingenting ble sendt til det, og dette verktøyet stopper ikke en strøm. Slå multimeteret av og på med strømknappen, eller stopp strømmen fra programmet som startet den; trykk så Koble til alle',
+    'et multimeter som strømmer avlesningene sine av seg selv, startet av et annet program eller en tidligere økt. Ingenting blir sendt til det med mindre du trykker «Stopp strømmen». Du kan også slå multimeteret av og på med strømknappen, eller stoppe strømmen fra programmet som startet den, og så trykke Koble til alle',
   'bench.port.silent': 'svarer ikke',
   'bench.port.unknown': 'ikke et instrument dette verktøyet kjenner',
   'bench.port.duplicate': 'en ekstra forbindelse til et instrument som alt er tilkoblet',

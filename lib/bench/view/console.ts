@@ -1,0 +1,113 @@
+// Instrument control, step K3: the page's side of the console (D64) and of nicknames (D65). Framework-free.
+// The worker gives its reasons in English (every worker message does); the page shows them in the visitor's
+// language through `whyOf`, which turns each reason the worker or the gate can give into a word key and its values.
+// A reason it does not know is shown as the worker wrote it (`bench.con.why.other`), so nothing is ever hidden.
+// The page checks a line before it posts it (`pageRefusal`): a line the gate refuses whatever the instrument
+// (";", a line break, a line that is not a query, MEAS/READ/DATA/HCOP/LOG) never reaches the worker. Whether a query
+// is on the instrument's own read-only list is the worker's to say, as only it holds the driver.
+
+import { consoleRefusal, type Policy } from '../scpi/policy';
+
+/** Every query passes the list check here: the list is the driver's, in the worker. */
+class AnyQuery extends Set<string> {
+  override has(): boolean {
+    return true;
+  }
+}
+const PAGE_POLICY: Policy = { allow: new Set<string>(), console: new AnyQuery() };
+
+/** Why the console's line is refused before it is posted, in the gate's English, or null when it may go. */
+export function pageRefusal(line: string): string | null {
+  return consoleRefusal(line, PAGE_POLICY);
+}
+
+/** A reason as a word key (under `bench.`) and its values. */
+export interface Why {
+  key: string;
+  vars?: Record<string, string>;
+}
+
+const RULES: readonly [RegExp, string, readonly string[]][] = [
+  [/^One query per line/, 'con.why.semicolon', []],
+  [/^The command holds a (line break or a )?character/, 'con.why.bytes', []],
+  [/^The command is empty\.$/, 'con.why.empty', []],
+  [/^"(.+)" is not a query\./, 'con.why.notQuery', ['line']],
+  [/^([A-Z]+) queries are not sent/, 'con.why.never', ['what']],
+  [/^"(.+)" is not on the list of read-only queries/, 'con.why.notListed', ['line']],
+  [/ is not connected: connect it first\.$/, 'con.why.notConnected', []],
+  [/ is paused for its front panel/, 'con.why.paused', []],
+  [/^No instrument /, 'con.why.gone', []],
+  [/^A name cannot hold/, 'nick.why.bad', []],
+  [/^A name has at most (\d+) characters \(this one has (\d+)\)\.$/, 'nick.why.long', ['max', 'n']],
+  [/ is not streaming: nothing was sent\.$/, 'stream.why.notStreaming', []],
+  [/ is busy: try again in a moment\.$/, 'stream.why.busy', []],
+  [/ still streams after "DATA:STREAM 0"/, 'stream.why.still', []],
+  [/ stopped streaming but was not identified \((.+)\)\.$/, 'stream.why.unknown', ['why']],
+];
+
+/** The reason `text` (the worker's or the gate's English) in the page's words: a key under `bench.` and values. */
+export function whyOf(text: string): Why {
+  for (const [re, key, names] of RULES) {
+    const m = re.exec(text);
+    if (m === null) continue;
+    if (names.length === 0) return { key: `bench.${key}` };
+    const vars: Record<string, string> = {};
+    names.forEach((n, i) => (vars[n] = m[i + 1]));
+    return { key: `bench.${key}`, vars };
+  }
+  return { key: 'bench.con.why.other', vars: { why: text } };
+}
+
+/** The console's memory for the visit (D64): the last 50 lines sent per instrument (Up/Down recall) and the last
+ * answers shown, so turning a card or opening the details again keeps them. */
+export const HISTORY_MAX = 50;
+export const SHOWN_MAX = 20;
+
+export interface Answer {
+  id: number;
+  sent: string;
+  text: string;
+  t: number;
+  ms: number | null;
+  timeout: boolean;
+  errors: readonly string[];
+}
+
+export class ConsoleMemory {
+  private readonly lines = new Map<string, string[]>();
+  private readonly answers = new Map<string, Answer[]>();
+  private next = 1;
+
+  history(key: string): readonly string[] {
+    return this.lines.get(key) ?? [];
+  }
+
+  /** Keeps a line sent (the same line twice in a row once), the newest last, at most `HISTORY_MAX`. */
+  remember(key: string, line: string): void {
+    const list = this.lines.get(key) ?? [];
+    if (list[list.length - 1] !== line) list.push(line);
+    if (list.length > HISTORY_MAX) list.splice(0, list.length - HISTORY_MAX);
+    this.lines.set(key, list);
+  }
+
+  shown(key: string): readonly Answer[] {
+    return this.answers.get(key) ?? [];
+  }
+
+  add(key: string, a: Omit<Answer, 'id'>): readonly Answer[] {
+    const list = [...(this.answers.get(key) ?? []), { ...a, id: this.next++ }].slice(-SHOWN_MAX);
+    this.answers.set(key, list);
+    return list;
+  }
+
+  clear(key: string): void {
+    this.answers.delete(key);
+  }
+}
+
+/** Up/Down through `history` from `at` (`history.length`: the field being typed, not in the history). Returns the
+ * new position, or `at` when there is nowhere to go. */
+export function recall(history: readonly string[], at: number, dir: -1 | 1): number {
+  const n = at + dir;
+  return n < 0 || n > history.length ? at : n;
+}

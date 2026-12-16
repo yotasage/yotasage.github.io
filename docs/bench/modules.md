@@ -345,3 +345,12 @@ stopAsk, stopMinutes }`.
   question (`stopAsk`, `stopMinutes`; `setStop`, `stopAfterMs` → ms or `Infinity`).
 - `parseSettings(text)`: never throws; no text, bad JSON or another `v` gives `DEFAULT_SETTINGS`, a field of the
   wrong kind its default. `serializeSettings`. `KNOWN_MODELS` (the models that always have a line in the panel).
+- K3 (D66): `connectOnLoad` (default false; `setConnectOnLoad`; stored only as `true`, anything else reads false).
+
+### `console.ts` (step K3)
+
+The page's side of the console and of nicknames: `pageRefusal(line)` (the policy's `consoleRefusal` with every query
+allowed, so a line refused whatever the instrument is never posted; the list check stays in the worker), `whyOf(text)`
+(the gate's, the nickname check's and the worker's English reasons as a word key under `bench.` with values; unknown
+ones as `bench.con.why.other` with the text), `ConsoleMemory` (per instrument: the last 50 lines sent, the last 20
+answers) and `recall` (Up/Down). Tests in `console.test.ts`.
