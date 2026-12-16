@@ -196,7 +196,10 @@ export async function m2Checks(page, { check, boot, shots, download }) {
   await page.click(`${RUN_STOP}.querySelector('[data-act="stop-cancel"]')`);
   await until('cancelled', 3000, () => page.eval(`(${STOP_STATE(RUN_STOP)} || {}).stop === 'none'`));
   const stillLogging = await page.eval(`${SESSION}.dataset.logging !== undefined`);
-  // One instrument's own: on meter 2's back, set during its log, then Cancel.
+  // One instrument's own: on meter 2's back, set during its log, then Cancel. C1: the run's Stop time panel is closed
+  // first (its own button): with the rail the run bar starts 60 px further right, and the open panel lies over meter 2's Details.
+  await page.eval(`(() => { const p = ${RUN_STOP}.closest('[role="group"][id]'); const b = p !== null ? document.querySelector('[aria-controls="' + p.id + '"]') : null; if (b !== null && !p.hidden) b.click(); })()`);
+  await sleep(200);
   await page.click(IN(1, '[data-act="flip"]'));
   await until('meter 2 back', 3000, () => page.eval(`${STOP_OF(CARD(1))} !== null`));
   await setStop(page, STOP_OF(CARD(1)), 'after', '0:10');

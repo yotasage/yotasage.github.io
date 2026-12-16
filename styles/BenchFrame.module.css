@@ -166,9 +166,24 @@
 /* The shell: as high as the window less the site's footer, which stays in sight under it. */
 .shell {
   display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   height: calc(100dvh - var(--bn-footer, 0px));
   min-height: 440px;
+  min-width: 0;
+}
+
+/* Under the top bar: the left rail (BenchRail.module.css), and right of it the run bar, the messages and the view. */
+.body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+}
+
+.main {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
   min-width: 0;
 }
 
@@ -290,6 +305,28 @@
   line-height: 1.3;
 }
 
+/* The site's search, outlined (from the Opus redesign): a bordered button on paper, its keys on a well. */
+.search {
+  height: 32px;
+  border: var(--bn-bw) solid var(--bn-line-strong);
+  background: var(--bn-surface);
+  color: var(--bn-ink-2);
+  box-shadow: var(--bn-shadow-1);
+}
+
+.search:hover,
+.search[aria-expanded='true'] {
+  border-color: var(--bn-ink-3);
+  background: var(--bn-well);
+}
+
+.search .kbd {
+  border-color: var(--bn-line);
+  background: var(--bn-well-2);
+  color: var(--bn-ink-2);
+  font-weight: 500;
+}
+
 /* Two or three buttons as one control: the pressed one is raised paper. */
 .seg {
   display: inline-flex;
@@ -361,89 +398,6 @@
   color: var(--bn-ink-3);
   font-style: normal;
   font-weight: 500;
-}
-
-/* ---- the views' tabs -------------------------------------------------------------------------------------------- */
-.tabs {
-  position: relative;
-  display: flex;
-  flex: 0 1 auto;
-  align-items: stretch;
-  gap: 2px;
-  margin-left: 14px;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 11px;
-  border: 0;
-  background: none;
-  color: var(--bn-ink-2);
-  font: inherit;
-  font-weight: 550;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 120ms var(--bn-ease);
-}
-
-.tab::after {
-  content: '';
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 0;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: var(--bn-ink);
-  opacity: 0;
-  transform: scaleX(0.6);
-  transition: opacity 160ms var(--bn-ease), transform 160ms var(--bn-ease);
-}
-
-.tab:hover {
-  color: var(--bn-ink);
-}
-
-.tab[aria-selected='true'] {
-  color: var(--bn-ink);
-  font-weight: 650;
-}
-
-.tab[aria-selected='true']::after {
-  opacity: 1;
-  transform: none;
-}
-
-.tab:focus-visible {
-  outline-offset: -3px;
-  border-radius: 8px;
-}
-
-.tabCount {
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--bn-warn-solid);
-  color: var(--bn-on-warn);
-  font-family: var(--bn-mono);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  line-height: 18px;
-  text-align: center;
-  box-sizing: border-box;
-}
-
-.tabDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--bn-go-solid);
 }
 
 /* ---- chips, tags and their panels ------------------------------------------------------------------------------- */
@@ -995,7 +949,6 @@
     animation: none;
   }
 
-  .tab::after,
   .run::after {
     transition: none;
   }
@@ -1007,30 +960,14 @@
   .wide {
     display: none;
   }
-
-  .tabs {
-    margin-left: 6px;
-  }
-
-  .tab {
-    padding: 0 8px;
-  }
 }
 
 @media (max-width: 1099px) {
-  .tab svg,
   .roomyBtn {
     display: none;
   }
 
   .runFacts .roomy {
-    display: none;
-  }
-}
-
-/* A narrow window: the theme switch goes (it is in the site's settings, as on every page of the site). */
-@media (max-width: 919px) {
-  .themes {
     display: none;
   }
 }
@@ -1042,6 +979,13 @@
     flex-direction: column;
     height: auto;
     min-height: calc(100dvh - var(--bn-footer, 0px) - 56px);
+  }
+
+  .body,
+  .main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
   }
 
   .title {
@@ -1061,55 +1005,6 @@
   .iconBtn {
     min-width: 44px;
     height: 44px;
-  }
-
-  .tabs {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 40;
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0;
-    height: calc(56px + env(safe-area-inset-bottom));
-    margin: 0;
-    padding-bottom: env(safe-area-inset-bottom);
-    border-top: var(--bn-bw) solid var(--bn-line);
-    background: var(--bn-surface);
-    box-sizing: border-box;
-  }
-
-  .tab {
-    flex-direction: column;
-    justify-content: center;
-    gap: 3px;
-    padding: 0 2px;
-    font-size: 0.6875rem;
-    min-width: 0;
-  }
-
-  .tab svg {
-    display: block;
-  }
-
-  .tab > span:not(.tabCount):not(.tabDot) {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .tab::after {
-    top: 0;
-    bottom: auto;
-    border-radius: 0 0 2px 2px;
-  }
-
-  .tabCount,
-  .tabDot {
-    position: absolute;
-    top: 6px;
-    left: calc(50% + 6px);
   }
 
   .run {
@@ -1202,10 +1097,6 @@
   .toolbarEnd {
     flex-wrap: nowrap;
     margin-left: 0;
-  }
-
-  .tabs {
-    overflow: visible;
   }
 
   .viewNote {

@@ -53,7 +53,7 @@ language, so the page reads as one design. Keep Fable's harness ids and `data-*`
 
 | Step | Scope | Status |
 | --- | --- | --- |
-| C1 | The frame: rail (views, roster, theme and language, 60 px fold), top bar without views, Opus's search button | |
+| C1 | The frame: rail (views, roster, theme and language, 60 px fold), top bar without views, Opus's search button | Done ([notes-C1.md](notes-C1.md)) |
 | C2 | Run bar (Gemini's, with "n of m connected") and the warnings (chip, tab badge, new rows) | |
 | C3 | Files view (Gemini's) | |
 | C4 | Clocks view (Opus's) | |

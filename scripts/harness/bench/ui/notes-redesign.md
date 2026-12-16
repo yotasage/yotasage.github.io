@@ -13,6 +13,7 @@ run or changed: it writes `public/og/instruments.png` and still presses "Got it,
 | all | `dom.mjs`: `TAB(id)`, a view's tab | views are tabs |
 | b3 | reads "No output on: nothing to write" | the file line's new words |
 | d1 (note), u3, u5, t4 | the note field is found in the run bar's Note panel; the stop question is `[role="group"][aria-labelledby]` | `#bench-session-more` is gone; the chips' panels are `role="group"` too |
+| v2 (C1) | the card beside the inspector must be at least its least width, 300 px, instead of as high as before | the rail takes 60 px: at 1280 px four cards are two and two before the inspector opens, so the card gets narrower and shorter when it opens |
 | v2, v6 | the button stays "Details"; the focus goes to it | "Back to reading" is gone |
 | v3 | **new behaviour**: the front stays shown, not inert, and is written to beside its inspector | was: hidden, inert, not written |
 | v5 | **new behaviour**: no `all-faces`; a second card's Details closes the first | one inspector at a time |
@@ -42,6 +43,7 @@ run or changed: it writes `public/og/instruments.png` and still presses "Got it,
 | y14 | also asserts that the tab opens the view on all instruments (the old bar button did; the check relied on it) | see faults |
 | q1, q2 | the meter is asked and read before the supply's details open; meter 1's opened again for q2 | one inspector |
 | q5 | meter 1's inspector closed before the 390 px step | a sheet on a phone |
+| t8 (C1) | the run's Stop time panel is closed by its own button before meter 2's Details is pressed | the rail moves the run bar 60 px right, and the open panel then lies over that button |
 | t2 | Settings left by the Instruments tab | `settings-close` is gone |
 | z1–z8 | clocks are `li[data-key]`; the Clocks view is shown before its words are read; sizes and contrast measured in the Files and the Clocks view in turn | header row; two views |
 | mf2 | a card's own waits are under its front | moved |

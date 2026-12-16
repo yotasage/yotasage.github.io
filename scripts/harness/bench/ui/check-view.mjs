@@ -66,15 +66,15 @@ export async function viewChecks(page, check, boot) {
   const other0 = await page.eval(live(1, 'value'));
   await sleep(1500);
   const b = await page.eval(`(() => { const p = ${PANELS}[0]; const f = p.querySelector('[data-act="flip"]'); const fr = ${front(0)}; const bk = ${back(0)}; return {
-    face: p.dataset.face, label: f.textContent.trim(), expanded: f.getAttribute('aria-expanded'), text: p.innerText, h: p.getBoundingClientRect().height,
+    face: p.dataset.face, label: f.textContent.trim(), expanded: f.getAttribute('aria-expanded'), text: p.innerText, h: p.getBoundingClientRect().height, w: p.getBoundingClientRect().width,
     frontShown: getComputedStyle(fr).visibility !== 'hidden' && fr.inert !== true && fr.getBoundingClientRect().height > 0, backShown: getComputedStyle(bk).display !== 'none' && bk.inert === false,
     backButtons: bk.querySelectorAll('button').length, others: ${FACES}.slice(1).join(), age: bk.querySelector('[data-live="b:age"]').textContent, rows: bk.querySelector('[data-live="b:rows"]').textContent }; })()`);
   const frozen1 = await page.eval(live(0, 'value'));
   const other1 = await page.eval(live(1, 'value'));
   check('v2 "Details" turns one card to its back',
     b.face === 'back' && b.label === 'Details' && b.expanded === 'true' && /Missed/.test(b.text) && /Firmware/.test(b.text) && /Last poll/.test(b.text) && /Units on this instrument/.test(b.text)
-      && b.backShown && b.backButtons >= 15 && b.others === 'front,front,front' && b.h >= d[0].h - 0.5 && b.age !== '' && b.rows !== '',
-    `meter 1: ${b.face}, button "${b.label}" (aria-expanded ${b.expanded}), counters, latency, firmware and its own units in sight, ${b.backButtons} pins; the other three stay on the front; the card is ${Math.round(b.h)} px high (${Math.round(d[0].h)} before: never shorter)`);
+      && b.backShown && b.backButtons >= 15 && b.others === 'front,front,front' && b.w >= 299.5 && b.age !== '' && b.rows !== '',
+    `meter 1: ${b.face}, button "${b.label}" (aria-expanded ${b.expanded}), counters, latency, firmware and its own units in sight, ${b.backButtons} pins; the other three stay on the front; the card is ${Math.round(b.w)} × ${Math.round(b.h)} px beside the inspector (never under its least width, 300 px; ${Math.round(d[0].h)} px high before)`);
   // The redesign: the back is an inspector beside the cards, so the front is not hidden, not inert and is written on.
   check('v3 the front stays in sight and is written to beside its details',
     b.frontShown && frozen0 !== frozen1 && other0 !== other1 && d[0].backGone,

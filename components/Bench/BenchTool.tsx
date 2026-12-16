@@ -1,7 +1,7 @@
 import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { REQUEST_FILTERS } from '../../lib/bench/transport/webserial';
-import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, SETTINGS_KEY, stopAfterMs } from '../../lib/bench/view/settings';
+import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, SETTINGS_KEY, showsBack, stopAfterMs } from '../../lib/bench/view/settings';
 import { type BenchClient, type BenchSupport, benchSupport } from '../../lib/bench/worker/client';
 import { type BusyView, errorText, type SimTest, type Snapshot } from '../../lib/bench/worker/protocol';
 import { openBenchClient } from '../../lib/bench/worker/spawn';
@@ -16,6 +16,7 @@ import DiagnosticsDialog from './DiagnosticsDialog';
 import { type DiagOpen, DiagOpenContext } from './diagOpen';
 import FilesList from './FilesList';
 import AppBar, { BENCH_TABS, type BenchTab, tabId, viewId } from './frame/AppBar';
+import Rail from './frame/Rail';
 import InstrumentsView from './InstrumentsView';
 import { fmtDuration, LiveBus } from './live';
 import { simNames, whyText } from './Nickname';
@@ -56,7 +57,8 @@ interface SerialLike {
  * server). A snapshot renders the page; the numbers between snapshots go round React through `LiveBus`.
  *
  * The frame is as high as the window (less the site's footer, which is measured and stays in sight): the top bar
- * with the five views as tabs, the run bar, what the visitor must be told, and one view at a time: Instruments
+ * across it, the left rail (the five views as tabs, the instruments, theme and language; C1), and right of the rail
+ * the run bar, what the visitor must be told, and one view at a time: Instruments
  * (cards or the bench view), Files, Clocks, Diagnostics, Settings. Instruments, Files and Clocks stay mounted
  * while another view shows (a meter's statistics, a file's wait and the clocks' ages go on); Diagnostics and
  * Settings are mounted while shown.
@@ -334,6 +336,11 @@ export default function BenchTool() {
       if (part !== null) part.scrollIntoView({ block: 'start' });
     }, 120);
   }, [setTab, update]);
+  // C1: a press on the rail's roster: that instrument's inspector, in the Instruments view.
+  const toInstrument = useCallback((key: string): void => {
+    update((st) => setBacks({ ...st, backs: [] }, [key], true));
+    setTab('instruments');
+  }, [setTab, update]);
   // The bench view's "Skip the instruments": the Files view, with the focus on its list.
   const toFiles = useCallback((): void => {
     setTab('files');
@@ -364,61 +371,67 @@ export default function BenchTool() {
   let eventsBytes = 0;
   if (snap !== null) for (const f of snap.files) if (f.current && f.kind === 'events') eventsBytes += f.size;
   const writing = logging && snap !== null && snap.files.some((f) => f.current && f.kind === 'data' && f.state === 'writing');
+  const inspectedInst = instruments.find((i) => showsBack(settings, i.key));
+  const inspected = inspectedInst !== undefined ? inspectedInst.key : null;
   const view = (id: BenchTab): { role: 'tabpanel'; id: string; 'aria-labelledby': string; hidden: boolean; className: string; 'data-bench-view': BenchTab } =>
     ({ role: 'tabpanel', id: viewId(id), 'aria-labelledby': tabId(id), hidden: tab !== id, className: frame.view, 'data-bench-view': id });
 
   return (
     <DiagOpenContext.Provider value={opener}>
       <div className={frame.shell} ref={shell} data-bench-tab={tab}>
-        <AppBar tab={tab} onTab={pickTab} unseen={unseen} writing={writing} note={<BenchNote />} />
+        <AppBar tab={tab} note={<BenchNote />} />
+        <div className={frame.body}>
+          <Rail tab={tab} onTab={pickTab} unseen={unseen} writing={writing} instruments={instruments} inspected={inspected} onInstrument={toInstrument} />
+          <div className={frame.main}>
+            {client !== null && ready ? (
+              <SessionBar logging={logging} hasRun={snap !== null && snap.files.some((f) => f.current && f.kind === 'data')} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} settings={settings} instruments={instruments} stopAt={snap !== null ? snap.stopAt : null} unseen={unseen} onWarnings={toWarnings} />
+            ) : (
+              <div className={frame.run} aria-hidden="true">
+                <p className={frame.runState} data-state="off"><span className={frame.runMark} />{t('bench.log.off')}</p>
+              </div>
+            )}
 
-        {client !== null && ready ? (
-          <SessionBar logging={logging} hasRun={snap !== null && snap.files.some((f) => f.current && f.kind === 'data')} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} settings={settings} instruments={instruments} stopAt={snap !== null ? snap.stopAt : null} unseen={unseen} onWarnings={toWarnings} />
-        ) : (
-          <div className={frame.run} aria-hidden="true">
-            <p className={frame.runState} data-state="off"><span className={frame.runMark} />{t('bench.log.off')}</p>
-          </div>
-        )}
-
-        <div className={frame.notices}>
-          {support !== null && support.message !== null && <p className={frame.notice} data-tone="bad" role="alert">{t('bench.support.none', { why: support.message })}</p>}
-          {support !== null && support.message === null && !support.serial && <p className={frame.notice}>{t('bench.support.noSerial')}</p>}
-          {otherTab && <p className={frame.notice} role="status">{t('bench.boot.otherTab')}</p>}
-          {bootError !== null && <p className={frame.notice} data-tone="bad" role="alert">{t('bench.boot.failed', { why: bootError })}</p>}
-          {fatal !== null && <p className={frame.notice} data-tone="bad" role="alert">{t('bench.fatal', { why: fatal })}</p>}
-          {snap !== null && snap.boot === 'ended' && <p className={frame.notice}>{t('bench.boot.ended')}</p>}
-          {actionError !== null && (
-            <p className={frame.notice} data-tone="bad" role="alert" data-testid="bench-action-error">
-              <span>{t('bench.actionError', { why: whyText(actionError, t) })}</span>
-              <button type="button" className={styles.linkBtn} onClick={() => setActionError(null)}>{t('bench.dismiss')}</button>
-            </p>
-          )}
-          {snap !== null && snap.problems.length > 0 && (
-            <div className={frame.notice} data-tone="bad">
-              <strong>{t('bench.problems')}</strong>
-              <ul>{snap.problems.slice(-5).map((p, i) => <li key={i}>{p}</li>)}</ul>
+            <div className={frame.notices}>
+              {support !== null && support.message !== null && <p className={frame.notice} data-tone="bad" role="alert">{t('bench.support.none', { why: support.message })}</p>}
+              {support !== null && support.message === null && !support.serial && <p className={frame.notice}>{t('bench.support.noSerial')}</p>}
+              {otherTab && <p className={frame.notice} role="status">{t('bench.boot.otherTab')}</p>}
+              {bootError !== null && <p className={frame.notice} data-tone="bad" role="alert">{t('bench.boot.failed', { why: bootError })}</p>}
+              {fatal !== null && <p className={frame.notice} data-tone="bad" role="alert">{t('bench.fatal', { why: fatal })}</p>}
+              {snap !== null && snap.boot === 'ended' && <p className={frame.notice}>{t('bench.boot.ended')}</p>}
+              {actionError !== null && (
+                <p className={frame.notice} data-tone="bad" role="alert" data-testid="bench-action-error">
+                  <span>{t('bench.actionError', { why: whyText(actionError, t) })}</span>
+                  <button type="button" className={styles.linkBtn} onClick={() => setActionError(null)}>{t('bench.dismiss')}</button>
+                </p>
+              )}
+              {snap !== null && snap.problems.length > 0 && (
+                <div className={frame.notice} data-tone="bad">
+                  <strong>{t('bench.problems')}</strong>
+                  <ul>{snap.problems.slice(-5).map((p, i) => <li key={i}>{p}</li>)}</ul>
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        <main className={frame.views} id="main-content">
-          <section {...view('instruments')}>
-            <InstrumentsView client={client} snap={snap} ready={ready} serial={support !== null ? support.serial : null} instruments={instruments} anyLinked={anyLinked} settings={settings} update={update} guard={guard} bus={bus} run={run} onAdd={addInstrument} loadConnected={loadConnected} onLoadSetting={openLoadSetting} onSkip={toFiles} />
-          </section>
-          <section {...view('files')}>
-            {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} folder={snap !== null ? snap.folder : null} busy={snap !== null ? snap.busy : NO_BUSY} instruments={instruments} onMeterFiles={toMeterFiles} />}
-          </section>
-          <section {...view('clocks')}>
-            {client !== null && ready && <ClocksSection instruments={instruments} busy={snap !== null ? snap.busy : NO_BUSY} client={client} />}
-          </section>
-          <section {...view('diagnostics')}>
-            {client !== null && tab === 'diagnostics' && <DiagnosticsDialog key={diagKey.n} client={client} instruments={instruments} start={diagKey.key} onDebug={opener.debug} />}
-          </section>
-          <section {...view('settings')}>
-            {tab === 'settings' && <SettingsPanel settings={settings} update={update} models={instruments.map((i) => i.model)} connected={instruments.filter((i) => STARTABLE.has(i.status)).map((i) => i.key)} onDebug={client !== null ? opener.debug : null} />}
-          </section>
-          {pageBusy.length > 0 && <div className={frame.tray}>{pageBusy.map((b) => <Busy key={b.id} busy={b} />)}</div>}
-        </main>
+            <main className={frame.views} id="main-content">
+              <section {...view('instruments')}>
+                <InstrumentsView client={client} snap={snap} ready={ready} serial={support !== null ? support.serial : null} instruments={instruments} anyLinked={anyLinked} settings={settings} update={update} guard={guard} bus={bus} run={run} onAdd={addInstrument} loadConnected={loadConnected} onLoadSetting={openLoadSetting} onSkip={toFiles} />
+              </section>
+              <section {...view('files')}>
+                {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} folder={snap !== null ? snap.folder : null} busy={snap !== null ? snap.busy : NO_BUSY} instruments={instruments} onMeterFiles={toMeterFiles} />}
+              </section>
+              <section {...view('clocks')}>
+                {client !== null && ready && <ClocksSection instruments={instruments} busy={snap !== null ? snap.busy : NO_BUSY} client={client} />}
+              </section>
+              <section {...view('diagnostics')}>
+                {client !== null && tab === 'diagnostics' && <DiagnosticsDialog key={diagKey.n} client={client} instruments={instruments} start={diagKey.key} onDebug={opener.debug} />}
+              </section>
+              <section {...view('settings')}>
+                {tab === 'settings' && <SettingsPanel settings={settings} update={update} models={instruments.map((i) => i.model)} connected={instruments.filter((i) => STARTABLE.has(i.status)).map((i) => i.key)} onDebug={client !== null ? opener.debug : null} />}
+              </section>
+              {pageBusy.length > 0 && <div className={frame.tray}>{pageBusy.map((b) => <Busy key={b.id} busy={b} />)}</div>}
+            </main>
+          </div>
+        </div>
 
         {client !== null && ready && logging && since > 0 && <LogStrip since={since} guard={guard} bus={bus} client={client} run={run} />}
         {client !== null && debugOpen && <DebugDialog client={client} settings={settings} view={{ view: settings.view, diagnosticsOpen: tab === 'diagnostics', simulated: snap !== null && snap.simulated, boot: snap !== null ? snap.boot : null }} onClose={closeDebug} />}
