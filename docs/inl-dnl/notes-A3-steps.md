@@ -133,7 +133,7 @@ Later on 2026-12-14, on the laptop, at 6738942b plus the A3/B3 harness (3d9c84f4
 ## For later
 
 - `lib/inl/steps.ts` is 40 150 B of the 40 960 B budget. `jumpSpacing` and `noiseBlocks` are the parts to move out
-  (a `stepsNoise.ts`) before anything is added.
+  (a `stepsNoise.ts`) before anything is added. Done in step S1 (2026-12-16): they are in `lib/inl/stepsNoise.ts`.
 - `visitMeasurer` (hand splits and merges) has no σ_d, so a hand-edited visit under 8 readings is clipped without the
   floor of change 5.
 - A log that mixes a short and a long dwell starts at the window of the more numerous.
