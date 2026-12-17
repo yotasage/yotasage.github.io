@@ -391,6 +391,23 @@
   width: 100%;
 }
 
+/* BL550 (C7e): Start, Stop or a dimmed Start is one row, its size an hour at the row's right end, so the rows under it
+   keep their place when the instrument is disconnected and connected again. */
+.menuStart {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.menuStart > [data-bytes] {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
 /* ---- C7b, option Sizes: Detailed's strip and the minute's figures ---------------------------------------------------- */
 .detail {
   min-width: 0;

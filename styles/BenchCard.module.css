@@ -109,6 +109,27 @@
   min-width: 0;
 }
 
+/* C7e: a card is moved by its head (components/Bench/reorder.ts): dragged with a mouse, or after a long press by
+   touch; lifted, it is raised over the others, which make room. */
+.head {
+  cursor: grab;
+}
+
+.card[data-lifted] {
+  position: relative;
+  z-index: 6;
+  box-shadow: var(--bn-shadow-2);
+  cursor: grabbing;
+}
+
+@media (hover: none) {
+  .head {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
 .head > .mark {
   margin-top: 5px;
 }
@@ -263,7 +284,7 @@
   min-width: 0;
 }
 
-/* One line under the display: whether it logs, the link's words when they matter, and the file with its rows. */
+/* One line under the display: whether it logs, and the file with its rows. */
 .statusRow {
   display: flex;
   align-items: baseline;
@@ -288,9 +309,11 @@
   color: var(--bn-warn);
 }
 
+/* The link's words, under the actions (BL550: a Pause or a Disconnect that brings them moves no button). */
 .status {
   min-width: 0;
   color: var(--bn-ink-2);
+  font-size: 0.75rem;
 }
 
 .status [data-reason],
@@ -299,7 +322,7 @@
 }
 
 /* While all is well the link's words are for a screen reader only: the mark and "Logging" say it. */
-.statusRow:not([data-attention]) .status {
+.status:not([data-attention]) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -308,13 +331,7 @@
   white-space: nowrap;
 }
 
-.statusRow[data-attention] {
-  flex-wrap: wrap;
-}
-
-.statusRow[data-attention] .status {
-  flex: 1 1 100%;
-  order: 3;
+.status[data-attention] {
   padding: 4px 8px;
   border-radius: 4px;
   background: var(--bn-warn-soft);
@@ -323,7 +340,7 @@
   overflow-wrap: anywhere;
 }
 
-.card[data-tone='bad'] .statusRow[data-attention] .status {
+.card[data-tone='bad'] .status[data-attention] {
   background: var(--bn-bad-soft);
 }
 
@@ -359,7 +376,6 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  margin-top: auto;
   padding-top: 2px;
 }
 
@@ -393,6 +409,15 @@
   }
 
   .actions [data-short] {
+    display: none;
+  }
+}
+
+/* BL550 (C7e): between the folded icons and the long size line, the labelled buttons need the room of Start's size an
+   hour (≈ 75 px; without it Pause reading or Disconnect stuck out of a 446 px card, and the slots left their place
+   when Start came or went). The session bar still says the size of them all; a wider or a folded card says its own. */
+@container (min-width: 400px) and (max-width: 519px) {
+  .actions [data-bytes] {
     display: none;
   }
 }

@@ -20,6 +20,8 @@ import ScreenFront from './ScreenFront';
 import { warnLabel } from './Warnings';
 import { Ident, instName } from './Nickname';
 import { StartButton } from './LogPlan';
+import ActionSlot from './ActionSlot';
+import OrderButtons from './OrderButtons';
 
 /** What a panel shows that is the page's own: kept by the bench while it is not drawn, gone with the visit. */
 export interface PanelView {
@@ -50,6 +52,10 @@ interface Props {
   /** Whether its details are open under or beside it (one at a time, where the bench has its own Details toggle),
    * or null where a front has none (two or one per row: its Details button then shows it one at a time with them). */
   detailsOpen: boolean | null;
+  /** C7e: its place among the fronts, their count and the deck's move (OrderButtons, a stable function). */
+  place: number;
+  count: number;
+  onOrder: (key: string, delta: number) => void;
 }
 
 interface Said {
@@ -93,7 +99,7 @@ const asShown = (word: string): string => (word === '' ? '' : word.charAt(0).toU
  * instrument. The keys are one tab stop: the arrow keys move among them by where they are drawn (step U5).
  * The numbers go round React as on the cards (`LiveWriter`); a press renders this one panel.
  */
-function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onDetails, detailsOpen }: Props) {
+function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onDetails, detailsOpen, place, count, onOrder }: Props) {
   const { t } = useI18n();
   const root = useRef<HTMLElement | null>(null);
   const writer = useRef<LiveWriter | null>(null);
@@ -530,8 +536,9 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
       ref={root}
       aria-label={name}
       data-testid="bench-front"
+      data-order-key={key}
     >
-      <div className={styles.head}>
+      <div className={styles.head} data-drag-handle="">
       <header className={styles.slim}>
         <h3 className={styles.unitName}>{inst.model}</h3>
         {unseen > 0 && (
@@ -547,6 +554,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
           {t(pillText)}
         </span>
         {inst.file !== null && <span className={styles.file} title={inst.file}>{inst.file}</span>}
+        <OrderButtons id={key} place={place} count={count} onOrder={onOrder} />
       </header>
       <div className={styles.row2}>
         <p className={styles.state} role="status" title={held ? t('bench.hold.status') : t(`bench.status.${inst.status}`)}>
@@ -554,16 +562,25 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
           <StatusWords inst={inst} held={held} t={t} className={bench.dim} withReason={!plate} />
         </p>
         <span className={styles.slimEnd}>
+          {(inst.status === 'absent' || inst.status === 'disconnected') && !inst.simulated && <button type="button" className={bench.btnSmall} onClick={() => run(() => client.forget(key))}>{t('bench.panel.forget')}</button>}
           {inst.logging ? (
             <Confirm label={t('bench.log.stop')} className={bench.btnSmall} act="stop" guard={guardMine} question={(time) => t('bench.guard.stopOne', { time })} yes={t('bench.guard.yesStop')} no={t('bench.guard.no')} onYes={() => run(() => client.stopLog([key]))} />
           ) : (
             <StartButton inst={inst} settings={settings} client={client} run={run} className={bench.btnSmall} act="start" primary disabled={!canLog} label={t('bench.log.start')} />
           )}
-          {inst.status === 'connected' && <button type="button" className={bench.btnSmall} data-act="give" disabled={inst.files} title={t('bench.panel.giveHelp')} onClick={() => run(() => client.panel(key, true))}>{t('bench.panel.give')}</button>}
-          {inst.status === 'paused' && <button type="button" className={bench.btnSmall} data-act="take" data-primary="" onClick={() => run(() => client.panel(key, false))}>{t('bench.panel.take')}</button>}
-          {live && <Confirm label={t('bench.panel.disconnect')} className={bench.btnSmall} act="disconnect" disabled={inst.files} guard={guardMine} question={(time) => t('bench.guard.ends', { time })} yes={t('bench.guard.yes')} no={t('bench.guard.no')} onYes={() => run(() => client.disconnect(key))} />}
-          {inst.status === 'disconnected' && <button type="button" className={bench.btnSmall} data-act="connect" data-primary="" onClick={() => run(() => client.connect(key))}>{t('bench.panel.connect')}</button>}
-          {(inst.status === 'absent' || inst.status === 'disconnected') && !inst.simulated && <button type="button" className={bench.btnSmall} onClick={() => run(() => client.forget(key))}>{t('bench.panel.forget')}</button>}
+          {/* BL550 (C7e): Pause and Resume, and Disconnect and Connect, each take turns in one place. */}
+          {(inst.status === 'connected' || inst.status === 'paused') && (
+            <ActionSlot slot="read" ghosts={[{ className: bench.btnSmall, label: t('bench.panel.give') }, { className: bench.btnSmall, label: t('bench.panel.take') }]}>
+              {inst.status === 'connected' ? <button type="button" className={bench.btnSmall} data-act="give" disabled={inst.files} title={t('bench.panel.giveHelp')} onClick={() => run(() => client.panel(key, true))}>{t('bench.panel.give')}</button>
+                : <button type="button" className={bench.btnSmall} data-act="take" data-primary="" onClick={() => run(() => client.panel(key, false))}>{t('bench.panel.take')}</button>}
+            </ActionSlot>
+          )}
+          {(live || inst.status === 'disconnected') && (
+            <ActionSlot slot="link" ghosts={[{ className: bench.btnSmall, label: t('bench.panel.disconnect') }, { className: bench.btnSmall, label: t('bench.panel.connect') }]}>
+              {live ? <Confirm label={t('bench.panel.disconnect')} className={bench.btnSmall} act="disconnect" disabled={inst.files} guard={guardMine} question={(time) => t('bench.guard.ends', { time })} yes={t('bench.guard.yes')} no={t('bench.guard.no')} onYes={() => run(() => client.disconnect(key))} />
+                : <button type="button" className={bench.btnSmall} data-act="connect" data-primary="" onClick={() => run(() => client.connect(key))}>{t('bench.panel.connect')}</button>}
+            </ActionSlot>
+          )}
           {detailsOpen === null && <button type="button" className={bench.btnSmall} data-act="front-details" title={t('bench.deck.toDetailsHelp')} onClick={() => onDetails(key)}>{t('bench.deck.toDetails')}</button>}
         </span>
       </div>

@@ -24,10 +24,10 @@ done the row is removed and recorded there too.
 | [backlog/other.md](backlog/other.md) | Site, Resistor lookup, QR code reader/generator, serial monitor, other tools | 66 |
 | [backlog/inl-dnl.md](backlog/inl-dnl.md) | INL & DNL analyser | 102 |
 | [backlog/inl-dnl-2.md](backlog/inl-dnl-2.md) | INL & DNL analyser (BL457 on) | 37 |
-| [backlog/bench.md](backlog/bench.md) | Instrument control (BL521 on; BL522 done) | 8 |
+| [backlog/bench.md](backlog/bench.md) | Instrument control (BL521 on; BL522 and BL550 done) | 25 |
 | [backlog/python.md](backlog/python.md) | Python playground | 4 |
 | [backlog/plotter.md](backlog/plotter.md) | Plotter & waveform viewer (BL210–BL222 scheduled into its plan; BL223, BL231–BL238, BL300, BL600; BL224 and BL227 done; BL225, BL228–BL230 moved to the FFT plan) | 12 |
 | [backlog/fft.md](backlog/fft.md) | FFT & Spectrum Analyzer (BL225, BL228–BL230 scheduled into its plan; BL300–BL399, next BL348; done rows in [backlog/done.md](backlog/done.md)) | 29 |
 | [backlog/done.md](backlog/done.md) | Done, merged, and removed history | — |
 
-Total open items: **416** (the sum of the table; 2026-12-13, after merging fft, inl-dnl-3 and serial-monitor, the serial monitor's third feedback W1–W7 (BL640–BL665 added, BL646 done), adding BL500–BL503 and BL635, and BL504–BL505 added and done; 2026-12-14: BL506 added, then BL507–BL508, then BL509–BL510; 2026-12-16: BL511–BL517 from the INL A3/B3 work, then BL515 done, then BL513 done, then BL516 done; BL518–BL520 from step S4, then BL514 done in S5, then BL512 done in S6, then BL511 done in S7; Instrument control on `bench-ui`, merged 2026-12-17 with its ids moved by ten: BL521–BL523 added, BL522 done in X8, BL524 added in K1, BL525 in K2, BL546 added (urgent), BL547–BL550 from the owner's run 5).
+Total open items: **415** (the sum of the table; 2026-12-13, after merging fft, inl-dnl-3 and serial-monitor, the serial monitor's third feedback W1–W7 (BL640–BL665 added, BL646 done), adding BL500–BL503 and BL635, and BL504–BL505 added and done; 2026-12-14: BL506 added, then BL507–BL508, then BL509–BL510; 2026-12-16: BL511–BL517 from the INL A3/B3 work, then BL515 done, then BL513 done, then BL516 done; BL518–BL520 from step S4, then BL514 done in S5, then BL512 done in S6, then BL511 done in S7; Instrument control on `bench-ui`, merged 2026-12-17 with its ids moved by ten: BL521–BL523 added, BL522 done in X8, BL524 added in K1, BL525 in K2, BL546 added (urgent), BL547–BL550 from the owner's run 5; BL550 done in C7e on `bench-ui-c7`).

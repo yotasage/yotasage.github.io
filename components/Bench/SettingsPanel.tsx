@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Units } from '../../lib/bench/view/format';
-import { type BenchSettings, clearOverride, clearOverrides, isSet, KNOWN_MODELS, type Look, LOOKS, modelScope, type Override, overrides, resolve, setConnectOnLoad, setReconnect, setStop, setView, STOP_MINUTES_MAX, TOOL } from '../../lib/bench/view/settings';
+import { type BenchSettings, clearOverride, clearOverrides, isSet, KNOWN_MODELS, type Look, LOOKS, modelScope, type Override, overrides, resolve, setConnectOnLoad, setReconnect, setStop, setView, STOP_MINUTES_MAX, TOOL, dropFromOrders } from '../../lib/bench/view/settings';
 import { useI18n } from '../../lib/ui/i18n';
 import { SITE_REPOSITORY } from '../../lib/ui/pageHeadMeta';
 import styles from '../../styles/Bench.module.css';
@@ -290,7 +290,7 @@ export default function SettingsPanel({ settings, update, models, connected, onD
             )}
           </section>
 
-          <HiddenList hidden={hidden} client={client} />
+          <HiddenList hidden={hidden} client={client} onForgotten={(key) => update((s) => dropFromOrders(s, key))} />
 
           {debugLog !== null && <DebugLogCard ctl={debugLog} onFiles={onFiles} />}
 

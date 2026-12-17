@@ -1,7 +1,7 @@
 # Instrument control, the page in a browser: the checks (part 3)
 
 Each check by id, continued from [checks-2.md](checks-2.md): steps C6b (Remove an instrument), C7b–C7c (the card
-experiments) and G3 (the debug log's page). The names used for the page are in [checks.md](checks.md)'s head; how to
+experiments), C7e (moving the cards and fronts; BL550) and G3 (the debug log's page). The names used for the page are in [checks.md](checks.md)'s head; how to
 run them is in the [README](README.md), and each part's file in its "Files" table.
 
 | Id | What must hold |
@@ -26,6 +26,20 @@ run them is in the [README](README.md), and each part's file in its "Files" tabl
 | cx10 | An instrument's own length in its inspector (`data-own="trend"`, "Use the tool’s setting (2 h)" first) is stored on its scope and listed in "Instruments that differ". |
 | cx11 | A supply's label menu (Fable's Popover) sets 30 min at once, stays open, closes on Escape, and works on the turned side. |
 | cx12 | An hour of meter 1 filled through `window.__benchTrend` (the core, on the simulated bench only) with one spike 25 min ago is drawn as min–max per pixel column (the spike in the canvas's top quarter, the line reaching the left edge), each draw under 8 ms (`DRAW_TIMES`); Detailed's max equals the strip's, the rate is 5 /s, and a minute again gives the ring's room back. |
+| dr1 | Step C7e (`check-c7e.mjs`, after C7b's and alone with `--c7e`, on `#sim` at 1366 × 768): meter 2 dragged by its head onto the last card takes place 4 of 4: the cards' order, `bench.settings`' `cardOrder`, "… moved to place 4 of 4." in `bench-order-said`, and no card left lifted or translated. |
+| dr2 | The rail's roster (`data-roster`) is in the cards' new order. |
+| dr3 | The bench view's fronts keep the page's own order and `frontOrder` stays empty. |
+| dr4 | At 1366 × 1100 a front dragged by its head into the next front's place takes it; `frontOrder` is kept and `cardOrder` is unchanged. |
+| dr5 | A front's Move later (`front-later`) moves it one place later and Alt+ArrowUp back; the focus stays on that button, in the moved front. |
+| dr6 | BL550 on a front: Pause reading (`give`) and Resume reading (`take`) have the same x, y and width (relative to the front), and Disconnect, Connect and Disconnect again too. |
+| dr7 | Both orders and the roster's are the same after a reload. |
+| dr8 | Alt+ArrowLeft on a card's focused Details moves the card one place earlier ("place 3 of 4"), with the focus kept; its ⋯ menu has Move earlier and Move later on, and Move earlier moves it once more with the focus on its ⋯. |
+| dr9 | In the bench view a front held near the area's lower edge scrolls it by more than 40 px in 600 ms; Escape puts the front back (no change, nothing lifted or translated, "… stays at place 1 of 4."). |
+| dr10 | By touch emulation a 40 px swipe from a card's head lifts nothing and moves nothing; a press held still is not lifted at 250 ms and is at 600 ms (`data-lifted`), and the finger then moves it onto the next card. |
+| dr11 | BL550 on a card, four in a row at 1366 px (the actions as icons): Pause/Resume and Disconnect/Connect keep their boxes in the Screen and the Standard look. |
+| dr12 | The same at 1000 × 768 (two in a row, the labels shown, `--cols` 2, nothing of the action row past the card's edge); at 1366 px `--cols` is 4 and the labels are folded away. |
+| dr13 | With `?cards=sizes`: Standard (Pause/Resume) and Detailed (both pairs) on the card, Compact in its ⋯ menu (`card-acts`, both pairs; the menu stays open on a press, so its rows keep their places too), each pair keeps one box; the cards keep the visitor's order there. |
+| dr14 | With both orders cleared, the cards are in the page's own order again (meters first, each kind by serial). |
 | g1 | Step G3 (`check-g3.mjs`, last in `check.mjs` and alone with `--g3`, on `#sim` at 1280 × 900): Settings has the Debug log card (`bench-debug-log`), off: what it is and that it is never sent, eleven ticks in words (all but idle and the SCPI trace ticked; the SCPI trace marked large, idle asking the browser); nothing in OPFS (`bench/debug`), `sessionStorage` or the worker before Start. |
 | g2 | The idle tick asks the browser at the click: refused, it stays off and says so; allowed, it is ticked (or, without `IdleDetector`, it stays off and says so). |
 | g3 | Start: one `debugStart` with the ticks; the chip "Debug log on · <size>" (`bench-debug-chip`) whole in the run bar with the rail folded; the card on with its file, size and lines; the on-state in `sessionStorage`; the folder made at the first write. |

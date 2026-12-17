@@ -8,6 +8,7 @@ import styles from '../../styles/Bench.module.css';
 import card from '../../styles/BenchCard.module.css';
 import frame from '../../styles/BenchFrame.module.css';
 import tr from '../../styles/BenchTrend.module.css';
+import ActionSlot, { type SlotGhost } from './ActionSlot';
 import Busy from './Busy';
 import { useCardFlag, useCardLayout, useCardsMode } from './cardsMode';
 import CompactFront from './CompactFront';
@@ -15,7 +16,7 @@ import Confirm from './Confirm';
 import Icon from './frame/icons';
 import { paintValues } from './frontPaint';
 import Inspector from './Inspector';
-import { CardMore, RemoveButton } from './Remove';
+import { CardMore, type CardPlace, RemoveButton } from './Remove';
 import { ageOf, type Item, type ItemCtx, itemText, pinnedItems, troubleCount } from './items';
 import { fmtCount, type LiveBus, LiveWriter } from './live';
 import { StartButton } from './LogPlan';
@@ -38,6 +39,10 @@ interface Props {
   update: (change: (s: BenchSettings) => BenchSettings) => void;
   /** Opens this instrument's inspector (and closes the one that was open), or closes it. */
   onInspect: (key: string, open: boolean) => void;
+  /** C7e: its place among the cards (0-based) and their count, and the view's move (one place either way). */
+  place: number;
+  count: number;
+  onOrder: (key: string, delta: number) => void;
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -176,7 +181,7 @@ function Pins({ pins, ctx, onUnpin }: Pick<FrontFaceProps, 'pins' | 'ctx' | 'onU
  * page's structure and drawn at the right of the view. Rendered again only when a snapshot or a setting arrives; the
  * numbers that move are written through `LiveWriter` into the empty `data-live` elements.
  */
-function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update, onInspect }: Props) {
+function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update, onInspect, place, count, onOrder }: Props) {
   const { t } = useI18n();
   const root = useRef<HTMLDivElement | null>(null);
   const flip = useRef<HTMLButtonElement | null>(null);
@@ -344,44 +349,85 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
           ) : inst.status === 'paused' ? null : inst.status === 'disconnected' || inst.status === 'absent' ? null : (
             <StartButton inst={inst} settings={settings} client={client} run={run} className={styles.btnGo} disabled={!canLog} label={t('bench.log.start')} />
           )}
-          {inst.status === 'paused' && (
-            <button type="button" className={styles.btnPrimary} onClick={() => run(() => client.panel(key, false))}><Icon name="play" size={12} />{t('bench.panel.take')}</button>
-          )}
           {inst.status === 'paused' && !inst.logging && (
             <StartButton inst={inst} settings={settings} client={client} run={run} className={styles.btn} disabled={!canLog} label={t('bench.log.start')} />
           )}
-          {inst.status === 'disconnected' && (
-            <button type="button" className={styles.btnPrimary} data-act="connect" onClick={() => run(() => client.connect(key))}><Icon name="link" size={14} />{t('bench.panel.connect')}</button>
-          )}
     </>
+  );
+  // BL550 (C7e): Pause reading and Resume reading take turns in one place, and Connect and Disconnect in another, at
+  // the row's right end (Remove, of a card that is not connected, stands left of them), so the pointer need not move.
+  const readGhosts: SlotGhost[] = [
+    { className: styles.btnQuiet, label: t('bench.panel.give'), icon: 'pause', fold: true },
+    { className: styles.btnPrimary, label: t('bench.panel.take'), icon: 'play', iconSize: 12, fold: true },
+  ];
+  const linkGhosts: SlotGhost[] = [
+    { className: styles.btnQuiet, label: t('bench.panel.disconnect'), icon: 'unlink', fold: true },
+    { className: styles.btnPrimary, label: t('bench.panel.connect'), icon: 'link', fold: true },
+  ];
+  const canRead = inst.status === 'connected' || inst.status === 'paused';
+  const canLink = live || inst.status === 'disconnected';
+  const readSlot = (
+    <ActionSlot slot="read" ghosts={readGhosts}>
+      {inst.status === 'connected' ? (
+        <button type="button" className={styles.btnQuiet} data-act="give" data-fold="" disabled={files} aria-label={t('bench.panel.give')} title={files ? t('bench.stick.heldShort') : `${t('bench.panel.give')}: ${t('bench.panel.giveHelp')}`} onClick={() => run(() => client.panel(key, true))}>
+          <Icon name="pause" size={14} /><span data-lbl="">{t('bench.panel.give')}</span>
+        </button>
+      ) : (
+        <button type="button" className={styles.btnPrimary} data-act="take" data-fold="" aria-label={t('bench.panel.take')} title={t('bench.panel.take')} onClick={() => run(() => client.panel(key, false))}>
+          <Icon name="play" size={12} /><span data-lbl="">{t('bench.panel.take')}</span>
+        </button>
+      )}
+    </ActionSlot>
+  );
+  const linkSlot = (
+    <ActionSlot slot="link" ghosts={linkGhosts}>
+      {live ? (
+        <Confirm
+          label={t('bench.panel.disconnect')}
+          className={styles.btnQuiet}
+          act="disconnect"
+          fold
+          disabled={files}
+          title={files ? t('bench.stick.heldShort') : t('bench.panel.disconnect')}
+          guard={guardMine}
+          question={(time) => t('bench.guard.ends', { time })}
+          yes={t('bench.guard.yes')}
+          no={t('bench.guard.no')}
+          onYes={() => run(() => client.disconnect(key))}
+        >
+          <Icon name="unlink" size={14} />
+        </Confirm>
+      ) : (
+        <button type="button" className={styles.btnPrimary} data-act="connect" data-fold="" aria-label={t('bench.panel.connect')} title={t('bench.panel.connect')} onClick={() => run(() => client.connect(key))}>
+          <Icon name="link" size={14} /><span data-lbl="">{t('bench.panel.connect')}</span>
+        </button>
+      )}
+    </ActionSlot>
   );
   const endActs = (
     <>
-            {inst.status === 'connected' && (
-              <button type="button" className={styles.btnQuiet} data-fold="" disabled={files} aria-label={t('bench.panel.give')} title={files ? t('bench.stick.heldShort') : `${t('bench.panel.give')}: ${t('bench.panel.giveHelp')}`} onClick={() => run(() => client.panel(key, true))}>
-                <Icon name="pause" size={14} /><span data-lbl="">{t('bench.panel.give')}</span>
-              </button>
-            )}
-            {live && (
-              <Confirm
-                label={t('bench.panel.disconnect')}
-                className={styles.btnQuiet}
-                act="disconnect"
-                fold
-                disabled={files}
-                title={files ? t('bench.stick.heldShort') : t('bench.panel.disconnect')}
-                guard={guardMine}
-                question={(time) => t('bench.guard.ends', { time })}
-                yes={t('bench.guard.yes')}
-                no={t('bench.guard.no')}
-                onYes={() => run(() => client.disconnect(key))}
-              >
-                <Icon name="unlink" size={14} />
-              </Confirm>
-            )}
-            {(inst.status === 'absent' || inst.status === 'disconnected') && <RemoveButton inst={inst} className={styles.btnQuiet} fold />}
+      {(inst.status === 'absent' || inst.status === 'disconnected') && <RemoveButton inst={inst} className={styles.btnQuiet} fold />}
+      {canRead && readSlot}
+      {canLink && linkSlot}
     </>
   );
+  // A Compact card's ⋯ menu stays open on a press, so there every row keeps its place too (BL550): what cannot be done
+  // now is shown dimmed rather than left out, Start's size an hour stands in Start's own row, and Remove… is the
+  // menu's own, at its foot.
+  const menuActs = (
+    <>
+      <span className={tr.menuStart}>
+        {!inst.logging && (inst.status === 'disconnected' || inst.status === 'absent') ? (
+          <button type="button" className={styles.btn} disabled>{t('bench.log.start')}</button>
+        ) : mainActs}
+      </span>
+      {canRead ? readSlot : (
+        <button type="button" className={styles.btnQuiet} disabled><Icon name="pause" size={14} /><span data-lbl="">{t('bench.panel.give')}</span></button>
+      )}
+      {canLink && linkSlot}
+    </>
+  );
+  const order: CardPlace = { place, count, onOrder };
 
   return (
     <article
@@ -399,9 +445,10 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
       ref={article}
       aria-label={instName(inst)}
       data-testid="bench-panel"
+      data-order-key={key}
     >
       <div className={card.body} ref={root} data-face="front">
-        <header className={card.head}>
+        <header className={card.head} data-drag-handle="">
           <span className={card.mark} data-state={pill} data-link={link}><span className={styles.srOnly}>{t(pillText)}</span></span>
           <span className={card.name}>
             {inst.nickname !== '' && <span className={card.nick} data-testid="bench-nick" title={inst.nickname}>{inst.nickname}</span>}
@@ -424,7 +471,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
               <Icon name="panel" size={14} />
               <span data-lbl="">{t('bench.view.details')}</span>
             </button>
-            <CardMore inst={inst} extra={compact ? <div className={tr.menuActs} data-testid="card-acts">{mainActs}{endActs}</div> : undefined} />
+            <CardMore inst={inst} order={order} extra={compact ? <div className={tr.menuActs} data-testid="card-acts">{menuActs}</div> : undefined} />
           </span>
         </header>
 
@@ -469,11 +516,8 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
           </div>
         )}
 
-        <div className={card.statusRow} data-attention={attention ? '' : undefined}>
+        <div className={card.statusRow}>
           <span className={card.logWord} data-state={pill} aria-hidden="true">{t(pillText)}</span>
-          <p className={card.status} role="status">
-            <StatusWords inst={inst} held={held} t={t} className={card.statusMessage} />
-          </p>
           {!compact && <p className={card.fileLine} data-testid="bench-file-line" title={inst.file !== null ? inst.file : idle ? t('bench.supply.noLive') : undefined}>
             {inst.file !== null ? (
               <>
@@ -498,6 +542,11 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
             <span className={card.actionsEnd}>{endActs}</span>
           </div>
         )}
+        {/* BL550: the link's words, a box while they need a look, stand under the actions, so a Pause, Resume,
+            Connect or Disconnect that brings them or takes them away leaves the button under the pointer in place. */}
+        <p className={card.status} role="status" data-attention={attention ? '' : undefined}>
+          <StatusWords inst={inst} held={held} t={t} className={card.statusMessage} />
+        </p>
       </div>
       <Inspector inst={inst} busy={busy} bus={bus} client={client} settings={settings} update={update} id={backId} open={back} onClose={() => { turn(false); if (flip.current !== null) flip.current.focus(); }} />
     </article>

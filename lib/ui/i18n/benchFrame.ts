@@ -154,6 +154,13 @@ export const en = {
   'bench.trend.customRange': 'From 1 minute to 24 hours',
   'bench.trend.fills': 'A longer length fills from now on, from what is held.',
   'bench.differ.trend': 'Trend',
+  'bench.order.earlier': 'Move earlier',
+  'bench.order.later': 'Move later',
+  'bench.order.keysX': 'Alt+←, Alt+→',
+  'bench.order.keysY': 'Alt+↑, Alt+↓',
+  'bench.order.moved': '{name} moved to place {n} of {count}.',
+  'bench.order.at': '{name} stays at place {n} of {count}.',
+  'bench.order.lifted': '{name} lifted from place {n} of {count}. Escape puts it back.',
 };
 
 export const nb: typeof en = {
@@ -308,4 +315,11 @@ export const nb: typeof en = {
   'bench.trend.customRange': 'Fra 1 minutt til 24 timer',
   'bench.trend.fills': 'En lengre lengde fylles fra nå av, fra det som holdes.',
   'bench.differ.trend': 'Trend',
+  'bench.order.earlier': 'Flytt fram',
+  'bench.order.later': 'Flytt bak',
+  'bench.order.keysX': 'Alt+←, Alt+→',
+  'bench.order.keysY': 'Alt+↑, Alt+↓',
+  'bench.order.moved': '{name} er flyttet til plass {n} av {count}.',
+  'bench.order.at': '{name} står fortsatt på plass {n} av {count}.',
+  'bench.order.lifted': '{name} er løftet fra plass {n} av {count}. Escape setter den tilbake.',
 };

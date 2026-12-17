@@ -292,6 +292,25 @@
   margin: 0;
 }
 
+/* C7e: a front is moved by its head, as a card is (reorder.ts). */
+.head {
+  cursor: grab;
+}
+
+.unit[data-lifted] {
+  z-index: 6;
+  box-shadow: var(--bn-shadow-2);
+  cursor: grabbing;
+}
+
+@media (hover: none) {
+  .head {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
 .slim {
   display: flex;
   flex: 0 1 auto;

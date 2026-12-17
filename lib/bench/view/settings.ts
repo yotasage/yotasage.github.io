@@ -14,6 +14,7 @@
 
 import { DEFAULT_PLAN, type LogPlan, planOf, planRefusal } from '../log/plan';
 import type { Units } from './format';
+import { dropKey, readOrder } from './order';
 
 export const SETTINGS_KEY = 'bench.settings';
 export const SETTINGS_VERSION = 1;
@@ -110,6 +111,24 @@ export interface BenchSettings {
    * before (kept in `sessionStorage`, lib/bench/view/session.ts), and only those. On by default; tool level only.
    * With Connect on load on as well, Connect on load's "Connect all" covers it (no second connect). */
   reconnect: boolean;
+  /** C7e: the visitor's order of the cards (the rail's roster follows it) and of the bench view's fronts, by
+   * instrument key (lib/bench/view/order.ts); empty: the page's own order. Settings stored before C7e have none. */
+  cardOrder: readonly string[];
+  frontOrder: readonly string[];
+}
+
+/** C7e: which of the two orders. */
+export type OrderName = 'cardOrder' | 'frontOrder';
+
+export function setOrder(s: BenchSettings, name: OrderName, order: readonly string[]): BenchSettings {
+  return s[name] === order ? s : { ...s, [name]: order };
+}
+
+/** C7e: an instrument forgotten completely leaves both orders. */
+export function dropFromOrders(s: BenchSettings, key: string): BenchSettings {
+  const cards = dropKey(s.cardOrder, key);
+  const fronts = dropKey(s.frontOrder, key);
+  return cards === s.cardOrder && fronts === s.frontOrder ? s : { ...s, cardOrder: cards, frontOrder: fronts };
 }
 
 /** The density a window of this width gets until the visitor chooses one: one instrument at a time on a phone,
@@ -173,6 +192,8 @@ export const DEFAULT_SETTINGS: BenchSettings = {
   details: null,
   connectOnLoad: false,
   reconnect: true,
+  cardOrder: [],
+  frontOrder: [],
 };
 
 export const modelScope = (model: string): string => `m:${model}`;
@@ -385,6 +406,9 @@ export function parseSettings(text: string | null | undefined): BenchSettings {
     connectOnLoad: o.connectOnLoad === true,
     // Settings stored before G3 have no such field: on, the default.
     reconnect: o.reconnect !== false,
+    // C7e: none before it (the page's own order).
+    cardOrder: readOrder(o.cardOrder),
+    frontOrder: readOrder(o.frontOrder),
   };
 }
 

@@ -261,10 +261,20 @@ this computer, to download from Files and attach to an issue. While it is on, th
   firmware and the rest of what was read from the instrument. The page remembers which instrument's inspector is open.
 - If an instrument missed an answer, gave one that could not be read, or lost its connection, the card's head shows
   a small mark with the count; press it for the details.
-- **⋯** beside **Details** opens the card's menu with **Remove…**.
+- **⋯** beside **Details** opens the card's menu with **Move earlier**, **Move later** and **Remove…**.
 - In the inspector, the pin beside an item puts it on the card too. Unpin it with its × on the card, or with the pin.
   **Use these on every HMC8012** makes one card's pins the choice for that model; **As HMC8012** takes the model's
   choice again.
+
+## Arranging the cards
+
+Drag a card by its head (its name, not its buttons) to where it should stand; the other cards make room, and the
+order is kept for your next visit. By touch, hold the head still for a moment until the card lifts, then move it.
+Escape while dragging puts it back. Without a mouse: **Move earlier** and **Move later** in the card's **⋯** menu, or
+Alt+← and Alt+→ while something on the card has the focus. The rail's list of instruments follows the cards. The bench
+view's fronts have an order of their own, moved the same way (Alt+↑ and Alt+↓, or the two arrows on a front's line).
+A new instrument goes last; a removed one keeps its place for when it is shown again. On a card, **Connect** and
+**Disconnect** stand in the same place, and so do **Pause reading** and **Resume reading**.
 
 ## Removing an instrument
 

@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HMC8012_USB, realRefusal } from '../../lib/bench/scpi/policy';
-import { type BenchSettings, setBacks, setPageView, showsBack, trendMinutes } from '../../lib/bench/view/settings';
+import { moveKey } from '../../lib/bench/view/order';
+import { type BenchSettings, setBacks, setOrder, setPageView, showsBack, trendMinutes } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import { type BusyView, errorText, type InstrumentView, type Snapshot } from '../../lib/bench/worker/protocol';
 import { useI18n } from '../../lib/ui/i18n';
@@ -17,7 +18,8 @@ import Popover from './frame/Popover';
 import InstrumentPanel from './InstrumentPanel';
 import type { LiveBus } from './live';
 import { LookSwitch, ViewSwitch } from './LookPicker';
-import { whyText } from './Nickname';
+import { instName, whyText } from './Nickname';
+import { orderWords, useReorder } from './reorder';
 import { trendCore } from './trend';
 
 interface Props {
@@ -27,7 +29,10 @@ interface Props {
   ready: boolean;
   /** The browser has Web Serial; null until that is known. */
   serial: boolean | null;
+  /** The instruments in the cards' order (C7e). */
   instruments: readonly InstrumentView[];
+  /** The same instruments in the bench view's order (C7e). */
+  fronts: readonly InstrumentView[];
   /** Some instrument has a link: Disconnect all has something to do. */
   anyLinked: boolean;
   settings: BenchSettings;
@@ -85,7 +90,7 @@ function useColumns(count: number, shown: boolean, least = CARD_MIN): [React.Ref
  * in rows of equal length, or the bench view, with one instrument's inspector at its right. With no instrument it is
  * the first visit's panel: what the tool is, and the two ways to begin.
  */
-export default function InstrumentsView({ client, snap, ready, serial, instruments, anyLinked, settings, update, guard, bus, run, onAdd, loadConnected, onLoadSetting, onSkip }: Props) {
+export default function InstrumentsView({ client, snap, ready, serial, instruments, fronts, anyLinked, settings, update, guard, bus, run, onAdd, loadConnected, onLoadSetting, onSkip }: Props) {
   const { t } = useI18n();
   const deck = settings.view === 'bench';
   const noSerial = serial === false;
@@ -93,6 +98,23 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
   const size = useCardLayout();
   const [gridEl, cols] = useColumns(instruments.length, !deck, size === 'compact' ? COMPACT_MIN : CARD_MIN);
+  // C7e: the cards move by dragging their heads, Alt+ArrowLeft/Right or their menus; what moved is said here.
+  const [said, setSaid] = useState('');
+  const [grid, setGrid] = useState<HTMLDivElement | null>(null);
+  const cardKeys = useMemo(() => instruments.map((i) => i.key), [instruments]);
+  const words = useMemo(() => orderWords(t), [t]);
+  const reorder = useReorder(deck ? null : grid, {
+    keys: cardKeys,
+    axis: 'x',
+    onMove: (key, to) => update((s) => setOrder(s, 'cardOrder', moveKey(s.cardOrder, cardKeys, key, to))),
+    name: (key) => {
+      const i = instruments.find((x) => x.key === key);
+      return i !== undefined ? instName(i) : key;
+    },
+    say: setSaid,
+    words,
+  });
+  const onOrder = reorder.step;
   // C7a: the trend core keeps every instrument's last minute from here on, whether or not a card shows it.
   useEffect(() => {
     trendCore(bus);
@@ -229,7 +251,7 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
       <div className={card.stage} ref={stage} data-inspecting={inspected !== undefined ? '' : undefined} data-view={settings.view}>
         {client !== null && ready && deck && (
           <BenchDeck
-            instruments={instruments}
+            instruments={fronts}
             busy={busy}
             guard={guard}
             bus={bus}
@@ -242,13 +264,14 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
             slot={slot}
             onInspect={onInspect}
             onSkip={onSkip}
+            say={setSaid}
           />
         )}
 
         {client !== null && !deck && instruments.length > 0 && (
           <div className={card.cards} ref={gridEl}>
-            <div className={card.grid} style={{ '--cols': cols } as React.CSSProperties} data-count={instruments.length} data-size={size !== 'standard' ? size : undefined}>
-              {instruments.map((inst) => <InstrumentPanel key={inst.key} inst={inst} busy={busy} guard={guard} bus={bus} client={client} run={run} settings={settings} update={update} onInspect={onInspect} />)}
+            <div className={card.grid} ref={setGrid} style={{ '--cols': cols } as React.CSSProperties} data-count={instruments.length} data-size={size !== 'standard' ? size : undefined} data-testid="bench-card-grid">
+              {instruments.map((inst, i) => <InstrumentPanel key={inst.key} inst={inst} busy={busy} guard={guard} bus={bus} client={client} run={run} settings={settings} update={update} onInspect={onInspect} place={i} count={instruments.length} onOrder={onOrder} />)}
             </div>
           </div>
         )}
@@ -271,6 +294,7 @@ export default function InstrumentsView({ client, snap, ready, serial, instrumen
           </div>
         )}
         <CardsSwitch />
+        <p className={styles.srOnly} aria-live="polite" data-testid="bench-order-said">{said}</p>
       </div>
     </>
   );

@@ -2,6 +2,7 @@ import { useRouter } from 'next/router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { REQUEST_FILTERS } from '../../lib/bench/transport/webserial';
 import { connectedKeys, CONNECTED_KEY, parseKeys, serializeKeys } from '../../lib/bench/view/session';
+import { ordered } from '../../lib/bench/view/order';
 import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, SETTINGS_KEY, showsBack, stopAfterMs } from '../../lib/bench/view/settings';
 import { type BenchClient, type BenchSupport, benchSupport } from '../../lib/bench/worker/client';
 import { type BusyView, errorText, type HiddenView, type SimTest, type Snapshot } from '../../lib/bench/worker/protocol';
@@ -436,6 +437,9 @@ export default function BenchTool() {
     () => (snap !== null ? [...snap.instruments].sort((a, b) => (a.model < b.model ? -1 : a.model > b.model ? 1 : a.serial < b.serial ? -1 : a.serial > b.serial ? 1 : 0)) : []),
     [snap],
   );
+  // C7e: the visitor's two orders, the cards' (the rail's roster follows it) and the bench view's fronts'.
+  const byCards = useMemo(() => ordered(instruments, settings.cardOrder), [instruments, settings.cardOrder]);
+  const byFronts = useMemo(() => ordered(instruments, settings.frontOrder), [instruments, settings.frontOrder]);
   // M6a: the clocks' and the combined file's waits show in their own views (after 150 ms), not in the tray.
   const pageBusy = snap !== null ? snap.busy.filter((b) => (b.key === null && b.what !== 'clocks' && b.what !== 'combine') || b.what === 'deleting' || b.what === 'stream-stop') : [];
   const canStart = instruments.some((i) => !i.logging && i.loggable);
@@ -457,7 +461,7 @@ export default function BenchTool() {
       <div className={frame.shell} ref={shell} data-bench-tab={tab}>
         <AppBar tab={tab} note={<BenchNote />} />
         <div className={frame.body}>
-          <Rail tab={tab} onTab={pickTab} unseen={unseen} writing={writing} instruments={instruments} inspected={inspected} onInstrument={toInstrument} />
+          <Rail tab={tab} onTab={pickTab} unseen={unseen} writing={writing} instruments={byCards} inspected={inspected} onInstrument={toInstrument} />
           <div className={frame.main}>
             {client !== null && ready ? (
               <SessionBar logging={logging} hasRun={snap !== null && snap.files.some((f) => f.current && f.kind === 'data')} since={since} runAll={snap !== null && snap.runAll} eventsBytes={eventsBytes} canStart={canStart} hiddenMs={hiddenMs} guard={guard} bus={bus} client={client} run={run} settings={settings} instruments={instruments} stopAt={snap !== null ? snap.stopAt : null} unseen={unseen} onWarnings={toWarnings} debugLog={debugLog} onDebugCard={toDebugCard} />
@@ -490,7 +494,7 @@ export default function BenchTool() {
 
             <main className={frame.views} id="main-content">
               <section {...view('instruments')}>
-                <InstrumentsView client={client} snap={snap} ready={ready} serial={support !== null ? support.serial : null} instruments={instruments} anyLinked={anyLinked} settings={settings} update={update} guard={guard} bus={bus} run={run} onAdd={addInstrument} loadConnected={loadConnected} onLoadSetting={openLoadSetting} onSkip={toFiles} />
+                <InstrumentsView client={client} snap={snap} ready={ready} serial={support !== null ? support.serial : null} instruments={byCards} fronts={byFronts} anyLinked={anyLinked} settings={settings} update={update} guard={guard} bus={bus} run={run} onAdd={addInstrument} loadConnected={loadConnected} onLoadSetting={openLoadSetting} onSkip={toFiles} />
               </section>
               <section {...view('files')}>
                 {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} folder={snap !== null ? snap.folder : null} busy={snap !== null ? snap.busy : NO_BUSY} instruments={instruments} onMeterFiles={toMeterFiles} />}
