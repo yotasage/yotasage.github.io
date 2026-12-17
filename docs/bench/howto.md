@@ -99,7 +99,8 @@ In an instrument's inspector (**Details** on its card, or on its front in the Be
   `?`), and the `MEAS`, `READ`, `DATA`, `HCOP` and `LOG` queries are never sent: the page says why and keeps the line
   so you can change it. A query that is not on the instrument's list of read-only queries is refused the same way. A
   query goes ahead of the tool's own questions, so it can be asked while logging. Each query and answer is in the
-  events file and the diagnostics.
+  events file and the diagnostics. **Which queries?** under the field lists the instrument's read-only queries; a
+  query picked from it goes into the field, and Ask sends it.
 
 ## Warnings
 
