@@ -68,8 +68,7 @@ when 029781787 missed its answer on the same hubs; 05:08:2x, the page's hold-up;
 ## The temperatures (owner, 2026-12-17)
 
 `T6` is a sensor on the DUT's board, far from the DUT and heated by the board's regulators; 029677825's PT100 touches
-the socket that holds the DUT; 029781787's PT100 floats in the room's air. Over 01:53–13:04 (`temps.py` in the
-session's scratchpad, minute means):
+the socket that holds the DUT; 029781787's PT100 floats in the room's air. Over 01:53–13:04 (`scripts/harness/bench/analysis/temps.py`, minute means):
 
 | | Rows, every | Min–max | Mean | Resolution |
 | --- | --- | --- | --- | --- |
@@ -83,6 +82,39 @@ not with them. Fitted on 15-minute means: socket ≈ 3.16 × T6 + c (residual 0.
 residual is 0.082 °C. So T6 follows the socket's slow changes, damped to about a third and offset by about 3 °C, and
 the room's air does not explain them. Minute-to-minute changes do not correlate (the meters give 0.1 °C steps over
 `FETC?`, as on their screen). The HMC8012 writes its own SENSOR log in kelvin (`TD0`: `303.3`).
+
+## The DUT's output against temperature (owner's question, 2026-12-17)
+
+A and B are the DAC's two outputs, the sawtooth of 64 codes of 1 s (notes-R3.md). `scripts/harness/bench/analysis/dut.py`
+finds every step (its level the median of its inner conversions), numbers the codes by their place in a cycle, and
+fits each of the 627 (A) and 625 (B) whole cycles with level = offset + LSB × code; `windows.py` compares a cold and a
+warm stretch. Medians over the night: A LSB −96.1523 mV, offset −5.324 mV, full scale −6.06792 V; B LSB +96.1776 mV,
+offset −6 064.242 mV, full scale +6.06913 V; A + B −6 068.77 mV. A cycle's points scatter (LSB ±30 ppm, INL 270 µV rms
+a code: 5 conversions a step, settling inside the step), so 15-minute medians are compared.
+
+- **No change with the socket's temperature.** Cold stretch 02:00–05:30 (socket 29.54 °C, room 23.55 °C) against warm
+  08:30–10:30 (30.42 °C, 23.71 °C), changes with 1 σ:
+
+  | | Warm − cold | Per °C of the socket |
+  | --- | --- | --- |
+  | A offset | −9.5 ± 7.4 µV | −11 ± 8 µV/°C |
+  | B offset | −6.5 ± 15.3 µV | −7 ± 17 µV/°C |
+  | A LSB | −0.2 ± 3.4 ppm | −0.2 ± 3.8 ppm/°C |
+  | B LSB | −0.1 ± 3.3 ppm | −0.2 ± 3.7 ppm/°C |
+  | A + B | −16 ± 11 µV | −18 ± 13 µV/°C |
+  | A full scale | +20 ± 59 µV | +22 ± 66 µV/°C |
+  | B full scale | −3 ± 58 µV | −4 ± 66 µV/°C |
+
+  All within 1.5 σ of none: over this 0.9 °C, any temperature coefficient is below about 30 µV/°C in offset and 8
+  ppm/°C in gain (2 σ). The INL's shape, warmest quarter of cycles against the coldest (29.51 against 30.50 °C):
+  35–40 µV rms over the codes, about what the cycles' scatter gives (about 31 µV), largest 171 µV (A) and 107 µV (B),
+  under 0.002 LSB. The room moved 0.2 °C, so the meters' own drift does not enter.
+- **One event that is not temperature:** about 10:40–11:20 both outputs' LSB rose about 31 ppm (A +32.5, B +30.5)
+  and came back, with A + B −0.19 mV, B's offset −0.17 mV and A's full scale 0.19 mV larger; socket 30.32 °C and room
+  23.74 °C then, steady. Both outputs at once and by the same ppm points at what they share (the DAC's reference or
+  supply), not at the two meters. What happened at the bench then is for the owner to say.
+- Limits: a socket change of 0.9 °C is small; the socket's PT100 reads 0.1 °C steps and moves ±0.3 °C within
+  minutes after 08:00; the DUT's die is not measured. A larger, slower temperature step would give a tighter bound.
 
 ## Run 5's hangs against this night (BL547)
 
