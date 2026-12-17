@@ -332,7 +332,9 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
   `stream-stop` (source `session`: `port=…; sent=DATA:STREAM 0|nothing; drained=<bytes>; quiet=yes|no` or `drained=none`); M1:
   `plan` (`rate=…; format=…; applies=now|next start`), `stop-after` (`at=<local ISO>` or `at=none`), `scheduled-stop`
   (`at=<local ISO>; stopped=<keys>`), source `session` for the run or the instrument's key); BL525: `folder` (source `session`:
-  `action=set|reconnected|cleared; name=…` (`; before=…`), `action=refused|failed|copying; name=…`, `action=save; file=…; target=…`), `type EventKind`, `SESSION` (`'session'`),
+  `action=set|reconnected|cleared; name=…` (`; before=…`), `action=refused|failed|copying; name=…`, `action=save; file=…; target=…`); BL556: `rx-error`
+  (source the instrument's key, or `session` while the port holds none: `error=<name>; count=<n>; port=…; message=…`,
+  with `; folded=yes` after `count` on the line counting those folded in over 10 s; worker/rxerrors.ts), `type EventKind`, `SESSION` (`'session'`),
   `meterStateText(state)`, `supplyStateText(state)`, `PENDING_MAX` (20 000).
 - `class EventLog`: `new EventLog(store, { clock, pair: () => ClockPair, everyMs? (3 600 000), head?: (t) => void })`;
   `file`, `lines`, `pending`; `start()`, `stop(flush?)`, BL524: `adopt(text, session): boolean` (a dead session's `pending-events.txt` as an events file of its own: head lines, a `#` line naming the session, the lines with their own times; no clock pair, start or stop), `line(t, source, kind: EventKind, details)`, `note(text, t?)`,
