@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { anyLive, anyPacked, type CompressPolicy, policyText } from '../../lib/bench/log/compressPolicy';
 import { absFor, type DataFormat, type LogPlan, MEAN_INTERVALS, samePlan } from '../../lib/bench/log/plan';
 import { planValue, sizeOf, upperBound } from '../../lib/bench/view/logPlan';
 import { formatChoice, modeSeconds, modeWord, parseSeconds, parseTolAbs, parseTolRel, PLAN_MODES, type PlanMode, planSummary, SECONDS_BOUNDS, secondsOf, secondsText, type TolKind, tolNumber, tolOf, withChanges, withFormat, withMode, withSeconds, withSupplyTolerance, withTolerance } from '../../lib/bench/view/planMode';
@@ -68,8 +69,9 @@ export function usePlanSync(client: BenchClient | null, ready: boolean, s: Bench
 }
 
 /** BL552: "Compress finished files" goes to the worker once it is ready and at every change (the worker compresses
- * nothing until told). A send that fails is sent again with the next change or the next ready. */
-export function useCompressSync(client: BenchClient | null, ready: boolean, on: boolean, live = false): void {
+ * nothing until told). A send that fails is sent again with the next change or the next ready. BL558: the table per
+ * file type (`policy`); `on` and `live` (any type compressed, any while written) go along for the record. */
+export function useCompressSync(client: BenchClient | null, ready: boolean, policy: CompressPolicy): void {
   const sent = useRef<string | null>(null);
   useEffect(() => {
     if (client === null || !ready) {
@@ -80,13 +82,13 @@ export function useCompressSync(client: BenchClient | null, ready: boolean, on: 
     // the browser checks set before the page loads).
     const hook = (globalThis as { __benchBatchMs?: unknown }).__benchBatchMs;
     const batchMs = typeof hook === 'number' && hook > 0 ? hook : undefined;
-    const key = `${on}/${live}/${batchMs ?? ''}`;
+    const key = `${policyText(policy)}/${batchMs ?? ''}`;
     if (sent.current === key) return;
     sent.current = key;
-    client.compress(on, live, batchMs).catch(() => {
+    client.compress(anyPacked(policy), anyLive(policy), batchMs, policy).catch(() => {
       if (sent.current === key) sent.current = null;
     });
-  }, [client, ready, on, live]);
+  }, [client, ready, policy]);
 }
 
 /** The size an hour of a Start all: every instrument that would start, with its plan; 0 when none is known. */

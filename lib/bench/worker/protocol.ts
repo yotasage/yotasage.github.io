@@ -6,6 +6,7 @@ import type { MeterState } from '../drivers/hmc8012';
 import type { SupplyState } from '../drivers/hmc8042';
 import type { SessionStatus } from '../scpi/session';
 import type { DriverId } from '../drivers/identify';
+import type { CompressPolicy } from '../log/compressPolicy';
 import type { LogPlan } from '../log/plan';
 import type { StoredFile } from '../log/store';
 import type { CategoryId, RelayBatch } from '../../debuglog';
@@ -17,8 +18,9 @@ import type { CategoryId, RelayBatch } from '../../debuglog';
  * (and its place in `DiagInstrument.counts`); 15 since L1: `LogPlan.rate` `{ kind: 'interval', intervalS }` (a reading
  * every x s) and `changes` with every mode, in `log`'s `plan`, `plans`' levels and `InstrumentView.plan`/`logPlan`; 16 since BL557: `LogPlan.tolerance` (`{ abs, relPct }`
  * of "only when it changes") in the same places; 17 since BL557's supplies: `LogPlan.tolerance`'s `absV` and `absA` (a supply's
- * voltage and current; absent, `abs` as before). */
-export const PROTOCOL = 17;
+ * voltage and current; absent, `abs` as before); 18 since BL558: `compress`'s `policy` (per file type, for the
+ * browser's storage and the folder copy; absent, `on` and `live` as before). */
+export const PROTOCOL = 18;
 
 /** BL530: the log plan settings as the page holds them (lib/bench/view/settings.ts): the tool's, and those set for a
  * model or an instrument key. */
@@ -61,8 +63,9 @@ export type Command =
   | { type: 'download'; req: number; session: string; id: string; gz?: boolean }
   /** BL552: the page's "Compress finished files", sent when the worker is ready and at every change (off until then). */
   /** BL552 `on`: compress finished files; L3 `live`: compress files while they are written, a batch every `batchMs`
-   * (default and for visitors 5 min; the harness's hook shortens it). */
-  | { type: 'compress'; req: number; on: boolean; live?: boolean; batchMs?: number }
+   * (default and for visitors 5 min; the harness's hook shortens it). BL558 `policy`: per file type (log/compressPolicy.ts);
+   * when given it rules, `on` and `live` are then ignored. */
+  | { type: 'compress'; req: number; on: boolean; live?: boolean; batchMs?: number; policy?: CompressPolicy }
   | { type: 'remove'; req: number; session: string; id: string }
   /** Drops a remembered instrument that is not connected. */
   | { type: 'forget'; req: number; key: string }

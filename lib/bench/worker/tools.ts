@@ -9,6 +9,7 @@ import type { ActionName } from '../scpi/policy';
 import type { ClocksReply, CombineReply, Command, ConsoleReply, StickReply } from './protocol';
 import { Clocks } from './clocks';
 import { Combiner } from './combine';
+import { readPolicy } from '../log/compressPolicy';
 import { Compressor } from './compress';
 import { consoleQuery } from './console';
 import { BenchDebug, type DebugEnv } from './debuglog';
@@ -88,6 +89,7 @@ export class BenchTools {
     this.stick.toFolder = (id) => void this.folder.whole(id);
     this.debug = new BenchDebug(host);
     this.compress = new Compressor(host, this.debug);
+    this.folder.gzFor = (kind) => this.compress.folderGz(kind);
   }
 
   /** At shutdown, after the files are closed and before the store is: G2 the debug log stopped (its file closed), M3 a combined file being made is stopped (and
@@ -174,7 +176,7 @@ export class BenchTools {
         }
         return { combined: await this.combiner.run(cmd.files, cmd.rateMs) };
       case 'compress':
-        this.compress.set(cmd.on === true, cmd.live === true, typeof cmd.batchMs === 'number' ? cmd.batchMs : undefined);
+        this.compress.set(cmd.on === true, cmd.live === true, typeof cmd.batchMs === 'number' ? cmd.batchMs : undefined, cmd.policy === undefined ? undefined : readPolicy(cmd.policy));
         return NONE;
       case 'plans':
         this.plans.setLevels(cmd.levels);

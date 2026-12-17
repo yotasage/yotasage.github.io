@@ -13,14 +13,21 @@
 //   same folder again. The first copy that works after an error also joins the files that closed meanwhile.
 // - Another folder, or none: the files not yet whole in the old folder have their parts there removed (best
 //   effort); with a new folder they start again in it, with none they stay in the browser only.
+// - BL558: a type set to "Compressed (.gz)" in the folder (log/compressPolicy.ts, `gzFor`) is copied plain as before
+//   while it is written (the parts are what a crash leaves in the folder, readable rows up to the last copy), and once
+//   whole there (joined at its close, saved, or made whole in the browser) it is compressed into `<target>.gz` in the
+//   folder, read back whole and only then the plain file deleted (BL552's commit, `compressAs`): a crash or a failure
+//   before that leaves the plain file whole. The journal's `target` then names the `.gz`.
 
 import type { Clock } from '../clock';
 import { DiskCopy, joinLog, partsDirName, pickTarget, type CopyProgress, type JoinResult } from '../../serial/logger/copy';
-import { asDir, errName, removeIfThere, taken, type DirLike } from '../../serial/logger/files';
+import { asDir, errName, removeIfThere, splitExt, taken, type DirLike } from '../../serial/logger/files';
 import type { JournalEntry } from '../../serial/logger/journal';
 import { readManifest, saveManifest, type FoundLog } from '../../serial/logger/recover';
 import { SESSION, type EventLog } from '../log/events';
-import { recoveredFile, type BenchStore, type RecoveredFile } from '../log/store';
+import type { CompressKind } from '../log/compressPolicy';
+import { compressAs, GZ, SLICE_BYTES, type PackOptions } from '../log/gzip';
+import { entryKind, recoveredFile, type BenchStore, type RecoveredFile } from '../log/store';
 import type { BusyView, FolderView } from './protocol';
 
 export interface FolderHost {
@@ -76,7 +83,20 @@ async function markSaved(found: FoundLog, target: string, wall: number): Promise
   await saveManifest(found.dir, m, wall);
 }
 
+/** BL558: a name for `<target>.gz` in `dir` that no file takes (`-2`… before the extension, as `pickTarget`). */
+export async function pickGzName(dir: DirLike, target: string): Promise<string> {
+  const [stem, ext] = splitExt(target);
+  for (let k = 1; ; k++) {
+    const n = `${k === 1 ? target : `${stem}-${k}${ext}`}${GZ}`;
+    if (!(await taken(dir, n))) return n;
+  }
+}
+
 export class FolderCopy {
+  /** BL558: whether a file of this type is compressed in the folder (tools.ts: the compressor's policy). */
+  gzFor: (kind: CompressKind) => boolean = () => false;
+  /** BL558, tests: what every compress in the folder is given (slice, pause, a stop as a crash would). */
+  packOptions: PackOptions = {};
   private dir: DirLike | null = null;
   private copy: DiskCopy | null = null;
   private state: FolderView['state'] = 'copying';
@@ -142,6 +162,14 @@ export class FolderCopy {
     return `${name ?? id} is being copied to the folder: delete it once the copy is done.`;
   }
 
+  /** BL558, tests: resolves when no save or compress of the folder is queued or running. */
+  async idle(): Promise<void> {
+    for (let q = null as Promise<unknown> | null; q !== this.queue; ) {
+      q = this.queue;
+      await q.catch(() => undefined);
+    }
+  }
+
   /** At shutdown, after every file was closed: the joins of the files just closed are written, then the copy stops. */
   async end(): Promise<void> {
     await this.queue.catch(() => undefined);
@@ -150,6 +178,8 @@ export class FolderCopy {
     c.stop();
     this.host.store()?.flush();
     await c.idle();
+    // BL558: the compresses the last joins queued.
+    await this.queue.catch(() => undefined);
     this.copy = null;
     for (const b of this.waits.values()) this.host.end(b);
     this.waits.clear();
@@ -260,6 +290,47 @@ export class FolderCopy {
     if (this.copy !== copy) return;
     this.wait('', e.id, 1, 1);
     this.ok(copy);
+    const dir = this.dir;
+    const kind = entryKind(e);
+    if (dir === null || e.target === '' || !this.gzFor(kind)) return;
+    void this.serial(async () => {
+      const name = await this.pack(dir, '', e.id, kind, e.target, e.bytes);
+      const store = this.host.store();
+      if (name !== e.target && store !== null && store.find(e.id) === e) store.journal.markDone(e, name);
+      this.host.touch();
+    });
+  }
+
+  /** BL558: `target`, whole in `dir`, becomes `<target>.gz` there when its type is set so; returns the name the file
+   * has now. A failure (or a stop as a crash would, in tests) leaves the plain file whole and is one problem line. */
+  private async pack(dir: DirLike, session: string, id: string, kind: CompressKind, target: string, size: number): Promise<string> {
+    if (!this.gzFor(kind)) return target;
+    const o = this.packOptions;
+    const slice = o.slice ?? SLICE_BYTES;
+    const pause = o.pause ?? (() => new Promise<void>((r) => setTimeout(r, 0)));
+    const total = size + 1;
+    let done = 0;
+    this.wait(session, id, 0, total);
+    try {
+      const gzName = await pickGzName(dir, target);
+      const p = await compressAs(dir, target, gzName, {
+        ...o,
+        slice,
+        now: () => this.host.clock.now(),
+        pause: async () => {
+          done = Math.min(size, done + slice);
+          this.wait(session, id, done, total);
+          await pause();
+        },
+      });
+      this.line(`action=compress; file=${target}; target=${gzName}; plain=${p.plain}; stored=${p.stored}`);
+      return gzName;
+    } catch (err) {
+      this.host.problem(`${target} could not be compressed in the folder "${dir.name}", so it stays there plain: ${message(err)}`);
+      return target;
+    } finally {
+      this.wait(session, id, 1, 1);
+    }
   }
 
   private failed(copy: DiskCopy, e: JournalEntry | null, err: unknown): void {
@@ -309,6 +380,8 @@ export class FolderCopy {
       const r = await this.write(dir, '', id, await pickTarget(dir, e.name), e.format, 0, blob, 0, blob.size);
       store.journal.markDone(e, r.name);
       this.line(`action=save; file=${e.name}; target=${r.name}`);
+      const name = await this.pack(dir, '', id, entryKind(e), r.name, blob.size);
+      if (name !== r.name) store.journal.markDone(e, name);
       return;
     }
     const recovered = this.host.recovered();
@@ -324,6 +397,12 @@ export class FolderCopy {
     await markSaved(f.found, r.name, this.host.wall(this.host.clock.now()));
     recovered[at] = recoveredFile(f.found);
     this.line(`action=save; file=${e.name}; target=${r.name}; session=${session}`);
+    const name = await this.pack(dir, session, id, f.kind, r.name, keep);
+    if (name !== r.name) {
+      await markSaved(f.found, name, this.host.wall(this.host.clock.now()));
+      const i = recovered.findIndex((x) => x.session === session && x.id === id);
+      if (i >= 0) recovered[i] = recoveredFile(f.found);
+    }
     this.host.touch();
   }
 

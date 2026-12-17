@@ -19,10 +19,16 @@
 // being written closes its part (`BenchDebug.roll`), which is then compressed as every closed part is. A file closed
 // with members has its plain rest made the last member (`BenchStore.compress`), with or without "Compress finished
 // files". Batches come before finished files in the queue (one compress at a time, as before).
+//
+// BL558: what is compressed is set per file type (log/compressPolicy.ts, `compress { policy }`): a type `plain` is
+// left as it is, `finished` is compressed once finished (as BL552 did for every type), `live` also in batches while
+// it is written (data and events files, the debug log's parts). Without a policy (older pages, tests) `on` and `live`
+// map to one (`policyFromOld`). The folder copy's half of the policy is read by folder.ts through `folderGz`.
 
 import type { Clock } from '../clock';
 import type { PackOptions, Packed } from '../log/gzip';
-import { compressRecovered, forFolder, hasMembers, isPackedFound, livePackable, type BenchStore, type RecoveredFile } from '../log/store';
+import { anyLive, anyPacked, packsFinished, packsLive, policyFromOld, type CompressKind, type CompressPolicy } from '../log/compressPolicy';
+import { compressRecovered, entryKind, forFolder, hasMembers, isPackedFound, livePackable, type BenchStore, type RecoveredFile } from '../log/store';
 import type { BenchDebug } from './debuglog';
 
 /** A file given out plain is not compressed for this long after. */
@@ -51,7 +57,8 @@ interface Job {
 }
 
 export class Compressor {
-  private on = false;
+  /** BL558: per file type; every type plain until the page sends its setting. */
+  private policy: CompressPolicy = policyFromOld(false, false);
   private live = false;
   private batchMs = LIVE_BATCH_MS;
   private cancelLive: (() => void) | null = null;
@@ -76,7 +83,17 @@ export class Compressor {
   }
 
   get enabled(): boolean {
-    return this.on || this.live;
+    return anyPacked(this.policy);
+  }
+
+  /** BL558: the policy in force (the page's, `DEFAULT_POLICY` shape). */
+  get current(): CompressPolicy {
+    return this.policy;
+  }
+
+  /** BL558: whether a file of type `k` is compressed in the folder (folder.ts). */
+  folderGz(k: CompressKind): boolean {
+    return this.policy[k].folder === 'gz';
   }
 
   /** L3: whether "Compress while logging" is on, and its batch period. */
@@ -88,10 +105,12 @@ export class Compressor {
     return this.batchMs;
   }
 
-  /** The page's "Compress finished files" (`on`) and L3's "Compress while logging" (`live`, every `batchMs`, default
-   * and for visitors `LIVE_BATCH_MS`). Off: nothing new starts (one running ends; files stay as they are). */
-  set(on: boolean, live = false, batchMs = LIVE_BATCH_MS): void {
-    this.on = on;
+  /** BL558: the page's policy per file type (`policy`), or without one BL552's "Compress finished files" (`on`) and
+   * L3's "Compress while logging" (`live`); batches every `batchMs` (default and for visitors `LIVE_BATCH_MS`). A type
+   * turned plain: nothing new starts on it (one running ends; files stay as they are). */
+  set(on: boolean, live = false, batchMs = LIVE_BATCH_MS, policy?: CompressPolicy): void {
+    this.policy = policy ?? policyFromOld(on, live);
+    live = anyLive(this.policy);
     const ms = Math.max(LIVE_BATCH_MIN_MS, Number.isFinite(batchMs) ? batchMs : LIVE_BATCH_MS);
     if (!live || this.ended || ms !== this.batchMs) {
       this.cancelLive?.();
@@ -154,8 +173,8 @@ export class Compressor {
       if (!this.live || this.ended) return;
       this.tick();
       const store = this.host.store();
-      if (store !== null) for (const e of store.journal.entries) if (livePackable(e)) this.due.add(`${store.session}/${e.id}`);
-      this.debug.roll();
+      if (store !== null) for (const e of store.journal.entries) if (this.liveFor(e)) this.due.add(`${store.session}/${e.id}`);
+      if (packsLive(this.policy, 'debug')) this.debug.roll();
       this.kick();
     });
   }
@@ -167,6 +186,11 @@ export class Compressor {
       this.sweep();
       this.kick();
     });
+  }
+
+  /** L3 and BL558: a file being written whose type is compressed while written. */
+  private liveFor(e: Parameters<typeof livePackable>[0]): boolean {
+    return livePackable(e) && packsLive(this.policy, entryKind(e));
   }
 
   private async run(job: Job): Promise<void> {
@@ -194,21 +218,21 @@ export class Compressor {
         const key = `${store.session}/${e.id}`;
         if (!this.due.has(key)) continue;
         this.due.delete(key);
-        if (this.live && livePackable(e) && !this.failed.has(key)) return { key, id: key, name: e.name, run: async (o) => (await store.batch(e, o)) ?? { plain: 0, stored: 0, ms: 0 } };
+        if (this.live && this.liveFor(e) && !this.failed.has(key)) return { key, id: key, name: e.name, run: async (o) => (await store.batch(e, o)) ?? { plain: 0, stored: 0, ms: 0 } };
       }
       for (const e of store.journal.entries) {
         const key = `${store.session}/${e.id}`;
-        if (e.state === 'closed' && store.isReleased(e) && !forFolder(e) && !store.isPacked(e) && (this.on || hasMembers(e)) && free(key)) {
+        if (e.state === 'closed' && store.isReleased(e) && !forFolder(e) && !store.isPacked(e) && (packsFinished(this.policy, entryKind(e)) || hasMembers(e)) && free(key)) {
           return { key, id: key, name: e.name, run: (o) => store.compress(e, o) };
         }
       }
     }
-    for (const r of this.on ? this.host.recovered() : []) {
+    for (const r of this.host.recovered()) {
       const key = `${r.session}/${r.id}`;
       const e = r.found.entry;
-      if (e.state === 'closed' && !forFolder(e) && !isPackedFound(r) && free(key)) return { key, id: key, name: r.name, run: (o) => compressRecovered(r, o) };
+      if (e.state === 'closed' && packsFinished(this.policy, r.kind) && !forFolder(e) && !isPackedFound(r) && free(key)) return { key, id: key, name: r.name, run: (o) => compressRecovered(r, o) };
     }
-    for (const p of this.debug.parts()) {
+    for (const p of packsFinished(this.policy, 'debug') ? this.debug.parts() : []) {
       const id = `${p.key}/${p.part}`;
       if (free(p.key, id)) return { key: p.key, id, name: p.part, run: p.run };
     }

@@ -101,6 +101,12 @@ function stored(session: string, e: JournalEntry, state: StoredFile['state'], si
   };
 }
 
+/** BL558: a journal entry's type as the Files view lists it (`stored` below gives the same). */
+export function entryKind(e: JournalEntry): StoredFile['kind'] {
+  if (e.logger.startsWith(STICK_LOGGER)) return 'stick';
+  return parseDataName(e.name) ? 'data' : isCombinedName(e.name) ? 'combined' : 'events';
+}
+
 /** BL552: the bytes of the `.gz` of a found file kept compressed. */
 const packedFound = new WeakMap<FoundLog, number>();
 

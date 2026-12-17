@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CATEGORY_IDS, DEFAULT_CATEGORIES, DebugRelay, IdleProbe, pageProbes, realDebugClock, type CategoryId } from '../../lib/debuglog';
 import type { IdleDetectorLike } from '../../lib/debuglog/probes/idle';
 import { carriesOver, DEBUG_SESSION_KEY, parseDebugSession, serializeDebugSession } from '../../lib/bench/view/session';
+import { policyText } from '../../lib/bench/log/compressPolicy';
 import type { BenchSettings } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import { type DebugLogView, errorText } from '../../lib/bench/worker/protocol';
@@ -68,7 +69,7 @@ function metaOf(s: BenchSettings): Record<string, string> {
   return {
     page: window.location.pathname,
     commit: getPageHeadMeta(window.location.pathname).commitShort,
-    settings: `view=${s.view}; connectOnLoad=${s.connectOnLoad}; reconnect=${s.reconnect}; compress=${s.compressFinished}; compressLive=${s.compressLive}; stopAsk=${s.stopAsk}; stopMinutes=${s.stopMinutes}`,
+    settings: `view=${s.view}; connectOnLoad=${s.connectOnLoad}; reconnect=${s.reconnect}; compress=${policyText(s.compression)}; stopAsk=${s.stopAsk}; stopMinutes=${s.stopMinutes}`,
   };
 }
 

@@ -274,19 +274,22 @@ export async function c9Checks(page, { check, shots, download, downloads }) {
   await liveCheck(page, { check, download, downloads });
 }
 
-// ---- fl14 (L3): Compress while logging, its batch period shortened by the harness's hook (`window.__benchBatchMs`, read
-// when the setting is sent; visitors always get 5 minutes): a data file being written is marked gz and its stored size
+// ---- fl14 (L3; BL558: the table's Data files row, In the browser, "While written"), its batch period shortened by the
+// harness's hook (`window.__benchBatchMs`, read when the setting is sent; visitors always get 5 minutes): a data file
+// being written is marked gz and its stored size
 // grows batch by batch while it stays below the plain size; stopped, its Download holds every row exactly once and its
 // .gz (the members and the last one) unpacks to the same bytes.
 async function liveCheck(page, { check, download, downloads }) {
-  const BOX = `document.querySelector('[data-set="compress-live"] input')`;
-  const LINE = `document.querySelector('[data-testid="bench-compress-live-line"]').textContent`;
+  const SEL = `document.querySelector('[data-testid="bench-compress"] [data-kind="data"] select[data-col="browser"]')`;
+  const LIVE_OK = `!document.querySelector('[data-testid="bench-compress"] [data-kind="data"] option[value="live"]').disabled && document.querySelector('[data-testid="bench-compress"] [data-kind="combined"] option[value="live"]').disabled`;
+  // A React select is changed through the native value setter and a change event.
+  const choose = (v) => `(() => { const s = ${SEL}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(v)}); s.dispatchEvent(new Event('change', { bubbles: true })); return s.value; })()`;
   await page.eval('(() => { window.__benchBatchMs = 2000; return 1; })()');
   await openSettings(page);
-  const off = await page.eval(`[${BOX}.checked, ${LINE}]`);
-  await page.click(BOX);
+  const off = await page.eval(`[${SEL}.value, ${LIVE_OK}, document.querySelector('[data-testid="bench-compress"]').dataset.default]`);
+  await page.eval(choose('live'));
   await sleep(300);
-  const on = await page.eval(`[${BOX}.checked, ${LINE}]`);
+  const on = await page.eval(`[${SEL}.value, !!document.querySelector('[data-act="compress-reset"]')]`);
   await page.click(TAB('instruments'));
   await sleep(200);
   await page.click(button(SESSION, 'Start all'));
@@ -315,14 +318,14 @@ async function liveCheck(page, { check, download, downloads }) {
   const unzipped = gz === null ? '' : gunzipSync(gz).toString('utf8');
   const rows = plain.split(/\r?\n/).filter((l) => /^[-+.\d]/.test(l));
   const unique = new Set(rows).size === rows.length;
-  // Off again, as later checks expect.
+  // Back to the defaults, as later checks expect.
   await openSettings(page);
-  await page.click(BOX);
+  await page.click(`document.querySelector('[data-act="compress-reset"]')`);
   await page.eval('(() => { delete window.__benchBatchMs; return 1; })()');
   await page.click(TAB('instruments'));
   await sleep(200);
-  check('fl14 (L3) Compress while logging is off by default and says so; on, a data file being written is marked gz, its stored size grows batch by batch below its plain size, and stopped, Download holds every row exactly once and its .gz unpacks to the same bytes',
-    off[0] === false && /^Off/.test(off[1]) && on[0] === true && /^On: every 5 minutes/.test(on[1]) && first !== null && later !== null && later.gz && later.stored > first.stored && later.stored < later.size
+  check('fl14 (L3, BL558) Data files are compressed when finished by default ("While written" offered to them, greyed for combined files); set While written, a data file being written is marked gz, its stored size grows batch by batch below its plain size, and stopped, Download holds every row exactly once and its .gz unpacks to the same bytes',
+    off[0] === 'finished' && off[1] === true && off[2] === 'true' && on[0] === 'live' && on[1] === true && first !== null && later !== null && later.gz && later.stored > first.stored && later.stored < later.size
       && done !== null && Buffer.byteLength(plain, 'utf8') === done.size && rows.length > 5 && unique && gz !== null && unzipped === plain,
     `setting ${JSON.stringify(off)} → ${JSON.stringify(on)}; ${first === null ? 'no gz row while written' : `${first.name}: ${first.size} → ${first.stored} B, then ${later?.size} → ${later?.stored} B`}; stopped ${done === null ? 'never' : `${done.size} B, download ${Buffer.byteLength(plain, 'utf8')} B, ${rows.length} rows, unique ${unique}; .gz ${gz === null ? 'none' : `${gz.length} B, same bytes ${unzipped === plain}`}`}`);
 }

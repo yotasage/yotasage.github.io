@@ -1,4 +1,4 @@
-# Instrument control (`bench`): the files on a meter (step M5: `drivers/hmc8012files.ts`, `worker/stick.ts`, `sim/files.ts`; step M6b: the page), and compressed files (BL552, at the end)
+# Instrument control (`bench`): the files on a meter (step M5: `drivers/hmc8012files.ts`, `worker/stick.ts`, `sim/files.ts`; step M6b: the page), and compressed files (BL552, L3, BL558, at the end)
 
 A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-worker.md)); the step's notes:
 [notes-M5.md](notes-M5.md). Built and checked on the simulators only: no file query has been sent to a real meter.
@@ -168,3 +168,34 @@ A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-
   `committed`, then the next load and `tidy`; the ratio and a 5 ms timer), `worker/compressLive.test.ts` (2: through
   the client; the debug log's roll and a crash with the next load), `view/settings.test.ts` "L3"; browser fl14 in
   `check-c9.mjs` (`liveCheck`, at the end of `--c9`).
+
+## Per file type (BL558, [notes-BL558.md](notes-BL558.md))
+
+- `log/compressPolicy.ts` (tests in `view/settings.test.ts` "BL558"): `CompressKind` and `COMPRESS_KINDS` (the Files
+  view's `FILE_KINDS`, kept equal by a test), `BrowserMode` (`plain`, `finished`, `live`), `FolderMode` (`plain`,
+  `gz`), `CompressPolicy` (per type `{ browser, folder }`), `LIVE_KINDS` (data, events, debug), `FOLDER_KINDS` (all but
+  debug), `canLive`, `canFolder`, `DEFAULT_POLICY` (every type `finished`/`plain`: BL552's behaviour),
+  `policyFromOld(finished, live)` (the two switches stored before), `readPolicy(v, fallback)` (odd cells from
+  `fallback`; `live` where it cannot be → `finished`; debug's folder always plain), `setMode` (refuses a choice the
+  type cannot take: the same object), `samePolicy`, `isDefaultPolicy`, `packsFinished`, `packsLive`, `anyPacked`,
+  `anyLive`, `policyText` (the debug log's header).
+- `log/store.ts` `entryKind(e)` (a journal entry's type as `StoredFile.kind`). `log/gzip.ts` `compressAs(dir, name,
+  gzName, o)` (`compressFile` into another name).
+- `worker/compress.ts`: `Compressor.set(on, live, batchMs, policy?)`, `current`, `folderGz(kind)`; batches only for a
+  `live` type (`liveFor`), the debug log rolled only when debug is `live`; finished files, recovered files and debug
+  parts only for a type that is not `plain` (a file with members is still finished).
+- `worker/folder.ts`: `pickGzName(dir, target)` (`<target>.gz`, else `<stem>-2<ext>.gz`…), `FolderCopy.gzFor` (set by
+  tools.ts from the compressor), `packOptions` (tests), `idle()`, `pack` (after a join (`onJoined`, queued), a save of
+  an own or a recovered file, and so `whole`): `compressAs` into the folder with a `copy` wait counted by slices, a
+  `folder` line `action=compress; file; target; plain; stored`, then `markDone`/`markSaved` with the `.gz` name; a
+  failure is one problem line and the plain file stays. `end()` waits for the queued compresses.
+- The page: `view/settings.ts` `compression` (replaces `compressFinished`/`compressLive`; `parseSettings` maps them),
+  `setCompression`; `components/Bench/CompressTable.tsx` (in `SettingsPanel.tsx`, Logging; styles
+  `styles/BenchCompress.module.css`): `[data-testid="bench-compress"]` (`data-default`), rows `[data-kind]`,
+  `select[data-col="browser"]` (`option[value="live"]` disabled for combined and stick), `select[data-col="folder"]`
+  (debug: a `span[data-col="folder"]` "Not copied"), `[data-act="compress-reset"]` (shown when not the defaults),
+  `[data-testid="bench-compress-line"]`; `LogPlan.tsx` `useCompressSync(client, ready, policy)`; words `bench.gz.table`,
+  `col.*`, `b.*`, `f.*`, `reset`, `isDefault`, `line`, `note` in `lib/ui/i18n/benchFiles.ts`.
+- Tests: `worker/compressPolicy.test.ts` (2: per type in the browser through the client; the folder's `.gz`, plain for
+  another type, a clash, a stop at `written` and at `verified`); browser fl14 in `check-c9.mjs` sets Data files to
+  While written through the table.

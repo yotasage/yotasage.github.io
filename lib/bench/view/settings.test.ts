@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import {
+  anyLive, anyPacked, canFolder, canLive, COMPRESS_KINDS, DEFAULT_POLICY, isDefaultPolicy, packsFinished, packsLive, policyFromOld, policyText, setMode,
+} from '../log/compressPolicy';
+import { FILE_KINDS } from './fileFilter';
+
 import { type ControlAction, isOutputAction, requestControl } from './control';
 import { allKeyIds, arrowKind, frontOf, type FrontState, functionKey, keyAction, METER_FRONT, SIDE_KEYS, softKeys, SUPPLY_FRONT } from './fronts';
 import { RunStats } from './stats';
@@ -22,8 +27,7 @@ import {
   serializeSettings,
   setBacks,
   setConnectOnLoad,
-  setCompress,
-  setCompressLive,
+  setCompression,
   setReconnect,
   setStop,
   setView,
@@ -160,8 +164,7 @@ test('storage: a round trip, and anything else falls back without an error', () 
     cardOrder: [],
     frontOrder: [],
     filesSort: { by: 'date', desc: true },
-    compressFinished: true,
-    compressLive: false,
+    compression: DEFAULT_POLICY,
   });
   assert.deepEqual(parseSettings('{"v":1}'), DEFAULT_SETTINGS);
   assert.deepEqual(parseSettings('{"v":1,"levels":[],"tool":7}'), DEFAULT_SETTINGS);
@@ -429,17 +432,6 @@ test('C7c a trend\'s length: older saved settings take one minute, the tool\'s a
   assert.deepEqual(overrides(back).map((o) => `${o.key} ${o.name} ${String(o.value)}`), ['HMC8012:A1 look standard', 'HMC8012:A2 trend 120']);
 });
 
-test('BL552 Compress finished files: on by default and in settings stored before it, off only when stored as false', () => {
-  assert.equal(DEFAULT_SETTINGS.compressFinished, true);
-  assert.equal(parseSettings('{"v":1,"tool":{},"stopAsk":true,"stopMinutes":10}').compressFinished, true);
-  const off = setCompress(DEFAULT_SETTINGS, false);
-  assert.equal(off.compressFinished, false);
-  assert.equal(setCompress(off, false), off, 'no change: the same object');
-  assert.equal(parseSettings(serializeSettings(off)).compressFinished, false);
-  assert.equal(parseSettings(serializeSettings(setCompress(off, true))).compressFinished, true);
-  for (const v of ['"false"', '0', 'null', '{}']) assert.equal(parseSettings(`{"v":1,"compressFinished":${v}}`).compressFinished, true);
-});
-
 test('G3 Reconnect after a reload: on by default and in settings stored before it, off only when stored as false, independent of Connect on load', () => {
   assert.equal(DEFAULT_SETTINGS.reconnect, true);
   assert.equal(parseSettings(null).reconnect, true);
@@ -455,13 +447,54 @@ test('G3 Reconnect after a reload: on by default and in settings stored before i
   assert.deepEqual([both.connectOnLoad, both.reconnect], [true, false]);
 });
 
-test('L3 Compress while logging: off by default and in settings stored before it, on only when stored as true', () => {
-  assert.equal(DEFAULT_SETTINGS.compressLive, false);
-  assert.equal(parseSettings('{"v":1,"tool":{},"compressFinished":true}').compressLive, false);
-  const on = setCompressLive(DEFAULT_SETTINGS, true);
-  assert.equal(on.compressLive, true);
-  assert.equal(setCompressLive(on, true), on, 'no change: the same object');
-  assert.equal(parseSettings(serializeSettings(on)).compressLive, true);
-  assert.equal(parseSettings(serializeSettings(setCompressLive(on, false))).compressLive, false);
-  for (const v of ['"true"', '1', 'null', '{}']) assert.equal(parseSettings(`{"v":1,"compressLive":${v}}`).compressLive, false);
+test('BL558 compression per file type: the defaults are what BL552 and L3 did; the two switches stored before it map into the table; a stored table rules', () => {
+  assert.deepEqual(DEFAULT_SETTINGS.compression, DEFAULT_POLICY);
+  for (const k of COMPRESS_KINDS) assert.deepEqual(DEFAULT_POLICY[k], { browser: 'finished', folder: 'plain' }, k);
+  // Settings stored before BL552 (no switch), with BL552's on (the default), with L3's off: the defaults.
+  assert.deepEqual(parseSettings('{"v":1,"tool":{},"stopAsk":true,"stopMinutes":10}').compression, DEFAULT_POLICY);
+  assert.deepEqual(parseSettings('{"v":1,"compressFinished":true,"compressLive":false}').compression, DEFAULT_POLICY);
+  // compressFinished false: every type plain.
+  const off = parseSettings('{"v":1,"compressFinished":false}').compression;
+  for (const k of COMPRESS_KINDS) assert.deepEqual(off[k], { browser: 'plain', folder: 'plain' }, k);
+  // compressLive true: the types that can are compressed while written, the others as "Compress finished files" said.
+  const live = parseSettings('{"v":1,"compressLive":true}').compression;
+  assert.deepEqual(COMPRESS_KINDS.map((k) => `${k}=${live[k].browser}`), ['data=live', 'events=live', 'combined=finished', 'stick=finished', 'debug=live']);
+  const liveOnly = parseSettings('{"v":1,"compressFinished":false,"compressLive":true}').compression;
+  assert.deepEqual(COMPRESS_KINDS.map((k) => `${k}=${liveOnly[k].browser}`), ['data=live', 'events=live', 'combined=plain', 'stick=plain', 'debug=live']);
+  assert.deepEqual(policyFromOld(false, true), liveOnly);
+  // Odd values of the old switches: as before (on unless false; off unless true).
+  for (const v of ['"false"', '0', 'null', '{}']) assert.deepEqual(parseSettings(`{"v":1,"compressFinished":${v}}`).compression, DEFAULT_POLICY);
+  for (const v of ['"true"', '1', 'null', '{}']) assert.deepEqual(parseSettings(`{"v":1,"compressLive":${v}}`).compression, DEFAULT_POLICY);
+
+  // The table: a cell changed, kept through a save and a load; the old switches are not written again.
+  let p = setMode(DEFAULT_POLICY, 'data', 'folder', 'gz');
+  p = setMode(p, 'debug', 'browser', 'live');
+  p = setMode(p, 'stick', 'browser', 'plain');
+  const s = setCompression(DEFAULT_SETTINGS, p);
+  assert.equal(setCompression(s, setMode(p, 'data', 'folder', 'gz')), s, 'no change: the same object');
+  const text = serializeSettings(s);
+  assert.ok(!text.includes('compressFinished') && !text.includes('compressLive'), text);
+  const back = parseSettings(text).compression;
+  assert.deepEqual(back, p);
+  assert.ok(!isDefaultPolicy(back));
+  assert.ok(isDefaultPolicy(setCompression(s, DEFAULT_POLICY).compression), 'Reset to defaults');
+  // A stored table rules over the old switches; its missing or odd cells come from them.
+  const mixed = parseSettings('{"v":1,"compressFinished":false,"compression":{"data":{"browser":"live","folder":"gz"},"events":{"browser":"x"},"combined":{"browser":"live","folder":"gz"},"debug":{"folder":"gz"}}}').compression;
+  assert.deepEqual(mixed.data, { browser: 'live', folder: 'gz' });
+  assert.deepEqual(mixed.events, { browser: 'plain', folder: 'plain' }, 'odd: from the old switch (off)');
+  assert.deepEqual(mixed.combined, { browser: 'finished', folder: 'gz' }, 'while written cannot be: when finished');
+  assert.deepEqual(mixed.stick, { browser: 'plain', folder: 'plain' });
+  assert.deepEqual(mixed.debug, { browser: 'plain', folder: 'plain' }, 'a debug log has no folder copy');
+});
+
+test('BL558 the table offers only what a type can: while written for data, events and debug logs; the folder for every type but debug logs; the Files view\'s types', () => {
+  assert.deepEqual([...COMPRESS_KINDS], [...FILE_KINDS], 'the same types, in the same order, as the Files view\'s kind filter');
+  assert.deepEqual(COMPRESS_KINDS.filter(canLive), ['data', 'events', 'debug']);
+  assert.deepEqual(COMPRESS_KINDS.filter(canFolder), ['data', 'events', 'combined', 'stick']);
+  for (const k of ['combined', 'stick'] as const) assert.equal(setMode(DEFAULT_POLICY, k, 'browser', 'live'), DEFAULT_POLICY, `${k}: refused`);
+  assert.equal(setMode(DEFAULT_POLICY, 'debug', 'folder', 'gz'), DEFAULT_POLICY, 'debug: no folder copy');
+  assert.equal(setMode(DEFAULT_POLICY, 'data', 'browser', 'finished'), DEFAULT_POLICY, 'no change');
+  const p = setMode(DEFAULT_POLICY, 'events', 'browser', 'live');
+  assert.deepEqual([packsLive(p, 'events'), packsFinished(p, 'events'), anyLive(p), anyLive(DEFAULT_POLICY), anyPacked(policyFromOld(false, false))], [true, true, true, false, false]);
+  assert.equal(policyText(p), 'data=finished/plain, events=live/plain, combined=finished/plain, stick=finished/plain, debug=finished/plain');
 });

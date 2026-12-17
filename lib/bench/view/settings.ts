@@ -12,6 +12,7 @@
 // and its reader in `READ`. `resolve`, `inherited`, `setView`, the storage and the page's level pickers take it
 // from there.
 
+import { type CompressPolicy, DEFAULT_POLICY, policyFromOld, readPolicy, samePolicy } from '../log/compressPolicy';
 import { DEFAULT_PLAN, type LogPlan, planOf, planRefusal } from '../log/plan';
 import type { PlanLevels } from '../worker/protocol';
 import { DEFAULT_FILE_SORT, type FileSort, readFileSort } from './fileFilter';
@@ -120,10 +121,10 @@ export interface BenchSettings {
   /** C9 (BL548): the Files view's sort (lib/bench/view/fileFilter.ts); settings stored before C9: the newest first.
    * Its filters and search are kept for the visit only. */
   filesSort: FileSort;
-  /** BL552: "Compress finished files" (the worker's `compress`); on by default, also for settings stored before it. */
-  compressFinished: boolean;
-  /** L3: "Compress while logging" (the worker's `compress { live }`); off by default, also for settings stored before it. */
-  compressLive: boolean;
+  /** BL558: how each type of file is compressed, in the browser and in the folder (lib/bench/log/compressPolicy.ts;
+   * the worker's `compress { policy }`). Settings stored before it had BL552's `compressFinished` (on by default) and
+   * L3's `compressLive` (off by default), which `parseSettings` maps into it (`policyFromOld`). */
+  compression: CompressPolicy;
 }
 
 /** C7e: which of the two orders. */
@@ -204,8 +205,7 @@ export const DEFAULT_SETTINGS: BenchSettings = {
   cardOrder: [],
   frontOrder: [],
   filesSort: DEFAULT_FILE_SORT,
-  compressFinished: true,
-  compressLive: false,
+  compression: DEFAULT_POLICY,
 };
 
 export const modelScope = (model: string): string => `m:${model}`;
@@ -370,14 +370,9 @@ export function setReconnect(s: BenchSettings, on: boolean): BenchSettings {
   return s.reconnect === on ? s : { ...s, reconnect: on };
 }
 
-/** BL552: "Compress finished files", on or off. */
-export function setCompress(s: BenchSettings, on: boolean): BenchSettings {
-  return s.compressFinished === on ? s : { ...s, compressFinished: on };
-}
-
-/** L3: "Compress while logging", on or off. */
-export function setCompressLive(s: BenchSettings, on: boolean): BenchSettings {
-  return s.compressLive === on ? s : { ...s, compressLive: on };
+/** BL558: the compression table (a cell changed through compressPolicy.ts `setMode`, or Reset to defaults). */
+export function setCompression(s: BenchSettings, p: CompressPolicy): BenchSettings {
+  return samePolicy(s.compression, p) ? s : { ...s, compression: p };
 }
 
 /** C9: the Files view's sort. */
@@ -452,10 +447,9 @@ export function parseSettings(text: string | null | undefined): BenchSettings {
     frontOrder: readOrder(o.frontOrder),
     // C9: none before it (the newest first).
     filesSort: readFileSort(o.filesSort),
-    // BL552: none before it (on, the default).
-    compressFinished: o.compressFinished !== false,
-    // L3: none before it (off, the default).
-    compressLive: o.compressLive === true,
+    // BL558: before it, BL552's "Compress finished files" (none before BL552: on) and L3's "Compress while logging"
+    // (none before L3: off); a stored table rules, its missing cells from those.
+    compression: readPolicy(o.compression, policyFromOld(o.compressFinished !== false, o.compressLive === true)),
   };
 }
 

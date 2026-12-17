@@ -1,0 +1,121 @@
+/* Instrument control, BL558: Settings, Logging, the compression table (components/Bench/CompressTable.tsx). A row per
+   file type with a column for the browser and one for the folder; at phone width each type is a block of its own. */
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 32px 4px 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.table {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.colHead,
+.row {
+  display: grid;
+  grid-template-columns: minmax(7.5em, 1fr) minmax(0, 1.3fr) minmax(0, 1.3fr);
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.colHead {
+  padding-bottom: 2px;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+}
+
+.row {
+  min-height: 36px;
+  padding: 3px 0;
+  border-top: var(--bn-bw) solid var(--bn-line);
+}
+
+.kind {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cell select {
+  width: 100%;
+  min-width: 0;
+}
+
+/* The column's name beside each choice is for the folded layout only (read by screen readers in both). */
+.cellLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.none {
+  color: var(--bn-ink-3);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 560px) {
+  .wrap {
+    padding-right: 0;
+  }
+
+  .colHead {
+    display: none;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 6px 0;
+  }
+
+  .kind {
+    font-weight: 600;
+  }
+
+  .cell {
+    justify-content: space-between;
+    padding-left: 10px;
+  }
+
+  .cellLabel {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    flex: 0 0 auto;
+    color: var(--bn-ink-3);
+    font-size: 0.8125rem;
+  }
+
+  .cell select {
+    width: auto;
+    max-width: 62%;
+  }
+}

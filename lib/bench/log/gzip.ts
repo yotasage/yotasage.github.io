@@ -154,12 +154,17 @@ async function fileOf(dir: DirLike, name: string): Promise<Blob | null> {
  * Compresses `<name>` in `dir` into `<name>.gz`, checks it and deletes `<name>`. On an error the `.gz` is deleted and
  * the plain file stays.
  */
-export async function compressFile(dir: DirLike, name: string, o: PackOptions = {}): Promise<Packed> {
+export function compressFile(dir: DirLike, name: string, o: PackOptions = {}): Promise<Packed> {
+  return compressAs(dir, name, name + GZ, o);
+}
+
+/** BL558: as `compressFile`, into `gzName` (the folder copy, where `<name>.gz` may be taken by another file). */
+export async function compressAs(dir: DirLike, name: string, gzName: string, o: PackOptions = {}): Promise<Packed> {
   const now = o.now ?? (() => Date.now());
   const t0 = now();
   const plain = await fileOf(dir, name);
   if (plain === null) throw new Error(`${name} is not there`);
-  const stored = await writeChecked(dir, name + GZ, plain, name, o);
+  const stored = await writeChecked(dir, gzName, plain, name, o);
   o.at?.('verified');
   await dir.removeEntry(name);
   return { plain: plain.size, stored, ms: now() - t0 };

@@ -35,7 +35,7 @@ is still open: [notes-E3.md](notes-E3.md).
 | `worker/folder.test.ts` | K2's unit tests on the in-memory file system (`fakefs` `MemDir`, a guarded folder that refuses with NotAllowedError): a 25-minute run, refusal and reconnect, files before the folder, another folder or none, recovered files. |
 | `worker/console.test.ts`, `names.test.ts`, `stream.test.ts` | K1's unit tests through the protocol (and `scpi/action.test.ts` for the gate); each ends by checking every line the simulators received. |
 | `worker/stick.test.ts` | M5's tests through the client (modules-files.md). |
-| `worker/compress.ts`, `compress.test.ts` | BL552: `Compressor` (`BenchTools.compress`): "Compress finished files" in the worker; modules-files.md, "Compressed files". |
+| `worker/compress.ts`, `compress.test.ts`, `compressLive.test.ts`, `compressPolicy.test.ts` | BL552: `Compressor` (`BenchTools.compress`): compression in the worker, per file type since BL558; modules-files.md, "Compressed files" and "Per file type". |
 | `worker/combine.test.ts` | M3's test through the client: every refusal, the stored file and its wait, every cell against the inputs as the plotter's readers give them, files found on load.; BL538: Cancel at the first slice leaves no file, and the next combine works. |
 | `worker/hidden.test.ts` | C6a's tests through the client: hide connected and absent, the `*IDN?` + `SYST:LOC` refusal and no reopen in the visit, show, forget the port, forget completely, simulated, an old `instruments.json`. |
 | `worker/testrig.ts` | The core tests' rig: `makeRig`, `connected`, `Rig`, `M1`, `M2`, `S1`, `S2`, `SERIALS`, `BENCHES`, `kinds`, `count`, `values`. |

@@ -167,23 +167,28 @@ this computer, to download from Files and attach to an issue. While it is on, th
   or recovered file copies it whole. **Change folder** picks another, **Stop copying** stops (with **Undo**). When
   the browser takes the permission away (after it restarts, or as you allow it) the page says so and offers
   **Reconnect folder**: one click, and what is missing is copied. Nothing is lost meanwhile.
-- **Compress finished files** (Settings, Logging; on unless you turn it off) keeps a finished file in the browser
-  compressed (gzip): a log once it is stopped, a combined file, a file read from a meter, and each closed part of a
-  debug log, also while it is still written. A night's log files then take about a seventh of the room. A file being
-  written stays as it is, and so does one on its way to the folder until it is joined there. In Files such a file
-  has a small **gz** mark and both sizes ("4.3 MB → 612 kB"), and "Compressing…" while it is done (a second or two
-  for a large file; readings go on meanwhile). **Download** still gives the plain file, the same bytes as before;
-  **.gz** beside it gives the compressed file, which most programs and `gzip -d` open. Make a combined file, Save to
-  the folder and Delete work as before, and the folder copy is always plain. Sorting by size goes by the room a file
-  takes in the browser. Turned off, new files stay plain and compressed ones stay compressed.
-- **Compress while logging** (just under it; off unless you turn it on) also compresses a file while it is written:
-  every 5 minutes, what a data file, the events file or the debug log gained since the last time is compressed once
-  and kept beside it, and only the last minutes stay plain, so a long night takes about a seventh of the room as it
-  goes rather than only once it is stopped. A crash or a closed tab loses nothing: the plain minutes are kept as
-  before. Files shows such a file with the **gz** mark while it grows, its plain size and what it takes now. Download,
-  **.gz**, Combine files and the folder copy work as for any file (the folder copy stays plain, and a file going to a
-  folder is not compressed while it is written). Compressing in 5-minute pieces takes almost no more room than
-  compressing the whole file at once (0.1–0.3 % more, measured).
+- **Compressing files** (Settings, Logging) is a small table: a row for each type of file as Files names them (data
+  files, events, combined, from a meter, debug logs), a column for the browser and one for the folder (on a phone,
+  a block per type). **Reset to defaults** gives back the defaults: every type compressed when finished in the
+  browser, plain in the folder. Types already compressed stay so when you set one back to Plain.
+  - **In the browser: When finished** (the default) keeps a finished file compressed (gzip): a log once it is
+    stopped, a combined file, a file read from a meter, each closed part of a debug log (also while it is still
+    written). A night's log files then take about a seventh of the room. In Files such a file has a small **gz** mark
+    and both sizes ("4.3 MB → 612 kB"), and "Compressing…" while it is done (a second or two for a large file;
+    readings go on meanwhile). **Download** still gives the plain file, the same bytes as before; **.gz** beside it
+    gives the compressed file, which most programs and `gzip -d` open. Sorting by size goes by the room a file takes.
+  - **While written** (data files, events and debug logs only: a combined file and a file from a meter are written
+    in one go) also compresses a file as it grows: every 5 minutes, what it gained since the last time is compressed
+    once and kept beside it, and only the last minutes stay plain, so a long night takes a seventh of the room as it
+    goes. A crash or a closed tab loses nothing: the plain minutes are kept as before. Files shows the **gz** mark
+    while it grows, its plain size and what it takes now. Compressing in 5-minute pieces takes almost no more room
+    than the whole file at once (0.1–0.3 % more, measured). **Plain** keeps that type as it is written.
+  - A file on its way to a folder stays plain in the browser until it is whole there (the copy reads it as it grows).
+  - **In the folder: Compressed (.gz)** (Plain is the default): the copy is written plain while the file grows, as
+    before, so a crash leaves its rows readable there; once the file is whole in the folder (its log stopped, or Save
+    to the folder, or a combined file made), it becomes `<name>.gz` there. The plain copy is deleted only after the
+    `.gz` was read back and found to hold the same bytes, so a crash meanwhile leaves the plain file whole. A name
+    already taken by another `.gz` gets `-2`. Debug logs are not copied to the folder.
 
 ### Rate, format and size
 
