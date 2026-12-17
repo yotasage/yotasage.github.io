@@ -36,10 +36,10 @@ const rowTimes = (b: Bench, f: LogFile): number[] => {
   return rows.map((x) => x - rows[0]);
 };
 
-test('BL553 plans: off by default, refused with a mean, kept through planOf, samePlan and the page\'s list', () => {
+test('BL553 plans: off by default, kept through planOf, samePlan and the page\'s list (L1: with a mean too)', () => {
   assert.equal(planRefusal(chg('hmc')), '');
   assert.equal(planRefusal(chg('csv')), '');
-  assert.match(planRefusal({ rate: { kind: 'mean', intervalS: 10 }, format: 'csv', changes: true }), /only when it changes/);
+  assert.equal(planRefusal({ rate: { kind: 'mean', intervalS: 10 }, format: 'csv', changes: true }), '', 'L1: an option of every mode');
   assert.match(planRefusal({ rate: { kind: 'every' }, format: 'csv', changes: 'yes' }), /true or false/);
   assert.equal(planRefusal({ rate: { kind: 'mean', intervalS: 10 }, format: 'csv', changes: false }), '');
   assert.deepEqual(planOf(chg('hmc')), chg('hmc'));

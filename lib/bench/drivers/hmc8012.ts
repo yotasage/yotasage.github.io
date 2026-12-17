@@ -178,6 +178,8 @@ export class Hmc8012 {
   private paused = false;
   private cancelTimer: (() => void) | null = null;
   private pollMs = 25;
+  /** L1: one `FETC?` every this many ms (0: as often as the conversions need). */
+  private everyMs = 0;
   private nextDue = 0;
   private refreshDue = Infinity;
   private refreshing = false;
@@ -227,6 +229,37 @@ export class Hmc8012 {
   setPollHz(hz: number | undefined): void {
     this.wantedHz = hz;
     if (this.state !== null) this.applyRate(this.state.rate);
+  }
+
+  /**
+   * L1 ("every x s", owner 2026-12-17): `ms` > 0 asks for one reading every `ms` instead of the 20 to 50 `FETC?` a
+   * second that see every conversion, so far less flows over the link; the worker sets it while an interval plan
+   * logs. Each reply is one reading (`kept` 'changed', stamped on arrival as a change is; no conversion is tracked
+   * between them). The state (`refreshMs`) and the meter's own logging (`LOG_STATE_MS`) are read just before a
+   * reading when they are due within half an interval, so a setting changed meanwhile is known before the reading
+   * after it, and nothing else is sent. 0: back to every conversion. Takes effect at once: the next reading is asked
+   * for now (or as soon as the answer under way is in).
+   */
+  setEvery(ms: number): void {
+    const v = ms > 0 ? ms : 0;
+    if (v === this.everyMs) return;
+    this.everyMs = v;
+    // The tracker starts again either way: a sparse reading says nothing about the conversions between.
+    this.lastText = null;
+    this.lastRow = null;
+    this.missed = false;
+    if (!this.running) return;
+    this.nextDue = this.clock.now();
+    // A poll under way (no timer set) schedules the next at `nextDue`, so now.
+    if (this.cancelTimer === null) return;
+    this.cancelTimer();
+    this.cancelTimer = null;
+    this.poll();
+  }
+
+  /** The ms between readings set by `setEvery` (0: every conversion). */
+  get every(): number {
+    return this.everyMs;
   }
 
   /** Empties the error queue, then reads the state: exactly the queries of notes-B1a-R0.md §1. Changes nothing. */
@@ -325,9 +358,31 @@ export class Hmc8012 {
     if (!this.running) return;
     const now = this.clock.now();
     if (now - this.nextDue >= HELD_UP_MS) this.heldUp(now, now - this.nextDue);
-    this.nextDue += this.pollMs;
-    this.session.submit('FETC?', true, this.timeoutMs, false, this.pollSink);
+    const every = this.everyMs;
+    if (every > 0) {
+      // L1: the next reading an interval on (after a hold-up, an interval from now: no burst to catch up).
+      this.nextDue = this.nextDue + every > now ? this.nextDue + every : now + every;
+      const soon = now + every / 2;
+      const refresh = soon >= this.refreshDue && !this.refreshing;
+      const log = soon >= this.logDue && !this.logChecking;
+      if (refresh || log) {
+        void this.before(refresh, log);
+        return;
+      }
+    } else this.nextDue += this.pollMs;
+    this.ask();
   };
+
+  private readonly ask = (): void => {
+    if (this.running) this.session.submit('FETC?', true, this.timeoutMs, false, this.pollSink);
+  };
+
+  /** L1: the state and the meter's own logging, read before an interval's reading when due. */
+  private async before(refresh: boolean, log: boolean): Promise<void> {
+    if (refresh) await this.refresh();
+    if (log && this.running) await this.checkLogging();
+    this.ask();
+  }
 
   private readonly pollSink: ReplySink = {
     reply: (text, t, tSent) => {
@@ -338,6 +393,15 @@ export class Hmc8012 {
       // with the next reply.
       const late = t - tSent >= HELD_UP_MS;
       if (late) this.heldUp(t, t - tSent);
+      if (this.everyMs > 0) {
+        // L1: one reading, the value on show; it was converted at most a period and the display's lag before the
+        // poll went out.
+        this.missed = false;
+        this.keep(text, t, 'changed', (tSent - this.period - this.lag + t) / 2);
+        this.lastText = null;
+        this.next(t);
+        return;
+      }
       const before = this.stats.timeouts;
       this.track(text, t, tSent);
       if (this.missed) {
@@ -351,8 +415,11 @@ export class Hmc8012 {
   };
 
   private next(now: number): void {
-    if (now >= this.refreshDue && !this.refreshing) void this.refresh();
-    if (now >= this.logDue && !this.logChecking) void this.checkLogging();
+    // L1: an interval reads these before its reading (`poll`).
+    if (this.everyMs === 0) {
+      if (now >= this.refreshDue && !this.refreshing) void this.refresh();
+      if (now >= this.logDue && !this.logChecking) void this.checkLogging();
+    }
     const wait = this.nextDue - now;
     if (wait > 0) this.cancelTimer = this.clock.timer(wait, this.poll);
     else {

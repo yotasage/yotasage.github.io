@@ -16,10 +16,13 @@ import { applyPending, StopField, stopWhy } from './StopAfter';
 
 type Update = (change: (s: BenchSettings) => BenchSettings) => void;
 
-/** A plan in words: "Mean over 10 s, plain CSV". */
+/** A plan in words: "Mean over 10 s, plain CSV"; L1: "A reading every 10 s, HMC format", and ", only when it
+ * changes" after a mean or an interval that writes only changes. */
 export function planWord(p: LogPlan, t: TFunc): string {
-  const v = planValue(p);
-  return v.startsWith('mean-') ? t('bench.plan.v.mean', { s: v.slice(5) }) : t(`bench.plan.v.${v}`);
+  const r = p.rate;
+  if (r.kind === 'every') return t(`bench.plan.v.${planValue(p)}`);
+  const base = r.kind === 'mean' ? t('bench.plan.v.mean', { s: String(r.intervalS) }) : t(`bench.plan.v.interval-${p.format}`, { s: String(r.intervalS) });
+  return p.changes === true ? t('bench.plan.v.chg', { plan: base }) : base;
 }
 
 export const planOfInst = (s: BenchSettings, inst: Pick<InstrumentView, 'model' | 'key'>): LogPlan => resolve(s, 'plan', chainOf(inst.model, inst.key)).value;

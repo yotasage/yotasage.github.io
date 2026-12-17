@@ -10,6 +10,7 @@ clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`.
 `lib/ui/i18n/bench.ts`) is in [modules-page.md](modules-page.md); for visitors: [howto.md](howto.md).
 **The page's view settings and number formats** (step U2: `lib/bench/view/`) are at the end of this file.
 **Compressed files** (BL552: `log/gzip.ts`, `worker/compress.ts`, the store's `.gz` files) are in [modules-files.md](modules-files.md).
+**Logging modes** (L1: "every x s", on change in every mode) are in [modules-logplan.md](modules-logplan.md).
 Notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (logging), [notes-E3.md](notes-E3.md)
 (worker), [notes-G1.md](notes-G1.md) (gaps before the real run), [notes-K1.md](notes-K1.md) (console, nicknames, Stop the stream, the action gate), [notes-X1.md](notes-X1.md) (the hold rule, the meter's own
 logging, HOLD, CV/CC; X6: D60, D61), [notes-M4.md](notes-M4.md) (clocks), [notes-M5.md](notes-M5.md) (meter files). The real run: [real-run.md](real-run.md), compared
@@ -151,7 +152,7 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
 - `class Hmc8012`: `new Hmc8012(session, { clock, onReading(reading), onEvent?(event), pollHz?, refreshMs? (10000), timeoutMs? (300) })`;
   `readState(): Promise<MeterState>`, `start(): Promise<MeterState>` (state, then polling),
   `pause(): Promise<void>` (D41: stop polling, `SYST:LOC`, gap), `resume(): Promise<MeterState>`,
-  `stop(): Promise<void>` (stop polling, `SYST:LOC`), `setPollHz(hz | undefined)`, `state`, `polling`,
+  `stop(): Promise<void>` (stop polling, `SYST:LOC`), `setPollHz(hz | undefined)`, L1 `setEvery(ms)`, `every`, `state`, `polling`,
   `stats { polls, kept, changed, timeouts, relocks, faults, carried, heldUp, periodMs, pollHz }` (`timeouts`: held rows;
   `carried`: conversions a missed answer or a held-up page hid, kept with the value before (X6, R3); `heldUp`: hold-ups noted (R3); `periodMs`: the learnt period).
 - The tracker (X1): a change bounds its conversion between the previous poll's send less the lag and the reply's
@@ -182,7 +183,7 @@ worker); `check.mjs --og` writes `public/og/instruments.png`.
   `trip { channel, what: 'OVP' | 'OPP' | 'fuse', on }`, `selection { from, to }`, `gap { open, reason }`,
   `errors`, `compound { on }`, `probe { command, reply: string | null, errors }`, `fault { code, message, fatal, command? }`; all with `t`.
 - `class Hmc8042`: `new Hmc8042(session, { clock, onReading, onEvent?, pollHz? (1; 1 to 2), slowEvery? (5), staleMs? (700), compound? (true), timeoutMs? (500), probeChannelRead? (false) })`;
-  `readState()`, `start()`, `pause()`, `resume()`, `stop()` as the meter's; `setPollHz`, `state`, `polling`,
+  `readState()`, `start()`, `pause()`, `resume()`, `stop()` as the meter's; `setPollHz`, L1 `setEvery`, `every`, `state`, `polling`,
   `usesCompound`, `stats { polls, faults, restores }`.
 
 ### `links.ts`
@@ -261,9 +262,8 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 
 ### `plan.ts` (M1)
 
-- `MEAN_INTERVALS` (1, 2, 5, 10, 30, 60), `type MeanInterval`, `type LogRate = { kind: 'every' } | { kind: 'mean'; intervalS }`,
-  `type DataFormat = 'hmc' | 'csv'`, `interface LogPlan { rate; format; changes? }` (BL553: every reading only when it
-  changes; not with a mean), `KEEP_ROW_MS` (60 000, the keep-alive row), `DEFAULT_PLAN` (every reading, HMC),
+- `MEAN_INTERVALS` (1, 2, 5, 10, 30, 60), `type MeanInterval`, `type LogRate = { kind: 'every' } | { kind: 'interval'; intervalS } | { kind: 'mean'; intervalS }` (L1),
+  `type DataFormat = 'hmc' | 'csv'`, `interface LogPlan { rate; format; changes? }` (BL553; L1: any mode), `KEEP_ROW_MS` (60 000, the keep-alive row), `DEFAULT_PLAN` (every reading, HMC),
   `samePlan(a, b)`, `planRefusal(p: unknown): string` ('' when usable; a mean is CSV only), `planOf(p)` (a clean
   copy), `planText(p)` (`rate=mean 10 s; format=csv`, the events file's words), `dataTail(p)` (`.CSV`, `.csv`,
   `_avg10s.csv`).
@@ -349,7 +349,7 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 
 - `interface LogIdentity { model; serial; firmware }`, `LogRate`, `DataFormat`, `LogPlan` (re-exported from
   `plan.ts`), `InstrumentLogOptions { plan?; maxGapMs? }` (M1: `plan` replaced `rate`), `type NewFileReason = 'start' | 'settings' | 'power cycle' | 'gap' | 'utc offset'`,
-  `interface LogStats { rows; bytes; files; fileRows; fileBytes; skipped; unchanged; backSteps; lastT }`.
+  `interface LogStats { rows; bytes; files; fileRows; fileBytes; skipped; unchanged; thinned (L1); backSteps; lastT }`.
 - `class MeterLog`: `new MeterLog(store, events, identity, { rate?, maxGapMs? (3 600 000) })`;
   `reading(r: MeterReading)`, `event(e: MeterEvent)`, `setState(state: MeterState)`, `state`.
 - `class SupplyLog`: `new SupplyLog(store, events, identity, { rate?, maxGapMs?, intervalS? (1) })`;

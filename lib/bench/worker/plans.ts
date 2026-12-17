@@ -4,7 +4,9 @@
 // its next start (instrumentLog.ts `setPlan`). The views get each instrument's plan, the plan of its running log
 // and the size an hour of its plan. BL530: `plans` gives the page's plan settings as levels (tool, model, instrument),
 // sent whenever they change, so an instrument that first connects during a "Start all" run joins with the visitor's
-// plan; a plan given with `log { plan }` holds until the next `plans`.
+// plan; a plan given with `log { plan }` holds until the next `plans`. L1: an instrument whose running log reads
+// "every x s" is read once every x s (`pace`): its driver asks for one reading an interval, and its card's live value
+// comes as often; when its log stops it is read as fast as before.
 
 import { adcPeriodMs } from '../drivers/hmc8012';
 import type { SupplyLog } from '../log/instrumentLog';
@@ -82,6 +84,19 @@ export class LogPlans {
     const log = this.host.insts.get(key)?.log ?? null;
     const now = log === null ? true : log.setPlan(next);
     if (!samePlan(before, next)) this.host.events().line(t, key, 'plan', `${planText(next)}; applies=${now ? 'now' : 'next start'}`);
+    this.pace(key);
+  }
+
+  /** L1: the driver of `key` asks for one reading every x s while its log runs with an interval plan (the plan in
+   * effect: one that applies at the next start does not change it), else reads as fast as it does. Called when
+   * logging starts or stops, a driver is made and a plan applies; idempotent. */
+  pace(key: string): void {
+    const i = this.host.insts.get(key);
+    if (i === undefined) return;
+    const log = i.log;
+    const ms = i.logging && log !== null && log.rate.kind === 'interval' ? log.rate.intervalS * 1000 : 0;
+    if (i.meterDrv !== null) i.meterDrv.setEvery(ms);
+    if (i.supplyDrv !== null) i.supplyDrv.setEvery(ms);
   }
 
   /** Fills in the plan fields of the views and the size an hour of each one's plan. */

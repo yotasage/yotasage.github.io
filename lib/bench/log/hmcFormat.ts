@@ -113,7 +113,8 @@ export interface MeterHeader {
   nullOn: boolean | null;
   nullValue: number | null;
   trigMode: string;
-  /** Seconds between rows as the header says it (0: every reading). */
+  /** Seconds between rows as the header says it (0: every reading; L1: an interval plan's seconds, which
+   * `#Logged By` then says as `FETC? every <s> s` and combine.ts takes as the reading period). */
   intervalS: number;
   /** BL553: rows only when the reading changes, and one at least every `keepS` seconds (said on `#Logged By`). */
   keepS?: number;
@@ -144,7 +145,7 @@ export function meterHeader(h: MeterHeader, local: LocalTime): string {
     '"Logging Settings:"',
     '#Mode;Unlimited',
     `#Logging Interval[s];${h.intervalS.toFixed(3)}`,
-    `#Logged By;Instrument control, FETC? polled, PC clock${changeWords(h.keepS)}`,
+    `#Logged By;Instrument control, FETC? ${h.intervalS > 0 ? `every ${h.intervalS} s` : 'polled'}, PC clock${changeWords(h.keepS)}`,
     `#UTC Offset;${local.offset()}`,
     '',
     `"${col.name}${unit};Flag;Timestamp";`,
@@ -159,8 +160,10 @@ export interface SupplyHeader {
   model: string;
   serial: string;
   firmware: string;
-  /** Seconds between polls. */
+  /** Seconds between polls (L1: an interval plan's seconds). */
   intervalS: number;
+  /** L1: polled once an interval of an interval plan (`#Logged By` says `MEAS every <s> s`). */
+  paced?: boolean;
   /** BL553: as `MeterHeader.keepS`. */
   keepS?: number;
 }
@@ -178,7 +181,7 @@ export function supplyHeader(h: SupplyHeader, local: LocalTime): string {
     '',
     '#Mode;Unlimited',
     `#Logging Interval[s];${h.intervalS.toFixed(3)}`,
-    `#Logged By;Instrument control, MEAS polled, PC clock${changeWords(h.keepS)}`,
+    `#Logged By;Instrument control, MEAS ${h.paced === true ? `every ${h.intervalS} s` : 'polled'}, PC clock${changeWords(h.keepS)}`,
     `#UTC Offset;${local.offset()}`,
     '',
     `#Start Time;${local.clock()}`,

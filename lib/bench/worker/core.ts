@@ -511,6 +511,7 @@ export class BenchCore {
       i.logging = true;
       events.line(now, i.key, 'auto-start', 'connected while a run started with "Start all" was going: its logging started by itself');
     }
+    this.tools.plans.pace(i.key);
     this.setStatus(i, 'starting');
     void this.startDriver(i);
   }
@@ -620,6 +621,7 @@ export class BenchCore {
         i.log.stop(now);
         i.file = null;
       }
+      this.tools.plans.pace(i.key);
     }
     if (keys === undefined) this.runAll = on && this.logging;
     if (on) this.ensureEvents(); // after the flags, so that a new file's head says who is logging

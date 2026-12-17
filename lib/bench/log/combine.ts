@@ -12,6 +12,9 @@
 // BL553: a file written "only when it changes" says so in its header (`# Rows:` of plain CSV, `#Logged By` of the
 // HMC format, with the keep-alive seconds); there a row stands for that long more (`DataHead.keepMs`), since a
 // steady reading writes no row until it changes or the keep-alive row is due. A lost link still blanks after it.
+// L1: a file of one reading every x s says so in its header (`# Rows: one reading as sent every x s` of plain CSV,
+// `#Logging Interval[s]` with `#Logged By;Instrument control, FETC? every x s` of the HMC format, and a supply's poll
+// interval as before); its reading period is x, so a row stands 1.5 x (and the keep-alive more on change).
 //
 // Times are the PC clock's, as the files have them: an HMC file's local time of day on its header's date with its
 // `#UTC Offset` (constant in a file: the writer starts a new file when the offset changes), a day added when the time
@@ -127,6 +130,13 @@ function supplyPeriod(name: string, s: string | undefined): { ms: number; text: 
   return { ms: v * 1000, text: `polled every ${v} s` };
 }
 
+/** L1: the reading period of a file of one reading every `s` seconds. */
+function intervalPeriod(name: string, s: string): { ms: number; text: string } {
+  const v = Number(s);
+  if (!(v > 0 && v <= 3600)) throw new Error(`${name} does not say the seconds between its readings: its reading period is not known.`);
+  return { ms: v * 1000, text: `read every ${v} s` };
+}
+
 /** Reads the header of a data file from its first bytes (`b`); throws with the file's name and the reason. */
 export function dataHead(name: string, b: Uint8Array): DataHead {
   const lines: string[] = [];
@@ -163,13 +173,13 @@ export function dataHead(name: string, b: Uint8Array): DataHead {
     if (!/^("Rohde&Schwarz |#Device;|# Rohde&Schwarz )/.test(f)) throw new Error(`${name} is not a data file of Instrument control.`);
     throw new Error(`${name} has no column line: it is not a whole data file of Instrument control.`);
   }
-  const keep = value(/^(?:# Rows: every reading as sent that differs|#Logged By;.*only when the reading changes).* at least every (\d+(?:\.\d+)?) s/);
+  const keep = value(/^(?:# Rows: (?:every|one) reading as sent.* differs from the row before|#Logged By;.*only when the reading changes).* at least every (\d+(?:\.\d+)?) s/);
   const keepMs = keep === undefined ? 0 : Number(keep) * 1000;
   if (f.startsWith('# Rohde&Schwarz ')) {
     const id = /^# Rohde&Schwarz (\S+); serial ([^;]+);/.exec(f);
     if (!id) throw new Error(`${name} does not say its instrument.`);
     const rows = value(/^# Rows: (.*)$/);
-    if (rows === undefined || !rows.startsWith('every reading')) {
+    if (rows === undefined || !(rows.startsWith('every reading') || rows.startsWith('one reading as sent every'))) {
       throw new Error(`${name} holds a mean over each interval: a combined file takes every reading; pick the instrument's file of every reading.`);
     }
     const supply = column === SUPPLY_CSV;
@@ -179,7 +189,8 @@ export function dataHead(name: string, b: Uint8Array): DataHead {
     }
     const col = /^Time,([^,\[]+?)(?: \[([^\],]*)\])?$/.exec(column);
     if (!col || /^U1 /.test(col[1])) throw new Error(`${name} has columns a combined file does not know (${column}).`);
-    const p = meterPeriod(name, value(/ADC rate: (\w+)/));
+    const every = /^one reading as sent every ([\d.]+) s/.exec(rows);
+    const p = every !== null ? intervalPeriod(name, every[1]) : meterPeriod(name, value(/ADC rate: (\w+)/));
     return { model: id[1], serial: id[2].trim(), supply, format: 'csv', quantity: col[1], unit: col[2] ?? '', periodMs: p.ms, periodText: p.text, keepMs, day: 0, offsetMs: 0, dataAt };
   }
   const supply = f.startsWith('#Device;');
@@ -196,7 +207,9 @@ export function dataHead(name: string, b: Uint8Array): DataHead {
   }
   const col = /^"([^"\[;]+?)(?:\[([^\]]*)\])?;Flag;Timestamp";?$/.exec(column);
   if (!col) throw new Error(`${name} has a column line a combined file does not know (${column}).`);
-  const p = meterPeriod(name, value(/^#ADC Rate;(.*)$/)?.trim());
+  // L1: an interval file of the tool's own says its seconds (a meter's own log on its stick keeps the ADC rate).
+  const iv = /^#Logged By;Instrument control, FETC\? every /.test(value(/^(#Logged By;.*)$/) ?? '') ? value(/^#Logging Interval\[s\];([\d.]+)$/) : undefined;
+  const p = iv !== undefined ? intervalPeriod(name, iv) : meterPeriod(name, value(/^#ADC Rate;(.*)$/)?.trim());
   return { model, serial, supply, format: 'hmc', quantity: col[1], unit: col[2] ?? '', periodMs: p.ms, periodText: p.text, keepMs, day, offsetMs, dataAt };
 }
 

@@ -14,14 +14,23 @@ const RATE_NAME: Readonly<Record<string, string>> = { SLOW: 'Slow', MED: 'Medium
 const plain = (s: string): string => s.replace(/[\r\n\t,;"]+/g, ' ').trim() || '------';
 const onOff = (b: boolean): string => (b ? 'on' : 'off');
 
-/** What each row is, as a `#` line. */
+/** What each row is, as a `#` line. `keepS` > 0: only rows that differ (BL553; L1 for every mode). combine.ts reads
+ * the keep-alive seconds back from "at least every", and an interval's seconds from "one reading as sent every". */
 function rateLine(rate: LogRate, keepS: number): string {
-  return rate.kind === 'every'
-    ? keepS > 0
-      ? `# Rows: every reading as sent that differs from the row before; one at least every ${keepS} s while it stays the same; a value stands until the next row`
-      : '# Rows: every reading as sent'
-    : `# Rows: the mean min and max of the readings in each ${rate.intervalS} s of the PC clock and their count; stamped at the start of the interval; none for an interval without a reading`;
+  const same = keepS > 0 ? '; a value stands until the next row' : '';
+  if (rate.kind === 'every') {
+    return keepS > 0 ? `# Rows: every reading as sent that differs from the row before; one at least every ${keepS} s while it stays the same${same}` : '# Rows: every reading as sent';
+  }
+  if (rate.kind === 'interval') {
+    const chg = keepS > 0 ? `; only when it differs from the row before; one at least every ${keepS} s while it stays the same${same}` : '';
+    return `# Rows: one reading as sent every ${rate.intervalS} s (the instrument is asked once an interval: an instantaneous reading and not a mean)${chg}`;
+  }
+  const chg = keepS > 0 ? `; only when the mean min and max differ from the row before; one at least every ${keepS} s while they stay the same${same}` : '';
+  return `# Rows: the mean min and max of the readings in each ${rate.intervalS} s of the PC clock and their count; stamped at the start of the interval; none for an interval without a reading${chg}`;
 }
+
+/** How the instrument was read, for the `# Logged by` line (L1: an interval says its seconds). */
+const readWords = (query: string, rate: LogRate): string => `${query} ${rate.kind === 'interval' ? `every ${rate.intervalS} s` : 'polled'}`;
 
 export interface CsvMeterHeader {
   serial: string;
@@ -35,8 +44,8 @@ export interface CsvMeterHeader {
   trigMode: string;
 }
 
-/** The header of a meter's plain CSV file up to and with the names line. `keepS` > 0 (BL553): rows only when the
- * reading changes, and one at least that often. */
+/** The header of a meter's plain CSV file up to and with the names line. `keepS` > 0 (BL553, L1): rows only when they
+ * change, and one at least that often. */
 export function csvMeterHeader(h: CsvMeterHeader, rate: LogRate, local: LocalTime, keepS = 0): string {
   const col = meterColumn(h.func);
   const unit = col.unit ? ` [${col.unit}]` : '';
@@ -47,12 +56,12 @@ export function csvMeterHeader(h: CsvMeterHeader, rate: LogRate, local: LocalTim
   if (h.nullOn !== null) settings.push(`null: ${onOff(h.nullOn)}`);
   if (h.nullValue !== null && h.nullValue === h.nullValue) settings.push(`null value${unit}: ${h.nullValue}`);
   settings.push(`trigger: ${plain(h.trigMode)}`);
-  const names = rate.kind === 'every' ? `Time,${col.name}${unit}` : `Time,${col.name} mean${unit},${col.name} min${unit},${col.name} max${unit},count`;
+  const names = rate.kind !== 'mean' ? `Time,${col.name}${unit}` : `Time,${col.name} mean${unit},${col.name} min${unit},${col.name} max${unit},count`;
   return [
     `# Rohde&Schwarz HMC8012; serial ${plain(h.serial)}; firmware ${plain(h.firmware)}`,
     settings.join('; '),
     rateLine(rate, keepS),
-    `# Logged by Instrument control (FETC? polled; PC clock); started ${local.date()} ${local.clock()} UTC${local.offset()}`,
+    `# Logged by Instrument control (${readWords('FETC?', rate)}; PC clock); started ${local.date()} ${local.clock()} UTC${local.offset()}`,
     names,
     '',
   ].join(EOL);
@@ -67,19 +76,20 @@ export interface CsvSupplyHeader {
 
 const SUPPLY_NAMES: readonly [string, string][] = [['U1', 'V'], ['I1', 'A'], ['U2', 'V'], ['I2', 'A']];
 
-/** The header of a supply's plain CSV file up to and with the names line. */
+/** The header of a supply's plain CSV file up to and with the names line. `intervalS`: the seconds between polls
+ * (L1: an interval plan's seconds). */
 export function csvSupplyHeader(h: CsvSupplyHeader, rate: LogRate, local: LocalTime, keepS = 0): string {
   const names = ['Time'];
   for (const [n, u] of SUPPLY_NAMES) {
-    if (rate.kind === 'every') names.push(`${n} [${u}]`);
+    if (rate.kind !== 'mean') names.push(`${n} [${u}]`);
     else names.push(`${n} mean [${u}]`, `${n} min [${u}]`, `${n} max [${u}]`);
   }
-  if (rate.kind !== 'every') names.push('count');
+  if (rate.kind === 'mean') names.push('count');
   return [
     `# Rohde&Schwarz ${plain(h.model)}; serial ${plain(h.serial)}; firmware ${plain(h.firmware)}`,
     `# Polled every ${h.intervalS} s; an off channel is blank; no rows while every output is off`,
     rateLine(rate, keepS),
-    `# Logged by Instrument control (MEAS polled; PC clock); started ${local.date()} ${local.clock()} UTC${local.offset()}`,
+    `# Logged by Instrument control (${readWords('MEAS', rate)}; PC clock); started ${local.date()} ${local.clock()} UTC${local.offset()}`,
     names.join(','),
     '',
   ].join(EOL);

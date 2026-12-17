@@ -14,8 +14,9 @@ import type { CategoryId, RelayBatch } from '../../debuglog';
  * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`); 8 since G3: `reconnect`; 9 since BL547: `InstrumentView.nextTry`;
  * 10 since BL527: `BusyView.session`; 11 since BL530: `plans`; BL538: `combine`'s `action: 'cancel'`; 12 since BL526:
  * `InstrumentView.queries`; 13 since BL552: `compress`, `download`'s `gz`, `FileView.gz`, `stored` and `compressing`; 14 since BL556: `DiagKind` `rxError`
- * (and its place in `DiagInstrument.counts`). */
-export const PROTOCOL = 14;
+ * (and its place in `DiagInstrument.counts`); 15 since L1: `LogPlan.rate` `{ kind: 'interval', intervalS }` (a reading
+ * every x s) and `changes` with every mode, in `log`'s `plan`, `plans`' levels and `InstrumentView.plan`/`logPlan`. */
+export const PROTOCOL = 15;
 
 /** BL530: the log plan settings as the page holds them (lib/bench/view/settings.ts): the tool's, and those set for a
  * model or an instrument key. */
