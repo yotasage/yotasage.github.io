@@ -57,3 +57,19 @@ two columns with V over mA).
   and Resume too, so the mouse need not move between them (the card's action row, which C7e touches anyway).
 - **C9** is BL548, after C7e: the Files view sorts (date and time, name, size, model or instrument), filters (kind,
   model) and searches.
+
+## The owner's check-in on the morning of 2026-12-17 (after BL552 and BL553 were built)
+
+- **Combine files** (the section's name, the owner's word was right): a combined file can also be downloaded
+  compressed (.gz) from there, as a file in the Files view can.
+- **Compressing while a file is written** (the owner's idea, "add only if you agree it makes sense"): optional, a
+  setting **off by default**; in batches, for example every 5 minutes. The debug log grows much faster than the other
+  logs. Built as the coordinator judged sound (see notes-L-steps or the step's notes): each 5-minute batch is
+  compressed once and appended to the `.gz` as a gzip member of its own, rather than compressing the whole file
+  again every 5 minutes, whose cost grows with the file's length through a night.
+- **"Log it as" becomes a logging mode** (this is what BL549 meant): the drop-down offers a mode, not every
+  combination; the mode's own controls appear under it (the seconds of a mean, and so on). Modes, as examples whose
+  names the coordinator may improve: "Every" (every reading), "Mean over x seconds", and a new **"Every x seconds":
+  an instantaneous reading every x seconds**, so that less data flows from the instruments than reading every
+  measurement (the reason the owner also asked about the live update rate). "On change" is better as an option of
+  every mode (a checkbox) than a mode of its own. The format (HMC or plain CSV) is its own choice where it applies.
