@@ -1,12 +1,12 @@
 # Instrument control, step M6b: the page for the files on a meter
 
 Step M6b of phases B1b–B2 ([notes-B1b-B2-R0.md](notes-B1b-B2-R0.md), "M6a / M6b"): the page for M5's files on a
-meter (D76, D77, D78) and BL527 in the worker. Built and checked on the simulated bench (`#sim-ownlog`) and the fake
+meter (D76, D77, D78) and BL537 in the worker. Built and checked on the simulated bench (`#sim-ownlog`) and the fake
 Web Serial (`--serial`) only; no file query has been sent to a real meter.
 
 ## What was built
 
-- **The worker refuses what would reach a meter during a read (BL527).** `BenchTools.guard(cmd)` (tools.ts), called
+- **The worker refuses what would reach a meter during a read (BL537).** `BenchTools.guard(cmd)` (tools.ts), called
   by one line of `core.ts` before its own commands, refuses `log { on: true }` naming a meter whose files are listed
   or read (and Start all while any is), `panel` (Pause reading and Resume) and `disconnect` of it (and Disconnect all
   while any is) with "The files of <key> are being listed or read: wait for that, or cancel the read (it ends once
@@ -37,7 +37,7 @@ Web Serial (`--serial`) only; no file query has been sent to a real meter.
   set) and Delete as any other file. The INL & DNL analyser link stays the section's hint (as for every file).
 - The honest note: "Reading the files on a meter’s USB stick or memory is so far checked on simulated meters only."
   howto.md has "Files on the meter". Words in English and Bokmål (`lib/ui/i18n/benchB2.ts`).
-- Tests: 4 unit tests (225 of 225 bench tests): `worker/stick.test.ts` "M6b (BL527)" (each of Start, Start of two,
+- Tests: 4 unit tests (225 of 225 bench tests): `worker/stick.test.ts` "M6b (BL537)" (each of Start, Start of two,
   Start all, Pause reading, Resume, Disconnect, Disconnect all refused during a read of A2.CSV; the meter's next line
   after `DATA:DATA?` came only after the read and its 3 s of quiet; Stop not refused; all work after it) and "a
   cancelled read says so in its wait"; `view/stick.test.ts` (2: the words of a listed file, the memory and waits).

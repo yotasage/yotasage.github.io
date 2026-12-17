@@ -304,7 +304,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
 
   // M6b: an open inspector draws its meter's file waits in "Files on the meter" itself.
   const mine = busy.filter((b) => b.key === key && !(back && (b.what === 'stick' || b.what === 'stick-list')));
-  const files = inst.files === true; // BL527: Pause reading and Disconnect wait until its files are read
+  const files = inst.files === true; // BL537: Pause reading and Disconnect wait until its files are read
   const errors = meter !== null ? meter.errors : supply !== null ? supply.errors : [];
   const canLog = !inst.logging && inst.loggable;
   // HOLD at a meter's panel (F6): no rows are kept while it lasts, so a logging pill says paused.

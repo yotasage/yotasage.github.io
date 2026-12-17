@@ -183,7 +183,7 @@ export class BenchCore {
     }
     if (cmd.type === 'debug') return { debug: this.debug(cmd.entries) };
     if (this.boot !== 'ready') throw new Error(this.boot === 'ended' ? 'The worker has shut down.' : this.boot === 'failed' ? 'The storage could not be opened.' : 'The worker has not started.');
-    this.tools.guard(cmd); // M6b (BL527)
+    this.tools.guard(cmd); // M6b (BL537)
     switch (cmd.type) {
       case 'connect':
         if (cmd.key !== undefined) {

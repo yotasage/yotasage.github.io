@@ -86,7 +86,7 @@ the equal share is left.
 within 0.787 mV of it (±2 mV allowed): **PASS**. The sums run from −6.064813 V at code 0 to −6.063269 V at code 63
 (1.5 mV, as R1's 1.5 mV spread of sums: P and N do not mirror exactly). Row times A to B median 16 ms, p95 69 ms.
 
-## The hand comparison and BL512
+## The hand comparison and BL522
 
 compare.mjs gives the same offsets as the hand comparison (A 39.177 mV within its 39.03 to 39.66 mV, B
 5 291.789 mV within 5 291.8 to 5 292.2 mV) but **not its level dependence**. The hand comparison took the tool's one
@@ -96,7 +96,7 @@ the figures of notes-R2, reproduced. One reading at 6 V has about 0.3–0.5 mV o
 scatter more than at 0 V), and it was taken at another moment than most of the meter's rows, while the level wanders
 by tenths of a millivolt. Compared at the same moments, the difference is the same at every level within 0.053 mV
 (slopes 4 and −4 ppm), and its medians fall on exactly −39.177 and −5 291.789 mV at most levels: both files hold the
-same conversions, offset by a constant (as X3 found for R1). So **BL512 (70–100 ppm) came from the hand comparison's
+same conversions, offset by a constant (as X3 found for R1). So **BL522 (70–100 ppm) came from the hand comparison's
 method, not from the meters or the tool**; it is closed.
 
 ## Checks

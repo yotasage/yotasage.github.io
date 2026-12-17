@@ -1,5 +1,5 @@
 // Instrument control, the page in a browser: the checks of step M6b (mf1–mf8), "Files on the meter" (D76, D77) and
-// what waits for a read (BL527). Called by check.mjs after step M6a's checks (and alone with `--m6b`). The page is
+// what waits for a read (BL537). Called by check.mjs after step M6a's checks (and alone with `--m6b`). The page is
 // opened on `#sim-ownlog`: the simulated bench with the second meter's own log running. The simulated meters hold
 // lib/bench/sim/files.ts's SIM_FILES (meter 1: A2.CSV 400 rows, A1.CSV 12 500, A0.CSV 126 000 on the stick and
 // BT0001.CSV in internal memory; meter 2: B0.CSV), sent at about 30 kB/s. Nothing is sent to a real instrument.

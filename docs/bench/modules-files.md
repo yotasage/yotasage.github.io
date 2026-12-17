@@ -63,7 +63,7 @@ A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-
   cut; the time limit drained; refusals; the gate) and `worker/stick.test.ts` (4: through the client; refusals with no
   file line; Cancel; every DATA line of every simulator in the file).
 
-## What waits for a read (step M6b, BL527)
+## What waits for a read (step M6b, BL537)
 
 - `worker/tools.ts` `guard(cmd)`, called by one line of `core.ts` before its own commands: while `stick.busy(key)`
   (a list or a read, `StickFiles.first()` for "any"), `log { on: true }` naming that meter or none (Start all),
@@ -71,7 +71,7 @@ A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-
   listed or read: wait for that, or cancel the read (it ends once the meter has finished sending)."; nothing is
   sent. Stop (`log { on: false }`) is never refused. `tools.views` sets `InstrumentView.files` (true while a list or
   read runs) and `loggable` false then. `stickCancel` marks the read's wait `BusyView.cancelling`.
-- Tests: `worker/stick.test.ts` "M6b (BL527)" (each refused, the next line to the meter only after the read's quiet
+- Tests: `worker/stick.test.ts` "M6b (BL537)" (each refused, the next line to the meter only after the read's quiet
   end, all working again after it) and "a cancelled read says so in its wait".
 
 ## The page (step M6b)

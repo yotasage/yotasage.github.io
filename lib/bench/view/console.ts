@@ -63,7 +63,7 @@ const RULES: readonly [RegExp, string, readonly string[]][] = [
   [/^(.+) is of another kind of instrument than the files of /, 'comb.why.kind', ['name']],
   [/^(\S+) (is not a data file of Instrument control|has no column line|has columns a combined file does not know|has a column line a combined file does not know|does not say its)/, 'comb.why.notData', ['name']],
   [/^No such file\.$/, 'comb.why.gone', []],
-  // M6b: the files on a meter (worker/stick.ts, drivers/hmc8012files.ts) and what waits for them (tools.ts, BL527).
+  // M6b: the files on a meter (worker/stick.ts, drivers/hmc8012files.ts) and what waits for them (tools.ts, BL537).
   [/^A supply’s files are not read by this version/, 'stick.why.supply', []],
   [/^This version reads the files of an HMC8012 only\.$/, 'stick.why.model', []],
   [/^The tool is logging this meter: stop its log first/, 'stick.why.logging', []],

@@ -137,7 +137,7 @@ Nothing below has been tried; the tool has never written to an instrument from a
    set-clocks.ps1 ended with `SYST:LOC` but did not look.
 2. **The browser's timing:** the worker's timer lateness, the Web Serial write's delay and the instruments' own
    processing time against `LEAD_MS` (2) and the 5 ms tolerance; compare the tool's measurement after a set with
-   `probe/clock.mjs measure` (BL525). Start with one instrument that is not logging, with the owner watching.
+   `probe/clock.mjs measure` (BL535). Start with one instrument that is not logging, with the owner watching.
 3. **The measurement over Web Serial** against `probe/clock.mjs` on the same instrument (both queries only, which the
    owner's rules allow): the offsets should agree within their uncertainties.
 4. **A logging meter while measured:** rows = conversions on the real meters (the real run's compare tools,
@@ -146,9 +146,9 @@ Nothing below has been tried; the tool has never written to an instrument from a
    never sends it then; the simulator's `-221` is a guess), and whether a supply's own log can be seen at all (D36:
    the tool never asks; the visitor's tick decides).
 6. Whether `SYST:DATE` alone restarts the sub-second count (it is sent first, so either way the time line that follows
-   decides; worth knowing for BL525).
+   decides; worth knowing for BL535).
 
 ## What this does not cover
 
-- Measuring again during a long run to follow the drift (up to 9 s a day between the meters): BL524.
-- The real timing (above, BL525). The page (M6a).
+- Measuring again during a long run to follow the drift (up to 9 s a day between the meters): BL534.
+- The real timing (above, BL535). The page (M6a).

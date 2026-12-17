@@ -44,17 +44,17 @@ does the page). The API is in [modules.md](modules.md) (`combine.ts`, `names.ts`
 1. **The last row of a file stands at its own time only.** A file ends with a stop, a reload, a power cycle, a new
    setting or an hour's gap, and the data file does not say when its log stopped; so a tick after its last row is
    blank until the next file's first row (D73's "across a stop or new file"). At 0.2 s this blanks at most one or two
-   ticks at the end of each file. BL522: the events file's `file-closed` time would let it stand until then.
+   ticks at the end of each file. BL532: the events file's `file-closed` time would let it stand until then.
 2. **A hole inside a file is bridged up to D73's bound.** The data file cannot tell missed polls from a lost link or
    a supply with every output off (D52 writes no rows then), so the rule is D73's literal one: a row stands while it
    is no older than the larger of the rate and 1.5 reading periods. At 0.2 to 1 s a hole of a few readings blanks
-   at once; at 60 s a supply switched off shows its last values up to 60 s after. BL522 (read the events file).
+   at once; at 60 s a supply switched off shows its last values up to 60 s after. BL532 (read the events file).
 3. **The reading period comes from each file's header:** a meter's ADC rate (Slow 200 ms, Medium 100 ms, Fast 97 ms,
    `adcPeriodMs`), a supply's poll interval (`#Logging Interval[s]`, `# Polled every … s`). A file without it is
    refused.
 4. **Plain CSV of every reading is combined too** (the brief named HMC files; D73 says finished files and D71 makes
    plain CSV of every reading a choice, so refusing it would leave such a log out). Mean files are refused ("holds
-   the mean over each 10 s: … pick the instrument's file of every reading"); BL523 for a mean per tick.
+   the mean over each 10 s: … pick the instrument's file of every reading"); BL533 for a mean per tick.
 5. **A column per meter and quantity:** a meter whose files have different functions (DCV, then ACV) gets a column
    each, so no value stands under another unit. Columns: meters first, then supplies, each by serial.
 6. **Labels:** the nickname (commas, quotes, brackets and semicolons become spaces, `Ref, left` → `Ref left`), with

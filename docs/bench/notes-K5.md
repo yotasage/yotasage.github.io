@@ -62,8 +62,8 @@ for `returnByValue`), and the question Stop all asks after 10 minutes is answere
 - The full `check.mjs` (on `#sim`, untouched by this step) failed f4 once of two runs: after the renderer was killed,
   both recovered meter files `_3` had one row whose time was not later than the row before, at the first staircase
   step about 2 s after the start (rows 9 and 10). The second run passed 136 of 136. It looks like the held-value
-  tracker's start (BL511's family: a re-centring before the first change narrows the bounds), not the crash; noted
-  in BL518 for the decision on D61.
+  tracker's start (BL521's family: a re-centring before the first change narrows the bounds), not the crash; noted
+  in BL528 for the decision on D61.
 - The files list gives rows only in its meta line; the panels show rows only when pinned (check.mjs pins them in v-checks),
   so w5 and w6 read the files list.
 
@@ -73,7 +73,7 @@ for `returnByValue`), and the question Stop all asks after 10 minutes is answere
 - `--serial` is an entry of its own, not part of the full run (which stays on `#sim`, about 10 minutes); its default
   of 30 s of logging keeps it near 2 minutes, and `--minutes 10` gives D45's ten-minute log.
 
-## Left (BL518)
+## Left (BL528)
 
 Not covered over the fake yet: the fake's receive errors (`inject`: Break, Framing, BufferOverrun) and a
 `NetworkError` without a disconnect; a port whose close never returns (D48) over Web Serial; the console's

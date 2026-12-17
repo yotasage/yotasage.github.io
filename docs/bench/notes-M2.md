@@ -74,7 +74,7 @@ code lives: [modules-page.md](modules-page.md) (`LogPlan.tsx`, `StopAfter.tsx`, 
 
 ## For M3 and later
 
-- BL520: a plan reaches the worker only with a Start, so an instrument new to the worker that connects during a
+- BL530: a plan reaches the worker only with a Start, so an instrument new to the worker that connects during a
   Start all run joins with the default plan.
-- BL521: an instrument's own time left is shown on its back and in the details only, not on the front panel's line
+- BL531: an instrument's own time left is shown on its back and in the details only, not on the front panel's line
   (FrontPanel.tsx is at the 36 kB limit) or the phone's log strip.

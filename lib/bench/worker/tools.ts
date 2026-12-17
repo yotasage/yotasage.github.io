@@ -111,7 +111,7 @@ export class BenchTools {
     for (const v of list) {
       v.stopAt = this.stops.of(v.key);
       v.clock = this.clocks.of(v.key);
-      // M6b (BL527): its log cannot start while its files are read.
+      // M6b (BL537): its log cannot start while its files are read.
       if (this.stick.busy(v.key)) {
         v.files = true;
         v.loggable = false;
@@ -125,7 +125,7 @@ export class BenchTools {
     this.clocks.connected(key);
   }
 
-  /** M6b (BL527): the core's own commands that would reach a meter whose files are listed or read (Start of its log,
+  /** M6b (BL537): the core's own commands that would reach a meter whose files are listed or read (Start of its log,
    * Pause reading or Resume, Disconnect; Start all and Disconnect all while any is) are refused with the reason
    * before anything is sent: a line sent into the file's reply would cut it short (rule 1). Stop is never refused. */
   guard(cmd: Command): void {

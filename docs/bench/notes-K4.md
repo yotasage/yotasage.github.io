@@ -41,9 +41,9 @@ the code lives: [modules-page.md](modules-page.md) (`FolderBar.tsx`, `folder.ts`
    says so and offers Change and Stop).
 4. **"Save to the folder" is offered only while the folder is copying** (not while refused or failed), and for
    files not yet whole there; a file saved again would get `-2` (K2's choice 6), so the button is gone once saved.
-5. **A copy wait names its file only when one file has its id** (BL517: the key has no session).
+5. **A copy wait names its file only when one file has its id** (BL527: the key has no session).
 6. **The harness's run is about 30 s of logging**, not the 2 minutes R0's K4 section named: three parts a file and a
-   refusal of a few seconds prove the copy, the catch-up and the joins; the long run is K5's (BL517).
+   refusal of a few seconds prove the copy, the catch-up and the joins; the long run is K5's (BL527).
 
 ## Checks and results
 
@@ -62,5 +62,5 @@ the code lives: [modules-page.md](modules-page.md) (`FolderBar.tsx`, `folder.ts`
 
 ## For K5
 
-- BL517: the copy wait's key, and a long folder run (several minutes, a minute's refusal) in the soak.
-- The worker writes no events-file line for the folder (BL515, K2's choice 7).
+- BL527: the copy wait's key, and a long folder run (several minutes, a minute's refusal) in the soak.
+- The worker writes no events-file line for the folder (BL525, K2's choice 7).

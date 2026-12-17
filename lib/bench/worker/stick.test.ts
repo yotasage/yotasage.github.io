@@ -207,7 +207,7 @@ test('M5 Cancel mid-read: nothing sent until the line is quiet, nothing kept, no
   await r.end();
 });
 
-test('M6b (BL527) while a file is read, Start, Pause reading, Resume, Disconnect, Start all and Disconnect all are refused with nothing sent; all work after it', async () => {
+test('M6b (BL537) while a file is read, Start, Pause reading, Resume, Disconnect, Start all and Disconnect all are refused with nothing sent; all work after it', async () => {
   const r = await connected();
   const m = r.sim.meters[0];
   const at = stamps(m);

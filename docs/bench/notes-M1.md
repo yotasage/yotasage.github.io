@@ -66,7 +66,7 @@ does). The API is in [modules.md](modules.md) (`plan.ts`, `csvFormat.ts`, `avera
    says how much of the interval had readings. Rows are stamped at the interval's start.
 5. **A meter reading that is no number** (over range, `Invalid`) stays out of mean, min, max and count; an interval
    of only such readings has blank values and count 0. Every reading as plain CSV writes it blank. D71's columns
-   have no place for the flag: BL519.
+   have no place for the flag: BL529.
 6. **A supply channel on for part of an interval** has the mean of the readings it had; `count` is the interval's
    readings (polls with any value). A channel off the whole interval is blank (D52, D61).
 7. **The mean's digits:** two more than the readings (`d.ddddddddE±dd` → 10 decimals; the supply's `5.000E+00` → 5).

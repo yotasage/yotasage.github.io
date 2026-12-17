@@ -79,7 +79,7 @@ the old link was lost and found again, which is what "Connection lost" counts.
 
 ## Left
 
-- Review 3's finding 5 (BL511) is the one left of review 3.
+- Review 3's finding 5 (BL521) is the one left of review 3.
 - A scan's own `list()` has no time limit: a `getPorts()` that never answers holds up every later scan (the queue is
   one after the other). `gone` has its 1 s; the scan never had one. Not seen on the instruments; worth a line in the
   backlog if a hung `getPorts()` is ever seen.

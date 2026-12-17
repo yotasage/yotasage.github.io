@@ -55,7 +55,7 @@ compare.mjs reports bench − meter, −39.177 and −5 291.789 mV). The cause, 
   −39 mV.
 - ~~A smaller level dependence remains (0.4 mV on B, 0.6 mV on A over 6 V, about 70–100 ppm): not explained yet.~~
   X8: it came from the hand comparison, the tool's one frozen reading at each level against the meter log's whole
-  level. Compared at the same moments the difference is the same at every level within 0.053 mV (notes-X8.md); BL512
+  level. Compared at the same moments the difference is the same at every level within 0.053 mV (notes-X8.md); BL522
   closed.
 - **What to do:** null a meter at its panel with the input shorted at the measuring end (the owner did both after R2),
   never with `ON` then `VAL` remotely. owner-settings.ps1 must change (BL item for tomorrow): it may restore the value
@@ -66,5 +66,5 @@ compare.mjs reports bench − meter, −39.177 and −5 291.789 mV). The cause, 
 - ~~The full browser check (y10, the debug CSV, failed once in X6), Node 22 on the final code, `npm run verify`.~~
   Done 2026-12-16, all pass (notes-X6.md, "The full checks on the final code").
 - Review 3's findings 5, 9, 10 (notes-X6.md); the held-value rule (#2 of the owner's list of guesses, D61) to
-  reconsider; ~~compare.mjs on a few long levels~~ (done in X8, notes-X8.md); ~~owner-settings.ps1's null~~ (2026-12-16: it never sets the null now, only reports it; finding 5 is BL511, the level dependence BL512, closed by X8).
+  reconsider; ~~compare.mjs on a few long levels~~ (done in X8, notes-X8.md); ~~owner-settings.ps1's null~~ (2026-12-16: it never sets the null now, only reports it; finding 5 is BL521, the level dependence BL522, closed by X8).
 - The owner's overnight run from the lab PC with the live tool (2026-12-15 to 16).

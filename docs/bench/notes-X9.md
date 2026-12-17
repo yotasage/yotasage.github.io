@@ -73,6 +73,6 @@ failure names its cause.
 
 ## Backlog
 
-Review 4's findings 4–8 are BL529–BL533 in [../backlog/bench.md](../backlog/bench.md). The serial monitor's
+Review 4's findings 4–8 are BL539–BL543 in [../backlog/bench.md](../backlog/bench.md). The serial monitor's
 load-sensitive unit tests (`colorRules.test.ts`, `captureMigrate.test.ts`: each failed once in a full Node 22 run and
-passes alone) are BL534 and BL535 in [../backlog/other.md](../backlog/other.md).
+passes alone) are BL544 and BL545 in [../backlog/other.md](../backlog/other.md).

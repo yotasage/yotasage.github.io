@@ -72,5 +72,5 @@ a real instrument.
 - The folder's words: `bench.busy.copy` exists in benchB1b.ts; the folder's own words go there too.
 - `Console` and `NicknameField` are self-contained (inst, client); the details and the back end with them, so K4's
   folder controls belong in the Files list or the settings, not there.
-- BL516: show the console's list of queries (needs the list from the worker), and K3's parts in Bokmål and dark by
+- BL526: show the console's list of queries (needs the list from the worker), and K3's parts in Bokmål and dark by
   contrast in the harness.

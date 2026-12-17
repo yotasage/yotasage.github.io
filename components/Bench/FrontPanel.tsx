@@ -327,7 +327,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
       return;
     }
     if (keyKind === 'link') {
-      if (inst.files) say(who, 'link', t('bench.stick.heldShort')); // M6b (BL527)
+      if (inst.files) say(who, 'link', t('bench.stick.heldShort')); // M6b (BL537)
       else if (inst.status === 'connected') {
         run(() => client.panel(key, true));
         say(who, 'link', t('bench.deck.link.gave'));

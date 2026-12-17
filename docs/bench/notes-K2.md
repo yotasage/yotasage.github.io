@@ -43,7 +43,7 @@ change, nothing sent to an instrument, no real port or folder opened. The API is
    several parts or 8 MiB chunks, and every save (begun before the first byte) are. A single write that is the whole
    job cannot be counted inside, so it shows no progress.
 6. **Saving a file again** writes another copy (`-2`…) and `target` names the newest.
-7. **No events-file lines for the folder** (set, refused, saves): left for BL515 with Delete during a join.
+7. **No events-file lines for the folder** (set, refused, saves): left for BL525 with Delete during a join.
 
 ## Tests (`lib/bench/worker/folder.test.ts`, 4)
 

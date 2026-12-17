@@ -255,7 +255,7 @@ export interface InstrumentView {
   stopAt: number | null;
   /** M4 (D74): its clock as last measured (kept after its link ends, with the time it was measured); null: never. */
   clock: ClockView | null;
-  /** M6b (BL527): its files are being listed or read: Start, Pause reading and Disconnect are refused until done. */
+  /** M6b (BL537): its files are being listed or read: Start, Pause reading and Disconnect are refused until done. */
   files?: boolean;
 }
 

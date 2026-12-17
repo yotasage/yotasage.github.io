@@ -121,7 +121,7 @@ export const en = {
   'bench.comb.why.kind': '{name} is of another kind of instrument than the files before it.',
   'bench.comb.why.notData': '{name} is not a whole data file of this tool.',
   'bench.comb.why.gone': 'One of the files is gone.',
-  // Step M6b: the files on a meter (D76, D77) and what waits for them (BL527).
+  // Step M6b: the files on a meter (D76, D77) and what waits for them (BL537).
   'bench.note.m6b': 'Reading the files on a meter’s USB stick or memory is so far checked on simulated meters only.',
   'bench.files.stick': 'Stick file of {model} {serial}',
   'bench.busy.stickCancelling': 'Cancelled: waiting for the meter to finish sending',

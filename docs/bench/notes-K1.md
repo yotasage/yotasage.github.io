@@ -54,7 +54,7 @@ page change, nothing sent to a real instrument, no real port opened. The API is 
    write; M4 and M5 may narrow them.
 7. **"Stop the stream" works whether or not "Connect all" holds** for the port's source: it is the visitor's click
    on that port.
-8. **D72 (kept events surviving a dead tab) is left out** for room: BL514.
+8. **D72 (kept events surviving a dead tab) is left out** for room: BL524.
 
 ## Tests
 

@@ -21,7 +21,7 @@ coordinator's first D60 (keep the frozen-reading detector, only mark a suspected
 | 10 | Left for later, for the same reason (`settle` in `core.ts`). Fixed in X7 (notes-X7.md). | – |
 | 11 | (a) **Fixed:** a trip that clears is a `settings` entry, not a new `trip` warning (`diagnostics.ts`). (b) **Fixed by D61** (no mode is inferred any more; an interim margin fix was dropped with it). (c) Left as it is (the review calls it fine). | `gaps.test.ts`: OVP cleared gives `settings`. `hmc8042.test.ts`: the D61 tests below. |
 
-Backlog for later (filed 2026-12-16: finding 5 is BL511 in docs/backlog/bench.md): finding 5 (skip re-centring until the first
+Backlog for later (filed 2026-12-16: finding 5 is BL521 in docs/backlog/bench.md): finding 5 (skip re-centring until the first
 change narrows the bounds), findings 9 and 10 (after a move out of `core.ts`).
 
 ## D61 in the code

@@ -56,7 +56,7 @@ and the fake Web Serial (`--serial`) only; nothing was sent to a real instrument
    visible default changed in place); files that cannot be combined listed off with the reason; events, combined and
    stick files not listed. The picks and the rate last for the visit (page state).
 6. **No Cancel for a combined file**: the worker has none, and a night of four instruments takes about a second
-   (BL528). The picked files cannot be deleted from the click until the worker answers.
+   (BL538). The picked files cannot be deleted from the click until the worker answers.
 7. **The result line has its own Download**, beside the file's line in the list.
 8. **The harness's test form `#sim-ownlog`** (the second meter's own log runs), as `#sim-stream` and `#sim-idle`.
 
@@ -81,6 +81,6 @@ and the fake Web Serial (`--serial`) only; nothing was sent to a real instrument
 - `FilesList` lists a `stick` file as "<model> <serial>"; M6b's "Files on the meter" can reuse `SetClocks`'
   dialog pattern or a block on the card's back as `ClockLine` is.
 - `whyOf` has no rules for M5's stick refusals yet (they would show in the worker's English); add them with words.
-- BL527: disable Start, Pause reading and Disconnect of a meter while its `stick` wait shows. The `stick` and
+- BL537: disable Start, Pause reading and Disconnect of a meter while its `stick` wait shows. The `stick` and
   `stick-list` waits have the meter as `key`, so `BenchTool`'s top line does not show them: show them on the card.
 - The combine part takes any finished data file; a stick file (the meter's own format) is not offered (D73).

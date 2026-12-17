@@ -101,7 +101,7 @@ checked on the simulators only: nothing was sent to a real instrument and no rea
   `done` over time since `since`; after Cancel `done` still rises until the meter is quiet, so say "Waiting for the
   meter to finish sending" then).
 - While a meter's `stick` or `stick-list` wait shows, disable its Start, Pause reading and Disconnect (the worker does
-  not refuse those, BL527), and say why; its console and clock lines are refused by the worker.
+  not refuse those, BL537), and say why; its console and clock lines are refused by the worker.
 - The result is a `FileView` of `kind` `stick` (`model`, `serial` set; `n` 0): FilesList shows it as `model serial`
   (it is not `events`); offer Download, Save to folder and "Open in the INL & DNL analyser". Combine does not take it.
 - A supply's back should not offer the files at all (D77) but say "Read its stick on a computer, or put it in a
@@ -129,8 +129,8 @@ Nothing below has been tried; no file query has been sent from a browser.
    queue.
 6. **Never on a log the owner needs:** a file query while the meter's own log runs (the tool never sends one; the
    HMC8042's USB froze in that case, rule 12), and `DATA:DEL` (never sent).
-7. Cutting a reply short on purpose for a quick Cancel (BL526).
+7. Cutting a reply short on purpose for a quick Cancel (BL536).
 
 ## What this does not cover
 
-- The page (M6b). Supply sticks (D77, Q-B2-1). The core's own commands during a read (BL527); a quick Cancel (BL526).
+- The page (M6b). Supply sticks (D77, Q-B2-1). The core's own commands during a read (BL537); a quick Cancel (BL536).

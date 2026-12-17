@@ -59,7 +59,7 @@ export class StickFiles {
     return this.jobs.has(key);
   }
 
-  /** M6b (BL527): an instrument whose files are listed or read, or null. */
+  /** M6b (BL537): an instrument whose files are listed or read, or null. */
   first(): string | null {
     for (const k of this.jobs.keys()) return k;
     return null;

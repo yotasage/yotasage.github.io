@@ -321,7 +321,7 @@ M4–M6b for the next night.
 - Node 22 (`"<nvm>/installs/v22.24.0/node.exe" scripts/run-unit-tests.mjs`), `npm run verify`, the harness full,
   `--deck` and `--serial` on the static export; plan.md: D62–D80 as proposed, the status row for B1b/B2 (built on
   `bench`, not merged, what waits for the owner), the corrected known-gaps line; howto.md; the backlog
-  (`docs/backlog/bench.md`, next free id BL513) for what is left.
+  (`docs/backlog/bench.md`, next free id BL523) for what is left.
 
 ### M8 — review (review)
 

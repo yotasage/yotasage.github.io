@@ -158,7 +158,7 @@ folder, the default), `stopAt: number | null` (M1, D69: Unix ms when the whole r
   rate and format the next start uses, `logPlan: LogPlan | null` the ones its log is written with now (null while it
   does not log; different from `plan` after a change during a log: "applies at the next start"), `stopAt: number |
   null` its own stop time (D69). `loggable` (G1): a log of it can be started now (it
-  has a driver and is `starting`, `connected`, `paused`, `lost` or `notAnswering`): the page's Start buttons use it. M6b (BL527): `files` true while its files are listed or read (`loggable` then false; `tools.guard` refuses Start, Pause reading and Disconnect).
+  has a driver and is `starting`, `connected`, `paused`, `lost` or `notAnswering`): the page's Start buttons use it. M6b (BL537): `files` true while its files are listed or read (`loggable` then false; `tools.guard` refuses Start, Pause reading and Disconnect).
 - `FileView` = `StoredFile` ([modules.md](modules.md) `store.ts`) + `current: boolean` (this session's; false:
   found on load). `session` + `id` is the key for `download`, `remove` and `folderSave`. Download is offered for
   `ready` and `interrupted` only, whatever the folder copy did (D49). K2: `toFolder`, `target`, `copied`, `saved`
