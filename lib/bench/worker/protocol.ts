@@ -11,8 +11,8 @@ import type { StoredFile } from '../log/store';
 import type { CategoryId, RelayBatch } from '../../debuglog';
 
 /** Raised when a message's shape changes; `hello` with another number is refused. 7 since G2: the debug log
- * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`); 8 since G3: `reconnect`. */
-export const PROTOCOL = 8;
+ * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`); 8 since G3: `reconnect`; 9 since BL547: `InstrumentView.nextTry`. */
+export const PROTOCOL = 9;
 
 // --- page → worker -------------------------------------------------------------------------------------------------
 
@@ -239,6 +239,10 @@ export interface InstrumentView {
   lastSeen: number;
   /** Times its link ended by itself in this session. */
   losses: number;
+  /** BL547: Unix ms of the next automatic try of its port while it is lost or not answering and the port is still
+   * there (soon after the end, then 5 and 10 and 15 minutes apart, `SLOW_MS`); null when none is planned (being tried
+   * now, its port gone, or connected). Connect on its card tries at once. */
+  nextTry: number | null;
   /** The state as last read (the drivers' own shapes, modules.md); null until read. */
   meter: MeterState | null;
   supply: SupplyState | null;

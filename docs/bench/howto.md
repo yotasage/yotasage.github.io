@@ -41,7 +41,10 @@ The page is as high as the window and does not scroll; each view scrolls inside 
 1. **Add instrument**: pick the instrument's USB port in the browser's list. Do this once per instrument; the browser
    and the page remember it.
 2. **Connect all**: opens every remembered instrument that is plugged in. An instrument that is unplugged and
-   plugged in again is found by itself.
+   plugged in again is found by itself. One that stops answering, or whose link ends while its USB port is still
+   there, is tried again by itself: five times in the first seconds, then every 5 minutes, after five of those every
+   10 minutes, after five more every 15 minutes, never given up. **Connect all** tries it at once. Its log goes on in
+   the same file (in a new one after a gap of over an hour).
 3. Each instrument gets a card with its model, serial number, state and live reading. Connecting sends only
    questions. **Disconnect** on a panel closes that instrument; **Connect** on the same panel brings it back.
 4. **Connect on load**: in **Settings**, "Connect all instruments when the page opens" does what **Connect all** does
