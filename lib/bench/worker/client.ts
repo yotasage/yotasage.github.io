@@ -115,8 +115,8 @@ export class BenchClient {
     return this.send({ type: 'plans', req: 0, levels });
   }
   /** BL552: "Compress finished files", sent when the worker is ready and at every change. */
-  compress(on: boolean): Promise<void> {
-    return this.send({ type: 'compress', req: 0, on });
+  compress(on: boolean, live = false, batchMs?: number): Promise<void> {
+    return this.send({ type: 'compress', req: 0, on, live, batchMs });
   }
   stopLog(keys?: string[]): Promise<void> {
     return this.send({ type: 'log', req: 0, on: false, keys });

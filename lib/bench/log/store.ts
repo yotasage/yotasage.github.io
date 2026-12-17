@@ -20,12 +20,12 @@ import type { Clock } from '../clock';
 import { keptLength, logBlob, MIME } from '../../serial/logger/download';
 import { errName, removeIfThere, type DirLike } from '../../serial/logger/files';
 import type { LogFormat } from '../../serial/logger/format';
-import { Journal, type JournalEntry } from '../../serial/logger/journal';
+import { Journal, type JournalEntry, type Manifest } from '../../serial/logger/journal';
 import { logFile, prune, readManifest, sessionDirs, settle, type FoundLog, type LogStatus } from '../../serial/logger/recover';
 import type { LogFile } from '../../serial/logger/sink';
 import type { LogTime } from './hmcFormat';
 import { isCombinedName, NameCounter, parseDataName } from './names';
-import { compressFile, GZ, GZ_MIME, gunzipBlob, gzipBlob, settlePair, type PackOptions, type Packed } from './gzip';
+import { compressFile, GZ, GZ_MIME, gunzipBlob, gzipBlob, joinGz, joinPlain, memberName, memberNames, membersSize, packMember, settlePair, type PackOptions, type Packed } from './gzip';
 import { PendingEvents } from './pending';
 
 /** The bench's folder in the origin's private storage. */
@@ -112,6 +112,14 @@ export function recoveredFile(found: FoundLog): RecoveredFile {
 /** BL552: a file waits for the folder copy (its parts and join read the plain journal file): never compressed then. */
 export const forFolder = (e: JournalEntry): boolean => e.dest === 'folder' && !e.done;
 
+/** L3: a file kept as gzip members while it was written (its first `packed` bytes). */
+export const hasMembers = (e: JournalEntry): boolean => (e.members ?? 0) > 0;
+
+/** L3: what "Compress while logging" compresses while it is written: a data or events file kept in the browser (not one
+ * whose folder copy reads its plain journal file, nor a stick or combined file, which are written whole and soon). */
+export const livePackable = (e: JournalEntry): boolean =>
+  e.state === 'open' && !forFolder(e) && !e.error && !e.logger.startsWith(STICK_LOGGER) && !isCombinedName(e.name);
+
 export interface StoreOptions {
   clock: Clock;
   time: LogTime;
@@ -137,6 +145,8 @@ export class BenchStore {
   readonly pending: PendingEvents;
   /** BL552: the bytes of each file kept compressed (`<id>.gz`), and the file being compressed. */
   private readonly packed = new Map<string, number>();
+  /** L3: the bytes of the members of each file compressed while it was written. */
+  private readonly members = new Map<string, number>();
   compressing: string | null = null;
   /** BL552: every reader of a file waits here first (the compressor's `gate`: a compress of it ends, and none starts
    * for a while), by key `<session>/<id>`. */
@@ -254,7 +264,9 @@ export class BenchStore {
   // --- for the page ----------------------------------------------------------------------------------------------
 
   private describe(e: JournalEntry): StoredFile {
-    const f = stored(this.session, e, e.state === 'open' ? 'writing' : this.free.has(e.id) ? 'ready' : 'closing', e.bytes, this.packed.get(e.id) ?? 0);
+    const m = this.members.get(e.id) ?? 0;
+    const gz = this.packed.get(e.id) ?? (m > 0 ? m + e.bytes - (e.packed ?? 0) : 0);
+    const f = stored(this.session, e, e.state === 'open' ? 'writing' : this.free.has(e.id) ? 'ready' : 'closing', e.bytes, gz);
     if (this.compressing === e.id) f.compressing = true;
     return f;
   }
@@ -293,6 +305,7 @@ export class BenchStore {
   async blob(entry: JournalEntry): Promise<Blob> {
     if (!this.free.has(entry.id) || entry.state === 'open') throw new Error(`${entry.name} is still being written`);
     await this.gate(`${this.session}/${entry.id}`);
+    if (hasMembers(entry)) return joinPlain(this.journal.dir, entry.id, entry.members ?? 0, entry.plain ? await this.journal.file(entry) : null, MIME[entry.format]);
     if (this.packed.has(entry.id)) return gunzipBlob(await (await this.journal.dir.getFileHandle(entry.id + GZ)).getFile(), MIME[entry.format]);
     return logBlob(await this.journal.file(entry), entry.format);
   }
@@ -301,6 +314,7 @@ export class BenchStore {
   async gzBlob(entry: JournalEntry): Promise<Blob> {
     if (!this.free.has(entry.id) || entry.state === 'open') throw new Error(`${entry.name} is still being written`);
     await this.gate(`${this.session}/${entry.id}`);
+    if (hasMembers(entry)) return joinGz(this.journal.dir, entry.id, entry.members ?? 0, entry.plain ? await this.journal.file(entry) : null);
     if (this.packed.has(entry.id)) return (await (await this.journal.dir.getFileHandle(entry.id + GZ)).getFile()).slice(0, undefined, GZ_MIME);
     return gzipBlob(await this.journal.file(entry));
   }
@@ -316,9 +330,59 @@ export class BenchStore {
     if (!this.free.has(entry.id) || entry.state === 'open' || forFolder(entry)) throw new Error(`${entry.name} is not finished`);
     this.compressing = entry.id;
     try {
+      if (hasMembers(entry)) return await this.packRest(entry, o);
       const p = await compressFile(this.journal.dir, entry.id, o);
       if (this.journal.entry(entry.id) === entry) this.packed.set(entry.id, p.stored);
       else await removeIfThere(this.journal.dir, entry.id + GZ);
+      return p;
+    } finally {
+      this.compressing = null;
+    }
+  }
+
+  /** L3: a closed file with members: its plain rest becomes the last member (none when it is empty), the manifest
+   * says so (flushed), then the plain file goes. A crash before the manifest leaves an unnamed member (recovery deletes
+   * it); after it, an unnamed plain file (`tidy` deletes it). */
+  private async packRest(entry: JournalEntry, o: PackOptions): Promise<Packed> {
+    const dir = this.journal.dir;
+    const t0 = (o.now ?? Date.now)();
+    const rest = entry.plain ? await this.journal.file(entry) : null;
+    const k = (entry.members ?? 0) + 1;
+    const p = rest !== null && rest.size > 0 ? await packMember(dir, entry.id, k, rest, o) : null;
+    const old = entry.plain;
+    if (p !== null) {
+      entry.members = k;
+      this.members.set(entry.id, (this.members.get(entry.id) ?? 0) + p.stored);
+    }
+    entry.packed = entry.bytes;
+    entry.plain = '';
+    this.journal.commitManifest();
+    if (old) await removeIfThere(dir, old);
+    const total = this.members.get(entry.id) ?? 0;
+    if (this.journal.entry(entry.id) === entry) this.packed.set(entry.id, total);
+    return { plain: rest?.size ?? 0, stored: p?.stored ?? 0, ms: (o.now ?? Date.now)() - t0 };
+  }
+
+  /** L3 ("Compress while logging"): the bytes written since the file's last batch become its next member (checked),
+   * then the journal's `cut` moves the plain file on past them. Null when there is nothing to do (the file is not
+   * `livePackable`, holds no new bytes, or closed meanwhile: the member is then deleted). `cutAt` is for tests. */
+  async batch(entry: JournalEntry, o: PackOptions & { cutAt?: (at: 'opened' | 'committed') => void } = {}): Promise<Packed | null> {
+    if (!livePackable(entry)) return null;
+    const from = entry.packed ?? 0;
+    const upto = this.journal.readable(entry);
+    if (upto <= from) return null;
+    const buf = new Uint8Array(upto - from);
+    this.journal.read(entry, from, buf);
+    const k = (entry.members ?? 0) + 1;
+    const dir = this.journal.dir;
+    this.compressing = entry.id;
+    try {
+      const p = await packMember(dir, entry.id, k, new Blob([buf]), o);
+      if (!(await this.journal.cut(entry, upto, o.cutAt))) {
+        await removeIfThere(dir, memberName(entry.id, k));
+        return null;
+      }
+      this.members.set(entry.id, (this.members.get(entry.id) ?? 0) + p.stored);
       return p;
     } finally {
       this.compressing = null;
@@ -338,7 +402,9 @@ export class BenchStore {
     if (done) {
       this.free.delete(entry.id);
       this.packed.delete(entry.id);
+      this.members.delete(entry.id);
       await removeIfThere(this.journal.dir, entry.id + GZ);
+      for (const name of memberNames(entry.id, entry.members ?? 0)) await removeIfThere(this.journal.dir, name);
     }
     return done;
   }
@@ -393,10 +459,14 @@ export async function recoverFiles(root: DirLike, alive: (session: string) => bo
     const manifest = await readManifest(dir);
     if (!manifest) continue;
     for (const entry of manifest.entries) {
+      if (hasMembers(entry)) {
+        out.push(await foundWithMembers(dir, manifest, entry));
+        continue;
+      }
       const has = await settlePair(dir, entry.id);
       if (has === 'none') continue;
       const file = await (await dir.getFileHandle(has === 'gz' ? entry.id + GZ : entry.id)).getFile();
-      const status: LogStatus = entry.state === 'open' ? 'interrupted' : entry.done ? 'saved' : entry.dest === 'browser' ? 'browser' : 'unsaved';
+      const status = statusOf(entry);
       // A compressed file was closed and whole: its plain bytes are the manifest's.
       const keep = has === 'gz' ? entry.bytes : await keptLength(file, entry.format);
       const found: FoundLog = { session: dir.name, dir, manifest, entry, status, size: file.size, keep };
@@ -407,9 +477,39 @@ export async function recoverFiles(root: DirLike, alive: (session: string) => bo
   return out;
 }
 
+const statusOf = (entry: JournalEntry): LogStatus => (entry.state === 'open' ? 'interrupted' : entry.done ? 'saved' : entry.dest === 'browser' ? 'browser' : 'unsaved');
+
+/** L3: a found file with members. A member past the manifest's count (a batch cut by a crash before the journal's
+ * commit) is deleted; the plain rest (`plain`) counts up to its last whole line. Kept as it is (members and rest:
+ * never compressed further after its session), so `isPackedFound` is true. */
+async function foundWithMembers(dir: DirLike, manifest: Manifest, entry: JournalEntry): Promise<RecoveredFile> {
+  const n = entry.members ?? 0;
+  await removeIfThere(dir, memberName(entry.id, n + 1));
+  let rest: Blob | null = null;
+  if (entry.plain) {
+    try {
+      rest = await (await dir.getFileHandle(entry.plain)).getFile();
+    } catch (e) {
+      if (errName(e) !== 'NotFoundError') throw e;
+    }
+  }
+  const restKeep = rest === null ? 0 : await keptLength(rest, entry.format);
+  const stored = (await membersSize(dir, entry.id, n)) + restKeep;
+  const found: FoundLog = { session: dir.name, dir, manifest, entry, status: statusOf(entry), size: rest?.size ?? 0, keep: (entry.packed ?? 0) + restKeep };
+  packedFound.set(found, stored);
+  return recoveredFile(found);
+}
+
+async function restOf(f: FoundLog): Promise<Blob | null> {
+  if (!f.entry.plain) return null;
+  const rest = await logFile(f);
+  return rest.slice(0, Math.max(0, f.keep - (f.entry.packed ?? 0)));
+}
+
 /** The bytes of a recovered file up to its last whole line, for a download (decompressed when kept compressed). */
 export async function recoveredBlob(file: RecoveredFile): Promise<Blob> {
   const f = file.found;
+  if (hasMembers(f.entry)) return joinPlain(f.dir, f.entry.id, f.entry.members ?? 0, await restOf(f), MIME[f.entry.format]);
   if (packedFound.has(f)) return (await gunzipBlob(await (await f.dir.getFileHandle(f.entry.id + GZ)).getFile(), MIME[f.entry.format])).slice(0, f.keep, MIME[f.entry.format]);
   return logBlob(await logFile(f), f.entry.format, f.keep);
 }
@@ -417,6 +517,7 @@ export async function recoveredBlob(file: RecoveredFile): Promise<Blob> {
 /** BL552: a recovered file as gzip (its `.gz`, or compressed now, streamed: BL558). */
 export async function recoveredGz(file: RecoveredFile): Promise<Blob> {
   const f = file.found;
+  if (hasMembers(f.entry)) return joinGz(f.dir, f.entry.id, f.entry.members ?? 0, await restOf(f));
   if (packedFound.has(f)) return (await (await f.dir.getFileHandle(f.entry.id + GZ)).getFile()).slice(0, undefined, GZ_MIME);
   return gzipBlob(await recoveredBlob(file));
 }
@@ -442,8 +543,11 @@ export const isPackedFound = (file: RecoveredFile): boolean => packedFound.has(f
 
 /** Deletes a recovered file (BL552: with its `.gz`). */
 export async function removeRecovered(file: RecoveredFile, wall = Date.now()): Promise<void> {
+  const e = file.found.entry;
   await settle(file.found, 'discard', wall);
-  await removeIfThere(file.found.dir, file.found.entry.id + GZ);
+  await removeIfThere(file.found.dir, e.id + GZ);
+  if (e.plain) await removeIfThere(file.found.dir, e.plain);
+  for (const name of memberNames(e.id, e.members ?? 0)) await removeIfThere(file.found.dir, name);
 }
 
 /** Removes what dead sessions left behind that no manifest lists (spare journal files) and sessions without files.

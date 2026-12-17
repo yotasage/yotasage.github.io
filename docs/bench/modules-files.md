@@ -136,3 +136,35 @@ A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-
 - Tests: `log/gzip.test.ts` (3: round trip, a crash at each stage (BL558: a cut file fails the streamed unpack too), the simulated night with a 5 ms timer),
   `worker/compress.test.ts` (4: off and on through the client, combine of `.gz` inputs, the folder, the next load,
   debug parts); browser fl13 in `check-c9.mjs`.
+
+## Compressed while written (L3, [notes-L3.md](notes-L3.md))
+
+- `serial/logger/journal.ts` (additive; the serial monitor never sets them): `JournalEntry.packed`, `members`, `plain`
+  (`<id>.p<k>`, '' when all is in members), `plainName(e)`; `Open.base` (writes at `size - base`, `read` from `base`);
+  `cut(entry, upto, stage?)` (a new plain file gets the bytes since `upto` in one synchronous run, then the manifest is
+  written and flushed: the commit; the old plain file goes after it); `commitManifest()`; `forget` deletes `plain`.
+  `recover.ts`: `scanLogs`, `logFile` read `plainName`; `prune` keeps the members and `plain` of listed entries.
+- `log/gzip.ts`: `memberName(id, k)` (`<id>.<k>.gz`), `memberNames`, `packMember(dir, id, k, plain, o)` (checked as
+  `compressFile`, through the shared `writeChecked`), `membersSize`, `joinPlain(dir, id, n, tail, type)` (each member
+  through its own DecompressionStream, chained, streamed: Edge reads only the first member of a concatenation),
+  `joinGz` (the members by reference and the rest compressed now: one valid multi-member gzip).
+- `log/store.ts`: `hasMembers(e)`, `livePackable(e)` (open data or events file, not `forFolder`, not stick or
+  combined); `BenchStore.batch(entry, o & { cutAt? })` (the bytes since the last batch → member k → `journal.cut`),
+  `packRest` (inside `compress`: a closed file's plain rest becomes its last member); `describe` gives `gz` and `stored`
+  (members + plain rest) while it is written; `blob`, `gzBlob`, `remove`; `recoverFiles` → `foundWithMembers` (deletes
+  an unnamed member `members + 1`, the rest counted to its last whole line; kept as it is: BL560); `recoveredBlob`,
+  `recoveredGz`, `removeRecovered`.
+- `worker/compress.ts`: `LIVE_BATCH_MS` (5 min, the one place), `LIVE_BATCH_MIN_MS`; `Compressor.set(on, live,
+  batchMs)`, `liveOn`, `batchPeriod`; the live timer (`tick`) marks every `livePackable` file due and calls
+  `BenchDebug.roll()`; due batches come first in the one-at-a-time queue; closed files with members are finished with
+  "Compress finished files" off too, and debug parts are compressed while live is on. `debuglog.ts` `roll()`;
+  `lib/debuglog/sink.ts` `PartsSink.roll()` (the next write starts a new part when the current one holds anything).
+- Protocol: `compress { on; live?; batchMs? }` (no PROTOCOL change: optional fields); client `compress(on, live,
+  batchMs?)`. The page: `view/settings.ts` `compressLive` (off; `setCompressLive`), `SettingsPanel.tsx`
+  (`data-set="compress-live"`, `bench-compress-live-line`), `LogPlan.tsx` `useCompressSync(…, live)` (reads the
+  harness's `window.__benchBatchMs` at send time), `FilesList.tsx` (a growing data file with members: the gz mark, its
+  live size and `[data-stored-now]`), words `bench.gz.liveCheck`, `liveOn`, `liveOff`, `storedNow` in `benchFiles.ts`.
+- Tests: `log/live.test.ts` (3: batches and reads; a crash at each stage, `written`, `verified`, `opened`,
+  `committed`, then the next load and `tidy`; the ratio and a 5 ms timer), `worker/compressLive.test.ts` (2: through
+  the client; the debug log's roll and a crash with the next load), `view/settings.test.ts` "L3"; browser fl14 in
+  `check-c9.mjs` (`liveCheck`, at the end of `--c9`).

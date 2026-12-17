@@ -176,6 +176,14 @@ this computer, to download from Files and attach to an issue. While it is on, th
   **.gz** beside it gives the compressed file, which most programs and `gzip -d` open. Make a combined file, Save to
   the folder and Delete work as before, and the folder copy is always plain. Sorting by size goes by the room a file
   takes in the browser. Turned off, new files stay plain and compressed ones stay compressed.
+- **Compress while logging** (just under it; off unless you turn it on) also compresses a file while it is written:
+  every 5 minutes, what a data file, the events file or the debug log gained since the last time is compressed once
+  and kept beside it, and only the last minutes stay plain, so a long night takes about a seventh of the room as it
+  goes rather than only once it is stopped. A crash or a closed tab loses nothing: the plain minutes are kept as
+  before. Files shows such a file with the **gz** mark while it grows, its plain size and what it takes now. Download,
+  **.gz**, Combine files and the folder copy work as for any file (the folder copy stays plain, and a file going to a
+  folder is not compressed while it is written). Compressing in 5-minute pieces takes almost no more room than
+  compressing the whole file at once (0.1–0.3 % more, measured).
 
 ### Rate, format and size
 

@@ -24,6 +24,7 @@ ready to go to main when the owner says so.
 | BL559, BL558 (half) | `--m2` t1 reads its sizes from one snapshot (no more flaky fails); Download of a compressed file is streamed (`Response(stream).blob()`: 200 MB unpacked with 24–56 MB of JS heap, against 190 MB before) | notes-BL552.md |
 | L1 | The engine of "One reading every x s" (0.5–3600 s): the driver is paced while it logs, so less flows over the link; on change with every mode | notes-L1.md |
 | L2 | Logging mode (the owner's answer to BL549): a drop-down of modes with their controls under it, "Only when it changes" a tick box of every mode, the card's "Updates every x s"; a combined file downloads as .gz too | notes-L2.md |
+| L3 | "Compress while logging" (Settings → Logging, off by default): every 5 minutes what a data, events or debug file being written gained is compressed once, as a gzip member of its own; the last minutes stay plain; every reader joins them; BL560 left | notes-L3.md |
 
 PROTOCOL went from 9 to 14 (additive fields and commands only).
 

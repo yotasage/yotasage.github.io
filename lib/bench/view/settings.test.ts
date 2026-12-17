@@ -23,6 +23,7 @@ import {
   setBacks,
   setConnectOnLoad,
   setCompress,
+  setCompressLive,
   setReconnect,
   setStop,
   setView,
@@ -160,6 +161,7 @@ test('storage: a round trip, and anything else falls back without an error', () 
     frontOrder: [],
     filesSort: { by: 'date', desc: true },
     compressFinished: true,
+    compressLive: false,
   });
   assert.deepEqual(parseSettings('{"v":1}'), DEFAULT_SETTINGS);
   assert.deepEqual(parseSettings('{"v":1,"levels":[],"tool":7}'), DEFAULT_SETTINGS);
@@ -451,4 +453,15 @@ test('G3 Reconnect after a reload: on by default and in settings stored before i
   for (const v of ['"false"', '0', 'null', '{}']) assert.equal(parseSettings(`{"v":1,"reconnect":${v}}`).reconnect, true);
   const both = setConnectOnLoad(off, true);
   assert.deepEqual([both.connectOnLoad, both.reconnect], [true, false]);
+});
+
+test('L3 Compress while logging: off by default and in settings stored before it, on only when stored as true', () => {
+  assert.equal(DEFAULT_SETTINGS.compressLive, false);
+  assert.equal(parseSettings('{"v":1,"tool":{},"compressFinished":true}').compressLive, false);
+  const on = setCompressLive(DEFAULT_SETTINGS, true);
+  assert.equal(on.compressLive, true);
+  assert.equal(setCompressLive(on, true), on, 'no change: the same object');
+  assert.equal(parseSettings(serializeSettings(on)).compressLive, true);
+  assert.equal(parseSettings(serializeSettings(setCompressLive(on, false))).compressLive, false);
+  for (const v of ['"true"', '1', 'null', '{}']) assert.equal(parseSettings(`{"v":1,"compressLive":${v}}`).compressLive, false);
 });

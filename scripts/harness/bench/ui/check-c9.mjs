@@ -8,6 +8,7 @@
 // English, the newest first; the debug files it made deleted, and their folder once empty). Nothing is sent to a real instrument.
 // BL552: fl13, a finished data file compressed in the browser (Compress finished files is on by default) shows the gz
 // mark with both sizes and downloads plain, byte for byte the .gz's content; Size sorts by the stored size (`data-stored`).
+// L3: fl14, Compress while logging (liveCheck, at the end).
 
 import { sleep, until } from './cdp.mjs';
 import { openSettings } from './check-view.mjs';
@@ -270,4 +271,58 @@ export async function c9Checks(page, { check, shots, download, downloads }) {
   await page.eval(`(async () => { try { const b = await (await navigator.storage.getDirectory()).getDirectoryHandle('bench'); const d = await b.getDirectoryHandle('debug'); for await (const _ of d.keys()) return 'kept'; await b.removeEntry('debug'); return 'removed'; } catch { return 'none'; } })()`);
   await page.click(TAB('instruments'));
   await sleep(200);
+  await liveCheck(page, { check, download, downloads });
+}
+
+// ---- fl14 (L3): Compress while logging, its batch period shortened by the harness's hook (`window.__benchBatchMs`, read
+// when the setting is sent; visitors always get 5 minutes): a data file being written is marked gz and its stored size
+// grows batch by batch while it stays below the plain size; stopped, its Download holds every row exactly once and its
+// .gz (the members and the last one) unpacks to the same bytes.
+async function liveCheck(page, { check, download, downloads }) {
+  const BOX = `document.querySelector('[data-set="compress-live"] input')`;
+  const LINE = `document.querySelector('[data-testid="bench-compress-live-line"]').textContent`;
+  await page.eval('(() => { window.__benchBatchMs = 2000; return 1; })()');
+  await openSettings(page);
+  const off = await page.eval(`[${BOX}.checked, ${LINE}]`);
+  await page.click(BOX);
+  await sleep(300);
+  const on = await page.eval(`[${BOX}.checked, ${LINE}]`);
+  await page.click(TAB('instruments'));
+  await sleep(200);
+  await page.click(button(SESSION, 'Start all'));
+  await sleep(4500);
+  await files(page);
+  const pick = async () => (await page.eval(ROWS)).filter((r) => !r.recovered && r.kind === 'data' && r.state === 'writing' && r.gz).sort((a, b) => b.size - a.size)[0] ?? null;
+  const first = await until('a data file compressed while written', 12000, pick, 200).catch(() => null);
+  await sleep(4500);
+  const later = first === null ? null : (await page.eval(ROWS)).find((r) => r.name === first.name) ?? null;
+  await page.click(TAB('instruments'));
+  await page.click(`${SESSION}.querySelector('[data-act="stop-all"]')`);
+  await files(page);
+  const done = first === null ? null : await until('the file stopped', 12000, async () => (await page.eval(ROWS)).find((r) => r.name === first.name && r.state === 'ready') ?? null, 200).catch(() => null);
+  let plain = '';
+  let gz = null;
+  if (done !== null) {
+    plain = await download(page, done.name);
+    const li = `[...document.querySelectorAll('[data-testid="bench-files"] li')].find((x) => x.firstElementChild.textContent === ${JSON.stringify(done.name)})`;
+    await page.click(`${li}.querySelector('[data-act="download-gz"]')`);
+    const { readFileSync } = await import('node:fs');
+    const gzPath = await until('the .gz download', 10000, () => downloads.get(`${done.name}.gz`)).catch(() => null);
+    gz = gzPath === null ? null : readFileSync(gzPath);
+    downloads.delete(`${done.name}.gz`);
+  }
+  const { gunzipSync } = await import('node:zlib');
+  const unzipped = gz === null ? '' : gunzipSync(gz).toString('utf8');
+  const rows = plain.split(/\r?\n/).filter((l) => /^[-+.\d]/.test(l));
+  const unique = new Set(rows).size === rows.length;
+  // Off again, as later checks expect.
+  await openSettings(page);
+  await page.click(BOX);
+  await page.eval('(() => { delete window.__benchBatchMs; return 1; })()');
+  await page.click(TAB('instruments'));
+  await sleep(200);
+  check('fl14 (L3) Compress while logging is off by default and says so; on, a data file being written is marked gz, its stored size grows batch by batch below its plain size, and stopped, Download holds every row exactly once and its .gz unpacks to the same bytes',
+    off[0] === false && /^Off/.test(off[1]) && on[0] === true && /^On: every 5 minutes/.test(on[1]) && first !== null && later !== null && later.gz && later.stored > first.stored && later.stored < later.size
+      && done !== null && Buffer.byteLength(plain, 'utf8') === done.size && rows.length > 5 && unique && gz !== null && unzipped === plain,
+    `setting ${JSON.stringify(off)} → ${JSON.stringify(on)}; ${first === null ? 'no gz row while written' : `${first.name}: ${first.size} → ${first.stored} B, then ${later?.size} → ${later?.stored} B`}; stopped ${done === null ? 'never' : `${done.size} B, download ${Buffer.byteLength(plain, 'utf8')} B, ${rows.length} rows, unique ${unique}; .gz ${gz === null ? 'none' : `${gz.length} B, same bytes ${unzipped === plain}`}`}`);
 }

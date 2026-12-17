@@ -68,7 +68,7 @@ function metaOf(s: BenchSettings): Record<string, string> {
   return {
     page: window.location.pathname,
     commit: getPageHeadMeta(window.location.pathname).commitShort,
-    settings: `view=${s.view}; connectOnLoad=${s.connectOnLoad}; reconnect=${s.reconnect}; compress=${s.compressFinished}; stopAsk=${s.stopAsk}; stopMinutes=${s.stopMinutes}`,
+    settings: `view=${s.view}; connectOnLoad=${s.connectOnLoad}; reconnect=${s.reconnect}; compress=${s.compressFinished}; compressLive=${s.compressLive}; stopAsk=${s.stopAsk}; stopMinutes=${s.stopMinutes}`,
   };
 }
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Units } from '../../lib/bench/view/format';
-import { type BenchSettings, clearOverride, clearOverrides, isSet, KNOWN_MODELS, type Look, LOOKS, modelScope, type Override, overrides, resolve, setCompress, setConnectOnLoad, setReconnect, setStop, setView, STOP_MINUTES_MAX, TOOL, dropFromOrders } from '../../lib/bench/view/settings';
+import { type BenchSettings, clearOverride, clearOverrides, isSet, KNOWN_MODELS, type Look, LOOKS, modelScope, type Override, overrides, resolve, setCompress, setCompressLive, setConnectOnLoad, setReconnect, setStop, setView, STOP_MINUTES_MAX, TOOL, dropFromOrders } from '../../lib/bench/view/settings';
 import { useI18n } from '../../lib/ui/i18n';
 import { SITE_REPOSITORY } from '../../lib/ui/pageHeadMeta';
 import styles from '../../styles/Bench.module.css';
@@ -207,6 +207,13 @@ export default function SettingsPanel({ settings, update, models, connected, onD
                 </label>
               </div>
               <p className={styles.hint} data-testid="bench-compress-line">{t(settings.compressFinished ? 'bench.gz.lineOn' : 'bench.gz.lineOff')}</p>
+              <div className={styles.setRow} data-set="compress-live" id="bench-set-compress-live">
+                <label className={styles.check}>
+                  <input type="checkbox" checked={settings.compressLive} onChange={(e) => { const on = e.target.checked; update((s) => setCompressLive(s, on)); }} />
+                  <span>{t('bench.gz.liveCheck')}</span>
+                </label>
+              </div>
+              <p className={styles.hint} data-testid="bench-compress-live-line">{t(settings.compressLive ? 'bench.gz.liveOn' : 'bench.gz.liveOff')}</p>
             </div>
           </section>
 

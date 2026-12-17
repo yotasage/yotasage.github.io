@@ -174,7 +174,7 @@ export class BenchTools {
         }
         return { combined: await this.combiner.run(cmd.files, cmd.rateMs) };
       case 'compress':
-        this.compress.set(cmd.on === true);
+        this.compress.set(cmd.on === true, cmd.live === true, typeof cmd.batchMs === 'number' ? cmd.batchMs : undefined);
         return NONE;
       case 'plans':
         this.plans.setLevels(cmd.levels);

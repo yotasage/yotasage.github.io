@@ -12,16 +12,27 @@
 //
 // Started by `kick()`: after each snapshot (tools.views, so a file released or a debug part closed is soon picked up),
 // at `set(true)` and every `SWEEP_MS` while on (a file held by a read becomes free again).
+//
+// L3, "Compress while logging" (`compress { live }`, off by default): every `LIVE_BATCH_MS` (5 min) each data and
+// events file being written (store.ts `livePackable`) has what was written since its last batch compressed once into
+// a gzip member of its own (`BenchStore.batch`; the last minutes stay plain until the next batch), and the debug log
+// being written closes its part (`BenchDebug.roll`), which is then compressed as every closed part is. A file closed
+// with members has its plain rest made the last member (`BenchStore.compress`), with or without "Compress finished
+// files". Batches come before finished files in the queue (one compress at a time, as before).
 
 import type { Clock } from '../clock';
 import type { PackOptions, Packed } from '../log/gzip';
-import { compressRecovered, forFolder, isPackedFound, type BenchStore, type RecoveredFile } from '../log/store';
+import { compressRecovered, forFolder, hasMembers, isPackedFound, livePackable, type BenchStore, type RecoveredFile } from '../log/store';
 import type { BenchDebug } from './debuglog';
 
 /** A file given out plain is not compressed for this long after. */
 export const HOLD_MS = 5 * 60_000;
 /** While on, how often finished files are looked for besides the snapshots. */
 export const SWEEP_MS = 60_000;
+/** L3: how often a file being written has a batch compressed while "Compress while logging" is on (the one place). */
+export const LIVE_BATCH_MS = 5 * 60_000;
+/** L3: the shortest batch period the page may ask for (the harness's hook; visitors always get `LIVE_BATCH_MS`). */
+export const LIVE_BATCH_MIN_MS = 1000;
 
 export interface CompressHost {
   readonly clock: Clock;
@@ -41,6 +52,11 @@ interface Job {
 
 export class Compressor {
   private on = false;
+  private live = false;
+  private batchMs = LIVE_BATCH_MS;
+  private cancelLive: (() => void) | null = null;
+  /** L3: the open files whose batch is due (`<session>/<id>`), set at each tick of the live timer. */
+  private readonly due = new Set<string>();
   private ended = false;
   private running: { key: string; done: Promise<void> } | null = null;
   private readonly served = new Map<string, number>();
@@ -60,13 +76,32 @@ export class Compressor {
   }
 
   get enabled(): boolean {
-    return this.on;
+    return this.on || this.live;
   }
 
-  /** The page's "Compress finished files". Off: nothing new starts (one running ends; files stay as they are). */
-  set(on: boolean): void {
+  /** L3: whether "Compress while logging" is on, and its batch period. */
+  get liveOn(): boolean {
+    return this.live;
+  }
+
+  get batchPeriod(): number {
+    return this.batchMs;
+  }
+
+  /** The page's "Compress finished files" (`on`) and L3's "Compress while logging" (`live`, every `batchMs`, default
+   * and for visitors `LIVE_BATCH_MS`). Off: nothing new starts (one running ends; files stay as they are). */
+  set(on: boolean, live = false, batchMs = LIVE_BATCH_MS): void {
     this.on = on;
-    if (!on || this.ended) {
+    const ms = Math.max(LIVE_BATCH_MIN_MS, Number.isFinite(batchMs) ? batchMs : LIVE_BATCH_MS);
+    if (!live || this.ended || ms !== this.batchMs) {
+      this.cancelLive?.();
+      this.cancelLive = null;
+      this.due.clear();
+    }
+    this.live = live && !this.ended;
+    this.batchMs = ms;
+    if (this.live && this.cancelLive === null) this.tick();
+    if (!this.enabled || this.ended) {
       this.cancelSweep?.();
       this.cancelSweep = null;
       return;
@@ -85,7 +120,7 @@ export class Compressor {
 
   /** Starts the next compress if on and none is running. */
   kick(): void {
-    if (!this.on || this.ended || this.running !== null) return;
+    if (!this.enabled || this.ended || this.running !== null) return;
     const job = this.next();
     if (job === null) return;
     const done = this.run(job).finally(() => {
@@ -105,15 +140,30 @@ export class Compressor {
   /** At the worker's end: no new compress; the one running ends (a cut one would be settled on the next load). */
   async end(): Promise<void> {
     this.ended = true;
+    this.cancelLive?.();
+    this.cancelLive = null;
     this.cancelSweep?.();
     this.cancelSweep = null;
     await this.idle();
   }
 
+  /** L3: every `batchMs` while live: each file being written is due for a batch, the debug log's part closes. */
+  private tick(): void {
+    this.cancelLive = this.host.clock.timer(this.batchMs, () => {
+      this.cancelLive = null;
+      if (!this.live || this.ended) return;
+      this.tick();
+      const store = this.host.store();
+      if (store !== null) for (const e of store.journal.entries) if (livePackable(e)) this.due.add(`${store.session}/${e.id}`);
+      this.debug.roll();
+      this.kick();
+    });
+  }
+
   private sweep(): void {
     this.cancelSweep = this.host.clock.timer(SWEEP_MS, () => {
       this.cancelSweep = null;
-      if (!this.on || this.ended) return;
+      if (!this.enabled || this.ended) return;
       this.sweep();
       this.kick();
     });
@@ -123,7 +173,7 @@ export class Compressor {
     const clock = this.host.clock;
     try {
       const p = await job.run({ ...this.options, now: () => clock.now() });
-      this.done.push({ ...p, name: job.name });
+      if (p.plain > 0 || p.stored > 0) this.done.push({ ...p, name: job.name });
     } catch (e) {
       this.failed.add(job.id);
       this.host.store()?.errors.push(`${job.name} could not be compressed (it stays as it is): ${e instanceof Error ? e.message : String(e)}`);
@@ -139,14 +189,21 @@ export class Compressor {
     const store = this.host.store();
     if (store !== null) {
       store.gate = this.gateFn;
+      // L3: due batches first (a file being written has no reader: Download waits for its close).
       for (const e of store.journal.entries) {
         const key = `${store.session}/${e.id}`;
-        if (e.state === 'closed' && store.isReleased(e) && !forFolder(e) && !store.isPacked(e) && free(key)) {
+        if (!this.due.has(key)) continue;
+        this.due.delete(key);
+        if (this.live && livePackable(e) && !this.failed.has(key)) return { key, id: key, name: e.name, run: async (o) => (await store.batch(e, o)) ?? { plain: 0, stored: 0, ms: 0 } };
+      }
+      for (const e of store.journal.entries) {
+        const key = `${store.session}/${e.id}`;
+        if (e.state === 'closed' && store.isReleased(e) && !forFolder(e) && !store.isPacked(e) && (this.on || hasMembers(e)) && free(key)) {
           return { key, id: key, name: e.name, run: (o) => store.compress(e, o) };
         }
       }
     }
-    for (const r of this.host.recovered()) {
+    for (const r of this.on ? this.host.recovered() : []) {
       const key = `${r.session}/${r.id}`;
       const e = r.found.entry;
       if (e.state === 'closed' && !forFolder(e) && !isPackedFound(r) && free(key)) return { key, id: key, name: r.name, run: (o) => compressRecovered(r, o) };

@@ -53,19 +53,24 @@ export function usePlanSync(client: BenchClient | null, ready: boolean, s: Bench
 
 /** BL552: "Compress finished files" goes to the worker once it is ready and at every change (the worker compresses
  * nothing until told). A send that fails is sent again with the next change or the next ready. */
-export function useCompressSync(client: BenchClient | null, ready: boolean, on: boolean): void {
-  const sent = useRef<boolean | null>(null);
+export function useCompressSync(client: BenchClient | null, ready: boolean, on: boolean, live = false): void {
+  const sent = useRef<string | null>(null);
   useEffect(() => {
     if (client === null || !ready) {
       sent.current = null;
       return;
     }
-    if (sent.current === on) return;
-    sent.current = on;
-    client.compress(on).catch(() => {
-      if (sent.current === on) sent.current = null;
+    // L3: the batch period is the worker's 5 minutes, but for the harness's hook (`window.__benchBatchMs`, which only
+    // the browser checks set before the page loads).
+    const hook = (globalThis as { __benchBatchMs?: unknown }).__benchBatchMs;
+    const batchMs = typeof hook === 'number' && hook > 0 ? hook : undefined;
+    const key = `${on}/${live}/${batchMs ?? ''}`;
+    if (sent.current === key) return;
+    sent.current = key;
+    client.compress(on, live, batchMs).catch(() => {
+      if (sent.current === key) sent.current = null;
     });
-  }, [client, ready, on]);
+  }, [client, ready, on, live]);
 }
 
 /** The size an hour of a Start all: every instrument that would start, with its plan; 0 when none is known. */

@@ -58,7 +58,9 @@ export type Command =
    * when kept compressed), or with `gz` as gzip (named `<name>.gz`; a file kept plain is compressed for it). */
   | { type: 'download'; req: number; session: string; id: string; gz?: boolean }
   /** BL552: the page's "Compress finished files", sent when the worker is ready and at every change (off until then). */
-  | { type: 'compress'; req: number; on: boolean }
+  /** BL552 `on`: compress finished files; L3 `live`: compress files while they are written, a batch every `batchMs`
+   * (default and for visitors 5 min; the harness's hook shortens it). */
+  | { type: 'compress'; req: number; on: boolean; live?: boolean; batchMs?: number }
   | { type: 'remove'; req: number; session: string; id: string }
   /** Drops a remembered instrument that is not connected. */
   | { type: 'forget'; req: number; key: string }

@@ -54,7 +54,11 @@ export const en = {
   'bench.gz.check': 'Compress finished files',
   'bench.gz.lineOn': 'On: stopped logs and closed parts of debug logs are kept as .gz in the browser (Files marks them gz); Download still gives the plain file. Untick to keep new files plain.',
   'bench.gz.lineOff': 'Off: new files are kept plain; files already compressed stay so. Tick to compress finished files.',
-  'bench.gz.note': 'A file is compressed (gzip, often to a seventh of its size) in the browser once it is finished: a log that was stopped, a closed part of a debug log. One being written stays as it is. Download gives the plain file as before (or the .gz from its row), and the copy to a folder stays plain. On unless you turn it off here; off, files already compressed stay so.',
+  'bench.gz.liveCheck': 'Compress while logging',
+  'bench.gz.storedNow': '{stored} stored',
+  'bench.gz.liveOn': 'On: every 5 minutes, what was written is compressed; the last minutes stay plain until the next batch. For data and events files kept in the browser and the debug log (a file copied to a folder stays plain). Untick to stop; what is compressed stays so.',
+  'bench.gz.liveOff': 'Off (the default): a file is kept plain while it is written. Tick to compress it every 5 minutes as it grows, useful for a long night of logging.',
+  'bench.gz.note': 'A file is compressed (gzip, often to a seventh of its size) in the browser once it is finished: a log that was stopped, a closed part of a debug log. One being written stays as it is, unless Compress while logging is on. Download gives the plain file as before (or the .gz from its row), and the copy to a folder stays plain. On unless you turn it off here; off, files already compressed stay so.',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -110,5 +114,9 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.gz.check': 'Komprimer ferdige filer',
   'bench.gz.lineOn': 'På: stoppede logger og lukkede deler av feilsøkingslogger lagres som .gz i nettleseren (Filer merker dem gz); Last ned gir fortsatt den vanlige filen. Fjern haken for å la nye filer være ukomprimert.',
   'bench.gz.lineOff': 'Av: nye filer lagres ukomprimert; filer som alt er komprimert, blir værende slik. Sett haken for å komprimere ferdige filer.',
-  'bench.gz.note': 'En fil komprimeres (gzip, ofte til en sjuendedel av størrelsen) i nettleseren når den er ferdig: en logg som er stoppet, en lukket del av en feilsøkingslogg. En fil som skrives, blir som den er. Last ned gir den vanlige filen som før (eller .gz fra raden), og kopien til en mappe blir ukomprimert. På med mindre du slår det av her; av blir filer som alt er komprimert, værende komprimert.',
+  'bench.gz.liveCheck': 'Komprimer mens det logges',
+  'bench.gz.storedNow': '{stored} lagret',
+  'bench.gz.liveOn': 'På: hvert femte minutt komprimeres det som er skrevet; de siste minuttene er ukomprimert til neste omgang. Gjelder data- og hendelsesfiler i nettleseren og feilsøkingsloggen (en fil som kopieres til en mappe, blir ukomprimert). Fjern haken for å stoppe; det som er komprimert, blir værende slik.',
+  'bench.gz.liveOff': 'Av (standard): en fil lagres ukomprimert mens den skrives. Sett haken for å komprimere den hvert femte minutt mens den vokser, nyttig for en lang natt med logging.',
+  'bench.gz.note': 'En fil komprimeres (gzip, ofte til en sjuendedel av størrelsen) i nettleseren når den er ferdig: en logg som er stoppet, en lukket del av en feilsøkingslogg. En fil som skrives, blir som den er, med mindre Komprimer mens det logges er på. Last ned gir den vanlige filen som før (eller .gz fra raden), og kopien til en mappe blir ukomprimert. På med mindre du slår det av her; av blir filer som alt er komprimert, værende komprimert.',
 };

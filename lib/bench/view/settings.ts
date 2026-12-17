@@ -122,6 +122,8 @@ export interface BenchSettings {
   filesSort: FileSort;
   /** BL552: "Compress finished files" (the worker's `compress`); on by default, also for settings stored before it. */
   compressFinished: boolean;
+  /** L3: "Compress while logging" (the worker's `compress { live }`); off by default, also for settings stored before it. */
+  compressLive: boolean;
 }
 
 /** C7e: which of the two orders. */
@@ -203,6 +205,7 @@ export const DEFAULT_SETTINGS: BenchSettings = {
   frontOrder: [],
   filesSort: DEFAULT_FILE_SORT,
   compressFinished: true,
+  compressLive: false,
 };
 
 export const modelScope = (model: string): string => `m:${model}`;
@@ -372,6 +375,11 @@ export function setCompress(s: BenchSettings, on: boolean): BenchSettings {
   return s.compressFinished === on ? s : { ...s, compressFinished: on };
 }
 
+/** L3: "Compress while logging", on or off. */
+export function setCompressLive(s: BenchSettings, on: boolean): BenchSettings {
+  return s.compressLive === on ? s : { ...s, compressLive: on };
+}
+
 /** C9: the Files view's sort. */
 export function setFilesSort(s: BenchSettings, sort: FileSort): BenchSettings {
   return s.filesSort.by === sort.by && s.filesSort.desc === sort.desc ? s : { ...s, filesSort: { by: sort.by, desc: sort.desc } };
@@ -446,6 +454,8 @@ export function parseSettings(text: string | null | undefined): BenchSettings {
     filesSort: readFileSort(o.filesSort),
     // BL552: none before it (on, the default).
     compressFinished: o.compressFinished !== false,
+    // L3: none before it (off, the default).
+    compressLive: o.compressLive === true,
   };
 }
 

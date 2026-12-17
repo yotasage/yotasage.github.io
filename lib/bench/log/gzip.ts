@@ -159,7 +159,15 @@ export async function compressFile(dir: DirLike, name: string, o: PackOptions = 
   const t0 = now();
   const plain = await fileOf(dir, name);
   if (plain === null) throw new Error(`${name} is not there`);
-  const gzName = name + GZ;
+  const stored = await writeChecked(dir, name + GZ, plain, name, o);
+  o.at?.('verified');
+  await dir.removeEntry(name);
+  return { plain: plain.size, stored, ms: now() - t0 };
+}
+
+/** Writes `plain` compressed into `gzName` through a writable and reads it back whole (byte count and hash); on any
+ * failure the file `gzName` is deleted and the error thrown. Returns its size. */
+async function writeChecked(dir: DirLike, gzName: string, plain: Blob, name: string, o: PackOptions): Promise<number> {
   let sum: Sum;
   const w = await (await dir.getFileHandle(gzName, { create: true })).createWritable();
   try {
@@ -182,9 +190,7 @@ export async function compressFile(dir: DirLike, name: string, o: PackOptions = 
     await removeIfThere(dir, gzName);
     throw new Error(`${name}: the compressed copy did not read back the same (${back?.bytes ?? 0} of ${sum.bytes} bytes)`);
   }
-  o.at?.('verified');
-  await dir.removeEntry(name);
-  return { plain: sum.bytes, stored: gz.size, ms: now() - t0 };
+  return gz.size;
 }
 
 /** Which of `<name>` and `<name>.gz` holds the file after a crash: both there, the plain one (the `.gz` is deleted:
@@ -216,4 +222,86 @@ export async function openGz(dir: DirLike, name: string): Promise<Blob> {
   const plain = await fileOf(dir, name);
   if (plain === null) throw new DOMException(`${name} is not there`, 'NotFoundError');
   return gzipBlob(plain);
+}
+
+// --- L3: compressed while written (members) -------------------------------------------------------------------------
+//
+// "Compress while logging" keeps a file being written as numbered gzip members, one per batch (`<id>.<k>.gz`, k from
+// 1, each compressed once), and its plain rest. Their concatenation is one valid gzip file (RFC 1952 allows members
+// one after the other; gzip, 7-Zip and Python read all of them), which is what ".gz" downloads. But the browser's own
+// DecompressionStream stops at the end of the first member (Edge 159 throws "Junk found after end of compressed data";
+// Node 22 reads them all: measured, notes-L3.md), so every reader here unpacks member by member (`joinPlain`).
+
+/** The gzip member `k` (from 1) of the journal file `id`. */
+export const memberName = (id: string, k: number): string => `${id}.${k}${GZ}`;
+
+/** The member names of `id` in order. */
+export const memberNames = (id: string, n: number): string[] => Array.from({ length: n }, (_, k) => memberName(id, k + 1));
+
+/** Compresses `plain` (one batch) into the member `k` of `id`, checked as `compressFile` checks (on an error the member
+ * is deleted). The plain bytes are the caller's to drop (the journal's `cut`) once this resolves. */
+export async function packMember(dir: DirLike, id: string, k: number, plain: Blob, o: PackOptions = {}): Promise<Packed> {
+  const now = o.now ?? (() => Date.now());
+  const t0 = now();
+  const stored = await writeChecked(dir, memberName(id, k), plain, `${id} (batch ${k})`, o);
+  o.at?.('verified');
+  return { plain: plain.size, stored, ms: now() - t0 };
+}
+
+/** The bytes the members of `id` take (0 for a member that is not there). */
+export async function membersSize(dir: DirLike, id: string, n: number): Promise<number> {
+  let total = 0;
+  for (const name of memberNames(id, n)) total += (await fileOf(dir, name))?.size ?? 0;
+  return total;
+}
+
+/** One stream of several, read one after the other (each opened when the one before has ended). */
+function chain(parts: (() => Promise<ReadableStream<Uint8Array>>)[]): ReadableStream<Uint8Array> {
+  let i = 0;
+  let r: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  return new ReadableStream<Uint8Array>({
+    async pull(c) {
+      for (;;) {
+        if (r === null) {
+          if (i >= parts.length) {
+            c.close();
+            return;
+          }
+          r = (await parts[i++]()).getReader();
+        }
+        const { done, value } = await r.read();
+        if (done) {
+          r = null;
+          continue;
+        }
+        c.enqueue(value);
+        return;
+      }
+    },
+    async cancel(e) {
+      await r?.cancel(e);
+    },
+  });
+}
+
+async function needFile(dir: DirLike, name: string): Promise<Blob> {
+  const f = await fileOf(dir, name);
+  if (f === null) throw new DOMException(`${name} is not there`, 'NotFoundError');
+  return f;
+}
+
+/** The plain bytes of a file kept as members of `id` and a plain rest `tail` (null: none), as one Blob of `type`,
+ * streamed (BL558): each member through its own DecompressionStream. */
+export async function joinPlain(dir: DirLike, id: string, n: number, tail: Blob | null, type = ''): Promise<Blob> {
+  const files = await Promise.all(memberNames(id, n).map((name) => needFile(dir, name)));
+  const parts = files.map((f) => () => Promise.resolve(f.stream().pipeThrough(new DecompressionStream('gzip'))));
+  if (tail !== null && tail.size > 0) parts.push(() => Promise.resolve(tail.stream()));
+  return streamBlob(chain(parts), type);
+}
+
+/** The same file as one gzip: its members as they are (by reference, not copied), then the rest compressed now. */
+export async function joinGz(dir: DirLike, id: string, n: number, tail: Blob | null): Promise<Blob> {
+  const parts: Blob[] = await Promise.all(memberNames(id, n).map((name) => needFile(dir, name)));
+  if (tail !== null && tail.size > 0) parts.push(await gzipBlob(tail));
+  return new Blob(parts, { type: GZ_MIME });
 }

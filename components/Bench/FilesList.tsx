@@ -129,7 +129,12 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
         <span className={`${styles.fileMeta} ${views.fileMeta}`}>
           {kind(f)}
           {' · '}
-          {moving ? <span data-live={k} /> : f.gz ? (
+          {moving ? (
+            f.gz ? (
+              // L3: compressed while it is written: the live plain size and rows, then what it takes now.
+              <><span className={views.kind} data-gz-mark="" title={t('bench.gz.markTitle', { plain: fmtBytes(f.size), stored: fmtBytes(f.stored) })}>{t('bench.gz.mark')}</span>{' '}<span data-live={k} /> · <span data-stored-now="">{t('bench.gz.storedNow', { stored: fmtBytes(f.stored) })}</span></>
+            ) : <span data-live={k} />
+          ) : f.gz ? (
             <>
               <span className={views.kind} data-gz-mark="" title={t('bench.gz.markTitle', { plain: fmtBytes(f.size), stored: fmtBytes(f.stored) })}>{t('bench.gz.mark')}</span>{' '}
               {t('bench.gz.sizes', { plain: fmtBytes(f.size), stored: fmtBytes(f.stored) })} · {t('bench.files.rows', { n: fmtCount(f.rows) })}

@@ -332,6 +332,12 @@ export class BenchDebug {
     return gz ? { blob: new Blob(blobs, { type: GZ_MIME }), name: `${f.folder}.txt.gz` } : { blob: new Blob(blobs, { type: 'text/plain' }), name: `${f.folder}.txt` };
   }
 
+  /** L3 ("Compress while logging"): the part being written closes at the next line, so it is compressed while the
+   * log goes on (every `LIVE_BATCH_MS` of compress.ts, beside the size of a part). */
+  roll(): void {
+    this.cur?.sink?.roll();
+  }
+
   /** BL552: the closed parts not compressed yet (all of a file not being written; all but the last of the one that is). */
   parts(): DebugPart[] {
     const out: DebugPart[] = [];
