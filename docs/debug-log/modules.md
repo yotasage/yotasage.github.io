@@ -1,0 +1,141 @@
+# Debug log: module map
+
+The shared, framework-free core of the opt-in debug log ([plan.md](plan.md)), in `lib/debuglog/`. No React, no
+page words (G3), no tool code (G2). Nothing in it does anything on import or construction: a `DebugLog` or
+`DebugRelay` installs no listener, sets no timer and touches no storage before `start`. It has no network access of
+any kind.
+
+## Files
+
+| File | Main exports | What |
+| --- | --- | --- |
+| `index.ts` | everything below | One import for a tool. |
+| `categories.ts` | `CATEGORY_IDS`, `CategoryId`, `CATEGORIES` (`id`, `text`, `byDefault`, `permission`, `large`), `DEFAULT_CATEGORIES`, `SELF` (`'log'`), `LineCategory`, `isCategory` | The eleven categories with one English line each; defaults all but `idle` and `scpi`. `log` is the recorder's own, on whenever the log is on, never offered. |
+| `clock.ts` | `DebugClock` (`now`, `wall`, `timer`), `realDebugClock()` | Monotonic ms on `performance.timeOrigin + performance.now()`, `Date.now()`, `setTimeout`. |
+| `format.ts` | `detailsText`, `valueText`, `numText`, `field`, `headerText`, `commentText`, `Details`, `DetailValue`, `FORMAT_VERSION` | The events file's shape: `time<TAB>source<TAB>kind<TAB>details`, `key=value; …`, quoting of values with `;` or `"`. Times and the clock pair come from `lib/serial/logger/format.ts` (`TimeWriter`, `clockLine`). |
+| `host.ts` | `DebugRecorder`, `DebugProbe`, `ProbeHost`, `unavailable`, `errorText` | What probes record into; starting and stopping probes by category. |
+| `record.ts` | `DebugLog`, `DebugLogOptions`, `DebugStats`, `DebugMeta` | The recorder that writes the file: header, batches every 3 s, own writes and flushes timed, the cap's drops said, summary at stop. |
+| `relay.ts` | `DebugRelay`, `RelayBatch`, `RelayOp` | A recorder without the file, for the page: hands lines to the worker's `DebugLog.take`. |
+| `sink.ts` | `DebugSink`, `RingSink`, `PartsSink`, `PartDir`, `PartFile`, `PartInfo`, `DEFAULT_CAP_BYTES` | Memory ring; numbered parts with a total cap (oldest but the first removed). |
+| `summary.ts` | `SummaryState`, `summaryLines`, `DebugSummary`, `LagStats`, `PeakStats` | Lines per category, worst lags (over 50/250/1000 ms), worst tracked values. |
+| `fakes.ts` | `FakeDebugClock` (`advance`, `stall`, `move`, `shiftWall`, `live`), `FakeTarget`, `MemoryDir` (`slowMs`, `calls`, `all()`), `settle`, `T0` | For tests only (the core's and G2's). |
+| `probes/types.ts` | `ListenerTarget`, `Listener`, `listen`, `clip` | The small shapes probes observe. |
+| `probes/lag.ts` | `LagProbe({ source, periodMs?, lateMs?, minuteMs?, hidden?, hiddenLateMs? })` | 100 ms heartbeat; `late` lines, `lag-minute` lines. |
+| `probes/clocks.ts` | `ClocksProbe({ source, periodMs?, jumpMs?, minuteMs? })` | `clock-jump` lines with a new clock pair; `clocks` each minute. |
+| `probes/page.ts` | `PageProbe({ source?, doc, win })` | `page-start`, visibilitychange, freeze, resume, focus, blur, pagehide, pageshow. |
+| `probes/computer.ts` | `ComputerProbe({ source, pressure?, getBattery?, memory?, minuteMs? })` | `cpu-pressure` on change, `battery`, `heap` each minute. |
+| `probes/otherTabs.ts` | `OtherTabsProbe({ source, locks, everyMs? })`, `lockNames` | `locks` (held, pending names) at start and each minute. |
+| `probes/environment.ts` | `EnvironmentProbe({ source, navigator, timeZone?, screen?, pixelRatio?, extra? })`, `windowsName` | `environment`, then `environment-ua` from Client Hints. |
+| `probes/errors.ts` | `ErrorsProbe({ source, target, maxPerMinute? })` | `error`, `rejection`, `errors-suppressed`. |
+| `probes/idle.ts` | `IdleProbe({ source?, detector, thresholdMs?, abort? })` | `idle-start`, `idle` on change; the detector is one the visitor allowed at a click. |
+| `probes/index.ts` | `pageProbes({ source?, idle?, extra? })`, `workerProbes({ source? })`, every probe class | The probes made from the browser's globals (feature-detected). |
+| `record.test.ts`, `probes.test.ts` | | Unit tests on the fake clock. |
+
+## The API G2 and G3 call
+
+`DebugLog` (one session, one sink; after `stop` make a new one):
+
+- `new DebugLog({ tool, clock, sink, zone?, flushMs? = 3000, slowMs? = 20, pairMs? = 3 600 000, maxPendingChars? = 1 MB })`
+- `add(...probes)`: registers; a probe starts only while on and its category ticked.
+- `start(categories, meta?) → boolean`: the click. Writes the header (`# <tool> debug log, format 1`, columns, clock
+  pair, categories, one `# meta: k=v` line per meta key) and a `start` line; starts the timers and probes.
+- `isOn(category)`: cheap; check it before building a line. `line(t, source, category, kind, details?)`: `t` is
+  monotonic (`clock.now()`), details a `{ key: value }` object or free text.
+- `track(category, key, value, t)`: a measured value for the summary's worst (G2: `storage`, `flush_ms`). `lag(source,
+  lateMs, t)`: used by the lag probe.
+- `setCategories(categories)`: change while on; probes follow and a `categories` line says so.
+- `take(batch)`: lines from a `DebugRelay` in another thread.
+- `flush() → Promise`: write what waits now (pagehide; tests). `stop() → Promise`: probes stop (lag writes its part
+  minute), `stop` line, the summary as `# ` lines, the last batch, `sink.close()`.
+- `summary()`, `summaryLines()` (Copy debug and the page), `stats()` (`on`, `bytes`, `storedBytes`, `droppedBytes`:
+  the chip), `time(t)` (local ISO text).
+
+`DebugRelay` (the page): `new DebugRelay({ clock, post, everyMs? = 1000 })`, `add`, `start(categories)`, `stop()`,
+`flush()`; `post(batch)` gets plain arrays fit for `postMessage`; `page` and `errors` lines go at once.
+
+Sinks: `new PartsSink(dir, { capBytes? = 200 MB, partBytes? = cap / 20, prefix? = 'part-', suffix? })` over a
+`PartDir` (`create(name) → PartFile`, `remove(name)`; `PartFile`: `write`, `flush`, `close`; sync or async), with
+`parts()` (names and sizes, oldest first: join them in order to read the file), `storedBytes`, `droppedBytes`,
+`droppedParts`. `new RingSink(capBytes? = 16 MB)` with `bytes()` and `text()`.
+
+## Instrument control's worker (G2)
+
+The bench's side lives in `lib/bench/worker/`; notes and decisions in [notes-G2.md](notes-G2.md).
+
+| File | Main exports | What |
+| --- | --- | --- |
+| `debuglog.ts` | `BenchDebug`, `DebugEnv`, `DebugHost`, `DEBUG_DIR` (`debug`), `DEBUG_TOOL`, `debugFolderName` | Made with the tools (`BenchTools.debug`); nothing until `debugStart`. One `DebugLog` per start: `workerProbes({ source: 'worker' })`, an `EnvironmentProbe` for the worker, the bench probes, the page's relayed lines. The file is `PartsSink` parts (200 MB cap) in `bench/debug/<name>/<session>_part-<n>.txt`, the folder made at the first write. Lists, downloads and deletes debug files for the core (`files()`, `owns(id)`, `blob(id)`, `remove(id)`), finds those of earlier workers (`ready` when stopped, else `interrupted`), and gives the snapshot's `debug` (`view()`). Hooks the core calls: `bound(key, session)` (onBound), `event(key, e)` (the drivers' events). `clock.live` counts its timers. |
+| `debugprobes.ts` | `StorageProbe`, `LinksProbe`, `ScpiProbe`, `PortEventsProbe`, `Taps`, `KeyTap`, `faultLine`, `StorageLike` | storage: sets `Journal.timing` (lib/serial/logger/journal.ts, optional, null by default) while on: `slow-write`, `slow-flush`, `slow-manifest`, `slow-manifest-flush` lines over 20 ms (`file`, `bytes`, `ms`), tracked as `storage <op>_ms` (the summary's count is the slow ones), `storage-minute` (`writes`, `flushes`, `manifests`, `slow`, `worst_ms`, `worst_op`, `worst_file`), `storage-quota` at start and hourly (`usage_mb`, `quota_mb`, `persisted`). links: `KeyTap` on `ScpiSession.tap` (lib/bench/scpi/session.ts, optional) per instrument; `link-minute` per instrument (`sent`, `replies`, `lat_med_ms`, `lat_p95_ms`, `lat_max_ms`, `timeouts`, `bytes_in`, `bytes_out`, `max_read_gap_ms`, `open`); `port-added`/`port-removed` (`usb`) from `navigator.serial`. scpi: `send` (`cmd`), `reply` (`cmd`, `ms`, `text`), `timeout` (`cmd`, `waited_ms`), source the instrument's key. Drivers' faults: `held-up` (lag; the meter's `late`) and `fault` (links: `code`, `fatal`, `command`, `message`). |
+| `debuglog.test.ts` | | Through the client on the worker test rig (testrig.ts `makeRig({ debug })`). |
+
+Wiring in `core.ts` (one line each): `CoreConfig.debug?: DebugEnv`; the tools' host gets `pair` and `debugEnv`;
+`onBound` calls `tools.debug.bound`, both drivers' `onEvent` call `tools.debug.event`; `download` and `remove` hand a
+`debug:` id to the debug log; `snapshot` appends `tools.debug.files()` to `files` and sets `debug`. `tools.end()`
+stops the log first at shutdown.
+
+### The protocol the page calls (PROTOCOL 7; 8 since G3 adds `reconnect`)
+
+| Command | `BenchClient` | What |
+| --- | --- | --- |
+| `debugStart { categories: CategoryId[]; meta?: DebugStartMeta }` | `debugStart(categories, meta?)` | On, a new file. While on: the categories changed (a `categories` line; `meta` as a `meta` line). An unknown category is refused. `meta` (keys plain words, values string, number, boolean or null, clipped at 2000 characters, at most 20) goes in the header as `# meta:` lines; the worker adds `session` and `protocol`. Recommended keys: `page` (URL path), `commit`, `settings`. After `hello` only (the storage must be open). |
+| `debugStop {}` | `debugStop()` | Off: probes stop, the summary is written, the file closed; resolves once it is listed `ready`. Nothing when off. |
+| `debugRelay { batch: RelayBatch }` | `debugRelay(batch)` (fire and forget) | The page's `DebugRelay` lines; ignored while off. Use it as the relay's `post`. |
+
+`Snapshot.debug: DebugLogView` (always there): `on`, `categories`, `since` (Unix ms of the start), `bytes` (in the
+file now: the chip's size), `written` (all bytes written), `lines`, `dropped` (bytes the cap removed), `capBytes`,
+`file: { session, id, name } | null` (the present or last file), `summary: string[]` (the summary's lines, for Copy
+debug), `error` (the last storage error of the debug file, or null). The file is in `Snapshot.files` as a `FileView`
+with `kind: 'debug'`, id `debug:<name without .txt>`, `rows` its lines, `state` `writing` (download and delete
+refused) or `ready`, or `interrupted` for an earlier worker's that was not stopped; `client.download(session, id)` and
+`client.remove(session, id)` work as for the run's files. Debug files never go to the live-copy folder.
+
+## The page (G3)
+
+Instrument control's page; notes in [notes-G3.md](notes-G3.md), visitors' guide in [howto.md](howto.md).
+
+| File | Main exports | What |
+| --- | --- | --- |
+| `components/Bench/debugLog.ts` | `useDebugLog(client, view, settings)` → `DebugLogControl` (`view`, `ticks`, `idle`, `carried`, `pending`, `error`, `start`, `stop`, `tick`) and `resume(client)`; `IdleState`; `reloadedHere()` | Held by BenchTool. Nothing before Start. Start: `client.debugStart(ticks, { page, commit, settings })`, then a `DebugRelay` (`post` = `client.debugRelay`) with `pageProbes({ source: 'page' })` but idle, plus an `IdleProbe` with the detector the visitor allowed; the on-state in `sessionStorage` (`bench.debugLog`). A tick while on: `debugStart` again and `relay.setCategories`. Stop: the relay stops, `debugStop`, the kept state removed. Idle's tick calls `IdleDetector.requestPermission()` at the click (refused or missing: stays off, says so). `resume` (after `client.start()`, before any connect): only after a reload of the tool's page, the kept categories again (a new file; idle only if the permission is still granted); `carried` then. `pagehide` flushes the relay; leaving the page inside the site removes the kept state. |
+| `components/Bench/DebugLogCard.tsx` | `DebugLogCard`, `DebugChip`, `DEBUG_CARD_ID` | Settings' card (the text, the ticks with the words of `lib/ui/i18n/benchDebug.ts`, Start or Stop, the file, size, lines, what the cap removed, the summary so far, Show in Files, the guide) and the run bar's chip ("Debug log on · 2.3 MB", its panel: the file, kept across a reload, Open its settings, Stop). |
+| `lib/bench/view/session.ts` | `DEBUG_SESSION_KEY`, `serializeDebugSession`, `parseDebugSession`, `CONNECTED_KEY`, `connectedKeys`, `serializeKeys`, `parseKeys`, `carriesOver` | Framework-free (`session.test.ts`): what a tab keeps for a reload of itself in `sessionStorage`, and the rule that reads it only after a reload (or a discard) of the tool's own page. |
+| `lib/bench/view/diag.ts` | `DebugParts.debugLog`, `debugExport(report, parts, page, log?)` | Copy debug's part: the log's file, state, size, lines and summary lines, never its lines. |
+| `lib/ui/i18n/benchDebug.ts` | `en`, `nb` | The words (the eleven category lines in plain words, the card, the chip, Files, Copy debug's part, Reconnect after a reload). |
+| `styles/BenchDebugLog.module.css` | | The card and the chip's panel. |
+
+Reconnect after a reload (owner, plan.md) is in the same step: `BenchSettings.reconnect` (on by default),
+`bench.connected` in `sessionStorage` (the keys of the connected instruments, written once the reload's own
+reconnect is done, while the setting is on), and the worker's `reconnect { keys }` (protocol 8): only those
+instruments are bound, others found on a port get `SYST:LOC` and a `released` port, until Connect all. With Connect on
+load on, its "Connect all" runs instead (never both).
+
+## Examples
+
+In the worker (G2), which owns the file:
+
+```ts
+import { DebugLog, PartsSink, realDebugClock, workerProbes } from '../debuglog';
+
+const log = new DebugLog({ tool: 'Instrument control', clock: realDebugClock(), sink: new PartsSink(opfsPartDir, { prefix: 'debug-<session>-part-', suffix: '.txt' }) });
+log.add(...workerProbes({ source: 'worker' }));
+// On the page's message after the click:
+log.start(categories, { commit, page: '/instruments/main', settings });
+// In the journal's flush, behind the flag:
+if (log.isOn('storage')) { const ms = after - before; if (ms > 20) log.line(before, 'worker', 'storage', 'slow-flush', { file, bytes, ms }); log.track('storage', 'flush_ms', ms, before); }
+// Lines from the page:
+onmessage = (e) => { if (e.data.type === 'debug-lines') log.take(e.data.batch); };
+// The visitor's Stop:
+await log.stop();
+```
+
+In the page (G3):
+
+```ts
+import { DebugRelay, pageProbes, realDebugClock } from '../../lib/debuglog';
+
+const relay = new DebugRelay({ clock: realDebugClock(), post: (batch) => client.debugRelay(batch) }); // Instrument control (G2)
+relay.add(...pageProbes({ source: 'page', idle: allowedDetector, extra: { commit } }));
+await client.debugStart(categories, { page: location.pathname, commit, settings });
+relay.start(categories); // the same categories as the worker's log
+addEventListener('pagehide', () => relay.flush());
+relay.stop(); // when the visitor stops it, then await client.debugStop()
+```

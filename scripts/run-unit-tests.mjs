@@ -34,12 +34,9 @@ if (testFiles.length === 0) {
   process.exit(1);
 }
 
-const tscBin = join(
-  root,
-  'node_modules',
-  '.bin',
-  process.platform === 'win32' ? 'tsc.cmd' : 'tsc',
-);
+// TypeScript's own entry script, run with this Node and no shell: `.bin/tsc.cmd` through a shell split a repo path
+// with a space in it ("C:\...\Opus 5.5\repo") and the run failed before compiling (2026-12-16).
+const tscBin = join(root, 'node_modules', 'typescript', 'bin', 'tsc');
 
 if (!existsSync(tscBin)) {
   console.error('TypeScript compiler not found at node_modules/.bin/tsc. Run npm install first.');
@@ -79,10 +76,9 @@ try {
   };
   writeFileSync(tsconfigPath, JSON.stringify(tsconfig, null, 2), 'utf8');
 
-  const compile = spawnSync(tscBin, ['-p', tsconfigPath], {
+  const compile = spawnSync(process.execPath, [tscBin, '-p', tsconfigPath], {
     cwd: root,
     stdio: 'inherit',
-    shell: process.platform === 'win32',
   });
 
   if (compile.status !== 0) {
@@ -123,18 +119,31 @@ register('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
 `;
   writeFileSync(resolveHookPath, hookCode, 'utf8');
 
-  const compiledTests = testFiles.map((absFile) => {
-    const rel = relative(root, absFile).replace(/\.tsx?$/, '.js');
-    return join(outDir, rel);
-  });
+  // Every test file by one glob when none is named: the list of all of them (348 paths in the temp folder, about
+  // 33 400 characters) passes Windows' 32 767-character command line, and the spawn then fails with no output.
+  const compiledTests =
+    args.length > 0
+      ? testFiles.map((absFile) => join(outDir, relative(root, absFile).replace(/\.tsx?$/, '.js')))
+      : [`${outDir.replace(/\\/g, '/')}/lib/**/*.test.js`];
+  // A glob that matches nothing passes with "tests 0": every test must have compiled where the glob looks, and the
+  // temp folder must hold no glob characters.
+  const missing = testFiles.filter((absFile) => !existsSync(join(outDir, relative(root, absFile).replace(/\.tsx?$/, '.js'))));
+  if (missing.length > 0 || (args.length === 0 && /[*?[\]{}!]/.test(outDir))) {
+    console.error(missing.length > 0 ? `Not compiled: ${missing.map((f) => relative(root, f)).join(', ')}` : `The temp folder ${outDir} holds glob characters.`);
+    process.exit(1);
+  }
 
   const nodeModulesPath = join(root, 'node_modules');
   const existingNodePath = process.env.NODE_PATH
     ? `${process.env.NODE_PATH}${process.platform === 'win32' ? ';' : ':'}`
     : '';
+  // A full run passes one glob for the compiled tests: their paths, one argument each, passed Windows' 32 767-character
+  // command line at about 360 test files, and the spawn then failed without a word (2026-12-16). Named files are
+  // passed as they are.
+  const testArgs = args.length > 0 ? compiledTests : [`${outDir.replace(/\\/g, '/')}/**/*.test.js`];
   const run = spawnSync(
     process.execPath,
-    ['--no-warnings', '--import', pathToFileURL(resolveHookPath).href, '--test', ...compiledTests],
+    ['--no-warnings', '--import', pathToFileURL(resolveHookPath).href, '--test', ...testArgs],
     {
       cwd: root,
       stdio: 'inherit',
@@ -148,6 +157,7 @@ register('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
     },
   );
 
+  if (run.error) console.error(`Could not start node --test: ${run.error.message}`);
   process.exit(run.status ?? 1);
 } finally {
   try {

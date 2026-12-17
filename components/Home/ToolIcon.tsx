@@ -2,7 +2,7 @@ import React from 'react';
 
 // Icons for the tool cards on the main page, in the style of components/PdfTools/ToolIcon.tsx. Filled shapes use
 // currentColor, which the <svg> sets to the tool's colour.
-export type HomeIconName = 'base' | 'numformat' | 'boolean' | 'calculator' | 'integral' | 'derivative' | 'simsetup' | 'stimulus' | 'fft' | 'plotter' | 'inl' | 'qrcode' | 'qrreader' | 'pdf' | 'base64' | 'paint' | 'notepad' | 'python' | 'hash' | 'chmod' | 'color' | 'timedate' | 'timestamp' | 'textcase' | 'lorem' | 'regex' | 'viewer3d' | 'pcb' | 'resistor' | 'smith' | 'emsim' | 'serial';
+export type HomeIconName = 'base' | 'numformat' | 'boolean' | 'calculator' | 'integral' | 'derivative' | 'simsetup' | 'stimulus' | 'fft' | 'plotter' | 'inl' | 'qrcode' | 'qrreader' | 'pdf' | 'base64' | 'paint' | 'notepad' | 'python' | 'hash' | 'chmod' | 'color' | 'timedate' | 'timestamp' | 'textcase' | 'lorem' | 'regex' | 'viewer3d' | 'pcb' | 'resistor' | 'smith' | 'emsim' | 'serial' | 'bench';
 
 const SAMPLES: [number, number][] = [[6, 24], [12, 12], [18, 12], [24, 24], [30, 36], [36, 36], [42, 24]];
 
@@ -336,6 +336,18 @@ const ICONS: Record<HomeIconName, React.ReactNode> = {
       <path d="M6 26h36l-4 16H10z" />
       {[13, 18.5, 24, 29.5, 35].map((x) => <circle key={x} cx={x} cy={31} r={1.9} fill="currentColor" stroke="none" />)}
       {[15.75, 21.25, 26.75, 32.25].map((x) => <circle key={x} cx={x} cy={37} r={1.9} fill="currentColor" stroke="none" />)}
+    </>
+  ),
+  // Instrument control: a bench meter with a display line of digits and its two terminals.
+  bench: (
+    <>
+      <rect x={5} y={9} width={38} height={30} rx={4} />
+      <rect x={10} y={14} width={28} height={10} rx={1.5} />
+      <path d="M14 19h4M21 19h4M28 19h6" />
+      <circle cx={17} cy={31.5} r={3} />
+      <circle cx={31} cy={31.5} r={3} />
+      <circle cx={17} cy={31.5} r={0.9} fill="currentColor" stroke="none" />
+      <circle cx={31} cy={31.5} r={0.9} fill="currentColor" stroke="none" />
     </>
   ),
 };

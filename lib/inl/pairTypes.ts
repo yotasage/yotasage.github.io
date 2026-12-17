@@ -146,6 +146,15 @@ export interface PairSuggestion {
   reasons: string[];
 }
 
+/** A step of the sliced pairs stage (`pairJob`, `fitClockJob` in pairs.ts; BL514): in phase `clock` `done` of `of`
+ *  reference edges voted, in phase `visits` `done` of `of` P visits paired; `frac` the job's share done, 0–1. */
+export interface PairProgress {
+  phase: 'clock' | 'visits';
+  done: number;
+  of: number;
+  frac: number;
+}
+
 export interface PairResult {
   settings: PairSettings;
   fit: ClockFit;

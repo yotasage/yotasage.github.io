@@ -864,6 +864,16 @@
   padding: 0 var(--pl-space-1);
 }
 
+/* S6 (BL512): on a phone the status line stays one line, as the plotter's (D42: the chart keeps its share), and the
+   chips are served before the warnings: they take their whole width up to all but 5em of the line, and the warnings,
+   which scroll sideways (InlTables.module.css `.warns`), get the rest. Beside the warnings the chips had about 165 px,
+   so a short chip ("pair A − B") was cut at the box's end; now every short chip is whole at 360 px and up, and only a
+   long one (the clock's, the line's) ends in its ellipsis. */
+.shell[data-mode='phone'] .chips {
+  flex: 0 0 auto;
+  max-width: calc(100% - 5em);
+}
+
 .shell[data-mode='phone'] .sessionName,
 .shell[data-mode='phone'] .hideOnPhone {
   display: none;

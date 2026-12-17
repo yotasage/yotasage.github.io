@@ -3,16 +3,20 @@
 // terminal-based, independently based and ideal lines, LSB, offset and gain error, DNL and INL with uncertainties and
 // 95 % coverage factors, monotonicity, the combination of runs (pooled or normalised per run), per-run results, run
 // differences and the spread per code; for a pair the same for P, N and the differential (matched in time or pooled
-// separately) and the common mode against code. Framework-free; one call, O(codes + visits).
+// separately) and the common mode against code. Framework-free; one call, O(codes + visits). The per-code pooling
+// (visitDf, buildLevels, poolLevel) and the run-to-run terms of the steps (stepTerms) are in linearityPool.ts.
 import type {
   CodeSpread, CommonMode, Extreme, IdealErrors, LineResult, LinearityRecord, LinearityResult, LinearitySettings, LinearityTable,
   PairLinearity, PairLinearitySettings, PooledLevel, RunDifference, RunLinearity, RunToRunFrom, RunToRunSummary, StepInfo,
 } from './linearityTypes';
 import { resolveDiffIdeal, resolveIdeal, typedIdeal, type IdealFrom, type ResolvedIdeal } from './fullscale';
 import type { LevelsResult } from './levelTypes';
+import { buildLevels, over, stepTerms, wsDf, type LevelParts, type Obs, type StepRunTerm } from './linearityPool';
 import type { PairResult } from './pairTypes';
-import { studentT975 } from './robust';
+import { maxOf, minOf, studentT975 } from './robust';
 import type { StepsResult } from './types';
+
+export { buildLevels, poolLevel, visitDf, type BuiltLevels, type LevelParts, type StepRunTerm } from './linearityPool';
 
 export const DEFAULT_LINEARITY_SETTINGS: Readonly<LinearitySettings> = Object.freeze({
   combine: 'pooled', weights: 'readings', runs: 'dominant', line: 'terminal', ideal: null,
@@ -42,156 +46,6 @@ export interface RunMeta {
   startMs: number;
 }
 
-/** Degrees of freedom of a visit's batch-means SE: m − 1 for m = ⌊n/⌈√n⌉⌋ batches, n − 1 with fewer than two. */
-export function visitDf(n: number): number {
-  const b = Math.ceil(Math.sqrt(n));
-  const m = Math.floor(n / b);
-  return m >= 2 ? m - 1 : Math.max(1, n - 1);
-}
-
-interface Obs { visit: number; run: number; n: number; mean: number; se: number }
-
-/** A code's moments over its visits (D8, D23). */
-interface CodeStats {
-  code: number;
-  value: number;
-  seW: number;
-  dfW: number;
-  /** Σw²/(Σw)²: the share of one visit's run-to-run variance that reaches the weighted mean. */
-  g: number;
-  v: number;
-  /** Equal-weight sample variance of the visit means minus their mean squared SE: the run-to-run variance per visit
-   *  (method of moments; may be negative; NaN below two visits). */
-  own: number;
-  seBetween: number;
-  runToRun: number;
-  readings: number;
-  runs: number;
-}
-
-function codeStats(code: number, obs: ReadonlyArray<Obs>, weights: 'readings' | 'visits'): CodeStats {
-  let W = 0;
-  let sx = 0;
-  let readings = 0;
-  let sumMean = 0;
-  for (const o of obs) {
-    const w = weights === 'readings' ? o.n : 1;
-    W += w;
-    sx += w * o.mean;
-    readings += o.n;
-    sumMean += o.mean;
-  }
-  const value = sx / W;
-  const v = obs.length;
-  const me = sumMean / v;
-  let c = 0;
-  let c2df = 0;
-  let b2 = 0;
-  let w2 = 0;
-  let s2 = 0;
-  let m = 0;
-  const runs = new Set<number>();
-  for (const o of obs) {
-    const w = weights === 'readings' ? o.n : 1;
-    const ci = w * w * o.se * o.se;
-    c += ci;
-    c2df += (ci * ci) / visitDf(o.n);
-    b2 += w * w * (o.mean - value) ** 2;
-    w2 += w * w;
-    s2 += (o.mean - me) ** 2;
-    m += o.se * o.se;
-    runs.add(o.run);
-  }
-  return {
-    code, value, seW: Math.sqrt(c) / W, dfW: c2df > 0 ? (c * c) / c2df : obs.reduce((s, o) => s + visitDf(o.n), 0), g: w2 / (W * W), v,
-    own: v >= 2 ? s2 / (v - 1) - m / v : NaN, seBetween: v >= 2 ? Math.sqrt((v / (v - 1)) * b2) / W : NaN,
-    runToRun: v === 2 ? Math.abs(obs[0].mean - obs[1].mean) / 2 : NaN, readings, runs: runs.size,
-  };
-}
-
-/** A run-to-run variance per visit pooled over items with two or more observations; df 0 when there are none. */
-interface Component { tau2: number; df: number }
-
-function pooledComponent(items: ReadonlyArray<{ v: number; own: number }>): Component {
-  let num = 0;
-  let den = 0;
-  for (const s of items) {
-    if (s.v < 2) continue;
-    num += (s.v - 1) * s.own;
-    den += s.v - 1;
-  }
-  return den > 0 ? { tau2: Math.max(0, num / den), df: den } : { tau2: 0, df: 0 };
-}
-
-interface RunTerm { tau2: number; df: number; from: RunToRunFrom }
-
-/** D23: the item's own estimate when it is at least the pooled one, else the pooled one, else nothing. */
-function runTerm(v: number, own: number, pool: Component): RunTerm {
-  if (v >= 2 && !(own < pool.tau2)) return { tau2: Math.max(0, own), df: v - 1, from: 'between' };
-  if (pool.df > 0) return { tau2: pool.tau2, df: pool.df, from: 'pooled' };
-  return { tau2: 0, df: Infinity, from: 'within' };
-}
-
-/** Welch–Satterthwaite degrees of freedom of a variance from Σ var²/df of its terms. */
-const wsDf = (variance: number, den: number): number => (den > 0 ? (variance * variance) / den : Infinity);
-const over = (x: number, df: number): number => (x > 0 && df < Infinity ? (x * x) / df : 0);
-
-/** A level's variance parts for INL and DNL (V²): within, a run-to-run term from its own visits, one from the pooled
- *  estimate (which every code borrowing it shares, so they count as one term in Welch–Satterthwaite). */
-export interface LevelParts {
-  w: number;
-  wDf: number;
-  o: number;
-  oDf: number;
-  p: number;
-  /** Σw²/(Σw)² of the code's visits. */
-  g: number;
-}
-
-export interface BuiltLevels {
-  levels: PooledLevel[];
-  parts: Map<number, LevelParts>;
-  level: Component;
-  shape: Component;
-}
-
-/** D8 and D23: levels from the combined observations, the run-to-run terms of `u` from them and of `uShape` from the
- *  observations after each run's own line (`byCodeShape`, the same visits; pass `byCode` when there is no such fit). */
-export function buildLevels(byCode: Map<number, Obs[]>, byCodeShape: Map<number, Obs[]>, weights: 'readings' | 'visits'): BuiltLevels {
-  const codes = [...byCode.keys()].sort((a, b) => a - b);
-  const sx = codes.map((c) => codeStats(c, byCode.get(c)!, weights));
-  const sz = codes.map((c) => codeStats(c, byCodeShape.get(c) ?? byCode.get(c)!, weights));
-  const level = pooledComponent(sx);
-  const shape = pooledComponent(sz);
-  const parts = new Map<number, LevelParts>();
-  const levels = sx.map((x, i): PooledLevel => {
-    const z = sz[i];
-    const tx = runTerm(x.v, x.own, level);
-    const tz = runTerm(z.v, z.own, shape);
-    const rx = tx.tau2 * x.g;
-    const rz = tz.tau2 * z.g;
-    const u2 = x.seW * x.seW + rx;
-    const s2 = z.seW * z.seW + rz;
-    const df = wsDf(u2, over(x.seW * x.seW, x.dfW) + over(rx, tx.df));
-    const dfShape = wsDf(s2, over(z.seW * z.seW, z.dfW) + over(rz, tz.df));
-    parts.set(x.code, { w: z.seW * z.seW, wDf: z.dfW, o: tz.from === 'between' ? rz : 0, oDf: tz.df, p: tz.from === 'pooled' ? rz : 0, g: z.g });
-    return {
-      code: x.code, value: x.value, u: Math.sqrt(u2), uFrom: tx.from, df, k95: studentT975(df),
-      uShape: Math.sqrt(s2), shapeFrom: tz.from, dfShape, k95Shape: studentT975(dfShape),
-      seWithin: x.seW, dfWithin: x.dfW, seBetween: x.seBetween, dfBetween: x.v >= 2 ? x.v - 1 : 0, runToRun: x.runToRun,
-      visits: x.v, readings: x.readings, runs: x.runs,
-    };
-  });
-  return { levels, parts, level, shape };
-}
-
-/** D8: one code's level from its visits (weights by readings or per visit) with its own run-to-run term. */
-export function poolLevel(code: number, obs: Obs[], weights: 'readings' | 'visits'): PooledLevel {
-  const m = new Map([[code, obs]]);
-  return buildLevels(m, m, weights).levels[0];
-}
-
-/** Records of one log: a visit's mean at each code its level holds, once per run that holds the visit (D9). */
 export function levelRecords(steps: StepsResult, levels: LevelsResult, codeOf?: (level: number) => number): LinearityRecord[] {
   const runsOf = new Map<number, number[]>();
   levels.runs.forEach((r, ri) => {
@@ -287,9 +141,6 @@ function lineResult(kind: LineResult['kind'], lv: PooledLevel[], steps: StepInfo
     rmsDnl: sw > 0 ? Math.sqrt(s2 / sw) : NaN,
   };
 }
-
-/** A step's run-to-run term (V², already scaled to the pooled means) and its degrees of freedom. */
-export interface StepRunTerm { variance: number; df: number; from: RunToRunFrom }
 
 /** What `linearityTable` needs beyond the levels for D23's bars (all optional: without them every level's `uShape` is
  *  one term with `dfShape`, steps take both levels' terms, and there is no drift term). */
@@ -495,75 +346,6 @@ function tableOf(byCode: Map<number, Obs[]>, byCodeShape: Map<number, Obs[]>, se
   });
 }
 
-/** Carry order of the step up to `code`: the trailing zero bits of code/codeStep (the bits that flip there, research-
- *  methods.md §6), so steps that switch the same bits share a pooled run-to-run variance; −1 for codes that are not
- *  whole multiples of the code step. */
-function carryOrder(code: number, codeStep: number): number {
-  const k = code / codeStep;
-  if (!Number.isInteger(k) || k <= 0) return -1;
-  let j = 0;
-  let x = k;
-  while (j < 52 && x % 2 === 0) {
-    x /= 2;
-    j++;
-  }
-  return j;
-}
-
-/** D23: the run-to-run term of each step between neighbouring codes from the included runs' own levels after their
- *  fits (the step d_r = z_r(k) − z_r(k′) of every run holding both codes): the largest of its own estimate, the one
- *  pooled over the steps of its carry order, and a floor, the second smallest of the orders' estimates; a step that no
- *  run holds whole takes the levels' terms. */
-function stepTerms(codes: number[], runLevels: ReadonlyArray<Map<number, { z: number; s2: number }>>, parts: Map<number, LevelParts>, codeStep: number): { term: (a: number, b: number) => StepRunTerm | null; pool: Component } {
-  const stats = new Map<string, { v: number; own: number; order: number }>();
-  for (let i = 1; i < codes.length; i++) {
-    const ds: number[] = [];
-    let m = 0;
-    for (const rl of runLevels) {
-      const a = rl.get(codes[i - 1]);
-      const b = rl.get(codes[i]);
-      if (!a || !b) continue;
-      ds.push(b.z - a.z);
-      m += a.s2 + b.s2;
-    }
-    const v = ds.length;
-    let own = NaN;
-    if (v >= 2) {
-      const md = ds.reduce((x, y) => x + y, 0) / v;
-      own = ds.reduce((x, y) => x + (y - md) ** 2, 0) / (v - 1) - m / v;
-    }
-    stats.set(`${codes[i - 1]}:${codes[i]}`, { v, own, order: carryOrder(Math.max(Math.abs(codes[i]), Math.abs(codes[i - 1])), Math.max(1, Math.abs(codeStep))) });
-  }
-  // The steps of one carry order switch the same bits, so their run-to-run changes are one quantity seen several times:
-  // the order's estimate has the degrees of freedom of its runs (the most runs holding one of its steps, less one), not
-  // the sum over its steps; the fallback over all steps the sum of the orders'.
-  const all = [...stats.values()];
-  const byOrder = new Map<number, Component>();
-  let groupDf = 0;
-  for (const o of new Set(all.map((x) => x.order))) {
-    const items = all.filter((x) => x.order === o);
-    const c = pooledComponent(items);
-    const df = c.df > 0 ? Math.max(...items.map((x) => x.v - 1)) : 0;
-    byOrder.set(o, { tau2: c.tau2, df });
-    groupDf += df;
-  }
-  const pool = { tau2: pooledComponent(all).tau2, df: groupDf };
-  // An order's estimate rests on its runs alone and can come out near zero by chance, which Welch–Satterthwaite would
-  // turn into a small coverage factor: every order's estimate is at least the second smallest of them (one unlucky order
-  // cannot pull it down; the orders that switch many bits do not widen those that switch few).
-  const ests = [...byOrder.values()].filter((c) => c.df > 0).map((c) => c.tau2).sort((x, y) => x - y);
-  const floor: Component = ests.length ? { tau2: ests[Math.min(1, ests.length - 1)], df: groupDf } : pool;
-  const term = (a: number, b: number): StepRunTerm | null => {
-    const st = stats.get(`${a}:${b}`);
-    if (!st || st.v < 1 || pool.df === 0) return null;
-    const group = byOrder.get(st.order);
-    const t = runTerm(st.v, st.own, group && group.df > 0 && group.tau2 >= floor.tau2 ? group : floor);
-    const g = ((parts.get(a)?.g ?? 1) + (parts.get(b)?.g ?? 1)) / 2;
-    return { variance: t.tau2 * g, df: t.df, from: t.from };
-  };
-  return { term, pool };
-}
-
 /** The whole stage on a list of records (a log, N on P's codes, or the matched differential). */
 export function linearityOfRecords(
   records: ReadonlyArray<LinearityRecord>, runs: ReadonlyArray<RunMeta>, settings: Partial<LinearitySettings> = {}, codeStep = 1, fixed?: ResolvedIdeal | null,
@@ -594,8 +376,10 @@ export function linearityOfRecords(
   if (left > 0) notes.push(`${left} code${left === 1 ? ' is' : 's are'} visited only by runs left out of the result.`);
 
   // Per run: every run on its own codes (raw means, its own visits only), and its fit onto the pooled levels.
+  const byRun = new Map<number, LinearityRecord[]>();
+  for (const r of records) byRun.get(r.run)?.push(r) ?? byRun.set(r.run, [r]);
   const runResults: RunLinearity[] = runs.map((meta, run) => {
-    const own = grouped(records, (r) => r === run);
+    const own = grouped(byRun.get(run) ?? [], () => true);
     const table = tableOf(own, own, set, codeStep);
     let fit = { a: 0, b: 1, codes: 0, fitted: false };
     const xs: number[] = [];
@@ -676,7 +460,7 @@ export function linearityOfRecords(
   const spread: CodeSpread[] = [...perRun.entries()].sort((a, b) => a[0] - b[0]).map(([code, xs]) => {
     const m = xs.reduce((s, x) => s + x, 0) / xs.length;
     const sd = xs.length >= 2 ? Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0) / (xs.length - 1)) : NaN;
-    return { code, runs: xs.length, sd, range: Math.max(...xs) - Math.min(...xs) };
+    return { code, runs: xs.length, sd, range: maxOf(xs) - minOf(xs) };
   });
   let maxSpreadV = 0;
   for (const s of spread) if (s.runs >= 2) maxSpreadV = Math.max(maxSpreadV, s.range);

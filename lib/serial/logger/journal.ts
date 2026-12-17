@@ -89,6 +89,13 @@ export interface JournalOptions {
   lock?: boolean;
 }
 
+/** What a timing hook is told: a file write, a file flush, a manifest write, a manifest slot's flush. */
+export type JournalOp = 'write' | 'flush' | 'manifest' | 'manifest-flush';
+/** An optional observer of every write and flush (Instrument control's debug log, docs/debug-log/plan.md): `name` the
+ * file's D10 name or the manifest slot, `bytes` the write's size (a flush: the file's size), `ms` how long it took
+ * from monotonic `t0`. Set only while someone listens; null (the default, and the serial monitor's) costs one check. */
+export type JournalTiming = (op: JournalOp, name: string, bytes: number, ms: number, t0: number) => void;
+
 /** Durations in ms of the last 8192 writes and flushes. */
 export class Timings {
   readonly ms = new Float32Array(8192);
@@ -144,6 +151,8 @@ export class Journal implements LogSink {
   readonly flushes = new Timings();
   /** Manifest writes, and bytes dropped after a write error. */
   manifests = 0;
+  /** Optional timing hook (`JournalTiming`); null: nothing is told and nothing more is timed. */
+  timing: JournalTiming | null = null;
   lost = 0;
   dest: Dest;
   /** A new file's destination by its logger (the page's per-logger "Saves to", S5e1); `dest` when it gives none. */
@@ -273,7 +282,9 @@ export class Journal implements LogSink {
         this.fail(o, e, data.length);
         return;
       }
-      this.writes.add(this.mono() - t0);
+      const ms = this.mono() - t0;
+      this.writes.add(ms);
+      if (this.timing !== null) this.timing('write', o.entry.name, data.length, ms, t0);
     } else if (o.pend) {
       o.pend.push(data.slice());
     }
@@ -325,7 +336,9 @@ export class Journal implements LogSink {
         } catch (e) {
           this.emit({ type: 'error', entry: o.entry, error: message(e) });
         }
-        this.flushes.add(this.mono() - t0);
+        const ms = this.mono() - t0;
+        this.flushes.add(ms);
+        if (this.timing !== null) this.timing('flush', o.entry.name, o.size, ms, t0);
         o.dirty = false;
       }
       if (o.closing) this.releaseHandle(o);
@@ -343,11 +356,14 @@ export class Journal implements LogSink {
     }
     for (let i = 0; i < 2; i++) {
       if (!this.slotDirty[i]) continue;
+      const timing = this.timing;
+      const t0 = timing !== null ? this.mono() : 0;
       try {
         this.slots[i].flush();
       } catch (e) {
         this.emit({ type: 'error', entry: null, error: message(e) });
       }
+      if (timing !== null) timing('manifest-flush', MANIFEST_SLOTS[i], 0, this.mono() - t0, t0);
       this.slotDirty[i] = false;
     }
     this.lastFlush = this.mono();
@@ -377,12 +393,15 @@ export class Journal implements LogSink {
     const m: Manifest = { v: 1, session: this.session, seq: ++this.seq, started: this.started, written: now, entries: this.entries };
     const bytes = ENC.encode(JSON.stringify(m));
     const i = this.seq & 1;
+    const timing = this.timing;
+    const t0 = timing !== null ? this.mono() : 0;
     try {
       this.slots[i].write(bytes, { at: 0 });
       this.slots[i].truncate(bytes.length);
     } catch (e) {
       this.emit({ type: 'error', entry: null, error: `manifest: ${message(e)}` });
     }
+    if (timing !== null) timing('manifest', MANIFEST_SLOTS[i], bytes.length, this.mono() - t0, t0);
     this.slotDirty[i] = true;
     this.lastManifest = now;
     this.bytesChanged = false;

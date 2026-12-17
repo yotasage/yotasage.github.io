@@ -186,6 +186,15 @@ import { en as serialCaptureEn } from './i18n/serialCapture';
 import { nb as serialCaptureNb } from './i18n/serialCaptureNb';
 import { nb as serialNoteNb } from './i18n/serialNoteNb';
 import { en as hashEn, nb as hashNb } from './i18n/hash';
+import { en as benchEn, nb as benchNb } from './i18n/bench';
+import { en as benchDeckEn, nb as benchDeckNb } from './i18n/benchDeck';
+import { en as benchViewEn, nb as benchViewNb } from './i18n/benchView';
+import { en as benchWarnEn, nb as benchWarnNb } from './i18n/benchWarn';
+import { en as benchDebugEn, nb as benchDebugNb } from './i18n/benchDebug';
+import { en as benchDiagEn, nb as benchDiagNb } from './i18n/benchDiag';
+import { en as benchB1bEn, nb as benchB1bNb } from './i18n/benchB1b';
+import { en as benchB2En, nb as benchB2Nb } from './i18n/benchB2';
+import { en as benchFrameEn, nb as benchFrameNb } from './i18n/benchFrame';
 import { en as homeEn, nb as homeNb } from './i18n/home';
 import { en as loremEn, nb as loremNb } from './i18n/lorem';
 import { en as notepadEn, nb as notepadNb } from './i18n/notepad';
@@ -424,6 +433,15 @@ export const en = {
   ...baseEn,
   ...numformatEn,
   ...hashEn,
+  ...benchEn,
+  ...benchDeckEn,
+  ...benchViewEn,
+  ...benchWarnEn,
+  ...benchDebugEn,
+  ...benchDiagEn,
+  ...benchB1bEn,
+  ...benchB2En,
+  ...benchFrameEn,
   ...crcEn,
   ...chmodEn,
   ...colorEn,
@@ -617,6 +635,15 @@ export const nb: Record<TranslationKey, string> = {
   ...baseNb,
   ...numformatNb,
   ...hashNb,
+  ...benchNb,
+  ...benchDeckNb,
+  ...benchViewNb,
+  ...benchWarnNb,
+  ...benchDebugNb,
+  ...benchDiagNb,
+  ...benchB1bNb,
+  ...benchB2Nb,
+  ...benchFrameNb,
   ...crcNb,
   ...chmodNb,
   ...colorNb,

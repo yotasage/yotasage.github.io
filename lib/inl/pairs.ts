@@ -2,15 +2,17 @@
 // research-steps.md §9): the clock of one log against another from their edges (a vote on the edge time differences,
 // the best peaks refined by matching each edge to the nearest edge of the other log, the offset as the median of the
 // matched differences, a rate only when it is significant and moves the alignment by more than half a reading; the
-// header clocks with a typed offset when the edges cannot be matched), the P/N pair suggestion (coinciding edges and
+// header clocks with a typed offset when the edges cannot be matched; on a staircase that repeats, where pairings whole
+// runs apart match alike, the one nearest the header clocks), the P/N pair suggestion (coinciding edges and
 // levels that mirror or follow each other), P and N visits paired by time on the corrected clock, and per paired visit
 // the differential (P − N) and common mode ((P + N)/2) from readings paired in time over the overlap of the two visits,
 // with the per-code inputs of both D18 results (matched in time and pooled separately). The pair uses P's code numbering.
-// Framework-free; one call: the vote is O(512 × edges), the rest linear in the readings (well under 1 s for the owner's
-// logs).
+// Framework-free. The vote is O(512 × edges) and the pairing linear in the readings (on the owner's A3/B3 1.2–2.5 s and
+// 0.5–1.2 s), so `pairJob` and `fitClockJob` are generators that yield their progress after a bounded amount of work (BL514,
+// as the steps stage's L5 slicing) for the worker to drive in slices; `analysePair` and `fitClock` run them to the end.
 import type { LevelsResult } from './levelTypes';
 import type {
-  ClockCandidate, ClockFit, ClockSettings, LevelRelation, PairCode, PairedVisit, PairResult, PairSettings, PairSide, PairSuggestion,
+  ClockCandidate, ClockFit, ClockSettings, LevelRelation, PairCode, PairedVisit, PairProgress, PairResult, PairSettings, PairSide, PairSuggestion,
 } from './pairTypes';
 import { median, medianSigma } from './robust';
 import { maskBits } from './selection';
@@ -32,6 +34,27 @@ const RELATION_SHARE = 0.9;
 const SUGGEST_COINCIDE = 0.8;
 /** … and this share of the paired visits' levels follow one relation. */
 const SUGGEST_RELATION = 0.9;
+
+/** A step of at least this many median steps is a large one (the reset of a sawtooth). */
+const LARGE_STEP = 3;
+/** Share of the best offset's matched edges (and coinciding large steps) the pairing nearest the header clocks may lack.
+ *  Its limit: on a log of over 1/share = 10 000 runs, a header clock off by whole runs loses less than this and wins. */
+const NEAR_SLACK = 1e-4;
+
+/** Work between two yields of the clock fit, in the vote's edge comparisons (13–25 ms on A3/B3; BL514), and vote keys
+ *  ranked between two yields (about 16 ms). */
+const CLOCK_SLICE = 1 << 21;
+const KEY_SLICE = 1 << 20;
+/** The clock fit's other work in vote comparisons (7–11 ns each on A3/B3), for the share done only: per edge of an edge
+ *  list (filter, sort, median), per vote key ranked, and per edge of the two logs of a refined peak (two matchings, two
+ *  medians; the pairing nearest the header clocks and the offset and rate count as one each). */
+const LIST_WORK = 10;
+const KEY_WORK = 2;
+const REFINE_WORK = 3;
+/** Share of the pairs stage's work that is the clock fit (A3/B3: 1.8–2.5 s of 2.4–3.3 s), and readings paired between
+ *  two yields. */
+const CLOCK_SHARE = 0.7;
+const PAIR_SLICE = 1 << 16;
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -97,6 +120,53 @@ function matchEdges(a: EdgeList, b: EdgeList, d: number, tol: number): Matches {
   return { ia, ib, m };
 }
 
+/** The vote's counts by key (bin × 2 + sign relation), in a typed array when the keys span at most 2²³ values, and the
+ *  keys in the order first seen (the order a Map iterates in, so ties break as they did). Yields after every
+ *  `CLOCK_SLICE` comparisons, counting the reference edges done and the comparisons in `at`. */
+function* voteDiffs(a: EdgeList, b: EdgeList, stride: number, iv: number, at: { rows: number; work: number }): Generator<void, { keys: number[]; count: (key: number) => number }, void> {
+  const na = a.t.length;
+  const nb = b.t.length;
+  const bt = b.t;
+  const bs = b.s;
+  const lo = Math.floor((bt[0] - a.t[na - 1]) / iv) * 2;
+  const size = Math.floor((bt[nb - 1] - a.t[0]) / iv) * 2 + 2 - lo;
+  const keys: number[] = [];
+  const arr = size > 0 && size <= 1 << 23 ? new Uint32Array(size) : null;
+  const map = arr ? null : new Map<number, number>();
+  let since = 0;
+  for (let q = 0; q < na; q += stride) {
+    const i = Math.floor(q);
+    const ta = a.t[i];
+    const sa = a.s[i] > 0;
+    for (let j0 = 0; j0 < nb;) {
+      const j1 = Math.min(nb, j0 + CLOCK_SLICE - since);
+      if (arr) {
+        for (let j = j0; j < j1; j++) {
+          const key = Math.floor((bt[j] - ta) / iv) * 2 + ((bs[j] > 0) === sa ? 0 : 1);
+          if (arr[key - lo]++ === 0) keys.push(key);
+        }
+      } else {
+        for (let j = j0; j < j1; j++) {
+          const key = Math.floor((bt[j] - ta) / iv) * 2 + ((bs[j] > 0) === sa ? 0 : 1);
+          const c = map!.get(key);
+          if (c === undefined) keys.push(key);
+          map!.set(key, (c ?? 0) + 1);
+        }
+      }
+      since += j1 - j0;
+      at.work += j1 - j0;
+      j0 = j1;
+      if (since >= CLOCK_SLICE) {
+        since = 0;
+        yield;
+      }
+    }
+    at.rows++;
+  }
+  const count = arr ? (key: number) => (key >= lo && key < lo + size ? arr[key - lo] : 0) : (key: number) => map!.get(key) ?? 0;
+  return { keys, count };
+}
+
 function medianDiff(a: EdgeList, b: EdgeList, mt: Matches): number {
   const y = new Float64Array(mt.m);
   for (let q = 0; q < mt.m; q++) y[q] = b.t[mt.ib[q]] - a.t[mt.ia[q]];
@@ -127,15 +197,78 @@ function refine(a: EdgeList, b: EdgeList, d0: number, votes: number, tol: number
   return { cand: { aheadMs: d, votes, matched: mt.m, agree, relation, rmsReadings: mt.m ? Math.sqrt(ss / mt.m) : NaN }, mt };
 }
 
+/** The large steps of a list. */
+function largeEdges(e: EdgeList): EdgeList {
+  let n = 0;
+  for (let i = 0; i < e.s.length; i++) if (Math.abs(e.s[i]) >= LARGE_STEP) n++;
+  const t = new Float64Array(n);
+  const s = new Float64Array(n);
+  n = 0;
+  for (let i = 0; i < e.s.length; i++) {
+    if (Math.abs(e.s[i]) >= LARGE_STEP) {
+      t[n] = e.t[i];
+      s[n++] = e.s[i];
+    }
+  }
+  return { t, s };
+}
+
+/** Matched pairs in which both steps are large. */
+function largeMatched(a: EdgeList, b: EdgeList, mt: Matches): number {
+  let n = 0;
+  for (let q = 0; q < mt.m; q++) if (Math.abs(a.s[mt.ia[q]]) >= LARGE_STEP && Math.abs(b.s[mt.ib[q]]) >= LARGE_STEP) n++;
+  return n;
+}
+
+/**
+ * The pairing nearest the header clocks (`dh`: other − ref), or null when it is not as good as `best`. A staircase that
+ * repeats matches alike at offsets whole runs apart: the ordinary steps coincide at every one, and how well their sizes
+ * agree follows the phase of the meters' readings against the steps, not the pairing (the owner's A3/B3: 60 to 100 %
+ * of a 4 h stretch at any offset). Only the ends of the logs tell such offsets apart, so the large steps of the two
+ * logs are matched around the header clocks, and that pairing is taken when it matches as many edges and as many
+ * large steps as the best one (less `NEAR_SLACK`).
+ */
+function nearHeader(a: EdgeList, b: EdgeList, best: { cand: ClockCandidate; mt: Matches }, dh: number, tol: number, iv: number): { cand: ClockCandidate; mt: Matches } | null {
+  const la = largeEdges(a);
+  const lb = largeEdges(b);
+  const nl = Math.min(la.t.length, lb.t.length);
+  if (nl < 3) return null;
+  const gaps = new Float64Array(la.t.length - 1);
+  for (let i = 0; i < gaps.length; i++) gaps[i] = la.t[i + 1] - la.t[i];
+  const period = median(gaps, gaps.length);
+  if (!(Math.abs(best.cand.aheadMs - dh) > period / 2)) return null;
+  const lm = matchEdges(la, lb, dh, period / 2);
+  if (lm.m * 2 < nl) return null;
+  const r = refine(a, b, medianDiff(la, lb, lm), 0, tol, iv);
+  const c = r.cand;
+  if (c.relation !== best.cand.relation || !(Math.abs(c.aheadMs - dh) < Math.abs(best.cand.aheadMs - dh) - period / 2)) return null;
+  const lBest = largeMatched(a, b, best.mt);
+  if (c.matched < best.cand.matched - Math.ceil(NEAR_SLACK * best.cand.matched)) return null;
+  if (largeMatched(a, b, r.mt) < lBest - Math.ceil(NEAR_SLACK * lBest)) return null;
+  return r;
+}
+
 /**
  * D19: the clock of `other` onto the clock of `ref` from their edges (research-steps.md §9, steps 1–2), or the header
- * clocks with `fallbackOffsetMs` when too few edges match.
+ * clocks with `fallbackOffsetMs` when too few edges match. A sliced job (BL514): yields its progress after the edge
+ * lists, after every `CLOCK_SLICE` comparisons of the vote and `KEY_SLICE` keys ranked, after each refined peak, and
+ * last with `frac` 1.
  */
-export function fitClock(ref: { view: LogView; steps: StepsResult }, other: { view: LogView; steps: StepsResult }, settings: Partial<ClockSettings> = {}): ClockFit {
+export function* fitClockJob(ref: { view: LogView; steps: StepsResult }, other: { view: LogView; steps: StepsResult }, settings: Partial<ClockSettings> = {}): Generator<PairProgress, ClockFit, void> {
   const t0 = now();
   const cs: ClockSettings = { ...DEFAULT_CLOCK_SETTINGS, ...settings };
+  // The share done: work in vote comparisons over an estimate of the whole, which is known better as the fit goes on.
+  const cost = { rows: 0, work: LIST_WORK * (ref.steps.edges.length + other.steps.edges.length) };
+  let total = cost.work;
+  let rows = 0;
+  let frac = 0;
+  const progress = (): PairProgress => {
+    frac = Math.max(frac, Math.min(1, cost.work / total));
+    return { phase: 'clock', done: cost.rows, of: rows, frac };
+  };
   const a = edgeList(ref.steps);
   const b = edgeList(other.steps);
+  const refineWork = REFINE_WORK * (a.t.length + b.t.length);
   const iv = Math.max(ref.view.intervalMs || 0, other.view.intervalMs || 0) || 1000;
   const tol = cs.matchIntervals * iv;
   const minEdges = Math.min(a.t.length, b.t.length);
@@ -145,32 +278,45 @@ export function fitClock(ref: { view: LogView; steps: StepsResult }, other: { vi
     relation: 'mixed', diffMs: { median: NaN, min: NaN, max: NaN }, rate: { ppm: 0, sePpm: NaN, significant: false, shiftReadings: 0, kept: false },
     residual: { rmsReadings: NaN, maxReadings: NaN, offsetOnlyRms: NaN }, notes: [], ms: 0,
   };
-  const header = (why: string): ClockFit => {
-    fit.notes.push(`${why}: header clocks, typed offset`);
+  const finish = function* (): Generator<PairProgress, ClockFit, void> {
     fit.ms = now() - t0;
+    frac = 1;
+    yield { phase: 'clock', done: rows, of: rows, frac };
     return fit;
   };
-  if (minEdges < 3) return header(`too few edges to match (${a.t.length} and ${b.t.length})`);
+  const header = (why: string) => {
+    fit.notes.push(`${why}: header clocks, typed offset`);
+    return finish();
+  };
+  const stride = Math.max(1, a.t.length / cs.maxVoteEdges);
+  for (let q = 0; q < a.t.length; q += stride) rows++;
+  if (minEdges < 3) return yield* header(`too few edges to match (${a.t.length} and ${b.t.length})`);
+  // The vote's keys span at most the two logs' time differences in bins, two relations each.
+  const keySpan = 2 * ((b.t[b.t.length - 1] - a.t[0] - (b.t[0] - a.t[a.t.length - 1])) / iv + 2);
+  total = cost.work + rows * b.t.length + KEY_WORK * Math.min(rows * b.t.length, keySpan) + refineWork * (cs.candidates + 2);
+  yield progress();
 
   // 1. Vote on every difference (a sample of the reference's edges against all of the other's), by sign relation.
-  const votes = new Map<number, number>();
-  const stride = Math.max(1, a.t.length / cs.maxVoteEdges);
-  for (let q = 0; q < a.t.length; q += stride) {
-    const i = Math.floor(q);
-    const ta = a.t[i];
-    const sa = a.s[i] > 0;
-    for (let j = 0; j < b.t.length; j++) {
-      const key = Math.floor((b.t[j] - ta) / iv) * 2 + ((b.s[j] > 0) === sa ? 0 : 1);
-      votes.set(key, (votes.get(key) ?? 0) + 1);
-    }
-  }
+  const vote = voteDiffs(a, b, stride, iv, cost);
+  let vr = vote.next();
+  for (; !vr.done; vr = vote.next()) yield progress();
+  const votes = vr.value as { keys: number[]; count: (key: number) => number };
   // A bin with its better neighbour (a true offset straddles two bins); the best few, distinct, kept in order.
   const K = cs.candidates * 3;
   const top: Array<{ merged: number; bin: number; rel: number }> = [];
-  for (const [key, v] of votes) {
+  const keys = votes.keys;
+  const keysFrom = cost.work;
+  total = keysFrom + KEY_WORK * keys.length + refineWork * (cs.candidates + 2);
+  for (let k = 0; k < keys.length; k++) {
+    if (k > 0 && k % KEY_SLICE === 0) {
+      cost.work = keysFrom + KEY_WORK * k;
+      yield progress();
+    }
+    const key = keys[k];
+    const v = votes.count(key);
     const rel = ((key % 2) + 2) % 2;
     const bin = (key - rel) / 2;
-    const merged = v + Math.max(votes.get((bin - 1) * 2 + rel) ?? 0, votes.get((bin + 1) * 2 + rel) ?? 0);
+    const merged = v + Math.max(votes.count((bin - 1) * 2 + rel), votes.count((bin + 1) * 2 + rel));
     if (top.length === K && merged <= top[K - 1].merged) continue;
     let at = top.length;
     while (at > 0 && top[at - 1].merged < merged) at--;
@@ -185,23 +331,43 @@ export function fitClock(ref: { view: LogView; steps: StepsResult }, other: { vi
   }
   fit.vote.peak = picked.length ? picked[0].merged : 0;
   fit.vote.next = top.find((e) => picked.length && Math.abs(e.bin - picked[0].bin) > 1)?.merged ?? 0;
+  cost.work = keysFrom + KEY_WORK * keys.length;
+  total = cost.work + refineWork * (picked.length + 2);
+  yield progress();
 
   // 2. Refine each peak; the best matches the most edges that agree in sign relation and size.
   let best: { cand: ClockCandidate; mt: Matches } | null = null;
   const score = (c: ClockCandidate) => c.matched + c.agree;
   for (const e of picked) {
     const r = refine(a, b, (e.bin + 0.5) * iv, e.merged, tol, iv);
+    cost.work += refineWork;
+    yield progress();
     if (fit.candidates.some((c) => Math.abs(c.aheadMs - r.cand.aheadMs) < iv / 2)) continue;
     fit.candidates.push(r.cand);
     if (!best || score(r.cand) > score(best.cand) || (score(r.cand) === score(best.cand) && r.cand.rmsReadings < best.cand.rmsReadings)) best = r;
   }
   fit.candidates.sort((x, y) => score(y) - score(x));
   if (!best || best.cand.matched < cs.minMatchShare * minEdges) {
-    return header(`only ${best?.cand.matched ?? 0} of ${minEdges} edges match at the best offset`);
+    return yield* header(`only ${best?.cand.matched ?? 0} of ${minEdges} edges match at the best offset`);
   }
-  const second = fit.candidates.find((c) => c !== best.cand);
+  const voted = best.cand;
+  const second = fit.candidates.find((c) => c !== voted);
   if (second && score(second) >= 0.9 * score(best.cand)) {
     fit.notes.push(`ambiguous: an offset ${((second.aheadMs - best.cand.aheadMs) / 1000).toFixed(1)} s away matches ${second.matched} edges against ${best.cand.matched}`);
+  }
+
+  // 2b. A staircase that repeats: the pairing nearest the header clocks when it is as good.
+  const near = nearHeader(a, b, best, -cs.fallbackOffsetMs, tol, iv);
+  cost.work += refineWork;
+  yield progress();
+  if (near) {
+    const c = near.cand;
+    const rel = c.relation === 'same' ? 0 : 1;
+    const bin = Math.floor(c.aheadMs / iv);
+    c.votes = votes.count(bin * 2 + rel) + Math.max(votes.count((bin - 1) * 2 + rel), votes.count((bin + 1) * 2 + rel));
+    fit.notes.push(`the staircase repeats: of the offsets whole runs apart that match alike, the one nearest the header clocks is used, ${((c.aheadMs - best.cand.aheadMs) / 1000).toFixed(1)} s from the one whose step sizes agree most (${c.matched} edges match against ${best.cand.matched})`);
+    fit.candidates = [c, ...fit.candidates.filter((x) => Math.abs(x.aheadMs - c.aheadMs) >= iv / 2)];
+    best = near;
   }
 
   // 3. Offset (median) and rate (least squares of t_other − t_ref against t_ref, centred).
@@ -269,8 +435,16 @@ export function fitClock(ref: { view: LogView; steps: StepsResult }, other: { vi
     fit.aheadMs = c0;
   }
   if (fit.residual.rmsReadings > 1) fit.notes.push(`residual ${fit.residual.rmsReadings.toFixed(2)} readings rms: the logs may not be one staircase, or a meter skipped readings`);
-  fit.ms = now() - t0;
-  return fit;
+  return yield* finish();
+}
+
+/** D19 in one call (tests, the harness; the worker drives `fitClockJob` in slices). */
+export function fitClock(ref: { view: LogView; steps: StepsResult }, other: { view: LogView; steps: StepsResult }, settings: Partial<ClockSettings> = {}): ClockFit {
+  const job = fitClockJob(ref, other, settings);
+  for (;;) {
+    const r = job.next();
+    if (r.done) return r.value as ClockFit;
+  }
 }
 
 /** Standard error of a mean by batch means (b = ⌈√n⌉), never below σ/√n. */
@@ -413,12 +587,19 @@ function isDominant(lv: LevelsResult, visit: number): { run: number; dominant: b
 /**
  * D18 and D19 for two logs marked P and N: N's clock fitted onto P's (or `useClock`), the pair suggestion, the visits
  * paired by time with their differential and common mode from paired readings, and per code (P's numbering) the
- * matched result and the pooled-separately inputs.
+ * matched result and the pooled-separately inputs. A sliced job (BL514): the clock fit's progress as `CLOCK_SHARE` of
+ * the whole, then a yield after every `PAIR_SLICE` readings paired, and last with `frac` 1.
  */
-export function analysePair(p: PairSide, n: PairSide, settings: Partial<PairSettings> = {}): PairResult {
+export function* pairJob(p: PairSide, n: PairSide, settings: Partial<PairSettings> = {}): Generator<PairProgress, PairResult, void> {
   const t0 = now();
   const st: PairSettings = { ...DEFAULT_PAIR_SETTINGS, ...settings, clock: { ...DEFAULT_PAIR_SETTINGS.clock, ...settings.clock } };
-  const fit = fitClock(p, n, st.clock);
+  const clockJob = fitClockJob(p, n, st.clock);
+  let cr = clockJob.next();
+  for (; !cr.done; cr = clockJob.next()) {
+    const g = cr.value as PairProgress;
+    yield { ...g, frac: CLOCK_SHARE * g.frac };
+  }
+  const fit = cr.value as ClockFit;
   const clock = st.useClock ?? fit.clock;
   const notes: string[] = [];
   if (st.useClock) notes.push('N\'s clock is typed, not the fit');
@@ -443,7 +624,12 @@ export function analysePair(p: PairSide, n: PairSide, settings: Partial<PairSett
   const pairs: PairedVisit[] = [];
   const pairedN = new Uint8Array(nv.length);
   let j0 = 0;
+  let since = 0;
   for (let i = 0; i < pv.length; i++) {
+    if (since >= PAIR_SLICE) {
+      since = 0;
+      yield { phase: 'visits', done: i, of: pv.length, frac: CLOCK_SHARE + ((1 - CLOCK_SHARE) * i) / pv.length };
+    }
     const a = pv[i];
     if (a.settledEnd - a.settledStart < st.minPaired || a.quality & VISIT_EXCLUDED) continue;
     const from = p.view.tMs[a.settledStart] - within;
@@ -453,6 +639,7 @@ export function analysePair(p: PairSide, n: PairSide, settings: Partial<PairSett
       const b = nv[j];
       if (b.settledEnd - b.settledStart < st.minPaired || b.quality & VISIT_EXCLUDED) continue;
       if (nStart(j) > to) break;
+      since += a.settledEnd - a.settledStart + b.settledEnd - b.settledStart;
       const r = pairReadings(p.view, keepP, a.settledStart, a.settledEnd, n.view, keepN, tn, b.settledStart, b.settledEnd, within, st.minPaired, st.clipSigma, sc);
       if (!r) continue;
       const { run, dominant } = isDominant(p.levels, i);
@@ -528,8 +715,19 @@ export function analysePair(p: PairSide, n: PairSide, settings: Partial<PairSett
     pairedReadings += q.count;
   }
   const countUnpaired = (vs: StepsResult['visits'], flags: Uint8Array, lv: LevelsResult) => vs.reduce((s, v, k) => s + (!flags[k] && v.n > 0 && (lv.visits[k]?.level ?? -1) >= 0 ? 1 : 0), 0);
-  return {
+  const res: PairResult = {
     settings: st, fit, clock, relation, suggestion, pairs, codes, pairedReadings,
     unpairedP: countUnpaired(pv, pairedP, p.levels), unpairedN: countUnpaired(nv, pairedN, n.levels), notes, ms: now() - t0,
   };
+  yield { phase: 'visits', done: pv.length, of: pv.length, frac: 1 };
+  return res;
+}
+
+/** D18 and D19 in one call (tests, the harness; the worker drives `pairJob` in slices). */
+export function analysePair(p: PairSide, n: PairSide, settings: Partial<PairSettings> = {}): PairResult {
+  const job = pairJob(p, n, settings);
+  for (;;) {
+    const r = job.next();
+    if (r.done) return r.value as PairResult;
+  }
 }

@@ -1,0 +1,607 @@
+/* Instrument control: the Files and Clocks views (the frame, a panel and a view's bar are in BenchFrame.module.css).
+   Each view fills the window under the run bar; its panels scroll inside themselves. */
+
+/* ---- Files (C3, Gemini's arrangement): the copy to a folder across the top; under it the log files at the left,
+   Combine files, the tools that read the logs and a meter's own files at the right ---------------------------------- */
+.files {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+  padding: 0 16px 16px;
+}
+
+.files > * {
+  min-height: 0;
+}
+
+/* The folder's card: FolderBar's strip, drawn as the card itself. */
+.folder {
+  grid-column: 1 / -1;
+}
+
+.folder > [data-testid='bench-folder'] {
+  border-bottom: 0;
+  border-radius: inherit;
+  background: none;
+}
+
+.folder > p[data-testid='bench-folder'] {
+  margin: 0;
+  padding: 12px 14px;
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title > svg {
+  flex: 0 0 auto;
+  color: var(--bn-ink-3);
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--bn-well);
+  color: var(--bn-ink-2);
+  font-family: var(--bn-mono);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  box-sizing: border-box;
+}
+
+section.fileScroll {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 12px 14px 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* A group's head: its name, its count, and (the recovered ones) what they are. */
+.group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--bn-ink-2);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.groupHead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 14px;
+}
+
+.groupNote {
+  margin: 0 0 4px;
+  max-width: 90ch;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+li.file {
+  gap: 4px 14px;
+  padding: 9px 0;
+}
+
+span.fileMeta {
+  line-height: 1.6;
+}
+
+/* The kind: a small tag that is the line's first words (small capitals, so the words themselves are not changed). */
+.kind {
+  display: inline-block;
+  margin-right: 1px;
+  padding: 0 6px;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: 4px;
+  background: var(--bn-well);
+  color: var(--bn-ink-2);
+  font-family: var(--bn-mono);
+  font-size: 0.8125rem;
+  font-variant: all-small-caps;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  line-height: 17px;
+  vertical-align: 1px;
+}
+
+.kind[data-kind='data'] {
+  border-color: color-mix(in srgb, var(--bn-focus) 45%, transparent);
+  background: var(--bn-focus-soft);
+  color: var(--bn-focus);
+}
+
+.kind[data-kind='combined'] {
+  border-color: var(--bn-go-line);
+  background: var(--bn-go-soft);
+  color: var(--bn-go);
+}
+
+.kind[data-kind='stick'] {
+  border-style: dashed;
+}
+
+/* G3: the opt-in debug log's file. */
+.kind[data-kind='debug'] {
+  border-style: dotted;
+  color: var(--bn-ink-2);
+}
+
+span.fileActions {
+  gap: 4px 8px;
+}
+
+.ask {
+  color: var(--bn-ink-2);
+  font-size: 0.8125rem;
+}
+
+.side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  margin: -2px;
+  padding: 2px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.side > * {
+  flex: 0 0 auto;
+}
+
+.none {
+  padding: 28px 12px;
+  color: var(--bn-ink-3);
+  text-align: center;
+}
+
+/* The site's tools that read the logs, as two tiles. */
+.links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-well);
+  color: var(--bn-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.link > svg {
+  flex: 0 0 auto;
+  color: var(--bn-ink-3);
+}
+
+.link:hover {
+  border-color: var(--bn-line-strong);
+  background: var(--bn-well-2);
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--bn-focus);
+  outline-offset: 2px;
+}
+
+/* A meter whose own files can be read: its state's mark, its name, the way to its files. */
+.meters {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 8px 6px 12px;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-well);
+  box-sizing: border-box;
+}
+
+.mark {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--bn-ink-3);
+}
+
+:is(.meter, .clockRow)[data-status='connected'] .mark {
+  background: var(--bn-go-solid);
+}
+
+:is(.meter, .clockRow):is([data-status='starting'], [data-status='stopping'], [data-status='paused'], [data-status='lost'], [data-status='notAnswering']) .mark {
+  border-radius: 1px;
+  background: var(--bn-warn-solid);
+}
+
+:is(.meter, .clockRow)[data-status='frozen'] .mark {
+  border-radius: 1px;
+  background: var(--bn-bad);
+}
+
+.meterName {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.meterName > b {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meterName > span {
+  color: var(--bn-ink-3);
+  font-family: var(--bn-mono);
+  font-size: 0.6875rem;
+}
+
+.meter > button {
+  flex: 0 0 auto;
+}
+
+/* ---- Clocks (C4, Opus's arrangement): a row per instrument, its offset in large figures and on a scale round this
+   computer's time; the wait under the view's bar; what the offsets mean in a panel under the rows ----------------- */
+.clocks {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.clocks > [data-testid='bench-busy'],
+.clocks > [role='alert'] {
+  flex: 0 0 auto;
+  margin: 0 16px 10px;
+}
+
+.clockPage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.clockList {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-card);
+  background: var(--bn-surface);
+  box-shadow: var(--bn-shadow-1);
+  list-style: none;
+}
+
+.clockRow {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(240px, 1.5fr) minmax(220px, 1.4fr) auto;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 14px 18px;
+}
+
+.clockRow + .clockRow {
+  border-top: var(--bn-bw) solid var(--bn-line);
+}
+
+.clockRow[aria-busy='true'] .scaleMark {
+  opacity: 0.45;
+}
+
+.clockRow > p {
+  grid-column: 1 / -1;
+}
+
+.clockWho {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.clockName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.clockName > b {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.clockName > span {
+  color: var(--bn-ink-3);
+  font-family: var(--bn-mono);
+  font-size: 0.75rem;
+}
+
+/* The state, as the rail's roster says it: a green dot connected (ringed while it logs), amber, red. */
+.clockState {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: 999px;
+  background: var(--bn-well);
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.clockRow[data-logging] .mark {
+  box-shadow: 0 0 0 2px var(--bn-go-soft), 0 0 0 3px var(--bn-go-line);
+}
+
+.clockOffset {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.clockBig {
+  font-family: var(--bn-mono);
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.clockOffset > span {
+  flex: none;
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+}
+
+/* The scale: a track, a tick where this computer's clock is, a bar from it to the instrument's mark. */
+.scale {
+  position: relative;
+  height: 40px;
+  min-width: 0;
+}
+
+.scaleTrack {
+  position: absolute;
+  top: 11px;
+  right: 0;
+  left: 0;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bn-well-2);
+  box-shadow: inset 0 0 0 var(--bn-bw) var(--bn-line);
+}
+
+.scaleBar {
+  position: absolute;
+  top: 11px;
+  height: 6px;
+  background: var(--bn-ink);
+  opacity: 0.22;
+}
+
+/* In high contrast the bar is solid ink: at 22 % it was lost in the track's white edge. */
+:global(html[data-ds-theme='hc']) .scaleBar {
+  opacity: 1;
+}
+
+.scaleZero {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 2px;
+  height: 18px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--bn-ink-2);
+}
+
+.scaleMark {
+  position: absolute;
+  top: 6px;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border: 3px solid var(--bn-surface);
+  border-radius: 50%;
+  background: var(--bn-ink);
+  box-shadow: 0 0 0 var(--bn-bw) var(--bn-ink), var(--bn-shadow-1);
+  box-sizing: border-box;
+  transition: left 300ms var(--bn-ease), opacity 150ms var(--bn-ease);
+}
+
+.scaleEnd {
+  position: absolute;
+  top: 26px;
+  color: var(--bn-ink-3);
+  font-family: var(--bn-mono);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.scaleEnd[data-end='lo'] {
+  left: 0;
+}
+
+.scaleEnd[data-end='mid'] {
+  left: 50%;
+  color: var(--bn-ink-2);
+  font-family: var(--bn-font);
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+
+.scaleEnd[data-end='hi'] {
+  right: 0;
+}
+
+.clockAbout {
+  max-width: 96ch;
+  margin: 0;
+  color: var(--bn-ink-2);
+  line-height: 1.55;
+}
+
+/* ---- Settings: the tool's part of "About" ------------------------------------------------------------------------- */
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 96ch;
+  color: var(--bn-ink-2);
+  line-height: 1.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scaleMark {
+    transition: none;
+  }
+}
+
+@media (max-width: 1099px) {
+  .clockRow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  }
+
+  .scale {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .files {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: max-content;
+    overflow: auto;
+  }
+
+  section.fileScroll,
+  .side {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 759px) {
+  .files {
+    padding: 0 12px 16px;
+    overflow: visible;
+  }
+
+  .links {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .link,
+  .meter > button {
+    min-height: 44px;
+  }
+
+  .clockRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 12px 14px;
+  }
+
+  .clockOffset,
+  .scale {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+
+  .clockState {
+    height: 24px;
+  }
+
+  .clockWho {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+
+  .clockRow > button {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+  }
+
+  /* The view's bar wraps (other views' bars scroll sideways): its two buttons share a line under the title. */
+  .clockBar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .clockBar > .clockActions {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  .clockBar > .clockActions > button {
+    flex: 1 1 auto;
+  }
+}

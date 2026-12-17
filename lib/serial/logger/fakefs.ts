@@ -22,7 +22,11 @@ export class MemFile implements FileLike {
   /** Sync writes that may still succeed before QuotaExceededError (Infinity: no limit). */
   writesLeft = Infinity;
 
-  constructor(readonly name: string) {}
+  constructor(
+    readonly name: string,
+    /** Its folder, whose `onFlush` (or a parent's) is called at each sync flush. */
+    readonly dir: MemDir | null = null,
+  ) {}
 
   bytes(): Uint8Array<ArrayBuffer> {
     return this.data.slice(0, this.size);
@@ -94,6 +98,7 @@ export class MemFile implements FileLike {
       flush: () => {
         check();
         this.flushes++;
+        for (let d = this.dir; d !== null; d = d.parent) if (d.onFlush !== null) d.onFlush(this);
       },
       close: () => {
         if (open) this.locked = false;
@@ -106,15 +111,20 @@ export class MemFile implements FileLike {
 export class MemDir implements DirLike {
   readonly kind = 'directory' as const;
   readonly items = new Map<string, MemFile | MemDir>();
+  /** Called at every sync flush of a file in it or below it (a test makes a flush slow by moving its clock). */
+  onFlush: ((file: MemFile) => void) | null = null;
 
-  constructor(readonly name: string) {}
+  constructor(
+    readonly name: string,
+    readonly parent: MemDir | null = null,
+  ) {}
 
   async getFileHandle(name: string, o: { create?: boolean } = {}): Promise<MemFile> {
     const it = this.items.get(name);
     if (it instanceof MemDir) throw err('TypeMismatchError', `${name} is a folder`);
     if (it) return it;
     if (!o.create) throw err('NotFoundError', `${name} not found`);
-    const f = new MemFile(name);
+    const f = new MemFile(name, this);
     this.items.set(name, f);
     return f;
   }
@@ -124,7 +134,7 @@ export class MemDir implements DirLike {
     if (it instanceof MemFile) throw err('TypeMismatchError', `${name} is a file`);
     if (it) return it;
     if (!o.create) throw err('NotFoundError', `${name} not found`);
-    const d = new MemDir(name);
+    const d = new MemDir(name, this);
     this.items.set(name, d);
     return d;
   }

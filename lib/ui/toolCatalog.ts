@@ -210,6 +210,23 @@ export const SITE_TOOLS: readonly SiteTool[] = [
       'tera term', 'coolterm', 'log', 'logger', 'csv', 'regex', 'macro', 'seriell', 'logging',
     ],
   },
+  {
+    id: 'bench',
+    href: '/instruments/main',
+    group: 'electronics',
+    titleKey: 'home.tool.bench.title',
+    categoryKey: 'home.tool.bench.category',
+    descKey: 'home.tool.bench.desc',
+    icon: 'bench',
+    accentLight: '#0f766e',
+    accentDark: '#2dd4bf',
+    tagsKey: 'home.tool.bench.tags',
+    aliases: ['bench', 'instruments', 'scpi', 'hmc8012', 'hmc8042', 'multimeter', 'dmm'],
+    searchKeywords: [
+      'instrument', 'control', 'bench', 'lab', 'scpi', 'multimeter', 'dmm', 'power supply', 'hmc8012', 'hmc8042',
+      'rohde', 'hameg', 'web serial', 'usb', 'log', 'logger', 'csv', 'instrumentstyring', 'multimeter', 'logging',
+    ],
+  },
 
   // Math & Logic (4)
   {

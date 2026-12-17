@@ -36,7 +36,9 @@ const emptyResponse = (J: number): AlignedResponse => ({
  * by the line's own uncertainty where it is extrapolated) and the remaining fraction of the step. The rule's trim
  * is the first j from which three offsets in a row have at most max(1 %, twice the share of the settled offsets, the
  * Poisson expectation + 3 of its σ + 1 visit) of the visits beyond 3σ and a median z, signed toward the other level,
- * within ±max(0.25, 3 standard errors of that median).
+ * within ±max(0.25, 3 standard errors of that median). With a median dwell under 16 readings the level has no slope,
+ * a visit's σ is at least the visits' median σ, the rule looks at the offsets there are (j … min(j + 2, J)) and counts
+ * the share beyond 3σ toward the other level less the share away from it.
  */
 /** Readings of work between two yields of `settlingJob` (as the steps job's slices). */
 const SETTLING_SLICE = 65_536;
@@ -60,6 +62,8 @@ export function* settlingJob(x: Float64Array, spans: readonly SettlingSpan[], op
   const lens = new Float64Array(spans.length);
   for (let k = 0; k < spans.length; k++) lens[k] = spans[k].end - spans[k].start;
   const medDwell = spans.length ? median(lens, spans.length) : 0;
+  // Visits of under 16 readings: too few for a line and a σ of their own (see the rule below).
+  const short = medDwell < 16;
   const J = Math.max(0, Math.min(opts.maxOffsets ?? 200, Math.floor(medDwell / 2)));
   const empty: SettlingProfile = {
     J, lead: emptyResponse(J), trail: emptyResponse(J), leadRule: 0, trailRule: 0, tauReadings: null, amplitude: null, settleReadings: null, settleS: null, tolLsb, leadTrim: 0, trailTrim: 0,
@@ -103,7 +107,7 @@ export function* settlingJob(x: Float64Array, spans: readonly SettlingSpan[], op
       sxx += d * d;
     }
     const level = sx / m;
-    const slope = sxx > 0 ? sxy / sxx : 0;
+    const slope = sxx > 0 && !short ? sxy / sxx : 0;
     for (let i = a; i < b; i++) res[i - a] = Math.abs(x[i] - level - slope * (i - c));
     let s = 1.4826 * median(res, m);
     if (!(s > 0)) {
@@ -126,13 +130,20 @@ export function* settlingJob(x: Float64Array, spans: readonly SettlingSpan[], op
     B[u] = slope;
     C[u] = c;
     S[u] = Math.max(s, floor, 1e-300);
-    D[u] = sxx;
+    D[u] = short ? 0 : sxx;
     Mn[u] = m;
+  }
+  if (short) {
+    const pooled = median(Float64Array.from(S), V);
+    for (let u = 0; u < V; u++) if (S[u] < pooled) S[u] = pooled;
   }
   const colR = new Float64Array(V);
   const colZ = new Float64Array(V);
+  const excess = new Map<AlignedResponse, Float64Array>();
   function* side(lead: boolean): Generator<number, AlignedResponse, void> {
     const r = emptyResponse(J);
+    const ex = new Float64Array(J + 1);
+    excess.set(r, ex);
     let vis = 0;
     for (let u = 0; u < V; u++) {
       const sp = spans[used[u]];
@@ -148,6 +159,7 @@ export function* settlingJob(x: Float64Array, spans: readonly SettlingSpan[], op
       }
       let m = 0;
       let out = 0;
+      let net = 0;
       for (let u = 0; u < V; u++) {
         const sp = spans[used[u]];
         // Remaining fraction of the step: (x − level)/(other level − level); other − level = −stepIn before, stepOut after.
@@ -158,12 +170,16 @@ export function* settlingJob(x: Float64Array, spans: readonly SettlingSpan[], op
         // z against the prediction interval of the extrapolated line.
         const d = i - C[u];
         const z = dev / (S[u] * Math.sqrt(1 + 1 / Mn[u] + (D[u] > 0 ? (d * d) / D[u] : 0)));
-        if (Math.abs(z) > 3) out++;
+        if (Math.abs(z) > 3) {
+          out++;
+          net += z > 0 === toward > 0 ? 1 : -1;
+        }
         colR[m] = dev / toward;
         colZ[m] = toward > 0 ? z : -z;
         m++;
       }
       r.outside[j] = out / m;
+      ex[j] = net / m;
       r.zMedian[j] = median(colZ, m);
       r.median[j] = median(colR, m);
       r.p10[j] = quantile(colR, m, 0.1);
@@ -184,6 +200,17 @@ export function* settlingJob(x: Float64Array, spans: readonly SettlingSpan[], op
     // The median of V standard normal z has a standard error of 1.2533/√V.
     const zTol = Math.max(0.25, (3 * 1.2533) / Math.sqrt(r.visits));
     const good = (j: number) => r.outside[j] <= allowed && Math.abs(r.zMedian[j]) <= zTol;
+    if (short) {
+      // A short visit's first and last readings are outside the few its level is taken from, so their share beyond
+      // 3σ cannot be held against the inner offsets'; what tells a reading still on its way is that it lies toward
+      // the other level: the share beyond 3σ toward it less the share beyond 3σ away from it.
+      const ex = excess.get(r)!;
+      // Leaving an offset out costs every visit a sixteenth of its readings or more, so it takes over 5 % of them.
+      const bar = Math.max(0.05, (0.0027 * r.visits + 3 * Math.sqrt(0.0027 * r.visits) + 1) / r.visits);
+      const good = (j: number) => ex[j] <= bar && Math.abs(r.zMedian[j]) <= zTol;
+      for (let j = 0; j <= J; j++) if (good(j) && (j + 1 > J || good(j + 1)) && (j + 2 > J || good(j + 2))) return j;
+      return J;
+    }
     for (let j = 0; j + 2 <= J; j++) if (good(j) && good(j + 1) && good(j + 2)) return j;
     return J;
   };

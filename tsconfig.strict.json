@@ -62,6 +62,8 @@
     "components/SimSetup/**/*",
     "lib/stimulus/**/*",
     "lib/serial/**/*",
+    "lib/bench/**/*",
+    "lib/debuglog/**/*",
     "components/Stimulus/**/*",
     "pages/stimulus/**/*",
     "lib/dsp/**/*",

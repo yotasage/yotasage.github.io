@@ -5,7 +5,7 @@
 // with the page's client (client.js) on this thread, whose event-loop delay is measured with
 // perf_hooks.monitorEventLoopDelay while the worker reads and analyses: B-TASK (≤ 50 ms), B-1M (≤ 2 s from the files),
 // B-10M (≤ 20 s) and cancel at 10M (≤ 200 ms). Called by check.mjs with the compiled modules.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
@@ -24,7 +24,7 @@ function stageTable(label, stats) {
 }
 const reruns = (stats) => STAGES.filter((s) => stats.stages[s].runs).map((s) => `${s} ${stats.stages[s].runs}`).join(', ') || 'none';
 
-export async function checkCore({ build, ok, ownerDir }) {
+export async function checkCore({ build, ok, owner: ownerSet }) {
   const require = createRequire(import.meta.url);
   const { InlCore } = require(join(build, 'lib', 'inl', 'worker', 'core.js'));
   const { InlClient } = require(join(build, 'lib', 'inl', 'worker', 'client.js'));
@@ -33,9 +33,10 @@ export async function checkCore({ build, ok, ownerDir }) {
   const longest = [];
 
   // ── The owner's logs ──
-  console.log('\ncore (L5) on the owner\'s A0/B0, in this thread');
-  const owner = ['A0.CSV', 'B0.CSV'].map((name) => ({ name, path: join(ownerDir, name) }));
-  if (!owner.every((f) => existsSync(f.path))) console.log('  not found on this machine: skipped');
+  // The files of --a and --b (owner-files.mjs; default A0.CSV and B0.CSV), by exact path.
+  const owner = ownerSet.all;
+  console.log(`\ncore (L5) on the owner's ${owner.map((f) => f.name).join(' + ')}, in this thread`);
+  if (ownerSet.missing.length) console.log('  not found on this machine: skipped');
   else {
     const core = new InlCore();
     const files = owner.map((f) => ({ name: f.name, data: new Uint8Array(readFileSync(f.path)), lastModified: statSync(f.path).mtimeMs }));

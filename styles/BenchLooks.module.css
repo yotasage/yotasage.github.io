@@ -1,0 +1,488 @@
+/* Instrument control: the Screen look of a card (step U3), and the controls that choose a look.
+   The screen is a picture of a display: its colours are fixed and the same in every site theme (dark surface,
+   amber readings, white and grey labels). On a card it has one shape for a meter and a supply (5 : 3), and every
+   size in it follows the card's own width (the card's body is the size container: cqw), so a row of cards is a row
+   of like displays at any width. */
+
+.screen {
+  --scr-bg: #0d1117;
+  --scr-line: #2b3440;
+  --scr-read: #ffd43b;
+  --scr-label: #dde3ea;
+  --scr-dim: #909aa7;
+  --scr-stale: #7f8894;
+  --scr-good: #4ade80;
+  --scr-warn: #fbbf24;
+  --scr-bad: #ff9a8f;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 5 / 3;
+  min-width: 0;
+  border: 1px solid var(--scr-line);
+  border-radius: 6px;
+  background: var(--scr-bg);
+  color: var(--scr-label);
+  font-size: clamp(10.5px, 3.75cqw, 22px);
+  line-height: 1.3;
+  box-sizing: border-box;
+  contain: content;
+  forced-color-adjust: none;
+}
+
+.screen p {
+  margin: 0;
+}
+
+/* The status line: annunciators side by side as the display has them; one that is off is dim (and not read out). */
+.ann {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  gap: 0 3.4cqw;
+  margin: 0;
+  padding: 1.3cqw 3cqw;
+  border-bottom: 1px solid var(--scr-line);
+  list-style: none;
+  font-size: 0.94em;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--scr-dim);
+}
+
+.ann li {
+  white-space: nowrap;
+  color: #5d6773;
+}
+
+.ann li[data-lit] {
+  color: var(--scr-label);
+}
+
+.ann li[data-unread] {
+  color: var(--scr-label);
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: help;
+}
+
+.ann li[data-lit][data-tone='read'] {
+  color: var(--scr-read);
+}
+
+.ann li[data-lit][data-tone='good'] {
+  color: var(--scr-good);
+}
+
+.ann li[data-lit][data-tone='warn'] {
+  color: var(--scr-warn);
+}
+
+.ann li[data-lit][data-tone='bad'] {
+  color: var(--scr-bad);
+}
+
+.ann .annEnd {
+  margin-left: auto;
+}
+
+.main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+  min-height: 0;
+  padding: 2cqw 3cqw 2.2cqw;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  min-height: 1.3em;
+  color: var(--scr-dim);
+}
+
+.line[data-end] {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  padding: 1cqw 3cqw 1.4cqw;
+}
+
+.line b,
+.func {
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--scr-label);
+}
+
+.reading {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.25em;
+  min-width: 0;
+  margin-inline: -1.5cqw;
+  /* As large as the display's width holds the line (`--rc`, its width in em: ScreenFront.tsx), 16 % at most; the
+     line may reach into the display's side margins, so four cards at 1366 px keep 42 px digits. */
+  font-size: min(16.2cqw, calc(96cqw / var(--rc, 6.65)));
+}
+
+.value {
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.12;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--scr-read);
+}
+
+.unit {
+  font-family: var(--ds-font-mono);
+  font-size: 0.62em;
+  font-weight: 600;
+  color: var(--scr-read);
+}
+
+/* A supply: a row per channel, volts left and amperes right of a thin line, set values and power under them. */
+.ch {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-height: 0;
+  padding: 1cqw 3cqw 1.2cqw;
+  border-bottom: 1px solid var(--scr-line);
+}
+
+.chHead {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-height: 1.45em;
+  font-size: 0.94em;
+  font-weight: 650;
+  color: var(--scr-label);
+}
+
+.badge {
+  padding: 0 0.45em;
+  border: 1px solid var(--scr-good);
+  border-radius: 3px;
+  font-size: 0.9em;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--scr-good);
+}
+
+.badge[data-mode='CC'] {
+  border-color: var(--scr-warn);
+  color: var(--scr-warn);
+}
+
+.badge[data-trip] {
+  border-color: #b42318;
+  background: #b42318;
+  color: #fff;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  font-size: 8cqw;
+}
+
+.pair .value {
+  min-height: 1.12em;
+  padding-right: 0.5em;
+}
+
+.pair .value + .value {
+  border-left: 1px solid var(--scr-line);
+}
+
+/* A channel that is off says so in words, quietly: never a number. */
+.ch:not([data-on]) .value {
+  color: var(--scr-dim);
+  font-weight: 500;
+}
+
+.ch:not([data-on]) .value + .value {
+  border-left-color: transparent;
+}
+
+.power {
+  min-width: 4.5em;
+  text-align: right;
+}
+
+/* A supply's total power on its last line, as its own status line has it; nothing while no output is live. */
+.total {
+  margin-right: auto;
+  white-space: nowrap;
+}
+
+.total:has(> b:empty) {
+  visibility: hidden;
+}
+
+/* HOLD at a meter's panel: the reading stays, marked by a tag that takes no room, and Hold lit in the status line. */
+.reading {
+  position: relative;
+}
+
+.heldTag {
+  position: absolute;
+  top: 0.1em;
+  left: 0;
+  padding: 0 0.4em;
+  border-radius: 3px;
+  background: var(--scr-warn);
+  color: #1a1205;
+  font-size: max(10.5px, 0.26em);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.screen[data-held] .ann li[data-ann='hold'] {
+  padding: 0 0.45em;
+  border-radius: 0.25em;
+  background: var(--scr-warn);
+  color: #1a1205;
+}
+
+/* The age: quiet while the reading is fresh, a plate of its own once it is old or the instrument is not read. */
+.screen .age {
+  font-family: var(--ds-font-mono);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--scr-dim);
+}
+
+[data-stale] .screen .age {
+  padding: 0 0.5em;
+  border-radius: 3px;
+  background: var(--scr-warn);
+  color: #1a1205;
+  font-weight: 700;
+}
+
+[data-stale] .screen .value,
+[data-stale] .screen .unit,
+[data-stale] .screen .power,
+.screen:not([data-link='read']) .value,
+.screen:not([data-link='read']) .unit,
+.screen:not([data-link='read']) .power {
+  color: var(--scr-stale);
+  font-weight: 500;
+}
+
+.screen:not([data-link='read']) {
+  border-style: dashed;
+  border-color: var(--scr-warn);
+}
+
+.screen[data-link='none'] {
+  border-color: var(--scr-bad);
+}
+
+/* The screen in the display of a bench-view front (step U4, styles/BenchDeck.module.css): no frame of its own,
+   and every size in `--u`, a hundredth of the front's width, so it scales with the drawing it is part of. */
+[data-deck] .screen {
+  flex: 1 1 auto;
+  aspect-ratio: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: max(11px, calc(var(--u) * 1.5));
+  line-height: 1.25;
+}
+
+[data-deck] .ann {
+  gap: 0 0.6em;
+  padding: 0.45em 0.7em;
+  font-size: max(10.5px, 0.86em);
+  letter-spacing: 0;
+}
+
+/* Paused, the display says "Paused" (the link, never the instrument's remote state, D61), and that is all it says. */
+[data-deck][data-local] .ann li[data-ann='link'] {
+  padding: 0 0.45em;
+  border-radius: 0.25em;
+  background: var(--scr-warn);
+  color: #1a1205;
+}
+
+/* The reading is the display: as large as its width holds (a sign, seven digits and a two-letter unit). */
+[data-deck] .main {
+  flex: 1 1 auto;
+  justify-content: space-evenly;
+  gap: 0;
+  padding: 0.2em 0.7em 0.3em;
+}
+
+[data-deck] .main .line {
+  font-size: 1.12em;
+}
+
+[data-deck] .reading {
+  margin-inline: 0;
+  font-size: calc(var(--u) * 4.25);
+}
+
+
+[data-deck] .ch {
+  flex: 1 1 auto;
+  justify-content: center;
+  gap: 0;
+  padding: 0.3em 0.7em 0.35em;
+}
+
+[data-deck] .chHead {
+  gap: 0.6em;
+  min-height: 0;
+  font-size: max(10.5px, 0.94em);
+}
+
+[data-deck] .badge {
+  padding: 0 0.4em;
+  font-size: max(10.5px, 0.88em);
+  line-height: 1.3;
+}
+
+[data-deck] .pair {
+  font-size: calc(var(--u) * 2.9);
+}
+
+[data-deck] .pair .value {
+  padding-right: 0;
+  text-align: center;
+}
+
+/* A front that is lost or disconnected says why across its display (a plate): the age's own plate would say it
+   twice. */
+[data-deck][data-off]:not([data-local]) .screen .age {
+  visibility: hidden;
+}
+
+[data-deck] .line[data-end] {
+  padding: 0.2em 0.7em 0.3em;
+}
+
+/* A flowing front (under 680 px of its own width): the display is as wide as the front less its soft keys. */
+@container (max-width: 679px) {
+  [data-deck] .reading {
+    font-size: calc(11.3cqw - 11px);
+  }
+
+  [data-deck] .pair {
+    font-size: calc(8.3cqw - 9px);
+  }
+}
+
+/* A phone: the reading stands high in the display, so it is early on the page. */
+@container (max-width: 539px) {
+  [data-deck] .main {
+    justify-content: flex-start;
+    gap: 0.3em;
+    padding-top: 0.35em;
+  }
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The switches of the Instruments view's bar (the cards' look; Cards or Bench): two buttons as one control, the
+   pressed one raised paper. */
+.switchWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bn-well-2);
+}
+
+.switchLabel {
+  padding: 0 6px 0 8px;
+  color: var(--bn-ink-3);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--bn-r-ctrl);
+  background: none;
+  color: var(--bn-ink-2);
+  font: inherit;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms var(--bn-ease), color 120ms var(--bn-ease);
+}
+
+.switch button:hover {
+  color: var(--bn-ink);
+}
+
+.switch button[aria-pressed='true'] {
+  background: var(--bn-surface);
+  color: var(--bn-ink);
+  box-shadow: var(--bn-shadow-1), 0 0 0 var(--bn-bw) var(--bn-line);
+}
+
+.switchReset {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--bn-r-ctrl);
+  background: none;
+  color: var(--bn-ink-2);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 550;
+  text-decoration: underline;
+  text-decoration-color: var(--bn-line-strong);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.switchReset:hover {
+  color: var(--bn-ink);
+}
+
+@media (max-width: 759px) {
+  .switch button,
+  .switchReset {
+    min-height: 44px;
+  }
+}

@@ -18,7 +18,9 @@
 // W2: area traceinsp (= plotlooks with ui-rowopen.mjs) a row's press in Logs opens the Inspector (D58).
 // W5a: area remove (ui-remove.mjs) the left panel's tabs Data · Traces and the remove of a log or a file (D59, D60).
 // W1: area toolbar (ui-toolbar.mjs) the view tools and the chart's export in one place on every tab (D57), with its shots.
-// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|toolbar|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|exporttab|exportfiles|a11y|inventory|plotview|annotate|traceinsp|remove|shots] [-- --dir <folder of the owner's logs>] [-- --og] [-- --shots]
+// Usage: npm run ui [-- <base URL>] [-- --area shell|bjs|parts|headline|contrast|headhome|studio|toolbar|overview|settings|tables|results|compare|noise|exports|report|memory|arch|drift|codesel|adc|theory|exporttab|exportfiles|a11y|inventory|plotview|annotate|traceinsp|remove|shots] [-- --dir <folder of the owner's logs>] [-- --files] [-- --og] [-- --shots]
+//   --dir: the areas read A0.CSV and B0.CSV there by exact path, never another file (owner-files.mjs, BL511); --files
+//   prints those two files and stops.
 //   --og writes public/og/inl-dnl.png (1200×630) from the example; --shots writes out/ui-*.png at about 1000 px wide.
 //   --area shots (V6b, never in the default run) writes the contact sheets out/v6b-sheet-<n>.png (1–10; P7: 11–19, the Theory tab, trace inspector and Export tab (E6; the figure dialog until then); W6: 20–32,
 //   phase 8's left and right panels and toolbar, ui-shots-w6.mjs; `--w6` makes only those; E7: 33–48, the Export tab,
@@ -63,6 +65,7 @@ import { areaRowOpen } from './ui-rowopen.mjs';
 import { areaToolbar } from './ui-toolbar.mjs';
 import { areaRemove } from './ui-remove.mjs';
 import { checkBjs } from './check-bjs.mjs';
+import { ownerFiles, printOwnerFiles } from './owner-files.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(here, '..', '..', '..');
@@ -81,7 +84,15 @@ const given = args.find((a) => /^https?:\/\//.test(a)) ?? null;
 const onlyArea = opt('--area') ?? opt('--only');
 const areas = onlyArea ? new Set(onlyArea.split(',').map((x) => x.trim()).filter(Boolean)) : null;
 const want = (name) => !areas || areas.has(name);
-const ownerDir = opt('--dir') ?? 'E:\\OneDrive - NTNU\\MEAS';
+// BL511: the areas read the owner's A0.CSV and B0.CSV of --dir by exact path (they check those files' own figures),
+// never another file of the folder; --a and --b are for npm run check and bench.
+const owner = ownerFiles(args);
+if (!owner.defaults) {
+  console.log('npm run ui reads only A0.CSV and B0.CSV of --dir: --a and --b are for npm run check and npm run bench.');
+  process.exit(1);
+}
+printOwnerFiles(owner, args);
+const ownerDir = owner.dir;
 const require = createRequire(import.meta.url);
 const pwPath = join(ROOT, 'scripts', 'harness', 'plotter', 'node_modules', 'playwright-core');
 if (!existsSync(pwPath)) {

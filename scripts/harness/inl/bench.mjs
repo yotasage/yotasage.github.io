@@ -1,28 +1,37 @@
 // Step L15: the benchmark. The tool's engine (lib/inl/worker/core, as the page's worker runs it) and three quick
 // scripts an engineer would write instead (bench/inl_numpy.py, bench/inl_matlab.m, bench/inl_excel.ps1) on the
-// owner's A0/B0 (read by exact path, never by listing the folder): wall-clock time, max |DNL| and |INL| with their
+// owner's A0/B0 (owner-files.mjs: --a and --b in --dir, one file each, read by exact path, never by listing the folder;
+// other files of the folder are not read): wall-clock time, max |DNL| and |INL| with their
 // codes, and each script's largest per-code difference from the tool's terminal INL and DNL, for A, B and A − B.
 // A missing tool is skipped with a note. External runs have a time limit (MATLAB 300 s, Excel 300 s, Python 120 s),
 // and any EXCEL.EXE or MATLAB.exe process that was not running before a run is stopped after it (never one the owner had
 // open). `--ui [base URL]` also runs `node ui.mjs --area shell` (next build and next start unless a URL is given) and
 // reads the page's own timing of "drop A0 + B0 → summary" (B-OWNER) and of accepting the pair.
-// Usage: npm run bench [-- --dir <folder of the owner's logs>] [-- --ui [URL]] [-- --skip numpy,matlab,excel]
+// Usage: npm run bench [-- --dir <folder of the owner's logs>] [-- --a A0.CSV] [-- --b B0.CSV] [-- --ui [URL]]
+//        [-- --skip numpy,matlab,excel]
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ownerFiles, printOwnerFiles } from './owner-files.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
 const build = join(here, '.build-bench');
 const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] ?? '' : null);
-const ownerDir = opt('--dir') || 'E:\\OneDrive - NTNU\\MEAS';
 const skip = (opt('--skip') ?? '').split(',');
-const files = ['A0.CSV', 'B0.CSV'].map((n) => join(ownerDir, n));
-if (!files.every((f) => existsSync(f))) {
-  console.log(`The owner's ${files.join(' and ')} not found: nothing to benchmark.`);
+const owner = ownerFiles(args);
+printOwnerFiles(owner, args);
+if (owner.a.length !== 1 || owner.b.length !== 1) {
+  console.log('The benchmark\'s scripts take one file a log: give --a and --b one name each.');
+  process.exit(1);
+}
+const ownerDir = owner.dir;
+const files = owner.all.map((f) => f.path);
+if (owner.missing.length) {
+  console.log('Nothing to benchmark.');
   process.exit(0);
 }
 const LABELS = ['A', 'B', 'A-B'];
@@ -137,7 +146,7 @@ const cells = [head, ...rows.map(([who, t, l, x, ref]) => [who, t, l,
   x ? `${f4(x.maxDnl[0])} (${x.maxDnl[1]})` : 'not done', x ? `${f4(x.maxInl[0])} (${x.maxInl[1]})` : 'not done',
   ref ? delta(x, ref, 'inl') : 'ref', ref ? delta(x, ref, 'dnl') : 'ref'])];
 const w = head.map((_, k) => Math.max(...cells.map((r) => r[k].length)));
-console.log('\nL15 benchmark on the owner\'s A0.CSV and B0.CSV (terminal line; Δ = |script − tool| per code, LSB)');
+console.log(`\nL15 benchmark on the owner's ${owner.all.map((f) => f.name).join(' and ')} (terminal line; Δ = |script − tool| per code, LSB)`);
 for (const r of cells) console.log(`| ${r.map((v, k) => v.padEnd(w[k])).join(' | ')} |`);
 const pooledD = rows.filter((r) => r[2] === 'A-B' && r[4]).map((r) => `${r[0]} ${delta(r[3], tool.pooled, 'inl')} / ${delta(r[3], tool.pooled, 'dnl')}`);
 if (pooledD.length) console.log(`\nA − B against the tool's pooled differential (no time matching), max Δ INL / DNL: ${pooledD.join('; ')}`);
@@ -145,6 +154,7 @@ for (const n of notes) console.log(`note: ${n}`);
 
 if (args.includes('--ui')) {
   const url = args[args.indexOf('--ui') + 1];
+  if (!owner.defaults) console.log('\nnote: the page is timed on A0.CSV and B0.CSV of --dir (npm run ui reads no other files)');
   const uiArgs = ['ui.mjs', '--area', 'shell', '--dir', ownerDir, ...(url && /^https?:/.test(url) ? [url] : [])];
   const r = spawnSync(process.execPath, uiArgs, { cwd: here, encoding: 'utf8', timeout: 900_000, maxBuffer: 1 << 26 });
   const line = (re) => (r.stdout ?? '').split(/\r?\n/).find((l) => re.test(l)) ?? 'not found';

@@ -99,6 +99,10 @@ export const en = {
   'home.tool.serial.category': 'Electronics',
   'home.tool.serial.desc':
     'A Web Serial terminal and logger for Arduino, Pico and any USB serial port: regex loggers to CSV, live value tiles, filters, colour rules and macros, with simulated devices to try it without hardware.',
+  'home.tool.bench.title': 'Instrument control',
+  'home.tool.bench.category': 'Electronics',
+  'home.tool.bench.desc':
+    'Log bench multimeters and power supplies (HMC8012, HMC8042) over USB: live readings and log files in the instruments’ own format, read-only, with simulated instruments to try it without hardware.',
   'home.tool.pdf.title': 'PDF tools',
   'home.tool.pdf.category': 'Documents',
   'home.tool.pdf.desc':
@@ -181,6 +185,7 @@ export const en = {
   'home.tool.pcb.tags': 'Gerber · Excellon|KiCad · Altium|PADS · EAGLE|Realistic view|To KiCad',
   'home.tool.emsim.tags': '2D / 3D solver|Z0 · Zdiff · Zcm|JLCPCB · KiCad|Vias|Field plots',
   'home.tool.serial.tags': 'Web Serial|Regex loggers · CSV|Value tiles|Filters · Colour rules|Macros · Simulated devices',
+  'home.tool.bench.tags': 'HMC8012 · HMC8042|USB · Web Serial|Read-only logging|Simulated instruments',
   'home.tool.viewer3d.tags': 'STEP · IGES|STL · 3MF · OBJ|glTF · FBX · USDZ|Section cut|Measure',
   'home.tool.qrcode.tags': 'Model 1 & 2|Micro QR · rMQR|Custom mask|PNG · SVG · PDF',
   'home.tool.qrreader.tags': 'Camera · PDF · paste|Micro QR · rMQR|Wi-Fi · eSIM|2FA · Payments|Raw hex',
@@ -300,6 +305,10 @@ export const nb: Record<keyof typeof en, string> = {
   'home.tool.serial.category': 'Elektronikk',
   'home.tool.serial.desc':
     'En Web Serial-terminal og logger for Arduino, Pico og alle USB-serieporter: regex-loggere til CSV, verdifliser som oppdateres fortløpende, filtre, fargeregler og makroer, med simulerte enheter så du kan prøve uten maskinvare.',
+  'home.tool.bench.title': 'Instrumentstyring',
+  'home.tool.bench.category': 'Elektronikk',
+  'home.tool.bench.desc':
+    'Logg multimetre og strømforsyninger på labbenken (HMC8012, HMC8042) over USB: levende avlesninger og loggfiler i instrumentenes eget format, kun lesing, med simulerte instrumenter å prøve uten utstyr.',
   'home.tool.pdf.title': 'PDF-verktøy',
   'home.tool.pdf.category': 'Dokumenter',
   'home.tool.pdf.desc':
@@ -382,6 +391,7 @@ export const nb: Record<keyof typeof en, string> = {
   'home.tool.pcb.tags': 'Gerber · Excellon|KiCad · Altium|PADS · EAGLE|Realistisk visning|Til KiCad',
   'home.tool.emsim.tags': '2D / 3D-løser|Z0 · Zdiff · Zcm|JLCPCB · KiCad|Viaer|Feltplott',
   'home.tool.serial.tags': 'Web Serial|Regex-loggere · CSV|Verdifliser|Filtre · Fargeregler|Makroer · Simulerte enheter',
+  'home.tool.bench.tags': 'HMC8012 · HMC8042|USB · Web Serial|Logging, kun lesing|Simulerte instrumenter',
   'home.tool.viewer3d.tags': 'STEP · IGES|STL · 3MF · OBJ|glTF · FBX · USDZ|Snittvisning|Måling',
   'home.tool.qrcode.tags': 'Modell 1 og 2|Micro QR · rMQR|Egen maske|PNG · SVG · PDF',
   'home.tool.qrreader.tags': 'Kamera · PDF · lim inn|Micro QR · rMQR|Wi-Fi · eSIM|2FA · Betaling|Rå hex',

@@ -1,0 +1,954 @@
+/* Instrument control: the Instruments view. The stage holds the cards (or the bench view's fronts) and, at its right,
+   the inspector of one instrument. A card is one skeleton for every look and every instrument: head, display, one
+   status line, pins, actions; every size inside it follows its own width, so a row of cards has one height. */
+
+.stage {
+  --bn-insp-w: clamp(360px, 25vw, 440px);
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* The scroller is positioned, so what is placed out of flow inside it (a screen reader's words) scrolls and is
+   clipped with it; the inspector is fixed to the window for that reason, at the stage's measured edges.
+   Its scroll bar's room is always kept, on both sides (`--bn-gutter` is its measured width, taken off the padding):
+   a card and a front are size containers, and where a scroll bar may come or go with their content the browser
+   works their whole style out again at every reading (10 % of a core with four fronts, measured). */
+.cards {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  padding: 4px calc(16px - var(--bn-gutter, 0px)) 16px;
+  overflow: auto;
+  scrollbar-gutter: stable both-edges;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+}
+
+.stage[data-inspecting] > .cards {
+  margin-right: calc(var(--bn-insp-w) + 16px);
+  padding-right: calc(12px - var(--bn-gutter, 0px));
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+  max-width: calc(var(--cols, 4) * 732px - 12px);
+  margin: 0 auto;
+}
+
+/* Option Sizes' Compact cards (C7b, BenchTrend.module.css): more in a row (200 px), never wider than 260 px. */
+.grid[data-size='compact'] {
+  max-width: calc(var(--cols, 4) * 272px - 12px);
+}
+
+/* ---- a card --------------------------------------------------------------------------------------------------------- */
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-card);
+  background: var(--bn-surface);
+  box-shadow: var(--bn-shadow-1);
+  transition: border-color 200ms var(--bn-ease), box-shadow 200ms var(--bn-ease);
+}
+
+/* The state along the card's top edge: green logs, amber needs a look, red is stuck. */
+.card[data-tone='go'] {
+  border-color: var(--bn-go-line);
+  box-shadow: inset 0 2px 0 var(--bn-go-solid), var(--bn-shadow-1);
+}
+
+.card[data-tone='warn'] {
+  border-color: var(--bn-warn-line);
+  box-shadow: inset 0 2px 0 var(--bn-warn-solid), var(--bn-shadow-1);
+}
+
+.card[data-tone='bad'] {
+  border-color: var(--bn-bad-line);
+  box-shadow: inset 0 2px 0 var(--bn-bad), var(--bn-shadow-1);
+}
+
+.card[data-tone='away'] {
+  border-style: dashed;
+  border-color: var(--bn-line-strong);
+  background: none;
+  box-shadow: none;
+}
+
+/* The card whose inspector is open. */
+.card[data-face='back'] {
+  outline: 2px solid var(--bn-ink);
+  outline-offset: -1px;
+}
+
+.body {
+  container-type: inline-size;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  /* 8 px at the sides: at 1366 px four cards in a row keep 42 px digits (the owner's answer 2). */
+  padding: 10px 8px 12px;
+}
+
+/* Two lines: the name (your name for it, else the model), and under it the model, the serial number and SIM. */
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 36px;
+  min-width: 0;
+}
+
+.head > .mark {
+  margin-top: 5px;
+}
+
+/* The state's mark: a dot (reads fine), two bars (held up), a ring (not logging), a triangle (lost, stuck). */
+.mark {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  border: 2px solid var(--bn-ink-3);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.mark[data-state='on'] {
+  border-color: var(--bn-go-solid);
+  background: var(--bn-go-solid);
+}
+
+.mark[data-state='on']::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  background: var(--bn-go-solid);
+  opacity: 0.26;
+  animation: bnCardBreathe 2.4s ease-in-out infinite;
+}
+
+.mark[data-state='hold'] {
+  width: 9px;
+  border-width: 0 3px;
+  border-color: var(--bn-warn-solid);
+  border-radius: 0;
+}
+
+.mark[data-link='ok'][data-state='off'] {
+  border-color: var(--bn-go-solid);
+}
+
+.mark[data-link='attention'],
+.mark[data-link='bad'] {
+  width: 12px;
+  height: 11px;
+  border: 0;
+  border-radius: 0;
+  background: var(--bn-warn-solid);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.mark[data-link='bad'] {
+  background: var(--bn-bad);
+}
+
+.mark[data-link='attention']::after,
+.mark[data-link='bad']::after {
+  content: none;
+}
+
+@keyframes bnCardBreathe {
+  50% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+}
+
+.name {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 6px;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.model,
+.nick {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.serial {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--bn-ink-3);
+  font-family: var(--bn-mono);
+  font-size: 0.6875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name > [data-sim] {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: start;
+  height: 15px;
+  padding: 0 5px;
+  font-size: 0.5625rem;
+}
+
+.card[data-named] .model {
+  grid-column: 1;
+  grid-row: 2;
+  color: var(--bn-ink-2);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.card[data-named] .serial {
+  grid-column: 2;
+}
+
+.card[data-named] .name > [data-sim] {
+  grid-column: 3;
+}
+
+.serial b {
+  font-weight: 500;
+}
+
+.headEnd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-top: 1px;
+}
+
+.trouble {
+  display: none;
+}
+
+.card[data-trouble] .trouble {
+  display: inline-flex;
+}
+
+.display {
+  min-width: 0;
+}
+
+/* One line under the display: whether it logs, the link's words when they matter, and the file with its rows. */
+.statusRow {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-height: 18px;
+  min-width: 0;
+  font-size: 0.75rem;
+}
+
+.logWord {
+  flex: 0 0 auto;
+  color: var(--bn-ink-2);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.logWord[data-state='on'] {
+  color: var(--bn-go);
+}
+
+.logWord[data-state='hold'] {
+  color: var(--bn-warn);
+}
+
+.status {
+  min-width: 0;
+  color: var(--bn-ink-2);
+}
+
+.status [data-reason],
+.status span span {
+  color: var(--bn-ink-2);
+}
+
+/* While all is well the link's words are for a screen reader only: the mark and "Logging" say it. */
+.statusRow:not([data-attention]) .status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.statusRow[data-attention] {
+  flex-wrap: wrap;
+}
+
+.statusRow[data-attention] .status {
+  flex: 1 1 100%;
+  order: 3;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--bn-warn-soft);
+  color: var(--bn-ink);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.card[data-tone='bad'] .statusRow[data-attention] .status {
+  background: var(--bn-bad-soft);
+}
+
+.fileLine {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--bn-ink-3);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fileLine .fileName,
+.fileLine [data-live] {
+  font-family: var(--bn-mono);
+}
+
+.fileLine [data-live] {
+  color: var(--bn-ink-2);
+}
+
+.note {
+  overflow: hidden;
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+/* A question (Confirm.tsx) takes the row; what stood beside its button waits under it. */
+.actions:has(span[role='group']) {
+  flex-wrap: wrap;
+}
+
+.actions span[role='group'] {
+  flex: 1 1 100%;
+}
+
+.actionsEnd {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.actions [data-long] {
+  display: none;
+}
+
+.actions [data-short] {
+  display: inline;
+}
+
+@container (min-width: 520px) {
+  .actions [data-long] {
+    display: inline;
+  }
+
+  .actions [data-short] {
+    display: none;
+  }
+}
+
+/* A narrow card keeps every action, the secondary ones as their icons (with their tooltips and names). */
+@container (max-width: 399px) {
+  .actions [data-fold] {
+    width: 32px;
+    padding: 0;
+  }
+
+  .actions [data-fold] [data-lbl] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+}
+
+@container (max-width: 279px) {
+  .flip [data-lbl] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* ---- the Standard look: the tool's own readout, on the theme's paper, in the display's proportions --------------- */
+.std {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 5 / 3;
+  min-width: 0;
+  padding: 3cqw 3cqw 3.2cqw;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: 6px;
+  background: var(--bn-well);
+  box-sizing: border-box;
+  font-size: clamp(11px, 3.7cqw, 19px);
+  line-height: 1.3;
+  contain: content;
+}
+
+.stdAge {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: 0.5em;
+  color: var(--bn-ink-3);
+  white-space: nowrap;
+}
+
+.stdAge b {
+  font-family: var(--bn-mono);
+  font-weight: 500;
+}
+
+.card[data-stale] .stdAge b {
+  padding: 0 0.5em;
+  border-radius: 4px;
+  background: var(--bn-warn-solid);
+  color: var(--bn-on-warn);
+  font-weight: 700;
+}
+
+.stdReading {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.22em;
+  min-width: 0;
+  margin-block: auto;
+  margin-inline: -1.5cqw;
+  font-size: min(16.2cqw, calc(96cqw / var(--rc, 6.65)));
+}
+
+.stdReading > b {
+  position: absolute;
+  top: -0.2em;
+  left: 0;
+}
+
+.value {
+  font-family: var(--bn-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.unit {
+  color: var(--bn-ink-2);
+  font-family: var(--bn-mono);
+  font-size: 0.55em;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.card[data-stale] .value,
+.card[data-stale] .value2,
+.card[data-stale] .unit {
+  color: var(--bn-ink-3);
+  font-weight: 500;
+}
+
+.strip {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr 0.8fr;
+  gap: 0 2cqw;
+  margin: 0;
+  padding-top: 2cqw;
+  border-top: var(--bn-bw) solid var(--bn-line);
+}
+
+.strip > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.strip dt {
+  color: var(--bn-ink-3);
+  font-size: max(9.5px, 0.68em);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.strip dd {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--bn-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A supply: a row per channel, CH1 above CH2 as its Screen look has them: the channel's name (CV or CC, a trip), volts
+   and amperes side by side with a thin line between, the set values under them. */
+.channels {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.channel {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.15em;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.channel + .channel {
+  border-top: var(--bn-bw) solid var(--bn-line);
+}
+
+.channelName {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  min-height: 1.4em;
+  color: var(--bn-ink-3);
+  font-size: max(9.5px, 0.68em);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  font-size: 8.4cqw;
+}
+
+.pair .value,
+.value2 {
+  min-height: 1.12em;
+  font-family: var(--bn-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.12;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pair .value {
+  padding-right: 0.5em;
+}
+
+.value2 {
+  border-left: var(--bn-bw) solid var(--bn-line);
+  color: var(--bn-ink-2);
+}
+
+.chSet {
+  overflow: hidden;
+  color: var(--bn-ink-3);
+  font-size: 0.86em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chSet b {
+  color: var(--bn-ink-2);
+  font-family: var(--bn-mono);
+  font-weight: 500;
+}
+
+.channel:not([data-on]) .value {
+  color: var(--bn-ink-3);
+  font-weight: 500;
+}
+
+.channel:not([data-on]) .value2 {
+  border-left-color: transparent;
+}
+
+.mode {
+  padding: 0 0.45em;
+  border-radius: 3px;
+  background: var(--bn-go-soft);
+  color: var(--bn-go);
+  letter-spacing: 0.04em;
+}
+
+.stdTrip {
+  overflow: hidden;
+  color: var(--bn-bad);
+  font-weight: 650;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+}
+
+/* ---- the first visit: no instruments yet ------------------------------------------------------------------------------ */
+.empty {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+}
+
+.emptyBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 560px;
+  text-align: center;
+}
+
+.emptyArt {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  width: 220px;
+}
+
+.emptyArt > span {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1.5px dashed var(--bn-line-strong);
+  border-radius: 8px;
+}
+
+.emptyArt i {
+  height: 38px;
+  border-radius: 4px;
+  background: #0d1117;
+}
+
+.emptyArt b {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bn-line);
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.emptyText {
+  max-width: 46ch;
+  color: var(--bn-ink-2);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.emptyNote {
+  max-width: 62ch;
+  padding-top: 14px;
+  border-top: var(--bn-bw) solid var(--bn-line);
+  color: var(--bn-ink-3);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
+.emptyNote strong {
+  color: var(--bn-ink-2);
+}
+
+/* A port that needs a word (a meter left streaming, a port that would not open): lines above the cards. */
+.ports {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 16px 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.ports li > span + span {
+  color: var(--bn-ink-2);
+}
+
+.ports li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 6px 12px;
+  border: var(--bn-bw) solid var(--bn-warn-line);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-warn-soft);
+  overflow-wrap: anywhere;
+}
+
+/* ---- the inspector: one instrument's details, at the stage's right -------------------------------------------------- */
+.inspector {
+  position: fixed;
+  top: calc(var(--bn-stage-top, 148px) + 4px);
+  right: 16px;
+  bottom: calc(var(--bn-stage-bottom, 48px) + 16px);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  width: var(--bn-insp-w);
+  min-height: 0;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-card);
+  background: var(--bn-surface);
+  box-shadow: var(--bn-shadow-1);
+  box-sizing: border-box;
+  animation: bnInspect 180ms var(--bn-ease);
+}
+
+.inspector[hidden] {
+  display: none;
+}
+
+@keyframes bnInspect {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+
+.inspHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 8px 0 14px;
+  border-bottom: var(--bn-bw) solid var(--bn-line);
+}
+
+.inspTitle {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: auto;
+  line-height: 1.25;
+}
+
+.inspTitle b {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspTitle small {
+  overflow: hidden;
+  color: var(--bn-ink-3);
+  font-family: var(--bn-mono);
+  font-size: 0.6875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspNav {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px 8px;
+  border-bottom: var(--bn-bw) solid var(--bn-line);
+}
+
+.inspNav button {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--bn-ink-2);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.inspNav button:hover {
+  background: var(--bn-well-2);
+  color: var(--bn-ink);
+}
+
+.inspBody {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 14px 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.inspBody:focus {
+  outline: none;
+}
+
+.sect {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 0;
+  scroll-margin-top: 0;
+}
+
+.sect[hidden] {
+  display: none;
+}
+
+.sect + .sect {
+  border-top: var(--bn-bw) solid var(--bn-line);
+}
+
+.sect:last-child {
+  padding-bottom: 0;
+}
+
+.sectTitle {
+  margin: 0;
+  color: var(--bn-ink-3);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inspector,
+  .mark[data-state='on']::after {
+    animation: none;
+  }
+
+  .card {
+    transition: none;
+  }
+}
+
+/* Under 1100 px the inspector lies over the view; the cards keep their places. */
+@media (max-width: 1099px) {
+  .stage[data-inspecting] > .cards {
+    margin-right: 0;
+    padding-right: calc(16px - var(--bn-gutter, 0px));
+  }
+
+  .inspector {
+    width: min(420px, calc(100% - 32px));
+    box-shadow: var(--bn-shadow-2);
+  }
+}
+
+@media (max-width: 759px) {
+  .cards {
+    padding: 4px 12px 16px;
+    overflow: visible;
+  }
+
+  .stage[data-inspecting] > .cards {
+    padding-right: 12px;
+  }
+
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Compact cards two in a row where they fit. */
+  .grid[data-size='compact'] {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    max-width: none;
+  }
+
+  .ports {
+    margin: 0 12px 8px;
+  }
+
+  .inspector {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    width: auto;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .inspNav button {
+    height: 44px;
+    padding: 0 12px;
+  }
+
+  .actions [data-fold] {
+    width: 44px;
+  }
+
+  .empty {
+    align-items: flex-start;
+  }
+}

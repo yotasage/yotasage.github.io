@@ -221,9 +221,15 @@ export function auxiliaryFit(visits: ReadonlyArray<{ code: number; fromMs: numbe
     const slope = sxx > 0 ? sxy / sxx : NaN;
     let ss = 0;
     for (const p of pts) ss += (p.v - my - slope * (p.aux - mx)) ** 2;
+    let auxMin = Infinity;
+    let auxMax = -Infinity;
+    for (const p of pts) {
+      if (p.aux < auxMin) auxMin = p.aux;
+      if (p.aux > auxMax) auxMax = p.aux;
+    }
     codes.push({
       code, visits: n, slope, slopeU: n >= 3 && sxx > 0 ? Math.sqrt(ss / (n - 2) / sxx) : NaN, interceptV: Number.isFinite(slope) ? my - slope * mx : NaN,
-      auxMin: Math.min(...pts.map((p) => p.aux)), auxMax: Math.max(...pts.map((p) => p.aux)), points: pts,
+      auxMin, auxMax, points: pts,
     });
   }
   const slope = sxxAll > 0 ? sxyAll / sxxAll : NaN;

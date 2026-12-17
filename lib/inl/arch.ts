@@ -101,8 +101,12 @@ function weightOf(fit: BitWeightFit | null, kind: 'bit' | 'segment', index: numb
 export function carrySteps(table: LinearityTable, bw: BitWeightResult | null, settings: { bits?: number | null; thermometerMsbs?: number } = {}): CarryResult {
   const line = table.chosen ?? table.terminal;
   const codes = table.levels.map((l) => l.code);
-  const lo = codes.length ? Math.min(...codes) : 0;
-  const hi = codes.length ? Math.max(...codes) : 0;
+  let lo = codes.length ? Infinity : 0;
+  let hi = codes.length ? -Infinity : 0;
+  for (const c of codes) {
+    if (c < lo) lo = c;
+    if (c > hi) hi = c;
+  }
   const fit = bw?.combined ?? null;
   const bits = fit?.bits ?? settings.bits ?? Math.max(1, Math.ceil(Math.log2(hi + 1)));
   const s = fit?.thermometerMsbs ?? Math.max(0, Math.min(bits, settings.thermometerMsbs ?? 0));
@@ -481,8 +485,12 @@ export function polyInl(table: LinearityTable): PolyResult {
   const out: PolyResult = { line: line?.kind ?? null, fits: [] };
   if (!line) return out;
   const codes = table.levels.map((l) => l.code);
-  const lo = Math.min(...codes);
-  const hi = Math.max(...codes);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const c of codes) {
+    if (c < lo) lo = c;
+    if (c > hi) hi = c;
+  }
   const centre = (lo + hi) / 2;
   const half = (hi - lo) / 2 || 1;
   const x = codes.map((c) => (c - centre) / half);

@@ -14,7 +14,7 @@ code log; the meter is on auto range and `Overrange` marks readings taken while 
 meter clock runs 8 h 02 min 53 s ahead of A's (see "The pair" below): times of B below are B's own clock unless
 marked "A clock".
 
-**Later logs (2026-12-11):** `A1.CSV` (8 300 038 B) and `B1.CSV` (8 296 197 B) appeared in the same folder on 2026-12-11, read by exact name only and not yet described here. The harness reads and lists them, but every figure below and every owner-log check is for `A0.CSV` and `B0.CSV` alone (check.mjs never joins the later files to them for the checks; before this, they were joined and 30 checks failed).
+**Later logs (2026-12-11):** `A1.CSV` (8 300 038 B) and `B1.CSV` (8 296 197 B) appeared in the same folder on 2026-12-11, read by exact name only and not yet described here. The harness does not read them, and every figure below and every owner-log check is for `A0.CSV` and `B0.CSV` alone (since BL511 the harness reads only the files it is given, A0.CSV and B0.CSV by default; before, they were joined and 30 checks failed).
 
 ### Format
 
@@ -260,6 +260,45 @@ within-run uncertainty: the drift between runs is the top bit's weight.
 
 The scratch script (plain arrays, a median of 5 per sample, not optimised) read and analysed one log in about
 0.23–0.25 s in Node 26 on the workstation, so B-OWNER (1.5 s for both logs in the browser) has room.
+
+## A3 and B3: a fast sawtooth (owner, 2026-12-14)
+
+`A3.CSV` and `B3.CSV` in the same folder (on this laptop `C:\Users\jonathse\OneDrive - NTNU\MEAS`; read by exact name). `A1`, `A2`, `B1`, `B2` are there too
+(2026-12-11, not looked at). Measured 2026-12-14 with scratch scripts and the engine:
+
+| | A3.CSV | B3.CSV |
+|---|---|---|
+| Size, readings | 29 975 828 B, 1 299 900 | 29 931 288 B, 1 299 754 |
+| First and last reading | 2026-12-11 16:50:50.187 → 2026-12-14 17:03:49.987 | 16:51:20.022 → 2026-12-14 17:03:50.622 |
+| Interval | 200 ms exactly, no gap (header: `Logging Interval[s];0.000`) | same |
+| Header | `Stop Time` 17:03:50 is on the stop day, not the header date; the reader takes times from the rows | same |
+| Flags | none | none |
+| Range | −0.2971 … 5.7696 V | −0.1025 … 5.9656 V |
+| Shape | falling 64-code sawtooth, 1 s per code (5 readings), about 4 070 runs | rising, the same |
+
+- About 3 edges in 4 have one reading taken while the DAC steps, anywhere between the two levels (slightly U-shaped
+  over the step); the rest fall between two readings. So a code has 4 settled readings, 5 at a clean edge.
+- The DAC's 1 s is about 0.9977 s on the meters' clocks; the edges wander against a strict schedule.
+- The owner (2026-12-14): the DAC's P and N outputs step at exactly the same time, so A's code + B's code = 63 at
+  every instant. The meters' clocks were set together at 15:19 the same day (../bench/lab-setup.md), yet that holds
+  with B's row timestamps about 0.9 s after A's at the start and 0.4 s at the end (−2 ppm): the two meters' log
+  timestamps differ by about 0.9 s. At the header clocks' own offset A + B = 62.
+- The clock fit gives B 0.763 s ahead at the centre, −2.04 ppm (it gave 63.08 s behind, one run off, until the fix in
+  notes-A3-pairs.md, "The clock of A3/B3").
+- Steps stage: window 2, trims 1/0, see notes-A3-steps.md. Levels, linearity, pair and timing: notes-A3-pairs.md
+  (A: LSB 96.2386 mV, max |DNL| −0.179 LSB at 31→32; differential DNL −0.177; about 90 s for the pair, BL513).
+
+## The harness and the later files
+
+Since step S7 of the A3/B3 work (BL511, 2026-12-16) the harness reads exactly the files it is given, by exact path,
+and never another file of the folder (`scripts/harness/inl/owner-files.mjs`): `--dir <folder>` (default
+`E:\OneDrive - NTNU\MEAS`; the laptop has `C:\Users\jonathse\OneDrive - NTNU\MEAS`), `--a` and `--b` (default `A0.CSV`
+and `B0.CSV`; `npm run a3`: `A3.CSV` and `B3.CSV`, from `--a3-dir` when given, else `--dir`). A comma-separated list
+(`--a A0.CSV,A1.CSV`) joins several files into a log; the logs are named by the files' stems, and every figure the
+checks hold to is that of A0.CSV and B0.CSV alone. Each run prints the files it reads at its start; `--files` prints
+them and stops. `npm run ui` reads A0.CSV and B0.CSV of `--dir` only (other `--a`/`--b` are refused), `npm run bench`
+one file a log. So `--dir` points at the owner's own folder, A1–A3 and B1–B3 beside them; no folder of hard links is
+needed. Before, check.mjs read A0, B0, then A1, B1, … up to the first missing number.
 
 ## Generated fixtures
 
