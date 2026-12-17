@@ -1,7 +1,8 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { type DataFormat, type LogPlan, MEAN_INTERVALS, samePlan } from '../../lib/bench/log/plan';
 import { planValue, sizeOf, upperBound } from '../../lib/bench/view/logPlan';
-import { formatChoice, modeSeconds, modeWord, parseSeconds, PLAN_MODES, type PlanMode, planSummary, SECONDS_BOUNDS, secondsOf, secondsText, withChanges, withFormat, withMode, withSeconds } from '../../lib/bench/view/planMode';
+import { formatChoice, modeSeconds, modeWord, parseSeconds, parseTolAbs, parseTolRel, PLAN_MODES, type PlanMode, planSummary, SECONDS_BOUNDS, secondsOf, secondsText, tolNumber, tolOf, withChanges, withFormat, withMode, withSeconds, withTolerance } from '../../lib/bench/view/planMode';
+import { unitOf } from '../../lib/bench/view/format';
 import { type BenchSettings, chainOf, inherited, instrumentScope, isSet, planLevels, resolve, setView, TOOL } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { InstrumentView } from '../../lib/bench/worker/protocol';
@@ -16,11 +17,17 @@ import { applyPending, StopField, stopWhy } from './StopAfter';
 // Step M2 (D70, D71): a log's rate and format (`plan` of the view settings, through the tool, model and instrument
 // levels), the size an hour beside every Start, and the Start that sends the plan. Step L2 (the owner's answer of
 // 2026-12-17 to BL549): the plan is chosen as a logging mode with the mode's own controls under it (`PlanControl`).
+// BL557: "Only when it changes" has an absolute and a relative tolerance under it while it is on (`TolField`).
 
 type Update = (change: (s: BenchSettings) => BenchSettings) => void;
 
-/** A plan in words: "Every reading, HMC format", "One reading every 10 s, plain CSV, only when it changes" (L2). */
-export const planWord = (p: LogPlan, t: TFunc): string => planSummary(p, t);
+/** A plan in words: "Every reading, HMC format", "One reading every 10 s, plain CSV, only when it changes" (L2);
+ * BL557 "…, only when it changes by more than 0.001 V + 0.1 %" (`unit` the absolute tolerance's, where known). */
+export const planWord = (p: LogPlan, t: TFunc, unit = ''): string => planSummary(p, t, unit);
+
+/** BL557: the unit of an absolute tolerance at the instrument level, as the summary says it: a meter's function's
+ * ('' where not known, and for a supply, whose U and I have two). */
+export const tolUnitOf = (inst: Pick<InstrumentView, 'meter'>): string => (inst.meter !== null ? unitOf(inst.meter.func) : '');
 
 export const planOfInst = (s: BenchSettings, inst: Pick<InstrumentView, 'model' | 'key'>): LogPlan => resolve(s, 'plan', chainOf(inst.model, inst.key)).value;
 
@@ -167,6 +174,42 @@ function SecondsField({ value, onSeconds, label, id }: { value: number; onSecond
   );
 }
 
+/** BL557: one part of the change tolerance as typed (absolute in the reading's unit, relative in %); a text that is
+ * no number in bounds is shown as refused and not applied (the plan keeps its tolerance, and says so). */
+function TolField({ value, part, onValue, label, unit, id }: { value: number; part: 'abs' | 'rel'; onValue: (n: number) => void; label: string; unit: string; id: string }) {
+  const { t } = useI18n();
+  const [text, setText] = useState<string | null>(null);
+  const d = t('bench.plan.decimal');
+  const parse = part === 'abs' ? parseTolAbs : parseTolRel;
+  const shown = text ?? tolNumber(value, d);
+  const bad = text !== null && parse(text) === null;
+  return (
+    <>
+      <label className={pl.field}>
+        <span>{label}</span>
+        <input
+          type="text"
+          inputMode="decimal"
+          className={`${styles.minutes} ${pl.secs}`}
+          data-field={`tol-${part}`}
+          value={shown}
+          aria-invalid={bad ? true : undefined}
+          aria-describedby={bad ? `${id}-${part}-bad` : `${id}-tol`}
+          onChange={(e) => {
+            const v = e.target.value;
+            setText(v);
+            const n = parse(v);
+            if (n !== null) onValue(n);
+          }}
+          onBlur={() => { if (!bad) setText(null); }}
+        />
+        <span className={pl.unit}>{unit}</span>
+      </label>
+      {bad && <p className={tools.refused} id={`${id}-${part}-bad`} role="alert" data-said={`tol-${part}-bad`}>{t(part === 'abs' ? 'bench.plan.tol.badAbs' : 'bench.plan.tol.badRel', { v: tolNumber(value, d) })}</p>}
+    </>
+  );
+}
+
 /**
  * L2: the plan at one level (the tool's, a model's or an instrument's) as a logging mode: the mode (every reading,
  * one reading every x s, the mean over x s; "As <level>: <plan>" first below the tool's), and under it, while the
@@ -175,8 +218,10 @@ function SecondsField({ value, onSeconds, label, id }: { value: number; onSecond
  * so changes in quick succession build on one another. `data-plan` says the level's own plan (`planValue`; empty
  * while it is the one above).
  */
-export function PlanControl({ settings, update, scope, chain, levelName, labelId }: {
+export function PlanControl({ settings, update, scope, chain, levelName, labelId, tolUnit }: {
   settings: BenchSettings;
+  /** BL557: the unit said beside the absolute tolerance ("V", "V or A"); "in the reading's unit" when absent. */
+  tolUnit?: string;
   update: Update;
   scope: string;
   chain: readonly string[];
@@ -245,6 +290,16 @@ export function PlanControl({ settings, update, scope, chain, levelName, labelId
             <span>{t('bench.plan.chg')}</span>
           </label>
           <p className={tools.note} id={`${id}-chg`} data-said="changes">{t('bench.plan.changes')}</p>
+          {plan.changes === true && (
+            <>
+              <fieldset className={pl.fmt} data-field="tolerance">
+                <legend>{t('bench.plan.tol')}</legend>
+                <TolField key={`${scope}-abs`} part="abs" value={tolOf(plan).abs} id={id} label={t('bench.plan.tol.abs')} unit={tolUnit || t('bench.plan.tol.unit')} onValue={(n) => change((p) => withTolerance(p, { abs: n }))} />
+                <TolField key={`${scope}-rel`} part="rel" value={tolOf(plan).relPct} id={id} label={t('bench.plan.tol.rel')} unit="%" onValue={(n) => change((p) => withTolerance(p, { relPct: n }))} />
+              </fieldset>
+              <p className={tools.note} id={`${id}-tol`} data-said="tolerance">{t('bench.plan.tol.help')}</p>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -275,9 +330,9 @@ export function PlanField({ inst, settings, update, client }: { inst: Instrument
             </button>
           )}
         </div>
-        <PlanControl settings={settings} update={update} scope={scope} chain={chain} levelName={levelName} labelId={labelId} />
+        <PlanControl settings={settings} update={update} scope={scope} chain={chain} levelName={levelName} labelId={labelId} tolUnit={inst.meter !== null ? unitOf(inst.meter.func) : inst.supply !== null ? t('bench.plan.tol.supply') : undefined} />
         {size > 0 && <p className={tools.note} data-testid="bench-plan-size" data-bytes={Math.round(size)} data-upper={upperBound(plan) ? '' : undefined}>{t(upperBound(plan) ? 'bench.plan.sizeMax' : 'bench.plan.size', { size: fmtBytes(size) })}</p>}
-        {next && <p className={tools.next} role="status" data-said="next">{t('bench.plan.next', { plan: planWord(inst.logPlan as LogPlan, t) })}</p>}
+        {next && <p className={tools.next} role="status" data-said="next">{t('bench.plan.next', { plan: planWord(inst.logPlan as LogPlan, t, tolUnitOf(inst)) })}</p>}
         <HelpNote about={t('bench.plan.here')}>{t('bench.plan.note')}</HelpNote>
       </div>
       <StopField inst={inst.key} active={inst.stopAt} logging={inst.logging} client={client} />

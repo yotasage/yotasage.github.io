@@ -15,17 +15,19 @@ const plain = (s: string): string => s.replace(/[\r\n\t,;"]+/g, ' ').trim() || '
 const onOff = (b: boolean): string => (b ? 'on' : 'off');
 
 /** What each row is, as a `#` line. `keepS` > 0: only rows that differ (BL553; L1 for every mode). combine.ts reads
- * the keep-alive seconds back from "at least every", and an interval's seconds from "one reading as sent every". */
-function rateLine(rate: LogRate, keepS: number): string {
+ * the keep-alive seconds back from "at least every", and an interval's seconds from "one reading as sent every".
+ * BL557: `tol` the tolerance's words after "differs from the row before" (` (tolerance … of the last row)`, read back
+ * with plan.ts `TOLERANCE_RE`), '' for the exact compare. */
+function rateLine(rate: LogRate, keepS: number, tol: string): string {
   const same = keepS > 0 ? '; a value stands until the next row' : '';
   if (rate.kind === 'every') {
-    return keepS > 0 ? `# Rows: every reading as sent that differs from the row before; one at least every ${keepS} s while it stays the same${same}` : '# Rows: every reading as sent';
+    return keepS > 0 ? `# Rows: every reading as sent that differs from the row before${tol}; one at least every ${keepS} s while it stays the same${same}` : '# Rows: every reading as sent';
   }
   if (rate.kind === 'interval') {
-    const chg = keepS > 0 ? `; only when it differs from the row before; one at least every ${keepS} s while it stays the same${same}` : '';
+    const chg = keepS > 0 ? `; only when it differs from the row before${tol}; one at least every ${keepS} s while it stays the same${same}` : '';
     return `# Rows: one reading as sent every ${rate.intervalS} s (the instrument is asked once an interval: an instantaneous reading and not a mean)${chg}`;
   }
-  const chg = keepS > 0 ? `; only when the mean min and max differ from the row before; one at least every ${keepS} s while they stay the same${same}` : '';
+  const chg = keepS > 0 ? `; only when the mean min and max differ from the row before${tol}; one at least every ${keepS} s while they stay the same${same}` : '';
   return `# Rows: the mean min and max of the readings in each ${rate.intervalS} s of the PC clock and their count; stamped at the start of the interval; none for an interval without a reading${chg}`;
 }
 
@@ -45,8 +47,8 @@ export interface CsvMeterHeader {
 }
 
 /** The header of a meter's plain CSV file up to and with the names line. `keepS` > 0 (BL553, L1): rows only when they
- * change, and one at least that often. */
-export function csvMeterHeader(h: CsvMeterHeader, rate: LogRate, local: LocalTime, keepS = 0): string {
+ * change, and one at least that often; `tol` (BL557) the tolerance's words, as `rateLine`. */
+export function csvMeterHeader(h: CsvMeterHeader, rate: LogRate, local: LocalTime, keepS = 0, tol = ''): string {
   const col = meterColumn(h.func);
   const unit = col.unit ? ` [${col.unit}]` : '';
   const settings = [`# Function: ${col.name}`];
@@ -60,7 +62,7 @@ export function csvMeterHeader(h: CsvMeterHeader, rate: LogRate, local: LocalTim
   return [
     `# Rohde&Schwarz HMC8012; serial ${plain(h.serial)}; firmware ${plain(h.firmware)}`,
     settings.join('; '),
-    rateLine(rate, keepS),
+    rateLine(rate, keepS, keepS > 0 ? tol : ''),
     `# Logged by Instrument control (${readWords('FETC?', rate)}; PC clock); started ${local.date()} ${local.clock()} UTC${local.offset()}`,
     names,
     '',
@@ -78,7 +80,7 @@ const SUPPLY_NAMES: readonly [string, string][] = [['U1', 'V'], ['I1', 'A'], ['U
 
 /** The header of a supply's plain CSV file up to and with the names line. `intervalS`: the seconds between polls
  * (L1: an interval plan's seconds). */
-export function csvSupplyHeader(h: CsvSupplyHeader, rate: LogRate, local: LocalTime, keepS = 0): string {
+export function csvSupplyHeader(h: CsvSupplyHeader, rate: LogRate, local: LocalTime, keepS = 0, tol = ''): string {
   const names = ['Time'];
   for (const [n, u] of SUPPLY_NAMES) {
     if (rate.kind !== 'mean') names.push(`${n} [${u}]`);
@@ -88,7 +90,7 @@ export function csvSupplyHeader(h: CsvSupplyHeader, rate: LogRate, local: LocalT
   return [
     `# Rohde&Schwarz ${plain(h.model)}; serial ${plain(h.serial)}; firmware ${plain(h.firmware)}`,
     `# Polled every ${h.intervalS} s; an off channel is blank; no rows while every output is off`,
-    rateLine(rate, keepS),
+    rateLine(rate, keepS, keepS > 0 ? tol : ''),
     `# Logged by Instrument control (${readWords('MEAS', rate)}; PC clock); started ${local.date()} ${local.clock()} UTC${local.offset()}`,
     names.join(','),
     '',

@@ -52,3 +52,28 @@ choice. Notes: [notes-L1.md](notes-L1.md).
   log word's title).
 - `view/logPlan.ts` `PLAN_VALUES` is no longer offered by the page (kept for its tests); `planValue` names plans in
   `data-plan`.
+
+## BL557: the tolerance of "only when it changes" ([notes-BL557.md](notes-BL557.md))
+
+- `log/plan.ts`: `LogPlan.tolerance?: Tolerance` (`{ abs, relPct }`; `abs` in the reading's unit, `relPct` in %),
+  kept by `planOf` only with `changes` and when either part is above 0; `toleranceOf(p)` (null: the exact compare),
+  `withinTolerance` (numpy's isclose: same while |new − last| <= abs + relPct / 100 × |last|), `sameValue(next, last,
+  tol)` (text equal, or two numbers within; a blank, an off channel or an over range only as text), `TOL_ABS_MAX`,
+  `TOL_REL_MAX`, `tolAbsOk`, `tolRelOk`; `planRefusal`, `samePlan`, `planText` take it; `toleranceWords` and
+  `TOLERANCE_RE` (`(tolerance 0.001 in the reading's unit + 0.1 % of the last row)`) for the headers and the combine.
+- `log/instrumentLog.ts`: `tol`; the meter compares with `sameValue` (exact when either value is no number), the
+  supply each of U1, I1, U2, I2, a mean `sameMean` field by field; the held reading's own text (`heldText`,
+  `heldTexts`) is the closing row. `tolWords` goes into `#Logged By` (`hmcFormat.ts` `tol`) and the CSV `# Rows:`
+  line (`csvFormat.ts` `rateLine`'s `tol`).
+- `log/combine.ts`: `DataHead.tol` (`0.001 in the column's unit + 0.1 %`), said in the combined header's period
+  words.
+- `view/logPlan.ts`: `planValue` adds `-tol<abs>_<rel>` after `-chg`; `planFromValue` reads it.
+- `view/planMode.ts`: `withTolerance`, `tolOf`, `parseTolAbs`, `parseTolRel` ("0,001", "1e-3", "0.1 %"; empty is
+  0), `tolNumber`, `tolWords`; `withChg`/`withChanges` carry the tolerance; `planSummary(p, t, unit)` "…, only when
+  it changes by more than 0.001 V + 0.1 %" (`bench.plan.v.tol`).
+- `components/Bench/LogPlan.tsx`: `TolField` (`data-field="tol-abs"`, `"tol-rel"`, refused in place with
+  `data-said="tol-abs-bad"` / `"tol-rel-bad"`), in a `data-field="tolerance"` fieldset under the box while it is on,
+  with `data-said="tolerance"` (the isclose line); `PlanControl`'s `tolUnit` (the meter's unit, "V or A" for a
+  supply, else "in the reading's unit"; Settings' HMC8042 row passes "V or A"); `planWord(p, t, unit)`,
+  `tolUnitOf`. Words in `lib/ui/i18n/benchPlan.ts` (`bench.plan.tol*`). Tests `log/tolerance.test.ts` (8).
+- `worker/protocol.ts`: PROTOCOL 16.

@@ -2,9 +2,10 @@
 // mode's own controls under it, the page's side of `log/plan.ts`. The mode (every reading, one reading every x s, the
 // mean over x s), the seconds of the two timed modes, the format where it applies (a mean is plain CSV only) and
 // "only when it changes", an option of every mode. Framework-free (tests in planMode.test.ts); the control is
-// `PlanControl` in components/Bench/LogPlan.tsx.
+// `PlanControl` in components/Bench/LogPlan.tsx. BL557: the change tolerance of "only when it changes" (absolute and
+// relative), typed in two fields under the box.
 
-import { INTERVAL_MAX_S, INTERVAL_MIN_S, intervalOk, type DataFormat, type LogPlan, MEAN_INTERVALS, type MeanInterval } from '../log/plan';
+import { INTERVAL_MAX_S, INTERVAL_MIN_S, intervalOk, type DataFormat, type LogPlan, MEAN_INTERVALS, type MeanInterval, TOL_ABS_MAX, TOL_REL_MAX, type Tolerance, toleranceOf } from '../log/plan';
 
 export type PlanMode = LogPlan['rate']['kind'];
 export const PLAN_MODES: readonly PlanMode[] = ['every', 'interval', 'mean'];
@@ -21,7 +22,12 @@ export function nearestMean(s: number): MeanInterval {
   return best;
 }
 
-const withChg = (p: LogPlan, next: LogPlan): LogPlan => (p.changes === true ? { ...next, changes: true } : next);
+/** `next` with the "only when it changes" of `p`, its tolerance too (BL557). */
+function withChg(p: LogPlan, next: LogPlan): LogPlan {
+  if (p.changes !== true) return next;
+  const tol = toleranceOf(p);
+  return tol === null ? { ...next, changes: true } : { ...next, changes: true, tolerance: { abs: tol.abs, relPct: tol.relPct } };
+}
 
 /**
  * The plan in another mode, keeping what still applies: "only when it changes" always, the seconds between the two
@@ -50,11 +56,41 @@ export function withSeconds(p: LogPlan, s: number): LogPlan {
 /** The plan in another format; a mean stays plain CSV. */
 export const withFormat = (p: LogPlan, format: DataFormat): LogPlan => (p.rate.kind === 'mean' ? p : { ...p, format });
 
-/** The plan with "only when it changes" on or off (off leaves the field out, as plans before BL553 had it). */
+/** The plan with "only when it changes" on or off (off leaves the field out, as plans before BL553 had it, and the
+ * tolerance with it, BL557). */
 export function withChanges(p: LogPlan, on: boolean): LogPlan {
-  const { changes: _, ...rest } = p;
-  return on ? { ...rest, changes: true } : rest;
+  const { changes: _, tolerance, ...rest } = p;
+  if (!on) return rest;
+  return tolerance !== undefined && p.changes === true ? { ...rest, changes: true, tolerance } : { ...rest, changes: true };
 }
+
+/** BL557: the tolerance of a plan, 0 and 0 when it has none. */
+export const tolOf = (p: LogPlan): Tolerance => toleranceOf(p) ?? { abs: 0, relPct: 0 };
+
+/** BL557: the plan with another absolute or relative tolerance (only with "only when it changes"; both 0 leaves the
+ * field out: the exact compare, as before). */
+export function withTolerance(p: LogPlan, part: Partial<Tolerance>): LogPlan {
+  if (p.changes !== true) return p;
+  const tol = { ...tolOf(p), ...part };
+  const { tolerance: _, ...rest } = p;
+  return tol.abs > 0 || tol.relPct > 0 ? { ...rest, tolerance: tol } : rest;
+}
+
+/** BL557: a tolerance as typed ("0.001", "0,001", "1e-3", "0.1 %"; empty is 0): a number from 0 to `max`, or null. */
+function parseTol(text: string, max: number, pct: boolean): number | null {
+  const m = (pct ? /^\s*(\d*(?:[.,]\d*)?(?:[Ee][+-]?\d+)?)\s*%?\s*$/ : /^\s*(\d*(?:[.,]\d*)?(?:[Ee][+-]?\d+)?)\s*$/).exec(text);
+  if (m === null) return null;
+  if (m[1] === '') return 0;
+  if (!/\d/.test(m[1].replace(/[Ee].*$/, ''))) return null;
+  const n = Number(m[1].replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 && n <= max ? n : null;
+}
+
+export const parseTolAbs = (text: string): number | null => parseTol(text, TOL_ABS_MAX, false);
+export const parseTolRel = (text: string): number | null => parseTol(text, TOL_REL_MAX, true);
+
+/** BL557: a tolerance number in words, with the language's decimal sign. */
+export const tolNumber = (n: number, decimal: string): string => String(n).replace('.', decimal);
 
 /** Whether the format is a choice in this mode (a mean is plain CSV only: the HMC format has one value column). */
 export const formatChoice = (p: LogPlan): boolean => p.rate.kind !== 'mean';
@@ -81,9 +117,20 @@ export function modeWord(mode: PlanMode, s: number | null, t: Words): string {
   return t(`bench.plan.m.${mode}`, { s: secondsText(s, t('bench.plan.decimal')) });
 }
 
+/** BL557: a tolerance in words: "0.001 V + 0.1 %", "0.001 V", "0.1 %" (`unit` '' where it is not known). */
+export function tolWords(tol: Tolerance, unit: string, t: Words): string {
+  const d = t('bench.plan.decimal');
+  const abs = tol.abs > 0 ? `${tolNumber(tol.abs, d)}${unit ? `\u00a0${unit}` : ''}` : '';
+  const rel = tol.relPct > 0 ? `${tolNumber(tol.relPct, d)}\u00a0%` : '';
+  return abs && rel ? `${abs} + ${rel}` : abs || rel;
+}
+
 /** A plan in words, as one line (a collapsed choice, the instruments that differ, "applies at the next start"):
- * "One reading every 10 s, HMC format, only when it changes". */
-export function planSummary(p: LogPlan, t: Words): string {
+ * "One reading every 10 s, HMC format, only when it changes"; BL557 "…, only when it changes by more than 0.001 V +
+ * 0.1 %" (`unit` the absolute tolerance's, where known). */
+export function planSummary(p: LogPlan, t: Words, unit = ''): string {
   const base = t('bench.plan.sum', { mode: modeWord(p.rate.kind, secondsOf(p), t), format: t(`bench.plan.f.${p.rate.kind === 'mean' ? 'csv' : p.format}`) });
-  return p.changes === true ? t('bench.plan.v.chg', { plan: base }) : base;
+  if (p.changes !== true) return base;
+  const tol = toleranceOf(p);
+  return tol === null ? t('bench.plan.v.chg', { plan: base }) : t('bench.plan.v.tol', { plan: base, tol: tolWords(tol, unit, t) });
 }

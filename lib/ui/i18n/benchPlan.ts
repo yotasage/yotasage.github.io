@@ -1,6 +1,7 @@
 // Instrument control: the words of step L2 (the owner's answer of 2026-12-17 to BL549), a log plan as a logging
 // mode: the modes with their seconds, the format, "only when it changes", a line on what each mode does and the
-// card's note that its value updates only every x s while it logs. The older plan words stay in benchB2.ts.
+// card's note that its value updates only every x s while it logs; BL557 the tolerance of "only when it changes".
+// The older plan words stay in benchB2.ts.
 // English and Bokmål in one file, registered in lib/ui/i18nRegister/bench.ts.
 
 export const en = {
@@ -23,6 +24,15 @@ export const en = {
   'bench.plan.hint.interval': 'Asks the instrument once every {s} s: less traffic and smaller files. While it logs, its card’s value updates as often.',
   'bench.plan.hint.mean': 'One row for every {s} s of this computer’s clock, with the mean, min, max and count of the readings in it.',
   'bench.plan.paced': 'Updates every {s} s while it logs',
+  'bench.plan.v.tol': '{plan}, only when it changes by more than {tol}',
+  'bench.plan.tol': 'Tolerance',
+  'bench.plan.tol.abs': 'Absolute',
+  'bench.plan.tol.rel': 'Relative',
+  'bench.plan.tol.unit': 'in the reading’s unit',
+  'bench.plan.tol.supply': 'V or A',
+  'bench.plan.tol.help': 'Changed means beyond the tolerance, as numpy’s isclose: |new − last row| > absolute + relative × |last row|. Both 0: any change of the reading as sent. A flag (over range) or an output turned on or off always counts.',
+  'bench.plan.tol.badAbs': 'A number from 0 up, such as 0.001; still {v}.',
+  'bench.plan.tol.badRel': 'From 0 to 100 %; still {v} %.',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -45,4 +55,13 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.plan.hint.interval': 'Spør instrumentet én gang hvert {s} s: mindre trafikk og mindre filer. Mens det logger, oppdateres verdien på kortet like ofte.',
   'bench.plan.hint.mean': 'Én rad for hvert {s} s av denne datamaskinens klokke, med snitt, min, maks og antall av målingene i det.',
   'bench.plan.paced': 'Oppdateres hvert {s} s mens det logger',
+  'bench.plan.v.tol': '{plan}, bare når den endrer seg med mer enn {tol}',
+  'bench.plan.tol': 'Toleranse',
+  'bench.plan.tol.abs': 'Absolutt',
+  'bench.plan.tol.rel': 'Relativ',
+  'bench.plan.tol.unit': 'i målingens enhet',
+  'bench.plan.tol.supply': 'V eller A',
+  'bench.plan.tol.help': 'Endret betyr utenfor toleransen, som numpys isclose: |ny − siste rad| > absolutt + relativ × |siste rad|. Begge 0: enhver endring av målingen slik den ble sendt. Et flagg (over måleområdet) eller en utgang som slås av eller på teller alltid.',
+  'bench.plan.tol.badAbs': 'Et tall fra 0 og opp, for eksempel 0,001; fortsatt {v}.',
+  'bench.plan.tol.badRel': 'Fra 0 til 100 %; fortsatt {v} %.',
 };

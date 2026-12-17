@@ -3,7 +3,7 @@
 // components/Bench/LogPlan.tsx and StopAfter.tsx.
 
 import { adcPeriodMs } from '../drivers/hmc8012';
-import { DEFAULT_PLAN, estimateBytesPerHour, intervalOk, type LogPlan, MEAN_INTERVALS, type MeanInterval, samePlan, STOP_AHEAD_MAX_MS } from '../log/plan';
+import { DEFAULT_PLAN, estimateBytesPerHour, intervalOk, type LogPlan, MEAN_INTERVALS, type MeanInterval, samePlan, STOP_AHEAD_MAX_MS, tolAbsOk, toleranceOf, tolRelOk } from '../log/plan';
 
 /** A plan as one choice of a list (D70, D71): `every-hmc` (the default), `every-csv`, `mean-<s>` (always plain CSV:
  * the HMC format has one value column). One list, so a mean in the HMC format cannot be chosen at all. BL553:
@@ -14,7 +14,17 @@ import { DEFAULT_PLAN, estimateBytesPerHour, intervalOk, type LogPlan, MEAN_INTE
 export type PlanValue = 'every-hmc' | 'every-hmc-chg' | 'every-csv' | 'every-csv-chg' | `mean-${MeanInterval}` | `mean-${MeanInterval}-chg` | `interval-${number}-${'hmc' | 'csv'}` | `interval-${number}-${'hmc' | 'csv'}-chg`;
 export const PLAN_VALUES: readonly PlanValue[] = ['every-hmc', 'every-hmc-chg', 'every-csv', 'every-csv-chg', ...MEAN_INTERVALS.map((s) => `mean-${s}` as PlanValue)];
 
-export function planValue(p: LogPlan): PlanValue {
+/** BL557: a plan with a change tolerance has `-tol<abs>_<rel %>` after `-chg` (`every-hmc-chg-tol0.001_0.1`;
+ * `_`, as a number may hold a `-`: `1e-7`). */
+export type TolValue = `${PlanValue}-tol${number}_${number}`;
+
+export function planValue(p: LogPlan): PlanValue | TolValue {
+  const tol = toleranceOf(p);
+  const base = basicValue(p);
+  return tol === null ? base : (`${base}-tol${tol.abs}_${tol.relPct}` as TolValue);
+}
+
+function basicValue(p: LogPlan): PlanValue {
   const chg = p.changes === true ? '-chg' : '';
   const f = p.format === 'csv' ? 'csv' : 'hmc';
   if (p.rate.kind === 'every') return `every-${f}${chg}` as PlanValue;
@@ -23,7 +33,17 @@ export function planValue(p: LogPlan): PlanValue {
 }
 
 /** The plan of a value; `undefined` for any text `planValue` does not give. */
-export function planFromValue(v: string): LogPlan | undefined {
+export function planFromValue(text: string): LogPlan | undefined {
+  const t = /^(.*-chg)-tol([^_]+)_([^_]+)$/.exec(text);
+  const v = t === null ? text : t[1];
+  if (t === null) return basicPlan(v);
+  const abs = Number(t[2]);
+  const relPct = Number(t[3]);
+  const p = basicPlan(v);
+  return p !== undefined && tolAbsOk(abs) && tolRelOk(relPct) && (abs > 0 || relPct > 0) ? { ...p, tolerance: { abs, relPct } } : undefined;
+}
+
+function basicPlan(v: string): LogPlan | undefined {
   const chg = v.endsWith('-chg');
   const base = chg ? v.slice(0, -4) : v;
   const on = (p: LogPlan): LogPlan => (chg ? { ...p, changes: true } : p);

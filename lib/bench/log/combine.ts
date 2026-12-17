@@ -15,6 +15,9 @@
 // L1: a file of one reading every x s says so in its header (`# Rows: one reading as sent every x s` of plain CSV,
 // `#Logging Interval[s]` with `#Logged By;Instrument control, FETC? every x s` of the HMC format, and a supply's poll
 // interval as before); its reading period is x, so a row stands 1.5 x (and the keep-alive more on change).
+// BL557: an on-change file with a tolerance says it in the same line (`(tolerance … of the last row)`, plan.ts
+// `TOLERANCE_RE`); the combined file's header repeats it for that instrument (its bounds do not change: a row still
+// stands until the next).
 //
 // Times are the PC clock's, as the files have them: an HMC file's local time of day on its header's date with its
 // `#UTC Offset` (constant in a file: the writer starts a new file when the offset changes), a day added when the time
@@ -31,6 +34,7 @@ import type { TimeZone } from '../../serial/logger/format';
 import { settle } from '../clock';
 import { adcPeriodMs } from '../drivers/hmc8012';
 import { CsvRowWriter } from './csvFormat';
+import { TOLERANCE_RE } from './plan';
 import { EOL, LocalTime } from './hmcFormat';
 
 /** The rates a combined file can have (D73): one row every 0.2, 0.5, 1, 2, 5, 10 or 60 s. */
@@ -107,6 +111,8 @@ export interface DataHead {
   /** BL553: ms a row of an on-change file may stand before the next is due (the keep-alive interval its header
    * says); 0 for a file of every reading. */
   keepMs: number;
+  /** BL557: the tolerance of an on-change file as its header says it (`0.001 in the column's unit + 0.1 %`), absent for none. */
+  tol?: string;
   /** HMC: the header's date as local midnight in ms (as if UTC) and the file's UTC offset in ms. */
   day: number;
   offsetMs: number;
@@ -175,6 +181,16 @@ export function dataHead(name: string, b: Uint8Array): DataHead {
   }
   const keep = value(/^(?:# Rows: (?:every|one) reading as sent.* differs from the row before|#Logged By;.*only when the reading changes).* at least every (\d+(?:\.\d+)?) s/);
   const keepMs = keep === undefined ? 0 : Number(keep) * 1000;
+  let tolPart: { tol?: string } = {};
+  if (keepMs > 0) {
+    for (const l of lines) {
+      const m = TOLERANCE_RE.exec(l);
+      if (m !== null && (l.startsWith('# Rows: ') || l.startsWith('#Logged By;'))) {
+        tolPart = { tol: `${m[1]} in the column's unit + ${m[2]} %` };
+        break;
+      }
+    }
+  }
   if (f.startsWith('# Rohde&Schwarz ')) {
     const id = /^# Rohde&Schwarz (\S+); serial ([^;]+);/.exec(f);
     if (!id) throw new Error(`${name} does not say its instrument.`);
@@ -185,13 +201,13 @@ export function dataHead(name: string, b: Uint8Array): DataHead {
     const supply = column === SUPPLY_CSV;
     if (supply) {
       const p = supplyPeriod(name, value(/^# Polled every ([\d.]+) s/));
-      return { model: id[1], serial: id[2].trim(), supply, format: 'csv', quantity: '', unit: '', periodMs: p.ms, periodText: p.text, keepMs, day: 0, offsetMs: 0, dataAt };
+      return { model: id[1], serial: id[2].trim(), supply, format: 'csv', quantity: '', unit: '', periodMs: p.ms, periodText: p.text, keepMs, ...tolPart, day: 0, offsetMs: 0, dataAt };
     }
     const col = /^Time,([^,\[]+?)(?: \[([^\],]*)\])?$/.exec(column);
     if (!col || /^U1 /.test(col[1])) throw new Error(`${name} has columns a combined file does not know (${column}).`);
     const every = /^one reading as sent every ([\d.]+) s/.exec(rows);
     const p = every !== null ? intervalPeriod(name, every[1]) : meterPeriod(name, value(/ADC rate: (\w+)/));
-    return { model: id[1], serial: id[2].trim(), supply, format: 'csv', quantity: col[1], unit: col[2] ?? '', periodMs: p.ms, periodText: p.text, keepMs, day: 0, offsetMs: 0, dataAt };
+    return { model: id[1], serial: id[2].trim(), supply, format: 'csv', quantity: col[1], unit: col[2] ?? '', periodMs: p.ms, periodText: p.text, keepMs, ...tolPart, day: 0, offsetMs: 0, dataAt };
   }
   const supply = f.startsWith('#Device;');
   const model = supply ? f.slice(8).trim() : (/^"Rohde&Schwarz (\S+) /.exec(f)?.[1] ?? '');
@@ -203,14 +219,14 @@ export function dataHead(name: string, b: Uint8Array): DataHead {
   const offsetMs = (off[1] === '-' ? -1 : 1) * (Number(off[2]) * 60 + Number(off[3])) * 60_000;
   if (supply) {
     const p = supplyPeriod(name, value(/^#Logging Interval\[s\];([\d.]+)$/));
-    return { model, serial, supply, format: 'hmc', quantity: '', unit: '', periodMs: p.ms, periodText: p.text, keepMs, day, offsetMs, dataAt };
+    return { model, serial, supply, format: 'hmc', quantity: '', unit: '', periodMs: p.ms, periodText: p.text, keepMs, ...tolPart, day, offsetMs, dataAt };
   }
   const col = /^"([^"\[;]+?)(?:\[([^\]]*)\])?;Flag;Timestamp";?$/.exec(column);
   if (!col) throw new Error(`${name} has a column line a combined file does not know (${column}).`);
   // L1: an interval file of the tool's own says its seconds (a meter's own log on its stick keeps the ADC rate).
   const iv = /^#Logged By;Instrument control, FETC\? every /.test(value(/^(#Logged By;.*)$/) ?? '') ? value(/^#Logging Interval\[s\];([\d.]+)$/) : undefined;
   const p = iv !== undefined ? intervalPeriod(name, iv) : meterPeriod(name, value(/^#ADC Rate;(.*)$/)?.trim());
-  return { model, serial, supply, format: 'hmc', quantity: col[1], unit: col[2] ?? '', periodMs: p.ms, periodText: p.text, keepMs, day, offsetMs, dataAt };
+  return { model, serial, supply, format: 'hmc', quantity: col[1], unit: col[2] ?? '', periodMs: p.ms, periodText: p.text, keepMs, ...tolPart, day, offsetMs, dataAt };
 }
 
 // --- rows ---------------------------------------------------------------------------------------------------------
@@ -579,7 +595,7 @@ export async function combineFiles(sources: readonly CombineSource[], o: Combine
     tr.label = l;
     const names = h.supply ? ['U1 [V]', 'I1 [A]', 'U2 [V]', 'I2 [A]'] : [`${plain(h.quantity)}${h.unit ? ` [${plain(h.unit)}]` : ''}`];
     for (const n of names) columns.push(`${l} ${n}`);
-    const periods = [...new Set(tr.parts.map((p) => `${p.head.periodText} (a reading every ${seconds(p.head.periodMs)}${p.head.keepMs > 0 ? `; a row only when it changed and at least every ${seconds(p.head.keepMs)} so a row stands ${seconds(p.head.keepMs)} more` : ''})`))].join(' then ');
+    const periods = [...new Set(tr.parts.map((p) => `${p.head.periodText} (a reading every ${seconds(p.head.periodMs)}${p.head.keepMs > 0 ? `; a row only when it changed${p.head.tol !== undefined ? ` by more than ${plain(p.head.tol)} of the last row` : ''} and at least every ${seconds(p.head.keepMs)} so a row stands ${seconds(p.head.keepMs)} more` : ''})`))].join(' then ');
     const nn = nick.get(`${h.model}:${h.serial}`);
     lines.push(
       `# ${h.supply ? `${l} U1 I1 U2 I2` : `${l} ${plain(h.quantity)}`}: Rohde&Schwarz ${plain(h.model)} serial ${plain(h.serial)}${nn ? ` nickname ${nn}` : ''}; ${periods}; files ${tr.parts.map((p) => plain(p.src.name)).join(' ')}`,

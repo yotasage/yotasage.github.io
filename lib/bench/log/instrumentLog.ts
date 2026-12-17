@@ -34,6 +34,11 @@
 // with its keep-alive row due half an interval early so jitter never pushes it a whole interval late (an interval of
 // a minute or more writes every reading); a mean compares its mean, min and max as written (not the count) and holds
 // a row left out, as a reading is held, to close the file with.
+//
+// BL557: with a tolerance (`LogPlan.tolerance`), a number counts as the same while it is within the tolerance of the
+// last row written (numpy's isclose rule, `sameValue` of plan.ts; a supply each of U1, I1, U2, I2; a mean each of its
+// mean, min and max); a flag, a blank or an off channel that changes always counts. The reading held back is then
+// written as it was taken (its text may differ from the last row's within the tolerance).
 
 import type { MeterEvent, MeterReading, MeterState } from '../drivers/hmc8012';
 import type { SupplyEvent, SupplyReading } from '../drivers/hmc8042';
@@ -43,7 +48,7 @@ import type { EventLog } from './events';
 import { MeanAcc } from './average';
 import { csvMeterHeader, CsvRowWriter, csvSupplyHeader, isNumber } from './csvFormat';
 import { LocalTime, meterHeader, nanRow, RowWriter, supplyHeader } from './hmcFormat';
-import { DEFAULT_PLAN, dataTail, KEEP_ROW_MS, planOf, planText, samePlan, type DataFormat, type LogPlan, type LogRate } from './plan';
+import { DEFAULT_PLAN, dataTail, KEEP_ROW_MS, planOf, planText, samePlan, sameValue, type DataFormat, type LogPlan, type LogRate, type Tolerance, toleranceOf, toleranceWords } from './plan';
 import type { BenchStore } from './store';
 
 export type { DataFormat, LogPlan, LogRate } from './plan';
@@ -122,6 +127,8 @@ abstract class InstrumentLog {
   /** BL553: only rows that differ (with a keep-alive row); whether a row was written to compare with (false at a
    * start and after the link ended); and the stamp of a reading left out that is not written yet (NaN: none). */
   protected changes = false;
+  /** BL557: the tolerance of an on-change plan (null: the text as sent is compared exactly). */
+  protected tol: Tolerance | null = null;
   protected compared = false;
   protected heldT = Number.NaN;
   /** M1, plain CSV: the rows' buffer (made with the first such plan). */
@@ -144,7 +151,7 @@ abstract class InstrumentLog {
 
   /** The plan in effect. */
   get plan(): LogPlan {
-    return planOf({ rate: this.rate, format: this.format, changes: this.changes });
+    return planOf({ rate: this.rate, format: this.format, changes: this.changes, ...(this.tol !== null ? { tolerance: this.tol } : {}) });
   }
 
   /** M1: a new plan (checked by `planRefusal`). Applies at once when no file is open and nothing is gathered
@@ -169,6 +176,7 @@ abstract class InstrumentLog {
     this.intervalMs = p.rate.kind === 'mean' ? p.rate.intervalS * 1000 : 0;
     this.everyMs = p.rate.kind === 'interval' ? p.rate.intervalS * 1000 : 0;
     this.changes = p.changes === true;
+    this.tol = toleranceOf(p);
     this.compared = false;
     this.heldT = Number.NaN;
     this.takenT = -Infinity;
@@ -205,7 +213,7 @@ abstract class InstrumentLog {
     const fields = `${values},${this.meanCount()}`;
     this.resetMean();
     if (this.changes) {
-      if (values === this.lastMean && this.same(this.slotT)) {
+      if (this.sameMean(values) && this.same(this.slotT)) {
         this.heldT = this.slotT;
         this.heldMean = fields;
         this.stats.unchanged++;
@@ -216,6 +224,23 @@ abstract class InstrumentLog {
       this.compared = true;
     }
     this.writeMean(this.slotT, fields);
+  }
+
+  /** BL557: whether a mean row's `,mean,min,max…` is the same as the last row's, field by field within the
+   * tolerance (a blank field, no reading, only as a blank). */
+  private sameMean(values: string): boolean {
+    if (values === this.lastMean) return true;
+    if (this.tol === null) return false;
+    const a = values.split(',');
+    const b = this.lastMean.split(',');
+    if (a.length !== b.length) return false;
+    for (let k = 0; k < a.length; k++) if (!sameValue(a[k], b[k], this.tol)) return false;
+    return true;
+  }
+
+  /** BL557: the words a header adds for the tolerance: ` (tolerance … of the last row)`, or nothing. */
+  protected get tolWords(): string {
+    return this.tol === null ? '' : ` (${toleranceWords(this.tol)})`;
   }
 
   private writeMean(t: number, fields: string): void {
@@ -378,8 +403,11 @@ export class MeterLog extends InstrumentLog {
   /** The state the next header is written from. */
   state: MeterState | null = null;
   private fileKey = '';
-  /** BL553: the text of the last row written, and the value of the reading held back (its text is the same). */
+  /** BL553: the text and value of the last row written, and the reading held back (BL557: within the tolerance its
+   * text may differ from the last row's). */
   private lastText = '';
+  private lastValue = Number.NaN;
+  private heldText = '';
   private heldValue = Number.NaN;
   /** M1, a mean: the readings of the interval gathered. */
   private readonly acc = new MeanAcc();
@@ -408,11 +436,11 @@ export class MeterLog extends InstrumentLog {
       return csvMeterHeader({
         serial: this.identity.serial, firmware: this.identity.firmware, func: s.func, range: s.range, autoRange: s.autoRange, rate: s.rate,
         nullOn: s.nullOn, nullValue: s.nullValue, trigMode: s.trigMode,
-      }, this.rate, this.local, this.changes ? KEEP_ROW_MS / 1000 : 0);
+      }, this.rate, this.local, this.changes ? KEEP_ROW_MS / 1000 : 0, this.tolWords);
     }
     return meterHeader({
       serial: this.identity.serial, firmware: this.identity.firmware, func: s.func, range: s.range, autoRange: s.autoRange, rate: s.rate,
-      nullOn: s.nullOn, nullValue: s.nullValue, trigMode: s.trigMode, intervalS: this.everyMs / 1000, ...(this.changes ? { keepS: KEEP_ROW_MS / 1000 } : {}),
+      nullOn: s.nullOn, nullValue: s.nullValue, trigMode: s.trigMode, intervalS: this.everyMs / 1000, ...(this.changes ? { keepS: KEEP_ROW_MS / 1000, ...(this.tol !== null ? { tol: this.tolWords } : {}) } : {}),
     }, this.local);
   }
 
@@ -429,15 +457,19 @@ export class MeterLog extends InstrumentLog {
       return;
     }
     if (this.changes) {
-      // BL553: the text as sent holds the value and the flag (a reading that is no number is its text).
-      if (r.text === this.lastText && this.same(r.t)) {
+      // BL553: the text as sent holds the value and the flag (a reading that is no number is its text). BL557: two
+      // numbers within the tolerance are the same; an over range (no value) only as its text.
+      const tol = r.value === r.value && this.lastValue === this.lastValue ? this.tol : null;
+      if (sameValue(r.text, this.lastText, tol) && this.same(r.t)) {
         this.heldT = r.t;
+        this.heldText = r.text;
         this.heldValue = r.value;
         this.stats.unchanged++;
         return;
       }
       this.heldT = Number.NaN;
       this.lastText = r.text;
+      this.lastValue = r.value;
       this.compared = true;
     }
     this.write(r.t, r.text, r.value);
@@ -458,7 +490,7 @@ export class MeterLog extends InstrumentLog {
   }
 
   protected writeHeldReading(t: number): void {
-    if (this.state !== null) this.write(t, this.lastText, this.heldValue);
+    if (this.state !== null) this.write(t, this.heldText, this.heldValue);
   }
 
   /** `,mean,min,max` (and `meanCount`, the count); a reading that was no number (over range) is left out of all
@@ -489,8 +521,10 @@ export class SupplyLog extends InstrumentLog {
   /** M1, a mean: U1, I1, U2, I2 of the interval gathered, and the readings in it. */
   private readonly accs = [new MeanAcc(), new MeanAcc(), new MeanAcc(), new MeanAcc()];
   private count = 0;
-  /** BL553: U1, I1, U2, I2 of the last row written as sent (null an off channel); the reading held back is these. */
+  /** BL553: U1, I1, U2, I2 of the last row written as sent (null an off channel), and of the reading held back
+   * (BL557: within the tolerance they may differ from the last row's). */
   private readonly lastTexts: (string | null)[] = [null, null, null, null];
+  private readonly heldTexts: (string | null)[] = [null, null, null, null];
 
   constructor(store: BenchStore, events: EventLog, identity: LogIdentity, options: SupplyLogOptions = {}) {
     super(store, events, identity, options);
@@ -507,8 +541,8 @@ export class SupplyLog extends InstrumentLog {
     // L1: an interval plan polls once an interval.
     const paced = this.everyMs > 0;
     const intervalS = paced ? this.everyMs / 1000 : this.intervalS;
-    if (this.format === 'csv') return csvSupplyHeader({ model: this.identity.model, serial: this.identity.serial, firmware: this.identity.firmware, intervalS }, this.rate, this.local, keepS);
-    return supplyHeader({ model: this.identity.model, serial: this.identity.serial, firmware: this.identity.firmware, intervalS, ...(paced ? { paced } : {}), ...(keepS > 0 ? { keepS } : {}) }, this.local);
+    if (this.format === 'csv') return csvSupplyHeader({ model: this.identity.model, serial: this.identity.serial, firmware: this.identity.firmware, intervalS }, this.rate, this.local, keepS, this.tolWords);
+    return supplyHeader({ model: this.identity.model, serial: this.identity.serial, firmware: this.identity.firmware, intervalS, ...(paced ? { paced } : {}), ...(keepS > 0 ? { keepS, ...(this.tol !== null ? { tol: this.tolWords } : {}) } : {}) }, this.local);
   }
 
   /** A poll's reading: a row when an output is live and a value was read. */
@@ -547,8 +581,11 @@ export class SupplyLog extends InstrumentLog {
     }
     if (this.changes) {
       const last = this.lastTexts;
-      if (x[0] === last[0] && x[1] === last[1] && x[2] === last[2] && x[3] === last[3] && this.same(r.t)) {
+      const tol = this.tol;
+      if (sameValue(x[0] ?? null, last[0], tol) && sameValue(x[1] ?? null, last[1], tol) && sameValue(x[2] ?? null, last[2], tol) && sameValue(x[3] ?? null, last[3], tol) && this.same(r.t)) {
         this.heldT = r.t;
+        const h = this.heldTexts;
+        for (let k = 0; k < 4; k++) h[k] = x[k] ?? null;
         this.stats.unchanged++;
         return;
       }
@@ -570,7 +607,7 @@ export class SupplyLog extends InstrumentLog {
   }
 
   protected writeHeldReading(t: number): void {
-    this.write(t, this.lastTexts);
+    this.write(t, this.heldTexts);
   }
 
   /** `,mean,min,max` for U1, I1, U2, I2 (blank for a channel off the whole interval; a channel on for part of it

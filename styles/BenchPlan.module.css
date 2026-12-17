@@ -1,6 +1,6 @@
 /* Instrument control, step L2: a log plan as a logging mode (PlanControl in components/Bench/LogPlan.tsx), on the
    page's tokens (styles/BenchFrame.module.css). The mode's own controls stand under the mode, set off by a line at the
-   left. Under 760 px every target is 44 px high. */
+   left. Under 760 px every target is 44 px high. BL557: the tolerance fields reuse `.field` and `.secs`. */
 
 .plan {
   display: grid;
@@ -41,6 +41,10 @@
 
 .secs[aria-invalid='true'] {
   border-color: var(--bn-bad);
+}
+
+.unit {
+  color: var(--bn-ink-2);
 }
 
 .radio input {

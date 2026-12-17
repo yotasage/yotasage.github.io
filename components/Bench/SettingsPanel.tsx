@@ -164,7 +164,7 @@ export default function SettingsPanel({ settings, update, models, connected, onD
               {all.map((model) => (
                 <div key={model} className={styles.setRow} data-set={`plan-${model}`}>
                   <span id={`bench-plan-m-${model}`}>{t('bench.plan.model', { model })}</span>
-                  <PlanControl settings={settings} update={update} scope={modelScope(model)} chain={[modelScope(model)]} levelName={() => t('bench.view.level.tool')} labelId={`bench-plan-m-${model}`} />
+                  <PlanControl settings={settings} update={update} scope={modelScope(model)} chain={[modelScope(model)]} levelName={() => t('bench.view.level.tool')} labelId={`bench-plan-m-${model}`} tolUnit={/^HMC8042$/i.test(model) ? t('bench.plan.tol.supply') : undefined} />
                 </div>
               ))}
             </div>

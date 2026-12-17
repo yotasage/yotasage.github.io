@@ -212,6 +212,14 @@ this computer, to download from Files and attach to an issue. While it is on, th
     when). The first reading after a start, a new file or a lost link is always written, and so is the last one
     before a stop. The file's header says it was written this way, and **Combine files** lets each row stand until
     the next. The size beside Start then says "at most", since a reading that changes every time writes every row.
+    Under the box, a **Tolerance** lets a noisy but steady reading write rows only on a real change: **Absolute**
+    (in the reading's own unit: V, A, Ω, °C …, as the meter's function or the supply's U and I) and **Relative**
+    (in % of the last row's value). A reading counts as changed when it is beyond the tolerance, as numpy's
+    `isclose` decides it: |new − last row| > absolute + relative × |last row| (so with both set, their sum is the
+    allowance). Both 0, the default, writes every change of the reading as sent. A flag such as Overrange, or an
+    output switched on or off, always counts; a supply compares each channel's voltage and current, a mean its mean,
+    min and max. A reading left out is the one written when the file closes, as it was taken. The file's header and
+    a combined file's say the tolerance.
 - Beside **Start logging** and **Start all**, "≈ 1.6 MB an hour" says how fast the files will grow with the choice
   made (a supply with every output off writes nothing, so none is shown for it).
 - A change while a log runs applies at its next start; its card says so.
