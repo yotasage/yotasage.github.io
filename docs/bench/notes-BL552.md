@@ -32,7 +32,34 @@ Slices of 256 kB with a new task between them; the worker's polls are timers, so
 1. **On by default** ("Compress finished files", Settings, Logging; a line under it says how to turn it off).
 2. **The folder copy stays plain**; "Compress in the folder too" was not built (BL558): you open the files in other
    programs, and the live copy joins parts at a file's close, so a compressed copy means writing it again.
-3. **Download decompresses in memory** before it is offered: fine for a night's files; a debug log at its 200 MB
-   cap would take that much memory (streaming to disk: BL558). ".gz" beside Download gives the stored file.
+3. **Download unpacks as a stream** (BL558, below): the page never holds the file, also for a debug log at its
+   200 MB cap. ".gz" beside Download gives the stored file.
 4. Very small files are compressed too (a 342 B file became 268 B): harmless, and kept simple.
 5. Measured in Node, not yet in Edge on the lab PC with a real night.
+
+## Streamed downloads (BL558, 2026-12-17)
+
+Download of a compressed file (and ".gz" of a file kept plain) built the Blob from every chunk gathered in the
+worker's JS heap. `gunzipBlob` and `gzipBlob` now pipe the file through DecompressionStream (CompressionStream) into
+`new Response(stream).blob()`: the browser takes the chunks into its own blob storage as they come. A debug log's
+parts are such Blobs joined by reference, and a recovered file is a slice of one, so neither copies.
+
+Measured in Edge (headless, this PC) with `scripts/harness/bench/ui/measure-unpack.mjs`: a gzip file in OPFS unpacked
+to a Blob on the page (the worker runs the same code). JS heap = V8's used size plus ArrayBuffer backing stores,
+polled every 20 ms, garbage included; "browser" = the browser process's private bytes with the Blob still held.
+
+| Way | 50 MB: JS heap peak | 50 MB: browser | 200 MB: JS heap peak | 200 MB: browser | 200 MB: time |
+| --- | --- | --- | --- | --- | --- |
+| Chunks gathered into one Blob (BL552) | 64 MB | +48 MB | 190 MB | +200 MB | 5.0 s |
+| Blob parts of 4 MB | 49 MB | +50 MB | 61–63 MB | +201 MB | 4.7–5.5 s |
+| `Response(stream).blob()` (chosen) | 31 MB | +5 MB | 24–56 MB | +15 MB | 4.3–4.6 s |
+| A temporary OPFS file | 44 MB | +1 MB | (not run) | | |
+
+- `Response.blob()` keeps the JS heap bounded (what is left is garbage until a collection, not the file) and Chrome
+  writes a blob built from a stream to disk when it is large, so the browser process grows by little too. Blob parts
+  bound the JS heap only; the bytes then sit in the browser process's memory.
+- A temporary OPFS file was as good but needs a file that lives until the download has read it, with no event to say
+  when, and a sweep after a crash: not worth it when `Response.blob()` does the same.
+- The longest gap of a 5 ms timer while 200 MB were unpacked was 47 ms either way (with the heap polled every 20 ms),
+  so the worker's polls go on.
+- Not measured: Firefox, and a real 200 MB debug log on the lab PC.

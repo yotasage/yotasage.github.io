@@ -112,18 +112,26 @@ export async function gunzipEach(gz: Blob, each: (chunk: Uint8Array) => void, o:
   return { bytes, hash };
 }
 
-/** The plain bytes of a gzip file as a Blob of `type` (made in memory). */
-export async function gunzipBlob(gz: Blob, type = ''): Promise<Blob> {
-  const parts: Uint8Array<ArrayBuffer>[] = [];
-  await gunzipEach(gz, (c) => parts.push(c as Uint8Array<ArrayBuffer>));
-  return new Blob(parts, { type });
+/**
+ * BL558: a stream (the file through a DecompressionStream or CompressionStream) as a Blob of `type`, without holding
+ * it in the JS heap: `Response.blob()` hands the chunks to the browser's own blob storage as they come, and Chrome
+ * writes a blob built from a stream to disk when it is large. Measured in Edge (notes-BL552.md, "Streamed downloads"): a debug log of 200 MB
+ * unpacked this way peaked at 24–56 MB of JS heap (garbage chunks before a collection) and left the browser process
+ * 15 MB larger; gathered as chunks into one Blob, it took 190 MB of JS heap and 200 MB in the browser process.
+ */
+async function streamBlob(stream: ReadableStream<Uint8Array>, type: string): Promise<Blob> {
+  const b = await new Response(stream as ReadableStream<Uint8Array<ArrayBuffer>>).blob();
+  return b.type === type ? b : b.slice(0, b.size, type);
 }
 
-/** A gzip of `plain` as a Blob (in memory): "Download compressed" of a file kept plain. */
-export async function gzipBlob(plain: Blob, o: SliceOptions = {}): Promise<Blob> {
-  const parts: Uint8Array<ArrayBuffer>[] = [];
-  await gzipInto(plain, (c) => void parts.push(c as Uint8Array<ArrayBuffer>), o);
-  return new Blob(parts, { type: GZ_MIME });
+/** The plain bytes of a gzip file as a Blob of `type`, streamed (BL558; throws on a cut or damaged file). */
+export function gunzipBlob(gz: Blob, type = ''): Promise<Blob> {
+  return streamBlob(gz.stream().pipeThrough(new DecompressionStream('gzip')), type);
+}
+
+/** A gzip of `plain` as a Blob, streamed (BL558): "Download compressed" of a file kept plain. */
+export function gzipBlob(plain: Blob): Promise<Blob> {
+  return streamBlob(plain.stream().pipeThrough(new CompressionStream('gzip')), GZ_MIME);
 }
 
 /** The plain size gzip's trailer gives (ISIZE: the size modulo 2³², exact below 4 GiB). */
@@ -191,7 +199,7 @@ export async function settlePair(dir: DirLike, name: string): Promise<'plain' | 
   return gz !== null ? 'gz' : 'none';
 }
 
-/** The plain bytes of `<name>` (the file itself) or of `<name>.gz` (decompressed, in memory), typed `type`. Every
+/** The plain bytes of `<name>` (the file itself) or of `<name>.gz` (decompressed, streamed), typed `type`. Every
  * reader of a file that may be compressed goes through this. */
 export async function openPlain(dir: DirLike, name: string, type = ''): Promise<Blob> {
   const plain = await fileOf(dir, name);
@@ -201,7 +209,7 @@ export async function openPlain(dir: DirLike, name: string, type = ''): Promise<
   return gunzipBlob(gz, type);
 }
 
-/** `<name>` as gzip: `<name>.gz` itself, or the plain file compressed now (in memory). */
+/** `<name>` as gzip: `<name>.gz` itself, or the plain file compressed now (streamed). */
 export async function openGz(dir: DirLike, name: string): Promise<Blob> {
   const gz = (await fileOf(dir, name)) === null ? await fileOf(dir, name + GZ) : null;
   if (gz !== null) return gz.slice(0, gz.size, GZ_MIME);

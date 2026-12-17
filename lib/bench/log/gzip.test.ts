@@ -80,6 +80,9 @@ test('BL552 a crash at each stage of a compress: recovery keeps the plain file a
   // 1. Cut while the .gz was written: half of it beside the plain file.
   const dir = await dirWith('p_part-2.txt', text);
   const whole = new Uint8Array(await (await gzipBlob(new Blob([bytes]))).arrayBuffer());
+  // BL558: the streamed unpack of a cut file fails as the gathered one did, and a whole one gives the bytes back.
+  await assert.rejects(gunzipBlob(new Blob([whole.slice(0, whole.length >> 1)])));
+  assert.equal(await (await gunzipBlob(new Blob([whole]), 'text/plain')).text(), text);
   const half = (await dir.getFileHandle('p_part-2.txt.gz', { create: true })) as MemFile;
   const w = await half.createWritable();
   await w.write(whole.slice(0, whole.length >> 1));

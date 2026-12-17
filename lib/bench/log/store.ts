@@ -297,7 +297,7 @@ export class BenchStore {
     return logBlob(await this.journal.file(entry), entry.format);
   }
 
-  /** BL552: a released file as gzip (its `.gz`, or compressed now in memory when it is kept plain). */
+  /** BL552: a released file as gzip (its `.gz`, or compressed now, streamed (BL558), when it is kept plain). */
   async gzBlob(entry: JournalEntry): Promise<Blob> {
     if (!this.free.has(entry.id) || entry.state === 'open') throw new Error(`${entry.name} is still being written`);
     await this.gate(`${this.session}/${entry.id}`);
@@ -414,7 +414,7 @@ export async function recoveredBlob(file: RecoveredFile): Promise<Blob> {
   return logBlob(await logFile(f), f.entry.format, f.keep);
 }
 
-/** BL552: a recovered file as gzip (its `.gz`, or compressed now in memory). */
+/** BL552: a recovered file as gzip (its `.gz`, or compressed now, streamed: BL558). */
 export async function recoveredGz(file: RecoveredFile): Promise<Blob> {
   const f = file.found;
   if (packedFound.has(f)) return (await (await f.dir.getFileHandle(f.entry.id + GZ)).getFile()).slice(0, undefined, GZ_MIME);
