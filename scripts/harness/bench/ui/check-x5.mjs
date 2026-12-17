@@ -288,13 +288,16 @@ export async function x5Checks(page, { check, shots, downloads }) {
   await tick('instruments', false);
   await tick('counters', false);
   await tick('diagnostics', false);
+  await tick('debugLog', false); // G3: the debug log's summary is a sixth part
   const j3 = await copyNow();
-  for (const p of ['instruments', 'counters', 'diagnostics', 'session', 'page']) await tick(p, true);
+  for (const p of ['instruments', 'counters', 'diagnostics', 'session', 'page', 'debugLog']) await tick(p, true);
+  // G3: the debug log's part is in `included` when ticked (its summary only while the log is on).
+  const parts = (j, base) => j.included.join() === base || j.included.join() === `${base},debugLog`;
   await fill(page, IN_DBG('[data-part="entries"]'), '200');
   const noContents = j1.session.files.every((f) => !('text' in f) && !('content' in f) && !('blob' in f));
-  check('y8 Copy debug copies JSON with the chosen parts only', g0.modal && g0.label === 'Copy debug' && g0.focus === 'debug-copy' && g0.checked === 'true,true,true,true,true'
-    && j1.kind === 'bench-debug' && j1.included.join() === 'instruments,counters,diagnostics,session,page' && 'session' in j1 && 'page' in j1 && /Edg|Chrome/.test(j1.page.userAgent) && j1.page.screen.width > 0 && typeof j1.page.commit === 'string' && instOk(j1, ['status', 'counters', 'latency', 'diagnostics', 'reading'], 200) && noContents
-    && j2.included.join() === 'instruments,counters,diagnostics' && !('page' in j2) && !('session' in j2) && !('ports' in j2) && !('clock' in j2) && instOk(j2, ['status', 'counters', 'diagnostics'], 5) && j2.instruments.some((i) => i.diagnostics.entries.length === 5)
+  check('y8 Copy debug copies JSON with the chosen parts only', g0.modal && g0.label === 'Copy debug' && g0.focus === 'debug-copy' && g0.checked === 'true,true,true,true,true,true'
+    && j1.kind === 'bench-debug' && parts(j1, 'instruments,counters,diagnostics,session,page') && 'session' in j1 && 'page' in j1 && /Edg|Chrome/.test(j1.page.userAgent) && j1.page.screen.width > 0 && typeof j1.page.commit === 'string' && instOk(j1, ['status', 'counters', 'latency', 'diagnostics', 'reading'], 200) && noContents
+    && parts(j2, 'instruments,counters,diagnostics') && !('page' in j2) && !('session' in j2) && !('ports' in j2) && !('clock' in j2) && instOk(j2, ['status', 'counters', 'diagnostics'], 5) && j2.instruments.some((i) => i.diagnostics.entries.length === 5)
     && j3.included.join() === '' && !('instruments' in j3) && Object.keys(j3).join() === 'kind,format,protocol,t,iso,included',
     `modal ${g0.modal}, "${g0.label}", focus on "${g0.focus}", all parts ticked, "${g0.size}"; all parts: ${Object.keys(j1).join(', ')} (page ${j1.page.window.width}×${j1.page.window.height}, commit "${j1.page.commit}"), entries per instrument ${j1.instruments.map((i) => i.diagnostics.entries.length).join('/')}; without page and session, 5 entries: ${Object.keys(j2).join(', ')}, entries ${j2.instruments.map((i) => i.diagnostics.entries.length).join('/')}; nothing ticked: ${Object.keys(j3).join(', ')}`);
 

@@ -147,6 +147,13 @@ export async function k3Checks(page, { check, boot, shots }) {
   // ---- q4: Connect on load, off by default; on, a reload connects without a click ------------------------------------
   await openSettings(page);
   const def = await page.eval(`({ box: ${BOX}.checked, stored: JSON.parse(localStorage.getItem('bench.settings') || '{}').connectOnLoad })`);
+  // G3: "Reconnect after a reload" (on by default) brings back what this tab had connected: off while q4 checks Connect on load.
+  const RECON = `document.querySelector('#bench-set-reconnect input')`;
+  const reconDefault = await page.eval(`${RECON} !== null && ${RECON}.checked`);
+  if (reconDefault) {
+    await page.click(RECON);
+    await sleep(300);
+  }
   await at(page, '#sim-idle');
   await sleep(4000);
   const off = await page.eval(`({ panels: ${PANELS}.length, connects: ${K3}.filter((m) => m.type === 'connect').length, sim: ${K3}.filter((m) => m.type === 'simulate').map((m) => m.test).join(), done: document.querySelector('[data-testid="bench-col-done"]') !== null })`);
@@ -164,8 +171,12 @@ export async function k3Checks(page, { check, boot, shots }) {
   await page.click(BOX);
   await sleep(300);
   const after = await page.eval(`JSON.parse(localStorage.getItem('bench.settings')).connectOnLoad`);
+  if (reconDefault && !(await page.eval(`${RECON}.checked`))) {
+    await page.click(RECON);
+    await sleep(300);
+  }
   check('q4 Connect on load is off by default; on, a reload connects every instrument without a click and says so', def.box === false && def.stored !== true && off.panels === 0 && off.connects === 0 && off.sim === 'idle' && !off.done
-    && stored === true && on.connects === '' && /^Connected on load \(setting\)\./.test(on.done ?? '') && after === false,
+    && stored === true && on.connects === '' && /^Connected on load \(setting\)\./.test(on.done ?? '') && after === false && reconDefault,
     `default: box ${def.box}, stored ${def.stored}; off, #sim-idle: ${off.panels} panels, ${off.connects} connect posted after 4 s; on (stored ${stored}): four connected ${ms} ms after the reload with ${on.connects === '' ? 'one "Connect all"' : `connects "${on.connects}"`}, "${on.done}"; its Change focused the setting, turned off again (${after})`);
 
   // ---- q5: Stop the stream, only on a streaming port, behind its Confirm; the meter ends connected ----------------------
