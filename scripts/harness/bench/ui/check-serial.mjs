@@ -1,13 +1,14 @@
 // Step K5 (D28, D62): the page over Web Serial, through the same transport a real instrument uses, with the serial
 // monitor's fake Web Serial (scripts/harness/serial/fakeSerial.js and lib.mjs's fakeSerialScript, unchanged) in the
 // tab and in the bench worker, its ports driven by the bench's simulators (fake/devices.mjs). Run by
-// `check.mjs --serial`; the checks are w1–w13 in README.md. Nothing is sent to a real instrument: the fake replaces
+// `check.mjs --serial`; the checks are w1–w17 in README.md (w13–w17: BL528). Nothing is sent to a real instrument: the fake replaces
 // `navigator.serial` before any script of the page or the worker runs (w1), and no real port is ever granted.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sleep, until } from './cdp.mjs';
-import { button, count, fileRow, PANELS, READ_FILES, READ_PANELS, rowsOf, SESSION } from './dom.mjs';
+import { fill } from './check-view.mjs';
+import { button, count, fileRow, LANGUAGE, OVERFLOW, PANELS, READ_FILES, READ_PANELS, rowsOf, SESSION } from './dom.mjs';
 import { build, SERIALS, SLOTS } from './fake/devices.mjs';
 import { fakeTab, interceptWorker } from './fake/inject.mjs';
 import { checkMeterFile, checkSupplyFile, largestGap } from './files.mjs';
@@ -20,6 +21,17 @@ const PORTS = `[...document.querySelectorAll('li[data-port]')].map((li) => ({ id
 const FAKE = (expr) => `(async () => { const f = window.__fakeSerial; return ${expr}; })()`;
 const CARD = (n) => `${PANELS}[${n}]`;
 const IN = (n, sel) => `${CARD(n)}.querySelector('${sel}')`;
+/** BL528: the index of the card of the instrument with this serial (the order of the cards is not the slots'). */
+const cardOf = (page, serial) => page.eval(`${PANELS}.findIndex((p) => p.querySelector('header b') !== null && p.querySelector('header b').textContent === ${JSON.stringify(serial)})`);
+/** Every status of one card, read every 50 ms for `ms`, in order without repeats. */
+async function statuses(page, serial, ms) {
+  const seen = [];
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) {
+    const st = await page.eval(`(() => { const p = ${PANELS}.find((x) => x.querySelector('header b') !== null && x.querySelector('header b').textContent === ${JSON.stringify(serial)}); return p ? p.dataset.status : 'none'; })()`);
+    if (seen[seen.length - 1] !== st) seen.push(st);
+  }
+  return seen;
+}
 
 /** The bench worker of a tab (the newest that holds the fake and the marker). */
 async function benchWorker(page) {
@@ -379,6 +391,127 @@ export async function serialChecks(browser, base, { check, minutes = 0.5, errors
         `"${saved9.text}" after ${took9} ms; downloaded ${text9.length} bytes, the fake's file ${truth9 === null ? 'null' : truth9.length} bytes, ${text9 === truth9 ? 'equal' : 'DIFFERENT'}; lines to meter 2 with DATA: ${to9.filter((l) => /^DATA/.test(l)).join(' | ')}; the next line ${quiet9} ms after DATA:DATA?`);
       await page2.click(IN(1, '[data-act="flip"]'));
     }
+
+    // ---- w13 (BL528): receive errors on meter 1's port: Break, Framing, Buffer overrun; the link goes on ------------------
+    // The fake errors the port's readable as Chromium does (each a recoverable DOMException); SerialLink takes a new
+    // reader. A reply cut by one is at worst a missed poll: the meter stays connected and keeps being read.
+    const m1 = await cardOf(page2, SERIALS[0]);
+    await pull(page2, lines2, cursor2);
+    const before13 = lines2.length;
+    const seen13 = [];
+    for (const kind of ['BreakError', 'FramingError', 'BufferOverrunError']) {
+      await page2.eval(FAKE(`f.inject(${SLOTS.meter1}, '${kind}')`));
+      seen13.push(...(await statuses(page2, SERIALS[0], 1000)));
+    }
+    const tInj = Date.now();
+    await sleep(2500);
+    await pull(page2, lines2, cursor2);
+    const after13 = lines2.slice(before13).filter((l) => l.port === 'bench-port-1');
+    const late13 = after13.filter((l) => l.at >= tInj).length;
+    const p13 = (await page2.eval(READ_PANELS))[m1];
+    check('w13 Break, Framing and Buffer overrun errors on meter 1\'s port (the fake\'s inject): it stays connected and is read on, with no reconnect',
+      seen13.every((st) => st === 'connected') && p13.status === 'connected' && late13 >= 5 && !after13.some((l) => l.line === '*IDN?'),
+      `statuses while injecting: ${[...new Set(seen13)].join(', ')}; ${after13.length} lines to meter 1 over the injections, ${late13} in the 2.5 s after the last, *IDN? among them ${after13.filter((l) => l.line === '*IDN?').length} times; now ${p13.status}${p13.pill ? ` (${p13.pill})` : ''}`);
+
+    // ---- w14 (BL528): a NetworkError without a disconnect event on supply 1's port: lost, then back on the same port ------
+    // The port stays plugged in (no `disconnect`), so the link is "lost" with its port still there and tried again;
+    // the reopen identifies it first (*IDN?) and binds it by its serial, not frozen (the fake's close returns).
+    await pull(page2, lines2, cursor2);
+    const before14 = lines2.length;
+    const t14 = Date.now();
+    await page2.eval(FAKE(`f.inject(${SLOTS.supply1}, 'NetworkError')`));
+    const seen14 = await statuses(page2, SERIALS[2], 1500);
+    await until('supply 1 connected again', 20000, async () => (await page2.eval(READ_PANELS))[await cardOf(page2, SERIALS[2])].status === 'connected', 100);
+    const back14 = Date.now() - t14;
+    await sleep(1500);
+    await pull(page2, lines2, cursor2);
+    const to14 = lines2.slice(before14).filter((l) => l.port === 'bench-port-3').map((l) => l.line);
+    const fake14 = await page2.eval(FAKE(`(await f.state())[${SLOTS.supply1}]`));
+    const ports14 = (await page2.eval(PORTS)).filter((x) => x.status === 'frozen');
+    check('w14 a NetworkError without a disconnect event on supply 1\'s port: the link ends, the port (still plugged in) is opened again, identified by *IDN? and bound, not frozen',
+      seen14.some((st) => st === 'lost' || st === 'notAnswering') && to14.includes('*IDN?') && fake14.plugged && ports14.length === 0,
+      `statuses after the inject: ${seen14.join(' → ')}; connected again ${back14} ms after it; ${to14.length} lines to its port after it, *IDN? ${to14.includes('*IDN?') ? `the ${to14.indexOf('*IDN?') + 1}. line` : 'NOT sent'}; the slot plugged ${fake14.plugged}; frozen ports ${ports14.length}`);
+
+    // ---- w15 (BL528): the console's refusals and a nickname over Web Serial ------------------------------------------------
+    // K3's q2 and q3 on `#sim`, here on a real transport: nothing refused reaches the port, the name is the page's and
+    // the worker's only (no line sent for it), and it is cleared again so tab 3 (rm7–rm8) finds the plain names.
+    await pull(page2, lines2, cursor2);
+    const before15 = lines2.length;
+    await page2.click(IN(m1, '[data-act="flip"]'));
+    await until('meter 1\'s console', 3000, () => page2.eval(`${IN(m1, '[data-testid="bench-console"]')} !== null`));
+    const SAID15 = `(() => { const e = ${IN(m1, '[data-testid="bench-console"] [data-said="refused"], [data-testid="bench-console"] [data-said="failed"]')}; return e ? e.dataset.said + ': ' + e.textContent : ''; })()`;
+    const refusals = [];
+    for (const [line, want] of [['MEAS:VOLT?', /MEAS queries are never sent/], ['*RST;*IDN?', /One query per line/], ['SYST:TIME 1,2,3', /is not a query/], ['FOO:BAR?', /list of read-only queries/]]) {
+      await fill(page2, IN(m1, '[data-act="console-line"]'), line);
+      await page2.click(IN(m1, '[data-act="console-send"]'));
+      await until(`the refusal of ${line}`, 4000, async () => want.test(await page2.eval(SAID15)));
+      refusals.push(await page2.eval(SAID15));
+    }
+    await fill(page2, IN(m1, '[data-act="nick-field"]'), 'x;y');
+    await page2.click(IN(m1, '[data-act="nick-save"]'));
+    await until('the name refused', 3000, () => page2.eval(`${IN(m1, '[data-testid="bench-nickname"] [data-said="refused"]')} !== null`));
+    await fill(page2, IN(m1, '[data-act="nick-field"]'), '  Bench DMM ');
+    await page2.click(IN(m1, '[data-act="nick-save"]'));
+    await until('the name on the card', 4000, () => page2.eval(`(${IN(m1, 'header [data-testid="bench-nick"]')} || {}).textContent === 'Bench DMM'`));
+    const named = await page2.eval(`${CARD(m1)}.getAttribute('aria-label')`);
+    await fill(page2, IN(m1, '[data-act="nick-field"]'), '');
+    await page2.click(IN(m1, '[data-act="nick-save"]'));
+    await until('the name taken away', 4000, () => page2.eval(`${IN(m1, 'header [data-testid="bench-nick"]')} === null`));
+    const cleared = await page2.eval(`${CARD(m1)}.getAttribute('aria-label')`);
+    await sleep(800);
+    await pull(page2, lines2, cursor2);
+    const to15 = lines2.slice(before15).filter((l) => l.port === 'bench-port-1').map((l) => l.line);
+    const leaked = to15.filter((l) => /MEAS|RST|FOO|SYST:TIME 1|Bench|x;y/.test(l));
+    await page2.click(IN(m1, '[data-act="flip"]'));
+    check('w15 over Web Serial the console\'s refusals are said in words and nothing refused reaches the meter; a nickname is refused, saved and cleared with no line sent for it',
+      refusals.length === 4 && refusals.every((r) => /^refused: Not sent\./.test(r)) && leaked.length === 0 && to15.length > 0 && named === `Bench DMM (HMC8012 ${SERIALS[0]})` && cleared === `HMC8012 ${SERIALS[0]}`,
+      `${refusals.map((r) => `"${r.slice(9, 70)}…"`).join(', ')}; ${to15.length} lines to meter 1 meanwhile, ${leaked.length} of them refused or naming lines${leaked.length ? `: ${leaked.join(', ')}` : ''}; named "${named}", cleared "${cleared}"`);
+
+    // ---- w16 (BL528, D48): a port whose close never returns, on the real transport: frozen, and never opened again --------
+    // The close of supply 2's fake port (in the worker, this port object only) is made to never return before its
+    // Disconnect: after CLOSE_RACE_MS (2 s) the port is frozen, the card says so, and no line reaches it after.
+    const s2 = await cardOf(page2, SERIALS[3]);
+    const hung = await worker2.eval(`(async () => { const p = (await navigator.serial.getPorts()).find((x) => x._slot === ${SLOTS.supply2} && x._open); if (!p) return false;
+      p.close = () => { self.__hungCloses = (self.__hungCloses || 0) + 1; return new Promise(() => {}); }; return true; })()`);
+    if (await page2.eval(`${IN(s2, '[data-act="disconnect"]')} === null`)) await page2.click(IN(s2, '[data-act="flip"]'));
+    await page2.click(IN(s2, '[data-act="disconnect"]'));
+    await sleep(150);
+    if (await page2.eval(`document.querySelector('[data-act="disconnect-yes"]') !== null`)) await page2.click(`document.querySelector('[data-act="disconnect-yes"]')`);
+    const t16 = Date.now();
+    await until('supply 2 frozen', 8000, async () => (await page2.eval(READ_PANELS))[s2].status === 'frozen', 100);
+    const frozenMs = Date.now() - t16;
+    await pull(page2, lines2, cursor2);
+    const before16 = lines2.length;
+    const connect16 = await page2.eval(`(() => { const b = ${IN(s2, '[data-act="connect"]')}; return b === null ? 'none' : b.disabled ? 'off' : 'on'; })()`);
+    if (connect16 === 'on') await page2.click(IN(s2, '[data-act="connect"]'));
+    await sleep(3000);
+    await pull(page2, lines2, cursor2);
+    const p16 = (await page2.eval(READ_PANELS))[s2];
+    const to16 = lines2.slice(before16).filter((l) => l.port === 'bench-port-4').length;
+    const closes = await worker2.eval(`self.__hungCloses || 0`);
+    const port16 = (await page2.eval(PORTS)).filter((x) => x.status === 'frozen');
+    check('w16 (D48) a port whose close never returns, on the real transport: frozen about 2 s after Disconnect, said on the card, and never opened again (Connect included)',
+      hung && closes === 1 && frozenMs >= 1500 && frozenMs <= 5000 && p16.status === 'frozen' && /USB stuck: its port does not close/.test(p16.statusText) && to16 === 0,
+      `close hung ${closes} time(s); frozen ${frozenMs} ms after Disconnect; card "${p16.statusText.trim().slice(0, 90)}"; Connect ${connect16}${connect16 === 'on' ? ' (pressed)' : ''}; ${to16} lines to its port in the 3 s after; port lines frozen: ${port16.length ? port16.map((x) => `"${x.text.slice(0, 60)}"`).join(', ') : 'none'}`);
+
+    // ---- w17 (BL528): the port lines (the streaming meter's, a frozen port's if listed) at 390 px and in Bokmål ------------
+    // The language is changed at 1280 px, where its button is in the site's header (at 390 px the click did not reach it).
+    await page2.click(LANGUAGE);
+    await sleep(600);
+    await page2.size(390, 844, true);
+    await sleep(600);
+    const ph17 = await page2.eval(`({ ...${OVERFLOW}, n: document.querySelectorAll('li[data-port]').length, wide: [...document.querySelectorAll('li[data-port], li[data-port] *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 0.5).length,
+      lang: (() => { const b = ${LANGUAGE}; if (!b) return 'none'; const r = b.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) + ' ' + Math.round(r.width) + '×' + Math.round(r.height); })(),
+      low: [...document.querySelectorAll('li[data-port] button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height < 43.5; }).map((b) => b.dataset.act || b.textContent.trim()) })`);
+    const nb17 = { ports: await page2.eval(PORTS), card: (await page2.eval(READ_PANELS))[s2].statusText };
+    await page2.size(1280, 900);
+    await sleep(400);
+    await page2.click(LANGUAGE);
+    await sleep(400);
+    const stream17 = nb17.ports.find((x) => x.status === 'streaming');
+    check('w17 in Bokmål at 390 px the port lines fit with no sideways scroll and 44 px buttons, the streaming meter\'s line and the frozen supply in Norwegian',
+      ph17.n >= 1 && ph17.scroll <= ph17.inner && ph17.wide === 0 && ph17.low.length === 0 && stream17 !== undefined && /strømmer avlesningene sine av seg selv/.test(stream17.text) && /USB henger/.test(nb17.card),
+      `${ph17.n} port lines; scrollWidth ${ph17.scroll} of ${ph17.inner}, ${ph17.wide} past the edge, buttons under 44 px: ${ph17.low.length ? ph17.low.join(', ') : 'none'}; Bokmål: ${nb17.ports.map((x) => `${x.status} "${x.text.slice(0, 70)}…"`).join('; ')}; supply 2's card "${nb17.card.trim().slice(0, 70)}"; the language button at 390 px ${ph17.lang}`);
 
     // ---- w12: nothing outside the allow-lists reached any fake device during the whole run -----------------------------
     await pull(page2, lines2, cursor2);
