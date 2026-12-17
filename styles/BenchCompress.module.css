@@ -80,6 +80,13 @@
   font-size: 0.8125rem;
 }
 
+/* Reset to defaults is a link-like button: at phone width as tall as the other controls (44 px). */
+@media (max-width: 759px) {
+  .reset {
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 560px) {
   .wrap {
     padding-right: 0;

@@ -34,3 +34,21 @@ typecheck and check:repo pass; the owner's dev server answers 200. No browser ru
 - fl13 (same file) relies on the default (data When finished): unchanged.
 - Worth adding: the table at 390 px (one block per type, no sideways scroll), the folder `.gz` after Stop with a folder
   set (the Files line's target ends in `.gz`), and Reset to defaults.
+
+## Checks added
+
+`check-c9-gz.mjs` `tableChecks` (called by `check-c9.mjs` after fl14, with `--c9`; split off to keep `check-c9.mjs` under 40 kB), rows in `scripts/harness/bench/ui/checks-3.md`:
+
+- **fl15:** the table at 1280 px and folded at 390 × 844 (no overflow, no sideways scroll, every choice 44 px),
+  "While written (not for this type)" greyed for combined and stick only, the greyed reasons and the table's texts
+  at contrast 5.39 (light) and 5.93 (dark).
+- **fl16:** Data files Compressed (.gz) in an OPFS folder from a stand-in picker: plain parts
+  (`<name>.parts/000001.csv`) while written and no `.gz`; after Stop `<name>.gz` only, its gunzipped bytes equal to
+  the Download; the events file plain.
+- **fl17:** six cells changed, Reset to defaults, stored and after a reload all defaults.
+
+Two page fixes they found: Reset to defaults was an 18 px link at phone width (now 44 px below 760 px, as the other
+controls), and Reset took its own button away so the focus fell to the page; it now goes to the words that stand in
+its place ("The defaults: …", `tabIndex=-1`). Both are in `CompressTable.tsx` and `BenchCompress.module.css` (no unit
+test: React and CSS; fl15 and fl17 are their checks). On Node 22 `--c9` passed 20 of 20 in six runs against the
+static export (three after the split); `lib/bench` 349 of 349, typecheck and check:repo pass.

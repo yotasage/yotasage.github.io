@@ -8,9 +8,12 @@
 // English, the newest first; the debug files it made deleted, and their folder once empty). Nothing is sent to a real instrument.
 // BL552: fl13, a finished data file compressed in the browser (Compress finished files is on by default) shows the gz
 // mark with both sizes and downloads plain, byte for byte the .gz's content; Size sorts by the stored size (`data-stored`).
-// L3: fl14, Compress while logging (liveCheck, at the end).
+// L3: fl14, Compress while logging (liveCheck, at the end). BL558: fl15–fl17, the compression table at a phone's width
+// and its greyed reasons' contrast, a type set to Compressed (.gz) in the folder, and Reset to defaults (tableChecks, in
+// check-c9-gz.mjs).
 
 import { sleep, until } from './cdp.mjs';
+import { tableChecks } from './check-c9-gz.mjs';
 import { openSettings } from './check-view.mjs';
 import { button, LANGUAGE, OVERFLOW, PANELS, SESSION, TAB, THEME_GROUP } from './dom.mjs';
 
@@ -272,6 +275,7 @@ export async function c9Checks(page, { check, shots, download, downloads }) {
   await page.click(TAB('instruments'));
   await sleep(200);
   await liveCheck(page, { check, download, downloads });
+  await tableChecks(page, { check, download, shot: (name) => shot(page, shots, name), reload: () => reload(page), files: () => files(page) });
 }
 
 // ---- fl14 (L3; BL558: the table's Data files row, In the browser, "While written"), its batch period shortened by the
@@ -329,3 +333,4 @@ async function liveCheck(page, { check, download, downloads }) {
       && done !== null && Buffer.byteLength(plain, 'utf8') === done.size && rows.length > 5 && unique && gz !== null && unzipped === plain,
     `setting ${JSON.stringify(off)} → ${JSON.stringify(on)}; ${first === null ? 'no gz row while written' : `${first.name}: ${first.size} → ${first.stored} B, then ${later?.size} → ${later?.stored} B`}; stopped ${done === null ? 'never' : `${done.size} B, download ${Buffer.byteLength(plain, 'utf8')} B, ${rows.length} rows, unique ${unique}; .gz ${gz === null ? 'none' : `${gz.length} B, same bytes ${unzipped === plain}`}`}`);
 }
+

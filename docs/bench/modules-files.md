@@ -198,4 +198,5 @@ A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-
   `col.*`, `b.*`, `f.*`, `reset`, `isDefault`, `line`, `note` in `lib/ui/i18n/benchFiles.ts`.
 - Tests: `worker/compressPolicy.test.ts` (2: per type in the browser through the client; the folder's `.gz`, plain for
   another type, a clash, a stop at `written` and at `verified`); browser fl14 in `check-c9.mjs` sets Data files to
-  While written through the table.
+  While written through the table; fl15 (390 px, contrast), fl16 (the folder's `.gz` after Stop) and fl17 (Reset to
+  defaults, the focus on `[data-said="default"]`) in `tableChecks` (`check-c9-gz.mjs`).

@@ -13,7 +13,8 @@ import cz from '../../styles/BenchCompress.module.css';
  * as the Files view's kind filter names them, a column for the browser's storage and one for the folder copy; at
  * phone width each type is a block of its own with the column's name beside each choice. "While written" is offered
  * only to the types that grow while written (greyed with its reason for the others), and a debug log has no folder
- * copy. Reset to defaults gives back what the tool did before (every type compressed when finished, plain in the folder).
+ * copy. Reset to defaults gives back what the tool did before (every type compressed when finished, plain in the folder)
+ * and leaves the focus on the words that then stand in its place.
  *
  * Hooks for the browser checks: `[data-testid="bench-compress"]`, rows `[data-kind]`, `select[data-col="browser"]`,
  * `select[data-col="folder"]`, `[data-act="compress-reset"]`, `[data-testid="bench-compress-line"]`.
@@ -22,14 +23,32 @@ export default function CompressTable({ settings, update }: { settings: BenchSet
   const { t } = useI18n();
   const p = settings.compression;
   const browserWord = (m: BrowserMode, k: CompressKind): string => (m === 'live' && !canLive(k) ? t('bench.gz.b.liveNo') : t(`bench.gz.b.${m}`));
+  // Reset to defaults takes its own button away (the table is then the defaults): the focus goes to the words that
+  // stand in its place, which say what the table now is, rather than falling to the page.
+  const said = React.useRef<HTMLSpanElement>(null);
+  const [wasReset, setWasReset] = React.useState(false);
+  React.useEffect(() => {
+    if (wasReset && said.current !== null) {
+      said.current.focus();
+      setWasReset(false);
+    }
+  }, [wasReset]);
   return (
     <div className={cz.wrap} data-testid="bench-compress" data-default={isDefaultPolicy(p) ? 'true' : 'false'}>
       <div className={cz.head}>
         <span className={cz.title} id="bench-compress-title">{t('bench.gz.table')}</span>
         {isDefaultPolicy(p) ? (
-          <span className={styles.hint} data-said="default">{t('bench.gz.isDefault')}</span>
+          <span className={styles.hint} data-said="default" ref={said} tabIndex={-1}>{t('bench.gz.isDefault')}</span>
         ) : (
-          <button type="button" className={styles.linkBtn} data-act="compress-reset" onClick={() => update((s) => setCompression(s, DEFAULT_POLICY))}>
+          <button
+            type="button"
+            className={`${styles.linkBtn} ${cz.reset}`}
+            data-act="compress-reset"
+            onClick={() => {
+              update((s) => setCompression(s, DEFAULT_POLICY));
+              setWasReset(true);
+            }}
+          >
             {t('bench.gz.reset')}
           </button>
         )}
