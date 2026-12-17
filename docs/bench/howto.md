@@ -167,6 +167,15 @@ this computer, to download from Files and attach to an issue. While it is on, th
   or recovered file copies it whole. **Change folder** picks another, **Stop copying** stops (with **Undo**). When
   the browser takes the permission away (after it restarts, or as you allow it) the page says so and offers
   **Reconnect folder**: one click, and what is missing is copied. Nothing is lost meanwhile.
+- **Compress finished files** (Settings, Logging; on unless you turn it off) keeps a finished file in the browser
+  compressed (gzip): a log once it is stopped, a combined file, a file read from a meter, and each closed part of a
+  debug log, also while it is still written. A night's log files then take about a seventh of the room. A file being
+  written stays as it is, and so does one on its way to the folder until it is joined there. In Files such a file
+  has a small **gz** mark and both sizes ("4.3 MB → 612 kB"), and "Compressing…" while it is done (a second or two
+  for a large file; readings go on meanwhile). **Download** still gives the plain file, the same bytes as before;
+  **.gz** beside it gives the compressed file, which most programs and `gzip -d` open. Make a combined file, Save to
+  the folder and Delete work as before, and the folder copy is always plain. Sorting by size goes by the room a file
+  takes in the browser. Turned off, new files stay plain and compressed ones stay compressed.
 
 ### Rate, format and size
 

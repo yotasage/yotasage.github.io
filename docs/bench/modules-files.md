@@ -1,4 +1,4 @@
-# Instrument control (`bench`): the files on a meter (step M5: `drivers/hmc8012files.ts`, `worker/stick.ts`, `sim/files.ts`; step M6b: the page)
+# Instrument control (`bench`): the files on a meter (step M5: `drivers/hmc8012files.ts`, `worker/stick.ts`, `sim/files.ts`; step M6b: the page), and compressed files (BL552, at the end)
 
 A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-worker.md)); the step's notes:
 [notes-M5.md](notes-M5.md). Built and checked on the simulators only: no file query has been sent to a real meter.
@@ -102,3 +102,36 @@ A part of the module map ([modules.md](modules.md), [modules-worker.md](modules-
   `view/console.ts` for every reason of `worker/stick.ts`, `drivers/hmc8012files.ts` and the guard.
 - Browser checks mf1–mf8 (`scripts/harness/bench/ui/check-m6b.mjs`, `--m6b`) and mf9 over the fake Web Serial
   (`check-serial.mjs`, meter 2 given `B0.CSV` of 4 200 rows in `fake/devices.mjs`, `__benchFake.fileText`).
+
+## Compressed files (BL552, [notes-BL552.md](notes-BL552.md))
+
+- `log/gzip.ts` (tests `gzip.test.ts`): `GZ` (`.gz`), `GZ_MIME`, `SLICE_BYTES` (256 kB), `fnv(h, bytes)` (FNV-1a 32),
+  `gzipInto(blob, out, { slice?, pause? })` and `gunzipEach(gz, each, o)` (the browser's CompressionStream and
+  DecompressionStream, a pause, `setTimeout(0)` by default, after each slice), `gzipBlob`, `gunzipBlob(gz, type)`
+  (in memory), `gzipPlainSize(gz)` (the trailer's ISIZE), `compressFile(dir, name, { slice?, pause?, now?, at? }):
+  Packed { plain; stored; ms }` (`<name>.gz` through a writable, read back whole with the same byte count and hash,
+  then `<name>` deleted: the commit; `at('written' | 'verified')` lets a test stop there as a crash would; on an error
+  the `.gz` goes and the plain file stays), `settlePair(dir, name)` (`plain` and the `.gz` deleted when both are there,
+  `gz`, `none`), `openPlain(dir, name, type)` (the plain file, else the `.gz` decompressed), `openGz(dir, name)`.
+- `log/store.ts`: `StoredFile.gz`, `stored` (bytes in storage), `compressing`; `forFolder(entry)` (its folder copy is not
+  whole: never compressed); `BenchStore.compress(entry, o)`, `isPacked`, `gzBlob(entry)`, `recoveredBlob(file)` (through
+  `gate`), `gate(key)` (set by the compressor; `blob` waits there too), `compressing`; `blob` decompresses, `remove`
+  deletes the `.gz` too. `recoverFiles` is the serial monitor's `scanLogs` with `settlePair` per entry (a `.gz`-only
+  entry is found with `keep` = the manifest's bytes); `recoveredBlob`, `recoveredGz`, `compressRecovered`, `isPackedFound`,
+  `removeRecovered` (and its `.gz`). `lib/serial/logger/recover.ts` `prune` keeps `<id>.gz` of listed entries.
+- `worker/compress.ts`: `Compressor` (`set(on)`, `gate(key)`, `kick()`, `idle()`, `end()`, `done`, `options`),
+  `HOLD_MS` (5 min: a file given out plain is not compressed for that long), `SWEEP_MS` (60 s). One file at a time:
+  this session's closed and released entries, closed recovered ones (not interrupted, not `forFolder`), then the
+  debug files' closed parts (`BenchDebug.parts()`); a failure is a store error and the file stays plain for the
+  worker's life. `tools.ts`: `compress` command, `views()` kicks it after each snapshot, `end()` waits for it first.
+- `worker/debuglog.ts`: `DebugFile.gz` (part → `.gz` bytes), `sizes`; `parts(): DebugPart[]`, `gate`, `compressing`;
+  `blob(id, gz)` (`openPlain`/`openGz` per part); the cap's `remove` deletes a part's `.gz` too; `readFound` takes
+  `_part-<n>.txt.gz` (`settlePair` per part, plain sizes from ISIZE, the stop mark read from a decompressed last part).
+- `state.ts` `fileBlob(…, gz)`; `combine.ts` and `folder.ts` read recovered files through `store.recoveredBlob`.
+- The page: `view/settings.ts` `compressFinished` (on; `setCompress`), `view/fileFilter.ts` Size by `stored`,
+  `LogPlan.tsx` `useCompressSync`, `SettingsPanel.tsx` (`data-set="compress"`, `bench-compress-line`), `FilesList.tsx`
+  (`li[data-gz]`, `data-stored`, `[data-gz-mark]`, `[data-compressing]`, `data-act="download-gz"`), words `bench.gz.*`,
+  `bench.ff.sizeNote` in `lib/ui/i18n/benchFiles.ts`.
+- Tests: `log/gzip.test.ts` (3: round trip, a crash at each stage, the simulated night with a 5 ms timer),
+  `worker/compress.test.ts` (4: off and on through the client, combine of `.gz` inputs, the folder, the next load,
+  debug parts); browser fl13 in `check-c9.mjs`.

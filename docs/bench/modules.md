@@ -9,6 +9,7 @@ clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`.
 **The page** (step P1: `pages/instruments/main.tsx`, `components/Bench/`, `styles/Bench.module.css`, the words in
 `lib/ui/i18n/bench.ts`) is in [modules-page.md](modules-page.md); for visitors: [howto.md](howto.md).
 **The page's view settings and number formats** (step U2: `lib/bench/view/`) are at the end of this file.
+**Compressed files** (BL552: `log/gzip.ts`, `worker/compress.ts`, the store's `.gz` files) are in [modules-files.md](modules-files.md).
 Notes: [notes-E1.md](notes-E1.md) (engine), [notes-E2.md](notes-E2.md) (logging), [notes-E3.md](notes-E3.md)
 (worker), [notes-G1.md](notes-G1.md) (gaps before the real run), [notes-K1.md](notes-K1.md) (console, nicknames, Stop the stream, the action gate), [notes-X1.md](notes-X1.md) (the hold rule, the meter's own
 logging, HOLD, CV/CC; X6: D60, D61), [notes-M4.md](notes-M4.md) (clocks), [notes-M5.md](notes-M5.md) (meter files). The real run: [real-run.md](real-run.md), compared
