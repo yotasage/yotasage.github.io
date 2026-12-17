@@ -5,7 +5,7 @@ log on. Four HMC8012s on USB through two hubs: 029970603 and 029645241 on DC V 4
 `A7.CSV` and `B7.CSV`), 029677825 (run 5's PT100 meter) and 029781787 (a fourth meter) on SENSOR, PT100, 2W. Files,
 read where they are by exact name: `InstrumentControl_events_2026-12-17_015152.txt`, the four
 `HMC8012_<serial>_<n>.CSV`, `InstrumentControl_debug_2026-12-17_015243.txt` (208 MB, not read yet), `A7.CSV`, `B7.CSV`,
-`T6-2026-12-17-012250.csv` (a temperature logged elsewhere, from 01:22:50; not looked at yet).
+`T6-2026-12-17-012250.csv` (the DUT board's own sensor, from 01:22:50).
 
 ## What the events file says (01:51:52 to 13:05:10, 11 h 13 min)
 
@@ -43,6 +43,66 @@ As good as R3 (notes-R3.md) and without its unexplained gaps. The few rows off c
 when 029781787 missed its answer on the same hubs; 05:08:2x, the page's hold-up; 02:38:5x, 03:09:3x, 04:51:3x,
 07:5x, 09:08, 10:06, 10:21): **next, read the debug log around them** (in parts, by time; never whole).
 
+## The debug log (`InstrumentControl_debug_2026-12-17_015243.txt`)
+
+- **What it holds:** 01:52:43–01:59:35 and 10:56:00–13:05:17. It wrote 981 MB; the 200 MB cap dropped the 9 h
+  between, oldest part first (kept: the first part). The SCPI trace (four meters at 5 `FETC?` a second) wrote about
+  87 MB an hour, so with `scpi` on the cap holds about 2 h 15 min. Its closing summary covers the whole night (counted
+  as it ran): worker over 250 ms late 11 times, over 1 s once (1 040 ms at 05:08:26); storage manifest flush
+  548.5 ms at 02:09:44.504, log flush 469.6 ms at 02:09:45.057, storage flush 494.6 ms at 09:08:54.417; the page
+  (hidden, behind other windows) up to 59.9 s late, which the worker's logging does not depend on.
+- **The rows the comparison flags are the worker held up by a slow OPFS write.** In the kept 2 h 9 min every worker
+  `late` over 100 ms is a slow write, flush or manifest flush in the same few ms: 11:37:01 (flush 398 ms, worker
+  420 ms late), 11:57:41 (write 402 ms, 343), 12:18:16 (write 206 ms, 123), 12:26:33 (three flushes 217 + 171 + 196
+  ms, 508), 12:45:50 (flush 258 ms, 219). Every `FETC?` reply over 60 ms comes at the same instant on all four meters
+  (11:37:01.709 on each): the host, not the instruments. The comparison's off steps fall on them (A and B at 11:37:00,
+  B at 12:45:49); over the whole night the same is likely for 02:09:44 (where 029781787's `FETC?` timed out) and
+  09:08:54, from the summary's worst values.
+- **The debug log itself sets some of them off:** four of the five slow writes came 6–10 s after the cap removed an
+  old 10 MB part (11:36:54, 11:57:32, 12:18:10, 12:45:40; one every 6 min 53 s). Without the debug log the night's
+  summary still has 02:09:44, 05:08:26 and 09:08:54, so OPFS stalls happen anyway; the cap's removals add to them.
+- What could follow (not decided): writes and flushes off the polling thread (their own worker), so a stalled
+  flush does not hold up the reads; the debug log's part removal at a quiet moment or in that other worker; a lighter
+  `scpi` setting (or a larger cap) for overnight runs.
+
+## The temperatures (owner, 2026-12-17)
+
+`T6` is a sensor on the DUT's board, far from the DUT and heated by the board's regulators; 029677825's PT100 touches
+the socket that holds the DUT; 029781787's PT100 floats in the room's air. Over 01:53–13:04 (`temps.py` in the
+session's scratchpad, minute means):
+
+| | Rows, every | Min–max | Mean | Resolution |
+| --- | --- | --- | --- | --- |
+| T6 board | 11 727, 2 s | 32.82–33.23 °C | 33.05 °C | 0.01 °C |
+| 029677825 socket | 205 190, 0.2 s | 29.4–30.8 °C | 29.99 °C | **0.1 °C** |
+| 029781787 room | 204 343, 0.2 s | 23.4–23.9 °C | 23.65 °C | **0.1 °C** |
+
+Hourly: the socket stays near 29.5 °C until about 05:00, rises to 30.4 °C by 08:00 and stays, falling to 30.2 °C by
+13:00; the board's T6 moves the same way but a third as much (32.88 → 33.17 °C); the room moves 0.2 °C at most and
+not with them. Fitted on 15-minute means: socket ≈ 3.16 × T6 + c (residual 0.095 °C); with the room added the
+residual is 0.082 °C. So T6 follows the socket's slow changes, damped to about a third and offset by about 3 °C, and
+the room's air does not explain them. Minute-to-minute changes do not correlate (the meters give 0.1 °C steps over
+`FETC?`, as on their screen). The HMC8012 writes its own SENSOR log in kelvin (`TD0`: `303.3`).
+
+## Run 5's hangs against this night (BL547)
+
+- In run 5's 23:34–00:09:53 session (its events file is not among the files) **only** the PT100 meter 029677825 had
+  gaps; the two DC V meters only a shared 13 s at 00:05:46 (the hub pull, which also ended the PT100 meter's 229.7 s
+  cut at 00:05:59). Its hangs lie on a grid of 82.2 s: 23:34:44, 23:36:06, 23:37:29, 23:41:35 (3 × 82.2), 23:42:58;
+  23:52:34, 23:55:18 (2 ×), 23:56:40, 00:00:47 (3 ×), 00:02:09; 00:06:16, 00:07:38. A period of the meter itself.
+- Each reconnect in the 00:10:35 session found two `-410 "Query INTERRUPTED"`: the meter made replies that were not
+  read before the next command came, so during a hang the commands reached it but its answers did not come back.
+- The meter's own (stick) log: **on** at the 00:10:35 connect, **off** at the reconnect after the first hang
+  (00:11:08), nobody at the panel; three more hangs (00:13:36, 00:14:04, 00:14:16, not on the grid); `TD0` started at
+  00:14:24, and from then on no hang (the 00:21 session, 15 min, no gap over 0.4 s). This night both PT100 meters'
+  own logs were off: no hang in 11 h.
+- Against a stick write as the cause: `TD0` (21 B rows, 10 a second, 16 KiB every 78.0 s) ran through the 00:21
+  session without a hang, and the DC V meters' stick logs ran all night without any slow reply on their period
+  (16 KiB about every 134.5 s). For it: the grid, the log that stopped at a hang, and no hang with the log off.
+- **To try at the lab:** read the PT100 meter's files ("Files on the meter") for the log that ran before `TD0`
+  (its rows' gaps every 82 s, where it ends); then an hour of the PT100 meter alone with its own log on, the debug
+  log's `scpi` on for that meter, looking for slow or missing replies on a period near 80 s.
+
 ## SENSOR's settings (BL554)
 
 `CONF?` gives `"TEMP, PT100, RTD"`; four queries give what the panel's SENSOR menu shows (`img/hmc8012-sensor.png`:
@@ -57,7 +117,6 @@ also left a `-410 "Query INTERRUPTED"`), `TEMP:RANG?`, `TEMP:RANG:AUTO?`. Still 
 
 ## Left
 
-- The debug log around the moments above; `T6` against the PT100 meters.
-- 4W against `TEMP:TRAN:TYPE?`; the PT TYPE menu.
-- Why run 5's PT100 meter hung and this night's did not (run 5: three meters and a supply, the page on `next dev`
-  being edited; this night: four meters, the page from `main`).
+- 4W against `TEMP:TRAN:TYPE?`; the PT TYPE menu (at the lab).
+- The lab test of run 5's hangs above.
+- Whether to move OPFS writes off the polling thread, and the debug log's cap and part removal (owner's call).
