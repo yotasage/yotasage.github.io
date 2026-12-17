@@ -236,7 +236,7 @@ export class BenchCore {
         (this.events as EventLog).note(cmd.text);
         return EMPTY;
       case 'download':
-        return this.download(cmd.session, cmd.id);
+        return this.download(cmd.session, cmd.id, cmd.gz === true);
       case 'remove':
         await this.remove(cmd.session, cmd.id);
         return EMPTY;
@@ -720,11 +720,11 @@ export class BenchCore {
 
   // --- files -----------------------------------------------------------------------------------------------------
 
-  private async download(session: string, id: string): Promise<Extra> {
+  private async download(session: string, id: string, gz: boolean): Promise<Extra> {
     const store = this.store as BenchStore;
     const b = this.begin('download', id, 0);
     try {
-      return await (this.tools.debug.owns(id) ? this.tools.debug.blob(id) : fileBlob(store, this.recovered, session, id));
+      return await (this.tools.debug.owns(id) ? this.tools.debug.blob(id, gz) : fileBlob(store, this.recovered, session, id, gz));
     } finally {
       this.end(b);
     }

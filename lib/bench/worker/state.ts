@@ -9,7 +9,7 @@ import { policyFor, type DriverId, type Instrument } from '../drivers/identify';
 import { bytesPerHour, METER_ROW_BYTES, SUPPLY_ROW_BYTES } from '../log/hmcFormat';
 import { DEFAULT_PLAN } from '../log/plan';
 import type { MeterLog, SupplyLog } from '../log/instrumentLog';
-import { recoveredBlob, removeRecovered, type BenchStore, type RecoveredFile, type StoredFile } from '../log/store';
+import { recoveredGz, removeRecovered, type BenchStore, type RecoveredFile, type StoredFile } from '../log/store';
 import type { ScpiSession } from '../scpi/session';
 import type { Metered, PortHandle, PortSource } from './ports';
 import type { DiagKind, DiagSummary, FileView, InstrumentStatus, InstrumentView, LinkReason, LiveView, PortStatus, PortView } from './protocol';
@@ -290,18 +290,21 @@ export function fileViews(current: StoredFile[], recovered: RecoveredFile[]): Fi
   return files;
 }
 
-/** A file of this session (once the journal has released it, D49) or of an earlier one, as a Blob. */
-export async function fileBlob(store: BenchStore, recovered: RecoveredFile[], session: string, id: string): Promise<{ blob: Blob; name: string }> {
+/** A file of this session (once the journal has released it, D49) or of an earlier one, as a Blob: BL552 its plain
+ * bytes, or with `gz` as gzip named `<name>.gz`. */
+export async function fileBlob(store: BenchStore, recovered: RecoveredFile[], session: string, id: string, gz = false): Promise<{ blob: Blob; name: string }> {
   if (session === store.session) {
     const entry = store.find(id);
     if (entry === undefined) throw new Error('No such file.');
     if (entry.state === 'open') throw new Error(`${entry.name} is still being written: stop its log first.`);
     await store.released(entry);
-    return { blob: await store.blob(entry), name: entry.name };
+    return gz ? { blob: await store.gzBlob(entry), name: `${entry.name}.gz` } : { blob: await store.blob(entry), name: entry.name };
   }
   const f = recovered.find((r) => r.session === session && r.id === id);
   if (f === undefined) throw new Error('No such file.');
-  return { blob: await recoveredBlob(f), name: f.name };
+  if (!gz) return { blob: await store.recoveredBlob(f), name: f.name };
+  await store.gate(`${f.session}/${f.id}`);
+  return { blob: await recoveredGz(f), name: `${f.name}.gz` };
 }
 
 /** Deletes a released file of this session or a recovered one (taken out of `recovered`). */

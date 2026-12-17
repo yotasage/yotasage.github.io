@@ -7,7 +7,7 @@
 import type { Clock } from '../clock';
 import { combineFiles, combineRateRefusal, COMBINE_MAX_FILES, type CombineOptions, type CombineSource } from '../log/combine';
 import { combinedName, dataKind, isCombinedName, parseDataName } from '../log/names';
-import { recoveredBlob, type BenchStore, type RecoveredFile } from '../log/store';
+import type { BenchStore, RecoveredFile } from '../log/store';
 import { localFields, offsetText, type TimeZone } from '../../serial/logger/format';
 import type { BusyView, CombineReply } from './protocol';
 
@@ -107,7 +107,7 @@ export class Combiner {
       if (r === undefined) throw new Error('No such file.');
       const no = combineNameRefusal(r.name);
       if (no !== '') throw new Error(no);
-      picks.push({ name: r.name, rows: r.rows, key: `${r.model}:${r.serial}`, blob: () => recoveredBlob(r) });
+      picks.push({ name: r.name, rows: r.rows, key: `${r.model}:${r.serial}`, blob: () => store.recoveredBlob(r) });
     }
     let total = 0;
     for (const p of picks) total += p.rows;

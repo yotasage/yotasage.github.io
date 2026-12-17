@@ -158,7 +158,8 @@ export async function prune(
       sessions++;
       continue;
     }
-    const listed = new Set<string>([...MANIFEST_SLOTS, ...m.entries.map((e) => e.id)]);
+    // The bench (BL552) keeps a finished file compressed as `<id>.gz` beside where its journal file was: listed too.
+    const listed = new Set<string>([...MANIFEST_SLOTS, ...m.entries.flatMap((e) => [e.id, `${e.id}.gz`])]);
     const extra: string[] = [];
     for await (const h of dir.values()) if (!listed.has(h.name)) extra.push(h.name);
     for (const name of extra) {

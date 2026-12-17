@@ -114,6 +114,10 @@ export class BenchClient {
   plans(levels: PlanLevels): Promise<void> {
     return this.send({ type: 'plans', req: 0, levels });
   }
+  /** BL552: "Compress finished files", sent when the worker is ready and at every change. */
+  compress(on: boolean): Promise<void> {
+    return this.send({ type: 'compress', req: 0, on });
+  }
   stopLog(keys?: string[]): Promise<void> {
     return this.send({ type: 'log', req: 0, on: false, keys });
   }
@@ -145,9 +149,10 @@ export class BenchClient {
   stopAll(): Promise<void> {
     return this.send({ type: 'stopAll', req: 0 });
   }
-  /** The file's bytes (a Blob backed by the stored file, not a copy in memory) and its name. */
-  async download(session: string, id: string): Promise<{ blob: Blob; name: string }> {
-    const m = await this.ask({ type: 'download', req: 0, session, id });
+  /** The file's bytes (a Blob backed by the stored file, not a copy in memory; BL552: a file kept compressed is
+   * decompressed, in memory) and its name; with `gz` as gzip, named `<name>.gz`. */
+  async download(session: string, id: string, gz = false): Promise<{ blob: Blob; name: string }> {
+    const m = await this.ask({ type: 'download', req: 0, session, id, gz });
     if (!m.blob) throw new Error('The worker sent no file.');
     return { blob: m.blob, name: m.name ?? id };
   }

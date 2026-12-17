@@ -13,8 +13,8 @@ import type { CategoryId, RelayBatch } from '../../debuglog';
 /** Raised when a message's shape changes; `hello` with another number is refused. 7 since G2: the debug log
  * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`); 8 since G3: `reconnect`; 9 since BL547: `InstrumentView.nextTry`;
  * 10 since BL527: `BusyView.session`; 11 since BL530: `plans`; BL538: `combine`'s `action: 'cancel'`; 12 since BL526:
- * `InstrumentView.queries`. */
-export const PROTOCOL = 12;
+ * `InstrumentView.queries`; 13 since BL552: `compress`, `download`'s `gz`, `FileView.gz`, `stored` and `compressing`. */
+export const PROTOCOL = 13;
 
 /** BL530: the log plan settings as the page holds them (lib/bench/view/settings.ts): the tool's, and those set for a
  * model or an instrument key. */
@@ -52,8 +52,11 @@ export type Command =
   | { type: 'panel'; req: number; key: string; pause: boolean }
   /** The visitor's note, into the events file. */
   | { type: 'note'; req: number; text: string }
-  /** A finished file as a Blob (in `done`); waits until the journal has released it (D49). */
-  | { type: 'download'; req: number; session: string; id: string }
+  /** A finished file as a Blob (in `done`); waits until the journal has released it (D49). BL552: plain (decompressed
+   * when kept compressed), or with `gz` as gzip (named `<name>.gz`; a file kept plain is compressed for it). */
+  | { type: 'download'; req: number; session: string; id: string; gz?: boolean }
+  /** BL552: the page's "Compress finished files", sent when the worker is ready and at every change (off until then). */
+  | { type: 'compress'; req: number; on: boolean }
   | { type: 'remove'; req: number; session: string; id: string }
   /** Drops a remembered instrument that is not connected. */
   | { type: 'forget'; req: number; key: string }

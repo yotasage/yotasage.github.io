@@ -18,7 +18,7 @@ import type { Clock } from '../clock';
 import { DiskCopy, joinLog, partsDirName, pickTarget, type CopyProgress, type JoinResult } from '../../serial/logger/copy';
 import { asDir, errName, removeIfThere, taken, type DirLike } from '../../serial/logger/files';
 import type { JournalEntry } from '../../serial/logger/journal';
-import { logFile, readManifest, saveManifest, type FoundLog } from '../../serial/logger/recover';
+import { readManifest, saveManifest, type FoundLog } from '../../serial/logger/recover';
 import { SESSION, type EventLog } from '../log/events';
 import { recoveredFile, type BenchStore, type RecoveredFile } from '../log/store';
 import type { BusyView, FolderView } from './protocol';
@@ -320,7 +320,7 @@ export class FolderCopy {
     const parts = e.dest === 'folder' && e.target !== '' && e.parts > 0 && (await taken(dir, partsDirName(e.target)).catch(() => false));
     const keep = f.found.keep;
     const target = parts ? e.target : await pickTarget(dir, e.name);
-    const r = await this.write(dir, session, id, target, e.format, parts ? e.parts : 0, await logFile(f.found), parts ? Math.min(e.copied, keep) : 0, keep);
+    const r = await this.write(dir, session, id, target, e.format, parts ? e.parts : 0, await store.recoveredBlob(f), parts ? Math.min(e.copied, keep) : 0, keep);
     await markSaved(f.found, r.name, this.host.wall(this.host.clock.now()));
     recovered[at] = recoveredFile(f.found);
     this.line(`action=save; file=${e.name}; target=${r.name}; session=${session}`);
