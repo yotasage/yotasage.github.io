@@ -1,5 +1,5 @@
 // Instrument control: the page on the simulated bench, in the installed Edge over the DevTools protocol.
-//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4] [--m2] [--m6a] [--m6b] [--c6] [--c7 [--cost]] [--c7e] [--c7f] [--c9] [--g3]
+//   node scripts/harness/bench/ui/check.mjs [base URL] [--shots <folder>] [--dump] [--deck] [--k3] [--k4] [--m2] [--m6a] [--m6b] [--c6] [--c7 [--cost]] [--c7e] [--c7f] [--c9] [--g3] [--looks]
 //     [--serial [--minutes <n>]] [--og]
 // The site must already be served (default http://127.0.0.1:3061). See README.md for what each check asserts.
 
@@ -57,6 +57,8 @@ const c7fOnly = args.includes('--c7f');
 if (c7fOnly) args.splice(args.indexOf('--c7f'), 1);
 const c9Only = args.includes('--c9');
 if (c9Only) args.splice(args.indexOf('--c9'), 1);
+const looksOnly = args.includes('--looks');
+if (looksOnly) args.splice(args.indexOf('--looks'), 1);
 const g3Only = args.includes('--g3');
 if (g3Only) args.splice(args.indexOf('--g3'), 1);
 const c7CostOnly = args.includes('--cost');
@@ -147,7 +149,7 @@ async function main() {
     for (const [name, r] of Object.entries(cost)) console.log(`${name}: task ${r.map((x) => x.task.toFixed(1)).join(' and ')} %, script ${r.map((x) => x.script.toFixed(1)).join(' and ')} %, layouts/s ${r.map((x) => x.layouts.toFixed(1)).join(' and ')}`);
     return;
   }
-  if (deckOnly || k3Only || k4Only || m2Only || m6aOnly || m6bOnly || c6Only || c7Only || c7eOnly || c7fOnly || c9Only || g3Only) {
+  if (deckOnly || k3Only || k4Only || m2Only || m6aOnly || m6bOnly || c6Only || c7Only || c7eOnly || c7fOnly || c9Only || looksOnly || g3Only) {
     if (deckOnly) await deckChecks(page, { check, boot, shots, downloads: browser.downloads });
     if (k3Only) await k3Checks(page, { check, boot, shots });
     if (k4Only) await k4Checks(page, { check, boot, shots, download });
@@ -159,6 +161,7 @@ async function main() {
     if (c7eOnly) await c7eChecks(page, { check, boot, shots });
     if (c7fOnly) await c7fChecks(page, { check, boot, shots });
     if (c9Only) await c9Checks(page, { check, shots, download, downloads: browser.downloads });
+    if (looksOnly) await lookChecks(page, { check, boot });
     // Last: it closes the tab it is given and ends on one of its own.
     if (g3Only) await g3Checks(page, { check, boot, shots, browser, errors, base, download });
     check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
