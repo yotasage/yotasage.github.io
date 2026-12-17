@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checksumOk, cleanOldLogs, cutIp, folderUse, groupToken, makeLimiter, makeStrangers, makeToken, normalizeToken, senderOf } from './guards.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RESULTS = path.join(HERE, 'results');
@@ -17,18 +18,34 @@ const STATIC = {
 };
 
 const DEFAULT_PORT = 8787;
-const MAX_BODY = 1024 * 1024; // /upload and /results
+const MAX_BODY = 1024 * 1024; // /upload
 const MAX_FRAME = 1024 * 1024; // one WebSocket frame
-const MAX_SOCKETS = 16; // two tabs of the long test use four, and a second browser four more
-const MAX_REQ_PER_SEC = 60; // one count for the whole server: three browsers loading the page at once need about 30
-const MAX_RESULTS = 16 * 1024 * 1024; // a long test of a week sends a few MB
-const AUTH_TIMEOUT_MS = 10000;
+const MAX_RESULTS = 16 * 1024 * 1024; // /results: a long test of a week sends a few MB
+const BODY_TIMEOUT_MS = 30000; // a body that trickles in slower than this is dropped
+const envNum = (name, dflt) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : dflt);
+// Disk caps of results/ (every file in it): a request that would pass either is refused with 507 before it is read.
+const RESULTS_MAX_BYTES = envNum('REACH_RESULTS_MAX_BYTES', 500 * 1000 * 1000);
+const RESULTS_MAX_FILES = envNum('REACH_RESULTS_MAX_FILES', 1000);
+// Limits per sender (the visitor's public address as the route names it, see senderOf), never one count for the
+// whole server, so a stranger cannot use up what the owner's tabs need. Requests with the token have a count of their own.
+const RATE_OPEN = 40; // requests a second per sender without the token (three browsers of one lab loading the page need ~30)
+const RATE_AUTH = 100; // requests a second per sender with the token (the page paces itself at about 10)
+const RATE_UPGRADE = 20; // WebSocket upgrades a second per sender
+// Sockets: the ones still without the token have a pool of their own, so strangers can never fill the share of the
+// authenticated ones. A full pool closes its oldest socket rather than refusing the new one: an owner's tab answers
+// with its token within milliseconds, a stranger's silent socket would otherwise hold its slot.
+const MAX_AUTHED = 24; // authenticated sockets: two tabs of the long test use four, a second and third browser more
+const MAX_PENDING = 16; // sockets waiting for their token, all senders
+const MAX_PENDING_PER_SENDER = 8;
+const AUTH_TIMEOUT_MS = 2000; // a socket without the token after this is closed
 const PING_MS = Number(process.env.REACH_PING_MS) > 0 ? Number(process.env.REACH_PING_MS) : 20000;
 const PONG_GAP_LIMIT_MS = 3 * PING_MS; // 60 s with the default ping: three pings in a row unanswered
 const MAX_TABS = 64;
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const CORS_MAX_AGE = Number(process.env.REACH_CORS_MAX_AGE) >= 0 ? Number(process.env.REACH_CORS_MAX_AGE) : 600;
 const CORS_HEADERS = 'content-type, x-reach-auto, x-reach-token, x-reach-tab, x-reach-seq, x-reach-hidden';
+const STRANGER_DAYS = 30; // strangers' log files older than this are deleted at the start
+const STRANGER_LINES_PER_MIN = 100; // lines about strangers written per minute (file and console); the rest are counted
 
 // The other addresses this one server answers at (live.mjs sets them): the page can test each of them as a receiver.
 const ROUTES = String(process.env.REACH_ROUTES || '')
@@ -42,65 +59,18 @@ const ROUTES = String(process.env.REACH_ROUTES || '')
     }
   })
   .filter(Boolean);
+// The named tunnel's address (D92) is always one of the server's own, whether live.mjs names it or not.
+const OWN_NAME = 'https://reachtest.yotasage.com';
 
 // ---------------------------------------------------------------- token
 
-const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32
-
-// Luhn mod 32: catches every single wrong character and every swap of two
-// neighbours except the pair 0 and Z (the two ends of the alphabet).
-function checkValue(values) {
-  let factor = 2;
-  let sum = 0;
-  for (let i = values.length - 1; i >= 0; i--) {
-    let a = factor * values[i];
-    factor = factor === 2 ? 1 : 2;
-    a = Math.floor(a / 32) + (a % 32);
-    sum += a;
-  }
-  return (32 - (sum % 32)) % 32;
-}
-
-function makeToken() {
-  const values = [];
-  for (let i = 0; i < 25; i++) values.push(crypto.randomInt(32));
-  values.push(checkValue(values));
-  return values.map((v) => ALPHABET[v]).join('');
-}
-
-function normalizeToken(s) {
-  return String(s).toUpperCase().replace(/[\s-]+/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
-}
-
-function checksumOk(t) {
-  if (t.length !== 26) return false;
-  const values = [];
-  for (const c of t) {
-    const v = ALPHABET.indexOf(c);
-    if (v < 0) return false;
-    values.push(v);
-  }
-  return checkValue(values.slice(0, 25)) === values[25];
-}
-
-function groupToken(t) {
-  const sizes = [5, 5, 4, 4, 4, 4];
-  const out = [];
-  let p = 0;
-  for (const n of sizes) {
-    out.push(t.slice(p, p + n));
-    p += n;
-  }
-  return out.join('-');
-}
-
 const TOKEN = makeToken();
 const TOKEN_BUF = Buffer.from(TOKEN);
-// Shown on the page for the first two hours only: long enough to start every test, and a run of days does not leave
-// the server open to whoever finds an address.
+// The token never goes over the network: no answer, header, log line or results file holds it. It is printed on this
+// PC's console only, or (REACH_TOKEN_FILE) written to a file there and not printed at all. REACH_SHOW_TOKEN=1
+// (live.mjs --show-token) adds a block of ready links per route to the console banner; nothing is served for it.
 const SHOW_TOKEN = process.env.REACH_SHOW_TOKEN === '1';
-const SHOW_MS = (Number(process.env.REACH_SHOW_TOKEN_MIN) > 0 ? Number(process.env.REACH_SHOW_TOKEN_MIN) : 120) * 60000;
-const STARTED = Date.now();
+const TOKEN_FILE = process.env.REACH_TOKEN_FILE ? path.resolve(process.env.REACH_TOKEN_FILE) : null;
 
 function tokenValid(supplied) {
   if (typeof supplied !== 'string' || supplied.length > 200) return false;
@@ -109,9 +79,9 @@ function tokenValid(supplied) {
   return crypto.timingSafeEqual(n, TOKEN_BUF);
 }
 
-// Text that holds the token (any case, with or without the dashes) is never written anywhere.
+// Text that holds the token (any case, with or without dashes or spaces, O for 0, I or L for 1) is never written.
 function hasToken(text) {
-  return text.toUpperCase().replace(/-/g, '').includes(TOKEN);
+  return normalizeToken(text).includes(TOKEN);
 }
 
 function tokenChecksumOk(supplied) {
@@ -128,8 +98,16 @@ function stamp(d = new Date()) {
 fs.mkdirSync(RESULTS, { recursive: true });
 const ignoreFile = path.join(RESULTS, '.gitignore');
 if (!fs.existsSync(ignoreFile)) fs.writeFileSync(ignoreFile, '*\n!.gitignore\n');
-const LOG_FILE = path.join(RESULTS, `reach-${stamp()}.jsonl`);
-
+const RUN = stamp();
+const STARTED_AT = Date.now();
+const LOG_FILE = path.join(RESULTS, `reach-${RUN}.jsonl`);
+// Requests and sockets without a valid token (strangers, and the owner's own page loads before the token is typed)
+// go to a log of their own, with the address cut to its /24 or /48, and those logs are deleted after 30 days.
+const STRANGERS_FILE = path.join(RESULTS, `strangers-${RUN}.jsonl`);
+const PATHS_FILE = path.join(RESULTS, `paths-${RUN}.json`);
+const { strange, countAsked, askedPaths, totals: strangerTotals } = makeStrangers(STRANGERS_FILE, STRANGER_LINES_PER_MIN);
+const allow = makeLimiter();
+const resultsUse = () => folderUse(RESULTS);
 function log(obj, line) {
   const rec = { t: new Date().toISOString(), ...obj };
   try {
@@ -143,14 +121,15 @@ function log(obj, line) {
 
 // ---------------------------------------------------------------- limits
 
-const recent = [];
-function allowRequest() {
-  const now = Date.now();
-  while (recent.length && now - recent[0] >= 1000) recent.shift();
-  if (recent.length >= MAX_REQ_PER_SEC) return false;
-  recent.push(now);
-  return true;
-}
+// Host: only the server's own names (421 otherwise). Origin, when sent: only the routes' own origins, this PC's two
+// local ones, the site's and its dev server's (403 otherwise; a page anywhere else cannot call the server at all).
+let PORT_FOR_LISTS = 0;
+const allowedHosts = () => new Set([...ROUTES.map((o) => new URL(o).host), new URL(OWN_NAME).host, `localhost:${PORT_FOR_LISTS}`, `127.0.0.1:${PORT_FOR_LISTS}`]);
+const allowedOrigins = () => new Set([...ROUTES, OWN_NAME, 'https://yotasage.github.io', 'http://localhost:3000', `http://localhost:${PORT_FOR_LISTS}`, `http://127.0.0.1:${PORT_FOR_LISTS}`]);
+let HOSTS = new Set();
+let ORIGINS = new Set();
+const hostOk = (req) => HOSTS.has(String(header(req, 'host') || '').toLowerCase());
+const originOk = (o) => o === undefined || (typeof o === 'string' && ORIGINS.has(o.toLowerCase()));
 
 // ---------------------------------------------------------------- tabs (what the server saw of each page)
 
@@ -214,13 +193,18 @@ function who(req) {
     http: req.httpVersion,
   };
 }
-function sawClient(req, door) {
+// A visitor with the token goes to the main log in full; one without it to the strangers' log, its address cut.
+function sawClient(req, door, authed) {
   const w = who(req);
+  if (!authed) w.ip = cutIp(senderOf(req));
   const ua = short(req.headers['user-agent'], 200);
-  const key = door.host + '|' + w.ip + '|' + ua;
-  if (seen.has(key) || seen.size >= 200) return;
+  const key = (authed ? 'a|' : 's|') + door.host + '|' + w.ip + '|' + ua;
+  if (seen.has(key) || seen.size >= 400) return;
   seen.add(key);
-  log({ ev: 'client', host: door.host, via: door.via, ...w, ua, lang: short(req.headers['accept-language']), chUa: short(req.headers['sec-ch-ua'], 120), chPlatform: short(req.headers['sec-ch-ua-platform'], 30), chMobile: short(req.headers['sec-ch-ua-mobile'], 4) }, `CLIENT  ${w.ip ?? '?'}${w.country ? ' (' + w.country + ')' : ''} via ${door.host}: ${String(ua).slice(0, 70)}`);
+  const rec = { ev: 'client', authed, host: door.host, via: door.via, ...w, ua, lang: short(req.headers['accept-language']), chUa: short(req.headers['sec-ch-ua'], 120), chPlatform: short(req.headers['sec-ch-ua-platform'], 30), chMobile: short(req.headers['sec-ch-ua-mobile'], 4) };
+  const line = `CLIENT${authed ? '' : ' (no token)'}  ${w.ip ?? '?'}${w.country ? ' (' + w.country + ')' : ''} via ${door.host}: ${String(ua).slice(0, 70)}`;
+  if (authed) log(rec, line);
+  else strange(rec, line);
 }
 
 // A request from a page at another address: true when its Origin is not the address it came in through.
@@ -259,6 +243,11 @@ function readBody(req, limit) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
+    const timer = setTimeout(() => {
+      reject(Object.assign(new Error('body too slow'), { status: 408 }));
+      req.destroy();
+    }, BODY_TIMEOUT_MS);
+    req.on('close', () => clearTimeout(timer));
     req.on('data', (c) => {
       size += c.length;
       if (size > limit) {
@@ -284,41 +273,64 @@ function badPath(raw) {
   return raw.includes('..') || decoded.includes('..') || decoded.includes('\0') || decoded.includes('\\');
 }
 
-function authHttp(req, res, what) {
+function authHttp(req, res, what, authed) {
+  if (authed) return true;
   const supplied = req.headers['x-reach-token'];
-  if (tokenValid(Array.isArray(supplied) ? supplied[0] : supplied)) return true;
   const csOk = tokenChecksumOk(Array.isArray(supplied) ? supplied[0] : supplied);
-  log({ ev: 'auth', ok: false, via: 'http', path: what, checksumOk: csOk }, `AUTH FAIL  ${what} (token ${csOk ? 'well formed but wrong' : 'mistyped or missing'})`);
+  strangerTotals.authFail++;
+  strange({ ev: 'auth', ok: false, via: 'http', path: what, checksumOk: csOk, from: cutIp(senderOf(req)) }, `AUTH FAIL  ${what} (token ${csOk ? 'well formed but wrong' : 'mistyped or missing'})`);
   sendJson(res, 401, { error: 'bad token', checksumOk: csOk }, { connection: 'close' });
   return false;
 }
 
 const server = http.createServer(async (req, res) => {
   try {
-    if (!allowRequest()) {
-      log({ ev: 'rate-limit', path: req.url }, `RATE LIMIT  ${req.method} ${String(req.url).slice(0, 80)}`);
-      return sendJson(res, 429, { error: 'too many requests' }, { 'retry-after': '1' });
-    }
     const raw = req.url || '/';
-    if (badPath(raw)) {
-      log({ ev: 'bad-path', path: raw.slice(0, 200) }, `REJECT path ${raw.slice(0, 80)}`);
-      return sendJson(res, 400, { error: 'bad path' });
-    }
     const pathname = raw.split('?')[0];
     const method = req.method;
-    const door = doorOf(req);
     const origin = header(req, 'origin');
+    const sender = senderOf(req);
+    const authed = tokenValid(header(req, 'x-reach-token'));
+    // CORS first, so every answer (refusals included) can be read by a page at one of the allowed origins. No
+    // cookies are used and everything but the page and /ping needs the token.
+    res.setHeader('vary', 'Origin');
+    res.setHeader('timing-allow-origin', '*'); // lets a page at another address read its Resource Timing for the receiver
+    const okOrigin = originOk(origin);
+    if (origin !== undefined && okOrigin) res.setHeader('access-control-allow-origin', origin);
+    if (!authed) {
+      strangerTotals.requests++;
+      if (strangerTotals.senders.size < 10000) strangerTotals.senders.add(cutIp(sender));
+      countAsked(method, pathname);
+    }
+    if (!allow(sender, authed ? 'auth' : 'open', authed ? RATE_AUTH : RATE_OPEN)) {
+      const first = allow(sender, 'rate-note', 1); // one line a second per sender
+      if (authed) {
+        if (first) log({ ev: 'rate-limit', path: pathname.slice(0, 80), authed }, `RATE LIMIT  ${method} ${pathname.slice(0, 80)} (with the token)`);
+      } else {
+        strangerTotals.rateLimited++;
+        if (first) strange({ ev: 'rate-limit', path: pathname.slice(0, 80), from: cutIp(sender) }, `RATE LIMIT  ${method} ${pathname.slice(0, 80)} from ${cutIp(sender)}`);
+      }
+      return sendJson(res, 429, { error: 'too many requests' }, { 'retry-after': '1' });
+    }
+    if (!hostOk(req)) {
+      strangerTotals.misdirected++;
+      strange({ ev: 'misdirected', host: cleanHost(header(req, 'host')), path: pathname.slice(0, 80), from: cutIp(sender) }, `421 Host ${cleanHost(header(req, 'host'))} ${method} ${pathname.slice(0, 60)}`);
+      return sendJson(res, 421, { error: 'not a name of this server' }, { connection: 'close' });
+    }
+    if (!okOrigin) {
+      strangerTotals.badOrigin++;
+      strange({ ev: 'bad-origin', origin: short(origin, 100), path: pathname.slice(0, 80), from: cutIp(sender) }, `403 Origin ${short(origin, 60)} ${method} ${pathname.slice(0, 60)}`);
+      return sendJson(res, 403, { error: 'origin not allowed' });
+    }
+    if (badPath(raw)) {
+      strange({ ev: 'bad-path', path: raw.slice(0, 200), from: cutIp(sender) }, `REJECT path ${raw.slice(0, 80)}`);
+      return sendJson(res, 400, { error: 'bad path' });
+    }
+    const door = doorOf(req);
     const cross = isCross(req);
     door.http++;
     if (cross) door.cross++;
-    sawClient(req, door);
-    res.setHeader('timing-allow-origin', '*'); // lets a page at another address read its Resource Timing for the receiver
-    // CORS: a page at another address (as the Log hub's page will be) may read every answer. No cookies are used and
-    // everything but the page and /ping needs the token, so any origin is let in.
-    if (typeof origin === 'string' && origin.length <= 200) {
-      res.setHeader('access-control-allow-origin', origin);
-      res.setHeader('vary', 'Origin');
-    }
+    sawClient(req, door, authed);
     if (method === 'OPTIONS') {
       door.preflights++;
       const pna = header(req, 'access-control-request-private-network') === 'true';
@@ -357,17 +369,14 @@ const server = http.createServer(async (req, res) => {
       if (method !== 'GET') return sendJson(res, 405, { error: 'method' }, { allow: 'GET' });
       return sendJson(res, 200, { ok: true, t: new Date().toISOString(), tMs: Date.now(), door: { host: door.host, via: door.via, cross, ...who(req) } });
     }
-    // Only when started with REACH_SHOW_TOKEN=1 (live.mjs --show-token): the page fills the token in and lists a link
-    // for every case. Anyone who finds an address of this server can then use it, so it is for a session only.
-    if (pathname === '/hint') return sendJson(res, 200, SHOW_TOKEN && Date.now() - STARTED < SHOW_MS ? { token: groupToken(TOKEN), routes: ROUTES, forMin: Math.round((SHOW_MS - (Date.now() - STARTED)) / 60000) } : {});
     if (pathname === '/routes') {
       if (method !== 'GET') return sendJson(res, 405, { error: 'method' }, { allow: 'GET' });
-      if (!authHttp(req, res, '/routes')) return;
+      if (!authHttp(req, res, '/routes', authed)) return;
       return sendJson(res, 200, { ok: true, routes: ROUTES });
     }
     if (pathname === '/upload') {
       if (method !== 'POST') return sendJson(res, 405, { error: 'method' }, { allow: 'POST' });
-      if (!authHttp(req, res, '/upload')) return;
+      if (!authHttp(req, res, '/upload', authed)) return;
       const len = Number(req.headers['content-length']);
       if (len > MAX_BODY) return sendJson(res, 413, { error: 'too large' }, { connection: 'close' });
       const t0 = Date.now();
@@ -398,7 +407,19 @@ const server = http.createServer(async (req, res) => {
     }
     if (pathname === '/results') {
       if (method !== 'POST') return sendJson(res, 405, { error: 'method' }, { allow: 'POST' });
-      if (!authHttp(req, res, '/results')) return;
+      if (!authHttp(req, res, '/results', authed)) return;
+      const len = Number(req.headers['content-length']);
+      if (len > MAX_RESULTS) return sendJson(res, 413, { error: 'too large' }, { connection: 'close' });
+      // The disk caps, before the body is read: what results/ holds plus this body (a tab's automatic send replaces
+      // its last one, so it adds no file and only the difference in size).
+      const autoAsked = header(req, 'x-reach-auto') === '1';
+      let use = resultsUse();
+      const capFull = (u, add, newFile) => u.files + (newFile ? 1 : 0) > RESULTS_MAX_FILES || u.bytes + add > RESULTS_MAX_BYTES;
+      const capRefuse = (u) => {
+        log({ ev: 'results-refused', why: 'disk cap', files: u.files, bytes: u.bytes, maxFiles: RESULTS_MAX_FILES, maxBytes: RESULTS_MAX_BYTES }, `RESULTS REFUSED: results/ holds ${u.files} files, ${u.bytes} bytes (caps ${RESULTS_MAX_FILES} files, ${RESULTS_MAX_BYTES} bytes)`);
+        return sendJson(res, 507, { error: 'results folder full', files: u.files, bytes: u.bytes, maxFiles: RESULTS_MAX_FILES, maxBytes: RESULTS_MAX_BYTES }, { connection: 'close' });
+      };
+      if (capFull(use, Number.isFinite(len) ? len : 0, !autoAsked)) return capRefuse(use);
       const body = await readBody(req, MAX_RESULTS);
       let parsed;
       const bodyText = body.toString('utf8');
@@ -418,7 +439,16 @@ const server = http.createServer(async (req, res) => {
         name = `page-${stamp()}-${n}.json`;
         file = path.join(RESULTS, name);
       }
-      fs.writeFileSync(file, JSON.stringify(parsed, null, 2));
+      const textOut = JSON.stringify(parsed, null, 2);
+      let replaced = 0;
+      try {
+        replaced = auto ? fs.statSync(file).size : 0;
+      } catch {
+        /* first one of this tab */
+      }
+      use = resultsUse();
+      if (capFull(use, Buffer.byteLength(textOut) - replaced, !replaced)) return capRefuse(use);
+      fs.writeFileSync(file, textOut);
       const tab = cleanTab(parsed && parsed.tab);
       const t = tab ? tabRec(tab) : null;
       if (t && !auto) t.results++;
@@ -429,10 +459,11 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/ws') {
       return sendJson(res, 426, { error: 'WebSocket upgrade required' });
     }
-    log({ ev: 'not-found', path: pathname.slice(0, 200) }, `404 ${method} ${pathname.slice(0, 80)}`);
+    if (authed) log({ ev: 'not-found', path: pathname.slice(0, 200) }, `404 ${method} ${pathname.slice(0, 80)}`);
+    else strange({ ev: 'not-found', path: pathname.slice(0, 200), from: cutIp(sender) }, `404 ${method} ${pathname.slice(0, 80)} from ${cutIp(sender)}`);
     return sendJson(res, 404, { error: 'not found' });
   } catch (e) {
-    if (!res.headersSent) sendJson(res, e.status || 500, { error: e.status === 413 ? 'too large' : 'error' }, { connection: 'close' });
+    if (!res.headersSent) sendJson(res, e.status || 500, { error: e.status === 413 ? 'too large' : e.status === 408 ? 'too slow' : 'error' }, { connection: 'close' });
     else res.destroy();
     log({ ev: 'http-error', error: String(e && e.message) }, `http error: ${e && e.message}`);
   }
@@ -440,12 +471,15 @@ const server = http.createServer(async (req, res) => {
 
 // ---------------------------------------------------------------- websocket (RFC 6455, small)
 
-const open = new Set();
+const open = new Set(); // every socket
+const pending = new Set(); // sockets still without the token, oldest first
+const authedSocks = new Set(); // sockets with the token: a share strangers cannot touch
 let nextId = 0;
 
 class Conn {
-  constructor(socket, req) {
+  constructor(socket, req, sender) {
     this.id = ++nextId;
+    this.sender = sender;
     this.socket = socket;
     this.buf = Buffer.alloc(0);
     this.authed = false;
@@ -470,37 +504,39 @@ class Conn {
     this.door.sockets++;
     if (this.cross) this.door.cross++;
     open.add(this);
+    pending.add(this);
     socket.setNoDelay(true);
     socket.on('data', (d) => this.onData(d));
     socket.on('error', (e) => {
-      log({ ev: 'error', id: this.id, role: this.role, error: e.message, code: e.code }, `ws#${this.id} error: ${e.message}`);
+      const rec = { ev: 'error', id: this.id, role: this.role, error: e.message, code: e.code };
+      if (this.authed) log(rec, `ws#${this.id} error: ${e.message}`);
+      else strange(rec, null);
     });
     socket.on('close', () => this.onClose());
     this.authTimer = setTimeout(() => {
       if (!this.authed) {
-        log({ ev: 'auth', ok: false, via: 'ws', id: this.id, why: 'timeout' }, `AUTH FAIL  ws#${this.id} no token within ${AUTH_TIMEOUT_MS / 1000} s`);
+        strangerTotals.authFail++;
+        strange({ ev: 'auth', ok: false, via: 'ws', id: this.id, why: 'timeout', from: cutIp(this.sender) }, `AUTH FAIL  ws#${this.id} no token within ${AUTH_TIMEOUT_MS / 1000} s`);
         this.sendClose(4401, 'auth timeout');
       }
     }, AUTH_TIMEOUT_MS);
     this.pingTimer = setInterval(() => this.ping(), PING_MS);
     const h = req.headers;
-    log(
-      {
-        ev: 'connect',
-        id: this.id,
-        remote: socket.remoteAddress,
-        origin: h.origin,
-        ua: h['user-agent'],
-        host: this.door.host,
-        via: this.door.via,
-        cross: this.cross,
-        cfRay: h['cf-ray'],
-        ...who(req),
-        ext: short(h['sec-websocket-extensions'], 80),
-        open: open.size,
-      },
-      `ws#${this.id} connected via ${this.door.host}${this.cross ? ' (cross-origin)' : ''} (${open.size} open) ua=${String(h['user-agent'] || '').slice(0, 60)}`,
-    );
+    // The full record goes to the main log once the socket has the token; until then a short one to the strangers'.
+    this.connectRec = {
+      ev: 'connect',
+      id: this.id,
+      origin: h.origin,
+      ua: h['user-agent'],
+      host: this.door.host,
+      via: this.door.via,
+      cross: this.cross,
+      cfRay: h['cf-ray'],
+      ...who(req),
+      ext: short(h['sec-websocket-extensions'], 80),
+    };
+    strangerTotals.sockets++;
+    strange({ ev: 'connect', id: this.id, host: this.door.host, origin: short(h.origin, 100), ua: short(h['user-agent'], 120), from: cutIp(sender), pending: pending.size }, null);
     const header = h['x-reach-token'];
     if (header !== undefined) this.checkAuth(Array.isArray(header) ? header[0] : header, null, 'header');
   }
@@ -638,7 +674,18 @@ class Conn {
 
   checkAuth(supplied, role, via, more = {}) {
     if (tokenValid(supplied)) {
+      pending.delete(this);
+      clearTimeout(this.authTimer);
+      if (authedSocks.size >= MAX_AUTHED) {
+        log({ ev: 'auth', ok: true, refused: 'full', id: this.id, role }, `ws#${this.id} has the token but ${MAX_AUTHED} authenticated sockets are open: closed`);
+        this.sendClose(1013, 'too many sockets');
+        return false;
+      }
+      authedSocks.add(this);
       this.authed = true;
+      this.connectRec.open = authedSocks.size;
+      this.connectRec.authed = true;
+      log(this.connectRec, `ws#${this.id} connected via ${this.door.host}${this.cross ? ' (cross-origin)' : ''} (${authedSocks.size} open) ua=${String(this.connectRec.ua || '').slice(0, 60)}`);
       this.role = role;
       this.tab = cleanTab(more.tab);
       this.lock = typeof more.lock === 'boolean' ? more.lock : null;
@@ -658,7 +705,8 @@ class Conn {
       return true;
     }
     const csOk = tokenChecksumOk(supplied);
-    log({ ev: 'auth', ok: false, via, id: this.id, role, checksumOk: csOk }, `AUTH FAIL  ws#${this.id} (token ${csOk ? 'well formed but wrong' : 'mistyped or missing'})`);
+    strangerTotals.authFail++;
+    strange({ ev: 'auth', ok: false, via, id: this.id, role, checksumOk: csOk, from: cutIp(this.sender) }, `AUTH FAIL  ws#${this.id} (token ${csOk ? 'well formed but wrong' : 'mistyped or missing'})`);
     this.text({ auth: 'fail', checksumOk: csOk });
     this.sendClose(4401, 'bad token');
     return false;
@@ -741,36 +789,63 @@ class Conn {
     clearTimeout(this.authTimer);
     clearInterval(this.pingTimer);
     open.delete(this);
+    pending.delete(this);
+    authedSocks.delete(this);
     this.closedAt = Date.now();
     this.buf = Buffer.alloc(0);
     const ci = this.closeInfo || { code: 1006, reason: '', by: 'connection dropped' };
     const openMs = this.closedAt - this.openedAt;
-    log(
-      { ev: 'close', id: this.id, role: this.role, code: ci.code, reason: ci.reason, by: ci.by, openMs, acks: this.acks, bytes: this.bytes, pingsSent: this.pings, pongs: this.pongs, authed: this.authed },
-      `ws#${this.id} (${this.role ?? '?'}) CLOSED code ${ci.code} "${ci.reason}" by ${ci.by}, open ${(openMs / 1000).toFixed(1)} s, ${this.acks} acks, ${this.pongs}/${this.pings} pongs`,
-    );
+    const rec = { ev: 'close', id: this.id, role: this.role, code: ci.code, reason: ci.reason, by: ci.by, openMs, acks: this.acks, bytes: this.bytes, pingsSent: this.pings, pongs: this.pongs, authed: this.authed };
+    if (!this.authed) return strange(rec, null);
+    log(rec, `ws#${this.id} (${this.role ?? '?'}) CLOSED code ${ci.code} "${ci.reason}" by ${ci.by}, open ${(openMs / 1000).toFixed(1)} s, ${this.acks} acks, ${this.pongs}/${this.pings} pongs`);
     this.summarise('close');
   }
 }
 
 server.on('upgrade', (req, socket) => {
   socket.on('error', () => {});
-  const refuse = (status, text, ev) => {
-    log({ ev: 'upgrade-refused', status, why: ev }, `upgrade refused: ${ev}`);
-    socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
-  };
-  if (!allowRequest()) return refuse(429, 'Too Many Requests', 'rate limit');
+  const sender = senderOf(req);
+  const origin = header(req, 'origin');
+  const withToken = tokenValid(header(req, 'x-reach-token'));
   const raw = req.url || '/';
+  if (!withToken) countAsked('WS', raw.split('?')[0]);
+  const refuse = (status, text, ev) => {
+    strange({ ev: 'upgrade-refused', status, why: ev, from: cutIp(sender) }, `upgrade refused: ${ev}`);
+    socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n${origin !== undefined && originOk(origin) ? `Access-Control-Allow-Origin: ${origin}\r\nVary: Origin\r\n` : ''}\r\n`);
+  };
+  if (!allow(sender, 'upgrade', RATE_UPGRADE)) {
+    strangerTotals.rateLimited++;
+    return refuse(429, 'Too Many Requests', 'rate limit');
+  }
+  if (!hostOk(req)) {
+    strangerTotals.misdirected++;
+    return refuse(421, 'Misdirected Request', 'host ' + cleanHost(header(req, 'host')));
+  }
+  if (!originOk(origin)) {
+    strangerTotals.badOrigin++;
+    return refuse(403, 'Forbidden', 'origin ' + short(origin, 80));
+  }
   if (badPath(raw)) return refuse(400, 'Bad Request', 'bad path');
   if (raw.split('?')[0] !== '/ws') return refuse(404, 'Not Found', 'path ' + raw.slice(0, 60));
+  // An upgrade has no body: one that says it has (a smuggling attempt, or a confused proxy) is refused.
+  if (req.headers['content-length'] !== undefined || req.headers['transfer-encoding'] !== undefined) return refuse(400, 'Bad Request', 'upgrade with a body');
   const key = req.headers['sec-websocket-key'];
   if (String(req.headers.upgrade || '').toLowerCase() !== 'websocket' || !key || req.headers['sec-websocket-version'] !== '13') {
     return refuse(400, 'Bad Request', 'not a WebSocket handshake');
   }
-  if (open.size >= MAX_SOCKETS) return refuse(503, 'Service Unavailable', `already ${MAX_SOCKETS} sockets open`);
+  // Room among the sockets still without the token: this sender's oldest goes first, then the oldest of all.
+  const evict = (c, why) => {
+    pending.delete(c);
+    strangerTotals.evicted++;
+    strange({ ev: 'evicted', id: c.id, why, from: cutIp(c.sender) }, null);
+    c.sendClose(4429, 'too many sockets without a token');
+  };
+  const mine = [...pending].filter((c) => c.sender === sender);
+  if (mine.length >= MAX_PENDING_PER_SENDER) evict(mine[0], 'sender');
+  if (pending.size >= MAX_PENDING) evict(pending.values().next().value, 'all');
   const accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-  new Conn(socket, req);
+  new Conn(socket, req, sender);
 });
 
 // ---------------------------------------------------------------- start and stop
@@ -781,6 +856,11 @@ if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
   console.error(`Not a valid port: ${arg}`);
   process.exit(1);
 }
+PORT_FOR_LISTS = PORT;
+HOSTS = allowedHosts();
+ORIGINS = allowedOrigins();
+server.requestTimeout = 60000; // a request must have arrived whole within a minute (bodies: BODY_TIMEOUT_MS)
+server.headersTimeout = 10000;
 
 server.on('error', (e) => {
   if (e.code === 'EADDRINUSE') {
@@ -798,10 +878,27 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log(' Log hub reach test server');
   console.log('==============================================================');
   console.log(` Local address : http://127.0.0.1:${PORT}/`);
-  console.log(` Test token    : ${groupToken(TOKEN)}`);
-  if (SHOW_TOKEN) console.log(`                 ** SHOWN ON THE PAGE for ${SHOW_MS / 60000} minutes (--show-token): anyone with an address can use this server until then **`);
-  console.log('                 (type it at the lab with or without the dashes;');
-  console.log('                  copy it to your phone now)');
+  if (TOKEN_FILE) {
+    try {
+      fs.writeFileSync(TOKEN_FILE, groupToken(TOKEN) + '\n', { mode: 0o600 });
+      console.log(` Test token    : written to ${TOKEN_FILE} (not printed)`);
+    } catch (e) {
+      console.error(`Cannot write the token file ${TOKEN_FILE}: ${e.message}`);
+      process.exit(1);
+    }
+  } else {
+    console.log(` Test token    : ${groupToken(TOKEN)}`);
+    console.log('                 (type it at the lab with or without the dashes;');
+    console.log('                  copy it to your phone now; it is never sent over the network)');
+  }
+  if (SHOW_TOKEN) {
+    // Ready links, on this console only: one per route for the quick tests, one per pair of page and receiver.
+    const all = [`http://127.0.0.1:${PORT}`, ...ROUTES];
+    console.log('');
+    console.log(' Ready links (type the token on each page):');
+    for (const o of all) console.log(`   quick tests, long test same origin: ${o}/`);
+    for (const p of all) for (const r of all) if (p !== r) console.log(`   long test, page ${p.replace(/^https?:\/\//, '')} -> receiver ${r.replace(/^https?:\/\//, '')}: ${p}/?to=${r}`);
+  }
   console.log('');
   if (process.env.REACH_LIVE === '1') {
     console.log(' Started by live.mjs, which runs the tunnels and lists the addresses.');
@@ -817,7 +914,13 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log(' Stop with Ctrl+C.');
   console.log('==============================================================');
   console.log('');
-  log({ ev: 'start', port: PORT, routes: ROUTES, corsMaxAge: CORS_MAX_AGE, pingMs: PING_MS, pongGapLimitMs: PONG_GAP_LIMIT_MS, node: process.version }, `server started on 127.0.0.1:${PORT}`);
+  const dropped = cleanOldLogs(RESULTS, STRANGER_DAYS);
+  if (dropped.cut.length) log({ ev: 'old-logs-cut', files: dropped.cut }, `cut the visitors' addresses in ${dropped.cut.length} log(s) older than ${STRANGER_DAYS} days`);
+  if (dropped.strangers.length) log({ ev: 'strangers-deleted', files: dropped.strangers }, `deleted ${dropped.strangers.length} strangers' log(s) older than ${STRANGER_DAYS} days`);
+  log(
+    { ev: 'start', port: PORT, routes: ROUTES, hosts: [...HOSTS], origins: [...ORIGINS], corsMaxAge: CORS_MAX_AGE, pingMs: PING_MS, pongGapLimitMs: PONG_GAP_LIMIT_MS, limits: { rateOpen: RATE_OPEN, rateAuth: RATE_AUTH, rateUpgrade: RATE_UPGRADE, maxAuthed: MAX_AUTHED, maxPending: MAX_PENDING, maxPendingPerSender: MAX_PENDING_PER_SENDER, authTimeoutMs: AUTH_TIMEOUT_MS, resultsMaxFiles: RESULTS_MAX_FILES, resultsMaxBytes: RESULTS_MAX_BYTES }, node: process.version },
+    `server started on 127.0.0.1:${PORT}`,
+  );
 });
 
 let stopping = false;
@@ -841,6 +944,20 @@ function stop() {
   // One line per address the server was reached through.
   for (const d of doors.values()) {
     log({ ev: 'door-summary', ...d }, `DOOR ${d.host} (${d.via}): ${d.http} HTTP requests (${d.preflights} preflights, ${d.uploads} uploads), ${d.sockets} WebSockets; ${d.cross} of all from a page at another address`);
+  }
+  // What strangers did, and the paths they asked for (in a file of their own: inputs for the receivers' guard tests).
+  const t = strangerTotals;
+  log(
+    { ev: 'strangers', requests: t.requests, sockets: t.sockets, rateLimited: t.rateLimited, misdirected: t.misdirected, badOrigin: t.badOrigin, authFail: t.authFail, evicted: t.evicted, networks: t.senders.size, paths: askedPaths.size, linesNotWritten: t.linesNotWritten },
+    `STRANGERS (no token): ${t.requests} requests from ${t.senders.size} network(s), ${t.sockets} sockets; ${t.rateLimited} rate-limited, ${t.misdirected} wrong Host, ${t.badOrigin} wrong Origin, ${t.authFail} token refusals, ${t.evicted} sockets evicted; ${askedPaths.size} distinct paths; ${t.linesNotWritten} lines about strangers not written (over ${STRANGER_LINES_PER_MIN} a minute)`,
+  );
+  if (askedPaths.size) {
+    const paths = Object.fromEntries([...askedPaths].sort((a, b) => b[1] - a[1]));
+    try {
+      fs.writeFileSync(PATHS_FILE, JSON.stringify({ from: new Date(STARTED_AT).toISOString(), to: new Date().toISOString(), note: 'method and path of every request and socket without a valid token, with counts', paths }, null, 1));
+    } catch (e) {
+      console.error('cannot write the paths file:', e.message);
+    }
   }
   for (const c of open) c.sendClose(1001, 'server shutting down');
   log({ ev: 'stop' }, 'server stopped');

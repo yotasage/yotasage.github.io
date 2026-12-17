@@ -1,11 +1,15 @@
 // Checks of server.mjs without a browser: node scripts/harness/log-hub/reach/test.mjs
 // Zero dependencies. Starts the server on the first free port of 8790-8799 with a 300 ms ping, talks to it with a
-// minimal WebSocket client (one socket answers Pings, one stays silent), stops it and reads its summary.
-// Exits non-zero when a check fails. Deletes the files it made in results/.
+// minimal WebSocket client (one socket answers Pings, one stays silent), stops it and reads its summary. Then a second
+// server for the kit's own guards (N1): a stranger's flood and silent sockets beside an authenticated tab, the Host
+// and Origin lists, CORS on refusals, the disk cap of results/, strangers' addresses cut short, and the token in no
+// answer and no file. Exits non-zero when a check fails. Deletes the files it made in results/.
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +24,21 @@ const made = []; // files of this run in results/
 const sockets = [];
 let failed = 0;
 let count = 0;
+const before = new Set(fs.existsSync(RESULTS) ? fs.readdirSync(RESULTS) : []);
+const received = []; // every answer's status line, headers and body, and every byte the sockets got: scanned for the token
+const tokens = [];
+const OLD_STRANGERS = 'strangers-20250101-000000.jsonl'; // older than 30 days: the server deletes it at the start
+const OLD_LOG = 'reach-20250101-000000.jsonl'; // older than 30 days: the server cuts the visitors' addresses in it
+const TOKEN_FILE = path.join(os.tmpdir(), `reach-test-token-${process.pid}.txt`);
+
+// Every fetch answer is kept for the scan.
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (...a) => {
+  const r = await realFetch(...a);
+  const body = await r.clone().text();
+  received.push(`${r.status} ${[...r.headers].map((h) => h.join(': ')).join('\n')}\n${body}`);
+  return r;
+};
 
 function check(name, ok, detail = '') {
   count++;
@@ -30,6 +49,11 @@ function check(name, ok, detail = '') {
 function cleanUp() {
   for (const s of sockets) s.destroy();
   if (child && child.exitCode === null) child.kill();
+  fs.rmSync(TOKEN_FILE, { force: true });
+  fs.rmSync(path.join(RESULTS, OLD_STRANGERS), { force: true });
+  fs.rmSync(path.join(RESULTS, OLD_LOG), { force: true });
+  // Every file this run made in results/ (logs, strangers' logs, path counts, results files).
+  if (fs.existsSync(RESULTS)) for (const f of fs.readdirSync(RESULTS)) if (!before.has(f) && !made.includes(f)) made.push(f);
   for (const f of made) {
     try {
       fs.unlinkSync(path.join(RESULTS, f));
@@ -40,18 +64,20 @@ function cleanUp() {
 }
 
 const hardStop = setTimeout(() => {
-  console.log('FAIL  time limit of 60 s reached');
+  console.log('FAIL  time limit of 90 s reached');
   cleanUp();
   process.exit(1);
-}, 60000);
+}, 90000);
 
 // ---------------------------------------------------------------- server as a child
 
-function startOn(port) {
+const ENV1 = { REACH_ROUTES: 'https://one.example/x, not a url, ftp://no.example, http://localhost:1234' };
+
+function startOn(port, env) {
   return new Promise((resolve) => {
     out = '';
     const c = spawn(process.execPath, [path.join(HERE, 'server.mjs'), String(port)], {
-      env: { ...process.env, REACH_PING_MS: String(PING_MS), REACH_STDIN_STOP: '1', REACH_ROUTES: 'https://one.example/x, not a url, ftp://no.example, http://localhost:1234' },
+      env: { ...process.env, REACH_TOKEN_FILE: '', REACH_SHOW_TOKEN: '', REACH_PING_MS: String(PING_MS), REACH_STDIN_STOP: '1', ...env },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let done = false;
@@ -73,9 +99,9 @@ function startOn(port) {
   });
 }
 
-async function startServer() {
+async function startServer(env = ENV1) {
   for (let port = 8790; port <= 8799; port++) {
-    const c = await startOn(port);
+    const c = await startOn(port, env);
     if (c) return { c, port };
   }
   return null;
@@ -92,30 +118,39 @@ function frame(op, payload) {
   return Buffer.concat([head, mask, body]);
 }
 
-// Opens /ws and sends the auth message. answer: whether Pings get a Pong.
-function wsOpen(port, auth, answer) {
+// Opens /ws and sends the auth message (none when auth is null). answer: whether Pings get a Pong. opt.headers: more
+// request headers (Host, Origin, cf-connecting-ip). opt.status: resolve with the refusal's status line instead of failing.
+function wsOpen(port, auth, answer, opt = {}) {
   return new Promise((resolve, reject) => {
     const s = net.connect(port, '127.0.0.1');
     sockets.push(s);
-    const me = { s, texts: [], pings: 0, closed: null, send: (t) => s.write(frame(1, Buffer.from(t))), close: () => s.write(frame(8, Buffer.from([0x03, 0xe8]))) };
+    const me = { s, texts: [], pings: 0, closed: null, status: null, send: (t) => s.write(frame(1, Buffer.from(t))), bin: (b) => s.write(frame(2, b)), close: () => s.write(frame(8, Buffer.from([0x03, 0xe8]))) };
     let buf = Buffer.alloc(0);
     let shaken = false;
     const timer = setTimeout(() => reject(new Error('no WebSocket handshake within 5 s')), 5000);
-    s.on('error', reject);
+    s.on('error', (e) => (shaken ? null : reject(e)));
+    s.on('close', () => {
+      if (me.closed === null) me.closed = 'dropped';
+    });
     s.on('connect', () => {
-      s.write(`GET /ws HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${crypto.randomBytes(16).toString('base64')}\r\nSec-WebSocket-Version: 13\r\n\r\n`);
+      const h = { Host: `127.0.0.1:${port}`, ...(opt.headers || {}) };
+      s.write(`GET /ws HTTP/1.1\r\n${Object.entries(h).map(([k, v]) => `${k}: ${v}\r\n`).join('')}Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: ${crypto.randomBytes(16).toString('base64')}\r\nSec-WebSocket-Version: 13\r\n\r\n`);
     });
     s.on('data', (d) => {
+      received.push(d.toString('latin1'));
       buf = Buffer.concat([buf, d]);
       if (!shaken) {
         const end = buf.indexOf('\r\n\r\n');
         if (end < 0) return;
-        const ok = buf.subarray(0, end).toString().startsWith('HTTP/1.1 101');
+        const head = buf.subarray(0, end).toString();
+        me.status = head.split('\r\n')[0];
+        me.head = head;
+        const ok = head.startsWith('HTTP/1.1 101');
         buf = buf.subarray(end + 4);
         shaken = true;
         clearTimeout(timer);
-        if (!ok) return reject(new Error('handshake refused'));
-        me.send(JSON.stringify(auth));
+        if (!ok) return opt.status ? resolve(me) : reject(new Error('handshake refused: ' + me.status));
+        if (auth) me.send(JSON.stringify(auth));
         resolve(me);
       }
       for (;;) {
@@ -144,6 +179,15 @@ function wsOpen(port, auth, answer) {
 // ---------------------------------------------------------------- the checks
 
 async function main() {
+  fs.mkdirSync(RESULTS, { recursive: true });
+  fs.writeFileSync(path.join(RESULTS, OLD_STRANGERS), '{"ev":"old"}\n');
+  const oldLines = [
+    { t: '2025-01-01T00:00:00.000Z', ev: 'start', port: 1 },
+    { t: '2025-01-01T00:00:01.000Z', ev: 'client', host: 'a.example', ip: '192.0.2.55', ua: 'Scanner/1.0', lang: 'en' },
+    { t: '2025-01-01T00:00:02.000Z', ev: 'connect', id: 1, remote: '127.0.0.1', ip: '2001:db8:aaaa:bbbb::9', ua: 'Browser/2.0', host: 'a.example' },
+    { t: '2025-01-01T00:00:03.000Z', ev: 'client', authed: true, ip: '198.51.100.20', ua: 'Owner/1.0' },
+  ];
+  fs.writeFileSync(path.join(RESULTS, OLD_LOG), oldLines.map((l) => JSON.stringify(l)).join('\n') + '\n');
   const started = await startServer();
   check('server starts on a port of 8790-8799', !!started, started ? 'port ' + started.port : out.trim().split('\n').pop());
   if (!started) return;
@@ -152,6 +196,7 @@ async function main() {
   const base = `http://127.0.0.1:${port}`;
   const grouped = (/Test token\s+: (\S+)/.exec(out) || [])[1] || '';
   const token = grouped.replace(/-/g, '');
+  tokens.push(token);
   const logName = (/Log file\s+: (\S+)/.exec(out) || [])[1];
   if (logName) made.push(logName);
   check('token and log file are printed', token.length === 26 && !!logName);
@@ -169,13 +214,15 @@ async function main() {
     const r = await fetch(base + '/ping');
     const j = await r.json();
     check('answers let another origin read their timing, and /ping says how it was asked', r.headers.get('timing-allow-origin') === '*' && j.door.ip === undefined && j.door.http === '1.1', JSON.stringify(j.door));
-    const h = await (await fetch(base + '/hint')).json();
-    check('GET /hint gives no token unless the server was started to show it', Object.keys(h).length === 0, JSON.stringify(h).slice(0, 40));
+    check('GET /hint is not served (the token never goes over the network)', (await fetch(base + '/hint')).status === 404);
+    check('a strangers\' log older than 30 days is deleted at the start', !fs.existsSync(path.join(RESULTS, OLD_STRANGERS)) && /deleted 1 strangers' log/.test(out));
+    const cut = fs.readFileSync(path.join(RESULTS, OLD_LOG), 'utf8');
+    check('in a log older than 30 days, visitors without the token keep only a cut address', cut.includes('192.0.2.0/24') && cut.includes('2001:db8:aaaa::/48') && !cut.includes('192.0.2.55') && !cut.includes('bbbb') && !cut.includes('Scanner') && !cut.includes('Browser') && cut.includes('Owner/1.0') && cut.includes('"ev":"start"'), cut.replace(/\n/g, ' | '));
   }
   check('GET /target.js serves the receiver script', (await (await fetch(base + '/target.js')).text()).includes('reachTarget'));
 
   // A page at another address: the preflight, and answers the page may read (also the refusals).
-  const other = 'https://page.example';
+  const other = 'https://yotasage.github.io';
   const pre = await fetch(base + '/upload', { method: 'OPTIONS', headers: { origin: other, 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type,x-reach-token,x-reach-tab,x-reach-seq,x-reach-hidden' } });
   const allowed = String(pre.headers.get('access-control-allow-headers')).split(/,\s*/);
   check('the preflight of a cross-origin POST is answered', pre.status === 204 && pre.headers.get('access-control-allow-origin') === other && ['content-type', 'x-reach-token', 'x-reach-tab', 'x-reach-seq', 'x-reach-hidden'].every((h) => allowed.includes(h)) && String(pre.headers.get('access-control-allow-methods')).includes('POST') && pre.headers.get('access-control-max-age') === '600' && pre.headers.get('access-control-allow-credentials') === null, [...pre.headers].map((h) => h.join('=')).join(' '));
@@ -242,7 +289,7 @@ async function main() {
   check('the log has three socket summaries (2 PASS, 1 FAIL) with tab, role and lock', sums.length === 3 && sums.filter((s) => s.pass).length === 2 && sums.every((s) => s.tab && s.role && typeof s.lock === 'boolean'), sums.map((s) => `${s.tab}/${s.role}/${s.pass}`).join(' '));
   check('the log has two tab summaries', log.filter((e) => e.ev === 'tab-summary').length === 2);
   check('one DOOR line: the requests, the preflight, the uploads and the sockets', /DOOR 127\.0\.0\.1:\d+ \(direct\): \d+ HTTP requests \(1 preflights, 3 uploads\), 3 WebSockets; 4 of all from a page at another address/.test(out), (out.match(/DOOR .*/) || [''])[0]);
-  check('the log has the preflight and the cross-origin upload', log.some((e) => e.ev === 'preflight' && e.origin === 'https://page.example' && e.path === '/upload') && log.some((e) => e.ev === 'upload' && e.cross === true && !e.tab));
+  check('the log has the preflight and the cross-origin upload', log.some((e) => e.ev === 'preflight' && e.origin === 'https://yotasage.github.io' && e.path === '/upload') && log.some((e) => e.ev === 'upload' && e.cross === true && !e.tab));
   const ups = log.filter((e) => e.ev === 'upload' && e.tab);
   check('the log has both POSTs with tab, number and hidden', ups.length === 2 && ups.every((u) => u.cross === false && /^127/.test(u.host)) && ups[0].tab === 'tabA01' && ups[0].seq === 1 && ups[0].hidden === false && ups[1].hidden === true);
   check('the log has the Pongs', log.filter((e) => e.ev === 'pong').length >= 8);
@@ -251,8 +298,176 @@ async function main() {
   check('the console shows the token once, in the banner', out.toUpperCase().replace(/-/g, '').split(token).length === 2);
 }
 
+
+// ---------------------------------------------------------------- N1: the kit's own guards
+
+// A plain HTTP request with any headers (fetch cannot set Host), kept for the scan.
+const agent = new http.Agent({ keepAlive: true, maxSockets: 32 });
+function rq(port, method, p, headers = {}, body) {
+  return new Promise((resolve) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: p, headers, agent }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString();
+        received.push(`${res.statusCode} ${JSON.stringify(res.headers)}\n${text}`);
+        resolve({ status: res.statusCode, headers: res.headers, text });
+      });
+      res.on('error', () => resolve({ status: 0, headers: {}, text: '' }));
+    });
+    r.on('error', (e) => resolve({ status: 0, headers: {}, text: '', error: e.code }));
+    if (body !== undefined) r.write(body);
+    r.end();
+  });
+}
+
+const fileCount = () => fs.readdirSync(RESULTS).filter((f) => fs.statSync(path.join(RESULTS, f)).isFile()).length;
+
+async function n1() {
+  console.log('\n-- N1: the kit\'s own guards');
+  const n0 = fileCount();
+  // Cap of results/: what is there now, the log, the strangers' log and two results files.
+  const cap = n0 + 4;
+  const started = await startServer({ REACH_ROUTES: 'https://one.example', REACH_TOKEN_FILE: TOKEN_FILE, REACH_RESULTS_MAX_FILES: String(cap) });
+  check('a second server starts, its token written to a file and not printed', !!started && fs.existsSync(TOKEN_FILE) && /Test token\s+: written to/.test(out));
+  if (!started) return;
+  child = started.c;
+  const port = started.port;
+  const token = fs.readFileSync(TOKEN_FILE, 'utf8').trim().replace(/-/g, '');
+  tokens.push(token);
+  check('the console does not show the token of the file', !out.toUpperCase().replace(/-/g, '').includes(token));
+  const SITE = 'https://yotasage.github.io';
+  const S = '203.0.113.7'; // the stranger
+  const O = '198.51.100.20'; // the owner's tab, at another network
+  const T = { 'x-reach-token': token };
+
+  // Host and Origin lists, CORS on refusals.
+  const badHost = await rq(port, 'GET', '/ping', { host: 'evil.example' });
+  check('a wrong Host gets 421', badHost.status === 421, String(badHost.status));
+  check('the names of the server are let in: a route, reachtest.yotasage.com, localhost', (await rq(port, 'GET', '/ping', { host: 'one.example' })).status === 200 && (await rq(port, 'GET', '/ping', { host: 'reachtest.yotasage.com' })).status === 200 && (await rq(port, 'GET', '/ping', { host: `localhost:${port}` })).status === 200);
+  const badOrigin = await rq(port, 'POST', '/upload', { origin: 'https://evil.example', ...T }, 'x');
+  check('a foreign Origin is refused (403, no CORS header), even with the token', badOrigin.status === 403 && badOrigin.headers['access-control-allow-origin'] === undefined, String(badOrigin.status));
+  const nullOrigin = await rq(port, 'GET', '/ping', { origin: 'null' });
+  check('Origin "null" is refused', nullOrigin.status === 403);
+  const okOrigins = await Promise.all([SITE, 'http://localhost:3000', 'https://one.example', 'https://reachtest.yotasage.com', `http://localhost:${port}`].map((o) => rq(port, 'GET', '/ping', { origin: o })));
+  check('the allowed Origins get 200 with their CORS header', okOrigins.every((r, i) => r.status === 200 && r.headers['access-control-allow-origin'] === [SITE, 'http://localhost:3000', 'https://one.example', 'https://reachtest.yotasage.com', `http://localhost:${port}`][i]));
+  const nf = await rq(port, 'GET', '/wp-login.php', { origin: SITE });
+  const na = await rq(port, 'POST', '/upload', { origin: SITE }, 'x');
+  check('a 404 and a 401 carry the CORS header', nf.status === 404 && na.status === 401 && nf.headers['access-control-allow-origin'] === SITE && na.headers['access-control-allow-origin'] === SITE);
+  const wsHost = await wsOpen(port, null, false, { status: true, headers: { Host: 'evil.example' } });
+  const wsOrigin = await wsOpen(port, null, false, { status: true, headers: { Origin: 'https://evil.example' } });
+  check('a WebSocket upgrade with a wrong Host gets 421, with a foreign Origin 403', /^HTTP\/1\.1 421/.test(wsHost.status) && /^HTTP\/1\.1 403/.test(wsOrigin.status), `${wsHost.status} / ${wsOrigin.status}`);
+  const smuggle = await wsOpen(port, null, false, { status: true, headers: { 'Content-Length': '0' } });
+  check('an upgrade that says it has a body is refused', /^HTTP\/1\.1 400/.test(smuggle.status), smuggle.status);
+  check('GET /hint is not served', (await rq(port, 'GET', '/hint')).status === 404);
+  await rq(port, 'GET', '/ping', { 'cf-connecting-ip': '2001:db8:1234:5678::1' });
+
+  // The flood: a stranger at 200 requests a second and 16 silent sockets, all from one sender, while the owner's tab
+  // (another sender) opens its socket, sends binary frames and POSTs. Then one POST with the token from the stranger's
+  // own sender: the token's count is apart from the strangers'.
+  const strangerSocks = [];
+  for (let i = 0; i < 16; i++) strangerSocks.push(wsOpen(port, null, false, { status: true, headers: { 'cf-connecting-ip': S, Origin: SITE } }));
+  const flood = { sent: 0, codes: {}, cors429: 0 };
+  const pend = [];
+  const t0 = Date.now();
+  const timer = setInterval(() => {
+    // Catch up to 200 a second (a Windows timer fires every 15.6 ms at best, often later).
+    const due = Math.floor(((Date.now() - t0) * 200) / 1000) - flood.sent;
+    for (let i = 0; i < due; i++) {
+      flood.sent++;
+      pend.push(
+        rq(port, 'GET', i % 2 ? '/wp-login.php' : '/.env', { 'cf-connecting-ip': S, origin: SITE }).then((r) => {
+          flood.codes[r.status] = (flood.codes[r.status] || 0) + 1;
+          if (r.status === 429 && r.headers['access-control-allow-origin'] === SITE) flood.cors429++;
+        }),
+      );
+    }
+  }, 20);
+  const ss = await Promise.all(strangerSocks);
+  await sleep(100);
+  const owner = await wsOpen(port, { token, role: 'main', tab: 'tabC03', lock: true }, true, { headers: { 'cf-connecting-ip': O, Origin: SITE } });
+  await sleep(100);
+  const ownerOk = owner.texts.some((t) => t.includes('"auth":"ok"'));
+  for (let i = 0; i < 10; i++) owner.bin(crypto.randomBytes(512));
+  const posts = [];
+  for (let i = 1; i <= 10; i++) {
+    posts.push((await rq(port, 'POST', '/upload', { ...T, origin: SITE, 'cf-connecting-ip': O, 'x-reach-tab': 'tabC03', 'x-reach-seq': String(i), 'x-reach-hidden': '1' }, crypto.randomBytes(1024))).status);
+    await sleep(150);
+  }
+  const sameSender = await rq(port, 'POST', '/upload', { ...T, 'cf-connecting-ip': S }, 'abc');
+  const ownPing = await rq(port, 'GET', '/ping', { 'cf-connecting-ip': O, origin: SITE });
+  while (Date.now() - t0 < 2600) await sleep(50);
+  clearInterval(timer);
+  await Promise.all(pend);
+  const floodMs = Date.now() - t0;
+  await sleep(2300); // the stranger's sockets have 2 s to send the token
+  const acks = owner.texts.filter((t) => t.startsWith('{"ack"')).length;
+  const got101 = ss.filter((w) => /^HTTP\/1\.1 101/.test(w.status)).length;
+  const closes = ss.map((w) => w.closed);
+  console.log(`      stranger: ${flood.sent} requests in ${floodMs} ms (${Math.round((flood.sent * 1000) / floodMs)}/s): ${JSON.stringify(flood.codes)}; sockets: ${got101} of 16 upgraded, closes ${JSON.stringify(closes)}`);
+  check('the stranger flooded at about 200 requests a second and was rate-limited', flood.sent / (floodMs / 1000) >= 150 && (flood.codes[429] || 0) > flood.sent / 2 && (flood.codes[404] || 0) > 0, JSON.stringify(flood.codes));
+  check('a 429 carries the CORS header', flood.cors429 > 0, flood.cors429 + ' with it');
+  check('the owner\'s socket opened and authenticated during the flood', ownerOk);
+  check('the owner\'s socket got an ack for every binary frame', acks === 10, acks + ' acks');
+  check('the owner\'s POSTs all answered 200 during the flood', posts.every((c) => c === 200), posts.join(','));
+  check('a POST with the token from the stranger\'s own sender still answered 200', sameSender.status === 200, String(sameSender.status));
+  check('the owner\'s /ping without the token (another sender) answered 200', ownPing.status === 200, String(ownPing.status));
+  check('the stranger\'s silent sockets are all closed (2 s to authenticate, oldest evicted)', closes.every((c) => c === 4401 || c === 4429 || c === 'dropped') && closes.filter((c) => c === 4429).length >= 16 - 8 - (16 - got101), JSON.stringify(closes));
+  check('the owner\'s socket is still open after the stranger\'s were closed', owner.closed === null && !owner.s.destroyed);
+
+  // The disk cap: results files until results/ is full, then 507 before the body is read.
+  const codes = [];
+  for (let i = 0; i < 6 && !codes.includes(507); i++) {
+    const r = await rq(port, 'POST', '/results', { ...T, origin: SITE, 'content-type': 'application/json' }, JSON.stringify({ tab: 'tabC03', n: i }));
+    codes.push(r.status);
+    if (r.status === 507) check('/results over the file cap is refused cleanly (507, JSON, CORS header)', JSON.parse(r.text).error === 'results folder full' && r.headers['access-control-allow-origin'] === SITE, r.text);
+  }
+  check('/results saved files until the cap, then refused', codes[0] === 200 && codes[codes.length - 1] === 507 && fileCount() <= cap, `${codes.join(',')}; ${fileCount()} files, cap ${cap}`);
+  const bigLen = await rq(port, 'POST', '/upload', { ...T, 'content-length': String(2 * 1024 * 1024) }, Buffer.alloc(16));
+  check('a body that says it is over 1 MiB is refused before it is read', bigLen.status === 413 || bigLen.status === 0, String(bigLen.status));
+
+  const exited = new Promise((r) => child.on('exit', r));
+  child.stdin.write('stop\n');
+  check('the second server stops', (await Promise.race([exited, sleep(5000).then(() => 'timeout')])) === 0);
+  agent.destroy();
+
+  const logName = (/Log file\s+: (\S+)/.exec(out) || [])[1];
+  const mainLog = fs.readFileSync(path.join(RESULTS, logName), 'utf8');
+  const strangersName = logName.replace(/^reach-/, 'strangers-');
+  const strangersLog = fs.existsSync(path.join(RESULTS, strangersName)) ? fs.readFileSync(path.join(RESULTS, strangersName), 'utf8') : '';
+  check('strangers\' addresses are cut to /24 and /48 in their own log', strangersLog.includes('203.0.113.0/24') && strangersLog.includes('2001:db8:1234::/48') && !strangersLog.includes(S) && !strangersLog.includes('5678'));
+  // The stranger's address is in the main log only on the line of its one request with the token (no longer a stranger).
+  const withS = mainLog.trim().split('\n').filter((l) => l.includes('203.0.113'));
+  check('the main log has no stranger\'s address, and the owner\'s in full', withS.length === 1 && JSON.parse(withS[0]).ev === 'client' && JSON.parse(withS[0]).authed === true && mainLog.includes(O), withS.join(' | ').slice(0, 300));
+  const perMin = {};
+  for (const l of strangersLog.trim().split('\n')) {
+    const e = JSON.parse(l);
+    if (e.ev !== 'strangers-dropped') perMin[e.t.slice(0, 16)] = (perMin[e.t.slice(0, 16)] || 0) + 1;
+  }
+  check('the strangers\' log is capped at 100 lines a minute', Object.values(perMin).every((n) => n <= 100) && Object.values(perMin).some((n) => n === 100) && Number((/(\d+) lines about strangers not written/.exec(out) || [])[1]) > 0, JSON.stringify(perMin));
+  const pathsName = logName.replace(/^reach-(.*)\.jsonl$/, 'paths-$1.json');
+  const paths = fs.existsSync(path.join(RESULTS, pathsName)) ? JSON.parse(fs.readFileSync(path.join(RESULTS, pathsName), 'utf8')).paths : {};
+  check('the paths strangers asked for are counted', (paths['GET /wp-login.php'] || 0) + (paths['GET /.env'] || 0) === flood.sent + 1 && paths['WS /ws'] >= 16 && paths['GET /hint'] === 1, JSON.stringify(paths).slice(0, 200));
+  check('a STRANGERS line at the stop', /STRANGERS \(no token\): \d+ requests from \d+ network\(s\)/.test(out), (out.match(/STRANGERS .*/) || [''])[0]);
+}
+
+function scanForTokens() {
+  const holds = (t) => {
+    const n = t.toUpperCase().replace(/[\s-]+/g, '');
+    return tokens.some((k) => n.includes(k));
+  };
+  const answers = received.filter(holds).length;
+  check(`the token is in none of the ${received.length} answers and socket reads (headers and bodies)`, tokens.length === 2 && answers === 0, answers + ' hold it');
+  const files = fs.readdirSync(RESULTS).filter((f) => !before.has(f));
+  const leaking = files.filter((f) => holds(fs.readFileSync(path.join(RESULTS, f), 'utf8')));
+  check(`the token is in none of the ${files.length} files the servers wrote (logs, strangers' logs, path counts, results)`, leaking.length === 0 && files.some((f) => f.startsWith('strangers-')) && files.some((f) => f.startsWith('paths-')), leaking.join(', ') || files.join(', '));
+}
+
 try {
   await main();
+  if (child && child.exitCode === null) child.kill();
+  await n1();
+  scanForTokens();
 } catch (e) {
   check('no unexpected error', false, e && e.stack ? e.stack : String(e));
 }

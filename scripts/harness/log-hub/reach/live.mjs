@@ -29,6 +29,52 @@ function run(file, args, ms = 30000) {
   });
 }
 
+// ---------------------------------------------------------------- Tailscale Funnel: never left on
+
+// What `tailscale funnel status` says, and whether it serves this port (through Funnel or on the tailnet only).
+async function funnelStatus(port) {
+  const r = await run(TAILSCALE, ['funnel', 'status'], 15000);
+  if (r.error && (r.error.code === 'ENOENT' || /not recognized|cannot find/i.test(r.text))) return { known: false, on: false, funnel: false, text: `Tailscale not found (${TAILSCALE})` };
+  const text = r.text.trim();
+  const port_ = new RegExp(`(127\\.0\\.0\\.1|localhost|\\[::1\\]):${port}(?!\\d)`).test(text);
+  return { known: true, on: port_, funnel: port_ && /funnel on/i.test(text), text };
+}
+
+// One line in results/funnel.log and on the console.
+function noteFunnel(when, port, st) {
+  const what = !st.known ? st.text : st.on ? `ON for port ${port}${st.funnel ? ' (public through Funnel)' : ' (tailnet only)'}` : `off for port ${port}`;
+  const line = `${new Date().toISOString()}  ${when}: Tailscale ${what}${st.known && st.text && st.text !== 'No serve config' ? ' | ' + st.text.replace(/\s*\n\s*/g, ' / ').slice(0, 300) : ''}`;
+  try {
+    fs.mkdirSync(RESULTS, { recursive: true });
+    fs.appendFileSync(path.join(RESULTS, 'funnel.log'), line + '\n');
+  } catch {
+    /* the console has it */
+  }
+  console.log(`Tailscale Funnel ${when}: ${what}`);
+  return st;
+}
+
+// Switches Funnel off when it is on for the port (or this session switched it on), checks, tries once more, and says
+// so loudly when it is still on.
+async function funnelOff(port, ours) {
+  let st = await funnelStatus(port);
+  if (!st.known) return noteFunnel('at the stop', port, st);
+  if (!ours && !st.on) return noteFunnel('at the stop', port, st);
+  for (let i = 0; i < 3; i++) {
+    await run(TAILSCALE, ['funnel', '--https=443', 'off'], 20000);
+    await run(TAILSCALE, ['serve', '--https=443', 'off'], 20000);
+    st = await funnelStatus(port);
+    if (!st.on) break;
+    await sleep(2000);
+  }
+  noteFunnel('at the stop, after switching it off', port, st);
+  if (st.on) {
+    const bar = '!'.repeat(78);
+    console.log(`\n${bar}\n!!  TAILSCALE FUNNEL IS STILL ON FOR PORT ${port}: anything on that port is public.\n!!  Switch it off by hand: "${TAILSCALE}" funnel --https=443 off   (then: funnel status)\n${bar}\n`);
+  }
+  return st;
+}
+
 // GET <origin>/ping from this PC. The name is looked up at 1.1.1.1 over HTTPS, not by this PC's own resolver: a home
 // router that is asked for a new quick tunnel's name a moment too early answers "no such name" for minutes after.
 async function ping(origin) {
@@ -147,7 +193,10 @@ async function stopOther() {
   if (!fs.existsSync(STATE)) return console.log('No session is recorded as running (no results/live.json).');
   fs.writeFileSync(STOP, 'stop\n');
   for (let i = 0; i < 20 && fs.existsSync(STATE); i++) await sleep(500);
-  if (!fs.existsSync(STATE)) return console.log('The session stopped.');
+  if (!fs.existsSync(STATE)) {
+    console.log('The session stopped.');
+    return;
+  }
   // The session did not answer: it was closed without stopping. Stop what it started, by process id.
   const st = JSON.parse(fs.readFileSync(STATE, 'utf8'));
   for (const pid of [st.serverPid, st.tunnelPid, st.pid]) {
@@ -159,7 +208,7 @@ async function stopOther() {
       /* already gone */
     }
   }
-  if (st.funnel) console.log((await run(TAILSCALE, ['funnel', '--https=443', 'off'])).ok ? 'Tailscale Funnel switched off.' : 'Could not switch Tailscale Funnel off: run "tailscale funnel --https=443 off".');
+  await funnelOff(st.port || 8787, !!st.funnel);
   fs.rmSync(STATE, { force: true });
   fs.rmSync(STOP, { force: true });
 }
@@ -192,6 +241,12 @@ async function session(args) {
   }
   fs.mkdirSync(RESULTS, { recursive: true });
   fs.rmSync(STOP, { force: true });
+  // Funnel before anything starts: on for this port already means an earlier session did not end cleanly.
+  const before = noteFunnel('at the start', port, await funnelStatus(port));
+  if (before.on && !funnel) {
+    console.log(`Tailscale serves port ${port} already (left on by an earlier session?): switching it off first.`);
+    if ((await funnelOff(port, true)).on) process.exit(1);
+  }
 
   const routes = []; // { name, origin }
   let tunnel = null;
@@ -216,7 +271,7 @@ async function session(args) {
       tunnel.kill();
       console.log('Quick tunnel stopped.');
     }
-    if (funnelOn) console.log((await run(TAILSCALE, ['funnel', '--https=443', 'off'])).ok ? 'Tailscale Funnel switched off.' : 'Could not switch Tailscale Funnel off: run "tailscale funnel --https=443 off".');
+    await funnelOff(port, funnelOn);
     fs.rmSync(STATE, { force: true });
     fs.rmSync(STOP, { force: true });
     if (named.length) console.log(`Remember to remove the published application route (Networking, Tunnels, your tunnel, Routes) and its DNS record again in the Cloudflare dashboard: ${named.join(', ')}`);
@@ -341,6 +396,16 @@ async function session(args) {
 }
 
 const args = process.argv.slice(2);
-if (args[0] === 'status') status();
+if (args[0] === 'status') {
+  status();
+  let port = 8787;
+  try {
+    port = JSON.parse(fs.readFileSync(STATE, 'utf8')).port || port;
+  } catch {
+    /* no session recorded */
+  }
+  const st = await funnelStatus(port);
+  console.log(`\nTailscale: ${!st.known ? st.text : st.on ? `ON for port ${port}${st.funnel ? ' (public through Funnel)' : ' (tailnet only)'}` : `off for port ${port}`}`);
+}
 else if (args[0] === 'stop') await stopOther();
 else await session(args);

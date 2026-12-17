@@ -7,7 +7,10 @@ Zero dependencies: Node built-ins only. Owner's steps: [GUIDE.md](GUIDE.md). Con
 
 ## Files
 
-- `server.mjs`: HTTP and hand-written RFC 6455 WebSocket server on 127.0.0.1.
+- `server.mjs`: HTTP and hand-written RFC 6455 WebSocket server on 127.0.0.1 (about 47 kB since N1: read it by its
+  outline, `grep -n '^// ----\|^function\|^class' server.mjs`).
+- `guards.mjs`: the server's guards since N1: the token's form, the sender of a request and the counts per sender,
+  the strangers' log, the disk use of `results/`, the clean-up of old logs at the start.
 - `reach.html`: the test page, served at `/`: markup, styles and the worker's source in
   `<script type="text/js-worker" id="workerSrc">`, which the page starts from a Blob.
 - `target.js`: the receiver's address, served at `/target.js` and loaded before `reach.js`: the field "Receiver
@@ -21,13 +24,17 @@ Zero dependencies: Node built-ins only. Owner's steps: [GUIDE.md](GUIDE.md). Con
 
 `node scripts/harness/log-hub/reach/server.mjs [port]` (default 8787). It prints the address, a fresh token and the
 `cloudflared tunnel --url` command. Exits if the port is busy. Ctrl+C stops it and prints the summary.
+`REACH_TOKEN_FILE=<path>` writes the token to that file on this PC instead of printing it (for a headless browser
+that feeds the server; keep the file out of git).
 
 ## A session with every route
 
 `node scripts/harness/log-hub/reach/live.mjs [port] [--named <address>]... [--funnel] [--no-quick]` starts a Cloudflare
 quick tunnel, switches Tailscale Funnel on for the port (`--funnel`; off again at the stop), takes hostnames that
 already point at the port (`--named`: a named Cloudflare tunnel, a port forward), starts the server with those
-addresses in `REACH_ROUTES`, and asks each for `/ping` from this PC. It waits for the quick tunnel to register and
+addresses in `REACH_ROUTES`, and asks each for `/ping` from this PC. It reads `tailscale funnel status` at the start
+(on for the port already: switched off first) and at the stop (switched off, read again, tried again; a loud warning
+if it is still on), with a line each in `results/funnel.log`; `live.mjs status` shows it too. It waits for the quick tunnel to register and
 looks names up at 1.1.1.1 over HTTPS: the PC's own resolver, asked a moment too early, keeps "no such name" for
 minutes. `live.mjs status` reads the newest log (addresses used, each tab's sockets, Pong gaps and POSTs);
 `live.mjs stop` stops a session in another terminal through `results/live.stop`, and stops what a closed session
@@ -37,8 +44,8 @@ left running by the process ids in `results/live.json`. `REACH_CLOUDFLARED` and 
 
 The Log hub's page will come from `yotasage.github.io` and connect to a receiver elsewhere. The page tests that with
 two addresses of the one server: loaded from one, it talks to the other (`?to=`, the field, or every address of
-`GET /routes` in turn). The server answers any `Origin` with `Access-Control-Allow-Origin` (no credentials; the
-token is still needed), preflights with the `x-reach-*` headers allowed and `Access-Control-Max-Age` 600
+`GET /routes` in turn). The server answers an allowed `Origin` (see "Guards") with `Access-Control-Allow-Origin` on
+every answer, refusals included (no credentials; the token is still needed), preflights with the `x-reach-*` headers allowed and `Access-Control-Max-Age` 600
 (`REACH_CORS_MAX_AGE`), and `Access-Control-Allow-Private-Network` when asked. It notes the address each request
 came in through (the `Host` header) and whether the page was from another one: `via=<host>` and `cross-origin` in
 the `SUMMARY` lines, `host` and `cross` in the log, and at the stop one
@@ -48,10 +55,11 @@ page's own address.
 
 ## Routes
 
-- Public: `GET /` (page), `GET /target.js` and `GET /reach.js` (its scripts), `GET /ping` (server time and `door`: the
-  address the request came in through, how, and whether from a page at another address). Nothing else is served.
+- Public: `GET /` (page), `GET /target.js`, `GET /reach.js` and `GET /extra.js` (its scripts), `GET /ping` (server
+  time and `door`: the address the request came in through, how, and whether from a page at another address).
+  Nothing else is served (`/hint` is gone since N1: the token never goes over the network).
 - Token (header `x-reach-token`, or the first WebSocket message): `GET /routes` (the addresses of `REACH_ROUTES`), `POST /upload` (up to 1 MiB, answers bytes and
-  time), `POST /results` (JSON up to 1 MiB, saved as `page-<time>.json`), `GET /ws`.
+  time), `POST /results` (JSON up to 16 MiB, saved as `page-<time>.json`), `GET /ws`.
 - The first WebSocket message is the token alone or `{"token":..,"role":..,"tab":..,"lock":true|false,"scale":n}`:
   `role` is `main` (the page's socket), `worker` or `test` (quick test); `tab` the page's random id (6 characters);
   `lock` whether that tab asked for a Web Lock; `scale` the test mode's divisor.
@@ -62,14 +70,15 @@ page's own address.
   the sockets.
 - Token: 25 Crockford base32 characters plus one Luhn mod 32 check character. Input is normalised (case, spaces,
   hyphens, O/I/L). The check catches every single wrong character and every neighbour swap except the pair `0`/`Z`.
-  The token is never logged and never in a URL; a results body or a text message that holds it is not written.
+  The token is in no answer, header, URL, log line or results file: it is printed on this PC's console only (or
+  written to `REACH_TOKEN_FILE`), and a results body or a text message that holds it is not written.
 
 ## WebSocket behaviour
 
 Text and binary frames, masking, close frames. Fragmentation is refused (close 1003), frames over 1 MiB too (1009).
 Binary frames are acked with `{"ack":n,"bytes":..,"t":..}`. A protocol Ping goes out on every open socket every 20 s and
 each Pong is logged with its delay. The server never closes an authenticated idle socket; a socket without a token is
-closed after 10 s.
+closed after 2 s (4401).
 
 **Pong gap.** Per socket the server keeps the largest time between two Pongs (the first gap runs from the open, the
 last one to the close or to now). Over three ping intervals (60 s) is a FAIL. When a socket closes, and for every open
@@ -135,18 +144,17 @@ then every 30 minutes, when the page is hidden, when a socket is lost and at the
 file per tab (`results-auto` in the log). "Send results to my PC" still makes a `page-*.json` of its own. Results may
 be 16 MiB.
 
-**`live.mjs --show-token`** (`REACH_SHOW_TOKEN=1`) makes the server give its token and routes at `GET /hint` for the
-first 120 minutes (`REACH_SHOW_TOKEN_MIN`): the page fills the token in and shows a box of ready links, one per route
-for the quick tests and one per pair of page and receiver for the long test. Anyone who finds an address can use the
-server while it is shown, so it is off by default and ends on its own; the tests that were started go on.
+**`live.mjs --show-token`** (`REACH_SHOW_TOKEN=1`) prints a block of ready links on this PC's console, one per route
+for the quick tests and one per pair of page and receiver for the long test; the token is typed on each page. Until
+N1 it also gave the token at `GET /hint` for two hours, to anyone who found an address (D88); that route is gone.
 
 The server also says `SILENT` once when a socket has not answered two Pings and `ANSWERS AGAIN` when it does, logs each
-new visitor once (`client`: public address, country, browser), and `live.mjs status` shows each socket's last Pong.
-The rate limit is 60 requests a second for the whole server.
+new visitor once (`client`: public address, country, browser; one without the token in the strangers' log, its address
+cut short), and `live.mjs status` shows each socket's last Pong.
 
-Checked by `test.mjs` (the script, the timing header, `/hint` off by default) and `ui.mjs` (the extra part in the
-results, cross-origin timing). **Not covered by a check**: the probes and the replacement socket (they need a lost
-connection), the wake lock, and `/hint` when on (tried by hand).
+Checked by `test.mjs` (the script, the timing header, no `/hint`) and `ui.mjs` (the extra part in the results,
+cross-origin timing). **Not covered by a check**: the probes and the replacement socket (they need a lost
+connection), the wake lock.
 
 ## Log
 
@@ -154,12 +162,41 @@ connection), the wake lock, and `/hint` when on (tried by hand).
 (with `tab`, `lock`, `test`), `pong`, `acks`, `text` (the worker's 60 s status), `close-frame`, `close` (code, reason,
 who closed, open time, pongs), `summary` (one per socket), `tab-summary` (one per tab, at the stop), `error`, `upload`
 (with `tab`, `seq`, `hidden` for the worker's POSTs), `results`, `rate-limit`, `bad-path`, `not-found`,
-`upgrade-refused`, `protocol-error`, `preflight`, `door-summary`, `stop`). A short line per event goes to the console too.
+`upgrade-refused`, `protocol-error`, `preflight`, `door-summary`, `strangers`, `stop`). A short line per event goes
+to the console too. Sockets appear in it (`connect`, `auth`) once they have the token.
 
-## Limits
+`results/strangers-<YYYYMMDD-HHMMSS>.jsonl` (same time as the run's log): everything without a valid token (page
+loads before the token is typed, `/ping`, 404s, refusals, sockets that never send the token, their closes), each with
+`from`, the sender's address cut to /24 (IPv4) or /48 (IPv6), at most 100 lines a minute (the rest counted in the
+`strangers` line at the stop). At the start the server deletes strangers' logs older than 30 days and, in main logs
+older than 30 days (the kit's logs before N1 kept every visitor in full), cuts the address and drops the browser
+details of every `client` and `connect` line not marked `authed`. At the stop, `results/paths-<time>.json` counts
+every method and path asked without the token (`WS /ws` for sockets): scanners' paths, inputs for the receivers'
+guard tests.
 
-16 open WebSockets (two tabs of the long test use four), 20 requests per second overall (HTTP and upgrades; the page
-paces itself at about 10 per second), 1 MiB bodies and frames, paths containing `..` rejected.
+## Guards and limits (N1, proposal P2)
+
+- **Sender.** Every count is per sender, never one for the whole server: the visitor's address as the route's proxy
+  names it (`cf-connecting-ip`, else the first `x-forwarded-for`), believed only when the TCP peer is this PC
+  (`127.0.0.1`, `::1`: the tunnel clients), else the peer's address.
+- **Requests.** 40 a second per sender without the token, 100 a second per sender with it (a count of its own, so a
+  stranger on the owner's own network cannot use it up), 20 WebSocket upgrades a second per sender. Over: 429 with
+  `retry-after: 1`, logged once a second per sender.
+- **Sockets.** 24 authenticated sockets (a share strangers cannot touch; one more is closed with 1013). Sockets
+  without the token: 16 in all, 8 per sender; a full pool closes its oldest (4429) to let the new one in; each has
+  2 s to send the token (4401).
+- **Host** must be one of the server's names: a host of `REACH_ROUTES`, `reachtest.yotasage.com` (D92),
+  `localhost:<port>`, `127.0.0.1:<port>`; anything else gets 421 (HTTP and upgrades).
+- **Origin**, when sent, must be one of the routes' origins, `https://reachtest.yotasage.com`,
+  `https://yotasage.github.io`, `http://localhost:3000`, `http://localhost:<port>`, `http://127.0.0.1:<port>`;
+  anything else (also `null`) gets 403 without a CORS header, even with the token. CORS headers are set first, so
+  every answer to an allowed origin carries them, 4xx and 5xx included.
+- **Bodies.** `/upload` 1 MiB, `/results` 16 MiB, both refused on their `Content-Length` before reading (413) and
+  while reading; a body that takes over 30 s is dropped (408); headers within 10 s. Frames 1 MiB. Upgrades that
+  say they have a body (`Content-Length`, `Transfer-Encoding`) are refused (400). Paths with `..` rejected.
+- **Disk.** `results/` (every file in it) at most 500 MB and 1,000 files (`REACH_RESULTS_MAX_BYTES`,
+  `REACH_RESULTS_MAX_FILES`): a `/results` that would pass either is refused with 507 before its body is read, and
+  checked again before writing.
 
 ## Test hooks (off by default; not for a real run)
 
@@ -173,10 +210,14 @@ paces itself at about 10 per second), 1 MiB bodies and frames, paths containing 
 
 ## Checks
 
-- `node scripts/harness/log-hub/reach/test.mjs` (about 5 s, zero dependencies): starts the server on a free port of
+- `node scripts/harness/log-hub/reach/test.mjs` (about 12 s, zero dependencies): starts the server on a free port of
   8790-8799, opens sockets with a minimal client (one answers Pings, one stays silent), posts `/upload` and
   `/results`, a preflight and cross-origin requests, `/routes`, stops the server and checks its summary lines, the
-  log and that the token is in no file.
+  log and that the token is in no file. Then a second server for the guards: a stranger at 200 requests a second
+  and 16 silent sockets from one sender beside an authenticated tab (its socket must open and get every ack, its
+  POSTs 200), wrong `Host` (421), foreign and `null` `Origin` (403), CORS on 401/404/429/507, the `results/` file
+  cap, the strangers' log (cut addresses, 100 lines a minute, old logs deleted or cut) and the path counts, and the
+  token in none of the answers (headers and bodies), socket reads or files of either server.
 - `node scripts/harness/log-hub/reach/ui.mjs` (about 1 minute): the page in headless Edge. It needs `playwright-core`
   from the Smith chart harness (`scripts/harness/smith/node_modules`, after `npm install` there; in a worktree
   without it, `REACH_PLAYWRIGHT=<path to playwright-core/index.mjs>`); nothing is installed here. Quick tests, every

@@ -275,32 +275,6 @@
     el.textContent = parts.join(' · ') + '. Extra data: ' + X.log.length + ' events.';
   }
 
-  // ---------- a session started with --show-token: the token is filled in and every case has a ready link
-  function hint() {
-    fetch('/hint', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (h) {
-      if (!h || !h.token) return;
-      X.shownToken = true;
-      P.token(h.token);
-      var routes = (h.routes || []).slice();
-      if (routes.indexOf(location.origin) < 0) routes.unshift(location.origin);
-      var box = document.createElement('div'), html = '<strong>Ready links for this session</strong> (the token is filled in on each).';
-      function a(u, text) { return '<a href="' + u + '" style="color:#8cf;word-break:break-all">' + (text || u) + '</a>'; }
-      function name(o) { return o.replace(/^https?:\/\//, ''); }
-      html += '<div style="margin-top:.5rem">Token, to copy: <code style="user-select:all">' + h.token + '</code></div>';
-      html += '<div style="margin-top:.5rem"><em>Quick tests</em> (open, then "Run quick tests on every route"):<ul style="margin:.25rem 0">';
-      routes.forEach(function (o) { html += '<li>' + a(o + '/') + '</li>'; });
-      html += '</ul><em>Long test, receiver at another address than the page</em> (as the Log hub will work):<ul style="margin:.25rem 0">';
-      routes.forEach(function (p) { routes.forEach(function (r) { if (p !== r) html += '<li>' + a(p + '/?to=' + r, 'page ' + name(p) + ' → receiver ' + name(r)) + '</li>'; }); });
-      html += '</ul><em>Long test, page and receiver at the same address</em>:<ul style="margin:.25rem 0">';
-      routes.forEach(function (o) { html += '<li>' + a(o + '/', name(o)) + '</li>'; });
-      html += '</ul></div>';
-      box.className = 'box'; box.id = 'links'; box.innerHTML = html;
-      var h1 = document.querySelector('h1');
-      if (h1 && h1.parentNode) h1.parentNode.insertBefore(box, h1.nextSibling);
-    }, function () {});
-  }
-
   env();
-  hint();
   log('page-loaded', { tab: TAB, state: state(), discarded: X.discarded });
 })();
