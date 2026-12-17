@@ -182,6 +182,14 @@ this computer, to download from Files and attach to an issue. While it is on, th
     min and max of each channel's voltage and current, a channel that is off left blank). An interval without a
     reading writes no row. Named `HMC8012_<serial>_<n>_avg10s.csv`; the plotter opens it, the INL & DNL analyser
     does not.
+  - **Only when it changes, HMC format** or **plain CSV**: a row only when the reading differs from the row
+    before (a meter's value or its flag such as Overrange; a supply's voltage or current of either channel, or an
+    output switched on or off), and one at least every minute while it stays the same. Between two rows the reading
+    stood as the row before; no row for more than a minute means the link was lost (the events file says when). The
+    first reading after a start, a new file or a lost link is always written, and so is the last one before a stop.
+    The file's header says it was written this way, and **Combine files** lets each row stand until the next. The
+    size beside Start then says "at most", since a reading that changes every time writes every row. The INL & DNL
+    analyser needs every reading.
 - Beside **Start logging** and **Start all**, "≈ 1.6 MB an hour" says how fast the files will grow with the choice
   made (a supply with every output off writes nothing, so none is shown for it).
 - A change while a log runs applies at its next start; its card says so.

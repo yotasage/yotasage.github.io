@@ -227,9 +227,9 @@ BL524: kept events are also in the session folder's `pending-events.txt` (`pendi
 | `plan.ts` | M1 (D22, D25, D69–D71): `LogRate`, `DataFormat`, `LogPlan`, checks, file name tails, the size an hour, stop times. Pure; the page uses it too. |
 | `csvFormat.ts` | M1 (D71): the plain CSV files: headers, `CsvRowWriter` (rows without allocation). Pure. |
 | `average.ts` | M1 (D70): `MeanAcc` (mean, min, max and count of one value over an interval), `meanText`. Pure. |
-| `combine.ts` | M3 (D73): the combined file. `combineFiles(sources: CombineSource[] { name, blob, rows, nickname? }, { rateMs, zone, write(bytes, rows), progress?, stopped?, now?, pause?, sliceMs?, made? }): Promise<CombineResult { rows, columns, bytes, inputRows, skipped, first, last }>` streams HMC and plain CSV files of every reading (1 MiB slices per track, output in 256 kB pieces, the event loop given back every 15 ms; `stopped` asked then and, since BL538, after each input read) into plain CSV; `dataHead(name, bytes)` reads a header; `COMBINE_RATES_MS`, `COMBINE_DEFAULT_MS`, `COMBINE_MAX_FILES`, `combineRateRefusal`. The cell rule and the choices: [notes-M3.md](notes-M3.md). Pure. |
+| `combine.ts` | M3 (D73): the combined file. `combineFiles(sources: CombineSource[] { name, blob, rows, nickname? }, { rateMs, zone, write(bytes, rows), progress?, stopped?, now?, pause?, sliceMs?, made? }): Promise<CombineResult { rows, columns, bytes, inputRows, skipped, first, last }>` streams HMC and plain CSV files of every reading (1 MiB slices per track, output in 256 kB pieces, the event loop given back every 15 ms; `stopped` asked then and, since BL538, after each input read) into plain CSV; `dataHead(name, bytes)` reads a header; `COMBINE_RATES_MS`, `COMBINE_DEFAULT_MS`, `COMBINE_MAX_FILES`, `combineRateRefusal`. The cell rule and the choices: [notes-M3.md](notes-M3.md). BL553: `DataHead.keepMs` from an on-change file's header lets a row stand that much longer. Pure. |
 | `testrig.ts` | The tests' rig (a session on `FakeClock` and fakefs, simulated instruments feeding a log). |
-| `*.test.ts` | 23 unit tests: `hmcFormat`, `log` (both readers, midnight, D52, new files), `store` (events, D49, recovery); M1: `hmcPin` (2: the HMC files byte for byte as before M1), `average` (6), `plan` (5); M3: `combine` (3), `combinePerf` (1: a 10-hour night). |
+| `*.test.ts` | 28 unit tests: `hmcFormat`, `log` (both readers, midnight, D52, new files), `store` (events, D49, recovery); M1: `hmcPin` (2: the HMC files byte for byte as before M1), `average` (6), `plan` (5); M3: `combine` (3), `combinePerf` (1: a 10-hour night); BL553: `changes` (5). |
 
 How the worker (E3) wires it, once per worker life:
 
@@ -261,7 +261,8 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 ### `plan.ts` (M1)
 
 - `MEAN_INTERVALS` (1, 2, 5, 10, 30, 60), `type MeanInterval`, `type LogRate = { kind: 'every' } | { kind: 'mean'; intervalS }`,
-  `type DataFormat = 'hmc' | 'csv'`, `interface LogPlan { rate; format }`, `DEFAULT_PLAN` (every reading, HMC),
+  `type DataFormat = 'hmc' | 'csv'`, `interface LogPlan { rate; format; changes? }` (BL553: every reading only when it
+  changes; not with a mean), `KEEP_ROW_MS` (60 000, the keep-alive row), `DEFAULT_PLAN` (every reading, HMC),
   `samePlan(a, b)`, `planRefusal(p: unknown): string` ('' when usable; a mean is CSV only), `planOf(p)` (a clean
   copy), `planText(p)` (`rate=mean 10 s; format=csv`, the events file's words), `dataTail(p)` (`.CSV`, `.csv`,
   `_avg10s.csv`).
@@ -345,7 +346,7 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 
 - `interface LogIdentity { model; serial; firmware }`, `LogRate`, `DataFormat`, `LogPlan` (re-exported from
   `plan.ts`), `InstrumentLogOptions { plan?; maxGapMs? }` (M1: `plan` replaced `rate`), `type NewFileReason = 'start' | 'settings' | 'power cycle' | 'gap' | 'utc offset'`,
-  `interface LogStats { rows; bytes; files; fileRows; fileBytes; skipped; backSteps; lastT }`.
+  `interface LogStats { rows; bytes; files; fileRows; fileBytes; skipped; unchanged; backSteps; lastT }`.
 - `class MeterLog`: `new MeterLog(store, events, identity, { rate?, maxGapMs? (3 600 000) })`;
   `reading(r: MeterReading)`, `event(e: MeterEvent)`, `setState(state: MeterState)`, `state`.
 - `class SupplyLog`: `new SupplyLog(store, events, identity, { rate?, maxGapMs?, intervalS? (1) })`;
@@ -353,7 +354,8 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
 - Both: `source` (`<model>:<serial>`), `identity`, `rate`, `format`, `plan` (M1), `next: LogPlan | null`,
   `setPlan(p): boolean` (M1: at once while no file is open and nothing is gathered, else at the next `stop`),
   `flush()` (M1: writes the interval gathered), `file: LogFile | null`, `entry: JournalEntry | null`,
-  `stats`, `bytesPerHour(): number` (from the rate so far; a pause is a gap over 5 s or 1.5 intervals), `powerCycled(t)`, `stop(t)`.
+  `stats`, `bytesPerHour(): number` (from the rate so far; a pause is a gap over 5 s or 1.5 intervals), `powerCycled(t)`, `stop(t)`;
+  BL553 `linkEnded()` (the core calls it when a link ends or binds: the held reading is written, the next always).
 - M1, a mean (D70): readings are gathered per interval of the PC clock (`floor(row time / interval)`, the row time
   the HMC file would give the reading); its row is written, stamped at the interval's start, when a reading of a
   later interval comes, at `stop`, `powerCycled` and (meter) a new `settingsKey` (under the old header, first); an
