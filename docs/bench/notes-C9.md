@@ -36,3 +36,25 @@ Built on `bench-ui-c7` on 2026-12-17, the owner asleep; each choice below with i
   No existing check assumed the oldest-first order (they find rows by name or filter `READ_FILES`).
 - Screenshots (desktop, dark, 390 px) looked at: at 1280 px the date list wraps to a second line of the bar; at 390 px
   every control takes a whole line or half of one.
+
+## Fix after the full run (2026-12-17)
+
+- The full browser run on the export of `9f95d108` passed 229 of 230: n5 read `InstrumentControl_events_…` with no
+  kept lines and no `present` lines. The check took the second run's events file as the last row of `READ_FILES`,
+  which was the newest only while the list was oldest first; since C9 the newest is at the top, so n4 and n5 read the
+  file Connect all opened (its head empty: nothing had answered yet). The worker was right; "No existing check assumed
+  the oldest-first order" above missed this one, which runs only in the full run.
+- `check-late.mjs` now picks both files by name: the first run's is the events file being written before Stop all,
+  the second run's the one not listed before its Start all. `gaps.test.ts` has the same sequence at the worker level
+  (Connect all, a run with meter 2 joining, supply 1 paused and resumed between runs, a second run, both files
+  compressed): the second file holds the pause and resume before `start` and the eight head lines after it.
+- The full run then stopped twice in a row in M2's t4 (`[data-said="next"]` gone between two reads; `--k4 --m2`
+  showed it too, `--m2` alone did not): the plan was changed right after Start all, and since BL530 the page sends
+  every plan change at once, so when it reached the worker before meter 1's log had gathered a reading, `setPlan`
+  applied it to the run at once (as it should: no file and nothing gathered) and the "next start" note went. t4 now
+  waits 1.5 s for readings before it changes the plan.
+- Checked: the 312 bench unit tests on Node 22 (one new), typecheck, check:repo and build:export pass, and the full
+  browser run on the static export passes 230 of 230 (n5: 2 events files, the second with its kept lines, panel-pause
+  and panel-resume of supply 1 among them, then 4 `present` and 4 `state` lines). One `--k4 --m2` run failed t1 on the
+  size an hour measured from the rates so far (meter 2 at 540000 then 558000 B an hour, 1.9 kB outside 5 %), which
+  is before the changed line and passed in the full run.

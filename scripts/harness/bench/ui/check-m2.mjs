@@ -130,6 +130,9 @@ export async function m2Checks(page, { check, boot, shots, download }) {
   await until('logging', 5000, () => page.eval(`${SESSION}.dataset.logging !== undefined`));
   await until('the run stop time', 5000, () => page.eval(`(${STOP_STATE(RUN_STOP)} || {}).stop === 'set'`));
   const running = await page.eval(STOP_STATE(RUN_STOP));
+  // A plan changed before the run's log of meter 1 has gathered a reading applies at once (setPlan; since BL530 the
+  // page sends every change at once), so the "next start" note would show and go: let it take readings first.
+  await sleep(1500);
   // While it runs: a plan changed on meter 1's back applies at the next start, and says so; changed back, it does not.
   await page.eval(SET(`${IN(0, '[data-own="plan"] select')}`, 'every-csv'));
   await until('applies at the next start', 3000, () => page.eval(`${IN(0, '[data-said="next"]')} !== null`));
