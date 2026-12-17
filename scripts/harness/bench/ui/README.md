@@ -5,11 +5,14 @@ with its master output off) in the installed Edge, headless, over the DevTools p
 own `WebSocket`, `fetch` and `child_process` (Node 22 or newer). No real port is opened and nothing is sent to an
 instrument.
 
-**After the UI redesign (branch `ui-fable`):** the checks were brought in line with the redesigned page (five views as tabs, a run bar, one inspector at a time); [notes-redesign.md](notes-redesign.md) lists every check that changed and why. The tables below and in `checks.md` / `checks-2.md` still describe the page before it where they name a place on the page; `--og` was not brought in line.
+The checks follow the page as it is now (the redesign and the combined UI, steps C1–C8 of
+[docs/bench/ui-combine.md](../../../../docs/bench/ui-combine.md)): the five views as tabs on a left rail, the run bar
+across the top of the view, one inspector at a time; [notes-redesign.md](notes-redesign.md) lists every check that
+changed and why.
 
 ## Run
 
-Serve the site first, then run the check (about 8 minutes on the owner's laptop; `--deck` runs a1, a2 and the bench view's d1–d13, r1–r13, step X4's x1–x10 and step X5's y1–y14 alone, about 4 minutes; `--k3` runs a1, a2 and step K3's q1–q6 alone, about 1 minute; `--k4` runs a1, a2 and step K4's p1–p8 alone, about 2 minutes; `--m2` runs a1, a2 and step M2's t1–t8 alone, about 2.5 minutes; `--m6a` runs a1, a2 and step M6a's z1–z8 alone, about 1.5 minutes; `--m6b` runs a1, a2 and step M6b's mf1–mf8 alone, about 1.5 minutes; `--c6` runs a1, a2 and step C6b's rm1–rm6 alone, about 1 minute; `--c7` runs a1, a2 and step C7b's cx1–cx8 alone, about 2.5 minutes; `--c7 --cost` measures each card option's cost instead, about 4 minutes, and checks nothing; `--g3` runs a1, a2 and step G3's g1–g12 alone, about 1.5 minutes, and can follow `--c6` in the same run):
+Serve the site first, then run the check (about 8 minutes on the owner's laptop; `--deck` runs a1, a2 and the bench view's d1–d13, r1–r13, step X4's x1–x10 and step X5's y1–y14 alone, about 4 minutes; `--k3` runs a1, a2 and step K3's q1–q6 alone, about 1 minute; `--k4` runs a1, a2 and step K4's p1–p8 alone, about 2 minutes; `--m2` runs a1, a2 and step M2's t1–t8 alone, about 2.5 minutes; `--m6a` runs a1, a2 and step M6a's z1–z8 alone, about 1.5 minutes; `--m6b` runs a1, a2 and step M6b's mf1–mf8 alone, about 1.5 minutes; `--c6` runs a1, a2 and step C6b's rm1–rm6 alone, about 1 minute; `--c7` runs a1, a2 and steps C7b–C7c's cx1–cx12 alone, about 3 minutes; `--c7 --cost` measures each card option's cost instead, about 4 minutes, and checks nothing; `--g3` runs a1, a2 and step G3's g1–g12 alone, about 1.5 minutes, and can follow `--c6` in the same run):
 
 ```
 npx next dev -p 3061 -H 127.0.0.1          # in the repo root; 3060 is the owner's dev port
@@ -29,9 +32,10 @@ worker by the browser's `Fetch` interception of the chunk holding `__BENCH_WORKE
 The fake replaces `navigator.serial` before any of the page's or the worker's code runs (w1), so no real port is
 listed or opened.
 
-`--og` draws `#sim` at 1600 × 840 at three quarters' scale (step C5): the rail, the run bar while the four
-instruments log, the four cards in a row in the Screen look, and saves the 1200 × 630 picture `public/og/instruments.png`
-that PageHead names (D54); look at it before committing.
+`--og` draws `#sim` at 1600 × 840 at three quarters' scale (steps C5, C8): the rail, the run bar while the four
+instruments log, the cards in the Screen look two and two beside meter 1's open inspector (four in a row left the
+lower third empty), and saves the 1200 × 630 picture `public/og/instruments.png` that PageHead names (D54); look at it
+before committing.
 
 - The base URL defaults to `http://127.0.0.1:3061`; a static export served from `out/` works too, and is the way
   when a `next dev` already runs in this folder (Next refuses a second one): `npm run build:export`, then any static
@@ -76,7 +80,8 @@ limit and the whole run stops after 25 minutes.
 
 ## The checks
 
-The table of every check (one line each: its id and what must hold) is in two parts, so neither grows past 36 kB:
-[checks.md](checks.md) (a, v, o, m, b, u, c, d, e, f, g, h, i, j, n, l, r, s and k: steps V1 to U5 and K3's s1) and
-[checks-2.md](checks-2.md) (x, y, q, p, t, z, mf, w and og: steps X4, X5, K3, K4, M2, M6a, M6b and K5, then what is not
-covered).
+The table of every check (one line each: its id and what must hold) is in three parts, so none grows past 36 kB:
+[checks.md](checks.md) (a, v, o, m, b, u, c, d, e, f, g, h, i, j, n, l, r, s and k: steps V1 to U5 and K3's s1; its
+head says how the page's parts are named), [checks-2.md](checks-2.md) (x, y, q, p, t, z, mf, w and og: steps X4, X5,
+K3, K4, M2, M6a, M6b and K5, then what is not covered) and [checks-3.md](checks-3.md) (rm, cx and g: steps C6b, C7b–C7c
+and G3).

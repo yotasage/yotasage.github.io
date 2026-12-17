@@ -8,12 +8,19 @@ only reads: it never changes a setting or an output. Nothing leaves your compute
 The page is as high as the window and does not scroll; each view scrolls inside itself when it must.
 
 - **The top bar** has the way home, the tool's name with **Read-only** beside it (press it for what the tool does,
-  how it is checked and what is not done yet), and five views as tabs: **Instruments** (the cards or the bench view,
-  and everything about connecting), **Files** (the log files, the copy to a folder, Combine files), **Clocks**,
-  **Diagnostics** (with the count of new warnings on its tab) and **Settings**. The arrow keys move between the tabs.
-- **The run bar** under it is there in every view: whether it logs, for how long and how much, **Start all** and
-  **Stop all**, and three small buttons that open a panel each: **Stop time**, **Note** (a line for the events file)
-  and **i** (about a run). New warnings show there too, and lead to Diagnostics.
+  how it is checked and what is not done yet), and at its right, as in the site's other tools, light, dark or high
+  contrast, EN/NB for English or Norwegian, search (Ctrl K), share and the gear for the site's settings (on a phone,
+  theme and language are in those settings).
+- **The rail** at the left holds the five views: **Instruments** (the cards or the bench view, and everything about
+  connecting), **Files** (the log files, the copy to a folder, Combine files), **Clocks**, **Diagnostics** (with the
+  count of new warnings on it) and **Settings**. The arrow keys move between them. Under the views, the list of your
+  instruments shows each one's state (a green ring while it logs); press one to open its inspector, or use its ⋯
+  (or a right-click) for **Details** and **Remove…**. The rail folds to a strip of icons on narrower windows (up to
+  1366 px); the button at its foot opens or folds it, and choosing what the window would choose goes back to that.
+- **The run bar** across the top of the view is there in every view: whether it logs, for how long and how much, how
+  many instruments are connected or logging, **Start all** and **Stop all**, and three small buttons that open a
+  panel each: **Stop time**, **Note** (a line for the events file) and **i** (about a run). New warnings show there
+  too ("2 new warnings"), and lead to Diagnostics, where the new ones are tinted and marked NEW.
 - **Details** on a card (or on a front in the bench view) opens that instrument's **inspector** at the right of the
   view: its warnings, every counter with a pin, how it logs, its name, units and look, its clock, the console and a
   meter's own files. The cards stay in sight beside it. One inspector is open at a time; its ×, Escape or **Details**
@@ -40,6 +47,8 @@ The page is as high as the window and does not scroll; each view scrolls inside 
 4. **Connect on load**: in **Settings**, "Connect all instruments when the page opens" does what **Connect all** does
    each time the page opens, without a click. It is off until you turn it on; when it has connected, the Instruments
    card says "Connected on load (setting)" with **Change**, which opens the setting.
+5. **Reconnect after a reload** (in **Settings**, on unless you turn it off): after a reload of the tab, the
+   instruments that were connected just before connect again, and only those.
 
 A meter left **streaming** (by another program, or an earlier tab, that sent it `DATA:STREAM 1`) sends readings
 without being asked, so the tool cannot identify it. Its port's line says so and offers **Stop the stream**, which
@@ -114,6 +123,10 @@ environment (browser, the page's commit, screen size). Untick what you do not wa
 clipboard** copies it as JSON, to paste to someone helping you or to an AI; **Download JSON** and **Download CSV**
 save it (the CSV has the state as key,value rows, then the entries as rows). If the browser does not allow the
 clipboard, the text is shown selected to copy by hand.
+
+For a problem that is hard to catch, Settings has a **Debug log** that you start and stop yourself: a record kept on
+this computer, to download from Files and attach to an issue. While it is on, the run bar says so. How it works:
+[the debug log's guide](../debug-log/howto.md).
 
 ## Logging
 
@@ -248,9 +261,33 @@ clipboard, the text is shown selected to copy by hand.
   firmware and the rest of what was read from the instrument. The page remembers which instrument's inspector is open.
 - If an instrument missed an answer, gave one that could not be read, or lost its connection, the card's head shows
   a small mark with the count; press it for the details.
+- **⋯** beside **Details** opens the card's menu with **Remove…**.
 - In the inspector, the pin beside an item puts it on the card too. Unpin it with its × on the card, or with the pin.
   **Use these on every HMC8012** makes one card's pins the choice for that model; **As HMC8012** takes the model's
   choice again.
+
+## Removing an instrument
+
+**Remove…** (in the card's ⋯ menu, at the end of the inspector, or in the rail's list) hides an instrument from the
+page: it is no longer listed or connected, also not by **Connect all** or on load, until you show it again. A
+connected one is disconnected first (while it logs a long run, the page asks first); its files are kept. The dialog
+has an option for an instrument taken away for good: forget it completely, with the browser's permission for its
+port. The serial monitor on this site then loses that port too, and the instrument comes back only through **Add
+instrument**.
+
+**Settings → Hidden instruments** lists every hidden instrument, also one that is not plugged in, with whether its port
+is here and when it was last seen. **Show again** brings it back at the next **Connect all**; **Forget completely**
+drops it from the page's lists (and gives up the port's permission). After a reload the page may open a hidden
+instrument's port for a moment to ask who it is (`*IDN?`), then closes it again at once, with nothing shown or logged.
+
+## Trying other cards
+
+The cards have a few experiments that are not final, to try them side by side: open the page with `?cards=trends`
+(every card gets a trend strip that folds away and a button that turns its display to its trends) or `?cards=sizes`
+(the same, and a **Size** switch beside **Look**: Compact, Standard, Detailed). A small "Experiment" switcher at the
+lower right of the cards changes between them and back to the page as it is; the choice is kept for the visit. A
+trend holds the last minute by default; its label's menu, the inspector and Settings' Display card choose 1 to 60
+minutes or a length of your own up to 24 hours. A trend is not kept over a reload.
 
 ## The bench view
 

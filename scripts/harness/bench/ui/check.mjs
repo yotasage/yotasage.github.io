@@ -505,8 +505,9 @@ async function main() {
   check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
 }
 
-/** D54: public/og/instruments.png (1200 × 630): the simulated bench as the page shows it (C5): the rail, the run bar
- * while the four instruments log, the four cards in a row in the Screen look. */
+/** D54: public/og/instruments.png (1200 × 630): the simulated bench as the page shows it: the rail, the run bar while
+ * the four instruments log, the cards in the Screen look and (C8, the owner's wish: four cards in a row left the lower
+ * third of the picture empty) meter 1's inspector open at the right, the cards two and two beside it. */
 async function writeOg() {
   const page = await browser.newPage(URL_SIM, errors);
   // Drawn at 1600 × 840 and taken at three quarters: 1200 × 630 pixels, the words still legible in a preview (at
@@ -516,6 +517,9 @@ async function writeOg() {
   await until('four cards in a row', 5000, () => page.eval(`(() => { const t = [...document.querySelectorAll('[data-testid="bench-panel"]')].map((p) => Math.round(p.getBoundingClientRect().top)); return t.length === 4 && t.every((y) => y === t[0]); })()`));
   await page.click(button(SESSION, 'Start all'));
   await until('four instruments logging', 10000, () => page.eval(`document.querySelectorAll('[data-testid="bench-panel"] [data-live="frows"]').length >= 3 && [...document.querySelectorAll('[data-testid="bench-panel"] [data-live="frows"]')].slice(0, 3).every((e) => /[1-9]/.test(e.textContent ?? ''))`));
+  // Meter 1's Details: its inspector at the stage's right, the four cards two and two beside it.
+  await page.click(`${PANELS}[0].querySelector('[data-act="flip"]')`);
+  await until('meter 1\'s inspector open, the cards two and two', 5000, () => page.eval(`(() => { const p = ${PANELS}; const a = p[0] && p[0].querySelector('aside[data-face="back"]'); const t = p.map((x) => Math.round(x.getBoundingClientRect().top)); return p.length === 4 && p[0].dataset.face === 'back' && a !== null && a.getBoundingClientRect().width > 0 && t[0] === t[1] && t[2] === t[3] && t[2] > t[0]; })()`));
   // No scroll bar, nothing focused, and not the dev server's own badge.
   await page.send('Emulation.setScrollbarsHidden', { hidden: true });
   await page.eval(`(() => { document.activeElement && document.activeElement.blur(); const s = document.createElement('style'); s.textContent = 'nextjs-portal { display: none !important; }'; document.head.append(s); return 1; })()`);

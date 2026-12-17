@@ -2,7 +2,8 @@
 
 The owner compared three redesigns of the page (2026-12-16) and asked for one design combined from their parts. The
 branch starts from Fable's (`ui-fable`, 10 commits) with `bench` merged in. Module map of Fable's frame:
-[modules-redesign.md](modules-redesign.md).
+[modules-redesign.md](modules-redesign.md). **Merged into `main` as `88fbea22` on 2026-12-17** (with the debug log, G1–G3);
+C8 was done after it on `bench-ui-c7`.
 
 ## The three designs (read-only; never stop their dev servers 3071–3073)
 
@@ -57,14 +58,14 @@ language, so the page reads as one design. Keep Fable's harness ids and `data-*`
 | C2 | Run bar (Gemini's, with "n of m connected") and the warnings (chip, tab badge, new rows) | Done ([notes-C2.md](notes-C2.md)) |
 | C3 | Files view (Gemini's) | Done ([notes-C3.md](notes-C3.md)) |
 | C4 | Clocks view (Opus's) | Done ([notes-C4.md](notes-C4.md)) |
-| C5 | HMC8042 Standard look as rows; harness u1 at 42 px; OG image; harness README tables | Done but the README's tables, left to C8 ([notes-C5.md](notes-C5.md)) |
+| C5 | HMC8042 Standard look as rows; harness u1 at 42 px; OG image; harness README tables | Done, the README's tables in C8 ([notes-C5.md](notes-C5.md)) |
 | C6a | Remove's engine: hide, show, forget completely, the port's `forget()`, `Snapshot.hidden` (lib/bench only) | Done ([notes-C6a.md](notes-C6a.md)) |
 | C6b | Remove on the page (card menu, inspector, roster; the dialog's forget-the-port option) and the hidden list in Settings | Done ([notes-C6b.md](notes-C6b.md)) |
 | C7a | Card experiments, part 1: the trend core, the switcher, options Fold and Flip (see "C7: the card experiments") | Done ([notes-C7a.md](notes-C7a.md)) |
 | C7b | Card experiments, part 2: option Sizes (compact, standard, detailed), Fold and Flip as one option Trends (the owner's answer), a supply's volts in a lane of their own, harness checks and the cost of each option | Done ([notes-C7b.md](notes-C7b.md)) |
 | C7c | How much a trend holds (the owner's request): 1, 5, 15, 30 or 60 minutes or a custom length up to 24 hours, the tool's in Settings and per instrument (inspector and the label's menu); compact growing rings, min–max per pixel column for long spans, Detailed's figures over the length | Done ([notes-C7c.md](notes-C7c.md)) |
 | C7d | The top bar (the owner's answer): the site's theme switch and EN/NB button back in the top bar (ToolHeader's own, exported), the rail's foot only its fold button, the settings button the site's gear | Done ([notes-C7d.md](notes-C7d.md)) |
-| C8 | Docs: module map, howto, plan status | |
+| C8 | Docs: module map, howto, plan status; the harness README's tables; the OG image with an open inspector; BL551 | Done ([notes-C8.md](notes-C8.md)). Left: C7e (drag to reorder, two orders) and the owner's pick among the card experiments |
 
 ## C7: the card experiments (the owner's ideas, 2026-12-16)
 
