@@ -1,7 +1,7 @@
 # Instrument control, the page in a browser: the checks (part 3)
 
 Each check by id, continued from [checks-2.md](checks-2.md): steps C6b (Remove an instrument), C7b–C7c (the card
-experiments), C7e (moving the cards and fronts; BL550) and G3 (the debug log's page). The names used for the page are in [checks.md](checks.md)'s head; how to
+experiments), C7e (moving the cards and fronts; BL550), C7f (Connect on a lost card; BL547) and G3 (the debug log's page). The names used for the page are in [checks.md](checks.md)'s head; how to
 run them is in the [README](README.md), and each part's file in its "Files" table.
 
 | Id | What must hold |
@@ -40,6 +40,14 @@ run them is in the [README](README.md), and each part's file in its "Files" tabl
 | dr12 | The same at 1000 × 768 (two in a row, the labels shown, `--cols` 2, nothing of the action row past the card's edge); at 1366 px `--cols` is 4 and the labels are folded away. |
 | dr13 | With `?cards=sizes`: Standard (Pause/Resume) and Detailed (both pairs) on the card, Compact in its ⋯ menu (`card-acts`, both pairs; the menu stays open on a press, so its rows keep their places too), each pair keeps one box; the cards keep the visitor's order there. |
 | dr14 | With both orders cleared, the cards are in the page's own order again (meters first, each kind by serial). |
+| rc1 | Step C7f (`check-c7f.mjs`, after C7e's and alone with `--c7f`, on `#sim` at 1366 × 768; meter 2 made not answering in the worker's state messages): its card has Connect in the box Disconnect had and Disconnect in the box Pause reading had (x, y, width relative to the card), "Next try 00:20" under the row, outside any live region; back, Disconnect and Pause reading in the same boxes; the other cards stay connected. |
+| rc2 | "Next try" counts down (2 s later 1–3 s less), and 3 700 s ahead reads "Next try 01:01:40". |
+| rc3 | While its port is tried (no `nextTry`, a `connecting` wait) Connect is disabled with `aria-busy` and "Trying to connect…" shown; two clicks in a row post one `connect`, with its key. |
+| rc4 | The card comes back: connected, Disconnect in the link slot, no Disconnect elsewhere, no next try. |
+| rc5 | rc1's boxes in the Standard look, in `?cards=sizes`' Detailed card and in a Compact card's ⋯ menu (Disconnect in its second row, Connect in its third). |
+| rc6 | A front in the bench view: rc1's boxes in its line, and "It stopped answering questions. Next try 00:20" on its display's plate. |
+| rc7 | In Bokmål "Neste forsøk 00:20" on the front and the card. |
+| rc8 | At 390 × 844: the cards and the bench view (meter 2's tab) do not scroll sideways, no button sticks out of the card or the front, and both keep rc1's boxes (the front's row wraps; its link words stand under its actions). |
 | g1 | Step G3 (`check-g3.mjs`, last in `check.mjs` and alone with `--g3`, on `#sim` at 1280 × 900): Settings has the Debug log card (`bench-debug-log`), off: what it is and that it is never sent, eleven ticks in words (all but idle and the SCPI trace ticked; the SCPI trace marked large, idle asking the browser); nothing in OPFS (`bench/debug`), `sessionStorage` or the worker before Start. |
 | g2 | The idle tick asks the browser at the click: refused, it stays off and says so; allowed, it is ticked (or, without `IdleDetector`, it stays off and says so). |
 | g3 | Start: one `debugStart` with the ticks; the chip "Debug log on · <size>" (`bench-debug-chip`) whole in the run bar with the rail folded; the card on with its file, size and lines; the on-state in `sessionStorage`; the folder made at the first write. |

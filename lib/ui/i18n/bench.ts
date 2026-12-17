@@ -160,6 +160,9 @@ export const en = {
     'While reading is paused the tool asks the instrument nothing, and the log has a gap until you resume.',
   'bench.panel.disconnect': 'Disconnect',
   'bench.panel.connect': 'Connect',
+  'bench.link.nextTry': 'Next try {time}',
+  'bench.link.trying': 'Trying to connect…',
+  'bench.link.connectHelp': 'Connect: try its port now, without waiting for the next automatic try',
   'bench.panel.forget': 'Forget',
   'bench.panel.errors': 'The instrument’s error queue',
 
@@ -365,6 +368,9 @@ export const nb: Record<keyof typeof en, string> = {
     'Mens lesingen er på pause, spør verktøyet ikke instrumentet om noe, og loggen har et hull til du fortsetter.',
   'bench.panel.disconnect': 'Koble fra',
   'bench.panel.connect': 'Koble til',
+  'bench.link.nextTry': 'Neste forsøk {time}',
+  'bench.link.trying': 'Prøver å koble til …',
+  'bench.link.connectHelp': 'Koble til: prøv porten nå, uten å vente på neste automatiske forsøk',
   'bench.panel.forget': 'Glem',
   'bench.panel.errors': 'Instrumentets feilkø',
 

@@ -344,6 +344,19 @@
   background: var(--bn-bad-soft);
 }
 
+/* C7f (BL547): the next automatic try of a lost or not-answering instrument, or the wait while its port is tried. */
+.nextTry {
+  display: block;
+  margin-top: -2px;
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.nextTry[data-trying] {
+  color: var(--bn-ink);
+}
+
 .fileLine {
   flex: 0 1 auto;
   min-width: 0;

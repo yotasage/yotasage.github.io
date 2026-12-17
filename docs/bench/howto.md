@@ -80,6 +80,10 @@ What the page shows of an instrument's own state:
 - A link that ended says so once ("Lost: waiting for it to come back") with why in plain words (unplugged, the link
   broke, it stopped answering, its port is stuck). The browser's own words are under **Details** ("Last text from
   the link").
+- A lost or not-answering instrument is tried again by itself, and never given up while its USB port is there: under
+  its actions (on a front, across its display) **Next try 04:20** counts down to the next try. **Connect**, where
+  Disconnect was, tries it at once ("Trying to connect…" while it does); **Disconnect** beside it, where Pause reading
+  was, ends its log and stops the tries. The other instruments go on logging meanwhile.
 
 ## Names and the console
 

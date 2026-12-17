@@ -3,6 +3,7 @@ import { FixedFormat, fmtQuantity, ReadingFormat, type Units, unitOf } from '../
 import { type BenchSettings, chainOf, inherited, instrumentScope, isSet, resolve, setView, showsBack, togglePin, TOOL } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { BusyView, InstrumentView } from '../../lib/bench/worker/protocol';
+import { disconnectBeside, linkButton } from '../../lib/bench/view/linkSlot';
 import { useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import card from '../../styles/BenchCard.module.css';
@@ -16,6 +17,7 @@ import Confirm from './Confirm';
 import Icon from './frame/icons';
 import { paintValues } from './frontPaint';
 import Inspector from './Inspector';
+import { NextTry, useConnect } from './LinkRetry';
 import { CardMore, type CardPlace, RemoveButton } from './Remove';
 import { ageOf, type Item, type ItemCtx, itemText, pinnedItems, troubleCount } from './items';
 import { fmtCount, type LiveBus, LiveWriter } from './live';
@@ -46,7 +48,6 @@ interface Props {
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-const LIVE_STATES = new Set(['starting', 'connected', 'paused', 'lost', 'notAnswering']);
 
 /** The front of a card, by the card's look (the view setting `look`): `StandardFront` below, or `ScreenFront`
  * for the Screen look. The file line and the pins under a face are the card's own (`FrontFoot`).
@@ -193,8 +194,9 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   const meter = inst.meter;
   const supply = inst.supply;
   const key = inst.key;
-  const live = LIVE_STATES.has(inst.status);
   const read = inst.status === 'connected' || inst.status === 'starting';
+  // C7f (BL547): Connect on a lost or not-answering card too, one press at a time.
+  const connect = useConnect(client, run, inst, busy);
 
   const chain = useMemo(() => chainOf(inst.model, key), [inst.model, key]);
   const scope = instrumentScope(key);
@@ -356,19 +358,41 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   );
   // BL550 (C7e): Pause reading and Resume reading take turns in one place, and Connect and Disconnect in another, at
   // the row's right end (Remove, of a card that is not connected, stands left of them), so the pointer need not move.
+  // C7f (BL547): a lost or not-answering card has Connect in the link's place (it tries its port at once) and
+  // Disconnect in Pause reading's (its slot holds Disconnect's words too, so it is as wide either way): the row keeps
+  // its boxes when the link ends or comes back, and a press of Connect leaves Disconnect under the pointer.
   const readGhosts: SlotGhost[] = [
     { className: styles.btnQuiet, label: t('bench.panel.give'), icon: 'pause', fold: true },
     { className: styles.btnPrimary, label: t('bench.panel.take'), icon: 'play', iconSize: 12, fold: true },
+    { className: styles.btnQuiet, label: t('bench.panel.disconnect'), icon: 'unlink', fold: true },
   ];
   const linkGhosts: SlotGhost[] = [
     { className: styles.btnQuiet, label: t('bench.panel.disconnect'), icon: 'unlink', fold: true },
     { className: styles.btnPrimary, label: t('bench.panel.connect'), icon: 'link', fold: true },
   ];
-  const canRead = inst.status === 'connected' || inst.status === 'paused';
-  const canLink = live || inst.status === 'disconnected';
+  const beside = disconnectBeside(inst.status);
+  const canRead = inst.status === 'connected' || inst.status === 'paused' || beside;
+  const canLink = linkButton(inst.status) !== null;
+  const disconnect = (
+    <Confirm
+      label={t('bench.panel.disconnect')}
+      className={styles.btnQuiet}
+      act="disconnect"
+      fold
+      disabled={files}
+      title={files ? t('bench.stick.heldShort') : t('bench.panel.disconnect')}
+      guard={guardMine}
+      question={(time) => t('bench.guard.ends', { time })}
+      yes={t('bench.guard.yes')}
+      no={t('bench.guard.no')}
+      onYes={() => run(() => client.disconnect(key))}
+    >
+      <Icon name="unlink" size={14} />
+    </Confirm>
+  );
   const readSlot = (
     <ActionSlot slot="read" ghosts={readGhosts}>
-      {inst.status === 'connected' ? (
+      {beside ? disconnect : inst.status === 'connected' ? (
         <button type="button" className={styles.btnQuiet} data-act="give" data-fold="" disabled={files} aria-label={t('bench.panel.give')} title={files ? t('bench.stick.heldShort') : `${t('bench.panel.give')}: ${t('bench.panel.giveHelp')}`} onClick={() => run(() => client.panel(key, true))}>
           <Icon name="pause" size={14} /><span data-lbl="">{t('bench.panel.give')}</span>
         </button>
@@ -381,24 +405,8 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   );
   const linkSlot = (
     <ActionSlot slot="link" ghosts={linkGhosts}>
-      {live ? (
-        <Confirm
-          label={t('bench.panel.disconnect')}
-          className={styles.btnQuiet}
-          act="disconnect"
-          fold
-          disabled={files}
-          title={files ? t('bench.stick.heldShort') : t('bench.panel.disconnect')}
-          guard={guardMine}
-          question={(time) => t('bench.guard.ends', { time })}
-          yes={t('bench.guard.yes')}
-          no={t('bench.guard.no')}
-          onYes={() => run(() => client.disconnect(key))}
-        >
-          <Icon name="unlink" size={14} />
-        </Confirm>
-      ) : (
-        <button type="button" className={styles.btnPrimary} data-act="connect" data-fold="" aria-label={t('bench.panel.connect')} title={t('bench.panel.connect')} onClick={() => run(() => client.connect(key))}>
+      {linkButton(inst.status) === 'disconnect' ? disconnect : (
+        <button type="button" className={styles.btnPrimary} data-act="connect" data-fold="" disabled={connect.waits} aria-busy={connect.waits || undefined} aria-label={t('bench.panel.connect')} title={beside ? t('bench.link.connectHelp') : t('bench.panel.connect')} onClick={connect.press}>
           <Icon name="link" size={14} /><span data-lbl="">{t('bench.panel.connect')}</span>
         </button>
       )}
@@ -413,7 +421,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   );
   // A Compact card's ⋯ menu stays open on a press, so there every row keeps its place too (BL550): what cannot be done
   // now is shown dimmed rather than left out, Start's size an hour stands in Start's own row, and Remove… is the
-  // menu's own, at its foot.
+  // menu's own, at its foot. Lost or not answering, its second row is Disconnect and its third Connect (C7f).
   const menuActs = (
     <>
       <span className={tr.menuStart}>
@@ -547,6 +555,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
         <p className={card.status} role="status" data-attention={attention ? '' : undefined}>
           <StatusWords inst={inst} held={held} t={t} className={card.statusMessage} />
         </p>
+        <NextTry inst={inst} waits={connect.waits} t={t} className={card.nextTry} />
       </div>
       <Inspector inst={inst} busy={busy} bus={bus} client={client} settings={settings} update={update} id={backId} open={back} onClose={() => { turn(false); if (flip.current !== null) flip.current.focus(); }} />
     </article>
