@@ -6,13 +6,15 @@
 // the sort kept over a reload and the filters not, Bokmål, both themes and a phone's 390 px. `c9Checks` is called by
 // check.mjs after C7f's checks (and alone with `--c9`); it leaves the page as it found it (cards, 1280 × 900,
 // English, the newest first; the debug files it made deleted, and their folder once empty). Nothing is sent to a real instrument.
+// BL552: fl13, a finished data file compressed in the browser (Compress finished files is on by default) shows the gz
+// mark with both sizes and downloads plain, byte for byte the .gz's content; Size sorts by the stored size (`data-stored`).
 
 import { sleep, until } from './cdp.mjs';
 import { openSettings } from './check-view.mjs';
 import { button, LANGUAGE, OVERFLOW, PANELS, SESSION, TAB, THEME_GROUP } from './dom.mjs';
 
 const ROWS = `(() => { const s = document.querySelector('[data-testid="bench-files"]'); if (!s) return []; const h3 = s.querySelector('h3');
-  return [...s.querySelectorAll('li')].map((li) => ({ name: li.firstElementChild.textContent, kind: li.dataset.kind, state: li.dataset.state, started: +li.dataset.started, size: +li.dataset.size,
+  return [...s.querySelectorAll('li')].map((li) => ({ name: li.firstElementChild.textContent, kind: li.dataset.kind, state: li.dataset.state, started: +li.dataset.started, size: +li.dataset.size, stored: +(li.dataset.stored ?? li.dataset.size), gz: li.dataset.gz !== undefined,
     model: li.dataset.model, serial: li.dataset.serial, recovered: h3 !== null && (h3.compareDocumentPosition(li) & 4) !== 0 })); })()`;
 const COUNT = `document.querySelector('[data-testid="bench-files-count"]').textContent.trim()`;
 const BAR = `document.querySelector('[data-testid="bench-files-bar"]')`;
@@ -35,8 +37,8 @@ const ORDERS = {
   'date asc': (a, b) => a.started - b.started,
   'name asc': (a, b) => coll.compare(a.name, b.name),
   'name desc': (a, b) => coll.compare(b.name, a.name),
-  'size desc': (a, b) => b.size - a.size,
-  'size asc': (a, b) => a.size - b.size,
+  'size desc': (a, b) => b.stored - a.stored,
+  'size asc': (a, b) => a.stored - b.stored,
   'instrument asc': (a, b) => ((a.model === '') !== (b.model === '') ? (a.model === '' ? 1 : -1) : coll.compare(a.model, b.model) || coll.compare(a.serial, b.serial)),
   'instrument desc': (a, b) => ((a.model === '') !== (b.model === '') ? (a.model === '' ? 1 : -1) : coll.compare(b.model, a.model) || coll.compare(b.serial, a.serial)),
 };
@@ -64,7 +66,7 @@ const files = async (page) => {
 };
 const set = async (page, act, value) => { await page.eval(SET(act, value)); await sleep(150); };
 
-export async function c9Checks(page, { check, shots }) {
+export async function c9Checks(page, { check, shots, download, downloads }) {
   await page.size(1280, 900);
   // The newest first as the default: no sort kept from an earlier run.
   await page.eval(`(() => { const s = JSON.parse(localStorage.getItem('bench.settings') || 'null'); if (s && s.filesSort) { delete s.filesSort; localStorage.setItem('bench.settings', JSON.stringify(s)); } return 1; })()`);
@@ -93,6 +95,27 @@ export async function c9Checks(page, { check, shots }) {
     b1.sort === 'date' && b1.dir === '↓Newest first' && inOrder(all, ORDERS['date desc']) && mine[0].kind === 'debug' && b1.on.length === 0 && !b1.clear && (await page.eval(COUNT)) === String(total),
     `sort ${b1.sort} "${b1.dir}"; on ${b1.on.join(',') || 'none'}; count "${await page.eval(COUNT)}" of ${total}; this session ${brief(mine)}`);
   await shot(page, shots, 'c9-files-desktop.png');
+
+  // ---- fl13 (BL552): a finished file kept compressed: the gz mark, both sizes, Download gives the plain file --------------
+  const gzRow = await until('a finished data file compressed', 15000, async () => (await page.eval(ROWS)).find((r) => !r.recovered && r.kind === 'data' && r.gz), 200).catch(() => null);
+  if (gzRow === null) check('fl13 a finished data file is compressed in the browser and marked gz', false, `no row with data-gz: ${brief(await page.eval(ROWS))}`);
+  else {
+    const li = `[...document.querySelectorAll('[data-testid="bench-files"] li')].find((x) => x.firstElementChild.textContent === ${JSON.stringify(gzRow.name)})`;
+    const line = await page.eval(`(() => { const li = ${li}; const m = li.querySelector('[data-gz-mark]');
+      return { text: li.children[1].textContent, mark: m ? m.textContent : null, gzButton: li.querySelector('[data-act="download-gz"]') !== null }; })()`);
+    const plain = await download(page, gzRow.name);
+    await page.click(`${li}.querySelector('[data-act="download-gz"]')`);
+    const { readFileSync } = await import('node:fs');
+    const { gunzipSync } = await import('node:zlib');
+    const gzPath = await until('the .gz download', 10000, () => downloads.get(`${gzRow.name}.gz`)).catch(() => null);
+    const gz = gzPath === null ? null : readFileSync(gzPath);
+    downloads.delete(`${gzRow.name}.gz`);
+    const unzipped = gz === null ? '' : gunzipSync(gz).toString('utf8');
+    const rows = plain.split('\n').filter((l) => /^\d/.test(l)).length;
+    check('fl13 (BL552) a finished data file is kept compressed: the gz mark and "plain → stored" in its line, Download gives the plain file (its listed size, every row) and ".gz" the gzip of the same bytes',
+      line.mark === 'gz' && line.text.includes('→') && gzRow.stored < gzRow.size && Buffer.byteLength(plain, 'utf8') === gzRow.size && rows > 0 && line.gzButton && gz !== null && gz.length === gzRow.stored && unzipped === plain,
+      `${gzRow.name}: "${line.text}", mark ${line.mark}; ${gzRow.size} B → ${gzRow.stored} B; plain download ${Buffer.byteLength(plain, 'utf8')} B, ${rows} rows; .gz ${gz === null ? 'none' : `${gz.length} B, same bytes ${unzipped === plain}`}`);
+  }
 
   // ---- fl2: every sort, both ways ---------------------------------------------------------------------------------------
   const sorts = [];

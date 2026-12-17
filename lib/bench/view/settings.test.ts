@@ -22,6 +22,7 @@ import {
   serializeSettings,
   setBacks,
   setConnectOnLoad,
+  setCompress,
   setReconnect,
   setStop,
   setView,
@@ -158,6 +159,7 @@ test('storage: a round trip, and anything else falls back without an error', () 
     cardOrder: [],
     frontOrder: [],
     filesSort: { by: 'date', desc: true },
+    compressFinished: true,
   });
   assert.deepEqual(parseSettings('{"v":1}'), DEFAULT_SETTINGS);
   assert.deepEqual(parseSettings('{"v":1,"levels":[],"tool":7}'), DEFAULT_SETTINGS);
@@ -423,6 +425,17 @@ test('C7c a trend\'s length: older saved settings take one minute, the tool\'s a
   assert.equal(odd.levels['i:X:2'], undefined);
   assert.equal(trendMinutes(odd, 'X:3'), 90);
   assert.deepEqual(overrides(back).map((o) => `${o.key} ${o.name} ${String(o.value)}`), ['HMC8012:A1 look standard', 'HMC8012:A2 trend 120']);
+});
+
+test('BL552 Compress finished files: on by default and in settings stored before it, off only when stored as false', () => {
+  assert.equal(DEFAULT_SETTINGS.compressFinished, true);
+  assert.equal(parseSettings('{"v":1,"tool":{},"stopAsk":true,"stopMinutes":10}').compressFinished, true);
+  const off = setCompress(DEFAULT_SETTINGS, false);
+  assert.equal(off.compressFinished, false);
+  assert.equal(setCompress(off, false), off, 'no change: the same object');
+  assert.equal(parseSettings(serializeSettings(off)).compressFinished, false);
+  assert.equal(parseSettings(serializeSettings(setCompress(off, true))).compressFinished, true);
+  for (const v of ['"false"', '0', 'null', '{}']) assert.equal(parseSettings(`{"v":1,"compressFinished":${v}}`).compressFinished, true);
 });
 
 test('G3 Reconnect after a reload: on by default and in settings stored before it, off only when stored as false, independent of Connect on load', () => {

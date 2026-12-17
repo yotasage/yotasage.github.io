@@ -120,6 +120,8 @@ export interface BenchSettings {
   /** C9 (BL548): the Files view's sort (lib/bench/view/fileFilter.ts); settings stored before C9: the newest first.
    * Its filters and search are kept for the visit only. */
   filesSort: FileSort;
+  /** BL552: "Compress finished files" (the worker's `compress`); on by default, also for settings stored before it. */
+  compressFinished: boolean;
 }
 
 /** C7e: which of the two orders. */
@@ -200,6 +202,7 @@ export const DEFAULT_SETTINGS: BenchSettings = {
   cardOrder: [],
   frontOrder: [],
   filesSort: DEFAULT_FILE_SORT,
+  compressFinished: true,
 };
 
 export const modelScope = (model: string): string => `m:${model}`;
@@ -364,6 +367,11 @@ export function setReconnect(s: BenchSettings, on: boolean): BenchSettings {
   return s.reconnect === on ? s : { ...s, reconnect: on };
 }
 
+/** BL552: "Compress finished files", on or off. */
+export function setCompress(s: BenchSettings, on: boolean): BenchSettings {
+  return s.compressFinished === on ? s : { ...s, compressFinished: on };
+}
+
 /** C9: the Files view's sort. */
 export function setFilesSort(s: BenchSettings, sort: FileSort): BenchSettings {
   return s.filesSort.by === sort.by && s.filesSort.desc === sort.desc ? s : { ...s, filesSort: { by: sort.by, desc: sort.desc } };
@@ -436,6 +444,8 @@ export function parseSettings(text: string | null | undefined): BenchSettings {
     frontOrder: readOrder(o.frontOrder),
     // C9: none before it (the newest first).
     filesSort: readFileSort(o.filesSort),
+    // BL552: none before it (on, the default).
+    compressFinished: o.compressFinished !== false,
   };
 }
 

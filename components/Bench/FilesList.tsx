@@ -55,6 +55,8 @@ const fileKey = (f: FileView): string => `${f.session}/${f.id}`;
  * Harness hooks kept: in `#bench-files` each `li`'s first child is the file's name and its second the line under it
  * (whose text starts with the kind's words, the tag being those words), and the list's only `h3` heads the recovered
  * files. C9: each `li` carries its file's `data-started`, `data-size`, `data-model` and `data-serial` for the order checks.
+ * BL552: a file kept compressed has `data-gz`, `data-stored` (its bytes in storage), the mark `[data-gz-mark]` and
+ * "plain → stored" in its line; `[data-compressing]` while it is compressed; `data-act="download-gz"` gives the .gz.
  */
 function FilesList({ files, logging, bus, client, run, folder, busy, instruments, onMeterFiles, sort, onSort }: Props) {
   const { t } = useI18n();
@@ -87,10 +89,11 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
   useEffect(() => bus.listen(() => paint.current()), [bus]);
 
   const forget = (k: string) => setPending((p) => { const next = new Set(p); next.delete(k); return next; });
-  const download = (f: FileView) => {
+  // BL552: the plain file (decompressed in the worker when it is kept compressed), or with `gz` the .gz.
+  const download = (f: FileView, gz = false) => {
     const k = fileKey(f);
     setPending((p) => new Set(p).add(k));
-    run(() => client.download(f.session, f.id).then(({ blob, name }) => offerDownload(blob, name)).finally(() => forget(k)));
+    run(() => client.download(f.session, f.id, gz).then(({ blob, name }) => offerDownload(blob, name)).finally(() => forget(k)));
   };
   const save = (f: FileView) => {
     const k = `s:${fileKey(f)}`;
@@ -121,17 +124,23 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
     const debug = f.kind === 'debug';
     const why = free ? undefined : debug ? t('bench.files.debugWriting') : t('bench.files.notYet');
     return (
-      <li key={k} className={`${styles.file} ${views.file}`} data-state={f.state} data-kind={f.kind} data-started={f.started} data-size={f.size} data-model={f.model} data-serial={f.serial}>
+      <li key={k} className={`${styles.file} ${views.file}`} data-state={f.state} data-kind={f.kind} data-started={f.started} data-size={f.size} data-stored={f.stored} data-gz={f.gz ? '' : undefined} data-model={f.model} data-serial={f.serial}>
         <span className={styles.fileName}>{f.name}</span>
         <span className={`${styles.fileMeta} ${views.fileMeta}`}>
           {kind(f)}
           {' · '}
-          {moving ? <span data-live={k} /> : `${fmtBytes(f.size)} · ${t('bench.files.rows', { n: fmtCount(f.rows) })}`}
+          {moving ? <span data-live={k} /> : f.gz ? (
+            <>
+              <span className={views.kind} data-gz-mark="" title={t('bench.gz.markTitle', { plain: fmtBytes(f.size), stored: fmtBytes(f.stored) })}>{t('bench.gz.mark')}</span>{' '}
+              {t('bench.gz.sizes', { plain: fmtBytes(f.size), stored: fmtBytes(f.stored) })} · {t('bench.files.rows', { n: fmtCount(f.rows) })}
+            </>
+          ) : `${fmtBytes(f.size)} · ${t('bench.files.rows', { n: fmtCount(f.rows) })}`}
           {' · '}
           <span className={styles.fileState}>{t(idle ? 'bench.files.open' : debug && f.state === 'writing' ? 'bench.files.debugOn' : `bench.files.${f.state}`)}</span>
           {idle && <span className={styles.fileNote}> · {t('bench.files.openHelp')}</span>}
           {debug && !free && <span className={styles.fileNote} data-why="debug-writing"> · {t('bench.files.debugWriting')}</span>}
           {where(f)}
+          {f.compressing && <span className={styles.fileNote} data-compressing=""> · {t('bench.gz.compressing')}</span>}
           {f.error !== null && <span className={styles.trip}> {f.error}</span>}
         </span>
         <span className={`${styles.fileActions} ${views.fileActions}`} onKeyDown={(e) => { if (e.key === 'Escape' && confirm === k) setConfirm(null); }}>
@@ -146,6 +155,7 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
               <button type="button" className={styles.btn} disabled={!free || pending.has(k)} title={why} onClick={() => download(f)}>
                 {pending.has(k) ? t('bench.files.preparing') : t('bench.files.download')}
               </button>
+              <button type="button" className={styles.btnQuiet} data-act="download-gz" disabled={!free || pending.has(k)} title={why ?? t('bench.gz.downloadTitle')} aria-label={t('bench.gz.downloadTitle')} onClick={() => download(f, true)}>{t('bench.gz.download')}</button>
               {copying && free && !f.saved && !debug && (
                 <button type="button" className={styles.btn} data-act="folder-save" disabled={pending.has(`s:${k}`)} onClick={() => save(f)}>
                   {pending.has(`s:${k}`) ? t('bench.folder.saving') : t('bench.folder.save')}

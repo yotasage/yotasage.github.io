@@ -158,7 +158,7 @@ async function main() {
     if (c7Only) await c7Checks(page, { check, boot, shots });
     if (c7eOnly) await c7eChecks(page, { check, boot, shots });
     if (c7fOnly) await c7fChecks(page, { check, boot, shots });
-    if (c9Only) await c9Checks(page, { check, shots });
+    if (c9Only) await c9Checks(page, { check, shots, download, downloads: browser.downloads });
     // Last: it closes the tab it is given and ends on one of its own.
     if (g3Only) await g3Checks(page, { check, boot, shots, browser, errors, base, download });
     check('a4 no console errors', errors.length === 0, errors.length === 0 ? 'no console error, failed request or uncaught exception in any tab or worker' : `${errors.length}: ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
@@ -517,7 +517,7 @@ async function main() {
   await c7fChecks(page2, { check, boot, shots });
 
   // ---- fl. step C9: the Files view's search, sort and filters (BL548) ----
-  await c9Checks(page2, { check, shots });
+  await c9Checks(page2, { check, shots, download, downloads: browser.downloads });
 
   // ---- g. step G3: the opt-in debug log's page, and Reconnect after a reload (closes page2, ends on a tab of its own) ------
   await g3Checks(page2, { check, boot, shots, browser, errors, base, download });

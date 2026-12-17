@@ -1,5 +1,5 @@
-// Instrument control: the words of step C9 (BL548), the Files view's sort, filters and search. English and Bokmål
-// in one file; the rest of the Files view's words are in bench.ts.
+// Instrument control: the words of step C9 (BL548), the Files view's sort, filters and search, and of BL552 (finished
+// files compressed). English and Bokmål in one file; the rest of the Files view's words are in bench.ts.
 
 export const en = {
   'bench.ff.bar': 'Sort and filter the files',
@@ -44,6 +44,17 @@ export const en = {
   'bench.ff.countLabel': '{n} of {total} files shown',
   'bench.ff.clear': 'Show all',
   'bench.ff.none': 'No file matches the search and filters.',
+  'bench.ff.sizeNote': 'Size sorts by the room a file takes in the browser (a compressed file by its compressed size).',
+  'bench.gz.mark': 'gz',
+  'bench.gz.markTitle': 'Kept compressed (gzip) in the browser: {plain} as a file, {stored} stored. Download gives the plain file.',
+  'bench.gz.sizes': '{plain} → {stored}',
+  'bench.gz.compressing': 'Compressing…',
+  'bench.gz.download': '.gz',
+  'bench.gz.downloadTitle': 'Download compressed (.gz)',
+  'bench.gz.check': 'Compress finished files',
+  'bench.gz.lineOn': 'On: stopped logs and closed parts of debug logs are kept as .gz in the browser (Files marks them gz); Download still gives the plain file. Untick to keep new files plain.',
+  'bench.gz.lineOff': 'Off: new files are kept plain; files already compressed stay so. Tick to compress finished files.',
+  'bench.gz.note': 'A file is compressed (gzip, often to a seventh of its size) in the browser once it is finished: a log that was stopped, a closed part of a debug log. One being written stays as it is. Download gives the plain file as before (or the .gz from its row), and the copy to a folder stays plain. On unless you turn it off here; off, files already compressed stay so.',
 };
 
 export const nb: Record<keyof typeof en, string> = {
@@ -89,4 +100,15 @@ export const nb: Record<keyof typeof en, string> = {
   'bench.ff.countLabel': '{n} av {total} filer vises',
   'bench.ff.clear': 'Vis alle',
   'bench.ff.none': 'Ingen fil passer til søket og filtrene.',
+  'bench.ff.sizeNote': 'Størrelse sorterer etter plassen en fil tar i nettleseren (en komprimert fil etter komprimert størrelse).',
+  'bench.gz.mark': 'gz',
+  'bench.gz.markTitle': 'Lagret komprimert (gzip) i nettleseren: {plain} som fil, {stored} lagret. Last ned gir den vanlige filen.',
+  'bench.gz.sizes': '{plain} → {stored}',
+  'bench.gz.compressing': 'Komprimerer …',
+  'bench.gz.download': '.gz',
+  'bench.gz.downloadTitle': 'Last ned komprimert (.gz)',
+  'bench.gz.check': 'Komprimer ferdige filer',
+  'bench.gz.lineOn': 'På: stoppede logger og lukkede deler av feilsøkingslogger lagres som .gz i nettleseren (Filer merker dem gz); Last ned gir fortsatt den vanlige filen. Fjern haken for å la nye filer være ukomprimert.',
+  'bench.gz.lineOff': 'Av: nye filer lagres ukomprimert; filer som alt er komprimert, blir værende slik. Sett haken for å komprimere ferdige filer.',
+  'bench.gz.note': 'En fil komprimeres (gzip, ofte til en sjuendedel av størrelsen) i nettleseren når den er ferdig: en logg som er stoppet, en lukket del av en feilsøkingslogg. En fil som skrives, blir som den er. Last ned gir den vanlige filen som før (eller .gz fra raden), og kopien til en mappe blir ukomprimert. På med mindre du slår det av her; av blir filer som alt er komprimert, værende komprimert.',
 };

@@ -28,7 +28,7 @@ import { fmtDuration, LiveBus } from './live';
 import { simNames, whyText } from './Nickname';
 import SessionBar, { LogStrip } from './SessionBar';
 import { RunStopContext, soonestStop } from './StopAfter';
-import { usePlanSync } from './LogPlan';
+import { useCompressSync, usePlanSync } from './LogPlan';
 import SettingsPanel from './SettingsPanel';
 
 /** The page's own locks (D38): one for the tool's life (a second tab waits: two workers must not share the ports),
@@ -439,6 +439,7 @@ export default function BenchTool() {
   const toWarnings = useCallback(() => { setDiagKey((d) => ({ key: null, n: d.n + 1 })); setTab('diagnostics'); }, [setTab]);
   const ready = client !== null && snap !== null && snap.boot === 'ready';
   usePlanSync(client, ready, settings); // BL530
+  useCompressSync(client, ready, settings.compressFinished); // BL552
   // Meters before supplies, each by serial: the order stays the same whatever connects first.
   const instruments = useMemo(
     () => (snap !== null ? [...snap.instruments].sort((a, b) => (a.model < b.model ? -1 : a.model > b.model ? 1 : a.serial < b.serial ? -1 : a.serial > b.serial ? 1 : 0)) : []),

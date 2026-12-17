@@ -52,7 +52,7 @@ export default function FilesBar({ files, filter, onFilter, sort, onSort, nickOf
       />
       <span className={views.filesSort}>
         <label className={views.filesLabel} htmlFor={`${id}-sort`}>{t('bench.ff.sort')}</label>
-        <select id={`${id}-sort`} className={styles.select} data-act="files-sort" value={sort.by} onChange={(e) => { const by = e.target.value as FileSortKey; onSort({ by, desc: firstDesc(by) }); }}>
+        <select id={`${id}-sort`} className={styles.select} data-act="files-sort" title={sort.by === 'size' ? t('bench.ff.sizeNote') : undefined} value={sort.by} onChange={(e) => { const by = e.target.value as FileSortKey; onSort({ by, desc: firstDesc(by) }); }}>
           {FILE_SORT_KEYS.map((k) => <option key={k} value={k}>{t(`bench.ff.by.${k}`)}</option>)}
         </select>
         <button type="button" className={styles.btnSmall} data-act="files-dir" data-desc={sort.desc ? '' : undefined} title={t('bench.ff.flip', { now: dir })} aria-label={t('bench.ff.flip', { now: dir })} onClick={() => onSort({ by: sort.by, desc: !sort.desc })}>

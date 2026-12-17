@@ -93,7 +93,10 @@ export function dateWindow(f: FileFilter, now: number): readonly [number, number
 /** The file's model and serial as the instrument filter knows them ('' for a file of no instrument). */
 export const whoOf = (f: Pick<StoredFile, 'model' | 'serial'>): string => (f.model === '' ? '' : `i:${f.model}:${f.serial}`);
 
-type Listed = Pick<StoredFile, 'kind' | 'model' | 'serial' | 'name' | 'size' | 'started' | 'ended'>;
+type Listed = Pick<StoredFile, 'kind' | 'model' | 'serial' | 'name' | 'size' | 'started' | 'ended'> & { stored?: number };
+
+/** BL552: what a file takes in the browser's storage (the compressed size of a file kept compressed): Size sorts by it. */
+const storedOf = (f: Listed): number => f.stored ?? f.size;
 
 /**
  * The file is shown under the filter at `now`. A file is in a time window when any of its span (start to close, or
@@ -130,7 +133,7 @@ export function sortFiles<T extends Listed>(files: readonly T[], sort: FileSort)
   const cmp = (a: T, b: T): number => {
     switch (sort.by) {
       case 'name': return sign * byName.compare(a.name, b.name) || b.started - a.started;
-      case 'size': return sign * (a.size - b.size) || tie(a, b);
+      case 'size': return sign * (storedOf(a) - storedOf(b)) || tie(a, b);
       case 'instrument': {
         if ((a.model === '') !== (b.model === '')) return a.model === '' ? 1 : -1;
         return sign * (byName.compare(a.model, b.model) || byName.compare(a.serial, b.serial)) || tie(a, b);

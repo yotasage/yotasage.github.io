@@ -51,6 +51,23 @@ export function usePlanSync(client: BenchClient | null, ready: boolean, s: Bench
   }, [client, ready, levels]);
 }
 
+/** BL552: "Compress finished files" goes to the worker once it is ready and at every change (the worker compresses
+ * nothing until told). A send that fails is sent again with the next change or the next ready. */
+export function useCompressSync(client: BenchClient | null, ready: boolean, on: boolean): void {
+  const sent = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (client === null || !ready) {
+      sent.current = null;
+      return;
+    }
+    if (sent.current === on) return;
+    sent.current = on;
+    client.compress(on).catch(() => {
+      if (sent.current === on) sent.current = null;
+    });
+  }, [client, ready, on]);
+}
+
 /** The size an hour of a Start all: every instrument that would start, with its plan; 0 when none is known. */
 export function sizeAll(s: BenchSettings, insts: readonly InstrumentView[]): number {
   let n = 0;

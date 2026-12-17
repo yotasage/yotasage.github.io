@@ -28,6 +28,9 @@ test('the default sort is the newest first; each key sorts both ways', () => {
   // Equal sizes (300) go newest first in either direction.
   assert.deepEqual(names(sortFiles(FILES, { by: 'size', desc: true })), [FILES[3].name, FILES[0].name, FILES[2].name, FILES[4].name, FILES[1].name]);
   assert.deepEqual(names(sortFiles(FILES, { by: 'size', desc: false })), [FILES[1].name, FILES[2].name, FILES[4].name, FILES[0].name, FILES[3].name]);
+  // BL552: Size sorts by the room a file takes: a compressed file by its compressed size.
+  const packed = FILES.map((f, i) => (i === 3 ? { ...f, stored: 120 } : f));
+  assert.deepEqual(names(sortFiles(packed, { by: 'size', desc: true })), [FILES[0].name, FILES[2].name, FILES[4].name, FILES[3].name, FILES[1].name]);
   // By instrument: model then serial; files of no instrument last either way, newest first among them.
   assert.deepEqual(names(sortFiles(FILES, { by: 'instrument', desc: false })), [FILES[0].name, FILES[4].name, FILES[2].name, FILES[3].name, FILES[1].name]);
   assert.deepEqual(names(sortFiles(FILES, { by: 'instrument', desc: true })), [FILES[2].name, FILES[4].name, FILES[0].name, FILES[3].name, FILES[1].name]);

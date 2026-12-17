@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Units } from '../../lib/bench/view/format';
-import { type BenchSettings, clearOverride, clearOverrides, isSet, KNOWN_MODELS, type Look, LOOKS, modelScope, type Override, overrides, resolve, setConnectOnLoad, setReconnect, setStop, setView, STOP_MINUTES_MAX, TOOL, dropFromOrders } from '../../lib/bench/view/settings';
+import { type BenchSettings, clearOverride, clearOverrides, isSet, KNOWN_MODELS, type Look, LOOKS, modelScope, type Override, overrides, resolve, setCompress, setConnectOnLoad, setReconnect, setStop, setView, STOP_MINUTES_MAX, TOOL, dropFromOrders } from '../../lib/bench/view/settings';
 import { useI18n } from '../../lib/ui/i18n';
 import { SITE_REPOSITORY } from '../../lib/ui/pageHeadMeta';
 import styles from '../../styles/Bench.module.css';
@@ -197,6 +197,16 @@ export default function SettingsPanel({ settings, update, models, connected, onD
                   <span aria-hidden="true">{t('bench.view.stopMinutes')}</span>
                 </label>
               </div>
+            </div>
+            <div className={styles.settingsRows} style={{ position: 'relative' }}>
+              <HelpNote about={t('bench.gz.check')}>{t('bench.gz.note')}</HelpNote>
+              <div className={styles.setRow} data-set="compress" id="bench-set-compress">
+                <label className={styles.check}>
+                  <input type="checkbox" checked={settings.compressFinished} onChange={(e) => { const on = e.target.checked; update((s) => setCompress(s, on)); }} />
+                  <span>{t('bench.gz.check')}</span>
+                </label>
+              </div>
+              <p className={styles.hint} data-testid="bench-compress-line">{t(settings.compressFinished ? 'bench.gz.lineOn' : 'bench.gz.lineOff')}</p>
             </div>
           </section>
 
