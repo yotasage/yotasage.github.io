@@ -43,6 +43,29 @@ async function pull(page, into, cursor) {
   into.push(...got);
 }
 
+/** w8 (BL551): how much later than the harness's unplug a row may be stamped, how long before it the last row may be
+ * (meters convert 5 a second), and how long after the replug the first row must come (about 0.4 s seen). */
+const LATE_MS = 100;
+const LEAD_MS = 1000;
+const BACK_MS = 5000;
+/** Local time of day of a clock ms, as the files' rows are stamped. */
+const todOf = (t) => (t - new Date(t).getTimezoneOffset() * 60_000) % 86_400_000;
+/** BL551: the step between rows (`times`, time of day in ms) across a meter's time unplugged, from `a` (just after
+ * the unplug) to `b` (just before the replug): the largest step whose rows lie on either side of it, with how long
+ * before the unplug its last row was stamped (`lead`) and how long after the replug its first (`tail`); `step` null
+ * when no row follows the unplug. */
+function spanned(times, a, b) {
+  const off = b - a;
+  const rel = times.map((t) => ((t - todOf(a) + 86_400_000 + 43_200_000) % 86_400_000) - 43_200_000);
+  let best = { off, step: null, lead: null, tail: null };
+  for (let i = 1; i < rel.length; i++) {
+    if (rel[i] <= 0 || rel[i - 1] >= off) continue;
+    const step = rel[i] - rel[i - 1];
+    if (best.step === null || step > best.step) best = { off, step, lead: -rel[i - 1], tail: rel[i] - off };
+  }
+  return best;
+}
+
 const statusOf = (panels) => panels.map((p) => `${p.model} ${p.serial} ${p.status}${p.logging ? ' logging' : ''}`).join(', ');
 
 export async function serialChecks(browser, base, { check, minutes = 0.5, errors }) {
@@ -122,11 +145,14 @@ export async function serialChecks(browser, base, { check, minutes = 0.5, errors
     const rows2 = (await rowsNow())[1];
     await page.eval(FAKE(`(f.unplug(${SLOTS.meter1}), 1)`));
     const tLost = Date.now();
+    // BL551: each meter's time unplugged, from just after the unplug to just before the replug (w8 checks its gaps).
+    const unplugged = { m1: [[tLost, 0]], m2: [] };
     await until('meter 1 lost', 5000, async () => (await page.eval(READ_PANELS))[0].status === 'lost');
     const lostMs = Date.now() - tLost;
     const lostPanels = await page.eval(READ_PANELS);
     await sleep(4000);
     const during = (await rowsNow())[1] - rows2;
+    unplugged.m1[0][1] = Date.now();
     await page.eval(FAKE(`(f.replug(${SLOTS.meter1}), 1)`));
     const tBack = Date.now();
     await until('meter 1 back and logging', 15000, async () => { const p = (await page.eval(READ_PANELS))[0]; return p.status === 'connected' && p.logging; });
@@ -141,12 +167,16 @@ export async function serialChecks(browser, base, { check, minutes = 0.5, errors
     // ---- w7: both meters unplugged and plugged back crossed: each file keeps its meter (D47) -------------------------------
     await pull(page, lines, cursor);
     await page.eval(FAKE(`(f.unplug(${SLOTS.meter1}), f.unplug(${SLOTS.meter2}), 1)`));
+    const tBoth = Date.now();
     await until('both meters lost', 5000, async () => (await page.eval(READ_PANELS)).slice(0, 2).every((p) => p.status === 'lost'));
     await pull(page, lines, cursor);
     const wired = await worker.eval(`self.__benchFake.wire({ 'bench-port-1': 'm2', 'bench-port-2': 'm1' })`);
     await sleep(1500);
+    // Wired crossed, meter 2's port brings meter 1 back, and meter 1's port meter 2 a second later.
+    unplugged.m1.push([tBoth, Date.now()]);
     await page.eval(FAKE(`(f.replug(${SLOTS.meter2}), 1)`));
     await sleep(1000);
+    unplugged.m2.push([tBoth, Date.now()]);
     await page.eval(FAKE(`(f.replug(${SLOTS.meter1}), 1)`));
     await until('both meters back and logging', 15000, async () => (await page.eval(READ_PANELS)).slice(0, 2).every((p) => p.status === 'connected' && p.logging));
     await sleep(8000);
@@ -190,9 +220,15 @@ export async function serialChecks(browser, base, { check, minutes = 0.5, errors
       const mine = values.filter((v) => own.has(v)).length;
       const theirs = values.filter((v) => !own.has(v) && other.has(v)).length;
       const gap = largestGap(r.times) / 1000;
-      const rowsOk = mine === values.length && theirs === 0 && values.length >= r.rows && gap >= 3 && gap <= 20;
+      const spans = unplugged[name].map(([a, b]) => spanned(r.times, a, b));
+      // BL551: each time unplugged is a step in the rows at least as long (less `LATE_MS`: a row read just as the
+      // unplug reaches the worker), whose first row comes within `BACK_MS` of the replug; no step is longer than
+      // the longest time unplugged and `BACK_MS`. A reconnect that never happened leaves no step, or no row after it.
+      const longest = Math.max(...unplugged[name].map(([a, b]) => b - a));
+      const gapsOk = spans.every((x) => x.step !== null && x.step >= x.off - LATE_MS && x.lead <= LEAD_MS && x.tail <= BACK_MS) && gap * 1000 <= longest + BACK_MS;
+      const rowsOk = mine === values.length && theirs === 0 && values.length >= r.rows && gapsOk;
       if (!rowsOk) ok8 = false;
-      parts.push(`${fname}: ${values.length} rows, ${mine} of them conversions of its own meter (of ${conv[name].text.length} made), ${theirs} of the other's, largest gap ${gap.toFixed(1)} s`);
+      parts.push(`${fname}: ${values.length} rows, ${mine} of them conversions of its own meter (of ${conv[name].text.length} made), ${theirs} of the other's, largest gap ${gap.toFixed(3)} s; unplugged ${spans.map((x) => `${(x.off / 1000).toFixed(3)} s: gap ${x.step === null ? 'none' : `${(x.step / 1000).toFixed(3)} s = last row ${x.lead} ms before + ${x.off} ms + first row ${x.tail} ms after the replug`}`).join(', ')}`);
     }
     const s1 = got[`HMC8042_${SERIALS[2]}_1.CSV`];
     const s1r = s1 === undefined ? { ok: false, why: 'not downloaded' } : checkSupplyFile(s1);

@@ -30,7 +30,12 @@ get a byte. The meters log for `--minutes` (default 0.5; 10 is D45's ten-minute 
 Nothing is installed (no Playwright): the fake reaches the tab by `Page.addScriptToEvaluateOnNewDocument` and the
 worker by the browser's `Fetch` interception of the chunk holding `__BENCH_WORKER__`, prefixed with the same script.
 The fake replaces `navigator.serial` before any of the page's or the worker's code runs (w1), so no real port is
-listed or opened.
+listed or opened. w8 (BL551) times each unplug of w6 and w7 itself, from just after the unplug to just before the
+replug (meter 1 about 4.1 s and 1.6 s, meter 2 about 2.6 s; crossed in w7, meter 2's port brings meter 1 back), and
+wants the step in the meter's rows across it at least that long (less 100 ms), its first row within 5 s of the
+replug (about 0.36 s seen) and no step in the file longer than the longest unplug and 5 s; the detail gives each
+step as the last row's time before the unplug (0 to 200 ms, a meter converting 5 a second), the time unplugged and
+the reconnect. The fixed 3 s floor it had before failed now and then on meter 2's step of about 3.0 s.
 
 `--og` draws `#sim` at 1600 × 840 at three quarters' scale (steps C5, C8): the rail, the run bar while the four
 instruments log, the cards in the Screen look two and two beside meter 1's open inspector (four in a row left the
