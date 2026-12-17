@@ -44,3 +44,15 @@ PROTOCOL went from 9 to 14 (additive fields and commands only).
 4. **Still yours:** the card experiments (`?cards=trends|sizes`), left as they are.
 5. **The owner's check-in (morning):** built as L1–L3 (logging modes with "One reading every x s", "Only when it changes" for every mode, the combined file's .gz, "Compress while logging", off by default): see the Built table and notes-L1.md to notes-L3.md. Left of it: BL560.
 6. **Not done, waiting on you or a real instrument:** BL521, BL529, BL532–BL536, BL539–BL541, BL543.
+
+## Full checks of the afternoon (d618643e, Node 22.24.0, static export)
+
+- typecheck, check:repo, build:export (71 routes) pass. `npm test`: 2 433 of 2 439; failing the plotter's two known
+  timing budgets and the serial monitor's colour-rules test (BL544; passes alone 8 of 8).
+- Instrument control's browser harness: the full run 235 of 236 (l8 at 3.3 % with the laptop at 35 %, BL561),
+  `--serial` 22 of 22.
+- The serial monitor's harness (its `playwright-core` installed with the owner's leave): `check` 164 of 173 with 5
+  timing FAILs under load; alone, `--ports` 25/25 and `--s4c` 10/10; `--storage` alternated six times with the
+  journal before and after L3: the same results, its flush budget failing with both (BL563). `ui` against the export
+  424 of 428; its two FAILs fail the same on the build of 487b4f25 (before the day's work) in an alternated run, so they
+  predate it (BL564, BL565); two SKIPs need the real folder dialog.
