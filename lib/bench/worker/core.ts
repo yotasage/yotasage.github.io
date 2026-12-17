@@ -726,6 +726,9 @@ export class BenchCore {
 
   private async remove(session: string, id: string): Promise<void> {
     const store = this.store as BenchStore;
+    // BL525: not while its copy to the folder runs (the join or save would fail with the file gone).
+    const busy = this.tools.folder.deleteRefusal(session, id);
+    if (busy !== null) throw new Error(busy);
     const b = this.begin('deleting', id, 0);
     try {
       await (this.tools.debug.owns(id) ? this.tools.debug.remove(id) : removeFile(store, this.recovered, session, id, this.wall(this.clock.now())));

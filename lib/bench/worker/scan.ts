@@ -28,6 +28,10 @@ export const SLOW_EACH = 5;
 export const OPEN_TIMEOUT_MS = 5000;
 /** How long the port list is given to say whether the port of a link that ended is still there. */
 export const GONE_LIST_MS = 1000;
+/** BL523: how long a scan gives the port list (`getPorts()`). One that never answers is raced as a link's close is
+ * (D48): the scan goes on without that source's ports, says so in the problems, and the next scan asks again. */
+export const LIST_TIMEOUT_MS = 5000;
+export const LIST_LATE = 'The browser did not list its ports in time: the next look asks again.';
 export const STUCK = 'Its USB port is stuck: switch the instrument off and on, then reload the page.';
 const NOT_CLOSED = 'The port did not close: power-cycle the instrument, then reload the page.';
 
@@ -200,7 +204,7 @@ export class PortScan {
     for (const src of this.srcs) {
       if (src.sim) continue;
       try {
-        for (const h of await src.source.list()) src.seen.add(h);
+        for (const h of await withTimeout(this.host.clock, src.source.list(), LIST_TIMEOUT_MS, LIST_LATE)) src.seen.add(h);
         src.noted = true;
       } catch {
         // Not listed now: no port is taken as granted just now.
@@ -230,7 +234,7 @@ export class PortScan {
       if (!src.armed || (only !== null && src !== only)) continue;
       let handles: PortHandle[];
       try {
-        handles = await src.source.list();
+        handles = await withTimeout(host.clock, src.source.list(), LIST_TIMEOUT_MS, LIST_LATE);
       } catch (e) {
         host.problem(`The ports could not be listed: ${errorText(e)}`);
         continue;

@@ -318,3 +318,57 @@ test('K2 recovered files: saved to the folder, joined from their parts where the
   same(new Uint8Array(await (await later.run(later.client.download(l1.session, l1.id))).blob.arrayBuffer()), kept, 'Download after two days');
   await later.end();
 });
+
+// BL525: Delete of a file is refused while a `copy` wait runs for it (its join would fail, the file gone from the
+// browser), and the events file says where the run's files were copied (set, refused, back, a save, reconnected,
+// cleared). BL527: the wait carries the file's session with its id.
+test('BL525/BL527 Delete waits for the copy; the folder writes its own events lines; a copy wait names its session', async () => {
+  const r = makeRig();
+  const copies: { key: string | null; session?: string; done: number; total: number }[] = [];
+  r.client.subscribe((v) => v.state?.busy.forEach((b) => b.what === 'copy' && copies.push({ ...b })));
+  await r.run(r.client.start());
+  const inner = new MemDir('picked');
+  const gate: Gate = { allowed: true, writeMs: 40, clock: r.clock };
+  const folder = guarded(inner, gate);
+  await r.run(r.client.folder(asHandle(folder)));
+  await r.run(r.client.connect());
+  await r.clock.advance(1500);
+  await r.run(r.client.startLog([M1, M2]));
+  await r.clock.advance(30_000);
+  const n1 = dataName(SERIALS[0]);
+  const f1 = fileOf(r, n1);
+  await r.run(r.client.stopLog([M1]));
+  // Its join at the close is a `copy` wait: Delete is refused meanwhile, with the file's name.
+  const copying = (): boolean => r.state().busy.some((b) => b.what === 'copy' && b.key === f1.id);
+  await until(r, copying, 'the join of M1 as a copy wait');
+  await assert.rejects(r.run(r.client.remove(f1.session, f1.id)), new RegExp(`^Error: ${n1.replace('.', '\\.')} is being copied to the folder: delete it once the copy is done\\.$`));
+  assert.ok(r.files().some((f) => f.id === f1.id && f.session === f1.session), 'still there');
+  const w = copies.find((b) => b.key === f1.id);
+  assert.equal(w?.session, f1.session, 'the wait names the session of its file');
+  await until(r, () => fileOf(r, n1).saved && !copying(), 'M1 joined');
+  // Saved again (another copy beside it): a save line.
+  await r.run(r.client.folderSave(f1.session, f1.id));
+  // Refused, then back by itself; Reconnect folder; then no folder.
+  gate.allowed = false;
+  await r.clock.advance(30_000);
+  assert.equal(r.state().folder?.state, 'refused');
+  gate.allowed = true;
+  await r.clock.advance(10_000);
+  await until(r, () => r.state().folder?.state === 'copying', 'the folder back');
+  await r.run(r.client.folder(asHandle(folder)));
+  await r.run(r.client.folder(null));
+  // Delete works once no copy runs for the file.
+  await r.run(r.client.remove(f1.session, f1.id));
+  assert.ok(!r.files().some((f) => f.id === f1.id && f.session === f1.session), 'deleted');
+  const lines = r.events().filter((f) => f[1] === 'session' && f[2] === 'folder').map((f) => f[3]);
+  assert.deepEqual(lines, [
+    'action=set; name=picked',
+    `action=save; file=${n1}; target=${n1.replace('.CSV', '-2.CSV')}`,
+    'action=refused; name=picked',
+    'action=copying; name=picked',
+    'action=reconnected; name=picked',
+    'action=cleared; name=picked',
+  ]);
+  await r.run(r.client.stopLog());
+  await r.end();
+});

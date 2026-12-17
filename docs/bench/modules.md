@@ -327,7 +327,8 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
   `console` (`query=…; ms=…; reply=…` or `query=…; timeout=yes; errors=… | …|empty`), `nickname` (`from=…; to=…`),
   `stream-stop` (source `session`: `port=…; sent=DATA:STREAM 0|nothing; drained=<bytes>; quiet=yes|no` or `drained=none`); M1:
   `plan` (`rate=…; format=…; applies=now|next start`), `stop-after` (`at=<local ISO>` or `at=none`), `scheduled-stop`
-  (`at=<local ISO>; stopped=<keys>`), source `session` for the run or the instrument's key), `type EventKind`, `SESSION` (`'session'`),
+  (`at=<local ISO>; stopped=<keys>`), source `session` for the run or the instrument's key); BL525: `folder` (source `session`:
+  `action=set|reconnected|cleared; name=…` (`; before=…`), `action=refused|failed|copying; name=…`, `action=save; file=…; target=…`), `type EventKind`, `SESSION` (`'session'`),
   `meterStateText(state)`, `supplyStateText(state)`, `PENDING_MAX` (20 000).
 - `class EventLog`: `new EventLog(store, { clock, pair: () => ClockPair, everyMs? (3 600 000), head?: (t) => void })`;
   `file`, `lines`, `pending`; `start()`, `stop(flush?)`, `line(t, source, kind: EventKind, details)`, `note(text, t?)`,

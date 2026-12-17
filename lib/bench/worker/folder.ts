@@ -19,6 +19,7 @@ import { DiskCopy, joinLog, partsDirName, pickTarget, type CopyProgress, type Jo
 import { asDir, errName, removeIfThere, taken, type DirLike } from '../../serial/logger/files';
 import type { JournalEntry } from '../../serial/logger/journal';
 import { logFile, readManifest, saveManifest, type FoundLog } from '../../serial/logger/recover';
+import { SESSION, type EventLog } from '../log/events';
 import { recoveredFile, type BenchStore, type RecoveredFile } from '../log/store';
 import type { BusyView, FolderView } from './protocol';
 
@@ -31,6 +32,8 @@ export interface FolderHost {
   wall(t: number): number;
   begin(what: BusyView['what'], key: string | null, total: number): BusyView;
   end(b: BusyView): void;
+  /** BL525: the events file, for the folder's own lines (kind `folder`). */
+  events(): EventLog;
 }
 
 /** ms between part copies (D68, the serial monitor's own). */
@@ -129,6 +132,16 @@ export class FolderCopy {
     });
   }
 
+  /** BL525: why Delete of a file is refused while a `copy` wait runs for it (its join or save would fail, the file
+   * being gone from the browser), or null. `session` as the `remove` command names it. */
+  deleteRefusal(session: string, id: string): string | null {
+    const store = this.host.store();
+    const own = store !== null && session === store.session;
+    if (!this.waits.has(`${own ? '' : session}/${id}`)) return null;
+    const name = own ? store.find(id)?.name : this.host.recovered().find((r) => r.session === session && r.id === id)?.found.entry.name;
+    return `${name ?? id} is being copied to the folder: delete it once the copy is done.`;
+  }
+
   /** At shutdown, after every file was closed: the joins of the files just closed are written, then the copy stops. */
   async end(): Promise<void> {
     await this.queue.catch(() => undefined);
@@ -167,6 +180,8 @@ export class FolderCopy {
     for (const b of this.waits.values()) this.host.end(b);
     this.waits.clear();
     const same = old !== null && dir !== null && (await sameFolder(old, dir));
+    if (dir !== null) this.line(`action=${same ? 'reconnected' : 'set'}; name=${dir.name}${old !== null && !same ? `; before=${old.name}` : ''}`);
+    else if (old !== null) this.line(`action=cleared; name=${old.name}`);
     if (old !== null && !same) {
       // The files not yet whole in the old folder: their parts there go, and they start again in the new one.
       for (const e of j.entries) {
@@ -204,6 +219,7 @@ export class FolderCopy {
   private ok(copy: DiskCopy): void {
     this.last = this.host.wall(this.host.clock.now());
     if (this.state !== 'copying') {
+      if (this.dir !== null) this.line(`action=copying; name=${this.dir.name}`);
       this.state = 'copying';
       this.error = null;
       if (this.copy === copy) void copy.resume();
@@ -218,7 +234,7 @@ export class FolderCopy {
   }
 
   /** A `copy` wait while bytes are left (a catch-up in parts, a join of several parts or chunks, a save), for a
-   * file of this session (`session` '') or of an earlier one; its `key` is the file's id. */
+   * file of this session (`session` '') or of an earlier one; its `key` is the file's id, its `session` the file's. */
   private wait(session: string, id: string, done: number, total: number): void {
     const k = `${session}/${id}`;
     let b = this.waits.get(k);
@@ -231,6 +247,8 @@ export class FolderCopy {
     }
     if (b === undefined) {
       b = this.host.begin('copy', id, total);
+      // BL527: the file's session too, so the page finds the file when a recovered one shares its id.
+      b.session = session !== '' ? session : this.host.store()?.session ?? '';
       this.waits.set(k, b);
     }
     b.done = done;
@@ -257,7 +275,10 @@ export class FolderCopy {
       ? `The folder "${name}" can no longer be written (the browser took its permission away). The files are kept in the browser; reconnect the folder and the copy catches up.`
       : `Copying to the folder "${name}" failed: ${message(err)}. The files are kept in the browser; the copy is tried again every 10 s.`;
     const state = no ? 'refused' : 'failed';
-    if (this.state !== state || this.error !== text) this.host.problem(text);
+    if (this.state !== state || this.error !== text) {
+      this.host.problem(text);
+      this.line(`action=${state}; name=${name}${no ? '' : `; error=${message(err)}`}`);
+    }
     this.state = state;
     this.error = text;
     this.host.touch();
@@ -280,12 +301,14 @@ export class FolderCopy {
         await this.copy.resume();
         await this.copy.idle();
         if (!e.done) throw new Error(this.error ?? `${e.name} could not be joined in the folder.`);
+        this.line(`action=save; file=${e.name}; target=${e.target}`);
         return;
       }
       await store.released(e);
       const blob = await store.blob(e);
       const r = await this.write(dir, '', id, await pickTarget(dir, e.name), e.format, 0, blob, 0, blob.size);
       store.journal.markDone(e, r.name);
+      this.line(`action=save; file=${e.name}; target=${r.name}`);
       return;
     }
     const recovered = this.host.recovered();
@@ -300,7 +323,14 @@ export class FolderCopy {
     const r = await this.write(dir, session, id, target, e.format, parts ? e.parts : 0, await logFile(f.found), parts ? Math.min(e.copied, keep) : 0, keep);
     await markSaved(f.found, r.name, this.host.wall(this.host.clock.now()));
     recovered[at] = recoveredFile(f.found);
+    this.line(`action=save; file=${e.name}; target=${r.name}; session=${session}`);
     this.host.touch();
+  }
+
+  /** BL525: a `folder` line in the events file (kept until one is open, G1), so a run's events say where its files
+   * were copied. */
+  private line(details: string): void {
+    (this.host.events() as EventLog | null)?.line(this.host.clock.now(), SESSION, 'folder', details);
   }
 
   /** Writes a finished file whole into `dir` as `target` (`session` '' for this session's). */

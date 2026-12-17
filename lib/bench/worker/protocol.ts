@@ -11,8 +11,9 @@ import type { StoredFile } from '../log/store';
 import type { CategoryId, RelayBatch } from '../../debuglog';
 
 /** Raised when a message's shape changes; `hello` with another number is refused. 7 since G2: the debug log
- * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`); 8 since G3: `reconnect`; 9 since BL547: `InstrumentView.nextTry`. */
-export const PROTOCOL = 9;
+ * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`); 8 since G3: `reconnect`; 9 since BL547: `InstrumentView.nextTry`;
+ * 10 since BL527: `BusyView.session`. */
+export const PROTOCOL = 10;
 
 // --- page → worker -------------------------------------------------------------------------------------------------
 
@@ -322,7 +323,9 @@ export interface BusyView {
   /** Unix ms. */
   since: number;
   /** M6b: a `stick` read the visitor cancelled: its bytes go on until the meter has finished sending. */
-  cancelling?: boolean;
+  cancelling?: boolean;  /** BL527: a `copy` wait's file is `session` + `key` (its id): a recovered file may share an id with one of this
+   * session, so the page finds the file by both. Set on `copy` waits only. */
+  session?: string;
 }
 
 /** G2: the debug log as the page shows it (the chip, Settings' card, Copy debug). Always in the snapshot. */

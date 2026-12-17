@@ -43,6 +43,11 @@ export const KINDS = [
   'clock', 'clock-set',
   // M5: the files on a meter, listed or read (`action=list|read; where=EXT|INT; …; result=…`).
   'stick',
+  // BL525: the folder copy (K2), source `session`: `action=set|reconnected|cleared; name=<folder>` (`; before=<old>`
+  // when another one replaced it), `action=refused|failed|copying; name=…` (`; error=…` on failed) when its state
+  // changes, and `action=save; file=<name>; target=<name in the folder>` (`; session=<earlier session>` for a
+  // recovered file) for each file saved or joined on request.
+  'folder',
 ] as const;
 export type EventKind = (typeof KINDS)[number];
 
