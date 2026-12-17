@@ -5,7 +5,7 @@ Everything under `lib/bench/` is framework-free (no React, no DOM, no Web Serial
 clock. Times are milliseconds on the scale of `stamp()` in `lib/serial/port.ts`. The engine imports nothing of
 `lib/serial/`; `lib/bench/log/` imports `lib/serial/logger/` as it is (D32).
 **The worker, the page↔worker protocol, the state the page renders and the page's client are in
-[modules-worker.md](modules-worker.md)** (step E3: `lib/bench/worker/`, `transport/webserial.ts`, `sim/bench.ts`).
+[modules-worker.md](modules-worker.md)** (step E3: `lib/bench/worker/`, `transport/webserial.ts`, `sim/bench.ts`) with its commands in [modules-worker-commands.md](modules-worker-commands.md).
 **The page** (step P1: `pages/instruments/main.tsx`, `components/Bench/`, `styles/Bench.module.css`, the words in
 `lib/ui/i18n/bench.ts`) is in [modules-page.md](modules-page.md); for visitors: [howto.md](howto.md).
 **The page's view settings and number formats** (step U2: `lib/bench/view/`) are at the end of this file.
@@ -225,7 +225,7 @@ line); a second file in the same second gets `-2` before `.txt`; `stop(true)` gi
 | `plan.ts` | M1 (D22, D25, D69–D71): `LogRate`, `DataFormat`, `LogPlan`, checks, file name tails, the size an hour, stop times. Pure; the page uses it too. |
 | `csvFormat.ts` | M1 (D71): the plain CSV files: headers, `CsvRowWriter` (rows without allocation). Pure. |
 | `average.ts` | M1 (D70): `MeanAcc` (mean, min, max and count of one value over an interval), `meanText`. Pure. |
-| `combine.ts` | M3 (D73): the combined file. `combineFiles(sources: CombineSource[] { name, blob, rows, nickname? }, { rateMs, zone, write(bytes, rows), progress?, stopped?, now?, pause?, sliceMs?, made? }): Promise<CombineResult { rows, columns, bytes, inputRows, skipped, first, last }>` streams HMC and plain CSV files of every reading (1 MiB slices per track, output in 256 kB pieces, the event loop given back every 15 ms) into plain CSV; `dataHead(name, bytes)` reads a header; `COMBINE_RATES_MS`, `COMBINE_DEFAULT_MS`, `COMBINE_MAX_FILES`, `combineRateRefusal`. The cell rule and the choices: [notes-M3.md](notes-M3.md). Pure. |
+| `combine.ts` | M3 (D73): the combined file. `combineFiles(sources: CombineSource[] { name, blob, rows, nickname? }, { rateMs, zone, write(bytes, rows), progress?, stopped?, now?, pause?, sliceMs?, made? }): Promise<CombineResult { rows, columns, bytes, inputRows, skipped, first, last }>` streams HMC and plain CSV files of every reading (1 MiB slices per track, output in 256 kB pieces, the event loop given back every 15 ms; `stopped` asked then and, since BL538, after each input read) into plain CSV; `dataHead(name, bytes)` reads a header; `COMBINE_RATES_MS`, `COMBINE_DEFAULT_MS`, `COMBINE_MAX_FILES`, `combineRateRefusal`. The cell rule and the choices: [notes-M3.md](notes-M3.md). Pure. |
 | `testrig.ts` | The tests' rig (a session on `FakeClock` and fakefs, simulated instruments feeding a log). |
 | `*.test.ts` | 23 unit tests: `hmcFormat`, `log` (both readers, midnight, D52, new files), `store` (events, D49, recovery); M1: `hmcPin` (2: the HMC files byte for byte as before M1), `average` (6), `plan` (5); M3: `combine` (3), `combinePerf` (1: a 10-hour night). |
 

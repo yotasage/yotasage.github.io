@@ -210,6 +210,7 @@ this computer, to download from Files and attach to an issue. While it is on, th
   the button says how many rows and columns it has and from when to when (or that it has no rows, when none of the
   files had a reading near any row's time). A night of four instruments combines in about a second; a longer wait
   shows its progress and the time left. The files it reads cannot be deleted until it is done.
+- While it is made, **Cancel** beside the button stops it; nothing of it is kept.
 - Checked on simulated instruments and hand-made files only so far.
 
 ## Clocks
