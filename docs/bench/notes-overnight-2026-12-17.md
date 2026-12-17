@@ -21,6 +21,7 @@ ready to go to main when the owner says so.
 | BL553 | "Log it as": only when it changes (a row at least every minute) | notes-BL553.md |
 | BL552 | finished files are compressed with gzip (Settings → Logging, on by default); downloads stay plain, ".gz" on request | notes-BL552.md |
 | BL556 | receive errors on a Web Serial port count in the diagnostics and write `rx-error` events lines | notes-BL556.md |
+| BL559, BL558 (half) | `--m2` t1 reads its sizes from one snapshot (no more flaky fails); Download of a compressed file is streamed (`Response(stream).blob()`: 200 MB unpacked with 24–56 MB of JS heap, against 190 MB before) | notes-BL552.md |
 
 PROTOCOL went from 9 to 14 (additive fields and commands only).
 
@@ -29,12 +30,12 @@ PROTOCOL went from 9 to 14 (additive fields and commands only).
 - `npm test`: 2 395 of 2 401 pass; the 3 failures are the plotter's known timing budgets (no plotter file changed), 3 skipped.
 - Bench unit tests 312/312; typecheck (no cache), check:repo and build:export (71 routes) pass.
 - Browser harness: the full run 230/230 (after fcd03768 fixed n4/n5, which read the oldest file since C9's newest-first order), `--serial` 22/22.
-- Known flakes: `--m2` t1 (the size an hour read twice while a simulated value changes; BL559) and one `--k4` start that lost its DevTools socket before any check.
+- Known flakes: `--m2` t1 (the size an hour read twice while a simulated value changes; BL559, since fixed) and one `--k4` start that lost its DevTools socket before any check.
 
 ## For the owner's morning
 
 1. **Push or not:** the branch is ready for main; nothing was pushed (no approval for tonight).
 2. **Choices made for you** (each with its reason in the step's notes): Disconnect stays on a lost card (the only way to stop the endless tries) and moves to Pause's place there (C7f); the Files view uses a sort select and a direction button, filters reset on reload while the sort is kept (C9); compression is on by default, the folder copy stays plain, tiny files are compressed too (BL552); "only when it changes" compares the instrument's text exactly and is not offered with a mean (BL553).
-3. **Questions:** BL549 (a log rate: missed "Log it as", or one reading every N s, or every Nth? and what the live value rate should mean); BL557 (a tolerance for "only when it changes": a meter's last digit moves with noise, so it saves little on meters); BL558 (compress in the folder too, and streaming large downloads, as a debug log of 200 MB is now unpacked in memory).
+3. **Questions:** BL549 (a log rate: missed "Log it as", or one reading every N s, or every Nth? and what the live value rate should mean); BL557 (a tolerance for "only when it changes": a meter's last digit moves with noise, so it saves little on meters); BL558 (compress in the folder too).
 4. **Still yours:** the card experiments (`?cards=trends|sizes`), left as they are.
 5. **Not done, waiting on you or a real instrument:** BL521, BL529, BL532–BL536, BL539–BL541, BL543.

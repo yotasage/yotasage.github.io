@@ -25,8 +25,16 @@ const TAGS = (scope) => `[...${scope}.querySelectorAll('[data-testid="bench-stop
 const STRIP = `document.querySelector('[data-testid="bench-log-strip"]')`;
 const DROPPED = `(() => { const d = document.querySelector('[data-testid="bench-stop-dropped"]'); return d ? d.textContent : null; })()`;
 
-/** Two sizes an hour read a moment apart: the worker's figure follows the length of the last reading, a character in about 30 (within 5 %). */
+/** Two sizes an hour of one snapshot (or a moment apart): within 5 %. */
 const near = (a, b) => Math.abs(a - b) <= 0.05 * Math.max(Math.abs(a), Math.abs(b), 1000);
+/** BL559: one instrument's size an hour read at two times with the same plan. The worker's figure follows the length
+ * of the last reading (`d.dddddddde±dd`, a HMC row of 30 or 31 characters with its `;;hh:mm:ss:mmm` and CR LF), so a
+ * reading that changes sign moves it by one character of the row; two are allowed. */
+const nearRow = (a, b) => Math.abs(a - b) <= (2 / 30) * Math.max(Math.abs(a), Math.abs(b), 1000);
+/** BL559: every size an hour at once (one evaluation, so from one render): beside each Start, Start all, and the plan's
+ * size on meter 1's back when it shows. */
+const SNAP = `({ sizes: ${SIZES}, all: ${SIZE_ALL}, back: (() => { const b = ${IN(0, '[data-testid="bench-plan-size"]')}; return b ? Number(b.dataset.bytes) : null; })() })`;
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 /** Sets a stop time in a stop field: mode `after` or `at`, then Set. */
 async function setStop(page, field, mode, text) {
@@ -78,21 +86,24 @@ export async function m2Checks(page, { check, boot, shots, download }) {
 
   // ---- t1: the defaults, the size an hour beside every Start and Start all, changing with the rate -------------------------
   const panels = await page.eval(READ_PANELS);
-  const before = { sizes: await page.eval(SIZES), all: await page.eval(SIZE_ALL), stop: await page.eval(STOP_STATE(RUN_STOP)) };
+  // BL559: each comparison of sizes read at one time uses one snapshot (SNAP); a size read at two times (meter 2, meter 1
+  // before and after its plan) is compared within what a reading's length allows (nearRow) or by far more than that.
+  const before = await page.eval(SNAP);
+  const stop0 = await page.eval(STOP_STATE(RUN_STOP));
   await page.click(IN(0, '[data-act="flip"]'));
   await until('the plan on the back', 3000, () => page.eval(`${IN(0, '[data-testid="bench-plan"]')} !== null`));
   const defaultPlan = await page.eval(`${IN(0, '[data-testid="bench-plan"]')}.dataset.plan`);
-  const backSize0 = await page.eval(`Number((${IN(0, '[data-testid="bench-plan-size"]')} || { dataset: {} }).dataset.bytes)`);
+  const back0 = await page.eval(SNAP);
   await page.eval(SET(`${IN(0, '[data-own="plan"] select')}`, 'mean-10'));
   await until('the mean chosen', 3000, () => page.eval(`${IN(0, '[data-testid="bench-plan"]')}.dataset.plan === 'mean-10'`));
   await sleep(300);
-  const after = { sizes: await page.eval(SIZES), all: await page.eval(SIZE_ALL), back: await page.eval(`Number(${IN(0, '[data-testid="bench-plan-size"]')}.dataset.bytes)`) };
+  const after = await page.eval(SNAP);
   check('t1 every reading in the HMC format by default; the size an hour beside every Start and Start all, smaller for a 10 s mean',
-    defaultPlan === 'every-hmc' && before.sizes.slice(0, 3).every((b) => b > 1000) && before.sizes[3] === 0 && before.all !== null && before.stop.stop === 'none'
-    && near(before.all.bytes, before.sizes.reduce((a, b) => a + b, 0)) && near(backSize0, before.sizes[0])
-    && after.sizes[0] > 0 && after.sizes[0] < before.sizes[0] / 10 && near(after.back, after.sizes[0]) && near(after.sizes[1], before.sizes[1])
-    && near(before.all.bytes - after.all.bytes, before.sizes[0] - after.sizes[0]),
-    `default "${defaultPlan}"; beside Start ${before.sizes.join(' / ')} B an hour (the supply without a live output none), its back ${backSize0}, Start all "${before.all && before.all.text}"; meter 1 at a 10 s mean ${after.sizes[0]} B an hour (back ${after.back}), meter 2 ${after.sizes[1]}, Start all ${after.all && after.all.bytes} B; the run's stop field ${JSON.stringify(before.stop)}`);
+    defaultPlan === 'every-hmc' && before.sizes.slice(0, 3).every((b) => b > 1000) && before.sizes[3] === 0 && before.all !== null && stop0 !== null && stop0.stop === 'none'
+    && near(before.all.bytes, sum(before.sizes)) && back0.back !== null && near(back0.back, back0.sizes[0]) && nearRow(back0.sizes[0], before.sizes[0])
+    && after.sizes[0] > 0 && after.sizes[0] < before.sizes[0] / 10 && after.back !== null && near(after.back, after.sizes[0]) && nearRow(after.sizes[1], before.sizes[1])
+    && after.all !== null && near(after.all.bytes, sum(after.sizes)) && before.all.bytes - after.all.bytes > 0.5 * before.sizes[0],
+    `default "${defaultPlan}"; beside Start ${before.sizes.join(' / ')} B an hour (the supply without a live output none), Start all "${before.all && before.all.text}" (${before.all && before.all.bytes} B); flipped: meter 1 ${back0.sizes[0]}, its back ${back0.back}; meter 1 at a 10 s mean ${after.sizes[0]} B an hour (back ${after.back}), meter 2 ${after.sizes[1]}, Start all ${after.all && after.all.bytes} B of ${sum(after.sizes)}; the run's stop field ${JSON.stringify(stop0)}`);
 
   // ---- t2: the chosen plan is listed among the instruments that differ, and taken back from there ---------------------------
   await page.click(`document.querySelector('[data-act="settings"]')`);
