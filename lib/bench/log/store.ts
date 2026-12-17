@@ -25,6 +25,7 @@ import { logFile, prune, readManifest, scanLogs, sessionDirs, settle, type Found
 import type { LogFile } from '../../serial/logger/sink';
 import type { LogTime } from './hmcFormat';
 import { isCombinedName, NameCounter, parseDataName } from './names';
+import { PendingEvents } from './pending';
 
 /** The bench's folder in the origin's private storage. */
 export const BENCH_ROOT = 'bench';
@@ -119,14 +120,19 @@ export class BenchStore {
   private closed = false;
   /** Errors of the journal and of saving `names.json`, newest last (the page shows them). */
   readonly errors: string[] = [];
+  /** BL524: the events kept between two runs, also in the session folder (lib/bench/log/pending.ts). */
+  readonly pending: PendingEvents;
 
   private constructor(
     readonly root: DirLike,
     readonly journal: Journal,
     time: LogTime,
     private readonly cancels: Set<() => void>,
+    clock: Clock,
+    flushMs: number,
   ) {
     this.time = time;
+    this.pending = new PendingEvents(journal.dir, clock, flushMs, this.errors);
     journal.listen((e) => {
       if (e.type === 'released' && e.entry) {
         this.free.add(e.entry.id);
@@ -152,8 +158,9 @@ export class BenchStore {
     } catch {
       // no names.json yet, or one that does not parse: the manifests count
     }
+    const flushMs = o.flushMs ?? 1000;
     const journal = await Journal.start(root, {
-      flushMs: o.flushMs ?? 1000,
+      flushMs,
       lock: o.lock,
       wall: () => clock.now() + o.time.offsetMs,
       mono: () => clock.now(),
@@ -165,7 +172,7 @@ export class BenchStore {
         cancels.add(cancel);
       },
     });
-    const store = new BenchStore(root, journal, o.time, cancels);
+    const store = new BenchStore(root, journal, o.time, cancels, clock, flushMs);
     for (const n of names) store.names.seen(n);
     store.names.load(saved);
     return store;
@@ -304,6 +311,7 @@ export class BenchStore {
     if (this.closed) return;
     this.closed = true;
     await this.saving;
+    await this.pending.close();
     this.journal.dispose();
     for (const c of this.cancels) c();
     this.cancels.clear();

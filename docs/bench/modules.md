@@ -214,6 +214,7 @@ One events file per run (G1): `line` while no file is open keeps the event (its 
 it the oldest go and the next file says how many); `start()` writes the head, the clock pair, the kept events under a
 `#` comment, the `start` line and then calls `head` (the worker writes a `present` line per instrument and its `state`
 line); a second file in the same second gets `-2` before `.txt`; `stop(true)` gives kept events a file of their own.
+BL524: kept events are also in the session folder's `pending-events.txt` (`pending.ts`), so a dead tab loses none.
 
 | File | What it does |
 | --- | --- |
@@ -221,6 +222,7 @@ line); a second file in the same second gets `-2` before `.txt`; `stop(true)` gi
 | `names.ts` | D50 file names and the counter of `<n>`. |
 | `store.ts` | The journal under the root `bench`: files, `released`, listing, recovery. |
 | `events.ts` | The events file of a session and its line format. |
+| `pending.ts` | BL524 (D72): `PendingEvents` (`store.pending`: `append(line)` one sync write per kept line, `clear()` cut to nothing when they reach an events file, `rewrite(lines, from, dropped)` once the file holds 2 × `PENDING_MAX`, flushed at most once per the store's `flushMs`, `close()` at shutdown removes an empty one), `PENDING_FILE`, `parsePending(text, max)`, `recoverPending(root, alive, adopt)` (the worker's boot, before `tidy`: each dead session's file through `EventLog.adopt`, then removed). Tests in `pending.test.ts`. |
 | `instrumentLog.ts` | `MeterLog` and `SupplyLog`: readings and events in, files out; when a new file starts. M1: the plan (rate and format), the mean per interval. |
 | `plan.ts` | M1 (D22, D25, D69–D71): `LogRate`, `DataFormat`, `LogPlan`, checks, file name tails, the size an hour, stop times. Pure; the page uses it too. |
 | `csvFormat.ts` | M1 (D71): the plain CSV files: headers, `CsvRowWriter` (rows without allocation). Pure. |
@@ -307,7 +309,7 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
   `list(): StoredFile[]`, `find(id): JournalEntry | undefined`, `released(entry): Promise<void>`,
   `isReleased(entry): boolean`, `onReleased(fn: (file: StoredFile) => void): () => void` (D49),
   `blob(entry): Promise<Blob>` (throws until released), `remove(entry): Promise<boolean>` (delete; false while held),
-  `namesSaved(): Promise<void>`, `shutdown(): Promise<void>`; K2: `toFolder` (get/set: files created from now on go
+  `namesSaved(): Promise<void>`, `shutdown(): Promise<void>` (BL524: closes `pending` first), `pending: PendingEvents`; K2: `toFolder` (get/set: files created from now on go
   to the folder, the journal's `dest`; set by `worker/folder.ts` while a folder is set).
 - `interface StoredFile { session; id; name; kind: 'data' | 'events' | 'combined' (M3); model; serial; n; size; rows; state: 'writing' | 'closing' | 'ready' | 'interrupted'; started; ended; error; toFolder; target; copied; saved }`
   (`session` + `id` is the key; Download only for `ready` and `interrupted`). K2 (D68): `toFolder` the file goes to
@@ -331,7 +333,7 @@ new Hmc8012(session, { clock, onReading: (r) => log.reading(r), onEvent: (e) => 
   `action=set|reconnected|cleared; name=…` (`; before=…`), `action=refused|failed|copying; name=…`, `action=save; file=…; target=…`), `type EventKind`, `SESSION` (`'session'`),
   `meterStateText(state)`, `supplyStateText(state)`, `PENDING_MAX` (20 000).
 - `class EventLog`: `new EventLog(store, { clock, pair: () => ClockPair, everyMs? (3 600 000), head?: (t) => void })`;
-  `file`, `lines`, `pending`; `start()`, `stop(flush?)`, `line(t, source, kind: EventKind, details)`, `note(text, t?)`,
+  `file`, `lines`, `pending`; `start()`, `stop(flush?)`, BL524: `adopt(text, session): boolean` (a dead session's `pending-events.txt` as an events file of its own: head lines, a `#` line naming the session, the lines with their own times; no clock pair, start or stop), `line(t, source, kind: EventKind, details)`, `note(text, t?)`,
   `clockPair()`, `connect(t, instrument: Instrument, label, name?)`, `present(t, instrument, label, status, logging, name?)`
   (K1: `; name=<nickname>` between `port=` and `idn=` when it has one),
   `disconnect(t, source, info: CloseInfo, frozen?, gone?)` (`port=gone` when its port went away, X2), a `fault` line

@@ -22,6 +22,7 @@ import { LinkRouter, type Bound } from '../links';
 import { EventLog, meterStateText, SESSION, supplyStateText } from '../log/events';
 import { logTime } from '../log/hmcFormat';
 import { MeterLog, SupplyLog } from '../log/instrumentLog';
+import { recoverPending } from '../log/pending';
 import { BenchStore, recoverFiles, tidy, type RecoveredFile } from '../log/store';
 import { REAL_ACTIONS_ALLOWED, type ActionName } from '../scpi/policy';
 import type { CloseInfo } from '../transport/transport';
@@ -288,18 +289,19 @@ export class BenchCore {
     this.end(b);
     const store = this.store;
     store.onReleased(() => this.touch());
+    const events = (this.events = new EventLog(store, { clock, pair: this.cfg.pair, head: (t) => this.head(t) }));
     b = this.begin('recovering', null, 0);
     try {
       const held = this.cfg.held ? await this.cfg.held() : new Set<string>();
       const alive = (s: string): boolean => s === store.session || held.has(s);
       this.recovered = await recoverFiles(this.root, alive);
+      await recoverPending(this.root, alive, (text, s) => events.adopt(text, s));
       await tidy(this.root, alive, this.wall(clock.now()));
       await this.loadRemembered();
     } catch (e) {
       this.problem(`Files of earlier sessions could not be read: ${errorText(e)}`);
     }
     this.end(b);
-    this.events = new EventLog(store, { clock, pair: this.cfg.pair, head: (t) => this.head(t) });
     this.router = new LinkRouter({ clock, onBound: (bound) => this.onBound(bound), onUnbound: (bound, info, frozen) => this.onUnbound(bound, info, frozen), refuse: (id) => hiddenRecord(this.remembered.get(id.key)) });
     this.boot = 'ready';
     this.touch();
