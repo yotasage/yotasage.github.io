@@ -1,4 +1,4 @@
-// Instrument control, the page in a browser: the checks of step M2 (t1–t8, t9 for BL531 and t10 for BL553), a log's rate and format, the size an
+// Instrument control, the page in a browser: the checks of step M2 (t1–t8, t9 for BL531, t10 for BL553 and t11 for L2's logging modes), a log's rate and format, the size an
 // hour beside Start, and "Stop after" / "Stop at" (D69–D71). Called by check.mjs after step K4's checks (and alone
 // with `--m2`). One run of a minute does most of it: meter 1 is set to the mean over 10 s as plain CSV on its card's
 // back, a run stop time of 0:01 is chosen before Start all, and the run stops by itself; its files are then read:
@@ -35,6 +35,23 @@ const nearRow = (a, b) => Math.abs(a - b) <= (2 / 30) * Math.max(Math.abs(a), Ma
  * size on meter 1's back when it shows. */
 const SNAP = `({ sizes: ${SIZES}, all: ${SIZE_ALL}, back: (() => { const b = ${IN(0, '[data-testid="bench-plan-size"]')}; return b ? Number(b.dataset.bytes) : null; })() })`;
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+
+/** L2: picks a plan in a plan control (`PlanControl`, the mode and its controls under it) as a visitor would: the mode,
+ * then its seconds, the format and "Only when it changes". `value` as the page's `planValue`: `every-hmc`, `every-csv-chg`,
+ * `interval-5-hmc`, `mean-10`. `scope` is an expression of an element holding the control. */
+async function pickPlan(page, scope, value) {
+  const chg = value.endsWith('-chg');
+  const [mode, a, b] = (chg ? value.slice(0, -4) : value).split('-');
+  const q = (f) => `${scope}.querySelector('[data-field="${f}"]')`;
+  await page.eval(SET(q('mode'), mode));
+  await sleep(150);
+  if (mode !== 'every') { await page.eval(SET(q('seconds'), a)); await sleep(150); }
+  const fmt = mode === 'every' ? a : mode === 'interval' ? b : null;
+  if (fmt !== null) { await page.eval(`(() => { const r = ${scope}.querySelector('[data-field="format"][value="${fmt}"]'); if (r && !r.checked) r.click(); return 1; })()`); await sleep(150); }
+  await page.eval(`(() => { const c = ${q('changes')}; if (c && c.checked !== ${chg}) c.click(); return 1; })()`);
+  await sleep(150);
+}
+const PLAN_OF = (n) => IN(n, '[data-testid="bench-plan"]');
 
 /** Sets a stop time in a stop field: mode `after` or `at`, then Set. */
 async function setStop(page, field, mode, text) {
@@ -94,7 +111,7 @@ export async function m2Checks(page, { check, boot, shots, download }) {
   await until('the plan on the back', 3000, () => page.eval(`${IN(0, '[data-testid="bench-plan"]')} !== null`));
   const defaultPlan = await page.eval(`${IN(0, '[data-testid="bench-plan"]')}.dataset.plan`);
   const back0 = await page.eval(SNAP);
-  await page.eval(SET(`${IN(0, '[data-own="plan"] select')}`, 'mean-10'));
+  await pickPlan(page, PLAN_OF(0), 'mean-10');
   await until('the mean chosen', 3000, () => page.eval(`${IN(0, '[data-testid="bench-plan"]')}.dataset.plan === 'mean-10'`));
   await sleep(300);
   const after = await page.eval(SNAP);
@@ -109,8 +126,8 @@ export async function m2Checks(page, { check, boot, shots, download }) {
   await page.click(`document.querySelector('[data-act="settings"]')`);
   await until('the settings', 3000, () => page.eval(`document.querySelector('[data-testid="bench-settings"]') !== null`));
   const differ = await page.eval(`[...document.querySelectorAll('[data-set="differ"] li[data-differ="plan"]')].map((li) => li.dataset.key + ': ' + li.innerText.replace(/\\s+/g, ' ').trim())`);
-  const toolPlan = await page.eval(`document.querySelector('[data-set="plan-tool"] select').value`);
-  const modelPlan = await page.eval(`document.querySelector('[data-set="plan-HMC8042"] select').value`);
+  const toolPlan = await page.eval(`document.querySelector('[data-set="plan-tool"] [data-plan]').dataset.plan`);
+  const modelPlan = await page.eval(`document.querySelector('[data-set="plan-HMC8042"] [data-plan]').dataset.plan`);
   await page.click(`document.querySelector('[role="tab"][data-tab="instruments"]')`); // Settings is a view: left by its neighbour's tab
   check('t2 the plan is a setting at the tool, model and instrument levels; the one of its own is listed among those that differ',
     differ.length === 1 && differ[0].startsWith(`HMC8012:${panels[0].serial}`) && /Mean over 10 s, plain CSV/.test(differ[0]) && toolPlan === 'every-hmc' && modelPlan === '',
@@ -145,10 +162,10 @@ export async function m2Checks(page, { check, boot, shots, download }) {
   // page sends every change at once), so the "next start" note would show and go: let it take readings first.
   await sleep(1500);
   // While it runs: a plan changed on meter 1's back applies at the next start, and says so; changed back, it does not.
-  await page.eval(SET(`${IN(0, '[data-own="plan"] select')}`, 'every-csv'));
+  await pickPlan(page, PLAN_OF(0), 'every-csv');
   await until('applies at the next start', 3000, () => page.eval(`${IN(0, '[data-said="next"]')} !== null`));
   const next = await page.eval(`${IN(0, '[data-said="next"]')}.textContent`);
-  await page.eval(SET(`${IN(0, '[data-own="plan"] select')}`, 'mean-10'));
+  await pickPlan(page, PLAN_OF(0), 'mean-10');
   await until('the note gone', 3000, () => page.eval(`${IN(0, '[data-said="next"]')} === null`));
   // 390 px while it runs, the card's back with its plan and stop fields in sight.
   await page.size(390, 844, true);
@@ -274,10 +291,11 @@ export async function m2Checks(page, { check, boot, shots, download }) {
   await until('supply 1 live', 8000, () => page.eval(`(${SIZES})[2] > 0`)).catch(() => {});
   if (await page.eval(`${IN(2, '[data-testid="bench-plan"]')} === null`)) await page.click(IN(2, '[data-act="flip"]'));
   await until('supply 1 back', 3000, () => page.eval(`${IN(2, '[data-testid="bench-plan"]')} !== null`));
-  const optionText = await page.eval(`[...${IN(2, '[data-own="plan"] select')}.options].map((o) => o.value + '=' + o.textContent).filter((x) => /chg/.test(x)).join('; ')`);
-  await page.eval(SET(`${IN(2, '[data-own="plan"] select')}`, 'every-hmc-chg'));
+  const optionText = await page.eval(`[...${IN(2, '[data-field="mode"]')}.options].filter((o) => o.value !== '').map((o) => o.value + '=' + o.textContent).join('; ')`);
+  await pickPlan(page, PLAN_OF(2), 'every-hmc-chg');
   await until('on change chosen', 3000, () => page.eval(`${IN(2, '[data-testid="bench-plan"]')}.dataset.plan === 'every-hmc-chg'`));
   await sleep(300);
+  const chgControl = await page.eval(`(() => { const c = ${IN(2, '[data-field="changes"]')}; const l = c ? c.closest('label') : null; return { checked: c ? c.checked : null, label: l ? l.textContent : '', h: l ? Math.round(l.getBoundingClientRect().height) : 0 }; })()`);
   const chgBack = await page.eval(`(() => { const s = ${IN(2, '[data-testid="bench-plan-size"]')}; const n = ${IN(2, '[data-said="changes"]')}; return { upper: s !== null && s.dataset.upper !== undefined, size: s ? s.textContent : '', note: n ? n.textContent : '' }; })()`);
   const chgAll = await page.eval(`(() => { const s = ${SESSION}.querySelector('[data-testid="bench-size-all"]'); return s ? { upper: s.dataset.upper !== undefined, text: s.textContent } : null; })()`);
   await page.click(IN(2, '[data-act="flip"]'));
@@ -300,12 +318,68 @@ export async function m2Checks(page, { check, boot, shots, download }) {
   const chgRows = chgText.split('\r\n').filter((l) => /;\d{2}:\d{2}:\d{2}:\d{3}$/.test(l));
   const gaps = chgRows.slice(1).map((l, i) => tod(l) - tod(chgRows[i]));
   const keepGap = gaps.some((g) => g >= 58_000 && g <= 61_500);
-  check('t10 BL553: "Only when it changes" in Log it as; its size an hour says "at most" (the card, its back and Start all) with a note on gaps; supply 1\'s steady readings over 75 s give a first row, a keep-alive row about 60 s later and the closing row, far fewer rows than its polls',
-    /every-hmc-chg=Only when it changes, HMC format/.test(optionText) && /every-csv-chg=Only when it changes, plain CSV/.test(optionText) && chgBack.upper && /^at most/.test(chgBack.size) && /at least every minute/.test(chgBack.note)
+  check('t10 BL553, L2: "Only when it changes" is a tick box under the logging mode; its size an hour says "at most" (the card, its back and Start all) with a note on gaps; supply 1\'s steady readings over 75 s give a first row, a keep-alive row about 60 s later and the closing row, far fewer rows than its polls',
+    optionText === 'every=Every reading; interval=One reading every 10 s; mean=Mean over 10 s' && chgControl.checked === true && chgControl.label === 'Only when it changes' && chgBack.upper && /^at most/.test(chgBack.size) && /at least every minute/.test(chgBack.note)
     && chgAll !== null && chgAll.upper && /at most/.test(chgAll.text) && chgFront !== null && chgFront.upper
     && /#Logged By;Instrument control, MEAS polled, PC clock, a row only when the reading changes and at least every 60 s/.test(chgText)
     && chgRows.length >= 3 && chgRows.length <= 8 && chgRows.length < chgMs / 1000 / 5 && keepGap && gaps.every((g) => g <= 61_500),
-    `options "${optionText}"; back "${chgBack.size}" (upper ${chgBack.upper}), note "${chgBack.note.slice(0, 60)}…"; Start all ${JSON.stringify(chgAll)}; front ${JSON.stringify(chgFront)}; ${chgFile ? chgFile.name : 'no file'}: ${chgRows.length} rows in ${(chgMs / 1000).toFixed(1)} s, gaps ${gaps.map((g) => (g / 1000).toFixed(1)).join(' / ')} s`);
+    `modes "${optionText}"; tick box ${JSON.stringify(chgControl)}; back "${chgBack.size}" (upper ${chgBack.upper}), note "${chgBack.note.slice(0, 60)}…"; Start all ${JSON.stringify(chgAll)}; front ${JSON.stringify(chgFront)}; ${chgFile ? chgFile.name : 'no file'}: ${chgRows.length} rows in ${(chgMs / 1000).toFixed(1)} s, gaps ${gaps.map((g) => (g / 1000).toFixed(1)).join(' / ')} s`);
+
+  // ---- t11: L2 "One reading every 5 s" on meter 1: the mode's controls, the card's note, rows 5 s apart ------------------------
+  if (await page.eval(`${PLAN_OF(0)} === null`)) await page.click(IN(0, '[data-act="flip"]'));
+  await until('meter 1 back', 3000, () => page.eval(`${PLAN_OF(0)} !== null`));
+  await pickPlan(page, PLAN_OF(0), 'interval-5-hmc');
+  await until('every 5 s chosen', 3000, () => page.eval(`${PLAN_OF(0)}.dataset.plan === 'interval-5-hmc'`));
+  const CONTROL = `(() => { const p = ${PLAN_OF(0)}; const g = p.querySelector('[data-plan]'); const q = (f) => p.querySelector('[data-field="' + f + '"]');
+    const hs = [q('mode'), q('seconds'), ...p.querySelectorAll('[data-field="format"]'), q('changes')].map((e) => e ? Math.round((e.closest('label') || e).getBoundingClientRect().height) : 0);
+    const said = (k) => { const e = p.querySelector('[data-said="' + k + '"]'); return e ? e.textContent : ''; };
+    return { plan: g ? g.dataset.plan : null, mode: q('mode').selectedOptions[0].textContent, secs: q('seconds') ? q('seconds').value : null, fmt: [...p.querySelectorAll('[data-field="format"]')].filter((r) => r.checked).map((r) => r.value).join(), hint: said('mode'), fixed: said('format-fixed'), heights: hs, scroll: document.documentElement.scrollWidth, inner: innerWidth }; })()`;
+  const ctl = await page.eval(CONTROL);
+  // A text that is not 0.5–3600 s in steps of 0.5 is refused in place and not applied.
+  await page.eval(SET(`${PLAN_OF(0)}.querySelector('[data-field="seconds"]')`, '0.3'));
+  await sleep(200);
+  const refused = await page.eval(`(() => { const e = ${PLAN_OF(0)}.querySelector('[data-said="seconds-bad"]'); return { said: e ? e.textContent : '', plan: ${PLAN_OF(0)}.dataset.plan, invalid: ${PLAN_OF(0)}.querySelector('[data-field="seconds"]').getAttribute('aria-invalid') }; })()`);
+  await page.eval(SET(`${PLAN_OF(0)}.querySelector('[data-field="seconds"]')`, '5'));
+  await sleep(200);
+  // The mean's format is shown fixed, with why; then back to every 5 s.
+  await page.eval(SET(`${PLAN_OF(0)}.querySelector('[data-field="mode"]')`, 'mean'));
+  await sleep(200);
+  const meanCtl = await page.eval(CONTROL);
+  await pickPlan(page, PLAN_OF(0), 'interval-5-hmc');
+  await page.eval(`${PLAN_OF(0)}.scrollIntoView(); 1`);
+  await shot('l2-plan-desktop');
+  await page.size(390, 844, true);
+  await sleep(500);
+  await page.eval(`${PLAN_OF(0)}.scrollIntoView(); 1`);
+  await sleep(300);
+  const phoneCtl = await page.eval(CONTROL);
+  await shot('l2-plan-phone');
+  await page.size(1280, 900);
+  await sleep(300);
+  await page.click(IN(0, '[data-act="flip"]'));
+  await until('meter 1 front', 3000, () => page.eval(`(${button(CARD(0), 'Start logging')}) !== undefined`));
+  await page.click(button(CARD(0), 'Start logging'));
+  await until('meter 1 logging', 5000, () => page.eval(`${CARD(0)}.dataset.logging !== undefined`));
+  await until('the card\'s note', 3000, () => page.eval(`${IN(0, '[data-said="paced"]')} !== null`)).catch(() => {});
+  const paced = await page.eval(`(() => { const e = ${IN(0, '[data-said="paced"]')}; return e ? e.textContent : null; })()`);
+  await sleep(23_000);
+  await page.click(IN(0, '[data-act="stop"]'));
+  if (await page.eval(`${IN(0, '[data-act="stop-yes"]')} !== null`)) await page.click(IN(0, '[data-act="stop-yes"]'));
+  await until('meter 1 stopped', 5000, () => page.eval(`${CARD(0)}.dataset.logging === undefined`));
+  const pacedAfter = await page.eval(`${IN(0, '[data-said="paced"]')} !== null`);
+  await until('its file finished', 8000, async () => (await page.eval(READ_FILES)).filter((f) => !f.recovered).every((f) => f.state === 'ready'), 100).catch(() => {});
+  const ivFile = (await page.eval(READ_FILES)).filter((f) => !f.recovered && f.name.includes(panels[0].serial) && /_\d+\.CSV$/.test(f.name)).sort((x, y) => nOf(y) - nOf(x))[0];
+  const ivText = ivFile === undefined ? '' : await download(page, ivFile.name);
+  const ivRows = ivText.split('\r\n').filter((l) => /;\d{2}:\d{2}:\d{2}:\d{3}$/.test(l));
+  const ivGaps = ivRows.slice(1).map((l, i) => tod(l) - tod(ivRows[i]));
+  check('t11 L2: "One reading every 5 s" as a logging mode with its seconds, the format and the tick box under it (a wrong seconds text refused in place; a mean\'s format shown fixed with why; 44 px at 390 px); while it logs the card says its value updates every 5 s; the file has a row about every 5 s',
+    ctl.plan === 'interval-5-hmc' && ctl.mode === 'One reading every 5 s' && ctl.secs === '5' && ctl.fmt === 'hmc' && /once every 5 s/.test(ctl.hint)
+    && /0\.5 to 3600/.test(refused.said) && refused.plan === 'interval-5-hmc' && refused.invalid === 'true'
+    && meanCtl.mode === 'Mean over 5 s' && meanCtl.fmt === '' && /no room for/.test(meanCtl.fixed)
+    && phoneCtl.heights.every((h) => h >= 44) && phoneCtl.scroll <= phoneCtl.inner
+    && paced === 'Updates every 5 s while it logs' && !pacedAfter
+    && /#Logging Interval\[s\];5\.000/.test(ivText) && /FETC\? every 5 s/.test(ivText) && ivRows.length >= 4 && ivRows.length <= 6 && ivGaps.every((g) => g >= 4_500 && g <= 5_500),
+    `control ${JSON.stringify(ctl)}; "0.3" → ${JSON.stringify(refused)}; mean ${JSON.stringify({ mode: meanCtl.mode, fixed: meanCtl.fixed.slice(0, 50) })}; 390 px heights ${phoneCtl.heights.join('/')} scroll ${phoneCtl.scroll} of ${phoneCtl.inner}; card "${paced}", after the stop ${pacedAfter ? 'still' : 'gone'}; ${ivFile ? ivFile.name : 'no file'}: ${ivRows.length} rows, gaps ${ivGaps.map((g) => (g / 1000).toFixed(2)).join(' / ')} s`);
 
   await page.eval(`localStorage.removeItem('bench.settings'); 1`);
 }

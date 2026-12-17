@@ -22,6 +22,7 @@ import { CardMore, type CardPlace, RemoveButton } from './Remove';
 import { ageOf, type Item, type ItemCtx, itemText, pinnedItems, troubleCount } from './items';
 import { fmtCount, type LiveBus, LiveWriter } from './live';
 import { StartButton } from './LogPlan';
+import { secondsText } from '../../lib/bench/view/planMode';
 import { instName } from './Nickname';
 import ScreenFront, { readingEm } from './ScreenFront';
 import { TrendView, trendCore } from './trend';
@@ -318,6 +319,9 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
   const held = meter !== null && meter.held && read;
   const pill = !inst.logging ? 'off' : !read || held || (supply !== null && !supply.anyLive) ? 'hold' : 'on';
   const pillText = !inst.logging ? 'bench.log.off' : !read || held ? 'bench.log.onPaused' : supply !== null && !supply.anyLive ? 'bench.log.onIdle' : 'bench.log.on';
+  // L2: while it logs one reading every x s, its value comes as often (the driver is paced): said on the card.
+  const lp = inst.logging ? inst.logPlan : null;
+  const paced = lp !== null && lp.rate.kind === 'interval' ? t('bench.plan.paced', { s: secondsText(lp.rate.intervalS, t('bench.plan.decimal')) }) : null;
   const unseen = troubleCount(inst);
   const guardMine = (): string | null => (inst.logging ? guard() : null);
   const turn = (toBack: boolean): void => onInspect(key, toBack);
@@ -525,7 +529,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
         )}
 
         <div className={card.statusRow}>
-          <span className={card.logWord} data-state={pill} aria-hidden="true">{t(pillText)}</span>
+          <span className={card.logWord} data-state={pill} aria-hidden="true" title={paced ?? undefined}>{t(pillText)}</span>
           {!compact && <p className={card.fileLine} data-testid="bench-file-line" title={inst.file !== null ? inst.file : idle ? t('bench.supply.noLive') : undefined}>
             {inst.file !== null ? (
               <>
@@ -536,6 +540,7 @@ function InstrumentPanel({ inst, busy, guard, bus, client, run, settings, update
         </div>
         {mine.map((b) => <Busy key={b.id} busy={b} />)}
         {!compact && meter !== null && meter.logging === true && <p className={card.note} title={t('bench.panel.ownLog')}>{t('bench.panel.ownLog')}</p>}
+        {!compact && paced !== null && <p className={card.note} data-said="paced">{paced}</p>}
         {!compact && <Pins pins={pins} ctx={c} onUnpin={pinToggle} />}
         {errors.length > 0 && (
           <div className={styles.errors}>

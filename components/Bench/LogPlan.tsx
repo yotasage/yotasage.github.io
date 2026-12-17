@@ -1,29 +1,26 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { type LogPlan, samePlan } from '../../lib/bench/log/plan';
-import { PLAN_VALUES, type PlanValue, planFromValue, planValue, sizeOf, upperBound } from '../../lib/bench/view/logPlan';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { type DataFormat, type LogPlan, MEAN_INTERVALS, samePlan } from '../../lib/bench/log/plan';
+import { planValue, sizeOf, upperBound } from '../../lib/bench/view/logPlan';
+import { formatChoice, modeSeconds, modeWord, parseSeconds, PLAN_MODES, type PlanMode, planSummary, SECONDS_BOUNDS, secondsOf, secondsText, withChanges, withFormat, withMode, withSeconds } from '../../lib/bench/view/planMode';
 import { type BenchSettings, chainOf, inherited, instrumentScope, isSet, planLevels, resolve, setView, TOOL } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { InstrumentView } from '../../lib/bench/worker/protocol';
 import { type TFunc, useI18n } from '../../lib/ui/i18n';
 import styles from '../../styles/Bench.module.css';
 import tools from '../../styles/BenchTools.module.css';
+import pl from '../../styles/BenchPlan.module.css';
 import HelpNote from './frame/HelpNote';
 import { fmtBytes } from './live';
 import { applyPending, StopField, stopWhy } from './StopAfter';
 
-// Step M2 (D70, D71): a log's rate and format as one choice (`plan` of the view settings, through the tool, model
-// and instrument levels), the size an hour beside every Start, and the Start that sends the plan.
+// Step M2 (D70, D71): a log's rate and format (`plan` of the view settings, through the tool, model and instrument
+// levels), the size an hour beside every Start, and the Start that sends the plan. Step L2 (the owner's answer of
+// 2026-12-17 to BL549): the plan is chosen as a logging mode with the mode's own controls under it (`PlanControl`).
 
 type Update = (change: (s: BenchSettings) => BenchSettings) => void;
 
-/** A plan in words: "Mean over 10 s, plain CSV"; L1: "A reading every 10 s, HMC format", and ", only when it
- * changes" after a mean or an interval that writes only changes. */
-export function planWord(p: LogPlan, t: TFunc): string {
-  const r = p.rate;
-  if (r.kind === 'every') return t(`bench.plan.v.${planValue(p)}`);
-  const base = r.kind === 'mean' ? t('bench.plan.v.mean', { s: String(r.intervalS) }) : t(`bench.plan.v.interval-${p.format}`, { s: String(r.intervalS) });
-  return p.changes === true ? t('bench.plan.v.chg', { plan: base }) : base;
-}
+/** A plan in words: "Every reading, HMC format", "One reading every 10 s, plain CSV, only when it changes" (L2). */
+export const planWord = (p: LogPlan, t: TFunc): string => planSummary(p, t);
 
 export const planOfInst = (s: BenchSettings, inst: Pick<InstrumentView, 'model' | 'key'>): LogPlan => resolve(s, 'plan', chainOf(inst.model, inst.key)).value;
 
@@ -131,33 +128,121 @@ export function StartButton({ inst, settings, client, run, className, disabled, 
   );
 }
 
-/** The choice of a plan at one level: "As <level>: <plan>" (not at the tool's) and the ten plans (BL553: two of
- * every reading only when it changes). */
-export function PlanSelect({ settings, update, scope, chain, levelName, className }: {
+/** L2: an interval's seconds as typed; a text that is not 0.5–3600 s in steps of 0.5 is shown as refused and not
+ * applied (the plan keeps its seconds, and says so). */
+function SecondsField({ value, onSeconds, label, id }: { value: number; onSeconds: (s: number) => void; label: string; id: string }) {
+  const { t } = useI18n();
+  const [text, setText] = useState<string | null>(null);
+  const shown = text ?? secondsText(value, t('bench.plan.decimal'));
+  const bad = text !== null && parseSeconds(text) === null;
+  return (
+    <>
+      <label className={pl.field}>
+        <span>{label}</span>
+        <input
+          type="text"
+          inputMode="decimal"
+          className={`${styles.minutes} ${pl.secs}`}
+          data-field="seconds"
+          value={shown}
+          aria-invalid={bad ? true : undefined}
+          aria-describedby={bad ? `${id}-bad` : undefined}
+          onChange={(e) => {
+            const v = e.target.value;
+            setText(v);
+            const s = parseSeconds(v);
+            if (s !== null) onSeconds(s);
+          }}
+          onBlur={() => { if (!bad) setText(null); }}
+        />
+        <span aria-hidden="true">s</span>
+      </label>
+      {bad && <p className={tools.refused} id={`${id}-bad`} role="alert" data-said="seconds-bad">{t('bench.plan.secsBad', { s: secondsText(value, t('bench.plan.decimal')) })}</p>}
+    </>
+  );
+}
+
+/**
+ * L2: the plan at one level (the tool's, a model's or an instrument's) as a logging mode: the mode (every reading,
+ * one reading every x s, the mean over x s; "As <level>: <plan>" first below the tool's), and under it, while the
+ * level has its own plan, what the mode does in a line, its seconds, the format (a mean's shown fixed with why) and
+ * "Only when it changes" with what it means. Each change is made on the plan as the settings hold it at that moment,
+ * so changes in quick succession build on one another. `data-plan` says the level's own plan (`planValue`; empty
+ * while it is the one above).
+ */
+export function PlanControl({ settings, update, scope, chain, levelName, labelId }: {
   settings: BenchSettings;
   update: Update;
   scope: string;
   chain: readonly string[];
   levelName: (from: string) => string;
-  className: string;
+  /** The id of the visible words that name the control. */
+  labelId: string;
 }) {
   const { t } = useI18n();
+  const id = useId();
   const top = scope === TOOL;
   const own = top || isSet(settings, 'plan', scope);
   const above = top ? null : inherited(settings, 'plan', chain, scope);
-  const value = top ? planValue(settings.tool.plan) : own ? planValue(resolve(settings, 'plan', [scope]).value) : '';
+  const at = (s: BenchSettings): LogPlan => resolve(s, 'plan', top ? [] : chain.slice(Math.max(0, chain.indexOf(scope)))).value;
+  const plan = at(settings);
+  const change = (f: (p: LogPlan) => LogPlan): void => update((s) => setView(s, scope, 'plan', f(at(s))));
+  const mode = plan.rate.kind;
+  const secs = secondsOf(plan);
+  const sText = secs === null ? '' : secondsText(secs, t('bench.plan.decimal'));
   return (
-    <select
-      className={className}
-      value={value}
-      onChange={(e) => {
-        const p = planFromValue(e.target.value);
-        update((s) => setView(s, scope, 'plan', p));
-      }}
-    >
-      {above !== null && <option value="">{t('bench.view.as', { level: levelName(above.from), value: planWord(above.value, t) })}</option>}
-      {PLAN_VALUES.map((v: PlanValue) => <option key={v} value={v}>{planWord(planFromValue(v) as LogPlan, t)}</option>)}
-    </select>
+    <div className={pl.plan} role="group" aria-labelledby={labelId} data-plan={own ? planValue(plan) : ''}>
+      <select
+        className={`${styles.select} ${pl.mode}`}
+        data-field="mode"
+        aria-labelledby={labelId}
+        aria-describedby={own ? `${id}-hint` : undefined}
+        value={own ? mode : ''}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === '') update((s) => setView(s, scope, 'plan', undefined));
+          else change((p) => withMode(p, v as PlanMode));
+        }}
+      >
+        {above !== null && <option value="">{t('bench.view.as', { level: levelName(above.from), value: planSummary(above.value, t) })}</option>}
+        {PLAN_MODES.map((m) => <option key={m} value={m}>{modeWord(m, modeSeconds(plan, m), t)}</option>)}
+      </select>
+      {own && (
+        <div className={pl.under}>
+          <p className={tools.note} id={`${id}-hint`} data-said="mode">{t(`bench.plan.hint.${mode}`, { s: sText })}</p>
+          {mode === 'interval' && secs !== null && (
+            <SecondsField key={scope} value={secs} id={id} label={t('bench.plan.secs.interval')} onSeconds={(s) => change((p) => withSeconds(p, s))} />
+          )}
+          {mode === 'mean' && secs !== null && (
+            <label className={pl.field}>
+              <span>{t('bench.plan.secs.mean')}</span>
+              <select className={styles.select} data-field="seconds" value={String(secs)} onChange={(e) => { const s = Number(e.target.value); change((p) => withSeconds(p, s)); }}>
+                {MEAN_INTERVALS.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+              <span aria-hidden="true">s</span>
+            </label>
+          )}
+          {formatChoice(plan) ? (
+            <fieldset className={pl.fmt}>
+              <legend>{t('bench.plan.format')}</legend>
+              {(['hmc', 'csv'] as const).map((f: DataFormat) => (
+                <label key={f} className={pl.radio}>
+                  <input type="radio" name={`${id}-fmt`} data-field="format" value={f} checked={plan.format === f} onChange={() => change((p) => withFormat(p, f))} />
+                  <span>{t(`bench.plan.fmt.${f}`)}</span>
+                </label>
+              ))}
+            </fieldset>
+          ) : (
+            <p className={tools.note} data-said="format-fixed"><b className={pl.fixed}>{t('bench.plan.format')}:</b> {t('bench.plan.fmtMean')}</p>
+          )}
+          <label className={pl.radio}>
+            <input type="checkbox" data-field="changes" checked={plan.changes === true} aria-describedby={`${id}-chg`} onChange={(e) => { const on = e.target.checked; change((p) => withChanges(p, on)); }} />
+            <span>{t('bench.plan.chg')}</span>
+          </label>
+          <p className={tools.note} id={`${id}-chg`} data-said="changes">{t('bench.plan.changes')}</p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -173,22 +258,20 @@ export function PlanField({ inst, settings, update, client }: { inst: Instrument
   const plan = resolve(settings, 'plan', chain).value;
   const next = inst.logging && inst.logPlan !== null && !samePlan(plan, inst.logPlan);
   const size = sizeOf(inst, plan);
+  const labelId = `${useId()}-plan`;
   return (
     <>
       <div className={tools.block} data-testid="bench-plan" data-plan={planValue(plan)}>
         <div className={styles.own} data-own="plan">
-          <label>
-            <span>{t('bench.plan.here')}</span>{' '}
-            <PlanSelect settings={settings} update={update} scope={scope} chain={chain} levelName={levelName} className={styles.select} />
-          </label>
+          <span className={tools.label} id={`${labelId}`}>{t('bench.plan.here')}</span>
           {isSet(settings, 'plan', scope) && (
             <button type="button" className={styles.btnSmall} data-act="plan-inherit" onClick={() => update((s) => setView(s, scope, 'plan', undefined))}>
               {t('bench.view.inherit', { level: levelName(inherited(settings, 'plan', chain, scope).from) })}
             </button>
           )}
         </div>
+        <PlanControl settings={settings} update={update} scope={scope} chain={chain} levelName={levelName} labelId={labelId} />
         {size > 0 && <p className={tools.note} data-testid="bench-plan-size" data-bytes={Math.round(size)} data-upper={upperBound(plan) ? '' : undefined}>{t(upperBound(plan) ? 'bench.plan.sizeMax' : 'bench.plan.size', { size: fmtBytes(size) })}</p>}
-        {upperBound(plan) && <p className={tools.note} data-said="changes">{t('bench.plan.changes')}</p>}
         {next && <p className={tools.next} role="status" data-said="next">{t('bench.plan.next', { plan: planWord(inst.logPlan as LogPlan, t) })}</p>}
         <HelpNote about={t('bench.plan.here')}>{t('bench.plan.note')}</HelpNote>
       </div>

@@ -22,6 +22,8 @@ ready to go to main when the owner says so.
 | BL552 | finished files are compressed with gzip (Settings → Logging, on by default); downloads stay plain, ".gz" on request | notes-BL552.md |
 | BL556 | receive errors on a Web Serial port count in the diagnostics and write `rx-error` events lines | notes-BL556.md |
 | BL559, BL558 (half) | `--m2` t1 reads its sizes from one snapshot (no more flaky fails); Download of a compressed file is streamed (`Response(stream).blob()`: 200 MB unpacked with 24–56 MB of JS heap, against 190 MB before) | notes-BL552.md |
+| L1 | The engine of "One reading every x s" (0.5–3600 s): the driver is paced while it logs, so less flows over the link; on change with every mode | notes-L1.md |
+| L2 | Logging mode (the owner's answer to BL549): a drop-down of modes with their controls under it, "Only when it changes" a tick box of every mode, the card's "Updates every x s"; a combined file downloads as .gz too | notes-L2.md |
 
 PROTOCOL went from 9 to 14 (additive fields and commands only).
 
@@ -35,7 +37,7 @@ PROTOCOL went from 9 to 14 (additive fields and commands only).
 ## For the owner's morning
 
 1. **Push or not:** the branch is ready for main; nothing was pushed (no approval for tonight).
-2. **Choices made for you** (each with its reason in the step's notes): Disconnect stays on a lost card (the only way to stop the endless tries) and moves to Pause's place there (C7f); the Files view uses a sort select and a direction button, filters reset on reload while the sort is kept (C9); compression is on by default, the folder copy stays plain, tiny files are compressed too (BL552); "only when it changes" compares the instrument's text exactly and is not offered with a mean (BL553).
-3. **Questions:** BL549 (a log rate: missed "Log it as", or one reading every N s, or every Nth? and what the live value rate should mean); BL557 (a tolerance for "only when it changes": a meter's last digit moves with noise, so it saves little on meters); BL558 (compress in the folder too).
+2. **Choices made for you** (each with its reason in the step's notes): Disconnect stays on a lost card (the only way to stop the endless tries) and moves to Pause's place there (C7f); the Files view uses a sort select and a direction button, filters reset on reload while the sort is kept (C9); compression is on by default, the folder copy stays plain, tiny files are compressed too (BL552); "only when it changes" compares the instrument's text exactly (BL553; since L1 it goes with every mode, a mean too); the logging modes' words and controls (L2: "One reading every x s", a mean's seconds as a list, leaving a mean goes back to HMC).
+3. **Questions:** BL557 (a tolerance for "only when it changes": a meter's last digit moves with noise, so it saves little on meters); BL558 (compress in the folder too).
 4. **Still yours:** the card experiments (`?cards=trends|sizes`), left as they are.
 5. **Not done, waiting on you or a real instrument:** BL521, BL529, BL532–BL536, BL539–BL541, BL543.

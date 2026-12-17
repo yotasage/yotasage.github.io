@@ -1,0 +1,92 @@
+/* Instrument control, step L2: a log plan as a logging mode (PlanControl in components/Bench/LogPlan.tsx), on the
+   page's tokens (styles/BenchFrame.module.css). The mode's own controls stand under the mode, set off by a line at the
+   left. Under 760 px every target is 44 px high. */
+
+.plan {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 18em;
+  max-width: 32em;
+  font-size: 0.8125rem;
+}
+
+.mode {
+  justify-self: start;
+  max-width: 100%;
+}
+
+.under {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--bn-line);
+}
+
+.field,
+.radio {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  min-height: 28px;
+}
+
+.secs {
+  width: 6em;
+  font-variant-numeric: tabular-nums;
+}
+
+.secs[aria-invalid='true'] {
+  border-color: var(--bn-bad);
+}
+
+.radio input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--bn-ink);
+}
+
+.fmt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fmt legend {
+  float: left;
+  margin-right: 4px;
+  padding: 0;
+}
+
+.fixed {
+  color: var(--bn-ink);
+  font-weight: 600;
+}
+
+@media (max-width: 759px) {
+  .plan select,
+  .plan input[type='text'],
+  .field,
+  .radio {
+    min-height: 44px;
+  }
+
+  .plan select,
+  .plan input[type='text'] {
+    font-size: 1rem;
+  }
+
+  .radio input {
+    width: 20px;
+    height: 20px;
+  }
+}

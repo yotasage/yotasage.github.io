@@ -179,26 +179,31 @@ this computer, to download from Files and attach to an issue. While it is on, th
 
 ### Rate, format and size
 
-- **Log it as** (in an instrument's inspector) and **Logs of every instrument** / **Logs of every
+- **Logging mode** (in an instrument's inspector) and **Logs of every instrument** / **Logs of every
   HMC8012** (Settings) choose how a log is written; an instrument takes its model's choice, the model the tool's,
   and **As …** goes back to the level above. **Instruments that differ** in Settings lists the ones with their own.
-  - **Every reading, HMC format** (the default): one row per reading in the instrument's own log format. The INL &
-    DNL analyser needs these files.
-  - **Every reading, plain CSV**: the same rows as comma-separated text with a line of names and units and the local
-    time of each row (`HMC8012_<serial>_<n>.csv`).
-  - **Mean over 1, 2, 5, 10, 30 or 60 s, plain CSV**: one row for each interval of this computer's clock that had a
+  Pick a mode, then set what it needs under it:
+  - **Every reading** (the default): one row per reading the instrument makes. The INL & DNL analyser needs these
+    files, in the HMC format.
+  - **One reading every x s** (0.5 to 3600 s in steps of 0.5; 10 s at first): the instrument is asked for one
+    reading every x seconds, an instantaneous value and not a mean, so far less flows over the link and the files are
+    smaller. While it logs, its card's value updates as often, and the card says so. A plain CSV file is named
+    `…_every10s.csv`; an HMC file keeps `.CSV` and says the interval in its header.
+  - **Mean over x s** (1, 2, 5, 10, 30 or 60 s): one row for each interval of this computer's clock that had a
     reading, stamped at its start, with the mean, min, max and the count of readings in it (a supply: the mean,
     min and max of each channel's voltage and current, a channel that is off left blank). An interval without a
-    reading writes no row. Named `HMC8012_<serial>_<n>_avg10s.csv`; the plotter opens it, the INL & DNL analyser
-    does not.
-  - **Only when it changes, HMC format** or **plain CSV**: a row only when the reading differs from the row
-    before (a meter's value or its flag such as Overrange; a supply's voltage or current of either channel, or an
-    output switched on or off), and one at least every minute while it stays the same. Between two rows the reading
-    stood as the row before; no row for more than a minute means the link was lost (the events file says when). The
-    first reading after a start, a new file or a lost link is always written, and so is the last one before a stop.
-    The file's header says it was written this way, and **Combine files** lets each row stand until the next. The
-    size beside Start then says "at most", since a reading that changes every time writes every row. The INL & DNL
-    analyser needs every reading.
+    reading writes no row. Always plain CSV (the HMC format has no room for min, max and count), named
+    `HMC8012_<serial>_<n>_avg10s.csv`; the plotter opens it, the INL & DNL analyser does not.
+  - **Format**, for every reading and one reading every x s: **HMC format** (the instrument's own log format) or
+    **Plain CSV** (comma-separated text with a line of names and units and the local time of each row,
+    `HMC8012_<serial>_<n>.csv`).
+  - **Only when it changes**, with any mode: a row only when the reading (or a mean's mean, min and max) differs from
+    the row before (a meter's value or its flag such as Overrange; a supply's voltage or current of either channel,
+    or an output switched on or off), and one at least every minute while it stays the same. Between two rows the
+    reading stood as the row before; no row for more than a minute means the link was lost (the events file says
+    when). The first reading after a start, a new file or a lost link is always written, and so is the last one
+    before a stop. The file's header says it was written this way, and **Combine files** lets each row stand until
+    the next. The size beside Start then says "at most", since a reading that changes every time writes every row.
 - Beside **Start logging** and **Start all**, "≈ 1.6 MB an hour" says how fast the files will grow with the choice
   made (a supply with every output off writes nothing, so none is shown for it).
 - A change while a log runs applies at its next start; its card says so.
@@ -229,6 +234,7 @@ this computer, to download from Files and attach to an issue. While it is on, th
   interpolated. It is blank when that reading is older than the interval or 1.5 of the instrument's reading periods,
   after its file ends (until its next file starts), for an off channel or an over-range reading. A row where every
   cell is blank is left out.
+- **Download** beside the sentence on what was made gives the combined file, and **.gz** gives it compressed.
 - The file is listed with the others ("Combined file"), to download, save to the folder or delete; the line under
   the button says how many rows and columns it has and from when to when (or that it has no rows, when none of the
   files had a reading near any row's time). A night of four instruments combines in about a second; a longer wait

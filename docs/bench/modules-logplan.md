@@ -34,3 +34,21 @@ choice. Notes: [notes-L1.md](notes-L1.md).
   `mean-10-chg`); `PLAN_VALUES` (the list offered) is unchanged until L2. `components/Bench/LogPlan.tsx` `planWord`;
   words `bench.plan.v.interval-hmc`, `-csv`, `bench.plan.v.chg` (`lib/ui/i18n/benchB2.ts`).
 - Tests: `log/interval.test.ts` (7), `worker/plans.test.ts` (L1 through the levels).
+
+## Step L2: the page ([notes-L2.md](notes-L2.md))
+
+- `view/planMode.ts`: `PlanMode` (`every` | `interval` | `mean`), `withMode` (keeps "only when it changes", the
+  seconds between timed modes, a mean's nearest of `MEAN_INTERVALS`; leaving a mean goes back to HMC), `withSeconds`,
+  `withFormat` (a mean stays CSV), `withChanges`, `formatChoice`, `modeSeconds`, `parseSeconds` ("2,5" too), `modeWord`,
+  `planSummary` ("One reading every 10 s, HMC format, only when it changes"). Tests `view/planMode.test.ts` (4).
+- `components/Bench/LogPlan.tsx` `PlanControl` (all three levels: the inspector's `PlanField`, Settings' tool and model
+  rows): the mode select (`data-field="mode"`, "As <level>: …" first below the tool; its items say the seconds), then
+  while the level has its own plan: the mode's line (`data-said="mode"`), `SecondsField` (interval: text, refused in
+  place, `data-said="seconds-bad"`) or a select (mean), the format radios (`data-field="format"`; a mean's
+  `data-said="format-fixed"`), the "Only when it changes" box (`data-field="changes"`) with its line
+  (`data-said="changes"`). Root `data-plan` (empty when inherited). Each change applies to the plan in the settings
+  at that moment. `planWord` = `planSummary`. Styles `styles/BenchPlan.module.css`; words `lib/ui/i18n/benchPlan.ts`.
+- `InstrumentPanel.tsx`: while it logs an interval plan, `data-said="paced"` "Updates every 5 s while it logs" (and the
+  log word's title).
+- `view/logPlan.ts` `PLAN_VALUES` is no longer offered by the page (kept for its tests); `planValue` names plans in
+  `data-plan`.

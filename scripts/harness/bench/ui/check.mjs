@@ -152,7 +152,7 @@ async function main() {
     if (k3Only) await k3Checks(page, { check, boot, shots });
     if (k4Only) await k4Checks(page, { check, boot, shots, download });
     if (m2Only) await m2Checks(page, { check, boot, shots, download });
-    if (m6aOnly) await m6aChecks(page, { check, boot, shots, download });
+    if (m6aOnly) await m6aChecks(page, { check, boot, shots, download, downloads: browser.downloads });
     if (m6bOnly) await m6bChecks(page, { check, boot, shots, downloads: browser.downloads });
     if (c6Only) await c6Checks(page, { check, boot, shots });
     if (c7Only) await c7Checks(page, { check, boot, shots });
@@ -499,7 +499,7 @@ async function main() {
   await m2Checks(page2, { check, boot, shots, download });
 
   // ---- z. step M6a: the clocks, measured and set, and the combined file ------------------------------------------------
-  await m6aChecks(page2, { check, boot, shots, download });
+  await m6aChecks(page2, { check, boot, shots, download, downloads: browser.downloads });
 
   // ---- mf. step M6b: the files on a meter, and what waits for a read -----------------------------------------------
   await m6bChecks(page2, { check, boot, shots, downloads: browser.downloads });

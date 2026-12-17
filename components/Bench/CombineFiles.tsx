@@ -30,7 +30,7 @@ const NONE: ReadonlySet<string> = new Set();
  * is shown off with the reason, `combineWhy`); this session's finished files of every reading are ticked by default,
  * earlier sessions' are not (a default the visitor changes in place). A rate from `COMBINE_RATES_MS` (1 s by
  * default), **Make a combined file** (`client.combine`), its `combine` wait after 150 ms with rows and time left,
- * then a sentence on what was made (a file without rows said as such) with Download; the file is also in the list
+ * then a sentence on what was made (a file without rows said as such) with Download and ".gz" (L2: compressed); the file is also in the list
  * above like any other (Download, the folder, Delete).
  */
 export default function CombineFiles({ files, busy, client, onLock }: Props) {
@@ -79,9 +79,10 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
     setCancelling(true);
     client.combineCancel().catch((e: unknown) => { setCancelling(false); setError(errorText(e)); });
   };
-  const download = (r: CombineReply): void => {
+  // L2 (the owner, 2026-12-17): plain, or compressed as `.gz` as a file of the Files view is (BL552).
+  const download = (r: CombineReply, gz = false): void => {
     setGetting(true);
-    client.download(r.session, r.id).then(({ blob, name }) => offerDownload(blob, name), (e: unknown) => setError(errorText(e))).finally(() => setGetting(false));
+    client.download(r.session, r.id, gz).then(({ blob, name }) => offerDownload(blob, name), (e: unknown) => setError(errorText(e))).finally(() => setGetting(false));
   };
   const at = (ms: number | null): string => (ms === null ? '' : clockText(ms, locale));
   const doneText = (r: CombineReply): string => (r.rows === 0
@@ -136,7 +137,8 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
       {made !== null && (
         <p className={tools.ok} role="status" data-said="made" data-name={made.name} data-rows={made.rows}>
           {doneText(made)}{' '}
-          <button type="button" className={bench.btnSmall} data-act="comb-download" disabled={getting} onClick={() => download(made)}>{t('bench.comb.download')}</button>
+          <button type="button" className={bench.btnSmall} data-act="comb-download" disabled={getting} onClick={() => download(made)}>{t('bench.comb.download')}</button>{' '}
+          <button type="button" className={bench.btnSmall} data-act="comb-download-gz" disabled={getting} title={t('bench.gz.downloadTitle')} aria-label={t('bench.gz.downloadTitle')} onClick={() => download(made, true)}>{t('bench.gz.download')}</button>
         </p>
       )}
       {cancelled && <p className={tools.note} role="status" data-said="cancelled">{t('bench.comb.cancelled')}</p>}
