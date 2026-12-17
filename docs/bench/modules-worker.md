@@ -224,7 +224,7 @@ reply), `faults`, `relocks`, `skipped`.
   `unbound(i, rec, info, frozen, t)`.
 - `interface ScanHost { clock; insts; ready(); router(); events(); note(key, n); setStatus(i, s); problem(text); touch(); wall(t); begin(...); end(b) }`:
   what the ports need of the core (the core passes closures over its private methods).
-- `RETRY_MS` (300, 1000, 2000, 5000), `RETRY_MAX` (60), `PORT_TRIES` (5), `OPEN_TIMEOUT_MS` (5000), `GONE_LIST_MS`
+- `RETRY_MS` (300, 1000, 2000, 5000), `RETRY_MAX` (60), `PORT_TRIES` (5: opens in a row that did not bind; the core's bind sets `rec.tries` to 0 again, BL547), `OPEN_TIMEOUT_MS` (5000), `GONE_LIST_MS`
   (1000: how long the list is given to say whether an ended link's port is still there), `STUCK` (the frozen text).
 - The scan: lists each armed source, drops the records of ports no longer listed (an instrument whose link had ended,
   that was not answering or, since X7, was frozen there becomes `lost`/`unplugged` with a `portGone` entry; a frozen

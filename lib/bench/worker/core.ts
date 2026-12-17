@@ -425,6 +425,9 @@ export class BenchCore {
     i.aT = i.bT = now;
     i.aN = i.bN = i.n;
     rec.key = bound.key;
+    // BL547: `PORT_TRIES` counts tries in a row that did not bind; a bind starts it again, so an instrument that
+    // stops answering now and then is tried afresh after each end (run 5's PT100 meter gave up after its fourth).
+    rec.tries = 0;
     this.scan.set(rec, 'bound', '');
     const events = this.events as EventLog;
     const store = this.store as BenchStore;

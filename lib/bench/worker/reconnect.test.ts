@@ -78,3 +78,30 @@ test('G3 reconnect: an empty list does nothing, a key never bound here opens no 
   }
   await c.end();
 });
+
+test('BL547: a logging meter that stops answering more often than PORT_TRIES comes back every time, in the same file', async () => {
+  const r = await connected();
+  await r.run(r.client.startLog());
+  await r.clock.advance(2000);
+  const port = r.sim.ports[0];
+  const ofM1 = (f: { model: string; serial: string }): boolean => `${f.model}:${f.serial}` === M1;
+  const file = r.files('data').find((f) => ofM1(f) && f.current)!.name;
+  // Run 5's PT100 meter: four hangs in three minutes, the reopens counted against the port until it was given up.
+  const hangs = 7;
+  for (let n = 0; n < hangs; n++) {
+    port.transport!.mute();
+    const t0 = r.clock.now();
+    while (statusOf(r, M1) !== 'notAnswering' && r.clock.now() - t0 < 10_000) await r.clock.advance(50);
+    assert.equal(statusOf(r, M1), 'notAnswering', `hang ${n + 1} is seen`);
+    const t1 = r.clock.now();
+    while (statusOf(r, M1) !== 'connected' && r.clock.now() - t1 < 15_000) await r.clock.advance(50);
+    assert.equal(statusOf(r, M1), 'connected', `back by itself after hang ${n + 1}`);
+    await r.clock.advance(1500);
+  }
+  assert.equal(r.inst(M1).losses, hangs);
+  const data = r.files('data').filter(ofM1);
+  assert.deepEqual(data.map((f) => f.name), [file], 'one file all along');
+  for (const m of r.sim.meters) for (const l of m.log) assert.equal(refusal(l, HMC8012_POLICY), null, l);
+  for (const s of r.sim.supplies) for (const l of s.log) assert.equal(refusal(l, HMC8042_POLICY), null, l);
+  await r.end();
+});
