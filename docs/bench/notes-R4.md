@@ -41,7 +41,7 @@ The meters on SENSOR convert a little faster than on DC V (5.07–5.09 against 4
 
 As good as R3 (notes-R3.md) and without its unexplained gaps. The few rows off cluster at a few moments (02:09:4x,
 when 029781787 missed its answer on the same hubs; 05:08:2x, the page's hold-up; 02:38:5x, 03:09:3x, 04:51:3x,
-07:5x, 09:08, 10:06, 10:21): **next, read the debug log around them** (in parts, by time; never whole).
+07:5x, 09:08, 10:06, 10:21): see "The debug log" below.
 
 ## The debug log (`InstrumentControl_debug_2026-12-17_015243.txt`)
 
