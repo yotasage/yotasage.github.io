@@ -79,3 +79,36 @@ in which POST stays near failure-free while WebSocket stalls often, or networks 
   (the blind agent's strongest reason, not observed at the lab).
 - **Both name the same decisive gap: a busy feed** (up to 92 kB/s for hours) over each transport, with POST sent as
   a simple request without a preflight and WebSocket with protocol.md's window rather than stop-and-wait.
+
+## Second round: two independent reviews (2026-12-17)
+
+Gemini 4 Neon ([review-o11-gemini.md](review-o11-gemini.md)) and Opus 5.5 ([review-o11-opus.md](review-o11-opus.md))
+worked alone from [review-brief.md](review-brief.md), with both answers above, the whole plan and the reach kit's code.
+
+- **Both: WebSocket only in version 1, POST written into protocol.md as a reserved binding, not built.** protocol.md
+  splits into a transport-free core and a WebSocket binding; the POST binding (one request in flight, identical bytes
+  on retry, a one-entry reply cache at the receiver) needs no change to the core. Deciding weight: the receiver's
+  attack surface, above all in Python, where a WebSocket receiver handles one `GET` without a body and a POST one
+  needs a second HTTP stack (the standard library's server is not meant for production); and catch-up after a long
+  outage, which one small POST at a time through Funnel cannot do.
+- **Both: keep the `ACK`-stall limit at 30 s** (not the 10 s the informed agent proposed: fsync, pure-Python decryption
+  and a busy PC can stall longer), and **add a sealed `PING`/`PONG`** so the tab finds an idle dead link.
+- **Both: the kit's "POSTs never failed" proves little** (in flight about 0.1 % of the time), and its throughput
+  figures were stop-and-wait with POSTs preflighted by the kit's own headers.
+- **Both: the next measurement is a protocol-shaped busy feed** (the real Noise path, a window, durable writes,
+  resume, every byte checked) at the lab for hours to days, over both bindings and routes; **fix the kit's security
+  first**; fault injection at home; a second receiver address.
+- **Checked by the coordinator against the code (2026-12-17):** the kit's `/hint` gave the token to anyone who asked
+  for it during the first two hours of a `--show-token` session, and its `429` and `400` answers carry no CORS headers
+  (`server.mjs`); its rate limit (60 a second) and socket cap (16) are global, so a stranger could have spoiled the
+  owner's measurements. Two unknown addresses loaded the page in the token's two hours of 2026-12-14; no unknown
+  address ever opened a socket or sent results.
+- **Only Gemini:** the hub's engine worker starts before consent while the page still allows `wss:`, and (by M17) keeps
+  that after consent and Stop: strip network APIs in its `blob:` preamble; three mismatches between protocol.md and
+  engine-steps.md L8 (the `run` in the journal, CSV line breaks inside fields, `EVENT closed` before all `DATA`);
+  torn-write recovery for the receiver's count log; OPFS full during a long outage; the serial monitor's JS budget
+  (0.6 kB left) before L0; the Rust `Unicode-3.0` licence.
+- **Only Opus:** a stranger can end an unattended run: flooding the receiver for ten minutes makes the lab tab give up
+  (D71), since a refusal for load counts as a rejection; limits must be per session and per sender. D73's 10 GiB per
+  token lasts 32 h at 92 kB/s. CSP's `wss:` may also admit `https:` (to measure). A random subdomain with a Cloudflare
+  WAF rule keeps scanners off the receiver; Funnel publishes its name for good in Certificate Transparency.
