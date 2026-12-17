@@ -33,8 +33,10 @@ export interface PortRec {
   message: string;
   key: string | null;
   since: number;
-  /** Opens since the visitor's last "Connect all" or the port's last loss. */
+  /** Opens in a row that did not bind, since the visitor's last Connect or the port's last loss or bind (BL547). */
   tries: number;
+  /** Clock ms when its last open started (0: never): the slow tries after `PORT_TRIES` are timed from it (BL547). */
+  at: number;
   busy: boolean;
   metered: Metered | null;
   /** C6: a hidden instrument is on it (`key`): never opened again in this visit while it stays hidden, and not in
@@ -202,7 +204,7 @@ function estimate(i: Inst): number {
 }
 
 /** `wallNow`: Unix ms now; `diag` its diagnostic summary. Takes the drivers' newest state into the record on the way. */
-export function instrumentView(i: Inst, wallNow: number, diag: DiagSummary, nickname = ''): InstrumentView {
+export function instrumentView(i: Inst, wallNow: number, diag: DiagSummary, nickname = '', nextTry: number | null = null): InstrumentView {
   if (i.meterDrv !== null && i.meterDrv.state !== null) i.meter = i.meterDrv.state;
   if (i.supplyDrv !== null && i.supplyDrv.state !== null) i.supply = i.supplyDrv.state;
   if (i.session !== null && i.session.open) i.lastSeen = wallNow;
@@ -210,7 +212,7 @@ export function instrumentView(i: Inst, wallNow: number, diag: DiagSummary, nick
   return {
     key: i.key, model: id.model, serial: id.serial, firmware: id.firmware, driver: id.driver, simulated: i.simulated, status: i.status, message: i.message,
     reason: i.reason, raw: i.raw, diag,
-    port: i.port, usb: i.usb, logging: i.logging, loggable: loggable(i), file: i.file === null ? null : i.file.name, since: i.since, lastSeen: i.lastSeen, losses: i.losses,
+    port: i.port, usb: i.usb, logging: i.logging, loggable: loggable(i), file: i.file === null ? null : i.file.name, since: i.since, lastSeen: i.lastSeen, losses: i.losses, nextTry,
     meter: i.meter, supply: i.supply, estimateBytesPerHour: estimate(i), nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null, clock: null,
   };
 }
@@ -219,7 +221,7 @@ export function absentView(r: Remembered, nickname = ''): InstrumentView {
   return {
     key: r.key, model: r.model, serial: r.serial, firmware: r.firmware, driver: r.driver, simulated: false, status: 'absent', message: '', reason: null, raw: '',
     diag: { total: 0, warnings: 0, unseen: 0, last: 0, acked: 0 }, port: null, usb: r.usb,
-    logging: false, loggable: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, meter: null, supply: null, estimateBytesPerHour: 0, nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null, clock: null,
+    logging: false, loggable: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, nextTry: null, meter: null, supply: null, estimateBytesPerHour: 0, nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null, clock: null,
   };
 }
 

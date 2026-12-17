@@ -18,8 +18,13 @@ import { linkEnd, portView, type Inst, type PortRec, type Src } from './state';
 export const RETRY_MS: readonly number[] = [300, 1000, 2000, 5000];
 /** Looks without a port event before the worker waits for one (or for "Connect all"). */
 export const RETRY_MAX = 60;
-/** Tries of a port that does not open or answer before "Connect all" is needed. */
+/** Opens in a row of a port that does not open, answer or bind, `RETRY_MS` apart, before the slow tries. */
 export const PORT_TRIES = 5;
+/** BL547 (owner, 2026-12-17): after `PORT_TRIES`, the port of a lost or not-answering instrument that is still there
+ * is tried on, never given up: `SLOW_EACH` tries `SLOW_MS[0]` apart, `SLOW_EACH` tries `SLOW_MS[1]` apart, then
+ * every `SLOW_MS[2]`, until it binds, the visitor connects or disconnects it, or its port goes. */
+export const SLOW_MS: readonly number[] = [300_000, 600_000, 900_000];
+export const SLOW_EACH = 5;
 export const OPEN_TIMEOUT_MS = 5000;
 /** How long the port list is given to say whether the port of a link that ended is still there. */
 export const GONE_LIST_MS = 1000;
@@ -66,6 +71,9 @@ export class PortScan {
   retryN = 0;
   private autoQueued = false;
   private cancelRetry: (() => void) | null = null;
+  /** Clock ms of the next fast look (`planRetry`), while one is planned. */
+  private retryAt = 0;
+  private cancelSlow: (() => void) | null = null;
   /** Port objects that did not close (D48): never opened again, also when one leaves the list and comes back. */
   private readonly stuck = new WeakSet<PortHandle>();
   /** C6: port objects a hidden instrument was found on this visit (by its `*IDN?`, or hidden while on it), with its
@@ -113,6 +121,8 @@ export class PortScan {
     for (const s of this.srcs) s.armed = false;
     if (this.cancelRetry !== null) this.cancelRetry();
     this.cancelRetry = null;
+    if (this.cancelSlow !== null) this.cancelSlow();
+    this.cancelSlow = null;
     return this.scans;
   }
 
@@ -257,7 +267,7 @@ export class PortScan {
         src.seen.add(h);
         let rec = this.ports.get(h);
         if (rec === undefined) {
-          rec = { handle: h, src, status: 'free', message: '', key: null, since: host.wall(host.clock.now()), tries: 0, busy: false, metered: null, hidden: false };
+          rec = { handle: h, src, status: 'free', message: '', key: null, since: host.wall(host.clock.now()), tries: 0, at: 0, busy: false, metered: null, hidden: false };
           this.ports.set(h, rec);
           this.byId.set(h.id, rec);
           host.touch();
@@ -296,12 +306,15 @@ export class PortScan {
       this.set(rec, 'frozen', NOT_CLOSED);
       return false;
     }
+    if (!auto) return rec.status !== 'bound' && rec.status !== 'frozen' && rec.status !== 'opening' && rec.status !== 'identifying';
+    if (this.fast(rec)) return true;
+    const due = this.slowDue(rec);
+    if (due !== null && due <= this.host.clock.now()) return true;
     switch (rec.status) {
       case 'free':
-        return !auto || rec.tries < PORT_TRIES;
       case 'silent':
       case 'failed':
-        return !auto || rec.tries < PORT_TRIES;
+        return false;
       case 'bound':
       case 'frozen':
       case 'opening':
@@ -332,6 +345,7 @@ export class PortScan {
     const clock = this.host.clock;
     rec.busy = true;
     rec.tries++;
+    rec.at = clock.now();
     this.set(rec, 'opening', '');
     const opening = h.open();
     let metered: Metered;
@@ -404,18 +418,64 @@ export class PortScan {
     return run;
   }
 
+  /** Whether the automatic looks open it now: a free, silent or failed port short of `PORT_TRIES`. */
+  private fast(rec: PortRec): boolean {
+    return (rec.status === 'free' || rec.status === 'silent' || rec.status === 'failed') && rec.tries < PORT_TRIES;
+  }
+
+  /** BL547: the clock ms of a slow try of the port of a lost or not-answering instrument that the fast looks no longer
+   * open (past `PORT_TRIES`, or one that answered something not an instrument), or null when it has none. */
+  private slowDue(rec: PortRec): number | null {
+    if (rec.key === null || rec.busy || rec.hidden || !rec.src.armed || this.fast(rec)) return null;
+    if (rec.status !== 'free' && rec.status !== 'silent' && rec.status !== 'failed' && rec.status !== 'unknown') return null;
+    if (this.ports.get(rec.handle) !== rec || (this.want !== null && !this.want.has(rec.key))) return null;
+    const i = this.host.insts.get(rec.key);
+    if (i === undefined || i.rec !== rec || i.session !== null || (i.status !== 'lost' && i.status !== 'notAnswering')) return null;
+    const n = Math.floor(Math.max(0, rec.tries - PORT_TRIES) / SLOW_EACH);
+    return rec.at + SLOW_MS[n < SLOW_MS.length ? n : SLOW_MS.length - 1];
+  }
+
+  /** BL547: one timer for the earliest slow try; planned again after every scan and every link's end. */
+  private planSlow(): void {
+    if (this.cancelSlow !== null) this.cancelSlow();
+    this.cancelSlow = null;
+    if (!this.host.ready()) return;
+    let due = Infinity;
+    for (const rec of this.ports.values()) {
+      const d = this.slowDue(rec);
+      if (d !== null && d < due) due = d;
+    }
+    if (due === Infinity) return;
+    this.cancelSlow = this.host.clock.timer(Math.max(0, due - this.host.clock.now()), () => {
+      this.cancelSlow = null;
+      this.autoScan();
+    });
+  }
+
+  /** BL547: the clock ms of the next automatic try of a lost or not-answering instrument's port, or null (the page's
+   * `nextTry`). */
+  nextTry(i: Inst): number | null {
+    const rec = i.rec;
+    if (rec === null || rec.busy || i.session !== null || (i.status !== 'lost' && i.status !== 'notAnswering')) return null;
+    if (this.ports.get(rec.handle) !== rec || rec.hidden || !rec.src.armed) return null;
+    if (this.fast(rec)) return this.cancelRetry !== null ? this.retryAt : null;
+    return this.slowDue(rec);
+  }
+
   planRetry(): void {
+    this.planSlow();
     if (this.cancelRetry !== null || !this.host.ready() || this.retryN >= RETRY_MAX) return;
     let need = false;
     for (const i of this.host.insts.values()) if ((i.status === 'lost' || i.status === 'notAnswering') && i.rec !== null && i.rec.src.armed) need = true;
     if (!need) {
       for (const rec of this.ports.values()) {
-        if (rec.src.armed && !rec.busy && !rec.hidden && (rec.status === 'free' || rec.status === 'silent' || rec.status === 'failed') && rec.tries < PORT_TRIES && rec.tries > 0) need = true;
+        if (rec.src.armed && !rec.busy && !rec.hidden && this.fast(rec) && rec.tries > 0) need = true;
       }
     }
     if (!need) return;
     const wait = RETRY_MS[this.retryN < RETRY_MS.length ? this.retryN : RETRY_MS.length - 1];
     this.retryN++;
+    this.retryAt = this.host.clock.now() + wait;
     this.cancelRetry = this.host.clock.timer(wait, () => {
       this.cancelRetry = null;
       this.autoScan();

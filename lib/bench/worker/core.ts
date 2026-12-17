@@ -918,7 +918,8 @@ export class BenchCore {
     let logging = false;
     for (const i of this.insts.values()) {
       if (i.logging) logging = true;
-      instruments.push(instrumentView(i, this.wall(now), this.diag.summary(i.key), this.tools.names.get(i.key)));
+      const next = this.scan.nextTry(i);
+      instruments.push(instrumentView(i, this.wall(now), this.diag.summary(i.key), this.tools.names.get(i.key), next === null ? null : this.wall(next)));
     }
     for (const r of this.remembered.values()) if (!this.insts.has(r.key) && !hiddenRecord(r) && r.simulated !== true) instruments.push(absentView(r, this.tools.names.get(r.key)));
     const files = fileViews(store !== null && this.boot !== 'ended' ? store.list() : [], this.recovered).concat(this.tools.debug.files());
