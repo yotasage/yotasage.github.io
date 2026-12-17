@@ -81,9 +81,11 @@ export class LogPlans {
 
   /** A changed plan reaches the instrument's log (at once while it does not write yet) and the events file. */
   private apply(t: number, key: string, before: LogPlan, next: LogPlan): void {
-    const log = this.host.insts.get(key)?.log ?? null;
+    const inst = this.host.insts.get(key);
+    const log = inst?.log ?? null;
     const now = log === null ? true : log.setPlan(next);
-    if (!samePlan(before, next)) this.host.events().line(t, key, 'plan', `${planText(next)}; applies=${now ? 'now' : 'next start'}`);
+    // BL557: a supply's tolerance in V and A (a meter's, or one not known yet, in the reading's unit).
+    if (!samePlan(before, next)) this.host.events().line(t, key, 'plan', `${planText(next, inst?.identity.driver === 'hmc8042')}; applies=${now ? 'now' : 'next start'}`);
     this.pace(key);
   }
 

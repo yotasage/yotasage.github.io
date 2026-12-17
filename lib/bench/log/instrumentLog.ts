@@ -37,7 +37,8 @@
 //
 // BL557: with a tolerance (`LogPlan.tolerance`), a number counts as the same while it is within the tolerance of the
 // last row written (numpy's isclose rule, `sameValue` of plan.ts; a supply each of U1, I1, U2, I2; a mean each of its
-// mean, min and max); a flag, a blank or an off channel that changes always counts. The reading held back is then
+// mean, min and max; a supply's voltages with its voltage tolerance and its currents with its current tolerance, `tolV`
+// and `tolA`, a meter with `tolM`); a flag, a blank or an off channel that changes always counts. The reading held back is then
 // written as it was taken (its text may differ from the last row's within the tolerance).
 
 import type { MeterEvent, MeterReading, MeterState } from '../drivers/hmc8012';
@@ -48,7 +49,7 @@ import type { EventLog } from './events';
 import { MeanAcc } from './average';
 import { csvMeterHeader, CsvRowWriter, csvSupplyHeader, isNumber } from './csvFormat';
 import { LocalTime, meterHeader, nanRow, RowWriter, supplyHeader } from './hmcFormat';
-import { DEFAULT_PLAN, dataTail, KEEP_ROW_MS, planOf, planText, samePlan, sameValue, type DataFormat, type LogPlan, type LogRate, type Tolerance, toleranceOf, toleranceWords } from './plan';
+import { DEFAULT_PLAN, dataTail, KEEP_ROW_MS, planOf, planText, samePlan, sameValue, type DataFormat, type LogPlan, type LogRate, type Tolerance, tolFor, toleranceOf, toleranceWords } from './plan';
 import type { BenchStore } from './store';
 
 export type { DataFormat, LogPlan, LogRate } from './plan';
@@ -127,8 +128,12 @@ abstract class InstrumentLog {
   /** BL553: only rows that differ (with a keep-alive row); whether a row was written to compare with (false at a
    * start and after the link ended); and the stamp of a reading left out that is not written yet (NaN: none). */
   protected changes = false;
-  /** BL557: the tolerance of an on-change plan (null: the text as sent is compared exactly). */
+  /** BL557: the tolerance of an on-change plan (null: the text as sent is compared exactly), and what a meter's
+   * reading, a supply's voltages and its currents compare with (`tolFor`; null: exactly). */
   protected tol: Tolerance | null = null;
+  protected tolM: Tolerance | null = null;
+  protected tolV: Tolerance | null = null;
+  protected tolA: Tolerance | null = null;
   protected compared = false;
   protected heldT = Number.NaN;
   /** M1, plain CSV: the rows' buffer (made with the first such plan). */
@@ -177,6 +182,9 @@ abstract class InstrumentLog {
     this.everyMs = p.rate.kind === 'interval' ? p.rate.intervalS * 1000 : 0;
     this.changes = p.changes === true;
     this.tol = toleranceOf(p);
+    this.tolM = tolFor(this.tol, '');
+    this.tolV = tolFor(this.tol, 'V');
+    this.tolA = tolFor(this.tol, 'A');
     this.compared = false;
     this.heldT = Number.NaN;
     this.takenT = -Infinity;
@@ -234,13 +242,25 @@ abstract class InstrumentLog {
     const a = values.split(',');
     const b = this.lastMean.split(',');
     if (a.length !== b.length) return false;
-    for (let k = 0; k < a.length; k++) if (!sameValue(a[k], b[k], this.tol)) return false;
+    for (let k = 0; k < a.length; k++) if (!sameValue(a[k], b[k], this.meanTol(k))) return false;
     return true;
   }
 
-  /** BL557: the words a header adds for the tolerance: ` (tolerance … of the last row)`, or nothing. */
+  /** BL557: the tolerance of field `k` of `meanValues().split(',')` (field 0 is the blank before the first comma). */
+  protected meanTol(_k: number): Tolerance | null {
+    return this.tolM;
+  }
+
+  /** BL557: whether this is a supply's log (its tolerance in V and A). */
+  protected get isSupply(): boolean {
+    return false;
+  }
+
+  /** BL557: the words a header adds for the tolerance: ` (tolerance … of the last row)`, or nothing (also when this
+   * kind of instrument's own parts are all 0). */
   protected get tolWords(): string {
-    return this.tol === null ? '' : ` (${toleranceWords(this.tol)})`;
+    const w = this.tol === null ? '' : toleranceWords(this.tol, this.isSupply);
+    return w === '' ? '' : ` (${w})`;
   }
 
   private writeMean(t: number, fields: string): void {
@@ -381,7 +401,7 @@ abstract class InstrumentLog {
     stats.fileRows = 0;
     stats.fileBytes = head.length;
     stats.bytes += head.length;
-    this.events.line(t, this.source, 'file', this.format === 'hmc' && this.intervalMs === 0 && this.everyMs === 0 && !this.changes ? `name=${name}; reason=${reason}` : `name=${name}; reason=${reason}; ${planText(this.plan)}`);
+    this.events.line(t, this.source, 'file', this.format === 'hmc' && this.intervalMs === 0 && this.everyMs === 0 && !this.changes ? `name=${name}; reason=${reason}` : `name=${name}; reason=${reason}; ${planText(this.plan, this.isSupply)}`);
   }
 
   /** Hands the first `n` bytes of the row buffer to the file. */
@@ -440,7 +460,7 @@ export class MeterLog extends InstrumentLog {
     }
     return meterHeader({
       serial: this.identity.serial, firmware: this.identity.firmware, func: s.func, range: s.range, autoRange: s.autoRange, rate: s.rate,
-      nullOn: s.nullOn, nullValue: s.nullValue, trigMode: s.trigMode, intervalS: this.everyMs / 1000, ...(this.changes ? { keepS: KEEP_ROW_MS / 1000, ...(this.tol !== null ? { tol: this.tolWords } : {}) } : {}),
+      nullOn: s.nullOn, nullValue: s.nullValue, trigMode: s.trigMode, intervalS: this.everyMs / 1000, ...(this.changes ? { keepS: KEEP_ROW_MS / 1000, ...(this.tolWords !== '' ? { tol: this.tolWords } : {}) } : {}),
     }, this.local);
   }
 
@@ -459,7 +479,7 @@ export class MeterLog extends InstrumentLog {
     if (this.changes) {
       // BL553: the text as sent holds the value and the flag (a reading that is no number is its text). BL557: two
       // numbers within the tolerance are the same; an over range (no value) only as its text.
-      const tol = r.value === r.value && this.lastValue === this.lastValue ? this.tol : null;
+      const tol = r.value === r.value && this.lastValue === this.lastValue ? this.tolM : null;
       if (sameValue(r.text, this.lastText, tol) && this.same(r.t)) {
         this.heldT = r.t;
         this.heldText = r.text;
@@ -526,6 +546,16 @@ export class SupplyLog extends InstrumentLog {
   private readonly lastTexts: (string | null)[] = [null, null, null, null];
   private readonly heldTexts: (string | null)[] = [null, null, null, null];
 
+  /** BL557: a mean row's fields are `,mean,min,max` for U1, I1, U2, I2: fields 1–3 and 7–9 voltages, 4–6 and 10–12
+   * currents. */
+  protected override meanTol(k: number): Tolerance | null {
+    return (((k - 1) / 3) | 0) % 2 === 0 ? this.tolV : this.tolA;
+  }
+
+  protected override get isSupply(): boolean {
+    return true;
+  }
+
   constructor(store: BenchStore, events: EventLog, identity: LogIdentity, options: SupplyLogOptions = {}) {
     super(store, events, identity, options);
     this.intervalS = options.intervalS ?? 1;
@@ -542,7 +572,7 @@ export class SupplyLog extends InstrumentLog {
     const paced = this.everyMs > 0;
     const intervalS = paced ? this.everyMs / 1000 : this.intervalS;
     if (this.format === 'csv') return csvSupplyHeader({ model: this.identity.model, serial: this.identity.serial, firmware: this.identity.firmware, intervalS }, this.rate, this.local, keepS, this.tolWords);
-    return supplyHeader({ model: this.identity.model, serial: this.identity.serial, firmware: this.identity.firmware, intervalS, ...(paced ? { paced } : {}), ...(keepS > 0 ? { keepS, ...(this.tol !== null ? { tol: this.tolWords } : {}) } : {}) }, this.local);
+    return supplyHeader({ model: this.identity.model, serial: this.identity.serial, firmware: this.identity.firmware, intervalS, ...(paced ? { paced } : {}), ...(keepS > 0 ? { keepS, ...(this.tolWords !== '' ? { tol: this.tolWords } : {}) } : {}) }, this.local);
   }
 
   /** A poll's reading: a row when an output is live and a value was read. */
@@ -581,8 +611,9 @@ export class SupplyLog extends InstrumentLog {
     }
     if (this.changes) {
       const last = this.lastTexts;
-      const tol = this.tol;
-      if (sameValue(x[0] ?? null, last[0], tol) && sameValue(x[1] ?? null, last[1], tol) && sameValue(x[2] ?? null, last[2], tol) && sameValue(x[3] ?? null, last[3], tol) && this.same(r.t)) {
+      const tv = this.tolV;
+      const ta = this.tolA;
+      if (sameValue(x[0] ?? null, last[0], tv) && sameValue(x[1] ?? null, last[1], ta) && sameValue(x[2] ?? null, last[2], tv) && sameValue(x[3] ?? null, last[3], ta) && this.same(r.t)) {
         this.heldT = r.t;
         const h = this.heldTexts;
         for (let k = 0; k < 4; k++) h[k] = x[k] ?? null;

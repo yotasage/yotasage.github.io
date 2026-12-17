@@ -15,13 +15,15 @@ export type PlanValue = 'every-hmc' | 'every-hmc-chg' | 'every-csv' | 'every-csv
 export const PLAN_VALUES: readonly PlanValue[] = ['every-hmc', 'every-hmc-chg', 'every-csv', 'every-csv-chg', ...MEAN_INTERVALS.map((s) => `mean-${s}` as PlanValue)];
 
 /** BL557: a plan with a change tolerance has `-tol<abs>_<rel %>` after `-chg` (`every-hmc-chg-tol0.001_0.1`;
- * `_`, as a number may hold a `-`: `1e-7`). */
-export type TolValue = `${PlanValue}-tol${number}_${number}`;
+ * `_`, as a number may hold a `-`: `1e-7`), and a supply's parts where given, `_v<V>` and `_a<A>`
+ * (`every-hmc-chg-tol0_0.1_v0.01_a0.005`). */
+export type TolValue = `${PlanValue}-tol${number}_${number}` | `${PlanValue}-tol${number}_${number}_${string}`;
 
 export function planValue(p: LogPlan): PlanValue | TolValue {
   const tol = toleranceOf(p);
   const base = basicValue(p);
-  return tol === null ? base : (`${base}-tol${tol.abs}_${tol.relPct}` as TolValue);
+  if (tol === null) return base;
+  return `${base}-tol${tol.abs}_${tol.relPct}${tol.absV !== undefined ? `_v${tol.absV}` : ''}${tol.absA !== undefined ? `_a${tol.absA}` : ''}` as TolValue;
 }
 
 function basicValue(p: LogPlan): PlanValue {
@@ -34,13 +36,17 @@ function basicValue(p: LogPlan): PlanValue {
 
 /** The plan of a value; `undefined` for any text `planValue` does not give. */
 export function planFromValue(text: string): LogPlan | undefined {
-  const t = /^(.*-chg)-tol([^_]+)_([^_]+)$/.exec(text);
+  const t = /^(.*-chg)-tol([^_]+)_([^_]+)(?:_v([^_]+))?(?:_a([^_]+))?$/.exec(text);
   const v = t === null ? text : t[1];
   if (t === null) return basicPlan(v);
   const abs = Number(t[2]);
   const relPct = Number(t[3]);
+  const absV = t[4] === undefined ? undefined : Number(t[4]);
+  const absA = t[5] === undefined ? undefined : Number(t[5]);
   const p = basicPlan(v);
-  return p !== undefined && tolAbsOk(abs) && tolRelOk(relPct) && (abs > 0 || relPct > 0) ? { ...p, tolerance: { abs, relPct } } : undefined;
+  if (p === undefined || !tolAbsOk(abs) || !tolRelOk(relPct) || (absV !== undefined && !tolAbsOk(absV)) || (absA !== undefined && !tolAbsOk(absA))) return undefined;
+  const tolerance = { abs, relPct, ...(absV !== undefined ? { absV } : {}), ...(absA !== undefined ? { absA } : {}) };
+  return toleranceOf({ ...p, tolerance }) !== null ? { ...p, tolerance } : undefined;
 }
 
 function basicPlan(v: string): LogPlan | undefined {

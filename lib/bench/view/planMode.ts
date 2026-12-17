@@ -3,9 +3,14 @@
 // mean over x s), the seconds of the two timed modes, the format where it applies (a mean is plain CSV only) and
 // "only when it changes", an option of every mode. Framework-free (tests in planMode.test.ts); the control is
 // `PlanControl` in components/Bench/LogPlan.tsx. BL557: the change tolerance of "only when it changes" (absolute and
-// relative), typed in two fields under the box.
+// relative), typed in fields under the box: a meter's absolute in its reading's unit, a supply's voltage (V) and
+// current (A) apart, and at the tool's level all three (`TolKind`).
 
-import { INTERVAL_MAX_S, INTERVAL_MIN_S, intervalOk, type DataFormat, type LogPlan, MEAN_INTERVALS, type MeanInterval, TOL_ABS_MAX, TOL_REL_MAX, type Tolerance, toleranceOf } from '../log/plan';
+import { absFor, INTERVAL_MAX_S, INTERVAL_MIN_S, intervalOk, type DataFormat, type LogPlan, MEAN_INTERVALS, type MeanInterval, TOL_ABS_MAX, TOL_REL_MAX, type Tolerance, tolCopy, toleranceOf } from '../log/plan';
+
+/** BL557: whose tolerance a level shows: a meter's (one absolute), a supply's (voltage and current) or, at the tool's
+ * level, which reaches every model, any (all three). */
+export type TolKind = 'meter' | 'supply' | 'any';
 
 export type PlanMode = LogPlan['rate']['kind'];
 export const PLAN_MODES: readonly PlanMode[] = ['every', 'interval', 'mean'];
@@ -26,7 +31,7 @@ export function nearestMean(s: number): MeanInterval {
 function withChg(p: LogPlan, next: LogPlan): LogPlan {
   if (p.changes !== true) return next;
   const tol = toleranceOf(p);
-  return tol === null ? { ...next, changes: true } : { ...next, changes: true, tolerance: { abs: tol.abs, relPct: tol.relPct } };
+  return tol === null ? { ...next, changes: true } : { ...next, changes: true, tolerance: tolCopy(tol) };
 }
 
 /**
@@ -67,13 +72,20 @@ export function withChanges(p: LogPlan, on: boolean): LogPlan {
 /** BL557: the tolerance of a plan, 0 and 0 when it has none. */
 export const tolOf = (p: LogPlan): Tolerance => toleranceOf(p) ?? { abs: 0, relPct: 0 };
 
-/** BL557: the plan with another absolute or relative tolerance (only with "only when it changes"; both 0 leaves the
- * field out: the exact compare, as before). */
+/** BL557: the plan with another absolute or relative tolerance (only with "only when it changes"; every part 0
+ * leaves the field out: the exact compare, as before). */
 export function withTolerance(p: LogPlan, part: Partial<Tolerance>): LogPlan {
   if (p.changes !== true) return p;
   const tol = { ...tolOf(p), ...part };
   const { tolerance: _, ...rest } = p;
-  return tol.abs > 0 || tol.relPct > 0 ? { ...rest, tolerance: tol } : rest;
+  return toleranceOf({ ...rest, tolerance: tol }) !== null ? { ...rest, tolerance: tol } : rest;
+}
+
+/** BL557: the plan with a supply's voltage (`'V'`) or current (`'A'`) tolerance; the other is written too, as it
+ * stands (from `abs` in a plan without it), so it no longer follows a meter's absolute. */
+export function withSupplyTolerance(p: LogPlan, q: 'V' | 'A', n: number): LogPlan {
+  const t = tolOf(p);
+  return withTolerance(p, q === 'V' ? { absV: n, absA: absFor(t, 'A') } : { absV: absFor(t, 'V'), absA: n });
 }
 
 /** BL557: a tolerance as typed ("0.001", "0,001", "1e-3", "0.1 %"; empty is 0): a number from 0 to `max`, or null. */
@@ -117,20 +129,31 @@ export function modeWord(mode: PlanMode, s: number | null, t: Words): string {
   return t(`bench.plan.m.${mode}`, { s: secondsText(s, t('bench.plan.decimal')) });
 }
 
-/** BL557: a tolerance in words: "0.001 V + 0.1 %", "0.001 V", "0.1 %" (`unit` '' where it is not known). */
-export function tolWords(tol: Tolerance, unit: string, t: Words): string {
+/** BL557: a tolerance in words: "0.001 V + 0.1 %", "0.001 V", "0.1 %" (`unit` '' where it is not known); a supply's
+ * "0.01 V / 0.005 A + 0.1 %"; at the tool's level (`any`) with a supply's parts "0.5 for a meter, 0.01 V / 0.005 A
+ * for a supply + 0.1 %" (without them, as a meter's). */
+export function tolWords(tol: Tolerance, unit: string, t: Words, kind: TolKind = 'meter'): string {
   const d = t('bench.plan.decimal');
-  const abs = tol.abs > 0 ? `${tolNumber(tol.abs, d)}${unit ? `\u00a0${unit}` : ''}` : '';
+  const n = (x: number, u: string): string => `${tolNumber(x, d)}${u ? `\u00a0${u}` : ''}`;
+  const v = absFor(tol, 'V');
+  const a = absFor(tol, 'A');
+  const supply = v > 0 || a > 0 ? `${n(v, 'V')} / ${n(a, 'A')}` : '';
+  let abs: string;
+  if (kind === 'supply') abs = supply;
+  else if (kind === 'meter' || (tol.absV === undefined && tol.absA === undefined)) abs = tol.abs > 0 ? n(tol.abs, unit) : '';
+  else abs = [tol.abs > 0 ? t('bench.plan.tol.forMeter', { v: n(tol.abs, unit) }) : '', supply ? t('bench.plan.tol.forSupply', { v: supply }) : ''].filter((x) => x !== '').join(', ');
   const rel = tol.relPct > 0 ? `${tolNumber(tol.relPct, d)}\u00a0%` : '';
   return abs && rel ? `${abs} + ${rel}` : abs || rel;
 }
 
 /** A plan in words, as one line (a collapsed choice, the instruments that differ, "applies at the next start"):
  * "One reading every 10 s, HMC format, only when it changes"; BL557 "…, only when it changes by more than 0.001 V +
- * 0.1 %" (`unit` the absolute tolerance's, where known). */
-export function planSummary(p: LogPlan, t: Words, unit = ''): string {
+ * 0.1 %" (`unit` the absolute tolerance's, where known; `kind` whose: a meter's where a unit is given, else any, see
+ * `tolWords`). A level whose own parts are all 0 (a meter with only a supply's) says no tolerance. */
+export function planSummary(p: LogPlan, t: Words, unit = '', kind: TolKind = unit ? 'meter' : 'any'): string {
   const base = t('bench.plan.sum', { mode: modeWord(p.rate.kind, secondsOf(p), t), format: t(`bench.plan.f.${p.rate.kind === 'mean' ? 'csv' : p.format}`) });
   if (p.changes !== true) return base;
   const tol = toleranceOf(p);
-  return tol === null ? t('bench.plan.v.chg', { plan: base }) : t('bench.plan.v.tol', { plan: base, tol: tolWords(tol, unit, t) });
+  const words = tol === null ? '' : tolWords(tol, unit, t, kind);
+  return words === '' ? t('bench.plan.v.chg', { plan: base }) : t('bench.plan.v.tol', { plan: base, tol: words });
 }

@@ -111,7 +111,8 @@ export interface DataHead {
   /** BL553: ms a row of an on-change file may stand before the next is due (the keep-alive interval its header
    * says); 0 for a file of every reading. */
   keepMs: number;
-  /** BL557: the tolerance of an on-change file as its header says it (`0.001 in the column's unit + 0.1 %`), absent for none. */
+  /** BL557: the tolerance of an on-change file as its header says it (`0.001 in the column's unit + 0.1 %`, a supply's
+   * `0.01 V and 0.005 A + 0.1 %`), absent for none. */
   tol?: string;
   /** HMC: the header's date as local midnight in ms (as if UTC) and the file's UTC offset in ms. */
   day: number;
@@ -186,7 +187,7 @@ export function dataHead(name: string, b: Uint8Array): DataHead {
     for (const l of lines) {
       const m = TOLERANCE_RE.exec(l);
       if (m !== null && (l.startsWith('# Rows: ') || l.startsWith('#Logged By;'))) {
-        tolPart = { tol: `${m[1]} in the column's unit + ${m[2]} %` };
+        tolPart = { tol: m[1] !== undefined ? `${m[1]} in the column's unit + ${m[4]} %` : `${m[2]} V and ${m[3]} A + ${m[4]} %` };
         break;
       }
     }

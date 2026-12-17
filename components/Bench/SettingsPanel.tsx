@@ -17,7 +17,7 @@ import { itemLabel } from './items';
 import { useCardsMode } from './cardsMode';
 import { LookSelect, lookWord } from './LookPicker';
 import { TrendLengthPicker, trendShort } from './TrendLength';
-import { PlanControl, planWord } from './LogPlan';
+import { PlanControl, planWord, tolKindOfModel } from './LogPlan';
 import type { LogPlan } from '../../lib/bench/log/plan';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { HiddenView } from '../../lib/bench/worker/protocol';
@@ -164,7 +164,7 @@ export default function SettingsPanel({ settings, update, models, connected, onD
               {all.map((model) => (
                 <div key={model} className={styles.setRow} data-set={`plan-${model}`}>
                   <span id={`bench-plan-m-${model}`}>{t('bench.plan.model', { model })}</span>
-                  <PlanControl settings={settings} update={update} scope={modelScope(model)} chain={[modelScope(model)]} levelName={() => t('bench.view.level.tool')} labelId={`bench-plan-m-${model}`} tolUnit={/^HMC8042$/i.test(model) ? t('bench.plan.tol.supply') : undefined} />
+                  <PlanControl settings={settings} update={update} scope={modelScope(model)} chain={[modelScope(model)]} levelName={() => t('bench.view.level.tool')} labelId={`bench-plan-m-${model}`} tolKind={tolKindOfModel(model)} />
                 </div>
               ))}
             </div>

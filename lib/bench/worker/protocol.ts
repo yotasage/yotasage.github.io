@@ -16,8 +16,9 @@ import type { CategoryId, RelayBatch } from '../../debuglog';
  * `InstrumentView.queries`; 13 since BL552: `compress`, `download`'s `gz`, `FileView.gz`, `stored` and `compressing`; 14 since BL556: `DiagKind` `rxError`
  * (and its place in `DiagInstrument.counts`); 15 since L1: `LogPlan.rate` `{ kind: 'interval', intervalS }` (a reading
  * every x s) and `changes` with every mode, in `log`'s `plan`, `plans`' levels and `InstrumentView.plan`/`logPlan`; 16 since BL557: `LogPlan.tolerance` (`{ abs, relPct }`
- * of "only when it changes") in the same places. */
-export const PROTOCOL = 16;
+ * of "only when it changes") in the same places; 17 since BL557's supplies: `LogPlan.tolerance`'s `absV` and `absA` (a supply's
+ * voltage and current; absent, `abs` as before). */
+export const PROTOCOL = 17;
 
 /** BL530: the log plan settings as the page holds them (lib/bench/view/settings.ts): the tool's, and those set for a
  * model or an instrument key. */

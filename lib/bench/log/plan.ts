@@ -40,16 +40,36 @@ export interface LogPlan {
   changes?: boolean;
   /** BL557 (owner, 2026-12-17): with `changes`, how far a reading may move from the last row written and still count
    * as the same (`withinTolerance`, numpy's isclose rule). Absent, or both 0 (older settings and plans): the text as
-   * sent is compared exactly, as BL553 did. Only with `changes`, and only when either part is above 0 (`planOf`). */
+   * sent is compared exactly, as BL553 did. Only with `changes`, and only when any part is above 0 (`planOf`). */
   tolerance?: Tolerance;
 }
 
-/** BL557: a change tolerance, `abs` in the reading's own unit (V, A, Ω, °C …: the meter's function, a supply's U or
- * I) and `relPct` in percent of the last row's value. */
+/** BL557: a change tolerance, `abs` in a meter's reading's own unit (V, A, Ω, °C …: its function's) and `relPct` in
+ * percent of the last row's value. A supply compares its voltages with `absV` (V) and its currents with `absA` (A);
+ * either absent (plans stored before 2026-12-17's second answer) falls back to `abs`, as it was then (`absFor`). */
 export interface Tolerance {
   abs: number;
   relPct: number;
+  absV?: number;
+  absA?: number;
 }
+
+/** BL557: what an absolute tolerance applies to: a meter's reading (`''`), a supply's voltage (`'V'`) or current
+ * (`'A'`). */
+export type TolQuantity = '' | 'V' | 'A';
+
+/** BL557: the absolute tolerance for one quantity (a supply's `absV`/`absA`, else `abs`). */
+export const absFor = (t: Tolerance, q: TolQuantity): number => (q === 'V' ? t.absV ?? t.abs : q === 'A' ? t.absA ?? t.abs : t.abs);
+
+/** BL557: the tolerance one quantity compares with (`{ abs, relPct }`), or null for the exact compare when both its
+ * parts are 0 (a meter's with only a supply's parts set, say). */
+export function tolFor(t: Tolerance | null, q: TolQuantity): Tolerance | null {
+  if (t === null) return null;
+  const abs = absFor(t, q);
+  return abs > 0 || t.relPct > 0 ? { abs, relPct: t.relPct } : null;
+}
+
+const anyTol = (t: Tolerance): boolean => t.abs > 0 || t.relPct > 0 || (t.absV ?? 0) > 0 || (t.absA ?? 0) > 0;
 
 /** BL557: the largest tolerance accepted, absolute (in the reading's unit) and relative (%). */
 export const TOL_ABS_MAX = 1e9;
@@ -57,10 +77,13 @@ export const TOL_REL_MAX = 100;
 export const tolAbsOk = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= TOL_ABS_MAX;
 export const tolRelOk = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= TOL_REL_MAX;
 
-/** BL557: the tolerance a plan compares with, or null for the exact compare of the text as sent (no "only when it
- * changes", no tolerance, or both parts 0). */
+/** BL557: the tolerance a plan has, or null for the exact compare of the text as sent (no "only when it changes",
+ * no tolerance, or every part 0). Each quantity's part: `tolFor`. */
 export const toleranceOf = (p: LogPlan): Tolerance | null =>
-  p.changes === true && p.tolerance !== undefined && (p.tolerance.abs > 0 || p.tolerance.relPct > 0) ? p.tolerance : null;
+  p.changes === true && p.tolerance !== undefined && anyTol(p.tolerance) ? p.tolerance : null;
+
+/** BL557: a clean copy of a tolerance (`absV`/`absA` only where given). */
+export const tolCopy = (t: Tolerance): Tolerance => ({ abs: t.abs, relPct: t.relPct, ...(t.absV !== undefined ? { absV: t.absV } : {}), ...(t.absA !== undefined ? { absA: t.absA } : {}) });
 
 /** BL557: whether reading `next` is still the same as `last` (the last row written) within `tol`, by numpy's isclose
  * rule: |next − last| <= abs + relPct / 100 × |last|. With both given the allowances add, so the larger one always
@@ -81,10 +104,17 @@ export function sameValue(next: string | null, last: string | null, tol: Toleran
   return Math.abs(b) < 9.9e37 && Math.abs(a) < 9.9e37 && withinTolerance(a, b, tol);
 }
 
-/** BL557: a tolerance in a file's header and the events file: `0.001 in the reading's unit + 0.1 % of the last row`
- * (combine.ts reads it back with `TOLERANCE_RE`). */
-export const toleranceWords = (t: Tolerance): string => `tolerance ${t.abs} in the reading's unit + ${t.relPct} % of the last row`;
-export const TOLERANCE_RE = /\(tolerance (\S+) in the reading's unit \+ (\S+) % of the last row\)/;
+/** BL557: a tolerance in a file's header and the events file, for a meter `tolerance 0.001 in the reading's unit +
+ * 0.1 % of the last row`, for a supply `tolerance 0.01 V and 0.005 A + 0.1 % of the last row`; '' when the
+ * instrument's own parts are all 0 (it compares exactly). combine.ts reads both back with `TOLERANCE_RE` (groups 1–2
+ * a meter's, 3–5 a supply's). */
+export function toleranceWords(t: Tolerance, supply = false): string {
+  if (!supply) return tolFor(t, '') === null ? '' : `tolerance ${t.abs} in the reading's unit + ${t.relPct} % of the last row`;
+  const v = absFor(t, 'V');
+  const a = absFor(t, 'A');
+  return v > 0 || a > 0 || t.relPct > 0 ? `tolerance ${v} V and ${a} A + ${t.relPct} % of the last row` : '';
+}
+export const TOLERANCE_RE = /\(tolerance (?:(\S+) in the reading's unit|(\S+) V and (\S+) A) \+ (\S+) % of the last row\)/;
 
 /** BL553: while the reading stays the same, an on-change log still writes a row at least this often, so a gap of
  * rows (a lost link) can be told from a steady value. Written in the file's header, which the combined file reads.
@@ -97,7 +127,8 @@ export const DEFAULT_PLAN: LogPlan = { rate: { kind: 'every' }, format: 'hmc' };
 /** The seconds of an interval or a mean (0: every reading). */
 export const rateSeconds = (r: LogRate): number => (r.kind === 'every' ? 0 : r.intervalS);
 
-const sameTol = (a: Tolerance | null, b: Tolerance | null): boolean => (a === null ? b === null : b !== null && a.abs === b.abs && a.relPct === b.relPct);
+const sameTol = (a: Tolerance | null, b: Tolerance | null): boolean =>
+  a === null ? b === null : b !== null && a.abs === b.abs && a.relPct === b.relPct && a.absV === b.absV && a.absA === b.absA;
 
 export const samePlan = (a: LogPlan, b: LogPlan): boolean =>
   a.format === b.format && a.rate.kind === b.rate.kind && rateSeconds(a.rate) === rateSeconds(b.rate) && (a.changes === true) === (b.changes === true) && sameTol(toleranceOf(a), toleranceOf(b));
@@ -111,9 +142,11 @@ export function planRefusal(p: unknown): string {
   if (rate === null || typeof rate !== 'object') return 'A log plan needs a rate.';
   if (changes !== undefined && typeof changes !== 'boolean') return '"Only when it changes" is true or false.';
   if (tolerance !== undefined) {
-    const t = tolerance as { abs?: unknown; relPct?: unknown } | null;
+    const t = tolerance as { abs?: unknown; relPct?: unknown; absV?: unknown; absA?: unknown } | null;
     if (t === null || typeof t !== 'object') return 'A change tolerance has an absolute and a relative part.';
     if (!tolAbsOk(t.abs)) return `An absolute tolerance is 0 to ${TOL_ABS_MAX} in the reading's unit, not ${String(t.abs)}.`;
+    if (t.absV !== undefined && !tolAbsOk(t.absV)) return `A supply's voltage tolerance is 0 to ${TOL_ABS_MAX} V, not ${String(t.absV)}.`;
+    if (t.absA !== undefined && !tolAbsOk(t.absA)) return `A supply's current tolerance is 0 to ${TOL_ABS_MAX} A, not ${String(t.absA)}.`;
     if (!tolRelOk(t.relPct)) return `A relative tolerance is 0 to ${TOL_REL_MAX} %, not ${String(t.relPct)}.`;
   }
   if (rate.kind === 'every') return '';
@@ -132,16 +165,18 @@ export function planOf(p: LogPlan): LogPlan {
   const rate: LogRate = r.kind === 'every' ? { kind: 'every' } : r.kind === 'interval' ? { kind: 'interval', intervalS: r.intervalS } : { kind: 'mean', intervalS: r.intervalS };
   if (p.changes !== true) return { rate, format: p.format };
   const tol = toleranceOf(p);
-  return tol === null ? { rate, format: p.format, changes: true } : { rate, format: p.format, changes: true, tolerance: { abs: tol.abs, relPct: tol.relPct } };
+  return tol === null ? { rate, format: p.format, changes: true } : { rate, format: p.format, changes: true, tolerance: tolCopy(tol) };
 }
 
 /** How a plan is written in the events file: `rate=every; format=hmc`, `rate=mean 10 s; format=csv`, L1
  * `rate=every 10 s; format=hmc`; BL553 `rate=every on change (a row at least every 60 s); format=hmc`, and the same
  * words after any mode; BL557 `rate=every on change (tolerance 0.001 in the reading's unit + 0.1 % of the last row)
- * (a row at least every 60 s); format=hmc`. */
-export function planText(p: LogPlan): string {
+ * (a row at least every 60 s); format=hmc`, a supply's (`supply`) `(tolerance 0.01 V and 0.005 A + 0.1 % of the last
+ * row)`. */
+export function planText(p: LogPlan, supply = false): string {
   const tol = toleranceOf(p);
-  const chg = p.changes === true ? ` on change${tol === null ? '' : ` (${toleranceWords(tol)})`} (a row at least every ${KEEP_ROW_MS / 1000} s)` : '';
+  const words = tol === null ? '' : toleranceWords(tol, supply);
+  const chg = p.changes === true ? ` on change${words === '' ? '' : ` (${words})`} (a row at least every ${KEEP_ROW_MS / 1000} s)` : '';
   return `rate=${p.rate.kind === 'every' ? 'every' : `${p.rate.kind === 'mean' ? 'mean' : 'every'} ${p.rate.intervalS} s`}${chg}; format=${p.format}`;
 }
 

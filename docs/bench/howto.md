@@ -212,9 +212,11 @@ this computer, to download from Files and attach to an issue. While it is on, th
     when). The first reading after a start, a new file or a lost link is always written, and so is the last one
     before a stop. The file's header says it was written this way, and **Combine files** lets each row stand until
     the next. The size beside Start then says "at most", since a reading that changes every time writes every row.
-    Under the box, a **Tolerance** lets a noisy but steady reading write rows only on a real change: **Absolute**
-    (in the reading's own unit: V, A, Ω, °C …, as the meter's function or the supply's U and I) and **Relative**
-    (in % of the last row's value). A reading counts as changed when it is beyond the tolerance, as numpy's
+    Under the box, a **Tolerance** lets a noisy but steady reading write rows only on a real change: for a meter
+    **Absolute** (in the reading's own unit: V, A, Ω, °C …, as the meter's function), for a supply **Voltage** (V)
+    and **Current** (A) apart, and **Relative** (in % of the last row's value) for both. Under **Settings** the
+    tool's own plan, which reaches every instrument, shows all three absolute fields (**Meter**, **Supply,
+    voltage**, **Supply, current**) with a line saying which applies to which. A reading counts as changed when it is beyond the tolerance, as numpy's
     `isclose` decides it: |new − last row| > absolute + relative × |last row| (so with both set, their sum is the
     allowance). Both 0, the default, writes every change of the reading as sent. A flag such as Overrange, or an
     output switched on or off, always counts; a supply compares each channel's voltage and current, a mean its mean,

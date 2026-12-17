@@ -168,7 +168,7 @@ test('BL557 a supply: each of U1, I1, U2, I2 within the tolerance; an output on 
   log.reading(r(t0 + 5000, [null, null, null, null], false)); // all off: the held one written as taken
   const rows = dataRows(b.text(log.file as LogFile)).map((x) => x.split(';').slice(0, 4).join(';'));
   assert.deepEqual(rows, ['5.000E+00;1.0000E-01;;', '5.005E+00;1.1200E-01;;', '5.005E+00;1.1200E-01;0.000E+00;0.0000E+00', '5.009E+00;1.1300E-01;0.004E+00;0.0000E+00']);
-  assert.match(b.text(log.file as LogFile), /#Logged By;Instrument control, MEAS polled, PC clock, a row only when the reading changes \(tolerance 0\.01 in the reading's unit \+ 0 % of the last row\) and at least every 60 s\r\n/);
+  assert.match(b.text(log.file as LogFile), /#Logged By;Instrument control, MEAS polled, PC clock, a row only when the reading changes \(tolerance 0\.01 V and 0\.01 A \+ 0 % of the last row\) and at least every 60 s\r\n/);
   await b.end();
 });
 

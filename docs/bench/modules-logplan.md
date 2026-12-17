@@ -55,25 +55,38 @@ choice. Notes: [notes-L1.md](notes-L1.md).
 
 ## BL557: the tolerance of "only when it changes" ([notes-BL557.md](notes-BL557.md))
 
-- `log/plan.ts`: `LogPlan.tolerance?: Tolerance` (`{ abs, relPct }`; `abs` in the reading's unit, `relPct` in %),
-  kept by `planOf` only with `changes` and when either part is above 0; `toleranceOf(p)` (null: the exact compare),
+- `log/plan.ts`: `LogPlan.tolerance?: Tolerance` (`{ abs, relPct, absV?, absA? }`; `abs` a meter's, in the
+  reading's unit, `absV`/`absA` a supply's voltage and current, each falling back to `abs` when absent, as plans
+  stored before had it; `relPct` in % for both), kept by `planOf` (`tolCopy`) only with `changes` and when any part
+  is above 0; `toleranceOf(p)` (null: the exact compare), `TolQuantity`, `absFor(t, q)`, `tolFor(t, q)` (one
+  quantity's `{ abs, relPct }`, null when both are 0),
   `withinTolerance` (numpy's isclose: same while |new − last| <= abs + relPct / 100 × |last|), `sameValue(next, last,
   tol)` (text equal, or two numbers within; a blank, an off channel or an over range only as text), `TOL_ABS_MAX`,
-  `TOL_REL_MAX`, `tolAbsOk`, `tolRelOk`; `planRefusal`, `samePlan`, `planText` take it; `toleranceWords` and
-  `TOLERANCE_RE` (`(tolerance 0.001 in the reading's unit + 0.1 % of the last row)`) for the headers and the combine.
-- `log/instrumentLog.ts`: `tol`; the meter compares with `sameValue` (exact when either value is no number), the
-  supply each of U1, I1, U2, I2, a mean `sameMean` field by field; the held reading's own text (`heldText`,
+  `TOL_REL_MAX`, `tolAbsOk`, `tolRelOk`; `planRefusal`, `samePlan`, `planText(p, supply)` take it;
+  `toleranceWords(t, supply)` ('' when the kind's own parts are 0) and `TOLERANCE_RE` (a meter's `(tolerance 0.001
+  in the reading's unit + 0.1 % of the last row)`, groups 1 and 4; a supply's `(tolerance 0.01 V and 0.005 A + 0.1 %
+  of the last row)`, groups 2–4) for the headers, the events file and the combine.
+- `log/instrumentLog.ts`: `tol` (the plan's), `tolM`, `tolV`, `tolA` (`tolFor`); the meter compares with `tolM`
+  (exact when either value is no number), the supply U1 and U2 with `tolV`, I1 and I2 with `tolA`, a mean
+  `sameMean` field by field (`meanTol(k)`, overridden by `SupplyLog`; `isSupply` picks the words); the held
+  reading's own text (`heldText`,
   `heldTexts`) is the closing row. `tolWords` goes into `#Logged By` (`hmcFormat.ts` `tol`) and the CSV `# Rows:`
   line (`csvFormat.ts` `rateLine`'s `tol`).
-- `log/combine.ts`: `DataHead.tol` (`0.001 in the column's unit + 0.1 %`), said in the combined header's period
-  words.
-- `view/logPlan.ts`: `planValue` adds `-tol<abs>_<rel>` after `-chg`; `planFromValue` reads it.
-- `view/planMode.ts`: `withTolerance`, `tolOf`, `parseTolAbs`, `parseTolRel` ("0,001", "1e-3", "0.1 %"; empty is
-  0), `tolNumber`, `tolWords`; `withChg`/`withChanges` carry the tolerance; `planSummary(p, t, unit)` "…, only when
-  it changes by more than 0.001 V + 0.1 %" (`bench.plan.v.tol`).
-- `components/Bench/LogPlan.tsx`: `TolField` (`data-field="tol-abs"`, `"tol-rel"`, refused in place with
-  `data-said="tol-abs-bad"` / `"tol-rel-bad"`), in a `data-field="tolerance"` fieldset under the box while it is on,
-  with `data-said="tolerance"` (the isclose line); `PlanControl`'s `tolUnit` (the meter's unit, "V or A" for a
-  supply, else "in the reading's unit"; Settings' HMC8042 row passes "V or A"); `planWord(p, t, unit)`,
-  `tolUnitOf`. Words in `lib/ui/i18n/benchPlan.ts` (`bench.plan.tol*`). Tests `log/tolerance.test.ts` (8).
-- `worker/protocol.ts`: PROTOCOL 16.
+- `log/combine.ts`: `DataHead.tol` (`0.001 in the column's unit + 0.1 %`, a supply's `0.01 V and 0.005 A + 0.1 %`),
+  said in the combined header's period words.
+- `view/logPlan.ts`: `planValue` adds `-tol<abs>_<rel>` after `-chg`, then `_v<V>` and `_a<A>` where given;
+  `planFromValue` reads both (older values too).
+- `view/planMode.ts`: `TolKind` (`meter`, `supply`, `any`), `withTolerance`, `withSupplyTolerance(p, 'V' | 'A', n)`
+  (writes both parts, so neither follows `abs` after), `tolOf`, `parseTolAbs`, `parseTolRel` ("0,001", "1e-3", "0.1 %"; empty is
+  0), `tolNumber`, `tolWords(tol, unit, t, kind)`; `withChg`/`withChanges` carry the tolerance; `planSummary(p, t,
+  unit, kind)` "…, only when it changes by more than 0.001 V + 0.1 %", a supply's "0.01 V / 0.005 A + 0.1 %", the
+  tool's with a supply's parts "0.5 for a meter, 0.01 V / 0.005 A for a supply + 0.1 %" (`bench.plan.v.tol`).
+- `components/Bench/LogPlan.tsx`: `TolField` (`data-field="tol-abs"`, `"tol-absV"`, `"tol-absA"`, `"tol-rel"`,
+  refused in place with `data-said="tol-<part>-bad"`), in a `data-field="tolerance"` fieldset under the box while it
+  is on, with `data-said="tolerance"` (the isclose line); `PlanControl`'s `tolKind` (a meter: Absolute; a supply:
+  Voltage and Current; the tool's level, the default: Meter, Supply, voltage and Supply, current with
+  `data-said="tolerance-which"`) and `tolUnit` (the meter's unit, else "in the reading's unit"); Settings' model rows
+  pass `tolKindOfModel(model)`; `planWord(p, t, unit, kind)`, `tolUnitOf`, `tolKindOf`. Words in
+  `lib/ui/i18n/benchPlan.ts` (`bench.plan.tol*`). Tests `log/tolerance.test.ts` (8), `log/toleranceSupply.test.ts` (9).
+- `worker/protocol.ts`: PROTOCOL 17 (16 brought `tolerance`; 17 its `absV`/`absA`).
+- `worker/plans.ts`: the events file's `plan` line says a supply's (driver `hmc8042`) tolerance in V and A.
