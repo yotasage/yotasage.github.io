@@ -23,3 +23,6 @@ recommendations on O11 compared), [review-o11-gemini.md](review-o11-gemini.md) a
 - Before step 5: the receiver's count log needs torn-write recovery; OPFS full during a long outage needs a defined
   pause and banner; the Rust build's `Unicode-3.0` licence (`unicode-ident`) needs the owner's decision.
 - The guide states unverified points as risks with their outcome for the visitor (D85).
+- The named tunnel's route `reachtest.yotasage.com` → `http://localhost:8787` is **kept for now** (owner, 2026-12-18):
+  anything that listens on port 8787 on the owner's PC is public through it, so no other program is started on that
+  port; the random subdomain of D90 is made when the rehearsal runs.
