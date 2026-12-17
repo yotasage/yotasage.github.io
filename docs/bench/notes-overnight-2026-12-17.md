@@ -28,12 +28,13 @@ ready to go to main when the owner says so.
 
 PROTOCOL went from 9 to 14 (additive fields and commands only).
 
-## Checked at the end (Node 22.24.0, static export of the branch)
+## Checked at the end (Node 22.24.0, static export of the branch, after L3 and 906d8083)
 
-- `npm test`: 2 395 of 2 401 pass; the 3 failures are the plotter's known timing budgets (no plotter file changed), 3 skipped.
-- Bench unit tests 312/312; typecheck (no cache), check:repo and build:export (71 routes) pass.
-- Browser harness: the full run 230/230 (after fcd03768 fixed n4/n5, which read the oldest file since C9's newest-first order), `--serial` 22/22.
-- Known flakes: `--m2` t1 (the size an hour read twice while a simulated value changes; BL559, since fixed) and one `--k4` start that lost its DevTools socket before any check.
+- `npm test`: 2 415 of 2 420 pass; the 2 failures are the plotter's known timing budgets (no plotter file changed), 3 skipped.
+- Bench unit tests 330/330; typecheck (no cache), check:repo and build:export (71 routes) pass.
+- Browser harness: the full run 233/233 (after fcd03768 fixed n4/n5 and 906d8083 l6's too-broad probe), `--serial` 22/22.
+- Not run: the serial monitor's own harness (`scripts/harness/serial`, `npm run check`), whose `playwright-core` is not installed in this worktree (installing waits for the owner); L3 changed its shared journal (`lib/serial/logger/journal.ts`, additive fields), and the serial monitor's unit tests in `npm test` pass. Run it where its harness is installed before merging.
+- Known flake left: one `--k4` start that lost its DevTools socket before any check.
 
 ## For the owner's morning
 
@@ -41,4 +42,5 @@ PROTOCOL went from 9 to 14 (additive fields and commands only).
 2. **Choices made for you** (each with its reason in the step's notes): Disconnect stays on a lost card (the only way to stop the endless tries) and moves to Pause's place there (C7f); the Files view uses a sort select and a direction button, filters reset on reload while the sort is kept (C9); compression is on by default, the folder copy stays plain, tiny files are compressed too (BL552); "only when it changes" compares the instrument's text exactly (BL553; since L1 it goes with every mode, a mean too); the logging modes' words and controls (L2: "One reading every x s", a mean's seconds as a list, leaving a mean goes back to HMC).
 3. **Questions:** BL557 (a tolerance for "only when it changes": a meter's last digit moves with noise, so it saves little on meters); BL558 (compress in the folder too).
 4. **Still yours:** the card experiments (`?cards=trends|sizes`), left as they are.
-5. **Not done, waiting on you or a real instrument:** BL521, BL529, BL532–BL536, BL539–BL541, BL543.
+5. **The owner's check-in (morning):** built as L1–L3 (logging modes with "One reading every x s", "Only when it changes" for every mode, the combined file's .gz, "Compress while logging", off by default): see the Built table and notes-L1.md to notes-L3.md. Left of it: BL560.
+6. **Not done, waiting on you or a real instrument:** BL521, BL529, BL532–BL536, BL539–BL541, BL543.
