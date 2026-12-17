@@ -50,3 +50,10 @@ two columns with V over mA).
 - The coordinator's defaults, open to the owner: each order kept by instrument key in the page's settings; new instruments go last; a keyboard and
   menu way too ("Move earlier" / "Move later" in the ⋯ menu, and Alt+arrow keys on a focused card); on a phone a
   long press starts the drag.
+
+## The next steps (owner, 2026-12-17)
+
+- **C7e** takes in BL550 with the dragging: on the cards, Connect and Disconnect stand in the same place, and Pause
+  and Resume too, so the mouse need not move between them (the card's action row, which C7e touches anyway).
+- **C9** is BL548, after C7e: the Files view sorts (date and time, name, size, model or instrument), filters (kind,
+  model) and searches.
