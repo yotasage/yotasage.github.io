@@ -65,6 +65,8 @@ export async function c6Checks(page, { check, boot, shots }) {
   await page.click(`${cardOf(serial2)}.querySelector('[data-act="card-more"]')`);
   await until('the card\'s menu', 3000, () => page.eval(`${cardOf(serial2)}.querySelector('[data-act="remove"]') !== null`));
   const menuFocus = await page.eval(FOCUS);
+  // BL554: the menu opens on its first enabled item (Move earlier since step C7e, when the card can move), as a menu does.
+  const menuFirst = await page.eval(`(() => { const b = [...${cardOf(serial2)}.querySelectorAll('[data-act="card-earlier"], [data-act="card-later"], [data-act="remove"]')].find((x) => !x.disabled); return b ? b.dataset.act : null; })()`);
   await page.click(`${cardOf(serial2)}.querySelector('[data-act="remove"]')`);
   await until('Remove\'s dialog', 3000, () => page.eval(`${DIALOG} !== null && ${DIALOG}.open`));
   const dlg1 = await page.eval(READ_DIALOG);
@@ -77,10 +79,10 @@ export async function c6Checks(page, { check, boot, shots }) {
   await confirmRemove(page, serial2, 3);
   await sleep(300);
   const after1 = { cards: await page.eval(READ_PANELS), roster: await page.eval(ROSTER), focus: await page.eval(FOCUS) };
-  check('rm1 Remove on a card\'s menu: its dialog (no port option for a simulated one, Cancel focused), Escape keeps it with the focus on ⋯; Remove takes it out of the cards and the roster',
-    menuFocus === 'remove' && dlg1.open && dlg1.forget === null && /^Remove .+\?$/.test(dlg1.title) && /Hidden instruments/.test(dlg1.text) && /disconnected first/.test(dlg1.text) && dlg1.focus === 'remove-cancel'
+  check('rm1 Remove on a card\'s menu: the focus on its first enabled item, its dialog (no port option for a simulated one, Cancel focused), Escape keeps it with the focus on ⋯; Remove takes it out of the cards and the roster',
+    menuFocus === menuFirst && menuFirst !== null && dlg1.open && dlg1.forget === null && /^Remove .+\?$/.test(dlg1.title) && /Hidden instruments/.test(dlg1.text) && /disconnected first/.test(dlg1.text) && dlg1.focus === 'remove-cancel'
       && esc.focus === 'card-more' && esc.cards === 4 && after1.cards.length === 3 && after1.cards.every((p) => p.status === 'connected') && after1.roster.length === 3 && !after1.roster.some((r) => r.includes(serial2)) && after1.focus === 'tab instruments',
-    `menu focus ${menuFocus}; dialog "${dlg1.title}" (${dlg1.forget === null ? 'no port option' : 'port option'}, focus ${dlg1.focus}): "${dlg1.text.slice(0, 120)}…"; after Escape ${esc.cards} cards, focus ${esc.focus}; after Remove ${after1.cards.length} cards (${after1.cards.map((p) => p.serial).join(', ')}), roster ${after1.roster.join(' | ')}, focus ${after1.focus}`);
+    `menu focus ${menuFocus} (first enabled item ${menuFirst}); dialog "${dlg1.title}" (${dlg1.forget === null ? 'no port option' : 'port option'}, focus ${dlg1.focus}): "${dlg1.text.slice(0, 120)}…"; after Escape ${esc.cards} cards, focus ${esc.focus}; after Remove ${after1.cards.length} cards (${after1.cards.map((p) => p.serial).join(', ')}), roster ${after1.roster.join(' | ')}, focus ${after1.focus}`);
 
   // ---- rm2: Settings' list, Show again, Connect all -------------------------------------------------------------------
   const s2 = await showAgain(page, serial2, 4);
