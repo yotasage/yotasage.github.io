@@ -1,4 +1,4 @@
-// Instrument control, the page in a browser: the checks of step M2 (t1–t7), a log's rate and format, the size an
+// Instrument control, the page in a browser: the checks of step M2 (t1–t8, and t9 for BL531), a log's rate and format, the size an
 // hour beside Start, and "Stop after" / "Stop at" (D69–D71). Called by check.mjs after step K4's checks (and alone
 // with `--m2`). One run of a minute does most of it: meter 1 is set to the mean over 10 s as plain CSV on its card's
 // back, a run stop time of 0:01 is chosen before Start all, and the run stops by itself; its files are then read:
@@ -20,6 +20,9 @@ const STOP_STATE = (el) => `(() => { const s = ${el}; if (!s) return null; const
   return { stop: s.dataset.stop, said: said ? said.textContent : '', left: said && said.dataset.left !== undefined ? Number(said.dataset.left) : null, why: why ? why.textContent : '' }; })()`;
 const SIZES = `${PANELS}.map((p) => { const s = p.querySelector('[data-testid="bench-size"]'); return s ? Number(s.dataset.bytes) : 0; })`;
 const SIZE_ALL = `(() => { const s = ${SESSION}.querySelector('[data-testid="bench-size-all"]'); return s ? { bytes: Number(s.dataset.bytes), text: s.textContent } : null; })()`;
+/** BL531: the stop tags (time left) in a scope: scope (run or inst), seconds left, text, right edge past the window. */
+const TAGS = (scope) => `[...${scope}.querySelectorAll('[data-testid="bench-stop-tag"]')].map((e) => ({ scope: e.dataset.scope, left: Number(e.dataset.left), text: (e.querySelector('[data-visible]') || e.firstChild).textContent, all: e.textContent, mark: e.querySelector('svg') !== null, past: e.getBoundingClientRect().right > innerWidth + 0.5, key: (e.closest('[data-order-key]') || { dataset: {} }).dataset.orderKey }))`;
+const STRIP = `document.querySelector('[data-testid="bench-log-strip"]')`;
 const DROPPED = `(() => { const d = document.querySelector('[data-testid="bench-stop-dropped"]'); return d ? d.textContent : null; })()`;
 
 /** Two sizes an hour read a moment apart: the worker's figure follows the length of the last reading, a character in about 30 (within 5 %). */
@@ -138,7 +141,8 @@ export async function m2Checks(page, { check, boot, shots, download }) {
   await sleep(500);
   await page.eval(`${IN(0, '[data-testid="bench-plan"]')}.scrollIntoView(); 1`);
   await sleep(300);
-  const phone = await page.eval(`({ ...${OVERFLOW}, wide: [...document.querySelectorAll('[data-testid="bench-session"] *, [data-testid="bench-plan"] *, [data-testid="bench-stop"] *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 0.5).length })`);
+  const stripRun = await page.eval(TAGS(STRIP));
+  const phone = await page.eval(`({ ...${OVERFLOW}, wide: [...document.querySelectorAll('[data-testid="bench-session"] *, [data-testid="bench-plan"] *, [data-testid="bench-stop"] *, [data-testid="bench-log-strip"] *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 0.5).length })`);
   await shot('m2-phone');
   await page.size(1280, 900);
   await page.click(`${THEME_GROUP}.querySelectorAll('button')[1]`);
@@ -205,6 +209,27 @@ export async function m2Checks(page, { check, boot, shots, download }) {
   await setStop(page, STOP_OF(CARD(1)), 'after', '0:10');
   await until('meter 2 stop set', 3000, () => page.eval(`(${STOP_STATE(STOP_OF(CARD(1)))} || {}).stop === 'set'`));
   const own = await page.eval(STOP_STATE(STOP_OF(CARD(1))));
+  // BL531: meter 2's own stop on its front's line in the bench view (its card turned to the front first, so no
+  // inspector lies over the fronts), and on the phone's log strip; then back to the cards and its back.
+  await page.click(IN(1, '[data-act="flip"]'));
+  await until('meter 2 front', 3000, () => page.eval(`${STOP_OF(CARD(1))} === null`));
+  await page.click(`document.querySelector('[data-act="page-view"] [data-view="bench"]')`);
+  await until('the bench view', 4000, () => page.eval(`document.querySelector('[data-testid="bench-deck"]') !== null`));
+  await until('a front\'s stop tag', 3000, () => page.eval(`${TAGS('document')}.length > 1`)).catch(() => {});
+  const fronts = await page.eval(TAGS(`document.querySelector('[data-testid="bench-deck"]')`));
+  await page.size(390, 844, true);
+  await sleep(500);
+  // One front at a time on a phone: meter 2's tab.
+  if (fronts.length === 1) await page.eval(`(() => { const b = document.getElementById(${JSON.stringify(`bench-deck-tab-${fronts[0].key}`)}); if (b) b.click(); return 1; })()`);
+  await sleep(300);
+  const phoneTags = await page.eval(`({ deck: ${TAGS(`document.querySelector('[data-testid="bench-deck"]')`)}, strip: ${TAGS(STRIP)}, scroll: document.documentElement.scrollWidth, inner: innerWidth, stripH: Math.round(${STRIP}.getBoundingClientRect().height) })`);
+  await shot('m2-bl531-phone');
+  await page.size(1280, 900);
+  await page.click(`document.querySelector('[data-act="page-view"] [data-view="cards"]')`);
+  await until('the cards', 4000, () => page.eval(`${PANELS}.length === 4`));
+  await sleep(300);
+  if (await page.eval(`${STOP_OF(CARD(1))} === null`)) await page.click(IN(1, '[data-act="flip"]'));
+  await until('meter 2 back again', 3000, () => page.eval(`${STOP_OF(CARD(1))} !== null`));
   await page.click(`${STOP_OF(CARD(1))}.querySelector('[data-act="stop-cancel"]')`);
   await until('meter 2 stop cancelled', 3000, () => page.eval(`(${STOP_STATE(STOP_OF(CARD(1)))} || {}).stop === 'none'`));
   await page.click(IN(1, '[data-act="flip"]'));
@@ -223,6 +248,12 @@ export async function m2Checks(page, { check, boot, shots, download }) {
     live.stop === 'set' && live.left >= 1790 && live.left <= 1800 && stillLogging && own.stop === 'set' && /Stops in 0:0\d:\d\d/.test(own.said)
     && kept !== null && dropped !== null && /reloaded before the stop time you set/.test(dropped) && gone,
     `"${live.said}" then Cancel, still logging ${stillLogging}; meter 2's own "${own.said}"; kept ${kept}; after the reload "${(dropped ?? 'nothing said').slice(0, 90)}…", OK → ${gone ? 'gone' : 'still there'}`);
+
+  const tagOk = (list, scope, lo, hi) => list.length === 1 && list[0].scope === scope && list[0].left >= lo && list[0].left <= hi && !list[0].past;
+  check('t9 BL531: the time left is on the phone\'s log strip (the run\'s, then the next instrument\'s) and on the logging front\'s line in the bench view, also at 390 px, where the strip stays one line',
+    tagOk(stripRun, 'run', 50, 60) && stripRun[0].mark && /^0:00:\d\d$/.test(stripRun[0].text) && /^Stops in 0:00:\d\d/.test(stripRun[0].all) && tagOk(fronts, 'inst', 590, 600) && /^Stops in 0:0\d:\d\d$/.test(fronts[0].text)
+    && tagOk(phoneTags.deck, 'inst', 585, 600) && tagOk(phoneTags.strip, 'inst', 585, 600) && /^0:0\d:\d\d$/.test(phoneTags.strip[0].text) && /^Next stop in 0:0\d:\d\d.*HMC8012 SIM0002 stops at /.test(phoneTags.strip[0].all) && phoneTags.scroll <= phoneTags.inner && phoneTags.stripH <= 72,
+    `strip during t4 ${JSON.stringify(stripRun)}; fronts ${JSON.stringify(fronts)}; at 390 px ${JSON.stringify(phoneTags)}`);
 
   await page.eval(`localStorage.removeItem('bench.settings'); 1`);
 }

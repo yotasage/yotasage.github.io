@@ -398,3 +398,16 @@
   font-size: 0.75rem;
   overflow-wrap: anywhere;
 }
+
+/* BL531: a stop's time left on a front's line and the phone's log strip (StopTag). */
+.stopTag {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  color: var(--bn-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

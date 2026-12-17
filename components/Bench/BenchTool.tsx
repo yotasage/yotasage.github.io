@@ -27,6 +27,7 @@ import InstrumentsView from './InstrumentsView';
 import { fmtDuration, LiveBus } from './live';
 import { simNames, whyText } from './Nickname';
 import SessionBar, { LogStrip } from './SessionBar';
+import { RunStopContext, soonestStop } from './StopAfter';
 import { usePlanSync } from './LogPlan';
 import SettingsPanel from './SettingsPanel';
 
@@ -463,6 +464,7 @@ export default function BenchTool() {
 
   return (
     <DiagOpenContext.Provider value={opener}>
+      <RunStopContext.Provider value={snap !== null ? snap.stopAt : null}>
       <RemoveHost client={client} instruments={instruments} guard={guard}>
       <div className={frame.shell} ref={shell} data-bench-tab={tab}>
         <AppBar tab={tab} note={<BenchNote />} />
@@ -519,10 +521,11 @@ export default function BenchTool() {
           </div>
         </div>
 
-        {client !== null && ready && logging && since > 0 && <LogStrip since={since} guard={guard} bus={bus} client={client} run={run} />}
+        {client !== null && ready && logging && since > 0 && <LogStrip since={since} guard={guard} bus={bus} client={client} run={run} stop={soonestStop(snap !== null ? snap.stopAt : null, instruments)} />}
         {client !== null && debugOpen && <DebugDialog client={client} settings={settings} log={snap !== null ? snap.debug : null} view={{ view: settings.view, diagnosticsOpen: tab === 'diagnostics', simulated: snap !== null && snap.simulated, boot: snap !== null ? snap.boot : null }} onClose={closeDebug} />}
       </div>
       </RemoveHost>
+      </RunStopContext.Provider>
     </DiagOpenContext.Provider>
   );
 }

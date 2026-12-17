@@ -21,6 +21,7 @@ import { Ident, instName } from './Nickname';
 import FrontActions from './FrontActions';
 import { NextTry, useConnect } from './LinkRetry';
 import OrderButtons from './OrderButtons';
+import { FrontStop } from './StopAfter';
 
 /** What a panel shows that is the page's own: kept by the bench while it is not drawn, gone with the visit. */
 export interface PanelView {
@@ -549,6 +550,7 @@ function FrontPanel({ inst, busy, guard, bus, client, run, settings, memory, onD
           <span className={bench.mark} aria-hidden="true" />
           {t(pillText)}
         </span>
+        <FrontStop own={inst.stopAt} logging={inst.logging} />
         {inst.file !== null && <span className={styles.file} title={inst.file}>{inst.file}</span>}
         <OrderButtons id={key} place={place} count={count} onOrder={onOrder} />
       </header>
