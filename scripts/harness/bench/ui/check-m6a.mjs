@@ -1,4 +1,4 @@
-// Instrument control, the page in a browser: the checks of step M6a (z1–z8), the clocks (D74, D75) and the combined
+// Instrument control, the page in a browser: the checks of step M6a (z1–z9; z9: BL538), the clocks (D74, D75) and the combined
 // file (D73). Called by check.mjs after step M2's checks (and alone with `--m6a`). The page is opened on
 // `#sim-ownlog`: the simulated bench with the second meter's own log running, as when the owner starts it at the
 // meter. The simulated clocks start at the owner's four offsets (lib/bench/sim/bench.ts SIM_CLOCKS, copied below).
@@ -19,13 +19,25 @@ const KEYS = ['HMC8012:SIM0001', 'HMC8012:SIM0002', 'HMC8042:SIM0003', 'HMC8042:
 
 const HOOK = `(() => {
   if (window.__m6) return;
-  window.__m6 = { posts: [], delay: 0 };
+  window.__m6 = { posts: [], delay: 0, held: false, after: [] };
   const post = Worker.prototype.postMessage;
   Worker.prototype.postMessage = function (m, ...rest) {
     if (m !== null && typeof m === 'object' && (m.type === 'clocks' || m.type === 'combine')) window.__m6.posts.push(JSON.parse(JSON.stringify(m)));
     if (m !== null && typeof m === 'object' && m.type === 'combine' && window.__m6.delay > 0) {
       const w = this;
-      setTimeout(() => post.call(w, m, ...rest), window.__m6.delay);
+      const k = window.__m6;
+      // BL538: a Cancel posted while a make is held goes right after it, so it reaches a combine that runs.
+      if (m.action === 'cancel' && k.held) {
+        k.after.push(() => post.call(w, m, ...rest));
+        return undefined;
+      }
+      k.held = true;
+      k.after = [];
+      setTimeout(() => {
+        k.held = false;
+        post.call(w, m, ...rest);
+        for (const f of k.after.splice(0)) f();
+      }, k.delay);
       return undefined;
     }
     return post.call(this, m, ...rest);
@@ -106,6 +118,26 @@ function expected(rows, T, keepMs, width) {
   for (let i = 0; i < rows.length && rows[i].t <= T; i++) lo = i;
   if (lo < 0 || (lo === rows.length - 1 && T > rows[lo].t) || T - rows[lo].t > keepMs) return new Array(width).fill('');
   return rows[lo].fields;
+}
+
+// BL538 (z9): the worker's Blob reads take 400 ms more while on, so a Cancel reaches a combine that runs (set over
+// the worker's own DevTools session, as check-k4.mjs's refusal of the folder is).
+const SLOW = (on) => `(() => {
+  if (self.__m6slow === undefined) {
+    self.__m6slow = false;
+    const ab = Blob.prototype.arrayBuffer;
+    Blob.prototype.arrayBuffer = function () { const p = ab.call(this); return self.__m6slow ? p.then((x) => new Promise((ok) => setTimeout(() => ok(x), 400))) : p; };
+  }
+  self.__m6slow = ${on};
+  return true;
+})()`;
+
+async function slowReads(page, on) {
+  let n = 0;
+  for (const w of [...(page.workers ?? [])].reverse()) {
+    try { if (await Promise.race([w.eval(SLOW(on)), sleep(3000).then(() => false)])) n++; } catch { /* a worker of an earlier load */ }
+  }
+  return n;
 }
 
 export async function m6aChecks(page, { check, boot, shots, download }) {
@@ -319,6 +351,28 @@ export async function m6aChecks(page, { check, boot, shots, download }) {
   check('z7 a file the worker does not know is refused in words ("Not made: One of the files is gone.") and no combined file is added; the rate list offers exactly 0.2, 0.5, 1, 2, 5, 10 and 60 s',
     c7.refused === 'Not made: One of the files is gone.' && c7.made === null && after7 === before7 && rates === '200:0.2 s,500:0.5 s,1000:1 s,2000:2 s,5000:5 s,10000:10 s,60000:60 s',
     `"${c7.refused}"; combined files ${before7} → ${after7}; rates ${rates}`);
+
+  // ---- z9 (BL538): Cancel beside the wait stops the combine; its half-made file is not kept ----------------------------
+  const before9 = (await page.eval(READ_FILES)).filter((f) => /^Combined_/.test(f.name)).length;
+  const slowed = await slowReads(page, true); // a combine of a few kB is over in a moment: its reads take 400 ms each here
+  await page.eval(`window.__m6.delay = 1500; 1`);
+  await page.click(`document.querySelector('[data-act="comb-make"]')`);
+  await sleep(300);
+  const btn9 = `document.querySelector('[data-act="comb-cancel"]')`;
+  const offered = await page.eval(`${btn9} ? ${btn9}.textContent : null`);
+  await page.click(btn9);
+  await sleep(100);
+  const pressed = await page.eval(`${btn9} ? ${btn9}.textContent + (${btn9}.disabled ? ' (off)' : '') : null`);
+  await until('the cancel', 10000, async () => page.eval(`document.querySelector('[data-testid="bench-combine"] [data-said="cancelled"]') !== null`), 100);
+  await page.eval(`window.__m6.delay = 0; 1`);
+  await slowReads(page, false);
+  await sleep(500);
+  const c9 = await page.eval(COMBINE);
+  const after9 = (await page.eval(READ_FILES)).filter((f) => /^Combined_/.test(f.name)).length;
+  const gone9 = await page.eval(`${btn9} === null`);
+  check('z9 (BL538) while a combined file is made a Cancel shows beside Make ("Cancelling…" once pressed); the worker stops it, the page says "Cancelled: no combined file was kept." and no combined file is added',
+    slowed > 0 && offered === 'Cancel' && pressed === 'Cancelling… (off)' && /Cancelled: no combined file was kept\./.test(c9.text) && c9.made === null && c9.refused === null && after9 === before9 && gone9,
+    `reads slowed in ${slowed} worker(s); offered "${offered}", pressed "${pressed}"; made ${JSON.stringify(c9.made)}, refused ${JSON.stringify(c9.refused)}; combined files ${before9} → ${after9}; Cancel gone ${gone9}`);
 
   // ---- z8: 390 px without overflow (the dialog open too), 44 px tick boxes, dark contrast, Bokmål --------------------------
   await page.size(390, 844);

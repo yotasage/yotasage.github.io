@@ -79,3 +79,34 @@ test('D70 a plan changed during a log applies at the next start; a refused plan 
   assert.deepEqual(again.files('data').filter((f) => f.current).map((f) => f.name).sort(), [`HMC8012_${SERIALS[1]}_1.csv`, `HMC8042_${SERIALS[3]}_1_avg10s.csv`]);
   await again.end();
 });
+
+test('BL530 plans: the page\'s levels (instrument, model, tool) reach the worker without a Start, so an instrument first seen during a "Start all" run joins with its plan; a change during a log applies at its next start; a refused one changes nothing', async () => {
+  const r = makeRig();
+  await r.run(r.client.start());
+  r.sim.ports[1].present = false; // M2 is not plugged in when the visit starts
+  r.sim.changed();
+  await r.run(r.client.connect());
+  await r.clock.advance(1500);
+  assert.ok(!r.state().instruments.some((i) => i.key === M2), 'M2 is not known to the worker yet');
+  await r.run(r.client.plans({ tool: every('hmc'), models: { HMC8012: mean10 }, keys: { [S2]: every('csv') } }));
+  assert.deepEqual([r.inst(M1).plan, r.inst(S1).plan, r.inst(S2).plan], [mean10, every('hmc'), every('csv')]);
+  await assert.rejects(r.run(r.client.plans({ tool: every('hmc'), models: { HMC8012: { rate: { kind: 'mean', intervalS: 10 }, format: 'hmc' } }, keys: {} })), /HMC8012: .*plain CSV/);
+  assert.deepEqual(r.inst(M1).plan, mean10, 'a refused one changes nothing');
+  await r.run(r.client.startLog()); // Start all, as an old page would send it: no plan
+  assert.equal(r.state().runAll, true);
+  await r.clock.advance(2000);
+  r.sim.ports[1].present = true;
+  r.sim.changed();
+  await r.clock.advance(3000);
+  assert.deepEqual([r.inst(M2).status, r.inst(M2).logging], ['connected', true], 'M2 joins the run');
+  assert.deepEqual([r.inst(M2).plan, r.inst(M2).logPlan], [mean10, mean10], 'with its model\'s plan, not the default');
+  await r.run(r.client.plans({ tool: every('csv'), models: {}, keys: {} }));
+  assert.deepEqual([r.inst(M2).plan, r.inst(M2).logPlan], [every('csv'), mean10], 'a running log keeps its plan');
+  assert.ok(r.events().some((f) => f[1] === M2 && f[2] === 'plan' && f[3] === 'rate=every; format=csv; applies=next start'));
+  await r.clock.advance(12_000);
+  await r.run(r.client.stopLog());
+  await r.clock.advance(1500);
+  const names = r.files('data').map((f) => f.name).sort();
+  assert.deepEqual(names, [`HMC8012_${SERIALS[0]}_1_avg10s.csv`, `HMC8012_${SERIALS[1]}_1_avg10s.csv`, `HMC8042_${SERIALS[2]}_1.CSV`, `HMC8042_${SERIALS[3]}_1.csv`]);
+  await r.end();
+});

@@ -57,7 +57,8 @@ export interface CombineOptions {
   write(bytes: Uint8Array, rows: number): void;
   /** Input rows read so far of all (about every `sliceMs`, and once at the end with `done` = `total`). */
   progress?(done: number, total: number): void;
-  /** True: stop (the promise rejects with "Stopped."). Asked about every `sliceMs`. */
+  /** True: stop (the promise rejects with "Stopped."). Asked about every `sliceMs` and after each read of an input
+   * (BL538: a Cancel that comes while a short combine waits for its files stops it too). */
   stopped?(): boolean;
   /** Real ms, for the slices; default `performance.now()`. */
   now?(): number;
@@ -587,6 +588,7 @@ export async function combineFiles(sources: readonly CombineSource[], o: Combine
     return d;
   };
   for (const tr of list) await tr.fill();
+  if (o.stopped?.()) throw new Error('Stopped.');
   let lo = Number.POSITIVE_INFINITY;
   for (const tr of list) if (tr.nextT < lo) lo = tr.nextT;
   let t = lo === Number.POSITIVE_INFINITY ? 0 : Math.ceil(lo / rate) * rate;
@@ -595,7 +597,10 @@ export async function combineFiles(sources: readonly CombineSource[], o: Combine
     for (let i = 0; i < n; i++) {
       const tr = list[i];
       for (;;) {
-        if (!tr.ready) await tr.fill();
+        if (!tr.ready) {
+          await tr.fill();
+          if (o.stopped?.()) throw new Error('Stopped.');
+        }
         if (tr.nextT > t) break;
         tr.take();
       }

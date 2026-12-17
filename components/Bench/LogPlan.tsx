@@ -1,7 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { type LogPlan, samePlan } from '../../lib/bench/log/plan';
 import { PLAN_VALUES, type PlanValue, planFromValue, planValue, sizeOf } from '../../lib/bench/view/logPlan';
-import { type BenchSettings, chainOf, inherited, instrumentScope, isSet, resolve, setView, TOOL } from '../../lib/bench/view/settings';
+import { type BenchSettings, chainOf, inherited, instrumentScope, isSet, planLevels, resolve, setView, TOOL } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { InstrumentView } from '../../lib/bench/worker/protocol';
 import { type TFunc, useI18n } from '../../lib/ui/i18n';
@@ -29,6 +29,26 @@ export function plansOf(s: BenchSettings, insts: readonly InstrumentView[]): Rec
   const out: Record<string, LogPlan> = {};
   for (const i of insts) out[i.key] = planOfInst(s, i);
   return out;
+}
+
+/** BL530: the plan settings go to the worker whenever they change (and once it is ready), so an instrument that
+ * first connects during a "Start all" run joins with the visitor's plan, not the default. A send that fails is sent
+ * again with the next change. */
+export function usePlanSync(client: BenchClient | null, ready: boolean, s: BenchSettings): void {
+  const sent = useRef('');
+  const levels = useMemo(() => planLevels(s), [s]);
+  useEffect(() => {
+    if (client === null || !ready) {
+      sent.current = '';
+      return;
+    }
+    const text = JSON.stringify(levels);
+    if (text === sent.current) return;
+    sent.current = text;
+    client.plans(levels).catch(() => {
+      if (sent.current === text) sent.current = '';
+    });
+  }, [client, ready, levels]);
 }
 
 /** The size an hour of a Start all: every instrument that would start, with its plan; 0 when none is known. */

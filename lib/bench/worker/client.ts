@@ -1,7 +1,7 @@
 // The page's end of the bench worker: commands as promises, the state as one object to subscribe to. Runs in Node
 // too (the tests put it straight on a core); spawn.ts makes the real worker.
 
-import { PROTOCOL, type ClocksReply, type CombineReply, type StickReply, type Command, type ConsoleReply, type DebugReport, type DebugStartMeta, type DiagnosticsReply, type FileRef, type LiveView, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
+import { PROTOCOL, type ClocksReply, type CombineReply, type StickReply, type Command, type ConsoleReply, type DebugReport, type DebugStartMeta, type DiagnosticsReply, type FileRef, type LiveView, type PlanLevels, type SimTest, type Snapshot, type WorkerMessage } from './protocol';
 import type { LogPlan } from '../log/plan';
 import type { CategoryId, RelayBatch } from '../../debuglog';
 
@@ -109,6 +109,11 @@ export class BenchClient {
   startLog(keys?: string[], plan?: Record<string, LogPlan>): Promise<void> {
     return this.send({ type: 'log', req: 0, on: true, keys, plan });
   }
+  /** BL530: the page's plan settings, sent whenever they change: an instrument's next log takes its plan from them
+   * (also one that first connects during a "Start all" run). */
+  plans(levels: PlanLevels): Promise<void> {
+    return this.send({ type: 'plans', req: 0, levels });
+  }
   stopLog(keys?: string[]): Promise<void> {
     return this.send({ type: 'log', req: 0, on: false, keys });
   }
@@ -199,6 +204,10 @@ export class BenchClient {
     const m = await this.ask({ type: 'combine', req: 0, files, rateMs });
     if (!m.combined) throw new Error('The worker sent no combined file.');
     return m.combined;
+  }
+  /** BL538: stops the combined file being made; its `combine` rejects with "Cancelled." and leaves no file. */
+  combineCancel(): Promise<void> {
+    return this.send({ type: 'combine', req: 0, action: 'cancel' });
   }
   /** M4 (D74): measures the clocks of the instruments named (default every connected HMC8012 and HMC8042), queries
    * only; one result per instrument (`refused` with the reason for one not connected or paused). Busy `clocks`. */

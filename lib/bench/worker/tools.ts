@@ -161,7 +161,15 @@ export class BenchTools {
         await this.folder.save(cmd.session, cmd.id);
         return NONE;
       case 'combine':
+        if (cmd.action === 'cancel') {
+          this.combiner.cancel();
+          return NONE;
+        }
         return { combined: await this.combiner.run(cmd.files, cmd.rateMs) };
+      case 'plans':
+        this.plans.setLevels(cmd.levels);
+        this.host.touch();
+        return NONE;
       case 'clocks':
         return { clocks: cmd.action === 'set' ? await this.clocks.set(cmd.keys, cmd.supplies) : await this.clocks.measure(cmd.keys) };
       case 'stick':

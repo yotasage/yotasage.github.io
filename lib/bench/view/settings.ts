@@ -13,6 +13,7 @@
 // from there.
 
 import { DEFAULT_PLAN, type LogPlan, planOf, planRefusal } from '../log/plan';
+import type { PlanLevels } from '../worker/protocol';
 import { DEFAULT_FILE_SORT, type FileSort, readFileSort } from './fileFilter';
 import type { Units } from './format';
 import { dropKey, readOrder } from './order';
@@ -236,6 +237,20 @@ export function inherited<K extends ViewName>(s: BenchSettings, name: K, chain: 
 export function isSet(s: BenchSettings, name: ViewName, scope: string): boolean {
   const level = s.levels[scope];
   return level !== undefined && level[name] !== undefined;
+}
+
+/** BL530: the log plans as levels for the worker's `plans` (the tool's, each model's and each instrument's that
+ * says one), so an instrument it has not seen yet takes the visitor's plan when it connects. */
+export function planLevels(s: BenchSettings): PlanLevels {
+  const models: Record<string, LogPlan> = {};
+  const keys: Record<string, LogPlan> = {};
+  for (const [scope, level] of Object.entries(s.levels)) {
+    const p = level.plan;
+    if (p === undefined) continue;
+    if (scope.startsWith('m:')) models[scope.slice(2)] = p;
+    else if (scope.startsWith(INSTRUMENT)) keys[scope.slice(INSTRUMENT.length)] = p;
+  }
+  return { tool: s.tool.plan, models, keys };
 }
 
 /** A setting at one level; `undefined` makes that level take the one above's again (the tool's goes to its default). */

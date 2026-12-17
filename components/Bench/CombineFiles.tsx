@@ -42,6 +42,8 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
   const [made, setMade] = useState<CombineReply | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [getting, setGetting] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
   const list = files.filter(combineListed);
   if (list.length === 0) {
     return (
@@ -58,13 +60,24 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
   const make = (): void => {
     const keys = new Set(picked.map(fileKey));
     setRunning(true);
+    setCancelling(false);
+    setCancelled(false);
     setError(null);
     setMade(null);
     onLock(keys);
     client.combine(picked.map((f) => ({ session: f.session, id: f.id })), rate).then(
       (r) => setMade(r),
-      (e: unknown) => setError(t('bench.comb.refused', { why: whyText(errorText(e), t) })),
-    ).finally(() => { setRunning(false); onLock(NONE); });
+      (e: unknown) => {
+        const why = errorText(e);
+        if (why === 'Cancelled.') setCancelled(true);
+        else setError(t('bench.comb.refused', { why: whyText(why, t) }));
+      },
+    ).finally(() => { setRunning(false); setCancelling(false); onLock(NONE); });
+  };
+  // BL538: stops the file being made at its next slice; the worker deletes the half-made file.
+  const cancel = (): void => {
+    setCancelling(true);
+    client.combineCancel().catch((e: unknown) => { setCancelling(false); setError(errorText(e)); });
   };
   const download = (r: CombineReply): void => {
     setGetting(true);
@@ -111,6 +124,11 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
  <button type="button" className={bench.btnPrimary} data-act="comb-make" disabled={running || picked.length === 0 || picked.length > COMBINE_MAX_FILES} onClick={make}>
           {running ? t('bench.comb.making') : t('bench.comb.make')}
         </button>
+        {running && (
+          <button type="button" className={bench.btnSmall} data-act="comb-cancel" disabled={cancelling} onClick={cancel}>
+            {cancelling ? t('bench.comb.cancelling') : t('bench.comb.cancel')}
+          </button>
+        )}
       </div>
       {picked.length === 0 && <p className={tools.note}>{t('bench.comb.noPick')}</p>}
       {picked.length > COMBINE_MAX_FILES && <p className={tools.refused}>{t('bench.comb.tooMany', { n: String(COMBINE_MAX_FILES) })}</p>}
@@ -121,6 +139,7 @@ export default function CombineFiles({ files, busy, client, onLock }: Props) {
           <button type="button" className={bench.btnSmall} data-act="comb-download" disabled={getting} onClick={() => download(made)}>{t('bench.comb.download')}</button>
         </p>
       )}
+      {cancelled && <p className={tools.note} role="status" data-said="cancelled">{t('bench.comb.cancelled')}</p>}
       {error !== null && <p className={tools.refused} role="alert" data-said="refused">{error}</p>}
       </div>
     </section>

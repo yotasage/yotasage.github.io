@@ -12,8 +12,16 @@ import type { CategoryId, RelayBatch } from '../../debuglog';
 
 /** Raised when a message's shape changes; `hello` with another number is refused. 7 since G2: the debug log
  * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`); 8 since G3: `reconnect`; 9 since BL547: `InstrumentView.nextTry`;
- * 10 since BL527: `BusyView.session`. */
-export const PROTOCOL = 10;
+ * 10 since BL527: `BusyView.session`; 11 since BL530: `plans`; BL538: `combine`'s `action: 'cancel'`. */
+export const PROTOCOL = 11;
+
+/** BL530: the log plan settings as the page holds them (lib/bench/view/settings.ts): the tool's, and those set for a
+ * model or an instrument key. */
+export interface PlanLevels {
+  tool: LogPlan;
+  models: Record<string, LogPlan>;
+  keys: Record<string, LogPlan>;
+}
 
 // --- page → worker -------------------------------------------------------------------------------------------------
 
@@ -35,6 +43,10 @@ export type Command =
    * reading in the HMC format by default). A plan given while it logs applies at its next start (`plan` events
    * line with `applies=next start`). Checked whole before anything starts or stops. */
   | { type: 'log'; req: number; on: boolean; keys?: string[]; plan?: Record<string, LogPlan> }
+  /** BL530: the page's plan settings as levels, sent whenever they change (and once the worker is ready): what an
+   * instrument's next log uses when no `log { plan }` named it since (its key, else its model, else the tool's). An
+   * instrument that first connects during a "Start all" run joins with it. Replaces the plans `log { plan }` gave. */
+  | { type: 'plans'; req: number; levels: PlanLevels }
   /** The front-panel button (D41): pause polling and send `SYST:LOC`, or go on. */
   | { type: 'panel'; req: number; key: string; pause: boolean }
   /** The visitor's note, into the events file. */
@@ -87,8 +99,11 @@ export type Command =
    * log) and with the worker (a reload). */
   | { type: 'stopAfter'; req: number; keys?: string[]; at: number | null }
   /** M3 (D73): the combined file of finished data files (every reading) at one row every `rateMs` of the PC clock
-   * (`COMBINE_RATES_MS`, lib/bench/log/combine.ts); answered in `done.combined` once the file is stored. */
-  | { type: 'combine'; req: number; files: FileRef[]; rateMs: number }
+   * (`COMBINE_RATES_MS`, lib/bench/log/combine.ts); answered in `done.combined` once the file is stored. BL538:
+   * `action: 'cancel'` stops the one being made at its next slice; its half-made file is deleted and its `combine`
+   * rejects with "Cancelled." (nothing to cancel is no error). */
+  | { type: 'combine'; req: number; action?: 'make'; files: FileRef[]; rateMs: number }
+  | { type: 'combine'; req: number; action: 'cancel' }
   /** M4 (D74, D75): `measure` the clocks of `keys` (default every connected HMC8012 and HMC8042), or `set` the clocks
    * of `keys` from this computer's clock; a supply is set only when `supplies` names it too (its own log is not read,
    * D36). Answered in `done.clocks`, one result per key. */

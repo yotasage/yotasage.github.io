@@ -12,6 +12,7 @@ import { MemDir, MemFile } from '../../serial/logger/fakefs';
 import { dsTimes } from '../log/testrig';
 import type { LogPlan } from '../log/plan';
 import type { BusyView, FileView } from './protocol';
+import type { Combiner } from './combine';
 import { connected, M1, M2, makeRig, S2, type Rig } from './testrig';
 
 const mean10: LogPlan = { rate: { kind: 'mean', intervalS: 10 }, format: 'csv' };
@@ -140,5 +141,43 @@ test('X9 (review 4 finding 2) with a folder set a combined file goes there whole
   assert.ok(Buffer.from(there.bytes()).equals(Buffer.from(r.text(f), 'utf8')), 'the folder\'s copy is the stored file byte for byte');
   assert.ok(!folder.names().some((n) => /^Combined_.*\.parts$/i.test(n)), folder.names().join(', '));
   assert.equal(r.state().folder!.state, 'copying');
+  await r.end();
+});
+
+test('BL538 combine { action: cancel } stops the combined file being made at its next slice and deletes the half-made file; the next combine works', async () => {
+  const r = await connected();
+  await r.run(r.client.startLog([M2]));
+  await r.clock.advance(120_000);
+  await r.run(r.client.stopLog());
+  await r.clock.advance(1500);
+  const meter = data(r, M2);
+  const combiner = (r.core as unknown as { tools: { combiner: Combiner } }).tools.combiner;
+  const session = r.root.items.get(meter.session) as MemDir;
+  // The store keeps an empty file ready for the next one (it takes it, and makes another).
+  const stored = (): string[] => session.names().filter((n) => /^j\d+$/.test(n));
+  const combined = (): string[] => stored().filter((n) => /^# Combined/.test(Buffer.from((session.items.get(n) as MemFile).bytes()).toString('utf8')));
+  const before = stored();
+  let slices = 0;
+  // A slice every 256 ticks; the first one sends Cancel, as the page's button does while the wait shows.
+  combiner.slicing = {
+    sliceMs: 0,
+    pause: async () => {
+      if (slices++ === 0) {
+        assert.equal(combined().length, 1, 'the combined file is being made');
+        await r.client.combineCancel();
+      }
+      await new Promise((ok) => setImmediate(ok));
+    },
+  };
+  await assert.rejects(r.run(r.client.combine([ref(meter)], 200)), /^Error: Cancelled\.$/);
+  assert.equal(slices, 1, 'stopped at the slice after Cancel');
+  for (let k = 0; k < 20; k++) await r.clock.advance(10);
+  assert.deepEqual([combined(), stored().length], [[], before.length], 'no combined file is left in the storage');
+  assert.equal(r.state().files.filter((f) => f.kind === 'combined').length, 0);
+  assert.deepEqual(r.state().busy, []);
+  await r.run(r.client.combineCancel()); // nothing to cancel: no error
+  combiner.slicing = {};
+  const made = await r.run(r.client.combine([ref(meter)], 200));
+  assert.ok(made.rows >= 590, `${made.rows} rows at 0.2 s over about 120 s`);
   await r.end();
 });
