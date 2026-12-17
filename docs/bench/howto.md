@@ -147,7 +147,9 @@ this computer, to download from Files and attach to an issue. While it is on, th
 - A meter's file has one row per reading in the meter's own log format; the INL & DNL analyser and the plotter open
   it. A supply's file has a row per poll while any output is on; with every output off nothing is written.
 - The events file says what happened and when: connects, state changes, gaps, your notes (the note field). Each
-  run gets its own; it starts with what happened since the last one and with every instrument's state.
+  run gets its own; it starts with what happened since the last one and with every instrument's state. If the tab
+  closes or crashes before the next run, what happened since the last one is not lost: the next visit puts it in an
+  events file of its own.
 - Files are kept in the browser's private storage until you **Download** or **Delete** them. A file can be downloaded
   once it is finished. Files left by a tab that closed or crashed are listed as recovered when the page loads.
 - The list shows the **newest first**. Above it, **Sort** orders it by date and time, name, size or model or
@@ -189,6 +191,9 @@ this computer, to download from Files and attach to an issue. While it is on, th
   clock shows it, with the date when it is not today), then **Set**; the button then says "Stops in 1:29:10". The
   same is in each instrument's inspector for that instrument alone. Chosen before a start it is used at the start ("Stops 1:30 after Start all."); during a run it
   is set at once and the time left is shown, ticking. **Cancel** takes it back.
+- While a stop time is set, the time left is also on the line above a logging instrument in the bench view (its own
+  time, or the run's when that comes first) and, on a phone, in the strip at the bottom (a timer mark and the time of
+  the stop that comes first).
 - At its time the logs stop exactly as Stop does, without the question, and the events file has a `scheduled-stop`
   line. The time is kept by the page's worker, so a hidden window does not delay it. At most 7 days ahead.
 - Reloading or closing the page ends the logs and drops the stop time; after a reload the page says so.
