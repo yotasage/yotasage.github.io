@@ -250,9 +250,10 @@ React 19, TypeScript 7, deployed to GitHub Pages at https://yotasage.github.io/.
   On this site `/python/main` is a hand-over page that unregisters the old service worker and forwards there; the home
   card links there. Plan, module map and checks in `docs/python/` (`npm run ui`: the standalone site; `npm run handover`:
   the old address; `npm run standalone`: the pruned files). Heavy files still shipped by the main site: BL507.
-- Log hub (`/log-hub/main`, planned; no site code yet): [docs/log-hub/plan.md](docs/log-hub/plan.md) (decisions D1–D84,
-  open question O11, steps 0–6), `protocol.md` (the link protocol, version 1, checked in four review rounds by two other
-  LLMs, frozen in step 0 after the reach test), `reviews.md`, `engine-steps.md` (moving the serial monitor's logging
+- Log hub (`/log-hub/main`, planned; no site code yet): [docs/log-hub/plan.md](docs/log-hub/plan.md) (decisions D1–D86;
+  D87–D91 in `decisions-2.md`: O11 answered 2026-12-18, WebSocket only with POST reserved; steps 0–6), `protocol.md`
+  (the link protocol, version 1, checked in four review rounds by two other LLMs; frozen only after the reach kit's
+  security fixes, a busy-feed rehearsal and fault tests at home, D89), `reviews.md`, `engine-steps.md` (moving the serial monitor's logging
   engine into `lib/logging/`, L0–L10), `research-*.md`; the rules for any connection beyond the site in
   [docs/connections/policy.md](docs/connections/policy.md). Branch `log-hub` in the worktree `E:\repos\yotasage-log-hub`:
   the step-1 measurements M1–M21 (owner's go 2026-12-13; scripts in `scripts/harness/log-hub/measure/`, each leaving
