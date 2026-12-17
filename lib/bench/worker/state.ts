@@ -5,7 +5,7 @@ import type { DirLike } from '../../serial/logger/files';
 import type { LogFile } from '../../serial/logger/sink';
 import { adcPeriodMs, type Hmc8012, type MeterState } from '../drivers/hmc8012';
 import type { Hmc8042, SupplyState } from '../drivers/hmc8042';
-import type { Instrument } from '../drivers/identify';
+import { policyFor, type DriverId, type Instrument } from '../drivers/identify';
 import { bytesPerHour, METER_ROW_BYTES, SUPPLY_ROW_BYTES } from '../log/hmcFormat';
 import { DEFAULT_PLAN } from '../log/plan';
 import type { MeterLog, SupplyLog } from '../log/instrumentLog';
@@ -203,6 +203,17 @@ function estimate(i: Inst): number {
   return 0;
 }
 
+/** BL526: each driver's console list in its own order, made once (the page offers it as "Which queries?"). */
+const QUERIES = new Map<DriverId, readonly string[]>();
+export function queriesOf(driver: DriverId): readonly string[] {
+  let q = QUERIES.get(driver);
+  if (q === undefined) {
+    q = Object.freeze([...policyFor(driver).console]);
+    QUERIES.set(driver, q);
+  }
+  return q;
+}
+
 /** `wallNow`: Unix ms now; `diag` its diagnostic summary. Takes the drivers' newest state into the record on the way. */
 export function instrumentView(i: Inst, wallNow: number, diag: DiagSummary, nickname = '', nextTry: number | null = null): InstrumentView {
   if (i.meterDrv !== null && i.meterDrv.state !== null) i.meter = i.meterDrv.state;
@@ -213,7 +224,7 @@ export function instrumentView(i: Inst, wallNow: number, diag: DiagSummary, nick
     key: i.key, model: id.model, serial: id.serial, firmware: id.firmware, driver: id.driver, simulated: i.simulated, status: i.status, message: i.message,
     reason: i.reason, raw: i.raw, diag,
     port: i.port, usb: i.usb, logging: i.logging, loggable: loggable(i), file: i.file === null ? null : i.file.name, since: i.since, lastSeen: i.lastSeen, losses: i.losses, nextTry,
-    meter: i.meter, supply: i.supply, estimateBytesPerHour: estimate(i), nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null, clock: null,
+    meter: i.meter, supply: i.supply, estimateBytesPerHour: estimate(i), nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null, clock: null, queries: queriesOf(id.driver),
   };
 }
 
@@ -221,7 +232,7 @@ export function absentView(r: Remembered, nickname = ''): InstrumentView {
   return {
     key: r.key, model: r.model, serial: r.serial, firmware: r.firmware, driver: r.driver, simulated: false, status: 'absent', message: '', reason: null, raw: '',
     diag: { total: 0, warnings: 0, unseen: 0, last: 0, acked: 0 }, port: null, usb: r.usb,
-    logging: false, loggable: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, nextTry: null, meter: null, supply: null, estimateBytesPerHour: 0, nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null, clock: null,
+    logging: false, loggable: false, file: null, since: r.lastSeen, lastSeen: r.lastSeen, losses: 0, nextTry: null, meter: null, supply: null, estimateBytesPerHour: 0, nickname, plan: DEFAULT_PLAN, logPlan: null, stopAt: null, clock: null, queries: queriesOf(r.driver),
   };
 }
 

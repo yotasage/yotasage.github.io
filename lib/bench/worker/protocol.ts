@@ -12,8 +12,9 @@ import type { CategoryId, RelayBatch } from '../../debuglog';
 
 /** Raised when a message's shape changes; `hello` with another number is refused. 7 since G2: the debug log
  * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`); 8 since G3: `reconnect`; 9 since BL547: `InstrumentView.nextTry`;
- * 10 since BL527: `BusyView.session`; 11 since BL530: `plans`; BL538: `combine`'s `action: 'cancel'`. */
-export const PROTOCOL = 11;
+ * 10 since BL527: `BusyView.session`; 11 since BL530: `plans`; BL538: `combine`'s `action: 'cancel'`; 12 since BL526:
+ * `InstrumentView.queries`. */
+export const PROTOCOL = 12;
 
 /** BL530: the log plan settings as the page holds them (lib/bench/view/settings.ts): the tool's, and those set for a
  * model or an instrument key. */
@@ -277,6 +278,9 @@ export interface InstrumentView {
   clock: ClockView | null;
   /** M6b (BL537): its files are being listed or read: Start, Pause reading and Disconnect are refused until done. */
   files?: boolean;
+  /** BL526: the read-only queries its console sends (its driver's `policy.console`, in the driver's order; the
+   * identify list for an instrument without a driver). The page offers them as "Which queries?". */
+  queries: readonly string[];
 }
 
 /** The numbers that move, per instrument with a link or a log. At most about ten messages a second carry them. */

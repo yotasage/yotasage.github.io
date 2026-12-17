@@ -188,6 +188,56 @@
   background: var(--bn-bad-soft);
 }
 
+/* BL526: "Which queries?" and the instrument's list, each query a button that fills the field. */
+.whichBtn {
+  justify-self: start;
+  min-height: 24px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--bn-ink-2);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.whichBtn:hover {
+  color: var(--bn-ink);
+}
+
+.queries {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.queries ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.queries button {
+  min-height: 24px;
+  padding: 0 7px;
+  border: var(--bn-bw) solid var(--bn-line);
+  border-radius: var(--bn-r-ctrl);
+  background: var(--bn-well);
+  color: var(--bn-ink);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.queries button:hover {
+  border-color: var(--bn-ink-3);
+}
+
 /* In a file's line: where it is in the folder. */
 .inFolder {
   color: var(--bn-go);
@@ -205,7 +255,8 @@
   }
 
   .row button,
-  .block > button {
+  .block > button,
+  .queries button {
     min-height: 44px;
   }
 }
