@@ -185,6 +185,7 @@ and D76 record points both sides agreed on and stand unless the owner objects.
 | D82 | **The Python playground gets a custom domain** (answers O10): the owner bought `yotasage.com` on 2026-12-13, and the playground is served at `python.yotasage.com` by the repository `yotasage/python-playground`, at the root of that origin. This site stays at `yotasage.github.io`. How it is set up and what to keep in mind: "The playground's own domain" below. |
 | D83 | **A token expires after 96 h without use** (amends D73's 48 h; Fable's suggestion): a one-run token then survives a weekend with the link down (Friday evening to Monday morning is 64 h). As before it counts only while none of the token's connections is open, and it is changed only at home. |
 | D84 | **The engine move's five questions are answered as recommended** ([engine-steps.md](engine-steps.md) section 9): the hub gets one captures list of its own with the same builder; the serial monitor's own logs get L8's two safety fixes (sessions without a manifest kept and listed, a failed flush retried), as a change its coordinator agrees to; "Clear logs" while files wait for the link deletes them and leaves a list of abandoned ids for the hub to report; value frames (L4) come after the first hub; the move runs on a branch of its own in the serial monitor's worktree, with the freeze of that file's section 7. |
+| D85 | **How the hub stays loaded** (answers O18; owner, 2026-12-17, as recommended): the hub asks for the notification permission when its first feed starts; the guide tells Edge users to keep the hub in a window of its own, never a background tab, and to allow notifications from the address bar (Edge shows no prompt), and says these are Edge’s needs, since Chrome and Firefox kept background hubs in M2; phones keep a link only while the page is on the screen (D60); the sources’ buffers (D10) are sized so a reloaded hub catches up. |
 
 ## The playground's own domain (D52, D82)
 
@@ -225,18 +226,7 @@ Scratchpad and settings starting empty, the Pyodide files, T5's frame) is in [re
 ## Open questions (2026-12-13)
 
 - **O11 WebSocket or one HTTPS `POST` per chunk** (reviews.md has the trade-offs; the reach test measures both). Measured 2026-12-14 ([notes-D60.md](notes-D60.md)): both work on every route and for 32 hidden minutes; WebSocket was about three times faster than a cross-origin POST and needs no preflight, so the measurements favour WebSocket with POST as a fallback. The choice waits for the owner.
-- **O18 How the hub stays loaded in Edge** (from M2, [notes-M2.md](notes-M2.md); measured on a busy PC, two runs).
-  At its defaults Edge discarded hubs that were background tabs after 7 to 8 minutes, with the lock held or not, and
-  froze hubs without lock and permission after 8.5 minutes; a discarded hub logs nothing until someone shows its
-  tab again. Hubs with the notification permission lived 20 minutes, and so did lock holders in a window of their
-  own (minimised or covered). Chrome and Firefox discarded nothing. D22 asks for the permission only on the click
-  that starts a link, so a hub that only logs locally has the lock alone. To decide: whether the hub also asks for
-  notifications when its first feed starts; what the guide tells the visitor (a window of its own, never a
-  background tab); what a source shows when the hub's heartbeat stops, and how long its buffer must be (D10) so a
-  reloaded hub catches up. And since M10 (2026-12-14): Edge shows no notification prompt at all, even in a click,
-  so in Edge the visitor must allow notifications from the address bar. A rerun with Edge started signed out (2026-12-14) showed the same: the lock-holding background tab
-  discarded after 58 s, hubs without lock and permission frozen at 900 s, everything else alive. Still to measure:
-  a quiet PC, pinned tabs and Edge's "never put these sites to sleep" list.
+- *O18 is answered by D85 (2026-12-17); the measurements are in [notes-M2.md](notes-M2.md) and [findings.md](findings.md). Still to measure: a quiet PC, pinned tabs and Edge’s "never put these sites to sleep" list, and discards under memory pressure in every browser.*
 
 ## Notes
 
