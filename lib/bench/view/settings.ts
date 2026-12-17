@@ -13,6 +13,7 @@
 // from there.
 
 import { DEFAULT_PLAN, type LogPlan, planOf, planRefusal } from '../log/plan';
+import { DEFAULT_FILE_SORT, type FileSort, readFileSort } from './fileFilter';
 import type { Units } from './format';
 import { dropKey, readOrder } from './order';
 
@@ -115,6 +116,9 @@ export interface BenchSettings {
    * instrument key (lib/bench/view/order.ts); empty: the page's own order. Settings stored before C7e have none. */
   cardOrder: readonly string[];
   frontOrder: readonly string[];
+  /** C9 (BL548): the Files view's sort (lib/bench/view/fileFilter.ts); settings stored before C9: the newest first.
+   * Its filters and search are kept for the visit only. */
+  filesSort: FileSort;
 }
 
 /** C7e: which of the two orders. */
@@ -194,6 +198,7 @@ export const DEFAULT_SETTINGS: BenchSettings = {
   reconnect: true,
   cardOrder: [],
   frontOrder: [],
+  filesSort: DEFAULT_FILE_SORT,
 };
 
 export const modelScope = (model: string): string => `m:${model}`;
@@ -344,6 +349,11 @@ export function setReconnect(s: BenchSettings, on: boolean): BenchSettings {
   return s.reconnect === on ? s : { ...s, reconnect: on };
 }
 
+/** C9: the Files view's sort. */
+export function setFilesSort(s: BenchSettings, sort: FileSort): BenchSettings {
+  return s.filesSort.by === sort.by && s.filesSort.desc === sort.desc ? s : { ...s, filesSort: { by: sort.by, desc: sort.desc } };
+}
+
 function readMinutes(v: unknown): number | undefined {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= STOP_MINUTES_MAX ? v : undefined;
 }
@@ -409,6 +419,8 @@ export function parseSettings(text: string | null | undefined): BenchSettings {
     // C7e: none before it (the page's own order).
     cardOrder: readOrder(o.cardOrder),
     frontOrder: readOrder(o.frontOrder),
+    // C9: none before it (the newest first).
+    filesSort: readFileSort(o.filesSort),
   };
 }
 

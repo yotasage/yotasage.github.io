@@ -605,3 +605,74 @@ span.fileActions {
     flex: 1 1 auto;
   }
 }
+
+/* ---- C9 (BL548): the Files list's search, sort and filters (FilesBar) under its head; they wrap at a phone's width.
+   A filter that is on is drawn in the focus colour, so a list that hides files says so where the choice is. ------- */
+.filesBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: var(--bn-bw) solid var(--bn-line);
+}
+
+input.filesSearch {
+  flex: 1 1 100%;
+}
+
+.filesSort,
+.filesRange {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.filesLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bn-ink-2);
+  font-size: 0.75rem;
+}
+
+.filesLabel > input {
+  width: auto;
+}
+
+.filesBar [data-act='files-dir'] {
+  white-space: nowrap;
+}
+
+.filesBar [data-on] {
+  border-color: var(--bn-focus);
+  background: var(--bn-focus-soft);
+}
+
+@media (max-width: 759px) {
+  .filesBar {
+    padding: 10px 12px;
+  }
+
+  .filesBar > select,
+  .filesSort > select {
+    flex: 1 1 10em;
+    min-width: 0;
+  }
+
+  .filesSort,
+  .filesRange {
+    flex: 1 1 100%;
+  }
+
+  .filesRange > label {
+    flex: 1 1 9em;
+  }
+
+  .filesLabel > input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}

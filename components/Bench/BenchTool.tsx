@@ -3,7 +3,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { REQUEST_FILTERS } from '../../lib/bench/transport/webserial';
 import { connectedKeys, CONNECTED_KEY, parseKeys, serializeKeys } from '../../lib/bench/view/session';
 import { ordered } from '../../lib/bench/view/order';
-import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, SETTINGS_KEY, showsBack, stopAfterMs } from '../../lib/bench/view/settings';
+import type { FileSort } from '../../lib/bench/view/fileFilter';
+import { type BenchSettings, DEFAULT_SETTINGS, parseSettings, serializeSettings, setBacks, setFilesSort, SETTINGS_KEY, showsBack, stopAfterMs } from '../../lib/bench/view/settings';
 import { type BenchClient, type BenchSupport, benchSupport } from '../../lib/bench/worker/client';
 import { type BusyView, errorText, type HiddenView, type SimTest, type Snapshot } from '../../lib/bench/worker/protocol';
 import { openBenchClient } from '../../lib/bench/worker/spawn';
@@ -144,6 +145,9 @@ export default function BenchTool() {
       return next;
     });
   }, []);
+
+  // C9: the Files view's sort, kept in the settings.
+  const setFilesSortCb = useCallback((next: FileSort): void => update((s) => setFilesSort(s, next)), [update]);
 
   // G3: the opt-in debug log (off until the visitor's Start; on again after a reload of this tab that had it on).
   const debugLog = useDebugLog(client, snap !== null ? snap.debug : null, settings);
@@ -497,7 +501,7 @@ export default function BenchTool() {
                 <InstrumentsView client={client} snap={snap} ready={ready} serial={support !== null ? support.serial : null} instruments={byCards} fronts={byFronts} anyLinked={anyLinked} settings={settings} update={update} guard={guard} bus={bus} run={run} onAdd={addInstrument} loadConnected={loadConnected} onLoadSetting={openLoadSetting} onSkip={toFiles} />
               </section>
               <section {...view('files')}>
-                {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} folder={snap !== null ? snap.folder : null} busy={snap !== null ? snap.busy : NO_BUSY} instruments={instruments} onMeterFiles={toMeterFiles} />}
+                {client !== null && ready && <FilesList files={snap !== null ? snap.files : []} logging={logging} bus={bus} client={client} run={run} folder={snap !== null ? snap.folder : null} busy={snap !== null ? snap.busy : NO_BUSY} instruments={instruments} onMeterFiles={toMeterFiles} sort={settings.filesSort} onSort={setFilesSortCb} />}
               </section>
               <section {...view('clocks')}>
                 {client !== null && ready && <ClocksSection instruments={instruments} busy={snap !== null ? snap.busy : NO_BUSY} client={client} />}

@@ -1,4 +1,5 @@
-import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { fileMatches, type FileFilter, type FileSort, filterOn, NO_FILTER, sortFiles } from '../../lib/bench/view/fileFilter';
 import { readsFiles } from '../../lib/bench/view/stick';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { BusyView, FileView, FolderView, InstrumentView } from '../../lib/bench/worker/protocol';
@@ -9,6 +10,7 @@ import frame from '../../styles/BenchFrame.module.css';
 import tools from '../../styles/BenchTools.module.css';
 import views from '../../styles/BenchViews.module.css';
 import CombineFiles from './CombineFiles';
+import FilesBar from './FilesBar';
 import FolderBar from './FolderBar';
 import Icon from './frame/icons';
 import { fmtBytes, fmtCount, type LiveBus, LiveWriter } from './live';
@@ -27,6 +29,9 @@ interface Props {
   /** The page's instruments: each HMC8012 gets a way from here to its own files (in its inspector). */
   instruments: readonly InstrumentView[];
   onMeterFiles: (key: string) => void;
+  /** C9 (BL548): the list's sort, kept in the bench's settings. */
+  sort: FileSort;
+  onSort: (next: FileSort) => void;
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -41,11 +46,17 @@ const fileKey = (f: FileView): string => `${f.session}/${f.id}`;
  * finished one not there yet can be saved to it while the folder is being copied to. The files Combine files is
  * reading cannot be deleted meanwhile.
  *
+ * C9 (BL548): FilesBar above the list searches, sorts (the newest first by default) and filters it; each group shows
+ * its matching files in the sort's order and the head says "n of m" while anything is filtered out. The filters are
+ * kept for the visit (this view stays mounted while another is shown); only the list is filtered: the folder's copy
+ * and Combine files keep every file, so a file ticked there stays ticked when the list hides it. A changed filter
+ * closes an open "Delete this file?", so no hidden row is left with its question asked.
+ *
  * Harness hooks kept: in `#bench-files` each `li`'s first child is the file's name and its second the line under it
  * (whose text starts with the kind's words, the tag being those words), and the list's only `h3` heads the recovered
- * files.
+ * files. C9: each `li` carries its file's `data-started`, `data-size`, `data-model` and `data-serial` for the order checks.
  */
-function FilesList({ files, logging, bus, client, run, folder, busy, instruments, onMeterFiles }: Props) {
+function FilesList({ files, logging, bus, client, run, folder, busy, instruments, onMeterFiles, sort, onSort }: Props) {
   const { t } = useI18n();
   const root = useRef<HTMLElement | null>(null);
   const writer = useRef<LiveWriter | null>(null);
@@ -55,6 +66,10 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
   const [confirm, setConfirm] = useState<string | null>(null);
   // M6a: the files a combined file is being made of: Delete is off on them until it is done.
   const [locked, setLocked] = useState<ReadonlySet<string>>(() => new Set());
+  const [filter, setFilterState] = useState<FileFilter>(NO_FILTER);
+  const setFilter = useCallback((next: FileFilter) => { setFilterState(next); setConfirm(null); }, []);
+  const nicks = useMemo(() => new Map(instruments.map((i) => [i.key, i.nickname])), [instruments]);
+  const nickOf = useCallback((key: string) => nicks.get(key) ?? '', [nicks]);
 
   // The sizes of the files being written move with the live numbers of their instruments.
   paint.current = () => {
@@ -106,7 +121,7 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
     const debug = f.kind === 'debug';
     const why = free ? undefined : debug ? t('bench.files.debugWriting') : t('bench.files.notYet');
     return (
-      <li key={k} className={`${styles.file} ${views.file}`} data-state={f.state} data-kind={f.kind}>
+      <li key={k} className={`${styles.file} ${views.file}`} data-state={f.state} data-kind={f.kind} data-started={f.started} data-size={f.size} data-model={f.model} data-serial={f.serial}>
         <span className={styles.fileName}>{f.name}</span>
         <span className={`${styles.fileMeta} ${views.fileMeta}`}>
           {kind(f)}
@@ -144,8 +159,13 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
     );
   };
 
-  const current = files.filter((f) => f.current);
-  const found = files.filter((f) => !f.current);
+  // C9: the files the search and filters keep, in the sort's order. The search also finds the nickname and the kind's words.
+  const now = Date.now();
+  const kindWords = (f: FileView): string => (f.kind === 'data' ? '' : f.kind === 'stick' ? t('bench.files.stick', { model: f.model, serial: f.serial }) : t(`bench.files.${f.kind}`));
+  const shown = sortFiles(filterOn(filter) ? files.filter((f) => fileMatches(f, filter, now, `${nickOf(`${f.model}:${f.serial}`)} ${kindWords(f)} ${t(`bench.ff.kind.${f.kind}`)}`)) : files, sort);
+  const filtered = shown.length < files.length;
+  const current = shown.filter((f) => f.current);
+  const found = shown.filter((f) => !f.current);
   const meters = instruments.filter(readsFiles);
   return (
     <>
@@ -160,10 +180,19 @@ function FilesList({ files, logging, bus, client, run, folder, busy, instruments
         <div className={`${frame.panel} ${views.list}`}>
           <header className={frame.panelHead}>
             <h3 className={`${frame.panelTitle} ${views.title}`}><Icon name="files" size={16} />{t('bench.files.list')}</h3>
-            <span className={views.count}>{fmtCount(files.length)}</span>
+            <span className={views.count} data-testid="bench-files-count" aria-label={filtered ? t('bench.ff.countLabel', { n: fmtCount(shown.length), total: fmtCount(files.length) }) : undefined}>
+              {filtered ? t('bench.ff.count', { n: fmtCount(shown.length), total: fmtCount(files.length) }) : fmtCount(files.length)}
+            </span>
           </header>
+          {files.length > 0 && <FilesBar files={files} filter={filter} onFilter={setFilter} sort={sort} onSort={onSort} nickOf={nickOf} />}
           <section className={`${styles.files} ${views.fileScroll}`} id="bench-files" tabIndex={-1} ref={root} aria-label={t('bench.files.title')} data-testid="bench-files">
             {files.length === 0 && <p className={views.none}>{t('bench.files.empty')}</p>}
+            {files.length > 0 && shown.length === 0 && (
+              <p className={views.none} data-testid="bench-files-none">
+                {t('bench.ff.none')}{' '}
+                <button type="button" className={styles.btnSmall} onClick={() => setFilter(NO_FILTER)}>{t('bench.ff.clear')}</button>
+              </p>
+            )}
             {current.length > 0 && (
               <>
                 <p className={views.group}>{t('bench.files.session')}<span className={views.count}>{fmtCount(current.length)}</span></p>

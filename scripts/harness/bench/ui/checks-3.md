@@ -1,7 +1,7 @@
 # Instrument control, the page in a browser: the checks (part 3)
 
 Each check by id, continued from [checks-2.md](checks-2.md): steps C6b (Remove an instrument), C7b–C7c (the card
-experiments), C7e (moving the cards and fronts; BL550), C7f (Connect on a lost card; BL547) and G3 (the debug log's page). The names used for the page are in [checks.md](checks.md)'s head; how to
+experiments), C7e (moving the cards and fronts; BL550), C7f (Connect on a lost card; BL547), C9 (the Files view's sort, filters and search; BL548) and G3 (the debug log's page). The names used for the page are in [checks.md](checks.md)'s head; how to
 run them is in the [README](README.md), and each part's file in its "Files" table.
 
 | Id | What must hold |
@@ -48,6 +48,18 @@ run them is in the [README](README.md), and each part's file in its "Files" tabl
 | rc6 | A front in the bench view: rc1's boxes in its line, and "It stopped answering questions. Next try 00:20" on its display's plate. |
 | rc7 | In Bokmål "Neste forsøk 00:20" on the front and the card. |
 | rc8 | At 390 × 844: the cards and the bench view (meter 2's tab) do not scroll sideways, no button sticks out of the card or the front, and both keep rc1's boxes (the front's row wraps; its link words stand under its actions). |
+| fl1 | Step C9 (`check-c9.mjs`, after C7f's and alone with `--c9`, on `#sim` at 1280 × 900; a short run of every instrument and the debug log on and off make this session's files): the Files list shows the newest first by default (each group by `data-started`, the debug file at the top), the sort says Date and time and "↓ Newest first", nothing is filtered and the head counts every file. |
+| fl2 | Each sort (name, size, model or instrument, date) puts each group in its order, first in its natural direction (date and size newest and largest first, name and instrument A to Z, files of no instrument last), then the other way round with the direction button. |
+| fl3 | Only events files: every row an events file, the head "n of m", the kind list drawn as on, Show all offered, the kinds offered those of the files listed. |
+| fl4 | Only debug files: the debug log's files only. |
+| fl5 | Only HMC8012: every HMC8012 file and nothing else; one instrument (HMC8042 SIM0003): its files only. |
+| fl6 | The search "sím0002" typed finds the SIM0002 files only (case and accents ignored); Escape empties it and every file is back. |
+| fl7 | A kind, the last hour and a search nothing matches: "No file matches…" and "0 of m"; Show all takes back all three at once. |
+| fl8 | Delete on the row of this session a search for its name leaves deletes that file and no other; a filter changed while Delete asked closes the question (it is not open when the row is shown again). |
+| fl9 | The sort (size, smallest first) is kept in the settings' `filesSort` over a reload; the filters start empty after it. |
+| fl10 | In Bokmål: Sorter, Dato og tid, Nyeste først, Hendelser, Vis alle, "n av m" and the search's hint. |
+| fl11 | A filter that is on has its own border colour in the light and the dark theme. |
+| fl12 | At 390 × 844 with the date range open: the Files view does not scroll sideways and every search, sort and filter control is inside the window. |
 | g1 | Step G3 (`check-g3.mjs`, last in `check.mjs` and alone with `--g3`, on `#sim` at 1280 × 900): Settings has the Debug log card (`bench-debug-log`), off: what it is and that it is never sent, eleven ticks in words (all but idle and the SCPI trace ticked; the SCPI trace marked large, idle asking the browser); nothing in OPFS (`bench/debug`), `sessionStorage` or the worker before Start. |
 | g2 | The idle tick asks the browser at the click: refused, it stays off and says so; allowed, it is ticked (or, without `IdleDetector`, it stays off and says so). |
 | g3 | Start: one `debugStart` with the ticks; the chip "Debug log on · <size>" (`bench-debug-chip`) whole in the run bar with the rail folded; the card on with its file, size and lines; the on-state in `sessionStorage`; the folder made at the first write. |

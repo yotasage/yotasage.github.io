@@ -1,6 +1,6 @@
 // Instrument control: the words of the redesigned frame (the top bar's views, the run bar's chips, the inspector, the
 // Files, Clocks and Settings views, the first visit). English and Bokmål in one file; the page's other words are in
-// bench.ts, benchView.ts, benchDeck.ts, benchWarn.ts, benchDiag.ts, benchB1b.ts and benchB2.ts.
+// bench.ts, benchView.ts, benchDeck.ts, benchWarn.ts, benchDiag.ts, benchB1b.ts, benchB2.ts and benchFiles.ts.
 
 export const en = {
   'bench.tab.label': 'Views',

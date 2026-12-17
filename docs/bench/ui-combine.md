@@ -68,6 +68,7 @@ language, so the page reads as one design. Keep Fable's harness ids and `data-*`
 | C8 | Docs: module map, howto, plan status; the harness README's tables; the OG image with an open inspector; BL551 | Done ([notes-C8.md](notes-C8.md)). Left: C7e (drag to reorder, two orders) and the owner's pick among the card experiments |
 | C7e | Arranging the instruments (the owner's answers of 2026-12-16 and 2026-12-17): the cards and the bench view's fronts moved by dragging (a long press by touch), with Alt+arrow keys and from a menu, two orders kept by instrument key, the roster following the cards; BL550: Connect and Disconnect, and Pause reading and Resume reading, in one place each | Done ([notes-C7e.md](notes-C7e.md)) |
 | C7f | BL547's page part: Connect on a lost or not-answering card, front and Compact ⋯ menu, in BL550's link slot, with Disconnect in Pause reading's; "Next try 00:20" counting down from `nextTry`; one press at a time, the wait shown | Done ([notes-C7f.md](notes-C7f.md)) |
+| C9 | BL548: the Files view sorts (the newest first by default; date and time, name, size, model or instrument, both ways; the sort kept in the settings), filters (kind, model or instrument, date and time) and searches, "3 of 12" in the list's head and Show all | Done ([notes-C9.md](notes-C9.md)) |
 
 ## C7: the card experiments (the owner's ideas, 2026-12-16)
 

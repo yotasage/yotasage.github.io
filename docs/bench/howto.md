@@ -150,6 +150,13 @@ this computer, to download from Files and attach to an issue. While it is on, th
   run gets its own; it starts with what happened since the last one and with every instrument's state.
 - Files are kept in the browser's private storage until you **Download** or **Delete** them. A file can be downloaded
   once it is finished. Files left by a tab that closed or crashed are listed as recovered when the page loads.
+- The list shows the **newest first**. Above it, **Sort** orders it by date and time, name, size or model or
+  instrument, and the button beside it turns the order round (the sort is kept for your next visit). The search box
+  finds files by name, model, serial number or nickname (case and accents do not matter), and the three lists keep
+  only one kind (data, events, combined, from a meter, debug logs), one model or one instrument, and a time (the
+  last hour, today, the last 7 or 30 days, or between two dates). A filter that is on is drawn in blue, the list's
+  head says how many files it shows ("3 of 12"), and **Show all** brings every file back; the filters last until
+  the page is reloaded. They only change what the list shows: Combine files and the folder copy still see every file.
 - **Save logs to a folder** (top of the Files view; Edge or Chrome on a computer, not Firefox or a phone) copies every log file
   started from then on to a folder you pick, a part every 10 s while it is written, joined into one file under the
   same name when its log stops (`-2` if the name is taken there). The files stay in the browser too, until you

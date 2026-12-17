@@ -157,6 +157,7 @@ test('storage: a round trip, and anything else falls back without an error', () 
     reconnect: true,
     cardOrder: [],
     frontOrder: [],
+    filesSort: { by: 'date', desc: true },
   });
   assert.deepEqual(parseSettings('{"v":1}'), DEFAULT_SETTINGS);
   assert.deepEqual(parseSettings('{"v":1,"levels":[],"tool":7}'), DEFAULT_SETTINGS);
