@@ -139,7 +139,8 @@ export type RequestType = Request['type'];
 export const STAGES = ['read', 'group', 'select', 'reference', 'steps', 'visits', 'levels', 'pairs', 'linearity'] as const;
 export type StageName = (typeof STAGES)[number];
 
-export const PROGRESS_UNITS = ['bytes', 'readings', 'visits', 'items'] as const;
+/** `edges`: the pairs stage's clock vote, reference edges voted (BL514; the page shows it as a wait of kind `clock`). */
+export const PROGRESS_UNITS = ['bytes', 'readings', 'visits', 'items', 'edges'] as const;
 export type ProgressUnit = (typeof PROGRESS_UNITS)[number];
 
 /** A part as the page sees it: everything but its arrays. */

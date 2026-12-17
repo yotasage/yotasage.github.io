@@ -2,13 +2,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findLevels } from './levels';
-import type { PairResult, PairSide } from './pairTypes';
-import { analysePair } from './pairs';
+import type { PairProgress, PairResult, PairSide } from './pairTypes';
+import { analysePair, fitClock, fitClockJob, pairJob } from './pairs';
 import { defaultSelection, selectionMask } from './selection';
 import { detectSteps } from './steps';
 import { ownerPairSpec, synthLog, synthPair, synthView, type SynthLogSpec, type SynthLogTruth, type SynthPairSpec } from './synth';
 import type { LevelSettings } from './levelTypes';
-import type { LogClock } from './types';
+import type { LogClock, LogView, StepsResult } from './types';
 
 const START = Date.UTC(2026, 11, 1, 8);
 
@@ -144,4 +144,81 @@ test('without edges to match: the header clocks with the typed offset, and visit
   assert.ok(r.fit.notes.some((t) => /header clocks/.test(t)));
   assert.equal(r.suggestion.suggested, false);
   assert.ok(r.pairs.length > 0 && r.pairs.every((q) => q.lag === 0 && q.skewMs <= 1), 'readings pair by the typed offset');
+});
+
+/** A sawtooth's edges alone (8 codes, a step a second, read every 200 ms) for `fitClock`: `size(k)` scales step k. */
+function sawEdges(runs: number, shiftMs: number, sign: number, size: (k: number) => number): { view: LogView; steps: StepsResult } {
+  const edges = [];
+  for (let k = 0; k < runs * 8; k++) {
+    const reset = k % 8 === 7;
+    edges.push({ at: k * 5, tMs: START + k * 1000 + shiftMs, stepV: sign * (reset ? -0.7 : 0.1 * size(k)), strength: 10, flagged: false, placed: false, schedule: 'none' });
+  }
+  const n = runs * 40;
+  const tMs = new Float64Array(n);
+  for (let i = 0; i < n; i++) tMs[i] = START - 600 + i * 200 + shiftMs;
+  return { view: { n, tMs, intervalMs: 200 } as unknown as LogView, steps: { edges } as unknown as StepsResult };
+}
+
+test('a sawtooth that repeats: of the pairings whole runs apart, the one nearest the header clocks, whatever the step sizes say', () => {
+  // The sizes follow the phase of each meter's readings against the steps (as on the owner's A3/B3), and agree best
+  // three runs from the truth; the other meter's clock is 0.9 s ahead.
+  const wobble = (k: number) => 0.9 + 0.2 * Math.sin(k * 0.61);
+  const a = sawEdges(400, 0, 1, wobble);
+  const b = sawEdges(400, 900, -1, (k) => wobble(k + 24));
+  const r = fitClock(a, b);
+  assert.equal(r.method, 'edges');
+  assert.ok(Math.abs(r.aheadMs - 900) < 100, `ahead ${r.aheadMs}`);
+  assert.equal(r.relation, 'opposite');
+  assert.equal(r.edges.matched, 3200);
+});
+
+test('a sawtooth that repeats, a clock five runs off: the fit stays where every edge matches', () => {
+  const a = sawEdges(60, 0, 1, () => 1);
+  const b = sawEdges(60, 40_900, -1, () => 1);
+  const r = fitClock(a, b);
+  assert.ok(Math.abs(r.aheadMs - 40_900) < 100, `ahead ${r.aheadMs}`);
+  assert.equal(r.edges.matched, 480);
+});
+
+/** Runs a sliced job to the end, keeping a copy of every progress it yields. */
+function drain<T>(job: Generator<PairProgress, T, void>): { ticks: PairProgress[]; value: T } {
+  const ticks: PairProgress[] = [];
+  for (let r = job.next(); ; r = job.next()) {
+    if (r.done) return { ticks, value: r.value as T };
+    ticks.push({ ...(r.value as PairProgress) });
+  }
+}
+
+function checkTicks(ticks: PairProgress[], label: string): void {
+  for (let i = 1; i < ticks.length; i++) {
+    assert.ok(ticks[i].frac >= ticks[i - 1].frac, `${label}: frac ${ticks[i - 1].frac} then ${ticks[i].frac}`);
+    if (ticks[i].phase === ticks[i - 1].phase) assert.ok(ticks[i].done >= ticks[i - 1].done, `${label}: done goes back`);
+    else assert.ok(ticks[i - 1].phase === 'clock' && ticks[i].phase === 'visits', `${label}: ${ticks[i - 1].phase} then ${ticks[i].phase}`);
+  }
+  const last = ticks[ticks.length - 1];
+  assert.ok(last.frac === 1 && last.done === last.of, `${label}: ends at ${JSON.stringify(last)}`);
+}
+
+test('BL514: the clock fit and the pairing run in slices with progress, and give the one-call result to the bit', () => {
+  // 200 runs of 64 codes, 10 readings a code: about 12 800 edges a log, 6.5 M comparisons in the vote.
+  const { p, n } = synthPair(ownerPairSpec({ codes: 64, dwell: 10, runs: 200, filesPerLog: 1 }));
+  const ps = side(p.truth);
+  const ns = side(n.truth);
+  const clock = drain(fitClockJob(ps, ns));
+  const once = fitClock(ps, ns);
+  assert.equal(once.method, 'edges');
+  const voted = clock.ticks.filter((t) => t.done > 0 && t.done < t.of);
+  assert.ok(clock.ticks.length >= 8 && voted.length >= 3, `${clock.ticks.length} ticks, ${voted.length} inside the vote`);
+  assert.ok(clock.ticks.every((t) => t.phase === 'clock' && t.of === clock.ticks[0].of && t.of >= 500), JSON.stringify(clock.ticks[0]));
+  checkTicks(clock.ticks, 'clock');
+  assert.deepStrictEqual({ ...clock.value, ms: 0 }, { ...once, ms: 0 });
+
+  const pair = drain(pairJob(ps, ns));
+  const one = analysePair(ps, ns);
+  const visits = pair.ticks.filter((t) => t.phase === 'visits');
+  assert.ok(visits.length >= 3 && visits[0].frac >= 0.75 && pair.ticks.some((t) => t.phase === 'clock' && t.frac > 0 && t.frac < 0.75), `${visits.length} pairing ticks`);
+  checkTicks(pair.ticks, 'pair');
+  const strip = (r: PairResult) => ({ ...r, ms: 0, fit: { ...r.fit, ms: 0 } });
+  assert.deepStrictEqual(strip(pair.value), strip(one));
+  assert.deepStrictEqual(strip(one).fit, { ...once, ms: 0 });
 });

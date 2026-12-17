@@ -15,14 +15,14 @@ import {
 
 // ---- Pooling as the engine does it ----
 
-/** Degrees of freedom of a visit's batch-means SE (linearity.ts `visitDf`). */
+/** Degrees of freedom of a visit's SE (linearityPool.ts `visitDf`): m − 1 from four batches up, else n − 1. */
 export function visitDf(n: number): number {
   const b = Math.ceil(Math.sqrt(n));
   const m = Math.floor(n / b);
-  return m >= 2 ? m - 1 : Math.max(1, n - 1);
+  return m >= 4 ? m - 1 : Math.max(1, n - 1);
 }
 
-/** The steps stage's visit statistics of settled readings y[from … to): mean, σ and the batch-means SE (b = ⌈√n⌉). */
+/** The steps stage's visit statistics of settled readings y[from … to): mean, σ and the SE, batch means (b = ⌈√n⌉) from four batches up, else σ/√n. */
 export function visitStats(y: ArrayLike<number>, from: number, to: number): { n: number; mean: number; sigma: number; se: number } {
   const n = to - from;
   let sum = 0;
@@ -34,7 +34,7 @@ export function visitStats(y: ArrayLike<number>, from: number, to: number): { n:
   const b = Math.ceil(Math.sqrt(n));
   const nb = Math.floor(n / b);
   let se = n > 1 ? sigma / Math.sqrt(n) : 0;
-  if (nb >= 2) {
+  if (nb >= 4) {
     let s1 = 0;
     let s2 = 0;
     for (let q = 0; q < nb; q++) {

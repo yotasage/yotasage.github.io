@@ -6,7 +6,7 @@ import { findLevels, runClasses } from './levels';
 import { defaultSelection, selectionMask } from './selection';
 import { detectSteps } from './steps';
 import { fixtureSpec, ownerPairSpec, synthLog, synthPair, synthView, type SynthLogSpec, type SynthLogTruth } from './synth';
-import type { StepsResult } from './types';
+import { VISIT_DRIFTING, VISIT_EXCLUDED, VISIT_NOISY, type StepsResult } from './types';
 
 const START = Date.UTC(2026, 11, 1);
 const stairs = (codes: number, lsbV: number, steps: SynthLogSpec['steps'], extra: Partial<SynthLogSpec> = {}): SynthLogSpec => ({
@@ -139,6 +139,34 @@ test('code counts from 4 to 16 bits, coarse stepping of a fine DAC, first code, 
   assert.deepEqual(codeErrors(make(base, { codes: list }), (c) => list[c]), []);
   const short = make(base, { codes: [1, 2, 3] });
   assert.ok(short.lv.notes.some((s) => /typed list/.test(s)));
+});
+
+test('junk visits (BL516): flagged noisy by the steps stage and by the levels stage, the levels as without them', () => {
+  const { p } = synthPair(ownerPairSpec({ codes: 16, dwell: 120, runs: 3, filesPerLog: 1 }));
+  const g = levelsOf(p.truth);
+  const step = g.lv.edgeStepV;
+  // The burst of junk readings at 267–303 (uniform over −3.1…0 V): every visit there with σ over a step is noisy.
+  const burst = g.steps.visits.map((v, i) => i).filter((i) => g.steps.visits[i].start >= 267 && g.steps.visits[i].start < 306 && g.steps.visits[i].n >= 3);
+  assert.ok(burst.length >= 2, `${burst.length} visits in the burst`);
+  for (const i of burst) {
+    const v = g.steps.visits[i];
+    if (v.sigma > step) assert.ok(v.quality & VISIT_NOISY, `visit ${i}: σ ${v.sigma} V, quality ${v.quality}`);
+  }
+  // A steps result as an older stage gave it: no noisy marks in the burst, and one visit of 8 readings at σ 1 V that
+  // only drifts. The levels stage alone must leave them out, as noisy, with the levels of a result without them.
+  const visits = g.steps.visits.map((v) => ({ ...v }));
+  for (const i of burst) visits[i].quality &= ~VISIT_NOISY;
+  Object.assign(visits[burst[0]], { n: 8, mean: -1.55, sigma: 1, se: 1 / Math.sqrt(8), quality: VISIT_DRIFTING });
+  const junk: StepsResult = { ...g.steps, visits };
+  const lv = findLevels(junk);
+  assert.equal(lv.levels.length, 16, `${lv.levels.length} levels`);
+  for (const l of lv.levels) assert.ok(Number.isFinite(l.value) && Number.isFinite(l.se), `code ${l.code}: ${l.value} ± ${l.se}`);
+  for (const i of burst) if (visits[i].sigma > step) assert.equal(lv.visits[i].role, 'noisy', `visit ${i}`);
+  const gone = burst.filter((i) => visits[i].sigma > step);
+  const without = findLevels({ ...junk, visits: visits.map((v, i) => (gone.includes(i) ? { ...v, quality: v.quality | VISIT_EXCLUDED } : v)) });
+  assert.deepEqual(lv.levels, without.levels);
+  assert.deepEqual(lv.runs, without.runs);
+  assert.deepEqual(codeErrors({ ...g, steps: junk, lv }), []);
 });
 
 test('run classes: a factor of 3 apart is another class; the one with the most readings is dominant', () => {

@@ -21,7 +21,7 @@ export const FIG_HEADS: Readonly<Record<string, FigHead>> = {
   sum: { values: { delta: { v: 0, d: 2, plus: true }, maxDnl: { v: 0.35, d: 2 }, maxDnlAt: { v: 4, d: 0 }, maxInl: { v: 0.55, d: 2 }, maxInlAt: { v: 4, d: 0 }, rmsDnl: { v: 0.22, d: 2 } }, slider: { min: -1.6, max: 1, step: 0.05, value: 0, out: [['readout'], ['mono', 'good']] } },
   offsetGain: { values: { offsetLsb: { v: 0.6, d: 2, few: true, plus: true }, span: { v: 8, d: 1, few: true, plus: true } } },
   nonMono: { values: { step: { v: -0.4, d: 2, plus: true }, at: { v: 5, d: 0 }, dnl: { v: -1.4, d: 2, plus: true }, lsbB: { v: -1, d: 2, few: true }, maxDnlB: { v: 0.15, d: 2 } }, titles: ['titleA', 'titleB'] },
-  visits: { values: { settling: { v: 3, d: 0 }, visits: { v: 3, d: 0 }, readings: { v: 27, d: 0 }, pooled: { v: 2.359, d: 3 }, halfWidth: { v: 0.085, d: 3 } }, titles: ['titleA', 'titleB'] },
+  visits: { values: { settling: { v: 3, d: 0 }, visits: { v: 3, d: 0 }, readings: { v: 27, d: 0 }, pooled: { v: 2.359, d: 3 }, halfWidth: { v: 0.08, d: 3 } }, titles: ['titleA', 'titleB'] },
   runTerm: { values: { codes: { v: 5, d: 0 }, runs: { v: 3, d: 0 }, narrowCovers: { v: 0, d: 0 }, wideCovers: { v: 5, d: 0 } } },
   topBit: { values: { top: { v: 0.85, d: 2, plus: true }, at: { v: 32, d: 0 }, slope: { v: 1.26, d: 2, plus: true }, others: { v: 0.01, d: 2 } }, titles: ['titleA', 'titleB'] },
   weights: { values: { w0: { v: 1.08, d: 2 }, w1: { v: 1.94, d: 2 }, w2: { v: 4.1, d: 2 }, v7: { v: 7.12, d: 2 } } },

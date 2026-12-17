@@ -8,7 +8,8 @@ import { DEFAULT_LEVEL_SETTINGS } from './levelTypes';
 import type {
   Level, LevelClustering, LevelSettings, LevelsResult, MissingCodes, NonMonotonic, Run, RunCause, RunClass, VisitAssignment,
 } from './levelTypes';
-import { median } from './robust';
+import { maxOf, median, minOf } from './robust';
+import { effAt, isJunk, typicalStep } from './stepsNoise';
 import { VISIT_CUT, VISIT_EXCLUDED, VISIT_FEW, VISIT_NOISY, type StepsResult, type Visit } from './types';
 
 export { DEFAULT_LEVEL_SETTINGS };
@@ -251,7 +252,7 @@ export function runClasses(dwells: number[], readings: number[], dwellFactor: nu
     if (!group.length) return;
     const ds = group.map((i) => dwells[i]);
     for (const i of group) of[i] = classes.length;
-    classes.push({ minDwell: Math.min(...ds), maxDwell: Math.max(...ds), medianDwell: med(ds), runs: group.length, readings: group.reduce((s, i) => s + readings[i], 0), dominant: false });
+    classes.push({ minDwell: minOf(ds), maxDwell: maxOf(ds), medianDwell: med(ds), runs: group.length, readings: group.reduce((s, i) => s + readings[i], 0), dominant: false });
     group = [];
   };
   for (const i of order) {
@@ -271,14 +272,18 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
   const set: LevelSettings = { ...DEFAULT_LEVEL_SETTINGS, ...settings };
   const visits = steps.visits;
   const nv = visits.length;
-  const usable = visits.map((v) => Number.isFinite(v.mean) && v.n > 0 && !(v.quality & (VISIT_NOISY | VISIT_EXCLUDED)));
+  // A junk visit the steps result does not mark (an older stage, an edit) is noisy here too (BL516).
+  const firstStep = typicalStep(steps.edges);
+  const sigmaD = steps.noise?.sigma ?? [];
+  const noisy = visits.map((v) => !!(v.quality & VISIT_NOISY) || isJunk(v.sigma, v.n, firstStep, effAt(sigmaD, v.settledStart >> 10)));
+  const usable = visits.map((v, i) => Number.isFinite(v.mean) && v.n > 0 && !noisy[i] && !(v.quality & VISIT_EXCLUDED));
   // Runs are read from visits with at least 3 settled readings (the warm-up's 2-reading pieces are no staircase).
   const seq: number[] = [];
   for (let i = 0; i < nv; i++) if (usable[i] && !(visits[i].quality & VISIT_FEW)) seq.push(i);
   const notes: string[] = [];
 
   // Typical step: the median |step| of the edges (or of consecutive visit means).
-  let edgeStep = med(steps.edges.map((e) => Math.abs(e.stepV)).filter((x) => Number.isFinite(x) && x > 0));
+  let edgeStep = firstStep;
   if (!(edgeStep > 0)) edgeStep = med(seq.slice(1).map((i, k) => Math.abs(visits[i].mean - visits[seq[k]].mean)).filter((x) => x > 0));
   if (!(edgeStep > 0)) edgeStep = 1;
 
@@ -421,7 +426,8 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
   const raw: Raw[] = atU.map((list) => {
     const vs = [...new Set(list.map((q) => q.visit))];
     const runs = [...new Set(list.map((q) => q.run).filter((r) => r >= 0))];
-    let use = vs.filter((i) => list.some((q) => q.visit === i && included(q.run)));
+    const inc = new Set(list.filter((q) => included(q.run)).map((q) => q.visit));
+    let use = vs.filter((i) => inc.has(i));
     if (!use.length) use = vs;
     let sw = 0;
     let s = 0;
@@ -509,7 +515,7 @@ export function findLevels(steps: StepsResult, settings: Partial<LevelSettings> 
 
   // Visits: roles and levels.
   const levelOfU = (u: number): number => kOf[u - umin];
-  const out: VisitAssignment[] = visits.map((v, i) => ({ role: v.quality & VISIT_EXCLUDED ? 'excluded' : !(Number.isFinite(v.mean) && v.n > 0) ? 'empty' : v.quality & VISIT_NOISY ? 'noisy' : 'unmatched', level: -1, run: -1, cluster: cluster[i] }));
+  const out: VisitAssignment[] = visits.map((v, i) => ({ role: v.quality & VISIT_EXCLUDED ? 'excluded' : !(Number.isFinite(v.mean) && v.n > 0) ? 'empty' : noisy[i] ? 'noisy' : 'unmatched', level: -1, run: -1, cluster: cluster[i] }));
   for (const r of placed) {
     for (let k = 0; k < r.members.length; k++) {
       const a = out[r.members[k]];
@@ -582,8 +588,8 @@ function alignByPosition(r: Placed, axis: Map<number, { sum: number; cnt: number
     amax = Math.max(amax, u);
   }
   const dp = r.p.map((p) => r.dir * p);
-  const lo = Math.min(...dp);
-  const hi = Math.max(...dp);
+  const lo = minOf(dp);
+  const hi = maxOf(dp);
   const need = Math.min(3, r.members.length);
   const cands: Array<{ o: number; cost: number; inside: boolean; start: boolean }> = [];
   for (let o = amin - hi; o <= amax - lo; o++) {

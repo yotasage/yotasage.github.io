@@ -172,8 +172,8 @@ export async function checkArch({ build, ok, ownerViews }) {
     { label: 'A − B', table: ol.matched.table, arch: da, view: null, plan: null },
   ]);
   // CPE and L8c numbers: the largest step error is bit 5's carry; bit 5 moved ≈ +0.96 mV (A), +0.63 mV (B), +1.59 mV (A − B);
-  // the noise grows 81.0 ppm (A) and 77.0 ppm (B) of |V|.
-  for (const [name, r, moved, ppm] of [['A', ra.arch, 0.958e-3, 81.0], ['B', rb.arch, 0.632e-3, 77.0], ['A − B', da, 1.594e-3, null]]) {
+  // the noise grows 81.0 ppm (A) and 77.1 ppm (B) of |V| (B 77.0 until the trail trim became 0, notes-A3-steps.md).
+  for (const [name, r, moved, ppm] of [['A', ra.arch, 0.958e-3, 81.0], ['B', rb.arch, 0.632e-3, 77.1], ['A − B', da, 1.594e-3, null]]) {
     const m = r.carries.maxDnlAt;
     ok(m && m.kind === 'carry' && m.index === 5 && m.code === 32, `owner ${name}: largest |DNL| at bit 5's carry (${JSON.stringify(m)})`);
     const top5 = r.carries.groups.find((g) => g.kind === 'carry' && g.index === 5);

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findLevels } from './levels';
 import { analyseLinearity, analysePairLinearity, linearityTable, poolLevel } from './linearity';
+import { visitDf } from './linearityPool';
 import type { LinearityTable, PooledLevel } from './linearityTypes';
 import { analysePair } from './pairs';
 import type { PairSide } from './pairTypes';
@@ -69,6 +70,18 @@ test('pooling (D8, D23): weights, within-visit noise, the run-to-run term from t
 });
 
 const T0 = (t: LinearityTable) => t.terminal!;
+
+test('a visit\'s degrees of freedom follow the steps stage\'s SE: n − 1 below four batches (σ/√n), m − 1 from four up', () => {
+  // The steps stage takes batch means (b = ⌈√n⌉) from four batches up and σ/√n below (the owner's A3: 4 settled
+  // readings, b 2, m 2). Factors are scipy's t.ppf(0.975, df).
+  const cases: Array<[n: number, df: number, k95: number]> = [[4, 3, 3.182446305284263], [9, 8, 2.306004135033371], [16, 3, 3.182446305284263]];
+  for (const [n, df, k95] of cases) {
+    assert.equal(visitDf(n), df, `visitDf(${n})`);
+    const one = poolLevel(0, [{ visit: 0, run: 0, n, mean: 1, se: 1e-3 }], 'readings');
+    assert.equal(one.df, df, `one visit of ${n} readings: df`);
+    assert.ok(Math.abs(one.k95 - k95) < 1e-9, `one visit of ${n} readings: k95 ${one.k95} against ${k95}`);
+  }
+});
 
 test('D23: codes measured once borrow the pooled run-to-run term; the step terms and the drift term', () => {
   // A log whose second run moves the top half by 1 mV: codes held by one run only take the pooled estimate.

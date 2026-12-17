@@ -11,8 +11,9 @@
  *
  * Slicing: each request runs as a generator of `Tick`s driven by `drive`, which runs steps until `budgetMs` has passed
  * (8 ms by default), then yields to the event loop (`pause`: `setImmediate` in Node, a `MessageChannel` task in a
- * browser), so a `cancel` is seen within one slice. The steps stage yields after at most 65 536 readings of work; the
- * one-call stages (selection mask, levels, pairs, linearity) are one step each and start a fresh slice. Progress goes
+ * browser), so a `cancel` is seen within one slice. The steps stage yields after at most 65 536 readings of work, the
+ * pairs stage (BL514) after 2²⁰ comparisons of the clock vote, each refined peak and 65 536 readings paired; the
+ * one-call stages (selection mask, levels, linearity) are one step each and start a fresh slice. Progress goes
  * to `JobControl.onProgress` at most every `PROGRESS_MS` and whenever the stage or log changes, with the request's share
  * done weighted by the readings each stage still has to go through. Reading a file is sliced by `lib/waveforms`.
  */
@@ -29,8 +30,8 @@ import { DEFAULT_LEVEL_SETTINGS, findLevels } from '../levels';
 import { analyseLinearity, analysePairLinearity, DEFAULT_PAIR_LINEARITY_SETTINGS, includeFn, levelRecords, pairRecords, runMeta } from '../linearity';
 import type { LinearityResult, LinearitySettings, PairLinearity, PairLinearitySettings } from '../linearityTypes';
 import { groupHeld, joinLog, readPart } from '../logs';
-import type { PairResult, PairSettings } from '../pairTypes';
-import { analysePair, DEFAULT_CLOCK_SETTINGS, DEFAULT_PAIR_SETTINGS } from '../pairs';
+import type { PairProgress, PairResult, PairSettings, PairSide } from '../pairTypes';
+import { DEFAULT_CLOCK_SETTINGS, DEFAULT_PAIR_SETTINGS, pairJob } from '../pairs';
 import { defaultSelection, normalizeSelection, selectionMask } from '../selection';
 import { DEFAULT_STEP_SETTINGS, stepsJob } from '../steps';
 import { applyVisitEdits } from '../visitEdits';
@@ -654,7 +655,7 @@ export class InlCore {
       const p = sides.get(pp.p.log.id)!;
       const n = sides.get(pp.n.log.id)!;
       const w = pp.p.n + pp.n.n;
-      const pair = yield* this.stage(st, 'pairs', slot, pp.keys.pairs, WEIGHT.pairs * w, () => once('pairs', slot, p.steps.visits.length + n.steps.visits.length, 'visits', () => analysePair(p, n, pp.settings)));
+      const pair = yield* this.stage(st, 'pairs', slot, pp.keys.pairs, WEIGHT.pairs * w, () => pairTicks(p, n, pp.settings, slot));
       const lin = { ...DEFAULT_PAIR_LINEARITY_SETTINGS, assume: true, ...s.linearity } as PairLinearitySettings;
       const linearity = yield* this.stage(st, 'linearity', slot, pp.keys.linearity, WEIGHT.linearity * w, () => once('linearity', slot, pair.codes.length, 'items', () => {
         const res: PairLinearity = analysePairLinearity(p, n, pair as PairResult, lin);
@@ -721,6 +722,17 @@ function* stepTicks(view: LogView, mask: SampleMask, settings: StepSettings, log
     if (r.done) return r.value as StepsResult;
     frac = Math.max(frac, stepsFrac(r.value as StepsProgress));
     yield { stage: 'steps', log, done: Math.round(frac * view.n), of: view.n, unit: 'readings', frac };
+  }
+}
+
+/** The pairs stage's ticks: the clock vote's reference edges (unit `edges`, a wait of its own on the page), then P's visits paired. */
+function* pairTicks(p: PairSide, n: PairSide, settings: Partial<PairSettings>, log: string): Generator<Tick, PairResult, void> {
+  const job = pairJob(p, n, settings);
+  for (;;) {
+    const r = job.next();
+    if (r.done) return r.value as PairResult;
+    const g = r.value as PairProgress;
+    yield { stage: 'pairs', log, done: g.done, of: g.of, unit: g.phase === 'clock' ? 'edges' : 'visits', frac: g.frac };
   }
 }
 
