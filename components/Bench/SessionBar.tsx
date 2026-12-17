@@ -12,7 +12,7 @@ import type { DebugLogControl } from './debugLog';
 import Icon from './frame/icons';
 import Popover from './frame/Popover';
 import { fmtBytes, fmtDuration, type LiveBus, LiveWriter } from './live';
-import { plansOf, SizeTag, sizeAll } from './LogPlan';
+import { plansOf, SizeTag, sizeAll, sizeAllUpper } from './LogPlan';
 import { applyPending, clockText, spanText, StopField, StopTag, stopWhy, useKeptStops, useRunPending } from './StopAfter';
 
 interface Props {
@@ -177,7 +177,7 @@ function SessionBar({ logging, hasRun, since, runAll, eventsBytes, canStart, hid
 
       <span className={frame.runEnd}>
         <span className={tools.start}>
-          {canStart && <SizeTag bytes={sizeAll(settings, instruments)} all />}
+          {canStart && <SizeTag bytes={sizeAll(settings, instruments)} all upper={sizeAllUpper(settings, instruments)} />}
           <button type="button" className={styles.btnGo} disabled={!canStart} onClick={startAll}><Icon name="play" size={13} />{t('bench.session.startAll')}</button>
         </span>
         <Confirm

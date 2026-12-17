@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { type LogPlan, samePlan } from '../../lib/bench/log/plan';
-import { PLAN_VALUES, type PlanValue, planFromValue, planValue, sizeOf } from '../../lib/bench/view/logPlan';
+import { PLAN_VALUES, type PlanValue, planFromValue, planValue, sizeOf, upperBound } from '../../lib/bench/view/logPlan';
 import { type BenchSettings, chainOf, inherited, instrumentScope, isSet, planLevels, resolve, setView, TOOL } from '../../lib/bench/view/settings';
 import type { BenchClient } from '../../lib/bench/worker/client';
 import type { InstrumentView } from '../../lib/bench/worker/protocol';
@@ -58,14 +58,23 @@ export function sizeAll(s: BenchSettings, insts: readonly InstrumentView[]): num
   return n;
 }
 
-/** "≈ 1.62 MB an hour", beside a Start; nothing while the size is not known. */
-export function SizeTag({ bytes, all }: { bytes: number; all?: boolean }) {
+/** BL553: whether the size of a Start all is only an upper bound (an instrument that would start writes only
+ * changes). */
+export function sizeAllUpper(s: BenchSettings, insts: readonly InstrumentView[]): boolean {
+  for (const i of insts) if (i.loggable && !i.logging && upperBound(planOfInst(s, i))) return true;
+  return false;
+}
+
+/** "≈ 1.62 MB an hour", beside a Start; nothing while the size is not known. BL553: "at most ≈ …" when a plan
+ * writes only changes (`upper`, `data-upper`). */
+export function SizeTag({ bytes, all, upper }: { bytes: number; all?: boolean; upper?: boolean }) {
   const { t } = useI18n();
   if (!(bytes > 0)) return null;
+  const m = upper ? 'Max' : '';
   return (
-    <span className={tools.size} data-testid={all ? 'bench-size-all' : 'bench-size'} data-bytes={Math.round(bytes)} title={t(all ? 'bench.plan.sizeAllHelp' : 'bench.plan.sizeHelp')}>
-      <span data-long="">{t(all ? 'bench.plan.sizeAll' : 'bench.plan.size', { size: fmtBytes(bytes) })}</span>
-      <span data-short="" aria-hidden="true">{t('bench.plan.sizeShort', { size: fmtBytes(bytes) })}</span>
+    <span className={tools.size} data-testid={all ? 'bench-size-all' : 'bench-size'} data-bytes={Math.round(bytes)} data-upper={upper ? '' : undefined} title={t(all ? 'bench.plan.sizeAllHelp' : 'bench.plan.sizeHelp')}>
+      <span data-long="">{t(all ? `bench.plan.sizeAll${m}` : `bench.plan.size${m}`, { size: fmtBytes(bytes) })}</span>
+      <span data-short="" aria-hidden="true">{t(`bench.plan.sizeShort${m}`, { size: fmtBytes(bytes) })}</span>
     </span>
   );
 }
@@ -97,12 +106,13 @@ export function StartButton({ inst, settings, client, run, className, disabled, 
   return (
     <>
       <button type="button" className={className} data-act={act} data-primary={primary ? '' : undefined} disabled={disabled} onClick={start}>{label}</button>
-      {!disabled && <SizeTag bytes={sizeOf(inst, plan)} />}
+      {!disabled && <SizeTag bytes={sizeOf(inst, plan)} upper={upperBound(plan)} />}
     </>
   );
 }
 
-/** The choice of a plan at one level: "As <level>: <plan>" (not at the tool's) and the eight plans. */
+/** The choice of a plan at one level: "As <level>: <plan>" (not at the tool's) and the ten plans (BL553: two of
+ * every reading only when it changes). */
 export function PlanSelect({ settings, update, scope, chain, levelName, className }: {
   settings: BenchSettings;
   update: Update;
@@ -157,7 +167,8 @@ export function PlanField({ inst, settings, update, client }: { inst: Instrument
             </button>
           )}
         </div>
-        {size > 0 && <p className={tools.note} data-testid="bench-plan-size" data-bytes={Math.round(size)}>{t('bench.plan.size', { size: fmtBytes(size) })}</p>}
+        {size > 0 && <p className={tools.note} data-testid="bench-plan-size" data-bytes={Math.round(size)} data-upper={upperBound(plan) ? '' : undefined}>{t(upperBound(plan) ? 'bench.plan.sizeMax' : 'bench.plan.size', { size: fmtBytes(size) })}</p>}
+        {upperBound(plan) && <p className={tools.note} data-said="changes">{t('bench.plan.changes')}</p>}
         {next && <p className={tools.next} role="status" data-said="next">{t('bench.plan.next', { plan: planWord(inst.logPlan as LogPlan, t) })}</p>}
         <HelpNote about={t('bench.plan.here')}>{t('bench.plan.note')}</HelpNote>
       </div>

@@ -5,8 +5,8 @@ import { DEFAULT_PLAN, estimateBytesPerHour, type LogPlan, planRefusal } from '.
 import { chainOf, DEFAULT_SETTINGS, instrumentScope, modelScope, overrides, parseSettings, planLevels, resolve, serializeSettings, setView, TOOL } from './settings';
 import { droppedStops, parseAfter, parseClock, PLAN_VALUES, planFromValue, planValue, readKept, sizeOf, syncKept } from './logPlan';
 
-test('M2 every choice of the list is a plan the worker takes, and back; a mean is plain CSV', () => {
-  assert.equal(PLAN_VALUES.length, 8);
+test('M2 every choice of the list is a plan the worker takes, and back; a mean is plain CSV; BL553 the two on-change plans', () => {
+  assert.equal(PLAN_VALUES.length, 10, 'BL553: two of every reading only when it changes');
   for (const v of PLAN_VALUES) {
     const p = planFromValue(v) as LogPlan;
     assert.equal(planRefusal(p), '', v);

@@ -98,6 +98,10 @@ const RATE_NAME: Readonly<Record<string, string>> = { SLOW: 'Slow', MED: 'Medium
 const plain = (s: string): string => s.replace(/[\r\n\t;]+/g, ' ').trim() || '------';
 const onOff = (b: boolean): string => (b ? 'On' : 'Off');
 
+/** BL553: what an on-change file adds to its `#Logged By` line (nothing for every reading, so those files stay byte
+ * for byte as before). combine.ts reads the seconds back. */
+const changeWords = (keepS: number | undefined): string => (keepS !== undefined && keepS > 0 ? `, a row only when the reading changes and at least every ${keepS} s` : '');
+
 export interface MeterHeader {
   serial: string;
   firmware: string;
@@ -111,6 +115,8 @@ export interface MeterHeader {
   trigMode: string;
   /** Seconds between rows as the header says it (0: every reading). */
   intervalS: number;
+  /** BL553: rows only when the reading changes, and one at least every `keepS` seconds (said on `#Logged By`). */
+  keepS?: number;
 }
 
 /** The header of a meter file up to and with the column line. `local` holds the first row's time. */
@@ -138,7 +144,7 @@ export function meterHeader(h: MeterHeader, local: LocalTime): string {
     '"Logging Settings:"',
     '#Mode;Unlimited',
     `#Logging Interval[s];${h.intervalS.toFixed(3)}`,
-    '#Logged By;Instrument control, FETC? polled, PC clock',
+    `#Logged By;Instrument control, FETC? polled, PC clock${changeWords(h.keepS)}`,
     `#UTC Offset;${local.offset()}`,
     '',
     `"${col.name}${unit};Flag;Timestamp";`,
@@ -155,6 +161,8 @@ export interface SupplyHeader {
   firmware: string;
   /** Seconds between polls. */
   intervalS: number;
+  /** BL553: as `MeterHeader.keepS`. */
+  keepS?: number;
 }
 
 export const SUPPLY_COLUMNS = 'U1[V];I1[A];U2[V];I2[A];Timestamp';
@@ -170,7 +178,7 @@ export function supplyHeader(h: SupplyHeader, local: LocalTime): string {
     '',
     '#Mode;Unlimited',
     `#Logging Interval[s];${h.intervalS.toFixed(3)}`,
-    '#Logged By;Instrument control, MEAS polled, PC clock',
+    `#Logged By;Instrument control, MEAS polled, PC clock${changeWords(h.keepS)}`,
     `#UTC Offset;${local.offset()}`,
     '',
     `#Start Time;${local.clock()}`,

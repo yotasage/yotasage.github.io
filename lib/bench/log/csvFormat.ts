@@ -15,9 +15,11 @@ const plain = (s: string): string => s.replace(/[\r\n\t,;"]+/g, ' ').trim() || '
 const onOff = (b: boolean): string => (b ? 'on' : 'off');
 
 /** What each row is, as a `#` line. */
-function rateLine(rate: LogRate): string {
+function rateLine(rate: LogRate, keepS: number): string {
   return rate.kind === 'every'
-    ? '# Rows: every reading as sent'
+    ? keepS > 0
+      ? `# Rows: every reading as sent that differs from the row before; one at least every ${keepS} s while it stays the same; a value stands until the next row`
+      : '# Rows: every reading as sent'
     : `# Rows: the mean min and max of the readings in each ${rate.intervalS} s of the PC clock and their count; stamped at the start of the interval; none for an interval without a reading`;
 }
 
@@ -33,8 +35,9 @@ export interface CsvMeterHeader {
   trigMode: string;
 }
 
-/** The header of a meter's plain CSV file up to and with the names line. */
-export function csvMeterHeader(h: CsvMeterHeader, rate: LogRate, local: LocalTime): string {
+/** The header of a meter's plain CSV file up to and with the names line. `keepS` > 0 (BL553): rows only when the
+ * reading changes, and one at least that often. */
+export function csvMeterHeader(h: CsvMeterHeader, rate: LogRate, local: LocalTime, keepS = 0): string {
   const col = meterColumn(h.func);
   const unit = col.unit ? ` [${col.unit}]` : '';
   const settings = [`# Function: ${col.name}`];
@@ -48,7 +51,7 @@ export function csvMeterHeader(h: CsvMeterHeader, rate: LogRate, local: LocalTim
   return [
     `# Rohde&Schwarz HMC8012; serial ${plain(h.serial)}; firmware ${plain(h.firmware)}`,
     settings.join('; '),
-    rateLine(rate),
+    rateLine(rate, keepS),
     `# Logged by Instrument control (FETC? polled; PC clock); started ${local.date()} ${local.clock()} UTC${local.offset()}`,
     names,
     '',
@@ -65,7 +68,7 @@ export interface CsvSupplyHeader {
 const SUPPLY_NAMES: readonly [string, string][] = [['U1', 'V'], ['I1', 'A'], ['U2', 'V'], ['I2', 'A']];
 
 /** The header of a supply's plain CSV file up to and with the names line. */
-export function csvSupplyHeader(h: CsvSupplyHeader, rate: LogRate, local: LocalTime): string {
+export function csvSupplyHeader(h: CsvSupplyHeader, rate: LogRate, local: LocalTime, keepS = 0): string {
   const names = ['Time'];
   for (const [n, u] of SUPPLY_NAMES) {
     if (rate.kind === 'every') names.push(`${n} [${u}]`);
@@ -75,7 +78,7 @@ export function csvSupplyHeader(h: CsvSupplyHeader, rate: LogRate, local: LocalT
   return [
     `# Rohde&Schwarz ${plain(h.model)}; serial ${plain(h.serial)}; firmware ${plain(h.firmware)}`,
     `# Polled every ${h.intervalS} s; an off channel is blank; no rows while every output is off`,
-    rateLine(rate),
+    rateLine(rate, keepS),
     `# Logged by Instrument control (MEAS polled; PC clock); started ${local.date()} ${local.clock()} UTC${local.offset()}`,
     names.join(','),
     '',

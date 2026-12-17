@@ -6,12 +6,14 @@ import { adcPeriodMs } from '../drivers/hmc8012';
 import { DEFAULT_PLAN, estimateBytesPerHour, type LogPlan, MEAN_INTERVALS, type MeanInterval, samePlan, STOP_AHEAD_MAX_MS } from '../log/plan';
 
 /** A plan as one choice of a list (D70, D71): `every-hmc` (the default), `every-csv`, `mean-<s>` (always plain CSV:
- * the HMC format has one value column). One list, so a mean in the HMC format cannot be chosen at all. */
-export type PlanValue = 'every-hmc' | 'every-csv' | `mean-${MeanInterval}`;
-export const PLAN_VALUES: readonly PlanValue[] = ['every-hmc', 'every-csv', ...MEAN_INTERVALS.map((s) => `mean-${s}` as PlanValue)];
+ * the HMC format has one value column). One list, so a mean in the HMC format cannot be chosen at all. BL553:
+ * `every-hmc-chg` and `every-csv-chg`, every reading only when it changes (no mean: a mean has a row each interval);
+ * in the one list too, so the choice goes through the levels (tool, model, instrument) as one setting. */
+export type PlanValue = 'every-hmc' | 'every-hmc-chg' | 'every-csv' | 'every-csv-chg' | `mean-${MeanInterval}`;
+export const PLAN_VALUES: readonly PlanValue[] = ['every-hmc', 'every-hmc-chg', 'every-csv', 'every-csv-chg', ...MEAN_INTERVALS.map((s) => `mean-${s}` as PlanValue)];
 
 export function planValue(p: LogPlan): PlanValue {
-  if (p.rate.kind === 'every') return p.format === 'csv' ? 'every-csv' : 'every-hmc';
+  if (p.rate.kind === 'every') return `every-${p.format === 'csv' ? 'csv' : 'hmc'}${p.changes === true ? '-chg' : ''}`;
   return `mean-${p.rate.intervalS}`;
 }
 
@@ -19,6 +21,8 @@ export function planValue(p: LogPlan): PlanValue {
 export function planFromValue(v: string): LogPlan | undefined {
   if (v === 'every-hmc') return DEFAULT_PLAN;
   if (v === 'every-csv') return { rate: { kind: 'every' }, format: 'csv' };
+  if (v === 'every-hmc-chg') return { rate: { kind: 'every' }, format: 'hmc', changes: true };
+  if (v === 'every-csv-chg') return { rate: { kind: 'every' }, format: 'csv', changes: true };
   const m = /^mean-(\d+)$/.exec(v);
   if (m === null) return undefined;
   const s = Number(m[1]);
@@ -39,7 +43,8 @@ export interface SizeSource {
  * when it is not known (nothing read yet: the tool shows only what it knows, D61). The worker's figure is for the
  * plan it holds, from the instrument's last reading; for another plan the page scales it by the ratio of the two
  * plans' sizes at the same rate of readings (a meter's ADC rate, a supply's one poll a second), so the reading's own
- * length still counts. A supply with every output off writes no rows (no file starts until one is on): 0.
+ * length still counts. A supply with every output off writes no rows (no file starts until one is on): 0. BL553: a
+ * plan that writes only changes gets the size of every reading, an upper bound (`upperBound`).
  */
 export function sizeOf(inst: SizeSource, plan: LogPlan): number {
   const worker = inst.estimateBytesPerHour;
@@ -51,6 +56,9 @@ export function sizeOf(inst: SizeSource, plan: LogPlan): number {
   const here = estimateBytesPerHour(inst.model, plan.rate, plan.format, perS);
   return there > 0 ? (worker * here) / there : here;
 }
+
+/** BL553: whether a plan's size an hour is only an upper bound (rows only when the reading changes). */
+export const upperBound = (plan: LogPlan): boolean => plan.changes === true;
 
 // --- Stop after / Stop at (D69) ------------------------------------------------------------------------------------
 

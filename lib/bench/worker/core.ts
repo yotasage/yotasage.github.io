@@ -439,6 +439,8 @@ export class BenchCore {
       this.saveRemembered();
     }
     const identity = { model: id.model, serial: id.serial, firmware: id.firmware };
+    // BL553: bound again before the old link's end was settled: the first reading is written all the same.
+    if (i.log !== null) i.log.linkEnded();
     // A driver notices its closed link only at its next poll, perhaps after the instrument is bound again: a fault
     // of an earlier life (`i.session` is another) is written down and closes nothing.
     if (id.driver === 'hmc8012') {
@@ -554,6 +556,8 @@ export class BenchCore {
     }
     if (i.meterDrv !== null) i.meter = i.meterDrv.state ?? i.meter;
     if (i.supplyDrv !== null) i.supply = i.supplyDrv.state ?? i.supply;
+    // BL553: an on-change log writes the reading it held back and writes the first one after the link whatever it is.
+    if (i.log !== null) i.log.linkEnded();
     i.session = null;
     i.meterDrv = null;
     i.supplyDrv = null;

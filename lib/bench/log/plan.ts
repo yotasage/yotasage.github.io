@@ -20,22 +20,33 @@ export type DataFormat = 'hmc' | 'csv';
 export interface LogPlan {
   rate: LogRate;
   format: DataFormat;
+  /** BL553: with every reading, write a row only when the reading differs from the row before (a meter's text as
+   * sent, so its value and its flag; a supply's U1, I1, U2, I2 as sent, an off channel too), with one at least every
+   * `KEEP_ROW_MS` while it stays the same. Absent (older settings and plans) is off. Not with a mean. */
+  changes?: boolean;
 }
+
+/** BL553: while the reading stays the same, an on-change log still writes a row at least this often, so a gap of
+ * rows (a lost link) can be told from a steady value. Written in the file's header, which the combined file reads. */
+export const KEEP_ROW_MS = 60_000;
 
 /** The default: every reading, in the HMC format (no forced mode: the visitor can always come back to it). */
 export const DEFAULT_PLAN: LogPlan = { rate: { kind: 'every' }, format: 'hmc' };
 
 export const samePlan = (a: LogPlan, b: LogPlan): boolean =>
-  a.format === b.format && a.rate.kind === b.rate.kind && (a.rate.kind === 'every' || a.rate.intervalS === (b.rate as { intervalS: number }).intervalS);
+  a.format === b.format && a.rate.kind === b.rate.kind && (a.rate.kind === 'every' || a.rate.intervalS === (b.rate as { intervalS: number }).intervalS) &&
+  (a.changes === true) === (b.changes === true);
 
 /** Why a plan cannot be used ('' when it can): an interval not in the list, an unknown format, or a mean in the
  * HMC format (it has one value column, so a mean is plain CSV only). */
 export function planRefusal(p: unknown): string {
   if (p === null || typeof p !== 'object') return 'A log plan needs a rate and a format.';
-  const { rate, format } = p as { rate?: { kind?: unknown; intervalS?: unknown }; format?: unknown };
+  const { rate, format, changes } = p as { rate?: { kind?: unknown; intervalS?: unknown }; format?: unknown; changes?: unknown };
   if (format !== 'hmc' && format !== 'csv') return `Unknown log format "${String(format)}": "hmc" or "csv".`;
   if (rate === null || typeof rate !== 'object') return 'A log plan needs a rate.';
+  if (changes !== undefined && typeof changes !== 'boolean') return '"Only when it changes" is true or false.';
   if (rate.kind === 'every') return '';
+  if (changes === true && rate.kind === 'mean') return 'A mean has a row every interval: "only when it changes" is for every reading.';
   if (rate.kind !== 'mean') return `Unknown log rate "${String(rate.kind)}": "every" or "mean".`;
   if (!(MEAN_INTERVALS as readonly unknown[]).includes(rate.intervalS)) return `A mean is taken over ${MEAN_INTERVALS.join(', ')} s, not ${String(rate.intervalS)}.`;
   if (format === 'hmc') return 'A mean is written as plain CSV: the HMC format has one value column.';
@@ -43,10 +54,15 @@ export function planRefusal(p: unknown): string {
 }
 
 /** A clean copy of a plan that passed `planRefusal`. */
-export const planOf = (p: LogPlan): LogPlan => ({ rate: p.rate.kind === 'every' ? { kind: 'every' } : { kind: 'mean', intervalS: p.rate.intervalS }, format: p.format });
+export const planOf = (p: LogPlan): LogPlan =>
+  p.rate.kind === 'every'
+    ? (p.changes === true ? { rate: { kind: 'every' }, format: p.format, changes: true } : { rate: { kind: 'every' }, format: p.format })
+    : { rate: { kind: 'mean', intervalS: p.rate.intervalS }, format: p.format };
 
-/** How a plan is written in the events file: `rate=every; format=hmc`, `rate=mean 10 s; format=csv`. */
-export const planText = (p: LogPlan): string => `rate=${p.rate.kind === 'every' ? 'every' : `mean ${p.rate.intervalS} s`}; format=${p.format}`;
+/** How a plan is written in the events file: `rate=every; format=hmc`, `rate=mean 10 s; format=csv`; BL553
+ * `rate=every on change (a row at least every 60 s); format=hmc`. */
+export const planText = (p: LogPlan): string =>
+  `rate=${p.rate.kind === 'every' ? (p.changes === true ? `every on change (a row at least every ${KEEP_ROW_MS / 1000} s)` : 'every') : `mean ${p.rate.intervalS} s`}; format=${p.format}`;
 
 /** The end of a data file's name after `<stem>_<n>` (D50, D71): `.CSV` for the HMC format, `.csv` for every reading
  * as plain CSV, `_avg10s.csv` for a mean over 10 s. The same `<n>` counter for all, so they never clash. */
@@ -75,7 +91,8 @@ const digits = (n: number): number => (n < 10 ? 1 : n < 100 ? 2 : n < 1000 ? 3 :
  * Bytes an hour of rows a log would write (D22): the size shown beside Start before a start. `model` `HMC8012` or
  * `HMC8042` (0 for any other); `rowsPerSecond` the readings a second (a meter's ADC rate, a supply's polls);
  * `sample` the last reply as sent (meter) or U1, I1, U2, I2 as sent with null for an off channel (supply), or nothing
- * for typical values. Headers are left out (a few hundred bytes once a file): this is how fast a file grows. The HMC
+ * for typical values. Headers are left out (a few hundred bytes once a file): this is how fast a file grows. BL553: a
+ * plan that writes only changes is at most this (every reading changes), which the page says. The HMC
  * format without a sample keeps the figures B1a showed (METER_ROW_BYTES, SUPPLY_ROW_BYTES).
  */
 export function estimateBytesPerHour(model: string, rate: LogRate, format: DataFormat, rowsPerSecond: number, sample?: string | readonly (string | null)[] | null): number {

@@ -1,4 +1,4 @@
-// Instrument control, the page in a browser: the checks of step M2 (t1–t8, and t9 for BL531), a log's rate and format, the size an
+// Instrument control, the page in a browser: the checks of step M2 (t1–t8, t9 for BL531 and t10 for BL553), a log's rate and format, the size an
 // hour beside Start, and "Stop after" / "Stop at" (D69–D71). Called by check.mjs after step K4's checks (and alone
 // with `--m2`). One run of a minute does most of it: meter 1 is set to the mean over 10 s as plain CSV on its card's
 // back, a run stop time of 0:01 is chosen before Start all, and the run stops by itself; its files are then read:
@@ -254,6 +254,44 @@ export async function m2Checks(page, { check, boot, shots, download }) {
     tagOk(stripRun, 'run', 50, 60) && stripRun[0].mark && /^0:00:\d\d$/.test(stripRun[0].text) && /^Stops in 0:00:\d\d/.test(stripRun[0].all) && tagOk(fronts, 'inst', 590, 600) && /^Stops in 0:0\d:\d\d$/.test(fronts[0].text)
     && tagOk(phoneTags.deck, 'inst', 585, 600) && tagOk(phoneTags.strip, 'inst', 585, 600) && /^0:0\d:\d\d$/.test(phoneTags.strip[0].text) && /^Next stop in 0:0\d:\d\d.*HMC8012 SIM0002 stops at /.test(phoneTags.strip[0].all) && phoneTags.scroll <= phoneTags.inner && phoneTags.stripH <= 72,
     `strip during t4 ${JSON.stringify(stripRun)}; fronts ${JSON.stringify(fronts)}; at 390 px ${JSON.stringify(phoneTags)}`);
+
+  // ---- t10: BL553 "only when it changes" on supply 1 (the simulated readback is steady): the size says it is an upper bound and
+  // the note says what a gap means; a log of 75 s writes its first row, a keep-alive row about 60 s later and the closing row -----
+  await until('supply 1 live', 8000, () => page.eval(`(${SIZES})[2] > 0`)).catch(() => {});
+  if (await page.eval(`${IN(2, '[data-testid="bench-plan"]')} === null`)) await page.click(IN(2, '[data-act="flip"]'));
+  await until('supply 1 back', 3000, () => page.eval(`${IN(2, '[data-testid="bench-plan"]')} !== null`));
+  const optionText = await page.eval(`[...${IN(2, '[data-own="plan"] select')}.options].map((o) => o.value + '=' + o.textContent).filter((x) => /chg/.test(x)).join('; ')`);
+  await page.eval(SET(`${IN(2, '[data-own="plan"] select')}`, 'every-hmc-chg'));
+  await until('on change chosen', 3000, () => page.eval(`${IN(2, '[data-testid="bench-plan"]')}.dataset.plan === 'every-hmc-chg'`));
+  await sleep(300);
+  const chgBack = await page.eval(`(() => { const s = ${IN(2, '[data-testid="bench-plan-size"]')}; const n = ${IN(2, '[data-said="changes"]')}; return { upper: s !== null && s.dataset.upper !== undefined, size: s ? s.textContent : '', note: n ? n.textContent : '' }; })()`);
+  const chgAll = await page.eval(`(() => { const s = ${SESSION}.querySelector('[data-testid="bench-size-all"]'); return s ? { upper: s.dataset.upper !== undefined, text: s.textContent } : null; })()`);
+  await page.click(IN(2, '[data-act="flip"]'));
+  await until('supply 1 front', 3000, () => page.eval(`(${button(CARD(2), 'Start logging')}) !== undefined`));
+  const chgFront = await page.eval(`(() => { const s = ${IN(2, '[data-testid="bench-size"]')}; return s ? { upper: s.dataset.upper !== undefined, text: s.textContent } : null; })()`);
+  await page.click(button(CARD(2), 'Start logging'));
+  await until('supply 1 logging', 5000, () => page.eval(`${CARD(2)}.dataset.logging !== undefined`));
+  const chgT0 = Date.now();
+  await sleep(75_000);
+  await page.click(IN(2, '[data-act="stop"]'));
+  if (await page.eval(`${IN(2, '[data-act="stop-yes"]')} !== null`)) await page.click(IN(2, '[data-act="stop-yes"]'));
+  await until('supply 1 stopped', 5000, () => page.eval(`${CARD(2)}.dataset.logging === undefined`));
+  const chgMs = Date.now() - chgT0;
+  await until('its file finished', 8000, async () => (await page.eval(READ_FILES)).filter((f) => !f.recovered).every((f) => f.state === 'ready'), 100).catch(() => {});
+  const supplyFiles = (await page.eval(READ_FILES)).filter((f) => !f.recovered && f.name.includes(panels[2].serial) && /\.CSV$/.test(f.name));
+  const nOf = (f) => Number((/_(\d+)\.CSV$/.exec(f.name) || [0, 0])[1]);
+  const chgFile = supplyFiles.sort((x, y) => nOf(y) - nOf(x))[0];
+  const chgText = chgFile === undefined ? '' : await download(page, chgFile.name);
+  const tod = (l) => { const m = /(\d{2}):(\d{2}):(\d{2}):(\d{3})$/.exec(l); return ((Number(m[1]) * 60 + Number(m[2])) * 60 + Number(m[3])) * 1000 + Number(m[4]); };
+  const chgRows = chgText.split('\r\n').filter((l) => /;\d{2}:\d{2}:\d{2}:\d{3}$/.test(l));
+  const gaps = chgRows.slice(1).map((l, i) => tod(l) - tod(chgRows[i]));
+  const keepGap = gaps.some((g) => g >= 58_000 && g <= 61_500);
+  check('t10 BL553: "Only when it changes" in Log it as; its size an hour says "at most" (the card, its back and Start all) with a note on gaps; supply 1\'s steady readings over 75 s give a first row, a keep-alive row about 60 s later and the closing row, far fewer rows than its polls',
+    /every-hmc-chg=Only when it changes, HMC format/.test(optionText) && /every-csv-chg=Only when it changes, plain CSV/.test(optionText) && chgBack.upper && /^at most/.test(chgBack.size) && /at least every minute/.test(chgBack.note)
+    && chgAll !== null && chgAll.upper && /at most/.test(chgAll.text) && chgFront !== null && chgFront.upper
+    && /#Logged By;Instrument control, MEAS polled, PC clock, a row only when the reading changes and at least every 60 s/.test(chgText)
+    && chgRows.length >= 3 && chgRows.length <= 8 && chgRows.length < chgMs / 1000 / 5 && keepGap && gaps.every((g) => g <= 61_500),
+    `options "${optionText}"; back "${chgBack.size}" (upper ${chgBack.upper}), note "${chgBack.note.slice(0, 60)}…"; Start all ${JSON.stringify(chgAll)}; front ${JSON.stringify(chgFront)}; ${chgFile ? chgFile.name : 'no file'}: ${chgRows.length} rows in ${(chgMs / 1000).toFixed(1)} s, gaps ${gaps.map((g) => (g / 1000).toFixed(1)).join(' / ')} s`);
 
   await page.eval(`localStorage.removeItem('bench.settings'); 1`);
 }

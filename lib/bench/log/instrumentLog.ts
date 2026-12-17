@@ -19,6 +19,13 @@
 // stamped at the interval's start, when a reading of a later interval comes, at a stop, a power cycle or a change of
 // settings; an interval without a reading writes nothing. A new plan applies at once while no file is open and
 // nothing is gathered, otherwise at the next stop (the next start uses it).
+//
+// BL553: every reading "only when it changes" (`LogPlan.changes`) writes a reading only when its text as sent (a
+// meter's value and flag; a supply's U1, I1, U2, I2, an off channel too) differs from the row written before, or when
+// `KEEP_ROW_MS` has passed since that row, or when it opens a file (a start, a new file for any reason above) or is
+// the first after the link ended (`linkEnded`). A reading left out is held: it is written as the closing row when
+// the file closes, the settings change, the instrument is power cycled or its link ends, so a file ends at the last
+// reading taken. Between two rows the row before stands: the reading did not change.
 
 import type { MeterEvent, MeterReading, MeterState } from '../drivers/hmc8012';
 import type { SupplyEvent, SupplyReading } from '../drivers/hmc8042';
@@ -28,7 +35,7 @@ import type { EventLog } from './events';
 import { MeanAcc } from './average';
 import { csvMeterHeader, CsvRowWriter, csvSupplyHeader, isNumber } from './csvFormat';
 import { LocalTime, meterHeader, nanRow, RowWriter, supplyHeader } from './hmcFormat';
-import { DEFAULT_PLAN, dataTail, planText, samePlan, type DataFormat, type LogPlan, type LogRate } from './plan';
+import { DEFAULT_PLAN, dataTail, KEEP_ROW_MS, planText, samePlan, type DataFormat, type LogPlan, type LogRate } from './plan';
 import type { BenchStore } from './store';
 
 export type { DataFormat, LogPlan, LogRate } from './plan';
@@ -58,6 +65,8 @@ export interface LogStats {
   fileBytes: number;
   /** Readings that gave no row: before the first state, or with nothing to write. */
   skipped: number;
+  /** BL553: readings left out because they were the same as the row before (an on-change plan). */
+  unchanged: number;
   /** Readings stamped earlier than the one before (written at the time of the one before). */
   backSteps: number;
   /** Stamp of the last row; NaN before the first. */
@@ -77,7 +86,7 @@ abstract class InstrumentLog {
   /** A plan given while a file was open or readings were gathered: it applies at the next stop. */
   next: LogPlan | null = null;
   file: LogFile | null = null;
-  readonly stats: LogStats = { rows: 0, bytes: 0, files: 0, fileRows: 0, fileBytes: 0, skipped: 0, backSteps: 0, lastT: Number.NaN };
+  readonly stats: LogStats = { rows: 0, bytes: 0, files: 0, fileRows: 0, fileBytes: 0, skipped: 0, unchanged: 0, backSteps: 0, lastT: Number.NaN };
   protected readonly local: LocalTime;
   protected readonly row = new RowWriter();
   protected pending: NewFileReason | null = 'start';
@@ -92,6 +101,11 @@ abstract class InstrumentLog {
   protected intervalMs = 0;
   protected slot = Number.NaN;
   private slotT = 0;
+  /** BL553: only rows that differ (with a keep-alive row); whether a row was written to compare with (false at a
+   * start and after the link ended); and the stamp of a reading left out that is not written yet (NaN: none). */
+  protected changes = false;
+  protected compared = false;
+  protected heldT = Number.NaN;
   /** M1, plain CSV: the rows' buffer (made with the first such plan). */
   protected csv: CsvRowWriter | null = null;
 
@@ -112,7 +126,7 @@ abstract class InstrumentLog {
 
   /** The plan in effect. */
   get plan(): LogPlan {
-    return { rate: this.rate, format: this.format };
+    return this.changes ? { rate: this.rate, format: this.format, changes: true } : { rate: this.rate, format: this.format };
   }
 
   /** M1: a new plan (checked by `planRefusal`). Applies at once when no file is open and nothing is gathered
@@ -135,7 +149,11 @@ abstract class InstrumentLog {
     this.rate = p.rate;
     this.format = p.format;
     this.intervalMs = p.rate.kind === 'mean' ? p.rate.intervalS * 1000 : 0;
-    this.activeMax = Math.max(ACTIVE_MAX_MS, 1.5 * this.intervalMs);
+    this.changes = p.rate.kind === 'every' && p.changes === true;
+    this.compared = false;
+    this.heldT = Number.NaN;
+    // BL553: the rows of an on-change log are up to KEEP_ROW_MS apart; that is not a pause of the rate so far.
+    this.activeMax = Math.max(ACTIVE_MAX_MS, 1.5 * this.intervalMs, this.changes ? 1.5 * KEEP_ROW_MS : 0);
     this.activeMs = this.rowBytes = 0;
     this.slot = Number.NaN;
     if (p.format === 'csv' && this.csv === null) this.csv = new CsvRowWriter();
@@ -178,8 +196,26 @@ abstract class InstrumentLog {
     return this.activeMs > 0 ? (this.rowBytes / this.activeMs) * 3_600_000 : 0;
   }
 
+  /** BL553: whether a reading at `t` that is the same as the row before is left out (and held): an on-change log
+   * with a file open and no new file due, a row to compare with, and the keep-alive row not due yet. */
+  protected same(t: number): boolean {
+    return this.compared && this.file !== null && this.pending === null && t - this.stats.lastT < KEEP_ROW_MS;
+  }
+
+  /** BL553: writes the reading held back (the last one left out), if any, as the row it would have been. */
+  protected abstract writeHeld(): void;
+
+  /** BL553: the instrument's link ended (lost, closed or about to be bound again): the reading held back is written,
+   * so the file says when the last reading was taken, and the next reading is written whatever it is. */
+  linkEnded(): void {
+    if (!this.changes) return;
+    this.writeHeld();
+    this.compared = false;
+  }
+
   /** The instrument was off and on again: the next row starts a new file (D40). */
   powerCycled(t: number): void {
+    this.writeHeld();
     this.flush();
     this.events.line(t, this.source, 'power-cycle', 'the instrument was switched off and on: the next reading starts a new file');
     if (this.file !== null) this.pending = 'power cycle';
@@ -187,6 +223,8 @@ abstract class InstrumentLog {
 
   /** Closes the current file. A reading that comes later starts a new one. */
   stop(t: number): void {
+    this.writeHeld();
+    this.compared = false;
     this.flush();
     const file = this.file;
     if (file !== null) {
@@ -245,7 +283,7 @@ abstract class InstrumentLog {
     stats.fileRows = 0;
     stats.fileBytes = head.length;
     stats.bytes += head.length;
-    this.events.line(t, this.source, 'file', this.format === 'hmc' && this.intervalMs === 0 ? `name=${name}; reason=${reason}` : `name=${name}; reason=${reason}; ${planText(this.plan)}`);
+    this.events.line(t, this.source, 'file', this.format === 'hmc' && this.intervalMs === 0 && !this.changes ? `name=${name}; reason=${reason}` : `name=${name}; reason=${reason}; ${planText(this.plan)}`);
   }
 
   /** Hands the first `n` bytes of the row buffer to the file. */
@@ -267,6 +305,9 @@ export class MeterLog extends InstrumentLog {
   /** The state the next header is written from. */
   state: MeterState | null = null;
   private fileKey = '';
+  /** BL553: the text of the last row written, and the value of the reading held back (its text is the same). */
+  private lastText = '';
+  private heldValue = Number.NaN;
   /** M1, a mean: the readings of the interval gathered. */
   private readonly acc = new MeanAcc();
 
@@ -278,8 +319,12 @@ export class MeterLog extends InstrumentLog {
 
   /** The meter's state, when it comes without an event (`readState()` on a new driver gives the event too). */
   setState(state: MeterState): void {
-    // A mean never mixes settings: the interval gathered so far is written first, under the old header.
-    if (this.slot === this.slot && this.state !== null && state.settingsKey !== this.state.settingsKey) this.flush();
+    // A mean never mixes settings: the interval gathered so far is written first, under the old header; so is a
+    // reading held back (BL553).
+    if (this.state !== null && state.settingsKey !== this.state.settingsKey) {
+      this.writeHeld();
+      if (this.slot === this.slot) this.flush();
+    }
     this.state = state;
     if (this.file === null) return;
     if (state.settingsKey !== this.fileKey) this.pending = 'settings';
@@ -293,11 +338,11 @@ export class MeterLog extends InstrumentLog {
       return csvMeterHeader({
         serial: this.identity.serial, firmware: this.identity.firmware, func: s.func, range: s.range, autoRange: s.autoRange, rate: s.rate,
         nullOn: s.nullOn, nullValue: s.nullValue, trigMode: s.trigMode,
-      }, this.rate, this.local);
+      }, this.rate, this.local, this.changes ? KEEP_ROW_MS / 1000 : 0);
     }
     return meterHeader({
       serial: this.identity.serial, firmware: this.identity.firmware, func: s.func, range: s.range, autoRange: s.autoRange, rate: s.rate,
-      nullOn: s.nullOn, nullValue: s.nullValue, trigMode: s.trigMode, intervalS: 0,
+      nullOn: s.nullOn, nullValue: s.nullValue, trigMode: s.trigMode, intervalS: 0, ...(this.changes ? { keepS: KEEP_ROW_MS / 1000 } : {}),
     }, this.local);
   }
 
@@ -312,17 +357,42 @@ export class MeterLog extends InstrumentLog {
       this.acc.add(r.value, r.text);
       return;
     }
-    const tod = this.begin(r.t);
+    if (this.changes) {
+      // BL553: the text as sent holds the value and the flag (a reading that is no number is its text).
+      if (r.text === this.lastText && this.same(r.t)) {
+        this.heldT = r.t;
+        this.heldValue = r.value;
+        this.stats.unchanged++;
+        return;
+      }
+      this.heldT = Number.NaN;
+      this.lastText = r.text;
+      this.compared = true;
+    }
+    this.write(r.t, r.text, r.value);
+  }
+
+  private write(t: number, text: string, value: number): void {
+    const tod = this.begin(t);
     if (this.format === 'csv') {
       const w = this.csv as CsvRowWriter;
-      this.put(w.meter(this.local, r.value === r.value ? r.text : null), w.bytes);
+      this.put(w.meter(this.local, value === value ? text : null), w.bytes);
       return;
     }
-    if (r.value === r.value) this.put(this.row.meter(r.text, '', tod));
+    if (value === value) this.put(this.row.meter(text, '', tod));
     else {
-      const x = nanRow(r.text);
+      const x = nanRow(text);
       this.put(this.row.meter(x.value, x.flag, tod));
     }
+  }
+
+  protected writeHeld(): void {
+    const t = this.heldT;
+    if (t !== t) return;
+    this.heldT = Number.NaN;
+    if (this.file === null || this.state === null) return;
+    this.stats.unchanged--;
+    this.write(t, this.lastText, this.heldValue);
   }
 
   /** `,mean,min,max,count`; a reading that was no number (over range) is left out of all four, and an interval of
@@ -349,6 +419,8 @@ export class SupplyLog extends InstrumentLog {
   /** M1, a mean: U1, I1, U2, I2 of the interval gathered, and the readings in it. */
   private readonly accs = [new MeanAcc(), new MeanAcc(), new MeanAcc(), new MeanAcc()];
   private count = 0;
+  /** BL553: U1, I1, U2, I2 of the last row written as sent (null an off channel); the reading held back is these. */
+  private readonly lastTexts: (string | null)[] = [null, null, null, null];
 
   constructor(store: BenchStore, events: EventLog, identity: LogIdentity, options: SupplyLogOptions = {}) {
     super(store, events, identity, options);
@@ -361,13 +433,18 @@ export class SupplyLog extends InstrumentLog {
   }
 
   protected header(): string {
-    if (this.format === 'csv') return csvSupplyHeader({ model: this.identity.model, serial: this.identity.serial, firmware: this.identity.firmware, intervalS: this.intervalS }, this.rate, this.local);
-    return supplyHeader({ model: this.identity.model, serial: this.identity.serial, firmware: this.identity.firmware, intervalS: this.intervalS }, this.local);
+    const keepS = this.changes ? KEEP_ROW_MS / 1000 : 0;
+    if (this.format === 'csv') return csvSupplyHeader({ model: this.identity.model, serial: this.identity.serial, firmware: this.identity.firmware, intervalS: this.intervalS }, this.rate, this.local, keepS);
+    return supplyHeader({ model: this.identity.model, serial: this.identity.serial, firmware: this.identity.firmware, intervalS: this.intervalS, ...(keepS > 0 ? { keepS } : {}) }, this.local);
   }
 
   /** A poll's reading: a row when an output is live and a value was read. */
   reading(r: SupplyReading): void {
     if (!r.anyLive) {
+      // BL553: the last reading while live closes that stretch of rows, and the first when an output is on again is
+      // written whatever it is.
+      this.writeHeld();
+      this.compared = false;
       if (this.live !== false) {
         this.live = false;
         this.events.line(r.t, this.source, 'outputs-off', 'every output is off: no rows are written');
@@ -394,13 +471,37 @@ export class SupplyLog extends InstrumentLog {
       this.count++;
       return;
     }
+    if (this.changes) {
+      const last = this.lastTexts;
+      if (x[0] === last[0] && x[1] === last[1] && x[2] === last[2] && x[3] === last[3] && this.same(r.t)) {
+        this.heldT = r.t;
+        this.stats.unchanged++;
+        return;
+      }
+      this.heldT = Number.NaN;
+      for (let k = 0; k < 4; k++) last[k] = x[k] ?? null;
+      this.compared = true;
+    }
+    this.write(r.t, x);
+  }
+
+  private write(t: number, x: readonly (string | null)[]): void {
     if (this.format === 'csv') {
-      this.begin(r.t);
+      this.begin(t);
       const w = this.csv as CsvRowWriter;
       this.put(w.supply(this.local, x), w.bytes);
       return;
     }
-    this.put(this.row.supply(x, this.begin(r.t)));
+    this.put(this.row.supply(x, this.begin(t)));
+  }
+
+  protected writeHeld(): void {
+    const t = this.heldT;
+    if (t !== t) return;
+    this.heldT = Number.NaN;
+    if (this.file === null) return;
+    this.stats.unchanged--;
+    this.write(t, this.lastTexts);
   }
 
   /** `,mean,min,max` for U1, I1, U2, I2 (blank for a channel off the whole interval; a channel on for part of it
