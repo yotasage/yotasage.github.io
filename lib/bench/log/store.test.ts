@@ -40,6 +40,7 @@ test('the events file: every kind of line, a clock pair at the start and every h
   // M5's kind (the worker's own lines are checked in worker/stick.test.ts).
   ev.line(now(), M, 'stick', 'action=read; where=EXT; name=A2.CSV; result=saved; bytes=10024');
   ev.line(now(), 'session', 'folder', 'action=set; name=Logs');
+  ev.line(now(), M, 'rx-error', 'error=FramingError; count=1; port=USB 0aad:00ff (1); message=A framing error was detected.');
   meter.event({ kind: 'state', t: now(), state: { ...STATE, errors: ['-113,"Undefined header"'] }, previous: null, changed: [] });
   feed(meter, now(), 5, 200);
   await b.clock.advance(1000);

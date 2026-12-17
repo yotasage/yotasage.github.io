@@ -412,6 +412,30 @@ export async function serialChecks(browser, base, { check, minutes = 0.5, errors
     check('w13 Break, Framing and Buffer overrun errors on meter 1\'s port (the fake\'s inject): it stays connected and is read on, with no reconnect',
       seen13.every((st) => st === 'connected') && p13.status === 'connected' && late13 >= 5 && !after13.some((l) => l.line === '*IDN?'),
       `statuses while injecting: ${[...new Set(seen13)].join(', ')}; ${after13.length} lines to meter 1 over the injections, ${late13} in the 2.5 s after the last, *IDN? among them ${after13.filter((l) => l.line === '*IDN?').length} times; now ${p13.status}${p13.pill ? ` (${p13.pill})` : ''}`);
+    // BL556: each is a warning of meter 1 ("Receive errors 3" on its card's back) and one `rx-error` line of the events
+    // (kept in the session folder's pending-events.txt while nothing is logged; any plain file under bench/ is read).
+    await page2.click(IN(m1, '[data-act="flip"]'));
+    await until('meter 1\'s receive errors on its back', 4000, () => page2.eval(`${IN(m1, '[data-testid="bench-warnings"] li[data-kind="rxError"]')} !== null`)).catch(() => {});
+    const warn13 = await page2.eval(`(() => { const li = ${IN(m1, '[data-testid="bench-warnings"] li[data-kind="rxError"]')}; return li === null ? null : { text: li.textContent.trim(), n: Number(li.querySelector('b').textContent) }; })()`);
+    await page2.click(IN(m1, '[data-act="flip"]'));
+    const rx13 = await page2.eval(`(async () => {
+      const lines = [], failed = [];
+      const walk = async (dir, at) => {
+        for await (const [name, h] of dir.entries()) {
+          if (h.kind === 'directory') { if (name !== 'debug') await walk(h, at + name + '/'); continue; }
+          if (/\\.gz$/.test(name)) continue;
+          try { const f = await h.getFile(); if (f.size > 8e6) continue; for (const l of (await f.text()).split('\\n')) if (l.split('\\t')[2] === 'rx-error') lines.push(l.split('\\t').slice(1).join(' | ')); }
+          catch (e) { failed.push(at + name + ': ' + (e && e.name)); }
+        }
+      };
+      try { await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle('bench'), ''); } catch (e) { failed.push('bench: ' + (e && e.name)); }
+      return { lines, failed };
+    })()`);
+    const want13 = ['BreakError', 'FramingError', 'BufferOverrunError'];
+    const mine13 = rx13.lines.filter((l) => l.startsWith(`HMC8012:${SERIALS[0]} | `));
+    check('w13 (BL556) the three receive errors are on meter 1\'s card as "Receive errors 3" among its warnings, and each is one rx-error line of the events with count=1 and its port',
+      warn13 !== null && warn13.n === 3 && /^Receive errors/.test(warn13.text) && mine13.length === 3 && want13.every((n, k) => new RegExp(`^HMC8012:${SERIALS[0]} \\| rx-error \\| error=${n}; count=1; port=`).test(mine13[k])),
+      `the card says ${warn13 === null ? 'nothing' : `"${warn13.text}"`}; ${mine13.length} rx-error lines of meter 1: ${mine13.map((l) => l.split(' | ')[2].slice(0, 70)).join(' / ')}${rx13.failed.length ? `; not read: ${rx13.failed.join(', ')}` : ''}`);
 
     // ---- w14 (BL528): a NetworkError without a disconnect event on supply 1's port: lost, then back on the same port ------
     // The port stays plugged in (no `disconnect`), so the link is "lost" with its port still there and tried again;

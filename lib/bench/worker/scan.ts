@@ -13,6 +13,7 @@ import type { DiagNote } from './diagnostics';
 import { Metered, withTimeout, type PortHandle, type PortSource } from './ports';
 import { errorText, type BusyView, type InstrumentStatus, type PortStatus, type PortView } from './protocol';
 import { linkEnd, portView, type Inst, type PortRec, type Src } from './state';
+import { RxErrors, type RxDetails } from './rxerrors';
 
 /** Waits between looks for a lost instrument, ms; the last one repeats. */
 export const RETRY_MS: readonly number[] = [300, 1000, 2000, 5000];
@@ -54,6 +55,8 @@ export interface ScanHost {
   hidden(key: string): boolean;
   /** C6: a hidden instrument was identified on `rec` (its session already ended); nothing is shown or logged. */
   seenHidden(rec: PortRec, identity: Instrument): Promise<void>;
+  /** BL556: a receive error's debug log line (the core's `BenchDebug.rxError`). */
+  rxDebug?(t: number, source: string, details: RxDetails): void;
 }
 
 /** What a link's end is judged by, taken when it ended (review 3, finding 10). */
@@ -88,7 +91,17 @@ export class PortScan {
    * instrument found that is not here is given its keys back and its port closed (`released`). */
   want: ReadonlySet<string> | null = null;
 
-  constructor(private readonly host: ScanHost) {}
+  /** BL556: every port's receive errors, folded into diagnostics, events lines and debug lines. */
+  readonly rx: RxErrors;
+
+  constructor(private readonly host: ScanHost) {
+    this.rx = new RxErrors({
+      clock: host.clock,
+      events: () => (host.ready() ? host.events() : null),
+      note: (key, n) => host.note(key, n),
+      debug: (t, source, d) => host.rxDebug?.(t, source, d),
+    });
+  }
 
   /** Whether "Connect all" holds for any source. */
   get armed(): boolean {
@@ -132,6 +145,7 @@ export class PortScan {
 
   /** On shutdown, after `halt`: every source's watch and the sources go. */
   dispose(): void {
+    this.rx.flush();
     for (const s of this.srcs) {
       s.unwatch();
       s.source.dispose?.();
@@ -274,6 +288,8 @@ export class PortScan {
           rec = { handle: h, src, status: 'free', message: '', key: null, since: host.wall(host.clock.now()), tries: 0, at: 0, busy: false, metered: null, hidden: false };
           this.ports.set(h, rec);
           this.byId.set(h.id, rec);
+          const r = rec;
+          h.rxErrors = (e) => this.rx.add(r.status === 'bound' ? r.key : null, h.label, e);
           host.touch();
         }
         if (granted) rec.granted = true;

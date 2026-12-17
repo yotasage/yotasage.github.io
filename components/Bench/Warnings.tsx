@@ -6,7 +6,7 @@ import styles from '../../styles/Bench.module.css';
 import { DiagOpenContext } from './diagOpen';
 
 /** The kinds the worker counts as warnings (X2), in the order they are listed. */
-const WARNINGS: readonly DiagKind[] = ['missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen'];
+const WARNINGS: readonly DiagKind[] = ['missed', 'fault', 'errorQueue', 'trip', 'lost', 'notAnswering', 'frozen', 'rxError'];
 /** Kinds worth a line that are not warnings: HOLD as the meter reports it (none does yet, D60). */
 const INFO: readonly DiagKind[] = ['hold'];
 

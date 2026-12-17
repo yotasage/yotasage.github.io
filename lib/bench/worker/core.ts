@@ -131,6 +131,7 @@ export class BenchCore {
       end: (b) => this.end(b),
       hidden: (key) => hiddenRecord(this.remembered.get(key)),
       seenHidden: (rec, id) => this.seenHidden(rec, id),
+      rxDebug: (t, source, d) => this.tools.debug.rxError(t, source, d),
     };
     this.scan = new PortScan(host);
     this.tools = new BenchTools({ ...host, scan: this.scan, remembered: this.remembered, open: () => this.ensureEvents(), save: () => this.saveRemembered(), store: () => this.store, recovered: () => this.recovered, stop: (keys) => this.setLogging(false, keys), wallOffset: this.offset, zone: cfg.zone, realAllowed: cfg.realAllowed ?? REAL_ACTIONS_ALLOWED, pair: cfg.pair, debugEnv: cfg.debug });
@@ -702,6 +703,7 @@ export class BenchCore {
   private async shutdown(): Promise<void> {
     const b = this.begin('shutdown', null, 0);
     try {
+      this.scan.rx.flush(); // BL556: folded receive errors, into the run's events file
       await this.stopAll();
       this.scan.dispose();
       this.simSrc = null;

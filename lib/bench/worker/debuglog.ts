@@ -24,6 +24,7 @@ import { compressFile, GZ, GZ_MIME, gzipPlainSize, openGz, openPlain, settlePair
 import type { BenchStore } from '../log/store';
 import type { ScpiSession } from '../scpi/session';
 import { faultLine, LinksProbe, PortEventsProbe, ScpiProbe, StorageProbe, Taps, type StorageLike } from './debugprobes';
+import type { RxDetails } from './rxerrors';
 import { PROTOCOL, type DebugLogView, type DebugStartMeta, type FileView } from './protocol';
 
 /** The folder of the debug files in the bench root. */
@@ -295,6 +296,11 @@ export class BenchDebug {
   /** A driver's event: a fault gets a debug line while the log is on. */
   event(key: string, e: { kind: string; t: number }): void {
     if (this.log !== null && e.kind === 'fault') faultLine(this.log, key, e);
+  }
+
+  /** BL556: a receive error on a port, as rxerrors.ts folds them: a `links` line while that category is on. */
+  rxError(t: number, source: string, d: RxDetails): void {
+    if (this.log !== null && this.log.isOn('links')) this.log.line(t, source, 'links', 'rx-error', { error: d.error, count: d.count, folded: d.folded, port: d.port, message: d.message.slice(0, 300) });
   }
 
   // --- files -----------------------------------------------------------------------------------------------------

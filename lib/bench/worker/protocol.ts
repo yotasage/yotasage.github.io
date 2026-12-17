@@ -13,8 +13,9 @@ import type { CategoryId, RelayBatch } from '../../debuglog';
 /** Raised when a message's shape changes; `hello` with another number is refused. 7 since G2: the debug log
  * (`debugStart`, `debugStop`, `debugRelay`, `Snapshot.debug`, `FileView.kind` `debug`); 8 since G3: `reconnect`; 9 since BL547: `InstrumentView.nextTry`;
  * 10 since BL527: `BusyView.session`; 11 since BL530: `plans`; BL538: `combine`'s `action: 'cancel'`; 12 since BL526:
- * `InstrumentView.queries`; 13 since BL552: `compress`, `download`'s `gz`, `FileView.gz`, `stored` and `compressing`. */
-export const PROTOCOL = 13;
+ * `InstrumentView.queries`; 13 since BL552: `compress`, `download`'s `gz`, `FileView.gz`, `stored` and `compressing`; 14 since BL556: `DiagKind` `rxError`
+ * (and its place in `DiagInstrument.counts`). */
+export const PROTOCOL = 14;
 
 /** BL530: the log plan settings as the page holds them (lib/bench/view/settings.ts): the tool's, and those set for a
  * model or an instrument key. */
@@ -550,7 +551,7 @@ export interface Snapshot {
 export type LinkReason = 'unplugged' | 'linkLost' | 'noAnswer' | 'stuck';
 
 /** What a diagnostic entry is about (X2). Warnings (counted in `unseen`): `missed`, `fault`, `errorQueue`, `trip`,
- * `lost`, `notAnswering`, `frozen`. */
+ * `lost`, `notAnswering`, `frozen`, `rxError`. */
 export type DiagKind =
   /** Identified and bound for the first time in this worker's life, or again after its link ended. */
   | 'connect'
@@ -583,7 +584,10 @@ export type DiagKind =
   /** Closed by the visitor (Disconnect, Stop all, leaving). */
   | 'disconnect'
   /** K1 (D64): a console query and its reply, or its timeout with the error queue. Not a warning. */
-  | 'console';
+  | 'console'
+  /** BL556: receive errors on its Web Serial port (Break, Framing, Parity, Buffer overrun); the link went on. One
+   * entry stands for one error or for those folded in over 10 s (its `counts` share counts every error). */
+  | 'rxError';
 
 export interface DiagEntry {
   /** Counts up over all instruments in the worker's life: `since` and `upTo` take it. */

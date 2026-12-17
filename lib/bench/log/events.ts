@@ -51,6 +51,10 @@ export const KINDS = [
   // changes, and `action=save; file=<name>; target=<name in the folder>` (`; session=<earlier session>` for a
   // recovered file) for each file saved or joined on request.
   'folder',
+  // BL556: a receive error on a Web Serial port (worker/rxerrors.ts), source the instrument's key or `session` while
+  // the port holds none: `error=<name>; count=<n>; port=<label>; message=<browser's text>`, and `; folded=yes` after
+  // count on the line that counts the errors of that name folded in over the 10 s after the one before.
+  'rx-error',
 ] as const;
 export type EventKind = (typeof KINDS)[number];
 
