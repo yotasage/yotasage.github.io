@@ -36,3 +36,13 @@ Bench unit tests 324 of 324 (planMode.test.ts: 4 new); typecheck, check:repo, bu
 `--m2` 14 of 14 (t11 new: rows 5.00/5.04/4.95/5.02 s apart; 44 px at 390 px), `--m6a` 13 of 13 (z10 new: the
 combined .gz, 750 B for 2 103 B, same bytes), `--c7` 15 of 15. Screenshots of the inspector's Logging part at
 1280 and 390 px looked as intended.
+
+## Fix after the full run
+
+The full browser run after L1–L3 passed 232 of 233: l6 (check-looks.mjs, "no Front panel look anywhere") counted 2
+things left of the removed look. The page was right; the probe was too broad. Its `drawn` count matched every
+`[data-said]`, which in step U3 marked only the Front panel look's spoken line (`data-said=""` in its bezel). Since
+then `data-said` names what a note says all over the page, and this step's log plan in the open Settings panel shows
+two such notes ("mode" and "changes"). The probe now counts only `[data-said=""]`, and l6's detail prints each count
+per state (drawn, options, buttons, named, inScreens). The full run then passed 233 of 233 (l6: 0 in every count);
+the bench unit tests pass 330 of 330, and typecheck and check:repo pass.
