@@ -73,3 +73,10 @@ two columns with V over mA).
   an instantaneous reading every x seconds**, so that less data flows from the instruments than reading every
   measurement (the reason the owner also asked about the live update rate). "On change" is better as an option of
   every mode (a checkbox) than a mode of its own. The format (HMC or plain CSV) is its own choice where it applies.
+
+## The owner's answers of 2026-12-17, after the night's work
+
+- **BL557, yes:** "Only when it changes" gets a tolerance, and the visitor chooses an **absolute** and a **relative**
+  tolerance.
+- **BL558, yes, and all configurable:** compression is a setting **per file type** (data, mean, events, debug,
+  combined, stick, …), both for the logs stored in the browser and for the folder copy.
