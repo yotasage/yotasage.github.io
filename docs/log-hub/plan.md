@@ -226,7 +226,7 @@ Scratchpad and settings starting empty, the Pyodide files, T5's frame) is in [re
 
 ## Open questions (2026-12-13)
 
-- **O11 WebSocket or one HTTPS `POST` per chunk** (reviews.md has the trade-offs; the reach test measures both). Measured 2026-12-14 ([notes-D60.md](notes-D60.md)): both work on every route and for 32 hidden minutes; WebSocket was about three times faster than a cross-origin POST and needs no preflight, so the measurements favour WebSocket with POST as a fallback. The choice waits for the owner.
+- **O11 WebSocket or one HTTPS `POST` per chunk** (reviews.md has the trade-offs; the reach test measures both). Measured 2026-12-14 ([notes-D60.md](notes-D60.md)): both work on every route and for 32 hidden minutes; WebSocket was about three times faster than a cross-origin POST and needs no preflight, so the measurements favour WebSocket with POST as a fallback. Two research agents (2026-12-17, [research-o11.md](research-o11.md)) disagree: without the findings POST only, with them WebSocket only with POST reserved; both name a busy feed as the missing measurement. The choice waits for the owner.
 - *O18 is answered by D85 (2026-12-17); the measurements are in [notes-M2.md](notes-M2.md) and [findings.md](findings.md). Still to measure: a quiet PC, pinned tabs and Edge’s "never put these sites to sleep" list, and discards under memory pressure in every browser.*
 
 ## Notes
