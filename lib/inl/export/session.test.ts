@@ -231,3 +231,30 @@ test('E5b (D82): the Export tab doc is written as given, read back as a plain ob
   assert.ok(rb.ok);
   assert.equal(rb.value.export, undefined, 'a field that is not an object is left out, the session still opens');
 });
+
+test('K5 (BL299, BL400): the ideal line\'s none and N fields round-trip and are checked; a file without them reads as before', () => {
+  // An older file (no none, no n) reads to exactly the draft it held, without the new keys.
+  const old = parseSession(sessionText(session()));
+  assert.ok(old.ok, why(old));
+  assert.deepEqual(old.value.edit.stages.ideal, EDIT.stages.ideal);
+  assert.equal('none' in old.value.edit.stages.ideal || 'n' in old.value.edit.stages.ideal, false);
+  // Both new fields kept as written.
+  const o = JSON.parse(sessionText(session()));
+  o.edit.stages.ideal.none = true;
+  o.edit.stages.ideal.n = { bits: 6, fullScaleV: 6.4, zeroV: null, divisor: 'codes-1' };
+  const r = parseSession(JSON.stringify(o));
+  assert.ok(r.ok, why(r));
+  assert.deepEqual(r.value.edit.stages.ideal, { ...EDIT.stages.ideal, none: true, n: { bits: 6, fullScaleV: 6.4, zeroV: null, divisor: 'codes-1' } });
+  o.edit.stages.ideal.n = null;
+  const rn = parseSession(JSON.stringify(o));
+  assert.ok(rn.ok && (rn.value.edit.stages.ideal as { n?: unknown }).n === null);
+  // Wrong values named.
+  const bad = (mut: (x: Record<string, any>) => void): string => {
+    const x = JSON.parse(sessionText(session()));
+    mut(x);
+    return why(parseSession(JSON.stringify(x)));
+  };
+  assert.match(bad((x) => (x.edit.stages.ideal.none = 'yes')), /ideal\.none: true or false/);
+  assert.match(bad((x) => (x.edit.stages.ideal.n = { bits: 0 })), /ideal\.n\.bits/);
+  assert.match(bad((x) => (x.edit.stages.ideal.n = { divisor: 'half' })), /ideal\.n\.divisor: codes or codes-1/);
+});

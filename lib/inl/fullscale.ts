@@ -9,6 +9,17 @@ import type { IdealSpec } from './linearityTypes';
 export type IdealField = 'bits' | 'fullScaleV' | 'zeroV' | 'divisor';
 /** The ideal line's values typed by the visitor; each left out is assumed from the data. */
 export type IdealTyped = Partial<Pick<IdealSpec, IdealField>>;
+/**
+ * BL299, BL400 (K5): what a session or the kept settings may hold of the ideal line beyond the page's draft of L13c,
+ * every field optional so files written before K5 read as before. `none`: leave the ideal line out (% FS from the
+ * measured span; the core's `assume: false`); `n`: N's own typed values in a pair (the core's `nTyped`, or a log's
+ * own `LogSettings.typed`), each null where N uses the shared value. The page's fields for them come in step K10.
+ */
+export interface IdealDraftMore {
+  none?: boolean;
+  n?: { bits: number | null; fullScaleV: number | null; zeroV: number | null; divisor: IdealSpec['divisor'] | null } | null;
+}
+
 /** Where each value of the ideal line in use comes from. */
 export type IdealFrom = Record<IdealField, 'typed' | 'assumed'>;
 
@@ -27,8 +38,13 @@ export type FullScaleReason =
     rawV: number;
     fsFrom: 'snapped' | 'rounded' | 'typed';
     snapPct: number;
-    /** The end code within 1 % FS of 0 V anchored at 0 V, or the lowest code at its measured level (offset error 0). */
-    anchor: 'zero' | 'first' | 'typed';
+    /** The divisor of the ideal LSB (BL299): typed, 2ⁿ (IEEE 1241, the default), or 2ⁿ − 1 when only that full scale
+     *  is within 0.5 % of a common value (or of the typed one). */
+    divisorFrom: 'typed' | 'codes' | 'span';
+    /** The end code within 1 % FS of 0 V anchored at 0 V; else (BL299) for levels on both sides of 0 V the mid-scale code
+     *  (2ⁿ⁻¹, offset binary; code 0 for codes below 0) within 1 % FS of 0 V anchored there; else the lowest code at its
+     *  measured level (offset error 0). */
+    anchor: 'zero' | 'mid' | 'first' | 'typed';
     anchorCode: number;
     anchorV: number;
   }
@@ -65,6 +81,7 @@ export interface ResolvedIdeal {
 /** Common full-scale values (× 10^k); a full scale within 0.5 % of one of them is snapped to it. */
 export const COMMON_FULL_SCALES: readonly number[] = [1, 1.024, 1.2, 1.25, 1.5, 1.8, 2, 2.048, 2.4, 2.5, 3, 3.3, 3.6, 4, 4.096, 4.5, 5, 6, 6.25, 6.4, 8, 8.192];
 const SNAP = 0.005;
+const SPAN_SNAP = 0.0025;
 const ZERO_WITHIN = 0.01;
 
 /** `raw` (> 0) snapped to the nearest common value within 0.5 %, else rounded to 3 significant digits. */
@@ -120,9 +137,6 @@ export function guessFullScale(levelsIn: ReadonlyArray<{ code: number; value: nu
   const power = Math.abs(log2 - Math.round(log2)) < 1e-9;
   const bits = typed.bits ?? Math.max(1, power ? Math.round(log2) : Math.ceil(log2));
   const bitsFrom = typed.bits !== undefined ? 'typed' : power ? 'power' : 'next';
-  const divisor = typed.divisor ?? 'codes';
-  const den = denOf(bits, divisor);
-
   // Bit-0 steps: lower code an even multiple of the code step, the next level exactly one step up.
   const bit0: number[] = [];
   for (let i = 1; i < L; i++) {
@@ -159,12 +173,31 @@ export function guessFullScale(levelsIn: ReadonlyArray<{ code: number; value: nu
     lsbV = Math.abs(last.value - first.value) / cSpan;
   }
 
+  // BL299: 2ⁿ − 1 as the divisor when 2ⁿ × LSB is not within 0.5 % of a round value (or the typed full scale) and
+  // (2ⁿ − 1) × LSB is within 0.25 % (a DAC whose top code is the full scale); at 9 bits and more the two are within
+  // 0.5 % of each other and 2ⁿ stays unless typed.
+  const typedFs = typed.fullScaleV !== undefined && typed.fullScaleV !== 0 ? Math.abs(typed.fullScaleV) : null;
+  const fits = (raw: number, within: number) => {
+    if (typedFs !== null) return Math.abs(raw - typedFs) <= within * typedFs;
+    const sn = snapFullScale(raw);
+    return sn.snapped && Math.abs(sn.pct) <= 100 * within;
+  };
+  let divisor: IdealSpec['divisor'] = 'codes';
+  let divisorFrom: 'typed' | 'codes' | 'span' = 'codes';
+  if (typed.divisor !== undefined) {
+    divisor = typed.divisor;
+    divisorFrom = 'typed';
+  } else if (!fits(lsbV * denOf(bits, 'codes'), SNAP) && fits(lsbV * denOf(bits, 'codes-1'), SPAN_SNAP)) {
+    divisor = 'codes-1';
+    divisorFrom = 'span';
+  }
+  const den = denOf(bits, divisor);
   const rawV = lsbV * den;
   let fullScaleV: number;
   let fsFrom: 'snapped' | 'rounded' | 'typed';
   let snapPct = 0;
-  if (typed.fullScaleV !== undefined && typed.fullScaleV !== 0) {
-    fullScaleV = Math.abs(typed.fullScaleV);
+  if (typedFs !== null) {
+    fullScaleV = typedFs;
     fsFrom = 'typed';
     lsbFrom = 'typed';
   } else {
@@ -175,22 +208,31 @@ export function guessFullScale(levelsIn: ReadonlyArray<{ code: number; value: nu
   }
   const q0 = (sign * fullScaleV) / den;
 
-  // Anchor: the end within 1 % FS of 0 V (the nearer when both are), else the lowest code at its measured level.
-  let anchor: 'zero' | 'first' | 'typed' = 'first';
+  // Anchor: the end within 1 % FS of 0 V (the nearer when both are); else, with levels on both sides of 0 V, the
+  // mid-scale code within 1 % FS of 0 V (BL299: offset-binary and two's-complement DACs); else the lowest code at its
+  // measured level.
+  let anchor: 'zero' | 'mid' | 'first' | 'typed' = 'first';
   let at = first;
   const near = [first, last].filter((l) => Math.abs(l.value) <= ZERO_WITHIN * fullScaleV).sort((a, b) => Math.abs(a.value) - Math.abs(b.value));
   if (near.length) {
     anchor = 'zero';
     at = near[0];
+  } else if (first.value < 0 !== last.value < 0) {
+    const midCode = first.code >= 0 ? 2 ** (bits - 1) : 0;
+    const mid = lv.find((l) => l.code === midCode);
+    if (mid && Math.abs(mid.value) <= ZERO_WITHIN * fullScaleV) {
+      anchor = 'mid';
+      at = mid;
+    }
   }
-  let zeroV = anchor === 'zero' ? -q0 * at.code : at.value - q0 * at.code;
+  let zeroV = anchor === 'zero' || anchor === 'mid' ? -q0 * at.code : at.value - q0 * at.code;
   if (typed.zeroV !== undefined) {
     zeroV = typed.zeroV;
     anchor = 'typed';
   }
   return {
     bits, fullScaleV, zeroV, divisor, sign,
-    reason: { key: 'levels', codes, bitsFrom, lsbFrom, bit0Steps: bit0.length, lsbV, rawV, fsFrom, snapPct, anchor, anchorCode: at.code, anchorV: at.value },
+    reason: { key: 'levels', codes, bitsFrom, lsbFrom, bit0Steps: bit0.length, lsbV, rawV, fsFrom, snapPct, divisorFrom, anchor, anchorCode: at.code, anchorV: at.value },
   };
 }
 
@@ -254,4 +296,15 @@ export function resolveDiffIdeal(
     reason: { key: 'pair', relation: relation.kind, constant: relation.constant, pFullScaleV: p.spec.fullScaleV, nFullScaleV: n.spec.fullScaleV, pZeroV: p.spec.zeroV, nZeroV: n.spec.zeroV },
   };
   return { spec: { bits, fullScaleV, divisor, zeroV, sign }, from, guess, auto: auto() ?? guess };
+}
+
+/**
+ * BL245: a side's ideal line carried onto the other side's codes through the level relation, its own code = K + s·the
+ * other's code (D22): L(c) = zero + q·(K + s·c), so the zero becomes zero + q·K and the slope s·q. Bits, divisor, full
+ * scale and where each value comes from stay the side's own.
+ */
+export function idealOnCodes(r: ResolvedIdeal, s: 1 | -1, K: number): ResolvedIdeal {
+  const sign = r.spec.sign ?? 1;
+  const q = (sign * Math.abs(r.spec.fullScaleV)) / denOf(r.spec.bits, r.spec.divisor);
+  return { ...r, spec: { ...r.spec, zeroV: r.spec.zeroV + q * K, sign: (s * sign) as 1 | -1 } };
 }

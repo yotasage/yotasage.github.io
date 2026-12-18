@@ -286,29 +286,80 @@ def bit_weights(lv, q, line_off, bits, s):
             "residualLsb": (res / q).tolist(), "rmsResidualLsb": rr, "rmsInlLsb": ri, "explained": 1 - rr / ri}
 
 
+def line_fit(x, y):
+    """Least squares y = a + b·x in centred form (np.polyfit rounds differently by ~1e-16, which the µV spread of
+    normalised visit means about 6 V levels magnifies to ~1e-9); None below 3 points or without spread."""
+    if len(x) < 3:
+        return None
+    dx = x - x.mean()
+    sxx = (dx * dx).sum()
+    if not sxx > 0:
+        return None
+    b = (dx * (y - y.mean())).sum() / sxx
+    return (y.mean() - b * x.mean(), b)
+
+
+def normalise(by_x, own_runs, weights, max_passes=200, tol=1e-13):
+    """D9 normalised with BL270 (step K5): every run fitted by least squares onto the pool (≥ 3 common codes), its
+    visits mapped back by z = (v − a)/b and pooled again, alternated until no level moves more than tol × the largest
+    |level|. Each pass puts the new pool back in the frame of the raw pool P0 (its least-squares line onto P0 over the
+    codes, Pt ≈ α + β·P0, taken into every fitted run as a + b·α, b·β). Written from that description with per-visit
+    sums, not the engine's per-run sums. Returns {run: (a, b)} for the fitted runs."""
+    codes = sorted(by_x)
+    w = {c: np.array([o["n"] if weights == "readings" else 1.0 for o in by_x[c]], dtype=float) for c in codes}
+    m = {c: np.array([o["mean"] for o in by_x[c]], dtype=float) for c in codes}
+    rr = {c: [o["run"] for o in by_x[c]] for c in codes}
+
+    def pool(fits):
+        out = []
+        for c in codes:
+            ab = [fits.get(r, (0.0, 1.0)) if r >= 0 else (0.0, 1.0) for r in rr[c]]
+            a = np.array([x[0] for x in ab])
+            b = np.array([x[1] for x in ab])
+            out.append((w[c] * (m[c] - a) / b).sum() / w[c].sum())
+        return np.array(out)
+
+    def fit_all(P):
+        at = dict(zip(codes, P))
+        fits = {}
+        for run, (lvr, _) in own_runs.items():
+            common = [(at[l["code"]], l["value"]) for l in lvr if l["code"] in at]
+            f = line_fit(np.array([p[0] for p in common]), np.array([p[1] for p in common])) if common else None
+            if f is not None:
+                fits[run] = f
+        return fits
+
+    P0 = pool({})
+    tol = tol * np.abs(P0).max()
+    d0 = P0 - P0.mean()
+    P, fits = P0, fit_all(P0)
+    for _ in range(max_passes):
+        Pt = pool(fits)
+        beta = (d0 * (Pt - Pt.mean())).sum() / (d0 * d0).sum() if (d0 * d0).sum() > 0 else 1.0
+        alpha = Pt.mean() - beta * P0.mean() if (d0 * d0).sum() > 0 else 0.0
+        fits = {r: (a + b * alpha, b * beta) for r, (a, b) in fits.items()}
+        Pn = pool(fits)
+        moved = np.abs(Pn - P).max()
+        P = Pn
+        if moved <= tol:
+            break
+        fits = fit_all(P)
+    return fits
+
+
 def main():
     data = json.load(open(sys.argv[1], encoding="utf-8"))
     recs, runs, weights = data["records"], data["runs"], data["weights"]
     include = lambda r: r < 0 or runs[r]["dominant"]
     by_x = select(recs, include)
     pooled_at = {c: moments(o, weights)["value"] for c, o in by_x.items()}
-    # Every run on its own: levels, the fit onto the pooled levels (≥ 3 common codes), and its table for the bit weights.
-    fits, own_runs = {}, {}
+    # Every run on its own: levels, and its table for the bit weights.
+    own_runs = {}
     for run in range(len(runs)):
         mine = select(recs, lambda r, run=run: r == run)
-        if not mine:
-            continue
-        lvr, pdf = levels(mine, mine, weights)
-        own_runs[run] = (lvr, pdf)
-        common = [(pooled_at[l["code"]], l["value"]) for l in lvr if l["code"] in pooled_at]
-        if len(common) >= 3:
-            x = np.array([p[0] for p in common])
-            y = np.array([p[1] for p in common])
-            # Least squares y = a + b·x in centred form (np.polyfit rounds differently by ~1e-16, which the µV spread of
-            # normalised visit means about 6 V levels magnifies to ~1e-9).
-            dx = x - x.mean()
-            b = (dx * (y - y.mean())).sum() / (dx * dx).sum()
-            fits[run] = (y.mean() - b * x.mean(), b)
+        if mine:
+            own_runs[run] = levels(mine, mine, weights)
+    fits = normalise(by_x, own_runs, weights)
     by_z = select(recs, include, fits)
     lv, pool_df = levels(by_z if data["combine"] == "normalised" else by_x, by_z, weights)
     in_runs = [r for r in own_runs if include(r) and r >= 0]

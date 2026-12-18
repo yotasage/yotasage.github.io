@@ -2,7 +2,7 @@
 // synthetic DACs with a known full scale and zero, through the linearity stage and on level tables.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { guessFullScale, isAssumed, resolveDiffIdeal, resolveIdeal, snapFullScale } from './fullscale';
+import { guessFullScale, idealOnCodes, isAssumed, resolveDiffIdeal, resolveIdeal, snapFullScale } from './fullscale';
 import { findLevels } from './levels';
 import { analyseLinearity } from './linearity';
 import { defaultSelection, selectionMask } from './selection';
@@ -141,4 +141,56 @@ test("a pair's differential: twice a side's full scale, its zero from P's line a
   const f = resolveDiffIdeal(a, a, { kind: 'follow', constant: 0 }, diff, 1)!;
   assert.equal(f.guess?.reason.key, 'levels');
   assert.equal(f.spec.fullScaleV, 2);
+});
+
+// ---- K5 (BL299): the divisor 2ⁿ − 1 and the mid-scale anchor; BL245: a line carried onto the other side's codes ----
+
+test('BL299: 2ⁿ − 1 as the divisor when only (2ⁿ − 1) × LSB is a round full scale; 2ⁿ otherwise and at 12 bits', () => {
+  // A 6-bit DAC whose top code is 6 V: LSB 6/63, 64 × LSB = 6.095 V (no common value within 0.5 %), 63 × LSB = 6 V.
+  const q = 6 / 63;
+  const g = guessFullScale(table(Array.from({ length: 64 }, (_, c) => c * q)))!;
+  assert.equal(g.divisor, 'codes-1');
+  assert.equal(g.fullScaleV, 6);
+  near(g.zeroV, 0, 1e-12, 'zero');
+  assert.ok(g.reason.key === 'levels' && g.reason.divisorFrom === 'span' && g.reason.anchor === 'zero');
+  // The owner's kind keeps 2ⁿ (6.2547 V snaps to 6.25 V).
+  const o = guessFullScale(table(dacLevels(OWNER)))!;
+  assert.ok(o.divisor === 'codes' && o.reason.key === 'levels' && o.reason.divisorFrom === 'codes');
+  // 12 bits: 4096 × and 4095 × the LSB are 0.024 % apart; both round, 2ⁿ stays.
+  const q12 = 5 / 4095;
+  const g12 = guessFullScale(table(Array.from({ length: 4096 }, (_, c) => c * q12)))!;
+  assert.equal(g12.divisor, 'codes');
+  // A typed full scale decides: 6 V typed on the 6/63 DAC gives 2ⁿ − 1; a typed divisor wins.
+  assert.equal(guessFullScale(table(Array.from({ length: 64 }, (_, c) => c * q)), 1, { fullScaleV: 6 })!.divisor, 'codes-1');
+  const t = guessFullScale(table(Array.from({ length: 64 }, (_, c) => c * q)), 1, { divisor: 'codes' })!;
+  assert.ok(t.divisor === 'codes' && t.reason.key === 'levels' && t.reason.divisorFrom === 'typed');
+});
+
+test('BL299: a bipolar DAC (offset binary) is anchored at its mid-scale code, two\'s complement at code 0', () => {
+  // ±5 V, 8 bits, 0.2 % gain error: code 0 at −5.01 V, code 128 at 0 V, neither end near 0 V.
+  const q = 10 / 256;
+  const lv = Array.from({ length: 256 }, (_, c) => (c - 128) * q * 1.002);
+  const g = guessFullScale(table(lv))!;
+  assert.equal(g.fullScaleV, 10);
+  assert.ok(g.reason.key === 'levels' && g.reason.anchor === 'mid' && g.reason.anchorCode === 128);
+  near(g.zeroV, -5, 1e-12, 'code 0 nominally at −5 V');
+  // Codes −128 … 127 (two's complement): code 0 at 0 V.
+  const tc = guessFullScale(table(lv, Array.from({ length: 256 }, (_, i) => i - 128)))!;
+  assert.ok(tc.reason.key === 'levels' && tc.reason.anchor === 'mid' && tc.reason.anchorCode === 0);
+  near(tc.zeroV, 0, 1e-12, 'zero');
+  // Mid-scale 0.2 V off 0 V (2 % FS): not anchored there, the lowest code at its level as before.
+  const off = guessFullScale(table(lv.map((v) => v + 0.2)))!;
+  assert.ok(off.reason.key === 'levels' && off.reason.anchor === 'first');
+  // A unipolar DAC with code 0 at 0 V keeps the end anchor.
+  assert.ok(guessFullScale(table(lv.map((v, c) => c * q)))!.reason.key === 'levels');
+});
+
+test('BL245: a line carried onto the other side\'s codes through the level relation', () => {
+  const n = resolveIdeal(table(dacLevels(OWNER)), 1)!;
+  const qN = n.spec.fullScaleV / 64;
+  const m = idealOnCodes(n, -1, 63);
+  // N's code 63 − c at P's code c.
+  for (const c of [0, 17, 63]) near(m.spec.zeroV + (m.spec.sign ?? 1) * qN * c, n.spec.zeroV + qN * (63 - c), 1e-12, `code ${c}`);
+  assert.equal(m.spec.sign, -1);
+  assert.deepEqual(m.from, n.from);
 });

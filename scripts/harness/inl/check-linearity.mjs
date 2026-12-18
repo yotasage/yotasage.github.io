@@ -62,7 +62,10 @@ function compareTable(t, ref, bw) {
   }
   let worst = ['', 0];
   for (const p of parts) if (!(p[1] <= worst[1])) worst = p;
-  return worst;
+  // K5: the worst apart from the Student t factors, which differ by 3–4e-9 between scipy versions (1.11 against 1.17).
+  let rest = ['', 0];
+  for (const p of parts) if (!/k95|dnlK|inlK/.test(p[0]) && !(p[1] <= rest[1])) rest = p;
+  return [...worst, rest];
 }
 
 function summary(name, t, res) {
@@ -133,8 +136,8 @@ export async function checkLinearity({ build, ok, ownerViews }) {
     writeFileSync(inPath, JSON.stringify({ records, runs, combine: set.combine ?? 'pooled', weights: set.weights ?? 'readings', codeStep, ideal: set.ideal ?? null, bitweights: bw ? bw.settings : null }));
     const r = spawnSync(python.py, [join(here, 'ref.py'), inPath, outPath], { encoding: 'utf8' });
     if (!ok(r.status === 0 && existsSync(outPath), `ref.py failed on ${name}: ${r.stderr}`)) return;
-    const [what, worst] = compareTable(table, JSON.parse(readFileSync(outPath, 'utf8')), bw);
-    console.log(`    numpy (ref.py) on ${name}: worst relative difference ${worst.toExponential(2)}${what ? ` (${what})` : ''}`);
+    const [what, worst, rest] = compareTable(table, JSON.parse(readFileSync(outPath, 'utf8')), bw);
+    console.log(`    numpy (ref.py) on ${name}: worst relative difference ${worst.toExponential(2)}${what ? ` (${what})` : ''}; without the t factors ${rest[1].toExponential(2)}${rest[0] ? ` (${rest[0]})` : ''}`);
     ok(worst <= 1e-9, `${name}: TS and numpy differ by ${worst.toExponential(2)} in ${what}`);
   };
   const logCase = (name, s, set = {}) => {

@@ -23,6 +23,7 @@ import type { LogClock, VisitEdit } from '../types';
 import type { Limits } from '../limits';
 import type { InlEditState, LogSelectionEdit } from '../../../components/Inl/useInlSession';
 import type { IdealDraft, LinearityEdit, StageEdit } from '../../../components/Inl/stageEdit';
+import type { IdealDraftMore } from '../fullscale';
 import type { LogLinks } from '../../../components/Inl/links';
 import type { AdcEdit } from '../../../components/Inl/adcRuns';
 import { readPlotNote } from '../plot/annotateForm';
@@ -125,14 +126,26 @@ function partial(v: unknown, p: string, wrap: (o: Record<string, unknown>) => Re
 const LIMIT = (v: unknown, p: string): number | null => nul(v, (x) => fin(x, p, 1e-9, 1e6));
 const VOLT = (v: unknown, p: string): number | null => nul(v, (x) => fin(x, p, -1e6, 1e6));
 
-function ideal(v: unknown, p: string): IdealDraft {
+const DIVISOR = (v: unknown, p: string): IdealDraft['divisor'] => (v === 'codes' || v === 'codes-1' ? v : bad(`${p}: codes or codes-1 expected`));
+
+/** The ideal line's typed values; K5's `none` and `n` (lib/inl/fullscale.ts `IdealDraftMore`) only when present. */
+function ideal(v: unknown, p: string): IdealDraft & IdealDraftMore {
   const o = obj(v, p);
-  const divisor = o.divisor ?? 'codes';
-  if (divisor !== 'codes' && divisor !== 'codes-1') bad(`${p}.divisor: codes or codes-1 expected`);
-  return {
+  const out: IdealDraft & IdealDraftMore = {
     bits: nul(o.bits, (x) => int(x, `${p}.bits`, 1, 32)), fullScaleV: VOLT(o.fullScaleV, `${p}.fullScaleV`), zeroV: VOLT(o.zeroV, `${p}.zeroV`),
-    divisor: divisor as IdealDraft['divisor'], diffFullScaleV: VOLT(o.diffFullScaleV, `${p}.diffFullScaleV`), diffZeroV: VOLT(o.diffZeroV, `${p}.diffZeroV`),
+    divisor: DIVISOR(o.divisor ?? 'codes', `${p}.divisor`), diffFullScaleV: VOLT(o.diffFullScaleV, `${p}.diffFullScaleV`), diffZeroV: VOLT(o.diffZeroV, `${p}.diffZeroV`),
   };
+  if (o.none !== undefined) out.none = bool(o.none, `${p}.none`);
+  if (o.n !== undefined) {
+    out.n = nul(o.n, (x) => {
+      const n = obj(x, `${p}.n`);
+      return {
+        bits: nul(n.bits, (y) => int(y, `${p}.n.bits`, 1, 32)), fullScaleV: VOLT(n.fullScaleV, `${p}.n.fullScaleV`), zeroV: VOLT(n.zeroV, `${p}.n.zeroV`),
+        divisor: nul(n.divisor, (y) => DIVISOR(y, `${p}.n.divisor`)),
+      };
+    });
+  }
+  return out;
 }
 
 /** The stage settings (steps, levels, linearity, the ideal line, the bars and the limits), checked. */

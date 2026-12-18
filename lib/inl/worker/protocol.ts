@@ -21,6 +21,7 @@ import type { ArchResult } from '../arch';
 import type { BitWeightResult, BitWeightSettings } from '../bitweights';
 import type { CodeLogSpec } from '../codelog';
 import type { DriftResult, DriftSettings } from '../drift';
+import type { IdealTyped } from '../fullscale';
 import type { LevelSettings, LevelsResult } from '../levelTypes';
 import type { LinearityResult, PairLinearity, PairLinearitySettings } from '../linearityTypes';
 import type { OverviewLane } from '../overview';
@@ -63,6 +64,9 @@ export interface LogSettings {
   codeLog?: CodeLogSpec | null;
   /** L12a: an open log (temperature or any value) whose value per visit the levels are fitted against. */
   auxiliary?: AuxSpec | null;
+  /** BL299 (K5): this log's own typed ideal values (its own codes), in place of `linearity.typed`; per log, as the
+   *  reference is (`defaults` does not carry it). As a pair's N side it is the pair's `nTyped`, as P side its `typed`. */
+  typed?: IdealTyped | null;
 }
 
 /** A P/N pair (D18): N's clock is fitted onto P's unless `settings.useClock` is typed. */
@@ -355,6 +359,7 @@ const referenceCheck = nullable(obj({ log: str(), mode: lit('ratio', 'difference
 const linkedLog = nullable(obj({ log: str(), clock: nullable(logClock) }));
 const logSettings = obj({
   selection: selectionCheck, steps: stepCheck, levels: levelCheck, visits: arr(visitEditCheck, PROTOCOL_LIMITS.list), reference: referenceCheck, codeLog: linkedLog, auxiliary: linkedLog,
+  typed: nullable(idealTyped),
 }, true);
 const driftCheck = obj({ offsetDegree: anyOf(lit('auto'), int(0, 6)), gainDegree: anyOf(lit('auto'), int(0, 6)), maxOffsetDegree: int(0, 6), maxGainDegree: int(0, 6) }, true);
 const clockCheck = obj({
@@ -367,7 +372,7 @@ const pairSettings = obj({
 const linearityCheck = obj({
   combine: lit('pooled', 'normalised'), weights: lit('readings', 'visits'), runs: anyOf(lit('dominant', 'all'), arr(int(0, BIG), PROTOCOL_LIMITS.list)),
   line: lit('terminal', 'best', 'ideal'), ideal: nullable(idealSpec), differential: lit('matched', 'pooled'), diffIdeal: nullable(idealSpec),
-  assume: bool, typed: nullable(idealTyped), diffTyped: nullable(obj({ fullScaleV: nonZero, zeroV: finite }, true)),
+  assume: bool, typed: nullable(idealTyped), diffTyped: nullable(obj({ fullScaleV: nonZero, zeroV: finite }, true)), nTyped: nullable(idealTyped),
 }, true);
 const bitWeightCheck = obj({ bits: nullable(int(1, 32)), thermometerMsbs: int(0, 16) }, true);
 const adcSettingsCheck = obj({

@@ -149,6 +149,8 @@ interface PairPlan {
   p: LogPlan;
   n: LogPlan;
   settings: PairSettings;
+  /** The pair's linearity settings with each side's own typed ideal values (BL299). */
+  lin: PairLinearitySettings;
   keys: { pairs: string; linearity: string };
 }
 
@@ -163,6 +165,7 @@ function logSettingsOf(s: InlSettingsV1, id: string): Required<LogSettings> {
     reference: l.reference ?? null,
     codeLog: l.codeLog ?? null,
     auxiliary: l.auxiliary ?? null,
+    typed: l.typed ?? null,
   };
 }
 
@@ -500,10 +503,12 @@ export class InlCore {
       const steps = stageKey('steps', [reference], set.steps);
       const visits = set.visits.length ? stageKey('visits', [steps], set.visits) : steps;
       const levels = codeLog ? stageKey('levels', [visits, groupOf(codeLog)!], { levels: set.levels, codeLog: codeLog.spec }) : stageKey('levels', [visits], set.levels);
-      const linearity = auxiliary ? stageKey('linearity', [levels, groupOf(auxiliary)!], { logLin, bw, drift, aux: auxiliary.spec }) : stageKey('linearity', [levels], { logLin, bw, drift });
+      // BL299: the log's own typed ideal values in place of the shared ones.
+      const ownLin: LinearitySettings = set.typed ? { ...logLin, typed: set.typed } : logLin;
+      const linearity = auxiliary ? stageKey('linearity', [levels, groupOf(auxiliary)!], { logLin: ownLin, bw, drift, aux: auxiliary.spec }) : stageKey('linearity', [levels], { logLin: ownLin, bw, drift });
       const n = log.parts.reduce((a, p) => a + (this.parts.get(p)?.values.length ?? 0), 0);
       plans.set(id, {
-        log, n, selection, steps: set.steps as StepSettings, levels: set.levels as LevelSettings, visits: set.visits, linearity: logLin, reference: ref, codeLog, auxiliary,
+        log, n, selection, steps: set.steps as StepSettings, levels: set.levels as LevelSettings, visits: set.visits, linearity: ownLin, reference: ref, codeLog, auxiliary,
         keys: { group, select, reference, steps, visits, levels, linearity },
       });
     }
@@ -513,7 +518,9 @@ export class InlCore {
       const n = plans.get(spec.n)!;
       const settings: PairSettings = { ...DEFAULT_PAIR_SETTINGS, ...spec.settings, clock: { ...DEFAULT_CLOCK_SETTINGS, ...spec.settings?.clock } };
       const pk = stageKey('pairs', [p.keys.levels, n.keys.levels], settings);
-      return { p, n, settings, keys: { pairs: pk, linearity: stageKey('linearity', [pk], { lin, bw, drift }) } };
+      // BL299: each side's own typed ideal values (P's as `typed`, N's as `nTyped`).
+      const pairLin: PairLinearitySettings = { ...lin, typed: p.linearity.typed ?? null, nTyped: n.linearity.typed ?? null };
+      return { p, n, settings, lin: pairLin, keys: { pairs: pk, linearity: stageKey('linearity', [pk], { lin: pairLin, bw, drift }) } };
     });
     return { logs: want.map((id) => plans.get(id)!), pairs };
   }
@@ -584,8 +591,7 @@ export class InlCore {
       const n = sides.get(pp.n.log.id)!;
       const w = pp.p.n + pp.n.n;
       const pair = yield* this.stage(st, 'pairs', slot, pp.keys.pairs, WEIGHT.pairs * w, () => pairTicks(p, n, pp.settings, slot));
-      const lin = { ...DEFAULT_PAIR_LINEARITY_SETTINGS, assume: true, ...s.linearity } as PairLinearitySettings;
-      const linearity = yield* this.stage(st, 'linearity', slot, pp.keys.linearity, WEIGHT.linearity * w, () => pairLinearityTicks(slot, p, n, pair as PairResult, lin, bw, driftSet));
+      const linearity = yield* this.stage(st, 'linearity', slot, pp.keys.linearity, WEIGHT.linearity * w, () => pairLinearityTicks(slot, p, n, pair as PairResult, pp.lin, bw, driftSet));
       outPairs.push({ p: pp.p.log.id, n: pp.n.log.id, pair: { key: pp.keys.pairs, value: pair }, linearity: { key: pp.keys.linearity, value: linearity } });
     }
     return { logs: out, pairs: outPairs, stats: st.stats };

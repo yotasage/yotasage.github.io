@@ -55,6 +55,8 @@ const E4D_MOVED: Record<string, string> = {
   'adc-trans-narrow': 'the legend covered the y tick labels and "end-point line": above',
   'driftfit-model': 'the legend covered the run labels and "tRef": above',
   'driftfit-aux': 'the legend covered "fit": bottom left',
+  // K5 (BL270): the settled normalisation widens the synth's error bars by up to 0.2 px, enough to reach the legend.
+  'compare-pair-side': 'the legend covered the bars of the right panel: a free corner',
 };
 
 test('without look fields every golden chart gives today\'s figure (its list with the legend), but where E4d moved it', () => {

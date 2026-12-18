@@ -252,17 +252,32 @@ export interface PairLinearitySettings extends LinearitySettings {
   diffIdeal: IdealSpec | null;
   /** L13c: the differential's typed full scale and zero, used in place of those derived from the sides (D25). */
   diffTyped?: Pick<IdealTyped, 'fullScaleV' | 'zeroV'> | null;
+  /** BL299: N's own typed ideal values (in N's codes); left out or null, N uses `typed` as P does. */
+  nTyped?: IdealTyped | null;
+}
+
+/** BL245: one P run against the N run paired with it in time, the differential pooled separately on that pair of runs. */
+export interface PooledRunLinearity {
+  pRun: number;
+  /** The N run holding most of the N visits the pair stage paired with this P run's visits, and how many. */
+  nRun: number;
+  paired: number;
+  included: boolean;
+  full: boolean;
+  table: LinearityTable;
 }
 
 export interface PairLinearity {
   settings: PairLinearitySettings;
-  /** Each side on its own codes; N also on P's codes (D22), where it falls as P rises. */
+  /** Each side on its own codes; N also on P's codes (D22), where it falls as P rises, with N's ideal line carried over (BL245). */
   p: LinearityResult;
   n: LinearityResult;
   nOnP: LinearityTable;
-  /** The differential P − N per code matched in time (with per-run results) and pooled separately (table only). */
+  /** The differential P − N per code matched in time (with per-run results) and pooled separately (per run in `pooledRuns`). */
   matched: LinearityResult | null;
   pooled: LinearityTable | null;
+  /** BL245: the pooled-separately differential per P run (with its paired N run), in P's run order. */
+  pooledRuns: PooledRunLinearity[];
   /** The chosen one (settings.differential, pooled when nothing is matched). */
   differential: LinearityTable | null;
   commonMode: CommonMode | null;
@@ -270,4 +285,7 @@ export interface PairLinearity {
   ms: number;
   /** L13c (D25): the differential's ideal line (from the sides' and the level relation, or typed). */
   diffIdealUsed: ResolvedIdeal | null;
+  /** BL258: the differential's line from the sides' lines (typed or assumed) and the level relation, whatever is typed
+   *  for the differential; null when a side has no line. The page offers it to fill in. */
+  diffIdealSuggested: ResolvedIdeal | null;
 }

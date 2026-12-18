@@ -12,3 +12,10 @@ opens the Sweep tab once a range or a left-out stretch is chosen, the minimap pa
 note (and the ADC box's) is a button that shows its full text, and the analyser, Theory and Export tabs each sit in a
 `main` landmark with the top rows in a named section (axe: no `region` finding in Light, Dark and High Contrast);
 notes in [../inl-dnl/notes-K8.md](../inl-dnl/notes-K8.md).
+
+Done: BL270 and BL245 (INL & DNL analyser: the normalised combination bent by a partial run; N on P's codes without an
+ideal line and the pooled-separately differential without per-run results), done 2026-12-18 in step K5 on
+`inl-dnl-3` ([notes-K5.md](../inl-dnl/notes-K5.md)): `lib/inl/linearityNorm.ts` alternates the runs' fits and the pool
+until it settles (the synth's bend 0.077 → 9·10⁻⁶ LSB; `ref.py` does the same), N on P's codes carries N's line through
+the level relation (`idealOnCodes`), and `PairLinearity.pooledRuns` pairs each P run with the N run holding most of its
+paired visits. The engine halves of BL299, BL400 and BL258 were done in the same step; their page parts stay open (K10).

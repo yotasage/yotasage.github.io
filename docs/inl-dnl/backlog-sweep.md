@@ -14,10 +14,10 @@ another tool's coordinator (shared plotter/studio files, CLAUDE.md "The studio t
 
 Kinds: E engine (tests only), P page, X export, H harness, T theory. Sizes: S < 300 lines, M, L > 1500 lines.
 
-## Status: paused 2026-12-18 (owner), resume at K5
+## Status: K5 done 2026-12-18; next K7 (K6b, K6c wait for questions 9–10)
 
 Done and committed on `inl-dnl-3` (not pushed): K0 (198ff813), K1 (6bd14a93), K2 (11e51ebd), K3 (76c1d660), K4
-(0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), each with its `notes-K<n>.md`; the shared docs merged in
+(0763ff62), K8 (2ff9d75c), K6a's research notes (ba871f0c), K5 (this step's commit, notes-K5.md), each with its `notes-K<n>.md`; the shared docs merged in
 97a5fee3 and faa87e54. After K8, on Node 22 with no agent running: `npm run verify` stopped at `npm test`, 2 211 of
 2 221 passing; the 7 failures are outside the sweep's code or timing only: the 3 known plotter budgets and the
 plotter's F52 (passes alone), two serial-monitor tests in `lib/serial/page/` (captureMigrate "old forms…" and
@@ -27,7 +27,7 @@ under the whole suite's load, not a slowdown). `check:repo` and `build:export` (
 Python 3.11 / scipy 1.11.3 gives 10 t-factor differences of 3–4·10⁻⁹ in `npm run check` (the earlier checks used
 scipy 1.17.1). B-JS is 119.9 of 120 kB after K8: the next page step makes room first (BL499).
 
-**Next:** K5 (no question open). K6b and K6c wait for questions 9 and 10 below. Then K7, K9–K20 as planned. The owner
+**Next:** K7 (K5 done: [notes-K5.md](notes-K5.md); its page parts are in K10). K6b and K6c wait for questions 9 and 10 below. Then K9–K20 as planned. The owner
 allowed two agents at once (2026-12-18): an engine step beside a page step, or a research step beside either, with
 the lock `.local/harness.lock` and one agent owning the shared docs.
 
@@ -47,7 +47,7 @@ owner").
 | BL242 | done K1 | E | M | K1 | clocks for groups of more than 2 logs; a log keeps its clock on a P/N swap |
 | BL243 | done K1 | E | S | K1 | linear clock vote (`voteDiffs` in pairs.ts still fills a Map, O(512·E)) |
 | BL244 | open | E | L | K6 | INL covariance across codes / Monte Carlo bars |
-| BL245 | open | E | S | K5 | `nOnP` has `ideal: null` (linearity.ts:528); per-run pooled-separately results |
+| BL245 | done K5 | E | S | K5 | N on P's codes on N's line (`idealOnCodes`), `PairLinearity.pooledRuns` (notes-K5.md) |
 | BL246 | open | H | M | K6 | coverage study: segmented, step > 1, drift with partial runs, > 3 runs |
 | BL247 | open | E | M | K6 | run-to-run bit-weight model for the INL bars |
 | BL248 | K4 part done | E | M | K4/later | linearity and selection sliced (K4); levels, steps, pairs and 10M per-run tables left (notes-K4.md) |
@@ -59,7 +59,7 @@ owner").
 | BL255 | open | E+P | M | K24c | a range per log |
 | BL256 | open | E+P | M | K24c | stage settings per log |
 | BL257 | engine done K3 | E+P | S | K3/K10 | typed expected code count, names missing end codes (with BL240) |
-| BL258 | open | E+P | S | K5/K10 | differential's ideal line suggested from the sides' |
+| BL258 | engine done K5 | E+P | S | K5/K10 | `PairLinearity.diffIdealSuggested` always; the fill-in button in K10 |
 | BL259 | open | P | M | K16 | split/merge visits on the Sweep itself |
 | BL260 | open | H | S | K16 | harness log with off-schedule edges and a non-monotonic code |
 | BL261 | done K8 | P | S | K8 | dock's Notes tab has plain notes (InlDock.tsx:108), not warnings with links |
@@ -71,7 +71,7 @@ owner").
 | BL267 | open | P | S | K11 | Runs difference view after the normalised fit |
 | BL268 | open | P | M | K11 | Drift: pick a visit, several codes, readings strip |
 | BL269 | open | P | S | K9 | fixed light middle (`divergingColour(0)`, compare.test.ts:62); fixed-scale choice |
-| BL270 | open | E | S | K5 | iterate the normalised pool (D9) so a partial run's offset does not bend it |
+| BL270 | done K5 | E | S | K5 | `linearityNorm.ts` alternates fits and pool until settled; synth bend 0.077 → 9·10⁻⁶ LSB (notes-K5.md) |
 | BL271 | open | E | S | K7 | up − down bars; option to keep the direction offset |
 | BL272 | open | E+P | M | K7 | noise of the differential and common mode; 1/f part per code |
 | BL273 | open | E+P | M | K15 | datasheet limits per code range, in % FS, value-only check |
@@ -99,8 +99,8 @@ owner").
 | BL296 | open | E+P | M | K24b | linked logs: clock fit, nearest match, code log recognised on opening |
 | BL297 | open | E+P | M | K24b | ratio mode's unit through `LinearityResult` |
 | BL298 | open | X | M | K17 | drift model, reference and auxiliary in the report and the script |
-| BL299 | open | E+P | M | K5/K10 | typed ideal per side, divisor guess, mid-scale anchor (fullscale.ts takes the divisor only as typed) |
-| BL400 | open | E+P | S | K5/K10 | a way to leave the ideal line out (no such option in fullscale.ts) |
+| BL299 | engine done K5 | E+P | M | K5/K10 | `LogSettings.typed`/`nTyped`, the 2ⁿ − 1 guess, the mid-scale anchor; N's fields and the words in K10 |
+| BL400 | engine done K5 | E+P | S | K5/K10 | the core's `assume: false` checked; the page's choice (`IdealDraftMore.none`) in K10 |
 | BL401 | open | E | M | K21 | ADC input and code columns in one file |
 | BL402 | open | E | M | K21 | ADC gain/offset against a typed ideal; histograms in volts; sine fit with `lib/dsp/` |
 | BL403 | open | E | M | K21 | stepped ADC: local ½ crossing, hysteresis, correlated levels |
@@ -235,7 +235,7 @@ tokens. No step below changes a plotter or studio file; those items are under "W
   `worker/core.ts` (split first), `removed.ts`, `check-core.mjs`. Bar: `npm run check -- --only core`. A8/B8's longest
   slice drops from 8.9 s to ≤ 50 ms, with byte-identical results, and the cancel during linearity is checked.
   10M: ~10 ms slices.
-- **K5 Linearity and the ideal line** (E, M): BL270, BL245, BL299, BL400, BL258 (engine halves). Files: `linearity.ts`,
+- **K5 Linearity and the ideal line** (E, M; **done 2026-12-18**, [notes-K5.md](notes-K5.md); BL270 and BL245 done, the page parts of BL299, BL400 and BL258 to K10): BL270, BL245, BL299, BL400, BL258 (engine halves). Files: `linearity.ts`,
   `linearityPool.ts`, `fullscale.ts`, `linearityTypes.ts`, `export/session.ts` (new fields, old files read).
   Bar: the partial-run synth bend falls from 0.05 to < 0.005 LSB; check-linearity against ref.py to 1e-9; coverage
   stays 90–98 %.

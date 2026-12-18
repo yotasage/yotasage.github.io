@@ -8,11 +8,12 @@
 // (stepTerms) are in linearityPool.ts.
 import type {
   CodeSpread, CommonMode, Extreme, IdealErrors, LineResult, LinearityRecord, LinearityResult, LinearitySettings, LinearityTable,
-  PairLinearity, PairLinearitySettings, PooledLevel, RunDifference, RunLinearity, RunToRunFrom, RunToRunSummary, StepInfo,
+  PairLinearity, PairLinearitySettings, PooledLevel, PooledRunLinearity, RunDifference, RunLinearity, RunToRunFrom, RunToRunSummary, StepInfo,
 } from './linearityTypes';
-import { resolveDiffIdeal, resolveIdeal, typedIdeal, type IdealFrom, type ResolvedIdeal } from './fullscale';
+import { idealOnCodes, resolveDiffIdeal, resolveIdeal, typedIdeal, type IdealFrom, type ResolvedIdeal } from './fullscale';
 import type { LevelsResult } from './levelTypes';
 import { buildLevelsJob, over, stepTermsJob, wsDf, type LevelParts, type Obs, type StepRunTerm } from './linearityPool';
+import { normaliseJob } from './linearityNorm';
 import type { PairResult } from './pairTypes';
 import { maxOf, minOf, studentT975 } from './robust';
 import type { StepsResult } from './types';
@@ -423,34 +424,17 @@ export function* linearityOfRecordsJob(
     const meta = runs[run];
     const own = grouped(byRun.get(run) ?? [], () => true);
     const table = yield* part(tableOf(own, own, set, codeStep), 0.07 + (0.5 * run) / runs.length, 0.07 + (0.5 * (run + 1)) / runs.length);
-    let fit = { a: 0, b: 1, codes: 0, fitted: false };
-    const xs: number[] = [];
-    const ys: number[] = [];
-    for (const l of table.levels) {
-      const x = pooledAt.get(l.code);
-      if (x !== undefined) {
-        xs.push(x);
-        ys.push(l.value);
-      }
-    }
-    if (xs.length >= 3) {
-      const mx = xs.reduce((s, x) => s + x, 0) / xs.length;
-      const my = ys.reduce((s, y) => s + y, 0) / ys.length;
-      let sxx = 0;
-      let sxy = 0;
-      for (let i = 0; i < xs.length; i++) {
-        sxx += (xs[i] - mx) ** 2;
-        sxy += (xs[i] - mx) * (ys[i] - my);
-      }
-      if (sxx > 0) fit = { a: my - (sxy / sxx) * mx, b: sxy / sxx, codes: xs.length, fitted: true };
-    } else fit.codes = xs.length;
-    runResults.push({ run, included: include(run), full: meta.full, dwellClass: meta.dwellClass, table, fit });
+    runResults.push({ run, included: include(run), full: meta.full, dwellClass: meta.dwellClass, table, fit: { a: 0, b: 1, codes: 0, fitted: false } });
     yield 0.07 + (0.5 * (run + 1)) / runs.length;
   }
+  // D9 (BL270): each run fitted onto the pooled levels, alternated with the pool until it settles.
+  const norm = yield* part(normaliseJob(byCode, runResults.map((r) => r.table.levels), set.weights), 0.57, 0.6);
+  for (const r of runResults) r.fit = norm.fits[r.run];
+  if (!norm.settled) notes.push(`The normalisation of the runs did not settle in ${norm.passes} passes (the last pass moved a level by ${(norm.lastV * 1e6).toPrecision(3)} µV).`);
 
   // D9 and D23: the observations after each run's own line make the normalised combination and the shape terms.
   const fitOf = (run: number) => (run >= 0 && runResults[run]?.fit.fitted ? runResults[run].fit : { a: 0, b: 1 });
-  const byCodeZ = yield* part(groupedJob(records, include, fitOf), 0.57, 0.62);
+  const byCodeZ = yield* part(groupedJob(records, include, fitOf), 0.6, 0.62);
   const unfitted = runResults.filter((r) => r.included && r.table.levels.length && !r.fit.fitted).length;
   if (set.combine === 'normalised' && unfitted) notes.push(`${unfitted} included run${unfitted === 1 ? '' : 's'} share${unfitted === 1 ? 's' : ''} fewer than 3 codes with the pooled levels and ${unfitted === 1 ? 'is' : 'are'} not normalised.`);
   const built = yield* part(buildLevelsJob(set.combine === 'normalised' ? byCodeZ : byCode, byCodeZ, set.weights), 0.62, 0.72);
@@ -584,6 +568,45 @@ function subtractLevels(a: ReadonlyArray<PooledLevel>, b: ReadonlyArray<PooledLe
   return out;
 }
 
+/**
+ * BL245: the differential pooled separately run by run: each P run against the N run paired with it in time (the N run
+ * holding most of the N visits the pair stage paired with that P run's visits), both on P's codes, subtracted code by
+ * code as the pooled-separately table is.
+ */
+function* pooledRunsJob(
+  pair: PairResult, nLevels: LevelsResult, pRes: LinearityResult, nOnP: LinearityResult, set: LinearitySettings & { idealFrom: IdealFrom | null }, codeStep: number,
+): Work<PooledRunLinearity[]> {
+  const nRunOf = new Map<number, number>();
+  nLevels.runs.forEach((r, ri) => {
+    for (const m of r.members) if (!nRunOf.has(m)) nRunOf.set(m, ri);
+  });
+  const counts = new Map<number, Map<number, number>>();
+  for (let i = 0; i < pair.pairs.length; i++) {
+    const q = pair.pairs[i];
+    const nr = nRunOf.get(q.n);
+    if (!q.consistent || q.pRun < 0 || nr === undefined) continue;
+    const m = counts.get(q.pRun) ?? counts.set(q.pRun, new Map()).get(q.pRun)!;
+    m.set(nr, (m.get(nr) ?? 0) + 1);
+    if ((i & (CHUNK - 1)) === CHUNK - 1) yield (0.2 * i) / pair.pairs.length;
+  }
+  const out: PooledRunLinearity[] = [];
+  const pRuns = [...counts.keys()].sort((a, b) => a - b);
+  for (let k = 0; k < pRuns.length; k++) {
+    const pRun = pRuns[k];
+    let nRun = -1;
+    let paired = 0;
+    for (const [nr, c] of counts.get(pRun)!) if (c > paired || (c === paired && nr < nRun)) [nRun, paired] = [nr, c];
+    const pr = pRes.runs[pRun];
+    const nr = nOnP.runs[nRun];
+    if (!pr || !nr) continue;
+    const levels = subtractLevels(pr.table.levels, nr.table.levels);
+    if (levels.length < 2) continue;
+    out.push({ pRun, nRun, paired, included: pr.included && nr.included, full: pr.full && nr.full, table: linearityTable(levels, set, codeStep) });
+    yield 0.2 + (0.8 * (k + 1)) / pRuns.length;
+  }
+  return out;
+}
+
 /** A pair (D18, D22): P and N on their own codes, N on P's codes, the differential matched and pooled separately, the common mode. */
 export function analysePairLinearity(
   p: { steps: StepsResult; levels: LevelsResult }, n: { steps: StepsResult; levels: LevelsResult }, pair: PairResult,
@@ -602,34 +625,44 @@ export function* analysePairLinearityJob(
   const notes: string[] = [];
   const codeStep = p.levels.settings.codeStep;
   const pRes = yield* part(analyseLinearityJob(p.steps, p.levels, set), 0, 0.25);
-  const nRes = yield* part(analyseLinearityJob(n.steps, n.levels, set), 0.25, 0.5);
-  // N on P's codes (D22): through the level relation the pair stage found.
+  // BL299: N's own typed values when given (`nTyped`), else the ones P's use.
+  const nRes = yield* part(analyseLinearityJob(n.steps, n.levels, { ...set, typed: set.nTyped ?? set.typed }), 0.25, 0.5);
+  // N on P's codes (D22): through the level relation the pair stage found; N's own code = K + s·P's code (K the median
+  // over the paired codes, in each side's own codes).
   const nCode = new Map<number, number>();
   for (const c of pair.codes) if (c.nLevel >= 0) nCode.set(c.nLevel, c.code);
+  const sRel = pair.relation.kind === 'mirror' ? -1 : 1;
+  const ks: number[] = [];
+  for (const c of pair.codes) {
+    const nl = c.nLevel >= 0 ? n.levels.levels[c.nLevel] : undefined;
+    if (nl && Number.isFinite(c.code)) ks.push(nl.code - sRel * c.code);
+  }
+  ks.sort((a, b) => a - b);
+  const K = ks.length ? ks[ks.length >> 1] : pair.relation.constant;
   const nRecords = yield* part(levelRecordsJob(n.steps, n.levels, (j) => nCode.get(j) ?? NaN), 0.5, 0.52);
-  const nOnP = (yield* part(linearityOfRecordsJob(nRecords, runMeta(n.levels), { ...set, ideal: null, assume: false }, codeStep), 0.52, 0.7)).table;
+  // BL245: N's ideal line carried onto P's codes, so N on P's codes has its offset, gain and % FS as N has.
+  const nOnPIdeal = nRes.idealUsed ? idealOnCodes(nRes.idealUsed, sRel, K) : null;
+  const nOnPRes = yield* part(linearityOfRecordsJob(nRecords, runMeta(n.levels), { ...set, ideal: null, assume: false }, codeStep, nOnPIdeal), 0.52, 0.7);
+  const nOnP = nOnPRes.table;
 
   const pRuns = runMeta(p.levels);
   const diffRecords = yield* part(pairRecordsJob(pair, p.levels, 'diff'), 0.7, 0.72);
   const pooledLevels = subtractLevels(pRes.table.levels, nOnP.levels);
-  // L13c (D25): the differential's ideal line typed whole, or from the sides' lines and the level relation (D22).
+  // L13c (D25), BL258: the differential's line from the sides' lines and the level relation (D22), always offered as
+  // a suggestion; used when nothing is typed whole and the line is assumed, with the typed P − N values in place.
+  const diffIdealSuggested = pRes.idealUsed && nRes.idealUsed ? resolveDiffIdeal(pRes.idealUsed, nRes.idealUsed, { kind: pair.relation.kind, constant: K }, pooledLevels, codeStep) : null;
   let diffIdealUsed: ResolvedIdeal | null = set.diffIdeal ? typedIdeal(set.diffIdeal) : null;
   if (!diffIdealUsed && set.assume && pRes.idealUsed && nRes.idealUsed) {
-    const s = pair.relation.kind === 'mirror' ? -1 : 1;
-    const ks: number[] = [];
-    for (const c of pair.codes) {
-      const nl = c.nLevel >= 0 ? n.levels.levels[c.nLevel] : undefined;
-      if (nl && Number.isFinite(c.code)) ks.push(nl.code - s * c.code);
-    }
-    ks.sort((a, b) => a - b);
-    const K = ks.length ? ks[ks.length >> 1] : pair.relation.constant;
-    diffIdealUsed = resolveDiffIdeal(pRes.idealUsed, nRes.idealUsed, { kind: pair.relation.kind, constant: K }, pooledLevels, codeStep, set.diffTyped ?? {});
+    diffIdealUsed = set.diffTyped && Object.keys(set.diffTyped).length
+      ? resolveDiffIdeal(pRes.idealUsed, nRes.idealUsed, { kind: pair.relation.kind, constant: K }, pooledLevels, codeStep, set.diffTyped)
+      : diffIdealSuggested;
   }
   const diffSet = { ...set, ideal: diffIdealUsed?.spec ?? null, idealFrom: diffIdealUsed?.from ?? null };
-  const matched = diffRecords.length ? yield* part(linearityOfRecordsJob(diffRecords, pRuns, set, codeStep, diffIdealUsed), 0.72, 0.94) : null;
+  const matched = diffRecords.length ? yield* part(linearityOfRecordsJob(diffRecords, pRuns, set, codeStep, diffIdealUsed), 0.72, 0.9) : null;
   if (!matched) notes.push('No paired visits: the differential is pooled separately.');
   const pooled = pooledLevels.length >= 2 ? linearityTable(pooledLevels, diffSet, codeStep) : null;
   if (set.combine === 'normalised') notes.push('Pooled separately subtracts each side\'s normalised levels.');
+  const pooledRuns = yield* part(pooledRunsJob(pair, n.levels, pRes, nOnPRes, diffSet, codeStep), 0.9, 0.94);
 
   let commonMode: CommonMode | null = null;
   const cmRecords = yield* part(pairRecordsJob(pair, p.levels, 'cm'), 0.94, 0.96);
@@ -655,5 +688,5 @@ export function* analysePairLinearityJob(
     }
   }
   const differential = set.differential === 'matched' && matched ? matched.table : pooled ?? matched?.table ?? null;
-  return { settings: set, p: pRes, n: nRes, nOnP, matched, pooled, differential, commonMode, notes, ms: performance.now() - t0, diffIdealUsed };
+  return { settings: set, p: pRes, n: nRes, nOnP, matched, pooled, pooledRuns, differential, commonMode, notes, ms: performance.now() - t0, diffIdealUsed, diffIdealSuggested };
 }

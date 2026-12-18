@@ -145,12 +145,12 @@ test('compare: in the core, a partial run overlays the pooled INL up to the pool
   const d = runsData(lin, '95', (r) => `Run ${r + 1}`)!;
   assert.equal(d.runs.length, 3);
   assert.equal(d.runs[2].inl.filter(Number.isFinite).length, 20, 'the partial run is drawn on its 20 codes');
-  // The core normalises in one pass onto the levels pooled over the visits, which the partial run's offset bends by
-  // ~0.05 LSB at code 12; the overlay shows that and no more.
-  assert.ok(d.inlMaxAbs < 0.06, `largest |run − pooled| ${d.inlMaxAbs}`);
+  // K5 (BL270): the core alternates the runs' fits and the pool until it settles, so the partial run's offset no longer
+  // bends the pool (one pass left ~0.05 LSB at code 12) and the overlay lies on it.
+  assert.ok(d.inlMaxAbs < 0.005, `largest |run − pooled| ${d.inlMaxAbs}`);
   // Its own end-point line over codes 12…31 would put it 0.28 LSB off the pooled INL at code 12 (the L8b bug).
   const own = d.runs[2].series!;
   const i0 = d.pooled.codes.indexOf(own.codes[0]);
   assert.ok(Math.abs(own.inl[0] - d.pooled.inl[i0]) > 0.2);
-  assert.ok(Math.abs(d.runs[2].inl[i0] - d.pooled.inl[i0]) < 0.06);
+  assert.ok(Math.abs(d.runs[2].inl[i0] - d.pooled.inl[i0]) < 0.005);
 });
